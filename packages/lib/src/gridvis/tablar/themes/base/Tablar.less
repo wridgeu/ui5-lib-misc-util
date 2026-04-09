@@ -21,18 +21,19 @@
 .ui5MiscUtilTablar {
 	position: relative;
 	box-sizing: border-box;
-	background:
-		var(--ui5MiscUtilTablar-background,
-			repeating-linear-gradient(
-				45deg,
-				transparent,
-				transparent 3px,
-				fade(@sapContent_ShadowColor, 5%) 3px,
-				fade(@sapContent_ShadowColor, 5%) 4px
-			),
-			linear-gradient(180deg, #a8b8c8, #8fa0b2)
-		);
-	border: var(--ui5MiscUtilTablar-borderWidth, 2px) solid var(--ui5MiscUtilTablar-borderColor, #7a8fa2);
+	background: var(
+		--ui5MiscUtilTablar-background,
+		repeating-linear-gradient(
+			45deg,
+			transparent,
+			transparent 3px,
+			fade(@sapContent_ShadowColor, 5%) 3px,
+			fade(@sapContent_ShadowColor, 5%) 4px
+		),
+		linear-gradient(180deg, #a8b8c8, #8fa0b2)
+	);
+	border: var(--ui5MiscUtilTablar-borderWidth, 2px) solid
+		var(--ui5MiscUtilTablar-borderColor, #7a8fa2);
 	border-radius: var(--ui5MiscUtilTablar-borderRadius, @sapElement_BorderCornerRadius);
 	padding: var(--ui5MiscUtilTablar-padding, 0.25rem);
 }
@@ -41,7 +42,9 @@
 	background: @sapTile_Background;
 	border: 1px solid @sapTile_BorderColor;
 	border-radius: var(--ui5MiscUtilTablarCell-borderRadius, @sapElement_BorderCornerRadius);
-	box-shadow: 0 0 0 1px fade(@sapContent_ShadowColor, 8%), 0 1px 3px fade(@sapContent_ShadowColor, 12%);
+	box-shadow:
+		0 0 0 1px fade(@sapContent_ShadowColor, 8%),
+		0 1px 3px fade(@sapContent_ShadowColor, 12%);
 	padding: 0.5rem;
 	box-sizing: border-box;
 	overflow: hidden;
@@ -52,7 +55,9 @@
 }
 
 .ui5MiscUtilTablarCell:hover {
-	box-shadow: 0 0 0 1px fade(@sapContent_ShadowColor, 12%), 0 2px 6px fade(@sapContent_ShadowColor, 16%);
+	box-shadow:
+		0 0 0 1px fade(@sapContent_ShadowColor, 12%),
+		0 2px 6px fade(@sapContent_ShadowColor, 16%);
 }
 
 .ui5MiscUtilTablarCell:focus-visible {
@@ -77,13 +82,25 @@
 	text-overflow: ellipsis;
 }
 
+.ui5MiscUtilTablarIndicatorGrid {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	pointer-events: none;
+	z-index: 1;
+	padding: var(--ui5MiscUtilTablar-padding, 0.25rem);
+	box-sizing: border-box;
+}
+
 .ui5MiscUtilTablarDropIndicator {
 	border: 2px dashed transparent;
 	border-radius: var(--ui5MiscUtilTablarCell-borderRadius, @sapElement_BorderCornerRadius);
 	pointer-events: none;
 	box-sizing: border-box;
 	z-index: 1;
-	transition: border-color 0.15s ease, background 0.15s ease;
+	transition:
+		border-color 0.15s ease,
+		background 0.15s ease;
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -92,7 +109,7 @@
 	text-transform: uppercase;
 	letter-spacing: 0.05em;
 	opacity: 0.85;
-	// Prevent indicator text from affecting auto-sized grid tracks
+	// Prevent indicator text from overflowing its grid cell
 	min-width: 0;
 	min-height: 0;
 	overflow: hidden;

@@ -133,11 +133,13 @@ export default class Tablar extends Control {
 	static readonly renderer = TablarRenderer;
 
 	private _dropIndicator!: HTMLElement | undefined;
+	private _indicatorGrid!: HTMLElement | undefined;
 	private _resourceBundle!: ResourceBundle | undefined;
 	private _dndConfigured!: boolean;
 
 	init(): void {
 		this._dropIndicator = undefined;
+		this._indicatorGrid = undefined;
 		this._resourceBundle = undefined;
 		this._dndConfigured = false;
 	}
@@ -204,11 +206,11 @@ export default class Tablar extends Control {
 	}
 
 	onAfterRendering(): void {
-		// Restore drop indicator after re-render if it was active
-		if (this._dropIndicator) {
+		// Restore indicator grid after re-render if it was active
+		if (this._indicatorGrid) {
 			const domRef = this.getDomRef();
-			if (domRef && !this._dropIndicator.parentNode) {
-				domRef.appendChild(this._dropIndicator);
+			if (domRef && !this._indicatorGrid.parentNode) {
+				domRef.appendChild(this._indicatorGrid);
 			}
 		}
 	}
@@ -384,13 +386,29 @@ export default class Tablar extends Control {
 		const domRef = this.getDomRef();
 		if (!domRef) return;
 
-		if (!this._dropIndicator) {
+		// Create the mirror grid overlay on first use. It sits absolutely
+		// positioned over the real grid with the same resolved track template,
+		// so the indicator can use grid-column/grid-row placement without
+		// participating in the real grid's auto track sizing.
+		if (!this._indicatorGrid) {
+			this._indicatorGrid = document.createElement("div");
+			this._indicatorGrid.classList.add("ui5MiscUtilTablarIndicatorGrid");
+
 			this._dropIndicator = document.createElement("div");
 			this._dropIndicator.classList.add("ui5MiscUtilTablarDropIndicator");
-			domRef.appendChild(this._dropIndicator);
-		} else if (!this._dropIndicator.parentNode) {
-			domRef.appendChild(this._dropIndicator);
+			this._indicatorGrid.appendChild(this._dropIndicator);
+			domRef.appendChild(this._indicatorGrid);
+		} else if (!this._indicatorGrid.parentNode) {
+			domRef.appendChild(this._indicatorGrid);
 		}
+
+		// Sync the mirror grid's tracks with the real grid's resolved values.
+		// getComputedStyle resolves "auto" to pixel values (e.g. "120px 80px"),
+		// so the mirror's tracks are fixed and cannot be affected by the indicator.
+		const computed = getComputedStyle(domRef);
+		this._indicatorGrid.style.gridTemplateColumns = computed.gridTemplateColumns;
+		this._indicatorGrid.style.gridTemplateRows = computed.gridTemplateRows;
+		this._indicatorGrid.style.gap = computed.gap;
 
 		const rotated = rotateCoordinates(
 			column,
@@ -402,21 +420,13 @@ export default class Tablar extends Control {
 			this.getRotation(),
 		);
 
-		this._dropIndicator.style.gridColumn = `${rotated.column} / span ${rotated.columnSpan}`;
-		this._dropIndicator.style.gridRow = `${rotated.row} / span ${rotated.rowSpan}`;
+		const indicator = this._dropIndicator!;
+		indicator.style.gridColumn = `${rotated.column} / span ${rotated.columnSpan}`;
+		indicator.style.gridRow = `${rotated.row} / span ${rotated.rowSpan}`;
 
-		this._dropIndicator.classList.toggle(
-			"ui5MiscUtilTablarDropIndicator--valid",
-			state === "valid",
-		);
-		this._dropIndicator.classList.toggle(
-			"ui5MiscUtilTablarDropIndicator--swap",
-			state === "swap",
-		);
-		this._dropIndicator.classList.toggle(
-			"ui5MiscUtilTablarDropIndicator--blocked",
-			state === "blocked",
-		);
+		indicator.classList.toggle("ui5MiscUtilTablarDropIndicator--valid", state === "valid");
+		indicator.classList.toggle("ui5MiscUtilTablarDropIndicator--swap", state === "swap");
+		indicator.classList.toggle("ui5MiscUtilTablarDropIndicator--blocked", state === "blocked");
 
 		const rb = this._getResourceBundle();
 		const textKeys: Record<string, string> = {
@@ -424,13 +434,17 @@ export default class Tablar extends Control {
 			swap: "TABLAR_DROP_SWAP",
 			blocked: "TABLAR_DROP_BLOCKED",
 		};
-		this._dropIndicator.textContent = rb?.getText(textKeys[state]) ?? state;
+		indicator.textContent = rb?.getText(textKeys[state]) ?? state;
 	}
 
 	private _removeDropIndicator(): void {
 		if (this._dropIndicator) {
 			this._dropIndicator.remove();
 			this._dropIndicator = undefined;
+		}
+		if (this._indicatorGrid) {
+			this._indicatorGrid.remove();
+			this._indicatorGrid = undefined;
 		}
 	}
 
