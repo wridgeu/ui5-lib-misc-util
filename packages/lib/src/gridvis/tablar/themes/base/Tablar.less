@@ -69,12 +69,20 @@
 	transition: border-color 0.15s ease, background 0.15s ease;
 }
 
+// Target is empty, item fits
 .ui5MiscUtilTablarDropIndicator--valid {
 	border-color: @sapPositiveColor;
 	background: fade(@sapPositiveColor, 12%);
 }
 
-.ui5MiscUtilTablarDropIndicator--invalid {
+// Target is occupied, swap is feasible
+.ui5MiscUtilTablarDropIndicator--swap {
 	border-color: @sapCriticalColor;
 	background: fade(@sapCriticalColor, 10%);
+}
+
+// Item cannot be placed at this position
+.ui5MiscUtilTablarDropIndicator--blocked {
+	border-color: @sapNegativeColor;
+	background: fade(@sapNegativeColor, 10%);
 }

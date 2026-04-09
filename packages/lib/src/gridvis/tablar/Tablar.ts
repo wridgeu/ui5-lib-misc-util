@@ -293,12 +293,14 @@ export default class Tablar extends Control {
 			draggedControl.getKey(),
 		);
 
-		let fits = collision.fits;
-		if (!fits && this.getDropSwapEnabled() && collision.occupyingItems.length > 0) {
-			// Verify the swap is actually feasible
+		// Determine indicator state: "valid" (empty), "swap" (feasible swap), "blocked"
+		let indicatorState: "valid" | "swap" | "blocked";
+		if (collision.fits) {
+			indicatorState = "valid";
+		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length > 0) {
 			const sourceCol = draggedControl.getColumn();
 			const sourceRow = draggedControl.getRow();
-			fits = collision.occupyingItems.every((occItem) => {
+			const swapFeasible = collision.occupyingItems.every((occItem) => {
 				const filtered = gridItems.filter(
 					(gi) => gi.key !== draggedControl.getKey() && gi.key !== occItem.key,
 				);
@@ -312,6 +314,9 @@ export default class Tablar extends Control {
 					filtered,
 				).fits;
 			});
+			indicatorState = swapFeasible ? "swap" : "blocked";
+		} else {
+			indicatorState = "blocked";
 		}
 
 		this._updateDropIndicator(
@@ -319,16 +324,24 @@ export default class Tablar extends Control {
 			targetRow,
 			draggedControl.getColumnSpan(),
 			draggedControl.getRowSpan(),
-			fits,
+			indicatorState,
 		);
 	}
 
+	/**
+	 * Updates the visual drop indicator overlay during drag.
+	 *
+	 * The indicator uses three visual states:
+	 * - **valid** (green): The target position is empty and the item fits.
+	 * - **swap** (orange): The target is occupied but a swap is feasible.
+	 * - **blocked** (red): The item cannot be placed at this position.
+	 */
 	private _updateDropIndicator(
 		column: number,
 		row: number,
 		columnSpan: number,
 		rowSpan: number,
-		fits: boolean,
+		state: "valid" | "swap" | "blocked",
 	): void {
 		const domRef = this.getDomRef();
 		if (!domRef) return;
@@ -352,8 +365,18 @@ export default class Tablar extends Control {
 		this._dropIndicator.style.gridColumn = `${rotated.column} / span ${rotated.columnSpan}`;
 		this._dropIndicator.style.gridRow = `${rotated.row} / span ${rotated.rowSpan}`;
 
-		this._dropIndicator.classList.toggle("ui5MiscUtilTablarDropIndicator--valid", fits);
-		this._dropIndicator.classList.toggle("ui5MiscUtilTablarDropIndicator--invalid", !fits);
+		this._dropIndicator.classList.toggle(
+			"ui5MiscUtilTablarDropIndicator--valid",
+			state === "valid",
+		);
+		this._dropIndicator.classList.toggle(
+			"ui5MiscUtilTablarDropIndicator--swap",
+			state === "swap",
+		);
+		this._dropIndicator.classList.toggle(
+			"ui5MiscUtilTablarDropIndicator--blocked",
+			state === "blocked",
+		);
 	}
 
 	private _removeDropIndicator(): void {
