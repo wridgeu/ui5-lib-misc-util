@@ -78,9 +78,10 @@
 }
 
 // Overlay container sits on top of the grid, completely outside CSS Grid layout
+// Overlay starts at the grid content area (after container padding)
 .ui5MiscUtilTablarDropOverlay {
 	position: absolute;
-	inset: 0;
+	inset: var(--ui5MiscUtilTablar-padding, 0.25rem);
 	pointer-events: none;
 	z-index: 1;
 }
