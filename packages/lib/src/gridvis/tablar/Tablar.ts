@@ -191,6 +191,7 @@ export default class Tablar extends Control {
 				dragInfo.attachDragStart((event: DragInfo$DragStartEvent) =>
 					this._onDragStart(event),
 				);
+				dragInfo.attachDragEnd(() => this._removeDropIndicator());
 				this.addDragDropConfig(dragInfo);
 
 				const dropInfo = new DropInfo();
