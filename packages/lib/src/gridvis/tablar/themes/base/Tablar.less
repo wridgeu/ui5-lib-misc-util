@@ -84,22 +84,33 @@
 	box-sizing: border-box;
 	z-index: 1;
 	transition: border-color 0.15s ease, background 0.15s ease;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 0.75rem;
+	font-weight: bold;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	opacity: 0.85;
 }
 
 // Target is empty, item fits
 .ui5MiscUtilTablarDropIndicator--valid {
 	border-color: @sapPositiveColor;
 	background: fade(@sapPositiveColor, 12%);
+	color: @sapPositiveTextColor;
 }
 
 // Target is occupied, swap is feasible
 .ui5MiscUtilTablarDropIndicator--swap {
 	border-color: @sapCriticalColor;
 	background: fade(@sapCriticalColor, 10%);
+	color: @sapCriticalTextColor;
 }
 
 // Item cannot be placed at this position
 .ui5MiscUtilTablarDropIndicator--blocked {
 	border-color: @sapNegativeColor;
 	background: fade(@sapNegativeColor, 10%);
+	color: @sapNegativeTextColor;
 }

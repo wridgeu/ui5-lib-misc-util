@@ -1,4 +1,6 @@
+import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import Control from "sap/ui/core/Control";
+import Lib from "sap/ui/core/Lib";
 import DragInfo from "sap/ui/core/dnd/DragInfo";
 import type { DragInfo$DragStartEvent } from "sap/ui/core/dnd/DragInfo";
 import DropInfo from "sap/ui/core/dnd/DropInfo";
@@ -126,7 +128,13 @@ export default class Tablar extends Control {
 
 	static readonly renderer = TablarRenderer;
 
-	private _dropIndicator: HTMLElement | null = null;
+	private _dropIndicator!: HTMLElement | undefined;
+	private _resourceBundle!: ResourceBundle | undefined;
+
+	init(): void {
+		this._dropIndicator = undefined;
+		this._resourceBundle = undefined;
+	}
 
 	// Typed getters
 	getColumns(): number {
@@ -158,6 +166,13 @@ export default class Tablar extends Control {
 	}
 	getItems(): TablarItem[] {
 		return (this.getAggregation("items") as TablarItem[]) ?? [];
+	}
+
+	private _getResourceBundle(): ResourceBundle | undefined {
+		if (!this._resourceBundle) {
+			this._resourceBundle = Lib.getResourceBundleFor("ui5.misc.util");
+		}
+		return this._resourceBundle;
 	}
 
 	onBeforeRendering(): void {
@@ -377,12 +392,20 @@ export default class Tablar extends Control {
 			"ui5MiscUtilTablarDropIndicator--blocked",
 			state === "blocked",
 		);
+
+		const rb = this._getResourceBundle();
+		const textKeys: Record<string, string> = {
+			valid: "TABLAR_DROP_MOVE",
+			swap: "TABLAR_DROP_SWAP",
+			blocked: "TABLAR_DROP_BLOCKED",
+		};
+		this._dropIndicator.textContent = rb?.getText(textKeys[state]) ?? state;
 	}
 
 	private _removeDropIndicator(): void {
 		if (this._dropIndicator) {
 			this._dropIndicator.remove();
-			this._dropIndicator = null;
+			this._dropIndicator = undefined;
 		}
 	}
 
