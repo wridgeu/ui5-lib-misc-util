@@ -132,11 +132,13 @@ export default class Tablar extends Control {
 
 	static readonly renderer = TablarRenderer;
 
+	private _dropOverlay!: HTMLElement | undefined;
 	private _dropIndicator!: HTMLElement | undefined;
 	private _resourceBundle!: ResourceBundle | undefined;
 	private _dndConfigured!: boolean;
 
 	init(): void {
+		this._dropOverlay = undefined;
 		this._dropIndicator = undefined;
 		this._resourceBundle = undefined;
 		this._dndConfigured = false;
@@ -204,11 +206,11 @@ export default class Tablar extends Control {
 	}
 
 	onAfterRendering(): void {
-		// Re-attach indicator after re-render if drag is active
-		if (this._dropIndicator) {
+		// Re-attach overlay after re-render if drag is active
+		if (this._dropOverlay) {
 			const domRef = this.getDomRef();
-			if (domRef && !this._dropIndicator.parentNode) {
-				domRef.appendChild(this._dropIndicator);
+			if (domRef && !this._dropOverlay.parentNode) {
+				domRef.appendChild(this._dropOverlay);
 			}
 		}
 	}
@@ -367,14 +369,58 @@ export default class Tablar extends Control {
 	}
 
 	/**
-	 * Updates the visual drop indicator during drag.
+	 * Computes pixel bounds for a logical grid area by querying the
+	 * resolved CSS Grid track sizes via getComputedStyle().
+	 */
+	private _getGridAreaBounds(
+		domRef: Element,
+		rotatedCol: number,
+		rotatedRow: number,
+		rotatedColSpan: number,
+		rotatedRowSpan: number,
+	): { left: number; top: number; width: number; height: number } {
+		const style = getComputedStyle(domRef);
+		const colTracks = style.gridTemplateColumns.split(/\s+/).map(parseFloat);
+		const rowTracks = style.gridTemplateRows.split(/\s+/).map(parseFloat);
+		const gap = parseFloat(style.gap) || 0;
+
+		let left = 0;
+		for (let i = 0; i < rotatedCol - 1 && i < colTracks.length; i++) {
+			left += colTracks[i] + gap;
+		}
+		let top = 0;
+		for (let i = 0; i < rotatedRow - 1 && i < rowTracks.length; i++) {
+			top += rowTracks[i] + gap;
+		}
+
+		let width = 0;
+		for (
+			let i = rotatedCol - 1;
+			i < rotatedCol - 1 + rotatedColSpan && i < colTracks.length;
+			i++
+		) {
+			width += colTracks[i];
+			if (i > rotatedCol - 1) width += gap;
+		}
+		let height = 0;
+		for (
+			let i = rotatedRow - 1;
+			i < rotatedRow - 1 + rotatedRowSpan && i < rowTracks.length;
+			i++
+		) {
+			height += rowTracks[i];
+			if (i > rotatedRow - 1) height += gap;
+		}
+
+		return { left, top, width, height };
+	}
+
+	/**
+	 * Updates the visual drop indicator overlay during drag.
+	 * The overlay is absolutely positioned on top of the grid so it never
+	 * affects CSS Grid layout or track sizing.
 	 *
-	 * The indicator is a grid child with `position: absolute`. CSS Grid
-	 * still uses `grid-column`/`grid-row` to determine its position, but
-	 * `position: absolute` removes it from the flow so it cannot affect
-	 * track sizing or cause layout flicker.
-	 *
-	 * Three visual states:
+	 * The indicator uses three visual states:
 	 * - **valid** (green): The target position is empty and the item fits.
 	 * - **swap** (orange): The target is occupied but a swap is feasible.
 	 * - **blocked** (red): The item cannot be placed at this position.
@@ -389,12 +435,18 @@ export default class Tablar extends Control {
 		const domRef = this.getDomRef();
 		if (!domRef) return;
 
-		if (!this._dropIndicator) {
+		// Create overlay container (sits on top of grid, outside grid layout)
+		if (!this._dropOverlay) {
+			this._dropOverlay = document.createElement("div");
+			this._dropOverlay.classList.add("ui5MiscUtilTablarDropOverlay");
 			this._dropIndicator = document.createElement("div");
 			this._dropIndicator.classList.add("ui5MiscUtilTablarDropIndicator");
-			domRef.appendChild(this._dropIndicator);
-		} else if (!this._dropIndicator.parentNode) {
-			domRef.appendChild(this._dropIndicator);
+			this._dropOverlay.appendChild(this._dropIndicator);
+		}
+
+		// Attach overlay to DOM if needed (after re-render or first create)
+		if (!this._dropOverlay.parentNode) {
+			domRef.appendChild(this._dropOverlay);
 		}
 
 		const rotated = rotateCoordinates(
@@ -407,21 +459,23 @@ export default class Tablar extends Control {
 			this.getRotation(),
 		);
 
-		this._dropIndicator.style.gridColumn = `${rotated.column} / span ${rotated.columnSpan}`;
-		this._dropIndicator.style.gridRow = `${rotated.row} / span ${rotated.rowSpan}`;
+		const bounds = this._getGridAreaBounds(
+			domRef,
+			rotated.column,
+			rotated.row,
+			rotated.columnSpan,
+			rotated.rowSpan,
+		);
 
-		this._dropIndicator.classList.toggle(
-			"ui5MiscUtilTablarDropIndicator--valid",
-			state === "valid",
-		);
-		this._dropIndicator.classList.toggle(
-			"ui5MiscUtilTablarDropIndicator--swap",
-			state === "swap",
-		);
-		this._dropIndicator.classList.toggle(
-			"ui5MiscUtilTablarDropIndicator--blocked",
-			state === "blocked",
-		);
+		const indicator = this._dropIndicator!;
+		indicator.style.left = `${bounds.left}px`;
+		indicator.style.top = `${bounds.top}px`;
+		indicator.style.width = `${bounds.width}px`;
+		indicator.style.height = `${bounds.height}px`;
+
+		indicator.classList.toggle("ui5MiscUtilTablarDropIndicator--valid", state === "valid");
+		indicator.classList.toggle("ui5MiscUtilTablarDropIndicator--swap", state === "swap");
+		indicator.classList.toggle("ui5MiscUtilTablarDropIndicator--blocked", state === "blocked");
 
 		const rb = this._getResourceBundle();
 		const textKeys: Record<string, string> = {
@@ -429,12 +483,13 @@ export default class Tablar extends Control {
 			swap: "TABLAR_DROP_SWAP",
 			blocked: "TABLAR_DROP_BLOCKED",
 		};
-		this._dropIndicator.textContent = rb?.getText(textKeys[state]) ?? state;
+		indicator.textContent = rb?.getText(textKeys[state]) ?? state;
 	}
 
 	private _removeDropIndicator(): void {
-		if (this._dropIndicator) {
-			this._dropIndicator.remove();
+		if (this._dropOverlay) {
+			this._dropOverlay.remove();
+			this._dropOverlay = undefined;
 			this._dropIndicator = undefined;
 		}
 	}
