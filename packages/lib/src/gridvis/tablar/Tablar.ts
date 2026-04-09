@@ -1,6 +1,7 @@
 import Control from "sap/ui/core/Control";
-import DragDropInfo from "sap/ui/core/dnd/DragDropInfo";
-import type { DragDropInfo$DragStartEvent } from "sap/ui/core/dnd/DragDropInfo";
+import DragInfo from "sap/ui/core/dnd/DragInfo";
+import type { DragInfo$DragStartEvent } from "sap/ui/core/dnd/DragInfo";
+import DropInfo from "sap/ui/core/dnd/DropInfo";
 import type { DropInfo$DropEvent } from "sap/ui/core/dnd/DropInfo";
 import TablarRenderer from "./TablarRenderer";
 import TablarItem from "./TablarItem";
@@ -115,14 +116,13 @@ export default class Tablar extends Control {
 		// Reconfigure DnD each render cycle
 		this.destroyDragDropConfig();
 		if (this.getDragDropEnabled()) {
-			const dndInfo = new DragDropInfo({
-				sourceAggregation: "items",
-			});
-			dndInfo.attachDragStart((event: DragDropInfo$DragStartEvent) =>
-				this._onDragStart(event),
-			);
-			dndInfo.attachDrop((event: DropInfo$DropEvent) => this._onDrop(event));
-			this.addDragDropConfig(dndInfo);
+			const dragInfo = new DragInfo({ sourceAggregation: "items" });
+			dragInfo.attachDragStart((event: DragInfo$DragStartEvent) => this._onDragStart(event));
+			this.addDragDropConfig(dragInfo);
+
+			const dropInfo = new DropInfo();
+			dropInfo.attachDrop((event: DropInfo$DropEvent) => this._onDrop(event));
+			this.addDragDropConfig(dropInfo);
 		}
 	}
 
@@ -171,7 +171,7 @@ export default class Tablar extends Control {
 		});
 	}
 
-	private _onDragStart(event: DragDropInfo$DragStartEvent): void {
+	private _onDragStart(event: DragInfo$DragStartEvent): void {
 		const dragSession = event.getParameter("dragSession");
 		const browserEvent = event.getParameter("browserEvent");
 		if (!dragSession || !browserEvent) return;

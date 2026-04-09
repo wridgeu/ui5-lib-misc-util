@@ -47,7 +47,7 @@ const TablarRenderer = {
 				rotation,
 			);
 
-			rm.openStart("div");
+			rm.openStart("div", item);
 			rm.attr("data-tablar-key", item.getKey());
 			rm.attr("data-tablar-col", String(item.getColumn()));
 			rm.attr("data-tablar-row", String(item.getRow()));
