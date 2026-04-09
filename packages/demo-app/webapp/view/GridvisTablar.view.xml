@@ -7,7 +7,7 @@
 			<VBox class="sapUiSmallMargin">
 				<Title text="Tablar Grid Visualization" level="H3" class="sapUiSmallMarginBottom" />
 
-				<Panel headerText="Configuration" class="sapUiSmallMarginBottom">
+				<Panel headerText="Grid Configuration" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiSmallMargin">
 						<HBox alignItems="Center" class="sapUiSmallMarginBottom">
 							<VBox class="sapUiSmallMarginEnd">
@@ -51,8 +51,28 @@
 								<Label text="Drop Swap" />
 								<Switch state="{playground>/dropSwapEnabled}" />
 							</VBox>
+							<VBox class="sapUiSmallMarginEnd">
+								<Label text="Auto Update" />
+								<Switch state="{playground>/dragDropAutoUpdate}" />
+							</VBox>
 						</HBox>
 						<Button text="Reset Layout" press=".onResetLayout" />
+					</VBox>
+				</Panel>
+
+				<Panel headerText="CSS Customization" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMargin">
+						<HBox alignItems="Center" class="sapUiSmallMarginBottom">
+							<VBox class="sapUiSmallMarginEnd">
+								<Label text="Corner Style" />
+								<Select selectedKey="{playground>/cornerStyle}" change=".onCornerStyleChange">
+									<items>
+										<core:Item key="rounded" text="Rounded (theme default)" />
+										<core:Item key="sharp" text="Sharp edges" />
+									</items>
+								</Select>
+							</VBox>
+						</HBox>
 					</VBox>
 				</Panel>
 
@@ -62,7 +82,9 @@
 					gap="{playground>/gap}"
 					rotation="{= parseInt(${playground>/rotation}) }"
 					dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
+					dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"
 					press=".onCellPress"
+					dropRequested=".onDropRequested"
 					drop=".onCellDrop"
 					items="{tablar>/items}">
 					<tablar:TablarItem
@@ -75,7 +97,7 @@
 
 				<Panel headerText="Event Log" class="sapUiSmallMarginTop">
 					<VBox class="sapUiSmallMargin">
-						<TextArea value="{playground>/eventLog}" rows="6" width="100%" editable="false" growing="true" />
+						<TextArea value="{playground>/eventLog}" rows="8" width="100%" editable="false" growing="true" />
 					</VBox>
 				</Panel>
 			</VBox>

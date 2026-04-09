@@ -111,6 +111,10 @@ export default class Tablar extends Control {
 				parameters: {
 					/** The item that was dragged */
 					dragged: { type: "object" },
+					/** Original 1-based column before the drop */
+					sourceColumn: { type: "int" },
+					/** Original 1-based row before the drop */
+					sourceRow: { type: "int" },
 					/** Target 1-based column */
 					targetColumn: { type: "int" },
 					/** Target 1-based row */
@@ -130,10 +134,12 @@ export default class Tablar extends Control {
 
 	private _dropIndicator!: HTMLElement | undefined;
 	private _resourceBundle!: ResourceBundle | undefined;
+	private _dndConfigured!: boolean;
 
 	init(): void {
 		this._dropIndicator = undefined;
 		this._resourceBundle = undefined;
+		this._dndConfigured = false;
 	}
 
 	// Typed getters
@@ -176,17 +182,33 @@ export default class Tablar extends Control {
 	}
 
 	onBeforeRendering(): void {
-		this._removeDropIndicator();
-		this.destroyDragDropConfig();
-		if (this.getDragDropEnabled()) {
-			const dragInfo = new DragInfo({ sourceAggregation: "items" });
-			dragInfo.attachDragStart((event: DragInfo$DragStartEvent) => this._onDragStart(event));
-			this.addDragDropConfig(dragInfo);
+		// Only recreate DnD config when the enabled state changes
+		const shouldEnable = this.getDragDropEnabled();
+		if (shouldEnable !== this._dndConfigured) {
+			this.destroyDragDropConfig();
+			if (shouldEnable) {
+				const dragInfo = new DragInfo({ sourceAggregation: "items" });
+				dragInfo.attachDragStart((event: DragInfo$DragStartEvent) =>
+					this._onDragStart(event),
+				);
+				this.addDragDropConfig(dragInfo);
 
-			const dropInfo = new DropInfo();
-			dropInfo.attachDragOver((event: DropInfo$DragOverEvent) => this._onDragOver(event));
-			dropInfo.attachDrop((event: DropInfo$DropEvent) => this._onDrop(event));
-			this.addDragDropConfig(dropInfo);
+				const dropInfo = new DropInfo();
+				dropInfo.attachDragOver((event: DropInfo$DragOverEvent) => this._onDragOver(event));
+				dropInfo.attachDrop((event: DropInfo$DropEvent) => this._onDrop(event));
+				this.addDragDropConfig(dropInfo);
+			}
+			this._dndConfigured = shouldEnable;
+		}
+	}
+
+	onAfterRendering(): void {
+		// Restore drop indicator after re-render if it was active
+		if (this._dropIndicator) {
+			const domRef = this.getDomRef();
+			if (domRef && !this._dropIndicator.parentNode) {
+				domRef.appendChild(this._dropIndicator);
+			}
 		}
 	}
 
@@ -365,6 +387,8 @@ export default class Tablar extends Control {
 			this._dropIndicator = document.createElement("div");
 			this._dropIndicator.classList.add("ui5MiscUtilTablarDropIndicator");
 			domRef.appendChild(this._dropIndicator);
+		} else if (!this._dropIndicator.parentNode) {
+			domRef.appendChild(this._dropIndicator);
 		}
 
 		const rotated = rotateCoordinates(
@@ -458,6 +482,10 @@ export default class Tablar extends Control {
 			draggedControl.getKey(),
 		);
 
+		// Capture source position before any updates
+		const sourceCol = draggedControl.getColumn();
+		const sourceRow = draggedControl.getRow();
+
 		// Determine the action and occupying items
 		let action: "move" | "swap" | "blocked";
 		const occupyingTablarItems = collision.occupyingItems
@@ -489,6 +517,8 @@ export default class Tablar extends Control {
 		if (!allowed) {
 			this.fireEvent("drop", {
 				dragged: draggedControl,
+				sourceColumn: sourceCol,
+				sourceRow: sourceRow,
 				targetColumn: targetCol,
 				targetRow: targetRow,
 				occupyingItems: occupyingTablarItems,
@@ -502,13 +532,10 @@ export default class Tablar extends Control {
 
 		if (action === "move") {
 			if (this.getDragDropAutoUpdate()) {
-				draggedControl.setProperty("column", targetCol);
-				draggedControl.setProperty("row", targetRow);
+				this._updateItemPositions(draggedControl, targetCol, targetRow);
 			}
 			result = { success: true, reason: "Moved to target position" };
 		} else if (action === "swap") {
-			const sourceCol = draggedControl.getColumn();
-			const sourceRow = draggedControl.getRow();
 			let allFit = true;
 
 			for (const occItem of collision.occupyingItems) {
@@ -529,18 +556,10 @@ export default class Tablar extends Control {
 				}
 			}
 
-			if (allFit) {
-				if (this.getDragDropAutoUpdate()) {
-					for (const occItem of collision.occupyingItems) {
-						const tablarItem = this.getItems().find((i) => i.getKey() === occItem.key);
-						if (tablarItem) {
-							tablarItem.setProperty("column", sourceCol);
-							tablarItem.setProperty("row", sourceRow);
-						}
-					}
-					draggedControl.setProperty("column", targetCol);
-					draggedControl.setProperty("row", targetRow);
-				}
+			if (allFit && this.getDragDropAutoUpdate()) {
+				this._updateItemPositions(draggedControl, targetCol, targetRow, collision);
+				result = { success: true, reason: "Swapped with existing items" };
+			} else if (allFit) {
 				result = { success: true, reason: "Swapped with existing items" };
 			} else {
 				result = {
@@ -554,11 +573,44 @@ export default class Tablar extends Control {
 
 		this.fireEvent("drop", {
 			dragged: draggedControl,
+			sourceColumn: sourceCol,
+			sourceRow: sourceRow,
 			targetColumn: targetCol,
 			targetRow: targetRow,
 			occupyingItems: occupyingTablarItems,
 			result,
 			browserEvent,
 		});
+	}
+
+	/**
+	 * Batch-updates item positions using suppressInvalidate on all but the
+	 * last setProperty call, triggering a single re-render.
+	 */
+	private _updateItemPositions(
+		dragged: TablarItem,
+		targetCol: number,
+		targetRow: number,
+		collision?: { occupyingItems: GridItem[] },
+	): void {
+		if (collision) {
+			const sourceCol = dragged.getColumn();
+			const sourceRow = dragged.getRow();
+			for (const occItem of collision.occupyingItems) {
+				const tablarItem = this.getItems().find((i) => i.getKey() === occItem.key);
+				if (tablarItem) {
+					tablarItem.setProperty("column", sourceCol, true);
+					tablarItem.setProperty("row", sourceRow, true);
+				}
+			}
+		}
+		dragged.setProperty("column", targetCol, true);
+		// Last call without suppress triggers a single invalidation
+		dragged.setProperty("row", targetRow);
+	}
+
+	exit(): void {
+		this._removeDropIndicator();
+		this._resourceBundle = undefined;
 	}
 }

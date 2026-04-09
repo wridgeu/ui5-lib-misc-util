@@ -19,6 +19,8 @@ export default class GridvisTablar extends BaseController {
 			rotation: 0,
 			dragDropEnabled: true,
 			dropSwapEnabled: true,
+			dragDropAutoUpdate: true,
+			cornerStyle: "rounded",
 			eventLog: "",
 		});
 		this.getView()!.setModel(playgroundModel, "playground");
@@ -39,11 +41,39 @@ export default class GridvisTablar extends BaseController {
 		this.logEvent(`Press: cell (${col}, ${row}) - ${detail}`);
 	}
 
-	public onCellDrop(event: any): void {
-		const result = event.getParameter("result");
+	public onDropRequested(event: any): void {
+		const action = event.getParameter("action");
 		const col = event.getParameter("targetColumn");
 		const row = event.getParameter("targetRow");
-		this.logEvent(`Drop: at (${col}, ${row}) - ${result.reason}`);
+		this.logEvent(`DropRequested: action=${action} at (${col}, ${row})`);
+		// Example: deny drops on column 1
+		// if (col === 1) { event.preventDefault(); }
+	}
+
+	public onCellDrop(event: any): void {
+		const result = event.getParameter("result");
+		const srcCol = event.getParameter("sourceColumn");
+		const srcRow = event.getParameter("sourceRow");
+		const col = event.getParameter("targetColumn");
+		const row = event.getParameter("targetRow");
+		this.logEvent(
+			`Drop: (${srcCol},${srcRow}) -> (${col},${row}) - ${result.success ? "OK" : "FAIL"}: ${result.reason}`,
+		);
+	}
+
+	public onCornerStyleChange(event: any): void {
+		const key = event.getParameter("selectedItem").getKey();
+		const tablar = this.byId("demoTablar") as any;
+		const domRef = tablar?.getDomRef() as HTMLElement | undefined;
+		if (!domRef) return;
+
+		if (key === "sharp") {
+			domRef.style.setProperty("--ui5MiscUtilTablar-borderRadius", "0");
+			domRef.style.setProperty("--ui5MiscUtilTablarCell-borderRadius", "0");
+		} else {
+			domRef.style.removeProperty("--ui5MiscUtilTablar-borderRadius");
+			domRef.style.removeProperty("--ui5MiscUtilTablarCell-borderRadius");
+		}
 	}
 
 	public onResetLayout(): void {
@@ -59,6 +89,17 @@ export default class GridvisTablar extends BaseController {
 		playgroundModel.setProperty("/rotation", 0);
 		playgroundModel.setProperty("/dragDropEnabled", true);
 		playgroundModel.setProperty("/dropSwapEnabled", true);
+		playgroundModel.setProperty("/dragDropAutoUpdate", true);
+		playgroundModel.setProperty("/cornerStyle", "rounded");
+
+		// Reset CSS custom properties
+		const tablar = this.byId("demoTablar") as any;
+		const domRef = tablar?.getDomRef() as HTMLElement | undefined;
+		if (domRef) {
+			domRef.style.removeProperty("--ui5MiscUtilTablar-borderRadius");
+			domRef.style.removeProperty("--ui5MiscUtilTablarCell-borderRadius");
+		}
+
 		this.logEvent("Layout reset to defaults");
 	}
 
