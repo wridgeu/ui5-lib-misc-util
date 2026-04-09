@@ -1,3 +1,7 @@
+import type Event from "sap/ui/base/Event";
+import type Tablar from "./Tablar";
+import type TablarItem from "./TablarItem";
+
 /**
  * Rotation values for the Tablar grid (degrees).
  */
@@ -32,3 +36,56 @@ export interface GridItem {
 	columnSpan: number;
 	rowSpan: number;
 }
+
+// -- Typed events following UI5 convention: Control$EventParameters + Control$Event --
+
+export interface Tablar$PressEventParameters {
+	/** 1-based logical column */
+	column?: number;
+	/** 1-based logical row */
+	row?: number;
+	/** The TablarItem at this position, or null if empty */
+	item?: TablarItem | null;
+	/** The native browser event */
+	browserEvent?: globalThis.Event;
+}
+
+export type Tablar$PressEvent = Event<Tablar$PressEventParameters, Tablar>;
+
+export interface Tablar$DropRequestedEventParameters {
+	/** The item being dragged */
+	dragged?: TablarItem;
+	/** Target 1-based column */
+	targetColumn?: number;
+	/** Target 1-based row */
+	targetRow?: number;
+	/** Items occupying the target area */
+	occupyingItems?: TablarItem[];
+	/** The intended action */
+	action?: "move" | "swap" | "blocked";
+	/** The native browser event */
+	browserEvent?: DragEvent;
+}
+
+export type Tablar$DropRequestedEvent = Event<Tablar$DropRequestedEventParameters, Tablar>;
+
+export interface Tablar$DropEventParameters {
+	/** The item that was dragged */
+	dragged?: TablarItem;
+	/** Original 1-based column before the drop */
+	sourceColumn?: number;
+	/** Original 1-based row before the drop */
+	sourceRow?: number;
+	/** Target 1-based column */
+	targetColumn?: number;
+	/** Target 1-based row */
+	targetRow?: number;
+	/** Items that occupied the target area */
+	occupyingItems?: TablarItem[];
+	/** The outcome of the drop */
+	result?: TablarDragResult;
+	/** The native browser event */
+	browserEvent?: DragEvent;
+}
+
+export type Tablar$DropEvent = Event<Tablar$DropEventParameters, Tablar>;

@@ -1,11 +1,11 @@
 import type Control from "sap/ui/core/Control";
 import JSONModel from "sap/ui/model/json/JSONModel";
-import type TablarItem from "ui5/misc/util/gridvis/tablar/TablarItem";
-import type { TablarDragResult } from "ui5/misc/util/gridvis/tablar/types";
+import type {
+	Tablar$PressEvent,
+	Tablar$DropRequestedEvent,
+	Tablar$DropEvent,
+} from "ui5/misc/util/gridvis/tablar/types";
 import BaseController from "./BaseController";
-
-// UI5 custom control events use dynamic parameter names
-type UI5Event = { getParameter(name: string): unknown; preventDefault(): void };
 
 /**
  * @namespace demo.util.app.controller
@@ -39,36 +39,36 @@ export default class GridvisTablar extends BaseController {
 		model.setProperty("/eventLog", `[${timestamp}] ${entry}\n${current}`);
 	}
 
-	public onCellPress(event: UI5Event): void {
-		const col = event.getParameter("column") as number;
-		const row = event.getParameter("row") as number;
-		const item = event.getParameter("item") as TablarItem | null;
+	public onCellPress(event: Tablar$PressEvent): void {
+		const col = event.getParameter("column");
+		const row = event.getParameter("row");
+		const item = event.getParameter("item");
 		const detail = item ? item.getTitle() : "empty";
 		this.logEvent(`Press: cell (${col}, ${row}) - ${detail}`);
 	}
 
-	public onDropRequested(event: UI5Event): void {
-		const action = event.getParameter("action") as string;
-		const col = event.getParameter("targetColumn") as number;
-		const row = event.getParameter("targetRow") as number;
+	public onDropRequested(event: Tablar$DropRequestedEvent): void {
+		const action = event.getParameter("action");
+		const col = event.getParameter("targetColumn");
+		const row = event.getParameter("targetRow");
 		this.logEvent(`DropRequested: action=${action} at (${col}, ${row})`);
 		// Example: deny drops on column 1
 		// if (col === 1) { event.preventDefault(); }
 	}
 
-	public onCellDrop(event: UI5Event): void {
-		const result = event.getParameter("result") as TablarDragResult;
-		const srcCol = event.getParameter("sourceColumn") as number;
-		const srcRow = event.getParameter("sourceRow") as number;
-		const col = event.getParameter("targetColumn") as number;
-		const row = event.getParameter("targetRow") as number;
+	public onCellDrop(event: Tablar$DropEvent): void {
+		const result = event.getParameter("result");
+		const srcCol = event.getParameter("sourceColumn");
+		const srcRow = event.getParameter("sourceRow");
+		const col = event.getParameter("targetColumn");
+		const row = event.getParameter("targetRow");
 		this.logEvent(
-			`Drop: (${srcCol},${srcRow}) -> (${col},${row}) - ${result.success ? "OK" : "FAIL"}: ${result.reason}`,
+			`Drop: (${srcCol},${srcRow}) -> (${col},${row}) - ${result?.success ? "OK" : "FAIL"}: ${result?.reason}`,
 		);
 	}
 
-	public onCornerStyleChange(event: UI5Event): void {
-		const selectedItem = event.getParameter("selectedItem") as { getKey(): string };
+	public onCornerStyleChange(event: Tablar$PressEvent): void {
+		const selectedItem = (event as any).getParameter("selectedItem") as { getKey(): string };
 		const key = selectedItem.getKey();
 		const tablar = this.byId("demoTablar") as Control;
 		const domRef = tablar?.getDomRef() as HTMLElement | undefined;
