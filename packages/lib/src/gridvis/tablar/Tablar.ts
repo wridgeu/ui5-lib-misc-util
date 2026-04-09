@@ -48,8 +48,13 @@ export default class Tablar extends Control {
 			/** Whether the control auto-updates item positions after drop */
 			dragDropAutoUpdate: { type: "boolean", defaultValue: true },
 		},
+		dnd: { draggable: false, droppable: true },
 		aggregations: {
-			items: { type: "ui5.misc.util.gridvis.tablar.TablarItem", multiple: true },
+			items: {
+				type: "ui5.misc.util.gridvis.tablar.TablarItem",
+				multiple: true,
+				dnd: { draggable: true, droppable: false, layout: "Horizontal" },
+			},
 		},
 		defaultAggregation: "items",
 		events: {
@@ -72,7 +77,7 @@ export default class Tablar extends Control {
 		},
 	};
 
-	static renderer = TablarRenderer;
+	static readonly renderer = TablarRenderer;
 
 	// Typed getters
 	getColumns(): number {
@@ -112,8 +117,6 @@ export default class Tablar extends Control {
 		if (this.getDragDropEnabled()) {
 			const dndInfo = new DragDropInfo({
 				sourceAggregation: "items",
-				targetAggregation: "items",
-				dropPosition: "On",
 			});
 			dndInfo.attachDragStart((event: DragDropInfo$DragStartEvent) =>
 				this._onDragStart(event),

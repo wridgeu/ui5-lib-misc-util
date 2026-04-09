@@ -50,7 +50,7 @@ export default class BinVis extends Control {
 		},
 	};
 
-	static renderer = BinVisRenderer;
+	static readonly renderer = BinVisRenderer;
 
 	getStartCorner(): StartCorner {
 		return this.getProperty("startCorner") as StartCorner;
