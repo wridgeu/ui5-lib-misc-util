@@ -1,10 +1,3 @@
-// Base fallbacks for SAP theming parameters (overridden by theme-specific values)
-@sapTile_Background: #fff;
-@sapTile_BorderColor: #d9d9d9;
-@sapElement_BorderCornerRadius: 0.25rem;
-@sapTextColor: #000;
-@sapContent_LabelColor: #666;
-
 .ui5MiscUtilTablar {
 	position: relative;
 	box-sizing: border-box;
@@ -45,15 +38,14 @@
 	pointer-events: none;
 	box-sizing: border-box;
 	z-index: 1;
-	transition: grid-column 0.1s, grid-row 0.1s;
 }
 
 .ui5MiscUtilTablarDropIndicator--valid {
 	border-color: @sapPositiveColor;
-	background: fade(@sapPositiveColor, 10%);
+	background: fade(@sapPositiveColor, 8%);
 }
 
 .ui5MiscUtilTablarDropIndicator--invalid {
 	border-color: @sapNegativeColor;
-	background: fade(@sapNegativeColor, 10%);
+	background: fade(@sapNegativeColor, 8%);
 }
