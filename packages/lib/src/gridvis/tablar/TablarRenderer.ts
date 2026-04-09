@@ -42,11 +42,12 @@ const TablarRenderer = {
 
 		// Render each item as a grid cell
 		for (const item of items) {
+			const spans = item.getEffectiveSpans();
 			const rotated = rotateCoordinates(
 				item.getColumn(),
 				item.getRow(),
-				item.getColumnSpan(),
-				item.getRowSpan(),
+				spans.columnSpan,
+				spans.rowSpan,
 				columns,
 				rows,
 				rotation,

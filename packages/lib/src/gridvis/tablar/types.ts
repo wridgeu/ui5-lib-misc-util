@@ -101,3 +101,16 @@ export interface Tablar$DropEventParameters {
 }
 
 export type Tablar$DropEvent = Event<Tablar$DropEventParameters, Tablar>;
+
+export interface Tablar$RotateRequestedEventParameters {
+	/** The item being rotated */
+	item?: TablarItem;
+	/** Rotation before the change */
+	oldRotation?: number;
+	/** Requested new rotation */
+	newRotation?: number;
+	/** The native browser event */
+	browserEvent?: globalThis.Event;
+}
+
+export type Tablar$RotateRequestedEvent = Event<Tablar$RotateRequestedEventParameters, Tablar>;

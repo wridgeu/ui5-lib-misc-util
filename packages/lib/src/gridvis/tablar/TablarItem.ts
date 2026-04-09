@@ -29,6 +29,8 @@ export default class TablarItem extends Element {
 			subtitle: { type: "string", defaultValue: "" },
 			/** State string used for CSS class suffixing (e.g. "occupied", "empty") */
 			state: { type: "string", defaultValue: "" },
+			/** Item rotation in degrees (0, 90, 180, 270). Swaps columnSpan/rowSpan at 90/270. */
+			rotation: { type: "int", defaultValue: 0 },
 		},
 		aggregations: {
 			content: { type: "sap.ui.core.Control", multiple: true },
@@ -61,6 +63,20 @@ export default class TablarItem extends Element {
 	getState(): string {
 		return this.getProperty("state");
 	}
+	getRotation(): number {
+		return this.getProperty("rotation");
+	}
+	/**
+	 * Returns the effective column/row spans accounting for item rotation.
+	 * At 90/270 degrees, columnSpan and rowSpan are swapped.
+	 */
+	getEffectiveSpans(): { columnSpan: number; rowSpan: number } {
+		const r = this.getRotation();
+		if (r === 90 || r === 270) {
+			return { columnSpan: this.getRowSpan(), rowSpan: this.getColumnSpan() };
+		}
+		return { columnSpan: this.getColumnSpan(), rowSpan: this.getRowSpan() };
+	}
 	getContent(): Control[] {
 		return (this.getAggregation("content") as Control[]) ?? [];
 	}
@@ -71,12 +87,13 @@ export default class TablarItem extends Element {
 	 * @returns A plain object with key, column, row, columnSpan, and rowSpan
 	 */
 	toGridItem(): GridItem {
+		const spans = this.getEffectiveSpans();
 		return {
 			key: this.getKey(),
 			column: this.getColumn(),
 			row: this.getRow(),
-			columnSpan: this.getColumnSpan(),
-			rowSpan: this.getRowSpan(),
+			columnSpan: spans.columnSpan,
+			rowSpan: spans.rowSpan,
 		};
 	}
 }

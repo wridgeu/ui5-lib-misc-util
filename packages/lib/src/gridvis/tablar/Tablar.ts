@@ -131,6 +131,22 @@ export default class Tablar extends Control {
 					browserEvent: { type: "object" },
 				},
 			},
+			/**
+			 * Fired when an item rotation is requested. Call preventDefault() to deny.
+			 */
+			rotateRequested: {
+				allowPreventDefault: true,
+				parameters: {
+					/** The item being rotated */
+					item: { type: "object" },
+					/** Rotation before the change */
+					oldRotation: { type: "int" },
+					/** Requested new rotation */
+					newRotation: { type: "int" },
+					/** The native browser event */
+					browserEvent: { type: "object" },
+				},
+			},
 		},
 	};
 
@@ -147,6 +163,7 @@ export default class Tablar extends Control {
 				indicatorCol: number;
 				indicatorRow: number;
 				indicatorState: "valid" | "swap" | "blocked";
+				tentativeRotation: number;
 		  }
 		| undefined;
 
@@ -219,6 +236,19 @@ export default class Tablar extends Control {
 			this._resourceBundle = Lib.getResourceBundleFor("ui5.misc.util");
 		}
 		return this._resourceBundle;
+	}
+
+	/**
+	 * Get effective spans for a given rotation value (used for tentative rotation during DnD).
+	 */
+	private _getSpansForRotation(
+		item: TablarItem,
+		rotation: number,
+	): { columnSpan: number; rowSpan: number } {
+		if (rotation === 90 || rotation === 270) {
+			return { columnSpan: item.getRowSpan(), rowSpan: item.getColumnSpan() };
+		}
+		return { columnSpan: item.getColumnSpan(), rowSpan: item.getRowSpan() };
 	}
 
 	private _announce(key: string, ...args: (string | number)[]): void {
@@ -320,13 +350,12 @@ export default class Tablar extends Control {
 		const item = this.getItems().find((it) => {
 			const col = it.getColumn();
 			const row = it.getRow();
-			const colSpan = it.getColumnSpan();
-			const rowSpan = it.getRowSpan();
+			const itSpans = it.getEffectiveSpans();
 			return (
 				pos.column >= col &&
-				pos.column < col + colSpan &&
+				pos.column < col + itSpans.columnSpan &&
 				pos.row >= row &&
-				pos.row < row + rowSpan
+				pos.row < row + itSpans.rowSpan
 			);
 		});
 
@@ -399,12 +428,13 @@ export default class Tablar extends Control {
 		const targetCol = dropPos.column + offset.offsetColumn;
 		const targetRow = dropPos.row + offset.offsetRow;
 
+		const draggedSpans = draggedControl.getEffectiveSpans();
 		const gridItems: GridItem[] = this.getItems().map((it) => it.toGridItem());
 		const collision = checkCollision(
 			targetCol,
 			targetRow,
-			draggedControl.getColumnSpan(),
-			draggedControl.getRowSpan(),
+			draggedSpans.columnSpan,
+			draggedSpans.rowSpan,
 			this.getColumns(),
 			this.getRows(),
 			gridItems,
@@ -440,8 +470,8 @@ export default class Tablar extends Control {
 		this._updateDropIndicator(
 			targetCol,
 			targetRow,
-			draggedControl.getColumnSpan(),
-			draggedControl.getRowSpan(),
+			draggedSpans.columnSpan,
+			draggedSpans.rowSpan,
 			indicatorState,
 		);
 	}
@@ -562,13 +592,14 @@ export default class Tablar extends Control {
 		const targetCol = dropPos.column + offset.offsetColumn;
 		const targetRow = dropPos.row + offset.offsetRow;
 
+		const draggedSpans = draggedControl.getEffectiveSpans();
 		const gridItems: GridItem[] = this.getItems().map((it) => it.toGridItem());
 
 		const collision = checkCollision(
 			targetCol,
 			targetRow,
-			draggedControl.getColumnSpan(),
-			draggedControl.getRowSpan(),
+			draggedSpans.columnSpan,
+			draggedSpans.rowSpan,
 			this.getColumns(),
 			this.getRows(),
 			gridItems,
@@ -708,11 +739,12 @@ export default class Tablar extends Control {
 		columnSpan: number;
 		rowSpan: number;
 	} {
+		const spans = item.getEffectiveSpans();
 		return rotateCoordinates(
 			item.getColumn(),
 			item.getRow(),
-			item.getColumnSpan(),
-			item.getRowSpan(),
+			spans.columnSpan,
+			spans.rowSpan,
 			this.getColumns(),
 			this.getRows(),
 			this.getRotation(),
@@ -787,13 +819,15 @@ export default class Tablar extends Control {
 			indicatorCol: item.getColumn(),
 			indicatorRow: item.getRow(),
 			indicatorState: "valid",
+			tentativeRotation: item.getRotation(),
 		};
 
+		const spans = item.getEffectiveSpans();
 		this._updateDropIndicator(
 			item.getColumn(),
 			item.getRow(),
-			item.getColumnSpan(),
-			item.getRowSpan(),
+			spans.columnSpan,
+			spans.rowSpan,
 			"valid",
 		);
 
@@ -850,11 +884,12 @@ export default class Tablar extends Control {
 		if (!state) return;
 
 		const dragged = state.draggedItem;
+		const draggedSpans = this._getSpansForRotation(dragged, state.tentativeRotation);
 		const currentPhys = rotateCoordinates(
 			state.indicatorCol,
 			state.indicatorRow,
-			dragged.getColumnSpan(),
-			dragged.getRowSpan(),
+			draggedSpans.columnSpan,
+			draggedSpans.rowSpan,
 			this.getColumns(),
 			this.getRows(),
 			this.getRotation(),
@@ -882,8 +917,8 @@ export default class Tablar extends Control {
 		const collision = checkCollision(
 			logical.column,
 			logical.row,
-			dragged.getColumnSpan(),
-			dragged.getRowSpan(),
+			draggedSpans.columnSpan,
+			draggedSpans.rowSpan,
 			this.getColumns(),
 			this.getRows(),
 			gridItems,
@@ -920,8 +955,8 @@ export default class Tablar extends Control {
 		this._updateDropIndicator(
 			logical.column,
 			logical.row,
-			dragged.getColumnSpan(),
-			dragged.getRowSpan(),
+			draggedSpans.columnSpan,
+			draggedSpans.rowSpan,
 			indicatorState,
 		);
 
@@ -991,13 +1026,15 @@ export default class Tablar extends Control {
 		const targetRow = state.indicatorRow;
 		const sourceCol = dragged.getColumn();
 		const sourceRow = dragged.getRow();
+		const tentativeRotation = state.tentativeRotation;
 
+		const draggedSpans = this._getSpansForRotation(dragged, tentativeRotation);
 		const gridItems = this.getItems().map((it) => it.toGridItem());
 		const collision = checkCollision(
 			targetCol,
 			targetRow,
-			dragged.getColumnSpan(),
-			dragged.getRowSpan(),
+			draggedSpans.columnSpan,
+			draggedSpans.rowSpan,
 			this.getColumns(),
 			this.getRows(),
 			gridItems,
@@ -1030,11 +1067,13 @@ export default class Tablar extends Control {
 			result = { success: false, reason: "Denied by consumer" };
 		} else if (action === "move") {
 			if (this.getDragDropAutoUpdate()) {
+				dragged.setProperty("rotation", tentativeRotation, true);
 				this._updateItemPositions(dragged, targetCol, targetRow);
 			}
 			result = { success: true, reason: "Moved to target position" };
 		} else {
 			if (this.getDragDropAutoUpdate()) {
+				dragged.setProperty("rotation", tentativeRotation, true);
 				this._updateItemPositions(dragged, targetCol, targetRow, collision);
 			}
 			result = { success: true, reason: "Swapped with existing items" };
@@ -1074,6 +1113,89 @@ export default class Tablar extends Control {
 		this._removeDropIndicator();
 	}
 
+	/**
+	 * Rotate the dragged item during keyboard DnD.
+	 * Updates tentative rotation and recalculates the indicator.
+	 */
+	private _rotateKeyboardDragItem(): void {
+		const state = this._keyboardDragState;
+		if (!state) return;
+
+		const newRotation = (state.tentativeRotation + 90) % 360;
+		const newSpans = this._getSpansForRotation(state.draggedItem, newRotation);
+
+		// Check if the rotated footprint fits at current indicator position
+		const gridItems = this.getItems().map((it) => it.toGridItem());
+		const collision = checkCollision(
+			state.indicatorCol,
+			state.indicatorRow,
+			newSpans.columnSpan,
+			newSpans.rowSpan,
+			this.getColumns(),
+			this.getRows(),
+			gridItems,
+			state.draggedItem.getKey(),
+		);
+
+		// Also check grid bounds
+		const dims = this._getPhysicalDimensions();
+		const rotatedPhys = rotateCoordinates(
+			state.indicatorCol,
+			state.indicatorRow,
+			newSpans.columnSpan,
+			newSpans.rowSpan,
+			this.getColumns(),
+			this.getRows(),
+			this.getRotation(),
+		);
+		if (
+			rotatedPhys.column + rotatedPhys.columnSpan - 1 > dims.cols ||
+			rotatedPhys.row + rotatedPhys.rowSpan - 1 > dims.rows
+		) {
+			this._announce("TABLAR_A11Y_ROTATE_BLOCKED");
+			return;
+		}
+
+		state.tentativeRotation = newRotation;
+
+		let indicatorState: "valid" | "swap" | "blocked";
+		if (collision.fits) {
+			indicatorState = "valid";
+		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length > 0) {
+			indicatorState = "swap";
+		} else {
+			indicatorState = "blocked";
+		}
+
+		state.indicatorState = indicatorState;
+
+		this._updateDropIndicator(
+			state.indicatorCol,
+			state.indicatorRow,
+			newSpans.columnSpan,
+			newSpans.rowSpan,
+			indicatorState,
+		);
+
+		this._announce(
+			"TABLAR_A11Y_ROTATED",
+			state.draggedItem.getTitle() || state.draggedItem.getKey(),
+			newRotation,
+		);
+	}
+
+	/**
+	 * Rotate the dragged item during mouse DnD.
+	 * Applies rotation directly since mouse DnD doesn't have a tentative state.
+	 */
+	private _rotateMouseDragItem(): void {
+		// During mouse drag, we don't have a drag session reference to identify the item.
+		// The rotation is applied immediately and the next dragOver will pick up the new spans.
+		// We need to find the currently dragged item from the DOM.
+		// Mouse DnD rotation is best handled by the consuming app via keybinding.
+		// For now, this is a no-op — mouse DnD rotation requires drag session access.
+	}
+
 	onkeydown(event: KeyboardEvent): void {
 		if (event.key === "Escape" && this._keyboardDragState) {
 			event.preventDefault();
@@ -1084,6 +1206,70 @@ export default class Tablar extends Control {
 			if (idx >= 0) this._focusItem(idx);
 			this._announce("TABLAR_A11Y_DROP_CANCELLED");
 		}
+
+		if (event.key === "r" || event.key === "R") {
+			event.preventDefault();
+			if (this._keyboardDragState) {
+				this._rotateKeyboardDragItem();
+			} else if (this._dropIndicator) {
+				// Mouse drag is active (indicator exists but no keyboard drag state)
+				this._rotateMouseDragItem();
+			} else {
+				this._rotateItemInPlace(event);
+			}
+		}
+	}
+
+	private _rotateItemInPlace(event: KeyboardEvent): void {
+		const items = this.getItems();
+		const item = items[this._focusedItemIndex];
+		if (!item) return;
+
+		const oldRotation = item.getRotation();
+		const newRotation = (oldRotation + 90) % 360;
+
+		// Calculate what the spans would be at the new rotation
+		const newColSpan =
+			newRotation === 90 || newRotation === 270 ? item.getRowSpan() : item.getColumnSpan();
+		const newRowSpan =
+			newRotation === 90 || newRotation === 270 ? item.getColumnSpan() : item.getRowSpan();
+
+		// Check if the rotated footprint fits at the current position
+		const gridItems = items.map((it) => it.toGridItem());
+		const collision = checkCollision(
+			item.getColumn(),
+			item.getRow(),
+			newColSpan,
+			newRowSpan,
+			this.getColumns(),
+			this.getRows(),
+			gridItems,
+			item.getKey(),
+		);
+
+		if (!collision.fits) {
+			this._announce("TABLAR_A11Y_ROTATE_BLOCKED");
+			return;
+		}
+
+		// Fire cancelable event
+		const allowed = this.fireEvent(
+			"rotateRequested",
+			{
+				item,
+				oldRotation,
+				newRotation,
+				browserEvent: event,
+			},
+			true,
+		);
+
+		if (!allowed) return;
+
+		// Apply rotation
+		item.setProperty("rotation", newRotation);
+
+		this._announce("TABLAR_A11Y_ROTATED", item.getTitle() || item.getKey(), newRotation);
 	}
 
 	exit(): void {

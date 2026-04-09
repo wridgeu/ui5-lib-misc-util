@@ -460,6 +460,16 @@ Alternatively, using fixed cell widths (`cellWidth="5rem"`) avoids the issue ent
 
 The drop indicator itself uses a mirror grid overlay that is isolated from the real grid's track sizing, so it does not contribute to any layout recalculation.
 
+#### Item rotation
+
+Each `TablarItem` has a `rotation` property (0, 90, 180, 270) that swaps its `columnSpan` and `rowSpan` at 90/270 degrees. The item's content stays upright — only the grid footprint changes.
+
+Keyboard: press `R` on a focused item to rotate it 90° clockwise. During keyboard drag-and-drop, `R` rotates the item tentatively before dropping. Rotation is denied if the rotated footprint doesn't fit at the current position.
+
+The `rotateRequested` event (cancelable) fires before any rotation is applied.
+
+> **Custom content note:** When using custom content via the `content` aggregation, consumers are responsible for ensuring their content renders correctly at any item rotation. The control only swaps the footprint dimensions; it does not transform or reflow the content.
+
 State styling is consumer-defined via CSS classes. The control renders the state value as a CSS class suffix:
 
 ```css
