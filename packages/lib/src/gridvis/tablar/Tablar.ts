@@ -293,8 +293,26 @@ export default class Tablar extends Control {
 			draggedControl.getKey(),
 		);
 
-		const fits =
-			collision.fits || (this.getDropSwapEnabled() && collision.occupyingItems.length > 0);
+		let fits = collision.fits;
+		if (!fits && this.getDropSwapEnabled() && collision.occupyingItems.length > 0) {
+			// Verify the swap is actually feasible
+			const sourceCol = draggedControl.getColumn();
+			const sourceRow = draggedControl.getRow();
+			fits = collision.occupyingItems.every((occItem) => {
+				const filtered = gridItems.filter(
+					(gi) => gi.key !== draggedControl.getKey() && gi.key !== occItem.key,
+				);
+				return checkCollision(
+					sourceCol,
+					sourceRow,
+					occItem.columnSpan,
+					occItem.rowSpan,
+					this.getColumns(),
+					this.getRows(),
+					filtered,
+				).fits;
+			});
+		}
 
 		this._updateDropIndicator(
 			targetCol,

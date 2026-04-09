@@ -1,6 +1,23 @@
+/*
+ * CSS Custom Properties API
+ *
+ * Override on .ui5MiscUtilTablar to customize appearance.
+ * Example: .ui5MiscUtilTablar { --ui5MiscUtilTablar-background: #c4b18a; }
+ *
+ *   --ui5MiscUtilTablar-background       Container background (default: @sapGroup_ContentBackground)
+ *   --ui5MiscUtilTablar-borderColor      Container border color (default: @sapGroup_ContentBorderColor)
+ *   --ui5MiscUtilTablar-borderWidth      Container border width (default: 2px)
+ *   --ui5MiscUtilTablar-borderRadius     Container border radius (default: @sapElement_BorderCornerRadius)
+ *   --ui5MiscUtilTablar-padding          Container inner padding (default: 0.25rem)
+ */
+
 .ui5MiscUtilTablar {
 	position: relative;
 	box-sizing: border-box;
+	background: var(--ui5MiscUtilTablar-background, @sapGroup_ContentBackground);
+	border: var(--ui5MiscUtilTablar-borderWidth, 2px) solid var(--ui5MiscUtilTablar-borderColor, @sapGroup_ContentBorderColor);
+	border-radius: var(--ui5MiscUtilTablar-borderRadius, @sapElement_BorderCornerRadius);
+	padding: var(--ui5MiscUtilTablar-padding, 0.25rem);
 }
 
 .ui5MiscUtilTablarCell {
