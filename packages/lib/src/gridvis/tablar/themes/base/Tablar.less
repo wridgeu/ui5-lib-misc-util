@@ -38,14 +38,15 @@
 	pointer-events: none;
 	box-sizing: border-box;
 	z-index: 1;
+	transition: border-color 0.15s ease, background 0.15s ease;
 }
 
 .ui5MiscUtilTablarDropIndicator--valid {
 	border-color: @sapPositiveColor;
-	background: fade(@sapPositiveColor, 8%);
+	background: fade(@sapPositiveColor, 12%);
 }
 
 .ui5MiscUtilTablarDropIndicator--invalid {
-	border-color: @sapNegativeColor;
-	background: fade(@sapNegativeColor, 8%);
+	border-color: @sapCriticalColor;
+	background: fade(@sapCriticalColor, 10%);
 }
