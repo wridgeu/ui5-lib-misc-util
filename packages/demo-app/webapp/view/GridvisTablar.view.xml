@@ -60,7 +60,7 @@
 					columns="{playground>/columns}" rows="{playground>/rows}"
 					cellWidth="{playground>/cellWidth}" cellHeight="{playground>/cellHeight}"
 					gap="{playground>/gap}"
-					rotation="{playground>/rotation}"
+					rotation="{= parseInt(${playground>/rotation}) }"
 					dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
 					press=".onCellPress"
 					drop=".onCellDrop"
