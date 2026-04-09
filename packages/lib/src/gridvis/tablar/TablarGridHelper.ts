@@ -1,0 +1,195 @@
+import type { GridItem } from "./types";
+
+/**
+ * Map pixel coordinates to a grid cell position, accounting for rotation.
+ *
+ * Divides the container rectangle into a grid of (columns x rows) cells and
+ * determines which cell the given (x, y) pixel offset falls into.
+ * For 90/270 degree rotations, rows and columns are swapped.
+ *
+ * @param rotation - Rotation in degrees (0, 90, 180, 270)
+ * @param containerWidth - Container width in pixels
+ * @param containerHeight - Container height in pixels
+ * @param x - Horizontal pixel offset from container left
+ * @param y - Vertical pixel offset from container top
+ * @param rows - Number of logical rows
+ * @param columns - Number of logical columns
+ * @returns The 1-based logical column and row
+ */
+export function calculatePosition(
+	rotation: number,
+	containerWidth: number,
+	containerHeight: number,
+	x: number,
+	y: number,
+	rows: number,
+	columns: number,
+): { column: number; row: number } {
+	// For 90/270, the physical grid has swapped axes
+	const isRotated = rotation === 90 || rotation === 270;
+	const physicalCols = isRotated ? rows : columns;
+	const physicalRows = isRotated ? columns : rows;
+
+	const cellWidth = containerWidth / physicalCols;
+	const cellHeight = containerHeight / physicalRows;
+
+	let physicalCol = Math.floor(x / cellWidth) + 1;
+	let physicalRow = Math.floor(y / cellHeight) + 1;
+
+	// Clamp to grid bounds
+	physicalCol = Math.max(1, Math.min(physicalCol, physicalCols));
+	physicalRow = Math.max(1, Math.min(physicalRow, physicalRows));
+
+	// Map physical position back to logical position based on rotation
+	return mapPhysicalToLogical(physicalCol, physicalRow, columns, rows, rotation);
+}
+
+/**
+ * Map physical (rendered) grid position to logical grid position based on rotation.
+ */
+function mapPhysicalToLogical(
+	physicalCol: number,
+	physicalRow: number,
+	maxColumns: number,
+	maxRows: number,
+	rotation: number,
+): { column: number; row: number } {
+	switch (rotation) {
+		case 90:
+			return { column: physicalRow, row: maxRows - physicalCol + 1 };
+		case 180:
+			return {
+				column: maxColumns - physicalCol + 1,
+				row: maxRows - physicalRow + 1,
+			};
+		case 270:
+			return { column: maxColumns - physicalRow + 1, row: physicalCol };
+		default: // 0
+			return { column: physicalCol, row: physicalRow };
+	}
+}
+
+/**
+ * Apply rotation transform to logical grid coordinates for rendering.
+ * Converts logical (column, row) to physical (rendered) position.
+ *
+ * @param column - 1-based logical column
+ * @param row - 1-based logical row
+ * @param columnSpan - Number of columns the item spans
+ * @param rowSpan - Number of rows the item spans
+ * @param maxColumns - Total logical columns in the grid
+ * @param maxRows - Total logical rows in the grid
+ * @param rotation - Rotation in degrees (0, 90, 180, 270)
+ * @returns The physical column, row, columnSpan, and rowSpan after rotation
+ */
+export function rotateCoordinates(
+	column: number,
+	row: number,
+	columnSpan: number,
+	rowSpan: number,
+	maxColumns: number,
+	maxRows: number,
+	rotation: number,
+): { column: number; row: number; columnSpan: number; rowSpan: number } {
+	switch (rotation) {
+		case 90:
+			return {
+				column: maxRows - row - rowSpan + 2,
+				row: column,
+				columnSpan: rowSpan,
+				rowSpan: columnSpan,
+			};
+		case 180:
+			return {
+				column: maxColumns - column - columnSpan + 2,
+				row: maxRows - row - rowSpan + 2,
+				columnSpan,
+				rowSpan,
+			};
+		case 270:
+			return {
+				column: row,
+				row: maxColumns - column - columnSpan + 2,
+				columnSpan: rowSpan,
+				rowSpan: columnSpan,
+			};
+		default: // 0
+			return { column, row, columnSpan, rowSpan };
+	}
+}
+
+/**
+ * Check if a cell of given dimensions fits at a position without overlapping existing items.
+ * Also checks grid boundary constraints.
+ *
+ * @param column - 1-based target column
+ * @param row - 1-based target row
+ * @param columnSpan - Number of columns the item spans
+ * @param rowSpan - Number of rows the item spans
+ * @param maxColumns - Total columns in the grid
+ * @param maxRows - Total rows in the grid
+ * @param existingItems - Currently placed items to check against
+ * @param excludeKey - Optional key to exclude from collision checks (the item being moved)
+ * @returns Whether it fits, and which existing items occupy the target area
+ */
+export function checkCollision(
+	column: number,
+	row: number,
+	columnSpan: number,
+	rowSpan: number,
+	maxColumns: number,
+	maxRows: number,
+	existingItems: GridItem[],
+	excludeKey?: string,
+): { fits: boolean; occupyingItems: GridItem[] } {
+	// Boundary check
+	if (
+		column < 1 ||
+		row < 1 ||
+		column + columnSpan - 1 > maxColumns ||
+		row + rowSpan - 1 > maxRows
+	) {
+		return { fits: false, occupyingItems: [] };
+	}
+
+	// Find overlapping items
+	const occupyingItems: GridItem[] = [];
+	for (const item of existingItems) {
+		if (excludeKey && item.key === excludeKey) continue;
+
+		// Check if rectangles overlap
+		const noOverlap =
+			item.column >= column + columnSpan ||
+			column >= item.column + item.columnSpan ||
+			item.row >= row + rowSpan ||
+			row >= item.row + item.rowSpan;
+
+		if (!noOverlap) {
+			occupyingItems.push(item);
+		}
+	}
+
+	return { fits: occupyingItems.length === 0, occupyingItems };
+}
+
+/**
+ * Calculate the drag offset -- where within a multi-span cell the user grabbed.
+ * Used to position the dropped cell relative to where it was picked up.
+ *
+ * @param draggedColumn - 1-based column of the dragged item's origin
+ * @param draggedRow - 1-based row of the dragged item's origin
+ * @param grabColumn - 1-based column where the user clicked to start dragging
+ * @param grabRow - 1-based row where the user clicked to start dragging
+ * @returns The column and row offset to apply when dropping
+ */
+export function calculateDragOffset(
+	draggedColumn: number,
+	draggedRow: number,
+	grabColumn: number,
+	grabRow: number,
+): { offsetColumn: number; offsetRow: number } {
+	return {
+		offsetColumn: draggedColumn - grabColumn,
+		offsetRow: draggedRow - grabRow,
+	};
+}

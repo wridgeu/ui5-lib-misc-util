@@ -1,0 +1,168 @@
+import type ResourceBundle from "sap/base/i18n/ResourceBundle";
+import type BaseObject from "sap/ui/base/Object";
+import type Component from "sap/ui/core/Component";
+import type Control from "sap/ui/core/Control";
+import type Element from "sap/ui/core/Element";
+import Fragment from "sap/ui/core/Fragment";
+import Controller from "sap/ui/core/mvc/Controller";
+import type Context from "sap/ui/model/Context";
+import type ResourceModel from "sap/ui/model/resource/ResourceModel";
+
+/**
+ * Abstract base class for dialog controllers.
+ * Provides lifecycle hooks, event firing helpers, and fragment ID-scoped control lookup.
+ *
+ * This is an alternative to DialogControllerExtension for consumers who prefer
+ * inheritance over composition. The two approaches are independent.
+ *
+ * @namespace ui5.misc.util.dialog
+ * @since 0.1.0
+ */
+export default abstract class AbstractDialogController extends Controller {
+	protected ownerComponent!: Component;
+	protected fragmentId!: string;
+
+	public onInit(): void {}
+	public onBeforeRendering(): void {}
+	public onAfterRendering(): void {}
+	public onExit(): void {}
+
+	/**
+	 * Called by the DialogProvider after initialization and on each reopen.
+	 * Subclasses use this to populate the dialog with the provided data.
+	 *
+	 * @param data - Data payload passed from the caller
+	 */
+	public abstract onData(data: object | Context | BaseObject | null): void | Promise<void>;
+
+	/**
+	 * Stores the owner component reference for model and service access.
+	 *
+	 * @param component - The owning UI5 component
+	 */
+	public setOwnerComponent(component: Component): void {
+		this.ownerComponent = component;
+	}
+
+	/**
+	 * Returns the owner component.
+	 *
+	 * @returns The owning UI5 component
+	 */
+	public getOwnerComponent(): Component {
+		return this.ownerComponent;
+	}
+
+	/**
+	 * Stores the fragment ID prefix used for scoped control lookups.
+	 *
+	 * @param id - The fragment-scoped ID prefix
+	 */
+	public setFragmentId(id: string): void {
+		this.fragmentId = id;
+	}
+
+	/**
+	 * Looks up a control inside the loaded fragment by its local ID.
+	 *
+	 * @param id - The local control ID (without fragment prefix)
+	 * @returns The control or undefined if not found
+	 */
+	public fragmentById<T extends Element>(id: string): T | undefined {
+		return Fragment.byId(this.fragmentId, id) as T | undefined;
+	}
+
+	/**
+	 * Resolves the i18n resource bundle from the owner component.
+	 *
+	 * @returns The resource bundle
+	 */
+	protected async getResourceBundle(): Promise<ResourceBundle> {
+		const i18nModel = this.ownerComponent.getModel("i18n") as ResourceModel;
+		const bundleOrPromise = i18nModel.getResourceBundle();
+		if (bundleOrPromise instanceof Promise) {
+			return bundleOrPromise;
+		}
+		return bundleOrPromise as ResourceBundle;
+	}
+
+	/**
+	 * Fires a custom event on the given control, typically the dialog root element.
+	 *
+	 * @param control - The control to fire the event on
+	 * @param settings - Event ID, parameters, and optional flags
+	 */
+	protected fireDialogEvent(
+		control: Control,
+		settings: {
+			eventId: string;
+			parameters?: object;
+			allowPreventDefault?: boolean;
+			enableEventBubbling?: boolean;
+		},
+	): void {
+		control.fireEvent(
+			settings.eventId,
+			settings.parameters,
+			settings.allowPreventDefault,
+			settings.enableEventBubbling,
+		);
+	}
+
+	/**
+	 * Fires a "CREATE" event with the given data payload.
+	 *
+	 * @param control - The control to fire the event on
+	 * @param data - The creation data
+	 */
+	protected fireCreateEvent(control: Control, data: object): void {
+		this.fireDialogEvent(control, { eventId: "CREATE", parameters: { data } });
+	}
+
+	/**
+	 * Fires a "SAVE" event with the binding context and updated fields.
+	 *
+	 * @param control - The control to fire the event on
+	 * @param source - The binding context of the entity being saved
+	 * @param updateFields - Object containing the updated field values
+	 */
+	protected fireSaveEvent(
+		control: Control,
+		source: Context | null | undefined,
+		updateFields: object,
+	): void {
+		this.fireDialogEvent(control, {
+			eventId: "SAVE",
+			parameters: { source, updateFields },
+		});
+	}
+
+	/**
+	 * Fires a "CANCEL" event.
+	 *
+	 * @param control - The control to fire the event on
+	 */
+	protected fireCancelEvent(control: Control): void {
+		this.fireDialogEvent(control, { eventId: "CANCEL" });
+	}
+
+	/**
+	 * Fires a "DELETE" event with the binding context of the entity to delete.
+	 *
+	 * @param control - The control to fire the event on
+	 * @param data - The binding context of the entity to delete
+	 */
+	protected fireDeleteEvent(control: Control, data: Context | null | undefined): void {
+		this.fireDialogEvent(control, { eventId: "DELETE", parameters: { data } });
+	}
+
+	/**
+	 * Fires an "EDIT" event with the binding context of the entity to edit.
+	 *
+	 * @param control - The control to fire the event on
+	 * @param data - The binding context of the entity to edit
+	 */
+	protected fireEditEvent(control: Control, data: Context | null | undefined): void {
+		this.fireDialogEvent(control, { eventId: "EDIT", parameters: { data } });
+	}
+}

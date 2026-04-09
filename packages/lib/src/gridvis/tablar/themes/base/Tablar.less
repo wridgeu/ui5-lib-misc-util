@@ -1,0 +1,40 @@
+// Base fallbacks for SAP theming parameters (overridden by theme-specific values)
+@sapTile_Background: #fff;
+@sapTile_BorderColor: #d9d9d9;
+@sapElement_BorderCornerRadius: 0.25rem;
+@sapTextColor: #000;
+@sapContent_LabelColor: #666;
+
+.ui5MiscUtilTablar {
+	position: relative;
+	box-sizing: border-box;
+}
+
+.ui5MiscUtilTablarCell {
+	background: @sapTile_Background;
+	border: 1px solid @sapTile_BorderColor;
+	border-radius: @sapElement_BorderCornerRadius;
+	padding: 0.5rem;
+	box-sizing: border-box;
+	overflow: hidden;
+	cursor: pointer;
+	display: flex;
+	flex-direction: column;
+}
+
+.ui5MiscUtilTablarCell__title {
+	font-weight: bold;
+	font-size: 0.875rem;
+	color: @sapTextColor;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.ui5MiscUtilTablarCell__subtitle {
+	font-size: 0.75rem;
+	color: @sapContent_LabelColor;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}

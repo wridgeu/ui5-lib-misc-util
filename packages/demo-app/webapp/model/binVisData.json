@@ -1,0 +1,24 @@
+{
+	"segments2x2": [
+		{ "key": "seg1", "title": "Segment 1", "subtitle": "Top-left content", "state": "active" },
+		{ "key": "seg2", "title": "Segment 2", "subtitle": "Top-right content", "state": "" },
+		{
+			"key": "seg3",
+			"title": "Segment 3",
+			"subtitle": "Bottom-right content",
+			"state": "inactive"
+		},
+		{ "key": "seg4", "title": "Segment 4", "subtitle": "Bottom-left content", "state": "" }
+	],
+	"segments3x3": [
+		{ "key": "seg1", "title": "Segment 1", "subtitle": "Top-left", "state": "active" },
+		{ "key": "seg2", "title": "Segment 2", "subtitle": "Top-center", "state": "" },
+		{ "key": "seg3", "title": "Segment 3", "subtitle": "Top-right", "state": "inactive" },
+		{ "key": "seg4", "title": "Segment 4", "subtitle": "Middle-right", "state": "" },
+		{ "key": "seg5", "title": "Segment 5", "subtitle": "Bottom-right", "state": "active" },
+		{ "key": "seg6", "title": "Segment 6", "subtitle": "Bottom-center", "state": "" },
+		{ "key": "seg7", "title": "Segment 7", "subtitle": "Bottom-left", "state": "" },
+		{ "key": "seg8", "title": "Segment 8", "subtitle": "Middle-left", "state": "inactive" },
+		{ "key": "seg9", "title": "Segment 9", "subtitle": "Center", "state": "" }
+	]
+}

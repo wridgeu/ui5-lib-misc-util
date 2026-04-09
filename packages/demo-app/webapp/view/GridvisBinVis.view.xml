@@ -1,0 +1,68 @@
+<mvc:View controllerName="demo.util.app.controller.GridvisBinVis"
+	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
+	xmlns:core="sap.ui.core"
+	xmlns:binvis="ui5.misc.util.gridvis.binvis">
+	<Page id="binVisPage" title="BinVis Demo" showNavButton="true" navButtonPress=".onNavBack">
+		<content>
+			<VBox class="sapUiSmallMargin">
+				<Title text="BinVis Grid Visualization" level="H3" class="sapUiSmallMarginBottom" />
+
+				<Panel headerText="Configuration" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMargin">
+						<HBox alignItems="Center" class="sapUiSmallMarginBottom">
+							<VBox class="sapUiSmallMarginEnd">
+								<Label text="Columns" />
+								<StepInput value="{playground>/columns}" min="1" max="6" step="1" />
+							</VBox>
+							<VBox class="sapUiSmallMarginEnd">
+								<Label text="Rows" />
+								<StepInput value="{playground>/rows}" min="1" max="6" step="1" />
+							</VBox>
+							<VBox class="sapUiSmallMarginEnd">
+								<Label text="Start Corner" />
+								<Select selectedKey="{playground>/startCorner}">
+									<items>
+										<core:Item key="topLeft" text="Top Left" />
+										<core:Item key="topRight" text="Top Right" />
+										<core:Item key="bottomLeft" text="Bottom Left" />
+										<core:Item key="bottomRight" text="Bottom Right" />
+									</items>
+								</Select>
+							</VBox>
+							<VBox class="sapUiSmallMarginEnd">
+								<Label text="Fill Order" />
+								<Select selectedKey="{playground>/fillOrder}">
+									<items>
+										<core:Item key="spiral" text="Spiral" />
+										<core:Item key="row" text="Row" />
+									</items>
+								</Select>
+							</VBox>
+						</HBox>
+						<Button text="Generate Grid" press=".onGenerateGrid" type="Emphasized" />
+					</VBox>
+				</Panel>
+
+				<binvis:BinVis id="demoBinVis"
+					startCorner="{playground>/startCorner}"
+					columns="{playground>/columns}"
+					rows="{playground>/rows}"
+					fillOrder="{playground>/fillOrder}"
+					segmentPress=".onSegmentPress"
+					segments="{binvis>/segments}">
+					<binvis:BinVisSegment
+						key="{binvis>key}"
+						title="{binvis>title}"
+						subtitle="{binvis>subtitle}"
+						state="{binvis>state}" />
+				</binvis:BinVis>
+
+				<Panel headerText="Event Log" class="sapUiSmallMarginTop">
+					<VBox class="sapUiSmallMargin">
+						<TextArea value="{playground>/eventLog}" rows="6" width="100%" editable="false" growing="true" />
+					</VBox>
+				</Panel>
+			</VBox>
+		</content>
+	</Page>
+</mvc:View>

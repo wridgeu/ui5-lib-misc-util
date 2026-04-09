@@ -1,0 +1,64 @@
+<mvc:View controllerName="demo.util.app.controller.Messaging"
+	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
+	xmlns:core="sap.ui.core">
+	<Page id="messagingPage" title="Messaging Module Demo" showNavButton="true" navButtonPress=".onNavBack">
+		<content>
+			<VBox class="sapUiSmallMargin">
+				<Title text="MessageHandler Demo" level="H3" class="sapUiSmallMarginBottom" />
+
+				<Panel headerText="Custom Message Builder" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMargin">
+						<Label text="Message text" />
+						<Input value="{playground>/messageText}" class="sapUiSmallMarginBottom" />
+						<HBox>
+							<VBox class="sapUiSmallMarginEnd">
+								<Label text="Display Mode" />
+								<Select selectedKey="{playground>/displayMode}">
+									<items>
+										<core:Item key="TOAST" text="Toast" />
+										<core:Item key="BOX" text="Box" />
+										<core:Item key="POPOVER" text="Popover" />
+									</items>
+								</Select>
+							</VBox>
+							<VBox>
+								<Label text="Message Type" />
+								<Select selectedKey="{playground>/messageType}">
+									<items>
+										<core:Item key="Error" text="Error" />
+										<core:Item key="Warning" text="Warning" />
+										<core:Item key="Success" text="Success" />
+										<core:Item key="Information" text="Information" />
+									</items>
+								</Select>
+							</VBox>
+						</HBox>
+						<Button text="Show Custom Message" press=".onShowCustomMessage" type="Emphasized" class="sapUiSmallMarginTop" />
+					</VBox>
+				</Panel>
+
+				<Panel headerText="Quick Actions" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMargin">
+						<HBox>
+							<Button text="Show Success (Toast)" press=".onShowSuccess" class="sapUiSmallMarginEnd" />
+							<Button text="Show Error (Box)" press=".onShowError" type="Reject" class="sapUiSmallMarginEnd" />
+							<Button text="Show Warning (Box)" press=".onShowWarning" type="Attention" class="sapUiSmallMarginEnd" />
+							<Button text="Show Info (Toast)" press=".onShowInfo" />
+						</HBox>
+						<HBox class="sapUiSmallMarginTop">
+							<Button text="Add to Message Model" press=".onAddMessage" class="sapUiSmallMarginEnd" />
+							<Button text="Clear Messages" press=".onClearMessages" class="sapUiSmallMarginEnd" />
+							<Button text="Show Confirm Dialog" press=".onConfirm" />
+						</HBox>
+					</VBox>
+				</Panel>
+
+				<Panel headerText="Event Log">
+					<VBox class="sapUiSmallMargin">
+						<TextArea value="{playground>/eventLog}" rows="6" width="100%" editable="false" growing="true" />
+					</VBox>
+				</Panel>
+			</VBox>
+		</content>
+	</Page>
+</mvc:View>

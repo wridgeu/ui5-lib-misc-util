@@ -1,0 +1,62 @@
+<mvc:View controllerName="demo.util.app.controller.Focus"
+	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
+	xmlns:core="sap.ui.core">
+	<Page id="focusPage" title="Focus Handler Demo" showNavButton="true" navButtonPress=".onNavBack">
+		<content>
+			<VBox class="sapUiSmallMargin">
+				<Title text="FocusHandler Demo" level="H3" class="sapUiSmallMarginBottom" />
+				<Text text="Demonstrates queued focus (last call wins) and forced focus." class="sapUiSmallMarginBottom" />
+
+				<Panel headerText="Configuration" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMargin">
+						<HBox alignItems="Center" class="sapUiSmallMarginBottom">
+							<VBox class="sapUiSmallMarginEnd">
+								<Label text="Target Input" />
+								<Select selectedKey="{playground>/targetInput}">
+									<items>
+										<core:Item key="input1" text="Input 1" />
+										<core:Item key="input2" text="Input 2" />
+										<core:Item key="input3" text="Input 3" />
+									</items>
+								</Select>
+							</VBox>
+							<VBox class="sapUiSmallMarginEnd">
+								<Label text="Add Delay" />
+								<Switch state="{playground>/addDelay}" />
+							</VBox>
+						</HBox>
+						<HBox>
+							<Button text="Set Focus" press=".onSetFocus" type="Emphasized" class="sapUiSmallMarginEnd" />
+							<Button text="Force Focus" press=".onForceToTarget" class="sapUiSmallMarginEnd" />
+						</HBox>
+					</VBox>
+				</Panel>
+
+				<Panel headerText="Inputs" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMargin">
+						<Input id="input1" placeholder="Input 1" class="sapUiSmallMarginBottom" />
+						<Input id="input2" placeholder="Input 2" class="sapUiSmallMarginBottom" />
+						<Input id="input3" placeholder="Input 3" class="sapUiSmallMarginBottom" />
+					</VBox>
+				</Panel>
+
+				<Panel headerText="Quick Actions" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMargin">
+						<HBox>
+							<Button text="Queue Focus to Input 1, then 3" press=".onQueueFocus" class="sapUiSmallMarginEnd" />
+							<Button text="Force Focus to Input 2" press=".onForceFocus" class="sapUiSmallMarginEnd" />
+							<Button text="Clear Focus" press=".onClearFocus" />
+						</HBox>
+					</VBox>
+				</Panel>
+
+				<Panel headerText="Event Log">
+					<VBox class="sapUiSmallMargin">
+						<Text text="Currently focused: {playground>/currentlyFocused}" class="sapUiSmallMarginBottom" />
+						<TextArea value="{playground>/eventLog}" rows="6" width="100%" editable="false" growing="true" />
+					</VBox>
+				</Panel>
+			</VBox>
+		</content>
+	</Page>
+</mvc:View>

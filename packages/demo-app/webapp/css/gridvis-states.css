@@ -1,0 +1,27 @@
+/* Tablar state styles (consumer-defined) */
+.ui5MiscUtilTablarCell--occupied {
+	border-color: var(--sapInformativeColor, #0a6ed1);
+	background: var(--sapInformativeBackground, #e8f4fd);
+}
+.ui5MiscUtilTablarCell--active {
+	border-color: var(--sapPositiveColor, #2b7c2b);
+	background: var(--sapPositiveBackground, #e8f8e8);
+}
+.ui5MiscUtilTablarCell--warning {
+	border-color: var(--sapCriticalColor, #e78c07);
+	background: var(--sapCriticalBackground, #fff3b8);
+}
+.ui5MiscUtilTablarCell--blocked {
+	border-color: var(--sapNegativeColor, #bb0000);
+	background: var(--sapNegativeBackground, #ffe0e0);
+}
+
+/* BinVis state styles (consumer-defined) */
+.ui5MiscUtilBinVisSegment--active {
+	border-color: var(--sapPositiveColor, #2b7c2b);
+	background: var(--sapPositiveBackground, #e8f8e8);
+}
+.ui5MiscUtilBinVisSegment--inactive {
+	opacity: 0.6;
+	border-style: dashed;
+}

@@ -1,0 +1,43 @@
+// Base fallbacks for SAP theming parameters (overridden by theme-specific values)
+@sapTile_Background: #fff;
+@sapTile_BorderColor: #d9d9d9;
+@sapTextColor: #000;
+@sapContent_LabelColor: #666;
+
+.ui5MiscUtilBinVis {
+	border: 2px solid @sapTile_BorderColor;
+	background: @sapTile_Background;
+	box-sizing: border-box;
+}
+
+.ui5MiscUtilBinVisSegment {
+	border: 1px solid @sapTile_BorderColor;
+	padding: 0.25rem;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	cursor: pointer;
+}
+
+.ui5MiscUtilBinVisSegment--empty {
+	cursor: default;
+	opacity: 0.5;
+}
+
+.ui5MiscUtilBinVisSegment__title {
+	font-weight: bold;
+	font-size: 0.875rem;
+	color: @sapTextColor;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.ui5MiscUtilBinVisSegment__subtitle {
+	font-size: 0.75rem;
+	color: @sapContent_LabelColor;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}

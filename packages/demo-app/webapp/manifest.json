@@ -1,0 +1,72 @@
+{
+	"sap.app": {
+		"id": "demo.util.app",
+		"type": "application",
+		"title": "ui5-lib-misc-util Demo",
+		"applicationVersion": {
+			"version": "1.0.0"
+		}
+	},
+	"sap.ui": {
+		"technology": "UI5"
+	},
+	"sap.ui5": {
+		"dependencies": {
+			"minUI5Version": "1.120.0",
+			"libs": {
+				"sap.m": {},
+				"sap.ui.core": {},
+				"sap.ui.layout": {},
+				"ui5.misc.util": {}
+			}
+		},
+		"rootView": {
+			"viewName": "demo.util.app.view.App",
+			"type": "XML",
+			"id": "app"
+		},
+		"models": {
+			"i18n": {
+				"type": "sap.ui.model.resource.ResourceModel",
+				"settings": {
+					"bundleName": "demo.util.app.i18n.i18n",
+					"async": true,
+					"supportedLocales": [""],
+					"fallbackLocale": ""
+				}
+			}
+		},
+		"routing": {
+			"config": {
+				"routerClass": "sap.m.routing.Router",
+				"async": true,
+				"viewType": "XML",
+				"viewPath": "demo.util.app.view",
+				"controlId": "app",
+				"controlAggregation": "pages"
+			},
+			"routes": [
+				{ "name": "overview", "pattern": "", "target": "overview" },
+				{ "name": "dialog", "pattern": "dialog", "target": "dialog" },
+				{ "name": "messaging", "pattern": "messaging", "target": "messaging" },
+				{
+					"name": "messageBoxSequencer",
+					"pattern": "message-box-sequencer",
+					"target": "messageBoxSequencer"
+				},
+				{ "name": "gridvisTablar", "pattern": "gridvis-tablar", "target": "gridvisTablar" },
+				{ "name": "gridvisBinVis", "pattern": "gridvis-binvis", "target": "gridvisBinVis" },
+				{ "name": "focus", "pattern": "focus", "target": "focus" }
+			],
+			"targets": {
+				"overview": { "viewName": "Overview", "viewLevel": 1 },
+				"dialog": { "viewName": "Dialog", "viewLevel": 2 },
+				"messaging": { "viewName": "Messaging", "viewLevel": 2 },
+				"messageBoxSequencer": { "viewName": "MessageBoxSequencer", "viewLevel": 2 },
+				"gridvisTablar": { "viewName": "GridvisTablar", "viewLevel": 2 },
+				"gridvisBinVis": { "viewName": "GridvisBinVis", "viewLevel": 2 },
+				"focus": { "viewName": "Focus", "viewLevel": 2 }
+			}
+		}
+	}
+}

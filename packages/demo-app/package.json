@@ -1,0 +1,27 @@
+{
+	"name": "demo-util-app",
+	"version": "1.0.0",
+	"private": true,
+	"description": "Demo app for ui5-lib-misc-util library",
+	"author": "Marco Beier",
+	"type": "module",
+	"scripts": {
+		"clean": "rimraf dist .ui5",
+		"start": "ui5 serve --open /index.html",
+		"build": "ui5 build",
+		"typecheck": "tsc --noEmit"
+	},
+	"dependencies": {
+		"ui5-lib-misc-util": "*"
+	},
+	"devDependencies": {
+		"@openui5/types": "1.120.25",
+		"@ui5/cli": "^4.0.0",
+		"ui5-middleware-livereload": "^3.0.0",
+		"ui5-tooling-modules": "^3.35.0",
+		"ui5-tooling-transpile": "^3.11.0"
+	},
+	"engines": {
+		"node": ">=22"
+	}
+}

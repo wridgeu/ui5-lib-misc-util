@@ -1,0 +1,11 @@
+{
+	"extends": "../../tsconfig.base.json",
+	"compilerOptions": {
+		"rootDir": ".",
+		"paths": {
+			"ui5/misc/util/*": ["./src/*"]
+		},
+		"types": ["@openui5/types"]
+	},
+	"include": ["src/**/*.ts"]
+}

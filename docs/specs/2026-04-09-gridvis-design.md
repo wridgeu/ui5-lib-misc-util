@@ -1,0 +1,439 @@
+# gridvis Module Design Specification
+
+**Date:** 2026-04-09
+**Status:** Approved
+**Target UI5 Version:** OpenUI5 1.120+
+
+## 1. Overview
+
+The `gridvis` module adds two grid visualization controls to `ui5-lib-misc-util`:
+
+- **Tablar** -- a CSS Grid-based control for visualizing items positioned on a grid. Supports arbitrary dimensions, cell spanning, rotation (0/90/180/270), drag-and-drop with position swapping, and click-to-cell mapping.
+- **BinVis** -- a flexbox-based control for visualizing a container divided into 2x2 segments. Supports configurable start corner, segment press interaction, and consumer-defined state styling.
+
+Both controls are domain-neutral and accept arbitrary content.
+
+## 2. File Structure
+
+```
+packages/lib/src/gridvis/
+  tablar/
+    Tablar.ts                 # Main control (extends sap.ui.core.Control)
+    TablarItem.ts             # Cell element (extends sap.ui.core.Element)
+    TablarRenderer.ts         # Renderer (apiVersion 2)
+    TablarGridHelper.ts       # Pure functions: collision detection, rotation, position calc
+    types.ts                  # Rotation enum, drag result types
+    themes/
+      base/
+        Tablar.less           # Base theme styles
+        library.source.less
+      sap_horizon/
+        library.source.less
+  binvis/
+    BinVis.ts                 # Main control (extends sap.ui.core.Control)
+    BinVisSegment.ts          # Segment element (extends sap.ui.core.Element)
+    BinVisRenderer.ts         # Renderer (apiVersion 2)
+    types.ts                  # StartCorner type
+    themes/
+      base/
+        BinVis.less           # Base theme styles
+        library.source.less
+      sap_horizon/
+        library.source.less
+```
+
+### Tests
+
+```
+packages/lib/test/qunit/gridvis/
+  tablar/
+    TablarGridHelper.qunit.ts   # Pure function tests (collision, rotation, position)
+    Tablar.qunit.ts             # Control tests
+    TablarItem.qunit.ts         # Element property tests
+  binvis/
+    BinVis.qunit.ts             # Control tests
+    BinVisSegment.qunit.ts      # Element property tests
+```
+
+## 3. Tablar Control
+
+### Tablar (extends `sap.ui.core.Control`)
+
+The main grid container. Renders a CSS Grid layout with configurable dimensions. Handles
+click-to-cell mapping and drag-and-drop orchestration.
+
+#### Properties
+
+| Property             | Type                  | Default     | Description                                        |
+| -------------------- | --------------------- | ----------- | -------------------------------------------------- |
+| `columns`            | `int`                 | `1`         | Number of grid columns                             |
+| `rows`               | `int`                 | `1`         | Number of grid rows                                |
+| `cellWidth`          | `sap.ui.core.CSSSize` | `"auto"`    | Width of each cell                                 |
+| `cellHeight`         | `sap.ui.core.CSSSize` | `"5rem"`    | Height of each cell                                |
+| `gap`                | `sap.ui.core.CSSSize` | `"0.25rem"` | Gap between cells                                  |
+| `rotation`           | `int`                 | `0`         | Rotation in degrees (0, 90, 180, 270)              |
+| `dragDropEnabled`    | `boolean`             | `false`     | Enable drag-and-drop                               |
+| `dropSwapEnabled`    | `boolean`             | `false`     | Enable position swapping on drop collision         |
+| `dragDropAutoUpdate` | `boolean`             | `true`      | Auto-update cell position on drop (vs. event-only) |
+
+#### Aggregations
+
+| Aggregation | Type         | Cardinality | Description                      |
+| ----------- | ------------ | ----------- | -------------------------------- |
+| `items`     | `TablarItem` | `0..n`      | Grid cells (default aggregation) |
+
+#### Events
+
+| Event   | Parameters                                                                                                               | Description                    |
+| ------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
+| `press` | `column: int`, `row: int`, `item: TablarItem \| undefined`                                                               | Cell or empty position clicked |
+| `drop`  | `dragged: TablarItem`, `targetColumn: int`, `targetRow: int`, `occupyingItems: TablarItem[]`, `result: TablarDragResult` | Item dropped on grid           |
+
+### TablarItem (extends `sap.ui.core.Element`)
+
+A lightweight element representing a single grid cell. Does not render its own DOM -- the
+parent Tablar's renderer handles all rendering.
+
+#### Properties
+
+| Property     | Type     | Default | Description                                      |
+| ------------ | -------- | ------- | ------------------------------------------------ |
+| `key`        | `string` | `""`    | Unique identifier for this item                  |
+| `column`     | `int`    | `1`     | Grid column position (1-based)                   |
+| `row`        | `int`    | `1`     | Grid row position (1-based)                      |
+| `columnSpan` | `int`    | `1`     | Number of columns to span                        |
+| `rowSpan`    | `int`    | `1`     | Number of rows to span                           |
+| `title`      | `string` | `""`    | Default cell title (used when no custom content) |
+| `subtitle`   | `string` | `""`    | Default cell subtitle                            |
+| `state`      | `string` | `""`    | CSS class suffix for state-based styling         |
+
+#### Aggregations
+
+| Aggregation | Type                  | Cardinality | Description                                     |
+| ----------- | --------------------- | ----------- | ----------------------------------------------- |
+| `content`   | `sap.ui.core.Control` | `0..n`      | Custom content replacing default title/subtitle |
+
+### TablarRenderer (apiVersion 2)
+
+Renders:
+
+1. Outer `<div>` with CSS Grid properties as inline styles:
+    - `display: grid`
+    - `grid-template-columns: repeat(N, cellWidth)`
+    - `grid-template-rows: repeat(N, cellHeight)`
+    - `gap: gapValue`
+    - Rotation applied by swapping rows/columns in the template
+2. For each `TablarItem`: inner `<div>` with:
+    - `grid-column: col / span colSpan`
+    - `grid-row: row / span rowSpan`
+    - CSS class `ui5MiscUtilTablarCell` + optional `ui5MiscUtilTablarCell--{state}`
+    - If item has `content` aggregation: `renderControl()` for each content control
+    - If no custom content: render default title/subtitle spans
+
+### TablarGridHelper (pure functions, no UI5 dependencies)
+
+Extracted business logic for testability:
+
+```typescript
+/** Map pixel coordinates to grid cell, accounting for rotation */
+export function calculatePosition(
+	rotation: number,
+	containerWidth: number,
+	containerHeight: number,
+	x: number,
+	y: number,
+	rows: number,
+	columns: number,
+): { column: number; row: number };
+
+/** Check if a cell of given dimensions fits at position without overlapping existing items */
+export function checkCollision(
+	column: number,
+	row: number,
+	columnSpan: number,
+	rowSpan: number,
+	maxColumns: number,
+	maxRows: number,
+	existingItems: Array<{
+		column: number;
+		row: number;
+		columnSpan: number;
+		rowSpan: number;
+		key: string;
+	}>,
+	excludeKey?: string,
+): { fits: boolean; occupyingItems: Array<{ key: string }> };
+
+/** Calculate drag offset (where within a multi-span cell the user grabbed) */
+export function calculateDragOffset(
+	draggedColumn: number,
+	draggedRow: number,
+	grabColumn: number,
+	grabRow: number,
+): { offsetColumn: number; offsetRow: number };
+
+/** Apply rotation transform to column/row coordinates */
+export function rotateCoordinates(
+	column: number,
+	row: number,
+	columnSpan: number,
+	rowSpan: number,
+	maxColumns: number,
+	maxRows: number,
+	rotation: number,
+): { column: number; row: number; columnSpan: number; rowSpan: number };
+```
+
+### Drag-and-Drop
+
+Uses UI5's `sap.ui.core.dnd.DragDropInfo` framework:
+
+1. **dragStart**: stores grab position in drag session via `setComplexData()`
+2. **drop**: calculates target cell (rotation-aware via `TablarGridHelper`), runs collision
+   check, handles swap or move based on configuration, fires `drop` event
+3. When `dragDropAutoUpdate` is true, the control updates the item's `column`/`row` properties
+   directly. When false, it only fires the event and the consumer handles the update.
+
+The swap logic: when a drop target is occupied and `dropSwapEnabled` is true, check if all
+occupying items fit at the dragged item's original position. If they do, swap all positions.
+If not, the drop is rejected.
+
+### Rotation
+
+Rotation is a pure coordinate transform applied at two levels:
+
+1. **Renderer**: swaps `grid-template-columns` and `grid-template-rows` for 90/270 degree
+   rotations, and remaps item `grid-column`/`grid-row` values
+2. **Click/DnD**: `calculatePosition()` maps pixel coordinates back to logical grid
+   coordinates accounting for rotation
+
+No CSS `transform: rotate()` is used -- the grid itself is restructured.
+
+## 4. BinVis Control
+
+### BinVis (extends `sap.ui.core.Control`)
+
+A container visualizing up to 4 segments in a 2x2 flexbox layout.
+
+#### Properties
+
+| Property      | Type     | Default     | Description                                                                                 |
+| ------------- | -------- | ----------- | ------------------------------------------------------------------------------------------- |
+| `startCorner` | `string` | `"topLeft"` | Which corner segment 1 occupies: `"topLeft"`, `"topRight"`, `"bottomLeft"`, `"bottomRight"` |
+
+#### Aggregations
+
+| Aggregation | Type            | Cardinality | Description                    |
+| ----------- | --------------- | ----------- | ------------------------------ |
+| `segments`  | `BinVisSegment` | `0..4`      | Segments (default aggregation) |
+
+#### Events
+
+| Event          | Parameters                              | Description            |
+| -------------- | --------------------------------------- | ---------------------- |
+| `segmentPress` | `segment: BinVisSegment`, `key: string` | Segment clicked/tapped |
+
+### BinVisSegment (extends `sap.ui.core.Element`)
+
+A lightweight element representing one quadrant of the container.
+
+#### Properties
+
+| Property   | Type     | Default | Description                        |
+| ---------- | -------- | ------- | ---------------------------------- |
+| `key`      | `string` | `""`    | Unique identifier                  |
+| `title`    | `string` | `""`    | Default segment title              |
+| `subtitle` | `string` | `""`    | Default segment subtitle           |
+| `state`    | `string` | `""`    | CSS class suffix for state styling |
+
+#### Aggregations
+
+| Aggregation | Type                  | Cardinality | Description                                     |
+| ----------- | --------------------- | ----------- | ----------------------------------------------- |
+| `content`   | `sap.ui.core.Control` | `0..n`      | Custom content replacing default title/subtitle |
+
+### BinVisRenderer (apiVersion 2)
+
+Renders:
+
+1. Outer `<div>` with flexbox layout:
+    - `display: flex; flex-wrap: wrap`
+    - CSS class `ui5MiscUtilBinVis`
+2. For each segment (ordered by `startCorner`, always clockwise):
+    - Inner `<div>` with `flex: 1 1 50%; min-height: 50%`
+    - CSS class `ui5MiscUtilBinVisSegment` + optional `ui5MiscUtilBinVisSegment--{state}`
+    - If segment has `content` aggregation: `renderControl()` for each
+    - If no custom content: render default title/subtitle spans
+    - Click handler on segment fires `segmentPress` on parent
+
+### Start Corner and Segment Ordering
+
+The `startCorner` property determines which physical quadrant segment 1 occupies. Segments
+always flow clockwise from the start corner:
+
+```
+startCorner: "topLeft"       startCorner: "topRight"
+┌─────┬─────┐               ┌─────┬─────┐
+│  1  │  2  │               │  4  │  1  │
+├─────┼─────┤               ├─────┼─────┤
+│  4  │  3  │               │  3  │  2  │
+└─────┴─────┘               └─────┴─────┘
+
+startCorner: "bottomRight"   startCorner: "bottomLeft"
+┌─────┬─────┐               ┌─────┬─────┐
+│  3  │  4  │               │  2  │  3  │
+├─────┼─────┤               ├─────┼─────┤
+│  2  │  1  │               │  1  │  4  │
+└─────┴─────┘               └─────┴─────┘
+```
+
+The renderer maps segment indices to physical quadrant positions (top-left, top-right,
+bottom-right, bottom-left) based on the start corner. The mapping is a simple clockwise
+rotation of the position array.
+
+## 5. Theming
+
+Both controls use LESS-based theming with SAP theme parameters:
+
+```less
+// Tablar base theme
+.ui5MiscUtilTablar {
+	// Grid container styles
+}
+
+.ui5MiscUtilTablarCell {
+	background: @sapTile_Background;
+	border: 1px solid @sapTile_BorderColor;
+	border-radius: @sapElement_BorderCornerRadius;
+	padding: 0.5rem;
+}
+
+// BinVis base theme
+.ui5MiscUtilBinVis {
+	border: 2px solid @sapTile_BorderColor;
+	background: @sapTile_Background;
+}
+
+.ui5MiscUtilBinVisSegment {
+	border: 1px solid @sapTile_BorderColor;
+	padding: 0.25rem;
+}
+```
+
+**State styling is consumer-defined.** The controls render state values as CSS class suffixes
+(e.g., `ui5MiscUtilTablarCell--active`, `ui5MiscUtilBinVisSegment--occupied`). The library
+ships no default state colors. The demo app and README provide examples of how consumers
+define state styles:
+
+```css
+/* Consumer's app CSS */
+.ui5MiscUtilTablarCell--active {
+	border-color: var(--sapPositiveColor);
+	background: var(--sapPositiveBackground);
+}
+.ui5MiscUtilBinVisSegment--warning {
+	border-color: var(--sapCriticalColor);
+}
+```
+
+## 6. CSS Class Convention
+
+All CSS classes use the library convention prefix `ui5MiscUtil` followed by the control name:
+
+| Control          | Base class                 | State modifier pattern              |
+| ---------------- | -------------------------- | ----------------------------------- |
+| Tablar container | `ui5MiscUtilTablar`        | --                                  |
+| Tablar cell      | `ui5MiscUtilTablarCell`    | `ui5MiscUtilTablarCell--{state}`    |
+| BinVis container | `ui5MiscUtilBinVis`        | --                                  |
+| BinVis segment   | `ui5MiscUtilBinVisSegment` | `ui5MiscUtilBinVisSegment--{state}` |
+
+## 7. library.ts Update
+
+Register the new controls and elements in `library.ts`:
+
+```typescript
+const library = Lib.init({
+	apiVersion: 2,
+	name: "ui5.misc.util",
+	version: "${version}",
+	dependencies: ["sap.ui.core", "sap.m"],
+	types: [],
+	interfaces: [],
+	controls: ["ui5.misc.util.gridvis.tablar.Tablar", "ui5.misc.util.gridvis.binvis.BinVis"],
+	elements: [
+		"ui5.misc.util.gridvis.tablar.TablarItem",
+		"ui5.misc.util.gridvis.binvis.BinVisSegment",
+	],
+	noLibraryCSS: false, // changed from true -- now we ship CSS
+});
+```
+
+## 8. Consumer Usage
+
+### Tablar
+
+```xml
+<grid:Tablar
+  columns="4" rows="3"
+  cellWidth="auto" cellHeight="5rem"
+  rotation="0"
+  dragDropEnabled="true"
+  dropSwapEnabled="true"
+  press=".onTablarPress"
+  drop=".onTablarDrop"
+  items="{/items}">
+  <grid:TablarItem
+    key="{key}"
+    column="{column}" row="{row}"
+    columnSpan="{columnSpan}" rowSpan="{rowSpan}"
+    title="{title}" subtitle="{subtitle}"
+    state="{state}" />
+</grid:Tablar>
+```
+
+### BinVis
+
+```xml
+<bin:BinVis
+  startCorner="topLeft"
+  segmentPress=".onSegmentPress"
+  segments="{/segments}">
+  <bin:BinVisSegment
+    key="{key}"
+    title="{title}"
+    subtitle="{subtitle}"
+    state="{state}" />
+</bin:BinVis>
+```
+
+### BinVis with custom content
+
+```xml
+<bin:BinVis startCorner="topRight">
+  <bin:BinVisSegment key="seg1" state="active">
+    <bin:content>
+      <m:VBox>
+        <m:Text text="Product: MAT-001" />
+        <m:Text text="Qty: 150 EA" />
+      </m:VBox>
+    </bin:content>
+  </bin:BinVisSegment>
+  <bin:BinVisSegment key="seg2" state="empty" />
+</bin:BinVis>
+```
+
+## 9. Known Limitations
+
+- **BinVis is fixed to 2x2 layout.** For arbitrary grid dimensions, the DynamicGrid control
+  (planned for future addition under `gridvis/dynamicgrid/`) will provide that capability.
+- **Tablar rotation is visual only.** It remaps coordinates but does not apply CSS transforms.
+  The grid is physically restructured, which means content inside cells is never rotated.
+- **No TablarTile equivalent.** The old `TablarTile` (XMLComposite wrapping a GenericTile with
+  an embedded Tablar) is dropped. XMLComposite is deprecated/removed in modern UI5.
+  Consumers can compose Tablar inside any container control themselves.
+
+## 10. Documentation
+
+All module documentation lives in `packages/lib/README.md` under new sections for
+`gridvis/tablar` and `gridvis/binvis`. No per-module README files inside `src/` (they would
+be bundled into `dist/` unnecessarily).

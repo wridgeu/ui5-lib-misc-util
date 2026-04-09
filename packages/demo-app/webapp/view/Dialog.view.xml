@@ -1,0 +1,27 @@
+<mvc:View controllerName="demo.util.app.controller.Dialog"
+	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m">
+	<Page id="dialogPage" title="Dialog Module Demo" showNavButton="true" navButtonPress=".onNavBack">
+		<content>
+			<VBox class="sapUiSmallMargin">
+				<Title text="DialogManager Demo" level="H3" />
+				<Text text="Opens a dialog loaded via Fragment.load() with a dedicated controller. Events (SAVE, CANCEL) are handled via the fluent .on() API." class="sapUiSmallMarginBottom" />
+
+				<Panel headerText="Configuration" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMargin">
+						<Label text="Data to pass" />
+						<Input value="{playground>/dataToPass}" class="sapUiSmallMarginBottom" />
+						<Button text="Open Sample Dialog" press=".onOpenDialog" type="Emphasized" />
+					</VBox>
+				</Panel>
+
+				<Panel headerText="Event Log">
+					<VBox class="sapUiSmallMargin">
+						<Label text="Last event received" />
+						<Text text="{playground>/lastEvent}" class="sapUiSmallMarginBottom" />
+						<TextArea value="{playground>/eventLog}" rows="6" width="100%" editable="false" growing="true" />
+					</VBox>
+				</Panel>
+			</VBox>
+		</content>
+	</Page>
+</mvc:View>

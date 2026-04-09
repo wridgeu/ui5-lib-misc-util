@@ -1,0 +1,94 @@
+import type RenderManager from "sap/ui/core/RenderManager";
+import { rotateCoordinates } from "./TablarGridHelper";
+import type Tablar from "./Tablar";
+
+/**
+ * Renderer for the Tablar control.
+ * Renders a CSS Grid container with positioned cells for each TablarItem.
+ *
+ * @namespace ui5.misc.util.gridvis.tablar
+ * @since 0.1.0
+ */
+const TablarRenderer = {
+	apiVersion: 4 as const,
+
+	render(rm: RenderManager, control: Tablar): void {
+		const items = control.getItems();
+		const columns = control.getColumns();
+		const rows = control.getRows();
+		const cellWidth = control.getCellWidth();
+		const cellHeight = control.getCellHeight();
+		const gap = control.getGap();
+		const rotation = control.getRotation();
+
+		// For 90/270 rotation, swap physical rows and columns
+		const isRotated = rotation === 90 || rotation === 270;
+		const physicalCols = isRotated ? rows : columns;
+		const physicalRows = isRotated ? columns : rows;
+
+		// Container
+		rm.openStart("div", control);
+		rm.class("ui5MiscUtilTablar");
+		rm.style("display", "grid");
+		rm.style("grid-template-columns", `repeat(${physicalCols}, ${cellWidth})`);
+		rm.style("grid-template-rows", `repeat(${physicalRows}, ${cellHeight})`);
+		rm.style("gap", gap);
+		rm.openEnd();
+
+		// Render each item as a grid cell
+		for (const item of items) {
+			const rotated = rotateCoordinates(
+				item.getColumn(),
+				item.getRow(),
+				item.getColumnSpan(),
+				item.getRowSpan(),
+				columns,
+				rows,
+				rotation,
+			);
+
+			rm.openStart("div");
+			rm.attr("data-tablar-key", item.getKey());
+			rm.attr("data-tablar-col", String(item.getColumn()));
+			rm.attr("data-tablar-row", String(item.getRow()));
+			rm.class("ui5MiscUtilTablarCell");
+			if (item.getState()) {
+				rm.class(`ui5MiscUtilTablarCell--${item.getState()}`);
+			}
+			rm.style("grid-column", `${rotated.column} / span ${rotated.columnSpan}`);
+			rm.style("grid-row", `${rotated.row} / span ${rotated.rowSpan}`);
+			rm.openEnd();
+
+			// Render content: custom content or default title/subtitle
+			const content = item.getContent();
+			if (content.length > 0) {
+				for (const child of content) {
+					rm.renderControl(child);
+				}
+			} else {
+				const title = item.getTitle();
+				const subtitle = item.getSubtitle();
+				if (title) {
+					rm.openStart("span");
+					rm.class("ui5MiscUtilTablarCell__title");
+					rm.openEnd();
+					rm.text(title);
+					rm.close("span");
+				}
+				if (subtitle) {
+					rm.openStart("span");
+					rm.class("ui5MiscUtilTablarCell__subtitle");
+					rm.openEnd();
+					rm.text(subtitle);
+					rm.close("span");
+				}
+			}
+
+			rm.close("div");
+		}
+
+		rm.close("div");
+	},
+};
+
+export default TablarRenderer;

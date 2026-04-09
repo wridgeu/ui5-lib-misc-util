@@ -1,0 +1,22 @@
+{
+	"sap.app": {
+		"id": "ui5.misc.util",
+		"type": "library",
+		"title": "UI5 Utility Library",
+		"description": "Reusable UI5 utility patterns for OpenUI5 1.120+ applications",
+		"applicationVersion": {
+			"version": "${version}"
+		}
+	},
+	"sap.ui": {
+		"technology": "UI5"
+	},
+	"sap.ui5": {
+		"dependencies": {
+			"libs": {
+				"sap.ui.core": {},
+				"sap.m": {}
+			}
+		}
+	}
+}

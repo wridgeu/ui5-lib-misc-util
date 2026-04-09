@@ -1,0 +1,45 @@
+{
+	"name": "ui5-lib-misc-util",
+	"version": "0.1.0",
+	"description": "Reusable UI5 utility patterns for OpenUI5 1.120+ applications",
+	"keywords": [
+		"dialog",
+		"messaging",
+		"openui5",
+		"sapui5",
+		"ui5",
+		"utilities"
+	],
+	"license": "MIT",
+	"author": "Marco Beier",
+	"files": [
+		"dist/**/*",
+		"src/**/*",
+		"ui5.yaml",
+		"tsconfig.json",
+		"README.md",
+		"LICENSE"
+	],
+	"type": "module",
+	"main": "dist/resources/ui5/misc/util/library.js",
+	"publishConfig": {
+		"access": "public"
+	},
+	"scripts": {
+		"clean": "rimraf dist .ui5",
+		"build": "ui5 build --create-build-manifest",
+		"prepublishOnly": "npm run build",
+		"start": "ui5 serve",
+		"typecheck": "tsc --noEmit"
+	},
+	"devDependencies": {
+		"@openui5/types": "1.120.25",
+		"@types/qunit": "^2.19.13",
+		"@types/sinon": "^21.0.0",
+		"@ui5/cli": "^4.0.0",
+		"ui5-tooling-transpile": "^3.11.0"
+	},
+	"engines": {
+		"node": ">=22"
+	}
+}

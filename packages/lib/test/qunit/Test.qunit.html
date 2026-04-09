@@ -1,0 +1,36 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="utf-8" />
+		<title>QUnit tests for ui5.misc.util</title>
+		<script
+			id="sap-ui-bootstrap"
+			src="../../resources/sap-ui-core.js"
+			data-sap-ui-theme="sap_horizon"
+			data-sap-ui-libs="sap.ui.core,sap.m"
+			data-sap-ui-resourceroots='{ "ui5.misc.util": "../../resources/ui5/misc/util/" }'
+			data-sap-ui-async="true"
+		></script>
+		<link rel="stylesheet" href="../../resources/sap/ui/thirdparty/qunit-2.css" />
+		<script src="../../resources/sap/ui/thirdparty/qunit-2.js"></script>
+		<script src="../../resources/sap/ui/qunit/qunit-junit.js"></script>
+		<script src="../../resources/sap/ui/thirdparty/sinon-4.js"></script>
+		<script>
+			sap.ui.require(
+				[
+					sap.ui.require.toUrl(
+						"test-resources/ui5/misc/util/qunit/" +
+							new URLSearchParams(window.location.search).get("test"),
+					) + ".qunit",
+				],
+				function () {
+					QUnit.start();
+				},
+			);
+		</script>
+	</head>
+	<body>
+		<div id="qunit"></div>
+		<div id="qunit-fixture"></div>
+	</body>
+</html>
