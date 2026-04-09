@@ -1,6 +1,8 @@
 import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import Control from "sap/ui/core/Control";
+import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import Lib from "sap/ui/core/Lib";
+import { InvisibleMessageMode } from "sap/ui/core/library";
 import DragInfo from "sap/ui/core/dnd/DragInfo";
 import type { DragInfo$DragStartEvent } from "sap/ui/core/dnd/DragInfo";
 import DropInfo from "sap/ui/core/dnd/DropInfo";
@@ -13,6 +15,8 @@ import {
 	checkCollision,
 	calculateDragOffset,
 	rotateCoordinates,
+	findItemAtPhysicalCell,
+	mapPhysicalToLogical,
 } from "./TablarGridHelper";
 import type { TablarDragResult, GridItem, UI5PseudoEvent } from "./types";
 
@@ -136,12 +140,23 @@ export default class Tablar extends Control {
 	private _indicatorGrid!: HTMLElement | undefined;
 	private _resourceBundle!: ResourceBundle | undefined;
 	private _dndConfigured!: boolean;
+	private _focusedItemIndex!: number;
+	private _keyboardDragState!:
+		| {
+				draggedItem: TablarItem;
+				indicatorCol: number;
+				indicatorRow: number;
+				indicatorState: "valid" | "swap" | "blocked";
+		  }
+		| undefined;
 
 	init(): void {
 		this._dropIndicator = undefined;
 		this._indicatorGrid = undefined;
 		this._resourceBundle = undefined;
 		this._dndConfigured = false;
+		this._focusedItemIndex = 0;
+		this._keyboardDragState = undefined;
 	}
 
 	// Typed getters
@@ -176,11 +191,41 @@ export default class Tablar extends Control {
 		return (this.getAggregation("items") as TablarItem[]) ?? [];
 	}
 
+	getFocusedItemIndex(): number {
+		return this._focusedItemIndex;
+	}
+
+	_focusItem(index: number): void {
+		const items = this.getItems();
+		if (index < 0 || index >= items.length) return;
+
+		const prevItem = items[this._focusedItemIndex];
+		const nextItem = items[index];
+
+		const prevDom = prevItem?.getDomRef();
+		const nextDom = nextItem?.getDomRef();
+
+		if (prevDom) prevDom.setAttribute("tabindex", "-1");
+		if (nextDom) {
+			nextDom.setAttribute("tabindex", "0");
+			(nextDom as HTMLElement).focus();
+		}
+
+		this._focusedItemIndex = index;
+	}
+
 	private _getResourceBundle(): ResourceBundle | undefined {
 		if (!this._resourceBundle) {
 			this._resourceBundle = Lib.getResourceBundleFor("ui5.misc.util");
 		}
 		return this._resourceBundle;
+	}
+
+	private _announce(key: string, ...args: (string | number)[]): void {
+		const rb = this._getResourceBundle();
+		if (!rb) return;
+		const text = rb.getText(key, args.map(String)) ?? "";
+		InvisibleMessage.getInstance().announce(text, InvisibleMessageMode.Assertive);
 	}
 
 	onBeforeRendering(): void {
@@ -212,6 +257,39 @@ export default class Tablar extends Control {
 			if (domRef && !this._indicatorGrid.parentNode) {
 				domRef.appendChild(this._indicatorGrid);
 			}
+		}
+
+		// Clamp focused index to valid range
+		const items = this.getItems();
+		if (items.length > 0) {
+			this._focusedItemIndex = Math.min(this._focusedItemIndex, items.length - 1);
+		}
+
+		// Track focus changes from mouse clicks
+		const domRef = this.getDomRef() as HTMLElement | null;
+		if (domRef) {
+			domRef.addEventListener("focusin", (e: FocusEvent) => {
+				const target = e.target as HTMLElement;
+				const key = target?.getAttribute("data-tablar-key");
+				if (key) {
+					const idx = this.getItems().findIndex((it) => it.getKey() === key);
+					if (idx >= 0 && idx !== this._focusedItemIndex) {
+						const prevDom = this.getItems()[this._focusedItemIndex]?.getDomRef();
+						if (prevDom) prevDom.setAttribute("tabindex", "-1");
+						target.setAttribute("tabindex", "0");
+						this._focusedItemIndex = idx;
+					}
+				}
+			});
+
+			domRef.addEventListener("focusout", (e: FocusEvent) => {
+				if (this._keyboardDragState) {
+					const related = e.relatedTarget as HTMLElement | null;
+					if (!related || !domRef.contains(related)) {
+						this._cancelKeyboardDrag();
+					}
+				}
+			});
 		}
 	}
 
@@ -624,7 +702,392 @@ export default class Tablar extends Control {
 		dragged.setProperty("row", targetRow);
 	}
 
+	private _getPhysicalPosition(item: TablarItem): {
+		column: number;
+		row: number;
+		columnSpan: number;
+		rowSpan: number;
+	} {
+		return rotateCoordinates(
+			item.getColumn(),
+			item.getRow(),
+			item.getColumnSpan(),
+			item.getRowSpan(),
+			this.getColumns(),
+			this.getRows(),
+			this.getRotation(),
+		);
+	}
+
+	private _getPhysicalDimensions(): { cols: number; rows: number } {
+		const isRotated = this.getRotation() === 90 || this.getRotation() === 270;
+		return {
+			cols: isRotated ? this.getRows() : this.getColumns(),
+			rows: isRotated ? this.getColumns() : this.getRows(),
+		};
+	}
+
+	/**
+	 * Navigate to the next item in a physical direction.
+	 * Scans cells from the focused item's edge until an item is found or the grid edge is reached.
+	 */
+	private _navigateDirection(deltaCol: number, deltaRow: number): void {
+		const items = this.getItems();
+		const focused = items[this._focusedItemIndex];
+		if (!focused) return;
+
+		const phys = this._getPhysicalPosition(focused);
+		const dims = this._getPhysicalDimensions();
+		const gridItems = items.map((it) => it.toGridItem());
+
+		// Start from the edge of the focused item in the given direction
+		let startCol = phys.column;
+		let startRow = phys.row;
+		if (deltaCol > 0) startCol = phys.column + phys.columnSpan - 1;
+		if (deltaRow > 0) startRow = phys.row + phys.rowSpan - 1;
+
+		let col = startCol + deltaCol;
+		let row = startRow + deltaRow;
+
+		while (col >= 1 && col <= dims.cols && row >= 1 && row <= dims.rows) {
+			const found = findItemAtPhysicalCell(
+				col,
+				row,
+				gridItems,
+				this.getColumns(),
+				this.getRows(),
+				this.getRotation(),
+			);
+			if (found && found.key !== focused.getKey()) {
+				const idx = items.findIndex((it) => it.getKey() === found.key);
+				if (idx >= 0) this._focusItem(idx);
+				return;
+			}
+			col += deltaCol;
+			row += deltaRow;
+		}
+	}
+
+	onsapspace(event: UI5PseudoEvent): void {
+		event.preventDefault();
+
+		if (!this.getDragDropEnabled()) {
+			this.onsapenter(event);
+			return;
+		}
+
+		if (this._keyboardDragState) return;
+
+		const items = this.getItems();
+		const item = items[this._focusedItemIndex];
+		if (!item) return;
+
+		this._keyboardDragState = {
+			draggedItem: item,
+			indicatorCol: item.getColumn(),
+			indicatorRow: item.getRow(),
+			indicatorState: "valid",
+		};
+
+		this._updateDropIndicator(
+			item.getColumn(),
+			item.getRow(),
+			item.getColumnSpan(),
+			item.getRowSpan(),
+			"valid",
+		);
+
+		const domRef = item.getDomRef();
+		if (domRef)
+			(domRef as HTMLElement).classList.add("ui5MiscUtilTablarCell--keyboardDragging");
+
+		this._announce(
+			"TABLAR_A11Y_PICKED_UP",
+			item.getTitle() || item.getKey(),
+			item.getColumn(),
+			item.getRow(),
+		);
+	}
+
+	onsapright(event: UI5PseudoEvent): void {
+		event.preventDefault();
+		if (this._keyboardDragState) {
+			this._moveKeyboardIndicator(1, 0);
+		} else {
+			this._navigateDirection(1, 0);
+		}
+	}
+
+	onsapleft(event: UI5PseudoEvent): void {
+		event.preventDefault();
+		if (this._keyboardDragState) {
+			this._moveKeyboardIndicator(-1, 0);
+		} else {
+			this._navigateDirection(-1, 0);
+		}
+	}
+
+	onsapdown(event: UI5PseudoEvent): void {
+		event.preventDefault();
+		if (this._keyboardDragState) {
+			this._moveKeyboardIndicator(0, 1);
+		} else {
+			this._navigateDirection(0, 1);
+		}
+	}
+
+	onsapup(event: UI5PseudoEvent): void {
+		event.preventDefault();
+		if (this._keyboardDragState) {
+			this._moveKeyboardIndicator(0, -1);
+		} else {
+			this._navigateDirection(0, -1);
+		}
+	}
+
+	private _moveKeyboardIndicator(physDeltaCol: number, physDeltaRow: number): void {
+		const state = this._keyboardDragState;
+		if (!state) return;
+
+		const dragged = state.draggedItem;
+		const currentPhys = rotateCoordinates(
+			state.indicatorCol,
+			state.indicatorRow,
+			dragged.getColumnSpan(),
+			dragged.getRowSpan(),
+			this.getColumns(),
+			this.getRows(),
+			this.getRotation(),
+		);
+
+		const newPhysCol = currentPhys.column + physDeltaCol;
+		const newPhysRow = currentPhys.row + physDeltaRow;
+		const dims = this._getPhysicalDimensions();
+
+		if (newPhysCol < 1 || newPhysCol + currentPhys.columnSpan - 1 > dims.cols) return;
+		if (newPhysRow < 1 || newPhysRow + currentPhys.rowSpan - 1 > dims.rows) return;
+
+		const logical = mapPhysicalToLogical(
+			newPhysCol,
+			newPhysRow,
+			this.getColumns(),
+			this.getRows(),
+			this.getRotation(),
+		);
+
+		state.indicatorCol = logical.column;
+		state.indicatorRow = logical.row;
+
+		const gridItems = this.getItems().map((it) => it.toGridItem());
+		const collision = checkCollision(
+			logical.column,
+			logical.row,
+			dragged.getColumnSpan(),
+			dragged.getRowSpan(),
+			this.getColumns(),
+			this.getRows(),
+			gridItems,
+			dragged.getKey(),
+		);
+
+		let indicatorState: "valid" | "swap" | "blocked";
+		if (collision.fits) {
+			indicatorState = "valid";
+		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length > 0) {
+			const sourceCol = dragged.getColumn();
+			const sourceRow = dragged.getRow();
+			const swapFeasible = collision.occupyingItems.every((occItem) => {
+				const filtered = gridItems.filter(
+					(gi) => gi.key !== dragged.getKey() && gi.key !== occItem.key,
+				);
+				return checkCollision(
+					sourceCol,
+					sourceRow,
+					occItem.columnSpan,
+					occItem.rowSpan,
+					this.getColumns(),
+					this.getRows(),
+					filtered,
+				).fits;
+			});
+			indicatorState = swapFeasible ? "swap" : "blocked";
+		} else {
+			indicatorState = "blocked";
+		}
+
+		state.indicatorState = indicatorState;
+
+		this._updateDropIndicator(
+			logical.column,
+			logical.row,
+			dragged.getColumnSpan(),
+			dragged.getRowSpan(),
+			indicatorState,
+		);
+
+		if (indicatorState === "swap" && collision.occupyingItems.length > 0) {
+			const swapItem = this.getItems().find(
+				(i) => i.getKey() === collision.occupyingItems[0].key,
+			);
+			this._announce(
+				"TABLAR_A11Y_INDICATOR_SWAP",
+				logical.column,
+				logical.row,
+				swapItem?.getTitle() || swapItem?.getKey() || "",
+			);
+		} else {
+			const announceKey =
+				indicatorState === "valid"
+					? "TABLAR_A11Y_INDICATOR_MOVE"
+					: "TABLAR_A11Y_INDICATOR_BLOCKED";
+			this._announce(announceKey, logical.column, logical.row);
+		}
+	}
+
+	onsaphome(event: UI5PseudoEvent): void {
+		event.preventDefault();
+		if (this.getItems().length > 0) this._focusItem(0);
+	}
+
+	onsapend(event: UI5PseudoEvent): void {
+		event.preventDefault();
+		const items = this.getItems();
+		if (items.length > 0) this._focusItem(items.length - 1);
+	}
+
+	onsapenter(event: UI5PseudoEvent): void {
+		if (this._keyboardDragState) {
+			event.preventDefault();
+			this._executeKeyboardDrop();
+			return;
+		}
+
+		const target = event.target as HTMLElement | undefined;
+		const key = target?.getAttribute("data-tablar-key");
+		if (!key) return;
+
+		const item = this.getItems().find((it) => it.getKey() === key);
+		if (!item) return;
+
+		this.fireEvent("press", {
+			column: item.getColumn(),
+			row: item.getRow(),
+			item,
+			browserEvent: event.originalEvent ?? event,
+		});
+	}
+
+	private _executeKeyboardDrop(): void {
+		const state = this._keyboardDragState;
+		if (!state) return;
+
+		if (state.indicatorState === "blocked") {
+			this._announce("TABLAR_A11Y_INDICATOR_BLOCKED", state.indicatorCol, state.indicatorRow);
+			return;
+		}
+
+		const dragged = state.draggedItem;
+		const targetCol = state.indicatorCol;
+		const targetRow = state.indicatorRow;
+		const sourceCol = dragged.getColumn();
+		const sourceRow = dragged.getRow();
+
+		const gridItems = this.getItems().map((it) => it.toGridItem());
+		const collision = checkCollision(
+			targetCol,
+			targetRow,
+			dragged.getColumnSpan(),
+			dragged.getRowSpan(),
+			this.getColumns(),
+			this.getRows(),
+			gridItems,
+			dragged.getKey(),
+		);
+
+		const action: "move" | "swap" = collision.fits ? "move" : "swap";
+		const occupyingTablarItems = collision.occupyingItems
+			.map((gi) => this.getItems().find((i) => i.getKey() === gi.key))
+			.filter(Boolean) as TablarItem[];
+
+		const allowed = this.fireEvent(
+			"dropRequested",
+			{
+				dragged,
+				targetColumn: targetCol,
+				targetRow: targetRow,
+				occupyingItems: occupyingTablarItems,
+				action,
+				browserEvent: null,
+			},
+			true,
+		);
+
+		this._cancelKeyboardDrag();
+
+		let result: TablarDragResult;
+
+		if (!allowed) {
+			result = { success: false, reason: "Denied by consumer" };
+		} else if (action === "move") {
+			if (this.getDragDropAutoUpdate()) {
+				this._updateItemPositions(dragged, targetCol, targetRow);
+			}
+			result = { success: true, reason: "Moved to target position" };
+		} else {
+			if (this.getDragDropAutoUpdate()) {
+				this._updateItemPositions(dragged, targetCol, targetRow, collision);
+			}
+			result = { success: true, reason: "Swapped with existing items" };
+		}
+
+		this.fireEvent("drop", {
+			dragged,
+			sourceColumn: sourceCol,
+			sourceRow: sourceRow,
+			targetColumn: targetCol,
+			targetRow: targetRow,
+			occupyingItems: occupyingTablarItems,
+			result,
+			browserEvent: null,
+		});
+
+		if (result.success) {
+			const idx = this.getItems().indexOf(dragged);
+			if (idx >= 0) this._focusItem(idx);
+			this._announce(
+				"TABLAR_A11Y_DROPPED",
+				dragged.getTitle() || dragged.getKey(),
+				targetCol,
+				targetRow,
+			);
+		}
+	}
+
+	private _cancelKeyboardDrag(): void {
+		if (!this._keyboardDragState) return;
+
+		const domRef = this._keyboardDragState.draggedItem.getDomRef();
+		if (domRef)
+			(domRef as HTMLElement).classList.remove("ui5MiscUtilTablarCell--keyboardDragging");
+
+		this._keyboardDragState = undefined;
+		this._removeDropIndicator();
+	}
+
+	onkeydown(event: KeyboardEvent): void {
+		if (event.key === "Escape" && this._keyboardDragState) {
+			event.preventDefault();
+			event.stopPropagation();
+			const item = this._keyboardDragState.draggedItem;
+			this._cancelKeyboardDrag();
+			const idx = this.getItems().indexOf(item);
+			if (idx >= 0) this._focusItem(idx);
+			this._announce("TABLAR_A11Y_DROP_CANCELLED");
+		}
+	}
+
 	exit(): void {
+		this._cancelKeyboardDrag();
 		this._removeDropIndicator();
 		this._resourceBundle = undefined;
 	}

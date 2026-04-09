@@ -56,7 +56,8 @@ const TablarRenderer = {
 			rm.attr("data-tablar-key", item.getKey());
 			rm.attr("data-tablar-col", String(item.getColumn()));
 			rm.attr("data-tablar-row", String(item.getRow()));
-			rm.attr("tabindex", "0");
+			const itemIndex = items.indexOf(item);
+			rm.attr("tabindex", itemIndex === control.getFocusedItemIndex() ? "0" : "-1");
 			rm.accessibilityState(item, {
 				role: "gridcell",
 				colindex: rotated.column,

@@ -11,6 +11,7 @@ export interface UI5PseudoEvent {
 	readonly originalEvent?: MouseEvent | TouchEvent | PointerEvent | KeyboardEvent;
 	readonly clientX?: number;
 	readonly clientY?: number;
+	preventDefault(): void;
 }
 
 /**

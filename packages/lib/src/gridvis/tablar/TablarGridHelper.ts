@@ -47,7 +47,7 @@ export function calculatePosition(
 /**
  * Map physical (rendered) grid position to logical grid position based on rotation.
  */
-function mapPhysicalToLogical(
+export function mapPhysicalToLogical(
 	physicalCol: number,
 	physicalRow: number,
 	maxColumns: number,
@@ -182,6 +182,39 @@ export function checkCollision(
  * @param grabRow - 1-based row where the user clicked to start dragging
  * @returns The column and row offset to apply when dropping
  */
+/**
+ * Find the item occupying a physical grid cell, accounting for spans and rotation.
+ */
+export function findItemAtPhysicalCell(
+	physicalCol: number,
+	physicalRow: number,
+	items: GridItem[],
+	maxColumns: number,
+	maxRows: number,
+	rotation: number,
+): GridItem | undefined {
+	for (const item of items) {
+		const rotated = rotateCoordinates(
+			item.column,
+			item.row,
+			item.columnSpan,
+			item.rowSpan,
+			maxColumns,
+			maxRows,
+			rotation,
+		);
+		if (
+			physicalCol >= rotated.column &&
+			physicalCol < rotated.column + rotated.columnSpan &&
+			physicalRow >= rotated.row &&
+			physicalRow < rotated.row + rotated.rowSpan
+		) {
+			return item;
+		}
+	}
+	return undefined;
+}
+
 export function calculateDragOffset(
 	draggedColumn: number,
 	draggedRow: number,
