@@ -9,6 +9,13 @@
  *   --ui5MiscUtilTablar-borderWidth      Container border width (default: 2px)
  *   --ui5MiscUtilTablar-borderRadius     Container border radius (default: @sapElement_BorderCornerRadius)
  *   --ui5MiscUtilTablar-padding          Container inner padding (default: 0.25rem)
+ *   --ui5MiscUtilTablarCell-borderRadius Item border radius (default: @sapElement_BorderCornerRadius)
+ *
+ * For a flat/industrial look with sharp edges:
+ *   .ui5MiscUtilTablar {
+ *     --ui5MiscUtilTablar-borderRadius: 0;
+ *     --ui5MiscUtilTablarCell-borderRadius: 0;
+ *   }
  */
 
 .ui5MiscUtilTablar {
@@ -33,7 +40,7 @@
 .ui5MiscUtilTablarCell {
 	background: @sapTile_Background;
 	border: 1px solid @sapTile_BorderColor;
-	border-radius: @sapElement_BorderCornerRadius;
+	border-radius: var(--ui5MiscUtilTablarCell-borderRadius, @sapElement_BorderCornerRadius);
 	box-shadow: 0 0 0 1px fade(@sapContent_ShadowColor, 8%), 0 1px 3px fade(@sapContent_ShadowColor, 12%);
 	padding: 0.5rem;
 	box-sizing: border-box;
@@ -72,7 +79,7 @@
 
 .ui5MiscUtilTablarDropIndicator {
 	border: 2px dashed transparent;
-	border-radius: @sapElement_BorderCornerRadius;
+	border-radius: var(--ui5MiscUtilTablarCell-borderRadius, @sapElement_BorderCornerRadius);
 	pointer-events: none;
 	box-sizing: border-box;
 	z-index: 1;
