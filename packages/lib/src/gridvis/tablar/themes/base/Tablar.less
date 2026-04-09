@@ -7,12 +7,23 @@
 	background: @sapTile_Background;
 	border: 1px solid @sapTile_BorderColor;
 	border-radius: @sapElement_BorderCornerRadius;
+	box-shadow: 0 0 0 1px fade(@sapContent_ShadowColor, 8%), 0 1px 3px fade(@sapContent_ShadowColor, 12%);
 	padding: 0.5rem;
 	box-sizing: border-box;
 	overflow: hidden;
 	cursor: pointer;
 	display: flex;
 	flex-direction: column;
+	transition: box-shadow 0.15s ease;
+}
+
+.ui5MiscUtilTablarCell:hover {
+	box-shadow: 0 0 0 1px fade(@sapContent_ShadowColor, 12%), 0 2px 6px fade(@sapContent_ShadowColor, 16%);
+}
+
+.ui5MiscUtilTablarCell:focus-visible {
+	outline: 2px solid @sapContent_FocusColor;
+	outline-offset: -2px;
 }
 
 .ui5MiscUtilTablarCell__title {
