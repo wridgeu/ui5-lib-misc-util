@@ -40,6 +40,20 @@ const TablarRenderer = {
 		rm.style("gap", gap);
 		rm.openEnd();
 
+		// Render debug grid cells for empty positions
+		if (control.getShowGrid()) {
+			for (let r = 1; r <= physicalRows; r++) {
+				for (let c = 1; c <= physicalCols; c++) {
+					rm.openStart("div");
+					rm.class("ui5MiscUtilTablarGridCell");
+					rm.style("grid-column", String(c));
+					rm.style("grid-row", String(r));
+					rm.openEnd();
+					rm.close("div");
+				}
+			}
+		}
+
 		// Render each item as a grid cell
 		for (const item of items) {
 			const spans = item.getEffectiveSpans();

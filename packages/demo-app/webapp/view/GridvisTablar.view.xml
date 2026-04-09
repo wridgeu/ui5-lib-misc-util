@@ -55,6 +55,23 @@
 								<Label text="Auto Update" />
 								<Switch state="{playground>/dragDropAutoUpdate}" />
 							</VBox>
+							<VBox class="sapUiSmallMarginEnd">
+								<Label text="Show Grid" />
+								<Switch state="{playground>/showGrid}" />
+							</VBox>
+						</HBox>
+						<HBox alignItems="Center" class="sapUiSmallMarginBottom">
+							<VBox class="sapUiSmallMarginEnd">
+								<Label text="Layout Preset" />
+								<Select change=".onLayoutPresetChange">
+									<items>
+										<core:Item key="default" text="Default (4x3, packed)" />
+										<core:Item key="sparse" text="Sparse (5x4, room to rotate)" />
+										<core:Item key="full" text="Full (3x3, all 1x1)" />
+										<core:Item key="spanning" text="Spanning (6x4, large items)" />
+									</items>
+								</Select>
+							</VBox>
 						</HBox>
 						<Button text="Reset Layout" press=".onResetLayout" />
 					</VBox>
@@ -83,9 +100,11 @@
 					rotation="{= parseInt(${playground>/rotation}) }"
 					dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
 					dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"
+					showGrid="{playground>/showGrid}"
 					press=".onCellPress"
 					dropRequested=".onDropRequested"
 					drop=".onCellDrop"
+					rotateRequested=".onRotateRequested"
 					items="{tablar>/items}">
 					<tablar:TablarItem
 						key="{tablar>key}"

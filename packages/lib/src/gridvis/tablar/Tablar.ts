@@ -58,6 +58,8 @@ export default class Tablar extends Control {
 			dragDropEnabled: { type: "boolean", defaultValue: false },
 			/** Whether dropping on occupied cells triggers a position swap */
 			dropSwapEnabled: { type: "boolean", defaultValue: false },
+			/** Whether to show a debug grid overlay visualizing all cell positions */
+			showGrid: { type: "boolean", defaultValue: false },
 			/** Whether the control auto-updates item positions after drop */
 			dragDropAutoUpdate: { type: "boolean", defaultValue: true },
 		},
@@ -203,6 +205,9 @@ export default class Tablar extends Control {
 	}
 	getDragDropAutoUpdate(): boolean {
 		return this.getProperty("dragDropAutoUpdate");
+	}
+	getShowGrid(): boolean {
+		return this.getProperty("showGrid");
 	}
 	getItems(): TablarItem[] {
 		return (this.getAggregation("items") as TablarItem[]) ?? [];

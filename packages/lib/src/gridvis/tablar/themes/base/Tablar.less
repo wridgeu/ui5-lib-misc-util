@@ -38,6 +38,13 @@
 	padding: var(--ui5MiscUtilTablar-padding, 0.25rem);
 }
 
+.ui5MiscUtilTablarGridCell {
+	border: 1px dashed fade(@sapContent_ForegroundColor, 20%);
+	border-radius: var(--ui5MiscUtilTablarCell-borderRadius, @sapElement_BorderCornerRadius);
+	box-sizing: border-box;
+	pointer-events: none;
+}
+
 .ui5MiscUtilTablarCell {
 	background: @sapTile_Background;
 	border: 1px solid @sapTile_BorderColor;
@@ -60,7 +67,7 @@
 		0 2px 6px fade(@sapContent_ShadowColor, 16%);
 }
 
-.ui5MiscUtilTablarCell:focus-visible {
+.ui5MiscUtilTablarCell:focus {
 	outline: 2px solid @sapContent_FocusColor;
 	outline-offset: -2px;
 }

@@ -4,6 +4,7 @@ import type {
 	Tablar$PressEvent,
 	Tablar$DropRequestedEvent,
 	Tablar$DropEvent,
+	Tablar$RotateRequestedEvent,
 } from "ui5/misc/util/gridvis/tablar/types";
 import BaseController from "./BaseController";
 
@@ -26,6 +27,7 @@ export default class GridvisTablar extends BaseController {
 			dragDropEnabled: true,
 			dropSwapEnabled: true,
 			dragDropAutoUpdate: true,
+			showGrid: false,
 			cornerStyle: "rounded",
 			eventLog: "",
 		});
@@ -67,6 +69,15 @@ export default class GridvisTablar extends BaseController {
 		);
 	}
 
+	public onRotateRequested(event: Tablar$RotateRequestedEvent): void {
+		const item = event.getParameter("item");
+		const oldRot = event.getParameter("oldRotation");
+		const newRot = event.getParameter("newRotation");
+		this.logEvent(
+			`RotateRequested: ${item?.getTitle() || item?.getKey()} ${oldRot}° → ${newRot}°`,
+		);
+	}
+
 	public onCornerStyleChange(event: Tablar$PressEvent): void {
 		const selectedItem = (event as any).getParameter("selectedItem") as { getKey(): string };
 		const key = selectedItem.getKey();
@@ -81,6 +92,288 @@ export default class GridvisTablar extends BaseController {
 			domRef.style.removeProperty("--ui5MiscUtilTablar-borderRadius");
 			domRef.style.removeProperty("--ui5MiscUtilTablarCell-borderRadius");
 		}
+	}
+
+	public onLayoutPresetChange(event: Tablar$PressEvent): void {
+		const selectedItem = (event as any).getParameter("selectedItem") as { getKey(): string };
+		const key = selectedItem.getKey();
+		const tablarModel = this.getView()!.getModel("tablar") as JSONModel;
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+
+		const layouts: Record<string, { columns: number; rows: number; items: object[] }> = {
+			default: {
+				columns: 4,
+				rows: 3,
+				items: [
+					{
+						key: "item1",
+						column: 1,
+						row: 1,
+						columnSpan: 2,
+						rowSpan: 1,
+						title: "Item 1",
+						subtitle: "Large item",
+						state: "occupied",
+					},
+					{
+						key: "item2",
+						column: 3,
+						row: 1,
+						columnSpan: 1,
+						rowSpan: 2,
+						title: "Item 2",
+						subtitle: "Tall item",
+						state: "occupied",
+					},
+					{
+						key: "item3",
+						column: 4,
+						row: 1,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "Item 3",
+						subtitle: "",
+						state: "active",
+					},
+					{
+						key: "item4",
+						column: 1,
+						row: 2,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "Item 4",
+						subtitle: "Small",
+						state: "",
+					},
+					{
+						key: "item5",
+						column: 2,
+						row: 2,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "Item 5",
+						subtitle: "",
+						state: "warning",
+					},
+					{
+						key: "item6",
+						column: 1,
+						row: 3,
+						columnSpan: 2,
+						rowSpan: 1,
+						title: "Item 6",
+						subtitle: "Bottom row",
+						state: "",
+					},
+					{
+						key: "item7",
+						column: 4,
+						row: 2,
+						columnSpan: 1,
+						rowSpan: 2,
+						title: "Item 7",
+						subtitle: "Corner item",
+						state: "blocked",
+					},
+				],
+			},
+			sparse: {
+				columns: 5,
+				rows: 4,
+				items: [
+					{
+						key: "hu1",
+						column: 1,
+						row: 1,
+						columnSpan: 2,
+						rowSpan: 1,
+						title: "HU-001",
+						subtitle: "Rotatable",
+						state: "occupied",
+					},
+					{
+						key: "hu2",
+						column: 4,
+						row: 1,
+						columnSpan: 1,
+						rowSpan: 2,
+						title: "HU-002",
+						subtitle: "Tall",
+						state: "active",
+					},
+					{
+						key: "hu3",
+						column: 2,
+						row: 2,
+						columnSpan: 2,
+						rowSpan: 1,
+						title: "HU-003",
+						subtitle: "Rotatable",
+						state: "",
+					},
+					{
+						key: "hu4",
+						column: 3,
+						row: 3,
+						columnSpan: 2,
+						rowSpan: 1,
+						title: "HU-004",
+						subtitle: "Wide",
+						state: "warning",
+					},
+				],
+			},
+			full: {
+				columns: 3,
+				rows: 3,
+				items: [
+					{
+						key: "a",
+						column: 1,
+						row: 1,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "A",
+						subtitle: "",
+						state: "occupied",
+					},
+					{
+						key: "b",
+						column: 2,
+						row: 1,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "B",
+						subtitle: "",
+						state: "active",
+					},
+					{
+						key: "c",
+						column: 3,
+						row: 1,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "C",
+						subtitle: "",
+						state: "",
+					},
+					{
+						key: "d",
+						column: 1,
+						row: 2,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "D",
+						subtitle: "",
+						state: "warning",
+					},
+					{
+						key: "e",
+						column: 2,
+						row: 2,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "E",
+						subtitle: "",
+						state: "",
+					},
+					{
+						key: "f",
+						column: 3,
+						row: 2,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "F",
+						subtitle: "",
+						state: "blocked",
+					},
+					{
+						key: "g",
+						column: 1,
+						row: 3,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "G",
+						subtitle: "",
+						state: "",
+					},
+					{
+						key: "h",
+						column: 2,
+						row: 3,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "H",
+						subtitle: "",
+						state: "occupied",
+					},
+					{
+						key: "i",
+						column: 3,
+						row: 3,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "I",
+						subtitle: "",
+						state: "active",
+					},
+				],
+			},
+			spanning: {
+				columns: 6,
+				rows: 4,
+				items: [
+					{
+						key: "s1",
+						column: 1,
+						row: 1,
+						columnSpan: 3,
+						rowSpan: 2,
+						title: "Large HU",
+						subtitle: "3x2 item",
+						state: "occupied",
+					},
+					{
+						key: "s2",
+						column: 5,
+						row: 1,
+						columnSpan: 2,
+						rowSpan: 1,
+						title: "Wide",
+						subtitle: "2x1",
+						state: "active",
+					},
+					{
+						key: "s3",
+						column: 1,
+						row: 3,
+						columnSpan: 1,
+						rowSpan: 2,
+						title: "Tall",
+						subtitle: "1x2",
+						state: "warning",
+					},
+					{
+						key: "s4",
+						column: 3,
+						row: 3,
+						columnSpan: 2,
+						rowSpan: 1,
+						title: "Medium",
+						subtitle: "2x1",
+						state: "",
+					},
+				],
+			},
+		};
+
+		const layout = layouts[key];
+		if (!layout) return;
+
+		playgroundModel.setProperty("/columns", layout.columns);
+		playgroundModel.setProperty("/rows", layout.rows);
+		tablarModel.setProperty("/items", layout.items);
+		this.logEvent(`Layout changed to: ${key}`);
 	}
 
 	public onResetLayout(): void {
