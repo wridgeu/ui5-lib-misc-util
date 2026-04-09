@@ -14,7 +14,7 @@ import {
 	calculateDragOffset,
 	rotateCoordinates,
 } from "./TablarGridHelper";
-import type { TablarDragResult, GridItem } from "./types";
+import type { TablarDragResult, GridItem, UI5PseudoEvent } from "./types";
 
 /**
  * A CSS Grid-based control for visualizing items positioned on a grid.
@@ -214,7 +214,7 @@ export default class Tablar extends Control {
 	}
 
 	/** Handle tap/click - map pixel position to grid cell. */
-	ontap(event: any): void {
+	ontap(event: UI5PseudoEvent): void {
 		const domRef = this.getDomRef();
 		if (!domRef) return;
 

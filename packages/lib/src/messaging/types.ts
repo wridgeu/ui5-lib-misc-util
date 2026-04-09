@@ -35,7 +35,6 @@ export enum MessageDisplayMode {
 }
 
 /** Options for the unified MessageHandler.show() method. */
-/** Options for the unified MessageHandler.show() method. */
 export interface IShowOptions {
 	/** The message severity */
 	type: MessageType;

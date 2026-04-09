@@ -112,7 +112,7 @@ export default class DialogManager extends BaseObject {
 	 */
 	public destroy(): void {
 		for (const [, dialogProvider] of this.dialogs) {
-			dialogProvider.close();
+			dialogProvider.destroy();
 		}
 		this.dialogs.clear();
 		super.destroy();

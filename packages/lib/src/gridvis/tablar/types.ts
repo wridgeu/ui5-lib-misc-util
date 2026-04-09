@@ -3,6 +3,17 @@ import type Tablar from "./Tablar";
 import type TablarItem from "./TablarItem";
 
 /**
+ * Minimal typed interface for UI5 pseudo events (ontap, onsapenter, etc.)
+ * dispatched by the UI5 framework to control event handlers.
+ */
+export interface UI5PseudoEvent {
+	readonly target: EventTarget | null;
+	readonly originalEvent?: MouseEvent | TouchEvent | PointerEvent | KeyboardEvent;
+	readonly clientX?: number;
+	readonly clientY?: number;
+}
+
+/**
  * Rotation values for the Tablar grid (degrees).
  */
 export enum Rotation {

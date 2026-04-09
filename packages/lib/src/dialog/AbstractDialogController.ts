@@ -78,7 +78,13 @@ export default abstract class AbstractDialogController extends Controller {
 	 * @returns The resource bundle
 	 */
 	protected async getResourceBundle(): Promise<ResourceBundle> {
-		const i18nModel = this.ownerComponent.getModel("i18n") as ResourceModel;
+		const i18nModel = this.ownerComponent.getModel("i18n") as ResourceModel | undefined;
+		if (!i18nModel) {
+			throw new Error(
+				'No "i18n" model found on the owner component. ' +
+					'Ensure a ResourceModel named "i18n" is set before calling getResourceBundle().',
+			);
+		}
 		const bundleOrPromise = i18nModel.getResourceBundle();
 		if (bundleOrPromise instanceof Promise) {
 			return bundleOrPromise;

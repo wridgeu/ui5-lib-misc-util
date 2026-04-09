@@ -1,7 +1,7 @@
 import Control from "sap/ui/core/Control";
 import BinVisRenderer from "./BinVisRenderer";
 import BinVisSegment from "./BinVisSegment";
-import type { FillOrder, StartCorner } from "./types";
+import type { FillOrder, StartCorner, UI5PseudoEvent } from "./types";
 
 /**
  * A container control visualizing segments in a configurable NxM CSS Grid layout.
@@ -68,7 +68,7 @@ export default class BinVis extends Control {
 		return (this.getAggregation("segments") as BinVisSegment[]) ?? [];
 	}
 
-	ontap(event: jQuery.Event): void {
+	ontap(event: UI5PseudoEvent): void {
 		// Find the clicked segment by traversing up from the event target
 		const target = event.target as HTMLElement;
 		const segmentEl = target.closest?.("[data-binvis-key]") as HTMLElement | null;

@@ -36,6 +36,7 @@ export default class DialogProvider extends EventProvider {
 	private isOpening = false;
 	private closeFired = false;
 	private cancelPending = false;
+	private exitCalled = false;
 	private readonly dialogModuleId: string;
 	private readonly controllerModuleId?: string;
 	private controller?: AbstractDialogController;
@@ -93,7 +94,18 @@ export default class DialogProvider extends EventProvider {
 
 		if (this.cacheMode === "reuse" && this.dialog && this.controller) {
 			this.closeFired = false;
+			this.exitCalled = false;
 			await this.controller.onData(this.data);
+
+			for (const handler of this.deferredEventHandlers) {
+				if (handler.persistent) {
+					this.dialog.attachEvent(handler.eventType, handler.callback);
+				} else {
+					this.dialog.attachEventOnce(handler.eventType, handler.callback);
+				}
+			}
+			this.deferredEventHandlers = [];
+
 			this.openOverlay();
 			this.isOpened = true;
 			this.isOpening = false;
@@ -165,8 +177,11 @@ export default class DialogProvider extends EventProvider {
 		if (this.cancelPending) {
 			this.cancelPending = false;
 			this.isOpening = false;
-			this.onClose();
-			this.fireEvent("CLOSE");
+			if (!this.closeFired) {
+				this.closeFired = true;
+				this.onClose();
+				this.fireEvent("CLOSE");
+			}
 			return;
 		}
 
@@ -204,7 +219,8 @@ export default class DialogProvider extends EventProvider {
 	}
 
 	protected onClose(): void {
-		if (this.controller) {
+		if (this.controller && !this.exitCalled) {
+			this.exitCalled = true;
 			this.controller.onExit();
 		}
 
@@ -299,7 +315,9 @@ export default class DialogProvider extends EventProvider {
 			this.dialog.destroy();
 		}
 		if (this.controller) {
-			this.controller.onExit();
+			if (!this.exitCalled) {
+				this.controller.onExit();
+			}
 			this.controller = undefined;
 		}
 		this.deferredEventHandlers = [];

@@ -21,6 +21,7 @@ export default class MessageBoxSequencer extends BaseObject {
 	private readonly dialogId: string;
 	private messageQueue: QueuedMessage[] = [];
 	private handlerAttached = false;
+	private destroyed = false;
 
 	constructor() {
 		super();
@@ -65,6 +66,7 @@ export default class MessageBoxSequencer extends BaseObject {
 	}
 
 	private afterCloseHandler(): void {
+		if (this.destroyed) return;
 		this.handlerAttached = false;
 		const next = this.messageQueue.shift();
 		if (next) {
@@ -73,8 +75,13 @@ export default class MessageBoxSequencer extends BaseObject {
 	}
 
 	public destroy(): void {
+		const dialogInstance = this.getDialogInstance();
+		if (dialogInstance && this.handlerAttached) {
+			dialogInstance.detachAfterClose(this.afterCloseHandler, this);
+		}
 		this.messageQueue = [];
 		this.handlerAttached = false;
+		this.destroyed = true;
 		super.destroy();
 	}
 }
