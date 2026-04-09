@@ -25,6 +25,11 @@ const BinVisRenderer = {
 		// Container with CSS Grid
 		rm.openStart("div", control);
 		rm.class("ui5MiscUtilBinVis");
+		rm.accessibilityState(control, {
+			role: "grid",
+			colcount: columns,
+			rowcount: rows,
+		});
 		rm.style("display", "grid");
 		rm.style("grid-template-columns", `repeat(${columns}, 1fr)`);
 		rm.style("grid-template-rows", `repeat(${rows}, 1fr)`);
@@ -38,15 +43,30 @@ const BinVisRenderer = {
 					? segments[segmentIndex]
 					: undefined;
 
-			rm.openStart("div");
-			rm.class("ui5MiscUtilBinVisSegment");
+			const gridRow = Math.floor(domPos / columns) + 1;
+			const gridCol = (domPos % columns) + 1;
 
 			if (segment) {
+				rm.openStart("div", segment);
 				rm.attr("data-binvis-key", segment.getKey());
+				rm.accessibilityState(segment, {
+					role: "gridcell",
+					colindex: gridCol,
+					rowindex: gridRow,
+					label: segment.getTitle() || null,
+				});
+				rm.class("ui5MiscUtilBinVisSegment");
 				if (segment.getState()) {
 					rm.class(`ui5MiscUtilBinVisSegment--${segment.getState()}`);
 				}
 			} else {
+				rm.openStart("div");
+				rm.accessibilityState(undefined, {
+					role: "gridcell",
+					colindex: gridCol,
+					rowindex: gridRow,
+				});
+				rm.class("ui5MiscUtilBinVisSegment");
 				rm.class("ui5MiscUtilBinVisSegment--empty");
 			}
 
@@ -59,7 +79,6 @@ const BinVisRenderer = {
 						rm.renderControl(child);
 					}
 				} else {
-					// default title/subtitle
 					if (segment.getTitle()) {
 						rm.openStart("span");
 						rm.class("ui5MiscUtilBinVisSegment__title");

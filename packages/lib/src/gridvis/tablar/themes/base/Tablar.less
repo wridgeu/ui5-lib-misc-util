@@ -38,3 +38,22 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
+
+.ui5MiscUtilTablarDropIndicator {
+	border: 2px dashed transparent;
+	border-radius: @sapElement_BorderCornerRadius;
+	pointer-events: none;
+	box-sizing: border-box;
+	z-index: 1;
+	transition: grid-column 0.1s, grid-row 0.1s;
+}
+
+.ui5MiscUtilTablarDropIndicator--valid {
+	border-color: @sapPositiveColor;
+	background: fade(@sapPositiveColor, 10%);
+}
+
+.ui5MiscUtilTablarDropIndicator--invalid {
+	border-color: @sapNegativeColor;
+	background: fade(@sapNegativeColor, 10%);
+}

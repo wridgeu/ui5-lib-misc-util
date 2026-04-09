@@ -29,6 +29,11 @@ const TablarRenderer = {
 		// Container
 		rm.openStart("div", control);
 		rm.class("ui5MiscUtilTablar");
+		rm.accessibilityState(control, {
+			role: "grid",
+			colcount: physicalCols,
+			rowcount: physicalRows,
+		});
 		rm.style("display", "grid");
 		rm.style("grid-template-columns", `repeat(${physicalCols}, ${cellWidth})`);
 		rm.style("grid-template-rows", `repeat(${physicalRows}, ${cellHeight})`);
@@ -51,6 +56,15 @@ const TablarRenderer = {
 			rm.attr("data-tablar-key", item.getKey());
 			rm.attr("data-tablar-col", String(item.getColumn()));
 			rm.attr("data-tablar-row", String(item.getRow()));
+			rm.attr("tabindex", "0");
+			rm.accessibilityState(item, {
+				role: "gridcell",
+				colindex: rotated.column,
+				rowindex: rotated.row,
+				colspan: rotated.columnSpan > 1 ? rotated.columnSpan : null,
+				rowspan: rotated.rowSpan > 1 ? rotated.rowSpan : null,
+				label: item.getTitle() || null,
+			});
 			rm.class("ui5MiscUtilTablarCell");
 			if (item.getState()) {
 				rm.class(`ui5MiscUtilTablarCell--${item.getState()}`);

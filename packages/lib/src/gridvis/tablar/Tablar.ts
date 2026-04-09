@@ -2,10 +2,16 @@ import Control from "sap/ui/core/Control";
 import DragInfo from "sap/ui/core/dnd/DragInfo";
 import type { DragInfo$DragStartEvent } from "sap/ui/core/dnd/DragInfo";
 import DropInfo from "sap/ui/core/dnd/DropInfo";
+import type { DropInfo$DragOverEvent } from "sap/ui/core/dnd/DropInfo";
 import type { DropInfo$DropEvent } from "sap/ui/core/dnd/DropInfo";
 import TablarRenderer from "./TablarRenderer";
 import TablarItem from "./TablarItem";
-import { calculatePosition, checkCollision, calculateDragOffset } from "./TablarGridHelper";
+import {
+	calculatePosition,
+	checkCollision,
+	calculateDragOffset,
+	rotateCoordinates,
+} from "./TablarGridHelper";
 import type { TablarDragResult, GridItem } from "./types";
 
 /**
@@ -59,26 +65,68 @@ export default class Tablar extends Control {
 		},
 		defaultAggregation: "items",
 		events: {
+			/**
+			 * Fired when a grid cell is clicked/tapped.
+			 */
 			press: {
 				parameters: {
+					/** 1-based logical column */
 					column: { type: "int" },
+					/** 1-based logical row */
 					row: { type: "int" },
+					/** The TablarItem at this position, or null if empty */
 					item: { type: "object" },
+					/** The native browser event */
+					browserEvent: { type: "object" },
 				},
 			},
+			/**
+			 * Fired before a drop action is executed. Call preventDefault() to deny
+			 * the drop. Consumers can use this for validation, confirmation dialogs,
+			 * or business rule enforcement.
+			 */
+			dropRequested: {
+				allowPreventDefault: true,
+				parameters: {
+					/** The item being dragged */
+					dragged: { type: "object" },
+					/** Target 1-based column */
+					targetColumn: { type: "int" },
+					/** Target 1-based row */
+					targetRow: { type: "int" },
+					/** Items occupying the target area */
+					occupyingItems: { type: "object[]" },
+					/** The intended action: "move", "swap", or "blocked" */
+					action: { type: "string" },
+					/** The native browser event */
+					browserEvent: { type: "object" },
+				},
+			},
+			/**
+			 * Fired after a drop action has been processed (or denied).
+			 */
 			drop: {
 				parameters: {
+					/** The item that was dragged */
 					dragged: { type: "object" },
+					/** Target 1-based column */
 					targetColumn: { type: "int" },
+					/** Target 1-based row */
 					targetRow: { type: "int" },
+					/** Items that occupied the target area */
 					occupyingItems: { type: "object[]" },
+					/** The outcome of the drop */
 					result: { type: "object" },
+					/** The native browser event */
+					browserEvent: { type: "object" },
 				},
 			},
 		},
 	};
 
 	static readonly renderer = TablarRenderer;
+
+	private _dropIndicator: HTMLElement | null = null;
 
 	// Typed getters
 	getColumns(): number {
@@ -113,7 +161,7 @@ export default class Tablar extends Control {
 	}
 
 	onBeforeRendering(): void {
-		// Reconfigure DnD each render cycle
+		this._removeDropIndicator();
 		this.destroyDragDropConfig();
 		if (this.getDragDropEnabled()) {
 			const dragInfo = new DragInfo({ sourceAggregation: "items" });
@@ -121,12 +169,13 @@ export default class Tablar extends Control {
 			this.addDragDropConfig(dragInfo);
 
 			const dropInfo = new DropInfo();
+			dropInfo.attachDragOver((event: DropInfo$DragOverEvent) => this._onDragOver(event));
 			dropInfo.attachDrop((event: DropInfo$DropEvent) => this._onDrop(event));
 			this.addDragDropConfig(dropInfo);
 		}
 	}
 
-	/** Handle tap/click -- map pixel position to grid cell. */
+	/** Handle tap/click - map pixel position to grid cell. */
 	ontap(event: any): void {
 		const domRef = this.getDomRef();
 		if (!domRef) return;
@@ -150,7 +199,6 @@ export default class Tablar extends Control {
 			this.getColumns(),
 		);
 
-		// Find item at this position
 		const item = this.getItems().find((it) => {
 			const col = it.getColumn();
 			const row = it.getRow();
@@ -168,6 +216,7 @@ export default class Tablar extends Control {
 			column: pos.column,
 			row: pos.row,
 			item: item ?? null,
+			browserEvent: nativeEvent,
 		});
 	}
 
@@ -191,9 +240,114 @@ export default class Tablar extends Control {
 		);
 
 		dragSession.setComplexData("tablarStartPos", pos);
+		dragSession.setComplexData("tablarDraggedControl", event.getParameter("target"));
+	}
+
+	private _onDragOver(event: DropInfo$DragOverEvent): void {
+		const dragSession = event.getParameter("dragSession");
+		const browserEvent = event.getParameter("browserEvent");
+		if (!dragSession || !browserEvent) return;
+
+		const draggedControl = dragSession.getComplexData("tablarDraggedControl") as
+			| TablarItem
+			| undefined;
+		if (!draggedControl) return;
+
+		const domRef = this.getDomRef();
+		if (!domRef) return;
+
+		const rect = domRef.getBoundingClientRect();
+		const startPos = dragSession.getComplexData("tablarStartPos") as
+			| { column: number; row: number }
+			| undefined;
+		if (!startPos) return;
+
+		const dropPos = calculatePosition(
+			this.getRotation(),
+			rect.width,
+			rect.height,
+			browserEvent.clientX - rect.left,
+			browserEvent.clientY - rect.top,
+			this.getRows(),
+			this.getColumns(),
+		);
+
+		const offset = calculateDragOffset(
+			draggedControl.getColumn(),
+			draggedControl.getRow(),
+			startPos.column,
+			startPos.row,
+		);
+		const targetCol = dropPos.column + offset.offsetColumn;
+		const targetRow = dropPos.row + offset.offsetRow;
+
+		const gridItems: GridItem[] = this.getItems().map((it) => it.toGridItem());
+		const collision = checkCollision(
+			targetCol,
+			targetRow,
+			draggedControl.getColumnSpan(),
+			draggedControl.getRowSpan(),
+			this.getColumns(),
+			this.getRows(),
+			gridItems,
+			draggedControl.getKey(),
+		);
+
+		const fits =
+			collision.fits || (this.getDropSwapEnabled() && collision.occupyingItems.length > 0);
+
+		this._updateDropIndicator(
+			targetCol,
+			targetRow,
+			draggedControl.getColumnSpan(),
+			draggedControl.getRowSpan(),
+			fits,
+		);
+	}
+
+	private _updateDropIndicator(
+		column: number,
+		row: number,
+		columnSpan: number,
+		rowSpan: number,
+		fits: boolean,
+	): void {
+		const domRef = this.getDomRef();
+		if (!domRef) return;
+
+		if (!this._dropIndicator) {
+			this._dropIndicator = document.createElement("div");
+			this._dropIndicator.classList.add("ui5MiscUtilTablarDropIndicator");
+			domRef.appendChild(this._dropIndicator);
+		}
+
+		const rotated = rotateCoordinates(
+			column,
+			row,
+			columnSpan,
+			rowSpan,
+			this.getColumns(),
+			this.getRows(),
+			this.getRotation(),
+		);
+
+		this._dropIndicator.style.gridColumn = `${rotated.column} / span ${rotated.columnSpan}`;
+		this._dropIndicator.style.gridRow = `${rotated.row} / span ${rotated.rowSpan}`;
+
+		this._dropIndicator.classList.toggle("ui5MiscUtilTablarDropIndicator--valid", fits);
+		this._dropIndicator.classList.toggle("ui5MiscUtilTablarDropIndicator--invalid", !fits);
+	}
+
+	private _removeDropIndicator(): void {
+		if (this._dropIndicator) {
+			this._dropIndicator.remove();
+			this._dropIndicator = null;
+		}
 	}
 
 	private _onDrop(event: DropInfo$DropEvent): void {
+		this._removeDropIndicator();
+
 		const dragSession = event.getParameter("dragSession");
 		const browserEvent = event.getParameter("browserEvent");
 		const draggedControl = event.getParameter("draggedControl") as TablarItem | undefined;
@@ -208,7 +362,6 @@ export default class Tablar extends Control {
 			| undefined;
 		if (!startPos) return;
 
-		// Calculate where the user dropped
 		const dropPos = calculatePosition(
 			this.getRotation(),
 			rect.width,
@@ -219,7 +372,6 @@ export default class Tablar extends Control {
 			this.getColumns(),
 		);
 
-		// Apply drag offset (where within the cell the user grabbed)
 		const offset = calculateDragOffset(
 			draggedControl.getColumn(),
 			draggedControl.getRow(),
@@ -229,10 +381,8 @@ export default class Tablar extends Control {
 		const targetCol = dropPos.column + offset.offsetColumn;
 		const targetRow = dropPos.row + offset.offsetRow;
 
-		// Build list of existing items as GridItems for collision check
 		const gridItems: GridItem[] = this.getItems().map((it) => it.toGridItem());
 
-		// Check if the dragged item fits at the target position
 		const collision = checkCollision(
 			targetCol,
 			targetRow,
@@ -244,17 +394,55 @@ export default class Tablar extends Control {
 			draggedControl.getKey(),
 		);
 
-		let result: TablarDragResult;
+		// Determine the action and occupying items
+		let action: "move" | "swap" | "blocked";
+		const occupyingTablarItems = collision.occupyingItems
+			.map((gi) => this.getItems().find((i) => i.getKey() === gi.key))
+			.filter(Boolean) as TablarItem[];
 
 		if (collision.fits) {
-			// No collision -- move directly
+			action = "move";
+		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length > 0) {
+			action = "swap";
+		} else {
+			action = "blocked";
+		}
+
+		// Fire dropRequested - consumer can preventDefault() to deny
+		const allowed = this.fireEvent(
+			"dropRequested",
+			{
+				dragged: draggedControl,
+				targetColumn: targetCol,
+				targetRow: targetRow,
+				occupyingItems: occupyingTablarItems,
+				action,
+				browserEvent,
+			},
+			true,
+		);
+
+		if (!allowed) {
+			this.fireEvent("drop", {
+				dragged: draggedControl,
+				targetColumn: targetCol,
+				targetRow: targetRow,
+				occupyingItems: occupyingTablarItems,
+				result: { success: false, reason: "Denied by consumer" } as TablarDragResult,
+				browserEvent,
+			});
+			return;
+		}
+
+		let result: TablarDragResult;
+
+		if (action === "move") {
 			if (this.getDragDropAutoUpdate()) {
 				draggedControl.setProperty("column", targetCol);
 				draggedControl.setProperty("row", targetRow);
 			}
 			result = { success: true, reason: "Moved to target position" };
-		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length > 0) {
-			// Try swap -- check if ALL occupying items fit at the dragged item's original position
+		} else if (action === "swap") {
 			const sourceCol = draggedControl.getColumn();
 			const sourceRow = draggedControl.getRow();
 			let allFit = true;
@@ -279,7 +467,6 @@ export default class Tablar extends Control {
 
 			if (allFit) {
 				if (this.getDragDropAutoUpdate()) {
-					// Swap positions
 					for (const occItem of collision.occupyingItems) {
 						const tablarItem = this.getItems().find((i) => i.getKey() === occItem.key);
 						if (tablarItem) {
@@ -301,17 +488,13 @@ export default class Tablar extends Control {
 			result = { success: false, reason: "Target position is occupied" };
 		}
 
-		// Map occupying GridItems back to TablarItems for the event
-		const occupyingTablarItems = collision.occupyingItems
-			.map((gi) => this.getItems().find((i) => i.getKey() === gi.key))
-			.filter(Boolean);
-
 		this.fireEvent("drop", {
 			dragged: draggedControl,
 			targetColumn: targetCol,
 			targetRow: targetRow,
 			occupyingItems: occupyingTablarItems,
 			result,
+			browserEvent,
 		});
 	}
 }
