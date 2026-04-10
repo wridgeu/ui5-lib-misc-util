@@ -588,13 +588,15 @@ QUnit.test(
 // and symmetrically the full rowSpan on each column to the side, so
 // every item adjacent to any cell of the focused footprint is
 // reachable.
+type ArrowEvent = { preventDefault(): void; target: null };
+
 interface TablarNavInternals {
 	_focusItem(index: number): void;
 	_focusedItemIndex: number;
-	onsapdown(event: { preventDefault(): void; target: null }): void;
-	onsapup(event: { preventDefault(): void; target: null }): void;
-	onsapleft(event: { preventDefault(): void; target: null }): void;
-	onsapright(event: { preventDefault(): void; target: null }): void;
+	onsapdown(event: ArrowEvent): void;
+	onsapup(event: ArrowEvent): void;
+	onsapleft(event: ArrowEvent): void;
+	onsapright(event: ArrowEvent): void;
 }
 const navInternals = (t: InstanceType<typeof Tablar>): TablarNavInternals =>
 	t as unknown as TablarNavInternals;
@@ -609,7 +611,8 @@ const navHooks = {
 QUnit.module("Tablar - regression: arrow navigation scans focused item footprint", navHooks);
 
 /**
- * Builds the 4x3 demo layout used by every test in this module.
+ * Declarative description of the 4x3 demo layout used by every test in
+ * this module.
  *
  * ```
  * +-------+-------+-------+-------+
@@ -621,71 +624,35 @@ QUnit.module("Tablar - regression: arrow navigation scans focused item footprint
  * +-------+-------+-------+-------+
  * ```
  */
-const createNavLayout = () =>
-	createTablar({
+const NAV_LAYOUT_ITEMS: ReadonlyArray<{
+	key: string;
+	column: number;
+	row: number;
+	columnSpan: number;
+	rowSpan: number;
+	title: string;
+}> = [
+	{ key: "item1", column: 1, row: 1, columnSpan: 2, rowSpan: 1, title: "Item 1" },
+	{ key: "item2", column: 3, row: 1, columnSpan: 1, rowSpan: 2, title: "Item 2" },
+	{ key: "item3", column: 4, row: 1, columnSpan: 1, rowSpan: 1, title: "Item 3" },
+	{ key: "item5", column: 2, row: 2, columnSpan: 1, rowSpan: 1, title: "Item 5" },
+	{ key: "item7", column: 4, row: 2, columnSpan: 1, rowSpan: 2, title: "Item 7" },
+	{ key: "item6", column: 1, row: 3, columnSpan: 2, rowSpan: 1, title: "Item 6" },
+	{ key: "item4", column: 3, row: 3, columnSpan: 1, rowSpan: 1, title: "Item 4" },
+];
+
+const renderNavLayout = async (): Promise<InstanceType<typeof Tablar>> => {
+	const t = createTablar({
 		columns: 4,
 		rows: 3,
-		items: [
-			createItem({
-				key: "item1",
-				column: 1,
-				row: 1,
-				columnSpan: 2,
-				rowSpan: 1,
-				title: "Item 1",
-			}),
-			createItem({
-				key: "item2",
-				column: 3,
-				row: 1,
-				columnSpan: 1,
-				rowSpan: 2,
-				title: "Item 2",
-			}),
-			createItem({
-				key: "item3",
-				column: 4,
-				row: 1,
-				columnSpan: 1,
-				rowSpan: 1,
-				title: "Item 3",
-			}),
-			createItem({
-				key: "item5",
-				column: 2,
-				row: 2,
-				columnSpan: 1,
-				rowSpan: 1,
-				title: "Item 5",
-			}),
-			createItem({
-				key: "item7",
-				column: 4,
-				row: 2,
-				columnSpan: 1,
-				rowSpan: 2,
-				title: "Item 7",
-			}),
-			createItem({
-				key: "item6",
-				column: 1,
-				row: 3,
-				columnSpan: 2,
-				rowSpan: 1,
-				title: "Item 6",
-			}),
-			createItem({
-				key: "item4",
-				column: 3,
-				row: 3,
-				columnSpan: 1,
-				rowSpan: 1,
-				title: "Item 4",
-			}),
-		],
+		items: NAV_LAYOUT_ITEMS.map((spec) => createItem(spec)),
 	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	return t;
+};
 
-const fakeArrowEvent = () => ({ preventDefault: () => {}, target: null });
+const fakeArrowEvent = (): ArrowEvent => ({ preventDefault: () => {}, target: null });
 
 const focusItemByKey = (t: InstanceType<typeof Tablar>, key: string): void => {
 	const idx = t.getItems().findIndex((it) => it.getKey() === key);
@@ -699,10 +666,7 @@ const focusedKey = (t: InstanceType<typeof Tablar>): string =>
 QUnit.test(
 	"Arrow Down from a wide item lands on an item below any cell of its footprint",
 	async (assert: Assert) => {
-		navTablar = createNavLayout();
-		navTablar.placeAt("qunit-fixture");
-		await nextUIUpdate();
-
+		navTablar = await renderNavLayout();
 		focusItemByKey(navTablar, "item1");
 		navInternals(navTablar).onsapdown(fakeArrowEvent());
 
@@ -717,10 +681,7 @@ QUnit.test(
 QUnit.test(
 	"Arrow Up from a wide item lands on an item above any cell of its footprint",
 	async (assert: Assert) => {
-		navTablar = createNavLayout();
-		navTablar.placeAt("qunit-fixture");
-		await nextUIUpdate();
-
+		navTablar = await renderNavLayout();
 		focusItemByKey(navTablar, "item6");
 		navInternals(navTablar).onsapup(fakeArrowEvent());
 
@@ -735,10 +696,7 @@ QUnit.test(
 QUnit.test(
 	"Arrow Right from a tall item lands on an item beside any cell of its footprint",
 	async (assert: Assert) => {
-		navTablar = createNavLayout();
-		navTablar.placeAt("qunit-fixture");
-		await nextUIUpdate();
-
+		navTablar = await renderNavLayout();
 		// Item 2 is tall (col 3, rows 1-2). Arrow Right should find
 		// Item 3 at (4, 1), which is the first cell encountered when
 		// scanning column 4 from row 1 downward across Item 2's footprint.
@@ -756,10 +714,7 @@ QUnit.test(
 QUnit.test(
 	"Arrow Left from a tall item scans the rows of its footprint",
 	async (assert: Assert) => {
-		navTablar = createNavLayout();
-		navTablar.placeAt("qunit-fixture");
-		await nextUIUpdate();
-
+		navTablar = await renderNavLayout();
 		// Item 7 is tall (col 4, rows 2-3). Arrow Left should find Item 2
 		// at (3, 1-2) — scanning column 3 from row 2 finds Item 2 (which
 		// occupies (3, 2) as its bottom cell). Before the fix, the old
@@ -779,10 +734,7 @@ QUnit.test(
 QUnit.test(
 	"Arrow Down at the bottom edge is a no-op (and does not loop forever)",
 	async (assert: Assert) => {
-		navTablar = createNavLayout();
-		navTablar.placeAt("qunit-fixture");
-		await nextUIUpdate();
-
+		navTablar = await renderNavLayout();
 		focusItemByKey(navTablar, "item6");
 		const before = focusedKey(navTablar);
 		navInternals(navTablar).onsapdown(fakeArrowEvent());

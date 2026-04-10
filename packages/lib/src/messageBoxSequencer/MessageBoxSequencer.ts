@@ -20,7 +20,7 @@ interface QueuedMessage {
 export default class MessageBoxSequencer extends BaseObject {
 	private readonly _dialogId: string;
 	private _messageQueue: QueuedMessage[] = [];
-	private _handlerAttached = false;
+	private _currentDialog: Dialog | null = null;
 	private _destroyed = false;
 
 	constructor() {
@@ -36,7 +36,7 @@ export default class MessageBoxSequencer extends BaseObject {
 	 * @param options - Optional MessageBox.show() options (icon, title, actions, etc.)
 	 */
 	public handleMessage(message: string, options?: object): void {
-		if (this._getDialogInstance()) {
+		if (this._currentDialog) {
 			this._messageQueue.push({ message, options });
 			return;
 		}
@@ -44,9 +44,11 @@ export default class MessageBoxSequencer extends BaseObject {
 	}
 
 	/**
-	 * Shows a MessageBox with this sequencer's scoped ID and attaches the
-	 * {@link _afterCloseHandler} to the resulting dialog instance, if one was
-	 * registered with {@link InstanceManager}.
+	 * Shows a MessageBox with this sequencer's scoped ID, looks up the
+	 * freshly-created dialog instance in {@link InstanceManager}, caches it in
+	 * `_currentDialog`, and attaches the {@link _afterCloseHandler}. Caching
+	 * the reference lets {@link handleMessage} and {@link destroy} avoid
+	 * repeated `InstanceManager.getOpenDialogs()` scans on every call.
 	 *
 	 * @param message - The message text to display
 	 * @param options - Optional MessageBox.show() options (icon, title, actions, etc.)
@@ -56,9 +58,9 @@ export default class MessageBoxSequencer extends BaseObject {
 			...options,
 			id: this._dialogId,
 		});
-		const dialogInstance = this._getDialogInstance();
-		if (dialogInstance) {
-			this._attachAfterCloseHandler(dialogInstance);
+		this._currentDialog = this._getDialogInstance() ?? null;
+		if (this._currentDialog) {
+			this._currentDialog.attachAfterClose(this._afterCloseHandler, this);
 		}
 	}
 
@@ -66,13 +68,6 @@ export default class MessageBoxSequencer extends BaseObject {
 		return (InstanceManager.getOpenDialogs() as Dialog[]).find(
 			(dialog) => dialog.getId() === this._dialogId,
 		);
-	}
-
-	private _attachAfterCloseHandler(dialogInstance: Dialog): void {
-		if (!this._handlerAttached) {
-			this._handlerAttached = true;
-			dialogInstance.attachAfterClose(this._afterCloseHandler, this);
-		}
 	}
 
 	/**
@@ -84,7 +79,7 @@ export default class MessageBoxSequencer extends BaseObject {
 	 */
 	private _afterCloseHandler(): void {
 		if (this._destroyed) return;
-		this._handlerAttached = false;
+		this._currentDialog = null;
 		const next = this._messageQueue.shift();
 		if (next) {
 			this._showAndAttach(next.message, next.options);
@@ -92,12 +87,11 @@ export default class MessageBoxSequencer extends BaseObject {
 	}
 
 	public destroy(): void {
-		const dialogInstance = this._getDialogInstance();
-		if (dialogInstance && this._handlerAttached) {
-			dialogInstance.detachAfterClose(this._afterCloseHandler, this);
+		if (this._currentDialog) {
+			this._currentDialog.detachAfterClose(this._afterCloseHandler, this);
+			this._currentDialog = null;
 		}
 		this._messageQueue = [];
-		this._handlerAttached = false;
 		this._destroyed = true;
 		super.destroy();
 	}

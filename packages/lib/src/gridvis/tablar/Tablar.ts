@@ -11,6 +11,15 @@ import type { DropInfo$DragOverEvent } from "sap/ui/core/dnd/DropInfo";
 import type { DropInfo$DropEvent } from "sap/ui/core/dnd/DropInfo";
 import TablarRenderer from "./TablarRenderer";
 import TablarItem from "./TablarItem";
+import {
+	calculatePosition,
+	checkCollision,
+	calculateDragOffset,
+	rotateCoordinates,
+	findItemAtPhysicalCell,
+	mapPhysicalToLogical,
+} from "./TablarGridHelper";
+import type { TablarDragResult, GridItem, UI5PseudoEvent } from "./types";
 
 /**
  * Private subclass of `sap.ui.core.delegate.ItemNavigation` that keeps the
@@ -24,26 +33,17 @@ import TablarItem from "./TablarItem";
  * authoritative while the delegate still owns tabindex bookkeeping.
  */
 class TablarFocusDelegate extends ItemNavigation {
-	public onsapnext(): void {}
-	public onsapprevious(): void {}
-	public onsapnextmodifiers(): void {}
-	public onsappreviousmodifiers(): void {}
-	public onsaphome(): void {}
-	public onsapend(): void {}
-	public onsaphomemodifiers(): void {}
-	public onsapendmodifiers(): void {}
-	public onsappageup(): void {}
-	public onsappagedown(): void {}
+	onsapnext(): void {}
+	onsapprevious(): void {}
+	onsapnextmodifiers(): void {}
+	onsappreviousmodifiers(): void {}
+	onsaphome(): void {}
+	onsapend(): void {}
+	onsaphomemodifiers(): void {}
+	onsapendmodifiers(): void {}
+	onsappageup(): void {}
+	onsappagedown(): void {}
 }
-import {
-	calculatePosition,
-	checkCollision,
-	calculateDragOffset,
-	rotateCoordinates,
-	findItemAtPhysicalCell,
-	mapPhysicalToLogical,
-} from "./TablarGridHelper";
-import type { TablarDragResult, GridItem, UI5PseudoEvent } from "./types";
 
 /**
  * A CSS Grid-based control for visualizing items positioned on a grid.
@@ -839,6 +839,15 @@ export default class Tablar extends Control {
 		const focused = items[this._focusedItemIndex];
 		if (!focused) return;
 
+		// Hoist every ManagedObject getter used inside the loops. All of
+		// these are constant for the duration of a single keypress, and
+		// TablarItem#toGridItem is a cheap property read, so the total
+		// work in the inner loop collapses to the `findItemAtPhysicalCell`
+		// call plus cell arithmetic.
+		const columns = this.getColumns();
+		const rows = this.getRows();
+		const rotation = this.getRotation();
+		const focusedKey = focused.getKey();
 		const phys = this._getPhysicalPosition(focused);
 		const dims = this._getPhysicalDimensions();
 		const gridItems = items.map((it) => it.toGridItem());
@@ -879,15 +888,8 @@ export default class Tablar extends Control {
 			for (let scan = scanStart; scan <= scanEnd; scan++) {
 				const col = isVertical ? scan : primary;
 				const row = isVertical ? primary : scan;
-				const found = findItemAtPhysicalCell(
-					col,
-					row,
-					gridItems,
-					this.getColumns(),
-					this.getRows(),
-					this.getRotation(),
-				);
-				if (found && found.key !== focused.getKey()) {
+				const found = findItemAtPhysicalCell(col, row, gridItems, columns, rows, rotation);
+				if (found && found.key !== focusedKey) {
 					const idx = items.findIndex((it) => it.getKey() === found.key);
 					if (idx >= 0) this._focusItem(idx);
 					return;
