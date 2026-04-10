@@ -47,7 +47,7 @@ export default class Tablar extends Control {
 			/** Number of rows in the grid */
 			rows: { type: "int", defaultValue: 1 },
 			/** Width of each grid cell (CSS size) */
-			cellWidth: { type: "sap.ui.core.CSSSize", defaultValue: "auto" },
+			cellWidth: { type: "sap.ui.core.CSSSize", defaultValue: "1fr" },
 			/** Height of each grid cell (CSS size) */
 			cellHeight: { type: "sap.ui.core.CSSSize", defaultValue: "5rem" },
 			/** Gap between grid cells (CSS size) */

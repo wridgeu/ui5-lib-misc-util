@@ -20,7 +20,7 @@ export default class GridvisTablar extends BaseController {
 		const playgroundModel = new JSONModel({
 			columns: 4,
 			rows: 3,
-			cellWidth: "auto",
+			cellWidth: "1fr",
 			cellHeight: "5rem",
 			gap: "0.25rem",
 			rotation: 0,
@@ -383,7 +383,7 @@ export default class GridvisTablar extends BaseController {
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
 		playgroundModel.setProperty("/columns", 4);
 		playgroundModel.setProperty("/rows", 3);
-		playgroundModel.setProperty("/cellWidth", "auto");
+		playgroundModel.setProperty("/cellWidth", "1fr");
 		playgroundModel.setProperty("/cellHeight", "5rem");
 		playgroundModel.setProperty("/gap", "0.25rem");
 		playgroundModel.setProperty("/rotation", 0);
