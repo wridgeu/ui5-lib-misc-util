@@ -1,66 +1,75 @@
-sap.ui.define([], () => {
-	"use strict";
-
-	return {
-		name: "QUnit test suite for ui5.misc.util",
-		defaults: {
-			page: "ui5://test-resources/ui5/misc/util/qunit/Test.qunit.html?testsuite={suite}&test={name}",
-			qunit: {
-				version: 2,
-			},
-			sinon: {
-				version: 4,
-			},
-			ui5: {
-				theme: "sap_horizon",
+export default {
+	name: "QUnit TestSuite for ui5.misc.util",
+	defaults: {
+		qunit: {
+			version: 2,
+			reorder: false,
+		},
+		sinon: {
+			version: 4,
+			qunitBridge: true,
+			useFakeTimers: false,
+		},
+		ui5: {
+			libs: "ui5.misc.util,sap.m",
+			theme: "sap_horizon",
+		},
+		coverage: {
+			only: "ui5/misc/util/",
+			never: "test-resources/ui5/misc/util/",
+		},
+		loader: {
+			paths: {
+				"ui5/misc/util": "resources/ui5/misc/util",
 			},
 		},
-		tests: {
-			"dialog/DialogControllerExtension": {
-				title: "QUnit tests for ui5.misc.util - DialogControllerExtension",
-			},
-			"dialog/AbstractDialogController": {
-				title: "QUnit tests for ui5.misc.util - AbstractDialogController",
-			},
-			"dialog/DialogProvider": {
-				title: "QUnit tests for ui5.misc.util - DialogProvider",
-			},
-			"dialog/DialogManager": {
-				title: "QUnit tests for ui5.misc.util - DialogManager",
-			},
-			"messaging/MessageHandler": {
-				title: "QUnit tests for ui5.misc.util - MessageHandler",
-			},
-			"messageBoxSequencer/MessageBoxSequencer": {
-				title: "QUnit tests for ui5.misc.util - MessageBoxSequencer",
-			},
-			"websocket/RetryStrategy": {
-				title: "QUnit tests for ui5.misc.util - RetryStrategy",
-			},
-			"websocket/WebSocketService": {
-				title: "QUnit tests for ui5.misc.util - WebSocketService",
-			},
-			"odata/ODataV2ModelPromisifier": {
-				title: "QUnit tests for ui5.misc.util - ODataV2ModelPromisifier",
-			},
-			"focus/FocusHandler": {
-				title: "QUnit tests for ui5.misc.util - FocusHandler",
-			},
-			"gridvis/tablar/TablarGridHelper": {
-				title: "QUnit tests for ui5.misc.util - TablarGridHelper",
-			},
-			"gridvis/tablar/TablarItem": {
-				title: "QUnit tests for ui5.misc.util - TablarItem",
-			},
-			"gridvis/tablar/Tablar": {
-				title: "QUnit tests for ui5.misc.util - Tablar",
-			},
-			"gridvis/binvis/BinVisSegment": {
-				title: "QUnit tests for ui5.misc.util - BinVisSegment",
-			},
-			"gridvis/binvis/BinVis": {
-				title: "QUnit tests for ui5.misc.util - BinVis",
-			},
+		module: "./{name}.qunit",
+	},
+	tests: {
+		"dialog/AbstractDialogController": {
+			title: "QUnit Tests for ui5.misc.util.dialog.AbstractDialogController",
 		},
-	};
-});
+		"dialog/DialogControllerExtension": {
+			title: "QUnit Tests for ui5.misc.util.dialog.DialogControllerExtension",
+		},
+		"dialog/DialogManager": {
+			title: "QUnit Tests for ui5.misc.util.dialog.DialogManager",
+		},
+		"dialog/DialogProvider": {
+			title: "QUnit Tests for ui5.misc.util.dialog.DialogProvider",
+		},
+		"focus/FocusHandler": {
+			title: "QUnit Tests for ui5.misc.util.focus.FocusHandler",
+		},
+		"gridvis/binvis/BinVis": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.binvis.BinVis",
+		},
+		"gridvis/binvis/BinVisSegment": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.binvis.BinVisSegment",
+		},
+		"gridvis/tablar/Tablar": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.tablar.Tablar",
+		},
+		"gridvis/tablar/TablarGridHelper": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.tablar.TablarGridHelper",
+		},
+		"gridvis/tablar/TablarItem": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.tablar.TablarItem",
+		},
+		"messageBoxSequencer/MessageBoxSequencer": {
+			title: "QUnit Tests for ui5.misc.util.messageBoxSequencer.MessageBoxSequencer",
+		},
+		"messaging/MessageHandler": {
+			title: "QUnit Tests for ui5.misc.util.messaging.MessageHandler",
+		},
+		"odata/ODataV2ModelPromisifier": {
+			title: "QUnit Tests for ui5.misc.util.odata.ODataV2ModelPromisifier",
+		},
+		"websocket/RetryStrategy": {
+			title: "QUnit Tests for ui5.misc.util.websocket.RetryStrategy",
+		},
+		"websocket/WebSocketService": {
+			title: "QUnit Tests for ui5.misc.util.websocket.WebSocketService",
+		},
+	},
+};

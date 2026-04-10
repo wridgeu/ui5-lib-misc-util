@@ -1,73 +1,79 @@
-sap.ui.define(
-	["ui5/misc/util/dialog/AbstractDialogController"],
-	(
-		AbstractDialogController: typeof import("ui5/misc/util/dialog/AbstractDialogController").default,
-	) => {
-		"use strict";
+import AbstractDialogController from "ui5/misc/util/dialog/AbstractDialogController";
 
-		const { test, module } = QUnit;
+import type Component from "sap/ui/core/Component";
+import type Control from "sap/ui/core/Control";
 
-		module("AbstractDialogController", () => {
-			test("should be loadable", (assert) => {
-				assert.ok(AbstractDialogController, "Module is loaded");
-			});
+// ---------------------------------------------------------------------
+// Typed accessors for private-field access in tests. AbstractDialogController
+// exposes a small amount of private state that the tests poke at directly;
+// we funnel that through a single `unknown` cast here rather than sprinkling
+// `as any` across the file.
+// ---------------------------------------------------------------------
 
-			test("setOwnerComponent and getOwnerComponent", (assert) => {
-				const ConcreteController = AbstractDialogController.extend(
-					"test.ConcreteDialogController",
-					{ onData() {} },
-				) as unknown as new () => InstanceType<typeof AbstractDialogController>;
+interface AbstractDialogControllerInternals {
+	fragmentId: string;
+	fireDialogEvent(
+		control: Control,
+		options: { eventId: string; parameters?: Record<string, unknown> },
+	): void;
+}
 
-				const ctrl = new ConcreteController();
-				// eslint-disable-next-line @typescript-eslint/no-explicit-any
-				const mockComponent = { getId: () => "testComponent" } as any;
+const internals = (c: InstanceType<typeof AbstractDialogController>) =>
+	c as unknown as AbstractDialogControllerInternals;
 
-				ctrl.setOwnerComponent(mockComponent);
-				assert.strictEqual(
-					ctrl.getOwnerComponent(),
-					mockComponent,
-					"Component stored and retrieved",
-				);
-			});
+interface MockControl {
+	fireEvent: sinon.SinonSpy;
+}
 
-			test("setFragmentId stores fragment ID", (assert) => {
-				const ConcreteController = AbstractDialogController.extend(
-					"test.ConcreteDialogController2",
-					{ onData() {} },
-				) as unknown as new () => InstanceType<typeof AbstractDialogController>;
+const asControl = (c: MockControl) => c as unknown as Control;
 
-				const ctrl = new ConcreteController();
-				ctrl.setFragmentId("myFragment");
-				// eslint-disable-next-line @typescript-eslint/no-explicit-any
-				assert.strictEqual((ctrl as any).fragmentId, "myFragment", "Fragment ID stored");
-			});
+// ============================================================
+// Module: AbstractDialogController
+// ============================================================
+QUnit.module("AbstractDialogController");
 
-			test("fireDialogEvent delegates to control.fireEvent", (assert) => {
-				const ConcreteController = AbstractDialogController.extend(
-					"test.ConcreteDialogController3",
-					{ onData() {} },
-				) as unknown as new () => InstanceType<typeof AbstractDialogController>;
+QUnit.test("should be loadable", function (assert: Assert) {
+	assert.ok(AbstractDialogController, "Module is loaded");
+});
 
-				const ctrl = new ConcreteController();
-				const mockControl = {
-					fireEvent: sinon.spy(),
-				} as unknown as import("sap/ui/core/Control").default;
+QUnit.test("setOwnerComponent and getOwnerComponent", function (assert: Assert) {
+	const ConcreteController = AbstractDialogController.extend("test.ConcreteDialogController", {
+		onData() {},
+	}) as unknown as new () => InstanceType<typeof AbstractDialogController>;
 
-				// eslint-disable-next-line @typescript-eslint/no-explicit-any
-				(ctrl as any).fireDialogEvent(mockControl, {
-					eventId: "TEST",
-					parameters: { key: "val" },
-				});
+	const ctrl = new ConcreteController();
+	const mockComponent = { getId: () => "testComponent" } as unknown as Component;
 
-				// eslint-disable-next-line @typescript-eslint/no-explicit-any
-				assert.ok((mockControl as any).fireEvent.calledOnce, "fireEvent called");
-				// eslint-disable-next-line @typescript-eslint/no-explicit-any
-				assert.strictEqual(
-					(mockControl as any).fireEvent.firstCall.args[0],
-					"TEST",
-					"Correct event",
-				);
-			});
-		});
-	},
-);
+	ctrl.setOwnerComponent(mockComponent);
+	assert.strictEqual(ctrl.getOwnerComponent(), mockComponent, "Component stored and retrieved");
+});
+
+QUnit.test("setFragmentId stores fragment ID", function (assert: Assert) {
+	const ConcreteController = AbstractDialogController.extend("test.ConcreteDialogController2", {
+		onData() {},
+	}) as unknown as new () => InstanceType<typeof AbstractDialogController>;
+
+	const ctrl = new ConcreteController();
+	ctrl.setFragmentId("myFragment");
+	assert.strictEqual(internals(ctrl).fragmentId, "myFragment", "Fragment ID stored");
+});
+
+QUnit.test("fireDialogEvent delegates to control.fireEvent", function (assert: Assert) {
+	const ConcreteController = AbstractDialogController.extend("test.ConcreteDialogController3", {
+		onData() {},
+	}) as unknown as new () => InstanceType<typeof AbstractDialogController>;
+
+	const ctrl = new ConcreteController();
+	const mockControlShape: MockControl = {
+		fireEvent: sinon.spy(),
+	};
+	const mockControl = asControl(mockControlShape);
+
+	internals(ctrl).fireDialogEvent(mockControl, {
+		eventId: "TEST",
+		parameters: { key: "val" },
+	});
+
+	assert.ok(mockControlShape.fireEvent.calledOnce, "fireEvent called");
+	assert.strictEqual(mockControlShape.fireEvent.firstCall.args[0], "TEST", "Correct event");
+});

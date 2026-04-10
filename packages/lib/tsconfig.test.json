@@ -5,6 +5,7 @@
 		"paths": {
 			"ui5/misc/util/*": ["./src/*"]
 		},
+		"allowUmdGlobalAccess": true,
 		"types": ["@openui5/types", "@types/qunit", "@types/sinon"]
 	},
 	"include": ["src/**/*.ts", "test/**/*.ts"],

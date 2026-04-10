@@ -1,23 +1,58 @@
+const baseUrl = process.env.UI5_TEST_BASE_URL ?? "http://localhost:8080";
+
+const testSuite = "test-resources/ui5/misc/util/qunit/testsuite.qunit";
+const testStarter = "resources/sap/ui/test/starter/Test.qunit.html";
+
+const tests = [
+	"dialog/AbstractDialogController",
+	"dialog/DialogControllerExtension",
+	"dialog/DialogManager",
+	"dialog/DialogProvider",
+	"focus/FocusHandler",
+	"gridvis/binvis/BinVis",
+	"gridvis/binvis/BinVisSegment",
+	"gridvis/tablar/Tablar",
+	"gridvis/tablar/TablarGridHelper",
+	"gridvis/tablar/TablarItem",
+	"messageBoxSequencer/MessageBoxSequencer",
+	"messaging/MessageHandler",
+	"odata/ODataV2ModelPromisifier",
+	"websocket/RetryStrategy",
+	"websocket/WebSocketService",
+];
+
 export const config: WebdriverIO.Config = {
 	runner: "local",
-	specs: ["./**/*.qunit.html"],
-	exclude: [],
+	specs: [],
 	maxInstances: 1,
 	capabilities: [
 		{
 			browserName: "chrome",
 			"goog:chromeOptions": {
-				args: ["--headless", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"],
+				args: [
+					"--headless=new",
+					"--no-sandbox",
+					"--disable-gpu",
+					"--disable-dev-shm-usage",
+				],
 			},
+			acceptInsecureCerts: true,
 		},
 	],
 	logLevel: "warn",
 	bail: 0,
-	baseUrl: "http://localhost:8080",
-	waitforTimeout: 10000,
+	baseUrl,
+	waitforTimeout: 90000,
 	connectionRetryTimeout: 120000,
 	connectionRetryCount: 3,
-	services: ["qunit"],
+	services: [
+		[
+			"qunit",
+			{
+				paths: tests.map((name) => `${testStarter}?testsuite=${testSuite}&test=${name}`),
+			},
+		],
+	],
 	framework: "mocha",
 	reporters: ["spec"],
 	mochaOpts: {

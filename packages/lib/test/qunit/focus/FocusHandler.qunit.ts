@@ -1,170 +1,186 @@
-sap.ui.define(
-	["ui5/misc/util/focus/FocusHandler"],
-	(FocusHandler: typeof import("ui5/misc/util/focus/FocusHandler").default) => {
-		"use strict";
+import type Element from "sap/ui/core/Element";
+import type View from "sap/ui/core/mvc/View";
+import FocusHandler from "ui5/misc/util/focus/FocusHandler";
 
-		const { test, module } = QUnit;
+// FocusHandler only calls `view.byId(id)` on the provided view and `focus()`
+// + `getId()` on the resolved element. The mocks in these tests implement
+// just those methods; we route them through typed helpers so the rest of
+// the test body stays strictly typed.
+interface MockElement {
+	getId(): string;
+	focus: sinon.SinonSpy | (() => void);
+}
 
-		module("FocusHandler", () => {
-			test("should be loadable", (assert) => {
-				assert.ok(FocusHandler, "Module is loaded");
-			});
+interface MockView {
+	byId(id: string): MockElement | undefined;
+}
 
-			test("resolves string element via view.byId", (assert) => {
-				const mockElement = {
-					getId: () => "myInput",
-					focus: sinon.spy(),
-				};
-				const mockView = {
-					byId: (id: string) => (id === "myInput" ? mockElement : undefined),
-				} as any;
+const asView = (v: MockView) => v as unknown as View;
+const asElement = (e: MockElement) => e as unknown as Element;
 
-				const handler = new FocusHandler(mockView);
-				handler.force(mockElement as any);
+// ============================================================
+// Module: FocusHandler
+// ============================================================
+QUnit.module("FocusHandler");
 
-				assert.ok(mockElement.focus.calledOnce, "focus() called on element");
+QUnit.test("should be loadable", function (assert: Assert) {
+	assert.ok(FocusHandler, "Module is loaded");
+});
 
-				handler.destroy();
-			});
+QUnit.test("resolves string element via view.byId", function (assert: Assert) {
+	const mockElement: MockElement = {
+		getId: () => "myInput",
+		focus: sinon.spy(),
+	};
+	const mockView: MockView = {
+		byId: (id: string) => (id === "myInput" ? mockElement : undefined),
+	};
 
-			test("set() queues focus for end of event loop", (assert) => {
-				const done = assert.async();
-				const mockElement = {
-					getId: () => "testEl",
-					focus: sinon.spy(),
-				};
-				const mockView = {
-					byId: () => mockElement,
-				} as any;
+	const handler = new FocusHandler(asView(mockView));
+	handler.force(asElement(mockElement));
 
-				const handler = new FocusHandler(mockView);
-				handler.set("testEl");
+	assert.ok((mockElement.focus as sinon.SinonSpy).calledOnce, "focus() called on element");
 
-				// Focus should not have been called yet (deferred)
-				assert.ok(mockElement.focus.notCalled, "Not called synchronously");
+	handler.destroy();
+});
 
-				setTimeout(() => {
-					assert.ok(mockElement.focus.calledOnce, "Called after event loop tick");
-					handler.destroy();
-					done();
-				}, 50);
-			});
+QUnit.test("set() queues focus for end of event loop", function (assert: Assert) {
+	const done = assert.async();
+	const mockElement: MockElement = {
+		getId: () => "testEl",
+		focus: sinon.spy(),
+	};
+	const mockView: MockView = {
+		byId: () => mockElement,
+	};
 
-			test("multiple set() calls - last one wins", (assert) => {
-				const done = assert.async();
-				const el1 = { getId: () => "el1", focus: sinon.spy() };
-				const el2 = { getId: () => "el2", focus: sinon.spy() };
-				const mockView = {
-					byId: (id: string) => (id === "el1" ? el1 : el2),
-				} as any;
+	const handler = new FocusHandler(asView(mockView));
+	handler.set("testEl");
 
-				const handler = new FocusHandler(mockView);
-				handler.set("el1");
-				handler.set("el2");
+	// Focus should not have been called yet (deferred)
+	assert.ok((mockElement.focus as sinon.SinonSpy).notCalled, "Not called synchronously");
 
-				setTimeout(() => {
-					assert.ok(el1.focus.notCalled, "First element not focused");
-					assert.ok(el2.focus.calledOnce, "Last element focused");
-					handler.destroy();
-					done();
-				}, 50);
-			});
+	setTimeout(() => {
+		assert.ok((mockElement.focus as sinon.SinonSpy).calledOnce, "Called after event loop tick");
+		handler.destroy();
+		done();
+	}, 50);
+});
 
-			test("trace returns queued element IDs", (assert) => {
-				const el1 = { getId: () => "input1", focus: () => {} };
-				const el2 = { getId: () => "input2", focus: () => {} };
-				const mockView = {
-					byId: (id: string) => (id === "input1" ? el1 : el2),
-				} as any;
+QUnit.test("multiple set() calls - last one wins", function (assert: Assert) {
+	const done = assert.async();
+	const el1: MockElement = { getId: () => "el1", focus: sinon.spy() };
+	const el2: MockElement = { getId: () => "el2", focus: sinon.spy() };
+	const mockView: MockView = {
+		byId: (id: string) => (id === "el1" ? el1 : el2),
+	};
 
-				const handler = new FocusHandler(mockView);
-				handler.set("input1");
-				handler.set("input2");
+	const handler = new FocusHandler(asView(mockView));
+	handler.set("el1");
+	handler.set("el2");
 
-				const ids = handler.trace(false);
-				assert.deepEqual(ids, ["input1", "input2"], "Returns queued IDs");
+	setTimeout(() => {
+		assert.ok((el1.focus as sinon.SinonSpy).notCalled, "First element not focused");
+		assert.ok((el2.focus as sinon.SinonSpy).calledOnce, "Last element focused");
+		handler.destroy();
+		done();
+	}, 50);
+});
 
-				handler.destroy();
-			});
+QUnit.test("trace returns queued element IDs", function (assert: Assert) {
+	const el1: MockElement = { getId: () => "input1", focus: () => {} };
+	const el2: MockElement = { getId: () => "input2", focus: () => {} };
+	const mockView: MockView = {
+		byId: (id: string) => (id === "input1" ? el1 : el2),
+	};
 
-			test("clear blurs active element", (assert) => {
-				const mockView = { byId: () => undefined } as any;
-				const handler = new FocusHandler(mockView);
+	const handler = new FocusHandler(asView(mockView));
+	handler.set("input1");
+	handler.set("input2");
 
-				// Just verify it doesn't throw
-				handler.clear();
-				assert.ok(true, "clear() completes without error");
+	const ids = handler.trace(false);
+	assert.deepEqual(ids, ["input1", "input2"], "Returns queued IDs");
 
-				handler.destroy();
-			});
+	handler.destroy();
+});
 
-			test("destroy clears timeout and stack", (assert) => {
-				const el = { getId: () => "el", focus: sinon.spy() };
-				const mockView = { byId: () => el } as any;
+QUnit.test("clear blurs active element", function (assert: Assert) {
+	const mockView: MockView = { byId: () => undefined };
+	const handler = new FocusHandler(asView(mockView));
 
-				const handler = new FocusHandler(mockView);
-				handler.set("el");
-				handler.destroy();
+	// Just verify it doesn't throw
+	handler.clear();
+	assert.ok(true, "clear() completes without error");
 
-				assert.ok(el.focus.notCalled, "Focus not called after destroy");
-			});
-		});
+	handler.destroy();
+});
 
-		// =================================================================
-		// Regression tests for comprehensive review fixes
-		// =================================================================
+QUnit.test("destroy clears timeout and stack", function (assert: Assert) {
+	const el: MockElement = { getId: () => "el", focus: sinon.spy() };
+	const mockView: MockView = { byId: () => el };
 
-		module("FocusHandler - regression: addDelay reschedules", () => {
-			test("second set() with addDelay=true extends pending timer", (assert) => {
-				const done = assert.async();
-				const el1 = { getId: () => "el1", focus: sinon.spy() };
-				const el2 = { getId: () => "el2", focus: sinon.spy() };
-				const mockView = {
-					byId: (id: string) => (id === "el1" ? el1 : el2),
-				} as any;
+	const handler = new FocusHandler(asView(mockView));
+	handler.set("el");
+	handler.destroy();
 
-				const handler = new FocusHandler(mockView);
+	assert.ok((el.focus as sinon.SinonSpy).notCalled, "Focus not called after destroy");
+});
 
-				// Schedule with 0ms delay
-				handler.set("el1");
-				// Immediately schedule a second with addDelay — should reschedule
-				handler.set("el2", true);
+// ============================================================
+// Module: FocusHandler - regression: addDelay reschedules
+// ============================================================
+QUnit.module("FocusHandler - regression: addDelay reschedules");
 
-				// At 100ms the delayed focus should not have fired yet
-				setTimeout(() => {
-					assert.ok(
-						el2.focus.notCalled,
-						"Focus still pending at 100ms when addDelay reschedules to 1000ms",
-					);
-				}, 100);
+QUnit.test("second set() with addDelay=true extends pending timer", function (assert: Assert) {
+	const done = assert.async();
+	const el1: MockElement = { getId: () => "el1", focus: sinon.spy() };
+	const el2: MockElement = { getId: () => "el2", focus: sinon.spy() };
+	const mockView: MockView = {
+		byId: (id: string) => (id === "el1" ? el1 : el2),
+	};
 
-				// At ~1050ms the focus should have fired
-				setTimeout(() => {
-					assert.ok(el1.focus.notCalled, "First element still not focused");
-					assert.ok(el2.focus.calledOnce, "Last element focused after delay");
-					handler.destroy();
-					done();
-				}, 1100);
-			});
+	const handler = new FocusHandler(asView(mockView));
 
-			test("first call addDelay=false, second call addDelay=false stays at 0ms", (assert) => {
-				const done = assert.async();
-				const el1 = { getId: () => "el1", focus: sinon.spy() };
-				const el2 = { getId: () => "el2", focus: sinon.spy() };
-				const mockView = {
-					byId: (id: string) => (id === "el1" ? el1 : el2),
-				} as any;
+	// Schedule with 0ms delay
+	handler.set("el1");
+	// Immediately schedule a second with addDelay — should reschedule
+	handler.set("el2", true);
 
-				const handler = new FocusHandler(mockView);
-				handler.set("el1");
-				handler.set("el2");
+	// At 100ms the delayed focus should not have fired yet
+	setTimeout(() => {
+		assert.ok(
+			(el2.focus as sinon.SinonSpy).notCalled,
+			"Focus still pending at 100ms when addDelay reschedules to 1000ms",
+		);
+	}, 100);
 
-				setTimeout(() => {
-					assert.ok(el2.focus.calledOnce, "Focus fires quickly (no delay)");
-					handler.destroy();
-					done();
-				}, 50);
-			});
-		});
+	// At ~1050ms the focus should have fired
+	setTimeout(() => {
+		assert.ok((el1.focus as sinon.SinonSpy).notCalled, "First element still not focused");
+		assert.ok((el2.focus as sinon.SinonSpy).calledOnce, "Last element focused after delay");
+		handler.destroy();
+		done();
+	}, 1100);
+});
+
+QUnit.test(
+	"first call addDelay=false, second call addDelay=false stays at 0ms",
+	function (assert: Assert) {
+		const done = assert.async();
+		const el1: MockElement = { getId: () => "el1", focus: sinon.spy() };
+		const el2: MockElement = { getId: () => "el2", focus: sinon.spy() };
+		const mockView: MockView = {
+			byId: (id: string) => (id === "el1" ? el1 : el2),
+		};
+
+		const handler = new FocusHandler(asView(mockView));
+		handler.set("el1");
+		handler.set("el2");
+
+		setTimeout(() => {
+			assert.ok((el2.focus as sinon.SinonSpy).calledOnce, "Focus fires quickly (no delay)");
+			handler.destroy();
+			done();
+		}, 50);
 	},
 );
