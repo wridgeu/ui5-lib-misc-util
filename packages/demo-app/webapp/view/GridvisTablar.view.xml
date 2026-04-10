@@ -1,69 +1,77 @@
 <mvc:View controllerName="demo.util.app.controller.GridvisTablar"
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core"
-	xmlns:f="sap.ui.layout.form"
 	xmlns:tablar="ui5.misc.util.gridvis.tablar">
 	<Page id="tablarPage" title="Tablar Demo" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<Panel headerText="Playground" class="sapUiSmallMarginBottom">
-					<f:SimpleForm editable="true" layout="ColumnLayout" columnsL="3" columnsM="2">
-						<f:toolbar>
-							<Toolbar>
-								<ToolbarSpacer />
-								<Button text="Reset" icon="sap-icon://reset" press=".onResetLayout" type="Transparent" />
-							</Toolbar>
-						</f:toolbar>
-
-						<core:Title text="Grid" />
-						<Label text="Columns" />
-						<StepInput value="{playground>/columns}" min="1" max="10" step="1" />
-						<Label text="Rows" />
-						<StepInput value="{playground>/rows}" min="1" max="10" step="1" />
-						<Label text="Cell Width" />
-						<Input value="{playground>/cellWidth}" />
-						<Label text="Cell Height" />
-						<Input value="{playground>/cellHeight}" />
-						<Label text="Gap" />
-						<Input value="{playground>/gap}" />
-						<Label text="Rotation" />
-						<Select selectedKey="{playground>/rotation}">
-							<items>
-								<core:Item key="0" text="0°" />
-								<core:Item key="90" text="90°" />
-								<core:Item key="180" text="180°" />
-								<core:Item key="270" text="270°" />
-							</items>
-						</Select>
-
-						<core:Title text="Behavior" />
-						<Label text="Drag and Drop" />
-						<Switch state="{playground>/dragDropEnabled}" />
-						<Label text="Drop Swap" />
-						<Switch state="{playground>/dropSwapEnabled}" />
-						<Label text="Auto Update" />
-						<Switch state="{playground>/dragDropAutoUpdate}" />
-
-						<core:Title text="Appearance" />
-						<Label text="Corner Style" />
-						<Select selectedKey="{playground>/cornerStyle}" change=".onCornerStyleChange">
-							<items>
-								<core:Item key="rounded" text="Rounded" />
-								<core:Item key="sharp" text="Sharp" />
-							</items>
-						</Select>
-						<Label text="Show Grid" />
-						<Switch state="{playground>/showGrid}" />
-						<Label text="Layout Preset" />
-						<Select change=".onLayoutPresetChange">
-							<items>
-								<core:Item key="default" text="Default (4x3)" />
-								<core:Item key="sparse" text="Sparse (5x4)" />
-								<core:Item key="full" text="Full (3x3)" />
-								<core:Item key="spanning" text="Spanning (6x4)" />
-							</items>
-						</Select>
-					</f:SimpleForm>
+					<HBox alignItems="End" class="sapUiTinyMargin" wrap="Wrap">
+						<VBox class="sapUiTinyMarginEnd">
+							<Label text="Cols" />
+							<StepInput value="{playground>/columns}" min="1" max="10" step="1" width="7rem" />
+						</VBox>
+						<VBox class="sapUiTinyMarginEnd">
+							<Label text="Rows" />
+							<StepInput value="{playground>/rows}" min="1" max="10" step="1" width="7rem" />
+						</VBox>
+						<VBox class="sapUiTinyMarginEnd">
+							<Label text="Width" />
+							<Input value="{playground>/cellWidth}" width="4.5rem" />
+						</VBox>
+						<VBox class="sapUiTinyMarginEnd">
+							<Label text="Height" />
+							<Input value="{playground>/cellHeight}" width="4.5rem" />
+						</VBox>
+						<VBox class="sapUiTinyMarginEnd">
+							<Label text="Gap" />
+							<Input value="{playground>/gap}" width="4.5rem" />
+						</VBox>
+						<VBox class="sapUiTinyMarginEnd">
+							<Label text="Rot." />
+							<Select selectedKey="{playground>/rotation}" width="5rem">
+								<items>
+									<core:Item key="0" text="0°" />
+									<core:Item key="90" text="90°" />
+									<core:Item key="180" text="180°" />
+									<core:Item key="270" text="270°" />
+								</items>
+							</Select>
+						</VBox>
+						<VBox class="sapUiTinyMarginEnd">
+							<Label text="Corners" />
+							<Select selectedKey="{playground>/cornerStyle}" change=".onCornerStyleChange" width="6rem">
+								<items>
+									<core:Item key="rounded" text="Round" />
+									<core:Item key="sharp" text="Sharp" />
+								</items>
+							</Select>
+						</VBox>
+						<VBox class="sapUiTinyMarginEnd">
+							<Label text="Layout" />
+							<Select change=".onLayoutPresetChange" width="8rem">
+								<items>
+									<core:Item key="default" text="Default" />
+									<core:Item key="sparse" text="Sparse" />
+									<core:Item key="full" text="Full 3x3" />
+									<core:Item key="spanning" text="Spanning" />
+								</items>
+							</Select>
+						</VBox>
+						<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+							<CheckBox text="DnD" selected="{playground>/dragDropEnabled}" />
+						</VBox>
+						<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+							<CheckBox text="Swap" selected="{playground>/dropSwapEnabled}" />
+						</VBox>
+						<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+							<CheckBox text="Auto" selected="{playground>/dragDropAutoUpdate}" />
+						</VBox>
+						<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+							<CheckBox text="Grid" selected="{playground>/showGrid}" />
+						</VBox>
+						<Button text="Reset" press=".onResetLayout" type="Transparent" class="sapUiTinyMarginEnd" />
+					</HBox>
 				</Panel>
 
 				<tablar:Tablar id="demoTablar"
