@@ -696,13 +696,12 @@ export default class Tablar extends Control {
 			for (const occItem of collision.occupyingItems) {
 				const tablarItem = this.getItems().find((i) => i.getKey() === occItem.key);
 				if (tablarItem) {
-					tablarItem.setProperty("column", sourceCol, true);
-					tablarItem.setProperty("row", sourceRow, true);
+					tablarItem.setProperty("column", sourceCol);
+					tablarItem.setProperty("row", sourceRow);
 				}
 			}
 		}
-		dragged.setProperty("column", targetCol, true);
-		// Last call without suppress triggers a single invalidation
+		dragged.setProperty("column", targetCol);
 		dragged.setProperty("row", targetRow);
 	}
 
