@@ -19,10 +19,10 @@ interface QueuedMessage {
 }
 
 interface MessageBoxSequencerInternals {
-	dialogId: string;
-	messageQueue: QueuedMessage[];
-	destroyed: boolean;
-	afterCloseHandler(): void;
+	_dialogId: string;
+	_messageQueue: QueuedMessage[];
+	_destroyed: boolean;
+	_afterCloseHandler(): void;
 }
 
 const internals = (s: InstanceType<typeof MessageBoxSequencer>): MessageBoxSequencerInternals =>
@@ -49,8 +49,8 @@ QUnit.test("creates unique dialog ID per instance", (assert: Assert) => {
 	const seq1 = new MessageBoxSequencer();
 	const seq2 = new MessageBoxSequencer();
 
-	const id1 = internals(seq1).dialogId;
-	const id2 = internals(seq2).dialogId;
+	const id1 = internals(seq1)._dialogId;
+	const id2 = internals(seq2)._dialogId;
 
 	assert.ok(id1.startsWith("__MessageBoxSequencer-"), "ID has correct prefix");
 	assert.ok(id2.startsWith("__MessageBoxSequencer-"), "ID has correct prefix");
@@ -62,11 +62,11 @@ QUnit.test("creates unique dialog ID per instance", (assert: Assert) => {
 
 QUnit.test("destroy clears queue", (assert: Assert) => {
 	const seq = new MessageBoxSequencer();
-	internals(seq).messageQueue = [{ message: "msg1" }, { message: "msg2" }];
+	internals(seq)._messageQueue = [{ message: "msg1" }, { message: "msg2" }];
 
 	seq.destroy();
 
-	assert.strictEqual(internals(seq).messageQueue.length, 0, "Queue cleared on destroy");
+	assert.strictEqual(internals(seq)._messageQueue.length, 0, "Queue cleared on destroy");
 });
 
 // ============================================================
@@ -93,11 +93,11 @@ QUnit.test(
 		const passedOptions = showStub.firstCall.args[1] as { id: string };
 		assert.strictEqual(
 			passedOptions.id,
-			internals(seq).dialogId,
+			internals(seq)._dialogId,
 			"Dialog ID forwarded to MessageBox.show",
 		);
 		assert.strictEqual(
-			internals(seq).messageQueue.length,
+			internals(seq)._messageQueue.length,
 			0,
 			"Queue is empty (message is active, not queued)",
 		);
@@ -111,7 +111,7 @@ QUnit.test(
 	function (this: SinonTestContext, assert: Assert) {
 		const seq = new MessageBoxSequencer();
 		const fakeDialog = {
-			getId: () => internals(seq).dialogId,
+			getId: () => internals(seq)._dialogId,
 			attachAfterClose: this.spy(),
 			detachAfterClose: this.spy(),
 		};
@@ -128,14 +128,14 @@ QUnit.test(
 
 		assert.ok(showStub.calledOnce, "MessageBox.show called exactly once");
 		assert.strictEqual(showStub.firstCall.args[0], "msg 1", "First message passed to show");
-		assert.strictEqual(internals(seq).messageQueue.length, 2, "Two messages are queued");
+		assert.strictEqual(internals(seq)._messageQueue.length, 2, "Two messages are queued");
 		assert.strictEqual(
-			internals(seq).messageQueue[0].message,
+			internals(seq)._messageQueue[0].message,
 			"msg 2",
 			"First queued message is msg 2",
 		);
 		assert.strictEqual(
-			internals(seq).messageQueue[1].message,
+			internals(seq)._messageQueue[1].message,
 			"msg 3",
 			"Second queued message is msg 3",
 		);
@@ -151,7 +151,7 @@ QUnit.test(
 		let attachedHandler: (() => void) | undefined;
 		let attachedListener: object | undefined;
 		const fakeDialog = {
-			getId: () => internals(seq).dialogId,
+			getId: () => internals(seq)._dialogId,
 			attachAfterClose: (fn: () => void, listener: object) => {
 				attachedHandler = fn;
 				attachedListener = listener;
@@ -181,11 +181,15 @@ QUnit.test(
 		assert.ok(showStub.calledTwice, "MessageBox.show called again for next message");
 		assert.strictEqual(showStub.secondCall.args[0], "msg 2", "Second call used msg 2 (FIFO)");
 		assert.strictEqual(
-			internals(seq).messageQueue.length,
+			internals(seq)._messageQueue.length,
 			1,
 			"One message still queued (msg 3)",
 		);
-		assert.strictEqual(internals(seq).messageQueue[0].message, "msg 3", "msg 3 remains queued");
+		assert.strictEqual(
+			internals(seq)._messageQueue[0].message,
+			"msg 3",
+			"msg 3 remains queued",
+		);
 
 		seq.destroy();
 	},
@@ -204,15 +208,15 @@ QUnit.test(
 		// Current implementation would still forward to MessageBox.show, but the
 		// afterCloseHandler guards against advancing on a destroyed instance.
 		// We assert no crash and that the destroyed flag is set.
-		assert.strictEqual(internals(seq).destroyed, true, "destroyed flag set after destroy()");
+		assert.strictEqual(internals(seq)._destroyed, true, "destroyed flag set after destroy()");
 		assert.strictEqual(
-			internals(seq).messageQueue.length,
+			internals(seq)._messageQueue.length,
 			0,
 			"Queue remains empty after destroy",
 		);
 
 		// Simulate invoking afterCloseHandler on a destroyed sequencer: should be a no-op
-		internals(seq).afterCloseHandler();
+		internals(seq)._afterCloseHandler();
 		assert.ok(
 			showStub.notCalled,
 			"No MessageBox.show triggered by afterCloseHandler on destroyed sequencer",

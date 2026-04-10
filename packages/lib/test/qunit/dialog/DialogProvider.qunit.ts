@@ -108,12 +108,12 @@ interface MockController {
 // regression tests. We expose that via a typed accessor rather than
 // scattering untyped casts across the file.
 interface DialogProviderInternals {
-	isOpening: boolean;
-	cancelPending: boolean;
-	isOpened: boolean;
+	_isOpening: boolean;
+	_cancelPending: boolean;
+	_isOpened: boolean;
 	_needsFocusRestore: boolean;
 	_openerElement: HTMLElement | null;
-	data: object | null;
+	_data: object | null;
 	fireEvent(name: string): void;
 }
 
@@ -285,7 +285,7 @@ QUnit.test(
 
 		assert.ok(caught instanceof Error, "open() rejected with an error");
 		assert.strictEqual(
-			internals(provider).isOpening,
+			internals(provider)._isOpening,
 			false,
 			"isOpening flag is reset after error",
 		);
@@ -341,7 +341,7 @@ QUnit.test(
 			"error message mentions 'single root control'",
 		);
 		assert.strictEqual(
-			internals(provider).isOpening,
+			internals(provider)._isOpening,
 			false,
 			"isOpening flag is reset after error",
 		);
@@ -541,7 +541,7 @@ QUnit.test(
 		fragmentLoad.resetHistory();
 
 		// Simulate the dialog being closed so isOpened is false before reopening.
-		internals(provider).isOpened = false;
+		internals(provider)._isOpened = false;
 
 		await provider.open();
 
@@ -596,7 +596,7 @@ QUnit.test(
 		// Immediately call close while still opening
 		provider.close();
 		assert.strictEqual(
-			internals(provider).cancelPending,
+			internals(provider)._cancelPending,
 			true,
 			"cancelPending is set while opening",
 		);
@@ -608,7 +608,7 @@ QUnit.test(
 
 		assert.ok(closeEventFired, "CLOSE event fires after open() completes");
 		assert.strictEqual(
-			internals(provider).cancelPending,
+			internals(provider)._cancelPending,
 			false,
 			"cancelPending is reset after CLOSE fires",
 		);
@@ -658,7 +658,7 @@ QUnit.test("updateData replaces internal data payload", (assert: Assert) => {
 	const next = { foo: 1 };
 	provider.updateData(next);
 
-	assert.strictEqual(internals(provider).data, next, "Internal data matches updated payload");
+	assert.strictEqual(internals(provider)._data, next, "Internal data matches updated payload");
 
 	provider.destroy();
 });
@@ -783,7 +783,7 @@ QUnit.test(
 			"Provider CLOSE event fires once via the unified cleanup listener",
 		);
 		assert.strictEqual(
-			internals(provider).isOpened,
+			internals(provider)._isOpened,
 			false,
 			"isOpened reset to false via onClose() — unified cleanup ran",
 		);
@@ -1053,7 +1053,7 @@ QUnit.test(
 			"Fragment.load is not called when the library preload fails",
 		);
 		assert.strictEqual(
-			internals(provider).isOpening,
+			internals(provider)._isOpening,
 			false,
 			"isOpening is reset by the try/finally after a Lib.load failure",
 		);
@@ -1193,7 +1193,7 @@ QUnit.test(
 		// Close the dialog WITHOUT firing SAVE. In reuse mode the dialog
 		// survives, so before the fix the stale handler would too.
 		dialog.dispatch("afterClose");
-		internals(provider).isOpened = false;
+		internals(provider)._isOpened = false;
 
 		assert.strictEqual(
 			dialog.handlerCount("SAVE"),
@@ -1268,7 +1268,7 @@ QUnit.test(
 		await provider.open();
 		dialog.dispatch("UPDATE");
 		dialog.dispatch("afterClose");
-		internals(provider).isOpened = false;
+		internals(provider)._isOpened = false;
 
 		await provider.open();
 		dialog.dispatch("UPDATE");

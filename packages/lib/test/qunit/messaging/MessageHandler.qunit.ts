@@ -32,11 +32,11 @@ interface MockComponent {
 }
 
 interface MessageHandlerInternals {
-	resourceBundle?: ResourceBundle;
-	ownMessages: Set<Message>;
-	parseI18nBinding(binding: string | undefined): string | undefined;
-	categorizeHttpError(error: { status?: number; statusCode?: number }): string;
-	resolveText(key: string | undefined, args?: string[]): string;
+	_resourceBundle?: ResourceBundle;
+	_ownMessages: Set<Message>;
+	_parseI18nBinding(binding: string | undefined): string | undefined;
+	_categorizeHttpError(error: { status?: number; statusCode?: number }): string;
+	_resolveText(key: string | undefined, args?: string[]): string;
 }
 
 const internals = (h: InstanceType<typeof MessageHandler>) =>
@@ -97,21 +97,21 @@ QUnit.module("MessageHandler - parseI18nBinding");
 
 QUnit.test("extracts key from {i18n>my.key} binding syntax", (assert: Assert) => {
 	const handler = new MessageHandler(makeComponent());
-	const result = internals(handler).parseI18nBinding("{i18n>my.key}");
+	const result = internals(handler)._parseI18nBinding("{i18n>my.key}");
 	assert.strictEqual(result, "my.key", "Key extracted from i18n binding");
 	handler.destroy();
 });
 
 QUnit.test("passes through plain keys unchanged", (assert: Assert) => {
 	const handler = new MessageHandler(makeComponent());
-	const result = internals(handler).parseI18nBinding("some.plain.key");
+	const result = internals(handler)._parseI18nBinding("some.plain.key");
 	assert.strictEqual(result, "some.plain.key", "Plain key returned as-is");
 	handler.destroy();
 });
 
 QUnit.test("returns undefined for undefined input", (assert: Assert) => {
 	const handler = new MessageHandler(makeComponent());
-	const result = internals(handler).parseI18nBinding(undefined);
+	const result = internals(handler)._parseI18nBinding(undefined);
 	assert.strictEqual(result, undefined, "undefined input returns undefined");
 	handler.destroy();
 });
@@ -124,7 +124,7 @@ QUnit.module("MessageHandler - error categorization");
 function categorize(status: number | undefined) {
 	const handler = new MessageHandler(makeComponent());
 	const error = { status, message: "test" };
-	const result = internals(handler).categorizeHttpError(error);
+	const result = internals(handler)._categorizeHttpError(error);
 	handler.destroy();
 	return result;
 }
@@ -172,7 +172,7 @@ QUnit.test("status 503 maps to TECHNICAL", (assert: Assert) => {
 QUnit.test("statusCode property is also checked", (assert: Assert) => {
 	const handler = new MessageHandler(makeComponent());
 	const error = { statusCode: 404, message: "test" };
-	const result = internals(handler).categorizeHttpError(error);
+	const result = internals(handler)._categorizeHttpError(error);
 	handler.destroy();
 	assert.strictEqual(result, Types.ErrorCategory.NOT_FOUND, "statusCode fallback works");
 });
@@ -205,8 +205,8 @@ QUnit.test("two instances are independent (not singleton)", (assert: Assert) => 
 	assert.notStrictEqual(handler1, handler2, "Different instances");
 
 	// Each handler uses its own resourceBundle
-	const text1 = internals(handler1).resolveText("msg.key");
-	const text2 = internals(handler2).resolveText("msg.key");
+	const text1 = internals(handler1)._resolveText("msg.key");
+	const text2 = internals(handler2)._resolveText("msg.key");
 
 	assert.strictEqual(text1, "Hello", "Handler 1 resolves from its own bundle");
 	assert.strictEqual(text2, "World", "Handler 2 resolves from its own bundle");
@@ -545,7 +545,7 @@ QUnit.test(
 			"Error log scoped to MessageHandler component",
 		);
 		assert.strictEqual(
-			internals(handler).resourceBundle,
+			internals(handler)._resourceBundle,
 			undefined,
 			"resourceBundle remains undefined after rejection",
 		);
@@ -563,7 +563,7 @@ QUnit.test("accepts a synchronously-returned ResourceBundle", (assert: Assert) =
 
 	const handler = new MessageHandler(mockComponent);
 	assert.strictEqual(
-		internals(handler).resourceBundle,
+		internals(handler)._resourceBundle,
 		bundle as unknown as ResourceBundle,
 		"Bundle assigned synchronously",
 	);
@@ -585,7 +585,7 @@ QUnit.test(
 		await new Promise((resolve) => setTimeout(resolve, 0));
 
 		assert.strictEqual(
-			internals(handler).resourceBundle,
+			internals(handler)._resourceBundle,
 			bundle as unknown as ResourceBundle,
 			"Bundle assigned after promise resolves",
 		);
@@ -623,7 +623,7 @@ QUnit.test(
 		assert.deepEqual(msg.getTargets(), ["/path"], "Target forwarded");
 		assert.strictEqual(msg.getPersistent(), true, "Persistent flag forwarded");
 		assert.strictEqual(
-			internals(handler).ownMessages.size,
+			internals(handler)._ownMessages.size,
 			1,
 			"Message tracked in ownMessages",
 		);
@@ -649,7 +649,7 @@ QUnit.test(
 		assert.ok(removeStub.calledOnce, "Messaging.removeMessages called");
 		assert.strictEqual(removeStub.firstCall.args[0], msg, "Correct message forwarded");
 		assert.strictEqual(
-			internals(handler).ownMessages.size,
+			internals(handler)._ownMessages.size,
 			0,
 			"Message removed from ownMessages",
 		);
@@ -678,7 +678,7 @@ QUnit.test(
 
 		assert.ok(removeStub.calledOnce, "Messaging.removeMessages called");
 		assert.strictEqual(
-			internals(handler).ownMessages.size,
+			internals(handler)._ownMessages.size,
 			0,
 			"Both messages removed from ownMessages",
 		);
@@ -703,7 +703,7 @@ QUnit.test(
 		const removedArg = removeStub.firstCall.args[0];
 		assert.ok(Array.isArray(removedArg), "Called with array of own messages");
 		assert.strictEqual((removedArg as unknown[]).length, 2, "All own messages included");
-		assert.strictEqual(internals(handler).ownMessages.size, 0, "ownMessages cleared");
+		assert.strictEqual(internals(handler)._ownMessages.size, 0, "ownMessages cleared");
 
 		handler.destroy();
 	},

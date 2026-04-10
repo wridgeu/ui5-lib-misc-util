@@ -30,8 +30,8 @@ interface MockRootView {
 }
 
 interface DialogManagerInternals {
-	dialogs: Map<string, InstanceType<typeof DialogProvider>>;
-	resolveModuleId(name: string, basePath: string): string;
+	_dialogs: Map<string, InstanceType<typeof DialogProvider>>;
+	_resolveModuleId(name: string, basePath: string): string;
 }
 
 interface DialogProviderFireEvent {
@@ -77,7 +77,7 @@ QUnit.test("resolves fragment module ID from component namespace", (assert: Asse
 	});
 
 	const manager = new DialogManager(mockComponent);
-	const resolved = internals(manager).resolveModuleId("CreateItem", "view/dialogs");
+	const resolved = internals(manager)._resolveModuleId("CreateItem", "view/dialogs");
 	assert.strictEqual(
 		resolved,
 		"com.example.myapp.view.dialogs.CreateItem",
@@ -96,7 +96,7 @@ QUnit.test("resolves controller module ID from component namespace", (assert: As
 	});
 
 	const manager = new DialogManager(mockComponent);
-	const resolved = internals(manager).resolveModuleId(
+	const resolved = internals(manager)._resolveModuleId(
 		"CreateItemController",
 		"controller/dialogs",
 	);
@@ -119,7 +119,7 @@ QUnit.test("uses custom base paths when provided", (assert: Assert) => {
 		controllerBasePath: "controllers",
 	});
 
-	const resolved = internals(manager).resolveModuleId("MyDialog", "fragments");
+	const resolved = internals(manager)._resolveModuleId("MyDialog", "fragments");
 	assert.strictEqual(resolved, "com.example.myapp.fragments.MyDialog", "Custom base path used");
 
 	manager.destroy();
@@ -175,7 +175,7 @@ QUnit.test(
 
 		assert.strictEqual(second, first, "Second open() returns the cached provider instance");
 		assert.strictEqual(
-			internals(doubleOpenManager).dialogs.size,
+			internals(doubleOpenManager)._dialogs.size,
 			1,
 			"Only one provider is tracked in the internal map",
 		);
@@ -237,7 +237,11 @@ QUnit.test(
 		});
 
 		assert.strictEqual(second, first, "Second open() returns the cached provider");
-		assert.strictEqual(internals(reuseManager).dialogs.size, 1, "Only one provider is tracked");
+		assert.strictEqual(
+			internals(reuseManager)._dialogs.size,
+			1,
+			"Only one provider is tracked",
+		);
 		assert.ok(
 			updateDataSpy.calledOnce,
 			"updateData is invoked exactly once on the cached provider",
@@ -284,12 +288,12 @@ QUnit.test(
 
 		assert.ok(provider instanceof DialogProvider, "Returns a DialogProvider");
 		assert.strictEqual(
-			internals(destroyInitialManager).dialogs.size,
+			internals(destroyInitialManager)._dialogs.size,
 			1,
 			"Provider is stored in the internal map",
 		);
 		assert.strictEqual(
-			internals(destroyInitialManager).dialogs.get("viewId--editDialog"),
+			internals(destroyInitialManager)._dialogs.get("viewId--editDialog"),
 			provider,
 			"Provider is keyed by the scoped dialog ID",
 		);
@@ -340,14 +344,14 @@ QUnit.test("destroy-mode provider is removed from the map on CLOSE", (assert: As
 		},
 	});
 
-	assert.strictEqual(internals(onCloseManager).dialogs.size, 1, "Provider tracked before close");
+	assert.strictEqual(internals(onCloseManager)._dialogs.size, 1, "Provider tracked before close");
 
 	// Fire the CLOSE event directly from the provider to trigger
 	// the manager's onDialogClose handler.
 	providerInternals(provider).fireEvent("CLOSE");
 
 	assert.strictEqual(
-		internals(onCloseManager).dialogs.size,
+		internals(onCloseManager)._dialogs.size,
 		0,
 		"Provider was removed from the map after CLOSE in destroy mode",
 	);
@@ -364,17 +368,17 @@ QUnit.test("reuse-mode provider is NOT removed from the map on CLOSE", (assert: 
 		},
 	});
 
-	assert.strictEqual(internals(onCloseManager).dialogs.size, 1, "Provider tracked before close");
+	assert.strictEqual(internals(onCloseManager)._dialogs.size, 1, "Provider tracked before close");
 
 	providerInternals(provider).fireEvent("CLOSE");
 
 	assert.strictEqual(
-		internals(onCloseManager).dialogs.size,
+		internals(onCloseManager)._dialogs.size,
 		1,
 		"Reuse-mode provider stays cached after CLOSE",
 	);
 	assert.strictEqual(
-		internals(onCloseManager).dialogs.get("viewId--filterDialog"),
+		internals(onCloseManager)._dialogs.get("viewId--filterDialog"),
 		provider,
 		"Same provider instance remains in the map",
 	);
@@ -414,7 +418,7 @@ QUnit.test(
 		});
 
 		assert.strictEqual(
-			internals(manager).dialogs.size,
+			internals(manager)._dialogs.size,
 			2,
 			"Two providers tracked before destroy",
 		);
@@ -422,7 +426,7 @@ QUnit.test(
 		manager.destroy();
 
 		assert.strictEqual(
-			internals(manager).dialogs.size,
+			internals(manager)._dialogs.size,
 			0,
 			"Internal map is cleared after destroy",
 		);

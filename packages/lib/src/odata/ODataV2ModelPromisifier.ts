@@ -4,27 +4,62 @@ import { HTTPMethod } from "./types";
 import type { ReadParameters, WriteParameters, FunctionParameters } from "./types";
 
 /**
+ * Single source of truth for the set of `ODataModel` methods forwarded as
+ * bound delegates on this facade. To forward an additional method, add its
+ * name here — the class-level type surface and the runtime binding loop
+ * both derive from this array, so nothing else needs to change.
+ *
+ * Methods already implemented on the facade (e.g. `read`, `create`, …) must
+ * NOT be added — there is no dedup, and the delegate assignment below would
+ * overwrite the promisified versions at construction time.
+ */
+const FORWARDABLE_METHODS = ["createKey"] as const satisfies readonly (keyof ODataModel)[];
+
+/**
+ * Derived type surface of all forwarded delegates. Produced by mapping over
+ * {@link FORWARDABLE_METHODS} so there is exactly one place to edit when the
+ * forwarded set changes.
+ */
+type ForwardedMethods = {
+	[K in (typeof FORWARDABLE_METHODS)[number]]: ODataModel[K];
+};
+
+/**
+ * Declaration merge: tells TypeScript that the class also exposes every
+ * method named in {@link FORWARDABLE_METHODS}, typed against the real
+ * `ODataModel` signatures. The runtime bindings are installed by
+ * `_createMethodMapping()` from the constructor — this merged interface is
+ * the compile-time half of that contract, nothing more.
+ *
+ * The interface–class merge is intentional and the whole point of the
+ * derived-types pattern: the `FORWARDABLE_METHODS` array is the single
+ * source of truth, and the type surface of the class follows it. The
+ * `no-unsafe-declaration-merging` rule flags this shape because the
+ * interface properties aren't initialised in the class body; in our case
+ * the constructor installs the runtime bindings via `_createMethodMapping`,
+ * so the disable is load-bearing, not cosmetic.
+ */
+// oxlint-disable-next-line typescript-eslint/no-unsafe-declaration-merging
+interface ODataV2ModelPromisifier extends ForwardedMethods {}
+
+/**
  * Promise-based wrapper around OData V2 model operations (read, create, update,
  * remove, callFunction). Converts the callback-style API into Promises for
  * cleaner async/await usage.
  *
- * Also registers a deferred batch group for out-of-order function import calls.
+ * Also registers a deferred batch group for out-of-order function import calls,
+ * and forwards an allow-listed set of `ODataModel` methods (see
+ * {@link FORWARDABLE_METHODS}) as bound delegates so consumers can write
+ * `promisifier.createKey(...)` instead of `promisifier.getModel().createKey(...)`.
  *
  * @namespace ui5.misc.util.odata
  * @since 0.1.0
  */
-export default class ODataV2ModelPromisifier extends BaseObject {
+class ODataV2ModelPromisifier extends BaseObject {
 	/** Deferred group ID used for function imports that should be submitted immediately. */
 	public static readonly GROUP_ID_OUT_OF_ORDER_BATCHING = "OUT_OF_ORDER_BATCHING";
 
-	private readonly model: ODataModel;
-
-	/**
-	 * Forwarded delegate for {@link ODataModel#createKey}. Assigned dynamically
-	 * in the constructor via {@link createMethodMapping} so consumers can call
-	 * `promisifier.createKey(...)` instead of `promisifier.getModel().createKey(...)`.
-	 */
-	public createKey!: ODataModel["createKey"];
+	private readonly _model: ODataModel;
 
 	/**
 	 * Creates a new promisifier wrapping the given OData V2 model.
@@ -35,40 +70,33 @@ export default class ODataV2ModelPromisifier extends BaseObject {
 	 */
 	constructor(model: ODataModel) {
 		super();
-		this.model = model;
+		this._model = model;
 
 		// Register deferred group if not already present
-		const deferredGroups = this.model.getDeferredGroups() ?? [];
+		const deferredGroups = this._model.getDeferredGroups() ?? [];
 		if (!deferredGroups.includes(ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING)) {
-			this.model.setDeferredGroups([
+			this._model.setDeferredGroups([
 				...deferredGroups,
 				ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
 			]);
 		}
 
-		this.createMethodMapping(this.model);
+		this._createMethodMapping(this._model);
 	}
 
 	/**
-	 * Forwards a curated set of `ODataModel` methods as bound delegates on
-	 * this facade so consumers can write `promisifier.createKey(...)` instead
-	 * of `promisifier.getModel().createKey(...)`.
+	 * Walks {@link FORWARDABLE_METHODS} and installs each entry as a bound
+	 * delegate on this instance, so `promisifier.<name>(...)` dispatches
+	 * directly to the wrapped model without an extra `.getModel()` hop.
 	 *
 	 * Why not plain inheritance? Extending `ODataModel` directly to build a
 	 * "fully promisified" subclass breaks UI5's native binding machinery,
 	 * which walks the prototype chain and expects the concrete model class.
 	 * An allow-listed delegate pattern sidesteps that entirely while still
 	 * giving consumers a single-object API surface.
-	 *
-	 * To forward an additional method: (1) declare it above as a
-	 * `public <name>!: ODataModel["<name>"]` class field so the type surface
-	 * stays honest, and (2) add its name to the `forwardable` array below.
-	 * Methods already implemented on this facade must not be added — there
-	 * is no dedup, and the delegate assignment would overwrite them.
 	 */
-	private createMethodMapping(model: ODataModel): void {
-		const forwardable: ReadonlyArray<keyof ODataModel> = ["createKey"];
-		for (const name of forwardable) {
+	private _createMethodMapping(model: ODataModel): void {
+		for (const name of FORWARDABLE_METHODS) {
 			const member = model[name] as unknown;
 			if (typeof member === "function") {
 				(this as unknown as Record<string, unknown>)[name] = (
@@ -84,7 +112,7 @@ export default class ODataV2ModelPromisifier extends BaseObject {
 	 * @returns The wrapped OData model
 	 */
 	public getModel(): ODataModel {
-		return this.model;
+		return this._model;
 	}
 
 	// The @openui5/types definitions for ODataModel do not include the callback-style
@@ -106,7 +134,7 @@ export default class ODataV2ModelPromisifier extends BaseObject {
 	 */
 	public read<T = unknown>(path: string, parameters?: ReadParameters): Promise<T> {
 		return new Promise((resolve, reject) => {
-			(this.model as any).read(path, {
+			(this._model as any).read(path, {
 				urlParameters: parameters?.urlParameters,
 				filters: parameters?.filters,
 				sorters: parameters?.sorters,
@@ -136,7 +164,7 @@ export default class ODataV2ModelPromisifier extends BaseObject {
 		parameters?: WriteParameters,
 	): Promise<T> {
 		return new Promise((resolve, reject) => {
-			(this.model as any).create(path, data, {
+			(this._model as any).create(path, data, {
 				urlParameters: parameters?.urlParameters,
 				groupId: parameters?.groupId,
 				success: (responseData: T) => resolve(responseData),
@@ -162,7 +190,7 @@ export default class ODataV2ModelPromisifier extends BaseObject {
 		parameters?: WriteParameters,
 	): Promise<T> {
 		return new Promise((resolve, reject) => {
-			(this.model as any).update(path, data, {
+			(this._model as any).update(path, data, {
 				urlParameters: parameters?.urlParameters,
 				groupId: parameters?.groupId,
 				success: (responseData: T) => resolve(responseData),
@@ -183,7 +211,7 @@ export default class ODataV2ModelPromisifier extends BaseObject {
 	 */
 	public remove(path: string, parameters?: WriteParameters): Promise<void> {
 		return new Promise((resolve, reject) => {
-			(this.model as any).remove(path, {
+			(this._model as any).remove(path, {
 				urlParameters: parameters?.urlParameters,
 				groupId: parameters?.groupId,
 				success: () => resolve(),
@@ -211,7 +239,7 @@ export default class ODataV2ModelPromisifier extends BaseObject {
 		parameters?: FunctionParameters,
 	): Promise<T> {
 		return new Promise((resolve, reject) => {
-			(this.model as any).callFunction(functionName, {
+			(this._model as any).callFunction(functionName, {
 				method: parameters?.httpMethod ?? HTTPMethod.GET,
 				urlParameters: parameters?.urlParameters,
 				groupId: parameters?.groupId,
@@ -221,7 +249,7 @@ export default class ODataV2ModelPromisifier extends BaseObject {
 
 			// Auto-submit if using the out-of-order batching group
 			if (parameters?.groupId === ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING) {
-				this.model.submitChanges({
+				this._model.submitChanges({
 					groupId: ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
 					error: (error: Error) => reject(error),
 				});
@@ -229,3 +257,5 @@ export default class ODataV2ModelPromisifier extends BaseObject {
 		});
 	}
 }
+
+export default ODataV2ModelPromisifier;

@@ -12,7 +12,7 @@ type EventHandler = (...args: any[]) => void;
  * @since 0.1.0
  */
 export default class WebSocketEventFacade extends BaseObject {
-	private readonly provider: EventProvider;
+	private readonly _provider: EventProvider;
 
 	/**
 	 * Creates a facade wrapping the given EventProvider.
@@ -21,7 +21,7 @@ export default class WebSocketEventFacade extends BaseObject {
 	 */
 	constructor(provider: EventProvider) {
 		super();
-		this.provider = provider;
+		this._provider = provider;
 	}
 
 	/**
@@ -33,7 +33,7 @@ export default class WebSocketEventFacade extends BaseObject {
 	 * @returns This instance for chaining
 	 */
 	public on(eventType: string, handler: EventHandler, listener?: object): this {
-		this.provider.attachEvent(eventType, handler, listener);
+		this._provider.attachEvent(eventType, handler, listener);
 		return this;
 	}
 
@@ -46,7 +46,7 @@ export default class WebSocketEventFacade extends BaseObject {
 	 * @returns This instance for chaining
 	 */
 	public once(eventType: string, handler: EventHandler, listener?: object): this {
-		this.provider.attachEventOnce(eventType, handler, listener);
+		this._provider.attachEventOnce(eventType, handler, listener);
 		return this;
 	}
 
@@ -59,7 +59,7 @@ export default class WebSocketEventFacade extends BaseObject {
 	 * @returns This instance for chaining
 	 */
 	public off(eventType: string, handler: EventHandler, listener?: object): this {
-		this.provider.detachEvent(eventType, handler, listener);
+		this._provider.detachEvent(eventType, handler, listener);
 		return this;
 	}
 }

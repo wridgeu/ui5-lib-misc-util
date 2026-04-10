@@ -20,14 +20,14 @@ interface FakeUI5Event<T extends object> {
 }
 
 interface WebSocketServiceInternals {
-	retryStrategy: RetryStrategy;
-	socket: MockSocket | null;
-	closed: boolean;
+	_retryStrategy: RetryStrategy;
+	_socket: MockSocket | null;
+	_closed: boolean;
 	_onOpen(): void;
 	_onError(): void;
 	_onClose(event: FakeUI5Event<{ code: string }>): void;
 	_onMessage(event: FakeUI5Event<{ data: string }>): void;
-	defaultMessageParser(rawData: string): ParsedMessage | null;
+	_defaultMessageParser(rawData: string): ParsedMessage | null;
 }
 
 const internals = (service: InstanceType<typeof WebSocketService>) =>
@@ -65,8 +65,8 @@ QUnit.test("registerAction stores a handler that can be retrieved internally", (
 		/* noop */
 	};
 	actionRegistryService.registerAction("testAction", handler);
-	const registry = (actionRegistryService as unknown as { actionRegistry: Map<string, unknown> })
-		.actionRegistry;
+	const registry = (actionRegistryService as unknown as { _actionRegistry: Map<string, unknown> })
+		._actionRegistry;
 	assert.ok(registry.has("testAction"), "registry contains the registered action");
 	assert.strictEqual(registry.get("testAction"), handler, "registry stores the correct handler");
 });
@@ -77,8 +77,8 @@ QUnit.test("unregisterAction removes the handler", (assert: Assert) => {
 	};
 	actionRegistryService.registerAction("testAction", handler);
 	actionRegistryService.unregisterAction("testAction");
-	const registry = (actionRegistryService as unknown as { actionRegistry: Map<string, unknown> })
-		.actionRegistry;
+	const registry = (actionRegistryService as unknown as { _actionRegistry: Map<string, unknown> })
+		._actionRegistry;
 	assert.notOk(
 		registry.has("testAction"),
 		"registry no longer contains the action after unregister",
@@ -116,8 +116,8 @@ QUnit.test("setMessageParser replaces the active parser", (assert: Assert) => {
 	});
 	parserService.setMessageParser(customParser);
 	const currentParser = (
-		parserService as unknown as { messageParser: (raw: string) => ParsedMessage | null }
-	).messageParser;
+		parserService as unknown as { _messageParser: (raw: string) => ParsedMessage | null }
+	)._messageParser;
 	assert.strictEqual(currentParser, customParser, "parser was replaced");
 });
 
@@ -179,7 +179,7 @@ QUnit.test(
 	function (this: { stub: sinon.SinonStubStatic; spy: sinon.SinonSpyStatic }, assert: Assert) {
 		const openSpy = this.spy();
 		handlersService.attachEvent("open", openSpy);
-		const retryResetSpy = this.spy(internals(handlersService).retryStrategy, "reset");
+		const retryResetSpy = this.spy(internals(handlersService)._retryStrategy, "reset");
 
 		internals(handlersService)._onOpen();
 
@@ -205,7 +205,7 @@ QUnit.test(
 	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
 		const closeSpy = this.spy();
 		handlersService.attachEvent("close", closeSpy);
-		const scheduleSpy = this.spy(internals(handlersService).retryStrategy, "schedule");
+		const scheduleSpy = this.spy(internals(handlersService)._retryStrategy, "schedule");
 
 		internals(handlersService)._onClose(makeEvent({ code: "1000" }));
 
@@ -225,9 +225,10 @@ QUnit.test(
 	function (this: { stub: sinon.SinonStubStatic; spy: sinon.SinonSpyStatic }, assert: Assert) {
 		const closeSpy = this.spy();
 		handlersService.attachEvent("close", closeSpy);
-		const scheduleSpy = this.stub(internals(handlersService).retryStrategy, "schedule").returns(
-			true,
-		);
+		const scheduleSpy = this.stub(
+			internals(handlersService)._retryStrategy,
+			"schedule",
+		).returns(true);
 
 		internals(handlersService)._onClose(makeEvent({ code: "1006" }));
 
@@ -240,7 +241,7 @@ QUnit.test(
 	"_onClose after close() does not schedule retry",
 	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
 		handlersService.close();
-		const scheduleSpy = this.spy(internals(handlersService).retryStrategy, "schedule");
+		const scheduleSpy = this.spy(internals(handlersService)._retryStrategy, "schedule");
 		// simulate socket notifying close after manual close
 		internals(handlersService)._onClose(makeEvent({ code: "1006" }));
 		assert.ok(scheduleSpy.notCalled, "no retry scheduled after manual close()");
@@ -314,14 +315,14 @@ QUnit.module("WebSocketService - defaultMessageParser", {
 });
 
 QUnit.test("parses JSON with top-level action field", (assert: Assert) => {
-	const result = internals(parserBranchService).defaultMessageParser(
+	const result = internals(parserBranchService)._defaultMessageParser(
 		JSON.stringify({ action: "X", data: { ok: 1 } }),
 	);
 	assert.deepEqual(result, { action: "X", data: { ok: 1 } });
 });
 
 QUnit.test("parses JSON with pcpFields.action taking precedence", (assert: Assert) => {
-	const result = internals(parserBranchService).defaultMessageParser(
+	const result = internals(parserBranchService)._defaultMessageParser(
 		JSON.stringify({
 			pcpFields: { action: "PCP_X" },
 			action: "OUTER",
@@ -333,19 +334,19 @@ QUnit.test("parses JSON with pcpFields.action taking precedence", (assert: Asser
 });
 
 QUnit.test("returns null when no action field is present", (assert: Assert) => {
-	const result = internals(parserBranchService).defaultMessageParser(
+	const result = internals(parserBranchService)._defaultMessageParser(
 		JSON.stringify({ data: { foo: "bar" } }),
 	);
 	assert.strictEqual(result, null, "no action → null");
 });
 
 QUnit.test("returns null for invalid JSON", (assert: Assert) => {
-	const result = internals(parserBranchService).defaultMessageParser("{{{");
+	const result = internals(parserBranchService)._defaultMessageParser("{{{");
 	assert.strictEqual(result, null, "unparseable → null");
 });
 
 QUnit.test("falls back to entire parsed object when no data field", (assert: Assert) => {
-	const result = internals(parserBranchService).defaultMessageParser(
+	const result = internals(parserBranchService)._defaultMessageParser(
 		JSON.stringify({ action: "X", extra: "present" }),
 	);
 	assert.ok(result, "result is not null");
@@ -386,7 +387,7 @@ QUnit.test("send() delegates to underlying socket.send when connected", (assert:
 		send: sinon.spy(),
 		close: sinon.spy(),
 	};
-	internals(sendService).socket = mockSocket;
+	internals(sendService)._socket = mockSocket;
 
 	sendService.send("hello");
 
@@ -415,15 +416,15 @@ QUnit.test(
 			send: sinon.spy(),
 			close: sinon.spy(),
 		};
-		internals(closeService).socket = mockSocket;
-		const cancelSpy = this.spy(internals(closeService).retryStrategy, "cancel");
+		internals(closeService)._socket = mockSocket;
+		const cancelSpy = this.spy(internals(closeService)._retryStrategy, "cancel");
 
 		closeService.close();
 
-		assert.strictEqual(internals(closeService).closed, true, "closed flag set");
+		assert.strictEqual(internals(closeService)._closed, true, "closed flag set");
 		assert.ok(cancelSpy.calledOnce, "retry.cancel called");
 		assert.ok(mockSocket.close.calledOnce, "socket.close called");
-		assert.strictEqual(internals(closeService).socket, null, "socket reference cleared");
+		assert.strictEqual(internals(closeService)._socket, null, "socket reference cleared");
 	},
 );
 
@@ -445,7 +446,7 @@ QUnit.test("retryStrategy 'scheduled' event is forwarded as 'retryScheduled'", (
 	const forwardedSpy = sinon.spy();
 	retryForwardingService.attachEvent("retryScheduled", forwardedSpy);
 
-	internals(retryForwardingService).retryStrategy.fireEvent("scheduled", {
+	internals(retryForwardingService)._retryStrategy.fireEvent("scheduled", {
 		attempt: 2,
 		delay: 500,
 	});
@@ -457,7 +458,7 @@ QUnit.test("retryStrategy 'maxAttemptsReached' is forwarded", (assert: Assert) =
 	const forwardedSpy = sinon.spy();
 	retryForwardingService.attachEvent("retryMaxAttemptsReached", forwardedSpy);
 
-	internals(retryForwardingService).retryStrategy.fireEvent("maxAttemptsReached", {
+	internals(retryForwardingService)._retryStrategy.fireEvent("maxAttemptsReached", {
 		attempts: 5,
 	});
 
@@ -468,7 +469,7 @@ QUnit.test("retryStrategy 'reset' is forwarded as 'retryReset'", (assert: Assert
 	const forwardedSpy = sinon.spy();
 	retryForwardingService.attachEvent("retryReset", forwardedSpy);
 
-	internals(retryForwardingService).retryStrategy.fireEvent("reset");
+	internals(retryForwardingService)._retryStrategy.fireEvent("reset");
 
 	assert.ok(forwardedSpy.calledOnce, "forwarded event fired");
 });

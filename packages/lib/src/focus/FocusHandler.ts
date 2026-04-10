@@ -17,11 +17,11 @@ const logger = Log.getLogger("ui5.misc.util.focus.FocusHandler");
  * @since 0.1.0
  */
 export default class FocusHandler extends BaseObject {
-	private readonly view: View;
-	private stack: Element[] = [];
-	private called = false;
-	private traceCall = false;
-	private timeoutId: ReturnType<typeof setTimeout> | null = null;
+	private readonly _view: View;
+	private _stack: Element[] = [];
+	private _called = false;
+	private _traceCall = false;
+	private _timeoutId: ReturnType<typeof setTimeout> | null = null;
 
 	/**
 	 * Creates a new FocusHandler scoped to the given view.
@@ -30,7 +30,7 @@ export default class FocusHandler extends BaseObject {
 	 */
 	constructor(view: View) {
 		super();
-		this.view = view;
+		this._view = view;
 	}
 
 	/**
@@ -49,29 +49,29 @@ export default class FocusHandler extends BaseObject {
 	 * this.focusHandler.set("searchField", true);
 	 */
 	public set(element: string | Element, addDelay = false): void {
-		const control = this.resolveElement(element);
+		const control = this._resolveElement(element);
 		if (!control) {
 			logger.warning(`FocusHandler.set: could not resolve element "${element}"`);
 			return;
 		}
-		this.stack.push(control);
+		this._stack.push(control);
 
 		const delay = addDelay ? 1000 : 0;
 
-		if (this.called) {
+		if (this._called) {
 			// Later calls in the same tick always supersede the pending timer so
 			// the most recent caller's delay preference wins. Without this, a
 			// later `set(..., false)` would still have to wait out an earlier
 			// `set(..., true)`'s 1 s delay (reverse transition), and a later
 			// `set(..., true)` after a `set(..., false)` would flush immediately
 			// without the requested delay (forward transition).
-			if (this.timeoutId !== null) {
-				clearTimeout(this.timeoutId);
+			if (this._timeoutId !== null) {
+				clearTimeout(this._timeoutId);
 			}
-			this.timeoutId = setTimeout(() => this.flush(), delay);
+			this._timeoutId = setTimeout(() => this._flush(), delay);
 		} else {
-			this.called = true;
-			this.timeoutId = setTimeout(() => this.flush(), delay);
+			this._called = true;
+			this._timeoutId = setTimeout(() => this._flush(), delay);
 		}
 	}
 
@@ -85,12 +85,12 @@ export default class FocusHandler extends BaseObject {
 	 * this.focusHandler.force("confirmButton");
 	 */
 	public force(element: string | Element): void {
-		const control = this.resolveElement(element);
+		const control = this._resolveElement(element);
 		if (!control) {
 			logger.warning(`FocusHandler.force: could not resolve element "${element}"`);
 			return;
 		}
-		this.applyFocus(control);
+		this._applyFocus(control);
 	}
 
 	/** Blur the currently focused element. */
@@ -109,28 +109,28 @@ export default class FocusHandler extends BaseObject {
 	 * @returns Array of queued element IDs
 	 */
 	public trace(logOnFlush = true): string[] {
-		this.traceCall = logOnFlush;
-		return this.stack.map((el) => el.getId());
+		this._traceCall = logOnFlush;
+		return this._stack.map((el) => el.getId());
 	}
 
-	private flush(): void {
-		if (this.traceCall) {
-			const ids = this.stack.map((el) => el.getId());
+	private _flush(): void {
+		if (this._traceCall) {
+			const ids = this._stack.map((el) => el.getId());
 			logger.info(`Focus trace:\n${ids.map((id) => `\t${id}`).join("\n")}`);
-			this.traceCall = false;
+			this._traceCall = false;
 		}
 
-		const element = this.stack[this.stack.length - 1];
+		const element = this._stack[this._stack.length - 1];
 		if (element) {
-			this.applyFocus(element);
+			this._applyFocus(element);
 		}
 
-		this.stack = [];
-		this.called = false;
-		this.timeoutId = null;
+		this._stack = [];
+		this._called = false;
+		this._timeoutId = null;
 	}
 
-	private applyFocus(element: Element): void {
+	private _applyFocus(element: Element): void {
 		this.clear();
 
 		// If control supports text selection, select all text
@@ -146,13 +146,13 @@ export default class FocusHandler extends BaseObject {
 		element.focus();
 	}
 
-	private resolveElement(element: string | Element): Element | undefined {
+	private _resolveElement(element: string | Element): Element | undefined {
 		if (typeof element !== "string") {
 			return element;
 		}
 
 		// Try view-scoped lookup first
-		const viewControl = this.view.byId(element);
+		const viewControl = this._view.byId(element);
 		if (viewControl) {
 			return viewControl;
 		}
@@ -162,12 +162,12 @@ export default class FocusHandler extends BaseObject {
 	}
 
 	public destroy(): void {
-		if (this.timeoutId !== null) {
-			clearTimeout(this.timeoutId);
-			this.timeoutId = null;
+		if (this._timeoutId !== null) {
+			clearTimeout(this._timeoutId);
+			this._timeoutId = null;
 		}
-		this.stack = [];
-		this.called = false;
+		this._stack = [];
+		this._called = false;
 		super.destroy();
 	}
 }

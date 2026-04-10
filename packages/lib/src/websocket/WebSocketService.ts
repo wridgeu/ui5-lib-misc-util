@@ -19,29 +19,29 @@ const logger = Log.getLogger("ui5.misc.util.websocket.WebSocketService");
  * @since 0.1.0
  */
 export default class WebSocketService extends EventProvider {
-	private socket: UI5WebSocket | null = null;
-	private closed = false;
-	private connectionUrl = "";
-	private usePCP = false;
-	private readonly retryStrategy: RetryStrategy;
-	private readonly eventFacade: WebSocketEventFacade;
-	private readonly actionRegistry: Map<string, ActionHandler> = new Map();
-	private messageParser: MessageParser;
+	private _socket: UI5WebSocket | null = null;
+	private _closed = false;
+	private _connectionUrl = "";
+	private _usePCP = false;
+	private readonly _retryStrategy: RetryStrategy;
+	private readonly _eventFacade: WebSocketEventFacade;
+	private readonly _actionRegistry: Map<string, ActionHandler> = new Map();
+	private _messageParser: MessageParser;
 
 	constructor() {
 		super();
-		this.retryStrategy = new RetryStrategy();
-		this.eventFacade = new WebSocketEventFacade(this);
-		this.messageParser = this.defaultMessageParser.bind(this);
+		this._retryStrategy = new RetryStrategy();
+		this._eventFacade = new WebSocketEventFacade(this);
+		this._messageParser = this._defaultMessageParser.bind(this);
 
 		// Forward retry events through this service
-		this.retryStrategy.attachEvent("scheduled", (event: Event) => {
+		this._retryStrategy.attachEvent("scheduled", (event: Event) => {
 			this.fireEvent("retryScheduled", event.getParameters());
 		});
-		this.retryStrategy.attachEvent("maxAttemptsReached", (event: Event) => {
+		this._retryStrategy.attachEvent("maxAttemptsReached", (event: Event) => {
 			this.fireEvent("retryMaxAttemptsReached", event.getParameters());
 		});
-		this.retryStrategy.attachEvent("reset", () => {
+		this._retryStrategy.attachEvent("reset", () => {
 			this.fireEvent("retryReset");
 		});
 	}
@@ -61,65 +61,65 @@ export default class WebSocketService extends EventProvider {
 	 * ws.setupConnection("/sap/bc/apc/sap/my_channel", true);
 	 */
 	public setupConnection(url: string, usePCP?: boolean): void {
-		if (this.socket !== null) {
+		if (this._socket !== null) {
 			return;
 		}
 
-		this.closed = false;
-		this.connectionUrl = url;
-		this.usePCP = usePCP ?? false;
+		this._closed = false;
+		this._connectionUrl = url;
+		this._usePCP = usePCP ?? false;
 
 		try {
 			if (usePCP) {
-				this.socket = new SapPcpWebSocket(url, [SapPcpWebSocket.SUPPORTED_PROTOCOLS.v10]);
+				this._socket = new SapPcpWebSocket(url, [SapPcpWebSocket.SUPPORTED_PROTOCOLS.v10]);
 			} else {
-				this.socket = new UI5WebSocket(url);
+				this._socket = new UI5WebSocket(url);
 			}
 		} catch (error) {
 			logger.error(
 				"WebSocketService.setupConnection: failed to create WebSocket",
 				error instanceof Error ? error.message : String(error),
 			);
-			this.socket = null;
+			this._socket = null;
 			return;
 		}
 
-		this.socket.attachOpen(this._onOpen, this);
-		this.socket.attachError(this._onError, this);
-		this.socket.attachClose(this._onClose, this);
-		this.socket.attachMessage(this._onMessage, this);
+		this._socket.attachOpen(this._onOpen, this);
+		this._socket.attachError(this._onError, this);
+		this._socket.attachClose(this._onClose, this);
+		this._socket.attachMessage(this._onMessage, this);
 	}
 
 	/**
 	 * Returns whether a socket connection is currently established (OPEN state).
 	 */
 	public isConnected(): boolean {
-		if (this.socket === null) {
+		if (this._socket === null) {
 			return false;
 		}
-		return this.socket.getReadyState() === ReadyState.OPEN;
+		return this._socket.getReadyState() === ReadyState.OPEN;
 	}
 
 	/**
 	 * Sends a payload string over the WebSocket connection.
 	 */
 	public send(payload: string): void {
-		if (this.socket === null) {
+		if (this._socket === null) {
 			logger.warning("WebSocketService.send: no active connection");
 			return;
 		}
-		this.socket.send(payload);
+		this._socket.send(payload);
 	}
 
 	/**
 	 * Cancels any pending reconnect, closes the socket, and releases the reference.
 	 */
 	public close(): void {
-		this.closed = true;
-		this.retryStrategy.cancel();
-		if (this.socket !== null) {
-			this.socket.close();
-			this.socket = null;
+		this._closed = true;
+		this._retryStrategy.cancel();
+		if (this._socket !== null) {
+			this._socket.close();
+			this._socket = null;
 		}
 	}
 
@@ -127,7 +127,7 @@ export default class WebSocketService extends EventProvider {
 	 * Returns the event facade for attaching/detaching events on this service.
 	 */
 	public getEventingFacade(): WebSocketEventFacade {
-		return this.eventFacade;
+		return this._eventFacade;
 	}
 
 	/**
@@ -145,7 +145,7 @@ export default class WebSocketService extends EventProvider {
 	 * });
 	 */
 	public registerAction(actionName: string, handler: ActionHandler): void {
-		this.actionRegistry.set(actionName, handler);
+		this._actionRegistry.set(actionName, handler);
 	}
 
 	/**
@@ -154,7 +154,7 @@ export default class WebSocketService extends EventProvider {
 	 * @param actionName - The action identifier to unregister
 	 */
 	public unregisterAction(actionName: string): void {
-		this.actionRegistry.delete(actionName);
+		this._actionRegistry.delete(actionName);
 	}
 
 	/**
@@ -163,13 +163,13 @@ export default class WebSocketService extends EventProvider {
 	 * @param parser - A function that transforms raw message data into a ParsedMessage or null
 	 */
 	public setMessageParser(parser: MessageParser): void {
-		this.messageParser = parser;
+		this._messageParser = parser;
 	}
 
 	override destroy(): void {
 		this.close();
-		this.retryStrategy.destroy();
-		this.eventFacade.destroy();
+		this._retryStrategy.destroy();
+		this._eventFacade.destroy();
 		super.destroy();
 	}
 
@@ -179,7 +179,7 @@ export default class WebSocketService extends EventProvider {
 
 	private _onOpen(): void {
 		this.fireEvent("open");
-		this.retryStrategy.reset();
+		this._retryStrategy.reset();
 	}
 
 	private _onError(): void {
@@ -187,8 +187,8 @@ export default class WebSocketService extends EventProvider {
 	}
 
 	private _onClose(event: WebSocket$CloseEvent): void {
-		this.socket = null;
-		if (this.closed) {
+		this._socket = null;
+		if (this._closed) {
 			this.fireEvent("close", { code: undefined });
 			return;
 		}
@@ -197,11 +197,11 @@ export default class WebSocketService extends EventProvider {
 		this.fireEvent("close", { code });
 
 		if (code !== 1000) {
-			const scheduled = this.retryStrategy.schedule(() => {
-				if (this.closed) return;
+			const scheduled = this._retryStrategy.schedule(() => {
+				if (this._closed) return;
 				logger.info("WebSocketService: reconnect attempt");
-				this.socket = null;
-				this.setupConnection(this.connectionUrl, this.usePCP);
+				this._socket = null;
+				this.setupConnection(this._connectionUrl, this._usePCP);
 			});
 			if (!scheduled) {
 				logger.warning("WebSocketService: max reconnect attempts reached, giving up");
@@ -212,10 +212,10 @@ export default class WebSocketService extends EventProvider {
 	private _onMessage(event: WebSocket$MessageEvent): void {
 		const params = event.getParameters() as { data?: string };
 		const rawData = params.data ?? "";
-		const parsed: ParsedMessage | null = this.messageParser(rawData);
+		const parsed: ParsedMessage | null = this._messageParser(rawData);
 
 		if (parsed !== null) {
-			const handler = this.actionRegistry.get(parsed.action);
+			const handler = this._actionRegistry.get(parsed.action);
 			if (handler !== undefined) {
 				handler(parsed.data);
 				return;
@@ -229,7 +229,7 @@ export default class WebSocketService extends EventProvider {
 	// Default message parser
 	// ---------------------------------------------------------------------------
 
-	private defaultMessageParser(rawData: string): ParsedMessage | null {
+	private _defaultMessageParser(rawData: string): ParsedMessage | null {
 		try {
 			const parsedJson = JSON.parse(rawData) as Record<string, unknown>;
 			const pcpFields = parsedJson?.pcpFields as Record<string, unknown> | undefined;

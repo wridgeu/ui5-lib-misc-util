@@ -18,14 +18,14 @@ interface QueuedMessage {
  * @since 0.1.0
  */
 export default class MessageBoxSequencer extends BaseObject {
-	private readonly dialogId: string;
-	private messageQueue: QueuedMessage[] = [];
-	private handlerAttached = false;
-	private destroyed = false;
+	private readonly _dialogId: string;
+	private _messageQueue: QueuedMessage[] = [];
+	private _handlerAttached = false;
+	private _destroyed = false;
 
 	constructor() {
 		super();
-		this.dialogId = `__MessageBoxSequencer-${uid()}`;
+		this._dialogId = `__MessageBoxSequencer-${uid()}`;
 	}
 
 	/**
@@ -36,52 +36,52 @@ export default class MessageBoxSequencer extends BaseObject {
 	 * @param options - Optional MessageBox.show() options (icon, title, actions, etc.)
 	 */
 	public handleMessage(message: string, options?: object): void {
-		if (this.getDialogInstance()) {
-			this.messageQueue.push({ message, options });
+		if (this._getDialogInstance()) {
+			this._messageQueue.push({ message, options });
 			return;
 		}
 
 		MessageBox.show(message, {
 			...options,
-			id: this.dialogId,
+			id: this._dialogId,
 		});
 
-		const dialogInstance = this.getDialogInstance();
+		const dialogInstance = this._getDialogInstance();
 		if (dialogInstance) {
-			this.attachAfterCloseHandler(dialogInstance);
+			this._attachAfterCloseHandler(dialogInstance);
 		}
 	}
 
-	private getDialogInstance(): Dialog | undefined {
+	private _getDialogInstance(): Dialog | undefined {
 		return (InstanceManager.getOpenDialogs() as Dialog[]).find(
-			(dialog) => dialog.getId() === this.dialogId,
+			(dialog) => dialog.getId() === this._dialogId,
 		);
 	}
 
-	private attachAfterCloseHandler(dialogInstance: Dialog): void {
-		if (!this.handlerAttached) {
-			this.handlerAttached = true;
-			dialogInstance.attachAfterClose(this.afterCloseHandler, this);
+	private _attachAfterCloseHandler(dialogInstance: Dialog): void {
+		if (!this._handlerAttached) {
+			this._handlerAttached = true;
+			dialogInstance.attachAfterClose(this._afterCloseHandler, this);
 		}
 	}
 
-	private afterCloseHandler(): void {
-		if (this.destroyed) return;
-		this.handlerAttached = false;
-		const next = this.messageQueue.shift();
+	private _afterCloseHandler(): void {
+		if (this._destroyed) return;
+		this._handlerAttached = false;
+		const next = this._messageQueue.shift();
 		if (next) {
 			this.handleMessage(next.message, next.options);
 		}
 	}
 
 	public destroy(): void {
-		const dialogInstance = this.getDialogInstance();
-		if (dialogInstance && this.handlerAttached) {
-			dialogInstance.detachAfterClose(this.afterCloseHandler, this);
+		const dialogInstance = this._getDialogInstance();
+		if (dialogInstance && this._handlerAttached) {
+			dialogInstance.detachAfterClose(this._afterCloseHandler, this);
 		}
-		this.messageQueue = [];
-		this.handlerAttached = false;
-		this.destroyed = true;
+		this._messageQueue = [];
+		this._handlerAttached = false;
+		this._destroyed = true;
 		super.destroy();
 	}
 }

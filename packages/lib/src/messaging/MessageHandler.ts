@@ -35,8 +35,8 @@ const LOG_COMPONENT = "ui5.misc.util.messaging.MessageHandler";
  * @since 0.1.0
  */
 export default class MessageHandler extends BaseObject {
-	private resourceBundle?: ResourceBundle;
-	private ownMessages: Set<Message> = new Set();
+	private _resourceBundle?: ResourceBundle;
+	private _ownMessages: Set<Message> = new Set();
 
 	/**
 	 * Creates a new MessageHandler bound to the given component.
@@ -46,12 +46,12 @@ export default class MessageHandler extends BaseObject {
 	 */
 	constructor(component: Component) {
 		super();
-		this.initResourceBundle(component);
+		this._initResourceBundle(component);
 	}
 
 	public override destroy(): void {
 		this.clearMessages();
-		this.resourceBundle = undefined;
+		this._resourceBundle = undefined;
 		super.destroy();
 	}
 
@@ -59,14 +59,14 @@ export default class MessageHandler extends BaseObject {
 	// Initialization
 	// ---------------------------------------------------------------------------
 
-	private initResourceBundle(component: Component): void {
+	private _initResourceBundle(component: Component): void {
 		const i18nModel = component.getModel("i18n") as ResourceModel | undefined;
 		if (i18nModel) {
 			const bundleOrPromise = i18nModel.getResourceBundle();
 			if (bundleOrPromise instanceof Promise) {
 				bundleOrPromise
 					.then((bundle) => {
-						this.resourceBundle = bundle;
+						this._resourceBundle = bundle;
 					})
 					.catch((error: unknown) => {
 						const detail =
@@ -74,7 +74,7 @@ export default class MessageHandler extends BaseObject {
 						Log.error("Failed to load i18n ResourceBundle", detail, LOG_COMPONENT);
 					});
 			} else {
-				this.resourceBundle = bundleOrPromise as ResourceBundle;
+				this._resourceBundle = bundleOrPromise as ResourceBundle;
 			}
 		}
 	}
@@ -87,7 +87,7 @@ export default class MessageHandler extends BaseObject {
 	 * Parses an i18n binding string like "{i18n>my.key}" and returns the key.
 	 * Plain strings are passed through unchanged.
 	 */
-	private parseI18nBinding(binding: string | undefined): string | undefined {
+	private _parseI18nBinding(binding: string | undefined): string | undefined {
 		if (!binding) return undefined;
 		const bindingInfo = BindingParser.simpleParser(binding);
 		if (bindingInfo?.path) {
@@ -104,10 +104,10 @@ export default class MessageHandler extends BaseObject {
 		return binding;
 	}
 
-	private resolveText(key: string | undefined, args?: string[]): string {
+	private _resolveText(key: string | undefined, args?: string[]): string {
 		if (!key) return "";
-		const resolvedKey = this.parseI18nBinding(key) ?? key;
-		if (!this.resourceBundle) {
+		const resolvedKey = this._parseI18nBinding(key) ?? key;
+		if (!this._resourceBundle) {
 			Log.warning(
 				`ResourceBundle not yet loaded; returning key "${resolvedKey}" as-is`,
 				undefined,
@@ -115,7 +115,7 @@ export default class MessageHandler extends BaseObject {
 			);
 			return resolvedKey;
 		}
-		return this.resourceBundle.getText(resolvedKey, args) ?? resolvedKey;
+		return this._resourceBundle.getText(resolvedKey, args) ?? resolvedKey;
 	}
 
 	// ---------------------------------------------------------------------------
@@ -129,8 +129,8 @@ export default class MessageHandler extends BaseObject {
 	 * @param options - Display options including type, message key, and display mode
 	 */
 	public show(options: IShowOptions): void {
-		const message = this.resolveText(options.messageKey, options.messageArgs);
-		const title = options.titleKey ? this.resolveText(options.titleKey) : undefined;
+		const message = this._resolveText(options.messageKey, options.messageArgs);
+		const title = options.titleKey ? this._resolveText(options.titleKey) : undefined;
 		const displayMode = options.displayMode ?? MessageDisplayMode.BOX;
 
 		if (options.persist) {
@@ -163,12 +163,12 @@ export default class MessageHandler extends BaseObject {
 
 			case MessageDisplayMode.BOX:
 			default:
-				this.showMessageBox(options.type, message, title);
+				this._showMessageBox(options.type, message, title);
 				break;
 		}
 	}
 
-	private showMessageBox(type: MessageType, message: string, title?: string): void {
+	private _showMessageBox(type: MessageType, message: string, title?: string): void {
 		switch (type) {
 			case MessageType.Error:
 				MessageBox.error(message, { title });
@@ -300,9 +300,9 @@ export default class MessageHandler extends BaseObject {
 	 * @returns The created Message instance
 	 */
 	public addMessage(options: IAddMessageOptions): Message {
-		const messageText = this.resolveText(options.messageKey, options.messageArgs);
+		const messageText = this._resolveText(options.messageKey, options.messageArgs);
 		const description = options.descriptionKey
-			? this.resolveText(options.descriptionKey)
+			? this._resolveText(options.descriptionKey)
 			: undefined;
 
 		const message = new Message({
@@ -314,7 +314,7 @@ export default class MessageHandler extends BaseObject {
 		});
 
 		Messaging.addMessages(message);
-		this.ownMessages.add(message);
+		this._ownMessages.add(message);
 		return message;
 	}
 
@@ -327,7 +327,7 @@ export default class MessageHandler extends BaseObject {
 		Messaging.removeMessages(messages);
 		const toRemove = Array.isArray(messages) ? messages : [messages];
 		for (const msg of toRemove) {
-			this.ownMessages.delete(msg);
+			this._ownMessages.delete(msg);
 		}
 	}
 
@@ -335,9 +335,9 @@ export default class MessageHandler extends BaseObject {
 	 * Removes only messages created by this instance from the MessageModel.
 	 */
 	public clearMessages(): void {
-		if (this.ownMessages.size > 0) {
-			Messaging.removeMessages(Array.from(this.ownMessages));
-			this.ownMessages.clear();
+		if (this._ownMessages.size > 0) {
+			Messaging.removeMessages(Array.from(this._ownMessages));
+			this._ownMessages.clear();
 		}
 	}
 
@@ -363,7 +363,7 @@ export default class MessageHandler extends BaseObject {
 		messageKey: string,
 		options?: IHttpErrorOptions,
 	): void {
-		const category = this.categorizeHttpError(error);
+		const category = this._categorizeHttpError(error);
 		const status = error.status ?? error.statusCode;
 		const logToConsole = options?.logToConsole ?? true;
 
@@ -378,7 +378,7 @@ export default class MessageHandler extends BaseObject {
 		});
 	}
 
-	private categorizeHttpError(error: IHttpError): ErrorCategory {
+	private _categorizeHttpError(error: IHttpError): ErrorCategory {
 		const status = error.status ?? error.statusCode;
 		if (status === undefined || status === 0) return ErrorCategory.NETWORK;
 		if (status === 401) return ErrorCategory.AUTHENTICATION;
@@ -398,9 +398,9 @@ export default class MessageHandler extends BaseObject {
 	 * @param options - Confirmation options including message, title, actions, and callback
 	 */
 	public confirm(options: IConfirmOptions): void {
-		const message = this.resolveText(options.messageKey);
-		const title = options.titleKey ? this.resolveText(options.titleKey) : undefined;
-		const resolvedActions = options.actions.map((actionKey) => this.resolveText(actionKey));
+		const message = this._resolveText(options.messageKey);
+		const title = options.titleKey ? this._resolveText(options.titleKey) : undefined;
+		const resolvedActions = options.actions.map((actionKey) => this._resolveText(actionKey));
 		const emphasizedAction =
 			options.emphasizedAction !== undefined
 				? resolvedActions[options.emphasizedAction]

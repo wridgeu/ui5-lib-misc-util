@@ -8,14 +8,14 @@ import type { RetryStrategySettings } from "./types";
  * @since 0.1.0
  */
 export default class RetryStrategy extends EventProvider {
-	private readonly initialDelay: number;
-	private readonly maxDelay: number;
-	private readonly maxAttempts: number;
-	private readonly maxJitter: number;
+	private readonly _initialDelay: number;
+	private readonly _maxDelay: number;
+	private readonly _maxAttempts: number;
+	private readonly _maxJitter: number;
 
-	private attempts: number = 0;
-	private currentDelay: number;
-	private timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+	private _attempts: number = 0;
+	private _currentDelay: number;
+	private _timeoutHandle: ReturnType<typeof setTimeout> | null = null;
 
 	/**
 	 * Creates a new RetryStrategy with the given settings.
@@ -24,11 +24,11 @@ export default class RetryStrategy extends EventProvider {
 	 */
 	constructor(settings?: RetryStrategySettings) {
 		super();
-		this.initialDelay = settings?.initialDelay ?? 1000;
-		this.maxDelay = settings?.maxDelay ?? 16000;
-		this.maxAttempts = settings?.maxAttempts ?? 10;
-		this.maxJitter = settings?.maxJitter ?? 3000;
-		this.currentDelay = this.initialDelay;
+		this._initialDelay = settings?.initialDelay ?? 1000;
+		this._maxDelay = settings?.maxDelay ?? 16000;
+		this._maxAttempts = settings?.maxAttempts ?? 10;
+		this._maxJitter = settings?.maxJitter ?? 3000;
+		this._currentDelay = this._initialDelay;
 	}
 
 	/**
@@ -39,22 +39,22 @@ export default class RetryStrategy extends EventProvider {
 	 * @returns True if the retry was scheduled, false if max attempts exceeded
 	 */
 	public schedule(fn: () => void): boolean {
-		this.attempts++;
+		this._attempts++;
 
-		if (this.attempts > this.maxAttempts) {
-			const attempts = this.attempts - 1;
+		if (this._attempts > this._maxAttempts) {
+			const attempts = this._attempts - 1;
 			this._reset();
 			this.fireEvent("maxAttemptsReached", { attempts });
 			return false;
 		}
 
-		const jitter = Math.random() * this.maxJitter;
-		const delay = this.currentDelay + jitter;
+		const jitter = Math.random() * this._maxJitter;
+		const delay = this._currentDelay + jitter;
 
-		this.currentDelay = Math.min(this.currentDelay * 2, this.maxDelay);
+		this._currentDelay = Math.min(this._currentDelay * 2, this._maxDelay);
 
-		this.timeoutHandle = setTimeout(fn, delay);
-		this.fireEvent("scheduled", { attempt: this.attempts, delay });
+		this._timeoutHandle = setTimeout(fn, delay);
+		this.fireEvent("scheduled", { attempt: this._attempts, delay });
 		return true;
 	}
 
@@ -71,9 +71,9 @@ export default class RetryStrategy extends EventProvider {
 	 * Clears any pending timeout without resetting counters.
 	 */
 	public cancel(): void {
-		if (this.timeoutHandle !== null) {
-			clearTimeout(this.timeoutHandle);
-			this.timeoutHandle = null;
+		if (this._timeoutHandle !== null) {
+			clearTimeout(this._timeoutHandle);
+			this._timeoutHandle = null;
 		}
 	}
 
@@ -81,7 +81,7 @@ export default class RetryStrategy extends EventProvider {
 	 * Returns the current number of retry attempts made.
 	 */
 	public getAttempts(): number {
-		return this.attempts;
+		return this._attempts;
 	}
 
 	override destroy(): void {
@@ -91,7 +91,7 @@ export default class RetryStrategy extends EventProvider {
 
 	private _reset(): void {
 		this.cancel();
-		this.attempts = 0;
-		this.currentDelay = this.initialDelay;
+		this._attempts = 0;
+		this._currentDelay = this._initialDelay;
 	}
 }

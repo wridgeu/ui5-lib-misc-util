@@ -23,11 +23,11 @@ import type {
  * @since 0.1.0
  */
 export default class DialogManager extends BaseObject implements IDialogManager {
-	private readonly dialogs: Map<string, DialogProvider> = new Map();
-	private readonly ownerComponent: Component;
-	private readonly fragmentBasePath: string;
-	private readonly controllerBasePath: string;
-	private readonly componentNamespace: string;
+	private readonly _dialogs: Map<string, DialogProvider> = new Map();
+	private readonly _ownerComponent: Component;
+	private readonly _fragmentBasePath: string;
+	private readonly _controllerBasePath: string;
+	private readonly _componentNamespace: string;
 
 	/**
 	 * Creates a new DialogManager bound to the given component.
@@ -37,10 +37,10 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	 */
 	constructor(ownerComponent: Component, options?: DialogManagerOptions) {
 		super();
-		this.ownerComponent = ownerComponent;
-		this.fragmentBasePath = options?.fragmentBasePath ?? "view/dialogs";
-		this.controllerBasePath = options?.controllerBasePath ?? "controller/dialogs";
-		this.componentNamespace = ownerComponent.getManifestEntry("/sap.app/id") as string;
+		this._ownerComponent = ownerComponent;
+		this._fragmentBasePath = options?.fragmentBasePath ?? "view/dialogs";
+		this._controllerBasePath = options?.controllerBasePath ?? "controller/dialogs";
+		this._componentNamespace = ownerComponent.getManifestEntry("/sap.app/id") as string;
 	}
 
 	/**
@@ -70,7 +70,7 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	public open(props: DialogOpenProperties): IDialogProvider {
 		const dialogId = DialogProvider.createDialogId(props);
 
-		let dialogProvider = this.dialogs.get(dialogId);
+		let dialogProvider = this._dialogs.get(dialogId);
 		if (dialogProvider) {
 			if (props.configuration.cacheMode === "reuse") {
 				dialogProvider.updateData(props.data ?? null);
@@ -83,53 +83,56 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 
 		const resolvedConfig = {
 			...props.configuration,
-			fragmentName: this.resolveModuleId(
+			fragmentName: this._resolveModuleId(
 				props.configuration.fragmentName,
-				this.fragmentBasePath,
+				this._fragmentBasePath,
 			),
 			controllerName: props.configuration.controllerName
-				? this.resolveModuleId(props.configuration.controllerName, this.controllerBasePath)
+				? this._resolveModuleId(
+						props.configuration.controllerName,
+						this._controllerBasePath,
+					)
 				: undefined,
 		};
 
-		dialogProvider = new DialogProvider(this.ownerComponent, {
+		dialogProvider = new DialogProvider(this._ownerComponent, {
 			...props,
 			configuration: resolvedConfig,
 		});
 
-		this.dialogs.set(dialogId, dialogProvider);
+		this._dialogs.set(dialogId, dialogProvider);
 		void dialogProvider.open();
 
 		if (props.configuration.cacheMode === "reuse") {
-			dialogProvider.attachEvent("CLOSE", () => this.onDialogClose(dialogId));
-			dialogProvider.attachEvent("INTERNAL_CLOSE", () => this.onDialogClose(dialogId));
+			dialogProvider.attachEvent("CLOSE", () => this._onDialogClose(dialogId));
+			dialogProvider.attachEvent("INTERNAL_CLOSE", () => this._onDialogClose(dialogId));
 		} else {
-			dialogProvider.attachEventOnce("CLOSE", () => this.onDialogClose(dialogId));
-			dialogProvider.attachEventOnce("INTERNAL_CLOSE", () => this.onDialogClose(dialogId));
+			dialogProvider.attachEventOnce("CLOSE", () => this._onDialogClose(dialogId));
+			dialogProvider.attachEventOnce("INTERNAL_CLOSE", () => this._onDialogClose(dialogId));
 		}
 
 		return dialogProvider;
 	}
 
-	private onDialogClose(dialogId: string): void {
-		const provider = this.dialogs.get(dialogId);
+	private _onDialogClose(dialogId: string): void {
+		const provider = this._dialogs.get(dialogId);
 		if (provider && provider.getCacheMode() !== "reuse") {
-			this.dialogs.delete(dialogId);
+			this._dialogs.delete(dialogId);
 		}
 	}
 
-	private resolveModuleId(name: string, basePath: string): string {
-		return `${this.componentNamespace}.${basePath.replace(/\//g, ".")}.${name}`;
+	private _resolveModuleId(name: string, basePath: string): string {
+		return `${this._componentNamespace}.${basePath.replace(/\//g, ".")}.${name}`;
 	}
 
 	/**
 	 * Closes all managed dialogs and releases resources.
 	 */
 	public destroy(): void {
-		for (const [, dialogProvider] of this.dialogs) {
+		for (const [, dialogProvider] of this._dialogs) {
 			dialogProvider.destroy();
 		}
-		this.dialogs.clear();
+		this._dialogs.clear();
 		super.destroy();
 	}
 }
