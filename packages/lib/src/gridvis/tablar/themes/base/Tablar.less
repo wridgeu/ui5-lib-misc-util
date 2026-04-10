@@ -53,8 +53,15 @@
 	padding: var(--ui5MiscUtilTablar-padding, 0.25rem);
 }
 
+// The .ui5MiscUtilTablarGridCell overlay is only rendered when a consumer
+// sets showGrid="true" on the control, which is a developer-facing debug
+// aid. The border deliberately uses the negative/error semantic token so
+// the grid guide stays conspicuous in every theme, including high-contrast
+// variants. The parent rule's opacity: 0.4 already softens the look into
+// an overlay, and semantic correctness for a debug-only overlay is less
+// important than reliable visibility for the developers using it.
 .ui5MiscUtilTablarGridCell {
-	border: 1px solid fade(@sapContent_ShadowColor, 30%);
+	border: 1px solid @sapNegativeColor;
 	border-radius: var(--ui5MiscUtilTablarCell-borderRadius, @sapElement_BorderCornerRadius);
 	box-sizing: border-box;
 	pointer-events: none;
