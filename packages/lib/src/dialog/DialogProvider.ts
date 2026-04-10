@@ -258,14 +258,16 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 
 	/**
 	 * Detaches any non-persistent handlers that are still attached to the
-	 * current dialog. Called on close in reuse mode and defensively on open
-	 * in reuse mode so stale closures do not leak across cycles.
+	 * current dialog. Called on close in reuse mode, on open in reuse mode,
+	 * and from {@link destroy}, so stale closures do not leak across cycles.
+	 *
+	 * The loop is safe without a `_dialog` null guard: the registration list
+	 * only gets entries inside {@link _attachDeferredHandler}, which itself
+	 * is only reached after `_dialog` has been assigned. If `_dialog` is
+	 * still unset (destroy called before open), the list is empty and the
+	 * loop never runs.
 	 */
 	private _detachPendingOnceHandlers(): void {
-		if (!this._dialog) {
-			this._pendingOnceRegistrations = [];
-			return;
-		}
 		for (const r of this._pendingOnceRegistrations) {
 			this._dialog.detachEvent(r.eventType, r.wrapped);
 		}
@@ -334,7 +336,10 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				(this._dockingControl as Control).removeDependent(this._dialog);
 			}
 			this._dialog.destroy();
-			(this._dialog as any) = null;
+			// @ts-expect-error — dialog destroyed; clearing the ref so the GC
+			// can reclaim it. The field is typed with a definite-assignment
+			// assertion and is only accessed on paths guarded by _isOpened.
+			this._dialog = null;
 		}
 
 		this._isOpened = false;

@@ -2,7 +2,9 @@
 	"sap.app": {
 		"id": "demo.util.app",
 		"type": "application",
-		"title": "ui5-lib-misc-util Demo",
+		"i18n": "i18n/i18n.properties",
+		"title": "{{appTitle}}",
+		"description": "{{appDescription}}",
 		"applicationVersion": {
 			"version": "1.0.0"
 		}
@@ -39,7 +41,6 @@
 		"routing": {
 			"config": {
 				"routerClass": "sap.m.routing.Router",
-				"async": true,
 				"viewType": "XML",
 				"viewPath": "demo.util.app.view",
 				"controlId": "app",

@@ -1,3 +1,4 @@
+import Element from "sap/ui/core/Element";
 import type View from "sap/ui/core/mvc/View";
 import MessageToast from "sap/m/MessageToast";
 import FocusHandler from "ui5/misc/util/focus/FocusHandler";
@@ -22,17 +23,25 @@ export default class Focus extends BaseController {
 		this.getView()!.setModel(model, "playground");
 
 		this.getView()!.addEventDelegate({
-			onfocusin: (event: any) => {
-				this.onFocusChange(event);
+			onfocusin: () => {
+				this.onFocusChange();
 			},
 		});
 	}
 
-	private onFocusChange(event: any): void {
+	/**
+	 * Reports the currently focused control using {@link Element.getActiveElement}
+	 * (available since UI5 1.119). At the moment the `onfocusin` delegate fires,
+	 * focus has already moved to the new element, so the active element is the
+	 * one we want to report. This avoids touching the delegate event object at
+	 * all, since UI5 1.120 delivers DOM pseudo-events as `jQuery.Event` whose
+	 * `srcControl` augmentation is runtime-only and not modeled in the types.
+	 */
+	private onFocusChange(): void {
 		const model = this.getView()!.getModel("playground") as JSONModel;
-		const srcControl = event.srcControl;
-		if (srcControl) {
-			const id = srcControl.getId() as string;
+		const active = Element.getActiveElement();
+		if (active) {
+			const id = active.getId();
 			const shortId = id.split("--").pop() ?? id;
 			model.setProperty("/currentlyFocused", shortId);
 			this.logEvent(`Focus changed to: ${shortId}`);

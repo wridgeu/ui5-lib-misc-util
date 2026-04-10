@@ -40,12 +40,22 @@ export default class MessageBoxSequencer extends BaseObject {
 			this._messageQueue.push({ message, options });
 			return;
 		}
+		this._showAndAttach(message, options);
+	}
 
+	/**
+	 * Shows a MessageBox with this sequencer's scoped ID and attaches the
+	 * {@link _afterCloseHandler} to the resulting dialog instance, if one was
+	 * registered with {@link InstanceManager}.
+	 *
+	 * @param message - The message text to display
+	 * @param options - Optional MessageBox.show() options (icon, title, actions, etc.)
+	 */
+	private _showAndAttach(message: string, options?: object): void {
 		MessageBox.show(message, {
 			...options,
 			id: this._dialogId,
 		});
-
 		const dialogInstance = this._getDialogInstance();
 		if (dialogInstance) {
 			this._attachAfterCloseHandler(dialogInstance);
@@ -65,12 +75,19 @@ export default class MessageBoxSequencer extends BaseObject {
 		}
 	}
 
+	/**
+	 * Dequeues and shows the next message directly instead of recursing through
+	 * {@link handleMessage}. Recursing would re-check {@link InstanceManager} for
+	 * an "already open" dialog, and whether that check still sees the just-closed
+	 * dialog depends on the order in which `sap.m` close listeners run. Showing
+	 * the next message directly breaks that dependency.
+	 */
 	private _afterCloseHandler(): void {
 		if (this._destroyed) return;
 		this._handlerAttached = false;
 		const next = this._messageQueue.shift();
 		if (next) {
-			this.handleMessage(next.message, next.options);
+			this._showAndAttach(next.message, next.options);
 		}
 	}
 

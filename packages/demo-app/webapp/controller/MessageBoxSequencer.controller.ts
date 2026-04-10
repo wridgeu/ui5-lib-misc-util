@@ -4,7 +4,7 @@ import BaseController from "./BaseController";
 /**
  * @namespace demo.util.app.controller
  */
-export default class MessageBoxSequencerCtrl extends BaseController {
+export default class MessageBoxSequencer extends BaseController {
 	public onInit(): void {
 		const model = new JSONModel({
 			messageCount: 3,

@@ -31,6 +31,7 @@
 		"prepublishOnly": "npm run build",
 		"start": "ui5 serve",
 		"typecheck": "tsc --noEmit",
+		"lint:ui5": "ui5lint",
 		"generate-interfaces": "npx @ui5/ts-interface-generator"
 	},
 	"devDependencies": {

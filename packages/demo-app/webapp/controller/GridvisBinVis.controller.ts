@@ -1,4 +1,5 @@
 import JSONModel from "sap/ui/model/json/JSONModel";
+import type { BinVis$SegmentPressEvent } from "ui5/misc/util/gridvis/binvis/BinVis";
 import BaseController from "./BaseController";
 
 interface BinVisSegmentData {
@@ -55,10 +56,10 @@ export default class GridvisBinVis extends BaseController {
 		this.logEvent(`Generated ${columns}x${rows} grid (${columns * rows} segments)`);
 	}
 
-	public onSegmentPress(event: any): void {
+	public onSegmentPress(event: BinVis$SegmentPressEvent): void {
 		const key = event.getParameter("key");
 		const segment = event.getParameter("segment");
-		this.logEvent(`Segment pressed: ${key} (${segment.getTitle()})`);
+		this.logEvent(`Segment pressed: ${key} (${segment?.getTitle()})`);
 	}
 
 	private logEvent(entry: string): void {

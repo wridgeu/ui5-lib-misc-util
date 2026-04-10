@@ -1,3 +1,4 @@
+import type { Select$ChangeEvent } from "sap/m/Select";
 import type Control from "sap/ui/core/Control";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import type {
@@ -78,8 +79,9 @@ export default class GridvisTablar extends BaseController {
 		);
 	}
 
-	public onCornerStyleChange(event: Tablar$PressEvent): void {
-		const selectedItem = (event as any).getParameter("selectedItem") as { getKey(): string };
+	public onCornerStyleChange(event: Select$ChangeEvent): void {
+		const selectedItem = event.getParameter("selectedItem");
+		if (!selectedItem) return;
 		const key = selectedItem.getKey();
 		const tablar = this.byId("demoTablar") as Control;
 		const domRef = tablar?.getDomRef() as HTMLElement | undefined;
@@ -94,8 +96,9 @@ export default class GridvisTablar extends BaseController {
 		}
 	}
 
-	public onLayoutPresetChange(event: Tablar$PressEvent): void {
-		const selectedItem = (event as any).getParameter("selectedItem") as { getKey(): string };
+	public onLayoutPresetChange(event: Select$ChangeEvent): void {
+		const selectedItem = event.getParameter("selectedItem");
+		if (!selectedItem) return;
 		const key = selectedItem.getKey();
 		const tablarModel = this.getView()!.getModel("tablar") as JSONModel;
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;

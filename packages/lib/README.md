@@ -323,7 +323,7 @@ import MessageBoxSequencer from "ui5/misc/util/messageBoxSequencer/MessageBoxSeq
 // In Component.init()
 this.messageBoxSequencer = new MessageBoxSequencer();
 
-// Usage -- calls arriving while a box is open get queued
+// Usage: calls arriving while a box is open get queued
 this.messageBoxSequencer.handleMessage("First message");
 this.messageBoxSequencer.handleMessage("Second message"); // shown after first is closed
 this.messageBoxSequencer.handleMessage("Third message", { icon: MessageBox.Icon.WARNING });
@@ -412,7 +412,7 @@ export default class Main extends Controller {
 	}
 
 	public onNavigateBack(): void {
-		// Queue focus -- last set() call wins within the same event loop tick
+		// Queue focus: the last set() call wins within the same event loop tick
 		this.focusHandler.set("searchField");
 	}
 

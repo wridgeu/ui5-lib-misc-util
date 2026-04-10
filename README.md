@@ -8,7 +8,7 @@
 
 A collection of reusable UI5 utility patterns for OpenUI5 1.120+ applications, packaged as a single library.
 
-These are solutions to problems commonly encountered in UI5 application development. They were individually developed and battle-tested across projects before being consolidated here. While consumable as a library dependency, this project is equally a reference implementation -- developers are encouraged to extract individual modules into their own applications or libraries as needed.
+These are solutions to problems commonly encountered in UI5 application development. They were individually developed and battle-tested across projects before being consolidated here. The project is consumable as a library dependency, but it is equally a reference implementation: developers are encouraged to extract individual modules into their own applications or libraries as needed.
 
 > [!IMPORTANT]
 > **UI5 compatibility**
@@ -21,7 +21,7 @@ These are solutions to problems commonly encountered in UI5 application developm
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `dialog`              | Fragment-based overlay lifecycle management (Dialog, Popover, ResponsivePopover) with deferred event handling, controller extension/abstract base class, caching, and namespace resolution                                                                                |
 | `messaging`           | Centralized, component-scoped message handling with i18n support, display mode control (Toast/Box/Popover), HTTP error categorization, and global MessageModel integration                                                                                                |
-| `messageBoxSequencer` | Sequential MessageBox display with FIFO queue -- ensures one MessageBox at a time. See also [ui5-msg-box-sequencer](https://github.com/wridgeu/ui5-msg-box-sequencer) for the standalone example                                                                          |
+| `messageBoxSequencer` | Sequential MessageBox display with a FIFO queue, ensuring only one MessageBox is visible at a time. See also [ui5-msg-box-sequencer](https://github.com/wridgeu/ui5-msg-box-sequencer) for the standalone example                                                         |
 | `websocket`           | WebSocket communication service with EventProvider-based eventing, custom message parsers, dynamic action registry, and exponential backoff reconnection. See also [ui5-websocket-demo](https://github.com/wridgeu/ui5-websocket-demo) for a full-stack demo with backend |
 | `odata`               | Promise-based wrapper for OData V2 model (read, create, update, remove, callFunction) with deferred group support                                                                                                                                                         |
 | `focus`               | Focus management for timing gaps where UI5's built-in FocusHandler cannot yet target the control: async fragment loading, cached view re-navigation, and dialog content rendered after attachment                                                                         |
@@ -74,7 +74,7 @@ See [packages/lib/README.md](packages/lib/README.md) for full installation optio
 
 ## Library Preload
 
-The built library-preload ships all modules. This is a deliberate choice -- these utilities are often used together, and a single dependency is simpler than six. For consumers who want only a subset, see the [Extraction Guide](packages/lib/README.md#extraction-guide) in the library README.
+The built library-preload ships all modules. This is a deliberate choice: these utilities are often used together, and a single dependency is simpler than six. For consumers who want only a subset, see the [Extraction Guide](packages/lib/README.md#extraction-guide) in the library README.
 
 ## Repository Structure
 

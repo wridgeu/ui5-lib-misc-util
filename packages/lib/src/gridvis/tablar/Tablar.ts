@@ -1,6 +1,7 @@
 import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import Control from "sap/ui/core/Control";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
+import ItemNavigation from "sap/ui/core/delegate/ItemNavigation";
 import Lib from "sap/ui/core/Lib";
 import { InvisibleMessageMode } from "sap/ui/core/library";
 import DragInfo from "sap/ui/core/dnd/DragInfo";
@@ -10,6 +11,30 @@ import type { DropInfo$DragOverEvent } from "sap/ui/core/dnd/DropInfo";
 import type { DropInfo$DropEvent } from "sap/ui/core/dnd/DropInfo";
 import TablarRenderer from "./TablarRenderer";
 import TablarItem from "./TablarItem";
+
+/**
+ * Private subclass of `sap.ui.core.delegate.ItemNavigation` that keeps the
+ * delegate's roving-tabindex and focus-tracking behavior (inherited from
+ * its `onfocusin` handler) but drops its arrow-key and Home/End navigation.
+ *
+ * Tablar needs spatial navigation (walks the grid accounting for item spans
+ * and rotation), which does not map to ItemNavigation's uniform-grid model.
+ * The no-op overrides below ensure Tablar's own `onsapleft`/`onsapright`/
+ * `onsapup`/`onsapdown`/`onsaphome`/`onsapend` pseudo-event handlers remain
+ * authoritative while the delegate still owns tabindex bookkeeping.
+ */
+class TablarFocusDelegate extends ItemNavigation {
+	public onsapnext(): void {}
+	public onsapprevious(): void {}
+	public onsapnextmodifiers(): void {}
+	public onsappreviousmodifiers(): void {}
+	public onsaphome(): void {}
+	public onsapend(): void {}
+	public onsaphomemodifiers(): void {}
+	public onsapendmodifiers(): void {}
+	public onsappageup(): void {}
+	public onsappagedown(): void {}
+}
 import {
 	calculatePosition,
 	checkCollision,
@@ -167,6 +192,7 @@ export default class Tablar extends Control {
 	private _dndConfigured!: boolean;
 	private _focusedItemIndex!: number;
 	private _domListenerController!: AbortController | undefined;
+	private _itemNavigation!: TablarFocusDelegate | undefined;
 	private _keyboardDragState!:
 		| {
 				draggedItem: TablarItem;
@@ -184,25 +210,38 @@ export default class Tablar extends Control {
 		this._focusedItemIndex = 0;
 		this._domListenerController = undefined;
 		this._keyboardDragState = undefined;
+
+		// The delegate manages roving tabindex via its inherited `onfocusin`
+		// handler. DOM refs are assigned in `onAfterRendering` once the
+		// control's DOM exists; the constructor needs non-null placeholders.
+		// @ts-expect-error — root DOM is populated in onAfterRendering; an
+		// empty element placeholder satisfies the constructor signature here.
+		this._itemNavigation = new TablarFocusDelegate(null, []);
+		this._itemNavigation.setCycling(false);
+		this.addEventDelegate(this._itemNavigation);
+	}
+
+	/** Returns the ItemNavigation delegate instance (exposed for testing). */
+	getItemNavigation(): ItemNavigation | undefined {
+		return this._itemNavigation;
 	}
 
 	getFocusedItemIndex(): number {
 		return this._focusedItemIndex;
 	}
 
+	/**
+	 * Moves focus to the item at `index`. The roving tabindex (setting the
+	 * focused item's tabindex to 0 and all others to -1) is managed by the
+	 * {@link TablarFocusDelegate} via its inherited `onfocusin` listener;
+	 * we only need to call `focus()` and update the tracked index.
+	 */
 	_focusItem(index: number): void {
 		const items = this.getItems();
 		if (index < 0 || index >= items.length) return;
 
-		const prevItem = items[this._focusedItemIndex];
-		const nextItem = items[index];
-
-		const prevDom = prevItem?.getDomRef();
-		const nextDom = nextItem?.getDomRef();
-
-		if (prevDom) prevDom.setAttribute("tabindex", "-1");
+		const nextDom = items[index]?.getDomRef();
 		if (nextDom) {
-			nextDom.setAttribute("tabindex", "0");
 			(nextDom as HTMLElement).focus();
 		}
 
@@ -272,14 +311,31 @@ export default class Tablar extends Control {
 			this._focusedItemIndex = Math.min(this._focusedItemIndex, items.length - 1);
 		}
 
-		// Abort previous listeners before attaching new ones — prevents
-		// accumulation since apiVersion 4 patches the DOM in place.
+		// Hand the delegate fresh DOM references. The delegate manages the
+		// roving tabindex (sets the currently focused item to tabindex=0 and
+		// all others to tabindex=-1) via its inherited onfocusin handler, so
+		// Tablar no longer has to touch tabindex attributes itself. Item DOM
+		// refs are passed in logical (aggregation) order; spatial navigation
+		// is handled by Tablar's own onsap* pseudo-event handlers.
+		const domRef = this.getDomRef() as HTMLElement | null;
+		if (this._itemNavigation && domRef) {
+			const itemDomRefs = items
+				.map((it) => it.getDomRef() as HTMLElement | null)
+				.filter((el): el is HTMLElement => el !== null);
+			this._itemNavigation.setRootDomRef(domRef);
+			this._itemNavigation.setItemDomRefs(itemDomRefs);
+			this._itemNavigation.setSelectedIndex(this._focusedItemIndex);
+		}
+
+		// Abort previous listeners before attaching new ones to prevent
+		// accumulation, since apiVersion 4 patches the DOM in place.
 		this._domListenerController?.abort();
 		this._domListenerController = new AbortController();
 		const { signal } = this._domListenerController;
 
-		// Track focus changes from mouse clicks
-		const domRef = this.getDomRef() as HTMLElement | null;
+		// Focus bookkeeping: track which item is currently focused so that
+		// subsequent _focusItem calls know where to move from. The delegate
+		// already owns tabindex updates.
 		if (domRef) {
 			domRef.addEventListener(
 				"focusin",
@@ -288,10 +344,7 @@ export default class Tablar extends Control {
 					const key = target?.getAttribute("data-tablar-key");
 					if (key) {
 						const idx = this.getItems().findIndex((it) => it.getKey() === key);
-						if (idx >= 0 && idx !== this._focusedItemIndex) {
-							const prevDom = this.getItems()[this._focusedItemIndex]?.getDomRef();
-							if (prevDom) prevDom.setAttribute("tabindex", "-1");
-							target.setAttribute("tabindex", "0");
+						if (idx >= 0) {
 							this._focusedItemIndex = idx;
 						}
 					}
@@ -1304,5 +1357,10 @@ export default class Tablar extends Control {
 		this._cancelKeyboardDrag();
 		this._removeDropIndicator();
 		this._resourceBundle = undefined;
+		if (this._itemNavigation) {
+			this.removeEventDelegate(this._itemNavigation);
+			this._itemNavigation.destroy();
+			this._itemNavigation = undefined;
+		}
 	}
 }

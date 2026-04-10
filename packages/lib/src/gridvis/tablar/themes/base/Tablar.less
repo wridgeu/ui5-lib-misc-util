@@ -4,8 +4,17 @@
  * Override on .ui5MiscUtilTablar to customize appearance.
  * Example: .ui5MiscUtilTablar { --ui5MiscUtilTablar-background: #c4b18a; }
  *
- *   --ui5MiscUtilTablar-background       Container background (default: @sapGroup_ContentBackground)
- *   --ui5MiscUtilTablar-borderColor      Container border color (default: @sapGroup_ContentBorderColor)
+ *   --ui5MiscUtilTablar-background       Container background. Defaults to a
+ *                                        pegboard-style gradient with a subtle
+ *                                        45-degree weave overlay. The gradient
+ *                                        uses literal hex stops because the
+ *                                        Tablar has a deliberate industrial
+ *                                        look that does not track theme tiles.
+ *                                        Pass a theme variable or any CSS
+ *                                        <image>/<color> to theme it yourself.
+ *   --ui5MiscUtilTablar-borderColor      Container border color. Defaults to
+ *                                        a slate that complements the pegboard
+ *                                        gradient (#7a8fa2).
  *   --ui5MiscUtilTablar-borderWidth      Container border width (default: 2px)
  *   --ui5MiscUtilTablar-borderRadius     Container border radius (default: @sapElement_BorderCornerRadius)
  *   --ui5MiscUtilTablar-padding          Container inner padding (default: 0.25rem)
@@ -15,6 +24,12 @@
  *   .ui5MiscUtilTablar {
  *     --ui5MiscUtilTablar-borderRadius: 0;
  *     --ui5MiscUtilTablarCell-borderRadius: 0;
+ *   }
+ *
+ * For a plain themed container instead of the pegboard look:
+ *   .ui5MiscUtilTablar {
+ *     --ui5MiscUtilTablar-background: var(--sapGroup_ContentBackground);
+ *     --ui5MiscUtilTablar-borderColor: var(--sapGroup_ContentBorderColor);
  *   }
  */
 
@@ -39,7 +54,7 @@
 }
 
 .ui5MiscUtilTablarGridCell {
-	border: 1px solid @sapNegativeColor;
+	border: 1px solid fade(@sapContent_ShadowColor, 30%);
 	border-radius: var(--ui5MiscUtilTablarCell-borderRadius, @sapElement_BorderCornerRadius);
 	box-sizing: border-box;
 	pointer-events: none;

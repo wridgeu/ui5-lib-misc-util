@@ -9,7 +9,8 @@
 		"clean": "rimraf dist .ui5",
 		"start": "ui5 serve --open /index.html",
 		"build": "ui5 build",
-		"typecheck": "tsc --noEmit"
+		"typecheck": "tsc --noEmit",
+		"lint:ui5": "ui5lint"
 	},
 	"dependencies": {
 		"ui5-lib-misc-util": "*"

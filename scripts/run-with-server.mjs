@@ -1,5 +1,5 @@
 /**
- * Server lifecycle manager for test and benchmark runners.
+ * Server lifecycle manager for test runners.
  *
  * Starts a dev server, waits for it to become ready, spawns a test
  * runner, then cleans up the server process tree on exit.
@@ -7,7 +7,6 @@
  * Cross-platform: process tree cleanup uses platform-appropriate methods
  * (POSIX process groups on Unix/macOS, taskkill on Windows).
  *
- * @see {@link run-benchmark.mjs} Benchmark CLI (uses this script)
  * @see {@link ../packages/lib/test/wdio-qunit.conf.ts} QUnit config
  */
 import { spawn, execSync } from "node:child_process";
