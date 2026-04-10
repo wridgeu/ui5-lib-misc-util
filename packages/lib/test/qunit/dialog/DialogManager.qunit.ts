@@ -10,6 +10,7 @@ sap.ui.define(
 
 		type Component = import("sap/ui/core/Component").default;
 		type View = import("sap/ui/core/mvc/View").default;
+		type IDialogProvider = import("ui5/misc/util/dialog/types").IDialogProvider;
 
 		// ---------------------------------------------------------------------
 		// Typed mock shapes. DialogManager only touches a tiny slice of the
@@ -35,11 +36,12 @@ sap.ui.define(
 			fireEvent(name: string): void;
 		}
 
+		type AnyProvider = InstanceType<typeof DialogProvider> | IDialogProvider;
+
 		const internals = (m: InstanceType<typeof DialogManager>) =>
 			m as unknown as DialogManagerInternals;
 
-		const providerInternals = (p: InstanceType<typeof DialogProvider>) =>
-			p as unknown as DialogProviderFireEvent;
+		const providerInternals = (p: AnyProvider) => p as unknown as DialogProviderFireEvent;
 
 		const asComponent = (c: MockComponent) => c as unknown as Component;
 		const asView = (v: MockRootView) => v as unknown as View;

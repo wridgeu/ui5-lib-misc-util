@@ -7,11 +7,12 @@ import type BaseObject from "sap/ui/base/Object";
 import type Component from "sap/ui/core/Component";
 import type Control from "sap/ui/core/Control";
 import Fragment from "sap/ui/core/Fragment";
+import Lib from "sap/ui/core/Lib";
 import Controller from "sap/ui/core/mvc/Controller";
 import type View from "sap/ui/core/mvc/View";
 import type Context from "sap/ui/model/Context";
 import type AbstractDialogController from "./AbstractDialogController";
-import type { DialogOpenProperties } from "./types";
+import type { DialogOpenProperties, IDialogProvider } from "./types";
 
 type DeferredEventHandler = {
 	eventType: string;
@@ -31,7 +32,7 @@ type OverlayControl = Dialog | Popover | ResponsivePopover;
  * @namespace ui5.misc.util.dialog
  * @since 0.1.0
  */
-export default class DialogProvider extends EventProvider {
+export default class DialogProvider extends EventProvider implements IDialogProvider {
 	private isOpened = false;
 	private isOpening = false;
 	private closeFired = false;
@@ -49,6 +50,7 @@ export default class DialogProvider extends EventProvider {
 	private data: object | Context | BaseObject | null;
 	private readonly dependentTarget: "rootView" | "control" | "none";
 	private readonly cacheMode: "destroy" | "reuse";
+	private readonly lazyLibraries: readonly string[];
 	private deferredEventHandlers: DeferredEventHandler[] = [];
 	private _openerElement: HTMLElement | null = null;
 	private _needsFocusRestore = false;
@@ -81,6 +83,15 @@ export default class DialogProvider extends EventProvider {
 		this.ownerComponent = ownerComponent;
 		this.dependentTarget = props.configuration.dependentTarget ?? "rootView";
 		this.cacheMode = props.configuration.cacheMode ?? "destroy";
+		this.lazyLibraries = props.configuration.lazyLibraries ?? [];
+	}
+
+	/**
+	 * Returns the view-scoped dialog ID used internally by
+	 * {@link Fragment.load} and {@link DialogManager}'s registry.
+	 */
+	public getId(): string {
+		return this._dialogId;
 	}
 
 	/**
@@ -95,6 +106,13 @@ export default class DialogProvider extends EventProvider {
 		this.isOpening = true;
 
 		try {
+			// Specialist escape hatch: await explicit library loads before the
+			// fragment parser runs. Needed only for libraries with non-trivial
+			// async init (e.g. sap.ui.richtexteditor bundling TinyMCE).
+			if (this.lazyLibraries.length > 0) {
+				await Promise.all(this.lazyLibraries.map((name) => Lib.load({ name })));
+			}
+
 			if (this.cacheMode === "reuse" && this.dialog && this.controller) {
 				this.closeFired = false;
 				this.exitCalled = false;
@@ -302,6 +320,76 @@ export default class DialogProvider extends EventProvider {
 			this.deferredEventHandlers.push({ eventType, callback, persistent: true });
 		}
 		return this;
+	}
+
+	/**
+	 * Returns a Promise that resolves with the Event when the specified event is
+	 * next fired on the overlay control. If the dialog is closed before the
+	 * event fires, the returned promise is rejected.
+	 *
+	 * Designed for async/await flows where a dialog has a single expected
+	 * outcome (confirmation dialogs, result-returning dialogs, etc.).
+	 *
+	 * @param eventType - The event name to wait for
+	 * @returns A promise that resolves with the event or rejects if the dialog
+	 *          is closed first
+	 *
+	 * @example
+	 * // Confirmation dialog with async/await
+	 * const provider = this.dialogManager.open({
+	 *   id: "confirmDelete",
+	 *   rootView: this.getView(),
+	 *   configuration: { fragmentName: "ConfirmDialog" },
+	 * });
+	 *
+	 * try {
+	 *   const event = await provider.once("CONFIRM");
+	 *   const reason = event.getParameter("reason") as string;
+	 *   // proceed with deletion
+	 * } catch {
+	 *   // user cancelled or dismissed the dialog
+	 * }
+	 */
+	public once(eventType: string): Promise<Event> {
+		return new Promise<Event>((resolve, reject) => {
+			let settled = false;
+
+			const eventHandler = (event?: Event) => {
+				if (settled) return;
+				settled = true;
+				if (event) {
+					resolve(event);
+				} else {
+					reject(
+						new Error(
+							`DialogProvider.once("${eventType}"): event fired without payload`,
+						),
+					);
+				}
+			};
+
+			if (this.isOpened) {
+				this.dialog.attachEventOnce(eventType, eventHandler);
+			} else {
+				this.deferredEventHandlers.push({
+					eventType,
+					callback: eventHandler,
+				});
+			}
+
+			// Reject when the provider's CLOSE event fires if the event we're
+			// waiting for has not fired first. The attached event handler
+			// becomes a no-op via the `settled` guard.
+			this.attachEventOnce("CLOSE", () => {
+				if (settled) return;
+				settled = true;
+				reject(
+					new Error(
+						`DialogProvider.once("${eventType}"): dialog closed before event was fired`,
+					),
+				);
+			});
+		});
 	}
 
 	/**

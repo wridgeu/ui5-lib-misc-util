@@ -1,14 +1,25 @@
 sap.ui.define(
-	["ui5/misc/util/dialog/DialogProvider", "sap/ui/core/Fragment", "sap/ui/core/mvc/Controller"],
+	[
+		"ui5/misc/util/dialog/DialogProvider",
+		"sap/ui/core/Fragment",
+		"sap/ui/core/Lib",
+		"sap/ui/core/mvc/Controller",
+	],
 	(
 		DialogProvider: typeof import("ui5/misc/util/dialog/DialogProvider").default,
 		Fragment: typeof import("sap/ui/core/Fragment").default,
+		Lib: typeof import("sap/ui/core/Lib").default,
 		Controller: typeof import("sap/ui/core/mvc/Controller").default,
 	) => {
 		"use strict";
 
 		const { test, module } = QUnit;
 
+		// Type-only imports as inline `type X = import(...)` rather than top-level
+		// `import type` statements. This is required because sap.ui.define test
+		// files are AMD scripts with UMD globals (sinon, QUnit loaded via script
+		// tag in Test.qunit.html). Adding any top-level import turns the file
+		// into an ES module, which makes TypeScript reject UMD global references.
 		type Component = import("sap/ui/core/Component").default;
 		type View = import("sap/ui/core/mvc/View").default;
 		type Dialog = import("sap/m/Dialog").default;
@@ -66,8 +77,15 @@ sap.ui.define(
 		const internals = (p: InstanceType<typeof DialogProvider>) =>
 			p as unknown as DialogProviderInternals;
 
+		// Shape of the fake UI5 Event passed to handlers in the once() tests.
+		interface FakeEvent {
+			getParameter(key: string): unknown;
+		}
+
 		const asComponent = (c: object = {}) => c as unknown as Component;
 		const asView = (v: MockView) => v as unknown as View;
+		const asDialog = (d: MockDialog) => d as unknown as Dialog;
+		const asController = (c: MockController) => c as unknown as AbstractDialogController;
 
 		const createMockView = (): View => {
 			const mock: MockView = {
@@ -679,5 +697,259 @@ sap.ui.define(
 				});
 			},
 		);
+
+		// ---------------------------------------------------------------------
+		// Feature: getId()
+		// ---------------------------------------------------------------------
+
+		module("DialogProvider - getId()", () => {
+			test("returns the view-scoped dialog ID", (assert) => {
+				const provider = new DialogProvider(asComponent(), {
+					id: "editDialog",
+					rootView: createMockView(),
+					configuration: { fragmentName: "Edit" },
+				});
+
+				assert.strictEqual(
+					provider.getId(),
+					"view--editDialog",
+					"getId returns the scoped dialog ID",
+				);
+
+				provider.destroy();
+			});
+
+			test("falls back to view ID when no id is provided", (assert) => {
+				const provider = new DialogProvider(asComponent(), {
+					id: "",
+					rootView: createMockView(),
+					configuration: { fragmentName: "Edit" },
+				});
+
+				assert.strictEqual(
+					provider.getId(),
+					"view",
+					"getId falls back to the raw view ID when no dialog id is given",
+				);
+
+				provider.destroy();
+			});
+		});
+
+		// ---------------------------------------------------------------------
+		// Feature: once() — promise-based single-event await
+		// ---------------------------------------------------------------------
+
+		module("DialogProvider - once()", (hooks) => {
+			let sandbox: sinon.SinonSandbox;
+
+			hooks.beforeEach(() => {
+				sandbox = sinon.createSandbox();
+			});
+
+			hooks.afterEach(() => {
+				sandbox.restore();
+			});
+
+			test("resolves with the event when it fires after open()", async (assert) => {
+				// Build a dialog mock whose attachEventOnce captures the handler so
+				// the test can invoke it with a fake Event object.
+				const capturedHandlers: Record<string, (event: FakeEvent) => void> = {};
+				const dialogMock = createMockDialog({
+					attachEventOnce: sinon.spy(
+						(eventName: string, handler: (event: FakeEvent) => void) => {
+							capturedHandlers[eventName] = handler;
+						},
+					),
+				});
+				sandbox.stub(Fragment, "load").resolves(asDialog(dialogMock));
+				sandbox.stub(Controller, "create").resolves(asController(createMockController()));
+
+				const provider = new DialogProvider(asComponent(), {
+					id: "saveDialog",
+					rootView: createMockView(),
+					configuration: { fragmentName: "SaveDialog" },
+				});
+
+				await provider.open();
+
+				const fakeEvent: FakeEvent = {
+					getParameter: (key: string) => (key === "data" ? { id: 1 } : undefined),
+				};
+
+				const promise = provider.once("SAVE");
+				// Now simulate the dialog firing SAVE
+				capturedHandlers.SAVE?.(fakeEvent);
+
+				const event = (await promise) as unknown as FakeEvent;
+				assert.deepEqual(
+					event.getParameter("data"),
+					{ id: 1 },
+					"once() resolves with the event payload",
+				);
+
+				provider.destroy();
+			});
+
+			test("resolves with the event when the handler is deferred (pre-open)", async (assert) => {
+				const capturedHandlers: Record<string, (event: FakeEvent) => void> = {};
+				const dialogMock = createMockDialog({
+					attachEvent: sinon.spy(
+						(eventName: string, handler: (event: FakeEvent) => void) => {
+							capturedHandlers[eventName] = handler;
+						},
+					),
+					attachEventOnce: sinon.spy(
+						(eventName: string, handler: (event: FakeEvent) => void) => {
+							capturedHandlers[eventName] = handler;
+						},
+					),
+				});
+				sandbox.stub(Fragment, "load").resolves(asDialog(dialogMock));
+				sandbox.stub(Controller, "create").resolves(asController(createMockController()));
+
+				const provider = new DialogProvider(asComponent(), {
+					id: "confirmDialog",
+					rootView: createMockView(),
+					configuration: { fragmentName: "Confirm" },
+				});
+
+				// Queue the once() BEFORE open() so the handler is deferred
+				const promise = provider.once("CONFIRM");
+				await provider.open();
+
+				// Now the deferred handler should be attached to the dialog
+				const fakeEvent: FakeEvent = {
+					getParameter: (key: string) =>
+						key === "reason" ? "user-confirmed" : undefined,
+				};
+				capturedHandlers.CONFIRM?.(fakeEvent);
+
+				const event = (await promise) as unknown as FakeEvent;
+				assert.strictEqual(
+					event.getParameter("reason"),
+					"user-confirmed",
+					"once() resolves for pre-open (deferred) subscriptions too",
+				);
+
+				provider.destroy();
+			});
+
+			test("rejects when the dialog closes before the event fires", async (assert) => {
+				const capturedHandlers: Record<string, (event?: FakeEvent) => void> = {};
+				const dialogMock = createMockDialog({
+					attachEvent: sinon.spy(
+						(eventName: string, handler: (event?: FakeEvent) => void) => {
+							capturedHandlers[eventName] = handler;
+						},
+					),
+					attachEventOnce: sinon.spy(
+						(eventName: string, handler: (event?: FakeEvent) => void) => {
+							capturedHandlers[eventName] = handler;
+						},
+					),
+				});
+				sandbox.stub(Fragment, "load").resolves(asDialog(dialogMock));
+				sandbox.stub(Controller, "create").resolves(asController(createMockController()));
+
+				const provider = new DialogProvider(asComponent(), {
+					id: "cancelDialog",
+					rootView: createMockView(),
+					configuration: { fragmentName: "Cancel" },
+				});
+
+				await provider.open();
+
+				const promise = provider.once("SAVE");
+				// Simulate the dialog closing — triggers the closeEvents listener
+				// which fires CLOSE on the provider.
+				capturedHandlers.afterClose?.();
+
+				try {
+					await promise;
+					assert.ok(false, "once() promise should have rejected");
+				} catch (error) {
+					assert.ok(
+						(error as Error).message.includes("closed before event was fired"),
+						"once() rejects with a close-before-fire error",
+					);
+				}
+
+				provider.destroy();
+			});
+		});
+
+		// ---------------------------------------------------------------------
+		// Feature: lazyLibraries escape hatch
+		// ---------------------------------------------------------------------
+
+		module("DialogProvider - lazyLibraries", (hooks) => {
+			let sandbox: sinon.SinonSandbox;
+
+			hooks.beforeEach(() => {
+				sandbox = sinon.createSandbox();
+			});
+
+			hooks.afterEach(() => {
+				sandbox.restore();
+			});
+
+			test("awaits Lib.load() for each configured library before Fragment.load()", async (assert) => {
+				const libLoadSpy = sandbox.stub(Lib, "load").resolves();
+				const fragmentLoadStub = sandbox
+					.stub(Fragment, "load")
+					.resolves(asDialog(createMockDialog()));
+				sandbox.stub(Controller, "create").resolves(asController(createMockController()));
+
+				const provider = new DialogProvider(asComponent(), {
+					id: "richTextDialog",
+					rootView: createMockView(),
+					configuration: {
+						fragmentName: "RichTextDialog",
+						lazyLibraries: ["sap.ui.richtexteditor", "sap.ui.layout"],
+					},
+				});
+
+				await provider.open();
+
+				assert.strictEqual(
+					libLoadSpy.callCount,
+					2,
+					"Lib.load called once per configured lazy library",
+				);
+				assert.deepEqual(
+					libLoadSpy.getCalls().map((c) => c.args[0] as { name: string }),
+					[{ name: "sap.ui.richtexteditor" }, { name: "sap.ui.layout" }],
+					"Lib.load called with the configured library names",
+				);
+				assert.ok(
+					libLoadSpy.getCall(0).calledBefore(fragmentLoadStub.getCall(0)),
+					"Lib.load completes before Fragment.load starts",
+				);
+
+				provider.destroy();
+			});
+
+			test("does not call Lib.load when no lazyLibraries configured", async (assert) => {
+				const libLoadSpy = sandbox.spy(Lib, "load");
+				sandbox.stub(Fragment, "load").resolves(asDialog(createMockDialog()));
+				sandbox.stub(Controller, "create").resolves(asController(createMockController()));
+
+				const provider = new DialogProvider(asComponent(), {
+					id: "plainDialog",
+					rootView: createMockView(),
+					configuration: { fragmentName: "Plain" },
+				});
+
+				await provider.open();
+
+				assert.ok(
+					libLoadSpy.notCalled,
+					"Lib.load is never called for dialogs without lazyLibraries",
+				);
+
+				provider.destroy();
+			});
+		});
 	},
 );

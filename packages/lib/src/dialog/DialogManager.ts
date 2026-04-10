@@ -1,7 +1,12 @@
 import BaseObject from "sap/ui/base/Object";
 import type Component from "sap/ui/core/Component";
 import DialogProvider from "./DialogProvider";
-import type { DialogManagerOptions, DialogOpenProperties } from "./types";
+import type {
+	DialogManagerOptions,
+	DialogOpenProperties,
+	IDialogManager,
+	IDialogProvider,
+} from "./types";
 
 /**
  * Central entry point for opening and managing overlay controls (Dialog, Popover,
@@ -17,7 +22,7 @@ import type { DialogManagerOptions, DialogOpenProperties } from "./types";
  * @namespace ui5.misc.util.dialog
  * @since 0.1.0
  */
-export default class DialogManager extends BaseObject {
+export default class DialogManager extends BaseObject implements IDialogManager {
 	private readonly dialogs: Map<string, DialogProvider> = new Map();
 	private readonly ownerComponent: Component;
 	private readonly fragmentBasePath: string;
@@ -62,7 +67,7 @@ export default class DialogManager extends BaseObject {
 	 *   // handle save
 	 * });
 	 */
-	public open(props: DialogOpenProperties): DialogProvider {
+	public open(props: DialogOpenProperties): IDialogProvider {
 		const dialogId = DialogProvider.createDialogId(props);
 
 		let dialogProvider = this.dialogs.get(dialogId);
