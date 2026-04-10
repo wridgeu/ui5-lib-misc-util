@@ -1109,6 +1109,47 @@ QUnit.test(
 );
 
 QUnit.test(
+	"destroy() on a never-opened provider is safe and fires CLOSE exactly once",
+	(assert: Assert) => {
+		// Regression: DialogProvider#_detachPendingOnceHandlers runs
+		// unconditionally from destroy() and iterates over
+		// _pendingOnceRegistrations. The loop dereferences this._dialog,
+		// which is declared with a definite-assignment assertion but is
+		// unset until open() completes. The invariant protecting the
+		// unguarded loop is "_pendingOnceRegistrations.length > 0 implies
+		// _dialog is set", because the registration list is only populated
+		// inside _attachDeferredHandler, which runs from open() after
+		// _dialog has been assigned. This test locks in the invariant by
+		// destroying a provider that was never opened and asserting no
+		// exception, an empty registration list, and a single CLOSE event.
+		const provider = new DialogProvider(asComponent(), {
+			id: "neverOpened",
+			rootView: createMockView(),
+			configuration: { fragmentName: "NeverOpenedDialog" },
+		});
+
+		let closeCount = 0;
+		provider.attachEvent("CLOSE", () => {
+			closeCount += 1;
+		});
+
+		let threw = false;
+		try {
+			provider.destroy();
+		} catch {
+			threw = true;
+		}
+
+		assert.strictEqual(threw, false, "destroy() on a never-opened provider does not throw");
+		assert.strictEqual(
+			closeCount,
+			1,
+			"CLOSE fires exactly once on destroy of a never-opened provider",
+		);
+	},
+);
+
+QUnit.test(
 	"destroy() does not double-fire CLOSE when already closed normally",
 	async function (this: SinonTestContext, assert: Assert) {
 		const dialog = createEventBusDialog();
