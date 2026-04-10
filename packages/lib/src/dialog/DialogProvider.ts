@@ -54,6 +54,14 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	private deferredEventHandlers: DeferredEventHandler[] = [];
 	private _openerElement: HTMLElement | null = null;
 	private _needsFocusRestore = false;
+	// Non-persistent handlers that are currently attached to `this.dialog` and
+	// have not yet fired. Tracked so reuse-mode cleanup can detach them between
+	// open/close cycles, preventing stale closures from leaking into the next
+	// cycle.
+	private _pendingOnceRegistrations: {
+		eventType: string;
+		wrapped: (event?: Event) => void;
+	}[] = [];
 
 	/**
 	 * Creates a stable dialog ID scoped to the root view.
@@ -118,12 +126,13 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				this.exitCalled = false;
 				await this.controller.onData(this.data);
 
+				// Defensive: if close-path cleanup did not run (e.g. the previous
+				// cycle ended via an unusual path), remove any lingering
+				// non-persistent handlers before re-attaching deferred ones.
+				this.detachPendingOnceHandlers();
+
 				for (const handler of this.deferredEventHandlers) {
-					if (handler.persistent) {
-						this.dialog.attachEvent(handler.eventType, handler.callback);
-					} else {
-						this.dialog.attachEventOnce(handler.eventType, handler.callback);
-					}
+					this.attachDeferredHandler(handler);
 				}
 				this.deferredEventHandlers = [];
 
@@ -169,12 +178,20 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				if (!this.closeEvents.includes("afterClose")) {
 					this.closeEvents.push("afterClose");
 				}
-			} else if (!this.closeEvents.includes("INTERNAL_CLOSE")) {
+			} else {
 				// Overlay types without a native close() method (e.g. custom
-				// overlays) use INTERNAL_CLOSE as their close signal. Adding it
-				// to closeEvents routes them through the same cleanup path as
-				// the native close events below.
-				this.closeEvents.push("INTERNAL_CLOSE");
+				// overlays) do not fire sap.m.Dialog-specific events, so strip
+				// any default or configured "afterClose" in place and route
+				// close signals through INTERNAL_CLOSE via the unified cleanup
+				// listener below.
+				for (let i = this.closeEvents.length - 1; i >= 0; i--) {
+					if (this.closeEvents[i] === "afterClose") {
+						this.closeEvents.splice(i, 1);
+					}
+				}
+				if (!this.closeEvents.includes("INTERNAL_CLOSE")) {
+					this.closeEvents.push("INTERNAL_CLOSE");
+				}
 			}
 
 			for (const eventType of this.closeEvents) {
@@ -187,11 +204,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			}
 
 			for (const handler of this.deferredEventHandlers) {
-				if (handler.persistent) {
-					this.dialog.attachEvent(handler.eventType, handler.callback);
-				} else {
-					this.dialog.attachEventOnce(handler.eventType, handler.callback);
-				}
+				this.attachDeferredHandler(handler);
 			}
 			this.deferredEventHandlers = [];
 
@@ -215,6 +228,48 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		} finally {
 			this.isOpening = false;
 		}
+	}
+
+	/**
+	 * Attaches a deferred handler to the current dialog. Persistent handlers
+	 * are attached as normal long-lived listeners. Non-persistent handlers are
+	 * wrapped so that the wrapper self-detaches on first fire (replacing the
+	 * behaviour of `attachEventOnce`) and is tracked in
+	 * `_pendingOnceRegistrations` so reuse-mode cleanup can detach it
+	 * explicitly if it never fires.
+	 */
+	private attachDeferredHandler(handler: DeferredEventHandler): void {
+		if (handler.persistent) {
+			this.dialog.attachEvent(handler.eventType, handler.callback);
+			return;
+		}
+		const userCallback = handler.callback;
+		const eventType = handler.eventType;
+		const wrapped = (event?: Event) => {
+			this.dialog.detachEvent(eventType, wrapped);
+			this._pendingOnceRegistrations = this._pendingOnceRegistrations.filter(
+				(r) => r.wrapped !== wrapped,
+			);
+			userCallback(event);
+		};
+		this.dialog.attachEvent(eventType, wrapped);
+		this._pendingOnceRegistrations.push({ eventType, wrapped });
+	}
+
+	/**
+	 * Detaches any non-persistent handlers that are still attached to the
+	 * current dialog. Called on close in reuse mode and defensively on open
+	 * in reuse mode so stale closures do not leak across cycles.
+	 */
+	private detachPendingOnceHandlers(): void {
+		if (!this.dialog) {
+			this._pendingOnceRegistrations = [];
+			return;
+		}
+		for (const r of this._pendingOnceRegistrations) {
+			this.dialog.detachEvent(r.eventType, r.wrapped);
+		}
+		this._pendingOnceRegistrations = [];
 	}
 
 	private openOverlay(): void {
@@ -246,8 +301,8 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			(this.dialog as Dialog).close();
 		} else {
 			// Fire INTERNAL_CLOSE on the dialog so it flows through the
-			// unified cleanup listener attached in open() — ensures onClose()
-			// runs and the provider's CLOSE event still fires.
+			// unified cleanup listener attached in open(). This ensures
+			// onClose() runs and the provider's CLOSE event still fires.
 			this.dialog.fireEvent("INTERNAL_CLOSE");
 		}
 	}
@@ -256,6 +311,16 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		if (this.controller && !this.exitCalled) {
 			this.exitCalled = true;
 			this.controller.onExit();
+		}
+
+		// In reuse mode the dialog stays alive across cycles, so any
+		// non-persistent handlers that were never fired must be detached
+		// explicitly. In destroy mode the dialog is about to be destroyed,
+		// but we still clear the registry to drop references.
+		if (this.cacheMode === "reuse") {
+			this.detachPendingOnceHandlers();
+		} else {
+			this._pendingOnceRegistrations = [];
 		}
 
 		if (this.cacheMode === "destroy") {
@@ -324,15 +389,19 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 
 	/**
 	 * Returns a Promise that resolves with the Event when the specified event is
-	 * next fired on the overlay control. If the dialog is closed before the
-	 * event fires, the returned promise is rejected.
+	 * next fired on the overlay control.
+	 *
+	 * The promise rejects with an Error if the dialog is closed or destroyed
+	 * before the target event fires. This includes user-initiated close via
+	 * `close()`, cleanup via `destroy()`, and any close-event path configured
+	 * in `closeEvents`.
 	 *
 	 * Designed for async/await flows where a dialog has a single expected
-	 * outcome (confirmation dialogs, result-returning dialogs, etc.).
+	 * outcome such as confirmation dialogs or result-returning dialogs.
 	 *
 	 * @param eventType - The event name to wait for
-	 * @returns A promise that resolves with the event or rejects if the dialog
-	 *          is closed first
+	 * @returns A promise that resolves with the event, or rejects if the
+	 *          dialog closes first
 	 *
 	 * @example
 	 * // Confirmation dialog with async/await
@@ -421,8 +490,20 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 
 	/**
 	 * Destroys the overlay control, its controller, and all deferred handlers.
+	 *
+	 * Fires the provider's `CLOSE` event before tearing down so any pending
+	 * `once()` promises reject with the standard "dialog closed before event
+	 * was fired" reason instead of hanging forever.
 	 */
 	public override destroy(): void {
+		// Fire CLOSE first so pending once() promises resolve their
+		// `attachEventOnce("CLOSE", ...)` listener before the EventProvider
+		// bus is torn down by super.destroy() below.
+		if (!this.closeFired) {
+			this.closeFired = true;
+			this.fireEvent("CLOSE");
+		}
+		this.detachPendingOnceHandlers();
 		if (this.dialog) {
 			if (this.dependentTarget === "rootView") {
 				this.rootView.removeDependent(this.dialog);
@@ -445,3 +526,8 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		super.destroy();
 	}
 }
+
+// Re-export the public contract types alongside the class, so consumers can
+// write `import DialogProvider, { type IDialogProvider } from "…/DialogProvider"`
+// the same way they would with an `sap/m/*` control and its companion types.
+export type { DialogOpenProperties, IDialogProvider, TDialogConfiguration } from "./types";

@@ -1,3 +1,5 @@
+// @ts-expect-error -- sap/ui/qunit/utils/nextUIUpdate has no type declaration in @openui5/types
+import nextUIUpdate from "sap/ui/qunit/utils/nextUIUpdate";
 import Tablar, { type $TablarSettings } from "ui5/misc/util/gridvis/tablar/Tablar";
 import TablarItem, { type $TablarItemSettings } from "ui5/misc/util/gridvis/tablar/TablarItem";
 
@@ -30,11 +32,11 @@ function createItem(settings?: $TablarItemSettings) {
 // ============================================================
 QUnit.module("Tablar");
 
-QUnit.test("should be loadable", function (assert: Assert) {
+QUnit.test("should be loadable", (assert: Assert) => {
 	assert.ok(Tablar, "Module loaded");
 });
 
-QUnit.test("default property values", function (assert: Assert) {
+QUnit.test("default property values", (assert: Assert) => {
 	const tablar = createTablar();
 	assert.strictEqual(tablar.getColumns(), 1, "Default columns");
 	assert.strictEqual(tablar.getRows(), 1, "Default rows");
@@ -43,7 +45,7 @@ QUnit.test("default property values", function (assert: Assert) {
 	tablar.destroy();
 });
 
-QUnit.test("items aggregation", function (assert: Assert) {
+QUnit.test("items aggregation", (assert: Assert) => {
 	const tablar = createTablar();
 	const item = createItem({ key: "a", column: 1, row: 1 });
 	tablar.addItem(item);
@@ -52,7 +54,7 @@ QUnit.test("items aggregation", function (assert: Assert) {
 	tablar.destroy();
 });
 
-QUnit.test("items as GridItems for helper functions", function (assert: Assert) {
+QUnit.test("items as GridItems for helper functions", (assert: Assert) => {
 	const tablar = createTablar({ columns: 4, rows: 3 });
 	tablar.addItem(createItem({ key: "a", column: 1, row: 1, columnSpan: 2, rowSpan: 1 }));
 	tablar.addItem(createItem({ key: "b", column: 3, row: 2 }));
@@ -73,7 +75,7 @@ QUnit.test("items as GridItems for helper functions", function (assert: Assert) 
 // ============================================================
 QUnit.module("Tablar - all property defaults");
 
-QUnit.test("all defaults are correct", function (assert: Assert) {
+QUnit.test("all defaults are correct", (assert: Assert) => {
 	const tablar = createTablar();
 	assert.strictEqual(tablar.getColumns(), 1, "Default columns = 1");
 	assert.strictEqual(tablar.getRows(), 1, "Default rows = 1");
@@ -92,7 +94,7 @@ QUnit.test("all defaults are correct", function (assert: Assert) {
 // ============================================================
 QUnit.module("Tablar - property setters");
 
-QUnit.test("columns property", function (assert: Assert) {
+QUnit.test("columns property", (assert: Assert) => {
 	const tablar = createTablar({ columns: 4 });
 	assert.strictEqual(tablar.getColumns(), 4, "Initial columns");
 	tablar.setProperty("columns", 8);
@@ -100,7 +102,7 @@ QUnit.test("columns property", function (assert: Assert) {
 	tablar.destroy();
 });
 
-QUnit.test("rows property", function (assert: Assert) {
+QUnit.test("rows property", (assert: Assert) => {
 	const tablar = createTablar({ rows: 3 });
 	assert.strictEqual(tablar.getRows(), 3, "Initial rows");
 	tablar.setProperty("rows", 6);
@@ -108,7 +110,7 @@ QUnit.test("rows property", function (assert: Assert) {
 	tablar.destroy();
 });
 
-QUnit.test("cellWidth property", function (assert: Assert) {
+QUnit.test("cellWidth property", (assert: Assert) => {
 	const tablar = createTablar({ cellWidth: "100px" });
 	assert.strictEqual(tablar.getCellWidth(), "100px", "Initial cellWidth");
 	tablar.setProperty("cellWidth", "200px");
@@ -116,7 +118,7 @@ QUnit.test("cellWidth property", function (assert: Assert) {
 	tablar.destroy();
 });
 
-QUnit.test("cellHeight property", function (assert: Assert) {
+QUnit.test("cellHeight property", (assert: Assert) => {
 	const tablar = createTablar({ cellHeight: "10rem" });
 	assert.strictEqual(tablar.getCellHeight(), "10rem", "Initial cellHeight");
 	tablar.setProperty("cellHeight", "3rem");
@@ -124,7 +126,7 @@ QUnit.test("cellHeight property", function (assert: Assert) {
 	tablar.destroy();
 });
 
-QUnit.test("gap property", function (assert: Assert) {
+QUnit.test("gap property", (assert: Assert) => {
 	const tablar = createTablar({ gap: "1rem" });
 	assert.strictEqual(tablar.getGap(), "1rem", "Initial gap");
 	tablar.setProperty("gap", "0px");
@@ -132,7 +134,7 @@ QUnit.test("gap property", function (assert: Assert) {
 	tablar.destroy();
 });
 
-QUnit.test("rotation property", function (assert: Assert) {
+QUnit.test("rotation property", (assert: Assert) => {
 	const tablar = createTablar({ rotation: 90 });
 	assert.strictEqual(tablar.getRotation(), 90, "Initial rotation");
 	tablar.setProperty("rotation", 270);
@@ -140,7 +142,7 @@ QUnit.test("rotation property", function (assert: Assert) {
 	tablar.destroy();
 });
 
-QUnit.test("dragDropEnabled property", function (assert: Assert) {
+QUnit.test("dragDropEnabled property", (assert: Assert) => {
 	const tablar = createTablar({ dragDropEnabled: true });
 	assert.strictEqual(tablar.getDragDropEnabled(), true, "Enabled");
 	tablar.setProperty("dragDropEnabled", false);
@@ -148,7 +150,7 @@ QUnit.test("dragDropEnabled property", function (assert: Assert) {
 	tablar.destroy();
 });
 
-QUnit.test("dropSwapEnabled property", function (assert: Assert) {
+QUnit.test("dropSwapEnabled property", (assert: Assert) => {
 	const tablar = createTablar({ dropSwapEnabled: true });
 	assert.strictEqual(tablar.getDropSwapEnabled(), true, "Enabled");
 	tablar.setProperty("dropSwapEnabled", false);
@@ -156,7 +158,7 @@ QUnit.test("dropSwapEnabled property", function (assert: Assert) {
 	tablar.destroy();
 });
 
-QUnit.test("dragDropAutoUpdate property", function (assert: Assert) {
+QUnit.test("dragDropAutoUpdate property", (assert: Assert) => {
 	const tablar = createTablar({ dragDropAutoUpdate: false });
 	assert.strictEqual(tablar.getDragDropAutoUpdate(), false, "Disabled");
 	tablar.setProperty("dragDropAutoUpdate", true);
@@ -169,7 +171,7 @@ QUnit.test("dragDropAutoUpdate property", function (assert: Assert) {
 // ============================================================
 QUnit.module("Tablar - items aggregation operations");
 
-QUnit.test("addItem adds items incrementally", function (assert: Assert) {
+QUnit.test("addItem adds items incrementally", (assert: Assert) => {
 	const tablar = createTablar();
 	assert.strictEqual(tablar.getItems().length, 0, "Empty initially");
 
@@ -184,7 +186,7 @@ QUnit.test("addItem adds items incrementally", function (assert: Assert) {
 	tablar.destroy();
 });
 
-QUnit.test("removeItem removes specific item", function (assert: Assert) {
+QUnit.test("removeItem removes specific item", (assert: Assert) => {
 	const tablar = createTablar();
 	const item1 = createItem({ key: "a" });
 	const item2 = createItem({ key: "b" });
@@ -199,7 +201,7 @@ QUnit.test("removeItem removes specific item", function (assert: Assert) {
 	tablar.destroy();
 });
 
-QUnit.test("destroyItems removes and destroys all items", function (assert: Assert) {
+QUnit.test("destroyItems removes and destroys all items", (assert: Assert) => {
 	const tablar = createTablar();
 	tablar.addItem(createItem({ key: "a" }));
 	tablar.addItem(createItem({ key: "b" }));
@@ -211,7 +213,7 @@ QUnit.test("destroyItems removes and destroys all items", function (assert: Asse
 	tablar.destroy();
 });
 
-QUnit.test("getItems returns empty array when no items", function (assert: Assert) {
+QUnit.test("getItems returns empty array when no items", (assert: Assert) => {
 	const tablar = createTablar();
 	const items = tablar.getItems();
 	assert.ok(Array.isArray(items), "Returns an array");
@@ -219,7 +221,7 @@ QUnit.test("getItems returns empty array when no items", function (assert: Asser
 	tablar.destroy();
 });
 
-QUnit.test("constructor with items via settings", function (assert: Assert) {
+QUnit.test("constructor with items via settings", (assert: Assert) => {
 	const tablar = createTablar({
 		columns: 4,
 		rows: 3,
@@ -234,7 +236,7 @@ QUnit.test("constructor with items via settings", function (assert: Assert) {
 	tablar.destroy();
 });
 
-QUnit.test("items preserve order", function (assert: Assert) {
+QUnit.test("items preserve order", (assert: Assert) => {
 	const tablar = createTablar();
 	const keys = ["z", "a", "m", "b"];
 	keys.forEach((k) => tablar.addItem(createItem({ key: k })));
@@ -252,7 +254,7 @@ QUnit.test("items preserve order", function (assert: Assert) {
 // ============================================================
 QUnit.module("Tablar - regression: metadata associations");
 
-QUnit.test("ariaLabelledBy association is declared", function (assert: Assert) {
+QUnit.test("ariaLabelledBy association is declared", (assert: Assert) => {
 	const metadata = Tablar.getMetadata();
 	const assoc = metadata.getAssociation("ariaLabelledBy");
 	assert.ok(assoc, "ariaLabelledBy association exists");
@@ -266,7 +268,7 @@ QUnit.test("ariaLabelledBy association is declared", function (assert: Assert) {
 
 QUnit.test(
 	"ariaLabelledBy can be set via constructor and get/add/remove work",
-	function (assert: Assert) {
+	(assert: Assert) => {
 		const tablar = createTablar({ ariaLabelledBy: ["labelId1"] });
 		const ids = tablar.getAriaLabelledBy();
 		assert.deepEqual(ids, ["labelId1"], "Constructor sets association");
@@ -287,19 +289,19 @@ QUnit.test(
 // ============================================================
 let renderTablar: InstanceType<typeof Tablar> | undefined;
 const renderHooks = {
-	afterEach: function () {
+	afterEach: () => {
 		if (renderTablar && !renderTablar.isDestroyed()) renderTablar.destroy();
 		renderTablar = undefined;
 	},
 };
 QUnit.module("Tablar - regression: rendering and accessibility", renderHooks);
 
-const render = (control: Tablar) => {
+const render = async (control: Tablar) => {
 	control.placeAt("qunit-fixture");
-	sap.ui.getCore().applyChanges();
+	await nextUIUpdate();
 };
 
-QUnit.test("state appears in aria-label alongside title", function (assert: Assert) {
+QUnit.test("state appears in aria-label alongside title", async (assert: Assert) => {
 	renderTablar = createTablar({
 		columns: 2,
 		rows: 2,
@@ -313,7 +315,7 @@ QUnit.test("state appears in aria-label alongside title", function (assert: Asse
 			}),
 		],
 	});
-	render(renderTablar);
+	await render(renderTablar);
 	const itemDom = renderTablar.getItems()[0].getDomRef() as HTMLElement;
 	assert.ok(itemDom, "Item rendered");
 	const label = itemDom.getAttribute("aria-label") ?? "";
@@ -321,13 +323,13 @@ QUnit.test("state appears in aria-label alongside title", function (assert: Asse
 	assert.ok(label.includes("occupied"), "aria-label contains state");
 });
 
-QUnit.test("aria-label uses title-only when state is empty", function (assert: Assert) {
+QUnit.test("aria-label uses title-only when state is empty", async (assert: Assert) => {
 	renderTablar = createTablar({
 		columns: 2,
 		rows: 2,
 		items: [createItem({ key: "a", column: 1, row: 1, title: "Only Title" })],
 	});
-	render(renderTablar);
+	await render(renderTablar);
 	const itemDom = renderTablar.getItems()[0].getDomRef() as HTMLElement;
 	assert.strictEqual(
 		itemDom.getAttribute("aria-label"),
@@ -336,14 +338,14 @@ QUnit.test("aria-label uses title-only when state is empty", function (assert: A
 	);
 });
 
-QUnit.test('aria-keyshortcuts="r" is rendered when dragDropEnabled', function (assert: Assert) {
+QUnit.test('aria-keyshortcuts="r" is rendered when dragDropEnabled', async (assert: Assert) => {
 	renderTablar = createTablar({
 		columns: 2,
 		rows: 2,
 		dragDropEnabled: true,
 		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
 	});
-	render(renderTablar);
+	await render(renderTablar);
 	const itemDom = renderTablar.getItems()[0].getDomRef() as HTMLElement;
 	assert.strictEqual(
 		itemDom.getAttribute("aria-keyshortcuts"),
@@ -352,13 +354,13 @@ QUnit.test('aria-keyshortcuts="r" is rendered when dragDropEnabled', function (a
 	);
 });
 
-QUnit.test("aria-keyshortcuts is absent when dragDropEnabled is false", function (assert: Assert) {
+QUnit.test("aria-keyshortcuts is absent when dragDropEnabled is false", async (assert: Assert) => {
 	renderTablar = createTablar({
 		columns: 2,
 		rows: 2,
 		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
 	});
-	render(renderTablar);
+	await render(renderTablar);
 	const itemDom = renderTablar.getItems()[0].getDomRef() as HTMLElement;
 	assert.notOk(
 		itemDom.hasAttribute("aria-keyshortcuts"),
@@ -371,7 +373,7 @@ QUnit.test("aria-keyshortcuts is absent when dragDropEnabled is false", function
 // ============================================================
 let listenerTablar: InstanceType<typeof Tablar> | undefined;
 const listenerHooks = {
-	afterEach: function () {
+	afterEach: () => {
 		if (listenerTablar && !listenerTablar.isDestroyed()) listenerTablar.destroy();
 		listenerTablar = undefined;
 	},
@@ -380,14 +382,14 @@ QUnit.module("Tablar - regression: event listener cleanup", listenerHooks);
 
 QUnit.test(
 	"abort controller exists after rendering and is reused across re-renders",
-	function (assert: Assert) {
+	async (assert: Assert) => {
 		listenerTablar = createTablar({
 			columns: 2,
 			rows: 2,
 			items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
 		});
 		listenerTablar.placeAt("qunit-fixture");
-		sap.ui.getCore().applyChanges();
+		await nextUIUpdate();
 
 		const firstController = (
 			listenerTablar as unknown as { _domListenerController: AbortController }
@@ -397,7 +399,7 @@ QUnit.test(
 
 		// Force re-render by changing a property
 		listenerTablar.setProperty("columns", 3);
-		sap.ui.getCore().applyChanges();
+		await nextUIUpdate();
 
 		const secondController = (
 			listenerTablar as unknown as { _domListenerController: AbortController }
@@ -415,14 +417,14 @@ QUnit.test(
 	},
 );
 
-QUnit.test("exit() aborts pending listeners", function (assert: Assert) {
+QUnit.test("exit() aborts pending listeners", async (assert: Assert) => {
 	listenerTablar = createTablar({
 		columns: 2,
 		rows: 2,
 		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
 	});
 	listenerTablar.placeAt("qunit-fixture");
-	sap.ui.getCore().applyChanges();
+	await nextUIUpdate();
 
 	const controller = (listenerTablar as unknown as { _domListenerController: AbortController })
 		._domListenerController;

@@ -65,11 +65,11 @@ const makeMockModel = (overrides: Partial<MockODataModel> = {}): ODataModel => {
 // ============================================================
 QUnit.module("ODataV2ModelPromisifier");
 
-QUnit.test("should be loadable", function (assert: Assert) {
+QUnit.test("should be loadable", (assert: Assert) => {
 	assert.ok(ODataV2ModelPromisifier, "Module is loaded");
 });
 
-QUnit.test("GROUP_ID constant is defined", function (assert: Assert) {
+QUnit.test("GROUP_ID constant is defined", (assert: Assert) => {
 	assert.strictEqual(
 		ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
 		"OUT_OF_ORDER_BATCHING",
@@ -77,7 +77,7 @@ QUnit.test("GROUP_ID constant is defined", function (assert: Assert) {
 	);
 });
 
-QUnit.test("read returns a promise that resolves on success", async function (assert: Assert) {
+QUnit.test("read returns a promise that resolves on success", async (assert: Assert) => {
 	const mockModel = makeMockModel({
 		read: (_path, options) => {
 			options.success?.({ results: [{ id: 1 }] });
@@ -90,7 +90,7 @@ QUnit.test("read returns a promise that resolves on success", async function (as
 	assert.deepEqual(result, { results: [{ id: 1 }] }, "Read resolves with data");
 });
 
-QUnit.test("read returns a promise that rejects on error", async function (assert: Assert) {
+QUnit.test("read returns a promise that rejects on error", async (assert: Assert) => {
 	const mockModel = makeMockModel({
 		read: (_path, options) => {
 			options.error?.(new Error("Read failed"));
@@ -107,7 +107,7 @@ QUnit.test("read returns a promise that rejects on error", async function (asser
 	}
 });
 
-QUnit.test("registers deferred group on construction", function (assert: Assert) {
+QUnit.test("registers deferred group on construction", (assert: Assert) => {
 	const setDeferredSpy = sinon.spy();
 	const mockModel = makeMockModel({
 		getDeferredGroups: () => ["existingGroup"],
@@ -122,7 +122,7 @@ QUnit.test("registers deferred group on construction", function (assert: Assert)
 	assert.ok(groups.includes("OUT_OF_ORDER_BATCHING"), "Adds batching group");
 });
 
-QUnit.test("does not duplicate deferred group if already present", function (assert: Assert) {
+QUnit.test("does not duplicate deferred group if already present", (assert: Assert) => {
 	const setDeferredSpy = sinon.spy();
 	const mockModel = makeMockModel({
 		getDeferredGroups: () => ["OUT_OF_ORDER_BATCHING"],
@@ -134,7 +134,7 @@ QUnit.test("does not duplicate deferred group if already present", function (ass
 	assert.ok(setDeferredSpy.notCalled, "setDeferredGroups not called when group exists");
 });
 
-QUnit.test("getModel returns the wrapped model", function (assert: Assert) {
+QUnit.test("getModel returns the wrapped model", (assert: Assert) => {
 	const mockModel = makeMockModel();
 
 	const promisifier = new ODataV2ModelPromisifier(mockModel);
@@ -146,7 +146,7 @@ QUnit.test("getModel returns the wrapped model", function (assert: Assert) {
 // ============================================================
 QUnit.module("ODataV2ModelPromisifier - create()");
 
-QUnit.test("resolves with data on success", async function (assert: Assert) {
+QUnit.test("resolves with data on success", async (assert: Assert) => {
 	const mockModel = makeMockModel({
 		create: (_path, _data, options) => {
 			options.success?.({ Id: "42", Name: "Widget" });
@@ -159,7 +159,7 @@ QUnit.test("resolves with data on success", async function (assert: Assert) {
 	assert.deepEqual(result, { Id: "42", Name: "Widget" }, "Create resolves with created entity");
 });
 
-QUnit.test("rejects with error on failure", async function (assert: Assert) {
+QUnit.test("rejects with error on failure", async (assert: Assert) => {
 	const mockModel = makeMockModel({
 		create: (_path, _data, options) => {
 			options.error?.(new Error("Create failed"));
@@ -176,36 +176,33 @@ QUnit.test("rejects with error on failure", async function (assert: Assert) {
 	}
 });
 
-QUnit.test(
-	"forwards path, data, urlParameters, and groupId to the model",
-	function (assert: Assert) {
-		const createSpy = sinon.spy();
-		const mockModel = makeMockModel({
-			create: createSpy as unknown as MockODataModel["create"],
-		});
+QUnit.test("forwards path, data, urlParameters, and groupId to the model", (assert: Assert) => {
+	const createSpy = sinon.spy();
+	const mockModel = makeMockModel({
+		create: createSpy as unknown as MockODataModel["create"],
+	});
 
-		const promisifier = new ODataV2ModelPromisifier(mockModel);
-		void promisifier.create(
-			"/Products",
-			{ Name: "Widget" },
-			{ urlParameters: { foo: "bar" }, groupId: "myGroup" },
-		);
+	const promisifier = new ODataV2ModelPromisifier(mockModel);
+	void promisifier.create(
+		"/Products",
+		{ Name: "Widget" },
+		{ urlParameters: { foo: "bar" }, groupId: "myGroup" },
+	);
 
-		assert.ok(createSpy.calledOnce, "create called once");
-		assert.strictEqual(createSpy.firstCall.args[0], "/Products", "path forwarded");
-		assert.deepEqual(createSpy.firstCall.args[1], { Name: "Widget" }, "data forwarded");
-		const options = createSpy.firstCall.args[2] as WriteOptions;
-		assert.deepEqual(options.urlParameters, { foo: "bar" }, "urlParameters forwarded");
-		assert.strictEqual(options.groupId, "myGroup", "groupId forwarded");
-	},
-);
+	assert.ok(createSpy.calledOnce, "create called once");
+	assert.strictEqual(createSpy.firstCall.args[0], "/Products", "path forwarded");
+	assert.deepEqual(createSpy.firstCall.args[1], { Name: "Widget" }, "data forwarded");
+	const options = createSpy.firstCall.args[2] as WriteOptions;
+	assert.deepEqual(options.urlParameters, { foo: "bar" }, "urlParameters forwarded");
+	assert.strictEqual(options.groupId, "myGroup", "groupId forwarded");
+});
 
 // ============================================================
 // Module: ODataV2ModelPromisifier - update()
 // ============================================================
 QUnit.module("ODataV2ModelPromisifier - update()");
 
-QUnit.test("resolves with data on success", async function (assert: Assert) {
+QUnit.test("resolves with data on success", async (assert: Assert) => {
 	const mockModel = makeMockModel({
 		update: (_path, _data, options) => {
 			options.success?.({ updated: true });
@@ -218,7 +215,7 @@ QUnit.test("resolves with data on success", async function (assert: Assert) {
 	assert.deepEqual(result, { updated: true }, "Update resolves with response");
 });
 
-QUnit.test("rejects with error on failure", async function (assert: Assert) {
+QUnit.test("rejects with error on failure", async (assert: Assert) => {
 	const mockModel = makeMockModel({
 		update: (_path, _data, options) => {
 			options.error?.(new Error("Update failed"));
@@ -235,7 +232,7 @@ QUnit.test("rejects with error on failure", async function (assert: Assert) {
 	}
 });
 
-QUnit.test("forwards path, data, and options to the model", function (assert: Assert) {
+QUnit.test("forwards path, data, and options to the model", (assert: Assert) => {
 	const updateSpy = sinon.spy();
 	const mockModel = makeMockModel({
 		update: updateSpy as unknown as MockODataModel["update"],
@@ -256,7 +253,7 @@ QUnit.test("forwards path, data, and options to the model", function (assert: As
 // ============================================================
 QUnit.module("ODataV2ModelPromisifier - remove()");
 
-QUnit.test("resolves on success", async function (assert: Assert) {
+QUnit.test("resolves on success", async (assert: Assert) => {
 	const mockModel = makeMockModel({
 		remove: (_path, options) => {
 			options.success?.(undefined);
@@ -269,7 +266,7 @@ QUnit.test("resolves on success", async function (assert: Assert) {
 	assert.strictEqual(result, undefined, "Remove resolves with void");
 });
 
-QUnit.test("rejects with error on failure", async function (assert: Assert) {
+QUnit.test("rejects with error on failure", async (assert: Assert) => {
 	const mockModel = makeMockModel({
 		remove: (_path, options) => {
 			options.error?.(new Error("Remove failed"));
@@ -286,7 +283,7 @@ QUnit.test("rejects with error on failure", async function (assert: Assert) {
 	}
 });
 
-QUnit.test("forwards path and options to the model", function (assert: Assert) {
+QUnit.test("forwards path and options to the model", (assert: Assert) => {
 	const removeSpy = sinon.spy();
 	const mockModel = makeMockModel({
 		remove: removeSpy as unknown as MockODataModel["remove"],
@@ -310,7 +307,7 @@ QUnit.test("forwards path and options to the model", function (assert: Assert) {
 // ============================================================
 QUnit.module("ODataV2ModelPromisifier - callFunction()");
 
-QUnit.test("resolves with data on success (no auto-submit)", async function (assert: Assert) {
+QUnit.test("resolves with data on success (no auto-submit)", async (assert: Assert) => {
 	const submitSpy = sinon.spy();
 	const mockModel = makeMockModel({
 		callFunction: (_name, options) => {
@@ -328,7 +325,7 @@ QUnit.test("resolves with data on success (no auto-submit)", async function (ass
 	assert.ok(submitSpy.notCalled, "submitChanges NOT called without auto-submit groupId");
 });
 
-QUnit.test("rejects with error on failure (no auto-submit)", async function (assert: Assert) {
+QUnit.test("rejects with error on failure (no auto-submit)", async (assert: Assert) => {
 	const submitSpy = sinon.spy();
 	const mockModel = makeMockModel({
 		callFunction: (_name, options) => {
@@ -349,7 +346,7 @@ QUnit.test("rejects with error on failure (no auto-submit)", async function (ass
 	assert.ok(submitSpy.notCalled, "submitChanges NOT called");
 });
 
-QUnit.test("does not call submitChanges for non-auto-submit groupId", function (assert: Assert) {
+QUnit.test("does not call submitChanges for non-auto-submit groupId", (assert: Assert) => {
 	const submitSpy = sinon.spy();
 	const mockModel = makeMockModel({
 		callFunction: () => {
@@ -364,7 +361,7 @@ QUnit.test("does not call submitChanges for non-auto-submit groupId", function (
 	assert.ok(submitSpy.notCalled, "submitChanges NOT called for non-auto-submit groupId");
 });
 
-QUnit.test("auto-submit groupId triggers submitChanges with same group", function (assert: Assert) {
+QUnit.test("auto-submit groupId triggers submitChanges with same group", (assert: Assert) => {
 	const submitSpy = sinon.spy();
 	const mockModel = makeMockModel({
 		callFunction: () => {
@@ -389,7 +386,7 @@ QUnit.test("auto-submit groupId triggers submitChanges with same group", functio
 
 QUnit.test(
 	"regression: submitChanges error rejects the promise (no hang)",
-	async function (assert: Assert) {
+	async (assert: Assert) => {
 		const mockModel = makeMockModel({
 			callFunction: () => {
 				/* never invokes callbacks */
@@ -418,7 +415,7 @@ QUnit.test(
 
 QUnit.test(
 	"auto-submit resolves when callFunction success fires before submit error",
-	async function (assert: Assert) {
+	async (assert: Assert) => {
 		// Defends against regressions where a later submit error could override
 		// a prior successful resolution.
 		const mockModel = makeMockModel({

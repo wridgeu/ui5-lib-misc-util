@@ -1,3 +1,5 @@
+// @ts-expect-error -- sap/ui/qunit/utils/nextUIUpdate has no type declaration in @openui5/types
+import nextUIUpdate from "sap/ui/qunit/utils/nextUIUpdate";
 import BinVis, { type $BinVisSettings } from "ui5/misc/util/gridvis/binvis/BinVis";
 import BinVisSegment, {
 	type $BinVisSegmentSettings,
@@ -42,55 +44,55 @@ function createSegment(settings?: $BinVisSegmentSettings) {
 // ============================================================
 QUnit.module("BinVis");
 
-QUnit.test("should be loadable", function (assert: Assert) {
+QUnit.test("should be loadable", (assert: Assert) => {
 	assert.ok(BinVis, "Module loaded");
 });
 
-QUnit.test("default startCorner is topLeft", function (assert: Assert) {
+QUnit.test("default startCorner is topLeft", (assert: Assert) => {
 	const binVis = new BinVis();
 	assert.strictEqual(binVis.getStartCorner(), "topLeft");
 	binVis.destroy();
 });
 
-QUnit.test("default columns is 2", function (assert: Assert) {
+QUnit.test("default columns is 2", (assert: Assert) => {
 	const binVis = new BinVis();
 	assert.strictEqual(binVis.getColumns(), 2, "Default columns");
 	binVis.destroy();
 });
 
-QUnit.test("default rows is 2", function (assert: Assert) {
+QUnit.test("default rows is 2", (assert: Assert) => {
 	const binVis = new BinVis();
 	assert.strictEqual(binVis.getRows(), 2, "Default rows");
 	binVis.destroy();
 });
 
-QUnit.test("default fillOrder is spiral", function (assert: Assert) {
+QUnit.test("default fillOrder is spiral", (assert: Assert) => {
 	const binVis = new BinVis();
 	assert.strictEqual(binVis.getFillOrder(), "spiral", "Default fillOrder");
 	binVis.destroy();
 });
 
-QUnit.test("custom columns and rows", function (assert: Assert) {
+QUnit.test("custom columns and rows", (assert: Assert) => {
 	const binVis = createBinVis({ columns: 3, rows: 3 });
 	assert.strictEqual(binVis.getColumns(), 3, "Custom columns");
 	assert.strictEqual(binVis.getRows(), 3, "Custom rows");
 	binVis.destroy();
 });
 
-QUnit.test("custom fillOrder", function (assert: Assert) {
+QUnit.test("custom fillOrder", (assert: Assert) => {
 	const binVis = createBinVis({ fillOrder: "row" });
 	assert.strictEqual(binVis.getFillOrder(), "row", "Custom fillOrder");
 	binVis.destroy();
 });
 
-QUnit.test("4x2 dimensions", function (assert: Assert) {
+QUnit.test("4x2 dimensions", (assert: Assert) => {
 	const binVis = createBinVis({ columns: 4, rows: 2 });
 	assert.strictEqual(binVis.getColumns(), 4, "4 columns");
 	assert.strictEqual(binVis.getRows(), 2, "2 rows");
 	binVis.destroy();
 });
 
-QUnit.test("segments aggregation", function (assert: Assert) {
+QUnit.test("segments aggregation", (assert: Assert) => {
 	const binVis = new BinVis();
 	binVis.addSegment(createSegment({ key: "s1" }));
 	binVis.addSegment(createSegment({ key: "s2" }));
@@ -98,7 +100,7 @@ QUnit.test("segments aggregation", function (assert: Assert) {
 	binVis.destroy();
 });
 
-QUnit.test("segment count can exceed 4", function (assert: Assert) {
+QUnit.test("segment count can exceed 4", (assert: Assert) => {
 	const binVis = createBinVis({ columns: 3, rows: 3 });
 	for (let i = 0; i < 9; i++) {
 		binVis.addSegment(createSegment({ key: `s${i}` }));
@@ -114,7 +116,7 @@ QUnit.module("getSegmentDomOrder - spiral 2x2");
 
 QUnit.test(
 	"topLeft: segments 0,1,2,3 map to TL,TR,BR,BL (matches original 2x2 behavior)",
-	function (assert: Assert) {
+	(assert: Assert) => {
 		// Expected grid:
 		// 0 1
 		// 3 2
@@ -126,17 +128,17 @@ QUnit.test(
 	},
 );
 
-QUnit.test("topRight: segment 0 in TR", function (assert: Assert) {
+QUnit.test("topRight: segment 0 in TR", (assert: Assert) => {
 	const order = types.getSegmentDomOrder(2, 2, "topRight", "spiral");
 	assert.strictEqual(order[1], 0, "TR = segment 0");
 });
 
-QUnit.test("bottomRight: segment 0 in BR", function (assert: Assert) {
+QUnit.test("bottomRight: segment 0 in BR", (assert: Assert) => {
 	const order = types.getSegmentDomOrder(2, 2, "bottomRight", "spiral");
 	assert.strictEqual(order[3], 0, "BR = segment 0");
 });
 
-QUnit.test("bottomLeft: segment 0 in BL", function (assert: Assert) {
+QUnit.test("bottomLeft: segment 0 in BL", (assert: Assert) => {
 	const order = types.getSegmentDomOrder(2, 2, "bottomLeft", "spiral");
 	assert.strictEqual(order[2], 0, "BL = segment 0");
 });
@@ -146,7 +148,7 @@ QUnit.test("bottomLeft: segment 0 in BL", function (assert: Assert) {
 // ============================================================
 QUnit.module("getSegmentDomOrder - spiral 3x3");
 
-QUnit.test("topLeft: clockwise spiral from top-left", function (assert: Assert) {
+QUnit.test("topLeft: clockwise spiral from top-left", (assert: Assert) => {
 	// Expected grid:
 	// 0 1 2
 	// 7 8 3
@@ -164,7 +166,7 @@ QUnit.test("topLeft: clockwise spiral from top-left", function (assert: Assert) 
 	assert.strictEqual(order[4], 8, "pos[1,1] = seg 8");
 });
 
-QUnit.test("topRight: clockwise spiral from top-right", function (assert: Assert) {
+QUnit.test("topRight: clockwise spiral from top-right", (assert: Assert) => {
 	// Expected grid:
 	// 2 1 0
 	// 3 8 7
@@ -181,7 +183,7 @@ QUnit.test("topRight: clockwise spiral from top-right", function (assert: Assert
 	assert.strictEqual(order[4], 8, "pos[1,1] = seg 8");
 });
 
-QUnit.test("bottomLeft: clockwise spiral from bottom-left", function (assert: Assert) {
+QUnit.test("bottomLeft: clockwise spiral from bottom-left", (assert: Assert) => {
 	// Expected grid:
 	// 6 5 4
 	// 7 8 3
@@ -198,7 +200,7 @@ QUnit.test("bottomLeft: clockwise spiral from bottom-left", function (assert: As
 	assert.strictEqual(order[4], 8, "pos[1,1] = seg 8");
 });
 
-QUnit.test("bottomRight: clockwise spiral from bottom-right", function (assert: Assert) {
+QUnit.test("bottomRight: clockwise spiral from bottom-right", (assert: Assert) => {
 	// Expected grid:
 	// 4 5 6
 	// 3 8 7
@@ -215,29 +217,26 @@ QUnit.test("bottomRight: clockwise spiral from bottom-right", function (assert: 
 	assert.strictEqual(order[4], 8, "pos[1,1] = seg 8");
 });
 
-QUnit.test(
-	"all segment indices 0-8 appear exactly once for each corner",
-	function (assert: Assert) {
-		const corners: StartCorner[] = ["topLeft", "topRight", "bottomRight", "bottomLeft"];
-		for (const corner of corners) {
-			const order = types.getSegmentDomOrder(3, 3, corner, "spiral");
-			assert.strictEqual(order.length, 9, `${corner}: array length is 9`);
-			const sorted = [...order].sort((a, b) => a - b);
-			assert.deepEqual(
-				sorted,
-				[0, 1, 2, 3, 4, 5, 6, 7, 8],
-				`${corner}: all segment indices 0-8 present exactly once`,
-			);
-		}
-	},
-);
+QUnit.test("all segment indices 0-8 appear exactly once for each corner", (assert: Assert) => {
+	const corners: StartCorner[] = ["topLeft", "topRight", "bottomRight", "bottomLeft"];
+	for (const corner of corners) {
+		const order = types.getSegmentDomOrder(3, 3, corner, "spiral");
+		assert.strictEqual(order.length, 9, `${corner}: array length is 9`);
+		const sorted = [...order].sort((a, b) => a - b);
+		assert.deepEqual(
+			sorted,
+			[0, 1, 2, 3, 4, 5, 6, 7, 8],
+			`${corner}: all segment indices 0-8 present exactly once`,
+		);
+	}
+});
 
 // ============================================================
 // Module: getSegmentDomOrder - row 3x3
 // ============================================================
 QUnit.module("getSegmentDomOrder - row 3x3");
 
-QUnit.test("topLeft: row-major reading order", function (assert: Assert) {
+QUnit.test("topLeft: row-major reading order", (assert: Assert) => {
 	// Expected grid:
 	// 0 1 2
 	// 3 4 5
@@ -246,7 +245,7 @@ QUnit.test("topLeft: row-major reading order", function (assert: Assert) {
 	assert.deepEqual(order, [0, 1, 2, 3, 4, 5, 6, 7, 8], "Normal reading order");
 });
 
-QUnit.test("topRight: right-to-left, top-to-bottom", function (assert: Assert) {
+QUnit.test("topRight: right-to-left, top-to-bottom", (assert: Assert) => {
 	// Expected grid:
 	// 2 1 0
 	// 5 4 3
@@ -255,7 +254,7 @@ QUnit.test("topRight: right-to-left, top-to-bottom", function (assert: Assert) {
 	assert.deepEqual(order, [2, 1, 0, 5, 4, 3, 8, 7, 6], "Right-to-left rows");
 });
 
-QUnit.test("bottomLeft: left-to-right, bottom-to-top", function (assert: Assert) {
+QUnit.test("bottomLeft: left-to-right, bottom-to-top", (assert: Assert) => {
 	// Expected grid:
 	// 6 7 8
 	// 3 4 5
@@ -264,7 +263,7 @@ QUnit.test("bottomLeft: left-to-right, bottom-to-top", function (assert: Assert)
 	assert.deepEqual(order, [6, 7, 8, 3, 4, 5, 0, 1, 2], "Bottom-to-top rows");
 });
 
-QUnit.test("bottomRight: right-to-left, bottom-to-top", function (assert: Assert) {
+QUnit.test("bottomRight: right-to-left, bottom-to-top", (assert: Assert) => {
 	// Expected grid:
 	// 8 7 6
 	// 5 4 3
@@ -275,7 +274,7 @@ QUnit.test("bottomRight: right-to-left, bottom-to-top", function (assert: Assert
 
 QUnit.test(
 	"all segment indices 0-8 appear exactly once for each corner (row)",
-	function (assert: Assert) {
+	(assert: Assert) => {
 		const corners: StartCorner[] = ["topLeft", "topRight", "bottomRight", "bottomLeft"];
 		for (const corner of corners) {
 			const order = types.getSegmentDomOrder(3, 3, corner, "row");
@@ -295,14 +294,14 @@ QUnit.test(
 // ============================================================
 QUnit.module("getSegmentDomOrder - row 2x2");
 
-QUnit.test("topLeft: reading order", function (assert: Assert) {
+QUnit.test("topLeft: reading order", (assert: Assert) => {
 	// 0 1
 	// 2 3
 	const order = types.getSegmentDomOrder(2, 2, "topLeft", "row");
 	assert.deepEqual(order, [0, 1, 2, 3], "2x2 row topLeft");
 });
 
-QUnit.test("bottomRight: reversed reading order", function (assert: Assert) {
+QUnit.test("bottomRight: reversed reading order", (assert: Assert) => {
 	// 3 2
 	// 1 0
 	const order = types.getSegmentDomOrder(2, 2, "bottomRight", "row");
@@ -318,31 +317,31 @@ QUnit.test("bottomRight: reversed reading order", function (assert: Assert) {
 // ============================================================
 QUnit.module("BinVis - property defaults and setters");
 
-QUnit.test("startCorner default is topLeft", function (assert: Assert) {
+QUnit.test("startCorner default is topLeft", (assert: Assert) => {
 	const bv = createBinVis();
 	assert.strictEqual(bv.getStartCorner(), "topLeft", "Default startCorner");
 	bv.destroy();
 });
 
-QUnit.test("startCorner can be set to topRight", function (assert: Assert) {
+QUnit.test("startCorner can be set to topRight", (assert: Assert) => {
 	const bv = createBinVis({ startCorner: "topRight" });
 	assert.strictEqual(bv.getStartCorner(), "topRight", "topRight");
 	bv.destroy();
 });
 
-QUnit.test("startCorner can be set to bottomLeft", function (assert: Assert) {
+QUnit.test("startCorner can be set to bottomLeft", (assert: Assert) => {
 	const bv = createBinVis({ startCorner: "bottomLeft" });
 	assert.strictEqual(bv.getStartCorner(), "bottomLeft", "bottomLeft");
 	bv.destroy();
 });
 
-QUnit.test("startCorner can be set to bottomRight", function (assert: Assert) {
+QUnit.test("startCorner can be set to bottomRight", (assert: Assert) => {
 	const bv = createBinVis({ startCorner: "bottomRight" });
 	assert.strictEqual(bv.getStartCorner(), "bottomRight", "bottomRight");
 	bv.destroy();
 });
 
-QUnit.test("startCorner can be updated via setProperty", function (assert: Assert) {
+QUnit.test("startCorner can be updated via setProperty", (assert: Assert) => {
 	const bv = createBinVis();
 	assert.strictEqual(bv.getStartCorner(), "topLeft", "Initial");
 	bv.setProperty("startCorner", "bottomRight");
@@ -350,7 +349,7 @@ QUnit.test("startCorner can be updated via setProperty", function (assert: Asser
 	bv.destroy();
 });
 
-QUnit.test("columns can be updated via setProperty", function (assert: Assert) {
+QUnit.test("columns can be updated via setProperty", (assert: Assert) => {
 	const bv = createBinVis();
 	assert.strictEqual(bv.getColumns(), 2, "Initial");
 	bv.setProperty("columns", 5);
@@ -358,7 +357,7 @@ QUnit.test("columns can be updated via setProperty", function (assert: Assert) {
 	bv.destroy();
 });
 
-QUnit.test("rows can be updated via setProperty", function (assert: Assert) {
+QUnit.test("rows can be updated via setProperty", (assert: Assert) => {
 	const bv = createBinVis();
 	assert.strictEqual(bv.getRows(), 2, "Initial");
 	bv.setProperty("rows", 4);
@@ -366,7 +365,7 @@ QUnit.test("rows can be updated via setProperty", function (assert: Assert) {
 	bv.destroy();
 });
 
-QUnit.test("fillOrder can be updated via setProperty", function (assert: Assert) {
+QUnit.test("fillOrder can be updated via setProperty", (assert: Assert) => {
 	const bv = createBinVis();
 	assert.strictEqual(bv.getFillOrder(), "spiral", "Initial");
 	bv.setProperty("fillOrder", "row");
@@ -379,7 +378,7 @@ QUnit.test("fillOrder can be updated via setProperty", function (assert: Assert)
 // ============================================================
 QUnit.module("BinVis - segments aggregation operations");
 
-QUnit.test("getSegments returns empty array when no segments", function (assert: Assert) {
+QUnit.test("getSegments returns empty array when no segments", (assert: Assert) => {
 	const bv = createBinVis();
 	const segs = bv.getSegments();
 	assert.ok(Array.isArray(segs), "Returns an array");
@@ -387,7 +386,7 @@ QUnit.test("getSegments returns empty array when no segments", function (assert:
 	bv.destroy();
 });
 
-QUnit.test("addSegment adds segments incrementally", function (assert: Assert) {
+QUnit.test("addSegment adds segments incrementally", (assert: Assert) => {
 	const bv = createBinVis();
 	bv.addSegment(createSegment({ key: "s1" }));
 	assert.strictEqual(bv.getSegments().length, 1, "After first add");
@@ -397,7 +396,7 @@ QUnit.test("addSegment adds segments incrementally", function (assert: Assert) {
 	bv.destroy();
 });
 
-QUnit.test("removeSegment removes specific segment", function (assert: Assert) {
+QUnit.test("removeSegment removes specific segment", (assert: Assert) => {
 	const bv = createBinVis();
 	const s1 = createSegment({ key: "s1" });
 	const s2 = createSegment({ key: "s2" });
@@ -412,7 +411,7 @@ QUnit.test("removeSegment removes specific segment", function (assert: Assert) {
 	bv.destroy();
 });
 
-QUnit.test("destroySegments removes and destroys all", function (assert: Assert) {
+QUnit.test("destroySegments removes and destroys all", (assert: Assert) => {
 	const bv = createBinVis();
 	bv.addSegment(createSegment({ key: "s1" }));
 	bv.addSegment(createSegment({ key: "s2" }));
@@ -424,13 +423,13 @@ QUnit.test("destroySegments removes and destroys all", function (assert: Assert)
 	bv.destroy();
 });
 
-QUnit.test("0 segments", function (assert: Assert) {
+QUnit.test("0 segments", (assert: Assert) => {
 	const bv = createBinVis();
 	assert.strictEqual(bv.getSegments().length, 0, "Zero segments");
 	bv.destroy();
 });
 
-QUnit.test("1 segment", function (assert: Assert) {
+QUnit.test("1 segment", (assert: Assert) => {
 	const bv = createBinVis();
 	bv.addSegment(createSegment({ key: "only" }));
 	assert.strictEqual(bv.getSegments().length, 1, "One segment");
@@ -438,7 +437,7 @@ QUnit.test("1 segment", function (assert: Assert) {
 	bv.destroy();
 });
 
-QUnit.test("2 segments", function (assert: Assert) {
+QUnit.test("2 segments", (assert: Assert) => {
 	const bv = createBinVis();
 	bv.addSegment(createSegment({ key: "a" }));
 	bv.addSegment(createSegment({ key: "b" }));
@@ -446,7 +445,7 @@ QUnit.test("2 segments", function (assert: Assert) {
 	bv.destroy();
 });
 
-QUnit.test("3 segments", function (assert: Assert) {
+QUnit.test("3 segments", (assert: Assert) => {
 	const bv = createBinVis();
 	bv.addSegment(createSegment({ key: "a" }));
 	bv.addSegment(createSegment({ key: "b" }));
@@ -455,7 +454,7 @@ QUnit.test("3 segments", function (assert: Assert) {
 	bv.destroy();
 });
 
-QUnit.test("4 segments (full 2x2)", function (assert: Assert) {
+QUnit.test("4 segments (full 2x2)", (assert: Assert) => {
 	const bv = createBinVis();
 	bv.addSegment(createSegment({ key: "a" }));
 	bv.addSegment(createSegment({ key: "b" }));
@@ -467,7 +466,7 @@ QUnit.test("4 segments (full 2x2)", function (assert: Assert) {
 	bv.destroy();
 });
 
-QUnit.test("9 segments (full 3x3)", function (assert: Assert) {
+QUnit.test("9 segments (full 3x3)", (assert: Assert) => {
 	const bv = createBinVis({ columns: 3, rows: 3 });
 	for (let i = 0; i < 9; i++) {
 		bv.addSegment(createSegment({ key: `seg${i}` }));
@@ -476,7 +475,7 @@ QUnit.test("9 segments (full 3x3)", function (assert: Assert) {
 	bv.destroy();
 });
 
-QUnit.test("constructor with segments via settings", function (assert: Assert) {
+QUnit.test("constructor with segments via settings", (assert: Assert) => {
 	const bv = createBinVis({
 		startCorner: "topRight",
 		columns: 3,
@@ -501,7 +500,7 @@ QUnit.module("getSegmentDomOrder - comprehensive corner verification (spiral 2x2
 // Spiral walks the perimeter from the start corner, mirroring the
 // canonical top-left spiral to reach the other corners.
 
-QUnit.test("topLeft: all 4 DOM positions verified", function (assert: Assert) {
+QUnit.test("topLeft: all 4 DOM positions verified", (assert: Assert) => {
 	// Spiral from TL: right->down->left->up => TL,TR,BR,BL
 	const order = types.getSegmentDomOrder(2, 2, "topLeft", "spiral");
 	assert.strictEqual(order[0], 0, "DOM 0 (TL) = segment 0");
@@ -510,7 +509,7 @@ QUnit.test("topLeft: all 4 DOM positions verified", function (assert: Assert) {
 	assert.strictEqual(order[2], 3, "DOM 2 (BL) = segment 3");
 });
 
-QUnit.test("topRight: all 4 DOM positions verified", function (assert: Assert) {
+QUnit.test("topRight: all 4 DOM positions verified", (assert: Assert) => {
 	// Horizontal mirror of TL spiral: TR,TL,BL,BR
 	const order = types.getSegmentDomOrder(2, 2, "topRight", "spiral");
 	assert.strictEqual(order[1], 0, "DOM 1 (TR) = segment 0");
@@ -519,7 +518,7 @@ QUnit.test("topRight: all 4 DOM positions verified", function (assert: Assert) {
 	assert.strictEqual(order[3], 3, "DOM 3 (BR) = segment 3");
 });
 
-QUnit.test("bottomLeft: all 4 DOM positions verified", function (assert: Assert) {
+QUnit.test("bottomLeft: all 4 DOM positions verified", (assert: Assert) => {
 	// Vertical mirror of TL spiral: BL,BR,TR,TL
 	const order = types.getSegmentDomOrder(2, 2, "bottomLeft", "spiral");
 	assert.strictEqual(order[2], 0, "DOM 2 (BL) = segment 0");
@@ -528,7 +527,7 @@ QUnit.test("bottomLeft: all 4 DOM positions verified", function (assert: Assert)
 	assert.strictEqual(order[0], 3, "DOM 0 (TL) = segment 3");
 });
 
-QUnit.test("bottomRight: all 4 DOM positions verified", function (assert: Assert) {
+QUnit.test("bottomRight: all 4 DOM positions verified", (assert: Assert) => {
 	// Both-axes mirror of TL spiral: BR,BL,TL,TR
 	const order = types.getSegmentDomOrder(2, 2, "bottomRight", "spiral");
 	assert.strictEqual(order[3], 0, "DOM 3 (BR) = segment 0");
@@ -537,7 +536,7 @@ QUnit.test("bottomRight: all 4 DOM positions verified", function (assert: Assert
 	assert.strictEqual(order[1], 3, "DOM 1 (TR) = segment 3");
 });
 
-QUnit.test("each corner: every DOM position has exactly one segment", function (assert: Assert) {
+QUnit.test("each corner: every DOM position has exactly one segment", (assert: Assert) => {
 	const corners: StartCorner[] = ["topLeft", "topRight", "bottomRight", "bottomLeft"];
 	for (const corner of corners) {
 		const order = types.getSegmentDomOrder(2, 2, corner, "spiral");
@@ -552,23 +551,20 @@ QUnit.test("each corner: every DOM position has exactly one segment", function (
 	}
 });
 
-QUnit.test(
-	"each corner: every segment index (0-3) appears exactly once",
-	function (assert: Assert) {
-		const corners: StartCorner[] = ["topLeft", "topRight", "bottomRight", "bottomLeft"];
-		for (const corner of corners) {
-			const order = types.getSegmentDomOrder(2, 2, corner, "spiral");
-			const sorted = [...order].sort();
-			assert.deepEqual(
-				sorted,
-				[0, 1, 2, 3],
-				`${corner}: all segment indices 0-3 present exactly once`,
-			);
-		}
-	},
-);
+QUnit.test("each corner: every segment index (0-3) appears exactly once", (assert: Assert) => {
+	const corners: StartCorner[] = ["topLeft", "topRight", "bottomRight", "bottomLeft"];
+	for (const corner of corners) {
+		const order = types.getSegmentDomOrder(2, 2, corner, "spiral");
+		const sorted = [...order].sort();
+		assert.deepEqual(
+			sorted,
+			[0, 1, 2, 3],
+			`${corner}: all segment indices 0-3 present exactly once`,
+		);
+	}
+});
 
-QUnit.test("segment 0 always occupies the start corner", function (assert: Assert) {
+QUnit.test("segment 0 always occupies the start corner", (assert: Assert) => {
 	const tlOrder = types.getSegmentDomOrder(2, 2, "topLeft", "spiral");
 	assert.strictEqual(tlOrder[0], 0, "topLeft: seg0 at TL (dom 0)");
 
@@ -591,7 +587,7 @@ QUnit.test("segment 0 always occupies the start corner", function (assert: Asser
 // ============================================================
 QUnit.module("BinVis - regression: metadata associations");
 
-QUnit.test("ariaLabelledBy association is declared", function (assert: Assert) {
+QUnit.test("ariaLabelledBy association is declared", (assert: Assert) => {
 	const metadata = BinVis.getMetadata();
 	const assoc = metadata.getAssociation("ariaLabelledBy");
 	assert.ok(assoc, "ariaLabelledBy association exists");
@@ -603,7 +599,7 @@ QUnit.test("ariaLabelledBy association is declared", function (assert: Assert) {
 	);
 });
 
-QUnit.test("ariaLabelledBy can be set and retrieved", function (assert: Assert) {
+QUnit.test("ariaLabelledBy can be set and retrieved", (assert: Assert) => {
 	const bv = createBinVis({ ariaLabelledBy: ["titleLabel"] });
 	const ids = bv.getAriaLabelledBy();
 	assert.deepEqual(ids, ["titleLabel"], "Association set via constructor");
@@ -617,21 +613,21 @@ QUnit.test("ariaLabelledBy can be set and retrieved", function (assert: Assert) 
 // ============================================================
 let itemNavBv: InstanceType<typeof BinVis> | undefined;
 const itemNavHooks = {
-	afterEach: function () {
+	afterEach: () => {
 		if (itemNavBv && !itemNavBv.isDestroyed()) itemNavBv.destroy();
 		itemNavBv = undefined;
 	},
 };
 QUnit.module("BinVis - regression: ItemNavigation delegate", itemNavHooks);
 
-QUnit.test("ItemNavigation delegate is created in init()", function (assert: Assert) {
+QUnit.test("ItemNavigation delegate is created in init()", (assert: Assert) => {
 	itemNavBv = createBinVis();
 	const nav = itemNavBv.getItemNavigation();
 	assert.ok(nav, "ItemNavigation instance exists after init()");
 	assert.strictEqual(typeof nav?.setColumns, "function", "ItemNavigation has setColumns method");
 });
 
-QUnit.test("ItemNavigation is registered as event delegate", function (assert: Assert) {
+QUnit.test("ItemNavigation is registered as event delegate", (assert: Assert) => {
 	itemNavBv = createBinVis();
 	const nav = itemNavBv.getItemNavigation();
 	// Private UI5 field — aDelegates is an array of delegate entries
@@ -643,7 +639,7 @@ QUnit.test("ItemNavigation is registered as event delegate", function (assert: A
 
 QUnit.test(
 	"onAfterRendering configures root DOM ref, items, and columns",
-	function (assert: Assert) {
+	async (assert: Assert) => {
 		itemNavBv = createBinVis({
 			columns: 3,
 			rows: 2,
@@ -657,7 +653,7 @@ QUnit.test(
 			],
 		});
 		itemNavBv.placeAt("qunit-fixture");
-		sap.ui.getCore().applyChanges();
+		await nextUIUpdate();
 
 		const nav = itemNavBv.getItemNavigation();
 		assert.ok(nav, "ItemNavigation delegate exists");
@@ -692,7 +688,7 @@ QUnit.test(
 
 QUnit.test(
 	"segment cells are rendered with tabindex=-1 so they are :sapFocusable",
-	function (assert: Assert) {
+	async (assert: Assert) => {
 		itemNavBv = createBinVis({
 			columns: 2,
 			rows: 2,
@@ -702,7 +698,7 @@ QUnit.test(
 			],
 		});
 		itemNavBv.placeAt("qunit-fixture");
-		sap.ui.getCore().applyChanges();
+		await nextUIUpdate();
 
 		const segmentCells = (itemNavBv.getDomRef() as HTMLElement).querySelectorAll(
 			"[data-binvis-key]",
@@ -727,21 +723,21 @@ QUnit.test(
 // ============================================================
 let a11yBv: InstanceType<typeof BinVis> | undefined;
 const a11yHooks = {
-	afterEach: function () {
+	afterEach: () => {
 		if (a11yBv && !a11yBv.isDestroyed()) a11yBv.destroy();
 		a11yBv = undefined;
 	},
 };
 QUnit.module("BinVis - regression: accessibility in labels", a11yHooks);
 
-QUnit.test("state is included in aria-label alongside title", function (assert: Assert) {
+QUnit.test("state is included in aria-label alongside title", async (assert: Assert) => {
 	a11yBv = createBinVis({
 		columns: 2,
 		rows: 2,
 		segments: [createSegment({ key: "a", title: "Bin A", state: "full" })],
 	});
 	a11yBv.placeAt("qunit-fixture");
-	sap.ui.getCore().applyChanges();
+	await nextUIUpdate();
 
 	const segDom = a11yBv.getSegments()[0].getDomRef() as HTMLElement;
 	const label = segDom.getAttribute("aria-label") ?? "";
@@ -749,14 +745,14 @@ QUnit.test("state is included in aria-label alongside title", function (assert: 
 	assert.ok(label.includes("full"), "Label contains state");
 });
 
-QUnit.test("aria-label omitted entirely when title and state are empty", function (assert: Assert) {
+QUnit.test("aria-label omitted entirely when title and state are empty", async (assert: Assert) => {
 	a11yBv = createBinVis({
 		columns: 2,
 		rows: 2,
 		segments: [createSegment({ key: "a" })],
 	});
 	a11yBv.placeAt("qunit-fixture");
-	sap.ui.getCore().applyChanges();
+	await nextUIUpdate();
 
 	const segDom = a11yBv.getSegments()[0].getDomRef() as HTMLElement;
 	assert.notOk(segDom.hasAttribute("aria-label"), "No aria-label when no title or state");

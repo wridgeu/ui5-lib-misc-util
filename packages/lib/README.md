@@ -234,37 +234,36 @@ this.getOwnerComponent()
 	});
 ```
 
-Dialog controllers can use either approach:
-
-**Inheritance (AbstractDialogController):**
+Fragments that ship their own dedicated controller (configured via `controllerName`) must extend `AbstractDialogController`. The abstract base enforces the lifecycle contract the manager invokes (`onData`, `onInit`, `onBeforeRendering`, `onAfterRendering`, `onExit`) and provides fragment-scoped control lookup plus helpers for firing the standard dialog events:
 
 ```typescript
 import AbstractDialogController from "ui5/misc/util/dialog/AbstractDialogController";
+import type Dialog from "sap/m/Dialog";
 
 export default class CreateItemController extends AbstractDialogController {
-	public onData(data: object): void {
-		/* receive data */
+	private formData: { name: string } = { name: "" };
+
+	public onData(data: { name: string }): void {
+		this.formData = { ...data };
 	}
-	public onSave(): void {
-		this.fireSaveEvent(this.fragmentById("dialog"), null, formData);
+
+	public onSavePressed(): void {
+		const dialog = this.fragmentById<Dialog>("dialog");
+		if (dialog) {
+			this.fireSaveEvent(dialog, null, this.formData);
+		}
 	}
-}
-```
 
-**Composition (DialogControllerExtension):**
-
-```typescript
-import ControllerExtension from "sap/ui/core/mvc/ControllerExtension";
-import DialogControllerExtension from "ui5/misc/util/dialog/DialogControllerExtension";
-
-export default class CreateItemController extends Controller {
-	dialogSupport = ControllerExtension.use(DialogControllerExtension);
-
-	public onSave(): void {
-		this.dialogSupport.fireSaveEvent(this.byId("dialog"), null, formData);
+	public onCancelPressed(): void {
+		const dialog = this.fragmentById<Dialog>("dialog");
+		if (dialog) {
+			this.fireCancelEvent(dialog);
+		}
 	}
 }
 ```
+
+Fragments that do not declare a `controllerName` run against the root view's controller. In that case, do not extend `AbstractDialogController`: the manager will not call its lifecycle hooks, and the owning controller already has access to the dialog via `this.byId(...)`.
 
 ### messaging
 
@@ -366,22 +365,30 @@ Promise-based wrapper for the OData V2 model's callback-based API.
 ```typescript
 import ODataV2ModelPromisifier from "ui5/misc/util/odata/ODataV2ModelPromisifier";
 
+// Declare your entity shape once (TypeScript-only; does not affect runtime).
+interface Product {
+	ProductId: string;
+	Name: string;
+	Status: "active" | "inactive";
+	Price: number;
+}
+
 // In Component.init()
 this.odataService = new ODataV2ModelPromisifier(this.getModel() as ODataModel);
 
-// Controller usage
-const result = await this.getOwnerComponent()
+// Controller usage. The generic is optional; omit it for unknown payload.
+const products = await this.getOwnerComponent()
 	.getODataService()
-	.read<MyEntity[]>("/EntitySet", {
+	.read<Product[]>("/Products", {
 		filters: [new Filter("Status", FilterOperator.EQ, "active")],
 	});
 
-await this.getOwnerComponent().getODataService().create("/EntitySet", newItem);
-await this.getOwnerComponent().getODataService().update("/EntitySet('123')", updatedData);
-await this.getOwnerComponent().getODataService().remove("/EntitySet('123')");
+await this.getOwnerComponent().getODataService().create<Product>("/Products", newProduct);
+await this.getOwnerComponent().getODataService().update("/Products('P-123')", updatedProduct);
+await this.getOwnerComponent().getODataService().remove("/Products('P-123')");
 
 // Function imports with deferred group support
-const result = await this.getOwnerComponent()
+const orderResult = await this.getOwnerComponent()
 	.getODataService()
 	.callFunction("/ProcessOrder", {
 		httpMethod: HTTPMethod.POST,
@@ -391,7 +398,7 @@ const result = await this.getOwnerComponent()
 
 ### focus
 
-Focus management for scenarios where UI5's built-in `FocusHandler` is insufficient -- async fragment loading, view navigation with cached views, dialog content rendering.
+Focus management for timing gaps where UI5's built-in `FocusHandler` cannot yet target the control. Typical scenarios: async fragment loading (the focus target does not exist at the time `focus()` is called), view navigation with cached views (the previously-focused control is no longer in the DOM), and dialog content that is rendered after the dialog attaches to its parent. The helper queues focus until the end of the current tick (or for a configurable delay), and the last call in a tick wins.
 
 ```typescript
 import FocusHandler from "ui5/misc/util/focus/FocusHandler";
@@ -453,7 +460,7 @@ The default `cellWidth` is `"1fr"`, which distributes available space equally ac
 
 #### Item rotation
 
-Each `TablarItem` has a `rotation` property (0, 90, 180, 270) that swaps its `columnSpan` and `rowSpan` at 90/270 degrees. The item's content stays upright — only the grid footprint changes.
+Each `TablarItem` has a `rotation` property (0, 90, 180, 270) that swaps its `columnSpan` and `rowSpan` at 90/270 degrees. The item content stays upright; only the grid footprint changes.
 
 Keyboard: press `R` on a focused item to rotate it 90° clockwise. During keyboard drag-and-drop (Space → arrows → Enter), `R` rotates the item tentatively before dropping. Rotation is denied if the rotated footprint doesn't fit at the current position.
 
@@ -584,19 +591,18 @@ Copy the module's compiled `.js` files into your application's `webapp/` folder.
 
 When extracting modules for use with UI5 versions below 1.120, the following APIs require replacement:
 
-| 1.120+ API                      | Pre-1.120 equivalent                                                    | Since             |
-| ------------------------------- | ----------------------------------------------------------------------- | ----------------- |
-| `Element.getElementById(id)`    | `Core.byId(id)` (deprecated 1.119)                                      | 1.119             |
-| `Element.getActiveElement()`    | `document.activeElement` + manual lookup                                | 1.119             |
-| `Messaging.addMessages()`       | `sap.ui.getCore().getMessageManager().addMessages()` (deprecated 1.118) | 1.118             |
-| `Messaging.removeMessages()`    | `sap.ui.getCore().getMessageManager().removeMessages()`                 | 1.118             |
-| `Messaging.removeAllMessages()` | `sap.ui.getCore().getMessageManager().removeAllMessages()`              | 1.118             |
-| `Messaging.getMessageModel()`   | `sap.ui.getCore().getMessageManager().getMessageModel()`                | 1.118             |
-| `Lib.init()`                    | `sap.ui.getCore().initLibrary()` (deprecated 1.118)                     | 1.118             |
-| `Log.getLogger()`               | `jQuery.sap.log.getLogger()` (deprecated 1.58)                          | 1.58              |
-| `Fragment.load()`               | `sap.ui.xmlfragment()` (deprecated 1.58)                                | 1.58              |
-| `Controller.create()`           | `sap.ui.controller()` (deprecated 1.56)                                 | 1.56              |
-| `ControllerExtension.use()`     | Manual extension wiring                                                 | babel-plugin 7.5+ |
+| 1.120+ API                      | Pre-1.120 equivalent                                                    | Since |
+| ------------------------------- | ----------------------------------------------------------------------- | ----- |
+| `Element.getElementById(id)`    | `Core.byId(id)` (deprecated 1.119)                                      | 1.119 |
+| `Element.getActiveElement()`    | `document.activeElement` + manual lookup                                | 1.119 |
+| `Messaging.addMessages()`       | `sap.ui.getCore().getMessageManager().addMessages()` (deprecated 1.118) | 1.118 |
+| `Messaging.removeMessages()`    | `sap.ui.getCore().getMessageManager().removeMessages()`                 | 1.118 |
+| `Messaging.removeAllMessages()` | `sap.ui.getCore().getMessageManager().removeAllMessages()`              | 1.118 |
+| `Messaging.getMessageModel()`   | `sap.ui.getCore().getMessageManager().getMessageModel()`                | 1.118 |
+| `Lib.init()`                    | `sap.ui.getCore().initLibrary()` (deprecated 1.118)                     | 1.118 |
+| `Log.getLogger()`               | `jQuery.sap.log.getLogger()` (deprecated 1.58)                          | 1.58  |
+| `Fragment.load()`               | `sap.ui.xmlfragment()` (deprecated 1.58)                                | 1.58  |
+| `Controller.create()`           | `sap.ui.controller()` (deprecated 1.56)                                 | 1.56  |
 
 ## Internal API Dependencies
 

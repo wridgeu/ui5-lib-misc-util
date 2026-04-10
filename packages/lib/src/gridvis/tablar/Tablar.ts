@@ -90,7 +90,7 @@ export default class Tablar extends Control {
 					/** 1-based logical row */
 					row: { type: "int" },
 					/** The TablarItem at this position, or null if empty */
-					item: { type: "object" },
+					item: { type: "ui5.misc.util.gridvis.tablar.TablarItem" },
 					/** The native browser event */
 					browserEvent: { type: "object" },
 				},
@@ -104,13 +104,13 @@ export default class Tablar extends Control {
 				allowPreventDefault: true,
 				parameters: {
 					/** The item being dragged */
-					dragged: { type: "object" },
+					dragged: { type: "ui5.misc.util.gridvis.tablar.TablarItem" },
 					/** Target 1-based column */
 					targetColumn: { type: "int" },
 					/** Target 1-based row */
 					targetRow: { type: "int" },
 					/** Items occupying the target area */
-					occupyingItems: { type: "object[]" },
+					occupyingItems: { type: "ui5.misc.util.gridvis.tablar.TablarItem[]" },
 					/** The intended action: "move", "swap", or "blocked" */
 					action: { type: "string" },
 					/** The native browser event */
@@ -123,7 +123,7 @@ export default class Tablar extends Control {
 			drop: {
 				parameters: {
 					/** The item that was dragged */
-					dragged: { type: "object" },
+					dragged: { type: "ui5.misc.util.gridvis.tablar.TablarItem" },
 					/** Original 1-based column before the drop */
 					sourceColumn: { type: "int" },
 					/** Original 1-based row before the drop */
@@ -133,7 +133,7 @@ export default class Tablar extends Control {
 					/** Target 1-based row */
 					targetRow: { type: "int" },
 					/** Items that occupied the target area */
-					occupyingItems: { type: "object[]" },
+					occupyingItems: { type: "ui5.misc.util.gridvis.tablar.TablarItem[]" },
 					/** The outcome of the drop */
 					result: { type: "object" },
 					/** The native browser event */
@@ -147,7 +147,7 @@ export default class Tablar extends Control {
 				allowPreventDefault: true,
 				parameters: {
 					/** The item being rotated */
-					item: { type: "object" },
+					item: { type: "ui5.misc.util.gridvis.tablar.TablarItem" },
 					/** Rotation before the change */
 					oldRotation: { type: "int" },
 					/** Requested new rotation */
@@ -259,8 +259,10 @@ export default class Tablar extends Control {
 	}
 
 	onAfterRendering(): void {
-		// Re-render replaces the DOM — discard stale indicator refs.
-		// The observer on columns/rows/rotation already cancels active drags.
+		// Re-render replaces the DOM, so stale indicator refs must be dropped.
+		// Grid-dimension changes (columns/rows/rotation) trigger a re-render,
+		// so this cleanup path also implicitly cancels any in-flight drag
+		// indicator that was anchored to the previous DOM.
 		this._dropIndicator = undefined;
 		this._indicatorGrid = undefined;
 

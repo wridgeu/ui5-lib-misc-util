@@ -133,3 +133,14 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 		super.destroy();
 	}
 }
+
+// Re-export the public contract types alongside the class, so consumers can
+// write `import DialogManager, { type IDialogManager } from "…/DialogManager"`
+// the same way they would with an `sap/m/*` control and its companion types.
+export type {
+	DialogManagerOptions,
+	DialogOpenProperties,
+	IDialogManager,
+	IDialogProvider,
+	TDialogConfiguration,
+} from "./types";

@@ -42,7 +42,7 @@ const makeEvent = <T extends object>(params: T): FakeUI5Event<T> => ({
 // ============================================================
 QUnit.module("WebSocketService - module loading");
 
-QUnit.test("WebSocketService module is loadable", function (assert: Assert) {
+QUnit.test("WebSocketService module is loadable", (assert: Assert) => {
 	assert.ok(WebSocketService, "WebSocketService class is defined");
 });
 
@@ -52,34 +52,26 @@ QUnit.test("WebSocketService module is loadable", function (assert: Assert) {
 let actionRegistryService: InstanceType<typeof WebSocketService>;
 
 QUnit.module("WebSocketService - action registry", {
-	beforeEach: function () {
+	beforeEach: () => {
 		actionRegistryService = new WebSocketService();
 	},
-	afterEach: function () {
+	afterEach: () => {
 		actionRegistryService.destroy();
 	},
 });
 
-QUnit.test(
-	"registerAction stores a handler that can be retrieved internally",
-	function (assert: Assert) {
-		const handler = (_data: unknown) => {
-			/* noop */
-		};
-		actionRegistryService.registerAction("testAction", handler);
-		const registry = (
-			actionRegistryService as unknown as { actionRegistry: Map<string, unknown> }
-		).actionRegistry;
-		assert.ok(registry.has("testAction"), "registry contains the registered action");
-		assert.strictEqual(
-			registry.get("testAction"),
-			handler,
-			"registry stores the correct handler",
-		);
-	},
-);
+QUnit.test("registerAction stores a handler that can be retrieved internally", (assert: Assert) => {
+	const handler = (_data: unknown) => {
+		/* noop */
+	};
+	actionRegistryService.registerAction("testAction", handler);
+	const registry = (actionRegistryService as unknown as { actionRegistry: Map<string, unknown> })
+		.actionRegistry;
+	assert.ok(registry.has("testAction"), "registry contains the registered action");
+	assert.strictEqual(registry.get("testAction"), handler, "registry stores the correct handler");
+});
 
-QUnit.test("unregisterAction removes the handler", function (assert: Assert) {
+QUnit.test("unregisterAction removes the handler", (assert: Assert) => {
 	const handler = (_data: unknown) => {
 		/* noop */
 	};
@@ -93,7 +85,7 @@ QUnit.test("unregisterAction removes the handler", function (assert: Assert) {
 	);
 });
 
-QUnit.test("unregisterAction on unknown action does not throw", function (assert: Assert) {
+QUnit.test("unregisterAction on unknown action does not throw", (assert: Assert) => {
 	assert.expect(1);
 	try {
 		actionRegistryService.unregisterAction("nonExistent");
@@ -109,15 +101,15 @@ QUnit.test("unregisterAction on unknown action does not throw", function (assert
 let parserService: InstanceType<typeof WebSocketService>;
 
 QUnit.module("WebSocketService - setMessageParser", {
-	beforeEach: function () {
+	beforeEach: () => {
 		parserService = new WebSocketService();
 	},
-	afterEach: function () {
+	afterEach: () => {
 		parserService.destroy();
 	},
 });
 
-QUnit.test("setMessageParser replaces the active parser", function (assert: Assert) {
+QUnit.test("setMessageParser replaces the active parser", (assert: Assert) => {
 	const customParser = (_rawData: string): ParsedMessage => ({
 		action: "custom",
 		data: null,
@@ -135,20 +127,17 @@ QUnit.test("setMessageParser replaces the active parser", function (assert: Asse
 let isConnectedService: InstanceType<typeof WebSocketService>;
 
 QUnit.module("WebSocketService - isConnected", {
-	beforeEach: function () {
+	beforeEach: () => {
 		isConnectedService = new WebSocketService();
 	},
-	afterEach: function () {
+	afterEach: () => {
 		isConnectedService.destroy();
 	},
 });
 
-QUnit.test(
-	"isConnected() returns false before setupConnection is called",
-	function (assert: Assert) {
-		assert.strictEqual(isConnectedService.isConnected(), false, "not connected initially");
-	},
-);
+QUnit.test("isConnected() returns false before setupConnection is called", (assert: Assert) => {
+	assert.strictEqual(isConnectedService.isConnected(), false, "not connected initially");
+});
 
 // ============================================================
 // Module: WebSocketService - destroy
@@ -156,12 +145,12 @@ QUnit.test(
 let destroyService: InstanceType<typeof WebSocketService>;
 
 QUnit.module("WebSocketService - destroy", {
-	beforeEach: function () {
+	beforeEach: () => {
 		destroyService = new WebSocketService();
 	},
 });
 
-QUnit.test("destroy() completes without error", function (assert: Assert) {
+QUnit.test("destroy() completes without error", (assert: Assert) => {
 	assert.expect(1);
 	try {
 		destroyService.destroy();
@@ -177,10 +166,10 @@ QUnit.test("destroy() completes without error", function (assert: Assert) {
 let handlersService: InstanceType<typeof WebSocketService>;
 
 QUnit.module("WebSocketService - internal handlers", {
-	beforeEach: function () {
+	beforeEach: () => {
 		handlersService = new WebSocketService();
 	},
-	afterEach: function () {
+	afterEach: () => {
 		handlersService.destroy();
 	},
 });
@@ -316,22 +305,22 @@ QUnit.test(
 let parserBranchService: InstanceType<typeof WebSocketService>;
 
 QUnit.module("WebSocketService - defaultMessageParser", {
-	beforeEach: function () {
+	beforeEach: () => {
 		parserBranchService = new WebSocketService();
 	},
-	afterEach: function () {
+	afterEach: () => {
 		parserBranchService.destroy();
 	},
 });
 
-QUnit.test("parses JSON with top-level action field", function (assert: Assert) {
+QUnit.test("parses JSON with top-level action field", (assert: Assert) => {
 	const result = internals(parserBranchService).defaultMessageParser(
 		JSON.stringify({ action: "X", data: { ok: 1 } }),
 	);
 	assert.deepEqual(result, { action: "X", data: { ok: 1 } });
 });
 
-QUnit.test("parses JSON with pcpFields.action taking precedence", function (assert: Assert) {
+QUnit.test("parses JSON with pcpFields.action taking precedence", (assert: Assert) => {
 	const result = internals(parserBranchService).defaultMessageParser(
 		JSON.stringify({
 			pcpFields: { action: "PCP_X" },
@@ -343,19 +332,19 @@ QUnit.test("parses JSON with pcpFields.action taking precedence", function (asse
 	assert.strictEqual(result?.action, "PCP_X", "pcpFields.action wins");
 });
 
-QUnit.test("returns null when no action field is present", function (assert: Assert) {
+QUnit.test("returns null when no action field is present", (assert: Assert) => {
 	const result = internals(parserBranchService).defaultMessageParser(
 		JSON.stringify({ data: { foo: "bar" } }),
 	);
 	assert.strictEqual(result, null, "no action → null");
 });
 
-QUnit.test("returns null for invalid JSON", function (assert: Assert) {
+QUnit.test("returns null for invalid JSON", (assert: Assert) => {
 	const result = internals(parserBranchService).defaultMessageParser("{{{");
 	assert.strictEqual(result, null, "unparseable → null");
 });
 
-QUnit.test("falls back to entire parsed object when no data field", function (assert: Assert) {
+QUnit.test("falls back to entire parsed object when no data field", (assert: Assert) => {
 	const result = internals(parserBranchService).defaultMessageParser(
 		JSON.stringify({ action: "X", extra: "present" }),
 	);
@@ -374,15 +363,15 @@ QUnit.test("falls back to entire parsed object when no data field", function (as
 let sendService: InstanceType<typeof WebSocketService>;
 
 QUnit.module("WebSocketService - send()", {
-	beforeEach: function () {
+	beforeEach: () => {
 		sendService = new WebSocketService();
 	},
-	afterEach: function () {
+	afterEach: () => {
 		sendService.destroy();
 	},
 });
 
-QUnit.test("send() without connection is a no-op (does not throw)", function (assert: Assert) {
+QUnit.test("send() without connection is a no-op (does not throw)", (assert: Assert) => {
 	assert.expect(1);
 	try {
 		sendService.send("payload");
@@ -392,7 +381,7 @@ QUnit.test("send() without connection is a no-op (does not throw)", function (as
 	}
 });
 
-QUnit.test("send() delegates to underlying socket.send when connected", function (assert: Assert) {
+QUnit.test("send() delegates to underlying socket.send when connected", (assert: Assert) => {
 	const mockSocket: MockSocket = {
 		send: sinon.spy(),
 		close: sinon.spy(),
@@ -411,10 +400,10 @@ QUnit.test("send() delegates to underlying socket.send when connected", function
 let closeService: InstanceType<typeof WebSocketService>;
 
 QUnit.module("WebSocketService - close()", {
-	beforeEach: function () {
+	beforeEach: () => {
 		closeService = new WebSocketService();
 	},
-	afterEach: function () {
+	afterEach: () => {
 		closeService.destroy();
 	},
 });
@@ -444,30 +433,27 @@ QUnit.test(
 let retryForwardingService: InstanceType<typeof WebSocketService>;
 
 QUnit.module("WebSocketService - retry event forwarding", {
-	beforeEach: function () {
+	beforeEach: () => {
 		retryForwardingService = new WebSocketService();
 	},
-	afterEach: function () {
+	afterEach: () => {
 		retryForwardingService.destroy();
 	},
 });
 
-QUnit.test(
-	"retryStrategy 'scheduled' event is forwarded as 'retryScheduled'",
-	function (assert: Assert) {
-		const forwardedSpy = sinon.spy();
-		retryForwardingService.attachEvent("retryScheduled", forwardedSpy);
+QUnit.test("retryStrategy 'scheduled' event is forwarded as 'retryScheduled'", (assert: Assert) => {
+	const forwardedSpy = sinon.spy();
+	retryForwardingService.attachEvent("retryScheduled", forwardedSpy);
 
-		internals(retryForwardingService).retryStrategy.fireEvent("scheduled", {
-			attempt: 2,
-			delay: 500,
-		});
+	internals(retryForwardingService).retryStrategy.fireEvent("scheduled", {
+		attempt: 2,
+		delay: 500,
+	});
 
-		assert.ok(forwardedSpy.calledOnce, "forwarded event fired");
-	},
-);
+	assert.ok(forwardedSpy.calledOnce, "forwarded event fired");
+});
 
-QUnit.test("retryStrategy 'maxAttemptsReached' is forwarded", function (assert: Assert) {
+QUnit.test("retryStrategy 'maxAttemptsReached' is forwarded", (assert: Assert) => {
 	const forwardedSpy = sinon.spy();
 	retryForwardingService.attachEvent("retryMaxAttemptsReached", forwardedSpy);
 
@@ -478,7 +464,7 @@ QUnit.test("retryStrategy 'maxAttemptsReached' is forwarded", function (assert: 
 	assert.ok(forwardedSpy.calledOnce, "forwarded event fired");
 });
 
-QUnit.test("retryStrategy 'reset' is forwarded as 'retryReset'", function (assert: Assert) {
+QUnit.test("retryStrategy 'reset' is forwarded as 'retryReset'", (assert: Assert) => {
 	const forwardedSpy = sinon.spy();
 	retryForwardingService.attachEvent("retryReset", forwardedSpy);
 

@@ -64,11 +64,11 @@ const makeMockRootView = (): View =>
 // ============================================================
 QUnit.module("DialogManager");
 
-QUnit.test("should be loadable", function (assert: Assert) {
+QUnit.test("should be loadable", (assert: Assert) => {
 	assert.ok(DialogManager, "Module is loaded");
 });
 
-QUnit.test("resolves fragment module ID from component namespace", function (assert: Assert) {
+QUnit.test("resolves fragment module ID from component namespace", (assert: Assert) => {
 	const mockComponent = asComponent({
 		getManifestEntry: (path?: string) => {
 			if (path === "/sap.app/id") return "com.example.myapp";
@@ -87,7 +87,7 @@ QUnit.test("resolves fragment module ID from component namespace", function (ass
 	manager.destroy();
 });
 
-QUnit.test("resolves controller module ID from component namespace", function (assert: Assert) {
+QUnit.test("resolves controller module ID from component namespace", (assert: Assert) => {
 	const mockComponent = asComponent({
 		getManifestEntry: (path?: string) => {
 			if (path === "/sap.app/id") return "com.example.myapp";
@@ -109,7 +109,7 @@ QUnit.test("resolves controller module ID from component namespace", function (a
 	manager.destroy();
 });
 
-QUnit.test("uses custom base paths when provided", function (assert: Assert) {
+QUnit.test("uses custom base paths when provided", (assert: Assert) => {
 	const mockComponent = asComponent({
 		getManifestEntry: () => "com.example.myapp",
 	});
@@ -125,7 +125,7 @@ QUnit.test("uses custom base paths when provided", function (assert: Assert) {
 	manager.destroy();
 });
 
-QUnit.test("destroy completes without error", function (assert: Assert) {
+QUnit.test("destroy completes without error", (assert: Assert) => {
 	const mockComponent = asComponent({
 		getManifestEntry: () => "com.example.myapp",
 	});
@@ -145,7 +145,7 @@ QUnit.module("DialogManager - regression: destroy-mode double-open guard", {
 		this.stub(DialogProvider.prototype, "open").resolves();
 		doubleOpenManager = new DialogManager(makeMockComponent());
 	},
-	afterEach: function () {
+	afterEach: () => {
 		doubleOpenManager.destroy();
 	},
 });
@@ -203,7 +203,7 @@ QUnit.module("DialogManager - open() with cacheMode reuse", {
 		this.stub(DialogProvider.prototype, "open").resolves();
 		reuseManager = new DialogManager(makeMockComponent());
 	},
-	afterEach: function () {
+	afterEach: () => {
 		reuseManager.destroy();
 	},
 });
@@ -260,7 +260,7 @@ QUnit.module("DialogManager - open() creates new provider in destroy mode initia
 		this.stub(DialogProvider.prototype, "open").resolves();
 		destroyInitialManager = new DialogManager(makeMockComponent());
 	},
-	afterEach: function () {
+	afterEach: () => {
 		destroyInitialManager.destroy();
 	},
 });
@@ -269,7 +269,6 @@ QUnit.test(
 	"creates, stores, opens and wires one-shot close handlers",
 	function (this: SinonTestContext, assert: Assert) {
 		const attachOnceSpy = this.spy(DialogProvider.prototype, "attachEventOnce");
-		const attachSpy = this.spy(DialogProvider.prototype, "attachEvent");
 		const openStub = DialogProvider.prototype.open as sinon.SinonStub;
 
 		const provider = destroyInitialManager.open({
@@ -296,6 +295,13 @@ QUnit.test(
 		);
 		assert.ok(openStub.calledOnce, "provider.open() is invoked");
 
+		// In destroy mode DialogManager must use the one-shot listener path
+		// (attachEventOnce) so providers are cleaned up on first close and
+		// not kept alive across subsequent opens. Note that UI5's
+		// attachEventOnce internally delegates to attachEvent with a
+		// self-detaching wrapper, so spying on attachEvent does not
+		// distinguish direct from delegated calls. We rely on
+		// attachEventOnce being invoked directly by DialogManager instead.
 		const onceEvents = attachOnceSpy.getCalls().map((c) => c.args[0] as string);
 		assert.ok(
 			onceEvents.includes("CLOSE"),
@@ -304,12 +310,6 @@ QUnit.test(
 		assert.ok(
 			onceEvents.includes("INTERNAL_CLOSE"),
 			"attachEventOnce('INTERNAL_CLOSE') registered for destroy-mode close cleanup",
-		);
-		assert.notOk(
-			attachSpy
-				.getCalls()
-				.some((c) => c.args[0] === "CLOSE" || c.args[0] === "INTERNAL_CLOSE"),
-			"Persistent attachEvent is NOT used for close events in destroy mode",
 		);
 	},
 );
@@ -324,12 +324,12 @@ QUnit.module("DialogManager - onDialogClose cleans up destroy-mode providers", {
 		this.stub(DialogProvider.prototype, "open").resolves();
 		onCloseManager = new DialogManager(makeMockComponent());
 	},
-	afterEach: function () {
+	afterEach: () => {
 		onCloseManager.destroy();
 	},
 });
 
-QUnit.test("destroy-mode provider is removed from the map on CLOSE", function (assert: Assert) {
+QUnit.test("destroy-mode provider is removed from the map on CLOSE", (assert: Assert) => {
 	const provider = onCloseManager.open({
 		id: "editDialog",
 		rootView: makeMockRootView(),
@@ -353,7 +353,7 @@ QUnit.test("destroy-mode provider is removed from the map on CLOSE", function (a
 	);
 });
 
-QUnit.test("reuse-mode provider is NOT removed from the map on CLOSE", function (assert: Assert) {
+QUnit.test("reuse-mode provider is NOT removed from the map on CLOSE", (assert: Assert) => {
 	const provider = onCloseManager.open({
 		id: "filterDialog",
 		rootView: makeMockRootView(),

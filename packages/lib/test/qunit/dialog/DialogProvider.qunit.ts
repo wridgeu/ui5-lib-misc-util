@@ -37,11 +37,62 @@ interface MockDialog {
 	close: sinon.SinonSpy;
 	attachEvent: sinon.SinonSpy;
 	attachEventOnce: sinon.SinonSpy;
+	detachEvent?: sinon.SinonSpy;
 	destroy: sinon.SinonSpy;
 	addDependent: sinon.SinonSpy;
 	isDestroyed(): boolean;
 	openBy?: sinon.SinonSpy;
+	fireEvent?: sinon.SinonSpy;
 }
+
+/**
+ * Dialog mock with a real in-memory event bus backing attachEvent /
+ * detachEvent so tests can verify handler leak/re-attach semantics across
+ * reuse-mode open/close cycles.
+ */
+interface EventBusDialog extends MockDialog {
+	_bus: Map<string, Array<(event?: FakeEvent) => void>>;
+	dispatch(eventName: string, event?: FakeEvent): void;
+	handlerCount(eventName: string): number;
+}
+
+const createEventBusDialog = (extras?: Partial<MockDialog>): EventBusDialog => {
+	const bus = new Map<string, Array<(event?: FakeEvent) => void>>();
+	const attachEvent = sinon.spy((name: string, fn: (event?: FakeEvent) => void) => {
+		const arr = bus.get(name) ?? [];
+		arr.push(fn);
+		bus.set(name, arr);
+	});
+	const detachEvent = sinon.spy((name: string, fn: (event?: FakeEvent) => void) => {
+		const arr = bus.get(name);
+		if (!arr) return;
+		const idx = arr.indexOf(fn);
+		if (idx >= 0) arr.splice(idx, 1);
+	});
+	const base: EventBusDialog = {
+		open: sinon.spy(),
+		close: sinon.spy(),
+		attachEvent,
+		attachEventOnce: sinon.spy(),
+		detachEvent,
+		destroy: sinon.spy(),
+		addDependent: sinon.spy(),
+		isDestroyed: () => false,
+		fireEvent: sinon.spy(),
+		_bus: bus,
+		dispatch(eventName: string, event?: FakeEvent) {
+			// Copy the handler list so self-detach during dispatch does not
+			// disturb iteration.
+			const snapshot = [...(bus.get(eventName) ?? [])];
+			for (const h of snapshot) h(event);
+		},
+		handlerCount(eventName: string) {
+			return (bus.get(eventName) ?? []).length;
+		},
+		...extras,
+	};
+	return base;
+};
 
 interface MockController {
 	setOwnerComponent: sinon.SinonSpy;
@@ -61,6 +112,7 @@ interface DialogProviderInternals {
 	cancelPending: boolean;
 	isOpened: boolean;
 	_needsFocusRestore: boolean;
+	_openerElement: HTMLElement | null;
 	data: object | null;
 	fireEvent(name: string): void;
 }
@@ -93,9 +145,11 @@ const createMockDialog = (extras?: Partial<MockDialog>): MockDialog => ({
 	close: sinon.spy(),
 	attachEvent: sinon.spy(),
 	attachEventOnce: sinon.spy(),
+	detachEvent: sinon.spy(),
 	destroy: sinon.spy(),
 	addDependent: sinon.spy(),
 	isDestroyed: () => false,
+	fireEvent: sinon.spy(),
 	...extras,
 });
 
@@ -116,11 +170,11 @@ const createMockController = (): MockController => ({
 // ============================================================
 QUnit.module("DialogProvider");
 
-QUnit.test("should be loadable", function (assert: Assert) {
+QUnit.test("should be loadable", (assert: Assert) => {
 	assert.ok(DialogProvider, "Module is loaded");
 });
 
-QUnit.test("on() defers handlers when dialog not yet opened", function (assert: Assert) {
+QUnit.test("on() defers handlers when dialog not yet opened", (assert: Assert) => {
 	const provider = new DialogProvider(asComponent(), {
 		id: "test",
 		rootView: asView({
@@ -142,7 +196,7 @@ QUnit.test("on() defers handlers when dialog not yet opened", function (assert: 
 	provider.destroy();
 });
 
-QUnit.test("onPersistent() defers persistent handlers", function (assert: Assert) {
+QUnit.test("onPersistent() defers persistent handlers", (assert: Assert) => {
 	const provider = new DialogProvider(asComponent(), {
 		id: "test",
 		rootView: asView({
@@ -162,7 +216,7 @@ QUnit.test("onPersistent() defers persistent handlers", function (assert: Assert
 	provider.destroy();
 });
 
-QUnit.test("createDialogId generates scoped ID", function (assert: Assert) {
+QUnit.test("createDialogId generates scoped ID", (assert: Assert) => {
 	const result = DialogProvider.createDialogId({
 		id: "myDialog",
 		rootView: asView({
@@ -174,7 +228,7 @@ QUnit.test("createDialogId generates scoped ID", function (assert: Assert) {
 	assert.strictEqual(result, "view--myDialog", "ID is scoped to view");
 });
 
-QUnit.test("createDialogId falls back to view ID when no id given", function (assert: Assert) {
+QUnit.test("createDialogId falls back to view ID when no id given", (assert: Assert) => {
 	const result = DialogProvider.createDialogId({
 		id: "",
 		rootView: asView({
@@ -186,7 +240,7 @@ QUnit.test("createDialogId falls back to view ID when no id given", function (as
 	assert.strictEqual(result, "viewId", "Falls back to view ID");
 });
 
-QUnit.test("chaining works with multiple on() calls", function (assert: Assert) {
+QUnit.test("chaining works with multiple on() calls", (assert: Assert) => {
 	const provider = new DialogProvider(asComponent(), {
 		id: "test",
 		rootView: asView({
@@ -355,6 +409,102 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"opener element receives focus() after a Popover-like overlay closes",
+	async function (this: SinonTestContext, assert: Assert) {
+		// Simulate a real opener button in the DOM. document.body.contains()
+		// is called by the close path to guard against removed elements, so
+		// we must actually attach and detach the element.
+		const opener = document.createElement("button");
+		opener.id = "focus-restore-opener";
+		opener.textContent = "Open";
+		document.body.appendChild(opener);
+		opener.focus();
+		assert.strictEqual(
+			document.activeElement,
+			opener,
+			"Precondition: opener is document.activeElement",
+		);
+
+		const focusSpy = this.spy(opener, "focus");
+
+		const popover = createEventBusDialog({ openBy: sinon.spy() });
+		this.stub(Fragment, "load").resolves(popover as unknown as Popover);
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "test",
+			rootView: createMockView(),
+			configuration: {
+				fragmentName: "TestPopover",
+				closeEvents: ["afterClose"],
+			},
+		});
+
+		await provider.open();
+		assert.strictEqual(
+			internals(provider)._needsFocusRestore,
+			true,
+			"Focus restore flag was set on open",
+		);
+		assert.strictEqual(
+			internals(provider)._openerElement,
+			opener,
+			"Opener element was captured",
+		);
+
+		// Simulate the overlay closing by dispatching afterClose through the
+		// mock event bus, which actually invokes any attached handlers.
+		popover.dispatch("afterClose");
+
+		assert.ok(
+			focusSpy.calledOnce,
+			"opener.focus() was invoked exactly once during the close path",
+		);
+
+		provider.destroy();
+		document.body.removeChild(opener);
+	},
+);
+
+QUnit.test(
+	"focus restore is skipped when the opener has been removed from the DOM",
+	async function (this: SinonTestContext, assert: Assert) {
+		const opener = document.createElement("button");
+		opener.id = "focus-restore-opener-removed";
+		document.body.appendChild(opener);
+		opener.focus();
+
+		const focusSpy = this.spy(opener, "focus");
+
+		const popover = createEventBusDialog({ openBy: sinon.spy() });
+		this.stub(Fragment, "load").resolves(popover as unknown as Popover);
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "test",
+			rootView: createMockView(),
+			configuration: {
+				fragmentName: "TestPopover",
+				closeEvents: ["afterClose"],
+			},
+		});
+
+		await provider.open();
+
+		// Remove the opener before the overlay closes — the restore path must
+		// not call focus() on a detached element.
+		document.body.removeChild(opener);
+
+		popover.dispatch("afterClose");
+
+		assert.ok(
+			focusSpy.notCalled,
+			"opener.focus() was NOT called because the element was detached",
+		);
+
+		provider.destroy();
+	},
+);
+
 // ============================================================
 // Module: DialogProvider - open() in reuse mode with existing dialog
 // ============================================================
@@ -472,7 +622,7 @@ QUnit.test(
 // ============================================================
 QUnit.module("DialogProvider - getController/getCacheMode/updateData accessors");
 
-QUnit.test("getCacheMode returns configured cacheMode", function (assert: Assert) {
+QUnit.test("getCacheMode returns configured cacheMode", (assert: Assert) => {
 	const providerDefault = new DialogProvider(asComponent(), {
 		id: "test",
 		rootView: createMockView(),
@@ -497,7 +647,7 @@ QUnit.test("getCacheMode returns configured cacheMode", function (assert: Assert
 	providerReuse.destroy();
 });
 
-QUnit.test("updateData replaces internal data payload", function (assert: Assert) {
+QUnit.test("updateData replaces internal data payload", (assert: Assert) => {
 	const provider = new DialogProvider(asComponent(), {
 		id: "test",
 		rootView: createMockView(),
@@ -513,7 +663,7 @@ QUnit.test("updateData replaces internal data payload", function (assert: Assert
 	provider.destroy();
 });
 
-QUnit.test("getController returns undefined before open()", function (assert: Assert) {
+QUnit.test("getController returns undefined before open()", (assert: Assert) => {
 	const provider = new DialogProvider(asComponent(), {
 		id: "test",
 		rootView: createMockView(),
@@ -540,12 +690,13 @@ QUnit.module("DialogProvider - regression: INTERNAL_CLOSE flows through unified 
 QUnit.test(
 	"open() with no-close overlay registers INTERNAL_CLOSE as a close event",
 	async function (this: SinonTestContext, assert: Assert) {
-		// Create a fake overlay that does NOT have a close() method — this is
+		// Create a fake overlay that does NOT have a close() method. This is
 		// the code path where INTERNAL_CLOSE matters. We also omit `open` so the
 		// openOverlay() branch is a no-op in tests.
 		const noCloseOverlay = {
 			attachEvent: sinon.spy(),
 			attachEventOnce: sinon.spy(),
+			detachEvent: sinon.spy(),
 			destroy: sinon.spy(),
 			addDependent: sinon.spy(),
 			isDestroyed: () => false,
@@ -594,11 +745,12 @@ QUnit.test(
 				}
 			}),
 			attachEventOnce: sinon.spy(),
+			detachEvent: sinon.spy(),
 			destroy: sinon.spy(),
 			addDependent: sinon.spy(),
 			isDestroyed: () => false,
 			fireEvent: sinon.spy((eventName: string) => {
-				// Mirror real UI5 EventProvider semantics — firing dispatches to
+				// Mirror real UI5 EventProvider semantics: firing dispatches to
 				// attached listeners. For this test we only care about the
 				// INTERNAL_CLOSE listener wired by DialogProvider.open().
 				if (eventName === "INTERNAL_CLOSE" && capturedInternalCloseHandler) {
@@ -645,7 +797,7 @@ QUnit.test(
 // ============================================================
 QUnit.module("DialogProvider - getId()");
 
-QUnit.test("returns the view-scoped dialog ID", function (assert: Assert) {
+QUnit.test("returns the view-scoped dialog ID", (assert: Assert) => {
 	const provider = new DialogProvider(asComponent(), {
 		id: "editDialog",
 		rootView: createMockView(),
@@ -657,7 +809,7 @@ QUnit.test("returns the view-scoped dialog ID", function (assert: Assert) {
 	provider.destroy();
 });
 
-QUnit.test("falls back to view ID when no id is provided", function (assert: Assert) {
+QUnit.test("falls back to view ID when no id is provided", (assert: Assert) => {
 	const provider = new DialogProvider(asComponent(), {
 		id: "",
 		rootView: createMockView(),
@@ -865,6 +1017,266 @@ QUnit.test(
 		assert.ok(
 			libLoadSpy.notCalled,
 			"Lib.load is never called for dialogs without lazyLibraries",
+		);
+
+		provider.destroy();
+	},
+);
+
+QUnit.test(
+	"open() rejects and resets isOpening when Lib.load() fails",
+	async function (this: SinonTestContext, assert: Assert) {
+		const loadError = new Error("simulated library load failure");
+		this.stub(Lib, "load").rejects(loadError);
+		const fragmentLoadStub = this.stub(Fragment, "load").resolves(asDialog(createMockDialog()));
+		this.stub(Controller, "create").resolves(asController(createMockController()));
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "broken",
+			rootView: createMockView(),
+			configuration: {
+				fragmentName: "BrokenDialog",
+				lazyLibraries: ["nonexistent.lib"],
+			},
+		});
+
+		let caught: unknown;
+		try {
+			await provider.open();
+		} catch (err) {
+			caught = err;
+		}
+
+		assert.strictEqual(caught, loadError, "open() rejects with the Lib.load error");
+		assert.ok(
+			fragmentLoadStub.notCalled,
+			"Fragment.load is not called when the library preload fails",
+		);
+		assert.strictEqual(
+			internals(provider).isOpening,
+			false,
+			"isOpening is reset by the try/finally after a Lib.load failure",
+		);
+
+		provider.destroy();
+	},
+);
+
+// ============================================================
+// Module: DialogProvider - destroy() settles pending once() promises
+// Regression: destroy() used to tear down the EventProvider bus without
+// firing CLOSE, leaving any `await provider.once(...)` hanging forever.
+// ============================================================
+QUnit.module("DialogProvider - destroy() settles pending once() promises");
+
+QUnit.test(
+	"destroy() rejects pending once() promise with the close-before-fire error",
+	async function (this: SinonTestContext, assert: Assert) {
+		const dialog = createEventBusDialog();
+		this.stub(Fragment, "load").resolves(dialog as unknown as Dialog);
+		this.stub(Controller, "create").resolves(asController(createMockController()));
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "destroyWhilePending",
+			rootView: createMockView(),
+			configuration: { fragmentName: "DestroyDialog" },
+		});
+
+		await provider.open();
+
+		const pending = provider.once("SAVE");
+
+		// Destroy WITHOUT firing SAVE. Before the fix, this left the
+		// returned promise hanging forever. After the fix, destroy() fires
+		// CLOSE before tearing down, so the once() promise rejects.
+		provider.destroy();
+
+		let rejected = false;
+		let errorMessage = "";
+		try {
+			await pending;
+		} catch (error) {
+			rejected = true;
+			errorMessage = (error as Error).message;
+		}
+
+		assert.ok(rejected, "once() promise rejected after destroy()");
+		assert.ok(
+			errorMessage.includes("closed before event was fired"),
+			`rejection carries the close-before-fire reason (got: "${errorMessage}")`,
+		);
+	},
+);
+
+QUnit.test(
+	"destroy() does not double-fire CLOSE when already closed normally",
+	async function (this: SinonTestContext, assert: Assert) {
+		const dialog = createEventBusDialog();
+		this.stub(Fragment, "load").resolves(dialog as unknown as Dialog);
+		this.stub(Controller, "create").resolves(asController(createMockController()));
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "normalClose",
+			rootView: createMockView(),
+			configuration: { fragmentName: "NormalCloseDialog" },
+		});
+
+		let closeCount = 0;
+		provider.attachEvent("CLOSE", () => {
+			closeCount += 1;
+		});
+
+		await provider.open();
+
+		// Simulate a normal close through the unified close-event handler.
+		dialog.dispatch("afterClose");
+		assert.strictEqual(closeCount, 1, "CLOSE fires once for the normal close path");
+
+		provider.destroy();
+		assert.strictEqual(
+			closeCount,
+			1,
+			"CLOSE is NOT re-fired by destroy() because closeFired is already set",
+		);
+	},
+);
+
+// ============================================================
+// Module: DialogProvider - on() handler leak across reuse cycles
+// Regression: in reuse mode, a non-persistent on() handler attached in
+// cycle N but never fired stayed bound to the reused dialog instance. On
+// cycle N+1 the stale handler could fire alongside new handlers with a
+// frozen closure from the previous cycle.
+// ============================================================
+QUnit.module("DialogProvider - on() handler leak across reuse cycles");
+
+QUnit.test(
+	"unfired non-persistent handlers are detached before the next reuse cycle",
+	async function (this: SinonTestContext, assert: Assert) {
+		const dialog = createEventBusDialog();
+		const controller = createMockController();
+		this.stub(Fragment, "load").resolves(dialog as unknown as Dialog);
+		this.stub(Controller, "create").resolves(controller as unknown as AbstractDialogController);
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "reuseLeak",
+			rootView: createMockView(),
+			data: { cycle: 1 },
+			configuration: {
+				fragmentName: "ReuseDialog",
+				controllerName: "ReuseController",
+				cacheMode: "reuse",
+				closeEvents: ["afterClose"],
+			},
+		});
+
+		const firstCycleCalls: Array<{ cycle: string }> = [];
+		const firstHandler = (_event?: FakeEvent) => {
+			firstCycleCalls.push({ cycle: "first" });
+		};
+
+		// Attach the first-cycle handler BEFORE open so it goes through the
+		// deferred path, which is the path that previously leaked.
+		provider.on("SAVE", firstHandler);
+
+		await provider.open();
+
+		// After the first open, the SAVE handler is attached to the dialog
+		// event bus. Confirm it is there, so the rest of the test is
+		// meaningful.
+		assert.strictEqual(
+			dialog.handlerCount("SAVE"),
+			1,
+			"cycle 1: non-persistent SAVE handler is attached",
+		);
+
+		// Close the dialog WITHOUT firing SAVE. In reuse mode the dialog
+		// survives, so before the fix the stale handler would too.
+		dialog.dispatch("afterClose");
+		internals(provider).isOpened = false;
+
+		assert.strictEqual(
+			dialog.handlerCount("SAVE"),
+			0,
+			"cycle 1 close: leaked SAVE handler has been detached",
+		);
+
+		// Cycle 2: attach a fresh handler for the same event.
+		const secondCycleCalls: Array<{ cycle: string }> = [];
+		const secondHandler = (_event?: FakeEvent) => {
+			secondCycleCalls.push({ cycle: "second" });
+		};
+		provider.on("SAVE", secondHandler);
+
+		await provider.open();
+
+		assert.strictEqual(
+			dialog.handlerCount("SAVE"),
+			1,
+			"cycle 2: only the fresh handler is attached, no leak from cycle 1",
+		);
+
+		// Fire SAVE. Only the second-cycle handler should see it.
+		dialog.dispatch("SAVE");
+
+		assert.deepEqual(
+			firstCycleCalls,
+			[],
+			"first-cycle handler does NOT fire in the second cycle",
+		);
+		assert.deepEqual(
+			secondCycleCalls,
+			[{ cycle: "second" }],
+			"second-cycle handler fires exactly once",
+		);
+
+		// After firing, self-detach removes the handler, so the bus is empty.
+		assert.strictEqual(
+			dialog.handlerCount("SAVE"),
+			0,
+			"after fire, the non-persistent handler self-detaches",
+		);
+
+		provider.destroy();
+	},
+);
+
+QUnit.test(
+	"persistent handlers survive reuse cycles (control group)",
+	async function (this: SinonTestContext, assert: Assert) {
+		const dialog = createEventBusDialog();
+		const controller = createMockController();
+		this.stub(Fragment, "load").resolves(dialog as unknown as Dialog);
+		this.stub(Controller, "create").resolves(controller as unknown as AbstractDialogController);
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "reusePersistent",
+			rootView: createMockView(),
+			configuration: {
+				fragmentName: "ReuseDialog",
+				controllerName: "ReuseController",
+				cacheMode: "reuse",
+				closeEvents: ["afterClose"],
+			},
+		});
+
+		const calls: string[] = [];
+		provider.onPersistent("UPDATE", () => {
+			calls.push("fire");
+		});
+
+		await provider.open();
+		dialog.dispatch("UPDATE");
+		dialog.dispatch("afterClose");
+		internals(provider).isOpened = false;
+
+		await provider.open();
+		dialog.dispatch("UPDATE");
+
+		assert.deepEqual(
+			calls,
+			["fire", "fire"],
+			"persistent handler fires across both open cycles",
 		);
 
 		provider.destroy();

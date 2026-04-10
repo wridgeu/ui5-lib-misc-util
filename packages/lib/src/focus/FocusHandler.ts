@@ -6,8 +6,12 @@ import type View from "sap/ui/core/mvc/View";
 const logger = Log.getLogger("ui5.misc.util.focus.FocusHandler");
 
 /**
- * Focus management for scenarios where UI5's built-in FocusHandler
- * is insufficient (async fragment loading, view navigation, dialog content).
+ * Focus management for timing gaps where UI5's built-in FocusHandler cannot
+ * yet target the control: async fragment loading (the target does not exist
+ * when `focus()` is called), cached view re-navigation (the previously
+ * focused control is no longer in the DOM), and dialog content rendered
+ * after attachment. The helper queues focus until the end of the current
+ * tick, or for a configurable delay, and the last call in a tick wins.
  *
  * @namespace ui5.misc.util.focus
  * @since 0.1.0
@@ -55,11 +59,16 @@ export default class FocusHandler extends BaseObject {
 		const delay = addDelay ? 1000 : 0;
 
 		if (this.called) {
-			// Reschedule if the new call requests a longer delay than already pending
-			if (addDelay && this.timeoutId !== null) {
+			// Later calls in the same tick always supersede the pending timer so
+			// the most recent caller's delay preference wins. Without this, a
+			// later `set(..., false)` would still have to wait out an earlier
+			// `set(..., true)`'s 1 s delay (reverse transition), and a later
+			// `set(..., true)` after a `set(..., false)` would flush immediately
+			// without the requested delay (forward transition).
+			if (this.timeoutId !== null) {
 				clearTimeout(this.timeoutId);
-				this.timeoutId = setTimeout(() => this.flush(), delay);
 			}
+			this.timeoutId = setTimeout(() => this.flush(), delay);
 		} else {
 			this.called = true;
 			this.timeoutId = setTimeout(() => this.flush(), delay);

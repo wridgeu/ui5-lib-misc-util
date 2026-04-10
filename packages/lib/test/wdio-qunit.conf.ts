@@ -5,7 +5,6 @@ const testStarter = "resources/sap/ui/test/starter/Test.qunit.html";
 
 const tests = [
 	"dialog/AbstractDialogController",
-	"dialog/DialogControllerExtension",
 	"dialog/DialogManager",
 	"dialog/DialogProvider",
 	"focus/FocusHandler",

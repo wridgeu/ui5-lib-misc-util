@@ -32,11 +32,11 @@ const asControl = (c: MockControl) => c as unknown as Control;
 // ============================================================
 QUnit.module("AbstractDialogController");
 
-QUnit.test("should be loadable", function (assert: Assert) {
+QUnit.test("should be loadable", (assert: Assert) => {
 	assert.ok(AbstractDialogController, "Module is loaded");
 });
 
-QUnit.test("setOwnerComponent and getOwnerComponent", function (assert: Assert) {
+QUnit.test("setOwnerComponent and getOwnerComponent", (assert: Assert) => {
 	const ConcreteController = AbstractDialogController.extend("test.ConcreteDialogController", {
 		onData() {},
 	}) as unknown as new () => InstanceType<typeof AbstractDialogController>;
@@ -48,7 +48,7 @@ QUnit.test("setOwnerComponent and getOwnerComponent", function (assert: Assert) 
 	assert.strictEqual(ctrl.getOwnerComponent(), mockComponent, "Component stored and retrieved");
 });
 
-QUnit.test("setFragmentId stores fragment ID", function (assert: Assert) {
+QUnit.test("setFragmentId stores fragment ID", (assert: Assert) => {
 	const ConcreteController = AbstractDialogController.extend("test.ConcreteDialogController2", {
 		onData() {},
 	}) as unknown as new () => InstanceType<typeof AbstractDialogController>;
@@ -58,7 +58,7 @@ QUnit.test("setFragmentId stores fragment ID", function (assert: Assert) {
 	assert.strictEqual(internals(ctrl).fragmentId, "myFragment", "Fragment ID stored");
 });
 
-QUnit.test("fireDialogEvent delegates to control.fireEvent", function (assert: Assert) {
+QUnit.test("fireDialogEvent delegates to control.fireEvent", (assert: Assert) => {
 	const ConcreteController = AbstractDialogController.extend("test.ConcreteDialogController3", {
 		onData() {},
 	}) as unknown as new () => InstanceType<typeof AbstractDialogController>;

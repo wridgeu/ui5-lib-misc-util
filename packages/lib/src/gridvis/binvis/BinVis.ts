@@ -14,12 +14,13 @@ import type { FillOrder, StartCorner, UI5PseudoEvent } from "./types";
  * @namespace ui5.misc.util.gridvis.binvis
  * @since 0.1.0
  *
- * @example
- * // XML view usage
- * // <binvis:BinVis columns="2" rows="2" startCorner="topLeft" fillOrder="spiral">
- * //   <binvis:BinVisSegment key="S1" title="Segment 1" state="full" />
- * //   <binvis:BinVisSegment key="S2" title="Segment 2" state="empty" />
- * // </binvis:BinVis>
+ * @example <caption>XML view usage</caption>
+ * <pre>
+ * &lt;binvis:BinVis columns="2" rows="2" startCorner="topLeft" fillOrder="spiral"&gt;
+ *   &lt;binvis:BinVisSegment key="S1" title="Segment 1" state="full" /&gt;
+ *   &lt;binvis:BinVisSegment key="S2" title="Segment 2" state="empty" /&gt;
+ * &lt;/binvis:BinVis&gt;
+ * </pre>
  */
 export default class BinVis extends Control {
 	static readonly metadata = {
@@ -51,7 +52,7 @@ export default class BinVis extends Control {
 		events: {
 			segmentPress: {
 				parameters: {
-					segment: { type: "object" },
+					segment: { type: "ui5.misc.util.gridvis.binvis.BinVisSegment" },
 					key: { type: "string" },
 				},
 			},
@@ -63,10 +64,10 @@ export default class BinVis extends Control {
 	private _itemNavigation!: ItemNavigation | undefined;
 
 	init(): void {
-		// Native UI5 keyboard navigation delegate — handles arrow keys, Home/End,
-		// PageUp/PageDown, and roving tabindex in a grid layout. DOM refs are
-		// assigned in onAfterRendering; the constructor is called with nulls
-		// because the control's DOM does not yet exist.
+		// Native UI5 keyboard navigation delegate that handles arrow keys,
+		// Home/End, PageUp/PageDown, and roving tabindex in a grid layout.
+		// DOM refs are assigned in onAfterRendering; the constructor is
+		// called with nulls because the control's DOM does not yet exist.
 		this._itemNavigation = new ItemNavigation(null as unknown as Element, []);
 		this._itemNavigation.setCycling(false);
 		this._itemNavigation.setTableMode(true, false);

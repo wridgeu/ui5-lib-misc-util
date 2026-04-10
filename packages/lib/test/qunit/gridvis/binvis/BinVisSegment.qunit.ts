@@ -12,11 +12,11 @@ function createSegment(settings?: $BinVisSegmentSettings) {
 // ============================================================
 QUnit.module("BinVisSegment");
 
-QUnit.test("should be loadable", function (assert: Assert) {
+QUnit.test("should be loadable", (assert: Assert) => {
 	assert.ok(BinVisSegment, "Module loaded");
 });
 
-QUnit.test("default property values", function (assert: Assert) {
+QUnit.test("default property values", (assert: Assert) => {
 	const seg = new BinVisSegment();
 	assert.strictEqual(seg.getKey(), "", "Default key");
 	assert.strictEqual(seg.getTitle(), "", "Default title");
@@ -34,7 +34,7 @@ QUnit.test("default property values", function (assert: Assert) {
 // ============================================================
 QUnit.module("BinVisSegment - property setters and getters");
 
-QUnit.test("key property: get and set", function (assert: Assert) {
+QUnit.test("key property: get and set", (assert: Assert) => {
 	const seg = createSegment({ key: "initial" });
 	assert.strictEqual(seg.getKey(), "initial", "Initial key");
 	seg.setProperty("key", "updated");
@@ -42,7 +42,7 @@ QUnit.test("key property: get and set", function (assert: Assert) {
 	seg.destroy();
 });
 
-QUnit.test("title property: get and set", function (assert: Assert) {
+QUnit.test("title property: get and set", (assert: Assert) => {
 	const seg = createSegment({ title: "Hello" });
 	assert.strictEqual(seg.getTitle(), "Hello", "Initial title");
 	seg.setProperty("title", "World");
@@ -50,7 +50,7 @@ QUnit.test("title property: get and set", function (assert: Assert) {
 	seg.destroy();
 });
 
-QUnit.test("subtitle property: get and set", function (assert: Assert) {
+QUnit.test("subtitle property: get and set", (assert: Assert) => {
 	const seg = createSegment({ subtitle: "Sub A" });
 	assert.strictEqual(seg.getSubtitle(), "Sub A", "Initial subtitle");
 	seg.setProperty("subtitle", "Sub B");
@@ -58,7 +58,7 @@ QUnit.test("subtitle property: get and set", function (assert: Assert) {
 	seg.destroy();
 });
 
-QUnit.test("state property: get and set with various values", function (assert: Assert) {
+QUnit.test("state property: get and set with various values", (assert: Assert) => {
 	const seg = createSegment({ state: "Error" });
 	assert.strictEqual(seg.getState(), "Error", "Error state");
 
@@ -76,7 +76,7 @@ QUnit.test("state property: get and set with various values", function (assert: 
 	seg.destroy();
 });
 
-QUnit.test("constructor with all properties", function (assert: Assert) {
+QUnit.test("constructor with all properties", (assert: Assert) => {
 	const seg = createSegment({
 		key: "seg-1",
 		title: "Segment One",
@@ -95,13 +95,13 @@ QUnit.test("constructor with all properties", function (assert: Assert) {
 // ============================================================
 QUnit.module("BinVisSegment - content aggregation");
 
-QUnit.test("getContent returns empty array by default", function (assert: Assert) {
+QUnit.test("getContent returns empty array by default", (assert: Assert) => {
 	const seg = new BinVisSegment();
 	assert.deepEqual(seg.getContent(), [], "Empty content");
 	seg.destroy();
 });
 
-QUnit.test("addContent and getContent", function (assert: Assert) {
+QUnit.test("addContent and getContent", (assert: Assert) => {
 	const seg = new BinVisSegment();
 	const text = new Text({ text: "Hello" });
 	seg.addContent(text);
@@ -110,7 +110,7 @@ QUnit.test("addContent and getContent", function (assert: Assert) {
 	seg.destroy();
 });
 
-QUnit.test("multiple content items", function (assert: Assert) {
+QUnit.test("multiple content items", (assert: Assert) => {
 	const seg = new BinVisSegment();
 	const t1 = new Text({ text: "A" });
 	const t2 = new Text({ text: "B" });
@@ -122,7 +122,7 @@ QUnit.test("multiple content items", function (assert: Assert) {
 	seg.destroy();
 });
 
-QUnit.test("removeContent", function (assert: Assert) {
+QUnit.test("removeContent", (assert: Assert) => {
 	const seg = new BinVisSegment();
 	const text = new Text({ text: "Hello" });
 	seg.addContent(text);
@@ -132,7 +132,7 @@ QUnit.test("removeContent", function (assert: Assert) {
 	seg.destroy();
 });
 
-QUnit.test("destroyContent removes all", function (assert: Assert) {
+QUnit.test("destroyContent removes all", (assert: Assert) => {
 	const seg = new BinVisSegment();
 	const t1 = new Text({ text: "A" });
 	const t2 = new Text({ text: "B" });

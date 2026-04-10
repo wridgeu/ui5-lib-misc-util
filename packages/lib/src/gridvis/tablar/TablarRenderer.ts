@@ -10,7 +10,7 @@ import type Tablar from "./Tablar";
  * @since 0.1.0
  */
 const TablarRenderer = {
-	apiVersion: 4 as const,
+	apiVersion: 4,
 
 	render(rm: RenderManager, control: Tablar): void {
 		const items = control.getItems();

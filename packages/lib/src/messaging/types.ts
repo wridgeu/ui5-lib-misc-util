@@ -1,4 +1,4 @@
-import type MessageType from "sap/ui/core/message/MessageType";
+import MessageType from "sap/ui/core/message/MessageType";
 
 /**
  * HTTP error categories derived from status codes.
@@ -108,4 +108,4 @@ export interface IConfirmOptions {
 	onClose: (selectedIndex: number) => void;
 }
 
-export { default as MessageType } from "sap/ui/core/message/MessageType";
+export { MessageType };

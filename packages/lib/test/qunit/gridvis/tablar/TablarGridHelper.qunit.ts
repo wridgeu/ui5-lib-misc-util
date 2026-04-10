@@ -5,32 +5,32 @@ import * as TablarGridHelper from "ui5/misc/util/gridvis/tablar/TablarGridHelper
 // ============================================================
 QUnit.module("TablarGridHelper - calculatePosition");
 
-QUnit.test("maps center of cell correctly at rotation 0", function (assert: Assert) {
+QUnit.test("maps center of cell correctly at rotation 0", (assert: Assert) => {
 	// 4x3 grid, 400px wide, 300px tall -> each cell 100x100
 	const result = TablarGridHelper.calculatePosition(0, 400, 300, 150, 50, 3, 4);
 	assert.strictEqual(result.column, 2, "Column 2");
 	assert.strictEqual(result.row, 1, "Row 1");
 });
 
-QUnit.test("maps top-left corner to cell (1,1)", function (assert: Assert) {
+QUnit.test("maps top-left corner to cell (1,1)", (assert: Assert) => {
 	const result = TablarGridHelper.calculatePosition(0, 400, 300, 5, 5, 3, 4);
 	assert.strictEqual(result.column, 1, "Column 1");
 	assert.strictEqual(result.row, 1, "Row 1");
 });
 
-QUnit.test("maps bottom-right corner to last cell", function (assert: Assert) {
+QUnit.test("maps bottom-right corner to last cell", (assert: Assert) => {
 	const result = TablarGridHelper.calculatePosition(0, 400, 300, 395, 295, 3, 4);
 	assert.strictEqual(result.column, 4, "Column 4");
 	assert.strictEqual(result.row, 3, "Row 3");
 });
 
-QUnit.test("clamps out-of-bounds coordinates", function (assert: Assert) {
+QUnit.test("clamps out-of-bounds coordinates", (assert: Assert) => {
 	const result = TablarGridHelper.calculatePosition(0, 400, 300, 500, 400, 3, 4);
 	assert.strictEqual(result.column, 4, "Clamped to max column");
 	assert.strictEqual(result.row, 3, "Clamped to max row");
 });
 
-QUnit.test("rotation 90 swaps axes", function (assert: Assert) {
+QUnit.test("rotation 90 swaps axes", (assert: Assert) => {
 	// At rotation 90, physical grid is 3 cols x 4 rows (rows become cols)
 	// Physical cell (1,1) at rotation 90 maps to logical (1, 3)
 	const result = TablarGridHelper.calculatePosition(90, 300, 400, 50, 50, 3, 4);
@@ -38,13 +38,13 @@ QUnit.test("rotation 90 swaps axes", function (assert: Assert) {
 	assert.strictEqual(result.row, 3, "Row");
 });
 
-QUnit.test("rotation 180 mirrors both axes", function (assert: Assert) {
+QUnit.test("rotation 180 mirrors both axes", (assert: Assert) => {
 	const result = TablarGridHelper.calculatePosition(180, 400, 300, 5, 5, 3, 4);
 	assert.strictEqual(result.column, 4, "Mirrored column");
 	assert.strictEqual(result.row, 3, "Mirrored row");
 });
 
-QUnit.test("rotation 270 swaps and mirrors", function (assert: Assert) {
+QUnit.test("rotation 270 swaps and mirrors", (assert: Assert) => {
 	const result = TablarGridHelper.calculatePosition(270, 300, 400, 50, 50, 3, 4);
 	assert.strictEqual(result.column, 4, "Column");
 	assert.strictEqual(result.row, 1, "Row");
@@ -55,13 +55,13 @@ QUnit.test("rotation 270 swaps and mirrors", function (assert: Assert) {
 // ============================================================
 QUnit.module("TablarGridHelper - checkCollision");
 
-QUnit.test("fits when position is empty", function (assert: Assert) {
+QUnit.test("fits when position is empty", (assert: Assert) => {
 	const result = TablarGridHelper.checkCollision(1, 1, 1, 1, 4, 3, []);
 	assert.ok(result.fits, "Fits in empty grid");
 	assert.strictEqual(result.occupyingItems.length, 0, "No occupying items");
 });
 
-QUnit.test("detects collision with existing item", function (assert: Assert) {
+QUnit.test("detects collision with existing item", (assert: Assert) => {
 	const items = [{ key: "a", column: 1, row: 1, columnSpan: 2, rowSpan: 1 }];
 	const result = TablarGridHelper.checkCollision(2, 1, 1, 1, 4, 3, items);
 	assert.notOk(result.fits, "Does not fit");
@@ -69,24 +69,24 @@ QUnit.test("detects collision with existing item", function (assert: Assert) {
 	assert.strictEqual(result.occupyingItems[0].key, "a", "Correct item");
 });
 
-QUnit.test("no collision with adjacent item", function (assert: Assert) {
+QUnit.test("no collision with adjacent item", (assert: Assert) => {
 	const items = [{ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 }];
 	const result = TablarGridHelper.checkCollision(2, 1, 1, 1, 4, 3, items);
 	assert.ok(result.fits, "Adjacent cells don't collide");
 });
 
-QUnit.test("rejects out-of-bounds placement", function (assert: Assert) {
+QUnit.test("rejects out-of-bounds placement", (assert: Assert) => {
 	const result = TablarGridHelper.checkCollision(4, 1, 2, 1, 4, 3, []);
 	assert.notOk(result.fits, "Spanning past grid boundary");
 });
 
-QUnit.test("excludes item by key", function (assert: Assert) {
+QUnit.test("excludes item by key", (assert: Assert) => {
 	const items = [{ key: "self", column: 1, row: 1, columnSpan: 1, rowSpan: 1 }];
 	const result = TablarGridHelper.checkCollision(1, 1, 1, 1, 4, 3, items, "self");
 	assert.ok(result.fits, "Excluded self");
 });
 
-QUnit.test("detects multi-span collision", function (assert: Assert) {
+QUnit.test("detects multi-span collision", (assert: Assert) => {
 	const items = [{ key: "big", column: 2, row: 1, columnSpan: 2, rowSpan: 2 }];
 	const result = TablarGridHelper.checkCollision(3, 2, 1, 1, 4, 3, items);
 	assert.notOk(result.fits, "Overlaps with spanning item");
@@ -97,7 +97,7 @@ QUnit.test("detects multi-span collision", function (assert: Assert) {
 // ============================================================
 QUnit.module("TablarGridHelper - rotateCoordinates");
 
-QUnit.test("rotation 0 returns unchanged", function (assert: Assert) {
+QUnit.test("rotation 0 returns unchanged", (assert: Assert) => {
 	const result = TablarGridHelper.rotateCoordinates(2, 1, 1, 1, 4, 3, 0);
 	assert.strictEqual(result.column, 2);
 	assert.strictEqual(result.row, 1);
@@ -105,7 +105,7 @@ QUnit.test("rotation 0 returns unchanged", function (assert: Assert) {
 	assert.strictEqual(result.rowSpan, 1);
 });
 
-QUnit.test("rotation 90 swaps and remaps", function (assert: Assert) {
+QUnit.test("rotation 90 swaps and remaps", (assert: Assert) => {
 	// Item at (1,1) with span (2,1) on a 4x3 grid
 	// At 90 degrees: column = maxRows - row - rowSpan + 2 = 3-1-1+2 = 3
 	// row = column = 1, colSpan = rowSpan = 1, rowSpan = colSpan = 2
@@ -116,7 +116,7 @@ QUnit.test("rotation 90 swaps and remaps", function (assert: Assert) {
 	assert.strictEqual(result.rowSpan, 2, "Spans swapped");
 });
 
-QUnit.test("rotation 180 mirrors both", function (assert: Assert) {
+QUnit.test("rotation 180 mirrors both", (assert: Assert) => {
 	const result = TablarGridHelper.rotateCoordinates(1, 1, 1, 1, 4, 3, 180);
 	assert.strictEqual(result.column, 4, "Mirrored column");
 	assert.strictEqual(result.row, 3, "Mirrored row");
@@ -127,13 +127,13 @@ QUnit.test("rotation 180 mirrors both", function (assert: Assert) {
 // ============================================================
 QUnit.module("TablarGridHelper - calculateDragOffset");
 
-QUnit.test("calculates offset correctly", function (assert: Assert) {
+QUnit.test("calculates offset correctly", (assert: Assert) => {
 	const result = TablarGridHelper.calculateDragOffset(2, 1, 3, 2);
 	assert.strictEqual(result.offsetColumn, -1, "Column offset");
 	assert.strictEqual(result.offsetRow, -1, "Row offset");
 });
 
-QUnit.test("zero offset when grabbing at item origin", function (assert: Assert) {
+QUnit.test("zero offset when grabbing at item origin", (assert: Assert) => {
 	const result = TablarGridHelper.calculateDragOffset(2, 3, 2, 3);
 	assert.strictEqual(result.offsetColumn, 0, "No column offset");
 	assert.strictEqual(result.offsetRow, 0, "No row offset");
@@ -150,7 +150,7 @@ QUnit.module("TablarGridHelper - calculatePosition (all rotations)");
 
 // 4 columns x 3 rows grid, 400px wide, 300px tall -> each cell 100x100
 
-QUnit.test("rotation 0: each cell center maps correctly", function (assert: Assert) {
+QUnit.test("rotation 0: each cell center maps correctly", (assert: Assert) => {
 	// Cell (1,1) center at (50, 50)
 	let r = TablarGridHelper.calculatePosition(0, 400, 300, 50, 50, 3, 4);
 	assert.strictEqual(r.column, 1, "R0: (50,50) -> col 1");
@@ -167,7 +167,7 @@ QUnit.test("rotation 0: each cell center maps correctly", function (assert: Asse
 	assert.strictEqual(r.row, 3, "R0: (350,250) -> row 3");
 });
 
-QUnit.test("rotation 90: physical grid is 3 cols x 4 rows", function (assert: Assert) {
+QUnit.test("rotation 90: physical grid is 3 cols x 4 rows", (assert: Assert) => {
 	// Container: 300px wide, 400px tall (3 physical cols, 4 physical rows)
 	// Physical (1,1) -> logical (1, maxRows - 1 + 1) = (1, 3)
 	let r = TablarGridHelper.calculatePosition(90, 300, 400, 50, 50, 3, 4);
@@ -182,7 +182,7 @@ QUnit.test("rotation 90: physical grid is 3 cols x 4 rows", function (assert: As
 
 QUnit.test(
 	"rotation 180: physical grid is 4 cols x 3 rows (unchanged dimensions)",
-	function (assert: Assert) {
+	(assert: Assert) => {
 		// Physical (1,1) -> logical (maxCols - 1 + 1, maxRows - 1 + 1) = (4, 3)
 		let r = TablarGridHelper.calculatePosition(180, 400, 300, 50, 50, 3, 4);
 		assert.strictEqual(r.column, 4, "R180: (50,50) -> col 4");
@@ -195,7 +195,7 @@ QUnit.test(
 	},
 );
 
-QUnit.test("rotation 270: physical grid is 3 cols x 4 rows", function (assert: Assert) {
+QUnit.test("rotation 270: physical grid is 3 cols x 4 rows", (assert: Assert) => {
 	// Physical (1,1) -> logical (maxCols - 1 + 1, 1) = (4, 1)
 	let r = TablarGridHelper.calculatePosition(270, 300, 400, 50, 50, 3, 4);
 	assert.strictEqual(r.column, 4, "R270: (50,50) -> col 4");
@@ -208,32 +208,32 @@ QUnit.test("rotation 270: physical grid is 3 cols x 4 rows", function (assert: A
 	assert.strictEqual(r.row, 3, "R270: (250,350) -> row 3");
 });
 
-QUnit.test("click on exact cell boundary at (0,0)", function (assert: Assert) {
+QUnit.test("click on exact cell boundary at (0,0)", (assert: Assert) => {
 	const r = TablarGridHelper.calculatePosition(0, 400, 300, 0, 0, 3, 4);
 	assert.strictEqual(r.column, 1, "(0,0) -> col 1");
 	assert.strictEqual(r.row, 1, "(0,0) -> row 1");
 });
 
-QUnit.test("click at max edge (width-1, height-1)", function (assert: Assert) {
+QUnit.test("click at max edge (width-1, height-1)", (assert: Assert) => {
 	const r = TablarGridHelper.calculatePosition(0, 400, 300, 399, 299, 3, 4);
 	assert.strictEqual(r.column, 4, "(399,299) -> col 4");
 	assert.strictEqual(r.row, 3, "(399,299) -> row 3");
 });
 
-QUnit.test("click on exact cell boundary between cells", function (assert: Assert) {
+QUnit.test("click on exact cell boundary between cells", (assert: Assert) => {
 	// At x=100 (boundary between col 1 and col 2), floor(100/100)+1 = 2
 	const r = TablarGridHelper.calculatePosition(0, 400, 300, 100, 0, 3, 4);
 	assert.strictEqual(r.column, 2, "Boundary x=100 -> col 2");
 	assert.strictEqual(r.row, 1, "Boundary y=0 -> row 1");
 });
 
-QUnit.test("negative coordinates are clamped to 1", function (assert: Assert) {
+QUnit.test("negative coordinates are clamped to 1", (assert: Assert) => {
 	const r = TablarGridHelper.calculatePosition(0, 400, 300, -50, -50, 3, 4);
 	assert.strictEqual(r.column, 1, "Negative x clamped to col 1");
 	assert.strictEqual(r.row, 1, "Negative y clamped to row 1");
 });
 
-QUnit.test("non-square grid: more columns than rows (6x2)", function (assert: Assert) {
+QUnit.test("non-square grid: more columns than rows (6x2)", (assert: Assert) => {
 	// 6 cols x 2 rows, 600px x 200px -> each cell 100x100
 	let r = TablarGridHelper.calculatePosition(0, 600, 200, 550, 50, 2, 6);
 	assert.strictEqual(r.column, 6, "Far right column");
@@ -244,7 +244,7 @@ QUnit.test("non-square grid: more columns than rows (6x2)", function (assert: As
 	assert.strictEqual(r.row, 2, "Second row");
 });
 
-QUnit.test("non-square grid: more rows than columns (2x6)", function (assert: Assert) {
+QUnit.test("non-square grid: more rows than columns (2x6)", (assert: Assert) => {
 	// 2 cols x 6 rows, 200px x 600px -> each cell 100x100
 	let r = TablarGridHelper.calculatePosition(0, 200, 600, 50, 550, 6, 2);
 	assert.strictEqual(r.column, 1, "First column");
@@ -262,7 +262,7 @@ QUnit.module("TablarGridHelper - rotateCoordinates (comprehensive)");
 
 // All tests use a 4 columns x 3 rows grid
 
-QUnit.test("rotation 0: single-cell at each corner", function (assert: Assert) {
+QUnit.test("rotation 0: single-cell at each corner", (assert: Assert) => {
 	let r = TablarGridHelper.rotateCoordinates(1, 1, 1, 1, 4, 3, 0);
 	assert.deepEqual(r, { column: 1, row: 1, columnSpan: 1, rowSpan: 1 }, "TL corner");
 
@@ -276,7 +276,7 @@ QUnit.test("rotation 0: single-cell at each corner", function (assert: Assert) {
 	assert.deepEqual(r, { column: 4, row: 3, columnSpan: 1, rowSpan: 1 }, "BR corner");
 });
 
-QUnit.test("rotation 90: single-cell at each corner", function (assert: Assert) {
+QUnit.test("rotation 90: single-cell at each corner", (assert: Assert) => {
 	// (1,1) -> col = 3-1-1+2=3, row=1
 	let r = TablarGridHelper.rotateCoordinates(1, 1, 1, 1, 4, 3, 90);
 	assert.deepEqual(r, { column: 3, row: 1, columnSpan: 1, rowSpan: 1 }, "TL -> rotated");
@@ -294,7 +294,7 @@ QUnit.test("rotation 90: single-cell at each corner", function (assert: Assert) 
 	assert.deepEqual(r, { column: 1, row: 4, columnSpan: 1, rowSpan: 1 }, "BR -> rotated");
 });
 
-QUnit.test("rotation 180: single-cell at each corner", function (assert: Assert) {
+QUnit.test("rotation 180: single-cell at each corner", (assert: Assert) => {
 	// (1,1) -> col = 4-1-1+2=4, row = 3-1-1+2=3
 	let r = TablarGridHelper.rotateCoordinates(1, 1, 1, 1, 4, 3, 180);
 	assert.deepEqual(r, { column: 4, row: 3, columnSpan: 1, rowSpan: 1 }, "TL -> BR");
@@ -312,7 +312,7 @@ QUnit.test("rotation 180: single-cell at each corner", function (assert: Assert)
 	assert.deepEqual(r, { column: 1, row: 1, columnSpan: 1, rowSpan: 1 }, "BR -> TL");
 });
 
-QUnit.test("rotation 270: single-cell at each corner", function (assert: Assert) {
+QUnit.test("rotation 270: single-cell at each corner", (assert: Assert) => {
 	// (1,1) -> col=row=1, row = maxCols - col - colSpan + 2 = 4-1-1+2=4
 	let r = TablarGridHelper.rotateCoordinates(1, 1, 1, 1, 4, 3, 270);
 	assert.deepEqual(r, { column: 1, row: 4, columnSpan: 1, rowSpan: 1 }, "TL -> rotated");
@@ -330,7 +330,7 @@ QUnit.test("rotation 270: single-cell at each corner", function (assert: Assert)
 	assert.deepEqual(r, { column: 3, row: 1, columnSpan: 1, rowSpan: 1 }, "BR -> rotated");
 });
 
-QUnit.test("rotation 90: multi-span item 2x1 at (1,1)", function (assert: Assert) {
+QUnit.test("rotation 90: multi-span item 2x1 at (1,1)", (assert: Assert) => {
 	// colSpan=2, rowSpan=1 -> rotated: colSpan=1, rowSpan=2
 	// col = 3-1-1+2=3, row=1
 	const r = TablarGridHelper.rotateCoordinates(1, 1, 2, 1, 4, 3, 90);
@@ -340,7 +340,7 @@ QUnit.test("rotation 90: multi-span item 2x1 at (1,1)", function (assert: Assert
 	assert.strictEqual(r.rowSpan, 2, "Span swapped to 2");
 });
 
-QUnit.test("rotation 90: multi-span item 1x2 at (2,1)", function (assert: Assert) {
+QUnit.test("rotation 90: multi-span item 1x2 at (2,1)", (assert: Assert) => {
 	// colSpan=1, rowSpan=2 -> rotated: colSpan=2, rowSpan=1
 	// col = 3-1-2+2=2, row=2
 	const r = TablarGridHelper.rotateCoordinates(2, 1, 1, 2, 4, 3, 90);
@@ -350,7 +350,7 @@ QUnit.test("rotation 90: multi-span item 1x2 at (2,1)", function (assert: Assert
 	assert.strictEqual(r.rowSpan, 1, "Span swapped");
 });
 
-QUnit.test("rotation 90: multi-span item 2x2 at (1,1)", function (assert: Assert) {
+QUnit.test("rotation 90: multi-span item 2x2 at (1,1)", (assert: Assert) => {
 	// colSpan=2, rowSpan=2 -> rotated: colSpan=2, rowSpan=2
 	// col = 3-1-2+2=2, row=1
 	const r = TablarGridHelper.rotateCoordinates(1, 1, 2, 2, 4, 3, 90);
@@ -360,7 +360,7 @@ QUnit.test("rotation 90: multi-span item 2x2 at (1,1)", function (assert: Assert
 	assert.strictEqual(r.rowSpan, 2, "Symmetric span unchanged");
 });
 
-QUnit.test("rotation 90: multi-span item 3x1 at (1,2)", function (assert: Assert) {
+QUnit.test("rotation 90: multi-span item 3x1 at (1,2)", (assert: Assert) => {
 	// colSpan=3, rowSpan=1 -> rotated: colSpan=1, rowSpan=3
 	// col = 3-2-1+2=2, row=1
 	const r = TablarGridHelper.rotateCoordinates(1, 2, 3, 1, 4, 3, 90);
@@ -370,7 +370,7 @@ QUnit.test("rotation 90: multi-span item 3x1 at (1,2)", function (assert: Assert
 	assert.strictEqual(r.rowSpan, 3, "Span swapped");
 });
 
-QUnit.test("rotation 180: multi-span item 2x1 at (1,1)", function (assert: Assert) {
+QUnit.test("rotation 180: multi-span item 2x1 at (1,1)", (assert: Assert) => {
 	// col = 4-1-2+2=3, row = 3-1-1+2=3
 	const r = TablarGridHelper.rotateCoordinates(1, 1, 2, 1, 4, 3, 180);
 	assert.strictEqual(r.column, 3, "Mirrored column");
@@ -379,7 +379,7 @@ QUnit.test("rotation 180: multi-span item 2x1 at (1,1)", function (assert: Asser
 	assert.strictEqual(r.rowSpan, 1, "Spans preserved");
 });
 
-QUnit.test("rotation 270: multi-span item 2x1 at (1,1)", function (assert: Assert) {
+QUnit.test("rotation 270: multi-span item 2x1 at (1,1)", (assert: Assert) => {
 	// colSpan=2, rowSpan=1 -> rotated: colSpan=1, rowSpan=2
 	// col = row = 1, row = maxCols - col - colSpan + 2 = 4-1-2+2=3
 	const r = TablarGridHelper.rotateCoordinates(1, 1, 2, 1, 4, 3, 270);
@@ -389,7 +389,7 @@ QUnit.test("rotation 270: multi-span item 2x1 at (1,1)", function (assert: Asser
 	assert.strictEqual(r.rowSpan, 2, "Span swapped");
 });
 
-QUnit.test("round-trip: rotate 90 then 270 returns original", function (assert: Assert) {
+QUnit.test("round-trip: rotate 90 then 270 returns original", (assert: Assert) => {
 	const original = { column: 2, row: 1, columnSpan: 2, rowSpan: 1 };
 	const maxCols = 4;
 	const maxRows = 3;
@@ -422,7 +422,7 @@ QUnit.test("round-trip: rotate 90 then 270 returns original", function (assert: 
 	assert.strictEqual(restored.rowSpan, original.rowSpan, "RowSpan restored");
 });
 
-QUnit.test("round-trip: rotate 180 then 180 returns original", function (assert: Assert) {
+QUnit.test("round-trip: rotate 180 then 180 returns original", (assert: Assert) => {
 	const original = { column: 3, row: 2, columnSpan: 1, rowSpan: 2 };
 	const maxCols = 4;
 	const maxRows = 3;
@@ -451,7 +451,7 @@ QUnit.test("round-trip: rotate 180 then 180 returns original", function (assert:
 	assert.strictEqual(restored.rowSpan, original.rowSpan, "RowSpan restored");
 });
 
-QUnit.test("item spanning to boundary edge: (3,1) 2x1 on 4x3", function (assert: Assert) {
+QUnit.test("item spanning to boundary edge: (3,1) 2x1 on 4x3", (assert: Assert) => {
 	// Right edge span
 	const r = TablarGridHelper.rotateCoordinates(3, 1, 2, 1, 4, 3, 90);
 	// col = 3-1-1+2=3, row=3, colSpan=1, rowSpan=2
@@ -466,7 +466,7 @@ QUnit.test("item spanning to boundary edge: (3,1) 2x1 on 4x3", function (assert:
 // ============================================================
 QUnit.module("TablarGridHelper - checkCollision (comprehensive)");
 
-QUnit.test("empty grid: any valid 1x1 position fits", function (assert: Assert) {
+QUnit.test("empty grid: any valid 1x1 position fits", (assert: Assert) => {
 	for (let col = 1; col <= 4; col++) {
 		for (let row = 1; row <= 3; row++) {
 			const r = TablarGridHelper.checkCollision(col, row, 1, 1, 4, 3, []);
@@ -475,14 +475,14 @@ QUnit.test("empty grid: any valid 1x1 position fits", function (assert: Assert) 
 	}
 });
 
-QUnit.test("single item: overlap detected", function (assert: Assert) {
+QUnit.test("single item: overlap detected", (assert: Assert) => {
 	const items = [{ key: "a", column: 2, row: 2, columnSpan: 1, rowSpan: 1 }];
 	const r = TablarGridHelper.checkCollision(2, 2, 1, 1, 4, 3, items);
 	assert.notOk(r.fits, "Same position collides");
 	assert.strictEqual(r.occupyingItems.length, 1, "One occupying item");
 });
 
-QUnit.test("single item: adjacent cells do not collide", function (assert: Assert) {
+QUnit.test("single item: adjacent cells do not collide", (assert: Assert) => {
 	const items = [{ key: "a", column: 2, row: 2, columnSpan: 1, rowSpan: 1 }];
 	// Left
 	assert.ok(TablarGridHelper.checkCollision(1, 2, 1, 1, 4, 3, items).fits, "Left");
@@ -494,7 +494,7 @@ QUnit.test("single item: adjacent cells do not collide", function (assert: Asser
 	assert.ok(TablarGridHelper.checkCollision(2, 3, 1, 1, 4, 3, items).fits, "Below");
 });
 
-QUnit.test("single item: diagonal does not collide", function (assert: Assert) {
+QUnit.test("single item: diagonal does not collide", (assert: Assert) => {
 	const items = [{ key: "a", column: 2, row: 2, columnSpan: 1, rowSpan: 1 }];
 	assert.ok(TablarGridHelper.checkCollision(1, 1, 1, 1, 4, 3, items).fits, "Top-left diagonal");
 	assert.ok(TablarGridHelper.checkCollision(3, 1, 1, 1, 4, 3, items).fits, "Top-right diagonal");
@@ -508,7 +508,7 @@ QUnit.test("single item: diagonal does not collide", function (assert: Assert) {
 	);
 });
 
-QUnit.test("2x2 spanning item blocks 4 positions", function (assert: Assert) {
+QUnit.test("2x2 spanning item blocks 4 positions", (assert: Assert) => {
 	const items = [{ key: "big", column: 2, row: 1, columnSpan: 2, rowSpan: 2 }];
 	// All 4 cells (2,1), (3,1), (2,2), (3,2) should collide
 	assert.notOk(TablarGridHelper.checkCollision(2, 1, 1, 1, 4, 3, items).fits, "(2,1) blocked");
@@ -521,7 +521,7 @@ QUnit.test("2x2 spanning item blocks 4 positions", function (assert: Assert) {
 	assert.ok(TablarGridHelper.checkCollision(1, 2, 1, 1, 4, 3, items).fits, "(1,2) free");
 });
 
-QUnit.test("complex layout with no gaps: everything collides", function (assert: Assert) {
+QUnit.test("complex layout with no gaps: everything collides", (assert: Assert) => {
 	// Fill a 2x2 grid completely
 	const items = [
 		{ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
@@ -537,32 +537,32 @@ QUnit.test("complex layout with no gaps: everything collides", function (assert:
 	}
 });
 
-QUnit.test("boundary violation: column 0", function (assert: Assert) {
+QUnit.test("boundary violation: column 0", (assert: Assert) => {
 	const r = TablarGridHelper.checkCollision(0, 1, 1, 1, 4, 3, []);
 	assert.notOk(r.fits, "Column 0 out of bounds");
 });
 
-QUnit.test("boundary violation: row 0", function (assert: Assert) {
+QUnit.test("boundary violation: row 0", (assert: Assert) => {
 	const r = TablarGridHelper.checkCollision(1, 0, 1, 1, 4, 3, []);
 	assert.notOk(r.fits, "Row 0 out of bounds");
 });
 
-QUnit.test("boundary violation: negative values", function (assert: Assert) {
+QUnit.test("boundary violation: negative values", (assert: Assert) => {
 	const r = TablarGridHelper.checkCollision(-1, -1, 1, 1, 4, 3, []);
 	assert.notOk(r.fits, "Negative coords out of bounds");
 });
 
-QUnit.test("boundary violation: column span exceeds grid", function (assert: Assert) {
+QUnit.test("boundary violation: column span exceeds grid", (assert: Assert) => {
 	const r = TablarGridHelper.checkCollision(3, 1, 3, 1, 4, 3, []);
 	assert.notOk(r.fits, "Span exceeds column boundary");
 });
 
-QUnit.test("boundary violation: row span exceeds grid", function (assert: Assert) {
+QUnit.test("boundary violation: row span exceeds grid", (assert: Assert) => {
 	const r = TablarGridHelper.checkCollision(1, 2, 1, 3, 4, 3, []);
 	assert.notOk(r.fits, "Span exceeds row boundary");
 });
 
-QUnit.test("exclude key: self-exclusion works for exact overlap", function (assert: Assert) {
+QUnit.test("exclude key: self-exclusion works for exact overlap", (assert: Assert) => {
 	const items = [
 		{ key: "self", column: 2, row: 2, columnSpan: 1, rowSpan: 1 },
 		{ key: "other", column: 3, row: 2, columnSpan: 1, rowSpan: 1 },
@@ -580,7 +580,7 @@ QUnit.test("exclude key: self-exclusion works for exact overlap", function (asse
 	assert.notOk(r3.fits, "Still collides with other items");
 });
 
-QUnit.test("multiple collisions returned in occupyingItems", function (assert: Assert) {
+QUnit.test("multiple collisions returned in occupyingItems", (assert: Assert) => {
 	const items = [
 		{ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
 		{ key: "b", column: 2, row: 1, columnSpan: 1, rowSpan: 1 },
@@ -598,33 +598,33 @@ QUnit.test("multiple collisions returned in occupyingItems", function (assert: A
 // ============================================================
 QUnit.module("TablarGridHelper - calculateDragOffset (comprehensive)");
 
-QUnit.test("grab at origin of item (offset 0,0)", function (assert: Assert) {
+QUnit.test("grab at origin of item (offset 0,0)", (assert: Assert) => {
 	const r = TablarGridHelper.calculateDragOffset(3, 2, 3, 2);
 	assert.strictEqual(r.offsetColumn, 0, "Zero column offset");
 	assert.strictEqual(r.offsetRow, 0, "Zero row offset");
 });
 
-QUnit.test("grab at offset within multi-span item", function (assert: Assert) {
+QUnit.test("grab at offset within multi-span item", (assert: Assert) => {
 	// Item at (2,1), user grabs cell (3,2) -- offset is (2-3, 1-2) = (-1, -1)
 	const r = TablarGridHelper.calculateDragOffset(2, 1, 3, 2);
 	assert.strictEqual(r.offsetColumn, -1, "Column offset");
 	assert.strictEqual(r.offsetRow, -1, "Row offset");
 });
 
-QUnit.test("positive offset when grab is before item origin", function (assert: Assert) {
+QUnit.test("positive offset when grab is before item origin", (assert: Assert) => {
 	// Item at col 3, grab at col 1 -- offset = 3-1 = 2
 	const r = TablarGridHelper.calculateDragOffset(3, 3, 1, 1);
 	assert.strictEqual(r.offsetColumn, 2, "Positive column offset");
 	assert.strictEqual(r.offsetRow, 2, "Positive row offset");
 });
 
-QUnit.test("large offset for items far from grab point", function (assert: Assert) {
+QUnit.test("large offset for items far from grab point", (assert: Assert) => {
 	const r = TablarGridHelper.calculateDragOffset(10, 10, 1, 1);
 	assert.strictEqual(r.offsetColumn, 9, "Large column offset");
 	assert.strictEqual(r.offsetRow, 9, "Large row offset");
 });
 
-QUnit.test("mixed positive/negative offsets", function (assert: Assert) {
+QUnit.test("mixed positive/negative offsets", (assert: Assert) => {
 	// Item at (5,2), grab at (3,4)
 	const r = TablarGridHelper.calculateDragOffset(5, 2, 3, 4);
 	assert.strictEqual(r.offsetColumn, 2, "Positive column offset");
@@ -646,30 +646,30 @@ const findItemsR0 = [
 	{ key: "c", column: 1, row: 2, columnSpan: 1, rowSpan: 2 },
 ];
 
-QUnit.test("returns correct item at single cell", function (assert: Assert) {
+QUnit.test("returns correct item at single cell", (assert: Assert) => {
 	const result = TablarGridHelper.findItemAtPhysicalCell(1, 1, findItemsR0, 4, 4, 0);
 	assert.ok(result, "Item found");
 	assert.strictEqual(result?.key, "a", "Correct item key");
 });
 
-QUnit.test("returns undefined for empty cell", function (assert: Assert) {
+QUnit.test("returns undefined for empty cell", (assert: Assert) => {
 	const result = TablarGridHelper.findItemAtPhysicalCell(4, 4, findItemsR0, 4, 4, 0);
 	assert.strictEqual(result, undefined, "No item at empty cell");
 });
 
-QUnit.test("returns spanning item at its origin", function (assert: Assert) {
+QUnit.test("returns spanning item at its origin", (assert: Assert) => {
 	const result = TablarGridHelper.findItemAtPhysicalCell(2, 1, findItemsR0, 4, 4, 0);
 	assert.strictEqual(result?.key, "b", "Finds 'b' at its origin");
 });
 
-QUnit.test("returns spanning item at every cell within its column span", function (assert: Assert) {
+QUnit.test("returns spanning item at every cell within its column span", (assert: Assert) => {
 	const r1 = TablarGridHelper.findItemAtPhysicalCell(2, 1, findItemsR0, 4, 4, 0);
 	const r2 = TablarGridHelper.findItemAtPhysicalCell(3, 1, findItemsR0, 4, 4, 0);
 	assert.strictEqual(r1?.key, "b", "Finds 'b' at (2,1)");
 	assert.strictEqual(r2?.key, "b", "Finds 'b' at (3,1)");
 });
 
-QUnit.test("returns spanning item at every cell within its row span", function (assert: Assert) {
+QUnit.test("returns spanning item at every cell within its row span", (assert: Assert) => {
 	const r1 = TablarGridHelper.findItemAtPhysicalCell(1, 2, findItemsR0, 4, 4, 0);
 	const r2 = TablarGridHelper.findItemAtPhysicalCell(1, 3, findItemsR0, 4, 4, 0);
 	assert.strictEqual(r1?.key, "c", "Finds 'c' at (1,2)");
@@ -687,17 +687,17 @@ QUnit.module("TablarGridHelper - findItemAtPhysicalCell with rotation 90");
 // Physical footprint: cells (4,1) and (4,2).
 const findItemsR90 = [{ key: "a", column: 1, row: 1, columnSpan: 2, rowSpan: 1 }];
 
-QUnit.test("finds item at its rotated origin", function (assert: Assert) {
+QUnit.test("finds item at its rotated origin", (assert: Assert) => {
 	const result = TablarGridHelper.findItemAtPhysicalCell(4, 1, findItemsR90, 4, 4, 90);
 	assert.strictEqual(result?.key, "a", "Item found at rotated origin");
 });
 
-QUnit.test("finds item at other cells within rotated span", function (assert: Assert) {
+QUnit.test("finds item at other cells within rotated span", (assert: Assert) => {
 	const result = TablarGridHelper.findItemAtPhysicalCell(4, 2, findItemsR90, 4, 4, 90);
 	assert.strictEqual(result?.key, "a", "Item found in rotated footprint");
 });
 
-QUnit.test("returns undefined outside the rotated footprint", function (assert: Assert) {
+QUnit.test("returns undefined outside the rotated footprint", (assert: Assert) => {
 	const result = TablarGridHelper.findItemAtPhysicalCell(1, 1, findItemsR90, 4, 4, 90);
 	assert.strictEqual(result, undefined, "Original logical position is empty");
 });
@@ -709,7 +709,7 @@ QUnit.module("TablarGridHelper - findItemAtPhysicalCell with rotation 180 and 27
 
 const findItemsR180 = [{ key: "a", column: 1, row: 1, columnSpan: 2, rowSpan: 1 }];
 
-QUnit.test("rotation 180: finds item at mirrored footprint", function (assert: Assert) {
+QUnit.test("rotation 180: finds item at mirrored footprint", (assert: Assert) => {
 	// rotateCoordinates at 180: column = 4-1-2+2 = 3, row = 4-1-1+2 = 4
 	// Physical footprint: (3,4) and (4,4)
 	const r1 = TablarGridHelper.findItemAtPhysicalCell(3, 4, findItemsR180, 4, 4, 180);
@@ -718,12 +718,12 @@ QUnit.test("rotation 180: finds item at mirrored footprint", function (assert: A
 	assert.strictEqual(r2?.key, "a", "Found at (4,4)");
 });
 
-QUnit.test("rotation 180: returns undefined outside footprint", function (assert: Assert) {
+QUnit.test("rotation 180: returns undefined outside footprint", (assert: Assert) => {
 	const result = TablarGridHelper.findItemAtPhysicalCell(1, 1, findItemsR180, 4, 4, 180);
 	assert.strictEqual(result, undefined, "Empty at original corner");
 });
 
-QUnit.test("rotation 270: finds item at rotated footprint", function (assert: Assert) {
+QUnit.test("rotation 270: finds item at rotated footprint", (assert: Assert) => {
 	// rotateCoordinates at 270: column = row = 1, row = 4-1-2+2 = 3
 	// columnSpan = rowSpan = 1, rowSpan = columnSpan = 2
 	// Physical footprint: (1,3) and (1,4)
@@ -733,7 +733,7 @@ QUnit.test("rotation 270: finds item at rotated footprint", function (assert: As
 	assert.strictEqual(r2?.key, "a", "Found at (1,4)");
 });
 
-QUnit.test("rotation 270: returns undefined outside footprint", function (assert: Assert) {
+QUnit.test("rotation 270: returns undefined outside footprint", (assert: Assert) => {
 	const result = TablarGridHelper.findItemAtPhysicalCell(2, 2, findItemsR180, 4, 4, 270);
 	assert.strictEqual(result, undefined, "Empty outside rotated span");
 });
@@ -773,7 +773,7 @@ const roundtrip = (physicalCol: number, physicalRow: number, rotation: number) =
 	return rotated;
 };
 
-QUnit.test("rotation 0 roundtrip for all cells", function (assert: Assert) {
+QUnit.test("rotation 0 roundtrip for all cells", (assert: Assert) => {
 	for (let c = 1; c <= roundtripMaxColumns; c++) {
 		for (let r = 1; r <= roundtripMaxRows; r++) {
 			const back = roundtrip(c, r, 0);
@@ -783,7 +783,7 @@ QUnit.test("rotation 0 roundtrip for all cells", function (assert: Assert) {
 	}
 });
 
-QUnit.test("rotation 90 roundtrip for all cells", function (assert: Assert) {
+QUnit.test("rotation 90 roundtrip for all cells", (assert: Assert) => {
 	for (let c = 1; c <= roundtripMaxColumns; c++) {
 		for (let r = 1; r <= roundtripMaxRows; r++) {
 			const back = roundtrip(c, r, 90);
@@ -793,7 +793,7 @@ QUnit.test("rotation 90 roundtrip for all cells", function (assert: Assert) {
 	}
 });
 
-QUnit.test("rotation 180 roundtrip for all cells", function (assert: Assert) {
+QUnit.test("rotation 180 roundtrip for all cells", (assert: Assert) => {
 	for (let c = 1; c <= roundtripMaxColumns; c++) {
 		for (let r = 1; r <= roundtripMaxRows; r++) {
 			const back = roundtrip(c, r, 180);
@@ -803,7 +803,7 @@ QUnit.test("rotation 180 roundtrip for all cells", function (assert: Assert) {
 	}
 });
 
-QUnit.test("rotation 270 roundtrip for all cells", function (assert: Assert) {
+QUnit.test("rotation 270 roundtrip for all cells", (assert: Assert) => {
 	for (let c = 1; c <= roundtripMaxColumns; c++) {
 		for (let r = 1; r <= roundtripMaxRows; r++) {
 			const back = roundtrip(c, r, 270);
@@ -818,35 +818,35 @@ QUnit.test("rotation 270 roundtrip for all cells", function (assert: Assert) {
 // ============================================================
 QUnit.module("TablarGridHelper - mapPhysicalToLogical edge cases");
 
-QUnit.test("corners of the grid at rotation 0", function (assert: Assert) {
+QUnit.test("corners of the grid at rotation 0", (assert: Assert) => {
 	const tl = TablarGridHelper.mapPhysicalToLogical(1, 1, 4, 3, 0);
 	assert.deepEqual(tl, { column: 1, row: 1 }, "Top-left");
 	const br = TablarGridHelper.mapPhysicalToLogical(4, 3, 4, 3, 0);
 	assert.deepEqual(br, { column: 4, row: 3 }, "Bottom-right");
 });
 
-QUnit.test("corners of the grid at rotation 180", function (assert: Assert) {
+QUnit.test("corners of the grid at rotation 180", (assert: Assert) => {
 	const tl = TablarGridHelper.mapPhysicalToLogical(1, 1, 4, 3, 180);
 	assert.deepEqual(tl, { column: 4, row: 3 }, "Top-left mirrored");
 	const br = TablarGridHelper.mapPhysicalToLogical(4, 3, 4, 3, 180);
 	assert.deepEqual(br, { column: 1, row: 1 }, "Bottom-right mirrored");
 });
 
-QUnit.test("corners of the grid at rotation 90", function (assert: Assert) {
+QUnit.test("corners of the grid at rotation 90", (assert: Assert) => {
 	// At 90, physical (1,1) -> logical column = physicalRow = 1,
 	// row = maxRows - physicalCol + 1 = 3.
 	const tl = TablarGridHelper.mapPhysicalToLogical(1, 1, 4, 3, 90);
 	assert.deepEqual(tl, { column: 1, row: 3 }, "Top-left at 90");
 });
 
-QUnit.test("corners of the grid at rotation 270", function (assert: Assert) {
+QUnit.test("corners of the grid at rotation 270", (assert: Assert) => {
 	// At 270, physical (1,1) -> logical column = maxColumns - physicalRow + 1 = 4,
 	// row = physicalCol = 1.
 	const tl = TablarGridHelper.mapPhysicalToLogical(1, 1, 4, 3, 270);
 	assert.deepEqual(tl, { column: 4, row: 1 }, "Top-left at 270");
 });
 
-QUnit.test("1x1 grid: all rotations map (1,1) to (1,1)", function (assert: Assert) {
+QUnit.test("1x1 grid: all rotations map (1,1) to (1,1)", (assert: Assert) => {
 	for (const rotation of [0, 90, 180, 270]) {
 		const result = TablarGridHelper.mapPhysicalToLogical(1, 1, 1, 1, rotation);
 		assert.deepEqual(result, { column: 1, row: 1 }, `1x1 grid at rotation ${rotation}`);

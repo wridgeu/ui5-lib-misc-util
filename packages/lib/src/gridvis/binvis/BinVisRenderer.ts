@@ -12,7 +12,7 @@ import { getSegmentDomOrder } from "./types";
  * @since 0.1.0
  */
 const BinVisRenderer = {
-	apiVersion: 4 as const,
+	apiVersion: 4,
 
 	render(rm: RenderManager, control: BinVis): void {
 		const segments = control.getSegments();

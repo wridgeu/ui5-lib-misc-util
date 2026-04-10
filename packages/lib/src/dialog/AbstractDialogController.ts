@@ -9,11 +9,17 @@ import type Context from "sap/ui/model/Context";
 import type ResourceModel from "sap/ui/model/resource/ResourceModel";
 
 /**
- * Abstract base class for dialog controllers.
- * Provides lifecycle hooks, event firing helpers, and fragment ID-scoped control lookup.
+ * Abstract base class for dialog fragment controllers.
  *
- * This is an alternative to DialogControllerExtension for consumers who prefer
- * inheritance over composition. The two approaches are independent.
+ * Fragments loaded by `DialogManager` / `DialogProvider` that need their own
+ * controller must extend this class. It enforces the lifecycle contract the
+ * manager invokes (`onInit`, `onData`, `onBeforeRendering`, `onAfterRendering`,
+ * `onExit`), provides fragment-scoped control lookup, and exposes a small set
+ * of protected helpers for firing the standard dialog events (`CREATE`,
+ * `SAVE`, `CANCEL`, `DELETE`, `EDIT`) with consistent payloads.
+ *
+ * Fragments that are opened against the root view's controller (no dedicated
+ * `controllerName`) do not use this class.
  *
  * @namespace ui5.misc.util.dialog
  * @since 0.1.0

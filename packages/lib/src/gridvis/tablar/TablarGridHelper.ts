@@ -30,6 +30,13 @@ export function calculatePosition(
 	const physicalCols = isRotated ? rows : columns;
 	const physicalRows = isRotated ? columns : rows;
 
+	// A 0-track dimension would divide-by-zero below and propagate NaN/Infinity
+	// into pointer and drop logic. Fall back to the (1, 1) cell so callers get
+	// a stable, in-range result for a degenerate grid.
+	if (physicalCols === 0 || physicalRows === 0) {
+		return { column: 1, row: 1 };
+	}
+
 	const cellWidth = containerWidth / physicalCols;
 	const cellHeight = containerHeight / physicalRows;
 

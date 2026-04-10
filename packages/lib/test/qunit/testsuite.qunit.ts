@@ -29,9 +29,6 @@ export default {
 		"dialog/AbstractDialogController": {
 			title: "QUnit Tests for ui5.misc.util.dialog.AbstractDialogController",
 		},
-		"dialog/DialogControllerExtension": {
-			title: "QUnit Tests for ui5.misc.util.dialog.DialogControllerExtension",
-		},
 		"dialog/DialogManager": {
 			title: "QUnit Tests for ui5.misc.util.dialog.DialogManager",
 		},

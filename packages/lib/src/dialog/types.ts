@@ -20,7 +20,7 @@ export interface TDialogConfiguration {
 	/**
 	 * Specialist escape hatch: UI5 libraries to fully load (via `Lib.load()`)
 	 * **before** `Fragment.load()` is called. In most cases you do NOT need
-	 * this — declaring libraries as `{ "lazy": true }` in the component's
+	 * this. Declaring libraries as `{ "lazy": true }` in the component's
 	 * `manifest.json` is sufficient, because UI5's XML fragment parser
 	 * auto-resolves missing libraries on demand.
 	 *
@@ -65,7 +65,7 @@ export interface DialogOpenProperties {
 }
 
 /**
- * Public contract for a dialog provider — the object returned by
+ * Public contract for a dialog provider: the object returned by
  * `DialogManager.open()`. Consumers should type their variables and
  * dependencies against this interface rather than the concrete
  * `DialogProvider` class.
@@ -75,7 +75,7 @@ export interface IDialogProvider {
 	getId(): string;
 
 	/**
-	 * Opens the overlay control. Safe to call multiple times — a call while
+	 * Opens the overlay control. Safe to call multiple times. A call while
 	 * the provider is still opening is a no-op; subsequent calls in reuse
 	 * mode re-open the cached dialog with the latest data.
 	 */

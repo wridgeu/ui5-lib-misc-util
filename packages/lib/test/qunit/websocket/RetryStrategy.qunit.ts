@@ -7,7 +7,7 @@ import type Event from "sap/ui/base/Event";
 // ============================================================
 QUnit.module("RetryStrategy - module loading");
 
-QUnit.test("RetryStrategy module is loadable", function (assert: Assert) {
+QUnit.test("RetryStrategy module is loadable", (assert: Assert) => {
 	assert.ok(RetryStrategy, "RetryStrategy class is defined");
 });
 
@@ -17,15 +17,15 @@ QUnit.test("RetryStrategy module is loadable", function (assert: Assert) {
 let scheduleStrategy: InstanceType<typeof RetryStrategy>;
 
 QUnit.module("RetryStrategy - schedule()", {
-	beforeEach: function () {
+	beforeEach: () => {
 		scheduleStrategy = new RetryStrategy({ maxAttempts: 3, initialDelay: 10, maxJitter: 0 });
 	},
-	afterEach: function () {
+	afterEach: () => {
 		scheduleStrategy.destroy();
 	},
 });
 
-QUnit.test("schedule() increments attempt count", function (assert: Assert) {
+QUnit.test("schedule() increments attempt count", (assert: Assert) => {
 	assert.strictEqual(scheduleStrategy.getAttempts(), 0, "starts at 0");
 	scheduleStrategy.schedule(() => {
 		/* noop */
@@ -37,7 +37,7 @@ QUnit.test("schedule() increments attempt count", function (assert: Assert) {
 	assert.strictEqual(scheduleStrategy.getAttempts(), 2, "incremented to 2 after second schedule");
 });
 
-QUnit.test("schedule() returns true while under maxAttempts", function (assert: Assert) {
+QUnit.test("schedule() returns true while under maxAttempts", (assert: Assert) => {
 	const result1 = scheduleStrategy.schedule(() => {
 		/* noop */
 	});
@@ -52,7 +52,7 @@ QUnit.test("schedule() returns true while under maxAttempts", function (assert: 
 	assert.strictEqual(result3, true, "third call returns true");
 });
 
-QUnit.test("schedule() returns false after maxAttempts", function (assert: Assert) {
+QUnit.test("schedule() returns false after maxAttempts", (assert: Assert) => {
 	scheduleStrategy.schedule(() => {
 		/* noop */
 	});
@@ -68,21 +68,18 @@ QUnit.test("schedule() returns false after maxAttempts", function (assert: Asser
 	assert.strictEqual(result, false, "fourth call returns false (maxAttempts=3 reached)");
 });
 
-QUnit.test(
-	"schedule() fires 'scheduled' event with attempt and delay params",
-	function (assert: Assert) {
-		const done = assert.async();
-		scheduleStrategy.attachEvent("scheduled", (event: Event) => {
-			const params = event.getParameters() as { attempt: number; delay: number };
-			assert.strictEqual(params.attempt, 1, "attempt param is 1");
-			assert.ok(typeof params.delay === "number", "delay param is a number");
-			done();
-		});
-		scheduleStrategy.schedule(() => {
-			/* noop */
-		});
-	},
-);
+QUnit.test("schedule() fires 'scheduled' event with attempt and delay params", (assert: Assert) => {
+	const done = assert.async();
+	scheduleStrategy.attachEvent("scheduled", (event: Event) => {
+		const params = event.getParameters() as { attempt: number; delay: number };
+		assert.strictEqual(params.attempt, 1, "attempt param is 1");
+		assert.ok(typeof params.delay === "number", "delay param is a number");
+		done();
+	});
+	scheduleStrategy.schedule(() => {
+		/* noop */
+	});
+});
 
 // ============================================================
 // Module: RetryStrategy - reset()
@@ -90,15 +87,15 @@ QUnit.test(
 let resetStrategy: InstanceType<typeof RetryStrategy>;
 
 QUnit.module("RetryStrategy - reset()", {
-	beforeEach: function () {
+	beforeEach: () => {
 		resetStrategy = new RetryStrategy({ maxAttempts: 5, initialDelay: 10, maxJitter: 0 });
 	},
-	afterEach: function () {
+	afterEach: () => {
 		resetStrategy.destroy();
 	},
 });
 
-QUnit.test("reset() clears attempt count", function (assert: Assert) {
+QUnit.test("reset() clears attempt count", (assert: Assert) => {
 	resetStrategy.schedule(() => {
 		/* noop */
 	});
@@ -110,7 +107,7 @@ QUnit.test("reset() clears attempt count", function (assert: Assert) {
 	assert.strictEqual(resetStrategy.getAttempts(), 0, "reset to 0 after reset()");
 });
 
-QUnit.test("reset() fires 'reset' event", function (assert: Assert) {
+QUnit.test("reset() fires 'reset' event", (assert: Assert) => {
 	const done = assert.async();
 	resetStrategy.attachEvent("reset", () => {
 		assert.ok(true, "'reset' event was fired");
@@ -125,15 +122,15 @@ QUnit.test("reset() fires 'reset' event", function (assert: Assert) {
 let cancelStrategy: InstanceType<typeof RetryStrategy>;
 
 QUnit.module("RetryStrategy - cancel()", {
-	beforeEach: function () {
+	beforeEach: () => {
 		cancelStrategy = new RetryStrategy({ maxAttempts: 5, initialDelay: 10, maxJitter: 0 });
 	},
-	afterEach: function () {
+	afterEach: () => {
 		cancelStrategy.destroy();
 	},
 });
 
-QUnit.test("cancel() does not reset attempt count", function (assert: Assert) {
+QUnit.test("cancel() does not reset attempt count", (assert: Assert) => {
 	cancelStrategy.schedule(() => {
 		/* noop */
 	});
@@ -151,21 +148,21 @@ QUnit.test("cancel() does not reset attempt count", function (assert: Assert) {
 let maxAttemptsStrategy: InstanceType<typeof RetryStrategy>;
 
 QUnit.module("RetryStrategy - maxAttemptsReached event", {
-	beforeEach: function () {
+	beforeEach: () => {
 		maxAttemptsStrategy = new RetryStrategy({
 			maxAttempts: 3,
 			initialDelay: 10,
 			maxJitter: 0,
 		});
 	},
-	afterEach: function () {
+	afterEach: () => {
 		maxAttemptsStrategy.destroy();
 	},
 });
 
 QUnit.test(
 	"regression: 'maxAttemptsReached' fires with correct attempts count",
-	function (assert: Assert) {
+	(assert: Assert) => {
 		const done = assert.async();
 		// Burn through the first 3 successful schedules.
 		maxAttemptsStrategy.schedule(() => {
@@ -201,53 +198,47 @@ QUnit.test(
 	},
 );
 
-QUnit.test(
-	"after maxAttemptsReached, attempts counter is reset internally",
-	function (assert: Assert) {
-		maxAttemptsStrategy.schedule(() => {
-			/* noop */
-		});
-		maxAttemptsStrategy.schedule(() => {
-			/* noop */
-		});
-		maxAttemptsStrategy.schedule(() => {
-			/* noop */
-		});
-		maxAttemptsStrategy.schedule(() => {
-			/* noop */
-		});
-		assert.strictEqual(
-			maxAttemptsStrategy.getAttempts(),
-			0,
-			"_reset() has cleared the attempts counter",
-		);
-	},
-);
+QUnit.test("after maxAttemptsReached, attempts counter is reset internally", (assert: Assert) => {
+	maxAttemptsStrategy.schedule(() => {
+		/* noop */
+	});
+	maxAttemptsStrategy.schedule(() => {
+		/* noop */
+	});
+	maxAttemptsStrategy.schedule(() => {
+		/* noop */
+	});
+	maxAttemptsStrategy.schedule(() => {
+		/* noop */
+	});
+	assert.strictEqual(
+		maxAttemptsStrategy.getAttempts(),
+		0,
+		"_reset() has cleared the attempts counter",
+	);
+});
 
-QUnit.test(
-	"after maxAttemptsReached, scheduling can restart from attempt 1",
-	function (assert: Assert) {
-		// Exhaust.
-		maxAttemptsStrategy.schedule(() => {
-			/* noop */
-		});
-		maxAttemptsStrategy.schedule(() => {
-			/* noop */
-		});
-		maxAttemptsStrategy.schedule(() => {
-			/* noop */
-		});
-		maxAttemptsStrategy.schedule(() => {
-			/* noop */
-		});
-		// New schedule should be a fresh attempt 1.
-		const result = maxAttemptsStrategy.schedule(() => {
-			/* noop */
-		});
-		assert.strictEqual(result, true, "schedule succeeds after internal reset");
-		assert.strictEqual(maxAttemptsStrategy.getAttempts(), 1, "attempts restarts at 1");
-	},
-);
+QUnit.test("after maxAttemptsReached, scheduling can restart from attempt 1", (assert: Assert) => {
+	// Exhaust.
+	maxAttemptsStrategy.schedule(() => {
+		/* noop */
+	});
+	maxAttemptsStrategy.schedule(() => {
+		/* noop */
+	});
+	maxAttemptsStrategy.schedule(() => {
+		/* noop */
+	});
+	maxAttemptsStrategy.schedule(() => {
+		/* noop */
+	});
+	// New schedule should be a fresh attempt 1.
+	const result = maxAttemptsStrategy.schedule(() => {
+		/* noop */
+	});
+	assert.strictEqual(result, true, "schedule succeeds after internal reset");
+	assert.strictEqual(maxAttemptsStrategy.getAttempts(), 1, "attempts restarts at 1");
+});
 
 // ============================================================
 // Module: RetryStrategy - exponential backoff
@@ -255,12 +246,12 @@ QUnit.test(
 let backoffStrategy: InstanceType<typeof RetryStrategy>;
 
 QUnit.module("RetryStrategy - exponential backoff", {
-	afterEach: function () {
+	afterEach: () => {
 		backoffStrategy.destroy();
 	},
 });
 
-QUnit.test("delay grows exponentially when jitter is 0", function (assert: Assert) {
+QUnit.test("delay grows exponentially when jitter is 0", (assert: Assert) => {
 	// Formula (from source):
 	//   delay = currentDelay + jitter
 	//   currentDelay = min(currentDelay * 2, maxDelay)
@@ -288,7 +279,7 @@ QUnit.test("delay grows exponentially when jitter is 0", function (assert: Asser
 	assert.deepEqual(delays, [10, 20, 40, 80, 160], "delays doubled each attempt (no jitter)");
 });
 
-QUnit.test("delay is capped at maxDelay", function (assert: Assert) {
+QUnit.test("delay is capped at maxDelay", (assert: Assert) => {
 	backoffStrategy = new RetryStrategy({
 		maxAttempts: 10,
 		initialDelay: 10,
@@ -312,7 +303,7 @@ QUnit.test("delay is capped at maxDelay", function (assert: Assert) {
 	assert.deepEqual(delays, [10, 20, 40, 50, 50], "delays cap at maxDelay after reaching it");
 });
 
-QUnit.test("delays stay within [base, base+maxJitter] bounds", function (assert: Assert) {
+QUnit.test("delays stay within [base, base+maxJitter] bounds", (assert: Assert) => {
 	backoffStrategy = new RetryStrategy({
 		maxAttempts: 5,
 		initialDelay: 100,

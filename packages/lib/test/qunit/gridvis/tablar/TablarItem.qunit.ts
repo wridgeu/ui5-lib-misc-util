@@ -29,11 +29,11 @@ function createItem(settings?: MockTablarItemSettings) {
 // ============================================================
 QUnit.module("TablarItem");
 
-QUnit.test("should be loadable", function (assert: Assert) {
+QUnit.test("should be loadable", (assert: Assert) => {
 	assert.ok(TablarItem, "Module loaded");
 });
 
-QUnit.test("default property values", function (assert: Assert) {
+QUnit.test("default property values", (assert: Assert) => {
 	const item = new TablarItem();
 	assert.strictEqual(item.getColumn(), 1, "Default column");
 	assert.strictEqual(item.getRow(), 1, "Default row");
@@ -44,7 +44,7 @@ QUnit.test("default property values", function (assert: Assert) {
 	item.destroy();
 });
 
-QUnit.test("toGridItem returns plain object", function (assert: Assert) {
+QUnit.test("toGridItem returns plain object", (assert: Assert) => {
 	const item = createItem({
 		key: "test",
 		column: 2,
@@ -70,7 +70,7 @@ QUnit.test("toGridItem returns plain object", function (assert: Assert) {
 // ============================================================
 QUnit.module("TablarItem - property setters and getters");
 
-QUnit.test("key property: get and set", function (assert: Assert) {
+QUnit.test("key property: get and set", (assert: Assert) => {
 	const item = createItem({ key: "initial" });
 	assert.strictEqual(item.getKey(), "initial", "Initial key");
 	item.setProperty("key", "updated");
@@ -78,7 +78,7 @@ QUnit.test("key property: get and set", function (assert: Assert) {
 	item.destroy();
 });
 
-QUnit.test("column property: get and set", function (assert: Assert) {
+QUnit.test("column property: get and set", (assert: Assert) => {
 	const item = createItem({ column: 3 });
 	assert.strictEqual(item.getColumn(), 3, "Initial column");
 	item.setProperty("column", 5);
@@ -86,7 +86,7 @@ QUnit.test("column property: get and set", function (assert: Assert) {
 	item.destroy();
 });
 
-QUnit.test("row property: get and set", function (assert: Assert) {
+QUnit.test("row property: get and set", (assert: Assert) => {
 	const item = createItem({ row: 2 });
 	assert.strictEqual(item.getRow(), 2, "Initial row");
 	item.setProperty("row", 4);
@@ -94,7 +94,7 @@ QUnit.test("row property: get and set", function (assert: Assert) {
 	item.destroy();
 });
 
-QUnit.test("columnSpan property: get and set", function (assert: Assert) {
+QUnit.test("columnSpan property: get and set", (assert: Assert) => {
 	const item = createItem({ columnSpan: 3 });
 	assert.strictEqual(item.getColumnSpan(), 3, "Initial columnSpan");
 	item.setProperty("columnSpan", 2);
@@ -102,7 +102,7 @@ QUnit.test("columnSpan property: get and set", function (assert: Assert) {
 	item.destroy();
 });
 
-QUnit.test("rowSpan property: get and set", function (assert: Assert) {
+QUnit.test("rowSpan property: get and set", (assert: Assert) => {
 	const item = createItem({ rowSpan: 2 });
 	assert.strictEqual(item.getRowSpan(), 2, "Initial rowSpan");
 	item.setProperty("rowSpan", 4);
@@ -110,7 +110,7 @@ QUnit.test("rowSpan property: get and set", function (assert: Assert) {
 	item.destroy();
 });
 
-QUnit.test("title property: get and set", function (assert: Assert) {
+QUnit.test("title property: get and set", (assert: Assert) => {
 	const item = createItem({ title: "Hello" });
 	assert.strictEqual(item.getTitle(), "Hello", "Initial title");
 	item.setProperty("title", "World");
@@ -118,7 +118,7 @@ QUnit.test("title property: get and set", function (assert: Assert) {
 	item.destroy();
 });
 
-QUnit.test("subtitle property: get and set", function (assert: Assert) {
+QUnit.test("subtitle property: get and set", (assert: Assert) => {
 	const item = createItem({ subtitle: "Sub" });
 	assert.strictEqual(item.getSubtitle(), "Sub", "Initial subtitle");
 	item.setProperty("subtitle", "Updated");
@@ -126,7 +126,7 @@ QUnit.test("subtitle property: get and set", function (assert: Assert) {
 	item.destroy();
 });
 
-QUnit.test("state property: get and set", function (assert: Assert) {
+QUnit.test("state property: get and set", (assert: Assert) => {
 	const item = createItem({ state: "Error" });
 	assert.strictEqual(item.getState(), "Error", "Initial state");
 	item.setProperty("state", "Success");
@@ -134,13 +134,13 @@ QUnit.test("state property: get and set", function (assert: Assert) {
 	item.destroy();
 });
 
-QUnit.test("default key is empty string", function (assert: Assert) {
+QUnit.test("default key is empty string", (assert: Assert) => {
 	const item = new TablarItem();
 	assert.strictEqual(item.getKey(), "", "Default key is empty");
 	item.destroy();
 });
 
-QUnit.test("default subtitle is empty string", function (assert: Assert) {
+QUnit.test("default subtitle is empty string", (assert: Assert) => {
 	const item = new TablarItem();
 	assert.strictEqual(item.getSubtitle(), "", "Default subtitle is empty");
 	item.destroy();
@@ -151,7 +151,7 @@ QUnit.test("default subtitle is empty string", function (assert: Assert) {
 // ============================================================
 QUnit.module("TablarItem - toGridItem with various configurations");
 
-QUnit.test("toGridItem with default values", function (assert: Assert) {
+QUnit.test("toGridItem with default values", (assert: Assert) => {
 	const item = new TablarItem();
 	const gi = item.toGridItem();
 	assert.strictEqual(gi.key, "", "Default key");
@@ -162,7 +162,7 @@ QUnit.test("toGridItem with default values", function (assert: Assert) {
 	item.destroy();
 });
 
-QUnit.test("toGridItem with multi-span item", function (assert: Assert) {
+QUnit.test("toGridItem with multi-span item", (assert: Assert) => {
 	const item = createItem({
 		key: "wide",
 		column: 1,
@@ -177,7 +177,7 @@ QUnit.test("toGridItem with multi-span item", function (assert: Assert) {
 	item.destroy();
 });
 
-QUnit.test("toGridItem after property update reflects new values", function (assert: Assert) {
+QUnit.test("toGridItem after property update reflects new values", (assert: Assert) => {
 	const item = createItem({ key: "a", column: 1, row: 1 });
 	item.setProperty("column", 3);
 	item.setProperty("row", 2);
@@ -187,7 +187,7 @@ QUnit.test("toGridItem after property update reflects new values", function (ass
 	item.destroy();
 });
 
-QUnit.test("toGridItem returns a new object each call", function (assert: Assert) {
+QUnit.test("toGridItem returns a new object each call", (assert: Assert) => {
 	const item = createItem({ key: "test", column: 1, row: 1 });
 	const gi1 = item.toGridItem();
 	const gi2 = item.toGridItem();
@@ -201,13 +201,13 @@ QUnit.test("toGridItem returns a new object each call", function (assert: Assert
 // ============================================================
 QUnit.module("TablarItem - content aggregation");
 
-QUnit.test("getContent returns empty array by default", function (assert: Assert) {
+QUnit.test("getContent returns empty array by default", (assert: Assert) => {
 	const item = new TablarItem();
 	assert.deepEqual(item.getContent(), [], "Empty content");
 	item.destroy();
 });
 
-QUnit.test("addContent and getContent", function (assert: Assert) {
+QUnit.test("addContent and getContent", (assert: Assert) => {
 	const item = new TablarItem();
 	const text = new Text({ text: "Hello" });
 	item.addContent(text);
@@ -216,7 +216,7 @@ QUnit.test("addContent and getContent", function (assert: Assert) {
 	item.destroy();
 });
 
-QUnit.test("removeContent", function (assert: Assert) {
+QUnit.test("removeContent", (assert: Assert) => {
 	const item = new TablarItem();
 	const text = new Text({ text: "Hello" });
 	item.addContent(text);
@@ -226,7 +226,7 @@ QUnit.test("removeContent", function (assert: Assert) {
 	item.destroy();
 });
 
-QUnit.test("destroyContent removes all", function (assert: Assert) {
+QUnit.test("destroyContent removes all", (assert: Assert) => {
 	const item = new TablarItem();
 	const t1 = new Text({ text: "A" });
 	const t2 = new Text({ text: "B" });
@@ -238,7 +238,7 @@ QUnit.test("destroyContent removes all", function (assert: Assert) {
 	item.destroy();
 });
 
-QUnit.test("multiple content items", function (assert: Assert) {
+QUnit.test("multiple content items", (assert: Assert) => {
 	const item = new TablarItem();
 	const texts = [new Text({ text: "A" }), new Text({ text: "B" }), new Text({ text: "C" })];
 	texts.forEach((t) => item.addContent(t));
@@ -255,35 +255,35 @@ QUnit.test("multiple content items", function (assert: Assert) {
 // ============================================================
 QUnit.module("TablarItem - getEffectiveSpans() with rotation");
 
-QUnit.test("rotation 0 preserves spans", function (assert: Assert) {
+QUnit.test("rotation 0 preserves spans", (assert: Assert) => {
 	const item = createItem({ columnSpan: 3, rowSpan: 2, rotation: 0 });
 	const spans = item.getEffectiveSpans();
 	assert.deepEqual(spans, { columnSpan: 3, rowSpan: 2 }, "Spans unchanged at rotation 0");
 	item.destroy();
 });
 
-QUnit.test("rotation 90 swaps spans", function (assert: Assert) {
+QUnit.test("rotation 90 swaps spans", (assert: Assert) => {
 	const item = createItem({ columnSpan: 3, rowSpan: 2, rotation: 90 });
 	const spans = item.getEffectiveSpans();
 	assert.deepEqual(spans, { columnSpan: 2, rowSpan: 3 }, "Spans swapped at rotation 90");
 	item.destroy();
 });
 
-QUnit.test("rotation 180 preserves spans", function (assert: Assert) {
+QUnit.test("rotation 180 preserves spans", (assert: Assert) => {
 	const item = createItem({ columnSpan: 3, rowSpan: 2, rotation: 180 });
 	const spans = item.getEffectiveSpans();
 	assert.deepEqual(spans, { columnSpan: 3, rowSpan: 2 }, "Spans unchanged at rotation 180");
 	item.destroy();
 });
 
-QUnit.test("rotation 270 swaps spans", function (assert: Assert) {
+QUnit.test("rotation 270 swaps spans", (assert: Assert) => {
 	const item = createItem({ columnSpan: 3, rowSpan: 2, rotation: 270 });
 	const spans = item.getEffectiveSpans();
 	assert.deepEqual(spans, { columnSpan: 2, rowSpan: 3 }, "Spans swapped at rotation 270");
 	item.destroy();
 });
 
-QUnit.test("default rotation is 0 and preserves spans", function (assert: Assert) {
+QUnit.test("default rotation is 0 and preserves spans", (assert: Assert) => {
 	const item = createItem({ columnSpan: 4, rowSpan: 1 });
 	assert.strictEqual(item.getRotation(), 0, "Default rotation is 0");
 	const spans = item.getEffectiveSpans();
@@ -291,7 +291,7 @@ QUnit.test("default rotation is 0 and preserves spans", function (assert: Assert
 	item.destroy();
 });
 
-QUnit.test("toGridItem() uses effective spans for all rotations", function (assert: Assert) {
+QUnit.test("toGridItem() uses effective spans for all rotations", (assert: Assert) => {
 	const cases: Array<{
 		rotation: number;
 		expectedColumnSpan: number;

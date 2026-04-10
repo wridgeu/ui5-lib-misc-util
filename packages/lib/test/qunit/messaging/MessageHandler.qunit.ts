@@ -80,11 +80,11 @@ function makeComponent(bundle?: Record<string, string>): Component {
 // ============================================================
 QUnit.module("MessageHandler - module loading");
 
-QUnit.test("MessageHandler module is loadable", function (assert: Assert) {
+QUnit.test("MessageHandler module is loadable", (assert: Assert) => {
 	assert.ok(MessageHandler, "MessageHandler class is defined");
 });
 
-QUnit.test("types module is loadable", function (assert: Assert) {
+QUnit.test("types module is loadable", (assert: Assert) => {
 	assert.ok(Types.ErrorCategory, "ErrorCategory enum is defined");
 	assert.ok(Types.MessageDisplayMode, "MessageDisplayMode enum is defined");
 	assert.ok(Types.MessageType, "MessageType re-export is available");
@@ -95,21 +95,21 @@ QUnit.test("types module is loadable", function (assert: Assert) {
 // ============================================================
 QUnit.module("MessageHandler - parseI18nBinding");
 
-QUnit.test("extracts key from {i18n>my.key} binding syntax", function (assert: Assert) {
+QUnit.test("extracts key from {i18n>my.key} binding syntax", (assert: Assert) => {
 	const handler = new MessageHandler(makeComponent());
 	const result = internals(handler).parseI18nBinding("{i18n>my.key}");
 	assert.strictEqual(result, "my.key", "Key extracted from i18n binding");
 	handler.destroy();
 });
 
-QUnit.test("passes through plain keys unchanged", function (assert: Assert) {
+QUnit.test("passes through plain keys unchanged", (assert: Assert) => {
 	const handler = new MessageHandler(makeComponent());
 	const result = internals(handler).parseI18nBinding("some.plain.key");
 	assert.strictEqual(result, "some.plain.key", "Plain key returned as-is");
 	handler.destroy();
 });
 
-QUnit.test("returns undefined for undefined input", function (assert: Assert) {
+QUnit.test("returns undefined for undefined input", (assert: Assert) => {
 	const handler = new MessageHandler(makeComponent());
 	const result = internals(handler).parseI18nBinding(undefined);
 	assert.strictEqual(result, undefined, "undefined input returns undefined");
@@ -129,47 +129,47 @@ function categorize(status: number | undefined) {
 	return result;
 }
 
-QUnit.test("status 0 maps to NETWORK", function (assert: Assert) {
+QUnit.test("status 0 maps to NETWORK", (assert: Assert) => {
 	assert.strictEqual(categorize(0), Types.ErrorCategory.NETWORK);
 });
 
-QUnit.test("undefined status maps to NETWORK", function (assert: Assert) {
+QUnit.test("undefined status maps to NETWORK", (assert: Assert) => {
 	assert.strictEqual(categorize(undefined), Types.ErrorCategory.NETWORK);
 });
 
-QUnit.test("status 401 maps to AUTHENTICATION", function (assert: Assert) {
+QUnit.test("status 401 maps to AUTHENTICATION", (assert: Assert) => {
 	assert.strictEqual(categorize(401), Types.ErrorCategory.AUTHENTICATION);
 });
 
-QUnit.test("status 403 maps to AUTHORIZATION", function (assert: Assert) {
+QUnit.test("status 403 maps to AUTHORIZATION", (assert: Assert) => {
 	assert.strictEqual(categorize(403), Types.ErrorCategory.AUTHORIZATION);
 });
 
-QUnit.test("status 404 maps to NOT_FOUND", function (assert: Assert) {
+QUnit.test("status 404 maps to NOT_FOUND", (assert: Assert) => {
 	assert.strictEqual(categorize(404), Types.ErrorCategory.NOT_FOUND);
 });
 
-QUnit.test("status 422 maps to VALIDATION", function (assert: Assert) {
+QUnit.test("status 422 maps to VALIDATION", (assert: Assert) => {
 	assert.strictEqual(categorize(422), Types.ErrorCategory.VALIDATION);
 });
 
-QUnit.test("status 400 maps to BUSINESS_LOGIC", function (assert: Assert) {
+QUnit.test("status 400 maps to BUSINESS_LOGIC", (assert: Assert) => {
 	assert.strictEqual(categorize(400), Types.ErrorCategory.BUSINESS_LOGIC);
 });
 
-QUnit.test("status 409 maps to BUSINESS_LOGIC", function (assert: Assert) {
+QUnit.test("status 409 maps to BUSINESS_LOGIC", (assert: Assert) => {
 	assert.strictEqual(categorize(409), Types.ErrorCategory.BUSINESS_LOGIC);
 });
 
-QUnit.test("status 500 maps to TECHNICAL", function (assert: Assert) {
+QUnit.test("status 500 maps to TECHNICAL", (assert: Assert) => {
 	assert.strictEqual(categorize(500), Types.ErrorCategory.TECHNICAL);
 });
 
-QUnit.test("status 503 maps to TECHNICAL", function (assert: Assert) {
+QUnit.test("status 503 maps to TECHNICAL", (assert: Assert) => {
 	assert.strictEqual(categorize(503), Types.ErrorCategory.TECHNICAL);
 });
 
-QUnit.test("statusCode property is also checked", function (assert: Assert) {
+QUnit.test("statusCode property is also checked", (assert: Assert) => {
 	const handler = new MessageHandler(makeComponent());
 	const error = { statusCode: 404, message: "test" };
 	const result = internals(handler).categorizeHttpError(error);
@@ -182,7 +182,7 @@ QUnit.test("statusCode property is also checked", function (assert: Assert) {
 // ============================================================
 QUnit.module("MessageHandler - getMessageModel");
 
-QUnit.test("returns a MessageModel instance", function (assert: Assert) {
+QUnit.test("returns a MessageModel instance", (assert: Assert) => {
 	const handler = new MessageHandler(makeComponent());
 	const model = handler.getMessageModel();
 	assert.ok(model, "getMessageModel returns a value");
@@ -198,7 +198,7 @@ QUnit.test("returns a MessageModel instance", function (assert: Assert) {
 // ============================================================
 QUnit.module("MessageHandler - component-scoped independence");
 
-QUnit.test("two instances are independent (not singleton)", function (assert: Assert) {
+QUnit.test("two instances are independent (not singleton)", (assert: Assert) => {
 	const handler1 = new MessageHandler(makeComponent({ "msg.key": "Hello" }));
 	const handler2 = new MessageHandler(makeComponent({ "msg.key": "World" }));
 
@@ -215,7 +215,7 @@ QUnit.test("two instances are independent (not singleton)", function (assert: As
 	handler2.destroy();
 });
 
-QUnit.test("destroy completes without error", function (assert: Assert) {
+QUnit.test("destroy completes without error", (assert: Assert) => {
 	const handler = new MessageHandler(makeComponent());
 	handler.destroy();
 	assert.ok(true, "destroy completes");
@@ -396,17 +396,25 @@ QUnit.test(
 QUnit.test(
 	"showError() logs stack when an error object is provided",
 	function (this: SinonTestContext, assert: Assert) {
-		const loggerErrorSpy = this.spy(
-			Log.getLogger("ui5.misc.util.messaging.MessageHandler"),
-			"error",
-		);
+		const logErrorStub = this.stub(Log, "error");
 		const handler = new MessageHandler(makeComponent());
 		this.stub(handler, "show");
 
 		const err = new Error("boom");
 		handler.showError("msg.err", { error: err });
 
-		assert.ok(loggerErrorSpy.called, "logger.error was called");
+		assert.ok(logErrorStub.called, "Log.error was called for the error stack");
+		const call = logErrorStub
+			.getCalls()
+			.find(
+				(c) => typeof c.args[0] === "string" && (c.args[0] as string).includes("msg.err"),
+			);
+		assert.ok(call, "Log.error called with the messageKey in the log message");
+		assert.strictEqual(
+			call?.args[2],
+			"ui5.misc.util.messaging.MessageHandler",
+			"Log.error called with the component name as the third argument",
+		);
 
 		handler.destroy();
 	},
@@ -510,10 +518,7 @@ QUnit.module("MessageHandler - initResourceBundle");
 QUnit.test(
 	"catches rejected ResourceBundle promise without unhandled rejection",
 	async function (this: SinonTestContext, assert: Assert) {
-		const loggerErrorSpy = this.spy(
-			Log.getLogger("ui5.misc.util.messaging.MessageHandler"),
-			"error",
-		);
+		const logErrorStub = this.stub(Log, "error");
 
 		const mockComponent = asComponent({
 			getModel: (name: string) =>
@@ -530,9 +535,14 @@ QUnit.test(
 		// Wait a microtask for the promise rejection to settle
 		await new Promise((resolve) => setTimeout(resolve, 0));
 
-		assert.ok(
-			loggerErrorSpy.calledWith("Failed to load i18n ResourceBundle"),
-			"Error logged for rejected ResourceBundle promise",
+		const loadErrorCall = logErrorStub
+			.getCalls()
+			.find((c) => c.args[0] === "Failed to load i18n ResourceBundle");
+		assert.ok(loadErrorCall, "Error logged for rejected ResourceBundle promise");
+		assert.strictEqual(
+			loadErrorCall?.args[2],
+			"ui5.misc.util.messaging.MessageHandler",
+			"Error log scoped to MessageHandler component",
 		);
 		assert.strictEqual(
 			internals(handler).resourceBundle,
@@ -544,7 +554,7 @@ QUnit.test(
 	},
 );
 
-QUnit.test("accepts a synchronously-returned ResourceBundle", function (assert: Assert) {
+QUnit.test("accepts a synchronously-returned ResourceBundle", (assert: Assert) => {
 	const bundle: MockResourceBundle = { getText: (k: string) => `T:${k}` };
 	const mockComponent = asComponent({
 		getModel: (name: string) =>
@@ -563,7 +573,7 @@ QUnit.test("accepts a synchronously-returned ResourceBundle", function (assert: 
 
 QUnit.test(
 	"resolves bundle when getResourceBundle returns a fulfilled promise",
-	async function (assert: Assert) {
+	async (assert: Assert) => {
 		const bundle: MockResourceBundle = { getText: (k: string) => `P:${k}` };
 		const mockComponent = asComponent({
 			getModel: (name: string) =>
@@ -610,7 +620,7 @@ QUnit.test(
 		assert.strictEqual(msg.getMessage(), "Hello World", "Message text resolved with args");
 		assert.strictEqual(msg.getDescription(), "Description", "Description resolved");
 		assert.strictEqual(msg.getType(), MessageType.Warning, "Type forwarded");
-		assert.strictEqual(msg.getTarget(), "/path", "Target forwarded");
+		assert.deepEqual(msg.getTargets(), ["/path"], "Target forwarded");
 		assert.strictEqual(msg.getPersistent(), true, "Persistent flag forwarded");
 		assert.strictEqual(
 			internals(handler).ownMessages.size,

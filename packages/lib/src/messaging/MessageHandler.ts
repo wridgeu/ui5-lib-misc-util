@@ -3,6 +3,7 @@ import ResourceBundle from "sap/base/i18n/ResourceBundle";
 import MessageBox from "sap/m/MessageBox";
 import MessageToast from "sap/m/MessageToast";
 import BaseObject from "sap/ui/base/Object";
+// @ts-expect-error -- sap/ui/base/BindingParser is a UI5 internal module without official type declarations in @openui5/types
 import BindingParser from "sap/ui/base/BindingParser";
 import type Component from "sap/ui/core/Component";
 import Messaging from "sap/ui/core/Messaging";
@@ -21,7 +22,7 @@ import {
 	type IShowOptions,
 } from "./types";
 
-const logger = Log.getLogger("ui5.misc.util.messaging.MessageHandler");
+const LOG_COMPONENT = "ui5.misc.util.messaging.MessageHandler";
 
 /**
  * Component-scoped centralized message handling utility.
@@ -67,8 +68,10 @@ export default class MessageHandler extends BaseObject {
 					.then((bundle) => {
 						this.resourceBundle = bundle;
 					})
-					.catch((error) => {
-						logger.error("Failed to load i18n ResourceBundle", error);
+					.catch((error: unknown) => {
+						const detail =
+							error instanceof Error ? (error.stack ?? error.message) : String(error);
+						Log.error("Failed to load i18n ResourceBundle", detail, LOG_COMPONENT);
 					});
 			} else {
 				this.resourceBundle = bundleOrPromise as ResourceBundle;
@@ -89,7 +92,11 @@ export default class MessageHandler extends BaseObject {
 		const bindingInfo = BindingParser.simpleParser(binding);
 		if (bindingInfo?.path) {
 			if (bindingInfo.model && bindingInfo.model !== "i18n") {
-				logger.warning(`Expected i18n model but got "${bindingInfo.model}"`);
+				Log.warning(
+					`Expected i18n model but got "${bindingInfo.model}"`,
+					undefined,
+					LOG_COMPONENT,
+				);
 				return binding;
 			}
 			return bindingInfo.path;
@@ -101,7 +108,11 @@ export default class MessageHandler extends BaseObject {
 		if (!key) return "";
 		const resolvedKey = this.parseI18nBinding(key) ?? key;
 		if (!this.resourceBundle) {
-			logger.warning(`ResourceBundle not yet loaded; returning key "${resolvedKey}" as-is`);
+			Log.warning(
+				`ResourceBundle not yet loaded; returning key "${resolvedKey}" as-is`,
+				undefined,
+				LOG_COMPONENT,
+			);
 			return resolvedKey;
 		}
 		return this.resourceBundle.getText(resolvedKey, args) ?? resolvedKey;
@@ -200,11 +211,7 @@ export default class MessageHandler extends BaseObject {
 		if (options?.error) {
 			const err = options.error;
 			const stack = err instanceof Error ? err.stack : String(err);
-			logger.error(
-				`MessageHandler.showError: ${messageKey}`,
-				stack,
-				"ui5.misc.util.messaging",
-			);
+			Log.error(`MessageHandler.showError: ${messageKey}`, stack, LOG_COMPONENT);
 		}
 		this.show({
 			type: MessageType.Error,
@@ -362,7 +369,7 @@ export default class MessageHandler extends BaseObject {
 
 		const logMessage = `HTTP ${category} error (status: ${String(status ?? "unknown")}): ${messageKey}`;
 		if (logToConsole) {
-			logger.error(logMessage, error.stack ?? error.message, "ui5.misc.util.messaging");
+			Log.error(logMessage, error.stack ?? error.message, LOG_COMPONENT);
 		}
 
 		this.showError(messageKey, {

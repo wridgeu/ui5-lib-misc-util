@@ -41,11 +41,11 @@ const asDialog = (d: MockDialog) => d as unknown as Dialog;
 // ============================================================
 QUnit.module("MessageBoxSequencer");
 
-QUnit.test("should be loadable", function (assert: Assert) {
+QUnit.test("should be loadable", (assert: Assert) => {
 	assert.ok(MessageBoxSequencer, "Module is loaded");
 });
 
-QUnit.test("creates unique dialog ID per instance", function (assert: Assert) {
+QUnit.test("creates unique dialog ID per instance", (assert: Assert) => {
 	const seq1 = new MessageBoxSequencer();
 	const seq2 = new MessageBoxSequencer();
 
@@ -60,7 +60,7 @@ QUnit.test("creates unique dialog ID per instance", function (assert: Assert) {
 	seq2.destroy();
 });
 
-QUnit.test("destroy clears queue", function (assert: Assert) {
+QUnit.test("destroy clears queue", (assert: Assert) => {
 	const seq = new MessageBoxSequencer();
 	internals(seq).messageQueue = [{ message: "msg1" }, { message: "msg2" }];
 

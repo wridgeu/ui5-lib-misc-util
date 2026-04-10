@@ -24,7 +24,7 @@ These are solutions to problems commonly encountered in UI5 application developm
 | `messageBoxSequencer` | Sequential MessageBox display with FIFO queue -- ensures one MessageBox at a time. See also [ui5-msg-box-sequencer](https://github.com/wridgeu/ui5-msg-box-sequencer) for the standalone example                                                                          |
 | `websocket`           | WebSocket communication service with EventProvider-based eventing, custom message parsers, dynamic action registry, and exponential backoff reconnection. See also [ui5-websocket-demo](https://github.com/wridgeu/ui5-websocket-demo) for a full-stack demo with backend |
 | `odata`               | Promise-based wrapper for OData V2 model (read, create, update, remove, callFunction) with deferred group support                                                                                                                                                         |
-| `focus`               | Focus management for scenarios where UI5's built-in FocusHandler is insufficient (async fragments, navigation, dialog content)                                                                                                                                            |
+| `focus`               | Focus management for timing gaps where UI5's built-in FocusHandler cannot yet target the control: async fragment loading, cached view re-navigation, and dialog content rendered after attachment                                                                         |
 | `gridvis/tablar`      | CSS Grid control for visualizing items on a grid with cell spanning, rotation, drag-and-drop, and click mapping. Prominently used in EWM scenarios for visualizing handling units on storage trays/shelves                                                                |
 | `gridvis/binvis`      | Configurable NxM CSS Grid segment container with start corner, fill order (spiral/row), and consumer-defined state styling. Prominently used in EWM scenarios for visualizing storage bin compartments                                                                    |
 
@@ -61,6 +61,11 @@ export default class Component extends UIComponent {
 	public init(): void {
 		super.init();
 		this.dialogManager = new DialogManager(this);
+	}
+
+	/** Expose the dialog manager to controllers via `getOwnerComponent()`. */
+	public getDialogManager(): DialogManager {
+		return this.dialogManager;
 	}
 }
 ```
