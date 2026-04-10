@@ -1,4 +1,5 @@
 import Event from "sap/ui/base/Event";
+import CSSGridTrack from "ui5/misc/util/CSSGridTrack";
 import { CSSSize } from "sap/ui/core/library";
 import TablarItem from "ui5/misc/util/gridvis/tablar/TablarItem";
 import { PropertyBindingInfo } from "sap/ui/base/ManagedObject";
@@ -21,14 +22,14 @@ declare module "./Tablar" {
 		rows?: number | PropertyBindingInfo | `{${string}}`;
 
 		/**
-		 * Width of each grid cell (CSS size)
+		 * Width of each grid cell (any CSS grid track size, e.g. "1fr", "auto", "5rem")
 		 */
-		cellWidth?: CSSSize | PropertyBindingInfo | `{${string}}`;
+		cellWidth?: CSSGridTrack | PropertyBindingInfo | `{${string}}`;
 
 		/**
-		 * Height of each grid cell (CSS size)
+		 * Height of each grid cell (any CSS grid track size, e.g. "5rem", "1fr", "auto")
 		 */
-		cellHeight?: CSSSize | PropertyBindingInfo | `{${string}}`;
+		cellHeight?: CSSGridTrack | PropertyBindingInfo | `{${string}}`;
 
 		/**
 		 * Gap between grid cells (CSS size)
@@ -140,42 +141,42 @@ declare module "./Tablar" {
 		/**
 		 * Gets current value of property "cellWidth".
 		 *
-		 * Width of each grid cell (CSS size)
+		 * Width of each grid cell (any CSS grid track size, e.g. "1fr", "auto", "5rem")
 		 *
-		 * Default value is: "auto"
+		 * Default value is: "1fr"
 		 * @returns Value of property "cellWidth"
 		 */
-		getCellWidth(): CSSSize;
+		getCellWidth(): CSSGridTrack;
 
 		/**
 		 * Sets a new value for property "cellWidth".
 		 *
-		 * Width of each grid cell (CSS size)
+		 * Width of each grid cell (any CSS grid track size, e.g. "1fr", "auto", "5rem")
 		 *
 		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
 		 *
-		 * Default value is: "auto"
-		 * @param [cellWidth="auto"] New value for property "cellWidth"
+		 * Default value is: "1fr"
+		 * @param [cellWidth="1fr"] New value for property "cellWidth"
 		 * @returns Reference to "this" in order to allow method chaining
 		 */
-		setCellWidth(cellWidth: CSSSize): this;
+		setCellWidth(cellWidth: CSSGridTrack): this;
 
 		// property: cellHeight
 
 		/**
 		 * Gets current value of property "cellHeight".
 		 *
-		 * Height of each grid cell (CSS size)
+		 * Height of each grid cell (any CSS grid track size, e.g. "5rem", "1fr", "auto")
 		 *
 		 * Default value is: "5rem"
 		 * @returns Value of property "cellHeight"
 		 */
-		getCellHeight(): CSSSize;
+		getCellHeight(): CSSGridTrack;
 
 		/**
 		 * Sets a new value for property "cellHeight".
 		 *
-		 * Height of each grid cell (CSS size)
+		 * Height of each grid cell (any CSS grid track size, e.g. "5rem", "1fr", "auto")
 		 *
 		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
 		 *
@@ -183,7 +184,7 @@ declare module "./Tablar" {
 		 * @param [cellHeight="5rem"] New value for property "cellHeight"
 		 * @returns Reference to "this" in order to allow method chaining
 		 */
-		setCellHeight(cellHeight: CSSSize): this;
+		setCellHeight(cellHeight: CSSGridTrack): this;
 
 		// property: gap
 

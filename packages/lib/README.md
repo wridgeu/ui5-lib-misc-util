@@ -443,22 +443,11 @@ CSS Grid-based control for visualizing items positioned on a grid. Supports arbi
 </tablar:Tablar>
 ```
 
-#### Drag-and-drop with auto-sized columns
+#### Cell sizing
 
-When `cellWidth` is `"auto"` (the default) and drag-and-drop is enabled, UI5's DnD framework adds `overflow: hidden` to the `<html>` element during drag operations (via the `sapUiDnDNoScrolling` class). This hides the browser scrollbar, which gives the page ~15px of extra width, causing auto-sized grid tracks to redistribute and the grid to visually shift.
+The default `cellWidth` is `"1fr"`, which distributes available space equally across all columns. This is recommended for grid visualizations. Other valid values include fixed sizes (`"5rem"`, `"100px"`) or `"auto"` (sizes to content).
 
-This is standard UI5 DnD behavior and is not specific to the Tablar control. To prevent the shift, ensure the Tablar's container has a constrained width that does not depend on the viewport:
-
-```xml
-<!-- Fixed-width container prevents scrollbar-induced reflow -->
-<FlexBox width="600px">
-  <tablar:Tablar cellWidth="auto" dragDropEnabled="true" ... />
-</FlexBox>
-```
-
-Alternatively, using fixed cell widths (`cellWidth="5rem"`) avoids the issue entirely since only `auto`-sized tracks are affected.
-
-The drop indicator itself uses a mirror grid overlay that is isolated from the real grid's track sizing, so it does not contribute to any layout recalculation.
+> **Note on `cellWidth="auto"`:** When using `auto`-sized columns with drag-and-drop, UI5's DnD framework adds `overflow: hidden` to the `<html>` element during drag (via `sapUiDnDNoScrolling`), which hides the scrollbar and causes auto tracks to redistribute. To avoid this, either use `1fr` (default) or place the Tablar in a fixed-width container.
 
 #### Item rotation
 
