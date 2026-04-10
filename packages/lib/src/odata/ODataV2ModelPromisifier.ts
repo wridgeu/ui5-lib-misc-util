@@ -20,8 +20,16 @@ export default class ODataV2ModelPromisifier extends BaseObject {
 	private readonly model: ODataModel;
 
 	/**
+	 * Forwarded delegate for {@link ODataModel#createKey}. Assigned dynamically
+	 * in the constructor via {@link createMethodMapping} so consumers can call
+	 * `promisifier.createKey(...)` instead of `promisifier.getModel().createKey(...)`.
+	 */
+	public createKey!: ODataModel["createKey"];
+
+	/**
 	 * Creates a new promisifier wrapping the given OData V2 model.
-	 * Registers the deferred batch group for out-of-order function imports.
+	 * Registers the deferred batch group for out-of-order function imports
+	 * and binds the forwarded delegates to the wrapped model.
 	 *
 	 * @param model - The OData V2 model instance to wrap
 	 */
@@ -36,6 +44,37 @@ export default class ODataV2ModelPromisifier extends BaseObject {
 				...deferredGroups,
 				ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
 			]);
+		}
+
+		this.createMethodMapping(this.model);
+	}
+
+	/**
+	 * Forwards a curated set of `ODataModel` methods as bound delegates on
+	 * this facade so consumers can write `promisifier.createKey(...)` instead
+	 * of `promisifier.getModel().createKey(...)`.
+	 *
+	 * Why not plain inheritance? Extending `ODataModel` directly to build a
+	 * "fully promisified" subclass breaks UI5's native binding machinery,
+	 * which walks the prototype chain and expects the concrete model class.
+	 * An allow-listed delegate pattern sidesteps that entirely while still
+	 * giving consumers a single-object API surface.
+	 *
+	 * To forward an additional method: (1) declare it above as a
+	 * `public <name>!: ODataModel["<name>"]` class field so the type surface
+	 * stays honest, and (2) add its name to the `forwardable` array below.
+	 * Methods already implemented on this facade must not be added — there
+	 * is no dedup, and the delegate assignment would overwrite them.
+	 */
+	private createMethodMapping(model: ODataModel): void {
+		const forwardable: ReadonlyArray<keyof ODataModel> = ["createKey"];
+		for (const name of forwardable) {
+			const member = model[name] as unknown;
+			if (typeof member === "function") {
+				(this as unknown as Record<string, unknown>)[name] = (
+					member as (...args: unknown[]) => unknown
+				).bind(model);
+			}
 		}
 	}
 

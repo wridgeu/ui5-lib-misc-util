@@ -49,6 +49,7 @@ interface MockODataModel {
 	remove?(path: string, options: WriteOptions): void;
 	callFunction?(name: string, options: FunctionOptions): void;
 	submitChanges?(options: SubmitOptions): void;
+	createKey?(collection: string, keyProperties: object): string;
 }
 
 const makeMockModel = (overrides: Partial<MockODataModel> = {}): ODataModel => {
@@ -433,3 +434,60 @@ QUnit.test(
 		assert.deepEqual(result, { ok: true }, "Promise resolves with callFunction data");
 	},
 );
+
+// ============================================================
+// Module: ODataV2ModelPromisifier - forwarded ODataModel methods
+// ============================================================
+QUnit.module("ODataV2ModelPromisifier - forwarded methods");
+
+QUnit.test("createKey is exposed as a delegate on the promisifier", (assert: Assert) => {
+	const mockModel = makeMockModel({
+		createKey: (collection, keyProperties) =>
+			`${collection}(${Object.entries(keyProperties as Record<string, unknown>)
+				.map(([k, v]) => `${k}='${String(v)}'`)
+				.join(",")})`,
+	});
+
+	const promisifier = new ODataV2ModelPromisifier(mockModel);
+
+	assert.strictEqual(
+		typeof promisifier.createKey,
+		"function",
+		"createKey is bound on the promisifier after construction",
+	);
+
+	const key = promisifier.createKey("/Products", { ProductId: "P-123" });
+	assert.strictEqual(
+		key,
+		"/Products(ProductId='P-123')",
+		"createKey delegates to the underlying model and returns its result",
+	);
+});
+
+QUnit.test("createKey forwards arguments and preserves `this` binding", (assert: Assert) => {
+	const createKeySpy = sinon.spy(function createKeyImpl(
+		this: unknown,
+		collection: string,
+		keyProperties: object,
+	) {
+		assert.strictEqual(
+			(this as { getDeferredGroups?: () => string[] }).getDeferredGroups?.()[0],
+			"OUT_OF_ORDER_BATCHING",
+			"`this` inside the delegate is bound to the wrapped model",
+		);
+		return `${collection}(${JSON.stringify(keyProperties)})`;
+	});
+
+	const mockModel = makeMockModel({
+		getDeferredGroups: () => ["OUT_OF_ORDER_BATCHING"],
+		createKey: createKeySpy as unknown as MockODataModel["createKey"],
+	});
+
+	const promisifier = new ODataV2ModelPromisifier(mockModel);
+	const result = promisifier.createKey("/Orders", { OrderId: "42" });
+
+	assert.ok(createKeySpy.calledOnce, "createKey called exactly once");
+	assert.strictEqual(createKeySpy.firstCall.args[0], "/Orders", "collection forwarded");
+	assert.deepEqual(createKeySpy.firstCall.args[1], { OrderId: "42" }, "key properties forwarded");
+	assert.strictEqual(result, '/Orders({"OrderId":"42"})', "return value propagates to caller");
+});
