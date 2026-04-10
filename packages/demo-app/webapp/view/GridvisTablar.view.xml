@@ -5,11 +5,9 @@
 	<Page id="tablarPage" title="Tablar Demo" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
-				<Title text="Tablar Grid Visualization" level="H3" class="sapUiSmallMarginBottom" />
-
-				<Panel headerText="Grid Configuration" class="sapUiSmallMarginBottom">
+				<Panel headerText="Playground" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiSmallMargin">
-						<HBox alignItems="Center" class="sapUiSmallMarginBottom">
+						<HBox alignItems="End" class="sapUiSmallMarginBottom" wrap="Wrap">
 							<VBox class="sapUiSmallMarginEnd">
 								<Label text="Columns" />
 								<StepInput value="{playground>/columns}" min="1" max="10" step="1" />
@@ -20,35 +18,53 @@
 							</VBox>
 							<VBox class="sapUiSmallMarginEnd">
 								<Label text="Cell Width" />
-								<Input value="{playground>/cellWidth}" width="6rem" />
+								<Input value="{playground>/cellWidth}" width="5rem" />
 							</VBox>
 							<VBox class="sapUiSmallMarginEnd">
 								<Label text="Cell Height" />
-								<Input value="{playground>/cellHeight}" width="6rem" />
+								<Input value="{playground>/cellHeight}" width="5rem" />
 							</VBox>
 							<VBox class="sapUiSmallMarginEnd">
 								<Label text="Gap" />
-								<Input value="{playground>/gap}" width="6rem" />
+								<Input value="{playground>/gap}" width="5rem" />
 							</VBox>
-						</HBox>
-						<HBox alignItems="Center" class="sapUiSmallMarginBottom">
 							<VBox class="sapUiSmallMarginEnd">
 								<Label text="Rotation" />
 								<Select selectedKey="{playground>/rotation}">
 									<items>
-										<core:Item key="0" text="0 degrees" />
-										<core:Item key="90" text="90 degrees" />
-										<core:Item key="180" text="180 degrees" />
-										<core:Item key="270" text="270 degrees" />
+										<core:Item key="0" text="0°" />
+										<core:Item key="90" text="90°" />
+										<core:Item key="180" text="180°" />
+										<core:Item key="270" text="270°" />
 									</items>
 								</Select>
 							</VBox>
 							<VBox class="sapUiSmallMarginEnd">
-								<Label text="Drag and Drop" />
+								<Label text="Corners" />
+								<Select selectedKey="{playground>/cornerStyle}" change=".onCornerStyleChange">
+									<items>
+										<core:Item key="rounded" text="Rounded" />
+										<core:Item key="sharp" text="Sharp" />
+									</items>
+								</Select>
+							</VBox>
+							<VBox class="sapUiSmallMarginEnd">
+								<Label text="Layout" />
+								<Select change=".onLayoutPresetChange">
+									<items>
+										<core:Item key="default" text="Default (4x3)" />
+										<core:Item key="sparse" text="Sparse (5x4)" />
+										<core:Item key="full" text="Full (3x3)" />
+										<core:Item key="spanning" text="Spanning (6x4)" />
+									</items>
+								</Select>
+							</VBox>
+							<VBox class="sapUiSmallMarginEnd">
+								<Label text="DnD" />
 								<Switch state="{playground>/dragDropEnabled}" />
 							</VBox>
 							<VBox class="sapUiSmallMarginEnd">
-								<Label text="Drop Swap" />
+								<Label text="Swap" />
 								<Switch state="{playground>/dropSwapEnabled}" />
 							</VBox>
 							<VBox class="sapUiSmallMarginEnd">
@@ -56,39 +72,10 @@
 								<Switch state="{playground>/dragDropAutoUpdate}" />
 							</VBox>
 							<VBox class="sapUiSmallMarginEnd">
-								<Label text="Show Grid" />
+								<Label text="Grid" />
 								<Switch state="{playground>/showGrid}" />
 							</VBox>
-						</HBox>
-						<HBox alignItems="Center" class="sapUiSmallMarginBottom">
-							<VBox class="sapUiSmallMarginEnd">
-								<Label text="Layout Preset" />
-								<Select change=".onLayoutPresetChange">
-									<items>
-										<core:Item key="default" text="Default (4x3, packed)" />
-										<core:Item key="sparse" text="Sparse (5x4, room to rotate)" />
-										<core:Item key="full" text="Full (3x3, all 1x1)" />
-										<core:Item key="spanning" text="Spanning (6x4, large items)" />
-									</items>
-								</Select>
-							</VBox>
-						</HBox>
-						<Button text="Reset Layout" press=".onResetLayout" />
-					</VBox>
-				</Panel>
-
-				<Panel headerText="CSS Customization" class="sapUiSmallMarginBottom">
-					<VBox class="sapUiSmallMargin">
-						<HBox alignItems="Center" class="sapUiSmallMarginBottom">
-							<VBox class="sapUiSmallMarginEnd">
-								<Label text="Corner Style" />
-								<Select selectedKey="{playground>/cornerStyle}" change=".onCornerStyleChange">
-									<items>
-										<core:Item key="rounded" text="Rounded (theme default)" />
-										<core:Item key="sharp" text="Sharp edges" />
-									</items>
-								</Select>
-							</VBox>
+							<Button text="Reset" press=".onResetLayout" class="sapUiSmallMarginEnd" />
 						</HBox>
 					</VBox>
 				</Panel>
@@ -116,7 +103,7 @@
 
 				<Panel headerText="Event Log" class="sapUiSmallMarginTop">
 					<VBox class="sapUiSmallMargin">
-						<TextArea value="{playground>/eventLog}" rows="8" width="100%" editable="false" growing="true" />
+						<TextArea value="{playground>/eventLog}" rows="6" width="100%" editable="false" growing="true" />
 					</VBox>
 				</Panel>
 			</VBox>
