@@ -573,3 +573,225 @@ QUnit.test(
 		}
 	},
 );
+
+// ============================================================
+// Module: Tablar - regression: arrow navigation scans focused item footprint
+// ============================================================
+// The layout below mirrors the demo-app "Default" preset that surfaced
+// the original bug. Item 1 is wide (2x1) in row 1, Item 2 is tall (1x2)
+// in col 3, Item 7 is tall (1x2) in col 4. Item 5 sits at (2, 2),
+// directly below the right cell of Item 1. Pre-fix, Arrow Down from
+// Item 1 scanned only col 1 and jumped straight past Item 5 to Item 6
+// in row 3, because the old algorithm walked the left edge of the
+// focused item in a straight line. After the fix, _navigateDirection
+// scans the full columnSpan of the focused item on each row below,
+// and symmetrically the full rowSpan on each column to the side, so
+// every item adjacent to any cell of the focused footprint is
+// reachable.
+interface TablarNavInternals {
+	_focusItem(index: number): void;
+	_focusedItemIndex: number;
+	onsapdown(event: { preventDefault(): void; target: null }): void;
+	onsapup(event: { preventDefault(): void; target: null }): void;
+	onsapleft(event: { preventDefault(): void; target: null }): void;
+	onsapright(event: { preventDefault(): void; target: null }): void;
+}
+const navInternals = (t: InstanceType<typeof Tablar>): TablarNavInternals =>
+	t as unknown as TablarNavInternals;
+
+let navTablar: InstanceType<typeof Tablar> | undefined;
+const navHooks = {
+	afterEach: () => {
+		if (navTablar && !navTablar.isDestroyed()) navTablar.destroy();
+		navTablar = undefined;
+	},
+};
+QUnit.module("Tablar - regression: arrow navigation scans focused item footprint", navHooks);
+
+/**
+ * Builds the 4x3 demo layout used by every test in this module.
+ *
+ * ```
+ * +-------+-------+-------+-------+
+ * |    Item 1     | Item2 | Item3 |
+ * +-------+-------+       +-------+
+ * |       | Item5 |       |       |
+ * +-------+-------+-------+ Item7 |
+ * |    Item 6     | Item4 |       |
+ * +-------+-------+-------+-------+
+ * ```
+ */
+const createNavLayout = () =>
+	createTablar({
+		columns: 4,
+		rows: 3,
+		items: [
+			createItem({
+				key: "item1",
+				column: 1,
+				row: 1,
+				columnSpan: 2,
+				rowSpan: 1,
+				title: "Item 1",
+			}),
+			createItem({
+				key: "item2",
+				column: 3,
+				row: 1,
+				columnSpan: 1,
+				rowSpan: 2,
+				title: "Item 2",
+			}),
+			createItem({
+				key: "item3",
+				column: 4,
+				row: 1,
+				columnSpan: 1,
+				rowSpan: 1,
+				title: "Item 3",
+			}),
+			createItem({
+				key: "item5",
+				column: 2,
+				row: 2,
+				columnSpan: 1,
+				rowSpan: 1,
+				title: "Item 5",
+			}),
+			createItem({
+				key: "item7",
+				column: 4,
+				row: 2,
+				columnSpan: 1,
+				rowSpan: 2,
+				title: "Item 7",
+			}),
+			createItem({
+				key: "item6",
+				column: 1,
+				row: 3,
+				columnSpan: 2,
+				rowSpan: 1,
+				title: "Item 6",
+			}),
+			createItem({
+				key: "item4",
+				column: 3,
+				row: 3,
+				columnSpan: 1,
+				rowSpan: 1,
+				title: "Item 4",
+			}),
+		],
+	});
+
+const fakeArrowEvent = () => ({ preventDefault: () => {}, target: null });
+
+const focusItemByKey = (t: InstanceType<typeof Tablar>, key: string): void => {
+	const idx = t.getItems().findIndex((it) => it.getKey() === key);
+	if (idx < 0) throw new Error(`No item with key "${key}"`);
+	navInternals(t)._focusItem(idx);
+};
+
+const focusedKey = (t: InstanceType<typeof Tablar>): string =>
+	t.getItems()[navInternals(t)._focusedItemIndex]?.getKey() ?? "";
+
+QUnit.test(
+	"Arrow Down from a wide item lands on an item below any cell of its footprint",
+	async (assert: Assert) => {
+		navTablar = createNavLayout();
+		navTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		focusItemByKey(navTablar, "item1");
+		navInternals(navTablar).onsapdown(fakeArrowEvent());
+
+		assert.strictEqual(
+			focusedKey(navTablar),
+			"item5",
+			"Arrow Down from wide Item 1 reaches Item 5 at (2, 2), not Item 6 below column 1",
+		);
+	},
+);
+
+QUnit.test(
+	"Arrow Up from a wide item lands on an item above any cell of its footprint",
+	async (assert: Assert) => {
+		navTablar = createNavLayout();
+		navTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		focusItemByKey(navTablar, "item6");
+		navInternals(navTablar).onsapup(fakeArrowEvent());
+
+		assert.strictEqual(
+			focusedKey(navTablar),
+			"item5",
+			"Arrow Up from wide Item 6 reaches Item 5 at (2, 2) in the row above",
+		);
+	},
+);
+
+QUnit.test(
+	"Arrow Right from a tall item lands on an item beside any cell of its footprint",
+	async (assert: Assert) => {
+		navTablar = createNavLayout();
+		navTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		// Item 2 is tall (col 3, rows 1-2). Arrow Right should find
+		// Item 3 at (4, 1), which is the first cell encountered when
+		// scanning column 4 from row 1 downward across Item 2's footprint.
+		focusItemByKey(navTablar, "item2");
+		navInternals(navTablar).onsapright(fakeArrowEvent());
+
+		assert.strictEqual(
+			focusedKey(navTablar),
+			"item3",
+			"Arrow Right from tall Item 2 reaches Item 3 at (4, 1)",
+		);
+	},
+);
+
+QUnit.test(
+	"Arrow Left from a tall item scans the rows of its footprint",
+	async (assert: Assert) => {
+		navTablar = createNavLayout();
+		navTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		// Item 7 is tall (col 4, rows 2-3). Arrow Left should find Item 2
+		// at (3, 1-2) — scanning column 3 from row 2 finds Item 2 (which
+		// occupies (3, 2) as its bottom cell). Before the fix, the old
+		// single-row scan starting at row 2 would also find Item 2, so
+		// this case locks in that the fix did not regress tall items.
+		focusItemByKey(navTablar, "item7");
+		navInternals(navTablar).onsapleft(fakeArrowEvent());
+
+		assert.strictEqual(
+			focusedKey(navTablar),
+			"item2",
+			"Arrow Left from tall Item 7 reaches Item 2 at column 3",
+		);
+	},
+);
+
+QUnit.test(
+	"Arrow Down at the bottom edge is a no-op (and does not loop forever)",
+	async (assert: Assert) => {
+		navTablar = createNavLayout();
+		navTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		focusItemByKey(navTablar, "item6");
+		const before = focusedKey(navTablar);
+		navInternals(navTablar).onsapdown(fakeArrowEvent());
+		const after = focusedKey(navTablar);
+
+		assert.strictEqual(
+			after,
+			before,
+			"Arrow Down from the bottom row keeps focus on Item 6 (loop is bounded and exits)",
+		);
+	},
+);

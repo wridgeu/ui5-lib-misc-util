@@ -803,9 +803,38 @@ export default class Tablar extends Control {
 
 	/**
 	 * Navigate to the next item in a physical direction.
-	 * Scans cells from the focused item's edge until an item is found or the grid edge is reached.
+	 *
+	 * Splits the move into a primary axis (the direction the user pressed)
+	 * and a perpendicular scan axis (the focused item's footprint on the
+	 * other axis). For each step along the primary axis, the scan walks
+	 * every physical cell inside the focused item's perpendicular span
+	 * and returns the first item found. This makes every item adjacent
+	 * to any cell of the focused item reachable, not only items below or
+	 * to the side of the focused item's top-left cell.
+	 *
+	 * Example: a focused item at `col=1, row=1, columnSpan=2`. Pressing
+	 * Arrow Down scans `(1, 2)` then `(2, 2)` before advancing to row 3,
+	 * so an item at `(2, 2)` wins over an item at `(1, 3)`, matching the
+	 * user's visual expectation that "down goes to whatever is below the
+	 * focused item, left side first".
+	 *
+	 * The loop is explicitly bounded by `max(dims.rows, dims.cols)` so it
+	 * cannot run away even if a future change corrupts the step size or
+	 * the boundary values. Only orthogonal deltas are supported; the
+	 * initial guard rejects zero-delta and diagonal calls that would
+	 * otherwise loop without making progress.
+	 *
+	 * @param deltaCol - Horizontal step: -1 (left), 0, or +1 (right)
+	 * @param deltaRow - Vertical step: -1 (up), 0, or +1 (down)
 	 */
 	private _navigateDirection(deltaCol: number, deltaRow: number): void {
+		// Only orthogonal unit steps are meaningful; reject zero-delta and
+		// diagonal calls defensively so the loop below is guaranteed to
+		// advance toward a grid boundary on every iteration.
+		const isVertical = deltaRow !== 0;
+		const isHorizontal = deltaCol !== 0;
+		if (isVertical === isHorizontal) return;
+
 		const items = this.getItems();
 		const focused = items[this._focusedItemIndex];
 		if (!focused) return;
@@ -814,31 +843,57 @@ export default class Tablar extends Control {
 		const dims = this._getPhysicalDimensions();
 		const gridItems = items.map((it) => it.toGridItem());
 
-		// Start from the edge of the focused item in the given direction
-		let startCol = phys.column;
-		let startRow = phys.row;
-		if (deltaCol > 0) startCol = phys.column + phys.columnSpan - 1;
-		if (deltaRow > 0) startRow = phys.row + phys.rowSpan - 1;
+		// Compute the primary axis bounds (how far we can walk in the
+		// pressed direction) and the scan window on the perpendicular
+		// axis (the focused item's physical footprint on the other axis).
+		let primary: number;
+		let primaryLimit: number;
+		let primaryStep: number;
+		let scanStart: number;
+		let scanEnd: number;
 
-		let col = startCol + deltaCol;
-		let row = startRow + deltaRow;
+		if (isVertical) {
+			primary = deltaRow > 0 ? phys.row + phys.rowSpan : phys.row - 1;
+			primaryLimit = deltaRow > 0 ? dims.rows : 1;
+			primaryStep = deltaRow;
+			scanStart = phys.column;
+			scanEnd = phys.column + phys.columnSpan - 1;
+		} else {
+			primary = deltaCol > 0 ? phys.column + phys.columnSpan : phys.column - 1;
+			primaryLimit = deltaCol > 0 ? dims.cols : 1;
+			primaryStep = deltaCol;
+			scanStart = phys.row;
+			scanEnd = phys.row + phys.rowSpan - 1;
+		}
 
-		while (col >= 1 && col <= dims.cols && row >= 1 && row <= dims.rows) {
-			const found = findItemAtPhysicalCell(
-				col,
-				row,
-				gridItems,
-				this.getColumns(),
-				this.getRows(),
-				this.getRotation(),
-			);
-			if (found && found.key !== focused.getKey()) {
-				const idx = items.findIndex((it) => it.getKey() === found.key);
-				if (idx >= 0) this._focusItem(idx);
-				return;
+		// Hard iteration cap: the longest possible walk is bounded by the
+		// physical grid's larger dimension. The explicit cap guarantees
+		// termination even if `primaryStep` or `primaryLimit` were ever
+		// corrupted by a future refactor, so this is an infinite-loop
+		// backstop on top of the in-range check inside the loop body.
+		const maxIterations = Math.max(dims.rows, dims.cols);
+		for (let i = 0; i < maxIterations; i++) {
+			if (primaryStep > 0 && primary > primaryLimit) return;
+			if (primaryStep < 0 && primary < primaryLimit) return;
+
+			for (let scan = scanStart; scan <= scanEnd; scan++) {
+				const col = isVertical ? scan : primary;
+				const row = isVertical ? primary : scan;
+				const found = findItemAtPhysicalCell(
+					col,
+					row,
+					gridItems,
+					this.getColumns(),
+					this.getRows(),
+					this.getRotation(),
+				);
+				if (found && found.key !== focused.getKey()) {
+					const idx = items.findIndex((it) => it.getKey() === found.key);
+					if (idx >= 0) this._focusItem(idx);
+					return;
+				}
 			}
-			col += deltaCol;
-			row += deltaRow;
+			primary += primaryStep;
 		}
 	}
 
