@@ -9,11 +9,11 @@
 					<HBox alignItems="End" class="sapUiTinyMargin" wrap="Wrap">
 						<VBox class="sapUiTinyMarginEnd">
 							<Label text="Cols" />
-							<StepInput value="{playground>/columns}" min="1" max="10" step="1" width="7rem" />
+							<StepInput value="{playground>/columns}" min="1" max="50" step="1" width="7rem" />
 						</VBox>
 						<VBox class="sapUiTinyMarginEnd">
 							<Label text="Rows" />
-							<StepInput value="{playground>/rows}" min="1" max="10" step="1" width="7rem" />
+							<StepInput value="{playground>/rows}" min="1" max="50" step="1" width="7rem" />
 						</VBox>
 						<VBox class="sapUiTinyMarginEnd">
 							<Label text="Width" />
