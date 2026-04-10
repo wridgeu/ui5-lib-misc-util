@@ -64,6 +64,13 @@ export default class Tablar extends Control {
 			dragDropAutoUpdate: { type: "boolean", defaultValue: true },
 		},
 		dnd: { draggable: false, droppable: true },
+		associations: {
+			ariaLabelledBy: {
+				type: "sap.ui.core.Control",
+				multiple: true,
+				singularName: "ariaLabelledBy",
+			},
+		},
 		aggregations: {
 			items: {
 				type: "ui5.misc.util.gridvis.tablar.TablarItem",
@@ -159,6 +166,7 @@ export default class Tablar extends Control {
 	private _resourceBundle!: ResourceBundle | undefined;
 	private _dndConfigured!: boolean;
 	private _focusedItemIndex!: number;
+	private _domListenerController!: AbortController | undefined;
 	private _keyboardDragState!:
 		| {
 				draggedItem: TablarItem;
@@ -174,6 +182,7 @@ export default class Tablar extends Control {
 		this._resourceBundle = undefined;
 		this._dndConfigured = false;
 		this._focusedItemIndex = 0;
+		this._domListenerController = undefined;
 		this._keyboardDragState = undefined;
 	}
 
@@ -261,31 +270,45 @@ export default class Tablar extends Control {
 			this._focusedItemIndex = Math.min(this._focusedItemIndex, items.length - 1);
 		}
 
+		// Abort previous listeners before attaching new ones — prevents
+		// accumulation since apiVersion 4 patches the DOM in place.
+		this._domListenerController?.abort();
+		this._domListenerController = new AbortController();
+		const { signal } = this._domListenerController;
+
 		// Track focus changes from mouse clicks
 		const domRef = this.getDomRef() as HTMLElement | null;
 		if (domRef) {
-			domRef.addEventListener("focusin", (e: FocusEvent) => {
-				const target = e.target as HTMLElement;
-				const key = target?.getAttribute("data-tablar-key");
-				if (key) {
-					const idx = this.getItems().findIndex((it) => it.getKey() === key);
-					if (idx >= 0 && idx !== this._focusedItemIndex) {
-						const prevDom = this.getItems()[this._focusedItemIndex]?.getDomRef();
-						if (prevDom) prevDom.setAttribute("tabindex", "-1");
-						target.setAttribute("tabindex", "0");
-						this._focusedItemIndex = idx;
+			domRef.addEventListener(
+				"focusin",
+				(e: FocusEvent) => {
+					const target = e.target as HTMLElement;
+					const key = target?.getAttribute("data-tablar-key");
+					if (key) {
+						const idx = this.getItems().findIndex((it) => it.getKey() === key);
+						if (idx >= 0 && idx !== this._focusedItemIndex) {
+							const prevDom = this.getItems()[this._focusedItemIndex]?.getDomRef();
+							if (prevDom) prevDom.setAttribute("tabindex", "-1");
+							target.setAttribute("tabindex", "0");
+							this._focusedItemIndex = idx;
+						}
 					}
-				}
-			});
+				},
+				{ signal },
+			);
 
-			domRef.addEventListener("focusout", (e: FocusEvent) => {
-				if (this._keyboardDragState) {
-					const related = e.relatedTarget as HTMLElement | null;
-					if (!related || !domRef.contains(related)) {
-						this._cancelKeyboardDrag();
+			domRef.addEventListener(
+				"focusout",
+				(e: FocusEvent) => {
+					if (this._keyboardDragState) {
+						const related = e.relatedTarget as HTMLElement | null;
+						if (!related || !domRef.contains(related)) {
+							this._cancelKeyboardDrag();
+						}
 					}
-				}
-			});
+				},
+				{ signal },
+			);
 		}
 	}
 
@@ -411,23 +434,22 @@ export default class Tablar extends Control {
 		let indicatorState: "valid" | "swap" | "blocked";
 		if (collision.fits) {
 			indicatorState = "valid";
-		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length > 0) {
+		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
 			const sourceCol = draggedControl.getColumn();
 			const sourceRow = draggedControl.getRow();
-			const swapFeasible = collision.occupyingItems.every((occItem) => {
-				const filtered = gridItems.filter(
-					(gi) => gi.key !== draggedControl.getKey() && gi.key !== occItem.key,
-				);
-				return checkCollision(
-					sourceCol,
-					sourceRow,
-					occItem.columnSpan,
-					occItem.rowSpan,
-					this.getColumns(),
-					this.getRows(),
-					filtered,
-				).fits;
-			});
+			const occItem = collision.occupyingItems[0];
+			const filtered = gridItems.filter(
+				(gi) => gi.key !== draggedControl.getKey() && gi.key !== occItem.key,
+			);
+			const swapFeasible = checkCollision(
+				sourceCol,
+				sourceRow,
+				occItem.columnSpan,
+				occItem.rowSpan,
+				this.getColumns(),
+				this.getRows(),
+				filtered,
+			).fits;
 			indicatorState = swapFeasible ? "swap" : "blocked";
 		} else {
 			indicatorState = "blocked";
@@ -592,7 +614,27 @@ export default class Tablar extends Control {
 		if (collision.fits) {
 			action = "move";
 		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length > 0) {
-			action = "swap";
+			// Verify swap feasibility BEFORE firing dropRequested so the event
+			// carries an accurate action. Only single-item swaps are supported —
+			// multi-item swaps would place all occupying items at the same
+			// source cell, causing overlaps.
+			if (collision.occupyingItems.length === 1) {
+				const occItem = collision.occupyingItems[0];
+				const filteredCheck = checkCollision(
+					sourceCol,
+					sourceRow,
+					occItem.columnSpan,
+					occItem.rowSpan,
+					this.getColumns(),
+					this.getRows(),
+					gridItems.filter(
+						(gi) => gi.key !== draggedControl.getKey() && gi.key !== occItem.key,
+					),
+				);
+				action = filteredCheck.fits ? "swap" : "blocked";
+			} else {
+				action = "blocked";
+			}
 		} else {
 			action = "blocked";
 		}
@@ -633,37 +675,10 @@ export default class Tablar extends Control {
 			}
 			result = { success: true, reason: "Moved to target position" };
 		} else if (action === "swap") {
-			let allFit = true;
-
-			for (const occItem of collision.occupyingItems) {
-				const filteredCheck = checkCollision(
-					sourceCol,
-					sourceRow,
-					occItem.columnSpan,
-					occItem.rowSpan,
-					this.getColumns(),
-					this.getRows(),
-					gridItems.filter(
-						(gi) => gi.key !== draggedControl.getKey() && gi.key !== occItem.key,
-					),
-				);
-				if (!filteredCheck.fits) {
-					allFit = false;
-					break;
-				}
-			}
-
-			if (allFit && this.getDragDropAutoUpdate()) {
+			if (this.getDragDropAutoUpdate()) {
 				this._updateItemPositions(draggedControl, targetCol, targetRow, collision);
-				result = { success: true, reason: "Swapped with existing items" };
-			} else if (allFit) {
-				result = { success: true, reason: "Swapped with existing items" };
-			} else {
-				result = {
-					success: false,
-					reason: "Swap target items do not fit at source position",
-				};
 			}
+			result = { success: true, reason: "Swapped with existing items" };
 		} else {
 			result = { success: false, reason: "Target position is occupied" };
 		}
@@ -904,23 +919,22 @@ export default class Tablar extends Control {
 		let indicatorState: "valid" | "swap" | "blocked";
 		if (collision.fits) {
 			indicatorState = "valid";
-		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length > 0) {
+		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
 			const sourceCol = dragged.getColumn();
 			const sourceRow = dragged.getRow();
-			const swapFeasible = collision.occupyingItems.every((occItem) => {
-				const filtered = gridItems.filter(
-					(gi) => gi.key !== dragged.getKey() && gi.key !== occItem.key,
-				);
-				return checkCollision(
-					sourceCol,
-					sourceRow,
-					occItem.columnSpan,
-					occItem.rowSpan,
-					this.getColumns(),
-					this.getRows(),
-					filtered,
-				).fits;
-			});
+			const occItem = collision.occupyingItems[0];
+			const filtered = gridItems.filter(
+				(gi) => gi.key !== dragged.getKey() && gi.key !== occItem.key,
+			);
+			const swapFeasible = checkCollision(
+				sourceCol,
+				sourceRow,
+				occItem.columnSpan,
+				occItem.rowSpan,
+				this.getColumns(),
+				this.getRows(),
+				filtered,
+			).fits;
 			indicatorState = swapFeasible ? "swap" : "blocked";
 		} else {
 			indicatorState = "blocked";
@@ -1011,10 +1025,49 @@ export default class Tablar extends Control {
 			dragged.getKey(),
 		);
 
-		const action: "move" | "swap" = collision.fits ? "move" : "swap";
+		let action: "move" | "swap" | "blocked";
 		const occupyingTablarItems = collision.occupyingItems
 			.map((gi) => this.getItems().find((i) => i.getKey() === gi.key))
 			.filter(Boolean) as TablarItem[];
+
+		if (collision.fits) {
+			action = "move";
+		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
+			const occItem = collision.occupyingItems[0];
+			const filtered = gridItems.filter(
+				(gi) => gi.key !== dragged.getKey() && gi.key !== occItem.key,
+			);
+			const swapFeasible = checkCollision(
+				sourceCol,
+				sourceRow,
+				occItem.columnSpan,
+				occItem.rowSpan,
+				this.getColumns(),
+				this.getRows(),
+				filtered,
+			).fits;
+			action = swapFeasible ? "swap" : "blocked";
+		} else {
+			action = "blocked";
+		}
+
+		if (action === "blocked") {
+			this._cancelKeyboardDrag();
+			this.fireEvent("drop", {
+				dragged,
+				sourceColumn: sourceCol,
+				sourceRow: sourceRow,
+				targetColumn: targetCol,
+				targetRow: targetRow,
+				occupyingItems: occupyingTablarItems,
+				result: {
+					success: false,
+					reason: "Target position is occupied",
+				} as TablarDragResult,
+				browserEvent: null,
+			});
+			return;
+		}
 
 		const allowed = this.fireEvent(
 			"dropRequested",
@@ -1131,8 +1184,23 @@ export default class Tablar extends Control {
 		let indicatorState: "valid" | "swap" | "blocked";
 		if (collision.fits) {
 			indicatorState = "valid";
-		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length > 0) {
-			indicatorState = "swap";
+		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
+			const sourceCol = state.draggedItem.getColumn();
+			const sourceRow = state.draggedItem.getRow();
+			const occItem = collision.occupyingItems[0];
+			const filtered = gridItems.filter(
+				(gi) => gi.key !== state.draggedItem.getKey() && gi.key !== occItem.key,
+			);
+			const swapFeasible = checkCollision(
+				sourceCol,
+				sourceRow,
+				occItem.columnSpan,
+				occItem.rowSpan,
+				this.getColumns(),
+				this.getRows(),
+				filtered,
+			).fits;
+			indicatorState = swapFeasible ? "swap" : "blocked";
 		} else {
 			indicatorState = "blocked";
 		}
@@ -1228,6 +1296,8 @@ export default class Tablar extends Control {
 	}
 
 	exit(): void {
+		this._domListenerController?.abort();
+		this._domListenerController = undefined;
 		this._cancelKeyboardDrag();
 		this._removeDropIndicator();
 		this._resourceBundle = undefined;

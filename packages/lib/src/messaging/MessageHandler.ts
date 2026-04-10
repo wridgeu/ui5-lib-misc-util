@@ -63,9 +63,13 @@ export default class MessageHandler extends BaseObject {
 		if (i18nModel) {
 			const bundleOrPromise = i18nModel.getResourceBundle();
 			if (bundleOrPromise instanceof Promise) {
-				bundleOrPromise.then((bundle) => {
-					this.resourceBundle = bundle;
-				});
+				bundleOrPromise
+					.then((bundle) => {
+						this.resourceBundle = bundle;
+					})
+					.catch((error) => {
+						logger.error("Failed to load i18n ResourceBundle", error);
+					});
 			} else {
 				this.resourceBundle = bundleOrPromise as ResourceBundle;
 			}

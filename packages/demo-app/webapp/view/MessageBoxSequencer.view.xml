@@ -8,10 +8,10 @@
 
 				<Panel headerText="Configuration" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiSmallMargin">
-						<Label text="Number of messages" />
-						<StepInput value="{playground>/messageCount}" min="1" max="10" step="1" class="sapUiSmallMarginBottom" />
-						<Label text="Message template (use #index for number)" />
-						<Input value="{playground>/messageTemplate}" class="sapUiSmallMarginBottom" />
+						<Label text="Number of messages" labelFor="messageCountInput" />
+						<StepInput id="messageCountInput" value="{playground>/messageCount}" min="1" max="10" step="1" class="sapUiSmallMarginBottom" />
+						<Label text="Message template (use #index for number)" labelFor="messageTemplateInput" />
+						<Input id="messageTemplateInput" value="{playground>/messageTemplate}" class="sapUiSmallMarginBottom" />
 						<HBox>
 							<Button text="Queue Messages" press=".onQueueBatch" type="Emphasized" class="sapUiSmallMarginEnd" />
 							<Button text="Queue Single Message" press=".onQueueSingle" class="sapUiSmallMarginEnd" />

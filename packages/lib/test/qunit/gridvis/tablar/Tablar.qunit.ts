@@ -63,7 +63,7 @@ sap.ui.define(
 				const tablar = createTablar();
 				assert.strictEqual(tablar.getColumns(), 1, "Default columns = 1");
 				assert.strictEqual(tablar.getRows(), 1, "Default rows = 1");
-				assert.strictEqual(tablar.getCellWidth(), "auto", "Default cellWidth = auto");
+				assert.strictEqual(tablar.getCellWidth(), "1fr", "Default cellWidth = 1fr");
 				assert.strictEqual(tablar.getCellHeight(), "5rem", "Default cellHeight = 5rem");
 				assert.strictEqual(tablar.getGap(), "0.25rem", "Default gap = 0.25rem");
 				assert.strictEqual(tablar.getRotation(), 0, "Default rotation = 0");

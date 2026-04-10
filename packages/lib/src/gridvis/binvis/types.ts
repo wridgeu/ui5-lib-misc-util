@@ -7,6 +7,7 @@ export interface UI5PseudoEvent {
 	readonly originalEvent?: MouseEvent | TouchEvent | PointerEvent | KeyboardEvent;
 	readonly clientX?: number;
 	readonly clientY?: number;
+	preventDefault(): void;
 }
 
 /** The corner where segment 0 is placed. */

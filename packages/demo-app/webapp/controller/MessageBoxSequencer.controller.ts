@@ -8,7 +8,7 @@ export default class MessageBoxSequencerCtrl extends BaseController {
 	public onInit(): void {
 		const model = new JSONModel({
 			messageCount: 3,
-			messageTemplate: "Message #{index}",
+			messageTemplate: "Message #index",
 			queueDepth: 0,
 			eventLog: "",
 		});

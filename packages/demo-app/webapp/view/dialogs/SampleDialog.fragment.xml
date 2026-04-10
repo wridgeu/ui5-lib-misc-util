@@ -4,7 +4,7 @@
 	<Dialog id="sampleDialog" title="Sample Dialog">
 		<content>
 			<VBox class="sapUiSmallMargin">
-				<Label text="This is a sample dialog loaded via DialogManager." />
+				<Label text="This is a sample dialog loaded via DialogManager." labelFor="sampleInput" />
 				<Input id="sampleInput" placeholder="Enter something..." />
 			</VBox>
 		</content>

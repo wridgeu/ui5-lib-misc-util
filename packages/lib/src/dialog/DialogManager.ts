@@ -60,9 +60,13 @@ export default class DialogManager extends BaseObject {
 		const dialogId = DialogProvider.createDialogId(props);
 
 		let dialogProvider = this.dialogs.get(dialogId);
-		if (dialogProvider && props.configuration.cacheMode === "reuse") {
-			dialogProvider.updateData(props.data ?? null);
-			void dialogProvider.open();
+		if (dialogProvider) {
+			if (props.configuration.cacheMode === "reuse") {
+				dialogProvider.updateData(props.data ?? null);
+				void dialogProvider.open();
+			}
+			// Reuse: re-open with updated data. Destroy: return existing
+			// provider to prevent orphaned duplicate dialogs.
 			return dialogProvider;
 		}
 

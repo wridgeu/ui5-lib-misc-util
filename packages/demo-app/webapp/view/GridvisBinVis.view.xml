@@ -11,16 +11,16 @@
 					<VBox class="sapUiSmallMargin">
 						<HBox alignItems="Center" class="sapUiSmallMarginBottom">
 							<VBox class="sapUiSmallMarginEnd">
-								<Label text="Columns" />
-								<StepInput value="{playground>/columns}" min="1" max="6" step="1" />
+								<Label text="Columns" labelFor="binvisColsInput" />
+								<StepInput id="binvisColsInput" value="{playground>/columns}" min="1" max="6" step="1" />
 							</VBox>
 							<VBox class="sapUiSmallMarginEnd">
-								<Label text="Rows" />
-								<StepInput value="{playground>/rows}" min="1" max="6" step="1" />
+								<Label text="Rows" labelFor="binvisRowsInput" />
+								<StepInput id="binvisRowsInput" value="{playground>/rows}" min="1" max="6" step="1" />
 							</VBox>
 							<VBox class="sapUiSmallMarginEnd">
-								<Label text="Start Corner" />
-								<Select selectedKey="{playground>/startCorner}">
+								<Label text="Start Corner" labelFor="startCornerSelect" />
+								<Select id="startCornerSelect" selectedKey="{playground>/startCorner}">
 									<items>
 										<core:Item key="topLeft" text="Top Left" />
 										<core:Item key="topRight" text="Top Right" />
@@ -30,8 +30,8 @@
 								</Select>
 							</VBox>
 							<VBox class="sapUiSmallMarginEnd">
-								<Label text="Fill Order" />
-								<Select selectedKey="{playground>/fillOrder}">
+								<Label text="Fill Order" labelFor="fillOrderSelect" />
+								<Select id="fillOrderSelect" selectedKey="{playground>/fillOrder}">
 									<items>
 										<core:Item key="spiral" text="Spiral" />
 										<core:Item key="row" text="Row" />

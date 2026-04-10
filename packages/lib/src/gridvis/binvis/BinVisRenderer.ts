@@ -50,11 +50,13 @@ const BinVisRenderer = {
 			if (segment) {
 				rm.openStart("div", segment);
 				rm.attr("data-binvis-key", segment.getKey());
+				rm.attr("tabindex", segmentIndex === control.getFocusedSegmentIndex() ? "0" : "-1");
+				const labelParts = [segment.getTitle(), segment.getState()].filter(Boolean);
 				rm.accessibilityState(segment, {
 					role: "gridcell",
 					colindex: gridCol,
 					rowindex: gridRow,
-					label: segment.getTitle() || null,
+					label: labelParts.length > 0 ? labelParts.join(", ") : undefined,
 				});
 				rm.class("ui5MiscUtilBinVisSegment");
 				if (segment.getState()) {
@@ -62,7 +64,7 @@ const BinVisRenderer = {
 				}
 			} else {
 				rm.openStart("div");
-				rm.accessibilityState(undefined, {
+				rm.accessibilityState({
 					role: "gridcell",
 					colindex: gridCol,
 					rowindex: gridRow,

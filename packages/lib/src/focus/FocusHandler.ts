@@ -51,9 +51,18 @@ export default class FocusHandler extends BaseObject {
 			return;
 		}
 		this.stack.push(control);
-		if (!this.called) {
+
+		const delay = addDelay ? 1000 : 0;
+
+		if (this.called) {
+			// Reschedule if the new call requests a longer delay than already pending
+			if (addDelay && this.timeoutId !== null) {
+				clearTimeout(this.timeoutId);
+				this.timeoutId = setTimeout(() => this.flush(), delay);
+			}
+		} else {
 			this.called = true;
-			this.timeoutId = setTimeout(() => this.flush(), addDelay ? 1000 : 0);
+			this.timeoutId = setTimeout(() => this.flush(), delay);
 		}
 	}
 

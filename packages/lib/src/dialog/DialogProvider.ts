@@ -50,6 +50,8 @@ export default class DialogProvider extends EventProvider {
 	private readonly dependentTarget: "rootView" | "control" | "none";
 	private readonly cacheMode: "destroy" | "reuse";
 	private deferredEventHandlers: DeferredEventHandler[] = [];
+	private _openerElement: HTMLElement | null = null;
+	private _needsFocusRestore = false;
 
 	/**
 	 * Creates a stable dialog ID scoped to the root view.
@@ -92,10 +94,71 @@ export default class DialogProvider extends EventProvider {
 		if (this.isOpening) return;
 		this.isOpening = true;
 
-		if (this.cacheMode === "reuse" && this.dialog && this.controller) {
-			this.closeFired = false;
-			this.exitCalled = false;
-			await this.controller.onData(this.data);
+		try {
+			if (this.cacheMode === "reuse" && this.dialog && this.controller) {
+				this.closeFired = false;
+				this.exitCalled = false;
+				await this.controller.onData(this.data);
+
+				for (const handler of this.deferredEventHandlers) {
+					if (handler.persistent) {
+						this.dialog.attachEvent(handler.eventType, handler.callback);
+					} else {
+						this.dialog.attachEventOnce(handler.eventType, handler.callback);
+					}
+				}
+				this.deferredEventHandlers = [];
+
+				this.openOverlay();
+				this.isOpened = true;
+				return;
+			}
+
+			if (this.controllerModuleId) {
+				this.controller = (await Controller.create({
+					name: this.controllerModuleId,
+				})) as AbstractDialogController;
+			}
+
+			const loadedFragment = await Fragment.load({
+				id: this._dialogId,
+				name: this.dialogModuleId,
+				controller: this.controller,
+			});
+
+			if (Array.isArray(loadedFragment)) {
+				throw new Error(
+					`Fragment "${this.dialogModuleId}" must have a single root control, but returned an array.`,
+				);
+			}
+			this.dialog = loadedFragment as OverlayControl;
+
+			if (this.dependentTarget === "rootView") {
+				this.rootView.addDependent(this.dialog);
+			} else if (this.dependentTarget === "control" && this.dockingControl) {
+				(this.dockingControl as Control).addDependent(this.dialog);
+			}
+
+			if (this.controller) {
+				this.controller.setOwnerComponent(this.ownerComponent);
+				this.controller.setFragmentId(this._dialogId);
+				this.controller.onInit();
+				await this.controller.onData(this.data);
+				this.controller.onBeforeRendering();
+			}
+
+			if (this.hasCloseMethod() && !this.closeEvents.includes("afterClose")) {
+				this.closeEvents.push("afterClose");
+			}
+
+			for (const eventType of this.closeEvents) {
+				this.dialog.attachEvent(eventType, () => {
+					if (this.closeFired) return;
+					this.closeFired = true;
+					this.onClose();
+					this.fireEvent("CLOSE");
+				});
+			}
 
 			for (const handler of this.deferredEventHandlers) {
 				if (handler.persistent) {
@@ -107,89 +170,31 @@ export default class DialogProvider extends EventProvider {
 			this.deferredEventHandlers = [];
 
 			this.openOverlay();
+
+			if (this.controller) {
+				this.controller.onAfterRendering();
+			}
+
+			if (this.cancelPending) {
+				this.cancelPending = false;
+				if (!this.closeFired) {
+					this.closeFired = true;
+					this.onClose();
+					this.fireEvent("CLOSE");
+				}
+				return;
+			}
+
 			this.isOpened = true;
+		} finally {
 			this.isOpening = false;
-			return;
 		}
-
-		if (this.controllerModuleId) {
-			this.controller = (await Controller.create({
-				name: this.controllerModuleId,
-			})) as AbstractDialogController;
-		}
-
-		const loadedFragment = await Fragment.load({
-			id: this._dialogId,
-			name: this.dialogModuleId,
-			controller: this.controller,
-		});
-
-		if (Array.isArray(loadedFragment)) {
-			this.isOpening = false;
-			throw new Error(
-				`Fragment "${this.dialogModuleId}" must have a single root control, but returned an array.`,
-			);
-		}
-		this.dialog = loadedFragment as OverlayControl;
-
-		if (this.dependentTarget === "rootView") {
-			this.rootView.addDependent(this.dialog);
-		} else if (this.dependentTarget === "control" && this.dockingControl) {
-			(this.dockingControl as Control).addDependent(this.dialog);
-		}
-
-		if (this.controller) {
-			this.controller.setOwnerComponent(this.ownerComponent);
-			this.controller.setFragmentId(this._dialogId);
-			this.controller.onInit();
-			await this.controller.onData(this.data);
-			this.controller.onBeforeRendering();
-		}
-
-		if (this.hasCloseMethod() && !this.closeEvents.includes("afterClose")) {
-			this.closeEvents.push("afterClose");
-		}
-
-		for (const eventType of this.closeEvents) {
-			this.dialog.attachEvent(eventType, () => {
-				if (this.closeFired) return;
-				this.closeFired = true;
-				this.onClose();
-				this.fireEvent("CLOSE");
-			});
-		}
-
-		for (const handler of this.deferredEventHandlers) {
-			if (handler.persistent) {
-				this.dialog.attachEvent(handler.eventType, handler.callback);
-			} else {
-				this.dialog.attachEventOnce(handler.eventType, handler.callback);
-			}
-		}
-		this.deferredEventHandlers = [];
-
-		this.openOverlay();
-
-		if (this.controller) {
-			this.controller.onAfterRendering();
-		}
-
-		if (this.cancelPending) {
-			this.cancelPending = false;
-			this.isOpening = false;
-			if (!this.closeFired) {
-				this.closeFired = true;
-				this.onClose();
-				this.fireEvent("CLOSE");
-			}
-			return;
-		}
-
-		this.isOpened = true;
-		this.isOpening = false;
 	}
 
 	private openOverlay(): void {
+		this._openerElement = document.activeElement as HTMLElement | null;
+		// sap.m.Dialog restores focus internally; Popover/ResponsivePopover do not.
+		this._needsFocusRestore = "openBy" in this.dialog;
 		if ("openBy" in this.dialog && this.dockingControl) {
 			(this.dialog as Popover).openBy(this.dockingControl);
 		} else if ("open" in this.dialog) {
@@ -239,6 +244,19 @@ export default class DialogProvider extends EventProvider {
 		}
 
 		this.isOpened = false;
+
+		// Restore focus to the element that triggered the open.
+		// sap.m.Dialog handles focus restoration internally; only restore
+		// for Popover/ResponsivePopover which do not.
+		if (
+			this._needsFocusRestore &&
+			this._openerElement &&
+			document.body.contains(this._openerElement)
+		) {
+			this._openerElement.focus();
+		}
+		this._openerElement = null;
+		this._needsFocusRestore = false;
 	}
 
 	/**
@@ -321,6 +339,8 @@ export default class DialogProvider extends EventProvider {
 			this.controller = undefined;
 		}
 		this.deferredEventHandlers = [];
+		this._openerElement = null;
+		this._needsFocusRestore = false;
 		this.isOpened = false;
 		this.isOpening = false;
 		super.destroy();

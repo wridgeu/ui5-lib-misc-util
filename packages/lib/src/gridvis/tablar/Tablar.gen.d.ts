@@ -1,7 +1,8 @@
 import Event from "sap/ui/base/Event";
-import CSSGridTrack from "ui5/misc/util/CSSGridTrack";
+import type CSSGridTrack from "ui5/misc/util/CSSGridTrack";
 import { CSSSize } from "sap/ui/core/library";
 import TablarItem from "ui5/misc/util/gridvis/tablar/TablarItem";
+import type { TablarDragResult } from "./types";
 import { PropertyBindingInfo } from "sap/ui/base/ManagedObject";
 import { AggregationBindingInfo } from "sap/ui/base/ManagedObject";
 import { $ControlSettings } from "sap/ui/core/Control";
@@ -707,23 +708,23 @@ declare module "./Tablar" {
 	export interface Tablar$PressEventParameters {
 		column?: number;
 		row?: number;
-		item?: object;
-		browserEvent?: object;
+		item?: TablarItem | null;
+		browserEvent?: globalThis.Event;
 	}
 
 	/**
-     * Interface describing the parameters of Tablar's 'dropRequested' event.
-     * Fired before a drop action is executed. Call preventDefault() to deny
-    the drop. Consumers can use this for validation, confirmation dialogs,
-    or business rule enforcement.
-     */
+	 * Interface describing the parameters of Tablar's 'dropRequested' event.
+	 * Fired before a drop action is executed. Call preventDefault() to deny
+	 * the drop. Consumers can use this for validation, confirmation dialogs,
+	 * or business rule enforcement.
+	 */
 	export interface Tablar$DropRequestedEventParameters {
-		dragged?: object;
+		dragged?: TablarItem;
 		targetColumn?: number;
 		targetRow?: number;
-		occupyingItems?: object[];
-		action?: string;
-		browserEvent?: object;
+		occupyingItems?: TablarItem[];
+		action?: "move" | "swap" | "blocked";
+		browserEvent?: DragEvent | null;
 	}
 
 	/**
@@ -731,14 +732,14 @@ declare module "./Tablar" {
 	 * Fired after a drop action has been processed (or denied).
 	 */
 	export interface Tablar$DropEventParameters {
-		dragged?: object;
+		dragged?: TablarItem;
 		sourceColumn?: number;
 		sourceRow?: number;
 		targetColumn?: number;
 		targetRow?: number;
-		occupyingItems?: object[];
-		result?: object;
-		browserEvent?: object;
+		occupyingItems?: TablarItem[];
+		result?: TablarDragResult;
+		browserEvent?: DragEvent | null;
 	}
 
 	/**
@@ -746,10 +747,10 @@ declare module "./Tablar" {
 	 * Fired when an item rotation is requested. Call preventDefault() to deny.
 	 */
 	export interface Tablar$RotateRequestedEventParameters {
-		item?: object;
+		item?: TablarItem;
 		oldRotation?: number;
 		newRotation?: number;
-		browserEvent?: object;
+		browserEvent?: globalThis.Event;
 	}
 
 	/**

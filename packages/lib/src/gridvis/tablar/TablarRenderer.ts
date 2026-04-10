@@ -73,14 +73,18 @@ const TablarRenderer = {
 			rm.attr("data-tablar-row", String(item.getRow()));
 			const itemIndex = items.indexOf(item);
 			rm.attr("tabindex", itemIndex === control.getFocusedItemIndex() ? "0" : "-1");
+			const labelParts = [item.getTitle(), item.getState()].filter(Boolean);
 			rm.accessibilityState(item, {
 				role: "gridcell",
 				colindex: rotated.column,
 				rowindex: rotated.row,
-				colspan: rotated.columnSpan > 1 ? rotated.columnSpan : null,
-				rowspan: rotated.rowSpan > 1 ? rotated.rowSpan : null,
-				label: item.getTitle() || null,
+				colspan: rotated.columnSpan > 1 ? rotated.columnSpan : undefined,
+				rowspan: rotated.rowSpan > 1 ? rotated.rowSpan : undefined,
+				label: labelParts.length > 0 ? labelParts.join(", ") : undefined,
 			});
+			if (control.getDragDropEnabled()) {
+				rm.attr("aria-keyshortcuts", "r");
+			}
 			rm.class("ui5MiscUtilTablarCell");
 			if (item.getState()) {
 				rm.class(`ui5MiscUtilTablarCell--${item.getState()}`);

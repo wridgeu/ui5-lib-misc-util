@@ -8,28 +8,28 @@
 				<Panel headerText="Playground" class="sapUiSmallMarginBottom">
 					<HBox alignItems="End" class="sapUiTinyMargin" wrap="Wrap">
 						<VBox class="sapUiTinyMarginEnd">
-							<Label text="Cols" />
-							<StepInput value="{playground>/columns}" min="1" max="50" step="1" width="7rem" />
+							<Label text="Cols" labelFor="colsInput" />
+							<StepInput id="colsInput" value="{playground>/columns}" min="1" max="50" step="1" width="7rem" />
 						</VBox>
 						<VBox class="sapUiTinyMarginEnd">
-							<Label text="Rows" />
-							<StepInput value="{playground>/rows}" min="1" max="50" step="1" width="7rem" />
+							<Label text="Rows" labelFor="rowsInput" />
+							<StepInput id="rowsInput" value="{playground>/rows}" min="1" max="50" step="1" width="7rem" />
 						</VBox>
 						<VBox class="sapUiTinyMarginEnd">
-							<Label text="Width" />
-							<Input value="{playground>/cellWidth}" width="4.5rem" />
+							<Label text="Width" labelFor="widthInput" />
+							<Input id="widthInput" value="{playground>/cellWidth}" width="4.5rem" />
 						</VBox>
 						<VBox class="sapUiTinyMarginEnd">
-							<Label text="Height" />
-							<Input value="{playground>/cellHeight}" width="4.5rem" />
+							<Label text="Height" labelFor="heightInput" />
+							<Input id="heightInput" value="{playground>/cellHeight}" width="4.5rem" />
 						</VBox>
 						<VBox class="sapUiTinyMarginEnd">
-							<Label text="Gap" />
-							<Input value="{playground>/gap}" width="4.5rem" />
+							<Label text="Gap" labelFor="gapInput" />
+							<Input id="gapInput" value="{playground>/gap}" width="4.5rem" />
 						</VBox>
 						<VBox class="sapUiTinyMarginEnd">
-							<Label text="Rot." />
-							<Select selectedKey="{playground>/rotation}" width="5rem">
+							<Label text="Rot." labelFor="rotationSelect" />
+							<Select id="rotationSelect" selectedKey="{playground>/rotation}" width="5rem">
 								<items>
 									<core:Item key="0" text="0°" />
 									<core:Item key="90" text="90°" />
@@ -39,8 +39,8 @@
 							</Select>
 						</VBox>
 						<VBox class="sapUiTinyMarginEnd">
-							<Label text="Corners" />
-							<Select selectedKey="{playground>/cornerStyle}" change=".onCornerStyleChange" width="6rem">
+							<Label text="Corners" labelFor="cornerSelect" />
+							<Select id="cornerSelect" selectedKey="{playground>/cornerStyle}" change=".onCornerStyleChange" width="6rem">
 								<items>
 									<core:Item key="rounded" text="Round" />
 									<core:Item key="sharp" text="Sharp" />
@@ -48,8 +48,8 @@
 							</Select>
 						</VBox>
 						<VBox class="sapUiTinyMarginEnd">
-							<Label text="Layout" />
-							<Select change=".onLayoutPresetChange" width="8rem">
+							<Label text="Layout" labelFor="layoutSelect" />
+							<Select id="layoutSelect" change=".onLayoutPresetChange" width="8rem">
 								<items>
 									<core:Item key="default" text="Default" />
 									<core:Item key="sparse" text="Sparse" />

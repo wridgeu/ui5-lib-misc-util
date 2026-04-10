@@ -173,16 +173,6 @@ export function checkCollision(
 }
 
 /**
- * Calculate the drag offset -- where within a multi-span cell the user grabbed.
- * Used to position the dropped cell relative to where it was picked up.
- *
- * @param draggedColumn - 1-based column of the dragged item's origin
- * @param draggedRow - 1-based row of the dragged item's origin
- * @param grabColumn - 1-based column where the user clicked to start dragging
- * @param grabRow - 1-based row where the user clicked to start dragging
- * @returns The column and row offset to apply when dropping
- */
-/**
  * Find the item occupying a physical grid cell, accounting for spans and rotation.
  */
 export function findItemAtPhysicalCell(
@@ -215,6 +205,16 @@ export function findItemAtPhysicalCell(
 	return undefined;
 }
 
+/**
+ * Calculate the drag offset -- where within a multi-span cell the user grabbed.
+ * Used to position the dropped cell relative to where it was picked up.
+ *
+ * @param draggedColumn - 1-based column of the dragged item's origin
+ * @param draggedRow - 1-based row of the dragged item's origin
+ * @param grabColumn - 1-based column where the user clicked to start dragging
+ * @param grabRow - 1-based row where the user clicked to start dragging
+ * @returns The column and row offset to apply when dropping
+ */
 export function calculateDragOffset(
 	draggedColumn: number,
 	draggedRow: number,
