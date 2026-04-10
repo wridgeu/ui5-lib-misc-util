@@ -168,15 +168,12 @@ export default class Tablar extends Control {
 				tentativeRotation: number;
 		  }
 		| undefined;
-	private _mouseDraggedItem!: TablarItem | undefined;
-
 	init(): void {
 		this._dropIndicator = undefined;
 		this._indicatorGrid = undefined;
 		this._resourceBundle = undefined;
 		this._dndConfigured = false;
 		this._focusedItemIndex = 0;
-		this._mouseDraggedItem = undefined;
 		this._keyboardDragState = undefined;
 	}
 
@@ -357,7 +354,6 @@ export default class Tablar extends Control {
 
 		dragSession.setComplexData("tablarStartPos", pos);
 		dragSession.setComplexData("tablarDraggedControl", event.getParameter("target"));
-		this._mouseDraggedItem = event.getParameter("target") as TablarItem;
 	}
 
 	private _onDragOver(event: DropInfo$DragOverEvent): void {
@@ -531,7 +527,6 @@ export default class Tablar extends Control {
 			this._indicatorGrid.remove();
 			this._indicatorGrid = undefined;
 		}
-		this._mouseDraggedItem = undefined;
 	}
 
 	private _onDrop(event: DropInfo$DropEvent): void {
@@ -1161,29 +1156,6 @@ export default class Tablar extends Control {
 		);
 	}
 
-	/**
-	 * Rotate the dragged item during mouse DnD.
-	 * Applies rotation directly — the next dragOver picks up the new spans.
-	 */
-	private _rotateMouseDragItem(): void {
-		const item = this._mouseDraggedItem;
-		if (!item) return;
-
-		const oldRotation = item.getRotation();
-		const newRotation = (oldRotation + 90) % 360;
-
-		const allowed = this.fireEvent(
-			"rotateRequested",
-			{ item, oldRotation, newRotation, browserEvent: null },
-			true,
-		);
-
-		if (!allowed) return;
-
-		item.setProperty("rotation", newRotation);
-		this._announce("TABLAR_A11Y_ROTATED", item.getTitle() || item.getKey(), newRotation);
-	}
-
 	onkeydown(event: KeyboardEvent): void {
 		if (event.key === "Escape" && this._keyboardDragState) {
 			event.preventDefault();
@@ -1199,9 +1171,6 @@ export default class Tablar extends Control {
 			event.preventDefault();
 			if (this._keyboardDragState) {
 				this._rotateKeyboardDragItem();
-			} else if (this._dropIndicator) {
-				// Mouse drag is active (indicator exists but no keyboard drag state)
-				this._rotateMouseDragItem();
 			} else {
 				this._rotateItemInPlace(event);
 			}

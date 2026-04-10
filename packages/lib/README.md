@@ -453,7 +453,9 @@ The default `cellWidth` is `"1fr"`, which distributes available space equally ac
 
 Each `TablarItem` has a `rotation` property (0, 90, 180, 270) that swaps its `columnSpan` and `rowSpan` at 90/270 degrees. The item's content stays upright — only the grid footprint changes.
 
-Keyboard: press `R` on a focused item to rotate it 90° clockwise. During keyboard drag-and-drop, `R` rotates the item tentatively before dropping. Rotation is denied if the rotated footprint doesn't fit at the current position.
+Keyboard: press `R` on a focused item to rotate it 90° clockwise. During keyboard drag-and-drop (Space → arrows → Enter), `R` rotates the item tentatively before dropping. Rotation is denied if the rotated footprint doesn't fit at the current position.
+
+> **Note:** Rotation during mouse drag is not supported. The browser's native HTML5 Drag and Drop API does not dispatch keyboard events while a drag operation is active. Use keyboard DnD (Space to pick up) for full rotation support during drag.
 
 The `rotateRequested` event (cancelable) fires before any rotation is applied.
 
