@@ -10,11 +10,6 @@ import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import type Component from "sap/ui/core/Component";
 import type Message from "sap/ui/core/message/Message";
 
-interface SinonTestContext {
-	stub: sinon.SinonStubStatic;
-	spy: sinon.SinonSpyStatic;
-}
-
 // ---------------------------------------------------------------------------
 // Typed mock shapes and accessors for MessageHandler tests.
 // ---------------------------------------------------------------------------
@@ -228,7 +223,7 @@ QUnit.module("MessageHandler - show() display modes");
 
 QUnit.test(
 	"show() in TOAST mode calls MessageToast.show with resolved text",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		const toastStub = this.stub(MessageToast, "show");
 		const handler = new MessageHandler(makeComponent({ "msg.hello": "Hello world" }));
 
@@ -251,7 +246,7 @@ QUnit.test(
 
 QUnit.test(
 	"show() in BOX mode for Error calls MessageBox.error",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		const errorStub = this.stub(MessageBox, "error");
 		const handler = new MessageHandler(makeComponent({ "msg.err": "Boom" }));
 
@@ -270,7 +265,7 @@ QUnit.test(
 
 QUnit.test(
 	"show() in BOX mode defaults to information for Information type",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		const infoStub = this.stub(MessageBox, "information");
 		const handler = new MessageHandler(makeComponent({ "msg.info": "Just so you know" }));
 
@@ -288,7 +283,7 @@ QUnit.test(
 
 QUnit.test(
 	"show() in BOX mode for Warning calls MessageBox.warning",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		const warnStub = this.stub(MessageBox, "warning");
 		const handler = new MessageHandler(makeComponent({ "msg.warn": "Careful" }));
 
@@ -307,7 +302,7 @@ QUnit.test(
 
 QUnit.test(
 	"show() in BOX mode for Success calls MessageBox.success",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		const successStub = this.stub(MessageBox, "success");
 		const handler = new MessageHandler(makeComponent({ "msg.ok": "Saved" }));
 
@@ -325,7 +320,7 @@ QUnit.test(
 
 QUnit.test(
 	"show() in POPOVER mode adds a message via Messaging.addMessages",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		const addStub = this.stub(Messaging, "addMessages");
 		const handler = new MessageHandler(makeComponent({ "msg.popover": "Popover text" }));
 
@@ -346,7 +341,7 @@ QUnit.test(
 
 QUnit.test(
 	"show() with persist=true adds a persistent message in addition to display",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		const addStub = this.stub(Messaging, "addMessages");
 		this.stub(MessageBox, "error");
 		const handler = new MessageHandler(makeComponent({ "msg.persist": "Persistent" }));
@@ -373,7 +368,7 @@ QUnit.module("MessageHandler - show* delegation");
 
 QUnit.test(
 	"showError() delegates to show() with Error type and BOX default",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		const handler = new MessageHandler(makeComponent());
 		const showSpy = this.spy(handler, "show");
 
@@ -395,7 +390,7 @@ QUnit.test(
 
 QUnit.test(
 	"showError() logs stack when an error object is provided",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		const logErrorStub = this.stub(Log, "error");
 		const handler = new MessageHandler(makeComponent());
 		this.stub(handler, "show");
@@ -422,7 +417,7 @@ QUnit.test(
 
 QUnit.test(
 	"showWarning() delegates to show() with Warning type and BOX default",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		const handler = new MessageHandler(makeComponent());
 		const showSpy = this.spy(handler, "show");
 
@@ -443,7 +438,7 @@ QUnit.test(
 
 QUnit.test(
 	"showSuccess() delegates to show() with Success type and TOAST default",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		const handler = new MessageHandler(makeComponent());
 		const showSpy = this.spy(handler, "show");
 
@@ -464,7 +459,7 @@ QUnit.test(
 
 QUnit.test(
 	"showInfo() delegates to show() with Information type and TOAST default",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		const handler = new MessageHandler(makeComponent());
 		const showSpy = this.spy(handler, "show");
 
@@ -485,7 +480,7 @@ QUnit.test(
 
 QUnit.test(
 	"show* methods forward titleKey, messageArgs, persist, group, descriptionKey",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		const handler = new MessageHandler(makeComponent());
 		const showSpy = this.spy(handler, "show");
 
@@ -517,7 +512,7 @@ QUnit.module("MessageHandler - initResourceBundle");
 
 QUnit.test(
 	"catches rejected ResourceBundle promise without unhandled rejection",
-	async function (this: SinonTestContext, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const logErrorStub = this.stub(Log, "error");
 
 		const mockComponent = asComponent({
@@ -601,7 +596,7 @@ QUnit.module("MessageHandler - messaging service interactions");
 
 QUnit.test(
 	"addMessage creates a Message and calls Messaging.addMessages",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		const addStub = this.stub(Messaging, "addMessages");
 		const handler = new MessageHandler(
 			makeComponent({ "msg.key": "Hello {0}", "msg.desc": "Description" }),
@@ -634,7 +629,7 @@ QUnit.test(
 
 QUnit.test(
 	"removeMessages removes a single message from Messaging and ownMessages",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		this.stub(Messaging, "addMessages");
 		const removeStub = this.stub(Messaging, "removeMessages");
 		const handler = new MessageHandler(makeComponent({ "msg.key": "Hi" }));
@@ -660,7 +655,7 @@ QUnit.test(
 
 QUnit.test(
 	"removeMessages removes an array of messages",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		this.stub(Messaging, "addMessages");
 		const removeStub = this.stub(Messaging, "removeMessages");
 		const handler = new MessageHandler(makeComponent({ "msg.key": "Hi" }));
@@ -689,7 +684,7 @@ QUnit.test(
 
 QUnit.test(
 	"clearMessages removes only messages created by this instance",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		this.stub(Messaging, "addMessages");
 		const removeStub = this.stub(Messaging, "removeMessages");
 		const handler = new MessageHandler(makeComponent({ "msg.key": "Hi" }));
@@ -711,7 +706,7 @@ QUnit.test(
 
 QUnit.test(
 	"clearMessages is a no-op when no own messages exist",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		const removeStub = this.stub(Messaging, "removeMessages");
 		const handler = new MessageHandler(makeComponent());
 
@@ -725,7 +720,7 @@ QUnit.test(
 
 QUnit.test(
 	"destroy clears own messages via clearMessages",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		this.stub(Messaging, "addMessages");
 		const removeStub = this.stub(Messaging, "removeMessages");
 		const handler = new MessageHandler(makeComponent({ "msg.key": "Hi" }));

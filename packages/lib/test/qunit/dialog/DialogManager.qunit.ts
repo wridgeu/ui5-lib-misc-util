@@ -5,15 +5,6 @@ import type Component from "sap/ui/core/Component";
 import type View from "sap/ui/core/mvc/View";
 import type { IDialogProvider } from "ui5/misc/util/dialog/types";
 
-/**
- * Sinon-qunit-bridge injects `stub`, `spy`, `mock` onto the QUnit test
- * context (`this`) via a per-test sandbox that is auto-restored in afterEach.
- */
-interface SinonTestContext {
-	stub: sinon.SinonStubStatic;
-	spy: sinon.SinonSpyStatic;
-}
-
 // ---------------------------------------------------------------------
 // Typed mock shapes. DialogManager only touches a tiny slice of the
 // Component and View APIs in tests; we declare that slice and funnel
@@ -141,7 +132,7 @@ QUnit.test("destroy completes without error", (assert: Assert) => {
 let doubleOpenManager: InstanceType<typeof DialogManager>;
 
 QUnit.module("DialogManager - regression: destroy-mode double-open guard", {
-	beforeEach: function (this: SinonTestContext) {
+	beforeEach: function (this: sinon.SinonSandbox) {
 		this.stub(DialogProvider.prototype, "open").resolves();
 		doubleOpenManager = new DialogManager(makeMockComponent());
 	},
@@ -152,7 +143,7 @@ QUnit.module("DialogManager - regression: destroy-mode double-open guard", {
 
 QUnit.test(
 	"two rapid open() calls return the same provider instance",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		// Track every DialogProvider construction. `createDialogId` is
 		// invoked inside the constructor, so its call count is a lower
 		// bound on construction count. DialogManager.open() also calls
@@ -199,7 +190,7 @@ QUnit.test(
 let reuseManager: InstanceType<typeof DialogManager>;
 
 QUnit.module("DialogManager - open() with cacheMode reuse", {
-	beforeEach: function (this: SinonTestContext) {
+	beforeEach: function (this: sinon.SinonSandbox) {
 		this.stub(DialogProvider.prototype, "open").resolves();
 		reuseManager = new DialogManager(makeMockComponent());
 	},
@@ -210,7 +201,7 @@ QUnit.module("DialogManager - open() with cacheMode reuse", {
 
 QUnit.test(
 	"returns same provider and calls updateData on second open",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		const updateDataSpy = this.spy(DialogProvider.prototype, "updateData");
 
 		const rootView = makeMockRootView();
@@ -260,7 +251,7 @@ QUnit.test(
 let destroyInitialManager: InstanceType<typeof DialogManager>;
 
 QUnit.module("DialogManager - open() creates new provider in destroy mode initial call", {
-	beforeEach: function (this: SinonTestContext) {
+	beforeEach: function (this: sinon.SinonSandbox) {
 		this.stub(DialogProvider.prototype, "open").resolves();
 		destroyInitialManager = new DialogManager(makeMockComponent());
 	},
@@ -271,7 +262,7 @@ QUnit.module("DialogManager - open() creates new provider in destroy mode initia
 
 QUnit.test(
 	"creates, stores, opens and wires one-shot close handlers",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		const attachOnceSpy = this.spy(DialogProvider.prototype, "attachEventOnce");
 		const openStub = DialogProvider.prototype.open as sinon.SinonStub;
 
@@ -324,7 +315,7 @@ QUnit.test(
 let onCloseManager: InstanceType<typeof DialogManager>;
 
 QUnit.module("DialogManager - onDialogClose cleans up destroy-mode providers", {
-	beforeEach: function (this: SinonTestContext) {
+	beforeEach: function (this: sinon.SinonSandbox) {
 		this.stub(DialogProvider.prototype, "open").resolves();
 		onCloseManager = new DialogManager(makeMockComponent());
 	},
@@ -388,14 +379,14 @@ QUnit.test("reuse-mode provider is NOT removed from the map on CLOSE", (assert: 
 // Module: DialogManager - destroy() disposes all providers
 // ============================================================
 QUnit.module("DialogManager - destroy() disposes all providers", {
-	beforeEach: function (this: SinonTestContext) {
+	beforeEach: function (this: sinon.SinonSandbox) {
 		this.stub(DialogProvider.prototype, "open").resolves();
 	},
 });
 
 QUnit.test(
 	"all opened providers are destroyed and the map is cleared",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		const destroySpy = this.spy(DialogProvider.prototype, "destroy");
 		const manager = new DialogManager(makeMockComponent());
 		const rootView = makeMockRootView();

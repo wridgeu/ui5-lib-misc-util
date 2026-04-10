@@ -4,11 +4,6 @@ import MessageBoxSequencer from "ui5/misc/util/messageBoxSequencer/MessageBoxSeq
 
 import type Dialog from "sap/m/Dialog";
 
-interface SinonTestContext {
-	stub: sinon.SinonStubStatic;
-	spy: sinon.SinonSpyStatic;
-}
-
 // ---------------------------------------------------------------------
 // Test-internal typed mock shapes and accessors.
 // ---------------------------------------------------------------------
@@ -76,7 +71,7 @@ QUnit.module("MessageBoxSequencer - handleMessage");
 
 QUnit.test(
 	"handleMessage displays message immediately when no dialog open",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		const showStub = this.stub(MessageBox, "show");
 		// No dialog currently belongs to this sequencer
 		this.stub(InstanceManager, "getOpenDialogs").returns([]);
@@ -108,7 +103,7 @@ QUnit.test(
 
 QUnit.test(
 	"handleMessage queues subsequent messages in FIFO order when dialog is open",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		const seq = new MessageBoxSequencer();
 		const fakeDialog = {
 			getId: () => internals(seq)._dialogId,
@@ -146,7 +141,7 @@ QUnit.test(
 
 QUnit.test(
 	"afterCloseHandler advances to next queued message",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		const seq = new MessageBoxSequencer();
 		let attachedHandler: (() => void) | undefined;
 		let attachedListener: object | undefined;
@@ -197,7 +192,7 @@ QUnit.test(
 
 QUnit.test(
 	"afterCloseHandler dequeues next message even when InstanceManager still reports the closing dialog",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		// Regression: the previous implementation had _afterCloseHandler
 		// recurse through handleMessage(), which re-checked
 		// InstanceManager.getOpenDialogs() and pushed the next message back
@@ -270,7 +265,7 @@ QUnit.test(
 
 QUnit.test(
 	"handleMessage after destroy is safe and does not call MessageBox.show",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		const showStub = this.stub(MessageBox, "show");
 		this.stub(InstanceManager, "getOpenDialogs").returns([]);
 

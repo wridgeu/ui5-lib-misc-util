@@ -9,15 +9,6 @@ import type Popover from "sap/m/Popover";
 import type View from "sap/ui/core/mvc/View";
 import type AbstractDialogController from "ui5/misc/util/dialog/AbstractDialogController";
 
-/**
- * Sinon-qunit-bridge injects `stub`, `spy`, `mock` onto the QUnit test
- * context (`this`) via a per-test sandbox that is auto-restored in afterEach.
- */
-interface SinonTestContext {
-	stub: sinon.SinonStubStatic;
-	spy: sinon.SinonSpyStatic;
-}
-
 // ---------------------------------------------------------------------
 // Test-internal mock shapes. These capture exactly the subset of the
 // real UI5 APIs that DialogProvider touches in tests, so we can build
@@ -267,7 +258,7 @@ QUnit.module("DialogProvider - regression: open() try/finally resets isOpening o
 
 QUnit.test(
 	"isOpening is reset after Fragment.load rejects",
-	async function (this: SinonTestContext, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const fragmentLoad = this.stub(Fragment, "load").rejects(new Error("load failed"));
 
 		const provider = new DialogProvider(asComponent(), {
@@ -319,7 +310,7 @@ QUnit.module(
 
 QUnit.test(
 	"array return from Fragment.load throws with descriptive error",
-	async function (this: SinonTestContext, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		this.stub(Fragment, "load").resolves([] as unknown as Dialog);
 
 		const provider = new DialogProvider(asComponent(), {
@@ -357,7 +348,7 @@ QUnit.module("DialogProvider - regression: focus restoration flag");
 
 QUnit.test(
 	"_needsFocusRestore is true for Popover-like control (has openBy)",
-	async function (this: SinonTestContext, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const popover = createMockPopover();
 		this.stub(Fragment, "load").resolves(popover as unknown as Popover);
 
@@ -384,7 +375,7 @@ QUnit.test(
 
 QUnit.test(
 	"_needsFocusRestore is false for Dialog-like control (no openBy)",
-	async function (this: SinonTestContext, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const dialog = createMockDialog(); // no openBy
 		this.stub(Fragment, "load").resolves(dialog as unknown as Dialog);
 
@@ -411,7 +402,7 @@ QUnit.test(
 
 QUnit.test(
 	"opener element receives focus() after a Popover-like overlay closes",
-	async function (this: SinonTestContext, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		// Simulate a real opener button in the DOM. document.body.contains()
 		// is called by the close path to guard against removed elements, so
 		// we must actually attach and detach the element.
@@ -468,7 +459,7 @@ QUnit.test(
 
 QUnit.test(
 	"focus restore is skipped when the opener has been removed from the DOM",
-	async function (this: SinonTestContext, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const opener = document.createElement("button");
 		opener.id = "focus-restore-opener-removed";
 		document.body.appendChild(opener);
@@ -512,7 +503,7 @@ QUnit.module("DialogProvider - open() in reuse mode with existing dialog");
 
 QUnit.test(
 	"second open() reuses cached dialog and calls onData with latest data",
-	async function (this: SinonTestContext, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const dialog = createMockDialog();
 		const controller = createMockController();
 		const fragmentLoad = this.stub(Fragment, "load").resolves(dialog as unknown as Dialog);
@@ -568,7 +559,7 @@ QUnit.module("DialogProvider - close() deferred when still opening (cancelPendin
 
 QUnit.test(
 	"close() during open sets cancelPending and CLOSE fires after open completes",
-	async function (this: SinonTestContext, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const dialog = createMockDialog();
 		let resolveLoad!: (value: unknown) => void;
 		const pending = new Promise((resolve) => {
@@ -689,7 +680,7 @@ QUnit.module("DialogProvider - regression: INTERNAL_CLOSE flows through unified 
 
 QUnit.test(
 	"open() with no-close overlay registers INTERNAL_CLOSE as a close event",
-	async function (this: SinonTestContext, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		// Create a fake overlay that does NOT have a close() method. This is
 		// the code path where INTERNAL_CLOSE matters. We also omit `open` so the
 		// openOverlay() branch is a no-op in tests.
@@ -732,7 +723,7 @@ QUnit.test(
 
 QUnit.test(
 	"close() fires INTERNAL_CLOSE on the dialog, triggering the unified cleanup path",
-	async function (this: SinonTestContext, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		// Capture the INTERNAL_CLOSE listener when it's attached so we can
 		// simulate the dialog's own fireEvent() bubbling back into the
 		// closeEvents.forEach callback that calls onClose() + fireEvent("CLOSE").
@@ -832,7 +823,7 @@ QUnit.module("DialogProvider - once()");
 
 QUnit.test(
 	"resolves with the event when it fires after open()",
-	async function (this: SinonTestContext, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		// Build a dialog mock whose attachEventOnce captures the handler so
 		// the test can invoke it with a fake Event object.
 		const capturedHandlers: Record<string, (event: FakeEvent) => void> = {};
@@ -873,7 +864,7 @@ QUnit.test(
 
 QUnit.test(
 	"resolves with the event when the handler is deferred (pre-open)",
-	async function (this: SinonTestContext, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const capturedHandlers: Record<string, (event: FakeEvent) => void> = {};
 		const dialogMock = createMockDialog({
 			attachEvent: sinon.spy((eventName: string, handler: (event: FakeEvent) => void) => {
@@ -915,7 +906,7 @@ QUnit.test(
 
 QUnit.test(
 	"rejects when the dialog closes before the event fires",
-	async function (this: SinonTestContext, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const capturedHandlers: Record<string, (event?: FakeEvent) => void> = {};
 		const dialogMock = createMockDialog({
 			attachEvent: sinon.spy((eventName: string, handler: (event?: FakeEvent) => void) => {
@@ -964,7 +955,7 @@ QUnit.module("DialogProvider - lazyLibraries");
 
 QUnit.test(
 	"awaits Lib.load() for each configured library before Fragment.load()",
-	async function (this: SinonTestContext, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const libLoadSpy = this.stub(Lib, "load").resolves();
 		const fragmentLoadStub = this.stub(Fragment, "load").resolves(asDialog(createMockDialog()));
 		this.stub(Controller, "create").resolves(asController(createMockController()));
@@ -1001,7 +992,7 @@ QUnit.test(
 
 QUnit.test(
 	"does not call Lib.load when no lazyLibraries configured",
-	async function (this: SinonTestContext, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const libLoadSpy = this.spy(Lib, "load");
 		this.stub(Fragment, "load").resolves(asDialog(createMockDialog()));
 		this.stub(Controller, "create").resolves(asController(createMockController()));
@@ -1025,7 +1016,7 @@ QUnit.test(
 
 QUnit.test(
 	"open() rejects and resets isOpening when Lib.load() fails",
-	async function (this: SinonTestContext, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const loadError = new Error("simulated library load failure");
 		this.stub(Lib, "load").rejects(loadError);
 		const fragmentLoadStub = this.stub(Fragment, "load").resolves(asDialog(createMockDialog()));
@@ -1071,7 +1062,7 @@ QUnit.module("DialogProvider - destroy() settles pending once() promises");
 
 QUnit.test(
 	"destroy() rejects pending once() promise with the close-before-fire error",
-	async function (this: SinonTestContext, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const dialog = createEventBusDialog();
 		this.stub(Fragment, "load").resolves(dialog as unknown as Dialog);
 		this.stub(Controller, "create").resolves(asController(createMockController()));
@@ -1151,7 +1142,7 @@ QUnit.test(
 
 QUnit.test(
 	"destroy() does not double-fire CLOSE when already closed normally",
-	async function (this: SinonTestContext, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const dialog = createEventBusDialog();
 		this.stub(Fragment, "load").resolves(dialog as unknown as Dialog);
 		this.stub(Controller, "create").resolves(asController(createMockController()));
@@ -1193,7 +1184,7 @@ QUnit.module("DialogProvider - on() handler leak across reuse cycles");
 
 QUnit.test(
 	"unfired non-persistent handlers are detached before the next reuse cycle",
-	async function (this: SinonTestContext, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const dialog = createEventBusDialog();
 		const controller = createMockController();
 		this.stub(Fragment, "load").resolves(dialog as unknown as Dialog);
@@ -1284,7 +1275,7 @@ QUnit.test(
 
 QUnit.test(
 	"persistent handlers survive reuse cycles (control group)",
-	async function (this: SinonTestContext, assert: Assert) {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const dialog = createEventBusDialog();
 		const controller = createMockController();
 		this.stub(Fragment, "load").resolves(dialog as unknown as Dialog);

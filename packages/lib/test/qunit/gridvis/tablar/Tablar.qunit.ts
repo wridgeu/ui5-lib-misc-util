@@ -3,14 +3,6 @@ import nextUIUpdate from "sap/ui/qunit/utils/nextUIUpdate";
 import Tablar, { type $TablarSettings } from "ui5/misc/util/gridvis/tablar/Tablar";
 import TablarItem, { type $TablarItemSettings } from "ui5/misc/util/gridvis/tablar/TablarItem";
 
-/**
- * Sinon-qunit-bridge injects `stub`, `spy`, `mock` onto the QUnit test
- * context (`this`) via a per-test sandbox that is auto-restored in afterEach.
- */
-interface SinonTestContext {
-	spy: sinon.SinonSpyStatic;
-}
-
 // The generated `$TablarSettings` interface lists properties, aggregations
 // and events, but the UI5 type generator does not emit associations. The
 // `ariaLabelledBy` association (and its generated accessor methods) is
@@ -525,7 +517,7 @@ QUnit.test(
 
 QUnit.test(
 	"destroy() tears down the ItemNavigation delegate",
-	function (this: SinonTestContext, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		itemNavTablar = createTablar();
 		const nav = itemNavTablar.getItemNavigation();
 		assert.ok(nav, "Delegate exists before destroy");
