@@ -60,13 +60,40 @@ export default class GridvisTablar extends BaseController {
 
 	public onCellDrop(event: Tablar$DropEvent): void {
 		const result = event.getParameter("result");
+		const dragged = event.getParameter("dragged");
 		const srcCol = event.getParameter("sourceColumn");
 		const srcRow = event.getParameter("sourceRow");
 		const col = event.getParameter("targetColumn");
 		const row = event.getParameter("targetRow");
+		const occupying = event.getParameter("occupyingItems");
 		this.logEvent(
 			`Drop: (${srcCol},${srcRow}) -> (${col},${row}) - ${result?.success ? "OK" : "FAIL"}: ${result?.reason}`,
 		);
+
+		// Update the JSON model to keep bindings in sync.
+		// dragDropAutoUpdate sets properties on the elements directly, but
+		// with one-way model binding the model must also be updated.
+		if (result?.success && col != null && row != null) {
+			const tablarModel = this.getView()!.getModel("tablar") as JSONModel;
+			const items = tablarModel.getProperty("/items") as Record<string, unknown>[];
+			const draggedKey = dragged?.getKey();
+
+			if (result.reason?.includes("Swap") && occupying && srcCol != null && srcRow != null) {
+				for (const occ of occupying) {
+					const occIdx = items.findIndex((i) => i.key === occ.getKey());
+					if (occIdx >= 0) {
+						tablarModel.setProperty(`/items/${occIdx}/column`, srcCol);
+						tablarModel.setProperty(`/items/${occIdx}/row`, srcRow);
+					}
+				}
+			}
+
+			const draggedIdx = items.findIndex((i) => i.key === draggedKey);
+			if (draggedIdx >= 0) {
+				tablarModel.setProperty(`/items/${draggedIdx}/column`, col);
+				tablarModel.setProperty(`/items/${draggedIdx}/row`, row);
+			}
+		}
 	}
 
 	public onRotateRequested(event: Tablar$RotateRequestedEvent): void {
