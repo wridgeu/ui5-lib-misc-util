@@ -8,8 +8,6 @@ import type { DragInfo$DragStartEvent } from "sap/ui/core/dnd/DragInfo";
 import DropInfo from "sap/ui/core/dnd/DropInfo";
 import type { DropInfo$DragOverEvent } from "sap/ui/core/dnd/DropInfo";
 import type { DropInfo$DropEvent } from "sap/ui/core/dnd/DropInfo";
-// @ts-expect-error ManagedObjectObserver has no public type declarations
-import ManagedObjectObserver from "sap/ui/base/ManagedObjectObserver";
 import TablarRenderer from "./TablarRenderer";
 import TablarItem from "./TablarItem";
 import {
@@ -170,8 +168,6 @@ export default class Tablar extends Control {
 				tentativeRotation: number;
 		  }
 		| undefined;
-	private _observer!: ManagedObjectObserver;
-
 	init(): void {
 		this._dropIndicator = undefined;
 		this._indicatorGrid = undefined;
@@ -179,16 +175,6 @@ export default class Tablar extends Control {
 		this._dndConfigured = false;
 		this._focusedItemIndex = 0;
 		this._keyboardDragState = undefined;
-
-		// Observe grid-layout properties so active drags are cancelled
-		// when the grid dimensions change (positions become invalid).
-		this._observer = new ManagedObjectObserver(() => {
-			this._cancelKeyboardDrag();
-			this._removeDropIndicator();
-		});
-		this._observer.observe(this, {
-			properties: ["columns", "rows", "rotation"],
-		});
 	}
 
 	getFocusedItemIndex(): number {
@@ -1262,7 +1248,6 @@ export default class Tablar extends Control {
 	exit(): void {
 		this._cancelKeyboardDrag();
 		this._removeDropIndicator();
-		this._observer.disconnect();
 		this._resourceBundle = undefined;
 	}
 }
