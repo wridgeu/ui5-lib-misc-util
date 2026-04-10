@@ -474,10 +474,20 @@ export default class Tablar extends Control {
 		const domRef = this.getDomRef();
 		if (!domRef) return;
 
-		// Create the mirror grid overlay on first use. It sits absolutely
-		// positioned over the real grid with the same resolved track template,
-		// so the indicator can use grid-column/grid-row placement without
-		// participating in the real grid's auto track sizing.
+		// Detach the indicator grid before reading computed style so its
+		// content cannot skew the parent's auto-track sizing.
+		if (this._indicatorGrid?.parentNode) {
+			this._indicatorGrid.remove();
+		}
+
+		// Read computed style while the indicator grid is detached.
+		const computed = getComputedStyle(domRef);
+		const templateColumns = computed.gridTemplateColumns;
+		const templateRows = computed.gridTemplateRows;
+		const gap = computed.gap || `${computed.rowGap} ${computed.columnGap}`;
+		const padding = `${computed.paddingTop} ${computed.paddingRight} ${computed.paddingBottom} ${computed.paddingLeft}`;
+
+		// Create the mirror grid overlay on first use.
 		if (!this._indicatorGrid) {
 			this._indicatorGrid = document.createElement("div");
 			this._indicatorGrid.classList.add("ui5MiscUtilTablarIndicatorGrid");
@@ -485,18 +495,15 @@ export default class Tablar extends Control {
 			this._dropIndicator = document.createElement("div");
 			this._dropIndicator.classList.add("ui5MiscUtilTablarDropIndicator");
 			this._indicatorGrid.appendChild(this._dropIndicator);
-			domRef.appendChild(this._indicatorGrid);
-		} else if (!this._indicatorGrid.parentNode) {
-			domRef.appendChild(this._indicatorGrid);
 		}
 
-		// Sync the mirror grid's tracks with the real grid's resolved values.
-		// getComputedStyle resolves "auto" to pixel values (e.g. "120px 80px"),
-		// so the mirror's tracks are fixed and cannot be affected by the indicator.
-		const computed = getComputedStyle(domRef);
-		this._indicatorGrid.style.gridTemplateColumns = computed.gridTemplateColumns;
-		this._indicatorGrid.style.gridTemplateRows = computed.gridTemplateRows;
-		this._indicatorGrid.style.gap = computed.gap;
+		// Apply synced tracks and padding before re-attaching.
+		this._indicatorGrid.style.gridTemplateColumns = templateColumns;
+		this._indicatorGrid.style.gridTemplateRows = templateRows;
+		this._indicatorGrid.style.gap = gap;
+		this._indicatorGrid.style.padding = padding;
+
+		domRef.appendChild(this._indicatorGrid);
 
 		const rotated = rotateCoordinates(
 			column,
