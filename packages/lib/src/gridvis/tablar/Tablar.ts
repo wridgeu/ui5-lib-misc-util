@@ -178,41 +178,6 @@ export default class Tablar extends Control {
 		this._keyboardDragState = undefined;
 	}
 
-	// Typed getters
-	getColumns(): number {
-		return this.getProperty("columns");
-	}
-	getRows(): number {
-		return this.getProperty("rows");
-	}
-	getCellWidth(): string {
-		return this.getProperty("cellWidth");
-	}
-	getCellHeight(): string {
-		return this.getProperty("cellHeight");
-	}
-	getGap(): string {
-		return this.getProperty("gap");
-	}
-	getRotation(): number {
-		return this.getProperty("rotation");
-	}
-	getDragDropEnabled(): boolean {
-		return this.getProperty("dragDropEnabled");
-	}
-	getDropSwapEnabled(): boolean {
-		return this.getProperty("dropSwapEnabled");
-	}
-	getDragDropAutoUpdate(): boolean {
-		return this.getProperty("dragDropAutoUpdate");
-	}
-	getShowGrid(): boolean {
-		return this.getProperty("showGrid");
-	}
-	getItems(): TablarItem[] {
-		return (this.getAggregation("items") as TablarItem[]) ?? [];
-	}
-
 	getFocusedItemIndex(): number {
 		return this._focusedItemIndex;
 	}

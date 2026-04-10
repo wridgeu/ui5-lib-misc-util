@@ -1,5 +1,6 @@
 import type RenderManager from "sap/ui/core/RenderManager";
 import type BinVis from "./BinVis";
+import type { StartCorner, FillOrder } from "./types";
 import { getSegmentDomOrder } from "./types";
 
 /**
@@ -17,8 +18,8 @@ const BinVisRenderer = {
 		const segments = control.getSegments();
 		const columns = control.getColumns();
 		const rows = control.getRows();
-		const startCorner = control.getStartCorner();
-		const fillOrder = control.getFillOrder();
+		const startCorner = control.getStartCorner() as StartCorner;
+		const fillOrder = control.getFillOrder() as FillOrder;
 		const total = columns * rows;
 		const domOrder = getSegmentDomOrder(columns, rows, startCorner, fillOrder);
 

@@ -30,13 +30,15 @@
 		"build": "ui5 build --create-build-manifest",
 		"prepublishOnly": "npm run build",
 		"start": "ui5 serve",
-		"typecheck": "tsc --noEmit"
+		"typecheck": "tsc --noEmit",
+		"generate-interfaces": "npx @ui5/ts-interface-generator"
 	},
 	"devDependencies": {
 		"@openui5/types": "1.120.25",
 		"@types/qunit": "^2.19.13",
 		"@types/sinon": "^21.0.0",
 		"@ui5/cli": "^4.0.0",
+		"@ui5/ts-interface-generator": "^0.10.5",
 		"ui5-tooling-transpile": "^3.11.0"
 	},
 	"engines": {
