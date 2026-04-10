@@ -563,5 +563,121 @@ sap.ui.define(
 				provider.destroy();
 			});
 		});
+
+		// ---------------------------------------------------------------------
+		// Regression: INTERNAL_CLOSE unified cleanup path
+		// ---------------------------------------------------------------------
+
+		module(
+			"DialogProvider - regression: INTERNAL_CLOSE flows through unified cleanup",
+			(hooks) => {
+				let sandbox: sinon.SinonSandbox;
+
+				hooks.beforeEach(() => {
+					sandbox = sinon.createSandbox();
+				});
+
+				hooks.afterEach(() => {
+					sandbox.restore();
+				});
+
+				test("open() with no-close overlay registers INTERNAL_CLOSE as a close event", async (assert) => {
+					// Create a fake overlay that does NOT have a close() method — this is
+					// the code path where INTERNAL_CLOSE matters. We also omit `open` so the
+					// openOverlay() branch is a no-op in tests.
+					const noCloseOverlay = {
+						attachEvent: sinon.spy(),
+						attachEventOnce: sinon.spy(),
+						destroy: sinon.spy(),
+						addDependent: sinon.spy(),
+						isDestroyed: () => false,
+						fireEvent: sinon.spy(),
+					};
+					sandbox.stub(Fragment, "load").resolves(noCloseOverlay as unknown as Dialog);
+
+					const provider = new DialogProvider(asComponent(), {
+						id: "noCloseDialog",
+						rootView: createMockView(),
+						configuration: { fragmentName: "NoClose" },
+					});
+
+					await provider.open();
+
+					// The first positional argument to attachEvent(...) is the event name.
+					const attachedEvents = noCloseOverlay.attachEvent
+						.getCalls()
+						.map((c) => c.args[0] as string);
+
+					assert.ok(
+						attachedEvents.includes("INTERNAL_CLOSE"),
+						"INTERNAL_CLOSE listener is attached when the overlay has no close() method",
+					);
+					assert.notOk(
+						attachedEvents.includes("afterClose"),
+						"afterClose is NOT attached for overlays without a close() method",
+					);
+
+					provider.destroy();
+				});
+
+				test("close() fires INTERNAL_CLOSE on the dialog, triggering the unified cleanup path", async (assert) => {
+					// Capture the INTERNAL_CLOSE listener when it's attached so we can
+					// simulate the dialog's own fireEvent() bubbling back into the
+					// closeEvents.forEach callback that calls onClose() + fireEvent("CLOSE").
+					let capturedInternalCloseHandler: (() => void) | undefined;
+
+					const noCloseOverlay = {
+						attachEvent: sinon.spy((eventName: string, handler: () => void) => {
+							if (eventName === "INTERNAL_CLOSE") {
+								capturedInternalCloseHandler = handler;
+							}
+						}),
+						attachEventOnce: sinon.spy(),
+						destroy: sinon.spy(),
+						addDependent: sinon.spy(),
+						isDestroyed: () => false,
+						fireEvent: sinon.spy((eventName: string) => {
+							// Mirror real UI5 EventProvider semantics — firing dispatches to
+							// attached listeners. For this test we only care about the
+							// INTERNAL_CLOSE listener wired by DialogProvider.open().
+							if (eventName === "INTERNAL_CLOSE" && capturedInternalCloseHandler) {
+								capturedInternalCloseHandler();
+							}
+						}),
+					};
+					sandbox.stub(Fragment, "load").resolves(noCloseOverlay as unknown as Dialog);
+
+					const provider = new DialogProvider(asComponent(), {
+						id: "noCloseDialog2",
+						rootView: createMockView(),
+						configuration: { fragmentName: "NoClose" },
+					});
+
+					await provider.open();
+					assert.ok(capturedInternalCloseHandler, "INTERNAL_CLOSE handler was captured");
+
+					const providerCloseSpy = sinon.spy();
+					provider.attachEvent("CLOSE", providerCloseSpy);
+
+					provider.close();
+
+					assert.ok(
+						noCloseOverlay.fireEvent.calledWith("INTERNAL_CLOSE"),
+						"close() fires INTERNAL_CLOSE on the dialog, not on the provider",
+					);
+					assert.ok(
+						providerCloseSpy.calledOnce,
+						"Provider CLOSE event fires once via the unified cleanup listener",
+					);
+					assert.strictEqual(
+						internals(provider).isOpened,
+						false,
+						"isOpened reset to false via onClose() — unified cleanup ran",
+					);
+
+					provider.destroy();
+				});
+			},
+		);
 	},
 );

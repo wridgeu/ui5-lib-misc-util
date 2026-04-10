@@ -147,8 +147,16 @@ export default class DialogProvider extends EventProvider {
 				this.controller.onBeforeRendering();
 			}
 
-			if (this.hasCloseMethod() && !this.closeEvents.includes("afterClose")) {
-				this.closeEvents.push("afterClose");
+			if (this.hasCloseMethod()) {
+				if (!this.closeEvents.includes("afterClose")) {
+					this.closeEvents.push("afterClose");
+				}
+			} else if (!this.closeEvents.includes("INTERNAL_CLOSE")) {
+				// Overlay types without a native close() method (e.g. custom
+				// overlays) use INTERNAL_CLOSE as their close signal. Adding it
+				// to closeEvents routes them through the same cleanup path as
+				// the native close events below.
+				this.closeEvents.push("INTERNAL_CLOSE");
 			}
 
 			for (const eventType of this.closeEvents) {
@@ -219,7 +227,10 @@ export default class DialogProvider extends EventProvider {
 		if (this.hasCloseMethod()) {
 			(this.dialog as Dialog).close();
 		} else {
-			this.fireEvent("INTERNAL_CLOSE");
+			// Fire INTERNAL_CLOSE on the dialog so it flows through the
+			// unified cleanup listener attached in open() — ensures onClose()
+			// runs and the provider's CLOSE event still fires.
+			this.dialog.fireEvent("INTERNAL_CLOSE");
 		}
 	}
 
