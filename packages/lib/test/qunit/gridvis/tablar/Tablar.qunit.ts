@@ -3,6 +3,14 @@ import nextUIUpdate from "sap/ui/qunit/utils/nextUIUpdate";
 import Tablar, { type $TablarSettings } from "ui5/misc/util/gridvis/tablar/Tablar";
 import TablarItem, { type $TablarItemSettings } from "ui5/misc/util/gridvis/tablar/TablarItem";
 
+/**
+ * Sinon-qunit-bridge injects `stub`, `spy`, `mock` onto the QUnit test
+ * context (`this`) via a per-test sandbox that is auto-restored in afterEach.
+ */
+interface SinonTestContext {
+	spy: sinon.SinonSpyStatic;
+}
+
 // The generated `$TablarSettings` interface lists properties, aggregations
 // and events, but the UI5 type generator does not emit associations. The
 // `ariaLabelledBy` association (and its generated accessor methods) is
@@ -437,3 +445,139 @@ QUnit.test("exit() aborts pending listeners", async (assert: Assert) => {
 		"Controller aborted on destroy",
 	);
 });
+
+// ============================================================
+// Module: Tablar - regression: ItemNavigation delegate
+// ============================================================
+// Tablar delegates roving-tabindex management to a private
+// TablarFocusDelegate subclass of sap/ui/core/delegate/ItemNavigation.
+// The subclass keeps the inherited onfocusin tabindex handling and
+// no-ops the delegate's navigation methods so Tablar's own spatial
+// onsap* pseudo-event handlers stay authoritative. These tests lock in
+// the wiring so the refactor cannot silently regress to the pre-fix
+// manual tabindex code.
+let itemNavTablar: InstanceType<typeof Tablar> | undefined;
+const itemNavHooks = {
+	afterEach: () => {
+		if (itemNavTablar && !itemNavTablar.isDestroyed()) itemNavTablar.destroy();
+		itemNavTablar = undefined;
+	},
+};
+QUnit.module("Tablar - regression: ItemNavigation delegate", itemNavHooks);
+
+QUnit.test("ItemNavigation delegate is created in init()", (assert: Assert) => {
+	itemNavTablar = createTablar();
+	const nav = itemNavTablar.getItemNavigation();
+	assert.ok(nav, "ItemNavigation instance exists after init()");
+	assert.strictEqual(
+		typeof nav?.setItemDomRefs,
+		"function",
+		"Instance exposes ItemNavigation API (setItemDomRefs)",
+	);
+});
+
+QUnit.test("ItemNavigation is registered as an event delegate", (assert: Assert) => {
+	itemNavTablar = createTablar();
+	const nav = itemNavTablar.getItemNavigation();
+	// aDelegates is a UI5-private field on sap/ui/core/Element that holds
+	// the addEventDelegate registrations. Inspecting it lets us assert the
+	// delegate was actually wired without going through rendering.
+	const delegates =
+		(itemNavTablar as unknown as { aDelegates?: Array<{ oDelegate: unknown }> }).aDelegates ??
+		[];
+	const found = delegates.some((d) => d.oDelegate === nav);
+	assert.ok(found, "Delegate appears in the control's aDelegates list");
+});
+
+QUnit.test(
+	"onAfterRendering configures root DOM ref and item DOM refs on the delegate",
+	async (assert: Assert) => {
+		itemNavTablar = createTablar({
+			columns: 3,
+			rows: 2,
+			items: [
+				createItem({ key: "a", column: 1, row: 1, title: "A" }),
+				createItem({ key: "b", column: 2, row: 1, title: "B" }),
+				createItem({ key: "c", column: 3, row: 1, title: "C" }),
+			],
+		});
+		itemNavTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const nav = itemNavTablar.getItemNavigation();
+		assert.ok(nav, "Delegate exists after rendering");
+		assert.strictEqual(
+			nav?.getRootDomRef(),
+			itemNavTablar.getDomRef(),
+			"Root DOM ref is the control root",
+		);
+		const itemRefs = (nav?.getItemDomRefs() ?? []) as HTMLElement[];
+		assert.strictEqual(
+			itemRefs.length,
+			3,
+			"All three item DOM refs are registered on the delegate",
+		);
+		for (const ref of itemRefs) {
+			assert.ok(ref.hasAttribute("data-tablar-key"), "Registered refs are the item cells");
+		}
+	},
+);
+
+QUnit.test(
+	"destroy() tears down the ItemNavigation delegate",
+	function (this: SinonTestContext, assert: Assert) {
+		itemNavTablar = createTablar();
+		const nav = itemNavTablar.getItemNavigation();
+		assert.ok(nav, "Delegate exists before destroy");
+		const destroySpy = this.spy(nav!, "destroy");
+
+		itemNavTablar.destroy();
+
+		assert.ok(destroySpy.calledOnce, "Delegate destroy() was called");
+		assert.strictEqual(
+			itemNavTablar.getItemNavigation(),
+			undefined,
+			"Delegate reference cleared after destroy",
+		);
+	},
+);
+
+QUnit.test(
+	"delegate's navigation handlers are no-ops (Tablar's spatial handlers stay authoritative)",
+	(assert: Assert) => {
+		itemNavTablar = createTablar();
+		const nav = itemNavTablar.getItemNavigation() as
+			| {
+					onsapnext?: (event?: unknown) => void;
+					onsapprevious?: (event?: unknown) => void;
+					onsaphome?: (event?: unknown) => void;
+					onsapend?: (event?: unknown) => void;
+					onsappageup?: (event?: unknown) => void;
+					onsappagedown?: (event?: unknown) => void;
+			  }
+			| undefined;
+		assert.ok(nav, "Delegate exists");
+		// Each overridden method must exist on the delegate and must not
+		// throw when called without an event payload. The subclass no-ops
+		// the navigation handlers so Tablar's own onsap* pseudo-event
+		// handlers are the only ones that react to arrow/Home/End/PageUp/
+		// PageDown inputs.
+		for (const fn of [
+			nav?.onsapnext,
+			nav?.onsapprevious,
+			nav?.onsaphome,
+			nav?.onsapend,
+			nav?.onsappageup,
+			nav?.onsappagedown,
+		] as Array<((event?: unknown) => void) | undefined>) {
+			assert.strictEqual(typeof fn, "function", "Navigation handler is present");
+			let threw = false;
+			try {
+				fn?.();
+			} catch {
+				threw = true;
+			}
+			assert.strictEqual(threw, false, "Navigation handler executes without throwing");
+		}
+	},
+);

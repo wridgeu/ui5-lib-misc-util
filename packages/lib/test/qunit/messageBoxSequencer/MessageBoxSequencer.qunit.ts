@@ -196,6 +196,79 @@ QUnit.test(
 );
 
 QUnit.test(
+	"afterCloseHandler dequeues next message even when InstanceManager still reports the closing dialog",
+	function (this: SinonTestContext, assert: Assert) {
+		// Regression: the previous implementation had _afterCloseHandler
+		// recurse through handleMessage(), which re-checked
+		// InstanceManager.getOpenDialogs() and pushed the next message back
+		// onto the queue if the just-closed dialog was still registered.
+		// Whether that happened depended on the order in which sap.m's
+		// internal afterClose listener and our listener ran: if our
+		// listener ran first, the dialog was still in the registry and the
+		// queue silently stalled because _handlerAttached had already been
+		// cleared. After the refactor, _afterCloseHandler shows the next
+		// message directly via _showAndAttach without re-querying
+		// InstanceManager, so the dequeue is independent of listener order.
+		const seq = new MessageBoxSequencer();
+		let attachedHandler: (() => void) | undefined;
+		let attachedListener: object | undefined;
+		const fakeDialog = {
+			getId: () => internals(seq)._dialogId,
+			attachAfterClose: (fn: () => void, listener: object) => {
+				attachedHandler = fn;
+				attachedListener = listener;
+			},
+			detachAfterClose: this.spy(),
+		};
+
+		const openDialogsStub = this.stub(InstanceManager, "getOpenDialogs");
+		// First handleMessage sees an empty registry and shows msg 1; the
+		// subsequent calls (including the one performed from inside
+		// _afterCloseHandler) see the dialog as still open, which is the
+		// hostile listener-order scenario the refactor must tolerate.
+		openDialogsStub.onCall(0).returns([]);
+		openDialogsStub.returns([asDialog(fakeDialog)]);
+
+		const showStub = this.stub(MessageBox, "show");
+
+		seq.handleMessage("msg 1");
+		seq.handleMessage("msg 2");
+
+		assert.ok(showStub.calledOnce, "msg 1 shown on the first call");
+		assert.strictEqual(
+			internals(seq)._messageQueue.length,
+			1,
+			"msg 2 is queued because the registry reports dialog A as still open",
+		);
+		assert.ok(attachedHandler, "afterClose handler attached to dialog A");
+
+		// Simulate sap.m running our listener BEFORE its own destroy listener.
+		// At this moment InstanceManager still reports dialog A as open. The
+		// refactored _afterCloseHandler must dequeue msg 2 and show it
+		// anyway, because it no longer goes through the InstanceManager
+		// check in handleMessage().
+		attachedHandler?.call(attachedListener);
+
+		assert.ok(
+			showStub.calledTwice,
+			"msg 2 shown despite InstanceManager still reporting the closing dialog",
+		);
+		assert.strictEqual(
+			showStub.secondCall.args[0],
+			"msg 2",
+			"Second show uses msg 2 (FIFO preserved)",
+		);
+		assert.strictEqual(
+			internals(seq)._messageQueue.length,
+			0,
+			"Queue is drained after the dequeue",
+		);
+
+		seq.destroy();
+	},
+);
+
+QUnit.test(
 	"handleMessage after destroy is safe and does not call MessageBox.show",
 	function (this: SinonTestContext, assert: Assert) {
 		const showStub = this.stub(MessageBox, "show");
