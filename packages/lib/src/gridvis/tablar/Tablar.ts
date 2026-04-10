@@ -780,7 +780,11 @@ export default class Tablar extends Control {
 			return;
 		}
 
-		if (this._keyboardDragState) return;
+		// Space toggles: pick up if idle, drop if dragging
+		if (this._keyboardDragState) {
+			this._executeKeyboardDrop();
+			return;
+		}
 
 		const items = this.getItems();
 		const item = items[this._focusedItemIndex];
@@ -963,12 +967,6 @@ export default class Tablar extends Control {
 	}
 
 	onsapenter(event: UI5PseudoEvent): void {
-		if (this._keyboardDragState) {
-			event.preventDefault();
-			this._executeKeyboardDrop();
-			return;
-		}
-
 		const target = event.target as HTMLElement | undefined;
 		const key = target?.getAttribute("data-tablar-key");
 		if (!key) return;
