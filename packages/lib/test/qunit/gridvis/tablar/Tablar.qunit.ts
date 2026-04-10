@@ -235,5 +235,182 @@ sap.ui.define(
 				tablar.destroy();
 			});
 		});
+
+		// =================================================================
+		// Regression tests for comprehensive review fixes
+		// =================================================================
+
+		module("Tablar - regression: metadata associations", () => {
+			test("ariaLabelledBy association is declared", (assert) => {
+				const metadata = (Tablar as any).getMetadata();
+				const assoc = metadata.getAssociation("ariaLabelledBy");
+				assert.ok(assoc, "ariaLabelledBy association exists");
+				assert.strictEqual(assoc.multiple, true, "ariaLabelledBy is multiple");
+				assert.strictEqual(
+					assoc.type,
+					"sap.ui.core.Control",
+					"ariaLabelledBy targets sap.ui.core.Control",
+				);
+			});
+
+			test("ariaLabelledBy can be set via constructor and get/add/remove work", (assert) => {
+				const tablar = createTablar({ ariaLabelledBy: ["labelId1"] });
+				const ids = (tablar as any).getAriaLabelledBy() as string[];
+				assert.deepEqual(ids, ["labelId1"], "Constructor sets association");
+				(tablar as any).addAriaLabelledBy("labelId2");
+				assert.deepEqual(
+					(tablar as any).getAriaLabelledBy(),
+					["labelId1", "labelId2"],
+					"addAriaLabelledBy appends",
+				);
+				(tablar as any).removeAriaLabelledBy("labelId1");
+				assert.deepEqual(
+					(tablar as any).getAriaLabelledBy(),
+					["labelId2"],
+					"removeAriaLabelledBy removes",
+				);
+				tablar.destroy();
+			});
+		});
+
+		module("Tablar - regression: rendering and accessibility", (hooks) => {
+			let tablar: InstanceType<typeof Tablar>;
+
+			hooks.afterEach(() => {
+				if (tablar && !tablar.isDestroyed()) tablar.destroy();
+			});
+
+			const render = (control: any) => {
+				control.placeAt("qunit-fixture");
+				sap.ui.getCore().applyChanges();
+			};
+
+			test("state appears in aria-label alongside title", (assert) => {
+				tablar = createTablar({
+					columns: 2,
+					rows: 2,
+					items: [
+						createItem({
+							key: "a",
+							column: 1,
+							row: 1,
+							title: "Slot A",
+							state: "occupied",
+						}),
+					],
+				});
+				render(tablar);
+				const itemDom = tablar.getItems()[0].getDomRef() as HTMLElement;
+				assert.ok(itemDom, "Item rendered");
+				const label = itemDom.getAttribute("aria-label") ?? "";
+				assert.ok(label.includes("Slot A"), "aria-label contains title");
+				assert.ok(label.includes("occupied"), "aria-label contains state");
+			});
+
+			test("aria-label uses title-only when state is empty", (assert) => {
+				tablar = createTablar({
+					columns: 2,
+					rows: 2,
+					items: [createItem({ key: "a", column: 1, row: 1, title: "Only Title" })],
+				});
+				render(tablar);
+				const itemDom = tablar.getItems()[0].getDomRef() as HTMLElement;
+				assert.strictEqual(
+					itemDom.getAttribute("aria-label"),
+					"Only Title",
+					"aria-label is just the title when state is empty",
+				);
+			});
+
+			test('aria-keyshortcuts="r" is rendered when dragDropEnabled', (assert) => {
+				tablar = createTablar({
+					columns: 2,
+					rows: 2,
+					dragDropEnabled: true,
+					items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+				});
+				render(tablar);
+				const itemDom = tablar.getItems()[0].getDomRef() as HTMLElement;
+				assert.strictEqual(
+					itemDom.getAttribute("aria-keyshortcuts"),
+					"r",
+					"aria-keyshortcuts is set when DnD enabled",
+				);
+			});
+
+			test("aria-keyshortcuts is absent when dragDropEnabled is false", (assert) => {
+				tablar = createTablar({
+					columns: 2,
+					rows: 2,
+					items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+				});
+				render(tablar);
+				const itemDom = tablar.getItems()[0].getDomRef() as HTMLElement;
+				assert.notOk(
+					itemDom.hasAttribute("aria-keyshortcuts"),
+					"aria-keyshortcuts is omitted when DnD disabled",
+				);
+			});
+		});
+
+		module("Tablar - regression: event listener cleanup", (hooks) => {
+			let tablar: InstanceType<typeof Tablar>;
+			hooks.afterEach(() => {
+				if (tablar && !tablar.isDestroyed()) tablar.destroy();
+			});
+
+			test("abort controller exists after rendering and is reused across re-renders", (assert) => {
+				tablar = createTablar({
+					columns: 2,
+					rows: 2,
+					items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+				});
+				(tablar as any).placeAt("qunit-fixture");
+				sap.ui.getCore().applyChanges();
+
+				const firstController = (tablar as any)._domListenerController;
+				assert.ok(firstController, "AbortController created after first render");
+				assert.ok(
+					typeof firstController.abort === "function",
+					"Is an AbortController instance",
+				);
+
+				// Force re-render by changing a property
+				tablar.setProperty("columns", 3);
+				sap.ui.getCore().applyChanges();
+
+				const secondController = (tablar as any)._domListenerController;
+				assert.notStrictEqual(
+					secondController,
+					firstController,
+					"New AbortController created on re-render (old one was aborted)",
+				);
+				assert.strictEqual(
+					(firstController.signal as AbortSignal).aborted,
+					true,
+					"Previous controller is aborted",
+				);
+			});
+
+			test("exit() aborts pending listeners", (assert) => {
+				tablar = createTablar({
+					columns: 2,
+					rows: 2,
+					items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+				});
+				(tablar as any).placeAt("qunit-fixture");
+				sap.ui.getCore().applyChanges();
+
+				const controller = (tablar as any)._domListenerController;
+				assert.ok(controller, "Controller exists before destroy");
+
+				tablar.destroy();
+				assert.strictEqual(
+					(controller.signal as AbortSignal).aborted,
+					true,
+					"Controller aborted on destroy",
+				);
+			});
+		});
 	},
 );

@@ -667,5 +667,216 @@ sap.ui.define(
 				assert.strictEqual(r.offsetRow, -2, "Negative row offset");
 			});
 		});
+
+		// =====================================================================
+		// findItemAtPhysicalCell
+		// =====================================================================
+
+		module("TablarGridHelper - findItemAtPhysicalCell (rotation 0)", () => {
+			const items = [
+				{ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
+				{ key: "b", column: 2, row: 1, columnSpan: 2, rowSpan: 1 },
+				{ key: "c", column: 1, row: 2, columnSpan: 1, rowSpan: 2 },
+			];
+
+			test("returns correct item at single cell", (assert) => {
+				const result = TablarGridHelper.findItemAtPhysicalCell(1, 1, items, 4, 4, 0);
+				assert.ok(result, "Item found");
+				assert.strictEqual(result?.key, "a", "Correct item key");
+			});
+
+			test("returns undefined for empty cell", (assert) => {
+				const result = TablarGridHelper.findItemAtPhysicalCell(4, 4, items, 4, 4, 0);
+				assert.strictEqual(result, undefined, "No item at empty cell");
+			});
+
+			test("returns spanning item at its origin", (assert) => {
+				const result = TablarGridHelper.findItemAtPhysicalCell(2, 1, items, 4, 4, 0);
+				assert.strictEqual(result?.key, "b", "Finds 'b' at its origin");
+			});
+
+			test("returns spanning item at every cell within its column span", (assert) => {
+				const r1 = TablarGridHelper.findItemAtPhysicalCell(2, 1, items, 4, 4, 0);
+				const r2 = TablarGridHelper.findItemAtPhysicalCell(3, 1, items, 4, 4, 0);
+				assert.strictEqual(r1?.key, "b", "Finds 'b' at (2,1)");
+				assert.strictEqual(r2?.key, "b", "Finds 'b' at (3,1)");
+			});
+
+			test("returns spanning item at every cell within its row span", (assert) => {
+				const r1 = TablarGridHelper.findItemAtPhysicalCell(1, 2, items, 4, 4, 0);
+				const r2 = TablarGridHelper.findItemAtPhysicalCell(1, 3, items, 4, 4, 0);
+				assert.strictEqual(r1?.key, "c", "Finds 'c' at (1,2)");
+				assert.strictEqual(r2?.key, "c", "Finds 'c' at (1,3)");
+			});
+		});
+
+		module("TablarGridHelper - findItemAtPhysicalCell with rotation 90", () => {
+			// Item at logical (1,1), columnSpan 2, rowSpan 1, on a 4x4 grid.
+			// rotateCoordinates at 90: column = maxRows - row - rowSpan + 2 = 4-1-1+2 = 4,
+			// row = column = 1, columnSpan = 1, rowSpan = 2.
+			// Physical footprint: cells (4,1) and (4,2).
+			const items = [{ key: "a", column: 1, row: 1, columnSpan: 2, rowSpan: 1 }];
+
+			test("finds item at its rotated origin", (assert) => {
+				const result = TablarGridHelper.findItemAtPhysicalCell(4, 1, items, 4, 4, 90);
+				assert.strictEqual(result?.key, "a", "Item found at rotated origin");
+			});
+
+			test("finds item at other cells within rotated span", (assert) => {
+				const result = TablarGridHelper.findItemAtPhysicalCell(4, 2, items, 4, 4, 90);
+				assert.strictEqual(result?.key, "a", "Item found in rotated footprint");
+			});
+
+			test("returns undefined outside the rotated footprint", (assert) => {
+				const result = TablarGridHelper.findItemAtPhysicalCell(1, 1, items, 4, 4, 90);
+				assert.strictEqual(result, undefined, "Original logical position is empty");
+			});
+		});
+
+		module("TablarGridHelper - findItemAtPhysicalCell with rotation 180 and 270", () => {
+			const items = [{ key: "a", column: 1, row: 1, columnSpan: 2, rowSpan: 1 }];
+
+			test("rotation 180: finds item at mirrored footprint", (assert) => {
+				// rotateCoordinates at 180: column = 4-1-2+2 = 3, row = 4-1-1+2 = 4
+				// Physical footprint: (3,4) and (4,4)
+				const r1 = TablarGridHelper.findItemAtPhysicalCell(3, 4, items, 4, 4, 180);
+				const r2 = TablarGridHelper.findItemAtPhysicalCell(4, 4, items, 4, 4, 180);
+				assert.strictEqual(r1?.key, "a", "Found at (3,4)");
+				assert.strictEqual(r2?.key, "a", "Found at (4,4)");
+			});
+
+			test("rotation 180: returns undefined outside footprint", (assert) => {
+				const result = TablarGridHelper.findItemAtPhysicalCell(1, 1, items, 4, 4, 180);
+				assert.strictEqual(result, undefined, "Empty at original corner");
+			});
+
+			test("rotation 270: finds item at rotated footprint", (assert) => {
+				// rotateCoordinates at 270: column = row = 1, row = 4-1-2+2 = 3
+				// columnSpan = rowSpan = 1, rowSpan = columnSpan = 2
+				// Physical footprint: (1,3) and (1,4)
+				const r1 = TablarGridHelper.findItemAtPhysicalCell(1, 3, items, 4, 4, 270);
+				const r2 = TablarGridHelper.findItemAtPhysicalCell(1, 4, items, 4, 4, 270);
+				assert.strictEqual(r1?.key, "a", "Found at (1,3)");
+				assert.strictEqual(r2?.key, "a", "Found at (1,4)");
+			});
+
+			test("rotation 270: returns undefined outside footprint", (assert) => {
+				const result = TablarGridHelper.findItemAtPhysicalCell(2, 2, items, 4, 4, 270);
+				assert.strictEqual(result, undefined, "Empty outside rotated span");
+			});
+		});
+
+		// =====================================================================
+		// mapPhysicalToLogical
+		// =====================================================================
+
+		module("TablarGridHelper - mapPhysicalToLogical roundtrip", () => {
+			// Roundtrip: map a physical (col,row) to logical, then rotateCoordinates
+			// the logical back (with span 1,1) should return the original physical
+			// position.
+			const maxColumns = 4;
+			const maxRows = 4;
+
+			const roundtrip = (physicalCol: number, physicalRow: number, rotation: number) => {
+				const logical = TablarGridHelper.mapPhysicalToLogical(
+					physicalCol,
+					physicalRow,
+					maxColumns,
+					maxRows,
+					rotation,
+				);
+				const rotated = TablarGridHelper.rotateCoordinates(
+					logical.column,
+					logical.row,
+					1,
+					1,
+					maxColumns,
+					maxRows,
+					rotation,
+				);
+				return rotated;
+			};
+
+			test("rotation 0 roundtrip for all cells", (assert) => {
+				for (let c = 1; c <= maxColumns; c++) {
+					for (let r = 1; r <= maxRows; r++) {
+						const back = roundtrip(c, r, 0);
+						assert.strictEqual(back.column, c, `col ${c},${r} @ 0`);
+						assert.strictEqual(back.row, r, `row ${c},${r} @ 0`);
+					}
+				}
+			});
+
+			test("rotation 90 roundtrip for all cells", (assert) => {
+				for (let c = 1; c <= maxColumns; c++) {
+					for (let r = 1; r <= maxRows; r++) {
+						const back = roundtrip(c, r, 90);
+						assert.strictEqual(back.column, c, `col ${c},${r} @ 90`);
+						assert.strictEqual(back.row, r, `row ${c},${r} @ 90`);
+					}
+				}
+			});
+
+			test("rotation 180 roundtrip for all cells", (assert) => {
+				for (let c = 1; c <= maxColumns; c++) {
+					for (let r = 1; r <= maxRows; r++) {
+						const back = roundtrip(c, r, 180);
+						assert.strictEqual(back.column, c, `col ${c},${r} @ 180`);
+						assert.strictEqual(back.row, r, `row ${c},${r} @ 180`);
+					}
+				}
+			});
+
+			test("rotation 270 roundtrip for all cells", (assert) => {
+				for (let c = 1; c <= maxColumns; c++) {
+					for (let r = 1; r <= maxRows; r++) {
+						const back = roundtrip(c, r, 270);
+						assert.strictEqual(back.column, c, `col ${c},${r} @ 270`);
+						assert.strictEqual(back.row, r, `row ${c},${r} @ 270`);
+					}
+				}
+			});
+		});
+
+		module("TablarGridHelper - mapPhysicalToLogical edge cases", () => {
+			test("corners of the grid at rotation 0", (assert) => {
+				const tl = TablarGridHelper.mapPhysicalToLogical(1, 1, 4, 3, 0);
+				assert.deepEqual(tl, { column: 1, row: 1 }, "Top-left");
+				const br = TablarGridHelper.mapPhysicalToLogical(4, 3, 4, 3, 0);
+				assert.deepEqual(br, { column: 4, row: 3 }, "Bottom-right");
+			});
+
+			test("corners of the grid at rotation 180", (assert) => {
+				const tl = TablarGridHelper.mapPhysicalToLogical(1, 1, 4, 3, 180);
+				assert.deepEqual(tl, { column: 4, row: 3 }, "Top-left mirrored");
+				const br = TablarGridHelper.mapPhysicalToLogical(4, 3, 4, 3, 180);
+				assert.deepEqual(br, { column: 1, row: 1 }, "Bottom-right mirrored");
+			});
+
+			test("corners of the grid at rotation 90", (assert) => {
+				// At 90, physical (1,1) -> logical column = physicalRow = 1,
+				// row = maxRows - physicalCol + 1 = 3.
+				const tl = TablarGridHelper.mapPhysicalToLogical(1, 1, 4, 3, 90);
+				assert.deepEqual(tl, { column: 1, row: 3 }, "Top-left at 90");
+			});
+
+			test("corners of the grid at rotation 270", (assert) => {
+				// At 270, physical (1,1) -> logical column = maxColumns - physicalRow + 1 = 4,
+				// row = physicalCol = 1.
+				const tl = TablarGridHelper.mapPhysicalToLogical(1, 1, 4, 3, 270);
+				assert.deepEqual(tl, { column: 4, row: 1 }, "Top-left at 270");
+			});
+
+			test("1x1 grid: all rotations map (1,1) to (1,1)", (assert) => {
+				for (const rotation of [0, 90, 180, 270]) {
+					const result = TablarGridHelper.mapPhysicalToLogical(1, 1, 1, 1, rotation);
+					assert.deepEqual(
+						result,
+						{ column: 1, row: 1 },
+						`1x1 grid at rotation ${rotation}`,
+					);
+				}
+			});
+		});
 	},
 );

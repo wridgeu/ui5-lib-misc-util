@@ -50,7 +50,9 @@ const BinVisRenderer = {
 			if (segment) {
 				rm.openStart("div", segment);
 				rm.attr("data-binvis-key", segment.getKey());
-				rm.attr("tabindex", segmentIndex === control.getFocusedSegmentIndex() ? "0" : "-1");
+				// tabindex=-1 makes the cell :sapFocusable. ItemNavigation
+				// then promotes one cell to tabindex=0 (roving focus).
+				rm.attr("tabindex", "-1");
 				const labelParts = [segment.getTitle(), segment.getState()].filter(Boolean);
 				rm.accessibilityState(segment, {
 					role: "gridcell",

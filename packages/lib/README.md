@@ -170,6 +170,8 @@ Add the package to your `tsconfig.json` types:
 
 Fragment-based overlay lifecycle management. Handles dynamic loading of fragments and controllers, deferred event attachment, overlay type detection (Dialog, Popover, ResponsivePopover), dependency ownership, and caching.
 
+> **Credit**: The `DialogManager` / `DialogProvider` / `AbstractDialogController` pattern is based on the dialog management approach presented by the UI5 Team at SAP during [UI5ers Live](https://youtu.be/bTzFt96yYzk?t=560). This implementation adapts and extends the original with promise-based lifecycle, explicit cache modes, dependency target selection, and a focus-restoration fix for popovers.
+
 All module classes are component-scoped. Initialize `DialogManager` in your `Component.init()`:
 
 ```typescript

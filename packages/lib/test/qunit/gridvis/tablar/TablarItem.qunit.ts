@@ -8,8 +8,27 @@ sap.ui.define(
 
 		const { test, module } = QUnit;
 
-		const createItem = (settings?: Record<string, unknown>) =>
-			new (TablarItem as any)(settings) as InstanceType<typeof TablarItem>;
+		// UI5 metadata-driven properties are declared via `$TablarItemSettings`
+		// but the generated TS class constructor signature does not accept them
+		// directly. We capture the intended shape in a test-internal interface
+		// and forward to the TablarItem constructor via an `unknown` cast at
+		// this single boundary so the rest of the tests stay strictly typed.
+		interface MockTablarItemSettings {
+			key?: string;
+			column?: number;
+			row?: number;
+			columnSpan?: number;
+			rowSpan?: number;
+			title?: string;
+			subtitle?: string;
+			state?: string;
+			rotation?: number;
+		}
+
+		type TablarItemCtorArg = ConstructorParameters<typeof TablarItem>[0];
+
+		const createItem = (settings?: MockTablarItemSettings) =>
+			new TablarItem(settings as unknown as TablarItemCtorArg);
 
 		module("TablarItem", () => {
 			test("should be loadable", (assert) => {
@@ -28,14 +47,13 @@ sap.ui.define(
 			});
 
 			test("toGridItem returns plain object", (assert) => {
-				// UI5 metadata properties are not reflected in TS constructor types
-				const item = new (TablarItem as any)({
+				const item = createItem({
 					key: "test",
 					column: 2,
 					row: 3,
 					columnSpan: 2,
 					rowSpan: 1,
-				}) as InstanceType<typeof TablarItem>;
+				});
 				const gridItem = item.toGridItem();
 				assert.strictEqual(gridItem.key, "test");
 				assert.strictEqual(gridItem.column, 2);
@@ -185,7 +203,7 @@ sap.ui.define(
 			test("addContent and getContent", (assert) => {
 				const item = new TablarItem();
 				const text = new Text({ text: "Hello" });
-				(item as any).addContent(text);
+				item.addContent(text);
 				assert.strictEqual(item.getContent().length, 1, "One content item");
 				assert.strictEqual(item.getContent()[0], text, "Correct content");
 				item.destroy();
@@ -194,8 +212,8 @@ sap.ui.define(
 			test("removeContent", (assert) => {
 				const item = new TablarItem();
 				const text = new Text({ text: "Hello" });
-				(item as any).addContent(text);
-				(item as any).removeContent(text);
+				item.addContent(text);
+				item.removeContent(text);
 				assert.strictEqual(item.getContent().length, 0, "Content removed");
 				text.destroy();
 				item.destroy();
@@ -205,10 +223,10 @@ sap.ui.define(
 				const item = new TablarItem();
 				const t1 = new Text({ text: "A" });
 				const t2 = new Text({ text: "B" });
-				(item as any).addContent(t1);
-				(item as any).addContent(t2);
+				item.addContent(t1);
+				item.addContent(t2);
 				assert.strictEqual(item.getContent().length, 2, "Two items");
-				(item as any).destroyContent();
+				item.destroyContent();
 				assert.strictEqual(item.getContent().length, 0, "All content destroyed");
 				item.destroy();
 			});
@@ -220,9 +238,109 @@ sap.ui.define(
 					new Text({ text: "B" }),
 					new Text({ text: "C" }),
 				];
-				texts.forEach((t) => (item as any).addContent(t));
+				texts.forEach((t) => item.addContent(t));
 				assert.strictEqual(item.getContent().length, 3, "Three content items");
 				item.destroy();
+			});
+		});
+
+		// =================================================================
+		// getEffectiveSpans() with rotation
+		// =================================================================
+
+		module("TablarItem - getEffectiveSpans() with rotation", () => {
+			test("rotation 0 preserves spans", (assert) => {
+				const item = createItem({ columnSpan: 3, rowSpan: 2, rotation: 0 });
+				const spans = item.getEffectiveSpans();
+				assert.deepEqual(
+					spans,
+					{ columnSpan: 3, rowSpan: 2 },
+					"Spans unchanged at rotation 0",
+				);
+				item.destroy();
+			});
+
+			test("rotation 90 swaps spans", (assert) => {
+				const item = createItem({ columnSpan: 3, rowSpan: 2, rotation: 90 });
+				const spans = item.getEffectiveSpans();
+				assert.deepEqual(
+					spans,
+					{ columnSpan: 2, rowSpan: 3 },
+					"Spans swapped at rotation 90",
+				);
+				item.destroy();
+			});
+
+			test("rotation 180 preserves spans", (assert) => {
+				const item = createItem({ columnSpan: 3, rowSpan: 2, rotation: 180 });
+				const spans = item.getEffectiveSpans();
+				assert.deepEqual(
+					spans,
+					{ columnSpan: 3, rowSpan: 2 },
+					"Spans unchanged at rotation 180",
+				);
+				item.destroy();
+			});
+
+			test("rotation 270 swaps spans", (assert) => {
+				const item = createItem({ columnSpan: 3, rowSpan: 2, rotation: 270 });
+				const spans = item.getEffectiveSpans();
+				assert.deepEqual(
+					spans,
+					{ columnSpan: 2, rowSpan: 3 },
+					"Spans swapped at rotation 270",
+				);
+				item.destroy();
+			});
+
+			test("default rotation is 0 and preserves spans", (assert) => {
+				const item = createItem({ columnSpan: 4, rowSpan: 1 });
+				assert.strictEqual(item.getRotation(), 0, "Default rotation is 0");
+				const spans = item.getEffectiveSpans();
+				assert.deepEqual(
+					spans,
+					{ columnSpan: 4, rowSpan: 1 },
+					"Spans unchanged at default rotation",
+				);
+				item.destroy();
+			});
+
+			test("toGridItem() uses effective spans for all rotations", (assert) => {
+				const cases: Array<{
+					rotation: number;
+					expectedColumnSpan: number;
+					expectedRowSpan: number;
+				}> = [
+					{ rotation: 0, expectedColumnSpan: 3, expectedRowSpan: 2 },
+					{ rotation: 90, expectedColumnSpan: 2, expectedRowSpan: 3 },
+					{ rotation: 180, expectedColumnSpan: 3, expectedRowSpan: 2 },
+					{ rotation: 270, expectedColumnSpan: 2, expectedRowSpan: 3 },
+				];
+				for (const c of cases) {
+					const item = createItem({
+						key: "k",
+						column: 1,
+						row: 1,
+						columnSpan: 3,
+						rowSpan: 2,
+						rotation: c.rotation,
+					});
+					const gi = item.toGridItem();
+					assert.strictEqual(
+						gi.columnSpan,
+						c.expectedColumnSpan,
+						`rotation ${c.rotation}: columnSpan`,
+					);
+					assert.strictEqual(
+						gi.rowSpan,
+						c.expectedRowSpan,
+						`rotation ${c.rotation}: rowSpan`,
+					);
+					// column/row are preserved by toGridItem (not rotated)
+					assert.strictEqual(gi.column, 1, `rotation ${c.rotation}: column`);
+					assert.strictEqual(gi.row, 1, `rotation ${c.rotation}: row`);
+					item.destroy();
+				}
 			});
 		});
 	},

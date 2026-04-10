@@ -546,5 +546,170 @@ sap.ui.define(
 				assert.strictEqual(brOrder[3], 0, "bottomRight: seg0 at BR (dom 3)");
 			});
 		});
+
+		// =================================================================
+		// Regression tests for comprehensive review fixes
+		// =================================================================
+
+		module("BinVis - regression: metadata associations", () => {
+			test("ariaLabelledBy association is declared", (assert) => {
+				const metadata = (BinVis as any).getMetadata();
+				const assoc = metadata.getAssociation("ariaLabelledBy");
+				assert.ok(assoc, "ariaLabelledBy association exists");
+				assert.strictEqual(assoc.multiple, true, "ariaLabelledBy is multiple");
+				assert.strictEqual(
+					assoc.type,
+					"sap.ui.core.Control",
+					"ariaLabelledBy targets sap.ui.core.Control",
+				);
+			});
+
+			test("ariaLabelledBy can be set and retrieved", (assert) => {
+				const bv = createBinVis({ ariaLabelledBy: ["titleLabel"] });
+				const ids = (bv as any).getAriaLabelledBy() as string[];
+				assert.deepEqual(ids, ["titleLabel"], "Association set via constructor");
+				(bv as any).addAriaLabelledBy("descLabel");
+				assert.deepEqual(
+					(bv as any).getAriaLabelledBy(),
+					["titleLabel", "descLabel"],
+					"Second label appended",
+				);
+				bv.destroy();
+			});
+		});
+
+		module("BinVis - regression: ItemNavigation delegate", (hooks) => {
+			let bv: InstanceType<typeof BinVis>;
+			hooks.afterEach(() => {
+				if (bv && !bv.isDestroyed()) bv.destroy();
+			});
+
+			test("ItemNavigation delegate is created in init()", (assert) => {
+				bv = createBinVis();
+				const nav = bv.getItemNavigation();
+				assert.ok(nav, "ItemNavigation instance exists after init()");
+				assert.strictEqual(
+					typeof (nav as any).setColumns,
+					"function",
+					"ItemNavigation has setColumns method",
+				);
+			});
+
+			test("ItemNavigation is registered as event delegate", (assert) => {
+				bv = createBinVis();
+				const nav = bv.getItemNavigation();
+				// Private UI5 field — aDelegates is an array of delegate entries
+				const delegates = ((bv as any).aDelegates ?? []) as Array<{ oDelegate: unknown }>;
+				const found = delegates.some((d) => d.oDelegate === nav);
+				assert.ok(found, "ItemNavigation appears in the control's aDelegates list");
+			});
+
+			test("onAfterRendering configures root DOM ref, items, and columns", (assert) => {
+				bv = createBinVis({
+					columns: 3,
+					rows: 2,
+					segments: [
+						createSegment({ key: "a", title: "A" }),
+						createSegment({ key: "b", title: "B" }),
+						createSegment({ key: "c", title: "C" }),
+						createSegment({ key: "d", title: "D" }),
+						createSegment({ key: "e", title: "E" }),
+						createSegment({ key: "f", title: "F" }),
+					],
+				});
+				(bv as any).placeAt("qunit-fixture");
+				sap.ui.getCore().applyChanges();
+
+				const nav = bv.getItemNavigation() as any;
+				assert.strictEqual(
+					nav.getRootDomRef(),
+					bv.getDomRef(),
+					"Root DOM ref is the control root",
+				);
+				const itemRefs = nav.getItemDomRefs() as HTMLElement[];
+				assert.strictEqual(itemRefs.length, 6, "All 6 cells are registered as items");
+				// iColumns is a private field used by table-mode navigation
+				assert.strictEqual(nav.iColumns, 3, "Columns set on delegate");
+			});
+
+			test("destroy() tears down the ItemNavigation delegate", (assert) => {
+				bv = createBinVis();
+				const nav = bv.getItemNavigation() as any;
+				assert.ok(nav, "Delegate exists before destroy");
+				const destroySpy = sinon.spy(nav, "destroy");
+				bv.destroy();
+				assert.ok(destroySpy.calledOnce, "ItemNavigation.destroy was called");
+				assert.strictEqual(bv.getItemNavigation(), undefined, "Delegate reference cleared");
+			});
+
+			test("segment cells are rendered with tabindex=-1 so they are :sapFocusable", (assert) => {
+				bv = createBinVis({
+					columns: 2,
+					rows: 2,
+					segments: [
+						createSegment({ key: "a", title: "A" }),
+						createSegment({ key: "b", title: "B" }),
+					],
+				});
+				(bv as any).placeAt("qunit-fixture");
+				sap.ui.getCore().applyChanges();
+
+				const segmentCells = (bv.getDomRef() as HTMLElement).querySelectorAll(
+					"[data-binvis-key]",
+				);
+				assert.strictEqual(segmentCells.length, 2, "Two segment cells rendered");
+				// ItemNavigation will have set one to 0 and the other to -1 in onAfterRendering
+				const tabIndices = Array.from(segmentCells).map((el) =>
+					el.getAttribute("tabindex"),
+				);
+				assert.ok(
+					tabIndices.includes("0") || tabIndices.every((t) => t === "-1"),
+					"At least one segment is focusable (tabindex 0 or managed by delegate)",
+				);
+				// None of the segment cells should be missing tabindex
+				assert.ok(
+					tabIndices.every((t) => t === "0" || t === "-1"),
+					"All segment cells have tabindex attribute",
+				);
+			});
+		});
+
+		module("BinVis - regression: accessibility in labels", (hooks) => {
+			let bv: InstanceType<typeof BinVis>;
+			hooks.afterEach(() => {
+				if (bv && !bv.isDestroyed()) bv.destroy();
+			});
+
+			test("state is included in aria-label alongside title", (assert) => {
+				bv = createBinVis({
+					columns: 2,
+					rows: 2,
+					segments: [createSegment({ key: "a", title: "Bin A", state: "full" })],
+				});
+				(bv as any).placeAt("qunit-fixture");
+				sap.ui.getCore().applyChanges();
+
+				const segDom = bv.getSegments()[0].getDomRef() as HTMLElement;
+				const label = segDom.getAttribute("aria-label") ?? "";
+				assert.ok(label.includes("Bin A"), "Label contains title");
+				assert.ok(label.includes("full"), "Label contains state");
+			});
+
+			test("aria-label omitted entirely when title and state are empty", (assert) => {
+				bv = createBinVis({
+					columns: 2,
+					rows: 2,
+					segments: [createSegment({ key: "a" })],
+				});
+				(bv as any).placeAt("qunit-fixture");
+				sap.ui.getCore().applyChanges();
+
+				const segDom = bv.getSegments()[0].getDomRef() as HTMLElement;
+				assert.notOk(
+					segDom.hasAttribute("aria-label"),
+					"No aria-label when no title or state",
+				);
+			});
+		});
 	},
 );

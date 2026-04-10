@@ -1235,6 +1235,7 @@ export default class Tablar extends Control {
 
 		if (event.key === "r" || event.key === "R") {
 			event.preventDefault();
+			event.stopPropagation();
 			if (this._keyboardDragState) {
 				this._rotateKeyboardDragItem();
 			} else {

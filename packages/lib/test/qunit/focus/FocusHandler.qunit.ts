@@ -109,5 +109,62 @@ sap.ui.define(
 				assert.ok(el.focus.notCalled, "Focus not called after destroy");
 			});
 		});
+
+		// =================================================================
+		// Regression tests for comprehensive review fixes
+		// =================================================================
+
+		module("FocusHandler - regression: addDelay reschedules", () => {
+			test("second set() with addDelay=true extends pending timer", (assert) => {
+				const done = assert.async();
+				const el1 = { getId: () => "el1", focus: sinon.spy() };
+				const el2 = { getId: () => "el2", focus: sinon.spy() };
+				const mockView = {
+					byId: (id: string) => (id === "el1" ? el1 : el2),
+				} as any;
+
+				const handler = new FocusHandler(mockView);
+
+				// Schedule with 0ms delay
+				handler.set("el1");
+				// Immediately schedule a second with addDelay — should reschedule
+				handler.set("el2", true);
+
+				// At 100ms the delayed focus should not have fired yet
+				setTimeout(() => {
+					assert.ok(
+						el2.focus.notCalled,
+						"Focus still pending at 100ms when addDelay reschedules to 1000ms",
+					);
+				}, 100);
+
+				// At ~1050ms the focus should have fired
+				setTimeout(() => {
+					assert.ok(el1.focus.notCalled, "First element still not focused");
+					assert.ok(el2.focus.calledOnce, "Last element focused after delay");
+					handler.destroy();
+					done();
+				}, 1100);
+			});
+
+			test("first call addDelay=false, second call addDelay=false stays at 0ms", (assert) => {
+				const done = assert.async();
+				const el1 = { getId: () => "el1", focus: sinon.spy() };
+				const el2 = { getId: () => "el2", focus: sinon.spy() };
+				const mockView = {
+					byId: (id: string) => (id === "el1" ? el1 : el2),
+				} as any;
+
+				const handler = new FocusHandler(mockView);
+				handler.set("el1");
+				handler.set("el2");
+
+				setTimeout(() => {
+					assert.ok(el2.focus.calledOnce, "Focus fires quickly (no delay)");
+					handler.destroy();
+					done();
+				}, 50);
+			});
+		});
 	},
 );

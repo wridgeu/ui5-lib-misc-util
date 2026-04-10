@@ -1,4 +1,5 @@
 import Control from "sap/ui/core/Control";
+import ItemNavigation from "sap/ui/core/delegate/ItemNavigation";
 import BinVisRenderer from "./BinVisRenderer";
 import BinVisSegment from "./BinVisSegment";
 import type { FillOrder, StartCorner, UI5PseudoEvent } from "./types";
@@ -59,21 +60,47 @@ export default class BinVis extends Control {
 
 	static readonly renderer = BinVisRenderer;
 
-	private _focusedSegmentIndex!: number;
+	private _itemNavigation!: ItemNavigation | undefined;
 
 	init(): void {
-		this._focusedSegmentIndex = 0;
+		// Native UI5 keyboard navigation delegate — handles arrow keys, Home/End,
+		// PageUp/PageDown, and roving tabindex in a grid layout. DOM refs are
+		// assigned in onAfterRendering; the constructor is called with nulls
+		// because the control's DOM does not yet exist.
+		this._itemNavigation = new ItemNavigation(null as unknown as Element, []);
+		this._itemNavigation.setCycling(false);
+		this._itemNavigation.setTableMode(true, false);
+		this._itemNavigation.setHomeEndColumnMode(false, true);
+		this.addEventDelegate(this._itemNavigation);
 	}
 
-	getFocusedSegmentIndex(): number {
-		return this._focusedSegmentIndex;
+	exit(): void {
+		if (this._itemNavigation) {
+			this.removeEventDelegate(this._itemNavigation);
+			this._itemNavigation.destroy();
+			this._itemNavigation = undefined;
+		}
+	}
+
+	/** Returns the ItemNavigation delegate instance (exposed for testing). */
+	getItemNavigation(): ItemNavigation | undefined {
+		return this._itemNavigation;
 	}
 
 	onAfterRendering(): void {
-		const segments = this.getSegments();
-		if (segments.length > 0) {
-			this._focusedSegmentIndex = Math.min(this._focusedSegmentIndex, segments.length - 1);
-		}
+		if (!this._itemNavigation) return;
+		const domRef = this.getDomRef() as HTMLElement | null;
+		if (!domRef) return;
+
+		// Pass ALL cell DOM refs in DOM order. Empty cells (rendered without a
+		// tabindex attribute) are not :sapFocusable and are transparently
+		// skipped by ItemNavigation's table mode during arrow-key traversal.
+		const itemDomRefs = Array.from(domRef.children) as HTMLElement[];
+
+		this._itemNavigation.setRootDomRef(domRef);
+		this._itemNavigation.setItemDomRefs(itemDomRefs);
+		this._itemNavigation.setColumns(this.getColumns(), false);
+		this._itemNavigation.setPageSize(this.getColumns());
 	}
 
 	getStartCorner(): StartCorner {
@@ -90,21 +117,6 @@ export default class BinVis extends Control {
 	}
 	getSegments(): BinVisSegment[] {
 		return (this.getAggregation("segments") as BinVisSegment[]) ?? [];
-	}
-
-	private _focusSegment(index: number): void {
-		const segments = this.getSegments();
-		if (index < 0 || index >= segments.length) return;
-
-		const prevDom = segments[this._focusedSegmentIndex]?.getDomRef();
-		const nextDom = segments[index]?.getDomRef();
-
-		if (prevDom) prevDom.setAttribute("tabindex", "-1");
-		if (nextDom) {
-			nextDom.setAttribute("tabindex", "0");
-			(nextDom as HTMLElement).focus();
-		}
-		this._focusedSegmentIndex = index;
 	}
 
 	ontap(event: UI5PseudoEvent): void {
@@ -129,44 +141,15 @@ export default class BinVis extends Control {
 		this._activateFocusedSegment(event);
 	}
 
-	private _activateFocusedSegment(_event: UI5PseudoEvent): void {
-		const segments = this.getSegments();
-		const segment = segments[this._focusedSegmentIndex];
+	private _activateFocusedSegment(event: UI5PseudoEvent): void {
+		const target = event.target as HTMLElement | null;
+		if (!target) return;
+		const segmentEl = target.closest?.("[data-binvis-key]") as HTMLElement | null;
+		if (!segmentEl) return;
+		const key = segmentEl.getAttribute("data-binvis-key") ?? "";
+		const segment = this.getSegments().find((s) => s.getKey() === key);
 		if (segment) {
-			this.fireEvent("segmentPress", { segment, key: segment.getKey() });
-		}
-	}
-
-	onsapright(): void {
-		this._navigateSegment(1);
-	}
-
-	onsapleft(): void {
-		this._navigateSegment(-1);
-	}
-
-	onsapdown(): void {
-		this._navigateSegment(this.getColumns());
-	}
-
-	onsapup(): void {
-		this._navigateSegment(-this.getColumns());
-	}
-
-	onsaphome(): void {
-		if (this.getSegments().length > 0) this._focusSegment(0);
-	}
-
-	onsapend(): void {
-		const segments = this.getSegments();
-		if (segments.length > 0) this._focusSegment(segments.length - 1);
-	}
-
-	private _navigateSegment(delta: number): void {
-		const segments = this.getSegments();
-		const newIndex = this._focusedSegmentIndex + delta;
-		if (newIndex >= 0 && newIndex < segments.length) {
-			this._focusSegment(newIndex);
+			this.fireEvent("segmentPress", { segment, key });
 		}
 	}
 }

@@ -17,15 +17,15 @@
 						</VBox>
 						<VBox class="sapUiTinyMarginEnd">
 							<Label text="Width" labelFor="widthInput" />
-							<Input id="widthInput" value="{playground>/cellWidth}" width="4.5rem" />
+							<Input id="widthInput" value="{playground>/cellWidth}" width="4.5rem" valueLiveUpdate="true" />
 						</VBox>
 						<VBox class="sapUiTinyMarginEnd">
 							<Label text="Height" labelFor="heightInput" />
-							<Input id="heightInput" value="{playground>/cellHeight}" width="4.5rem" />
+							<Input id="heightInput" value="{playground>/cellHeight}" width="4.5rem" valueLiveUpdate="true" />
 						</VBox>
 						<VBox class="sapUiTinyMarginEnd">
 							<Label text="Gap" labelFor="gapInput" />
-							<Input id="gapInput" value="{playground>/gap}" width="4.5rem" />
+							<Input id="gapInput" value="{playground>/gap}" width="4.5rem" valueLiveUpdate="true" />
 						</VBox>
 						<VBox class="sapUiTinyMarginEnd">
 							<Label text="Rot." labelFor="rotationSelect" />

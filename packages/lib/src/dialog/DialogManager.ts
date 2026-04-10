@@ -8,6 +8,12 @@ import type { DialogManagerOptions, DialogOpenProperties } from "./types";
  * ResponsivePopover) from fragments. Handles fragment/controller namespace resolution,
  * instance caching, and cleanup.
  *
+ * The pattern (fragment-controller pair loaded via `Controller.create` + `Fragment.load`,
+ * a promise-based `open()`, a `.on()` handler chain, and `onInit`/`onData`/`onBeforeRendering`/
+ * `onAfterRendering`/`onExit` lifecycle hooks driven manually by the provider) is based on
+ * the dialog management approach presented by the UI5 Team at SAP during UI5ers Live.
+ * See {@link https://youtu.be/bTzFt96yYzk?t=560 UI5ers Live} for the original walkthrough.
+ *
  * @namespace ui5.misc.util.dialog
  * @since 0.1.0
  */
