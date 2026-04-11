@@ -44,14 +44,9 @@ export default class MessageBoxSequencer extends BaseObject {
 	}
 
 	/**
-	 * Shows a MessageBox with this sequencer's scoped ID, looks up the
-	 * freshly-created dialog instance in {@link InstanceManager}, caches it in
-	 * `_currentDialog`, and attaches the {@link _afterCloseHandler}. Caching
-	 * the reference lets {@link handleMessage} and {@link destroy} avoid
-	 * repeated `InstanceManager.getOpenDialogs()` scans on every call.
-	 *
-	 * @param message - The message text to display
-	 * @param options - Optional MessageBox.show() options (icon, title, actions, etc.)
+	 * Shows a MessageBox with this sequencer's scoped ID and caches the
+	 * resulting dialog in `_currentDialog` so subsequent calls can skip
+	 * the `InstanceManager` lookup.
 	 */
 	private _showAndAttach(message: string, options?: object): void {
 		MessageBox.show(message, {
@@ -71,11 +66,9 @@ export default class MessageBoxSequencer extends BaseObject {
 	}
 
 	/**
-	 * Dequeues and shows the next message directly instead of recursing through
-	 * {@link handleMessage}. Recursing would re-check {@link InstanceManager} for
-	 * an "already open" dialog, and whether that check still sees the just-closed
-	 * dialog depends on the order in which `sap.m` close listeners run. Showing
-	 * the next message directly breaks that dependency.
+	 * Dequeues the next message via {@link _showAndAttach} directly rather
+	 * than through {@link handleMessage}, so dequeue does not depend on
+	 * `sap.m` close-listener ordering.
 	 */
 	private _afterCloseHandler(): void {
 		if (this._destroyed) return;

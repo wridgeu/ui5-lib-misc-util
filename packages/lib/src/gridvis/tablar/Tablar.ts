@@ -22,15 +22,9 @@ import {
 import type { TablarDragResult, GridItem, UI5PseudoEvent } from "./types";
 
 /**
- * Private subclass of `sap.ui.core.delegate.ItemNavigation` that keeps the
- * delegate's roving-tabindex and focus-tracking behavior (inherited from
- * its `onfocusin` handler) but drops its arrow-key and Home/End navigation.
- *
- * Tablar needs spatial navigation (walks the grid accounting for item spans
- * and rotation), which does not map to ItemNavigation's uniform-grid model.
- * The no-op overrides below ensure Tablar's own `onsapleft`/`onsapright`/
- * `onsapup`/`onsapdown`/`onsaphome`/`onsapend` pseudo-event handlers remain
- * authoritative while the delegate still owns tabindex bookkeeping.
+ * `ItemNavigation` subclass that keeps the inherited `onfocusin` roving
+ * tabindex behavior but no-ops the navigation handlers, so Tablar's own
+ * span- and rotation-aware `onsap*` handlers stay authoritative.
  */
 class TablarFocusDelegate extends ItemNavigation {
 	onsapnext(): void {}
@@ -211,11 +205,7 @@ export default class Tablar extends Control {
 		this._domListenerController = undefined;
 		this._keyboardDragState = undefined;
 
-		// The delegate manages roving tabindex via its inherited `onfocusin`
-		// handler. DOM refs are assigned in `onAfterRendering` once the
-		// control's DOM exists; the constructor needs non-null placeholders.
-		// @ts-expect-error — root DOM is populated in onAfterRendering; an
-		// empty element placeholder satisfies the constructor signature here.
+		// @ts-expect-error — DOM refs are set in onAfterRendering.
 		this._itemNavigation = new TablarFocusDelegate(null, []);
 		this._itemNavigation.setCycling(false);
 		this.addEventDelegate(this._itemNavigation);
@@ -230,12 +220,7 @@ export default class Tablar extends Control {
 		return this._focusedItemIndex;
 	}
 
-	/**
-	 * Moves focus to the item at `index`. The roving tabindex (setting the
-	 * focused item's tabindex to 0 and all others to -1) is managed by the
-	 * {@link TablarFocusDelegate} via its inherited `onfocusin` listener;
-	 * we only need to call `focus()` and update the tracked index.
-	 */
+	/** Moves focus to the item at `index`. Roving tabindex is handled by {@link TablarFocusDelegate}. */
 	_focusItem(index: number): void {
 		const items = this.getItems();
 		if (index < 0 || index >= items.length) return;
@@ -311,12 +296,6 @@ export default class Tablar extends Control {
 			this._focusedItemIndex = Math.min(this._focusedItemIndex, items.length - 1);
 		}
 
-		// Hand the delegate fresh DOM references. The delegate manages the
-		// roving tabindex (sets the currently focused item to tabindex=0 and
-		// all others to tabindex=-1) via its inherited onfocusin handler, so
-		// Tablar no longer has to touch tabindex attributes itself. Item DOM
-		// refs are passed in logical (aggregation) order; spatial navigation
-		// is handled by Tablar's own onsap* pseudo-event handlers.
 		const domRef = this.getDomRef() as HTMLElement | null;
 		if (this._itemNavigation && domRef) {
 			const itemDomRefs = items
@@ -327,15 +306,11 @@ export default class Tablar extends Control {
 			this._itemNavigation.setSelectedIndex(this._focusedItemIndex);
 		}
 
-		// Abort previous listeners before attaching new ones to prevent
-		// accumulation, since apiVersion 4 patches the DOM in place.
+		// apiVersion 4 patches DOM in place; abort prior listeners to avoid accumulation.
 		this._domListenerController?.abort();
 		this._domListenerController = new AbortController();
 		const { signal } = this._domListenerController;
 
-		// Focus bookkeeping: track which item is currently focused so that
-		// subsequent _focusItem calls know where to move from. The delegate
-		// already owns tabindex updates.
 		if (domRef) {
 			domRef.addEventListener(
 				"focusin",
@@ -804,33 +779,25 @@ export default class Tablar extends Control {
 	/**
 	 * Navigate to the next item in a physical direction.
 	 *
-	 * Splits the move into a primary axis (the direction the user pressed)
-	 * and a perpendicular scan axis (the focused item's footprint on the
-	 * other axis). For each step along the primary axis, the scan walks
-	 * every physical cell inside the focused item's perpendicular span
-	 * and returns the first item found. This makes every item adjacent
-	 * to any cell of the focused item reachable, not only items below or
-	 * to the side of the focused item's top-left cell.
+	 * Splits the move into a primary axis (the pressed direction) and a
+	 * perpendicular scan axis (the focused item's footprint on the other
+	 * axis). For each step along the primary axis, scans every physical
+	 * cell inside the focused item's perpendicular span and returns the
+	 * first item found. This makes every item adjacent to any cell of a
+	 * wide or tall focused item reachable, not only items below or beside
+	 * its top-left cell.
 	 *
-	 * Example: a focused item at `col=1, row=1, columnSpan=2`. Pressing
-	 * Arrow Down scans `(1, 2)` then `(2, 2)` before advancing to row 3,
-	 * so an item at `(2, 2)` wins over an item at `(1, 3)`, matching the
-	 * user's visual expectation that "down goes to whatever is below the
-	 * focused item, left side first".
+	 * Example: focused item at `col=1, row=1, columnSpan=2`. Arrow Down
+	 * scans `(1, 2)` then `(2, 2)` before advancing to row 3, so an item
+	 * at `(2, 2)` wins over an item at `(1, 3)`.
 	 *
-	 * The loop is explicitly bounded by `max(dims.rows, dims.cols)` so it
-	 * cannot run away even if a future change corrupts the step size or
-	 * the boundary values. Only orthogonal deltas are supported; the
-	 * initial guard rejects zero-delta and diagonal calls that would
-	 * otherwise loop without making progress.
+	 * Only orthogonal unit steps are supported; zero-delta and diagonal
+	 * calls are rejected.
 	 *
-	 * @param deltaCol - Horizontal step: -1 (left), 0, or +1 (right)
-	 * @param deltaRow - Vertical step: -1 (up), 0, or +1 (down)
+	 * @param deltaCol - -1, 0, or +1
+	 * @param deltaRow - -1, 0, or +1
 	 */
 	private _navigateDirection(deltaCol: number, deltaRow: number): void {
-		// Only orthogonal unit steps are meaningful; reject zero-delta and
-		// diagonal calls defensively so the loop below is guaranteed to
-		// advance toward a grid boundary on every iteration.
 		const isVertical = deltaRow !== 0;
 		const isHorizontal = deltaCol !== 0;
 		if (isVertical === isHorizontal) return;
@@ -839,11 +806,6 @@ export default class Tablar extends Control {
 		const focused = items[this._focusedItemIndex];
 		if (!focused) return;
 
-		// Hoist every ManagedObject getter used inside the loops. All of
-		// these are constant for the duration of a single keypress, and
-		// TablarItem#toGridItem is a cheap property read, so the total
-		// work in the inner loop collapses to the `findItemAtPhysicalCell`
-		// call plus cell arithmetic.
 		const columns = this.getColumns();
 		const rows = this.getRows();
 		const rotation = this.getRotation();
@@ -852,9 +814,6 @@ export default class Tablar extends Control {
 		const dims = this._getPhysicalDimensions();
 		const gridItems = items.map((it) => it.toGridItem());
 
-		// Compute the primary axis bounds (how far we can walk in the
-		// pressed direction) and the scan window on the perpendicular
-		// axis (the focused item's physical footprint on the other axis).
 		let primary: number;
 		let primaryLimit: number;
 		let primaryStep: number;
@@ -875,11 +834,7 @@ export default class Tablar extends Control {
 			scanEnd = phys.row + phys.rowSpan - 1;
 		}
 
-		// Hard iteration cap: the longest possible walk is bounded by the
-		// physical grid's larger dimension. The explicit cap guarantees
-		// termination even if `primaryStep` or `primaryLimit` were ever
-		// corrupted by a future refactor, so this is an infinite-loop
-		// backstop on top of the in-range check inside the loop body.
+		// Iteration cap as an infinite-loop backstop on top of the range check.
 		const maxIterations = Math.max(dims.rows, dims.cols);
 		for (let i = 0; i < maxIterations; i++) {
 			if (primaryStep > 0 && primary > primaryLimit) return;

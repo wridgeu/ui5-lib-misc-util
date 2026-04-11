@@ -577,17 +577,6 @@ QUnit.test(
 // ============================================================
 // Module: Tablar - regression: arrow navigation scans focused item footprint
 // ============================================================
-// The layout below mirrors the demo-app "Default" preset that surfaced
-// the original bug. Item 1 is wide (2x1) in row 1, Item 2 is tall (1x2)
-// in col 3, Item 7 is tall (1x2) in col 4. Item 5 sits at (2, 2),
-// directly below the right cell of Item 1. Pre-fix, Arrow Down from
-// Item 1 scanned only col 1 and jumped straight past Item 5 to Item 6
-// in row 3, because the old algorithm walked the left edge of the
-// focused item in a straight line. After the fix, _navigateDirection
-// scans the full columnSpan of the focused item on each row below,
-// and symmetrically the full rowSpan on each column to the side, so
-// every item adjacent to any cell of the focused footprint is
-// reachable.
 type ArrowEvent = { preventDefault(): void; target: null };
 
 interface TablarNavInternals {

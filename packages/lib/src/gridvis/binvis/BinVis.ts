@@ -64,16 +64,12 @@ export default class BinVis extends Control {
 	private _itemNavigation!: ItemNavigation | undefined;
 
 	/**
-	 * Creates and wires the native UI5 keyboard navigation delegate that
-	 * handles arrow keys, Home/End, Page Up/Down, and roving tabindex in a
-	 * grid layout. Real DOM refs are assigned in {@link onAfterRendering}
-	 * once the control's DOM exists; the constructor signature requires
-	 * non-null placeholders, which we widen locally instead of asserting
-	 * through `unknown`.
+	 * Creates the `ItemNavigation` delegate that handles arrow keys,
+	 * Home/End, Page Up/Down, and roving tabindex. Real DOM refs are
+	 * assigned in {@link onAfterRendering}.
 	 */
 	init(): void {
-		// @ts-expect-error — root DOM and item refs are populated in
-		// onAfterRendering; ItemNavigation tolerates null here.
+		// @ts-expect-error — DOM refs are set in onAfterRendering.
 		this._itemNavigation = new ItemNavigation(null, []);
 		this._itemNavigation.setCycling(false);
 		this._itemNavigation.setTableMode(true, false);

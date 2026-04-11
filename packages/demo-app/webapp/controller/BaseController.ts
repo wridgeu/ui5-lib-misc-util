@@ -22,12 +22,8 @@ export default abstract class BaseController extends Controller {
 	}
 
 	/**
-	 * Prepends a timestamped entry to the `playground>/eventLog` string on
-	 * the view's `playground` JSONModel. Used by the demo views that embed
-	 * the shared `demo.util.app.fragment.EventLog` fragment. Consumer views
-	 * must define a `playground` JSONModel with an `eventLog: string` field.
-	 *
-	 * @param entry - The text to prepend, without a timestamp
+	 * Prepends a timestamped entry to `playground>/eventLog` on the view's
+	 * `playground` JSONModel. Pairs with the `EventLog` fragment.
 	 */
 	protected logEvent(entry: string): void {
 		const model = this.getView()!.getModel("playground") as JSONModel;

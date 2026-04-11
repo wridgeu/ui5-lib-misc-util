@@ -198,22 +198,9 @@ QUnit.test(
 QUnit.test(
 	"afterCloseHandler dequeues next message without re-querying InstanceManager",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		// Regression: the previous implementation had _afterCloseHandler
-		// recurse through handleMessage(), which re-checked
-		// InstanceManager.getOpenDialogs() and pushed the next message back
-		// onto the queue if the just-closed dialog was still registered.
-		// Whether that happened depended on the order in which sap.m's
-		// internal afterClose listener and our listener ran: if our
-		// listener ran first, the dialog was still in the registry and the
-		// queue silently stalled. The refactor replaces the recursion with
-		// a direct _showAndAttach call and caches the dialog reference in
-		// _currentDialog, so dequeue is independent of listener order and
-		// does not consult InstanceManager at all during handleMessage.
-		//
-		// This test locks in the invariant: _afterCloseHandler must
-		// successfully dequeue and show the next message even if
-		// InstanceManager's reported state is stale, because it never
-		// asks InstanceManager whether it is safe to dequeue.
+		// Locks in the listener-order-independent dequeue invariant:
+		// _afterCloseHandler must show msg 2 even if InstanceManager
+		// still reports the just-closed dialog.
 		const seq = new MessageBoxSequencer();
 		let attachedHandler: (() => void) | undefined;
 		let attachedListener: object | undefined;

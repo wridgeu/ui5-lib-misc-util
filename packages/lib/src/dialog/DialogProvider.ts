@@ -336,9 +336,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				(this._dockingControl as Control).removeDependent(this._dialog);
 			}
 			this._dialog.destroy();
-			// @ts-expect-error — dialog destroyed; clearing the ref so the GC
-			// can reclaim it. The field is typed with a definite-assignment
-			// assertion and is only accessed on paths guarded by _isOpened.
+			// @ts-expect-error — clearing ref after destroy for GC.
 			this._dialog = null;
 		}
 
