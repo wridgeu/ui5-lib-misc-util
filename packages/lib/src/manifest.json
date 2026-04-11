@@ -3,7 +3,7 @@
 		"id": "ui5.misc.util",
 		"type": "library",
 		"title": "UI5 Utility Library",
-		"description": "Reusable UI5 utility patterns for OpenUI5 1.120+ applications",
+		"description": "Reusable UI5 utility patterns for OpenUI5 1.127+ applications",
 		"applicationVersion": {
 			"version": "${version}"
 		}

@@ -1,7 +1,7 @@
 <p align="center">
   <a href="https://www.npmjs.com/package/ui5-lib-misc-util"><img src="https://img.shields.io/npm/v/ui5-lib-misc-util.svg" alt="npm"></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License"></a>
-  <a href="https://openui5.org/"><img src="https://img.shields.io/badge/OpenUI5-1.120.0-green.svg" alt="UI5"></a>
+  <a href="https://openui5.org/"><img src="https://img.shields.io/badge/OpenUI5-1.127.0-green.svg" alt="UI5"></a>
   <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-strict-blue.svg" alt="TypeScript"></a>
 </p>
 
@@ -9,13 +9,13 @@
 
 > Part of the [ui5-lib-misc-util](../../README.md) monorepo.
 
-Reusable UI5 utility patterns for OpenUI5 1.120+ applications, packaged as a single library (`ui5.misc.util`).
+Reusable UI5 utility patterns for OpenUI5 1.127+ applications, packaged as a single library (`ui5.misc.util`).
 
 > [!IMPORTANT]
 > **UI5 compatibility**
-> Supported package baseline: OpenUI5 1.120.0.
-> Lowest implementation floor: UI5 1.120, because the library uses `DataType.registerEnum()` from 1.120.
-> `Lib.init()` is available from 1.118, so it does not raise the floor.
+> Supported package baseline: OpenUI5 1.127.0.
+> The library's `gridvis` controls reference SAP theme CSS custom properties (`var(--sap*)`). At 1.127+ the Horizon and Quartz themes ship these as first-class CSS variables on `:root`, so no bootstrap flag or manifest setting is needed — the previously experimental `data-sap-ui-xx-css-variables` option was removed in 1.127.
+> To use the library on OpenUI5 1.120–1.126, see [State styling — using the library on OpenUI5 < 1.127](#state-styling).
 
 ## Table of Contents
 
@@ -483,21 +483,13 @@ The control writes the `state` property onto the DOM as a CSS class suffix. Tabl
 | `""` (default)   | (no modifier)                        | Base styling only                          |
 | any other string | `ui5MiscUtilTablarCell--{state}`     | **None.** Consumer provides CSS.           |
 
-**CSS variables opt-in is required.** The default styles reference SAP theme custom properties (`var(--sapSuccessBackground)`, etc.) that are only declared in the DOM when the consumer app opts into CSS variables. Without the opt-in, those `var()` calls resolve to `initial` (transparent) and items with a recognized state render without a background tint. Add this to your `index.html` bootstrap script tag:
+**SAP theme CSS variables are the runtime contract.** The default styles reference SAP theme CSS custom properties (`var(--sapSuccessBackground)`, etc.). At the library's 1.127 baseline these are declared natively on `:root` by the Horizon and Quartz themes, so no bootstrap configuration, no flag, and no `manifest.json` entry is required — the library's defaults just render. The demo app in `packages/demo-app` can be used as a reference.
 
-```html
-<script
-	id="sap-ui-bootstrap"
-	src="resources/sap-ui-core.js"
-	data-sap-ui-theme="sap_horizon"
-	data-sap-ui-xx-css-variables="true"
-	...
-></script>
-```
+**Using the library on OpenUI5 1.120–1.126.** Pre-1.127, the SAP theme tokens are not declared at `:root` by default, so the library's `var(--sap*)` references fall back to `initial` (effectively transparent backgrounds, missing borders). You have three options:
 
-This flag instructs the UI5 theme loader to additionally load `css_variables.css` for every library, which is the file that declares all `--sap*` custom properties. The demo app in `packages/demo-app` enables this flag and can be used as a reference.
-
-**Version notes.** The `data-sap-ui-xx-css-variables="true"` flag is required at the OpenUI5/SAPUI5 1.120 baseline (this library's floor) and through 1.126. From **SAPUI5/OpenUI5 1.127 onwards, CSS custom properties are shipped by default** and the flag is no longer needed — `var(--sap*)` references resolve natively without any opt-in. There is no `manifest.json` equivalent for this flag: it is a framework-level bootstrap option that must be set via the bootstrap `<script>` tag attribute, `window["sap-ui-config"]` before bootstrap, a URL parameter, or a `<meta name="sap-ui-config-xx-cssvariables">` tag. The flag is consumed before any component is instantiated, so the app descriptor is parsed too late to take effect.
+1. **Upgrade to OpenUI5/SAPUI5 1.127+** — cleanest path, nothing else to configure.
+2. **Opt into CSS variables via the (experimental) bootstrap flag.** Add `data-sap-ui-xx-css-variables="true"` to your `index.html` `<script id="sap-ui-bootstrap">` tag. The flag instructs the theme loader to additionally load `css_variables.css` for every library, which declares the `--sap*` custom properties. There is no `manifest.json` equivalent — the flag is a framework-level bootstrap option consumed before any component is instantiated, so the app descriptor is parsed too late to take effect. Note that 1.127 removed this flag entirely; it only exists on 1.120–1.126.
+3. **Ship your own override CSS for the state classes with literal colors** (not `var(--sap*)`). Declare it in `manifest.json > sap.ui5.resources.css` — see the override contract below. Because the library's defaults fall back to transparent on pre-1.127, you're effectively replacing them entirely rather than overriding them, which is fine. If you need guaranteed precedence under unusual bootstrap conditions, raise the specificity of your rules (e.g. `.sapMPage .ui5MiscUtilTablarCell--warning`) rather than relying on source order alone.
 
 **Overriding a library default.** Declare your override CSS in `manifest.json > sap.ui5.resources.css`. UI5 injects manifest-declared stylesheets after the library's own CSS, so a plain-class consumer rule wins the cascade by source order — no `!important`, no elevated selectors:
 
@@ -582,7 +574,7 @@ CSS Grid-based control visualizing a container divided into segments in a config
 </binvis:BinVis>
 ```
 
-State styling follows the same contract as Tablar: BinVis ships defaults for the four standard `sap.ui.core.ValueState` values (`ui5MiscUtilBinVisSegment--success`/`--error`/`--warning`/`--information`), and anything else is consumer-defined under `ui5MiscUtilBinVisSegment--{state}`. The library defaults require the `data-sap-ui-xx-css-variables="true"` bootstrap flag on UI5 < 1.127, and override CSS is declared via `manifest.json > sap.ui5.resources.css` — see the [Tablar state styling](#state-styling) section for the version notes and the override contract.
+State styling follows the same contract as Tablar: BinVis ships defaults for the four standard `sap.ui.core.ValueState` values (`ui5MiscUtilBinVisSegment--success`/`--error`/`--warning`/`--information`), and anything else is consumer-defined under `ui5MiscUtilBinVisSegment--{state}`. The library defaults render natively at the 1.127+ baseline; override CSS is declared via `manifest.json > sap.ui5.resources.css`. See the [Tablar state styling](#state-styling) section for compatibility with pre-1.127 versions and the full override contract.
 
 Custom segment content:
 
@@ -628,7 +620,7 @@ Copy the module's compiled `.js` files into your application's `webapp/` folder.
 
 ## API Compatibility Reference
 
-When extracting modules for use with UI5 versions below 1.120, the following APIs require replacement:
+When extracting modules for use with UI5 versions below 1.127, the following APIs (used internally) require replacement:
 
 | 1.120+ API                      | Pre-1.120 equivalent                                                    | Since |
 | ------------------------------- | ----------------------------------------------------------------------- | ----- |

@@ -1,19 +1,19 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License"></a>
-  <a href="https://openui5.org/"><img src="https://img.shields.io/badge/OpenUI5-1.120.0-green.svg" alt="UI5"></a>
+  <a href="https://openui5.org/"><img src="https://img.shields.io/badge/OpenUI5-1.127.0-green.svg" alt="UI5"></a>
   <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-strict-blue.svg" alt="TypeScript"></a>
 </p>
 
 <h1 align="center">ui5-lib-misc-util</h1>
 
-A collection of reusable UI5 utility patterns for OpenUI5 1.120+ applications, packaged as a single library.
+A collection of reusable UI5 utility patterns for OpenUI5 1.127+ applications, packaged as a single library.
 
 These are solutions to problems commonly encountered in UI5 application development. They were individually developed and battle-tested across projects before being consolidated here. The project is consumable as a library dependency, but it is equally a reference implementation: developers are encouraged to extract individual modules into their own applications or libraries as needed.
 
 > [!IMPORTANT]
 > **UI5 compatibility**
-> Supported package baseline: OpenUI5 1.120.0.
-> Uses `Lib.init()` (1.118), `Messaging` API (1.118), `Element.getElementById()` (1.119), `Element.getActiveElement()` (1.119), `DataType.registerEnum()` (1.120).
+> Supported package baseline: OpenUI5 1.127.0. The baseline was chosen so that SAP theme CSS custom properties (`var(--sap*)`) ship natively in the Horizon and Quartz themes without any bootstrap flag — the experimental `data-sap-ui-xx-css-variables` option was removed in 1.127.
+> See [packages/lib/README.md](packages/lib/README.md#state-styling) for how to consume the library on older OpenUI5 versions (1.120–1.126).
 
 ## Modules
 

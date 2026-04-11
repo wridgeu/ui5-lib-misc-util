@@ -14,7 +14,7 @@
 	},
 	"sap.ui5": {
 		"dependencies": {
-			"minUI5Version": "1.120.0",
+			"minUI5Version": "1.127.0",
 			"libs": {
 				"sap.m": {},
 				"sap.ui.core": {},
