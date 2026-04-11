@@ -40,8 +40,10 @@
 //
 // Theme tokens are referenced as CSS custom properties (var(--sapX)) rather
 // than LESS variables (@sapX), so the compiled CSS responds to runtime theme
-// changes. The library requires data-sap-ui-xx-css-variables="true" in the
-// bootstrap to make those custom properties available.
+// changes. At the library's 1.127+ baseline these custom properties ship
+// natively on :root with the Horizon and Quartz themes — no bootstrap
+// configuration required. See packages/lib/README.md for compat notes on
+// consuming the library below 1.127.
 
 .ui5MiscUtilTablar {
 	position: relative;
