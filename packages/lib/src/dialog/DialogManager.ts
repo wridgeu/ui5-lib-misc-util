@@ -24,6 +24,11 @@ import type {
  */
 export default class DialogManager extends BaseObject implements IDialogManager {
 	private readonly _dialogs: Map<string, DialogProvider> = new Map();
+	// LIFO stack of currently-open dialog ids. Push on every open() that
+	// transitions a dialog from closed to opening; remove the *matching* id
+	// (via splice, not pop) on every close so out-of-order dismissals stay
+	// in sync. Drives `closeLatest()`.
+	private readonly _openOrder: string[] = [];
 	private readonly _ownerComponent: Component;
 	private readonly _fragmentBasePath: string;
 	private readonly _controllerBasePath: string;
@@ -75,6 +80,7 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 			if (props.configuration.cacheMode === "reuse") {
 				dialogProvider.updateData(props.data ?? null);
 				void dialogProvider.open();
+				this._trackOpen(dialogId);
 			}
 			// Reuse: re-open with updated data. Destroy: return existing
 			// provider to prevent orphaned duplicate dialogs.
@@ -102,6 +108,7 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 
 		this._dialogs.set(dialogId, dialogProvider);
 		void dialogProvider.open();
+		this._trackOpen(dialogId);
 
 		if (props.configuration.cacheMode === "reuse") {
 			dialogProvider.attachEvent("CLOSE", () => this._onDialogClose(dialogId));
@@ -114,7 +121,41 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 		return dialogProvider;
 	}
 
+	/**
+	 * Closes the most recently opened dialog managed by this manager.
+	 * Returns `false` and is a no-op when nothing is open.
+	 */
+	public closeLatest(): boolean {
+		const topId = this._openOrder.at(-1);
+		if (topId === undefined) return false;
+		const provider = this._dialogs.get(topId);
+		if (!provider) {
+			// Stack desync: id was tracked but the provider is gone. Drop
+			// the orphan entry and tell the caller nothing was actually closed.
+			this._openOrder.pop();
+			return false;
+		}
+		provider.close();
+		return true;
+	}
+
+	private _trackOpen(dialogId: string): void {
+		// Reuse-mode providers may receive a second open() call while still
+		// open; in that case the close handler has not run yet, so the id
+		// is still on the stack. Skip the duplicate push so the stack stays
+		// in sync with the actual open count (one entry per "is open" state).
+		if (!this._openOrder.includes(dialogId)) {
+			this._openOrder.push(dialogId);
+		}
+	}
+
 	private _onDialogClose(dialogId: string): void {
+		const stackIdx = this._openOrder.indexOf(dialogId);
+		if (stackIdx !== -1) {
+			// splice-by-id, never pop: out-of-order closes (consumer dismissing
+			// a non-topmost dialog directly) must remove the right entry.
+			this._openOrder.splice(stackIdx, 1);
+		}
 		const provider = this._dialogs.get(dialogId);
 		if (provider && provider.getCacheMode() !== "reuse") {
 			this._dialogs.delete(dialogId);
@@ -133,6 +174,7 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 			dialogProvider.destroy();
 		}
 		this._dialogs.clear();
+		this._openOrder.length = 0;
 		super.destroy();
 	}
 }

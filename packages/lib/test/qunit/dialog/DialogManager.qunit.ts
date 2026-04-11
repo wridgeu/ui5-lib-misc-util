@@ -22,6 +22,7 @@ interface MockRootView {
 
 interface DialogManagerInternals {
 	_dialogs: Map<string, InstanceType<typeof DialogProvider>>;
+	_openOrder: string[];
 	_resolveModuleId(name: string, basePath: string): string;
 }
 
@@ -423,5 +424,270 @@ QUnit.test(
 		);
 		assert.ok(destroySpy.calledOn(providerA), "providerA.destroy() was invoked");
 		assert.ok(destroySpy.calledOn(providerB), "providerB.destroy() was invoked");
+	},
+);
+
+// ============================================================
+// Module: DialogManager - closeLatest()
+// ============================================================
+let closeLatestManager: InstanceType<typeof DialogManager>;
+
+const openDestroyDialog = (
+	manager: InstanceType<typeof DialogManager>,
+	rootView: View,
+	id: string,
+): IDialogProvider =>
+	manager.open({
+		id,
+		rootView,
+		configuration: {
+			fragmentName: id,
+			cacheMode: "destroy",
+		},
+	});
+
+const openReuseDialog = (
+	manager: InstanceType<typeof DialogManager>,
+	rootView: View,
+	id: string,
+): IDialogProvider =>
+	manager.open({
+		id,
+		rootView,
+		configuration: {
+			fragmentName: id,
+			cacheMode: "reuse",
+		},
+	});
+
+QUnit.module("DialogManager - closeLatest()", {
+	beforeEach: function (this: sinon.SinonSandbox) {
+		this.stub(DialogProvider.prototype, "open").resolves();
+		// Stub close() to fire CLOSE so the manager's close-event listener
+		// runs and the splice-by-id stack maintenance can be observed.
+		this.stub(DialogProvider.prototype, "close").callsFake(function (this: DialogProvider) {
+			providerInternals(this).fireEvent("CLOSE");
+		});
+		closeLatestManager = new DialogManager(makeMockComponent());
+	},
+	afterEach: () => {
+		closeLatestManager.destroy();
+	},
+});
+
+QUnit.test("returns false and is a no-op when no dialog is open", (assert: Assert) => {
+	assert.notOk(closeLatestManager.closeLatest(), "returns false on empty stack");
+	assert.strictEqual(
+		internals(closeLatestManager)._openOrder.length,
+		0,
+		"Open-order stack remains empty",
+	);
+});
+
+QUnit.test(
+	"closes the most recently opened dialog and returns true",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const closeStub = DialogProvider.prototype.close as sinon.SinonStub;
+		const rootView = makeMockRootView();
+
+		const first = openDestroyDialog(closeLatestManager, rootView, "first");
+		const second = openDestroyDialog(closeLatestManager, rootView, "second");
+		const third = openDestroyDialog(closeLatestManager, rootView, "third");
+
+		assert.strictEqual(
+			internals(closeLatestManager)._openOrder.length,
+			3,
+			"Three dialogs are tracked in open order",
+		);
+
+		const result = closeLatestManager.closeLatest();
+
+		assert.ok(result, "closeLatest() returns true");
+		assert.strictEqual(closeStub.callCount, 1, "Exactly one close() call was made");
+		assert.ok(closeStub.calledOn(third), "close() targeted the third (topmost) provider");
+		assert.notOk(closeStub.calledOn(first), "first provider was not closed");
+		assert.notOk(closeStub.calledOn(second), "second provider was not closed");
+		assert.strictEqual(
+			internals(closeLatestManager)._openOrder.length,
+			2,
+			"Stack length decreased to two after the close-event splice",
+		);
+	},
+);
+
+QUnit.test(
+	"successive closeLatest() calls dismiss dialogs in LIFO order",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const closeStub = DialogProvider.prototype.close as sinon.SinonStub;
+		const rootView = makeMockRootView();
+
+		const first = openDestroyDialog(closeLatestManager, rootView, "first");
+		const second = openDestroyDialog(closeLatestManager, rootView, "second");
+		const third = openDestroyDialog(closeLatestManager, rootView, "third");
+
+		closeLatestManager.closeLatest();
+		closeLatestManager.closeLatest();
+
+		assert.strictEqual(closeStub.callCount, 2, "Two providers were closed");
+		assert.ok(closeStub.getCall(0).calledOn(third), "First closeLatest() closed the third");
+		assert.ok(closeStub.getCall(1).calledOn(second), "Second closeLatest() closed the second");
+		assert.notOk(closeStub.calledOn(first), "first provider remains open");
+		assert.strictEqual(
+			internals(closeLatestManager)._openOrder.length,
+			1,
+			"One dialog remains in the stack",
+		);
+	},
+);
+
+QUnit.test(
+	"explicit close of a middle dialog removes it via splice (not pop)",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const closeStub = DialogProvider.prototype.close as sinon.SinonStub;
+		const rootView = makeMockRootView();
+
+		const first = openDestroyDialog(closeLatestManager, rootView, "first");
+		const second = openDestroyDialog(closeLatestManager, rootView, "second");
+		const third = openDestroyDialog(closeLatestManager, rootView, "third");
+
+		// Out-of-order close: dismiss the middle dialog directly. Pre-fix
+		// PopupHandler.js bug: a blind pop() would remove the third id from
+		// the top of the stack while the actual middle dialog stayed in.
+		// The splice-by-id implementation must remove the second id at its
+		// real index (1), leaving [first, third].
+		second.close();
+
+		assert.strictEqual(
+			internals(closeLatestManager)._openOrder.length,
+			2,
+			"Stack shrank to two after the explicit middle close",
+		);
+
+		closeLatestManager.closeLatest();
+
+		assert.strictEqual(closeStub.callCount, 2, "close() was invoked twice in total");
+		assert.ok(
+			closeStub.getCall(1).calledOn(third),
+			"closeLatest() targeted the real top (third), not the already-closed middle",
+		);
+		assert.notOk(closeStub.calledOn(first), "first provider remains open");
+		assert.strictEqual(
+			internals(closeLatestManager)._openOrder.length,
+			1,
+			"Only the first dialog remains",
+		);
+	},
+);
+
+QUnit.test(
+	"destroy-mode: opening the same id twice (with close in between) pushes and removes correctly",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const closeStub = DialogProvider.prototype.close as sinon.SinonStub;
+		const rootView = makeMockRootView();
+
+		const firstInstance = openDestroyDialog(closeLatestManager, rootView, "destroyDialog");
+		assert.strictEqual(
+			internals(closeLatestManager)._openOrder.length,
+			1,
+			"Stack contains the dialog after the first open",
+		);
+
+		closeLatestManager.closeLatest();
+		assert.strictEqual(
+			internals(closeLatestManager)._openOrder.length,
+			0,
+			"Stack is empty after the close completes",
+		);
+
+		const secondInstance = openDestroyDialog(closeLatestManager, rootView, "destroyDialog");
+		assert.notStrictEqual(
+			secondInstance,
+			firstInstance,
+			"Destroy mode produces a fresh provider on the second open",
+		);
+		assert.strictEqual(
+			internals(closeLatestManager)._openOrder.length,
+			1,
+			"Stack contains the freshly opened dialog",
+		);
+
+		closeLatestManager.closeLatest();
+		assert.strictEqual(
+			internals(closeLatestManager)._openOrder.length,
+			0,
+			"Stack is empty after the second close",
+		);
+		assert.strictEqual(closeStub.callCount, 2, "close() was invoked twice across the cycles");
+	},
+);
+
+QUnit.test(
+	"reuse-mode: opening the same id twice (with close in between) pushes and removes correctly",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const closeStub = DialogProvider.prototype.close as sinon.SinonStub;
+		const rootView = makeMockRootView();
+
+		const firstInstance = openReuseDialog(closeLatestManager, rootView, "reuseDialog");
+		assert.strictEqual(
+			internals(closeLatestManager)._openOrder.length,
+			1,
+			"Stack contains the dialog after the first open",
+		);
+
+		closeLatestManager.closeLatest();
+		assert.strictEqual(
+			internals(closeLatestManager)._openOrder.length,
+			0,
+			"Stack is empty after the close completes",
+		);
+
+		const secondInstance = openReuseDialog(closeLatestManager, rootView, "reuseDialog");
+		assert.strictEqual(
+			secondInstance,
+			firstInstance,
+			"Reuse mode returns the cached provider on the second open",
+		);
+		assert.strictEqual(
+			internals(closeLatestManager)._openOrder.length,
+			1,
+			"Stack contains the re-opened dialog after the second push",
+		);
+
+		closeLatestManager.closeLatest();
+		assert.strictEqual(
+			internals(closeLatestManager)._openOrder.length,
+			0,
+			"Stack is empty after the second close",
+		);
+		assert.strictEqual(closeStub.callCount, 2, "close() was invoked twice across the cycles");
+	},
+);
+
+QUnit.test(
+	"destroy() clears the stack and does not error when dialogs are still open",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const rootView = makeMockRootView();
+
+		openDestroyDialog(closeLatestManager, rootView, "first");
+		openDestroyDialog(closeLatestManager, rootView, "second");
+		openReuseDialog(closeLatestManager, rootView, "third");
+
+		assert.strictEqual(
+			internals(closeLatestManager)._openOrder.length,
+			3,
+			"Three dialogs tracked before destroy",
+		);
+
+		closeLatestManager.destroy();
+
+		assert.strictEqual(
+			internals(closeLatestManager)._openOrder.length,
+			0,
+			"Stack is empty after destroy",
+		);
+
+		// Reassign so afterEach destroy() is a no-op on the already-disposed manager.
+		closeLatestManager = new DialogManager(makeMockComponent());
+		assert.ok(true, "destroy() with pending open dialogs completes without error");
 	},
 );

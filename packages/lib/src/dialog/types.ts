@@ -153,6 +153,16 @@ export interface IDialogManager {
 	 */
 	open(props: DialogOpenProperties): IDialogProvider;
 
+	/**
+	 * Closes the most recently opened dialog managed by this manager.
+	 * Useful for global keyboard shortcuts (ESC) and back-button handling
+	 * where the consumer wants "dismiss whatever is on top" without
+	 * tracking which provider owns which dialog.
+	 *
+	 * @returns `true` if a dialog was closed, `false` if no dialog was open
+	 */
+	closeLatest(): boolean;
+
 	/** Destroys all managed providers and clears the registry. */
 	destroy(): void;
 }
