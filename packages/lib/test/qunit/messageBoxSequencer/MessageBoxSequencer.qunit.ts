@@ -296,3 +296,107 @@ QUnit.test(
 		);
 	},
 );
+
+// ============================================================
+// Module: MessageBoxSequencer - integration with real sap.m
+// ============================================================
+// This module intentionally does NOT stub sap.m.MessageBox or
+// sap.m.InstanceManager. It exercises the full runtime path: real
+// dialog creation, real popup animation, real afterClose sequencing.
+// The purpose is to lock in the contract with sap.m 1.120 so a future
+// sap.m change that alters listener order, destroy timing, or the
+// synchronous-registration invariant would fail here loudly instead
+// of silently breaking the sequencer in production.
+//
+// The unit tests above verify the sequencer's internal control flow
+// in isolation; this test verifies that the assumptions the unit
+// tests rely on (synchronous InstanceManager registration after
+// MessageBox.show returns, FIFO afterClose listener ordering with
+// sap.m's internal onclose running first, dialog destroy releasing
+// the id before our handler fires) still hold against the real
+// framework code.
+QUnit.module("MessageBoxSequencer - integration with real sap.m");
+
+QUnit.test(
+	"real sap.m dialogs sequence correctly across close/open cycles",
+	async (assert: Assert) => {
+		const seq = new MessageBoxSequencer();
+		const dialogId = internals(seq)._dialogId;
+
+		const openNow = (): Dialog | undefined =>
+			(InstanceManager.getOpenDialogs() as Dialog[]).find((d) => d.getId() === dialogId);
+
+		// Close the currently-open sequencer dialog and wait for the
+		// entire afterClose chain to run. Our afterClose listener is
+		// attached LAST (after sap.m.MessageBox's onclose, which
+		// destroys the dialog, and after the sequencer's own
+		// _afterCloseHandler, which dequeues and shows the next
+		// message), so by the time the test helper's resolve fires,
+		// the next message's dialog is already open in InstanceManager.
+		//
+		// A trailing `setTimeout(resolve, 0)` lets the afterClose
+		// firing loop finish iterating over its listener slice before
+		// the test continues to the next assertion.
+		const closeCurrentAndWait = async (): Promise<void> => {
+			const dialog = openNow();
+			if (!dialog) throw new Error("closeCurrentAndWait: no sequencer dialog open");
+			return new Promise<void>((resolve) => {
+				dialog.attachAfterClose(() => {
+					setTimeout(resolve, 0);
+				});
+				dialog.close();
+			});
+		};
+
+		try {
+			seq.handleMessage("msg 1");
+			seq.handleMessage("msg 2");
+			seq.handleMessage("msg 3");
+
+			assert.ok(openNow(), "msg 1 dialog is open after handleMessage('msg 1')");
+			assert.strictEqual(
+				internals(seq)._messageQueue.length,
+				2,
+				"msg 2 and msg 3 are queued behind the open dialog",
+			);
+
+			await closeCurrentAndWait();
+
+			assert.ok(
+				openNow(),
+				"msg 2 dialog is open after closing msg 1 (real afterClose chain dequeued and showed it)",
+			);
+			assert.strictEqual(
+				internals(seq)._messageQueue.length,
+				1,
+				"only msg 3 remains queued after msg 2 is shown",
+			);
+
+			await closeCurrentAndWait();
+
+			assert.ok(openNow(), "msg 3 dialog is open after closing msg 2");
+			assert.strictEqual(
+				internals(seq)._messageQueue.length,
+				0,
+				"queue drained once msg 3 is shown",
+			);
+
+			await closeCurrentAndWait();
+
+			assert.notOk(openNow(), "no sequencer dialog open after closing msg 3");
+			assert.strictEqual(
+				internals(seq)._messageQueue.length,
+				0,
+				"queue remains empty after the last message closes",
+			);
+		} finally {
+			seq.destroy();
+			// Safety net: close any sequencer-scoped dialog still open
+			// (e.g. if an assertion above threw mid-sequence) so the
+			// next test starts from a clean slate.
+			for (const d of InstanceManager.getOpenDialogs() as Dialog[]) {
+				if (d.getId() === dialogId) d.close();
+			}
+		}
+	},
+);
