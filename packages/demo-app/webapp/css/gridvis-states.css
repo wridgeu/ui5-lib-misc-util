@@ -25,3 +25,16 @@
 	opacity: 0.6;
 	border-style: dashed;
 }
+
+/*
+ * Tablar corner-style override used by the "Corners" dropdown in the demo.
+ * Demonstrates the consumer-side override pattern for Tablar's CSS custom
+ * property API: applying this class to a Tablar instance (e.g. via
+ * Control#addStyleClass) flips both the container and cell border radius
+ * to 0 without touching the DOM from a controller. Mirrors the
+ * "flat/industrial look" example in the Tablar.less header comment.
+ */
+.demoTablarSharpCorners {
+	--ui5MiscUtilTablar-borderRadius: 0;
+	--ui5MiscUtilTablarCell-borderRadius: 0;
+}

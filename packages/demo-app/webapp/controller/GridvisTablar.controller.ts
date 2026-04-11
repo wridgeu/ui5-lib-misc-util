@@ -75,17 +75,20 @@ export default class GridvisTablar extends BaseController {
 	public onCornerStyleChange(event: Select$ChangeEvent): void {
 		const selectedItem = event.getParameter("selectedItem");
 		if (!selectedItem) return;
-		const key = selectedItem.getKey();
 		const tablar = this.byId("demoTablar") as Control;
-		const domRef = tablar?.getDomRef() as HTMLElement | undefined;
-		if (!domRef) return;
+		if (!tablar) return;
 
-		if (key === "sharp") {
-			domRef.style.setProperty("--ui5MiscUtilTablar-borderRadius", "0");
-			domRef.style.setProperty("--ui5MiscUtilTablarCell-borderRadius", "0");
+		// Toggle a CSS class via Control#addStyleClass / removeStyleClass
+		// instead of poking CSS custom properties onto the DOM ref directly.
+		// The class persists across re-renders, composes with theme changes,
+		// and is the idiomatic UI5 way to drive a visual variant from a
+		// controller. The class itself (`demoTablarSharpCorners`) lives in
+		// `webapp/css/gridvis-states.css` and sets the two Tablar LESS
+		// custom properties to 0.
+		if (selectedItem.getKey() === "sharp") {
+			tablar.addStyleClass("demoTablarSharpCorners");
 		} else {
-			domRef.style.removeProperty("--ui5MiscUtilTablar-borderRadius");
-			domRef.style.removeProperty("--ui5MiscUtilTablarCell-borderRadius");
+			tablar.removeStyleClass("demoTablarSharpCorners");
 		}
 	}
 
@@ -388,12 +391,10 @@ export default class GridvisTablar extends BaseController {
 		playgroundModel.setProperty("/dragDropAutoUpdate", true);
 		playgroundModel.setProperty("/cornerStyle", "rounded");
 
+		// Matches onCornerStyleChange: drop the sharp-corners class so
+		// the Tablar returns to its default rounded corners.
 		const tablar = this.byId("demoTablar") as Control;
-		const domRef = tablar?.getDomRef() as HTMLElement | undefined;
-		if (domRef) {
-			domRef.style.removeProperty("--ui5MiscUtilTablar-borderRadius");
-			domRef.style.removeProperty("--ui5MiscUtilTablarCell-borderRadius");
-		}
+		tablar?.removeStyleClass("demoTablarSharpCorners");
 
 		this.logEvent("Layout reset to defaults");
 	}
