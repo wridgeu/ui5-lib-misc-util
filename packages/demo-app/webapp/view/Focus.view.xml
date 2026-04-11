@@ -50,12 +50,8 @@
 					</VBox>
 				</Panel>
 
-				<Panel headerText="Event Log">
-					<VBox class="sapUiSmallMargin">
-						<Text text="Currently focused: {playground>/currentlyFocused}" class="sapUiSmallMarginBottom" />
-						<TextArea value="{playground>/eventLog}" rows="6" width="100%" editable="false" growing="true" />
-					</VBox>
-				</Panel>
+				<Text text="Currently focused: {playground>/currentlyFocused}" class="sapUiSmallMarginBottom" />
+				<core:Fragment fragmentName="demo.util.app.fragment.EventLog" type="XML" />
 			</VBox>
 		</content>
 	</Page>

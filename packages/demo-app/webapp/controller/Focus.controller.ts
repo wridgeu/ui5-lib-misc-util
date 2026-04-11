@@ -48,13 +48,6 @@ export default class Focus extends BaseController {
 		}
 	}
 
-	private logEvent(entry: string): void {
-		const model = this.getView()!.getModel("playground") as JSONModel;
-		const current = (model.getProperty("/eventLog") as string) || "";
-		const timestamp = new Date().toLocaleTimeString();
-		model.setProperty("/eventLog", `[${timestamp}] ${entry}\n${current}`);
-	}
-
 	public onSetFocus(): void {
 		const model = this.getView()!.getModel("playground") as JSONModel;
 		const target = model.getProperty("/targetInput") as string;

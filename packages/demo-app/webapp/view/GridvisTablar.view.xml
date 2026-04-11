@@ -95,11 +95,7 @@
 						state="{tablar>state}" />
 				</tablar:Tablar>
 
-				<Panel headerText="Event Log" class="sapUiSmallMarginTop">
-					<VBox class="sapUiSmallMargin">
-						<TextArea value="{playground>/eventLog}" rows="6" width="100%" editable="false" growing="true" />
-					</VBox>
-				</Panel>
+				<core:Fragment fragmentName="demo.util.app.fragment.EventLog" type="XML" />
 			</VBox>
 		</content>
 	</Page>

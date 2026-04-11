@@ -62,13 +62,6 @@ export default class GridvisBinVis extends BaseController {
 		this.logEvent(`Segment pressed: ${key} (${segment?.getTitle()})`);
 	}
 
-	private logEvent(entry: string): void {
-		const model = this.getView()!.getModel("playground") as JSONModel;
-		const current = (model.getProperty("/eventLog") as string) || "";
-		const timestamp = new Date().toLocaleTimeString();
-		model.setProperty("/eventLog", `[${timestamp}] ${entry}\n${current}`);
-	}
-
 	public onNavBack(): void {
 		this.getOwnerComponent().getRouter().navTo("overview");
 	}

@@ -15,13 +15,6 @@ export default class MessageBoxSequencer extends BaseController {
 		this.getView()!.setModel(model, "playground");
 	}
 
-	private logEvent(entry: string): void {
-		const model = this.getView()!.getModel("playground") as JSONModel;
-		const current = (model.getProperty("/eventLog") as string) || "";
-		const timestamp = new Date().toLocaleTimeString();
-		model.setProperty("/eventLog", `[${timestamp}] ${entry}\n${current}`);
-	}
-
 	private updateQueueDepth(count: number): void {
 		const model = this.getView()!.getModel("playground") as JSONModel;
 		model.setProperty("/queueDepth", count);

@@ -35,13 +35,6 @@ export default class GridvisTablar extends BaseController {
 		this.getView()!.setModel(playgroundModel, "playground");
 	}
 
-	private logEvent(entry: string): void {
-		const model = this.getView()!.getModel("playground") as JSONModel;
-		const current = (model.getProperty("/eventLog") as string) || "";
-		const timestamp = new Date().toLocaleTimeString();
-		model.setProperty("/eventLog", `[${timestamp}] ${entry}\n${current}`);
-	}
-
 	public onCellPress(event: Tablar$PressEvent): void {
 		const col = event.getParameter("column");
 		const row = event.getParameter("row");

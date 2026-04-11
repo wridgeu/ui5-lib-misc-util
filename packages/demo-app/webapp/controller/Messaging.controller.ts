@@ -18,13 +18,6 @@ export default class Messaging extends BaseController {
 		this.getView()!.setModel(model, "playground");
 	}
 
-	private logEvent(entry: string): void {
-		const model = this.getView()!.getModel("playground") as JSONModel;
-		const current = (model.getProperty("/eventLog") as string) || "";
-		const timestamp = new Date().toLocaleTimeString();
-		model.setProperty("/eventLog", `[${timestamp}] ${entry}\n${current}`);
-	}
-
 	public onShowCustomMessage(): void {
 		const model = this.getView()!.getModel("playground") as JSONModel;
 		const text = model.getProperty("/messageText") as string;
