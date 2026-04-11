@@ -1,12 +1,18 @@
 import BaseObject from "sap/ui/base/Object";
+import type Event from "sap/ui/base/Event";
 import type EventProvider from "sap/ui/base/EventProvider";
+import type { WebSocketServiceEventMap } from "./types";
 
-// UI5's attachEvent/detachEvent/attachEventOnce accept `Function` in their type
-// definitions. We use a narrower callback type here for better type safety.
-type EventHandler = (...args: any[]) => void;
+/** Callback for an event named `K` on the WebSocketService event map. */
+type WebSocketEventHandler<K extends keyof WebSocketServiceEventMap> = (
+	event: Event<WebSocketServiceEventMap[K]>,
+) => void;
 
 /**
- * Typed convenience layer for attaching/detaching events on an EventProvider.
+ * Typed convenience layer for attaching/detaching events on a WebSocketService.
+ *
+ * Event names and their parameter shapes are pinned by {@link WebSocketServiceEventMap},
+ * so consumers get autocomplete on event names and a typed `event.getParameter(...)`.
  *
  * @namespace ui5.misc.util.websocket
  * @since 0.1.0
@@ -32,7 +38,11 @@ export default class WebSocketEventFacade extends BaseObject {
 	 * @param listener - Optional listener context
 	 * @returns This instance for chaining
 	 */
-	public on(eventType: string, handler: EventHandler, listener?: object): this {
+	public on<K extends keyof WebSocketServiceEventMap>(
+		eventType: K,
+		handler: WebSocketEventHandler<K>,
+		listener?: object,
+	): this {
 		this._provider.attachEvent(eventType, handler, listener);
 		return this;
 	}
@@ -45,7 +55,11 @@ export default class WebSocketEventFacade extends BaseObject {
 	 * @param listener - Optional listener context
 	 * @returns This instance for chaining
 	 */
-	public once(eventType: string, handler: EventHandler, listener?: object): this {
+	public once<K extends keyof WebSocketServiceEventMap>(
+		eventType: K,
+		handler: WebSocketEventHandler<K>,
+		listener?: object,
+	): this {
 		this._provider.attachEventOnce(eventType, handler, listener);
 		return this;
 	}
@@ -58,7 +72,11 @@ export default class WebSocketEventFacade extends BaseObject {
 	 * @param listener - Optional listener context
 	 * @returns This instance for chaining
 	 */
-	public off(eventType: string, handler: EventHandler, listener?: object): this {
+	public off<K extends keyof WebSocketServiceEventMap>(
+		eventType: K,
+		handler: WebSocketEventHandler<K>,
+		listener?: object,
+	): this {
 		this._provider.detachEvent(eventType, handler, listener);
 		return this;
 	}

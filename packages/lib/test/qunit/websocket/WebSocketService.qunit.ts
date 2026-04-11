@@ -1,3 +1,10 @@
+import Event from "sap/ui/base/Event";
+import type {
+	WebSocket$CloseEvent,
+	WebSocket$CloseEventParameters,
+	WebSocket$MessageEvent,
+} from "sap/ui/core/ws/WebSocket";
+
 import WebSocketService from "ui5/misc/util/websocket/WebSocketService";
 
 import type RetryStrategy from "ui5/misc/util/websocket/RetryStrategy";
@@ -13,29 +20,43 @@ interface MockSocket {
 	close: sinon.SinonSpy;
 }
 
-// Minimal shape of the sap.ui.base.Event objects that UI5 WebSocket passes
-// to attached handlers. We only need getParameters() in these tests.
-interface FakeUI5Event<T extends object> {
-	getParameters(): T;
-}
-
 interface WebSocketServiceInternals {
 	_retryStrategy: RetryStrategy;
 	_socket: MockSocket | null;
 	_closed: boolean;
 	_onOpen(): void;
 	_onError(): void;
-	_onClose(event: FakeUI5Event<{ code: string }>): void;
-	_onMessage(event: FakeUI5Event<{ data: string }>): void;
+	_onClose(event: WebSocket$CloseEvent): void;
+	_onMessage(event: WebSocket$MessageEvent): void;
 	_defaultMessageParser(rawData: string): ParsedMessage | null;
 }
 
 const internals = (service: InstanceType<typeof WebSocketService>) =>
 	service as unknown as WebSocketServiceInternals;
 
-const makeEvent = <T extends object>(params: T): FakeUI5Event<T> => ({
-	getParameters: () => params,
-});
+// Real sap.ui.base.Event instances, constructed with the service-under-test as
+// the source. The one cast per helper is because UI5's WebSocket$*Event types
+// narrow the source to sap/ui/core/ws/WebSocket, while our source here is the
+// WebSocketService wrapper — _onClose/_onMessage never touch getSource(), so
+// this is type-shape-only and never observed at runtime.
+const makeCloseEvent = (
+	source: WebSocketService,
+	params: WebSocket$CloseEventParameters,
+): WebSocket$CloseEvent => new Event("close", source, params) as unknown as WebSocket$CloseEvent;
+
+// UI5's own SapPcpWebSocket$MessageEventParameters mis-types `pcpFields` as
+// `string` (it is actually a key/value map). We use a narrower local shape so
+// the tests can pass a realistic pcpFields object without fighting that bug.
+interface TestMessageEventParameters {
+	data?: string;
+	pcpFields?: Record<string, unknown>;
+}
+
+const makeMessageEvent = (
+	source: WebSocketService,
+	params: TestMessageEventParameters,
+): WebSocket$MessageEvent =>
+	new Event("message", source, params) as unknown as WebSocket$MessageEvent;
 
 // ============================================================
 // Module: WebSocketService - module loading
@@ -207,7 +228,7 @@ QUnit.test(
 		handlersService.attachEvent("close", closeSpy);
 		const scheduleSpy = this.spy(internals(handlersService)._retryStrategy, "schedule");
 
-		internals(handlersService)._onClose(makeEvent({ code: "1000" }));
+		internals(handlersService)._onClose(makeCloseEvent(handlersService, { code: "1000" }));
 
 		assert.ok(closeSpy.calledOnce, "'close' event fired");
 		assert.strictEqual(
@@ -230,7 +251,7 @@ QUnit.test(
 			"schedule",
 		).returns(true);
 
-		internals(handlersService)._onClose(makeEvent({ code: "1006" }));
+		internals(handlersService)._onClose(makeCloseEvent(handlersService, { code: "1006" }));
 
 		assert.ok(closeSpy.calledOnce, "'close' event fired");
 		assert.ok(scheduleSpy.calledOnce, "retry.schedule called for abnormal close");
@@ -243,7 +264,7 @@ QUnit.test(
 		handlersService.close();
 		const scheduleSpy = this.spy(internals(handlersService)._retryStrategy, "schedule");
 		// simulate socket notifying close after manual close
-		internals(handlersService)._onClose(makeEvent({ code: "1006" }));
+		internals(handlersService)._onClose(makeCloseEvent(handlersService, { code: "1006" }));
 		assert.ok(scheduleSpy.notCalled, "no retry scheduled after manual close()");
 	},
 );
@@ -258,7 +279,7 @@ QUnit.test(
 			action: "MY_ACTION",
 			data: { foo: "bar" },
 		});
-		internals(handlersService)._onMessage(makeEvent({ data: payload }));
+		internals(handlersService)._onMessage(makeMessageEvent(handlersService, { data: payload }));
 
 		assert.ok(handler.calledOnce, "registered action handler invoked");
 		assert.deepEqual(
@@ -276,9 +297,33 @@ QUnit.test(
 		handlersService.attachEvent("message", msgSpy);
 
 		const payload = JSON.stringify({ action: "UNKNOWN", data: { x: 1 } });
-		internals(handlersService)._onMessage(makeEvent({ data: payload }));
+		internals(handlersService)._onMessage(makeMessageEvent(handlersService, { data: payload }));
 
 		assert.ok(msgSpy.calledOnce, "generic 'message' event fired");
+	},
+);
+
+QUnit.test(
+	"_onMessage routes native SapPcpWebSocket frame via pcpFields.action",
+	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
+		const handler = this.spy();
+		handlersService.registerAction("PCP_ACTION", handler);
+
+		// SapPcpWebSocket delivers headers in `pcpFields` and the raw body in `data`.
+		// The body is NOT JSON — the parser must not be consulted.
+		internals(handlersService)._onMessage(
+			makeMessageEvent(handlersService, {
+				data: "raw body text",
+				pcpFields: { action: "PCP_ACTION" },
+			}),
+		);
+
+		assert.ok(handler.calledOnce, "registered action handler invoked from pcpFields");
+		assert.strictEqual(
+			handler.firstCall.args[0],
+			"raw body text",
+			"handler receives the raw body as data",
+		);
 	},
 );
 
@@ -288,7 +333,9 @@ QUnit.test(
 		const msgSpy = this.spy();
 		handlersService.attachEvent("message", msgSpy);
 
-		internals(handlersService)._onMessage(makeEvent({ data: "not-json" }));
+		internals(handlersService)._onMessage(
+			makeMessageEvent(handlersService, { data: "not-json" }),
+		);
 
 		assert.ok(msgSpy.calledOnce, "'message' event fired even for unparseable data");
 		const params = (
@@ -343,6 +390,13 @@ QUnit.test("returns null when no action field is present", (assert: Assert) => {
 QUnit.test("returns null for invalid JSON", (assert: Assert) => {
 	const result = internals(parserBranchService)._defaultMessageParser("{{{");
 	assert.strictEqual(result, null, "unparseable → null");
+});
+
+QUnit.test("returns null for plain-text bodies without invoking JSON.parse", (assert: Assert) => {
+	// Bodies that do not start with `{` short-circuit before JSON.parse.
+	assert.strictEqual(internals(parserBranchService)._defaultMessageParser(""), null);
+	assert.strictEqual(internals(parserBranchService)._defaultMessageParser("hello world"), null);
+	assert.strictEqual(internals(parserBranchService)._defaultMessageParser("[1,2,3]"), null);
 });
 
 QUnit.test("falls back to entire parsed object when no data field", (assert: Assert) => {

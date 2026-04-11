@@ -7,7 +7,14 @@ import SapPcpWebSocket from "sap/ui/core/ws/SapPcpWebSocket";
 import type { WebSocket$CloseEvent, WebSocket$MessageEvent } from "sap/ui/core/ws/WebSocket";
 import RetryStrategy from "./RetryStrategy";
 import WebSocketEventFacade from "./WebSocketEventFacade";
-import type { ActionHandler, MessageParser, ParsedMessage } from "./types";
+import type {
+	ActionHandler,
+	MessageParser,
+	ParsedMessage,
+	WebSocketRetryMaxAttemptsReachedEventParameters,
+	WebSocketRetryScheduledEventParameters,
+	WebSocketServiceEventMap,
+} from "./types";
 
 const logger = Log.getLogger("ui5.misc.util.websocket.WebSocketService");
 
@@ -34,16 +41,37 @@ export default class WebSocketService extends EventProvider {
 		this._eventFacade = new WebSocketEventFacade(this);
 		this._messageParser = this._defaultMessageParser.bind(this);
 
-		// Forward retry events through this service
+		// Forward retry events through this service. RetryStrategy's events are
+		// untyped EventProvider events, so we cast the forwarded parameters to
+		// the typed shapes declared in WebSocketServiceEventMap at this boundary.
 		this._retryStrategy.attachEvent("scheduled", (event: Event) => {
-			this.fireEvent("retryScheduled", event.getParameters());
+			this._fire(
+				"retryScheduled",
+				event.getParameters() as WebSocketRetryScheduledEventParameters,
+			);
 		});
 		this._retryStrategy.attachEvent("maxAttemptsReached", (event: Event) => {
-			this.fireEvent("retryMaxAttemptsReached", event.getParameters());
+			this._fire(
+				"retryMaxAttemptsReached",
+				event.getParameters() as WebSocketRetryMaxAttemptsReachedEventParameters,
+			);
 		});
 		this._retryStrategy.attachEvent("reset", () => {
-			this.fireEvent("retryReset");
+			this._fire("retryReset", {});
 		});
+	}
+
+	/**
+	 * Typed wrapper around {@link EventProvider#fireEvent}. Using this helper
+	 * instead of `fireEvent` directly means the event name and the parameter
+	 * shape are both checked against {@link WebSocketServiceEventMap} at
+	 * compile time, catching typos and drift.
+	 */
+	private _fire<K extends keyof WebSocketServiceEventMap>(
+		eventType: K,
+		params: WebSocketServiceEventMap[K],
+	): void {
+		this.fireEvent(eventType, params);
 	}
 
 	/**
@@ -178,23 +206,23 @@ export default class WebSocketService extends EventProvider {
 	// ---------------------------------------------------------------------------
 
 	private _onOpen(): void {
-		this.fireEvent("open");
+		this._fire("open", {});
 		this._retryStrategy.reset();
 	}
 
 	private _onError(): void {
-		this.fireEvent("error");
+		this._fire("error", {});
 	}
 
 	private _onClose(event: WebSocket$CloseEvent): void {
 		this._socket = null;
 		if (this._closed) {
-			this.fireEvent("close", { code: undefined });
+			this._fire("close", { code: undefined });
 			return;
 		}
 		const params = event.getParameters() as { code?: string };
 		const code = params.code !== undefined ? Number(params.code) : undefined;
-		this.fireEvent("close", { code });
+		this._fire("close", { code });
 
 		if (code !== 1000) {
 			const scheduled = this._retryStrategy.schedule(() => {
@@ -210,9 +238,23 @@ export default class WebSocketService extends EventProvider {
 	}
 
 	private _onMessage(event: WebSocket$MessageEvent): void {
-		const params = event.getParameters() as { data?: string };
+		const params = event.getParameters() as {
+			data?: string;
+			pcpFields?: Record<string, unknown>;
+		};
 		const rawData = params.data ?? "";
-		const parsed: ParsedMessage | null = this._messageParser(rawData);
+		const pcpFields = params.pcpFields;
+
+		// Native PCP: when the underlying socket is a SapPcpWebSocket, the
+		// headers arrive as a separate `pcpFields` event parameter and the
+		// body is the raw body — not JSON. Short-circuit before the parser,
+		// which only knows how to unwrap a JSON envelope.
+		let parsed: ParsedMessage | null = null;
+		if (pcpFields && typeof pcpFields.action === "string") {
+			parsed = { action: pcpFields.action, data: rawData };
+		} else {
+			parsed = this._messageParser(rawData);
+		}
 
 		if (parsed !== null) {
 			const handler = this._actionRegistry.get(parsed.action);
@@ -222,7 +264,7 @@ export default class WebSocketService extends EventProvider {
 			}
 		}
 
-		this.fireEvent("message", { data: rawData, parsed });
+		this._fire("message", { data: rawData, parsed });
 	}
 
 	// ---------------------------------------------------------------------------
@@ -230,6 +272,9 @@ export default class WebSocketService extends EventProvider {
 	// ---------------------------------------------------------------------------
 
 	private _defaultMessageParser(rawData: string): ParsedMessage | null {
+		// Cheap smoke test before allocating a JSON.parse exception on every
+		// plain-text body: only JSON-envelope frames start with `{`.
+		if (rawData.length === 0 || rawData.charAt(0) !== "{") return null;
 		try {
 			const parsedJson = JSON.parse(rawData) as Record<string, unknown>;
 			const pcpFields = parsedJson?.pcpFields as Record<string, unknown> | undefined;
