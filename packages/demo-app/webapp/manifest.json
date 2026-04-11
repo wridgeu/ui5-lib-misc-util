@@ -22,6 +22,9 @@
 				"ui5.misc.util": {}
 			}
 		},
+		"resources": {
+			"css": [{ "uri": "css/gridvis-states.css" }]
+		},
 		"rootView": {
 			"viewName": "demo.util.app.view.App",
 			"type": "XML",

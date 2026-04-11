@@ -33,18 +33,17 @@
  *   }
  */
 
-// Every rule is wrapped in :where() so library defaults carry zero specificity.
-// A consumer's plain-class override at (0,1,0) then wins the cascade without
-// !important or stylesheet-order tricks — this matters in launchpad scenarios
-// where the consumer does not control <link> insertion order. Inside the
-// library, source order still decides which default applies.
+// Consumers override these defaults by declaring their own CSS via
+// manifest.json > sap.ui5.resources.css. UI5 injects manifest-declared
+// stylesheets after the library's own CSS, so a consumer rule at the same
+// specificity wins by source order without !important or elevated selectors.
 //
 // Theme tokens are referenced as CSS custom properties (var(--sapX)) rather
 // than LESS variables (@sapX), so the compiled CSS responds to runtime theme
 // changes. The library requires data-sap-ui-xx-css-variables="true" in the
 // bootstrap to make those custom properties available.
 
-:where(.ui5MiscUtilTablar) {
+.ui5MiscUtilTablar {
 	position: relative;
 	box-sizing: border-box;
 	background: var(
@@ -71,7 +70,7 @@
 // variants. The parent rule's opacity: 0.4 already softens the look into
 // an overlay, and semantic correctness for a debug-only overlay is less
 // important than reliable visibility for the developers using it.
-:where(.ui5MiscUtilTablarGridCell) {
+.ui5MiscUtilTablarGridCell {
 	border: 1px solid var(--sapNegativeColor);
 	border-radius: var(--ui5MiscUtilTablarCell-borderRadius, var(--sapElement_BorderCornerRadius));
 	box-sizing: border-box;
@@ -79,7 +78,7 @@
 	opacity: 0.4;
 }
 
-:where(.ui5MiscUtilTablarCell) {
+.ui5MiscUtilTablarCell {
 	background: var(--sapTile_Background);
 	border: 1px solid var(--sapTile_BorderColor);
 	border-radius: var(--ui5MiscUtilTablarCell-borderRadius, var(--sapElement_BorderCornerRadius));
@@ -96,43 +95,43 @@
 	transition: box-shadow 0.15s ease;
 }
 
-:where(.ui5MiscUtilTablarCell:hover) {
+.ui5MiscUtilTablarCell:hover {
 	box-shadow:
 		0 0 0 1px color-mix(in srgb, var(--sapContent_ShadowColor) 12%, transparent),
 		0 2px 6px color-mix(in srgb, var(--sapContent_ShadowColor) 16%, transparent);
 }
 
-:where(.ui5MiscUtilTablarCell:focus) {
+.ui5MiscUtilTablarCell:focus {
 	outline: 2px solid var(--sapContent_FocusColor);
 	outline-offset: -2px;
 }
 
-:where(.ui5MiscUtilTablarCell--success) {
+.ui5MiscUtilTablarCell--success {
 	border-color: var(--sapSuccessBorderColor);
 	background: var(--sapSuccessBackground);
 }
 
-:where(.ui5MiscUtilTablarCell--error) {
+.ui5MiscUtilTablarCell--error {
 	border-color: var(--sapErrorBorderColor);
 	background: var(--sapErrorBackground);
 }
 
-:where(.ui5MiscUtilTablarCell--warning) {
+.ui5MiscUtilTablarCell--warning {
 	border-color: var(--sapWarningBorderColor);
 	background: var(--sapWarningBackground);
 }
 
-:where(.ui5MiscUtilTablarCell--information) {
+.ui5MiscUtilTablarCell--information {
 	border-color: var(--sapInformationBorderColor);
 	background: var(--sapInformationBackground);
 }
 
-:where(.ui5MiscUtilTablarCell--keyboardDragging) {
+.ui5MiscUtilTablarCell--keyboardDragging {
 	opacity: 0.5;
 	border-style: dashed;
 }
 
-:where(.ui5MiscUtilTablarCell__title) {
+.ui5MiscUtilTablarCell__title {
 	font-weight: bold;
 	font-size: 0.875rem;
 	color: var(--sapTextColor);
@@ -141,7 +140,7 @@
 	text-overflow: ellipsis;
 }
 
-:where(.ui5MiscUtilTablarCell__subtitle) {
+.ui5MiscUtilTablarCell__subtitle {
 	font-size: 0.75rem;
 	color: var(--sapContent_LabelColor);
 	white-space: nowrap;
@@ -149,7 +148,7 @@
 	text-overflow: ellipsis;
 }
 
-:where(.ui5MiscUtilTablarIndicatorGrid) {
+.ui5MiscUtilTablarIndicatorGrid {
 	position: absolute;
 	inset: 0;
 	display: grid;
@@ -159,7 +158,7 @@
 	box-sizing: border-box;
 }
 
-:where(.ui5MiscUtilTablarDropIndicator) {
+.ui5MiscUtilTablarDropIndicator {
 	border: 2px dashed transparent;
 	border-radius: var(--ui5MiscUtilTablarCell-borderRadius, var(--sapElement_BorderCornerRadius));
 	pointer-events: none;
@@ -183,21 +182,21 @@
 }
 
 // Target is empty, item fits
-:where(.ui5MiscUtilTablarDropIndicator--valid) {
+.ui5MiscUtilTablarDropIndicator--valid {
 	border-color: var(--sapPositiveColor);
 	background: color-mix(in srgb, var(--sapPositiveColor) 12%, transparent);
 	color: var(--sapPositiveTextColor);
 }
 
 // Target is occupied, swap is feasible
-:where(.ui5MiscUtilTablarDropIndicator--swap) {
+.ui5MiscUtilTablarDropIndicator--swap {
 	border-color: var(--sapCriticalColor);
 	background: color-mix(in srgb, var(--sapCriticalColor) 10%, transparent);
 	color: var(--sapCriticalTextColor);
 }
 
 // Item cannot be placed at this position
-:where(.ui5MiscUtilTablarDropIndicator--blocked) {
+.ui5MiscUtilTablarDropIndicator--blocked {
 	border-color: var(--sapNegativeColor);
 	background: color-mix(in srgb, var(--sapNegativeColor) 10%, transparent);
 	color: var(--sapNegativeTextColor);

@@ -1,19 +1,16 @@
-// Every rule is wrapped in :where() so library defaults carry zero specificity.
-// A consumer's plain-class override at (0,1,0) then wins the cascade without
-// !important or stylesheet-order tricks — see Tablar.less for the rationale.
-//
-// Theme tokens are referenced as CSS custom properties (var(--sapX)) rather
-// than LESS variables (@sapX), so the compiled CSS responds to runtime theme
-// changes. The library requires data-sap-ui-xx-css-variables="true" in the
-// bootstrap to make those custom properties available.
+// Consumers override these defaults via manifest.json > sap.ui5.resources.css;
+// see Tablar.less for the rationale. Theme tokens are referenced as CSS
+// custom properties (var(--sapX)) rather than LESS variables (@sapX). The
+// library requires data-sap-ui-xx-css-variables="true" in the bootstrap to
+// make those custom properties available.
 
-:where(.ui5MiscUtilBinVis) {
+.ui5MiscUtilBinVis {
 	border: 2px solid var(--sapTile_BorderColor);
 	background: var(--sapTile_Background);
 	box-sizing: border-box;
 }
 
-:where(.ui5MiscUtilBinVisSegment) {
+.ui5MiscUtilBinVisSegment {
 	border: 1px solid var(--sapTile_BorderColor);
 	padding: 0.25rem;
 	box-sizing: border-box;
@@ -23,32 +20,32 @@
 	cursor: pointer;
 }
 
-:where(.ui5MiscUtilBinVisSegment--empty) {
+.ui5MiscUtilBinVisSegment--empty {
 	cursor: default;
 	opacity: 0.5;
 }
 
-:where(.ui5MiscUtilBinVisSegment--success) {
+.ui5MiscUtilBinVisSegment--success {
 	border-color: var(--sapSuccessBorderColor);
 	background: var(--sapSuccessBackground);
 }
 
-:where(.ui5MiscUtilBinVisSegment--error) {
+.ui5MiscUtilBinVisSegment--error {
 	border-color: var(--sapErrorBorderColor);
 	background: var(--sapErrorBackground);
 }
 
-:where(.ui5MiscUtilBinVisSegment--warning) {
+.ui5MiscUtilBinVisSegment--warning {
 	border-color: var(--sapWarningBorderColor);
 	background: var(--sapWarningBackground);
 }
 
-:where(.ui5MiscUtilBinVisSegment--information) {
+.ui5MiscUtilBinVisSegment--information {
 	border-color: var(--sapInformationBorderColor);
 	background: var(--sapInformationBackground);
 }
 
-:where(.ui5MiscUtilBinVisSegment__title) {
+.ui5MiscUtilBinVisSegment__title {
 	font-weight: bold;
 	font-size: 0.875rem;
 	color: var(--sapTextColor);
@@ -57,7 +54,7 @@
 	text-overflow: ellipsis;
 }
 
-:where(.ui5MiscUtilBinVisSegment__subtitle) {
+.ui5MiscUtilBinVisSegment__subtitle {
 	font-size: 0.75rem;
 	color: var(--sapContent_LabelColor);
 	white-space: nowrap;
