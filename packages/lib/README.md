@@ -497,17 +497,27 @@ The control writes the `state` property onto the DOM as a CSS class suffix. Tabl
 
 This flag instructs the UI5 theme loader to additionally load `css_variables.css` for every library, which is the file that declares all `--sap*` custom properties. The demo app in `packages/demo-app` enables this flag and can be used as a reference.
 
-**Overriding a library default.** The library ships its default state rules wrapped in `:where()`, which gives them zero specificity. Any consumer rule using the plain class selector therefore wins the cascade automatically — no `!important`, no stylesheet-order workarounds, no HTML-level configuration. This matters in launchpad scenarios where the consumer does not control `<link>` insertion order.
+**Version notes.** The `data-sap-ui-xx-css-variables="true"` flag is required at the OpenUI5/SAPUI5 1.120 baseline (this library's floor) and through 1.126. From **SAPUI5/OpenUI5 1.127 onwards, CSS custom properties are shipped by default** and the flag is no longer needed — `var(--sap*)` references resolve natively without any opt-in. There is no `manifest.json` equivalent for this flag: it is a framework-level bootstrap option that must be set via the bootstrap `<script>` tag attribute, `window["sap-ui-config"]` before bootstrap, a URL parameter, or a `<meta name="sap-ui-config-xx-cssvariables">` tag. The flag is consumed before any component is instantiated, so the app descriptor is parsed too late to take effect.
+
+**Overriding a library default.** Declare your override CSS in `manifest.json > sap.ui5.resources.css`. UI5 injects manifest-declared stylesheets after the library's own CSS, so a plain-class consumer rule wins the cascade by source order — no `!important`, no elevated selectors:
+
+```json
+{
+	"sap.ui5": {
+		"resources": {
+			"css": [{ "uri": "css/app.css" }]
+		}
+	}
+}
+```
 
 ```css
-/* app CSS — override the library default for state="warning" */
+/* webapp/css/app.css — override the library default for state="warning" */
 .ui5MiscUtilTablarCell--warning {
 	border-color: orangered;
 	background: #fff3e0;
 }
 ```
-
-Load this stylesheet however you normally would in your app (`manifest.json > sap.ui5.resources.css`, a static `<link>` in `index.html`, `Core.includeStyleSheet`, etc.). Because the library rule is at specificity (0,0,0) and your rule is at (0,1,0), yours wins regardless of insertion order.
 
 **Custom states.** For any state name that isn't one of the four standard values, set any string on the `state` property and provide the matching CSS rule. The control writes `ui5MiscUtilTablarCell--{yourStateName}` onto the DOM; the library has no rule for it:
 
@@ -572,7 +582,7 @@ CSS Grid-based control visualizing a container divided into segments in a config
 </binvis:BinVis>
 ```
 
-State styling follows the same contract as Tablar: BinVis ships defaults for the four standard `sap.ui.core.ValueState` values (`ui5MiscUtilBinVisSegment--success`/`--error`/`--warning`/`--information`), and anything else is consumer-defined under `ui5MiscUtilBinVisSegment--{state}`. The library defaults require the `data-sap-ui-xx-css-variables="true"` bootstrap flag and are wrapped in `:where()` so consumer overrides at plain-class specificity always win — see the [Tablar state styling](#state-styling) section for details.
+State styling follows the same contract as Tablar: BinVis ships defaults for the four standard `sap.ui.core.ValueState` values (`ui5MiscUtilBinVisSegment--success`/`--error`/`--warning`/`--information`), and anything else is consumer-defined under `ui5MiscUtilBinVisSegment--{state}`. The library defaults require the `data-sap-ui-xx-css-variables="true"` bootstrap flag on UI5 < 1.127, and override CSS is declared via `manifest.json > sap.ui5.resources.css` — see the [Tablar state styling](#state-styling) section for the version notes and the override contract.
 
 Custom segment content:
 
