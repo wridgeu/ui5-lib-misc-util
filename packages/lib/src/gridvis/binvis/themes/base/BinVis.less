@@ -1,11 +1,20 @@
-.ui5MiscUtilBinVis {
-	border: 2px solid @sapTile_BorderColor;
-	background: @sapTile_Background;
+// Every rule is wrapped in :where() so library defaults carry zero specificity.
+// A consumer's plain-class override at (0,1,0) then wins the cascade without
+// !important or stylesheet-order tricks — see Tablar.less for the rationale.
+//
+// Theme tokens are referenced as CSS custom properties (var(--sapX)) rather
+// than LESS variables (@sapX), so the compiled CSS responds to runtime theme
+// changes. The library requires data-sap-ui-xx-css-variables="true" in the
+// bootstrap to make those custom properties available.
+
+:where(.ui5MiscUtilBinVis) {
+	border: 2px solid var(--sapTile_BorderColor);
+	background: var(--sapTile_Background);
 	box-sizing: border-box;
 }
 
-.ui5MiscUtilBinVisSegment {
-	border: 1px solid @sapTile_BorderColor;
+:where(.ui5MiscUtilBinVisSegment) {
+	border: 1px solid var(--sapTile_BorderColor);
 	padding: 0.25rem;
 	box-sizing: border-box;
 	display: flex;
@@ -14,23 +23,43 @@
 	cursor: pointer;
 }
 
-.ui5MiscUtilBinVisSegment--empty {
+:where(.ui5MiscUtilBinVisSegment--empty) {
 	cursor: default;
 	opacity: 0.5;
 }
 
-.ui5MiscUtilBinVisSegment__title {
+:where(.ui5MiscUtilBinVisSegment--success) {
+	border-color: var(--sapSuccessBorderColor);
+	background: var(--sapSuccessBackground);
+}
+
+:where(.ui5MiscUtilBinVisSegment--error) {
+	border-color: var(--sapErrorBorderColor);
+	background: var(--sapErrorBackground);
+}
+
+:where(.ui5MiscUtilBinVisSegment--warning) {
+	border-color: var(--sapWarningBorderColor);
+	background: var(--sapWarningBackground);
+}
+
+:where(.ui5MiscUtilBinVisSegment--information) {
+	border-color: var(--sapInformationBorderColor);
+	background: var(--sapInformationBackground);
+}
+
+:where(.ui5MiscUtilBinVisSegment__title) {
 	font-weight: bold;
 	font-size: 0.875rem;
-	color: @sapTextColor;
+	color: var(--sapTextColor);
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
 
-.ui5MiscUtilBinVisSegment__subtitle {
+:where(.ui5MiscUtilBinVisSegment__subtitle) {
 	font-size: 0.75rem;
-	color: @sapContent_LabelColor;
+	color: var(--sapContent_LabelColor);
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;

@@ -10,7 +10,7 @@
 			"rowSpan": 1,
 			"title": "Item 1",
 			"subtitle": "Large item",
-			"state": "occupied"
+			"state": ""
 		},
 		{
 			"key": "item2",
@@ -20,7 +20,7 @@
 			"rowSpan": 2,
 			"title": "Item 2",
 			"subtitle": "Tall item",
-			"state": "occupied"
+			"state": ""
 		},
 		{
 			"key": "item3",
@@ -30,7 +30,7 @@
 			"rowSpan": 1,
 			"title": "Item 3",
 			"subtitle": "",
-			"state": "active"
+			"state": ""
 		},
 		{
 			"key": "item4",
@@ -50,7 +50,7 @@
 			"rowSpan": 1,
 			"title": "Item 5",
 			"subtitle": "",
-			"state": "warning"
+			"state": ""
 		},
 		{
 			"key": "item6",
@@ -70,7 +70,7 @@
 			"rowSpan": 2,
 			"title": "Item 7",
 			"subtitle": "Corner item",
-			"state": "blocked"
+			"state": ""
 		}
 	]
 }

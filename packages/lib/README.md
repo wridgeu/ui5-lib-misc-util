@@ -470,17 +470,56 @@ The `rotateRequested` event (cancelable) fires before any rotation is applied.
 
 > **Custom content note:** When using custom content via the `content` aggregation, consumers are responsible for ensuring their content renders correctly at any item rotation. The control only swaps the footprint dimensions; it does not transform or reflow the content.
 
-State styling is consumer-defined via CSS classes. The control renders the state value as a CSS class suffix:
+#### State styling
+
+The control writes the `state` property onto the DOM as a CSS class suffix. Tablar ships default styling for the four standard `sap.ui.core.ValueState` values so the common case works out of the box with no consumer CSS.
+
+| `state` value    | Class                                | Default styling                            |
+| ---------------- | ------------------------------------ | ------------------------------------------ |
+| `"success"`      | `ui5MiscUtilTablarCell--success`     | Green border + `--sapSuccessBackground`    |
+| `"error"`        | `ui5MiscUtilTablarCell--error`       | Red border + `--sapErrorBackground`        |
+| `"warning"`      | `ui5MiscUtilTablarCell--warning`     | Amber border + `--sapWarningBackground`    |
+| `"information"`  | `ui5MiscUtilTablarCell--information` | Blue border + `--sapInformationBackground` |
+| `""` (default)   | (no modifier)                        | Base styling only                          |
+| any other string | `ui5MiscUtilTablarCell--{state}`     | **None.** Consumer provides CSS.           |
+
+**CSS variables opt-in is required.** The default styles reference SAP theme custom properties (`var(--sapSuccessBackground)`, etc.) that are only declared in the DOM when the consumer app opts into CSS variables. Without the opt-in, those `var()` calls resolve to `initial` (transparent) and items with a recognized state render without a background tint. Add this to your `index.html` bootstrap script tag:
+
+```html
+<script
+	id="sap-ui-bootstrap"
+	src="resources/sap-ui-core.js"
+	data-sap-ui-theme="sap_horizon"
+	data-sap-ui-xx-css-variables="true"
+	...
+></script>
+```
+
+This flag instructs the UI5 theme loader to additionally load `css_variables.css` for every library, which is the file that declares all `--sap*` custom properties. The demo app in `packages/demo-app` enables this flag and can be used as a reference.
+
+**Overriding a library default.** The library ships its default state rules wrapped in `:where()`, which gives them zero specificity. Any consumer rule using the plain class selector therefore wins the cascade automatically — no `!important`, no stylesheet-order workarounds, no HTML-level configuration. This matters in launchpad scenarios where the consumer does not control `<link>` insertion order.
 
 ```css
-/* Consumer's app CSS */
-.ui5MiscUtilTablarCell--occupied {
-	border-color: var(--sapInformativeColor);
-	background: var(--sapInformativeBackground);
+/* app CSS — override the library default for state="warning" */
+.ui5MiscUtilTablarCell--warning {
+	border-color: orangered;
+	background: #fff3e0;
 }
-.ui5MiscUtilTablarCell--full {
-	border-color: var(--sapNegativeColor);
-	background: var(--sapNegativeBackground);
+```
+
+Load this stylesheet however you normally would in your app (`manifest.json > sap.ui5.resources.css`, a static `<link>` in `index.html`, `Core.includeStyleSheet`, etc.). Because the library rule is at specificity (0,0,0) and your rule is at (0,1,0), yours wins regardless of insertion order.
+
+**Custom states.** For any state name that isn't one of the four standard values, set any string on the `state` property and provide the matching CSS rule. The control writes `ui5MiscUtilTablarCell--{yourStateName}` onto the DOM; the library has no rule for it:
+
+```css
+/* Consumer's app CSS — custom domain states */
+.ui5MiscUtilTablarCell--occupied {
+	border-color: var(--sapInformationBorderColor);
+	background: var(--sapInformationBackground);
+}
+.ui5MiscUtilTablarCell--picked {
+	border-color: var(--sapErrorBorderColor);
+	background: var(--sapErrorBackground);
 }
 ```
 
@@ -533,17 +572,7 @@ CSS Grid-based control visualizing a container divided into segments in a config
 </binvis:BinVis>
 ```
 
-State styling is consumer-defined:
-
-```css
-.ui5MiscUtilBinVisSegment--active {
-	border-color: var(--sapPositiveColor);
-	background: var(--sapPositiveBackground);
-}
-.ui5MiscUtilBinVisSegment--inactive {
-	opacity: 0.6;
-}
-```
+State styling follows the same contract as Tablar: BinVis ships defaults for the four standard `sap.ui.core.ValueState` values (`ui5MiscUtilBinVisSegment--success`/`--error`/`--warning`/`--information`), and anything else is consumer-defined under `ui5MiscUtilBinVisSegment--{state}`. The library defaults require the `data-sap-ui-xx-css-variables="true"` bootstrap flag and are wrapped in `:where()` so consumer overrides at plain-class specificity always win — see the [Tablar state styling](#state-styling) section for details.
 
 Custom segment content:
 

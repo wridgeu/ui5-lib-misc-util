@@ -52,6 +52,7 @@
 							<Select id="layoutSelect" change=".onLayoutPresetChange" width="8rem">
 								<items>
 									<core:Item key="default" text="Default" />
+									<core:Item key="states" text="States" />
 									<core:Item key="sparse" text="Sparse" />
 									<core:Item key="full" text="Full 3x3" />
 									<core:Item key="spanning" text="Spanning" />

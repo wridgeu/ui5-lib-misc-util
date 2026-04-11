@@ -16,9 +16,9 @@
  *                                        a slate that complements the pegboard
  *                                        gradient (#7a8fa2).
  *   --ui5MiscUtilTablar-borderWidth      Container border width (default: 2px)
- *   --ui5MiscUtilTablar-borderRadius     Container border radius (default: @sapElement_BorderCornerRadius)
+ *   --ui5MiscUtilTablar-borderRadius     Container border radius (default: var(--sapElement_BorderCornerRadius))
  *   --ui5MiscUtilTablar-padding          Container inner padding (default: 0.25rem)
- *   --ui5MiscUtilTablarCell-borderRadius Item border radius (default: @sapElement_BorderCornerRadius)
+ *   --ui5MiscUtilTablarCell-borderRadius Item border radius (default: var(--sapElement_BorderCornerRadius))
  *
  * For a flat/industrial look with sharp edges:
  *   .ui5MiscUtilTablar {
@@ -33,7 +33,18 @@
  *   }
  */
 
-.ui5MiscUtilTablar {
+// Every rule is wrapped in :where() so library defaults carry zero specificity.
+// A consumer's plain-class override at (0,1,0) then wins the cascade without
+// !important or stylesheet-order tricks — this matters in launchpad scenarios
+// where the consumer does not control <link> insertion order. Inside the
+// library, source order still decides which default applies.
+//
+// Theme tokens are referenced as CSS custom properties (var(--sapX)) rather
+// than LESS variables (@sapX), so the compiled CSS responds to runtime theme
+// changes. The library requires data-sap-ui-xx-css-variables="true" in the
+// bootstrap to make those custom properties available.
+
+:where(.ui5MiscUtilTablar) {
 	position: relative;
 	box-sizing: border-box;
 	background: var(
@@ -42,14 +53,14 @@
 			45deg,
 			transparent,
 			transparent 3px,
-			fade(@sapContent_ShadowColor, 5%) 3px,
-			fade(@sapContent_ShadowColor, 5%) 4px
+			color-mix(in srgb, var(--sapContent_ShadowColor) 5%, transparent) 3px,
+			color-mix(in srgb, var(--sapContent_ShadowColor) 5%, transparent) 4px
 		),
 		linear-gradient(180deg, #a8b8c8, #8fa0b2)
 	);
 	border: var(--ui5MiscUtilTablar-borderWidth, 2px) solid
 		var(--ui5MiscUtilTablar-borderColor, #7a8fa2);
-	border-radius: var(--ui5MiscUtilTablar-borderRadius, @sapElement_BorderCornerRadius);
+	border-radius: var(--ui5MiscUtilTablar-borderRadius, var(--sapElement_BorderCornerRadius));
 	padding: var(--ui5MiscUtilTablar-padding, 0.25rem);
 }
 
@@ -60,21 +71,21 @@
 // variants. The parent rule's opacity: 0.4 already softens the look into
 // an overlay, and semantic correctness for a debug-only overlay is less
 // important than reliable visibility for the developers using it.
-.ui5MiscUtilTablarGridCell {
-	border: 1px solid @sapNegativeColor;
-	border-radius: var(--ui5MiscUtilTablarCell-borderRadius, @sapElement_BorderCornerRadius);
+:where(.ui5MiscUtilTablarGridCell) {
+	border: 1px solid var(--sapNegativeColor);
+	border-radius: var(--ui5MiscUtilTablarCell-borderRadius, var(--sapElement_BorderCornerRadius));
 	box-sizing: border-box;
 	pointer-events: none;
 	opacity: 0.4;
 }
 
-.ui5MiscUtilTablarCell {
-	background: @sapTile_Background;
-	border: 1px solid @sapTile_BorderColor;
-	border-radius: var(--ui5MiscUtilTablarCell-borderRadius, @sapElement_BorderCornerRadius);
+:where(.ui5MiscUtilTablarCell) {
+	background: var(--sapTile_Background);
+	border: 1px solid var(--sapTile_BorderColor);
+	border-radius: var(--ui5MiscUtilTablarCell-borderRadius, var(--sapElement_BorderCornerRadius));
 	box-shadow:
-		0 0 0 1px fade(@sapContent_ShadowColor, 8%),
-		0 1px 3px fade(@sapContent_ShadowColor, 12%);
+		0 0 0 1px color-mix(in srgb, var(--sapContent_ShadowColor) 8%, transparent),
+		0 1px 3px color-mix(in srgb, var(--sapContent_ShadowColor) 12%, transparent);
 	padding: 0.5rem;
 	box-sizing: border-box;
 	min-width: 0;
@@ -85,40 +96,60 @@
 	transition: box-shadow 0.15s ease;
 }
 
-.ui5MiscUtilTablarCell:hover {
+:where(.ui5MiscUtilTablarCell:hover) {
 	box-shadow:
-		0 0 0 1px fade(@sapContent_ShadowColor, 12%),
-		0 2px 6px fade(@sapContent_ShadowColor, 16%);
+		0 0 0 1px color-mix(in srgb, var(--sapContent_ShadowColor) 12%, transparent),
+		0 2px 6px color-mix(in srgb, var(--sapContent_ShadowColor) 16%, transparent);
 }
 
-.ui5MiscUtilTablarCell:focus {
-	outline: 2px solid @sapContent_FocusColor;
+:where(.ui5MiscUtilTablarCell:focus) {
+	outline: 2px solid var(--sapContent_FocusColor);
 	outline-offset: -2px;
 }
 
-.ui5MiscUtilTablarCell--keyboardDragging {
+:where(.ui5MiscUtilTablarCell--success) {
+	border-color: var(--sapSuccessBorderColor);
+	background: var(--sapSuccessBackground);
+}
+
+:where(.ui5MiscUtilTablarCell--error) {
+	border-color: var(--sapErrorBorderColor);
+	background: var(--sapErrorBackground);
+}
+
+:where(.ui5MiscUtilTablarCell--warning) {
+	border-color: var(--sapWarningBorderColor);
+	background: var(--sapWarningBackground);
+}
+
+:where(.ui5MiscUtilTablarCell--information) {
+	border-color: var(--sapInformationBorderColor);
+	background: var(--sapInformationBackground);
+}
+
+:where(.ui5MiscUtilTablarCell--keyboardDragging) {
 	opacity: 0.5;
 	border-style: dashed;
 }
 
-.ui5MiscUtilTablarCell__title {
+:where(.ui5MiscUtilTablarCell__title) {
 	font-weight: bold;
 	font-size: 0.875rem;
-	color: @sapTextColor;
+	color: var(--sapTextColor);
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
 
-.ui5MiscUtilTablarCell__subtitle {
+:where(.ui5MiscUtilTablarCell__subtitle) {
 	font-size: 0.75rem;
-	color: @sapContent_LabelColor;
+	color: var(--sapContent_LabelColor);
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
 
-.ui5MiscUtilTablarIndicatorGrid {
+:where(.ui5MiscUtilTablarIndicatorGrid) {
 	position: absolute;
 	inset: 0;
 	display: grid;
@@ -128,9 +159,9 @@
 	box-sizing: border-box;
 }
 
-.ui5MiscUtilTablarDropIndicator {
+:where(.ui5MiscUtilTablarDropIndicator) {
 	border: 2px dashed transparent;
-	border-radius: var(--ui5MiscUtilTablarCell-borderRadius, @sapElement_BorderCornerRadius);
+	border-radius: var(--ui5MiscUtilTablarCell-borderRadius, var(--sapElement_BorderCornerRadius));
 	pointer-events: none;
 	box-sizing: border-box;
 	z-index: 1;
@@ -152,22 +183,22 @@
 }
 
 // Target is empty, item fits
-.ui5MiscUtilTablarDropIndicator--valid {
-	border-color: @sapPositiveColor;
-	background: fade(@sapPositiveColor, 12%);
-	color: @sapPositiveTextColor;
+:where(.ui5MiscUtilTablarDropIndicator--valid) {
+	border-color: var(--sapPositiveColor);
+	background: color-mix(in srgb, var(--sapPositiveColor) 12%, transparent);
+	color: var(--sapPositiveTextColor);
 }
 
 // Target is occupied, swap is feasible
-.ui5MiscUtilTablarDropIndicator--swap {
-	border-color: @sapCriticalColor;
-	background: fade(@sapCriticalColor, 10%);
-	color: @sapCriticalTextColor;
+:where(.ui5MiscUtilTablarDropIndicator--swap) {
+	border-color: var(--sapCriticalColor);
+	background: color-mix(in srgb, var(--sapCriticalColor) 10%, transparent);
+	color: var(--sapCriticalTextColor);
 }
 
 // Item cannot be placed at this position
-.ui5MiscUtilTablarDropIndicator--blocked {
-	border-color: @sapNegativeColor;
-	background: fade(@sapNegativeColor, 10%);
-	color: @sapNegativeTextColor;
+:where(.ui5MiscUtilTablarDropIndicator--blocked) {
+	border-color: var(--sapNegativeColor);
+	background: color-mix(in srgb, var(--sapNegativeColor) 10%, transparent);
+	color: var(--sapNegativeTextColor);
 }

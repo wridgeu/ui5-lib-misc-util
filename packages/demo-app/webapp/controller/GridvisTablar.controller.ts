@@ -78,13 +78,6 @@ export default class GridvisTablar extends BaseController {
 		const tablar = this.byId("demoTablar") as Control;
 		if (!tablar) return;
 
-		// Toggle a CSS class via Control#addStyleClass / removeStyleClass
-		// instead of poking CSS custom properties onto the DOM ref directly.
-		// The class persists across re-renders, composes with theme changes,
-		// and is the idiomatic UI5 way to drive a visual variant from a
-		// controller. The class itself (`demoTablarSharpCorners`) lives in
-		// `webapp/css/gridvis-states.css` and sets the two Tablar LESS
-		// custom properties to 0.
 		if (selectedItem.getKey() === "sharp") {
 			tablar.addStyleClass("demoTablarSharpCorners");
 		} else {
@@ -112,7 +105,7 @@ export default class GridvisTablar extends BaseController {
 						rowSpan: 1,
 						title: "Item 1",
 						subtitle: "Large item",
-						state: "occupied",
+						state: "",
 					},
 					{
 						key: "item2",
@@ -122,7 +115,7 @@ export default class GridvisTablar extends BaseController {
 						rowSpan: 2,
 						title: "Item 2",
 						subtitle: "Tall item",
-						state: "occupied",
+						state: "",
 					},
 					{
 						key: "item3",
@@ -132,7 +125,7 @@ export default class GridvisTablar extends BaseController {
 						rowSpan: 1,
 						title: "Item 3",
 						subtitle: "",
-						state: "active",
+						state: "",
 					},
 					{
 						key: "item4",
@@ -152,7 +145,7 @@ export default class GridvisTablar extends BaseController {
 						rowSpan: 1,
 						title: "Item 5",
 						subtitle: "",
-						state: "warning",
+						state: "",
 					},
 					{
 						key: "item6",
@@ -172,6 +165,92 @@ export default class GridvisTablar extends BaseController {
 						rowSpan: 2,
 						title: "Item 7",
 						subtitle: "Corner item",
+						state: "",
+					},
+				],
+			},
+			states: {
+				columns: 4,
+				rows: 3,
+				items: [
+					{
+						key: "state-success",
+						column: 1,
+						row: 1,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "Success",
+						subtitle: "library default",
+						state: "success",
+					},
+					{
+						key: "state-error",
+						column: 2,
+						row: 1,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "Error",
+						subtitle: "library default",
+						state: "error",
+					},
+					{
+						key: "state-warning",
+						column: 3,
+						row: 1,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "Warning",
+						subtitle: "library default",
+						state: "warning",
+					},
+					{
+						key: "state-information",
+						column: 4,
+						row: 1,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "Information",
+						subtitle: "library default",
+						state: "information",
+					},
+					{
+						key: "state-none",
+						column: 1,
+						row: 2,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "None",
+						subtitle: "base styling",
+						state: "",
+					},
+					{
+						key: "state-occupied",
+						column: 2,
+						row: 2,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "Occupied",
+						subtitle: "custom state",
+						state: "occupied",
+					},
+					{
+						key: "state-active",
+						column: 3,
+						row: 2,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "Active",
+						subtitle: "custom state",
+						state: "active",
+					},
+					{
+						key: "state-blocked",
+						column: 4,
+						row: 2,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "Blocked",
+						subtitle: "custom state",
 						state: "blocked",
 					},
 				],
@@ -391,8 +470,6 @@ export default class GridvisTablar extends BaseController {
 		playgroundModel.setProperty("/dragDropAutoUpdate", true);
 		playgroundModel.setProperty("/cornerStyle", "rounded");
 
-		// Matches onCornerStyleChange: drop the sharp-corners class so
-		// the Tablar returns to its default rounded corners.
 		const tablar = this.byId("demoTablar") as Control;
 		tablar?.removeStyleClass("demoTablarSharpCorners");
 

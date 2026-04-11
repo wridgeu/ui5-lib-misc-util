@@ -1,39 +1,36 @@
-/* Tablar state styles (consumer-defined) */
+/*
+ * Consumer-defined Tablar and BinVis state styles.
+ *
+ * The library ships defaults for the four standard sap.ui.core.ValueState
+ * values (success/error/warning/information). Everything below is a
+ * demo-specific custom state that the library leaves unstyled — the cell
+ * gets the `--{state}` modifier class on the DOM and the consumer provides
+ * the rule. This file shows that pattern.
+ */
+
 .ui5MiscUtilTablarCell--occupied {
-	border-color: var(--sapInformativeColor, #0a6ed1);
-	background: var(--sapInformativeBackground, #e8f4fd);
+	border-color: var(--sapInformationBorderColor);
+	background: var(--sapInformationBackground);
 }
 .ui5MiscUtilTablarCell--active {
-	border-color: var(--sapPositiveColor, #2b7c2b);
-	background: var(--sapPositiveBackground, #e8f8e8);
-}
-.ui5MiscUtilTablarCell--warning {
-	border-color: var(--sapCriticalColor, #e78c07);
-	background: var(--sapCriticalBackground, #fff3b8);
+	border-color: var(--sapSuccessBorderColor);
+	background: var(--sapSuccessBackground);
 }
 .ui5MiscUtilTablarCell--blocked {
-	border-color: var(--sapNegativeColor, #bb0000);
-	background: var(--sapNegativeBackground, #ffe0e0);
+	border-color: var(--sapErrorBorderColor);
+	background: var(--sapErrorBackground);
 }
 
-/* BinVis state styles (consumer-defined) */
 .ui5MiscUtilBinVisSegment--active {
-	border-color: var(--sapPositiveColor, #2b7c2b);
-	background: var(--sapPositiveBackground, #e8f8e8);
+	border-color: var(--sapSuccessBorderColor);
+	background: var(--sapSuccessBackground);
 }
 .ui5MiscUtilBinVisSegment--inactive {
 	opacity: 0.6;
 	border-style: dashed;
 }
 
-/*
- * Tablar corner-style override used by the "Corners" dropdown in the demo.
- * Demonstrates the consumer-side override pattern for Tablar's CSS custom
- * property API: applying this class to a Tablar instance (e.g. via
- * Control#addStyleClass) flips both the container and cell border radius
- * to 0 without touching the DOM from a controller. Mirrors the
- * "flat/industrial look" example in the Tablar.less header comment.
- */
+/* Tablar sharp-corners override used by the "Corners" demo dropdown. */
 .demoTablarSharpCorners {
 	--ui5MiscUtilTablar-borderRadius: 0;
 	--ui5MiscUtilTablarCell-borderRadius: 0;
