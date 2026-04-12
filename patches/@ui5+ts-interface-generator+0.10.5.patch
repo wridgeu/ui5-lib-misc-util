@@ -1,5 +1,5 @@
 diff --git a/node_modules/@ui5/ts-interface-generator/dist/astGenerationHelper.js b/node_modules/@ui5/ts-interface-generator/dist/astGenerationHelper.js
-index 73ccfa0..2f0f0cd 100644
+index 73ccfa0..71013ff 100644
 --- a/node_modules/@ui5/ts-interface-generator/dist/astGenerationHelper.js
 +++ b/node_modules/@ui5/ts-interface-generator/dist/astGenerationHelper.js
 @@ -449,14 +449,25 @@ function createTSTypeNode(typeName, requiredImports, knownGlobals, currentClassN
@@ -30,10 +30,11 @@ index 73ccfa0..2f0f0cd 100644
  function uniqueImport(typeName, requiredImports, knownGlobals, currentClassName) {
      if (typeName === currentClassName) {
          // this is the class we are currently dealing with; no import and no name uniqueness check required
-@@ -473,6 +484,21 @@ function uniqueImport(typeName, requiredImports, knownGlobals, currentClassName)
-         localName += "_";
+@@ -466,13 +477,28 @@ function uniqueImport(typeName, requiredImports, knownGlobals, currentClassName)
+     if (requiredImports[typeName]) {
+         return requiredImports[typeName].localName;
      }
-     let moduleInfo = knownGlobals[typeName];
++    let moduleInfo = knownGlobals[typeName];
 +    if (moduleInfo && moduleInfo.nestedName) {
 +        const nsGlobalName = typeName.slice(0, typeName.lastIndexOf("."));
 +        if (!requiredImports[nsGlobalName]) {
@@ -49,25 +50,40 @@ index 73ccfa0..2f0f0cd 100644
 +        }
 +        return requiredImports[nsGlobalName].localName + "." + moduleInfo.nestedName;
 +    }
+     const parts = typeName.split(".");
+     let localName = parts[parts.length - 1];
+     // ensure uniqueness
+     while (nameIsUsed(localName, requiredImports)) {
+         localName += "_";
+     }
+-    let moduleInfo = knownGlobals[typeName];
      if (!moduleInfo) {
          // FIXME  e.g. a local module within the app
          const match = typeName.match(/"([^"]+)"\.(.*)/);
 diff --git a/node_modules/@ui5/ts-interface-generator/dist/typeScriptEnvironment.js b/node_modules/@ui5/ts-interface-generator/dist/typeScriptEnvironment.js
-index d9c9a3f..bf3967b 100644
+index d9c9a3f..30c18f2 100644
 --- a/node_modules/@ui5/ts-interface-generator/dist/typeScriptEnvironment.js
 +++ b/node_modules/@ui5/ts-interface-generator/dist/typeScriptEnvironment.js
-@@ -160,6 +160,15 @@ function getAllKnownGlobals(typeChecker) {
+@@ -160,6 +160,23 @@ function getAllKnownGlobals(typeChecker) {
                  entry.exportName = exp.name;
              }
              allKnownGlobals[globalName] = entry;
 +            if (exp.exports && exp.exports.size > 0) {
-+                exp.exports.forEach((nested) => {
-+                    allKnownGlobals[globalName + "." + nested.name] = {
-+                        moduleName: moduleName,
-+                        exportName: exp.name,
-+                        nestedName: nested.name,
-+                    };
-+                });
++                var indexNestedExports = function (parentSymbol, parentGlobalName, topLevelExportName) {
++                    parentSymbol.exports.forEach((nested) => {
++                        var nestedGlobalName = parentGlobalName + "." + nested.name;
++                        var nestedPath = nestedGlobalName.slice(nestedGlobalName.indexOf(topLevelExportName) + topLevelExportName.length + 1);
++                        allKnownGlobals[nestedGlobalName] = {
++                            moduleName: moduleName,
++                            exportName: topLevelExportName,
++                            nestedName: nestedPath,
++                        };
++                        if (nested.exports && nested.exports.size > 0) {
++                            indexNestedExports(nested, nestedGlobalName, topLevelExportName);
++                        }
++                    });
++                };
++                indexNestedExports(exp, globalName, exp.name);
 +            }
          });
      });
