@@ -21,6 +21,7 @@
 		"test": "npm run test:qunit",
 		"test:qunit": "node ./scripts/run-with-server.mjs --ready-url http://localhost:8080 --server-script start:lib --test-script wdio:qunit",
 		"commitlint": "commitlint --last",
+		"postinstall": "patch-package",
 		"prepare": "husky"
 	},
 	"devDependencies": {
@@ -35,6 +36,7 @@
 		"lint-staged": "^16.2.7",
 		"oxfmt": "^0.41.0",
 		"oxlint": "^1.56.0",
+		"patch-package": "^8.0.1",
 		"rimraf": "^6.0.0",
 		"typescript": "~6.0.0",
 		"wdio-qunit-service": "^2.0.0"

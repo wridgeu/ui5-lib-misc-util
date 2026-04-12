@@ -66,17 +66,17 @@ click-to-cell mapping and drag-and-drop orchestration.
 
 #### Properties
 
-| Property             | Type                         | Default     | Description                                        |
-| -------------------- | ---------------------------- | ----------- | -------------------------------------------------- |
-| `columns`            | `int`                        | `1`         | Number of grid columns                             |
-| `rows`               | `int`                        | `1`         | Number of grid rows                                |
-| `cellWidth`          | `ui5.misc.util.CSSGridTrack` | `"1fr"`     | Width of each cell (CSS Grid track)                |
-| `cellHeight`         | `ui5.misc.util.CSSGridTrack` | `"5rem"`    | Height of each cell (CSS Grid track)               |
-| `gap`                | `sap.ui.core.CSSSize`        | `"0.25rem"` | Gap between cells                                  |
-| `rotation`           | `int`                        | `0`         | Rotation in degrees (0, 90, 180, 270)              |
-| `dragDropEnabled`    | `boolean`                    | `false`     | Enable drag-and-drop                               |
-| `dropSwapEnabled`    | `boolean`                    | `false`     | Enable position swapping on drop collision         |
-| `dragDropAutoUpdate` | `boolean`                    | `true`      | Auto-update cell position on drop (vs. event-only) |
+| Property             | Type                                 | Default     | Description                                        |
+| -------------------- | ------------------------------------ | ----------- | -------------------------------------------------- |
+| `columns`            | `int`                                | `1`         | Number of grid columns                             |
+| `rows`               | `int`                                | `1`         | Number of grid rows                                |
+| `cellWidth`          | `sap.ui.layout.cssgrid.CSSGridTrack` | `"1fr"`     | Width of each cell (CSS Grid track)                |
+| `cellHeight`         | `sap.ui.layout.cssgrid.CSSGridTrack` | `"5rem"`    | Height of each cell (CSS Grid track)               |
+| `gap`                | `sap.ui.core.CSSSize`                | `"0.25rem"` | Gap between cells                                  |
+| `rotation`           | `int`                                | `0`         | Rotation in degrees (0, 90, 180, 270)              |
+| `dragDropEnabled`    | `boolean`                            | `false`     | Enable drag-and-drop                               |
+| `dropSwapEnabled`    | `boolean`                            | `false`     | Enable position swapping on drop collision         |
+| `dragDropAutoUpdate` | `boolean`                            | `true`      | Auto-update cell position on drop (vs. event-only) |
 
 #### Aggregations
 

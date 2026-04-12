@@ -1,0 +1,74 @@
+diff --git a/node_modules/@ui5/ts-interface-generator/dist/astGenerationHelper.js b/node_modules/@ui5/ts-interface-generator/dist/astGenerationHelper.js
+index 73ccfa0..2f0f0cd 100644
+--- a/node_modules/@ui5/ts-interface-generator/dist/astGenerationHelper.js
++++ b/node_modules/@ui5/ts-interface-generator/dist/astGenerationHelper.js
+@@ -449,14 +449,25 @@ function createTSTypeNode(typeName, requiredImports, knownGlobals, currentClassN
+             // UI5 type
+             if (typeName.endsWith("[]")) {
+                 // rare case: an array thereof, something like "sap.ui.core.CSSSize[]"
+-                return factory.createArrayTypeNode(factory.createTypeReferenceNode(uniqueImport(typeName.slice(0, -2).trim(), requiredImports, knownGlobals, currentClassName), typeArguments));
++                return factory.createArrayTypeNode(createTypeRefNode(uniqueImport(typeName.slice(0, -2).trim(), requiredImports, knownGlobals, currentClassName), typeArguments));
+             }
+             else {
+                 // common case: something like "sap.ui.core.CSSSize"
+-                return factory.createTypeReferenceNode(uniqueImport(typeName, requiredImports, knownGlobals, currentClassName), typeArguments);
++                return createTypeRefNode(uniqueImport(typeName, requiredImports, knownGlobals, currentClassName), typeArguments);
+             }
+     }
+ }
++function createTypeRefNode(name, typeArguments) {
++    if (name.includes(".")) {
++        const parts = name.split(".");
++        let entityName = factory.createIdentifier(parts[0]);
++        for (let i = 1; i < parts.length; i++) {
++            entityName = factory.createQualifiedName(entityName, factory.createIdentifier(parts[i]));
++        }
++        return factory.createTypeReferenceNode(entityName, typeArguments);
++    }
++    return factory.createTypeReferenceNode(name, typeArguments);
++}
+ function uniqueImport(typeName, requiredImports, knownGlobals, currentClassName) {
+     if (typeName === currentClassName) {
+         // this is the class we are currently dealing with; no import and no name uniqueness check required
+@@ -473,6 +484,21 @@ function uniqueImport(typeName, requiredImports, knownGlobals, currentClassName)
+         localName += "_";
+     }
+     let moduleInfo = knownGlobals[typeName];
++    if (moduleInfo && moduleInfo.nestedName) {
++        const nsGlobalName = typeName.slice(0, typeName.lastIndexOf("."));
++        if (!requiredImports[nsGlobalName]) {
++            let nsLocalName = moduleInfo.exportName;
++            while (nameIsUsed(nsLocalName, requiredImports)) {
++                nsLocalName += "_";
++            }
++            requiredImports[nsGlobalName] = {
++                localName: nsLocalName,
++                moduleName: moduleInfo.moduleName,
++                exportName: moduleInfo.exportName,
++            };
++        }
++        return requiredImports[nsGlobalName].localName + "." + moduleInfo.nestedName;
++    }
+     if (!moduleInfo) {
+         // FIXME  e.g. a local module within the app
+         const match = typeName.match(/"([^"]+)"\.(.*)/);
+diff --git a/node_modules/@ui5/ts-interface-generator/dist/typeScriptEnvironment.js b/node_modules/@ui5/ts-interface-generator/dist/typeScriptEnvironment.js
+index d9c9a3f..bf3967b 100644
+--- a/node_modules/@ui5/ts-interface-generator/dist/typeScriptEnvironment.js
++++ b/node_modules/@ui5/ts-interface-generator/dist/typeScriptEnvironment.js
+@@ -160,6 +160,15 @@ function getAllKnownGlobals(typeChecker) {
+                 entry.exportName = exp.name;
+             }
+             allKnownGlobals[globalName] = entry;
++            if (exp.exports && exp.exports.size > 0) {
++                exp.exports.forEach((nested) => {
++                    allKnownGlobals[globalName + "." + nested.name] = {
++                        moduleName: moduleName,
++                        exportName: exp.name,
++                        nestedName: nested.name,
++                    };
++                });
++            }
+         });
+     });
+     return allKnownGlobals;

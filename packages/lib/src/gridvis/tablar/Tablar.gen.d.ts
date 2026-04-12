@@ -1,6 +1,6 @@
 import TablarItem from "ui5/misc/util/gridvis/tablar/TablarItem";
 import Event from "sap/ui/base/Event";
-import CSSGridTrack from "ui5/misc/util/CSSGridTrack";
+import { cssgrid } from "sap/ui/layout/library";
 import { CSSSize } from "sap/ui/core/library";
 import Control from "sap/ui/core/Control";
 import { PropertyBindingInfo } from "sap/ui/base/ManagedObject";
@@ -25,12 +25,12 @@ declare module "./Tablar" {
 		/**
 		 * Width of each grid cell (any CSS grid track size, e.g. "1fr", "auto", "5rem")
 		 */
-		cellWidth?: CSSGridTrack | PropertyBindingInfo | `{${string}}`;
+		cellWidth?: cssgrid.CSSGridTrack | PropertyBindingInfo | `{${string}}`;
 
 		/**
 		 * Height of each grid cell (any CSS grid track size, e.g. "5rem", "1fr", "auto")
 		 */
-		cellHeight?: CSSGridTrack | PropertyBindingInfo | `{${string}}`;
+		cellHeight?: cssgrid.CSSGridTrack | PropertyBindingInfo | `{${string}}`;
 
 		/**
 		 * Gap between grid cells (CSS size)
@@ -148,7 +148,7 @@ declare module "./Tablar" {
 		 * Default value is: "1fr"
 		 * @returns Value of property "cellWidth"
 		 */
-		getCellWidth(): CSSGridTrack;
+		getCellWidth(): cssgrid.CSSGridTrack;
 
 		/**
 		 * Sets a new value for property "cellWidth".
@@ -161,7 +161,7 @@ declare module "./Tablar" {
 		 * @param [cellWidth="1fr"] New value for property "cellWidth"
 		 * @returns Reference to "this" in order to allow method chaining
 		 */
-		setCellWidth(cellWidth: CSSGridTrack): this;
+		setCellWidth(cellWidth: cssgrid.CSSGridTrack): this;
 
 		// property: cellHeight
 
@@ -173,7 +173,7 @@ declare module "./Tablar" {
 		 * Default value is: "5rem"
 		 * @returns Value of property "cellHeight"
 		 */
-		getCellHeight(): CSSGridTrack;
+		getCellHeight(): cssgrid.CSSGridTrack;
 
 		/**
 		 * Sets a new value for property "cellHeight".
@@ -186,7 +186,7 @@ declare module "./Tablar" {
 		 * @param [cellHeight="5rem"] New value for property "cellHeight"
 		 * @returns Reference to "this" in order to allow method chaining
 		 */
-		setCellHeight(cellHeight: CSSGridTrack): this;
+		setCellHeight(cellHeight: cssgrid.CSSGridTrack): this;
 
 		// property: gap
 

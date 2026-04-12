@@ -66,9 +66,9 @@ export default class Tablar extends Control {
 			/** Number of rows in the grid */
 			rows: { type: "int", defaultValue: 1 },
 			/** Width of each grid cell (any CSS grid track size, e.g. "1fr", "auto", "5rem") */
-			cellWidth: { type: "ui5.misc.util.CSSGridTrack", defaultValue: "1fr" },
+			cellWidth: { type: "sap.ui.layout.cssgrid.CSSGridTrack", defaultValue: "1fr" },
 			/** Height of each grid cell (any CSS grid track size, e.g. "5rem", "1fr", "auto") */
-			cellHeight: { type: "ui5.misc.util.CSSGridTrack", defaultValue: "5rem" },
+			cellHeight: { type: "sap.ui.layout.cssgrid.CSSGridTrack", defaultValue: "5rem" },
 			/** Gap between grid cells (CSS size) */
 			gap: { type: "sap.ui.core.CSSSize", defaultValue: "0.25rem" },
 			/** Rotation in degrees (0, 90, 180, or 270) */
