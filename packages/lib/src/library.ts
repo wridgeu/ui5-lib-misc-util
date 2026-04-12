@@ -1,7 +1,5 @@
 import Lib from "sap/ui/core/Lib";
 
-// sap.ui.layout is required for the sap.ui.layout.cssgrid.CSSGridTrack DataType
-// used by Tablar's cellWidth/cellHeight properties.
 const library = Lib.init({
 	apiVersion: 2,
 	name: "ui5.misc.util",
