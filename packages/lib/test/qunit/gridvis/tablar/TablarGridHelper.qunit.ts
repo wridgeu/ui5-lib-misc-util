@@ -624,15 +624,41 @@ function isSwapFeasible(
 		columnSpan: dragged.columnSpan,
 		rowSpan: dragged.rowSpan,
 	});
-	return TablarGridHelper.checkCollision(
-		dragged.column,
-		dragged.row,
-		occupied.columnSpan,
-		occupied.rowSpan,
-		gridCols,
-		gridRows,
-		filtered,
-	).fits;
+	// Try source position first
+	const sourceCol = dragged.column;
+	const sourceRow = dragged.row;
+	if (
+		TablarGridHelper.checkCollision(
+			sourceCol,
+			sourceRow,
+			occupied.columnSpan,
+			occupied.rowSpan,
+			gridCols,
+			gridRows,
+			filtered,
+		).fits
+	) {
+		return true;
+	}
+	// Clamp to grid bounds and retry (mirrors _findSwapPosition)
+	const clampedCol = Math.max(1, Math.min(sourceCol, gridCols - occupied.columnSpan + 1));
+	const clampedRow = Math.max(1, Math.min(sourceRow, gridRows - occupied.rowSpan + 1));
+	if (
+		clampedCol >= 1 &&
+		clampedRow >= 1 &&
+		(clampedCol !== sourceCol || clampedRow !== sourceRow)
+	) {
+		return TablarGridHelper.checkCollision(
+			clampedCol,
+			clampedRow,
+			occupied.columnSpan,
+			occupied.rowSpan,
+			gridCols,
+			gridRows,
+			filtered,
+		).fits;
+	}
+	return false;
 }
 
 QUnit.test("two 1x1 items swap freely", (assert: Assert) => {
@@ -722,17 +748,18 @@ QUnit.test("2x2 and 1x1 swap blocked by span overlap", (assert: Assert) => {
 	);
 });
 
-QUnit.test("swap is asymmetric when span exceeds grid at boundary", (assert: Assert) => {
-	// Item7 (1x2) at row 1 can receive Item3 (1x1) from row 3 — Item7 fits at row 3? No.
-	// After first swap: Item7 at (4,1) 1x2, Item3 at (4,3) 1x1.
-	// Reverse: Item3 at (4,3) → (4,1), Item7 goes to (4,3) 1x2 → needs rows 3-4, grid has 3. Blocked.
+QUnit.test("reverse swap works via clamped position", (assert: Assert) => {
+	// After a prior swap: Item7 (1x2) at (4,1), Item3 (1x1) at (4,3).
+	// Dragging Item3 back to (4,1): Item7 can't go to (4,3) with rowSpan 2
+	// (needs rows 3-4, grid has 3). Clamping places Item7 at (4,2) instead
+	// (rows 2-3). Item3 at (4,1) doesn't overlap Item7 at (4,2). Feasible.
 	const afterSwap = [
 		{ key: "item7", column: 4, row: 1, columnSpan: 1, rowSpan: 2 },
 		{ key: "item3", column: 4, row: 3, columnSpan: 1, rowSpan: 1 },
 	];
-	assert.notOk(
+	assert.ok(
 		isSwapFeasible(afterSwap[1], { column: 4, row: 1 }, afterSwap[0], afterSwap, 4, 3),
-		"1x1 at row 3 cannot swap with 1x2 at row 1 (1x2 would need rows 3-4)",
+		"1x1 at row 3 CAN swap with 1x2 at row 1 (1x2 clamped to row 2)",
 	);
 });
 

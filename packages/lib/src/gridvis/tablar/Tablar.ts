@@ -482,7 +482,7 @@ export default class Tablar extends Control {
 		if (collision.fits) {
 			indicatorState = "valid";
 		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
-			const swapFeasible = this._isSwapFeasible(
+			const swapFeasible = this._findSwapPosition(
 				draggedControl.getKey(),
 				draggedSpans.columnSpan,
 				draggedSpans.rowSpan,
@@ -493,7 +493,7 @@ export default class Tablar extends Control {
 				draggedControl.getRow(),
 				gridItems,
 			);
-			indicatorState = swapFeasible ? "swap" : "blocked";
+			indicatorState = swapFeasible !== null ? "swap" : "blocked";
 		} else {
 			indicatorState = "blocked";
 		}
@@ -661,16 +661,13 @@ export default class Tablar extends Control {
 			.map((gi) => this.getItems().find((i) => i.getKey() === gi.key))
 			.filter(Boolean) as TablarItem[];
 
+		let swapPos: { column: number; row: number } | null = null;
 		if (collision.fits) {
 			action = "move";
 		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length > 0) {
-			// Verify swap feasibility BEFORE firing dropRequested so the event
-			// carries an accurate action. Only single-item swaps are supported —
-			// multi-item swaps would place all occupying items at the same
-			// source cell, causing overlaps.
 			if (collision.occupyingItems.length === 1) {
 				const draggedSpans = draggedControl.getEffectiveSpans();
-				action = this._isSwapFeasible(
+				swapPos = this._findSwapPosition(
 					draggedControl.getKey(),
 					draggedSpans.columnSpan,
 					draggedSpans.rowSpan,
@@ -680,9 +677,8 @@ export default class Tablar extends Control {
 					sourceCol,
 					sourceRow,
 					gridItems,
-				)
-					? "swap"
-					: "blocked";
+				);
+				action = swapPos !== null ? "swap" : "blocked";
 			} else {
 				action = "blocked";
 			}
@@ -735,7 +731,13 @@ export default class Tablar extends Control {
 			result = { success: true, reason: "Moved to target position" };
 		} else if (action === "swap") {
 			if (this.getDragDropAutoUpdate()) {
-				this._updateItemPositions(draggedControl, targetCol, targetRow, collision);
+				this._updateItemPositions(
+					draggedControl,
+					targetCol,
+					targetRow,
+					collision,
+					swapPos ?? undefined,
+				);
 			}
 			result = { success: true, reason: "Swapped with existing items" };
 		} else {
@@ -763,15 +765,16 @@ export default class Tablar extends Control {
 		targetCol: number,
 		targetRow: number,
 		collision?: { occupyingItems: GridItem[] },
+		swapPosition?: { column: number; row: number },
 	): void {
 		if (collision) {
-			const sourceCol = dragged.getColumn();
-			const sourceRow = dragged.getRow();
+			const destCol = swapPosition?.column ?? dragged.getColumn();
+			const destRow = swapPosition?.row ?? dragged.getRow();
 			for (const occItem of collision.occupyingItems) {
 				const tablarItem = this.getItems().find((i) => i.getKey() === occItem.key);
 				if (tablarItem) {
-					tablarItem.setProperty("column", sourceCol);
-					tablarItem.setProperty("row", sourceRow);
+					tablarItem.setProperty("column", destCol);
+					tablarItem.setProperty("row", destRow);
 				}
 			}
 		}
@@ -967,11 +970,12 @@ export default class Tablar extends Control {
 	}
 
 	/**
-	 * Checks whether swapping a dragged item with an occupying item is
-	 * feasible. Removes both from the grid, places the dragged item at the
-	 * target position, then checks if the occupying item fits at the source.
+	 * Finds a valid position for the occupied item after a swap.
+	 * Tries the dragged item's source position first. If the occupied
+	 * item's span exceeds the grid at that position, clamps to fit
+	 * within bounds. Returns the position or null if no fit is found.
 	 */
-	private _isSwapFeasible(
+	private _findSwapPosition(
 		draggedKey: string,
 		draggedColSpan: number,
 		draggedRowSpan: number,
@@ -981,10 +985,10 @@ export default class Tablar extends Control {
 		sourceCol: number,
 		sourceRow: number,
 		gridItems: GridItem[],
-	): boolean {
+	): { column: number; row: number } | null {
+		const cols = this.getColumns();
+		const rows = this.getRows();
 		const filtered = gridItems.filter((gi) => gi.key !== draggedKey && gi.key !== occItem.key);
-		// Place dragged at target so the collision check for the occupying
-		// item at the source position accounts for the dragged item's span.
 		filtered.push({
 			key: draggedKey,
 			column: targetCol,
@@ -992,15 +996,43 @@ export default class Tablar extends Control {
 			columnSpan: draggedColSpan,
 			rowSpan: draggedRowSpan,
 		});
-		return checkCollision(
-			sourceCol,
-			sourceRow,
-			occItem.columnSpan,
-			occItem.rowSpan,
-			this.getColumns(),
-			this.getRows(),
-			filtered,
-		).fits;
+
+		// Try source position first
+		if (
+			checkCollision(
+				sourceCol,
+				sourceRow,
+				occItem.columnSpan,
+				occItem.rowSpan,
+				cols,
+				rows,
+				filtered,
+			).fits
+		) {
+			return { column: sourceCol, row: sourceRow };
+		}
+
+		// Clamp to grid bounds and retry
+		const clampedCol = Math.max(1, Math.min(sourceCol, cols - occItem.columnSpan + 1));
+		const clampedRow = Math.max(1, Math.min(sourceRow, rows - occItem.rowSpan + 1));
+		if (
+			(clampedCol !== sourceCol || clampedRow !== sourceRow) &&
+			clampedCol >= 1 &&
+			clampedRow >= 1 &&
+			checkCollision(
+				clampedCol,
+				clampedRow,
+				occItem.columnSpan,
+				occItem.rowSpan,
+				cols,
+				rows,
+				filtered,
+			).fits
+		) {
+			return { column: clampedCol, row: clampedRow };
+		}
+
+		return null;
 	}
 
 	/**
@@ -1073,7 +1105,7 @@ export default class Tablar extends Control {
 		if (collision.fits) {
 			indicatorState = "valid";
 		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
-			const swapFeasible = this._isSwapFeasible(
+			const swapFeasible = this._findSwapPosition(
 				dragged.getKey(),
 				draggedSpans.columnSpan,
 				draggedSpans.rowSpan,
@@ -1084,7 +1116,7 @@ export default class Tablar extends Control {
 				dragged.getRow(),
 				gridItems,
 			);
-			indicatorState = swapFeasible ? "swap" : "blocked";
+			indicatorState = swapFeasible !== null ? "swap" : "blocked";
 		} else {
 			indicatorState = "blocked";
 		}
@@ -1185,10 +1217,11 @@ export default class Tablar extends Control {
 			.map((gi) => this.getItems().find((i) => i.getKey() === gi.key))
 			.filter(Boolean) as TablarItem[];
 
+		let swapPos: { column: number; row: number } | null = null;
 		if (collision.fits) {
 			action = "move";
 		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
-			action = this._isSwapFeasible(
+			swapPos = this._findSwapPosition(
 				dragged.getKey(),
 				draggedSpans.columnSpan,
 				draggedSpans.rowSpan,
@@ -1198,9 +1231,8 @@ export default class Tablar extends Control {
 				sourceCol,
 				sourceRow,
 				gridItems,
-			)
-				? "swap"
-				: "blocked";
+			);
+			action = swapPos !== null ? "swap" : "blocked";
 		} else {
 			action = "blocked";
 		}
@@ -1247,7 +1279,13 @@ export default class Tablar extends Control {
 		} else {
 			if (this.getDragDropAutoUpdate()) {
 				dragged.setProperty("rotation", tentativeRotation, true);
-				this._updateItemPositions(dragged, targetCol, targetRow, collision);
+				this._updateItemPositions(
+					dragged,
+					targetCol,
+					targetRow,
+					collision,
+					swapPos ?? undefined,
+				);
 			}
 			result = { success: true, reason: "Swapped with existing items" };
 		}
@@ -1335,7 +1373,7 @@ export default class Tablar extends Control {
 		if (collision.fits) {
 			indicatorState = "valid";
 		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
-			const swapFeasible = this._isSwapFeasible(
+			const swapFeasible = this._findSwapPosition(
 				state.draggedItem.getKey(),
 				newSpans.columnSpan,
 				newSpans.rowSpan,
@@ -1346,7 +1384,7 @@ export default class Tablar extends Control {
 				state.draggedItem.getRow(),
 				gridItems,
 			);
-			indicatorState = swapFeasible ? "swap" : "blocked";
+			indicatorState = swapFeasible !== null ? "swap" : "blocked";
 		} else {
 			indicatorState = "blocked";
 		}
