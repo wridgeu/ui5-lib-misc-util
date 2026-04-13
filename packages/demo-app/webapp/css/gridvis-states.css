@@ -36,7 +36,12 @@
 	--ui5MiscUtilTablarCell-borderRadius: 0;
 }
 
-/* No-drop zone styling — consumer-side visual marker for restricted cells. */
+/*
+ * No-drop zone styling — consumer-side visual marker for restricted cells.
+ * Currently unused in the demo (drops are blocked via preventDefault only).
+ * Kept as a reference for consumers who want to visually mark restricted areas
+ * by assigning items at no-drop positions with state="noDropZone".
+ */
 .ui5MiscUtilTablarCell--noDropZone {
 	background: repeating-linear-gradient(
 		45deg,

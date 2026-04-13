@@ -527,6 +527,7 @@ export default class GridvisTablar extends BaseController {
 		playgroundModel.setProperty("/dragDropEnabled", true);
 		playgroundModel.setProperty("/dropSwapEnabled", true);
 		playgroundModel.setProperty("/dragDropAutoUpdate", true);
+		playgroundModel.setProperty("/showGrid", false);
 		playgroundModel.setProperty("/cornerStyle", "rounded");
 		playgroundModel.setProperty("/noDropZonesEnabled", false);
 		playgroundModel.setProperty("/activePreset", "default");
