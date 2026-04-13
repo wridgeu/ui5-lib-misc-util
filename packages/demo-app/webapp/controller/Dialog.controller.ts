@@ -8,6 +8,14 @@ const DIALOGS = {
 		controllerName: "SampleDialogController",
 		closeEvents: ["CANCEL", "SAVE"] as string[],
 	},
+	STACKED_OUTER: {
+		fragmentName: "StackedDialogOuter",
+		controllerName: "StackedDialogOuterController",
+	},
+	STACKED_INNER: {
+		fragmentName: "StackedDialogInner",
+		controllerName: "StackedDialogInnerController",
+	},
 };
 
 /**
@@ -45,6 +53,29 @@ export default class Dialog extends BaseController {
 			.on("CANCEL", () => {
 				model.setProperty("/lastEvent", `CANCEL (${cacheMode})`);
 				this.logEvent(`CANCEL event received (${cacheMode} mode)`);
+			});
+	}
+
+	public onOpenStackedDialogs(): void {
+		this.logEvent("Opening outer dialog...");
+
+		this.getOwnerComponent()
+			.getDialogManager()
+			.open({
+				id: "stackedOuter",
+				rootView: this.getView() as View,
+				configuration: DIALOGS.STACKED_OUTER,
+			})
+			.on("OPEN_INNER", () => {
+				this.logEvent("Outer dialog → opening inner dialog...");
+				this.getOwnerComponent()
+					.getDialogManager()
+					.open({
+						id: "stackedInner",
+						rootView: this.getView() as View,
+						configuration: DIALOGS.STACKED_INNER,
+					});
+				this.logEvent("Inner dialog opened (press Escape to close top-down)");
 			});
 	}
 

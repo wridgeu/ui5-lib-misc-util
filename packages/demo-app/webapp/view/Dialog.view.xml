@@ -22,6 +22,13 @@
 					</VBox>
 				</Panel>
 
+				<Panel headerText="Stacked Dialogs" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMargin">
+						<Text text="Opens two dialogs on top of each other. Press Escape to close them in LIFO order (inner first, then outer)." class="sapUiSmallMarginBottom" />
+						<Button text="Open Stacked Dialogs" press=".onOpenStackedDialogs" type="Emphasized" />
+					</VBox>
+				</Panel>
+
 				<VBox class="sapUiSmallMarginBottom">
 					<Label text="Last event received" />
 					<Text text="{playground>/lastEvent}" />
