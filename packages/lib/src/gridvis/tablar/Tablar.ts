@@ -82,6 +82,15 @@ export default class Tablar extends Control {
 			showGrid: { type: "boolean", defaultValue: false },
 			/** Whether the control auto-updates item positions after drop */
 			dragDropAutoUpdate: { type: "boolean", defaultValue: true },
+			/**
+			 * Optional predicate that restricts which grid positions accept a drop.
+			 * Called during drag indicator movement and before drop execution.
+			 * Receives (column, row, draggedItem) and should return `true` to allow
+			 * the drop or `false` to block it. When blocked, the indicator shows
+			 * the "blocked" state. The `dropRequested` event still fires regardless,
+			 * giving consumers an additional chance to `preventDefault()`.
+			 */
+			dropFilter: { type: "any", defaultValue: null },
 		},
 		dnd: { draggable: false, droppable: true },
 		associations: {
@@ -482,6 +491,13 @@ export default class Tablar extends Control {
 			indicatorState = "blocked";
 		}
 
+		indicatorState = this._applyDropFilter(
+			targetCol,
+			targetRow,
+			draggedControl,
+			indicatorState,
+		);
+
 		this._updateDropIndicator(
 			targetCol,
 			targetRow,
@@ -663,6 +679,18 @@ export default class Tablar extends Control {
 				action = "blocked";
 			}
 		} else {
+			action = "blocked";
+		}
+
+		// Apply dropFilter predicate
+		const dropFilter = this.getDropFilter() as
+			| ((column: number, row: number, dragged: TablarItem) => boolean)
+			| null;
+		if (
+			action !== "blocked" &&
+			typeof dropFilter === "function" &&
+			!dropFilter(targetCol, targetRow, draggedControl)
+		) {
 			action = "blocked";
 		}
 
@@ -930,6 +958,26 @@ export default class Tablar extends Control {
 		}
 	}
 
+	/**
+	 * Applies the consumer's dropFilter to an already-computed indicator state.
+	 * If the filter returns false, overrides the state to "blocked".
+	 */
+	private _applyDropFilter(
+		col: number,
+		row: number,
+		dragged: TablarItem,
+		state: "valid" | "swap" | "blocked",
+	): "valid" | "swap" | "blocked" {
+		if (state === "blocked") return "blocked";
+		const filter = this.getDropFilter() as
+			| ((column: number, row: number, dragged: TablarItem) => boolean)
+			| null;
+		if (typeof filter === "function" && !filter(col, row, dragged)) {
+			return "blocked";
+		}
+		return state;
+	}
+
 	private _moveKeyboardIndicator(physDeltaCol: number, physDeltaRow: number): void {
 		const state = this._keyboardDragState;
 		if (!state) return;
@@ -1000,6 +1048,12 @@ export default class Tablar extends Control {
 			indicatorState = "blocked";
 		}
 
+		indicatorState = this._applyDropFilter(
+			logical.column,
+			logical.row,
+			dragged,
+			indicatorState,
+		);
 		state.indicatorState = indicatorState;
 
 		this._updateDropIndicator(
@@ -1261,6 +1315,12 @@ export default class Tablar extends Control {
 			indicatorState = "blocked";
 		}
 
+		indicatorState = this._applyDropFilter(
+			state.indicatorCol,
+			state.indicatorRow,
+			state.draggedItem,
+			indicatorState,
+		);
 		state.indicatorState = indicatorState;
 
 		this._updateDropIndicator(

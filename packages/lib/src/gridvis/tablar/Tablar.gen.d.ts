@@ -62,6 +62,16 @@ declare module "./Tablar" {
 		 * Whether the control auto-updates item positions after drop
 		 */
 		dragDropAutoUpdate?: boolean | PropertyBindingInfo | `{${string}}`;
+
+		/**
+         * Optional predicate that restricts which grid positions accept a drop.
+        Called during drag indicator movement and before drop execution.
+        Receives (column, row, draggedItem) and should return `true` to allow
+        the drop or `false` to block it. When blocked, the indicator shows
+        the "blocked" state. The `dropRequested` event still fires regardless,
+        giving consumers an additional chance to `preventDefault()`.
+         */
+		dropFilter?: any | PropertyBindingInfo | `{${string}}`;
 		items?: TablarItem[] | TablarItem | AggregationBindingInfo | `{${string}}`;
 		ariaLabelledBy?: Control | string | (Control | string)[];
 
@@ -336,6 +346,39 @@ declare module "./Tablar" {
 		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		setDragDropAutoUpdate(dragDropAutoUpdate: boolean): this;
+
+		// property: dropFilter
+
+		/**
+         * Gets current value of property "dropFilter".
+         *
+         * Optional predicate that restricts which grid positions accept a drop.
+        Called during drag indicator movement and before drop execution.
+        Receives (column, row, draggedItem) and should return `true` to allow
+        the drop or `false` to block it. When blocked, the indicator shows
+        the "blocked" state. The `dropRequested` event still fires regardless,
+        giving consumers an additional chance to `preventDefault()`.
+         *
+         * @returns Value of property "dropFilter"
+         */
+		getDropFilter(): any;
+
+		/**
+         * Sets a new value for property "dropFilter".
+         *
+         * Optional predicate that restricts which grid positions accept a drop.
+        Called during drag indicator movement and before drop execution.
+        Receives (column, row, draggedItem) and should return `true` to allow
+        the drop or `false` to block it. When blocked, the indicator shows
+        the "blocked" state. The `dropRequested` event still fires regardless,
+        giving consumers an additional chance to `preventDefault()`.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * @param dropFilter New value for property "dropFilter"
+         * @returns Reference to "this" in order to allow method chaining
+         */
+		setDropFilter(dropFilter: any): this;
 
 		// aggregation: items
 
