@@ -277,6 +277,16 @@ export default class Tablar extends Control {
 		InvisibleMessage.getInstance().announce(text, InvisibleMessageMode.Assertive);
 	}
 
+	/**
+	 * Sets the number of columns in the grid.
+	 *
+	 * Cancels any active keyboard drag before applying the change, because
+	 * the drag indicator and position data become invalid when grid
+	 * dimensions change.
+	 *
+	 * @param value - New column count (default 1)
+	 * @returns Reference to `this` for method chaining
+	 */
 	setColumns(value: number): this {
 		if (value !== this.getColumns()) {
 			this._cancelKeyboardDrag();
@@ -285,6 +295,16 @@ export default class Tablar extends Control {
 		return this;
 	}
 
+	/**
+	 * Sets the number of rows in the grid.
+	 *
+	 * Cancels any active keyboard drag before applying the change, because
+	 * the drag indicator and position data become invalid when grid
+	 * dimensions change.
+	 *
+	 * @param value - New row count (default 1)
+	 * @returns Reference to `this` for method chaining
+	 */
 	setRows(value: number): this {
 		if (value !== this.getRows()) {
 			this._cancelKeyboardDrag();
@@ -293,6 +313,16 @@ export default class Tablar extends Control {
 		return this;
 	}
 
+	/**
+	 * Sets the grid rotation.
+	 *
+	 * Cancels any active keyboard drag before applying the change, because
+	 * the drag indicator and position data become invalid when the
+	 * coordinate system rotates.
+	 *
+	 * @param value - New rotation (default 0)
+	 * @returns Reference to `this` for method chaining
+	 */
 	setRotation(value: Rotation): this {
 		if (value !== this.getRotation()) {
 			this._cancelKeyboardDrag();
