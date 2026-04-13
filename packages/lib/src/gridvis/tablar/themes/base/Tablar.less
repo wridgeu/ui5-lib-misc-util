@@ -92,7 +92,6 @@
 
 .ui5MiscUtilTablarCell {
 	position: relative;
-	contain: paint;
 	background: var(--sapTile_Background);
 	border: 1px solid var(--sapTile_BorderColor);
 	border-radius: var(--ui5MiscUtilTablarCell-borderRadius, var(--sapElement_BorderCornerRadius));
@@ -103,6 +102,7 @@
 	box-sizing: border-box;
 	min-width: 0;
 	overflow: hidden;
+	clip-path: inset(0);
 	cursor: pointer;
 	display: flex;
 	flex-direction: column;
@@ -143,16 +143,6 @@
 .ui5MiscUtilTablarCell--keyboardDragging {
 	opacity: 0.5;
 	border-style: dashed;
-}
-
-// Content wrapper constrains custom aggregation content to the cell.
-// Uses absolute positioning so consumer CSS transforms (e.g. rotation)
-// cannot escape the cell bounds.
-.ui5MiscUtilTablarCell__content {
-	position: absolute;
-	inset: 0;
-	overflow: hidden;
-	padding: inherit;
 }
 
 .ui5MiscUtilTablarCell__title {

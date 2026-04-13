@@ -82,9 +82,9 @@
 }
 
 /*
- * Rotation-aware content. The library wraps custom content in a
- * constrained container (.ui5MiscUtilTablarCell__content), so the
- * consumer only needs the CSS transform.
+ * Rotation-aware content. The library clips cell content via
+ * clip-path:inset(0) so transforms cannot escape cell bounds.
+ * The consumer only needs the CSS transform.
  */
 [data-rotation-aware="90"] {
 	transform: rotate(90deg);
