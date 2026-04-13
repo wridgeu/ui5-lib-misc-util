@@ -23,7 +23,7 @@
 			}
 		},
 		"resources": {
-			"css": [{ "uri": "css/gridvis-states.css" }]
+			"css": [{ "uri": "css/gridvis-states.css" }, { "uri": "css/demo-enhancements.css" }]
 		},
 		"rootView": {
 			"viewName": "demo.util.app.view.App",
