@@ -88,6 +88,7 @@ const createEventBusDialog = (extras?: Partial<MockDialog>): EventBusDialog => {
 interface MockController {
 	setOwnerComponent: sinon.SinonSpy;
 	setFragmentId: sinon.SinonSpy;
+	setRootControl: sinon.SinonSpy;
 	onInit: sinon.SinonSpy;
 	onData: sinon.SinonStub;
 	onBeforeRendering: sinon.SinonSpy;
@@ -149,6 +150,7 @@ const createMockPopover = (): MockDialog => createMockDialog({ openBy: sinon.spy
 const createMockController = (): MockController => ({
 	setOwnerComponent: sinon.spy(),
 	setFragmentId: sinon.spy(),
+	setRootControl: sinon.spy(),
 	onInit: sinon.spy(),
 	onData: sinon.stub().resolves(),
 	onBeforeRendering: sinon.spy(),

@@ -72,6 +72,9 @@
 						<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 							<CheckBox text="Grid" selected="{playground>/showGrid}" />
 						</VBox>
+						<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+							<CheckBox text="Dest." selected="{playground>/showSwapDestination}" />
+						</VBox>
 						<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 							<CheckBox text="No-drop" selected="{playground>/noDropZonesEnabled}" select=".onNoDropZonesChange" />
 							<Button id="noDropInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onNoDropInfoPress" />
@@ -96,6 +99,7 @@
 					dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
 					dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"
 					showGrid="{playground>/showGrid}"
+					showSwapDestination="{playground>/showSwapDestination}"
 					press=".onCellPress"
 					dropRequested=".onDropRequested"
 					drop=".onCellDrop"
@@ -118,6 +122,7 @@
 					dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
 					dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"
 					showGrid="{playground>/showGrid}"
+					showSwapDestination="{playground>/showSwapDestination}"
 					press=".onCellPress"
 					dropRequested=".onDropRequested"
 					drop=".onCellDrop"

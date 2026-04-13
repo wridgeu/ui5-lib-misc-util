@@ -214,3 +214,29 @@
 	background: color-mix(in srgb, var(--sapNegativeColor) 10%, transparent);
 	color: var(--sapNegativeTextColor);
 }
+
+// Swap destination: where the displaced item will land
+.ui5MiscUtilTablarSwapDestination {
+	border: 2px dashed transparent;
+	border-radius: var(--ui5MiscUtilTablarCell-borderRadius, var(--sapElement_BorderCornerRadius));
+	pointer-events: none;
+	box-sizing: border-box;
+	z-index: 1;
+	transition:
+		border-color 0.15s ease,
+		background 0.15s ease;
+	display: none;
+	align-items: center;
+	justify-content: center;
+	font-size: 0.75rem;
+	font-weight: bold;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	opacity: 0.85;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+	border-color: var(--sapInformationBorderColor);
+	background: color-mix(in srgb, var(--sapInformationColor) 10%, transparent);
+	color: var(--sapInformationColor);
+}

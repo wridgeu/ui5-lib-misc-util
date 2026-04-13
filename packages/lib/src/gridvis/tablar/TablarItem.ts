@@ -28,6 +28,15 @@ export default class TablarItem extends Element {
 			subtitle: { type: "string", group: "Data", defaultValue: "" },
 			/** State string used for CSS class suffixing (e.g. "occupied", "empty") */
 			state: { type: "string", group: "Appearance", defaultValue: "" },
+			/**
+			 * Label shown in the swap destination indicator when this item is
+			 * displaced during a drag-and-drop swap. Only relevant when
+			 * {@link ui5.misc.util.gridvis.tablar.Tablar#getShowSwapDestination showSwapDestination}
+			 * is enabled on the parent Tablar.
+			 *
+			 * Fallback chain: `indicatorLabel` > `key` > `title` > empty string.
+			 */
+			indicatorLabel: { type: "string", group: "Data", defaultValue: "" },
 			/** Item rotation in degrees. Swaps columnSpan/rowSpan at 90/270. */
 			rotation: {
 				type: "ui5.misc.util.gridvis.tablar.Rotation",

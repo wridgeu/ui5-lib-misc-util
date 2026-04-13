@@ -90,6 +90,19 @@ export default class Tablar extends Control {
 			dragDropEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
 			/** Whether dropping on occupied cells triggers a position swap */
 			dropSwapEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
+			/**
+			 * Whether to show a preview indicator at the position where the
+			 * displaced item will land during a swap. Only effective when
+			 * {@link #getDropSwapEnabled dropSwapEnabled} is also `true`.
+			 *
+			 * The indicator text is resolved from the displaced
+			 * {@link ui5.misc.util.gridvis.tablar.TablarItem TablarItem}'s
+			 * properties using the fallback chain:
+			 * `indicatorLabel` > `key` > `title` > empty string.
+			 *
+			 * @see ui5.misc.util.gridvis.tablar.TablarItem#getIndicatorLabel
+			 */
+			showSwapDestination: { type: "boolean", group: "Behavior", defaultValue: false },
 			/** Whether to show a debug grid overlay visualizing all cell positions */
 			showGrid: { type: "boolean", group: "Behavior", defaultValue: false },
 			/** Whether the control auto-updates item positions after drop */
@@ -199,6 +212,7 @@ export default class Tablar extends Control {
 
 	private _dropIndicator!: HTMLElement | undefined;
 	private _indicatorGrid!: HTMLElement | undefined;
+	private _swapDestinationIndicator!: HTMLElement | undefined;
 	private _resourceBundle!: ResourceBundle | undefined;
 	private _dndConfigured!: boolean;
 	private _focusedItemIndex!: number;
@@ -216,6 +230,7 @@ export default class Tablar extends Control {
 	init(): void {
 		this._dropIndicator = undefined;
 		this._indicatorGrid = undefined;
+		this._swapDestinationIndicator = undefined;
 		this._resourceBundle = undefined;
 		this._dndConfigured = false;
 		this._focusedItemIndex = 0;
@@ -359,6 +374,7 @@ export default class Tablar extends Control {
 		// setRows/setRotation setters; this hook only clears DOM-coupled refs.
 		this._dropIndicator = undefined;
 		this._indicatorGrid = undefined;
+		this._swapDestinationIndicator = undefined;
 
 		// Clamp focused index to valid range
 		const items = this.getItems();
@@ -532,10 +548,11 @@ export default class Tablar extends Control {
 
 		// Determine indicator state: "valid" (empty), "swap" (feasible swap), "blocked"
 		let indicatorState: "valid" | "swap" | "blocked";
+		let swapPos: { column: number; row: number } | null = null;
 		if (collision.fits) {
 			indicatorState = "valid";
 		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
-			const swapFeasible = this._findSwapPosition(
+			swapPos = this._findSwapPosition(
 				draggedControl.getKey(),
 				draggedSpans.columnSpan,
 				draggedSpans.rowSpan,
@@ -546,7 +563,7 @@ export default class Tablar extends Control {
 				draggedControl.getRow(),
 				gridItems,
 			);
-			indicatorState = swapFeasible !== null ? "swap" : "blocked";
+			indicatorState = swapPos !== null ? "swap" : "blocked";
 		} else {
 			indicatorState = "blocked";
 		}
@@ -569,6 +586,7 @@ export default class Tablar extends Control {
 			draggedSpans.rowSpan,
 			indicatorState,
 			swapOccupant,
+			swapPos ?? undefined,
 		);
 	}
 
@@ -587,6 +605,7 @@ export default class Tablar extends Control {
 		rowSpan: number,
 		state: "valid" | "swap" | "blocked",
 		swapTarget?: GridItem,
+		swapDestination?: { column: number; row: number },
 	): void {
 		const domRef = this.getDomRef();
 		if (!domRef) return;
@@ -612,6 +631,10 @@ export default class Tablar extends Control {
 			this._dropIndicator = document.createElement("div");
 			this._dropIndicator.classList.add("ui5MiscUtilTablarDropIndicator");
 			this._indicatorGrid.appendChild(this._dropIndicator);
+
+			this._swapDestinationIndicator = document.createElement("div");
+			this._swapDestinationIndicator.classList.add("ui5MiscUtilTablarSwapDestination");
+			this._indicatorGrid.appendChild(this._swapDestinationIndicator);
 		}
 
 		// Apply synced tracks and padding before re-attaching.
@@ -653,9 +676,36 @@ export default class Tablar extends Control {
 			blocked: "TABLAR_DROP_BLOCKED",
 		};
 		indicator.textContent = rb?.getText(textKeys[state]) ?? state;
+
+		// Swap destination preview
+		const destIndicator = this._swapDestinationIndicator!;
+		if (state === "swap" && this.getShowSwapDestination() && swapTarget && swapDestination) {
+			const destRotated = rotateCoordinates(
+				swapDestination.column,
+				swapDestination.row,
+				swapTarget.columnSpan,
+				swapTarget.rowSpan,
+				this.getColumns(),
+				this.getRows(),
+				this.getRotation(),
+			);
+			destIndicator.style.gridColumn = `${destRotated.column} / span ${destRotated.columnSpan}`;
+			destIndicator.style.gridRow = `${destRotated.row} / span ${destRotated.rowSpan}`;
+			destIndicator.style.display = "flex";
+
+			const swapItem = this.getItems().find((i) => i.getKey() === swapTarget.key);
+			destIndicator.textContent =
+				swapItem?.getIndicatorLabel() || swapTarget.key || swapItem?.getTitle() || "";
+		} else {
+			destIndicator.style.display = "none";
+		}
 	}
 
 	private _removeDropIndicator(): void {
+		if (this._swapDestinationIndicator) {
+			this._swapDestinationIndicator.remove();
+			this._swapDestinationIndicator = undefined;
+		}
 		if (this._dropIndicator) {
 			this._dropIndicator.remove();
 			this._dropIndicator = undefined;
@@ -1174,10 +1224,11 @@ export default class Tablar extends Control {
 		);
 
 		let indicatorState: "valid" | "swap" | "blocked";
+		let kbSwapPos: { column: number; row: number } | null = null;
 		if (collision.fits) {
 			indicatorState = "valid";
 		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
-			const swapFeasible = this._findSwapPosition(
+			kbSwapPos = this._findSwapPosition(
 				dragged.getKey(),
 				draggedSpans.columnSpan,
 				draggedSpans.rowSpan,
@@ -1188,7 +1239,7 @@ export default class Tablar extends Control {
 				dragged.getRow(),
 				gridItems,
 			);
-			indicatorState = swapFeasible !== null ? "swap" : "blocked";
+			indicatorState = kbSwapPos !== null ? "swap" : "blocked";
 		} else {
 			indicatorState = "blocked";
 		}
@@ -1212,6 +1263,7 @@ export default class Tablar extends Control {
 			draggedSpans.rowSpan,
 			indicatorState,
 			kbSwapOccupant,
+			kbSwapPos ?? undefined,
 		);
 
 		if (indicatorState === "swap" && collision.occupyingItems.length > 0) {
@@ -1447,10 +1499,11 @@ export default class Tablar extends Control {
 		state.tentativeRotation = newRotation;
 
 		let indicatorState: "valid" | "swap" | "blocked";
+		let rotSwapPos: { column: number; row: number } | null = null;
 		if (collision.fits) {
 			indicatorState = "valid";
 		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
-			const swapFeasible = this._findSwapPosition(
+			rotSwapPos = this._findSwapPosition(
 				state.draggedItem.getKey(),
 				newSpans.columnSpan,
 				newSpans.rowSpan,
@@ -1461,7 +1514,7 @@ export default class Tablar extends Control {
 				state.draggedItem.getRow(),
 				gridItems,
 			);
-			indicatorState = swapFeasible !== null ? "swap" : "blocked";
+			indicatorState = rotSwapPos !== null ? "swap" : "blocked";
 		} else {
 			indicatorState = "blocked";
 		}
@@ -1485,6 +1538,7 @@ export default class Tablar extends Control {
 			newSpans.rowSpan,
 			indicatorState,
 			rotSwapOccupant,
+			rotSwapPos ?? undefined,
 		);
 
 		this._announce(

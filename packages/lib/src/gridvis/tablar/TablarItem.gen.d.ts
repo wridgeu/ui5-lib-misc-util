@@ -50,6 +50,19 @@ declare module "./TablarItem" {
 		state?: string | PropertyBindingInfo;
 
 		/**
+         * /**
+                     * Label shown in the swap destination indicator when this item is
+                     * displaced during a drag-and-drop swap. Only relevant when
+                     *
+        {@link ui5.misc.util.gridvis.tablar.Tablar#getShowSwapDestination showSwapDestination}
+        
+                     * is enabled on the parent Tablar.
+                     *
+                     * Fallback chain: `indicatorLabel` > `key` > `title` > empty string.
+         */
+		indicatorLabel?: string | PropertyBindingInfo;
+
+		/**
 		 * Item rotation in degrees. Swaps columnSpan/rowSpan at 90/270.
 		 */
 		rotation?: Rotation | PropertyBindingInfo | `{${string}}`;
@@ -256,6 +269,47 @@ declare module "./TablarItem" {
 		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		setState(state: string): this;
+
+		// property: indicatorLabel
+
+		/**
+         * Gets current value of property "indicatorLabel".
+         *
+         * /**
+                     * Label shown in the swap destination indicator when this item is
+                     * displaced during a drag-and-drop swap. Only relevant when
+                     *
+        {@link ui5.misc.util.gridvis.tablar.Tablar#getShowSwapDestination showSwapDestination}
+        
+                     * is enabled on the parent Tablar.
+                     *
+                     * Fallback chain: `indicatorLabel` > `key` > `title` > empty string.
+         *
+         * Default value is: ""
+         * @returns Value of property "indicatorLabel"
+         */
+		getIndicatorLabel(): string;
+
+		/**
+         * Sets a new value for property "indicatorLabel".
+         *
+         * /**
+                     * Label shown in the swap destination indicator when this item is
+                     * displaced during a drag-and-drop swap. Only relevant when
+                     *
+        {@link ui5.misc.util.gridvis.tablar.Tablar#getShowSwapDestination showSwapDestination}
+        
+                     * is enabled on the parent Tablar.
+                     *
+                     * Fallback chain: `indicatorLabel` > `key` > `title` > empty string.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: ""
+         * @param [indicatorLabel=""] New value for property "indicatorLabel"
+         * @returns Reference to "this" in order to allow method chaining
+         */
+		setIndicatorLabel(indicatorLabel: string): this;
 
 		// property: rotation
 

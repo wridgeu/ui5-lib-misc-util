@@ -108,6 +108,11 @@ QUnit.test("all defaults are correct", (assert: Assert) => {
 	assert.strictEqual(tablar.getDragDropEnabled(), false, "Default dragDropEnabled = false");
 	assert.strictEqual(tablar.getDropSwapEnabled(), false, "Default dropSwapEnabled = false");
 	assert.strictEqual(tablar.getDragDropAutoUpdate(), true, "Default dragDropAutoUpdate = true");
+	assert.strictEqual(
+		tablar.getShowSwapDestination(),
+		false,
+		"Default showSwapDestination = false",
+	);
 	tablar.destroy();
 });
 
@@ -185,6 +190,14 @@ QUnit.test("dragDropAutoUpdate property", (assert: Assert) => {
 	assert.strictEqual(tablar.getDragDropAutoUpdate(), false, "Disabled");
 	tablar.setProperty("dragDropAutoUpdate", true);
 	assert.strictEqual(tablar.getDragDropAutoUpdate(), true, "Enabled");
+	tablar.destroy();
+});
+
+QUnit.test("showSwapDestination property", (assert: Assert) => {
+	const tablar = createTablar({ showSwapDestination: true });
+	assert.strictEqual(tablar.getShowSwapDestination(), true, "Enabled via constructor");
+	tablar.setProperty("showSwapDestination", false);
+	assert.strictEqual(tablar.getShowSwapDestination(), false, "Disabled via setProperty");
 	tablar.destroy();
 });
 

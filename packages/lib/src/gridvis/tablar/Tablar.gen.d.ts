@@ -54,6 +54,25 @@ declare module "./Tablar" {
 		dropSwapEnabled?: boolean | PropertyBindingInfo | `{${string}}`;
 
 		/**
+         * /**
+                     * Whether to show a preview indicator at the position where the
+                     * displaced item will land during a swap. Only effective when
+                     *
+        {@link #getDropSwapEnabled dropSwapEnabled}
+         is also `true`.
+                     *
+                     * The indicator text is resolved from the displaced
+                     *
+        {@link ui5.misc.util.gridvis.tablar.TablarItem TablarItem}
+        's
+                     * properties using the fallback chain:
+                     * `indicatorLabel` > `key` > `title` > empty string.
+                     *
+                     *
+         */
+		showSwapDestination?: boolean | PropertyBindingInfo | `{${string}}`;
+
+		/**
 		 * Whether to show a debug grid overlay visualizing all cell positions
 		 */
 		showGrid?: boolean | PropertyBindingInfo | `{${string}}`;
@@ -295,6 +314,59 @@ declare module "./Tablar" {
 		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		setDropSwapEnabled(dropSwapEnabled: boolean): this;
+
+		// property: showSwapDestination
+
+		/**
+         * Gets current value of property "showSwapDestination".
+         *
+         * /**
+                     * Whether to show a preview indicator at the position where the
+                     * displaced item will land during a swap. Only effective when
+                     *
+        {@link #getDropSwapEnabled dropSwapEnabled}
+         is also `true`.
+                     *
+                     * The indicator text is resolved from the displaced
+                     *
+        {@link ui5.misc.util.gridvis.tablar.TablarItem TablarItem}
+        's
+                     * properties using the fallback chain:
+                     * `indicatorLabel` > `key` > `title` > empty string.
+                     *
+                     *
+         *
+         * Default value is: false
+         * @returns Value of property "showSwapDestination"
+         */
+		getShowSwapDestination(): boolean;
+
+		/**
+         * Sets a new value for property "showSwapDestination".
+         *
+         * /**
+                     * Whether to show a preview indicator at the position where the
+                     * displaced item will land during a swap. Only effective when
+                     *
+        {@link #getDropSwapEnabled dropSwapEnabled}
+         is also `true`.
+                     *
+                     * The indicator text is resolved from the displaced
+                     *
+        {@link ui5.misc.util.gridvis.tablar.TablarItem TablarItem}
+        's
+                     * properties using the fallback chain:
+                     * `indicatorLabel` > `key` > `title` > empty string.
+                     *
+                     *
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: false
+         * @param [showSwapDestination=false] New value for property "showSwapDestination"
+         * @returns Reference to "this" in order to allow method chaining
+         */
+		setShowSwapDestination(showSwapDestination: boolean): this;
 
 		// property: showGrid
 
