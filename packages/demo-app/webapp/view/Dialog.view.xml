@@ -5,12 +5,19 @@
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<Title text="DialogManager Demo" level="H3" />
-				<Text text="Opens a dialog loaded via Fragment.load() with a dedicated controller. Events (SAVE, CANCEL) are handled via the fluent .on() API." class="sapUiSmallMarginBottom" />
+				<Text text="Opens a dialog loaded via Fragment.load() with a dedicated controller. Events (SAVE, CANCEL) are handled via the fluent .on() API. Toggle the cache mode to see how Destroy recreates the dialog each time while Reuse retains its state." class="sapUiSmallMarginBottom" />
 
 				<Panel headerText="Configuration" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiSmallMargin">
 						<Label text="Data to pass" />
 						<Input value="{playground>/dataToPass}" class="sapUiSmallMarginBottom" />
+						<Label text="Cache mode" class="sapUiSmallMarginTop" />
+						<SegmentedButton selectedKey="{playground>/cacheMode}" class="sapUiSmallMarginBottom">
+							<items>
+								<SegmentedButtonItem key="destroy" text="Destroy" />
+								<SegmentedButtonItem key="reuse" text="Reuse" />
+							</items>
+						</SegmentedButton>
 						<Button text="Open Sample Dialog" press=".onOpenDialog" type="Emphasized" />
 					</VBox>
 				</Panel>

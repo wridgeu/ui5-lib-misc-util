@@ -17,6 +17,7 @@ export default class Dialog extends BaseController {
 	public onInit(): void {
 		const model = new JSONModel({
 			dataToPass: "Hello from playground",
+			cacheMode: "destroy",
 			lastEvent: "",
 			eventLog: "",
 		});
@@ -26,22 +27,24 @@ export default class Dialog extends BaseController {
 	public onOpenDialog(): void {
 		const model = this.getView()!.getModel("playground") as JSONModel;
 		const dataToPass = model.getProperty("/dataToPass") as string;
+		const cacheMode = model.getProperty("/cacheMode") as "destroy" | "reuse";
+		const id = `sampleDlg-${cacheMode}`;
 
 		this.getOwnerComponent()
 			.getDialogManager()
 			.open({
-				id: "sampleDlg",
+				id,
 				rootView: this.getView() as View,
 				data: { message: dataToPass },
-				configuration: DIALOGS.SAMPLE,
+				configuration: { ...DIALOGS.SAMPLE, cacheMode },
 			})
 			.on("SAVE", () => {
-				model.setProperty("/lastEvent", "SAVE");
-				this.logEvent("SAVE event received");
+				model.setProperty("/lastEvent", `SAVE (${cacheMode})`);
+				this.logEvent(`SAVE event received (${cacheMode} mode)`);
 			})
 			.on("CANCEL", () => {
-				model.setProperty("/lastEvent", "CANCEL");
-				this.logEvent("CANCEL event received");
+				model.setProperty("/lastEvent", `CANCEL (${cacheMode})`);
+				this.logEvent(`CANCEL event received (${cacheMode} mode)`);
 			});
 	}
 
