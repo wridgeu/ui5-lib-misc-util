@@ -518,20 +518,25 @@ export default class GridvisTablar extends BaseController {
 		tablarModel.loadData(sap.ui.require.toUrl("demo/util/app/model/tablarData.json"));
 
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
-		playgroundModel.setProperty("/columns", 4);
-		playgroundModel.setProperty("/rows", 3);
-		playgroundModel.setProperty("/cellWidth", "1fr");
-		playgroundModel.setProperty("/cellHeight", "5rem");
-		playgroundModel.setProperty("/gap", "0.25rem");
-		playgroundModel.setProperty("/rotation", 0);
-		playgroundModel.setProperty("/dragDropEnabled", true);
-		playgroundModel.setProperty("/dropSwapEnabled", true);
-		playgroundModel.setProperty("/dragDropAutoUpdate", true);
-		playgroundModel.setProperty("/showGrid", false);
-		playgroundModel.setProperty("/cornerStyle", "rounded");
-		playgroundModel.setProperty("/noDropZonesEnabled", false);
-		playgroundModel.setProperty("/activePreset", "default");
-		playgroundModel.setProperty("/rotationAwareContent", false);
+		playgroundModel.setData(
+			{
+				columns: 4,
+				rows: 3,
+				cellWidth: "1fr",
+				cellHeight: "5rem",
+				gap: "0.25rem",
+				rotation: 0,
+				dragDropEnabled: true,
+				dropSwapEnabled: true,
+				dragDropAutoUpdate: true,
+				showGrid: false,
+				cornerStyle: "rounded",
+				noDropZonesEnabled: false,
+				activePreset: "default",
+				rotationAwareContent: false,
+			},
+			true,
+		);
 
 		const tablar = this.byId("demoTablar") as Control;
 		tablar?.removeStyleClass("demoTablarSharpCorners");
