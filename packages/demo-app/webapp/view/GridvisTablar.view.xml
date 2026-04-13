@@ -123,29 +123,29 @@
 					drop=".onCellDrop"
 					rotateRequested=".onRotateRequested">
 					<tablar:TablarItem key="dash-1" column="1" row="1" columnSpan="2" rowSpan="1" state="success">
-						<VBox class="sapUiTinyMargin">
+						<VBox>
 							<customData>
 								<core:CustomData key="rotation-aware"
 									value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
 									writeToDom="true" />
 							</customData>
 							<Title text="Dashboard" level="H6" />
-							<ProgressIndicator percentValue="72" displayValue="72%" state="Success" class="sapUiTinyMarginTop" />
+							<ProgressIndicator percentValue="72" displayValue="72%" state="Success" />
 						</VBox>
 					</tablar:TablarItem>
-					<tablar:TablarItem key="action-1" column="3" row="1" columnSpan="1" rowSpan="2" state="">
-						<VBox class="sapUiTinyMargin">
+					<tablar:TablarItem key="action-1" column="3" row="1" columnSpan="1" rowSpan="1" state="">
+						<VBox>
 							<customData>
 								<core:CustomData key="rotation-aware"
 									value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
 									writeToDom="true" />
 							</customData>
 							<Title text="Zone A" level="H6" />
-							<Button text="Inspect" press=".onItemAction('action-1')" type="Transparent" class="sapUiTinyMarginTop" />
+							<Button text="Inspect" press=".onItemAction('action-1')" type="Transparent" />
 						</VBox>
 					</tablar:TablarItem>
 					<tablar:TablarItem key="status-1" column="4" row="1" columnSpan="1" rowSpan="1" state="warning">
-						<VBox class="sapUiTinyMargin">
+						<VBox>
 							<customData>
 								<core:CustomData key="rotation-aware"
 									value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
@@ -155,14 +155,14 @@
 						</VBox>
 					</tablar:TablarItem>
 					<tablar:TablarItem key="action-2" column="1" row="2" columnSpan="2" rowSpan="1" state="occupied">
-						<VBox class="sapUiTinyMargin">
+						<VBox>
 							<customData>
 								<core:CustomData key="rotation-aware"
 									value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
 									writeToDom="true" />
 							</customData>
 							<Title text="Zone B" level="H6" />
-							<Button text="Details" press=".onItemAction('action-2')" type="Transparent" class="sapUiTinyMarginTop" />
+							<Button text="Details" press=".onItemAction('action-2')" type="Transparent" />
 						</VBox>
 					</tablar:TablarItem>
 				</tablar:Tablar>

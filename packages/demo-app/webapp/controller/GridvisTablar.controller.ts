@@ -503,7 +503,7 @@ export default class GridvisTablar extends BaseController {
 			},
 			content: {
 				columns: 4,
-				rows: 3,
+				rows: 2,
 				items: [],
 			},
 		};
