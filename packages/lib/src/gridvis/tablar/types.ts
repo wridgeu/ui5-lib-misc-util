@@ -1,5 +1,3 @@
-export { default as Rotation } from "./Rotation";
-
 /**
  * Result of a drag-and-drop operation on the Tablar.
  */
