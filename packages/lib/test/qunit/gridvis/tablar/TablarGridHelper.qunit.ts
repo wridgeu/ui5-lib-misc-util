@@ -616,6 +616,15 @@ function isSwapFeasible(
 	gridCols: number,
 	gridRows: number,
 ): boolean {
+	// Dragged item must fit at the target position.
+	if (
+		target.column < 1 ||
+		target.row < 1 ||
+		target.column + dragged.columnSpan - 1 > gridCols ||
+		target.row + dragged.rowSpan - 1 > gridRows
+	) {
+		return false;
+	}
 	const filtered = allItems.filter((gi) => gi.key !== dragged.key && gi.key !== occupied.key);
 	filtered.push({
 		key: dragged.key,
@@ -665,17 +674,17 @@ QUnit.test("two 1x1 items swap freely", (assert: Assert) => {
 	);
 });
 
-QUnit.test("1x1 onto 1x2 in same column is blocked (the regression)", (assert: Assert) => {
+QUnit.test("1x1 onto 1x2 in same column — nearest-fit finds alternative", (assert: Assert) => {
 	// Item 3 at (4,1) 1x1, Item 7 at (4,2) 1x2 spanning rows 2-3.
-	// After swap: Item 7 at (4,1) with rowSpan 2 covers (4,1)+(4,2),
-	// Item 3 at (4,2) overlaps Item 7.
+	// Item 7 can't return to source (4,1) because it would overlap Item 3
+	// at (4,2). Nearest-fit places Item 7 at (3,1) instead (distance 1).
 	const items = [
 		{ key: "item3", column: 4, row: 1, columnSpan: 1, rowSpan: 1 },
 		{ key: "item7", column: 4, row: 2, columnSpan: 1, rowSpan: 2 },
 	];
-	assert.notOk(
+	assert.ok(
 		isSwapFeasible(items[0], { column: 4, row: 2 }, items[1], items, 4, 3),
-		"1x1 swapping with 1x2 below in same column is blocked",
+		"1x1 swapping with 1x2 feasible via nearest-fit at (3,1)",
 	);
 });
 
@@ -770,23 +779,23 @@ QUnit.test("1x1 swaps with 2x1 using nearest free space (Tetris fit)", (assert: 
 	);
 });
 
-QUnit.test("swap with third item blocking source position", (assert: Assert) => {
-	const items = [
-		{ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
-		{ key: "b", column: 2, row: 1, columnSpan: 1, rowSpan: 1 },
-		{ key: "blocker", column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
-	];
-	// a and blocker overlap (both at 1,1). After removing a and b,
-	// blocker remains at (1,1). Placing a at (2,1), then checking
-	// if b fits at (1,1) — blocker is there. Blocked.
-	// Actually blocker is at same position as a so filtered removes a but keeps blocker.
-	// Wait: filter removes a and b. blocker stays. a placed at (2,1).
-	// Check b at (1,1): blocker is at (1,1). Collision. Blocked.
-	assert.notOk(
-		isSwapFeasible(items[0], { column: 2, row: 1 }, items[1], items, 4, 3),
-		"Swap blocked when third item occupies source position",
-	);
-});
+QUnit.test(
+	"swap with third item blocking source — nearest-fit finds alternative",
+	(assert: Assert) => {
+		const items = [
+			{ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
+			{ key: "b", column: 2, row: 1, columnSpan: 1, rowSpan: 1 },
+			{ key: "blocker", column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
+		];
+		// After removing a and b: blocker at (1,1). a placed at (2,1).
+		// b can't fit at source (1,1) due to blocker, but nearest-fit
+		// places b at (3,1) (distance 2 from source).
+		assert.ok(
+			isSwapFeasible(items[0], { column: 2, row: 1 }, items[1], items, 4, 3),
+			"Swap feasible via nearest-fit when blocker occupies source",
+		);
+	},
+);
 
 // --- Swap feasibility - grid sizes ---
 
@@ -945,19 +954,17 @@ QUnit.test(
 	},
 );
 
-QUnit.test("grid with items blocking all positions for the displaced item", (assert: Assert) => {
-	// 3x2 grid. wide (3x1) at row 1, small at (1,2). Remaining free: (2,2) and (3,2).
-	// Drag small to (1,1) (part of wide). wide (3x1) needs 3 cols.
-	// After placing small at (1,1), row 2 has (2,2) and (3,2) free — only 2 contiguous cols.
-	// Row 1 has small at (1,1), plus cols 2,3 free — only 2 contiguous cols.
-	// wide (3x1) can't fit anywhere.
+QUnit.test("displaced 3x1 item fits in vacated row via nearest-fit", (assert: Assert) => {
+	// 3x2 grid. wide (3x1) at row 1, small at (1,2).
+	// Drag small to (1,1). After removing both and placing small at (1,1):
+	// row 2 is entirely free (small vacated it). wide (3x1) fits at (1,2).
 	const items = [
 		{ key: "small", column: 1, row: 2, columnSpan: 1, rowSpan: 1 },
 		{ key: "wide", column: 1, row: 1, columnSpan: 3, rowSpan: 1 },
 	];
-	assert.notOk(
+	assert.ok(
 		isSwapFeasible(items[0], { column: 1, row: 1 }, items[1], items, 3, 2),
-		"Swap blocked when no position can fit the displaced 3x1 item",
+		"Swap feasible — wide (3x1) fits at (1,2) after small vacates row 2",
 	);
 });
 

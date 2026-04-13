@@ -792,3 +792,126 @@ QUnit.test(
 		);
 	},
 );
+
+// ============================================================
+// Module: Tablar - regression: drag cancellation on dimension change
+// ============================================================
+
+interface TablarDragInternals {
+	_keyboardDragState:
+		| {
+				draggedItem: InstanceType<typeof TablarItem>;
+				indicatorCol: number;
+				indicatorRow: number;
+				indicatorState: "valid" | "swap" | "blocked";
+				tentativeRotation: number;
+		  }
+		| undefined;
+	_cancelKeyboardDrag(): void;
+}
+
+const dragInternals = (t: InstanceType<typeof Tablar>): TablarDragInternals =>
+	t as unknown as TablarDragInternals;
+
+let dragTablar: InstanceType<typeof Tablar> | undefined;
+const dragHooks = {
+	afterEach: () => {
+		if (dragTablar && !dragTablar.isDestroyed()) dragTablar.destroy();
+		dragTablar = undefined;
+	},
+};
+QUnit.module("Tablar - regression: drag cancellation on dimension change", dragHooks);
+
+const setupKeyboardDragState = async (): Promise<InstanceType<typeof Tablar>> => {
+	const t = createTablar({
+		columns: 4,
+		rows: 3,
+		dragDropEnabled: true,
+		items: [
+			createItem({ key: "a", column: 1, row: 1, title: "A" }),
+			createItem({ key: "b", column: 2, row: 1, title: "B" }),
+		],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	// Simulate an active keyboard drag by poking the internal state directly.
+	dragInternals(t)._keyboardDragState = {
+		draggedItem: t.getItems()[0],
+		indicatorCol: 1,
+		indicatorRow: 1,
+		indicatorState: "valid",
+		tentativeRotation: 0,
+	};
+	return t;
+};
+
+QUnit.test("setColumns cancels active keyboard drag", async (assert: Assert) => {
+	dragTablar = await setupKeyboardDragState();
+	assert.ok(dragInternals(dragTablar)._keyboardDragState, "Keyboard drag active before change");
+
+	dragTablar.setColumns(6);
+
+	assert.strictEqual(
+		dragInternals(dragTablar)._keyboardDragState,
+		undefined,
+		"Keyboard drag cancelled after setColumns",
+	);
+	assert.strictEqual(dragTablar.getColumns(), 6, "Property updated");
+});
+
+QUnit.test("setRows cancels active keyboard drag", async (assert: Assert) => {
+	dragTablar = await setupKeyboardDragState();
+	assert.ok(dragInternals(dragTablar)._keyboardDragState, "Keyboard drag active before change");
+
+	dragTablar.setRows(5);
+
+	assert.strictEqual(
+		dragInternals(dragTablar)._keyboardDragState,
+		undefined,
+		"Keyboard drag cancelled after setRows",
+	);
+	assert.strictEqual(dragTablar.getRows(), 5, "Property updated");
+});
+
+QUnit.test("setRotation cancels active keyboard drag", async (assert: Assert) => {
+	dragTablar = await setupKeyboardDragState();
+	assert.ok(dragInternals(dragTablar)._keyboardDragState, "Keyboard drag active before change");
+
+	dragTablar.setRotation(90);
+
+	assert.strictEqual(
+		dragInternals(dragTablar)._keyboardDragState,
+		undefined,
+		"Keyboard drag cancelled after setRotation",
+	);
+	assert.strictEqual(dragTablar.getRotation(), 90, "Property updated");
+});
+
+QUnit.test("setColumns is a no-op when no drag is active", async (assert: Assert) => {
+	dragTablar = createTablar({ columns: 4, rows: 3, dragDropEnabled: true });
+	dragTablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	dragTablar.setColumns(6);
+
+	assert.strictEqual(dragTablar.getColumns(), 6, "Property updated normally");
+	assert.strictEqual(
+		dragInternals(dragTablar)._keyboardDragState,
+		undefined,
+		"No drag state to cancel",
+	);
+});
+
+QUnit.test("setting same value does not cancel keyboard drag", async (assert: Assert) => {
+	dragTablar = await setupKeyboardDragState();
+	assert.ok(dragInternals(dragTablar)._keyboardDragState, "Keyboard drag active");
+
+	dragTablar.setColumns(4);
+
+	assert.ok(
+		dragInternals(dragTablar)._keyboardDragState,
+		"Keyboard drag still active after setting same columns value",
+	);
+	assert.strictEqual(dragTablar.getColumns(), 4, "Property unchanged");
+});

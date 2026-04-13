@@ -277,6 +277,30 @@ export default class Tablar extends Control {
 		InvisibleMessage.getInstance().announce(text, InvisibleMessageMode.Assertive);
 	}
 
+	setColumns(value: number): this {
+		if (value !== this.getColumns()) {
+			this._cancelKeyboardDrag();
+		}
+		this.setProperty("columns", value);
+		return this;
+	}
+
+	setRows(value: number): this {
+		if (value !== this.getRows()) {
+			this._cancelKeyboardDrag();
+		}
+		this.setProperty("rows", value);
+		return this;
+	}
+
+	setRotation(value: Rotation): this {
+		if (value !== this.getRotation()) {
+			this._cancelKeyboardDrag();
+		}
+		this.setProperty("rotation", value);
+		return this;
+	}
+
 	onBeforeRendering(): void {
 		// Only recreate DnD config when the enabled state changes
 		const shouldEnable = this.getDragDropEnabled();
@@ -301,9 +325,8 @@ export default class Tablar extends Control {
 
 	onAfterRendering(): void {
 		// Re-render replaces the DOM, so stale indicator refs must be dropped.
-		// Grid-dimension changes (columns/rows/rotation) trigger a re-render,
-		// so this cleanup path also implicitly cancels any in-flight drag
-		// indicator that was anchored to the previous DOM.
+		// Keyboard drag cancellation is handled explicitly by the setColumns/
+		// setRows/setRotation setters; this hook only clears DOM-coupled refs.
 		this._dropIndicator = undefined;
 		this._indicatorGrid = undefined;
 
@@ -999,6 +1022,17 @@ export default class Tablar extends Control {
 	): { column: number; row: number } | null {
 		const cols = this.getColumns();
 		const rows = this.getRows();
+
+		// Bail out if the dragged item itself does not fit at the target.
+		if (
+			targetCol < 1 ||
+			targetRow < 1 ||
+			targetCol + draggedColSpan - 1 > cols ||
+			targetRow + draggedRowSpan - 1 > rows
+		) {
+			return null;
+		}
+
 		const filtered = gridItems.filter((gi) => gi.key !== draggedKey && gi.key !== occItem.key);
 		filtered.push({
 			key: draggedKey,
