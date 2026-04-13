@@ -82,10 +82,17 @@
 }
 
 /*
- * Rotation-aware content -consumer-side CSS transform driven by
- * core:CustomData writeToDom. The library enforces containment via
- * contain:paint on cells, so transforms cannot overflow.
+ * Rotation-aware content. The element fills its cell via absolute
+ * positioning (cells have position:relative + contain:paint), then
+ * rotates within those fixed bounds.
  */
+[data-rotation-aware="90"],
+[data-rotation-aware="180"],
+[data-rotation-aware="270"] {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+}
 [data-rotation-aware="90"] {
 	transform: rotate(90deg);
 	transform-origin: center center;
