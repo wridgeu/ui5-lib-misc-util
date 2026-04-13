@@ -19,7 +19,6 @@ import {
 	findItemAtPhysicalCell,
 	mapPhysicalToLogical,
 } from "./TablarGridHelper";
-import Element from "sap/ui/core/Element";
 import type Rotation from "./Rotation";
 import type { TablarDragResult } from "./types";
 
@@ -403,9 +402,9 @@ export default class Tablar extends Control {
 				"focusin",
 				(e: FocusEvent) => {
 					const target = e.target as HTMLElement;
-					const el = Element.closestTo(target);
-					if (el instanceof TablarItem) {
-						const idx = this.getItems().indexOf(el);
+					const item = this.getItems().find((it) => it.getDomRef()?.contains(target));
+					if (item) {
+						const idx = this.getItems().indexOf(item);
 						if (idx >= 0) {
 							this._focusedItemIndex = idx;
 						}
@@ -1321,9 +1320,8 @@ export default class Tablar extends Control {
 	onsapenter(event: jQuery.Event): void {
 		const target = event.target as HTMLElement | undefined;
 		if (!target) return;
-		const el = Element.closestTo(target);
-		if (!el || !(el instanceof TablarItem)) return;
-		const item = el;
+		const item = this.getItems().find((it) => it.getDomRef()?.contains(target));
+		if (!item) return;
 
 		this.firePress({
 			column: item.getColumn(),
