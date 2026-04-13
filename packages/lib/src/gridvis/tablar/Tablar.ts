@@ -375,10 +375,10 @@ export default class Tablar extends Control {
 			);
 		});
 
-		this.fireEvent("press", {
+		this.firePress({
 			column: pos.column,
 			row: pos.row,
-			item: item ?? null,
+			item: item ?? undefined,
 			browserEvent: nativeEvent,
 		});
 	}
@@ -667,21 +667,17 @@ export default class Tablar extends Control {
 		}
 
 		// Fire dropRequested - consumer can preventDefault() to deny
-		const allowed = this.fireEvent(
-			"dropRequested",
-			{
-				dragged: draggedControl,
-				targetColumn: targetCol,
-				targetRow: targetRow,
-				occupyingItems: occupyingTablarItems,
-				action,
-				browserEvent,
-			},
-			true,
-		);
+		const allowed = this.fireDropRequested({
+			dragged: draggedControl,
+			targetColumn: targetCol,
+			targetRow: targetRow,
+			occupyingItems: occupyingTablarItems,
+			action,
+			browserEvent,
+		});
 
 		if (!allowed) {
-			this.fireEvent("drop", {
+			this.fireDrop({
 				dragged: draggedControl,
 				sourceColumn: sourceCol,
 				sourceRow: sourceRow,
@@ -710,7 +706,7 @@ export default class Tablar extends Control {
 			result = { success: false, reason: "Target position is occupied" };
 		}
 
-		this.fireEvent("drop", {
+		this.fireDrop({
 			dragged: draggedControl,
 			sourceColumn: sourceCol,
 			sourceRow: sourceRow,
@@ -1052,7 +1048,7 @@ export default class Tablar extends Control {
 		const item = this.getItems().find((it) => it.getKey() === key);
 		if (!item) return;
 
-		this.fireEvent("press", {
+		this.firePress({
 			column: item.getColumn(),
 			row: item.getRow(),
 			item,
@@ -1117,7 +1113,7 @@ export default class Tablar extends Control {
 
 		if (action === "blocked") {
 			this._cancelKeyboardDrag();
-			this.fireEvent("drop", {
+			this.fireDrop({
 				dragged,
 				sourceColumn: sourceCol,
 				sourceRow: sourceRow,
@@ -1128,23 +1124,19 @@ export default class Tablar extends Control {
 					success: false,
 					reason: "Target position is occupied",
 				} as TablarDragResult,
-				browserEvent: null,
+				browserEvent: undefined,
 			});
 			return;
 		}
 
-		const allowed = this.fireEvent(
-			"dropRequested",
-			{
-				dragged,
-				targetColumn: targetCol,
-				targetRow: targetRow,
-				occupyingItems: occupyingTablarItems,
-				action,
-				browserEvent: null,
-			},
-			true,
-		);
+		const allowed = this.fireDropRequested({
+			dragged,
+			targetColumn: targetCol,
+			targetRow: targetRow,
+			occupyingItems: occupyingTablarItems,
+			action,
+			browserEvent: undefined,
+		});
 
 		this._cancelKeyboardDrag();
 
@@ -1166,7 +1158,7 @@ export default class Tablar extends Control {
 			result = { success: true, reason: "Swapped with existing items" };
 		}
 
-		this.fireEvent("drop", {
+		this.fireDrop({
 			dragged,
 			sourceColumn: sourceCol,
 			sourceRow: sourceRow,
@@ -1174,7 +1166,7 @@ export default class Tablar extends Control {
 			targetRow: targetRow,
 			occupyingItems: occupyingTablarItems,
 			result,
-			browserEvent: null,
+			browserEvent: undefined,
 		});
 
 		if (result.success) {
@@ -1338,16 +1330,12 @@ export default class Tablar extends Control {
 		}
 
 		// Fire cancelable event
-		const allowed = this.fireEvent(
-			"rotateRequested",
-			{
-				item,
-				oldRotation,
-				newRotation,
-				browserEvent: event,
-			},
-			true,
-		);
+		const allowed = this.fireRotateRequested({
+			item,
+			oldRotation,
+			newRotation,
+			browserEvent: event,
+		});
 
 		if (!allowed) return;
 

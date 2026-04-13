@@ -129,7 +129,7 @@ export default class BinVis extends Control {
 		const key = segmentEl.getAttribute("data-binvis-key") ?? "";
 		const segment = this.getSegments().find((s) => s.getKey() === key);
 		if (segment) {
-			this.fireEvent("segmentPress", { segment, key });
+			this.fireSegmentPress({ segment, key });
 		}
 	}
 
@@ -150,7 +150,7 @@ export default class BinVis extends Control {
 		const key = segmentEl.getAttribute("data-binvis-key") ?? "";
 		const segment = this.getSegments().find((s) => s.getKey() === key);
 		if (segment) {
-			this.fireEvent("segmentPress", { segment, key });
+			this.fireSegmentPress({ segment, key });
 		}
 	}
 }
