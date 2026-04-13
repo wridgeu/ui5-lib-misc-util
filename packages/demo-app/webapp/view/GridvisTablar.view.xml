@@ -72,12 +72,10 @@
 						<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 							<CheckBox text="Grid" selected="{playground>/showGrid}" />
 						</VBox>
-						<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
-							<HBox alignItems="Center">
-								<CheckBox text="No-drop" selected="{playground>/noDropZonesEnabled}" />
-								<Button id="noDropInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onNoDropInfoPress" class="sapUiTinyMarginBegin" />
-							</HBox>
-						</VBox>
+						<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+							<CheckBox text="No-drop" selected="{playground>/noDropZonesEnabled}" />
+							<Button id="noDropInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onNoDropInfoPress" />
+						</HBox>
 						<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom"
 							visible="{= ${playground>/activePreset} === 'content'}">
 							<HBox alignItems="Center">
@@ -127,7 +125,7 @@
 					<tablar:TablarItem key="dash-1" column="1" row="1" columnSpan="2" rowSpan="1" state="success">
 						<VBox class="sapUiTinyMargin">
 							<customData>
-								<core:CustomData key="rotationAware"
+								<core:CustomData key="rotation-aware"
 									value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
 									writeToDom="true" />
 							</customData>
@@ -138,7 +136,7 @@
 					<tablar:TablarItem key="action-1" column="3" row="1" columnSpan="1" rowSpan="2" state="">
 						<VBox class="sapUiTinyMargin">
 							<customData>
-								<core:CustomData key="rotationAware"
+								<core:CustomData key="rotation-aware"
 									value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
 									writeToDom="true" />
 							</customData>
@@ -149,7 +147,7 @@
 					<tablar:TablarItem key="status-1" column="4" row="1" columnSpan="1" rowSpan="1" state="warning">
 						<VBox class="sapUiTinyMargin">
 							<customData>
-								<core:CustomData key="rotationAware"
+								<core:CustomData key="rotation-aware"
 									value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
 									writeToDom="true" />
 							</customData>
@@ -159,7 +157,7 @@
 					<tablar:TablarItem key="action-2" column="1" row="2" columnSpan="2" rowSpan="1" state="occupied">
 						<VBox class="sapUiTinyMargin">
 							<customData>
-								<core:CustomData key="rotationAware"
+								<core:CustomData key="rotation-aware"
 									value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
 									writeToDom="true" />
 							</customData>

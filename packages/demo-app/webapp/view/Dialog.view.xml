@@ -7,33 +7,40 @@
 				<Title text="DialogManager Demo" level="H3" />
 				<Text text="Opens a dialog loaded via Fragment.load() with a dedicated controller. Events (SAVE, CANCEL) are handled via the fluent .on() API. Toggle the cache mode to see how Destroy recreates the dialog each time while Reuse retains its state." class="sapUiSmallMarginBottom" />
 
-				<Panel headerText="Configuration" class="sapUiSmallMarginBottom">
-					<VBox class="sapUiSmallMargin">
-						<Label text="Data to pass" />
-						<Input value="{playground>/dataToPass}" class="sapUiSmallMarginBottom" />
-						<Label text="Cache mode" class="sapUiSmallMarginTop" />
-						<SegmentedButton selectedKey="{playground>/cacheMode}" class="sapUiSmallMarginBottom">
-							<items>
-								<SegmentedButtonItem key="destroy" text="Destroy" />
-								<SegmentedButtonItem key="reuse" text="Reuse" />
-							</items>
-						</SegmentedButton>
-						<Button text="Open Sample Dialog" press=".onOpenDialog" type="Emphasized" />
-					</VBox>
-				</Panel>
+				<HBox class="sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMarginEnd" width="50%">
+						<Panel headerText="Configuration" class="sapUiSmallMarginBottom">
+							<VBox class="sapUiSmallMargin">
+								<Label text="Data to pass" />
+								<Input value="{playground>/dataToPass}" class="sapUiSmallMarginBottom" />
+								<Label text="Cache mode" class="sapUiSmallMarginTop" />
+								<SegmentedButton selectedKey="{playground>/cacheMode}" class="sapUiSmallMarginBottom">
+									<items>
+										<SegmentedButtonItem key="destroy" text="Destroy" />
+										<SegmentedButtonItem key="reuse" text="Reuse" />
+									</items>
+								</SegmentedButton>
+								<Button text="Open Sample Dialog" press=".onOpenDialog" type="Emphasized" />
+							</VBox>
+						</Panel>
 
-				<Panel headerText="Stacked Dialogs" class="sapUiSmallMarginBottom">
-					<VBox class="sapUiSmallMargin">
-						<Text text="Opens two dialogs on top of each other. Press Escape to close them in LIFO order (inner first, then outer)." class="sapUiSmallMarginBottom" />
-						<Button text="Open Stacked Dialogs" press=".onOpenStackedDialogs" type="Emphasized" />
-					</VBox>
-				</Panel>
+						<Panel headerText="Stacked Dialogs" class="sapUiSmallMarginBottom">
+							<VBox class="sapUiSmallMargin">
+								<Text text="Opens two dialogs on top of each other. Press Escape to close them in LIFO order (inner first, then outer)." class="sapUiSmallMarginBottom" />
+								<Button text="Open Stacked Dialogs" press=".onOpenStackedDialogs" type="Emphasized" />
+							</VBox>
+						</Panel>
 
-				<VBox class="sapUiSmallMarginBottom">
-					<Label text="Last event received" />
-					<Text text="{playground>/lastEvent}" />
-				</VBox>
-				<core:Fragment fragmentName="demo.util.app.fragment.EventLog" type="XML" />
+						<VBox>
+							<Label text="Last event received" />
+							<Text text="{playground>/lastEvent}" />
+						</VBox>
+					</VBox>
+
+					<VBox width="50%">
+						<core:Fragment fragmentName="demo.util.app.fragment.EventLog" type="XML" />
+					</VBox>
+				</HBox>
 			</VBox>
 		</content>
 	</Page>
