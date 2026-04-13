@@ -505,12 +505,17 @@ export default class Tablar extends Control {
 			indicatorState,
 		);
 
+		const swapOccupant =
+			indicatorState === "swap" && collision.occupyingItems.length === 1
+				? collision.occupyingItems[0]
+				: undefined;
 		this._updateDropIndicator(
 			targetCol,
 			targetRow,
 			draggedSpans.columnSpan,
 			draggedSpans.rowSpan,
 			indicatorState,
+			swapOccupant,
 		);
 	}
 
@@ -528,6 +533,7 @@ export default class Tablar extends Control {
 		columnSpan: number,
 		rowSpan: number,
 		state: "valid" | "swap" | "blocked",
+		swapTarget?: GridItem,
 	): void {
 		const domRef = this.getDomRef();
 		if (!domRef) return;
@@ -563,11 +569,17 @@ export default class Tablar extends Control {
 
 		domRef.appendChild(this._indicatorGrid);
 
+		// For swap, show the occupied item's full area instead of the dragged item's
+		const displayCol = state === "swap" && swapTarget ? swapTarget.column : column;
+		const displayRow = state === "swap" && swapTarget ? swapTarget.row : row;
+		const displayColSpan = state === "swap" && swapTarget ? swapTarget.columnSpan : columnSpan;
+		const displayRowSpan = state === "swap" && swapTarget ? swapTarget.rowSpan : rowSpan;
+
 		const rotated = rotateCoordinates(
-			column,
-			row,
-			columnSpan,
-			rowSpan,
+			displayCol,
+			displayRow,
+			displayColSpan,
+			displayRowSpan,
 			this.getColumns(),
 			this.getRows(),
 			this.getRotation(),
@@ -1129,12 +1141,17 @@ export default class Tablar extends Control {
 		);
 		state.indicatorState = indicatorState;
 
+		const kbSwapOccupant =
+			indicatorState === "swap" && collision.occupyingItems.length === 1
+				? collision.occupyingItems[0]
+				: undefined;
 		this._updateDropIndicator(
 			logical.column,
 			logical.row,
 			draggedSpans.columnSpan,
 			draggedSpans.rowSpan,
 			indicatorState,
+			kbSwapOccupant,
 		);
 
 		if (indicatorState === "swap" && collision.occupyingItems.length > 0) {
@@ -1397,12 +1414,17 @@ export default class Tablar extends Control {
 		);
 		state.indicatorState = indicatorState;
 
+		const rotSwapOccupant =
+			indicatorState === "swap" && collision.occupyingItems.length === 1
+				? collision.occupyingItems[0]
+				: undefined;
 		this._updateDropIndicator(
 			state.indicatorCol,
 			state.indicatorRow,
 			newSpans.columnSpan,
 			newSpans.rowSpan,
 			indicatorState,
+			rotSwapOccupant,
 		);
 
 		this._announce(
