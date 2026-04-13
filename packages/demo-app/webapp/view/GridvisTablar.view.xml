@@ -179,7 +179,8 @@
 			</Popover>
 			<Popover id="rotAwareInfoPopover" title="Rotation-Aware Content" placement="Auto">
 				<VBox class="sapUiSmallMargin" width="20rem">
-					<Text text="Consumer-side CSS. The library rotates item positions and swaps spans, but content stays upright. Apply a CSS transform via core:CustomData with writeToDom, bound to the grid rotation value. The library does not rotate content." />
+					<Text text="Consumer-side CSS. The library rotates item positions and swaps spans, but content stays upright. Apply a CSS transform via core:CustomData with writeToDom, bound to the grid rotation value." />
+					<Text text="At 90/270 degrees, content renders sideways because CSS transform rotates visually without reflowing layout. Use square cells to avoid distortion. For proper vertical text, consider writing-mode instead of transform." class="sapUiTinyMarginTop" />
 				</VBox>
 			</Popover>
 		</dependents>
