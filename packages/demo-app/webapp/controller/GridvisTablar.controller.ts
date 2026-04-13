@@ -41,7 +41,10 @@ export default class GridvisTablar extends BaseController {
 			{ keys: "<span><kbd>R</kbd></span>", description: "Rotate item while dragging" },
 			{ keys: "<span><kbd>Enter</kbd></span>", description: "Confirm drop" },
 			{ keys: "<span><kbd>Escape</kbd></span>", description: "Cancel drag" },
-			{ keys: "<span><kbd>Home</kbd> / <kbd>End</kbd></span>", description: "Jump to first / last cell" },
+			{
+				keys: "<span><kbd>Home</kbd> / <kbd>End</kbd></span>",
+				description: "Jump to first / last cell",
+			},
 		]);
 		this.getView()!.setModel(shortcutsModel, "shortcuts");
 	}
