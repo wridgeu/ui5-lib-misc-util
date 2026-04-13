@@ -17,8 +17,8 @@ export default class GridvisBinVis extends BaseController {
 		const playgroundModel = new JSONModel({
 			columns: 2,
 			rows: 2,
-			startCorner: "topLeft",
-			fillOrder: "spiral",
+			startCorner: "TopLeft",
+			fillOrder: "Spiral",
 			eventLog: "",
 		});
 		this.getView()!.setModel(playgroundModel, "playground");

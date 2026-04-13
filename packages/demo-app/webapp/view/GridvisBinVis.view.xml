@@ -1,7 +1,8 @@
 <mvc:View controllerName="demo.util.app.controller.GridvisBinVis"
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core"
-	xmlns:binvis="ui5.misc.util.gridvis.binvis">
+	xmlns:binvis="ui5.misc.util.gridvis.binvis"
+	core:require="{ lib: 'ui5/misc/util/library' }">
 	<Page id="binVisPage" title="BinVis Demo" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
@@ -22,10 +23,10 @@
 								<Label text="Start Corner" labelFor="startCornerSelect" />
 								<Select id="startCornerSelect" selectedKey="{playground>/startCorner}">
 									<items>
-										<core:Item key="topLeft" text="Top Left" />
-										<core:Item key="topRight" text="Top Right" />
-										<core:Item key="bottomLeft" text="Bottom Left" />
-										<core:Item key="bottomRight" text="Bottom Right" />
+										<core:Item key="{:= lib.StartCorner.TopLeft}" text="Top Left" />
+										<core:Item key="{:= lib.StartCorner.TopRight}" text="Top Right" />
+										<core:Item key="{:= lib.StartCorner.BottomLeft}" text="Bottom Left" />
+										<core:Item key="{:= lib.StartCorner.BottomRight}" text="Bottom Right" />
 									</items>
 								</Select>
 							</VBox>
@@ -33,8 +34,8 @@
 								<Label text="Fill Order" labelFor="fillOrderSelect" />
 								<Select id="fillOrderSelect" selectedKey="{playground>/fillOrder}">
 									<items>
-										<core:Item key="spiral" text="Spiral" />
-										<core:Item key="row" text="Row" />
+										<core:Item key="{:= lib.FillOrder.Spiral}" text="Spiral" />
+										<core:Item key="{:= lib.FillOrder.Row}" text="Row" />
 									</items>
 								</Select>
 							</VBox>

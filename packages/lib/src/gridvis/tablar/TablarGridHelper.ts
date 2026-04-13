@@ -1,4 +1,5 @@
 import type { GridItem } from "./types";
+import type Rotation from "./Rotation";
 
 /**
  * Map pixel coordinates to a grid cell position, accounting for rotation.
@@ -17,7 +18,7 @@ import type { GridItem } from "./types";
  * @returns The 1-based logical column and row
  */
 export function calculatePosition(
-	rotation: number,
+	rotation: Rotation,
 	containerWidth: number,
 	containerHeight: number,
 	x: number,
@@ -59,7 +60,7 @@ export function mapPhysicalToLogical(
 	physicalRow: number,
 	maxColumns: number,
 	maxRows: number,
-	rotation: number,
+	rotation: Rotation,
 ): { column: number; row: number } {
 	switch (rotation) {
 		case 90:
@@ -96,7 +97,7 @@ export function rotateCoordinates(
 	rowSpan: number,
 	maxColumns: number,
 	maxRows: number,
-	rotation: number,
+	rotation: Rotation,
 ): { column: number; row: number; columnSpan: number; rowSpan: number } {
 	switch (rotation) {
 		case 90:
@@ -188,7 +189,7 @@ export function findItemAtPhysicalCell(
 	items: GridItem[],
 	maxColumns: number,
 	maxRows: number,
-	rotation: number,
+	rotation: Rotation,
 ): GridItem | undefined {
 	for (const item of items) {
 		const rotated = rotateCoordinates(

@@ -28,8 +28,8 @@ export default class TablarItem extends Element {
 			subtitle: { type: "string", defaultValue: "" },
 			/** State string used for CSS class suffixing (e.g. "occupied", "empty") */
 			state: { type: "string", defaultValue: "" },
-			/** Item rotation in degrees (0, 90, 180, 270). Swaps columnSpan/rowSpan at 90/270. */
-			rotation: { type: "int", defaultValue: 0 },
+			/** Item rotation in degrees (Rotation.None=0, Rotation.Quarter=90, Rotation.Half=180, Rotation.ThreeQuarter=270). Swaps columnSpan/rowSpan at 90/270. */
+			rotation: { type: "ui5.misc.util.gridvis.tablar.Rotation", defaultValue: 0 },
 		},
 		aggregations: {
 			content: { type: "sap.ui.core.Control", multiple: true },

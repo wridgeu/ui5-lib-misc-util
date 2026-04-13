@@ -1,5 +1,5 @@
 diff --git a/node_modules/@ui5/ts-interface-generator/dist/astGenerationHelper.js b/node_modules/@ui5/ts-interface-generator/dist/astGenerationHelper.js
-index 73ccfa0..71013ff 100644
+index 73ccfa0..7ea2cf6 100644
 --- a/node_modules/@ui5/ts-interface-generator/dist/astGenerationHelper.js
 +++ b/node_modules/@ui5/ts-interface-generator/dist/astGenerationHelper.js
 @@ -449,14 +449,25 @@ function createTSTypeNode(typeName, requiredImports, knownGlobals, currentClassN
@@ -60,19 +60,103 @@ index 73ccfa0..71013ff 100644
      if (!moduleInfo) {
          // FIXME  e.g. a local module within the app
          const match = typeName.match(/"([^"]+)"\.(.*)/);
+@@ -605,14 +631,7 @@ function generateEventParameterInterfaces(events, className, requiredImports, kn
+             for (const parameterName in event.parameters) {
+                 const parameter = event.parameters[parameterName];
+                 const property = factory.createPropertySignature(undefined, factory.createIdentifier(parameter.name), factory.createToken(typescript_1.default.SyntaxKind.QuestionToken), createTSTypeNode(parameter.type, requiredImports, knownGlobals, className));
+-                /*
+-                 TODO: comments for event parameters are not supported yet. From a certain nesting depth, Hjson.parse without comments is used, so they are lost.
+-                 Once they are available, this can be enabled:
+-                addJSDocCommentToNode(
+-                  property,
+-                  buildJSDocStringFromLines(createJSDocCenterPart(parameter, []))
+-                );
+-                */
++                addJSDocCommentToNode(property, (0, jsdocGenerator_1.buildJSDocStringFromLines)((0, jsdocGenerator_1.createJSDocCenterPart)(parameter, [])));
+                 properties.push(property);
+             }
+             const interfc = parseFloat(typescript_1.default.version) >= 4.8
+diff --git a/node_modules/@ui5/ts-interface-generator/dist/collectClassInfo.js b/node_modules/@ui5/ts-interface-generator/dist/collectClassInfo.js
+index 8424978..a023bb0 100644
+--- a/node_modules/@ui5/ts-interface-generator/dist/collectClassInfo.js
++++ b/node_modules/@ui5/ts-interface-generator/dist/collectClassInfo.js
+@@ -227,10 +227,10 @@ function collectClassInfo(metadata, className) {
+             each(settings.parameters, "type", (pName, pSettings) => {
+                 info.parameters[pName] = {
+                     name: pName,
+-                    doc: settings.doc,
+-                    since: settings.since,
+-                    deprecation: settings.deprecation,
+-                    experimental: settings.experimental,
++                    doc: pSettings.doc,
++                    since: pSettings.since,
++                    deprecation: pSettings.deprecation,
++                    experimental: pSettings.experimental,
+                     type: pSettings && pSettings.type ? pSettings.type : "",
+                 };
+             });
+diff --git a/node_modules/@ui5/ts-interface-generator/dist/interfaceGenerationHelper.js b/node_modules/@ui5/ts-interface-generator/dist/interfaceGenerationHelper.js
+index 2b60fd2..39083c7 100644
+--- a/node_modules/@ui5/ts-interface-generator/dist/interfaceGenerationHelper.js
++++ b/node_modules/@ui5/ts-interface-generator/dist/interfaceGenerationHelper.js
+@@ -501,6 +501,32 @@ function extractJSDoc(jsDocs) {
+         deprecation: handleTag(jsDocs, "deprecated"),
+     };
+ }
++// Hjson.parse strips comments at the nesting depth of event parameters.
++// This walks the AST to recover JSDoc, reusing the same extractJSDoc + Object.assign
++// pattern as getMemberFromPropertyAssignment uses for top-level members.
++function enrichEventParameterDocs(member, propertyAssignment) {
++    if (!member.parameters) {
++        return;
++    }
++    const initializer = propertyAssignment.initializer;
++    if (!typescript_1.default.isObjectLiteralExpression(initializer)) {
++        return;
++    }
++    const paramsProp = initializer.properties.find((p) => typescript_1.default.isPropertyAssignment(p) &&
++        p.name.getText().replace(/['"]/g, "") === "parameters");
++    if (!paramsProp ||
++        !typescript_1.default.isObjectLiteralExpression(paramsProp.initializer)) {
++        return;
++    }
++    paramsProp.initializer.properties
++        .filter((p) => typescript_1.default.isPropertyAssignment(p))
++        .forEach((paramProp) => {
++        const paramName = paramProp.name.getText().replace(/['"]/g, "");
++        if (member.parameters[paramName]) {
++            Object.assign(member.parameters[paramName], extractJSDoc(typescript_1.default.getJSDocCommentsAndTags(paramProp)));
++        }
++    });
++}
+ // for a single definition in the metadata (a single property, a single aggregation, ...), this method extracts all needed info into the returned APIMember instance
+ function getMemberFromPropertyAssignment(propertyAssignment, memberKind) {
+     // the name
+@@ -524,6 +550,10 @@ function getMemberFromPropertyAssignment(propertyAssignment, memberKind) {
+         // @ts-ignore this method already exists in 5.0.4, but was only made public two weeks ago, maybe for 5.1 (https://github.com/microsoft/TypeScript/commit/a1df8f774fd81c389a10d2e44a3568d7f0647c67)
+         typescript_1.default.getJSDocCommentsAndTags(propertyAssignment);
+         Object.assign(member, extractJSDoc(commentsAndTags));
++        // For events, also extract JSDoc from nested parameter property assignments
++        if (memberKind === "events") {
++            enrichEventParameterDocs(member, propertyAssignment);
++        }
+     }
+     return member;
+ }
 diff --git a/node_modules/@ui5/ts-interface-generator/dist/typeScriptEnvironment.js b/node_modules/@ui5/ts-interface-generator/dist/typeScriptEnvironment.js
-index d9c9a3f..30c18f2 100644
+index d9c9a3f..823288b 100644
 --- a/node_modules/@ui5/ts-interface-generator/dist/typeScriptEnvironment.js
 +++ b/node_modules/@ui5/ts-interface-generator/dist/typeScriptEnvironment.js
-@@ -160,6 +160,23 @@ function getAllKnownGlobals(typeChecker) {
+@@ -160,6 +160,24 @@ function getAllKnownGlobals(typeChecker) {
                  entry.exportName = exp.name;
              }
              allKnownGlobals[globalName] = entry;
 +            if (exp.exports && exp.exports.size > 0) {
-+                var indexNestedExports = function (parentSymbol, parentGlobalName, topLevelExportName) {
++                const topLevelGlobalName = globalName;
++                const indexNestedExports = function (parentSymbol, parentGlobalName, topLevelExportName) {
 +                    parentSymbol.exports.forEach((nested) => {
-+                        var nestedGlobalName = parentGlobalName + "." + nested.name;
-+                        var nestedPath = nestedGlobalName.slice(nestedGlobalName.indexOf(topLevelExportName) + topLevelExportName.length + 1);
++                        const nestedGlobalName = parentGlobalName + "." + nested.name;
++                        const nestedPath = nestedGlobalName.slice(topLevelGlobalName.length + 1);
 +                        allKnownGlobals[nestedGlobalName] = {
 +                            moduleName: moduleName,
 +                            exportName: topLevelExportName,

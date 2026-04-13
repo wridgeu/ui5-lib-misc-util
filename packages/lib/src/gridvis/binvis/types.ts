@@ -1,20 +1,6 @@
-/**
- * Minimal typed interface for UI5 pseudo events (ontap, onsapenter, etc.)
- * dispatched by the UI5 framework to control event handlers.
- */
-export interface UI5PseudoEvent {
-	readonly target: EventTarget | null;
-	readonly originalEvent?: MouseEvent | TouchEvent | PointerEvent | KeyboardEvent;
-	readonly clientX?: number;
-	readonly clientY?: number;
-	preventDefault(): void;
-}
-
-/** The corner where segment 0 is placed. */
-export type StartCorner = "topLeft" | "topRight" | "bottomLeft" | "bottomRight";
-
-/** How segments are placed after the first: "spiral" (clockwise perimeter walk) or "row" (row-by-row). */
-export type FillOrder = "spiral" | "row";
+import type StartCorner from "./StartCorner";
+import type FillOrder from "./FillOrder";
+export type { StartCorner, FillOrder };
 
 /**
  * Generate the mapping from DOM position to segment index for an NxM grid.
@@ -26,8 +12,8 @@ export type FillOrder = "spiral" | "row";
  * @param rows Number of rows
  * @param startCorner Which corner segment 0 occupies
  * @param fillOrder How subsequent segments are placed:
- *   - "spiral": clockwise perimeter walk, spiraling inward
- *   - "row": row-by-row from the start corner
+ *   - "Spiral": clockwise perimeter walk, spiraling inward
+ *   - "Row": row-by-row from the start corner
  * @returns Array where index = DOM position, value = segment index.
  *          Length = columns * rows.
  */
@@ -41,7 +27,7 @@ export function getSegmentDomOrder(
 	// Build the ordered list of grid positions as [col, row] pairs
 	// based on fillOrder, starting from startCorner
 	const positions: Array<[number, number]> =
-		fillOrder === "spiral"
+		fillOrder === "Spiral"
 			? generateSpiralOrder(columns, rows, startCorner)
 			: generateRowOrder(columns, rows, startCorner);
 
@@ -63,7 +49,7 @@ export function getSegmentDomOrder(
  * Starting from the given corner, walk along the perimeter clockwise,
  * then spiral inward.
  *
- * For "topLeft": right along top, down along right, left along bottom,
+ * For "TopLeft": right along top, down along right, left along bottom,
  * up along left, then repeat inward.
  */
 function generateSpiralOrder(
@@ -135,15 +121,15 @@ function transformPositions(
 	startCorner: StartCorner,
 ): Array<[number, number]> {
 	switch (startCorner) {
-		case "topLeft":
+		case "TopLeft":
 			return positions;
-		case "topRight":
+		case "TopRight":
 			// Mirror horizontally: col -> (columns - 1 - col)
 			return positions.map(([col, row]) => [columns - 1 - col, row]);
-		case "bottomLeft":
+		case "BottomLeft":
 			// Mirror vertically: row -> (rows - 1 - row)
 			return positions.map(([col, row]) => [col, rows - 1 - row]);
-		case "bottomRight":
+		case "BottomRight":
 			// Mirror both axes
 			return positions.map(([col, row]) => [columns - 1 - col, rows - 1 - row]);
 	}
@@ -152,10 +138,10 @@ function transformPositions(
 /**
  * Generate positions in row-by-row order from the start corner.
  *
- * - "topLeft": left-to-right, top-to-bottom (normal reading order)
- * - "topRight": right-to-left, top-to-bottom
- * - "bottomLeft": left-to-right, bottom-to-top
- * - "bottomRight": right-to-left, bottom-to-top
+ * - "TopLeft": left-to-right, top-to-bottom (normal reading order)
+ * - "TopRight": right-to-left, top-to-bottom
+ * - "BottomLeft": left-to-right, bottom-to-top
+ * - "BottomRight": right-to-left, bottom-to-top
  */
 function generateRowOrder(
 	columns: number,
@@ -164,9 +150,9 @@ function generateRowOrder(
 ): Array<[number, number]> {
 	const result: Array<[number, number]> = [];
 
-	const rowStart = startCorner.startsWith("top") ? 0 : rows - 1;
-	const rowEnd = startCorner.startsWith("top") ? rows : -1;
-	const rowStep = startCorner.startsWith("top") ? 1 : -1;
+	const rowStart = startCorner.startsWith("Top") ? 0 : rows - 1;
+	const rowEnd = startCorner.startsWith("Top") ? rows : -1;
+	const rowStep = startCorner.startsWith("Top") ? 1 : -1;
 
 	const colStart = startCorner.endsWith("Left") ? 0 : columns - 1;
 	const colEnd = startCorner.endsWith("Left") ? columns : -1;

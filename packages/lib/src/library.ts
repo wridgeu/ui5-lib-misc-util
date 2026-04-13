@@ -1,11 +1,16 @@
 import Lib from "sap/ui/core/Lib";
+import DataType from "sap/ui/base/DataType";
 
-const library = Lib.init({
+const thisLib = Lib.init({
 	apiVersion: 2,
 	name: "ui5.misc.util",
 	version: "${version}",
 	dependencies: ["sap.ui.core", "sap.m", "sap.ui.layout"],
-	types: [],
+	types: [
+		"ui5.misc.util.gridvis.binvis.StartCorner",
+		"ui5.misc.util.gridvis.binvis.FillOrder",
+		"ui5.misc.util.gridvis.tablar.Rotation",
+	],
 	interfaces: [],
 	controls: ["ui5.misc.util.gridvis.tablar.Tablar", "ui5.misc.util.gridvis.binvis.BinVis"],
 	elements: [
@@ -13,6 +18,32 @@ const library = Lib.init({
 		"ui5.misc.util.gridvis.binvis.BinVisSegment",
 	],
 	noLibraryCSS: false,
-});
+}) as Record<string, unknown>;
 
-export default library;
+const StartCorner = {
+	TopLeft: "TopLeft",
+	TopRight: "TopRight",
+	BottomLeft: "BottomLeft",
+	BottomRight: "BottomRight",
+};
+thisLib.StartCorner = StartCorner;
+DataType.registerEnum("ui5.misc.util.gridvis.binvis.StartCorner", StartCorner);
+
+const FillOrder = {
+	Spiral: "Spiral",
+	Row: "Row",
+};
+thisLib.FillOrder = FillOrder;
+DataType.registerEnum("ui5.misc.util.gridvis.binvis.FillOrder", FillOrder);
+
+DataType.createType(
+	"ui5.misc.util.gridvis.tablar.Rotation",
+	{
+		isValid(v: number): boolean {
+			return v === 0 || v === 90 || v === 180 || v === 270;
+		},
+	},
+	DataType.getType("int"),
+);
+
+export default thisLib;

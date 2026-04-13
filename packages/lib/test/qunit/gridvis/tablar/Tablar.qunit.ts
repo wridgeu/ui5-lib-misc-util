@@ -439,6 +439,40 @@ QUnit.test("exit() aborts pending listeners", async (assert: Assert) => {
 });
 
 // ============================================================
+// Module: Tablar - enum type validation
+// ============================================================
+QUnit.module("Tablar - enum type validation");
+
+QUnit.test("Rotation: valid values accepted", (assert: Assert) => {
+	const tablar = new Tablar();
+	for (const value of [0, 90, 180, 270]) {
+		tablar.setProperty("rotation", value);
+		assert.strictEqual(tablar.getRotation(), value, `accepts ${value}`);
+	}
+	tablar.destroy();
+});
+
+QUnit.test("Rotation: invalid value throws", (assert: Assert) => {
+	const tablar = new Tablar();
+	assert.throws(
+		() => {
+			tablar.setProperty("rotation", 45);
+		},
+		/rotation/,
+		"rejects invalid value with property name in error",
+	);
+	tablar.destroy();
+});
+
+QUnit.test("Rotation: null resets to default", (assert: Assert) => {
+	const tablar = new Tablar();
+	tablar.setProperty("rotation", 270);
+	tablar.setProperty("rotation", null);
+	assert.strictEqual(tablar.getRotation(), 0, "null resets to default");
+	tablar.destroy();
+});
+
+// ============================================================
 // Module: Tablar - regression: ItemNavigation delegate
 // ============================================================
 // Tablar delegates roving-tabindex management to a private

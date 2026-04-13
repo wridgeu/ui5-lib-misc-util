@@ -214,16 +214,16 @@ No CSS `transform: rotate()` is used. The grid itself is restructured.
 
 ### BinVis (extends `sap.ui.core.Control`)
 
-A container visualizing segments in a configurable NxM CSS Grid layout. The original design scoped BinVis to a fixed 2x2 flexbox; the shipped control generalizes this via `columns`, `rows`, and `fillOrder` properties with defaults of 2, 2, and `"spiral"` respectively.
+A container visualizing segments in a configurable NxM CSS Grid layout. The original design scoped BinVis to a fixed 2x2 flexbox; the shipped control generalizes this via `columns`, `rows`, and `fillOrder` properties with defaults of 2, 2, and `"Spiral"` respectively.
 
 #### Properties
 
-| Property      | Type     | Default     | Description                                                                                         |
-| ------------- | -------- | ----------- | --------------------------------------------------------------------------------------------------- |
-| `columns`     | `int`    | `2`         | Number of grid columns                                                                              |
-| `rows`        | `int`    | `2`         | Number of grid rows                                                                                 |
-| `startCorner` | `string` | `"topLeft"` | Which corner the first segment occupies: `"topLeft"`, `"topRight"`, `"bottomLeft"`, `"bottomRight"` |
-| `fillOrder`   | `string` | `"spiral"`  | Segment placement order: `"spiral"` or `"row"`                                                      |
+| Property      | Type                                       | Default     | Description                                                                                         |
+| ------------- | ------------------------------------------ | ----------- | --------------------------------------------------------------------------------------------------- |
+| `columns`     | `int`                                      | `2`         | Number of grid columns                                                                              |
+| `rows`        | `int`                                      | `2`         | Number of grid rows                                                                                 |
+| `startCorner` | `ui5.misc.util.gridvis.binvis.StartCorner` | `"TopLeft"` | Which corner the first segment occupies: `"TopLeft"`, `"TopRight"`, `"BottomLeft"`, `"BottomRight"` |
+| `fillOrder`   | `ui5.misc.util.gridvis.binvis.FillOrder`   | `"Spiral"`  | Segment placement order: `"Spiral"` or `"Row"`                                                      |
 
 #### Aggregations
 
@@ -280,14 +280,14 @@ The `startCorner` property determines which physical quadrant segment 1 occupies
 always flow clockwise from the start corner:
 
 ```
-startCorner: "topLeft"       startCorner: "topRight"
+startCorner: "TopLeft"       startCorner: "TopRight"
 ┌─────┬─────┐               ┌─────┬─────┐
 │  1  │  2  │               │  4  │  1  │
 ├─────┼─────┤               ├─────┼─────┤
 │  4  │  3  │               │  3  │  2  │
 └─────┴─────┘               └─────┴─────┘
 
-startCorner: "bottomRight"   startCorner: "bottomLeft"
+startCorner: "BottomRight"   startCorner: "BottomLeft"
 ┌─────┬─────┐               ┌─────┬─────┐
 │  3  │  4  │               │  2  │  3  │
 ├─────┼─────┤               ├─────┼─────┤
@@ -403,7 +403,7 @@ const library = Lib.init({
 
 ```xml
 <bin:BinVis
-  startCorner="topLeft"
+  startCorner="TopLeft"
   segmentPress=".onSegmentPress"
   segments="{/segments}">
   <bin:BinVisSegment
@@ -417,7 +417,7 @@ const library = Lib.init({
 ### BinVis with custom content
 
 ```xml
-<bin:BinVis startCorner="topRight">
+<bin:BinVis startCorner="TopRight">
   <bin:BinVisSegment key="seg1" state="active">
     <bin:content>
       <m:VBox>

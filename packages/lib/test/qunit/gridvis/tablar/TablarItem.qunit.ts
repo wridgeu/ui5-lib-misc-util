@@ -324,3 +324,34 @@ QUnit.test("toGridItem() uses effective spans for all rotations", (assert: Asser
 		item.destroy();
 	}
 });
+
+QUnit.module("TablarItem - enum type validation");
+
+QUnit.test("Rotation: valid values accepted", (assert: Assert) => {
+	const item = new TablarItem();
+	for (const value of [0, 90, 180, 270]) {
+		item.setProperty("rotation", value);
+		assert.strictEqual(item.getRotation(), value, `accepts ${value}`);
+	}
+	item.destroy();
+});
+
+QUnit.test("Rotation: invalid value throws", (assert: Assert) => {
+	const item = new TablarItem();
+	assert.throws(
+		() => {
+			item.setProperty("rotation", 45);
+		},
+		/rotation/,
+		"rejects invalid value with property name in error",
+	);
+	item.destroy();
+});
+
+QUnit.test("Rotation: null resets to default", (assert: Assert) => {
+	const item = new TablarItem();
+	item.setProperty("rotation", 270);
+	item.setProperty("rotation", null);
+	assert.strictEqual(item.getRotation(), 0, "null resets to default");
+	item.destroy();
+});

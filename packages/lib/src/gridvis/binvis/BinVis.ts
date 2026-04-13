@@ -2,7 +2,6 @@ import Control from "sap/ui/core/Control";
 import ItemNavigation from "sap/ui/core/delegate/ItemNavigation";
 import BinVisRenderer from "./BinVisRenderer";
 import BinVisSegment from "./BinVisSegment";
-import type { FillOrder, StartCorner, UI5PseudoEvent } from "./types";
 
 /**
  * A container control visualizing segments in a configurable NxM CSS Grid layout.
@@ -16,7 +15,7 @@ import type { FillOrder, StartCorner, UI5PseudoEvent } from "./types";
  *
  * @example <caption>XML view usage</caption>
  * <pre>
- * &lt;binvis:BinVis columns="2" rows="2" startCorner="topLeft" fillOrder="spiral"&gt;
+ * &lt;binvis:BinVis columns="2" rows="2" startCorner="TopLeft" fillOrder="Spiral"&gt;
  *   &lt;binvis:BinVisSegment key="S1" title="Segment 1" state="full" /&gt;
  *   &lt;binvis:BinVisSegment key="S2" title="Segment 2" state="empty" /&gt;
  * &lt;/binvis:BinVis&gt;
@@ -26,14 +25,17 @@ export default class BinVis extends Control {
 	static readonly metadata = {
 		library: "ui5.misc.util",
 		properties: {
-			/** Which corner the first segment occupies ("topLeft", "topRight", "bottomLeft", "bottomRight") */
-			startCorner: { type: "string", defaultValue: "topLeft" },
+			/** Which corner the first segment occupies ("TopLeft", "TopRight", "BottomLeft", "BottomRight") */
+			startCorner: {
+				type: "ui5.misc.util.gridvis.binvis.StartCorner",
+				defaultValue: "TopLeft",
+			},
 			/** Number of columns in the grid */
 			columns: { type: "int", defaultValue: 2 },
 			/** Number of rows in the grid */
 			rows: { type: "int", defaultValue: 2 },
-			/** Fill order for segment placement ("spiral" or "row") */
-			fillOrder: { type: "string", defaultValue: "spiral" },
+			/** Fill order for segment placement ("Spiral" or "Row") */
+			fillOrder: { type: "ui5.misc.util.gridvis.binvis.FillOrder", defaultValue: "Spiral" },
 		},
 		associations: {
 			ariaLabelledBy: {
@@ -52,7 +54,9 @@ export default class BinVis extends Control {
 		events: {
 			segmentPress: {
 				parameters: {
+					/** The pressed BinVisSegment */
 					segment: { type: "ui5.misc.util.gridvis.binvis.BinVisSegment" },
+					/** Key of the pressed segment */
 					key: { type: "string" },
 				},
 			},
@@ -106,23 +110,17 @@ export default class BinVis extends Control {
 		this._itemNavigation.setPageSize(this.getColumns());
 	}
 
-	getStartCorner(): StartCorner {
-		return this.getProperty("startCorner") as StartCorner;
-	}
 	getColumns(): number {
 		return this.getProperty("columns");
 	}
 	getRows(): number {
 		return this.getProperty("rows");
 	}
-	getFillOrder(): FillOrder {
-		return this.getProperty("fillOrder") as FillOrder;
-	}
 	getSegments(): BinVisSegment[] {
 		return (this.getAggregation("segments") as BinVisSegment[]) ?? [];
 	}
 
-	ontap(event: UI5PseudoEvent): void {
+	ontap(event: jQuery.Event): void {
 		// Find the clicked segment by traversing up from the event target
 		const target = event.target as HTMLElement;
 		const segmentEl = target.closest?.("[data-binvis-key]") as HTMLElement | null;
@@ -135,16 +133,16 @@ export default class BinVis extends Control {
 		}
 	}
 
-	onsapenter(event: UI5PseudoEvent): void {
+	onsapenter(event: jQuery.Event): void {
 		this._activateFocusedSegment(event);
 	}
 
-	onsapspace(event: UI5PseudoEvent): void {
+	onsapspace(event: jQuery.Event): void {
 		event.preventDefault();
 		this._activateFocusedSegment(event);
 	}
 
-	private _activateFocusedSegment(event: UI5PseudoEvent): void {
+	private _activateFocusedSegment(event: jQuery.Event): void {
 		const target = event.target as HTMLElement | null;
 		if (!target) return;
 		const segmentEl = target.closest?.("[data-binvis-key]") as HTMLElement | null;

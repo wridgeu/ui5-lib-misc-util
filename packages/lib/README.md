@@ -540,13 +540,13 @@ Custom cell content via aggregation:
 
 ### gridvis/binvis
 
-CSS Grid-based control visualizing a container divided into segments in a configurable NxM layout. Segment ordering is determined by the `startCorner` property (which corner segment 0 occupies) and the `fillOrder` property (`"spiral"` for clockwise perimeter walk spiraling inward, or `"row"` for row-by-row fill).
+CSS Grid-based control visualizing a container divided into segments in a configurable NxM layout. Segment ordering is determined by the `startCorner` property (which corner segment 0 occupies) and the `fillOrder` property (`"Spiral"` for clockwise perimeter walk spiraling inward, or `"Row"` for row-by-row fill).
 
 2x2 example (default dimensions):
 
 ```xml
 <binvis:BinVis
-  startCorner="topLeft"
+  startCorner="TopLeft"
   segmentPress=".onSegmentPress"
   segments="{/segments}">
   <binvis:BinVisSegment
@@ -562,8 +562,8 @@ CSS Grid-based control visualizing a container divided into segments in a config
 ```xml
 <binvis:BinVis
   columns="3" rows="3"
-  startCorner="topLeft"
-  fillOrder="row"
+  startCorner="TopLeft"
+  fillOrder="Row"
   segmentPress=".onSegmentPress"
   segments="{/segments}">
   <binvis:BinVisSegment
@@ -604,7 +604,7 @@ metadata:
 type: module
 ```
 
-See [Custom UI5 Type Module](https://sap.github.io/ui5-tooling/v4/pages/Configuration/#type-module) for details.
+See [UI5 Tooling Configuration](https://ui5.github.io/cli/v4/pages/Configuration/) for details.
 
 ### 2. TypeScript consumption
 

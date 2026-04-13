@@ -6,7 +6,8 @@ import type {
 	Tablar$DropRequestedEvent,
 	Tablar$DropEvent,
 	Tablar$RotateRequestedEvent,
-} from "ui5/misc/util/gridvis/tablar/types";
+} from "ui5/misc/util/gridvis/tablar/Tablar";
+import type { TablarDragResult } from "ui5/misc/util/gridvis/tablar/types";
 import BaseController from "./BaseController";
 
 /**
@@ -53,7 +54,7 @@ export default class GridvisTablar extends BaseController {
 	}
 
 	public onCellDrop(event: Tablar$DropEvent): void {
-		const result = event.getParameter("result");
+		const result = event.getParameter("result") as TablarDragResult | undefined;
 		const srcCol = event.getParameter("sourceColumn");
 		const srcRow = event.getParameter("sourceRow");
 		const col = event.getParameter("targetColumn");

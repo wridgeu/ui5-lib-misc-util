@@ -19,7 +19,8 @@ import {
 	findItemAtPhysicalCell,
 	mapPhysicalToLogical,
 } from "./TablarGridHelper";
-import type { TablarDragResult, GridItem, UI5PseudoEvent } from "./types";
+import type Rotation from "./Rotation";
+import type { TablarDragResult, GridItem } from "./types";
 
 /**
  * `ItemNavigation` subclass that keeps the inherited `onfocusin` roving
@@ -71,8 +72,8 @@ export default class Tablar extends Control {
 			cellHeight: { type: "sap.ui.layout.cssgrid.CSSGridTrack", defaultValue: "5rem" },
 			/** Gap between grid cells (CSS size) */
 			gap: { type: "sap.ui.core.CSSSize", defaultValue: "0.25rem" },
-			/** Rotation in degrees (0, 90, 180, or 270) */
-			rotation: { type: "int", defaultValue: 0 },
+			/** Rotation in degrees (Rotation.None=0, Rotation.Quarter=90, Rotation.Half=180, Rotation.ThreeQuarter=270) */
+			rotation: { type: "ui5.misc.util.gridvis.tablar.Rotation", defaultValue: 0 },
 			/** Whether drag-and-drop is enabled */
 			dragDropEnabled: { type: "boolean", defaultValue: false },
 			/** Whether dropping on occupied cells triggers a position swap */
@@ -114,11 +115,7 @@ export default class Tablar extends Control {
 					browserEvent: { type: "object" },
 				},
 			},
-			/**
-			 * Fired before a drop action is executed. Call preventDefault() to deny
-			 * the drop. Consumers can use this for validation, confirmation dialogs,
-			 * or business rule enforcement.
-			 */
+			/** Fired before a drop action is executed. Call preventDefault() to deny the drop. */
 			dropRequested: {
 				allowPreventDefault: true,
 				parameters: {
@@ -168,9 +165,9 @@ export default class Tablar extends Control {
 					/** The item being rotated */
 					item: { type: "ui5.misc.util.gridvis.tablar.TablarItem" },
 					/** Rotation before the change */
-					oldRotation: { type: "int" },
+					oldRotation: { type: "ui5.misc.util.gridvis.tablar.Rotation" },
 					/** Requested new rotation */
-					newRotation: { type: "int" },
+					newRotation: { type: "ui5.misc.util.gridvis.tablar.Rotation" },
 					/** The native browser event */
 					browserEvent: { type: "object" },
 				},
@@ -193,7 +190,7 @@ export default class Tablar extends Control {
 				indicatorCol: number;
 				indicatorRow: number;
 				indicatorState: "valid" | "swap" | "blocked";
-				tentativeRotation: number;
+				tentativeRotation: Rotation;
 		  }
 		| undefined;
 	init(): void {
@@ -245,7 +242,7 @@ export default class Tablar extends Control {
 	 */
 	private _getSpansForRotation(
 		item: TablarItem,
-		rotation: number,
+		rotation: Rotation,
 	): { columnSpan: number; rowSpan: number } {
 		if (rotation === 90 || rotation === 270) {
 			return { columnSpan: item.getRowSpan(), rowSpan: item.getColumnSpan() };
@@ -343,7 +340,7 @@ export default class Tablar extends Control {
 	}
 
 	/** Handle tap/click - map pixel position to grid cell. */
-	ontap(event: UI5PseudoEvent): void {
+	ontap(event: jQuery.Event): void {
 		const domRef = this.getDomRef();
 		if (!domRef) return;
 
@@ -854,7 +851,7 @@ export default class Tablar extends Control {
 		}
 	}
 
-	onsapspace(event: UI5PseudoEvent): void {
+	onsapspace(event: jQuery.Event): void {
 		event.preventDefault();
 
 		if (!this.getDragDropEnabled()) {
@@ -901,7 +898,7 @@ export default class Tablar extends Control {
 		);
 	}
 
-	onsapright(event: UI5PseudoEvent): void {
+	onsapright(event: jQuery.Event): void {
 		event.preventDefault();
 		if (this._keyboardDragState) {
 			this._moveKeyboardIndicator(1, 0);
@@ -910,7 +907,7 @@ export default class Tablar extends Control {
 		}
 	}
 
-	onsapleft(event: UI5PseudoEvent): void {
+	onsapleft(event: jQuery.Event): void {
 		event.preventDefault();
 		if (this._keyboardDragState) {
 			this._moveKeyboardIndicator(-1, 0);
@@ -919,7 +916,7 @@ export default class Tablar extends Control {
 		}
 	}
 
-	onsapdown(event: UI5PseudoEvent): void {
+	onsapdown(event: jQuery.Event): void {
 		event.preventDefault();
 		if (this._keyboardDragState) {
 			this._moveKeyboardIndicator(0, 1);
@@ -928,7 +925,7 @@ export default class Tablar extends Control {
 		}
 	}
 
-	onsapup(event: UI5PseudoEvent): void {
+	onsapup(event: jQuery.Event): void {
 		event.preventDefault();
 		if (this._keyboardDragState) {
 			this._moveKeyboardIndicator(0, -1);
@@ -1036,18 +1033,18 @@ export default class Tablar extends Control {
 		}
 	}
 
-	onsaphome(event: UI5PseudoEvent): void {
+	onsaphome(event: jQuery.Event): void {
 		event.preventDefault();
 		if (this.getItems().length > 0) this._focusItem(0);
 	}
 
-	onsapend(event: UI5PseudoEvent): void {
+	onsapend(event: jQuery.Event): void {
 		event.preventDefault();
 		const items = this.getItems();
 		if (items.length > 0) this._focusItem(items.length - 1);
 	}
 
-	onsapenter(event: UI5PseudoEvent): void {
+	onsapenter(event: jQuery.Event): void {
 		const target = event.target as HTMLElement | undefined;
 		const key = target?.getAttribute("data-tablar-key");
 		if (!key) return;
@@ -1211,7 +1208,7 @@ export default class Tablar extends Control {
 		const state = this._keyboardDragState;
 		if (!state) return;
 
-		const newRotation = (state.tentativeRotation + 90) % 360;
+		const newRotation = ((state.tentativeRotation + 90) % 360) as Rotation;
 		const newSpans = this._getSpansForRotation(state.draggedItem, newRotation);
 
 		// Check if the rotated footprint fits at current indicator position
@@ -1317,21 +1314,18 @@ export default class Tablar extends Control {
 		if (!item) return;
 
 		const oldRotation = item.getRotation();
-		const newRotation = (oldRotation + 90) % 360;
+		const newRotation = ((oldRotation + 90) % 360) as Rotation;
 
 		// Calculate what the spans would be at the new rotation
-		const newColSpan =
-			newRotation === 90 || newRotation === 270 ? item.getRowSpan() : item.getColumnSpan();
-		const newRowSpan =
-			newRotation === 90 || newRotation === 270 ? item.getColumnSpan() : item.getRowSpan();
+		const newSpans = this._getSpansForRotation(item, newRotation);
 
 		// Check if the rotated footprint fits at the current position
 		const gridItems = items.map((it) => it.toGridItem());
 		const collision = checkCollision(
 			item.getColumn(),
 			item.getRow(),
-			newColSpan,
-			newRowSpan,
+			newSpans.columnSpan,
+			newSpans.rowSpan,
 			this.getColumns(),
 			this.getRows(),
 			gridItems,
