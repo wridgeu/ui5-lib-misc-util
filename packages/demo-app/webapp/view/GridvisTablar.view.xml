@@ -96,6 +96,7 @@
 						state="{tablar>state}" />
 				</tablar:Tablar>
 
+				<core:Fragment fragmentName="demo.util.app.fragment.KeyboardShortcuts" type="XML" />
 				<core:Fragment fragmentName="demo.util.app.fragment.EventLog" type="XML" />
 			</VBox>
 		</content>

@@ -27,6 +27,26 @@ export default class GridvisBinVis extends BaseController {
 			segments: this.generateSegments(2, 2),
 		});
 		this.getView()!.setModel(binvisModel, "binvis");
+
+		const shortcutsModel = new JSONModel([
+			{
+				keys: "<span><kbd>Arrow</kbd> keys</span>",
+				description: "Navigate between segments",
+			},
+			{
+				keys: "<span><kbd>Enter</kbd> / <kbd>Space</kbd></span>",
+				description: "Press focused segment",
+			},
+			{
+				keys: "<span><kbd>Home</kbd> / <kbd>End</kbd></span>",
+				description: "Jump to first / last segment",
+			},
+			{
+				keys: "<span><kbd>Page Up</kbd> / <kbd>Page Down</kbd></span>",
+				description: "Jump by row",
+			},
+		]);
+		this.getView()!.setModel(shortcutsModel, "shortcuts");
 	}
 
 	private generateSegments(columns: number, rows: number): BinVisSegmentData[] {
