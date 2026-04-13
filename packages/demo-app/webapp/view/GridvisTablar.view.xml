@@ -83,7 +83,7 @@
 								<Button id="rotAwareInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onRotAwareInfoPress" class="sapUiTinyMarginBegin" />
 							</HBox>
 						</VBox>
-						<Button text="Reset" press=".onResetLayout" type="Transparent" class="sapUiTinyMarginEnd" />
+						<Button text="Reset" press=".onResetLayout" type="Default" icon="sap-icon://reset" class="sapUiTinyMarginEnd" />
 					</HBox>
 				</Panel>
 

@@ -81,6 +81,11 @@
 	text-align: center;
 }
 
+[data-rotation-aware="90"],
+[data-rotation-aware="180"],
+[data-rotation-aware="270"] {
+	overflow: hidden;
+}
 [data-rotation-aware="90"] {
 	transform: rotate(90deg);
 	transform-origin: center center;
