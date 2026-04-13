@@ -76,15 +76,17 @@ QUnit.test("items aggregation", (assert: Assert) => {
 	tablar.destroy();
 });
 
-QUnit.test("items as GridItems for helper functions", (assert: Assert) => {
+QUnit.test("items expose grid coordinates via getters", (assert: Assert) => {
 	const tablar = createTablar({ columns: 4, rows: 3 });
 	tablar.addItem(createItem({ key: "a", column: 1, row: 1, columnSpan: 2, rowSpan: 1 }));
 	tablar.addItem(createItem({ key: "b", column: 3, row: 2 }));
 
-	const gridItems = tablar.getItems().map((i) => i.toGridItem());
-	assert.strictEqual(gridItems.length, 2);
-	assert.strictEqual(gridItems[0].column, 1);
-	assert.strictEqual(gridItems[1].column, 3);
+	const items = tablar.getItems();
+	assert.strictEqual(items.length, 2);
+	assert.strictEqual(items[0].getColumn(), 1);
+	assert.strictEqual(items[0].getColumnSpan(), 2);
+	assert.strictEqual(items[1].getColumn(), 3);
+	assert.strictEqual(items[1].getRow(), 2);
 	tablar.destroy();
 });
 

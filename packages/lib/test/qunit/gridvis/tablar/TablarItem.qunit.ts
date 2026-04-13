@@ -44,7 +44,7 @@ QUnit.test("default property values", (assert: Assert) => {
 	item.destroy();
 });
 
-QUnit.test("toGridItem returns plain object", (assert: Assert) => {
+QUnit.test("getters return configured values", (assert: Assert) => {
 	const item = createItem({
 		key: "test",
 		column: 2,
@@ -52,12 +52,11 @@ QUnit.test("toGridItem returns plain object", (assert: Assert) => {
 		columnSpan: 2,
 		rowSpan: 1,
 	});
-	const gridItem = item.toGridItem();
-	assert.strictEqual(gridItem.key, "test");
-	assert.strictEqual(gridItem.column, 2);
-	assert.strictEqual(gridItem.row, 3);
-	assert.strictEqual(gridItem.columnSpan, 2);
-	assert.strictEqual(gridItem.rowSpan, 1);
+	assert.strictEqual(item.getKey(), "test");
+	assert.strictEqual(item.getColumn(), 2);
+	assert.strictEqual(item.getRow(), 3);
+	assert.strictEqual(item.getColumnSpan(), 2);
+	assert.strictEqual(item.getRowSpan(), 1);
 	item.destroy();
 });
 
@@ -147,22 +146,21 @@ QUnit.test("default subtitle is empty string", (assert: Assert) => {
 });
 
 // ============================================================
-// Module: TablarItem - toGridItem with various configurations
+// Module: TablarItem - getters with various configurations
 // ============================================================
-QUnit.module("TablarItem - toGridItem with various configurations");
+QUnit.module("TablarItem - getters with various configurations");
 
-QUnit.test("toGridItem with default values", (assert: Assert) => {
+QUnit.test("default values via getters", (assert: Assert) => {
 	const item = new TablarItem();
-	const gi = item.toGridItem();
-	assert.strictEqual(gi.key, "", "Default key");
-	assert.strictEqual(gi.column, 1, "Default column");
-	assert.strictEqual(gi.row, 1, "Default row");
-	assert.strictEqual(gi.columnSpan, 1, "Default columnSpan");
-	assert.strictEqual(gi.rowSpan, 1, "Default rowSpan");
+	assert.strictEqual(item.getKey(), "", "Default key");
+	assert.strictEqual(item.getColumn(), 1, "Default column");
+	assert.strictEqual(item.getRow(), 1, "Default row");
+	assert.strictEqual(item.getColumnSpan(), 1, "Default columnSpan");
+	assert.strictEqual(item.getRowSpan(), 1, "Default rowSpan");
 	item.destroy();
 });
 
-QUnit.test("toGridItem with multi-span item", (assert: Assert) => {
+QUnit.test("multi-span item via getters", (assert: Assert) => {
 	const item = createItem({
 		key: "wide",
 		column: 1,
@@ -170,29 +168,18 @@ QUnit.test("toGridItem with multi-span item", (assert: Assert) => {
 		columnSpan: 4,
 		rowSpan: 2,
 	});
-	const gi = item.toGridItem();
-	assert.strictEqual(gi.key, "wide");
-	assert.strictEqual(gi.columnSpan, 4);
-	assert.strictEqual(gi.rowSpan, 2);
+	assert.strictEqual(item.getKey(), "wide");
+	assert.strictEqual(item.getColumnSpan(), 4);
+	assert.strictEqual(item.getRowSpan(), 2);
 	item.destroy();
 });
 
-QUnit.test("toGridItem after property update reflects new values", (assert: Assert) => {
+QUnit.test("getters reflect property updates", (assert: Assert) => {
 	const item = createItem({ key: "a", column: 1, row: 1 });
 	item.setProperty("column", 3);
 	item.setProperty("row", 2);
-	const gi = item.toGridItem();
-	assert.strictEqual(gi.column, 3, "Updated column");
-	assert.strictEqual(gi.row, 2, "Updated row");
-	item.destroy();
-});
-
-QUnit.test("toGridItem returns a new object each call", (assert: Assert) => {
-	const item = createItem({ key: "test", column: 1, row: 1 });
-	const gi1 = item.toGridItem();
-	const gi2 = item.toGridItem();
-	assert.notStrictEqual(gi1, gi2, "Different object references");
-	assert.deepEqual(gi1, gi2, "Same values");
+	assert.strictEqual(item.getColumn(), 3, "Updated column");
+	assert.strictEqual(item.getRow(), 2, "Updated row");
 	item.destroy();
 });
 
@@ -291,7 +278,7 @@ QUnit.test("default rotation is 0 and preserves spans", (assert: Assert) => {
 	item.destroy();
 });
 
-QUnit.test("toGridItem() uses effective spans for all rotations", (assert: Assert) => {
+QUnit.test("getEffectiveSpans() returns correct spans for all rotations", (assert: Assert) => {
 	const cases: Array<{
 		rotation: number;
 		expectedColumnSpan: number;
@@ -311,16 +298,16 @@ QUnit.test("toGridItem() uses effective spans for all rotations", (assert: Asser
 			rowSpan: 2,
 			rotation: c.rotation,
 		});
-		const gi = item.toGridItem();
+		const spans = item.getEffectiveSpans();
 		assert.strictEqual(
-			gi.columnSpan,
+			spans.columnSpan,
 			c.expectedColumnSpan,
 			`rotation ${c.rotation}: columnSpan`,
 		);
-		assert.strictEqual(gi.rowSpan, c.expectedRowSpan, `rotation ${c.rotation}: rowSpan`);
-		// column/row are preserved by toGridItem (not rotated)
-		assert.strictEqual(gi.column, 1, `rotation ${c.rotation}: column`);
-		assert.strictEqual(gi.row, 1, `rotation ${c.rotation}: row`);
+		assert.strictEqual(spans.rowSpan, c.expectedRowSpan, `rotation ${c.rotation}: rowSpan`);
+		// column/row are not affected by getEffectiveSpans
+		assert.strictEqual(item.getColumn(), 1, `rotation ${c.rotation}: column`);
+		assert.strictEqual(item.getRow(), 1, `rotation ${c.rotation}: row`);
 		item.destroy();
 	}
 });
