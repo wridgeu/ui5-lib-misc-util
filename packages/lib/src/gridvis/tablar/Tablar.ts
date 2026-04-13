@@ -482,21 +482,17 @@ export default class Tablar extends Control {
 		if (collision.fits) {
 			indicatorState = "valid";
 		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
-			const sourceCol = draggedControl.getColumn();
-			const sourceRow = draggedControl.getRow();
-			const occItem = collision.occupyingItems[0];
-			const filtered = gridItems.filter(
-				(gi) => gi.key !== draggedControl.getKey() && gi.key !== occItem.key,
+			const swapFeasible = this._isSwapFeasible(
+				draggedControl.getKey(),
+				draggedSpans.columnSpan,
+				draggedSpans.rowSpan,
+				targetCol,
+				targetRow,
+				collision.occupyingItems[0],
+				draggedControl.getColumn(),
+				draggedControl.getRow(),
+				gridItems,
 			);
-			const swapFeasible = checkCollision(
-				sourceCol,
-				sourceRow,
-				occItem.columnSpan,
-				occItem.rowSpan,
-				this.getColumns(),
-				this.getRows(),
-				filtered,
-			).fits;
 			indicatorState = swapFeasible ? "swap" : "blocked";
 		} else {
 			indicatorState = "blocked";
@@ -673,19 +669,20 @@ export default class Tablar extends Control {
 			// multi-item swaps would place all occupying items at the same
 			// source cell, causing overlaps.
 			if (collision.occupyingItems.length === 1) {
-				const occItem = collision.occupyingItems[0];
-				const filteredCheck = checkCollision(
+				const draggedSpans = draggedControl.getEffectiveSpans();
+				action = this._isSwapFeasible(
+					draggedControl.getKey(),
+					draggedSpans.columnSpan,
+					draggedSpans.rowSpan,
+					targetCol,
+					targetRow,
+					collision.occupyingItems[0],
 					sourceCol,
 					sourceRow,
-					occItem.columnSpan,
-					occItem.rowSpan,
-					this.getColumns(),
-					this.getRows(),
-					gridItems.filter(
-						(gi) => gi.key !== draggedControl.getKey() && gi.key !== occItem.key,
-					),
-				);
-				action = filteredCheck.fits ? "swap" : "blocked";
+					gridItems,
+				)
+					? "swap"
+					: "blocked";
 			} else {
 				action = "blocked";
 			}
@@ -970,6 +967,43 @@ export default class Tablar extends Control {
 	}
 
 	/**
+	 * Checks whether swapping a dragged item with an occupying item is
+	 * feasible. Removes both from the grid, places the dragged item at the
+	 * target position, then checks if the occupying item fits at the source.
+	 */
+	private _isSwapFeasible(
+		draggedKey: string,
+		draggedColSpan: number,
+		draggedRowSpan: number,
+		targetCol: number,
+		targetRow: number,
+		occItem: GridItem,
+		sourceCol: number,
+		sourceRow: number,
+		gridItems: GridItem[],
+	): boolean {
+		const filtered = gridItems.filter((gi) => gi.key !== draggedKey && gi.key !== occItem.key);
+		// Place dragged at target so the collision check for the occupying
+		// item at the source position accounts for the dragged item's span.
+		filtered.push({
+			key: draggedKey,
+			column: targetCol,
+			row: targetRow,
+			columnSpan: draggedColSpan,
+			rowSpan: draggedRowSpan,
+		});
+		return checkCollision(
+			sourceCol,
+			sourceRow,
+			occItem.columnSpan,
+			occItem.rowSpan,
+			this.getColumns(),
+			this.getRows(),
+			filtered,
+		).fits;
+	}
+
+	/**
 	 * Applies the consumer's dropFilter to an already-computed indicator state.
 	 * If the filter returns false, overrides the state to "blocked".
 	 */
@@ -1039,21 +1073,17 @@ export default class Tablar extends Control {
 		if (collision.fits) {
 			indicatorState = "valid";
 		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
-			const sourceCol = dragged.getColumn();
-			const sourceRow = dragged.getRow();
-			const occItem = collision.occupyingItems[0];
-			const filtered = gridItems.filter(
-				(gi) => gi.key !== dragged.getKey() && gi.key !== occItem.key,
+			const swapFeasible = this._isSwapFeasible(
+				dragged.getKey(),
+				draggedSpans.columnSpan,
+				draggedSpans.rowSpan,
+				logical.column,
+				logical.row,
+				collision.occupyingItems[0],
+				dragged.getColumn(),
+				dragged.getRow(),
+				gridItems,
 			);
-			const swapFeasible = checkCollision(
-				sourceCol,
-				sourceRow,
-				occItem.columnSpan,
-				occItem.rowSpan,
-				this.getColumns(),
-				this.getRows(),
-				filtered,
-			).fits;
 			indicatorState = swapFeasible ? "swap" : "blocked";
 		} else {
 			indicatorState = "blocked";
@@ -1158,20 +1188,19 @@ export default class Tablar extends Control {
 		if (collision.fits) {
 			action = "move";
 		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
-			const occItem = collision.occupyingItems[0];
-			const filtered = gridItems.filter(
-				(gi) => gi.key !== dragged.getKey() && gi.key !== occItem.key,
-			);
-			const swapFeasible = checkCollision(
+			action = this._isSwapFeasible(
+				dragged.getKey(),
+				draggedSpans.columnSpan,
+				draggedSpans.rowSpan,
+				targetCol,
+				targetRow,
+				collision.occupyingItems[0],
 				sourceCol,
 				sourceRow,
-				occItem.columnSpan,
-				occItem.rowSpan,
-				this.getColumns(),
-				this.getRows(),
-				filtered,
-			).fits;
-			action = swapFeasible ? "swap" : "blocked";
+				gridItems,
+			)
+				? "swap"
+				: "blocked";
 		} else {
 			action = "blocked";
 		}
@@ -1306,21 +1335,17 @@ export default class Tablar extends Control {
 		if (collision.fits) {
 			indicatorState = "valid";
 		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
-			const sourceCol = state.draggedItem.getColumn();
-			const sourceRow = state.draggedItem.getRow();
-			const occItem = collision.occupyingItems[0];
-			const filtered = gridItems.filter(
-				(gi) => gi.key !== state.draggedItem.getKey() && gi.key !== occItem.key,
+			const swapFeasible = this._isSwapFeasible(
+				state.draggedItem.getKey(),
+				newSpans.columnSpan,
+				newSpans.rowSpan,
+				state.indicatorCol,
+				state.indicatorRow,
+				collision.occupyingItems[0],
+				state.draggedItem.getColumn(),
+				state.draggedItem.getRow(),
+				gridItems,
 			);
-			const swapFeasible = checkCollision(
-				sourceCol,
-				sourceRow,
-				occItem.columnSpan,
-				occItem.rowSpan,
-				this.getColumns(),
-				this.getRows(),
-				filtered,
-			).fits;
 			indicatorState = swapFeasible ? "swap" : "blocked";
 		} else {
 			indicatorState = "blocked";
