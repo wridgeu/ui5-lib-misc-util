@@ -169,6 +169,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			if (this._controller) {
 				this._controller.setOwnerComponent(this._ownerComponent);
 				this._controller.setFragmentId(this._dialogId);
+				this._controller.setRootControl(this._dialog);
 				this._controller.onInit();
 				await this._controller.onData(this._data);
 				this._controller.onBeforeRendering();
@@ -326,6 +327,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		}
 
 		if (this._cacheMode === "destroy") {
+			this._controller?.setRootControl(undefined);
 			this._controller = undefined;
 		}
 
@@ -519,6 +521,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			if (!this._exitCalled) {
 				this._controller.onExit();
 			}
+			this._controller.setRootControl(undefined);
 			this._controller = undefined;
 		}
 		this._deferredEventHandlers = [];

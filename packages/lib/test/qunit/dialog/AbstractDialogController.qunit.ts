@@ -58,6 +58,23 @@ QUnit.test("setFragmentId stores fragment ID", (assert: Assert) => {
 	assert.strictEqual(internals(ctrl).fragmentId, "myFragment", "Fragment ID stored");
 });
 
+QUnit.test("setRootControl and getRootControl", (assert: Assert) => {
+	const ConcreteController = AbstractDialogController.extend("test.ConcreteDialogController4", {
+		onData() {},
+	}) as unknown as new () => InstanceType<typeof AbstractDialogController>;
+
+	const ctrl = new ConcreteController();
+
+	assert.strictEqual(ctrl.getRootControl(), undefined, "undefined before setRootControl");
+
+	const mockControl = { getId: () => "rootCtrl" } as unknown as Control;
+	ctrl.setRootControl(mockControl);
+	assert.strictEqual(ctrl.getRootControl(), mockControl, "returns the root control after set");
+
+	ctrl.setRootControl(undefined);
+	assert.strictEqual(ctrl.getRootControl(), undefined, "undefined after clearing");
+});
+
 QUnit.test("fireDialogEvent delegates to control.fireEvent", (assert: Assert) => {
 	const ConcreteController = AbstractDialogController.extend("test.ConcreteDialogController3", {
 		onData() {},

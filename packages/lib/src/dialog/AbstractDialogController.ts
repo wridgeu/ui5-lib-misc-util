@@ -27,6 +27,7 @@ import type ResourceModel from "sap/ui/model/resource/ResourceModel";
 export default abstract class AbstractDialogController extends Controller {
 	protected ownerComponent!: Component;
 	protected fragmentId!: string;
+	private _rootControl: Control | undefined;
 
 	public onInit(): void {}
 	public onBeforeRendering(): void {}
@@ -66,6 +67,33 @@ export default abstract class AbstractDialogController extends Controller {
 	 */
 	public setFragmentId(id: string): void {
 		this.fragmentId = id;
+	}
+
+	/**
+	 * Stores the root control of the loaded fragment.
+	 *
+	 * Called by {@link DialogProvider} after `Fragment.load()` resolves. Not
+	 * intended for direct use by subclasses.
+	 *
+	 * @param control - The fragment's root control, or `undefined` to clear
+	 */
+	public setRootControl(control: Control | undefined): void {
+		this._rootControl = control;
+	}
+
+	/**
+	 * Returns the root control of the loaded fragment.
+	 *
+	 * The return type is generic so callers can specify the expected control
+	 * type (e.g. `Dialog`, `Popover`) without an explicit cast. Returns
+	 * `undefined` before the fragment has been loaded (i.e. before
+	 * `DialogProvider.open()` completes) and after the provider has been
+	 * destroyed.
+	 *
+	 * @returns The root control or `undefined`
+	 */
+	public getRootControl<T extends Control = Control>(): T | undefined {
+		return this._rootControl as T | undefined;
 	}
 
 	/**

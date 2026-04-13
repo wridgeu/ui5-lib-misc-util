@@ -12,7 +12,6 @@ export default class StackedDialogInnerController extends AbstractDialogControll
 	}
 
 	public onClose(): void {
-		const dialog = this.fragmentById<Dialog>("stackedInner");
-		dialog?.close();
+		this.getRootControl<Dialog>()?.close();
 	}
 }
