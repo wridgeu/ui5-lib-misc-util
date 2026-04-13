@@ -915,3 +915,20 @@ QUnit.test("setting same value does not cancel keyboard drag", async (assert: As
 	);
 	assert.strictEqual(dragTablar.getColumns(), 4, "Property unchanged");
 });
+
+QUnit.test(
+	"setProperty alone does not cancel keyboard drag (proves setter is the mechanism)",
+	async (assert: Assert) => {
+		dragTablar = await setupKeyboardDragState();
+		assert.ok(dragInternals(dragTablar)._keyboardDragState, "Keyboard drag active");
+
+		// Bypass the custom setter — call setProperty directly.
+		dragTablar.setProperty("columns", 6);
+
+		assert.ok(
+			dragInternals(dragTablar)._keyboardDragState,
+			"Keyboard drag survives setProperty (no custom setter cancellation)",
+		);
+		assert.strictEqual(dragTablar.getColumns(), 6, "Property still updated");
+	},
+);
