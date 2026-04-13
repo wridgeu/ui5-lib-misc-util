@@ -403,9 +403,9 @@ export default class Tablar extends Control {
 				"focusin",
 				(e: FocusEvent) => {
 					const target = e.target as HTMLElement;
-					const item = Element.closestTo(target) as TablarItem | undefined;
-					if (item) {
-						const idx = this.getItems().indexOf(item);
+					const el = Element.closestTo(target);
+					if (el instanceof TablarItem) {
+						const idx = this.getItems().indexOf(el);
 						if (idx >= 0) {
 							this._focusedItemIndex = idx;
 						}
@@ -1320,8 +1320,10 @@ export default class Tablar extends Control {
 
 	onsapenter(event: jQuery.Event): void {
 		const target = event.target as HTMLElement | undefined;
-		const item = Element.closestTo(target!) as TablarItem | undefined;
-		if (!item) return;
+		if (!target) return;
+		const el = Element.closestTo(target);
+		if (!el || !(el instanceof TablarItem)) return;
+		const item = el;
 
 		this.firePress({
 			column: item.getColumn(),
