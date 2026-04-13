@@ -40,11 +40,16 @@
 								</Select>
 							</VBox>
 						</HBox>
-						<Button text="Generate Grid" press=".onGenerateGrid" type="Emphasized" />
+						<HBox alignItems="Center" class="sapUiTinyMarginTop">
+							<CheckBox text="Custom content" selected="{playground>/showCustomContent}" class="sapUiSmallMarginEnd" />
+							<Button text="Generate Grid" press=".onGenerateGrid" type="Emphasized"
+								visible="{= !${playground>/showCustomContent}}" />
+						</HBox>
 					</VBox>
 				</Panel>
 
 				<binvis:BinVis id="demoBinVis"
+					visible="{= !${playground>/showCustomContent}}"
 					startCorner="{playground>/startCorner}"
 					columns="{playground>/columns}"
 					rows="{playground>/rows}"
@@ -56,6 +61,39 @@
 						title="{binvis>title}"
 						subtitle="{binvis>subtitle}"
 						state="{binvis>state}" />
+				</binvis:BinVis>
+
+				<binvis:BinVis id="demoBinVisCustom"
+					visible="{playground>/showCustomContent}"
+					startCorner="{playground>/startCorner}"
+					columns="{playground>/columns}"
+					rows="{playground>/rows}"
+					fillOrder="{playground>/fillOrder}"
+					segmentPress=".onSegmentPress">
+					<binvis:BinVisSegment key="bay-a01" state="active">
+						<VBox class="sapUiTinyMargin">
+							<Title text="Bay A-01" level="H6" />
+							<ProgressIndicator percentValue="75" displayValue="75%" state="Success" class="sapUiTinyMarginTop" />
+						</VBox>
+					</binvis:BinVisSegment>
+					<binvis:BinVisSegment key="bay-a02" state="">
+						<VBox class="sapUiTinyMargin">
+							<Title text="Bay A-02" level="H6" />
+							<ProgressIndicator percentValue="30" displayValue="30%" state="Warning" class="sapUiTinyMarginTop" />
+						</VBox>
+					</binvis:BinVisSegment>
+					<binvis:BinVisSegment key="bay-b01" state="">
+						<VBox class="sapUiTinyMargin">
+							<Title text="Bay B-01" level="H6" />
+							<Button text="Inspect" press=".onSegmentAction('bay-b01')" type="Transparent" class="sapUiTinyMarginTop" />
+						</VBox>
+					</binvis:BinVisSegment>
+					<binvis:BinVisSegment key="bay-b02" state="inactive">
+						<VBox class="sapUiTinyMargin">
+							<Title text="Bay B-02" level="H6" />
+							<Button text="Activate" press=".onSegmentAction('bay-b02')" type="Transparent" class="sapUiTinyMarginTop" />
+						</VBox>
+					</binvis:BinVisSegment>
 				</binvis:BinVis>
 
 				<core:Fragment fragmentName="demo.util.app.fragment.KeyboardShortcuts" type="XML" />

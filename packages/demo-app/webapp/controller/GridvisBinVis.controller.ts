@@ -1,3 +1,4 @@
+import MessageToast from "sap/m/MessageToast";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import type { BinVis$SegmentPressEvent } from "ui5/misc/util/gridvis/binvis/BinVis";
 import BaseController from "./BaseController";
@@ -19,6 +20,7 @@ export default class GridvisBinVis extends BaseController {
 			rows: 2,
 			startCorner: "TopLeft",
 			fillOrder: "Spiral",
+			showCustomContent: false,
 			eventLog: "",
 		});
 		this.getView()!.setModel(playgroundModel, "playground");
@@ -74,6 +76,11 @@ export default class GridvisBinVis extends BaseController {
 		binvisModel.setProperty("/segments", this.generateSegments(columns, rows));
 
 		this.logEvent(`Generated ${columns}x${rows} grid (${columns * rows} segments)`);
+	}
+
+	public onSegmentAction(segmentKey: string): void {
+		MessageToast.show(`Action triggered from segment ${segmentKey}`);
+		this.logEvent(`Segment action: ${segmentKey}`);
 	}
 
 	public onSegmentPress(event: BinVis$SegmentPressEvent): void {

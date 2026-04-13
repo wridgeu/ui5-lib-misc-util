@@ -71,6 +71,12 @@
 						<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 							<CheckBox text="Grid" selected="{playground>/showGrid}" />
 						</VBox>
+						<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+							<HBox alignItems="Center">
+								<CheckBox text="No-drop" selected="{playground>/noDropZonesEnabled}" />
+								<Button id="noDropInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onNoDropInfoPress" class="sapUiTinyMarginBegin" />
+							</HBox>
+						</VBox>
 						<Button text="Reset" press=".onResetLayout" type="Transparent" class="sapUiTinyMarginEnd" />
 					</HBox>
 				</Panel>
@@ -100,5 +106,12 @@
 				<core:Fragment fragmentName="demo.util.app.fragment.EventLog" type="XML" />
 			</VBox>
 		</content>
+		<dependents>
+			<Popover id="noDropInfoPopover" title="No-Drop Zones" placement="Auto">
+				<VBox class="sapUiSmallMargin" width="20rem">
+					<Text text="This is consumer-side logic. The library fires dropRequested for every attempted drop. The application checks the target position, calls preventDefault() to block restricted cells, and applies its own CSS to mark them visually. The library itself has no concept of no-drop zones." />
+				</VBox>
+			</Popover>
+		</dependents>
 	</Page>
 </mvc:View>

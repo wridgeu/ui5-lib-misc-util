@@ -1,4 +1,5 @@
 import type { Select$ChangeEvent } from "sap/m/Select";
+import type Popover from "sap/m/Popover";
 import type Control from "sap/ui/core/Control";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import type {
@@ -14,6 +15,13 @@ import BaseController from "./BaseController";
  * @namespace demo.util.app.controller
  */
 export default class GridvisTablar extends BaseController {
+	private static readonly NO_DROP_CELLS = new Set(["3,3", "4,3"]);
+
+	private isNoDropCell(col: number | undefined, row: number | undefined): boolean {
+		if (col === undefined || row === undefined) return false;
+		return GridvisTablar.NO_DROP_CELLS.has(`${col},${row}`);
+	}
+
 	public onInit(): void {
 		const tablarModel = new JSONModel();
 		tablarModel.loadData(sap.ui.require.toUrl("demo/util/app/model/tablarData.json"));
@@ -30,6 +38,7 @@ export default class GridvisTablar extends BaseController {
 			dropSwapEnabled: true,
 			dragDropAutoUpdate: true,
 			showGrid: false,
+			noDropZonesEnabled: false,
 			cornerStyle: "rounded",
 			eventLog: "",
 		});
@@ -61,9 +70,23 @@ export default class GridvisTablar extends BaseController {
 		const action = event.getParameter("action");
 		const col = event.getParameter("targetColumn");
 		const row = event.getParameter("targetRow");
+
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		const noDropEnabled = playgroundModel.getProperty("/noDropZonesEnabled") as boolean;
+
+		if (noDropEnabled && this.isNoDropCell(col, row)) {
+			event.preventDefault();
+			this.logEvent(`Drop BLOCKED at (${col}, ${row}) — no-drop zone`);
+			return;
+		}
+
 		this.logEvent(`DropRequested: action=${action} at (${col}, ${row})`);
-		// Example: deny drops on column 1
-		// if (col === 1) { event.preventDefault(); }
+	}
+
+	public onNoDropInfoPress(): void {
+		const popover = this.byId("noDropInfoPopover") as Popover;
+		const button = this.byId("noDropInfoBtn") as Control;
+		popover.openBy(button);
 	}
 
 	public onCellDrop(event: Tablar$DropEvent): void {
@@ -483,6 +506,7 @@ export default class GridvisTablar extends BaseController {
 		playgroundModel.setProperty("/dropSwapEnabled", true);
 		playgroundModel.setProperty("/dragDropAutoUpdate", true);
 		playgroundModel.setProperty("/cornerStyle", "rounded");
+		playgroundModel.setProperty("/noDropZonesEnabled", false);
 
 		const tablar = this.byId("demoTablar") as Control;
 		tablar?.removeStyleClass("demoTablarSharpCorners");

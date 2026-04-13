@@ -35,3 +35,16 @@
 	--ui5MiscUtilTablar-borderRadius: 0;
 	--ui5MiscUtilTablarCell-borderRadius: 0;
 }
+
+/* No-drop zone styling — consumer-side visual marker for restricted cells. */
+.ui5MiscUtilTablarCell--noDropZone {
+	background: repeating-linear-gradient(
+		45deg,
+		transparent,
+		transparent 4px,
+		var(--sapErrorBackground) 4px,
+		var(--sapErrorBackground) 8px
+	);
+	border-color: var(--sapErrorBorderColor);
+	opacity: 0.7;
+}
