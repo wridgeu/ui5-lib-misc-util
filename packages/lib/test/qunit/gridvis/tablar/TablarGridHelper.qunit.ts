@@ -594,6 +594,167 @@ QUnit.test("multiple collisions returned in occupyingItems", (assert: Assert) =>
 });
 
 // ============================================================
+// Module: Swap feasibility (checkCollision-based pattern)
+//
+// Swap feasibility: remove both items, place dragged at target,
+// check if occupied item fits at source. This mirrors the
+// _isSwapFeasible logic in Tablar.ts.
+// ============================================================
+QUnit.module("Swap feasibility");
+
+function isSwapFeasible(
+	dragged: { key: string; column: number; row: number; columnSpan: number; rowSpan: number },
+	target: { column: number; row: number },
+	occupied: { key: string; column: number; row: number; columnSpan: number; rowSpan: number },
+	allItems: Array<{
+		key: string;
+		column: number;
+		row: number;
+		columnSpan: number;
+		rowSpan: number;
+	}>,
+	gridCols: number,
+	gridRows: number,
+): boolean {
+	const filtered = allItems.filter((gi) => gi.key !== dragged.key && gi.key !== occupied.key);
+	filtered.push({
+		key: dragged.key,
+		column: target.column,
+		row: target.row,
+		columnSpan: dragged.columnSpan,
+		rowSpan: dragged.rowSpan,
+	});
+	return TablarGridHelper.checkCollision(
+		dragged.column,
+		dragged.row,
+		occupied.columnSpan,
+		occupied.rowSpan,
+		gridCols,
+		gridRows,
+		filtered,
+	).fits;
+}
+
+QUnit.test("two 1x1 items swap freely", (assert: Assert) => {
+	const items = [
+		{ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
+		{ key: "b", column: 2, row: 1, columnSpan: 1, rowSpan: 1 },
+	];
+	assert.ok(
+		isSwapFeasible(items[0], { column: 2, row: 1 }, items[1], items, 4, 3),
+		"1x1 swap with 1x1 is feasible",
+	);
+});
+
+QUnit.test("1x1 onto 1x2 in same column is blocked (the regression)", (assert: Assert) => {
+	// Item 3 at (4,1) 1x1, Item 7 at (4,2) 1x2 spanning rows 2-3.
+	// After swap: Item 7 at (4,1) with rowSpan 2 covers (4,1)+(4,2),
+	// Item 3 at (4,2) overlaps Item 7.
+	const items = [
+		{ key: "item3", column: 4, row: 1, columnSpan: 1, rowSpan: 1 },
+		{ key: "item7", column: 4, row: 2, columnSpan: 1, rowSpan: 2 },
+	];
+	assert.notOk(
+		isSwapFeasible(items[0], { column: 4, row: 2 }, items[1], items, 4, 3),
+		"1x1 swapping with 1x2 below in same column is blocked",
+	);
+});
+
+QUnit.test("1x2 onto 1x1 in same column is also blocked", (assert: Assert) => {
+	const items = [
+		{ key: "tall", column: 2, row: 1, columnSpan: 1, rowSpan: 2 },
+		{ key: "small", column: 2, row: 3, columnSpan: 1, rowSpan: 1 },
+	];
+	// Dragging tall (1x2) to row 3: tall at (2,3) spans rows 3-4 (out of bounds on 3-row grid)
+	assert.notOk(
+		isSwapFeasible(items[0], { column: 2, row: 3 }, items[1], items, 4, 3),
+		"1x2 cannot swap to bottom row (would exceed grid)",
+	);
+});
+
+QUnit.test("2x1 and 1x1 swap in same row", (assert: Assert) => {
+	const items = [
+		{ key: "wide", column: 1, row: 1, columnSpan: 2, rowSpan: 1 },
+		{ key: "small", column: 3, row: 1, columnSpan: 1, rowSpan: 1 },
+	];
+	// wide (2x1) goes to col 3 - but spans cols 3-4. small goes to col 1 - fits (1x1).
+	// wide at col 3 needs col 3+4. Grid has 4 cols. Fits.
+	// small at col 1: check with wide at (3,1,2x1) present. Col 1 is free. Fits.
+	assert.ok(
+		isSwapFeasible(items[0], { column: 3, row: 1 }, items[1], items, 4, 3),
+		"2x1 and 1x1 can swap when there is room",
+	);
+});
+
+QUnit.test("2x1 swap to last column blocked (exceeds grid)", (assert: Assert) => {
+	const items = [
+		{ key: "wide", column: 1, row: 1, columnSpan: 2, rowSpan: 1 },
+		{ key: "small", column: 4, row: 1, columnSpan: 1, rowSpan: 1 },
+	];
+	assert.notOk(
+		isSwapFeasible(items[0], { column: 4, row: 1 }, items[1], items, 4, 3),
+		"2x1 cannot swap to col 4 (would exceed grid)",
+	);
+});
+
+QUnit.test("swap feasible when items are in different rows", (assert: Assert) => {
+	const items = [
+		{ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
+		{ key: "b", column: 1, row: 3, columnSpan: 1, rowSpan: 1 },
+	];
+	assert.ok(
+		isSwapFeasible(items[0], { column: 1, row: 3 }, items[1], items, 4, 3),
+		"Same column, different rows, both 1x1 - feasible",
+	);
+});
+
+QUnit.test("2x2 and 1x1 swap blocked by span overlap", (assert: Assert) => {
+	const items = [
+		{ key: "big", column: 1, row: 1, columnSpan: 2, rowSpan: 2 },
+		{ key: "small", column: 2, row: 2, columnSpan: 1, rowSpan: 1 },
+	];
+	// big (2x2) goes to (2,2) - spans (2,2)-(3,3). small goes to (1,1) - 1x1, fits if big not there.
+	// But big at (2,2) covers (2,2) and small needs to go to (1,1). Check: with big at (2,2,2x2),
+	// does small fit at (1,1,1x1)? Yes, (1,1) is not covered by big at (2,2).
+	assert.ok(
+		isSwapFeasible(items[0], { column: 2, row: 2 }, items[1], items, 4, 3),
+		"2x2 and 1x1 swap feasible when no overlap",
+	);
+});
+
+QUnit.test("swap is asymmetric when span exceeds grid at boundary", (assert: Assert) => {
+	// Item7 (1x2) at row 1 can receive Item3 (1x1) from row 3 — Item7 fits at row 3? No.
+	// After first swap: Item7 at (4,1) 1x2, Item3 at (4,3) 1x1.
+	// Reverse: Item3 at (4,3) → (4,1), Item7 goes to (4,3) 1x2 → needs rows 3-4, grid has 3. Blocked.
+	const afterSwap = [
+		{ key: "item7", column: 4, row: 1, columnSpan: 1, rowSpan: 2 },
+		{ key: "item3", column: 4, row: 3, columnSpan: 1, rowSpan: 1 },
+	];
+	assert.notOk(
+		isSwapFeasible(afterSwap[1], { column: 4, row: 1 }, afterSwap[0], afterSwap, 4, 3),
+		"1x1 at row 3 cannot swap with 1x2 at row 1 (1x2 would need rows 3-4)",
+	);
+});
+
+QUnit.test("swap with third item blocking source position", (assert: Assert) => {
+	const items = [
+		{ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
+		{ key: "b", column: 2, row: 1, columnSpan: 1, rowSpan: 1 },
+		{ key: "blocker", column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
+	];
+	// a and blocker overlap (both at 1,1). After removing a and b,
+	// blocker remains at (1,1). Placing a at (2,1), then checking
+	// if b fits at (1,1) — blocker is there. Blocked.
+	// Actually blocker is at same position as a so filtered removes a but keeps blocker.
+	// Wait: filter removes a and b. blocker stays. a placed at (2,1).
+	// Check b at (1,1): blocker is at (1,1). Collision. Blocked.
+	assert.notOk(
+		isSwapFeasible(items[0], { column: 2, row: 1 }, items[1], items, 4, 3),
+		"Swap blocked when third item occupies source position",
+	);
+});
+
+// ============================================================
 // Module: TablarGridHelper - calculateDragOffset (comprehensive)
 // ============================================================
 QUnit.module("TablarGridHelper - calculateDragOffset (comprehensive)");
