@@ -3,6 +3,7 @@ import type { Select$ChangeEvent } from "sap/m/Select";
 import type Popover from "sap/m/Popover";
 import type Control from "sap/ui/core/Control";
 import JSONModel from "sap/ui/model/json/JSONModel";
+import type Tablar from "ui5/misc/util/gridvis/tablar/Tablar";
 import type {
 	Tablar$PressEvent,
 	Tablar$DropRequestedEvent,
@@ -17,11 +18,6 @@ import BaseController from "./BaseController";
  */
 export default class GridvisTablar extends BaseController {
 	private static readonly NO_DROP_CELLS = new Set(["3,3", "4,3"]);
-
-	private isNoDropCell(col: number | undefined, row: number | undefined): boolean {
-		if (col === undefined || row === undefined) return false;
-		return GridvisTablar.NO_DROP_CELLS.has(`${col},${row}`);
-	}
 
 	public onInit(): void {
 		const tablarModel = new JSONModel();
@@ -73,17 +69,25 @@ export default class GridvisTablar extends BaseController {
 		const action = event.getParameter("action");
 		const col = event.getParameter("targetColumn");
 		const row = event.getParameter("targetRow");
-
-		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
-		const noDropEnabled = playgroundModel.getProperty("/noDropZonesEnabled") as boolean;
-
-		if (noDropEnabled && this.isNoDropCell(col, row)) {
-			event.preventDefault();
-			this.logEvent(`Drop BLOCKED at (${col}, ${row}) — no-drop zone`);
-			return;
-		}
-
 		this.logEvent(`DropRequested: action=${action} at (${col}, ${row})`);
+	}
+
+	public onNoDropZonesChange(): void {
+		const model = this.getView()!.getModel("playground") as JSONModel;
+		const enabled = model.getProperty("/noDropZonesEnabled") as boolean;
+
+		const filter = enabled
+			? (col: number, row: number) => !GridvisTablar.NO_DROP_CELLS.has(`${col},${row}`)
+			: null;
+
+		(this.byId("demoTablar") as Tablar)?.setDropFilter(filter);
+		(this.byId("demoTablarCustom") as Tablar)?.setDropFilter(filter);
+
+		this.logEvent(
+			enabled
+				? "No-drop zones enabled (dropFilter set)"
+				: "No-drop zones disabled (dropFilter cleared)",
+		);
 	}
 
 	public onNoDropInfoPress(): void {

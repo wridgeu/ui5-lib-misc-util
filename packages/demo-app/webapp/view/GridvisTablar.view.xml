@@ -73,7 +73,7 @@
 							<CheckBox text="Grid" selected="{playground>/showGrid}" />
 						</VBox>
 						<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
-							<CheckBox text="No-drop" selected="{playground>/noDropZonesEnabled}" />
+							<CheckBox text="No-drop" selected="{playground>/noDropZonesEnabled}" select=".onNoDropZonesChange" />
 							<Button id="noDropInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onNoDropInfoPress" />
 						</HBox>
 						<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom"
@@ -174,7 +174,7 @@
 		<dependents>
 			<Popover id="noDropInfoPopover" title="No-Drop Zones" placement="Auto">
 				<VBox class="sapUiSmallMargin" width="20rem">
-					<Text text="This is consumer-side logic. The library fires dropRequested for every attempted drop. The application checks the target position, calls preventDefault() to block restricted cells, and applies its own CSS to mark them visually. The library itself has no concept of no-drop zones." />
+					<Text text="This uses the Tablar's dropFilter property — a predicate function the library calls during drag indicator movement and before drop execution. The consumer provides a single function that returns false for restricted positions. The indicator automatically shows 'blocked' and drops are denied. The dropRequested event still fires for additional event-based handling." />
 				</VBox>
 			</Popover>
 			<Popover id="rotAwareInfoPopover" title="Rotation-Aware Content" placement="Auto">
