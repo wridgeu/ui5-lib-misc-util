@@ -40,8 +40,14 @@ const TablarRenderer = {
 		rm.style("gap", gap);
 		rm.openEnd();
 
-		// Render debug grid cells for empty positions
+		// Render debug grid overlay in a separate stacking layer
 		if (control.getShowGrid()) {
+			rm.openStart("div");
+			rm.class("ui5MiscUtilTablarDebugGrid");
+			rm.style("grid-template-columns", `repeat(${physicalCols}, ${cellWidth})`);
+			rm.style("grid-template-rows", `repeat(${physicalRows}, ${cellHeight})`);
+			rm.style("gap", gap);
+			rm.openEnd();
 			for (let r = 1; r <= physicalRows; r++) {
 				for (let c = 1; c <= physicalCols; c++) {
 					rm.openStart("div");
@@ -52,6 +58,7 @@ const TablarRenderer = {
 					rm.close("div");
 				}
 			}
+			rm.close("div");
 		}
 
 		// Render each item as a grid cell

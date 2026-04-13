@@ -72,13 +72,22 @@
 // variants. The parent rule's opacity: 0.4 already softens the look into
 // an overlay, and semantic correctness for a debug-only overlay is less
 // important than reliable visibility for the developers using it.
+.ui5MiscUtilTablarDebugGrid {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	pointer-events: none;
+	z-index: 1;
+	box-sizing: border-box;
+	padding: inherit;
+}
+
 .ui5MiscUtilTablarGridCell {
 	border: 1px solid var(--sapNegativeColor);
 	border-radius: var(--ui5MiscUtilTablarCell-borderRadius, var(--sapElement_BorderCornerRadius));
 	box-sizing: border-box;
 	pointer-events: none;
 	opacity: 0.4;
-	z-index: 1;
 }
 
 .ui5MiscUtilTablarCell {
