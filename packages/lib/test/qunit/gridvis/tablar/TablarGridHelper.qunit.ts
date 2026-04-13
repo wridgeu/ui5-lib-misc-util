@@ -624,39 +624,32 @@ function isSwapFeasible(
 		columnSpan: dragged.columnSpan,
 		rowSpan: dragged.rowSpan,
 	});
-	// Try source position first
+	// Mirrors _findSwapPosition: try all positions sorted by distance from source
 	const sourceCol = dragged.column;
 	const sourceRow = dragged.row;
-	if (
-		TablarGridHelper.checkCollision(
-			sourceCol,
-			sourceRow,
-			occupied.columnSpan,
-			occupied.rowSpan,
-			gridCols,
-			gridRows,
-			filtered,
-		).fits
-	) {
-		return true;
+	const maxCol = gridCols - occupied.columnSpan + 1;
+	const maxRow = gridRows - occupied.rowSpan + 1;
+	const candidates: Array<{ c: number; r: number; d: number }> = [];
+	for (let r = 1; r <= maxRow; r++) {
+		for (let c = 1; c <= maxCol; c++) {
+			candidates.push({ c, r, d: Math.abs(c - sourceCol) + Math.abs(r - sourceRow) });
+		}
 	}
-	// Clamp to grid bounds and retry (mirrors _findSwapPosition)
-	const clampedCol = Math.max(1, Math.min(sourceCol, gridCols - occupied.columnSpan + 1));
-	const clampedRow = Math.max(1, Math.min(sourceRow, gridRows - occupied.rowSpan + 1));
-	if (
-		clampedCol >= 1 &&
-		clampedRow >= 1 &&
-		(clampedCol !== sourceCol || clampedRow !== sourceRow)
-	) {
-		return TablarGridHelper.checkCollision(
-			clampedCol,
-			clampedRow,
-			occupied.columnSpan,
-			occupied.rowSpan,
-			gridCols,
-			gridRows,
-			filtered,
-		).fits;
+	candidates.sort((a, b) => a.d - b.d);
+	for (const pos of candidates) {
+		if (
+			TablarGridHelper.checkCollision(
+				pos.c,
+				pos.r,
+				occupied.columnSpan,
+				occupied.rowSpan,
+				gridCols,
+				gridRows,
+				filtered,
+			).fits
+		) {
+			return true;
+		}
 	}
 	return false;
 }
@@ -760,6 +753,20 @@ QUnit.test("reverse swap works via clamped position", (assert: Assert) => {
 	assert.ok(
 		isSwapFeasible(afterSwap[1], { column: 4, row: 1 }, afterSwap[0], afterSwap, 4, 3),
 		"1x1 at row 3 CAN swap with 1x2 at row 1 (1x2 clamped to row 2)",
+	);
+});
+
+QUnit.test("1x1 swaps with 2x1 using nearest free space (Tetris fit)", (assert: Assert) => {
+	// Item 5 (1x1) at (2,2) drags to (2,1) part of Item 1 (2x1 at 1,1).
+	// Source (2,2) can't fit Item 1 (2x1). But (1,2) is free.
+	// Nearest fit: (1,2) — distance 1 from source (2,2). Feasible.
+	const items = [
+		{ key: "item1", column: 1, row: 1, columnSpan: 2, rowSpan: 1 },
+		{ key: "item5", column: 2, row: 2, columnSpan: 1, rowSpan: 1 },
+	];
+	assert.ok(
+		isSwapFeasible(items[1], { column: 2, row: 1 }, items[0], items, 4, 3),
+		"1x1 can swap with 2x1 when adjacent space fits the 2x1",
 	);
 });
 

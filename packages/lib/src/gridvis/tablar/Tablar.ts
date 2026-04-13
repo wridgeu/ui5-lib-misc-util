@@ -982,10 +982,9 @@ export default class Tablar extends Control {
 	}
 
 	/**
-	 * Finds a valid position for the occupied item after a swap.
-	 * Tries the dragged item's source position first. If the occupied
-	 * item's span exceeds the grid at that position, clamps to fit
-	 * within bounds. Returns the position or null if no fit is found.
+	 * Finds the nearest valid position for the occupied item after a swap.
+	 * Builds all candidate positions sorted by distance from the dragged
+	 * item's source, then returns the first collision-free one.
 	 */
 	private _findSwapPosition(
 		draggedKey: string,
@@ -1009,39 +1008,36 @@ export default class Tablar extends Control {
 			rowSpan: draggedRowSpan,
 		});
 
-		// Try source position first
-		if (
-			checkCollision(
-				sourceCol,
-				sourceRow,
-				occItem.columnSpan,
-				occItem.rowSpan,
-				cols,
-				rows,
-				filtered,
-			).fits
-		) {
-			return { column: sourceCol, row: sourceRow };
+		// Build all valid positions for the occupied item's span, sorted
+		// by Manhattan distance from the dragged item's source position.
+		const maxCol = cols - occItem.columnSpan + 1;
+		const maxRow = rows - occItem.rowSpan + 1;
+		const candidates: Array<{ column: number; row: number; dist: number }> = [];
+		for (let r = 1; r <= maxRow; r++) {
+			for (let c = 1; c <= maxCol; c++) {
+				candidates.push({
+					column: c,
+					row: r,
+					dist: Math.abs(c - sourceCol) + Math.abs(r - sourceRow),
+				});
+			}
 		}
+		candidates.sort((a, b) => a.dist - b.dist);
 
-		// Clamp to grid bounds and retry
-		const clampedCol = Math.max(1, Math.min(sourceCol, cols - occItem.columnSpan + 1));
-		const clampedRow = Math.max(1, Math.min(sourceRow, rows - occItem.rowSpan + 1));
-		if (
-			(clampedCol !== sourceCol || clampedRow !== sourceRow) &&
-			clampedCol >= 1 &&
-			clampedRow >= 1 &&
-			checkCollision(
-				clampedCol,
-				clampedRow,
-				occItem.columnSpan,
-				occItem.rowSpan,
-				cols,
-				rows,
-				filtered,
-			).fits
-		) {
-			return { column: clampedCol, row: clampedRow };
+		for (const pos of candidates) {
+			if (
+				checkCollision(
+					pos.column,
+					pos.row,
+					occItem.columnSpan,
+					occItem.rowSpan,
+					cols,
+					rows,
+					filtered,
+				).fits
+			) {
+				return { column: pos.column, row: pos.row };
+			}
 		}
 
 		return null;
