@@ -103,9 +103,13 @@ const TablarRenderer = {
 			// Render content: custom content or default title/subtitle
 			const content = item.getContent();
 			if (content.length > 0) {
+				rm.openStart("div");
+				rm.class("ui5MiscUtilTablarCell__content");
+				rm.openEnd();
 				for (const child of content) {
 					rm.renderControl(child);
 				}
+				rm.close("div");
 			} else {
 				const title = item.getTitle();
 				const subtitle = item.getSubtitle();

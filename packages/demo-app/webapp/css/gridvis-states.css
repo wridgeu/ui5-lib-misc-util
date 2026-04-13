@@ -82,17 +82,10 @@
 }
 
 /*
- * Rotation-aware content. The element fills its cell via absolute
- * positioning (cells have position:relative + contain:paint), then
- * rotates within those fixed bounds.
+ * Rotation-aware content. The library wraps custom content in a
+ * constrained container (.ui5MiscUtilTablarCell__content), so the
+ * consumer only needs the CSS transform.
  */
-[data-rotation-aware="90"],
-[data-rotation-aware="180"],
-[data-rotation-aware="270"] {
-	position: absolute;
-	inset: 0;
-	overflow: hidden;
-}
 [data-rotation-aware="90"] {
 	transform: rotate(90deg);
 	transform-origin: center center;
