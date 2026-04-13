@@ -63,34 +63,45 @@ export default class Tablar extends Control {
 		library: "ui5.misc.util",
 		properties: {
 			/** Number of columns in the grid */
-			columns: { type: "int", defaultValue: 1 },
+			columns: { type: "int", group: "Data", defaultValue: 1 },
 			/** Number of rows in the grid */
-			rows: { type: "int", defaultValue: 1 },
+			rows: { type: "int", group: "Data", defaultValue: 1 },
 			/** Width of each grid cell (any CSS grid track size, e.g. "1fr", "auto", "5rem") */
-			cellWidth: { type: "sap.ui.layout.cssgrid.CSSGridTrack", defaultValue: "1fr" },
+			cellWidth: {
+				type: "sap.ui.layout.cssgrid.CSSGridTrack",
+				group: "Appearance",
+				defaultValue: "1fr",
+			},
 			/** Height of each grid cell (any CSS grid track size, e.g. "5rem", "1fr", "auto") */
-			cellHeight: { type: "sap.ui.layout.cssgrid.CSSGridTrack", defaultValue: "5rem" },
+			cellHeight: {
+				type: "sap.ui.layout.cssgrid.CSSGridTrack",
+				group: "Appearance",
+				defaultValue: "5rem",
+			},
 			/** Gap between grid cells (CSS size) */
-			gap: { type: "sap.ui.core.CSSSize", defaultValue: "0.25rem" },
+			gap: { type: "sap.ui.core.CSSSize", group: "Appearance", defaultValue: "0.25rem" },
 			/** Rotation in degrees (Rotation.None=0, Rotation.Quarter=90, Rotation.Half=180, Rotation.ThreeQuarter=270) */
-			rotation: { type: "ui5.misc.util.gridvis.tablar.Rotation", defaultValue: 0 },
+			rotation: {
+				type: "ui5.misc.util.gridvis.tablar.Rotation",
+				group: "Appearance",
+				defaultValue: 0,
+			},
 			/** Whether drag-and-drop is enabled */
-			dragDropEnabled: { type: "boolean", defaultValue: false },
+			dragDropEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
 			/** Whether dropping on occupied cells triggers a position swap */
-			dropSwapEnabled: { type: "boolean", defaultValue: false },
+			dropSwapEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
 			/** Whether to show a debug grid overlay visualizing all cell positions */
-			showGrid: { type: "boolean", defaultValue: false },
+			showGrid: { type: "boolean", group: "Behavior", defaultValue: false },
 			/** Whether the control auto-updates item positions after drop */
-			dragDropAutoUpdate: { type: "boolean", defaultValue: true },
+			dragDropAutoUpdate: { type: "boolean", group: "Behavior", defaultValue: true },
 			/**
-			 * Optional predicate that restricts which grid positions accept a drop.
+			 * Predicate that restricts which grid positions accept a drop.
 			 * Called during drag indicator movement and before drop execution.
-			 * Receives (column, row, draggedItem) and should return `true` to allow
-			 * the drop or `false` to block it. When blocked, the indicator shows
-			 * the "blocked" state. The `dropRequested` event still fires regardless,
-			 * giving consumers an additional chance to `preventDefault()`.
+			 * Receives (column, row, draggedItem) and returns true to allow
+			 * or false to block. When blocked, the indicator shows "blocked".
+			 * The dropRequested event still fires for event-based handling.
 			 */
-			dropFilter: { type: "any", defaultValue: null },
+			dropFilter: { type: "function", group: "Behavior", defaultValue: null },
 		},
 		dnd: { draggable: false, droppable: true },
 		associations: {

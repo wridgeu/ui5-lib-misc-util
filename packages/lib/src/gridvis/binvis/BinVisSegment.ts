@@ -13,13 +13,13 @@ export default class BinVisSegment extends Element {
 		library: "ui5.misc.util",
 		properties: {
 			/** Unique key identifying this segment */
-			key: { type: "string", defaultValue: "" },
+			key: { type: "string", group: "Data", defaultValue: "" },
 			/** Display title rendered in the segment */
-			title: { type: "string", defaultValue: "" },
+			title: { type: "string", group: "Data", defaultValue: "" },
 			/** Display subtitle rendered below the title */
-			subtitle: { type: "string", defaultValue: "" },
+			subtitle: { type: "string", group: "Data", defaultValue: "" },
 			/** State string used for CSS class suffixing (e.g. "full", "empty", "warning") */
-			state: { type: "string", defaultValue: "" },
+			state: { type: "string", group: "Appearance", defaultValue: "" },
 		},
 		aggregations: {
 			content: { type: "sap.ui.core.Control", multiple: true },

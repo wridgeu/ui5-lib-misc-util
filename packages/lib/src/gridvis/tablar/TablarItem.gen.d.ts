@@ -50,7 +50,7 @@ declare module "./TablarItem" {
 		state?: string | PropertyBindingInfo;
 
 		/**
-		 * Item rotation in degrees (Rotation.None=0, Rotation.Quarter=90, Rotation.Half=180, Rotation.ThreeQuarter=270). Swaps columnSpan/rowSpan at 90/270.
+		 * Item rotation in degrees. Swaps columnSpan/rowSpan at 90/270.
 		 */
 		rotation?: Rotation | PropertyBindingInfo | `{${string}}`;
 		content?: Control[] | Control | AggregationBindingInfo | `{${string}}`;
@@ -262,7 +262,7 @@ declare module "./TablarItem" {
 		/**
 		 * Gets current value of property "rotation".
 		 *
-		 * Item rotation in degrees (Rotation.None=0, Rotation.Quarter=90, Rotation.Half=180, Rotation.ThreeQuarter=270). Swaps columnSpan/rowSpan at 90/270.
+		 * Item rotation in degrees. Swaps columnSpan/rowSpan at 90/270.
 		 *
 		 * Default value is: 0
 		 * @returns Value of property "rotation"
@@ -272,7 +272,7 @@ declare module "./TablarItem" {
 		/**
 		 * Sets a new value for property "rotation".
 		 *
-		 * Item rotation in degrees (Rotation.None=0, Rotation.Quarter=90, Rotation.Half=180, Rotation.ThreeQuarter=270). Swaps columnSpan/rowSpan at 90/270.
+		 * Item rotation in degrees. Swaps columnSpan/rowSpan at 90/270.
 		 *
 		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
 		 *

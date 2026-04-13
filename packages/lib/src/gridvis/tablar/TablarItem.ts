@@ -13,23 +13,27 @@ export default class TablarItem extends Element {
 		library: "ui5.misc.util",
 		properties: {
 			/** Unique key identifying this item */
-			key: { type: "string", defaultValue: "" },
+			key: { type: "string", group: "Data", defaultValue: "" },
 			/** 1-based column position in the grid */
-			column: { type: "int", defaultValue: 1 },
+			column: { type: "int", group: "Data", defaultValue: 1 },
 			/** 1-based row position in the grid */
-			row: { type: "int", defaultValue: 1 },
+			row: { type: "int", group: "Data", defaultValue: 1 },
 			/** Number of columns this item spans */
-			columnSpan: { type: "int", defaultValue: 1 },
+			columnSpan: { type: "int", group: "Data", defaultValue: 1 },
 			/** Number of rows this item spans */
-			rowSpan: { type: "int", defaultValue: 1 },
+			rowSpan: { type: "int", group: "Data", defaultValue: 1 },
 			/** Display title rendered in the cell */
-			title: { type: "string", defaultValue: "" },
+			title: { type: "string", group: "Data", defaultValue: "" },
 			/** Display subtitle rendered below the title */
-			subtitle: { type: "string", defaultValue: "" },
+			subtitle: { type: "string", group: "Data", defaultValue: "" },
 			/** State string used for CSS class suffixing (e.g. "occupied", "empty") */
-			state: { type: "string", defaultValue: "" },
-			/** Item rotation in degrees (Rotation.None=0, Rotation.Quarter=90, Rotation.Half=180, Rotation.ThreeQuarter=270). Swaps columnSpan/rowSpan at 90/270. */
-			rotation: { type: "ui5.misc.util.gridvis.tablar.Rotation", defaultValue: 0 },
+			state: { type: "string", group: "Appearance", defaultValue: "" },
+			/** Item rotation in degrees. Swaps columnSpan/rowSpan at 90/270. */
+			rotation: {
+				type: "ui5.misc.util.gridvis.tablar.Rotation",
+				group: "Appearance",
+				defaultValue: 0,
+			},
 		},
 		aggregations: {
 			content: { type: "sap.ui.core.Control", multiple: true },

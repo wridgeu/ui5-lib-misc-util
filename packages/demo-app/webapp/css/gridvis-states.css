@@ -3,7 +3,7 @@
  *
  * The library ships defaults for the four standard sap.ui.core.ValueState
  * values (success/error/warning/information). Everything below is a
- * demo-specific custom state that the library leaves unstyled — the cell
+ * demo-specific custom state that the library leaves unstyled. The cell
  * gets the `--{state}` modifier class on the DOM and the consumer provides
  * the rule. This file shows that pattern.
  */
@@ -37,7 +37,7 @@
 }
 
 /*
- * No-drop zone styling — consumer-side visual marker for restricted cells.
+ * No-drop zone styling -consumer-side visual marker for restricted cells.
  * Currently unused in the demo (drops are blocked via preventDefault only).
  * Kept as a reference for consumers who want to visually mark restricted areas
  * by assigning items at no-drop positions with state="noDropZone".
@@ -55,7 +55,7 @@
 }
 
 /*
- * Rotation-aware content — consumer-side CSS transform driven by
+ * Rotation-aware content -consumer-side CSS transform driven by
  * core:CustomData writeToDom. The data-rotation-aware attribute is set
  * via expression binding on VBox wrappers inside TablarItem content.
  */
@@ -82,7 +82,7 @@
 }
 
 /*
- * Rotation-aware content — consumer-side CSS transform driven by
+ * Rotation-aware content -consumer-side CSS transform driven by
  * core:CustomData writeToDom. The library enforces containment via
  * contain:paint on cells, so transforms cannot overflow.
  */

@@ -2,7 +2,7 @@
 	<Dialog id="stackedOuter" title="Outer Dialog">
 		<content>
 			<VBox class="sapUiSmallMargin">
-				<Text text="This is the outer dialog. Open another dialog on top to see stacked close behavior." />
+				<Text text="Outer dialog. Open another on top, then press Escape to close them in order." />
 				<Button text="Open Inner Dialog" press=".onOpenInner" type="Emphasized" class="sapUiSmallMarginTop" />
 			</VBox>
 		</content>

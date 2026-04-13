@@ -25,17 +25,22 @@ export default class BinVis extends Control {
 	static readonly metadata = {
 		library: "ui5.misc.util",
 		properties: {
-			/** Which corner the first segment occupies ("TopLeft", "TopRight", "BottomLeft", "BottomRight") */
+			/** Which corner the first segment occupies */
 			startCorner: {
 				type: "ui5.misc.util.gridvis.binvis.StartCorner",
+				group: "Appearance",
 				defaultValue: "TopLeft",
 			},
 			/** Number of columns in the grid */
-			columns: { type: "int", defaultValue: 2 },
+			columns: { type: "int", group: "Data", defaultValue: 2 },
 			/** Number of rows in the grid */
-			rows: { type: "int", defaultValue: 2 },
-			/** Fill order for segment placement ("Spiral" or "Row") */
-			fillOrder: { type: "ui5.misc.util.gridvis.binvis.FillOrder", defaultValue: "Spiral" },
+			rows: { type: "int", group: "Data", defaultValue: 2 },
+			/** Fill order for segment placement */
+			fillOrder: {
+				type: "ui5.misc.util.gridvis.binvis.FillOrder",
+				group: "Appearance",
+				defaultValue: "Spiral",
+			},
 		},
 		associations: {
 			ariaLabelledBy: {

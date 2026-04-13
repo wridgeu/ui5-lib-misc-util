@@ -1,8 +1,20 @@
 diff --git a/node_modules/@ui5/ts-interface-generator/dist/astGenerationHelper.js b/node_modules/@ui5/ts-interface-generator/dist/astGenerationHelper.js
-index 73ccfa0..7ea2cf6 100644
+index 73ccfa0..61277c4 100644
 --- a/node_modules/@ui5/ts-interface-generator/dist/astGenerationHelper.js
 +++ b/node_modules/@ui5/ts-interface-generator/dist/astGenerationHelper.js
-@@ -449,14 +449,25 @@ function createTSTypeNode(typeName, requiredImports, knownGlobals, currentClassN
+@@ -438,7 +438,10 @@ function createTSTypeNode(typeName, requiredImports, knownGlobals, currentClassN
+         case "object[]":
+             return factory.createArrayTypeNode(factory.createKeywordTypeNode(typescript_1.default.SyntaxKind.ObjectKeyword));
+         case "function":
+-            return factory.createTypeReferenceNode(factory.createIdentifier("Function"));
++            return factory.createUnionTypeNode([
++                factory.createTypeReferenceNode(factory.createIdentifier("Function")),
++                factory.createLiteralTypeNode(factory.createNull()),
++            ]);
+         case "function[]":
+             return factory.createArrayTypeNode(factory.createTypeReferenceNode(factory.createIdentifier("Function")));
+         case "any":
+@@ -449,14 +452,25 @@ function createTSTypeNode(typeName, requiredImports, knownGlobals, currentClassN
              // UI5 type
              if (typeName.endsWith("[]")) {
                  // rare case: an array thereof, something like "sap.ui.core.CSSSize[]"
@@ -30,7 +42,7 @@ index 73ccfa0..7ea2cf6 100644
  function uniqueImport(typeName, requiredImports, knownGlobals, currentClassName) {
      if (typeName === currentClassName) {
          // this is the class we are currently dealing with; no import and no name uniqueness check required
-@@ -466,13 +477,28 @@ function uniqueImport(typeName, requiredImports, knownGlobals, currentClassName)
+@@ -466,13 +480,28 @@ function uniqueImport(typeName, requiredImports, knownGlobals, currentClassName)
      if (requiredImports[typeName]) {
          return requiredImports[typeName].localName;
      }
@@ -60,7 +72,7 @@ index 73ccfa0..7ea2cf6 100644
      if (!moduleInfo) {
          // FIXME  e.g. a local module within the app
          const match = typeName.match(/"([^"]+)"\.(.*)/);
-@@ -605,14 +631,7 @@ function generateEventParameterInterfaces(events, className, requiredImports, kn
+@@ -605,14 +634,7 @@ function generateEventParameterInterfaces(events, className, requiredImports, kn
              for (const parameterName in event.parameters) {
                  const parameter = event.parameters[parameterName];
                  const property = factory.createPropertySignature(undefined, factory.createIdentifier(parameter.name), factory.createToken(typescript_1.default.SyntaxKind.QuestionToken), createTSTypeNode(parameter.type, requiredImports, knownGlobals, className));

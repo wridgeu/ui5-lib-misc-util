@@ -2,7 +2,7 @@
 	<Dialog id="stackedInner" title="Inner Dialog (Top)">
 		<content>
 			<VBox class="sapUiSmallMargin">
-				<Text text="This is the stacked inner dialog. Press Escape to close this first, then press Escape again to close the outer dialog." />
+				<Text text="Inner dialog. Press Escape to close this one first, then Escape again for the outer." />
 			</VBox>
 		</content>
 		<endButton>

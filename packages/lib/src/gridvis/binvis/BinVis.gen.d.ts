@@ -13,7 +13,7 @@ declare module "./BinVis" {
 	 */
 	interface $BinVisSettings extends $ControlSettings {
 		/**
-		 * Which corner the first segment occupies ("TopLeft", "TopRight", "BottomLeft", "BottomRight")
+		 * Which corner the first segment occupies
 		 */
 		startCorner?: StartCorner | PropertyBindingInfo | `{${string}}`;
 
@@ -28,7 +28,7 @@ declare module "./BinVis" {
 		rows?: number | PropertyBindingInfo | `{${string}}`;
 
 		/**
-		 * Fill order for segment placement ("Spiral" or "Row")
+		 * Fill order for segment placement
 		 */
 		fillOrder?: FillOrder | PropertyBindingInfo | `{${string}}`;
 		segments?: BinVisSegment[] | BinVisSegment | AggregationBindingInfo | `{${string}}`;
@@ -42,7 +42,7 @@ declare module "./BinVis" {
 		/**
 		 * Gets current value of property "startCorner".
 		 *
-		 * Which corner the first segment occupies ("TopLeft", "TopRight", "BottomLeft", "BottomRight")
+		 * Which corner the first segment occupies
 		 *
 		 * Default value is: "TopLeft"
 		 * @returns Value of property "startCorner"
@@ -52,7 +52,7 @@ declare module "./BinVis" {
 		/**
 		 * Sets a new value for property "startCorner".
 		 *
-		 * Which corner the first segment occupies ("TopLeft", "TopRight", "BottomLeft", "BottomRight")
+		 * Which corner the first segment occupies
 		 *
 		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
 		 *
@@ -117,7 +117,7 @@ declare module "./BinVis" {
 		/**
 		 * Gets current value of property "fillOrder".
 		 *
-		 * Fill order for segment placement ("Spiral" or "Row")
+		 * Fill order for segment placement
 		 *
 		 * Default value is: "Spiral"
 		 * @returns Value of property "fillOrder"
@@ -127,7 +127,7 @@ declare module "./BinVis" {
 		/**
 		 * Sets a new value for property "fillOrder".
 		 *
-		 * Fill order for segment placement ("Spiral" or "Row")
+		 * Fill order for segment placement
 		 *
 		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
 		 *

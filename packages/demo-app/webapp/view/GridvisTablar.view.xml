@@ -174,12 +174,12 @@
 		<dependents>
 			<Popover id="noDropInfoPopover" title="No-Drop Zones" placement="Auto">
 				<VBox class="sapUiSmallMargin" width="20rem">
-					<Text text="This uses the Tablar's dropFilter property — a predicate function the library calls during drag indicator movement and before drop execution. The consumer provides a single function that returns false for restricted positions. The indicator automatically shows 'blocked' and drops are denied. The dropRequested event still fires for additional event-based handling." />
+					<Text text="Uses the dropFilter property on Tablar. Set a predicate function that receives (column, row, draggedItem) and returns false for restricted positions. The library calls this function during indicator movement and before drops. Blocked positions show a red indicator. The dropRequested event still fires for additional handling." />
 				</VBox>
 			</Popover>
 			<Popover id="rotAwareInfoPopover" title="Rotation-Aware Content" placement="Auto">
 				<VBox class="sapUiSmallMargin" width="20rem">
-					<Text text="This is consumer-side CSS. The library rotates item positions and swaps spans, but content inside stays upright by default. The consumer applies a CSS transform via core:CustomData with writeToDom, driven by expression binding on the grid rotation value. The library itself does not rotate content." />
+					<Text text="Consumer-side CSS. The library rotates item positions and swaps spans, but content stays upright. Apply a CSS transform via core:CustomData with writeToDom, bound to the grid rotation value. The library does not rotate content." />
 				</VBox>
 			</Popover>
 		</dependents>
