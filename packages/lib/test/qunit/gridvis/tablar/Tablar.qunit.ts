@@ -45,6 +45,28 @@ QUnit.test("default property values", (assert: Assert) => {
 	tablar.destroy();
 });
 
+QUnit.test("dropFilter property defaults to null", (assert: Assert) => {
+	const tablar = createTablar();
+	assert.strictEqual(tablar.getDropFilter(), null, "Default is null");
+	tablar.destroy();
+});
+
+QUnit.test("dropFilter can be set to a function", (assert: Assert) => {
+	const filter = (col: number, _row: number) => col !== 3;
+	const tablar = createTablar();
+	tablar.setDropFilter(filter);
+	assert.strictEqual(tablar.getDropFilter(), filter, "Filter function stored");
+	tablar.destroy();
+});
+
+QUnit.test("dropFilter can be reset to null", (assert: Assert) => {
+	const tablar = createTablar();
+	tablar.setDropFilter(() => true);
+	tablar.setDropFilter(null);
+	assert.strictEqual(tablar.getDropFilter(), null, "Filter cleared");
+	tablar.destroy();
+});
+
 QUnit.test("items aggregation", (assert: Assert) => {
 	const tablar = createTablar();
 	const item = createItem({ key: "a", column: 1, row: 1 });
