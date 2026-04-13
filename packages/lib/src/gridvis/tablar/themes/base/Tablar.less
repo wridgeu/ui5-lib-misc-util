@@ -144,14 +144,14 @@
 	border-style: dashed;
 }
 
-// Flex child that fills the cell and constrains consumer content.
-// min-height:0 allows shrinking below content intrinsic size (CSS flex
-// default min-height is "auto" which respects content). overflow:hidden
-// clips content that exceeds the cell, including CSS-transformed children.
+// Content wrapper fills the cell's content area and clips all consumer
+// content, including CSS-transformed descendants. Absolutely positioned
+// within the cell (position:relative) with inset matching cell padding.
 .ui5MiscUtilTablarCell__content {
-	flex: 1 1 0;
-	min-height: 0;
-	width: 100%;
+	position: absolute;
+	inset: 0;
+	padding: 0.5rem;
+	box-sizing: border-box;
 	overflow: hidden;
 }
 
