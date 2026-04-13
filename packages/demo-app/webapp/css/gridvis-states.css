@@ -82,10 +82,20 @@
 }
 
 /*
- * Rotation-aware content. The library clips cell content via
- * clip-path:inset(0) so transforms cannot escape cell bounds.
- * The consumer only needs the CSS transform.
+ * Rotation-aware content. When active, the element fills its cell
+ * via absolute positioning (cells have position:relative) and clips
+ * overflow so CSS transforms stay within bounds. Without rotation
+ * (data-rotation-aware="none"), content flows normally.
  */
+[data-rotation-aware="90"],
+[data-rotation-aware="180"],
+[data-rotation-aware="270"] {
+	position: absolute;
+	inset: 0;
+	padding: 0.5rem;
+	box-sizing: border-box;
+	overflow: hidden;
+}
 [data-rotation-aware="90"] {
 	transform: rotate(90deg);
 	transform-origin: center center;
