@@ -82,35 +82,19 @@
 }
 
 /*
- * Proper fit: content fills the cell via absolute positioning, then rotates
- * within bounds. The library sets position:relative on .ui5MiscUtilTablarCell,
- * so inset:0 constrains to the cell. Overflow is clipped at cell level.
+ * Rotation-aware content — consumer-side CSS transform driven by
+ * core:CustomData writeToDom. The library enforces containment via
+ * contain:paint on cells, so transforms cannot overflow.
  */
-[data-rotation-aware="90"],
-[data-rotation-aware="270"] {
-	position: absolute;
-	inset: 0;
-	transform-origin: center center;
-}
 [data-rotation-aware="90"] {
 	transform: rotate(90deg);
-}
-[data-rotation-aware="270"] {
-	transform: rotate(270deg);
+	transform-origin: center center;
 }
 [data-rotation-aware="180"] {
 	transform: rotate(180deg);
 	transform-origin: center center;
 }
-
-/*
- * Simple alternative: just clip overflow without repositioning.
- * Uncomment this block and remove the absolute positioning above
- * for a simpler approach that clips rather than constrains.
- *
- * [data-rotation-aware="90"],
- * [data-rotation-aware="180"],
- * [data-rotation-aware="270"] {
- *     overflow: hidden;
- * }
- */
+[data-rotation-aware="270"] {
+	transform: rotate(270deg);
+	transform-origin: center center;
+}
