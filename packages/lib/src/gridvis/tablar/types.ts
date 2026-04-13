@@ -9,14 +9,3 @@ export interface TablarDragResult {
 	/** Human-readable reason */
 	reason: string;
 }
-
-/**
- * Simplified item representation for grid calculations (no UI5 dependency).
- */
-export interface GridItem {
-	key: string;
-	column: number;
-	row: number;
-	columnSpan: number;
-	rowSpan: number;
-}

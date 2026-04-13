@@ -1,4 +1,4 @@
-import type { GridItem } from "./types";
+import type TablarItem from "./TablarItem";
 import type Rotation from "./Rotation";
 
 /**
@@ -137,7 +137,7 @@ export function rotateCoordinates(
  * @param maxColumns - Total columns in the grid
  * @param maxRows - Total rows in the grid
  * @param existingItems - Currently placed items to check against
- * @param excludeKey - Optional key to exclude from collision checks (the item being moved)
+ * @param excludeId - Optional id to exclude from collision checks (the item being moved)
  * @returns Whether it fits, and which existing items occupy the target area
  */
 export function checkCollision(
@@ -147,9 +147,9 @@ export function checkCollision(
 	rowSpan: number,
 	maxColumns: number,
 	maxRows: number,
-	existingItems: GridItem[],
-	excludeKey?: string,
-): { fits: boolean; occupyingItems: GridItem[] } {
+	existingItems: TablarItem[],
+	excludeId?: string,
+): { fits: boolean; occupyingItems: TablarItem[] } {
 	// Boundary check
 	if (
 		column < 1 ||
@@ -161,16 +161,17 @@ export function checkCollision(
 	}
 
 	// Find overlapping items
-	const occupyingItems: GridItem[] = [];
+	const occupyingItems: TablarItem[] = [];
 	for (const item of existingItems) {
-		if (excludeKey && item.key === excludeKey) continue;
+		if (excludeId && item.getId() === excludeId) continue;
 
+		const spans = item.getEffectiveSpans();
 		// Check if rectangles overlap
 		const noOverlap =
-			item.column >= column + columnSpan ||
-			column >= item.column + item.columnSpan ||
-			item.row >= row + rowSpan ||
-			row >= item.row + item.rowSpan;
+			item.getColumn() >= column + columnSpan ||
+			column >= item.getColumn() + spans.columnSpan ||
+			item.getRow() >= row + rowSpan ||
+			row >= item.getRow() + spans.rowSpan;
 
 		if (!noOverlap) {
 			occupyingItems.push(item);
@@ -186,17 +187,18 @@ export function checkCollision(
 export function findItemAtPhysicalCell(
 	physicalCol: number,
 	physicalRow: number,
-	items: GridItem[],
+	items: TablarItem[],
 	maxColumns: number,
 	maxRows: number,
 	rotation: Rotation,
-): GridItem | undefined {
+): TablarItem | undefined {
 	for (const item of items) {
+		const spans = item.getEffectiveSpans();
 		const rotated = rotateCoordinates(
-			item.column,
-			item.row,
-			item.columnSpan,
-			item.rowSpan,
+			item.getColumn(),
+			item.getRow(),
+			spans.columnSpan,
+			spans.rowSpan,
 			maxColumns,
 			maxRows,
 			rotation,

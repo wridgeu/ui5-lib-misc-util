@@ -19,8 +19,9 @@ import {
 	findItemAtPhysicalCell,
 	mapPhysicalToLogical,
 } from "./TablarGridHelper";
+import Element from "sap/ui/core/Element";
 import type Rotation from "./Rotation";
-import type { TablarDragResult, GridItem } from "./types";
+import type { TablarDragResult } from "./types";
 
 /**
  * `ItemNavigation` subclass that keeps the inherited `onfocusin` roving
@@ -402,9 +403,9 @@ export default class Tablar extends Control {
 				"focusin",
 				(e: FocusEvent) => {
 					const target = e.target as HTMLElement;
-					const key = target?.getAttribute("data-tablar-key");
-					if (key) {
-						const idx = this.getItems().findIndex((it) => it.getKey() === key);
+					const item = Element.closestTo(target) as TablarItem | undefined;
+					if (item) {
+						const idx = this.getItems().indexOf(item);
 						if (idx >= 0) {
 							this._focusedItemIndex = idx;
 						}
@@ -534,7 +535,7 @@ export default class Tablar extends Control {
 		const targetRow = dropPos.row + offset.offsetRow;
 
 		const draggedSpans = draggedControl.getEffectiveSpans();
-		const gridItems: GridItem[] = this.getItems().map((it) => it.toGridItem());
+		const items = this.getItems();
 		const collision = checkCollision(
 			targetCol,
 			targetRow,
@@ -542,8 +543,8 @@ export default class Tablar extends Control {
 			draggedSpans.rowSpan,
 			this.getColumns(),
 			this.getRows(),
-			gridItems,
-			draggedControl.getKey(),
+			items,
+			draggedControl.getId(),
 		);
 
 		// Determine indicator state: "valid" (empty), "swap" (feasible swap), "blocked"
@@ -553,7 +554,7 @@ export default class Tablar extends Control {
 			indicatorState = "valid";
 		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
 			swapPos = this._findSwapPosition(
-				draggedControl.getKey(),
+				draggedControl.getId(),
 				draggedSpans.columnSpan,
 				draggedSpans.rowSpan,
 				targetCol,
@@ -561,7 +562,7 @@ export default class Tablar extends Control {
 				collision.occupyingItems[0],
 				draggedControl.getColumn(),
 				draggedControl.getRow(),
-				gridItems,
+				items,
 			);
 			indicatorState = swapPos !== null ? "swap" : "blocked";
 		} else {
@@ -604,7 +605,7 @@ export default class Tablar extends Control {
 		columnSpan: number,
 		rowSpan: number,
 		state: "valid" | "swap" | "blocked",
-		swapTarget?: GridItem,
+		swapTarget?: TablarItem,
 		swapDestination?: { column: number; row: number },
 	): void {
 		const domRef = this.getDomRef();
@@ -646,10 +647,11 @@ export default class Tablar extends Control {
 		domRef.appendChild(this._indicatorGrid);
 
 		// For swap, show the occupied item's full area instead of the dragged item's
-		const displayCol = state === "swap" && swapTarget ? swapTarget.column : column;
-		const displayRow = state === "swap" && swapTarget ? swapTarget.row : row;
-		const displayColSpan = state === "swap" && swapTarget ? swapTarget.columnSpan : columnSpan;
-		const displayRowSpan = state === "swap" && swapTarget ? swapTarget.rowSpan : rowSpan;
+		const swapSpans = swapTarget?.getEffectiveSpans();
+		const displayCol = state === "swap" && swapTarget ? swapTarget.getColumn() : column;
+		const displayRow = state === "swap" && swapTarget ? swapTarget.getRow() : row;
+		const displayColSpan = state === "swap" && swapSpans ? swapSpans.columnSpan : columnSpan;
+		const displayRowSpan = state === "swap" && swapSpans ? swapSpans.rowSpan : rowSpan;
 
 		const rotated = rotateCoordinates(
 			displayCol,
@@ -680,11 +682,12 @@ export default class Tablar extends Control {
 		// Swap destination preview
 		const destIndicator = this._swapDestinationIndicator!;
 		if (state === "swap" && this.getShowSwapDestination() && swapTarget && swapDestination) {
+			const destSpans = swapTarget.getEffectiveSpans();
 			const destRotated = rotateCoordinates(
 				swapDestination.column,
 				swapDestination.row,
-				swapTarget.columnSpan,
-				swapTarget.rowSpan,
+				destSpans.columnSpan,
+				destSpans.rowSpan,
 				this.getColumns(),
 				this.getRows(),
 				this.getRotation(),
@@ -693,9 +696,11 @@ export default class Tablar extends Control {
 			destIndicator.style.gridRow = `${destRotated.row} / span ${destRotated.rowSpan}`;
 			destIndicator.style.display = "flex";
 
-			const swapItem = this.getItems().find((i) => i.getKey() === swapTarget.key);
 			destIndicator.textContent =
-				swapItem?.getIndicatorLabel() || swapTarget.key || swapItem?.getTitle() || "";
+				swapTarget.getIndicatorLabel() ||
+				swapTarget.getKey() ||
+				swapTarget.getTitle() ||
+				"";
 		} else {
 			destIndicator.style.display = "none";
 		}
@@ -753,7 +758,7 @@ export default class Tablar extends Control {
 		const targetRow = dropPos.row + offset.offsetRow;
 
 		const draggedSpans = draggedControl.getEffectiveSpans();
-		const gridItems: GridItem[] = this.getItems().map((it) => it.toGridItem());
+		const items = this.getItems();
 
 		const collision = checkCollision(
 			targetCol,
@@ -762,8 +767,8 @@ export default class Tablar extends Control {
 			draggedSpans.rowSpan,
 			this.getColumns(),
 			this.getRows(),
-			gridItems,
-			draggedControl.getKey(),
+			items,
+			draggedControl.getId(),
 		);
 
 		// Capture source position before any updates
@@ -772,18 +777,14 @@ export default class Tablar extends Control {
 
 		// Determine the action and occupying items
 		let action: "move" | "swap" | "blocked";
-		const occupyingTablarItems = collision.occupyingItems
-			.map((gi) => this.getItems().find((i) => i.getKey() === gi.key))
-			.filter(Boolean) as TablarItem[];
 
 		let swapPos: { column: number; row: number } | null = null;
 		if (collision.fits) {
 			action = "move";
 		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length > 0) {
 			if (collision.occupyingItems.length === 1) {
-				const draggedSpans = draggedControl.getEffectiveSpans();
 				swapPos = this._findSwapPosition(
-					draggedControl.getKey(),
+					draggedControl.getId(),
 					draggedSpans.columnSpan,
 					draggedSpans.rowSpan,
 					targetCol,
@@ -791,7 +792,7 @@ export default class Tablar extends Control {
 					collision.occupyingItems[0],
 					sourceCol,
 					sourceRow,
-					gridItems,
+					items,
 				);
 				action = swapPos !== null ? "swap" : "blocked";
 			} else {
@@ -818,7 +819,7 @@ export default class Tablar extends Control {
 			dragged: draggedControl,
 			targetColumn: targetCol,
 			targetRow: targetRow,
-			occupyingItems: occupyingTablarItems,
+			occupyingItems: collision.occupyingItems,
 			action,
 			browserEvent,
 		});
@@ -830,7 +831,7 @@ export default class Tablar extends Control {
 				sourceRow: sourceRow,
 				targetColumn: targetCol,
 				targetRow: targetRow,
-				occupyingItems: occupyingTablarItems,
+				occupyingItems: collision.occupyingItems,
 				result: { success: false, reason: "Denied by consumer" } as TablarDragResult,
 				browserEvent,
 			});
@@ -865,7 +866,7 @@ export default class Tablar extends Control {
 			sourceRow: sourceRow,
 			targetColumn: targetCol,
 			targetRow: targetRow,
-			occupyingItems: occupyingTablarItems,
+			occupyingItems: collision.occupyingItems,
 			result,
 			browserEvent,
 		});
@@ -879,18 +880,15 @@ export default class Tablar extends Control {
 		dragged: TablarItem,
 		targetCol: number,
 		targetRow: number,
-		collision?: { occupyingItems: GridItem[] },
+		collision?: { occupyingItems: TablarItem[] },
 		swapPosition?: { column: number; row: number },
 	): void {
 		if (collision) {
 			const destCol = swapPosition?.column ?? dragged.getColumn();
 			const destRow = swapPosition?.row ?? dragged.getRow();
 			for (const occItem of collision.occupyingItems) {
-				const tablarItem = this.getItems().find((i) => i.getKey() === occItem.key);
-				if (tablarItem) {
-					tablarItem.setProperty("column", destCol);
-					tablarItem.setProperty("row", destRow);
-				}
+				occItem.setProperty("column", destCol);
+				occItem.setProperty("row", destRow);
 			}
 		}
 		dragged.setProperty("column", targetCol);
@@ -956,10 +954,9 @@ export default class Tablar extends Control {
 		const columns = this.getColumns();
 		const rows = this.getRows();
 		const rotation = this.getRotation();
-		const focusedKey = focused.getKey();
+		const focusedId = focused.getId();
 		const phys = this._getPhysicalPosition(focused);
 		const dims = this._getPhysicalDimensions();
-		const gridItems = items.map((it) => it.toGridItem());
 
 		let primary: number;
 		let primaryLimit: number;
@@ -990,9 +987,9 @@ export default class Tablar extends Control {
 			for (let scan = scanStart; scan <= scanEnd; scan++) {
 				const col = isVertical ? scan : primary;
 				const row = isVertical ? primary : scan;
-				const found = findItemAtPhysicalCell(col, row, gridItems, columns, rows, rotation);
-				if (found && found.key !== focusedKey) {
-					const idx = items.findIndex((it) => it.getKey() === found.key);
+				const found = findItemAtPhysicalCell(col, row, items, columns, rows, rotation);
+				if (found && found.getId() !== focusedId) {
+					const idx = items.indexOf(found);
 					if (idx >= 0) this._focusItem(idx);
 					return;
 				}
@@ -1090,15 +1087,15 @@ export default class Tablar extends Control {
 	 * item's source, then returns the first collision-free one.
 	 */
 	private _findSwapPosition(
-		draggedKey: string,
+		draggedId: string,
 		draggedColSpan: number,
 		draggedRowSpan: number,
 		targetCol: number,
 		targetRow: number,
-		occItem: GridItem,
+		occItem: TablarItem,
 		sourceCol: number,
 		sourceRow: number,
-		gridItems: GridItem[],
+		items: TablarItem[],
 	): { column: number; row: number } | null {
 		const cols = this.getColumns();
 		const rows = this.getRows();
@@ -1113,19 +1110,35 @@ export default class Tablar extends Control {
 			return null;
 		}
 
-		const filtered = gridItems.filter((gi) => gi.key !== draggedKey && gi.key !== occItem.key);
-		filtered.push({
-			key: draggedKey,
+		// Build a plain rectangle list for hypothetical collision testing:
+		// all items except the dragged and occupied, plus the dragged at its target.
+		const occId = occItem.getId();
+		const rects: Array<{ column: number; row: number; columnSpan: number; rowSpan: number }> =
+			[];
+		for (const it of items) {
+			const id = it.getId();
+			if (id === draggedId || id === occId) continue;
+			const spans = it.getEffectiveSpans();
+			rects.push({
+				column: it.getColumn(),
+				row: it.getRow(),
+				columnSpan: spans.columnSpan,
+				rowSpan: spans.rowSpan,
+			});
+		}
+		rects.push({
 			column: targetCol,
 			row: targetRow,
 			columnSpan: draggedColSpan,
 			rowSpan: draggedRowSpan,
 		});
 
+		const occSpans = occItem.getEffectiveSpans();
+
 		// Build all valid positions for the occupied item's span, sorted
 		// by Manhattan distance from the dragged item's source position.
-		const maxCol = cols - occItem.columnSpan + 1;
-		const maxRow = rows - occItem.rowSpan + 1;
+		const maxCol = cols - occSpans.columnSpan + 1;
+		const maxRow = rows - occSpans.rowSpan + 1;
 		const candidates: Array<{ column: number; row: number; dist: number }> = [];
 		for (let r = 1; r <= maxRow; r++) {
 			for (let c = 1; c <= maxCol; c++) {
@@ -1139,17 +1152,28 @@ export default class Tablar extends Control {
 		candidates.sort((a, b) => a.dist - b.dist);
 
 		for (const pos of candidates) {
+			// Inline boundary + overlap check against the rect list
 			if (
-				checkCollision(
-					pos.column,
-					pos.row,
-					occItem.columnSpan,
-					occItem.rowSpan,
-					cols,
-					rows,
-					filtered,
-				).fits
+				pos.column < 1 ||
+				pos.row < 1 ||
+				pos.column + occSpans.columnSpan - 1 > cols ||
+				pos.row + occSpans.rowSpan - 1 > rows
 			) {
+				continue;
+			}
+			let fits = true;
+			for (const rect of rects) {
+				const noOverlap =
+					rect.column >= pos.column + occSpans.columnSpan ||
+					pos.column >= rect.column + rect.columnSpan ||
+					rect.row >= pos.row + occSpans.rowSpan ||
+					pos.row >= rect.row + rect.rowSpan;
+				if (!noOverlap) {
+					fits = false;
+					break;
+				}
+			}
+			if (fits) {
 				return { column: pos.column, row: pos.row };
 			}
 		}
@@ -1211,7 +1235,7 @@ export default class Tablar extends Control {
 		state.indicatorCol = logical.column;
 		state.indicatorRow = logical.row;
 
-		const gridItems = this.getItems().map((it) => it.toGridItem());
+		const items = this.getItems();
 		const collision = checkCollision(
 			logical.column,
 			logical.row,
@@ -1219,8 +1243,8 @@ export default class Tablar extends Control {
 			draggedSpans.rowSpan,
 			this.getColumns(),
 			this.getRows(),
-			gridItems,
-			dragged.getKey(),
+			items,
+			dragged.getId(),
 		);
 
 		let indicatorState: "valid" | "swap" | "blocked";
@@ -1229,7 +1253,7 @@ export default class Tablar extends Control {
 			indicatorState = "valid";
 		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
 			kbSwapPos = this._findSwapPosition(
-				dragged.getKey(),
+				dragged.getId(),
 				draggedSpans.columnSpan,
 				draggedSpans.rowSpan,
 				logical.column,
@@ -1237,7 +1261,7 @@ export default class Tablar extends Control {
 				collision.occupyingItems[0],
 				dragged.getColumn(),
 				dragged.getRow(),
-				gridItems,
+				items,
 			);
 			indicatorState = kbSwapPos !== null ? "swap" : "blocked";
 		} else {
@@ -1267,14 +1291,12 @@ export default class Tablar extends Control {
 		);
 
 		if (indicatorState === "swap" && collision.occupyingItems.length > 0) {
-			const swapItem = this.getItems().find(
-				(i) => i.getKey() === collision.occupyingItems[0].key,
-			);
+			const swapItem = collision.occupyingItems[0];
 			this._announce(
 				"TABLAR_A11Y_INDICATOR_SWAP",
 				logical.column,
 				logical.row,
-				swapItem?.getTitle() || swapItem?.getKey() || "",
+				swapItem.getTitle() || swapItem.getKey() || "",
 			);
 		} else {
 			const announceKey =
@@ -1298,10 +1320,7 @@ export default class Tablar extends Control {
 
 	onsapenter(event: jQuery.Event): void {
 		const target = event.target as HTMLElement | undefined;
-		const key = target?.getAttribute("data-tablar-key");
-		if (!key) return;
-
-		const item = this.getItems().find((it) => it.getKey() === key);
+		const item = Element.closestTo(target!) as TablarItem | undefined;
 		if (!item) return;
 
 		this.firePress({
@@ -1329,7 +1348,7 @@ export default class Tablar extends Control {
 		const tentativeRotation = state.tentativeRotation;
 
 		const draggedSpans = this._getSpansForRotation(dragged, tentativeRotation);
-		const gridItems = this.getItems().map((it) => it.toGridItem());
+		const items = this.getItems();
 		const collision = checkCollision(
 			targetCol,
 			targetRow,
@@ -1337,21 +1356,18 @@ export default class Tablar extends Control {
 			draggedSpans.rowSpan,
 			this.getColumns(),
 			this.getRows(),
-			gridItems,
-			dragged.getKey(),
+			items,
+			dragged.getId(),
 		);
 
 		let action: "move" | "swap" | "blocked";
-		const occupyingTablarItems = collision.occupyingItems
-			.map((gi) => this.getItems().find((i) => i.getKey() === gi.key))
-			.filter(Boolean) as TablarItem[];
 
 		let swapPos: { column: number; row: number } | null = null;
 		if (collision.fits) {
 			action = "move";
 		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
 			swapPos = this._findSwapPosition(
-				dragged.getKey(),
+				dragged.getId(),
 				draggedSpans.columnSpan,
 				draggedSpans.rowSpan,
 				targetCol,
@@ -1359,7 +1375,7 @@ export default class Tablar extends Control {
 				collision.occupyingItems[0],
 				sourceCol,
 				sourceRow,
-				gridItems,
+				items,
 			);
 			action = swapPos !== null ? "swap" : "blocked";
 		} else {
@@ -1374,7 +1390,7 @@ export default class Tablar extends Control {
 				sourceRow: sourceRow,
 				targetColumn: targetCol,
 				targetRow: targetRow,
-				occupyingItems: occupyingTablarItems,
+				occupyingItems: collision.occupyingItems,
 				result: {
 					success: false,
 					reason: "Target position is occupied",
@@ -1388,7 +1404,7 @@ export default class Tablar extends Control {
 			dragged,
 			targetColumn: targetCol,
 			targetRow: targetRow,
-			occupyingItems: occupyingTablarItems,
+			occupyingItems: collision.occupyingItems,
 			action,
 			browserEvent: undefined,
 		});
@@ -1425,7 +1441,7 @@ export default class Tablar extends Control {
 			sourceRow: sourceRow,
 			targetColumn: targetCol,
 			targetRow: targetRow,
-			occupyingItems: occupyingTablarItems,
+			occupyingItems: collision.occupyingItems,
 			result,
 			browserEvent: undefined,
 		});
@@ -1465,7 +1481,7 @@ export default class Tablar extends Control {
 		const newSpans = this._getSpansForRotation(state.draggedItem, newRotation);
 
 		// Check if the rotated footprint fits at current indicator position
-		const gridItems = this.getItems().map((it) => it.toGridItem());
+		const items = this.getItems();
 		const collision = checkCollision(
 			state.indicatorCol,
 			state.indicatorRow,
@@ -1473,8 +1489,8 @@ export default class Tablar extends Control {
 			newSpans.rowSpan,
 			this.getColumns(),
 			this.getRows(),
-			gridItems,
-			state.draggedItem.getKey(),
+			items,
+			state.draggedItem.getId(),
 		);
 
 		// Also check grid bounds
@@ -1504,7 +1520,7 @@ export default class Tablar extends Control {
 			indicatorState = "valid";
 		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
 			rotSwapPos = this._findSwapPosition(
-				state.draggedItem.getKey(),
+				state.draggedItem.getId(),
 				newSpans.columnSpan,
 				newSpans.rowSpan,
 				state.indicatorCol,
@@ -1512,7 +1528,7 @@ export default class Tablar extends Control {
 				collision.occupyingItems[0],
 				state.draggedItem.getColumn(),
 				state.draggedItem.getRow(),
-				gridItems,
+				items,
 			);
 			indicatorState = rotSwapPos !== null ? "swap" : "blocked";
 		} else {
@@ -1582,7 +1598,6 @@ export default class Tablar extends Control {
 		const newSpans = this._getSpansForRotation(item, newRotation);
 
 		// Check if the rotated footprint fits at the current position
-		const gridItems = items.map((it) => it.toGridItem());
 		const collision = checkCollision(
 			item.getColumn(),
 			item.getRow(),
@@ -1590,8 +1605,8 @@ export default class Tablar extends Control {
 			newSpans.rowSpan,
 			this.getColumns(),
 			this.getRows(),
-			gridItems,
-			item.getKey(),
+			items,
+			item.getId(),
 		);
 
 		if (!collision.fits) {

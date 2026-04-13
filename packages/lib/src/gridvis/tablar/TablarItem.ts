@@ -1,5 +1,4 @@
 import Element from "sap/ui/core/Element";
-import type { GridItem } from "./types";
 
 /**
  * A grid cell element for the Tablar control.
@@ -60,21 +59,5 @@ export default class TablarItem extends Element {
 			return { columnSpan: this.getRowSpan(), rowSpan: this.getColumnSpan() };
 		}
 		return { columnSpan: this.getColumnSpan(), rowSpan: this.getRowSpan() };
-	}
-
-	/**
-	 * Converts to a plain GridItem for use with TablarGridHelper functions.
-	 *
-	 * @returns A plain object with key, column, row, columnSpan, and rowSpan
-	 */
-	toGridItem(): GridItem {
-		const spans = this.getEffectiveSpans();
-		return {
-			key: this.getKey(),
-			column: this.getColumn(),
-			row: this.getRow(),
-			columnSpan: spans.columnSpan,
-			rowSpan: spans.rowSpan,
-		};
 	}
 }
