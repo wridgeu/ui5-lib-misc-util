@@ -1,3 +1,4 @@
+import MessageToast from "sap/m/MessageToast";
 import type { Select$ChangeEvent } from "sap/m/Select";
 import type Popover from "sap/m/Popover";
 import type Control from "sap/ui/core/Control";
@@ -40,6 +41,8 @@ export default class GridvisTablar extends BaseController {
 			showGrid: false,
 			noDropZonesEnabled: false,
 			cornerStyle: "rounded",
+			activePreset: "default",
+			rotationAwareContent: false,
 			eventLog: "",
 		});
 		this.getView()!.setModel(playgroundModel, "playground");
@@ -89,6 +92,17 @@ export default class GridvisTablar extends BaseController {
 		popover.openBy(button);
 	}
 
+	public onItemAction(itemKey: string): void {
+		MessageToast.show(`Action triggered from item ${itemKey}`);
+		this.logEvent(`Item action: ${itemKey}`);
+	}
+
+	public onRotAwareInfoPress(): void {
+		const popover = this.byId("rotAwareInfoPopover") as Popover;
+		const button = this.byId("rotAwareInfoBtn") as Control;
+		popover.openBy(button);
+	}
+
 	public onCellDrop(event: Tablar$DropEvent): void {
 		const result = event.getParameter("result") as TablarDragResult | undefined;
 		const srcCol = event.getParameter("sourceColumn");
@@ -113,12 +127,14 @@ export default class GridvisTablar extends BaseController {
 		const selectedItem = event.getParameter("selectedItem");
 		if (!selectedItem) return;
 		const tablar = this.byId("demoTablar") as Control;
-		if (!tablar) return;
+		const tablarCustom = this.byId("demoTablarCustom") as Control;
 
 		if (selectedItem.getKey() === "sharp") {
-			tablar.addStyleClass("demoTablarSharpCorners");
+			tablar?.addStyleClass("demoTablarSharpCorners");
+			tablarCustom?.addStyleClass("demoTablarSharpCorners");
 		} else {
-			tablar.removeStyleClass("demoTablarSharpCorners");
+			tablar?.removeStyleClass("demoTablarSharpCorners");
+			tablarCustom?.removeStyleClass("demoTablarSharpCorners");
 		}
 	}
 
@@ -128,6 +144,7 @@ export default class GridvisTablar extends BaseController {
 		const key = selectedItem.getKey();
 		const tablarModel = this.getView()!.getModel("tablar") as JSONModel;
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		playgroundModel.setProperty("/activePreset", key);
 
 		const layouts: Record<string, { columns: number; rows: number; items: object[] }> = {
 			default: {
@@ -480,6 +497,11 @@ export default class GridvisTablar extends BaseController {
 					},
 				],
 			},
+			content: {
+				columns: 4,
+				rows: 3,
+				items: [],
+			},
 		};
 
 		const layout = layouts[key];
@@ -507,9 +529,13 @@ export default class GridvisTablar extends BaseController {
 		playgroundModel.setProperty("/dragDropAutoUpdate", true);
 		playgroundModel.setProperty("/cornerStyle", "rounded");
 		playgroundModel.setProperty("/noDropZonesEnabled", false);
+		playgroundModel.setProperty("/activePreset", "default");
+		playgroundModel.setProperty("/rotationAwareContent", false);
 
 		const tablar = this.byId("demoTablar") as Control;
 		tablar?.removeStyleClass("demoTablarSharpCorners");
+		const tablarCustom = this.byId("demoTablarCustom") as Control;
+		tablarCustom?.removeStyleClass("demoTablarSharpCorners");
 
 		this.logEvent("Layout reset to defaults");
 	}

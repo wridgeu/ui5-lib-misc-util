@@ -48,3 +48,21 @@
 	border-color: var(--sapErrorBorderColor);
 	opacity: 0.7;
 }
+
+/*
+ * Rotation-aware content — consumer-side CSS transform driven by
+ * core:CustomData writeToDom. The data-rotation-aware attribute is set
+ * via expression binding on VBox wrappers inside TablarItem content.
+ */
+[data-rotation-aware="90"] {
+	transform: rotate(90deg);
+	transform-origin: center center;
+}
+[data-rotation-aware="180"] {
+	transform: rotate(180deg);
+	transform-origin: center center;
+}
+[data-rotation-aware="270"] {
+	transform: rotate(270deg);
+	transform-origin: center center;
+}

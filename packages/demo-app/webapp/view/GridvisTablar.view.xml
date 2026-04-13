@@ -56,6 +56,7 @@
 									<core:Item key="sparse" text="Sparse" />
 									<core:Item key="full" text="Full 3x3" />
 									<core:Item key="spanning" text="Spanning" />
+									<core:Item key="content" text="Content" />
 								</items>
 							</Select>
 						</VBox>
@@ -77,11 +78,19 @@
 								<Button id="noDropInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onNoDropInfoPress" class="sapUiTinyMarginBegin" />
 							</HBox>
 						</VBox>
+						<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom"
+							visible="{= ${playground>/activePreset} === 'content'}">
+							<HBox alignItems="Center">
+								<CheckBox text="Rot. aware" selected="{playground>/rotationAwareContent}" />
+								<Button id="rotAwareInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onRotAwareInfoPress" class="sapUiTinyMarginBegin" />
+							</HBox>
+						</VBox>
 						<Button text="Reset" press=".onResetLayout" type="Transparent" class="sapUiTinyMarginEnd" />
 					</HBox>
 				</Panel>
 
 				<tablar:Tablar id="demoTablar"
+					visible="{= ${playground>/activePreset} !== 'content'}"
 					columns="{playground>/columns}" rows="{playground>/rows}"
 					cellWidth="{playground>/cellWidth}" cellHeight="{playground>/cellHeight}"
 					gap="{playground>/gap}"
@@ -102,6 +111,64 @@
 						state="{tablar>state}" />
 				</tablar:Tablar>
 
+				<tablar:Tablar id="demoTablarCustom"
+					visible="{= ${playground>/activePreset} === 'content'}"
+					columns="{playground>/columns}" rows="{playground>/rows}"
+					cellWidth="{playground>/cellWidth}" cellHeight="{playground>/cellHeight}"
+					gap="{playground>/gap}"
+					rotation="{= parseInt(${playground>/rotation}) }"
+					dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
+					dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"
+					showGrid="{playground>/showGrid}"
+					press=".onCellPress"
+					dropRequested=".onDropRequested"
+					drop=".onCellDrop"
+					rotateRequested=".onRotateRequested">
+					<tablar:TablarItem key="dash-1" column="1" row="1" columnSpan="2" rowSpan="1" state="success">
+						<VBox class="sapUiTinyMargin">
+							<customData>
+								<core:CustomData key="rotationAware"
+									value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
+									writeToDom="true" />
+							</customData>
+							<Title text="Dashboard" level="H6" />
+							<ProgressIndicator percentValue="72" displayValue="72%" state="Success" class="sapUiTinyMarginTop" />
+						</VBox>
+					</tablar:TablarItem>
+					<tablar:TablarItem key="action-1" column="3" row="1" columnSpan="1" rowSpan="2" state="">
+						<VBox class="sapUiTinyMargin">
+							<customData>
+								<core:CustomData key="rotationAware"
+									value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
+									writeToDom="true" />
+							</customData>
+							<Title text="Zone A" level="H6" />
+							<Button text="Inspect" press=".onItemAction('action-1')" type="Transparent" class="sapUiTinyMarginTop" />
+						</VBox>
+					</tablar:TablarItem>
+					<tablar:TablarItem key="status-1" column="4" row="1" columnSpan="1" rowSpan="1" state="warning">
+						<VBox class="sapUiTinyMargin">
+							<customData>
+								<core:CustomData key="rotationAware"
+									value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
+									writeToDom="true" />
+							</customData>
+							<ObjectStatus text="Maintenance" state="Warning" />
+						</VBox>
+					</tablar:TablarItem>
+					<tablar:TablarItem key="action-2" column="1" row="2" columnSpan="2" rowSpan="1" state="occupied">
+						<VBox class="sapUiTinyMargin">
+							<customData>
+								<core:CustomData key="rotationAware"
+									value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
+									writeToDom="true" />
+							</customData>
+							<Title text="Zone B" level="H6" />
+							<Button text="Details" press=".onItemAction('action-2')" type="Transparent" class="sapUiTinyMarginTop" />
+						</VBox>
+					</tablar:TablarItem>
+				</tablar:Tablar>
+
 				<core:Fragment fragmentName="demo.util.app.fragment.KeyboardShortcuts" type="XML" />
 				<core:Fragment fragmentName="demo.util.app.fragment.EventLog" type="XML" />
 			</VBox>
@@ -110,6 +177,11 @@
 			<Popover id="noDropInfoPopover" title="No-Drop Zones" placement="Auto">
 				<VBox class="sapUiSmallMargin" width="20rem">
 					<Text text="This is consumer-side logic. The library fires dropRequested for every attempted drop. The application checks the target position, calls preventDefault() to block restricted cells, and applies its own CSS to mark them visually. The library itself has no concept of no-drop zones." />
+				</VBox>
+			</Popover>
+			<Popover id="rotAwareInfoPopover" title="Rotation-Aware Content" placement="Auto">
+				<VBox class="sapUiSmallMargin" width="20rem">
+					<Text text="This is consumer-side CSS. The library rotates item positions and swaps spans, but content inside stays upright by default. The consumer applies a CSS transform via core:CustomData with writeToDom, driven by expression binding on the grid rotation value. The library itself does not rotate content." />
 				</VBox>
 			</Popover>
 		</dependents>
