@@ -513,6 +513,11 @@ export default class GridvisTablar extends BaseController {
 
 		playgroundModel.setProperty("/columns", layout.columns);
 		playgroundModel.setProperty("/rows", layout.rows);
+		// Content preset uses square cells so 90/270 rotation looks correct
+		if (key === "content") {
+			playgroundModel.setProperty("/cellWidth", "8rem");
+			playgroundModel.setProperty("/cellHeight", "8rem");
+		}
 		tablarModel.setProperty("/items", layout.items);
 		this.logEvent(`Layout changed to: ${key}`);
 	}
