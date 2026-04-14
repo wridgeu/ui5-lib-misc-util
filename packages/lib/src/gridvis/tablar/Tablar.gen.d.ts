@@ -45,13 +45,24 @@ declare module "./Tablar" {
 		rows?: number | PropertyBindingInfo | `{${string}}`;
 
 		/**
-		 * Width of each grid cell (any CSS grid track size, e.g. "1fr", "auto", "5rem")
-		 */
+         * Width of each grid cell (any CSS grid track size, e.g. `"1fr"`, `"auto"`,
+        `"5rem"`). Interpreted as a *maximum* per track: the renderer wraps the
+        value in `minmax(0, …)` so when the container is smaller than the
+        intrinsic grid size, tracks shrink proportionally instead of
+        overflowing. This keeps the visual inside the Tablar's own bounds.
+        If you need strict fixed widths that overflow a narrow container,
+        override the grid-template on the Tablar root with higher-specificity
+        CSS (`.myClass.ui5MiscUtilTablar { grid-template-columns: ... }`) or
+        pass an already-`minmax()`-wrapped value — the renderer skips its
+        wrap when `minmax` is already present.
+         */
 		cellWidth?: cssgrid.CSSGridTrack | PropertyBindingInfo | `{${string}}`;
 
 		/**
-		 * Height of each grid cell (any CSS grid track size, e.g. "5rem", "1fr", "auto")
-		 */
+         * Height of each grid cell (any CSS grid track size, e.g. `"5rem"`,
+        `"1fr"`, `"auto"`). Same `minmax(0, …)` clamping semantics as
+        `cellWidth`.
+         */
 		cellHeight?: cssgrid.CSSGridTrack | PropertyBindingInfo | `{${string}}`;
 
 		/**
@@ -286,51 +297,73 @@ declare module "./Tablar" {
 		// property: cellWidth
 
 		/**
-		 * Gets current value of property "cellWidth".
-		 *
-		 * Width of each grid cell (any CSS grid track size, e.g. "1fr", "auto", "5rem")
-		 *
-		 * Default value is: "1fr"
-		 * @returns Value of property "cellWidth"
-		 */
+         * Gets current value of property "cellWidth".
+         *
+         * Width of each grid cell (any CSS grid track size, e.g. `"1fr"`, `"auto"`,
+        `"5rem"`). Interpreted as a *maximum* per track: the renderer wraps the
+        value in `minmax(0, …)` so when the container is smaller than the
+        intrinsic grid size, tracks shrink proportionally instead of
+        overflowing. This keeps the visual inside the Tablar's own bounds.
+        If you need strict fixed widths that overflow a narrow container,
+        override the grid-template on the Tablar root with higher-specificity
+        CSS (`.myClass.ui5MiscUtilTablar { grid-template-columns: ... }`) or
+        pass an already-`minmax()`-wrapped value — the renderer skips its
+        wrap when `minmax` is already present.
+         *
+         * Default value is: "1fr"
+         * @returns Value of property "cellWidth"
+         */
 		getCellWidth(): cssgrid.CSSGridTrack;
 
 		/**
-		 * Sets a new value for property "cellWidth".
-		 *
-		 * Width of each grid cell (any CSS grid track size, e.g. "1fr", "auto", "5rem")
-		 *
-		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
-		 *
-		 * Default value is: "1fr"
-		 * @param [cellWidth="1fr"] New value for property "cellWidth"
-		 * @returns Reference to "this" in order to allow method chaining
-		 */
+         * Sets a new value for property "cellWidth".
+         *
+         * Width of each grid cell (any CSS grid track size, e.g. `"1fr"`, `"auto"`,
+        `"5rem"`). Interpreted as a *maximum* per track: the renderer wraps the
+        value in `minmax(0, …)` so when the container is smaller than the
+        intrinsic grid size, tracks shrink proportionally instead of
+        overflowing. This keeps the visual inside the Tablar's own bounds.
+        If you need strict fixed widths that overflow a narrow container,
+        override the grid-template on the Tablar root with higher-specificity
+        CSS (`.myClass.ui5MiscUtilTablar { grid-template-columns: ... }`) or
+        pass an already-`minmax()`-wrapped value — the renderer skips its
+        wrap when `minmax` is already present.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: "1fr"
+         * @param [cellWidth="1fr"] New value for property "cellWidth"
+         * @returns Reference to "this" in order to allow method chaining
+         */
 		setCellWidth(cellWidth: cssgrid.CSSGridTrack): this;
 
 		// property: cellHeight
 
 		/**
-		 * Gets current value of property "cellHeight".
-		 *
-		 * Height of each grid cell (any CSS grid track size, e.g. "5rem", "1fr", "auto")
-		 *
-		 * Default value is: "5rem"
-		 * @returns Value of property "cellHeight"
-		 */
+         * Gets current value of property "cellHeight".
+         *
+         * Height of each grid cell (any CSS grid track size, e.g. `"5rem"`,
+        `"1fr"`, `"auto"`). Same `minmax(0, …)` clamping semantics as
+        `cellWidth`.
+         *
+         * Default value is: "5rem"
+         * @returns Value of property "cellHeight"
+         */
 		getCellHeight(): cssgrid.CSSGridTrack;
 
 		/**
-		 * Sets a new value for property "cellHeight".
-		 *
-		 * Height of each grid cell (any CSS grid track size, e.g. "5rem", "1fr", "auto")
-		 *
-		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
-		 *
-		 * Default value is: "5rem"
-		 * @param [cellHeight="5rem"] New value for property "cellHeight"
-		 * @returns Reference to "this" in order to allow method chaining
-		 */
+         * Sets a new value for property "cellHeight".
+         *
+         * Height of each grid cell (any CSS grid track size, e.g. `"5rem"`,
+        `"1fr"`, `"auto"`). Same `minmax(0, …)` clamping semantics as
+        `cellWidth`.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: "5rem"
+         * @param [cellHeight="5rem"] New value for property "cellHeight"
+         * @returns Reference to "this" in order to allow method chaining
+         */
 		setCellHeight(cellHeight: cssgrid.CSSGridTrack): this;
 
 		// property: gap

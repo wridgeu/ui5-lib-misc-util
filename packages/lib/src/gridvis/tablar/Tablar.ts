@@ -153,13 +153,28 @@ export default class Tablar extends Control {
 			columns: { type: "int", group: "Data", defaultValue: 1 },
 			/** Number of rows in the grid */
 			rows: { type: "int", group: "Data", defaultValue: 1 },
-			/** Width of each grid cell (any CSS grid track size, e.g. "1fr", "auto", "5rem") */
+			/**
+			 * Width of each grid cell (any CSS grid track size, e.g. `"1fr"`, `"auto"`,
+			 * `"5rem"`). Interpreted as a *maximum* per track: the renderer wraps the
+			 * value in `minmax(0, …)` so when the container is smaller than the
+			 * intrinsic grid size, tracks shrink proportionally instead of
+			 * overflowing. This keeps the visual inside the Tablar's own bounds.
+			 * If you need strict fixed widths that overflow a narrow container,
+			 * override the grid-template on the Tablar root with higher-specificity
+			 * CSS (`.myClass.ui5MiscUtilTablar { grid-template-columns: ... }`) or
+			 * pass an already-`minmax()`-wrapped value — the renderer skips its
+			 * wrap when `minmax` is already present.
+			 */
 			cellWidth: {
 				type: "sap.ui.layout.cssgrid.CSSGridTrack",
 				group: "Appearance",
 				defaultValue: "1fr",
 			},
-			/** Height of each grid cell (any CSS grid track size, e.g. "5rem", "1fr", "auto") */
+			/**
+			 * Height of each grid cell (any CSS grid track size, e.g. `"5rem"`,
+			 * `"1fr"`, `"auto"`). Same `minmax(0, …)` clamping semantics as
+			 * `cellWidth`.
+			 */
 			cellHeight: {
 				type: "sap.ui.layout.cssgrid.CSSGridTrack",
 				group: "Appearance",

@@ -485,6 +485,30 @@ Only the displaced item animates. The dragged item snaps to its target because t
 
 Back-to-back swaps cancel the prior animation cleanly via the Web Animations API; the next FLIP starts from the item's current visual position, so rapid drag activity flows continuously without jumps.
 
+#### Container sizing contract
+
+The Tablar is a CSS Grid container. Its size is driven by four properties working together:
+
+| Property                   | Role                                    | Default            |
+| -------------------------- | --------------------------------------- | ------------------ |
+| `width` / `height`         | Container size (any `CSSSize`)          | `""` (auto)        |
+| `columns` / `rows`         | Logical grid topology                   | `1` / `1`          |
+| `cellWidth` / `cellHeight` | Track distribution (any `CSSGridTrack`) | `"1fr"` / `"5rem"` |
+| `gap`                      | Gap between cells                       | `"0.25rem"`        |
+
+**Container-first, cells fit within.** The renderer wraps every track size in `minmax(0, <cellWidth>)`, so `cellWidth` / `cellHeight` are interpreted as a **maximum per track**. When the container is smaller than the intrinsic grid size (`columns × cellWidth + gaps > width`, or the row analogue), tracks shrink proportionally rather than overflowing the container. When the container is the same size or larger, tracks use the declared cell size exactly. `1fr` and `auto` behave identically under the wrap (`minmax(0, 1fr) ≡ 1fr`, `minmax(0, auto) ≡ auto`).
+
+The practical consequence: `cellWidth` is a hint the Tablar tries to honor but will not let cells spill past the container's own bounds. If you genuinely need strict cell sizes that overflow a narrow container, override the grid template on the Tablar root via consumer CSS (higher-specificity selector wins; `!important` works as a last resort):
+
+```less
+.myAppOverflowTablar.ui5MiscUtilTablar {
+	grid-template-columns: repeat(6, 10rem); /* raw, no minmax wrap */
+	overflow: auto; /* allow horizontal scroll */
+}
+```
+
+**Smart-default container size.** When `width` / `height` are left empty, the renderer detects whether `cellWidth` / `cellHeight` contain `fr` or `%`. Flexible tracks need a parent-supplied width to flex into, so the container stays block-level (`width: auto`, stretches to parent). Fixed-unit tracks have an intrinsic size, so the container uses `fit-content` and hugs its grid. Override either default with the CSS custom properties `--ui5MiscUtilTablar-width` / `--ui5MiscUtilTablar-height` or by setting the `width` / `height` properties explicitly.
+
 #### Drag stability contract
 
 Grid configuration must be stable during an active drag. Changing `columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, or `rotation` between `dragStart` and `dragEnd` is undefined behavior: cached track sizes in the drag session no longer match the new layout, and the drop indicator visibly misaligns. This matches HTML5 native DnD, React DnD, and SortableJS conventions.
