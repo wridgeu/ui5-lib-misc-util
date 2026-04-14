@@ -889,9 +889,27 @@ export default class Tablar extends Control {
 			this.getRotation(),
 		);
 
+		// Clamp placement to the explicit grid bounds. The mirror grid's
+		// `grid-template-columns` / `grid-template-rows` only cover the
+		// declared tracks; placing a child at `N / span M` where
+		// `N + M - 1` exceeds the declared count forces CSS Grid to add
+		// implicit tracks. With `grid-auto-columns: auto` (the default)
+		// and a container wider than the sum of the explicit tracks (as
+		// happens with `cellWidth: "5rem"` in a Tablar that inherits flex
+		// width from its parent), the implicit track absorbs the
+		// remaining horizontal space and the "blocked" overlay balloons
+		// to fill the empty area. Clamping keeps the indicator visually
+		// inside the grid regardless of where the cursor is; the
+		// "blocked" class still communicates that the target is invalid.
+		const physical = this._getPhysicalDimensions();
+		const maxCol = Math.max(1, physical.cols - rotated.columnSpan + 1);
+		const maxRow = Math.max(1, physical.rows - rotated.rowSpan + 1);
+		const clampedCol = Math.max(1, Math.min(rotated.column, maxCol));
+		const clampedRow = Math.max(1, Math.min(rotated.row, maxRow));
+
 		const indicator = this._dropIndicator!;
-		indicator.style.gridColumn = `${rotated.column} / span ${rotated.columnSpan}`;
-		indicator.style.gridRow = `${rotated.row} / span ${rotated.rowSpan}`;
+		indicator.style.gridColumn = `${clampedCol} / span ${rotated.columnSpan}`;
+		indicator.style.gridRow = `${clampedRow} / span ${rotated.rowSpan}`;
 
 		indicator.classList.toggle("ui5MiscUtilTablarDropIndicator--valid", state === "valid");
 		indicator.classList.toggle("ui5MiscUtilTablarDropIndicator--swap", state === "swap");
@@ -918,8 +936,12 @@ export default class Tablar extends Control {
 				this.getRows(),
 				this.getRotation(),
 			);
-			destIndicator.style.gridColumn = `${destRotated.column} / span ${destRotated.columnSpan}`;
-			destIndicator.style.gridRow = `${destRotated.row} / span ${destRotated.rowSpan}`;
+			const destMaxCol = Math.max(1, physical.cols - destRotated.columnSpan + 1);
+			const destMaxRow = Math.max(1, physical.rows - destRotated.rowSpan + 1);
+			const destClampedCol = Math.max(1, Math.min(destRotated.column, destMaxCol));
+			const destClampedRow = Math.max(1, Math.min(destRotated.row, destMaxRow));
+			destIndicator.style.gridColumn = `${destClampedCol} / span ${destRotated.columnSpan}`;
+			destIndicator.style.gridRow = `${destClampedRow} / span ${destRotated.rowSpan}`;
 			destIndicator.style.display = "flex";
 
 			destIndicator.textContent =
