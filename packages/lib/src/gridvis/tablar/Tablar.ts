@@ -320,6 +320,14 @@ export default class Tablar extends Control {
 	 */
 	private _pendingFlip!: Map<TablarItem, DOMRect> | undefined;
 
+	/**
+	 * Aborts the transitionend listeners of in-flight FLIP animations on
+	 * each new swap (and on `exit()`), preventing stale closures from a
+	 * previous swap from clobbering an animation that started after them.
+	 * Recreated per `_runPendingFlip` invocation.
+	 */
+	private _flipAbortController!: AbortController | undefined;
+
 	init(): void {
 		this._dropIndicator = undefined;
 		this._indicatorGrid = undefined;
@@ -330,6 +338,7 @@ export default class Tablar extends Control {
 		this._domListenerController = undefined;
 		this._keyboardDragState = undefined;
 		this._pendingFlip = undefined;
+		this._flipAbortController = undefined;
 
 		// @ts-expect-error — DOM refs are set in onAfterRendering.
 		this._itemNavigation = new TablarFocusDelegate(null, []);
@@ -1060,6 +1069,13 @@ export default class Tablar extends Control {
 		if (!pending) return;
 		this._pendingFlip = undefined;
 
+		// Abort listeners from any previous in-flight FLIP. Stale closures
+		// from a prior swap would otherwise fire on this swap's transitionend
+		// and reset transition/transform mid-animation.
+		this._flipAbortController?.abort();
+		this._flipAbortController = new AbortController();
+		const { signal } = this._flipAbortController;
+
 		for (const [item, fromRect] of pending) {
 			const dom = item.getDomRef() as HTMLElement | null;
 			if (!dom) continue;
@@ -1077,12 +1093,14 @@ export default class Tablar extends Control {
 			dom.style.transition = `transform ${SWAP_ANIMATION_DURATION_MS}ms ${SWAP_ANIMATION_EASING}`;
 			dom.style.transform = "";
 
-			const cleanup = (): void => {
-				dom.style.transition = "";
-				dom.style.transform = "";
-				dom.removeEventListener("transitionend", cleanup);
-			};
-			dom.addEventListener("transitionend", cleanup);
+			dom.addEventListener(
+				"transitionend",
+				() => {
+					dom.style.transition = "";
+					dom.style.transform = "";
+				},
+				{ once: true, signal },
+			);
 		}
 	}
 
@@ -1887,6 +1905,9 @@ export default class Tablar extends Control {
 	exit(): void {
 		this._domListenerController?.abort();
 		this._domListenerController = undefined;
+		this._flipAbortController?.abort();
+		this._flipAbortController = undefined;
+		this._pendingFlip = undefined;
 		this._cancelKeyboardDrag();
 		this._removeDropIndicator();
 		this._resourceBundle = undefined;

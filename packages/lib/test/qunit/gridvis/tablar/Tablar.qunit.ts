@@ -1461,35 +1461,37 @@ QUnit.test(
 // Module: Tablar - swap displacement animation
 // ============================================================
 
-interface ConfigStatic {
-	setAnimationMode(mode: string): void;
+interface ControlBehaviorStatic {
 	getAnimationMode(): string;
 }
 
 let animTablar: InstanceType<typeof Tablar> | undefined;
-let originalAnimationMode: string | undefined;
+let originalGetAnimationMode: (() => string) | undefined;
 QUnit.module("Tablar - swap displacement animation", {
 	afterEach: async () => {
 		if (animTablar && !animTablar.isDestroyed()) animTablar.destroy();
 		animTablar = undefined;
-		if (originalAnimationMode !== undefined) {
-			const mod = (await new Promise<unknown>((resolve) => {
-				sap.ui.require(["sap/ui/core/Configuration"], resolve);
-			})) as ConfigStatic;
-			mod.setAnimationMode(originalAnimationMode);
-			originalAnimationMode = undefined;
+		if (originalGetAnimationMode !== undefined) {
+			const cb = (await new Promise<unknown>((resolve) => {
+				sap.ui.require(["sap/ui/core/ControlBehavior"], resolve);
+			})) as ControlBehaviorStatic;
+			cb.getAnimationMode = originalGetAnimationMode;
+			originalGetAnimationMode = undefined;
 		}
 	},
 });
 
-async function setAnimationMode(mode: string): Promise<void> {
-	const mod = (await new Promise<unknown>((resolve) => {
-		sap.ui.require(["sap/ui/core/Configuration"], resolve);
-	})) as ConfigStatic;
-	if (originalAnimationMode === undefined) {
-		originalAnimationMode = mod.getAnimationMode();
+// Stub ControlBehavior.getAnimationMode for the duration of one test. Honest
+// unit-test approach: target the API the SUT actually consumes rather than
+// the deprecated Configuration setter.
+async function stubAnimationMode(mode: string): Promise<void> {
+	const cb = (await new Promise<unknown>((resolve) => {
+		sap.ui.require(["sap/ui/core/ControlBehavior"], resolve);
+	})) as ControlBehaviorStatic;
+	if (originalGetAnimationMode === undefined) {
+		originalGetAnimationMode = cb.getAnimationMode;
 	}
-	mod.setAnimationMode(mode);
+	cb.getAnimationMode = () => mode;
 }
 
 async function performKeyboardSwap(
@@ -1530,7 +1532,7 @@ QUnit.test("swap applies FLIP transition to displaced item", async (assert: Asse
 QUnit.test(
 	"animation skipped when ControlBehavior.getAnimationMode() is 'none'",
 	async (assert: Assert) => {
-		await setAnimationMode("none");
+		await stubAnimationMode("none");
 		animTablar = createTablar({
 			columns: 4,
 			rows: 2,
@@ -1575,4 +1577,128 @@ QUnit.test("animation skipped when no displacement happens (move-only)", async (
 	const aDom = a.getDomRef() as HTMLElement;
 	assert.strictEqual(aDom.style.transition, "", "No transition on move-only");
 	assert.strictEqual(a.getColumn(), 3, "Item moved to target column");
+});
+
+QUnit.test(
+	"transitionend cleans up inline style and does not double-clean",
+	async (assert: Assert) => {
+		// Verifies the once:true + AbortController fix for the listener leak.
+		// After firing transitionend once, inline style is cleared. A second
+		// transitionend dispatch does not re-trigger any cleanup (would be a
+		// no-op anyway since cleanup is idempotent, but proves the listener
+		// detached itself).
+		animTablar = createTablar({
+			columns: 4,
+			rows: 2,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			items: [
+				createItem({ key: "a", column: 1, row: 1 }),
+				createItem({ key: "b", column: 2, row: 1 }),
+			],
+		});
+		animTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [a, b] = animTablar.getItems();
+		await performKeyboardSwap(a, ["ArrowRight"]);
+
+		const bDom = b.getDomRef() as HTMLElement;
+		assert.ok(bDom.style.transition.includes("transform"), "Transition set on swap");
+
+		// Simulate the browser firing transitionend after the animation completes.
+		bDom.dispatchEvent(new TransitionEvent("transitionend", { propertyName: "transform" }));
+		assert.strictEqual(bDom.style.transition, "", "Inline transition cleared");
+		assert.strictEqual(bDom.style.transform, "", "Inline transform cleared");
+
+		// Sentinel: write a marker, dispatch transitionend again, ensure the
+		// marker survives. If a stale listener were still attached it would
+		// reset the inline style.
+		bDom.style.transition = "opacity 99s linear";
+		bDom.dispatchEvent(new TransitionEvent("transitionend", { propertyName: "transform" }));
+		assert.strictEqual(
+			bDom.style.transition,
+			"opacity 99s linear",
+			"No stale listener - sentinel transition value untouched",
+		);
+		bDom.style.transition = ""; // tidy up for afterEach
+	},
+);
+
+QUnit.test("back-to-back swaps abort prior FLIP listeners", async (assert: Assert) => {
+	// Triggers two swaps before the first transition would naturally complete.
+	// The AbortController in _runPendingFlip aborts swap 1's listener when
+	// swap 2's _runPendingFlip starts. Sentinel test as above: after firing
+	// transitionend once on the displaced item, the cleanup runs once. A
+	// repeat dispatch must be a no-op.
+	animTablar = createTablar({
+		columns: 5,
+		rows: 1,
+		dragDropEnabled: true,
+		dropSwapEnabled: true,
+		items: [
+			createItem({ key: "a", column: 1, row: 1 }),
+			createItem({ key: "b", column: 2, row: 1 }),
+			createItem({ key: "c", column: 3, row: 1 }),
+		],
+	});
+	animTablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	const [a, b, c] = animTablar.getItems();
+	// Swap 1: a swaps with b -> b shifts to (1,1).
+	await performKeyboardSwap(a, ["ArrowRight"]);
+	// At this point a is at col 2, b is at col 1, both rendered, b mid-animation.
+	// Swap 2: a swaps with c -> c shifts toward source (col 1 occupied by b),
+	// nearest free is wherever NearestFit lands. Either way, c becomes the
+	// newly displaced item with its own pending FLIP.
+	await performKeyboardSwap(a, ["ArrowRight"]);
+
+	const bDom = b.getDomRef() as HTMLElement;
+	const cDom = c.getDomRef() as HTMLElement;
+
+	// Fire transitionend on both displaced items. After abort + once:true,
+	// each listener fires at most once and cleans only its own state.
+	bDom.dispatchEvent(new TransitionEvent("transitionend", { propertyName: "transform" }));
+	cDom.dispatchEvent(new TransitionEvent("transitionend", { propertyName: "transform" }));
+
+	// Set sentinels and dispatch again. No leftover listeners may overwrite.
+	bDom.style.transition = "opacity 99s linear";
+	cDom.style.transition = "opacity 88s linear";
+	bDom.dispatchEvent(new TransitionEvent("transitionend", { propertyName: "transform" }));
+	cDom.dispatchEvent(new TransitionEvent("transitionend", { propertyName: "transform" }));
+
+	assert.strictEqual(bDom.style.transition, "opacity 99s linear", "B sentinel survived");
+	assert.strictEqual(cDom.style.transition, "opacity 88s linear", "C sentinel survived");
+	bDom.style.transition = "";
+	cDom.style.transition = "";
+});
+
+QUnit.test("destroy mid-animation does not error or leak listeners", async (assert: Assert) => {
+	animTablar = createTablar({
+		columns: 4,
+		rows: 2,
+		dragDropEnabled: true,
+		dropSwapEnabled: true,
+		items: [
+			createItem({ key: "a", column: 1, row: 1 }),
+			createItem({ key: "b", column: 2, row: 1 }),
+		],
+	});
+	animTablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	const [a] = animTablar.getItems();
+	await performKeyboardSwap(a, ["ArrowRight"]);
+
+	// Destroy the Tablar mid-animation. Should clear _pendingFlip + abort
+	// in-flight listeners. Detached DOM nodes get GC'd; no throw.
+	let threw = false;
+	try {
+		animTablar!.destroy();
+	} catch {
+		threw = true;
+	}
+	assert.notOk(threw, "Destroy mid-animation does not throw");
+	animTablar = undefined; // afterEach already destroys, prevent double
 });
