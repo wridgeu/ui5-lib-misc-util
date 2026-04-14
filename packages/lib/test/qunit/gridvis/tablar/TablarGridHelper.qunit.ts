@@ -139,11 +139,10 @@ QUnit.test(
 
 QUnit.test("non-uniform tracks: gap between cells is honored", (assert: Assert) => {
 	// 2 cols of 100px with a 20px gap. Col 1: x in [0, 100). Gap: x in [100, 120).
-	// Col 2: x in [120, 220). Cursor at x=110 falls in the gap; clamps to nearest
-	// (last seen) track via the loop's continuation.
+	// Col 2: x in [120, 220). Cursor at x=110 falls in the gap and snaps forward
+	// to the next track: findTrackIndex advances the running cursor past col 1's
+	// end (100) and the gap, then returns col 2 whose end (220) exceeds 110.
 	const result = TablarGridHelper.calculatePosition(0, [100, 100], [100], 20, 0, 110, 50, 1, 2);
-	// In gap (x=110): findTrackIndex falls past col 1's end (100) and continues
-	// to col 2 (starts at 120). Returns last track scanned: col 2.
 	assert.strictEqual(result.column, 2, "Cursor in gap snaps to next track");
 });
 

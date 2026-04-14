@@ -408,7 +408,7 @@ export default class Tablar extends Control {
 		this._keyboardDragState = undefined;
 		this._pendingFlip = undefined;
 
-		// @ts-expect-error - DOM refs are set in onAfterRendering.
+		// @ts-expect-error — DOM refs are set in onAfterRendering.
 		this._itemNavigation = new TablarFocusDelegate(null, []);
 		this._itemNavigation.setCycling(false);
 		this.addEventDelegate(this._itemNavigation);

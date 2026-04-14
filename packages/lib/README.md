@@ -498,7 +498,10 @@ The Tablar is a CSS Grid container. Its size is driven by four properties workin
 
 **Container-first, cells fit within.** The renderer wraps every track size in `minmax(0, <cellWidth>)`, so `cellWidth` / `cellHeight` are interpreted as a **maximum per track**. When the container is smaller than the intrinsic grid size (`columns × cellWidth + gaps > width`, or the row analogue), tracks shrink proportionally rather than overflowing the container. When the container is the same size or larger, tracks use the declared cell size exactly. `1fr` and `auto` behave identically under the wrap (`minmax(0, 1fr) ≡ 1fr`, `minmax(0, auto) ≡ auto`).
 
-The practical consequence: `cellWidth` is a hint the Tablar tries to honor but will not let cells spill past the container's own bounds. If you genuinely need strict cell sizes that overflow a narrow container, override the grid template on the Tablar root via consumer CSS (higher-specificity selector wins; `!important` works as a last resort):
+The practical consequence: `cellWidth` is a hint the Tablar tries to honor but will not let cells spill past the container's own bounds. Two escape hatches for strict cell sizes:
+
+1. **Pass an already-`minmax()`-wrapped value as `cellWidth` / `cellHeight`.** The renderer skips its own `minmax(0, …)` wrap when the value already contains `minmax`, so `cellWidth="minmax(10rem, 10rem)"` produces tracks that refuse to shrink. Combine with a container `width` large enough (or `overflow: auto` on a wrapping parent) to allow the grid to overflow.
+2. **Override `grid-template-columns` on the Tablar root via consumer CSS** (higher-specificity selector wins; `!important` works as a last resort):
 
 ```less
 .myAppOverflowTablar.ui5MiscUtilTablar {
