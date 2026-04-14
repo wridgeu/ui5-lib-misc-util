@@ -4,6 +4,7 @@ dist/
 *.tsbuildinfo
 .superpowers/
 docs/superpowers/
+.worktrees/
 
 # Per-user Claude Code local settings (permission grants, etc.). Ignored so
 # that nothing from an individual developer's session leaks into the repo.

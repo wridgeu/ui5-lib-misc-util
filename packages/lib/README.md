@@ -467,13 +467,17 @@ Keyboard: press `R` on a focused item to rotate it 90° clockwise. During keyboa
 
 > **Note:** Rotation during mouse drag is not supported. The browser's native HTML5 Drag and Drop API does not dispatch keyboard events while a drag operation is active. Use keyboard DnD (Space to pick up) for full rotation support during drag.
 
-The `rotateRequested` event (cancelable) fires before any rotation is applied. Its payload includes `newColumn` and `newRow`. They equal the item's current position unless `placementMode="NearestFit"` shifted the item to make room for the rotated footprint.
+The `rotateRequested` event (cancelable) fires before a **standalone** rotation is applied: when the user presses `R` on a focused item without an active drag. Its payload includes `newColumn` and `newRow`. They equal the item's current position unless `placementMode="NearestFit"` shifted the item to make room for the rotated footprint.
+
+> **Drag-time rotation is vetoed via `dropRequested`, not `rotateRequested`.** When `R` is pressed during a keyboard drag, the rotation is tentative and the indicator updates to preview the new orientation; the rotation is committed at drop time as part of the drop action. Consumers who want to block specific drop+rotation combinations should call `preventDefault()` on `dropRequested`, which suppresses both the move and the associated rotation.
 
 > **Custom content note:** When using custom content via the `content` aggregation, consumers are responsible for ensuring their content renders correctly at any item rotation. The control only swaps the footprint dimensions; it does not transform or reflow the content.
 
 #### Placement mode
 
 The `placementMode` property governs how both swap and rotation resolve spatial conflicts.
+
+The default is `NearestFit`, which shifts items to a nearby valid slot when the exact target is blocked: swap places the displaced item at the nearest free position, and rotation may shift the rotating item itself within a small radius. Set `placementMode="Strict"` to require an exact fit and block the operation otherwise.
 
 | Value                    | Swap                                                                                        | Rotation                                                                                                  |
 | ------------------------ | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
