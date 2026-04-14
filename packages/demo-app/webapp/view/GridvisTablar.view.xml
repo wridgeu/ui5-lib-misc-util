@@ -138,32 +138,35 @@
 					class="sapUiTinyMarginBottom"
 					visible="{= !!${playground>/selectedItemKey} }"
 					design="Info">
-					<Title text="Selected item" level="H6" class="sapUiTinyMarginEnd" />
+					<Title text="Selected" level="H6" class="sapUiTinyMarginEnd" />
 					<ObjectStatus
 						text="{playground>/selectedItemKey}"
 						state="Information"
 						class="sapUiTinyMarginEnd" />
-					<Label text="@" />
-					<Text text="col {playground>/selectedItemColumn}, row {playground>/selectedItemRow}" class="sapUiTinyMarginEnd" />
+					<Text text="at ({playground>/selectedItemColumn}, {playground>/selectedItemRow})" />
 					<ToolbarSpacer />
-					<Label text="Col span" labelFor="selectedColSpanInput" />
-					<StepInput
-						id="selectedColSpanInput"
-						value="{playground>/selectedItemColumnSpan}"
-						min="1"
-						max="{playground>/columns}"
-						step="1"
-						width="6rem"
-						change=".onSelectedItemSpanChange" />
-					<Label text="Row span" labelFor="selectedRowSpanInput" class="sapUiSmallMarginBegin" />
-					<StepInput
-						id="selectedRowSpanInput"
-						value="{playground>/selectedItemRowSpan}"
-						min="1"
-						max="{playground>/rows}"
-						step="1"
-						width="6rem"
-						change=".onSelectedItemSpanChange" />
+					<HBox alignItems="Center" class="sapUiTinyMarginEnd">
+						<Label text="Col span" labelFor="selectedColSpanInput" class="sapUiTinyMarginEnd" />
+						<StepInput
+							id="selectedColSpanInput"
+							value="{playground>/selectedItemColumnSpan}"
+							min="1"
+							max="{playground>/columns}"
+							step="1"
+							width="7rem"
+							change=".onSelectedItemSpanChange" />
+					</HBox>
+					<HBox alignItems="Center" class="sapUiTinyMarginEnd">
+						<Label text="Row span" labelFor="selectedRowSpanInput" class="sapUiTinyMarginEnd" />
+						<StepInput
+							id="selectedRowSpanInput"
+							value="{playground>/selectedItemRowSpan}"
+							min="1"
+							max="{playground>/rows}"
+							step="1"
+							width="7rem"
+							change=".onSelectedItemSpanChange" />
+					</HBox>
 					<Button
 						icon="sap-icon://decline"
 						type="Transparent"
