@@ -486,9 +486,26 @@ The `placementMode` property governs how both swap and rotation resolve spatial 
 
 The runtime enum is registered on the library namespace. TypeScript consumers can `import type PlacementMode from "ui5/misc/util/gridvis/tablar/PlacementMode"` for type checking; string literals `"Strict"` / `"NearestFit"` are assignable directly.
 
-**Axis-biased swap displacement.** Under `NearestFit`, the displaced item prefers the slot along the dominant drag axis toward the vacated source. A drag down pushes the displaced item up within the same column; a drag right pushes it left within the same row. If that slot is blocked, the algorithm falls back to the nearest slot by Manhattan distance (no axis preference). Equal-magnitude diagonal drags resolve the tie toward vertical.
+**Axis-biased swap displacement.** Under `NearestFit`, the displaced item prefers the slot along the dominant drag axis toward the vacated source. A drag down pushes the displaced item up within the same column; a drag right pushes it left within the same row. If that slot is blocked, the algorithm falls back to the nearest slot by Manhattan distance (no axis preference). Exactly-diagonal drags (`|deltaCol| === |deltaRow|`) have no dominant axis; the bias is suppressed and the fallback applies directly.
 
-**Rotation repositioning cap.** Rotation shifts are capped at `max(2, ceil(min(columns, rows) / 3))` Manhattan cells. A 3x3 grid caps at 2, a 9x9 at 3, a 15x15 at 5. If no slot exists within the cap, the rotation is blocked. Swap has no cap because the drag target is user-chosen.
+**Rotation repositioning cap.** Rotation shifts are capped to prevent surprising jumps. The cap is **piece-relative**: it scales with the rotated item's footprint, not the grid.
+
+```
+cap(columnSpan, rowSpan) = max(2, ceil(max(columnSpan, rowSpan) / 2))
+```
+
+| Rotated footprint       | Cap |
+| ----------------------- | --- |
+| 1x1, 1x2, 2x1, 2x2      | 2   |
+| 1x3, 3x1, 1x4, 4x1, 2x3 | 2   |
+| 1x5, 5x1                | 3   |
+| 1x10, 10x1              | 5   |
+
+A 1x1 item on a 20x20 grid still caps at 2: no teleport. A 1x10 item gets the 5-cell leeway it needs to find a valid rotated slot. The formula mirrors the implicit rule in Tetris SRS wall kicks, where the allowed shift is roughly half the piece's bounding box.
+
+A grid-relative alternative (`max(2, ceil(min(columns, rows) / 3))`) was considered. It scales the cap with grid size: a 15x15 caps at 5 regardless of item. The piece-relative formula is preferred because it keeps small items predictable on sparse large grids while still giving large items the room they need.
+
+If no slot exists within the cap, the rotation is blocked. Swap has no cap because the drag target is user-chosen.
 
 **`rotateRequested` event payload.** Parameters: `item`, `oldRotation`, `newRotation`, `newColumn`, `newRow`, `browserEvent`. `newColumn` and `newRow` always carry the post-rotation target. `preventDefault()` blocks the rotation and any associated shift.
 

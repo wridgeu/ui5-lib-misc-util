@@ -1510,16 +1510,16 @@ QUnit.module("TablarGridHelper - findNearestFreePosition", {
 QUnit.test("returns source position when it is free", (assert: Assert) => {
 	const moving = createItem({ column: 2, row: 2, columnSpan: 1, rowSpan: 1 });
 	nearestFitCleanup.push(moving);
-	const result = TablarGridHelper.findNearestFreePosition(
-		1,
-		1,
-		2,
-		2,
-		4,
-		3,
-		[moving],
-		[moving.getId()],
-	);
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 1,
+		rowSpan: 1,
+		sourceCol: 2,
+		sourceRow: 2,
+		maxColumns: 4,
+		maxRows: 3,
+		existingItems: [moving],
+		excludeIds: [moving.getId()],
+	});
 	assert.deepEqual(result, { column: 2, row: 2 }, "Source is free -> returned as-is");
 });
 
@@ -1527,16 +1527,16 @@ QUnit.test("returns nearest-by-Manhattan when source is blocked", (assert: Asser
 	const moving = createItem({ column: 2, row: 2 });
 	const blocker = createItem({ column: 2, row: 2, columnSpan: 1, rowSpan: 1 });
 	nearestFitCleanup.push(moving, blocker);
-	const result = TablarGridHelper.findNearestFreePosition(
-		1,
-		1,
-		2,
-		2,
-		4,
-		3,
-		[blocker],
-		[moving.getId()],
-	);
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 1,
+		rowSpan: 1,
+		sourceCol: 2,
+		sourceRow: 2,
+		maxColumns: 4,
+		maxRows: 3,
+		existingItems: [blocker],
+		excludeIds: [moving.getId()],
+	});
 	assert.ok(result, "Found a position");
 	const dist = Math.abs(result!.column - 2) + Math.abs(result!.row - 2);
 	assert.strictEqual(dist, 1, "Distance 1 from source");
@@ -1546,16 +1546,16 @@ QUnit.test("respects multiple excludeIds", (assert: Assert) => {
 	const a = createItem({ column: 1, row: 1 });
 	const b = createItem({ column: 2, row: 1 });
 	nearestFitCleanup.push(a, b);
-	const result = TablarGridHelper.findNearestFreePosition(
-		1,
-		1,
-		1,
-		1,
-		4,
-		3,
-		[a, b],
-		[a.getId(), b.getId()],
-	);
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 1,
+		rowSpan: 1,
+		sourceCol: 1,
+		sourceRow: 1,
+		maxColumns: 4,
+		maxRows: 3,
+		existingItems: [a, b],
+		excludeIds: [a.getId(), b.getId()],
+	});
 	assert.deepEqual(result, { column: 1, row: 1 }, "All excludes respected");
 });
 
@@ -1563,17 +1563,17 @@ QUnit.test("respects extraBlockers (dragged at target)", (assert: Assert) => {
 	const moving = createItem({ column: 1, row: 1 });
 	nearestFitCleanup.push(moving);
 	const extra = { column: 1, row: 1, columnSpan: 1, rowSpan: 1 };
-	const result = TablarGridHelper.findNearestFreePosition(
-		1,
-		1,
-		1,
-		1,
-		4,
-		3,
-		[moving],
-		[moving.getId()],
-		[extra],
-	);
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 1,
+		rowSpan: 1,
+		sourceCol: 1,
+		sourceRow: 1,
+		maxColumns: 4,
+		maxRows: 3,
+		existingItems: [moving],
+		excludeIds: [moving.getId()],
+		extraBlockers: [extra],
+	});
 	assert.ok(result, "Found a position");
 	assert.notDeepEqual(result, { column: 1, row: 1 }, "Extra blocker rejected source");
 	const dist = Math.abs(result!.column - 1) + Math.abs(result!.row - 1);
@@ -1586,27 +1586,45 @@ QUnit.test("returns null when no free position exists", (assert: Assert) => {
 	const fill2 = createItem({ column: 1, row: 2 });
 	const fill3 = createItem({ column: 2, row: 2 });
 	nearestFitCleanup.push(moving, fill1, fill2, fill3);
-	const result = TablarGridHelper.findNearestFreePosition(
-		1,
-		1,
-		1,
-		1,
-		2,
-		2,
-		[moving, fill1, fill2, fill3],
-		[moving.getId()],
-		[{ column: 1, row: 1, columnSpan: 1, rowSpan: 1 }],
-	);
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 1,
+		rowSpan: 1,
+		sourceCol: 1,
+		sourceRow: 1,
+		maxColumns: 2,
+		maxRows: 2,
+		existingItems: [moving, fill1, fill2, fill3],
+		excludeIds: [moving.getId()],
+		extraBlockers: [{ column: 1, row: 1, columnSpan: 1, rowSpan: 1 }],
+	});
 	assert.strictEqual(result, null, "No free position -> null");
 });
 
 QUnit.test("boundary: full-grid span has exactly one position", (assert: Assert) => {
-	const result = TablarGridHelper.findNearestFreePosition(3, 2, 1, 1, 3, 2, [], []);
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 3,
+		rowSpan: 2,
+		sourceCol: 1,
+		sourceRow: 1,
+		maxColumns: 3,
+		maxRows: 2,
+		existingItems: [],
+		excludeIds: [],
+	});
 	assert.deepEqual(result, { column: 1, row: 1 }, "Only (1,1) valid for full-grid span");
 });
 
 QUnit.test("returns null when item span exceeds grid", (assert: Assert) => {
-	const result = TablarGridHelper.findNearestFreePosition(5, 1, 1, 1, 3, 2, [], []);
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 5,
+		rowSpan: 1,
+		sourceCol: 1,
+		sourceRow: 1,
+		maxColumns: 3,
+		maxRows: 2,
+		existingItems: [],
+		excludeIds: [],
+	});
 	assert.strictEqual(result, null, "Span > grid -> null");
 });
 
@@ -1614,38 +1632,36 @@ QUnit.test(
 	"axis bias: vertical drag prefers same-column opposite-direction candidate",
 	(assert: Assert) => {
 		// 3x3 grid. Source (2,2) blocked via extraBlocker. Drag down (deltaRow=+1).
-		// Equal-Manhattan candidates at dist 1: (1,2), (3,2), (2,1), (2,3).
-		// Axis-biased should prefer (2,1) — same column, opposite to drag direction.
-		const result = TablarGridHelper.findNearestFreePosition(
-			1,
-			1,
-			2,
-			2,
-			3,
-			3,
-			[],
-			[],
-			[{ column: 2, row: 2, columnSpan: 1, rowSpan: 1 }],
-			{ deltaCol: 0, deltaRow: 1 },
-		);
+		// Axis-biased should prefer a same-column-above slot (tier 0).
+		const result = TablarGridHelper.findNearestFreePosition({
+			columnSpan: 1,
+			rowSpan: 1,
+			sourceCol: 2,
+			sourceRow: 2,
+			maxColumns: 3,
+			maxRows: 3,
+			existingItems: [],
+			excludeIds: [],
+			extraBlockers: [{ column: 2, row: 2, columnSpan: 1, rowSpan: 1 }],
+			axisHint: { deltaCol: 0, deltaRow: 1 },
+		});
 		assert.deepEqual(result, { column: 2, row: 1 }, "Same column, opposite direction wins");
 	},
 );
 
 QUnit.test("axis bias: horizontal drag prefers same-row opposite-direction", (assert: Assert) => {
-	// 3x3, source (2,2) blocked, drag right (deltaCol=+1). Expect (1,2).
-	const result = TablarGridHelper.findNearestFreePosition(
-		1,
-		1,
-		2,
-		2,
-		3,
-		3,
-		[],
-		[],
-		[{ column: 2, row: 2, columnSpan: 1, rowSpan: 1 }],
-		{ deltaCol: 1, deltaRow: 0 },
-	);
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 1,
+		rowSpan: 1,
+		sourceCol: 2,
+		sourceRow: 2,
+		maxColumns: 3,
+		maxRows: 3,
+		existingItems: [],
+		excludeIds: [],
+		extraBlockers: [{ column: 2, row: 2, columnSpan: 1, rowSpan: 1 }],
+		axisHint: { deltaCol: 1, deltaRow: 0 },
+	});
 	assert.deepEqual(result, { column: 1, row: 2 }, "Same row, opposite direction wins");
 });
 
@@ -1654,33 +1670,25 @@ QUnit.test(
 	(assert: Assert) => {
 		const cleanup: TablarItem[] = [];
 		try {
-			// 3x3, source (2,2) blocked (extraBlocker), on-axis opposite (2,1) blocked.
-			// Vertical drag down. No tier 1 for "same-col same-direction" anymore —
-			// algorithm falls directly to Manhattan nearest. Expect (1,2) or (3,2)
-			// (dist 1 off-axis) over (2,3) (dist 1 same-col same-direction).
-			// Iteration order row-major -> (1,2) wins.
+			// Source (2,2) blocked, on-axis opposite (2,1) also blocked. Drag down.
+			// No tier 1 for "same-col same-direction" — Manhattan nearest wins.
 			const blocker = createItem({ column: 2, row: 1 });
 			cleanup.push(blocker);
-			const result = TablarGridHelper.findNearestFreePosition(
-				1,
-				1,
-				2,
-				2,
-				3,
-				3,
-				[blocker],
-				[],
-				[{ column: 2, row: 2, columnSpan: 1, rowSpan: 1 }],
-				{ deltaCol: 0, deltaRow: 1 },
-			);
+			const result = TablarGridHelper.findNearestFreePosition({
+				columnSpan: 1,
+				rowSpan: 1,
+				sourceCol: 2,
+				sourceRow: 2,
+				maxColumns: 3,
+				maxRows: 3,
+				existingItems: [blocker],
+				excludeIds: [],
+				extraBlockers: [{ column: 2, row: 2, columnSpan: 1, rowSpan: 1 }],
+				axisHint: { deltaCol: 0, deltaRow: 1 },
+			});
 			assert.ok(result, "Found a fallback");
 			const dist = Math.abs(result!.column - 2) + Math.abs(result!.row - 2);
-			assert.strictEqual(
-				dist,
-				1,
-				"Nearest off-axis at distance 1 beats same-axis distance 1",
-			);
-			// Specifically, (2,3) should NOT win — we prefer close off-axis over far same-axis.
+			assert.strictEqual(dist, 1, "Nearest by Manhattan (dist 1)");
 			assert.notDeepEqual(
 				result,
 				{ column: 2, row: 3 },
@@ -1693,119 +1701,124 @@ QUnit.test(
 );
 
 QUnit.test("axis bias: zero hint behaves like no hint", (assert: Assert) => {
-	const result = TablarGridHelper.findNearestFreePosition(
-		1,
-		1,
-		2,
-		2,
-		3,
-		3,
-		[],
-		[],
-		[{ column: 2, row: 2, columnSpan: 1, rowSpan: 1 }],
-		{ deltaCol: 0, deltaRow: 0 },
-	);
-	// Source blocked; four candidates at dist 1. Zero-delta hint treated as no hint;
-	// row-major iteration yields (2,1) first.
-	assert.deepEqual(result, { column: 2, row: 1 }, "Zero-delta hint degenerates to unbiased");
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 1,
+		rowSpan: 1,
+		sourceCol: 2,
+		sourceRow: 2,
+		maxColumns: 3,
+		maxRows: 3,
+		existingItems: [],
+		excludeIds: [],
+		extraBlockers: [{ column: 2, row: 2, columnSpan: 1, rowSpan: 1 }],
+		axisHint: { deltaCol: 0, deltaRow: 0 },
+	});
+	assert.ok(result, "Found a slot");
+	const dist = Math.abs(result!.column - 2) + Math.abs(result!.row - 2);
+	assert.strictEqual(dist, 1, "Zero-delta hint degenerates to Manhattan nearest");
 });
 
-QUnit.test("axis bias: diagonal drag with equal magnitude picks vertical", (assert: Assert) => {
-	const result = TablarGridHelper.findNearestFreePosition(
-		1,
-		1,
-		2,
-		2,
-		3,
-		3,
-		[],
-		[],
-		[{ column: 2, row: 2, columnSpan: 1, rowSpan: 1 }],
-		{ deltaCol: 1, deltaRow: 1 },
-	);
-	assert.deepEqual(result, { column: 2, row: 1 }, "Equal-magnitude ties resolve to vertical");
-});
+QUnit.test(
+	"axis bias: exactly-diagonal drag has no dominant axis (Manhattan fallback)",
+	(assert: Assert) => {
+		// When |dx| === |dy|, neither axis is dominant. Algorithm drops the bias
+		// and uses pure Manhattan. Pick one of four dist-1 candidates.
+		const result = TablarGridHelper.findNearestFreePosition({
+			columnSpan: 1,
+			rowSpan: 1,
+			sourceCol: 2,
+			sourceRow: 2,
+			maxColumns: 3,
+			maxRows: 3,
+			existingItems: [],
+			excludeIds: [],
+			extraBlockers: [{ column: 2, row: 2, columnSpan: 1, rowSpan: 1 }],
+			axisHint: { deltaCol: 1, deltaRow: 1 },
+		});
+		assert.ok(result, "Found a slot");
+		const dist = Math.abs(result!.column - 2) + Math.abs(result!.row - 2);
+		assert.strictEqual(dist, 1, "Nearest by Manhattan");
+	},
+);
 
 QUnit.test("axis bias: dominantly horizontal diagonal uses horizontal bias", (assert: Assert) => {
-	const result = TablarGridHelper.findNearestFreePosition(
-		1,
-		1,
-		2,
-		2,
-		3,
-		3,
-		[],
-		[],
-		[{ column: 2, row: 2, columnSpan: 1, rowSpan: 1 }],
-		{ deltaCol: 3, deltaRow: 1 },
-	);
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 1,
+		rowSpan: 1,
+		sourceCol: 2,
+		sourceRow: 2,
+		maxColumns: 3,
+		maxRows: 3,
+		existingItems: [],
+		excludeIds: [],
+		extraBlockers: [{ column: 2, row: 2, columnSpan: 1, rowSpan: 1 }],
+		axisHint: { deltaCol: 3, deltaRow: 1 },
+	});
 	assert.deepEqual(result, { column: 1, row: 2 }, "Dominant horizontal drag picks row bias");
 });
 
 QUnit.test("axis bias: dominantly vertical diagonal uses vertical bias", (assert: Assert) => {
-	const result = TablarGridHelper.findNearestFreePosition(
-		1,
-		1,
-		2,
-		2,
-		3,
-		3,
-		[],
-		[],
-		[{ column: 2, row: 2, columnSpan: 1, rowSpan: 1 }],
-		{ deltaCol: 1, deltaRow: 3 },
-	);
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 1,
+		rowSpan: 1,
+		sourceCol: 2,
+		sourceRow: 2,
+		maxColumns: 3,
+		maxRows: 3,
+		existingItems: [],
+		excludeIds: [],
+		extraBlockers: [{ column: 2, row: 2, columnSpan: 1, rowSpan: 1 }],
+		axisHint: { deltaCol: 1, deltaRow: 3 },
+	});
 	assert.deepEqual(result, { column: 2, row: 1 }, "Dominant vertical drag picks column bias");
 });
 
 QUnit.test("axis bias: drag up prefers same column going down (opposite)", (assert: Assert) => {
-	// Drag up (deltaRow = -1). Displaced should prefer to move down (positive direction).
-	const result = TablarGridHelper.findNearestFreePosition(
-		1,
-		1,
-		2,
-		2,
-		3,
-		3,
-		[],
-		[],
-		[{ column: 2, row: 2, columnSpan: 1, rowSpan: 1 }],
-		{ deltaCol: 0, deltaRow: -1 },
-	);
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 1,
+		rowSpan: 1,
+		sourceCol: 2,
+		sourceRow: 2,
+		maxColumns: 3,
+		maxRows: 3,
+		existingItems: [],
+		excludeIds: [],
+		extraBlockers: [{ column: 2, row: 2, columnSpan: 1, rowSpan: 1 }],
+		axisHint: { deltaCol: 0, deltaRow: -1 },
+	});
 	assert.deepEqual(result, { column: 2, row: 3 }, "Drag up -> displaced moves down");
 });
 
 QUnit.test("axis bias: drag left prefers same row going right (opposite)", (assert: Assert) => {
-	const result = TablarGridHelper.findNearestFreePosition(
-		1,
-		1,
-		2,
-		2,
-		3,
-		3,
-		[],
-		[],
-		[{ column: 2, row: 2, columnSpan: 1, rowSpan: 1 }],
-		{ deltaCol: -1, deltaRow: 0 },
-	);
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 1,
+		rowSpan: 1,
+		sourceCol: 2,
+		sourceRow: 2,
+		maxColumns: 3,
+		maxRows: 3,
+		existingItems: [],
+		excludeIds: [],
+		extraBlockers: [{ column: 2, row: 2, columnSpan: 1, rowSpan: 1 }],
+		axisHint: { deltaCol: -1, deltaRow: 0 },
+	});
 	assert.deepEqual(result, { column: 3, row: 2 }, "Drag left -> displaced moves right");
 });
 
 QUnit.test("axis bias: drag down-right diagonal, both dominant axes checked", (assert: Assert) => {
 	// Strongly down-right (deltaCol=1, deltaRow=2). Vertical wins since |dr| > |dc|.
-	// Expect (2,1) — same column, opposite of vertical drag direction.
-	const result = TablarGridHelper.findNearestFreePosition(
-		1,
-		1,
-		2,
-		2,
-		3,
-		3,
-		[],
-		[],
-		[{ column: 2, row: 2, columnSpan: 1, rowSpan: 1 }],
-		{ deltaCol: 1, deltaRow: 2 },
-	);
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 1,
+		rowSpan: 1,
+		sourceCol: 2,
+		sourceRow: 2,
+		maxColumns: 3,
+		maxRows: 3,
+		existingItems: [],
+		excludeIds: [],
+		extraBlockers: [{ column: 2, row: 2, columnSpan: 1, rowSpan: 1 }],
+		axisHint: { deltaCol: 1, deltaRow: 2 },
+	});
 	assert.deepEqual(result, { column: 2, row: 1 }, "Vertical-dominant diagonal picks col bias");
 });
 
@@ -1813,18 +1826,18 @@ QUnit.test(
 	"axis bias: drag up-left diagonal (both negative), horizontal-dominant",
 	(assert: Assert) => {
 		// deltaCol=-3, deltaRow=-1. Horizontal wins. Opposite of -3 is +col -> (3,2).
-		const result = TablarGridHelper.findNearestFreePosition(
-			1,
-			1,
-			2,
-			2,
-			3,
-			3,
-			[],
-			[],
-			[{ column: 2, row: 2, columnSpan: 1, rowSpan: 1 }],
-			{ deltaCol: -3, deltaRow: -1 },
-		);
+		const result = TablarGridHelper.findNearestFreePosition({
+			columnSpan: 1,
+			rowSpan: 1,
+			sourceCol: 2,
+			sourceRow: 2,
+			maxColumns: 3,
+			maxRows: 3,
+			existingItems: [],
+			excludeIds: [],
+			extraBlockers: [{ column: 2, row: 2, columnSpan: 1, rowSpan: 1 }],
+			axisHint: { deltaCol: -3, deltaRow: -1 },
+		});
 		assert.deepEqual(
 			result,
 			{ column: 3, row: 2 },
@@ -1838,75 +1851,111 @@ QUnit.test(
 // ---------------------------------------------------------------------------
 
 QUnit.test("degenerate: 0x0 grid returns null", (assert: Assert) => {
-	const result = TablarGridHelper.findNearestFreePosition(1, 1, 1, 1, 0, 0, [], []);
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 1,
+		rowSpan: 1,
+		sourceCol: 1,
+		sourceRow: 1,
+		maxColumns: 0,
+		maxRows: 0,
+		existingItems: [],
+		excludeIds: [],
+	});
 	assert.strictEqual(result, null, "Empty grid yields no candidates");
 });
 
 QUnit.test("degenerate: grid smaller than item span returns null", (assert: Assert) => {
-	const result = TablarGridHelper.findNearestFreePosition(3, 3, 1, 1, 2, 2, [], []);
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 3,
+		rowSpan: 3,
+		sourceCol: 1,
+		sourceRow: 1,
+		maxColumns: 2,
+		maxRows: 2,
+		existingItems: [],
+		excludeIds: [],
+	});
 	assert.strictEqual(result, null, "Item exceeds grid in both dimensions");
 });
 
 QUnit.test("edge: 1x1 grid with 1x1 item", (assert: Assert) => {
-	const result = TablarGridHelper.findNearestFreePosition(1, 1, 1, 1, 1, 1, [], []);
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 1,
+		rowSpan: 1,
+		sourceCol: 1,
+		sourceRow: 1,
+		maxColumns: 1,
+		maxRows: 1,
+		existingItems: [],
+		excludeIds: [],
+	});
 	assert.deepEqual(result, { column: 1, row: 1 }, "Single-cell grid");
 });
 
 QUnit.test("edge: 1-row grid with horizontal drag", (assert: Assert) => {
-	const result = TablarGridHelper.findNearestFreePosition(
-		1,
-		1,
-		3,
-		1,
-		5,
-		1,
-		[],
-		[],
-		[{ column: 3, row: 1, columnSpan: 1, rowSpan: 1 }],
-		{ deltaCol: 1, deltaRow: 0 },
-	);
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 1,
+		rowSpan: 1,
+		sourceCol: 3,
+		sourceRow: 1,
+		maxColumns: 5,
+		maxRows: 1,
+		existingItems: [],
+		excludeIds: [],
+		extraBlockers: [{ column: 3, row: 1, columnSpan: 1, rowSpan: 1 }],
+		axisHint: { deltaCol: 1, deltaRow: 0 },
+	});
 	assert.deepEqual(result, { column: 2, row: 1 }, "Horizontal bias in single-row grid");
 });
 
 QUnit.test("edge: 1-column grid with vertical drag", (assert: Assert) => {
-	const result = TablarGridHelper.findNearestFreePosition(
-		1,
-		1,
-		1,
-		3,
-		1,
-		5,
-		[],
-		[],
-		[{ column: 1, row: 3, columnSpan: 1, rowSpan: 1 }],
-		{ deltaCol: 0, deltaRow: 1 },
-	);
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 1,
+		rowSpan: 1,
+		sourceCol: 1,
+		sourceRow: 3,
+		maxColumns: 1,
+		maxRows: 5,
+		existingItems: [],
+		excludeIds: [],
+		extraBlockers: [{ column: 1, row: 3, columnSpan: 1, rowSpan: 1 }],
+		axisHint: { deltaCol: 0, deltaRow: 1 },
+	});
 	assert.deepEqual(result, { column: 1, row: 2 }, "Vertical bias in single-column grid");
 });
 
 QUnit.test("edge: wide item in narrow tall grid shifts along column", (assert: Assert) => {
-	// 2 cols × 4 rows, 2x1 item. Source (1,2) blocked, drag down.
-	const result = TablarGridHelper.findNearestFreePosition(
-		2,
-		1,
-		1,
-		2,
-		2,
-		4,
-		[],
-		[],
-		[{ column: 1, row: 2, columnSpan: 2, rowSpan: 1 }],
-		{ deltaCol: 0, deltaRow: 1 },
-	);
+	// 2 cols x 4 rows, 2x1 item. Source (1,2) blocked, drag down.
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 2,
+		rowSpan: 1,
+		sourceCol: 1,
+		sourceRow: 2,
+		maxColumns: 2,
+		maxRows: 4,
+		existingItems: [],
+		excludeIds: [],
+		extraBlockers: [{ column: 1, row: 2, columnSpan: 2, rowSpan: 1 }],
+		axisHint: { deltaCol: 0, deltaRow: 1 },
+	});
 	assert.deepEqual(result, { column: 1, row: 1 }, "Shifts up within sole track");
 });
 
 QUnit.test("edge: large grid with large item fits at source", (assert: Assert) => {
-	const result = TablarGridHelper.findNearestFreePosition(5, 5, 1, 1, 10, 10, [], []);
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 5,
+		rowSpan: 5,
+		sourceCol: 1,
+		sourceRow: 1,
+		maxColumns: 10,
+		maxRows: 10,
+		existingItems: [],
+		excludeIds: [],
+	});
 	assert.deepEqual(result, { column: 1, row: 1 }, "5x5 in 10x10 at origin");
 });
 
-QUnit.test("edge: large grid, column heavily blocked — off-axis fallback", (assert: Assert) => {
+QUnit.test("edge: large grid, column heavily blocked - off-axis fallback", (assert: Assert) => {
 	const cleanup: TablarItem[] = [];
 	try {
 		const blockers: TablarItem[] = [];
@@ -1915,18 +1964,18 @@ QUnit.test("edge: large grid, column heavily blocked — off-axis fallback", (as
 			blockers.push(b);
 			cleanup.push(b);
 		}
-		const result = TablarGridHelper.findNearestFreePosition(
-			1,
-			1,
-			4,
-			4,
-			8,
-			8,
-			blockers,
-			[],
-			[{ column: 4, row: 4, columnSpan: 1, rowSpan: 1 }],
-			{ deltaCol: 0, deltaRow: 1 },
-		);
+		const result = TablarGridHelper.findNearestFreePosition({
+			columnSpan: 1,
+			rowSpan: 1,
+			sourceCol: 4,
+			sourceRow: 4,
+			maxColumns: 8,
+			maxRows: 8,
+			existingItems: blockers,
+			excludeIds: [],
+			extraBlockers: [{ column: 4, row: 4, columnSpan: 1, rowSpan: 1 }],
+			axisHint: { deltaCol: 0, deltaRow: 1 },
+		});
 		assert.ok(result, "Found off-axis fallback");
 		const dist = Math.abs(result!.column - 4) + Math.abs(result!.row - 4);
 		assert.strictEqual(dist, 1, "Nearest off-axis candidate");
@@ -1936,37 +1985,72 @@ QUnit.test("edge: large grid, column heavily blocked — off-axis fallback", (as
 });
 
 QUnit.test("edge: full-width item in narrow grid finds only valid row", (assert: Assert) => {
-	// 4 cols × 2 rows, 4x1 item. Source (1,1) blocked — only (1,2) remains.
-	const result = TablarGridHelper.findNearestFreePosition(
-		4,
-		1,
-		1,
-		1,
-		4,
-		2,
-		[],
-		[],
-		[{ column: 1, row: 1, columnSpan: 4, rowSpan: 1 }],
-		{ deltaCol: 0, deltaRow: 1 },
-	);
+	// 4 cols x 2 rows, 4x1 item. Source (1,1) blocked; only (1,2) remains.
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 4,
+		rowSpan: 1,
+		sourceCol: 1,
+		sourceRow: 1,
+		maxColumns: 4,
+		maxRows: 2,
+		existingItems: [],
+		excludeIds: [],
+		extraBlockers: [{ column: 1, row: 1, columnSpan: 4, rowSpan: 1 }],
+		axisHint: { deltaCol: 0, deltaRow: 1 },
+	});
 	assert.deepEqual(result, { column: 1, row: 2 }, "Only valid slot");
 });
 
 QUnit.test("edge: source outside grid bounds clamps to nearest corner", (assert: Assert) => {
-	// Source (99, 99) on 3x3 grid. Nearest by Manhattan = (3,3).
-	const result = TablarGridHelper.findNearestFreePosition(1, 1, 99, 99, 3, 3, [], []);
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 1,
+		rowSpan: 1,
+		sourceCol: 99,
+		sourceRow: 99,
+		maxColumns: 3,
+		maxRows: 3,
+		existingItems: [],
+		excludeIds: [],
+	});
 	assert.deepEqual(result, { column: 3, row: 3 }, "Algorithm clamps via distance metric");
 });
 
 QUnit.test("edge: negative span treated as out-of-bounds (null)", (assert: Assert) => {
-	const result = TablarGridHelper.findNearestFreePosition(-1, 1, 1, 1, 3, 3, [], []);
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: -1,
+		rowSpan: 1,
+		sourceCol: 1,
+		sourceRow: 1,
+		maxColumns: 3,
+		maxRows: 3,
+		existingItems: [],
+		excludeIds: [],
+	});
 	assert.strictEqual(result, null, "Negative span produces no valid positions");
 });
 
 QUnit.test("edge: zero span returns null", (assert: Assert) => {
-	const result = TablarGridHelper.findNearestFreePosition(0, 1, 1, 1, 3, 3, [], []);
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 0,
+		rowSpan: 1,
+		sourceCol: 1,
+		sourceRow: 1,
+		maxColumns: 3,
+		maxRows: 3,
+		existingItems: [],
+		excludeIds: [],
+	});
 	assert.strictEqual(result, null, "Zero column span rejected");
-	const result2 = TablarGridHelper.findNearestFreePosition(1, 0, 1, 1, 3, 3, [], []);
+	const result2 = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 1,
+		rowSpan: 0,
+		sourceCol: 1,
+		sourceRow: 1,
+		maxColumns: 3,
+		maxRows: 3,
+		existingItems: [],
+		excludeIds: [],
+	});
 	assert.strictEqual(result2, null, "Zero row span rejected");
 });
 
@@ -1975,47 +2059,41 @@ QUnit.test("edge: zero span returns null", (assert: Assert) => {
 // ---------------------------------------------------------------------------
 
 QUnit.test("boundary: source at top-left corner, drag down", (assert: Assert) => {
-	// Source (1,1) blocked, drag down. Tier 0 (same-col, toward source) requires
-	// dr <= 0 — all col-1 candidates have dr > 0. No tier 0. Fall back to Manhattan:
-	// (1,2) is dist 1, the closest valid slot.
-	const result = TablarGridHelper.findNearestFreePosition(
-		1,
-		1,
-		1,
-		1,
-		3,
-		3,
-		[],
-		[],
-		[{ column: 1, row: 1, columnSpan: 1, rowSpan: 1 }],
-		{ deltaCol: 0, deltaRow: 1 },
-	);
+	// Source (1,1) blocked. Tier 0 requires dr <= 0; only source qualifies (blocked).
+	// Fall back to Manhattan nearest, dist 1.
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 1,
+		rowSpan: 1,
+		sourceCol: 1,
+		sourceRow: 1,
+		maxColumns: 3,
+		maxRows: 3,
+		existingItems: [],
+		excludeIds: [],
+		extraBlockers: [{ column: 1, row: 1, columnSpan: 1, rowSpan: 1 }],
+		axisHint: { deltaCol: 0, deltaRow: 1 },
+	});
 	assert.ok(result, "Found a fallback");
 	const tlDist = Math.abs(result!.column - 1) + Math.abs(result!.row - 1);
 	assert.strictEqual(tlDist, 1, "Nearest by Manhattan (dist-1 slot)");
 });
 
 QUnit.test(
-	"boundary: source at bottom-right, drag up-left — Manhattan fallback",
+	"boundary: source at bottom-right, drag up-left - Manhattan fallback",
 	(assert: Assert) => {
-		// Source (3,3) blocked, drag up-left (delta -1,-1). Vertical bias (tie).
-		// Tier 0 (same-col, opposite-of-up = down) impossible at bottom row. Fall back
-		// to nearest by Manhattan. Multiple dist-1 candidates exist; off-axis (2,3)
-		// wins over same-col-wrong-direction (3,2) because they tie on Manhattan and
-		// row-major iteration picks (2,3) first. The behavioral contract is:
-		// "nearest by Manhattan, no axis preference in fallback."
-		const result = TablarGridHelper.findNearestFreePosition(
-			1,
-			1,
-			3,
-			3,
-			3,
-			3,
-			[],
-			[],
-			[{ column: 3, row: 3, columnSpan: 1, rowSpan: 1 }],
-			{ deltaCol: -1, deltaRow: -1 },
-		);
+		// Exactly-diagonal drag, so axis bias is suppressed; pure Manhattan.
+		const result = TablarGridHelper.findNearestFreePosition({
+			columnSpan: 1,
+			rowSpan: 1,
+			sourceCol: 3,
+			sourceRow: 3,
+			maxColumns: 3,
+			maxRows: 3,
+			existingItems: [],
+			excludeIds: [],
+			extraBlockers: [{ column: 3, row: 3, columnSpan: 1, rowSpan: 1 }],
+			axisHint: { deltaCol: -1, deltaRow: -1 },
+		});
 		assert.ok(result, "Found a fallback");
 		const dist = Math.abs(result!.column - 3) + Math.abs(result!.row - 3);
 		assert.strictEqual(dist, 1, "Nearest by Manhattan");
@@ -2023,40 +2101,36 @@ QUnit.test(
 );
 
 QUnit.test("boundary: source on top edge, drag up (forces off-axis fallback)", (assert: Assert) => {
-	// Source (2,1) blocked, drag up (deltaRow=-1). Preferred direction is down (+row).
-	// Same col options: (2,2), (2,3) tier 1 (same direction as drag? no: drag is up=-row, +row is opposite).
-	// Actually drag up=-1, candidate (2,2) has dr=+1 -> opposite direction. Tier 0. Winner.
-	const result = TablarGridHelper.findNearestFreePosition(
-		1,
-		1,
-		2,
-		1,
-		3,
-		3,
-		[],
-		[],
-		[{ column: 2, row: 1, columnSpan: 1, rowSpan: 1 }],
-		{ deltaCol: 0, deltaRow: -1 },
-	);
+	// Drag up (deltaRow=-1), candidate (2,2) has dr=+1 opposite direction. Tier 0.
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 1,
+		rowSpan: 1,
+		sourceCol: 2,
+		sourceRow: 1,
+		maxColumns: 3,
+		maxRows: 3,
+		existingItems: [],
+		excludeIds: [],
+		extraBlockers: [{ column: 2, row: 1, columnSpan: 1, rowSpan: 1 }],
+		axisHint: { deltaCol: 0, deltaRow: -1 },
+	});
 	assert.deepEqual(result, { column: 2, row: 2 }, "Top edge drag up, displaced moves down");
 });
 
 QUnit.test("boundary: item span fills full width, forced to axial shift", (assert: Assert) => {
 	// 3x3 grid, 3x1 item. Only col 1 valid. Source (1,2) blocked, drag down.
-	// Same-row (horizontal) isn't possible since only col 1 works, so same-col
-	// opposite direction (up) -> (1,1) distance 1.
-	const result = TablarGridHelper.findNearestFreePosition(
-		3,
-		1,
-		1,
-		2,
-		3,
-		3,
-		[],
-		[],
-		[{ column: 1, row: 2, columnSpan: 3, rowSpan: 1 }],
-		{ deltaCol: 0, deltaRow: 1 },
-	);
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 3,
+		rowSpan: 1,
+		sourceCol: 1,
+		sourceRow: 2,
+		maxColumns: 3,
+		maxRows: 3,
+		existingItems: [],
+		excludeIds: [],
+		extraBlockers: [{ column: 1, row: 2, columnSpan: 3, rowSpan: 1 }],
+		axisHint: { deltaCol: 0, deltaRow: 1 },
+	});
 	assert.deepEqual(
 		result,
 		{ column: 1, row: 1 },
@@ -2065,27 +2139,39 @@ QUnit.test("boundary: item span fills full width, forced to axial shift", (asser
 });
 
 QUnit.test("boundary: 2x2 item in 3x3 grid, source at corner", (assert: Assert) => {
-	// 3x3 grid, 2x2 item has 4 valid positions: (1,1),(2,1),(1,2),(2,2).
-	// Source (1,1), no blockers. Algorithm returns source.
-	const result = TablarGridHelper.findNearestFreePosition(2, 2, 1, 1, 3, 3, [], []);
+	const result = TablarGridHelper.findNearestFreePosition({
+		columnSpan: 2,
+		rowSpan: 2,
+		sourceCol: 1,
+		sourceRow: 1,
+		maxColumns: 3,
+		maxRows: 3,
+		existingItems: [],
+		excludeIds: [],
+	});
 	assert.deepEqual(result, { column: 1, row: 1 }, "Returns source when free");
 });
 
-QUnit.test("boundary: 2x2 item, source blocked, drag right (horizontal bias)", (assert: Assert) => {
-	// 4x4 grid, 2x2 item. Source (1,1) blocked via 2x2 extra rect.
-	// Row-1 options: (3,1) tier 1 (same-row, same-dir), dist 2.
-	// Off-axis tier 2: (1,3), (3,3). Tier 1 wins.
-	const result = TablarGridHelper.findNearestFreePosition(
-		2,
-		2,
-		1,
-		1,
-		4,
-		4,
-		[],
-		[],
-		[{ column: 1, row: 1, columnSpan: 2, rowSpan: 2 }],
-		{ deltaCol: 1, deltaRow: 0 },
-	);
-	assert.deepEqual(result, { column: 3, row: 1 }, "Same-row tier 1 beats off-axis tier 2");
-});
+QUnit.test(
+	"boundary: 2x2 item, source blocked, drag right - Manhattan fallback",
+	(assert: Assert) => {
+		// 4x4 grid, 2x2 item. Source (1,1) blocked via 2x2 extra rect.
+		// Tier 0 (same-row, toward source) impossible at col 1 (leftmost).
+		// Fall back to Manhattan nearest.
+		const result = TablarGridHelper.findNearestFreePosition({
+			columnSpan: 2,
+			rowSpan: 2,
+			sourceCol: 1,
+			sourceRow: 1,
+			maxColumns: 4,
+			maxRows: 4,
+			existingItems: [],
+			excludeIds: [],
+			extraBlockers: [{ column: 1, row: 1, columnSpan: 2, rowSpan: 2 }],
+			axisHint: { deltaCol: 1, deltaRow: 0 },
+		});
+		assert.ok(result, "Found a fallback");
+		const dist = Math.abs(result!.column - 1) + Math.abs(result!.row - 1);
+		assert.strictEqual(dist, 2, "Nearest valid 2x2 position by Manhattan");
+	},
+);

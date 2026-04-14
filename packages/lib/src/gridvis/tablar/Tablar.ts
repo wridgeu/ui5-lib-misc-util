@@ -24,17 +24,20 @@ import type Rotation from "./Rotation";
 import type { TablarDragResult } from "./types";
 
 /**
- * Max Manhattan distance a rotation operation is allowed to shift the rotating
- * item when `placementMode` is `NearestFit`. Rotation changes orientation and
+ * Max Manhattan distance a rotation operation may shift the rotating item
+ * under `placementMode = "NearestFit"`. Rotation changes orientation and
  * position at once, so an unbounded jump is surprising; this cap keeps the
  * movement tight. Swap has no cap because the user explicitly chose the target.
  *
- * Scales with grid size — a Manhattan-2 cap is sensible on a 3x3 grid but
- * restrictive on 20x20. Floor is always 2 (small grids need at least that
- * much flex), ceiling grows as roughly one third of the shorter grid dim.
+ * Scales with the rotated item's footprint, not the grid. A 1x1 item kicked
+ * across a 20x20 grid feels teleport-like regardless of grid size; a 1x10
+ * item genuinely needs more leeway to find a valid slot after rotation. The
+ * formula `max(2, ceil(max(rotatedColSpan, rotatedRowSpan) / 2))` mirrors the
+ * implicit rule in Tetris SRS wall kicks: the allowed shift is roughly half
+ * the piece's own bounding box, never less than 2.
  */
-function rotationNearestFitCap(columns: number, rows: number): number {
-	return Math.max(2, Math.ceil(Math.min(columns, rows) / 3));
+function rotationNearestFitCap(columnSpan: number, rowSpan: number): number {
+	return Math.max(2, Math.ceil(Math.max(columnSpan, rowSpan) / 2));
 }
 
 /**
@@ -1155,30 +1158,48 @@ export default class Tablar extends Control {
 			rowSpan: draggedRowSpan,
 		};
 
-		// Axis-biased search: the displaced item prefers moving along the
-		// drag's dominant axis, opposite to the drag direction, so a drag
-		// down pushes the displaced item up within the same column rather
-		// than jumping diagonally to the Manhattan-nearest slot.
-		const result = findNearestFreePosition(
-			occSpans.columnSpan,
-			occSpans.rowSpan,
+		// Strict: the only valid target is the dragged item's source position.
+		// Exclude both the dragged (moving away from source) and the displaced
+		// (moving to source) from the collision check, then verify the displaced
+		// would not overlap the dragged at its new target.
+		if (this.getPlacementMode() === "Strict") {
+			const otherItems = items.filter(
+				(it) => it.getId() !== draggedId && it.getId() !== occItem.getId(),
+			);
+			const sourceCollision = checkCollision(
+				sourceCol,
+				sourceRow,
+				occSpans.columnSpan,
+				occSpans.rowSpan,
+				cols,
+				rows,
+				otherItems,
+			);
+			if (!sourceCollision.fits) return null;
+			const overlapsDragged = !(
+				draggedAtTarget.column >= sourceCol + occSpans.columnSpan ||
+				sourceCol >= draggedAtTarget.column + draggedAtTarget.columnSpan ||
+				draggedAtTarget.row >= sourceRow + occSpans.rowSpan ||
+				sourceRow >= draggedAtTarget.row + draggedAtTarget.rowSpan
+			);
+			return overlapsDragged ? null : { column: sourceCol, row: sourceRow };
+		}
+
+		// NearestFit: axis-biased search for the displaced item's landing spot.
+		// The hint makes a drag down push the displaced up within the same
+		// column rather than jumping diagonally.
+		return findNearestFreePosition({
+			columnSpan: occSpans.columnSpan,
+			rowSpan: occSpans.rowSpan,
 			sourceCol,
 			sourceRow,
-			cols,
-			rows,
-			items,
-			[draggedId, occItem.getId()],
-			[draggedAtTarget],
-			{ deltaCol: targetCol - sourceCol, deltaRow: targetRow - sourceRow },
-		);
-
-		// Strict: only accept the source position; reject any shifted result.
-		if (this.getPlacementMode() === "Strict") {
-			return result && result.column === sourceCol && result.row === sourceRow
-				? result
-				: null;
-		}
-		return result;
+			maxColumns: cols,
+			maxRows: rows,
+			existingItems: items,
+			excludeIds: [draggedId, occItem.getId()],
+			extraBlockers: [draggedAtTarget],
+			axisHint: { deltaCol: targetCol - sourceCol, deltaRow: targetRow - sourceRow },
+		});
 	}
 
 	/**
@@ -1542,26 +1563,25 @@ export default class Tablar extends Control {
 		// delta (indicator - item origin) as axis hint so the shift stays
 		// aligned with the drag axis.
 		if (indicatorState === "blocked" && this.getPlacementMode() === "NearestFit") {
-			const shifted = findNearestFreePosition(
-				newSpans.columnSpan,
-				newSpans.rowSpan,
-				state.indicatorCol,
-				state.indicatorRow,
-				this.getColumns(),
-				this.getRows(),
-				items,
-				[state.draggedItem.getId()],
-				[],
-				{
+			const shifted = findNearestFreePosition({
+				columnSpan: newSpans.columnSpan,
+				rowSpan: newSpans.rowSpan,
+				sourceCol: state.indicatorCol,
+				sourceRow: state.indicatorRow,
+				maxColumns: this.getColumns(),
+				maxRows: this.getRows(),
+				existingItems: items,
+				excludeIds: [state.draggedItem.getId()],
+				axisHint: {
 					deltaCol: state.indicatorCol - state.draggedItem.getColumn(),
 					deltaRow: state.indicatorRow - state.draggedItem.getRow(),
 				},
-			);
+			});
 			if (
 				shifted &&
 				Math.abs(shifted.column - state.indicatorCol) +
 					Math.abs(shifted.row - state.indicatorRow) <=
-					rotationNearestFitCap(this.getColumns(), this.getRows())
+					rotationNearestFitCap(newSpans.columnSpan, newSpans.rowSpan)
 			) {
 				state.indicatorCol = shifted.column;
 				state.indicatorRow = shifted.row;
@@ -1651,20 +1671,20 @@ export default class Tablar extends Control {
 				this._announce("TABLAR_A11Y_ROTATE_BLOCKED");
 				return;
 			}
-			const shifted = findNearestFreePosition(
-				newSpans.columnSpan,
-				newSpans.rowSpan,
-				currentCol,
-				currentRow,
-				this.getColumns(),
-				this.getRows(),
-				items,
-				[item.getId()],
-			);
+			const shifted = findNearestFreePosition({
+				columnSpan: newSpans.columnSpan,
+				rowSpan: newSpans.rowSpan,
+				sourceCol: currentCol,
+				sourceRow: currentRow,
+				maxColumns: this.getColumns(),
+				maxRows: this.getRows(),
+				existingItems: items,
+				excludeIds: [item.getId()],
+			});
 			if (
 				!shifted ||
 				Math.abs(shifted.column - currentCol) + Math.abs(shifted.row - currentRow) >
-					rotationNearestFitCap(this.getColumns(), this.getRows())
+					rotationNearestFitCap(newSpans.columnSpan, newSpans.rowSpan)
 			) {
 				this._announce("TABLAR_A11Y_ROTATE_BLOCKED");
 				return;

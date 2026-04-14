@@ -194,41 +194,66 @@ export interface GridRect {
 }
 
 /**
+ * Options for `findNearestFreePosition`.
+ *
+ * @internal — library-internal API; consumers should not call this directly.
+ */
+export interface FindNearestFreePositionOptions {
+	/** Width of the item to place (columns). */
+	columnSpan: number;
+	/** Height of the item to place (rows). */
+	rowSpan: number;
+	/** 1-based column to measure distance from (item's current or origin column). */
+	sourceCol: number;
+	/** 1-based row to measure distance from. */
+	sourceRow: number;
+	/** Total columns in the grid. */
+	maxColumns: number;
+	/** Total rows in the grid. */
+	maxRows: number;
+	/** Currently placed items to check against. */
+	existingItems: TablarItem[];
+	/** Ids to ignore (e.g. the moving item itself, or an item being swapped aside). */
+	excludeIds: string[];
+	/** Additional rects that must not be overlapped (e.g. a dragged item projected onto its new target). */
+	extraBlockers?: GridRect[];
+	/** Drag delta (target - source) used to bias sort toward axis-preserving displacement. */
+	axisHint?: { deltaCol: number; deltaRow: number };
+}
+
+/**
  * Search for the nearest position where an item of the given span fits without
  * colliding with any existing item, any additional synthetic blocker, or
  * exceeding the grid bounds.
  *
  * Sort order is axis-biased when `axisHint` is given: candidates along the
- * dominant drag axis, opposite to the drag direction, are preferred. This
- * matches user intuition — pushing an item down should move the displaced
- * item up within the same column, not diagonally to the nearest free cell.
- * Falls back to pure Manhattan distance when no hint is given (e.g. rotation
- * without an associated drag) or when no axial candidate fits.
+ * dominant drag axis, toward the vacated source, are preferred. Falls back to
+ * pure Manhattan when no hint is given, when the drag is exactly diagonal
+ * (|dx| === |dy|), or when no axial candidate fits.
  *
- * @param columnSpan - Width of the item to place
- * @param rowSpan - Height of the item to place
- * @param sourceCol - 1-based column to measure distance from
- * @param sourceRow - 1-based row to measure distance from
- * @param maxColumns - Total columns in the grid
- * @param maxRows - Total rows in the grid
- * @param existingItems - Currently placed items to check against
- * @param excludeIds - Ids to ignore (e.g. the moving item itself, or an item being swapped aside)
- * @param extraBlockers - Additional rects that must not be overlapped (e.g. a dragged item projected onto its new target)
- * @param axisHint - Drag delta (target - source) used to bias sort toward axis-preserving displacement
- * @returns The nearest free position, or null if none exists
+ * @internal — library-internal helper. Exported so the Tablar control and its
+ *   QUnit tests can share the implementation. Not part of the public API of
+ *   the `gridvis/tablar` module; signature and behavior may change without
+ *   a semver major bump.
+ *
+ * @param options - All inputs as a single options object.
+ * @returns The nearest free position, or null if none exists.
  */
 export function findNearestFreePosition(
-	columnSpan: number,
-	rowSpan: number,
-	sourceCol: number,
-	sourceRow: number,
-	maxColumns: number,
-	maxRows: number,
-	existingItems: TablarItem[],
-	excludeIds: string[],
-	extraBlockers: GridRect[] = [],
-	axisHint?: { deltaCol: number; deltaRow: number },
+	options: FindNearestFreePositionOptions,
 ): { column: number; row: number } | null {
+	const {
+		columnSpan,
+		rowSpan,
+		sourceCol,
+		sourceRow,
+		maxColumns,
+		maxRows,
+		existingItems,
+		excludeIds,
+		extraBlockers = [],
+		axisHint,
+	} = options;
 	if (columnSpan < 1 || rowSpan < 1) return null;
 	const maxCol = maxColumns - columnSpan + 1;
 	const maxRow = maxRows - rowSpan + 1;
@@ -242,8 +267,16 @@ export function findNearestFreePosition(
 	// drag direction (past where the dragged item went) should not beat a close
 	// off-axis slot. Users want the displaced item to fill the vacancy when
 	// possible; if it can't, the nearest free cell wins regardless of axis.
+	//
+	// Exactly-diagonal drags (|dx| === |dy|) have no dominant axis, so the hint
+	// is suppressed and the algorithm falls back to pure Manhattan. This avoids
+	// an arbitrary tie-break and makes the rule principled: "claim an axis only
+	// when the drag clearly has one."
 	const hasHint = !!axisHint && (axisHint.deltaCol !== 0 || axisHint.deltaRow !== 0);
-	const verticalDrag = hasHint && Math.abs(axisHint!.deltaRow) >= Math.abs(axisHint!.deltaCol);
+	const absDy = hasHint ? Math.abs(axisHint!.deltaRow) : 0;
+	const absDx = hasHint ? Math.abs(axisHint!.deltaCol) : 0;
+	const axisDominant = hasHint && absDy !== absDx;
+	const verticalDrag = axisDominant && absDy > absDx;
 
 	const candidates: Array<{ column: number; row: number; tier: number; dist: number }> = [];
 	for (let r = 1; r <= maxRow; r++) {
@@ -251,10 +284,9 @@ export function findNearestFreePosition(
 			const dc = c - sourceCol;
 			const dr = r - sourceRow;
 			const dist = Math.abs(dc) + Math.abs(dr);
-			let tier = 1;
-			if (hasHint) {
+			let tier = axisDominant ? 1 : 0;
+			if (axisDominant) {
 				if (verticalDrag) {
-					// Same column AND (at source row OR moving opposite to drag direction).
 					const sameCol = dc === 0;
 					const towardSource =
 						dr === 0 ||
@@ -269,8 +301,6 @@ export function findNearestFreePosition(
 							Math.sign(dc) !== Math.sign(axisHint!.deltaCol));
 					if (sameRow && towardSource) tier = 0;
 				}
-			} else {
-				tier = 0; // no bias — all candidates equal tier, sort by distance
 			}
 			candidates.push({ column: c, row: r, tier, dist });
 		}
