@@ -38,6 +38,18 @@ const SWAP_ANIMATION_DURATION_MS = 200;
 const SWAP_ANIMATION_EASING = "ease-out";
 
 /**
+ * Whether the runtime supports the Web Animations API used by the swap
+ * displacement animation. Evergreen browsers (Chrome 79+, Firefox 75+,
+ * Safari 13.1+) satisfy this, well below the OpenUI5 1.127 baseline. On
+ * older runtimes the FLIP is silently skipped and items snap to their new
+ * positions, matching the `animationMode === "none"` behavior.
+ */
+const HAS_WEB_ANIMATIONS_API =
+	typeof Element !== "undefined" &&
+	"animate" in Element.prototype &&
+	"getAnimations" in Element.prototype;
+
+/**
  * Max Manhattan distance a rotation operation may shift the rotating item
  * under `placementMode = "NearestFit"`. Rotation changes orientation and
  * position at once, so an unbounded jump is surprising; this cap keeps the
@@ -1075,6 +1087,7 @@ export default class Tablar extends Control {
 	 * either signals that animation should be suppressed.
 	 */
 	private _shouldAnimateSwap(): boolean {
+		if (!HAS_WEB_ANIMATIONS_API) return false;
 		const mode = ControlBehavior.getAnimationMode();
 		if (mode === "none" || mode === "minimal") return false;
 		if (
@@ -1944,11 +1957,13 @@ export default class Tablar extends Control {
 		this._pendingFlip = undefined;
 		// Cancel any in-flight swap animations on items so they don't fire
 		// on detached DOM during teardown.
-		for (const item of this.getItems()) {
-			const dom = item.getDomRef();
-			if (!dom) continue;
-			for (const anim of dom.getAnimations()) {
-				if (anim.id === SWAP_ANIMATION_ID) anim.cancel();
+		if (HAS_WEB_ANIMATIONS_API) {
+			for (const item of this.getItems()) {
+				const dom = item.getDomRef();
+				if (!dom) continue;
+				for (const anim of dom.getAnimations()) {
+					if (anim.id === SWAP_ANIMATION_ID) anim.cancel();
+				}
 			}
 		}
 		this._cancelKeyboardDrag();

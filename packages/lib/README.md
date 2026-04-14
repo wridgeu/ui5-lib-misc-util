@@ -479,6 +479,8 @@ When a drop triggers a swap, the displaced item animates from its old position t
 
 The animation respects UI5's global animation mode (`ControlBehavior.getAnimationMode()`) and the user's `prefers-reduced-motion` OS preference. When either signals reduced motion, the swap commits without an animation. No per-Tablar property: global mode is the right knob, matching how `MessageToast` and other UI5 controls handle animation suppression.
 
+The Web Animations API is feature-detected at load. Evergreen browsers (Chrome 79+, Firefox 75+, Safari 13.1+) support it, well below the OpenUI5 1.127 baseline. Older runtimes gracefully degrade to instant snap — the swap still commits correctly, just without the transition.
+
 Only the displaced item animates. The dragged item snaps to its target because the user placed it deliberately and animating it would feel laggy.
 
 Back-to-back swaps cancel the prior animation cleanly via the Web Animations API — the next FLIP starts from the item's current visual position, so rapid drag activity flows continuously without jumps.
