@@ -111,20 +111,21 @@
 							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 								<CheckBox text="Swap" selected="{playground>/dropSwapEnabled}" />
 							</VBox>
-							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+							<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 								<CheckBox text="Auto" selected="{playground>/dragDropAutoUpdate}" />
-							</VBox>
+								<Button id="autoInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onAutoInfoPress" class="sapUiNoMarginBegin" />
+							</HBox>
 							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 								<CheckBox text="Dest." selected="{playground>/showSwapDestination}" />
 							</VBox>
 							<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 								<CheckBox text="No-drop" selected="{playground>/noDropZonesEnabled}" select=".onNoDropZonesChange" />
-								<Button id="noDropInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onNoDropInfoPress" />
+								<Button id="noDropInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onNoDropInfoPress" class="sapUiNoMarginBegin" />
 							</HBox>
 							<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom"
 								visible="{= ${playground>/activePreset} === 'content'}">
 								<CheckBox text="Rot. aware" selected="{playground>/rotationAwareContent}" />
-								<Button id="rotAwareInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onRotAwareInfoPress" />
+								<Button id="rotAwareInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onRotAwareInfoPress" class="sapUiNoMarginBegin" />
 							</HBox>
 							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 								<CheckBox text="Debug grid" selected="{playground>/showGrid}" />
@@ -264,15 +265,22 @@
 			</VBox>
 		</content>
 		<dependents>
-			<Popover id="noDropInfoPopover" title="No-Drop Zones" placement="Auto">
-				<VBox class="sapUiSmallMargin" width="20rem">
-					<Text text="Uses the dropFilter property on Tablar. Set a predicate function that receives (column, row, draggedItem) and returns false for restricted positions. The library calls this function during indicator movement and before drops. Blocked positions show a red indicator. The dropRequested event still fires for additional handling." />
+			<Popover id="noDropInfoPopover" title="No-Drop Zones" placement="Bottom">
+				<VBox class="sapUiSmallMargin" width="22rem">
+					<Text text="Consumer-side feature implemented via the Tablar's dropFilter property. Set a predicate function that receives (column, row, draggedItem) and returns false for restricted positions. The library calls this function during indicator movement and before drops. Blocked positions show a red indicator. The dropRequested event still fires for additional handling." />
+					<Text class="sapUiTinyMarginTop" text="This demo's filter is the same for every item layout, hard-coded to cells (3,3) and (4,3). Different layouts just move items around those cells — you'll see no-drop feedback more prominently on layouts that cover the forbidden cells (Default, Full 3×3) and less so on Sparse / Content. Toggle the checkbox to compare on/off." />
 				</VBox>
 			</Popover>
-			<Popover id="rotAwareInfoPopover" title="Rotation-Aware Content" placement="Auto">
-				<VBox class="sapUiSmallMargin" width="20rem">
+			<Popover id="rotAwareInfoPopover" title="Rotation-Aware Content" placement="Bottom">
+				<VBox class="sapUiSmallMargin" width="22rem">
 					<Text text="Consumer-side CSS. The library rotates item positions and swaps spans, but content stays upright. Apply a CSS transform via core:CustomData with writeToDom, bound to the grid rotation value." />
 					<Text text="At 90/270 degrees, content renders sideways because CSS transform rotates visually without reflowing layout. Use square cells to avoid distortion. For proper vertical text, consider writing-mode instead of transform." class="sapUiTinyMarginTop" />
+				</VBox>
+			</Popover>
+			<Popover id="autoInfoPopover" title="Auto-update on drop" placement="Bottom">
+				<VBox class="sapUiSmallMargin" width="22rem">
+					<Text text="Controls the Tablar's dragDropAutoUpdate property. When enabled (default), a successful drop automatically updates the dragged item's column/row — and any swapped items' positions — inside the library. The consumer just observes the drop event." />
+					<Text class="sapUiTinyMarginTop" text="When disabled, the library fires drop with the intended target but does not move any items. The consumer is then responsible for applying the change (e.g. after validating against a backend, or routing through a state manager). Combine with preventDefault() on dropRequested to deny drops entirely." />
 				</VBox>
 			</Popover>
 		</dependents>

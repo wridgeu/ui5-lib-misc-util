@@ -147,6 +147,12 @@ export default class GridvisTablar extends BaseController {
 		popover.openBy(button);
 	}
 
+	public onAutoInfoPress(): void {
+		const popover = this.byId("autoInfoPopover") as Popover;
+		const button = this.byId("autoInfoBtn") as Control;
+		popover.openBy(button);
+	}
+
 	public onCellDrop(event: Tablar$DropEvent): void {
 		const result = event.getParameter("result") as TablarDragResult | undefined;
 		const srcCol = event.getParameter("sourceColumn");
