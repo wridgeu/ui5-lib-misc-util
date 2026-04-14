@@ -6,120 +6,131 @@
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<Panel headerText="Playground" class="sapUiSmallMarginBottom">
-					<HBox alignItems="End" class="sapUiTinyMargin" wrap="Wrap">
-						<VBox class="sapUiTinyMarginEnd">
-							<Label text="Cols" labelFor="colsInput" />
-							<StepInput id="colsInput" value="{playground>/columns}" min="1" max="50" step="1" width="7rem" />
-						</VBox>
-						<VBox class="sapUiTinyMarginEnd">
-							<Label text="Rows" labelFor="rowsInput" />
-							<StepInput id="rowsInput" value="{playground>/rows}" min="1" max="50" step="1" width="7rem" />
-						</VBox>
-						<VBox class="sapUiTinyMarginEnd">
-							<Label text="Cell W" labelFor="cellWidthInput" />
-							<Input id="cellWidthInput" value="{playground>/cellWidth}" width="4.5rem" valueLiveUpdate="true" placeholder="1fr" />
-						</VBox>
-						<VBox class="sapUiTinyMarginEnd">
-							<Label text="Cell H" labelFor="cellHeightInput" />
-							<Input id="cellHeightInput" value="{playground>/cellHeight}" width="4.5rem" valueLiveUpdate="true" placeholder="5rem" />
-						</VBox>
-						<VBox class="sapUiTinyMarginEnd">
-							<Label text="Gap" labelFor="gapInput" />
-							<Input id="gapInput" value="{playground>/gap}" width="4.5rem" valueLiveUpdate="true" />
-						</VBox>
-						<VBox class="sapUiTinyMarginEnd">
-							<Label text="Width" labelFor="widthInput" />
-							<Input id="widthInput" value="{playground>/width}" width="5.5rem" valueLiveUpdate="true" placeholder="(auto)" />
-						</VBox>
-						<VBox class="sapUiTinyMarginEnd">
-							<Label text="Height" labelFor="heightInput" />
-							<Input id="heightInput" value="{playground>/height}" width="5.5rem" valueLiveUpdate="true" placeholder="(auto)" />
-						</VBox>
-						<VBox class="sapUiTinyMarginEnd">
-							<Label text="Rot." labelFor="rotationSelect" />
-							<Select id="rotationSelect" selectedKey="{playground>/rotation}" width="5rem">
-								<items>
-									<core:Item key="0" text="0°" />
-									<core:Item key="90" text="90°" />
-									<core:Item key="180" text="180°" />
-									<core:Item key="270" text="270°" />
-								</items>
-							</Select>
-						</VBox>
-						<VBox class="sapUiTinyMarginEnd">
-							<Label text="Corners" labelFor="cornerSelect" />
-							<Select id="cornerSelect" selectedKey="{playground>/cornerStyle}" change=".onCornerStyleChange" width="6rem">
-								<items>
-									<core:Item key="rounded" text="Round" />
-									<core:Item key="sharp" text="Sharp" />
-								</items>
-							</Select>
-						</VBox>
-						<VBox class="sapUiTinyMarginEnd">
-							<Label text="Scenario" labelFor="scenarioSelect" />
-							<Select id="scenarioSelect" change=".onScenarioPresetChange" width="12rem">
-								<items>
-									<core:Item key="" text="(manual)" />
-									<core:Item key="fluid" text="Fluid (default)" />
-									<core:Item key="pegboard" text="Pegboard (fit grid)" />
-									<core:Item key="fluidInFixed" text="Fluid cells, fixed box" />
-									<core:Item key="fixedInFixed" text="Fixed cells, fixed box" />
-									<core:Item key="overflow" text="Overflow (narrow box)" />
-									<core:Item key="autoCells" text="Auto-sized cells" />
-									<core:Item key="largeGrid" text="Large 10×10 grid" />
-								</items>
-							</Select>
-						</VBox>
-						<VBox class="sapUiTinyMarginEnd">
-							<Label text="Layout" labelFor="layoutSelect" />
-							<Select id="layoutSelect" change=".onLayoutPresetChange" width="8rem">
-								<items>
-									<core:Item key="default" text="Default" />
-									<core:Item key="states" text="States" />
-									<core:Item key="sparse" text="Sparse" />
-									<core:Item key="full" text="Full 3x3" />
-									<core:Item key="spanning" text="Spanning" />
-									<core:Item key="content" text="Content" />
-								</items>
-							</Select>
-						</VBox>
-						<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
-							<CheckBox text="DnD" selected="{playground>/dragDropEnabled}" />
-						</VBox>
-						<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
-							<CheckBox text="Swap" selected="{playground>/dropSwapEnabled}" />
-						</VBox>
-						<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
-							<CheckBox text="Auto" selected="{playground>/dragDropAutoUpdate}" />
-						</VBox>
-						<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
-							<CheckBox text="Grid" selected="{playground>/showGrid}" />
-						</VBox>
-						<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
-							<CheckBox text="Dest." selected="{playground>/showSwapDestination}" />
-						</VBox>
-						<VBox class="sapUiTinyMarginEnd">
-							<Label text="Placement" labelFor="placementModeSelect" />
-							<SegmentedButton id="placementModeSelect" selectedKey="{playground>/placementMode}" width="10rem">
-								<items>
-									<SegmentedButtonItem key="Strict" text="Strict" />
-									<SegmentedButtonItem key="NearestFit" text="Nearest fit" />
-								</items>
-							</SegmentedButton>
-						</VBox>
-						<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
-							<CheckBox text="No-drop" selected="{playground>/noDropZonesEnabled}" select=".onNoDropZonesChange" />
-							<Button id="noDropInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onNoDropInfoPress" />
+					<VBox class="sapUiTinyMargin">
+						<!-- Row 1: Presets and reset (quick-start row). -->
+						<HBox alignItems="End" wrap="Wrap" class="sapUiTinyMarginBottom">
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Scenario" labelFor="scenarioSelect" />
+								<Select id="scenarioSelect" change=".onScenarioPresetChange" width="14rem">
+									<items>
+										<core:Item key="" text="(manual)" />
+										<core:Item key="fluid" text="Fluid (default)" />
+										<core:Item key="pegboard" text="Pegboard (fit grid)" />
+										<core:Item key="fluidInFixed" text="Fluid cells, fixed box" />
+										<core:Item key="fixedInFixed" text="Fixed cells, fixed box" />
+										<core:Item key="overflow" text="Overflow (narrow box)" />
+										<core:Item key="autoCells" text="Auto-sized cells" />
+										<core:Item key="largeGrid" text="Large 10×10 grid" />
+									</items>
+								</Select>
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Item layout" labelFor="layoutSelect" />
+								<Select id="layoutSelect" change=".onLayoutPresetChange" width="8rem">
+									<items>
+										<core:Item key="default" text="Default" />
+										<core:Item key="states" text="States" />
+										<core:Item key="sparse" text="Sparse" />
+										<core:Item key="full" text="Full 3x3" />
+										<core:Item key="spanning" text="Spanning" />
+										<core:Item key="content" text="Content" />
+									</items>
+								</Select>
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd" justifyContent="End">
+								<Button text="Reset" press=".onResetLayout" type="Emphasized" icon="sap-icon://reset" />
+							</VBox>
 						</HBox>
-						<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom"
-							visible="{= ${playground>/activePreset} === 'content'}">
-							<HBox alignItems="Center">
-								<CheckBox text="Rot. aware" selected="{playground>/rotationAwareContent}" />
-								<Button id="rotAwareInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onRotAwareInfoPress" class="sapUiTinyMarginBegin" />
+
+						<!-- Row 2: Grid topology + cell/container sizing. -->
+						<HBox alignItems="End" wrap="Wrap" class="sapUiTinyMarginBottom">
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Cols" labelFor="colsInput" />
+								<StepInput id="colsInput" value="{playground>/columns}" min="1" max="50" step="1" width="7rem" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Rows" labelFor="rowsInput" />
+								<StepInput id="rowsInput" value="{playground>/rows}" min="1" max="50" step="1" width="7rem" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Cell W" labelFor="cellWidthInput" />
+								<Input id="cellWidthInput" value="{playground>/cellWidth}" width="4.5rem" valueLiveUpdate="true" placeholder="1fr" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Cell H" labelFor="cellHeightInput" />
+								<Input id="cellHeightInput" value="{playground>/cellHeight}" width="4.5rem" valueLiveUpdate="true" placeholder="5rem" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Gap" labelFor="gapInput" />
+								<Input id="gapInput" value="{playground>/gap}" width="4.5rem" valueLiveUpdate="true" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Width" labelFor="widthInput" />
+								<Input id="widthInput" value="{playground>/width}" width="5.5rem" valueLiveUpdate="true" placeholder="(auto)" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Height" labelFor="heightInput" />
+								<Input id="heightInput" value="{playground>/height}" width="5.5rem" valueLiveUpdate="true" placeholder="(auto)" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Rot." labelFor="rotationSelect" />
+								<Select id="rotationSelect" selectedKey="{playground>/rotation}" width="5rem">
+									<items>
+										<core:Item key="0" text="0°" />
+										<core:Item key="90" text="90°" />
+										<core:Item key="180" text="180°" />
+										<core:Item key="270" text="270°" />
+									</items>
+								</Select>
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Corners" labelFor="cornerSelect" />
+								<Select id="cornerSelect" selectedKey="{playground>/cornerStyle}" change=".onCornerStyleChange" width="6rem">
+									<items>
+										<core:Item key="rounded" text="Round" />
+										<core:Item key="sharp" text="Sharp" />
+									</items>
+								</Select>
+							</VBox>
+						</HBox>
+
+						<!-- Row 3: Drag & drop + debug. -->
+						<HBox alignItems="End" wrap="Wrap">
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Placement" labelFor="placementModeSelect" />
+								<SegmentedButton id="placementModeSelect" selectedKey="{playground>/placementMode}" width="10rem">
+									<items>
+										<SegmentedButtonItem key="Strict" text="Strict" />
+										<SegmentedButtonItem key="NearestFit" text="Nearest fit" />
+									</items>
+								</SegmentedButton>
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+								<CheckBox text="DnD" selected="{playground>/dragDropEnabled}" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+								<CheckBox text="Swap" selected="{playground>/dropSwapEnabled}" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+								<CheckBox text="Auto" selected="{playground>/dragDropAutoUpdate}" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+								<CheckBox text="Dest." selected="{playground>/showSwapDestination}" />
+							</VBox>
+							<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+								<CheckBox text="No-drop" selected="{playground>/noDropZonesEnabled}" select=".onNoDropZonesChange" />
+								<Button id="noDropInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onNoDropInfoPress" />
 							</HBox>
-						</VBox>
-						<Button text="Reset" press=".onResetLayout" type="Default" icon="sap-icon://reset" class="sapUiTinyMarginEnd" />
-					</HBox>
+							<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom"
+								visible="{= ${playground>/activePreset} === 'content'}">
+								<CheckBox text="Rot. aware" selected="{playground>/rotationAwareContent}" />
+								<Button id="rotAwareInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onRotAwareInfoPress" />
+							</HBox>
+							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+								<CheckBox text="Debug grid" selected="{playground>/showGrid}" />
+							</VBox>
+						</HBox>
+					</VBox>
 				</Panel>
 
 				<Toolbar
