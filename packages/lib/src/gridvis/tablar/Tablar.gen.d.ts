@@ -25,10 +25,12 @@ declare module "./Tablar" {
 		width?: CSSSize | PropertyBindingInfo | `{${string}}`;
 
 		/**
-         * /**
-                     * Height of the Tablar container itself. Same semantics as
-        {@link #getWidth width}
-        .
+         * Height of the Tablar container itself. Empty by default: the container
+        auto-sizes to its grid content when `cellHeight` is a fixed unit
+        (`fit-content`) or stretches to its parent when `cellHeight` is
+        flexible (`1fr`, `%`). Set this to give the container an explicit
+        size (any CSS size); tracks then distribute within it according to
+        `cellHeight`.
          */
 		height?: CSSSize | PropertyBindingInfo | `{${string}}`;
 
@@ -201,10 +203,12 @@ declare module "./Tablar" {
 		/**
          * Gets current value of property "height".
          *
-         * /**
-                     * Height of the Tablar container itself. Same semantics as
-        {@link #getWidth width}
-        .
+         * Height of the Tablar container itself. Empty by default: the container
+        auto-sizes to its grid content when `cellHeight` is a fixed unit
+        (`fit-content`) or stretches to its parent when `cellHeight` is
+        flexible (`1fr`, `%`). Set this to give the container an explicit
+        size (any CSS size); tracks then distribute within it according to
+        `cellHeight`.
          *
          * Default value is: ""
          * @returns Value of property "height"
@@ -214,10 +218,12 @@ declare module "./Tablar" {
 		/**
          * Sets a new value for property "height".
          *
-         * /**
-                     * Height of the Tablar container itself. Same semantics as
-        {@link #getWidth width}
-        .
+         * Height of the Tablar container itself. Empty by default: the container
+        auto-sizes to its grid content when `cellHeight` is a fixed unit
+        (`fit-content`) or stretches to its parent when `cellHeight` is
+        flexible (`1fr`, `%`). Set this to give the container an explicit
+        size (any CSS size); tracks then distribute within it according to
+        `cellHeight`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

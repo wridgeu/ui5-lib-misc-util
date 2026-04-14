@@ -146,6 +146,85 @@ export default class GridvisTablar extends BaseController {
 		}
 	}
 
+	/**
+	 * Applies a pre-configured sizing scenario. Each scenario is a merge-patch
+	 * over the playground model, exercising a different combination of
+	 * `cellWidth` / `cellHeight` (track distribution) and `width` / `height`
+	 * (container size), plus `columns` / `rows` where it changes the picture.
+	 * Items are not touched; swap layout preset separately if a scenario
+	 * works better with a specific item arrangement.
+	 */
+	public onScenarioPresetChange(event: Select$ChangeEvent): void {
+		const selectedItem = event.getParameter("selectedItem");
+		if (!selectedItem) return;
+		const key = selectedItem.getKey();
+		if (!key) return;
+		const scenarios: Record<string, Record<string, unknown>> = {
+			fluid: {
+				columns: 4,
+				rows: 3,
+				cellWidth: "1fr",
+				cellHeight: "5rem",
+				width: "",
+				height: "",
+			},
+			pegboard: {
+				columns: 4,
+				rows: 3,
+				cellWidth: "8rem",
+				cellHeight: "5rem",
+				width: "",
+				height: "",
+			},
+			fluidInFixed: {
+				columns: 4,
+				rows: 3,
+				cellWidth: "1fr",
+				cellHeight: "1fr",
+				width: "40rem",
+				height: "15rem",
+			},
+			fixedInFixed: {
+				columns: 4,
+				rows: 3,
+				cellWidth: "8rem",
+				cellHeight: "5rem",
+				width: "40rem",
+				height: "15rem",
+			},
+			overflow: {
+				columns: 6,
+				rows: 3,
+				cellWidth: "10rem",
+				cellHeight: "5rem",
+				width: "20rem",
+				height: "",
+			},
+			autoCells: {
+				columns: 4,
+				rows: 3,
+				cellWidth: "auto",
+				cellHeight: "auto",
+				width: "",
+				height: "",
+			},
+			largeGrid: {
+				columns: 10,
+				rows: 10,
+				cellWidth: "3rem",
+				cellHeight: "3rem",
+				width: "",
+				height: "",
+			},
+		};
+		const patch = scenarios[key];
+		if (!patch) return;
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		for (const [prop, value] of Object.entries(patch)) {
+			playgroundModel.setProperty(`/${prop}`, value);
+		}
+	}
+
 	public onLayoutPresetChange(event: Select$ChangeEvent): void {
 		const selectedItem = event.getParameter("selectedItem");
 		if (!selectedItem) return;

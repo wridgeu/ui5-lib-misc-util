@@ -56,6 +56,21 @@
 							</Select>
 						</VBox>
 						<VBox class="sapUiTinyMarginEnd">
+							<Label text="Scenario" labelFor="scenarioSelect" />
+							<Select id="scenarioSelect" change=".onScenarioPresetChange" width="12rem">
+								<items>
+									<core:Item key="" text="(manual)" />
+									<core:Item key="fluid" text="Fluid (default)" />
+									<core:Item key="pegboard" text="Pegboard (fit grid)" />
+									<core:Item key="fluidInFixed" text="Fluid cells, fixed box" />
+									<core:Item key="fixedInFixed" text="Fixed cells, fixed box" />
+									<core:Item key="overflow" text="Overflow (narrow box)" />
+									<core:Item key="autoCells" text="Auto-sized cells" />
+									<core:Item key="largeGrid" text="Large 10×10 grid" />
+								</items>
+							</Select>
+						</VBox>
+						<VBox class="sapUiTinyMarginEnd">
 							<Label text="Layout" labelFor="layoutSelect" />
 							<Select id="layoutSelect" change=".onLayoutPresetChange" width="8rem">
 								<items>

@@ -141,7 +141,12 @@ export default class Tablar extends Control {
 			 */
 			width: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "" },
 			/**
-			 * Height of the Tablar container itself. Same semantics as {@link #getWidth width}.
+			 * Height of the Tablar container itself. Empty by default: the container
+			 * auto-sizes to its grid content when `cellHeight` is a fixed unit
+			 * (`fit-content`) or stretches to its parent when `cellHeight` is
+			 * flexible (`1fr`, `%`). Set this to give the container an explicit
+			 * size (any CSS size); tracks then distribute within it according to
+			 * `cellHeight`.
 			 */
 			height: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "" },
 			/** Number of columns in the grid */
