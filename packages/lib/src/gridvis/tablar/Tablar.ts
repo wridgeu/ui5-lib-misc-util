@@ -5,7 +5,7 @@ import ItemNavigation from "sap/ui/core/delegate/ItemNavigation";
 import Lib from "sap/ui/core/Lib";
 import { InvisibleMessageMode } from "sap/ui/core/library";
 import DragInfo from "sap/ui/core/dnd/DragInfo";
-import type { DragInfo$DragStartEvent } from "sap/ui/core/dnd/DragInfo";
+import type { DragInfo$DragEndEvent, DragInfo$DragStartEvent } from "sap/ui/core/dnd/DragInfo";
 import DropInfo from "sap/ui/core/dnd/DropInfo";
 import type { DropInfo$DragOverEvent } from "sap/ui/core/dnd/DropInfo";
 import type { DropInfo$DropEvent } from "sap/ui/core/dnd/DropInfo";
@@ -176,6 +176,40 @@ export default class Tablar extends Control {
 					/** The TablarItem at this position, or null if empty */
 					item: { type: "ui5.misc.util.gridvis.tablar.TablarItem" },
 					/** The native browser event */
+					browserEvent: { type: "object" },
+				},
+			},
+			/**
+			 * Fired when a drag operation begins (mouse drag-start or keyboard
+			 * pickup via Space). Call `preventDefault()` to block the drag from
+			 * starting at all. Useful for per-item or per-condition gating
+			 * (e.g. read-only items, locked model state) where letting the user
+			 * begin a drag and then rejecting at drop time would feel late.
+			 */
+			dragStart: {
+				allowPreventDefault: true,
+				parameters: {
+					/** The item being picked up */
+					item: { type: "ui5.misc.util.gridvis.tablar.TablarItem" },
+					/** Source 1-based column at the start of the drag */
+					sourceColumn: { type: "int" },
+					/** Source 1-based row at the start of the drag */
+					sourceRow: { type: "int" },
+					/** The native browser event (undefined for keyboard pickup) */
+					browserEvent: { type: "object" },
+				},
+			},
+			/**
+			 * Fired when a drag operation ends, whether it completed in a drop
+			 * or was cancelled. Symmetric counterpart to `dragStart`. Useful
+			 * for cleaning up visual state (highlights, dimmed zones) the
+			 * consumer set up on `dragStart`.
+			 */
+			dragEnd: {
+				parameters: {
+					/** The item that was being dragged */
+					item: { type: "ui5.misc.util.gridvis.tablar.TablarItem" },
+					/** The native browser event (undefined for keyboard cancel/drop) */
 					browserEvent: { type: "object" },
 				},
 			},
@@ -399,7 +433,7 @@ export default class Tablar extends Control {
 				dragInfo.attachDragStart((event: DragInfo$DragStartEvent) =>
 					this._onDragStart(event),
 				);
-				dragInfo.attachDragEnd(() => this._removeDropIndicator());
+				dragInfo.attachDragEnd((event) => this._onDragEnd(event));
 				this.addDragDropConfig(dragInfo);
 
 				const dropInfo = new DropInfo();
@@ -523,6 +557,20 @@ export default class Tablar extends Control {
 		const domRef = this.getDomRef();
 		if (!domRef) return;
 
+		const draggedControl = event.getParameter("target") as TablarItem | undefined;
+		if (!draggedControl) return;
+
+		const allowed = this.fireDragStart({
+			item: draggedControl,
+			sourceColumn: draggedControl.getColumn(),
+			sourceRow: draggedControl.getRow(),
+			browserEvent,
+		});
+		if (!allowed) {
+			event.preventDefault();
+			return;
+		}
+
 		const rect = domRef.getBoundingClientRect();
 		const pos = calculatePosition(
 			this.getRotation(),
@@ -535,7 +583,16 @@ export default class Tablar extends Control {
 		);
 
 		dragSession.setComplexData("tablarStartPos", pos);
-		dragSession.setComplexData("tablarDraggedControl", event.getParameter("target"));
+		dragSession.setComplexData("tablarDraggedControl", draggedControl);
+	}
+
+	private _onDragEnd(event: DragInfo$DragEndEvent): void {
+		this._removeDropIndicator();
+		const dragSession = event.getParameter("dragSession");
+		const item = dragSession?.getComplexData("tablarDraggedControl") as TablarItem | undefined;
+		if (item) {
+			this.fireDragEnd({ item, browserEvent: event.getParameter("browserEvent") });
+		}
 	}
 
 	private _onDragOver(event: DropInfo$DragOverEvent): void {
@@ -1054,6 +1111,14 @@ export default class Tablar extends Control {
 		const item = items[this._focusedItemIndex];
 		if (!item) return;
 
+		const allowed = this.fireDragStart({
+			item,
+			sourceColumn: item.getColumn(),
+			sourceRow: item.getRow(),
+			browserEvent: undefined,
+		});
+		if (!allowed) return;
+
 		this._keyboardDragState = {
 			draggedItem: item,
 			indicatorCol: item.getColumn(),
@@ -1483,12 +1548,18 @@ export default class Tablar extends Control {
 	private _cancelKeyboardDrag(): void {
 		if (!this._keyboardDragState) return;
 
-		const domRef = this._keyboardDragState.draggedItem.getDomRef();
+		const item = this._keyboardDragState.draggedItem;
+		const domRef = item.getDomRef();
 		if (domRef)
 			(domRef as HTMLElement).classList.remove("ui5MiscUtilTablarCell--keyboardDragging");
 
 		this._keyboardDragState = undefined;
 		this._removeDropIndicator();
+
+		// Fire dragEnd after state is cleared so consumer-side cleanup runs
+		// against a clean drag state. Covers both Esc-cancel and the implicit
+		// teardown inside _executeKeyboardDrop.
+		this.fireDragEnd({ item, browserEvent: undefined });
 	}
 
 	/**

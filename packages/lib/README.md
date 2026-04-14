@@ -473,6 +473,34 @@ The `rotateRequested` event (cancelable) fires before a **standalone** rotation 
 
 > **Custom content note:** When using custom content via the `content` aggregation, consumers are responsible for ensuring their content renders correctly at any item rotation. The control only swaps the footprint dimensions; it does not transform or reflow the content.
 
+#### Drag lifecycle events
+
+`Tablar` exposes two cancelable/observational events for the drag lifecycle, so consumers can react when a drag begins and ends without having to listen only at drop time.
+
+| Event       | Cancelable | Fires when                                                                                                  |
+| ----------- | ---------- | ----------------------------------------------------------------------------------------------------------- |
+| `dragStart` | yes        | A drag begins: mouse drag-start, or keyboard pickup via Space.                                              |
+| `dragEnd`   | no         | A drag ends, whether completed in a drop or cancelled (Esc, drop denied by `dropRequested.preventDefault`). |
+
+`dragStart` payload: `item`, `sourceColumn`, `sourceRow`, `browserEvent` (undefined for keyboard pickup). Calling `preventDefault()` blocks the drag from starting at all. Useful for per-item or per-condition gating where letting the user begin a drag and then rejecting at drop time would feel late.
+
+`dragEnd` payload: `item`, `browserEvent` (undefined for keyboard cancel/drop). Symmetric counterpart to `dragStart`. Useful for cleaning up visual state (highlights, dimmed zones) the consumer set up on `dragStart`.
+
+```ts
+onDragStart(event: Tablar$DragStartEvent): void {
+    const item = event.getParameter("item");
+    if (this.isLocked(item)) {
+        event.preventDefault(); // never enters drag mode
+    } else {
+        this.dimNonDroppableZones();
+    }
+}
+
+onDragEnd(): void {
+    this.clearZoneHighlights();
+}
+```
+
 #### Placement mode
 
 The `placementMode` property governs how both swap and rotation resolve spatial conflicts.

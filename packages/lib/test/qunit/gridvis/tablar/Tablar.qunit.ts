@@ -1321,3 +1321,138 @@ QUnit.test("NearestFit rotation: very large item gets adequate leeway", async (a
 	assert.strictEqual(item.getColumn(), 6, "Shifted to nearest valid column");
 	assert.strictEqual(item.getRow(), 1, "Row unchanged");
 });
+
+// ============================================================
+// Module: Tablar - drag lifecycle events (dragStart / dragEnd)
+// ============================================================
+
+interface KeyboardDragInternals {
+	_keyboardDragState: object | undefined;
+}
+const dragStateOf = (t: InstanceType<typeof Tablar>): object | undefined =>
+	(t as unknown as KeyboardDragInternals)._keyboardDragState;
+
+async function pressKey(item: TablarItem, key: string): Promise<void> {
+	const dom = item.getDomRef() as HTMLElement | null;
+	if (!dom) throw new Error("Item not rendered; call placeAt + nextUIUpdate first");
+	dom.focus();
+	await nextUIUpdate();
+	dom.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+	await nextUIUpdate();
+}
+
+let dragLifecycleTablar: InstanceType<typeof Tablar> | undefined;
+QUnit.module("Tablar - drag lifecycle events", {
+	afterEach: () => {
+		if (dragLifecycleTablar && !dragLifecycleTablar.isDestroyed())
+			dragLifecycleTablar.destroy();
+		dragLifecycleTablar = undefined;
+	},
+});
+
+QUnit.test("dragStart fires on keyboard pickup with source coords", async (assert: Assert) => {
+	dragLifecycleTablar = createTablar({
+		columns: 3,
+		rows: 3,
+		dragDropEnabled: true,
+		items: [createItem({ key: "a", column: 2, row: 2 })],
+	});
+	dragLifecycleTablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	let payload: { item: TablarItem; sourceColumn: number; sourceRow: number } | undefined;
+	dragLifecycleTablar.attachDragStart((e) => {
+		payload = e.getParameters() as typeof payload;
+	});
+
+	const item = dragLifecycleTablar.getItems()[0];
+	await pressKey(item, " ");
+
+	assert.ok(payload, "dragStart fired");
+	assert.strictEqual(payload!.item, item, "Payload references the picked item");
+	assert.strictEqual(payload!.sourceColumn, 2, "Source column reported");
+	assert.strictEqual(payload!.sourceRow, 2, "Source row reported");
+	assert.ok(dragStateOf(dragLifecycleTablar), "Keyboard drag state established");
+});
+
+QUnit.test("dragStart preventDefault blocks keyboard pickup", async (assert: Assert) => {
+	dragLifecycleTablar = createTablar({
+		columns: 3,
+		rows: 3,
+		dragDropEnabled: true,
+		items: [createItem({ key: "a", column: 2, row: 2 })],
+	});
+	dragLifecycleTablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	dragLifecycleTablar.attachDragStart((e) => e.preventDefault());
+
+	const item = dragLifecycleTablar.getItems()[0];
+	await pressKey(item, " ");
+
+	assert.notOk(dragStateOf(dragLifecycleTablar), "Pickup blocked - no keyboard drag state");
+});
+
+QUnit.test("dragEnd fires on Escape cancel", async (assert: Assert) => {
+	dragLifecycleTablar = createTablar({
+		columns: 3,
+		rows: 3,
+		dragDropEnabled: true,
+		items: [createItem({ key: "a", column: 1, row: 1 })],
+	});
+	dragLifecycleTablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	let endPayload: { item: TablarItem } | undefined;
+	dragLifecycleTablar.attachDragEnd((e) => {
+		endPayload = e.getParameters() as typeof endPayload;
+	});
+
+	const item = dragLifecycleTablar.getItems()[0];
+	await pressKey(item, " "); // pickup
+	assert.ok(dragStateOf(dragLifecycleTablar), "Drag state set");
+	await pressKey(item, "Escape"); // cancel
+
+	assert.ok(endPayload, "dragEnd fired on cancel");
+	assert.strictEqual(endPayload!.item, item, "dragEnd carries the cancelled item");
+	assert.notOk(dragStateOf(dragLifecycleTablar), "Drag state cleared");
+});
+
+QUnit.test(
+	"dragStart and dragEnd payloads include browserEvent only for mouse path",
+	async (assert: Assert) => {
+		// Keyboard pickup -> browserEvent should be undefined.
+		dragLifecycleTablar = createTablar({
+			columns: 3,
+			rows: 3,
+			dragDropEnabled: true,
+			items: [createItem({ key: "a", column: 1, row: 1 })],
+		});
+		dragLifecycleTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let startPayload: { browserEvent: unknown } | undefined;
+		let endPayload: { browserEvent: unknown } | undefined;
+		dragLifecycleTablar.attachDragStart((e) => {
+			startPayload = e.getParameters() as typeof startPayload;
+		});
+		dragLifecycleTablar.attachDragEnd((e) => {
+			endPayload = e.getParameters() as typeof endPayload;
+		});
+
+		const item = dragLifecycleTablar.getItems()[0];
+		await pressKey(item, " ");
+		await pressKey(item, "Escape");
+
+		assert.strictEqual(
+			startPayload!.browserEvent,
+			undefined,
+			"Keyboard dragStart has no browserEvent",
+		);
+		assert.strictEqual(
+			endPayload!.browserEvent,
+			undefined,
+			"Keyboard dragEnd has no browserEvent",
+		);
+	},
+);

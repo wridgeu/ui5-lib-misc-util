@@ -110,6 +110,23 @@ declare module "./Tablar" {
 		press?: (event: Tablar$PressEvent) => void;
 
 		/**
+         * Fired when a drag operation begins (mouse drag-start or keyboard
+        pickup via Space). Call `preventDefault()` to block the drag from
+        starting at all. Useful for per-item or per-condition gating
+        (e.g. read-only items, locked model state) where letting the user
+        begin a drag and then rejecting at drop time would feel late.
+         */
+		dragStart?: (event: Tablar$DragStartEvent) => void;
+
+		/**
+         * Fired when a drag operation ends, whether it completed in a drop
+        or was cancelled. Symmetric counterpart to `dragStart`. Useful
+        for cleaning up visual state (highlights, dimmed zones) the
+        consumer set up on `dragStart`.
+         */
+		dragEnd?: (event: Tablar$DragEndEvent) => void;
+
+		/**
 		 * Fired before a drop action is executed. Call preventDefault() to deny the drop.
 		 */
 		dropRequested?: (event: Tablar$DropRequestedEvent) => void;
@@ -649,6 +666,165 @@ declare module "./Tablar" {
 		 */
 		firePress(parameters?: Tablar$PressEventParameters): this;
 
+		// event: dragStart
+
+		/**
+         * Attaches event handler "fn" to the "dragStart" event of this "Tablar".
+         *
+         * Fired when a drag operation begins (mouse drag-start or keyboard
+        pickup via Space). Call `preventDefault()` to block the drag from
+        starting at all. Useful for per-item or per-condition gating
+        (e.g. read-only items, locked model state) where letting the user
+        begin a drag and then rejecting at drop time would feel late.
+         *
+         * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
+         * otherwise it will be bound to this "Tablar" itself.
+         *
+         * @param fn The function to be called when the event occurs
+         * @param listener Context object to call the event handler with. Defaults to this "Tablar" itself
+         *
+         * @returns Reference to "this" in order to allow method chaining
+         */
+		attachDragStart(fn: (event: Tablar$DragStartEvent) => void, listener?: object): this;
+
+		/**
+         * Attaches event handler "fn" to the "dragStart" event of this "Tablar".
+         *
+         * Fired when a drag operation begins (mouse drag-start or keyboard
+        pickup via Space). Call `preventDefault()` to block the drag from
+        starting at all. Useful for per-item or per-condition gating
+        (e.g. read-only items, locked model state) where letting the user
+        begin a drag and then rejecting at drop time would feel late.
+         *
+         * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
+         * otherwise it will be bound to this "Tablar" itself.
+         *
+         * @param data An application-specific payload object that will be passed to the event handler along with the event object when firing the event
+         * @param fn The function to be called when the event occurs
+         * @param listener Context object to call the event handler with. Defaults to this "Tablar" itself
+         *
+         * @returns Reference to "this" in order to allow method chaining
+         */
+		attachDragStart<CustomDataType extends object>(
+			data: CustomDataType,
+			fn: (event: Tablar$DragStartEvent, data: CustomDataType) => void,
+			listener?: object,
+		): this;
+
+		/**
+         * Detaches event handler "fn" from the "dragStart" event of this "Tablar".
+         *
+         * Fired when a drag operation begins (mouse drag-start or keyboard
+        pickup via Space). Call `preventDefault()` to block the drag from
+        starting at all. Useful for per-item or per-condition gating
+        (e.g. read-only items, locked model state) where letting the user
+        begin a drag and then rejecting at drop time would feel late.
+         *
+         * The passed function and listener object must match the ones used for event registration.
+         *
+         * @param fn The function to be called, when the event occurs
+         * @param listener Context object on which the given function had to be called
+         * @returns Reference to "this" in order to allow method chaining
+         */
+		detachDragStart(fn: (event: Tablar$DragStartEvent) => void, listener?: object): this;
+
+		/**
+         * Fires event "dragStart" to attached listeners.
+         *
+         * Fired when a drag operation begins (mouse drag-start or keyboard
+        pickup via Space). Call `preventDefault()` to block the drag from
+        starting at all. Useful for per-item or per-condition gating
+        (e.g. read-only items, locked model state) where letting the user
+        begin a drag and then rejecting at drop time would feel late.
+         *
+         * Listeners may prevent the default action of this event by calling the "preventDefault" method on the event object.
+         * The return value of this method indicates whether the default action should be executed.
+         *
+         * @param parameters Parameters to pass along with the event
+         * @param [mParameters.item] The item being picked up
+         * @param [mParameters.sourceColumn] Source 1-based column at the start of the drag
+         * @param [mParameters.sourceRow] Source 1-based row at the start of the drag
+         * @param [mParameters.browserEvent] The native browser event (undefined for keyboard pickup)
+         *
+         * @returns Whether or not to prevent the default action
+         */
+		fireDragStart(parameters?: Tablar$DragStartEventParameters): boolean;
+
+		// event: dragEnd
+
+		/**
+         * Attaches event handler "fn" to the "dragEnd" event of this "Tablar".
+         *
+         * Fired when a drag operation ends, whether it completed in a drop
+        or was cancelled. Symmetric counterpart to `dragStart`. Useful
+        for cleaning up visual state (highlights, dimmed zones) the
+        consumer set up on `dragStart`.
+         *
+         * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
+         * otherwise it will be bound to this "Tablar" itself.
+         *
+         * @param fn The function to be called when the event occurs
+         * @param listener Context object to call the event handler with. Defaults to this "Tablar" itself
+         *
+         * @returns Reference to "this" in order to allow method chaining
+         */
+		attachDragEnd(fn: (event: Tablar$DragEndEvent) => void, listener?: object): this;
+
+		/**
+         * Attaches event handler "fn" to the "dragEnd" event of this "Tablar".
+         *
+         * Fired when a drag operation ends, whether it completed in a drop
+        or was cancelled. Symmetric counterpart to `dragStart`. Useful
+        for cleaning up visual state (highlights, dimmed zones) the
+        consumer set up on `dragStart`.
+         *
+         * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
+         * otherwise it will be bound to this "Tablar" itself.
+         *
+         * @param data An application-specific payload object that will be passed to the event handler along with the event object when firing the event
+         * @param fn The function to be called when the event occurs
+         * @param listener Context object to call the event handler with. Defaults to this "Tablar" itself
+         *
+         * @returns Reference to "this" in order to allow method chaining
+         */
+		attachDragEnd<CustomDataType extends object>(
+			data: CustomDataType,
+			fn: (event: Tablar$DragEndEvent, data: CustomDataType) => void,
+			listener?: object,
+		): this;
+
+		/**
+         * Detaches event handler "fn" from the "dragEnd" event of this "Tablar".
+         *
+         * Fired when a drag operation ends, whether it completed in a drop
+        or was cancelled. Symmetric counterpart to `dragStart`. Useful
+        for cleaning up visual state (highlights, dimmed zones) the
+        consumer set up on `dragStart`.
+         *
+         * The passed function and listener object must match the ones used for event registration.
+         *
+         * @param fn The function to be called, when the event occurs
+         * @param listener Context object on which the given function had to be called
+         * @returns Reference to "this" in order to allow method chaining
+         */
+		detachDragEnd(fn: (event: Tablar$DragEndEvent) => void, listener?: object): this;
+
+		/**
+         * Fires event "dragEnd" to attached listeners.
+         *
+         * Fired when a drag operation ends, whether it completed in a drop
+        or was cancelled. Symmetric counterpart to `dragStart`. Useful
+        for cleaning up visual state (highlights, dimmed zones) the
+        consumer set up on `dragStart`.
+         *
+         * @param parameters Parameters to pass along with the event
+         * @param [mParameters.item] The item that was being dragged
+         * @param [mParameters.browserEvent] The native browser event (undefined for keyboard cancel/drop)
+         *
+         * @returns Reference to "this" in order to allow method chaining
+         */
+		fireDragEnd(parameters?: Tablar$DragEndEventParameters): this;
+
 		// event: dropRequested
 
 		/**
@@ -902,6 +1078,55 @@ declare module "./Tablar" {
 	}
 
 	/**
+     * Interface describing the parameters of Tablar's 'dragStart' event.
+     * Fired when a drag operation begins (mouse drag-start or keyboard
+    pickup via Space). Call `preventDefault()` to block the drag from
+    starting at all. Useful for per-item or per-condition gating
+    (e.g. read-only items, locked model state) where letting the user
+    begin a drag and then rejecting at drop time would feel late.
+     */
+	export interface Tablar$DragStartEventParameters {
+		/**
+		 * The item being picked up
+		 */
+		item?: TablarItem;
+
+		/**
+		 * Source 1-based column at the start of the drag
+		 */
+		sourceColumn?: number;
+
+		/**
+		 * Source 1-based row at the start of the drag
+		 */
+		sourceRow?: number;
+
+		/**
+		 * The native browser event (undefined for keyboard pickup)
+		 */
+		browserEvent?: object;
+	}
+
+	/**
+     * Interface describing the parameters of Tablar's 'dragEnd' event.
+     * Fired when a drag operation ends, whether it completed in a drop
+    or was cancelled. Symmetric counterpart to `dragStart`. Useful
+    for cleaning up visual state (highlights, dimmed zones) the
+    consumer set up on `dragStart`.
+     */
+	export interface Tablar$DragEndEventParameters {
+		/**
+		 * The item that was being dragged
+		 */
+		item?: TablarItem;
+
+		/**
+		 * The native browser event (undefined for keyboard cancel/drop)
+		 */
+		browserEvent?: object;
+	}
+
+	/**
 	 * Interface describing the parameters of Tablar's 'dropRequested' event.
 	 * Fired before a drop action is executed. Call preventDefault() to deny the drop.
 	 */
@@ -1028,6 +1253,25 @@ declare module "./Tablar" {
 	 * Fired when a grid cell is clicked/tapped.
 	 */
 	export type Tablar$PressEvent = Event<Tablar$PressEventParameters>;
+
+	/**
+     * Type describing the Tablar's 'dragStart' event.
+     * Fired when a drag operation begins (mouse drag-start or keyboard
+    pickup via Space). Call `preventDefault()` to block the drag from
+    starting at all. Useful for per-item or per-condition gating
+    (e.g. read-only items, locked model state) where letting the user
+    begin a drag and then rejecting at drop time would feel late.
+     */
+	export type Tablar$DragStartEvent = Event<Tablar$DragStartEventParameters>;
+
+	/**
+     * Type describing the Tablar's 'dragEnd' event.
+     * Fired when a drag operation ends, whether it completed in a drop
+    or was cancelled. Symmetric counterpart to `dragStart`. Useful
+    for cleaning up visual state (highlights, dimmed zones) the
+    consumer set up on `dragStart`.
+     */
+	export type Tablar$DragEndEvent = Event<Tablar$DragEndEventParameters>;
 
 	/**
 	 * Type describing the Tablar's 'dropRequested' event.
