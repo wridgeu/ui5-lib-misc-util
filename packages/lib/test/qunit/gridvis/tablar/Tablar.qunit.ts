@@ -1456,3 +1456,123 @@ QUnit.test(
 		);
 	},
 );
+
+// ============================================================
+// Module: Tablar - swap displacement animation
+// ============================================================
+
+interface ConfigStatic {
+	setAnimationMode(mode: string): void;
+	getAnimationMode(): string;
+}
+
+let animTablar: InstanceType<typeof Tablar> | undefined;
+let originalAnimationMode: string | undefined;
+QUnit.module("Tablar - swap displacement animation", {
+	afterEach: async () => {
+		if (animTablar && !animTablar.isDestroyed()) animTablar.destroy();
+		animTablar = undefined;
+		if (originalAnimationMode !== undefined) {
+			const mod = (await new Promise<unknown>((resolve) => {
+				sap.ui.require(["sap/ui/core/Configuration"], resolve);
+			})) as ConfigStatic;
+			mod.setAnimationMode(originalAnimationMode);
+			originalAnimationMode = undefined;
+		}
+	},
+});
+
+async function setAnimationMode(mode: string): Promise<void> {
+	const mod = (await new Promise<unknown>((resolve) => {
+		sap.ui.require(["sap/ui/core/Configuration"], resolve);
+	})) as ConfigStatic;
+	if (originalAnimationMode === undefined) {
+		originalAnimationMode = mod.getAnimationMode();
+	}
+	mod.setAnimationMode(mode);
+}
+
+async function performKeyboardSwap(
+	dragged: TablarItem,
+	steps: ReadonlyArray<string>,
+): Promise<void> {
+	await pressKey(dragged, " ");
+	for (const step of steps) {
+		await pressKey(dragged, step);
+	}
+	await pressKey(dragged, " ");
+}
+
+QUnit.test("swap applies FLIP transition to displaced item", async (assert: Assert) => {
+	animTablar = createTablar({
+		columns: 4,
+		rows: 2,
+		dragDropEnabled: true,
+		dropSwapEnabled: true,
+		items: [
+			createItem({ key: "a", column: 1, row: 1 }),
+			createItem({ key: "b", column: 2, row: 1 }),
+		],
+	});
+	animTablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	const [a, b] = animTablar.getItems();
+	await performKeyboardSwap(a, ["ArrowRight"]);
+
+	const bDom = b.getDomRef() as HTMLElement;
+	assert.ok(
+		bDom.style.transition.includes("transform"),
+		"Displaced item has a transform transition after swap",
+	);
+});
+
+QUnit.test(
+	"animation skipped when ControlBehavior.getAnimationMode() is 'none'",
+	async (assert: Assert) => {
+		await setAnimationMode("none");
+		animTablar = createTablar({
+			columns: 4,
+			rows: 2,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			items: [
+				createItem({ key: "a", column: 1, row: 1 }),
+				createItem({ key: "b", column: 2, row: 1 }),
+			],
+		});
+		animTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [a, b] = animTablar.getItems();
+		await performKeyboardSwap(a, ["ArrowRight"]);
+
+		const bDom = b.getDomRef() as HTMLElement;
+		assert.strictEqual(
+			bDom.style.transition,
+			"",
+			"No transition style applied when animation mode is 'none'",
+		);
+		assert.strictEqual(bDom.style.transform, "", "No transform applied either");
+	},
+);
+
+QUnit.test("animation skipped when no displacement happens (move-only)", async (assert: Assert) => {
+	animTablar = createTablar({
+		columns: 4,
+		rows: 2,
+		dragDropEnabled: true,
+		dropSwapEnabled: true,
+		items: [createItem({ key: "a", column: 1, row: 1 })],
+	});
+	animTablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	const [a] = animTablar.getItems();
+	// Move to empty cell (3,1) — no displacement, no animation candidate.
+	await performKeyboardSwap(a, ["ArrowRight", "ArrowRight"]);
+
+	const aDom = a.getDomRef() as HTMLElement;
+	assert.strictEqual(aDom.style.transition, "", "No transition on move-only");
+	assert.strictEqual(a.getColumn(), 3, "Item moved to target column");
+});

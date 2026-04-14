@@ -473,6 +473,14 @@ The `rotateRequested` event (cancelable) fires before a **standalone** rotation 
 
 > **Custom content note:** When using custom content via the `content` aggregation, consumers are responsible for ensuring their content renders correctly at any item rotation. The control only swaps the footprint dimensions; it does not transform or reflow the content.
 
+#### Swap displacement animation
+
+When a drop triggers a swap, the displaced item animates from its old position to its new home using a FLIP transition (`First-Last-Invert-Play`): the new position is committed instantly, the item is briefly inverted to look as if it were still at the old position, then transitioned to identity. Tight default — 200ms ease-out — to feel responsive without lingering.
+
+The animation respects UI5's global animation mode (`ControlBehavior.getAnimationMode()`) and the user's `prefers-reduced-motion` preference. When either signals reduced motion, the swap commits without a transition. Consumers who want to override duration or easing can target the inline `transition: transform ... ` style in their app CSS.
+
+No new property: animation is on by default and there is no per-Tablar opt-out beyond the global mode. The dragged item itself is not animated; only the displaced item moves visually, which matches the user's mental model (the dragged item was placed deliberately at the target).
+
 #### Drag lifecycle events
 
 `Tablar` exposes two cancelable/observational events for the drag lifecycle, so consumers can react when a drag begins and ends without having to listen only at drop time.

@@ -1,5 +1,6 @@
 import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import Control from "sap/ui/core/Control";
+import ControlBehavior from "sap/ui/core/ControlBehavior";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import ItemNavigation from "sap/ui/core/delegate/ItemNavigation";
 import Lib from "sap/ui/core/Lib";
@@ -22,6 +23,12 @@ import {
 } from "./TablarGridHelper";
 import type Rotation from "./Rotation";
 import type { TablarDragResult } from "./types";
+
+/** Duration of the displaced-item swap animation in milliseconds. */
+const SWAP_ANIMATION_DURATION_MS = 200;
+
+/** CSS easing for the displaced-item swap animation. */
+const SWAP_ANIMATION_EASING = "ease-out";
 
 /**
  * Max Manhattan distance a rotation operation may shift the rotating item
@@ -304,6 +311,15 @@ export default class Tablar extends Control {
 				tentativeRotation: Rotation;
 		  }
 		| undefined;
+
+	/**
+	 * Source rectangles of items whose grid positions are about to change,
+	 * captured before invalidation so `onAfterRendering` can FLIP them to
+	 * their new positions. Cleared after the animation is kicked off (or
+	 * when the render produces no movement).
+	 */
+	private _pendingFlip!: Map<TablarItem, DOMRect> | undefined;
+
 	init(): void {
 		this._dropIndicator = undefined;
 		this._indicatorGrid = undefined;
@@ -313,6 +329,7 @@ export default class Tablar extends Control {
 		this._focusedItemIndex = 0;
 		this._domListenerController = undefined;
 		this._keyboardDragState = undefined;
+		this._pendingFlip = undefined;
 
 		// @ts-expect-error — DOM refs are set in onAfterRendering.
 		this._itemNavigation = new TablarFocusDelegate(null, []);
@@ -446,6 +463,10 @@ export default class Tablar extends Control {
 	}
 
 	onAfterRendering(): void {
+		// Run any pending FLIP animation first so the displaced item starts
+		// transitioning before we touch indicator refs / event listeners.
+		this._runPendingFlip();
+
 		// Re-render replaces the DOM, so stale indicator refs must be dropped.
 		// Keyboard drag cancellation is handled explicitly by the setColumns/
 		// setRows/setRotation setters; this hook only clears DOM-coupled refs.
@@ -978,6 +999,13 @@ export default class Tablar extends Control {
 		collision?: { occupyingItems: TablarItem[] },
 		swapPosition?: { column: number; row: number },
 	): void {
+		// Capture displaced rectangles before the property writes invalidate
+		// the control. The matching toRect is measured in onAfterRendering
+		// once UI5 has patched the DOM with the new grid-column / grid-row.
+		if (collision && this._shouldAnimateSwap()) {
+			this._captureFlipPositions(collision.occupyingItems);
+		}
+
 		if (collision) {
 			const destCol = swapPosition?.column ?? dragged.getColumn();
 			const destRow = swapPosition?.row ?? dragged.getRow();
@@ -988,6 +1016,74 @@ export default class Tablar extends Control {
 		}
 		dragged.setProperty("column", targetCol);
 		dragged.setProperty("row", targetRow);
+	}
+
+	/**
+	 * Honors UI5's animation mode (`ControlBehavior.getAnimationMode()`) and
+	 * the user's `prefers-reduced-motion` preference. Returns false when
+	 * either signals that animation should be suppressed.
+	 */
+	private _shouldAnimateSwap(): boolean {
+		const mode = ControlBehavior.getAnimationMode();
+		if (mode === "none" || mode === "minimal") return false;
+		if (
+			typeof window !== "undefined" &&
+			window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+		) {
+			return false;
+		}
+		return true;
+	}
+
+	/**
+	 * Stash the current bounding rect of each item so the next render can
+	 * compute a FLIP delta. No-op for items that have no DOM yet (e.g.
+	 * never rendered).
+	 */
+	private _captureFlipPositions(items: TablarItem[]): void {
+		const map = new Map<TablarItem, DOMRect>();
+		for (const item of items) {
+			const dom = item.getDomRef();
+			if (dom) map.set(item, dom.getBoundingClientRect());
+		}
+		if (map.size > 0) this._pendingFlip = map;
+	}
+
+	/**
+	 * For each item with a captured fromRect, measure its post-render rect,
+	 * apply an inverse `transform` instantly, then transition it to identity.
+	 * Cancels any prior in-flight transition on the same item to avoid
+	 * compound transforms when swaps happen back-to-back.
+	 */
+	private _runPendingFlip(): void {
+		const pending = this._pendingFlip;
+		if (!pending) return;
+		this._pendingFlip = undefined;
+
+		for (const [item, fromRect] of pending) {
+			const dom = item.getDomRef() as HTMLElement | null;
+			if (!dom) continue;
+			const toRect = dom.getBoundingClientRect();
+			const dx = fromRect.left - toRect.left;
+			const dy = fromRect.top - toRect.top;
+			if (dx === 0 && dy === 0) continue;
+
+			// Cancel any previous transition; apply inverse instantly.
+			dom.style.transition = "none";
+			dom.style.transform = `translate(${dx}px, ${dy}px)`;
+			// Force layout flush so the next style write begins a transition.
+			void dom.offsetHeight;
+			// Transition to identity over the configured duration.
+			dom.style.transition = `transform ${SWAP_ANIMATION_DURATION_MS}ms ${SWAP_ANIMATION_EASING}`;
+			dom.style.transform = "";
+
+			const cleanup = (): void => {
+				dom.style.transition = "";
+				dom.style.transform = "";
+				dom.removeEventListener("transitionend", cleanup);
+			};
+			dom.addEventListener("transitionend", cleanup);
+		}
 	}
 
 	private _getPhysicalPosition(item: TablarItem): {
