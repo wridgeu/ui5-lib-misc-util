@@ -265,6 +265,7 @@ export default class GridvisTablar extends BaseController {
 		for (const [prop, value] of Object.entries(patch)) {
 			playgroundModel.setProperty(`/${prop}`, value);
 		}
+		playgroundModel.setProperty("/selectedItemKey", "");
 	}
 
 	public onLayoutPresetChange(event: Select$ChangeEvent): void {
@@ -644,6 +645,7 @@ export default class GridvisTablar extends BaseController {
 			playgroundModel.setProperty("/cellHeight", "8rem");
 		}
 		tablarModel.setProperty("/items", layout.items);
+		playgroundModel.setProperty("/selectedItemKey", "");
 		this.logEvent(`Layout changed to: ${key}`);
 	}
 
