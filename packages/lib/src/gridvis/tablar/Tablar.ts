@@ -746,11 +746,34 @@ export default class Tablar extends Control {
 		const cachedTracks = dragSession.getComplexData("tablarGridTracks") as
 			| ReturnType<Tablar["_readGridTracks"]>
 			| undefined;
+
+		// If the cursor is outside the pixel extent of the explicit grid
+		// tracks (e.g. the Tablar stretches to fill its flex parent and
+		// the cursor is over the empty decorative background to the right
+		// or below the cells), hide the drop indicator. Without this,
+		// `findTrackIndex` clamps out-of-range positions to the last
+		// track, pinning the indicator at the last column / row regardless
+		// of how far the cursor moves, which feels like the drag is stuck.
+		const rect = (domRef as HTMLElement).getBoundingClientRect();
+		const tracks = cachedTracks ?? this._readGridTracks(domRef);
+		const xRel = browserEvent.clientX - rect.left;
+		const yRel = browserEvent.clientY - rect.top;
+		const totalColsPx =
+			tracks.columnTracks.reduce((a, b) => a + b, 0) +
+			tracks.columnGap * Math.max(0, tracks.columnTracks.length - 1);
+		const totalRowsPx =
+			tracks.rowTracks.reduce((a, b) => a + b, 0) +
+			tracks.rowGap * Math.max(0, tracks.rowTracks.length - 1);
+		if (xRel < 0 || yRel < 0 || xRel > totalColsPx || yRel > totalRowsPx) {
+			this._removeDropIndicator();
+			return;
+		}
+
 		const dropPos = this._pixelToLogical(
 			domRef as HTMLElement,
 			browserEvent.clientX,
 			browserEvent.clientY,
-			cachedTracks,
+			tracks,
 		);
 
 		const offset = calculateDragOffset(
