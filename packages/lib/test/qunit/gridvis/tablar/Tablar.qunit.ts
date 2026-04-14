@@ -1274,14 +1274,10 @@ QUnit.test(
 QUnit.test(
 	"NearestFit rotation: small item on large grid does not teleport",
 	async (assert: Assert) => {
-		// 20x20 grid, 1x1 item at (1,1). Filler 1x1 at (1,1)? — no, the item itself
-		// is at (1,1). Block (1,1) by placing the rotated equivalent there too.
-		// Cleaner: 20x20 grid, 2x2 item at (19,1) cols 19-20 rows 1-2.
-		// Rotating 2x2 to 2x2 (no-op rotation: 90° of 2x2 is still 2x2). Fits at current.
-		// Need an item where rotation actually fails at current. Use 1x4 at (20,1)
-		// rows 1-4. Rotate to 4x1 at (20,1) cols 20-23 OOB. Cap for 4x1:
-		// max(2, ceil(4/2)=2) = 2. Nearest 4x1 slot from (20,1): (17,1) dist 3.
-		// 3 > 2 -> blocked. Item stays put on the large grid.
+		// 20x20 grid, 1x4 item at (20,1) rows 1-4. Rotate to 4x1 at (20,1) cols
+		// 20-23 -> OOB. Cap for 4x1 = max(2, ceil(4/2)=2) = 2. Nearest 4x1 slot
+		// from (20,1) is (17,1), distance 3. 3 > 2 -> blocked. The piece-relative
+		// cap prevents the item from teleporting across a sparse large grid.
 		pmTablar = createTablar({
 			columns: 20,
 			rows: 20,
@@ -1302,3 +1298,26 @@ QUnit.test(
 		assert.strictEqual(item.getColumn(), 20, "Column unchanged - no teleport");
 	},
 );
+
+QUnit.test("NearestFit rotation: very large item gets adequate leeway", async (assert: Assert) => {
+	// 25x25 grid, 1x20 item at (16,1) rows 1-20. Rotate to 20x1 at (16,1) cols
+	// 16-35 -> OOB. Cap for 20x1 = max(2, ceil(20/2)=10) = 10. Nearest 20x1 slot
+	// (cols 1..6, row 1..25) from (16,1) is (6,1), distance 10. Equals cap ->
+	// accepted. Validates that the formula scales up for genuinely large items
+	// rather than capping them at the small-item floor.
+	pmTablar = createTablar({
+		columns: 25,
+		rows: 25,
+		placementMode: "NearestFit",
+		items: [createItem({ key: "a", column: 16, row: 1, columnSpan: 1, rowSpan: 20 })],
+	});
+	pmTablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	const item = pmTablar.getItems()[0];
+	await pressRotate(item);
+
+	assert.strictEqual(item.getRotation(), 90, "Rotation applied at cap boundary");
+	assert.strictEqual(item.getColumn(), 6, "Shifted to nearest valid column");
+	assert.strictEqual(item.getRow(), 1, "Row unchanged");
+});

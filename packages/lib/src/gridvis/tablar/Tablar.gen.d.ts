@@ -129,124 +129,243 @@ declare module "./Tablar" {
 		// property: columns
 
 		/**
+		 * Gets current value of property "columns".
+		 *
 		 * Number of columns in the grid
+		 *
+		 * Default value is: 1
+		 * @returns Value of property "columns"
 		 */
 		getColumns(): number;
 
 		/**
+		 * Sets a new value for property "columns".
+		 *
 		 * Number of columns in the grid
+		 *
+		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
+		 *
+		 * Default value is: 1
+		 * @param [columns=1] New value for property "columns"
+		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		setColumns(columns: number): this;
 
 		// property: rows
 
 		/**
+		 * Gets current value of property "rows".
+		 *
 		 * Number of rows in the grid
+		 *
+		 * Default value is: 1
+		 * @returns Value of property "rows"
 		 */
 		getRows(): number;
 
 		/**
+		 * Sets a new value for property "rows".
+		 *
 		 * Number of rows in the grid
+		 *
+		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
+		 *
+		 * Default value is: 1
+		 * @param [rows=1] New value for property "rows"
+		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		setRows(rows: number): this;
 
 		// property: cellWidth
 
 		/**
+		 * Gets current value of property "cellWidth".
+		 *
 		 * Width of each grid cell (any CSS grid track size, e.g. "1fr", "auto", "5rem")
+		 *
+		 * Default value is: "1fr"
+		 * @returns Value of property "cellWidth"
 		 */
 		getCellWidth(): cssgrid.CSSGridTrack;
 
 		/**
+		 * Sets a new value for property "cellWidth".
+		 *
 		 * Width of each grid cell (any CSS grid track size, e.g. "1fr", "auto", "5rem")
+		 *
+		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
+		 *
+		 * Default value is: "1fr"
+		 * @param [cellWidth="1fr"] New value for property "cellWidth"
+		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		setCellWidth(cellWidth: cssgrid.CSSGridTrack): this;
 
 		// property: cellHeight
 
 		/**
+		 * Gets current value of property "cellHeight".
+		 *
 		 * Height of each grid cell (any CSS grid track size, e.g. "5rem", "1fr", "auto")
+		 *
+		 * Default value is: "5rem"
+		 * @returns Value of property "cellHeight"
 		 */
 		getCellHeight(): cssgrid.CSSGridTrack;
 
 		/**
+		 * Sets a new value for property "cellHeight".
+		 *
 		 * Height of each grid cell (any CSS grid track size, e.g. "5rem", "1fr", "auto")
+		 *
+		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
+		 *
+		 * Default value is: "5rem"
+		 * @param [cellHeight="5rem"] New value for property "cellHeight"
+		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		setCellHeight(cellHeight: cssgrid.CSSGridTrack): this;
 
 		// property: gap
 
 		/**
+		 * Gets current value of property "gap".
+		 *
 		 * Gap between grid cells (CSS size)
+		 *
+		 * Default value is: "0.25rem"
+		 * @returns Value of property "gap"
 		 */
 		getGap(): CSSSize;
 
 		/**
+		 * Sets a new value for property "gap".
+		 *
 		 * Gap between grid cells (CSS size)
+		 *
+		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
+		 *
+		 * Default value is: "0.25rem"
+		 * @param [gap="0.25rem"] New value for property "gap"
+		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		setGap(gap: CSSSize): this;
 
 		// property: rotation
 
 		/**
+		 * Gets current value of property "rotation".
+		 *
 		 * Rotation in degrees (Rotation.None=0, Rotation.Quarter=90, Rotation.Half=180, Rotation.ThreeQuarter=270)
+		 *
+		 * Default value is: 0
+		 * @returns Value of property "rotation"
 		 */
 		getRotation(): Rotation;
 
 		/**
+		 * Sets a new value for property "rotation".
+		 *
 		 * Rotation in degrees (Rotation.None=0, Rotation.Quarter=90, Rotation.Half=180, Rotation.ThreeQuarter=270)
+		 *
+		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
+		 *
+		 * Default value is: 0
+		 * @param [rotation=0] New value for property "rotation"
+		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		setRotation(rotation: Rotation): this;
 
 		// property: dragDropEnabled
 
 		/**
+		 * Gets current value of property "dragDropEnabled".
+		 *
 		 * Whether drag-and-drop is enabled
+		 *
+		 * Default value is: false
+		 * @returns Value of property "dragDropEnabled"
 		 */
 		getDragDropEnabled(): boolean;
 
 		/**
+		 * Sets a new value for property "dragDropEnabled".
+		 *
 		 * Whether drag-and-drop is enabled
+		 *
+		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
+		 *
+		 * Default value is: false
+		 * @param [dragDropEnabled=false] New value for property "dragDropEnabled"
+		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		setDragDropEnabled(dragDropEnabled: boolean): this;
 
 		// property: dropSwapEnabled
 
 		/**
+		 * Gets current value of property "dropSwapEnabled".
+		 *
 		 * Whether dropping on occupied cells triggers a position swap
+		 *
+		 * Default value is: false
+		 * @returns Value of property "dropSwapEnabled"
 		 */
 		getDropSwapEnabled(): boolean;
 
 		/**
+		 * Sets a new value for property "dropSwapEnabled".
+		 *
 		 * Whether dropping on occupied cells triggers a position swap
+		 *
+		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
+		 *
+		 * Default value is: false
+		 * @param [dropSwapEnabled=false] New value for property "dropSwapEnabled"
+		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		setDropSwapEnabled(dropSwapEnabled: boolean): this;
 
 		// property: placementMode
 
 		/**
+         * Gets current value of property "placementMode".
+         *
          * How the grid resolves spatial conflicts during swap and rotation:
         - `Strict`: operations only succeed if the item fits at its exact target position.
         - `NearestFit` (default): if the target is blocked, searches for the nearest
           valid position by Manhattan distance. Swap moves the displaced item there;
           rotation repositions the rotating item itself (other items stay put),
           capped to a small radius to prevent surprising jumps.
+         *
+         * Default value is: "NearestFit"
+         * @returns Value of property "placementMode"
          */
 		getPlacementMode(): PlacementMode;
 
 		/**
+         * Sets a new value for property "placementMode".
+         *
          * How the grid resolves spatial conflicts during swap and rotation:
         - `Strict`: operations only succeed if the item fits at its exact target position.
         - `NearestFit` (default): if the target is blocked, searches for the nearest
           valid position by Manhattan distance. Swap moves the displaced item there;
           rotation repositions the rotating item itself (other items stay put),
           capped to a small radius to prevent surprising jumps.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: "NearestFit"
+         * @param [placementMode="NearestFit"] New value for property "placementMode"
+         * @returns Reference to "this" in order to allow method chaining
          */
 		setPlacementMode(placementMode: PlacementMode): this;
 
 		// property: showSwapDestination
 
 		/**
+         * Gets current value of property "showSwapDestination".
+         *
          * /**
                      * Whether to show a preview indicator at the position where the
                      * displaced item will land during a swap. Only effective when
@@ -262,10 +381,15 @@ declare module "./Tablar" {
                      * `indicatorLabel` > `key` > `title` > empty string.
                      *
                      *
+         *
+         * Default value is: false
+         * @returns Value of property "showSwapDestination"
          */
 		getShowSwapDestination(): boolean;
 
 		/**
+         * Sets a new value for property "showSwapDestination".
+         *
          * /**
                      * Whether to show a preview indicator at the position where the
                      * displaced item will land during a swap. Only effective when
@@ -281,77 +405,215 @@ declare module "./Tablar" {
                      * `indicatorLabel` > `key` > `title` > empty string.
                      *
                      *
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: false
+         * @param [showSwapDestination=false] New value for property "showSwapDestination"
+         * @returns Reference to "this" in order to allow method chaining
          */
 		setShowSwapDestination(showSwapDestination: boolean): this;
 
 		// property: showGrid
 
 		/**
+		 * Gets current value of property "showGrid".
+		 *
 		 * Whether to show a debug grid overlay visualizing all cell positions
+		 *
+		 * Default value is: false
+		 * @returns Value of property "showGrid"
 		 */
 		getShowGrid(): boolean;
 
 		/**
+		 * Sets a new value for property "showGrid".
+		 *
 		 * Whether to show a debug grid overlay visualizing all cell positions
+		 *
+		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
+		 *
+		 * Default value is: false
+		 * @param [showGrid=false] New value for property "showGrid"
+		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		setShowGrid(showGrid: boolean): this;
 
 		// property: dragDropAutoUpdate
 
 		/**
+		 * Gets current value of property "dragDropAutoUpdate".
+		 *
 		 * Whether the control auto-updates item positions after drop
+		 *
+		 * Default value is: true
+		 * @returns Value of property "dragDropAutoUpdate"
 		 */
 		getDragDropAutoUpdate(): boolean;
 
 		/**
+		 * Sets a new value for property "dragDropAutoUpdate".
+		 *
 		 * Whether the control auto-updates item positions after drop
+		 *
+		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
+		 *
+		 * Default value is: true
+		 * @param [dragDropAutoUpdate=true] New value for property "dragDropAutoUpdate"
+		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		setDragDropAutoUpdate(dragDropAutoUpdate: boolean): this;
 
 		// property: dropFilter
 
 		/**
+         * Gets current value of property "dropFilter".
+         *
          * Predicate that restricts which grid positions accept a drop.
         Called during drag indicator movement and before drop execution.
         Receives (column, row, draggedItem) and returns true to allow
         or false to block. When blocked, the indicator shows "blocked".
         The dropRequested event still fires for event-based handling.
+         *
+         * @returns Value of property "dropFilter"
          */
 		getDropFilter(): Function | null;
 
 		/**
+         * Sets a new value for property "dropFilter".
+         *
          * Predicate that restricts which grid positions accept a drop.
         Called during drag indicator movement and before drop execution.
         Receives (column, row, draggedItem) and returns true to allow
         or false to block. When blocked, the indicator shows "blocked".
         The dropRequested event still fires for event-based handling.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * @param dropFilter New value for property "dropFilter"
+         * @returns Reference to "this" in order to allow method chaining
          */
 		setDropFilter(dropFilter: Function | null): this;
 
 		// aggregation: items
+
+		/**
+		 * Gets content of aggregation "items".
+		 */
 		getItems(): TablarItem[];
+
+		/**
+		 * Adds some item to the aggregation "items".
+		 *
+		 * @param item The item to add; if empty, nothing is inserted
+		 * @returns Reference to "this" in order to allow method chaining
+		 */
 		addItem(items: TablarItem): this;
+
+		/**
+		 * Inserts a item into the aggregation "items".
+		 *
+		 * @param item The item to insert; if empty, nothing is inserted
+		 * @param index The "0"-based index the item should be inserted at; for
+		 *              a negative value of "iIndex", the item is inserted at position 0; for a value
+		 *              greater than the current size of the aggregation, the item is inserted at
+		 *              the last position
+		 * @returns Reference to "this" in order to allow method chaining
+		 */
 		insertItem(items: TablarItem, index: number): this;
+
+		/**
+		 * Removes a item from the aggregation "items".
+		 *
+		 * @param item The item to remove or its index or id
+		 * @returns The removed item or "null"
+		 */
 		removeItem(items: number | string | TablarItem): TablarItem | null;
+
+		/**
+		 * Removes all the controls from the aggregation "items".
+		 * Additionally, it unregisters them from the hosting UIArea.
+		 *
+		 * @returns  An array of the removed elements (might be empty)
+		 */
 		removeAllItems(): TablarItem[];
+
+		/**
+		 * Checks for the provided "ui5.misc.util.gridvis.tablar.TablarItem" in the aggregation "items".
+		 * and returns its index if found or -1 otherwise.
+		 *
+		 * @param item The item whose index is looked for
+		 * @returns The index of the provided control in the aggregation if found, or -1 otherwise
+		 */
 		indexOfItem(items: TablarItem): number;
+
+		/**
+		 * Destroys all the items in the aggregation "items".
+		 *
+		 * @returns Reference to "this" in order to allow method chaining
+		 */
 		destroyItems(): this;
 
 		// association: ariaLabelledBy
+
+		/**
+		 * Returns array of IDs of the elements which are the current targets of the association "ariaLabelledBy".
+		 */
 		getAriaLabelledBy(): string[];
+
+		/**
+		 * Adds some ariaLabelledBy into the association "ariaLabelledBy".
+		 *
+		 * @param ariaLabelledBy The ariaLabelledBy to add; if empty, nothing is inserted
+		 * @returns Reference to "this" in order to allow method chaining
+		 */
 		addAriaLabelledBy(ariaLabelledBy: string | Control): this;
+
+		/**
+		 * Removes an ariaLabelledBy from the association named ariaLabelledBy.
+		 *
+		 * @param ariaLabelledBy The ariaLabelledBy to be removed or its index or ID
+		 * @returns The removed ariaLabelledBy or "null"
+		 */
 		removeAriaLabelledBy(ariaLabelledBy: number | string | Control): string;
+
+		/**
+		 * Removes all the controls in the association named ariaLabelledBy.
+		 *
+		 * @returns An array of the removed elements (might be empty)
+		 */
 		removeAllAriaLabelledBy(): string[];
 
 		// event: press
 
 		/**
+		 * Attaches event handler "fn" to the "press" event of this "Tablar".
+		 *
 		 * Fired when a grid cell is clicked/tapped.
+		 *
+		 * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
+		 * otherwise it will be bound to this "Tablar" itself.
+		 *
+		 * @param fn The function to be called when the event occurs
+		 * @param listener Context object to call the event handler with. Defaults to this "Tablar" itself
+		 *
+		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		attachPress(fn: (event: Tablar$PressEvent) => void, listener?: object): this;
 
 		/**
+		 * Attaches event handler "fn" to the "press" event of this "Tablar".
+		 *
 		 * Fired when a grid cell is clicked/tapped.
+		 *
+		 * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
+		 * otherwise it will be bound to this "Tablar" itself.
+		 *
+		 * @param data An application-specific payload object that will be passed to the event handler along with the event object when firing the event
+		 * @param fn The function to be called when the event occurs
+		 * @param listener Context object to call the event handler with. Defaults to this "Tablar" itself
+		 *
+		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		attachPress<CustomDataType extends object>(
 			data: CustomDataType,
@@ -360,19 +622,47 @@ declare module "./Tablar" {
 		): this;
 
 		/**
+		 * Detaches event handler "fn" from the "press" event of this "Tablar".
+		 *
 		 * Fired when a grid cell is clicked/tapped.
+		 *
+		 * The passed function and listener object must match the ones used for event registration.
+		 *
+		 * @param fn The function to be called, when the event occurs
+		 * @param listener Context object on which the given function had to be called
+		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		detachPress(fn: (event: Tablar$PressEvent) => void, listener?: object): this;
 
 		/**
+		 * Fires event "press" to attached listeners.
+		 *
 		 * Fired when a grid cell is clicked/tapped.
+		 *
+		 * @param parameters Parameters to pass along with the event
+		 * @param [mParameters.column] 1-based logical column
+		 * @param [mParameters.row] 1-based logical row
+		 * @param [mParameters.item] The TablarItem at this position, or null if empty
+		 * @param [mParameters.browserEvent] The native browser event
+		 *
+		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		firePress(parameters?: Tablar$PressEventParameters): this;
 
 		// event: dropRequested
 
 		/**
+		 * Attaches event handler "fn" to the "dropRequested" event of this "Tablar".
+		 *
 		 * Fired before a drop action is executed. Call preventDefault() to deny the drop.
+		 *
+		 * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
+		 * otherwise it will be bound to this "Tablar" itself.
+		 *
+		 * @param fn The function to be called when the event occurs
+		 * @param listener Context object to call the event handler with. Defaults to this "Tablar" itself
+		 *
+		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		attachDropRequested(
 			fn: (event: Tablar$DropRequestedEvent) => void,
@@ -380,7 +670,18 @@ declare module "./Tablar" {
 		): this;
 
 		/**
+		 * Attaches event handler "fn" to the "dropRequested" event of this "Tablar".
+		 *
 		 * Fired before a drop action is executed. Call preventDefault() to deny the drop.
+		 *
+		 * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
+		 * otherwise it will be bound to this "Tablar" itself.
+		 *
+		 * @param data An application-specific payload object that will be passed to the event handler along with the event object when firing the event
+		 * @param fn The function to be called when the event occurs
+		 * @param listener Context object to call the event handler with. Defaults to this "Tablar" itself
+		 *
+		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		attachDropRequested<CustomDataType extends object>(
 			data: CustomDataType,
@@ -389,7 +690,15 @@ declare module "./Tablar" {
 		): this;
 
 		/**
+		 * Detaches event handler "fn" from the "dropRequested" event of this "Tablar".
+		 *
 		 * Fired before a drop action is executed. Call preventDefault() to deny the drop.
+		 *
+		 * The passed function and listener object must match the ones used for event registration.
+		 *
+		 * @param fn The function to be called, when the event occurs
+		 * @param listener Context object on which the given function had to be called
+		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		detachDropRequested(
 			fn: (event: Tablar$DropRequestedEvent) => void,
@@ -397,19 +706,55 @@ declare module "./Tablar" {
 		): this;
 
 		/**
+		 * Fires event "dropRequested" to attached listeners.
+		 *
 		 * Fired before a drop action is executed. Call preventDefault() to deny the drop.
+		 *
+		 * Listeners may prevent the default action of this event by calling the "preventDefault" method on the event object.
+		 * The return value of this method indicates whether the default action should be executed.
+		 *
+		 * @param parameters Parameters to pass along with the event
+		 * @param [mParameters.dragged] The item being dragged
+		 * @param [mParameters.targetColumn] Target 1-based column
+		 * @param [mParameters.targetRow] Target 1-based row
+		 * @param [mParameters.occupyingItems] Items occupying the target area
+		 * @param [mParameters.action] The intended action: "move", "swap", or "blocked"
+		 * @param [mParameters.browserEvent] The native browser event
+		 *
+		 * @returns Whether or not to prevent the default action
 		 */
 		fireDropRequested(parameters?: Tablar$DropRequestedEventParameters): boolean;
 
 		// event: drop
 
 		/**
+		 * Attaches event handler "fn" to the "drop" event of this "Tablar".
+		 *
 		 * Fired after a drop action has been processed (or denied).
+		 *
+		 * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
+		 * otherwise it will be bound to this "Tablar" itself.
+		 *
+		 * @param fn The function to be called when the event occurs
+		 * @param listener Context object to call the event handler with. Defaults to this "Tablar" itself
+		 *
+		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		attachDrop(fn: (event: Tablar$DropEvent) => void, listener?: object): this;
 
 		/**
+		 * Attaches event handler "fn" to the "drop" event of this "Tablar".
+		 *
 		 * Fired after a drop action has been processed (or denied).
+		 *
+		 * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
+		 * otherwise it will be bound to this "Tablar" itself.
+		 *
+		 * @param data An application-specific payload object that will be passed to the event handler along with the event object when firing the event
+		 * @param fn The function to be called when the event occurs
+		 * @param listener Context object to call the event handler with. Defaults to this "Tablar" itself
+		 *
+		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		attachDrop<CustomDataType extends object>(
 			data: CustomDataType,
@@ -418,19 +763,51 @@ declare module "./Tablar" {
 		): this;
 
 		/**
+		 * Detaches event handler "fn" from the "drop" event of this "Tablar".
+		 *
 		 * Fired after a drop action has been processed (or denied).
+		 *
+		 * The passed function and listener object must match the ones used for event registration.
+		 *
+		 * @param fn The function to be called, when the event occurs
+		 * @param listener Context object on which the given function had to be called
+		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		detachDrop(fn: (event: Tablar$DropEvent) => void, listener?: object): this;
 
 		/**
+		 * Fires event "drop" to attached listeners.
+		 *
 		 * Fired after a drop action has been processed (or denied).
+		 *
+		 * @param parameters Parameters to pass along with the event
+		 * @param [mParameters.dragged] The item that was dragged
+		 * @param [mParameters.sourceColumn] Original 1-based column before the drop
+		 * @param [mParameters.sourceRow] Original 1-based row before the drop
+		 * @param [mParameters.targetColumn] Target 1-based column
+		 * @param [mParameters.targetRow] Target 1-based row
+		 * @param [mParameters.occupyingItems] Items that occupied the target area
+		 * @param [mParameters.result] The outcome of the drop
+		 * @param [mParameters.browserEvent] The native browser event
+		 *
+		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		fireDrop(parameters?: Tablar$DropEventParameters): this;
 
 		// event: rotateRequested
 
 		/**
+		 * Attaches event handler "fn" to the "rotateRequested" event of this "Tablar".
+		 *
 		 * Fired when an item rotation is requested. Call preventDefault() to deny.
+		 *
+		 * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
+		 * otherwise it will be bound to this "Tablar" itself.
+		 *
+		 * @param fn The function to be called when the event occurs
+		 * @param listener Context object to call the event handler with. Defaults to this "Tablar" itself
+		 *
+		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		attachRotateRequested(
 			fn: (event: Tablar$RotateRequestedEvent) => void,
@@ -438,7 +815,18 @@ declare module "./Tablar" {
 		): this;
 
 		/**
+		 * Attaches event handler "fn" to the "rotateRequested" event of this "Tablar".
+		 *
 		 * Fired when an item rotation is requested. Call preventDefault() to deny.
+		 *
+		 * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
+		 * otherwise it will be bound to this "Tablar" itself.
+		 *
+		 * @param data An application-specific payload object that will be passed to the event handler along with the event object when firing the event
+		 * @param fn The function to be called when the event occurs
+		 * @param listener Context object to call the event handler with. Defaults to this "Tablar" itself
+		 *
+		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		attachRotateRequested<CustomDataType extends object>(
 			data: CustomDataType,
@@ -447,7 +835,15 @@ declare module "./Tablar" {
 		): this;
 
 		/**
+		 * Detaches event handler "fn" from the "rotateRequested" event of this "Tablar".
+		 *
 		 * Fired when an item rotation is requested. Call preventDefault() to deny.
+		 *
+		 * The passed function and listener object must match the ones used for event registration.
+		 *
+		 * @param fn The function to be called, when the event occurs
+		 * @param listener Context object on which the given function had to be called
+		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		detachRotateRequested(
 			fn: (event: Tablar$RotateRequestedEvent) => void,
@@ -455,8 +851,27 @@ declare module "./Tablar" {
 		): this;
 
 		/**
-		 * Fired when an item rotation is requested. Call preventDefault() to deny.
-		 */
+         * Fires event "rotateRequested" to attached listeners.
+         *
+         * Fired when an item rotation is requested. Call preventDefault() to deny.
+         *
+         * Listeners may prevent the default action of this event by calling the "preventDefault" method on the event object.
+         * The return value of this method indicates whether the default action should be executed.
+         *
+         * @param parameters Parameters to pass along with the event
+         * @param [mParameters.item] The item being rotated
+         * @param [mParameters.oldRotation] Rotation before the change
+         * @param [mParameters.newRotation] Requested new rotation
+         * @param [mParameters.newColumn] Target 1-based column after rotation. Equals the item's current
+        column unless `placementMode` is `NearestFit` and the rotated
+        footprint required a repositioning.
+         * @param [mParameters.newRow] Target 1-based row after rotation. Equals the item's current
+        row unless `placementMode` is `NearestFit` and the rotated
+        footprint required a repositioning.
+         * @param [mParameters.browserEvent] The native browser event
+         *
+         * @returns Whether or not to prevent the default action
+         */
 		fireRotateRequested(parameters?: Tablar$RotateRequestedEventParameters): boolean;
 	}
 

@@ -2175,3 +2175,50 @@ QUnit.test(
 		assert.strictEqual(dist, 2, "Nearest valid 2x2 position by Manhattan");
 	},
 );
+
+QUnit.test(
+	"boundary: source row equals candidate row (dr=0) under vertical drag",
+	(assert: Assert) => {
+		// Verifies the `dr === 0 || ...` short-circuit in the towardSource check.
+		// Math.sign(0) returns 0; the OR ensures dr=0 candidates are tier 0
+		// without falling through to a sign comparison that would yield 0 !== sign.
+		// Source (3,3) free, drag down. Source itself qualifies as tier 0
+		// (same col, dr === 0). Algorithm returns source at distance 0.
+		const result = TablarGridHelper.findNearestFreePosition({
+			columnSpan: 1,
+			rowSpan: 1,
+			sourceCol: 3,
+			sourceRow: 3,
+			maxColumns: 5,
+			maxRows: 5,
+			existingItems: [],
+			excludeIds: [],
+			axisHint: { deltaCol: 0, deltaRow: 1 },
+		});
+		assert.deepEqual(result, { column: 3, row: 3 }, "Source row (dr=0) is tier 0 winner");
+	},
+);
+
+QUnit.test(
+	"boundary: very large item span (1x20) on 25x25 grid scales correctly",
+	(assert: Assert) => {
+		// Direct helper test of the pure search behavior at scale.
+		// 1x20 item rotated to 20x1, source (16,1). Nearest valid 20x1 slot:
+		// col 1..6, row 1..25. (6,1) is dist 10 from source. The helper itself
+		// has no cap; the cap is enforced at the Tablar level. Helper should
+		// just return the nearest slot regardless of distance.
+		const result = TablarGridHelper.findNearestFreePosition({
+			columnSpan: 20,
+			rowSpan: 1,
+			sourceCol: 16,
+			sourceRow: 1,
+			maxColumns: 25,
+			maxRows: 25,
+			existingItems: [],
+			excludeIds: [],
+		});
+		assert.deepEqual(result, { column: 6, row: 1 }, "Nearest 20x1 slot");
+		const dist = Math.abs(result!.column - 16) + Math.abs(result!.row - 1);
+		assert.strictEqual(dist, 10, "Distance 10 from source");
+	},
+);
