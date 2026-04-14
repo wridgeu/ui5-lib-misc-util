@@ -106,6 +106,8 @@ npm run start:lib  # start library (QUnit test runner)
 npm test           # run QUnit tests via WDIO
 ```
 
+The test runner pins Chrome to the `stable` channel via Chrome-for-Testing, so tests do not depend on the locally installed Chrome. On first run, WDIO downloads the matching browser + driver (~150 MB) into its cache; subsequent runs reuse it.
+
 ### Quality checks
 
 ```bash
