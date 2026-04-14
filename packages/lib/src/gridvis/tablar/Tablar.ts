@@ -27,9 +27,11 @@ import type { TablarDragResult } from "./types";
 /**
  * Identifier used to tag the swap-displacement animation so back-to-back
  * swaps can find and cancel the prior in-flight animation on a given item
- * via `dom.getAnimations()`.
+ * via `dom.getAnimations()`. Exported for tests; not part of the public API.
+ *
+ * @internal
  */
-const SWAP_ANIMATION_ID = "ui5-misc-util-tablar-swap";
+export const SWAP_ANIMATION_ID = "ui5-misc-util-tablar-swap";
 
 /** Duration of the displaced-item swap animation in milliseconds. */
 const SWAP_ANIMATION_DURATION_MS = 200;
@@ -39,15 +41,26 @@ const SWAP_ANIMATION_EASING = "ease-out";
 
 /**
  * Whether the runtime supports the Web Animations API used by the swap
- * displacement animation. Evergreen browsers (Chrome 79+, Firefox 75+,
- * Safari 13.1+) satisfy this, well below the OpenUI5 1.127 baseline. On
- * older runtimes the FLIP is silently skipped and items snap to their new
- * positions, matching the `animationMode === "none"` behavior.
+ * displacement animation. The binding constraint is `getAnimations` (shipped
+ * slightly later than `animate` in some engines, e.g. Safari 14). Evergreen
+ * browsers (Chrome 79+, Firefox 75+, Safari 14+) satisfy this, well below
+ * the OpenUI5 1.127 baseline. On older runtimes the FLIP is silently skipped
+ * and items snap to their new positions, matching `animationMode === "none"`.
  */
 const HAS_WEB_ANIMATIONS_API =
 	typeof Element !== "undefined" &&
 	"animate" in Element.prototype &&
 	"getAnimations" in Element.prototype;
+
+/**
+ * Cached MediaQueryList for the `prefers-reduced-motion` OS-level preference.
+ * `MediaQueryList.matches` auto-updates on preference change, so one allocation
+ * per load suffices; re-creating per swap is wasteful.
+ */
+const REDUCED_MOTION_MEDIA =
+	typeof window !== "undefined" && typeof window.matchMedia === "function"
+		? window.matchMedia("(prefers-reduced-motion: reduce)")
+		: null;
 
 /**
  * Max Manhattan distance a rotation operation may shift the rotating item
@@ -350,7 +363,7 @@ export default class Tablar extends Control {
 		this._keyboardDragState = undefined;
 		this._pendingFlip = undefined;
 
-		// @ts-expect-error — DOM refs are set in onAfterRendering.
+		// @ts-expect-error - DOM refs are set in onAfterRendering.
 		this._itemNavigation = new TablarFocusDelegate(null, []);
 		this._itemNavigation.setCycling(false);
 		this.addEventDelegate(this._itemNavigation);
@@ -408,9 +421,9 @@ export default class Tablar extends Control {
 	/**
 	 * Sets the number of columns in the grid.
 	 *
-	 * Cancels any active keyboard drag before applying the change, because
-	 * the drag indicator and position data become invalid when grid
-	 * dimensions change.
+	 * Cancels any active keyboard drag and discards any pending FLIP capture
+	 * before applying the change, because the drag indicator, position data,
+	 * and captured rectangles all become invalid when grid dimensions change.
 	 *
 	 * @param value - New column count (default 1)
 	 * @returns Reference to `this` for method chaining
@@ -418,6 +431,7 @@ export default class Tablar extends Control {
 	setColumns(value: number): this {
 		if (value !== this.getColumns()) {
 			this._cancelKeyboardDrag();
+			this._pendingFlip = undefined;
 		}
 		this.setProperty("columns", value);
 		return this;
@@ -426,9 +440,9 @@ export default class Tablar extends Control {
 	/**
 	 * Sets the number of rows in the grid.
 	 *
-	 * Cancels any active keyboard drag before applying the change, because
-	 * the drag indicator and position data become invalid when grid
-	 * dimensions change.
+	 * Cancels any active keyboard drag and discards any pending FLIP capture
+	 * before applying the change, because the drag indicator, position data,
+	 * and captured rectangles all become invalid when grid dimensions change.
 	 *
 	 * @param value - New row count (default 1)
 	 * @returns Reference to `this` for method chaining
@@ -436,6 +450,7 @@ export default class Tablar extends Control {
 	setRows(value: number): this {
 		if (value !== this.getRows()) {
 			this._cancelKeyboardDrag();
+			this._pendingFlip = undefined;
 		}
 		this.setProperty("rows", value);
 		return this;
@@ -444,9 +459,10 @@ export default class Tablar extends Control {
 	/**
 	 * Sets the grid rotation.
 	 *
-	 * Cancels any active keyboard drag before applying the change, because
-	 * the drag indicator and position data become invalid when the
-	 * coordinate system rotates.
+	 * Cancels any active keyboard drag and discards any pending FLIP capture
+	 * before applying the change, because the drag indicator, position data,
+	 * and captured rectangles all become invalid when the coordinate system
+	 * rotates.
 	 *
 	 * @param value - New rotation (default 0)
 	 * @returns Reference to `this` for method chaining
@@ -454,6 +470,7 @@ export default class Tablar extends Control {
 	setRotation(value: Rotation): this {
 		if (value !== this.getRotation()) {
 			this._cancelKeyboardDrag();
+			this._pendingFlip = undefined;
 		}
 		this.setProperty("rotation", value);
 		return this;
@@ -547,7 +564,7 @@ export default class Tablar extends Control {
 
 	/** Handle tap/click - map pixel position to grid cell. */
 	ontap(event: jQuery.Event): void {
-		const domRef = this.getDomRef();
+		const domRef = this.getDomRef() as HTMLElement | null;
 		if (!domRef) return;
 
 		const nativeEvent = event.originalEvent ?? event;
@@ -555,22 +572,7 @@ export default class Tablar extends Control {
 		const clientY = (nativeEvent as { clientY?: number }).clientY;
 		if (clientX === undefined || clientY === undefined) return;
 
-		const rect = domRef.getBoundingClientRect();
-		const x = clientX - rect.left;
-		const y = clientY - rect.top;
-
-		const tracks = this._readGridTracks(domRef);
-		const pos = calculatePosition(
-			this.getRotation(),
-			tracks.columnTracks,
-			tracks.rowTracks,
-			tracks.columnGap,
-			tracks.rowGap,
-			x,
-			y,
-			this.getRows(),
-			this.getColumns(),
-		);
+		const pos = this._pixelToLogical(domRef, clientX, clientY);
 
 		const item = this.getItems().find((it) => {
 			const col = it.getColumn();
@@ -593,11 +595,15 @@ export default class Tablar extends Control {
 	}
 
 	/**
-	 * Read the actual computed grid track sizes and gaps from the rendered
-	 * Tablar DOM. Used by mouse-drag handlers so pixel→cell mapping reflects
-	 * how the browser actually laid out the grid (rather than naively
-	 * dividing the container width by the column count, which is wrong for
-	 * any non-`1fr` cell sizing or whenever a gap is configured).
+	 * Read the parsed grid track sizes and gaps from the rendered Tablar DOM.
+	 * Used by mouse-drag handlers so pixel→cell mapping reflects how the
+	 * browser actually laid out the grid (rather than naively dividing the
+	 * container width by the column count, which is wrong for any non-`1fr`
+	 * cell sizing or whenever a gap is configured).
+	 *
+	 * Callers on the mouse-drag hot path cache the result in the drag session
+	 * and reuse it across every `dragover` frame; track sizes cannot change
+	 * mid-drag because dimension setters cancel the drag first.
 	 */
 	private _readGridTracks(domRef: Element): {
 		columnTracks: number[];
@@ -624,6 +630,41 @@ export default class Tablar extends Control {
 		};
 	}
 
+	/**
+	 * Map a pointer's client-space coordinates to a 1-based logical grid cell.
+	 *
+	 * Callers on the mouse-drag hot path (`_onDragOver`, `_onDrop`) should
+	 * supply pre-read `tracks` from the drag session to avoid calling
+	 * `getComputedStyle` on every mouse event. Track sizes cannot change
+	 * mid-drag because the dimension setters (`setColumns`/`setRows`/
+	 * `setRotation`) and size setters trigger re-renders that cancel the drag.
+	 * Falls back to reading on the spot when `tracks` is omitted (`ontap`,
+	 * `_onDragStart` itself).
+	 */
+	private _pixelToLogical(
+		domRef: HTMLElement,
+		clientX: number,
+		clientY: number,
+		tracks?: Pick<
+			ReturnType<Tablar["_readGridTracks"]>,
+			"columnTracks" | "rowTracks" | "columnGap" | "rowGap"
+		>,
+	): { column: number; row: number } {
+		const rect = domRef.getBoundingClientRect();
+		const t = tracks ?? this._readGridTracks(domRef);
+		return calculatePosition(
+			this.getRotation(),
+			t.columnTracks,
+			t.rowTracks,
+			t.columnGap,
+			t.rowGap,
+			clientX - rect.left,
+			clientY - rect.top,
+			this.getRows(),
+			this.getColumns(),
+		);
+	}
+
 	private _onDragStart(event: DragInfo$DragStartEvent): void {
 		const dragSession = event.getParameter("dragSession");
 		const browserEvent = event.getParameter("browserEvent");
@@ -646,22 +687,21 @@ export default class Tablar extends Control {
 			return;
 		}
 
-		const rect = domRef.getBoundingClientRect();
 		const tracks = this._readGridTracks(domRef);
-		const pos = calculatePosition(
-			this.getRotation(),
-			tracks.columnTracks,
-			tracks.rowTracks,
-			tracks.columnGap,
-			tracks.rowGap,
-			browserEvent.clientX - rect.left,
-			browserEvent.clientY - rect.top,
-			this.getRows(),
-			this.getColumns(),
+		const pos = this._pixelToLogical(
+			domRef as HTMLElement,
+			browserEvent.clientX,
+			browserEvent.clientY,
+			tracks,
 		);
 
 		dragSession.setComplexData("tablarStartPos", pos);
 		dragSession.setComplexData("tablarDraggedControl", draggedControl);
+		// Cache the parsed tracks so _onDragOver / _onDrop can skip the
+		// forced-sync-layout caused by getComputedStyle on every mouse event.
+		// Track sizes are stable for the lifetime of the drag (property setters
+		// that would change them cancel the drag first).
+		dragSession.setComplexData("tablarGridTracks", tracks);
 	}
 
 	private _onDragEnd(event: DragInfo$DragEndEvent): void {
@@ -686,23 +726,19 @@ export default class Tablar extends Control {
 		const domRef = this.getDomRef();
 		if (!domRef) return;
 
-		const rect = domRef.getBoundingClientRect();
 		const startPos = dragSession.getComplexData("tablarStartPos") as
 			| { column: number; row: number }
 			| undefined;
 		if (!startPos) return;
 
-		const tracks = this._readGridTracks(domRef);
-		const dropPos = calculatePosition(
-			this.getRotation(),
-			tracks.columnTracks,
-			tracks.rowTracks,
-			tracks.columnGap,
-			tracks.rowGap,
-			browserEvent.clientX - rect.left,
-			browserEvent.clientY - rect.top,
-			this.getRows(),
-			this.getColumns(),
+		const cachedTracks = dragSession.getComplexData("tablarGridTracks") as
+			| ReturnType<Tablar["_readGridTracks"]>
+			| undefined;
+		const dropPos = this._pixelToLogical(
+			domRef as HTMLElement,
+			browserEvent.clientX,
+			browserEvent.clientY,
+			cachedTracks,
 		);
 
 		const offset = calculateDragOffset(
@@ -791,20 +827,14 @@ export default class Tablar extends Control {
 		const domRef = this.getDomRef();
 		if (!domRef) return;
 
-		// Detach the indicator grid before reading computed style so its
-		// content cannot skew the parent's auto-track sizing.
-		if (this._indicatorGrid?.parentNode) {
-			this._indicatorGrid.remove();
-		}
-
-		// Read computed style while the indicator grid is detached.
-		const computed = getComputedStyle(domRef);
-		const templateColumns = computed.gridTemplateColumns;
-		const templateRows = computed.gridTemplateRows;
-		const gap = computed.gap || `${computed.rowGap} ${computed.columnGap}`;
-		const padding = `${computed.paddingTop} ${computed.paddingRight} ${computed.paddingBottom} ${computed.paddingLeft}`;
-
-		// Create the mirror grid overlay on first use.
+		// Create, style, and attach the mirror grid overlay once per drag.
+		// `position: absolute` takes the overlay out of flow, so it cannot
+		// skew the parent's grid auto-sizing and does not need to be
+		// detached before reading the parent's computed style. Reading at
+		// first-attach time (rather than at drag start) ensures any
+		// drag-scoped CSS class that changes scrollbar width / overflow
+		// has already taken effect, so the mirror grid's tracks match
+		// what the parent is actually laying out.
 		if (!this._indicatorGrid) {
 			this._indicatorGrid = document.createElement("div");
 			this._indicatorGrid.classList.add("ui5MiscUtilTablarIndicatorGrid");
@@ -816,18 +846,19 @@ export default class Tablar extends Control {
 			this._swapDestinationIndicator = document.createElement("div");
 			this._swapDestinationIndicator.classList.add("ui5MiscUtilTablarSwapDestination");
 			this._indicatorGrid.appendChild(this._swapDestinationIndicator);
+
+			const computed = getComputedStyle(domRef);
+			this._indicatorGrid.style.gridTemplateColumns = computed.gridTemplateColumns;
+			this._indicatorGrid.style.gridTemplateRows = computed.gridTemplateRows;
+			this._indicatorGrid.style.gap =
+				computed.gap || `${computed.rowGap} ${computed.columnGap}`;
+			this._indicatorGrid.style.padding = `${computed.paddingTop} ${computed.paddingRight} ${computed.paddingBottom} ${computed.paddingLeft}`;
+
+			domRef.appendChild(this._indicatorGrid);
 		}
 
-		// Apply synced tracks and padding before re-attaching.
-		this._indicatorGrid.style.gridTemplateColumns = templateColumns;
-		this._indicatorGrid.style.gridTemplateRows = templateRows;
-		this._indicatorGrid.style.gap = gap;
-		this._indicatorGrid.style.padding = padding;
-
-		domRef.appendChild(this._indicatorGrid);
-
 		// The primary indicator always represents the dragged item at its drop
-		// target — consistent across valid / swap / blocked. The displaced
+		// target; consistent across valid / swap / blocked. The displaced
 		// item's new home is communicated separately by `showSwapDestination`.
 		const rotated = rotateCoordinates(
 			column,
@@ -908,23 +939,19 @@ export default class Tablar extends Control {
 		const domRef = this.getDomRef();
 		if (!domRef) return;
 
-		const rect = domRef.getBoundingClientRect();
 		const startPos = dragSession.getComplexData("tablarStartPos") as
 			| { column: number; row: number }
 			| undefined;
 		if (!startPos) return;
 
-		const tracks = this._readGridTracks(domRef);
-		const dropPos = calculatePosition(
-			this.getRotation(),
-			tracks.columnTracks,
-			tracks.rowTracks,
-			tracks.columnGap,
-			tracks.rowGap,
-			browserEvent.clientX - rect.left,
-			browserEvent.clientY - rect.top,
-			this.getRows(),
-			this.getColumns(),
+		const cachedTracks = dragSession.getComplexData("tablarGridTracks") as
+			| ReturnType<Tablar["_readGridTracks"]>
+			| undefined;
+		const dropPos = this._pixelToLogical(
+			domRef as HTMLElement,
+			browserEvent.clientX,
+			browserEvent.clientY,
+			cachedTracks,
 		);
 
 		const offset = calculateDragOffset(
@@ -954,44 +981,31 @@ export default class Tablar extends Control {
 		const sourceCol = draggedControl.getColumn();
 		const sourceRow = draggedControl.getRow();
 
-		// Determine the action and occupying items
+		// Determine the action and occupying items. Mirrors the indicator-
+		// state logic in `_onDragOver` so drop-time decisions match the
+		// last indicator the user saw.
 		let action: "move" | "swap" | "blocked";
-
 		let swapPos: { column: number; row: number } | null = null;
 		if (collision.fits) {
 			action = "move";
-		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length > 0) {
-			if (collision.occupyingItems.length === 1) {
-				swapPos = this._findSwapPosition(
-					draggedControl.getId(),
-					draggedSpans.columnSpan,
-					draggedSpans.rowSpan,
-					targetCol,
-					targetRow,
-					collision.occupyingItems[0],
-					sourceCol,
-					sourceRow,
-					items,
-				);
-				action = swapPos !== null ? "swap" : "blocked";
-			} else {
-				action = "blocked";
-			}
+		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
+			swapPos = this._findSwapPosition(
+				draggedControl.getId(),
+				draggedSpans.columnSpan,
+				draggedSpans.rowSpan,
+				targetCol,
+				targetRow,
+				collision.occupyingItems[0],
+				sourceCol,
+				sourceRow,
+				items,
+			);
+			action = swapPos !== null ? "swap" : "blocked";
 		} else {
 			action = "blocked";
 		}
 
-		// Apply dropFilter predicate
-		const dropFilter = this.getDropFilter() as
-			| ((column: number, row: number, dragged: TablarItem) => boolean)
-			| null;
-		if (
-			action !== "blocked" &&
-			typeof dropFilter === "function" &&
-			!dropFilter(targetCol, targetRow, draggedControl)
-		) {
-			action = "blocked";
-		}
+		action = this._applyDropFilter(targetCol, targetRow, draggedControl, action);
 
 		// Fire dropRequested - consumer can preventDefault() to deny
 		const allowed = this.fireDropRequested({
@@ -1052,8 +1066,19 @@ export default class Tablar extends Control {
 	}
 
 	/**
-	 * Batch-updates item positions using suppressInvalidate on all but the
-	 * last setProperty call, triggering a single re-render.
+	 * Commit position changes for a swap or move. Relies on UI5's default
+	 * synchronous invalidation batching: multiple `setProperty` calls on
+	 * items inside the same call stack produce a single re-render of the
+	 * parent `Tablar`. This is load-bearing for the FLIP: `_captureFlipPositions`
+	 * stashes source rectangles, expects exactly one `onAfterRendering` to
+	 * follow, and `_runPendingFlip` then consumes and clears the capture.
+	 *
+	 * We do NOT pass `suppressInvalidate = true` to the intermediate calls:
+	 * the FLIP regression suite verifies that animations fire end-to-end,
+	 * and experimentally `suppressInvalidate` on the `TablarItem` elements
+	 * prevented the displaced item's DOM from being updated in the single
+	 * render that the final call triggers. Leaving batching to UI5 is what
+	 * the tests exercise and what ships.
 	 */
 	private _updateItemPositions(
 		dragged: TablarItem,
@@ -1082,20 +1107,15 @@ export default class Tablar extends Control {
 	}
 
 	/**
-	 * Honors UI5's animation mode (`ControlBehavior.getAnimationMode()`) and
-	 * the user's `prefers-reduced-motion` preference. Returns false when
-	 * either signals that animation should be suppressed.
+	 * Returns false when animation should be suppressed. Checks, in order:
+	 * the Web Animations API is available; UI5's animation mode is not `none`
+	 * or `minimal`; and the user has not set `prefers-reduced-motion: reduce`.
 	 */
 	private _shouldAnimateSwap(): boolean {
 		if (!HAS_WEB_ANIMATIONS_API) return false;
 		const mode = ControlBehavior.getAnimationMode();
 		if (mode === "none" || mode === "minimal") return false;
-		if (
-			typeof window !== "undefined" &&
-			window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-		) {
-			return false;
-		}
+		if (REDUCED_MOTION_MEDIA?.matches) return false;
 		return true;
 	}
 
@@ -1117,7 +1137,7 @@ export default class Tablar extends Control {
 	 * For each captured displaced item, animate from its previous visual
 	 * position to its current resting position. Uses the Web Animations API
 	 * which handles cancellation, mid-animation re-capture, lifecycle, and
-	 * cleanup natively — no class state, no inline-style juggling, no
+	 * cleanup natively: no class state, no inline-style juggling, no
 	 * transitionend listener bookkeeping.
 	 */
 	private _runPendingFlip(): void {
@@ -1431,15 +1451,19 @@ export default class Tablar extends Control {
 	}
 
 	/**
-	 * Applies the consumer's dropFilter to an already-computed indicator state.
+	 * Applies the consumer's dropFilter to an already-computed state.
 	 * If the filter returns false, overrides the state to "blocked".
+	 *
+	 * Generic over the non-blocked state so both indicator states
+	 * (`"valid"` / `"swap"`) from `_onDragOver` and action states
+	 * (`"move"` / `"swap"`) from `_onDrop` can share the same predicate.
 	 */
-	private _applyDropFilter(
+	private _applyDropFilter<T extends string>(
 		col: number,
 		row: number,
 		dragged: TablarItem,
-		state: "valid" | "swap" | "blocked",
-	): "valid" | "swap" | "blocked" {
+		state: T | "blocked",
+	): T | "blocked" {
 		if (state === "blocked") return "blocked";
 		const filter = this.getDropFilter() as
 			| ((column: number, row: number, dragged: TablarItem) => boolean)

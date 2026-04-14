@@ -61,8 +61,12 @@ const TablarRenderer = {
 			rm.close("div");
 		}
 
-		// Render each item as a grid cell
-		for (const item of items) {
+		// Render each item as a grid cell. Uses an index-based loop so the
+		// roving-tabindex check is O(1) per item rather than `items.indexOf`
+		// making the loop O(n²) overall.
+		const focusedItemIndex = control.getFocusedItemIndex();
+		for (let itemIndex = 0; itemIndex < items.length; itemIndex++) {
+			const item = items[itemIndex];
 			const spans = item.getEffectiveSpans();
 			const rotated = rotateCoordinates(
 				item.getColumn(),
@@ -78,8 +82,7 @@ const TablarRenderer = {
 			rm.attr("data-tablar-key", item.getKey());
 			rm.attr("data-tablar-col", String(item.getColumn()));
 			rm.attr("data-tablar-row", String(item.getRow()));
-			const itemIndex = items.indexOf(item);
-			rm.attr("tabindex", itemIndex === control.getFocusedItemIndex() ? "0" : "-1");
+			rm.attr("tabindex", itemIndex === focusedItemIndex ? "0" : "-1");
 			const labelParts = [item.getTitle(), item.getState()].filter(Boolean);
 			rm.accessibilityState(item, {
 				role: "gridcell",
