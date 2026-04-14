@@ -679,18 +679,14 @@ export default class Tablar extends Control {
 
 		domRef.appendChild(this._indicatorGrid);
 
-		// For swap, show the occupied item's full area instead of the dragged item's
-		const swapSpans = swapTarget?.getEffectiveSpans();
-		const displayCol = state === "swap" && swapTarget ? swapTarget.getColumn() : column;
-		const displayRow = state === "swap" && swapTarget ? swapTarget.getRow() : row;
-		const displayColSpan = state === "swap" && swapSpans ? swapSpans.columnSpan : columnSpan;
-		const displayRowSpan = state === "swap" && swapSpans ? swapSpans.rowSpan : rowSpan;
-
+		// The primary indicator always represents the dragged item at its drop
+		// target — consistent across valid / swap / blocked. The displaced
+		// item's new home is communicated separately by `showSwapDestination`.
 		const rotated = rotateCoordinates(
-			displayCol,
-			displayRow,
-			displayColSpan,
-			displayRowSpan,
+			column,
+			row,
+			columnSpan,
+			rowSpan,
 			this.getColumns(),
 			this.getRows(),
 			this.getRotation(),
@@ -1153,6 +1149,10 @@ export default class Tablar extends Control {
 			rowSpan: draggedRowSpan,
 		};
 
+		// Axis-biased search: the displaced item prefers moving along the
+		// drag's dominant axis, opposite to the drag direction, so a drag
+		// down pushes the displaced item up within the same column rather
+		// than jumping diagonally to the Manhattan-nearest slot.
 		const result = findNearestFreePosition(
 			occSpans.columnSpan,
 			occSpans.rowSpan,
@@ -1163,6 +1163,7 @@ export default class Tablar extends Control {
 			items,
 			[draggedId, occItem.getId()],
 			[draggedAtTarget],
+			{ deltaCol: targetCol - sourceCol, deltaRow: targetRow - sourceRow },
 		);
 
 		// Strict: only accept the source position; reject any shifted result.

@@ -194,19 +194,27 @@ export interface GridRect {
 }
 
 /**
- * Search for the nearest position (by Manhattan distance from a source) where
- * an item of the given span fits without colliding with any existing item,
- * any additional synthetic blocker, or exceeding the grid bounds.
+ * Search for the nearest position where an item of the given span fits without
+ * colliding with any existing item, any additional synthetic blocker, or
+ * exceeding the grid bounds.
+ *
+ * Sort order is axis-biased when `axisHint` is given: candidates along the
+ * dominant drag axis, opposite to the drag direction, are preferred. This
+ * matches user intuition — pushing an item down should move the displaced
+ * item up within the same column, not diagonally to the nearest free cell.
+ * Falls back to pure Manhattan distance when no hint is given (e.g. rotation
+ * without an associated drag) or when no axial candidate fits.
  *
  * @param columnSpan - Width of the item to place
  * @param rowSpan - Height of the item to place
- * @param sourceCol - 1-based column to measure distance from (item's current or origin column)
+ * @param sourceCol - 1-based column to measure distance from
  * @param sourceRow - 1-based row to measure distance from
  * @param maxColumns - Total columns in the grid
  * @param maxRows - Total rows in the grid
  * @param existingItems - Currently placed items to check against
  * @param excludeIds - Ids to ignore (e.g. the moving item itself, or an item being swapped aside)
  * @param extraBlockers - Additional rects that must not be overlapped (e.g. a dragged item projected onto its new target)
+ * @param axisHint - Drag delta (target - source) used to bias sort toward axis-preserving displacement
  * @returns The nearest free position, or null if none exists
  */
 export function findNearestFreePosition(
@@ -219,22 +227,47 @@ export function findNearestFreePosition(
 	existingItems: TablarItem[],
 	excludeIds: string[],
 	extraBlockers: GridRect[] = [],
+	axisHint?: { deltaCol: number; deltaRow: number },
 ): { column: number; row: number } | null {
+	if (columnSpan < 1 || rowSpan < 1) return null;
 	const maxCol = maxColumns - columnSpan + 1;
 	const maxRow = maxRows - rowSpan + 1;
 	if (maxCol < 1 || maxRow < 1) return null;
 
-	const candidates: Array<{ column: number; row: number; dist: number }> = [];
+	// Axis-biased scoring: tier 0 = along drag axis + opposite to drag direction;
+	// tier 1 = along drag axis, any direction; tier 2 = off axis. Within tier,
+	// sort by Manhattan distance.
+	const hasHint = !!axisHint && (axisHint.deltaCol !== 0 || axisHint.deltaRow !== 0);
+	const verticalDrag = hasHint && Math.abs(axisHint!.deltaRow) >= Math.abs(axisHint!.deltaCol);
+
+	const candidates: Array<{ column: number; row: number; tier: number; dist: number }> = [];
 	for (let r = 1; r <= maxRow; r++) {
 		for (let c = 1; c <= maxCol; c++) {
-			candidates.push({
-				column: c,
-				row: r,
-				dist: Math.abs(c - sourceCol) + Math.abs(r - sourceRow),
-			});
+			const dc = c - sourceCol;
+			const dr = r - sourceRow;
+			const dist = Math.abs(dc) + Math.abs(dr);
+			let tier = 0;
+			if (hasHint) {
+				if (verticalDrag) {
+					const sameCol = dc === 0;
+					const oppDir =
+						axisHint!.deltaRow !== 0 &&
+						Math.sign(dr) !== 0 &&
+						Math.sign(dr) !== Math.sign(axisHint!.deltaRow);
+					tier = sameCol ? (oppDir || dr === 0 ? 0 : 1) : 2;
+				} else {
+					const sameRow = dr === 0;
+					const oppDir =
+						axisHint!.deltaCol !== 0 &&
+						Math.sign(dc) !== 0 &&
+						Math.sign(dc) !== Math.sign(axisHint!.deltaCol);
+					tier = sameRow ? (oppDir || dc === 0 ? 0 : 1) : 2;
+				}
+			}
+			candidates.push({ column: c, row: r, tier, dist });
 		}
 	}
-	candidates.sort((a, b) => a.dist - b.dist);
+	candidates.sort((a, b) => a.tier - b.tier || a.dist - b.dist);
 
 	const excludeSet = new Set(excludeIds);
 	for (const pos of candidates) {
