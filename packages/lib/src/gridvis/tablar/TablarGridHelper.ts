@@ -2,54 +2,64 @@ import type TablarItem from "./TablarItem";
 import type Rotation from "./Rotation";
 
 /**
- * Map pixel coordinates to a grid cell position, accounting for rotation.
+ * Map pixel coordinates to a grid cell position, accounting for rotation
+ * and the actual computed track sizes of the rendered CSS Grid.
  *
- * Divides the container rectangle into a grid of (columns x rows) cells and
- * determines which cell the given (x, y) pixel offset falls into.
- * For 90/270 degree rotations, rows and columns are swapped.
+ * Cells in a Tablar can have arbitrary widths (`"1fr"`, `"5rem"`, `"auto"`,
+ * mixed) and the grid container can be wider than the sum of the cell tracks,
+ * so dividing `containerWidth / columns` would put the cursor in the wrong
+ * cell whenever the grid does not exactly fill its container. Instead, walk
+ * the actual track sizes (read from `getComputedStyle().gridTemplateColumns`
+ * / `gridTemplateRows` by the caller) and find which track contains the
+ * cursor, accounting for the gap between tracks.
  *
  * @param rotation - Rotation in degrees (0, 90, 180, 270)
- * @param containerWidth - Container width in pixels
- * @param containerHeight - Container height in pixels
- * @param x - Horizontal pixel offset from container left
- * @param y - Vertical pixel offset from container top
+ * @param columnTracks - Computed pixel widths of each physical column, in order
+ * @param rowTracks - Computed pixel heights of each physical row, in order
+ * @param columnGap - Gap between columns in pixels
+ * @param rowGap - Gap between rows in pixels
+ * @param x - Horizontal pixel offset from grid container left edge
+ * @param y - Vertical pixel offset from grid container top edge
  * @param rows - Number of logical rows
  * @param columns - Number of logical columns
  * @returns The 1-based logical column and row
  */
 export function calculatePosition(
 	rotation: Rotation,
-	containerWidth: number,
-	containerHeight: number,
+	columnTracks: number[],
+	rowTracks: number[],
+	columnGap: number,
+	rowGap: number,
 	x: number,
 	y: number,
 	rows: number,
 	columns: number,
 ): { column: number; row: number } {
-	// For 90/270, the physical grid has swapped axes
-	const isRotated = rotation === 90 || rotation === 270;
-	const physicalCols = isRotated ? rows : columns;
-	const physicalRows = isRotated ? columns : rows;
-
-	// A 0-track dimension would divide-by-zero below and propagate NaN/Infinity
-	// into pointer and drop logic. Fall back to the (1, 1) cell so callers get
-	// a stable, in-range result for a degenerate grid.
-	if (physicalCols === 0 || physicalRows === 0) {
+	if (columnTracks.length === 0 || rowTracks.length === 0) {
 		return { column: 1, row: 1 };
 	}
 
-	const cellWidth = containerWidth / physicalCols;
-	const cellHeight = containerHeight / physicalRows;
+	const physicalCol = findTrackIndex(columnTracks, columnGap, x);
+	const physicalRow = findTrackIndex(rowTracks, rowGap, y);
 
-	let physicalCol = Math.floor(x / cellWidth) + 1;
-	let physicalRow = Math.floor(y / cellHeight) + 1;
-
-	// Clamp to grid bounds
-	physicalCol = Math.max(1, Math.min(physicalCol, physicalCols));
-	physicalRow = Math.max(1, Math.min(physicalRow, physicalRows));
-
-	// Map physical position back to logical position based on rotation
 	return mapPhysicalToLogical(physicalCol, physicalRow, columns, rows, rotation);
+}
+
+/**
+ * Find which 1-based track contains a given pixel position along one axis.
+ * Walks the track sizes plus inter-track gaps. Clamps to the first or last
+ * track when the position is outside the range — matches the previous
+ * "Math.max(1, Math.min(..., physicalCols))" clamping behavior.
+ */
+function findTrackIndex(tracks: number[], gap: number, pos: number): number {
+	if (pos <= 0) return 1;
+	let cursor = 0;
+	for (let i = 0; i < tracks.length; i++) {
+		const trackEnd = cursor + tracks[i];
+		if (pos < trackEnd) return i + 1;
+		cursor = trackEnd + gap;
+	}
+	return tracks.length;
 }
 
 /**

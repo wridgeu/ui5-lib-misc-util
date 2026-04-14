@@ -1,5 +1,6 @@
 // @ts-expect-error -- sap/ui/qunit/utils/nextUIUpdate has no type declaration in @openui5/types
 import nextUIUpdate from "sap/ui/qunit/utils/nextUIUpdate";
+import * as TablarGridHelper from "ui5/misc/util/gridvis/tablar/TablarGridHelper";
 import Tablar, { type $TablarSettings } from "ui5/misc/util/gridvis/tablar/Tablar";
 import TablarItem, { type $TablarItemSettings } from "ui5/misc/util/gridvis/tablar/TablarItem";
 
@@ -1702,3 +1703,193 @@ QUnit.test("destroy mid-animation does not error or leak listeners", async (asse
 	assert.notOk(threw, "Destroy mid-animation does not throw");
 	animTablar = undefined; // afterEach already destroys, prevent double
 });
+
+// ============================================================
+// Module: Tablar - mouse drag pixel-to-cell mapping (regression)
+// ============================================================
+//
+// Regression suite for the bug where calculatePosition assumed uniform tracks
+// (containerWidth / cols), producing wrong target cells whenever cellWidth was
+// fixed-size (e.g. "8rem"), "auto", or any non-1fr value where the grid did
+// not exactly fill its container. Mouse drag would map cursor to the wrong
+// column; keyboard drag was unaffected because it operates on logical grid
+// coordinates without any pixel math.
+//
+// These tests render a real Tablar at various sizings and verify the
+// pixel-to-cell chain (_readGridTracks + calculatePosition) lands on the
+// right cell when handed a known cursor offset within a known item.
+
+interface MouseMappingInternals {
+	_readGridTracks(domRef: Element): {
+		columnTracks: number[];
+		rowTracks: number[];
+		columnGap: number;
+		rowGap: number;
+	};
+}
+const mouseMappingInternals = (t: InstanceType<typeof Tablar>): MouseMappingInternals =>
+	t as unknown as MouseMappingInternals;
+
+function calcCellAtClientPoint(
+	t: InstanceType<typeof Tablar>,
+	clientX: number,
+	clientY: number,
+): { column: number; row: number } {
+	const dom = t.getDomRef() as HTMLElement;
+	const rect = dom.getBoundingClientRect();
+	const tracks = mouseMappingInternals(t)._readGridTracks(dom);
+	// Mirror the chain in _onDragStart / _onDragOver / _onDrop.
+	return TablarGridHelper.calculatePosition(
+		t.getRotation(),
+		tracks.columnTracks,
+		tracks.rowTracks,
+		tracks.columnGap,
+		tracks.rowGap,
+		clientX - rect.left,
+		clientY - rect.top,
+		t.getRows(),
+		t.getColumns(),
+	);
+}
+
+let mouseMapTablar: InstanceType<typeof Tablar> | undefined;
+QUnit.module("Tablar - mouse drag pixel-to-cell mapping (regression)", {
+	afterEach: () => {
+		if (mouseMapTablar && !mouseMapTablar.isDestroyed()) mouseMapTablar.destroy();
+		mouseMapTablar = undefined;
+	},
+});
+
+QUnit.test(
+	"fixed cellWidth in wide container: cursor over col 4 reports col 4",
+	async (assert: Assert) => {
+		// The exact demo scenario: 4 cols of 8rem in a wide playground area.
+		// Old uniform math would split the container width by 4 and place a
+		// cursor over col 4's actual pixel range into col 2 or 3.
+		mouseMapTablar = createTablar({
+			columns: 4,
+			rows: 2,
+			cellWidth: "8rem",
+			cellHeight: "8rem",
+			gap: "0.25rem",
+			items: [
+				createItem({ key: "a", column: 1, row: 1 }),
+				createItem({ key: "b", column: 4, row: 1 }),
+			],
+		});
+		mouseMapTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const b = mouseMapTablar.getItems().find((i) => i.getKey() === "b") as TablarItem;
+		const bRect = (b.getDomRef() as HTMLElement).getBoundingClientRect();
+		const cell = calcCellAtClientPoint(mouseMapTablar, bRect.left + 10, bRect.top + 10);
+		assert.deepEqual(cell, { column: 4, row: 1 }, "Cursor inside b maps to col 4 row 1");
+	},
+);
+
+QUnit.test(
+	"default cellWidth (1fr): cursor mapping correct across all columns",
+	async (assert: Assert) => {
+		mouseMapTablar = createTablar({
+			columns: 4,
+			rows: 2,
+			cellWidth: "1fr",
+			cellHeight: "5rem",
+			items: [
+				createItem({ key: "c1", column: 1, row: 1 }),
+				createItem({ key: "c2", column: 2, row: 1 }),
+				createItem({ key: "c3", column: 3, row: 1 }),
+				createItem({ key: "c4", column: 4, row: 1 }),
+			],
+		});
+		mouseMapTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		for (const item of mouseMapTablar.getItems()) {
+			const r = (item.getDomRef() as HTMLElement).getBoundingClientRect();
+			const cell = calcCellAtClientPoint(
+				mouseMapTablar,
+				r.left + r.width / 2,
+				r.top + r.height / 2,
+			);
+			assert.deepEqual(
+				cell,
+				{ column: item.getColumn(), row: item.getRow() },
+				`1fr ${item.getKey()}: cursor center maps to its own cell`,
+			);
+		}
+	},
+);
+
+QUnit.test(
+	"larger grid (6x4) with fixed cellWidth: every cell maps to itself",
+	async (assert: Assert) => {
+		mouseMapTablar = createTablar({
+			columns: 6,
+			rows: 4,
+			cellWidth: "6rem",
+			cellHeight: "4rem",
+			gap: "0.5rem",
+			items: [
+				createItem({ key: "tl", column: 1, row: 1 }),
+				createItem({ key: "tr", column: 6, row: 1 }),
+				createItem({ key: "br", column: 6, row: 4 }),
+				createItem({ key: "bl", column: 1, row: 4 }),
+				createItem({ key: "mid", column: 3, row: 2 }),
+			],
+		});
+		mouseMapTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		for (const item of mouseMapTablar.getItems()) {
+			const r = (item.getDomRef() as HTMLElement).getBoundingClientRect();
+			const cell = calcCellAtClientPoint(
+				mouseMapTablar,
+				r.left + r.width / 2,
+				r.top + r.height / 2,
+			);
+			assert.deepEqual(
+				cell,
+				{ column: item.getColumn(), row: item.getRow() },
+				`6x4 fixed-cell: ${item.getKey()} center maps to its own cell`,
+			);
+		}
+	},
+);
+
+QUnit.test(
+	"large gap is honored: cursor mapping accounts for inter-track gap",
+	async (assert: Assert) => {
+		// Big gap exposes any gap-ignoring math: cells' actual pixel positions
+		// are offset by gap*N, but uniform math would treat positions as if
+		// gap were zero.
+		mouseMapTablar = createTablar({
+			columns: 3,
+			rows: 1,
+			cellWidth: "10rem",
+			cellHeight: "5rem",
+			gap: "2rem",
+			items: [
+				createItem({ key: "left", column: 1, row: 1 }),
+				createItem({ key: "mid", column: 2, row: 1 }),
+				createItem({ key: "right", column: 3, row: 1 }),
+			],
+		});
+		mouseMapTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		for (const item of mouseMapTablar.getItems()) {
+			const r = (item.getDomRef() as HTMLElement).getBoundingClientRect();
+			const cell = calcCellAtClientPoint(
+				mouseMapTablar,
+				r.left + r.width / 2,
+				r.top + r.height / 2,
+			);
+			assert.deepEqual(
+				cell,
+				{ column: item.getColumn(), row: item.getRow() },
+				`Big gap: ${item.getKey()} center maps to its own cell`,
+			);
+		}
+	},
+);

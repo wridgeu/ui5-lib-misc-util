@@ -20,54 +20,142 @@ function createItem(settings?: MockTablarItemSettings) {
 	return new TablarItem(settings as unknown as TablarItemCtorArg);
 }
 
+/** Uniform track sizes for tests that exercise evenly-distributed grids. */
+function uniformTracks(count: number, size: number): number[] {
+	return Array.from({ length: count }, () => size);
+}
+
 // ============================================================
 // Module: TablarGridHelper - calculatePosition
 // ============================================================
 QUnit.module("TablarGridHelper - calculatePosition");
 
+// Helpers to keep test calls readable. Most calculatePosition tests use a
+// uniformly-spaced grid with no gap; these helpers build the track arrays.
+const cols4x100 = uniformTracks(4, 100);
+const rows3x100 = uniformTracks(3, 100);
+const cols3x100 = uniformTracks(3, 100);
+const rows4x100 = uniformTracks(4, 100);
+
 QUnit.test("maps center of cell correctly at rotation 0", (assert: Assert) => {
-	// 4x3 grid, 400px wide, 300px tall -> each cell 100x100
-	const result = TablarGridHelper.calculatePosition(0, 400, 300, 150, 50, 3, 4);
+	// 4x3 grid, each cell 100x100
+	const result = TablarGridHelper.calculatePosition(0, cols4x100, rows3x100, 0, 0, 150, 50, 3, 4);
 	assert.strictEqual(result.column, 2, "Column 2");
 	assert.strictEqual(result.row, 1, "Row 1");
 });
 
 QUnit.test("maps top-left corner to cell (1,1)", (assert: Assert) => {
-	const result = TablarGridHelper.calculatePosition(0, 400, 300, 5, 5, 3, 4);
+	const result = TablarGridHelper.calculatePosition(0, cols4x100, rows3x100, 0, 0, 5, 5, 3, 4);
 	assert.strictEqual(result.column, 1, "Column 1");
 	assert.strictEqual(result.row, 1, "Row 1");
 });
 
 QUnit.test("maps bottom-right corner to last cell", (assert: Assert) => {
-	const result = TablarGridHelper.calculatePosition(0, 400, 300, 395, 295, 3, 4);
+	const result = TablarGridHelper.calculatePosition(
+		0,
+		cols4x100,
+		rows3x100,
+		0,
+		0,
+		395,
+		295,
+		3,
+		4,
+	);
 	assert.strictEqual(result.column, 4, "Column 4");
 	assert.strictEqual(result.row, 3, "Row 3");
 });
 
 QUnit.test("clamps out-of-bounds coordinates", (assert: Assert) => {
-	const result = TablarGridHelper.calculatePosition(0, 400, 300, 500, 400, 3, 4);
+	const result = TablarGridHelper.calculatePosition(
+		0,
+		cols4x100,
+		rows3x100,
+		0,
+		0,
+		500,
+		400,
+		3,
+		4,
+	);
 	assert.strictEqual(result.column, 4, "Clamped to max column");
 	assert.strictEqual(result.row, 3, "Clamped to max row");
 });
 
 QUnit.test("rotation 90 swaps axes", (assert: Assert) => {
-	// At rotation 90, physical grid is 3 cols x 4 rows (rows become cols)
-	// Physical cell (1,1) at rotation 90 maps to logical (1, 3)
-	const result = TablarGridHelper.calculatePosition(90, 300, 400, 50, 50, 3, 4);
+	// At rotation 90, physical grid is 3 cols x 4 rows
+	const result = TablarGridHelper.calculatePosition(90, cols3x100, rows4x100, 0, 0, 50, 50, 3, 4);
 	assert.strictEqual(result.column, 1, "Column");
 	assert.strictEqual(result.row, 3, "Row");
 });
 
 QUnit.test("rotation 180 mirrors both axes", (assert: Assert) => {
-	const result = TablarGridHelper.calculatePosition(180, 400, 300, 5, 5, 3, 4);
+	const result = TablarGridHelper.calculatePosition(180, cols4x100, rows3x100, 0, 0, 5, 5, 3, 4);
 	assert.strictEqual(result.column, 4, "Mirrored column");
 	assert.strictEqual(result.row, 3, "Mirrored row");
 });
 
 QUnit.test("rotation 270 swaps and mirrors", (assert: Assert) => {
-	const result = TablarGridHelper.calculatePosition(270, 300, 400, 50, 50, 3, 4);
+	const result = TablarGridHelper.calculatePosition(
+		270,
+		cols3x100,
+		rows4x100,
+		0,
+		0,
+		50,
+		50,
+		3,
+		4,
+	);
 	assert.strictEqual(result.column, 4, "Column");
 	assert.strictEqual(result.row, 1, "Row");
+});
+
+QUnit.test(
+	"non-uniform tracks: cursor in fixed-size col 4 with surrounding empty space",
+	(assert: Assert) => {
+		// Repro of the bug where the demo's "Content" preset uses cellWidth: "8rem"
+		// inside a wider container. 4 cols of 128px + 3 gaps of 4px = 524px
+		// of grid content, but the container itself is 1474px wide. Old uniform
+		// math would put a cursor at x=420 in col 2; the actual occupied col 4
+		// runs from x=396 to x=524 (after 3 cells + 3 gaps). The track-aware
+		// version maps x=420 correctly to col 4.
+		const tracks = uniformTracks(4, 128);
+		const result = TablarGridHelper.calculatePosition(
+			0,
+			tracks,
+			[128, 128],
+			4, // col gap
+			4, // row gap
+			420,
+			50,
+			2,
+			4,
+		);
+		assert.strictEqual(result.column, 4, "Cursor at x=420 in track 4");
+		assert.strictEqual(result.row, 1, "Row 1");
+	},
+);
+
+QUnit.test("non-uniform tracks: gap between cells is honored", (assert: Assert) => {
+	// 2 cols of 100px with a 20px gap. Col 1: x in [0, 100). Gap: x in [100, 120).
+	// Col 2: x in [120, 220). Cursor at x=110 falls in the gap; clamps to nearest
+	// (last seen) track via the loop's continuation.
+	const result = TablarGridHelper.calculatePosition(0, [100, 100], [100], 20, 0, 110, 50, 1, 2);
+	// In gap (x=110): findTrackIndex falls past col 1's end (100) and continues
+	// to col 2 (starts at 120). Returns last track scanned: col 2.
+	assert.strictEqual(result.column, 2, "Cursor in gap snaps to next track");
+});
+
+QUnit.test("non-uniform tracks: variable track widths", (assert: Assert) => {
+	// 3 cols: 50, 100, 200 px, no gap. Col 1: [0,50). Col 2: [50,150). Col 3: [150,350).
+	const tracks = [50, 100, 200];
+	let r = TablarGridHelper.calculatePosition(0, tracks, [100], 0, 0, 30, 50, 1, 3);
+	assert.strictEqual(r.column, 1, "x=30 → col 1");
+	r = TablarGridHelper.calculatePosition(0, tracks, [100], 0, 0, 100, 50, 1, 3);
+	assert.strictEqual(r.column, 2, "x=100 → col 2");
+	r = TablarGridHelper.calculatePosition(0, tracks, [100], 0, 0, 200, 50, 1, 3);
+	assert.strictEqual(r.column, 3, "x=200 → col 3");
 });
 
 // ============================================================
@@ -175,31 +263,25 @@ QUnit.module("TablarGridHelper - calculatePosition (all rotations)");
 // 4 columns x 3 rows grid, 400px wide, 300px tall -> each cell 100x100
 
 QUnit.test("rotation 0: each cell center maps correctly", (assert: Assert) => {
-	// Cell (1,1) center at (50, 50)
-	let r = TablarGridHelper.calculatePosition(0, 400, 300, 50, 50, 3, 4);
+	let r = TablarGridHelper.calculatePosition(0, cols4x100, rows3x100, 0, 0, 50, 50, 3, 4);
 	assert.strictEqual(r.column, 1, "R0: (50,50) -> col 1");
 	assert.strictEqual(r.row, 1, "R0: (50,50) -> row 1");
 
-	// Cell (3,2) center at (250, 150)
-	r = TablarGridHelper.calculatePosition(0, 400, 300, 250, 150, 3, 4);
+	r = TablarGridHelper.calculatePosition(0, cols4x100, rows3x100, 0, 0, 250, 150, 3, 4);
 	assert.strictEqual(r.column, 3, "R0: (250,150) -> col 3");
 	assert.strictEqual(r.row, 2, "R0: (250,150) -> row 2");
 
-	// Cell (4,3) center at (350, 250)
-	r = TablarGridHelper.calculatePosition(0, 400, 300, 350, 250, 3, 4);
+	r = TablarGridHelper.calculatePosition(0, cols4x100, rows3x100, 0, 0, 350, 250, 3, 4);
 	assert.strictEqual(r.column, 4, "R0: (350,250) -> col 4");
 	assert.strictEqual(r.row, 3, "R0: (350,250) -> row 3");
 });
 
 QUnit.test("rotation 90: physical grid is 3 cols x 4 rows", (assert: Assert) => {
-	// Container: 300px wide, 400px tall (3 physical cols, 4 physical rows)
-	// Physical (1,1) -> logical (1, maxRows - 1 + 1) = (1, 3)
-	let r = TablarGridHelper.calculatePosition(90, 300, 400, 50, 50, 3, 4);
+	let r = TablarGridHelper.calculatePosition(90, cols3x100, rows4x100, 0, 0, 50, 50, 3, 4);
 	assert.strictEqual(r.column, 1, "R90: (50,50) -> col 1");
 	assert.strictEqual(r.row, 3, "R90: (50,50) -> row 3");
 
-	// Physical (3,4) -> logical (4, maxRows - 3 + 1) = (4, 1)
-	r = TablarGridHelper.calculatePosition(90, 300, 400, 250, 350, 3, 4);
+	r = TablarGridHelper.calculatePosition(90, cols3x100, rows4x100, 0, 0, 250, 350, 3, 4);
 	assert.strictEqual(r.column, 4, "R90: (250,350) -> col 4");
 	assert.strictEqual(r.row, 1, "R90: (250,350) -> row 1");
 });
@@ -207,74 +289,71 @@ QUnit.test("rotation 90: physical grid is 3 cols x 4 rows", (assert: Assert) => 
 QUnit.test(
 	"rotation 180: physical grid is 4 cols x 3 rows (unchanged dimensions)",
 	(assert: Assert) => {
-		// Physical (1,1) -> logical (maxCols - 1 + 1, maxRows - 1 + 1) = (4, 3)
-		let r = TablarGridHelper.calculatePosition(180, 400, 300, 50, 50, 3, 4);
+		let r = TablarGridHelper.calculatePosition(180, cols4x100, rows3x100, 0, 0, 50, 50, 3, 4);
 		assert.strictEqual(r.column, 4, "R180: (50,50) -> col 4");
 		assert.strictEqual(r.row, 3, "R180: (50,50) -> row 3");
 
-		// Physical (4,3) -> logical (4 - 4 + 1, 3 - 3 + 1) = (1, 1)
-		r = TablarGridHelper.calculatePosition(180, 400, 300, 350, 250, 3, 4);
+		r = TablarGridHelper.calculatePosition(180, cols4x100, rows3x100, 0, 0, 350, 250, 3, 4);
 		assert.strictEqual(r.column, 1, "R180: (350,250) -> col 1");
 		assert.strictEqual(r.row, 1, "R180: (350,250) -> row 1");
 	},
 );
 
 QUnit.test("rotation 270: physical grid is 3 cols x 4 rows", (assert: Assert) => {
-	// Physical (1,1) -> logical (maxCols - 1 + 1, 1) = (4, 1)
-	let r = TablarGridHelper.calculatePosition(270, 300, 400, 50, 50, 3, 4);
+	let r = TablarGridHelper.calculatePosition(270, cols3x100, rows4x100, 0, 0, 50, 50, 3, 4);
 	assert.strictEqual(r.column, 4, "R270: (50,50) -> col 4");
 	assert.strictEqual(r.row, 1, "R270: (50,50) -> row 1");
 
-	// Physical (3,4) -> logical (maxCols - 3 + 1, 4) = (2, 4) -- but maxRow is 3
-	// Actually: col = maxCols - physRow + 1 = 4 - 4 + 1 = 1, row = physCol = 3
-	r = TablarGridHelper.calculatePosition(270, 300, 400, 250, 350, 3, 4);
+	r = TablarGridHelper.calculatePosition(270, cols3x100, rows4x100, 0, 0, 250, 350, 3, 4);
 	assert.strictEqual(r.column, 1, "R270: (250,350) -> col 1");
 	assert.strictEqual(r.row, 3, "R270: (250,350) -> row 3");
 });
 
 QUnit.test("click on exact cell boundary at (0,0)", (assert: Assert) => {
-	const r = TablarGridHelper.calculatePosition(0, 400, 300, 0, 0, 3, 4);
+	const r = TablarGridHelper.calculatePosition(0, cols4x100, rows3x100, 0, 0, 0, 0, 3, 4);
 	assert.strictEqual(r.column, 1, "(0,0) -> col 1");
 	assert.strictEqual(r.row, 1, "(0,0) -> row 1");
 });
 
 QUnit.test("click at max edge (width-1, height-1)", (assert: Assert) => {
-	const r = TablarGridHelper.calculatePosition(0, 400, 300, 399, 299, 3, 4);
+	const r = TablarGridHelper.calculatePosition(0, cols4x100, rows3x100, 0, 0, 399, 299, 3, 4);
 	assert.strictEqual(r.column, 4, "(399,299) -> col 4");
 	assert.strictEqual(r.row, 3, "(399,299) -> row 3");
 });
 
 QUnit.test("click on exact cell boundary between cells", (assert: Assert) => {
-	// At x=100 (boundary between col 1 and col 2), floor(100/100)+1 = 2
-	const r = TablarGridHelper.calculatePosition(0, 400, 300, 100, 0, 3, 4);
+	// At x=100 (start of col 2), col 2 is selected.
+	const r = TablarGridHelper.calculatePosition(0, cols4x100, rows3x100, 0, 0, 100, 0, 3, 4);
 	assert.strictEqual(r.column, 2, "Boundary x=100 -> col 2");
 	assert.strictEqual(r.row, 1, "Boundary y=0 -> row 1");
 });
 
 QUnit.test("negative coordinates are clamped to 1", (assert: Assert) => {
-	const r = TablarGridHelper.calculatePosition(0, 400, 300, -50, -50, 3, 4);
+	const r = TablarGridHelper.calculatePosition(0, cols4x100, rows3x100, 0, 0, -50, -50, 3, 4);
 	assert.strictEqual(r.column, 1, "Negative x clamped to col 1");
 	assert.strictEqual(r.row, 1, "Negative y clamped to row 1");
 });
 
 QUnit.test("non-square grid: more columns than rows (6x2)", (assert: Assert) => {
-	// 6 cols x 2 rows, 600px x 200px -> each cell 100x100
-	let r = TablarGridHelper.calculatePosition(0, 600, 200, 550, 50, 2, 6);
+	const cols6 = uniformTracks(6, 100);
+	const rows2 = uniformTracks(2, 100);
+	let r = TablarGridHelper.calculatePosition(0, cols6, rows2, 0, 0, 550, 50, 2, 6);
 	assert.strictEqual(r.column, 6, "Far right column");
 	assert.strictEqual(r.row, 1, "First row");
 
-	r = TablarGridHelper.calculatePosition(0, 600, 200, 50, 150, 2, 6);
+	r = TablarGridHelper.calculatePosition(0, cols6, rows2, 0, 0, 50, 150, 2, 6);
 	assert.strictEqual(r.column, 1, "First column");
 	assert.strictEqual(r.row, 2, "Second row");
 });
 
 QUnit.test("non-square grid: more rows than columns (2x6)", (assert: Assert) => {
-	// 2 cols x 6 rows, 200px x 600px -> each cell 100x100
-	let r = TablarGridHelper.calculatePosition(0, 200, 600, 50, 550, 6, 2);
+	const cols2 = uniformTracks(2, 100);
+	const rows6 = uniformTracks(6, 100);
+	let r = TablarGridHelper.calculatePosition(0, cols2, rows6, 0, 0, 50, 550, 6, 2);
 	assert.strictEqual(r.column, 1, "First column");
 	assert.strictEqual(r.row, 6, "Last row");
 
-	r = TablarGridHelper.calculatePosition(0, 200, 600, 150, 50, 6, 2);
+	r = TablarGridHelper.calculatePosition(0, cols2, rows6, 0, 0, 150, 50, 6, 2);
 	assert.strictEqual(r.column, 2, "Second column");
 	assert.strictEqual(r.row, 1, "First row");
 });

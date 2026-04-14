@@ -549,10 +549,13 @@ export default class Tablar extends Control {
 		const x = clientX - rect.left;
 		const y = clientY - rect.top;
 
+		const tracks = this._readGridTracks(domRef);
 		const pos = calculatePosition(
 			this.getRotation(),
-			rect.width,
-			rect.height,
+			tracks.columnTracks,
+			tracks.rowTracks,
+			tracks.columnGap,
+			tracks.rowGap,
 			x,
 			y,
 			this.getRows(),
@@ -579,6 +582,38 @@ export default class Tablar extends Control {
 		});
 	}
 
+	/**
+	 * Read the actual computed grid track sizes and gaps from the rendered
+	 * Tablar DOM. Used by mouse-drag handlers so pixel→cell mapping reflects
+	 * how the browser actually laid out the grid (rather than naively
+	 * dividing the container width by the column count, which is wrong for
+	 * any non-`1fr` cell sizing or whenever a gap is configured).
+	 */
+	private _readGridTracks(domRef: Element): {
+		columnTracks: number[];
+		rowTracks: number[];
+		columnGap: number;
+		rowGap: number;
+	} {
+		const cs = getComputedStyle(domRef);
+		const parseTracks = (s: string): number[] =>
+			s
+				.split(/\s+/)
+				.filter(Boolean)
+				.map((t) => Number.parseFloat(t))
+				.filter((n) => Number.isFinite(n));
+		const parseGap = (s: string): number => {
+			const n = Number.parseFloat(s);
+			return Number.isFinite(n) ? n : 0;
+		};
+		return {
+			columnTracks: parseTracks(cs.gridTemplateColumns),
+			rowTracks: parseTracks(cs.gridTemplateRows),
+			columnGap: parseGap(cs.columnGap),
+			rowGap: parseGap(cs.rowGap),
+		};
+	}
+
 	private _onDragStart(event: DragInfo$DragStartEvent): void {
 		const dragSession = event.getParameter("dragSession");
 		const browserEvent = event.getParameter("browserEvent");
@@ -602,10 +637,13 @@ export default class Tablar extends Control {
 		}
 
 		const rect = domRef.getBoundingClientRect();
+		const tracks = this._readGridTracks(domRef);
 		const pos = calculatePosition(
 			this.getRotation(),
-			rect.width,
-			rect.height,
+			tracks.columnTracks,
+			tracks.rowTracks,
+			tracks.columnGap,
+			tracks.rowGap,
 			browserEvent.clientX - rect.left,
 			browserEvent.clientY - rect.top,
 			this.getRows(),
@@ -644,10 +682,13 @@ export default class Tablar extends Control {
 			| undefined;
 		if (!startPos) return;
 
+		const tracks = this._readGridTracks(domRef);
 		const dropPos = calculatePosition(
 			this.getRotation(),
-			rect.width,
-			rect.height,
+			tracks.columnTracks,
+			tracks.rowTracks,
+			tracks.columnGap,
+			tracks.rowGap,
 			browserEvent.clientX - rect.left,
 			browserEvent.clientY - rect.top,
 			this.getRows(),
@@ -863,10 +904,13 @@ export default class Tablar extends Control {
 			| undefined;
 		if (!startPos) return;
 
+		const tracks = this._readGridTracks(domRef);
 		const dropPos = calculatePosition(
 			this.getRotation(),
-			rect.width,
-			rect.height,
+			tracks.columnTracks,
+			tracks.rowTracks,
+			tracks.columnGap,
+			tracks.rowGap,
 			browserEvent.clientX - rect.left,
 			browserEvent.clientY - rect.top,
 			this.getRows(),
