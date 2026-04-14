@@ -1531,6 +1531,40 @@ QUnit.test("swap applies FLIP transition to displaced item", async (assert: Asse
 });
 
 QUnit.test(
+	"swap animation fires under Strict placementMode too (mode-agnostic)",
+	async (assert: Assert) => {
+		// Animation lives in _updateItemPositions and fires whenever a swap
+		// commits, regardless of how _findSwapPosition computed the
+		// destination. Strict and NearestFit both lead through the same
+		// commit path; the animation must fire in both.
+		animTablar = createTablar({
+			columns: 4,
+			rows: 2,
+			placementMode: "Strict",
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			items: [
+				createItem({ key: "a", column: 1, row: 1 }),
+				createItem({ key: "b", column: 2, row: 1 }),
+			],
+		});
+		animTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [a, b] = animTablar.getItems();
+		// Under Strict, b (1x1) must fit at a's source (1,1) — it does.
+		await performKeyboardSwap(a, ["ArrowRight"]);
+
+		const bDom = b.getDomRef() as HTMLElement;
+		assert.ok(
+			bDom.style.transition.includes("transform"),
+			"Strict-mode swap also triggers FLIP on the displaced item",
+		);
+		assert.strictEqual(b.getColumn(), 1, "b moved to a's source under Strict");
+	},
+);
+
+QUnit.test(
 	"animation skipped when ControlBehavior.getAnimationMode() is 'none'",
 	async (assert: Assert) => {
 		await stubAnimationMode("none");
