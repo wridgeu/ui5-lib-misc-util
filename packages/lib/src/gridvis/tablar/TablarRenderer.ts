@@ -13,6 +13,20 @@ function isFlexibleTrack(value: string): boolean {
 }
 
 /**
+ * Wrap a track-size value in `minmax(0, …)` unless the consumer already used
+ * `minmax()` themselves. The effect:
+ *  - When the container is large enough, tracks size to the declared value
+ *    (e.g. `8rem` → tracks are exactly `8rem`).
+ *  - When the container is too small to fit the sum of tracks + gaps,
+ *    tracks shrink proportionally instead of overflowing.
+ * `minmax(0, 1fr)` is equivalent to `1fr`; `minmax(0, auto)` is equivalent to
+ * `auto`, so the wrap is a no-op for flexible / content-driven tracks.
+ */
+function safeTrack(value: string): string {
+	return value.includes("minmax") ? value : `minmax(0, ${value})`;
+}
+
+/**
  * Renderer for the Tablar control.
  * Renders a CSS Grid container with positioned cells for each TablarItem.
  *
@@ -56,8 +70,8 @@ const TablarRenderer = {
 			rowcount: physicalRows,
 		});
 		rm.style("display", "grid");
-		rm.style("grid-template-columns", `repeat(${physicalCols}, ${cellWidth})`);
-		rm.style("grid-template-rows", `repeat(${physicalRows}, ${cellHeight})`);
+		rm.style("grid-template-columns", `repeat(${physicalCols}, ${safeTrack(cellWidth)})`);
+		rm.style("grid-template-rows", `repeat(${physicalRows}, ${safeTrack(cellHeight)})`);
 		rm.style("gap", gap);
 		if (width) rm.style("width", width);
 		if (height) rm.style("height", height);
