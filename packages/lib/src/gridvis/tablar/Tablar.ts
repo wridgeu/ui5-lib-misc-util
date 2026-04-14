@@ -24,11 +24,14 @@ import {
 import type Rotation from "./Rotation";
 import type { TablarDragResult } from "./types";
 
-/** Duration of the displaced-item swap animation in milliseconds. */
-const SWAP_ANIMATION_DURATION_MS = 200;
-
-/** CSS easing for the displaced-item swap animation. */
-const SWAP_ANIMATION_EASING = "ease-out";
+/**
+ * CSS class applied to a displaced item while its FLIP swap animation is in
+ * flight. The class supplies the transition declaration; the actual transform
+ * (the inverse translate) is set inline because it is computed dynamically.
+ * Consumers customize duration / easing by overriding the
+ * `--ui5MiscUtilTablarCell-swap-transition` custom property, not via JS.
+ */
+const SWAP_ANIMATION_CLASS = "ui5MiscUtilTablarCell--swapping";
 
 /**
  * Max Manhattan distance a rotation operation may shift the rotating item
@@ -1128,19 +1131,20 @@ export default class Tablar extends Control {
 			const dy = fromRect.top - toRect.top;
 			if (dx === 0 && dy === 0) continue;
 
-			// Cancel any previous transition; apply inverse instantly.
-			dom.style.transition = "none";
+			// Cancel any previous transition (force off) and apply the inverse
+			// transform instantly while no transition is active.
+			dom.classList.toggle(SWAP_ANIMATION_CLASS, false);
 			dom.style.transform = `translate(${dx}px, ${dy}px)`;
 			// Force layout flush so the next style write begins a transition.
 			void dom.offsetHeight;
-			// Transition to identity over the configured duration.
-			dom.style.transition = `transform ${SWAP_ANIMATION_DURATION_MS}ms ${SWAP_ANIMATION_EASING}`;
+			// Enable the transition (force on), then transition to identity.
+			dom.classList.toggle(SWAP_ANIMATION_CLASS, true);
 			dom.style.transform = "";
 
 			dom.addEventListener(
 				"transitionend",
 				() => {
-					dom.style.transition = "";
+					dom.classList.toggle(SWAP_ANIMATION_CLASS, false);
 					dom.style.transform = "";
 				},
 				{ once: true, signal },

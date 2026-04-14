@@ -144,6 +144,29 @@
 	border-style: dashed;
 }
 
+// Applied during a swap animation. The transform value (translate from the
+// inverse rect to identity) is set inline by the FLIP runner; this class
+// supplies only the transition declaration so consumers can override the
+// duration / easing by re-defining the custom property below in their own
+// CSS without fighting inline-style specificity.
+//
+// Override example (see packages/lib/README.md for the full CSS contract):
+//   .ui5MiscUtilTablar { --ui5MiscUtilTablarCell-swap-transition: 350ms cubic-bezier(.2,.8,.2,1); }
+.ui5MiscUtilTablarCell--swapping {
+	transition:
+		box-shadow 0.15s ease,
+		transform var(--ui5MiscUtilTablarCell-swap-transition, 200ms ease-out);
+}
+
+// Belt-and-suspenders for prefers-reduced-motion. The JS guard already
+// suppresses the FLIP entirely when the OS preference is set, but if anything
+// slips through, the transition itself is cancelled here.
+@media (prefers-reduced-motion: reduce) {
+	.ui5MiscUtilTablarCell--swapping {
+		transition: box-shadow 0.15s ease;
+	}
+}
+
 .ui5MiscUtilTablarCell__title {
 	font-weight: bold;
 	font-size: 0.875rem;

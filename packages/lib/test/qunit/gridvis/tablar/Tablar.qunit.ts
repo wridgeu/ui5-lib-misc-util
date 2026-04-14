@@ -1525,8 +1525,12 @@ QUnit.test("swap applies FLIP transition to displaced item", async (assert: Asse
 
 	const bDom = b.getDomRef() as HTMLElement;
 	assert.ok(
-		bDom.style.transition.includes("transform"),
-		"Displaced item has a transform transition after swap",
+		bDom.classList.contains("ui5MiscUtilTablarCell--swapping"),
+		"Displaced item has the swap-animating class after swap",
+	);
+	assert.ok(
+		bDom.style.transform === "" || bDom.style.transform === "none",
+		"Inline transform was set to identity to begin the transition",
 	);
 });
 
@@ -1557,7 +1561,7 @@ QUnit.test(
 
 		const bDom = b.getDomRef() as HTMLElement;
 		assert.ok(
-			bDom.style.transition.includes("transform"),
+			bDom.classList.contains("ui5MiscUtilTablarCell--swapping"),
 			"Strict-mode swap also triggers FLIP on the displaced item",
 		);
 		assert.strictEqual(b.getColumn(), 1, "b moved to a's source under Strict");
@@ -1585,10 +1589,9 @@ QUnit.test(
 		await performKeyboardSwap(a, ["ArrowRight"]);
 
 		const bDom = b.getDomRef() as HTMLElement;
-		assert.strictEqual(
-			bDom.style.transition,
-			"",
-			"No transition style applied when animation mode is 'none'",
+		assert.notOk(
+			bDom.classList.contains("ui5MiscUtilTablarCell--swapping"),
+			"No swap-animating class when animation mode is 'none'",
 		);
 		assert.strictEqual(bDom.style.transform, "", "No transform applied either");
 	},
@@ -1610,18 +1613,20 @@ QUnit.test("animation skipped when no displacement happens (move-only)", async (
 	await performKeyboardSwap(a, ["ArrowRight", "ArrowRight"]);
 
 	const aDom = a.getDomRef() as HTMLElement;
-	assert.strictEqual(aDom.style.transition, "", "No transition on move-only");
+	assert.notOk(
+		aDom.classList.contains("ui5MiscUtilTablarCell--swapping"),
+		"No swap-animating class on move-only",
+	);
 	assert.strictEqual(a.getColumn(), 3, "Item moved to target column");
 });
 
 QUnit.test(
-	"transitionend cleans up inline style and does not double-clean",
+	"transitionend cleans up class and inline transform; does not double-clean",
 	async (assert: Assert) => {
-		// Verifies the once:true + AbortController fix for the listener leak.
-		// After firing transitionend once, inline style is cleared. A second
-		// transitionend dispatch does not re-trigger any cleanup (would be a
-		// no-op anyway since cleanup is idempotent, but proves the listener
-		// detached itself).
+		// Verifies the once:true + AbortController listener cleanup.
+		// After firing transitionend once: class removed, transform cleared.
+		// A second dispatch must be a no-op — sentinel survives if no stale
+		// listener is attached.
 		animTablar = createTablar({
 			columns: 4,
 			rows: 2,
@@ -1639,24 +1644,25 @@ QUnit.test(
 		await performKeyboardSwap(a, ["ArrowRight"]);
 
 		const bDom = b.getDomRef() as HTMLElement;
-		assert.ok(bDom.style.transition.includes("transform"), "Transition set on swap");
+		assert.ok(bDom.classList.contains("ui5MiscUtilTablarCell--swapping"), "Class set on swap");
 
 		// Simulate the browser firing transitionend after the animation completes.
 		bDom.dispatchEvent(new TransitionEvent("transitionend", { propertyName: "transform" }));
-		assert.strictEqual(bDom.style.transition, "", "Inline transition cleared");
+		assert.notOk(
+			bDom.classList.contains("ui5MiscUtilTablarCell--swapping"),
+			"Class removed on transitionend",
+		);
 		assert.strictEqual(bDom.style.transform, "", "Inline transform cleared");
 
-		// Sentinel: write a marker, dispatch transitionend again, ensure the
-		// marker survives. If a stale listener were still attached it would
-		// reset the inline style.
-		bDom.style.transition = "opacity 99s linear";
+		// Sentinel: re-add the class manually, dispatch transitionend again. If a
+		// stale listener were attached, the second fire would remove our sentinel.
+		bDom.classList.add("ui5MiscUtilTablarCell--swapping");
 		bDom.dispatchEvent(new TransitionEvent("transitionend", { propertyName: "transform" }));
-		assert.strictEqual(
-			bDom.style.transition,
-			"opacity 99s linear",
-			"No stale listener - sentinel transition value untouched",
+		assert.ok(
+			bDom.classList.contains("ui5MiscUtilTablarCell--swapping"),
+			"No stale listener - sentinel class survived",
 		);
-		bDom.style.transition = ""; // tidy up for afterEach
+		bDom.classList.remove("ui5MiscUtilTablarCell--swapping");
 	},
 );
 
@@ -1697,16 +1703,23 @@ QUnit.test("back-to-back swaps abort prior FLIP listeners", async (assert: Asser
 	bDom.dispatchEvent(new TransitionEvent("transitionend", { propertyName: "transform" }));
 	cDom.dispatchEvent(new TransitionEvent("transitionend", { propertyName: "transform" }));
 
-	// Set sentinels and dispatch again. No leftover listeners may overwrite.
-	bDom.style.transition = "opacity 99s linear";
-	cDom.style.transition = "opacity 88s linear";
+	// Re-add the swapping class as a sentinel and dispatch again. No leftover
+	// listeners may remove it.
+	bDom.classList.add("ui5MiscUtilTablarCell--swapping");
+	cDom.classList.add("ui5MiscUtilTablarCell--swapping");
 	bDom.dispatchEvent(new TransitionEvent("transitionend", { propertyName: "transform" }));
 	cDom.dispatchEvent(new TransitionEvent("transitionend", { propertyName: "transform" }));
 
-	assert.strictEqual(bDom.style.transition, "opacity 99s linear", "B sentinel survived");
-	assert.strictEqual(cDom.style.transition, "opacity 88s linear", "C sentinel survived");
-	bDom.style.transition = "";
-	cDom.style.transition = "";
+	assert.ok(
+		bDom.classList.contains("ui5MiscUtilTablarCell--swapping"),
+		"B sentinel class survived",
+	);
+	assert.ok(
+		cDom.classList.contains("ui5MiscUtilTablarCell--swapping"),
+		"C sentinel class survived",
+	);
+	bDom.classList.remove("ui5MiscUtilTablarCell--swapping");
+	cDom.classList.remove("ui5MiscUtilTablarCell--swapping");
 });
 
 QUnit.test("destroy mid-animation does not error or leak listeners", async (assert: Assert) => {
