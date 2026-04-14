@@ -16,16 +16,24 @@
 							<StepInput id="rowsInput" value="{playground>/rows}" min="1" max="50" step="1" width="7rem" />
 						</VBox>
 						<VBox class="sapUiTinyMarginEnd">
-							<Label text="Width" labelFor="widthInput" />
-							<Input id="widthInput" value="{playground>/cellWidth}" width="4.5rem" valueLiveUpdate="true" />
+							<Label text="Cell W" labelFor="cellWidthInput" />
+							<Input id="cellWidthInput" value="{playground>/cellWidth}" width="4.5rem" valueLiveUpdate="true" placeholder="1fr" />
 						</VBox>
 						<VBox class="sapUiTinyMarginEnd">
-							<Label text="Height" labelFor="heightInput" />
-							<Input id="heightInput" value="{playground>/cellHeight}" width="4.5rem" valueLiveUpdate="true" />
+							<Label text="Cell H" labelFor="cellHeightInput" />
+							<Input id="cellHeightInput" value="{playground>/cellHeight}" width="4.5rem" valueLiveUpdate="true" placeholder="5rem" />
 						</VBox>
 						<VBox class="sapUiTinyMarginEnd">
 							<Label text="Gap" labelFor="gapInput" />
 							<Input id="gapInput" value="{playground>/gap}" width="4.5rem" valueLiveUpdate="true" />
+						</VBox>
+						<VBox class="sapUiTinyMarginEnd">
+							<Label text="Width" labelFor="widthInput" />
+							<Input id="widthInput" value="{playground>/width}" width="5.5rem" valueLiveUpdate="true" placeholder="(auto)" />
+						</VBox>
+						<VBox class="sapUiTinyMarginEnd">
+							<Label text="Height" labelFor="heightInput" />
+							<Input id="heightInput" value="{playground>/height}" width="5.5rem" valueLiveUpdate="true" placeholder="(auto)" />
 						</VBox>
 						<VBox class="sapUiTinyMarginEnd">
 							<Label text="Rot." labelFor="rotationSelect" />
@@ -99,89 +107,93 @@
 					</HBox>
 				</Panel>
 
-				<tablar:Tablar id="demoTablar"
-					visible="{= ${playground>/activePreset} !== 'content'}"
-					columns="{playground>/columns}" rows="{playground>/rows}"
-					cellWidth="{playground>/cellWidth}" cellHeight="{playground>/cellHeight}"
-					gap="{playground>/gap}"
-					rotation="{= parseInt(${playground>/rotation}) }"
-					dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
-					dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"
-					showGrid="{playground>/showGrid}"
-					showSwapDestination="{playground>/showSwapDestination}"
-					placementMode="{playground>/placementMode}"
-					press=".onCellPress"
-					dropRequested=".onDropRequested"
-					drop=".onCellDrop"
-					rotateRequested=".onRotateRequested"
-					items="{tablar>/items}">
-					<tablar:TablarItem
-						key="{tablar>key}"
-						column="{tablar>column}" row="{tablar>row}"
-						columnSpan="{tablar>columnSpan}" rowSpan="{tablar>rowSpan}"
-						title="{tablar>title}" subtitle="{tablar>subtitle}"
-						state="{tablar>state}" />
-				</tablar:Tablar>
+				<HBox justifyContent="Center" width="100%">
+					<tablar:Tablar id="demoTablar"
+						visible="{= ${playground>/activePreset} !== 'content'}"
+						columns="{playground>/columns}" rows="{playground>/rows}"
+						cellWidth="{playground>/cellWidth}" cellHeight="{playground>/cellHeight}"
+						width="{playground>/width}" height="{playground>/height}"
+						gap="{playground>/gap}"
+						rotation="{= parseInt(${playground>/rotation}) }"
+						dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
+						dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"
+						showGrid="{playground>/showGrid}"
+						showSwapDestination="{playground>/showSwapDestination}"
+						placementMode="{playground>/placementMode}"
+						press=".onCellPress"
+						dropRequested=".onDropRequested"
+						drop=".onCellDrop"
+						rotateRequested=".onRotateRequested"
+						items="{tablar>/items}">
+						<tablar:TablarItem
+							key="{tablar>key}"
+							column="{tablar>column}" row="{tablar>row}"
+							columnSpan="{tablar>columnSpan}" rowSpan="{tablar>rowSpan}"
+							title="{tablar>title}" subtitle="{tablar>subtitle}"
+							state="{tablar>state}" />
+					</tablar:Tablar>
 
-				<tablar:Tablar id="demoTablarCustom"
-					visible="{= ${playground>/activePreset} === 'content'}"
-					columns="{playground>/columns}" rows="{playground>/rows}"
-					cellWidth="{playground>/cellWidth}" cellHeight="{playground>/cellHeight}"
-					gap="{playground>/gap}"
-					rotation="{= parseInt(${playground>/rotation}) }"
-					dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
-					dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"
-					showGrid="{playground>/showGrid}"
-					showSwapDestination="{playground>/showSwapDestination}"
-					placementMode="{playground>/placementMode}"
-					press=".onCellPress"
-					dropRequested=".onDropRequested"
-					drop=".onCellDrop"
-					rotateRequested=".onRotateRequested">
-					<tablar:TablarItem key="dash-1" column="1" row="1" columnSpan="2" rowSpan="1" state="success">
-						<VBox>
-							<customData>
-								<core:CustomData key="rotation-aware"
-									value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
-									writeToDom="true" />
-							</customData>
-							<Title text="Dashboard" level="H6" />
-							<ProgressIndicator percentValue="72" displayValue="72%" state="Success" />
-						</VBox>
-					</tablar:TablarItem>
-					<tablar:TablarItem key="action-1" column="3" row="1" columnSpan="1" rowSpan="1" state="">
-						<VBox>
-							<customData>
-								<core:CustomData key="rotation-aware"
-									value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
-									writeToDom="true" />
-							</customData>
-							<Title text="Zone A" level="H6" />
-							<Button text="Inspect" press=".onItemAction('action-1')" type="Transparent" />
-						</VBox>
-					</tablar:TablarItem>
-					<tablar:TablarItem key="status-1" column="4" row="1" columnSpan="1" rowSpan="1" state="warning">
-						<VBox>
-							<customData>
-								<core:CustomData key="rotation-aware"
-									value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
-									writeToDom="true" />
-							</customData>
-							<ObjectStatus text="Maintenance" state="Warning" />
-						</VBox>
-					</tablar:TablarItem>
-					<tablar:TablarItem key="action-2" column="1" row="2" columnSpan="2" rowSpan="1" state="occupied">
-						<VBox>
-							<customData>
-								<core:CustomData key="rotation-aware"
-									value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
-									writeToDom="true" />
-							</customData>
-							<Title text="Zone B" level="H6" />
-							<Button text="Details" press=".onItemAction('action-2')" type="Transparent" />
-						</VBox>
-					</tablar:TablarItem>
-				</tablar:Tablar>
+					<tablar:Tablar id="demoTablarCustom"
+						visible="{= ${playground>/activePreset} === 'content'}"
+						columns="{playground>/columns}" rows="{playground>/rows}"
+						cellWidth="{playground>/cellWidth}" cellHeight="{playground>/cellHeight}"
+						width="{playground>/width}" height="{playground>/height}"
+						gap="{playground>/gap}"
+						rotation="{= parseInt(${playground>/rotation}) }"
+						dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
+						dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"
+						showGrid="{playground>/showGrid}"
+						showSwapDestination="{playground>/showSwapDestination}"
+						placementMode="{playground>/placementMode}"
+						press=".onCellPress"
+						dropRequested=".onDropRequested"
+						drop=".onCellDrop"
+						rotateRequested=".onRotateRequested">
+						<tablar:TablarItem key="dash-1" column="1" row="1" columnSpan="2" rowSpan="1" state="success">
+							<VBox>
+								<customData>
+									<core:CustomData key="rotation-aware"
+										value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
+										writeToDom="true" />
+								</customData>
+								<Title text="Dashboard" level="H6" />
+								<ProgressIndicator percentValue="72" displayValue="72%" state="Success" />
+							</VBox>
+						</tablar:TablarItem>
+						<tablar:TablarItem key="action-1" column="3" row="1" columnSpan="1" rowSpan="1" state="">
+							<VBox>
+								<customData>
+									<core:CustomData key="rotation-aware"
+										value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
+										writeToDom="true" />
+								</customData>
+								<Title text="Zone A" level="H6" />
+								<Button text="Inspect" press=".onItemAction('action-1')" type="Transparent" />
+							</VBox>
+						</tablar:TablarItem>
+						<tablar:TablarItem key="status-1" column="4" row="1" columnSpan="1" rowSpan="1" state="warning">
+							<VBox>
+								<customData>
+									<core:CustomData key="rotation-aware"
+										value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
+										writeToDom="true" />
+								</customData>
+								<ObjectStatus text="Maintenance" state="Warning" />
+							</VBox>
+						</tablar:TablarItem>
+						<tablar:TablarItem key="action-2" column="1" row="2" columnSpan="2" rowSpan="1" state="occupied">
+							<VBox>
+								<customData>
+									<core:CustomData key="rotation-aware"
+										value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
+										writeToDom="true" />
+								</customData>
+								<Title text="Zone B" level="H6" />
+								<Button text="Details" press=".onItemAction('action-2')" type="Transparent" />
+							</VBox>
+						</tablar:TablarItem>
+					</tablar:Tablar>
+				</HBox>
 
 				<core:Fragment fragmentName="demo.util.app.fragment.KeyboardShortcuts" type="XML" />
 				<core:Fragment fragmentName="demo.util.app.fragment.EventLog" type="XML" />

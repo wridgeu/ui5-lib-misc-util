@@ -28,6 +28,8 @@ const TablarRenderer = {
 		const rows = control.getRows();
 		const cellWidth = control.getCellWidth();
 		const cellHeight = control.getCellHeight();
+		const width = control.getWidth();
+		const height = control.getHeight();
 		const gap = control.getGap();
 		const rotation = control.getRotation();
 
@@ -43,8 +45,9 @@ const TablarRenderer = {
 		// etc.) the grid has an intrinsic size, so mark the container so CSS
 		// can apply `fit-content`. When tracks are flexible (`1fr`, `50%`)
 		// they need a parent-supplied width to flex against, so keep block
-		// stretching. Consumer overrides via `--ui5MiscUtilTablar-width` /
-		// `--ui5MiscUtilTablar-height` always win.
+		// stretching. The `width` / `height` properties and the
+		// `--ui5MiscUtilTablar-width` / `-height` CSS custom properties
+		// always win over these defaults.
 		if (!isFlexibleTrack(cellWidth)) rm.class("ui5MiscUtilTablar--fitWidth");
 		if (!isFlexibleTrack(cellHeight)) rm.class("ui5MiscUtilTablar--fitHeight");
 		rm.accessibilityState(control, {
@@ -56,6 +59,8 @@ const TablarRenderer = {
 		rm.style("grid-template-columns", `repeat(${physicalCols}, ${cellWidth})`);
 		rm.style("grid-template-rows", `repeat(${physicalRows}, ${cellHeight})`);
 		rm.style("gap", gap);
+		if (width) rm.style("width", width);
+		if (height) rm.style("height", height);
 		rm.openEnd();
 
 		// Render debug grid overlay in a separate stacking layer

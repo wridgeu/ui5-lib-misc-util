@@ -1,8 +1,8 @@
 import TablarItem from "ui5/misc/util/gridvis/tablar/TablarItem";
 import Rotation from "ui5/misc/util/gridvis/tablar/Rotation";
 import Event from "sap/ui/base/Event";
-import { cssgrid } from "sap/ui/layout/library";
 import { CSSSize } from "sap/ui/core/library";
+import { cssgrid } from "sap/ui/layout/library";
 import PlacementMode from "ui5/misc/util/gridvis/tablar/PlacementMode";
 import Control from "sap/ui/core/Control";
 import { PropertyBindingInfo } from "sap/ui/base/ManagedObject";
@@ -14,6 +14,24 @@ declare module "./Tablar" {
 	 * Interface defining the settings object used in constructor calls
 	 */
 	interface $TablarSettings extends $ControlSettings {
+		/**
+         * Width of the Tablar container itself. Empty by default: the container
+        auto-sizes to its grid content when `cellWidth` is a fixed unit
+        (`fit-content`) or stretches to its parent when `cellWidth` is
+        flexible (`1fr`, `%`). Set this to give the container an explicit
+        size (any CSS size); tracks then distribute within it according to
+        `cellWidth`.
+         */
+		width?: CSSSize | PropertyBindingInfo | `{${string}}`;
+
+		/**
+         * /**
+                     * Height of the Tablar container itself. Same semantics as
+        {@link #getWidth width}
+        .
+         */
+		height?: CSSSize | PropertyBindingInfo | `{${string}}`;
+
 		/**
 		 * Number of columns in the grid
 		 */
@@ -143,6 +161,72 @@ declare module "./Tablar" {
 	}
 
 	export default interface Tablar {
+		// property: width
+
+		/**
+         * Gets current value of property "width".
+         *
+         * Width of the Tablar container itself. Empty by default: the container
+        auto-sizes to its grid content when `cellWidth` is a fixed unit
+        (`fit-content`) or stretches to its parent when `cellWidth` is
+        flexible (`1fr`, `%`). Set this to give the container an explicit
+        size (any CSS size); tracks then distribute within it according to
+        `cellWidth`.
+         *
+         * Default value is: ""
+         * @returns Value of property "width"
+         */
+		getWidth(): CSSSize;
+
+		/**
+         * Sets a new value for property "width".
+         *
+         * Width of the Tablar container itself. Empty by default: the container
+        auto-sizes to its grid content when `cellWidth` is a fixed unit
+        (`fit-content`) or stretches to its parent when `cellWidth` is
+        flexible (`1fr`, `%`). Set this to give the container an explicit
+        size (any CSS size); tracks then distribute within it according to
+        `cellWidth`.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: ""
+         * @param [width=""] New value for property "width"
+         * @returns Reference to "this" in order to allow method chaining
+         */
+		setWidth(width: CSSSize): this;
+
+		// property: height
+
+		/**
+         * Gets current value of property "height".
+         *
+         * /**
+                     * Height of the Tablar container itself. Same semantics as
+        {@link #getWidth width}
+        .
+         *
+         * Default value is: ""
+         * @returns Value of property "height"
+         */
+		getHeight(): CSSSize;
+
+		/**
+         * Sets a new value for property "height".
+         *
+         * /**
+                     * Height of the Tablar container itself. Same semantics as
+        {@link #getWidth width}
+        .
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: ""
+         * @param [height=""] New value for property "height"
+         * @returns Reference to "this" in order to allow method chaining
+         */
+		setHeight(height: CSSSize): this;
+
 		// property: columns
 
 		/**
