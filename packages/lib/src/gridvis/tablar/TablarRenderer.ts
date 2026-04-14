@@ -3,6 +3,16 @@ import { rotateCoordinates } from "./TablarGridHelper";
 import type Tablar from "./Tablar";
 
 /**
+ * A grid track is flexible (needs parent-supplied width to flex into) when it
+ * contains an `fr` unit or a `%` value, directly or inside a `minmax()`.
+ * Fixed-unit tracks (`rem`, `px`, `em`, `ch`, `vw`, etc., and `auto`) give
+ * the grid an intrinsic size and pair well with `width: fit-content`.
+ */
+function isFlexibleTrack(value: string): boolean {
+	return /fr\b|%/.test(value);
+}
+
+/**
  * Renderer for the Tablar control.
  * Renders a CSS Grid container with positioned cells for each TablarItem.
  *
@@ -29,6 +39,14 @@ const TablarRenderer = {
 		// Container
 		rm.openStart("div", control);
 		rm.class("ui5MiscUtilTablar");
+		// Smart sizing default: when cell tracks are fixed-unit (`rem`, `px`,
+		// etc.) the grid has an intrinsic size, so mark the container so CSS
+		// can apply `fit-content`. When tracks are flexible (`1fr`, `50%`)
+		// they need a parent-supplied width to flex against, so keep block
+		// stretching. Consumer overrides via `--ui5MiscUtilTablar-width` /
+		// `--ui5MiscUtilTablar-height` always win.
+		if (!isFlexibleTrack(cellWidth)) rm.class("ui5MiscUtilTablar--fitWidth");
+		if (!isFlexibleTrack(cellHeight)) rm.class("ui5MiscUtilTablar--fitHeight");
 		rm.accessibilityState(control, {
 			role: "grid",
 			colcount: physicalCols,
