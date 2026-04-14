@@ -169,6 +169,13 @@
 	z-index: 1;
 	// padding applied dynamically in JS from the real grid's computed padding
 	box-sizing: border-box;
+	// Pin implicit track size to 0. When an out-of-bounds drop target makes
+	// CSS Grid auto-create a track for the indicator child, without this
+	// the implicit track absorbs the container's remaining horizontal
+	// space and the overlay balloons across the empty area to the right
+	// of the explicit tracks.
+	grid-auto-columns: 0;
+	grid-auto-rows: 0;
 }
 
 .ui5MiscUtilTablarDropIndicator {
