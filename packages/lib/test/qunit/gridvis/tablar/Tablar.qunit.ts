@@ -1,7 +1,10 @@
 // @ts-expect-error -- sap/ui/qunit/utils/nextUIUpdate has no type declaration in @openui5/types
 import nextUIUpdate from "sap/ui/qunit/utils/nextUIUpdate";
 import * as TablarGridHelper from "ui5/misc/util/gridvis/tablar/TablarGridHelper";
-import Tablar, { type $TablarSettings } from "ui5/misc/util/gridvis/tablar/Tablar";
+import Tablar, {
+	SWAP_ANIMATION_ID,
+	type $TablarSettings,
+} from "ui5/misc/util/gridvis/tablar/Tablar";
 import TablarItem, { type $TablarItemSettings } from "ui5/misc/util/gridvis/tablar/TablarItem";
 
 // The generated `$TablarSettings` interface lists properties, aggregations
@@ -1506,8 +1509,6 @@ async function performKeyboardSwap(
 	await pressKey(dragged, " ");
 }
 
-const SWAP_ANIMATION_ID = "ui5-misc-util-tablar-swap";
-
 function getSwapAnimations(dom: HTMLElement): Animation[] {
 	return dom.getAnimations().filter((a) => a.id === SWAP_ANIMATION_ID);
 }
@@ -1557,7 +1558,7 @@ QUnit.test(
 		await nextUIUpdate();
 
 		const [a, b] = animTablar.getItems();
-		// Under Strict, b (1x1) must fit at a's source (1,1) — it does.
+		// Under Strict, b (1x1) must fit at a's source (1,1); it does.
 		await performKeyboardSwap(a, ["ArrowRight"]);
 
 		const bDom = b.getDomRef() as HTMLElement;
@@ -1611,7 +1612,7 @@ QUnit.test("animation skipped when no displacement happens (move-only)", async (
 	await nextUIUpdate();
 
 	const [a] = animTablar.getItems();
-	// Move to empty cell (3,1) — no displacement, no animation candidate.
+	// Move to empty cell (3,1): no displacement, no animation candidate.
 	await performKeyboardSwap(a, ["ArrowRight", "ArrowRight"]);
 
 	const aDom = a.getDomRef() as HTMLElement;
@@ -1661,7 +1662,7 @@ QUnit.test(
 	},
 );
 
-QUnit.test("destroy mid-animation does not error or leak listeners", async (assert: Assert) => {
+QUnit.test("destroy mid-animation does not throw", async (assert: Assert) => {
 	animTablar = createTablar({
 		columns: 4,
 		rows: 2,
@@ -1678,8 +1679,9 @@ QUnit.test("destroy mid-animation does not error or leak listeners", async (asse
 	const [a] = animTablar.getItems();
 	await performKeyboardSwap(a, ["ArrowRight"]);
 
-	// Destroy the Tablar mid-animation. Should clear _pendingFlip + abort
-	// in-flight listeners. Detached DOM nodes get GC'd; no throw.
+	// Destroy the Tablar mid-animation. Should clear _pendingFlip and cancel
+	// any in-flight swap animations on items. Detached DOM nodes get GC'd;
+	// no throw.
 	let threw = false;
 	try {
 		animTablar!.destroy();

@@ -35,6 +35,9 @@ export function calculatePosition(
 	rows: number,
 	columns: number,
 ): { column: number; row: number } {
+	// Degenerate grid (zero-track dimension) would divide-by-zero below and
+	// propagate NaN/Infinity into pointer and drop logic. Fall back to the
+	// (1, 1) cell so callers get a stable, in-range result.
 	if (columnTracks.length === 0 || rowTracks.length === 0) {
 		return { column: 1, row: 1 };
 	}
@@ -47,9 +50,11 @@ export function calculatePosition(
 
 /**
  * Find which 1-based track contains a given pixel position along one axis.
- * Walks the track sizes plus inter-track gaps. Clamps to the first or last
- * track when the position is outside the range — matches the previous
- * "Math.max(1, Math.min(..., physicalCols))" clamping behavior.
+ * Walks the track sizes plus inter-track gaps. Track intervals are half-open
+ * (`[start, end)`); a position that lands in the inter-track gap is assigned
+ * to the next track. Clamps to the first or last track when the position is
+ * outside the range, matching the previous
+ * `Math.max(1, Math.min(..., physicalCols))` behavior.
  */
 function findTrackIndex(tracks: number[], gap: number, pos: number): number {
 	if (pos <= 0) return 1;
@@ -206,7 +211,7 @@ export interface GridRect {
 /**
  * Options for `findNearestFreePosition`.
  *
- * @internal — library-internal API; consumers should not call this directly.
+ * @internal library-internal API; consumers should not call this directly.
  */
 export interface FindNearestFreePositionOptions {
 	/** Width of the item to place (columns). */
@@ -241,7 +246,7 @@ export interface FindNearestFreePositionOptions {
  * pure Manhattan when no hint is given, when the drag is exactly diagonal
  * (|dx| === |dy|), or when no axial candidate fits.
  *
- * @internal — library-internal helper. Exported so the Tablar control and its
+ * @internal library-internal helper. Exported so the Tablar control and its
  *   QUnit tests can share the implementation. Not part of the public API of
  *   the `gridvis/tablar` module; signature and behavior may change without
  *   a semver major bump.
@@ -270,8 +275,8 @@ export function findNearestFreePosition(
 	if (maxCol < 1 || maxRow < 1) return null;
 
 	// Two-tier scoring under an axis hint:
-	//   tier 0 — along the dominant drag axis, toward the vacated source
-	//   tier 1 — anything else, sorted purely by Manhattan distance
+	//   tier 0: along the dominant drag axis, toward the vacated source
+	//   tier 1: anything else, sorted purely by Manhattan distance
 	//
 	// No "same-axis, same-direction" middle tier: a far same-axis slot in the
 	// drag direction (past where the dragged item went) should not beat a close
