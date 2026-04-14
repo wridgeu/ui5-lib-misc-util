@@ -1572,6 +1572,12 @@ export default class Tablar extends Control {
 				maxRows: this.getRows(),
 				existingItems: items,
 				excludeIds: [state.draggedItem.getId()],
+				// Cumulative axis hint (indicator position relative to item origin).
+				// For multi-step drags with a direction change before rotation,
+				// this can be diagonal and trigger Manhattan fallback rather than
+				// reflecting the user's last arrow direction. That edge case is
+				// rare in practice and acceptable; switching to last-step
+				// tracking would add coordination state for marginal benefit.
 				axisHint: {
 					deltaCol: state.indicatorCol - state.draggedItem.getColumn(),
 					deltaRow: state.indicatorRow - state.draggedItem.getRow(),
