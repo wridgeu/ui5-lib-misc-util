@@ -43,6 +43,11 @@ export default class GridvisTablar extends BaseController {
 			cornerStyle: "rounded",
 			activePreset: "default",
 			rotationAwareContent: false,
+			selectedItemKey: "",
+			selectedItemColumn: 0,
+			selectedItemRow: 0,
+			selectedItemColumnSpan: 1,
+			selectedItemRowSpan: 1,
 			eventLog: "",
 		});
 		this.getView()!.setModel(playgroundModel, "playground");
@@ -67,6 +72,37 @@ export default class GridvisTablar extends BaseController {
 		const item = event.getParameter("item");
 		const detail = item ? item.getTitle() : "empty";
 		this.logEvent(`Press: cell (${col}, ${row}) - ${detail}`);
+
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		if (item) {
+			playgroundModel.setProperty("/selectedItemKey", item.getKey() || "");
+			playgroundModel.setProperty("/selectedItemColumn", item.getColumn());
+			playgroundModel.setProperty("/selectedItemRow", item.getRow());
+			playgroundModel.setProperty("/selectedItemColumnSpan", item.getColumnSpan());
+			playgroundModel.setProperty("/selectedItemRowSpan", item.getRowSpan());
+		} else {
+			playgroundModel.setProperty("/selectedItemKey", "");
+		}
+	}
+
+	public onSelectedItemSpanChange(): void {
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		const key = playgroundModel.getProperty("/selectedItemKey") as string;
+		if (!key) return;
+		const newColSpan = playgroundModel.getProperty("/selectedItemColumnSpan") as number;
+		const newRowSpan = playgroundModel.getProperty("/selectedItemRowSpan") as number;
+		const tablar =
+			(this.byId("demoTablar") as Tablar | undefined) ??
+			(this.byId("demoTablarCustom") as Tablar | undefined);
+		const item = tablar?.getItems().find((it) => it.getKey() === key);
+		if (!item) return;
+		item.setColumnSpan(newColSpan);
+		item.setRowSpan(newRowSpan);
+	}
+
+	public onDeselectItem(): void {
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		playgroundModel.setProperty("/selectedItemKey", "");
 	}
 
 	public onDropRequested(event: Tablar$DropRequestedEvent): void {
@@ -630,6 +666,11 @@ export default class GridvisTablar extends BaseController {
 				noDropZonesEnabled: false,
 				activePreset: "default",
 				rotationAwareContent: false,
+				selectedItemKey: "",
+				selectedItemColumn: 0,
+				selectedItemRow: 0,
+				selectedItemColumnSpan: 1,
+				selectedItemRowSpan: 1,
 			},
 			true,
 		);

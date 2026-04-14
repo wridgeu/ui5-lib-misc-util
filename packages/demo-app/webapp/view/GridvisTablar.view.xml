@@ -122,6 +122,44 @@
 					</HBox>
 				</Panel>
 
+				<Toolbar
+					class="sapUiTinyMarginBottom"
+					visible="{= !!${playground>/selectedItemKey} }"
+					design="Info">
+					<Title text="Selected item" level="H6" class="sapUiTinyMarginEnd" />
+					<ObjectStatus
+						text="{playground>/selectedItemKey}"
+						state="Information"
+						class="sapUiTinyMarginEnd" />
+					<Label text="@" />
+					<Text text="col {playground>/selectedItemColumn}, row {playground>/selectedItemRow}" class="sapUiTinyMarginEnd" />
+					<ToolbarSpacer />
+					<Label text="Col span" labelFor="selectedColSpanInput" />
+					<StepInput
+						id="selectedColSpanInput"
+						value="{playground>/selectedItemColumnSpan}"
+						min="1"
+						max="{playground>/columns}"
+						step="1"
+						width="6rem"
+						change=".onSelectedItemSpanChange" />
+					<Label text="Row span" labelFor="selectedRowSpanInput" class="sapUiSmallMarginBegin" />
+					<StepInput
+						id="selectedRowSpanInput"
+						value="{playground>/selectedItemRowSpan}"
+						min="1"
+						max="{playground>/rows}"
+						step="1"
+						width="6rem"
+						change=".onSelectedItemSpanChange" />
+					<Button
+						icon="sap-icon://decline"
+						type="Transparent"
+						tooltip="Deselect"
+						press=".onDeselectItem"
+						class="sapUiTinyMarginBegin" />
+				</Toolbar>
+
 				<HBox justifyContent="Center" width="100%">
 					<tablar:Tablar id="demoTablar"
 						visible="{= ${playground>/activePreset} !== 'content'}"
