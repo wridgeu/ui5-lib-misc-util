@@ -77,12 +77,15 @@ const TablarRenderer = {
 		if (height) rm.style("height", height);
 		rm.openEnd();
 
-		// Render debug grid overlay in a separate stacking layer
+		// Render debug grid overlay in a separate stacking layer. Uses
+		// the same `safeTrack` wrap as the main grid so the overlay mirrors
+		// the real track layout (shrinking with the container instead of
+		// overflowing past it).
 		if (control.getShowGrid()) {
 			rm.openStart("div");
 			rm.class("ui5MiscUtilTablarDebugGrid");
-			rm.style("grid-template-columns", `repeat(${physicalCols}, ${cellWidth})`);
-			rm.style("grid-template-rows", `repeat(${physicalRows}, ${cellHeight})`);
+			rm.style("grid-template-columns", `repeat(${physicalCols}, ${safeTrack(cellWidth)})`);
+			rm.style("grid-template-rows", `repeat(${physicalRows}, ${safeTrack(cellHeight)})`);
 			rm.style("gap", gap);
 			rm.openEnd();
 			for (let r = 1; r <= physicalRows; r++) {
