@@ -747,33 +747,41 @@ export default class Tablar extends Control {
 			| ReturnType<Tablar["_readGridTracks"]>
 			| undefined;
 
+		// Reuse a single `getBoundingClientRect` read for both the
+		// out-of-grid check and the pixel-to-cell math, so the hot path
+		// has exactly one forced-sync-layout boundary per dragover.
 		// If the cursor is outside the pixel extent of the explicit grid
 		// tracks (e.g. the Tablar stretches to fill its flex parent and
-		// the cursor is over the empty decorative background to the right
-		// or below the cells), hide the drop indicator. Without this,
-		// `findTrackIndex` clamps out-of-range positions to the last
-		// track, pinning the indicator at the last column / row regardless
-		// of how far the cursor moves, which feels like the drag is stuck.
+		// the cursor is over the empty decorative background around the
+		// cells), hide the drop indicator. Without this, `findTrackIndex`
+		// clamps out-of-range positions to the last track, pinning the
+		// indicator at the last column / row regardless of how far the
+		// cursor moves, which feels like the drag is stuck.
 		const rect = (domRef as HTMLElement).getBoundingClientRect();
 		const tracks = cachedTracks ?? this._readGridTracks(domRef);
 		const xRel = browserEvent.clientX - rect.left;
 		const yRel = browserEvent.clientY - rect.top;
-		const totalColsPx =
-			tracks.columnTracks.reduce((a, b) => a + b, 0) +
-			tracks.columnGap * Math.max(0, tracks.columnTracks.length - 1);
-		const totalRowsPx =
-			tracks.rowTracks.reduce((a, b) => a + b, 0) +
-			tracks.rowGap * Math.max(0, tracks.rowTracks.length - 1);
+		const colCount = tracks.columnTracks.length;
+		const rowCount = tracks.rowTracks.length;
+		let totalColsPx = tracks.columnGap * Math.max(0, colCount - 1);
+		for (let i = 0; i < colCount; i++) totalColsPx += tracks.columnTracks[i];
+		let totalRowsPx = tracks.rowGap * Math.max(0, rowCount - 1);
+		for (let i = 0; i < rowCount; i++) totalRowsPx += tracks.rowTracks[i];
 		if (xRel < 0 || yRel < 0 || xRel > totalColsPx || yRel > totalRowsPx) {
 			this._removeDropIndicator();
 			return;
 		}
 
-		const dropPos = this._pixelToLogical(
-			domRef as HTMLElement,
-			browserEvent.clientX,
-			browserEvent.clientY,
-			tracks,
+		const dropPos = calculatePosition(
+			this.getRotation(),
+			tracks.columnTracks,
+			tracks.rowTracks,
+			tracks.columnGap,
+			tracks.rowGap,
+			xRel,
+			yRel,
+			this.getRows(),
+			this.getColumns(),
 		);
 
 		const offset = calculateDragOffset(
