@@ -28,8 +28,14 @@ import type { TablarDragResult } from "./types";
  * item when `placementMode` is `NearestFit`. Rotation changes orientation and
  * position at once, so an unbounded jump is surprising; this cap keeps the
  * movement tight. Swap has no cap because the user explicitly chose the target.
+ *
+ * Scales with grid size — a Manhattan-2 cap is sensible on a 3x3 grid but
+ * restrictive on 20x20. Floor is always 2 (small grids need at least that
+ * much flex), ceiling grows as roughly one third of the shorter grid dim.
  */
-const ROTATION_NEAREST_FIT_MAX_DISTANCE = 2;
+function rotationNearestFitCap(columns: number, rows: number): number {
+	return Math.max(2, Math.ceil(Math.min(columns, rows) / 3));
+}
 
 /**
  * `ItemNavigation` subclass that keeps the inherited `onfocusin` roving
@@ -1532,7 +1538,9 @@ export default class Tablar extends Control {
 
 		// NearestFit fallback: if the rotated footprint neither fits nor has
 		// a viable swap, try shifting the indicator to the nearest position
-		// within the rotation cap where the new shape fits.
+		// within the rotation cap where the new shape fits. Pass the drag
+		// delta (indicator - item origin) as axis hint so the shift stays
+		// aligned with the drag axis.
 		if (indicatorState === "blocked" && this.getPlacementMode() === "NearestFit") {
 			const shifted = findNearestFreePosition(
 				newSpans.columnSpan,
@@ -1543,12 +1551,17 @@ export default class Tablar extends Control {
 				this.getRows(),
 				items,
 				[state.draggedItem.getId()],
+				[],
+				{
+					deltaCol: state.indicatorCol - state.draggedItem.getColumn(),
+					deltaRow: state.indicatorRow - state.draggedItem.getRow(),
+				},
 			);
 			if (
 				shifted &&
 				Math.abs(shifted.column - state.indicatorCol) +
 					Math.abs(shifted.row - state.indicatorRow) <=
-					ROTATION_NEAREST_FIT_MAX_DISTANCE
+					rotationNearestFitCap(this.getColumns(), this.getRows())
 			) {
 				state.indicatorCol = shifted.column;
 				state.indicatorRow = shifted.row;
@@ -1651,7 +1664,7 @@ export default class Tablar extends Control {
 			if (
 				!shifted ||
 				Math.abs(shifted.column - currentCol) + Math.abs(shifted.row - currentRow) >
-					ROTATION_NEAREST_FIT_MAX_DISTANCE
+					rotationNearestFitCap(this.getColumns(), this.getRows())
 			) {
 				this._announce("TABLAR_A11Y_ROTATE_BLOCKED");
 				return;

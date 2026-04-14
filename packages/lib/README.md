@@ -440,6 +440,7 @@ CSS Grid-based control for visualizing items positioned on a grid. Supports arbi
   rotation="0"
   dragDropEnabled="true"
   dropSwapEnabled="true"
+  placementMode="NearestFit"
   press=".onCellPress"
   drop=".onCellDrop"
   items="{/items}">
@@ -466,9 +467,30 @@ Keyboard: press `R` on a focused item to rotate it 90° clockwise. During keyboa
 
 > **Note:** Rotation during mouse drag is not supported. The browser's native HTML5 Drag and Drop API does not dispatch keyboard events while a drag operation is active. Use keyboard DnD (Space to pick up) for full rotation support during drag.
 
-The `rotateRequested` event (cancelable) fires before any rotation is applied.
+The `rotateRequested` event (cancelable) fires before any rotation is applied. Its payload includes `newColumn` and `newRow`. They equal the item's current position unless `placementMode="NearestFit"` shifted the item to make room for the rotated footprint.
 
 > **Custom content note:** When using custom content via the `content` aggregation, consumers are responsible for ensuring their content renders correctly at any item rotation. The control only swaps the footprint dimensions; it does not transform or reflow the content.
+
+#### Placement mode
+
+The `placementMode` property governs how both swap and rotation resolve spatial conflicts.
+
+| Value                    | Swap                                                                                        | Rotation                                                                                                  |
+| ------------------------ | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `"Strict"`               | Succeeds only if the displaced item fits at the dragged item's source; blocked otherwise.   | Succeeds only if the rotated footprint fits at the current position; blocked otherwise.                   |
+| `"NearestFit"` (default) | Displaced item lands at the nearest valid position, biased along the drag axis (see below). | Rotated item may shift to the nearest valid slot within a capped radius. Other items stay where they are. |
+
+```xml
+<tablar:Tablar placementMode="NearestFit"> ... </tablar:Tablar>
+```
+
+The runtime enum is registered on the library namespace. TypeScript consumers can `import type PlacementMode from "ui5/misc/util/gridvis/tablar/PlacementMode"` for type checking; string literals `"Strict"` / `"NearestFit"` are assignable directly.
+
+**Axis-biased swap displacement.** Under `NearestFit`, the displaced item prefers the slot along the dominant drag axis toward the vacated source. A drag down pushes the displaced item up within the same column; a drag right pushes it left within the same row. If that slot is blocked, the algorithm falls back to the nearest slot by Manhattan distance (no axis preference). Equal-magnitude diagonal drags resolve the tie toward vertical.
+
+**Rotation repositioning cap.** Rotation shifts are capped at `max(2, ceil(min(columns, rows) / 3))` Manhattan cells. A 3x3 grid caps at 2, a 9x9 at 3, a 15x15 at 5. If no slot exists within the cap, the rotation is blocked. Swap has no cap because the drag target is user-chosen.
+
+**`rotateRequested` event payload.** Parameters: `item`, `oldRotation`, `newRotation`, `newColumn`, `newRow`, `browserEvent`. `newColumn` and `newRow` always carry the post-rotation target. `preventDefault()` blocks the rotation and any associated shift.
 
 #### State styling
 

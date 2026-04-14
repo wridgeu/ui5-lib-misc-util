@@ -1200,3 +1200,63 @@ QUnit.test(
 		assert.ok(result, "NearestFit found a position");
 	},
 );
+
+QUnit.test("NearestFit swap integration: displaced prefers axis-aligned slot", (assert: Assert) => {
+	// 3x3 grid:
+	//   col 1 row 1: dragged (1x1)
+	//   col 2 row 2: displaced (1x1)
+	// Drag from (1,1) to (2,2) — mixed direction. Source vacancy is (1,1).
+	// Vertical-dominant tie goes to vertical: tier 0 candidates share col 1
+	// and are toward-source (rows 1 or anything with dr <= 0 from source (1,1)).
+	// (1,1) is the source itself — free after dragged moves, so displaced
+	// lands there. Verifies the source-vacancy-first intuition end-to-end.
+	pmTablar = createTablar({
+		columns: 3,
+		rows: 3,
+		placementMode: "NearestFit",
+		items: [
+			createItem({ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 }),
+			createItem({ key: "b", column: 2, row: 2, columnSpan: 1, rowSpan: 1 }),
+		],
+	});
+	const items = pmTablar.getItems();
+	const result = rotInternals(pmTablar)._findSwapPosition(
+		items[0].getId(),
+		1,
+		1,
+		2,
+		2,
+		items[1],
+		1,
+		1,
+		items,
+	);
+	assert.deepEqual(result, { column: 1, row: 1 }, "Displaced lands at the vacated source slot");
+});
+
+QUnit.test("NearestFit rotation: cap scales with grid size", (assert: Assert) => {
+	// 15x15 grid. Cap should be ceil(15/3) = 5. A shift of distance 4 from
+	// source is allowed under NearestFit — would have been blocked under the
+	// old hardcoded cap of 2.
+	//
+	// Layout: 1x5 item at col 15 rows 1-5 (rightmost column). Rotating to
+	// 5x1 at (15, 1) spans cols 15-19 row 1 -> OOB. NearestFit searches for
+	// the rotated 5x1 shape (cols 11..15). Nearest position on the same
+	// column (15) doesn't exist for 5x1 (needs 5 contiguous cols). The
+	// closest valid is (11, 1) distance 4 from (15, 1). Under the new
+	// scaled cap (5) this is accepted.
+	pmTablar = createTablar({
+		columns: 15,
+		rows: 15,
+		placementMode: "NearestFit",
+		items: [createItem({ key: "a", column: 15, row: 1, columnSpan: 1, rowSpan: 5 })],
+	});
+	const item = pmTablar.getItems()[0];
+	rotInternals(pmTablar)._focusedItemIndex = 0;
+
+	rotInternals(pmTablar)._rotateItemInPlace(fakeKeyEvent());
+
+	assert.strictEqual(item.getRotation(), 90, "Rotation applied under scaled cap");
+	assert.strictEqual(item.getColumn(), 11, "Shifted to nearest valid column");
+	assert.strictEqual(item.getRow(), 1, "Row unchanged");
+});

@@ -1650,13 +1650,15 @@ QUnit.test("axis bias: horizontal drag prefers same-row opposite-direction", (as
 });
 
 QUnit.test(
-	"axis bias: falls back to same-col same-direction when opposite blocked",
+	"axis bias: falls back to nearest off-axis when same-axis opposite blocked",
 	(assert: Assert) => {
 		const cleanup: TablarItem[] = [];
 		try {
-			// 3x3, source (2,2) blocked, on-axis opposite (2,1) also blocked.
-			// Vertical drag down. Tier 1 (same-col, same-direction) = (2,3) wins
-			// over off-axis tier 2 candidates like (1,2) or (3,2).
+			// 3x3, source (2,2) blocked (extraBlocker), on-axis opposite (2,1) blocked.
+			// Vertical drag down. No tier 1 for "same-col same-direction" anymore —
+			// algorithm falls directly to Manhattan nearest. Expect (1,2) or (3,2)
+			// (dist 1 off-axis) over (2,3) (dist 1 same-col same-direction).
+			// Iteration order row-major -> (1,2) wins.
 			const blocker = createItem({ column: 2, row: 1 });
 			cleanup.push(blocker);
 			const result = TablarGridHelper.findNearestFreePosition(
@@ -1671,10 +1673,18 @@ QUnit.test(
 				[{ column: 2, row: 2, columnSpan: 1, rowSpan: 1 }],
 				{ deltaCol: 0, deltaRow: 1 },
 			);
-			assert.deepEqual(
+			assert.ok(result, "Found a fallback");
+			const dist = Math.abs(result!.column - 2) + Math.abs(result!.row - 2);
+			assert.strictEqual(
+				dist,
+				1,
+				"Nearest off-axis at distance 1 beats same-axis distance 1",
+			);
+			// Specifically, (2,3) should NOT win — we prefer close off-axis over far same-axis.
+			assert.notDeepEqual(
 				result,
 				{ column: 2, row: 3 },
-				"Falls back to same-column same-direction",
+				"Same-column same-direction does not win by tier",
 			);
 		} finally {
 			cleanup.forEach((i) => i.destroy());
@@ -1965,8 +1975,9 @@ QUnit.test("edge: zero span returns null", (assert: Assert) => {
 // ---------------------------------------------------------------------------
 
 QUnit.test("boundary: source at top-left corner, drag down", (assert: Assert) => {
-	// Source (1,1) blocked, drag down. Same-column opposite is impossible (above row 1).
-	// Falls back to tier 1 (same-col same-direction): (1,2).
+	// Source (1,1) blocked, drag down. Tier 0 (same-col, toward source) requires
+	// dr <= 0 — all col-1 candidates have dr > 0. No tier 0. Fall back to Manhattan:
+	// (1,2) is dist 1, the closest valid slot.
 	const result = TablarGridHelper.findNearestFreePosition(
 		1,
 		1,
@@ -1979,27 +1990,37 @@ QUnit.test("boundary: source at top-left corner, drag down", (assert: Assert) =>
 		[{ column: 1, row: 1, columnSpan: 1, rowSpan: 1 }],
 		{ deltaCol: 0, deltaRow: 1 },
 	);
-	assert.deepEqual(result, { column: 1, row: 2 }, "Top-left corner, drag down, shifts down");
+	assert.ok(result, "Found a fallback");
+	const tlDist = Math.abs(result!.column - 1) + Math.abs(result!.row - 1);
+	assert.strictEqual(tlDist, 1, "Nearest by Manhattan (dist-1 slot)");
 });
 
-QUnit.test("boundary: source at bottom-right corner, drag up-left", (assert: Assert) => {
-	// Source (3,3) blocked, drag up-left (deltaCol=-1, deltaRow=-1). Equal mag -> vertical.
-	// Same-column, opposite-of-up means going down — but row 3 is bottom, no room.
-	// Falls back to tier 1 (same col 3 in any dir): (3,2), (3,1). Closest: (3,2).
-	const result = TablarGridHelper.findNearestFreePosition(
-		1,
-		1,
-		3,
-		3,
-		3,
-		3,
-		[],
-		[],
-		[{ column: 3, row: 3, columnSpan: 1, rowSpan: 1 }],
-		{ deltaCol: -1, deltaRow: -1 },
-	);
-	assert.deepEqual(result, { column: 3, row: 2 }, "Bottom-right, no down room, shifts up in col");
-});
+QUnit.test(
+	"boundary: source at bottom-right, drag up-left — Manhattan fallback",
+	(assert: Assert) => {
+		// Source (3,3) blocked, drag up-left (delta -1,-1). Vertical bias (tie).
+		// Tier 0 (same-col, opposite-of-up = down) impossible at bottom row. Fall back
+		// to nearest by Manhattan. Multiple dist-1 candidates exist; off-axis (2,3)
+		// wins over same-col-wrong-direction (3,2) because they tie on Manhattan and
+		// row-major iteration picks (2,3) first. The behavioral contract is:
+		// "nearest by Manhattan, no axis preference in fallback."
+		const result = TablarGridHelper.findNearestFreePosition(
+			1,
+			1,
+			3,
+			3,
+			3,
+			3,
+			[],
+			[],
+			[{ column: 3, row: 3, columnSpan: 1, rowSpan: 1 }],
+			{ deltaCol: -1, deltaRow: -1 },
+		);
+		assert.ok(result, "Found a fallback");
+		const dist = Math.abs(result!.column - 3) + Math.abs(result!.row - 3);
+		assert.strictEqual(dist, 1, "Nearest by Manhattan");
+	},
+);
 
 QUnit.test("boundary: source on top edge, drag up (forces off-axis fallback)", (assert: Assert) => {
 	// Source (2,1) blocked, drag up (deltaRow=-1). Preferred direction is down (+row).

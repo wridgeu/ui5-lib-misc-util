@@ -234,9 +234,14 @@ export function findNearestFreePosition(
 	const maxRow = maxRows - rowSpan + 1;
 	if (maxCol < 1 || maxRow < 1) return null;
 
-	// Axis-biased scoring: tier 0 = along drag axis + opposite to drag direction;
-	// tier 1 = along drag axis, any direction; tier 2 = off axis. Within tier,
-	// sort by Manhattan distance.
+	// Two-tier scoring under an axis hint:
+	//   tier 0 — along the dominant drag axis, toward the vacated source
+	//   tier 1 — anything else, sorted purely by Manhattan distance
+	//
+	// No "same-axis, same-direction" middle tier: a far same-axis slot in the
+	// drag direction (past where the dragged item went) should not beat a close
+	// off-axis slot. Users want the displaced item to fill the vacancy when
+	// possible; if it can't, the nearest free cell wins regardless of axis.
 	const hasHint = !!axisHint && (axisHint.deltaCol !== 0 || axisHint.deltaRow !== 0);
 	const verticalDrag = hasHint && Math.abs(axisHint!.deltaRow) >= Math.abs(axisHint!.deltaCol);
 
@@ -246,23 +251,26 @@ export function findNearestFreePosition(
 			const dc = c - sourceCol;
 			const dr = r - sourceRow;
 			const dist = Math.abs(dc) + Math.abs(dr);
-			let tier = 0;
+			let tier = 1;
 			if (hasHint) {
 				if (verticalDrag) {
+					// Same column AND (at source row OR moving opposite to drag direction).
 					const sameCol = dc === 0;
-					const oppDir =
-						axisHint!.deltaRow !== 0 &&
-						Math.sign(dr) !== 0 &&
-						Math.sign(dr) !== Math.sign(axisHint!.deltaRow);
-					tier = sameCol ? (oppDir || dr === 0 ? 0 : 1) : 2;
+					const towardSource =
+						dr === 0 ||
+						(axisHint!.deltaRow !== 0 &&
+							Math.sign(dr) !== Math.sign(axisHint!.deltaRow));
+					if (sameCol && towardSource) tier = 0;
 				} else {
 					const sameRow = dr === 0;
-					const oppDir =
-						axisHint!.deltaCol !== 0 &&
-						Math.sign(dc) !== 0 &&
-						Math.sign(dc) !== Math.sign(axisHint!.deltaCol);
-					tier = sameRow ? (oppDir || dc === 0 ? 0 : 1) : 2;
+					const towardSource =
+						dc === 0 ||
+						(axisHint!.deltaCol !== 0 &&
+							Math.sign(dc) !== Math.sign(axisHint!.deltaCol));
+					if (sameRow && towardSource) tier = 0;
 				}
+			} else {
+				tier = 0; // no bias — all candidates equal tier, sort by distance
 			}
 			candidates.push({ column: c, row: r, tier, dist });
 		}
