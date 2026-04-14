@@ -1506,7 +1506,13 @@ async function performKeyboardSwap(
 	await pressKey(dragged, " ");
 }
 
-QUnit.test("swap applies FLIP transition to displaced item", async (assert: Assert) => {
+const SWAP_ANIMATION_ID = "ui5-misc-util-tablar-swap";
+
+function getSwapAnimations(dom: HTMLElement): Animation[] {
+	return dom.getAnimations().filter((a) => a.id === SWAP_ANIMATION_ID);
+}
+
+QUnit.test("swap creates a Web Animations FLIP on the displaced item", async (assert: Assert) => {
 	animTablar = createTablar({
 		columns: 4,
 		rows: 2,
@@ -1524,14 +1530,9 @@ QUnit.test("swap applies FLIP transition to displaced item", async (assert: Asse
 	await performKeyboardSwap(a, ["ArrowRight"]);
 
 	const bDom = b.getDomRef() as HTMLElement;
-	assert.ok(
-		bDom.classList.contains("ui5MiscUtilTablarCell--swapping"),
-		"Displaced item has the swap-animating class after swap",
-	);
-	assert.ok(
-		bDom.style.transform === "" || bDom.style.transform === "none",
-		"Inline transform was set to identity to begin the transition",
-	);
+	const swapAnims = getSwapAnimations(bDom);
+	assert.strictEqual(swapAnims.length, 1, "Exactly one swap animation on the displaced item");
+	assert.strictEqual(swapAnims[0].playState, "running", "Animation is running");
 });
 
 QUnit.test(
@@ -1560,8 +1561,9 @@ QUnit.test(
 		await performKeyboardSwap(a, ["ArrowRight"]);
 
 		const bDom = b.getDomRef() as HTMLElement;
-		assert.ok(
-			bDom.classList.contains("ui5MiscUtilTablarCell--swapping"),
+		assert.strictEqual(
+			getSwapAnimations(bDom).length,
+			1,
 			"Strict-mode swap also triggers FLIP on the displaced item",
 		);
 		assert.strictEqual(b.getColumn(), 1, "b moved to a's source under Strict");
@@ -1589,11 +1591,11 @@ QUnit.test(
 		await performKeyboardSwap(a, ["ArrowRight"]);
 
 		const bDom = b.getDomRef() as HTMLElement;
-		assert.notOk(
-			bDom.classList.contains("ui5MiscUtilTablarCell--swapping"),
-			"No swap-animating class when animation mode is 'none'",
+		assert.strictEqual(
+			getSwapAnimations(bDom).length,
+			0,
+			"No swap animation when animation mode is 'none'",
 		);
-		assert.strictEqual(bDom.style.transform, "", "No transform applied either");
 	},
 );
 
@@ -1613,114 +1615,51 @@ QUnit.test("animation skipped when no displacement happens (move-only)", async (
 	await performKeyboardSwap(a, ["ArrowRight", "ArrowRight"]);
 
 	const aDom = a.getDomRef() as HTMLElement;
-	assert.notOk(
-		aDom.classList.contains("ui5MiscUtilTablarCell--swapping"),
-		"No swap-animating class on move-only",
-	);
+	assert.strictEqual(getSwapAnimations(aDom).length, 0, "No swap animation on move-only");
 	assert.strictEqual(a.getColumn(), 3, "Item moved to target column");
 });
 
 QUnit.test(
-	"transitionend cleans up class and inline transform; does not double-clean",
+	"back-to-back swaps each displaced item gets its own animation",
 	async (assert: Assert) => {
-		// Verifies the once:true + AbortController listener cleanup.
-		// After firing transitionend once: class removed, transform cleared.
-		// A second dispatch must be a no-op — sentinel survives if no stale
-		// listener is attached.
+		// Each swap displaces a different item; each gets its own WAAPI
+		// animation tagged with SWAP_ANIMATION_ID. Verifies animations are
+		// per-element (via dom.getAnimations()), not globally tracked.
+		// (Cancellation when the SAME item is displaced repeatedly is
+		// covered by the WAAPI cancel() call in _runPendingFlip; testing
+		// that case in QUnit is contrived because at swap 1 t=0 the FLIP
+		// inverse keeps the item visually at its old position, so a same-
+		// item swap 2 in the same microtask sees zero delta and correctly
+		// no-ops. Real users get frame time between drags.)
 		animTablar = createTablar({
-			columns: 4,
-			rows: 2,
+			columns: 5,
+			rows: 1,
 			dragDropEnabled: true,
 			dropSwapEnabled: true,
 			items: [
 				createItem({ key: "a", column: 1, row: 1 }),
 				createItem({ key: "b", column: 2, row: 1 }),
+				createItem({ key: "c", column: 3, row: 1 }),
 			],
 		});
 		animTablar.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
-		const [a, b] = animTablar.getItems();
+		const [a, b, c] = animTablar.getItems();
+		// Swap 1: a → col 2 displaces b → col 1.
+		await performKeyboardSwap(a, ["ArrowRight"]);
+		// Swap 2: a (now col 2) → col 3 displaces c → col 2 (b's old, now free).
 		await performKeyboardSwap(a, ["ArrowRight"]);
 
 		const bDom = b.getDomRef() as HTMLElement;
-		assert.ok(bDom.classList.contains("ui5MiscUtilTablarCell--swapping"), "Class set on swap");
-
-		// Simulate the browser firing transitionend after the animation completes.
-		bDom.dispatchEvent(new TransitionEvent("transitionend", { propertyName: "transform" }));
-		assert.notOk(
-			bDom.classList.contains("ui5MiscUtilTablarCell--swapping"),
-			"Class removed on transitionend",
-		);
-		assert.strictEqual(bDom.style.transform, "", "Inline transform cleared");
-
-		// Sentinel: re-add the class manually, dispatch transitionend again. If a
-		// stale listener were attached, the second fire would remove our sentinel.
-		bDom.classList.add("ui5MiscUtilTablarCell--swapping");
-		bDom.dispatchEvent(new TransitionEvent("transitionend", { propertyName: "transform" }));
-		assert.ok(
-			bDom.classList.contains("ui5MiscUtilTablarCell--swapping"),
-			"No stale listener - sentinel class survived",
-		);
-		bDom.classList.remove("ui5MiscUtilTablarCell--swapping");
+		const cDom = c.getDomRef() as HTMLElement;
+		const bAnims = getSwapAnimations(bDom);
+		const cAnims = getSwapAnimations(cDom);
+		assert.strictEqual(bAnims.length, 1, "b carries swap 1's animation, untouched by swap 2");
+		assert.strictEqual(cAnims.length, 1, "c gets its own animation from swap 2");
+		assert.notStrictEqual(bAnims[0], cAnims[0], "b's and c's animations are independent");
 	},
 );
-
-QUnit.test("back-to-back swaps abort prior FLIP listeners", async (assert: Assert) => {
-	// Triggers two swaps before the first transition would naturally complete.
-	// The AbortController in _runPendingFlip aborts swap 1's listener when
-	// swap 2's _runPendingFlip starts. Sentinel test as above: after firing
-	// transitionend once on the displaced item, the cleanup runs once. A
-	// repeat dispatch must be a no-op.
-	animTablar = createTablar({
-		columns: 5,
-		rows: 1,
-		dragDropEnabled: true,
-		dropSwapEnabled: true,
-		items: [
-			createItem({ key: "a", column: 1, row: 1 }),
-			createItem({ key: "b", column: 2, row: 1 }),
-			createItem({ key: "c", column: 3, row: 1 }),
-		],
-	});
-	animTablar.placeAt("qunit-fixture");
-	await nextUIUpdate();
-
-	const [a, b, c] = animTablar.getItems();
-	// Swap 1: a swaps with b -> b shifts to (1,1).
-	await performKeyboardSwap(a, ["ArrowRight"]);
-	// At this point a is at col 2, b is at col 1, both rendered, b mid-animation.
-	// Swap 2: a swaps with c -> c shifts toward source (col 1 occupied by b),
-	// nearest free is wherever NearestFit lands. Either way, c becomes the
-	// newly displaced item with its own pending FLIP.
-	await performKeyboardSwap(a, ["ArrowRight"]);
-
-	const bDom = b.getDomRef() as HTMLElement;
-	const cDom = c.getDomRef() as HTMLElement;
-
-	// Fire transitionend on both displaced items. After abort + once:true,
-	// each listener fires at most once and cleans only its own state.
-	bDom.dispatchEvent(new TransitionEvent("transitionend", { propertyName: "transform" }));
-	cDom.dispatchEvent(new TransitionEvent("transitionend", { propertyName: "transform" }));
-
-	// Re-add the swapping class as a sentinel and dispatch again. No leftover
-	// listeners may remove it.
-	bDom.classList.add("ui5MiscUtilTablarCell--swapping");
-	cDom.classList.add("ui5MiscUtilTablarCell--swapping");
-	bDom.dispatchEvent(new TransitionEvent("transitionend", { propertyName: "transform" }));
-	cDom.dispatchEvent(new TransitionEvent("transitionend", { propertyName: "transform" }));
-
-	assert.ok(
-		bDom.classList.contains("ui5MiscUtilTablarCell--swapping"),
-		"B sentinel class survived",
-	);
-	assert.ok(
-		cDom.classList.contains("ui5MiscUtilTablarCell--swapping"),
-		"C sentinel class survived",
-	);
-	bDom.classList.remove("ui5MiscUtilTablarCell--swapping");
-	cDom.classList.remove("ui5MiscUtilTablarCell--swapping");
-});
 
 QUnit.test("destroy mid-animation does not error or leak listeners", async (assert: Assert) => {
 	animTablar = createTablar({

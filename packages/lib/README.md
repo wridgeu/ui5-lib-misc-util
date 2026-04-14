@@ -475,22 +475,13 @@ The `rotateRequested` event (cancelable) fires before a **standalone** rotation 
 
 #### Swap displacement animation
 
-When a drop triggers a swap, the displaced item animates from its old position to its new home using a FLIP transition (`First-Last-Invert-Play`): the new position is committed instantly, the item is briefly inverted to look as if it were still at the old position, then transitioned to identity. Default is 200ms ease-out.
+When a drop triggers a swap, the displaced item animates from its old position to its new home using a FLIP technique (`First-Last-Invert-Play`): the new grid position is committed instantly, then a Web Animations API animation transitions the item from its previous visual position back to identity. Default is 200ms ease-out.
 
-The animation respects UI5's global animation mode (`ControlBehavior.getAnimationMode()`) and the user's `prefers-reduced-motion` OS preference. When either signals reduced motion, the swap commits without a transition. No per-Tablar property: global mode is the right knob, matching how `MessageToast` and other UI5 controls handle animation suppression.
+The animation respects UI5's global animation mode (`ControlBehavior.getAnimationMode()`) and the user's `prefers-reduced-motion` OS preference. When either signals reduced motion, the swap commits without an animation. No per-Tablar property: global mode is the right knob, matching how `MessageToast` and other UI5 controls handle animation suppression.
 
 Only the displaced item animates. The dragged item snaps to its target because the user placed it deliberately and animating it would feel laggy.
 
-**Customizing duration / easing.** During the animation the displaced item carries the `ui5MiscUtilTablarCell--swapping` class. The transition is declared on that class; override its `--ui5MiscUtilTablarCell-swap-transition` custom property in your app CSS to change duration / easing without inline-style specificity battles:
-
-```css
-/* webapp/css/app.css */
-.ui5MiscUtilTablar {
-	--ui5MiscUtilTablarCell-swap-transition: 350ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-```
-
-Per the standard library CSS contract (see [State styling](#state-styling)), declare the file in `manifest.json > sap.ui5.resources.css` so UI5 injects it after the library's own CSS.
+Back-to-back swaps cancel the prior animation cleanly via the Web Animations API — the next FLIP starts from the item's current visual position, so rapid drag activity flows continuously without jumps.
 
 #### Drag lifecycle events
 

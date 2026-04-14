@@ -25,13 +25,17 @@ import type Rotation from "./Rotation";
 import type { TablarDragResult } from "./types";
 
 /**
- * CSS class applied to a displaced item while its FLIP swap animation is in
- * flight. The class supplies the transition declaration; the actual transform
- * (the inverse translate) is set inline because it is computed dynamically.
- * Consumers customize duration / easing by overriding the
- * `--ui5MiscUtilTablarCell-swap-transition` custom property, not via JS.
+ * Identifier used to tag the swap-displacement animation so back-to-back
+ * swaps can find and cancel the prior in-flight animation on a given item
+ * via `dom.getAnimations()`.
  */
-const SWAP_ANIMATION_CLASS = "ui5MiscUtilTablarCell--swapping";
+const SWAP_ANIMATION_ID = "ui5-misc-util-tablar-swap";
+
+/** Duration of the displaced-item swap animation in milliseconds. */
+const SWAP_ANIMATION_DURATION_MS = 200;
+
+/** CSS easing for the displaced-item swap animation. */
+const SWAP_ANIMATION_EASING = "ease-out";
 
 /**
  * Max Manhattan distance a rotation operation may shift the rotating item
@@ -323,14 +327,6 @@ export default class Tablar extends Control {
 	 */
 	private _pendingFlip!: Map<TablarItem, DOMRect> | undefined;
 
-	/**
-	 * Aborts the transitionend listeners of in-flight FLIP animations on
-	 * each new swap (and on `exit()`), preventing stale closures from a
-	 * previous swap from clobbering an animation that started after them.
-	 * Recreated per `_runPendingFlip` invocation.
-	 */
-	private _flipAbortController!: AbortController | undefined;
-
 	init(): void {
 		this._dropIndicator = undefined;
 		this._indicatorGrid = undefined;
@@ -341,7 +337,6 @@ export default class Tablar extends Control {
 		this._domListenerController = undefined;
 		this._keyboardDragState = undefined;
 		this._pendingFlip = undefined;
-		this._flipAbortController = undefined;
 
 		// @ts-expect-error — DOM refs are set in onAfterRendering.
 		this._itemNavigation = new TablarFocusDelegate(null, []);
@@ -1106,48 +1101,41 @@ export default class Tablar extends Control {
 	}
 
 	/**
-	 * For each item with a captured fromRect, measure its post-render rect,
-	 * apply an inverse `transform` instantly, then transition it to identity.
-	 * Cancels any prior in-flight transition on the same item to avoid
-	 * compound transforms when swaps happen back-to-back.
+	 * For each captured displaced item, animate from its previous visual
+	 * position to its current resting position. Uses the Web Animations API
+	 * which handles cancellation, mid-animation re-capture, lifecycle, and
+	 * cleanup natively — no class state, no inline-style juggling, no
+	 * transitionend listener bookkeeping.
 	 */
 	private _runPendingFlip(): void {
 		const pending = this._pendingFlip;
 		if (!pending) return;
 		this._pendingFlip = undefined;
 
-		// Abort listeners from any previous in-flight FLIP. Stale closures
-		// from a prior swap would otherwise fire on this swap's transitionend
-		// and reset transition/transform mid-animation.
-		this._flipAbortController?.abort();
-		this._flipAbortController = new AbortController();
-		const { signal } = this._flipAbortController;
-
 		for (const [item, fromRect] of pending) {
 			const dom = item.getDomRef() as HTMLElement | null;
 			if (!dom) continue;
+
+			// Cancel any in-flight swap animation on this element so a new
+			// FLIP starts cleanly. cancel() reverts the underlying styles
+			// immediately, so getBoundingClientRect() below returns the
+			// resting (post-render) rect rather than an interpolated value.
+			for (const anim of dom.getAnimations()) {
+				if (anim.id === SWAP_ANIMATION_ID) anim.cancel();
+			}
+
 			const toRect = dom.getBoundingClientRect();
 			const dx = fromRect.left - toRect.left;
 			const dy = fromRect.top - toRect.top;
 			if (dx === 0 && dy === 0) continue;
 
-			// Cancel any previous transition (force off) and apply the inverse
-			// transform instantly while no transition is active.
-			dom.classList.toggle(SWAP_ANIMATION_CLASS, false);
-			dom.style.transform = `translate(${dx}px, ${dy}px)`;
-			// Force layout flush so the next style write begins a transition.
-			void dom.offsetHeight;
-			// Enable the transition (force on), then transition to identity.
-			dom.classList.toggle(SWAP_ANIMATION_CLASS, true);
-			dom.style.transform = "";
-
-			dom.addEventListener(
-				"transitionend",
-				() => {
-					dom.classList.toggle(SWAP_ANIMATION_CLASS, false);
-					dom.style.transform = "";
+			dom.animate(
+				[{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }],
+				{
+					duration: SWAP_ANIMATION_DURATION_MS,
+					easing: SWAP_ANIMATION_EASING,
+					id: SWAP_ANIMATION_ID,
 				},
-				{ once: true, signal },
 			);
 		}
 	}
@@ -1953,9 +1941,16 @@ export default class Tablar extends Control {
 	exit(): void {
 		this._domListenerController?.abort();
 		this._domListenerController = undefined;
-		this._flipAbortController?.abort();
-		this._flipAbortController = undefined;
 		this._pendingFlip = undefined;
+		// Cancel any in-flight swap animations on items so they don't fire
+		// on detached DOM during teardown.
+		for (const item of this.getItems()) {
+			const dom = item.getDomRef();
+			if (!dom) continue;
+			for (const anim of dom.getAnimations()) {
+				if (anim.id === SWAP_ANIMATION_ID) anim.cancel();
+			}
+		}
 		this._cancelKeyboardDrag();
 		this._removeDropIndicator();
 		this._resourceBundle = undefined;
