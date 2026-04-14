@@ -10,6 +10,7 @@ const thisLib = Lib.init({
 		"ui5.misc.util.gridvis.binvis.StartCorner",
 		"ui5.misc.util.gridvis.binvis.FillOrder",
 		"ui5.misc.util.gridvis.tablar.Rotation",
+		"ui5.misc.util.gridvis.tablar.PlacementMode",
 	],
 	interfaces: [],
 	controls: ["ui5.misc.util.gridvis.tablar.Tablar", "ui5.misc.util.gridvis.binvis.BinVis"],
@@ -45,5 +46,12 @@ DataType.createType(
 	},
 	DataType.getType("int"),
 );
+
+const PlacementMode = {
+	Strict: "Strict",
+	NearestFit: "NearestFit",
+};
+thisLib.PlacementMode = PlacementMode;
+DataType.registerEnum("ui5.misc.util.gridvis.tablar.PlacementMode", PlacementMode);
 
 export default thisLib;

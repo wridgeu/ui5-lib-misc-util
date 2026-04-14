@@ -75,6 +75,15 @@
 						<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 							<CheckBox text="Dest." selected="{playground>/showSwapDestination}" />
 						</VBox>
+						<VBox class="sapUiTinyMarginEnd">
+							<Label text="Placement" labelFor="placementModeSelect" />
+							<SegmentedButton id="placementModeSelect" selectedKey="{playground>/placementMode}" width="10rem">
+								<items>
+									<SegmentedButtonItem key="Strict" text="Strict" />
+									<SegmentedButtonItem key="NearestFit" text="Nearest fit" />
+								</items>
+							</SegmentedButton>
+						</VBox>
 						<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 							<CheckBox text="No-drop" selected="{playground>/noDropZonesEnabled}" select=".onNoDropZonesChange" />
 							<Button id="noDropInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onNoDropInfoPress" />
@@ -100,6 +109,7 @@
 					dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"
 					showGrid="{playground>/showGrid}"
 					showSwapDestination="{playground>/showSwapDestination}"
+					placementMode="{playground>/placementMode}"
 					press=".onCellPress"
 					dropRequested=".onDropRequested"
 					drop=".onCellDrop"
@@ -123,6 +133,7 @@
 					dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"
 					showGrid="{playground>/showGrid}"
 					showSwapDestination="{playground>/showSwapDestination}"
+					placementMode="{playground>/placementMode}"
 					press=".onCellPress"
 					dropRequested=".onDropRequested"
 					drop=".onCellDrop"

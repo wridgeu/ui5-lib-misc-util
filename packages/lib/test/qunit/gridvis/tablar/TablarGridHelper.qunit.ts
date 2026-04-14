@@ -1494,3 +1494,118 @@ QUnit.test("items with duplicate keys are distinguished by id", (assert: Assert)
 	item1.destroy();
 	item2.destroy();
 });
+
+// ============================================================
+// Module: TablarGridHelper - findNearestFreePosition
+// ============================================================
+let nearestFitCleanup: TablarItem[] = [];
+
+QUnit.module("TablarGridHelper - findNearestFreePosition", {
+	afterEach: () => {
+		nearestFitCleanup.forEach((i) => i.destroy());
+		nearestFitCleanup = [];
+	},
+});
+
+QUnit.test("returns source position when it is free", (assert: Assert) => {
+	const moving = createItem({ column: 2, row: 2, columnSpan: 1, rowSpan: 1 });
+	nearestFitCleanup.push(moving);
+	const result = TablarGridHelper.findNearestFreePosition(
+		1,
+		1,
+		2,
+		2,
+		4,
+		3,
+		[moving],
+		[moving.getId()],
+	);
+	assert.deepEqual(result, { column: 2, row: 2 }, "Source is free -> returned as-is");
+});
+
+QUnit.test("returns nearest-by-Manhattan when source is blocked", (assert: Assert) => {
+	const moving = createItem({ column: 2, row: 2 });
+	const blocker = createItem({ column: 2, row: 2, columnSpan: 1, rowSpan: 1 });
+	nearestFitCleanup.push(moving, blocker);
+	const result = TablarGridHelper.findNearestFreePosition(
+		1,
+		1,
+		2,
+		2,
+		4,
+		3,
+		[blocker],
+		[moving.getId()],
+	);
+	assert.ok(result, "Found a position");
+	const dist = Math.abs(result!.column - 2) + Math.abs(result!.row - 2);
+	assert.strictEqual(dist, 1, "Distance 1 from source");
+});
+
+QUnit.test("respects multiple excludeIds", (assert: Assert) => {
+	const a = createItem({ column: 1, row: 1 });
+	const b = createItem({ column: 2, row: 1 });
+	nearestFitCleanup.push(a, b);
+	const result = TablarGridHelper.findNearestFreePosition(
+		1,
+		1,
+		1,
+		1,
+		4,
+		3,
+		[a, b],
+		[a.getId(), b.getId()],
+	);
+	assert.deepEqual(result, { column: 1, row: 1 }, "All excludes respected");
+});
+
+QUnit.test("respects extraBlockers (dragged at target)", (assert: Assert) => {
+	const moving = createItem({ column: 1, row: 1 });
+	nearestFitCleanup.push(moving);
+	const extra = { column: 1, row: 1, columnSpan: 1, rowSpan: 1 };
+	const result = TablarGridHelper.findNearestFreePosition(
+		1,
+		1,
+		1,
+		1,
+		4,
+		3,
+		[moving],
+		[moving.getId()],
+		[extra],
+	);
+	assert.ok(result, "Found a position");
+	assert.notDeepEqual(result, { column: 1, row: 1 }, "Extra blocker rejected source");
+	const dist = Math.abs(result!.column - 1) + Math.abs(result!.row - 1);
+	assert.strictEqual(dist, 1, "Shifted by distance 1");
+});
+
+QUnit.test("returns null when no free position exists", (assert: Assert) => {
+	const moving = createItem({ column: 1, row: 1 });
+	const fill1 = createItem({ column: 2, row: 1 });
+	const fill2 = createItem({ column: 1, row: 2 });
+	const fill3 = createItem({ column: 2, row: 2 });
+	nearestFitCleanup.push(moving, fill1, fill2, fill3);
+	const result = TablarGridHelper.findNearestFreePosition(
+		1,
+		1,
+		1,
+		1,
+		2,
+		2,
+		[moving, fill1, fill2, fill3],
+		[moving.getId()],
+		[{ column: 1, row: 1, columnSpan: 1, rowSpan: 1 }],
+	);
+	assert.strictEqual(result, null, "No free position -> null");
+});
+
+QUnit.test("boundary: full-grid span has exactly one position", (assert: Assert) => {
+	const result = TablarGridHelper.findNearestFreePosition(3, 2, 1, 1, 3, 2, [], []);
+	assert.deepEqual(result, { column: 1, row: 1 }, "Only (1,1) valid for full-grid span");
+});
+
+QUnit.test("returns null when item span exceeds grid", (assert: Assert) => {
+	const result = TablarGridHelper.findNearestFreePosition(5, 1, 1, 1, 3, 2, [], []);
+	assert.strictEqual(result, null, "Span > grid -> null");
+});

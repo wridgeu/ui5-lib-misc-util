@@ -947,3 +947,256 @@ QUnit.test(
 		assert.strictEqual(dragTablar.getColumns(), 6, "Property still updated");
 	},
 );
+
+// ============================================================
+// Module: Tablar - placementMode
+// ============================================================
+interface TablarRotationInternals {
+	_focusedItemIndex: number;
+	_rotateItemInPlace(event: KeyboardEvent): void;
+	_findSwapPosition(
+		draggedId: string,
+		draggedColSpan: number,
+		draggedRowSpan: number,
+		targetCol: number,
+		targetRow: number,
+		occItem: TablarItem,
+		sourceCol: number,
+		sourceRow: number,
+		items: TablarItem[],
+	): { column: number; row: number } | null;
+}
+const rotInternals = (t: InstanceType<typeof Tablar>): TablarRotationInternals =>
+	t as unknown as TablarRotationInternals;
+
+const fakeKeyEvent = () => ({ preventDefault: () => {} }) as unknown as KeyboardEvent;
+
+let pmTablar: InstanceType<typeof Tablar> | undefined;
+QUnit.module("Tablar - placementMode", {
+	afterEach: () => {
+		if (pmTablar && !pmTablar.isDestroyed()) pmTablar.destroy();
+		pmTablar = undefined;
+	},
+});
+
+QUnit.test("default placementMode is NearestFit", (assert: Assert) => {
+	pmTablar = createTablar();
+	assert.strictEqual(pmTablar.getPlacementMode(), "NearestFit", "Default is NearestFit");
+});
+
+QUnit.test("placementMode setter stores value", (assert: Assert) => {
+	pmTablar = createTablar();
+	pmTablar.setPlacementMode("Strict");
+	assert.strictEqual(pmTablar.getPlacementMode(), "Strict", "Set to Strict");
+});
+
+QUnit.test("Strict: rotation blocked when rotated footprint doesn't fit", (assert: Assert) => {
+	// 2x1 item at (1,2) in a 2x2 grid. Rotating to 1x2 spans col 1 rows 2-3 -> out of bounds.
+	pmTablar = createTablar({
+		columns: 2,
+		rows: 2,
+		placementMode: "Strict",
+		items: [createItem({ key: "a", column: 1, row: 2, columnSpan: 2, rowSpan: 1 })],
+	});
+	const item = pmTablar.getItems()[0];
+	rotInternals(pmTablar)._focusedItemIndex = 0;
+
+	rotInternals(pmTablar)._rotateItemInPlace(fakeKeyEvent());
+
+	assert.strictEqual(item.getRotation(), 0, "Rotation blocked in Strict when out of bounds");
+	assert.strictEqual(item.getColumn(), 1, "Column unchanged");
+	assert.strictEqual(item.getRow(), 2, "Row unchanged");
+});
+
+QUnit.test(
+	"NearestFit: rotation repositions item when footprint doesn't fit at current",
+	(assert: Assert) => {
+		// 1x2 item at (1,2) in 2x2 grid. Rotating to 2x1 needs (1,1) or (1,2).
+		// (1,2) is out of bounds for 2x1 (col 2 row 2 is fine, but actual span starts at col 1);
+		// wait: 2x1 means columnSpan=2, rowSpan=1, so at (1,2) spans cols 1-2 row 2 -> fits!
+		// Adjust: 1x2 item means columnSpan=1, rowSpan=2. Rotating swaps to columnSpan=2, rowSpan=1.
+		// At current (1,2): cols 1-2 row 2 -> fits trivially. Need blocker at (1,2)-(2,2).
+		// Use: 1x2 at (1,1), plus blocker at (1,2)-(2,2) with 2x1 -> rotate blocker.
+		// Simpler: 2x1 item at (1,1), rotating to 1x2 at (1,1) would span rows 1-2. Blocker at (2,2).
+		// Simplest: 1x2 at (1,2)—rotating to 2x1 needs cols 1-2 at row 2, which is fine; so no collision.
+		// Use a filled grid: 1x2 at (2,1), filler 1x1 at (1,1). Rotating to 2x1 at (2,1) needs cols 2-3 row 1—but only 2 cols.
+		// Set columns=3, rows=2. item 1x2 at (2,1) spans rows 1-2 col 2. Rotate to 2x1 spans cols 2-3 row 1 -> fits.
+		// To force shift: item 1x2 at (3,1) rows 1-2 col 3. Rotate to 2x1 at (3,1) spans cols 3-4 row 1 -> OOB.
+		// NearestFit should shift to (2,1) distance 1. Cap 2 allows.
+		pmTablar = createTablar({
+			columns: 3,
+			rows: 2,
+			placementMode: "NearestFit",
+			items: [createItem({ key: "a", column: 3, row: 1, columnSpan: 1, rowSpan: 2 })],
+		});
+		const item = pmTablar.getItems()[0];
+		rotInternals(pmTablar)._focusedItemIndex = 0;
+
+		rotInternals(pmTablar)._rotateItemInPlace(fakeKeyEvent());
+
+		assert.strictEqual(item.getRotation(), 90, "Rotation applied");
+		assert.ok(
+			item.getColumn() !== 3 || item.getRow() !== 1,
+			"Item repositioned (not at original)",
+		);
+		const dist = Math.abs(item.getColumn() - 3) + Math.abs(item.getRow() - 1);
+		assert.ok(dist <= 2, "Shift within cap 2");
+	},
+);
+
+QUnit.test("NearestFit: rotation blocked when no free slot within distance 2", (assert: Assert) => {
+	// 1x3 item at (3,1) in 3x3 grid. Rotating to 3x1 needs cols 1-3 at some row.
+	// All other cells filled so no shift possible.
+	pmTablar = createTablar({
+		columns: 3,
+		rows: 3,
+		placementMode: "NearestFit",
+		items: [
+			createItem({ key: "a", column: 3, row: 1, columnSpan: 1, rowSpan: 3 }),
+			createItem({ key: "f1", column: 1, row: 1, columnSpan: 2, rowSpan: 1 }),
+			createItem({ key: "f2", column: 1, row: 2, columnSpan: 2, rowSpan: 1 }),
+			createItem({ key: "f3", column: 1, row: 3, columnSpan: 2, rowSpan: 1 }),
+		],
+	});
+	const item = pmTablar.getItems()[0];
+	rotInternals(pmTablar)._focusedItemIndex = 0;
+
+	rotInternals(pmTablar)._rotateItemInPlace(fakeKeyEvent());
+
+	assert.strictEqual(item.getRotation(), 0, "Rotation blocked - no free slot");
+	assert.strictEqual(item.getColumn(), 3, "Column unchanged");
+	assert.strictEqual(item.getRow(), 1, "Row unchanged");
+});
+
+QUnit.test("rotateRequested event: newColumn/newRow present always", (assert: Assert) => {
+	pmTablar = createTablar({
+		columns: 2,
+		rows: 2,
+		placementMode: "Strict",
+		items: [createItem({ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 })],
+	});
+	rotInternals(pmTablar)._focusedItemIndex = 0;
+
+	let payload:
+		| { item: TablarItem; newColumn: number; newRow: number; newRotation: number }
+		| undefined;
+	pmTablar.attachRotateRequested((e) => {
+		payload = e.getParameters() as typeof payload;
+	});
+
+	rotInternals(pmTablar)._rotateItemInPlace(fakeKeyEvent());
+
+	assert.ok(payload, "Event fired");
+	assert.strictEqual(payload!.newColumn, 1, "newColumn = current (no shift)");
+	assert.strictEqual(payload!.newRow, 1, "newRow = current (no shift)");
+});
+
+QUnit.test(
+	"rotateRequested event: newColumn/newRow reflect shift in NearestFit",
+	(assert: Assert) => {
+		pmTablar = createTablar({
+			columns: 3,
+			rows: 2,
+			placementMode: "NearestFit",
+			items: [createItem({ key: "a", column: 3, row: 1, columnSpan: 1, rowSpan: 2 })],
+		});
+		rotInternals(pmTablar)._focusedItemIndex = 0;
+
+		let payload: { newColumn: number; newRow: number } | undefined;
+		pmTablar.attachRotateRequested((e) => {
+			payload = e.getParameters() as typeof payload;
+		});
+
+		rotInternals(pmTablar)._rotateItemInPlace(fakeKeyEvent());
+
+		assert.ok(payload, "Event fired");
+		assert.ok(
+			payload!.newColumn !== 3 || payload!.newRow !== 1,
+			"Shifted position reported in event",
+		);
+	},
+);
+
+QUnit.test("Strict swap: returns source when displaced fits there", (assert: Assert) => {
+	// Dragged a at (1,1), displaced b at (2,1). Drop target (2,1).
+	// Strict: displaced must fit at source (1,1), which is empty after dragged moves. Fits.
+	pmTablar = createTablar({
+		columns: 4,
+		rows: 2,
+		placementMode: "Strict",
+		items: [
+			createItem({ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 }),
+			createItem({ key: "b", column: 2, row: 1, columnSpan: 1, rowSpan: 1 }),
+		],
+	});
+	const items = pmTablar.getItems();
+	const result = rotInternals(pmTablar)._findSwapPosition(
+		items[0].getId(),
+		1,
+		1,
+		2,
+		1,
+		items[1],
+		1,
+		1,
+		items,
+	);
+	assert.deepEqual(result, { column: 1, row: 1 }, "Strict returns source position");
+});
+
+QUnit.test("Strict swap: returns null when source occupied", (assert: Assert) => {
+	// Dragged a at (1,1) 1x1. Displaced b at (2,1) 2x1 (spans cols 2-3). Drop target (2,1).
+	// Source of dragged is (1,1); displaced b is 2x1 and at (1,1) would span cols 1-2
+	// but dragged-at-target occupies col 2. Strict blocks.
+	pmTablar = createTablar({
+		columns: 4,
+		rows: 2,
+		placementMode: "Strict",
+		items: [
+			createItem({ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 }),
+			createItem({ key: "b", column: 2, row: 1, columnSpan: 2, rowSpan: 1 }),
+		],
+	});
+	const items = pmTablar.getItems();
+	const result = rotInternals(pmTablar)._findSwapPosition(
+		items[0].getId(),
+		1,
+		1,
+		2,
+		1,
+		items[1],
+		1,
+		1,
+		items,
+	);
+	assert.strictEqual(result, null, "Strict returns null when source conflicts with dragged");
+});
+
+QUnit.test(
+	"NearestFit swap (regression): finds alternative when source blocked",
+	(assert: Assert) => {
+		// Use same layout as above. NearestFit should find an alternative position for the displaced.
+		pmTablar = createTablar({
+			columns: 4,
+			rows: 2,
+			placementMode: "NearestFit",
+			items: [
+				createItem({ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 }),
+				createItem({ key: "b", column: 2, row: 1, columnSpan: 2, rowSpan: 1 }),
+			],
+		});
+		const items = pmTablar.getItems();
+		const result = rotInternals(pmTablar)._findSwapPosition(
+			items[0].getId(),
+			1,
+			1,
+			2,
+			1,
+			items[1],
+			1,
+			1,
+			items,
+		);
+		assert.ok(result, "NearestFit found a position");
+	},
+);

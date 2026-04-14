@@ -182,6 +182,95 @@ export function checkCollision(
 }
 
 /**
+ * A rectangular region on the grid. Used as an additional synthetic blocker
+ * in `findNearestFreePosition` (e.g. swap's "dragged item at its new target"
+ * position, which isn't represented in the actual item list yet).
+ */
+export interface GridRect {
+	column: number;
+	row: number;
+	columnSpan: number;
+	rowSpan: number;
+}
+
+/**
+ * Search for the nearest position (by Manhattan distance from a source) where
+ * an item of the given span fits without colliding with any existing item,
+ * any additional synthetic blocker, or exceeding the grid bounds.
+ *
+ * @param columnSpan - Width of the item to place
+ * @param rowSpan - Height of the item to place
+ * @param sourceCol - 1-based column to measure distance from (item's current or origin column)
+ * @param sourceRow - 1-based row to measure distance from
+ * @param maxColumns - Total columns in the grid
+ * @param maxRows - Total rows in the grid
+ * @param existingItems - Currently placed items to check against
+ * @param excludeIds - Ids to ignore (e.g. the moving item itself, or an item being swapped aside)
+ * @param extraBlockers - Additional rects that must not be overlapped (e.g. a dragged item projected onto its new target)
+ * @returns The nearest free position, or null if none exists
+ */
+export function findNearestFreePosition(
+	columnSpan: number,
+	rowSpan: number,
+	sourceCol: number,
+	sourceRow: number,
+	maxColumns: number,
+	maxRows: number,
+	existingItems: TablarItem[],
+	excludeIds: string[],
+	extraBlockers: GridRect[] = [],
+): { column: number; row: number } | null {
+	const maxCol = maxColumns - columnSpan + 1;
+	const maxRow = maxRows - rowSpan + 1;
+	if (maxCol < 1 || maxRow < 1) return null;
+
+	const candidates: Array<{ column: number; row: number; dist: number }> = [];
+	for (let r = 1; r <= maxRow; r++) {
+		for (let c = 1; c <= maxCol; c++) {
+			candidates.push({
+				column: c,
+				row: r,
+				dist: Math.abs(c - sourceCol) + Math.abs(r - sourceRow),
+			});
+		}
+	}
+	candidates.sort((a, b) => a.dist - b.dist);
+
+	const excludeSet = new Set(excludeIds);
+	for (const pos of candidates) {
+		let fits = true;
+		for (const item of existingItems) {
+			if (excludeSet.has(item.getId())) continue;
+			const spans = item.getEffectiveSpans();
+			const noOverlap =
+				item.getColumn() >= pos.column + columnSpan ||
+				pos.column >= item.getColumn() + spans.columnSpan ||
+				item.getRow() >= pos.row + rowSpan ||
+				pos.row >= item.getRow() + spans.rowSpan;
+			if (!noOverlap) {
+				fits = false;
+				break;
+			}
+		}
+		if (fits) {
+			for (const rect of extraBlockers) {
+				const noOverlap =
+					rect.column >= pos.column + columnSpan ||
+					pos.column >= rect.column + rect.columnSpan ||
+					rect.row >= pos.row + rowSpan ||
+					pos.row >= rect.row + rect.rowSpan;
+				if (!noOverlap) {
+					fits = false;
+					break;
+				}
+			}
+		}
+		if (fits) return { column: pos.column, row: pos.row };
+	}
+	return null;
+}
+
+/**
  * Find the item occupying a physical grid cell, accounting for spans and rotation.
  */
 export function findItemAtPhysicalCell(

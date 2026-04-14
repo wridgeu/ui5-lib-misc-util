@@ -15,12 +15,21 @@ import {
 	calculatePosition,
 	checkCollision,
 	calculateDragOffset,
+	findNearestFreePosition,
 	rotateCoordinates,
 	findItemAtPhysicalCell,
 	mapPhysicalToLogical,
 } from "./TablarGridHelper";
 import type Rotation from "./Rotation";
 import type { TablarDragResult } from "./types";
+
+/**
+ * Max Manhattan distance a rotation operation is allowed to shift the rotating
+ * item when `placementMode` is `NearestFit`. Rotation changes orientation and
+ * position at once, so an unbounded jump is surprising; this cap keeps the
+ * movement tight. Swap has no cap because the user explicitly chose the target.
+ */
+const ROTATION_NEAREST_FIT_MAX_DISTANCE = 2;
 
 /**
  * `ItemNavigation` subclass that keeps the inherited `onfocusin` roving
@@ -90,6 +99,19 @@ export default class Tablar extends Control {
 			dragDropEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
 			/** Whether dropping on occupied cells triggers a position swap */
 			dropSwapEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
+			/**
+			 * How the grid resolves spatial conflicts during swap and rotation:
+			 * - `Strict`: operations only succeed if the item fits at its exact target position.
+			 * - `NearestFit` (default): if the target is blocked, searches for the nearest
+			 *   valid position by Manhattan distance. Swap moves the displaced item there;
+			 *   rotation repositions the rotating item itself (other items stay put),
+			 *   capped to a small radius to prevent surprising jumps.
+			 */
+			placementMode: {
+				type: "ui5.misc.util.gridvis.tablar.PlacementMode",
+				group: "Behavior",
+				defaultValue: "NearestFit",
+			},
 			/**
 			 * Whether to show a preview indicator at the position where the
 			 * displaced item will land during a swap. Only effective when
@@ -201,6 +223,18 @@ export default class Tablar extends Control {
 					oldRotation: { type: "ui5.misc.util.gridvis.tablar.Rotation" },
 					/** Requested new rotation */
 					newRotation: { type: "ui5.misc.util.gridvis.tablar.Rotation" },
+					/**
+					 * Target 1-based column after rotation. Equals the item's current
+					 * column unless `placementMode` is `NearestFit` and the rotated
+					 * footprint required a repositioning.
+					 */
+					newColumn: { type: "int" },
+					/**
+					 * Target 1-based row after rotation. Equals the item's current
+					 * row unless `placementMode` is `NearestFit` and the rotated
+					 * footprint required a repositioning.
+					 */
+					newRow: { type: "int" },
 					/** The native browser event */
 					browserEvent: { type: "object" },
 				},
@@ -1081,9 +1115,11 @@ export default class Tablar extends Control {
 	}
 
 	/**
-	 * Finds the nearest valid position for the occupied item after a swap.
-	 * Builds all candidate positions sorted by distance from the dragged
-	 * item's source, then returns the first collision-free one.
+	 * Finds a valid position for the occupied item after a swap.
+	 *
+	 * In `Strict` mode the only valid target is the dragged item's source
+	 * position. In `NearestFit` mode the nearest collision-free position by
+	 * Manhattan distance from the source is returned.
 	 */
 	private _findSwapPosition(
 		draggedId: string,
@@ -1109,75 +1145,33 @@ export default class Tablar extends Control {
 			return null;
 		}
 
-		// Build a plain rectangle list for hypothetical collision testing:
-		// all items except the dragged and occupied, plus the dragged at its target.
-		const occId = occItem.getId();
-		const rects: Array<{ column: number; row: number; columnSpan: number; rowSpan: number }> =
-			[];
-		for (const it of items) {
-			const id = it.getId();
-			if (id === draggedId || id === occId) continue;
-			const spans = it.getEffectiveSpans();
-			rects.push({
-				column: it.getColumn(),
-				row: it.getRow(),
-				columnSpan: spans.columnSpan,
-				rowSpan: spans.rowSpan,
-			});
-		}
-		rects.push({
+		const occSpans = occItem.getEffectiveSpans();
+		const draggedAtTarget = {
 			column: targetCol,
 			row: targetRow,
 			columnSpan: draggedColSpan,
 			rowSpan: draggedRowSpan,
-		});
+		};
 
-		const occSpans = occItem.getEffectiveSpans();
+		const result = findNearestFreePosition(
+			occSpans.columnSpan,
+			occSpans.rowSpan,
+			sourceCol,
+			sourceRow,
+			cols,
+			rows,
+			items,
+			[draggedId, occItem.getId()],
+			[draggedAtTarget],
+		);
 
-		// Build all valid positions for the occupied item's span, sorted
-		// by Manhattan distance from the dragged item's source position.
-		const maxCol = cols - occSpans.columnSpan + 1;
-		const maxRow = rows - occSpans.rowSpan + 1;
-		const candidates: Array<{ column: number; row: number; dist: number }> = [];
-		for (let r = 1; r <= maxRow; r++) {
-			for (let c = 1; c <= maxCol; c++) {
-				candidates.push({
-					column: c,
-					row: r,
-					dist: Math.abs(c - sourceCol) + Math.abs(r - sourceRow),
-				});
-			}
+		// Strict: only accept the source position; reject any shifted result.
+		if (this.getPlacementMode() === "Strict") {
+			return result && result.column === sourceCol && result.row === sourceRow
+				? result
+				: null;
 		}
-		candidates.sort((a, b) => a.dist - b.dist);
-
-		for (const pos of candidates) {
-			// Inline boundary + overlap check against the rect list
-			if (
-				pos.column < 1 ||
-				pos.row < 1 ||
-				pos.column + occSpans.columnSpan - 1 > cols ||
-				pos.row + occSpans.rowSpan - 1 > rows
-			) {
-				continue;
-			}
-			let fits = true;
-			for (const rect of rects) {
-				const noOverlap =
-					rect.column >= pos.column + occSpans.columnSpan ||
-					pos.column >= rect.column + rect.columnSpan ||
-					rect.row >= pos.row + occSpans.rowSpan ||
-					pos.row >= rect.row + rect.rowSpan;
-				if (!noOverlap) {
-					fits = false;
-					break;
-				}
-			}
-			if (fits) {
-				return { column: pos.column, row: pos.row };
-			}
-		}
-
-		return null;
+		return result;
 	}
 
 	/**
@@ -1535,6 +1529,32 @@ export default class Tablar extends Control {
 			indicatorState = "blocked";
 		}
 
+		// NearestFit fallback: if the rotated footprint neither fits nor has
+		// a viable swap, try shifting the indicator to the nearest position
+		// within the rotation cap where the new shape fits.
+		if (indicatorState === "blocked" && this.getPlacementMode() === "NearestFit") {
+			const shifted = findNearestFreePosition(
+				newSpans.columnSpan,
+				newSpans.rowSpan,
+				state.indicatorCol,
+				state.indicatorRow,
+				this.getColumns(),
+				this.getRows(),
+				items,
+				[state.draggedItem.getId()],
+			);
+			if (
+				shifted &&
+				Math.abs(shifted.column - state.indicatorCol) +
+					Math.abs(shifted.row - state.indicatorRow) <=
+					ROTATION_NEAREST_FIT_MAX_DISTANCE
+			) {
+				state.indicatorCol = shifted.column;
+				state.indicatorRow = shifted.row;
+				indicatorState = "valid";
+			}
+		}
+
 		indicatorState = this._applyDropFilter(
 			state.indicatorCol,
 			state.indicatorRow,
@@ -1594,13 +1614,13 @@ export default class Tablar extends Control {
 		const oldRotation = item.getRotation();
 		const newRotation = ((oldRotation + 90) % 360) as Rotation;
 
-		// Calculate what the spans would be at the new rotation
 		const newSpans = this._getSpansForRotation(item, newRotation);
+		const currentCol = item.getColumn();
+		const currentRow = item.getRow();
 
-		// Check if the rotated footprint fits at the current position
 		const collision = checkCollision(
-			item.getColumn(),
-			item.getRow(),
+			currentCol,
+			currentRow,
 			newSpans.columnSpan,
 			newSpans.rowSpan,
 			this.getColumns(),
@@ -1609,23 +1629,50 @@ export default class Tablar extends Control {
 			item.getId(),
 		);
 
+		let newCol = currentCol;
+		let newRow = currentRow;
+
 		if (!collision.fits) {
-			this._announce("TABLAR_A11Y_ROTATE_BLOCKED");
-			return;
+			if (this.getPlacementMode() !== "NearestFit") {
+				this._announce("TABLAR_A11Y_ROTATE_BLOCKED");
+				return;
+			}
+			const shifted = findNearestFreePosition(
+				newSpans.columnSpan,
+				newSpans.rowSpan,
+				currentCol,
+				currentRow,
+				this.getColumns(),
+				this.getRows(),
+				items,
+				[item.getId()],
+			);
+			if (
+				!shifted ||
+				Math.abs(shifted.column - currentCol) + Math.abs(shifted.row - currentRow) >
+					ROTATION_NEAREST_FIT_MAX_DISTANCE
+			) {
+				this._announce("TABLAR_A11Y_ROTATE_BLOCKED");
+				return;
+			}
+			newCol = shifted.column;
+			newRow = shifted.row;
 		}
 
-		// Fire cancelable event
 		const allowed = this.fireRotateRequested({
 			item,
 			oldRotation,
 			newRotation,
+			newColumn: newCol,
+			newRow: newRow,
 			browserEvent: event,
 		});
 
 		if (!allowed) return;
 
-		// Apply rotation
 		item.setProperty("rotation", newRotation);
+		if (newCol !== currentCol) item.setProperty("column", newCol);
+		if (newRow !== currentRow) item.setProperty("row", newRow);
 
 		this._announce("TABLAR_A11Y_ROTATED", item.getTitle() || item.getKey(), newRotation);
 	}
