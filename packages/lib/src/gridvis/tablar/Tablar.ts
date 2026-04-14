@@ -105,6 +105,18 @@ class TablarFocusDelegate extends ItemNavigation {
  * Prominently used in EWM scenarios for visualizing handling units on storage
  * trays and shelves.
  *
+ * ## Drag stability contract
+ *
+ * Grid configuration must be stable during an active drag. Changing
+ * `columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, or `rotation`
+ * between `dragStart` and `dragEnd` is undefined behavior: cached track
+ * sizes in the drag session no longer match the new layout. `columns`,
+ * `rows`, and `rotation` are the main grid-geometry knobs consumers
+ * rebind at runtime, so their setters cancel an active keyboard drag
+ * and clear any pending FLIP capture (PR #25 fixed a reproducible
+ * regression here). `cellWidth`, `cellHeight`, and `gap` are not
+ * guarded; consumers should end the drag first.
+ *
  * @namespace ui5.misc.util.gridvis.tablar
  * @since 0.1.0
  *
@@ -827,14 +839,21 @@ export default class Tablar extends Control {
 		const domRef = this.getDomRef();
 		if (!domRef) return;
 
-		// Create, style, and attach the mirror grid overlay once per drag.
-		// `position: absolute` takes the overlay out of flow, so it cannot
-		// skew the parent's grid auto-sizing and does not need to be
-		// detached before reading the parent's computed style. Reading at
-		// first-attach time (rather than at drag start) ensures any
-		// drag-scoped CSS class that changes scrollbar width / overflow
-		// has already taken effect, so the mirror grid's tracks match
-		// what the parent is actually laying out.
+		// Create the overlay once per drag. `position: absolute` keeps it
+		// out of flow, so the parent's grid auto-sizing is unaffected and
+		// detach-before-read isn't needed. Reading the parent's computed
+		// style at first attach (not at drag start) lets any drag-scoped
+		// CSS class that changes scrollbar width or overflow take effect
+		// first, so the mirror grid's tracks match what the parent is
+		// actually laying out.
+		//
+		// On a Tablar re-render mid-drag the overlay is inserted outside
+		// the renderer's description. UI5's Patcher (apiVersion 4, see
+		// `sap/ui/core/Patcher.js` `close()`) walks from `lastChild` back
+		// to the last described child and removes everything in between,
+		// so the overlay DOM is cleaned up by UI5. `onAfterRendering`
+		// clears the matching TS refs, and the next call rebuilds.
+		// Verified at runtime.
 		if (!this._indicatorGrid) {
 			this._indicatorGrid = document.createElement("div");
 			this._indicatorGrid.classList.add("ui5MiscUtilTablarIndicatorGrid");

@@ -485,6 +485,12 @@ Only the displaced item animates. The dragged item snaps to its target because t
 
 Back-to-back swaps cancel the prior animation cleanly via the Web Animations API; the next FLIP starts from the item's current visual position, so rapid drag activity flows continuously without jumps.
 
+#### Drag stability contract
+
+Grid configuration must be stable during an active drag. Changing `columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, or `rotation` between `dragStart` and `dragEnd` is undefined behavior: cached track sizes in the drag session no longer match the new layout, and the drop indicator visibly misaligns. This matches HTML5 native DnD, React DnD, and SortableJS conventions.
+
+`columns`, `rows`, and `rotation` are guarded anyway: their setters cancel an active keyboard drag and clear any pending FLIP capture. These three are the primary grid-geometry properties consumers are likely to rebind at runtime (column/row count driving layout, rotation driving orientation), and PR #25 fixed a reproducible regression where a dimension change during a keyboard drag left a stale indicator on the grid. `cellWidth`, `cellHeight`, and `gap` are not guarded; end the drag (Esc for keyboard, release for mouse) before changing them.
+
 #### Drag lifecycle events
 
 `Tablar` exposes two cancelable/observational events for the drag lifecycle, so consumers can react when a drag begins and ends without having to listen only at drop time.
