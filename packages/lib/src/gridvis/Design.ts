@@ -2,7 +2,7 @@
  * Visual-design variants for the Tablar/BasicTablar container surface.
  *
  * The coloured variants (`Grey`, `Blue`, `Red`) are deliberately
- * brand-coded industrial hues — chosen to evoke warehouse fixtures —
+ * brand-coded industrial hues, chosen to evoke warehouse fixtures,
  * and do NOT track the active UI5 theme. The `White` variant is
  * fully theme-responsive (uses `var(--sapGroup_ContentBackground)` /
  * `var(--sapGroup_ContentBorderColor)`). `None` leaves the container
@@ -10,7 +10,7 @@
  *
  * Consumers can always override any variant's background / border via
  * the `--ui5MiscUtilTablar-background` / `-borderColor` custom
- * properties (or their BasicTablar equivalents) — the custom props
+ * properties (or their BasicTablar equivalents). The custom props
  * win over every built-in variant.
  *
  * @namespace ui5.misc.util.gridvis

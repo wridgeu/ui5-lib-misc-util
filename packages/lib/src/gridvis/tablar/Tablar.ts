@@ -170,7 +170,7 @@ export default class Tablar extends Control {
 			 * If you need strict fixed widths that overflow a narrow container,
 			 * override the grid-template on the Tablar root with higher-specificity
 			 * CSS (`.myClass.ui5MiscUtilTablar { grid-template-columns: ... }`) or
-			 * pass an already-`minmax()`-wrapped value — the renderer skips its
+			 * pass an already-`minmax()`-wrapped value; the renderer skips its
 			 * wrap when `minmax` is already present.
 			 */
 			cellWidth: {
@@ -335,7 +335,7 @@ export default class Tablar extends Control {
 					 * Planned destinations for each displaced item when `action` is
 					 * `"swap"`. Order matches `occupyingItems`. Empty for `"move"`
 					 * and `"blocked"`. Populated for both single- and multi-item
-					 * swaps — single-swap yields a length-1 array.
+					 * swaps; single-swap yields a length-1 array.
 					 */
 					displacedPlacements: { type: "object[]" },
 					/** The native browser event */
@@ -448,7 +448,7 @@ export default class Tablar extends Control {
 		this._keyboardDragState = undefined;
 		this._pendingFlip = undefined;
 
-		// @ts-expect-error — DOM refs are set in onAfterRendering.
+		// @ts-expect-error: DOM refs are set in onAfterRendering.
 		this._itemNavigation = new TablarFocusDelegate(null, []);
 		this._itemNavigation.setCycling(false);
 		this.addEventDelegate(this._itemNavigation);
@@ -1495,7 +1495,7 @@ export default class Tablar extends Control {
 		// CONTAINS the dragged's source cell. Literal anchor-swap (anchor =
 		// source) is preferred; when that would overflow the grid or
 		// collide, fall back to shifted anchors. This avoids asymmetric
-		// swap behavior for differently-spanned items — e.g. a 1x1
+		// swap behavior for differently-spanned items, e.g. a 1x1
 		// dragged onto the top cell of a 1x2 occupant can still swap,
 		// with the occupant shifting its footprint to contain the source.
 		if (this.getPlacementMode() === "Strict") {
@@ -1661,6 +1661,11 @@ export default class Tablar extends Control {
 				}
 			} else {
 				// Multi swap: handles any occupying-item count (including 1).
+				// Source rect uses the dragged item's CURRENT effective spans.
+				// For in-place rotation these differ from `draggedSpans` (the
+				// post-rotation indicator footprint), and the cells the item
+				// is actually vacating are bounded by the original spans.
+				const sourceSpans = dragged.getEffectiveSpans();
 				const placements = findMultiItemDisplacement({
 					draggedNewRect: {
 						column: targetCol,
@@ -1671,8 +1676,8 @@ export default class Tablar extends Control {
 					draggedSourceRect: {
 						column: sourceCol,
 						row: sourceRow,
-						columnSpan: draggedSpans.columnSpan,
-						rowSpan: draggedSpans.rowSpan,
+						columnSpan: sourceSpans.columnSpan,
+						rowSpan: sourceSpans.rowSpan,
 					},
 					occupyingItems: collision.occupyingItems,
 					maxColumns: this.getColumns(),
@@ -1915,20 +1920,9 @@ export default class Tablar extends Control {
 		const newRotation = ((state.tentativeRotation + 90) % 360) as Rotation;
 		const newSpans = this._getSpansForRotation(state.draggedItem, newRotation);
 
-		// Check if the rotated footprint fits at current indicator position
-		const items = this.getItems();
-		const collision = checkCollision(
-			state.indicatorCol,
-			state.indicatorRow,
-			newSpans.columnSpan,
-			newSpans.rowSpan,
-			this.getColumns(),
-			this.getRows(),
-			items,
-			state.draggedItem.getId(),
-		);
-
-		// Also check grid bounds
+		// OOB check on the rotated physical footprint. Refuses rotation
+		// entirely (no tentativeRotation advance, no indicator update) so the
+		// user stays in the previous orientation.
 		const dims = this._getPhysicalDimensions();
 		const rotatedPhys = rotateCoordinates(
 			state.indicatorCol,
@@ -1949,33 +1943,24 @@ export default class Tablar extends Control {
 
 		state.tentativeRotation = newRotation;
 
-		let indicatorState: "valid" | "swap" | "blocked";
-		let rotSwapPos: { column: number; row: number } | null = null;
-		if (collision.fits) {
-			indicatorState = "valid";
-		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
-			rotSwapPos = this._findSwapPosition(
-				state.draggedItem.getId(),
-				newSpans.columnSpan,
-				newSpans.rowSpan,
-				state.indicatorCol,
-				state.indicatorRow,
-				collision.occupyingItems[0],
-				state.draggedItem.getColumn(),
-				state.draggedItem.getRow(),
-				items,
-			);
-			indicatorState = rotSwapPos !== null ? "swap" : "blocked";
-		} else {
-			indicatorState = "blocked";
-		}
+		// Single uniform gate: `_resolveDropAction` folds in the swap-mode
+		// branch (Single vs Multi) and `dropFilter`. After PR #41 this is the
+		// sole place drop actions are derived; routing rotation through it
+		// closes the last divergent gate.
+		let resolved = this._resolveDropAction(
+			state.draggedItem,
+			state.indicatorCol,
+			state.indicatorRow,
+			newSpans,
+		);
 
-		// NearestFit fallback: if the rotated footprint neither fits nor has
-		// a viable swap, try shifting the indicator to the nearest position
-		// within the rotation cap where the new shape fits. Pass the drag
-		// delta (indicator - item origin) as axis hint so the shift stays
-		// aligned with the drag axis.
-		if (indicatorState === "blocked" && this.getPlacementMode() === "NearestFit") {
+		// Rotation-specific NearestFit shift as a post-blocked fallback:
+		// when neither a valid move nor a viable swap can commit at the
+		// tentative position, nudge the indicator to a nearby empty cell
+		// within `rotationNearestFitCap`. NearestFit-only by design;
+		// Strict forbids silent repositioning.
+		if (resolved.action === "blocked" && this.getPlacementMode() === "NearestFit") {
+			const items = this.getItems();
 			const shifted = findNearestFreePosition({
 				columnSpan: newSpans.columnSpan,
 				rowSpan: newSpans.rowSpan,
@@ -1985,11 +1970,11 @@ export default class Tablar extends Control {
 				maxRows: this.getRows(),
 				existingItems: items,
 				excludeIds: [state.draggedItem.getId()],
-				// Cumulative axis hint (indicator position relative to item origin).
-				// For multi-step drags with a direction change before rotation,
-				// this can be diagonal and trigger Manhattan fallback rather than
-				// reflecting the user's last arrow direction. That edge case is
-				// rare in practice and acceptable; switching to last-step
+				// Cumulative axis hint (indicator position relative to item
+				// origin). For multi-step drags with a direction change before
+				// rotation, this can be diagonal and trigger Manhattan
+				// fallback rather than reflecting the user's last arrow
+				// direction. Rare in practice; switching to last-step
 				// tracking would add coordination state for marginal benefit.
 				axisHint: {
 					deltaCol: state.indicatorCol - state.draggedItem.getColumn(),
@@ -2004,37 +1989,30 @@ export default class Tablar extends Control {
 			) {
 				state.indicatorCol = shifted.column;
 				state.indicatorRow = shifted.row;
-				indicatorState = "valid";
+				// Re-resolve at the shifted coords so `dropFilter` sees them
+				// and indicator-state derivation stays single-pathed.
+				// `findNearestFreePosition` guarantees the cell is empty, so
+				// the redundant collision check inside `_resolveDropAction`
+				// is cheap; the benefit is one code path to reason about.
+				resolved = this._resolveDropAction(
+					state.draggedItem,
+					shifted.column,
+					shifted.row,
+					newSpans,
+				);
 			}
 		}
 
-		indicatorState = this._applyDropFilter(
-			state.indicatorCol,
-			state.indicatorRow,
-			state.draggedItem,
-			indicatorState,
-		);
+		const indicatorState = actionToIndicatorState(resolved.action);
 		state.indicatorState = indicatorState;
 
-		const rotDisplacedPlacements: DisplacementPlacement[] =
-			indicatorState === "swap" &&
-			collision.occupyingItems.length === 1 &&
-			rotSwapPos !== null
-				? [
-						{
-							item: collision.occupyingItems[0],
-							column: rotSwapPos.column,
-							row: rotSwapPos.row,
-						},
-					]
-				: [];
 		this._updateDropIndicator(
 			state.indicatorCol,
 			state.indicatorRow,
 			newSpans.columnSpan,
 			newSpans.rowSpan,
 			indicatorState,
-			rotDisplacedPlacements,
+			resolved.displacedPlacements,
 		);
 
 		this._announce(
@@ -2061,6 +2039,13 @@ export default class Tablar extends Control {
 			if (this._keyboardDragState) {
 				this._rotateKeyboardDragItem();
 			} else {
+				// No explicit gate against mouse-drag state. In practice
+				// rotation during a native HTML5 mouse drag does not
+				// trigger: browsers (at least Chrome) keep focus on the
+				// dragged item but do not deliver keydown to the page
+				// for the drag duration, so this branch is not reached.
+				// Reconfirm if you change keydown wiring or move off UI5's
+				// element-level dispatch; focus alone does not gate this.
 				this._rotateItemInPlace(event);
 			}
 		}

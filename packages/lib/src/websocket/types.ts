@@ -60,7 +60,7 @@ export interface WebSocketRetryMaxAttemptsReachedEventParameters {
  * Event map for WebSocketService. The keys are the event names, the values are
  * the parameter shapes. This is the single source of truth for the typed
  * eventing surface exposed through WebSocketEventFacade and used internally by
- * WebSocketService's private `_fire` helper — new events go here first.
+ * WebSocketService's private `_fire` helper; new events go here first.
  */
 export interface WebSocketServiceEventMap {
 	open: object;

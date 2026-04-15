@@ -7,8 +7,8 @@
 	],
 	"scripts": {
 		"clean": "npm run clean --workspaces",
-		"fmt": "oxfmt .",
-		"fmt:check": "oxfmt --check .",
+		"fmt": "oxfmt --ignore-path=.oxfmtignore .",
+		"fmt:check": "oxfmt --ignore-path=.oxfmtignore --check .",
 		"lint": "oxlint packages/ --tsconfig tsconfig.base.json --import-plugin --deny-warnings",
 		"lint:fix": "oxlint packages/ --tsconfig tsconfig.base.json --import-plugin --fix",
 		"lint:ui5": "npm run lint:ui5 --workspaces --if-present",
@@ -42,11 +42,11 @@
 		"wdio-qunit-service": "^2.0.0"
 	},
 	"lint-staged": {
-		"{packages,scripts}/**/*.{ts,js,mjs}": [
+		"{packages,scripts}/**/!(*.gen.d).{ts,js,mjs}": [
 			"oxlint --fix --tsconfig tsconfig.base.json --import-plugin --deny-warnings",
-			"oxfmt"
+			"oxfmt --ignore-path=.oxfmtignore"
 		],
-		"*.{json,md,yaml,yml}": "oxfmt"
+		"*.{json,md,yaml,yml}": "oxfmt --ignore-path=.oxfmtignore"
 	},
 	"engines": {
 		"node": ">=22"

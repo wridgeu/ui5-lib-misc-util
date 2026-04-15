@@ -179,7 +179,7 @@ export default class BasicTablar extends Control {
 
 	init(): void {
 		this._focusedItemIndex = 0;
-		// @ts-expect-error — DOM refs are set in onAfterRendering.
+		// @ts-expect-error: DOM refs are set in onAfterRendering.
 		this._itemNavigation = new BasicTablarFocusDelegate(null, []);
 		this._itemNavigation.setCycling(false);
 		this.addEventDelegate(this._itemNavigation);
@@ -430,7 +430,7 @@ export default class BasicTablar extends Control {
 		// tracks (e.g. over the container's decorative padding/background),
 		// clear the indicator and bail out. Without this, findTrackIndex
 		// clamps out-of-range positions to the first/last track, pinning
-		// the indicator at an edge regardless of cursor position — which
+		// the indicator at an edge regardless of cursor position, which
 		// feels like the drag is "stuck".
 		const parsePx = (t: string): number => {
 			const m = /^([\d.]+)px$/.exec(t.trim());
@@ -524,7 +524,7 @@ export default class BasicTablar extends Control {
 
 		// Hard bounds check first: if the dragged item's footprint would
 		// spill off the grid at the target position, no action is valid
-		// (neither move nor swap — both would render items off-grid).
+		// (neither move nor swap; both options would render items off-grid).
 		if (
 			targetCol < 1 ||
 			targetRow < 1 ||
@@ -773,7 +773,7 @@ export default class BasicTablar extends Control {
 	/**
 	 * Announces an indicator state transition to the screen reader. Dedup
 	 * via `_lastAnnouncedIndicator` keeps the mouse-dragover path from
-	 * spamming the live region on every pixel — only real transitions
+	 * spamming the live region on every pixel. Only real transitions
 	 * (action change, cell change, or swap partner change) speak up.
 	 */
 	private _announceIndicator(
@@ -991,9 +991,9 @@ export default class BasicTablar extends Control {
 			sourceItemElement: sourceEl,
 		};
 		// Seed the indicator dedup token to the pickup cell so the initial
-		// _updateDropIndicator stays silent — PICKED_UP already tells the SR
-		// user where the item is; INDICATOR_MOVE at the same cell would be
-		// redundant chatter.
+		// _updateDropIndicator stays silent. PICKED_UP already tells the SR
+		// user where the item is, and INDICATOR_MOVE at the same cell would
+		// be redundant chatter.
 		this._lastAnnouncedIndicator = `move:${focused.getColumn()}:${focused.getRow()}:`;
 		this._updateDropIndicator("move", focused.getColumn(), focused.getRow(), [], focused);
 		this._announce(

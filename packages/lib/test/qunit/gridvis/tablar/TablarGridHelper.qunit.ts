@@ -2338,6 +2338,41 @@ QUnit.test("Strict: two 1x1s tile exactly into 2x1 source area", (assert: Assert
 });
 
 QUnit.test(
+	"Strict: in-place rotation excludes the dragged item's new footprint from tile candidates",
+	(assert: Assert) => {
+		// In-place rotation: 3x1 dragged at (1,1) rotates to 1x3 at (1,1).
+		// Source rect (1,1)-(3,1) and new rect (1,1)-(1,3) overlap at cell
+		// (1,1). Two 1x1 occupants must be displaced; only (2,1) and (3,1)
+		// are valid because the dragged item now occupies (1,1). Without
+		// the new-rect exclusion, tile would greedily pick (1,1) first and
+		// place a displaced item directly under the dragged footprint.
+		const draggedItem = createItem({ key: "d", column: 1, row: 1, columnSpan: 3, rowSpan: 1 });
+		const a = createItem({ key: "a", column: 1, row: 2, columnSpan: 1, rowSpan: 1 });
+		const b = createItem({ key: "b", column: 1, row: 3, columnSpan: 1, rowSpan: 1 });
+		const result = TablarGridHelper.findMultiItemDisplacement({
+			// New = post-rotation 1x3 footprint anchored at (1,1).
+			draggedNewRect: { column: 1, row: 1, columnSpan: 1, rowSpan: 3 },
+			// Source = pre-rotation 3x1 footprint anchored at (1,1).
+			draggedSourceRect: { column: 1, row: 1, columnSpan: 3, rowSpan: 1 },
+			occupyingItems: [a, b],
+			maxColumns: 4,
+			maxRows: 3,
+			allItems: [draggedItem, a, b],
+			draggedItemId: draggedItem.getId(),
+			placementMode: "Strict",
+		});
+		assert.ok(result, "Should find a placement");
+		assert.strictEqual(result!.length, 2, "Two placements");
+		const cells = new Set(result!.map((p) => `${p.column},${p.row}`));
+		assert.deepEqual(
+			Array.from(cells).sort(),
+			["2,1", "3,1"],
+			"Both occupants tile into the source cells (2,1) and (3,1) — never into (1,1)",
+		);
+	},
+);
+
+QUnit.test(
 	"Strict: returns null when displaced items cannot tile into source",
 	(assert: Assert) => {
 		// Dragged 4x1 at (1,1) drops onto row 2 and hits two 2x2 items. Source area

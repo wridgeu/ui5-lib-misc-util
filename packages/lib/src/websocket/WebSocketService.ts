@@ -247,7 +247,7 @@ export default class WebSocketService extends EventProvider {
 
 		// Native PCP: when the underlying socket is a SapPcpWebSocket, the
 		// headers arrive as a separate `pcpFields` event parameter and the
-		// body is the raw body — not JSON. Short-circuit before the parser,
+		// body is the raw body, not JSON. Short-circuit before the parser,
 		// which only knows how to unwrap a JSON envelope.
 		let parsed: ParsedMessage | null = null;
 		if (pcpFields && typeof pcpFields.action === "string") {

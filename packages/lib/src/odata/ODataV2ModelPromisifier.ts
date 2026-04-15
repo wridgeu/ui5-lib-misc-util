@@ -6,11 +6,11 @@ import type { ReadParameters, WriteParameters, FunctionParameters } from "./type
 /**
  * Single source of truth for the set of `ODataModel` methods forwarded as
  * bound delegates on this facade. To forward an additional method, add its
- * name here — the class-level type surface and the runtime binding loop
+ * name here; the class-level type surface and the runtime binding loop
  * both derive from this array, so nothing else needs to change.
  *
  * Methods already implemented on the facade (e.g. `read`, `create`, …) must
- * NOT be added — there is no dedup, and the delegate assignment below would
+ * NOT be added; there is no dedup, and the delegate assignment below would
  * overwrite the promisified versions at construction time.
  */
 const FORWARDABLE_METHODS = ["createKey"] as const satisfies readonly (keyof ODataModel)[];
@@ -28,7 +28,7 @@ type ForwardedMethods = {
  * Declaration merge: tells TypeScript that the class also exposes every
  * method named in {@link FORWARDABLE_METHODS}, typed against the real
  * `ODataModel` signatures. The runtime bindings are installed by
- * `_createMethodMapping()` from the constructor — this merged interface is
+ * `_createMethodMapping()` from the constructor; this merged interface is
  * the compile-time half of that contract, nothing more.
  *
  * The interface–class merge is intentional and the whole point of the

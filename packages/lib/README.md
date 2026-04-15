@@ -22,8 +22,7 @@ Reusable UI5 utility patterns for OpenUI5 1.127+ applications, packaged as a sin
 - [Installation](#installation)
 - [TypeScript](#typescript)
 - [Modules](#modules)
-- [Extraction Guide](#extraction-guide)
-- [API Compatibility Reference](#api-compatibility-reference)
+- [Extraction and compatibility](#extraction-and-compatibility)
 - [License](#license)
 
 ## Installation
@@ -598,9 +597,17 @@ The default `cellWidth` is `"1fr"`, which distributes available space equally ac
 
 Each `TablarItem` has a `rotation` property (0, 90, 180, 270) that swaps its `columnSpan` and `rowSpan` at 90/270 degrees. The item content stays upright; only the grid footprint changes.
 
-Keyboard: press `R` on a focused item to rotate it 90° clockwise. During keyboard drag-and-drop (Space → arrows → Enter), `R` rotates the item tentatively before dropping. Rotation is denied if the rotated footprint doesn't fit at the current position.
+Keyboard: press `R` on a focused item to rotate it 90° clockwise. During keyboard drag-and-drop (Space → arrows → Enter), `R` rotates the item tentatively before dropping; the indicator updates to preview the new orientation and the rotation is committed at drop time as part of the drop action.
 
-> **Note:** Rotation during mouse drag is not supported. The browser's native HTML5 Drag and Drop API does not dispatch keyboard events while a drag operation is active. Use keyboard DnD (Space to pick up) for full rotation support during drag.
+The drag-time rotation indicator goes through the same drop-resolution path as a non-rotating move, so it observes both `swapMode` and `placementMode`:
+
+- **Fits at the current position** → indicator is `valid`, drop commits as a move + rotation.
+- **Collides with occupants** → resolved via `swapMode` (see [Swap mode](#swap-mode-single-vs-multi-item)). Single allows a 1-occupant swap; Multi allows N-occupant displacement. Successful resolution → indicator is `swap`, drop commits the rotation plus the displaced placements.
+- **Collides and no swap is possible** → with `placementMode="NearestFit"`, the indicator may shift the rotated item to a nearby empty cell (capped, see [Rotation repositioning cap](#placement-mode)). Strict mode skips this fallback.
+- **None of the above** → indicator is `blocked`; Space/Enter does not commit.
+
+> [!NOTE]
+> Rotation during an active mouse drag does not trigger. Use keyboard DnD (Space → arrows → `R` → Space) for rotation while dragging.
 
 The `rotateRequested` event (cancelable) fires before a **standalone** rotation is applied: when the user presses `R` on a focused item without an active drag. Its payload includes `newColumn` and `newRow`. They equal the item's current position unless `placementMode="NearestFit"` shifted the item to make room for the rotated footprint.
 
@@ -687,10 +694,10 @@ The `placementMode` property governs how both swap and rotation resolve spatial 
 
 The default is `NearestFit`, which shifts items to a nearby valid slot when the exact target is blocked: swap places the displaced item at the nearest free position, and rotation may shift the rotating item itself within a small radius. Set `placementMode="Strict"` to require an exact fit and block the operation otherwise.
 
-| Value                    | Swap                                                                                        | Rotation                                                                                                  |
-| ------------------------ | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `"Strict"`               | Succeeds only if the displaced item fits at the dragged item's source; blocked otherwise.   | Succeeds only if the rotated footprint fits at the current position; blocked otherwise.                   |
-| `"NearestFit"` (default) | Displaced item lands at the nearest valid position, biased along the drag axis (see below). | Rotated item may shift to the nearest valid slot within a capped radius. Other items stay where they are. |
+| Value                    | Swap                                                                                                         | Rotation (drag-time)                                                                                                                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `"Strict"`               | Succeeds only if displaced item(s) tile exactly into the dragged item's source rectangle; blocked otherwise. | Succeeds if the rotated footprint fits at the current position, or under `swapMode="Multi"` if displaced occupants tile into the source rectangle. No shift fallback; blocked if neither path works.         |
+| `"NearestFit"` (default) | Displaced item lands at the nearest valid position, biased along the drag axis (see below).                  | Same swap-resolution path as Strict, with one extra step: when nothing fits and no swap is possible, the rotated item may shift to a nearby empty cell within a capped radius before being declared blocked. |
 
 ```xml
 <tablar:Tablar placementMode="NearestFit"> ... </tablar:Tablar>
@@ -702,7 +709,7 @@ The runtime enum is registered on the library namespace. TypeScript consumers ca
 
 **Rotation repositioning cap.** Rotation shifts are capped to prevent surprising jumps. The cap is **piece-relative**: it scales with the rotated item's footprint, not the grid.
 
-```
+```text
 cap(columnSpan, rowSpan) = max(2, ceil(max(columnSpan, rowSpan) / 2))
 ```
 
@@ -739,9 +746,9 @@ The `swapMode` property controls how many items may be displaced by a single swa
 - `"Multi"` + `"Strict"`: all displaced items must tile exactly within the dragged item's source rectangle. Deterministic, no nearest-fit search. If they don't fit, the drop is blocked.
 - `"Multi"` + `"NearestFit"`: displaced items are placed via ordered-greedy placement (largest-span-first, Manhattan tiebreak) biased toward the vacated source. On failure, a bounded backtracking fallback tries alternate candidates per item, hard-capped so worst-case search stays fast.
 
-**Failure is atomic.** If the algorithm cannot place every displaced item, the drop is blocked entirely — no partial commits. `dropRequested` fires with `action: "blocked"` so consumers can react.
+**Failure is atomic.** If the algorithm cannot place every displaced item, the drop is blocked entirely with no partial commits. `dropRequested` fires with `action: "blocked"` so consumers can react.
 
-**Event payload: `displacedPlacements`.** Both `dropRequested` and `drop` carry a `displacedPlacements: { item, column, row }[]` array whenever `action === "swap"`, populated in the same order as `occupyingItems`. The single-swap path (`swapMode: "Single"`) populates it too — as a length-1 array — so consumer code can treat single and multi uniformly without branching.
+**Event payload: `displacedPlacements`.** Both `dropRequested` and `drop` carry a `displacedPlacements: { item, column, row }[]` array whenever `action === "swap"`, populated in the same order as `occupyingItems`. The single-swap path (`swapMode: "Single"`) populates it too, as a length-1 array, so consumer code can treat single and multi uniformly without branching.
 
 #### State styling
 
@@ -823,12 +830,12 @@ The `design` property switches the container between five visual styles. The thr
 | `"White"` | Theme-responsive neutral surface (`var(--sapGroup_ContentBackground)`).       |
 | `"None"`  | Truly invisible: no background, no border. Consumers add their own if needed. |
 
-The three coloured variants are **brand-coded gradients** — chosen to evoke industrial warehouse fixtures but not tracked by the UI5 theme. The `White` variant is fully theme-responsive. `None` is fully transparent.
+The three coloured variants are **brand-coded gradients**, chosen to evoke industrial warehouse fixtures but not tracked by the UI5 theme. The `White` variant is fully theme-responsive. `None` is fully transparent.
 
 Three customization paths, from lightest to heaviest:
 
 1. **Pick a variant** via `design="Grey" | "Blue" | "Red" | "White" | "None"` (default: `"Grey"`).
-2. **Override the variant defaults** via the `--ui5MiscUtilTablar-background` and `--ui5MiscUtilTablar-borderColor` CSS custom properties — these always win over any built-in variant, regardless of which value is active.
+2. **Override the variant defaults** via the `--ui5MiscUtilTablar-background` and `--ui5MiscUtilTablar-borderColor` CSS custom properties. These always win over any built-in variant, regardless of which value is active.
 3. **Full custom skin**: set `design="None"` and write any CSS targeting `.ui5MiscUtilTablar`.
 
 ```xml
@@ -854,7 +861,7 @@ Use `BasicTablar` when:
 
 - You do not need item or grid rotation.
 - You are happy with instant position commits (no swap-displacement animation).
-- A blocked drop should stay blocked — no NearestFit fallback.
+- A blocked drop should stay blocked, with no NearestFit fallback.
 - You do not need the secondary swap-destination preview indicator.
 
 Use `Tablar` when any of the above are false.
@@ -877,7 +884,7 @@ container model, and the same state-class contract.
 | `design`          | `Design`                             | `"Grey"`    | Container visual variant: `"Grey"`, `"Blue"`, `"Red"`, `"White"`, `"None"`. See below.   |
 | `dragDropEnabled` | `boolean`                            | `false`     | Enables drag-and-drop.                                                                   |
 | `dropSwapEnabled` | `boolean`                            | `false`     | Enables swap on drop (requires `dragDropEnabled`).                                       |
-| `dropFilter`      | `function \| null`                   | `null`      | `(item, column, row) => boolean` — return `false` to veto a drop target.                 |
+| `dropFilter`      | `function \| null`                   | `null`      | `(item, column, row) => boolean`; return `false` to veto a drop target.                  |
 | `showGrid`        | `boolean`                            | `false`     | Renders a debug-grid overlay that visualizes every cell position.                        |
 
 #### Aggregations
@@ -917,7 +924,7 @@ container model, and the same state-class contract.
 
 `BasicTablarItem` has no `rotation` property. Use `Tablar` / `TablarItem` if rotation is required.
 
-> **Note:** `BasicTablar` always auto-commits position changes on drop — there is no `dragDropAutoUpdate` toggle. Consumers observe the committed position via the `drop` event or two-way binding propagation.
+> **Note:** `BasicTablar` always auto-commits position changes on drop. There is no `dragDropAutoUpdate` toggle. Consumers observe the committed position via the `drop` event or two-way binding propagation.
 
 #### State styling
 
@@ -937,12 +944,12 @@ The `design` property switches the container between five visual styles, identic
 | `"White"` | Theme-responsive neutral surface (`var(--sapGroup_ContentBackground)`).       |
 | `"None"`  | Truly invisible: no background, no border. Consumers add their own if needed. |
 
-Same brand-coded vs. theme-responsive distinction as `Tablar` — the three coloured variants are fixed industrial hues; `White` tracks the active UI5 theme.
+Same brand-coded vs. theme-responsive distinction as `Tablar`: the three coloured variants are fixed industrial hues; `White` tracks the active UI5 theme.
 
 Three customization paths:
 
 1. **Pick a variant** via `design="Grey" | "Blue" | "Red" | "White" | "None"` (default: `"Grey"`).
-2. **Override the variant defaults** via the `--ui5MiscUtilBasicTablar-background` and `--ui5MiscUtilBasicTablar-borderColor` CSS custom properties — these always win over any built-in variant.
+2. **Override the variant defaults** via the `--ui5MiscUtilBasicTablar-background` and `--ui5MiscUtilBasicTablar-borderColor` CSS custom properties. These always win over any built-in variant.
 3. **Full custom skin**: set `design="None"` and write any CSS targeting `.ui5MiscUtilBasicTablar`.
 
 #### Usage example
@@ -1022,56 +1029,17 @@ Custom segment content:
 </binvis:BinVisSegment>
 ```
 
-## Extraction Guide
+## Extraction and compatibility
 
-Each module is independent and can be extracted from this library for standalone use. Four extraction paths are available:
+Every module in this library can be lifted out and reused on its own. The full walkthrough (four extraction paths, pre-1.127 API compatibility table, internal-API dependencies and fallback options) lives in a dedicated document so it can grow without cluttering the API reference.
 
-### 1. Native ES module
+### See the Extraction Guide
 
-UI5 supports `type: module` in `ui5.yaml` for shipping native ECMAScript modules. Copy the module's `.ts` files, compile to `.js`, and configure:
+[`docs/extraction-guide.md`](../../docs/extraction-guide.md) covers:
 
-```yaml
-specVersion: "4.0"
-metadata:
-    name: my.util.dialog
-type: module
-```
-
-See [UI5 Tooling Configuration](https://ui5.github.io/cli/v4/pages/Configuration/) for details.
-
-### 2. TypeScript consumption
-
-Import the module's TypeScript source files directly into your project. Configure path aliases in your `tsconfig.json` and let `ui5-tooling-transpile` handle compilation.
-
-### 3. UI5 library extraction
-
-Create a new UI5 library with its own `Lib.init()`, `ui5.yaml`, and `manifest.json`. Copy the module files and adjust the namespace.
-
-### 4. Manual integration
-
-Copy the module's compiled `.js` files into your application's `webapp/` folder. Add the namespace to `data-sap-ui-resourceroots` in your `index.html`.
-
-## API Compatibility Reference
-
-When extracting modules for use with UI5 versions below 1.127, the following APIs (used internally) require replacement:
-
-| 1.120+ API                      | Pre-1.120 equivalent                                                    | Since |
-| ------------------------------- | ----------------------------------------------------------------------- | ----- |
-| `Element.getElementById(id)`    | `Core.byId(id)` (deprecated 1.119)                                      | 1.119 |
-| `Element.getActiveElement()`    | `document.activeElement` + manual lookup                                | 1.119 |
-| `Element.closestTo(domRef)`     | `jQuery(domRef).control(0)` or `sap.ui.getCore().byId(...)` walk        | 1.106 |
-| `Messaging.addMessages()`       | `sap.ui.getCore().getMessageManager().addMessages()` (deprecated 1.118) | 1.118 |
-| `Messaging.removeMessages()`    | `sap.ui.getCore().getMessageManager().removeMessages()`                 | 1.118 |
-| `Messaging.removeAllMessages()` | `sap.ui.getCore().getMessageManager().removeAllMessages()`              | 1.118 |
-| `Messaging.getMessageModel()`   | `sap.ui.getCore().getMessageManager().getMessageModel()`                | 1.118 |
-| `Lib.init()`                    | `sap.ui.getCore().initLibrary()` (deprecated 1.118)                     | 1.118 |
-| `Log.getLogger()`               | `jQuery.sap.log.getLogger()` (deprecated 1.58)                          | 1.58  |
-| `Fragment.load()`               | `sap.ui.xmlfragment()` (deprecated 1.58)                                | 1.58  |
-| `Controller.create()`           | `sap.ui.controller()` (deprecated 1.56)                                 | 1.56  |
-
-## Internal API Dependencies
-
-The messaging module uses `BindingParser.simpleParser()` from `sap/ui/base/BindingParser` for i18n binding syntax parsing. This is not a public API. See the [design spec](../../docs/specs/2026-04-09-ui5-lib-misc-util-design.md) for details and fallback options.
+- Native ES module, TypeScript consumption, UI5 library extraction, and manual integration paths, with scope limits and per-path checklists.
+- API Compatibility Reference for OpenUI5 1.118 / 1.119 / 1.120 replacements when targeting older runtimes.
+- Internal API Dependencies (the `BindingParser.simpleParser()` usage in `messaging`) and fallback options.
 
 ## License
 

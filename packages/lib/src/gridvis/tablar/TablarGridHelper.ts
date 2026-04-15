@@ -215,7 +215,7 @@ export interface GridRect {
 /**
  * Options for `findNearestFreePosition`.
  *
- * @internal — library-internal API; consumers should not call this directly.
+ * @internal
  */
 export interface FindNearestFreePositionOptions {
 	/** Width of the item to place (columns). */
@@ -250,10 +250,9 @@ export interface FindNearestFreePositionOptions {
  * pure Manhattan when no hint is given, when the drag is exactly diagonal
  * (|dx| === |dy|), or when no axial candidate fits.
  *
- * @internal — library-internal helper. Exported so the Tablar control and its
- *   QUnit tests can share the implementation. Not part of the public API of
- *   the `gridvis/tablar` module; signature and behavior may change without
- *   a semver major bump.
+ * @internal Exported so the Tablar control and its QUnit tests can share
+ *   the implementation. Not part of the public API of the `gridvis/tablar`
+ *   module; signature and behavior may change without a semver major bump.
  *
  * @param options - All inputs as a single options object.
  * @returns The nearest free position, or null if none exists.
@@ -271,8 +270,7 @@ export function findNearestFreePosition(
  * {@link findMultiItemDisplacement}'s backtracking fallback to try alternate
  * candidates when a greedy first choice cascades into a dead end.
  *
- * @internal — library-internal helper, same stability caveats as
- *   {@link findNearestFreePosition}.
+ * @internal Same stability caveats as {@link findNearestFreePosition}.
  */
 export function findNearestFreePositions(
 	options: FindNearestFreePositionOptions,
@@ -296,8 +294,8 @@ export function findNearestFreePositions(
 	if (maxCol < 1 || maxRow < 1) return [];
 
 	// Two-tier scoring under an axis hint:
-	//   tier 0 — along the dominant drag axis, toward the vacated source
-	//   tier 1 — anything else, sorted purely by Manhattan distance
+	//   tier 0: along the dominant drag axis, toward the vacated source
+	//   tier 1: anything else, sorted purely by Manhattan distance
 	//
 	// No "same-axis, same-direction" middle tier: a far same-axis slot in the
 	// drag direction (past where the dragged item went) should not beat a close
@@ -440,7 +438,7 @@ export function calculateDragOffset(
 /**
  * Options for {@link findMultiItemDisplacement}.
  *
- * @internal — library-internal API.
+ * @internal
  */
 export interface FindMultiItemDisplacementOptions {
 	/** The rectangle the dragged item will occupy after the drop. */
@@ -458,7 +456,7 @@ export interface FindMultiItemDisplacementOptions {
 	allItems: TablarItem[];
 	/** Id of the dragged item (used to exclude it from collision checks). */
 	draggedItemId: string;
-	/** Placement mode — governs whether nearest-fit search is allowed. */
+	/** Placement mode that governs whether nearest-fit search is allowed. */
 	placementMode: PlacementMode;
 }
 
@@ -493,8 +491,8 @@ const MULTI_DISPLACEMENT_STATE_CAP = 50;
  * candidates per item, capped at {@link MULTI_DISPLACEMENT_STATE_CAP} total
  * state visits.
  *
- * @internal — library-internal helper. Exported so the Tablar control and
- *   its QUnit tests can share the implementation.
+ * @internal Exported so the Tablar control and its QUnit tests can share
+ *   the implementation.
  *
  * @param options - All inputs as a single options object.
  * @returns An array of placements in `occupyingItems` order, or `null`.
@@ -542,7 +540,7 @@ export function findMultiItemDisplacement(
 		);
 
 	if (placementMode === "Strict") {
-		const result = tileIntoSourceRect(ordered, draggedSourceRect);
+		const result = tileIntoSourceRect(ordered, draggedSourceRect, draggedNewRect);
 		return result && restoreOriginalOrder(result, occupyingItems);
 	}
 
@@ -588,13 +586,19 @@ function manhattanToRect(col: number, row: number, rect: GridRect): number {
 }
 
 /**
- * Try to place each ordered item within `source`, using each item's current
- * position if it already lies inside source, else the top-left-most free cell.
- * Returns null if any item cannot fit inside source without overlap.
+ * Try to place each ordered item within `source`, using the top-left-most
+ * free cell that does not overlap an already-placed item or the dragged
+ * item's new footprint. Returns null if any item cannot fit.
+ *
+ * `draggedNewRect` is excluded so in-place rotation (where the source and
+ * new footprints overlap) does not place displaced items into cells the
+ * dragged item now occupies. For pure moves (source and new disjoint),
+ * the exclusion is a no-op.
  */
 function tileIntoSourceRect(
 	ordered: OrderedItem[],
 	source: GridRect,
+	draggedNewRect: GridRect,
 ): DisplacementPlacement[] | null {
 	const placed: DisplacementPlacement[] = [];
 	for (const o of ordered) {
@@ -606,16 +610,25 @@ function tileIntoSourceRect(
 				c <= source.column + source.columnSpan - spans.columnSpan;
 				c++
 			) {
-				if (!overlapsPlaced(c, r, spans.columnSpan, spans.rowSpan, placed)) {
-					chosen = { column: c, row: r };
-					break outer;
-				}
+				if (overlapsPlaced(c, r, spans.columnSpan, spans.rowSpan, placed)) continue;
+				if (overlapsRect(c, r, spans.columnSpan, spans.rowSpan, draggedNewRect)) continue;
+				chosen = { column: c, row: r };
+				break outer;
 			}
 		}
 		if (!chosen) return null;
 		placed.push({ item, column: chosen.column, row: chosen.row });
 	}
 	return placed;
+}
+
+function overlapsRect(c: number, r: number, cs: number, rs: number, rect: GridRect): boolean {
+	const noOverlap =
+		rect.column >= c + cs ||
+		c >= rect.column + rect.columnSpan ||
+		rect.row >= r + rs ||
+		r >= rect.row + rect.rowSpan;
+	return !noOverlap;
 }
 
 function overlapsPlaced(
@@ -738,7 +751,7 @@ function candidatesForItem(
 			// Axis hint follows the "drag direction" convention used by
 			// findNearestFreePosition: delta = new - source. The search's
 			// tier-0 scoring then biases candidates toward the vacated
-			// source (opposite the drag) — exactly what we want here.
+			// source (opposite the drag), which is exactly what we want.
 			axisHint: {
 				deltaCol: draggedNewRect.column - draggedSourceRect.column,
 				deltaRow: draggedNewRect.row - draggedSourceRect.row,

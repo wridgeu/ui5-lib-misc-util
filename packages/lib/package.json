@@ -26,6 +26,7 @@
 	},
 	"scripts": {
 		"clean": "rimraf dist .ui5",
+		"prebuild": "npm run clean",
 		"build": "ui5 build --create-build-manifest",
 		"prepublishOnly": "npm run build",
 		"start": "ui5 serve",

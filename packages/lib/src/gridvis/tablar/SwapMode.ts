@@ -3,7 +3,7 @@
  *
  * - `Single`: only swaps where the dragged item collides with exactly one
  *   other item are allowed. This is the historical behavior.
- * - `Multi`: any collision count is eligible — all displaced items are
+ * - `Multi`: any collision count is eligible; all displaced items are
  *   relocated together. Paired with {@link PlacementMode}:
  *   - `Strict` + `Multi` requires all displaced items to tile exactly within
  *     the dragged item's source rectangle; otherwise the drop is blocked.
@@ -11,7 +11,7 @@
  *     placement with bounded backtracking.
  *
  * Registered as a UI5 enum in library.ts via DataType.registerEnum(). Access
- * the runtime enum object via `Lib.getX` on `ui5/misc/util/library` — do not
+ * the runtime enum object via `Lib.getX` on `ui5/misc/util/library`. Do not
  * import this file directly at runtime (UI5 treats such imports as deprecated
  * pseudo-module access). For TypeScript type checking, `import type` is fine.
  *

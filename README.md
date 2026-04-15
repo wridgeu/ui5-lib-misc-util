@@ -12,7 +12,7 @@ These are solutions to problems commonly encountered in UI5 application developm
 
 > [!NOTE]
 > **How this library was built**
-> Much of this repository was authored hands-off, through speech-to-text dictation paired with AI coding assistance, during post-surgery recovery. That said, the majority of the implementation is grounded in pre-existing, battle-tested code and designs that were ported, refactored, and hardened — it was not "vibe-coded" from thin air.
+> Much of this repository was authored hands-off, through speech-to-text dictation paired with AI coding assistance, during post-surgery recovery. That said, the majority of the implementation is grounded in pre-existing, battle-tested code and designs that were ported, refactored, and hardened. It was not "vibe-coded" from thin air.
 
 > [!IMPORTANT]
 > **UI5 compatibility**
@@ -30,6 +30,7 @@ These are solutions to problems commonly encountered in UI5 application developm
 | `odata`               | Promise-based wrapper for OData V2 model (read, create, update, remove, callFunction) with deferred group support                                                                                                                                                         |
 | `focus`               | Focus management for timing gaps where UI5's built-in FocusHandler cannot yet target the control: async fragment loading, cached view re-navigation, and dialog content rendered after attachment                                                                         |
 | `gridvis/tablar`      | CSS Grid control for visualizing items on a grid with cell spanning, rotation, drag-and-drop, and click mapping. Prominently used in EWM scenarios for visualizing handling units on storage trays/shelves                                                                |
+| `gridvis/basictablar` | Simplified sibling of `tablar` for consumers who want CSS Grid + drag-and-drop without rotation, swap-displacement animation, or `NearestFit` placement. Shares the drag-and-drop semantics, container sizing contract, and state-class contract with `tablar`.           |
 | `gridvis/binvis`      | Configurable NxM CSS Grid segment container with start corner, fill order (spiral/row), and consumer-defined state styling. Prominently used in EWM scenarios for visualizing storage bin compartments                                                                    |
 | `gridvis/dynamicgrid` | Row/column grid with adaptive per-row/per-column track redistribution when cells are absent. Items carry `fillDirection` / `fillScope` hints; backend emits the grid shape verbatim. Fits warehouse bins, server racks, parking bays, seating plans, lab trays            |
 
@@ -79,11 +80,11 @@ See [packages/lib/README.md](packages/lib/README.md) for full installation optio
 
 ## Library Preload
 
-The built library-preload ships all modules. This is a deliberate choice: these utilities are often used together, and a single dependency is simpler than six. For consumers who want only a subset, see the [Extraction Guide](packages/lib/README.md#extraction-guide) in the library README.
+The built library-preload ships all modules. This is a deliberate choice: these utilities are often used together, and a single dependency is simpler than six. For consumers who want only a subset, see the [Extraction Guide](docs/extraction-guide.md).
 
 ## Repository Structure
 
-```
+```text
 ui5-lib-misc-util/
   packages/
     lib/          UI5 library (ui5.misc.util)
@@ -130,7 +131,9 @@ npm run build       # build the library
 
 ## Contributing
 
-Feel free to open issues or pull requests.
+Issues and pull requests are welcome. Anything goes: bug reports, feature ideas, questions about the design, notes from extracting a module into another project, or "is this the right way to use X" kinds of questions. If it's on your mind, open an issue. For larger changes, a quick issue first to sketch the approach avoids wasted work.
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) (enforced via `commitlint`). Before submitting a PR, run `npm run check` to cover formatting, linting, and type-checks, and `npm test` for the QUnit suite.
 
 ## License
 

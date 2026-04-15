@@ -34,7 +34,12 @@ export const config: WebdriverIO.Config = {
 	capabilities: [
 		{
 			browserName: "chrome",
-			browserVersion: "stable",
+			// Pinned to insulate the test runner from `"stable"` floating
+			// to a broken upstream bundle. The 147.0.7727.57 archive on
+			// Google's CDN is missing chrome_elf.dll, causing
+			// "DevToolsActivePort file doesn't exist" at session creation.
+			// Bump intentionally when validating a newer Chrome.
+			browserVersion: "147.0.7727.56",
 			"goog:chromeOptions": {
 				args: [
 					"--headless=new",

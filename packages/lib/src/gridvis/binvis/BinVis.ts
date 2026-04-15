@@ -78,7 +78,7 @@ export default class BinVis extends Control {
 	 * assigned in {@link onAfterRendering}.
 	 */
 	init(): void {
-		// @ts-expect-error — DOM refs are set in onAfterRendering.
+		// @ts-expect-error: DOM refs are set in onAfterRendering.
 		this._itemNavigation = new ItemNavigation(null, []);
 		this._itemNavigation.setCycling(false);
 		this._itemNavigation.setTableMode(true, false);

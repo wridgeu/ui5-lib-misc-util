@@ -1,0 +1,12 @@
+# Auto-discovered by oxfmt (and prettier, if ever introduced).
+# Listed paths are skipped by both `npm run fmt(:check)` and the
+# lint-staged `oxfmt` task on pre-commit.
+
+# UI5 TypeScript interface generator output. Hand-formatting these
+# fights the generator and produces churn on every regen — the
+# generator's output is the source of truth.
+**/*.gen.d.ts
+
+# Patch-package outputs. Patch hunks are positional and oxfmt would
+# break them.
+patches/

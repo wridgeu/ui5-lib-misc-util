@@ -6,313 +6,78 @@ import { AggregationBindingInfo } from "sap/ui/base/ManagedObject";
 import { $ElementSettings } from "sap/ui/core/Element";
 
 declare module "./DynamicGridItem" {
-	/**
-	 * Interface defining the settings object used in constructor calls
-	 */
-	interface $DynamicGridItemSettings extends $ElementSettings {
-		gridX?: number | PropertyBindingInfo | `{${string}}`;
-		gridY?: number | PropertyBindingInfo | `{${string}}`;
-		spanX?: number | PropertyBindingInfo | `{${string}}`;
-		spanY?: number | PropertyBindingInfo | `{${string}}`;
-		present?: boolean | PropertyBindingInfo | `{${string}}`;
-		fillDirection?: FillDirection | PropertyBindingInfo | `{${string}}`;
-		fillScope?: FillScope | PropertyBindingInfo | `{${string}}`;
-		label?: string | PropertyBindingInfo;
-		sublabel?: string | PropertyBindingInfo;
-		status?: string | PropertyBindingInfo;
-		customClass?: string | PropertyBindingInfo;
-		content?: Control[] | Control | AggregationBindingInfo | `{${string}}`;
-	}
 
-	export default interface DynamicGridItem {
-		// property: gridX
+    /**
+     * Interface defining the settings object used in constructor calls
+     */
+    interface $DynamicGridItemSettings extends $ElementSettings {
+        gridX?: number | PropertyBindingInfo | `{${string}}`;
+        gridY?: number | PropertyBindingInfo | `{${string}}`;
+        spanX?: number | PropertyBindingInfo | `{${string}}`;
+        spanY?: number | PropertyBindingInfo | `{${string}}`;
+        present?: boolean | PropertyBindingInfo | `{${string}}`;
+        fillDirection?: FillDirection | PropertyBindingInfo | `{${string}}`;
+        fillScope?: FillScope | PropertyBindingInfo | `{${string}}`;
+        label?: string | PropertyBindingInfo;
+        sublabel?: string | PropertyBindingInfo;
+        status?: string | PropertyBindingInfo;
+        customClass?: string | PropertyBindingInfo;
+        content?: Control[] | Control | AggregationBindingInfo | `{${string}}`;
+    }
 
-		/**
-		 * Gets current value of property "gridX".
-		 *
-		 * Default value is: 1
-		 * @returns Value of property "gridX"
-		 */
-		getGridX(): number;
+    export default interface DynamicGridItem {
 
-		/**
-		 * Sets a new value for property "gridX".
-		 *
-		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
-		 *
-		 * Default value is: 1
-		 * @param [gridX=1] New value for property "gridX"
-		 * @returns Reference to "this" in order to allow method chaining
-		 */
-		setGridX(gridX: number): this;
+        // property: gridX
+        getGridX(): number;
+        setGridX(gridX: number): this;
 
-		// property: gridY
+        // property: gridY
+        getGridY(): number;
+        setGridY(gridY: number): this;
 
-		/**
-		 * Gets current value of property "gridY".
-		 *
-		 * Default value is: 1
-		 * @returns Value of property "gridY"
-		 */
-		getGridY(): number;
+        // property: spanX
+        getSpanX(): number;
+        setSpanX(spanX: number): this;
 
-		/**
-		 * Sets a new value for property "gridY".
-		 *
-		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
-		 *
-		 * Default value is: 1
-		 * @param [gridY=1] New value for property "gridY"
-		 * @returns Reference to "this" in order to allow method chaining
-		 */
-		setGridY(gridY: number): this;
+        // property: spanY
+        getSpanY(): number;
+        setSpanY(spanY: number): this;
 
-		// property: spanX
+        // property: present
+        getPresent(): boolean;
+        setPresent(present: boolean): this;
 
-		/**
-		 * Gets current value of property "spanX".
-		 *
-		 * Default value is: 1
-		 * @returns Value of property "spanX"
-		 */
-		getSpanX(): number;
+        // property: fillDirection
+        getFillDirection(): FillDirection;
+        setFillDirection(fillDirection: FillDirection): this;
 
-		/**
-		 * Sets a new value for property "spanX".
-		 *
-		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
-		 *
-		 * Default value is: 1
-		 * @param [spanX=1] New value for property "spanX"
-		 * @returns Reference to "this" in order to allow method chaining
-		 */
-		setSpanX(spanX: number): this;
+        // property: fillScope
+        getFillScope(): FillScope;
+        setFillScope(fillScope: FillScope): this;
 
-		// property: spanY
+        // property: label
+        getLabel(): string;
+        setLabel(label: string): this;
 
-		/**
-		 * Gets current value of property "spanY".
-		 *
-		 * Default value is: 1
-		 * @returns Value of property "spanY"
-		 */
-		getSpanY(): number;
+        // property: sublabel
+        getSublabel(): string;
+        setSublabel(sublabel: string): this;
 
-		/**
-		 * Sets a new value for property "spanY".
-		 *
-		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
-		 *
-		 * Default value is: 1
-		 * @param [spanY=1] New value for property "spanY"
-		 * @returns Reference to "this" in order to allow method chaining
-		 */
-		setSpanY(spanY: number): this;
+        // property: status
+        getStatus(): string;
+        setStatus(status: string): this;
 
-		// property: present
+        // property: customClass
+        getCustomClass(): string;
+        setCustomClass(customClass: string): this;
 
-		/**
-		 * Gets current value of property "present".
-		 *
-		 * Default value is: true
-		 * @returns Value of property "present"
-		 */
-		getPresent(): boolean;
-
-		/**
-		 * Sets a new value for property "present".
-		 *
-		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
-		 *
-		 * Default value is: true
-		 * @param [present=true] New value for property "present"
-		 * @returns Reference to "this" in order to allow method chaining
-		 */
-		setPresent(present: boolean): this;
-
-		// property: fillDirection
-
-		/**
-		 * Gets current value of property "fillDirection".
-		 *
-		 * Default value is: "Row"
-		 * @returns Value of property "fillDirection"
-		 */
-		getFillDirection(): FillDirection;
-
-		/**
-		 * Sets a new value for property "fillDirection".
-		 *
-		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
-		 *
-		 * Default value is: "Row"
-		 * @param [fillDirection="Row"] New value for property "fillDirection"
-		 * @returns Reference to "this" in order to allow method chaining
-		 */
-		setFillDirection(fillDirection: FillDirection): this;
-
-		// property: fillScope
-
-		/**
-		 * Gets current value of property "fillScope".
-		 *
-		 * Default value is: "All"
-		 * @returns Value of property "fillScope"
-		 */
-		getFillScope(): FillScope;
-
-		/**
-		 * Sets a new value for property "fillScope".
-		 *
-		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
-		 *
-		 * Default value is: "All"
-		 * @param [fillScope="All"] New value for property "fillScope"
-		 * @returns Reference to "this" in order to allow method chaining
-		 */
-		setFillScope(fillScope: FillScope): this;
-
-		// property: label
-
-		/**
-		 * Gets current value of property "label".
-		 *
-		 * Default value is: ""
-		 * @returns Value of property "label"
-		 */
-		getLabel(): string;
-
-		/**
-		 * Sets a new value for property "label".
-		 *
-		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
-		 *
-		 * Default value is: ""
-		 * @param [label=""] New value for property "label"
-		 * @returns Reference to "this" in order to allow method chaining
-		 */
-		setLabel(label: string): this;
-
-		// property: sublabel
-
-		/**
-		 * Gets current value of property "sublabel".
-		 *
-		 * Default value is: ""
-		 * @returns Value of property "sublabel"
-		 */
-		getSublabel(): string;
-
-		/**
-		 * Sets a new value for property "sublabel".
-		 *
-		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
-		 *
-		 * Default value is: ""
-		 * @param [sublabel=""] New value for property "sublabel"
-		 * @returns Reference to "this" in order to allow method chaining
-		 */
-		setSublabel(sublabel: string): this;
-
-		// property: status
-
-		/**
-		 * Gets current value of property "status".
-		 *
-		 * Default value is: "default"
-		 * @returns Value of property "status"
-		 */
-		getStatus(): string;
-
-		/**
-		 * Sets a new value for property "status".
-		 *
-		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
-		 *
-		 * Default value is: "default"
-		 * @param [status="default"] New value for property "status"
-		 * @returns Reference to "this" in order to allow method chaining
-		 */
-		setStatus(status: string): this;
-
-		// property: customClass
-
-		/**
-		 * Gets current value of property "customClass".
-		 *
-		 * Default value is: ""
-		 * @returns Value of property "customClass"
-		 */
-		getCustomClass(): string;
-
-		/**
-		 * Sets a new value for property "customClass".
-		 *
-		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
-		 *
-		 * Default value is: ""
-		 * @param [customClass=""] New value for property "customClass"
-		 * @returns Reference to "this" in order to allow method chaining
-		 */
-		setCustomClass(customClass: string): this;
-
-		// aggregation: content
-
-		/**
-		 * Gets content of aggregation "content".
-		 */
-		getContent(): Control[];
-
-		/**
-		 * Adds some content to the aggregation "content".
-		 *
-		 * @param content The content to add; if empty, nothing is inserted
-		 * @returns Reference to "this" in order to allow method chaining
-		 */
-		addContent(content: Control): this;
-
-		/**
-		 * Inserts a content into the aggregation "content".
-		 *
-		 * @param content The content to insert; if empty, nothing is inserted
-		 * @param index The "0"-based index the content should be inserted at; for
-		 *              a negative value of "iIndex", the content is inserted at position 0; for a value
-		 *              greater than the current size of the aggregation, the content is inserted at
-		 *              the last position
-		 * @returns Reference to "this" in order to allow method chaining
-		 */
-		insertContent(content: Control, index: number): this;
-
-		/**
-		 * Removes a content from the aggregation "content".
-		 *
-		 * @param content The content to remove or its index or id
-		 * @returns The removed content or "null"
-		 */
-		removeContent(content: number | string | Control): Control | null;
-
-		/**
-		 * Removes all the controls from the aggregation "content".
-		 * Additionally, it unregisters them from the hosting UIArea.
-		 *
-		 * @returns  An array of the removed elements (might be empty)
-		 */
-		removeAllContent(): Control[];
-
-		/**
-		 * Checks for the provided "sap.ui.core.Control" in the aggregation "content".
-		 * and returns its index if found or -1 otherwise.
-		 *
-		 * @param content The content whose index is looked for
-		 * @returns The index of the provided control in the aggregation if found, or -1 otherwise
-		 */
-		indexOfContent(content: Control): number;
-
-		/**
-		 * Destroys all the content in the aggregation "content".
-		 *
-		 * @returns Reference to "this" in order to allow method chaining
-		 */
-		destroyContent(): this;
-	}
+        // aggregation: content
+        getContent(): Control[];
+        addContent(content: Control): this;
+        insertContent(content: Control, index: number): this;
+        removeContent(content: number | string | Control): Control | null;
+        removeAllContent(): Control[];
+        indexOfContent(content: Control): number;
+        destroyContent(): this;
+    }
 }

@@ -146,8 +146,8 @@ const BasicTablarRenderer = {
 			rm.close("div");
 		});
 
-		// Indicator-grid overlay — empty div pinned over the grid; drop indicator
-		// children are injected at drag time, not by the renderer.
+		// Indicator-grid overlay: an empty div pinned over the grid. Drop
+		// indicator children are injected at drag time, not by the renderer.
 		rm.openStart("div");
 		rm.class("ui5MiscUtilBasicTablarIndicatorGrid");
 		rm.style("grid-template-columns", `repeat(${columns}, ${safeTrack(cellWidth)})`);

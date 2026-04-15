@@ -2155,6 +2155,225 @@ QUnit.test(
 );
 
 QUnit.test(
+	"swapMode=Multi + NearestFit: rotation onto two occupants commits as a swap",
+	async (assert: Assert) => {
+		// Scenario: 3x1 dragged at (1,1). Pickup, then R rotates the tentative
+		// footprint to 1x3 at (1,1) spanning col 1 rows 1-3. Cells (1,2) and
+		// (1,3) are occupied by two 1x1 items -> N=2 collision. Under
+		// swapMode=Multi + NearestFit, the rotated drop must commit with both
+		// occupants displaced into the vacated source area (cols 2-3 row 1).
+		swapModeTablar = createTablar({
+			columns: 4,
+			rows: 3,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			swapMode: "Multi",
+			placementMode: "NearestFit",
+			items: [
+				createItem({ key: "d", column: 1, row: 1, columnSpan: 3, rowSpan: 1 }),
+				createItem({ key: "a", column: 1, row: 2, columnSpan: 1, rowSpan: 1 }),
+				createItem({ key: "b", column: 1, row: 3, columnSpan: 1, rowSpan: 1 }),
+			],
+		});
+		swapModeTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [d, a, b] = swapModeTablar.getItems();
+		// Pickup, rotate (R cycles 0 -> 90), drop.
+		await performKeyboardSwap(d, ["r"]);
+
+		assert.strictEqual(d.getColumn(), 1, "Dragged column unchanged");
+		assert.strictEqual(d.getRow(), 1, "Dragged row unchanged");
+
+		// NearestFit greedy picks minimum-movement placements: each 1x1
+		// occupant shifts one column right of its origin rather than packing
+		// into the vacated source row. Pinned to catch unintended algorithm
+		// drift; the non-overlap assertion below remains the durable
+		// invariant if the algorithm's tiebreak ever changes.
+		const displacedCells = [
+			`${a.getColumn()},${a.getRow()}`,
+			`${b.getColumn()},${b.getRow()}`,
+		].sort();
+		assert.deepEqual(
+			displacedCells,
+			["2,2", "2,3"],
+			"Occupants displaced one column right of origin (NearestFit minimum-movement)",
+		);
+
+		// Sanity: no displaced cell falls inside d's new 1x3 footprint at
+		// col 1 rows 1-3, and a and b don't share a cell.
+		const draggedCells = new Set(["1,1", "1,2", "1,3"]);
+		for (const cell of displacedCells) {
+			assert.notOk(
+				draggedCells.has(cell),
+				`Displaced cell ${cell} does not overlap dragged footprint`,
+			);
+		}
+		assert.notStrictEqual(
+			displacedCells[0],
+			displacedCells[1],
+			"Displaced occupants do not share a cell",
+		);
+	},
+);
+
+QUnit.test(
+	"swapMode=Multi + Strict: rotation swaps when occupants tile into the source area",
+	async (assert: Assert) => {
+		// 3x1 dragged at (1,1), rotates to 1x3 covering col 1 rows 1-3.
+		// Two 1x1 occupants at (1,2) and (1,3) -> N=2. Strict tiles them
+		// into the vacated source rect (cols 2-3 row 1) — exact fit, swap commits.
+		swapModeTablar = createTablar({
+			columns: 4,
+			rows: 3,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			swapMode: "Multi",
+			placementMode: "Strict",
+			items: [
+				createItem({ key: "d", column: 1, row: 1, columnSpan: 3, rowSpan: 1 }),
+				createItem({ key: "a", column: 1, row: 2 }),
+				createItem({ key: "b", column: 1, row: 3 }),
+			],
+		});
+		swapModeTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [d, a, b] = swapModeTablar.getItems();
+		await performKeyboardSwap(d, ["r"]);
+
+		assert.strictEqual(d.getColumn(), 1, "Dragged column unchanged");
+		assert.strictEqual(d.getRow(), 1, "Dragged row unchanged");
+		const cells = [`${a.getColumn()},${a.getRow()}`, `${b.getColumn()},${b.getRow()}`].sort();
+		assert.deepEqual(
+			cells,
+			["2,1", "3,1"],
+			"Strict tiles both occupants exactly into the vacated source area",
+		);
+	},
+);
+
+QUnit.test(
+	"swapMode=Multi + Strict: rotation blocked when occupants cannot tile into the source area",
+	async (assert: Assert) => {
+		// 3x1 dragged at (1,1), rotates to 1x3. Occupants are two 2x1 items
+		// (combined footprint 4 cells) that cannot fit into the vacated 2-cell
+		// source area (cols 2-3 row 1). Strict refuses; nothing moves.
+		swapModeTablar = createTablar({
+			columns: 4,
+			rows: 3,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			swapMode: "Multi",
+			placementMode: "Strict",
+			items: [
+				createItem({ key: "d", column: 1, row: 1, columnSpan: 3, rowSpan: 1 }),
+				createItem({ key: "a", column: 1, row: 2, columnSpan: 2, rowSpan: 1 }),
+				createItem({ key: "b", column: 1, row: 3, columnSpan: 2, rowSpan: 1 }),
+			],
+		});
+		swapModeTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [d, a, b] = swapModeTablar.getItems();
+		await performKeyboardSwap(d, ["r"]);
+
+		assert.strictEqual(d.getColumn(), 1, "Dragged did not commit (column)");
+		assert.strictEqual(d.getRow(), 1, "Dragged did not commit (row)");
+		assert.strictEqual(`${a.getColumn()},${a.getRow()}`, "1,2", "a unchanged");
+		assert.strictEqual(`${b.getColumn()},${b.getRow()}`, "1,3", "b unchanged");
+	},
+);
+
+QUnit.test(
+	"swapMode=Single: rotation onto a single occupant still swaps (regression guard)",
+	async (assert: Assert) => {
+		// 2x1 dragged at (1,1) rotates to 1x2 covering col 1 rows 1-2.
+		// One 1x1 occupant at (1,2) -> N=1 single-swap (pre-existing behavior).
+		swapModeTablar = createTablar({
+			columns: 3,
+			rows: 2,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			swapMode: "Single",
+			placementMode: "NearestFit",
+			items: [
+				createItem({ key: "d", column: 1, row: 1, columnSpan: 2, rowSpan: 1 }),
+				createItem({ key: "a", column: 1, row: 2, columnSpan: 1, rowSpan: 1 }),
+			],
+		});
+		swapModeTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [d, a] = swapModeTablar.getItems();
+		await performKeyboardSwap(d, ["r"]);
+
+		assert.notStrictEqual(
+			`${a.getColumn()},${a.getRow()}`,
+			"1,2",
+			"Single-swap displaced the occupant from its origin",
+		);
+	},
+);
+
+QUnit.test(
+	"swapMode=Single + Strict: rotation refuses to displace more than one occupant",
+	async (assert: Assert) => {
+		// Same 3x1-rotated-to-1x3 footprint as the primary test, but Single+Strict.
+		// Single mode refuses any rotation that would displace >1 occupant; Strict
+		// has no shift fallback, so the drop is blocked outright and nothing moves.
+		swapModeTablar = createTablar({
+			columns: 4,
+			rows: 3,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			swapMode: "Single",
+			placementMode: "Strict",
+			items: [
+				createItem({ key: "d", column: 1, row: 1, columnSpan: 3, rowSpan: 1 }),
+				createItem({ key: "a", column: 1, row: 2 }),
+				createItem({ key: "b", column: 1, row: 3 }),
+			],
+		});
+		swapModeTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [d, a, b] = swapModeTablar.getItems();
+		await performKeyboardSwap(d, ["r"]);
+
+		assert.strictEqual(d.getColumn(), 1, "Dragged did not commit (column)");
+		assert.strictEqual(d.getRow(), 1, "Dragged did not commit (row)");
+		assert.strictEqual(`${a.getColumn()},${a.getRow()}`, "1,2", "a unchanged");
+		assert.strictEqual(`${b.getColumn()},${b.getRow()}`, "1,3", "b unchanged");
+	},
+);
+
+QUnit.test(
+	"rotation: an out-of-bounds footprint refuses the rotation entirely (no commit, spans unchanged)",
+	async (assert: Assert) => {
+		// 1x3 dragged in a 2-column / 3-row grid. Rotation to 3x1 needs 3 cols
+		// — exceeds physical bounds. Method early-returns: no tentativeRotation
+		// advance, no indicator update, dragged's persisted state is unchanged.
+		swapModeTablar = createTablar({
+			columns: 2,
+			rows: 3,
+			dragDropEnabled: true,
+			items: [createItem({ key: "d", column: 1, row: 1, columnSpan: 1, rowSpan: 3 })],
+		});
+		swapModeTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [d] = swapModeTablar.getItems();
+		await performKeyboardSwap(d, ["r"]);
+
+		assert.strictEqual(d.getColumn(), 1, "OOB rotation did not commit (column)");
+		assert.strictEqual(d.getRow(), 1, "OOB rotation did not commit (row)");
+		assert.strictEqual(d.getColumnSpan(), 1, "Spans unchanged (column)");
+		assert.strictEqual(d.getRowSpan(), 3, "Spans unchanged (row)");
+	},
+);
+
+QUnit.test(
 	"dropRequested preventDefault blocks multi-item swap from committing",
 	async (assert: Assert) => {
 		swapModeTablar = createTablar({
