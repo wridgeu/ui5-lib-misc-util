@@ -3,6 +3,7 @@ import Rotation from "ui5/misc/util/gridvis/tablar/Rotation";
 import Event from "sap/ui/base/Event";
 import { CSSSize } from "sap/ui/core/library";
 import { cssgrid } from "sap/ui/layout/library";
+import Design from "ui5/misc/util/gridvis/Design";
 import SwapMode from "ui5/misc/util/gridvis/tablar/SwapMode";
 import PlacementMode from "ui5/misc/util/gridvis/tablar/PlacementMode";
 import Control from "sap/ui/core/Control";
@@ -70,6 +71,11 @@ declare module "./Tablar" {
 		 * Gap between grid cells (CSS size)
 		 */
 		gap?: CSSSize | PropertyBindingInfo | `{${string}}`;
+
+		/**
+		 * Visual-design variant for the container surface.
+		 */
+		design?: Design | PropertyBindingInfo | `{${string}}`;
 
 		/**
 		 * Rotation in degrees (Rotation.None=0, Rotation.Quarter=90, Rotation.Half=180, Rotation.ThreeQuarter=270)
@@ -396,6 +402,31 @@ declare module "./Tablar" {
 		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		setGap(gap: CSSSize): this;
+
+		// property: design
+
+		/**
+		 * Gets current value of property "design".
+		 *
+		 * Visual-design variant for the container surface.
+		 *
+		 * Default value is: "Grey"
+		 * @returns Value of property "design"
+		 */
+		getDesign(): Design;
+
+		/**
+		 * Sets a new value for property "design".
+		 *
+		 * Visual-design variant for the container surface.
+		 *
+		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
+		 *
+		 * Default value is: "Grey"
+		 * @param [design="Grey"] New value for property "design"
+		 * @returns Reference to "this" in order to allow method chaining
+		 */
+		setDesign(design: Design): this;
 
 		// property: rotation
 

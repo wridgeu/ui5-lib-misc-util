@@ -1195,6 +1195,99 @@ QUnit.test("Strict swap: returns null when source occupied", (assert: Assert) =>
 });
 
 QUnit.test(
+	"Strict swap: shifts occupant anchor so footprint contains source (1x1→top of 1x2)",
+	(assert: Assert) => {
+		// Tall 1x2 occupant spans (col 3, rows 1-2). Small 1x1 dragged at (col 3, row 3).
+		// User targets (3, 1) — dragged fits there. Literal anchor-swap would place the
+		// tall at (3, 3) which overflows row 4; shifted anchor (3, 2) fits and its
+		// footprint (3, 2-3) still contains the source cell (3, 3).
+		pmTablar = createTablar({
+			columns: 3,
+			rows: 3,
+			placementMode: "Strict",
+			items: [
+				createItem({ key: "tall", column: 3, row: 1, columnSpan: 1, rowSpan: 2 }),
+				createItem({ key: "small", column: 3, row: 3, columnSpan: 1, rowSpan: 1 }),
+			],
+		});
+		const items = pmTablar.getItems();
+		const result = swapInternals(pmTablar)._findSwapPosition(
+			items[1].getId(),
+			1,
+			1,
+			3,
+			1,
+			items[0],
+			3,
+			3,
+			items,
+		);
+		assert.deepEqual(result, { column: 3, row: 2 }, "occupant shifts up to contain source");
+	},
+);
+
+QUnit.test(
+	"Strict swap: shifts occupant anchor horizontally (1x1→left of 2x1)",
+	(assert: Assert) => {
+		// Wide 2x1 occupant spans (cols 2-3, row 1), 4-col grid. Small 1x1 at (col 4, row 1).
+		// Target (2, 1) — literal anchor-swap puts wide at (4, 1) which overflows col 5;
+		// shifted anchor (3, 1) fits and the footprint (3-4, 1) still contains source col 4.
+		pmTablar = createTablar({
+			columns: 4,
+			rows: 1,
+			placementMode: "Strict",
+			items: [
+				createItem({ key: "wide", column: 2, row: 1, columnSpan: 2, rowSpan: 1 }),
+				createItem({ key: "small", column: 4, row: 1, columnSpan: 1, rowSpan: 1 }),
+			],
+		});
+		const items = pmTablar.getItems();
+		const result = swapInternals(pmTablar)._findSwapPosition(
+			items[1].getId(),
+			1,
+			1,
+			2,
+			1,
+			items[0],
+			4,
+			1,
+			items,
+		);
+		assert.deepEqual(result, { column: 3, row: 1 }, "occupant shifts right to contain source");
+	},
+);
+
+QUnit.test(
+	"Strict swap: literal anchor preferred when it fits (regression for same-span)",
+	(assert: Assert) => {
+		// Two 1x1 items — anchor-search must still prefer the literal (source) anchor
+		// over any equivalent shifted alternative.
+		pmTablar = createTablar({
+			columns: 3,
+			rows: 1,
+			placementMode: "Strict",
+			items: [
+				createItem({ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 }),
+				createItem({ key: "b", column: 2, row: 1, columnSpan: 1, rowSpan: 1 }),
+			],
+		});
+		const items = pmTablar.getItems();
+		const result = swapInternals(pmTablar)._findSwapPosition(
+			items[0].getId(),
+			1,
+			1,
+			2,
+			1,
+			items[1],
+			1,
+			1,
+			items,
+		);
+		assert.deepEqual(result, { column: 1, row: 1 }, "literal anchor-swap used");
+	},
+);
+
+QUnit.test(
 	"NearestFit swap (regression): finds alternative when source blocked",
 	(assert: Assert) => {
 		// Use same layout as above. NearestFit should find an alternative position for the displaced.
@@ -2183,3 +2276,37 @@ QUnit.test(
 		);
 	},
 );
+QUnit.module("Tablar design");
+
+QUnit.test("design property emits the expected modifier class", async (assert: Assert) => {
+	const t = createTablar({ design: "Blue" });
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	assert.ok(
+		t.getDomRef()!.classList.contains("ui5MiscUtilTablar--design-blue"),
+		"Blue variant class present",
+	);
+	t.setDesign("Red");
+	await nextUIUpdate();
+	assert.ok(
+		t.getDomRef()!.classList.contains("ui5MiscUtilTablar--design-red"),
+		"Red variant class present after setDesign",
+	);
+	assert.notOk(
+		t.getDomRef()!.classList.contains("ui5MiscUtilTablar--design-blue"),
+		"Blue variant class removed after switching to Red",
+	);
+	t.destroy();
+});
+
+QUnit.test("design=None sets border: 0 on the DOM element", async (assert: Assert) => {
+	const t = createTablar({ design: "None" });
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const style = window.getComputedStyle(t.getDomRef()!);
+	assert.strictEqual(style.borderTopWidth, "0px", "border-top-width is 0 for None");
+	assert.strictEqual(style.borderRightWidth, "0px", "border-right-width is 0 for None");
+	assert.strictEqual(style.borderBottomWidth, "0px", "border-bottom-width is 0 for None");
+	assert.strictEqual(style.borderLeftWidth, "0px", "border-left-width is 0 for None");
+	t.destroy();
+});

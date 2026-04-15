@@ -190,6 +190,12 @@ export default class Tablar extends Control {
 			},
 			/** Gap between grid cells (CSS size) */
 			gap: { type: "sap.ui.core.CSSSize", group: "Appearance", defaultValue: "0.25rem" },
+			/** Visual-design variant for the container surface. */
+			design: {
+				type: "ui5.misc.util.gridvis.Design",
+				group: "Appearance",
+				defaultValue: "Grey",
+			},
 			/** Rotation in degrees (Rotation.None=0, Rotation.Quarter=90, Rotation.Half=180, Rotation.ThreeQuarter=270) */
 			rotation: {
 				type: "ui5.misc.util.gridvis.tablar.Rotation",
@@ -494,7 +500,7 @@ export default class Tablar extends Control {
 		const rb = this._getResourceBundle();
 		if (!rb) return;
 		const text = rb.getText(key, args.map(String)) ?? "";
-		InvisibleMessage.getInstance().announce(text, InvisibleMessageMode.Assertive);
+		InvisibleMessage.getInstance().announce(text, InvisibleMessageMode.Polite);
 	}
 
 	/**
@@ -1485,31 +1491,62 @@ export default class Tablar extends Control {
 			rowSpan: draggedRowSpan,
 		};
 
-		// Strict: the only valid target is the dragged item's source position.
-		// Exclude both the dragged (moving away from source) and the displaced
-		// (moving to source) from the collision check, then verify the displaced
-		// would not overlap the dragged at its new target.
+		// Strict: the displaced item relocates to an anchor whose footprint
+		// CONTAINS the dragged's source cell. Literal anchor-swap (anchor =
+		// source) is preferred; when that would overflow the grid or
+		// collide, fall back to shifted anchors. This avoids asymmetric
+		// swap behavior for differently-spanned items — e.g. a 1x1
+		// dragged onto the top cell of a 1x2 occupant can still swap,
+		// with the occupant shifting its footprint to contain the source.
 		if (this.getPlacementMode() === "Strict") {
 			const otherItems = items.filter(
 				(it) => it.getId() !== draggedId && it.getId() !== occItem.getId(),
 			);
-			const sourceCollision = checkCollision(
-				sourceCol,
-				sourceRow,
-				occSpans.columnSpan,
-				occSpans.rowSpan,
-				cols,
-				rows,
-				otherItems,
-			);
-			if (!sourceCollision.fits) return null;
-			const overlapsDragged = !(
-				draggedAtTarget.column >= sourceCol + occSpans.columnSpan ||
-				sourceCol >= draggedAtTarget.column + draggedAtTarget.columnSpan ||
-				draggedAtTarget.row >= sourceRow + occSpans.rowSpan ||
-				sourceRow >= draggedAtTarget.row + draggedAtTarget.rowSpan
-			);
-			return overlapsDragged ? null : { column: sourceCol, row: sourceRow };
+			const occCS = occSpans.columnSpan;
+			const occRS = occSpans.rowSpan;
+
+			const minAc = Math.max(1, sourceCol - occCS + 1);
+			const maxAc = Math.min(sourceCol, cols - occCS + 1);
+			const minAr = Math.max(1, sourceRow - occRS + 1);
+			const maxAr = Math.min(sourceRow, rows - occRS + 1);
+
+			const overlapsDraggedAt = (ac: number, ar: number): boolean => {
+				const overlapsCol = !(
+					draggedAtTarget.column >= ac + occCS ||
+					ac >= draggedAtTarget.column + draggedAtTarget.columnSpan
+				);
+				const overlapsRow = !(
+					draggedAtTarget.row >= ar + occRS ||
+					ar >= draggedAtTarget.row + draggedAtTarget.rowSpan
+				);
+				return overlapsCol && overlapsRow;
+			};
+
+			const candidates: Array<{ col: number; row: number; dist: number }> = [];
+			for (let ar = minAr; ar <= maxAr; ar++) {
+				for (let ac = minAc; ac <= maxAc; ac++) {
+					const dist = Math.abs(sourceCol - ac) + Math.abs(sourceRow - ar);
+					candidates.push({ col: ac, row: ar, dist });
+				}
+			}
+			candidates.sort((a, b) => a.dist - b.dist);
+
+			for (const cand of candidates) {
+				if (overlapsDraggedAt(cand.col, cand.row)) continue;
+				const fit = checkCollision(
+					cand.col,
+					cand.row,
+					occCS,
+					occRS,
+					cols,
+					rows,
+					otherItems,
+				);
+				if (fit.fits) {
+					return { column: cand.col, row: cand.row };
+				}
+			}
+			return null;
 		}
 
 		// NearestFit: axis-biased search for the displaced item's landing spot.

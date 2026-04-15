@@ -811,6 +811,166 @@ Custom cell content via aggregation:
 </tablar:TablarItem>
 ```
 
+#### Design (container visual style)
+
+The `design` property switches the container between five visual styles. The three coloured variants are brand-coded and do not track the active UI5 theme. `White` is fully theme-responsive. `None` is completely invisible.
+
+| Value     | Appearance                                                                    |
+| --------- | ----------------------------------------------------------------------------- |
+| `"Grey"`  | Grey gradient with a subtle diagonal-weave texture. **Default.**              |
+| `"Blue"`  | Blue gradient with a subtle diagonal-weave texture.                           |
+| `"Red"`   | Red gradient with a subtle diagonal-weave texture.                            |
+| `"White"` | Theme-responsive neutral surface (`var(--sapGroup_ContentBackground)`).       |
+| `"None"`  | Truly invisible: no background, no border. Consumers add their own if needed. |
+
+The three coloured variants are **brand-coded gradients** — chosen to evoke industrial warehouse fixtures but not tracked by the UI5 theme. The `White` variant is fully theme-responsive. `None` is fully transparent.
+
+Three customization paths, from lightest to heaviest:
+
+1. **Pick a variant** via `design="Grey" | "Blue" | "Red" | "White" | "None"` (default: `"Grey"`).
+2. **Override the variant defaults** via the `--ui5MiscUtilTablar-background` and `--ui5MiscUtilTablar-borderColor` CSS custom properties — these always win over any built-in variant, regardless of which value is active.
+3. **Full custom skin**: set `design="None"` and write any CSS targeting `.ui5MiscUtilTablar`.
+
+```xml
+<!-- Pick a built-in variant -->
+<tablar:Tablar design="Blue" ... />
+
+<!-- Override the variant's border via CSS custom prop -->
+<tablar:Tablar design="Grey" class="myTablar" ... />
+<!-- .myTablar { --ui5MiscUtilTablar-borderColor: var(--sapHighlightColor); } -->
+
+<!-- Fully custom look -->
+<tablar:Tablar design="None" class="myTablar" ... />
+<!-- .myTablar.ui5MiscUtilTablar { background: var(--sapGroup_ContentBackground); } -->
+```
+
+### gridvis/basictablar
+
+Simplified sibling of `gridvis/tablar` for consumers who want CSS-Grid + drag-and-drop without rotation, animation, or NearestFit placement.
+
+## Choosing between `Tablar` and `BasicTablar`
+
+Use `BasicTablar` when:
+
+- You do not need item or grid rotation.
+- You are happy with instant position commits (no swap-displacement animation).
+- A blocked drop should stay blocked — no NearestFit fallback.
+- You do not need the secondary swap-destination preview indicator.
+
+Use `Tablar` when any of the above are false.
+
+Both controls share the same drag-and-drop semantics (primary drop indicator,
+event surface, auto-commit, `dropFilter`, accessibility), the same CSS-Grid
+container model, and the same state-class contract.
+
+#### Properties
+
+| Property          | Type                                 | Default     | Description                                                                              |
+| ----------------- | ------------------------------------ | ----------- | ---------------------------------------------------------------------------------------- |
+| `width`           | `sap.ui.core.CSSSize`                | `""`        | Container width. Empty = auto (see sizing contract below).                               |
+| `height`          | `sap.ui.core.CSSSize`                | `""`        | Container height.                                                                        |
+| `columns`         | `int`                                | `1`         | Number of grid columns.                                                                  |
+| `rows`            | `int`                                | `1`         | Number of grid rows.                                                                     |
+| `cellWidth`       | `sap.ui.layout.cssgrid.CSSGridTrack` | `"1fr"`     | Per-column track size. Wrapped in `minmax(0, …)` unless value already contains `minmax`. |
+| `cellHeight`      | `sap.ui.layout.cssgrid.CSSGridTrack` | `"5rem"`    | Per-row track size.                                                                      |
+| `gap`             | `sap.ui.core.CSSSize`                | `"0.25rem"` | Gap between cells.                                                                       |
+| `design`          | `Design`                             | `"Grey"`    | Container visual variant: `"Grey"`, `"Blue"`, `"Red"`, `"White"`, `"None"`. See below.   |
+| `dragDropEnabled` | `boolean`                            | `false`     | Enables drag-and-drop.                                                                   |
+| `dropSwapEnabled` | `boolean`                            | `false`     | Enables swap on drop (requires `dragDropEnabled`).                                       |
+| `dropFilter`      | `function \| null`                   | `null`      | `(item, column, row) => boolean` — return `false` to veto a drop target.                 |
+| `showGrid`        | `boolean`                            | `false`     | Renders a debug-grid overlay that visualizes every cell position.                        |
+
+#### Aggregations
+
+- `items: BasicTablarItem[]` (default aggregation)
+
+#### Associations
+
+- `ariaLabelledBy: sap.ui.core.Control[]`
+
+#### Events
+
+| Event           | Cancelable | Payload                                                                                                         |
+| --------------- | ---------- | --------------------------------------------------------------------------------------------------------------- |
+| `press`         | no         | `column`, `row`, `item`, `browserEvent`                                                                         |
+| `dragStart`     | yes        | `item`, `sourceColumn`, `sourceRow`, `browserEvent`                                                             |
+| `dragEnd`       | no         | `item`, `browserEvent`                                                                                          |
+| `dropRequested` | yes        | `dragged`, `targetColumn`, `targetRow`, `occupyingItems`, `action`, `browserEvent`                              |
+| `drop`          | no         | `dragged`, `sourceColumn`, `sourceRow`, `targetColumn`, `targetRow`, `occupyingItems`, `result`, `browserEvent` |
+
+`dragStart` and `dropRequested` are cancelable: call `preventDefault()` to block the drag from starting or to veto a specific drop target, respectively. `action` on `dropRequested` is `"move"`, `"swap"`, or `"blocked"`. `result` on `drop` is a `{ success: boolean; reason: string }` object (`BasicTablarDragResult`).
+
+#### `BasicTablarItem` properties
+
+| Property     | Type     | Default | Description                                                         |
+| ------------ | -------- | ------- | ------------------------------------------------------------------- |
+| `key`        | `string` | `""`    | Unique item key.                                                    |
+| `column`     | `int`    | `1`     | Grid column (1-based).                                              |
+| `row`        | `int`    | `1`     | Grid row (1-based).                                                 |
+| `columnSpan` | `int`    | `1`     | Number of columns the item spans.                                   |
+| `rowSpan`    | `int`    | `1`     | Number of rows the item spans.                                      |
+| `title`      | `string` | `""`    | Primary label rendered in the cell.                                 |
+| `subtitle`   | `string` | `""`    | Secondary label rendered below the title.                           |
+| `state`      | `string` | `""`    | State string written as CSS class suffix (see State styling below). |
+
+`BasicTablarItem` also exposes a default aggregation `content: sap.ui.core.Control[]`; when provided, the rendered children replace the built-in `title` / `subtitle` template.
+
+`BasicTablarItem` has no `rotation` property. Use `Tablar` / `TablarItem` if rotation is required.
+
+> **Note:** `BasicTablar` always auto-commits position changes on drop — there is no `dragDropAutoUpdate` toggle. Consumers observe the committed position via the `drop` event or two-way binding propagation.
+
+#### State styling
+
+State styling follows the same contract as `Tablar`: the `state` property value is appended as a CSS class suffix (`ui5MiscUtilBasicTablarCell--{state}`). The library ships defaults for the four standard `sap.ui.core.ValueState` values (`success`, `error`, `warning`, `information`). Any other string is consumer-defined with no library CSS.
+
+CSS custom property namespaces: `--ui5MiscUtilBasicTablar-*` (container) and `--ui5MiscUtilBasicTablarCell-*` (cells). These are separate from `Tablar`'s `--ui5MiscUtilTablar-*` namespace.
+
+#### Design (container visual style)
+
+The `design` property switches the container between five visual styles, identical in semantics to `Tablar` for visual consistency:
+
+| Value     | Appearance                                                                    |
+| --------- | ----------------------------------------------------------------------------- |
+| `"Grey"`  | Grey gradient with a subtle diagonal-weave texture. **Default.**              |
+| `"Blue"`  | Blue gradient with a subtle diagonal-weave texture.                           |
+| `"Red"`   | Red gradient with a subtle diagonal-weave texture.                            |
+| `"White"` | Theme-responsive neutral surface (`var(--sapGroup_ContentBackground)`).       |
+| `"None"`  | Truly invisible: no background, no border. Consumers add their own if needed. |
+
+Same brand-coded vs. theme-responsive distinction as `Tablar` — the three coloured variants are fixed industrial hues; `White` tracks the active UI5 theme.
+
+Three customization paths:
+
+1. **Pick a variant** via `design="Grey" | "Blue" | "Red" | "White" | "None"` (default: `"Grey"`).
+2. **Override the variant defaults** via the `--ui5MiscUtilBasicTablar-background` and `--ui5MiscUtilBasicTablar-borderColor` CSS custom properties — these always win over any built-in variant.
+3. **Full custom skin**: set `design="None"` and write any CSS targeting `.ui5MiscUtilBasicTablar`.
+
+#### Usage example
+
+```xml
+<mvc:View
+  xmlns:mvc="sap.ui.core.mvc"
+  xmlns:basictablar="ui5.misc.util.gridvis.basictablar">
+
+  <basictablar:BasicTablar
+    columns="4" rows="3"
+    cellHeight="5rem" gap="0.25rem"
+    dragDropEnabled="true"
+    dropSwapEnabled="true"
+    press=".onCellPress"
+    drop=".onCellDrop"
+    items="{/items}">
+    <basictablar:BasicTablarItem
+      key="{key}"
+      column="{column}" row="{row}"
+      columnSpan="{columnSpan}" rowSpan="{rowSpan}"
+      title="{title}" subtitle="{subtitle}"
+      state="{state}" />
+  </basictablar:BasicTablar>
+
+</mvc:View>
+```
+
 ### gridvis/binvis
 
 CSS Grid-based control visualizing a container divided into segments in a configurable NxM layout. Segment ordering is determined by the `startCorner` property (which corner segment 0 occupies) and the `fillOrder` property (`"Spiral"` for clockwise perimeter walk spiraling inward, or `"Row"` for row-by-row fill).

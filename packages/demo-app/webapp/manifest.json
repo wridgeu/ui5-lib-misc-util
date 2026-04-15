@@ -62,6 +62,11 @@
 					"target": "messageBoxSequencer"
 				},
 				{ "name": "gridvisTablar", "pattern": "gridvis-tablar", "target": "gridvisTablar" },
+				{
+					"name": "gridvisBasicTablar",
+					"pattern": "gridvis-basictablar",
+					"target": "gridvisBasicTablar"
+				},
 				{ "name": "gridvisBinVis", "pattern": "gridvis-binvis", "target": "gridvisBinVis" },
 				{
 					"name": "gridvisDynamicGrid",
@@ -76,6 +81,11 @@
 				"messaging": { "viewName": "Messaging", "viewLevel": 2 },
 				"messageBoxSequencer": { "viewName": "MessageBoxSequencer", "viewLevel": 2 },
 				"gridvisTablar": { "viewName": "GridvisTablar", "viewLevel": 2 },
+				"gridvisBasicTablar": {
+					"viewId": "gridvisBasicTablar",
+					"viewName": "GridvisBasicTablar",
+					"viewLevel": 2
+				},
 				"gridvisBinVis": { "viewName": "GridvisBinVis", "viewLevel": 2 },
 				"gridvisDynamicGrid": { "viewName": "GridvisDynamicGrid", "viewLevel": 2 },
 				"focus": { "viewName": "Focus", "viewLevel": 2 }

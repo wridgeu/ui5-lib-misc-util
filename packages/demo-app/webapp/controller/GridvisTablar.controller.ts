@@ -42,6 +42,7 @@ export default class GridvisTablar extends BaseController {
 			placementMode: "NearestFit",
 			noDropZonesEnabled: false,
 			cornerStyle: "rounded",
+			design: "Grey",
 			activePreset: "default",
 			rotationAwareContent: false,
 			selectedItemKey: "",
@@ -57,7 +58,7 @@ export default class GridvisTablar extends BaseController {
 			{ keys: "<span><kbd>Arrow</kbd> keys</span>", description: "Navigate between cells" },
 			{ keys: "<span><kbd>Space</kbd></span>", description: "Pick up / drop focused item" },
 			{ keys: "<span><kbd>R</kbd></span>", description: "Rotate item while dragging" },
-			{ keys: "<span><kbd>Enter</kbd></span>", description: "Confirm drop" },
+			{ keys: "<span><kbd>Enter</kbd></span>", description: "Activate focused item (press)" },
 			{ keys: "<span><kbd>Escape</kbd></span>", description: "Cancel drag" },
 			{
 				keys: "<span><kbd>Home</kbd> / <kbd>End</kbd></span>",
@@ -172,6 +173,12 @@ export default class GridvisTablar extends BaseController {
 		this.logEvent(
 			`RotateRequested: ${item?.getTitle() || item?.getKey()} ${oldRot}° → ${newRot}°`,
 		);
+	}
+
+	public onDesignChange(event: Select$ChangeEvent): void {
+		const selectedItem = event.getParameter("selectedItem");
+		if (!selectedItem) return;
+		this.logEvent(`Design changed to: ${selectedItem.getKey()}`);
 	}
 
 	public onCornerStyleChange(event: Select$ChangeEvent): void {
@@ -732,6 +739,7 @@ export default class GridvisTablar extends BaseController {
 				showSwapDestination: true,
 				placementMode: "NearestFit",
 				cornerStyle: "rounded",
+				design: "Grey",
 				noDropZonesEnabled: false,
 				activePreset: "default",
 				rotationAwareContent: false,

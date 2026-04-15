@@ -1,0 +1,659 @@
+import type { Select$ChangeEvent } from "sap/m/Select";
+import type Popover from "sap/m/Popover";
+import type Control from "sap/ui/core/Control";
+import JSONModel from "sap/ui/model/json/JSONModel";
+import type BasicTablar from "ui5/misc/util/gridvis/basictablar/BasicTablar";
+import type {
+	BasicTablar$PressEvent,
+	BasicTablar$DropRequestedEvent,
+	BasicTablar$DropEvent,
+} from "ui5/misc/util/gridvis/basictablar/BasicTablar";
+import type { BasicTablarDragResult } from "ui5/misc/util/gridvis/basictablar/types";
+import BaseController from "./BaseController";
+
+/**
+ * @namespace demo.util.app.controller
+ */
+export default class GridvisBasicTablar extends BaseController {
+	private static readonly NO_DROP_CELLS = new Set(["3,3", "4,3"]);
+
+	public onInit(): void {
+		const tablarModel = new JSONModel();
+		tablarModel.loadData(sap.ui.require.toUrl("demo/util/app/model/tablarData.json"));
+		this.getView()!.setModel(tablarModel, "tablar");
+
+		const playgroundModel = new JSONModel({
+			columns: 4,
+			rows: 3,
+			cellWidth: "1fr",
+			cellHeight: "5rem",
+			width: "",
+			height: "",
+			gap: "0.25rem",
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			showGrid: false,
+			noDropZonesEnabled: false,
+			cornerStyle: "rounded",
+			design: "Grey",
+			activePreset: "default",
+			selectedItemKey: "",
+			selectedItemColumn: 0,
+			selectedItemRow: 0,
+			selectedItemColumnSpan: 1,
+			selectedItemRowSpan: 1,
+			eventLog: "",
+		});
+		this.getView()!.setModel(playgroundModel, "playground");
+
+		const shortcutsModel = new JSONModel([
+			{ keys: "<span><kbd>Arrow</kbd> keys</span>", description: "Navigate between cells" },
+			{ keys: "<span><kbd>Space</kbd></span>", description: "Pick up / drop focused item" },
+			{ keys: "<span><kbd>Enter</kbd></span>", description: "Activate focused item (press)" },
+			{ keys: "<span><kbd>Escape</kbd></span>", description: "Cancel drag" },
+			{
+				keys: "<span><kbd>Home</kbd> / <kbd>End</kbd></span>",
+				description: "Jump to first / last cell",
+			},
+		]);
+		this.getView()!.setModel(shortcutsModel, "shortcuts");
+	}
+
+	public onCellPress(event: BasicTablar$PressEvent): void {
+		const col = event.getParameter("column");
+		const row = event.getParameter("row");
+		const item = event.getParameter("item");
+		const detail = item ? item.getTitle() : "empty";
+		this.logEvent(`Press: cell (${col}, ${row}) - ${detail}`);
+
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		if (item) {
+			playgroundModel.setProperty("/selectedItemKey", item.getKey() || "");
+			playgroundModel.setProperty("/selectedItemColumn", item.getColumn());
+			playgroundModel.setProperty("/selectedItemRow", item.getRow());
+			playgroundModel.setProperty("/selectedItemColumnSpan", item.getColumnSpan());
+			playgroundModel.setProperty("/selectedItemRowSpan", item.getRowSpan());
+		} else {
+			playgroundModel.setProperty("/selectedItemKey", "");
+		}
+	}
+
+	public onSelectedItemSpanChange(): void {
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		const key = playgroundModel.getProperty("/selectedItemKey") as string;
+		if (!key) return;
+		const newColSpan = playgroundModel.getProperty("/selectedItemColumnSpan") as number;
+		const newRowSpan = playgroundModel.getProperty("/selectedItemRowSpan") as number;
+		const tablar = this.byId("demoBasicTablar") as BasicTablar | undefined;
+		const item = tablar?.getItems().find((it) => it.getKey() === key);
+		if (!item) return;
+		item.setColumnSpan(newColSpan);
+		item.setRowSpan(newRowSpan);
+	}
+
+	public onDeselectItem(): void {
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		playgroundModel.setProperty("/selectedItemKey", "");
+	}
+
+	public onDropRequested(event: BasicTablar$DropRequestedEvent): void {
+		const action = event.getParameter("action");
+		const col = event.getParameter("targetColumn");
+		const row = event.getParameter("targetRow");
+		this.logEvent(`DropRequested: action=${action} at (${col}, ${row})`);
+	}
+
+	public onNoDropZonesChange(): void {
+		const model = this.getView()!.getModel("playground") as JSONModel;
+		const enabled = model.getProperty("/noDropZonesEnabled") as boolean;
+
+		const filter = enabled
+			? (_item: unknown, col: number, row: number) =>
+					!GridvisBasicTablar.NO_DROP_CELLS.has(`${col},${row}`)
+			: null;
+
+		(this.byId("demoBasicTablar") as BasicTablar)?.setDropFilter(filter);
+
+		this.logEvent(
+			enabled
+				? "No-drop zones enabled (dropFilter set)"
+				: "No-drop zones disabled (dropFilter cleared)",
+		);
+	}
+
+	public onNoDropInfoPress(): void {
+		const popover = this.byId("noDropInfoPopover") as Popover;
+		const button = this.byId("noDropInfoBtn") as Control;
+		popover.openBy(button);
+	}
+
+	public onCellDrop(event: BasicTablar$DropEvent): void {
+		const result = event.getParameter("result") as BasicTablarDragResult | undefined;
+		const srcCol = event.getParameter("sourceColumn");
+		const srcRow = event.getParameter("sourceRow");
+		const col = event.getParameter("targetColumn");
+		const row = event.getParameter("targetRow");
+		this.logEvent(
+			`Drop: (${srcCol},${srcRow}) -> (${col},${row}) - ${result?.success ? "OK" : "FAIL"}: ${result?.reason}`,
+		);
+	}
+
+	public onDesignChange(event: Select$ChangeEvent): void {
+		const selectedItem = event.getParameter("selectedItem");
+		if (!selectedItem) return;
+		this.logEvent(`Design changed to: ${selectedItem.getKey()}`);
+	}
+
+	public onCornerStyleChange(event: Select$ChangeEvent): void {
+		const selectedItem = event.getParameter("selectedItem");
+		if (!selectedItem) return;
+		const tablar = this.byId("demoBasicTablar") as Control;
+
+		if (selectedItem.getKey() === "sharp") {
+			tablar?.addStyleClass("demoTablarSharpCorners");
+		} else {
+			tablar?.removeStyleClass("demoTablarSharpCorners");
+		}
+	}
+
+	public onScenarioPresetChange(event: Select$ChangeEvent): void {
+		const selectedItem = event.getParameter("selectedItem");
+		if (!selectedItem) return;
+		const key = selectedItem.getKey();
+		if (!key) return;
+		const scenarios: Record<string, Record<string, unknown>> = {
+			fluid: {
+				columns: 4,
+				rows: 3,
+				cellWidth: "1fr",
+				cellHeight: "5rem",
+				width: "",
+				height: "",
+			},
+			pegboard: {
+				columns: 4,
+				rows: 3,
+				cellWidth: "8rem",
+				cellHeight: "5rem",
+				width: "",
+				height: "",
+			},
+			fluidInFixed: {
+				columns: 4,
+				rows: 3,
+				cellWidth: "1fr",
+				cellHeight: "1fr",
+				width: "40rem",
+				height: "15rem",
+			},
+			fixedInFixed: {
+				columns: 4,
+				rows: 3,
+				cellWidth: "8rem",
+				cellHeight: "5rem",
+				width: "40rem",
+				height: "15rem",
+			},
+			overflow: {
+				columns: 6,
+				rows: 3,
+				cellWidth: "10rem",
+				cellHeight: "5rem",
+				width: "20rem",
+				height: "",
+			},
+			autoCells: {
+				columns: 4,
+				rows: 3,
+				cellWidth: "auto",
+				cellHeight: "auto",
+				width: "",
+				height: "",
+			},
+			largeGrid: {
+				columns: 10,
+				rows: 10,
+				cellWidth: "3rem",
+				cellHeight: "3rem",
+				width: "",
+				height: "",
+			},
+		};
+		const patch = scenarios[key];
+		if (!patch) return;
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		for (const [prop, value] of Object.entries(patch)) {
+			playgroundModel.setProperty(`/${prop}`, value);
+		}
+		playgroundModel.setProperty("/selectedItemKey", "");
+	}
+
+	public onLayoutPresetChange(event: Select$ChangeEvent): void {
+		const selectedItem = event.getParameter("selectedItem");
+		if (!selectedItem) return;
+		const key = selectedItem.getKey();
+		const tablarModel = this.getView()!.getModel("tablar") as JSONModel;
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		playgroundModel.setProperty("/activePreset", key);
+
+		const layouts: Record<string, { columns: number; rows: number; items: object[] }> = {
+			default: {
+				columns: 4,
+				rows: 3,
+				items: [
+					{
+						key: "item1",
+						column: 1,
+						row: 1,
+						columnSpan: 2,
+						rowSpan: 1,
+						title: "Item 1",
+						subtitle: "Large item",
+						state: "",
+					},
+					{
+						key: "item2",
+						column: 3,
+						row: 1,
+						columnSpan: 1,
+						rowSpan: 2,
+						title: "Item 2",
+						subtitle: "Tall item",
+						state: "",
+					},
+					{
+						key: "item3",
+						column: 4,
+						row: 1,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "Item 3",
+						subtitle: "",
+						state: "",
+					},
+					{
+						key: "item4",
+						column: 1,
+						row: 2,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "Item 4",
+						subtitle: "Small",
+						state: "",
+					},
+					{
+						key: "item5",
+						column: 2,
+						row: 2,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "Item 5",
+						subtitle: "",
+						state: "",
+					},
+					{
+						key: "item6",
+						column: 1,
+						row: 3,
+						columnSpan: 2,
+						rowSpan: 1,
+						title: "Item 6",
+						subtitle: "Bottom row",
+						state: "",
+					},
+					{
+						key: "item7",
+						column: 4,
+						row: 2,
+						columnSpan: 1,
+						rowSpan: 2,
+						title: "Item 7",
+						subtitle: "Corner item",
+						state: "",
+					},
+				],
+			},
+			states: {
+				columns: 4,
+				rows: 3,
+				items: [
+					{
+						key: "state-success",
+						column: 1,
+						row: 1,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "Success",
+						subtitle: "library default",
+						state: "success",
+					},
+					{
+						key: "state-error",
+						column: 2,
+						row: 1,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "Error",
+						subtitle: "library default",
+						state: "error",
+					},
+					{
+						key: "state-warning",
+						column: 3,
+						row: 1,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "Warning",
+						subtitle: "library default",
+						state: "warning",
+					},
+					{
+						key: "state-information",
+						column: 4,
+						row: 1,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "Information",
+						subtitle: "library default",
+						state: "information",
+					},
+					{
+						key: "state-none",
+						column: 1,
+						row: 2,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "None",
+						subtitle: "base styling",
+						state: "",
+					},
+					{
+						key: "state-occupied",
+						column: 2,
+						row: 2,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "Occupied",
+						subtitle: "custom state",
+						state: "occupied",
+					},
+					{
+						key: "state-active",
+						column: 3,
+						row: 2,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "Active",
+						subtitle: "custom state",
+						state: "active",
+					},
+					{
+						key: "state-blocked",
+						column: 4,
+						row: 2,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "Blocked",
+						subtitle: "custom state",
+						state: "blocked",
+					},
+				],
+			},
+			sparse: {
+				columns: 5,
+				rows: 4,
+				items: [
+					{
+						key: "hu1",
+						column: 1,
+						row: 1,
+						columnSpan: 2,
+						rowSpan: 1,
+						title: "HU-001",
+						subtitle: "",
+						state: "occupied",
+					},
+					{
+						key: "hu2",
+						column: 4,
+						row: 1,
+						columnSpan: 1,
+						rowSpan: 2,
+						title: "HU-002",
+						subtitle: "Tall",
+						state: "active",
+					},
+					{
+						key: "hu3",
+						column: 2,
+						row: 2,
+						columnSpan: 2,
+						rowSpan: 1,
+						title: "HU-003",
+						subtitle: "",
+						state: "",
+					},
+					{
+						key: "hu4",
+						column: 3,
+						row: 3,
+						columnSpan: 2,
+						rowSpan: 1,
+						title: "HU-004",
+						subtitle: "Wide",
+						state: "warning",
+					},
+				],
+			},
+			full: {
+				columns: 3,
+				rows: 3,
+				items: [
+					{
+						key: "a",
+						column: 1,
+						row: 1,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "A",
+						subtitle: "",
+						state: "occupied",
+					},
+					{
+						key: "b",
+						column: 2,
+						row: 1,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "B",
+						subtitle: "",
+						state: "active",
+					},
+					{
+						key: "c",
+						column: 3,
+						row: 1,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "C",
+						subtitle: "",
+						state: "",
+					},
+					{
+						key: "d",
+						column: 1,
+						row: 2,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "D",
+						subtitle: "",
+						state: "warning",
+					},
+					{
+						key: "e",
+						column: 2,
+						row: 2,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "E",
+						subtitle: "",
+						state: "",
+					},
+					{
+						key: "f",
+						column: 3,
+						row: 2,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "F",
+						subtitle: "",
+						state: "blocked",
+					},
+					{
+						key: "g",
+						column: 1,
+						row: 3,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "G",
+						subtitle: "",
+						state: "",
+					},
+					{
+						key: "h",
+						column: 2,
+						row: 3,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "H",
+						subtitle: "",
+						state: "occupied",
+					},
+					{
+						key: "i",
+						column: 3,
+						row: 3,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "I",
+						subtitle: "",
+						state: "active",
+					},
+				],
+			},
+			spanning: {
+				columns: 6,
+				rows: 4,
+				items: [
+					{
+						key: "s1",
+						column: 1,
+						row: 1,
+						columnSpan: 3,
+						rowSpan: 2,
+						title: "Large HU",
+						subtitle: "3x2 item",
+						state: "occupied",
+					},
+					{
+						key: "s2",
+						column: 5,
+						row: 1,
+						columnSpan: 2,
+						rowSpan: 1,
+						title: "Wide",
+						subtitle: "2x1",
+						state: "active",
+					},
+					{
+						key: "s3",
+						column: 1,
+						row: 3,
+						columnSpan: 1,
+						rowSpan: 2,
+						title: "Tall",
+						subtitle: "1x2",
+						state: "warning",
+					},
+					{
+						key: "s4",
+						column: 3,
+						row: 3,
+						columnSpan: 2,
+						rowSpan: 1,
+						title: "Medium",
+						subtitle: "2x1",
+						state: "",
+					},
+				],
+			},
+			// The "content" preset renders a separate BasicTablar in the view
+			// (demoBasicTablarCustom) whose items are hardcoded with custom
+			// control children (Button, ProgressIndicator, ...). Here we only
+			// set grid dimensions and clear the model-driven items list.
+			content: {
+				columns: 4,
+				rows: 2,
+				items: [],
+			},
+		};
+
+		const layout = layouts[key];
+		if (!layout) return;
+
+		playgroundModel.setProperty("/columns", layout.columns);
+		playgroundModel.setProperty("/rows", layout.rows);
+		if (key === "content") {
+			playgroundModel.setProperty("/cellWidth", "8rem");
+			playgroundModel.setProperty("/cellHeight", "8rem");
+		}
+		tablarModel.setProperty("/items", layout.items);
+		playgroundModel.setProperty("/selectedItemKey", "");
+		this.logEvent(`Layout changed to: ${key}`);
+	}
+
+	public onItemAction(key: string): void {
+		this.logEvent(`Item action: ${key}`);
+	}
+
+	public onResetLayout(): void {
+		const tablarModel = this.getView()!.getModel("tablar") as JSONModel;
+		tablarModel.loadData(sap.ui.require.toUrl("demo/util/app/model/tablarData.json"));
+
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		playgroundModel.setData(
+			{
+				columns: 4,
+				rows: 3,
+				cellWidth: "1fr",
+				cellHeight: "5rem",
+				width: "",
+				height: "",
+				gap: "0.25rem",
+				dragDropEnabled: true,
+				dropSwapEnabled: true,
+				showGrid: false,
+				noDropZonesEnabled: false,
+				cornerStyle: "rounded",
+				design: "Grey",
+				activePreset: "default",
+				selectedItemKey: "",
+				selectedItemColumn: 0,
+				selectedItemRow: 0,
+				selectedItemColumnSpan: 1,
+				selectedItemRowSpan: 1,
+			},
+			true,
+		);
+
+		const tablar = this.byId("demoBasicTablar") as Control;
+		tablar?.removeStyleClass("demoTablarSharpCorners");
+		(this.byId("demoBasicTablar") as BasicTablar)?.setDropFilter(null);
+
+		this.logEvent("Layout reset to defaults");
+	}
+
+	public onNavBack(): void {
+		this.getOwnerComponent().getRouter().navTo("overview");
+	}
+}

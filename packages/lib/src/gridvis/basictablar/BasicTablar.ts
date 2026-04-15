@@ -1,0 +1,1243 @@
+import Control from "sap/ui/core/Control";
+import InvisibleMessage from "sap/ui/core/InvisibleMessage";
+import { InvisibleMessageMode } from "sap/ui/core/library";
+import ItemNavigation from "sap/ui/core/delegate/ItemNavigation";
+import DragInfo from "sap/ui/core/dnd/DragInfo";
+import type { DragInfo$DragEndEvent, DragInfo$DragStartEvent } from "sap/ui/core/dnd/DragInfo";
+import DropInfo from "sap/ui/core/dnd/DropInfo";
+import type { DropInfo$DragOverEvent, DropInfo$DropEvent } from "sap/ui/core/dnd/DropInfo";
+import Lib from "sap/ui/core/Lib";
+import type ResourceBundle from "sap/base/i18n/ResourceBundle";
+import {
+	calculateDragOffset,
+	calculatePosition,
+	checkCollision,
+	findItemAtPhysicalCell,
+} from "./BasicTablarGridHelper";
+import type BasicTablarItem from "./BasicTablarItem";
+import BasicTablarRenderer from "./BasicTablarRenderer";
+import type { BasicTablarDragResult } from "./types";
+
+/**
+ * `ItemNavigation` subclass that no-ops navigation handlers so BasicTablar's
+ * own `onsap*` handlers stay authoritative. The inherited `onfocusin`
+ * roving-tabindex behavior is preserved.
+ */
+class BasicTablarFocusDelegate extends ItemNavigation {
+	onsapnext(): void {}
+	onsapprevious(): void {}
+	onsapnextmodifiers(): void {}
+	onsappreviousmodifiers(): void {}
+	onsaphome(): void {}
+	onsapend(): void {}
+	onsaphomemodifiers(): void {}
+	onsapendmodifiers(): void {}
+	onsappageup(): void {}
+	onsappagedown(): void {}
+}
+
+/**
+ * @namespace ui5.misc.util.gridvis.basictablar
+ */
+export default class BasicTablar extends Control {
+	constructor(idOrSettings?: string | $BasicTablarSettings);
+	constructor(id?: string, settings?: $BasicTablarSettings);
+	constructor(id?: string, settings?: $BasicTablarSettings) {
+		super(id, settings);
+	}
+
+	static readonly metadata = {
+		library: "ui5.misc.util",
+		dnd: { draggable: false, droppable: true },
+		properties: {
+			width: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "" },
+			height: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "" },
+			columns: { type: "int", group: "Dimension", defaultValue: 1 },
+			rows: { type: "int", group: "Dimension", defaultValue: 1 },
+			cellWidth: {
+				type: "sap.ui.layout.cssgrid.CSSGridTrack",
+				group: "Dimension",
+				defaultValue: "1fr",
+			},
+			cellHeight: {
+				type: "sap.ui.layout.cssgrid.CSSGridTrack",
+				group: "Dimension",
+				defaultValue: "5rem",
+			},
+			gap: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "0.25rem" },
+			/** Visual-design variant for the container surface. */
+			design: {
+				type: "ui5.misc.util.gridvis.Design",
+				group: "Appearance",
+				defaultValue: "Grey",
+			},
+			dragDropEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
+			dropFilter: { type: "function", group: "Behavior", defaultValue: null },
+			dropSwapEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
+			/** Whether to show a debug grid overlay visualizing all cell positions */
+			showGrid: { type: "boolean", group: "Behavior", defaultValue: false },
+		},
+		defaultAggregation: "items",
+		aggregations: {
+			items: {
+				type: "ui5.misc.util.gridvis.basictablar.BasicTablarItem",
+				multiple: true,
+				singularName: "item",
+				dnd: { draggable: true, droppable: false, layout: "Horizontal" },
+			},
+		},
+		associations: {
+			ariaLabelledBy: {
+				type: "sap.ui.core.Control",
+				multiple: true,
+				singularName: "ariaLabelledBy",
+			},
+		},
+		events: {
+			press: {
+				parameters: {
+					column: { type: "int" },
+					row: { type: "int" },
+					item: { type: "ui5.misc.util.gridvis.basictablar.BasicTablarItem" },
+					browserEvent: { type: "object" },
+				},
+			},
+			dragStart: {
+				allowPreventDefault: true,
+				parameters: {
+					item: { type: "ui5.misc.util.gridvis.basictablar.BasicTablarItem" },
+					sourceColumn: { type: "int" },
+					sourceRow: { type: "int" },
+					browserEvent: { type: "object" },
+				},
+			},
+			dragEnd: {
+				parameters: {
+					item: { type: "ui5.misc.util.gridvis.basictablar.BasicTablarItem" },
+					browserEvent: { type: "object" },
+				},
+			},
+			dropRequested: {
+				allowPreventDefault: true,
+				parameters: {
+					dragged: { type: "ui5.misc.util.gridvis.basictablar.BasicTablarItem" },
+					targetColumn: { type: "int" },
+					targetRow: { type: "int" },
+					occupyingItems: { type: "ui5.misc.util.gridvis.basictablar.BasicTablarItem[]" },
+					action: { type: "string" },
+					browserEvent: { type: "object" },
+				},
+			},
+			drop: {
+				parameters: {
+					dragged: { type: "ui5.misc.util.gridvis.basictablar.BasicTablarItem" },
+					sourceColumn: { type: "int" },
+					sourceRow: { type: "int" },
+					targetColumn: { type: "int" },
+					targetRow: { type: "int" },
+					occupyingItems: { type: "ui5.misc.util.gridvis.basictablar.BasicTablarItem[]" },
+					result: { type: "object" },
+					browserEvent: { type: "object" },
+				},
+			},
+		},
+	};
+
+	static readonly renderer = BasicTablarRenderer;
+
+	private _focusedItemIndex!: number;
+	private _itemNavigation!: BasicTablarFocusDelegate | undefined;
+	private _domListenerController: AbortController | undefined;
+	private _dragInfo: DragInfo | undefined;
+	private _dropInfo: DropInfo | undefined;
+	private _resourceBundle: ResourceBundle | undefined;
+	private _dropIndicatorEl: HTMLElement | undefined;
+	private _invisibleMessage: InvisibleMessage | undefined;
+	private _keyboardDragState:
+		| {
+				draggedItem: BasicTablarItem;
+				indicatorColumn: number;
+				indicatorRow: number;
+				indicatorAction: "move" | "swap" | "blocked";
+				sourceItemElement: HTMLElement | null;
+		  }
+		| undefined;
+	_dropIndicatorState:
+		| {
+				action: "move" | "swap" | "blocked";
+				targetColumn: number;
+				targetRow: number;
+				occupyingItems: BasicTablarItem[];
+				swapPos?: { column: number; row: number };
+		  }
+		| undefined;
+	// Dedup token for indicator live-region announcements. Shared by the
+	// keyboard and mouse drag paths so _updateDropIndicator can announce
+	// state transitions once, regardless of how often it's called (mouse
+	// dragover fires on every cursor move).
+	private _lastAnnouncedIndicator: string | undefined;
+
+	init(): void {
+		this._focusedItemIndex = 0;
+		// @ts-expect-error — DOM refs are set in onAfterRendering.
+		this._itemNavigation = new BasicTablarFocusDelegate(null, []);
+		this._itemNavigation.setCycling(false);
+		this.addEventDelegate(this._itemNavigation);
+	}
+
+	_getFocusedItemIndex(): number {
+		return this._focusedItemIndex;
+	}
+
+	onBeforeRendering(): void {
+		const enabled = this.getDragDropEnabled();
+		if (enabled && !this._dragInfo) {
+			this._dragInfo = new DragInfo({ sourceAggregation: "items" });
+			this._dragInfo.attachDragStart(this._onDragStart, this);
+			this._dragInfo.attachDragEnd(this._onDragEnd, this);
+			this._dropInfo = new DropInfo();
+			this._dropInfo.attachDragOver(this._onDragOver, this);
+			this._dropInfo.attachDrop(this._onDrop, this);
+			this.addDragDropConfig(this._dragInfo);
+			this.addDragDropConfig(this._dropInfo);
+		} else if (!enabled && this._dragInfo) {
+			// Cancel any in-flight keyboard drag so consumers see dragEnd and
+			// the item's --keyboardDragging class + indicator DOM are cleared
+			// before the DnD configs disappear. Mouse sessions end implicitly
+			// when UI5 tears down the DragInfo/DropInfo.
+			if (this._keyboardDragState) this._cancelKeyboardDrag();
+
+			this.removeDragDropConfig(this._dragInfo);
+			this.removeDragDropConfig(this._dropInfo!);
+			this._dragInfo.destroy();
+			this._dropInfo!.destroy();
+			this._dragInfo = undefined;
+			this._dropInfo = undefined;
+		}
+	}
+
+	onAfterRendering(): void {
+		const items = this.getItems();
+		if (items.length > 0) {
+			this._focusedItemIndex = Math.min(this._focusedItemIndex, items.length - 1);
+		}
+
+		const domRef = this.getDomRef() as HTMLElement | null;
+		if (this._itemNavigation && domRef) {
+			const itemDomRefs = items
+				.map((it) => it.getDomRef() as HTMLElement | null)
+				.filter((el): el is HTMLElement => el !== null);
+			// Pre-seed iFocusedIndex so setItemDomRefs preserves the roving
+			// tabindex emitted by the renderer (when iFocusedIndex is -1,
+			// setItemDomRefs resets all tabindex="0" items to -1).
+			(this._itemNavigation as unknown as { iFocusedIndex: number }).iFocusedIndex =
+				this._focusedItemIndex;
+			this._itemNavigation.setRootDomRef(domRef);
+			this._itemNavigation.setItemDomRefs(itemDomRefs);
+			this._itemNavigation.setSelectedIndex(this._focusedItemIndex);
+		}
+
+		// apiVersion 4 patches DOM in place; abort prior listeners to avoid accumulation.
+		this._domListenerController?.abort();
+		this._domListenerController = new AbortController();
+		const { signal } = this._domListenerController;
+
+		if (domRef) {
+			domRef.addEventListener(
+				"focusin",
+				(e: FocusEvent) => {
+					const target = e.target as HTMLElement;
+					const allItems = this.getItems();
+					const idx = allItems.findIndex((it) => it.getDomRef()?.contains(target));
+					if (idx >= 0) this._focusedItemIndex = idx;
+				},
+				{ signal },
+			);
+
+			domRef.addEventListener(
+				"focusout",
+				(e: FocusEvent) => {
+					if (this._keyboardDragState) {
+						const related = e.relatedTarget as HTMLElement | null;
+						if (!related || !domRef.contains(related)) {
+							this._cancelKeyboardDrag(e);
+						}
+					}
+				},
+				{ signal },
+			);
+		}
+	}
+
+	onclick(event: MouseEvent): void {
+		const rootDom = this.getDomRef();
+		if (!rootDom) return;
+
+		const target = event.target as HTMLElement | null;
+		if (!target) return;
+
+		// Hit-test: is the click on a known item cell?
+		const items = this.getItems();
+		const hitItem = items.find((i) => {
+			const dom = i.getDomRef();
+			return dom ? dom.contains(target) : false;
+		});
+
+		if (hitItem) {
+			this.fireEvent("press", {
+				column: hitItem.getColumn(),
+				row: hitItem.getRow(),
+				item: hitItem,
+				browserEvent: event,
+			});
+			return;
+		}
+
+		// Empty-cell hit: map pixel coords to logical (col, row).
+		// Ignore clicks on elements outside the root (e.g. overlay elements).
+		if (!rootDom.contains(target)) return;
+
+		const rect = rootDom.getBoundingClientRect();
+		const style = window.getComputedStyle(rootDom);
+		const padLeft = parseFloat(style.paddingLeft) || 0;
+		const padTop = parseFloat(style.paddingTop) || 0;
+		const x = event.clientX - rect.left - padLeft;
+		const y = event.clientY - rect.top - padTop;
+
+		const { colTracks, rowTracks, colGap, rowGap } = this._readGridTracks();
+		const pos = calculatePosition(colTracks, rowTracks, colGap, rowGap, x, y);
+
+		this.fireEvent("press", {
+			column: pos.column,
+			row: pos.row,
+			item: undefined,
+			browserEvent: event,
+		});
+	}
+
+	private _onDragStart(event: DragInfo$DragStartEvent): void {
+		type EventWithGetParameter = { getParameter(k: string): unknown };
+		const e = event as unknown as EventWithGetParameter & { preventDefault(): void };
+
+		const draggedItem = e.getParameter("target") as BasicTablarItem | undefined;
+		if (!draggedItem) return;
+
+		const browserEvent = e.getParameter("browserEvent");
+
+		const allowed = this.fireEvent(
+			"dragStart",
+			{
+				item: draggedItem,
+				sourceColumn: draggedItem.getColumn(),
+				sourceRow: draggedItem.getRow(),
+				browserEvent,
+			},
+			/* allowPreventDefault */ true,
+		);
+
+		if (!allowed) {
+			e.preventDefault();
+			return;
+		}
+
+		const dragSession = e.getParameter("dragSession") as
+			| { setComplexData(k: string, v: unknown): void }
+			| undefined;
+		if (dragSession) {
+			const tracks = this._readGridTracks();
+			dragSession.setComplexData("basicTablarTracks", tracks);
+			dragSession.setComplexData("basicTablarDragged", draggedItem);
+
+			// Cache the grab position so _onDragOver can compute the drag offset.
+			const be = browserEvent as { clientX?: number; clientY?: number } | undefined;
+			const domRef = this.getDomRef() as HTMLElement | null;
+			if (domRef && be?.clientX != null && be.clientY != null) {
+				const rect = domRef.getBoundingClientRect();
+				const style = window.getComputedStyle(domRef);
+				const padLeft = parseFloat(style.paddingLeft) || 0;
+				const padTop = parseFloat(style.paddingTop) || 0;
+				const grabPos = calculatePosition(
+					tracks.colTracks,
+					tracks.rowTracks,
+					tracks.colGap,
+					tracks.rowGap,
+					be.clientX - rect.left - padLeft,
+					be.clientY - rect.top - padTop,
+				);
+				dragSession.setComplexData("basicTablarStartPos", grabPos);
+			}
+		}
+	}
+
+	private _onDragEnd(event: DragInfo$DragEndEvent): void {
+		this._clearDropIndicator();
+		type EventWithGetParameter = { getParameter(k: string): unknown };
+		const e = event as unknown as EventWithGetParameter;
+		const dragSession = e.getParameter("dragSession") as
+			| { getComplexData(k: string): unknown }
+			| undefined;
+		const item = dragSession?.getComplexData("basicTablarDragged") as
+			| BasicTablarItem
+			| undefined;
+		const browserEvent = e.getParameter("browserEvent");
+		if (item) {
+			this.fireEvent("dragEnd", { item, browserEvent });
+		}
+	}
+
+	private _onDragOver(event: DropInfo$DragOverEvent): void {
+		type EventWithGetParameter = { getParameter(k: string): unknown };
+		const e = event as unknown as EventWithGetParameter;
+
+		const dragSession = e.getParameter("dragSession") as
+			| {
+					getComplexData(k: string): unknown;
+					setComplexData(k: string, v: unknown): void;
+			  }
+			| undefined;
+		const browserEvent = e.getParameter("browserEvent") as
+			| { clientX: number; clientY: number }
+			| undefined;
+		if (!dragSession || !browserEvent) return;
+
+		const draggedItem = dragSession.getComplexData("basicTablarDragged") as
+			| BasicTablarItem
+			| undefined;
+		if (!draggedItem) return;
+
+		const domRef = this.getDomRef() as HTMLElement | null;
+		if (!domRef) return;
+
+		const cachedTracks = dragSession.getComplexData("basicTablarTracks") as
+			| ReturnType<BasicTablar["_readGridTracks"]>
+			| undefined;
+
+		const rect = domRef.getBoundingClientRect();
+		const tracks = cachedTracks ?? this._readGridTracks();
+		const xRel = browserEvent.clientX - rect.left;
+		const yRel = browserEvent.clientY - rect.top;
+
+		// Compute grab position from cached start (stored in dragSession at dragstart)
+		const startPos = dragSession.getComplexData("basicTablarStartPos") as
+			| { column: number; row: number }
+			| undefined;
+
+		const style = window.getComputedStyle(domRef);
+		const padLeft = parseFloat(style.paddingLeft) || 0;
+		const padTop = parseFloat(style.paddingTop) || 0;
+
+		// If the cursor is outside the pixel extent of the explicit grid
+		// tracks (e.g. over the container's decorative padding/background),
+		// clear the indicator and bail out. Without this, findTrackIndex
+		// clamps out-of-range positions to the first/last track, pinning
+		// the indicator at an edge regardless of cursor position — which
+		// feels like the drag is "stuck".
+		const parsePx = (t: string): number => {
+			const m = /^([\d.]+)px$/.exec(t.trim());
+			return m ? parseFloat(m[1]) : 0;
+		};
+		const totalColsPx =
+			tracks.colGap * Math.max(0, tracks.colTracks.length - 1) +
+			tracks.colTracks.reduce((a, t) => a + parsePx(t), 0);
+		const totalRowsPx =
+			tracks.rowGap * Math.max(0, tracks.rowTracks.length - 1) +
+			tracks.rowTracks.reduce((a, t) => a + parsePx(t), 0);
+		if (
+			xRel - padLeft < 0 ||
+			yRel - padTop < 0 ||
+			xRel - padLeft > totalColsPx ||
+			yRel - padTop > totalRowsPx
+		) {
+			this._clearDropIndicator();
+			return;
+		}
+
+		const dropPos = calculatePosition(
+			tracks.colTracks,
+			tracks.rowTracks,
+			tracks.colGap,
+			tracks.rowGap,
+			xRel - padLeft,
+			yRel - padTop,
+		);
+
+		const offset =
+			startPos != null
+				? calculateDragOffset(
+						draggedItem.getColumn(),
+						draggedItem.getRow(),
+						startPos.column,
+						startPos.row,
+					)
+				: { offsetColumn: 0, offsetRow: 0 };
+
+		const targetCol = dropPos.column + offset.offsetColumn;
+		const targetRow = dropPos.row + offset.offsetRow;
+
+		// Collision check to obtain occupyingItems for the indicator; action is
+		// resolved separately so dropFilter can be applied cleanly.
+		const { occupyingItems } = checkCollision(
+			targetCol,
+			targetRow,
+			draggedItem.getColumnSpan(),
+			draggedItem.getRowSpan(),
+			this.getColumns(),
+			this.getRows(),
+			this.getItems(),
+			draggedItem.getId(),
+		);
+
+		const resolved = this._resolveDropAction(draggedItem, targetCol, targetRow);
+		let action = resolved.action;
+
+		const filter = this.getDropFilter();
+		if (action !== "blocked" && typeof filter === "function") {
+			if (!filter(draggedItem, targetCol, targetRow)) {
+				action = "blocked";
+			}
+		}
+
+		this._updateDropIndicator(
+			action,
+			targetCol,
+			targetRow,
+			occupyingItems,
+			draggedItem,
+			resolved.swapPos,
+		);
+	}
+
+	/**
+	 * Resolves the drop action for a given target cell, independent of dropFilter.
+	 * Returns "move", "swap", or "blocked".
+	 */
+	_resolveDropAction(
+		dragged: BasicTablarItem,
+		targetCol: number,
+		targetRow: number,
+	): { action: "move" | "swap" | "blocked"; swapPos?: { column: number; row: number } } {
+		const colSpan = dragged.getColumnSpan();
+		const rowSpan = dragged.getRowSpan();
+		const items = this.getItems();
+		const cols = this.getColumns();
+		const rows = this.getRows();
+
+		// Hard bounds check first: if the dragged item's footprint would
+		// spill off the grid at the target position, no action is valid
+		// (neither move nor swap — both would render items off-grid).
+		if (
+			targetCol < 1 ||
+			targetRow < 1 ||
+			targetCol + colSpan - 1 > cols ||
+			targetRow + rowSpan - 1 > rows
+		) {
+			return { action: "blocked" };
+		}
+
+		const collision = checkCollision(
+			targetCol,
+			targetRow,
+			colSpan,
+			rowSpan,
+			cols,
+			rows,
+			items,
+			dragged.getId(),
+		);
+
+		if (collision.fits) {
+			return { action: "move" };
+		}
+
+		if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
+			const occItem = collision.occupyingItems[0];
+			const otherItems = items.filter(
+				(it) => it.getId() !== dragged.getId() && it.getId() !== occItem.getId(),
+			);
+			const occCS = occItem.getColumnSpan();
+			const occRS = occItem.getRowSpan();
+			const srcCol = dragged.getColumn();
+			const srcRow = dragged.getRow();
+
+			// Find an anchor for the occupant such that its footprint
+			// contains the dragged's source cell. For a 1×1 occupant this
+			// is exactly the source; for multi-span occupants it's any
+			// anchor in the range (src - span + 1 … src). Prefer the
+			// literal anchor-swap (anchor = source) first, then shift.
+			const minAc = Math.max(1, srcCol - occCS + 1);
+			const maxAc = Math.min(srcCol, cols - occCS + 1);
+			const minAr = Math.max(1, srcRow - occRS + 1);
+			const maxAr = Math.min(srcRow, rows - occRS + 1);
+
+			const overlapsDraggedAt = (ac: number, ar: number): boolean => {
+				const overlapsCol = !(targetCol >= ac + occCS || ac >= targetCol + colSpan);
+				const overlapsRow = !(targetRow >= ar + occRS || ar >= targetRow + rowSpan);
+				return overlapsCol && overlapsRow;
+			};
+
+			// Search anchors, preferring ones closest to the literal swap.
+			const candidates: Array<{ col: number; row: number; dist: number }> = [];
+			for (let ar = minAr; ar <= maxAr; ar++) {
+				for (let ac = minAc; ac <= maxAc; ac++) {
+					const dist = Math.abs(srcCol - ac) + Math.abs(srcRow - ar);
+					candidates.push({ col: ac, row: ar, dist });
+				}
+			}
+			candidates.sort((a, b) => a.dist - b.dist);
+
+			for (const cand of candidates) {
+				if (overlapsDraggedAt(cand.col, cand.row)) continue;
+				const fit = checkCollision(
+					cand.col,
+					cand.row,
+					occCS,
+					occRS,
+					cols,
+					rows,
+					otherItems,
+				);
+				if (fit.fits) {
+					return { action: "swap", swapPos: { column: cand.col, row: cand.row } };
+				}
+			}
+			return { action: "blocked" };
+		}
+
+		return { action: "blocked" };
+	}
+
+	private _onDrop(event: DropInfo$DropEvent): void {
+		const state = this._dropIndicatorState;
+
+		type EventWithGetParameter = { getParameter(k: string): unknown };
+		const e = event as unknown as EventWithGetParameter;
+
+		// UI5 populates "draggedControl" directly on the drop event. This is
+		// the primary source; fall back to the dragSession's complexData in
+		// case the event shape ever regresses.
+		let draggedItem = e.getParameter("draggedControl") as BasicTablarItem | undefined;
+		if (!draggedItem) {
+			const dragSession = e.getParameter("dragSession") as
+				| { getComplexData(k: string): unknown }
+				| undefined;
+			draggedItem = dragSession?.getComplexData("basicTablarDragged") as
+				| BasicTablarItem
+				| undefined;
+		}
+
+		if (!draggedItem || !state) {
+			this._clearDropIndicator();
+			return;
+		}
+
+		const sourceColumn = draggedItem.getColumn();
+		const sourceRow = draggedItem.getRow();
+		const browserEvent = e.getParameter("browserEvent");
+
+		const allowed = this.fireEvent(
+			"dropRequested",
+			{
+				dragged: draggedItem,
+				targetColumn: state.targetColumn,
+				targetRow: state.targetRow,
+				occupyingItems: state.occupyingItems,
+				action: state.action,
+				browserEvent,
+			},
+			/* allowPreventDefault */ true,
+		);
+
+		let result: BasicTablarDragResult;
+		if (!allowed) {
+			result = { success: false, reason: "Denied by consumer" };
+		} else if (state.action === "blocked") {
+			result = { success: false, reason: "Blocked" };
+		} else {
+			this._applyMoveOrSwap(
+				draggedItem,
+				state.targetColumn,
+				state.targetRow,
+				state.occupyingItems,
+				state.action,
+				state.swapPos,
+			);
+			result = { success: true, reason: state.action === "move" ? "Moved" : "Swapped" };
+		}
+
+		this.fireEvent("drop", {
+			dragged: draggedItem,
+			sourceColumn,
+			sourceRow,
+			targetColumn: state.targetColumn,
+			targetRow: state.targetRow,
+			occupyingItems: state.occupyingItems,
+			result,
+			browserEvent,
+		});
+
+		if (result.success) {
+			this._announce(
+				"BASICTABLAR_A11Y_DROPPED",
+				draggedItem.getKey(),
+				state.targetColumn,
+				state.targetRow,
+			);
+		}
+
+		this._clearDropIndicator();
+	}
+
+	private _applyMoveOrSwap(
+		dragged: BasicTablarItem,
+		targetColumn: number,
+		targetRow: number,
+		occupying: BasicTablarItem[],
+		action: "move" | "swap",
+		swapPos?: { column: number; row: number },
+	): void {
+		if (action === "swap" && occupying[0]) {
+			const occTargetCol = swapPos?.column ?? dragged.getColumn();
+			const occTargetRow = swapPos?.row ?? dragged.getRow();
+			occupying[0].setColumn(occTargetCol);
+			occupying[0].setRow(occTargetRow);
+		}
+		dragged.setColumn(targetColumn);
+		dragged.setRow(targetRow);
+	}
+
+	private _updateDropIndicator(
+		action: "move" | "swap" | "blocked",
+		targetColumn: number,
+		targetRow: number,
+		occupyingItems: BasicTablarItem[],
+		dragged: BasicTablarItem,
+		swapPos?: { column: number; row: number },
+	): void {
+		this._dropIndicatorState = { action, targetColumn, targetRow, occupyingItems, swapPos };
+
+		const domRef = this.getDomRef();
+		if (!domRef) return;
+
+		// Lazy-create the indicator element inside the indicator-grid overlay.
+		// Sync the overlay's grid template + padding to the root's *resolved*
+		// computed values so the overlay's cells align 1:1 with the root's
+		// cells. Without this, the overlay (position: absolute, inset: 0)
+		// fills the root's full box including padding and its flex tracks
+		// resolve to a different pixel width than the root's tracks, causing
+		// horizontal drift across columns.
+		if (!this._dropIndicatorEl) {
+			const overlay = domRef.querySelector(
+				".ui5MiscUtilBasicTablarIndicatorGrid",
+			) as HTMLElement | null;
+			if (!overlay) return;
+
+			const rootStyle = window.getComputedStyle(domRef);
+			overlay.style.gridTemplateColumns = rootStyle.gridTemplateColumns;
+			overlay.style.gridTemplateRows = rootStyle.gridTemplateRows;
+			overlay.style.gap = rootStyle.gap || `${rootStyle.rowGap} ${rootStyle.columnGap}`;
+			overlay.style.padding = `${rootStyle.paddingTop} ${rootStyle.paddingRight} ${rootStyle.paddingBottom} ${rootStyle.paddingLeft}`;
+
+			const indicator = document.createElement("div");
+			indicator.classList.add("ui5MiscUtilBasicTablarDropIndicator");
+			overlay.appendChild(indicator);
+			this._dropIndicatorEl = indicator;
+		}
+
+		const indicator = this._dropIndicatorEl;
+
+		indicator.style.gridColumn = `${targetColumn} / span ${dragged.getColumnSpan()}`;
+		indicator.style.gridRow = `${targetRow} / span ${dragged.getRowSpan()}`;
+
+		indicator.classList.toggle("ui5MiscUtilBasicTablarDropIndicator--valid", action === "move");
+		indicator.classList.toggle("ui5MiscUtilBasicTablarDropIndicator--swap", action === "swap");
+		indicator.classList.toggle(
+			"ui5MiscUtilBasicTablarDropIndicator--blocked",
+			action === "blocked",
+		);
+
+		if (!this._resourceBundle) {
+			this._resourceBundle = Lib.getResourceBundleFor("ui5.misc.util") as
+				| ResourceBundle
+				| undefined;
+		}
+		const textKeys: Record<string, string> = {
+			move: "BASICTABLAR_DROP_MOVE",
+			swap: "BASICTABLAR_DROP_SWAP",
+			blocked: "BASICTABLAR_DROP_BLOCKED",
+		};
+		indicator.textContent = this._resourceBundle?.getText(textKeys[action]) ?? action;
+
+		this._announceIndicator(action, targetColumn, targetRow, occupyingItems);
+	}
+
+	/**
+	 * Announces an indicator state transition to the screen reader. Dedup
+	 * via `_lastAnnouncedIndicator` keeps the mouse-dragover path from
+	 * spamming the live region on every pixel — only real transitions
+	 * (action change, cell change, or swap partner change) speak up.
+	 */
+	private _announceIndicator(
+		action: "move" | "swap" | "blocked",
+		column: number,
+		row: number,
+		occupyingItems: BasicTablarItem[],
+	): void {
+		const partnerKey =
+			action === "swap" && occupyingItems.length > 0 ? occupyingItems[0].getKey() : "";
+		const token = `${action}:${column}:${row}:${partnerKey}`;
+		if (this._lastAnnouncedIndicator === token) return;
+		this._lastAnnouncedIndicator = token;
+
+		if (action === "swap" && occupyingItems.length > 0) {
+			this._announce("BASICTABLAR_A11Y_INDICATOR_SWAP", column, row, partnerKey);
+		} else if (action === "move") {
+			this._announce("BASICTABLAR_A11Y_INDICATOR_MOVE", column, row);
+		} else {
+			this._announce("BASICTABLAR_A11Y_INDICATOR_BLOCKED", column, row);
+		}
+	}
+
+	_clearDropIndicator(): void {
+		if (this._dropIndicatorEl) {
+			this._dropIndicatorEl.remove();
+			this._dropIndicatorEl = undefined;
+		}
+		this._dropIndicatorState = undefined;
+		this._lastAnnouncedIndicator = undefined;
+	}
+
+	private _readGridTracks(): {
+		colTracks: string[];
+		rowTracks: string[];
+		colGap: number;
+		rowGap: number;
+	} {
+		const dom = this.getDomRef();
+		if (!dom) return { colTracks: [], rowTracks: [], colGap: 0, rowGap: 0 };
+		const style = window.getComputedStyle(dom);
+		const colTracks = style.gridTemplateColumns.split(/\s+/).filter(Boolean);
+		const rowTracks = style.gridTemplateRows.split(/\s+/).filter(Boolean);
+		const colGap = parseFloat(style.columnGap) || 0;
+		const rowGap = parseFloat(style.rowGap) || 0;
+		return { colTracks, rowTracks, colGap, rowGap };
+	}
+
+	/** Moves focus to the item at `index`. Roving tabindex is handled by {@link BasicTablarFocusDelegate}. */
+	private _focusItem(index: number): void {
+		const items = this.getItems();
+		if (index < 0 || index >= items.length) return;
+
+		const nextDom = items[index]?.getDomRef();
+		if (nextDom) {
+			(nextDom as HTMLElement).focus();
+		}
+
+		this._focusedItemIndex = index;
+	}
+
+	/**
+	 * Navigate to the next item in a physical direction.
+	 *
+	 * For right/left: steps from the right/left edge of the focused item's
+	 * footprint by ±1 cell. For up/down: steps from the bottom/top edge.
+	 * Finds the item that occupies the target cell; if found, focuses it.
+	 * If the target cell is out of bounds or empty, does nothing (no wrap).
+	 *
+	 * @param deltaCol - -1 or +1 (horizontal) or 0 (vertical)
+	 * @param deltaRow - -1 or +1 (vertical) or 0 (horizontal)
+	 */
+	private _navigateDirection(deltaCol: number, deltaRow: number): void {
+		const isVertical = deltaRow !== 0;
+		const isHorizontal = deltaCol !== 0;
+		if (isVertical === isHorizontal) return;
+
+		const items = this.getItems();
+		const focused = items[this._focusedItemIndex];
+		if (!focused) return;
+
+		const cols = this.getColumns();
+		const rows = this.getRows();
+		const focusedId = focused.getId();
+
+		const col = focused.getColumn();
+		const row = focused.getRow();
+		const colSpan = focused.getColumnSpan();
+		const rowSpan = focused.getRowSpan();
+
+		let primary: number;
+		let primaryLimit: number;
+		let primaryStep: number;
+		let scanStart: number;
+		let scanEnd: number;
+
+		if (isVertical) {
+			primary = deltaRow > 0 ? row + rowSpan : row - 1;
+			primaryLimit = deltaRow > 0 ? rows : 1;
+			primaryStep = deltaRow;
+			scanStart = col;
+			scanEnd = col + colSpan - 1;
+		} else {
+			primary = deltaCol > 0 ? col + colSpan : col - 1;
+			primaryLimit = deltaCol > 0 ? cols : 1;
+			primaryStep = deltaCol;
+			scanStart = row;
+			scanEnd = row + rowSpan - 1;
+		}
+
+		const maxIterations = Math.max(rows, cols);
+		for (let i = 0; i < maxIterations; i++) {
+			if (primaryStep > 0 && primary > primaryLimit) return;
+			if (primaryStep < 0 && primary < primaryLimit) return;
+
+			for (let scan = scanStart; scan <= scanEnd; scan++) {
+				const targetCol = isVertical ? scan : primary;
+				const targetRow = isVertical ? primary : scan;
+				const found = findItemAtPhysicalCell(targetCol, targetRow, items);
+				if (found && found.getId() !== focusedId) {
+					const idx = items.indexOf(found);
+					if (idx >= 0) this._focusItem(idx);
+					return;
+				}
+			}
+			primary += primaryStep;
+		}
+	}
+
+	onsapright(event: jQuery.Event): void {
+		event.preventDefault();
+		if (this._keyboardDragState) {
+			this._moveKeyboardIndicator(1, 0);
+			return;
+		}
+		this._navigateDirection(1, 0);
+	}
+
+	onsapleft(event: jQuery.Event): void {
+		event.preventDefault();
+		if (this._keyboardDragState) {
+			this._moveKeyboardIndicator(-1, 0);
+			return;
+		}
+		this._navigateDirection(-1, 0);
+	}
+
+	onsapdown(event: jQuery.Event): void {
+		event.preventDefault();
+		if (this._keyboardDragState) {
+			this._moveKeyboardIndicator(0, 1);
+			return;
+		}
+		this._navigateDirection(0, 1);
+	}
+
+	onsapup(event: jQuery.Event): void {
+		event.preventDefault();
+		if (this._keyboardDragState) {
+			this._moveKeyboardIndicator(0, -1);
+			return;
+		}
+		this._navigateDirection(0, -1);
+	}
+
+	onsaphome(event: jQuery.Event): void {
+		event.preventDefault();
+		const items = this.getItems();
+		if (items.length > 0) this._focusItem(0);
+	}
+
+	onsapend(event: jQuery.Event): void {
+		event.preventDefault();
+		const items = this.getItems();
+		if (items.length > 0) this._focusItem(items.length - 1);
+	}
+
+	onsapspace(event: KeyboardEvent): void {
+		event?.preventDefault?.();
+
+		if (!this.getDragDropEnabled()) {
+			this.onsapenter(event as unknown as jQuery.Event);
+			return;
+		}
+
+		if (this._keyboardDragState) {
+			this._executeKeyboardDrop(event);
+			return;
+		}
+
+		const items = this.getItems();
+		const focused = items[this._focusedItemIndex];
+		if (!focused) return;
+
+		const allowed = this.fireEvent(
+			"dragStart",
+			{
+				item: focused,
+				sourceColumn: focused.getColumn(),
+				sourceRow: focused.getRow(),
+				browserEvent: event,
+			},
+			/* allowPreventDefault */ true,
+		);
+		if (!allowed) return;
+
+		const sourceEl = focused.getDomRef() as HTMLElement | null;
+		sourceEl?.classList.add("ui5MiscUtilBasicTablarCell--keyboardDragging");
+
+		this._keyboardDragState = {
+			draggedItem: focused,
+			indicatorColumn: focused.getColumn(),
+			indicatorRow: focused.getRow(),
+			indicatorAction: "move",
+			sourceItemElement: sourceEl,
+		};
+		// Seed the indicator dedup token to the pickup cell so the initial
+		// _updateDropIndicator stays silent — PICKED_UP already tells the SR
+		// user where the item is; INDICATOR_MOVE at the same cell would be
+		// redundant chatter.
+		this._lastAnnouncedIndicator = `move:${focused.getColumn()}:${focused.getRow()}:`;
+		this._updateDropIndicator("move", focused.getColumn(), focused.getRow(), [], focused);
+		this._announce(
+			"BASICTABLAR_A11Y_PICKED_UP",
+			focused.getKey(),
+			focused.getColumn(),
+			focused.getRow(),
+		);
+	}
+
+	onsapescape(event: KeyboardEvent): void {
+		if (!this._keyboardDragState) return;
+		event?.preventDefault?.();
+		this._cancelKeyboardDrag(event);
+		this._announce("BASICTABLAR_A11Y_DROP_CANCELLED");
+	}
+
+	onsapenter(event: jQuery.Event): void {
+		const target = event.target as HTMLElement | undefined;
+		if (!target) return;
+		const item = this.getItems().find((it) => it.getDomRef()?.contains(target));
+		if (!item) return;
+
+		this.fireEvent("press", {
+			column: item.getColumn(),
+			row: item.getRow(),
+			item,
+			browserEvent: event.originalEvent ?? event,
+		});
+	}
+
+	private _moveKeyboardIndicator(dx: number, dy: number): void {
+		const state = this._keyboardDragState;
+		if (!state) return;
+
+		const newCol = state.indicatorColumn + dx;
+		const newRow = state.indicatorRow + dy;
+
+		const cols = this.getColumns();
+		const rows = this.getRows();
+		const dragged = state.draggedItem;
+		const colSpan = dragged.getColumnSpan();
+		const rowSpan = dragged.getRowSpan();
+
+		// Clamp to grid bounds
+		if (newCol < 1 || newCol + colSpan - 1 > cols) return;
+		if (newRow < 1 || newRow + rowSpan - 1 > rows) return;
+
+		const resolved = this._resolveDropAction(dragged, newCol, newRow);
+		const filter = this.getDropFilter();
+		const filteredAction: "move" | "swap" | "blocked" =
+			resolved.action !== "blocked" &&
+			typeof filter === "function" &&
+			!filter(dragged, newCol, newRow)
+				? "blocked"
+				: resolved.action;
+
+		// Update occupying items for indicator
+		const { occupyingItems } = (() => {
+			const items = this.getItems();
+			const occ: BasicTablarItem[] = [];
+			for (const it of items) {
+				if (it.getId() === dragged.getId()) continue;
+				const itCol = it.getColumn();
+				const itRow = it.getRow();
+				const itColSpan = it.getColumnSpan();
+				const itRowSpan = it.getRowSpan();
+				// Check overlap
+				if (
+					newCol < itCol + itColSpan &&
+					newCol + colSpan > itCol &&
+					newRow < itRow + itRowSpan &&
+					newRow + rowSpan > itRow
+				) {
+					occ.push(it);
+				}
+			}
+			return { occupyingItems: occ };
+		})();
+
+		state.indicatorColumn = newCol;
+		state.indicatorRow = newRow;
+		state.indicatorAction = filteredAction;
+
+		this._updateDropIndicator(
+			filteredAction,
+			newCol,
+			newRow,
+			occupyingItems,
+			state.draggedItem,
+			resolved.swapPos,
+		);
+	}
+
+	private _executeKeyboardDrop(event: KeyboardEvent): void {
+		const state = this._keyboardDragState;
+		if (!state) return;
+
+		const { draggedItem, indicatorColumn, indicatorRow, indicatorAction } = state;
+		const sourceColumn = draggedItem.getColumn();
+		const sourceRow = draggedItem.getRow();
+
+		if (indicatorAction === "blocked") {
+			this._announce("BASICTABLAR_A11Y_INDICATOR_BLOCKED", indicatorColumn, indicatorRow);
+			return;
+		}
+
+		// Re-resolve to get up-to-date occupyingItems
+		const items = this.getItems();
+		const colSpan = draggedItem.getColumnSpan();
+		const rowSpan = draggedItem.getRowSpan();
+		const occupyingItems: BasicTablarItem[] = [];
+		for (const it of items) {
+			if (it.getId() === draggedItem.getId()) continue;
+			const itCol = it.getColumn();
+			const itRow = it.getRow();
+			if (
+				indicatorColumn < itCol + it.getColumnSpan() &&
+				indicatorColumn + colSpan > itCol &&
+				indicatorRow < itRow + it.getRowSpan() &&
+				indicatorRow + rowSpan > itRow
+			) {
+				occupyingItems.push(it);
+			}
+		}
+
+		const allowed = this.fireEvent(
+			"dropRequested",
+			{
+				dragged: draggedItem,
+				targetColumn: indicatorColumn,
+				targetRow: indicatorRow,
+				occupyingItems,
+				action: indicatorAction,
+				browserEvent: event,
+			},
+			/* allowPreventDefault */ true,
+		);
+
+		let result: { success: boolean; reason: string };
+		if (!allowed) {
+			result = { success: false, reason: "Denied by consumer" };
+		} else {
+			this._applyMoveOrSwap(
+				draggedItem,
+				indicatorColumn,
+				indicatorRow,
+				occupyingItems,
+				indicatorAction,
+				this._dropIndicatorState?.swapPos,
+			);
+			result = {
+				success: true,
+				reason: indicatorAction === "move" ? "Moved" : "Swapped",
+			};
+		}
+
+		// Clean up drag state before firing dragEnd/drop so handlers see clean state
+		const draggedItemRef = state.draggedItem;
+		state.sourceItemElement?.classList.remove("ui5MiscUtilBasicTablarCell--keyboardDragging");
+		this._keyboardDragState = undefined;
+		this._clearDropIndicator();
+
+		this.fireEvent("dragEnd", { item: draggedItemRef, browserEvent: event });
+		this.fireEvent("drop", {
+			dragged: draggedItemRef,
+			sourceColumn,
+			sourceRow,
+			targetColumn: indicatorColumn,
+			targetRow: indicatorRow,
+			occupyingItems,
+			result,
+			browserEvent: event,
+		});
+
+		// Restore focus on the (possibly moved) dragged item
+		const idx = this.getItems().indexOf(draggedItemRef);
+		if (idx >= 0) this._focusItem(idx);
+
+		if (result.success) {
+			this._announce(
+				"BASICTABLAR_A11Y_DROPPED",
+				draggedItemRef.getKey(),
+				indicatorColumn,
+				indicatorRow,
+			);
+		}
+	}
+
+	private _cancelKeyboardDrag(browserEvent?: Event): void {
+		const state = this._keyboardDragState;
+		if (!state) return;
+
+		const draggedItem = state.draggedItem;
+		state.sourceItemElement?.classList.remove("ui5MiscUtilBasicTablarCell--keyboardDragging");
+		this._keyboardDragState = undefined;
+		this._clearDropIndicator();
+
+		this.fireEvent("dragEnd", { item: draggedItem, browserEvent });
+
+		// Restore focus to the source item
+		const idx = this.getItems().indexOf(draggedItem);
+		if (idx >= 0) this._focusItem(idx);
+	}
+
+	exit(): void {
+		this._domListenerController?.abort();
+		this._domListenerController = undefined;
+
+		if (this._itemNavigation) {
+			this.removeEventDelegate(this._itemNavigation);
+			this._itemNavigation.destroy();
+			this._itemNavigation = undefined;
+		}
+
+		// Scrub the keyboard-drag visual state on the source item before UI5
+		// tears down the aggregation. Protects against the item outliving the
+		// control (explicit removeItem before destroy) with a stale class.
+		this._keyboardDragState?.sourceItemElement?.classList.remove(
+			"ui5MiscUtilBasicTablarCell--keyboardDragging",
+		);
+		this._clearDropIndicator();
+
+		// _dragInfo / _dropInfo are aggregation children destroyed by UI5 via
+		// the owner's destroy(); mirrors Tablar's exit pattern.
+		this._dragInfo = undefined;
+		this._dropInfo = undefined;
+
+		this._keyboardDragState = undefined;
+		this._dropIndicatorState = undefined;
+		this._invisibleMessage = undefined;
+		this._resourceBundle = undefined;
+	}
+
+	private _announce(key: string, ...args: (string | number)[]): void {
+		if (!this._invisibleMessage) {
+			this._invisibleMessage = InvisibleMessage.getInstance();
+		}
+		if (!this._resourceBundle) {
+			this._resourceBundle = Lib.getResourceBundleFor("ui5.misc.util") as
+				| ResourceBundle
+				| undefined;
+		}
+		const text = this._resourceBundle?.getText(key, args.map(String)) ?? key;
+		this._invisibleMessage.announce(text, InvisibleMessageMode.Polite);
+	}
+}

@@ -14,17 +14,20 @@ const thisLib = Lib.init({
 		"ui5.misc.util.gridvis.tablar.SwapMode",
 		"ui5.misc.util.gridvis.dynamicgrid.FillDirection",
 		"ui5.misc.util.gridvis.dynamicgrid.FillScope",
+		"ui5.misc.util.gridvis.Design",
 	],
 	interfaces: [],
 	controls: [
 		"ui5.misc.util.gridvis.tablar.Tablar",
 		"ui5.misc.util.gridvis.binvis.BinVis",
 		"ui5.misc.util.gridvis.dynamicgrid.DynamicGrid",
+		"ui5.misc.util.gridvis.basictablar.BasicTablar",
 	],
 	elements: [
 		"ui5.misc.util.gridvis.tablar.TablarItem",
 		"ui5.misc.util.gridvis.binvis.BinVisSegment",
 		"ui5.misc.util.gridvis.dynamicgrid.DynamicGridItem",
+		"ui5.misc.util.gridvis.basictablar.BasicTablarItem",
 	],
 	noLibraryCSS: false,
 }) as Record<string, unknown>;
@@ -83,5 +86,9 @@ const FillScope = {
 };
 thisLib.FillScope = FillScope;
 DataType.registerEnum("ui5.misc.util.gridvis.dynamicgrid.FillScope", FillScope);
+
+const Design = { Grey: "Grey", Blue: "Blue", Red: "Red", White: "White", None: "None" };
+thisLib.Design = Design;
+DataType.registerEnum("ui5.misc.util.gridvis.Design", Design);
 
 export default thisLib;

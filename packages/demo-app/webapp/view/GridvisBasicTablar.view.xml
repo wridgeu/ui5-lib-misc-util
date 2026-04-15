@@ -1,0 +1,231 @@
+<mvc:View controllerName="demo.util.app.controller.GridvisBasicTablar"
+	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
+	xmlns:core="sap.ui.core"
+	xmlns:basicTablar="ui5.misc.util.gridvis.basictablar">
+	<Page id="basicTablarPage" title="BasicTablar Demo" showNavButton="true" navButtonPress=".onNavBack">
+		<content>
+			<VBox class="sapUiSmallMargin">
+				<Panel headerText="Playground" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiTinyMargin">
+						<!-- Row 1: Presets and reset (quick-start row). -->
+						<HBox alignItems="End" wrap="Wrap" class="sapUiTinyMarginBottom">
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Scenario" labelFor="scenarioSelect" />
+								<Select id="scenarioSelect" change=".onScenarioPresetChange" width="14rem">
+									<items>
+										<core:Item key="" text="(manual)" />
+										<core:Item key="fluid" text="Fluid (default)" />
+										<core:Item key="pegboard" text="Pegboard (fit grid)" />
+										<core:Item key="fluidInFixed" text="Fluid cells, fixed box" />
+										<core:Item key="fixedInFixed" text="Fixed cells, fixed box" />
+										<core:Item key="overflow" text="Overflow (narrow box)" />
+										<core:Item key="autoCells" text="Auto-sized cells" />
+										<core:Item key="largeGrid" text="Large 10x10 grid" />
+									</items>
+								</Select>
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Item layout" labelFor="layoutSelect" />
+								<Select id="layoutSelect" change=".onLayoutPresetChange" width="8rem">
+									<items>
+										<core:Item key="default" text="Default" />
+										<core:Item key="states" text="States" />
+										<core:Item key="sparse" text="Sparse" />
+										<core:Item key="full" text="Full 3x3" />
+										<core:Item key="spanning" text="Spanning" />
+										<core:Item key="content" text="Content" />
+									</items>
+								</Select>
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd" justifyContent="End">
+								<Button text="Reset" press=".onResetLayout" type="Emphasized" icon="sap-icon://reset" />
+							</VBox>
+						</HBox>
+
+						<!-- Row 2: Grid topology + cell/container sizing. -->
+						<HBox alignItems="End" wrap="Wrap" class="sapUiTinyMarginBottom">
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Cols" labelFor="colsInput" />
+								<StepInput id="colsInput" value="{playground>/columns}" min="1" max="50" step="1" width="7rem" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Rows" labelFor="rowsInput" />
+								<StepInput id="rowsInput" value="{playground>/rows}" min="1" max="50" step="1" width="7rem" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Cell W" labelFor="cellWidthInput" />
+								<Input id="cellWidthInput" value="{playground>/cellWidth}" width="4.5rem" valueLiveUpdate="true" placeholder="1fr" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Cell H" labelFor="cellHeightInput" />
+								<Input id="cellHeightInput" value="{playground>/cellHeight}" width="4.5rem" valueLiveUpdate="true" placeholder="5rem" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Gap" labelFor="gapInput" />
+								<Input id="gapInput" value="{playground>/gap}" width="4.5rem" valueLiveUpdate="true" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Width" labelFor="widthInput" />
+								<Input id="widthInput" value="{playground>/width}" width="5.5rem" valueLiveUpdate="true" placeholder="(auto)" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Height" labelFor="heightInput" />
+								<Input id="heightInput" value="{playground>/height}" width="5.5rem" valueLiveUpdate="true" placeholder="(auto)" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Corners" labelFor="cornerSelect" />
+								<Select id="cornerSelect" selectedKey="{playground>/cornerStyle}" change=".onCornerStyleChange" width="6rem">
+									<items>
+										<core:Item key="rounded" text="Round" />
+										<core:Item key="sharp" text="Sharp" />
+									</items>
+								</Select>
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Design" labelFor="designSelect" />
+								<Select id="designSelect" selectedKey="{playground>/design}" change=".onDesignChange" width="8rem">
+									<items>
+										<core:Item key="Grey" text="Grey" />
+										<core:Item key="Blue" text="Blue" />
+										<core:Item key="Red" text="Red" />
+										<core:Item key="White" text="White" />
+										<core:Item key="None" text="None" />
+									</items>
+								</Select>
+							</VBox>
+						</HBox>
+
+						<!-- Row 3: Drag & drop toggles. -->
+						<HBox alignItems="End" wrap="Wrap">
+							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+								<CheckBox text="DnD" selected="{playground>/dragDropEnabled}" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+								<CheckBox text="Swap" selected="{playground>/dropSwapEnabled}" />
+							</VBox>
+							<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+								<CheckBox text="No-drop" selected="{playground>/noDropZonesEnabled}" select=".onNoDropZonesChange" />
+								<Button id="noDropInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onNoDropInfoPress" class="sapUiNoMarginBegin" />
+							</HBox>
+							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+								<CheckBox text="Debug grid" selected="{playground>/showGrid}" />
+							</VBox>
+						</HBox>
+					</VBox>
+				</Panel>
+
+				<Toolbar
+					class="sapUiTinyMarginBottom"
+					visible="{= !!${playground>/selectedItemKey} }"
+					design="Info">
+					<Title text="Selected" level="H6" class="sapUiTinyMarginEnd" />
+					<ObjectStatus
+						text="{playground>/selectedItemKey}"
+						state="Information"
+						class="sapUiTinyMarginEnd" />
+					<Text text="at ({playground>/selectedItemColumn}, {playground>/selectedItemRow})" />
+					<ToolbarSpacer />
+					<HBox alignItems="Center" class="sapUiTinyMarginEnd">
+						<Label text="Col span" labelFor="selectedColSpanInput" class="sapUiTinyMarginEnd" />
+						<StepInput
+							id="selectedColSpanInput"
+							value="{playground>/selectedItemColumnSpan}"
+							min="1"
+							max="{playground>/columns}"
+							step="1"
+							width="7rem"
+							change=".onSelectedItemSpanChange" />
+					</HBox>
+					<HBox alignItems="Center" class="sapUiTinyMarginEnd">
+						<Label text="Row span" labelFor="selectedRowSpanInput" class="sapUiTinyMarginEnd" />
+						<StepInput
+							id="selectedRowSpanInput"
+							value="{playground>/selectedItemRowSpan}"
+							min="1"
+							max="{playground>/rows}"
+							step="1"
+							width="7rem"
+							change=".onSelectedItemSpanChange" />
+					</HBox>
+					<Button
+						icon="sap-icon://decline"
+						type="Transparent"
+						tooltip="Deselect"
+						press=".onDeselectItem"
+						class="sapUiTinyMarginBegin" />
+				</Toolbar>
+
+				<HBox justifyContent="Center" width="100%">
+					<basicTablar:BasicTablar id="demoBasicTablar"
+						visible="{= ${playground>/activePreset} !== 'content'}"
+						columns="{playground>/columns}" rows="{playground>/rows}"
+						cellWidth="{playground>/cellWidth}" cellHeight="{playground>/cellHeight}"
+						width="{playground>/width}" height="{playground>/height}"
+						gap="{playground>/gap}"
+						design="{playground>/design}"
+						dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
+						showGrid="{playground>/showGrid}"
+						press=".onCellPress"
+						dropRequested=".onDropRequested"
+						drop=".onCellDrop"
+						items="{tablar>/items}">
+						<basicTablar:BasicTablarItem
+							key="{tablar>key}"
+							column="{tablar>column}" row="{tablar>row}"
+							columnSpan="{tablar>columnSpan}" rowSpan="{tablar>rowSpan}"
+							title="{tablar>title}" subtitle="{tablar>subtitle}"
+							state="{tablar>state}" />
+					</basicTablar:BasicTablar>
+
+					<basicTablar:BasicTablar id="demoBasicTablarCustom"
+						visible="{= ${playground>/activePreset} === 'content'}"
+						columns="{playground>/columns}" rows="{playground>/rows}"
+						cellWidth="{playground>/cellWidth}" cellHeight="{playground>/cellHeight}"
+						width="{playground>/width}" height="{playground>/height}"
+						gap="{playground>/gap}"
+						design="{playground>/design}"
+						dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
+						showGrid="{playground>/showGrid}"
+						press=".onCellPress"
+						dropRequested=".onDropRequested"
+						drop=".onCellDrop">
+						<basicTablar:BasicTablarItem key="dash-1" column="1" row="1" columnSpan="2" rowSpan="1" state="success">
+							<VBox>
+								<Title text="Dashboard" level="H6" />
+								<ProgressIndicator percentValue="72" displayValue="72%" state="Success" />
+							</VBox>
+						</basicTablar:BasicTablarItem>
+						<basicTablar:BasicTablarItem key="action-1" column="3" row="1" columnSpan="1" rowSpan="1">
+							<VBox>
+								<Title text="Zone A" level="H6" />
+								<Button text="Inspect" press=".onItemAction('action-1')" type="Transparent" />
+							</VBox>
+						</basicTablar:BasicTablarItem>
+						<basicTablar:BasicTablarItem key="status-1" column="4" row="1" columnSpan="1" rowSpan="1" state="warning">
+							<VBox>
+								<ObjectStatus text="Maintenance" state="Warning" />
+							</VBox>
+						</basicTablar:BasicTablarItem>
+						<basicTablar:BasicTablarItem key="action-2" column="1" row="2" columnSpan="2" rowSpan="1" state="occupied">
+							<VBox>
+								<Title text="Zone B" level="H6" />
+								<Button text="Details" press=".onItemAction('action-2')" type="Transparent" />
+							</VBox>
+						</basicTablar:BasicTablarItem>
+					</basicTablar:BasicTablar>
+				</HBox>
+
+				<core:Fragment fragmentName="demo.util.app.fragment.KeyboardShortcuts" type="XML" />
+				<core:Fragment fragmentName="demo.util.app.fragment.EventLog" type="XML" />
+			</VBox>
+		</content>
+		<dependents>
+			<Popover id="noDropInfoPopover" title="No-Drop Zones" placement="Bottom">
+				<VBox class="sapUiSmallMargin" width="22rem">
+					<Text text="Consumer-side feature implemented via the BasicTablar's dropFilter property. Set a predicate function that receives (column, row, draggedItem) and returns false for restricted positions. The library calls this function during indicator movement and before drops. Blocked positions show a red indicator. The dropRequested event still fires for additional handling." />
+					<Text class="sapUiTinyMarginTop" text="This demo's filter is hard-coded to cells (3,3) and (4,3). Toggle the checkbox to compare on/off." />
+				</VBox>
+			</Popover>
+		</dependents>
+	</Page>
+</mvc:View>

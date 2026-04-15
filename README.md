@@ -10,6 +10,10 @@ A collection of reusable UI5 utility patterns for OpenUI5 1.127+ applications, p
 
 These are solutions to problems commonly encountered in UI5 application development. They were individually developed and battle-tested across projects before being consolidated here. The project is consumable as a library dependency, but it is equally a reference implementation: developers are encouraged to extract individual modules into their own applications or libraries as needed.
 
+> [!NOTE]
+> **How this library was built**
+> Much of this repository was authored hands-off, through speech-to-text dictation paired with AI coding assistance, during post-surgery recovery. That said, the majority of the implementation is grounded in pre-existing, battle-tested code and designs that were ported, refactored, and hardened — it was not "vibe-coded" from thin air.
+
 > [!IMPORTANT]
 > **UI5 compatibility**
 > Supported package baseline: OpenUI5 1.127.0. The baseline was chosen so that SAP theme CSS custom properties (`var(--sap*)`) ship natively in the Horizon and Quartz themes without any bootstrap flag; the experimental `data-sap-ui-xx-css-variables` option was removed in 1.127.

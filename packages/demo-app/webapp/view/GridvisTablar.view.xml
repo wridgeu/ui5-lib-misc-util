@@ -93,6 +93,18 @@
 									</items>
 								</Select>
 							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Design" labelFor="designSelect" />
+								<Select id="designSelect" selectedKey="{playground>/design}" change=".onDesignChange" width="8rem">
+									<items>
+										<core:Item key="Grey" text="Grey" />
+										<core:Item key="Blue" text="Blue" />
+										<core:Item key="Red" text="Red" />
+										<core:Item key="White" text="White" />
+										<core:Item key="None" text="None" />
+									</items>
+								</Select>
+							</VBox>
 						</HBox>
 
 						<!-- Row 3: Drag & drop + debug. -->
@@ -193,6 +205,7 @@
 						width="{playground>/width}" height="{playground>/height}"
 						gap="{playground>/gap}"
 						rotation="{= parseInt(${playground>/rotation}) }"
+						design="{playground>/design}"
 						dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
 						swapMode="{playground>/swapMode}"
 						dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"
@@ -219,6 +232,7 @@
 						width="{playground>/width}" height="{playground>/height}"
 						gap="{playground>/gap}"
 						rotation="{= parseInt(${playground>/rotation}) }"
+						design="{playground>/design}"
 						dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
 						swapMode="{playground>/swapMode}"
 						dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"

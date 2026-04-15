@@ -44,6 +44,15 @@ export default {
 		"gridvis/binvis/BinVisSegment": {
 			title: "QUnit Tests for ui5.misc.util.gridvis.binvis.BinVisSegment",
 		},
+		"gridvis/basictablar/BasicTablar": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.basictablar.BasicTablar",
+		},
+		"gridvis/basictablar/BasicTablarGridHelper": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.basictablar.BasicTablarGridHelper",
+		},
+		"gridvis/basictablar/BasicTablarItem": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.basictablar.BasicTablarItem",
+		},
 		"gridvis/dynamicgrid/DynamicGrid": {
 			title: "QUnit Tests for ui5.misc.util.gridvis.dynamicgrid.DynamicGrid",
 		},
