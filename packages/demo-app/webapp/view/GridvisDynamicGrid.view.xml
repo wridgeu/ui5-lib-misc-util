@@ -1,0 +1,122 @@
+<mvc:View controllerName="demo.util.app.controller.GridvisDynamicGrid"
+	xmlns:mvc="sap.ui.core.mvc"
+	xmlns="sap.m"
+	xmlns:core="sap.ui.core"
+	xmlns:l="sap.ui.layout"
+	xmlns:gridvis="ui5.misc.util.gridvis.dynamicgrid">
+	<Page title="Dynamic Grid Playground" showNavButton="true" navButtonPress=".onNavBack">
+		<content>
+			<VBox class="sapUiSmallMargin">
+				<!-- Controls bar -->
+				<HBox alignItems="Center" class="sapUiSmallMarginBottom" wrap="Wrap">
+					<Label text="Columns" labelFor="colsInput" class="sapUiTinyMarginEnd" />
+					<StepInput id="colsInput" min="1" max="12" value="{/columns}"
+						change=".onDimChange" />
+					<Label text="Rows" labelFor="rowsInput"
+						class="sapUiTinyMarginBegin sapUiTinyMarginEnd" />
+					<StepInput id="rowsInput" min="1" max="12" value="{/rows}"
+						change=".onDimChange" />
+					<Switch state="{/showPlaceholders}" class="sapUiTinyMarginBegin" />
+					<Label text="Show placeholders" class="sapUiTinyMarginBegin" />
+					<Button text="Reset" press=".onReset" class="sapUiSmallMarginBegin" />
+				</HBox>
+
+				<!-- Preset bar (wraps to as many rows as the width demands).
+				     The whole tile is clickable; the controller wires a single
+				     click delegate to this container in onAfterRendering and
+				     resolves the clicked card via UI5's Element.closestTo.
+				     Each card carries a `data-critical` attribute (CustomData)
+				     so CSS can highlight the critical-pattern presets. -->
+				<HBox id="presetBar" items="{/presets}" wrap="Wrap"
+					class="sapUiTinyMarginBottom">
+					<!-- tooltip="{hint}" surfaces the full explainer text on hover
+					     since the visible hint is ellipsis-truncated to one line. -->
+					<VBox class="presetCard" tooltip="{hint}">
+						<customData>
+							<!-- writeToDom requires a string value (booleans
+							     are silently dropped), so coerce explicitly. -->
+							<core:CustomData key="critical"
+								value="{= ${critical} ? 'true' : 'false' }"
+								writeToDom="true" />
+						</customData>
+						<core:HTML content="{thumbnailHtml}" />
+						<Text text="{name}" class="presetName" />
+						<Text text="{hint}" class="presetHint" maxLines="1" />
+					</VBox>
+				</HBox>
+
+				<!-- Legend: explains the thumbnail color coding -->
+				<HBox alignItems="Center" class="sapUiSmallMarginBottom presetLegend"
+					wrap="Wrap">
+					<Text text="Legend:" class="presetLegendHeading sapUiTinyMarginEnd" />
+					<HBox alignItems="Center" class="presetLegendEntry">
+						<core:HTML content="&lt;span class=&quot;presetLegendSwatch presetCellPresent&quot;&gt;&lt;/span&gt;" />
+						<Text text="Present" class="presetLegendLabel" />
+					</HBox>
+					<HBox alignItems="Center" class="presetLegendEntry">
+						<core:HTML content="&lt;span class=&quot;presetLegendSwatch presetCellRow&quot;&gt;&lt;/span&gt;" />
+						<Text text="Row fill (horizontal)" class="presetLegendLabel" />
+					</HBox>
+					<HBox alignItems="Center" class="presetLegendEntry">
+						<core:HTML content="&lt;span class=&quot;presetLegendSwatch presetCellCol&quot;&gt;&lt;/span&gt;" />
+						<Text text="Column fill (vertical)" class="presetLegendLabel" />
+					</HBox>
+					<HBox alignItems="Center" class="presetLegendEntry">
+						<core:HTML content="&lt;span class=&quot;presetLegendSwatch presetCellNone&quot;&gt;&lt;/span&gt;" />
+						<Text text="None (placeholder)" class="presetLegendLabel" />
+					</HBox>
+				</HBox>
+
+				<!-- Main grid -->
+				<Panel height="400px" class="sapUiSmallMarginTop">
+					<gridvis:DynamicGrid id="mainGrid" width="100%" height="100%"
+						maxCols="{/columns}" maxRows="{/rows}"
+						showPlaceholders="{/showPlaceholders}"
+						itemPress=".onItemPress"
+						placeholderPress=".onPlaceholderPress"
+						items="{/items}">
+						<gridvis:DynamicGridItem gridX="{gridX}" gridY="{gridY}"
+							spanX="{spanX}" spanY="{spanY}" present="{present}"
+							fillDirection="{fillDirection}" fillScope="{fillScope}"
+							label="{label}" sublabel="{sublabel}" status="{status}" />
+					</gridvis:DynamicGrid>
+				</Panel>
+
+				<!-- Cell editor -->
+				<Panel expandable="true" expanded="true" headerText="Selected cell(s)"
+					visible="{= ${/selectedKeys}.length &gt; 0 }"
+					class="sapUiSmallMarginTop">
+					<VBox class="sapUiSmallMargin">
+						<Text text="Selected: {/selectedKeysDisplay}" />
+						<HBox alignItems="Center" class="sapUiSmallMarginTop">
+							<Switch state="{/editor/present}" change=".onPresentChange" />
+							<Label text="Present" class="sapUiTinyMarginBegin" />
+						</HBox>
+						<HBox class="sapUiSmallMarginTop">
+							<Button text="Merge" press=".onMerge"
+								enabled="{= ${/selectedKeys}.length &gt;= 2 }" />
+							<Button text="Unmerge" press=".onUnmerge"
+								enabled="{= ${/selectedKeys}.length === 1 }"
+								class="sapUiTinyMarginBegin" />
+						</HBox>
+						<HBox alignItems="Center" class="sapUiSmallMarginTop" wrap="Wrap">
+							<Label text="Fill direction" class="sapUiTinyMarginEnd" />
+							<Select selectedKey="{/editor/fillDirection}"
+								change=".onFillDirectionChange">
+								<core:Item key="Row" text="Row" />
+								<core:Item key="Column" text="Column" />
+								<core:Item key="None" text="None" />
+							</Select>
+							<Label text="Fill scope"
+								class="sapUiSmallMarginBegin sapUiTinyMarginEnd" />
+							<Select selectedKey="{/editor/fillScope}" change=".onFillScopeChange">
+								<core:Item key="All" text="All" />
+								<core:Item key="Neighbors" text="Neighbors" />
+							</Select>
+						</HBox>
+					</VBox>
+				</Panel>
+			</VBox>
+		</content>
+	</Page>
+</mvc:View>

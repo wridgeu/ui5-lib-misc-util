@@ -12,8 +12,8 @@ These are solutions to problems commonly encountered in UI5 application developm
 
 > [!IMPORTANT]
 > **UI5 compatibility**
-> Supported package baseline: OpenUI5 1.127.0. The baseline was chosen so that SAP theme CSS custom properties (`var(--sap*)`) ship natively in the Horizon and Quartz themes without any bootstrap flag — the experimental `data-sap-ui-xx-css-variables` option was removed in 1.127.
-> See [packages/lib/README.md](packages/lib/README.md#state-styling) for how to consume the library on older OpenUI5 versions (1.120–1.126).
+> Supported package baseline: OpenUI5 1.127.0. The baseline was chosen so that SAP theme CSS custom properties (`var(--sap*)`) ship natively in the Horizon and Quartz themes without any bootstrap flag; the experimental `data-sap-ui-xx-css-variables` option was removed in 1.127.
+> See [packages/lib/README.md](packages/lib/README.md#state-styling) for how to consume the library on older OpenUI5 versions (1.120-1.126).
 
 ## Modules
 
@@ -27,6 +27,7 @@ These are solutions to problems commonly encountered in UI5 application developm
 | `focus`               | Focus management for timing gaps where UI5's built-in FocusHandler cannot yet target the control: async fragment loading, cached view re-navigation, and dialog content rendered after attachment                                                                         |
 | `gridvis/tablar`      | CSS Grid control for visualizing items on a grid with cell spanning, rotation, drag-and-drop, and click mapping. Prominently used in EWM scenarios for visualizing handling units on storage trays/shelves                                                                |
 | `gridvis/binvis`      | Configurable NxM CSS Grid segment container with start corner, fill order (spiral/row), and consumer-defined state styling. Prominently used in EWM scenarios for visualizing storage bin compartments                                                                    |
+| `gridvis/dynamicgrid` | Row/column grid with adaptive per-row/per-column track redistribution when cells are absent. Items carry `fillDirection` / `fillScope` hints; backend emits the grid shape verbatim. Fits warehouse bins, server racks, parking bays, seating plans, lab trays            |
 
 ## Quick Start
 

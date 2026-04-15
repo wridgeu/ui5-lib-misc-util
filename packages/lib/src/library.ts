@@ -12,12 +12,19 @@ const thisLib = Lib.init({
 		"ui5.misc.util.gridvis.tablar.Rotation",
 		"ui5.misc.util.gridvis.tablar.PlacementMode",
 		"ui5.misc.util.gridvis.tablar.SwapMode",
+		"ui5.misc.util.gridvis.dynamicgrid.FillDirection",
+		"ui5.misc.util.gridvis.dynamicgrid.FillScope",
 	],
 	interfaces: [],
-	controls: ["ui5.misc.util.gridvis.tablar.Tablar", "ui5.misc.util.gridvis.binvis.BinVis"],
+	controls: [
+		"ui5.misc.util.gridvis.tablar.Tablar",
+		"ui5.misc.util.gridvis.binvis.BinVis",
+		"ui5.misc.util.gridvis.dynamicgrid.DynamicGrid",
+	],
 	elements: [
 		"ui5.misc.util.gridvis.tablar.TablarItem",
 		"ui5.misc.util.gridvis.binvis.BinVisSegment",
+		"ui5.misc.util.gridvis.dynamicgrid.DynamicGridItem",
 	],
 	noLibraryCSS: false,
 }) as Record<string, unknown>;
@@ -61,5 +68,20 @@ const SwapMode = {
 };
 thisLib.SwapMode = SwapMode;
 DataType.registerEnum("ui5.misc.util.gridvis.tablar.SwapMode", SwapMode);
+
+const FillDirection = {
+	Row: "Row",
+	Column: "Column",
+	None: "None",
+};
+thisLib.FillDirection = FillDirection;
+DataType.registerEnum("ui5.misc.util.gridvis.dynamicgrid.FillDirection", FillDirection);
+
+const FillScope = {
+	All: "All",
+	Neighbors: "Neighbors",
+};
+thisLib.FillScope = FillScope;
+DataType.registerEnum("ui5.misc.util.gridvis.dynamicgrid.FillScope", FillScope);
 
 export default thisLib;

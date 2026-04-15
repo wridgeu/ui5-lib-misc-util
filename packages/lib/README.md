@@ -14,8 +14,8 @@ Reusable UI5 utility patterns for OpenUI5 1.127+ applications, packaged as a sin
 > [!IMPORTANT]
 > **UI5 compatibility**
 > Supported package baseline: OpenUI5 1.127.0.
-> The library's `gridvis` controls reference SAP theme CSS custom properties (`var(--sap*)`). At 1.127+ the Horizon and Quartz themes ship these as first-class CSS variables on `:root`, so no bootstrap flag or manifest setting is needed — the previously experimental `data-sap-ui-xx-css-variables` option was removed in 1.127.
-> To use the library on OpenUI5 1.120–1.126, see [State styling — using the library on OpenUI5 < 1.127](#state-styling).
+> The library's `gridvis` controls reference SAP theme CSS custom properties (`var(--sap*)`). At 1.127+ the Horizon and Quartz themes ship these as first-class CSS variables on `:root`, so no bootstrap flag or manifest setting is needed; the previously experimental `data-sap-ui-xx-css-variables` option was removed in 1.127.
+> To use the library on OpenUI5 1.120-1.126, see [State styling: using the library on OpenUI5 < 1.127](#state-styling).
 
 ## Table of Contents
 
@@ -429,6 +429,141 @@ export default class Main extends Controller {
 
 UI5 already saves/restores focus across re-renders via its internal `FocusHandler`. This utility addresses timing gaps where the target control's DOM is not yet ready (the same `setTimeout(fn, 0)` pattern UI5's own `Dialog` uses internally for `applyInitialFocus`).
 
+### gridvis/dynamicgrid
+
+Row/column-positioned grid of cells with adaptive space redistribution when cells are absent. Unlike CSS Grid, which sizes tracks globally for all rows and all columns at once, `DynamicGrid` redistributes vertical track space per-column and horizontal track space per-row. A missing cell in one column grows the remaining cells of that column only, leaving neighbouring columns unchanged. Each item carries `fillDirection` (`None` / `Row` / `Column`) and `fillScope` (`All` / `Neighbors`) hints that act as barriers and scoping rules for the redistribution passes.
+
+#### When to use it
+
+Physical-layout scenarios where the grid shape is backend-derived and each slot carries structured identifiers:
+
+- Warehouse handling unit bins, cold-storage compartments, shelving lanes.
+- Server rack unit layouts, patch panels.
+- Parking bay maps, seating plans.
+- Lab sample trays, archive drawer grids.
+
+The pattern is: the backend emits the grid shape (`maxCols`, `maxRows`, a list of items with grid coordinates, spans, and presence flags) alongside per-slot payload data. A single `DynamicGrid` renders any shape without per-scenario control subclassing.
+
+#### Data flow
+
+The structured identifiers on each slot (`gridX`, `gridY`, `spanX`, `spanY`, `present`) are the source of truth, not the rendered DOM position. Backends that own the layout topology emit it verbatim, and consumers bind the `items` aggregation to a `JSONModel`. Cell redistribution is computed in-memory by the engine before rendering; the DOM never drives layout.
+
+#### Quick-start
+
+```xml
+<mvc:View
+  xmlns="sap.m"
+  xmlns:mvc="sap.ui.core.mvc"
+  xmlns:gridvis="ui5.misc.util.gridvis.dynamicgrid">
+  <gridvis:DynamicGrid
+    maxCols="3" maxRows="2"
+    itemPress=".onItemPress"
+    items="{/items}">
+    <gridvis:DynamicGridItem
+      gridX="{gridX}" gridY="{gridY}"
+      spanX="{spanX}" spanY="{spanY}"
+      present="{present}"
+      label="{label}" sublabel="{sublabel}"
+      status="{status}" />
+  </gridvis:DynamicGrid>
+</mvc:View>
+```
+
+#### Control API: `DynamicGrid`
+
+| Property           | Type                  | Default  | Description                                                  |
+| ------------------ | --------------------- | -------- | ------------------------------------------------------------ |
+| `maxCols`          | `int`                 | `5`      | Maximum number of columns in the grid coordinate space.      |
+| `maxRows`          | `int`                 | `5`      | Maximum number of rows in the grid coordinate space.         |
+| `gap`              | `int`                 | `3`      | Gap between cells in pixels (`--ui5MiscUtilDynamicGridGap`). |
+| `width`            | `sap.ui.core.CSSSize` | `"100%"` | Overall control width.                                       |
+| `height`           | `sap.ui.core.CSSSize` | `"100%"` | Overall control height.                                      |
+| `showPlaceholders` | `boolean`             | `true`   | Render interactive placeholders for uncovered positions.     |
+| `placeholderClass` | `string`              | `""`     | Additional CSS class appended to each placeholder.           |
+| `ariaLabel`        | `string`              | `""`     | ARIA label applied to the grid root.                         |
+| `ariaLabelledBy`   | `string`              | `""`     | Space-separated list of element ids labelling the grid root. |
+
+| Event              | Parameters                       | Fires when                                                   |
+| ------------------ | -------------------------------- | ------------------------------------------------------------ |
+| `itemPress`        | `item`, `browserEvent`           | A `DynamicGridItem` cell is activated via click or keyboard. |
+| `placeholderPress` | `gridX`, `gridY`, `browserEvent` | A placeholder cell is activated via click or keyboard.       |
+
+| Aggregation | Cardinality | Type                                                |
+| ----------- | ----------- | --------------------------------------------------- |
+| `items`     | `0..n`      | `ui5.misc.util.gridvis.dynamicgrid.DynamicGridItem` |
+
+#### Item API: `DynamicGridItem`
+
+| Property        | Type                                              | Default     | Description                                                                                                                     |
+| --------------- | ------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `gridX`         | `int`                                             | `1`         | 1-based column origin of the cell.                                                                                              |
+| `gridY`         | `int`                                             | `1`         | 1-based row origin of the cell.                                                                                                 |
+| `spanX`         | `int`                                             | `1`         | Column span.                                                                                                                    |
+| `spanY`         | `int`                                             | `1`         | Row span.                                                                                                                       |
+| `present`       | `boolean`                                         | `true`      | Whether the cell occupies its slot. When `false`, the item's space is redistributed according to `fillDirection` / `fillScope`. |
+| `fillDirection` | `ui5.misc.util.gridvis.dynamicgrid.FillDirection` | `"Row"`     | Redistribution hint: `"None"`, `"Row"`, `"Column"`.                                                                             |
+| `fillScope`     | `ui5.misc.util.gridvis.dynamicgrid.FillScope`     | `"All"`     | Redistribution scope: `"All"` or `"Neighbors"`.                                                                                 |
+| `label`         | `string`                                          | `""`        | Primary label text.                                                                                                             |
+| `sublabel`      | `string`                                          | `""`        | Secondary label text.                                                                                                           |
+| `status`        | `string`                                          | `"default"` | State class suffix (see [State styling](#styling-contract-1)).                                                                  |
+| `customClass`   | `string`                                          | `""`        | Additional CSS class appended to the cell root.                                                                                 |
+
+| Aggregation | Cardinality | Type                                        |
+| ----------- | ----------- | ------------------------------------------- |
+| `content`   | `0..n`      | `sap.ui.core.Control` (default aggregation) |
+
+Methods:
+
+- `getKey()`: returns the `"{gridX}-{gridY}"` cell key.
+- `static keyOf(item)`: returns the cell key for an item.
+- `static keyOfXY(x, y)`: returns the `"{x}-{y}"` cell key for raw coordinates.
+- `toEngineItem()`: snapshot of the element as a plain `EngineItem` consumed by `GridEngine`.
+
+#### Engine overview: Adaptive Track Redistribution (ATR)
+
+Layout runs in three phases before rendering:
+
+- **Phase 0: Validation and clamping.** Coordinates and spans are clamped to `[1, maxCols]` / `[1, maxRows]`; overlapping or out-of-bounds items are normalised.
+- **Phase 1: Vertical redistribution, per-column.** For each column, absent cells yield their row height to remaining cells of the same column. Items with `fillDirection` `"None"` or `"Row"` act as barriers that stop vertical propagation.
+- **Phase 2: Horizontal redistribution, per-row.** For each row, absent cells yield their column width to remaining cells of the same row. Items with `fillDirection` `"None"` or `"Column"` act as barriers. `fillScope` decides the reach: `"All"` redistributes across the entire row, `"Neighbors"` only to immediate neighbours.
+
+The canonical behavioural reference is the snapshot fixture at [`test/qunit/gridvis/dynamicgrid/fixtures/engine-snapshots.ts`](./test/qunit/gridvis/dynamicgrid/fixtures/engine-snapshots.ts); every supported shape of input has a recorded expected layout.
+
+#### Styling contract
+
+The control writes `status` onto the DOM as a CSS class suffix on `ui5MiscUtilDynamicGridCell--{status}`. `DynamicGrid` ships default styling only for the four standard `sap.ui.core.ValueState` values (`"Error"`, `"Warning"`, `"Success"`, `"Information"`). Any other `status` string is consumer-defined and requires consumer CSS; the library will emit the class but no rule.
+
+For an example of consumer-defined states (`occupied`, `empty`, `reserved`, `picked`, etc.), see [`packages/demo-app/webapp/css/gridvis-dynamicgrid-states.css`](../demo-app/webapp/css/gridvis-dynamicgrid-states.css).
+
+Overrides follow the same contract as the [Tablar state styling](#state-styling) section: declare consumer CSS via `manifest.json > sap.ui5.resources.css`, and UI5 injects it after the library's own stylesheet so plain-class rules win by source order.
+
+#### CSS custom properties
+
+Set any of these on the `DynamicGrid` root (or a parent) to theme the control without overriding individual selectors:
+
+- `--ui5MiscUtilDynamicGridCellBg` (default `var(--sapTile_Background)`): cell background.
+- `--ui5MiscUtilDynamicGridCellColor` (default `var(--sapTextColor)`): cell text colour.
+- `--ui5MiscUtilDynamicGridCellBorder` (default `var(--sapTile_BorderColor)`): cell border colour.
+- `--ui5MiscUtilDynamicGridCellRadius` (default `var(--sapElement_BorderCornerRadius)`): cell border radius (also used by placeholders).
+- `--ui5MiscUtilDynamicGridPlaceholderBg` (default `transparent`): placeholder background.
+- `--ui5MiscUtilDynamicGridPlaceholderBorder` (default `var(--sapField_BorderColor)`): placeholder border colour.
+- `--ui5MiscUtilDynamicGridGap` (default `3px`): spacing between cells; mirrored from the `gap` property.
+
+#### Accessibility
+
+- The root element carries `role="grid"` with `aria-colcount` and `aria-rowcount` set from `maxCols` / `maxRows`; `ariaLabel` / `ariaLabelledBy` are applied there.
+- Cells are `role="gridcell"` with `aria-colindex` / `aria-rowindex` matching their `gridX` / `gridY`, and `aria-colspan` / `aria-rowspan` when the item's span exceeds 1.
+- Placeholders are keyboard-reachable: the control wires an `ItemNavigation` delegate over cells **and** placeholders, so arrow-key traversal covers the full grid.
+- When `content` is empty, a cell's `aria-label` is composed from `label` + `sublabel`; consumers supplying custom content own their own labelling.
+- Focus is restored across invalidation via an internal `data-grid-key` lookup: the focused cell key is captured in `onBeforeRendering` and the matching element is re-focused in `onAfterRendering`.
+
+#### Future improvements
+
+Planned enhancements tracked as follow-up issues:
+
+- Layout cache across content-only renders: diff the item topology and skip engine re-runs when only per-cell display fields changed.
+- Extended Change Detection on the `items` aggregation: preserve cell DOM (and its internal state) across model updates that do not mutate topology.
+
 ### gridvis/tablar
 
 CSS Grid-based control for visualizing items positioned on a grid. Supports arbitrary dimensions, cell spanning, rotation (0/90/180/270), drag-and-drop with position swapping, and click-to-cell mapping.
@@ -621,15 +756,15 @@ The control writes the `state` property onto the DOM as a CSS class suffix. Tabl
 | `""` (default)   | (no modifier)                        | Base styling only                          |
 | any other string | `ui5MiscUtilTablarCell--{state}`     | **None.** Consumer provides CSS.           |
 
-**SAP theme CSS variables are the runtime contract.** The default styles reference SAP theme CSS custom properties (`var(--sapSuccessBackground)`, etc.). At the library's 1.127 baseline these are declared natively on `:root` by the Horizon and Quartz themes, so no bootstrap configuration, no flag, and no `manifest.json` entry is required — the library's defaults just render. The demo app in `packages/demo-app` can be used as a reference.
+**SAP theme CSS variables are the runtime contract.** The default styles reference SAP theme CSS custom properties (`var(--sapSuccessBackground)`, etc.). At the library's 1.127 baseline these are declared natively on `:root` by the Horizon and Quartz themes, so no bootstrap configuration, no flag, and no `manifest.json` entry is required; the library's defaults just render. The demo app in `packages/demo-app` can be used as a reference.
 
-**Using the library on OpenUI5 1.120–1.126.** Pre-1.127, the SAP theme tokens are not declared at `:root` by default, so the library's `var(--sap*)` references fall back to `initial` (effectively transparent backgrounds, missing borders). You have three options:
+**Using the library on OpenUI5 1.120-1.126.** Pre-1.127, the SAP theme tokens are not declared at `:root` by default, so the library's `var(--sap*)` references fall back to `initial` (effectively transparent backgrounds, missing borders). You have three options:
 
-1. **Upgrade to OpenUI5/SAPUI5 1.127+** — cleanest path, nothing else to configure.
-2. **Opt into CSS variables via the (experimental) bootstrap flag.** Add `data-sap-ui-xx-css-variables="true"` to your `index.html` `<script id="sap-ui-bootstrap">` tag. The flag instructs the theme loader to additionally load `css_variables.css` for every library, which declares the `--sap*` custom properties. There is no `manifest.json` equivalent — the flag is a framework-level bootstrap option consumed before any component is instantiated, so the app descriptor is parsed too late to take effect. Note that 1.127 removed this flag entirely; it only exists on 1.120–1.126.
-3. **Ship your own override CSS for the state classes with literal colors** (not `var(--sap*)`). Declare it in `manifest.json > sap.ui5.resources.css` — see the override contract below. Because the library's defaults fall back to transparent on pre-1.127, you're effectively replacing them entirely rather than overriding them, which is fine. If you need guaranteed precedence under unusual bootstrap conditions, raise the specificity of your rules (e.g. `.sapMPage .ui5MiscUtilTablarCell--warning`) rather than relying on source order alone.
+1. **Upgrade to OpenUI5/SAPUI5 1.127+**: cleanest path, nothing else to configure.
+2. **Opt into CSS variables via the (experimental) bootstrap flag.** Add `data-sap-ui-xx-css-variables="true"` to your `index.html` `<script id="sap-ui-bootstrap">` tag. The flag instructs the theme loader to additionally load `css_variables.css` for every library, which declares the `--sap*` custom properties. There is no `manifest.json` equivalent; the flag is a framework-level bootstrap option consumed before any component is instantiated, so the app descriptor is parsed too late to take effect. Note that 1.127 removed this flag entirely; it only exists on 1.120-1.126.
+3. **Ship your own override CSS for the state classes with literal colors** (not `var(--sap*)`). Declare it in `manifest.json > sap.ui5.resources.css`; see the override contract below. Because the library's defaults fall back to transparent on pre-1.127, you're effectively replacing them entirely rather than overriding them, which is fine. If you need guaranteed precedence under unusual bootstrap conditions, raise the specificity of your rules (e.g. `.sapMPage .ui5MiscUtilTablarCell--warning`) rather than relying on source order alone.
 
-**Overriding a library default.** Declare your override CSS in `manifest.json > sap.ui5.resources.css`. UI5 injects manifest-declared stylesheets after the library's own CSS, so a plain-class consumer rule wins the cascade by source order — no `!important`, no elevated selectors:
+**Overriding a library default.** Declare your override CSS in `manifest.json > sap.ui5.resources.css`. UI5 injects manifest-declared stylesheets after the library's own CSS, so a plain-class consumer rule wins the cascade by source order: no `!important`, no elevated selectors:
 
 ```json
 {
@@ -642,7 +777,7 @@ The control writes the `state` property onto the DOM as a CSS class suffix. Tabl
 ```
 
 ```css
-/* webapp/css/app.css — override the library default for state="warning" */
+/* webapp/css/app.css: override the library default for state="warning" */
 .ui5MiscUtilTablarCell--warning {
 	border-color: orangered;
 	background: #fff3e0;
@@ -652,7 +787,7 @@ The control writes the `state` property onto the DOM as a CSS class suffix. Tabl
 **Custom states.** For any state name that isn't one of the four standard values, set any string on the `state` property and provide the matching CSS rule. The control writes `ui5MiscUtilTablarCell--{yourStateName}` onto the DOM; the library has no rule for it:
 
 ```css
-/* Consumer's app CSS — custom domain states */
+/* Consumer's app CSS: custom domain states */
 .ui5MiscUtilTablarCell--occupied {
 	border-color: var(--sapInformationBorderColor);
 	background: var(--sapInformationBackground);
@@ -764,6 +899,7 @@ When extracting modules for use with UI5 versions below 1.127, the following API
 | ------------------------------- | ----------------------------------------------------------------------- | ----- |
 | `Element.getElementById(id)`    | `Core.byId(id)` (deprecated 1.119)                                      | 1.119 |
 | `Element.getActiveElement()`    | `document.activeElement` + manual lookup                                | 1.119 |
+| `Element.closestTo(domRef)`     | `jQuery(domRef).control(0)` or `sap.ui.getCore().byId(...)` walk        | 1.106 |
 | `Messaging.addMessages()`       | `sap.ui.getCore().getMessageManager().addMessages()` (deprecated 1.118) | 1.118 |
 | `Messaging.removeMessages()`    | `sap.ui.getCore().getMessageManager().removeMessages()`                 | 1.118 |
 | `Messaging.removeAllMessages()` | `sap.ui.getCore().getMessageManager().removeAllMessages()`              | 1.118 |

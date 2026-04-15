@@ -23,7 +23,10 @@
 			}
 		},
 		"resources": {
-			"css": [{ "uri": "css/gridvis-states.css" }]
+			"css": [
+				{ "uri": "css/gridvis-states.css" },
+				{ "uri": "css/gridvis-dynamicgrid-states.css" }
+			]
 		},
 		"rootView": {
 			"viewName": "demo.util.app.view.App",
@@ -60,6 +63,11 @@
 				},
 				{ "name": "gridvisTablar", "pattern": "gridvis-tablar", "target": "gridvisTablar" },
 				{ "name": "gridvisBinVis", "pattern": "gridvis-binvis", "target": "gridvisBinVis" },
+				{
+					"name": "gridvisDynamicGrid",
+					"pattern": "gridvis-dynamicgrid",
+					"target": "gridvisDynamicGrid"
+				},
 				{ "name": "focus", "pattern": "focus", "target": "focus" }
 			],
 			"targets": {
@@ -69,6 +77,7 @@
 				"messageBoxSequencer": { "viewName": "MessageBoxSequencer", "viewLevel": 2 },
 				"gridvisTablar": { "viewName": "GridvisTablar", "viewLevel": 2 },
 				"gridvisBinVis": { "viewName": "GridvisBinVis", "viewLevel": 2 },
+				"gridvisDynamicGrid": { "viewName": "GridvisDynamicGrid", "viewLevel": 2 },
 				"focus": { "viewName": "Focus", "viewLevel": 2 }
 			}
 		}

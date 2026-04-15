@@ -1,0 +1,112 @@
+// Consumers override these defaults via manifest.json > sap.ui5.resources.css;
+// see Tablar.less for the rationale and for the theme-token / 1.127 baseline
+// notes. Theme tokens are referenced as CSS custom properties (var(--sapX))
+// rather than LESS variables (@sapX) so the compiled CSS responds to runtime
+// theme changes.
+//
+// Only the four sap.ui.core.ValueState defaults (Error / Warning / Success /
+// Information) ship from the library. Every other `status` string is a
+// consumer-defined state and needs consumer CSS; declare it via
+// manifest.json > sap.ui5.resources.css so it loads after the library.
+
+.ui5MiscUtilDynamicGrid {
+	position: relative;
+	box-sizing: border-box;
+	// `overflow: clip` confines the absolute-positioned cells to the grid
+	// container without truncating outline-offset focus rings (which
+	// `overflow: hidden` would clip).
+	overflow: clip;
+	--ui5MiscUtilDynamicGridCellBg: var(--sapTile_Background);
+	--ui5MiscUtilDynamicGridCellColor: var(--sapTextColor);
+	--ui5MiscUtilDynamicGridCellBorder: var(--sapTile_BorderColor);
+	--ui5MiscUtilDynamicGridCellRadius: var(--sapElement_BorderCornerRadius);
+	// --ui5MiscUtilDynamicGridPlaceholderBg is intentionally unset at the
+	// root so the placeholder rule can fall back to its default hatched
+	// gradient via `var(name, fallback)`. Consumers can override it from
+	// their own CSS to supply a solid color / different pattern.
+	--ui5MiscUtilDynamicGridPlaceholderBorder: var(--sapField_BorderColor);
+}
+
+// Cells and placeholders are absolute-positioned by the renderer with
+// pixel-inset gaps baked into the left/top/width/height calc(...) values,
+// so the box itself provides the visible slot without needing padding.
+.ui5MiscUtilDynamicGridCell {
+	box-sizing: border-box;
+	overflow: hidden;
+	text-align: center;
+	background: var(--ui5MiscUtilDynamicGridCellBg);
+	color: var(--ui5MiscUtilDynamicGridCellColor);
+	border: 1px solid var(--ui5MiscUtilDynamicGridCellBorder);
+	border-radius: var(--ui5MiscUtilDynamicGridCellRadius);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	outline: none;
+}
+
+.ui5MiscUtilDynamicGridCell:focus-visible {
+	outline: var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor);
+	outline-offset: -2px;
+}
+
+// Diagonal hatch so empty positions read as "pending" rather than
+// invisible. The hatch colors are derived from --sapContent_LabelColor
+// via color-mix() so the pattern adapts to dark themes (sap_horizon_dark,
+// sap_horizon_hcb) instead of disappearing against dark tile backgrounds.
+// The `var(name, fallback)` pattern lets consumers swap the entire
+// background by setting the custom property on any ancestor.
+.ui5MiscUtilDynamicGridPlaceholder {
+	box-sizing: border-box;
+	background: var(
+		--ui5MiscUtilDynamicGridPlaceholderBg,
+		repeating-linear-gradient(
+			45deg,
+			color-mix(in srgb, var(--sapContent_LabelColor) 12%, transparent),
+			color-mix(in srgb, var(--sapContent_LabelColor) 12%, transparent) 3px,
+			color-mix(in srgb, var(--sapContent_LabelColor) 4%, transparent) 3px,
+			color-mix(in srgb, var(--sapContent_LabelColor) 4%, transparent) 6px
+		)
+	);
+	border: 1px dashed var(--ui5MiscUtilDynamicGridPlaceholderBorder);
+	border-radius: var(--ui5MiscUtilDynamicGridCellRadius);
+	outline: none;
+	cursor: pointer;
+}
+
+.ui5MiscUtilDynamicGridPlaceholder:focus-visible {
+	outline: var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor);
+	outline-offset: -2px;
+}
+
+.ui5MiscUtilDynamicGridCell--Error {
+	background: var(--sapNegativeColor);
+	color: var(--sapButton_Negative_TextColor);
+}
+
+.ui5MiscUtilDynamicGridCell--Warning {
+	background: var(--sapCriticalColor);
+	color: var(--sapButton_Critical_TextColor);
+}
+
+.ui5MiscUtilDynamicGridCell--Success {
+	background: var(--sapPositiveColor);
+	color: var(--sapButton_Positive_TextColor);
+}
+
+.ui5MiscUtilDynamicGridCell--Information {
+	background: var(--sapInformativeColor);
+	color: var(--sapButton_Information_TextColor);
+}
+
+.ui5MiscUtilDynamicGridCellLabel {
+	font-weight: 600;
+	font-size: 0.78rem;
+	line-height: 1.2;
+}
+
+.ui5MiscUtilDynamicGridCellSublabel {
+	font-size: 0.7rem;
+	opacity: 0.75;
+	margin-top: 2px;
+}
