@@ -1,5 +1,9 @@
 import type TablarItem from "./TablarItem";
 import type Rotation from "./Rotation";
+import type PlacementMode from "./PlacementMode";
+import type { DisplacementPlacement } from "./types";
+
+export type { DisplacementPlacement };
 
 /**
  * Map pixel coordinates to a grid cell position, accounting for rotation
@@ -257,6 +261,23 @@ export interface FindNearestFreePositionOptions {
 export function findNearestFreePosition(
 	options: FindNearestFreePositionOptions,
 ): { column: number; row: number } | null {
+	const [first] = findNearestFreePositions(options, 1);
+	return first ?? null;
+}
+
+/**
+ * Enumerate up to `limit` nearest free positions, ordered by the same tiered
+ * scoring as {@link findNearestFreePosition}. Used by
+ * {@link findMultiItemDisplacement}'s backtracking fallback to try alternate
+ * candidates when a greedy first choice cascades into a dead end.
+ *
+ * @internal — library-internal helper, same stability caveats as
+ *   {@link findNearestFreePosition}.
+ */
+export function findNearestFreePositions(
+	options: FindNearestFreePositionOptions,
+	limit: number,
+): { column: number; row: number }[] {
 	const {
 		columnSpan,
 		rowSpan,
@@ -269,10 +290,10 @@ export function findNearestFreePosition(
 		extraBlockers = [],
 		axisHint,
 	} = options;
-	if (columnSpan < 1 || rowSpan < 1) return null;
+	if (columnSpan < 1 || rowSpan < 1 || limit < 1) return [];
 	const maxCol = maxColumns - columnSpan + 1;
 	const maxRow = maxRows - rowSpan + 1;
-	if (maxCol < 1 || maxRow < 1) return null;
+	if (maxCol < 1 || maxRow < 1) return [];
 
 	// Two-tier scoring under an axis hint:
 	//   tier 0 — along the dominant drag axis, toward the vacated source
@@ -323,6 +344,7 @@ export function findNearestFreePosition(
 	candidates.sort((a, b) => a.tier - b.tier || a.dist - b.dist);
 
 	const excludeSet = new Set(excludeIds);
+	const results: { column: number; row: number }[] = [];
 	for (const pos of candidates) {
 		let fits = true;
 		for (const item of existingItems) {
@@ -351,9 +373,12 @@ export function findNearestFreePosition(
 				}
 			}
 		}
-		if (fits) return { column: pos.column, row: pos.row };
+		if (fits) {
+			results.push({ column: pos.column, row: pos.row });
+			if (results.length >= limit) break;
+		}
 	}
-	return null;
+	return results;
 }
 
 /**
@@ -410,4 +435,329 @@ export function calculateDragOffset(
 		offsetColumn: draggedColumn - grabColumn,
 		offsetRow: draggedRow - grabRow,
 	};
+}
+
+/**
+ * Options for {@link findMultiItemDisplacement}.
+ *
+ * @internal — library-internal API.
+ */
+export interface FindMultiItemDisplacementOptions {
+	/** The rectangle the dragged item will occupy after the drop. */
+	draggedNewRect: GridRect;
+	/** The rectangle vacated by the dragged item (its current position). */
+	draggedSourceRect: GridRect;
+	/** Items occupying `draggedNewRect` that must be displaced. */
+	occupyingItems: TablarItem[];
+	/** Grid column count. */
+	maxColumns: number;
+	/** Grid row count. */
+	maxRows: number;
+	/** All items on the grid (including the dragged item and the occupyingItems).
+	 * The helper filters out occupyingItems and the dragged item internally. */
+	allItems: TablarItem[];
+	/** Id of the dragged item (used to exclude it from collision checks). */
+	draggedItemId: string;
+	/** Placement mode — governs whether nearest-fit search is allowed. */
+	placementMode: PlacementMode;
+}
+
+/**
+ * Candidate cap per displaced item in the backtracking fallback. Realistic
+ * cascade cases (swap that greedy misses) resolve at the 2nd or 3rd nearest
+ * slot in constructed examples; K=3 covers them without inflating the
+ * combinatorial space unnecessarily (K^N grows fast with N).
+ */
+const MULTI_DISPLACEMENT_CANDIDATE_K = 3;
+
+/**
+ * Hard cap on recursion states the backtracking fallback may visit before
+ * giving up and returning `null`. Protects against pathological grids where
+ * K^N would otherwise explode: K=3, N=10 is 59049 branches; the cap keeps
+ * the worst case bounded and the primary algorithm deterministic. Realistic
+ * EWM-tray grids (N ≤ 4, K=3 → ≤ 81 branches) resolve well below the limit.
+ */
+const MULTI_DISPLACEMENT_STATE_CAP = 50;
+
+/**
+ * Compute new positions for every item displaced by a swap-drop, or return
+ * `null` if no valid assignment exists.
+ *
+ * In `Strict` mode, the algorithm only tries to tile the displaced items
+ * exactly inside `draggedSourceRect`. No nearest-fit search is performed.
+ *
+ * In `NearestFit` mode, an ordered-greedy primary pass runs first: items are
+ * sorted largest-span-first (tiebreak by Manhattan distance to the source
+ * rect) and each is placed at its single best candidate. If that fails, a
+ * bounded backtracking fallback tries up to {@link MULTI_DISPLACEMENT_CANDIDATE_K}
+ * candidates per item, capped at {@link MULTI_DISPLACEMENT_STATE_CAP} total
+ * state visits.
+ *
+ * @internal — library-internal helper. Exported so the Tablar control and
+ *   its QUnit tests can share the implementation.
+ *
+ * @param options - All inputs as a single options object.
+ * @returns An array of placements in `occupyingItems` order, or `null`.
+ */
+export function findMultiItemDisplacement(
+	options: FindMultiItemDisplacementOptions,
+): DisplacementPlacement[] | null {
+	const {
+		draggedNewRect,
+		draggedSourceRect,
+		occupyingItems,
+		maxColumns,
+		maxRows,
+		allItems,
+		draggedItemId,
+		placementMode,
+	} = options;
+
+	if (occupyingItems.length === 0) return [];
+
+	const excludeIds = new Set<string>([draggedItemId]);
+	for (const it of occupyingItems) excludeIds.add(it.getId());
+	const otherItems = allItems.filter((it) => !excludeIds.has(it.getId()));
+
+	// Order displaced items: largest span first, then by Manhattan distance
+	// from the item's top-left cell to the nearest cell of the source rect.
+	// Placing the hardest-to-fit items first while the grid is most empty
+	// maximises the chance the greedy pass succeeds.
+	const ordered = occupyingItems
+		.map((item, originalIndex) => {
+			const spans = item.getEffectiveSpans();
+			const area = spans.columnSpan * spans.rowSpan;
+			const distToSource = manhattanToRect(
+				item.getColumn(),
+				item.getRow(),
+				draggedSourceRect,
+			);
+			return { item, spans, area, distToSource, originalIndex };
+		})
+		.sort(
+			(a, b) =>
+				b.area - a.area ||
+				a.distToSource - b.distToSource ||
+				a.originalIndex - b.originalIndex,
+		);
+
+	if (placementMode === "Strict") {
+		const result = tileIntoSourceRect(ordered, draggedSourceRect);
+		return result && restoreOriginalOrder(result, occupyingItems);
+	}
+
+	// NearestFit: greedy primary pass.
+	const greedy = tryGreedy(
+		ordered,
+		draggedNewRect,
+		draggedSourceRect,
+		maxColumns,
+		maxRows,
+		otherItems,
+	);
+	if (greedy) return restoreOriginalOrder(greedy, occupyingItems);
+
+	// NearestFit: bounded backtracking fallback.
+	const visited = { count: 0 };
+	const backtracked = tryBacktrack(
+		ordered,
+		0,
+		[],
+		draggedNewRect,
+		draggedSourceRect,
+		maxColumns,
+		maxRows,
+		otherItems,
+		visited,
+	);
+	return backtracked && restoreOriginalOrder(backtracked, occupyingItems);
+}
+
+interface OrderedItem {
+	item: TablarItem;
+	spans: { columnSpan: number; rowSpan: number };
+	area: number;
+	distToSource: number;
+	originalIndex: number;
+}
+
+function manhattanToRect(col: number, row: number, rect: GridRect): number {
+	const dx = Math.max(0, rect.column - col, col - (rect.column + rect.columnSpan - 1));
+	const dy = Math.max(0, rect.row - row, row - (rect.row + rect.rowSpan - 1));
+	return dx + dy;
+}
+
+/**
+ * Try to place each ordered item within `source`, using each item's current
+ * position if it already lies inside source, else the top-left-most free cell.
+ * Returns null if any item cannot fit inside source without overlap.
+ */
+function tileIntoSourceRect(
+	ordered: OrderedItem[],
+	source: GridRect,
+): DisplacementPlacement[] | null {
+	const placed: DisplacementPlacement[] = [];
+	for (const o of ordered) {
+		const { item, spans } = o;
+		let chosen: { column: number; row: number } | null = null;
+		outer: for (let r = source.row; r <= source.row + source.rowSpan - spans.rowSpan; r++) {
+			for (
+				let c = source.column;
+				c <= source.column + source.columnSpan - spans.columnSpan;
+				c++
+			) {
+				if (!overlapsPlaced(c, r, spans.columnSpan, spans.rowSpan, placed)) {
+					chosen = { column: c, row: r };
+					break outer;
+				}
+			}
+		}
+		if (!chosen) return null;
+		placed.push({ item, column: chosen.column, row: chosen.row });
+	}
+	return placed;
+}
+
+function overlapsPlaced(
+	c: number,
+	r: number,
+	cs: number,
+	rs: number,
+	placed: DisplacementPlacement[],
+): boolean {
+	for (const p of placed) {
+		const pSpans = p.item.getEffectiveSpans();
+		const noOverlap =
+			p.column >= c + cs ||
+			c >= p.column + pSpans.columnSpan ||
+			p.row >= r + rs ||
+			r >= p.row + pSpans.rowSpan;
+		if (!noOverlap) return true;
+	}
+	return false;
+}
+
+function tryGreedy(
+	ordered: OrderedItem[],
+	draggedNewRect: GridRect,
+	draggedSourceRect: GridRect,
+	maxColumns: number,
+	maxRows: number,
+	otherItems: TablarItem[],
+): DisplacementPlacement[] | null {
+	const placed: DisplacementPlacement[] = [];
+	for (const o of ordered) {
+		const candidates = candidatesForItem(
+			o,
+			placed,
+			draggedNewRect,
+			draggedSourceRect,
+			maxColumns,
+			maxRows,
+			otherItems,
+			1,
+		);
+		if (candidates.length === 0) return null;
+		placed.push({ item: o.item, column: candidates[0].column, row: candidates[0].row });
+	}
+	return placed;
+}
+
+function tryBacktrack(
+	ordered: OrderedItem[],
+	index: number,
+	placed: DisplacementPlacement[],
+	draggedNewRect: GridRect,
+	draggedSourceRect: GridRect,
+	maxColumns: number,
+	maxRows: number,
+	otherItems: TablarItem[],
+	visited: { count: number },
+): DisplacementPlacement[] | null {
+	if (index >= ordered.length) return placed.slice();
+	if (visited.count >= MULTI_DISPLACEMENT_STATE_CAP) return null;
+	const o = ordered[index];
+	const candidates = candidatesForItem(
+		o,
+		placed,
+		draggedNewRect,
+		draggedSourceRect,
+		maxColumns,
+		maxRows,
+		otherItems,
+		MULTI_DISPLACEMENT_CANDIDATE_K,
+	);
+	for (const cand of candidates) {
+		visited.count++;
+		if (visited.count > MULTI_DISPLACEMENT_STATE_CAP) return null;
+		placed.push({ item: o.item, column: cand.column, row: cand.row });
+		const result = tryBacktrack(
+			ordered,
+			index + 1,
+			placed,
+			draggedNewRect,
+			draggedSourceRect,
+			maxColumns,
+			maxRows,
+			otherItems,
+			visited,
+		);
+		if (result) return result;
+		placed.pop();
+	}
+	return null;
+}
+
+function candidatesForItem(
+	o: OrderedItem,
+	placed: DisplacementPlacement[],
+	draggedNewRect: GridRect,
+	draggedSourceRect: GridRect,
+	maxColumns: number,
+	maxRows: number,
+	otherItems: TablarItem[],
+	limit: number,
+): { column: number; row: number }[] {
+	const placedBlockers: GridRect[] = placed.map((p) => {
+		const s = p.item.getEffectiveSpans();
+		return { column: p.column, row: p.row, columnSpan: s.columnSpan, rowSpan: s.rowSpan };
+	});
+	// Source column/row used for axis hint and distance bias: the item's current
+	// top-left, so displacement prefers staying near where the item already is.
+	return findNearestFreePositions(
+		{
+			columnSpan: o.spans.columnSpan,
+			rowSpan: o.spans.rowSpan,
+			sourceCol: o.item.getColumn(),
+			sourceRow: o.item.getRow(),
+			maxColumns,
+			maxRows,
+			existingItems: otherItems,
+			excludeIds: [],
+			extraBlockers: [draggedNewRect, ...placedBlockers],
+			// Axis hint follows the "drag direction" convention used by
+			// findNearestFreePosition: delta = new - source. The search's
+			// tier-0 scoring then biases candidates toward the vacated
+			// source (opposite the drag) — exactly what we want here.
+			axisHint: {
+				deltaCol: draggedNewRect.column - draggedSourceRect.column,
+				deltaRow: draggedNewRect.row - draggedSourceRect.row,
+			},
+		},
+		limit,
+	);
+}
+
+function restoreOriginalOrder(
+	placements: DisplacementPlacement[],
+	originalItems: TablarItem[],
+): DisplacementPlacement[] {
+	const byId = new Map<string, DisplacementPlacement>();
+	for (const p of placements) byId.set(p.item.getId(), p);
+	const result: DisplacementPlacement[] = [];
+	for (const it of originalItems) {
+		const p = byId.get(it.getId());
+		if (p) result.push(p);
+	}
+	return result;
 }

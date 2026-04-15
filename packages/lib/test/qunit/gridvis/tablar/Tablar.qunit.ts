@@ -4,6 +4,11 @@ import * as TablarGridHelper from "ui5/misc/util/gridvis/tablar/TablarGridHelper
 import Tablar, {
 	SWAP_ANIMATION_ID,
 	type $TablarSettings,
+	type DisplacementPlacement,
+} from "ui5/misc/util/gridvis/tablar/Tablar";
+import type {
+	Tablar$DropRequestedEvent,
+	Tablar$DropRequestedEventParameters,
 } from "ui5/misc/util/gridvis/tablar/Tablar";
 import TablarItem, { type $TablarItemSettings } from "ui5/misc/util/gridvis/tablar/TablarItem";
 
@@ -1879,5 +1884,302 @@ QUnit.test(
 				`Big gap: ${item.getKey()} center maps to its own cell`,
 			);
 		}
+	},
+);
+
+// ============================================================
+// Module: Tablar - swapMode (single vs multi)
+// ============================================================
+let swapModeTablar: InstanceType<typeof Tablar> | undefined;
+QUnit.module("Tablar - swapMode", {
+	afterEach: () => {
+		if (swapModeTablar && !swapModeTablar.isDestroyed()) swapModeTablar.destroy();
+		swapModeTablar = undefined;
+	},
+});
+
+QUnit.test("default swapMode is Single", (assert: Assert) => {
+	swapModeTablar = createTablar();
+	assert.strictEqual(swapModeTablar.getSwapMode(), "Single", "Default swapMode = Single");
+});
+
+QUnit.test(
+	"swapMode=Single: N=1 collision still produces a single-item swap",
+	async (assert: Assert) => {
+		swapModeTablar = createTablar({
+			columns: 4,
+			rows: 1,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			items: [
+				createItem({ key: "a", column: 1, row: 1 }),
+				createItem({ key: "b", column: 2, row: 1 }),
+			],
+		});
+		swapModeTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [a, b] = swapModeTablar.getItems();
+		await performKeyboardSwap(a, ["ArrowRight"]);
+
+		assert.strictEqual(a.getColumn(), 2, "a moved to b's old cell");
+		assert.strictEqual(b.getColumn(), 1, "b displaced to a's source");
+	},
+);
+
+QUnit.test(
+	"swapMode=Single: N=2 collision is blocked (drop does not commit)",
+	async (assert: Assert) => {
+		swapModeTablar = createTablar({
+			columns: 4,
+			rows: 2,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			swapMode: "Single",
+			items: [
+				createItem({ key: "d", column: 1, row: 1, columnSpan: 2, rowSpan: 1 }),
+				createItem({ key: "a", column: 3, row: 1, columnSpan: 1, rowSpan: 1 }),
+				createItem({ key: "b", column: 4, row: 1, columnSpan: 1, rowSpan: 1 }),
+			],
+		});
+		swapModeTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [d, a, b] = swapModeTablar.getItems();
+		// Move dragged 2x1 onto cols 3..4 where a and b both live.
+		await performKeyboardSwap(d, ["ArrowRight", "ArrowRight"]);
+
+		assert.strictEqual(d.getColumn(), 1, "Dragged did not move (blocked)");
+		assert.strictEqual(a.getColumn(), 3, "a stayed");
+		assert.strictEqual(b.getColumn(), 4, "b stayed");
+	},
+);
+
+QUnit.test(
+	"swapMode=Multi + NearestFit: two items relocate on a multi-item swap",
+	async (assert: Assert) => {
+		swapModeTablar = createTablar({
+			columns: 4,
+			rows: 2,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			swapMode: "Multi",
+			placementMode: "NearestFit",
+			items: [
+				createItem({ key: "d", column: 1, row: 1, columnSpan: 2, rowSpan: 1 }),
+				createItem({ key: "a", column: 3, row: 1, columnSpan: 1, rowSpan: 1 }),
+				createItem({ key: "b", column: 4, row: 1, columnSpan: 1, rowSpan: 1 }),
+			],
+		});
+		swapModeTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [d, a, b] = swapModeTablar.getItems();
+		await performKeyboardSwap(d, ["ArrowRight", "ArrowRight"]);
+
+		assert.strictEqual(d.getColumn(), 3, "Dragged landed at col 3");
+		assert.strictEqual(d.getRow(), 1, "Dragged row unchanged");
+		const newCells = new Set([
+			`${a.getColumn()},${a.getRow()}`,
+			`${b.getColumn()},${b.getRow()}`,
+		]);
+		assert.deepEqual(
+			Array.from(newCells).sort(),
+			["1,1", "2,1"],
+			"Displaced items relocated into the vacated source area",
+		);
+	},
+);
+
+QUnit.test(
+	"swapMode=Multi + Strict: blocked when displaced items cannot tile into source",
+	async (assert: Assert) => {
+		swapModeTablar = createTablar({
+			columns: 4,
+			rows: 3,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			swapMode: "Multi",
+			placementMode: "Strict",
+			items: [
+				createItem({ key: "d", column: 1, row: 1, columnSpan: 4, rowSpan: 1 }),
+				createItem({ key: "a", column: 1, row: 2, columnSpan: 2, rowSpan: 2 }),
+				createItem({ key: "b", column: 3, row: 2, columnSpan: 2, rowSpan: 2 }),
+			],
+		});
+		swapModeTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [d, a, b] = swapModeTablar.getItems();
+		// Move dragged 4x1 down into row 2 — would need to displace a and b into
+		// source (4x1 at row 1), but a and b are 2x2 so they can't fit one row tall.
+		await performKeyboardSwap(d, ["ArrowDown"]);
+
+		assert.strictEqual(d.getRow(), 1, "Dragged stayed (blocked in Strict)");
+		assert.strictEqual(a.getRow(), 2, "a stayed");
+		assert.strictEqual(b.getRow(), 2, "b stayed");
+	},
+);
+
+QUnit.test(
+	"dropRequested payload includes displacedPlacements for swap",
+	async (assert: Assert) => {
+		swapModeTablar = createTablar({
+			columns: 4,
+			rows: 2,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			swapMode: "Multi",
+			placementMode: "NearestFit",
+			items: [
+				createItem({ key: "d", column: 1, row: 1, columnSpan: 2, rowSpan: 1 }),
+				createItem({ key: "a", column: 3, row: 1 }),
+				createItem({ key: "b", column: 4, row: 1 }),
+			],
+		});
+		swapModeTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let payload: Tablar$DropRequestedEventParameters | undefined;
+		swapModeTablar.attachDropRequested((evt: Tablar$DropRequestedEvent) => {
+			payload = evt.getParameters();
+		});
+
+		const [d] = swapModeTablar.getItems();
+		await performKeyboardSwap(d, ["ArrowRight", "ArrowRight"]);
+
+		assert.ok(payload, "dropRequested fired");
+		assert.strictEqual(payload!.action, "swap", "Action is swap");
+		const placements = payload!.displacedPlacements as DisplacementPlacement[];
+		assert.strictEqual(placements.length, 2, "Two placements reported");
+		const keys = placements.map((p) => p.item.getKey()).sort();
+		assert.deepEqual(keys, ["a", "b"], "Placements reference both displaced items by key");
+		for (const p of placements) {
+			assert.ok(p.column >= 1 && p.column <= 2, `${p.item.getKey()} column in source area`);
+			assert.strictEqual(p.row, 1, `${p.item.getKey()} row in source area`);
+		}
+	},
+);
+
+QUnit.test(
+	"dropRequested preventDefault blocks multi-item swap from committing",
+	async (assert: Assert) => {
+		swapModeTablar = createTablar({
+			columns: 4,
+			rows: 2,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			swapMode: "Multi",
+			placementMode: "NearestFit",
+			items: [
+				createItem({ key: "d", column: 1, row: 1, columnSpan: 2, rowSpan: 1 }),
+				createItem({ key: "a", column: 3, row: 1 }),
+				createItem({ key: "b", column: 4, row: 1 }),
+			],
+		});
+		swapModeTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		swapModeTablar.attachDropRequested((evt: Tablar$DropRequestedEvent) => {
+			evt.preventDefault();
+		});
+
+		const [d, a, b] = swapModeTablar.getItems();
+		await performKeyboardSwap(d, ["ArrowRight", "ArrowRight"]);
+
+		assert.strictEqual(d.getColumn(), 1, "Dragged did not move");
+		assert.strictEqual(a.getColumn(), 3, "a did not move");
+		assert.strictEqual(b.getColumn(), 4, "b did not move");
+	},
+);
+
+QUnit.test(
+	"regression: out-of-bounds drop target with empty occupyingItems stays blocked (not silent swap with 0 displacements)",
+	(assert: Assert) => {
+		// Reproducer for a bug where mouse-drag could produce targetCol=0 after
+		// grab-offset arithmetic. checkCollision short-circuits out-of-bounds to
+		// occupyingItems=[], and findMultiItemDisplacement returns [] for empty
+		// input — the Multi branch previously treated that as a successful swap,
+		// committing the dragged item to the invalid target coordinate.
+		const d = createItem({ key: "d", column: 2, row: 1, columnSpan: 2, rowSpan: 1 });
+		const a = createItem({ key: "a", column: 1, row: 1 });
+		swapModeTablar = createTablar({
+			columns: 4,
+			rows: 2,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			swapMode: "Multi",
+			placementMode: "NearestFit",
+			items: [d, a],
+		});
+
+		interface ResolveDropActionInternals {
+			_resolveDropAction(
+				dragged: TablarItem,
+				targetCol: number,
+				targetRow: number,
+				draggedSpans: { columnSpan: number; rowSpan: number },
+			): {
+				action: "move" | "swap" | "blocked";
+				occupyingItems: TablarItem[];
+				displacedPlacements: DisplacementPlacement[];
+			};
+		}
+		const internals = swapModeTablar as unknown as ResolveDropActionInternals;
+		const resolved = internals._resolveDropAction(d, 0, 1, { columnSpan: 2, rowSpan: 1 });
+
+		assert.strictEqual(resolved.action, "blocked", "Out-of-bounds target is blocked");
+		assert.deepEqual(resolved.occupyingItems, [], "No occupying items (out of bounds)");
+		assert.deepEqual(resolved.displacedPlacements, [], "No placements");
+	},
+);
+
+QUnit.test(
+	"dropFilter that rejects a multi-swap demotes action to blocked and clears displacedPlacements",
+	(assert: Assert) => {
+		// Targets the _resolveDropAction branch that zeroes displacedPlacements
+		// after the filter demotes a candidate swap to blocked. Direct internals
+		// cast keeps the test tight against the logic branch rather than routing
+		// through keyboard-drop (which short-circuits on indicator=blocked).
+		const d = createItem({ key: "d", column: 1, row: 1, columnSpan: 2, rowSpan: 1 });
+		const a = createItem({ key: "a", column: 3, row: 1 });
+		const b = createItem({ key: "b", column: 4, row: 1 });
+		swapModeTablar = createTablar({
+			columns: 4,
+			rows: 2,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			swapMode: "Multi",
+			placementMode: "NearestFit",
+			dropFilter: () => false,
+			items: [d, a, b],
+		});
+
+		interface ResolveDropActionInternals {
+			_resolveDropAction(
+				dragged: TablarItem,
+				targetCol: number,
+				targetRow: number,
+				draggedSpans: { columnSpan: number; rowSpan: number },
+			): {
+				action: "move" | "swap" | "blocked";
+				occupyingItems: TablarItem[];
+				displacedPlacements: DisplacementPlacement[];
+			};
+		}
+		const internals = swapModeTablar as unknown as ResolveDropActionInternals;
+		const resolved = internals._resolveDropAction(d, 3, 1, { columnSpan: 2, rowSpan: 1 });
+
+		assert.strictEqual(resolved.action, "blocked", "Filter demoted swap → blocked");
+		assert.deepEqual(
+			resolved.displacedPlacements,
+			[],
+			"displacedPlacements cleared when action is not swap",
+		);
+		assert.deepEqual(
+			resolved.occupyingItems.map((it) => it.getKey()).sort(),
+			["a", "b"],
+			"occupyingItems still reports the items that would have been displaced",
+		);
 	},
 );

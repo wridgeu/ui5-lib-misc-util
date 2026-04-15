@@ -33,6 +33,7 @@
 										<core:Item key="sparse" text="Sparse" />
 										<core:Item key="full" text="Full 3x3" />
 										<core:Item key="spanning" text="Spanning" />
+										<core:Item key="multiSwap" text="Multi-swap" />
 										<core:Item key="content" text="Content" />
 									</items>
 								</Select>
@@ -102,6 +103,15 @@
 									<items>
 										<SegmentedButtonItem key="Strict" text="Strict" />
 										<SegmentedButtonItem key="NearestFit" text="Nearest fit" />
+									</items>
+								</SegmentedButton>
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Swap mode" labelFor="swapModeSelect" />
+								<SegmentedButton id="swapModeSelect" selectedKey="{playground>/swapMode}" width="9rem">
+									<items>
+										<SegmentedButtonItem key="Single" text="Single" />
+										<SegmentedButtonItem key="Multi" text="Multi" />
 									</items>
 								</SegmentedButton>
 							</VBox>
@@ -184,6 +194,7 @@
 						gap="{playground>/gap}"
 						rotation="{= parseInt(${playground>/rotation}) }"
 						dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
+						swapMode="{playground>/swapMode}"
 						dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"
 						showGrid="{playground>/showGrid}"
 						showSwapDestination="{playground>/showSwapDestination}"
@@ -209,6 +220,7 @@
 						gap="{playground>/gap}"
 						rotation="{= parseInt(${playground>/rotation}) }"
 						dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
+						swapMode="{playground>/swapMode}"
 						dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"
 						showGrid="{playground>/showGrid}"
 						showSwapDestination="{playground>/showSwapDestination}"

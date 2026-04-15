@@ -17,12 +17,15 @@ import {
 	checkCollision,
 	calculateDragOffset,
 	findNearestFreePosition,
+	findMultiItemDisplacement,
 	rotateCoordinates,
 	findItemAtPhysicalCell,
 	mapPhysicalToLogical,
 } from "./TablarGridHelper";
 import type Rotation from "./Rotation";
-import type { TablarDragResult } from "./types";
+import type { DisplacementPlacement, TablarDragResult } from "./types";
+
+export type { DisplacementPlacement } from "./types";
 
 /**
  * Identifier used to tag the swap-displacement animation so back-to-back
@@ -77,6 +80,11 @@ const REDUCED_MOTION_MEDIA =
  */
 function rotationNearestFitCap(columnSpan: number, rowSpan: number): number {
 	return Math.max(2, Math.ceil(Math.max(columnSpan, rowSpan) / 2));
+}
+
+/** `"move"` is future-tense; `"valid"` is how the overlay paints for it. */
+function actionToIndicatorState(action: "move" | "swap" | "blocked"): "valid" | "swap" | "blocked" {
+	return action === "move" ? "valid" : action;
 }
 
 /**
@@ -192,6 +200,12 @@ export default class Tablar extends Control {
 			dragDropEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
 			/** Whether dropping on occupied cells triggers a position swap */
 			dropSwapEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
+			/** How many items may be displaced by a single swap-drop. `Single` (default) allows swap only when exactly one item is hit; `Multi` permits any collision count. Only effective with `dropSwapEnabled: true`. See README section "Swap mode" for the Strict vs NearestFit semantics. */
+			swapMode: {
+				type: "ui5.misc.util.gridvis.tablar.SwapMode",
+				group: "Behavior",
+				defaultValue: "Single",
+			},
 			/**
 			 * How the grid resolves spatial conflicts during swap and rotation:
 			 * - `Strict`: operations only succeed if the item fits at its exact target position.
@@ -311,6 +325,13 @@ export default class Tablar extends Control {
 					occupyingItems: { type: "ui5.misc.util.gridvis.tablar.TablarItem[]" },
 					/** The intended action: "move", "swap", or "blocked" */
 					action: { type: "string" },
+					/**
+					 * Planned destinations for each displaced item when `action` is
+					 * `"swap"`. Order matches `occupyingItems`. Empty for `"move"`
+					 * and `"blocked"`. Populated for both single- and multi-item
+					 * swaps — single-swap yields a length-1 array.
+					 */
+					displacedPlacements: { type: "object[]" },
 					/** The native browser event */
 					browserEvent: { type: "object" },
 				},
@@ -332,6 +353,13 @@ export default class Tablar extends Control {
 					targetRow: { type: "int" },
 					/** Items that occupied the target area */
 					occupyingItems: { type: "ui5.misc.util.gridvis.tablar.TablarItem[]" },
+					/**
+					 * Destinations applied to each displaced item when the drop
+					 * produced a swap. Order matches `occupyingItems`. Empty when
+					 * the drop was a move, was blocked, or was denied by the
+					 * consumer. Includes the single-swap case as a length-1 array.
+					 */
+					displacedPlacements: { type: "object[]" },
 					/** The outcome of the drop */
 					result: { type: "object" },
 					/** The native browser event */
@@ -373,7 +401,13 @@ export default class Tablar extends Control {
 
 	private _dropIndicator!: HTMLElement | undefined;
 	private _indicatorGrid!: HTMLElement | undefined;
-	private _swapDestinationIndicator!: HTMLElement | undefined;
+	/**
+	 * Swap-destination overlay nodes, keyed by displaced item id. Reused across
+	 * drag-over updates (repositioned, not recreated); stale entries are
+	 * removed when the displaced set shrinks, and all entries are cleared on
+	 * drag end.
+	 */
+	private _swapDestinationIndicators!: Map<string, HTMLElement> | undefined;
 	private _resourceBundle!: ResourceBundle | undefined;
 	private _dndConfigured!: boolean;
 	private _focusedItemIndex!: number;
@@ -400,7 +434,7 @@ export default class Tablar extends Control {
 	init(): void {
 		this._dropIndicator = undefined;
 		this._indicatorGrid = undefined;
-		this._swapDestinationIndicator = undefined;
+		this._swapDestinationIndicators = undefined;
 		this._resourceBundle = undefined;
 		this._dndConfigured = false;
 		this._focusedItemIndex = 0;
@@ -553,7 +587,7 @@ export default class Tablar extends Control {
 		// setRows/setRotation setters; this hook only clears DOM-coupled refs.
 		this._dropIndicator = undefined;
 		this._indicatorGrid = undefined;
-		this._swapDestinationIndicator = undefined;
+		this._swapDestinationIndicators = undefined;
 
 		// Clamp focused index to valid range
 		const items = this.getItems();
@@ -827,59 +861,20 @@ export default class Tablar extends Control {
 		const targetRow = dropPos.row + offset.offsetRow;
 
 		const draggedSpans = draggedControl.getEffectiveSpans();
-		const items = this.getItems();
-		const collision = checkCollision(
-			targetCol,
-			targetRow,
-			draggedSpans.columnSpan,
-			draggedSpans.rowSpan,
-			this.getColumns(),
-			this.getRows(),
-			items,
-			draggedControl.getId(),
-		);
-
-		// Determine indicator state: "valid" (empty), "swap" (feasible swap), "blocked"
-		let indicatorState: "valid" | "swap" | "blocked";
-		let swapPos: { column: number; row: number } | null = null;
-		if (collision.fits) {
-			indicatorState = "valid";
-		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
-			swapPos = this._findSwapPosition(
-				draggedControl.getId(),
-				draggedSpans.columnSpan,
-				draggedSpans.rowSpan,
-				targetCol,
-				targetRow,
-				collision.occupyingItems[0],
-				draggedControl.getColumn(),
-				draggedControl.getRow(),
-				items,
-			);
-			indicatorState = swapPos !== null ? "swap" : "blocked";
-		} else {
-			indicatorState = "blocked";
-		}
-
-		indicatorState = this._applyDropFilter(
-			targetCol,
-			targetRow,
+		const resolved = this._resolveDropAction(
 			draggedControl,
-			indicatorState,
+			targetCol,
+			targetRow,
+			draggedSpans,
 		);
 
-		const swapOccupant =
-			indicatorState === "swap" && collision.occupyingItems.length === 1
-				? collision.occupyingItems[0]
-				: undefined;
 		this._updateDropIndicator(
 			targetCol,
 			targetRow,
 			draggedSpans.columnSpan,
 			draggedSpans.rowSpan,
-			indicatorState,
-			swapOccupant,
-			swapPos ?? undefined,
+			actionToIndicatorState(resolved.action),
+			resolved.displacedPlacements,
 		);
 	}
 
@@ -897,8 +892,7 @@ export default class Tablar extends Control {
 		columnSpan: number,
 		rowSpan: number,
 		state: "valid" | "swap" | "blocked",
-		swapTarget?: TablarItem,
-		swapDestination?: { column: number; row: number },
+		displacedPlacements: DisplacementPlacement[],
 	): void {
 		const domRef = this.getDomRef();
 		if (!domRef) return;
@@ -926,9 +920,7 @@ export default class Tablar extends Control {
 			this._dropIndicator.classList.add("ui5MiscUtilTablarDropIndicator");
 			this._indicatorGrid.appendChild(this._dropIndicator);
 
-			this._swapDestinationIndicator = document.createElement("div");
-			this._swapDestinationIndicator.classList.add("ui5MiscUtilTablarSwapDestination");
-			this._indicatorGrid.appendChild(this._swapDestinationIndicator);
+			this._swapDestinationIndicators = new Map();
 
 			const computed = getComputedStyle(domRef);
 			this._indicatorGrid.style.gridTemplateColumns = computed.gridTemplateColumns;
@@ -979,37 +971,64 @@ export default class Tablar extends Control {
 		};
 		indicator.textContent = rb?.getText(textKeys[state]) ?? state;
 
-		// Swap destination preview
-		const destIndicator = this._swapDestinationIndicator!;
-		if (state === "swap" && this.getShowSwapDestination() && swapTarget && swapDestination) {
-			const destSpans = swapTarget.getEffectiveSpans();
+		this._syncSwapDestinationOverlays(state, displacedPlacements);
+	}
+
+	/**
+	 * Reconcile the set of swap-destination overlay nodes with the currently
+	 * displaced placements. Overlays for items already present are repositioned
+	 * and re-labeled; new ones are created; stale ones are removed. No-op when
+	 * the indicator is not in the swap state or `showSwapDestination` is off.
+	 */
+	private _syncSwapDestinationOverlays(
+		state: "valid" | "swap" | "blocked",
+		displacedPlacements: DisplacementPlacement[],
+	): void {
+		const overlays = this._swapDestinationIndicators;
+		if (!overlays || !this._indicatorGrid) return;
+
+		const showDestinations = state === "swap" && this.getShowSwapDestination();
+		const wanted = showDestinations ? displacedPlacements : [];
+
+		const wantedIds = new Set(wanted.map((p) => p.item.getId()));
+		for (const [id, node] of overlays) {
+			if (!wantedIds.has(id)) {
+				node.remove();
+				overlays.delete(id);
+			}
+		}
+
+		for (const p of wanted) {
+			const id = p.item.getId();
+			let node = overlays.get(id);
+			if (!node) {
+				node = document.createElement("div");
+				node.classList.add("ui5MiscUtilTablarSwapDestination");
+				this._indicatorGrid.appendChild(node);
+				overlays.set(id, node);
+			}
+			const destSpans = p.item.getEffectiveSpans();
 			const destRotated = rotateCoordinates(
-				swapDestination.column,
-				swapDestination.row,
+				p.column,
+				p.row,
 				destSpans.columnSpan,
 				destSpans.rowSpan,
 				this.getColumns(),
 				this.getRows(),
 				this.getRotation(),
 			);
-			destIndicator.style.gridColumn = `${destRotated.column} / span ${destRotated.columnSpan}`;
-			destIndicator.style.gridRow = `${destRotated.row} / span ${destRotated.rowSpan}`;
-			destIndicator.style.display = "flex";
-
-			destIndicator.textContent =
-				swapTarget.getIndicatorLabel() ||
-				swapTarget.getKey() ||
-				swapTarget.getTitle() ||
-				"";
-		} else {
-			destIndicator.style.display = "none";
+			node.style.gridColumn = `${destRotated.column} / span ${destRotated.columnSpan}`;
+			node.style.gridRow = `${destRotated.row} / span ${destRotated.rowSpan}`;
+			node.style.display = "flex";
+			node.textContent =
+				p.item.getIndicatorLabel() || p.item.getKey() || p.item.getTitle() || "";
 		}
 	}
 
 	private _removeDropIndicator(): void {
-		if (this._swapDestinationIndicator) {
-			this._swapDestinationIndicator.remove();
-			this._swapDestinationIndicator = undefined;
+		if (this._swapDestinationIndicators) {
+			for (const node of this._swapDestinationIndicators.values()) node.remove();
+			this._swapDestinationIndicators = undefined;
 		}
 		if (this._dropIndicator) {
 			this._dropIndicator.remove();
@@ -1057,56 +1076,24 @@ export default class Tablar extends Control {
 		const targetRow = dropPos.row + offset.offsetRow;
 
 		const draggedSpans = draggedControl.getEffectiveSpans();
-		const items = this.getItems();
 
-		const collision = checkCollision(
-			targetCol,
-			targetRow,
-			draggedSpans.columnSpan,
-			draggedSpans.rowSpan,
-			this.getColumns(),
-			this.getRows(),
-			items,
-			draggedControl.getId(),
-		);
-
-		// Capture source position before any updates
 		const sourceCol = draggedControl.getColumn();
 		const sourceRow = draggedControl.getRow();
 
-		// Determine the action and occupying items. Mirrors the indicator-
-		// state logic in `_onDragOver` so drop-time decisions match the
-		// last indicator the user saw.
-		let action: "move" | "swap" | "blocked";
-		let swapPos: { column: number; row: number } | null = null;
-		if (collision.fits) {
-			action = "move";
-		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
-			swapPos = this._findSwapPosition(
-				draggedControl.getId(),
-				draggedSpans.columnSpan,
-				draggedSpans.rowSpan,
-				targetCol,
-				targetRow,
-				collision.occupyingItems[0],
-				sourceCol,
-				sourceRow,
-				items,
-			);
-			action = swapPos !== null ? "swap" : "blocked";
-		} else {
-			action = "blocked";
-		}
+		const resolved = this._resolveDropAction(
+			draggedControl,
+			targetCol,
+			targetRow,
+			draggedSpans,
+		);
 
-		action = this._applyDropFilter(targetCol, targetRow, draggedControl, action);
-
-		// Fire dropRequested - consumer can preventDefault() to deny
 		const allowed = this.fireDropRequested({
 			dragged: draggedControl,
 			targetColumn: targetCol,
 			targetRow: targetRow,
-			occupyingItems: collision.occupyingItems,
-			action,
+			occupyingItems: resolved.occupyingItems,
+			action: resolved.action,
+			displacedPlacements: resolved.displacedPlacements,
 			browserEvent,
 		});
 
@@ -1117,7 +1104,8 @@ export default class Tablar extends Control {
 				sourceRow: sourceRow,
 				targetColumn: targetCol,
 				targetRow: targetRow,
-				occupyingItems: collision.occupyingItems,
+				occupyingItems: resolved.occupyingItems,
+				displacedPlacements: [],
 				result: { success: false, reason: "Denied by consumer" } as TablarDragResult,
 				browserEvent,
 			});
@@ -1125,20 +1113,21 @@ export default class Tablar extends Control {
 		}
 
 		let result: TablarDragResult;
+		let committedPlacements: DisplacementPlacement[] = [];
 
-		if (action === "move") {
+		if (resolved.action === "move") {
 			if (this.getDragDropAutoUpdate()) {
-				this._updateItemPositions(draggedControl, targetCol, targetRow);
+				this._updateItemPositions(draggedControl, targetCol, targetRow, []);
 			}
 			result = { success: true, reason: "Moved to target position" };
-		} else if (action === "swap") {
+		} else if (resolved.action === "swap") {
+			committedPlacements = resolved.displacedPlacements;
 			if (this.getDragDropAutoUpdate()) {
 				this._updateItemPositions(
 					draggedControl,
 					targetCol,
 					targetRow,
-					collision,
-					swapPos ?? undefined,
+					resolved.displacedPlacements,
 				);
 			}
 			result = { success: true, reason: "Swapped with existing items" };
@@ -1152,7 +1141,8 @@ export default class Tablar extends Control {
 			sourceRow: sourceRow,
 			targetColumn: targetCol,
 			targetRow: targetRow,
-			occupyingItems: collision.occupyingItems,
+			occupyingItems: resolved.occupyingItems,
+			displacedPlacements: committedPlacements,
 			result,
 			browserEvent,
 		});
@@ -1177,23 +1167,18 @@ export default class Tablar extends Control {
 		dragged: TablarItem,
 		targetCol: number,
 		targetRow: number,
-		collision?: { occupyingItems: TablarItem[] },
-		swapPosition?: { column: number; row: number },
+		displacedPlacements: DisplacementPlacement[],
 	): void {
 		// Capture displaced rectangles before the property writes invalidate
 		// the control. The matching toRect is measured in onAfterRendering
 		// once UI5 has patched the DOM with the new grid-column / grid-row.
-		if (collision && this._shouldAnimateSwap()) {
-			this._captureFlipPositions(collision.occupyingItems);
+		if (displacedPlacements.length > 0 && this._shouldAnimateSwap()) {
+			this._captureFlipPositions(displacedPlacements.map((p) => p.item));
 		}
 
-		if (collision) {
-			const destCol = swapPosition?.column ?? dragged.getColumn();
-			const destRow = swapPosition?.row ?? dragged.getRow();
-			for (const occItem of collision.occupyingItems) {
-				occItem.setProperty("column", destCol);
-				occItem.setProperty("row", destRow);
-			}
+		for (const p of displacedPlacements) {
+			p.item.setProperty("column", p.column);
+			p.item.setProperty("row", p.row);
 		}
 		dragged.setProperty("column", targetCol);
 		dragged.setProperty("row", targetRow);
@@ -1410,6 +1395,7 @@ export default class Tablar extends Control {
 			spans.columnSpan,
 			spans.rowSpan,
 			"valid",
+			[],
 		);
 
 		const domRef = item.getDomRef();
@@ -1567,6 +1553,110 @@ export default class Tablar extends Control {
 		return state;
 	}
 
+	/**
+	 * Single source of truth for turning a candidate drop position into an
+	 * action. Runs the collision check, applies the swap-mode gate (including
+	 * single- vs multi-item displacement), and folds the consumer `dropFilter`
+	 * into the result. Used by every drag-over / drop / rotation path so that
+	 * indicator rendering and commit logic can never drift apart.
+	 *
+	 * `displacedPlacements` is populated only when `action === "swap"`. For a
+	 * single-item swap it is a length-1 array (the displaced occupant plus its
+	 * new position); for a multi-item swap it contains one entry per displaced
+	 * occupant. Ordering matches `occupyingItems`.
+	 */
+	private _resolveDropAction(
+		dragged: TablarItem,
+		targetCol: number,
+		targetRow: number,
+		draggedSpans: { columnSpan: number; rowSpan: number },
+	): {
+		action: "move" | "swap" | "blocked";
+		occupyingItems: TablarItem[];
+		displacedPlacements: DisplacementPlacement[];
+	} {
+		const items = this.getItems();
+		const collision = checkCollision(
+			targetCol,
+			targetRow,
+			draggedSpans.columnSpan,
+			draggedSpans.rowSpan,
+			this.getColumns(),
+			this.getRows(),
+			items,
+			dragged.getId(),
+		);
+
+		let action: "move" | "swap" | "blocked" = "blocked";
+		let displacedPlacements: DisplacementPlacement[] = [];
+
+		if (collision.fits) {
+			action = "move";
+		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length >= 1) {
+			// `checkCollision` returns `occupyingItems: []` on out-of-bounds targets.
+			// Gating on `length >= 1` keeps those cases in "blocked" and prevents the
+			// swap branches from treating an empty displacement list as a successful
+			// no-op commit that would otherwise land the dragged item at the invalid
+			// target coordinates.
+			const swapMode = this.getSwapMode();
+			const sourceCol = dragged.getColumn();
+			const sourceRow = dragged.getRow();
+			if (swapMode === "Single") {
+				if (collision.occupyingItems.length === 1) {
+					const occItem = collision.occupyingItems[0];
+					const swapPos = this._findSwapPosition(
+						dragged.getId(),
+						draggedSpans.columnSpan,
+						draggedSpans.rowSpan,
+						targetCol,
+						targetRow,
+						occItem,
+						sourceCol,
+						sourceRow,
+						items,
+					);
+					if (swapPos !== null) {
+						action = "swap";
+						displacedPlacements = [
+							{ item: occItem, column: swapPos.column, row: swapPos.row },
+						];
+					}
+				}
+			} else {
+				// Multi swap: handles any occupying-item count (including 1).
+				const placements = findMultiItemDisplacement({
+					draggedNewRect: {
+						column: targetCol,
+						row: targetRow,
+						columnSpan: draggedSpans.columnSpan,
+						rowSpan: draggedSpans.rowSpan,
+					},
+					draggedSourceRect: {
+						column: sourceCol,
+						row: sourceRow,
+						columnSpan: draggedSpans.columnSpan,
+						rowSpan: draggedSpans.rowSpan,
+					},
+					occupyingItems: collision.occupyingItems,
+					maxColumns: this.getColumns(),
+					maxRows: this.getRows(),
+					allItems: items,
+					draggedItemId: dragged.getId(),
+					placementMode: this.getPlacementMode(),
+				});
+				if (placements !== null) {
+					action = "swap";
+					displacedPlacements = placements;
+				}
+			}
+		}
+
+		action = this._applyDropFilter(targetCol, targetRow, dragged, action);
+		if (action !== "swap") displacedPlacements = [];
+
+		return { action, occupyingItems: collision.occupyingItems, displacedPlacements };
+	}
+
 	private _moveKeyboardIndicator(physDeltaCol: number, physDeltaRow: number): void {
 		const state = this._keyboardDragState;
 		if (!state) return;
@@ -1601,63 +1691,26 @@ export default class Tablar extends Control {
 		state.indicatorCol = logical.column;
 		state.indicatorRow = logical.row;
 
-		const items = this.getItems();
-		const collision = checkCollision(
-			logical.column,
-			logical.row,
-			draggedSpans.columnSpan,
-			draggedSpans.rowSpan,
-			this.getColumns(),
-			this.getRows(),
-			items,
-			dragged.getId(),
-		);
-
-		let indicatorState: "valid" | "swap" | "blocked";
-		let kbSwapPos: { column: number; row: number } | null = null;
-		if (collision.fits) {
-			indicatorState = "valid";
-		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
-			kbSwapPos = this._findSwapPosition(
-				dragged.getId(),
-				draggedSpans.columnSpan,
-				draggedSpans.rowSpan,
-				logical.column,
-				logical.row,
-				collision.occupyingItems[0],
-				dragged.getColumn(),
-				dragged.getRow(),
-				items,
-			);
-			indicatorState = kbSwapPos !== null ? "swap" : "blocked";
-		} else {
-			indicatorState = "blocked";
-		}
-
-		indicatorState = this._applyDropFilter(
-			logical.column,
-			logical.row,
+		const resolved = this._resolveDropAction(
 			dragged,
-			indicatorState,
+			logical.column,
+			logical.row,
+			draggedSpans,
 		);
+		const indicatorState = actionToIndicatorState(resolved.action);
 		state.indicatorState = indicatorState;
 
-		const kbSwapOccupant =
-			indicatorState === "swap" && collision.occupyingItems.length === 1
-				? collision.occupyingItems[0]
-				: undefined;
 		this._updateDropIndicator(
 			logical.column,
 			logical.row,
 			draggedSpans.columnSpan,
 			draggedSpans.rowSpan,
 			indicatorState,
-			kbSwapOccupant,
-			kbSwapPos ?? undefined,
+			resolved.displacedPlacements,
 		);
 
-		if (indicatorState === "swap" && collision.occupyingItems.length > 0) {
-			const swapItem = collision.occupyingItems[0];
+		if (indicatorState === "swap" && resolved.occupyingItems.length > 0) {
+			const swapItem = resolved.occupyingItems[0];
 			this._announce(
 				"TABLAR_A11Y_INDICATOR_SWAP",
 				logical.column,
@@ -1715,41 +1768,9 @@ export default class Tablar extends Control {
 		const tentativeRotation = state.tentativeRotation;
 
 		const draggedSpans = this._getSpansForRotation(dragged, tentativeRotation);
-		const items = this.getItems();
-		const collision = checkCollision(
-			targetCol,
-			targetRow,
-			draggedSpans.columnSpan,
-			draggedSpans.rowSpan,
-			this.getColumns(),
-			this.getRows(),
-			items,
-			dragged.getId(),
-		);
+		const resolved = this._resolveDropAction(dragged, targetCol, targetRow, draggedSpans);
 
-		let action: "move" | "swap" | "blocked";
-
-		let swapPos: { column: number; row: number } | null = null;
-		if (collision.fits) {
-			action = "move";
-		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
-			swapPos = this._findSwapPosition(
-				dragged.getId(),
-				draggedSpans.columnSpan,
-				draggedSpans.rowSpan,
-				targetCol,
-				targetRow,
-				collision.occupyingItems[0],
-				sourceCol,
-				sourceRow,
-				items,
-			);
-			action = swapPos !== null ? "swap" : "blocked";
-		} else {
-			action = "blocked";
-		}
-
-		if (action === "blocked") {
+		if (resolved.action === "blocked") {
 			this._cancelKeyboardDrag();
 			this.fireDrop({
 				dragged,
@@ -1757,7 +1778,8 @@ export default class Tablar extends Control {
 				sourceRow: sourceRow,
 				targetColumn: targetCol,
 				targetRow: targetRow,
-				occupyingItems: collision.occupyingItems,
+				occupyingItems: resolved.occupyingItems,
+				displacedPlacements: [],
 				result: {
 					success: false,
 					reason: "Target position is occupied",
@@ -1771,32 +1793,34 @@ export default class Tablar extends Control {
 			dragged,
 			targetColumn: targetCol,
 			targetRow: targetRow,
-			occupyingItems: collision.occupyingItems,
-			action,
+			occupyingItems: resolved.occupyingItems,
+			action: resolved.action,
+			displacedPlacements: resolved.displacedPlacements,
 			browserEvent: undefined,
 		});
 
 		this._cancelKeyboardDrag();
 
 		let result: TablarDragResult;
+		let committedPlacements: DisplacementPlacement[] = [];
 
 		if (!allowed) {
 			result = { success: false, reason: "Denied by consumer" };
-		} else if (action === "move") {
+		} else if (resolved.action === "move") {
 			if (this.getDragDropAutoUpdate()) {
 				dragged.setProperty("rotation", tentativeRotation, true);
-				this._updateItemPositions(dragged, targetCol, targetRow);
+				this._updateItemPositions(dragged, targetCol, targetRow, []);
 			}
 			result = { success: true, reason: "Moved to target position" };
 		} else {
+			committedPlacements = resolved.displacedPlacements;
 			if (this.getDragDropAutoUpdate()) {
 				dragged.setProperty("rotation", tentativeRotation, true);
 				this._updateItemPositions(
 					dragged,
 					targetCol,
 					targetRow,
-					collision,
-					swapPos ?? undefined,
+					resolved.displacedPlacements,
 				);
 			}
 			result = { success: true, reason: "Swapped with existing items" };
@@ -1808,7 +1832,8 @@ export default class Tablar extends Control {
 			sourceRow: sourceRow,
 			targetColumn: targetCol,
 			targetRow: targetRow,
-			occupyingItems: collision.occupyingItems,
+			occupyingItems: resolved.occupyingItems,
+			displacedPlacements: committedPlacements,
 			result,
 			browserEvent: undefined,
 		});
@@ -1954,18 +1979,25 @@ export default class Tablar extends Control {
 		);
 		state.indicatorState = indicatorState;
 
-		const rotSwapOccupant =
-			indicatorState === "swap" && collision.occupyingItems.length === 1
-				? collision.occupyingItems[0]
-				: undefined;
+		const rotDisplacedPlacements: DisplacementPlacement[] =
+			indicatorState === "swap" &&
+			collision.occupyingItems.length === 1 &&
+			rotSwapPos !== null
+				? [
+						{
+							item: collision.occupyingItems[0],
+							column: rotSwapPos.column,
+							row: rotSwapPos.row,
+						},
+					]
+				: [];
 		this._updateDropIndicator(
 			state.indicatorCol,
 			state.indicatorRow,
 			newSpans.columnSpan,
 			newSpans.rowSpan,
 			indicatorState,
-			rotSwapOccupant,
-			rotSwapPos ?? undefined,
+			rotDisplacedPlacements,
 		);
 
 		this._announce(

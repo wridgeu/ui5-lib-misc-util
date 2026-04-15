@@ -35,6 +35,7 @@ export default class GridvisTablar extends BaseController {
 			rotation: 0,
 			dragDropEnabled: true,
 			dropSwapEnabled: true,
+			swapMode: "Single",
 			dragDropAutoUpdate: true,
 			showGrid: false,
 			showSwapDestination: true,
@@ -632,6 +633,62 @@ export default class GridvisTablar extends BaseController {
 				rows: 2,
 				items: [],
 			},
+			multiSwap: {
+				columns: 5,
+				rows: 3,
+				items: [
+					{
+						key: "drag-me",
+						column: 1,
+						row: 1,
+						columnSpan: 2,
+						rowSpan: 1,
+						title: "Drag me",
+						subtitle: "2x1 → try col 3..5",
+						state: "occupied",
+					},
+					{
+						key: "ms-a",
+						column: 3,
+						row: 1,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "A",
+						subtitle: "displaced",
+						state: "",
+					},
+					{
+						key: "ms-b",
+						column: 4,
+						row: 1,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "B",
+						subtitle: "displaced",
+						state: "",
+					},
+					{
+						key: "ms-c",
+						column: 5,
+						row: 1,
+						columnSpan: 1,
+						rowSpan: 1,
+						title: "C",
+						subtitle: "also displaced",
+						state: "",
+					},
+					{
+						key: "ms-anchor",
+						column: 3,
+						row: 3,
+						columnSpan: 3,
+						rowSpan: 1,
+						title: "Anchor",
+						subtitle: "doesn't move",
+						state: "active",
+					},
+				],
+			},
 		};
 
 		const layout = layouts[key];
@@ -644,6 +701,9 @@ export default class GridvisTablar extends BaseController {
 			playgroundModel.setProperty("/cellWidth", "8rem");
 			playgroundModel.setProperty("/cellHeight", "8rem");
 		}
+		// The multi-swap preset wants swapMode=Multi; other presets revert to
+		// the default Single so switching away doesn't leave stale state.
+		playgroundModel.setProperty("/swapMode", key === "multiSwap" ? "Multi" : "Single");
 		tablarModel.setProperty("/items", layout.items);
 		playgroundModel.setProperty("/selectedItemKey", "");
 		this.logEvent(`Layout changed to: ${key}`);
@@ -666,6 +726,7 @@ export default class GridvisTablar extends BaseController {
 				rotation: 0,
 				dragDropEnabled: true,
 				dropSwapEnabled: true,
+				swapMode: "Single",
 				dragDropAutoUpdate: true,
 				showGrid: false,
 				showSwapDestination: true,

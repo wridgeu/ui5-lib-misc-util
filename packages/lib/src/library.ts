@@ -11,6 +11,7 @@ const thisLib = Lib.init({
 		"ui5.misc.util.gridvis.binvis.FillOrder",
 		"ui5.misc.util.gridvis.tablar.Rotation",
 		"ui5.misc.util.gridvis.tablar.PlacementMode",
+		"ui5.misc.util.gridvis.tablar.SwapMode",
 	],
 	interfaces: [],
 	controls: ["ui5.misc.util.gridvis.tablar.Tablar", "ui5.misc.util.gridvis.binvis.BinVis"],
@@ -53,5 +54,12 @@ const PlacementMode = {
 };
 thisLib.PlacementMode = PlacementMode;
 DataType.registerEnum("ui5.misc.util.gridvis.tablar.PlacementMode", PlacementMode);
+
+const SwapMode = {
+	Single: "Single",
+	Multi: "Multi",
+};
+thisLib.SwapMode = SwapMode;
+DataType.registerEnum("ui5.misc.util.gridvis.tablar.SwapMode", SwapMode);
 
 export default thisLib;

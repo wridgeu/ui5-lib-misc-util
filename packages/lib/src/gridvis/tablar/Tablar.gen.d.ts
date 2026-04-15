@@ -3,6 +3,7 @@ import Rotation from "ui5/misc/util/gridvis/tablar/Rotation";
 import Event from "sap/ui/base/Event";
 import { CSSSize } from "sap/ui/core/library";
 import { cssgrid } from "sap/ui/layout/library";
+import SwapMode from "ui5/misc/util/gridvis/tablar/SwapMode";
 import PlacementMode from "ui5/misc/util/gridvis/tablar/PlacementMode";
 import Control from "sap/ui/core/Control";
 import { PropertyBindingInfo } from "sap/ui/base/ManagedObject";
@@ -84,6 +85,11 @@ declare module "./Tablar" {
 		 * Whether dropping on occupied cells triggers a position swap
 		 */
 		dropSwapEnabled?: boolean | PropertyBindingInfo | `{${string}}`;
+
+		/**
+		 * How many items may be displaced by a single swap-drop. `Single` (default) allows swap only when exactly one item is hit; `Multi` permits any collision count. Only effective with `dropSwapEnabled: true`. See README section "Swap mode" for the Strict vs NearestFit semantics.
+		 */
+		swapMode?: SwapMode | PropertyBindingInfo | `{${string}}`;
 
 		/**
          * How the grid resolves spatial conflicts during swap and rotation:
@@ -465,6 +471,31 @@ declare module "./Tablar" {
 		 * @returns Reference to "this" in order to allow method chaining
 		 */
 		setDropSwapEnabled(dropSwapEnabled: boolean): this;
+
+		// property: swapMode
+
+		/**
+		 * Gets current value of property "swapMode".
+		 *
+		 * How many items may be displaced by a single swap-drop. `Single` (default) allows swap only when exactly one item is hit; `Multi` permits any collision count. Only effective with `dropSwapEnabled: true`. See README section "Swap mode" for the Strict vs NearestFit semantics.
+		 *
+		 * Default value is: "Single"
+		 * @returns Value of property "swapMode"
+		 */
+		getSwapMode(): SwapMode;
+
+		/**
+		 * Sets a new value for property "swapMode".
+		 *
+		 * How many items may be displaced by a single swap-drop. `Single` (default) allows swap only when exactly one item is hit; `Multi` permits any collision count. Only effective with `dropSwapEnabled: true`. See README section "Swap mode" for the Strict vs NearestFit semantics.
+		 *
+		 * When called with a value of "null" or "undefined", the default value of the property will be restored.
+		 *
+		 * Default value is: "Single"
+		 * @param [swapMode="Single"] New value for property "swapMode"
+		 * @returns Reference to "this" in order to allow method chaining
+		 */
+		setSwapMode(swapMode: SwapMode): this;
 
 		// property: placementMode
 
@@ -1005,23 +1036,27 @@ declare module "./Tablar" {
 		): this;
 
 		/**
-		 * Fires event "dropRequested" to attached listeners.
-		 *
-		 * Fired before a drop action is executed. Call preventDefault() to deny the drop.
-		 *
-		 * Listeners may prevent the default action of this event by calling the "preventDefault" method on the event object.
-		 * The return value of this method indicates whether the default action should be executed.
-		 *
-		 * @param parameters Parameters to pass along with the event
-		 * @param [mParameters.dragged] The item being dragged
-		 * @param [mParameters.targetColumn] Target 1-based column
-		 * @param [mParameters.targetRow] Target 1-based row
-		 * @param [mParameters.occupyingItems] Items occupying the target area
-		 * @param [mParameters.action] The intended action: "move", "swap", or "blocked"
-		 * @param [mParameters.browserEvent] The native browser event
-		 *
-		 * @returns Whether or not to prevent the default action
-		 */
+         * Fires event "dropRequested" to attached listeners.
+         *
+         * Fired before a drop action is executed. Call preventDefault() to deny the drop.
+         *
+         * Listeners may prevent the default action of this event by calling the "preventDefault" method on the event object.
+         * The return value of this method indicates whether the default action should be executed.
+         *
+         * @param parameters Parameters to pass along with the event
+         * @param [mParameters.dragged] The item being dragged
+         * @param [mParameters.targetColumn] Target 1-based column
+         * @param [mParameters.targetRow] Target 1-based row
+         * @param [mParameters.occupyingItems] Items occupying the target area
+         * @param [mParameters.action] The intended action: "move", "swap", or "blocked"
+         * @param [mParameters.displacedPlacements] Planned destinations for each displaced item when `action` is
+        `"swap"`. Order matches `occupyingItems`. Empty for `"move"`
+        and `"blocked"`. Populated for both single- and multi-item
+        swaps — single-swap yields a length-1 array.
+         * @param [mParameters.browserEvent] The native browser event
+         *
+         * @returns Whether or not to prevent the default action
+         */
 		fireDropRequested(parameters?: Tablar$DropRequestedEventParameters): boolean;
 
 		// event: drop
@@ -1075,22 +1110,26 @@ declare module "./Tablar" {
 		detachDrop(fn: (event: Tablar$DropEvent) => void, listener?: object): this;
 
 		/**
-		 * Fires event "drop" to attached listeners.
-		 *
-		 * Fired after a drop action has been processed (or denied).
-		 *
-		 * @param parameters Parameters to pass along with the event
-		 * @param [mParameters.dragged] The item that was dragged
-		 * @param [mParameters.sourceColumn] Original 1-based column before the drop
-		 * @param [mParameters.sourceRow] Original 1-based row before the drop
-		 * @param [mParameters.targetColumn] Target 1-based column
-		 * @param [mParameters.targetRow] Target 1-based row
-		 * @param [mParameters.occupyingItems] Items that occupied the target area
-		 * @param [mParameters.result] The outcome of the drop
-		 * @param [mParameters.browserEvent] The native browser event
-		 *
-		 * @returns Reference to "this" in order to allow method chaining
-		 */
+         * Fires event "drop" to attached listeners.
+         *
+         * Fired after a drop action has been processed (or denied).
+         *
+         * @param parameters Parameters to pass along with the event
+         * @param [mParameters.dragged] The item that was dragged
+         * @param [mParameters.sourceColumn] Original 1-based column before the drop
+         * @param [mParameters.sourceRow] Original 1-based row before the drop
+         * @param [mParameters.targetColumn] Target 1-based column
+         * @param [mParameters.targetRow] Target 1-based row
+         * @param [mParameters.occupyingItems] Items that occupied the target area
+         * @param [mParameters.displacedPlacements] Destinations applied to each displaced item when the drop
+        produced a swap. Order matches `occupyingItems`. Empty when
+        the drop was a move, was blocked, or was denied by the
+        consumer. Includes the single-swap case as a length-1 array.
+         * @param [mParameters.result] The outcome of the drop
+         * @param [mParameters.browserEvent] The native browser event
+         *
+         * @returns Reference to "this" in order to allow method chaining
+         */
 		fireDrop(parameters?: Tablar$DropEventParameters): this;
 
 		// event: rotateRequested
@@ -1280,6 +1319,14 @@ declare module "./Tablar" {
 		action?: string;
 
 		/**
+         * Planned destinations for each displaced item when `action` is
+        `"swap"`. Order matches `occupyingItems`. Empty for `"move"`
+        and `"blocked"`. Populated for both single- and multi-item
+        swaps — single-swap yields a length-1 array.
+         */
+		displacedPlacements?: object[];
+
+		/**
 		 * The native browser event
 		 */
 		browserEvent?: object;
@@ -1319,6 +1366,14 @@ declare module "./Tablar" {
 		 * Items that occupied the target area
 		 */
 		occupyingItems?: TablarItem[];
+
+		/**
+         * Destinations applied to each displaced item when the drop
+        produced a swap. Order matches `occupyingItems`. Empty when
+        the drop was a move, was blocked, or was denied by the
+        consumer. Includes the single-swap case as a length-1 array.
+         */
+		displacedPlacements?: object[];
 
 		/**
 		 * The outcome of the drop

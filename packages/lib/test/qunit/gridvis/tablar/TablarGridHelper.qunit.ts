@@ -2300,3 +2300,197 @@ QUnit.test(
 		assert.strictEqual(dist, 10, "Distance 10 from source");
 	},
 );
+
+// ============================================================
+// Module: TablarGridHelper - findMultiItemDisplacement
+// ============================================================
+QUnit.module("TablarGridHelper - findMultiItemDisplacement");
+
+QUnit.test("Strict: two 1x1s tile exactly into 2x1 source area", (assert: Assert) => {
+	// Dragged 2x1 from (1,1) drops onto (3,1). Two 1x1s currently at (3,1) and (4,1)
+	// must be displaced. In Strict mode they can only go to the dragged source area,
+	// which is a 2x1 at (1,1) — exactly the right shape.
+	const draggedItem = createItem({ key: "d", column: 1, row: 1, columnSpan: 2, rowSpan: 1 });
+	const a = createItem({ key: "a", column: 3, row: 1, columnSpan: 1, rowSpan: 1 });
+	const b = createItem({ key: "b", column: 4, row: 1, columnSpan: 1, rowSpan: 1 });
+	const result = TablarGridHelper.findMultiItemDisplacement({
+		draggedNewRect: { column: 3, row: 1, columnSpan: 2, rowSpan: 1 },
+		draggedSourceRect: { column: 1, row: 1, columnSpan: 2, rowSpan: 1 },
+		occupyingItems: [a, b],
+		maxColumns: 4,
+		maxRows: 2,
+		allItems: [draggedItem, a, b],
+		draggedItemId: draggedItem.getId(),
+		placementMode: "Strict",
+	});
+	assert.ok(result, "Should find a placement");
+	assert.strictEqual(result!.length, 2, "Two placements");
+	// Placements are returned in occupyingItems order (a, b).
+	assert.strictEqual(result![0].item.getId(), a.getId(), "First placement for a");
+	assert.strictEqual(result![1].item.getId(), b.getId(), "Second placement for b");
+	// Both end up in the 2x1 source area (cols 1..2, row 1).
+	const cells = new Set(result!.map((p) => `${p.column},${p.row}`));
+	assert.strictEqual(cells.size, 2, "Placements do not overlap");
+	for (const p of result!) {
+		assert.ok(p.column >= 1 && p.column <= 2, `${p.item.getId()} col inside source`);
+		assert.strictEqual(p.row, 1, `${p.item.getId()} row inside source`);
+	}
+});
+
+QUnit.test(
+	"Strict: returns null when displaced items cannot tile into source",
+	(assert: Assert) => {
+		// Dragged 4x1 at (1,1) drops onto row 2 and hits two 2x2 items. Source area
+		// is only 1 row tall → 2x2 items cannot fit. Strict blocks.
+		const draggedItem = createItem({ key: "d", column: 1, row: 1, columnSpan: 4, rowSpan: 1 });
+		const a = createItem({ key: "a", column: 1, row: 2, columnSpan: 2, rowSpan: 2 });
+		const b = createItem({ key: "b", column: 3, row: 2, columnSpan: 2, rowSpan: 2 });
+		const result = TablarGridHelper.findMultiItemDisplacement({
+			draggedNewRect: { column: 1, row: 2, columnSpan: 4, rowSpan: 1 },
+			draggedSourceRect: { column: 1, row: 1, columnSpan: 4, rowSpan: 1 },
+			occupyingItems: [a, b],
+			maxColumns: 4,
+			maxRows: 3,
+			allItems: [draggedItem, a, b],
+			draggedItemId: draggedItem.getId(),
+			placementMode: "Strict",
+		});
+		assert.strictEqual(result, null, "Strict blocks when items don't tile into source");
+	},
+);
+
+QUnit.test("NearestFit: greedy places two items in free cells", (assert: Assert) => {
+	// 4-col, 2-row grid. Dragged 2x1 at (1,1) drops onto (3,1) — occupies (3,1)+(4,1).
+	// Displaced a (1x1 at 3,1) and b (1x1 at 4,1). Source area (1x2 at 1,1) is free
+	// after dragged leaves — both displaced items can land there.
+	const draggedItem = createItem({ key: "d", column: 1, row: 1, columnSpan: 2, rowSpan: 1 });
+	const a = createItem({ key: "a", column: 3, row: 1, columnSpan: 1, rowSpan: 1 });
+	const b = createItem({ key: "b", column: 4, row: 1, columnSpan: 1, rowSpan: 1 });
+	const result = TablarGridHelper.findMultiItemDisplacement({
+		draggedNewRect: { column: 3, row: 1, columnSpan: 2, rowSpan: 1 },
+		draggedSourceRect: { column: 1, row: 1, columnSpan: 2, rowSpan: 1 },
+		occupyingItems: [a, b],
+		maxColumns: 4,
+		maxRows: 2,
+		allItems: [draggedItem, a, b],
+		draggedItemId: draggedItem.getId(),
+		placementMode: "NearestFit",
+	});
+	assert.ok(result, "Placement found");
+	assert.strictEqual(result!.length, 2, "Two placements");
+	const positions = result!.map((p) => `${p.column},${p.row}`).sort();
+	assert.deepEqual(positions, ["1,1", "2,1"], "Both fall into vacated source");
+});
+
+QUnit.test("NearestFit: atomic failure when one item has no valid slot", (assert: Assert) => {
+	// 3x1 grid, fully occupied except the source. Dragged 1x1 at (1,1) drops onto
+	// (2,1). Displaced items: a (1x1 at 2,1), b (1x1 at 3,1). After dragged leaves
+	// (1,1), only one cell is free — but two items need homes. Should return null.
+	const draggedItem = createItem({ key: "d", column: 1, row: 1, columnSpan: 1, rowSpan: 1 });
+	const a = createItem({ key: "a", column: 2, row: 1, columnSpan: 1, rowSpan: 1 });
+	const b = createItem({ key: "b", column: 3, row: 1, columnSpan: 1, rowSpan: 1 });
+	// Second pseudo-dragged for "hits 2 cells" illusion not needed: define the
+	// new rect as 1x2 so occupyingItems [a, b] are both inside it. But grid is
+	// 3x1, so a 1x2 rect would be out of bounds. Use 3x1 grid with draggedNewRect
+	// spanning cols 2-3 as 2x1 and dragged itself as 1x1 for simplicity.
+	const result = TablarGridHelper.findMultiItemDisplacement({
+		draggedNewRect: { column: 2, row: 1, columnSpan: 2, rowSpan: 1 },
+		draggedSourceRect: { column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
+		occupyingItems: [a, b],
+		maxColumns: 3,
+		maxRows: 1,
+		allItems: [draggedItem, a, b],
+		draggedItemId: draggedItem.getId(),
+		placementMode: "NearestFit",
+	});
+	assert.strictEqual(result, null, "No valid assignment → null");
+});
+
+QUnit.test("NearestFit: state cap prevents runaway on pathological input", (assert: Assert) => {
+	// 1-row grid filled end to end: dragged 1x1 at (1,1), 7 other items at cols 2..8.
+	// Moving dragged onto the whole row (8x1 rect) forces the algorithm to search
+	// for placements for 7 items in a grid with no empty cells — 3^7 = 2187 naive
+	// branches. The 50-state cap must keep this fast and deterministic.
+	const draggedItem = createItem({ key: "d", column: 1, row: 1, columnSpan: 1, rowSpan: 1 });
+	const occupying: TablarItem[] = [];
+	for (let i = 0; i < 7; i++) {
+		occupying.push(
+			createItem({
+				key: `o${i}`,
+				column: 2 + i,
+				row: 1,
+				columnSpan: 1,
+				rowSpan: 1,
+			}),
+		);
+	}
+	const start = Date.now();
+	const result = TablarGridHelper.findMultiItemDisplacement({
+		draggedNewRect: { column: 1, row: 1, columnSpan: 8, rowSpan: 1 },
+		draggedSourceRect: { column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
+		occupyingItems: occupying,
+		maxColumns: 8,
+		maxRows: 1,
+		allItems: [draggedItem, ...occupying],
+		draggedItemId: draggedItem.getId(),
+		placementMode: "NearestFit",
+	});
+	const duration = Date.now() - start;
+	assert.strictEqual(result, null, "No valid assignment (grid too full)");
+	// Generous budget: the state cap keeps real runtime well under 50ms, but CI
+	// runners vary. Any regression that disables the cap would blow past seconds.
+	assert.ok(duration < 2000, `Completed within 2000ms (actual: ${duration}ms)`);
+});
+
+QUnit.test("occupyingItems empty → returns empty array", (assert: Assert) => {
+	const draggedItem = createItem({ key: "d", column: 1, row: 1, columnSpan: 1, rowSpan: 1 });
+	const result = TablarGridHelper.findMultiItemDisplacement({
+		draggedNewRect: { column: 2, row: 1, columnSpan: 1, rowSpan: 1 },
+		draggedSourceRect: { column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
+		occupyingItems: [],
+		maxColumns: 3,
+		maxRows: 3,
+		allItems: [draggedItem],
+		draggedItemId: draggedItem.getId(),
+		placementMode: "NearestFit",
+	});
+	assert.deepEqual(result, [], "Empty placement for empty input");
+});
+
+QUnit.test(
+	"regression: N=1 swap where dragged is 2x1 adjacent to displaced 1x1 does NOT land displaced inside dragged new rect",
+	(assert: Assert) => {
+		// User repro: item3 1x1 at (1,1), item6 2x1 at (2,1). Drag item6 left one
+		// cell: new rect is (1,1)..(2,1), overlapping item6's own source at col 2.
+		// Item 3 must NOT be placed inside the new rect (cols 1-2 row 1) — the
+		// extraBlockers check must catch that.
+		const item3 = createItem({ key: "item3", column: 1, row: 1, columnSpan: 1, rowSpan: 1 });
+		const item6 = createItem({ key: "item6", column: 2, row: 1, columnSpan: 2, rowSpan: 1 });
+		const item1 = createItem({ key: "item1", column: 1, row: 3, columnSpan: 2, rowSpan: 1 });
+		const item2 = createItem({ key: "item2", column: 3, row: 2, columnSpan: 1, rowSpan: 2 });
+		const item4 = createItem({ key: "item4", column: 1, row: 2, columnSpan: 1, rowSpan: 1 });
+		const item5 = createItem({ key: "item5", column: 2, row: 2, columnSpan: 1, rowSpan: 1 });
+		const item7 = createItem({ key: "item7", column: 4, row: 2, columnSpan: 1, rowSpan: 2 });
+
+		const result = TablarGridHelper.findMultiItemDisplacement({
+			draggedNewRect: { column: 1, row: 1, columnSpan: 2, rowSpan: 1 },
+			draggedSourceRect: { column: 2, row: 1, columnSpan: 2, rowSpan: 1 },
+			occupyingItems: [item3],
+			maxColumns: 4,
+			maxRows: 3,
+			allItems: [item1, item2, item3, item4, item5, item6, item7],
+			draggedItemId: item6.getId(),
+			placementMode: "NearestFit",
+		});
+
+		assert.ok(result, "Placement found");
+		assert.strictEqual(result!.length, 1, "One placement for item3");
+		const p = result![0];
+		assert.strictEqual(p.item.getKey(), "item3", "Placement is for item3");
+		const insideDraggedRect = p.column >= 1 && p.column <= 2 && p.row === 1;
+		assert.notOk(
+			insideDraggedRect,
+			`item3 must not land inside dragged new rect (got col=${p.column}, row=${p.row})`,
+		);
+	},
+);

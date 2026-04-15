@@ -586,6 +586,28 @@ If no slot exists within the cap, the rotation is blocked. Swap has no cap becau
 
 **`rotateRequested` event payload.** Parameters: `item`, `oldRotation`, `newRotation`, `newColumn`, `newRow`, `browserEvent`. `newColumn` and `newRow` always carry the post-rotation target. `preventDefault()` blocks the rotation and any associated shift.
 
+#### Swap mode (single vs multi-item)
+
+The `swapMode` property controls how many items may be displaced by a single swap-drop. It is only effective when `dropSwapEnabled="true"`.
+
+| Value                | Behavior                                                                                                                                              |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `"Single"` (default) | A swap is allowed only when the dragged item collides with exactly one other item. N≥2 collisions are blocked. Back-compatible with earlier behavior. |
+| `"Multi"`            | Any collision count is eligible. Displaced items are relocated together; behavior depends on `placementMode` (see below).                             |
+
+```xml
+<tablar:Tablar dropSwapEnabled="true" swapMode="Multi" placementMode="NearestFit"> ... </tablar:Tablar>
+```
+
+**Interaction with `placementMode`.**
+
+- `"Multi"` + `"Strict"`: all displaced items must tile exactly within the dragged item's source rectangle. Deterministic, no nearest-fit search. If they don't fit, the drop is blocked.
+- `"Multi"` + `"NearestFit"`: displaced items are placed via ordered-greedy placement (largest-span-first, Manhattan tiebreak) biased toward the vacated source. On failure, a bounded backtracking fallback tries alternate candidates per item, hard-capped so worst-case search stays fast.
+
+**Failure is atomic.** If the algorithm cannot place every displaced item, the drop is blocked entirely — no partial commits. `dropRequested` fires with `action: "blocked"` so consumers can react.
+
+**Event payload: `displacedPlacements`.** Both `dropRequested` and `drop` carry a `displacedPlacements: { item, column, row }[]` array whenever `action === "swap"`, populated in the same order as `occupyingItems`. The single-swap path (`swapMode: "Single"`) populates it too — as a length-1 array — so consumer code can treat single and multi uniformly without branching.
+
 #### State styling
 
 The control writes the `state` property onto the DOM as a CSS class suffix. Tablar ships default styling for the four standard `sap.ui.core.ValueState` values so the common case works out of the box with no consumer CSS.
