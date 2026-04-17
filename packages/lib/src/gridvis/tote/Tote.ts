@@ -3,6 +3,7 @@ import ItemNavigation from "sap/ui/core/delegate/ItemNavigation";
 import Log from "sap/base/Log";
 import ToteRenderer from "./ToteRenderer";
 import type ToteSegment from "./ToteSegment";
+import { applyStartCorner, parseLogPos } from "./ToteGridHelper";
 
 /**
  * `ItemNavigation` subclass that keeps the inherited `onfocusin` roving-
@@ -89,6 +90,7 @@ export default class Tote extends Control {
 	static readonly renderer = ToteRenderer;
 
 	private _itemNavigation!: ToteFocusDelegate | undefined;
+	private _focusedItemIndex = 0;
 
 	init(): void {
 		// @ts-expect-error: DOM refs are set in onAfterRendering.
@@ -223,5 +225,82 @@ export default class Tote extends Control {
 	onsapspace(event: jQuery.Event): void {
 		event.preventDefault();
 		this._activateSegmentFromEvent(event);
+	}
+
+	// ------------------------------------------------------------------
+	// Focus management: visual reading order
+	// ------------------------------------------------------------------
+
+	/**
+	 * Returns segments ordered by visual reading position (left-to-right,
+	 * top-to-bottom after `startCorner` is applied). Used for Tab / Home /
+	 * End focus targeting.
+	 */
+	private _segmentsInReadingOrder(): ToteSegment[] {
+		const columns = this.getColumns();
+		const rows = this.getRows();
+		const startCorner = this.getStartCorner();
+
+		const withVisual = this.getSegments()
+			.map((segment) => {
+				const coords = parseLogPos(segment.getLogPos());
+				if (!coords) return null;
+				const visual = applyStartCorner(coords.row, coords.col, columns, rows, startCorner);
+				return { segment, visualRow: visual.row, visualCol: visual.col };
+			})
+			.filter(
+				(v): v is { segment: ToteSegment; visualRow: number; visualCol: number } =>
+					v !== null,
+			);
+
+		withVisual.sort((a, b) => {
+			if (a.visualRow !== b.visualRow) return a.visualRow - b.visualRow;
+			return a.visualCol - b.visualCol;
+		});
+
+		return withVisual.map((v) => v.segment);
+	}
+
+	private _focusItem(index: number): void {
+		const ordered = this._segmentsInReadingOrder();
+		if (index < 0 || index >= ordered.length) return;
+		this._focusedItemIndex = index;
+		const dom = ordered[index].getDomRef() as HTMLElement | null;
+		if (dom) dom.focus();
+	}
+
+	onsaphome(event: jQuery.Event): void {
+		event.preventDefault();
+		this._focusItem(0);
+	}
+
+	onsapend(event: jQuery.Event): void {
+		event.preventDefault();
+		const ordered = this._segmentsInReadingOrder();
+		this._focusItem(ordered.length - 1);
+	}
+
+	onAfterRendering(): void {
+		if (!this._itemNavigation) return;
+		const domRef = this.getDomRef() as HTMLElement | null;
+		if (!domRef) return;
+		const ordered = this._segmentsInReadingOrder();
+		const itemDomRefs = ordered
+			.map((s) => s.getDomRef() as HTMLElement | null)
+			.filter((x): x is HTMLElement => x !== null);
+		// Set all to -1 before handing to ItemNavigation so setItemDomRefs does
+		// not overwrite the roving tabindex when iFocusedIndex is still -1.
+		itemDomRefs.forEach((el) => el.setAttribute("tabindex", "-1"));
+		this._itemNavigation.setRootDomRef(domRef);
+		this._itemNavigation.setItemDomRefs(itemDomRefs);
+		this._itemNavigation.setColumns(this.getColumns(), false);
+		// Now promote the focused item to tabindex=0 (after setItemDomRefs so it
+		// is not clobbered by its else-if "0"→-1 pass).
+		if (itemDomRefs.length > 0) {
+			itemDomRefs[Math.min(this._focusedItemIndex, itemDomRefs.length - 1)].setAttribute(
+				"tabindex",
+				"0",
+			);
+		}
 	}
 }

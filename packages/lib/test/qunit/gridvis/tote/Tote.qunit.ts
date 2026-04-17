@@ -464,3 +464,72 @@ QUnit.test("selectedKey pointing to unknown segment is silent", async (assert: A
 	assert.strictEqual(t.getSelectedKey(), "does-not-exist", "stored value retained");
 	t.destroy();
 });
+
+QUnit.module("Tote - keyboard Tab / Home / End");
+
+function keydown(el: HTMLElement, code: string): void {
+	el.dispatchEvent(
+		new KeyboardEvent("keydown", { key: code, code, bubbles: true, cancelable: true }),
+	);
+}
+
+QUnit.test("first segment has tabindex=0, others tabindex=-1", async (assert: Assert) => {
+	const t = createTote({
+		segments: [
+			createSegment({ key: "A", logPos: 11 }),
+			createSegment({ key: "B", logPos: 12 }),
+		],
+	});
+	const dom = await placeAndRender(t);
+	const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
+	assert.strictEqual(a.getAttribute("tabindex"), "0");
+	assert.strictEqual(b.getAttribute("tabindex"), "-1");
+	t.destroy();
+});
+
+QUnit.test("visual reading order respects startCorner TopRight", async (assert: Assert) => {
+	const t = createTote({
+		startCorner: "TopRight",
+		segments: [
+			createSegment({ key: "A", logPos: 11 }), // visually top-right
+			createSegment({ key: "B", logPos: 12 }), // visually top-left
+		],
+	});
+	const dom = await placeAndRender(t);
+	const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
+	assert.strictEqual(b.getAttribute("tabindex"), "0", "visual top-left gets focus");
+	t.destroy();
+});
+
+QUnit.test("Home focuses first in reading order", async (assert: Assert) => {
+	const t = createTote({
+		segments: [
+			createSegment({ key: "A", logPos: 11 }),
+			createSegment({ key: "B", logPos: 12 }),
+		],
+	});
+	const dom = await placeAndRender(t);
+	const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
+	b.focus();
+	keydown(b, "Home");
+	const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	assert.strictEqual(document.activeElement, a);
+	t.destroy();
+});
+
+QUnit.test("End focuses last in reading order", async (assert: Assert) => {
+	const t = createTote({
+		segments: [
+			createSegment({ key: "A", logPos: 11 }),
+			createSegment({ key: "B", logPos: 12 }),
+		],
+	});
+	const dom = await placeAndRender(t);
+	const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	a.focus();
+	keydown(a, "End");
+	const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
+	assert.strictEqual(document.activeElement, b);
+	t.destroy();
+});
