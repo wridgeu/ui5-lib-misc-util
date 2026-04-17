@@ -296,3 +296,76 @@ QUnit.test("aria attributes on segment cell", async (assert: Assert) => {
 	assert.notOk(cell.hasAttribute("aria-rowspan"), "rowspan omitted when 1");
 	t.destroy();
 });
+
+QUnit.test(
+	"span > 1 with startCorner TopRight mirrors and shifts anchor",
+	async (assert: Assert) => {
+		// Logical col 1, span 2 in a 2-column grid: logical cells 1-2 are covered.
+		// Under TopRight, visualCol from applyStartCorner is 2 (mirror of logical 1).
+		// The anchor shift subtracts (columnSpan - 1) = 1, making visualCol = 1.
+		// Result: grid-column "1 / span 2", covering the same two visual cells.
+		const t = createTote({
+			columns: 2,
+			rows: 2,
+			startCorner: "TopRight",
+			segments: [createSegment({ key: "A", logPos: 11, columnSpan: 2 })],
+		});
+		const dom = await placeAndRender(t);
+		const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+		assert.strictEqual(cell.style.gridColumn, "1 / span 2");
+		assert.strictEqual(cell.style.gridRow, "1 / span 1");
+		t.destroy();
+	},
+);
+
+QUnit.test("BottomRight full-cover span is idempotent under mirror", async (assert: Assert) => {
+	// Logical rect covers the whole grid. Under BottomRight, anchor is mirrored
+	// to (visualCol, visualRow) = (2, 2), then shifted back by (span - 1) = 1
+	// in each axis, landing at (1, 1). Full cover is a fixed point of the
+	// mirror transform.
+	const t = createTote({
+		columns: 2,
+		rows: 2,
+		startCorner: "BottomRight",
+		segments: [createSegment({ key: "A", logPos: 11, columnSpan: 2, rowSpan: 2 })],
+	});
+	const dom = await placeAndRender(t);
+	const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	assert.strictEqual(cell.style.gridColumn, "1 / span 2");
+	assert.strictEqual(cell.style.gridRow, "1 / span 2");
+	t.destroy();
+});
+
+QUnit.test(
+	"overlapping segments both render; later segment is later in DOM order",
+	async (assert: Assert) => {
+		const t = createTote({
+			columns: 2,
+			rows: 2,
+			segments: [
+				createSegment({ key: "first", logPos: 11, columnSpan: 2 }),
+				// Overlaps "first" at logical cell (1, 2):
+				createSegment({ key: "second", logPos: 12 }),
+			],
+		});
+		const dom = await placeAndRender(t);
+		const first = dom.querySelector('[data-tote-key="first"]');
+		const second = dom.querySelector('[data-tote-key="second"]');
+		assert.ok(first, "first segment rendered despite collision");
+		assert.ok(second, "second segment rendered despite collision");
+		// DOM order: "first" appears before "second" in the renderer's iteration
+		// order, and CSS Grid stacks later siblings on top per paint order.
+		const cells = Array.from(dom.querySelectorAll("[data-tote-key]"));
+		assert.strictEqual(
+			cells[0].getAttribute("data-tote-key"),
+			"first",
+			"first is earlier in DOM",
+		);
+		assert.strictEqual(
+			cells[1].getAttribute("data-tote-key"),
+			"second",
+			"second is later in DOM (wins on overlap)",
+		);
+		t.destroy();
+	},
+);
