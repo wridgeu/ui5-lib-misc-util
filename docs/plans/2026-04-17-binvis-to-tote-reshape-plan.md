@@ -20,55 +20,56 @@
 
 Files created (all under the worktree root):
 
-| Path                                                                        | Purpose                                                                |
-| --------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `packages/lib/src/gridvis/tote/StartCorner.ts`                              | String-literal-union type alias for the `StartCorner` enum.            |
+| Path                                                                        | Purpose                                                                                  |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `packages/lib/src/gridvis/tote/StartCorner.ts`                              | String-literal-union type alias for the `StartCorner` enum.                              |
 | `packages/lib/src/gridvis/tote/ToteGridHelper.ts`                           | Pure-function helpers: `parseLogPos`, `applyStartCorner`, `clampSpan`, `checkCollision`. |
-| `packages/lib/src/gridvis/tote/ToteSegment.ts`                              | `ToteSegment` element (extends `sap.ui.core.Element`).                 |
-| `packages/lib/src/gridvis/tote/ToteSegment.gen.d.ts`                        | Generated interface for `ToteSegment` (via `npm run generate-interfaces`). |
-| `packages/lib/src/gridvis/tote/Tote.ts`                                     | `Tote` control + internal `ToteFocusDelegate` class.                   |
-| `packages/lib/src/gridvis/tote/Tote.gen.d.ts`                               | Generated interface for `Tote`.                                        |
-| `packages/lib/src/gridvis/tote/ToteRenderer.ts`                             | Renderer with `apiVersion: 4`.                                         |
-| `packages/lib/src/gridvis/tote/types.ts`                                    | Shared internal types (e.g. `LogPosCoords`) if needed.                 |
-| `packages/lib/src/gridvis/tote/themes/base/Tote.less`                       | Base LESS styles with ValueState defaults.                             |
-| `packages/lib/src/gridvis/tote/themes/base/library.source.less`             | LESS entry mirroring `binvis/themes/base/library.source.less`.         |
-| `packages/lib/src/gridvis/tote/themes/sap_horizon/library.source.less`      | Sap Horizon theme variant (can be a near-empty passthrough).           |
-| `packages/lib/test/qunit/gridvis/tote/ToteGridHelper.qunit.ts`              | Unit tests for the helper's pure functions.                            |
-| `packages/lib/test/qunit/gridvis/tote/ToteSegment.qunit.ts`                 | Element-level QUnit tests.                                             |
-| `packages/lib/test/qunit/gridvis/tote/Tote.qunit.ts`                        | Control-level QUnit tests (rendering, selection, keyboard, ARIA).      |
-| `packages/demo-app/webapp/view/GridvisTote.view.xml`                        | Demo page with generic + EWM-flavoured variants.                       |
-| `packages/demo-app/webapp/controller/GridvisTote.controller.ts`             | Demo controller.                                                       |
-| `packages/demo-app/webapp/fragment/ToteSegmentMaterialContent.fragment.xml` | EWM-flavoured segment content fragment.                                |
+| `packages/lib/src/gridvis/tote/ToteSegment.ts`                              | `ToteSegment` element (extends `sap.ui.core.Element`).                                   |
+| `packages/lib/src/gridvis/tote/ToteSegment.gen.d.ts`                        | Generated interface for `ToteSegment` (via `npm run generate-interfaces`).               |
+| `packages/lib/src/gridvis/tote/Tote.ts`                                     | `Tote` control + internal `ToteFocusDelegate` class.                                     |
+| `packages/lib/src/gridvis/tote/Tote.gen.d.ts`                               | Generated interface for `Tote`.                                                          |
+| `packages/lib/src/gridvis/tote/ToteRenderer.ts`                             | Renderer with `apiVersion: 4`.                                                           |
+| `packages/lib/src/gridvis/tote/types.ts`                                    | Shared internal types (e.g. `LogPosCoords`) if needed.                                   |
+| `packages/lib/src/gridvis/tote/themes/base/Tote.less`                       | Base LESS styles with ValueState defaults.                                               |
+| `packages/lib/src/gridvis/tote/themes/base/library.source.less`             | LESS entry mirroring `binvis/themes/base/library.source.less`.                           |
+| `packages/lib/src/gridvis/tote/themes/sap_horizon/library.source.less`      | Sap Horizon theme variant (can be a near-empty passthrough).                             |
+| `packages/lib/test/qunit/gridvis/tote/ToteGridHelper.qunit.ts`              | Unit tests for the helper's pure functions.                                              |
+| `packages/lib/test/qunit/gridvis/tote/ToteSegment.qunit.ts`                 | Element-level QUnit tests.                                                               |
+| `packages/lib/test/qunit/gridvis/tote/Tote.qunit.ts`                        | Control-level QUnit tests (rendering, selection, keyboard, ARIA).                        |
+| `packages/demo-app/webapp/view/GridvisTote.view.xml`                        | Demo page with generic + EWM-flavoured variants.                                         |
+| `packages/demo-app/webapp/controller/GridvisTote.controller.ts`             | Demo controller.                                                                         |
+| `packages/demo-app/webapp/fragment/ToteSegmentMaterialContent.fragment.xml` | EWM-flavoured segment content fragment.                                                  |
 
 Files modified:
 
-| Path                                          | Change                                                        |
-| --------------------------------------------- | ------------------------------------------------------------- |
-| `packages/lib/src/library.ts`                 | Add Tote registrations; remove BinVis registrations.          |
-| `packages/lib/test/qunit/testsuite.qunit.ts`  | Swap `gridvis/binvis/*` entries for `gridvis/tote/*`.         |
-| `packages/lib/test/wdio-qunit.conf.ts`        | Same.                                                         |
-| `packages/lib/README.md`                      | Substantial documentation overhaul (see Tasks 14-15).         |
-| `packages/demo-app/webapp/manifest.json`      | Router routes, targets, i18n key updates.                     |
-| `packages/demo-app/webapp/i18n/i18n.properties` | Renamed/updated keys.                                      |
-| `packages/demo-app/webapp/i18n/i18n_en.properties` | Same.                                                    |
-| `packages/demo-app/webapp/i18n/i18n_de.properties` | Same.                                                    |
-| `packages/demo-app/webapp/view/App.view.xml` (or master list source) | Nav entry update.                           |
-| `packages/demo-app/webapp/controller/App.controller.ts` (if needed) | Nav handler update.                         |
+| Path                                                                 | Change                                                |
+| -------------------------------------------------------------------- | ----------------------------------------------------- |
+| `packages/lib/src/library.ts`                                        | Add Tote registrations; remove BinVis registrations.  |
+| `packages/lib/test/qunit/testsuite.qunit.ts`                         | Swap `gridvis/binvis/*` entries for `gridvis/tote/*`. |
+| `packages/lib/test/wdio-qunit.conf.ts`                               | Same.                                                 |
+| `packages/lib/README.md`                                             | Substantial documentation overhaul (see Tasks 14-15). |
+| `packages/demo-app/webapp/manifest.json`                             | Router routes, targets, i18n key updates.             |
+| `packages/demo-app/webapp/i18n/i18n.properties`                      | Renamed/updated keys.                                 |
+| `packages/demo-app/webapp/i18n/i18n_en.properties`                   | Same.                                                 |
+| `packages/demo-app/webapp/i18n/i18n_de.properties`                   | Same.                                                 |
+| `packages/demo-app/webapp/view/App.view.xml` (or master list source) | Nav entry update.                                     |
+| `packages/demo-app/webapp/controller/App.controller.ts` (if needed)  | Nav handler update.                                   |
 
 Files deleted:
 
-| Path                                                          | Why                              |
-| ------------------------------------------------------------- | -------------------------------- |
-| `packages/lib/src/gridvis/binvis/` (entire directory)         | Superseded by `tote/`.           |
-| `packages/lib/test/qunit/gridvis/binvis/` (entire directory)  | Superseded by `tote/`.           |
-| `packages/demo-app/webapp/view/GridvisBinVis.view.xml`        | Renamed to `GridvisTote.view.xml`. |
-| `packages/demo-app/webapp/controller/GridvisBinVis.controller.ts` | Renamed.                     |
+| Path                                                              | Why                                |
+| ----------------------------------------------------------------- | ---------------------------------- |
+| `packages/lib/src/gridvis/binvis/` (entire directory)             | Superseded by `tote/`.             |
+| `packages/lib/test/qunit/gridvis/binvis/` (entire directory)      | Superseded by `tote/`.             |
+| `packages/demo-app/webapp/view/GridvisBinVis.view.xml`            | Renamed to `GridvisTote.view.xml`. |
+| `packages/demo-app/webapp/controller/GridvisBinVis.controller.ts` | Renamed.                           |
 
 ---
 
 ### Task 1: `StartCorner` type alias + `ToteGridHelper` pure-function helpers
 
 **Files:**
+
 - Create: `packages/lib/src/gridvis/tote/StartCorner.ts`
 - Create: `packages/lib/src/gridvis/tote/ToteGridHelper.ts`
 - Create: `packages/lib/test/qunit/gridvis/tote/ToteGridHelper.qunit.ts`
@@ -111,8 +112,8 @@ import type StartCorner from "./StartCorner";
  * @internal
  */
 export interface LogPosCoords {
-    row: number;
-    col: number;
+	row: number;
+	col: number;
 }
 
 /**
@@ -125,11 +126,11 @@ export interface LogPosCoords {
  * @internal
  */
 export function parseLogPos(logPos: number): LogPosCoords | null {
-    if (!Number.isInteger(logPos) || logPos < 11 || logPos > 99) return null;
-    const row = Math.floor(logPos / 10);
-    const col = logPos % 10;
-    if (row < 1 || row > 9 || col < 1 || col > 9) return null;
-    return { row, col };
+	if (!Number.isInteger(logPos) || logPos < 11 || logPos > 99) return null;
+	const row = Math.floor(logPos / 10);
+	const col = logPos % 10;
+	if (row < 1 || row > 9 || col < 1 || col > 9) return null;
+	return { row, col };
 }
 
 /**
@@ -141,21 +142,21 @@ export function parseLogPos(logPos: number): LogPosCoords | null {
  * @internal
  */
 export function applyStartCorner(
-    row: number,
-    col: number,
-    columns: number,
-    rows: number,
-    startCorner: StartCorner,
+	row: number,
+	col: number,
+	columns: number,
+	rows: number,
+	startCorner: StartCorner,
 ): LogPosCoords {
-    let visualRow = row;
-    let visualCol = col;
-    if (startCorner === "TopRight" || startCorner === "BottomRight") {
-        visualCol = columns - col + 1;
-    }
-    if (startCorner === "BottomLeft" || startCorner === "BottomRight") {
-        visualRow = rows - row + 1;
-    }
-    return { row: visualRow, col: visualCol };
+	let visualRow = row;
+	let visualCol = col;
+	if (startCorner === "TopRight" || startCorner === "BottomRight") {
+		visualCol = columns - col + 1;
+	}
+	if (startCorner === "BottomLeft" || startCorner === "BottomRight") {
+		visualRow = rows - row + 1;
+	}
+	return { row: visualRow, col: visualCol };
 }
 
 /**
@@ -164,17 +165,17 @@ export function applyStartCorner(
  * @internal
  */
 export function clampSpan(
-    col: number,
-    row: number,
-    columnSpan: number,
-    rowSpan: number,
-    columns: number,
-    rows: number,
+	col: number,
+	row: number,
+	columnSpan: number,
+	rowSpan: number,
+	columns: number,
+	rows: number,
 ): { columnSpan: number; rowSpan: number } {
-    return {
-        columnSpan: Math.max(1, Math.min(columnSpan, columns - col + 1)),
-        rowSpan: Math.max(1, Math.min(rowSpan, rows - row + 1)),
-    };
+	return {
+		columnSpan: Math.max(1, Math.min(columnSpan, columns - col + 1)),
+		rowSpan: Math.max(1, Math.min(rowSpan, rows - row + 1)),
+	};
 }
 
 /**
@@ -188,28 +189,28 @@ export function clampSpan(
  * @internal
  */
 export function checkCollision(
-    col: number,
-    row: number,
-    columnSpan: number,
-    rowSpan: number,
-    existingRects: ReadonlyArray<{
-        col: number;
-        row: number;
-        columnSpan: number;
-        rowSpan: number;
-    }>,
+	col: number,
+	row: number,
+	columnSpan: number,
+	rowSpan: number,
+	existingRects: ReadonlyArray<{
+		col: number;
+		row: number;
+		columnSpan: number;
+		rowSpan: number;
+	}>,
 ): { fits: boolean; overlapping: number[] } {
-    const overlapping: number[] = [];
-    for (let i = 0; i < existingRects.length; i++) {
-        const r = existingRects[i];
-        const noOverlap =
-            r.col >= col + columnSpan ||
-            col >= r.col + r.columnSpan ||
-            r.row >= row + rowSpan ||
-            row >= r.row + r.rowSpan;
-        if (!noOverlap) overlapping.push(i);
-    }
-    return { fits: overlapping.length === 0, overlapping };
+	const overlapping: number[] = [];
+	for (let i = 0; i < existingRects.length; i++) {
+		const r = existingRects[i];
+		const noOverlap =
+			r.col >= col + columnSpan ||
+			col >= r.col + r.columnSpan ||
+			r.row >= row + rowSpan ||
+			row >= r.row + r.rowSpan;
+		if (!noOverlap) overlapping.push(i);
+	}
+	return { fits: overlapping.length === 0, overlapping };
 }
 ```
 
@@ -219,87 +220,87 @@ Write `packages/lib/test/qunit/gridvis/tote/ToteGridHelper.qunit.ts`:
 
 ```ts
 import {
-    applyStartCorner,
-    checkCollision,
-    clampSpan,
-    parseLogPos,
+	applyStartCorner,
+	checkCollision,
+	clampSpan,
+	parseLogPos,
 } from "ui5/misc/util/gridvis/tote/ToteGridHelper";
 
 QUnit.module("ToteGridHelper - parseLogPos");
 
 QUnit.test("valid logPos returns row/col", (assert: Assert) => {
-    assert.deepEqual(parseLogPos(11), { row: 1, col: 1 });
-    assert.deepEqual(parseLogPos(12), { row: 1, col: 2 });
-    assert.deepEqual(parseLogPos(99), { row: 9, col: 9 });
-    assert.deepEqual(parseLogPos(35), { row: 3, col: 5 });
+	assert.deepEqual(parseLogPos(11), { row: 1, col: 1 });
+	assert.deepEqual(parseLogPos(12), { row: 1, col: 2 });
+	assert.deepEqual(parseLogPos(99), { row: 9, col: 9 });
+	assert.deepEqual(parseLogPos(35), { row: 3, col: 5 });
 });
 
 QUnit.test("out-of-range or malformed returns null", (assert: Assert) => {
-    assert.strictEqual(parseLogPos(0), null);
-    assert.strictEqual(parseLogPos(10), null, "col 0 invalid");
-    assert.strictEqual(parseLogPos(1), null, "< 11");
-    assert.strictEqual(parseLogPos(100), null, "> 99");
-    assert.strictEqual(parseLogPos(20), null, "col 0 via mod");
-    assert.strictEqual(parseLogPos(1.5), null, "non-integer");
+	assert.strictEqual(parseLogPos(0), null);
+	assert.strictEqual(parseLogPos(10), null, "col 0 invalid");
+	assert.strictEqual(parseLogPos(1), null, "< 11");
+	assert.strictEqual(parseLogPos(100), null, "> 99");
+	assert.strictEqual(parseLogPos(20), null, "col 0 via mod");
+	assert.strictEqual(parseLogPos(1.5), null, "non-integer");
 });
 
 QUnit.module("ToteGridHelper - applyStartCorner");
 
 QUnit.test("TopLeft is identity", (assert: Assert) => {
-    assert.deepEqual(applyStartCorner(2, 3, 4, 4, "TopLeft"), { row: 2, col: 3 });
+	assert.deepEqual(applyStartCorner(2, 3, 4, 4, "TopLeft"), { row: 2, col: 3 });
 });
 
 QUnit.test("TopRight mirrors col", (assert: Assert) => {
-    assert.deepEqual(applyStartCorner(1, 1, 2, 2, "TopRight"), { row: 1, col: 2 });
-    assert.deepEqual(applyStartCorner(2, 2, 2, 2, "TopRight"), { row: 2, col: 1 });
+	assert.deepEqual(applyStartCorner(1, 1, 2, 2, "TopRight"), { row: 1, col: 2 });
+	assert.deepEqual(applyStartCorner(2, 2, 2, 2, "TopRight"), { row: 2, col: 1 });
 });
 
 QUnit.test("BottomLeft mirrors row", (assert: Assert) => {
-    assert.deepEqual(applyStartCorner(1, 1, 2, 2, "BottomLeft"), { row: 2, col: 1 });
+	assert.deepEqual(applyStartCorner(1, 1, 2, 2, "BottomLeft"), { row: 2, col: 1 });
 });
 
 QUnit.test("BottomRight mirrors both", (assert: Assert) => {
-    assert.deepEqual(applyStartCorner(1, 1, 2, 2, "BottomRight"), { row: 2, col: 2 });
+	assert.deepEqual(applyStartCorner(1, 1, 2, 2, "BottomRight"), { row: 2, col: 2 });
 });
 
 QUnit.module("ToteGridHelper - clampSpan");
 
 QUnit.test("clamp reduces overflow; never below 1", (assert: Assert) => {
-    assert.deepEqual(clampSpan(1, 1, 1, 1, 2, 2), { columnSpan: 1, rowSpan: 1 });
-    assert.deepEqual(clampSpan(1, 1, 3, 3, 2, 2), { columnSpan: 2, rowSpan: 2 });
-    assert.deepEqual(clampSpan(2, 2, 2, 2, 2, 2), { columnSpan: 1, rowSpan: 1 });
-    assert.deepEqual(clampSpan(2, 2, 0, 0, 2, 2), { columnSpan: 1, rowSpan: 1 }, "min 1");
+	assert.deepEqual(clampSpan(1, 1, 1, 1, 2, 2), { columnSpan: 1, rowSpan: 1 });
+	assert.deepEqual(clampSpan(1, 1, 3, 3, 2, 2), { columnSpan: 2, rowSpan: 2 });
+	assert.deepEqual(clampSpan(2, 2, 2, 2, 2, 2), { columnSpan: 1, rowSpan: 1 });
+	assert.deepEqual(clampSpan(2, 2, 0, 0, 2, 2), { columnSpan: 1, rowSpan: 1 }, "min 1");
 });
 
 QUnit.module("ToteGridHelper - checkCollision");
 
 QUnit.test("empty existing list always fits", (assert: Assert) => {
-    const r = checkCollision(1, 1, 1, 1, []);
-    assert.true(r.fits);
-    assert.deepEqual(r.overlapping, []);
+	const r = checkCollision(1, 1, 1, 1, []);
+	assert.true(r.fits);
+	assert.deepEqual(r.overlapping, []);
 });
 
 QUnit.test("disjoint rects fit", (assert: Assert) => {
-    const existing = [{ col: 1, row: 1, columnSpan: 1, rowSpan: 1 }];
-    const r = checkCollision(2, 1, 1, 1, existing);
-    assert.true(r.fits);
+	const existing = [{ col: 1, row: 1, columnSpan: 1, rowSpan: 1 }];
+	const r = checkCollision(2, 1, 1, 1, existing);
+	assert.true(r.fits);
 });
 
 QUnit.test("overlap detected with single prior", (assert: Assert) => {
-    const existing = [{ col: 1, row: 1, columnSpan: 2, rowSpan: 1 }];
-    const r = checkCollision(2, 1, 1, 1, existing);
-    assert.false(r.fits);
-    assert.deepEqual(r.overlapping, [0]);
+	const existing = [{ col: 1, row: 1, columnSpan: 2, rowSpan: 1 }];
+	const r = checkCollision(2, 1, 1, 1, existing);
+	assert.false(r.fits);
+	assert.deepEqual(r.overlapping, [0]);
 });
 
 QUnit.test("overlap detected across multiple priors", (assert: Assert) => {
-    const existing = [
-        { col: 1, row: 1, columnSpan: 2, rowSpan: 1 },
-        { col: 3, row: 1, columnSpan: 1, rowSpan: 2 },
-    ];
-    const r = checkCollision(1, 1, 3, 2, existing);
-    assert.false(r.fits);
-    assert.deepEqual(r.overlapping, [0, 1]);
+	const existing = [
+		{ col: 1, row: 1, columnSpan: 2, rowSpan: 1 },
+		{ col: 3, row: 1, columnSpan: 1, rowSpan: 2 },
+	];
+	const r = checkCollision(1, 1, 3, 2, existing);
+	assert.false(r.fits);
+	assert.deepEqual(r.overlapping, [0, 1]);
 });
 ```
 
@@ -336,6 +337,7 @@ git commit -m "feat(tote): add StartCorner enum and ToteGridHelper pure-function
 ### Task 2: `ToteSegment` element
 
 **Files:**
+
 - Create: `packages/lib/src/gridvis/tote/ToteSegment.ts`
 - Create: `packages/lib/src/gridvis/tote/ToteSegment.gen.d.ts` (via generator)
 - Create: `packages/lib/test/qunit/gridvis/tote/ToteSegment.qunit.ts`
@@ -360,54 +362,54 @@ import type Control from "sap/ui/core/Control";
  * @since 0.2.0
  */
 export default class ToteSegment extends Element {
-    static readonly metadata = {
-        library: "ui5.misc.util",
-        properties: {
-            /** Unique identifier of the sub-HU (typically its Huident). */
-            key: { type: "string", group: "Data", defaultValue: "" },
-            /** Two-digit decimal 11..99. Tens digit = row, ones digit = column. */
-            logPos: { type: "int", group: "Data", defaultValue: 0 },
-            /** Number of columns this segment covers. Default 1. */
-            columnSpan: { type: "int", group: "Data", defaultValue: 1 },
-            /** Number of rows this segment covers. Default 1. */
-            rowSpan: { type: "int", group: "Data", defaultValue: 1 },
-            /** Optional display title; rendered when `content` is empty. */
-            title: { type: "string", group: "Data", defaultValue: "" },
-            /** Optional display subtitle. */
-            subtitle: { type: "string", group: "Data", defaultValue: "" },
-            /** CSS-class suffix for segment-level visual state. */
-            state: { type: "string", group: "Appearance", defaultValue: "" },
-        },
-        aggregations: {
-            content: { type: "sap.ui.core.Control", multiple: true },
-        },
-        defaultAggregation: "content",
-    };
+	static readonly metadata = {
+		library: "ui5.misc.util",
+		properties: {
+			/** Unique identifier of the sub-HU (typically its Huident). */
+			key: { type: "string", group: "Data", defaultValue: "" },
+			/** Two-digit decimal 11..99. Tens digit = row, ones digit = column. */
+			logPos: { type: "int", group: "Data", defaultValue: 0 },
+			/** Number of columns this segment covers. Default 1. */
+			columnSpan: { type: "int", group: "Data", defaultValue: 1 },
+			/** Number of rows this segment covers. Default 1. */
+			rowSpan: { type: "int", group: "Data", defaultValue: 1 },
+			/** Optional display title; rendered when `content` is empty. */
+			title: { type: "string", group: "Data", defaultValue: "" },
+			/** Optional display subtitle. */
+			subtitle: { type: "string", group: "Data", defaultValue: "" },
+			/** CSS-class suffix for segment-level visual state. */
+			state: { type: "string", group: "Appearance", defaultValue: "" },
+		},
+		aggregations: {
+			content: { type: "sap.ui.core.Control", multiple: true },
+		},
+		defaultAggregation: "content",
+	};
 
-    getKey(): string {
-        return this.getProperty("key");
-    }
-    getLogPos(): number {
-        return this.getProperty("logPos");
-    }
-    getColumnSpan(): number {
-        return this.getProperty("columnSpan");
-    }
-    getRowSpan(): number {
-        return this.getProperty("rowSpan");
-    }
-    getTitle(): string {
-        return this.getProperty("title");
-    }
-    getSubtitle(): string {
-        return this.getProperty("subtitle");
-    }
-    getState(): string {
-        return this.getProperty("state");
-    }
-    getContent(): Control[] {
-        return (this.getAggregation("content") as Control[]) ?? [];
-    }
+	getKey(): string {
+		return this.getProperty("key");
+	}
+	getLogPos(): number {
+		return this.getProperty("logPos");
+	}
+	getColumnSpan(): number {
+		return this.getProperty("columnSpan");
+	}
+	getRowSpan(): number {
+		return this.getProperty("rowSpan");
+	}
+	getTitle(): string {
+		return this.getProperty("title");
+	}
+	getSubtitle(): string {
+		return this.getProperty("subtitle");
+	}
+	getState(): string {
+		return this.getProperty("state");
+	}
+	getContent(): Control[] {
+		return (this.getAggregation("content") as Control[]) ?? [];
+	}
 }
 ```
 
@@ -420,89 +422,87 @@ Expected: `packages/lib/src/gridvis/tote/ToteSegment.gen.d.ts` is written.
 
 ```ts
 import Text from "sap/m/Text";
-import ToteSegment, {
-    type $ToteSegmentSettings,
-} from "ui5/misc/util/gridvis/tote/ToteSegment";
+import ToteSegment, { type $ToteSegmentSettings } from "ui5/misc/util/gridvis/tote/ToteSegment";
 
 function createSegment(settings?: $ToteSegmentSettings) {
-    return new ToteSegment(settings);
+	return new ToteSegment(settings);
 }
 
 QUnit.module("ToteSegment");
 
 QUnit.test("module loads", (assert: Assert) => {
-    assert.ok(ToteSegment, "Module loaded");
+	assert.ok(ToteSegment, "Module loaded");
 });
 
 QUnit.test("default property values", (assert: Assert) => {
-    const seg = new ToteSegment();
-    assert.strictEqual(seg.getKey(), "");
-    assert.strictEqual(seg.getLogPos(), 0);
-    assert.strictEqual(seg.getColumnSpan(), 1);
-    assert.strictEqual(seg.getRowSpan(), 1);
-    assert.strictEqual(seg.getTitle(), "");
-    assert.strictEqual(seg.getSubtitle(), "");
-    assert.strictEqual(seg.getState(), "");
-    seg.destroy();
+	const seg = new ToteSegment();
+	assert.strictEqual(seg.getKey(), "");
+	assert.strictEqual(seg.getLogPos(), 0);
+	assert.strictEqual(seg.getColumnSpan(), 1);
+	assert.strictEqual(seg.getRowSpan(), 1);
+	assert.strictEqual(seg.getTitle(), "");
+	assert.strictEqual(seg.getSubtitle(), "");
+	assert.strictEqual(seg.getState(), "");
+	seg.destroy();
 });
 
 QUnit.module("ToteSegment - property round-trip");
 
 QUnit.test("constructor settings apply", (assert: Assert) => {
-    const seg = createSegment({
-        key: "HU-A",
-        logPos: 12,
-        columnSpan: 2,
-        rowSpan: 1,
-        title: "Bay A",
-        subtitle: "Batch 42",
-        state: "warning",
-    });
-    assert.strictEqual(seg.getKey(), "HU-A");
-    assert.strictEqual(seg.getLogPos(), 12);
-    assert.strictEqual(seg.getColumnSpan(), 2);
-    assert.strictEqual(seg.getRowSpan(), 1);
-    assert.strictEqual(seg.getTitle(), "Bay A");
-    assert.strictEqual(seg.getSubtitle(), "Batch 42");
-    assert.strictEqual(seg.getState(), "warning");
-    seg.destroy();
+	const seg = createSegment({
+		key: "HU-A",
+		logPos: 12,
+		columnSpan: 2,
+		rowSpan: 1,
+		title: "Bay A",
+		subtitle: "Batch 42",
+		state: "warning",
+	});
+	assert.strictEqual(seg.getKey(), "HU-A");
+	assert.strictEqual(seg.getLogPos(), 12);
+	assert.strictEqual(seg.getColumnSpan(), 2);
+	assert.strictEqual(seg.getRowSpan(), 1);
+	assert.strictEqual(seg.getTitle(), "Bay A");
+	assert.strictEqual(seg.getSubtitle(), "Batch 42");
+	assert.strictEqual(seg.getState(), "warning");
+	seg.destroy();
 });
 
 QUnit.test("setters update values", (assert: Assert) => {
-    const seg = new ToteSegment();
-    seg.setProperty("logPos", 22);
-    seg.setProperty("columnSpan", 2);
-    seg.setProperty("rowSpan", 2);
-    assert.strictEqual(seg.getLogPos(), 22);
-    assert.strictEqual(seg.getColumnSpan(), 2);
-    assert.strictEqual(seg.getRowSpan(), 2);
-    seg.destroy();
+	const seg = new ToteSegment();
+	seg.setProperty("logPos", 22);
+	seg.setProperty("columnSpan", 2);
+	seg.setProperty("rowSpan", 2);
+	assert.strictEqual(seg.getLogPos(), 22);
+	assert.strictEqual(seg.getColumnSpan(), 2);
+	assert.strictEqual(seg.getRowSpan(), 2);
+	seg.destroy();
 });
 
 QUnit.module("ToteSegment - content aggregation");
 
 QUnit.test("default content is empty", (assert: Assert) => {
-    const seg = new ToteSegment();
-    assert.deepEqual(seg.getContent(), []);
-    seg.destroy();
+	const seg = new ToteSegment();
+	assert.deepEqual(seg.getContent(), []);
+	seg.destroy();
 });
 
 QUnit.test("addContent appends", (assert: Assert) => {
-    const seg = new ToteSegment();
-    const t = new Text({ text: "hi" });
-    seg.addContent(t);
-    assert.strictEqual(seg.getContent().length, 1);
-    assert.strictEqual(seg.getContent()[0], t);
-    seg.destroy();
+	const seg = new ToteSegment();
+	const t = new Text({ text: "hi" });
+	seg.addContent(t);
+	assert.strictEqual(seg.getContent().length, 1);
+	assert.strictEqual(seg.getContent()[0], t);
+	seg.destroy();
 });
 
 QUnit.test("destroyContent clears all", (assert: Assert) => {
-    const seg = new ToteSegment();
-    seg.addContent(new Text({ text: "a" }));
-    seg.addContent(new Text({ text: "b" }));
-    seg.destroyContent();
-    assert.strictEqual(seg.getContent().length, 0);
-    seg.destroy();
+	const seg = new ToteSegment();
+	seg.addContent(new Text({ text: "a" }));
+	seg.addContent(new Text({ text: "b" }));
+	seg.destroyContent();
+	assert.strictEqual(seg.getContent().length, 0);
+	seg.destroy();
 });
 ```
 
@@ -539,6 +539,7 @@ git commit -m "feat(tote): add ToteSegment element with logPos and span properti
 ### Task 3: `Tote` control skeleton + `ToteFocusDelegate`
 
 **Files:**
+
 - Create: `packages/lib/src/gridvis/tote/Tote.ts`
 - Create: `packages/lib/src/gridvis/tote/ToteRenderer.ts` (minimal stub that closes the outer element)
 - Create: `packages/lib/src/gridvis/tote/Tote.gen.d.ts` (via generator)
@@ -564,16 +565,16 @@ import type ToteSegment from "./ToteSegment";
  * @internal
  */
 class ToteFocusDelegate extends ItemNavigation {
-    onsapnext(): void {}
-    onsapprevious(): void {}
-    onsapnextmodifiers(): void {}
-    onsappreviousmodifiers(): void {}
-    onsaphome(): void {}
-    onsapend(): void {}
-    onsaphomemodifiers(): void {}
-    onsapendmodifiers(): void {}
-    onsappageup(): void {}
-    onsappagedown(): void {}
+	onsapnext(): void {}
+	onsapprevious(): void {}
+	onsapnextmodifiers(): void {}
+	onsappreviousmodifiers(): void {}
+	onsaphome(): void {}
+	onsapend(): void {}
+	onsaphomemodifiers(): void {}
+	onsapendmodifiers(): void {}
+	onsappageup(): void {}
+	onsappagedown(): void {}
 }
 
 /**
@@ -588,142 +589,142 @@ class ToteFocusDelegate extends ItemNavigation {
  * @since 0.2.0
  */
 export default class Tote extends Control {
-    static readonly metadata = {
-        library: "ui5.misc.util",
-        properties: {
-            /** Identifier of the top HU (rendered in the header when set). */
-            huident: { type: "string", group: "Data", defaultValue: "" },
-            /** Optional display title override (takes precedence over huident). */
-            title: { type: "string", group: "Data", defaultValue: "" },
-            /** Optional subtitle rendered below the title. */
-            subtitle: { type: "string", group: "Data", defaultValue: "" },
-            /** Grid columns. Hard-capped at 9; values above 9 are clamped with a console warning. */
-            columns: { type: "int", group: "Data", defaultValue: 2 },
-            /** Grid rows. Hard-capped at 9; values above 9 are clamped with a console warning. */
-            rows: { type: "int", group: "Data", defaultValue: 2 },
-            /** Which visual corner maps to LogPos 1,1. */
-            startCorner: {
-                type: "ui5.misc.util.gridvis.tote.StartCorner",
-                group: "Appearance",
-                defaultValue: "TopLeft",
-            },
-            /** Key of the currently selected segment. Two-way bindable. */
-            selectedKey: { type: "string", group: "Data", defaultValue: "" },
-        },
-        associations: {
-            ariaLabelledBy: {
-                type: "sap.ui.core.Control",
-                multiple: true,
-                singularName: "ariaLabelledBy",
-            },
-        },
-        aggregations: {
-            segments: {
-                type: "ui5.misc.util.gridvis.tote.ToteSegment",
-                multiple: true,
-            },
-        },
-        defaultAggregation: "segments",
-        events: {
-            segmentPress: {
-                allowPreventDefault: true,
-                parameters: {
-                    segment: { type: "ui5.misc.util.gridvis.tote.ToteSegment" },
-                    key: { type: "string" },
-                    previousSelectedKey: { type: "string" },
-                    selectionChanged: { type: "boolean" },
-                },
-            },
-        },
-    };
+	static readonly metadata = {
+		library: "ui5.misc.util",
+		properties: {
+			/** Identifier of the top HU (rendered in the header when set). */
+			huident: { type: "string", group: "Data", defaultValue: "" },
+			/** Optional display title override (takes precedence over huident). */
+			title: { type: "string", group: "Data", defaultValue: "" },
+			/** Optional subtitle rendered below the title. */
+			subtitle: { type: "string", group: "Data", defaultValue: "" },
+			/** Grid columns. Hard-capped at 9; values above 9 are clamped with a console warning. */
+			columns: { type: "int", group: "Data", defaultValue: 2 },
+			/** Grid rows. Hard-capped at 9; values above 9 are clamped with a console warning. */
+			rows: { type: "int", group: "Data", defaultValue: 2 },
+			/** Which visual corner maps to LogPos 1,1. */
+			startCorner: {
+				type: "ui5.misc.util.gridvis.tote.StartCorner",
+				group: "Appearance",
+				defaultValue: "TopLeft",
+			},
+			/** Key of the currently selected segment. Two-way bindable. */
+			selectedKey: { type: "string", group: "Data", defaultValue: "" },
+		},
+		associations: {
+			ariaLabelledBy: {
+				type: "sap.ui.core.Control",
+				multiple: true,
+				singularName: "ariaLabelledBy",
+			},
+		},
+		aggregations: {
+			segments: {
+				type: "ui5.misc.util.gridvis.tote.ToteSegment",
+				multiple: true,
+			},
+		},
+		defaultAggregation: "segments",
+		events: {
+			segmentPress: {
+				allowPreventDefault: true,
+				parameters: {
+					segment: { type: "ui5.misc.util.gridvis.tote.ToteSegment" },
+					key: { type: "string" },
+					previousSelectedKey: { type: "string" },
+					selectionChanged: { type: "boolean" },
+				},
+			},
+		},
+	};
 
-    static readonly renderer = ToteRenderer;
+	static readonly renderer = ToteRenderer;
 
-    private _itemNavigation!: ToteFocusDelegate | undefined;
+	private _itemNavigation!: ToteFocusDelegate | undefined;
 
-    init(): void {
-        // @ts-expect-error: DOM refs are set in onAfterRendering.
-        this._itemNavigation = new ToteFocusDelegate(null, []);
-        this._itemNavigation.setCycling(false);
-        this.addEventDelegate(this._itemNavigation);
-    }
+	init(): void {
+		// @ts-expect-error: DOM refs are set in onAfterRendering.
+		this._itemNavigation = new ToteFocusDelegate(null, []);
+		this._itemNavigation.setCycling(false);
+		this.addEventDelegate(this._itemNavigation);
+	}
 
-    exit(): void {
-        if (this._itemNavigation) {
-            this.removeEventDelegate(this._itemNavigation);
-            this._itemNavigation.destroy();
-            this._itemNavigation = undefined;
-        }
-    }
+	exit(): void {
+		if (this._itemNavigation) {
+			this.removeEventDelegate(this._itemNavigation);
+			this._itemNavigation.destroy();
+			this._itemNavigation = undefined;
+		}
+	}
 
-    getItemNavigation(): ItemNavigation | undefined {
-        return this._itemNavigation;
-    }
+	getItemNavigation(): ItemNavigation | undefined {
+		return this._itemNavigation;
+	}
 
-    // ------------------------------------------------------------------
-    // Property setter overrides: hard-cap columns and rows at 9.
-    // ------------------------------------------------------------------
+	// ------------------------------------------------------------------
+	// Property setter overrides: hard-cap columns and rows at 9.
+	// ------------------------------------------------------------------
 
-    setColumns(value: number): this {
-        const clamped = this._clampDimension("columns", value);
-        this.setProperty("columns", clamped);
-        return this;
-    }
+	setColumns(value: number): this {
+		const clamped = this._clampDimension("columns", value);
+		this.setProperty("columns", clamped);
+		return this;
+	}
 
-    setRows(value: number): this {
-        const clamped = this._clampDimension("rows", value);
-        this.setProperty("rows", clamped);
-        return this;
-    }
+	setRows(value: number): this {
+		const clamped = this._clampDimension("rows", value);
+		this.setProperty("rows", clamped);
+		return this;
+	}
 
-    private _clampDimension(name: "columns" | "rows", value: number): number {
-        if (value > 9) {
-            Log.warning(
-                `Tote: '${name}' value ${value} exceeds the maximum of 9 (LogPos encoding envelope). Clamping to 9.`,
-                undefined,
-                "ui5.misc.util.gridvis.tote.Tote",
-            );
-            return 9;
-        }
-        if (value < 1) {
-            Log.warning(
-                `Tote: '${name}' value ${value} is below 1. Clamping to 1.`,
-                undefined,
-                "ui5.misc.util.gridvis.tote.Tote",
-            );
-            return 1;
-        }
-        return value;
-    }
+	private _clampDimension(name: "columns" | "rows", value: number): number {
+		if (value > 9) {
+			Log.warning(
+				`Tote: '${name}' value ${value} exceeds the maximum of 9 (LogPos encoding envelope). Clamping to 9.`,
+				undefined,
+				"ui5.misc.util.gridvis.tote.Tote",
+			);
+			return 9;
+		}
+		if (value < 1) {
+			Log.warning(
+				`Tote: '${name}' value ${value} is below 1. Clamping to 1.`,
+				undefined,
+				"ui5.misc.util.gridvis.tote.Tote",
+			);
+			return 1;
+		}
+		return value;
+	}
 
-    // ------------------------------------------------------------------
-    // Getters for renderer + tests
-    // ------------------------------------------------------------------
+	// ------------------------------------------------------------------
+	// Getters for renderer + tests
+	// ------------------------------------------------------------------
 
-    getHuident(): string {
-        return this.getProperty("huident");
-    }
-    getTitle(): string {
-        return this.getProperty("title");
-    }
-    getSubtitle(): string {
-        return this.getProperty("subtitle");
-    }
-    getColumns(): number {
-        return this.getProperty("columns");
-    }
-    getRows(): number {
-        return this.getProperty("rows");
-    }
-    getStartCorner(): "TopLeft" | "TopRight" | "BottomLeft" | "BottomRight" {
-        return this.getProperty("startCorner");
-    }
-    getSelectedKey(): string {
-        return this.getProperty("selectedKey");
-    }
-    getSegments(): ToteSegment[] {
-        return (this.getAggregation("segments") as ToteSegment[]) ?? [];
-    }
+	getHuident(): string {
+		return this.getProperty("huident");
+	}
+	getTitle(): string {
+		return this.getProperty("title");
+	}
+	getSubtitle(): string {
+		return this.getProperty("subtitle");
+	}
+	getColumns(): number {
+		return this.getProperty("columns");
+	}
+	getRows(): number {
+		return this.getProperty("rows");
+	}
+	getStartCorner(): "TopLeft" | "TopRight" | "BottomLeft" | "BottomRight" {
+		return this.getProperty("startCorner");
+	}
+	getSelectedKey(): string {
+		return this.getProperty("selectedKey");
+	}
+	getSegments(): ToteSegment[] {
+		return (this.getAggregation("segments") as ToteSegment[]) ?? [];
+	}
 }
 ```
 
@@ -740,15 +741,15 @@ import type Tote from "./Tote";
  * @since 0.2.0
  */
 const ToteRenderer = {
-    apiVersion: 4,
+	apiVersion: 4,
 
-    render(rm: RenderManager, control: Tote): void {
-        rm.openStart("div", control);
-        rm.class("ui5MiscUtilTote");
-        rm.openEnd();
-        // Body added in later tasks.
-        rm.close("div");
-    },
+	render(rm: RenderManager, control: Tote): void {
+		rm.openStart("div", control);
+		rm.class("ui5MiscUtilTote");
+		rm.openEnd();
+		// Body added in later tasks.
+		rm.close("div");
+	},
 };
 
 export default ToteRenderer;
@@ -766,82 +767,82 @@ import Tote, { type $ToteSettings } from "ui5/misc/util/gridvis/tote/Tote";
 import ToteSegment from "ui5/misc/util/gridvis/tote/ToteSegment";
 
 function createTote(settings?: $ToteSettings) {
-    return new Tote(settings);
+	return new Tote(settings);
 }
 
 QUnit.module("Tote");
 
 QUnit.test("module loads", (assert: Assert) => {
-    assert.ok(Tote);
+	assert.ok(Tote);
 });
 
 QUnit.test("default property values", (assert: Assert) => {
-    const t = new Tote();
-    assert.strictEqual(t.getHuident(), "");
-    assert.strictEqual(t.getTitle(), "");
-    assert.strictEqual(t.getSubtitle(), "");
-    assert.strictEqual(t.getColumns(), 2);
-    assert.strictEqual(t.getRows(), 2);
-    assert.strictEqual(t.getStartCorner(), "TopLeft");
-    assert.strictEqual(t.getSelectedKey(), "");
-    t.destroy();
+	const t = new Tote();
+	assert.strictEqual(t.getHuident(), "");
+	assert.strictEqual(t.getTitle(), "");
+	assert.strictEqual(t.getSubtitle(), "");
+	assert.strictEqual(t.getColumns(), 2);
+	assert.strictEqual(t.getRows(), 2);
+	assert.strictEqual(t.getStartCorner(), "TopLeft");
+	assert.strictEqual(t.getSelectedKey(), "");
+	t.destroy();
 });
 
 QUnit.test("segments aggregation default is empty", (assert: Assert) => {
-    const t = new Tote();
-    assert.deepEqual(t.getSegments(), []);
-    t.destroy();
+	const t = new Tote();
+	assert.deepEqual(t.getSegments(), []);
+	t.destroy();
 });
 
 QUnit.test("segments aggregation accepts ToteSegment", (assert: Assert) => {
-    const t = new Tote();
-    t.addAggregation("segments", new ToteSegment({ key: "A", logPos: 11 }));
-    assert.strictEqual(t.getSegments().length, 1);
-    t.destroy();
+	const t = new Tote();
+	t.addAggregation("segments", new ToteSegment({ key: "A", logPos: 11 }));
+	assert.strictEqual(t.getSegments().length, 1);
+	t.destroy();
 });
 
 QUnit.module("Tote - dimension clamp");
 
 QUnit.test("columns > 9 clamps to 9 with warning", (assert: Assert) => {
-    const t = new Tote();
-    t.setColumns(12);
-    assert.strictEqual(t.getColumns(), 9, "clamped to 9");
-    t.destroy();
+	const t = new Tote();
+	t.setColumns(12);
+	assert.strictEqual(t.getColumns(), 9, "clamped to 9");
+	t.destroy();
 });
 
 QUnit.test("rows > 9 clamps to 9 with warning", (assert: Assert) => {
-    const t = new Tote();
-    t.setRows(15);
-    assert.strictEqual(t.getRows(), 9, "clamped to 9");
-    t.destroy();
+	const t = new Tote();
+	t.setRows(15);
+	assert.strictEqual(t.getRows(), 9, "clamped to 9");
+	t.destroy();
 });
 
 QUnit.test("columns < 1 clamps to 1", (assert: Assert) => {
-    const t = new Tote();
-    t.setColumns(0);
-    assert.strictEqual(t.getColumns(), 1);
-    t.destroy();
+	const t = new Tote();
+	t.setColumns(0);
+	assert.strictEqual(t.getColumns(), 1);
+	t.destroy();
 });
 
 QUnit.test("columns = 9 is accepted verbatim", (assert: Assert) => {
-    const t = new Tote();
-    t.setColumns(9);
-    assert.strictEqual(t.getColumns(), 9);
-    t.destroy();
+	const t = new Tote();
+	t.setColumns(9);
+	assert.strictEqual(t.getColumns(), 9);
+	t.destroy();
 });
 
 QUnit.module("Tote - lifecycle");
 
 QUnit.test("ItemNavigation delegate is attached after init", (assert: Assert) => {
-    const t = new Tote();
-    assert.ok(t.getItemNavigation(), "delegate present");
-    t.destroy();
+	const t = new Tote();
+	assert.ok(t.getItemNavigation(), "delegate present");
+	t.destroy();
 });
 
 QUnit.test("delegate cleaned up on exit", (assert: Assert) => {
-    const t = new Tote();
-    t.destroy();
-    assert.strictEqual(t.getItemNavigation(), undefined);
+	const t = new Tote();
+	t.destroy();
+	assert.strictEqual(t.getItemNavigation(), undefined);
 });
 ```
 
@@ -861,10 +862,10 @@ Modify `packages/lib/src/library.ts`: in the `types` array add `"ui5.misc.util.g
 
 ```ts
 const ToteStartCorner = {
-    TopLeft: "TopLeft",
-    TopRight: "TopRight",
-    BottomLeft: "BottomLeft",
-    BottomRight: "BottomRight",
+	TopLeft: "TopLeft",
+	TopRight: "TopRight",
+	BottomLeft: "BottomLeft",
+	BottomRight: "BottomRight",
 };
 // NOTE: thisLib.StartCorner is already assigned above for binvis; reassign
 // here so XML `core:require={ lib: 'ui5/misc/util/library' }` resolves
@@ -896,6 +897,7 @@ git commit -m "feat(tote): add Tote control skeleton with dimension clamp and It
 ### Task 4: Renderer: outer shell, header, grid container
 
 **Files:**
+
 - Modify: `packages/lib/src/gridvis/tote/ToteRenderer.ts`
 - Modify: `packages/lib/test/qunit/gridvis/tote/Tote.qunit.ts` (add rendering tests)
 
@@ -908,65 +910,65 @@ import type RenderManager from "sap/ui/core/RenderManager";
 import type Tote from "./Tote";
 
 const ToteRenderer = {
-    apiVersion: 4,
+	apiVersion: 4,
 
-    render(rm: RenderManager, control: Tote): void {
-        const title = control.getTitle();
-        const huident = control.getHuident();
-        const subtitle = control.getSubtitle();
-        const displayTitle = title || huident;
-        const headerVisible = Boolean(displayTitle || subtitle);
-        const accessibleName = title || huident || undefined;
+	render(rm: RenderManager, control: Tote): void {
+		const title = control.getTitle();
+		const huident = control.getHuident();
+		const subtitle = control.getSubtitle();
+		const displayTitle = title || huident;
+		const headerVisible = Boolean(displayTitle || subtitle);
+		const accessibleName = title || huident || undefined;
 
-        rm.openStart("div", control);
-        rm.class("ui5MiscUtilTote");
-        rm.accessibilityState(control, {
-            role: "region",
-            label: accessibleName,
-        });
-        rm.openEnd();
+		rm.openStart("div", control);
+		rm.class("ui5MiscUtilTote");
+		rm.accessibilityState(control, {
+			role: "region",
+			label: accessibleName,
+		});
+		rm.openEnd();
 
-        if (headerVisible) {
-            rm.openStart("div");
-            rm.class("ui5MiscUtilTote__header");
-            rm.openEnd();
-            if (displayTitle) {
-                rm.openStart("span");
-                rm.class("ui5MiscUtilTote__title");
-                rm.openEnd();
-                rm.text(displayTitle);
-                rm.close("span");
-            }
-            if (subtitle) {
-                rm.openStart("span");
-                rm.class("ui5MiscUtilTote__subtitle");
-                rm.openEnd();
-                rm.text(subtitle);
-                rm.close("span");
-            }
-            rm.close("div");
-        }
+		if (headerVisible) {
+			rm.openStart("div");
+			rm.class("ui5MiscUtilTote__header");
+			rm.openEnd();
+			if (displayTitle) {
+				rm.openStart("span");
+				rm.class("ui5MiscUtilTote__title");
+				rm.openEnd();
+				rm.text(displayTitle);
+				rm.close("span");
+			}
+			if (subtitle) {
+				rm.openStart("span");
+				rm.class("ui5MiscUtilTote__subtitle");
+				rm.openEnd();
+				rm.text(subtitle);
+				rm.close("span");
+			}
+			rm.close("div");
+		}
 
-        // Grid container (body added in Task 5).
-        const columns = control.getColumns();
-        const rows = control.getRows();
-        rm.openStart("div");
-        rm.class("ui5MiscUtilTote__grid");
-        rm.accessibilityState({
-            role: "grid",
-            colcount: columns,
-            rowcount: rows,
-        });
-        rm.style("display", "grid");
-        rm.style("grid-template-columns", `repeat(${columns}, 1fr)`);
-        rm.style("grid-template-rows", `repeat(${rows}, 1fr)`);
-        rm.openEnd();
+		// Grid container (body added in Task 5).
+		const columns = control.getColumns();
+		const rows = control.getRows();
+		rm.openStart("div");
+		rm.class("ui5MiscUtilTote__grid");
+		rm.accessibilityState({
+			role: "grid",
+			colcount: columns,
+			rowcount: rows,
+		});
+		rm.style("display", "grid");
+		rm.style("grid-template-columns", `repeat(${columns}, 1fr)`);
+		rm.style("grid-template-rows", `repeat(${rows}, 1fr)`);
+		rm.openEnd();
 
-        // Task 5 populates the grid interior with segment cells + placeholders.
+		// Task 5 populates the grid interior with segment cells + placeholders.
 
-        rm.close("div");
-        rm.close("div");
-    },
+		rm.close("div");
+		rm.close("div");
+	},
 };
 
 export default ToteRenderer;
@@ -980,88 +982,82 @@ Append (a new QUnit.module):
 import Core from "sap/ui/core/Core";
 
 function placeAndRender(t: Tote): HTMLElement {
-    t.placeAt("qunit-fixture");
-    Core.applyChanges();
-    return t.getDomRef() as HTMLElement;
+	t.placeAt("qunit-fixture");
+	Core.applyChanges();
+	return t.getDomRef() as HTMLElement;
 }
 
 QUnit.module("Tote - outer shell rendering");
 
 QUnit.test("renders shell with role=region", (assert: Assert) => {
-    const t = new Tote();
-    const dom = placeAndRender(t);
-    assert.strictEqual(dom.getAttribute("role"), "region");
-    assert.ok(dom.classList.contains("ui5MiscUtilTote"));
-    t.destroy();
+	const t = new Tote();
+	const dom = placeAndRender(t);
+	assert.strictEqual(dom.getAttribute("role"), "region");
+	assert.ok(dom.classList.contains("ui5MiscUtilTote"));
+	t.destroy();
 });
 
 QUnit.test("header omitted when huident / title / subtitle all empty", (assert: Assert) => {
-    const t = new Tote();
-    const dom = placeAndRender(t);
-    assert.strictEqual(dom.querySelector(".ui5MiscUtilTote__header"), null);
-    t.destroy();
+	const t = new Tote();
+	const dom = placeAndRender(t);
+	assert.strictEqual(dom.querySelector(".ui5MiscUtilTote__header"), null);
+	t.destroy();
 });
 
 QUnit.test("header renders when only huident is set", (assert: Assert) => {
-    const t = new Tote({ huident: "HU-001" });
-    const dom = placeAndRender(t);
-    const header = dom.querySelector(".ui5MiscUtilTote__header");
-    assert.ok(header);
-    assert.strictEqual(header?.querySelector(".ui5MiscUtilTote__title")?.textContent, "HU-001");
-    t.destroy();
+	const t = new Tote({ huident: "HU-001" });
+	const dom = placeAndRender(t);
+	const header = dom.querySelector(".ui5MiscUtilTote__header");
+	assert.ok(header);
+	assert.strictEqual(header?.querySelector(".ui5MiscUtilTote__title")?.textContent, "HU-001");
+	t.destroy();
 });
 
 QUnit.test("title overrides huident in header", (assert: Assert) => {
-    const t = new Tote({ huident: "HU-001", title: "My Tote" });
-    const dom = placeAndRender(t);
-    assert.strictEqual(
-        dom.querySelector(".ui5MiscUtilTote__title")?.textContent,
-        "My Tote",
-    );
-    t.destroy();
+	const t = new Tote({ huident: "HU-001", title: "My Tote" });
+	const dom = placeAndRender(t);
+	assert.strictEqual(dom.querySelector(".ui5MiscUtilTote__title")?.textContent, "My Tote");
+	t.destroy();
 });
 
 QUnit.test("subtitle renders only when set", (assert: Assert) => {
-    const t = new Tote({ huident: "X", subtitle: "Mixed batch" });
-    const dom = placeAndRender(t);
-    assert.strictEqual(
-        dom.querySelector(".ui5MiscUtilTote__subtitle")?.textContent,
-        "Mixed batch",
-    );
-    t.destroy();
+	const t = new Tote({ huident: "X", subtitle: "Mixed batch" });
+	const dom = placeAndRender(t);
+	assert.strictEqual(dom.querySelector(".ui5MiscUtilTote__subtitle")?.textContent, "Mixed batch");
+	t.destroy();
 });
 
 QUnit.test("aria-label resolves to title when set", (assert: Assert) => {
-    const t = new Tote({ huident: "X", title: "Tote Y" });
-    const dom = placeAndRender(t);
-    assert.strictEqual(dom.getAttribute("aria-label"), "Tote Y");
-    t.destroy();
+	const t = new Tote({ huident: "X", title: "Tote Y" });
+	const dom = placeAndRender(t);
+	assert.strictEqual(dom.getAttribute("aria-label"), "Tote Y");
+	t.destroy();
 });
 
 QUnit.test("aria-label falls back to huident", (assert: Assert) => {
-    const t = new Tote({ huident: "HU-Z" });
-    const dom = placeAndRender(t);
-    assert.strictEqual(dom.getAttribute("aria-label"), "HU-Z");
-    t.destroy();
+	const t = new Tote({ huident: "HU-Z" });
+	const dom = placeAndRender(t);
+	assert.strictEqual(dom.getAttribute("aria-label"), "HU-Z");
+	t.destroy();
 });
 
 QUnit.test("aria-label absent when neither title nor huident is set", (assert: Assert) => {
-    const t = new Tote();
-    const dom = placeAndRender(t);
-    assert.notOk(dom.hasAttribute("aria-label"));
-    t.destroy();
+	const t = new Tote();
+	const dom = placeAndRender(t);
+	assert.notOk(dom.hasAttribute("aria-label"));
+	t.destroy();
 });
 
 QUnit.test("grid has role=grid with correct colcount and rowcount", (assert: Assert) => {
-    const t = new Tote({ columns: 3, rows: 4 });
-    const dom = placeAndRender(t);
-    const grid = dom.querySelector(".ui5MiscUtilTote__grid") as HTMLElement;
-    assert.strictEqual(grid.getAttribute("role"), "grid");
-    assert.strictEqual(grid.getAttribute("aria-colcount"), "3");
-    assert.strictEqual(grid.getAttribute("aria-rowcount"), "4");
-    assert.ok(grid.style.gridTemplateColumns.includes("repeat(3"));
-    assert.ok(grid.style.gridTemplateRows.includes("repeat(4"));
-    t.destroy();
+	const t = new Tote({ columns: 3, rows: 4 });
+	const dom = placeAndRender(t);
+	const grid = dom.querySelector(".ui5MiscUtilTote__grid") as HTMLElement;
+	assert.strictEqual(grid.getAttribute("role"), "grid");
+	assert.strictEqual(grid.getAttribute("aria-colcount"), "3");
+	assert.strictEqual(grid.getAttribute("aria-rowcount"), "4");
+	assert.ok(grid.style.gridTemplateColumns.includes("repeat(3"));
+	assert.ok(grid.style.gridTemplateRows.includes("repeat(4"));
+	t.destroy();
 });
 ```
 
@@ -1083,6 +1079,7 @@ git commit -m "feat(tote): render outer shell and header with aria semantics"
 ### Task 5: Renderer: segment placement, empty placeholders, validation
 
 **Files:**
+
 - Modify: `packages/lib/src/gridvis/tote/ToteRenderer.ts`
 - Modify: `packages/lib/test/qunit/gridvis/tote/Tote.qunit.ts`
 
@@ -1093,280 +1090,262 @@ Replace the contents of `ToteRenderer.ts` with:
 ```ts
 import type RenderManager from "sap/ui/core/RenderManager";
 import Log from "sap/base/Log";
-import {
-    applyStartCorner,
-    checkCollision,
-    clampSpan,
-    parseLogPos,
-} from "./ToteGridHelper";
+import { applyStartCorner, checkCollision, clampSpan, parseLogPos } from "./ToteGridHelper";
 import type Tote from "./Tote";
 import type ToteSegment from "./ToteSegment";
 
 interface PlacedRect {
-    col: number;
-    row: number;
-    columnSpan: number;
-    rowSpan: number;
-    segment: ToteSegment;
-    visualCol: number;
-    visualRow: number;
+	col: number;
+	row: number;
+	columnSpan: number;
+	rowSpan: number;
+	segment: ToteSegment;
+	visualCol: number;
+	visualRow: number;
 }
 
 const LOG_COMPONENT = "ui5.misc.util.gridvis.tote.Tote";
 
 const ToteRenderer = {
-    apiVersion: 4,
+	apiVersion: 4,
 
-    render(rm: RenderManager, control: Tote): void {
-        renderOuter(rm, control, () => renderGridBody(rm, control));
-    },
+	render(rm: RenderManager, control: Tote): void {
+		renderOuter(rm, control, () => renderGridBody(rm, control));
+	},
 };
 
-function renderOuter(
-    rm: RenderManager,
-    control: Tote,
-    renderGrid: () => void,
-): void {
-    const title = control.getTitle();
-    const huident = control.getHuident();
-    const subtitle = control.getSubtitle();
-    const displayTitle = title || huident;
-    const headerVisible = Boolean(displayTitle || subtitle);
-    const accessibleName = title || huident || undefined;
+function renderOuter(rm: RenderManager, control: Tote, renderGrid: () => void): void {
+	const title = control.getTitle();
+	const huident = control.getHuident();
+	const subtitle = control.getSubtitle();
+	const displayTitle = title || huident;
+	const headerVisible = Boolean(displayTitle || subtitle);
+	const accessibleName = title || huident || undefined;
 
-    rm.openStart("div", control);
-    rm.class("ui5MiscUtilTote");
-    rm.accessibilityState(control, {
-        role: "region",
-        label: accessibleName,
-    });
-    rm.openEnd();
+	rm.openStart("div", control);
+	rm.class("ui5MiscUtilTote");
+	rm.accessibilityState(control, {
+		role: "region",
+		label: accessibleName,
+	});
+	rm.openEnd();
 
-    if (headerVisible) {
-        rm.openStart("div");
-        rm.class("ui5MiscUtilTote__header");
-        rm.openEnd();
-        if (displayTitle) {
-            rm.openStart("span");
-            rm.class("ui5MiscUtilTote__title");
-            rm.openEnd();
-            rm.text(displayTitle);
-            rm.close("span");
-        }
-        if (subtitle) {
-            rm.openStart("span");
-            rm.class("ui5MiscUtilTote__subtitle");
-            rm.openEnd();
-            rm.text(subtitle);
-            rm.close("span");
-        }
-        rm.close("div");
-    }
+	if (headerVisible) {
+		rm.openStart("div");
+		rm.class("ui5MiscUtilTote__header");
+		rm.openEnd();
+		if (displayTitle) {
+			rm.openStart("span");
+			rm.class("ui5MiscUtilTote__title");
+			rm.openEnd();
+			rm.text(displayTitle);
+			rm.close("span");
+		}
+		if (subtitle) {
+			rm.openStart("span");
+			rm.class("ui5MiscUtilTote__subtitle");
+			rm.openEnd();
+			rm.text(subtitle);
+			rm.close("span");
+		}
+		rm.close("div");
+	}
 
-    const columns = control.getColumns();
-    const rows = control.getRows();
-    rm.openStart("div");
-    rm.class("ui5MiscUtilTote__grid");
-    rm.accessibilityState({
-        role: "grid",
-        colcount: columns,
-        rowcount: rows,
-    });
-    rm.style("display", "grid");
-    rm.style("grid-template-columns", `repeat(${columns}, 1fr)`);
-    rm.style("grid-template-rows", `repeat(${rows}, 1fr)`);
-    rm.openEnd();
+	const columns = control.getColumns();
+	const rows = control.getRows();
+	rm.openStart("div");
+	rm.class("ui5MiscUtilTote__grid");
+	rm.accessibilityState({
+		role: "grid",
+		colcount: columns,
+		rowcount: rows,
+	});
+	rm.style("display", "grid");
+	rm.style("grid-template-columns", `repeat(${columns}, 1fr)`);
+	rm.style("grid-template-rows", `repeat(${rows}, 1fr)`);
+	rm.openEnd();
 
-    renderGrid();
+	renderGrid();
 
-    rm.close("div");
-    rm.close("div");
+	rm.close("div");
+	rm.close("div");
 }
 
 function renderGridBody(rm: RenderManager, control: Tote): void {
-    const columns = control.getColumns();
-    const rows = control.getRows();
-    const startCorner = control.getStartCorner();
-    const selectedKey = control.getSelectedKey();
-    const placed: PlacedRect[] = [];
-    const priorRects: Array<{
-        col: number;
-        row: number;
-        columnSpan: number;
-        rowSpan: number;
-    }> = [];
+	const columns = control.getColumns();
+	const rows = control.getRows();
+	const startCorner = control.getStartCorner();
+	const selectedKey = control.getSelectedKey();
+	const placed: PlacedRect[] = [];
+	const priorRects: Array<{
+		col: number;
+		row: number;
+		columnSpan: number;
+		rowSpan: number;
+	}> = [];
 
-    for (const segment of control.getSegments()) {
-        const coords = parseLogPos(segment.getLogPos());
-        if (!coords) {
-            Log.warning(
-                `Tote: segment '${segment.getKey()}' has invalid logPos=${segment.getLogPos()}; expected 11..99 with row/col in 1..9. Skipping placement.`,
-                undefined,
-                LOG_COMPONENT,
-            );
-            continue;
-        }
-        const { row, col } = coords;
-        if (row > rows || col > columns) {
-            Log.warning(
-                `Tote: segment '${segment.getKey()}' logPos=${segment.getLogPos()} falls outside the grid (${columns}x${rows}). Skipping placement.`,
-                undefined,
-                LOG_COMPONENT,
-            );
-            continue;
-        }
-        const rawColumnSpan = segment.getColumnSpan();
-        const rawRowSpan = segment.getRowSpan();
-        const clamped = clampSpan(col, row, rawColumnSpan, rawRowSpan, columns, rows);
-        if (
-            clamped.columnSpan !== rawColumnSpan ||
-            clamped.rowSpan !== rawRowSpan
-        ) {
-            Log.warning(
-                `Tote: segment '${segment.getKey()}' span (${rawColumnSpan}x${rawRowSpan}) overflows grid bounds from logPos=${segment.getLogPos()}. Clamping to ${clamped.columnSpan}x${clamped.rowSpan}.`,
-                undefined,
-                LOG_COMPONENT,
-            );
-        }
+	for (const segment of control.getSegments()) {
+		const coords = parseLogPos(segment.getLogPos());
+		if (!coords) {
+			Log.warning(
+				`Tote: segment '${segment.getKey()}' has invalid logPos=${segment.getLogPos()}; expected 11..99 with row/col in 1..9. Skipping placement.`,
+				undefined,
+				LOG_COMPONENT,
+			);
+			continue;
+		}
+		const { row, col } = coords;
+		if (row > rows || col > columns) {
+			Log.warning(
+				`Tote: segment '${segment.getKey()}' logPos=${segment.getLogPos()} falls outside the grid (${columns}x${rows}). Skipping placement.`,
+				undefined,
+				LOG_COMPONENT,
+			);
+			continue;
+		}
+		const rawColumnSpan = segment.getColumnSpan();
+		const rawRowSpan = segment.getRowSpan();
+		const clamped = clampSpan(col, row, rawColumnSpan, rawRowSpan, columns, rows);
+		if (clamped.columnSpan !== rawColumnSpan || clamped.rowSpan !== rawRowSpan) {
+			Log.warning(
+				`Tote: segment '${segment.getKey()}' span (${rawColumnSpan}x${rawRowSpan}) overflows grid bounds from logPos=${segment.getLogPos()}. Clamping to ${clamped.columnSpan}x${clamped.rowSpan}.`,
+				undefined,
+				LOG_COMPONENT,
+			);
+		}
 
-        const collision = checkCollision(
-            col,
-            row,
-            clamped.columnSpan,
-            clamped.rowSpan,
-            priorRects,
-        );
-        if (!collision.fits) {
-            Log.warning(
-                `Tote: segment '${segment.getKey()}' at logPos=${segment.getLogPos()} overlaps ${collision.overlapping.length} prior segment(s). Later segment wins (renders on top per DOM order).`,
-                undefined,
-                LOG_COMPONENT,
-            );
-        }
+		const collision = checkCollision(col, row, clamped.columnSpan, clamped.rowSpan, priorRects);
+		if (!collision.fits) {
+			Log.warning(
+				`Tote: segment '${segment.getKey()}' at logPos=${segment.getLogPos()} overlaps ${collision.overlapping.length} prior segment(s). Later segment wins (renders on top per DOM order).`,
+				undefined,
+				LOG_COMPONENT,
+			);
+		}
 
-        const visual = applyStartCorner(row, col, columns, rows, startCorner);
-        // For spans, the visual anchor shifts when the start corner mirrors
-        // the axis, since the anchor moves from one corner of the segment's
-        // own rectangle to the opposite corner.
-        let visualCol = visual.col;
-        let visualRow = visual.row;
-        if (startCorner === "TopRight" || startCorner === "BottomRight") {
-            visualCol = visualCol - clamped.columnSpan + 1;
-        }
-        if (startCorner === "BottomLeft" || startCorner === "BottomRight") {
-            visualRow = visualRow - clamped.rowSpan + 1;
-        }
+		const visual = applyStartCorner(row, col, columns, rows, startCorner);
+		// For spans, the visual anchor shifts when the start corner mirrors
+		// the axis, since the anchor moves from one corner of the segment's
+		// own rectangle to the opposite corner.
+		let visualCol = visual.col;
+		let visualRow = visual.row;
+		if (startCorner === "TopRight" || startCorner === "BottomRight") {
+			visualCol = visualCol - clamped.columnSpan + 1;
+		}
+		if (startCorner === "BottomLeft" || startCorner === "BottomRight") {
+			visualRow = visualRow - clamped.rowSpan + 1;
+		}
 
-        priorRects.push({
-            col,
-            row,
-            columnSpan: clamped.columnSpan,
-            rowSpan: clamped.rowSpan,
-        });
-        placed.push({
-            col,
-            row,
-            columnSpan: clamped.columnSpan,
-            rowSpan: clamped.rowSpan,
-            segment,
-            visualCol,
-            visualRow,
-        });
-    }
+		priorRects.push({
+			col,
+			row,
+			columnSpan: clamped.columnSpan,
+			rowSpan: clamped.rowSpan,
+		});
+		placed.push({
+			col,
+			row,
+			columnSpan: clamped.columnSpan,
+			rowSpan: clamped.rowSpan,
+			segment,
+			visualCol,
+			visualRow,
+		});
+	}
 
-    // Occupancy map for empty-placeholder detection (1-based, size cols*rows).
-    const occupancy: boolean[][] = Array.from({ length: rows + 1 }, () =>
-        Array.from({ length: columns + 1 }, () => false),
-    );
-    for (const p of placed) {
-        for (let r = p.row; r < p.row + p.rowSpan; r++) {
-            for (let c = p.col; c < p.col + p.columnSpan; c++) {
-                occupancy[r][c] = true;
-            }
-        }
-    }
+	// Occupancy map for empty-placeholder detection (1-based, size cols*rows).
+	const occupancy: boolean[][] = Array.from({ length: rows + 1 }, () =>
+		Array.from({ length: columns + 1 }, () => false),
+	);
+	for (const p of placed) {
+		for (let r = p.row; r < p.row + p.rowSpan; r++) {
+			for (let c = p.col; c < p.col + p.columnSpan; c++) {
+				occupancy[r][c] = true;
+			}
+		}
+	}
 
-    // Render placed segments first, then empty placeholders so DOM order
-    // matches placement order and placeholders fill only uncovered cells.
-    for (const p of placed) {
-        renderSegmentCell(rm, p, selectedKey === p.segment.getKey());
-    }
+	// Render placed segments first, then empty placeholders so DOM order
+	// matches placement order and placeholders fill only uncovered cells.
+	for (const p of placed) {
+		renderSegmentCell(rm, p, selectedKey === p.segment.getKey());
+	}
 
-    for (let r = 1; r <= rows; r++) {
-        for (let c = 1; c <= columns; c++) {
-            if (occupancy[r][c]) continue;
-            const visual = applyStartCorner(r, c, columns, rows, startCorner);
-            renderEmptyCell(rm, visual.col, visual.row);
-        }
-    }
+	for (let r = 1; r <= rows; r++) {
+		for (let c = 1; c <= columns; c++) {
+			if (occupancy[r][c]) continue;
+			const visual = applyStartCorner(r, c, columns, rows, startCorner);
+			renderEmptyCell(rm, visual.col, visual.row);
+		}
+	}
 }
 
 function renderSegmentCell(rm: RenderManager, p: PlacedRect, isSelected: boolean): void {
-    const segment = p.segment;
-    const state = segment.getState();
-    const title = segment.getTitle();
-    const subtitle = segment.getSubtitle();
-    const content = segment.getContent();
+	const segment = p.segment;
+	const state = segment.getState();
+	const title = segment.getTitle();
+	const subtitle = segment.getSubtitle();
+	const content = segment.getContent();
 
-    rm.openStart("div", segment);
-    rm.attr("data-tote-key", segment.getKey());
-    rm.attr("tabindex", "-1");
-    const accState: Record<string, unknown> = {
-        role: "gridcell",
-        colindex: p.visualCol,
-        rowindex: p.visualRow,
-    };
-    if (p.columnSpan > 1) accState.colspan = p.columnSpan;
-    if (p.rowSpan > 1) accState.rowspan = p.rowSpan;
-    if (isSelected) accState.selected = true;
-    const labelParts = [title, state].filter(Boolean);
-    if (labelParts.length > 0) accState.label = labelParts.join(", ");
-    rm.accessibilityState(segment, accState);
-    rm.class("ui5MiscUtilToteSegment");
-    if (state) rm.class(`ui5MiscUtilToteSegment--${state}`);
-    if (isSelected) rm.class("ui5MiscUtilToteSegment--selected");
-    rm.style("grid-column", `${p.visualCol} / span ${p.columnSpan}`);
-    rm.style("grid-row", `${p.visualRow} / span ${p.rowSpan}`);
-    rm.openEnd();
+	rm.openStart("div", segment);
+	rm.attr("data-tote-key", segment.getKey());
+	rm.attr("tabindex", "-1");
+	const accState: Record<string, unknown> = {
+		role: "gridcell",
+		colindex: p.visualCol,
+		rowindex: p.visualRow,
+	};
+	if (p.columnSpan > 1) accState.colspan = p.columnSpan;
+	if (p.rowSpan > 1) accState.rowspan = p.rowSpan;
+	if (isSelected) accState.selected = true;
+	const labelParts = [title, state].filter(Boolean);
+	if (labelParts.length > 0) accState.label = labelParts.join(", ");
+	rm.accessibilityState(segment, accState);
+	rm.class("ui5MiscUtilToteSegment");
+	if (state) rm.class(`ui5MiscUtilToteSegment--${state}`);
+	if (isSelected) rm.class("ui5MiscUtilToteSegment--selected");
+	rm.style("grid-column", `${p.visualCol} / span ${p.columnSpan}`);
+	rm.style("grid-row", `${p.visualRow} / span ${p.rowSpan}`);
+	rm.openEnd();
 
-    if (content.length > 0) {
-        for (const child of content) {
-            rm.renderControl(child);
-        }
-    } else {
-        if (title) {
-            rm.openStart("span");
-            rm.class("ui5MiscUtilToteSegment__title");
-            rm.openEnd();
-            rm.text(title);
-            rm.close("span");
-        }
-        if (subtitle) {
-            rm.openStart("span");
-            rm.class("ui5MiscUtilToteSegment__subtitle");
-            rm.openEnd();
-            rm.text(subtitle);
-            rm.close("span");
-        }
-    }
+	if (content.length > 0) {
+		for (const child of content) {
+			rm.renderControl(child);
+		}
+	} else {
+		if (title) {
+			rm.openStart("span");
+			rm.class("ui5MiscUtilToteSegment__title");
+			rm.openEnd();
+			rm.text(title);
+			rm.close("span");
+		}
+		if (subtitle) {
+			rm.openStart("span");
+			rm.class("ui5MiscUtilToteSegment__subtitle");
+			rm.openEnd();
+			rm.text(subtitle);
+			rm.close("span");
+		}
+	}
 
-    rm.close("div");
+	rm.close("div");
 }
 
 function renderEmptyCell(rm: RenderManager, visualCol: number, visualRow: number): void {
-    rm.openStart("div");
-    rm.class("ui5MiscUtilToteSegment");
-    rm.class("ui5MiscUtilToteSegment--empty");
-    rm.accessibilityState({
-        role: "gridcell",
-        colindex: visualCol,
-        rowindex: visualRow,
-        disabled: true,
-    });
-    rm.style("grid-column", String(visualCol));
-    rm.style("grid-row", String(visualRow));
-    rm.openEnd();
-    rm.close("div");
+	rm.openStart("div");
+	rm.class("ui5MiscUtilToteSegment");
+	rm.class("ui5MiscUtilToteSegment--empty");
+	rm.accessibilityState({
+		role: "gridcell",
+		colindex: visualCol,
+		rowindex: visualRow,
+		disabled: true,
+	});
+	rm.style("grid-column", String(visualCol));
+	rm.style("grid-row", String(visualRow));
+	rm.openEnd();
+	rm.close("div");
 }
 
 export default ToteRenderer;
@@ -1380,132 +1359,133 @@ Append to `Tote.qunit.ts`:
 QUnit.module("Tote - segment placement");
 
 QUnit.test("single segment renders with correct grid-column/grid-row", (assert: Assert) => {
-    const t = new Tote({
-        columns: 2,
-        rows: 2,
-        segments: [new ToteSegment({ key: "A", logPos: 12, title: "A" })],
-    });
-    const dom = placeAndRender(t);
-    const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
-    assert.ok(cell);
-    assert.strictEqual(cell.style.gridColumn, "2 / span 1");
-    assert.strictEqual(cell.style.gridRow, "1 / span 1");
-    t.destroy();
+	const t = new Tote({
+		columns: 2,
+		rows: 2,
+		segments: [new ToteSegment({ key: "A", logPos: 12, title: "A" })],
+	});
+	const dom = placeAndRender(t);
+	const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	assert.ok(cell);
+	assert.strictEqual(cell.style.gridColumn, "2 / span 1");
+	assert.strictEqual(cell.style.gridRow, "1 / span 1");
+	t.destroy();
 });
 
 QUnit.test("span > 1 renders correct grid-column-span", (assert: Assert) => {
-    const t = new Tote({
-        columns: 2,
-        rows: 2,
-        segments: [
-            new ToteSegment({ key: "A", logPos: 11, columnSpan: 2 }),
-            new ToteSegment({ key: "B", logPos: 21 }),
-            new ToteSegment({ key: "C", logPos: 22 }),
-        ],
-    });
-    const dom = placeAndRender(t);
-    const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
-    assert.strictEqual(a.style.gridColumn, "1 / span 2");
-    t.destroy();
+	const t = new Tote({
+		columns: 2,
+		rows: 2,
+		segments: [
+			new ToteSegment({ key: "A", logPos: 11, columnSpan: 2 }),
+			new ToteSegment({ key: "B", logPos: 21 }),
+			new ToteSegment({ key: "C", logPos: 22 }),
+		],
+	});
+	const dom = placeAndRender(t);
+	const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	assert.strictEqual(a.style.gridColumn, "1 / span 2");
+	t.destroy();
 });
 
 QUnit.test("empty cells render as placeholders", (assert: Assert) => {
-    const t = new Tote({
-        columns: 2,
-        rows: 2,
-        segments: [new ToteSegment({ key: "A", logPos: 11 })],
-    });
-    const dom = placeAndRender(t);
-    const empties = dom.querySelectorAll(".ui5MiscUtilToteSegment--empty");
-    assert.strictEqual(empties.length, 3, "3 empty cells for a 2x2 with 1 segment");
-    t.destroy();
+	const t = new Tote({
+		columns: 2,
+		rows: 2,
+		segments: [new ToteSegment({ key: "A", logPos: 11 })],
+	});
+	const dom = placeAndRender(t);
+	const empties = dom.querySelectorAll(".ui5MiscUtilToteSegment--empty");
+	assert.strictEqual(empties.length, 3, "3 empty cells for a 2x2 with 1 segment");
+	t.destroy();
 });
 
 QUnit.test("full cover leaves no empty cells", (assert: Assert) => {
-    const t = new Tote({
-        columns: 2,
-        rows: 2,
-        segments: [new ToteSegment({ key: "A", logPos: 11, columnSpan: 2, rowSpan: 2 })],
-    });
-    const dom = placeAndRender(t);
-    const empties = dom.querySelectorAll(".ui5MiscUtilToteSegment--empty");
-    assert.strictEqual(empties.length, 0);
-    t.destroy();
+	const t = new Tote({
+		columns: 2,
+		rows: 2,
+		segments: [new ToteSegment({ key: "A", logPos: 11, columnSpan: 2, rowSpan: 2 })],
+	});
+	const dom = placeAndRender(t);
+	const empties = dom.querySelectorAll(".ui5MiscUtilToteSegment--empty");
+	assert.strictEqual(empties.length, 0);
+	t.destroy();
 });
 
 QUnit.test("default title/subtitle render when content is empty", (assert: Assert) => {
-    const t = new Tote({
-        segments: [new ToteSegment({ key: "A", logPos: 11, title: "Hi", subtitle: "Sub" })],
-    });
-    const dom = placeAndRender(t);
-    const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
-    assert.strictEqual(cell.querySelector(".ui5MiscUtilToteSegment__title")?.textContent, "Hi");
-    assert.strictEqual(cell.querySelector(".ui5MiscUtilToteSegment__subtitle")?.textContent, "Sub");
-    t.destroy();
+	const t = new Tote({
+		segments: [new ToteSegment({ key: "A", logPos: 11, title: "Hi", subtitle: "Sub" })],
+	});
+	const dom = placeAndRender(t);
+	const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	assert.strictEqual(cell.querySelector(".ui5MiscUtilToteSegment__title")?.textContent, "Hi");
+	assert.strictEqual(cell.querySelector(".ui5MiscUtilToteSegment__subtitle")?.textContent, "Sub");
+	t.destroy();
 });
 
 QUnit.test("state class is applied", (assert: Assert) => {
-    const t = new Tote({
-        segments: [new ToteSegment({ key: "A", logPos: 11, state: "warning" })],
-    });
-    const dom = placeAndRender(t);
-    const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
-    assert.ok(cell.classList.contains("ui5MiscUtilToteSegment--warning"));
-    t.destroy();
+	const t = new Tote({
+		segments: [new ToteSegment({ key: "A", logPos: 11, state: "warning" })],
+	});
+	const dom = placeAndRender(t);
+	const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	assert.ok(cell.classList.contains("ui5MiscUtilToteSegment--warning"));
+	t.destroy();
 });
 
 QUnit.test("invalid logPos skips placement", (assert: Assert) => {
-    const t = new Tote({
-        segments: [
-            new ToteSegment({ key: "bad", logPos: 0 }),
-            new ToteSegment({ key: "ok", logPos: 11 }),
-        ],
-    });
-    const dom = placeAndRender(t);
-    assert.notOk(dom.querySelector('[data-tote-key="bad"]'), "bad segment not rendered");
-    assert.ok(dom.querySelector('[data-tote-key="ok"]'), "good segment rendered");
-    t.destroy();
+	const t = new Tote({
+		segments: [
+			new ToteSegment({ key: "bad", logPos: 0 }),
+			new ToteSegment({ key: "ok", logPos: 11 }),
+		],
+	});
+	const dom = placeAndRender(t);
+	assert.notOk(dom.querySelector('[data-tote-key="bad"]'), "bad segment not rendered");
+	assert.ok(dom.querySelector('[data-tote-key="ok"]'), "good segment rendered");
+	t.destroy();
 });
 
 QUnit.test("overflowing span is clamped", (assert: Assert) => {
-    const t = new Tote({
-        columns: 2,
-        rows: 2,
-        segments: [new ToteSegment({ key: "A", logPos: 12, columnSpan: 3 })],
-    });
-    const dom = placeAndRender(t);
-    const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
-    assert.strictEqual(cell.style.gridColumn, "2 / span 1", "clamped from 3 to 1");
-    t.destroy();
+	const t = new Tote({
+		columns: 2,
+		rows: 2,
+		segments: [new ToteSegment({ key: "A", logPos: 12, columnSpan: 3 })],
+	});
+	const dom = placeAndRender(t);
+	const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	assert.strictEqual(cell.style.gridColumn, "2 / span 1", "clamped from 3 to 1");
+	t.destroy();
 });
 
 QUnit.test("startCorner TopRight mirrors placement", (assert: Assert) => {
-    const t = new Tote({
-        columns: 2,
-        rows: 2,
-        startCorner: "TopRight",
-        segments: [new ToteSegment({ key: "A", logPos: 11 })],
-    });
-    const dom = placeAndRender(t);
-    const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
-    assert.strictEqual(cell.style.gridColumn, "2 / span 1", "logPos 11 maps to visual col 2");
-    assert.strictEqual(cell.style.gridRow, "1 / span 1");
-    t.destroy();
+	const t = new Tote({
+		columns: 2,
+		rows: 2,
+		startCorner: "TopRight",
+		segments: [new ToteSegment({ key: "A", logPos: 11 })],
+	});
+	const dom = placeAndRender(t);
+	const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	assert.strictEqual(cell.style.gridColumn, "2 / span 1", "logPos 11 maps to visual col 2");
+	assert.strictEqual(cell.style.gridRow, "1 / span 1");
+	t.destroy();
 });
 
 QUnit.test("aria attributes on segment cell", (assert: Assert) => {
-    const t = new Tote({
-        columns: 3, rows: 2,
-        segments: [new ToteSegment({ key: "A", logPos: 12, columnSpan: 2 })],
-    });
-    const dom = placeAndRender(t);
-    const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
-    assert.strictEqual(cell.getAttribute("role"), "gridcell");
-    assert.strictEqual(cell.getAttribute("aria-colindex"), "2");
-    assert.strictEqual(cell.getAttribute("aria-rowindex"), "1");
-    assert.strictEqual(cell.getAttribute("aria-colspan"), "2");
-    assert.notOk(cell.hasAttribute("aria-rowspan"), "rowspan omitted when 1");
-    t.destroy();
+	const t = new Tote({
+		columns: 3,
+		rows: 2,
+		segments: [new ToteSegment({ key: "A", logPos: 12, columnSpan: 2 })],
+	});
+	const dom = placeAndRender(t);
+	const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	assert.strictEqual(cell.getAttribute("role"), "gridcell");
+	assert.strictEqual(cell.getAttribute("aria-colindex"), "2");
+	assert.strictEqual(cell.getAttribute("aria-rowindex"), "1");
+	assert.strictEqual(cell.getAttribute("aria-colspan"), "2");
+	assert.notOk(cell.hasAttribute("aria-rowspan"), "rowspan omitted when 1");
+	t.destroy();
 });
 ```
 
@@ -1527,6 +1507,7 @@ git commit -m "feat(tote): place segments by logPos with spans, start-corner, an
 ### Task 6: Selection + `segmentPress` event
 
 **Files:**
+
 - Modify: `packages/lib/src/gridvis/tote/Tote.ts`
 - Modify: `packages/lib/test/qunit/gridvis/tote/Tote.qunit.ts`
 
@@ -1598,10 +1579,10 @@ If the generator's output types `fireSegmentPress` correctly, remove the `any` c
 
 ```ts
 const defaultPrevented = !this.fireSegmentPress({
-    segment,
-    key,
-    previousSelectedKey,
-    selectionChanged,
+	segment,
+	key,
+	previousSelectedKey,
+	selectionChanged,
 });
 ```
 
@@ -1615,90 +1596,93 @@ Append to `Tote.qunit.ts`:
 QUnit.module("Tote - selection and events");
 
 QUnit.test("segmentPress fires on click", (assert: Assert) => {
-    const done = assert.async();
-    const t = new Tote({
-        segments: [new ToteSegment({ key: "A", logPos: 11 })],
-    });
-    t.attachSegmentPress((event) => {
-        assert.strictEqual(event.getParameter("key"), "A");
-        assert.strictEqual(event.getParameter("previousSelectedKey"), "");
-        assert.true(event.getParameter("selectionChanged"));
-        done();
-    });
-    const dom = placeAndRender(t);
-    const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
-    cell.click();
-    t.destroy();
+	const done = assert.async();
+	const t = new Tote({
+		segments: [new ToteSegment({ key: "A", logPos: 11 })],
+	});
+	t.attachSegmentPress((event) => {
+		assert.strictEqual(event.getParameter("key"), "A");
+		assert.strictEqual(event.getParameter("previousSelectedKey"), "");
+		assert.true(event.getParameter("selectionChanged"));
+		done();
+	});
+	const dom = placeAndRender(t);
+	const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	cell.click();
+	t.destroy();
 });
 
 QUnit.test("default action updates selectedKey", (assert: Assert) => {
-    const t = new Tote({
-        segments: [new ToteSegment({ key: "A", logPos: 11 })],
-    });
-    const dom = placeAndRender(t);
-    (dom.querySelector('[data-tote-key="A"]') as HTMLElement).click();
-    assert.strictEqual(t.getSelectedKey(), "A");
-    t.destroy();
+	const t = new Tote({
+		segments: [new ToteSegment({ key: "A", logPos: 11 })],
+	});
+	const dom = placeAndRender(t);
+	(dom.querySelector('[data-tote-key="A"]') as HTMLElement).click();
+	assert.strictEqual(t.getSelectedKey(), "A");
+	t.destroy();
 });
 
 QUnit.test("preventDefault on segmentPress keeps selectedKey unchanged", (assert: Assert) => {
-    const t = new Tote({
-        selectedKey: "X",
-        segments: [new ToteSegment({ key: "A", logPos: 11 })],
-    });
-    t.attachSegmentPress((event) => {
-        event.preventDefault();
-    });
-    const dom = placeAndRender(t);
-    (dom.querySelector('[data-tote-key="A"]') as HTMLElement).click();
-    assert.strictEqual(t.getSelectedKey(), "X");
-    t.destroy();
+	const t = new Tote({
+		selectedKey: "X",
+		segments: [new ToteSegment({ key: "A", logPos: 11 })],
+	});
+	t.attachSegmentPress((event) => {
+		event.preventDefault();
+	});
+	const dom = placeAndRender(t);
+	(dom.querySelector('[data-tote-key="A"]') as HTMLElement).click();
+	assert.strictEqual(t.getSelectedKey(), "X");
+	t.destroy();
 });
 
-QUnit.test("clicking already-selected segment is a no-op on selectedKey and fires selectionChanged=false", (assert: Assert) => {
-    const done = assert.async();
-    const t = new Tote({
-        selectedKey: "A",
-        segments: [new ToteSegment({ key: "A", logPos: 11 })],
-    });
-    t.attachSegmentPress((event) => {
-        assert.false(event.getParameter("selectionChanged"));
-        assert.strictEqual(event.getParameter("previousSelectedKey"), "A");
-        assert.strictEqual(t.getSelectedKey(), "A");
-        done();
-    });
-    const dom = placeAndRender(t);
-    (dom.querySelector('[data-tote-key="A"]') as HTMLElement).click();
-    t.destroy();
-});
+QUnit.test(
+	"clicking already-selected segment is a no-op on selectedKey and fires selectionChanged=false",
+	(assert: Assert) => {
+		const done = assert.async();
+		const t = new Tote({
+			selectedKey: "A",
+			segments: [new ToteSegment({ key: "A", logPos: 11 })],
+		});
+		t.attachSegmentPress((event) => {
+			assert.false(event.getParameter("selectionChanged"));
+			assert.strictEqual(event.getParameter("previousSelectedKey"), "A");
+			assert.strictEqual(t.getSelectedKey(), "A");
+			done();
+		});
+		const dom = placeAndRender(t);
+		(dom.querySelector('[data-tote-key="A"]') as HTMLElement).click();
+		t.destroy();
+	},
+);
 
 QUnit.test("selected segment has --selected class and aria-selected=true", (assert: Assert) => {
-    const t = new Tote({
-        selectedKey: "A",
-        segments: [
-            new ToteSegment({ key: "A", logPos: 11 }),
-            new ToteSegment({ key: "B", logPos: 12 }),
-        ],
-    });
-    const dom = placeAndRender(t);
-    const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
-    const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
-    assert.ok(a.classList.contains("ui5MiscUtilToteSegment--selected"));
-    assert.strictEqual(a.getAttribute("aria-selected"), "true");
-    assert.notOk(b.classList.contains("ui5MiscUtilToteSegment--selected"));
-    t.destroy();
+	const t = new Tote({
+		selectedKey: "A",
+		segments: [
+			new ToteSegment({ key: "A", logPos: 11 }),
+			new ToteSegment({ key: "B", logPos: 12 }),
+		],
+	});
+	const dom = placeAndRender(t);
+	const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
+	assert.ok(a.classList.contains("ui5MiscUtilToteSegment--selected"));
+	assert.strictEqual(a.getAttribute("aria-selected"), "true");
+	assert.notOk(b.classList.contains("ui5MiscUtilToteSegment--selected"));
+	t.destroy();
 });
 
 QUnit.test("selectedKey pointing to unknown segment is silent", (assert: Assert) => {
-    const t = new Tote({
-        selectedKey: "does-not-exist",
-        segments: [new ToteSegment({ key: "A", logPos: 11 })],
-    });
-    const dom = placeAndRender(t);
-    const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
-    assert.notOk(a.classList.contains("ui5MiscUtilToteSegment--selected"));
-    assert.strictEqual(t.getSelectedKey(), "does-not-exist", "stored value retained");
-    t.destroy();
+	const t = new Tote({
+		selectedKey: "does-not-exist",
+		segments: [new ToteSegment({ key: "A", logPos: 11 })],
+	});
+	const dom = placeAndRender(t);
+	const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	assert.notOk(a.classList.contains("ui5MiscUtilToteSegment--selected"));
+	assert.strictEqual(t.getSelectedKey(), "does-not-exist", "stored value retained");
+	t.destroy();
 });
 ```
 
@@ -1721,6 +1705,7 @@ git commit -m "feat(tote): segmentPress event with selectedKey two-way selection
 ### Task 7: Keyboard: Tab, Home, End in visual reading order
 
 **Files:**
+
 - Modify: `packages/lib/src/gridvis/tote/Tote.ts`
 - Modify: `packages/lib/test/qunit/gridvis/tote/Tote.qunit.ts`
 
@@ -1824,70 +1809,70 @@ Append to `Tote.qunit.ts`:
 QUnit.module("Tote - keyboard Tab / Home / End");
 
 function keydown(el: HTMLElement, code: string): void {
-    el.dispatchEvent(
-        new KeyboardEvent("keydown", { key: code, code, bubbles: true, cancelable: true }),
-    );
+	el.dispatchEvent(
+		new KeyboardEvent("keydown", { key: code, code, bubbles: true, cancelable: true }),
+	);
 }
 
 QUnit.test("first segment has tabindex=0, others tabindex=-1", (assert: Assert) => {
-    const t = new Tote({
-        segments: [
-            new ToteSegment({ key: "A", logPos: 11 }),
-            new ToteSegment({ key: "B", logPos: 12 }),
-        ],
-    });
-    const dom = placeAndRender(t);
-    const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
-    const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
-    assert.strictEqual(a.getAttribute("tabindex"), "0");
-    assert.strictEqual(b.getAttribute("tabindex"), "-1");
-    t.destroy();
+	const t = new Tote({
+		segments: [
+			new ToteSegment({ key: "A", logPos: 11 }),
+			new ToteSegment({ key: "B", logPos: 12 }),
+		],
+	});
+	const dom = placeAndRender(t);
+	const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
+	assert.strictEqual(a.getAttribute("tabindex"), "0");
+	assert.strictEqual(b.getAttribute("tabindex"), "-1");
+	t.destroy();
 });
 
 QUnit.test("visual reading order respects startCorner TopRight", (assert: Assert) => {
-    const t = new Tote({
-        startCorner: "TopRight",
-        segments: [
-            new ToteSegment({ key: "A", logPos: 11 }), // visually top-right
-            new ToteSegment({ key: "B", logPos: 12 }), // visually top-left
-        ],
-    });
-    const dom = placeAndRender(t);
-    const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
-    assert.strictEqual(b.getAttribute("tabindex"), "0", "visual top-left gets focus");
-    t.destroy();
+	const t = new Tote({
+		startCorner: "TopRight",
+		segments: [
+			new ToteSegment({ key: "A", logPos: 11 }), // visually top-right
+			new ToteSegment({ key: "B", logPos: 12 }), // visually top-left
+		],
+	});
+	const dom = placeAndRender(t);
+	const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
+	assert.strictEqual(b.getAttribute("tabindex"), "0", "visual top-left gets focus");
+	t.destroy();
 });
 
 QUnit.test("Home focuses first in reading order", (assert: Assert) => {
-    const t = new Tote({
-        segments: [
-            new ToteSegment({ key: "A", logPos: 11 }),
-            new ToteSegment({ key: "B", logPos: 12 }),
-        ],
-    });
-    const dom = placeAndRender(t);
-    const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
-    b.focus();
-    keydown(b, "Home");
-    const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
-    assert.strictEqual(document.activeElement, a);
-    t.destroy();
+	const t = new Tote({
+		segments: [
+			new ToteSegment({ key: "A", logPos: 11 }),
+			new ToteSegment({ key: "B", logPos: 12 }),
+		],
+	});
+	const dom = placeAndRender(t);
+	const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
+	b.focus();
+	keydown(b, "Home");
+	const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	assert.strictEqual(document.activeElement, a);
+	t.destroy();
 });
 
 QUnit.test("End focuses last in reading order", (assert: Assert) => {
-    const t = new Tote({
-        segments: [
-            new ToteSegment({ key: "A", logPos: 11 }),
-            new ToteSegment({ key: "B", logPos: 12 }),
-        ],
-    });
-    const dom = placeAndRender(t);
-    const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
-    a.focus();
-    keydown(a, "End");
-    const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
-    assert.strictEqual(document.activeElement, b);
-    t.destroy();
+	const t = new Tote({
+		segments: [
+			new ToteSegment({ key: "A", logPos: 11 }),
+			new ToteSegment({ key: "B", logPos: 12 }),
+		],
+	});
+	const dom = placeAndRender(t);
+	const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	a.focus();
+	keydown(a, "End");
+	const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
+	assert.strictEqual(document.activeElement, b);
+	t.destroy();
 });
 ```
 
@@ -1909,6 +1894,7 @@ git commit -m "feat(tote): Tab/Home/End keyboard focus in visual reading order"
 ### Task 8: Keyboard: arrow-key spatial navigation
 
 **Files:**
+
 - Modify: `packages/lib/src/gridvis/tote/Tote.ts`
 - Modify: `packages/lib/test/qunit/gridvis/tote/Tote.qunit.ts`
 
@@ -2067,50 +2053,54 @@ Append to `Tote.qunit.ts`:
 QUnit.module("Tote - keyboard arrows");
 
 QUnit.test("ArrowRight moves focus to next segment in same row", (assert: Assert) => {
-    const t = new Tote({
-        segments: [
-            new ToteSegment({ key: "A", logPos: 11 }),
-            new ToteSegment({ key: "B", logPos: 12 }),
-        ],
-    });
-    const dom = placeAndRender(t);
-    const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
-    a.focus();
-    keydown(a, "ArrowRight");
-    const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
-    assert.strictEqual(document.activeElement, b);
-    t.destroy();
+	const t = new Tote({
+		segments: [
+			new ToteSegment({ key: "A", logPos: 11 }),
+			new ToteSegment({ key: "B", logPos: 12 }),
+		],
+	});
+	const dom = placeAndRender(t);
+	const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	a.focus();
+	keydown(a, "ArrowRight");
+	const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
+	assert.strictEqual(document.activeElement, b);
+	t.destroy();
 });
 
-QUnit.test("ArrowDown from spanning top row lands on column-aligned bottom segment", (assert: Assert) => {
-    const t = new Tote({
-        columns: 2, rows: 2,
-        segments: [
-            new ToteSegment({ key: "top", logPos: 11, columnSpan: 2 }),
-            new ToteSegment({ key: "bl", logPos: 21 }),
-            new ToteSegment({ key: "br", logPos: 22 }),
-        ],
-    });
-    const dom = placeAndRender(t);
-    const top = dom.querySelector('[data-tote-key="top"]') as HTMLElement;
-    top.focus();
-    keydown(top, "ArrowDown");
-    // Tie-broken by smaller col first.
-    const bl = dom.querySelector('[data-tote-key="bl"]') as HTMLElement;
-    assert.strictEqual(document.activeElement, bl);
-    t.destroy();
-});
+QUnit.test(
+	"ArrowDown from spanning top row lands on column-aligned bottom segment",
+	(assert: Assert) => {
+		const t = new Tote({
+			columns: 2,
+			rows: 2,
+			segments: [
+				new ToteSegment({ key: "top", logPos: 11, columnSpan: 2 }),
+				new ToteSegment({ key: "bl", logPos: 21 }),
+				new ToteSegment({ key: "br", logPos: 22 }),
+			],
+		});
+		const dom = placeAndRender(t);
+		const top = dom.querySelector('[data-tote-key="top"]') as HTMLElement;
+		top.focus();
+		keydown(top, "ArrowDown");
+		// Tie-broken by smaller col first.
+		const bl = dom.querySelector('[data-tote-key="bl"]') as HTMLElement;
+		assert.strictEqual(document.activeElement, bl);
+		t.destroy();
+	},
+);
 
 QUnit.test("ArrowRight at end of row does not move focus", (assert: Assert) => {
-    const t = new Tote({
-        segments: [new ToteSegment({ key: "A", logPos: 12 })],
-    });
-    const dom = placeAndRender(t);
-    const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
-    a.focus();
-    keydown(a, "ArrowRight");
-    assert.strictEqual(document.activeElement, a);
-    t.destroy();
+	const t = new Tote({
+		segments: [new ToteSegment({ key: "A", logPos: 12 })],
+	});
+	const dom = placeAndRender(t);
+	const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	a.focus();
+	keydown(a, "ArrowRight");
+	assert.strictEqual(document.activeElement, a);
+	t.destroy();
 });
 ```
 
@@ -2132,6 +2122,7 @@ git commit -m "feat(tote): arrow-key spatial navigation respecting spans and sta
 ### Task 9: CSS / theming
 
 **Files:**
+
 - Create: `packages/lib/src/gridvis/tote/themes/base/Tote.less`
 - Create: `packages/lib/src/gridvis/tote/themes/base/library.source.less`
 - Create: `packages/lib/src/gridvis/tote/themes/sap_horizon/library.source.less`
@@ -2165,91 +2156,91 @@ Mirror the binvis sap_horizon equivalent verbatim with `Tote` in place of `BinVi
 // rather than LESS variables (@sapX).
 
 .ui5MiscUtilTote {
-    border: 2px solid var(--sapTile_BorderColor);
-    background: var(--sapTile_Background);
-    box-sizing: border-box;
-    padding: var(--ui5MiscUtilTote-padding, 0.5rem);
-    display: flex;
-    flex-direction: column;
-    gap: var(--ui5MiscUtilTote-gap, 0.25rem);
+	border: 2px solid var(--sapTile_BorderColor);
+	background: var(--sapTile_Background);
+	box-sizing: border-box;
+	padding: var(--ui5MiscUtilTote-padding, 0.5rem);
+	display: flex;
+	flex-direction: column;
+	gap: var(--ui5MiscUtilTote-gap, 0.25rem);
 }
 
 .ui5MiscUtilTote__header {
-    padding: var(--ui5MiscUtilTote-headerPadding, 0.25rem);
-    display: flex;
-    flex-direction: column;
-    gap: 0.125rem;
+	padding: var(--ui5MiscUtilTote-headerPadding, 0.25rem);
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
 }
 
 .ui5MiscUtilTote__title {
-    font-weight: bold;
-    font-size: 1rem;
-    color: var(--sapTitleColor);
+	font-weight: bold;
+	font-size: 1rem;
+	color: var(--sapTitleColor);
 }
 
 .ui5MiscUtilTote__subtitle {
-    font-size: 0.875rem;
-    color: var(--sapContent_LabelColor);
+	font-size: 0.875rem;
+	color: var(--sapContent_LabelColor);
 }
 
 .ui5MiscUtilTote__grid {
-    gap: var(--ui5MiscUtilTote-gap, 0.25rem);
-    flex: 1 1 auto;
+	gap: var(--ui5MiscUtilTote-gap, 0.25rem);
+	flex: 1 1 auto;
 }
 
 .ui5MiscUtilToteSegment {
-    border: 1px solid var(--sapTile_BorderColor);
-    padding: var(--ui5MiscUtilToteSegment-padding, 0.25rem);
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    cursor: pointer;
-    outline-offset: -2px;
+	border: 1px solid var(--sapTile_BorderColor);
+	padding: var(--ui5MiscUtilToteSegment-padding, 0.25rem);
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	cursor: pointer;
+	outline-offset: -2px;
 }
 
 .ui5MiscUtilToteSegment:focus-visible {
-    outline: 2px solid var(--sapContent_FocusColor);
+	outline: 2px solid var(--sapContent_FocusColor);
 }
 
 .ui5MiscUtilToteSegment--empty {
-    cursor: default;
-    opacity: 0.5;
+	cursor: default;
+	opacity: 0.5;
 }
 
 .ui5MiscUtilToteSegment--selected {
-    outline: 2px solid var(--sapSelectedColor);
-    outline-offset: -2px;
+	outline: 2px solid var(--sapSelectedColor);
+	outline-offset: -2px;
 }
 
 .ui5MiscUtilToteSegment--success {
-    border-color: var(--sapSuccessBorderColor);
-    background: var(--sapSuccessBackground);
+	border-color: var(--sapSuccessBorderColor);
+	background: var(--sapSuccessBackground);
 }
 
 .ui5MiscUtilToteSegment--error {
-    border-color: var(--sapErrorBorderColor);
-    background: var(--sapErrorBackground);
+	border-color: var(--sapErrorBorderColor);
+	background: var(--sapErrorBackground);
 }
 
 .ui5MiscUtilToteSegment--warning {
-    border-color: var(--sapWarningBorderColor);
-    background: var(--sapWarningBackground);
+	border-color: var(--sapWarningBorderColor);
+	background: var(--sapWarningBackground);
 }
 
 .ui5MiscUtilToteSegment--information {
-    border-color: var(--sapInformationBorderColor);
-    background: var(--sapInformationBackground);
+	border-color: var(--sapInformationBorderColor);
+	background: var(--sapInformationBackground);
 }
 
 .ui5MiscUtilToteSegment__title {
-    font-weight: 500;
-    font-size: 0.875rem;
+	font-weight: 500;
+	font-size: 0.875rem;
 }
 
 .ui5MiscUtilToteSegment__subtitle {
-    font-size: 0.75rem;
-    color: var(--sapContent_LabelColor);
+	font-size: 0.75rem;
+	color: var(--sapContent_LabelColor);
 }
 ```
 
@@ -2273,6 +2264,7 @@ git commit -m "feat(tote): base LESS with ValueState defaults and selection indi
 ### Task 10: Demo app: rename + generic variant
 
 **Files:**
+
 - Create: `packages/demo-app/webapp/view/GridvisTote.view.xml`
 - Create: `packages/demo-app/webapp/controller/GridvisTote.controller.ts`
 - Modify: `packages/demo-app/webapp/manifest.json`
@@ -2282,6 +2274,7 @@ git commit -m "feat(tote): base LESS with ValueState defaults and selection indi
 - [ ] **Step 1: Read the current demo for reference**
 
 Read `packages/demo-app/webapp/view/GridvisBinVis.view.xml` and `packages/demo-app/webapp/controller/GridvisBinVis.controller.ts` to capture:
+
 - Router target name and route path for the current BinVis demo.
 - i18n keys referenced.
 - Master-navigation entry (check `packages/demo-app/webapp/view/App.view.xml` or wherever the master list lives).
@@ -2370,64 +2363,64 @@ import type Event from "sap/ui/base/Event";
  * variant added in Task 11.
  */
 export default class GridvisToteController extends Controller {
-    override onInit(): void {
-        const playground = new JSONModel({
-            huident: "HU-001",
-            title: "",
-            columns: 2,
-            rows: 2,
-            startCorner: "TopLeft",
-            selectedKey: "",
-        });
-        this.getView()?.setModel(playground, "playground");
+	override onInit(): void {
+		const playground = new JSONModel({
+			huident: "HU-001",
+			title: "",
+			columns: 2,
+			rows: 2,
+			startCorner: "TopLeft",
+			selectedKey: "",
+		});
+		this.getView()?.setModel(playground, "playground");
 
-        const toteModel = new JSONModel({
-            segments: [
-                { key: "A", logPos: 11, columnSpan: 1, rowSpan: 1, title: "A", state: "success" },
-                { key: "B", logPos: 12, columnSpan: 1, rowSpan: 1, title: "B", state: "" },
-                { key: "C", logPos: 21, columnSpan: 1, rowSpan: 1, title: "C", state: "warning" },
-                { key: "D", logPos: 22, columnSpan: 1, rowSpan: 1, title: "D", state: "" },
-            ],
-        });
-        this.getView()?.setModel(toteModel, "tote");
-    }
+		const toteModel = new JSONModel({
+			segments: [
+				{ key: "A", logPos: 11, columnSpan: 1, rowSpan: 1, title: "A", state: "success" },
+				{ key: "B", logPos: 12, columnSpan: 1, rowSpan: 1, title: "B", state: "" },
+				{ key: "C", logPos: 21, columnSpan: 1, rowSpan: 1, title: "C", state: "warning" },
+				{ key: "D", logPos: 22, columnSpan: 1, rowSpan: 1, title: "D", state: "" },
+			],
+		});
+		this.getView()?.setModel(toteModel, "tote");
+	}
 
-    onNavBack(): void {
-        // Replicate whatever pattern the existing BinVis controller uses
-        // (typically history.back() or a router nav-back helper).
-        window.history.back();
-    }
+	onNavBack(): void {
+		// Replicate whatever pattern the existing BinVis controller uses
+		// (typically history.back() or a router nav-back helper).
+		window.history.back();
+	}
 
-    onGenerateGrid(): void {
-        const playground = this.getView()?.getModel("playground") as JSONModel;
-        const { columns, rows } = playground.getData() as { columns: number; rows: number };
-        const segments: Array<Record<string, unknown>> = [];
-        for (let r = 1; r <= rows; r++) {
-            for (let c = 1; c <= columns; c++) {
-                segments.push({
-                    key: `${r}-${c}`,
-                    logPos: r * 10 + c,
-                    columnSpan: 1,
-                    rowSpan: 1,
-                    title: `${r}-${c}`,
-                    state: "",
-                });
-            }
-        }
-        const toteModel = this.getView()?.getModel("tote") as JSONModel;
-        toteModel.setProperty("/segments", segments);
-    }
+	onGenerateGrid(): void {
+		const playground = this.getView()?.getModel("playground") as JSONModel;
+		const { columns, rows } = playground.getData() as { columns: number; rows: number };
+		const segments: Array<Record<string, unknown>> = [];
+		for (let r = 1; r <= rows; r++) {
+			for (let c = 1; c <= columns; c++) {
+				segments.push({
+					key: `${r}-${c}`,
+					logPos: r * 10 + c,
+					columnSpan: 1,
+					rowSpan: 1,
+					title: `${r}-${c}`,
+					state: "",
+				});
+			}
+		}
+		const toteModel = this.getView()?.getModel("tote") as JSONModel;
+		toteModel.setProperty("/segments", segments);
+	}
 
-    onSegmentPress(event: Event): void {
-        const segment = event.getParameter("segment") as unknown;
-        const key = event.getParameter("key") as string;
-        const selectionChanged = event.getParameter("selectionChanged") as boolean;
-        // Route to the existing event-log fragment if the controller already
-        // integrates with it in GridvisBinVis.controller.ts; copy that
-        // logging helper verbatim.
-        // eslint-disable-next-line no-console
-        console.log("Tote segmentPress", { key, selectionChanged, segment });
-    }
+	onSegmentPress(event: Event): void {
+		const segment = event.getParameter("segment") as unknown;
+		const key = event.getParameter("key") as string;
+		const selectionChanged = event.getParameter("selectionChanged") as boolean;
+		// Route to the existing event-log fragment if the controller already
+		// integrates with it in GridvisBinVis.controller.ts; copy that
+		// logging helper verbatim.
+		// eslint-disable-next-line no-console
+		console.log("Tote segmentPress", { key, selectionChanged, segment });
+	}
 }
 ```
 
@@ -2467,6 +2460,7 @@ Inspect `packages/demo-app/webapp/view/App.view.xml` or the equivalent. Rename t
 
 Run: `npm start` (from repo root, serves the demo app).
 Navigate to the Tote route. Verify:
+
 - The generic variant renders a 2x2 grid with 4 labelled segments (A, B, C, D).
 - Changing columns / rows and clicking "Generate Grid" regenerates the grid.
 - Selecting segments highlights them; console logs show the press payload.
@@ -2488,6 +2482,7 @@ git commit -m "feat(demo): add Tote demo page with generic variant"
 ### Task 11: Demo app: EWM-flavoured variant + content fragment
 
 **Files:**
+
 - Modify: `packages/demo-app/webapp/view/GridvisTote.view.xml` (add second section)
 - Modify: `packages/demo-app/webapp/controller/GridvisTote.controller.ts` (add EWM model + simulate-pick handler)
 - Create: `packages/demo-app/webapp/fragment/ToteSegmentMaterialContent.fragment.xml`
@@ -2614,6 +2609,7 @@ Also call `this._setupEwmModel()` at the end of `onInit()`.
 
 Run: `npm start`
 Open the Tote route. Verify:
+
 - The EWM section renders 3 segments: HU-A1 (top row, spanned), HU-B1 (bottom-left), HU-B2 (bottom-right).
 - Each segment shows matnr, description, batch, qty, and SLED via the fragment.
 - Clicking "Simulate EWM pick target" cycles the highlight across the 3 segments.
@@ -2638,6 +2634,7 @@ git commit -m "feat(demo): add EWM-flavoured Tote variant with material content 
 ### Task 12: Remove BinVis (library + tests + demo)
 
 **Files:**
+
 - Delete: `packages/lib/src/gridvis/binvis/` (entire directory)
 - Delete: `packages/lib/test/qunit/gridvis/binvis/` (entire directory)
 - Delete: `packages/demo-app/webapp/view/GridvisBinVis.view.xml`
@@ -2646,7 +2643,7 @@ git commit -m "feat(demo): add EWM-flavoured Tote variant with material content 
 - Modify: `packages/lib/test/qunit/testsuite.qunit.ts` (remove binvis entries)
 - Modify: `packages/lib/test/wdio-qunit.conf.ts` (remove binvis entries)
 - Modify: `packages/demo-app/webapp/manifest.json` (remove binvis route/target, drop obsolete i18n keys)
-- Modify: `packages/demo-app/webapp/i18n/i18n*.properties` (remove binvis.* keys)
+- Modify: `packages/demo-app/webapp/i18n/i18n*.properties` (remove binvis.\* keys)
 - Modify: `packages/demo-app/webapp/view/App.view.xml` (remove BinVis nav entry)
 
 - [ ] **Step 1: Delete the source directory**
@@ -2708,6 +2705,7 @@ git commit -m "refactor(gridvis): remove BinVis in favour of Tote"
 ### Task 13: README: rewrite `gridvis/binvis` section as `gridvis/tote`
 
 **Files:**
+
 - Modify: `packages/lib/README.md`
 
 - [ ] **Step 1: Read the current gridvis/binvis section (lines 981-1031) and `gridvis/dynamicgrid` section (lines 431-565) for structural guidance**
@@ -2755,6 +2753,7 @@ git commit -m "docs(tote): rewrite BinVis section as Tote section with domain co
 ### Task 14: README: "Choosing a gridvis control" + cross-references
 
 **Files:**
+
 - Modify: `packages/lib/README.md`
 
 - [ ] **Step 1: Replace `## Choosing between Tablar and BasicTablar` with `## Choosing a gridvis control`**
@@ -2766,15 +2765,15 @@ Delete the existing `## Choosing between Tablar and BasicTablar` section (around
 - **Decision table.**
 
 ```markdown
-| Concern                   | Tablar                        | BasicTablar                  | Tote                                    | DynamicGrid                          |
-| ------------------------- | ----------------------------- | ---------------------------- | --------------------------------------- | ------------------------------------ |
-| Question it answers       | Arrange items in a grid       | Same as Tablar, baseline     | Visualize a container and its compartments | Render backend-emitted grid shape    |
-| Primary interaction       | Drag-and-drop + click         | Drag-and-drop + click        | Click + programmatic highlight           | Click + placeholder click            |
-| Data-model anchor         | `column` / `row` / spans      | `column` / `row` / spans     | `logPos` + spans                        | `gridX` / `gridY` / spans + presence |
-| Rotation                  | 0 / 90 / 180 / 270            | None                         | None (binary flip via `startCorner`)    | None                                 |
-| Rearranged by user        | Yes                           | Yes                          | No                                      | No                                   |
-| Container-level identity  | No                            | No                           | Yes (`huident`, `title`, `subtitle`)     | Via `ariaLabel`                      |
-| Typical use case          | Shelf / freezer layout view   | Baseline shelf / freezer     | Pick-to-tote, put-to-tote               | Backend-topological grids            |
+| Concern                  | Tablar                      | BasicTablar              | Tote                                       | DynamicGrid                          |
+| ------------------------ | --------------------------- | ------------------------ | ------------------------------------------ | ------------------------------------ |
+| Question it answers      | Arrange items in a grid     | Same as Tablar, baseline | Visualize a container and its compartments | Render backend-emitted grid shape    |
+| Primary interaction      | Drag-and-drop + click       | Drag-and-drop + click    | Click + programmatic highlight             | Click + placeholder click            |
+| Data-model anchor        | `column` / `row` / spans    | `column` / `row` / spans | `logPos` + spans                           | `gridX` / `gridY` / spans + presence |
+| Rotation                 | 0 / 90 / 180 / 270          | None                     | None (binary flip via `startCorner`)       | None                                 |
+| Rearranged by user       | Yes                         | Yes                      | No                                         | No                                   |
+| Container-level identity | No                          | No                       | Yes (`huident`, `title`, `subtitle`)       | Via `ariaLabel`                      |
+| Typical use case         | Shelf / freezer layout view | Baseline shelf / freezer | Pick-to-tote, put-to-tote                  | Backend-topological grids            |
 ```
 
 - **Cross-links.** Final paragraph: "For an introduction to handling units, logical positions, and the warehouse flows in which these controls appear, see `gridvis/tote § Domain context`."
@@ -2820,6 +2819,7 @@ git commit -m "docs(gridvis): unified control chooser and cross-section referenc
 ### Task 15: Finalize: full verification + close superseded issue
 
 **Files:**
+
 - None modified. This task is verification and issue hygiene.
 
 - [ ] **Step 1: Regenerate all `.gen.d.ts` files**
@@ -2836,6 +2836,7 @@ Expected: fmt check, oxlint, ui5lint, and typecheck all pass with no warnings.
 
 Run: `npm test`
 Expected: all QUnit + WDIO tests pass, including:
+
 - `gridvis/tote/ToteGridHelper` (pure-function helpers)
 - `gridvis/tote/ToteSegment` (element)
 - `gridvis/tote/Tote` (control + rendering + selection + keyboard + ARIA)
@@ -2845,6 +2846,7 @@ Expected: all QUnit + WDIO tests pass, including:
 
 Run: `npm start`
 Navigate to the Tote page. Verify:
+
 - Generic variant: 2x2 grid, 4 labelled segments. Click changes selection. Keyboard Tab/Home/End/arrows all work. No console errors.
 - EWM variant: spanned top row, 2 bottom cells. Material content renders via the fragment. "Simulate EWM pick target" cycles the highlight across HU-A1 → HU-B1 → HU-B2 → HU-A1. No console errors.
 - Master nav no longer lists BinVis.
@@ -2897,16 +2899,16 @@ Performed a fresh-eyes pass against the spec after completing the plan:
 - Summary (four bullets) → Task 1-15.
 - Motivation / Prior art → no tasks needed (context).
 - Scope decisions → all covered:
-  - Single control → Tasks 1-8.
-  - columns/rows cap → Task 3 Step 1 + Step 4 tests.
-  - LogPos explicit, no fillOrder → Tasks 2 + 5 (renderer uses parseLogPos, no fillOrder code path).
-  - Asymmetric spans → Task 2 (properties) + Task 5 (renderer + tests).
-  - hutyp-agnostic → Tasks 10-11 (demo showcases consumer-side resolution).
-  - Outer shell → Task 4.
-  - No `state` at Tote level → Task 3 (property table excludes state).
-  - StartCorner 4 values → Task 1.
-  - No rotation → no task (implicit by absence).
-  - Single-select → Task 6.
+    - Single control → Tasks 1-8.
+    - columns/rows cap → Task 3 Step 1 + Step 4 tests.
+    - LogPos explicit, no fillOrder → Tasks 2 + 5 (renderer uses parseLogPos, no fillOrder code path).
+    - Asymmetric spans → Task 2 (properties) + Task 5 (renderer + tests).
+    - hutyp-agnostic → Tasks 10-11 (demo showcases consumer-side resolution).
+    - Outer shell → Task 4.
+    - No `state` at Tote level → Task 3 (property table excludes state).
+    - StartCorner 4 values → Task 1.
+    - No rotation → no task (implicit by absence).
+    - Single-select → Task 6.
 - Public API → Tasks 2 (ToteSegment), 3 (Tote), 1 (StartCorner), 6 (events).
 - Rendering → Tasks 4 (shell) + 5 (placement, empty cells, validation). Invalidation note covered by UI5 metadata defaults; no extra task.
 - Selection and events → Task 6.
