@@ -21,6 +21,7 @@ const tests = [
 	"gridvis/tablar/TablarGridHelper",
 	"gridvis/tablar/TablarItem",
 	"gridvis/tote/ToteGridHelper",
+	"gridvis/tote/ToteSegment",
 	"messageBoxSequencer/MessageBoxSequencer",
 	"messaging/MessageHandler",
 	"odata/ODataV2ModelPromisifier",

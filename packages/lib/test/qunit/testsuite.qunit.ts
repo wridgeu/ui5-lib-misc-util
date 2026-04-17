@@ -77,6 +77,9 @@ export default {
 		"gridvis/tote/ToteGridHelper": {
 			title: "QUnit Tests for ui5.misc.util.gridvis.tote.ToteGridHelper",
 		},
+		"gridvis/tote/ToteSegment": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.tote.ToteSegment",
+		},
 		"messageBoxSequencer/MessageBoxSequencer": {
 			title: "QUnit Tests for ui5.misc.util.messageBoxSequencer.MessageBoxSequencer",
 		},
