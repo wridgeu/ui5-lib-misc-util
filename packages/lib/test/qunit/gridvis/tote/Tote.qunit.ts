@@ -1,8 +1,14 @@
-import Tote from "ui5/misc/util/gridvis/tote/Tote";
+// @ts-expect-error -- sap/ui/qunit/utils/nextUIUpdate has no type declaration in @openui5/types
+import nextUIUpdate from "sap/ui/qunit/utils/nextUIUpdate";
+import Tote, { type $ToteSettings } from "ui5/misc/util/gridvis/tote/Tote";
 import ToteSegment, { type $ToteSegmentSettings } from "ui5/misc/util/gridvis/tote/ToteSegment";
 
 function createSegment(settings?: $ToteSegmentSettings) {
 	return new ToteSegment(settings);
+}
+
+function createTote(settings?: $ToteSettings): Tote {
+	return new Tote(settings);
 }
 
 QUnit.module("Tote");
@@ -78,4 +84,83 @@ QUnit.test("delegate cleaned up on exit", (assert: Assert) => {
 	const t = new Tote();
 	t.destroy();
 	assert.strictEqual(t.getItemNavigation(), undefined);
+});
+
+async function placeAndRender(t: Tote): Promise<HTMLElement> {
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	return t.getDomRef() as HTMLElement;
+}
+
+QUnit.module("Tote - outer shell rendering");
+
+QUnit.test("renders shell with role=region", async (assert: Assert) => {
+	const t = new Tote();
+	const dom = await placeAndRender(t);
+	assert.strictEqual(dom.getAttribute("role"), "region");
+	assert.ok(dom.classList.contains("ui5MiscUtilTote"));
+	t.destroy();
+});
+
+QUnit.test("header omitted when huident / title / subtitle all empty", async (assert: Assert) => {
+	const t = new Tote();
+	const dom = await placeAndRender(t);
+	assert.strictEqual(dom.querySelector(".ui5MiscUtilTote__header"), null);
+	t.destroy();
+});
+
+QUnit.test("header renders when only huident is set", async (assert: Assert) => {
+	const t = createTote({ huident: "HU-001" });
+	const dom = await placeAndRender(t);
+	const header = dom.querySelector(".ui5MiscUtilTote__header");
+	assert.ok(header);
+	assert.strictEqual(header?.querySelector(".ui5MiscUtilTote__title")?.textContent, "HU-001");
+	t.destroy();
+});
+
+QUnit.test("title overrides huident in header", async (assert: Assert) => {
+	const t = createTote({ huident: "HU-001", title: "My Tote" });
+	const dom = await placeAndRender(t);
+	assert.strictEqual(dom.querySelector(".ui5MiscUtilTote__title")?.textContent, "My Tote");
+	t.destroy();
+});
+
+QUnit.test("subtitle renders only when set", async (assert: Assert) => {
+	const t = createTote({ huident: "X", subtitle: "Mixed batch" });
+	const dom = await placeAndRender(t);
+	assert.strictEqual(dom.querySelector(".ui5MiscUtilTote__subtitle")?.textContent, "Mixed batch");
+	t.destroy();
+});
+
+QUnit.test("aria-label resolves to title when set", async (assert: Assert) => {
+	const t = createTote({ huident: "X", title: "Tote Y" });
+	const dom = await placeAndRender(t);
+	assert.strictEqual(dom.getAttribute("aria-label"), "Tote Y");
+	t.destroy();
+});
+
+QUnit.test("aria-label falls back to huident", async (assert: Assert) => {
+	const t = createTote({ huident: "HU-Z" });
+	const dom = await placeAndRender(t);
+	assert.strictEqual(dom.getAttribute("aria-label"), "HU-Z");
+	t.destroy();
+});
+
+QUnit.test("aria-label absent when neither title nor huident is set", async (assert: Assert) => {
+	const t = new Tote();
+	const dom = await placeAndRender(t);
+	assert.notOk(dom.hasAttribute("aria-label"));
+	t.destroy();
+});
+
+QUnit.test("grid has role=grid with correct colcount and rowcount", async (assert: Assert) => {
+	const t = createTote({ columns: 3, rows: 4 });
+	const dom = await placeAndRender(t);
+	const grid = dom.querySelector(".ui5MiscUtilTote__grid") as HTMLElement;
+	assert.strictEqual(grid.getAttribute("role"), "grid");
+	assert.strictEqual(grid.getAttribute("aria-colcount"), "3");
+	assert.strictEqual(grid.getAttribute("aria-rowcount"), "4");
+	assert.ok(grid.style.gridTemplateColumns.includes("repeat(3"));
+	assert.ok(grid.style.gridTemplateRows.includes("repeat(4"));
+	t.destroy();
 });
