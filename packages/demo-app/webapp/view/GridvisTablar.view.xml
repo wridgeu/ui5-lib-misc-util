@@ -137,9 +137,10 @@
 								<CheckBox text="Auto" selected="{playground>/dragDropAutoUpdate}" />
 								<Button id="autoInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onAutoInfoPress" class="sapUiNoMarginBegin" />
 							</HBox>
-							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
-								<CheckBox text="Dest." selected="{playground>/showSwapDestination}" />
-							</VBox>
+							<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+								<CheckBox text="Swap indicator" selected="{playground>/showSwapDestination}" />
+								<Button id="destInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onDestInfoPress" class="sapUiNoMarginBegin" />
+							</HBox>
 							<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 								<CheckBox text="No-drop" selected="{playground>/noDropZonesEnabled}" select=".onNoDropZonesChange" />
 								<Button id="noDropInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onNoDropInfoPress" class="sapUiNoMarginBegin" />
@@ -165,7 +166,10 @@
 						text="{playground>/selectedItemKey}"
 						state="Information"
 						class="sapUiTinyMarginEnd" />
-					<Text text="at ({playground>/selectedItemColumn}, {playground>/selectedItemRow})" />
+					<HBox alignItems="Center" class="sapUiTinyMarginEnd">
+						<Text text="at ({playground>/selectedItemColumn}, {playground>/selectedItemRow})" class="sapUiTinyMarginEnd" />
+						<Button id="coordInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onCoordInfoPress" class="sapUiNoMarginBegin" />
+					</HBox>
 					<ToolbarSpacer />
 					<HBox alignItems="Center" class="sapUiTinyMarginEnd">
 						<Label text="Col span" labelFor="selectedColSpanInput" class="sapUiTinyMarginEnd" />
@@ -189,6 +193,13 @@
 							width="7rem"
 							change=".onSelectedItemSpanChange" />
 					</HBox>
+					<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+						<CheckBox
+							text="Locked"
+							selected="{playground>/selectedItemLocked}"
+							select=".onSelectedItemLockedChange"
+							tooltip="Toggle the locked flag on the selected item" />
+					</VBox>
 					<Button
 						icon="sap-icon://decline"
 						type="Transparent"
@@ -222,7 +233,8 @@
 							column="{tablar>column}" row="{tablar>row}"
 							columnSpan="{tablar>columnSpan}" rowSpan="{tablar>rowSpan}"
 							title="{tablar>title}" subtitle="{tablar>subtitle}"
-							state="{tablar>state}" />
+							state="{tablar>state}"
+							locked="{tablar>locked}" />
 					</tablar:Tablar>
 
 					<tablar:Tablar id="demoTablarCustom"
@@ -294,6 +306,18 @@
 			</VBox>
 		</content>
 		<dependents>
+			<Popover id="coordInfoPopover" title="Grid coordinates" placement="Bottom">
+				<VBox class="sapUiSmallMargin" width="22rem">
+					<Text text="The (column, row) pair is the 1-based logical grid position of the selected item. Column 1 is the leftmost cell, row 1 is the topmost." />
+					<Text class="sapUiTinyMarginTop" text="The display updates on press and on successful drop. Rotation does not change logical coordinates; a rotated Tablar renders items in different physical positions but their logical column/row values stay the same." />
+				</VBox>
+			</Popover>
+			<Popover id="destInfoPopover" title="Swap indicator preview" placement="Bottom">
+				<VBox class="sapUiSmallMargin" width="24rem">
+					<Text text="Toggles the Tablar's showSwapDestination property. When enabled, swap-mode drops render a secondary, labeled indicator at each displaced item's projected landing cell so the user can see where items will end up before releasing." />
+					<Text class="sapUiTinyMarginTop" text="Most useful with swapMode=Multi, where several items may cascade to free the target. With swapMode=Single, only one displaced item lands in the source cell and the signal is usually obvious from the primary indicator alone." />
+				</VBox>
+			</Popover>
 			<Popover id="noDropInfoPopover" title="No-Drop Zones" placement="Bottom">
 				<VBox class="sapUiSmallMargin" width="22rem">
 					<Text text="Consumer-side feature implemented via the Tablar's dropFilter property. Set a predicate function that receives (column, row, draggedItem) and returns false for restricted positions. The library calls this function during indicator movement and before drops. Blocked positions show a red indicator. The dropRequested event still fires for additional handling." />

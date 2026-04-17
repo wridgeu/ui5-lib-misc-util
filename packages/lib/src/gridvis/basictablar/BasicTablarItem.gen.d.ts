@@ -17,6 +17,18 @@ declare module "./BasicTablarItem" {
         title?: string | PropertyBindingInfo;
         subtitle?: string | PropertyBindingInfo;
         state?: string | PropertyBindingInfo;
+
+        /**
+         * `locked: boolean` - when `true`, the item is exempt from drag-and-drop:
+        it cannot be picked up (mouse or keyboard) and cannot be chosen as a
+        swap-mode drop target. The `press` event still fires. The rendered DOM
+        carries `ui5MiscUtilBasicTablarCell--locked`; the library ships no
+        default style for this class, allowing consumers to theme it via their
+        own stylesheet (e.g. `cursor: not-allowed`, a padlock pseudo-element).
+        
+        Default `false`. Bindable.
+         */
+        locked?: boolean | PropertyBindingInfo | `{${string}}`;
         content?: Control[] | Control | AggregationBindingInfo | `{${string}}`;
     }
 
@@ -53,6 +65,32 @@ declare module "./BasicTablarItem" {
         // property: state
         getState(): string;
         setState(state: string): this;
+
+        // property: locked
+
+        /**
+         * `locked: boolean` - when `true`, the item is exempt from drag-and-drop:
+        it cannot be picked up (mouse or keyboard) and cannot be chosen as a
+        swap-mode drop target. The `press` event still fires. The rendered DOM
+        carries `ui5MiscUtilBasicTablarCell--locked`; the library ships no
+        default style for this class, allowing consumers to theme it via their
+        own stylesheet (e.g. `cursor: not-allowed`, a padlock pseudo-element).
+        
+        Default `false`. Bindable.
+         */
+        getLocked(): boolean;
+
+        /**
+         * `locked: boolean` - when `true`, the item is exempt from drag-and-drop:
+        it cannot be picked up (mouse or keyboard) and cannot be chosen as a
+        swap-mode drop target. The `press` event still fires. The rendered DOM
+        carries `ui5MiscUtilBasicTablarCell--locked`; the library ships no
+        default style for this class, allowing consumers to theme it via their
+        own stylesheet (e.g. `cursor: not-allowed`, a padlock pseudo-element).
+        
+        Default `false`. Bindable.
+         */
+        setLocked(locked: boolean): this;
 
         // aggregation: content
         getContent(): Control[];

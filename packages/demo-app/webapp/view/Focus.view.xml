@@ -43,9 +43,14 @@
 				<Panel headerText="Quick Actions" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiSmallMargin">
 						<HBox alignItems="Center">
-							<Button text="Queue Focus to Input 1, then 3" press=".onQueueFocus" class="sapUiSmallMarginEnd" />
-							<Button text="Queue Input 1 (delayed), then Force Input 2" press=".onForceFocus" />
-							<Button id="forceInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onForceInfoPress" class="sapUiNoMarginBegin sapUiSmallMarginEnd" />
+							<HBox alignItems="Center" class="sapUiSmallMarginEnd">
+								<Button text="Queue Focus to Input 1, then 3" press=".onQueueFocus" />
+								<Button id="queueFocusInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onQueueFocusInfoPress" class="sapUiNoMarginBegin" />
+							</HBox>
+							<HBox alignItems="Center" class="sapUiSmallMarginEnd">
+								<Button text="Queue Input 1 (delayed), then Force Input 2" press=".onForceFocus" />
+								<Button id="forceInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onForceInfoPress" class="sapUiNoMarginBegin" />
+							</HBox>
 							<Button text="Clear Focus" press=".onClearFocus" />
 						</HBox>
 					</VBox>
@@ -56,6 +61,12 @@
 			</VBox>
 		</content>
 		<dependents>
+			<Popover id="queueFocusInfoPopover" title="Queue Focus: last wins" placement="Bottom">
+				<VBox class="sapUiSmallMargin" width="24rem">
+					<Text text="FocusHandler.set() collapses multiple focus requests in the same tick into a single commit using last-wins semantics. Calling set('input1') then set('input3') back-to-back: the second call cancels the first timer and starts a new one. Only input3 receives focus when the timer fires; input1 is never focused." />
+					<Text class="sapUiTinyMarginTop" text="Without the Add Delay toggle, the timer fires at the end of the current event-loop tick so the collapse is invisible. With Add Delay, the timer fires after ~1 s, which means input3 gets focus visibly later. In both cases input1 is skipped entirely: the delay changes when the final focus lands, not whether intermediate targets are visited." />
+				</VBox>
+			</Popover>
 			<Popover id="forceInfoPopover" title="Force preempts pending set()" placement="Bottom">
 				<VBox class="sapUiSmallMargin" width="22rem">
 					<Text text="Calls set('input1', true), which queues focus with a 1 second delay, then immediately calls force('input2'). Input 2 receives focus right away, and the queued Input 1 focus never fires." />

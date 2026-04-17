@@ -102,6 +102,18 @@ export default class BasicTablar extends Control {
 					browserEvent: { type: "object" },
 				},
 			},
+			/**
+			 * Fired when a drag operation begins (mouse drag-start or keyboard
+			 * pickup via Space). Call `preventDefault()` to block the drag from
+			 * starting at all. Useful for per-item or per-condition gating
+			 * (e.g. read-only items, locked model state) where letting the user
+			 * begin a drag and then rejecting at drop time would feel late.
+			 *
+			 * Not fired for items whose `locked` property is `true`. Use the `locked`
+			 * property (bindable on `BasicTablarItem`) for per-item lock semantics
+			 * rather than filtering in this handler; `locked` also covers swap-target
+			 * blocking.
+			 */
 			dragStart: {
 				allowPreventDefault: true,
 				parameters: {
@@ -189,7 +201,49 @@ export default class BasicTablar extends Control {
 		return this._focusedItemIndex;
 	}
 
+	/**
+	 * Check whether a rectangle of the given span fits at the given position on
+	 * this grid, and if not, which existing items would collide.
+	 *
+	 * Read-only. The method never mutates the control or its items.
+	 *
+	 * Coordinates are 1-based logical grid coordinates. Typical use is
+	 * consumer-driven validation before committing a position or span change.
+	 *
+	 * @param column - 1-based target column
+	 * @param row - 1-based target row
+	 * @param columnSpan - Number of columns the rectangle spans
+	 * @param rowSpan - Number of rows the rectangle spans
+	 * @param excludeId - Optional id of an item to ignore during the scan
+	 * @returns `{ fits: true, collidingItems: [] }` when the rectangle fits;
+	 *          `{ fits: false, collidingItems: [...] }` when it overlaps existing
+	 *          items; `{ fits: false, collidingItems: [] }` when the rectangle is
+	 *          out of grid bounds.
+	 */
+	checkPlacement(
+		column: number,
+		row: number,
+		columnSpan: number,
+		rowSpan: number,
+		excludeId?: string,
+	): { fits: boolean; collidingItems: BasicTablarItem[] } {
+		const { fits, occupyingItems } = checkCollision(
+			column,
+			row,
+			columnSpan,
+			rowSpan,
+			this.getColumns(),
+			this.getRows(),
+			this.getItems(),
+			excludeId,
+		);
+		return { fits, collidingItems: occupyingItems };
+	}
+
 	onBeforeRendering(): void {
+		if (this._keyboardDragState && this._keyboardDragState.draggedItem.getLocked()) {
+			this._cancelKeyboardDrag();
+		}
 		const enabled = this.getDragDropEnabled();
 		if (enabled && !this._dragInfo) {
 			this._dragInfo = new DragInfo({ sourceAggregation: "items" });
@@ -321,6 +375,11 @@ export default class BasicTablar extends Control {
 
 		const draggedItem = e.getParameter("target") as BasicTablarItem | undefined;
 		if (!draggedItem) return;
+
+		if (draggedItem.getLocked()) {
+			e.preventDefault();
+			return;
+		}
 
 		const browserEvent = e.getParameter("browserEvent");
 
@@ -551,6 +610,9 @@ export default class BasicTablar extends Control {
 
 		if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
 			const occItem = collision.occupyingItems[0];
+			if (occItem.getLocked()) {
+				return { action: "blocked" };
+			}
 			const otherItems = items.filter(
 				(it) => it.getId() !== dragged.getId() && it.getId() !== occItem.getId(),
 			);
@@ -967,6 +1029,7 @@ export default class BasicTablar extends Control {
 		const items = this.getItems();
 		const focused = items[this._focusedItemIndex];
 		if (!focused) return;
+		if (focused.getLocked()) return;
 
 		const allowed = this.fireEvent(
 			"dragStart",

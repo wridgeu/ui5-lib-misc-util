@@ -68,6 +68,19 @@ declare module "./TablarItem" {
          * Item rotation in degrees. Swaps columnSpan/rowSpan at 90/270.
          */
         rotation?: Rotation | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * `locked: boolean` - when `true`, the item is exempt from drag-and-drop:
+        it cannot be picked up (mouse or keyboard), cannot be chosen as a
+        swap-mode drop target, and cannot be displaced by multi-item drop
+        cascades. The `press` event still fires. The rendered DOM carries
+        `ui5MiscUtilTablarCell--locked`; the library ships no default style for
+        this class, allowing consumers to theme it via their own stylesheet
+        (e.g. `cursor: not-allowed`, a padlock pseudo-element).
+        
+        Default `false`. Bindable.
+         */
+        locked?: boolean | PropertyBindingInfo | `{${string}}`;
         content?: Control[] | Control | AggregationBindingInfo | `{${string}}`;
     }
 
@@ -208,6 +221,34 @@ declare module "./TablarItem" {
          * Item rotation in degrees. Swaps columnSpan/rowSpan at 90/270.
          */
         setRotation(rotation: Rotation): this;
+
+        // property: locked
+
+        /**
+         * `locked: boolean` - when `true`, the item is exempt from drag-and-drop:
+        it cannot be picked up (mouse or keyboard), cannot be chosen as a
+        swap-mode drop target, and cannot be displaced by multi-item drop
+        cascades. The `press` event still fires. The rendered DOM carries
+        `ui5MiscUtilTablarCell--locked`; the library ships no default style for
+        this class, allowing consumers to theme it via their own stylesheet
+        (e.g. `cursor: not-allowed`, a padlock pseudo-element).
+        
+        Default `false`. Bindable.
+         */
+        getLocked(): boolean;
+
+        /**
+         * `locked: boolean` - when `true`, the item is exempt from drag-and-drop:
+        it cannot be picked up (mouse or keyboard), cannot be chosen as a
+        swap-mode drop target, and cannot be displaced by multi-item drop
+        cascades. The `press` event still fires. The rendered DOM carries
+        `ui5MiscUtilTablarCell--locked`; the library ships no default style for
+        this class, allowing consumers to theme it via their own stylesheet
+        (e.g. `cursor: not-allowed`, a padlock pseudo-element).
+        
+        Default `false`. Bindable.
+         */
+        setLocked(locked: boolean): this;
 
         // aggregation: content
         getContent(): Control[];

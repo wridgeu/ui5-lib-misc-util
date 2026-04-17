@@ -289,6 +289,11 @@ export default class Tablar extends Control {
 			 * starting at all. Useful for per-item or per-condition gating
 			 * (e.g. read-only items, locked model state) where letting the user
 			 * begin a drag and then rejecting at drop time would feel late.
+			 *
+			 * Not fired for items whose `locked` property is `true`. Use the `locked`
+			 * property (bindable on `TablarItem`) for per-item lock semantics rather
+			 * than filtering in this handler; `locked` also covers swap-target and
+			 * multi-item displacement cases that event-level filtering cannot express.
 			 */
 			dragStart: {
 				allowPreventDefault: true,
@@ -561,7 +566,58 @@ export default class Tablar extends Control {
 		return this;
 	}
 
+	/**
+	 * Check whether a rectangle of the given span fits at the given position on
+	 * this grid, and if not, which existing items would collide.
+	 *
+	 * Read-only. The method never mutates the control or its items.
+	 *
+	 * Coordinates are 1-based logical grid coordinates (the same space
+	 * `TablarItem.getColumn()` / `getRow()` report). Rotation is a rendering
+	 * transform and does not change which logical cells items occupy, so this
+	 * method returns identical results regardless of the current `rotation`.
+	 *
+	 * Typical use is consumer-driven validation before committing a position or
+	 * span change (e.g. a resize toolbar that asks "would this grow fit?" before
+	 * calling `setColumnSpan`).
+	 *
+	 * @param column - 1-based target column
+	 * @param row - 1-based target row
+	 * @param columnSpan - Number of columns the rectangle spans
+	 * @param rowSpan - Number of rows the rectangle spans
+	 * @param excludeId - Optional id of an item to ignore during the scan (pass
+	 *                    the id of the item being moved or resized so it does
+	 *                    not collide with itself)
+	 * @returns `{ fits: true, collidingItems: [] }` when the rectangle fits;
+	 *          `{ fits: false, collidingItems: [...] }` when it overlaps existing
+	 *          items; `{ fits: false, collidingItems: [] }` when the rectangle
+	 *          is out of grid bounds.
+	 */
+	checkPlacement(
+		column: number,
+		row: number,
+		columnSpan: number,
+		rowSpan: number,
+		excludeId?: string,
+	): { fits: boolean; collidingItems: TablarItem[] } {
+		const { fits, occupyingItems } = checkCollision(
+			column,
+			row,
+			columnSpan,
+			rowSpan,
+			this.getColumns(),
+			this.getRows(),
+			this.getItems(),
+			excludeId,
+		);
+		return { fits, collidingItems: occupyingItems };
+	}
+
 	onBeforeRendering(): void {
+		if (this._keyboardDragState && this._keyboardDragState.draggedItem.getLocked()) {
+			this._cancelKeyboardDrag();
+		}
+
 		// Only recreate DnD config when the enabled state changes
 		const shouldEnable = this.getDragDropEnabled();
 		if (shouldEnable !== this._dndConfigured) {
@@ -760,6 +816,11 @@ export default class Tablar extends Control {
 
 		const draggedControl = event.getParameter("target") as TablarItem | undefined;
 		if (!draggedControl) return;
+
+		if (draggedControl.getLocked()) {
+			event.preventDefault();
+			return;
+		}
 
 		const allowed = this.fireDragStart({
 			item: draggedControl,
@@ -1377,6 +1438,7 @@ export default class Tablar extends Control {
 		const items = this.getItems();
 		const item = items[this._focusedItemIndex];
 		if (!item) return;
+		if (item.getLocked()) return;
 
 		const allowed = this.fireDragStart({
 			item,
@@ -1480,6 +1542,10 @@ export default class Tablar extends Control {
 			targetCol + draggedColSpan - 1 > cols ||
 			targetRow + draggedRowSpan - 1 > rows
 		) {
+			return null;
+		}
+
+		if (occItem.getLocked()) {
 			return null;
 		}
 

@@ -30,10 +30,12 @@
 	border-style: dashed;
 }
 
-/* Tablar sharp-corners override used by the "Corners" demo dropdown. */
+/* Tablar/BasicTablar sharp-corners override used by the "Corners" demo dropdown. */
 .demoTablarSharpCorners {
 	--ui5MiscUtilTablar-borderRadius: 0;
 	--ui5MiscUtilTablarCell-borderRadius: 0;
+	--ui5MiscUtilBasicTablar-borderRadius: 0;
+	--ui5MiscUtilBasicTablarCell-borderRadius: 0;
 }
 
 /*
@@ -79,6 +81,42 @@
 	box-shadow: 0 1px 0 var(--sapField_BorderColor);
 	min-width: 1.25rem;
 	text-align: center;
+}
+
+/*
+ * Demo-only styling for the locked item class. The library itself ships
+ * no default styles for --locked; consumers are free to theme it.
+ */
+.ui5MiscUtilTablarCell--locked {
+	cursor: not-allowed;
+	opacity: 0.6;
+	position: relative;
+}
+.ui5MiscUtilTablarCell--locked::after {
+	content: "🔒";
+	position: absolute;
+	top: 0.25rem;
+	right: 0.25rem;
+	font-size: 0.75rem;
+	pointer-events: none;
+}
+
+/*
+ * Demo-only styling for the locked BasicTablarItem class. The library itself
+ * ships no default styles for --locked.
+ */
+.ui5MiscUtilBasicTablarCell--locked {
+	cursor: not-allowed;
+	opacity: 0.6;
+	position: relative;
+}
+.ui5MiscUtilBasicTablarCell--locked::after {
+	content: "🔒";
+	position: absolute;
+	top: 0.25rem;
+	right: 0.25rem;
+	font-size: 0.75rem;
+	pointer-events: none;
 }
 
 /*

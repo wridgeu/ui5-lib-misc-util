@@ -21,6 +21,17 @@ export default class BasicTablarItem extends UI5Element {
 			title: { type: "string", defaultValue: "" },
 			subtitle: { type: "string", defaultValue: "" },
 			state: { type: "string", defaultValue: "" },
+			/**
+			 * `locked: boolean` - when `true`, the item is exempt from drag-and-drop:
+			 * it cannot be picked up (mouse or keyboard) and cannot be chosen as a
+			 * swap-mode drop target. The `press` event still fires. The rendered DOM
+			 * carries `ui5MiscUtilBasicTablarCell--locked`; the library ships no
+			 * default style for this class, allowing consumers to theme it via their
+			 * own stylesheet (e.g. `cursor: not-allowed`, a padlock pseudo-element).
+			 *
+			 * Default `false`. Bindable.
+			 */
+			locked: { type: "boolean", defaultValue: false },
 		},
 		defaultAggregation: "content",
 		aggregations: {

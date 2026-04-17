@@ -37,6 +37,19 @@ declare module "./BasicTablar" {
         items?: BasicTablarItem[] | BasicTablarItem | AggregationBindingInfo | `{${string}}`;
         ariaLabelledBy?: Control | string | (Control | string)[];
         press?: (event: BasicTablar$PressEvent) => void;
+
+        /**
+         * Fired when a drag operation begins (mouse drag-start or keyboard
+        pickup via Space). Call `preventDefault()` to block the drag from
+        starting at all. Useful for per-item or per-condition gating
+        (e.g. read-only items, locked model state) where letting the user
+        begin a drag and then rejecting at drop time would feel late.
+        
+        Not fired for items whose `locked` property is `true`. Use the `locked`
+        property (bindable on `BasicTablarItem`) for per-item lock semantics
+        rather than filtering in this handler; `locked` also covers swap-target
+        blocking.
+         */
         dragStart?: (event: BasicTablar$DragStartEvent) => void;
         dragEnd?: (event: BasicTablar$DragEndEvent) => void;
         dropRequested?: (event: BasicTablar$DropRequestedEvent) => void;
@@ -131,9 +144,61 @@ declare module "./BasicTablar" {
         firePress(parameters?: BasicTablar$PressEventParameters): this;
 
         // event: dragStart
+
+        /**
+         * Fired when a drag operation begins (mouse drag-start or keyboard
+        pickup via Space). Call `preventDefault()` to block the drag from
+        starting at all. Useful for per-item or per-condition gating
+        (e.g. read-only items, locked model state) where letting the user
+        begin a drag and then rejecting at drop time would feel late.
+        
+        Not fired for items whose `locked` property is `true`. Use the `locked`
+        property (bindable on `BasicTablarItem`) for per-item lock semantics
+        rather than filtering in this handler; `locked` also covers swap-target
+        blocking.
+         */
         attachDragStart(fn: (event: BasicTablar$DragStartEvent) => void, listener?: object): this;
+
+        /**
+         * Fired when a drag operation begins (mouse drag-start or keyboard
+        pickup via Space). Call `preventDefault()` to block the drag from
+        starting at all. Useful for per-item or per-condition gating
+        (e.g. read-only items, locked model state) where letting the user
+        begin a drag and then rejecting at drop time would feel late.
+        
+        Not fired for items whose `locked` property is `true`. Use the `locked`
+        property (bindable on `BasicTablarItem`) for per-item lock semantics
+        rather than filtering in this handler; `locked` also covers swap-target
+        blocking.
+         */
         attachDragStart<CustomDataType extends object>(data: CustomDataType, fn: (event: BasicTablar$DragStartEvent, data: CustomDataType) => void, listener?: object): this;
+
+        /**
+         * Fired when a drag operation begins (mouse drag-start or keyboard
+        pickup via Space). Call `preventDefault()` to block the drag from
+        starting at all. Useful for per-item or per-condition gating
+        (e.g. read-only items, locked model state) where letting the user
+        begin a drag and then rejecting at drop time would feel late.
+        
+        Not fired for items whose `locked` property is `true`. Use the `locked`
+        property (bindable on `BasicTablarItem`) for per-item lock semantics
+        rather than filtering in this handler; `locked` also covers swap-target
+        blocking.
+         */
         detachDragStart(fn: (event: BasicTablar$DragStartEvent) => void, listener?: object): this;
+
+        /**
+         * Fired when a drag operation begins (mouse drag-start or keyboard
+        pickup via Space). Call `preventDefault()` to block the drag from
+        starting at all. Useful for per-item or per-condition gating
+        (e.g. read-only items, locked model state) where letting the user
+        begin a drag and then rejecting at drop time would feel late.
+        
+        Not fired for items whose `locked` property is `true`. Use the `locked`
+        property (bindable on `BasicTablarItem`) for per-item lock semantics
+        rather than filtering in this handler; `locked` also covers swap-target
+        blocking.
+         */
         fireDragStart(parameters?: BasicTablar$DragStartEventParameters): boolean;
 
         // event: dragEnd
@@ -167,6 +232,16 @@ declare module "./BasicTablar" {
 
     /**
      * Interface describing the parameters of BasicTablar's 'dragStart' event.
+     * Fired when a drag operation begins (mouse drag-start or keyboard
+    pickup via Space). Call `preventDefault()` to block the drag from
+    starting at all. Useful for per-item or per-condition gating
+    (e.g. read-only items, locked model state) where letting the user
+    begin a drag and then rejecting at drop time would feel late.
+    
+    Not fired for items whose `locked` property is `true`. Use the `locked`
+    property (bindable on `BasicTablarItem`) for per-item lock semantics
+    rather than filtering in this handler; `locked` also covers swap-target
+    blocking.
      */
     export interface BasicTablar$DragStartEventParameters {
         item?: BasicTablarItem;
@@ -216,6 +291,16 @@ declare module "./BasicTablar" {
 
     /**
      * Type describing the BasicTablar's 'dragStart' event.
+     * Fired when a drag operation begins (mouse drag-start or keyboard
+    pickup via Space). Call `preventDefault()` to block the drag from
+    starting at all. Useful for per-item or per-condition gating
+    (e.g. read-only items, locked model state) where letting the user
+    begin a drag and then rejecting at drop time would feel late.
+    
+    Not fired for items whose `locked` property is `true`. Use the `locked`
+    property (bindable on `BasicTablarItem`) for per-item lock semantics
+    rather than filtering in this handler; `locked` also covers swap-target
+    blocking.
      */
     export type BasicTablar$DragStartEvent = Event<BasicTablar$DragStartEventParameters>;
 

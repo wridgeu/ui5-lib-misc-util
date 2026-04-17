@@ -1029,6 +1029,97 @@ Custom segment content:
 </binvis:BinVisSegment>
 ```
 
+## Placement contract (Tablar and BasicTablar)
+
+Item positions in `Tablar` and `BasicTablar` are set explicitly by the
+consumer through `column`, `row`, `columnSpan`, and `rowSpan`. When two
+items end up covering the same grid cells (for example because an initial
+binding delivers overlapping positions, or a programmatic `setColumn`
+creates overlap at runtime), the rendered result is a silent stack in
+paint order. This matches CSS Grid itself and every major JavaScript
+grid library surveyed (`react-grid-layout`, `gridstack.js`,
+`vue-grid-layout`, `angular-gridster2`). Overlap is treated as valid
+runtime state, not an error; no warning is emitted.
+
+Consumer applications that want to enforce non-overlap can ask the
+control before committing a change. Both controls expose:
+
+```
+checkPlacement(column, row, columnSpan, rowSpan, excludeId?) ->
+  { fits: boolean; collidingItems: Item[] }
+```
+
+Call this during a user-driven resize or reposition flow to validate
+before calling the setter. Pass the item's own id as `excludeId` so the
+item does not appear to collide with itself.
+
+Example: a resize handle that asks "can I grow this item by one column?"
+before committing:
+
+```typescript
+const item = /* ... */;
+const wanted = item.getColumnSpan() + 1;
+const { fits, collidingItems } = tablar.checkPlacement(
+    item.getColumn(),
+    item.getRow(),
+    wanted,
+    item.getRowSpan(),
+    item.getId(),
+);
+if (fits) {
+    item.setColumnSpan(wanted);
+} else {
+    // Inform the user or call the backend to resolve the conflict
+    showCannotGrowDialog(collidingItems);
+}
+```
+
+### The `locked` property
+
+`TablarItem.locked` and `BasicTablarItem.locked` mark an item as exempt
+from drag-and-drop:
+
+- The item cannot be picked up (neither mouse nor keyboard). The
+  `dragStart` event does not fire for locked items.
+- The item cannot be chosen as a swap-mode drop target; attempts resolve
+  to the "blocked" action.
+- (Tablar only) The item cannot be displaced by a multi-item drop
+  cascade. If the only viable relay path would move a locked item, the
+  drop resolves to "blocked".
+- The `press` event still fires. Locked means locked from DnD, not
+  "disabled".
+
+The property is bindable, defaults to `false`, and is fully reversible
+at runtime. Setting `locked = true` on an item with an active keyboard
+drag cancels that drag; `dragEnd` fires during the next rendering cycle.
+
+The rendered item DOM carries `ui5MiscUtilTablarCell--locked` or
+`ui5MiscUtilBasicTablarCell--locked` when the property is true. The
+library ships no default styles for these classes; consumers theme the
+lock as fits their UX. A typical minimal stylesheet:
+
+```css
+.ui5MiscUtilTablarCell--locked,
+.ui5MiscUtilBasicTablarCell--locked {
+	cursor: not-allowed;
+	opacity: 0.6;
+	position: relative;
+}
+.ui5MiscUtilTablarCell--locked::after,
+.ui5MiscUtilBasicTablarCell--locked::after {
+	content: "🔒";
+	position: absolute;
+	top: 0.25rem;
+	right: 0.25rem;
+	font-size: 0.75rem;
+	pointer-events: none;
+}
+```
+
+For theme-aware styling, reference the `--sap*` CSS tokens (e.g.
+`border-color: var(--sapCriticalBorderColor)`) to stay consistent with
+the OpenUI5 design system.
+
 ## Extraction and compatibility
 
 Every module in this library can be lifted out and reused on its own. The full walkthrough (four extraction paths, pre-1.127 API compatibility table, internal-API dependencies and fallback options) lives in a dedicated document so it can grow without cluttering the API reference.

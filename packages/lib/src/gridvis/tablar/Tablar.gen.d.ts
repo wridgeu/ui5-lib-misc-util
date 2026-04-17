@@ -160,6 +160,11 @@ declare module "./Tablar" {
         starting at all. Useful for per-item or per-condition gating
         (e.g. read-only items, locked model state) where letting the user
         begin a drag and then rejecting at drop time would feel late.
+        
+        Not fired for items whose `locked` property is `true`. Use the `locked`
+        property (bindable on `TablarItem`) for per-item lock semantics rather
+        than filtering in this handler; `locked` also covers swap-target and
+        multi-item displacement cases that event-level filtering cannot express.
          */
         dragStart?: (event: Tablar$DragStartEvent) => void;
 
@@ -526,6 +531,11 @@ declare module "./Tablar" {
         starting at all. Useful for per-item or per-condition gating
         (e.g. read-only items, locked model state) where letting the user
         begin a drag and then rejecting at drop time would feel late.
+        
+        Not fired for items whose `locked` property is `true`. Use the `locked`
+        property (bindable on `TablarItem`) for per-item lock semantics rather
+        than filtering in this handler; `locked` also covers swap-target and
+        multi-item displacement cases that event-level filtering cannot express.
          */
         attachDragStart(fn: (event: Tablar$DragStartEvent) => void, listener?: object): this;
 
@@ -535,6 +545,11 @@ declare module "./Tablar" {
         starting at all. Useful for per-item or per-condition gating
         (e.g. read-only items, locked model state) where letting the user
         begin a drag and then rejecting at drop time would feel late.
+        
+        Not fired for items whose `locked` property is `true`. Use the `locked`
+        property (bindable on `TablarItem`) for per-item lock semantics rather
+        than filtering in this handler; `locked` also covers swap-target and
+        multi-item displacement cases that event-level filtering cannot express.
          */
         attachDragStart<CustomDataType extends object>(data: CustomDataType, fn: (event: Tablar$DragStartEvent, data: CustomDataType) => void, listener?: object): this;
 
@@ -544,6 +559,11 @@ declare module "./Tablar" {
         starting at all. Useful for per-item or per-condition gating
         (e.g. read-only items, locked model state) where letting the user
         begin a drag and then rejecting at drop time would feel late.
+        
+        Not fired for items whose `locked` property is `true`. Use the `locked`
+        property (bindable on `TablarItem`) for per-item lock semantics rather
+        than filtering in this handler; `locked` also covers swap-target and
+        multi-item displacement cases that event-level filtering cannot express.
          */
         detachDragStart(fn: (event: Tablar$DragStartEvent) => void, listener?: object): this;
 
@@ -553,6 +573,11 @@ declare module "./Tablar" {
         starting at all. Useful for per-item or per-condition gating
         (e.g. read-only items, locked model state) where letting the user
         begin a drag and then rejecting at drop time would feel late.
+        
+        Not fired for items whose `locked` property is `true`. Use the `locked`
+        property (bindable on `TablarItem`) for per-item lock semantics rather
+        than filtering in this handler; `locked` also covers swap-target and
+        multi-item displacement cases that event-level filtering cannot express.
          */
         fireDragStart(parameters?: Tablar$DragStartEventParameters): boolean;
 
@@ -691,6 +716,11 @@ declare module "./Tablar" {
     starting at all. Useful for per-item or per-condition gating
     (e.g. read-only items, locked model state) where letting the user
     begin a drag and then rejecting at drop time would feel late.
+    
+    Not fired for items whose `locked` property is `true`. Use the `locked`
+    property (bindable on `TablarItem`) for per-item lock semantics rather
+    than filtering in this handler; `locked` also covers swap-target and
+    multi-item displacement cases that event-level filtering cannot express.
      */
     export interface Tablar$DragStartEventParameters {
 
@@ -889,6 +919,11 @@ declare module "./Tablar" {
     starting at all. Useful for per-item or per-condition gating
     (e.g. read-only items, locked model state) where letting the user
     begin a drag and then rejecting at drop time would feel late.
+    
+    Not fired for items whose `locked` property is `true`. Use the `locked`
+    property (bindable on `TablarItem`) for per-item lock semantics rather
+    than filtering in this handler; `locked` also covers swap-target and
+    multi-item displacement cases that event-level filtering cannot express.
      */
     export type Tablar$DragStartEvent = Event<Tablar$DragStartEventParameters>;
 

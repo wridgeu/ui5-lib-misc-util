@@ -50,6 +50,7 @@ export default class GridvisTablar extends BaseController {
 			selectedItemRow: 0,
 			selectedItemColumnSpan: 1,
 			selectedItemRowSpan: 1,
+			selectedItemLocked: false,
 			eventLog: "",
 		});
 		this.getView()!.setModel(playgroundModel, "playground");
@@ -82,6 +83,7 @@ export default class GridvisTablar extends BaseController {
 			playgroundModel.setProperty("/selectedItemRow", item.getRow());
 			playgroundModel.setProperty("/selectedItemColumnSpan", item.getColumnSpan());
 			playgroundModel.setProperty("/selectedItemRowSpan", item.getRowSpan());
+			playgroundModel.setProperty("/selectedItemLocked", item.getLocked());
 		} else {
 			playgroundModel.setProperty("/selectedItemKey", "");
 		}
@@ -100,6 +102,20 @@ export default class GridvisTablar extends BaseController {
 		if (!item) return;
 		item.setColumnSpan(newColSpan);
 		item.setRowSpan(newRowSpan);
+	}
+
+	public onSelectedItemLockedChange(): void {
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		const key = playgroundModel.getProperty("/selectedItemKey") as string;
+		if (!key) return;
+		const newLocked = playgroundModel.getProperty("/selectedItemLocked") as boolean;
+		const tablar =
+			(this.byId("demoTablar") as Tablar | undefined) ??
+			(this.byId("demoTablarCustom") as Tablar | undefined);
+		const item = tablar?.getItems().find((it) => it.getKey() === key);
+		if (!item) return;
+		item.setLocked(newLocked);
+		this.logEvent(`Locked changed: ${key} -> ${newLocked}`);
 	}
 
 	public onDeselectItem(): void {
@@ -138,6 +154,18 @@ export default class GridvisTablar extends BaseController {
 		popover.openBy(button);
 	}
 
+	public onCoordInfoPress(): void {
+		const popover = this.byId("coordInfoPopover") as Popover;
+		const button = this.byId("coordInfoBtn") as Control;
+		popover.openBy(button);
+	}
+
+	public onDestInfoPress(): void {
+		const popover = this.byId("destInfoPopover") as Popover;
+		const button = this.byId("destInfoBtn") as Control;
+		popover.openBy(button);
+	}
+
 	public onItemAction(itemKey: string): void {
 		MessageToast.show(`Action triggered from item ${itemKey}`);
 		this.logEvent(`Item action: ${itemKey}`);
@@ -164,6 +192,15 @@ export default class GridvisTablar extends BaseController {
 		this.logEvent(
 			`Drop: (${srcCol},${srcRow}) -> (${col},${row}) - ${result?.success ? "OK" : "FAIL"}: ${result?.reason}`,
 		);
+		if (result?.success) {
+			const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+			const selectedKey = playgroundModel.getProperty("/selectedItemKey") as string;
+			const draggedItem = event.getParameter("dragged");
+			if (selectedKey && draggedItem?.getKey() === selectedKey) {
+				playgroundModel.setProperty("/selectedItemColumn", draggedItem.getColumn());
+				playgroundModel.setProperty("/selectedItemRow", draggedItem.getRow());
+			}
+		}
 	}
 
 	public onRotateRequested(event: Tablar$RotateRequestedEvent): void {
@@ -171,7 +208,7 @@ export default class GridvisTablar extends BaseController {
 		const oldRot = event.getParameter("oldRotation");
 		const newRot = event.getParameter("newRotation");
 		this.logEvent(
-			`RotateRequested: ${item?.getTitle() || item?.getKey()} ${oldRot}° → ${newRot}°`,
+			`RotateRequested: ${item?.getTitle() || item?.getKey()} ${oldRot}° -> ${newRot}°`,
 		);
 	}
 
@@ -748,6 +785,7 @@ export default class GridvisTablar extends BaseController {
 				selectedItemRow: 0,
 				selectedItemColumnSpan: 1,
 				selectedItemRowSpan: 1,
+				selectedItemLocked: false,
 			},
 			true,
 		);
