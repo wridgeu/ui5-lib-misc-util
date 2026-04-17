@@ -1,0 +1,176 @@
+import Control from "sap/ui/core/Control";
+import ItemNavigation from "sap/ui/core/delegate/ItemNavigation";
+import Log from "sap/base/Log";
+import ToteRenderer from "./ToteRenderer";
+import type ToteSegment from "./ToteSegment";
+
+/**
+ * `ItemNavigation` subclass that keeps the inherited `onfocusin` roving-
+ * tabindex behaviour but no-ops the default navigation handlers, so
+ * `Tote`'s own span-aware handlers stay authoritative. Mirrors
+ * `TablarFocusDelegate` in `tablar/Tablar.ts`.
+ *
+ * @internal
+ */
+class ToteFocusDelegate extends ItemNavigation {
+	onsapnext(): void {}
+	onsapprevious(): void {}
+	onsapnextmodifiers(): void {}
+	onsappreviousmodifiers(): void {}
+	onsaphome(): void {}
+	onsapend(): void {}
+	onsaphomemodifiers(): void {}
+	onsapendmodifiers(): void {}
+	onsappageup(): void {}
+	onsappagedown(): void {}
+}
+
+/**
+ * A container control visualizing one top-level handling unit and its
+ * sub-HU compartments. Each `ToteSegment` declares its logical position
+ * and optional span; the control places segments on a CSS Grid and
+ * renders an outer HU shell with `huident`, `title`, `subtitle`.
+ *
+ * Prominently used in EWM pick-to-tote and put-to-tote scenarios.
+ *
+ * @namespace ui5.misc.util.gridvis.tote
+ * @since 0.2.0
+ */
+export default class Tote extends Control {
+	static readonly metadata = {
+		library: "ui5.misc.util",
+		properties: {
+			/** Identifier of the top HU (rendered in the header when set). */
+			huident: { type: "string", group: "Data", defaultValue: "" },
+			/** Optional display title override (takes precedence over huident). */
+			title: { type: "string", group: "Data", defaultValue: "" },
+			/** Optional subtitle rendered below the title. */
+			subtitle: { type: "string", group: "Data", defaultValue: "" },
+			/** Grid columns. Hard-capped at 9; values above 9 are clamped with a console warning. */
+			columns: { type: "int", group: "Data", defaultValue: 2 },
+			/** Grid rows. Hard-capped at 9; values above 9 are clamped with a console warning. */
+			rows: { type: "int", group: "Data", defaultValue: 2 },
+			/** Which visual corner maps to LogPos 1,1. */
+			startCorner: {
+				type: "ui5.misc.util.gridvis.tote.StartCorner",
+				group: "Appearance",
+				defaultValue: "TopLeft",
+			},
+			/** Key of the currently selected segment. Two-way bindable. */
+			selectedKey: { type: "string", group: "Data", defaultValue: "" },
+		},
+		associations: {
+			ariaLabelledBy: {
+				type: "sap.ui.core.Control",
+				multiple: true,
+				singularName: "ariaLabelledBy",
+			},
+		},
+		aggregations: {
+			segments: {
+				type: "ui5.misc.util.gridvis.tote.ToteSegment",
+				multiple: true,
+			},
+		},
+		defaultAggregation: "segments",
+		events: {
+			segmentPress: {
+				allowPreventDefault: true,
+				parameters: {
+					segment: { type: "ui5.misc.util.gridvis.tote.ToteSegment" },
+					key: { type: "string" },
+					previousSelectedKey: { type: "string" },
+					selectionChanged: { type: "boolean" },
+				},
+			},
+		},
+	};
+
+	static readonly renderer = ToteRenderer;
+
+	private _itemNavigation!: ToteFocusDelegate | undefined;
+
+	init(): void {
+		// @ts-expect-error: DOM refs are set in onAfterRendering.
+		this._itemNavigation = new ToteFocusDelegate(null, []);
+		this._itemNavigation.setCycling(false);
+		this.addEventDelegate(this._itemNavigation);
+	}
+
+	exit(): void {
+		if (this._itemNavigation) {
+			this.removeEventDelegate(this._itemNavigation);
+			this._itemNavigation.destroy();
+			this._itemNavigation = undefined;
+		}
+	}
+
+	getItemNavigation(): ItemNavigation | undefined {
+		return this._itemNavigation;
+	}
+
+	// ------------------------------------------------------------------
+	// Property setter overrides: hard-cap columns and rows at 9.
+	// ------------------------------------------------------------------
+
+	setColumns(value: number): this {
+		const clamped = this._clampDimension("columns", value);
+		this.setProperty("columns", clamped);
+		return this;
+	}
+
+	setRows(value: number): this {
+		const clamped = this._clampDimension("rows", value);
+		this.setProperty("rows", clamped);
+		return this;
+	}
+
+	private _clampDimension(name: "columns" | "rows", value: number): number {
+		if (value > 9) {
+			Log.warning(
+				`Tote: '${name}' value ${value} exceeds the maximum of 9 (LogPos encoding envelope). Clamping to 9.`,
+				undefined,
+				"ui5.misc.util.gridvis.tote.Tote",
+			);
+			return 9;
+		}
+		if (value < 1) {
+			Log.warning(
+				`Tote: '${name}' value ${value} is below 1. Clamping to 1.`,
+				undefined,
+				"ui5.misc.util.gridvis.tote.Tote",
+			);
+			return 1;
+		}
+		return value;
+	}
+
+	// ------------------------------------------------------------------
+	// Getters for renderer + tests
+	// ------------------------------------------------------------------
+
+	getHuident(): string {
+		return this.getProperty("huident");
+	}
+	getTitle(): string {
+		return this.getProperty("title");
+	}
+	getSubtitle(): string {
+		return this.getProperty("subtitle");
+	}
+	getColumns(): number {
+		return this.getProperty("columns");
+	}
+	getRows(): number {
+		return this.getProperty("rows");
+	}
+	getStartCorner(): "TopLeft" | "TopRight" | "BottomLeft" | "BottomRight" {
+		return this.getProperty("startCorner");
+	}
+	getSelectedKey(): string {
+		return this.getProperty("selectedKey");
+	}
+	getSegments(): ToteSegment[] {
+		return (this.getAggregation("segments") as ToteSegment[]) ?? [];
+	}
+}

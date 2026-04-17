@@ -14,6 +14,7 @@ const thisLib = Lib.init({
 		"ui5.misc.util.gridvis.tablar.SwapMode",
 		"ui5.misc.util.gridvis.dynamicgrid.FillDirection",
 		"ui5.misc.util.gridvis.dynamicgrid.FillScope",
+		"ui5.misc.util.gridvis.tote.StartCorner",
 		"ui5.misc.util.gridvis.Design",
 	],
 	interfaces: [],
@@ -22,12 +23,14 @@ const thisLib = Lib.init({
 		"ui5.misc.util.gridvis.binvis.BinVis",
 		"ui5.misc.util.gridvis.dynamicgrid.DynamicGrid",
 		"ui5.misc.util.gridvis.basictablar.BasicTablar",
+		"ui5.misc.util.gridvis.tote.Tote",
 	],
 	elements: [
 		"ui5.misc.util.gridvis.tablar.TablarItem",
 		"ui5.misc.util.gridvis.binvis.BinVisSegment",
 		"ui5.misc.util.gridvis.dynamicgrid.DynamicGridItem",
 		"ui5.misc.util.gridvis.basictablar.BasicTablarItem",
+		"ui5.misc.util.gridvis.tote.ToteSegment",
 	],
 	noLibraryCSS: false,
 }) as Record<string, unknown>;
@@ -47,6 +50,19 @@ const FillOrder = {
 };
 thisLib.FillOrder = FillOrder;
 DataType.registerEnum("ui5.misc.util.gridvis.binvis.FillOrder", FillOrder);
+
+const ToteStartCorner = {
+	TopLeft: "TopLeft",
+	TopRight: "TopRight",
+	BottomLeft: "BottomLeft",
+	BottomRight: "BottomRight",
+};
+// NOTE: thisLib.StartCorner is already assigned above for binvis; reassign
+// here so XML `core:require={ lib: 'ui5/misc/util/library' }` resolves
+// `lib.StartCorner` to the tote enum during the transition window. Final
+// cleanup in Task 12 removes the binvis-scoped block entirely.
+thisLib.StartCorner = ToteStartCorner;
+DataType.registerEnum("ui5.misc.util.gridvis.tote.StartCorner", ToteStartCorner);
 
 DataType.createType(
 	"ui5.misc.util.gridvis.tablar.Rotation",

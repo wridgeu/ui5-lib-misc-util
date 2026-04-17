@@ -20,6 +20,7 @@ const tests = [
 	"gridvis/tablar/Tablar",
 	"gridvis/tablar/TablarGridHelper",
 	"gridvis/tablar/TablarItem",
+	"gridvis/tote/Tote",
 	"gridvis/tote/ToteGridHelper",
 	"gridvis/tote/ToteSegment",
 	"messageBoxSequencer/MessageBoxSequencer",
