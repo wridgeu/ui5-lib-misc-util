@@ -173,4 +173,55 @@ export default class Tote extends Control {
 	getSegments(): ToteSegment[] {
 		return (this.getAggregation("segments") as ToteSegment[]) ?? [];
 	}
+
+	// ------------------------------------------------------------------
+	// Selection and events
+	// ------------------------------------------------------------------
+
+	/**
+	 * Shared handler for click/tap/Enter/Space. Finds the segment under the
+	 * event target, fires `segmentPress` with the preventDefault-aware
+	 * payload, and updates `selectedKey` if the default is not prevented.
+	 */
+	private _activateSegmentFromEvent(event: Event | jQuery.Event): void {
+		const target = event.target as HTMLElement | null;
+		if (!target) return;
+		const segmentEl = target.closest?.("[data-tote-key]") as HTMLElement | null;
+		if (!segmentEl) return;
+		const key = segmentEl.getAttribute("data-tote-key") ?? "";
+		if (!key) return;
+		const segment = this.getSegments().find((s) => s.getKey() === key);
+		if (!segment) return;
+		this._activateSegment(segment);
+	}
+
+	private _activateSegment(segment: ToteSegment): void {
+		const key = segment.getKey();
+		const previousSelectedKey = this.getSelectedKey();
+		const selectionChanged = key !== previousSelectedKey;
+
+		const defaultPrevented = !this.fireSegmentPress({
+			segment,
+			key,
+			previousSelectedKey,
+			selectionChanged,
+		});
+
+		if (!defaultPrevented && selectionChanged) {
+			this.setProperty("selectedKey", key);
+		}
+	}
+
+	onclick(event: MouseEvent): void {
+		this._activateSegmentFromEvent(event);
+	}
+
+	onsapenter(event: jQuery.Event): void {
+		this._activateSegmentFromEvent(event);
+	}
+
+	onsapspace(event: jQuery.Event): void {
+		event.preventDefault();
+		this._activateSegmentFromEvent(event);
+	}
 }

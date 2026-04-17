@@ -369,3 +369,98 @@ QUnit.test(
 		t.destroy();
 	},
 );
+
+QUnit.module("Tote - selection and events");
+
+QUnit.test("segmentPress fires on click", async (assert: Assert) => {
+	const done = assert.async();
+	const t = createTote({
+		segments: [createSegment({ key: "A", logPos: 11 })],
+	});
+	t.attachSegmentPress((event) => {
+		assert.strictEqual(event.getParameter("key"), "A");
+		assert.strictEqual(event.getParameter("previousSelectedKey"), "");
+		assert.strictEqual(event.getParameter("selectionChanged"), true);
+		done();
+	});
+	const dom = await placeAndRender(t);
+	const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	cell.click();
+	t.destroy();
+});
+
+QUnit.test("default action updates selectedKey", async (assert: Assert) => {
+	const t = createTote({
+		segments: [createSegment({ key: "A", logPos: 11 })],
+	});
+	const dom = await placeAndRender(t);
+	(dom.querySelector('[data-tote-key="A"]') as HTMLElement).click();
+	assert.strictEqual(t.getSelectedKey(), "A");
+	t.destroy();
+});
+
+QUnit.test("preventDefault on segmentPress keeps selectedKey unchanged", async (assert: Assert) => {
+	const t = createTote({
+		selectedKey: "X",
+		segments: [createSegment({ key: "A", logPos: 11 })],
+	});
+	t.attachSegmentPress((event) => {
+		event.preventDefault();
+	});
+	const dom = await placeAndRender(t);
+	(dom.querySelector('[data-tote-key="A"]') as HTMLElement).click();
+	assert.strictEqual(t.getSelectedKey(), "X");
+	t.destroy();
+});
+
+QUnit.test(
+	"clicking already-selected segment is a no-op on selectedKey and fires selectionChanged=false",
+	async (assert: Assert) => {
+		const done = assert.async();
+		const t = createTote({
+			selectedKey: "A",
+			segments: [createSegment({ key: "A", logPos: 11 })],
+		});
+		t.attachSegmentPress((event) => {
+			assert.strictEqual(event.getParameter("selectionChanged"), false);
+			assert.strictEqual(event.getParameter("previousSelectedKey"), "A");
+			assert.strictEqual(t.getSelectedKey(), "A");
+			done();
+		});
+		const dom = await placeAndRender(t);
+		(dom.querySelector('[data-tote-key="A"]') as HTMLElement).click();
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"selected segment has --selected class and aria-selected=true",
+	async (assert: Assert) => {
+		const t = createTote({
+			selectedKey: "A",
+			segments: [
+				createSegment({ key: "A", logPos: 11 }),
+				createSegment({ key: "B", logPos: 12 }),
+			],
+		});
+		const dom = await placeAndRender(t);
+		const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+		const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
+		assert.ok(a.classList.contains("ui5MiscUtilToteSegment--selected"));
+		assert.strictEqual(a.getAttribute("aria-selected"), "true");
+		assert.notOk(b.classList.contains("ui5MiscUtilToteSegment--selected"));
+		t.destroy();
+	},
+);
+
+QUnit.test("selectedKey pointing to unknown segment is silent", async (assert: Assert) => {
+	const t = createTote({
+		selectedKey: "does-not-exist",
+		segments: [createSegment({ key: "A", logPos: 11 })],
+	});
+	const dom = await placeAndRender(t);
+	const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	assert.notOk(a.classList.contains("ui5MiscUtilToteSegment--selected"));
+	assert.strictEqual(t.getSelectedKey(), "does-not-exist", "stored value retained");
+	t.destroy();
+});
