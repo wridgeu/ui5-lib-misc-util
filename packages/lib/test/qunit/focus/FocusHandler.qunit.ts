@@ -239,3 +239,71 @@ QUnit.test(
 		handler.destroy();
 	},
 );
+
+// ============================================================
+// Module: FocusHandler - regression: force cancels pending set
+// ============================================================
+QUnit.module("FocusHandler - regression: force cancels pending set", {
+	beforeEach(this: FakeClockContext) {
+		this.clock = sinon.useFakeTimers();
+	},
+	afterEach(this: FakeClockContext) {
+		this.clock.restore();
+	},
+});
+
+QUnit.test(
+	"force() preempts a pending set() timer",
+	function (this: FakeClockContext, assert: Assert) {
+		const el1: MockElement = { getId: () => "el1", focus: sinon.spy() };
+		const el2: MockElement = { getId: () => "el2", focus: sinon.spy() };
+		const mockView: MockView = {
+			byId: (id: string) => (id === "el1" ? el1 : el2),
+		};
+
+		const handler = new FocusHandler(asView(mockView));
+
+		handler.set("el1", true);
+		handler.force("el2");
+
+		assert.ok((el2.focus as sinon.SinonSpy).calledOnce, "force applies focus immediately");
+
+		this.clock.tick(1500);
+
+		assert.ok(
+			(el1.focus as sinon.SinonSpy).notCalled,
+			"Queued set() never fires after force()",
+		);
+		assert.strictEqual(
+			(el2.focus as sinon.SinonSpy).callCount,
+			1,
+			"force target still has a single focus call after the would-be timer deadline",
+		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"set() after force() queues normally",
+	function (this: FakeClockContext, assert: Assert) {
+		const el1: MockElement = { getId: () => "el1", focus: sinon.spy() };
+		const el2: MockElement = { getId: () => "el2", focus: sinon.spy() };
+		const mockView: MockView = {
+			byId: (id: string) => (id === "el1" ? el1 : el2),
+		};
+
+		const handler = new FocusHandler(asView(mockView));
+
+		handler.set("el1", true);
+		handler.force("el2");
+		handler.set("el1");
+
+		this.clock.tick(0);
+
+		assert.ok(
+			(el1.focus as sinon.SinonSpy).calledOnce,
+			"set() after force() queues a fresh focus",
+		);
+	},
+);

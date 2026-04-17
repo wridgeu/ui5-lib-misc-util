@@ -42,9 +42,10 @@
 
 				<Panel headerText="Quick Actions" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiSmallMargin">
-						<HBox>
+						<HBox alignItems="Center">
 							<Button text="Queue Focus to Input 1, then 3" press=".onQueueFocus" class="sapUiSmallMarginEnd" />
-							<Button text="Force Focus to Input 2" press=".onForceFocus" class="sapUiSmallMarginEnd" />
+							<Button text="Queue Input 1 (delayed), then Force Input 2" press=".onForceFocus" />
+							<Button id="forceInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onForceInfoPress" class="sapUiNoMarginBegin sapUiSmallMarginEnd" />
 							<Button text="Clear Focus" press=".onClearFocus" />
 						</HBox>
 					</VBox>
@@ -54,5 +55,13 @@
 				<core:Fragment fragmentName="demo.util.app.fragment.EventLog" type="XML" />
 			</VBox>
 		</content>
+		<dependents>
+			<Popover id="forceInfoPopover" title="Force preempts pending set()" placement="Bottom">
+				<VBox class="sapUiSmallMargin" width="22rem">
+					<Text text="Calls set('input1', true), which queues focus with a 1 second delay, then immediately calls force('input2'). Input 2 receives focus right away, and the queued Input 1 focus never fires." />
+					<Text class="sapUiTinyMarginTop" text="force() is the documented escape hatch: it cancels any pending set() timer, clears the focus stack, and applies focus immediately. A subsequent set() after force() queues normally. Watch the event log after pressing the button to confirm only the focus change for Input 2 is reported." />
+				</VBox>
+			</Popover>
+		</dependents>
 	</Page>
 </mvc:View>

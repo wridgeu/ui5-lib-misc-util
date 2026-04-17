@@ -1,6 +1,8 @@
 import Element from "sap/ui/core/Element";
 import type View from "sap/ui/core/mvc/View";
 import MessageToast from "sap/m/MessageToast";
+import type Popover from "sap/m/Popover";
+import type Control from "sap/ui/core/Control";
 import FocusHandler from "ui5/misc/util/focus/FocusHandler";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import BaseController from "./BaseController";
@@ -71,9 +73,16 @@ export default class Focus extends BaseController {
 	}
 
 	public onForceFocus(): void {
+		this.focusHandler.set("input1", true);
 		this.focusHandler.force("input2");
-		MessageToast.show("Forced focus to Input 2");
-		this.logEvent("Force focus to input2");
+		MessageToast.show("Queued delayed focus to Input 1, then forced Input 2 (force wins)");
+		this.logEvent("set(input1, delay=1s) then force(input2) — force preempts pending timer");
+	}
+
+	public onForceInfoPress(): void {
+		const popover = this.byId("forceInfoPopover") as Popover;
+		const button = this.byId("forceInfoBtn") as Control;
+		popover.openBy(button);
 	}
 
 	public onClearFocus(): void {
