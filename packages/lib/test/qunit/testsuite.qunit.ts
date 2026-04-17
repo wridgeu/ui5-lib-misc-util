@@ -74,6 +74,9 @@ export default {
 		"gridvis/tablar/TablarItem": {
 			title: "QUnit Tests for ui5.misc.util.gridvis.tablar.TablarItem",
 		},
+		"gridvis/tote/ToteGridHelper": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.tote.ToteGridHelper",
+		},
 		"messageBoxSequencer/MessageBoxSequencer": {
 			title: "QUnit Tests for ui5.misc.util.messageBoxSequencer.MessageBoxSequencer",
 		},
