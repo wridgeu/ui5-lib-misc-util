@@ -40,11 +40,13 @@
 
 /*
  * No-drop zone styling -consumer-side visual marker for restricted cells.
- * Currently unused in the demo (drops are blocked via preventDefault only).
- * Kept as a reference for consumers who want to visually mark restricted areas
- * by assigning items at no-drop positions with state="noDropZone".
+ * Used by the "Locked placeholder (visual)" no-drop scenario in both demos:
+ * a TablarItem / BasicTablarItem with locked=true and state="noDropZone" is
+ * placed at the restricted cell. The hatched background and red border
+ * communicate the restriction; the locked flag prevents drag/swap/displace.
  */
-.ui5MiscUtilTablarCell--noDropZone {
+.ui5MiscUtilTablarCell--noDropZone,
+.ui5MiscUtilBasicTablarCell--noDropZone {
 	background: repeating-linear-gradient(
 		45deg,
 		transparent,
@@ -53,7 +55,13 @@
 		var(--sapErrorBackground) 8px
 	);
 	border-color: var(--sapErrorBorderColor);
-	opacity: 0.7;
+}
+
+/* When a cell is both locked AND noDropZone (the placeholder pattern), swap
+ * the lock icon for a no-drop icon so the visual signal matches the intent. */
+.ui5MiscUtilTablarCell--locked.ui5MiscUtilTablarCell--noDropZone::after,
+.ui5MiscUtilBasicTablarCell--locked.ui5MiscUtilBasicTablarCell--noDropZone::after {
+	content: "🚫";
 }
 
 /*

@@ -38,6 +38,19 @@
 									</items>
 								</Select>
 							</VBox>
+							<HBox alignItems="End" class="sapUiTinyMarginEnd">
+								<VBox>
+									<Label text="No-drop" labelFor="noDropModeSelect" />
+									<Select id="noDropModeSelect" selectedKey="{playground>/noDropZoneMode}" change=".onNoDropZonesChange" width="14rem">
+										<items>
+											<core:Item key="" text="Off" />
+											<core:Item key="filter" text="dropFilter (non-visual)" />
+											<core:Item key="placeholder" text="Locked placeholder (visual)" />
+										</items>
+									</Select>
+								</VBox>
+								<Button id="noDropInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onNoDropInfoPress" class="sapUiNoMarginBegin" />
+							</HBox>
 							<VBox class="sapUiTinyMarginEnd" justifyContent="End">
 								<Button text="Reset" press=".onResetLayout" type="Emphasized" icon="sap-icon://reset" />
 							</VBox>
@@ -140,10 +153,6 @@
 							<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 								<CheckBox text="Swap indicator" selected="{playground>/showSwapDestination}" />
 								<Button id="destInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onDestInfoPress" class="sapUiNoMarginBegin" />
-							</HBox>
-							<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
-								<CheckBox text="No-drop" selected="{playground>/noDropZonesEnabled}" select=".onNoDropZonesChange" />
-								<Button id="noDropInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onNoDropInfoPress" class="sapUiNoMarginBegin" />
 							</HBox>
 							<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom"
 								visible="{= ${playground>/activePreset} === 'content'}">
@@ -319,9 +328,11 @@
 				</VBox>
 			</Popover>
 			<Popover id="noDropInfoPopover" title="No-Drop Zones" placement="Bottom">
-				<VBox class="sapUiSmallMargin" width="22rem">
-					<Text text="Consumer-side feature implemented via the Tablar's dropFilter property. Set a predicate function that receives (column, row, draggedItem) and returns false for restricted positions. The library calls this function during indicator movement and before drops. Blocked positions show a red indicator. The dropRequested event still fires for additional handling." />
-					<Text class="sapUiTinyMarginTop" text="This demo's filter is the same for every item layout, hard-coded to cells (3,3) and (4,3). Different layouts just move items around those cells — you'll see no-drop feedback more prominently on layouts that cover the forbidden cells (Default, Full 3×3) and less so on Sparse / Content. Toggle the checkbox to compare on/off." />
+				<VBox class="sapUiSmallMargin" width="24rem">
+					<Text text="Why a picker, not a checkbox? &quot;No-drop&quot; is not a single library feature; there is no noDrop property. It is a UX outcome that consumers achieve through two independent mechanisms with different trade-offs. This selector lets you compare them on the same cells (3,3) and (4,3)." />
+					<Text class="sapUiSmallMarginTop" text="dropFilter (non-visual): a predicate set on the Tablar via setDropFilter((column, row, draggedItem) => boolean). Returning false vetoes the drop; the indicator turns red and dropRequested still fires. The cell stays empty regardless of layout, so this works on every preset." />
+					<Text class="sapUiSmallMarginTop" text="Locked placeholder (visual): a regular TablarItem with locked=true and a custom state (here noDropZone) is inserted into the items model at each restricted cell. The library prevents drag, swap, and displacement; consumer CSS targeting .ui5MiscUtilTablarCell--noDropZone supplies the hatched red look. Placeholders are skipped where the layout already occupies the cell, so the States preset shows both, while presets that cover (3,3)/(4,3) show fewer or none." />
+					<Text class="sapUiSmallMarginTop" text="The two are not mutually exclusive in real apps; a consumer can combine them (filter for the strict guarantee, placeholder for the visible marker). The picker keeps them separate here only so the difference is visible." />
 				</VBox>
 			</Popover>
 			<Popover id="rotAwareInfoPopover" title="Rotation-Aware Content" placement="Bottom">
