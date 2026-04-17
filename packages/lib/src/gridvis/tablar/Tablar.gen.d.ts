@@ -141,7 +141,7 @@ declare module "./Tablar" {
         /**
          * Predicate that restricts which grid positions accept a drop.
         Called during drag indicator movement and before drop execution.
-        Receives (column, row, draggedItem) and returns true to allow
+        Receives (draggedItem, column, row) and returns true to allow
         or false to block. When blocked, the indicator shows "blocked".
         The dropRequested event still fires for event-based handling.
          */
@@ -471,7 +471,7 @@ declare module "./Tablar" {
         /**
          * Predicate that restricts which grid positions accept a drop.
         Called during drag indicator movement and before drop execution.
-        Receives (column, row, draggedItem) and returns true to allow
+        Receives (draggedItem, column, row) and returns true to allow
         or false to block. When blocked, the indicator shows "blocked".
         The dropRequested event still fires for event-based handling.
          */
@@ -480,7 +480,7 @@ declare module "./Tablar" {
         /**
          * Predicate that restricts which grid positions accept a drop.
         Called during drag indicator movement and before drop execution.
-        Receives (column, row, draggedItem) and returns true to allow
+        Receives (draggedItem, column, row) and returns true to allow
         or false to block. When blocked, the indicator shows "blocked".
         The dropRequested event still fires for event-based handling.
          */
@@ -774,7 +774,7 @@ declare module "./Tablar" {
         /**
          * The item being dragged
          */
-        dragged?: TablarItem;
+        draggedItem?: TablarItem;
 
         /**
          * Target 1-based column
@@ -819,7 +819,7 @@ declare module "./Tablar" {
         /**
          * The item that was dragged
          */
-        dragged?: TablarItem;
+        draggedItem?: TablarItem;
 
         /**
          * Original 1-based column before the drop

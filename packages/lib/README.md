@@ -872,20 +872,20 @@ container model, and the same state-class contract.
 
 #### Properties
 
-| Property          | Type                                 | Default     | Description                                                                                                                                                                                                         |
-| ----------------- | ------------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `width`           | `sap.ui.core.CSSSize`                | `""`        | Container width. Empty = auto (see sizing contract below).                                                                                                                                                          |
-| `height`          | `sap.ui.core.CSSSize`                | `""`        | Container height.                                                                                                                                                                                                   |
-| `columns`         | `int`                                | `1`         | Number of grid columns.                                                                                                                                                                                             |
-| `rows`            | `int`                                | `1`         | Number of grid rows.                                                                                                                                                                                                |
-| `cellWidth`       | `sap.ui.layout.cssgrid.CSSGridTrack` | `"1fr"`     | Per-column track size. Wrapped in `minmax(0, …)` unless value already contains `minmax`.                                                                                                                            |
-| `cellHeight`      | `sap.ui.layout.cssgrid.CSSGridTrack` | `"5rem"`    | Per-row track size.                                                                                                                                                                                                 |
-| `gap`             | `sap.ui.core.CSSSize`                | `"0.25rem"` | Gap between cells.                                                                                                                                                                                                  |
-| `design`          | `Design`                             | `"Grey"`    | Container visual variant: `"Grey"`, `"Blue"`, `"Red"`, `"White"`, `"None"`. See below.                                                                                                                              |
-| `dragDropEnabled` | `boolean`                            | `false`     | Enables drag-and-drop.                                                                                                                                                                                              |
-| `dropSwapEnabled` | `boolean`                            | `false`     | Enables swap on drop (requires `dragDropEnabled`).                                                                                                                                                                  |
-| `dropFilter`      | `function \| null`                   | `null`      | `(item, column, row) => boolean`; return `false` to veto a drop target. See [Restricting drops](#restricting-drops-dropfilter-vs-the-locked-placeholder-pattern) for when a `locked` placeholder is the better fit. |
-| `showGrid`        | `boolean`                            | `false`     | Renders a debug-grid overlay that visualizes every cell position.                                                                                                                                                   |
+| Property          | Type                                 | Default     | Description                                                                                                                                                                                                                |
+| ----------------- | ------------------------------------ | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `width`           | `sap.ui.core.CSSSize`                | `""`        | Container width. Empty = auto (see sizing contract below).                                                                                                                                                                 |
+| `height`          | `sap.ui.core.CSSSize`                | `""`        | Container height.                                                                                                                                                                                                          |
+| `columns`         | `int`                                | `1`         | Number of grid columns.                                                                                                                                                                                                    |
+| `rows`            | `int`                                | `1`         | Number of grid rows.                                                                                                                                                                                                       |
+| `cellWidth`       | `sap.ui.layout.cssgrid.CSSGridTrack` | `"1fr"`     | Per-column track size. Wrapped in `minmax(0, …)` unless value already contains `minmax`.                                                                                                                                   |
+| `cellHeight`      | `sap.ui.layout.cssgrid.CSSGridTrack` | `"5rem"`    | Per-row track size.                                                                                                                                                                                                        |
+| `gap`             | `sap.ui.core.CSSSize`                | `"0.25rem"` | Gap between cells.                                                                                                                                                                                                         |
+| `design`          | `Design`                             | `"Grey"`    | Container visual variant: `"Grey"`, `"Blue"`, `"Red"`, `"White"`, `"None"`. See below.                                                                                                                                     |
+| `dragDropEnabled` | `boolean`                            | `false`     | Enables drag-and-drop.                                                                                                                                                                                                     |
+| `dropSwapEnabled` | `boolean`                            | `false`     | Enables swap on drop (requires `dragDropEnabled`).                                                                                                                                                                         |
+| `dropFilter`      | `function \| null`                   | `null`      | `(draggedItem, column, row) => boolean`; return `false` to veto a drop target. See [Restricting drops](#restricting-drops-dropfilter-vs-the-locked-placeholder-pattern) for when a `locked` placeholder is the better fit. |
+| `showGrid`        | `boolean`                            | `false`     | Renders a debug-grid overlay that visualizes every cell position.                                                                                                                                                          |
 
 #### Aggregations
 
@@ -897,13 +897,13 @@ container model, and the same state-class contract.
 
 #### Events
 
-| Event           | Cancelable | Payload                                                                                                         |
-| --------------- | ---------- | --------------------------------------------------------------------------------------------------------------- |
-| `press`         | no         | `column`, `row`, `item`, `browserEvent`                                                                         |
-| `dragStart`     | yes        | `item`, `sourceColumn`, `sourceRow`, `browserEvent`                                                             |
-| `dragEnd`       | no         | `item`, `browserEvent`                                                                                          |
-| `dropRequested` | yes        | `dragged`, `targetColumn`, `targetRow`, `occupyingItems`, `action`, `browserEvent`                              |
-| `drop`          | no         | `dragged`, `sourceColumn`, `sourceRow`, `targetColumn`, `targetRow`, `occupyingItems`, `result`, `browserEvent` |
+| Event           | Cancelable | Payload                                                                                                             |
+| --------------- | ---------- | ------------------------------------------------------------------------------------------------------------------- |
+| `press`         | no         | `column`, `row`, `item`, `browserEvent`                                                                             |
+| `dragStart`     | yes        | `item`, `sourceColumn`, `sourceRow`, `browserEvent`                                                                 |
+| `dragEnd`       | no         | `item`, `browserEvent`                                                                                              |
+| `dropRequested` | yes        | `draggedItem`, `targetColumn`, `targetRow`, `occupyingItems`, `action`, `browserEvent`                              |
+| `drop`          | no         | `draggedItem`, `sourceColumn`, `sourceRow`, `targetColumn`, `targetRow`, `occupyingItems`, `result`, `browserEvent` |
 
 `dragStart` and `dropRequested` are cancelable: call `preventDefault()` to block the drag from starting or to veto a specific drop target, respectively. `action` on `dropRequested` is `"move"`, `"swap"`, or `"blocked"`. `result` on `drop` is a `{ success: boolean; reason: string }` object (`BasicTablarDragResult`).
 

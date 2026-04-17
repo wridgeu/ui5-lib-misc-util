@@ -245,7 +245,7 @@ export default class Tablar extends Control {
 			/**
 			 * Predicate that restricts which grid positions accept a drop.
 			 * Called during drag indicator movement and before drop execution.
-			 * Receives (column, row, draggedItem) and returns true to allow
+			 * Receives (draggedItem, column, row) and returns true to allow
 			 * or false to block. When blocked, the indicator shows "blocked".
 			 * The dropRequested event still fires for event-based handling.
 			 */
@@ -327,7 +327,7 @@ export default class Tablar extends Control {
 				allowPreventDefault: true,
 				parameters: {
 					/** The item being dragged */
-					dragged: { type: "ui5.misc.util.gridvis.tablar.TablarItem" },
+					draggedItem: { type: "ui5.misc.util.gridvis.tablar.TablarItem" },
 					/** Target 1-based column */
 					targetColumn: { type: "int" },
 					/** Target 1-based row */
@@ -353,7 +353,7 @@ export default class Tablar extends Control {
 			drop: {
 				parameters: {
 					/** The item that was dragged */
-					dragged: { type: "ui5.misc.util.gridvis.tablar.TablarItem" },
+					draggedItem: { type: "ui5.misc.util.gridvis.tablar.TablarItem" },
 					/** Original 1-based column before the drop */
 					sourceColumn: { type: "int" },
 					/** Original 1-based row before the drop */
@@ -655,6 +655,12 @@ export default class Tablar extends Control {
 		const items = this.getItems();
 		if (items.length > 0) {
 			this._focusedItemIndex = Math.min(this._focusedItemIndex, items.length - 1);
+		} else {
+			// When the aggregation empties, leaving _focusedItemIndex at its
+			// old value would point past the end after the next setItems(),
+			// and the focusin listener would mis-record indices relative to
+			// the new array.
+			this._focusedItemIndex = 0;
 		}
 
 		const domRef = this.getDomRef() as HTMLElement | null;
@@ -673,16 +679,18 @@ export default class Tablar extends Control {
 		const { signal } = this._domListenerController;
 
 		if (domRef) {
+			// Closure captures the same `items` snapshot that was passed to
+			// `setItemDomRefs`, so the index we store stays consistent with
+			// `ItemNavigation.iFocusedIndex` even if the aggregation mutates
+			// before the next render replaces this listener.
+			const itemsSnapshot = items;
 			domRef.addEventListener(
 				"focusin",
 				(e: FocusEvent) => {
 					const target = e.target as HTMLElement;
-					const item = this.getItems().find((it) => it.getDomRef()?.contains(target));
-					if (item) {
-						const idx = this.getItems().indexOf(item);
-						if (idx >= 0) {
-							this._focusedItemIndex = idx;
-						}
+					const idx = itemsSnapshot.findIndex((it) => it.getDomRef()?.contains(target));
+					if (idx >= 0) {
+						this._focusedItemIndex = idx;
 					}
 				},
 				{ signal },
@@ -1155,7 +1163,7 @@ export default class Tablar extends Control {
 		);
 
 		const allowed = this.fireDropRequested({
-			dragged: draggedControl,
+			draggedItem: draggedControl,
 			targetColumn: targetCol,
 			targetRow: targetRow,
 			occupyingItems: resolved.occupyingItems,
@@ -1166,7 +1174,7 @@ export default class Tablar extends Control {
 
 		if (!allowed) {
 			this.fireDrop({
-				dragged: draggedControl,
+				draggedItem: draggedControl,
 				sourceColumn: sourceCol,
 				sourceRow: sourceRow,
 				targetColumn: targetCol,
@@ -1203,7 +1211,7 @@ export default class Tablar extends Control {
 		}
 
 		this.fireDrop({
-			dragged: draggedControl,
+			draggedItem: draggedControl,
 			sourceColumn: sourceCol,
 			sourceRow: sourceRow,
 			targetColumn: targetCol,
@@ -1231,7 +1239,7 @@ export default class Tablar extends Control {
 	 * the tests exercise and what ships.
 	 */
 	private _updateItemPositions(
-		dragged: TablarItem,
+		draggedItem: TablarItem,
 		targetCol: number,
 		targetRow: number,
 		displacedPlacements: DisplacementPlacement[],
@@ -1247,8 +1255,8 @@ export default class Tablar extends Control {
 			p.item.setProperty("column", p.column);
 			p.item.setProperty("row", p.row);
 		}
-		dragged.setProperty("column", targetCol);
-		dragged.setProperty("row", targetRow);
+		draggedItem.setProperty("column", targetCol);
+		draggedItem.setProperty("row", targetRow);
 	}
 
 	/**
@@ -1643,14 +1651,18 @@ export default class Tablar extends Control {
 	private _applyDropFilter<T extends string>(
 		col: number,
 		row: number,
-		dragged: TablarItem,
+		draggedItem: TablarItem,
 		state: T | "blocked",
 	): T | "blocked" {
 		if (state === "blocked") return "blocked";
+		// The metadata declares `dropFilter` as `type: "function"`, so the
+		// generated `getDropFilter()` returns `Function | null` and cannot
+		// express the concrete signature. Narrow it here against the
+		// consumer-facing contract documented in JSDoc and README.
 		const filter = this.getDropFilter() as
-			| ((column: number, row: number, dragged: TablarItem) => boolean)
+			| ((draggedItem: TablarItem, column: number, row: number) => boolean)
 			| null;
-		if (typeof filter === "function" && !filter(col, row, dragged)) {
+		if (typeof filter === "function" && !filter(draggedItem, col, row)) {
 			return "blocked";
 		}
 		return state;
@@ -1669,7 +1681,7 @@ export default class Tablar extends Control {
 	 * occupant. Ordering matches `occupyingItems`.
 	 */
 	private _resolveDropAction(
-		dragged: TablarItem,
+		draggedItem: TablarItem,
 		targetCol: number,
 		targetRow: number,
 		draggedSpans: { columnSpan: number; rowSpan: number },
@@ -1687,7 +1699,7 @@ export default class Tablar extends Control {
 			this.getColumns(),
 			this.getRows(),
 			items,
-			dragged.getId(),
+			draggedItem.getId(),
 		);
 
 		let action: "move" | "swap" | "blocked" = "blocked";
@@ -1702,13 +1714,13 @@ export default class Tablar extends Control {
 			// no-op commit that would otherwise land the dragged item at the invalid
 			// target coordinates.
 			const swapMode = this.getSwapMode();
-			const sourceCol = dragged.getColumn();
-			const sourceRow = dragged.getRow();
+			const sourceCol = draggedItem.getColumn();
+			const sourceRow = draggedItem.getRow();
 			if (swapMode === "Single") {
 				if (collision.occupyingItems.length === 1) {
 					const occItem = collision.occupyingItems[0];
 					const swapPos = this._findSwapPosition(
-						dragged.getId(),
+						draggedItem.getId(),
 						draggedSpans.columnSpan,
 						draggedSpans.rowSpan,
 						targetCol,
@@ -1731,7 +1743,7 @@ export default class Tablar extends Control {
 				// For in-place rotation these differ from `draggedSpans` (the
 				// post-rotation indicator footprint), and the cells the item
 				// is actually vacating are bounded by the original spans.
-				const sourceSpans = dragged.getEffectiveSpans();
+				const sourceSpans = draggedItem.getEffectiveSpans();
 				const placements = findMultiItemDisplacement({
 					draggedNewRect: {
 						column: targetCol,
@@ -1749,7 +1761,7 @@ export default class Tablar extends Control {
 					maxColumns: this.getColumns(),
 					maxRows: this.getRows(),
 					allItems: items,
-					draggedItemId: dragged.getId(),
+					draggedItemId: draggedItem.getId(),
 					placementMode: this.getPlacementMode(),
 				});
 				if (placements !== null) {
@@ -1759,7 +1771,7 @@ export default class Tablar extends Control {
 			}
 		}
 
-		action = this._applyDropFilter(targetCol, targetRow, dragged, action);
+		action = this._applyDropFilter(targetCol, targetRow, draggedItem, action);
 		if (action !== "swap") displacedPlacements = [];
 
 		return { action, occupyingItems: collision.occupyingItems, displacedPlacements };
@@ -1769,8 +1781,8 @@ export default class Tablar extends Control {
 		const state = this._keyboardDragState;
 		if (!state) return;
 
-		const dragged = state.draggedItem;
-		const draggedSpans = this._getSpansForRotation(dragged, state.tentativeRotation);
+		const draggedItem = state.draggedItem;
+		const draggedSpans = this._getSpansForRotation(draggedItem, state.tentativeRotation);
 		const currentPhys = rotateCoordinates(
 			state.indicatorCol,
 			state.indicatorRow,
@@ -1800,7 +1812,7 @@ export default class Tablar extends Control {
 		state.indicatorRow = logical.row;
 
 		const resolved = this._resolveDropAction(
-			dragged,
+			draggedItem,
 			logical.column,
 			logical.row,
 			draggedSpans,
@@ -1868,20 +1880,20 @@ export default class Tablar extends Control {
 			return;
 		}
 
-		const dragged = state.draggedItem;
+		const draggedItem = state.draggedItem;
 		const targetCol = state.indicatorCol;
 		const targetRow = state.indicatorRow;
-		const sourceCol = dragged.getColumn();
-		const sourceRow = dragged.getRow();
+		const sourceCol = draggedItem.getColumn();
+		const sourceRow = draggedItem.getRow();
 		const tentativeRotation = state.tentativeRotation;
 
-		const draggedSpans = this._getSpansForRotation(dragged, tentativeRotation);
-		const resolved = this._resolveDropAction(dragged, targetCol, targetRow, draggedSpans);
+		const draggedSpans = this._getSpansForRotation(draggedItem, tentativeRotation);
+		const resolved = this._resolveDropAction(draggedItem, targetCol, targetRow, draggedSpans);
 
 		if (resolved.action === "blocked") {
 			this._cancelKeyboardDrag();
 			this.fireDrop({
-				dragged,
+				draggedItem,
 				sourceColumn: sourceCol,
 				sourceRow: sourceRow,
 				targetColumn: targetCol,
@@ -1898,7 +1910,7 @@ export default class Tablar extends Control {
 		}
 
 		const allowed = this.fireDropRequested({
-			dragged,
+			draggedItem,
 			targetColumn: targetCol,
 			targetRow: targetRow,
 			occupyingItems: resolved.occupyingItems,
@@ -1916,16 +1928,16 @@ export default class Tablar extends Control {
 			result = { success: false, reason: "Denied by consumer" };
 		} else if (resolved.action === "move") {
 			if (this.getDragDropAutoUpdate()) {
-				dragged.setProperty("rotation", tentativeRotation, true);
-				this._updateItemPositions(dragged, targetCol, targetRow, []);
+				draggedItem.setProperty("rotation", tentativeRotation, true);
+				this._updateItemPositions(draggedItem, targetCol, targetRow, []);
 			}
 			result = { success: true, reason: "Moved to target position" };
 		} else {
 			committedPlacements = resolved.displacedPlacements;
 			if (this.getDragDropAutoUpdate()) {
-				dragged.setProperty("rotation", tentativeRotation, true);
+				draggedItem.setProperty("rotation", tentativeRotation, true);
 				this._updateItemPositions(
-					dragged,
+					draggedItem,
 					targetCol,
 					targetRow,
 					resolved.displacedPlacements,
@@ -1935,7 +1947,7 @@ export default class Tablar extends Control {
 		}
 
 		this.fireDrop({
-			dragged,
+			draggedItem,
 			sourceColumn: sourceCol,
 			sourceRow: sourceRow,
 			targetColumn: targetCol,
@@ -1947,11 +1959,11 @@ export default class Tablar extends Control {
 		});
 
 		if (result.success) {
-			const idx = this.getItems().indexOf(dragged);
+			const idx = this.getItems().indexOf(draggedItem);
 			if (idx >= 0) this._focusItem(idx);
 			this._announce(
 				"TABLAR_A11Y_DROPPED",
-				dragged.getTitle() || dragged.getKey(),
+				draggedItem.getTitle() || draggedItem.getKey(),
 				targetCol,
 				targetRow,
 			);

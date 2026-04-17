@@ -10,6 +10,7 @@ import type {
 	Tablar$DropEvent,
 	Tablar$RotateRequestedEvent,
 } from "ui5/misc/util/gridvis/tablar/Tablar";
+import type TablarItem from "ui5/misc/util/gridvis/tablar/TablarItem";
 import type { TablarDragResult } from "ui5/misc/util/gridvis/tablar/types";
 import BaseController from "./BaseController";
 
@@ -177,7 +178,7 @@ export default class GridvisTablar extends BaseController {
 		}
 
 		if (mode === "filter") {
-			const filter = (col: number, row: number) =>
+			const filter = (_draggedItem: TablarItem, col: number, row: number) =>
 				!GridvisTablar.NO_DROP_CELLS.some((c) => c.col === col && c.row === row);
 			(this.byId("demoTablar") as Tablar)?.setDropFilter(filter);
 			(this.byId("demoTablarCustom") as Tablar)?.setDropFilter(filter);
@@ -279,7 +280,7 @@ export default class GridvisTablar extends BaseController {
 		if (result?.success) {
 			const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
 			const selectedKey = playgroundModel.getProperty("/selectedItemKey") as string;
-			const draggedItem = event.getParameter("dragged");
+			const draggedItem = event.getParameter("draggedItem");
 			if (selectedKey && draggedItem?.getKey() === selectedKey) {
 				playgroundModel.setProperty("/selectedItemColumn", draggedItem.getColumn());
 				playgroundModel.setProperty("/selectedItemRow", draggedItem.getRow());

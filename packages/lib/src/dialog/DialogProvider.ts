@@ -425,45 +425,41 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * }
 	 */
 	public once(eventType: string): Promise<Event> {
-		return new Promise<Event>((resolve, reject) => {
-			let settled = false;
+		const { promise, resolve, reject } = Promise.withResolvers<Event>();
+		let settled = false;
 
-			const eventHandler = (event?: Event) => {
-				if (settled) return;
-				settled = true;
-				if (event) {
-					resolve(event);
-				} else {
-					reject(
-						new Error(
-							`DialogProvider.once("${eventType}"): event fired without payload`,
-						),
-					);
-				}
-			};
-
-			if (this._isOpened) {
-				this._dialog.attachEventOnce(eventType, eventHandler);
+		const eventHandler = (event?: Event) => {
+			if (settled) return;
+			settled = true;
+			if (event) {
+				resolve(event);
 			} else {
-				this._deferredEventHandlers.push({
-					eventType,
-					callback: eventHandler,
-				});
-			}
-
-			// Reject when the provider's CLOSE event fires if the event we're
-			// waiting for has not fired first. The attached event handler
-			// becomes a no-op via the `settled` guard.
-			this.attachEventOnce("CLOSE", () => {
-				if (settled) return;
-				settled = true;
 				reject(
-					new Error(
-						`DialogProvider.once("${eventType}"): dialog closed before event was fired`,
-					),
+					new Error(`DialogProvider.once("${eventType}"): event fired without payload`),
 				);
-			});
+			}
+		};
+
+		if (this._isOpened) {
+			this._dialog.attachEventOnce(eventType, eventHandler);
+		} else {
+			this._deferredEventHandlers.push({ eventType, callback: eventHandler });
+		}
+
+		// Reject when the provider's CLOSE event fires if the event we're
+		// waiting for has not fired first. The attached event handler
+		// becomes a no-op via the `settled` guard.
+		this.attachEventOnce("CLOSE", () => {
+			if (settled) return;
+			settled = true;
+			reject(
+				new Error(
+					`DialogProvider.once("${eventType}"): dialog closed before event was fired`,
+				),
+			);
 		});
+
+		return promise;
 	}
 
 	/**

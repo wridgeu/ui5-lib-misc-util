@@ -27,6 +27,14 @@ declare module "./BasicTablar" {
          */
         design?: Design | PropertyBindingInfo | `{${string}}`;
         dragDropEnabled?: boolean | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * Predicate that restricts which grid positions accept a drop.
+        Called during drag indicator movement and before drop execution.
+        Receives (draggedItem, column, row) and returns true to allow
+        or false to block. When blocked, the indicator shows "blocked".
+        The dropRequested event still fires for event-based handling.
+         */
         dropFilter?: (Function | null) | PropertyBindingInfo | `{${string}}`;
         dropSwapEnabled?: boolean | PropertyBindingInfo | `{${string}}`;
 
@@ -103,7 +111,23 @@ declare module "./BasicTablar" {
         setDragDropEnabled(dragDropEnabled: boolean): this;
 
         // property: dropFilter
+
+        /**
+         * Predicate that restricts which grid positions accept a drop.
+        Called during drag indicator movement and before drop execution.
+        Receives (draggedItem, column, row) and returns true to allow
+        or false to block. When blocked, the indicator shows "blocked".
+        The dropRequested event still fires for event-based handling.
+         */
         getDropFilter(): Function | null;
+
+        /**
+         * Predicate that restricts which grid positions accept a drop.
+        Called during drag indicator movement and before drop execution.
+        Receives (draggedItem, column, row) and returns true to allow
+        or false to block. When blocked, the indicator shows "blocked".
+        The dropRequested event still fires for event-based handling.
+         */
         setDropFilter(dropFilter: Function | null): this;
 
         // property: dropSwapEnabled
@@ -262,7 +286,7 @@ declare module "./BasicTablar" {
      * Interface describing the parameters of BasicTablar's 'dropRequested' event.
      */
     export interface BasicTablar$DropRequestedEventParameters {
-        dragged?: BasicTablarItem;
+        draggedItem?: BasicTablarItem;
         targetColumn?: number;
         targetRow?: number;
         occupyingItems?: BasicTablarItem[];
@@ -274,7 +298,7 @@ declare module "./BasicTablar" {
      * Interface describing the parameters of BasicTablar's 'drop' event.
      */
     export interface BasicTablar$DropEventParameters {
-        dragged?: BasicTablarItem;
+        draggedItem?: BasicTablarItem;
         sourceColumn?: number;
         sourceRow?: number;
         targetColumn?: number;

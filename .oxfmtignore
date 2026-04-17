@@ -10,3 +10,10 @@
 # Patch-package outputs. Patch hunks are positional and oxfmt would
 # break them.
 patches/
+
+# UI5 application/library descriptors. The descriptor is read by the
+# UI5 runtime, by SAP build tooling, and by humans wiring routes /
+# targets / models — long entries belong on multiple lines for
+# readability and stable diffs. oxfmt's compaction rules pull short
+# nested objects onto a single line, which fights that convention.
+**/manifest.json

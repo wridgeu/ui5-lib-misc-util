@@ -105,6 +105,65 @@ QUnit.test("ariaLabelledBy association merges into aria-labelledby", async (asse
 	label.destroy();
 });
 
+QUnit.test(
+	"_focusedItemIndex resets to 0 when items aggregation empties",
+	async (assert: Assert) => {
+		const a = new BasicTablarItem({ key: "A", column: 1, row: 1 });
+		const b = new BasicTablarItem({ key: "B", column: 2, row: 1 });
+		const c = new BasicTablarItem({ key: "C", column: 3, row: 1 });
+		const t = new BasicTablar({ columns: 3, rows: 1, items: [a, b, c] });
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		// Focus the third item to push the internal index past 0.
+		(c.getDomRef() as HTMLElement).focus();
+		await nextUIUpdate();
+		const internals = t as unknown as { _focusedItemIndex: number };
+		assert.ok(internals._focusedItemIndex > 0, "Focused index moved past 0");
+
+		t.removeAllItems();
+		await nextUIUpdate();
+
+		assert.strictEqual(
+			internals._focusedItemIndex,
+			0,
+			"Focused index reset to 0 after removeAllItems",
+		);
+
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"focusin listener uses snapshot indexing consistent with ItemNavigation",
+	async (assert: Assert) => {
+		const a = new BasicTablarItem({ key: "A", column: 1, row: 1 });
+		const b = new BasicTablarItem({ key: "B", column: 2, row: 1 });
+		const c = new BasicTablarItem({ key: "C", column: 3, row: 1 });
+		const t = new BasicTablar({ columns: 3, rows: 1, items: [a, b, c] });
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		// Mutate aggregation between render and focusin without re-rendering.
+		// The DOM still reflects the original a-b-c order.
+		t.removeItem(c);
+		t.insertItem(c, 0);
+
+		const focusEvent = new FocusEvent("focusin", { bubbles: true });
+		Object.defineProperty(focusEvent, "target", { value: c.getDomRef() });
+		t.getDomRef()?.dispatchEvent(focusEvent);
+
+		const internals = t as unknown as { _focusedItemIndex: number };
+		assert.strictEqual(
+			internals._focusedItemIndex,
+			2,
+			"Stored index reflects the rendered snapshot, not the mutated live aggregation",
+		);
+
+		t.destroy();
+	},
+);
+
 QUnit.module("BasicTablar arrow-key navigation");
 
 QUnit.test("ArrowRight moves focus to the next item (span-aware)", async (assert: Assert) => {
@@ -294,7 +353,7 @@ QUnit.test(
 					c: number,
 					r: number,
 					occ: BasicTablarItem[],
-					dragged: BasicTablarItem,
+					draggedItem: BasicTablarItem,
 				): void;
 			}
 		)._updateDropIndicator("move", 2, 2, [], item);
@@ -323,7 +382,7 @@ QUnit.test("_updateDropIndicator repositioning swaps modifier class", async (ass
 			c: number,
 			r: number,
 			occ: BasicTablarItem[],
-			dragged: BasicTablarItem,
+			draggedItem: BasicTablarItem,
 		): void;
 	};
 
@@ -351,7 +410,7 @@ QUnit.test("_clearDropIndicator removes the indicator DOM", async (assert: Asser
 			c: number,
 			r: number,
 			occ: BasicTablarItem[],
-			dragged: BasicTablarItem,
+			draggedItem: BasicTablarItem,
 		): void;
 		_clearDropIndicator(): void;
 	};
@@ -492,7 +551,7 @@ function simulateDrop(
 				c: number,
 				r: number,
 				occ: BasicTablarItem[],
-				dragged: BasicTablarItem,
+				draggedItem: BasicTablarItem,
 			): void;
 		}
 	)._updateDropIndicator(action, targetCol, targetRow, occupyingItems, draggedItem);
@@ -647,7 +706,7 @@ type ResolveResult = {
 };
 type ResolveApi = {
 	_resolveDropAction(
-		dragged: BasicTablarItem,
+		draggedItem: BasicTablarItem,
 		targetCol: number,
 		targetRow: number,
 	): ResolveResult;
@@ -1130,7 +1189,7 @@ QUnit.test(
 		const result = (
 			tablar as unknown as {
 				_resolveDropAction(
-					dragged: BasicTablarItem,
+					draggedItem: BasicTablarItem,
 					targetCol: number,
 					targetRow: number,
 				): {

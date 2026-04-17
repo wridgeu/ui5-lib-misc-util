@@ -818,6 +818,65 @@ QUnit.test(
 );
 
 // ============================================================
+// Module: Tablar - regression: focus index hygiene
+// ============================================================
+QUnit.module("Tablar - regression: focus index hygiene", navHooks);
+
+QUnit.test(
+	"_focusedItemIndex resets to 0 when items aggregation empties",
+	async (assert: Assert) => {
+		navTablar = await renderNavLayout();
+		focusItemByKey(navTablar, "item5");
+		const before = navInternals(navTablar)._focusedItemIndex;
+		assert.ok(before > 0, "Focused index moved past 0 by focusItem");
+
+		navTablar.removeAllItems();
+		await nextUIUpdate();
+
+		assert.strictEqual(
+			navInternals(navTablar)._focusedItemIndex,
+			0,
+			"Focused index reset to 0 after removeAllItems",
+		);
+	},
+);
+
+QUnit.test(
+	"focusin records _focusedItemIndex against the render-time snapshot, not the live aggregation",
+	async (assert: Assert) => {
+		// The render-time `items` snapshot is the single source of truth for
+		// focus indexing, because that is also the array `setItemDomRefs`
+		// hands to ItemNavigation. If focusin re-derived the index from a
+		// freshly-fetched `getItems()`, an aggregation mutation between
+		// render and the next focusin (e.g. a binding refresh that defers
+		// re-render) would produce indices that no longer match what
+		// ItemNavigation believes its position is.
+		navTablar = await renderNavLayout();
+		const snapshot = navTablar.getItems().slice();
+		const target = snapshot[2];
+		const targetDom = target.getDomRef() as HTMLElement | null;
+		assert.ok(targetDom, "Target item has a DOM ref");
+
+		// Mutate aggregation order without re-rendering: live getItems() now
+		// has the previously-last item at position 0, shifting every other
+		// item by one. The DOM still reflects the snapshot.
+		const last = snapshot[snapshot.length - 1];
+		navTablar.removeItem(last);
+		navTablar.insertItem(last, 0);
+
+		const focusEvent = new FocusEvent("focusin", { bubbles: true });
+		Object.defineProperty(focusEvent, "target", { value: targetDom });
+		navTablar.getDomRef()?.dispatchEvent(focusEvent);
+
+		assert.strictEqual(
+			navInternals(navTablar)._focusedItemIndex,
+			2,
+			"Snapshot index (2), not live-aggregation index (3), is recorded",
+		);
+	},
+);
+
+// ============================================================
 // Module: Tablar - regression: drag cancellation on dimension change
 // ============================================================
 
@@ -1597,14 +1656,14 @@ async function stubAnimationMode(mode: string): Promise<void> {
 }
 
 async function performKeyboardSwap(
-	dragged: TablarItem,
+	draggedItem: TablarItem,
 	steps: ReadonlyArray<string>,
 ): Promise<void> {
-	await pressKey(dragged, " ");
+	await pressKey(draggedItem, " ");
 	for (const step of steps) {
-		await pressKey(dragged, step);
+		await pressKey(draggedItem, step);
 	}
-	await pressKey(dragged, " ");
+	await pressKey(draggedItem, " ");
 }
 
 function getSwapAnimations(dom: HTMLElement): Animation[] {
@@ -2427,7 +2486,7 @@ QUnit.test(
 
 		interface ResolveDropActionInternals {
 			_resolveDropAction(
-				dragged: TablarItem,
+				draggedItem: TablarItem,
 				targetCol: number,
 				targetRow: number,
 				draggedSpans: { columnSpan: number; rowSpan: number },
@@ -2469,7 +2528,7 @@ QUnit.test(
 
 		interface ResolveDropActionInternals {
 			_resolveDropAction(
-				dragged: TablarItem,
+				draggedItem: TablarItem,
 				targetCol: number,
 				targetRow: number,
 				draggedSpans: { columnSpan: number; rowSpan: number },
@@ -2493,6 +2552,45 @@ QUnit.test(
 			["a", "b"],
 			"occupyingItems still reports the items that would have been displaced",
 		);
+	},
+);
+
+QUnit.test(
+	"dropFilter is invoked with (draggedItem, column, row), matching BasicTablar and the README",
+	(assert: Assert) => {
+		const d = createItem({ key: "d", column: 1, row: 1 });
+		const calls: { item: TablarItem; column: number; row: number }[] = [];
+		swapModeTablar = createTablar({
+			columns: 4,
+			rows: 2,
+			dragDropEnabled: true,
+			dropSwapEnabled: false,
+			dropFilter: (item: TablarItem, column: number, row: number) => {
+				calls.push({ item, column, row });
+				return true;
+			},
+			items: [d],
+		});
+
+		interface ResolveDropActionInternals {
+			_resolveDropAction(
+				draggedItem: TablarItem,
+				targetCol: number,
+				targetRow: number,
+				draggedSpans: { columnSpan: number; rowSpan: number },
+			): {
+				action: "move" | "swap" | "blocked";
+				occupyingItems: TablarItem[];
+				displacedPlacements: DisplacementPlacement[];
+			};
+		}
+		const internals = swapModeTablar as unknown as ResolveDropActionInternals;
+		internals._resolveDropAction(d, 3, 2, { columnSpan: 1, rowSpan: 1 });
+
+		assert.strictEqual(calls.length, 1, "dropFilter invoked once");
+		assert.strictEqual(calls[0].item, d, "First arg is the dragged TablarItem");
+		assert.strictEqual(calls[0].column, 3, "Second arg is the target column");
+		assert.strictEqual(calls[0].row, 2, "Third arg is the target row");
 	},
 );
 QUnit.module("Tablar design");
@@ -2768,7 +2866,7 @@ QUnit.test("swap onto locked item: _resolveDropAction returns blocked", (assert:
 
 	interface ResolveDropInternals {
 		_resolveDropAction(
-			dragged: TablarItem,
+			draggedItem: TablarItem,
 			targetCol: number,
 			targetRow: number,
 			draggedSpans: { columnSpan: number; rowSpan: number },
@@ -2900,7 +2998,7 @@ QUnit.test(
 	"setLocked(true) on the keyboard-drag source cancels the drag",
 	async (assert: Assert) => {
 		lockedDragTablar = await setupKeyboardDragState();
-		const dragged = dragInternals(lockedDragTablar)._keyboardDragState!.draggedItem;
+		const draggedItem = dragInternals(lockedDragTablar)._keyboardDragState!.draggedItem;
 		assert.ok(dragInternals(lockedDragTablar)._keyboardDragState, "drag active before");
 
 		let dragEndFired = false;
@@ -2908,7 +3006,7 @@ QUnit.test(
 			dragEndFired = true;
 		});
 
-		dragged.setLocked(true);
+		draggedItem.setLocked(true);
 		await nextUIUpdate();
 
 		assert.strictEqual(

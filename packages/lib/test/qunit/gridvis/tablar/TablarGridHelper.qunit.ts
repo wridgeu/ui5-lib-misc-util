@@ -722,7 +722,13 @@ QUnit.test("multiple collisions returned in occupyingItems", (assert: Assert) =>
 	});
 
 	function isSwapFeasible(
-		dragged: { key: string; column: number; row: number; columnSpan: number; rowSpan: number },
+		draggedItem: {
+			key: string;
+			column: number;
+			row: number;
+			columnSpan: number;
+			rowSpan: number;
+		},
 		target: { column: number; row: number },
 		occupied: { key: string; column: number; row: number; columnSpan: number; rowSpan: number },
 		allItems: Array<{
@@ -739,8 +745,8 @@ QUnit.test("multiple collisions returned in occupyingItems", (assert: Assert) =>
 		if (
 			target.column < 1 ||
 			target.row < 1 ||
-			target.column + dragged.columnSpan - 1 > gridCols ||
-			target.row + dragged.rowSpan - 1 > gridRows
+			target.column + draggedItem.columnSpan - 1 > gridCols ||
+			target.row + draggedItem.rowSpan - 1 > gridRows
 		) {
 			return false;
 		}
@@ -748,7 +754,7 @@ QUnit.test("multiple collisions returned in occupyingItems", (assert: Assert) =>
 		// then add a copy of dragged placed at the target.
 		const filtered: TablarItem[] = [];
 		for (const gi of allItems) {
-			if (gi.key === dragged.key || gi.key === occupied.key) continue;
+			if (gi.key === draggedItem.key || gi.key === occupied.key) continue;
 			const item = createItem({
 				key: gi.key,
 				column: gi.column,
@@ -760,18 +766,18 @@ QUnit.test("multiple collisions returned in occupyingItems", (assert: Assert) =>
 			swapCleanup.push(item);
 		}
 		const draggedAtTarget = createItem({
-			key: dragged.key,
+			key: draggedItem.key,
 			column: target.column,
 			row: target.row,
-			columnSpan: dragged.columnSpan,
-			rowSpan: dragged.rowSpan,
+			columnSpan: draggedItem.columnSpan,
+			rowSpan: draggedItem.rowSpan,
 		});
 		filtered.push(draggedAtTarget);
 		swapCleanup.push(draggedAtTarget);
 
 		// Mirrors _findSwapPosition: try all positions sorted by distance from source
-		const sourceCol = dragged.column;
-		const sourceRow = dragged.row;
+		const sourceCol = draggedItem.column;
+		const sourceRow = draggedItem.row;
 		const maxCol = gridCols - occupied.columnSpan + 1;
 		const maxRow = gridRows - occupied.rowSpan + 1;
 		const candidates: Array<{ c: number; r: number; d: number }> = [];
@@ -2539,7 +2545,7 @@ QUnit.module("TablarGridHelper.findMultiItemDisplacement - locked");
 
 QUnit.test("returns null when any occupying item is locked", (assert: Assert) => {
 	const locked = createItem({ key: "L", column: 2, row: 1, locked: true });
-	const dragged = createItem({ key: "D", column: 1, row: 1 });
+	const draggedItem = createItem({ key: "D", column: 1, row: 1 });
 
 	const result = TablarGridHelper.findMultiItemDisplacement({
 		draggedNewRect: { column: 2, row: 1, columnSpan: 1, rowSpan: 1 },
@@ -2547,15 +2553,15 @@ QUnit.test("returns null when any occupying item is locked", (assert: Assert) =>
 		occupyingItems: [locked],
 		maxColumns: 4,
 		maxRows: 3,
-		allItems: [dragged, locked],
-		draggedItemId: dragged.getId(),
+		allItems: [draggedItem, locked],
+		draggedItemId: draggedItem.getId(),
 		placementMode: "NearestFit",
 	});
 
 	assert.strictEqual(result, null, "locked occupying item blocks the displacement");
 
 	locked.destroy();
-	dragged.destroy();
+	draggedItem.destroy();
 });
 
 QUnit.test("locked item outside occupying set is still a blocker", (assert: Assert) => {
@@ -2566,7 +2572,7 @@ QUnit.test("locked item outside occupying set is still a blocker", (assert: Asse
 	// 3-col x 1-row grid.
 	const occupant = createItem({ key: "O", column: 2, row: 1 });
 	const locked = createItem({ key: "L", column: 3, row: 1, locked: true });
-	const dragged = createItem({ key: "D", column: 1, row: 1 });
+	const draggedItem = createItem({ key: "D", column: 1, row: 1 });
 
 	const result = TablarGridHelper.findMultiItemDisplacement({
 		draggedNewRect: { column: 2, row: 1, columnSpan: 1, rowSpan: 1 },
@@ -2574,8 +2580,8 @@ QUnit.test("locked item outside occupying set is still a blocker", (assert: Asse
 		occupyingItems: [occupant],
 		maxColumns: 3,
 		maxRows: 1,
-		allItems: [dragged, occupant, locked],
-		draggedItemId: dragged.getId(),
+		allItems: [draggedItem, occupant, locked],
+		draggedItemId: draggedItem.getId(),
 		placementMode: "NearestFit",
 	});
 
@@ -2590,7 +2596,7 @@ QUnit.test("locked item outside occupying set is still a blocker", (assert: Asse
 
 	occupant.destroy();
 	locked.destroy();
-	dragged.destroy();
+	draggedItem.destroy();
 });
 
 QUnit.test(
@@ -2609,7 +2615,7 @@ QUnit.test(
 		// Verifies that the locked item in allItems acts as a natural blocker.
 		// If the locked item were NOT in allItems / otherItems, (1,1) would be
 		// available and the occupant could land there - result would be non-null.
-		const dragged = createItem({ key: "D", column: 3, row: 1 });
+		const draggedItem = createItem({ key: "D", column: 3, row: 1 });
 		const locked = createItem({ key: "L", column: 1, row: 1, locked: true });
 		const occupant = createItem({ key: "O", column: 2, row: 1 });
 
@@ -2619,8 +2625,8 @@ QUnit.test(
 			occupyingItems: [occupant],
 			maxColumns: 2,
 			maxRows: 1,
-			allItems: [dragged, locked, occupant],
-			draggedItemId: dragged.getId(),
+			allItems: [draggedItem, locked, occupant],
+			draggedItemId: draggedItem.getId(),
 			placementMode: "NearestFit",
 		});
 
@@ -2630,7 +2636,7 @@ QUnit.test(
 			"no landing cell for occupant because locked blocks the only free alternative",
 		);
 
-		dragged.destroy();
+		draggedItem.destroy();
 		locked.destroy();
 		occupant.destroy();
 	},

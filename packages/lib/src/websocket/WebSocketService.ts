@@ -238,6 +238,15 @@ export default class WebSocketService extends EventProvider {
 	}
 
 	private _onMessage(event: WebSocket$MessageEvent): void {
+		// Drop frames that arrive after close() / destroy(): the user has
+		// signalled they no longer want events, the underlying socket may be
+		// gone, and any downstream handler that calls back into send() would
+		// fail. Gate on `_closed` (the user-intent signal set by close())
+		// rather than on `_socket === null`, so unit tests that exercise
+		// `_onMessage` directly without going through setupConnection() are
+		// not blocked.
+		if (this._closed) return;
+
 		const params = event.getParameters() as {
 			data?: string;
 			pcpFields?: Record<string, unknown>;

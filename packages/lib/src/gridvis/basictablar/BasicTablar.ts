@@ -72,6 +72,13 @@ export default class BasicTablar extends Control {
 				defaultValue: "Grey",
 			},
 			dragDropEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
+			/**
+			 * Predicate that restricts which grid positions accept a drop.
+			 * Called during drag indicator movement and before drop execution.
+			 * Receives (draggedItem, column, row) and returns true to allow
+			 * or false to block. When blocked, the indicator shows "blocked".
+			 * The dropRequested event still fires for event-based handling.
+			 */
 			dropFilter: { type: "function", group: "Behavior", defaultValue: null },
 			dropSwapEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
 			/** Whether to show a debug grid overlay visualizing all cell positions */
@@ -132,7 +139,7 @@ export default class BasicTablar extends Control {
 			dropRequested: {
 				allowPreventDefault: true,
 				parameters: {
-					dragged: { type: "ui5.misc.util.gridvis.basictablar.BasicTablarItem" },
+					draggedItem: { type: "ui5.misc.util.gridvis.basictablar.BasicTablarItem" },
 					targetColumn: { type: "int" },
 					targetRow: { type: "int" },
 					occupyingItems: { type: "ui5.misc.util.gridvis.basictablar.BasicTablarItem[]" },
@@ -142,7 +149,7 @@ export default class BasicTablar extends Control {
 			},
 			drop: {
 				parameters: {
-					dragged: { type: "ui5.misc.util.gridvis.basictablar.BasicTablarItem" },
+					draggedItem: { type: "ui5.misc.util.gridvis.basictablar.BasicTablarItem" },
 					sourceColumn: { type: "int" },
 					sourceRow: { type: "int" },
 					targetColumn: { type: "int" },
@@ -274,6 +281,12 @@ export default class BasicTablar extends Control {
 		const items = this.getItems();
 		if (items.length > 0) {
 			this._focusedItemIndex = Math.min(this._focusedItemIndex, items.length - 1);
+		} else {
+			// When the aggregation empties, leaving _focusedItemIndex at its
+			// old value would point past the end after the next setItems(),
+			// and the focusin listener would mis-record indices relative to
+			// the new array.
+			this._focusedItemIndex = 0;
 		}
 
 		const domRef = this.getDomRef() as HTMLElement | null;
@@ -297,12 +310,16 @@ export default class BasicTablar extends Control {
 		const { signal } = this._domListenerController;
 
 		if (domRef) {
+			// Closure captures the same `items` snapshot that was passed to
+			// `setItemDomRefs`, so the index we store stays consistent with
+			// `ItemNavigation.iFocusedIndex` even if the aggregation mutates
+			// before the next render replaces this listener.
+			const itemsSnapshot = items;
 			domRef.addEventListener(
 				"focusin",
 				(e: FocusEvent) => {
 					const target = e.target as HTMLElement;
-					const allItems = this.getItems();
-					const idx = allItems.findIndex((it) => it.getDomRef()?.contains(target));
+					const idx = itemsSnapshot.findIndex((it) => it.getDomRef()?.contains(target));
 					if (idx >= 0) this._focusedItemIndex = idx;
 				},
 				{ signal },
@@ -571,12 +588,12 @@ export default class BasicTablar extends Control {
 	 * Returns "move", "swap", or "blocked".
 	 */
 	_resolveDropAction(
-		dragged: BasicTablarItem,
+		draggedItem: BasicTablarItem,
 		targetCol: number,
 		targetRow: number,
 	): { action: "move" | "swap" | "blocked"; swapPos?: { column: number; row: number } } {
-		const colSpan = dragged.getColumnSpan();
-		const rowSpan = dragged.getRowSpan();
+		const colSpan = draggedItem.getColumnSpan();
+		const rowSpan = draggedItem.getRowSpan();
 		const items = this.getItems();
 		const cols = this.getColumns();
 		const rows = this.getRows();
@@ -601,7 +618,7 @@ export default class BasicTablar extends Control {
 			cols,
 			rows,
 			items,
-			dragged.getId(),
+			draggedItem.getId(),
 		);
 
 		if (collision.fits) {
@@ -614,12 +631,12 @@ export default class BasicTablar extends Control {
 				return { action: "blocked" };
 			}
 			const otherItems = items.filter(
-				(it) => it.getId() !== dragged.getId() && it.getId() !== occItem.getId(),
+				(it) => it.getId() !== draggedItem.getId() && it.getId() !== occItem.getId(),
 			);
 			const occCS = occItem.getColumnSpan();
 			const occRS = occItem.getRowSpan();
-			const srcCol = dragged.getColumn();
-			const srcRow = dragged.getRow();
+			const srcCol = draggedItem.getColumn();
+			const srcRow = draggedItem.getRow();
 
 			// Find an anchor for the occupant such that its footprint
 			// contains the dragged's source cell. For a 1×1 occupant this
@@ -699,7 +716,7 @@ export default class BasicTablar extends Control {
 		const allowed = this.fireEvent(
 			"dropRequested",
 			{
-				dragged: draggedItem,
+				draggedItem,
 				targetColumn: state.targetColumn,
 				targetRow: state.targetRow,
 				occupyingItems: state.occupyingItems,
@@ -727,7 +744,7 @@ export default class BasicTablar extends Control {
 		}
 
 		this.fireEvent("drop", {
-			dragged: draggedItem,
+			draggedItem,
 			sourceColumn,
 			sourceRow,
 			targetColumn: state.targetColumn,
@@ -750,7 +767,7 @@ export default class BasicTablar extends Control {
 	}
 
 	private _applyMoveOrSwap(
-		dragged: BasicTablarItem,
+		draggedItem: BasicTablarItem,
 		targetColumn: number,
 		targetRow: number,
 		occupying: BasicTablarItem[],
@@ -758,13 +775,13 @@ export default class BasicTablar extends Control {
 		swapPos?: { column: number; row: number },
 	): void {
 		if (action === "swap" && occupying[0]) {
-			const occTargetCol = swapPos?.column ?? dragged.getColumn();
-			const occTargetRow = swapPos?.row ?? dragged.getRow();
+			const occTargetCol = swapPos?.column ?? draggedItem.getColumn();
+			const occTargetRow = swapPos?.row ?? draggedItem.getRow();
 			occupying[0].setColumn(occTargetCol);
 			occupying[0].setRow(occTargetRow);
 		}
-		dragged.setColumn(targetColumn);
-		dragged.setRow(targetRow);
+		draggedItem.setColumn(targetColumn);
+		draggedItem.setRow(targetRow);
 	}
 
 	private _updateDropIndicator(
@@ -772,7 +789,7 @@ export default class BasicTablar extends Control {
 		targetColumn: number,
 		targetRow: number,
 		occupyingItems: BasicTablarItem[],
-		dragged: BasicTablarItem,
+		draggedItem: BasicTablarItem,
 		swapPos?: { column: number; row: number },
 	): void {
 		this._dropIndicatorState = { action, targetColumn, targetRow, occupyingItems, swapPos };
@@ -807,8 +824,8 @@ export default class BasicTablar extends Control {
 
 		const indicator = this._dropIndicatorEl;
 
-		indicator.style.gridColumn = `${targetColumn} / span ${dragged.getColumnSpan()}`;
-		indicator.style.gridRow = `${targetRow} / span ${dragged.getRowSpan()}`;
+		indicator.style.gridColumn = `${targetColumn} / span ${draggedItem.getColumnSpan()}`;
+		indicator.style.gridRow = `${targetRow} / span ${draggedItem.getRowSpan()}`;
 
 		indicator.classList.toggle("ui5MiscUtilBasicTablarDropIndicator--valid", action === "move");
 		indicator.classList.toggle("ui5MiscUtilBasicTablarDropIndicator--swap", action === "swap");
@@ -1097,20 +1114,20 @@ export default class BasicTablar extends Control {
 
 		const cols = this.getColumns();
 		const rows = this.getRows();
-		const dragged = state.draggedItem;
-		const colSpan = dragged.getColumnSpan();
-		const rowSpan = dragged.getRowSpan();
+		const draggedItem = state.draggedItem;
+		const colSpan = draggedItem.getColumnSpan();
+		const rowSpan = draggedItem.getRowSpan();
 
 		// Clamp to grid bounds
 		if (newCol < 1 || newCol + colSpan - 1 > cols) return;
 		if (newRow < 1 || newRow + rowSpan - 1 > rows) return;
 
-		const resolved = this._resolveDropAction(dragged, newCol, newRow);
+		const resolved = this._resolveDropAction(draggedItem, newCol, newRow);
 		const filter = this.getDropFilter();
 		const filteredAction: "move" | "swap" | "blocked" =
 			resolved.action !== "blocked" &&
 			typeof filter === "function" &&
-			!filter(dragged, newCol, newRow)
+			!filter(draggedItem, newCol, newRow)
 				? "blocked"
 				: resolved.action;
 
@@ -1119,7 +1136,7 @@ export default class BasicTablar extends Control {
 			const items = this.getItems();
 			const occ: BasicTablarItem[] = [];
 			for (const it of items) {
-				if (it.getId() === dragged.getId()) continue;
+				if (it.getId() === draggedItem.getId()) continue;
 				const itCol = it.getColumn();
 				const itRow = it.getRow();
 				const itColSpan = it.getColumnSpan();
@@ -1186,7 +1203,7 @@ export default class BasicTablar extends Control {
 		const allowed = this.fireEvent(
 			"dropRequested",
 			{
-				dragged: draggedItem,
+				draggedItem,
 				targetColumn: indicatorColumn,
 				targetRow: indicatorRow,
 				occupyingItems,
@@ -1222,7 +1239,7 @@ export default class BasicTablar extends Control {
 
 		this.fireEvent("dragEnd", { item: draggedItemRef, browserEvent: event });
 		this.fireEvent("drop", {
-			dragged: draggedItemRef,
+			draggedItem: draggedItemRef,
 			sourceColumn,
 			sourceRow,
 			targetColumn: indicatorColumn,

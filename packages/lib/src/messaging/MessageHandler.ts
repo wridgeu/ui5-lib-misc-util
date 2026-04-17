@@ -36,7 +36,9 @@ const LOG_COMPONENT = "ui5.misc.util.messaging.MessageHandler";
  */
 export default class MessageHandler extends BaseObject {
 	private _resourceBundle?: ResourceBundle;
+	private _resourceBundleReady?: Promise<void>;
 	private _ownMessages: Set<Message> = new Set();
+	private _destroyed = false;
 
 	/**
 	 * Creates a new MessageHandler bound to the given component.
@@ -50,9 +52,29 @@ export default class MessageHandler extends BaseObject {
 	}
 
 	public override destroy(): void {
+		// Set the destroyed flag before clearing state so any deferred
+		// _whenBundleReady task that resolves after this point can short
+		// out before touching MessageBox/MessageToast/Messaging.
+		this._destroyed = true;
 		this.clearMessages();
 		this._resourceBundle = undefined;
+		this._resourceBundleReady = undefined;
 		super.destroy();
+	}
+
+	/**
+	 * Resolves once the i18n ResourceBundle is loaded. Modern UI5 application
+	 * templates declare i18n with `async: true` in the manifest (the
+	 * recommended path; sync ResourceModel access has been emitting
+	 * deprecation warnings for several minor versions and was disallowed in
+	 * UI5 2.x). In async mode the bundle loads off the critical path;
+	 * awaiting this guarantees that subsequent show/confirm calls resolve
+	 * i18n keys against the loaded bundle without going through the
+	 * internal deferral hop. With sync i18n the returned promise is already
+	 * resolved.
+	 */
+	public whenReady(): Promise<void> {
+		return this._resourceBundleReady ?? Promise.resolve();
 	}
 
 	// ---------------------------------------------------------------------------
@@ -61,22 +83,47 @@ export default class MessageHandler extends BaseObject {
 
 	private _initResourceBundle(component: Component): void {
 		const i18nModel = component.getModel("i18n") as ResourceModel | undefined;
-		if (i18nModel) {
-			const bundleOrPromise = i18nModel.getResourceBundle();
-			if (bundleOrPromise instanceof Promise) {
-				bundleOrPromise
-					.then((bundle) => {
-						this._resourceBundle = bundle;
-					})
-					.catch((error: unknown) => {
-						const detail =
-							error instanceof Error ? (error.stack ?? error.message) : String(error);
-						Log.error("Failed to load i18n ResourceBundle", detail, LOG_COMPONENT);
-					});
-			} else {
-				this._resourceBundle = bundleOrPromise as ResourceBundle;
-			}
+		if (!i18nModel) return;
+		const bundleOrPromise = i18nModel.getResourceBundle();
+		if (bundleOrPromise instanceof Promise) {
+			this._resourceBundleReady = bundleOrPromise
+				.then((bundle) => {
+					this._resourceBundle = bundle;
+				})
+				.catch((error: unknown) => {
+					const detail =
+						error instanceof Error ? (error.stack ?? error.message) : String(error);
+					Log.error("Failed to load i18n ResourceBundle", detail, LOG_COMPONENT);
+				});
+		} else {
+			this._resourceBundle = bundleOrPromise as ResourceBundle;
 		}
+	}
+
+	/**
+	 * Runs `task` synchronously when the ResourceBundle is already available
+	 * (async i18n that has finished loading, or sync i18n) and defers it to
+	 * the load completion otherwise. Modern UI5 application templates
+	 * configure i18n as async, so the deferred path is the common one for
+	 * calls made early in the component lifecycle. Public methods that
+	 * produce side effects (show, confirm) route through this so messages
+	 * display with resolved text instead of raw keys when called during the
+	 * async load gap.
+	 */
+	private _whenBundleReady(task: () => void): void {
+		if (this._resourceBundle || !this._resourceBundleReady) {
+			task();
+			return;
+		}
+		this._resourceBundleReady.then(() => {
+			// Drop the deferred task if destroy() ran between the show()/
+			// confirm() call that scheduled it and the bundle resolution:
+			// otherwise the late task would call MessageToast/MessageBox or
+			// add untracked entries to the global Messaging model after the
+			// owning component is gone.
+			if (this._destroyed) return;
+			task();
+		});
 	}
 
 	// ---------------------------------------------------------------------------
@@ -129,43 +176,45 @@ export default class MessageHandler extends BaseObject {
 	 * @param options - Display options including type, message key, and display mode
 	 */
 	public show(options: IShowOptions): void {
-		const message = this._resolveText(options.messageKey, options.messageArgs);
-		const title = options.titleKey ? this._resolveText(options.titleKey) : undefined;
-		const displayMode = options.displayMode ?? MessageDisplayMode.BOX;
+		this._whenBundleReady(() => {
+			const message = this._resolveText(options.messageKey, options.messageArgs);
+			const title = options.titleKey ? this._resolveText(options.titleKey) : undefined;
+			const displayMode = options.displayMode ?? MessageDisplayMode.BOX;
 
-		if (options.persist) {
-			this.addMessage({
-				type: options.type,
-				messageKey: options.messageKey,
-				messageArgs: options.messageArgs,
-				descriptionKey: options.descriptionKey,
-				group: options.group,
-				persistent: true,
-			});
-		}
+			if (options.persist) {
+				this.addMessage({
+					type: options.type,
+					messageKey: options.messageKey,
+					messageArgs: options.messageArgs,
+					descriptionKey: options.descriptionKey,
+					group: options.group,
+					persistent: true,
+				});
+			}
 
-		switch (displayMode) {
-			case MessageDisplayMode.TOAST:
-				MessageToast.show(message);
-				break;
+			switch (displayMode) {
+				case MessageDisplayMode.TOAST:
+					MessageToast.show(message);
+					break;
 
-			case MessageDisplayMode.POPOVER:
-				if (!options.persist) {
-					this.addMessage({
-						type: options.type,
-						messageKey: options.messageKey,
-						messageArgs: options.messageArgs,
-						descriptionKey: options.descriptionKey,
-						group: options.group,
-					});
-				}
-				break;
+				case MessageDisplayMode.POPOVER:
+					if (!options.persist) {
+						this.addMessage({
+							type: options.type,
+							messageKey: options.messageKey,
+							messageArgs: options.messageArgs,
+							descriptionKey: options.descriptionKey,
+							group: options.group,
+						});
+					}
+					break;
 
-			case MessageDisplayMode.BOX:
-			default:
-				this._showMessageBox(options.type, message, title);
-				break;
-		}
+				case MessageDisplayMode.BOX:
+				default:
+					this._showMessageBox(options.type, message, title);
+					break;
+			}
+		});
 	}
 
 	private _showMessageBox(type: MessageType, message: string, title?: string): void {
@@ -398,23 +447,27 @@ export default class MessageHandler extends BaseObject {
 	 * @param options - Confirmation options including message, title, actions, and callback
 	 */
 	public confirm(options: IConfirmOptions): void {
-		const message = this._resolveText(options.messageKey);
-		const title = options.titleKey ? this._resolveText(options.titleKey) : undefined;
-		const resolvedActions = options.actions.map((actionKey) => this._resolveText(actionKey));
-		const emphasizedAction =
-			options.emphasizedAction !== undefined
-				? resolvedActions[options.emphasizedAction]
-				: undefined;
+		this._whenBundleReady(() => {
+			const message = this._resolveText(options.messageKey);
+			const title = options.titleKey ? this._resolveText(options.titleKey) : undefined;
+			const resolvedActions = options.actions.map((actionKey) =>
+				this._resolveText(actionKey),
+			);
+			const emphasizedAction =
+				options.emphasizedAction !== undefined
+					? resolvedActions[options.emphasizedAction]
+					: undefined;
 
-		MessageBox.show(message, {
-			icon: MessageBox.Icon.QUESTION,
-			title,
-			actions: resolvedActions,
-			emphasizedAction,
-			onClose: (selectedAction: string) => {
-				const index = resolvedActions.indexOf(selectedAction);
-				options.onClose(index);
-			},
+			MessageBox.show(message, {
+				icon: MessageBox.Icon.QUESTION,
+				title,
+				actions: resolvedActions,
+				emphasizedAction,
+				onClose: (selectedAction: string) => {
+					const index = resolvedActions.indexOf(selectedAction);
+					options.onClose(index);
+				},
+			});
 		});
 	}
 }
