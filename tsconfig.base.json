@@ -15,7 +15,6 @@
 		"noImplicitReturns": true,
 		"noUnusedLocals": true,
 		"noUnusedParameters": true,
-		"rootDir": ".",
-		"composite": true
+		"rootDir": "."
 	}
 }
