@@ -164,3 +164,135 @@ QUnit.test("grid has role=grid with correct colcount and rowcount", async (asser
 	assert.ok(grid.style.gridTemplateRows.includes("repeat(4"));
 	t.destroy();
 });
+
+QUnit.module("Tote - segment placement");
+
+QUnit.test("single segment renders with correct grid-column/grid-row", async (assert: Assert) => {
+	const t = createTote({
+		columns: 2,
+		rows: 2,
+		segments: [createSegment({ key: "A", logPos: 12, title: "A" })],
+	});
+	const dom = await placeAndRender(t);
+	const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	assert.ok(cell);
+	assert.strictEqual(cell.style.gridColumn, "2 / span 1");
+	assert.strictEqual(cell.style.gridRow, "1 / span 1");
+	t.destroy();
+});
+
+QUnit.test("span > 1 renders correct grid-column-span", async (assert: Assert) => {
+	const t = createTote({
+		columns: 2,
+		rows: 2,
+		segments: [
+			createSegment({ key: "A", logPos: 11, columnSpan: 2 }),
+			createSegment({ key: "B", logPos: 21 }),
+			createSegment({ key: "C", logPos: 22 }),
+		],
+	});
+	const dom = await placeAndRender(t);
+	const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	assert.strictEqual(a.style.gridColumn, "1 / span 2");
+	t.destroy();
+});
+
+QUnit.test("empty cells render as placeholders", async (assert: Assert) => {
+	const t = createTote({
+		columns: 2,
+		rows: 2,
+		segments: [createSegment({ key: "A", logPos: 11 })],
+	});
+	const dom = await placeAndRender(t);
+	const empties = dom.querySelectorAll(".ui5MiscUtilToteSegment--empty");
+	assert.strictEqual(empties.length, 3, "3 empty cells for a 2x2 with 1 segment");
+	t.destroy();
+});
+
+QUnit.test("full cover leaves no empty cells", async (assert: Assert) => {
+	const t = createTote({
+		columns: 2,
+		rows: 2,
+		segments: [createSegment({ key: "A", logPos: 11, columnSpan: 2, rowSpan: 2 })],
+	});
+	const dom = await placeAndRender(t);
+	const empties = dom.querySelectorAll(".ui5MiscUtilToteSegment--empty");
+	assert.strictEqual(empties.length, 0);
+	t.destroy();
+});
+
+QUnit.test("default title/subtitle render when content is empty", async (assert: Assert) => {
+	const t = createTote({
+		segments: [createSegment({ key: "A", logPos: 11, title: "Hi", subtitle: "Sub" })],
+	});
+	const dom = await placeAndRender(t);
+	const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	assert.strictEqual(cell.querySelector(".ui5MiscUtilToteSegment__title")?.textContent, "Hi");
+	assert.strictEqual(cell.querySelector(".ui5MiscUtilToteSegment__subtitle")?.textContent, "Sub");
+	t.destroy();
+});
+
+QUnit.test("state class is applied", async (assert: Assert) => {
+	const t = createTote({
+		segments: [createSegment({ key: "A", logPos: 11, state: "warning" })],
+	});
+	const dom = await placeAndRender(t);
+	const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	assert.ok(cell.classList.contains("ui5MiscUtilToteSegment--warning"));
+	t.destroy();
+});
+
+QUnit.test("invalid logPos skips placement", async (assert: Assert) => {
+	const t = createTote({
+		segments: [
+			createSegment({ key: "bad", logPos: 0 }),
+			createSegment({ key: "ok", logPos: 11 }),
+		],
+	});
+	const dom = await placeAndRender(t);
+	assert.notOk(dom.querySelector('[data-tote-key="bad"]'), "bad segment not rendered");
+	assert.ok(dom.querySelector('[data-tote-key="ok"]'), "good segment rendered");
+	t.destroy();
+});
+
+QUnit.test("overflowing span is clamped", async (assert: Assert) => {
+	const t = createTote({
+		columns: 2,
+		rows: 2,
+		segments: [createSegment({ key: "A", logPos: 12, columnSpan: 3 })],
+	});
+	const dom = await placeAndRender(t);
+	const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	assert.strictEqual(cell.style.gridColumn, "2 / span 1", "clamped from 3 to 1");
+	t.destroy();
+});
+
+QUnit.test("startCorner TopRight mirrors placement", async (assert: Assert) => {
+	const t = createTote({
+		columns: 2,
+		rows: 2,
+		startCorner: "TopRight",
+		segments: [createSegment({ key: "A", logPos: 11 })],
+	});
+	const dom = await placeAndRender(t);
+	const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	assert.strictEqual(cell.style.gridColumn, "2 / span 1", "logPos 11 maps to visual col 2");
+	assert.strictEqual(cell.style.gridRow, "1 / span 1");
+	t.destroy();
+});
+
+QUnit.test("aria attributes on segment cell", async (assert: Assert) => {
+	const t = createTote({
+		columns: 3,
+		rows: 2,
+		segments: [createSegment({ key: "A", logPos: 12, columnSpan: 2 })],
+	});
+	const dom = await placeAndRender(t);
+	const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	assert.strictEqual(cell.getAttribute("role"), "gridcell");
+	assert.strictEqual(cell.getAttribute("aria-colindex"), "2");
+	assert.strictEqual(cell.getAttribute("aria-rowindex"), "1");
+	assert.strictEqual(cell.getAttribute("aria-colspan"), "2");
+	assert.notOk(cell.hasAttribute("aria-rowspan"), "rowspan omitted when 1");
+	t.destroy();
+});
