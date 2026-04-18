@@ -10,7 +10,7 @@
 	padding: var(--ui5MiscUtilTote-padding, 0.5rem);
 	display: flex;
 	flex-direction: column;
-	gap: var(--ui5MiscUtilTote-gap, 0.25rem);
+	gap: var(--ui5MiscUtilTote-gap, 0.5rem);
 }
 
 .ui5MiscUtilTote__header {
@@ -32,12 +32,13 @@
 }
 
 .ui5MiscUtilTote__grid {
-	gap: var(--ui5MiscUtilTote-gap, 0.25rem);
+	gap: var(--ui5MiscUtilTote-gap, 0.5rem);
 	flex: 1 1 auto;
 }
 
 .ui5MiscUtilToteSegment {
-	border: 1px solid var(--sapTile_BorderColor);
+	border: 1px solid var(--sapList_BorderColor);
+	background: var(--sapList_Background);
 	padding: var(--ui5MiscUtilToteSegment-padding, 0.25rem);
 	box-sizing: border-box;
 	display: flex;
@@ -45,6 +46,8 @@
 	overflow: hidden;
 	cursor: pointer;
 	outline-offset: -2px;
+	-webkit-user-select: none;
+	user-select: none;
 }
 
 .ui5MiscUtilToteSegment--empty {

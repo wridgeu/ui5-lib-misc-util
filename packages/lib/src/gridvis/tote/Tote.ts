@@ -128,6 +128,36 @@ export default class Tote extends Control {
 		return this;
 	}
 
+	/**
+	 * Overrides the generated setter to suppress full control invalidation on
+	 * selection change. Toggling a single CSS modifier class does not require a
+	 * DOM rebuild; re-rendering the whole grid on every click introduces visible
+	 * focus lag. The property change still fires so two-way bindings flow through.
+	 */
+	setSelectedKey(selectedKey: string): this {
+		const previousValue = this.getSelectedKey();
+		const next = selectedKey ?? "";
+		if (previousValue === next) {
+			return this;
+		}
+		// suppress invalidation — toggle the modifier class in place instead
+		this.setProperty("selectedKey", next, true);
+		const dom = this.getDomRef();
+		if (!dom) {
+			return this;
+		}
+		const SELECTED_CLASS = "ui5MiscUtilToteSegment--selected";
+		if (previousValue) {
+			const previousEl = dom.querySelector(`[data-tote-key="${CSS.escape(previousValue)}"]`);
+			previousEl?.classList.remove(SELECTED_CLASS);
+		}
+		if (next) {
+			const nextEl = dom.querySelector(`[data-tote-key="${CSS.escape(next)}"]`);
+			nextEl?.classList.add(SELECTED_CLASS);
+		}
+		return this;
+	}
+
 	private _clampDimension(name: "columns" | "rows", value: number): number {
 		if (value > 9) {
 			Log.warning(
@@ -211,7 +241,7 @@ export default class Tote extends Control {
 		});
 
 		if (!defaultPrevented && selectionChanged) {
-			this.setProperty("selectedKey", key);
+			this.setSelectedKey(key);
 		}
 	}
 

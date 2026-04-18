@@ -465,6 +465,47 @@ QUnit.test("selectedKey pointing to unknown segment is silent", async (assert: A
 	t.destroy();
 });
 
+QUnit.test(
+	"setSelectedKey toggles --selected class without re-rendering",
+	async (assert: Assert) => {
+		const t = createTote({
+			segments: [
+				createSegment({ key: "A", logPos: 11 }),
+				createSegment({ key: "B", logPos: 12 }),
+			],
+		});
+		const dom = await placeAndRender(t);
+		const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+		const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
+
+		// Mark DOM nodes so we can verify they survive the selection change.
+		(a as unknown as { _marker?: true })._marker = true;
+		(b as unknown as { _marker?: true })._marker = true;
+
+		t.setSelectedKey("A");
+		await nextUIUpdate();
+		assert.ok(a.classList.contains("ui5MiscUtilToteSegment--selected"), "A is selected");
+		assert.notOk(b.classList.contains("ui5MiscUtilToteSegment--selected"), "B is not selected");
+		assert.strictEqual(
+			(a as unknown as { _marker?: true })._marker,
+			true,
+			"A DOM survived (no re-render)",
+		);
+
+		t.setSelectedKey("B");
+		await nextUIUpdate();
+		assert.notOk(a.classList.contains("ui5MiscUtilToteSegment--selected"), "A unselected");
+		assert.ok(b.classList.contains("ui5MiscUtilToteSegment--selected"), "B is now selected");
+		assert.strictEqual(
+			(b as unknown as { _marker?: true })._marker,
+			true,
+			"B DOM survived (no re-render)",
+		);
+
+		t.destroy();
+	},
+);
+
 QUnit.module("Tote - keyboard Tab / Home / End");
 
 function keydown(el: HTMLElement, code: string): void {
