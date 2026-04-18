@@ -1290,7 +1290,7 @@ The Tote header uses three layers of escalating power:
 </tote:Tote>
 ```
 
-> Note: For toolbar-style header chrome (action buttons, search inputs, multi-control layouts), wrap the Tote in `sap.m.Panel` and use its `headerToolbar` aggregation. The Tote's `header` aggregation is sized for identity content (titles, status badges, icons); toolbars belong on the outer container.
+> Note: If the header needs a toolbar (action buttons, search inputs, multi-control layouts), wrap the Tote in `sap.m.Panel` and use its `headerToolbar` aggregation. The Tote's `header` aggregation is sized for identity content (titles, status badges, icons); toolbars belong on the outer container.
 
 This three-layer pattern matches the precedent used by `ToteSegment` (string `title`/`subtitle` + `content` aggregation override). The same approach is being considered for `Tablar` / `BasicTablar`; see issue #48.
 
