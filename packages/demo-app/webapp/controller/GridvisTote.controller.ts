@@ -1,3 +1,4 @@
+import type { Select$ChangeEvent } from "sap/m/Select";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import type { Tote$SegmentPressEvent } from "ui5/misc/util/gridvis/tote/Tote";
 import BaseController from "./BaseController";
@@ -12,6 +13,13 @@ interface ToteSegmentData {
 	state: string;
 }
 
+interface ToteScenario {
+	name: string;
+	columns: number;
+	rows: number;
+	segments: ToteSegmentData[];
+}
+
 /**
  * Controller for the Tote demo page. The view ships two variants on one
  * page: a generic playground and an EWM-flavoured variant demonstrating
@@ -20,6 +28,178 @@ interface ToteSegmentData {
  * @namespace demo.util.app.controller
  */
 export default class GridvisTote extends BaseController {
+	private static readonly DEFAULT_SEGMENTS: ToteSegmentData[] = [
+		{
+			key: "A",
+			logPos: 11,
+			columnSpan: 1,
+			rowSpan: 1,
+			title: "A",
+			subtitle: "",
+			state: "success",
+		},
+		{
+			key: "B",
+			logPos: 12,
+			columnSpan: 1,
+			rowSpan: 1,
+			title: "B",
+			subtitle: "",
+			state: "",
+		},
+		{
+			key: "C",
+			logPos: 21,
+			columnSpan: 1,
+			rowSpan: 1,
+			title: "C",
+			subtitle: "",
+			state: "warning",
+		},
+		{
+			key: "D",
+			logPos: 22,
+			columnSpan: 1,
+			rowSpan: 1,
+			title: "D",
+			subtitle: "",
+			state: "",
+		},
+	];
+
+	private static readonly SCENARIOS: ToteScenario[] = [
+		{
+			name: "Default 2x2 with states",
+			columns: 2,
+			rows: 2,
+			segments: GridvisTote.DEFAULT_SEGMENTS,
+		},
+		{
+			name: "3x3 plain",
+			columns: 3,
+			rows: 3,
+			segments: (() => {
+				const segs: ToteSegmentData[] = [];
+				for (let r = 1; r <= 3; r++) {
+					for (let c = 1; c <= 3; c++) {
+						segs.push({
+							key: `${r}-${c}`,
+							logPos: r * 10 + c,
+							columnSpan: 1,
+							rowSpan: 1,
+							title: `${r}-${c}`,
+							subtitle: "",
+							state: "",
+						});
+					}
+				}
+				return segs;
+			})(),
+		},
+		{
+			name: "Spanning top row",
+			columns: 2,
+			rows: 2,
+			segments: [
+				{
+					key: "top",
+					logPos: 11,
+					columnSpan: 2,
+					rowSpan: 1,
+					title: "Top (2-wide)",
+					subtitle: "columnSpan=2",
+					state: "success",
+				},
+				{
+					key: "bl",
+					logPos: 21,
+					columnSpan: 1,
+					rowSpan: 1,
+					title: "BL",
+					subtitle: "",
+					state: "",
+				},
+				{
+					key: "br",
+					logPos: 22,
+					columnSpan: 1,
+					rowSpan: 1,
+					title: "BR",
+					subtitle: "",
+					state: "warning",
+				},
+			],
+		},
+		{
+			name: "Mixed states",
+			columns: 2,
+			rows: 2,
+			segments: [
+				{
+					key: "s1",
+					logPos: 11,
+					columnSpan: 1,
+					rowSpan: 1,
+					title: "Success",
+					subtitle: "",
+					state: "success",
+				},
+				{
+					key: "s2",
+					logPos: 12,
+					columnSpan: 1,
+					rowSpan: 1,
+					title: "Warning",
+					subtitle: "",
+					state: "warning",
+				},
+				{
+					key: "s3",
+					logPos: 21,
+					columnSpan: 1,
+					rowSpan: 1,
+					title: "Error",
+					subtitle: "",
+					state: "error",
+				},
+				{
+					key: "s4",
+					logPos: 22,
+					columnSpan: 1,
+					rowSpan: 1,
+					title: "Info",
+					subtitle: "",
+					state: "information",
+				},
+			],
+		},
+		{
+			name: "Sparse (placeholders visible)",
+			columns: 2,
+			rows: 2,
+			segments: [
+				{
+					key: "sp1",
+					logPos: 11,
+					columnSpan: 1,
+					rowSpan: 1,
+					title: "HU-A",
+					subtitle: "Occupied",
+					state: "success",
+				},
+				{
+					key: "sp2",
+					logPos: 22,
+					columnSpan: 1,
+					rowSpan: 1,
+					title: "HU-D",
+					subtitle: "Warning",
+					state: "warning",
+				},
+			],
+		},
+	];
+
 	public onInit(): void {
 		const playgroundModel = new JSONModel({
 			huident: "HU-001",
@@ -27,50 +207,14 @@ export default class GridvisTote extends BaseController {
 			columns: 2,
 			rows: 2,
 			startCorner: "TopLeft",
+			cornerShape: "Rounded",
 			selectedKey: "",
 			eventLog: "",
 		});
 		this.getView()!.setModel(playgroundModel, "playground");
 
 		const toteModel = new JSONModel({
-			segments: [
-				{
-					key: "A",
-					logPos: 11,
-					columnSpan: 1,
-					rowSpan: 1,
-					title: "A",
-					subtitle: "",
-					state: "success",
-				},
-				{
-					key: "B",
-					logPos: 12,
-					columnSpan: 1,
-					rowSpan: 1,
-					title: "B",
-					subtitle: "",
-					state: "",
-				},
-				{
-					key: "C",
-					logPos: 21,
-					columnSpan: 1,
-					rowSpan: 1,
-					title: "C",
-					subtitle: "",
-					state: "warning",
-				},
-				{
-					key: "D",
-					logPos: 22,
-					columnSpan: 1,
-					rowSpan: 1,
-					title: "D",
-					subtitle: "",
-					state: "",
-				},
-			],
+			segments: GridvisTote.DEFAULT_SEGMENTS,
 		});
 		this.getView()!.setModel(toteModel, "tote");
 
@@ -93,33 +237,43 @@ export default class GridvisTote extends BaseController {
 		this._setupEwmModel();
 	}
 
-	private generateSegments(columns: number, rows: number): ToteSegmentData[] {
-		const segments: ToteSegmentData[] = [];
-		for (let r = 1; r <= rows; r++) {
-			for (let c = 1; c <= columns; c++) {
-				segments.push({
-					key: `${r}-${c}`,
-					logPos: r * 10 + c,
-					columnSpan: 1,
-					rowSpan: 1,
-					title: `${r}-${c}`,
-					subtitle: "",
-					state: "",
-				});
-			}
-		}
-		return segments;
-	}
+	public onScenarioChange(event: Select$ChangeEvent): void {
+		const selectedItem = event.getParameter("selectedItem");
+		if (!selectedItem) return;
+		const key = selectedItem.getKey();
+		const idx = parseInt(key, 10);
+		if (isNaN(idx) || idx < 0 || idx >= GridvisTote.SCENARIOS.length) return;
 
-	public onGenerateGrid(): void {
+		const scenario = GridvisTote.SCENARIOS[idx];
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
-		const columns = playgroundModel.getProperty("/columns") as number;
-		const rows = playgroundModel.getProperty("/rows") as number;
+		playgroundModel.setProperty("/columns", scenario.columns);
+		playgroundModel.setProperty("/rows", scenario.rows);
+		playgroundModel.setProperty("/selectedKey", "");
 
 		const toteModel = this.getView()!.getModel("tote") as JSONModel;
-		toteModel.setProperty("/segments", this.generateSegments(columns, rows));
+		toteModel.setProperty("/segments", scenario.segments);
 
-		this.logEvent(`Generated ${columns}x${rows} grid (${columns * rows} segments)`);
+		this.logEvent(`Scenario changed to: ${scenario.name}`);
+	}
+
+	public onResetToDefaults(): void {
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		playgroundModel.setProperty("/columns", 2);
+		playgroundModel.setProperty("/rows", 2);
+		playgroundModel.setProperty("/startCorner", "TopLeft");
+		playgroundModel.setProperty("/cornerShape", "Rounded");
+		playgroundModel.setProperty("/selectedKey", "");
+
+		const toteModel = this.getView()!.getModel("tote") as JSONModel;
+		toteModel.setProperty("/segments", GridvisTote.DEFAULT_SEGMENTS);
+
+		this.logEvent("Playground reset to defaults");
+	}
+
+	public onCornerShapeChange(event: Select$ChangeEvent): void {
+		const selectedItem = event.getParameter("selectedItem");
+		if (!selectedItem) return;
+		this.logEvent(`Corner shape changed to: ${selectedItem.getKey()}`);
 	}
 
 	public onSegmentPress(event: Tote$SegmentPressEvent): void {
@@ -195,5 +349,6 @@ export default class GridvisTote extends BaseController {
 		const current = ewm.getProperty("/selectedKey") as string;
 		const next = keys[(keys.indexOf(current) + 1) % keys.length];
 		ewm.setProperty("/selectedKey", next);
+		this.logEvent(`EWM pick target simulated: ${next}`);
 	}
 }

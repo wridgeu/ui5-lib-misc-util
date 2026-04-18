@@ -10,18 +10,38 @@
 
 				<Panel headerText="{i18n>tote.configurationHeader}" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiSmallMargin">
-						<HBox alignItems="Center" class="sapUiSmallMarginBottom">
-							<VBox class="sapUiSmallMarginEnd">
+						<!-- Row 1: Scenario preset + reset -->
+						<HBox alignItems="End" wrap="Wrap" class="sapUiTinyMarginBottom">
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>tote.scenarioLabel}" labelFor="toteScenarioSelect" />
+								<Select id="toteScenarioSelect" change=".onScenarioChange" width="16rem">
+									<items>
+										<core:Item key="0" text="{i18n>tote.scenario.defaultStates}" />
+										<core:Item key="1" text="{i18n>tote.scenario.plain3x3}" />
+										<core:Item key="2" text="{i18n>tote.scenario.spanningTopRow}" />
+										<core:Item key="3" text="{i18n>tote.scenario.mixedStates}" />
+										<core:Item key="4" text="{i18n>tote.scenario.sparse}" />
+									</items>
+								</Select>
+							</VBox>
+							<VBox justifyContent="End">
+								<Button text="{i18n>tote.resetButton}" press=".onResetToDefaults" type="Emphasized" icon="sap-icon://reset" />
+							</VBox>
+						</HBox>
+
+						<!-- Row 2: Grid topology + corner shape -->
+						<HBox alignItems="End" wrap="Wrap" class="sapUiTinyMarginBottom">
+							<VBox class="sapUiTinyMarginEnd">
 								<Label text="Columns" labelFor="toteColsInput" />
-								<StepInput id="toteColsInput" value="{playground>/columns}" min="1" max="9" step="1" />
+								<StepInput id="toteColsInput" value="{playground>/columns}" min="1" max="9" step="1" width="7rem" />
 							</VBox>
-							<VBox class="sapUiSmallMarginEnd">
+							<VBox class="sapUiTinyMarginEnd">
 								<Label text="Rows" labelFor="toteRowsInput" />
-								<StepInput id="toteRowsInput" value="{playground>/rows}" min="1" max="9" step="1" />
+								<StepInput id="toteRowsInput" value="{playground>/rows}" min="1" max="9" step="1" width="7rem" />
 							</VBox>
-							<VBox class="sapUiSmallMarginEnd">
-								<Label text="Start Corner" labelFor="toteStartCornerSelect" />
-								<Select id="toteStartCornerSelect" selectedKey="{playground>/startCorner}">
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>tote.startCornerLabel}" labelFor="toteStartCornerSelect" />
+								<Select id="toteStartCornerSelect" selectedKey="{playground>/startCorner}" width="9rem">
 									<items>
 										<core:Item key="{:= lib.StartCorner.TopLeft}" text="Top Left" />
 										<core:Item key="{:= lib.StartCorner.TopRight}" text="Top Right" />
@@ -30,54 +50,69 @@
 									</items>
 								</Select>
 							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>tote.cornerShapeLabel}" labelFor="toteCornerShapeSelect" />
+								<Select id="toteCornerShapeSelect" selectedKey="{playground>/cornerShape}" change=".onCornerShapeChange" width="8rem">
+									<items>
+										<core:Item key="{:= lib.CornerShape.Rounded}" text="Rounded" />
+										<core:Item key="{:= lib.CornerShape.Sharp}" text="Sharp" />
+									</items>
+								</Select>
+							</VBox>
 						</HBox>
-						<Button text="{i18n>tote.generateButton}" press=".onGenerateGrid" type="Emphasized" />
 					</VBox>
 				</Panel>
 
-				<tote:Tote id="demo-tote-generic"
-					huident="{playground>/huident}"
-					title="{playground>/title}"
-					columns="{playground>/columns}"
-					rows="{playground>/rows}"
-					startCorner="{playground>/startCorner}"
-					selectedKey="{playground>/selectedKey}"
-					segmentPress=".onSegmentPress"
-					segments="{tote>/segments}">
-					<tote:ToteSegment
-						key="{tote>key}"
-						logPos="{tote>logPos}"
-						columnSpan="{tote>columnSpan}"
-						rowSpan="{tote>rowSpan}"
-						title="{tote>title}"
-						subtitle="{tote>subtitle}"
-						state="{tote>state}" />
-				</tote:Tote>
+				<VBox width="32rem" class="sapUiSmallMarginBottom">
+					<tote:Tote id="demo-tote-generic"
+						huident="{playground>/huident}"
+						title="{playground>/title}"
+						columns="{playground>/columns}"
+						rows="{playground>/rows}"
+						startCorner="{playground>/startCorner}"
+						cornerShape="{playground>/cornerShape}"
+						selectedKey="{playground>/selectedKey}"
+						segmentPress=".onSegmentPress"
+						segments="{tote>/segments}">
+						<tote:ToteSegment
+							key="{tote>key}"
+							logPos="{tote>logPos}"
+							columnSpan="{tote>columnSpan}"
+							rowSpan="{tote>rowSpan}"
+							title="{tote>title}"
+							subtitle="{tote>subtitle}"
+							state="{tote>state}" />
+					</tote:Tote>
+					<Text text="{i18n>tote.selectedLabel}: {playground>/selectedKey}" class="sapUiTinyMarginTop" />
+				</VBox>
 
 				<Title text="{i18n>tote.ewmTitle}" level="H3" class="sapUiSmallMarginTop sapUiSmallMarginBottom" />
 
 				<HBox class="sapUiSmallMarginBottom">
-					<Button text="{i18n>tote.pickTargetButton}" press=".onSimulatePickTarget" type="Accept" />
+					<Button text="{i18n>tote.pickTargetButton}" press=".onSimulatePickTarget" type="Default" />
 				</HBox>
 
-				<tote:Tote id="demo-tote-ewm"
-					huident="{ewm>/huident}"
-					columns="{ewm>/columns}"
-					rows="{ewm>/rows}"
-					selectedKey="{ewm>/selectedKey}"
-					segmentPress=".onSegmentPress"
-					segments="{ewm>/segments}">
-					<tote:ToteSegment
-						key="{ewm>huident}"
-						logPos="{ewm>logPos}"
-						columnSpan="{ewm>columnSpan}"
-						rowSpan="{ewm>rowSpan}"
-						state="{ewm>state}">
-						<tote:content>
-							<core:Fragment fragmentName="demo.util.app.fragment.ToteSegmentMaterialContent" type="XML" />
-						</tote:content>
-					</tote:ToteSegment>
-				</tote:Tote>
+				<VBox width="32rem">
+					<tote:Tote id="demo-tote-ewm"
+						huident="{ewm>/huident}"
+						columns="{ewm>/columns}"
+						rows="{ewm>/rows}"
+						selectedKey="{ewm>/selectedKey}"
+						segmentPress=".onSegmentPress"
+						segments="{ewm>/segments}">
+						<tote:ToteSegment
+							key="{ewm>huident}"
+							logPos="{ewm>logPos}"
+							columnSpan="{ewm>columnSpan}"
+							rowSpan="{ewm>rowSpan}"
+							state="{ewm>state}">
+							<tote:content>
+								<core:Fragment fragmentName="demo.util.app.fragment.ToteSegmentMaterialContent" type="XML" />
+							</tote:content>
+						</tote:ToteSegment>
+					</tote:Tote>
+					<Text text="{i18n>tote.selectedLabel}: {ewm>/selectedKey}" class="sapUiTinyMarginTop" />
+				</VBox>
 
 				<core:Fragment fragmentName="demo.util.app.fragment.KeyboardShortcuts" type="XML" />
 				<core:Fragment fragmentName="demo.util.app.fragment.EventLog" type="XML" />
