@@ -343,6 +343,11 @@ export default class Tote extends Control {
 		const visual = applyStartCorner(coords.row, coords.col, columns, rows, startCorner);
 		let visualCol = visual.col;
 		let visualRow = visual.row;
+		// applyStartCorner maps the logical anchor (row/col) to its visual
+		// coordinate, but for right-anchored corners the anchor maps to the
+		// rightmost cell of a multi-column span, not the leftmost. Shift left
+		// by (columnSpan - 1) to get the segment's true visual left edge.
+		// Same idea vertically for bottom-anchored corners.
 		if (startCorner === "TopRight" || startCorner === "BottomRight") {
 			visualCol = visualCol - columnSpan + 1;
 		}
