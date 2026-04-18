@@ -533,3 +533,56 @@ QUnit.test("End focuses last in reading order", async (assert: Assert) => {
 	assert.strictEqual(document.activeElement, b);
 	t.destroy();
 });
+
+QUnit.module("Tote - keyboard arrows");
+
+QUnit.test("ArrowRight moves focus to next segment in same row", async (assert: Assert) => {
+	const t = createTote({
+		segments: [
+			createSegment({ key: "A", logPos: 11 }),
+			createSegment({ key: "B", logPos: 12 }),
+		],
+	});
+	const dom = await placeAndRender(t);
+	const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	a.focus();
+	keydown(a, "ArrowRight");
+	const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
+	assert.strictEqual(document.activeElement, b);
+	t.destroy();
+});
+
+QUnit.test(
+	"ArrowDown from spanning top row lands on column-aligned bottom segment",
+	async (assert: Assert) => {
+		const t = createTote({
+			columns: 2,
+			rows: 2,
+			segments: [
+				createSegment({ key: "top", logPos: 11, columnSpan: 2 }),
+				createSegment({ key: "bl", logPos: 21 }),
+				createSegment({ key: "br", logPos: 22 }),
+			],
+		});
+		const dom = await placeAndRender(t);
+		const top = dom.querySelector('[data-tote-key="top"]') as HTMLElement;
+		top.focus();
+		keydown(top, "ArrowDown");
+		// Tie-broken by smaller col first.
+		const bl = dom.querySelector('[data-tote-key="bl"]') as HTMLElement;
+		assert.strictEqual(document.activeElement, bl);
+		t.destroy();
+	},
+);
+
+QUnit.test("ArrowRight at end of row does not move focus", async (assert: Assert) => {
+	const t = createTote({
+		segments: [createSegment({ key: "A", logPos: 12 })],
+	});
+	const dom = await placeAndRender(t);
+	const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	a.focus();
+	keydown(a, "ArrowRight");
+	assert.strictEqual(document.activeElement, a);
+	t.destroy();
+});

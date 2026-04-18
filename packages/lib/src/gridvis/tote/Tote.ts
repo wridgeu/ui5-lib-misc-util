@@ -3,7 +3,7 @@ import ItemNavigation from "sap/ui/core/delegate/ItemNavigation";
 import Log from "sap/base/Log";
 import ToteRenderer from "./ToteRenderer";
 import type ToteSegment from "./ToteSegment";
-import { applyStartCorner, parseLogPos } from "./ToteGridHelper";
+import { applyStartCorner, clampSpan, parseLogPos } from "./ToteGridHelper";
 
 /**
  * `ItemNavigation` subclass that keeps the inherited `onfocusin` roving-
@@ -306,5 +306,149 @@ export default class Tote extends Control {
 				"0",
 			);
 		}
+	}
+
+	// ------------------------------------------------------------------
+	// Spatial arrow-key navigation
+	// ------------------------------------------------------------------
+
+	private _findFocusedSegment(): ToteSegment | null {
+		const active = document.activeElement as HTMLElement | null;
+		if (!active) return null;
+		const segmentEl = active.closest?.("[data-tote-key]") as HTMLElement | null;
+		if (!segmentEl) return null;
+		const key = segmentEl.getAttribute("data-tote-key") ?? "";
+		return this.getSegments().find((s) => s.getKey() === key) ?? null;
+	}
+
+	private _visualRect(segment: ToteSegment): {
+		col: number;
+		row: number;
+		columnSpan: number;
+		rowSpan: number;
+	} | null {
+		const coords = parseLogPos(segment.getLogPos());
+		if (!coords) return null;
+		const columns = this.getColumns();
+		const rows = this.getRows();
+		const startCorner = this.getStartCorner();
+		const { columnSpan, rowSpan } = clampSpan(
+			coords.col,
+			coords.row,
+			segment.getColumnSpan(),
+			segment.getRowSpan(),
+			columns,
+			rows,
+		);
+		const visual = applyStartCorner(coords.row, coords.col, columns, rows, startCorner);
+		let visualCol = visual.col;
+		let visualRow = visual.row;
+		if (startCorner === "TopRight" || startCorner === "BottomRight") {
+			visualCol = visualCol - columnSpan + 1;
+		}
+		if (startCorner === "BottomLeft" || startCorner === "BottomRight") {
+			visualRow = visualRow - rowSpan + 1;
+		}
+		return { col: visualCol, row: visualRow, columnSpan, rowSpan };
+	}
+
+	private _navigateSpatial(direction: "up" | "down" | "left" | "right"): void {
+		const current = this._findFocusedSegment();
+		if (!current) return;
+		const currentRect = this._visualRect(current);
+		if (!currentRect) return;
+
+		const candidates = this.getSegments()
+			.filter((s) => s !== current)
+			.map((s) => ({ segment: s, rect: this._visualRect(s) }))
+			.filter(
+				(
+					c,
+				): c is {
+					segment: ToteSegment;
+					rect: NonNullable<ReturnType<Tote["_visualRect"]>>;
+				} => c.rect !== null,
+			);
+
+		const rowOverlap = (
+			a: { row: number; rowSpan: number },
+			b: { row: number; rowSpan: number },
+		) => a.row < b.row + b.rowSpan && b.row < a.row + a.rowSpan;
+		const colOverlap = (
+			a: { col: number; columnSpan: number },
+			b: { col: number; columnSpan: number },
+		) => a.col < b.col + b.columnSpan && b.col < a.col + a.columnSpan;
+
+		let filtered: typeof candidates;
+		if (direction === "right") {
+			filtered = candidates.filter(
+				(c) =>
+					c.rect.col >= currentRect.col + currentRect.columnSpan &&
+					rowOverlap(c.rect, currentRect),
+			);
+			filtered.sort(
+				(a, b) =>
+					a.rect.col - b.rect.col ||
+					a.rect.row - b.rect.row ||
+					a.segment.getLogPos() - b.segment.getLogPos(),
+			);
+		} else if (direction === "left") {
+			filtered = candidates.filter(
+				(c) =>
+					c.rect.col + c.rect.columnSpan <= currentRect.col &&
+					rowOverlap(c.rect, currentRect),
+			);
+			filtered.sort(
+				(a, b) =>
+					b.rect.col + b.rect.columnSpan - (a.rect.col + a.rect.columnSpan) ||
+					a.rect.row - b.rect.row ||
+					a.segment.getLogPos() - b.segment.getLogPos(),
+			);
+		} else if (direction === "down") {
+			filtered = candidates.filter(
+				(c) =>
+					c.rect.row >= currentRect.row + currentRect.rowSpan &&
+					colOverlap(c.rect, currentRect),
+			);
+			filtered.sort(
+				(a, b) =>
+					a.rect.row - b.rect.row ||
+					a.rect.col - b.rect.col ||
+					a.segment.getLogPos() - b.segment.getLogPos(),
+			);
+		} else {
+			// up
+			filtered = candidates.filter(
+				(c) =>
+					c.rect.row + c.rect.rowSpan <= currentRect.row &&
+					colOverlap(c.rect, currentRect),
+			);
+			filtered.sort(
+				(a, b) =>
+					b.rect.row + b.rect.rowSpan - (a.rect.row + a.rect.rowSpan) ||
+					a.rect.col - b.rect.col ||
+					a.segment.getLogPos() - b.segment.getLogPos(),
+			);
+		}
+
+		const target = filtered[0];
+		if (!target) return;
+		const ordered = this._segmentsInReadingOrder();
+		const targetIndex = ordered.indexOf(target.segment);
+		if (targetIndex >= 0) this._focusItem(targetIndex);
+	}
+
+	onsapnext(event: jQuery.Event): void {
+		event.preventDefault();
+		const code = (event.originalEvent as KeyboardEvent | undefined)?.key;
+		if (code === "ArrowDown") this._navigateSpatial("down");
+		else this._navigateSpatial("right");
+	}
+
+	onsapprevious(event: jQuery.Event): void {
+		event.preventDefault();
+		const code = (event.originalEvent as KeyboardEvent | undefined)?.key;
+		if (code === "ArrowUp") this._navigateSpatial("up");
+		else this._navigateSpatial("left");
 	}
 }
