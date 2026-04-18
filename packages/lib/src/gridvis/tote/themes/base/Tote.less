@@ -4,8 +4,13 @@
 // rather than LESS variables (@sapX).
 
 .ui5MiscUtilTote {
-	border: 2px solid var(--sapTile_BorderColor);
-	background: var(--sapTile_Background);
+	// --sapTile_BorderColor is fully transparent in the standard Horizon
+	// palette, leaving the shell visually unbounded. Use the neutral border
+	// token so the container always has a clearly drawn outline.
+	border: 1px solid var(--sapNeutralBorderColor);
+	// Off-white shell so default segments (which sit on --sapList_Background,
+	// typically pure white) read as distinct tiles rather than blending in.
+	background: var(--sapBackgroundColor);
 	box-sizing: border-box;
 	padding: var(--ui5MiscUtilTote-padding, 0.5rem);
 	display: flex;
@@ -37,7 +42,10 @@
 }
 
 .ui5MiscUtilToteSegment {
-	border: 1px solid var(--sapList_BorderColor);
+	// --sapList_BorderColor is too pale to read against the white segment fill;
+	// the table-group header border is the next step up in the neutral scale
+	// and stays visible without competing with the shell's stronger outline.
+	border: 1px solid var(--sapList_TableGroupHeaderBorderColor);
 	background: var(--sapList_Background);
 	padding: var(--ui5MiscUtilToteSegment-padding, 0.25rem);
 	box-sizing: border-box;
