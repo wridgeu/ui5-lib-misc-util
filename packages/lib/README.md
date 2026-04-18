@@ -22,7 +22,6 @@ Reusable UI5 utility patterns for OpenUI5 1.127+ applications, packaged as a sin
 - [Installation](#installation)
 - [TypeScript](#typescript)
 - [Modules](#modules)
-    - [gridvis/tote](#gridvistote)
 - [Extraction and compatibility](#extraction-and-compatibility)
 - [License](#license)
 
@@ -856,6 +855,8 @@ Three customization paths, from lightest to heaviest:
 
 Simplified sibling of `gridvis/tablar` for consumers who want CSS-Grid + drag-and-drop without rotation, animation, or NearestFit placement.
 
+<a id="gridvis-chooser"></a>
+
 ## Choosing between `Tablar` and `BasicTablar`
 
 Use `BasicTablar` when:
@@ -981,7 +982,7 @@ Three customization paths:
 
 ### gridvis/tote
 
-`Tote` visualizes a handling unit as a segmented grid of compartments, each compartment representing a sub-HU. The control renders the top-level HU identity in a native header, places segments by their logical position (`logPos`), and tracks a single selected segment with two-way binding support. For a comparison with the other `gridvis` controls, see [Choosing between Tablar and BasicTablar](#choosing-between-tablar-and-basictablar) (Task 14 will expand that section into a full four-control chooser).
+`Tote` visualizes a handling unit as a segmented grid of compartments, each compartment representing a sub-HU. The control renders the top-level HU identity in a native header, places segments by their logical position (`logPos`), and tracks a single selected segment with two-way binding support. For sibling-control comparison, see [the gridvis control chooser](#gridvis-chooser).
 
 #### When to use it
 
@@ -1003,15 +1004,15 @@ A **handling unit** (HU) is a logical container for goods that can nest: a palle
 
 **EWM term to property mapping:**
 
-| EWM term           | Control property                                                                                  |
-| ------------------ | ------------------------------------------------------------------------------------------------- |
-| `Huident` (top HU) | `huident` on `Tote`                                                                               |
-| `Huident` (sub-HU) | `key` on `ToteSegment`                                                                            |
-| `LogPos`           | `logPos` on `ToteSegment`                                                                         |
-| `HUTYP`            | Consumer-resolved into `columns`, `rows`, and per-segment `columnSpan` / `rowSpan` before binding |
-| `Matnr`            | Typically bound to `title` or inside custom `content`                                             |
-| `Batch`            | Typically bound to `subtitle` or inside custom `content`                                          |
-| `SLED`             | Inside custom `content` aggregation                                                               |
+| EWM term                            | Control property                                                                                  |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `Huident` (top HU)                  | `huident` on `Tote`                                                                               |
+| `Huident` (sub-HU)                  | `key` on `ToteSegment`                                                                            |
+| `LogPos`                            | `logPos` on `ToteSegment`                                                                         |
+| `HUTYP`                             | Consumer-resolved into `columns`, `rows`, and per-segment `columnSpan` / `rowSpan` before binding |
+| `Matnr`                             | Typically bound to `title` or inside custom `content`                                             |
+| `Batch`                             | Typically bound to `subtitle` or inside custom `content`                                          |
+| `SLED` (Shelf Life Expiration Date) | Inside custom `content` aggregation                                                               |
 
 #### Data flow
 
@@ -1143,15 +1144,15 @@ this.setModel(
 
 #### Segment API: `ToteSegment`
 
-| Property     | Type     | Default | Description                                                                                    |
-| ------------ | -------- | ------- | ---------------------------------------------------------------------------------------------- |
-| `key`        | `string` | `""`    | Unique identifier, typically the sub-HU's `huident`.                                           |
-| `logPos`     | `int`    | `0`     | Two-digit decimal in the range 11..99: tens digit is the row, ones digit is the column.        |
-| `columnSpan` | `int`    | `1`     | Number of columns the segment covers.                                                          |
-| `rowSpan`    | `int`    | `1`     | Number of rows the segment covers.                                                             |
-| `title`      | `string` | `""`    | Optional display title, rendered inside the segment when `content` is empty.                   |
-| `subtitle`   | `string` | `""`    | Optional display subtitle, rendered below the title when `content` is empty.                   |
-| `state`      | `string` | `""`    | CSS class suffix for segment-level visual state (see [State styling](#state-styling-2) below). |
+| Property     | Type     | Default | Description                                                                                       |
+| ------------ | -------- | ------- | ------------------------------------------------------------------------------------------------- |
+| `key`        | `string` | `""`    | Unique identifier, typically the sub-HU's `huident`.                                              |
+| `logPos`     | `int`    | `0`     | Two-digit decimal in the range 11..99: tens digit is the row, ones digit is the column.           |
+| `columnSpan` | `int`    | `1`     | Number of columns the segment covers.                                                             |
+| `rowSpan`    | `int`    | `1`     | Number of rows the segment covers.                                                                |
+| `title`      | `string` | `""`    | Optional display title, rendered inside the segment when `content` is empty.                      |
+| `subtitle`   | `string` | `""`    | Optional display subtitle, rendered below the title when `content` is empty.                      |
+| `state`      | `string` | `""`    | CSS class suffix for segment-level visual state (see [State styling](#tote-state-styling) below). |
 
 | Aggregation | Cardinality | Type                  | Description                                                                                       |
 | ----------- | ----------- | --------------------- | ------------------------------------------------------------------------------------------------- |
@@ -1208,6 +1209,8 @@ ARIA roles:
 | Empty placeholder | `gridcell` | `aria-disabled="true"`.                                                                                 |
 
 Implementation note: `Tote` uses a `ToteFocusDelegate` that subclasses `sap/ui/core/delegate/ItemNavigation` with the `onsap*` handlers no-oped. This retains the inherited `onfocusin` roving-tabindex mechanics. Arrow-key, Home, End, Enter, and Space handlers are implemented directly on the `Tote` control, consistent with the `Tablar` pattern.
+
+<a id="tote-state-styling"></a>
 
 #### State styling
 
