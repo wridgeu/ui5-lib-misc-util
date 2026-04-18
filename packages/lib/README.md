@@ -856,6 +856,63 @@ Three customization paths, from lightest to heaviest:
 <!-- .myTablar.ui5MiscUtilTablar { background: var(--sapGroup_ContentBackground); } -->
 ```
 
+#### Corner shape
+
+The `cornerShape` property controls the border-radius of the Tablar shell and
+all of its cells.
+
+| Value       | Default | Description                                                       |
+| ----------- | ------- | ----------------------------------------------------------------- |
+| `"Rounded"` | yes     | Uses `var(--sapElement_BorderCornerRadius)`. Tracks active theme. |
+| `"Sharp"`   | no      | Forces zero border-radius on the shell and every cell.            |
+
+```xml
+<tablar:Tablar cornerShape="Sharp" ... />
+```
+
+See [Shared types: CornerShape](#cornershape) for the full enum reference and
+XML usage forms.
+
+#### Theming overrides
+
+The shell and cells use SAP theme tokens by default and expose CSS custom
+properties for spacing and radius adjustments without overriding individual
+rules.
+
+Declare overrides in `manifest.json > sap.ui5.resources.css`. UI5 injects
+manifest-declared stylesheets after the library's own CSS, so a plain-class
+rule at the same specificity wins by source order:
+
+```json
+{
+	"sap.ui5": {
+		"resources": {
+			"css": [{ "uri": "css/app.css" }]
+		}
+	}
+}
+```
+
+```css
+/* webapp/css/app.css */
+.ui5MiscUtilTablar {
+	--ui5MiscUtilTablar-borderRadius: 0;
+	--ui5MiscUtilTablarCell-borderRadius: 0;
+}
+```
+
+| Custom property                        | Default                                    |
+| -------------------------------------- | ------------------------------------------ |
+| `--ui5MiscUtilTablar-background`       | Variant-dependent (see Design above)       |
+| `--ui5MiscUtilTablar-borderColor`      | Variant-dependent (see Design above)       |
+| `--ui5MiscUtilTablar-borderWidth`      | `2px`                                      |
+| `--ui5MiscUtilTablar-borderRadius`     | `var(--sapElement_BorderCornerRadius)`     |
+| `--ui5MiscUtilTablar-padding`          | `0.25rem`                                  |
+| `--ui5MiscUtilTablar-width`            | `auto` (or `fit-content` for fixed tracks) |
+| `--ui5MiscUtilTablar-height`           | `auto` (or `fit-content` for fixed tracks) |
+| `--ui5MiscUtilTablarCell-borderRadius` | `var(--sapElement_BorderCornerRadius)`     |
+| `--ui5MiscUtilTablarCell-padding`      | `0.5rem`                                   |
+
 ### gridvis/basictablar
 
 Simplified sibling of `gridvis/tablar` for consumers who want CSS-Grid + drag-and-drop without rotation, animation, or NearestFit placement.
@@ -864,20 +921,21 @@ Simplified sibling of `gridvis/tablar` for consumers who want CSS-Grid + drag-an
 
 #### Properties
 
-| Property          | Type                                 | Default     | Description                                                                              |
-| ----------------- | ------------------------------------ | ----------- | ---------------------------------------------------------------------------------------- |
-| `width`           | `sap.ui.core.CSSSize`                | `""`        | Container width. Empty = auto (see sizing contract below).                               |
-| `height`          | `sap.ui.core.CSSSize`                | `""`        | Container height.                                                                        |
-| `columns`         | `int`                                | `1`         | Number of grid columns.                                                                  |
-| `rows`            | `int`                                | `1`         | Number of grid rows.                                                                     |
-| `cellWidth`       | `sap.ui.layout.cssgrid.CSSGridTrack` | `"1fr"`     | Per-column track size. Wrapped in `minmax(0, …)` unless value already contains `minmax`. |
-| `cellHeight`      | `sap.ui.layout.cssgrid.CSSGridTrack` | `"5rem"`    | Per-row track size.                                                                      |
-| `gap`             | `sap.ui.core.CSSSize`                | `"0.25rem"` | Gap between cells.                                                                       |
-| `design`          | `Design`                             | `"Grey"`    | Container visual variant: `"Grey"`, `"Blue"`, `"Red"`, `"White"`, `"None"`. See below.   |
-| `dragDropEnabled` | `boolean`                            | `false`     | Enables drag-and-drop.                                                                   |
-| `dropSwapEnabled` | `boolean`                            | `false`     | Enables swap on drop (requires `dragDropEnabled`).                                       |
-| `dropFilter`      | `function \| null`                   | `null`      | `(item, column, row) => boolean`; return `false` to veto a drop target.                  |
-| `showGrid`        | `boolean`                            | `false`     | Renders a debug-grid overlay that visualizes every cell position.                        |
+| Property          | Type                                 | Default     | Description                                                                                                           |
+| ----------------- | ------------------------------------ | ----------- | --------------------------------------------------------------------------------------------------------------------- |
+| `width`           | `sap.ui.core.CSSSize`                | `""`        | Container width. Empty = auto (see sizing contract below).                                                            |
+| `height`          | `sap.ui.core.CSSSize`                | `""`        | Container height.                                                                                                     |
+| `columns`         | `int`                                | `1`         | Number of grid columns.                                                                                               |
+| `cornerShape`     | [`CornerShape`](#cornershape)        | `"Rounded"` | Corner style. `Rounded` uses `var(--sapElement_BorderCornerRadius)`; `Sharp` zeros it. Cell corners follow the shell. |
+| `rows`            | `int`                                | `1`         | Number of grid rows.                                                                                                  |
+| `cellWidth`       | `sap.ui.layout.cssgrid.CSSGridTrack` | `"1fr"`     | Per-column track size. Wrapped in `minmax(0, …)` unless value already contains `minmax`.                              |
+| `cellHeight`      | `sap.ui.layout.cssgrid.CSSGridTrack` | `"5rem"`    | Per-row track size.                                                                                                   |
+| `gap`             | `sap.ui.core.CSSSize`                | `"0.25rem"` | Gap between cells.                                                                                                    |
+| `design`          | `Design`                             | `"Grey"`    | Container visual variant: `"Grey"`, `"Blue"`, `"Red"`, `"White"`, `"None"`. See below.                                |
+| `dragDropEnabled` | `boolean`                            | `false`     | Enables drag-and-drop.                                                                                                |
+| `dropSwapEnabled` | `boolean`                            | `false`     | Enables swap on drop (requires `dragDropEnabled`).                                                                    |
+| `dropFilter`      | `function \| null`                   | `null`      | `(item, column, row) => boolean`; return `false` to veto a drop target.                                               |
+| `showGrid`        | `boolean`                            | `false`     | Renders a debug-grid overlay that visualizes every cell position.                                                     |
 
 #### Aggregations
 
@@ -944,6 +1002,39 @@ Three customization paths:
 2. **Override the variant defaults** via the `--ui5MiscUtilBasicTablar-background` and `--ui5MiscUtilBasicTablar-borderColor` CSS custom properties. These always win over any built-in variant.
 3. **Full custom skin**: set `design="None"` and write any CSS targeting `.ui5MiscUtilBasicTablar`.
 
+#### Corner shape
+
+The `cornerShape` property controls the border-radius of the BasicTablar shell
+and all of its cells.
+
+| Value       | Default | Description                                                       |
+| ----------- | ------- | ----------------------------------------------------------------- |
+| `"Rounded"` | yes     | Uses `var(--sapElement_BorderCornerRadius)`. Tracks active theme. |
+| `"Sharp"`   | no      | Forces zero border-radius on the shell and every cell.            |
+
+See [Shared types: CornerShape](#cornershape) for the full enum reference and
+XML usage forms.
+
+#### Theming overrides
+
+The shell and cells use SAP theme tokens by default and expose CSS custom
+properties for spacing and radius adjustments. Declare overrides via
+`manifest.json > sap.ui5.resources.css` as described in the
+[Tablar theming overrides](#theming-overrides) section; the injection
+contract is identical.
+
+| Custom property                             | Default                                    |
+| ------------------------------------------- | ------------------------------------------ |
+| `--ui5MiscUtilBasicTablar-background`       | Variant-dependent (see Design above)       |
+| `--ui5MiscUtilBasicTablar-borderColor`      | Variant-dependent (see Design above)       |
+| `--ui5MiscUtilBasicTablar-borderWidth`      | `2px`                                      |
+| `--ui5MiscUtilBasicTablar-borderRadius`     | `var(--sapElement_BorderCornerRadius)`     |
+| `--ui5MiscUtilBasicTablar-padding`          | `0.25rem`                                  |
+| `--ui5MiscUtilBasicTablar-width`            | `auto` (or `fit-content` for fixed tracks) |
+| `--ui5MiscUtilBasicTablar-height`           | `auto` (or `fit-content` for fixed tracks) |
+| `--ui5MiscUtilBasicTablarCell-borderRadius` | `var(--sapElement_BorderCornerRadius)`     |
+| `--ui5MiscUtilBasicTablarCell-padding`      | `0.5rem`                                   |
+
 #### Usage example
 
 ```xml
@@ -993,6 +1084,49 @@ The `gridvis` family ships four sibling controls that answer related-but-distinc
 | Typical use case         | Shelf / freezer layout view | Baseline shelf / freezer | Pick-to-tote, put-to-tote                  | Backend-topological grids            |
 
 For an introduction to handling units, logical positions, and the warehouse flows in which these controls appear, see [`gridvis/tote` § Domain context](#tote-domain-context).
+
+### Shared types
+
+The `gridvis/*` controls share these enum types.
+
+<a id="cornershape"></a>
+
+#### `CornerShape`
+
+Fully qualified name: `ui5.misc.util.gridvis.CornerShape`.
+
+Visual corner style applied to a control's outer shell and to each of its cells
+or segments.
+
+| Value       | Meaning                                               |
+| ----------- | ----------------------------------------------------- |
+| `"Rounded"` | Default. Uses `var(--sapElement_BorderCornerRadius)`. |
+| `"Sharp"`   | Zero border-radius on shell and cells/segments.       |
+
+Used by `Tablar`, `BasicTablar`, and `Tote` via the `cornerShape` property.
+
+#### Using gridvis enums in XML views
+
+A registered enum value can be set three equivalent ways from XML:
+
+```xml
+<!-- a) Literal string. UI5 maps it to the registered enum. -->
+<tote:Tote cornerShape="Sharp" />
+
+<!-- b) Direct enum import via core:require. -->
+<mvc:View core:require="{ CornerShape: 'ui5/misc/util/gridvis/CornerShape' }">
+    <tote:Tote cornerShape="{:= CornerShape.Sharp}" />
+</mvc:View>
+
+<!-- c) Library namespace (handy when the view already imports the lib). -->
+<mvc:View core:require="{ lib: 'ui5/misc/util/library' }">
+    <tote:Tote cornerShape="{:= lib.CornerShape.Sharp}" />
+</mvc:View>
+```
+
+Form (a) is shortest. Forms (b) and (c) are useful when the value comes from
+data binding inside a `Select` or similar control. The same pattern applies to
+all other registered gridvis enums (`Design`, `StartCorner`, etc.).
 
 ### gridvis/tote
 
@@ -1138,15 +1272,16 @@ this.setModel(
 
 #### Control API: `Tote`
 
-| Property      | Type                                     | Default     | Description                                                                                    |
-| ------------- | ---------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------- |
-| `huident`     | `string`                                 | `""`        | Identifier of the top handling unit. Rendered in the header when set.                          |
-| `title`       | `string`                                 | `""`        | Optional display override. When set, takes precedence over `huident` in the header title slot. |
-| `subtitle`    | `string`                                 | `""`        | Optional subtitle rendered below the title.                                                    |
-| `columns`     | `int`                                    | `2`         | Grid columns. Hard-capped at 9; values above 9 are clamped with a console warning.             |
-| `rows`        | `int`                                    | `2`         | Grid rows. Hard-capped at 9; values above 9 are clamped with a console warning.                |
-| `startCorner` | `ui5.misc.util.gridvis.tote.StartCorner` | `"TopLeft"` | Which visual corner of the rendered grid maps to LogPos 11.                                    |
-| `selectedKey` | `string`                                 | `""`        | Key of the currently selected segment. Two-way bindable.                                       |
+| Property      | Type                                     | Default     | Description                                                                                                              |
+| ------------- | ---------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `huident`     | `string`                                 | `""`        | Identifier of the top handling unit. Rendered in the header when set.                                                    |
+| `title`       | `string`                                 | `""`        | Optional display override. When set, takes precedence over `huident` in the header title slot.                           |
+| `subtitle`    | `string`                                 | `""`        | Optional subtitle rendered below the title.                                                                              |
+| `columns`     | `int`                                    | `2`         | Grid columns. Hard-capped at 9; values above 9 are clamped with a console warning.                                       |
+| `cornerShape` | [`CornerShape`](#cornershape)            | `"Rounded"` | Corner style. `Rounded` uses `var(--sapElement_BorderCornerRadius)`; `Sharp` zeros it. Segment corners follow the shell. |
+| `rows`        | `int`                                    | `2`         | Grid rows. Hard-capped at 9; values above 9 are clamped with a console warning.                                          |
+| `startCorner` | `ui5.misc.util.gridvis.tote.StartCorner` | `"TopLeft"` | Which visual corner of the rendered grid maps to LogPos 11.                                                              |
+| `selectedKey` | `string`                                 | `""`        | Key of the currently selected segment. Two-way bindable.                                                                 |
 
 | Aggregation | Cardinality | Type                                                           |
 | ----------- | ----------- | -------------------------------------------------------------- |
@@ -1258,6 +1393,23 @@ The library ships default styling only for the four standard `sap.ui.core.ValueS
 ```
 
 Declare consumer CSS via `manifest.json > sap.ui5.resources.css`. UI5 injects manifest-declared stylesheets after the library's own CSS, so a plain-class consumer rule wins by source order without `!important`. The four default states use SAP theme CSS custom properties (`var(--sap*)`) which are first-class CSS variables on `:root` from OpenUI5 1.127 onward. For pre-1.127 usage options and the full override contract, see the [Tablar state styling](#state-styling) section.
+
+#### Theming overrides
+
+The shell and segments use SAP theme tokens by default and expose CSS custom
+properties so consumers can tune spacing or radius without overriding individual
+rules. Declare overrides via `manifest.json > sap.ui5.resources.css` as
+described in the [Tablar theming overrides](#theming-overrides) section.
+
+| Custom property                         | Default                                |
+| --------------------------------------- | -------------------------------------- |
+| `--ui5MiscUtilTote-padding`             | `0.5rem`                               |
+| `--ui5MiscUtilTote-gap`                 | `0.5rem`                               |
+| `--ui5MiscUtilTote-headerPadding`       | `0.25rem`                              |
+| `--ui5MiscUtilTote-borderRadius`        | `var(--sapElement_BorderCornerRadius)` |
+| `--ui5MiscUtilToteSegment-padding`      | `0.25rem`                              |
+| `--ui5MiscUtilToteSegment-borderRadius` | `var(--sapElement_BorderCornerRadius)` |
+| `--ui5MiscUtilToteSegment-minHeight`    | `3rem`                                 |
 
 ## Extraction and compatibility
 
