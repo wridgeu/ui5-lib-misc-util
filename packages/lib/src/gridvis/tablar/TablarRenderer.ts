@@ -47,6 +47,7 @@ const TablarRenderer = {
 		const gap = control.getGap();
 		const rotation = control.getRotation();
 		const design = control.getDesign();
+		const isSharp = control.getCornerShape() === "Sharp";
 
 		// For 90/270 rotation, swap physical rows and columns
 		const isRotated = rotation === 90 || rotation === 270;
@@ -57,6 +58,7 @@ const TablarRenderer = {
 		rm.openStart("div", control);
 		rm.class("ui5MiscUtilTablar");
 		rm.class(`ui5MiscUtilTablar--design-${design.toLowerCase()}`);
+		if (isSharp) rm.class("ui5MiscUtilTablar--sharp");
 		// Smart sizing default: when cell tracks are fixed-unit (`rem`, `px`,
 		// etc.) the grid has an intrinsic size, so mark the container so CSS
 		// can apply `fit-content`. When tracks are flexible (`1fr`, `50%`)
@@ -141,6 +143,7 @@ const TablarRenderer = {
 			if (item.getState()) {
 				rm.class(`ui5MiscUtilTablarCell--${item.getState()}`);
 			}
+			if (isSharp) rm.class("ui5MiscUtilTablarCell--sharp");
 			rm.style("grid-column", `${rotated.column} / span ${rotated.columnSpan}`);
 			rm.style("grid-row", `${rotated.row} / span ${rotated.rowSpan}`);
 			rm.openEnd();

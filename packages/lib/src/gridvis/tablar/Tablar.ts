@@ -159,6 +159,18 @@ export default class Tablar extends Control {
 			height: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "" },
 			/** Number of columns in the grid */
 			columns: { type: "int", group: "Data", defaultValue: 1 },
+			/**
+			 * Corner shape of the Tablar shell and each cell.
+			 * `Rounded` (default) uses the theme's element border-radius so the
+			 * control tracks the active theme automatically. `Sharp` forces zero
+			 * border-radius for a hard-edged, industrial look.
+			 */
+			cornerShape: {
+				type: "ui5.misc.util.gridvis.CornerShape",
+				group: "Appearance",
+				defaultValue: "Rounded",
+				bindable: "bindable",
+			},
 			/** Number of rows in the grid */
 			rows: { type: "int", group: "Data", defaultValue: 1 },
 			/**

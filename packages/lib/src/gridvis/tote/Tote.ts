@@ -49,6 +49,17 @@ export default class Tote extends Control {
 			subtitle: { type: "string", group: "Data", defaultValue: "" },
 			/** Grid columns. Hard-capped at 9; values above 9 are clamped with a console warning. */
 			columns: { type: "int", group: "Data", defaultValue: 2 },
+			/**
+			 * Corner shape of the Tote shell and each segment tile.
+			 * `Rounded` (default) uses the theme's element border-radius so the
+			 * control tracks the active theme automatically. `Sharp` forces zero
+			 * border-radius for a hard-edged, industrial look.
+			 */
+			cornerShape: {
+				type: "ui5.misc.util.gridvis.CornerShape",
+				defaultValue: "Rounded",
+				bindable: "bindable",
+			},
 			/** Grid rows. Hard-capped at 9; values above 9 are clamped with a console warning. */
 			rows: { type: "int", group: "Data", defaultValue: 2 },
 			/** Which visual corner maps to LogPos 1,1. */
@@ -193,6 +204,9 @@ export default class Tote extends Control {
 	}
 	getColumns(): number {
 		return this.getProperty("columns");
+	}
+	getCornerShape(): "Rounded" | "Sharp" {
+		return this.getProperty("cornerShape");
 	}
 	getRows(): number {
 		return this.getProperty("rows");

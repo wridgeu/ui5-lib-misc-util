@@ -29,7 +29,8 @@ const ToteRenderer = {
 	apiVersion: 4,
 
 	render(rm: RenderManager, control: Tote): void {
-		renderOuter(rm, control, () => renderGridBody(rm, control));
+		const isSharp = control.getCornerShape() === "Sharp";
+		renderOuter(rm, control, () => renderGridBody(rm, control, isSharp));
 	},
 };
 
@@ -43,6 +44,7 @@ function renderOuter(rm: RenderManager, control: Tote, renderGrid: () => void): 
 
 	rm.openStart("div", control);
 	rm.class("ui5MiscUtilTote");
+	if (control.getCornerShape() === "Sharp") rm.class("ui5MiscUtilTote--sharp");
 	rm.accessibilityState(control, {
 		role: "region",
 		label: accessibleName,
@@ -90,7 +92,7 @@ function renderOuter(rm: RenderManager, control: Tote, renderGrid: () => void): 
 	rm.close("div");
 }
 
-function renderGridBody(rm: RenderManager, control: Tote): void {
+function renderGridBody(rm: RenderManager, control: Tote, isSharp: boolean): void {
 	const columns = control.getColumns();
 	const rows = control.getRows();
 	const startCorner = control.getStartCorner();
@@ -187,7 +189,7 @@ function renderGridBody(rm: RenderManager, control: Tote): void {
 	// Render placed segments first, then empty placeholders so DOM order
 	// matches placement order and placeholders fill only uncovered cells.
 	for (const p of placed) {
-		renderSegmentCell(rm, p, selectedKey === p.segment.getKey());
+		renderSegmentCell(rm, p, selectedKey === p.segment.getKey(), isSharp);
 	}
 
 	for (let r = 1; r <= rows; r++) {
@@ -199,7 +201,12 @@ function renderGridBody(rm: RenderManager, control: Tote): void {
 	}
 }
 
-function renderSegmentCell(rm: RenderManager, p: PlacedRect, isSelected: boolean): void {
+function renderSegmentCell(
+	rm: RenderManager,
+	p: PlacedRect,
+	isSelected: boolean,
+	isSharp: boolean,
+): void {
 	const segment = p.segment;
 	const state = segment.getState();
 	const title = segment.getTitle();
@@ -223,6 +230,7 @@ function renderSegmentCell(rm: RenderManager, p: PlacedRect, isSelected: boolean
 	rm.class("ui5MiscUtilToteSegment");
 	if (state) rm.class(`ui5MiscUtilToteSegment--${state}`);
 	if (isSelected) rm.class("ui5MiscUtilToteSegment--selected");
+	if (isSharp) rm.class("ui5MiscUtilToteSegment--sharp");
 	rm.style("grid-column", `${p.visualCol} / span ${p.columnSpan}`);
 	rm.style("grid-row", `${p.visualRow} / span ${p.rowSpan}`);
 	rm.openEnd();

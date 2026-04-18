@@ -14,6 +14,7 @@ const thisLib = Lib.init({
 		"ui5.misc.util.gridvis.dynamicgrid.FillScope",
 		"ui5.misc.util.gridvis.tote.StartCorner",
 		"ui5.misc.util.gridvis.Design",
+		"ui5.misc.util.gridvis.CornerShape",
 	],
 	interfaces: [],
 	controls: [
@@ -82,5 +83,9 @@ DataType.registerEnum("ui5.misc.util.gridvis.dynamicgrid.FillScope", FillScope);
 const Design = { Grey: "Grey", Blue: "Blue", Red: "Red", White: "White", None: "None" };
 thisLib.Design = Design;
 DataType.registerEnum("ui5.misc.util.gridvis.Design", Design);
+
+const CornerShape = { Rounded: "Rounded", Sharp: "Sharp" };
+thisLib.CornerShape = CornerShape;
+DataType.registerEnum("ui5.misc.util.gridvis.CornerShape", CornerShape);
 
 export default thisLib;

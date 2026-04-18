@@ -53,6 +53,18 @@ export default class BasicTablar extends Control {
 			width: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "" },
 			height: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "" },
 			columns: { type: "int", group: "Dimension", defaultValue: 1 },
+			/**
+			 * Corner shape of the BasicTablar shell and each cell.
+			 * `Rounded` (default) uses the theme's element border-radius so the
+			 * control tracks the active theme automatically. `Sharp` forces zero
+			 * border-radius for a hard-edged, industrial look.
+			 */
+			cornerShape: {
+				type: "ui5.misc.util.gridvis.CornerShape",
+				group: "Appearance",
+				defaultValue: "Rounded",
+				bindable: "bindable",
+			},
 			rows: { type: "int", group: "Dimension", defaultValue: 1 },
 			cellWidth: {
 				type: "sap.ui.layout.cssgrid.CSSGridTrack",

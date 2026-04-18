@@ -2,12 +2,20 @@
 // see Tablar.less for the rationale and for the theme-token / 1.127 baseline
 // notes. Theme tokens are referenced as CSS custom properties (var(--sapX))
 // rather than LESS variables (@sapX).
+//
+// CSS Custom Properties:
+//   --ui5MiscUtilTote-borderRadius         Shell border-radius (default: var(--sapElement_BorderCornerRadius))
+//   --ui5MiscUtilToteSegment-borderRadius  Segment border-radius (default: var(--sapElement_BorderCornerRadius))
+//
+// Use the `cornerShape="Sharp"` property (or the --sharp modifier classes) to
+// force zero border-radius on both the shell and all segment tiles.
 
 .ui5MiscUtilTote {
 	// --sapTile_BorderColor is fully transparent in the standard Horizon
 	// palette, leaving the shell visually unbounded. Use the neutral border
 	// token so the container always has a clearly drawn outline.
 	border: 1px solid var(--sapNeutralBorderColor);
+	border-radius: var(--ui5MiscUtilTote-borderRadius, var(--sapElement_BorderCornerRadius));
 	// Off-white shell so default segments (which sit on --sapList_Background,
 	// typically pure white) read as distinct tiles rather than blending in.
 	background: var(--sapBackgroundColor);
@@ -46,6 +54,7 @@
 	// the table-group header border is the next step up in the neutral scale
 	// and stays visible without competing with the shell's stronger outline.
 	border: 1px solid var(--sapList_TableGroupHeaderBorderColor);
+	border-radius: var(--ui5MiscUtilToteSegment-borderRadius, var(--sapElement_BorderCornerRadius));
 	background: var(--sapList_Background);
 	padding: var(--ui5MiscUtilToteSegment-padding, 0.25rem);
 	box-sizing: border-box;
@@ -64,7 +73,9 @@
 }
 
 .ui5MiscUtilToteSegment--selected {
-	outline: 2px solid var(--sapSelectedColor);
+	background: var(--sapSuccessBackground);
+	border-color: var(--sapSuccessBorderColor);
+	outline: 2px solid var(--sapSuccessBorderColor);
 	outline-offset: -2px;
 }
 
@@ -105,4 +116,12 @@
 .ui5MiscUtilToteSegment__subtitle {
 	font-size: 0.75rem;
 	color: var(--sapContent_LabelColor);
+}
+
+.ui5MiscUtilTote--sharp {
+	border-radius: 0;
+}
+
+.ui5MiscUtilToteSegment--sharp {
+	border-radius: 0;
 }

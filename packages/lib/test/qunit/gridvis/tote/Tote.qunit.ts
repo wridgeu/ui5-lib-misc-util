@@ -644,3 +644,46 @@ QUnit.test("ArrowRight at end of row does not move focus", async (assert: Assert
 	assert.strictEqual(document.activeElement, a);
 	t.destroy();
 });
+
+QUnit.module("Tote - corner shape");
+
+QUnit.test("default cornerShape is Rounded - no --sharp class on shell", async (assert: Assert) => {
+	const t = createTote({
+		segments: [createSegment({ key: "A", logPos: 11 })],
+	});
+	const dom = await placeAndRender(t);
+	assert.notOk(
+		dom.classList.contains("ui5MiscUtilTote--sharp"),
+		"shell has no --sharp class by default",
+	);
+	const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	assert.notOk(
+		a.classList.contains("ui5MiscUtilToteSegment--sharp"),
+		"segment has no --sharp class by default",
+	);
+	t.destroy();
+});
+
+QUnit.test(
+	"cornerShape=Sharp adds --sharp class to shell and every segment",
+	async (assert: Assert) => {
+		const t = createTote({
+			cornerShape: "Sharp",
+			segments: [
+				createSegment({ key: "A", logPos: 11 }),
+				createSegment({ key: "B", logPos: 12 }),
+			],
+		});
+		const dom = await placeAndRender(t);
+		assert.ok(dom.classList.contains("ui5MiscUtilTote--sharp"), "shell carries --sharp");
+		const segs = dom.querySelectorAll("[data-tote-key]");
+		assert.strictEqual(segs.length, 2);
+		segs.forEach((s) =>
+			assert.ok(
+				s.classList.contains("ui5MiscUtilToteSegment--sharp"),
+				`segment ${s.getAttribute("data-tote-key")} has --sharp`,
+			),
+		);
+		t.destroy();
+	},
+);
