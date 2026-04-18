@@ -42,6 +42,18 @@ export default class Tote extends Control {
 		library: "ui5.misc.util",
 		properties: {
 			/**
+			 * Width of the Tote container. Empty by default: the container
+			 * sizes to its flex context. Any CSS size is accepted and applied
+			 * inline on the outer wrapper.
+			 */
+			width: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "" },
+			/**
+			 * Height of the Tote container. Empty by default: the container
+			 * sizes to its flex context. Any CSS size is accepted and applied
+			 * inline on the outer wrapper.
+			 */
+			height: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "" },
+			/**
 			 * Corner shape of the Tote shell and each segment tile.
 			 * `Rounded` (default) uses the theme's element border-radius so the
 			 * control tracks the active theme automatically. `Sharp` forces zero
@@ -49,8 +61,8 @@ export default class Tote extends Control {
 			 */
 			cornerShape: {
 				type: "ui5.misc.util.gridvis.CornerShape",
+				group: "Appearance",
 				defaultValue: "Rounded",
-				bindable: "bindable",
 			},
 			/** Grid columns. Hard-capped at 9; values above 9 are clamped with a console warning. */
 			columns: { type: "int", group: "Data", defaultValue: 2 },
@@ -64,8 +76,8 @@ export default class Tote extends Control {
 			 */
 			headerTextAlign: {
 				type: "sap.ui.core.TextAlign",
+				group: "Appearance",
 				defaultValue: "Begin",
-				bindable: "bindable",
 			},
 			/** Identifier of the top HU (rendered in the header when set). */
 			huident: { type: "string", group: "Data", defaultValue: "" },
@@ -173,15 +185,17 @@ export default class Tote extends Control {
 	 * selection change. Toggling a single CSS modifier class does not require a
 	 * DOM rebuild; re-rendering the whole grid on every click introduces visible
 	 * focus lag. The property change still fires so two-way bindings flow through.
+	 *
+	 * The matching `aria-selected` attribute is kept in sync alongside the
+	 * `--selected` modifier class so the in-place update is indistinguishable
+	 * from a full render as far as assistive technology is concerned.
 	 */
 	setSelectedKey(selectedKey: string): this {
 		const previousValue = this.getSelectedKey();
-		const next = selectedKey ?? "";
-		if (previousValue === next) {
+		if (previousValue === selectedKey) {
 			return this;
 		}
-		// suppress invalidation — toggle the modifier class in place instead
-		this.setProperty("selectedKey", next, true);
+		this.setProperty("selectedKey", selectedKey, true);
 		const dom = this.getDomRef();
 		if (!dom) {
 			return this;
@@ -189,11 +203,17 @@ export default class Tote extends Control {
 		const SELECTED_CLASS = "ui5MiscUtilToteSegment--selected";
 		if (previousValue) {
 			const previousEl = dom.querySelector(`[data-tote-key="${CSS.escape(previousValue)}"]`);
-			previousEl?.classList.remove(SELECTED_CLASS);
+			if (previousEl) {
+				previousEl.classList.remove(SELECTED_CLASS);
+				previousEl.removeAttribute("aria-selected");
+			}
 		}
-		if (next) {
-			const nextEl = dom.querySelector(`[data-tote-key="${CSS.escape(next)}"]`);
-			nextEl?.classList.add(SELECTED_CLASS);
+		if (selectedKey) {
+			const nextEl = dom.querySelector(`[data-tote-key="${CSS.escape(selectedKey)}"]`);
+			if (nextEl) {
+				nextEl.classList.add(SELECTED_CLASS);
+				nextEl.setAttribute("aria-selected", "true");
+			}
 		}
 		return this;
 	}
@@ -234,6 +254,9 @@ export default class Tote extends Control {
 	getHeaderTextAlign(): string {
 		return this.getProperty("headerTextAlign");
 	}
+	getHeight(): string {
+		return this.getProperty("height");
+	}
 	getHuident(): string {
 		return this.getProperty("huident");
 	}
@@ -254,6 +277,9 @@ export default class Tote extends Control {
 	}
 	getTitle(): string {
 		return this.getProperty("title");
+	}
+	getWidth(): string {
+		return this.getProperty("width");
 	}
 
 	// ------------------------------------------------------------------

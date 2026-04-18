@@ -1298,6 +1298,8 @@ This three-layer pattern matches the precedent used by `ToteSegment` (string `ti
 
 | Property          | Type                                     | Default     | Description                                                                                                              |
 | ----------------- | ---------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `width`           | `sap.ui.core.CSSSize`                    | `""`        | Width of the outer wrapper. Any CSS size; empty means the container sizes to its flex context.                           |
+| `height`          | `sap.ui.core.CSSSize`                    | `""`        | Height of the outer wrapper. Any CSS size; empty means the container sizes to its flex context.                          |
 | `cornerShape`     | [`CornerShape`](#cornershape)            | `"Rounded"` | Corner style. `Rounded` uses `var(--sapElement_BorderCornerRadius)`; `Sharp` zeros it. Segment corners follow the shell. |
 | `columns`         | `int`                                    | `2`         | Grid columns. Hard-capped at 9; values above 9 are clamped with a console warning.                                       |
 | `headerTextAlign` | `sap.ui.core.TextAlign`                  | `"Begin"`   | Alignment of the header text (property-based path only). Has no effect when `header` aggregation is filled.              |
@@ -1380,12 +1382,15 @@ Arrow navigation is span-aware: from a spanning segment, ArrowRight targets the 
 
 ARIA roles:
 
-| Element           | Role       | Attributes                                                                                              |
-| ----------------- | ---------- | ------------------------------------------------------------------------------------------------------- |
-| Outer shell       | `region`   | `aria-label` from `title` or `huident`; `ariaLabelledBy` passthrough when supplied.                     |
-| Grid container    | `grid`     | `aria-colcount` and `aria-rowcount` set from `columns` / `rows`.                                        |
-| Segment cell      | `gridcell` | `aria-colindex`, `aria-rowindex`, `aria-colspan` / `aria-rowspan` when span exceeds 1, `aria-selected`. |
-| Empty placeholder | `gridcell` | `aria-disabled="true"`.                                                                                 |
+| Element           | Role       | Attributes                                                                                                                                                                     |
+| ----------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Outer wrapper     | none       | Pure layout box for header + shell. No role, no ARIA attributes.                                                                                                               |
+| Shell             | `region`   | `aria-labelledby` referencing the internal header id (when `title`, `huident`, or the `header` aggregation is set) and any controls added to the `ariaLabelledBy` association. |
+| Grid container    | `grid`     | `aria-colcount` and `aria-rowcount` set from `columns` / `rows`.                                                                                                               |
+| Segment cell      | `gridcell` | `aria-colindex`, `aria-rowindex`, `aria-colspan` / `aria-rowspan` when span exceeds 1, `aria-selected`.                                                                        |
+| Empty placeholder | `gridcell` | `aria-disabled="true"`.                                                                                                                                                        |
+
+When both sources are available (internal header plus consumer-supplied `ariaLabelledBy`), both sets of ids are joined into a single `aria-labelledby` value so screen readers announce the combined label. When neither is present the attribute is omitted entirely.
 
 Implementation note: `Tote` uses a `ToteFocusDelegate` that subclasses `sap/ui/core/delegate/ItemNavigation` with the `onsap*` handlers no-oped. This retains the inherited `onfocusin` roving-tabindex mechanics. Arrow-key, Home, End, Enter, and Space handlers are implemented directly on the `Tote` control, consistent with the `Tablar` pattern.
 

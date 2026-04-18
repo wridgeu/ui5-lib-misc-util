@@ -43,12 +43,18 @@ const ToteRenderer = {
 
 	/**
 	 * Outer wrapper: layout flex container that holds [header, shell].
-	 * Applies the --sharp modifier class when cornerShape is Sharp.
+	 * Applies the --sharp modifier class when cornerShape is Sharp, and
+	 * forwards the `width` / `height` properties as inline styles so
+	 * consumers can size the Tote without wrapping it in a sized box.
 	 */
 	renderOuter(rm: RenderManager, control: Tote): void {
 		rm.openStart("div", control);
 		rm.class("ui5MiscUtilTote");
 		if (control.getCornerShape() === "Sharp") rm.class("ui5MiscUtilTote--sharp");
+		const width = control.getWidth();
+		if (width) rm.style("width", width);
+		const height = control.getHeight();
+		if (height) rm.style("height", height);
 		rm.openEnd();
 
 		ToteRenderer.renderHeader(rm, control);
@@ -78,17 +84,22 @@ const ToteRenderer = {
 	},
 
 	/**
-	 * Shell: bordered container body with role=region. Wires aria-labelledby
-	 * to the header div id when a header is present (either path). Delegates
-	 * grid layout to renderGrid.
+	 * Shell: bordered container body with role=region. The labelling chain
+	 * combines the internal header id (when a header is present via either
+	 * path) with any controls referenced through the `ariaLabelledBy`
+	 * association. Passing the control to `rm.accessibilityState` pulls in
+	 * the association ids automatically; the internal header id is appended
+	 * via the `{ value, append: true }` form so both sources survive into the
+	 * final `aria-labelledby` attribute. Delegates grid layout to renderGrid.
 	 */
 	renderShell(rm: RenderManager, control: Tote): void {
 		const headerId = ToteRenderer._headerIdIfPresent(control);
 		rm.openStart("div");
 		rm.class("ui5MiscUtilTote__shell");
 		if (control.getCornerShape() === "Sharp") rm.class("ui5MiscUtilTote__shell--sharp");
-		rm.attr("role", "region");
-		if (headerId) rm.attr("aria-labelledby", headerId);
+		const shellA11y: Record<string, unknown> = { role: "region" };
+		if (headerId) shellA11y.labelledby = { value: headerId, append: true };
+		rm.accessibilityState(control, shellA11y);
 		rm.openEnd();
 
 		ToteRenderer.renderGrid(rm, control);

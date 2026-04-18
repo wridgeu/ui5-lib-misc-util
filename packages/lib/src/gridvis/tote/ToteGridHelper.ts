@@ -14,17 +14,17 @@ export interface LogPosCoords {
  * Parse a 2-digit LogPos integer into row/column coordinates.
  *
  * LogPos encoding: tens digit is the row, ones digit is the column,
- * both in 1..9. Values outside 11..99 or with a 0 in either digit
- * are invalid and indicated by returning `null`.
+ * both in 1..9. Values outside 11..99 are rejected; the envelope also
+ * guarantees that `row` is in 1..9, so only the column-zero case
+ * (logPos divisible by 10: 20, 30, ..., 90) needs an explicit check.
  *
  * @internal
  */
 export function parseLogPos(logPos: number): LogPosCoords | null {
 	if (!Number.isInteger(logPos) || logPos < 11 || logPos > 99) return null;
-	const row = Math.floor(logPos / 10);
 	const col = logPos % 10;
-	if (row < 1 || row > 9 || col < 1 || col > 9) return null;
-	return { row, col };
+	if (col === 0) return null;
+	return { row: Math.floor(logPos / 10), col };
 }
 
 /**

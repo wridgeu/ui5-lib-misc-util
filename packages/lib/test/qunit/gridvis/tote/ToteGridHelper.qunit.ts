@@ -23,6 +23,20 @@ QUnit.test("out-of-range or malformed returns null", (assert: Assert) => {
 	assert.strictEqual(parseLogPos(1.5), null, "non-integer");
 });
 
+QUnit.test("every logPos divisible by 10 within envelope is rejected", (assert: Assert) => {
+	for (let tens = 1; tens <= 9; tens++) {
+		assert.strictEqual(parseLogPos(tens * 10), null, `row ${tens}, col 0 is invalid`);
+	}
+});
+
+QUnit.test("every non-zero row/col pair in 11..99 parses to matching coords", (assert: Assert) => {
+	for (let row = 1; row <= 9; row++) {
+		for (let col = 1; col <= 9; col++) {
+			assert.deepEqual(parseLogPos(row * 10 + col), { row, col }, `logPos ${row * 10 + col}`);
+		}
+	}
+});
+
 QUnit.module("ToteGridHelper - applyStartCorner");
 
 QUnit.test("TopLeft is identity", (assert: Assert) => {

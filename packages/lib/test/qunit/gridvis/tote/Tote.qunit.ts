@@ -1,5 +1,6 @@
 // @ts-expect-error -- sap/ui/qunit/utils/nextUIUpdate has no type declaration in @openui5/types
 import nextUIUpdate from "sap/ui/qunit/utils/nextUIUpdate";
+import InvisibleText from "sap/ui/core/InvisibleText";
 import Text from "sap/m/Text";
 import Tote, { type $ToteSettings } from "ui5/misc/util/gridvis/tote/Tote";
 import ToteSegment, { type $ToteSegmentSettings } from "ui5/misc/util/gridvis/tote/ToteSegment";
@@ -866,6 +867,102 @@ QUnit.test(
 			shell.hasAttribute("aria-labelledby"),
 			"shell has no aria-labelledby without a header",
 		);
+		t.destroy();
+	},
+);
+
+QUnit.module("Tote - width / height properties");
+
+QUnit.test("width and height default to empty (no inline style)", async (assert: Assert) => {
+	const t = new Tote();
+	const dom = await placeAndRender(t);
+	assert.strictEqual(dom.style.width, "", "no inline width when property is empty");
+	assert.strictEqual(dom.style.height, "", "no inline height when property is empty");
+	t.destroy();
+});
+
+QUnit.test(
+	"width and height forward as inline styles on the outer wrapper",
+	async (assert: Assert) => {
+		const t = createTote({ width: "22rem", height: "16rem" });
+		const dom = await placeAndRender(t);
+		assert.strictEqual(dom.style.width, "22rem", "width applied inline");
+		assert.strictEqual(dom.style.height, "16rem", "height applied inline");
+		t.destroy();
+	},
+);
+
+QUnit.module("Tote - ariaLabelledBy association");
+
+QUnit.test(
+	"ariaLabelledBy passthrough appends the associated ids to aria-labelledby",
+	async (assert: Assert) => {
+		const externalLabel = new InvisibleText({ text: "External pick context" }).toStatic();
+		const t = createTote({ huident: "HU-1" });
+		t.addAssociation("ariaLabelledBy", externalLabel);
+		const dom = await placeAndRender(t);
+		const shell = dom.querySelector(".ui5MiscUtilTote__shell") as HTMLElement;
+		const header = dom.querySelector(".ui5MiscUtilTote__header") as HTMLElement;
+		const labelledBy = shell.getAttribute("aria-labelledby") ?? "";
+		const ids = labelledBy.split(/\s+/);
+		assert.ok(ids.includes(header.id), "internal header id is part of aria-labelledby");
+		assert.ok(
+			ids.includes(externalLabel.getId()),
+			"external label id is part of aria-labelledby",
+		);
+		t.destroy();
+		externalLabel.destroy();
+	},
+);
+
+QUnit.test(
+	"ariaLabelledBy alone (no internal header) is still forwarded to the shell",
+	async (assert: Assert) => {
+		const externalLabel = new InvisibleText({ text: "Only external label" }).toStatic();
+		const t = new Tote();
+		t.addAssociation("ariaLabelledBy", externalLabel);
+		const dom = await placeAndRender(t);
+		const shell = dom.querySelector(".ui5MiscUtilTote__shell") as HTMLElement;
+		assert.strictEqual(
+			shell.getAttribute("aria-labelledby"),
+			externalLabel.getId(),
+			"aria-labelledby carries only the external label id",
+		);
+		t.destroy();
+		externalLabel.destroy();
+	},
+);
+
+QUnit.module("Tote - setSelectedKey ARIA");
+
+QUnit.test(
+	"setSelectedKey toggles aria-selected alongside the --selected class",
+	async (assert: Assert) => {
+		const t = createTote({
+			segments: [
+				createSegment({ key: "A", logPos: 11 }),
+				createSegment({ key: "B", logPos: 12 }),
+			],
+		});
+		const dom = await placeAndRender(t);
+		const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+		const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
+
+		t.setSelectedKey("A");
+		await nextUIUpdate();
+		assert.strictEqual(a.getAttribute("aria-selected"), "true", "A is aria-selected");
+		assert.notOk(b.hasAttribute("aria-selected"), "B has no aria-selected");
+
+		t.setSelectedKey("B");
+		await nextUIUpdate();
+		assert.notOk(a.hasAttribute("aria-selected"), "A no longer aria-selected");
+		assert.strictEqual(b.getAttribute("aria-selected"), "true", "B is now aria-selected");
+
+		t.setSelectedKey("");
+		await nextUIUpdate();
+		assert.notOk(a.hasAttribute("aria-selected"), "A still clear");
+		assert.notOk(b.hasAttribute("aria-selected"), "B cleared when selection is empty");
+
 		t.destroy();
 	},
 );

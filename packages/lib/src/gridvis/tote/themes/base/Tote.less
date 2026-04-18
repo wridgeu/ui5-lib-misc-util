@@ -5,10 +5,19 @@
 //
 // CSS Custom Properties:
 //   --ui5MiscUtilTote-borderRadius            Shell border-radius (default: var(--sapElement_BorderCornerRadius))
+//   --ui5MiscUtilTote-borderWidth             Shell border width (default: 1px)
 //   --ui5MiscUtilTote-headerAlign             Header text alignment (default: start)
 //   --ui5MiscUtilTote-headerGap               Gap between the external header and the shell (default: 0.5rem)
 //   --ui5MiscUtilTote-headerPadding           Padding inside the header block above the shell (default: 0)
-//   --ui5MiscUtilToteSegment-borderRadius     Segment border-radius (default: var(--sapElement_BorderCornerRadius))
+//   --ui5MiscUtilToteSegment-borderRadius     Segment border-radius. Defaults to the
+//                                             concentric-inner value derived from the
+//                                             shell radius minus the combined shell
+//                                             border-width and padding
+//                                             (`max(0, shellRadius - shellBorderWidth - shellPadding)`),
+//                                             so corner segments curve in harmony
+//                                             with the shell's outer radius. Override
+//                                             with any CSS length to force a fixed
+//                                             radius regardless of shell sizing.
 //   --ui5MiscUtilToteSegment-minHeight        Minimum height of each segment tile (default: 3rem)
 //
 // The header (huident / title / subtitle) renders ABOVE the bordered shell,
@@ -23,6 +32,17 @@
 	flex-direction: column;
 	gap: var(--ui5MiscUtilTote-headerGap, 0.5rem);
 	box-sizing: border-box;
+	// Derived default for segment border-radius. Concentric-inner formula:
+	// the inner element's outer corner tracks the container's outer corner
+	// when its radius equals the container radius minus the full perpendicular
+	// distance from the container's outer edge to the inner element's outer
+	// edge. That distance is the shell border-width plus the shell padding.
+	// `max(0px, ...)` guards against negative radii when the inset exceeds
+	// the shell radius. The expression is wrapped in `~"..."` so LESS emits
+	// it verbatim instead of evaluating the `-` inside `calc()` as LESS
+	// arithmetic on non-numeric `var()` operands (which fails with
+	// "Operation on an invalid type").
+	--ui5MiscUtilTote-segmentRadiusDefault: ~"max(0px, calc(var(--ui5MiscUtilTote-borderRadius, var(--sapElement_BorderCornerRadius)) - var(--ui5MiscUtilTote-borderWidth, 1px) - var(--ui5MiscUtilTote-padding, 0.25rem)))";
 }
 
 .ui5MiscUtilTote__header {
@@ -50,14 +70,16 @@
 	// lived on .ui5MiscUtilTote: border, background, padding, border-radius.
 	// --sapTile_BorderColor is fully transparent in the standard Horizon
 	// palette, leaving the shell visually unbounded. Use the neutral border
-	// token so the container always has a clearly drawn outline.
-	border: 1px solid var(--sapNeutralBorderColor);
+	// token so the container always has a clearly drawn outline. The border
+	// width is read from --ui5MiscUtilTote-borderWidth so the concentric
+	// segment-radius math stays in sync when a consumer overrides it.
+	border: var(--ui5MiscUtilTote-borderWidth, 1px) solid var(--sapNeutralBorderColor);
 	border-radius: var(--ui5MiscUtilTote-borderRadius, var(--sapElement_BorderCornerRadius));
 	// Off-white shell so default segments (which sit on --sapList_Background,
 	// typically pure white) read as distinct tiles rather than blending in.
 	background: var(--sapBackgroundColor);
 	box-sizing: border-box;
-	padding: var(--ui5MiscUtilTote-padding, 0.5rem);
+	padding: var(--ui5MiscUtilTote-padding, 0.25rem);
 	display: flex;
 	flex-direction: column;
 	flex: 1 1 auto;
@@ -74,7 +96,10 @@
 	// the table-group header border is the next step up in the neutral scale
 	// and stays visible without competing with the shell's stronger outline.
 	border: 1px solid var(--sapList_TableGroupHeaderBorderColor);
-	border-radius: var(--ui5MiscUtilToteSegment-borderRadius, var(--sapElement_BorderCornerRadius));
+	border-radius: var(
+		--ui5MiscUtilToteSegment-borderRadius,
+		var(--ui5MiscUtilTote-segmentRadiusDefault)
+	);
 	background: var(--sapList_Background);
 	padding: var(--ui5MiscUtilToteSegment-padding, 0.25rem);
 	min-height: var(--ui5MiscUtilToteSegment-minHeight, 3rem);

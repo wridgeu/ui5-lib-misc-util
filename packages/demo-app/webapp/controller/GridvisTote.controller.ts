@@ -1,3 +1,4 @@
+import MessageToast from "sap/m/MessageToast";
 import type { Select$ChangeEvent } from "sap/m/Select";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import type { Tote$SegmentPressEvent } from "ui5/misc/util/gridvis/tote/Tote";
@@ -282,6 +283,10 @@ export default class GridvisTote extends BaseController {
 		const segment = event.getParameter("segment");
 		const selectionChanged = event.getParameter("selectionChanged");
 		const previousSelectedKey = event.getParameter("previousSelectedKey");
+		const label = segment?.getTitle() || key;
+		MessageToast.show(
+			selectionChanged ? `Selected ${label}` : `${label} pressed (already selected)`,
+		);
 		this.logEvent(
 			`Segment pressed: ${key} (${segment?.getTitle()}) selectionChanged=${selectionChanged} previousSelectedKey=${previousSelectedKey ?? ""}`,
 		);

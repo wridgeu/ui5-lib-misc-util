@@ -169,7 +169,6 @@ export default class Tablar extends Control {
 				type: "ui5.misc.util.gridvis.CornerShape",
 				group: "Appearance",
 				defaultValue: "Rounded",
-				bindable: "bindable",
 			},
 			/** Number of rows in the grid */
 			rows: { type: "int", group: "Data", defaultValue: 1 },
@@ -187,7 +186,7 @@ export default class Tablar extends Control {
 			 */
 			cellWidth: {
 				type: "sap.ui.layout.cssgrid.CSSGridTrack",
-				group: "Appearance",
+				group: "Dimension",
 				defaultValue: "1fr",
 			},
 			/**
@@ -197,11 +196,11 @@ export default class Tablar extends Control {
 			 */
 			cellHeight: {
 				type: "sap.ui.layout.cssgrid.CSSGridTrack",
-				group: "Appearance",
+				group: "Dimension",
 				defaultValue: "5rem",
 			},
 			/** Gap between grid cells (CSS size) */
-			gap: { type: "sap.ui.core.CSSSize", group: "Appearance", defaultValue: "0.25rem" },
+			gap: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "0.25rem" },
 			/** Visual-design variant for the container surface. */
 			design: {
 				type: "ui5.misc.util.gridvis.Design",

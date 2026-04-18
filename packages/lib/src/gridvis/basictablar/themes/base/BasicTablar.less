@@ -20,7 +20,14 @@
  *                                             from its parent.
  *   --ui5MiscUtilBasicTablar-height           Container height. Same semantics as
  *                                             width; unset by default.
- *   --ui5MiscUtilBasicTablarCell-borderRadius Item border radius (default: var(--sapElement_BorderCornerRadius))
+ *   --ui5MiscUtilBasicTablarCell-borderRadius Item border radius. Defaults to the
+ *                                             concentric-inner value derived from the
+ *                                             container radius minus the container
+ *                                             padding (`max(0, containerRadius - containerPadding)`),
+ *                                             so corner cells curve in harmony with
+ *                                             the container's outer radius. Override
+ *                                             with any CSS length to force a fixed
+ *                                             radius.
  *   --ui5MiscUtilBasicTablarCell-padding      Item inner padding (default: 0.5rem)
  *
  * Typography inside cells uses UI5 theme font-size tokens
@@ -76,6 +83,18 @@
 	border: var(--ui5MiscUtilBasicTablar-borderWidth, 2px) solid transparent;
 	border-radius: var(--ui5MiscUtilBasicTablar-borderRadius, var(--sapElement_BorderCornerRadius));
 	padding: var(--ui5MiscUtilBasicTablar-padding, 0.25rem);
+	// Derived default for cell border-radius. Concentric-inner formula:
+	// the inner element's outer corner tracks the container's outer corner
+	// when its radius equals the container radius minus the full perpendicular
+	// distance from the container's outer edge to the inner element's outer
+	// edge. That distance is the container border-width plus the container
+	// padding. `max(0px, ...)` guards against negative radii when the inset
+	// exceeds the container radius. Consumers overriding
+	// `--ui5MiscUtilBasicTablarCell-borderRadius` directly win as usual. The
+	// expression is wrapped in `~"..."` so LESS emits it verbatim instead of
+	// evaluating the `-` inside `calc()` as LESS arithmetic on non-numeric
+	// `var()` operands (which fails with "Operation on an invalid type").
+	--ui5MiscUtilBasicTablar-cellRadiusDefault: ~"max(0px, calc(var(--ui5MiscUtilBasicTablar-borderRadius, var(--sapElement_BorderCornerRadius)) - var(--ui5MiscUtilBasicTablar-borderWidth, 2px) - var(--ui5MiscUtilBasicTablar-padding, 0.25rem)))";
 }
 
 // Design variant classes — each sets the background and border-color.
@@ -157,7 +176,7 @@
 	border: 1px solid var(--sapNegativeColor);
 	border-radius: var(
 		--ui5MiscUtilBasicTablarCell-borderRadius,
-		var(--sapElement_BorderCornerRadius)
+		var(--ui5MiscUtilBasicTablar-cellRadiusDefault)
 	);
 	box-sizing: border-box;
 	pointer-events: none;
@@ -170,7 +189,7 @@
 	border: 1px solid var(--sapTile_BorderColor);
 	border-radius: var(
 		--ui5MiscUtilBasicTablarCell-borderRadius,
-		var(--sapElement_BorderCornerRadius)
+		var(--ui5MiscUtilBasicTablar-cellRadiusDefault)
 	);
 	box-shadow:
 		0 0 0 1px color-mix(in srgb, var(--sapContent_ShadowColor) 8%, transparent),
@@ -259,7 +278,7 @@
 	border: 2px dashed transparent;
 	border-radius: var(
 		--ui5MiscUtilBasicTablarCell-borderRadius,
-		var(--sapElement_BorderCornerRadius)
+		var(--ui5MiscUtilBasicTablar-cellRadiusDefault)
 	);
 	pointer-events: none;
 	box-sizing: border-box;

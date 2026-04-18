@@ -63,7 +63,6 @@ export default class BasicTablar extends Control {
 				type: "ui5.misc.util.gridvis.CornerShape",
 				group: "Appearance",
 				defaultValue: "Rounded",
-				bindable: "bindable",
 			},
 			rows: { type: "int", group: "Dimension", defaultValue: 1 },
 			cellWidth: {
