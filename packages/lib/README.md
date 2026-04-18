@@ -22,6 +22,7 @@ Reusable UI5 utility patterns for OpenUI5 1.127+ applications, packaged as a sin
 - [Installation](#installation)
 - [TypeScript](#typescript)
 - [Modules](#modules)
+- [Choosing a gridvis control](#gridvis-chooser)
 - [Extraction and compatibility](#extraction-and-compatibility)
 - [License](#license)
 
@@ -432,6 +433,8 @@ UI5 already saves/restores focus across re-renders via its internal `FocusHandle
 
 Row/column-positioned grid of cells with adaptive space redistribution when cells are absent. Unlike CSS Grid, which sizes tracks globally for all rows and all columns at once, `DynamicGrid` redistributes vertical track space per-column and horizontal track space per-row. A missing cell in one column grows the remaining cells of that column only, leaving neighbouring columns unchanged. Each item carries `fillDirection` (`None` / `Row` / `Column`) and `fillScope` (`All` / `Neighbors`) hints that act as barriers and scoping rules for the redistribution passes.
 
+> For containers with inherent segmentation (totes, dividers), see [`gridvis/tote`](#gridvistote).
+
 #### When to use it
 
 Physical-layout scenarios where the grid shape is backend-derived and each slot carries structured identifiers:
@@ -566,6 +569,8 @@ Planned enhancements tracked as follow-up issues:
 ### gridvis/tablar
 
 CSS Grid-based control for visualizing items positioned on a grid. Supports arbitrary dimensions, cell spanning, rotation (0/90/180/270), drag-and-drop with position swapping, and click-to-cell mapping.
+
+> For compartmentalized-container visualization with no item rearrangement, see [`gridvis/tote`](#gridvistote).
 
 ```xml
 <tablar:Tablar
@@ -855,22 +860,7 @@ Three customization paths, from lightest to heaviest:
 
 Simplified sibling of `gridvis/tablar` for consumers who want CSS-Grid + drag-and-drop without rotation, animation, or NearestFit placement.
 
-<a id="gridvis-chooser"></a>
-
-## Choosing between `Tablar` and `BasicTablar`
-
-Use `BasicTablar` when:
-
-- You do not need item or grid rotation.
-- You are happy with instant position commits (no swap-displacement animation).
-- A blocked drop should stay blocked, with no NearestFit fallback.
-- You do not need the secondary swap-destination preview indicator.
-
-Use `Tablar` when any of the above are false.
-
-Both controls share the same drag-and-drop semantics (primary drop indicator,
-event surface, auto-commit, `dropFilter`, accessibility), the same CSS-Grid
-container model, and the same state-class contract.
+> For compartmentalized-container visualization with no item rearrangement, see [`gridvis/tote`](#gridvistote).
 
 #### Properties
 
@@ -980,9 +970,35 @@ Three customization paths:
 </mvc:View>
 ```
 
+<a id="gridvis-chooser"></a>
+
+## Choosing a gridvis control
+
+The `gridvis` family ships four sibling controls that answer related-but-distinct questions. All four share the CSS-Grid foundation and the same state-class contract, but differ in their interaction model, data-model anchor, and domain fit.
+
+`Tablar` and `BasicTablar` answer "what is arranged inside this container?" at the item level. Items are individually addressable and the user can rearrange them via drag-and-drop. Item spans and positions are set by the consumer; `Tablar` additionally supports rotation (0, 90, 180, 270 degrees), a NearestFit placement mode, and swap-displacement animation.
+
+`Tote` answers "how is this container segmented and what occupies each compartment?" The compartment structure is inherent to the physical handling unit and is not rearranged by the user. Segments are addressed by logical position (`logPos`). The interaction model is click-to-highlight and programmatic highlight, not drag.
+
+`DynamicGrid` answers "the backend emits the grid shape; render it with gap redistribution." It is spatially equivalent to a Tablar at render time but the interaction model is presence flags plus per-row and per-column redistribution, not item placement or drag.
+
+| Concern                  | Tablar                      | BasicTablar              | Tote                                       | DynamicGrid                          |
+| ------------------------ | --------------------------- | ------------------------ | ------------------------------------------ | ------------------------------------ |
+| Question it answers      | Arrange items in a grid     | Same as Tablar, baseline | Visualize a container and its compartments | Render backend-emitted grid shape    |
+| Primary interaction      | Drag-and-drop + click       | Drag-and-drop + click    | Click + programmatic highlight             | Click + placeholder click            |
+| Data-model anchor        | `column` / `row` / spans    | `column` / `row` / spans | `logPos` + spans                           | `gridX` / `gridY` / spans + presence |
+| Rotation                 | 0 / 90 / 180 / 270          | None                     | None (binary flip via `startCorner`)       | None                                 |
+| Rearranged by user       | Yes                         | Yes                      | No                                         | No                                   |
+| Container-level identity | No                          | No                       | Yes (`huident`, `title`, `subtitle`)       | Via `ariaLabel`                      |
+| Typical use case         | Shelf / freezer layout view | Baseline shelf / freezer | Pick-to-tote, put-to-tote                  | Backend-topological grids            |
+
+For an introduction to handling units, logical positions, and the warehouse flows in which these controls appear, see [`gridvis/tote` § Domain context](#tote-domain-context).
+
 ### gridvis/tote
 
 `Tote` visualizes a handling unit as a segmented grid of compartments, each compartment representing a sub-HU. The control renders the top-level HU identity in a native header, places segments by their logical position (`logPos`), and tracks a single selected segment with two-way binding support. For sibling-control comparison, see [the gridvis control chooser](#gridvis-chooser).
+
+> For item-level arrangement with drag-and-drop, see [`gridvis/tablar`](#gridvistablar) or [`gridvis/basictablar`](#gridvisbasictablar). For backend-emitted grid shapes with gap redistribution, see [`gridvis/dynamicgrid`](#gridvisdynamicgrid).
 
 #### When to use it
 
@@ -991,6 +1007,8 @@ Three customization paths:
 - **Packing screens.** Consolidation flows where picked items are placed into shipping containers and each compartment tracks a quantity or material.
 
 Use `Tablar` or `BasicTablar` instead when items are individually addressable and the user rearranges them via drag-and-drop. Use `DynamicGrid` when the backend emits the full grid shape and redistribution on absent cells is needed.
+
+<a id="tote-domain-context"></a>
 
 #### Domain context
 
