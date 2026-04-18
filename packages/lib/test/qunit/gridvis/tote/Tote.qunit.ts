@@ -1,5 +1,6 @@
 // @ts-expect-error -- sap/ui/qunit/utils/nextUIUpdate has no type declaration in @openui5/types
 import nextUIUpdate from "sap/ui/qunit/utils/nextUIUpdate";
+import Text from "sap/m/Text";
 import Tote, { type $ToteSettings } from "ui5/misc/util/gridvis/tote/Tote";
 import ToteSegment, { type $ToteSegmentSettings } from "ui5/misc/util/gridvis/tote/ToteSegment";
 
@@ -738,6 +739,132 @@ QUnit.test(
 				s.classList.contains("ui5MiscUtilToteSegment--sharp"),
 				`segment ${s.getAttribute("data-tote-key")} has --sharp`,
 			),
+		);
+		t.destroy();
+	},
+);
+
+QUnit.module("Tote - headerTextAlign property");
+
+QUnit.test("default headerTextAlign is Begin", (assert: Assert) => {
+	const t = new Tote();
+	assert.strictEqual(t.getHeaderTextAlign(), "Begin");
+	t.destroy();
+});
+
+QUnit.test(
+	"headerTextAlign Begin sets --ui5MiscUtilTote-headerAlign: start inline",
+	async (assert: Assert) => {
+		const t = createTote({ huident: "HU-001" });
+		const dom = await placeAndRender(t);
+		const header = dom.querySelector(".ui5MiscUtilTote__header") as HTMLElement;
+		assert.ok(header, "header rendered");
+		assert.ok(
+			header.style.getPropertyValue("--ui5MiscUtilTote-headerAlign").trim() === "start",
+			"CSS custom property is start for Begin",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"headerTextAlign Center sets --ui5MiscUtilTote-headerAlign: center inline",
+	async (assert: Assert) => {
+		const t = createTote({ huident: "HU-001" });
+		t.setProperty("headerTextAlign", "Center");
+		const dom = await placeAndRender(t);
+		const header = dom.querySelector(".ui5MiscUtilTote__header") as HTMLElement;
+		assert.ok(header, "header rendered");
+		assert.ok(
+			header.style.getPropertyValue("--ui5MiscUtilTote-headerAlign").trim() === "center",
+			"CSS custom property is center for Center",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"headerTextAlign End sets --ui5MiscUtilTote-headerAlign: end inline",
+	async (assert: Assert) => {
+		const t = createTote({ huident: "HU-001" });
+		t.setProperty("headerTextAlign", "End");
+		const dom = await placeAndRender(t);
+		const header = dom.querySelector(".ui5MiscUtilTote__header") as HTMLElement;
+		assert.ok(header, "header rendered");
+		assert.ok(
+			header.style.getPropertyValue("--ui5MiscUtilTote-headerAlign").trim() === "end",
+			"CSS custom property is end for End",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.module("Tote - header aggregation");
+
+QUnit.test("header aggregation default is empty", (assert: Assert) => {
+	const t = new Tote();
+	assert.deepEqual(t.getHeader(), []);
+	t.destroy();
+});
+
+QUnit.test(
+	"header aggregation overrides property-based header rendering",
+	async (assert: Assert) => {
+		const child = new Text({ text: "Custom header content" });
+		const t = createTote({ huident: "HU-001" });
+		t.setProperty("headerTextAlign", "Center");
+		t.addAggregation("header", child);
+		const dom = await placeAndRender(t);
+		const header = dom.querySelector(".ui5MiscUtilTote__header") as HTMLElement;
+		assert.ok(header, "header element present");
+		assert.strictEqual(
+			header.querySelector(".ui5MiscUtilTote__title"),
+			null,
+			"default title span is absent when aggregation is used",
+		);
+		assert.ok(child.getDomRef(), "consumer child is rendered inside the header");
+		assert.strictEqual(
+			header.style.getPropertyValue("--ui5MiscUtilTote-headerAlign"),
+			"",
+			"headerTextAlign inline style is NOT applied when aggregation is used",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"aria-labelledby still points to header id when aggregation is used",
+	async (assert: Assert) => {
+		const child = new Text({ text: "Custom" });
+		const t = createTote({ huident: "HU-001" });
+		t.addAggregation("header", child);
+		const dom = await placeAndRender(t);
+		const header = dom.querySelector(".ui5MiscUtilTote__header") as HTMLElement;
+		const shell = dom.querySelector(".ui5MiscUtilTote__shell") as HTMLElement;
+		assert.ok(header, "header rendered");
+		assert.strictEqual(
+			shell.getAttribute("aria-labelledby"),
+			header.id,
+			"shell aria-labelledby points to header id with aggregation path",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"no header is rendered when aggregation is empty AND huident/title are empty",
+	async (assert: Assert) => {
+		const t = createTote({ subtitle: "only subtitle" });
+		const dom = await placeAndRender(t);
+		assert.strictEqual(
+			dom.querySelector(".ui5MiscUtilTote__header"),
+			null,
+			"no header when aggregation empty and huident/title both empty",
+		);
+		const shell = dom.querySelector(".ui5MiscUtilTote__shell") as HTMLElement;
+		assert.notOk(
+			shell.hasAttribute("aria-labelledby"),
+			"shell has no aria-labelledby without a header",
 		);
 		t.destroy();
 	},

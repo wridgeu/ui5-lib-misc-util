@@ -1270,22 +1270,48 @@ this.setModel(
 );
 ```
 
+#### Header customization
+
+The Tote header uses three layers of escalating power:
+
+1. **String properties (default).** Set `huident` and/or `title` to get a rendered header with the default layout. `subtitle` adds a second line below. The renderer renders a `__header` div with a `__title` span and, when set, a `__subtitle` span.
+
+2. **`headerTextAlign` property (alignment-only tweak).** When the property-based path is active, set `headerTextAlign` (a `sap.ui.core.TextAlign` value: `"Begin"`, `"Center"`, `"End"`, `"Left"`, `"Right"`, `"Initial"`) to control the text alignment. The value is applied inline as a `--ui5MiscUtilTote-headerAlign` CSS custom property. The default is `"Begin"` (RTL-safe start alignment). This property has no effect when the `header` aggregation is filled.
+
+3. **`header` aggregation (full content override).** When one or more controls are added to the `header` aggregation, the renderer skips the property-based path entirely and renders those controls inside the `__header` div. Use this for richer header content: a status badge alongside the title, an icon, a custom layout, and so on. The consumer's controls manage their own alignment.
+
+```xml
+<tote:Tote huident="HU-TOP-001" columns="2" rows="2" segments="{tote>/segments}">
+    <tote:header>
+        <Title text="HU-TOP-001" level="H4" />
+        <ObjectStatus state="Success" text="Ready" />
+    </tote:header>
+    <tote:ToteSegment key="{tote>key}" logPos="{tote>logPos}" title="{tote>title}" />
+</tote:Tote>
+```
+
+> Note: For toolbar-style header chrome (action buttons, search inputs, multi-control layouts), wrap the Tote in `sap.m.Panel` and use its `headerToolbar` aggregation. The Tote's `header` aggregation is sized for identity content (titles, status badges, icons); toolbars belong on the outer container.
+
+This three-layer pattern matches the precedent used by `ToteSegment` (string `title`/`subtitle` + `content` aggregation override). The same approach is being considered for `Tablar` / `BasicTablar`; see issue #48.
+
 #### Control API: `Tote`
 
-| Property      | Type                                     | Default     | Description                                                                                                              |
-| ------------- | ---------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `huident`     | `string`                                 | `""`        | Identifier of the top handling unit. Rendered in the header when set.                                                    |
-| `title`       | `string`                                 | `""`        | Optional display override. When set, takes precedence over `huident` in the header title slot.                           |
-| `subtitle`    | `string`                                 | `""`        | Optional subtitle rendered below the title.                                                                              |
-| `columns`     | `int`                                    | `2`         | Grid columns. Hard-capped at 9; values above 9 are clamped with a console warning.                                       |
-| `cornerShape` | [`CornerShape`](#cornershape)            | `"Rounded"` | Corner style. `Rounded` uses `var(--sapElement_BorderCornerRadius)`; `Sharp` zeros it. Segment corners follow the shell. |
-| `rows`        | `int`                                    | `2`         | Grid rows. Hard-capped at 9; values above 9 are clamped with a console warning.                                          |
-| `startCorner` | `ui5.misc.util.gridvis.tote.StartCorner` | `"TopLeft"` | Which visual corner of the rendered grid maps to LogPos 11.                                                              |
-| `selectedKey` | `string`                                 | `""`        | Key of the currently selected segment. Two-way bindable.                                                                 |
+| Property          | Type                                     | Default     | Description                                                                                                              |
+| ----------------- | ---------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `cornerShape`     | [`CornerShape`](#cornershape)            | `"Rounded"` | Corner style. `Rounded` uses `var(--sapElement_BorderCornerRadius)`; `Sharp` zeros it. Segment corners follow the shell. |
+| `columns`         | `int`                                    | `2`         | Grid columns. Hard-capped at 9; values above 9 are clamped with a console warning.                                       |
+| `headerTextAlign` | `sap.ui.core.TextAlign`                  | `"Begin"`   | Alignment of the header text (property-based path only). Has no effect when `header` aggregation is filled.              |
+| `huident`         | `string`                                 | `""`        | Identifier of the top handling unit. Rendered in the header when set.                                                    |
+| `rows`            | `int`                                    | `2`         | Grid rows. Hard-capped at 9; values above 9 are clamped with a console warning.                                          |
+| `selectedKey`     | `string`                                 | `""`        | Key of the currently selected segment. Two-way bindable.                                                                 |
+| `startCorner`     | `ui5.misc.util.gridvis.tote.StartCorner` | `"TopLeft"` | Which visual corner of the rendered grid maps to LogPos 11.                                                              |
+| `subtitle`        | `string`                                 | `""`        | Optional subtitle rendered below the title.                                                                              |
+| `title`           | `string`                                 | `""`        | Optional display override. When set, takes precedence over `huident` in the header title slot.                           |
 
-| Aggregation | Cardinality | Type                                                           |
-| ----------- | ----------- | -------------------------------------------------------------- |
-| `segments`  | `0..n`      | `ui5.misc.util.gridvis.tote.ToteSegment` (default aggregation) |
+| Aggregation | Cardinality | Type                                                                                                     |
+| ----------- | ----------- | -------------------------------------------------------------------------------------------------------- |
+| `header`    | `0..n`      | `sap.ui.core.Control` - Custom header content. When non-empty, overrides the property-based header path. |
+| `segments`  | `0..n`      | `ui5.misc.util.gridvis.tote.ToteSegment` (default aggregation)                                           |
 
 | Association      | Type                             | Description                 |
 | ---------------- | -------------------------------- | --------------------------- |

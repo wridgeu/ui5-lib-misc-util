@@ -41,14 +41,6 @@ export default class Tote extends Control {
 	static readonly metadata = {
 		library: "ui5.misc.util",
 		properties: {
-			/** Identifier of the top HU (rendered in the header when set). */
-			huident: { type: "string", group: "Data", defaultValue: "" },
-			/** Optional display title override (takes precedence over huident). */
-			title: { type: "string", group: "Data", defaultValue: "" },
-			/** Optional subtitle rendered below the title. */
-			subtitle: { type: "string", group: "Data", defaultValue: "" },
-			/** Grid columns. Hard-capped at 9; values above 9 are clamped with a console warning. */
-			columns: { type: "int", group: "Data", defaultValue: 2 },
 			/**
 			 * Corner shape of the Tote shell and each segment tile.
 			 * `Rounded` (default) uses the theme's element border-radius so the
@@ -60,16 +52,37 @@ export default class Tote extends Control {
 				defaultValue: "Rounded",
 				bindable: "bindable",
 			},
+			/** Grid columns. Hard-capped at 9; values above 9 are clamped with a console warning. */
+			columns: { type: "int", group: "Data", defaultValue: 2 },
+			/**
+			 * Alignment of the header text when the property-based header path is active
+			 * (i.e. when `huident` or `title` is set and the `header` aggregation is empty).
+			 * Maps to the `text-align` value applied inline on the header element via
+			 * the `--ui5MiscUtilTote-headerAlign` CSS custom property.
+			 * Has no effect when the `header` aggregation is filled; consumer controls
+			 * manage their own alignment in that case.
+			 */
+			headerTextAlign: {
+				type: "sap.ui.core.TextAlign",
+				defaultValue: "Begin",
+				bindable: "bindable",
+			},
+			/** Identifier of the top HU (rendered in the header when set). */
+			huident: { type: "string", group: "Data", defaultValue: "" },
 			/** Grid rows. Hard-capped at 9; values above 9 are clamped with a console warning. */
 			rows: { type: "int", group: "Data", defaultValue: 2 },
+			/** Key of the currently selected segment. Two-way bindable. */
+			selectedKey: { type: "string", group: "Data", defaultValue: "" },
 			/** Which visual corner maps to LogPos 1,1. */
 			startCorner: {
 				type: "ui5.misc.util.gridvis.tote.StartCorner",
 				group: "Appearance",
 				defaultValue: "TopLeft",
 			},
-			/** Key of the currently selected segment. Two-way bindable. */
-			selectedKey: { type: "string", group: "Data", defaultValue: "" },
+			/** Optional subtitle rendered below the title. */
+			subtitle: { type: "string", group: "Data", defaultValue: "" },
+			/** Optional display title override (takes precedence over huident). */
+			title: { type: "string", group: "Data", defaultValue: "" },
 		},
 		associations: {
 			ariaLabelledBy: {
@@ -79,6 +92,22 @@ export default class Tote extends Control {
 			},
 		},
 		aggregations: {
+			/**
+			 * Custom header content. When non-empty, overrides the default
+			 * header rendering driven by `huident` / `title` / `subtitle` /
+			 * `headerTextAlign`. Drop a `Title` element with your own
+			 * `textAlign` here for one-off styling, or any combination of
+			 * controls for richer header content (status badges, icons, etc.).
+			 *
+			 * For toolbars or buttons in the header chrome, prefer wrapping
+			 * the Tote in a `sap.m.Panel` and using its `headerToolbar`
+			 * aggregation rather than filling this slot with a Toolbar.
+			 */
+			header: {
+				type: "sap.ui.core.Control",
+				multiple: true,
+				singularName: "header",
+			},
 			segments: {
 				type: "ui5.misc.util.gridvis.tote.ToteSegment",
 				multiple: true,
@@ -193,32 +222,38 @@ export default class Tote extends Control {
 	// Getters for renderer + tests
 	// ------------------------------------------------------------------
 
-	getHuident(): string {
-		return this.getProperty("huident");
-	}
-	getTitle(): string {
-		return this.getProperty("title");
-	}
-	getSubtitle(): string {
-		return this.getProperty("subtitle");
+	getCornerShape(): "Rounded" | "Sharp" {
+		return this.getProperty("cornerShape");
 	}
 	getColumns(): number {
 		return this.getProperty("columns");
 	}
-	getCornerShape(): "Rounded" | "Sharp" {
-		return this.getProperty("cornerShape");
+	getHeader(): import("sap/ui/core/Control").default[] {
+		return (this.getAggregation("header") as import("sap/ui/core/Control").default[]) ?? [];
+	}
+	getHeaderTextAlign(): string {
+		return this.getProperty("headerTextAlign");
+	}
+	getHuident(): string {
+		return this.getProperty("huident");
 	}
 	getRows(): number {
 		return this.getProperty("rows");
-	}
-	getStartCorner(): "TopLeft" | "TopRight" | "BottomLeft" | "BottomRight" {
-		return this.getProperty("startCorner");
 	}
 	getSelectedKey(): string {
 		return this.getProperty("selectedKey");
 	}
 	getSegments(): ToteSegment[] {
 		return (this.getAggregation("segments") as ToteSegment[]) ?? [];
+	}
+	getStartCorner(): "TopLeft" | "TopRight" | "BottomLeft" | "BottomRight" {
+		return this.getProperty("startCorner");
+	}
+	getSubtitle(): string {
+		return this.getProperty("subtitle");
+	}
+	getTitle(): string {
+		return this.getProperty("title");
 	}
 
 	// ------------------------------------------------------------------
