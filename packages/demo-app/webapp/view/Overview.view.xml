@@ -12,7 +12,7 @@
 					<StandardListItem title="MessageBox Sequencer" description="Sequential FIFO MessageBox display" type="Navigation" press=".onNavTo" custom:target="messageBoxSequencer" />
 					<StandardListItem title="Tablar" description="CSS Grid with rotation, drag-and-drop, spanning" type="Navigation" press=".onNavTo" custom:target="gridvisTablar" />
 					<StandardListItem title="BasicTablar" description="CSS Grid drag-and-drop grid, no rotation or placement mode" type="Navigation" press=".onNavTo" custom:target="gridvisBasicTablar" />
-<StandardListItem title="Tote" description="Logical-position segment grid with spans, start corner, and two-way key selection" type="Navigation" press=".onNavTo" custom:target="gridvisTote" />
+					<StandardListItem title="Tote" description="Logical-position segment grid with spans, start corner, and two-way key selection" type="Navigation" press=".onNavTo" custom:target="gridvisTote" />
 					<StandardListItem title="DynamicGrid" description="Adaptive-track-redistribution grid for non-uniform layouts (warehouse bins, racks, seating)" type="Navigation" press=".onNavTo" custom:target="gridvisDynamicGrid" />
 					<StandardListItem title="Focus Handler" description="Queued and forced focus management" type="Navigation" press=".onNavTo" custom:target="focus" />
 				</List>
