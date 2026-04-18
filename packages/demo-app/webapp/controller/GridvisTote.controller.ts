@@ -87,10 +87,6 @@ export default class GridvisTote extends BaseController {
 				keys: "<span><kbd>Home</kbd> / <kbd>End</kbd></span>",
 				description: "Jump to first / last segment",
 			},
-			{
-				keys: "<span><kbd>Page Up</kbd> / <kbd>Page Down</kbd></span>",
-				description: "Jump by row",
-			},
 		]);
 		this.getView()!.setModel(shortcutsModel, "shortcuts");
 
@@ -140,7 +136,7 @@ export default class GridvisTote extends BaseController {
 		this.getOwnerComponent().getRouter().navTo("overview");
 	}
 
-	private _ewmSegments = [
+	private readonly _ewmSegments = [
 		{
 			huident: "HU-A1",
 			logPos: 11,
@@ -190,7 +186,7 @@ export default class GridvisTote extends BaseController {
 			selectedKey: "",
 			segments: this._ewmSegments,
 		});
-		this.getView()?.setModel(ewm, "ewm");
+		this.getView()!.setModel(ewm, "ewm");
 	}
 
 	public onSimulatePickTarget(): void {

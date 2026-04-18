@@ -575,6 +575,23 @@ QUnit.test(
 	},
 );
 
+QUnit.test("segment with logPos beyond grid envelope is not focusable", async (assert: Assert) => {
+	const t = createTote({
+		columns: 2,
+		rows: 2,
+		segments: [
+			createSegment({ key: "in", logPos: 11 }),
+			createSegment({ key: "out", logPos: 33 }), // off-grid for a 2x2
+		],
+	});
+	const dom = await placeAndRender(t);
+	const inSeg = dom.querySelector('[data-tote-key="in"]') as HTMLElement;
+	// Off-grid segment is dropped by the renderer; only "in" should have tabindex=0.
+	assert.strictEqual(inSeg.getAttribute("tabindex"), "0");
+	assert.strictEqual(dom.querySelector('[data-tote-key="out"]'), null);
+	t.destroy();
+});
+
 QUnit.test("ArrowRight at end of row does not move focus", async (assert: Assert) => {
 	const t = createTote({
 		segments: [createSegment({ key: "A", logPos: 12 })],

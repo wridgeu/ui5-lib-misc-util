@@ -246,6 +246,7 @@ export default class Tote extends Control {
 			.map((segment) => {
 				const coords = parseLogPos(segment.getLogPos());
 				if (!coords) return null;
+				if (coords.row > rows || coords.col > columns) return null;
 				const visual = applyStartCorner(coords.row, coords.col, columns, rows, startCorner);
 				return { segment, visualRow: visual.row, visualCol: visual.col };
 			})
