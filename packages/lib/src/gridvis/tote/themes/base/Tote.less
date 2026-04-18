@@ -5,6 +5,7 @@
 //
 // CSS Custom Properties:
 //   --ui5MiscUtilTote-borderRadius            Shell border-radius (default: var(--sapElement_BorderCornerRadius))
+//   --ui5MiscUtilTote-headerAlign             Header text alignment (default: start)
 //   --ui5MiscUtilTote-headerGap               Gap between the external header and the shell (default: 0.5rem)
 //   --ui5MiscUtilTote-headerPadding           Padding inside the header block above the shell (default: 0)
 //   --ui5MiscUtilToteSegment-borderRadius     Segment border-radius (default: var(--sapElement_BorderCornerRadius))
@@ -30,7 +31,7 @@
 	display: flex;
 	flex-direction: column;
 	gap: 0.125rem;
-	text-align: left;
+	text-align: var(--ui5MiscUtilTote-headerAlign, start);
 }
 
 .ui5MiscUtilTote__title {
