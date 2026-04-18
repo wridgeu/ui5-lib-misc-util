@@ -97,14 +97,16 @@
 						<!-- Centered Tote -->
 						<HBox justifyContent="Center" class="sapUiSmallMarginTop sapUiSmallMarginBottom">
 							<tote:Tote id="demo-tote-ewm"
-								huident="{ewm>/huident}"
 								columns="{ewm>/columns}"
+								cornerShape="{playground>/cornerShape}"
+								height="18rem"
+								huident="{ewm>/huident}"
 								rows="{ewm>/rows}"
-								selectedKey="{ewm>/selectedKey}"
 								segmentPress=".onSegmentPress"
 								segments="{ewm>/segments}"
-								width="22rem"
-								height="18rem">
+								selectedKey="{ewm>/selectedKey}"
+								startCorner="{playground>/startCorner}"
+								width="22rem">
 								<tote:ToteSegment
 									key="{ewm>huident}"
 									logPos="{ewm>logPos}"
