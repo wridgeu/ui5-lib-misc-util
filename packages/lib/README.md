@@ -1401,15 +1401,16 @@ properties so consumers can tune spacing or radius without overriding individual
 rules. Declare overrides via `manifest.json > sap.ui5.resources.css` as
 described in the [Tablar theming overrides](#theming-overrides) section.
 
-| Custom property                         | Default                                |
-| --------------------------------------- | -------------------------------------- |
-| `--ui5MiscUtilTote-padding`             | `0.5rem`                               |
-| `--ui5MiscUtilTote-gap`                 | `0.5rem`                               |
-| `--ui5MiscUtilTote-headerPadding`       | `0.25rem`                              |
-| `--ui5MiscUtilTote-borderRadius`        | `var(--sapElement_BorderCornerRadius)` |
-| `--ui5MiscUtilToteSegment-padding`      | `0.25rem`                              |
-| `--ui5MiscUtilToteSegment-borderRadius` | `var(--sapElement_BorderCornerRadius)` |
-| `--ui5MiscUtilToteSegment-minHeight`    | `3rem`                                 |
+| Custom property                         | Default                                | Notes                                                   |
+| --------------------------------------- | -------------------------------------- | ------------------------------------------------------- |
+| `--ui5MiscUtilTote-padding`             | `0.5rem`                               | Padding inside the bordered shell.                      |
+| `--ui5MiscUtilTote-gap`                 | `0.5rem`                               | Gap between segment cells inside the grid.              |
+| `--ui5MiscUtilTote-headerGap`           | `0.5rem`                               | Vertical gap between the external header and the shell. |
+| `--ui5MiscUtilTote-headerPadding`       | `0`                                    | Padding of the header block above the shell.            |
+| `--ui5MiscUtilTote-borderRadius`        | `var(--sapElement_BorderCornerRadius)` | Border-radius of the shell.                             |
+| `--ui5MiscUtilToteSegment-padding`      | `0.25rem`                              |                                                         |
+| `--ui5MiscUtilToteSegment-borderRadius` | `var(--sapElement_BorderCornerRadius)` |                                                         |
+| `--ui5MiscUtilToteSegment-minHeight`    | `3rem`                                 |                                                         |
 
 ## Extraction and compatibility
 

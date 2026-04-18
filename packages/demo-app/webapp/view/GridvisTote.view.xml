@@ -69,7 +69,7 @@
 								segmentPress=".onSegmentPress"
 								segments="{tote>/segments}"
 								width="22rem"
-								height="14rem">
+								height="16rem">
 								<tote:ToteSegment
 									key="{tote>key}"
 									logPos="{tote>logPos}"
@@ -99,7 +99,7 @@
 							<tote:Tote id="demo-tote-ewm"
 								columns="{ewm>/columns}"
 								cornerShape="{playground>/cornerShape}"
-								height="18rem"
+								height="22rem"
 								huident="{ewm>/huident}"
 								rows="{ewm>/rows}"
 								segmentPress=".onSegmentPress"

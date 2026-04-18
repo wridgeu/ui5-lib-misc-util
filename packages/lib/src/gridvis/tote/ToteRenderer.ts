@@ -19,8 +19,16 @@ const LOG_COMPONENT = "ui5.misc.util.gridvis.tote.Tote";
 /**
  * Renderer for the `Tote` control.
  *
- * Emits the outer shell, optional header band, the grid container, and
- * the grid body (segment cells plus empty placeholders).
+ * Emits a layout wrapper, an optional header block above the shell, the
+ * bordered shell (role=region), the grid container, and the grid body
+ * (segment cells plus empty placeholders).
+ *
+ * DOM structure:
+ *   .ui5MiscUtilTote                    layout wrapper, no border/background
+ *     .ui5MiscUtilTote__header          (optional) title + subtitle above shell
+ *     .ui5MiscUtilTote__shell           bordered container, role=region
+ *       .ui5MiscUtilTote__grid          CSS grid, role=grid
+ *         segment cells + placeholders
  *
  * @namespace ui5.misc.util.gridvis.tote
  * @since 0.2.0
@@ -40,20 +48,19 @@ function renderOuter(rm: RenderManager, control: Tote, renderGrid: () => void): 
 	const subtitle = control.getSubtitle();
 	const displayTitle = title || huident;
 	const headerVisible = Boolean(displayTitle || subtitle);
-	const accessibleName = title || huident || undefined;
+	const isSharp = control.getCornerShape() === "Sharp";
 
+	// Outer wrapper: layout only, no border/background/padding.
 	rm.openStart("div", control);
 	rm.class("ui5MiscUtilTote");
-	if (control.getCornerShape() === "Sharp") rm.class("ui5MiscUtilTote--sharp");
-	rm.accessibilityState(control, {
-		role: "region",
-		label: accessibleName,
-	});
+	if (isSharp) rm.class("ui5MiscUtilTote--sharp");
 	rm.openEnd();
 
+	// Header block rendered ABOVE the shell, left-aligned.
 	if (headerVisible) {
 		rm.openStart("div");
 		rm.class("ui5MiscUtilTote__header");
+		rm.attr("id", `${control.getId()}-header`);
 		rm.openEnd();
 		if (displayTitle) {
 			rm.openStart("span");
@@ -72,6 +79,18 @@ function renderOuter(rm: RenderManager, control: Tote, renderGrid: () => void): 
 		rm.close("div");
 	}
 
+	// Shell: bordered container, carries role=region and aria-labelledby when
+	// a header exists.
+	rm.openStart("div");
+	rm.class("ui5MiscUtilTote__shell");
+	if (isSharp) rm.class("ui5MiscUtilTote__shell--sharp");
+	const shellA11y: Record<string, unknown> = { role: "region" };
+	if (headerVisible) {
+		shellA11y["labelledby"] = `${control.getId()}-header`;
+	}
+	rm.accessibilityState(shellA11y);
+	rm.openEnd();
+
 	const columns = control.getColumns();
 	const rows = control.getRows();
 	rm.openStart("div");
@@ -88,8 +107,9 @@ function renderOuter(rm: RenderManager, control: Tote, renderGrid: () => void): 
 
 	renderGrid();
 
-	rm.close("div");
-	rm.close("div");
+	rm.close("div"); // .ui5MiscUtilTote__grid
+	rm.close("div"); // .ui5MiscUtilTote__shell
+	rm.close("div"); // .ui5MiscUtilTote
 }
 
 function renderGridBody(rm: RenderManager, control: Tote, isSharp: boolean): void {

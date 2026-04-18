@@ -94,11 +94,14 @@ async function placeAndRender(t: Tote): Promise<HTMLElement> {
 
 QUnit.module("Tote - outer shell rendering");
 
-QUnit.test("renders shell with role=region", async (assert: Assert) => {
+QUnit.test("outer wrapper has ui5MiscUtilTote class and no role", async (assert: Assert) => {
 	const t = new Tote();
 	const dom = await placeAndRender(t);
-	assert.strictEqual(dom.getAttribute("role"), "region");
-	assert.ok(dom.classList.contains("ui5MiscUtilTote"));
+	assert.ok(dom.classList.contains("ui5MiscUtilTote"), "outer wrapper has control class");
+	assert.strictEqual(dom.getAttribute("role"), null, "outer wrapper has no role");
+	const shell = dom.querySelector(".ui5MiscUtilTote__shell") as HTMLElement;
+	assert.ok(shell, "shell element present");
+	assert.strictEqual(shell.getAttribute("role"), "region", "shell carries role=region");
 	t.destroy();
 });
 
@@ -132,26 +135,57 @@ QUnit.test("subtitle renders only when set", async (assert: Assert) => {
 	t.destroy();
 });
 
-QUnit.test("aria-label resolves to title when set", async (assert: Assert) => {
+QUnit.test("shell aria-labelledby resolves to title when set", async (assert: Assert) => {
 	const t = createTote({ huident: "X", title: "Tote Y" });
 	const dom = await placeAndRender(t);
-	assert.strictEqual(dom.getAttribute("aria-label"), "Tote Y");
+	const header = dom.querySelector(".ui5MiscUtilTote__header") as HTMLElement;
+	const shell = dom.querySelector(".ui5MiscUtilTote__shell") as HTMLElement;
+	assert.ok(header, "header rendered");
+	assert.strictEqual(
+		shell.getAttribute("aria-labelledby"),
+		header.id,
+		"shell aria-labelledby points to header",
+	);
+	assert.strictEqual(
+		header.querySelector(".ui5MiscUtilTote__title")?.textContent,
+		"Tote Y",
+		"title text is correct",
+	);
+	assert.strictEqual(dom.getAttribute("aria-label"), null, "outer wrapper has no aria-label");
 	t.destroy();
 });
 
-QUnit.test("aria-label falls back to huident", async (assert: Assert) => {
+QUnit.test("shell aria-labelledby falls back to huident header", async (assert: Assert) => {
 	const t = createTote({ huident: "HU-Z" });
 	const dom = await placeAndRender(t);
-	assert.strictEqual(dom.getAttribute("aria-label"), "HU-Z");
+	const header = dom.querySelector(".ui5MiscUtilTote__header") as HTMLElement;
+	const shell = dom.querySelector(".ui5MiscUtilTote__shell") as HTMLElement;
+	assert.ok(header, "header rendered");
+	assert.strictEqual(
+		shell.getAttribute("aria-labelledby"),
+		header.id,
+		"shell aria-labelledby points to header",
+	);
+	assert.strictEqual(
+		header.querySelector(".ui5MiscUtilTote__title")?.textContent,
+		"HU-Z",
+		"huident used as title text",
+	);
+	assert.strictEqual(dom.getAttribute("aria-label"), null, "outer wrapper has no aria-label");
 	t.destroy();
 });
 
-QUnit.test("aria-label absent when neither title nor huident is set", async (assert: Assert) => {
-	const t = new Tote();
-	const dom = await placeAndRender(t);
-	assert.notOk(dom.hasAttribute("aria-label"));
-	t.destroy();
-});
+QUnit.test(
+	"shell has no aria-labelledby when neither title nor huident is set",
+	async (assert: Assert) => {
+		const t = new Tote();
+		const dom = await placeAndRender(t);
+		const shell = dom.querySelector(".ui5MiscUtilTote__shell") as HTMLElement;
+		assert.notOk(shell.hasAttribute("aria-labelledby"), "no aria-labelledby when no header");
+		assert.notOk(dom.hasAttribute("aria-label"), "outer wrapper has no aria-label");
+		t.destroy();
+	},
+);
 
 QUnit.test("grid has role=grid with correct colcount and rowcount", async (assert: Assert) => {
 	const t = createTote({ columns: 3, rows: 4 });
@@ -642,6 +676,27 @@ QUnit.test("ArrowRight at end of row does not move focus", async (assert: Assert
 	a.focus();
 	keydown(a, "ArrowRight");
 	assert.strictEqual(document.activeElement, a);
+	t.destroy();
+});
+
+QUnit.test("shell uses aria-labelledby pointing to the external header", async (assert: Assert) => {
+	const t = createTote({
+		huident: "HU-X",
+		segments: [createSegment({ key: "A", logPos: 11 })],
+	});
+	const dom = await placeAndRender(t);
+	const header = dom.querySelector(".ui5MiscUtilTote__header") as HTMLElement;
+	const shell = dom.querySelector(".ui5MiscUtilTote__shell") as HTMLElement;
+	assert.ok(header, "header rendered");
+	assert.ok(shell, "shell rendered");
+	assert.strictEqual(shell.getAttribute("role"), "region", "shell carries role=region");
+	assert.strictEqual(
+		shell.getAttribute("aria-labelledby"),
+		header.id,
+		"shell aria-labelledby points to header id",
+	);
+	assert.strictEqual(dom.getAttribute("role"), null, "outer wrapper has no role");
+	assert.strictEqual(dom.getAttribute("aria-label"), null, "outer wrapper has no aria-label");
 	t.destroy();
 });
 
