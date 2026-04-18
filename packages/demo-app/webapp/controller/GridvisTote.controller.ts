@@ -127,7 +127,11 @@ export default class GridvisTote extends BaseController {
 	public onSegmentPress(event: Tote$SegmentPressEvent): void {
 		const key = event.getParameter("key");
 		const segment = event.getParameter("segment");
-		this.logEvent(`Segment pressed: ${key} (${segment?.getTitle()})`);
+		const selectionChanged = event.getParameter("selectionChanged");
+		const previousSelectedKey = event.getParameter("previousSelectedKey");
+		this.logEvent(
+			`Segment pressed: ${key} (${segment?.getTitle()}) selectionChanged=${selectionChanged} previousSelectedKey=${previousSelectedKey ?? ""}`,
+		);
 	}
 
 	public onNavBack(): void {
