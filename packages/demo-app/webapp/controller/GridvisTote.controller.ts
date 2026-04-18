@@ -34,8 +34,8 @@ export default class GridvisTote extends BaseController {
 			logPos: 11,
 			columnSpan: 1,
 			rowSpan: 1,
-			title: "A",
-			subtitle: "",
+			title: "Bin A",
+			subtitle: "Picked",
 			state: "success",
 		},
 		{
@@ -43,8 +43,8 @@ export default class GridvisTote extends BaseController {
 			logPos: 12,
 			columnSpan: 1,
 			rowSpan: 1,
-			title: "B",
-			subtitle: "",
+			title: "Bin B",
+			subtitle: "Empty",
 			state: "",
 		},
 		{
@@ -52,8 +52,8 @@ export default class GridvisTote extends BaseController {
 			logPos: 21,
 			columnSpan: 1,
 			rowSpan: 1,
-			title: "C",
-			subtitle: "",
+			title: "Bin C",
+			subtitle: "Reserved",
 			state: "warning",
 		},
 		{
@@ -61,8 +61,8 @@ export default class GridvisTote extends BaseController {
 			logPos: 22,
 			columnSpan: 1,
 			rowSpan: 1,
-			title: "D",
-			subtitle: "",
+			title: "Bin D",
+			subtitle: "Empty",
 			state: "",
 		},
 	];
@@ -79,6 +79,7 @@ export default class GridvisTote extends BaseController {
 			columns: 3,
 			rows: 3,
 			segments: (() => {
+				const rowLabels = ["A", "B", "C"];
 				const segs: ToteSegmentData[] = [];
 				for (let r = 1; r <= 3; r++) {
 					for (let c = 1; c <= 3; c++) {
@@ -87,7 +88,7 @@ export default class GridvisTote extends BaseController {
 							logPos: r * 10 + c,
 							columnSpan: 1,
 							rowSpan: 1,
-							title: `${r}-${c}`,
+							title: `${rowLabels[r - 1]}${c}`,
 							subtitle: "",
 							state: "",
 						});
@@ -106,8 +107,8 @@ export default class GridvisTote extends BaseController {
 					logPos: 11,
 					columnSpan: 2,
 					rowSpan: 1,
-					title: "Top (2-wide)",
-					subtitle: "columnSpan=2",
+					title: "Wide top",
+					subtitle: "Spans 2 columns",
 					state: "success",
 				},
 				{
@@ -115,8 +116,8 @@ export default class GridvisTote extends BaseController {
 					logPos: 21,
 					columnSpan: 1,
 					rowSpan: 1,
-					title: "BL",
-					subtitle: "",
+					title: "Bin A",
+					subtitle: "Empty",
 					state: "",
 				},
 				{
@@ -124,8 +125,8 @@ export default class GridvisTote extends BaseController {
 					logPos: 22,
 					columnSpan: 1,
 					rowSpan: 1,
-					title: "BR",
-					subtitle: "",
+					title: "Bin B",
+					subtitle: "Reserved",
 					state: "warning",
 				},
 			],
@@ -140,8 +141,8 @@ export default class GridvisTote extends BaseController {
 					logPos: 11,
 					columnSpan: 1,
 					rowSpan: 1,
-					title: "Success",
-					subtitle: "",
+					title: "Bin 1",
+					subtitle: "Picked",
 					state: "success",
 				},
 				{
@@ -149,8 +150,8 @@ export default class GridvisTote extends BaseController {
 					logPos: 12,
 					columnSpan: 1,
 					rowSpan: 1,
-					title: "Warning",
-					subtitle: "",
+					title: "Bin 2",
+					subtitle: "Near expiry",
 					state: "warning",
 				},
 				{
@@ -158,8 +159,8 @@ export default class GridvisTote extends BaseController {
 					logPos: 21,
 					columnSpan: 1,
 					rowSpan: 1,
-					title: "Error",
-					subtitle: "",
+					title: "Bin 3",
+					subtitle: "Damaged",
 					state: "error",
 				},
 				{
@@ -167,8 +168,8 @@ export default class GridvisTote extends BaseController {
 					logPos: 22,
 					columnSpan: 1,
 					rowSpan: 1,
-					title: "Info",
-					subtitle: "",
+					title: "Bin 4",
+					subtitle: "In transit",
 					state: "information",
 				},
 			],
