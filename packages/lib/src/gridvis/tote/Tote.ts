@@ -90,9 +90,10 @@ export default class Tote extends Control {
 	static readonly renderer = ToteRenderer;
 
 	private _itemNavigation!: ToteFocusDelegate | undefined;
-	private _focusedItemIndex = 0;
+	private _focusedItemIndex!: number;
 
 	init(): void {
+		this._focusedItemIndex = 0;
 		// @ts-expect-error: DOM refs are set in onAfterRendering.
 		this._itemNavigation = new ToteFocusDelegate(null, []);
 		this._itemNavigation.setCycling(false);
@@ -276,8 +277,7 @@ export default class Tote extends Control {
 
 	onsapend(event: jQuery.Event): void {
 		event.preventDefault();
-		const ordered = this._segmentsInReadingOrder();
-		this._focusItem(ordered.length - 1);
+		this._focusItem(this._segmentsInReadingOrder().length - 1);
 	}
 
 	onAfterRendering(): void {
@@ -288,14 +288,18 @@ export default class Tote extends Control {
 		const itemDomRefs = ordered
 			.map((s) => s.getDomRef() as HTMLElement | null)
 			.filter((x): x is HTMLElement => x !== null);
-		// Set all to -1 before handing to ItemNavigation so setItemDomRefs does
-		// not overwrite the roving tabindex when iFocusedIndex is still -1.
+		// Pre-set every item to tabindex=-1 before calling setItemDomRefs.
+		// ItemNavigation.setItemDomRefs rewrites tabindex on every item: items at
+		// positions other than its internal focused index get -1, and that focused
+		// index defaults to -1 on a fresh delegate. By zeroing tabindex ourselves
+		// first, setItemDomRefs becomes a no-op for tabindex management. We then
+		// promote exactly one item to tabindex=0 after the call so our roving index
+		// (not the delegate's) controls focus entry.
 		itemDomRefs.forEach((el) => el.setAttribute("tabindex", "-1"));
 		this._itemNavigation.setRootDomRef(domRef);
 		this._itemNavigation.setItemDomRefs(itemDomRefs);
 		this._itemNavigation.setColumns(this.getColumns(), false);
-		// Now promote the focused item to tabindex=0 (after setItemDomRefs so it
-		// is not clobbered by its else-if "0"→-1 pass).
+		// Promote the focused item to tabindex=0.
 		if (itemDomRefs.length > 0) {
 			itemDomRefs[Math.min(this._focusedItemIndex, itemDomRefs.length - 1)].setAttribute(
 				"tabindex",
