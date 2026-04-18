@@ -7,8 +7,6 @@ const thisLib = Lib.init({
 	version: "${version}",
 	dependencies: ["sap.ui.core", "sap.m", "sap.ui.layout"],
 	types: [
-		"ui5.misc.util.gridvis.binvis.StartCorner",
-		"ui5.misc.util.gridvis.binvis.FillOrder",
 		"ui5.misc.util.gridvis.tablar.Rotation",
 		"ui5.misc.util.gridvis.tablar.PlacementMode",
 		"ui5.misc.util.gridvis.tablar.SwapMode",
@@ -20,14 +18,12 @@ const thisLib = Lib.init({
 	interfaces: [],
 	controls: [
 		"ui5.misc.util.gridvis.tablar.Tablar",
-		"ui5.misc.util.gridvis.binvis.BinVis",
 		"ui5.misc.util.gridvis.dynamicgrid.DynamicGrid",
 		"ui5.misc.util.gridvis.basictablar.BasicTablar",
 		"ui5.misc.util.gridvis.tote.Tote",
 	],
 	elements: [
 		"ui5.misc.util.gridvis.tablar.TablarItem",
-		"ui5.misc.util.gridvis.binvis.BinVisSegment",
 		"ui5.misc.util.gridvis.dynamicgrid.DynamicGridItem",
 		"ui5.misc.util.gridvis.basictablar.BasicTablarItem",
 		"ui5.misc.util.gridvis.tote.ToteSegment",
@@ -42,27 +38,7 @@ const StartCorner = {
 	BottomRight: "BottomRight",
 };
 thisLib.StartCorner = StartCorner;
-DataType.registerEnum("ui5.misc.util.gridvis.binvis.StartCorner", StartCorner);
-
-const FillOrder = {
-	Spiral: "Spiral",
-	Row: "Row",
-};
-thisLib.FillOrder = FillOrder;
-DataType.registerEnum("ui5.misc.util.gridvis.binvis.FillOrder", FillOrder);
-
-const ToteStartCorner = {
-	TopLeft: "TopLeft",
-	TopRight: "TopRight",
-	BottomLeft: "BottomLeft",
-	BottomRight: "BottomRight",
-};
-// NOTE: thisLib.StartCorner is already assigned above for binvis; reassign
-// here so XML `core:require={ lib: 'ui5/misc/util/library' }` resolves
-// `lib.StartCorner` to the tote enum during the transition window. Final
-// cleanup in Task 12 removes the binvis-scoped block entirely.
-thisLib.StartCorner = ToteStartCorner;
-DataType.registerEnum("ui5.misc.util.gridvis.tote.StartCorner", ToteStartCorner);
+DataType.registerEnum("ui5.misc.util.gridvis.tote.StartCorner", StartCorner);
 
 DataType.createType(
 	"ui5.misc.util.gridvis.tablar.Rotation",

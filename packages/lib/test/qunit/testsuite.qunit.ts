@@ -38,12 +38,6 @@ export default {
 		"focus/FocusHandler": {
 			title: "QUnit Tests for ui5.misc.util.focus.FocusHandler",
 		},
-		"gridvis/binvis/BinVis": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.binvis.BinVis",
-		},
-		"gridvis/binvis/BinVisSegment": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.binvis.BinVisSegment",
-		},
 		"gridvis/basictablar/BasicTablar": {
 			title: "QUnit Tests for ui5.misc.util.gridvis.basictablar.BasicTablar",
 		},

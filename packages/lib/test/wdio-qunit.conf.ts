@@ -8,8 +8,6 @@ const tests = [
 	"dialog/DialogManager",
 	"dialog/DialogProvider",
 	"focus/FocusHandler",
-	"gridvis/binvis/BinVis",
-	"gridvis/binvis/BinVisSegment",
 	"gridvis/basictablar/BasicTablar",
 	"gridvis/basictablar/BasicTablarGridHelper",
 	"gridvis/basictablar/BasicTablarItem",
