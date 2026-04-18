@@ -33,7 +33,44 @@ export default class GridvisTote extends BaseController {
 		this.getView()!.setModel(playgroundModel, "playground");
 
 		const toteModel = new JSONModel({
-			segments: this.generateSegments(2, 2),
+			segments: [
+				{
+					key: "A",
+					logPos: 11,
+					columnSpan: 1,
+					rowSpan: 1,
+					title: "A",
+					subtitle: "",
+					state: "success",
+				},
+				{
+					key: "B",
+					logPos: 12,
+					columnSpan: 1,
+					rowSpan: 1,
+					title: "B",
+					subtitle: "",
+					state: "",
+				},
+				{
+					key: "C",
+					logPos: 21,
+					columnSpan: 1,
+					rowSpan: 1,
+					title: "C",
+					subtitle: "",
+					state: "warning",
+				},
+				{
+					key: "D",
+					logPos: 22,
+					columnSpan: 1,
+					rowSpan: 1,
+					title: "D",
+					subtitle: "",
+					state: "",
+				},
+			],
 		});
 		this.getView()!.setModel(toteModel, "tote");
 
