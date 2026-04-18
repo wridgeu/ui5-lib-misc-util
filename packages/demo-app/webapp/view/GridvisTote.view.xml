@@ -1,0 +1,64 @@
+<mvc:View controllerName="demo.util.app.controller.GridvisTote"
+	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
+	xmlns:core="sap.ui.core"
+	xmlns:tote="ui5.misc.util.gridvis.tote"
+	core:require="{ lib: 'ui5/misc/util/library' }">
+	<Page id="tote-page" title="{i18n>tote.pageTitle}" showNavButton="true" navButtonPress=".onNavBack">
+		<content>
+			<VBox class="sapUiSmallMargin">
+				<Title text="{i18n>tote.genericTitle}" level="H3" class="sapUiSmallMarginBottom" />
+
+				<Panel headerText="{i18n>tote.configurationHeader}" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMargin">
+						<HBox alignItems="Center" class="sapUiSmallMarginBottom">
+							<VBox class="sapUiSmallMarginEnd">
+								<Label text="Columns" labelFor="toteColsInput" />
+								<StepInput id="toteColsInput" value="{playground>/columns}" min="1" max="9" step="1" />
+							</VBox>
+							<VBox class="sapUiSmallMarginEnd">
+								<Label text="Rows" labelFor="toteRowsInput" />
+								<StepInput id="toteRowsInput" value="{playground>/rows}" min="1" max="9" step="1" />
+							</VBox>
+							<VBox class="sapUiSmallMarginEnd">
+								<Label text="Start Corner" labelFor="toteStartCornerSelect" />
+								<Select id="toteStartCornerSelect" selectedKey="{playground>/startCorner}">
+									<items>
+										<core:Item key="{:= lib.StartCorner.TopLeft}" text="Top Left" />
+										<core:Item key="{:= lib.StartCorner.TopRight}" text="Top Right" />
+										<core:Item key="{:= lib.StartCorner.BottomLeft}" text="Bottom Left" />
+										<core:Item key="{:= lib.StartCorner.BottomRight}" text="Bottom Right" />
+									</items>
+								</Select>
+							</VBox>
+						</HBox>
+						<Button text="{i18n>tote.generateButton}" press=".onGenerateGrid" type="Emphasized" />
+					</VBox>
+				</Panel>
+
+				<tote:Tote id="demo-tote-generic"
+					huident="{playground>/huident}"
+					title="{playground>/title}"
+					columns="{playground>/columns}"
+					rows="{playground>/rows}"
+					startCorner="{playground>/startCorner}"
+					selectedKey="{playground>/selectedKey}"
+					segmentPress=".onSegmentPress"
+					segments="{tote>/segments}">
+					<tote:ToteSegment
+						key="{tote>key}"
+						logPos="{tote>logPos}"
+						columnSpan="{tote>columnSpan}"
+						rowSpan="{tote>rowSpan}"
+						title="{tote>title}"
+						subtitle="{tote>subtitle}"
+						state="{tote>state}" />
+				</tote:Tote>
+
+				<!-- EWM variant added in Task 11 -->
+
+				<core:Fragment fragmentName="demo.util.app.fragment.KeyboardShortcuts" type="XML" />
+				<core:Fragment fragmentName="demo.util.app.fragment.EventLog" type="XML" />
+			</VBox>
+		</content>
+	</Page>
+</mvc:View>
