@@ -194,7 +194,7 @@ export default class GridvisTote extends BaseController {
 	}
 
 	public onSimulatePickTarget(): void {
-		const ewm = this.getView()?.getModel("ewm") as JSONModel;
+		const ewm = this.getView()!.getModel("ewm") as JSONModel;
 		const keys = this._ewmSegments.map((s) => s.huident);
 		const current = ewm.getProperty("/selectedKey") as string;
 		const next = keys[(keys.indexOf(current) + 1) % keys.length];
