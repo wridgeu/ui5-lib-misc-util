@@ -100,13 +100,17 @@
 								columns="{ewm>/columns}"
 								cornerShape="{playground>/cornerShape}"
 								height="22rem"
-								huident="{ewm>/huident}"
 								rows="{ewm>/rows}"
 								segmentPress=".onSegmentPress"
 								segments="{ewm>/segments}"
 								selectedKey="{ewm>/selectedKey}"
 								startCorner="{playground>/startCorner}"
 								width="22rem">
+								<!-- Header aggregation overrides the simple huident/title properties -->
+								<tote:header>
+									<Title text="{ewm>/huident}" level="H4" />
+									<ObjectStatus state="Success" text="Ready to ship" />
+								</tote:header>
 								<tote:ToteSegment
 									key="{ewm>huident}"
 									logPos="{ewm>logPos}"
