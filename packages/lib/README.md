@@ -22,6 +22,7 @@ Reusable UI5 utility patterns for OpenUI5 1.127+ applications, packaged as a sin
 - [Installation](#installation)
 - [TypeScript](#typescript)
 - [Modules](#modules)
+    - [gridvis/tote](#gridvistote)
 - [Extraction and compatibility](#extraction-and-compatibility)
 - [License](#license)
 
@@ -978,56 +979,264 @@ Three customization paths:
 </mvc:View>
 ```
 
-### gridvis/binvis
+### gridvis/tote
 
-CSS Grid-based control visualizing a container divided into segments in a configurable NxM layout. Segment ordering is determined by the `startCorner` property (which corner segment 0 occupies) and the `fillOrder` property (`"Spiral"` for clockwise perimeter walk spiraling inward, or `"Row"` for row-by-row fill).
+`Tote` visualizes a handling unit as a segmented grid of compartments, each compartment representing a sub-HU. The control renders the top-level HU identity in a native header, places segments by their logical position (`logPos`), and tracks a single selected segment with two-way binding support. For a comparison with the other `gridvis` controls, see [Choosing between Tablar and BasicTablar](#choosing-between-tablar-and-basictablar) (Task 14 will expand that section into a full four-control chooser).
 
-2x2 example (default dimensions):
+#### When to use it
+
+- **Pick-to-tote and put-to-tote.** The picker sees the tote, its compartments, the material occupying each compartment, and a highlight on the current pick or put target driven by an EWM pick signal.
+- **Supervisor dashboards.** Static occupancy overviews for compartmentalized containers (dividers, tote trays) showing fill state across multiple HUs at a glance.
+- **Packing screens.** Consolidation flows where picked items are placed into shipping containers and each compartment tracks a quantity or material.
+
+Use `Tablar` or `BasicTablar` instead when items are individually addressable and the user rearranges them via drag-and-drop. Use `DynamicGrid` when the backend emits the full grid shape and redistribution on absent cells is needed.
+
+#### Domain context
+
+A **handling unit** (HU) is a logical container for goods that can nest: a pallet HU contains carton HUs, which contain item HUs. Each HU carries an identifier (`huident`) and a physical type (`hutyp`). A **tote** is a compartmentalized HU, often a plastic bin with plastic dividers. Common configurations are 1, 2, 3, or 4 compartments; larger subdivisions are valid when the physical bin supports them.
+
+**Logical position** (`LogPos` in SAP EWM) is a 2-digit coordinate identifying where a sub-HU sits inside its parent HU. The tens digit is the row and the ones digit is the column, both in the range 1 to 9. For example, `LogPos = 23` means row 2, column 3. `Tote` accepts `logPos` per segment and derives the grid position from it.
+
+**Storage bin vs. tote naming clash.** EWM uses "bin" to mean a physical shelf location (a storage bin). `BinVis`, the previous control, blurred this because its name suggested a shelf-bin visualization when it actually visualized the container that visits a shelf. `Tote` is the correct domain term for the container itself and removes that collision.
+
+**Warehouse flows.** Picking reads from storage to consolidate outbound orders. Putaway places received HUs into storage. Packing consolidates picked items into shipping containers. All three can involve segmented totes. The control is flow-agnostic; consumers model the operational state via `state` on each segment and `selectedKey` on the tote.
+
+**EWM term to property mapping:**
+
+| EWM term           | Control property                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------- |
+| `Huident` (top HU) | `huident` on `Tote`                                                                               |
+| `Huident` (sub-HU) | `key` on `ToteSegment`                                                                            |
+| `LogPos`           | `logPos` on `ToteSegment`                                                                         |
+| `HUTYP`            | Consumer-resolved into `columns`, `rows`, and per-segment `columnSpan` / `rowSpan` before binding |
+| `Matnr`            | Typically bound to `title` or inside custom `content`                                             |
+| `Batch`            | Typically bound to `subtitle` or inside custom `content`                                          |
+| `SLED`             | Inside custom `content` aggregation                                                               |
+
+#### Data flow
+
+The library accepts resolved layout inputs. The `hutyp` to layout resolution happens on the consumer side. Three representative binding shapes:
+
+**Shape 1: raw OData response, resolution in an XML formatter**
 
 ```xml
-<binvis:BinVis
-  startCorner="TopLeft"
-  segmentPress=".onSegmentPress"
-  segments="{/segments}">
-  <binvis:BinVisSegment
-    key="{key}"
-    title="{title}"
-    subtitle="{subtitle}"
-    state="{state}" />
-</binvis:BinVis>
+<tote:Tote
+    huident="{hu>/Huident}"
+    columns="{path: 'hu>/Hutyp', formatter: '.hutypToColumns'}"
+    rows="{path: 'hu>/Hutyp', formatter: '.hutypToRows'}"
+    segments="{hu>/ToHandlingUnitItem/results}">
+  <tote:ToteSegment
+      key="{hu>Huident}"
+      logPos="{hu>LogPos}"
+      columnSpan="{path: 'hu>', formatter: '.spanCol'}"
+      rowSpan="{path: 'hu>', formatter: '.spanRow'}"
+      title="{hu>Matnr}"
+      subtitle="{hu>Batch}" />
+</tote:Tote>
 ```
 
-3x3 example with row fill order:
+Viable when the backend only sends `Hutyp` and `LogPos`. Consumer owns the `hutyp` to layout mapping.
+
+**Shape 2: pre-resolved layout from a BFF or controller preprocessor**
 
 ```xml
-<binvis:BinVis
-  columns="3" rows="3"
-  startCorner="TopLeft"
-  fillOrder="Row"
-  segmentPress=".onSegmentPress"
-  segments="{/segments}">
-  <binvis:BinVisSegment
-    key="{key}"
-    title="{title}"
-    subtitle="{subtitle}"
-    state="{state}" />
-</binvis:BinVis>
+<tote:Tote
+    huident="{tote>/huident}"
+    columns="{tote>/columns}"
+    rows="{tote>/rows}"
+    segments="{tote>/segments}">
+  <tote:ToteSegment
+      key="{tote>huident}"
+      logPos="{tote>logPos}"
+      columnSpan="{tote>columnSpan}"
+      rowSpan="{tote>rowSpan}"
+      title="{tote>matnr}"
+      subtitle="{tote>batch}" />
+</tote:Tote>
 ```
 
-State styling follows the same contract as Tablar: BinVis ships defaults for the four standard `sap.ui.core.ValueState` values (`ui5MiscUtilBinVisSegment--success`/`--error`/`--warning`/`--information`), and anything else is consumer-defined under `ui5MiscUtilBinVisSegment--{state}`. The library defaults render natively at the 1.127+ baseline; override CSS is declared via `manifest.json > sap.ui5.resources.css`. See the [Tablar state styling](#state-styling) section for compatibility with pre-1.127 versions and the full override contract.
+The cleanest DX. Every property binds directly. This is the shape the demo app exercises.
 
-Custom segment content:
+**Shape 3: custom segment content via fragment**
 
 ```xml
-<binvis:BinVisSegment key="seg1" state="active">
-  <binvis:content>
-    <m:VBox>
-      <m:Text text="Product: MAT-001" />
-      <m:Text text="Qty: 150 EA" />
-    </m:VBox>
-  </binvis:content>
-</binvis:BinVisSegment>
+<tote:Tote huident="{tote>/huident}" columns="{tote>/columns}" rows="{tote>/rows}"
+           segments="{tote>/segments}">
+  <tote:ToteSegment key="{tote>huident}" logPos="{tote>logPos}"
+                    columnSpan="{tote>columnSpan}" rowSpan="{tote>rowSpan}">
+    <core:Fragment fragmentName="my.app.fragment.ToteSegmentMaterialContent" type="XML" />
+  </tote:ToteSegment>
+</tote:Tote>
 ```
+
+The fragment owns the EWM-flavoured rendering (matnr, batch, SLED, stock quantity). Consumers copy the fragment and style it to match their application's typography.
+
+#### Quick-start
+
+Minimal 2x2 tote with 4 segments, bound to a plain JSON model:
+
+```xml
+<mvc:View
+  xmlns="sap.m"
+  xmlns:mvc="sap.ui.core.mvc"
+  xmlns:tote="ui5.misc.util.gridvis.tote">
+
+  <tote:Tote
+    huident="{tote>/huident}"
+    columns="2" rows="2"
+    startCorner="TopLeft"
+    selectedKey="{tote>/selectedKey}"
+    segmentPress=".onSegmentPress"
+    segments="{tote>/segments}">
+    <tote:ToteSegment
+      key="{tote>key}"
+      logPos="{tote>logPos}"
+      title="{tote>title}"
+      subtitle="{tote>subtitle}"
+      state="{tote>state}" />
+  </tote:Tote>
+
+</mvc:View>
+```
+
+Matching JSON model in the controller:
+
+```ts
+this.setModel(
+	new JSONModel({
+		huident: "TT-0042",
+		selectedKey: "",
+		segments: [
+			{ key: "S11", logPos: 11, title: "MAT-001", subtitle: "Batch A", state: "success" },
+			{ key: "S12", logPos: 12, title: "MAT-002", subtitle: "Batch B", state: "" },
+			{ key: "S21", logPos: 21, title: "MAT-003", subtitle: "Batch C", state: "warning" },
+			{ key: "S22", logPos: 22, title: "", subtitle: "", state: "" },
+		],
+	}),
+	"tote",
+);
+```
+
+#### Control API: `Tote`
+
+| Property      | Type                                     | Default     | Description                                                                                    |
+| ------------- | ---------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------- |
+| `huident`     | `string`                                 | `""`        | Identifier of the top handling unit. Rendered in the header when set.                          |
+| `title`       | `string`                                 | `""`        | Optional display override. When set, takes precedence over `huident` in the header title slot. |
+| `subtitle`    | `string`                                 | `""`        | Optional subtitle rendered below the title.                                                    |
+| `columns`     | `int`                                    | `2`         | Grid columns. Hard-capped at 9; values above 9 are clamped with a console warning.             |
+| `rows`        | `int`                                    | `2`         | Grid rows. Hard-capped at 9; values above 9 are clamped with a console warning.                |
+| `startCorner` | `ui5.misc.util.gridvis.tote.StartCorner` | `"TopLeft"` | Which visual corner of the rendered grid maps to LogPos 11.                                    |
+| `selectedKey` | `string`                                 | `""`        | Key of the currently selected segment. Two-way bindable.                                       |
+
+| Aggregation | Cardinality | Type                                                           |
+| ----------- | ----------- | -------------------------------------------------------------- |
+| `segments`  | `0..n`      | `ui5.misc.util.gridvis.tote.ToteSegment` (default aggregation) |
+
+| Association      | Type                             | Description                 |
+| ---------------- | -------------------------------- | --------------------------- |
+| `ariaLabelledBy` | `sap.ui.core.Control` (multiple) | ARIA labelling passthrough. |
+
+| Event          | Cancelable | Payload                                                     | Fires when                                               |
+| -------------- | ---------- | ----------------------------------------------------------- | -------------------------------------------------------- |
+| `segmentPress` | yes        | `segment`, `key`, `previousSelectedKey`, `selectionChanged` | Click, tap, Enter, or Space on a focusable segment cell. |
+
+#### Segment API: `ToteSegment`
+
+| Property     | Type     | Default | Description                                                                                    |
+| ------------ | -------- | ------- | ---------------------------------------------------------------------------------------------- |
+| `key`        | `string` | `""`    | Unique identifier, typically the sub-HU's `huident`.                                           |
+| `logPos`     | `int`    | `0`     | Two-digit decimal in the range 11..99: tens digit is the row, ones digit is the column.        |
+| `columnSpan` | `int`    | `1`     | Number of columns the segment covers.                                                          |
+| `rowSpan`    | `int`    | `1`     | Number of rows the segment covers.                                                             |
+| `title`      | `string` | `""`    | Optional display title, rendered inside the segment when `content` is empty.                   |
+| `subtitle`   | `string` | `""`    | Optional display subtitle, rendered below the title when `content` is empty.                   |
+| `state`      | `string` | `""`    | CSS class suffix for segment-level visual state (see [State styling](#state-styling-2) below). |
+
+| Aggregation | Cardinality | Type                  | Description                                                                                       |
+| ----------- | ----------- | --------------------- | ------------------------------------------------------------------------------------------------- |
+| `content`   | `0..n`      | `sap.ui.core.Control` | Custom per-segment content. When non-empty, the renderer skips the default title/subtitle output. |
+
+#### Enum: `StartCorner`
+
+Fully qualified name: `ui5.misc.util.gridvis.tote.StartCorner`.
+
+| Value           | Meaning                                                                         |
+| --------------- | ------------------------------------------------------------------------------- |
+| `"TopLeft"`     | LogPos 11 (row 1, col 1) is placed at the top-left corner of the grid. Default. |
+| `"TopRight"`    | LogPos 11 is placed at the top-right corner; columns are mirrored horizontally. |
+| `"BottomLeft"`  | LogPos 11 is placed at the bottom-left corner; rows are mirrored vertically.    |
+| `"BottomRight"` | LogPos 11 is placed at the bottom-right corner; both axes are mirrored.         |
+
+`startCorner` controls only the visual ordering of segments in the rendered grid. Logical `(row, col)` coordinates decoded from `logPos` stay stable regardless of which corner is active; only the CSS `grid-column` / `grid-row` placement values are remapped. This means bindings and event payloads always operate in logical space.
+
+#### Selection and events
+
+`selectedKey` is the single source of truth for the selection state.
+
+- Two-way bindable. Setting it programmatically (for example when EWM publishes a pick-target HU identifier) rerenders the matching segment with the `ui5MiscUtilToteSegment--selected` class and `aria-selected="true"`.
+- Clicking, tapping, or activating a segment via keyboard fires `segmentPress` with payload `{ segment: ToteSegment, key: string, previousSelectedKey: string, selectionChanged: boolean }`.
+- The default action of `segmentPress` assigns the pressed segment's `key` to `selectedKey`. Consumers can call `event.preventDefault()` inside the handler to veto the assignment, which keeps `selectedKey` at its previous value.
+- Pressing the already-selected segment is a no-op on `selectedKey`. The event still fires with `selectionChanged: false` and `previousSelectedKey === key`.
+- Setting `selectedKey` to a value that no current segment matches is silent: the stored value is kept and no segment receives the selected class or `aria-selected`. This supports late-binding scenarios where the target key is known before the segment data arrives.
+- Empty placeholder cells are not focusable and do not fire `segmentPress`.
+
+#### Keyboard and ARIA
+
+Key behaviour:
+
+| Key           | Action                                                                                                    |
+| ------------- | --------------------------------------------------------------------------------------------------------- |
+| Tab           | Enters focus onto the first segment in visual reading order.                                              |
+| ArrowRight    | Moves focus to the spatially adjacent segment to the right.                                               |
+| ArrowLeft     | Moves focus to the spatially adjacent segment to the left.                                                |
+| ArrowDown     | Moves focus to the spatially adjacent segment below.                                                      |
+| ArrowUp       | Moves focus to the spatially adjacent segment above.                                                      |
+| Home          | Moves focus to the first segment in visual reading order.                                                 |
+| End           | Moves focus to the last segment in visual reading order.                                                  |
+| Enter / Space | Activates the focused segment: fires `segmentPress` and, if not default-prevented, updates `selectedKey`. |
+
+Arrow navigation is span-aware: from a spanning segment, ArrowRight targets the segment whose leftmost visual column exceeds the current segment's rightmost visual column and whose row range overlaps. When no neighbour exists in a direction, focus does not move.
+
+ARIA roles:
+
+| Element           | Role       | Attributes                                                                                              |
+| ----------------- | ---------- | ------------------------------------------------------------------------------------------------------- |
+| Outer shell       | `region`   | `aria-label` from `title` or `huident`; `ariaLabelledBy` passthrough when supplied.                     |
+| Grid container    | `grid`     | `aria-colcount` and `aria-rowcount` set from `columns` / `rows`.                                        |
+| Segment cell      | `gridcell` | `aria-colindex`, `aria-rowindex`, `aria-colspan` / `aria-rowspan` when span exceeds 1, `aria-selected`. |
+| Empty placeholder | `gridcell` | `aria-disabled="true"`.                                                                                 |
+
+Implementation note: `Tote` uses a `ToteFocusDelegate` that subclasses `sap/ui/core/delegate/ItemNavigation` with the `onsap*` handlers no-oped. This retains the inherited `onfocusin` roving-tabindex mechanics. Arrow-key, Home, End, Enter, and Space handlers are implemented directly on the `Tote` control, consistent with the `Tablar` pattern.
+
+#### State styling
+
+The `state` property value is appended as a CSS class suffix on the segment cell.
+
+| `state` value    | Class                                 | Default styling                            |
+| ---------------- | ------------------------------------- | ------------------------------------------ |
+| `"success"`      | `ui5MiscUtilToteSegment--success`     | Green border + `--sapSuccessBackground`    |
+| `"error"`        | `ui5MiscUtilToteSegment--error`       | Red border + `--sapErrorBackground`        |
+| `"warning"`      | `ui5MiscUtilToteSegment--warning`     | Amber border + `--sapWarningBackground`    |
+| `"information"`  | `ui5MiscUtilToteSegment--information` | Blue border + `--sapInformationBackground` |
+| `""` (default)   | (no modifier)                         | Base styling only.                         |
+| any other string | `ui5MiscUtilToteSegment--{state}`     | **None.** Consumer provides CSS.           |
+
+The library ships default styling only for the four standard `sap.ui.core.ValueState` values. Any other `state` string produces the CSS class on the DOM but no library rule exists for it. Consumers must supply their own CSS:
+
+```css
+/* Consumer CSS for custom domain states */
+.ui5MiscUtilToteSegment--picked {
+	border-color: var(--sapErrorBorderColor);
+	background: var(--sapErrorBackground);
+}
+.ui5MiscUtilToteSegment--empty-slot {
+	border-color: var(--sapField_BorderColor);
+	background: transparent;
+}
+```
+
+Declare consumer CSS via `manifest.json > sap.ui5.resources.css`. UI5 injects manifest-declared stylesheets after the library's own CSS, so a plain-class consumer rule wins by source order without `!important`. The four default states use SAP theme CSS custom properties (`var(--sap*)`) which are first-class CSS variables on `:root` from OpenUI5 1.127 onward. For pre-1.127 usage options and the full override contract, see the [Tablar state styling](#state-styling) section.
 
 ## Extraction and compatibility
 
