@@ -54,7 +54,30 @@
 						state="{tote>state}" />
 				</tote:Tote>
 
-				<!-- EWM variant added in Task 11 -->
+				<Title text="{i18n>tote.ewmTitle}" level="H3" class="sapUiSmallMarginTop sapUiSmallMarginBottom" />
+
+				<HBox class="sapUiSmallMarginBottom">
+					<Button text="{i18n>tote.pickTargetButton}" press=".onSimulatePickTarget" type="Accept" />
+				</HBox>
+
+				<tote:Tote id="demo-tote-ewm"
+					huident="{ewm>/huident}"
+					columns="{ewm>/columns}"
+					rows="{ewm>/rows}"
+					selectedKey="{ewm>/selectedKey}"
+					segmentPress=".onSegmentPress"
+					segments="{ewm>/segments}">
+					<tote:ToteSegment
+						key="{ewm>huident}"
+						logPos="{ewm>logPos}"
+						columnSpan="{ewm>columnSpan}"
+						rowSpan="{ewm>rowSpan}"
+						state="{ewm>state}">
+						<tote:content>
+							<core:Fragment fragmentName="demo.util.app.fragment.ToteSegmentMaterialContent" type="XML" />
+						</tote:content>
+					</tote:ToteSegment>
+				</tote:Tote>
 
 				<core:Fragment fragmentName="demo.util.app.fragment.KeyboardShortcuts" type="XML" />
 				<core:Fragment fragmentName="demo.util.app.fragment.EventLog" type="XML" />

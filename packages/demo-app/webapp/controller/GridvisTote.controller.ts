@@ -14,8 +14,8 @@ interface ToteSegmentData {
 
 /**
  * Controller for the Tote demo page. The view ships two variants on one
- * page: a generic playground (this file) and an EWM-flavoured variant
- * added in Task 11.
+ * page: a generic playground and an EWM-flavoured variant demonstrating
+ * the content aggregation slot.
  *
  * @namespace demo.util.app.controller
  */
@@ -93,6 +93,8 @@ export default class GridvisTote extends BaseController {
 			},
 		]);
 		this.getView()!.setModel(shortcutsModel, "shortcuts");
+
+		this._setupEwmModel();
 	}
 
 	private generateSegments(columns: number, rows: number): ToteSegmentData[] {
@@ -136,5 +138,66 @@ export default class GridvisTote extends BaseController {
 
 	public onNavBack(): void {
 		this.getOwnerComponent().getRouter().navTo("overview");
+	}
+
+	private _ewmSegments = [
+		{
+			huident: "HU-A1",
+			logPos: 11,
+			columnSpan: 2,
+			rowSpan: 1,
+			state: "",
+			matnr: "MAT-100",
+			description: "Component body",
+			batch: "B-0042",
+			quantity: 20,
+			uom: "EA",
+			sled: "2026-08-01",
+		},
+		{
+			huident: "HU-B1",
+			logPos: 21,
+			columnSpan: 1,
+			rowSpan: 1,
+			state: "warning",
+			matnr: "MAT-101",
+			description: "Seal ring",
+			batch: "B-0043",
+			quantity: 100,
+			uom: "EA",
+			sled: "2026-06-15",
+		},
+		{
+			huident: "HU-B2",
+			logPos: 22,
+			columnSpan: 1,
+			rowSpan: 1,
+			state: "",
+			matnr: "MAT-102",
+			description: "Bolt set",
+			batch: "B-0043",
+			quantity: 50,
+			uom: "EA",
+			sled: "2026-09-10",
+		},
+	];
+
+	private _setupEwmModel(): void {
+		const ewm = new JSONModel({
+			huident: "HU-TOP-001",
+			columns: 2,
+			rows: 2,
+			selectedKey: "",
+			segments: this._ewmSegments,
+		});
+		this.getView()?.setModel(ewm, "ewm");
+	}
+
+	public onSimulatePickTarget(): void {
+		const ewm = this.getView()?.getModel("ewm") as JSONModel;
+		const keys = this._ewmSegments.map((s) => s.huident);
+		const current = ewm.getProperty("/selectedKey") as string;
+		const next = keys[(keys.indexOf(current) + 1) % keys.length];
+		ewm.setProperty("/selectedKey", next);
 	}
 }

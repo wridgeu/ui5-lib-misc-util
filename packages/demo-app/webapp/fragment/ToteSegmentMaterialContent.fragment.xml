@@ -1,0 +1,11 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<VBox class="sapUiTinyMargin">
+		<Title text="{ewm>matnr}" level="H6" />
+		<Text text="{ewm>description}" maxLines="1" />
+		<HBox justifyContent="SpaceBetween" class="sapUiTinyMarginTop">
+			<Text text="{ewm>batch}" />
+			<Text text="{ewm>quantity} {ewm>uom}" />
+		</HBox>
+		<Text text="SLED: {ewm>sled}" class="sapUiTinyMarginTop" />
+	</VBox>
+</core:FragmentDefinition>
