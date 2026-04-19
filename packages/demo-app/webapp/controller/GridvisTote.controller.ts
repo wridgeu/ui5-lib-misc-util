@@ -210,6 +210,11 @@ export default class GridvisTote extends BaseController {
 			rows: 2,
 			startCorner: "TopLeft",
 			cornerShape: "Rounded",
+			// Shared Tote dimensions applied to both the generic and the EWM
+			// variant, so visitors can see how sizing affects content wrapping
+			// and the concentric-corner effect across both demos.
+			width: "22rem",
+			height: "18rem",
 			selectedKey: "",
 			eventLog: "",
 		});
@@ -264,6 +269,8 @@ export default class GridvisTote extends BaseController {
 		playgroundModel.setProperty("/rows", 2);
 		playgroundModel.setProperty("/startCorner", "TopLeft");
 		playgroundModel.setProperty("/cornerShape", "Rounded");
+		playgroundModel.setProperty("/width", "22rem");
+		playgroundModel.setProperty("/height", "18rem");
 		playgroundModel.setProperty("/selectedKey", "");
 
 		const toteModel = this.getView()!.getModel("tote") as JSONModel;

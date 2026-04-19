@@ -1085,6 +1085,13 @@ The `gridvis` family ships four sibling controls that answer related-but-distinc
 
 For an introduction to handling units, logical positions, and the warehouse flows in which these controls appear, see [`gridvis/tote` § Domain context](#tote-domain-context).
 
+> **On the roadmap.** A few HU-adjacent additions are planned for upcoming
+> releases: a reusable `huident` formatter, custom handling-unit input controls
+> that extend the sap.m baseline (`HUInput`, `HUComboBox`, etc.) with
+> check-digit validation and EWM-style parsing, and a small set of related
+> helpers. Expect them under a new `hu` module alongside the existing
+> `gridvis` family.
+
 ### Shared types
 
 The `gridvis/*` controls share these enum types.

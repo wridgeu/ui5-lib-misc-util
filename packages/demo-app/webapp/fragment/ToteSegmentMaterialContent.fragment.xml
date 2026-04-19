@@ -1,11 +1,36 @@
 <core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
-	<VBox class="sapUiTinyMargin">
-		<Title text="{ewm>matnr}" level="H6" />
-		<Text text="{ewm>description}" maxLines="1" />
-		<HBox justifyContent="SpaceBetween" class="sapUiTinyMarginTop">
-			<Text text="{ewm>batch}" />
-			<Text text="{ewm>quantity} {ewm>uom}" />
+	<!--
+		Four-corner layout inside a Tote segment cell:
+
+		  top-left:    Title (matnr) + Text (description)
+		  bottom-left: stacked meta (batch above SLED)
+		  bottom-right: ObjectNumber (quantity + unit), baseline-aligned with SLED
+
+		The cell is already a flex-column container, so `height="100%"` on
+		the outer FlexBox stretches it to the full cell. `justifyContent="SpaceBetween"`
+		with two direct children pins the identity group to the top and the
+		meta group to the bottom. The meta HBox uses `alignItems="End"` so
+		the ObjectNumber sits on the baseline of the last row in the left
+		stack (SLED), producing the four-corner effect regardless of cell
+		height. ObjectNumber is sap.m's native compact display for a
+		number/unit pair and gives a nicer visual hierarchy than two stacked
+		Texts here.
+
+		Text wraps naturally when cells get narrow. If wrapping is not
+		desired, widen the individual segment (columnSpan), reduce the
+		column count, or grow the Tote's outer width.
+	-->
+	<FlexBox direction="Column" justifyContent="SpaceBetween" height="100%" class="sapUiTinyMargin">
+		<VBox>
+			<Title text="{ewm>matnr}" level="H6" />
+			<Text text="{ewm>description}" />
+		</VBox>
+		<HBox justifyContent="SpaceBetween" alignItems="End" class="sapUiTinyMarginTop">
+			<VBox>
+				<Text text="{ewm>batch}" />
+				<Text text="SLED {ewm>sled}" />
+			</VBox>
+			<ObjectNumber number="{ewm>quantity}" unit="{ewm>uom}" />
 		</HBox>
-		<Text text="SLED: {ewm>sled}" class="sapUiTinyMarginTop" />
-	</VBox>
+	</FlexBox>
 </core:FragmentDefinition>

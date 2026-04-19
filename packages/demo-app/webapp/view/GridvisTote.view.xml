@@ -51,10 +51,30 @@
 									</items>
 								</Select>
 							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>tote.widthLabel}" labelFor="toteWidthInput" />
+								<Input id="toteWidthInput" value="{playground>/width}" placeholder="22rem" width="7rem" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>tote.heightLabel}" labelFor="toteHeightInput" />
+								<Input id="toteHeightInput" value="{playground>/height}" placeholder="18rem" width="7rem" />
+							</VBox>
 							<VBox justifyContent="End">
 								<Button text="{i18n>tote.resetButton}" press=".onResetToDefaults" type="Emphasized" icon="sap-icon://reset" />
 							</VBox>
 						</HBox>
+						<!--
+							Note: width / height / startCorner / cornerShape at the top of this
+							panel apply to BOTH Tote instances on this page (the generic playground
+							above and the EWM-flavoured variant below). Tweaking the size lets you
+							see how wider cells remove content wrapping in the EWM segments and
+							how the concentric-corner radius reacts to the outer dimensions.
+						-->
+						<MessageStrip
+							text="{i18n>tote.sizingNote}"
+							type="Information"
+							showIcon="true"
+							class="sapUiTinyMarginBottom" />
 
 						<!-- Centered Tote -->
 						<HBox justifyContent="Center" class="sapUiSmallMarginTop sapUiSmallMarginBottom">
@@ -68,8 +88,8 @@
 								selectedKey="{playground>/selectedKey}"
 								segmentPress=".onSegmentPress"
 								segments="{tote>/segments}"
-								width="22rem"
-								height="16rem">
+								width="{playground>/width}"
+								height="{playground>/height}">
 								<tote:ToteSegment
 									key="{tote>key}"
 									logPos="{tote>logPos}"
@@ -99,13 +119,13 @@
 							<tote:Tote id="demo-tote-ewm"
 								columns="{ewm>/columns}"
 								cornerShape="{playground>/cornerShape}"
-								height="22rem"
+								height="{playground>/height}"
 								rows="{ewm>/rows}"
 								segmentPress=".onSegmentPress"
 								segments="{ewm>/segments}"
 								selectedKey="{ewm>/selectedKey}"
 								startCorner="{playground>/startCorner}"
-								width="22rem">
+								width="{playground>/width}">
 								<!-- Header aggregation overrides the simple huident/title properties -->
 								<tote:header>
 									<Title text="{ewm>/huident}" level="H4" />
