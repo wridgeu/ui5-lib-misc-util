@@ -35,17 +35,6 @@
 	max-width: 100%;
 	max-height: 100%;
 	min-width: 0;
-}
-
-// When a consumer wraps the Tote in a FlexBox / HBox / VBox with the default
-// `renderType="Div"`, UI5 injects a `.sapMFlexItem` wrapper that sizes to its
-// content (the declared Tote width) and breaks the `max-width: 100%` chain.
-// Make that wrapper responsive too so the Tote still shrinks on narrow
-// parents. Uses `:has()` which is supported in every browser targeted by the
-// UI5 1.127 baseline.
-.sapMFlexItem:has(> .ui5MiscUtilTote) {
-	max-width: 100%;
-	min-width: 0;
 	// Concentric inner radius (`~"..."` keeps LESS from parsing `-` as math on var()).
 	--ui5MiscUtilTote-segmentRadiusDefault: ~"max(0px, calc(var(--ui5MiscUtilTote-borderRadius, var(--sapElement_BorderCornerRadius)) - var(--ui5MiscUtilTote-borderWidth, 1px) - var(--ui5MiscUtilTote-padding, 0.25rem)))";
 }
