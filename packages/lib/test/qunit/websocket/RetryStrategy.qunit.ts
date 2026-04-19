@@ -3,15 +3,6 @@ import RetryStrategy from "ui5/misc/util/websocket/RetryStrategy";
 import type Event from "sap/ui/base/Event";
 
 // ============================================================
-// Module: RetryStrategy - module loading
-// ============================================================
-QUnit.module("RetryStrategy - module loading");
-
-QUnit.test("RetryStrategy module is loadable", (assert: Assert) => {
-	assert.ok(RetryStrategy, "RetryStrategy class is defined");
-});
-
-// ============================================================
 // Module: RetryStrategy - schedule()
 // ============================================================
 let scheduleStrategy: InstanceType<typeof RetryStrategy>;

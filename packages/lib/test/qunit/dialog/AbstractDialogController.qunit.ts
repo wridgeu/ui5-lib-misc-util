@@ -32,10 +32,6 @@ const asControl = (c: MockControl) => c as unknown as Control;
 // ============================================================
 QUnit.module("AbstractDialogController");
 
-QUnit.test("should be loadable", (assert: Assert) => {
-	assert.ok(AbstractDialogController, "Module is loaded");
-});
-
 QUnit.test("setOwnerComponent and getOwnerComponent", (assert: Assert) => {
 	const ConcreteController = AbstractDialogController.extend("test.ConcreteDialogController", {
 		onData() {},

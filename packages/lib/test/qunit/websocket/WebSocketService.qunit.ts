@@ -24,6 +24,10 @@ interface WebSocketServiceInternals {
 	_retryStrategy: RetryStrategy;
 	_socket: MockSocket | null;
 	_closed: boolean;
+	_connectionUrl: string;
+	_usePCP: boolean;
+	_actionRegistry: Map<string, (data: unknown) => void>;
+	_messageParser: (rawData: string) => ParsedMessage | null;
 	_onOpen(): void;
 	_onError(): void;
 	_onClose(event: WebSocket$CloseEvent): void;
@@ -59,12 +63,82 @@ const makeMessageEvent = (
 	new Event("message", source, params) as unknown as WebSocket$MessageEvent;
 
 // ============================================================
-// Module: WebSocketService - module loading
+// Module: WebSocketService - setupConnection()
 // ============================================================
-QUnit.module("WebSocketService - module loading");
+// Regression coverage for the method that previously had no direct
+// tests: callers wiring the connection lifecycle depend on both the
+// idempotency guard (calling setupConnection twice does not replace
+// the live socket) and on the internal state fields (`_connectionUrl`
+// and `_usePCP`) that the retry path reads when it reconnects.
+QUnit.module("WebSocketService - setupConnection()");
 
-QUnit.test("WebSocketService module is loadable", (assert: Assert) => {
-	assert.ok(WebSocketService, "WebSocketService class is defined");
+QUnit.test("no-ops when a socket is already bound (idempotency guard)", (assert: Assert) => {
+	const service = new WebSocketService();
+	try {
+		// Inject a fake socket to simulate an already-connected service
+		// without actually opening a real WebSocket in the test.
+		const fakeSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
+		internals(service)._socket = fakeSocket;
+		internals(service)._connectionUrl = "ws://first/";
+
+		service.setupConnection("ws://second/");
+
+		assert.strictEqual(
+			internals(service)._socket,
+			fakeSocket,
+			"existing socket was NOT replaced by a second setupConnection()",
+		);
+		assert.strictEqual(
+			internals(service)._connectionUrl,
+			"ws://first/",
+			"the pre-existing _connectionUrl was NOT overwritten",
+		);
+	} finally {
+		// Clear before destroy so destroy() does not call .close on the
+		// fake: it would pass (fakeSocket.close is a spy) but is
+		// semantically a test-side effect we prefer to avoid.
+		internals(service)._socket = null;
+		service.destroy();
+	}
+});
+
+QUnit.test("records the URL and PCP flag on the active session", (assert: Assert) => {
+	const service = new WebSocketService();
+	try {
+		service.setupConnection("ws://127.0.0.1:1/nonexistent", true);
+		assert.strictEqual(
+			internals(service)._connectionUrl,
+			"ws://127.0.0.1:1/nonexistent",
+			"_connectionUrl reflects the URL argument (read by the retry path on reconnect)",
+		);
+		assert.strictEqual(
+			internals(service)._usePCP,
+			true,
+			"_usePCP reflects the explicit `true` argument",
+		);
+		assert.strictEqual(
+			internals(service)._closed,
+			false,
+			"_closed reset to false so reconnect logic can proceed",
+		);
+		assert.notStrictEqual(internals(service)._socket, null, "socket handle created");
+	} finally {
+		service.destroy();
+	}
+});
+
+QUnit.test("usePCP defaults to false when omitted", (assert: Assert) => {
+	const service = new WebSocketService();
+	try {
+		service.setupConnection("ws://127.0.0.1:1/x");
+		assert.strictEqual(
+			internals(service)._usePCP,
+			false,
+			"_usePCP defaults to false when the second argument is omitted",
+		);
+	} finally {
+		service.destroy();
+	}
 });
 
 // ============================================================
@@ -86,8 +160,7 @@ QUnit.test("registerAction stores a handler that can be retrieved internally", (
 		/* noop */
 	};
 	actionRegistryService.registerAction("testAction", handler);
-	const registry = (actionRegistryService as unknown as { _actionRegistry: Map<string, unknown> })
-		._actionRegistry;
+	const registry = internals(actionRegistryService)._actionRegistry;
 	assert.ok(registry.has("testAction"), "registry contains the registered action");
 	assert.strictEqual(registry.get("testAction"), handler, "registry stores the correct handler");
 });
@@ -98,8 +171,7 @@ QUnit.test("unregisterAction removes the handler", (assert: Assert) => {
 	};
 	actionRegistryService.registerAction("testAction", handler);
 	actionRegistryService.unregisterAction("testAction");
-	const registry = (actionRegistryService as unknown as { _actionRegistry: Map<string, unknown> })
-		._actionRegistry;
+	const registry = internals(actionRegistryService)._actionRegistry;
 	assert.notOk(
 		registry.has("testAction"),
 		"registry no longer contains the action after unregister",
@@ -136,9 +208,7 @@ QUnit.test("setMessageParser replaces the active parser", (assert: Assert) => {
 		data: null,
 	});
 	parserService.setMessageParser(customParser);
-	const currentParser = (
-		parserService as unknown as { _messageParser: (raw: string) => ParsedMessage | null }
-	)._messageParser;
+	const currentParser = internals(parserService)._messageParser;
 	assert.strictEqual(currentParser, customParser, "parser was replaced");
 });
 
@@ -169,15 +239,25 @@ QUnit.module("WebSocketService - destroy", {
 	beforeEach: () => {
 		destroyService = new WebSocketService();
 	},
+	afterEach: () => {
+		// Safety net: if the test body skipped its own destroy() (e.g. an
+		// assertion threw before it), ensure the service is disposed so
+		// the next test starts from a clean slate. `destroy()` is
+		// idempotent, so calling it twice in the happy path is harmless.
+		try {
+			destroyService.destroy();
+		} catch {
+			/* already disposed */
+		}
+	},
 });
 
 QUnit.test("destroy() completes without error", (assert: Assert) => {
-	assert.expect(1);
+	assert.expect(0);
 	try {
 		destroyService.destroy();
-		assert.ok(true, "destroy completed without error");
-	} catch {
-		assert.ok(false, "destroy threw an unexpected error");
+	} catch (error) {
+		assert.ok(false, `destroy threw: ${String(error)}`);
 	}
 });
 

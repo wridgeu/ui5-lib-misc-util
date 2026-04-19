@@ -36,10 +36,6 @@ const asDialog = (d: MockDialog) => d as unknown as Dialog;
 // ============================================================
 QUnit.module("MessageBoxSequencer");
 
-QUnit.test("should be loadable", (assert: Assert) => {
-	assert.ok(MessageBoxSequencer, "Module is loaded");
-});
-
 QUnit.test("creates unique dialog ID per instance", (assert: Assert) => {
 	const seq1 = new MessageBoxSequencer();
 	const seq2 = new MessageBoxSequencer();
