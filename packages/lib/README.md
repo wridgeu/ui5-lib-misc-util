@@ -22,6 +22,7 @@ Reusable UI5 utility patterns for OpenUI5 1.127+ applications, packaged as a sin
 - [Installation](#installation)
 - [TypeScript](#typescript)
 - [Modules](#modules)
+- [Choosing a gridvis control](#gridvis-chooser)
 - [Extraction and compatibility](#extraction-and-compatibility)
 - [License](#license)
 
@@ -432,6 +433,8 @@ UI5 already saves/restores focus across re-renders via its internal `FocusHandle
 
 Row/column-positioned grid of cells with adaptive space redistribution when cells are absent. Unlike CSS Grid, which sizes tracks globally for all rows and all columns at once, `DynamicGrid` redistributes vertical track space per-column and horizontal track space per-row. A missing cell in one column grows the remaining cells of that column only, leaving neighbouring columns unchanged. Each item carries `fillDirection` (`None` / `Row` / `Column`) and `fillScope` (`All` / `Neighbors`) hints that act as barriers and scoping rules for the redistribution passes.
 
+> For containers with inherent segmentation (totes, dividers), see [`gridvis/tote`](#gridvistote).
+
 #### When to use it
 
 Physical-layout scenarios where the grid shape is backend-derived and each slot carries structured identifiers:
@@ -566,6 +569,8 @@ Planned enhancements tracked as follow-up issues:
 ### gridvis/tablar
 
 CSS Grid-based control for visualizing items positioned on a grid. Supports arbitrary dimensions, cell spanning, rotation (0/90/180/270), drag-and-drop with position swapping, and click-to-cell mapping.
+
+> For compartmentalized-container visualization with no item rearrangement, see [`gridvis/tote`](#gridvistote).
 
 ```xml
 <tablar:Tablar
@@ -851,24 +856,68 @@ Three customization paths, from lightest to heaviest:
 <!-- .myTablar.ui5MiscUtilTablar { background: var(--sapGroup_ContentBackground); } -->
 ```
 
+#### Corner shape
+
+The `cornerShape` property controls the border-radius of the Tablar shell and
+all of its cells.
+
+| Value       | Default | Description                                                       |
+| ----------- | ------- | ----------------------------------------------------------------- |
+| `"Rounded"` | yes     | Uses `var(--sapElement_BorderCornerRadius)`. Tracks active theme. |
+| `"Sharp"`   | no      | Forces zero border-radius on the shell and every cell.            |
+
+```xml
+<tablar:Tablar cornerShape="Sharp" ... />
+```
+
+See [Shared types: CornerShape](#cornershape) for the full enum reference and
+XML usage forms.
+
+#### Theming overrides
+
+The shell and cells use SAP theme tokens by default and expose CSS custom
+properties for spacing and radius adjustments without overriding individual
+rules.
+
+Declare overrides in `manifest.json > sap.ui5.resources.css`. UI5 injects
+manifest-declared stylesheets after the library's own CSS, so a plain-class
+rule at the same specificity wins by source order:
+
+```json
+{
+	"sap.ui5": {
+		"resources": {
+			"css": [{ "uri": "css/app.css" }]
+		}
+	}
+}
+```
+
+```css
+/* webapp/css/app.css */
+.ui5MiscUtilTablar {
+	--ui5MiscUtilTablar-borderRadius: 0;
+	--ui5MiscUtilTablarCell-borderRadius: 0;
+}
+```
+
+| Custom property                        | Default                                    |
+| -------------------------------------- | ------------------------------------------ |
+| `--ui5MiscUtilTablar-background`       | Variant-dependent (see Design above)       |
+| `--ui5MiscUtilTablar-borderColor`      | Variant-dependent (see Design above)       |
+| `--ui5MiscUtilTablar-borderWidth`      | `2px`                                      |
+| `--ui5MiscUtilTablar-borderRadius`     | `var(--sapElement_BorderCornerRadius)`     |
+| `--ui5MiscUtilTablar-padding`          | `0.25rem`                                  |
+| `--ui5MiscUtilTablar-width`            | `auto` (or `fit-content` for fixed tracks) |
+| `--ui5MiscUtilTablar-height`           | `auto` (or `fit-content` for fixed tracks) |
+| `--ui5MiscUtilTablarCell-borderRadius` | `var(--sapElement_BorderCornerRadius)`     |
+| `--ui5MiscUtilTablarCell-padding`      | `0.5rem`                                   |
+
 ### gridvis/basictablar
 
 Simplified sibling of `gridvis/tablar` for consumers who want CSS-Grid + drag-and-drop without rotation, animation, or NearestFit placement.
 
-## Choosing between `Tablar` and `BasicTablar`
-
-Use `BasicTablar` when:
-
-- You do not need item or grid rotation.
-- You are happy with instant position commits (no swap-displacement animation).
-- A blocked drop should stay blocked, with no NearestFit fallback.
-- You do not need the secondary swap-destination preview indicator.
-
-Use `Tablar` when any of the above are false.
-
-Both controls share the same drag-and-drop semantics (primary drop indicator,
-event surface, auto-commit, `dropFilter`, accessibility), the same CSS-Grid
-container model, and the same state-class contract.
+> For compartmentalized-container visualization with no item rearrangement, see [`gridvis/tote`](#gridvistote).
 
 #### Properties
 
@@ -877,6 +926,7 @@ container model, and the same state-class contract.
 | `width`           | `sap.ui.core.CSSSize`                | `""`        | Container width. Empty = auto (see sizing contract below).                                                                                                                                                                 |
 | `height`          | `sap.ui.core.CSSSize`                | `""`        | Container height.                                                                                                                                                                                                          |
 | `columns`         | `int`                                | `1`         | Number of grid columns.                                                                                                                                                                                                    |
+| `cornerShape`     | [`CornerShape`](#cornershape)        | `"Rounded"` | Corner style. `Rounded` uses `var(--sapElement_BorderCornerRadius)`; `Sharp` zeros it. Cell corners follow the shell.                                                                                                      |
 | `rows`            | `int`                                | `1`         | Number of grid rows.                                                                                                                                                                                                       |
 | `cellWidth`       | `sap.ui.layout.cssgrid.CSSGridTrack` | `"1fr"`     | Per-column track size. Wrapped in `minmax(0, …)` unless value already contains `minmax`.                                                                                                                                   |
 | `cellHeight`      | `sap.ui.layout.cssgrid.CSSGridTrack` | `"5rem"`    | Per-row track size.                                                                                                                                                                                                        |
@@ -952,6 +1002,39 @@ Three customization paths:
 2. **Override the variant defaults** via the `--ui5MiscUtilBasicTablar-background` and `--ui5MiscUtilBasicTablar-borderColor` CSS custom properties. These always win over any built-in variant.
 3. **Full custom skin**: set `design="None"` and write any CSS targeting `.ui5MiscUtilBasicTablar`.
 
+#### Corner shape
+
+The `cornerShape` property controls the border-radius of the BasicTablar shell
+and all of its cells.
+
+| Value       | Default | Description                                                       |
+| ----------- | ------- | ----------------------------------------------------------------- |
+| `"Rounded"` | yes     | Uses `var(--sapElement_BorderCornerRadius)`. Tracks active theme. |
+| `"Sharp"`   | no      | Forces zero border-radius on the shell and every cell.            |
+
+See [Shared types: CornerShape](#cornershape) for the full enum reference and
+XML usage forms.
+
+#### Theming overrides
+
+The shell and cells use SAP theme tokens by default and expose CSS custom
+properties for spacing and radius adjustments. Declare overrides via
+`manifest.json > sap.ui5.resources.css` as described in the
+[Tablar theming overrides](#theming-overrides) section; the injection
+contract is identical.
+
+| Custom property                             | Default                                    |
+| ------------------------------------------- | ------------------------------------------ |
+| `--ui5MiscUtilBasicTablar-background`       | Variant-dependent (see Design above)       |
+| `--ui5MiscUtilBasicTablar-borderColor`      | Variant-dependent (see Design above)       |
+| `--ui5MiscUtilBasicTablar-borderWidth`      | `2px`                                      |
+| `--ui5MiscUtilBasicTablar-borderRadius`     | `var(--sapElement_BorderCornerRadius)`     |
+| `--ui5MiscUtilBasicTablar-padding`          | `0.25rem`                                  |
+| `--ui5MiscUtilBasicTablar-width`            | `auto` (or `fit-content` for fixed tracks) |
+| `--ui5MiscUtilBasicTablar-height`           | `auto` (or `fit-content` for fixed tracks) |
+| `--ui5MiscUtilBasicTablarCell-borderRadius` | `var(--sapElement_BorderCornerRadius)`     |
+| `--ui5MiscUtilBasicTablarCell-padding`      | `0.5rem`                                   |
+
 #### Usage example
 
 ```xml
@@ -978,56 +1061,395 @@ Three customization paths:
 </mvc:View>
 ```
 
-### gridvis/binvis
+<a id="gridvis-chooser"></a>
 
-CSS Grid-based control visualizing a container divided into segments in a configurable NxM layout. Segment ordering is determined by the `startCorner` property (which corner segment 0 occupies) and the `fillOrder` property (`"Spiral"` for clockwise perimeter walk spiraling inward, or `"Row"` for row-by-row fill).
+## Choosing a gridvis control
 
-2x2 example (default dimensions):
+The `gridvis` family ships four sibling controls that answer related-but-distinct questions. All four share the CSS-Grid foundation and the same state-class contract, but differ in their interaction model, data-model anchor, and domain fit.
+
+`Tablar` and `BasicTablar` answer "what is arranged inside this container?" at the item level. Items are individually addressable and the user can rearrange them via drag-and-drop. Item spans and positions are set by the consumer; `Tablar` additionally supports rotation (0, 90, 180, 270 degrees), a NearestFit placement mode, and swap-displacement animation.
+
+`Tote` answers "how is this container segmented and what occupies each compartment?" The compartment structure is inherent to the physical handling unit and is not rearranged by the user. Segments are addressed by logical position (`logPos`). The interaction model is click-to-highlight and programmatic highlight, not drag.
+
+`DynamicGrid` answers "the backend emits the grid shape; render it with gap redistribution." It is spatially equivalent to a Tablar at render time but the interaction model is presence flags plus per-row and per-column redistribution, not item placement or drag.
+
+| Concern                  | Tablar                      | BasicTablar              | Tote                                       | DynamicGrid                          |
+| ------------------------ | --------------------------- | ------------------------ | ------------------------------------------ | ------------------------------------ |
+| Question it answers      | Arrange items in a grid     | Same as Tablar, baseline | Visualize a container and its compartments | Render backend-emitted grid shape    |
+| Primary interaction      | Drag-and-drop + click       | Drag-and-drop + click    | Click + programmatic highlight             | Click + placeholder click            |
+| Data-model anchor        | `column` / `row` / spans    | `column` / `row` / spans | `logPos` + spans                           | `gridX` / `gridY` / spans + presence |
+| Rotation                 | 0 / 90 / 180 / 270          | None                     | None (binary flip via `startCorner`)       | None                                 |
+| Rearranged by user       | Yes                         | Yes                      | No                                         | No                                   |
+| Container-level identity | No                          | No                       | Yes (`huident`, `title`, `subtitle`)       | Via `ariaLabel`                      |
+| Typical use case         | Shelf / freezer layout view | Baseline shelf / freezer | Pick-to-tote, put-to-tote                  | Backend-topological grids            |
+
+For an introduction to handling units, logical positions, and the warehouse flows in which these controls appear, see [`gridvis/tote` § Domain context](#tote-domain-context).
+
+> **On the roadmap.** A few HU-adjacent additions are planned for upcoming
+> releases: a reusable `huident` formatter, custom handling-unit input controls
+> that extend the sap.m baseline (`HUInput`, `HUComboBox`, etc.) with
+> check-digit validation and EWM-style parsing, and a small set of related
+> helpers. Expect them under a new `hu` module alongside the existing
+> `gridvis` family.
+
+### Shared types
+
+The `gridvis/*` controls share these enum types.
+
+<a id="cornershape"></a>
+
+#### `CornerShape`
+
+Fully qualified name: `ui5.misc.util.gridvis.CornerShape`.
+
+Visual corner style applied to a control's outer shell and to each of its cells
+or segments.
+
+| Value       | Meaning                                               |
+| ----------- | ----------------------------------------------------- |
+| `"Rounded"` | Default. Uses `var(--sapElement_BorderCornerRadius)`. |
+| `"Sharp"`   | Zero border-radius on shell and cells/segments.       |
+
+Used by `Tablar`, `BasicTablar`, and `Tote` via the `cornerShape` property.
+
+#### Using gridvis enums in XML views
+
+A registered enum value can be set three equivalent ways from XML:
 
 ```xml
-<binvis:BinVis
-  startCorner="TopLeft"
-  segmentPress=".onSegmentPress"
-  segments="{/segments}">
-  <binvis:BinVisSegment
-    key="{key}"
-    title="{title}"
-    subtitle="{subtitle}"
-    state="{state}" />
-</binvis:BinVis>
+<!-- a) Literal string. UI5 maps it to the registered enum. -->
+<tote:Tote cornerShape="Sharp" />
+
+<!-- b) Direct enum import via core:require. -->
+<mvc:View core:require="{ CornerShape: 'ui5/misc/util/gridvis/CornerShape' }">
+    <tote:Tote cornerShape="{:= CornerShape.Sharp}" />
+</mvc:View>
+
+<!-- c) Library namespace (handy when the view already imports the lib). -->
+<mvc:View core:require="{ lib: 'ui5/misc/util/library' }">
+    <tote:Tote cornerShape="{:= lib.CornerShape.Sharp}" />
+</mvc:View>
 ```
 
-3x3 example with row fill order:
+Form (a) is shortest. Forms (b) and (c) are useful when the value comes from
+data binding inside a `Select` or similar control. The same pattern applies to
+all other registered gridvis enums (`Design`, `StartCorner`, etc.).
+
+### gridvis/tote
+
+`Tote` visualizes a handling unit as a segmented grid of compartments, each compartment representing a sub-HU. The control renders the top-level HU identity in a native header, places segments by their logical position (`logPos`), and tracks a single selected segment with two-way binding support. For sibling-control comparison, see [the gridvis control chooser](#gridvis-chooser).
+
+> For item-level arrangement with drag-and-drop, see [`gridvis/tablar`](#gridvistablar) or [`gridvis/basictablar`](#gridvisbasictablar). For backend-emitted grid shapes with gap redistribution, see [`gridvis/dynamicgrid`](#gridvisdynamicgrid).
+
+#### When to use it
+
+- **Pick-to-tote and put-to-tote.** The picker sees the tote, its compartments, the material occupying each compartment, and a highlight on the current pick or put target driven by an EWM pick signal.
+- **Supervisor dashboards.** Static occupancy overviews for compartmentalized containers (dividers, tote trays) showing fill state across multiple HUs at a glance.
+- **Packing screens.** Consolidation flows where picked items are placed into shipping containers and each compartment tracks a quantity or material.
+
+Use `Tablar` or `BasicTablar` instead when items are individually addressable and the user rearranges them via drag-and-drop. Use `DynamicGrid` when the backend emits the full grid shape and redistribution on absent cells is needed.
+
+<a id="tote-domain-context"></a>
+
+#### Domain context
+
+A **handling unit** (HU) is a logical container for goods that can nest: a pallet HU contains carton HUs, which contain item HUs. Each HU carries an identifier (`huident`) and a physical type (`hutyp`). A **tote** is a compartmentalized HU, often a plastic bin with plastic dividers. Common configurations are 1, 2, 3, or 4 compartments; larger subdivisions are valid when the physical bin supports them.
+
+**Logical position** (`LogPos` in SAP EWM) is a 2-digit coordinate identifying where a sub-HU sits inside its parent HU. The tens digit is the row and the ones digit is the column, both in the range 1 to 9. For example, `LogPos = 23` means row 2, column 3. `Tote` accepts `logPos` per segment and derives the grid position from it.
+
+**Storage bin vs. tote naming clash.** EWM uses "bin" to mean a physical shelf location (a storage bin). `BinVis`, the previous control, blurred this because its name suggested a shelf-bin visualization when it actually visualized the container that visits a shelf. `Tote` is the correct domain term for the container itself and removes that collision.
+
+**Warehouse flows.** Picking reads from storage to consolidate outbound orders. Putaway places received HUs into storage. Packing consolidates picked items into shipping containers. All three can involve segmented totes. The control is flow-agnostic; consumers model the operational state via `state` on each segment and `selectedKey` on the tote.
+
+**EWM term to property mapping:**
+
+| EWM term                            | Control property                                                                                  |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `Huident` (top HU)                  | `huident` on `Tote`                                                                               |
+| `Huident` (sub-HU)                  | `key` on `ToteSegment`                                                                            |
+| `LogPos`                            | `logPos` on `ToteSegment`                                                                         |
+| `HUTYP`                             | Consumer-resolved into `columns`, `rows`, and per-segment `columnSpan` / `rowSpan` before binding |
+| `Matnr`                             | Typically bound to `title` or inside custom `content`                                             |
+| `Batch`                             | Typically bound to `subtitle` or inside custom `content`                                          |
+| `SLED` (Shelf Life Expiration Date) | Inside custom `content` aggregation                                                               |
+
+#### Data flow
+
+The library accepts resolved layout inputs. The `hutyp` to layout resolution happens on the consumer side. Three representative binding shapes:
+
+**Shape 1: raw OData response, resolution in an XML formatter**
 
 ```xml
-<binvis:BinVis
-  columns="3" rows="3"
-  startCorner="TopLeft"
-  fillOrder="Row"
-  segmentPress=".onSegmentPress"
-  segments="{/segments}">
-  <binvis:BinVisSegment
-    key="{key}"
-    title="{title}"
-    subtitle="{subtitle}"
-    state="{state}" />
-</binvis:BinVis>
+<tote:Tote
+    huident="{hu>/Huident}"
+    columns="{path: 'hu>/Hutyp', formatter: '.hutypToColumns'}"
+    rows="{path: 'hu>/Hutyp', formatter: '.hutypToRows'}"
+    segments="{hu>/ToHandlingUnitItem/results}">
+  <tote:ToteSegment
+      key="{hu>Huident}"
+      logPos="{hu>LogPos}"
+      columnSpan="{path: 'hu>', formatter: '.spanCol'}"
+      rowSpan="{path: 'hu>', formatter: '.spanRow'}"
+      title="{hu>Matnr}"
+      subtitle="{hu>Batch}" />
+</tote:Tote>
 ```
 
-State styling follows the same contract as Tablar: BinVis ships defaults for the four standard `sap.ui.core.ValueState` values (`ui5MiscUtilBinVisSegment--success`/`--error`/`--warning`/`--information`), and anything else is consumer-defined under `ui5MiscUtilBinVisSegment--{state}`. The library defaults render natively at the 1.127+ baseline; override CSS is declared via `manifest.json > sap.ui5.resources.css`. See the [Tablar state styling](#state-styling) section for compatibility with pre-1.127 versions and the full override contract.
+Viable when the backend only sends `Hutyp` and `LogPos`. Consumer owns the `hutyp` to layout mapping.
 
-Custom segment content:
+**Shape 2: pre-resolved layout from a BFF or controller preprocessor**
 
 ```xml
-<binvis:BinVisSegment key="seg1" state="active">
-  <binvis:content>
-    <m:VBox>
-      <m:Text text="Product: MAT-001" />
-      <m:Text text="Qty: 150 EA" />
-    </m:VBox>
-  </binvis:content>
-</binvis:BinVisSegment>
+<tote:Tote
+    huident="{tote>/huident}"
+    columns="{tote>/columns}"
+    rows="{tote>/rows}"
+    segments="{tote>/segments}">
+  <tote:ToteSegment
+      key="{tote>huident}"
+      logPos="{tote>logPos}"
+      columnSpan="{tote>columnSpan}"
+      rowSpan="{tote>rowSpan}"
+      title="{tote>matnr}"
+      subtitle="{tote>batch}" />
+</tote:Tote>
 ```
+
+The cleanest DX. Every property binds directly. This is the shape the demo app exercises.
+
+**Shape 3: custom segment content via fragment**
+
+```xml
+<tote:Tote huident="{tote>/huident}" columns="{tote>/columns}" rows="{tote>/rows}"
+           segments="{tote>/segments}">
+  <tote:ToteSegment key="{tote>huident}" logPos="{tote>logPos}"
+                    columnSpan="{tote>columnSpan}" rowSpan="{tote>rowSpan}">
+    <core:Fragment fragmentName="my.app.fragment.ToteSegmentMaterialContent" type="XML" />
+  </tote:ToteSegment>
+</tote:Tote>
+```
+
+The fragment owns the EWM-flavoured rendering (matnr, batch, SLED, stock quantity). Consumers copy the fragment and style it to match their application's typography.
+
+#### Quick-start
+
+Minimal 2x2 tote with 4 segments, bound to a plain JSON model:
+
+```xml
+<mvc:View
+  xmlns="sap.m"
+  xmlns:mvc="sap.ui.core.mvc"
+  xmlns:tote="ui5.misc.util.gridvis.tote">
+
+  <tote:Tote
+    huident="{tote>/huident}"
+    columns="2" rows="2"
+    startCorner="TopLeft"
+    selectedKey="{tote>/selectedKey}"
+    segmentPress=".onSegmentPress"
+    segments="{tote>/segments}">
+    <tote:ToteSegment
+      key="{tote>key}"
+      logPos="{tote>logPos}"
+      title="{tote>title}"
+      subtitle="{tote>subtitle}"
+      state="{tote>state}" />
+  </tote:Tote>
+
+</mvc:View>
+```
+
+Matching JSON model in the controller:
+
+```ts
+this.setModel(
+	new JSONModel({
+		huident: "TT-0042",
+		selectedKey: "",
+		segments: [
+			{ key: "S11", logPos: 11, title: "MAT-001", subtitle: "Batch A", state: "success" },
+			{ key: "S12", logPos: 12, title: "MAT-002", subtitle: "Batch B", state: "" },
+			{ key: "S21", logPos: 21, title: "MAT-003", subtitle: "Batch C", state: "warning" },
+			{ key: "S22", logPos: 22, title: "", subtitle: "", state: "" },
+		],
+	}),
+	"tote",
+);
+```
+
+#### Header customization
+
+The Tote header uses three layers of escalating power:
+
+1. **String properties (default).** Set `huident` and/or `title` to get a rendered header with the default layout. `subtitle` adds a second line below. The renderer renders a `__header` div with a `__title` span and, when set, a `__subtitle` span.
+
+2. **`headerTextAlign` property (alignment-only tweak).** When the property-based path is active, set `headerTextAlign` (a `sap.ui.core.TextAlign` value: `"Begin"`, `"Center"`, `"End"`, `"Left"`, `"Right"`, `"Initial"`) to control the text alignment. The value is applied inline as a `--ui5MiscUtilTote-headerAlign` CSS custom property. The default is `"Begin"` (RTL-safe start alignment). This property has no effect when the `header` aggregation is filled.
+
+3. **`header` aggregation (full content override).** When one or more controls are added to the `header` aggregation, the renderer skips the property-based path entirely and renders those controls inside the `__header` div. Use this for richer header content: a status badge alongside the title, an icon, a custom layout, and so on. The consumer's controls manage their own alignment.
+
+```xml
+<tote:Tote huident="HU-TOP-001" columns="2" rows="2" segments="{tote>/segments}">
+    <tote:header>
+        <Title text="HU-TOP-001" level="H4" />
+        <ObjectStatus state="Success" text="Ready" />
+    </tote:header>
+    <tote:ToteSegment key="{tote>key}" logPos="{tote>logPos}" title="{tote>title}" />
+</tote:Tote>
+```
+
+> Note: If the header needs a toolbar (action buttons, search inputs, multi-control layouts), wrap the Tote in `sap.m.Panel` and use its `headerToolbar` aggregation. The Tote's `header` aggregation is sized for identity content (titles, status badges, icons); toolbars belong on the outer container.
+
+This three-layer pattern matches the precedent used by `ToteSegment` (string `title`/`subtitle` + `content` aggregation override). The same approach is being considered for `Tablar` / `BasicTablar`; see issue #48.
+
+#### Control API: `Tote`
+
+| Property          | Type                                     | Default     | Description                                                                                                              |
+| ----------------- | ---------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `width`           | `sap.ui.core.CSSSize`                    | `""`        | Width of the outer wrapper. Any CSS size; empty means the container sizes to its flex context.                           |
+| `height`          | `sap.ui.core.CSSSize`                    | `""`        | Height of the outer wrapper. Any CSS size; empty means the container sizes to its flex context.                          |
+| `cornerShape`     | [`CornerShape`](#cornershape)            | `"Rounded"` | Corner style. `Rounded` uses `var(--sapElement_BorderCornerRadius)`; `Sharp` zeros it. Segment corners follow the shell. |
+| `columns`         | `int`                                    | `2`         | Grid columns. Hard-capped at 9; values above 9 are clamped with a console warning.                                       |
+| `headerTextAlign` | `sap.ui.core.TextAlign`                  | `"Begin"`   | Alignment of the header text (property-based path only). Has no effect when `header` aggregation is filled.              |
+| `huident`         | `string`                                 | `""`        | Identifier of the top handling unit. Rendered in the header when set.                                                    |
+| `rows`            | `int`                                    | `2`         | Grid rows. Hard-capped at 9; values above 9 are clamped with a console warning.                                          |
+| `selectedKey`     | `string`                                 | `""`        | Key of the currently selected segment. Two-way bindable.                                                                 |
+| `startCorner`     | `ui5.misc.util.gridvis.tote.StartCorner` | `"TopLeft"` | Which visual corner of the rendered grid maps to LogPos 11.                                                              |
+| `subtitle`        | `string`                                 | `""`        | Optional subtitle rendered below the title.                                                                              |
+| `title`           | `string`                                 | `""`        | Optional display override. When set, takes precedence over `huident` in the header title slot.                           |
+
+| Aggregation | Cardinality | Type                                                                                                     |
+| ----------- | ----------- | -------------------------------------------------------------------------------------------------------- |
+| `header`    | `0..n`      | `sap.ui.core.Control` - Custom header content. When non-empty, overrides the property-based header path. |
+| `segments`  | `0..n`      | `ui5.misc.util.gridvis.tote.ToteSegment` (default aggregation)                                           |
+
+| Association      | Type                             | Description                 |
+| ---------------- | -------------------------------- | --------------------------- |
+| `ariaLabelledBy` | `sap.ui.core.Control` (multiple) | ARIA labelling passthrough. |
+
+| Event          | Cancelable | Payload                                                     | Fires when                                               |
+| -------------- | ---------- | ----------------------------------------------------------- | -------------------------------------------------------- |
+| `segmentPress` | yes        | `segment`, `key`, `previousSelectedKey`, `selectionChanged` | Click, tap, Enter, or Space on a focusable segment cell. |
+
+#### Segment API: `ToteSegment`
+
+| Property     | Type     | Default | Description                                                                                       |
+| ------------ | -------- | ------- | ------------------------------------------------------------------------------------------------- |
+| `key`        | `string` | `""`    | Unique identifier, typically the sub-HU's `huident`.                                              |
+| `logPos`     | `int`    | `0`     | Two-digit decimal in the range 11..99: tens digit is the row, ones digit is the column.           |
+| `columnSpan` | `int`    | `1`     | Number of columns the segment covers.                                                             |
+| `rowSpan`    | `int`    | `1`     | Number of rows the segment covers.                                                                |
+| `title`      | `string` | `""`    | Optional display title, rendered inside the segment when `content` is empty.                      |
+| `subtitle`   | `string` | `""`    | Optional display subtitle, rendered below the title when `content` is empty.                      |
+| `state`      | `string` | `""`    | CSS class suffix for segment-level visual state (see [State styling](#tote-state-styling) below). |
+
+| Aggregation | Cardinality | Type                  | Description                                                                                       |
+| ----------- | ----------- | --------------------- | ------------------------------------------------------------------------------------------------- |
+| `content`   | `0..n`      | `sap.ui.core.Control` | Custom per-segment content. When non-empty, the renderer skips the default title/subtitle output. |
+
+#### Enum: `StartCorner`
+
+Fully qualified name: `ui5.misc.util.gridvis.tote.StartCorner`.
+
+| Value           | Meaning                                                                         |
+| --------------- | ------------------------------------------------------------------------------- |
+| `"TopLeft"`     | LogPos 11 (row 1, col 1) is placed at the top-left corner of the grid. Default. |
+| `"TopRight"`    | LogPos 11 is placed at the top-right corner; columns are mirrored horizontally. |
+| `"BottomLeft"`  | LogPos 11 is placed at the bottom-left corner; rows are mirrored vertically.    |
+| `"BottomRight"` | LogPos 11 is placed at the bottom-right corner; both axes are mirrored.         |
+
+`startCorner` controls only the visual ordering of segments in the rendered grid. Logical `(row, col)` coordinates decoded from `logPos` stay stable regardless of which corner is active; only the CSS `grid-column` / `grid-row` placement values are remapped. This means bindings and event payloads always operate in logical space.
+
+#### Selection and events
+
+`selectedKey` is the single source of truth for the selection state.
+
+- Two-way bindable. Setting it programmatically (for example when EWM publishes a pick-target HU identifier) rerenders the matching segment with the `ui5MiscUtilToteSegment--selected` class and `aria-selected="true"`.
+- Clicking, tapping, or activating a segment via keyboard fires `segmentPress` with payload `{ segment: ToteSegment, key: string, previousSelectedKey: string, selectionChanged: boolean }`.
+- The default action of `segmentPress` assigns the pressed segment's `key` to `selectedKey`. Consumers can call `event.preventDefault()` inside the handler to veto the assignment, which keeps `selectedKey` at its previous value.
+- Pressing the already-selected segment toggles the selection off: `selectedKey` returns to the empty string. The event fires with `selectionChanged: true` and `key === previousSelectedKey`; the cleared state is what `selectedKey` holds after the default action runs.
+- Setting `selectedKey` to a value that no current segment matches is silent: the stored value is kept and no segment receives the selected class or `aria-selected`. This supports late-binding scenarios where the target key is known before the segment data arrives.
+- Empty placeholder cells are not focusable and do not fire `segmentPress`.
+
+#### Keyboard and ARIA
+
+Key behaviour:
+
+| Key           | Action                                                                                                    |
+| ------------- | --------------------------------------------------------------------------------------------------------- |
+| Tab           | Enters focus onto the first segment in visual reading order.                                              |
+| ArrowRight    | Moves focus to the spatially adjacent segment to the right.                                               |
+| ArrowLeft     | Moves focus to the spatially adjacent segment to the left.                                                |
+| ArrowDown     | Moves focus to the spatially adjacent segment below.                                                      |
+| ArrowUp       | Moves focus to the spatially adjacent segment above.                                                      |
+| Home          | Moves focus to the first segment in visual reading order.                                                 |
+| End           | Moves focus to the last segment in visual reading order.                                                  |
+| Enter / Space | Activates the focused segment: fires `segmentPress` and, if not default-prevented, updates `selectedKey`. |
+
+Arrow navigation is span-aware: from a spanning segment, ArrowRight targets the segment whose leftmost visual column exceeds the current segment's rightmost visual column and whose row range overlaps. When no neighbour exists in a direction, focus does not move.
+
+ARIA roles:
+
+| Element           | Role       | Attributes                                                                                                                                                                     |
+| ----------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Outer wrapper     | none       | Pure layout box for header + shell. No role, no ARIA attributes.                                                                                                               |
+| Shell             | `region`   | `aria-labelledby` referencing the internal header id (when `title`, `huident`, or the `header` aggregation is set) and any controls added to the `ariaLabelledBy` association. |
+| Grid container    | `grid`     | `aria-colcount` and `aria-rowcount` set from `columns` / `rows`.                                                                                                               |
+| Segment cell      | `gridcell` | `aria-colindex`, `aria-rowindex`, `aria-colspan` / `aria-rowspan` when span exceeds 1, `aria-selected`.                                                                        |
+| Empty placeholder | `gridcell` | `aria-disabled="true"`.                                                                                                                                                        |
+
+When both sources are available (internal header plus consumer-supplied `ariaLabelledBy`), both sets of ids are joined into a single `aria-labelledby` value so screen readers announce the combined label. When neither is present the attribute is omitted entirely.
+
+Implementation note: `Tote` uses a `ToteFocusDelegate` that subclasses `sap/ui/core/delegate/ItemNavigation` with the `onsap*` handlers no-oped. This retains the inherited `onfocusin` roving-tabindex mechanics. Arrow-key, Home, End, Enter, and Space handlers are implemented directly on the `Tote` control, consistent with the `Tablar` pattern.
+
+<a id="tote-state-styling"></a>
+
+#### State styling
+
+The `state` property value is appended as a CSS class suffix on the segment cell.
+
+| `state` value    | Class                                 | Default styling                            |
+| ---------------- | ------------------------------------- | ------------------------------------------ |
+| `"success"`      | `ui5MiscUtilToteSegment--success`     | Green border + `--sapSuccessBackground`    |
+| `"error"`        | `ui5MiscUtilToteSegment--error`       | Red border + `--sapErrorBackground`        |
+| `"warning"`      | `ui5MiscUtilToteSegment--warning`     | Amber border + `--sapWarningBackground`    |
+| `"information"`  | `ui5MiscUtilToteSegment--information` | Blue border + `--sapInformationBackground` |
+| `""` (default)   | (no modifier)                         | Base styling only.                         |
+| any other string | `ui5MiscUtilToteSegment--{state}`     | **None.** Consumer provides CSS.           |
+
+The library ships default styling only for the four standard `sap.ui.core.ValueState` values. Any other `state` string produces the CSS class on the DOM but no library rule exists for it. Consumers must supply their own CSS:
+
+```css
+/* Consumer CSS for custom domain states */
+.ui5MiscUtilToteSegment--picked {
+	border-color: var(--sapErrorBorderColor);
+	background: var(--sapErrorBackground);
+}
+.ui5MiscUtilToteSegment--empty-slot {
+	border-color: var(--sapField_BorderColor);
+	background: transparent;
+}
+```
+
+Declare consumer CSS via `manifest.json > sap.ui5.resources.css`. UI5 injects manifest-declared stylesheets after the library's own CSS, so a plain-class consumer rule wins by source order without `!important`. The four default states use SAP theme CSS custom properties (`var(--sap*)`) which are first-class CSS variables on `:root` from OpenUI5 1.127 onward. For pre-1.127 usage options and the full override contract, see the [Tablar state styling](#state-styling) section.
+
+#### Theming overrides
+
+The shell and segments use SAP theme tokens by default and expose CSS custom
+properties so consumers can tune spacing or radius without overriding individual
+rules. Declare overrides via `manifest.json > sap.ui5.resources.css` as
+described in the [Tablar theming overrides](#theming-overrides) section.
+
+| Custom property                         | Default                                | Notes                                                                                                  |
+| --------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `--ui5MiscUtilTote-padding`             | `0.5rem`                               | Padding inside the bordered shell.                                                                     |
+| `--ui5MiscUtilTote-gap`                 | `0.5rem`                               | Gap between segment cells inside the grid.                                                             |
+| `--ui5MiscUtilTote-headerGap`           | `0.5rem`                               | Vertical gap between the external header and the shell.                                                |
+| `--ui5MiscUtilTote-headerPadding`       | `0`                                    | Padding of the header block above the shell.                                                           |
+| `--ui5MiscUtilTote-headerAlign`         | `start`                                | RTL-safe alignment of the external header (`start` / `center` / `end`, also accepts `left` / `right`). |
+| `--ui5MiscUtilTote-borderRadius`        | `var(--sapElement_BorderCornerRadius)` | Border-radius of the shell.                                                                            |
+| `--ui5MiscUtilToteSegment-padding`      | `0.25rem`                              |                                                                                                        |
+| `--ui5MiscUtilToteSegment-borderRadius` | `var(--sapElement_BorderCornerRadius)` |                                                                                                        |
+| `--ui5MiscUtilToteSegment-minHeight`    | `3rem`                                 |                                                                                                        |
 
 ## Placement contract (Tablar and BasicTablar)
 

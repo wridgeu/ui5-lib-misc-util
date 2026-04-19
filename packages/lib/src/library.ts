@@ -7,27 +7,27 @@ const thisLib = Lib.init({
 	version: "${version}",
 	dependencies: ["sap.ui.core", "sap.m", "sap.ui.layout"],
 	types: [
-		"ui5.misc.util.gridvis.binvis.StartCorner",
-		"ui5.misc.util.gridvis.binvis.FillOrder",
 		"ui5.misc.util.gridvis.tablar.Rotation",
 		"ui5.misc.util.gridvis.tablar.PlacementMode",
 		"ui5.misc.util.gridvis.tablar.SwapMode",
 		"ui5.misc.util.gridvis.dynamicgrid.FillDirection",
 		"ui5.misc.util.gridvis.dynamicgrid.FillScope",
+		"ui5.misc.util.gridvis.tote.StartCorner",
 		"ui5.misc.util.gridvis.Design",
+		"ui5.misc.util.gridvis.CornerShape",
 	],
 	interfaces: [],
 	controls: [
 		"ui5.misc.util.gridvis.tablar.Tablar",
-		"ui5.misc.util.gridvis.binvis.BinVis",
 		"ui5.misc.util.gridvis.dynamicgrid.DynamicGrid",
 		"ui5.misc.util.gridvis.basictablar.BasicTablar",
+		"ui5.misc.util.gridvis.tote.Tote",
 	],
 	elements: [
 		"ui5.misc.util.gridvis.tablar.TablarItem",
-		"ui5.misc.util.gridvis.binvis.BinVisSegment",
 		"ui5.misc.util.gridvis.dynamicgrid.DynamicGridItem",
 		"ui5.misc.util.gridvis.basictablar.BasicTablarItem",
+		"ui5.misc.util.gridvis.tote.ToteSegment",
 	],
 	noLibraryCSS: false,
 }) as Record<string, unknown>;
@@ -39,14 +39,7 @@ const StartCorner = {
 	BottomRight: "BottomRight",
 };
 thisLib.StartCorner = StartCorner;
-DataType.registerEnum("ui5.misc.util.gridvis.binvis.StartCorner", StartCorner);
-
-const FillOrder = {
-	Spiral: "Spiral",
-	Row: "Row",
-};
-thisLib.FillOrder = FillOrder;
-DataType.registerEnum("ui5.misc.util.gridvis.binvis.FillOrder", FillOrder);
+DataType.registerEnum("ui5.misc.util.gridvis.tote.StartCorner", StartCorner);
 
 DataType.createType(
 	"ui5.misc.util.gridvis.tablar.Rotation",
@@ -90,5 +83,9 @@ DataType.registerEnum("ui5.misc.util.gridvis.dynamicgrid.FillScope", FillScope);
 const Design = { Grey: "Grey", Blue: "Blue", Red: "Red", White: "White", None: "None" };
 thisLib.Design = Design;
 DataType.registerEnum("ui5.misc.util.gridvis.Design", Design);
+
+const CornerShape = { Rounded: "Rounded", Sharp: "Sharp" };
+thisLib.CornerShape = CornerShape;
+DataType.registerEnum("ui5.misc.util.gridvis.CornerShape", CornerShape);
 
 export default thisLib;

@@ -38,12 +38,6 @@ export default {
 		"focus/FocusHandler": {
 			title: "QUnit Tests for ui5.misc.util.focus.FocusHandler",
 		},
-		"gridvis/binvis/BinVis": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.binvis.BinVis",
-		},
-		"gridvis/binvis/BinVisSegment": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.binvis.BinVisSegment",
-		},
 		"gridvis/basictablar/BasicTablar": {
 			title: "QUnit Tests for ui5.misc.util.gridvis.basictablar.BasicTablar",
 		},
@@ -73,6 +67,15 @@ export default {
 		},
 		"gridvis/tablar/TablarItem": {
 			title: "QUnit Tests for ui5.misc.util.gridvis.tablar.TablarItem",
+		},
+		"gridvis/tote/Tote": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.tote.Tote",
+		},
+		"gridvis/tote/ToteGridHelper": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.tote.ToteGridHelper",
+		},
+		"gridvis/tote/ToteSegment": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.tote.ToteSegment",
 		},
 		"messageBoxSequencer/MessageBoxSequencer": {
 			title: "QUnit Tests for ui5.misc.util.messageBoxSequencer.MessageBoxSequencer",

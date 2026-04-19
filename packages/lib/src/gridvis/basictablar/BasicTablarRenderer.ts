@@ -43,11 +43,13 @@ const BasicTablarRenderer = {
 		const height = control.getHeight();
 		const gap = control.getGap();
 		const design = control.getDesign();
+		const isSharp = control.getCornerShape() === "Sharp";
 
 		// Container
 		rm.openStart("div", control);
 		rm.class("ui5MiscUtilBasicTablar");
 		rm.class(`ui5MiscUtilBasicTablar--design-${design.toLowerCase()}`);
+		if (isSharp) rm.class("ui5MiscUtilBasicTablar--sharp");
 		// Smart sizing default: when cell tracks are fixed-unit (`rem`, `px`,
 		// etc.) the grid has an intrinsic size, so mark the container so CSS
 		// can apply `fit-content`. When tracks are flexible (`1fr`, `50%`)
@@ -114,6 +116,7 @@ const BasicTablarRenderer = {
 			if (item.getState()) {
 				rm.class(`ui5MiscUtilBasicTablarCell--${item.getState()}`);
 			}
+			if (isSharp) rm.class("ui5MiscUtilBasicTablarCell--sharp");
 			if (item.getLocked()) {
 				rm.class("ui5MiscUtilBasicTablarCell--locked");
 			}

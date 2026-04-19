@@ -1172,6 +1172,53 @@ QUnit.test("design=None sets border: 0 on the DOM element", async (assert: Asser
 	t.destroy();
 });
 
+QUnit.module("BasicTablar - corner shape");
+
+QUnit.test("default cornerShape is Rounded - no --sharp class on shell", async (assert: Assert) => {
+	const item = new BasicTablarItem({ key: "A", column: 1, row: 1 });
+	const t = new BasicTablar({ columns: 2, rows: 1, items: [item] });
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const dom = t.getDomRef() as HTMLElement;
+	assert.notOk(
+		dom.classList.contains("ui5MiscUtilBasicTablar--sharp"),
+		"shell has no --sharp class by default",
+	);
+	const cell = dom.querySelector('[data-basictablar-key="A"]') as HTMLElement;
+	assert.notOk(
+		cell.classList.contains("ui5MiscUtilBasicTablarCell--sharp"),
+		"cell has no --sharp class by default",
+	);
+	t.destroy();
+});
+
+QUnit.test(
+	"cornerShape=Sharp adds --sharp class to shell and every cell",
+	async (assert: Assert) => {
+		const itemA = new BasicTablarItem({ key: "A", column: 1, row: 1 });
+		const itemB = new BasicTablarItem({ key: "B", column: 2, row: 1 });
+		const t = new BasicTablar({
+			cornerShape: "Sharp",
+			columns: 2,
+			rows: 1,
+			items: [itemA, itemB],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const dom = t.getDomRef() as HTMLElement;
+		assert.ok(dom.classList.contains("ui5MiscUtilBasicTablar--sharp"), "shell carries --sharp");
+		const cells = dom.querySelectorAll("[data-basictablar-key]");
+		assert.strictEqual(cells.length, 2);
+		cells.forEach((c) =>
+			assert.ok(
+				c.classList.contains("ui5MiscUtilBasicTablarCell--sharp"),
+				`cell ${c.getAttribute("data-basictablar-key")} has --sharp`,
+			),
+		);
+		t.destroy();
+	},
+);
+
 QUnit.module("BasicTablar locked swap");
 
 QUnit.test(

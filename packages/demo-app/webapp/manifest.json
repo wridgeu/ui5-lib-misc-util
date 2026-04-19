@@ -88,9 +88,9 @@
 					"target": "gridvisBasicTablar"
 				},
 				{
-					"name": "gridvisBinVis",
-					"pattern": "gridvis-binvis",
-					"target": "gridvisBinVis"
+					"name": "gridvisTote",
+					"pattern": "gridvis-tote",
+					"target": "gridvisTote"
 				},
 				{
 					"name": "gridvisDynamicGrid",
@@ -128,8 +128,8 @@
 					"viewName": "GridvisBasicTablar",
 					"viewLevel": 2
 				},
-				"gridvisBinVis": {
-					"viewName": "GridvisBinVis",
+				"gridvisTote": {
+					"viewName": "GridvisTote",
 					"viewLevel": 2
 				},
 				"gridvisDynamicGrid": {

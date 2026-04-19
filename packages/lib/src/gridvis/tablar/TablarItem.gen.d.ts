@@ -89,102 +89,208 @@ declare module "./TablarItem" {
         // property: key
 
         /**
+         * Gets current value of property "key".
+         *
          * Unique key identifying this item
+         *
+         * Default value is: ""
+         * @returns Value of property "key"
          */
         getKey(): string;
 
         /**
+         * Sets a new value for property "key".
+         *
          * Unique key identifying this item
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: ""
+         * @param [key=""] New value for property "key"
+         * @returns Reference to "this" in order to allow method chaining
          */
         setKey(key: string): this;
 
         // property: column
 
         /**
+         * Gets current value of property "column".
+         *
          * 1-based column position in the grid
+         *
+         * Default value is: 1
+         * @returns Value of property "column"
          */
         getColumn(): number;
 
         /**
+         * Sets a new value for property "column".
+         *
          * 1-based column position in the grid
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: 1
+         * @param [column=1] New value for property "column"
+         * @returns Reference to "this" in order to allow method chaining
          */
         setColumn(column: number): this;
 
         // property: row
 
         /**
+         * Gets current value of property "row".
+         *
          * 1-based row position in the grid
+         *
+         * Default value is: 1
+         * @returns Value of property "row"
          */
         getRow(): number;
 
         /**
+         * Sets a new value for property "row".
+         *
          * 1-based row position in the grid
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: 1
+         * @param [row=1] New value for property "row"
+         * @returns Reference to "this" in order to allow method chaining
          */
         setRow(row: number): this;
 
         // property: columnSpan
 
         /**
+         * Gets current value of property "columnSpan".
+         *
          * Number of columns this item spans
+         *
+         * Default value is: 1
+         * @returns Value of property "columnSpan"
          */
         getColumnSpan(): number;
 
         /**
+         * Sets a new value for property "columnSpan".
+         *
          * Number of columns this item spans
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: 1
+         * @param [columnSpan=1] New value for property "columnSpan"
+         * @returns Reference to "this" in order to allow method chaining
          */
         setColumnSpan(columnSpan: number): this;
 
         // property: rowSpan
 
         /**
+         * Gets current value of property "rowSpan".
+         *
          * Number of rows this item spans
+         *
+         * Default value is: 1
+         * @returns Value of property "rowSpan"
          */
         getRowSpan(): number;
 
         /**
+         * Sets a new value for property "rowSpan".
+         *
          * Number of rows this item spans
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: 1
+         * @param [rowSpan=1] New value for property "rowSpan"
+         * @returns Reference to "this" in order to allow method chaining
          */
         setRowSpan(rowSpan: number): this;
 
         // property: title
 
         /**
+         * Gets current value of property "title".
+         *
          * Display title rendered in the cell
+         *
+         * Default value is: ""
+         * @returns Value of property "title"
          */
         getTitle(): string;
 
         /**
+         * Sets a new value for property "title".
+         *
          * Display title rendered in the cell
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: ""
+         * @param [title=""] New value for property "title"
+         * @returns Reference to "this" in order to allow method chaining
          */
         setTitle(title: string): this;
 
         // property: subtitle
 
         /**
+         * Gets current value of property "subtitle".
+         *
          * Display subtitle rendered below the title
+         *
+         * Default value is: ""
+         * @returns Value of property "subtitle"
          */
         getSubtitle(): string;
 
         /**
+         * Sets a new value for property "subtitle".
+         *
          * Display subtitle rendered below the title
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: ""
+         * @param [subtitle=""] New value for property "subtitle"
+         * @returns Reference to "this" in order to allow method chaining
          */
         setSubtitle(subtitle: string): this;
 
         // property: state
 
         /**
+         * Gets current value of property "state".
+         *
          * State string used for CSS class suffixing (e.g. "occupied", "empty")
+         *
+         * Default value is: ""
+         * @returns Value of property "state"
          */
         getState(): string;
 
         /**
+         * Sets a new value for property "state".
+         *
          * State string used for CSS class suffixing (e.g. "occupied", "empty")
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: ""
+         * @param [state=""] New value for property "state"
+         * @returns Reference to "this" in order to allow method chaining
          */
         setState(state: string): this;
 
         // property: indicatorLabel
 
         /**
+         * Gets current value of property "indicatorLabel".
+         *
          * /**
                      * Label shown in the swap destination indicator when this item is
                      * displaced during a drag-and-drop swap. Only relevant when
@@ -194,10 +300,15 @@ declare module "./TablarItem" {
                      * is enabled on the parent Tablar.
                      *
                      * Fallback chain: `indicatorLabel` > `key` > `title` > empty string.
+         *
+         * Default value is: ""
+         * @returns Value of property "indicatorLabel"
          */
         getIndicatorLabel(): string;
 
         /**
+         * Sets a new value for property "indicatorLabel".
+         *
          * /**
                      * Label shown in the swap destination indicator when this item is
                      * displaced during a drag-and-drop swap. Only relevant when
@@ -207,24 +318,45 @@ declare module "./TablarItem" {
                      * is enabled on the parent Tablar.
                      *
                      * Fallback chain: `indicatorLabel` > `key` > `title` > empty string.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: ""
+         * @param [indicatorLabel=""] New value for property "indicatorLabel"
+         * @returns Reference to "this" in order to allow method chaining
          */
         setIndicatorLabel(indicatorLabel: string): this;
 
         // property: rotation
 
         /**
+         * Gets current value of property "rotation".
+         *
          * Item rotation in degrees. Swaps columnSpan/rowSpan at 90/270.
+         *
+         * Default value is: 0
+         * @returns Value of property "rotation"
          */
         getRotation(): Rotation;
 
         /**
+         * Sets a new value for property "rotation".
+         *
          * Item rotation in degrees. Swaps columnSpan/rowSpan at 90/270.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: 0
+         * @param [rotation=0] New value for property "rotation"
+         * @returns Reference to "this" in order to allow method chaining
          */
         setRotation(rotation: Rotation): this;
 
         // property: locked
 
         /**
+         * Gets current value of property "locked".
+         *
          * `locked: boolean` - when `true`, the item is exempt from drag-and-drop:
         it cannot be picked up (mouse or keyboard), cannot be chosen as a
         swap-mode drop target, and cannot be displaced by multi-item drop
@@ -234,10 +366,15 @@ declare module "./TablarItem" {
         (e.g. `cursor: not-allowed`, a padlock pseudo-element).
         
         Default `false`. Bindable.
+         *
+         * Default value is: false
+         * @returns Value of property "locked"
          */
         getLocked(): boolean;
 
         /**
+         * Sets a new value for property "locked".
+         *
          * `locked: boolean` - when `true`, the item is exempt from drag-and-drop:
         it cannot be picked up (mouse or keyboard), cannot be chosen as a
         swap-mode drop target, and cannot be displaced by multi-item drop
@@ -247,16 +384,72 @@ declare module "./TablarItem" {
         (e.g. `cursor: not-allowed`, a padlock pseudo-element).
         
         Default `false`. Bindable.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: false
+         * @param [locked=false] New value for property "locked"
+         * @returns Reference to "this" in order to allow method chaining
          */
         setLocked(locked: boolean): this;
 
         // aggregation: content
+
+        /**
+         * Gets content of aggregation "content".
+         */
         getContent(): Control[];
+
+        /**
+         * Adds some content to the aggregation "content".
+         *
+         * @param content The content to add; if empty, nothing is inserted
+         * @returns Reference to "this" in order to allow method chaining
+         */
         addContent(content: Control): this;
+
+        /**
+         * Inserts a content into the aggregation "content".
+         *
+         * @param content The content to insert; if empty, nothing is inserted
+         * @param index The "0"-based index the content should be inserted at; for
+         *              a negative value of "iIndex", the content is inserted at position 0; for a value
+         *              greater than the current size of the aggregation, the content is inserted at
+         *              the last position
+         * @returns Reference to "this" in order to allow method chaining
+         */
         insertContent(content: Control, index: number): this;
+
+        /**
+         * Removes a content from the aggregation "content".
+         *
+         * @param content The content to remove or its index or id
+         * @returns The removed content or "null"
+         */
         removeContent(content: number | string | Control): Control | null;
+
+        /**
+         * Removes all the controls from the aggregation "content".
+         * Additionally, it unregisters them from the hosting UIArea.
+         *
+         * @returns  An array of the removed elements (might be empty)
+         */
         removeAllContent(): Control[];
+
+        /**
+         * Checks for the provided "sap.ui.core.Control" in the aggregation "content".
+         * and returns its index if found or -1 otherwise.
+         *
+         * @param content The content whose index is looked for
+         * @returns The index of the provided control in the aggregation if found, or -1 otherwise
+         */
         indexOfContent(content: Control): number;
+
+        /**
+         * Destroys all the content in the aggregation "content".
+         *
+         * @returns Reference to "this" in order to allow method chaining
+         */
         destroyContent(): this;
     }
 }
