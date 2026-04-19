@@ -115,15 +115,27 @@ export default class MessageHandler extends BaseObject {
 			task();
 			return;
 		}
-		this._resourceBundleReady.then(() => {
-			// Drop the deferred task if destroy() ran between the show()/
-			// confirm() call that scheduled it and the bundle resolution:
-			// otherwise the late task would call MessageToast/MessageBox or
-			// add untracked entries to the global Messaging model after the
-			// owning component is gone.
-			if (this._destroyed) return;
-			task();
-		});
+		this._resourceBundleReady
+			.then(() => {
+				// Drop the deferred task if destroy() ran between the show()/
+				// confirm() call that scheduled it and the bundle resolution:
+				// otherwise the late task would call MessageToast/MessageBox or
+				// add untracked entries to the global Messaging model after the
+				// owning component is gone.
+				if (this._destroyed) return;
+				task();
+			})
+			.catch((error: unknown) => {
+				// Surface any exception thrown inside the deferred task (or
+				// a late bundle rejection) through the UI5 logger. Without
+				// this the rejection propagates as an unhandledrejection and
+				// is silently swallowed in production.
+				Log.error(
+					"Deferred message task failed",
+					error instanceof Error ? error.message : String(error),
+					LOG_COMPONENT,
+				);
+			});
 	}
 
 	// ---------------------------------------------------------------------------
