@@ -6,12 +6,66 @@ import type View from "sap/ui/core/mvc/View";
 const logger = Log.getLogger("ui5.misc.util.focus.FocusHandler");
 
 /**
+ * Pending render delegate: a one-shot `onAfterRendering` hook attached to
+ * an element that wasn't focusable yet at flush time. Cleared whenever a
+ * new `set()`/`force()` supersedes the focus target, or on `destroy()`.
+ */
+type RenderDelegate = { onAfterRendering(): void };
+
+/**
+ * Focus-info shape accepted by `sap.m.InputBase.applyFocusInfo` at
+ * runtime. `@openui5/types` narrows `Element.applyFocusInfo` to
+ * `{ preventScroll? }` only; this widens it via a local cast.
+ */
+type FocusInfoWithSelection = {
+	selectionStart?: number;
+	selectionEnd?: number;
+	cursorPos?: number;
+	preventScroll?: boolean;
+};
+
+/**
+ * Returns the control's current text value if it looks like an
+ * `sap.m.InputBase` descendant, else undefined. Used to compute
+ * `selectionEnd` for `applyFocusInfo` without introducing a hard
+ * dependency on `sap.m`.
+ */
+function readInputValue(element: Element): string | undefined {
+	const candidate = element as Partial<{ getValue(): string }>;
+	if (typeof candidate.getValue !== "function") return undefined;
+	const value = candidate.getValue();
+	return typeof value === "string" ? value : undefined;
+}
+
+/**
+ * Defers to `Element.isFocusable()` when present (1.120+) and defaults
+ * to `true` otherwise, preserving the original behaviour for runtimes
+ * that predate the helper.
+ */
+function isFocusable(element: Element): boolean {
+	const candidate = element as Partial<{ isFocusable(): boolean }>;
+	return typeof candidate.isFocusable === "function" ? candidate.isFocusable() : true;
+}
+
+/**
  * Focus management for timing gaps where UI5's built-in FocusHandler cannot
  * yet target the control: async fragment loading (the target does not exist
  * when `focus()` is called), cached view re-navigation (the previously
  * focused control is no longer in the DOM), and dialog content rendered
  * after attachment. The helper queues focus until the end of the current
- * tick, or for a configurable delay, and the last call in a tick wins.
+ * tick; the last call in a tick wins. Non-focusable targets (DOM not ready,
+ * covered by a blocking layer, etc.) are automatically deferred to the
+ * next `onAfterRendering` via a one-shot delegate, mirroring the
+ * upstream `sap/ui/core/FocusHandler` patching pattern.
+ *
+ * **Target contract.** `set()` and `force()` accept UI5 elements only
+ * (either a `sap/ui/core/Element` instance or an ID resolvable via
+ * `view.byId` or `Element.getElementById`). Raw `HTMLElement`s are not
+ * supported; if you need to focus a plain DOM node, call
+ * `domNode.focus()` directly. `clear()` is deliberately broader: it
+ * blurs whatever currently holds focus (UI5 control, raw input, iframe,
+ * etc.) via the DOM API, since the consumer does not own or know the
+ * currently-focused element at call time.
  *
  * @namespace ui5.misc.util.focus
  * @since 0.1.0
@@ -19,9 +73,9 @@ const logger = Log.getLogger("ui5.misc.util.focus.FocusHandler");
 export default class FocusHandler extends BaseObject {
 	private readonly _view: View;
 	private _stack: Element[] = [];
-	private _called = false;
 	private _traceCall = false;
 	private _timeoutId: ReturnType<typeof setTimeout> | null = null;
+	private _pendingRenderDelegate: { element: Element; delegate: RenderDelegate } | null = null;
 
 	/**
 	 * Creates a new FocusHandler scoped to the given view.
@@ -34,49 +88,67 @@ export default class FocusHandler extends BaseObject {
 	}
 
 	/**
-	 * Queue focus for end of current event loop tick.
-	 * Multiple calls in the same tick: last one wins.
+	 * Queue focus for end of current event loop tick. Multiple calls in the
+	 * same tick: last one wins.
+	 *
+	 * Two complementary deferral mechanisms are in play:
+	 *
+	 * 1. **Render deferral** (automatic). If the resolved target is not yet
+	 *    focusable at flush time (`Element.isFocusable()` returns false:
+	 *    DOM not rendered, covered by a blocking layer, zero-sized), focus
+	 *    is deferred to the target's next `onAfterRendering` via a one-shot
+	 *    delegate. Handles "control exists but DOM not ready yet".
+	 *
+	 * 2. **Explicit delay** (opt-in via `options.delay`). Shifts the flush
+	 *    itself by N milliseconds. Required for scenarios where the DOM is
+	 *    ready but the *environment* isn't: iOS/Android virtual keyboard
+	 *    sliding in, barcode scanner or USB HID keyboard initialising, CSS
+	 *    transitions on an opening dialog or panel, initial-page-load
+	 *    layout that hasn't settled. These are *not* covered by render
+	 *    deferral because `onAfterRendering` fires before the browser is
+	 *    done painting and before external devices are warmed up.
+	 *
+	 * The two mechanisms stack: when both apply, the explicit delay elapses
+	 * first, then if the element is still not focusable the render delegate
+	 * takes over.
 	 *
 	 * @param element - A UI5 Element or its ID (view-scoped lookup first, then global)
-	 * @param addDelay - When true, delays focus by 1 second (useful after async rendering)
+	 * @param options - Optional deferral controls
+	 * @param options.delay - Milliseconds to wait before attempting focus.
+	 *   Defaults to `0` (end-of-tick). Typical non-zero values: `200`-`500`
+	 *   for CSS transitions / mobile keyboards, `1000` for slow-boot
+	 *   barcode scanners or kiosk keyboards.
 	 *
 	 * @example
 	 * // Focus an input after a fragment loads
 	 * this.focusHandler.set("myInput");
 	 *
 	 * @example
-	 * // Focus with delay after navigation
-	 * this.focusHandler.set("searchField", true);
+	 * // Scan input on a kiosk page: wait for the barcode scanner HID to
+	 * // attach before focusing, otherwise the first scanned character is
+	 * // dropped.
+	 * this.focusHandler.set("scanInput", { delay: 300 });
 	 */
-	public set(element: string | Element, addDelay = false): void {
+	public set(element: string | Element, options?: { delay?: number }): void {
 		const control = this._resolveElement(element);
 		if (!control) {
-			logger.warning(`FocusHandler.set: could not resolve element "${element}"`);
+			logger.warning(`FocusHandler.set: could not resolve element "${String(element)}"`);
 			return;
 		}
 		this._stack.push(control);
 
-		const delay = addDelay ? 1000 : 0;
+		const delay = Math.max(0, options?.delay ?? 0);
 
-		if (this._called) {
-			// Later calls in the same tick always supersede the pending timer so
-			// the most recent caller's delay preference wins. Without this, a
-			// later `set(..., false)` would still have to wait out an earlier
-			// `set(..., true)`'s 1 s delay (reverse transition), and a later
-			// `set(..., true)` after a `set(..., false)` would flush immediately
-			// without the requested delay (forward transition).
-			if (this._timeoutId !== null) {
-				clearTimeout(this._timeoutId);
-			}
-			this._timeoutId = setTimeout(() => this._flush(), delay);
-		} else {
-			this._called = true;
-			this._timeoutId = setTimeout(() => this._flush(), delay);
+		if (this._timeoutId !== null) {
+			clearTimeout(this._timeoutId);
 		}
+		this._cancelPendingRender();
+		this._timeoutId = setTimeout(() => this._flush(), delay);
 	}
 
 	/**
-	 * Immediate focus, bypasses queue.
+	 * Immediate focus, bypasses queue. No-ops if the target is not
+	 * focusable per `Element.isFocusable()`.
 	 *
 	 * @param element - A UI5 Element or its ID
 	 *
@@ -87,15 +159,21 @@ export default class FocusHandler extends BaseObject {
 	public force(element: string | Element): void {
 		const control = this._resolveElement(element);
 		if (!control) {
-			logger.warning(`FocusHandler.force: could not resolve element "${element}"`);
+			logger.warning(`FocusHandler.force: could not resolve element "${String(element)}"`);
+			return;
+		}
+		if (!isFocusable(control)) {
+			logger.warning(
+				`FocusHandler.force: element "${control.getId()}" is not focusable (no DOM ref, blocked, or off-screen)`,
+			);
 			return;
 		}
 		if (this._timeoutId !== null) {
 			clearTimeout(this._timeoutId);
 			this._timeoutId = null;
 		}
+		this._cancelPendingRender();
 		this._stack = [];
-		this._called = false;
 		this._applyFocus(control);
 	}
 
@@ -127,29 +205,70 @@ export default class FocusHandler extends BaseObject {
 		}
 
 		const element = this._stack[this._stack.length - 1];
-		if (element) {
-			this._applyFocus(element);
-		}
-
 		this._stack = [];
-		this._called = false;
 		this._timeoutId = null;
+
+		if (element) {
+			this._applyFocusDeferred(element);
+		}
+	}
+
+	/**
+	 * Apply focus now if the element is focusable, otherwise attach a
+	 * one-shot `onAfterRendering` delegate and retry on the next render.
+	 */
+	private _applyFocusDeferred(element: Element): void {
+		if (isFocusable(element)) {
+			this._applyFocus(element);
+		} else {
+			this._attachRenderDelegate(element);
+		}
 	}
 
 	private _applyFocus(element: Element): void {
 		this.clear();
 
-		// If control supports text selection, select all text
-		const control = element as any;
-		if (typeof control.getValue === "function" && typeof control.selectText === "function") {
-			const value = control.getValue() as string;
-			if (value) {
-				control.selectText(0, value.length);
-			}
-		}
+		// Route through `applyFocusInfo` so `sap.m.InputBase` descendants
+		// (Input, TextArea, MaskInput, etc.) get select-all-on-focus via
+		// the public API. Non-input controls' base implementation just
+		// calls `focus()`, so the call is safe unconditionally.
+		// Cast widens @openui5/types' narrow `{ preventScroll? }` shape to
+		// include InputBase's `selectionStart`/`selectionEnd`; runtime
+		// accepts them unconditionally.
+		const value = readInputValue(element);
+		(element.applyFocusInfo as (info: FocusInfoWithSelection) => Element)({
+			selectionStart: 0,
+			selectionEnd: value !== undefined ? value.length : 0,
+		});
+	}
 
-		// Use the UI5 focus API (delegates to getFocusDomRef, handles browser quirks)
-		element.focus();
+	private _attachRenderDelegate(element: Element): void {
+		this._cancelPendingRender();
+		const delegate: RenderDelegate = {
+			onAfterRendering: () => {
+				this._cancelPendingRender();
+				// Re-enter the deferred path: if the element is now focusable
+				// we focus; if still not (unlikely, but possible if the render
+				// produced a hidden DOM), we re-attach for the next cycle.
+				this._applyFocusDeferred(element);
+			},
+		};
+		element.addEventDelegate(delegate);
+		this._pendingRenderDelegate = { element, delegate };
+	}
+
+	private _cancelPendingRender(): void {
+		const pending = this._pendingRenderDelegate;
+		if (!pending) return;
+		// Nullify the field before calling removeEventDelegate so any
+		// reentrant code path (synchronous callback during removal,
+		// exception propagating up) sees a clean slate. The delegate
+		// object becomes unreachable after this and is GC'd along with
+		// its captured `element` reference. UI5's own `Element.destroy`
+		// clears delegate arrays, so calling removeEventDelegate on an
+		// already-destroyed element is a harmless no-op.
+		this._pendingRenderDelegate = null;
+		pending.element.removeEventDelegate(pending.delegate);
 	}
 
 	private _resolveElement(element: string | Element): Element | undefined {
@@ -172,8 +291,8 @@ export default class FocusHandler extends BaseObject {
 			clearTimeout(this._timeoutId);
 			this._timeoutId = null;
 		}
+		this._cancelPendingRender();
 		this._stack = [];
-		this._called = false;
 		super.destroy();
 	}
 }
