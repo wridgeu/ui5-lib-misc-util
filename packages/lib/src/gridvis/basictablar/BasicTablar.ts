@@ -86,9 +86,15 @@ export default class BasicTablar extends Control {
 			/**
 			 * Predicate that restricts which grid positions accept a drop.
 			 * Called during drag indicator movement and before drop execution.
-			 * Receives (draggedItem, column, row) and returns true to allow
-			 * or false to block. When blocked, the indicator shows "blocked".
-			 * The dropRequested event still fires for event-based handling.
+			 *
+			 * Signature: `(draggedItem, column, row, occupyingItems) => boolean`.
+			 * Returns true to allow or false to block. When blocked, the
+			 * indicator shows "blocked". The dropRequested event still fires
+			 * for event-based handling.
+			 *
+			 * `occupyingItems` lists the items already inside the drop
+			 * footprint; empty for a plain move, populated when a swap is
+			 * on the table.
 			 */
 			dropFilter: { type: "function", group: "Behavior", defaultValue: null },
 			dropSwapEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
@@ -579,7 +585,7 @@ export default class BasicTablar extends Control {
 
 		const filter = this.getDropFilter();
 		if (action !== "blocked" && typeof filter === "function") {
-			if (!filter(draggedItem, targetCol, targetRow)) {
+			if (!filter(draggedItem, targetCol, targetRow, occupyingItems)) {
 				action = "blocked";
 			}
 		}
@@ -1134,36 +1140,27 @@ export default class BasicTablar extends Control {
 		if (newRow < 1 || newRow + rowSpan - 1 > rows) return;
 
 		const resolved = this._resolveDropAction(draggedItem, newCol, newRow);
+
+		// Collect occupying items first so the dropFilter callback can
+		// inspect them and the indicator update can reuse the same list.
+		const { occupyingItems } = checkCollision(
+			newCol,
+			newRow,
+			colSpan,
+			rowSpan,
+			cols,
+			rows,
+			this.getItems(),
+			draggedItem.getId(),
+		);
+
 		const filter = this.getDropFilter();
 		const filteredAction: "move" | "swap" | "blocked" =
 			resolved.action !== "blocked" &&
 			typeof filter === "function" &&
-			!filter(draggedItem, newCol, newRow)
+			!filter(draggedItem, newCol, newRow, occupyingItems)
 				? "blocked"
 				: resolved.action;
-
-		// Update occupying items for indicator
-		const { occupyingItems } = (() => {
-			const items = this.getItems();
-			const occ: BasicTablarItem[] = [];
-			for (const it of items) {
-				if (it.getId() === draggedItem.getId()) continue;
-				const itCol = it.getColumn();
-				const itRow = it.getRow();
-				const itColSpan = it.getColumnSpan();
-				const itRowSpan = it.getRowSpan();
-				// Check overlap
-				if (
-					newCol < itCol + itColSpan &&
-					newCol + colSpan > itCol &&
-					newRow < itRow + itRowSpan &&
-					newRow + rowSpan > itRow
-				) {
-					occ.push(it);
-				}
-			}
-			return { occupyingItems: occ };
-		})();
 
 		state.indicatorColumn = newCol;
 		state.indicatorRow = newRow;

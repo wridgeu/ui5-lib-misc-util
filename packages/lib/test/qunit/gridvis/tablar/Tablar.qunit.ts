@@ -2556,17 +2556,29 @@ QUnit.test(
 );
 
 QUnit.test(
-	"dropFilter is invoked with (draggedItem, column, row), matching BasicTablar and the README",
+	"dropFilter is invoked with (draggedItem, column, row, occupyingItems, displacedPlacements)",
 	(assert: Assert) => {
 		const d = createItem({ key: "d", column: 1, row: 1 });
-		const calls: { item: TablarItem; column: number; row: number }[] = [];
+		const calls: {
+			item: TablarItem;
+			column: number;
+			row: number;
+			occupyingItems: TablarItem[];
+			displacedPlacements: DisplacementPlacement[];
+		}[] = [];
 		swapModeTablar = createTablar({
 			columns: 4,
 			rows: 2,
 			dragDropEnabled: true,
 			dropSwapEnabled: false,
-			dropFilter: (item: TablarItem, column: number, row: number) => {
-				calls.push({ item, column, row });
+			dropFilter: (
+				item: TablarItem,
+				column: number,
+				row: number,
+				occupyingItems: TablarItem[],
+				displacedPlacements: DisplacementPlacement[],
+			) => {
+				calls.push({ item, column, row, occupyingItems, displacedPlacements });
 				return true;
 			},
 			items: [d],
@@ -2591,8 +2603,119 @@ QUnit.test(
 		assert.strictEqual(calls[0].item, d, "First arg is the dragged TablarItem");
 		assert.strictEqual(calls[0].column, 3, "Second arg is the target column");
 		assert.strictEqual(calls[0].row, 2, "Third arg is the target row");
+		assert.deepEqual(
+			calls[0].occupyingItems,
+			[],
+			"Fourth arg is the occupyingItems list (empty for a plain move)",
+		);
+		assert.deepEqual(
+			calls[0].displacedPlacements,
+			[],
+			"Fifth arg is the displacedPlacements list (empty for a plain move)",
+		);
 	},
 );
+
+QUnit.test(
+	"dropFilter receives populated occupyingItems and displacedPlacements on a swap",
+	(assert: Assert) => {
+		const d = createItem({ key: "d", column: 1, row: 1 });
+		const occ = createItem({ key: "occ", column: 3, row: 1 });
+		const calls: {
+			occupyingItems: TablarItem[];
+			displacedPlacements: DisplacementPlacement[];
+		}[] = [];
+		swapModeTablar = createTablar({
+			columns: 4,
+			rows: 2,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			swapMode: "Single",
+			dropFilter: (
+				_item: TablarItem,
+				_column: number,
+				_row: number,
+				occupyingItems: TablarItem[],
+				displacedPlacements: DisplacementPlacement[],
+			) => {
+				calls.push({ occupyingItems, displacedPlacements });
+				return true;
+			},
+			items: [d, occ],
+		});
+
+		interface ResolveDropActionInternals {
+			_resolveDropAction(
+				draggedItem: TablarItem,
+				targetCol: number,
+				targetRow: number,
+				draggedSpans: { columnSpan: number; rowSpan: number },
+			): {
+				action: "move" | "swap" | "blocked";
+				occupyingItems: TablarItem[];
+				displacedPlacements: DisplacementPlacement[];
+			};
+		}
+		const internals = swapModeTablar as unknown as ResolveDropActionInternals;
+		internals._resolveDropAction(d, 3, 1, { columnSpan: 1, rowSpan: 1 });
+
+		assert.strictEqual(calls.length, 1, "dropFilter invoked once");
+		assert.deepEqual(
+			calls[0].occupyingItems.map((it) => it.getKey()),
+			["occ"],
+			"occupyingItems exposed to filter on swap",
+		);
+		assert.strictEqual(
+			calls[0].displacedPlacements.length,
+			1,
+			"displacedPlacements exposed to filter on swap",
+		);
+		assert.strictEqual(
+			calls[0].displacedPlacements[0].item,
+			occ,
+			"Placement references the displaced item",
+		);
+	},
+);
+
+QUnit.module("Tablar - findNearestFreePosition");
+
+QUnit.test("returns the anchor cell itself when it is free", (assert: Assert) => {
+	const a = createItem({ key: "a", column: 1, row: 1 });
+	const tablar = createTablar({ columns: 4, rows: 3, items: [a] });
+	const spot = tablar.findNearestFreePosition(3, 2, 1, 1);
+	assert.deepEqual(spot, { column: 3, row: 2 }, "Free anchor returned unchanged");
+});
+
+QUnit.test("returns the nearest free cell when the anchor is occupied", (assert: Assert) => {
+	const a = createItem({ key: "a", column: 2, row: 2 });
+	const tablar = createTablar({ columns: 4, rows: 3, items: [a] });
+	const spot = tablar.findNearestFreePosition(2, 2, 1, 1);
+	assert.ok(spot !== null, "A nearby free spot exists");
+	assert.notDeepEqual(spot, { column: 2, row: 2 }, "Did not return the occupied anchor");
+});
+
+QUnit.test("excludeId lets the item's own footprint be ignored", (assert: Assert) => {
+	const a = createItem({ key: "a", column: 2, row: 2 });
+	const tablar = createTablar({ columns: 2, rows: 2, items: [a] });
+	// Grid is 2x2 and "a" occupies one cell; without excludeId, the anchor at
+	// (2,2) is blocked by `a` itself. With excludeId, the anchor is free.
+	const withoutExclude = tablar.findNearestFreePosition(2, 2, 1, 1);
+	const withExclude = tablar.findNearestFreePosition(2, 2, 1, 1, a.getId());
+	assert.notDeepEqual(withoutExclude, { column: 2, row: 2 }, "Anchor blocked without exclude");
+	assert.deepEqual(
+		withExclude,
+		{ column: 2, row: 2 },
+		"Anchor free once item is excluded from the scan",
+	);
+});
+
+QUnit.test("returns null when no cell in the grid fits the rectangle", (assert: Assert) => {
+	const a = createItem({ key: "a", column: 1, row: 1 });
+	const tablar = createTablar({ columns: 2, rows: 2, items: [a] });
+	const spot = tablar.findNearestFreePosition(1, 1, 2, 2);
+	assert.strictEqual(spot, null, "No 2x2 fit on a 2x2 grid with an item present");
+});
 QUnit.module("Tablar design");
 
 QUnit.test("design property emits the expected modifier class", async (assert: Assert) => {
