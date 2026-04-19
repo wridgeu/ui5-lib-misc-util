@@ -1157,8 +1157,6 @@ A **handling unit** (HU) is a logical container for goods that can nest: a palle
 
 **Logical position** (`LogPos` in SAP EWM) is a 2-digit coordinate identifying where a sub-HU sits inside its parent HU. The tens digit is the row and the ones digit is the column, both in the range 1 to 9. For example, `LogPos = 23` means row 2, column 3. `Tote` accepts `logPos` per segment and derives the grid position from it.
 
-**Storage bin vs. tote naming clash.** EWM uses "bin" to mean a physical shelf location (a storage bin). `BinVis`, the previous control, blurred this because its name suggested a shelf-bin visualization when it actually visualized the container that visits a shelf. `Tote` is the correct domain term for the container itself and removes that collision.
-
 **Warehouse flows.** Picking reads from storage to consolidate outbound orders. Putaway places received HUs into storage. Packing consolidates picked items into shipping containers. All three can involve segmented totes. The control is flow-agnostic; consumers model the operational state via `state` on each segment and `selectedKey` on the tote.
 
 **EWM term to property mapping:**
