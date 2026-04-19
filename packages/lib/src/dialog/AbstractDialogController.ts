@@ -39,6 +39,8 @@ export default abstract class AbstractDialogController extends Controller {
 	 * Subclasses use this to populate the dialog with the provided data.
 	 *
 	 * @param data - Data payload passed from the caller
+	 * @returns Either void for synchronous population, or a `Promise` that
+	 * the provider awaits before the dialog is opened.
 	 */
 	public abstract onData(data: object | Context | BaseObject | null): void | Promise<void>;
 

@@ -47,6 +47,11 @@ export default class MessageBoxSequencer extends BaseObject {
 	 * Shows a MessageBox with this sequencer's scoped ID and caches the
 	 * resulting dialog in `_currentDialog` so subsequent calls can skip
 	 * the `InstanceManager` lookup.
+	 *
+	 * `MessageBox.show()` registers the dialog with `InstanceManager`
+	 * synchronously (verified against OpenUI5 main through 1.147): the
+	 * `Dialog` is constructed, `open()`ed, and `InstanceManager.addDialogInstance`
+	 * is called before `show()` returns. The sync lookup is therefore safe.
 	 */
 	private _showAndAttach(message: string, options?: object): void {
 		MessageBox.show(message, {
