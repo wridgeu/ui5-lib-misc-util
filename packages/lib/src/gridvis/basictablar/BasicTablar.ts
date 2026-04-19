@@ -19,6 +19,15 @@ import BasicTablarRenderer from "./BasicTablarRenderer";
 import type { BasicTablarDragResult } from "./types";
 
 /**
+ * Bridge type that lets the renderer call the control's private
+ * helpers without an unsafe cast. Structurally checked against
+ * `BasicTablar._getRendererApi()` at compile time.
+ */
+export type BasicTablarRendererApi = {
+	_getFocusedItemIndex(): number;
+};
+
+/**
  * `ItemNavigation` subclass that no-ops navigation handlers so BasicTablar's
  * own `onsap*` handlers stay authoritative. The inherited `onfocusin`
  * roving-tabindex behavior is preserved.
@@ -141,7 +150,7 @@ export default class BasicTablar extends Control {
 			dragStart: {
 				allowPreventDefault: true,
 				parameters: {
-					item: { type: "ui5.misc.util.gridvis.basictablar.BasicTablarItem" },
+					draggedItem: { type: "ui5.misc.util.gridvis.basictablar.BasicTablarItem" },
 					sourceColumn: { type: "int" },
 					sourceRow: { type: "int" },
 					browserEvent: { type: "object" },
@@ -149,7 +158,7 @@ export default class BasicTablar extends Control {
 			},
 			dragEnd: {
 				parameters: {
-					item: { type: "ui5.misc.util.gridvis.basictablar.BasicTablarItem" },
+					draggedItem: { type: "ui5.misc.util.gridvis.basictablar.BasicTablarItem" },
 					browserEvent: { type: "object" },
 				},
 			},
@@ -182,10 +191,15 @@ export default class BasicTablar extends Control {
 	static readonly renderer = BasicTablarRenderer;
 
 	private _focusedItemIndex!: number;
+	private _rendererApi: BasicTablarRendererApi | null = null;
 	private _itemNavigation!: BasicTablarFocusDelegate | undefined;
 	private _domListenerController: AbortController | undefined;
-	private _dragInfo: DragInfo | undefined;
-	private _dropInfo: DropInfo | undefined;
+	/**
+	 * DragInfo and DropInfo are created and destroyed together as a single
+	 * unit when `dragDropEnabled` toggles. Holding them in one field makes
+	 * that co-creation invariant load-bearing at the type level.
+	 */
+	private _dndConfig: { drag: DragInfo; drop: DropInfo } | undefined;
 	private _resourceBundle: ResourceBundle | undefined;
 	private _dropIndicatorEl: HTMLElement | undefined;
 	private _invisibleMessage: InvisibleMessage | undefined;
@@ -198,7 +212,7 @@ export default class BasicTablar extends Control {
 				sourceItemElement: HTMLElement | null;
 		  }
 		| undefined;
-	_dropIndicatorState:
+	private _dropIndicatorState:
 		| {
 				action: "move" | "swap" | "blocked";
 				targetColumn: number;
@@ -214,6 +228,7 @@ export default class BasicTablar extends Control {
 	private _lastAnnouncedIndicator: string | undefined;
 
 	init(): void {
+		super.init();
 		this._focusedItemIndex = 0;
 		// @ts-expect-error: DOM refs are set in onAfterRendering.
 		this._itemNavigation = new BasicTablarFocusDelegate(null, []);
@@ -221,8 +236,20 @@ export default class BasicTablar extends Control {
 		this.addEventDelegate(this._itemNavigation);
 	}
 
-	_getFocusedItemIndex(): number {
-		return this._focusedItemIndex;
+	/**
+	 * Bridge accessor used by the renderer only. Underscore-prefixed to
+	 * signal private-by-convention; the `BasicTablarRendererApi` structural
+	 * type lets the renderer call it without an unsafe cast.
+	 *
+	 * @internal
+	 */
+	_getRendererApi(): BasicTablarRendererApi {
+		if (!this._rendererApi) {
+			this._rendererApi = {
+				_getFocusedItemIndex: () => this._focusedItemIndex,
+			};
+		}
+		return this._rendererApi;
 	}
 
 	/**
@@ -269,28 +296,29 @@ export default class BasicTablar extends Control {
 			this._cancelKeyboardDrag();
 		}
 		const enabled = this.getDragDropEnabled();
-		if (enabled && !this._dragInfo) {
-			this._dragInfo = new DragInfo({ sourceAggregation: "items" });
-			this._dragInfo.attachDragStart(this._onDragStart, this);
-			this._dragInfo.attachDragEnd(this._onDragEnd, this);
-			this._dropInfo = new DropInfo();
-			this._dropInfo.attachDragOver(this._onDragOver, this);
-			this._dropInfo.attachDrop(this._onDrop, this);
-			this.addDragDropConfig(this._dragInfo);
-			this.addDragDropConfig(this._dropInfo);
-		} else if (!enabled && this._dragInfo) {
+		if (enabled && !this._dndConfig) {
+			const drag = new DragInfo({ sourceAggregation: "items" });
+			drag.attachDragStart(this._onDragStart, this);
+			drag.attachDragEnd(this._onDragEnd, this);
+			const drop = new DropInfo();
+			drop.attachDragOver(this._onDragOver, this);
+			drop.attachDrop(this._onDrop, this);
+			this.addDragDropConfig(drag);
+			this.addDragDropConfig(drop);
+			this._dndConfig = { drag, drop };
+		} else if (!enabled && this._dndConfig) {
 			// Cancel any in-flight keyboard drag so consumers see dragEnd and
 			// the item's --keyboardDragging class + indicator DOM are cleared
 			// before the DnD configs disappear. Mouse sessions end implicitly
 			// when UI5 tears down the DragInfo/DropInfo.
 			if (this._keyboardDragState) this._cancelKeyboardDrag();
 
-			this.removeDragDropConfig(this._dragInfo);
-			this.removeDragDropConfig(this._dropInfo!);
-			this._dragInfo.destroy();
-			this._dropInfo!.destroy();
-			this._dragInfo = undefined;
-			this._dropInfo = undefined;
+			const { drag, drop } = this._dndConfig;
+			this.removeDragDropConfig(drag);
+			this.removeDragDropConfig(drop);
+			drag.destroy();
+			drop.destroy();
+			this._dndConfig = undefined;
 		}
 	}
 
@@ -420,7 +448,7 @@ export default class BasicTablar extends Control {
 		const allowed = this.fireEvent(
 			"dragStart",
 			{
-				item: draggedItem,
+				draggedItem,
 				sourceColumn: draggedItem.getColumn(),
 				sourceRow: draggedItem.getRow(),
 				browserEvent,
@@ -474,7 +502,7 @@ export default class BasicTablar extends Control {
 			| undefined;
 		const browserEvent = e.getParameter("browserEvent");
 		if (item) {
-			this.fireEvent("dragEnd", { item, browserEvent });
+			this.fireEvent("dragEnd", { draggedItem: item, browserEvent });
 		}
 	}
 
@@ -604,7 +632,7 @@ export default class BasicTablar extends Control {
 	 * Resolves the drop action for a given target cell, independent of dropFilter.
 	 * Returns "move", "swap", or "blocked".
 	 */
-	_resolveDropAction(
+	private _resolveDropAction(
 		draggedItem: BasicTablarItem,
 		targetCol: number,
 		targetRow: number,
@@ -893,7 +921,7 @@ export default class BasicTablar extends Control {
 		}
 	}
 
-	_clearDropIndicator(): void {
+	private _clearDropIndicator(): void {
 		if (this._dropIndicatorEl) {
 			this._dropIndicatorEl.remove();
 			this._dropIndicatorEl = undefined;
@@ -1068,7 +1096,7 @@ export default class BasicTablar extends Control {
 		const allowed = this.fireEvent(
 			"dragStart",
 			{
-				item: focused,
+				draggedItem: focused,
 				sourceColumn: focused.getColumn(),
 				sourceRow: focused.getRow(),
 				browserEvent: event,
@@ -1245,7 +1273,7 @@ export default class BasicTablar extends Control {
 		this._keyboardDragState = undefined;
 		this._clearDropIndicator();
 
-		this.fireEvent("dragEnd", { item: draggedItemRef, browserEvent: event });
+		this.fireEvent("dragEnd", { draggedItem: draggedItemRef, browserEvent: event });
 		this.fireEvent("drop", {
 			draggedItem: draggedItemRef,
 			sourceColumn,
@@ -1280,7 +1308,7 @@ export default class BasicTablar extends Control {
 		this._keyboardDragState = undefined;
 		this._clearDropIndicator();
 
-		this.fireEvent("dragEnd", { item: draggedItem, browserEvent });
+		this.fireEvent("dragEnd", { draggedItem, browserEvent });
 
 		// Restore focus to the source item
 		const idx = this.getItems().indexOf(draggedItem);
@@ -1305,15 +1333,16 @@ export default class BasicTablar extends Control {
 		);
 		this._clearDropIndicator();
 
-		// _dragInfo / _dropInfo are aggregation children destroyed by UI5 via
-		// the owner's destroy(); mirrors Tablar's exit pattern.
-		this._dragInfo = undefined;
-		this._dropInfo = undefined;
+		// _dndConfig holds aggregation children destroyed by UI5 via the
+		// owner's destroy(); mirrors Tablar's exit pattern.
+		this._dndConfig = undefined;
 
 		this._keyboardDragState = undefined;
 		this._dropIndicatorState = undefined;
 		this._invisibleMessage = undefined;
 		this._resourceBundle = undefined;
+
+		super.exit();
 	}
 
 	private _announce(key: string, ...args: (string | number)[]): void {

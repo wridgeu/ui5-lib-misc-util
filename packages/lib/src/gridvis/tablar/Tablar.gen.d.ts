@@ -781,7 +781,7 @@ declare module "./Tablar" {
         /**
          * The item being picked up
          */
-        item?: TablarItem;
+        draggedItem?: TablarItem;
 
         /**
          * Source 1-based column at the start of the drag
@@ -811,7 +811,7 @@ declare module "./Tablar" {
         /**
          * The item that was being dragged
          */
-        item?: TablarItem;
+        draggedItem?: TablarItem;
 
         /**
          * The native browser event (undefined for keyboard cancel/drop)

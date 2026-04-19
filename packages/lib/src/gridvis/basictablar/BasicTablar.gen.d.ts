@@ -313,7 +313,7 @@ declare module "./BasicTablar" {
     blocking.
      */
     export interface BasicTablar$DragStartEventParameters {
-        item?: BasicTablarItem;
+        draggedItem?: BasicTablarItem;
         sourceColumn?: number;
         sourceRow?: number;
         browserEvent?: object;
@@ -323,7 +323,7 @@ declare module "./BasicTablar" {
      * Interface describing the parameters of BasicTablar's 'dragEnd' event.
      */
     export interface BasicTablar$DragEndEventParameters {
-        item?: BasicTablarItem;
+        draggedItem?: BasicTablarItem;
         browserEvent?: object;
     }
 

@@ -41,10 +41,6 @@ function createItem(settings?: $TablarItemSettings) {
 // ============================================================
 QUnit.module("Tablar");
 
-QUnit.test("should be loadable", (assert: Assert) => {
-	assert.ok(Tablar, "Module loaded");
-});
-
 QUnit.test("default property values", (assert: Assert) => {
 	const tablar = createTablar();
 	assert.strictEqual(tablar.getColumns(), 1, "Default columns");
@@ -1521,7 +1517,7 @@ QUnit.test("dragStart fires on keyboard pickup with source coords", async (asser
 	dragLifecycleTablar.placeAt("qunit-fixture");
 	await nextUIUpdate();
 
-	let payload: { item: TablarItem; sourceColumn: number; sourceRow: number } | undefined;
+	let payload: { draggedItem: TablarItem; sourceColumn: number; sourceRow: number } | undefined;
 	dragLifecycleTablar.attachDragStart((e) => {
 		payload = e.getParameters() as typeof payload;
 	});
@@ -1530,7 +1526,7 @@ QUnit.test("dragStart fires on keyboard pickup with source coords", async (asser
 	await pressKey(item, " ");
 
 	assert.ok(payload, "dragStart fired");
-	assert.strictEqual(payload!.item, item, "Payload references the picked item");
+	assert.strictEqual(payload!.draggedItem, item, "Payload references the picked item");
 	assert.strictEqual(payload!.sourceColumn, 2, "Source column reported");
 	assert.strictEqual(payload!.sourceRow, 2, "Source row reported");
 	assert.ok(dragStateOf(dragLifecycleTablar), "Keyboard drag state established");
@@ -1564,7 +1560,7 @@ QUnit.test("dragEnd fires on Escape cancel", async (assert: Assert) => {
 	dragLifecycleTablar.placeAt("qunit-fixture");
 	await nextUIUpdate();
 
-	let endPayload: { item: TablarItem } | undefined;
+	let endPayload: { draggedItem: TablarItem } | undefined;
 	dragLifecycleTablar.attachDragEnd((e) => {
 		endPayload = e.getParameters() as typeof endPayload;
 	});
@@ -1575,7 +1571,7 @@ QUnit.test("dragEnd fires on Escape cancel", async (assert: Assert) => {
 	await pressKey(item, "Escape"); // cancel
 
 	assert.ok(endPayload, "dragEnd fired on cancel");
-	assert.strictEqual(endPayload!.item, item, "dragEnd carries the cancelled item");
+	assert.strictEqual(endPayload!.draggedItem, item, "dragEnd carries the cancelled item");
 	assert.notOk(dragStateOf(dragLifecycleTablar), "Drag state cleared");
 });
 

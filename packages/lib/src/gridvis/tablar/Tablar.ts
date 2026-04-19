@@ -25,6 +25,15 @@ import {
 import type Rotation from "./Rotation";
 import type { DisplacementPlacement, TablarDragResult } from "./types";
 
+/**
+ * Bridge type that lets the renderer call the control's private
+ * helpers without an unsafe cast. Structurally checked against
+ * `Tablar._getRendererApi()` at compile time.
+ */
+export type TablarRendererApi = {
+	_getFocusedItemIndex(): number;
+};
+
 export type { DisplacementPlacement } from "./types";
 
 /**
@@ -319,7 +328,7 @@ export default class Tablar extends Control {
 				allowPreventDefault: true,
 				parameters: {
 					/** The item being picked up */
-					item: { type: "ui5.misc.util.gridvis.tablar.TablarItem" },
+					draggedItem: { type: "ui5.misc.util.gridvis.tablar.TablarItem" },
 					/** Source 1-based column at the start of the drag */
 					sourceColumn: { type: "int" },
 					/** Source 1-based row at the start of the drag */
@@ -337,7 +346,7 @@ export default class Tablar extends Control {
 			dragEnd: {
 				parameters: {
 					/** The item that was being dragged */
-					item: { type: "ui5.misc.util.gridvis.tablar.TablarItem" },
+					draggedItem: { type: "ui5.misc.util.gridvis.tablar.TablarItem" },
 					/** The native browser event (undefined for keyboard cancel/drop) */
 					browserEvent: { type: "object" },
 				},
@@ -442,6 +451,7 @@ export default class Tablar extends Control {
 	private _resourceBundle!: ResourceBundle | undefined;
 	private _dndConfigured!: boolean;
 	private _focusedItemIndex!: number;
+	private _rendererApi: TablarRendererApi | null = null;
 	private _domListenerController!: AbortController | undefined;
 	private _itemNavigation!: TablarFocusDelegate | undefined;
 	private _keyboardDragState!:
@@ -463,6 +473,7 @@ export default class Tablar extends Control {
 	private _pendingFlip!: Map<TablarItem, DOMRect> | undefined;
 
 	init(): void {
+		super.init();
 		this._dropIndicator = undefined;
 		this._indicatorGrid = undefined;
 		this._swapDestinationIndicators = undefined;
@@ -484,12 +495,24 @@ export default class Tablar extends Control {
 		return this._itemNavigation;
 	}
 
-	getFocusedItemIndex(): number {
-		return this._focusedItemIndex;
+	/**
+	 * Bridge accessor used by the renderer only. Underscore-prefixed to
+	 * signal private-by-convention; the `TablarRendererApi` structural type
+	 * lets the renderer call it without an unsafe cast.
+	 *
+	 * @internal
+	 */
+	_getRendererApi(): TablarRendererApi {
+		if (!this._rendererApi) {
+			this._rendererApi = {
+				_getFocusedItemIndex: () => this._focusedItemIndex,
+			};
+		}
+		return this._rendererApi;
 	}
 
 	/** Moves focus to the item at `index`. Roving tabindex is handled by {@link TablarFocusDelegate}. */
-	_focusItem(index: number): void {
+	private _focusItem(index: number): void {
 		const items = this.getItems();
 		if (index < 0 || index >= items.length) return;
 
@@ -910,7 +933,7 @@ export default class Tablar extends Control {
 		}
 
 		const allowed = this.fireDragStart({
-			item: draggedControl,
+			draggedItem: draggedControl,
 			sourceColumn: draggedControl.getColumn(),
 			sourceRow: draggedControl.getRow(),
 			browserEvent,
@@ -942,7 +965,10 @@ export default class Tablar extends Control {
 		const dragSession = event.getParameter("dragSession");
 		const item = dragSession?.getComplexData("tablarDraggedControl") as TablarItem | undefined;
 		if (item) {
-			this.fireDragEnd({ item, browserEvent: event.getParameter("browserEvent") });
+			this.fireDragEnd({
+				draggedItem: item,
+				browserEvent: event.getParameter("browserEvent"),
+			});
 		}
 	}
 
@@ -1528,7 +1554,7 @@ export default class Tablar extends Control {
 		if (item.getLocked()) return;
 
 		const allowed = this.fireDragStart({
-			item,
+			draggedItem: item,
 			sourceColumn: item.getColumn(),
 			sourceRow: item.getRow(),
 			browserEvent: undefined,
@@ -2081,7 +2107,7 @@ export default class Tablar extends Control {
 		// Fire dragEnd after state is cleared so consumer-side cleanup runs
 		// against a clean drag state. Covers both Esc-cancel and the implicit
 		// teardown inside _executeKeyboardDrop.
-		this.fireDragEnd({ item, browserEvent: undefined });
+		this.fireDragEnd({ draggedItem: item, browserEvent: undefined });
 	}
 
 	/**
@@ -2320,5 +2346,6 @@ export default class Tablar extends Control {
 			this._itemNavigation.destroy();
 			this._itemNavigation = undefined;
 		}
+		super.exit();
 	}
 }

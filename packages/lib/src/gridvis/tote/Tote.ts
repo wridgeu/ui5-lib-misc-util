@@ -145,6 +145,7 @@ export default class Tote extends Control {
 	private _focusedItemIndex!: number;
 
 	init(): void {
+		super.init();
 		this._focusedItemIndex = 0;
 		// @ts-expect-error: DOM refs are set in onAfterRendering.
 		this._itemNavigation = new ToteFocusDelegate(null, []);
@@ -158,6 +159,7 @@ export default class Tote extends Control {
 			this._itemNavigation.destroy();
 			this._itemNavigation = undefined;
 		}
+		super.exit();
 	}
 
 	getItemNavigation(): ItemNavigation | undefined {

@@ -186,6 +186,7 @@ export default class DynamicGrid extends Control {
 			this._itemNavigation.destroy();
 			this._itemNavigation = undefined;
 		}
+		super.exit();
 	}
 
 	/** Returns the ItemNavigation delegate instance (exposed for testing). */

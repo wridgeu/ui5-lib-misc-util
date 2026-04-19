@@ -295,7 +295,7 @@ QUnit.test("dragStart fires with (item, sourceColumn, sourceRow)", async (assert
 	(t as unknown as { _onDragStart(e: unknown): void })._onDragStart(fakeEvent);
 
 	assert.ok(payload, "dragStart fired");
-	assert.strictEqual(payload!.item, item);
+	assert.strictEqual(payload!.draggedItem, item);
 	assert.strictEqual(payload!.sourceColumn, 2);
 	assert.strictEqual(payload!.sourceRow, 3);
 
