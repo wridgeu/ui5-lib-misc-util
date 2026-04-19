@@ -268,9 +268,6 @@ export default class Tablar extends Control {
 			 * the table. `displacedPlacements` mirrors the `dropRequested`
 			 * event payload: planned destinations for each displaced item
 			 * when the resolved action is a swap, empty otherwise.
-			 *
-			 * Older filters with the three-parameter signature
-			 * `(draggedItem, column, row)` keep working unchanged.
 			 */
 			dropFilter: { type: "function", group: "Behavior", defaultValue: null },
 		},
@@ -653,6 +650,7 @@ export default class Tablar extends Control {
 	 * driven position changes (`setColumn` / `setRow`) always store their
 	 * argument verbatim, and this helper only suggests, never commits.
 	 *
+	 * @example
 	 * ```ts
 	 * const spot = tablar.findNearestFreePosition(5, 4, item.getColumnSpan(), item.getRowSpan(), item.getId());
 	 * if (spot) {

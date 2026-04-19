@@ -95,9 +95,6 @@ export default class BasicTablar extends Control {
 			 * `occupyingItems` lists the items already inside the drop
 			 * footprint; empty for a plain move, populated when a swap is
 			 * on the table.
-			 *
-			 * Older filters with the three-parameter signature
-			 * `(draggedItem, column, row)` keep working unchanged.
 			 */
 			dropFilter: { type: "function", group: "Behavior", defaultValue: null },
 			dropSwapEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
@@ -1146,27 +1143,16 @@ export default class BasicTablar extends Control {
 
 		// Collect occupying items first so the dropFilter callback can
 		// inspect them and the indicator update can reuse the same list.
-		const { occupyingItems } = (() => {
-			const items = this.getItems();
-			const occ: BasicTablarItem[] = [];
-			for (const it of items) {
-				if (it.getId() === draggedItem.getId()) continue;
-				const itCol = it.getColumn();
-				const itRow = it.getRow();
-				const itColSpan = it.getColumnSpan();
-				const itRowSpan = it.getRowSpan();
-				// Check overlap
-				if (
-					newCol < itCol + itColSpan &&
-					newCol + colSpan > itCol &&
-					newRow < itRow + itRowSpan &&
-					newRow + rowSpan > itRow
-				) {
-					occ.push(it);
-				}
-			}
-			return { occupyingItems: occ };
-		})();
+		const { occupyingItems } = checkCollision(
+			newCol,
+			newRow,
+			colSpan,
+			rowSpan,
+			cols,
+			rows,
+			this.getItems(),
+			draggedItem.getId(),
+		);
 
 		const filter = this.getDropFilter();
 		const filteredAction: "move" | "swap" | "blocked" =
