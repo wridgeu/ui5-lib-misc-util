@@ -247,7 +247,11 @@ class ODataV2ModelPromisifier extends BaseObject {
 				error: (error: Error) => reject(error),
 			});
 
-			// Auto-submit if using the out-of-order batching group
+			// Auto-submit if using the out-of-order batching group. Both this
+			// `error` callback and the `callFunction.error` above can settle
+			// the Promise; native Promise idempotence guarantees first-wins,
+			// so a late submit error after `callFunction.success` is a silent
+			// no-op (no unhandled rejection, no resolved-then-rejected drift).
 			if (parameters?.groupId === ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING) {
 				this._model.submitChanges({
 					groupId: ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,

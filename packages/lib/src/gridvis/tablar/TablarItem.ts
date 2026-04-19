@@ -42,6 +42,18 @@ export default class TablarItem extends Element {
 				group: "Appearance",
 				defaultValue: 0,
 			},
+			/**
+			 * `locked: boolean` - when `true`, the item is exempt from drag-and-drop:
+			 * it cannot be picked up (mouse or keyboard), cannot be chosen as a
+			 * swap-mode drop target, and cannot be displaced by multi-item drop
+			 * cascades. The `press` event still fires. The rendered DOM carries
+			 * `ui5MiscUtilTablarCell--locked`; the library ships no default style for
+			 * this class, allowing consumers to theme it via their own stylesheet
+			 * (e.g. `cursor: not-allowed`, a padlock pseudo-element).
+			 *
+			 * Default `false`. Bindable.
+			 */
+			locked: { type: "boolean", group: "Behavior", defaultValue: false },
 		},
 		aggregations: {
 			content: { type: "sap.ui.core.Control", multiple: true },

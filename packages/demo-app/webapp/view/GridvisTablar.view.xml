@@ -38,6 +38,19 @@
 									</items>
 								</Select>
 							</VBox>
+							<HBox alignItems="End" class="sapUiTinyMarginEnd">
+								<VBox>
+									<Label text="No-drop" labelFor="noDropModeSelect" />
+									<Select id="noDropModeSelect" selectedKey="{playground>/noDropZoneMode}" change=".onNoDropZonesChange" width="14rem">
+										<items>
+											<core:Item key="" text="Off" />
+											<core:Item key="filter" text="dropFilter (non-visual)" />
+											<core:Item key="placeholder" text="Locked placeholder (visual)" />
+										</items>
+									</Select>
+								</VBox>
+								<Button id="noDropInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onNoDropInfoPress" class="sapUiNoMarginBegin" />
+							</HBox>
 							<VBox class="sapUiTinyMarginEnd" justifyContent="End">
 								<Button text="Reset" press=".onResetLayout" type="Emphasized" icon="sap-icon://reset" />
 							</VBox>
@@ -137,12 +150,9 @@
 								<CheckBox text="Auto" selected="{playground>/dragDropAutoUpdate}" />
 								<Button id="autoInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onAutoInfoPress" class="sapUiNoMarginBegin" />
 							</HBox>
-							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
-								<CheckBox text="Dest." selected="{playground>/showSwapDestination}" />
-							</VBox>
 							<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
-								<CheckBox text="No-drop" selected="{playground>/noDropZonesEnabled}" select=".onNoDropZonesChange" />
-								<Button id="noDropInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onNoDropInfoPress" class="sapUiNoMarginBegin" />
+								<CheckBox text="Swap indicator" selected="{playground>/showSwapDestination}" />
+								<Button id="destInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onDestInfoPress" class="sapUiNoMarginBegin" />
 							</HBox>
 							<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom"
 								visible="{= ${playground>/activePreset} === 'content'}">
@@ -165,7 +175,10 @@
 						text="{playground>/selectedItemKey}"
 						state="Information"
 						class="sapUiTinyMarginEnd" />
-					<Text text="at ({playground>/selectedItemColumn}, {playground>/selectedItemRow})" />
+					<HBox alignItems="Center" class="sapUiTinyMarginEnd">
+						<Text text="at ({playground>/selectedItemColumn}, {playground>/selectedItemRow})" class="sapUiTinyMarginEnd" />
+						<Button id="coordInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onCoordInfoPress" class="sapUiNoMarginBegin" />
+					</HBox>
 					<ToolbarSpacer />
 					<HBox alignItems="Center" class="sapUiTinyMarginEnd">
 						<Label text="Col span" labelFor="selectedColSpanInput" class="sapUiTinyMarginEnd" />
@@ -189,6 +202,13 @@
 							width="7rem"
 							change=".onSelectedItemSpanChange" />
 					</HBox>
+					<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+						<CheckBox
+							text="Locked"
+							selected="{playground>/selectedItemLocked}"
+							select=".onSelectedItemLockedChange"
+							tooltip="Toggle the locked flag on the selected item" />
+					</VBox>
 					<Button
 						icon="sap-icon://decline"
 						type="Transparent"
@@ -222,7 +242,8 @@
 							column="{tablar>column}" row="{tablar>row}"
 							columnSpan="{tablar>columnSpan}" rowSpan="{tablar>rowSpan}"
 							title="{tablar>title}" subtitle="{tablar>subtitle}"
-							state="{tablar>state}" />
+							state="{tablar>state}"
+							locked="{tablar>locked}" />
 					</tablar:Tablar>
 
 					<tablar:Tablar id="demoTablarCustom"
@@ -294,10 +315,24 @@
 			</VBox>
 		</content>
 		<dependents>
-			<Popover id="noDropInfoPopover" title="No-Drop Zones" placement="Bottom">
+			<Popover id="coordInfoPopover" title="Grid coordinates" placement="Bottom">
 				<VBox class="sapUiSmallMargin" width="22rem">
-					<Text text="Consumer-side feature implemented via the Tablar's dropFilter property. Set a predicate function that receives (column, row, draggedItem) and returns false for restricted positions. The library calls this function during indicator movement and before drops. Blocked positions show a red indicator. The dropRequested event still fires for additional handling." />
-					<Text class="sapUiTinyMarginTop" text="This demo's filter is the same for every item layout, hard-coded to cells (3,3) and (4,3). Different layouts just move items around those cells — you'll see no-drop feedback more prominently on layouts that cover the forbidden cells (Default, Full 3×3) and less so on Sparse / Content. Toggle the checkbox to compare on/off." />
+					<Text text="The (column, row) pair is the 1-based logical grid position of the selected item. Column 1 is the leftmost cell, row 1 is the topmost." />
+					<Text class="sapUiTinyMarginTop" text="The display updates on press and on successful drop. Rotation does not change logical coordinates; a rotated Tablar renders items in different physical positions but their logical column/row values stay the same." />
+				</VBox>
+			</Popover>
+			<Popover id="destInfoPopover" title="Swap indicator preview" placement="Bottom">
+				<VBox class="sapUiSmallMargin" width="24rem">
+					<Text text="Toggles the Tablar's showSwapDestination property. When enabled, swap-mode drops render a secondary, labeled indicator at each displaced item's projected landing cell so the user can see where items will end up before releasing." />
+					<Text class="sapUiTinyMarginTop" text="Most useful with swapMode=Multi, where several items may cascade to free the target. With swapMode=Single, only one displaced item lands in the source cell and the signal is usually obvious from the primary indicator alone." />
+				</VBox>
+			</Popover>
+			<Popover id="noDropInfoPopover" title="No-Drop Zones" placement="Bottom">
+				<VBox class="sapUiSmallMargin" width="24rem">
+					<Text text="Why a picker, not a checkbox? &quot;No-drop&quot; is not a single library feature; there is no noDrop property. It is a UX outcome that consumers achieve through two independent mechanisms with different trade-offs. This selector lets you compare them on the same cells (3,3) and (4,3)." />
+					<Text class="sapUiSmallMarginTop" text="dropFilter (non-visual): a predicate set on the Tablar via setDropFilter((column, row, draggedItem) => boolean). Returning false vetoes the drop; the indicator turns red and dropRequested still fires. The cell stays empty regardless of layout, so this works on every preset." />
+					<Text class="sapUiSmallMarginTop" text="Locked placeholder (visual): a regular TablarItem with locked=true and a custom state (here noDropZone) is inserted into the items model at each restricted cell. The library prevents drag, swap, and displacement; consumer CSS targeting .ui5MiscUtilTablarCell--noDropZone supplies the hatched red look. Placeholders are skipped where the layout already occupies the cell, so the States preset shows both, while presets that cover (3,3)/(4,3) show fewer or none." />
+					<Text class="sapUiSmallMarginTop" text="The two are not mutually exclusive in real apps; a consumer can combine them (filter for the strict guarantee, placeholder for the visible marker). The picker keeps them separate here only so the difference is visible." />
 				</VBox>
 			</Popover>
 			<Popover id="rotAwareInfoPopover" title="Rotation-Aware Content" placement="Bottom">

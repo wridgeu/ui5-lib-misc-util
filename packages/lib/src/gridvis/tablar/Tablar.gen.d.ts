@@ -150,7 +150,7 @@ declare module "./Tablar" {
         /**
          * Predicate that restricts which grid positions accept a drop.
         Called during drag indicator movement and before drop execution.
-        Receives (column, row, draggedItem) and returns true to allow
+        Receives (draggedItem, column, row) and returns true to allow
         or false to block. When blocked, the indicator shows "blocked".
         The dropRequested event still fires for event-based handling.
          */
@@ -169,6 +169,11 @@ declare module "./Tablar" {
         starting at all. Useful for per-item or per-condition gating
         (e.g. read-only items, locked model state) where letting the user
         begin a drag and then rejecting at drop time would feel late.
+        
+        Not fired for items whose `locked` property is `true`. Use the `locked`
+        property (bindable on `TablarItem`) for per-item lock semantics rather
+        than filtering in this handler; `locked` also covers swap-target and
+        multi-item displacement cases that event-level filtering cannot express.
          */
         dragStart?: (event: Tablar$DragStartEvent) => void;
 
@@ -716,7 +721,7 @@ declare module "./Tablar" {
          *
          * Predicate that restricts which grid positions accept a drop.
         Called during drag indicator movement and before drop execution.
-        Receives (column, row, draggedItem) and returns true to allow
+        Receives (draggedItem, column, row) and returns true to allow
         or false to block. When blocked, the indicator shows "blocked".
         The dropRequested event still fires for event-based handling.
          *
@@ -729,7 +734,7 @@ declare module "./Tablar" {
          *
          * Predicate that restricts which grid positions accept a drop.
         Called during drag indicator movement and before drop execution.
-        Receives (column, row, draggedItem) and returns true to allow
+        Receives (draggedItem, column, row) and returns true to allow
         or false to block. When blocked, the indicator shows "blocked".
         The dropRequested event still fires for event-based handling.
          *
@@ -900,6 +905,11 @@ declare module "./Tablar" {
         starting at all. Useful for per-item or per-condition gating
         (e.g. read-only items, locked model state) where letting the user
         begin a drag and then rejecting at drop time would feel late.
+        
+        Not fired for items whose `locked` property is `true`. Use the `locked`
+        property (bindable on `TablarItem`) for per-item lock semantics rather
+        than filtering in this handler; `locked` also covers swap-target and
+        multi-item displacement cases that event-level filtering cannot express.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "Tablar" itself.
@@ -919,6 +929,11 @@ declare module "./Tablar" {
         starting at all. Useful for per-item or per-condition gating
         (e.g. read-only items, locked model state) where letting the user
         begin a drag and then rejecting at drop time would feel late.
+        
+        Not fired for items whose `locked` property is `true`. Use the `locked`
+        property (bindable on `TablarItem`) for per-item lock semantics rather
+        than filtering in this handler; `locked` also covers swap-target and
+        multi-item displacement cases that event-level filtering cannot express.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "Tablar" itself.
@@ -939,6 +954,11 @@ declare module "./Tablar" {
         starting at all. Useful for per-item or per-condition gating
         (e.g. read-only items, locked model state) where letting the user
         begin a drag and then rejecting at drop time would feel late.
+        
+        Not fired for items whose `locked` property is `true`. Use the `locked`
+        property (bindable on `TablarItem`) for per-item lock semantics rather
+        than filtering in this handler; `locked` also covers swap-target and
+        multi-item displacement cases that event-level filtering cannot express.
          *
          * The passed function and listener object must match the ones used for event registration.
          *
@@ -956,6 +976,11 @@ declare module "./Tablar" {
         starting at all. Useful for per-item or per-condition gating
         (e.g. read-only items, locked model state) where letting the user
         begin a drag and then rejecting at drop time would feel late.
+        
+        Not fired for items whose `locked` property is `true`. Use the `locked`
+        property (bindable on `TablarItem`) for per-item lock semantics rather
+        than filtering in this handler; `locked` also covers swap-target and
+        multi-item displacement cases that event-level filtering cannot express.
          *
          * Listeners may prevent the default action of this event by calling the "preventDefault" method on the event object.
          * The return value of this method indicates whether the default action should be executed.
@@ -1096,7 +1121,7 @@ declare module "./Tablar" {
          * The return value of this method indicates whether the default action should be executed.
          *
          * @param parameters Parameters to pass along with the event
-         * @param [mParameters.dragged] The item being dragged
+         * @param [mParameters.draggedItem] The item being dragged
          * @param [mParameters.targetColumn] Target 1-based column
          * @param [mParameters.targetRow] Target 1-based row
          * @param [mParameters.occupyingItems] Items occupying the target area
@@ -1163,7 +1188,7 @@ declare module "./Tablar" {
          * Fired after a drop action has been processed (or denied).
          *
          * @param parameters Parameters to pass along with the event
-         * @param [mParameters.dragged] The item that was dragged
+         * @param [mParameters.draggedItem] The item that was dragged
          * @param [mParameters.sourceColumn] Original 1-based column before the drop
          * @param [mParameters.sourceRow] Original 1-based row before the drop
          * @param [mParameters.targetColumn] Target 1-based column
@@ -1285,6 +1310,11 @@ declare module "./Tablar" {
     starting at all. Useful for per-item or per-condition gating
     (e.g. read-only items, locked model state) where letting the user
     begin a drag and then rejecting at drop time would feel late.
+    
+    Not fired for items whose `locked` property is `true`. Use the `locked`
+    property (bindable on `TablarItem`) for per-item lock semantics rather
+    than filtering in this handler; `locked` also covers swap-target and
+    multi-item displacement cases that event-level filtering cannot express.
      */
     export interface Tablar$DragStartEventParameters {
 
@@ -1338,7 +1368,7 @@ declare module "./Tablar" {
         /**
          * The item being dragged
          */
-        dragged?: TablarItem;
+        draggedItem?: TablarItem;
 
         /**
          * Target 1-based column
@@ -1383,7 +1413,7 @@ declare module "./Tablar" {
         /**
          * The item that was dragged
          */
-        dragged?: TablarItem;
+        draggedItem?: TablarItem;
 
         /**
          * Original 1-based column before the drop
@@ -1483,6 +1513,11 @@ declare module "./Tablar" {
     starting at all. Useful for per-item or per-condition gating
     (e.g. read-only items, locked model state) where letting the user
     begin a drag and then rejecting at drop time would feel late.
+    
+    Not fired for items whose `locked` property is `true`. Use the `locked`
+    property (bindable on `TablarItem`) for per-item lock semantics rather
+    than filtering in this handler; `locked` also covers swap-target and
+    multi-item displacement cases that event-level filtering cannot express.
      */
     export type Tablar$DragStartEvent = Event<Tablar$DragStartEventParameters>;
 

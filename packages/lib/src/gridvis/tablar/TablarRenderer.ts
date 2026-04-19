@@ -144,6 +144,9 @@ const TablarRenderer = {
 				rm.class(`ui5MiscUtilTablarCell--${item.getState()}`);
 			}
 			if (isSharp) rm.class("ui5MiscUtilTablarCell--sharp");
+			if (item.getLocked()) {
+				rm.class("ui5MiscUtilTablarCell--locked");
+			}
 			rm.style("grid-column", `${rotated.column} / span ${rotated.columnSpan}`);
 			rm.style("grid-row", `${rotated.row} / span ${rotated.rowSpan}`);
 			rm.openEnd();

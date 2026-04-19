@@ -24,8 +24,12 @@
 		},
 		"resources": {
 			"css": [
-				{ "uri": "css/gridvis-states.css" },
-				{ "uri": "css/gridvis-dynamicgrid-states.css" }
+				{
+					"uri": "css/gridvis-states.css"
+				},
+				{
+					"uri": "css/gridvis-dynamicgrid-states.css"
+				}
 			]
 		},
 		"rootView": {
@@ -53,42 +57,89 @@
 				"controlAggregation": "pages"
 			},
 			"routes": [
-				{ "name": "overview", "pattern": "", "target": "overview" },
-				{ "name": "dialog", "pattern": "dialog", "target": "dialog" },
-				{ "name": "messaging", "pattern": "messaging", "target": "messaging" },
+				{
+					"name": "overview",
+					"pattern": "",
+					"target": "overview"
+				},
+				{
+					"name": "dialog",
+					"pattern": "dialog",
+					"target": "dialog"
+				},
+				{
+					"name": "messaging",
+					"pattern": "messaging",
+					"target": "messaging"
+				},
 				{
 					"name": "messageBoxSequencer",
 					"pattern": "message-box-sequencer",
 					"target": "messageBoxSequencer"
 				},
-				{ "name": "gridvisTablar", "pattern": "gridvis-tablar", "target": "gridvisTablar" },
+				{
+					"name": "gridvisTablar",
+					"pattern": "gridvis-tablar",
+					"target": "gridvisTablar"
+				},
 				{
 					"name": "gridvisBasicTablar",
 					"pattern": "gridvis-basictablar",
 					"target": "gridvisBasicTablar"
 				},
-				{ "name": "gridvisTote", "pattern": "gridvis-tote", "target": "gridvisTote" },
+				{
+					"name": "gridvisTote",
+					"pattern": "gridvis-tote",
+					"target": "gridvisTote"
+				},
 				{
 					"name": "gridvisDynamicGrid",
 					"pattern": "gridvis-dynamicgrid",
 					"target": "gridvisDynamicGrid"
 				},
-				{ "name": "focus", "pattern": "focus", "target": "focus" }
+				{
+					"name": "focus",
+					"pattern": "focus",
+					"target": "focus"
+				}
 			],
 			"targets": {
-				"overview": { "viewName": "Overview", "viewLevel": 1 },
-				"dialog": { "viewName": "Dialog", "viewLevel": 2 },
-				"messaging": { "viewName": "Messaging", "viewLevel": 2 },
-				"messageBoxSequencer": { "viewName": "MessageBoxSequencer", "viewLevel": 2 },
-				"gridvisTablar": { "viewName": "GridvisTablar", "viewLevel": 2 },
+				"overview": {
+					"viewName": "Overview",
+					"viewLevel": 1
+				},
+				"dialog": {
+					"viewName": "Dialog",
+					"viewLevel": 2
+				},
+				"messaging": {
+					"viewName": "Messaging",
+					"viewLevel": 2
+				},
+				"messageBoxSequencer": {
+					"viewName": "MessageBoxSequencer",
+					"viewLevel": 2
+				},
+				"gridvisTablar": {
+					"viewName": "GridvisTablar",
+					"viewLevel": 2
+				},
 				"gridvisBasicTablar": {
-					"viewId": "gridvisBasicTablar",
 					"viewName": "GridvisBasicTablar",
 					"viewLevel": 2
 				},
-				"gridvisTote": { "viewName": "GridvisTote", "viewLevel": 2 },
-				"gridvisDynamicGrid": { "viewName": "GridvisDynamicGrid", "viewLevel": 2 },
-				"focus": { "viewName": "Focus", "viewLevel": 2 }
+				"gridvisTote": {
+					"viewName": "GridvisTote",
+					"viewLevel": 2
+				},
+				"gridvisDynamicGrid": {
+					"viewName": "GridvisDynamicGrid",
+					"viewLevel": 2
+				},
+				"focus": {
+					"viewName": "Focus",
+					"viewLevel": 2
+				}
 			}
 		}
 	}

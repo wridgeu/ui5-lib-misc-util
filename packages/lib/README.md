@@ -921,21 +921,21 @@ Simplified sibling of `gridvis/tablar` for consumers who want CSS-Grid + drag-an
 
 #### Properties
 
-| Property          | Type                                 | Default     | Description                                                                                                           |
-| ----------------- | ------------------------------------ | ----------- | --------------------------------------------------------------------------------------------------------------------- |
-| `width`           | `sap.ui.core.CSSSize`                | `""`        | Container width. Empty = auto (see sizing contract below).                                                            |
-| `height`          | `sap.ui.core.CSSSize`                | `""`        | Container height.                                                                                                     |
-| `columns`         | `int`                                | `1`         | Number of grid columns.                                                                                               |
-| `cornerShape`     | [`CornerShape`](#cornershape)        | `"Rounded"` | Corner style. `Rounded` uses `var(--sapElement_BorderCornerRadius)`; `Sharp` zeros it. Cell corners follow the shell. |
-| `rows`            | `int`                                | `1`         | Number of grid rows.                                                                                                  |
-| `cellWidth`       | `sap.ui.layout.cssgrid.CSSGridTrack` | `"1fr"`     | Per-column track size. Wrapped in `minmax(0, …)` unless value already contains `minmax`.                              |
-| `cellHeight`      | `sap.ui.layout.cssgrid.CSSGridTrack` | `"5rem"`    | Per-row track size.                                                                                                   |
-| `gap`             | `sap.ui.core.CSSSize`                | `"0.25rem"` | Gap between cells.                                                                                                    |
-| `design`          | `Design`                             | `"Grey"`    | Container visual variant: `"Grey"`, `"Blue"`, `"Red"`, `"White"`, `"None"`. See below.                                |
-| `dragDropEnabled` | `boolean`                            | `false`     | Enables drag-and-drop.                                                                                                |
-| `dropSwapEnabled` | `boolean`                            | `false`     | Enables swap on drop (requires `dragDropEnabled`).                                                                    |
-| `dropFilter`      | `function \| null`                   | `null`      | `(item, column, row) => boolean`; return `false` to veto a drop target.                                               |
-| `showGrid`        | `boolean`                            | `false`     | Renders a debug-grid overlay that visualizes every cell position.                                                     |
+| Property          | Type                                 | Default     | Description                                                                                                                                                                                                                |
+| ----------------- | ------------------------------------ | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `width`           | `sap.ui.core.CSSSize`                | `""`        | Container width. Empty = auto (see sizing contract below).                                                                                                                                                                 |
+| `height`          | `sap.ui.core.CSSSize`                | `""`        | Container height.                                                                                                                                                                                                          |
+| `columns`         | `int`                                | `1`         | Number of grid columns.                                                                                                                                                                                                    |
+| `cornerShape`     | [`CornerShape`](#cornershape)        | `"Rounded"` | Corner style. `Rounded` uses `var(--sapElement_BorderCornerRadius)`; `Sharp` zeros it. Cell corners follow the shell.                                                                                                      |
+| `rows`            | `int`                                | `1`         | Number of grid rows.                                                                                                                                                                                                       |
+| `cellWidth`       | `sap.ui.layout.cssgrid.CSSGridTrack` | `"1fr"`     | Per-column track size. Wrapped in `minmax(0, …)` unless value already contains `minmax`.                                                                                                                                   |
+| `cellHeight`      | `sap.ui.layout.cssgrid.CSSGridTrack` | `"5rem"`    | Per-row track size.                                                                                                                                                                                                        |
+| `gap`             | `sap.ui.core.CSSSize`                | `"0.25rem"` | Gap between cells.                                                                                                                                                                                                         |
+| `design`          | `Design`                             | `"Grey"`    | Container visual variant: `"Grey"`, `"Blue"`, `"Red"`, `"White"`, `"None"`. See below.                                                                                                                                     |
+| `dragDropEnabled` | `boolean`                            | `false`     | Enables drag-and-drop.                                                                                                                                                                                                     |
+| `dropSwapEnabled` | `boolean`                            | `false`     | Enables swap on drop (requires `dragDropEnabled`).                                                                                                                                                                         |
+| `dropFilter`      | `function \| null`                   | `null`      | `(draggedItem, column, row) => boolean`; return `false` to veto a drop target. See [Restricting drops](#restricting-drops-dropfilter-vs-the-locked-placeholder-pattern) for when a `locked` placeholder is the better fit. |
+| `showGrid`        | `boolean`                            | `false`     | Renders a debug-grid overlay that visualizes every cell position.                                                                                                                                                          |
 
 #### Aggregations
 
@@ -947,13 +947,13 @@ Simplified sibling of `gridvis/tablar` for consumers who want CSS-Grid + drag-an
 
 #### Events
 
-| Event           | Cancelable | Payload                                                                                                         |
-| --------------- | ---------- | --------------------------------------------------------------------------------------------------------------- |
-| `press`         | no         | `column`, `row`, `item`, `browserEvent`                                                                         |
-| `dragStart`     | yes        | `item`, `sourceColumn`, `sourceRow`, `browserEvent`                                                             |
-| `dragEnd`       | no         | `item`, `browserEvent`                                                                                          |
-| `dropRequested` | yes        | `dragged`, `targetColumn`, `targetRow`, `occupyingItems`, `action`, `browserEvent`                              |
-| `drop`          | no         | `dragged`, `sourceColumn`, `sourceRow`, `targetColumn`, `targetRow`, `occupyingItems`, `result`, `browserEvent` |
+| Event           | Cancelable | Payload                                                                                                             |
+| --------------- | ---------- | ------------------------------------------------------------------------------------------------------------------- |
+| `press`         | no         | `column`, `row`, `item`, `browserEvent`                                                                             |
+| `dragStart`     | yes        | `item`, `sourceColumn`, `sourceRow`, `browserEvent`                                                                 |
+| `dragEnd`       | no         | `item`, `browserEvent`                                                                                              |
+| `dropRequested` | yes        | `draggedItem`, `targetColumn`, `targetRow`, `occupyingItems`, `action`, `browserEvent`                              |
+| `drop`          | no         | `draggedItem`, `sourceColumn`, `sourceRow`, `targetColumn`, `targetRow`, `occupyingItems`, `result`, `browserEvent` |
 
 `dragStart` and `dropRequested` are cancelable: call `preventDefault()` to block the drag from starting or to veto a specific drop target, respectively. `action` on `dropRequested` is `"move"`, `"swap"`, or `"blocked"`. `result` on `drop` is a `{ success: boolean; reason: string }` object (`BasicTablarDragResult`).
 
@@ -1450,6 +1450,122 @@ described in the [Tablar theming overrides](#theming-overrides) section.
 | `--ui5MiscUtilToteSegment-padding`      | `0.25rem`                              |                                                                                                        |
 | `--ui5MiscUtilToteSegment-borderRadius` | `var(--sapElement_BorderCornerRadius)` |                                                                                                        |
 | `--ui5MiscUtilToteSegment-minHeight`    | `3rem`                                 |                                                                                                        |
+
+## Placement contract (Tablar and BasicTablar)
+
+Item positions in `Tablar` and `BasicTablar` are set explicitly by the
+consumer through `column`, `row`, `columnSpan`, and `rowSpan`. When two
+items end up covering the same grid cells (for example because an initial
+binding delivers overlapping positions, or a programmatic `setColumn`
+creates overlap at runtime), the rendered result is a silent stack in
+paint order. This matches CSS Grid itself and every major JavaScript
+grid library surveyed (`react-grid-layout`, `gridstack.js`,
+`vue-grid-layout`, `angular-gridster2`). Overlap is treated as valid
+runtime state, not an error; no warning is emitted.
+
+Consumer applications that want to enforce non-overlap can ask the
+control before committing a change. Both controls expose:
+
+```
+checkPlacement(column, row, columnSpan, rowSpan, excludeId?) ->
+  { fits: boolean; collidingItems: Item[] }
+```
+
+Call this during a user-driven resize or reposition flow to validate
+before calling the setter. Pass the item's own id as `excludeId` so the
+item does not appear to collide with itself.
+
+Example: a resize handle that asks "can I grow this item by one column?"
+before committing:
+
+```typescript
+const item = /* ... */;
+const wanted = item.getColumnSpan() + 1;
+const { fits, collidingItems } = tablar.checkPlacement(
+    item.getColumn(),
+    item.getRow(),
+    wanted,
+    item.getRowSpan(),
+    item.getId(),
+);
+if (fits) {
+    item.setColumnSpan(wanted);
+} else {
+    // Inform the user or call the backend to resolve the conflict
+    showCannotGrowDialog(collidingItems);
+}
+```
+
+### The `locked` property
+
+`TablarItem.locked` and `BasicTablarItem.locked` mark an item as exempt
+from drag-and-drop:
+
+- The item cannot be picked up (neither mouse nor keyboard). The
+  `dragStart` event does not fire for locked items.
+- The item cannot be chosen as a swap-mode drop target; attempts resolve
+  to the "blocked" action.
+- (Tablar only) The item cannot be displaced by a multi-item drop
+  cascade. If the only viable relay path would move a locked item, the
+  drop resolves to "blocked".
+- The `press` event still fires. Locked means locked from DnD, not
+  "disabled".
+
+The property is bindable, defaults to `false`, and is fully reversible
+at runtime. Setting `locked = true` on an item with an active keyboard
+drag cancels that drag; `dragEnd` fires during the next rendering cycle.
+
+The rendered item DOM carries `ui5MiscUtilTablarCell--locked` or
+`ui5MiscUtilBasicTablarCell--locked` when the property is true. The
+library ships no default styles for these classes; consumers theme the
+lock as fits their UX. A typical minimal stylesheet:
+
+```css
+.ui5MiscUtilTablarCell--locked,
+.ui5MiscUtilBasicTablarCell--locked {
+	cursor: not-allowed;
+	opacity: 0.6;
+	position: relative;
+}
+.ui5MiscUtilTablarCell--locked::after,
+.ui5MiscUtilBasicTablarCell--locked::after {
+	content: "🔒";
+	position: absolute;
+	top: 0.25rem;
+	right: 0.25rem;
+	font-size: 0.75rem;
+	pointer-events: none;
+}
+```
+
+For theme-aware styling, reference the `--sap*` CSS tokens (e.g.
+`border-color: var(--sapCriticalBorderColor)`) to stay consistent with
+the OpenUI5 design system.
+
+### Restricting drops: `dropFilter` vs the `locked` placeholder pattern
+
+Two complementary mechanisms keep cells from accepting drops. They are
+not mutually exclusive; pick the one whose semantics match the rule.
+
+| Aspect                        | `dropFilter` (container property)                                                                      | `locked` placeholder item (composition pattern)                                                             |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| What it is                    | Predicate set on the (Basic)Tablar via `setDropFilter`. Returns `false` to veto a drop target.         | A regular `TablarItem` / `BasicTablarItem` placed at the restricted cell with `locked = true`.              |
+| Cell appearance               | Empty. Only the red drop indicator signals the rule, and only while a drag is in progress.             | The placeholder is a visible item. Consumers theme it via a custom `state` (e.g. `"noDropZone"`) and CSS.   |
+| Works on occupied cells       | Yes. The cell stays hidden behind whatever item already lives there; the filter just blocks new drops. | No. The placeholder needs the cell free at construction time; otherwise it overlaps with the existing item. |
+| Protects against displacement | The filter only checks targets, so a multi-item swap cascade can still pass through the cell.          | Yes. Locked items are also exempt from cascade displacement (`Tablar` only).                                |
+| Removable                     | Pass `null` to `setDropFilter`.                                                                        | Remove the item from the aggregation.                                                                       |
+| Best for                      | Position rules (e.g. "rows 5 and 6 are reserved batch slots"); keeping cells truly empty.              | Visible reserved zones, labelled placeholders, "out of service" cells the user should see and understand.   |
+
+Both can also be combined: set a `dropFilter` for the strict guarantee
+and place locked placeholders at the same coordinates for the visual
+marker. The library's drag/drop pipeline calls the filter independently
+of item presence, so the placeholder cannot accidentally become a
+target.
+
+The Tablar and BasicTablar pages in the demo app expose a "No-drop"
+selector with three modes (`Off`, `dropFilter (non-visual)`,
+`Locked placeholder (visual)`) so both approaches can be compared
+side-by-side at cells `(3,3)` and `(4,3)`.
 
 ## Extraction and compatibility
 

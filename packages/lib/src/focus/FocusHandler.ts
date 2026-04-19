@@ -90,6 +90,12 @@ export default class FocusHandler extends BaseObject {
 			logger.warning(`FocusHandler.force: could not resolve element "${element}"`);
 			return;
 		}
+		if (this._timeoutId !== null) {
+			clearTimeout(this._timeoutId);
+			this._timeoutId = null;
+		}
+		this._stack = [];
+		this._called = false;
 		this._applyFocus(control);
 	}
 

@@ -589,6 +589,75 @@ QUnit.test(
 	},
 );
 
+QUnit.test("whenReady() resolves immediately for sync ResourceBundle", async (assert: Assert) => {
+	const handler = new MessageHandler(makeComponent({ "msg.x": "X" }));
+	await handler.whenReady();
+	assert.ok(internals(handler)._resourceBundle, "Bundle is loaded");
+	handler.destroy();
+});
+
+QUnit.test("whenReady() resolves once async bundle has loaded", async (assert: Assert) => {
+	const bundle: MockResourceBundle = { getText: (k: string) => `P:${k}` };
+	const mockComponent = asComponent({
+		getModel: (name: string) =>
+			name === "i18n" ? { getResourceBundle: () => Promise.resolve(bundle) } : undefined,
+	});
+	const handler = new MessageHandler(mockComponent);
+
+	assert.strictEqual(
+		internals(handler)._resourceBundle,
+		undefined,
+		"Bundle not loaded yet immediately after construction",
+	);
+
+	await handler.whenReady();
+	assert.strictEqual(
+		internals(handler)._resourceBundle,
+		bundle as unknown as ResourceBundle,
+		"Bundle is loaded once whenReady() resolves",
+	);
+
+	handler.destroy();
+});
+
+QUnit.test(
+	"show() called before async bundle resolves still uses resolved text",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const toastStub = this.stub(MessageToast, "show");
+		const bundle: MockResourceBundle = {
+			getText: (k: string) => (k === "msg.late" ? "Resolved Text" : k),
+		};
+		const { promise: bundleLoaded, resolve: deliverBundle } =
+			Promise.withResolvers<MockResourceBundle>();
+		const mockComponent = asComponent({
+			getModel: (name: string) =>
+				name === "i18n" ? { getResourceBundle: () => bundleLoaded } : undefined,
+		});
+		const handler = new MessageHandler(mockComponent);
+
+		// Call show() while the bundle is still loading.
+		handler.show({
+			type: MessageType.Information,
+			messageKey: "msg.late",
+			displayMode: Types.MessageDisplayMode.TOAST,
+		});
+
+		assert.ok(toastStub.notCalled, "MessageToast.show is deferred until the bundle resolves");
+
+		deliverBundle(bundle);
+		await handler.whenReady();
+		await Promise.resolve();
+
+		assert.ok(toastStub.calledOnce, "MessageToast.show called after bundle loads");
+		assert.strictEqual(
+			toastStub.firstCall.args[0],
+			"Resolved Text",
+			"Text resolved against the loaded bundle, not the raw key",
+		);
+		handler.destroy();
+	},
+);
+
 // ============================================================
 // Module: MessageHandler - messaging service interactions
 // ============================================================

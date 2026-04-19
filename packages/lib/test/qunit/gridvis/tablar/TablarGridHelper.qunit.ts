@@ -12,6 +12,7 @@ interface MockTablarItemSettings {
 	row?: number;
 	columnSpan?: number;
 	rowSpan?: number;
+	locked?: boolean;
 }
 
 type TablarItemCtorArg = ConstructorParameters<typeof TablarItem>[0];
@@ -721,7 +722,13 @@ QUnit.test("multiple collisions returned in occupyingItems", (assert: Assert) =>
 	});
 
 	function isSwapFeasible(
-		dragged: { key: string; column: number; row: number; columnSpan: number; rowSpan: number },
+		draggedItem: {
+			key: string;
+			column: number;
+			row: number;
+			columnSpan: number;
+			rowSpan: number;
+		},
 		target: { column: number; row: number },
 		occupied: { key: string; column: number; row: number; columnSpan: number; rowSpan: number },
 		allItems: Array<{
@@ -738,8 +745,8 @@ QUnit.test("multiple collisions returned in occupyingItems", (assert: Assert) =>
 		if (
 			target.column < 1 ||
 			target.row < 1 ||
-			target.column + dragged.columnSpan - 1 > gridCols ||
-			target.row + dragged.rowSpan - 1 > gridRows
+			target.column + draggedItem.columnSpan - 1 > gridCols ||
+			target.row + draggedItem.rowSpan - 1 > gridRows
 		) {
 			return false;
 		}
@@ -747,7 +754,7 @@ QUnit.test("multiple collisions returned in occupyingItems", (assert: Assert) =>
 		// then add a copy of dragged placed at the target.
 		const filtered: TablarItem[] = [];
 		for (const gi of allItems) {
-			if (gi.key === dragged.key || gi.key === occupied.key) continue;
+			if (gi.key === draggedItem.key || gi.key === occupied.key) continue;
 			const item = createItem({
 				key: gi.key,
 				column: gi.column,
@@ -759,18 +766,18 @@ QUnit.test("multiple collisions returned in occupyingItems", (assert: Assert) =>
 			swapCleanup.push(item);
 		}
 		const draggedAtTarget = createItem({
-			key: dragged.key,
+			key: draggedItem.key,
 			column: target.column,
 			row: target.row,
-			columnSpan: dragged.columnSpan,
-			rowSpan: dragged.rowSpan,
+			columnSpan: draggedItem.columnSpan,
+			rowSpan: draggedItem.rowSpan,
 		});
 		filtered.push(draggedAtTarget);
 		swapCleanup.push(draggedAtTarget);
 
 		// Mirrors _findSwapPosition: try all positions sorted by distance from source
-		const sourceCol = dragged.column;
-		const sourceRow = dragged.row;
+		const sourceCol = draggedItem.column;
+		const sourceRow = draggedItem.row;
 		const maxCol = gridCols - occupied.columnSpan + 1;
 		const maxRow = gridRows - occupied.rowSpan + 1;
 		const candidates: Array<{ c: number; r: number; d: number }> = [];
@@ -2527,5 +2534,110 @@ QUnit.test(
 			insideDraggedRect,
 			`item3 must not land inside dragged new rect (got col=${p.column}, row=${p.row})`,
 		);
+	},
+);
+
+// ============================================================
+// Module: TablarGridHelper.findMultiItemDisplacement - locked
+// ============================================================
+
+QUnit.module("TablarGridHelper.findMultiItemDisplacement - locked");
+
+QUnit.test("returns null when any occupying item is locked", (assert: Assert) => {
+	const locked = createItem({ key: "L", column: 2, row: 1, locked: true });
+	const draggedItem = createItem({ key: "D", column: 1, row: 1 });
+
+	const result = TablarGridHelper.findMultiItemDisplacement({
+		draggedNewRect: { column: 2, row: 1, columnSpan: 1, rowSpan: 1 },
+		draggedSourceRect: { column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
+		occupyingItems: [locked],
+		maxColumns: 4,
+		maxRows: 3,
+		allItems: [draggedItem, locked],
+		draggedItemId: draggedItem.getId(),
+		placementMode: "NearestFit",
+	});
+
+	assert.strictEqual(result, null, "locked occupying item blocks the displacement");
+
+	locked.destroy();
+	draggedItem.destroy();
+});
+
+QUnit.test("locked item outside occupying set is still a blocker", (assert: Assert) => {
+	// Dragged targets (2, 1). The occupant is a regular 1x1 at (2, 1); it needs
+	// to relocate. A locked item sits at (3, 1) and must NOT become a landing
+	// spot for the occupant. The source cell (1, 1) is free after the dragged
+	// leaves, and that's the only viable destination for the occupant on this
+	// 3-col x 1-row grid.
+	const occupant = createItem({ key: "O", column: 2, row: 1 });
+	const locked = createItem({ key: "L", column: 3, row: 1, locked: true });
+	const draggedItem = createItem({ key: "D", column: 1, row: 1 });
+
+	const result = TablarGridHelper.findMultiItemDisplacement({
+		draggedNewRect: { column: 2, row: 1, columnSpan: 1, rowSpan: 1 },
+		draggedSourceRect: { column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
+		occupyingItems: [occupant],
+		maxColumns: 3,
+		maxRows: 1,
+		allItems: [draggedItem, occupant, locked],
+		draggedItemId: draggedItem.getId(),
+		placementMode: "NearestFit",
+	});
+
+	assert.ok(result, "displacement resolves because the source cell is free");
+	assert.strictEqual(result![0].item.getId(), occupant.getId(), "occupant is the relocated item");
+	assert.strictEqual(
+		result![0].column,
+		1,
+		"occupant lands at source col (not on the locked item)",
+	);
+	assert.strictEqual(result![0].row, 1, "occupant lands at source row");
+
+	occupant.destroy();
+	locked.destroy();
+	draggedItem.destroy();
+});
+
+QUnit.test(
+	"returns null when the only viable relay cell is blocked by a locked item",
+	(assert: Assert) => {
+		// 2-col x 1-row grid.
+		//   locked  at (1, 1) - blocks the only alternative landing cell.
+		//   occupant at (2, 1) - must vacate because the dragged targets (2, 1).
+		//   dragged  (source outside grid bounds: col 3) targets (2, 1).
+		//
+		// otherItems = [locked]. The occupant needs a cell:
+		//   (1, 1): blocked by locked in otherItems.
+		//   (2, 1): blocked by draggedNewRect.
+		// No cell is available -> result must be null.
+		//
+		// Verifies that the locked item in allItems acts as a natural blocker.
+		// If the locked item were NOT in allItems / otherItems, (1,1) would be
+		// available and the occupant could land there - result would be non-null.
+		const draggedItem = createItem({ key: "D", column: 3, row: 1 });
+		const locked = createItem({ key: "L", column: 1, row: 1, locked: true });
+		const occupant = createItem({ key: "O", column: 2, row: 1 });
+
+		const result = TablarGridHelper.findMultiItemDisplacement({
+			draggedNewRect: { column: 2, row: 1, columnSpan: 1, rowSpan: 1 },
+			draggedSourceRect: { column: 3, row: 1, columnSpan: 1, rowSpan: 1 },
+			occupyingItems: [occupant],
+			maxColumns: 2,
+			maxRows: 1,
+			allItems: [draggedItem, locked, occupant],
+			draggedItemId: draggedItem.getId(),
+			placementMode: "NearestFit",
+		});
+
+		assert.strictEqual(
+			result,
+			null,
+			"no landing cell for occupant because locked blocks the only free alternative",
+		);
+
+		draggedItem.destroy();
+		locked.destroy();
+		occupant.destroy();
 	},
 );

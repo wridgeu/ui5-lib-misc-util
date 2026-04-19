@@ -21,19 +21,23 @@
 	background: var(--sapErrorBackground);
 }
 
-/* Tablar sharp-corners override used by the "Corners" demo dropdown. */
+/* Tablar/BasicTablar sharp-corners override used by the "Corners" demo dropdown. */
 .demoTablarSharpCorners {
 	--ui5MiscUtilTablar-borderRadius: 0;
 	--ui5MiscUtilTablarCell-borderRadius: 0;
+	--ui5MiscUtilBasicTablar-borderRadius: 0;
+	--ui5MiscUtilBasicTablarCell-borderRadius: 0;
 }
 
 /*
  * No-drop zone styling -consumer-side visual marker for restricted cells.
- * Currently unused in the demo (drops are blocked via preventDefault only).
- * Kept as a reference for consumers who want to visually mark restricted areas
- * by assigning items at no-drop positions with state="noDropZone".
+ * Used by the "Locked placeholder (visual)" no-drop scenario in both demos:
+ * a TablarItem / BasicTablarItem with locked=true and state="noDropZone" is
+ * placed at the restricted cell. The hatched background and red border
+ * communicate the restriction; the locked flag prevents drag/swap/displace.
  */
-.ui5MiscUtilTablarCell--noDropZone {
+.ui5MiscUtilTablarCell--noDropZone,
+.ui5MiscUtilBasicTablarCell--noDropZone {
 	background: repeating-linear-gradient(
 		45deg,
 		transparent,
@@ -42,7 +46,13 @@
 		var(--sapErrorBackground) 8px
 	);
 	border-color: var(--sapErrorBorderColor);
-	opacity: 0.7;
+}
+
+/* When a cell is both locked AND noDropZone (the placeholder pattern), swap
+ * the lock icon for a no-drop icon so the visual signal matches the intent. */
+.ui5MiscUtilTablarCell--locked.ui5MiscUtilTablarCell--noDropZone::after,
+.ui5MiscUtilBasicTablarCell--locked.ui5MiscUtilBasicTablarCell--noDropZone::after {
+	content: "🚫";
 }
 
 /*
@@ -70,6 +80,42 @@
 	box-shadow: 0 1px 0 var(--sapField_BorderColor);
 	min-width: 1.25rem;
 	text-align: center;
+}
+
+/*
+ * Demo-only styling for the locked item class. The library itself ships
+ * no default styles for --locked; consumers are free to theme it.
+ */
+.ui5MiscUtilTablarCell--locked {
+	cursor: not-allowed;
+	opacity: 0.6;
+	position: relative;
+}
+.ui5MiscUtilTablarCell--locked::after {
+	content: "🔒";
+	position: absolute;
+	top: 0.25rem;
+	right: 0.25rem;
+	font-size: 0.75rem;
+	pointer-events: none;
+}
+
+/*
+ * Demo-only styling for the locked BasicTablarItem class. The library itself
+ * ships no default styles for --locked.
+ */
+.ui5MiscUtilBasicTablarCell--locked {
+	cursor: not-allowed;
+	opacity: 0.6;
+	position: relative;
+}
+.ui5MiscUtilBasicTablarCell--locked::after {
+	content: "🔒";
+	position: absolute;
+	top: 0.25rem;
+	right: 0.25rem;
+	font-size: 0.75rem;
+	pointer-events: none;
 }
 
 /*

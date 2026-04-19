@@ -347,6 +347,25 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"_onMessage drops frames that arrive after the user closed the service",
+	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
+		const handler = this.spy();
+		const msgSpy = this.spy();
+		handlersService.registerAction("LATE", handler);
+		handlersService.attachEvent("message", msgSpy);
+
+		// User-intent signal: explicit close().
+		handlersService.close();
+
+		const payload = JSON.stringify({ action: "LATE", data: { x: 1 } });
+		internals(handlersService)._onMessage(makeMessageEvent(handlersService, { data: payload }));
+
+		assert.ok(handler.notCalled, "registered action handler is not invoked for late frame");
+		assert.ok(msgSpy.notCalled, "no 'message' event fired for late frame");
+	},
+);
+
 // ============================================================
 // Module: WebSocketService - defaultMessageParser
 // ============================================================

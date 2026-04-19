@@ -117,6 +117,9 @@ const BasicTablarRenderer = {
 				rm.class(`ui5MiscUtilBasicTablarCell--${item.getState()}`);
 			}
 			if (isSharp) rm.class("ui5MiscUtilBasicTablarCell--sharp");
+			if (item.getLocked()) {
+				rm.class("ui5MiscUtilBasicTablarCell--locked");
+			}
 			rm.style("grid-column", `${item.getColumn()} / span ${item.getColumnSpan()}`);
 			rm.style("grid-row", `${item.getRow()} / span ${item.getRowSpan()}`);
 			rm.openEnd();

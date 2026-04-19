@@ -435,6 +435,43 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"auto-submit stays resolved when submitChanges error fires AFTER callFunction success",
+	async (assert: Assert) => {
+		// Both callFunction.error and submitChanges.error reach the same
+		// reject capability; native Promise idempotence guarantees the first
+		// settle wins, so a late submit error after a successful callFunction
+		// is a silent no-op. This test pins down the structural shape of
+		// callFunction (don't accidentally drop the success handler, don't
+		// reorder the callbacks): if the late submit error ever started
+		// overriding a prior success, this would catch it.
+		let capturedSubmitError: ((error: Error) => void) | undefined;
+		const mockModel = makeMockModel({
+			callFunction: (_name, options) => {
+				options.success?.({ ok: true });
+			},
+			submitChanges: (options) => {
+				capturedSubmitError = options.error;
+			},
+		});
+
+		const promisifier = new ODataV2ModelPromisifier(mockModel);
+		const promise = promisifier.callFunction("/GetPrice", {
+			groupId: ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
+		});
+
+		// Fire the late submit error after the promise is already resolved.
+		assert.ok(
+			typeof capturedSubmitError === "function",
+			"submitChanges error callback was registered",
+		);
+		capturedSubmitError?.(new Error("late batch failure"));
+
+		const result = await promise;
+		assert.deepEqual(result, { ok: true }, "Promise stays resolved with callFunction data");
+	},
+);
+
 // ============================================================
 // Module: ODataV2ModelPromisifier - forwarded ODataModel methods
 // ============================================================
