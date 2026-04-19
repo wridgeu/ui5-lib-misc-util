@@ -1366,7 +1366,7 @@ Fully qualified name: `ui5.misc.util.gridvis.tote.StartCorner`.
 - Two-way bindable. Setting it programmatically (for example when EWM publishes a pick-target HU identifier) rerenders the matching segment with the `ui5MiscUtilToteSegment--selected` class and `aria-selected="true"`.
 - Clicking, tapping, or activating a segment via keyboard fires `segmentPress` with payload `{ segment: ToteSegment, key: string, previousSelectedKey: string, selectionChanged: boolean }`.
 - The default action of `segmentPress` assigns the pressed segment's `key` to `selectedKey`. Consumers can call `event.preventDefault()` inside the handler to veto the assignment, which keeps `selectedKey` at its previous value.
-- Pressing the already-selected segment is a no-op on `selectedKey`. The event still fires with `selectionChanged: false` and `previousSelectedKey === key`.
+- Pressing the already-selected segment toggles the selection off: `selectedKey` returns to the empty string. The event fires with `selectionChanged: true` and `key === previousSelectedKey`; the cleared state is what `selectedKey` holds after the default action runs.
 - Setting `selectedKey` to a value that no current segment matches is silent: the stored value is kept and no segment receives the selected class or `aria-selected`. This supports late-binding scenarios where the target key is known before the segment data arrives.
 - Empty placeholder cells are not focusable and do not fire `segmentPress`.
 

@@ -20,15 +20,15 @@
 		desired, widen the individual segment (columnSpan), reduce the
 		column count, or grow the Tote's outer width.
 	-->
-	<FlexBox direction="Column" justifyContent="SpaceBetween" height="100%" class="sapUiTinyMargin">
-		<VBox>
-			<Title text="{ewm>matnr}" level="H6" />
-			<Text text="{ewm>description}" />
+	<FlexBox direction="Column" justifyContent="SpaceBetween" height="100%" renderType="Bare" class="sapUiTinyMargin">
+		<VBox renderType="Bare">
+			<Label text="{ewm>matnr}" design="Bold" />
+			<Text text="{ewm>description}" maxLines="1" />
 		</VBox>
-		<HBox justifyContent="SpaceBetween" alignItems="End" class="sapUiTinyMarginTop">
-			<VBox>
-				<Text text="{ewm>batch}" />
-				<Text text="SLED {ewm>sled}" />
+		<HBox justifyContent="SpaceBetween" alignItems="End" renderType="Bare">
+			<VBox renderType="Bare">
+				<Text text="{ewm>batch}" maxLines="1" />
+				<Text text="SLED {ewm>sled}" maxLines="1" />
 			</VBox>
 			<ObjectNumber number="{ewm>quantity}" unit="{ewm>uom}" />
 		</HBox>

@@ -53,11 +53,11 @@
 							</VBox>
 							<VBox class="sapUiTinyMarginEnd">
 								<Label text="{i18n>tote.widthLabel}" labelFor="toteWidthInput" />
-								<Input id="toteWidthInput" value="{playground>/width}" placeholder="22rem" width="7rem" />
+								<Input id="toteWidthInput" value="{playground>/width}" placeholder="30rem" width="7rem" />
 							</VBox>
 							<VBox class="sapUiTinyMarginEnd">
 								<Label text="{i18n>tote.heightLabel}" labelFor="toteHeightInput" />
-								<Input id="toteHeightInput" value="{playground>/height}" placeholder="18rem" width="7rem" />
+								<Input id="toteHeightInput" value="{playground>/height}" placeholder="20rem" width="7rem" />
 							</VBox>
 							<VBox justifyContent="End">
 								<Button text="{i18n>tote.resetButton}" press=".onResetToDefaults" type="Emphasized" icon="sap-icon://reset" />

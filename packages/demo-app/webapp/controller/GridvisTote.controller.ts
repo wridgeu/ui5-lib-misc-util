@@ -213,8 +213,8 @@ export default class GridvisTote extends BaseController {
 			// Shared Tote dimensions applied to both the generic and the EWM
 			// variant, so visitors can see how sizing affects content wrapping
 			// and the concentric-corner effect across both demos.
-			width: "22rem",
-			height: "18rem",
+			width: "30rem",
+			height: "20rem",
 			selectedKey: "",
 			eventLog: "",
 		});
@@ -269,8 +269,8 @@ export default class GridvisTote extends BaseController {
 		playgroundModel.setProperty("/rows", 2);
 		playgroundModel.setProperty("/startCorner", "TopLeft");
 		playgroundModel.setProperty("/cornerShape", "Rounded");
-		playgroundModel.setProperty("/width", "22rem");
-		playgroundModel.setProperty("/height", "18rem");
+		playgroundModel.setProperty("/width", "30rem");
+		playgroundModel.setProperty("/height", "20rem");
 		playgroundModel.setProperty("/selectedKey", "");
 
 		const toteModel = this.getView()!.getModel("tote") as JSONModel;
@@ -291,9 +291,8 @@ export default class GridvisTote extends BaseController {
 		const selectionChanged = event.getParameter("selectionChanged");
 		const previousSelectedKey = event.getParameter("previousSelectedKey");
 		const label = segment?.getTitle() || key;
-		MessageToast.show(
-			selectionChanged ? `Selected ${label}` : `${label} pressed (already selected)`,
-		);
+		const isToggleOff = key === previousSelectedKey;
+		MessageToast.show(isToggleOff ? `Deselected ${label}` : `Selected ${label}`);
 		this.logEvent(
 			`Segment pressed: ${key} (${segment?.getTitle()}) selectionChanged=${selectionChanged} previousSelectedKey=${previousSelectedKey ?? ""}`,
 		);

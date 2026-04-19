@@ -450,21 +450,27 @@ QUnit.test("preventDefault on segmentPress keeps selectedKey unchanged", async (
 });
 
 QUnit.test(
-	"clicking already-selected segment is a no-op on selectedKey and fires selectionChanged=false",
+	"clicking the already-selected segment toggles the selection off",
 	async (assert: Assert) => {
-		const done = assert.async();
 		const t = createTote({
 			selectedKey: "A",
 			segments: [createSegment({ key: "A", logPos: 11 })],
 		});
+		let captured: { selectionChanged?: boolean; previousSelectedKey?: string; key?: string } =
+			{};
 		t.attachSegmentPress((event) => {
-			assert.strictEqual(event.getParameter("selectionChanged"), false);
-			assert.strictEqual(event.getParameter("previousSelectedKey"), "A");
-			assert.strictEqual(t.getSelectedKey(), "A");
-			done();
+			captured = {
+				selectionChanged: event.getParameter("selectionChanged"),
+				previousSelectedKey: event.getParameter("previousSelectedKey"),
+				key: event.getParameter("key"),
+			};
 		});
 		const dom = await placeAndRender(t);
 		(dom.querySelector('[data-tote-key="A"]') as HTMLElement).click();
+		assert.strictEqual(captured.selectionChanged, true, "toggle counts as a change");
+		assert.strictEqual(captured.previousSelectedKey, "A");
+		assert.strictEqual(captured.key, "A", "key reflects the pressed segment");
+		assert.strictEqual(t.getSelectedKey(), "", "selectedKey cleared by toggle-off");
 		t.destroy();
 	},
 );

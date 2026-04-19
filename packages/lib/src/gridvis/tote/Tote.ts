@@ -306,7 +306,9 @@ export default class Tote extends Control {
 	private _activateSegment(segment: ToteSegment): void {
 		const key = segment.getKey();
 		const previousSelectedKey = this.getSelectedKey();
-		const selectionChanged = key !== previousSelectedKey;
+		// Toggle: pressing the already-selected segment clears the selection.
+		const nextSelectedKey = key === previousSelectedKey ? "" : key;
+		const selectionChanged = nextSelectedKey !== previousSelectedKey;
 
 		const defaultPrevented = !this.fireSegmentPress({
 			segment,
@@ -316,7 +318,7 @@ export default class Tote extends Control {
 		});
 
 		if (!defaultPrevented && selectionChanged) {
-			this.setSelectedKey(key);
+			this.setSelectedKey(nextSelectedKey);
 		}
 	}
 
