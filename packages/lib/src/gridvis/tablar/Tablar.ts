@@ -256,9 +256,21 @@ export default class Tablar extends Control {
 			/**
 			 * Predicate that restricts which grid positions accept a drop.
 			 * Called during drag indicator movement and before drop execution.
-			 * Receives (draggedItem, column, row) and returns true to allow
-			 * or false to block. When blocked, the indicator shows "blocked".
-			 * The dropRequested event still fires for event-based handling.
+			 *
+			 * Signature:
+			 * `(draggedItem, column, row, occupyingItems, displacedPlacements) => boolean`.
+			 * Returns true to allow or false to block. When blocked, the
+			 * indicator shows "blocked". The dropRequested event still fires
+			 * for event-based handling.
+			 *
+			 * `occupyingItems` lists the items already inside the drop
+			 * footprint; empty for a plain move, populated when a swap is on
+			 * the table. `displacedPlacements` mirrors the `dropRequested`
+			 * event payload: planned destinations for each displaced item
+			 * when the resolved action is a swap, empty otherwise.
+			 *
+			 * Older filters with the three-parameter signature
+			 * `(draggedItem, column, row)` keep working unchanged.
 			 */
 			dropFilter: { type: "function", group: "Behavior", defaultValue: null },
 		},
@@ -622,6 +634,60 @@ export default class Tablar extends Control {
 			excludeId,
 		);
 		return { fits, collidingItems: occupyingItems };
+	}
+
+	/**
+	 * Suggest the nearest grid cell where a rectangle of the given span would
+	 * fit without colliding with any existing item or exceeding grid bounds.
+	 *
+	 * Read-only. The method never mutates the control or its items; it
+	 * returns a suggested position for the consumer to apply (or ignore).
+	 *
+	 * The search is anchored at `(column, row)` and expands outward to the
+	 * nearest free cell by Manhattan distance. If the anchor itself is free
+	 * the anchor comes back unchanged.
+	 *
+	 * Typical use is programmatic placement where the intended cell is
+	 * occupied and the consumer wants the library's opinion on where an
+	 * item should go instead. `placementMode` does NOT apply here: setter-
+	 * driven position changes (`setColumn` / `setRow`) always store their
+	 * argument verbatim, and this helper only suggests, never commits.
+	 *
+	 * ```ts
+	 * const spot = tablar.findNearestFreePosition(5, 4, item.getColumnSpan(), item.getRowSpan(), item.getId());
+	 * if (spot) {
+	 *   item.setColumn(spot.column);
+	 *   item.setRow(spot.row);
+	 * }
+	 * ```
+	 *
+	 * @param column - 1-based column anchoring the search
+	 * @param row - 1-based row anchoring the search
+	 * @param columnSpan - Number of columns the rectangle spans
+	 * @param rowSpan - Number of rows the rectangle spans
+	 * @param excludeId - Optional id of an item to ignore during the scan
+	 *                    (pass the id of an item already on the grid so its
+	 *                    own footprint does not block the search)
+	 * @returns The nearest free `{ column, row }` position, or `null` when
+	 *          the grid has no cell that fits the rectangle.
+	 */
+	findNearestFreePosition(
+		column: number,
+		row: number,
+		columnSpan: number,
+		rowSpan: number,
+		excludeId?: string,
+	): { column: number; row: number } | null {
+		return findNearestFreePosition({
+			columnSpan,
+			rowSpan,
+			sourceCol: column,
+			sourceRow: row,
+			maxColumns: this.getColumns(),
+			maxRows: this.getRows(),
+			existingItems: this.getItems(),
+			excludeIds: excludeId !== undefined ? [excludeId] : [],
+		});
 	}
 
 	onBeforeRendering(): void {
@@ -1664,6 +1730,8 @@ export default class Tablar extends Control {
 		row: number,
 		draggedItem: TablarItem,
 		state: T | "blocked",
+		occupyingItems: TablarItem[],
+		displacedPlacements: DisplacementPlacement[],
 	): T | "blocked" {
 		if (state === "blocked") return "blocked";
 		// The metadata declares `dropFilter` as `type: "function"`, so the
@@ -1671,9 +1739,18 @@ export default class Tablar extends Control {
 		// express the concrete signature. Narrow it here against the
 		// consumer-facing contract documented in JSDoc and README.
 		const filter = this.getDropFilter() as
-			| ((draggedItem: TablarItem, column: number, row: number) => boolean)
+			| ((
+					draggedItem: TablarItem,
+					column: number,
+					row: number,
+					occupyingItems: TablarItem[],
+					displacedPlacements: DisplacementPlacement[],
+			  ) => boolean)
 			| null;
-		if (typeof filter === "function" && !filter(draggedItem, col, row)) {
+		if (
+			typeof filter === "function" &&
+			!filter(draggedItem, col, row, occupyingItems, displacedPlacements)
+		) {
 			return "blocked";
 		}
 		return state;
@@ -1782,7 +1859,14 @@ export default class Tablar extends Control {
 			}
 		}
 
-		action = this._applyDropFilter(targetCol, targetRow, draggedItem, action);
+		action = this._applyDropFilter(
+			targetCol,
+			targetRow,
+			draggedItem,
+			action,
+			collision.occupyingItems,
+			displacedPlacements,
+		);
 		if (action !== "swap") displacedPlacements = [];
 
 		return { action, occupyingItems: collision.occupyingItems, displacedPlacements };

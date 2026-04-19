@@ -86,9 +86,18 @@ export default class BasicTablar extends Control {
 			/**
 			 * Predicate that restricts which grid positions accept a drop.
 			 * Called during drag indicator movement and before drop execution.
-			 * Receives (draggedItem, column, row) and returns true to allow
-			 * or false to block. When blocked, the indicator shows "blocked".
-			 * The dropRequested event still fires for event-based handling.
+			 *
+			 * Signature: `(draggedItem, column, row, occupyingItems) => boolean`.
+			 * Returns true to allow or false to block. When blocked, the
+			 * indicator shows "blocked". The dropRequested event still fires
+			 * for event-based handling.
+			 *
+			 * `occupyingItems` lists the items already inside the drop
+			 * footprint; empty for a plain move, populated when a swap is
+			 * on the table.
+			 *
+			 * Older filters with the three-parameter signature
+			 * `(draggedItem, column, row)` keep working unchanged.
 			 */
 			dropFilter: { type: "function", group: "Behavior", defaultValue: null },
 			dropSwapEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
@@ -579,7 +588,7 @@ export default class BasicTablar extends Control {
 
 		const filter = this.getDropFilter();
 		if (action !== "blocked" && typeof filter === "function") {
-			if (!filter(draggedItem, targetCol, targetRow)) {
+			if (!filter(draggedItem, targetCol, targetRow, occupyingItems)) {
 				action = "blocked";
 			}
 		}
@@ -1134,15 +1143,9 @@ export default class BasicTablar extends Control {
 		if (newRow < 1 || newRow + rowSpan - 1 > rows) return;
 
 		const resolved = this._resolveDropAction(draggedItem, newCol, newRow);
-		const filter = this.getDropFilter();
-		const filteredAction: "move" | "swap" | "blocked" =
-			resolved.action !== "blocked" &&
-			typeof filter === "function" &&
-			!filter(draggedItem, newCol, newRow)
-				? "blocked"
-				: resolved.action;
 
-		// Update occupying items for indicator
+		// Collect occupying items first so the dropFilter callback can
+		// inspect them and the indicator update can reuse the same list.
 		const { occupyingItems } = (() => {
 			const items = this.getItems();
 			const occ: BasicTablarItem[] = [];
@@ -1164,6 +1167,14 @@ export default class BasicTablar extends Control {
 			}
 			return { occupyingItems: occ };
 		})();
+
+		const filter = this.getDropFilter();
+		const filteredAction: "move" | "swap" | "blocked" =
+			resolved.action !== "blocked" &&
+			typeof filter === "function" &&
+			!filter(draggedItem, newCol, newRow, occupyingItems)
+				? "blocked"
+				: resolved.action;
 
 		state.indicatorColumn = newCol;
 		state.indicatorRow = newRow;

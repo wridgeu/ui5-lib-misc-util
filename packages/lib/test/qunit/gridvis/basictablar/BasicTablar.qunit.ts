@@ -422,6 +422,96 @@ QUnit.test("_clearDropIndicator removes the indicator DOM", async (assert: Asser
 	t.destroy();
 });
 
+QUnit.test(
+	"dropFilter is invoked with (draggedItem, column, row, occupyingItems)",
+	async (assert: Assert) => {
+		const a = new BasicTablarItem({ key: "A", column: 1, row: 1 });
+		const b = new BasicTablarItem({ key: "B", column: 2, row: 1 });
+		const calls: {
+			dragged: BasicTablarItem;
+			col: number;
+			row: number;
+			occupyingItems: BasicTablarItem[];
+		}[] = [];
+		const t = new BasicTablar({
+			columns: 3,
+			rows: 3,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			items: [a, b],
+			cellWidth: "100px",
+			cellHeight: "100px",
+			gap: "0px",
+			dropFilter: (
+				dragged: BasicTablarItem,
+				col: number,
+				row: number,
+				occupyingItems: BasicTablarItem[],
+			) => {
+				calls.push({ dragged, col, row, occupyingItems });
+				return true;
+			},
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const fakeTracks = (
+			t as unknown as {
+				_readGridTracks(): {
+					colTracks: string[];
+					rowTracks: string[];
+					colGap: number;
+					rowGap: number;
+				};
+			}
+		)._readGridTracks();
+
+		const fakeSession = {
+			_data: {} as Record<string, unknown>,
+			getComplexData(k: string) {
+				return this._data[k] ?? null;
+			},
+			setComplexData(k: string, v: unknown) {
+				this._data[k] = v;
+			},
+		};
+		fakeSession.setComplexData("basicTablarDragged", a);
+		fakeSession.setComplexData("basicTablarTracks", fakeTracks);
+		fakeSession.setComplexData("basicTablarStartPos", { column: 1, row: 1 });
+
+		// Drag A over B: target col=2 is occupied by B.
+		const root = t.getDomRef() as HTMLElement;
+		const rect = root.getBoundingClientRect();
+		const style = window.getComputedStyle(root);
+		const padLeft = parseFloat(style.paddingLeft) || 0;
+		const padTop = parseFloat(style.paddingTop) || 0;
+		const fakeEvent = {
+			getParameter(name: string) {
+				if (name === "dragSession") return fakeSession;
+				if (name === "browserEvent")
+					return {
+						clientX: rect.left + padLeft + 150,
+						clientY: rect.top + padTop + 50,
+					};
+				return undefined;
+			},
+		};
+		(t as unknown as { _onDragOver(e: unknown): void })._onDragOver(fakeEvent);
+
+		assert.strictEqual(calls.length, 1, "dropFilter invoked once");
+		assert.strictEqual(calls[0].dragged, a, "First arg is the dragged item");
+		assert.strictEqual(calls[0].col, 2, "Second arg is the target column");
+		assert.strictEqual(calls[0].row, 1, "Third arg is the target row");
+		assert.deepEqual(
+			calls[0].occupyingItems.map((it) => it.getKey()),
+			["B"],
+			"Fourth arg lists the items the drop would land on",
+		);
+
+		t.destroy();
+	},
+);
+
 QUnit.test("dropFilter returning false forces action='blocked'", async (assert: Assert) => {
 	const item = new BasicTablarItem({ key: "A", column: 1, row: 1 });
 	const t = new BasicTablar({
