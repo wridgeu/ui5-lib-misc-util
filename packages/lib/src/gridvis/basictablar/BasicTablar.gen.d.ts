@@ -49,9 +49,6 @@ declare module "./BasicTablar" {
         `occupyingItems` lists the items already inside the drop
         footprint; empty for a plain move, populated when a swap is
         on the table.
-        
-        Older filters with the three-parameter signature
-        `(draggedItem, column, row)` keep working unchanged.
          */
         dropFilter?: (Function | null) | PropertyBindingInfo | `{${string}}`;
         dropSwapEnabled?: boolean | PropertyBindingInfo | `{${string}}`;
@@ -160,9 +157,6 @@ declare module "./BasicTablar" {
         `occupyingItems` lists the items already inside the drop
         footprint; empty for a plain move, populated when a swap is
         on the table.
-        
-        Older filters with the three-parameter signature
-        `(draggedItem, column, row)` keep working unchanged.
          */
         getDropFilter(): Function | null;
 
@@ -178,9 +172,6 @@ declare module "./BasicTablar" {
         `occupyingItems` lists the items already inside the drop
         footprint; empty for a plain move, populated when a swap is
         on the table.
-        
-        Older filters with the three-parameter signature
-        `(draggedItem, column, row)` keep working unchanged.
          */
         setDropFilter(dropFilter: Function | null): this;
 

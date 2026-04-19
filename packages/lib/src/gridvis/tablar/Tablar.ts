@@ -661,8 +661,12 @@ export default class Tablar extends Control {
 	 *
 	 * @param column - 1-based column anchoring the search
 	 * @param row - 1-based row anchoring the search
-	 * @param columnSpan - Number of columns the rectangle spans
-	 * @param rowSpan - Number of rows the rectangle spans
+	 * @param columnSpan - Number of columns the rectangle spans. For an item
+	 *                     with per-item rotation (`90` / `270`), pass
+	 *                     `item.getEffectiveSpans().columnSpan` so the search
+	 *                     matches the item's rendered footprint.
+	 * @param rowSpan - Number of rows the rectangle spans. Same rotation
+	 *                  caveat as `columnSpan`.
 	 * @param excludeId - Optional id of an item to ignore during the scan
 	 *                    (pass the id of an item already on the grid so its
 	 *                    own footprint does not block the search)

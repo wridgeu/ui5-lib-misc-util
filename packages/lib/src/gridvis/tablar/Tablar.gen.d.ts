@@ -162,9 +162,6 @@ declare module "./Tablar" {
         the table. `displacedPlacements` mirrors the `dropRequested`
         event payload: planned destinations for each displaced item
         when the resolved action is a swap, empty otherwise.
-        
-        Older filters with the three-parameter signature
-        `(draggedItem, column, row)` keep working unchanged.
          */
         dropFilter?: (Function | null) | PropertyBindingInfo | `{${string}}`;
         items?: TablarItem[] | TablarItem | AggregationBindingInfo | `{${string}}`;
@@ -522,9 +519,6 @@ declare module "./Tablar" {
         the table. `displacedPlacements` mirrors the `dropRequested`
         event payload: planned destinations for each displaced item
         when the resolved action is a swap, empty otherwise.
-        
-        Older filters with the three-parameter signature
-        `(draggedItem, column, row)` keep working unchanged.
          */
         getDropFilter(): Function | null;
 
@@ -543,9 +537,6 @@ declare module "./Tablar" {
         the table. `displacedPlacements` mirrors the `dropRequested`
         event payload: planned destinations for each displaced item
         when the resolved action is a swap, empty otherwise.
-        
-        Older filters with the three-parameter signature
-        `(draggedItem, column, row)` keep working unchanged.
          */
         setDropFilter(dropFilter: Function | null): this;
 
