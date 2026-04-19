@@ -99,17 +99,7 @@
 	border: var(--ui5MiscUtilTablar-borderWidth, 2px) solid transparent;
 	border-radius: var(--ui5MiscUtilTablar-borderRadius, var(--sapElement_BorderCornerRadius));
 	padding: var(--ui5MiscUtilTablar-padding, 0.25rem);
-	// Derived default for cell border-radius. Concentric-inner formula:
-	// the inner element's outer corner tracks the container's outer corner
-	// when its radius equals the container radius minus the full perpendicular
-	// distance from the container's outer edge to the inner element's outer
-	// edge. That distance is the container border-width plus the container
-	// padding. `max(0px, ...)` guards against negative radii when the inset
-	// exceeds the container radius. Consumers overriding
-	// `--ui5MiscUtilTablarCell-borderRadius` directly win as usual. The
-	// expression is wrapped in `~"..."` so LESS emits it verbatim instead of
-	// evaluating the `-` inside `calc()` as LESS arithmetic on non-numeric
-	// `var()` operands (which fails with "Operation on an invalid type").
+	// Concentric inner radius (`~"..."` keeps LESS from parsing `-` as math on var()).
 	--ui5MiscUtilTablar-cellRadiusDefault: ~"max(0px, calc(var(--ui5MiscUtilTablar-borderRadius, var(--sapElement_BorderCornerRadius)) - var(--ui5MiscUtilTablar-borderWidth, 2px) - var(--ui5MiscUtilTablar-padding, 0.25rem)))";
 }
 

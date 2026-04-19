@@ -27,21 +27,15 @@
 // force zero border-radius on both the shell and all segment tiles.
 
 .ui5MiscUtilTote {
-	// Layout wrapper only. No border, no background, no padding.
 	display: flex;
 	flex-direction: column;
 	gap: var(--ui5MiscUtilTote-headerGap, 0.5rem);
 	box-sizing: border-box;
-	// Derived default for segment border-radius. Concentric-inner formula:
-	// the inner element's outer corner tracks the container's outer corner
-	// when its radius equals the container radius minus the full perpendicular
-	// distance from the container's outer edge to the inner element's outer
-	// edge. That distance is the shell border-width plus the shell padding.
-	// `max(0px, ...)` guards against negative radii when the inset exceeds
-	// the shell radius. The expression is wrapped in `~"..."` so LESS emits
-	// it verbatim instead of evaluating the `-` inside `calc()` as LESS
-	// arithmetic on non-numeric `var()` operands (which fails with
-	// "Operation on an invalid type").
+	// Declared width / height act as preferred sizes that shrink to fit.
+	max-width: 100%;
+	max-height: 100%;
+	min-width: 0;
+	// Concentric inner radius (`~"..."` keeps LESS from parsing `-` as math on var()).
 	--ui5MiscUtilTote-segmentRadiusDefault: ~"max(0px, calc(var(--ui5MiscUtilTote-borderRadius, var(--sapElement_BorderCornerRadius)) - var(--ui5MiscUtilTote-borderWidth, 1px) - var(--ui5MiscUtilTote-padding, 0.25rem)))";
 }
 
@@ -66,17 +60,10 @@
 }
 
 .ui5MiscUtilTote__shell {
-	// Bordered container body. Carries all visual properties that previously
-	// lived on .ui5MiscUtilTote: border, background, padding, border-radius.
-	// --sapTile_BorderColor is fully transparent in the standard Horizon
-	// palette, leaving the shell visually unbounded. Use the neutral border
-	// token so the container always has a clearly drawn outline. The border
-	// width is read from --ui5MiscUtilTote-borderWidth so the concentric
-	// segment-radius math stays in sync when a consumer overrides it.
+	// Neutral border: the tile border token is transparent in Horizon.
 	border: var(--ui5MiscUtilTote-borderWidth, 1px) solid var(--sapNeutralBorderColor);
 	border-radius: var(--ui5MiscUtilTote-borderRadius, var(--sapElement_BorderCornerRadius));
-	// Off-white shell so default segments (which sit on --sapList_Background,
-	// typically pure white) read as distinct tiles rather than blending in.
+	// Off-white so white-background segments read as distinct tiles.
 	background: var(--sapBackgroundColor);
 	box-sizing: border-box;
 	padding: var(--ui5MiscUtilTote-padding, 0.25rem);
@@ -92,9 +79,7 @@
 }
 
 .ui5MiscUtilToteSegment {
-	// --sapList_BorderColor is too pale to read against the white segment fill;
-	// the table-group header border is the next step up in the neutral scale
-	// and stays visible without competing with the shell's stronger outline.
+	// Table-group border token: darker than --sapList_BorderColor so it stays readable on white fills.
 	border: 1px solid var(--sapList_TableGroupHeaderBorderColor);
 	border-radius: var(
 		--ui5MiscUtilToteSegment-borderRadius,
@@ -166,14 +151,8 @@
 	color: var(--sapContent_LabelColor);
 }
 
-// Keep .ui5MiscUtilTote--sharp on the outer wrapper for back-compat with
-// consumers and tests that assert on that class. The actual border-radius
-// override lives on the shell modifier below.
-.ui5MiscUtilTote--sharp {
-	// Intentionally empty: the outer wrapper has no border-radius to reset.
-	// This class exists solely for consumers that target it and for tests
-	// that verify cornerShape="Sharp" applies it to the outer DOM node.
-}
+// Outer wrapper has no radius of its own; class kept as a selector target for consumers / tests.
+.ui5MiscUtilTote--sharp {}
 
 .ui5MiscUtilTote__shell--sharp {
 	border-radius: 0;

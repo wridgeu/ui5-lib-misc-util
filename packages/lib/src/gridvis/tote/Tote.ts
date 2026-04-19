@@ -396,18 +396,12 @@ export default class Tote extends Control {
 		const itemDomRefs = ordered
 			.map((s) => s.getDomRef() as HTMLElement | null)
 			.filter((x): x is HTMLElement => x !== null);
-		// Pre-set every item to tabindex=-1 before calling setItemDomRefs.
-		// ItemNavigation.setItemDomRefs rewrites tabindex on every item: items at
-		// positions other than its internal focused index get -1, and that focused
-		// index defaults to -1 on a fresh delegate. By zeroing tabindex ourselves
-		// first, setItemDomRefs becomes a no-op for tabindex management. We then
-		// promote exactly one item to tabindex=0 after the call so our roving index
-		// (not the delegate's) controls focus entry.
+		// Zero tabindex before setItemDomRefs so its own tabindex rewrite becomes
+		// a no-op; we promote exactly one item below to drive roving focus.
 		itemDomRefs.forEach((el) => el.setAttribute("tabindex", "-1"));
 		this._itemNavigation.setRootDomRef(domRef);
 		this._itemNavigation.setItemDomRefs(itemDomRefs);
 		this._itemNavigation.setColumns(this.getColumns(), false);
-		// Promote the focused item to tabindex=0.
 		if (itemDomRefs.length > 0) {
 			itemDomRefs[Math.min(this._focusedItemIndex, itemDomRefs.length - 1)].setAttribute(
 				"tabindex",
@@ -451,11 +445,8 @@ export default class Tote extends Control {
 		const visual = applyStartCorner(coords.row, coords.col, columns, rows, startCorner);
 		let visualCol = visual.col;
 		let visualRow = visual.row;
-		// applyStartCorner maps the logical anchor (row/col) to its visual
-		// coordinate, but for right-anchored corners the anchor maps to the
-		// rightmost cell of a multi-column span, not the leftmost. Shift left
-		// by (columnSpan - 1) to get the segment's true visual left edge.
-		// Same idea vertically for bottom-anchored corners.
+		// Right/bottom corners mirror the anchor to the opposite edge of the span;
+		// shift back by (span - 1) so visualCol/Row point at the segment's visual top-left.
 		if (startCorner === "TopRight" || startCorner === "BottomRight") {
 			visualCol = visualCol - columnSpan + 1;
 		}

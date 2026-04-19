@@ -185,9 +185,7 @@ const ToteRenderer = {
 			}
 
 			const visual = applyStartCorner(row, col, columns, rows, startCorner);
-			// For spans, the visual anchor shifts when the start corner mirrors
-			// the axis, since the anchor moves from one corner of the segment's
-			// own rectangle to the opposite corner.
+			// Mirrored corners flip the span anchor; shift back by (span - 1).
 			let visualCol = visual.col;
 			let visualRow = visual.row;
 			if (startCorner === "TopRight" || startCorner === "BottomRight") {

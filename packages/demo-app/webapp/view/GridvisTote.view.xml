@@ -77,7 +77,7 @@
 							class="sapUiTinyMarginBottom" />
 
 						<!-- Centered Tote -->
-						<HBox justifyContent="Center" class="sapUiSmallMarginTop sapUiSmallMarginBottom">
+						<HBox justifyContent="Center" width="100%" renderType="Bare" class="sapUiSmallMarginTop sapUiSmallMarginBottom">
 							<tote:Tote id="demo-tote-generic"
 								huident="{playground>/huident}"
 								title="{playground>/title}"
@@ -115,7 +115,7 @@
 						</HBox>
 
 						<!-- Centered Tote -->
-						<HBox justifyContent="Center" class="sapUiSmallMarginTop sapUiSmallMarginBottom">
+						<HBox justifyContent="Center" width="100%" renderType="Bare" class="sapUiSmallMarginTop sapUiSmallMarginBottom">
 							<tote:Tote id="demo-tote-ewm"
 								columns="{ewm>/columns}"
 								cornerShape="{playground>/cornerShape}"
