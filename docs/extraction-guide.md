@@ -35,7 +35,7 @@ type: module
 
 See [UI5 Tooling Configuration](https://sap.github.io/ui5-tooling/v4/pages/Configuration/) for the full set of project types (`application`, `library`, `theme-library`, `module`).
 
-> **Scope limit.** `type: module` projects have no `library-preload`, no `library.ts` entry point, and therefore no opportunity to call `Lib.init()` or `DataType.registerEnum()` at framework startup. This path fits the **non-UI5 utilities**: `odata`, `focus`, `messageBoxSequencer`, `websocket`, `messaging`. It does **not** fit any `gridvis/*` control: extracted `Tablar`, `BasicTablar`, `BinVis`, or `DynamicGrid` must go through path 3 (UI5 library) so their enum types can be registered.
+> **Scope limit.** `type: module` projects have no `library-preload`, no `library.ts` entry point, and therefore no opportunity to call `Lib.init()` or `DataType.registerEnum()` at framework startup. This path fits the **non-UI5 utilities**: `odata`, `focus`, `messageBoxSequencer`, `websocket`, `messaging`. It does **not** fit any `gridvis/*` control: extracted `Tablar`, `BasicTablar`, `Tote`, or `DynamicGrid` must go through path 3 (UI5 library) so their enum types can be registered.
 
 ### 2. TypeScript consumption
 
