@@ -1,8 +1,62 @@
 <mvc:View controllerName="demo.util.app.controller.MessagingOData"
-	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m">
+	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
+	xmlns:core="sap.ui.core"
+	core:require="{ DateTimeOffset: 'sap/ui/model/odata/type/DateTimeOffset' }">
 	<Page title="{i18n>messagingOData.pageTitle}" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
-			<MessageStrip text="Placeholder. Scenarios land in later tasks." class="sapUiSmallMargin"/>
+			<FlexBox wrap="Wrap" class="sapUiSmallMargin">
+				<Panel headerText="{i18n>messagingOData.v2Header}" width="48%" class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMargin">
+						<Table items="{v2>/WarehouseOrderSet}">
+							<columns>
+								<Column><Text text="{i18n>messagingOData.colWarehouseOrder}" /></Column>
+								<Column><Text text="{i18n>messagingOData.colStatus}" /></Column>
+								<Column><Text text="{i18n>messagingOData.colCreated}" /></Column>
+							</columns>
+							<items>
+								<ColumnListItem>
+									<cells>
+										<Text text="{v2>WarehouseOrder}" />
+										<Text text="{v2>WarehouseOrderStatusName}" />
+										<Text text="{path: 'v2>CreationDateTime', type: 'DateTimeOffset'}" />
+									</cells>
+								</ColumnListItem>
+							</items>
+						</Table>
+						<HBox class="sapUiSmallMarginTop">
+							<Button text="{i18n>messagingOData.happyRead}" press=".onV2HappyRead" type="Emphasized" class="sapUiSmallMarginEnd" />
+							<Button text="{i18n>messagingOData.messagesToggle}" press=".onOpenV2Popover" />
+						</HBox>
+						<Text text="{i18n>messagingOData.happyReadDesc}" class="sapUiSmallMarginTop" />
+					</VBox>
+				</Panel>
+
+				<Panel headerText="{i18n>messagingOData.v4Header}" width="48%" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMargin">
+						<Table items="{v4>/WarehouseOrder}">
+							<columns>
+								<Column><Text text="{i18n>messagingOData.colWarehouseOrder}" /></Column>
+								<Column><Text text="{i18n>messagingOData.colStatus}" /></Column>
+								<Column><Text text="{i18n>messagingOData.colCreated}" /></Column>
+							</columns>
+							<items>
+								<ColumnListItem>
+									<cells>
+										<Text text="{v4>WarehouseOrder}" />
+										<Text text="{v4>WarehouseOrderStatusName}" />
+										<Text text="{path: 'v4>CreationDateTime', type: 'DateTimeOffset'}" />
+									</cells>
+								</ColumnListItem>
+							</items>
+						</Table>
+						<HBox class="sapUiSmallMarginTop">
+							<Button text="{i18n>messagingOData.happyRead}" press=".onV4HappyRead" type="Emphasized" class="sapUiSmallMarginEnd" />
+							<Button text="{i18n>messagingOData.messagesToggle}" press=".onOpenV4Popover" />
+						</HBox>
+						<Text text="{i18n>messagingOData.happyReadDesc}" class="sapUiSmallMarginTop" />
+					</VBox>
+				</Panel>
+			</FlexBox>
 		</content>
 	</Page>
 </mvc:View>
