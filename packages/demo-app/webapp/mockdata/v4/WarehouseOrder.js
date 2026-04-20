@@ -62,4 +62,42 @@ module.exports = {
 		}
 		return stamp(data);
 	},
+
+	/**
+	 * V4 bound actions LockWarehouseOrder / UnlockWarehouseOrder.
+	 *
+	 * fe-mockserver resolves the binding segment and passes the parent entity
+	 * key as `keys`. We re-fetch through `base.fetchEntries` so mutations land
+	 * on the live store entry (not on the snapshot clone that might sit on
+	 * `actionData._it`).
+	 */
+	async executeAction(actionDefinition, _actionData, keys, odataRequest) {
+		const orderId = keys?.WarehouseOrder;
+		const matches = await this.base.fetchEntries(keys ?? {}, odataRequest);
+		const order = matches?.[0];
+		if (!order) {
+			this.throwError(
+				`Warehouse order ${orderId} not found`,
+				404,
+				{
+					error: {
+						code: "EWM/404/001",
+						message: `Warehouse order ${orderId} not found`,
+						"@Common.numericSeverity": 4,
+					},
+				},
+				false,
+			);
+		}
+		if (actionDefinition.name === "LockWarehouseOrder") {
+			order.WarehouseOrderStatus = "LOCK";
+			order.WarehouseOrderStatusName = "Locked";
+		} else if (actionDefinition.name === "UnlockWarehouseOrder") {
+			if (order.WarehouseOrderStatus === "LOCK") {
+				order.WarehouseOrderStatus = "OPEN";
+				order.WarehouseOrderStatusName = "Open";
+			}
+		}
+		return order;
+	},
 };

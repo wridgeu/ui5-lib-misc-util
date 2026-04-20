@@ -1,0 +1,158 @@
+"use strict";
+
+// fe-mockserver V2 unbound-action dispatcher.
+//
+// V2 FunctionImports declared without an `EntitySet` attribute flow through
+// the entity-container branch of DataAccess.performAction and land on this
+// module's `executeAction`. Compare with WarehouseOrderSet.js which handles
+// reads/merges on the entity set itself — bound hooks and container hooks
+// are separate surfaces in fe-mockserver.
+//
+// Cross-entity access is via `this.base.getEntityInterface(entitySetName)`,
+// which returns a FileBasedMockData whose `fetchEntries` yields live
+// references into the per-tenant store so direct mutation persists for the
+// dev-server session.
+//
+// V2 function-import parameters arrive as URL query-string entries, not on
+// `actionData`. We read them from `odataRequest.allParams` (the URL's
+// URLSearchParams) and strip the SAP-style surrounding single quotes.
+//
+// NOTE: the mockserver normalizes empty POST bodies to the string `"{}"`.
+// When invoking these function imports, always pass a JSON body
+// (`{}` plus `Content-Type: application/json`) to avoid the upstream
+// `_type` assignment crash.
+
+/**
+ * Read and unquote a V2 function-import parameter from the query string.
+ * Values in SAP V2 URLs look like `Warehouse='1710'`; everything else is
+ * passed through untouched.
+ */
+function readParam(odataRequest, name) {
+	const raw = odataRequest?.allParams?.get(name);
+	if (raw === null || raw === undefined) {
+		return undefined;
+	}
+	if (raw.startsWith("'") && raw.endsWith("'")) {
+		return raw.substring(1, raw.length - 1);
+	}
+	return raw;
+}
+
+module.exports = {
+	async executeAction(actionDefinition, _actionData, _keys, odataRequest) {
+		const name = actionDefinition.name;
+		if (name === "LockWarehouseOrder" || name === "UnlockWarehouseOrder") {
+			return handleOrderLockToggle.call(this, name, odataRequest);
+		}
+		if (name === "ConfirmWarehouseTaskProduct") {
+			return handleConfirmTask.call(this, odataRequest);
+		}
+		this.throwError(
+			`FunctionImport ${name} not mocked`,
+			501,
+			{
+				error: {
+					code: "EWM/NOT_IMPLEMENTED",
+					message: { lang: "en", value: `FunctionImport ${name} not mocked` },
+					innererror: {},
+				},
+			},
+			false,
+		);
+	},
+};
+
+async function handleOrderLockToggle(name, odataRequest) {
+	const warehouse = readParam(odataRequest, "Warehouse");
+	const orderId = readParam(odataRequest, "WarehouseOrder");
+	const keyValues = { Warehouse: warehouse, WarehouseOrder: orderId };
+	const orderSet = await this.base.getEntityInterface("WarehouseOrderSet");
+	const matches = await orderSet.fetchEntries(keyValues, odataRequest);
+	const order = matches?.[0];
+	if (!order) {
+		this.throwError(
+			`Warehouse order ${orderId} not found`,
+			404,
+			{
+				error: {
+					code: "EWM/404/001",
+					message: { lang: "en", value: `Warehouse order ${orderId} not found` },
+					innererror: {},
+				},
+			},
+			false,
+		);
+	}
+	if (name === "LockWarehouseOrder") {
+		order.WarehouseOrderStatus = "LOCK";
+		order.WarehouseOrderStatusName = "Locked";
+	} else if (order.WarehouseOrderStatus === "LOCK") {
+		order.WarehouseOrderStatus = "OPEN";
+		order.WarehouseOrderStatusName = "Open";
+	}
+	return order;
+}
+
+async function handleConfirmTask(odataRequest) {
+	const warehouse = readParam(odataRequest, "Warehouse");
+	const taskId = readParam(odataRequest, "WarehouseTask");
+	const taskKey = { Warehouse: warehouse, WarehouseTask: taskId };
+	const taskSet = await this.base.getEntityInterface("WarehouseTaskSet");
+	const taskMatches = await taskSet.fetchEntries(taskKey, odataRequest);
+	const task = taskMatches?.[0];
+	if (!task) {
+		this.throwError(
+			`Warehouse task ${taskId} not found`,
+			404,
+			{
+				error: {
+					code: "EWM/404/002",
+					message: { lang: "en", value: `Warehouse task ${taskId} not found` },
+					innererror: {},
+				},
+			},
+			false,
+		);
+	}
+	const parentOrderId = task.WarehouseOrder;
+	if (parentOrderId) {
+		const orderSet = await this.base.getEntityInterface("WarehouseOrderSet");
+		const parents = await orderSet.fetchEntries(
+			{ Warehouse: warehouse, WarehouseOrder: parentOrderId },
+			odataRequest,
+		);
+		if (parents?.[0]?.WarehouseOrderStatus === "LOCK") {
+			this.throwError(
+				`Cannot confirm tasks of locked order ${parentOrderId}`,
+				400,
+				{
+					error: {
+						code: "EWM/LOCK/001",
+						message: {
+							lang: "en",
+							value: `Cannot confirm tasks of locked order ${parentOrderId}`,
+						},
+						innererror: {
+							errordetails: [
+								{
+									code: "EWM/LOCK/002",
+									message: "Unlock the order before confirmation",
+									severity: "error",
+								},
+								{
+									code: "EWM/LOCK/003",
+									message: "Related picks on the same bin are blocked",
+									severity: "warning",
+								},
+							],
+						},
+					},
+				},
+				false,
+			);
+		}
+	}
+	task.WarehouseTaskStatus = "CONF";
+	task.ConfirmationUTCDateTime = new Date().toISOString();
+	return task;
+}
