@@ -1767,3 +1767,53 @@ QUnit.test(
 		handler.destroy();
 	},
 );
+
+QUnit.test(
+	"sync confirm onClose is invoked with the selected action index and not logged as a rejection",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const logErrorStub = this.stub(Log, "error");
+		// Capture the onClose passed to MessageBox.show (see the async test
+		// above for the rationale on the cast).
+		let capturedOnClose: ((selectedAction: string) => void) | undefined;
+		(
+			this.stub(MessageBox, "show") as unknown as {
+				callsFake: (
+					fn: (
+						_msg: unknown,
+						opts: { actions: string[]; onClose: (sel: string) => void } | undefined,
+					) => void,
+				) => void;
+			}
+		).callsFake((_msg, opts) => {
+			capturedOnClose = opts?.onClose;
+		});
+
+		const handler = new MessageHandler(
+			makeComponent({ "msg.q": "Proceed?", "btn.ok": "OK", "btn.cancel": "Cancel" }),
+		);
+		const onClose = this.spy();
+
+		handler.confirm({
+			messageKey: "msg.q",
+			actions: ["btn.ok", "btn.cancel"],
+			onClose,
+		});
+
+		await handler.whenReady();
+		assert.ok(capturedOnClose, "MessageBox.show was called with an onClose");
+		capturedOnClose!("Cancel");
+
+		assert.ok(onClose.calledOnce, "Sync onClose invoked exactly once");
+		assert.strictEqual(
+			onClose.firstCall.args[0],
+			1,
+			"Sync onClose received the index of the selected action",
+		);
+		assert.ok(
+			logErrorStub.getCalls().every((c) => c.args[0] !== "Confirm onClose callback rejected"),
+			"Sync onClose does not trigger the async-rejection log path",
+		);
+
+		handler.destroy();
+	},
+);
