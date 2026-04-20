@@ -1,7 +1,7 @@
 <mvc:View controllerName="demo.util.app.controller.MessagingOData"
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core"
-	core:require="{ DateTimeOffset: 'sap/ui/model/odata/type/DateTimeOffset', Integer: 'sap/ui/model/type/Integer' }">
+	core:require="{ DateTimeOffset: 'sap/ui/model/odata/type/DateTimeOffset', Integer: 'sap/ui/model/type/Integer', BadgeCustomData: 'sap/m/BadgeCustomData' }">
 	<Page title="{i18n>messagingOData.pageTitle}" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
@@ -24,7 +24,11 @@
 							</items>
 						</Table>
 						<HBox class="sapUiSmallMarginTop" alignItems="Center">
-							<Button text="{i18n>messagingOData.messagesToggle}" press=".onOpenV2Popover" class="sapUiTinyMarginEnd" />
+							<Button text="{i18n>messagingOData.messagesToggle}" press=".onOpenV2Popover" class="sapUiTinyMarginEnd">
+									<customData>
+										<BadgeCustomData value="{path: 'message>/', formatter: '.formatMessageCount'}" />
+									</customData>
+								</Button>
 							<Button text="{i18n>messagingOData.clearMessages}" press=".onClearMessages" />
 						</HBox>
 						<Panel headerText="{i18n>messagingOData.sectionReads}" class="sapUiSmallMarginTop">
@@ -92,7 +96,11 @@
 							</items>
 						</Table>
 						<HBox class="sapUiSmallMarginTop" alignItems="Center">
-							<Button text="{i18n>messagingOData.messagesToggle}" press=".onOpenV4Popover" class="sapUiTinyMarginEnd" />
+							<Button text="{i18n>messagingOData.messagesToggle}" press=".onOpenV4Popover" class="sapUiTinyMarginEnd">
+									<customData>
+										<BadgeCustomData value="{path: 'message>/', formatter: '.formatMessageCount'}" />
+									</customData>
+								</Button>
 							<Button text="{i18n>messagingOData.clearMessages}" press=".onClearMessages" />
 						</HBox>
 						<Panel headerText="{i18n>messagingOData.sectionReads}" class="sapUiSmallMarginTop">

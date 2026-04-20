@@ -469,6 +469,16 @@ export default class MessagingOData extends BaseController {
 		Messaging.removeAllMessages();
 	}
 
+	/**
+	 * Formatter for the BadgeCustomData on the Messages buttons. Returns the
+	 * count as a string when there are messages, empty string otherwise so
+	 * the badge bubble disappears when the model is empty.
+	 */
+	public formatMessageCount(messages: unknown[] | undefined): string {
+		const count = messages?.length ?? 0;
+		return count > 0 ? String(count) : "";
+	}
+
 	public onNavBack(): void {
 		this.getOwnerComponent().getRouter().navTo("overview");
 	}
