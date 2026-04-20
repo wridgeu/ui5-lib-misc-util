@@ -1340,7 +1340,7 @@ QUnit.test(
 
 		const rejectionCall = logErrorStub
 			.getCalls()
-			.find((c) => c.args[0] === "dispatcher callback rejected");
+			.find((c) => c.args[0] === "Dispatcher callback rejected");
 		assert.ok(rejectionCall, "Rejected dispatcher Promise logged via Log.error");
 		assert.strictEqual(
 			rejectionCall?.args[2],
@@ -1377,7 +1377,7 @@ QUnit.test(
 		assert.strictEqual(dispatched.length, 1, "Dispatcher invoked once");
 		assert.strictEqual(dispatched[0]?.length, 1, "Dispatcher received the message batch");
 		assert.ok(
-			logErrorStub.getCalls().every((c) => c.args[0] !== "dispatcher callback rejected"),
+			logErrorStub.getCalls().every((c) => c.args[0] !== "Dispatcher callback rejected"),
 			"No dispatcher-rejection log for a resolved Promise",
 		);
 
@@ -1407,7 +1407,7 @@ QUnit.test(
 		}
 		assert.ok(threw, "Sync throw propagated out of fireMessageChange");
 		assert.ok(
-			logErrorStub.getCalls().every((c) => c.args[0] !== "dispatcher callback rejected"),
+			logErrorStub.getCalls().every((c) => c.args[0] !== "Dispatcher callback rejected"),
 			"Sync throw is not mis-reported as an async dispatcher rejection",
 		);
 

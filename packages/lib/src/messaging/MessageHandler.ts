@@ -620,7 +620,7 @@ export default class MessageHandler extends BaseObject {
 			if (result instanceof Promise) {
 				result.catch((error: unknown) => {
 					Log.error(
-						"dispatcher callback rejected",
+						"Dispatcher callback rejected",
 						error instanceof Error ? error.message : String(error),
 						LOG_COMPONENT,
 					);
