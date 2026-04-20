@@ -404,6 +404,38 @@ V2 lets consumers inject a custom `ODataMessageParser` subclass via `model.setMe
 
 V4 has no equivalent. The model handles `sap-messages` headers and `@Common.Messages` annotations natively, behind private internals. For non-standard custom messages in V4, the practical paths are: a side-channel `fetch()` after the binding resolves (see the demo's Layer C handler below), a `fetch` interceptor at the global level, or a thin model wrapper.
 
+#### HTTP error categorization
+
+`handleHttpError(error, text, options?)` extracts the HTTP status from `error.status` / `error.statusCode`, runs it through a categorizer, logs with the resolved category, and shows the result through `show()`. The default status-to-category mapping lives on the `ErrorCategory` enum: `NETWORK` (status 0 / undefined), `AUTHENTICATION` (401), `AUTHORIZATION` (403), `NOT_FOUND` (404), `VALIDATION` (422), `BUSINESS_LOGIC` (other 4xx), `TECHNICAL` (5xx), `UNKNOWN` (anything else).
+
+The default routes every category as `MessageType.Error` + `MessageDisplayMode.BOX`. To change that app-wide, pass a `categorize` callback to the constructor. The callback receives the error and the extracted status, and returns the routing decision:
+
+```typescript
+import MessageType from "sap/ui/core/message/MessageType";
+import MessageHandler from "ui5/misc/util/messaging/MessageHandler";
+import { ErrorCategory, MessageDisplayMode } from "ui5/misc/util/messaging/types";
+
+this.messageHandler = new MessageHandler({
+	categorize: (_error, status) => {
+		if (status === 422) {
+			return {
+				category: ErrorCategory.VALIDATION,
+				type: MessageType.Warning,
+				displayMode: MessageDisplayMode.POPOVER,
+			};
+		}
+		// Fall through to default-ish routing for everything else.
+		return {
+			category: ErrorCategory.TECHNICAL,
+			type: MessageType.Error,
+			displayMode: MessageDisplayMode.BOX,
+		};
+	},
+});
+```
+
+Use `messageHandler.setCategorize(fn)` to swap the callback at runtime. Per-call options on `handleHttpError(error, text, options)` (`type`, `displayMode`, `title`) win over the categorizer's result, so one call can still override the app-wide routing without replacing the categorizer.
+
 #### Integration scenarios
 
 ##### Scenario 1: backend messages only (V2 or V4 ODataModel)

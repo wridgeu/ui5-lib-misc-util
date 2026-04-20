@@ -85,7 +85,39 @@ export interface IHttpError extends Error {
 export interface IHttpErrorOptions extends IShowMethodOptions {
 	/** Whether to log the error to the console (default: true) */
 	logToConsole?: boolean;
+	/**
+	 * Overrides the severity chosen by the categorizer. Use when a single
+	 * call needs to display the result at a different severity (for
+	 * example a 422 surfaced as `Warning` even though the categorizer
+	 * returns `Error`).
+	 */
+	type?: MessageType;
 }
+
+/**
+ * Result of categorizing an HTTP error. Drives both the log category and
+ * the display routing for `MessageHandler.handleHttpError`.
+ */
+export interface IHttpErrorCategory {
+	/** Diagnostic category, surfaced in the log prefix. */
+	category: ErrorCategory;
+	/** Severity used to pick the MessageBox / Toast variant. */
+	type: MessageType;
+	/** Display surface (defaults to `BOX` when omitted). */
+	displayMode?: MessageDisplayMode;
+	/** Optional title for `BOX` / `POPOVER` display. */
+	displayTitle?: string;
+}
+
+/**
+ * Function signature for customizing how HTTP errors are categorized and
+ * displayed. Receives the error and the HTTP status (already extracted
+ * from `status` or `statusCode`), returns the routing decision.
+ */
+export type HttpErrorCategorizer = (
+	error: IHttpError,
+	status: number | undefined,
+) => IHttpErrorCategory;
 
 /**
  * Options for `MessageHandler.attachToModel()` subscriptions.

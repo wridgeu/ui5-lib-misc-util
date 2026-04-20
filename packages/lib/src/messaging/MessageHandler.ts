@@ -17,10 +17,12 @@ import type MessageModel from "sap/ui/model/message/MessageModel";
 import {
 	ErrorCategory,
 	MessageDisplayMode,
+	type HttpErrorCategorizer,
 	type IAddMessageOptions,
 	type IAttachOptions,
 	type IConfirmOptions,
 	type IHttpError,
+	type IHttpErrorCategory,
 	type IHttpErrorOptions,
 	type IMessageViewOptions,
 	type IShowMethodOptions,
@@ -49,6 +51,20 @@ interface IModelSubscription {
 }
 
 /**
+ * Constructor options for `MessageHandler`.
+ */
+export interface IMessageHandlerOptions {
+	/**
+	 * Custom HTTP error categorizer. Receives every error passed through
+	 * `handleHttpError` and returns the category, severity, and display
+	 * routing. The default mapping covers HTTP 4xx / 5xx with sensible
+	 * defaults; override to remap codes (for example 401 to
+	 * `Warning` + `POPOVER`).
+	 */
+	categorize?: HttpErrorCategorizer;
+}
+
+/**
  * Component-scoped centralized message handling utility.
  *
  * Each component should create its own MessageHandler instance. The handler
@@ -73,6 +89,12 @@ export default class MessageHandler extends BaseObject {
 	private _destroyed = false;
 	private _modelSubscriptions: Map<MessageProcessor, IModelSubscription> = new Map();
 	private _activeMessageViewDialog: Dialog | null = null;
+	private _categorize: HttpErrorCategorizer;
+
+	constructor(options?: IMessageHandlerOptions) {
+		super();
+		this._categorize = options?.categorize ?? this._defaultCategorize.bind(this);
+	}
 
 	public override destroy(): void {
 		this._destroyed = true;
@@ -321,39 +343,82 @@ export default class MessageHandler extends BaseObject {
 	}
 
 	/**
-	 * Handles HTTP errors by categorizing by status code, logging, and displaying
-	 * an appropriate error message.
+	 * Handles HTTP errors by categorizing by status code, logging, and
+	 * displaying the result through the unified `show` pipeline.
 	 *
-	 * @param error - The HTTP error object
-	 * @param text - The plain user-facing message text (already translated if needed)
-	 * @param options - Optional display mode, logging, and persistence
+	 * The default status-to-category mapping is:
+	 *
+	 * | Status         | Category         |
+	 * | -------------- | ---------------- |
+	 * | 0 / undefined  | `NETWORK`        |
+	 * | 401            | `AUTHENTICATION` |
+	 * | 403            | `AUTHORIZATION`  |
+	 * | 404            | `NOT_FOUND`      |
+	 * | 422            | `VALIDATION`     |
+	 * | other 4xx      | `BUSINESS_LOGIC` |
+	 * | 5xx            | `TECHNICAL`      |
+	 * | anything else  | `UNKNOWN`        |
+	 *
+	 * Every default category routes as `MessageType.Error` +
+	 * `MessageDisplayMode.BOX`. Override the full mapping by passing a
+	 * `categorize` callback to the constructor, or replace it at runtime
+	 * via `setCategorize`. Per-call options on `IHttpErrorOptions`
+	 * (`type`, `displayMode`, `title`) win over the categorizer result.
+	 *
+	 * @param error - The HTTP error. Cast internally; safe to pass an unknown.
+	 * @param text - The plain user-facing message text (already translated if needed).
+	 * @param options - Optional display mode, severity, logging, persistence.
 	 */
-	public handleHttpError(error: IHttpError, text: string, options?: IHttpErrorOptions): void {
-		const category = this._categorizeHttpError(error);
-		const status = error.status ?? error.statusCode;
-		const logToConsole = options?.logToConsole ?? true;
+	public handleHttpError(error: unknown, text: string, options?: IHttpErrorOptions): void {
+		const httpError = error as IHttpError;
+		const status = httpError?.status ?? httpError?.statusCode;
+		const result = this._categorize(httpError, status);
 
-		const logMessage = `HTTP ${category} error (status: ${String(status ?? "unknown")}): ${text}`;
-		if (logToConsole) {
-			Log.error(logMessage, error.stack ?? error.message, LOG_COMPONENT);
+		if (options?.logToConsole !== false) {
+			Log.error(
+				`MessageHandler.handleHttpError [${result.category}] (status: ${String(status ?? "unknown")}): ${text}`,
+				httpError?.stack ?? httpError?.message,
+				LOG_COMPONENT,
+			);
 		}
 
-		this.showError(text, {
-			...options,
-			error,
+		this.show({
+			type: options?.type ?? result.type,
+			text,
+			displayMode: options?.displayMode ?? result.displayMode ?? MessageDisplayMode.BOX,
+			title: options?.title ?? result.displayTitle,
+			persist: options?.persist,
+			description: options?.description,
 		});
 	}
 
-	private _categorizeHttpError(error: IHttpError): ErrorCategory {
-		const status = error.status ?? error.statusCode;
-		if (status === undefined || status === 0) return ErrorCategory.NETWORK;
-		if (status === 401) return ErrorCategory.AUTHENTICATION;
-		if (status === 403) return ErrorCategory.AUTHORIZATION;
-		if (status === 404) return ErrorCategory.NOT_FOUND;
-		if (status === 422) return ErrorCategory.VALIDATION;
-		if (status >= 400 && status < 500) return ErrorCategory.BUSINESS_LOGIC;
-		if (status >= 500) return ErrorCategory.TECHNICAL;
-		return ErrorCategory.UNKNOWN;
+	/**
+	 * Replaces the HTTP error categorizer at runtime. Useful for tests
+	 * that want to stub a specific categorization without re-constructing
+	 * the handler. Pass `undefined` to restore the default.
+	 *
+	 * @param fn - The replacement categorizer, or `undefined` to reset.
+	 */
+	public setCategorize(fn: HttpErrorCategorizer | undefined): void {
+		this._categorize = fn ?? this._defaultCategorize.bind(this);
+	}
+
+	private _defaultCategorize(_error: IHttpError, status: number | undefined): IHttpErrorCategory {
+		let category: ErrorCategory;
+		if (status === undefined || status === 0) category = ErrorCategory.NETWORK;
+		else if (status === 401) category = ErrorCategory.AUTHENTICATION;
+		else if (status === 403) category = ErrorCategory.AUTHORIZATION;
+		else if (status === 404) category = ErrorCategory.NOT_FOUND;
+		else if (status === 422) category = ErrorCategory.VALIDATION;
+		else if (status >= 400 && status < 500) category = ErrorCategory.BUSINESS_LOGIC;
+		else if (status >= 500) category = ErrorCategory.TECHNICAL;
+		else category = ErrorCategory.UNKNOWN;
+
+		return {
+			category,
+			type: MessageType.Error,
+			displayMode: MessageDisplayMode.BOX,
+		};
 	}
 
 	/**

@@ -28,7 +28,10 @@ interface MessageHandlerInternals {
 	_ownMessages: Set<Message>;
 	_modelSubscriptions: Map<MessageProcessor, ModelSubscriptionShape>;
 	_activeMessageViewDialog: Dialog | null;
-	_categorizeHttpError(error: { status?: number; statusCode?: number }): string;
+	_defaultCategorize(
+		error: { status?: number; statusCode?: number },
+		status: number | undefined,
+	): Types.IHttpErrorCategory;
 	_getHardestSeverity(messages: Message[]): string;
 	_dedupeKey(message: Message, normalizePunctuation: boolean): string;
 }
@@ -61,7 +64,7 @@ QUnit.module("MessageHandler - error categorization");
 function categorize(status: number | undefined) {
 	const handler = new MessageHandler();
 	const error = { status, message: "test" };
-	const result = internals(handler)._categorizeHttpError(error);
+	const result = internals(handler)._defaultCategorize(error, status).category;
 	handler.destroy();
 	return result;
 }
@@ -87,10 +90,138 @@ QUnit.test("maps HTTP status codes to ErrorCategory buckets", (assert: Assert) =
 QUnit.test("statusCode property is also checked", (assert: Assert) => {
 	const handler = new MessageHandler();
 	const error = { statusCode: 404, message: "test" };
-	const result = internals(handler)._categorizeHttpError(error);
+	const result = internals(handler)._defaultCategorize(error, error.statusCode).category;
 	handler.destroy();
 	assert.strictEqual(result, Types.ErrorCategory.NOT_FOUND, "statusCode fallback works");
 });
+
+// ============================================================
+// Module: MessageHandler - HTTP categorize seam
+// ============================================================
+QUnit.module("MessageHandler - HTTP categorize seam");
+
+QUnit.test(
+	"constructor categorize option is invoked with (error, status) and its result drives routing",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const warnStub = this.stub(MessageBox, "warning");
+		const categorizer = this.spy(
+			(_error: Types.IHttpError, _status: number | undefined): Types.IHttpErrorCategory => ({
+				category: Types.ErrorCategory.VALIDATION,
+				type: MessageType.Warning,
+				displayMode: Types.MessageDisplayMode.BOX,
+				displayTitle: "Custom Title",
+			}),
+		);
+		const handler = new MessageHandler({ categorize: categorizer });
+		const error = { status: 422, message: "validation failed" } as Types.IHttpError;
+
+		handler.handleHttpError(error, "Input invalid", { logToConsole: false });
+
+		assert.ok(categorizer.calledOnce, "categorizer invoked once");
+		assert.strictEqual(categorizer.firstCall.args[0], error, "error forwarded");
+		assert.strictEqual(
+			categorizer.firstCall.args[1],
+			422,
+			"status extracted from error.status",
+		);
+		assert.ok(warnStub.calledOnce, "Warning MessageBox used per categorizer.type");
+		assert.strictEqual(warnStub.firstCall.args[0], "Input invalid", "Text forwarded verbatim");
+		const boxOpts = warnStub.firstCall.args[1] as { title?: string };
+		assert.strictEqual(
+			boxOpts.title,
+			"Custom Title",
+			"displayTitle forwarded as MessageBox title",
+		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"setCategorize swaps the categorizer at runtime",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const errorStub = this.stub(MessageBox, "error");
+		const infoStub = this.stub(MessageBox, "information");
+		const handler = new MessageHandler();
+
+		// Default: status 500 -> Error + BOX -> MessageBox.error.
+		handler.handleHttpError(
+			{ status: 500, message: "boom" } as Types.IHttpError,
+			"Server down",
+			{
+				logToConsole: false,
+			},
+		);
+		assert.strictEqual(
+			errorStub.callCount,
+			1,
+			"Default categorizer routes 500 to MessageBox.error",
+		);
+
+		// Swap in a categorizer that forces Information + BOX for any status.
+		handler.setCategorize(() => ({
+			category: Types.ErrorCategory.TECHNICAL,
+			type: MessageType.Information,
+			displayMode: Types.MessageDisplayMode.BOX,
+		}));
+		handler.handleHttpError(
+			{ status: 500, message: "boom" } as Types.IHttpError,
+			"Server down",
+			{
+				logToConsole: false,
+			},
+		);
+		assert.strictEqual(
+			infoStub.callCount,
+			1,
+			"Swapped categorizer routes 500 to MessageBox.information",
+		);
+		assert.strictEqual(errorStub.callCount, 1, "MessageBox.error not called again after swap");
+
+		// Reset to default.
+		handler.setCategorize(undefined);
+		handler.handleHttpError(
+			{ status: 500, message: "boom" } as Types.IHttpError,
+			"Server down",
+			{
+				logToConsole: false,
+			},
+		);
+		assert.strictEqual(errorStub.callCount, 2, "Passing undefined restores the default");
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"per-call IHttpErrorOptions overrides win over the categorizer result",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const toastStub = this.stub(MessageToast, "show");
+		const boxStub = this.stub(MessageBox, "error");
+		const handler = new MessageHandler({
+			categorize: () => ({
+				category: Types.ErrorCategory.TECHNICAL,
+				type: MessageType.Error,
+				displayMode: Types.MessageDisplayMode.BOX,
+			}),
+		});
+
+		handler.handleHttpError(
+			{ status: 500, message: "boom" } as Types.IHttpError,
+			"Server down",
+			{
+				displayMode: Types.MessageDisplayMode.TOAST,
+				logToConsole: false,
+			},
+		);
+
+		assert.ok(toastStub.calledOnce, "Per-call TOAST wins over categorizer BOX");
+		assert.ok(boxStub.notCalled, "MessageBox.error not invoked when displayMode is overridden");
+		assert.strictEqual(toastStub.firstCall.args[0], "Server down", "Text forwarded verbatim");
+
+		handler.destroy();
+	},
+);
 
 // ============================================================
 // Module: MessageHandler - getMessageModel
