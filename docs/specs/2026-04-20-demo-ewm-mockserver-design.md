@@ -72,19 +72,21 @@ The mockserver entry runs before `ui5-tooling-transpile-middleware` so mock URLs
 packages/demo-app/webapp/mockdata/
   v2/
     metadata.xml
-    WarehouseOrder.json
-    WarehouseTask.json
+    WarehouseOrderSet.json
+    WarehouseTaskSet.json
     handlers/
       warehouseOrderHandler.ts
       warehouseTaskHandler.ts
   v4/
     metadata.xml
-    WarehouseOrder.json
-    WarehouseTask.json
+    WarehouseOrderSet.json
+    WarehouseTaskSet.json
     handlers/
       warehouseOrderHandler.ts
       warehouseTaskHandler.ts
 ```
+
+Seed JSON files must be named after the OData EntitySet (`WarehouseOrderSet`, `WarehouseTaskSet`), not the EntityType. fe-mockserver resolves mockdata by `entitySet.name`, so `WarehouseOrder.json` would not be picked up.
 
 Seed data is small: 5 `WarehouseOrder` rows, ~12 `WarehouseTask` rows across `PICK`, `PUT`, and `REPL` activity types. Enough to show paging and filtering without being tedious.
 

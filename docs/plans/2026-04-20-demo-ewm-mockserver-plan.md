@@ -17,13 +17,13 @@
 **Create:**
 
 - `packages/demo-app/webapp/mockdata/v2/metadata.xml`
-- `packages/demo-app/webapp/mockdata/v2/WarehouseOrder.json`
-- `packages/demo-app/webapp/mockdata/v2/WarehouseTask.json`
+- `packages/demo-app/webapp/mockdata/v2/WarehouseOrderSet.json`
+- `packages/demo-app/webapp/mockdata/v2/WarehouseTaskSet.json`
 - `packages/demo-app/webapp/mockdata/v2/handlers/warehouseOrderHandler.ts`
 - `packages/demo-app/webapp/mockdata/v2/handlers/warehouseTaskHandler.ts`
 - `packages/demo-app/webapp/mockdata/v4/metadata.xml`
-- `packages/demo-app/webapp/mockdata/v4/WarehouseOrder.json`
-- `packages/demo-app/webapp/mockdata/v4/WarehouseTask.json`
+- `packages/demo-app/webapp/mockdata/v4/WarehouseOrderSet.json`
+- `packages/demo-app/webapp/mockdata/v4/WarehouseTaskSet.json`
 - `packages/demo-app/webapp/mockdata/v4/handlers/warehouseOrderHandler.ts`
 - `packages/demo-app/webapp/mockdata/v4/handlers/warehouseTaskHandler.ts`
 - `packages/demo-app/webapp/view/MessagingOData.view.xml`
@@ -123,8 +123,8 @@ Goal: stand up the V2 OData endpoint so `/sap/opu/odata/sap/API_WAREHOUSEORDER_2
 **Files:**
 
 - Create: `packages/demo-app/webapp/mockdata/v2/metadata.xml`
-- Create: `packages/demo-app/webapp/mockdata/v2/WarehouseOrder.json`
-- Create: `packages/demo-app/webapp/mockdata/v2/WarehouseTask.json`
+- Create: `packages/demo-app/webapp/mockdata/v2/WarehouseOrderSet.json`
+- Create: `packages/demo-app/webapp/mockdata/v2/WarehouseTaskSet.json`
 - Modify: `packages/demo-app/ui5.yaml`
 
 - [ ] **Step 1: Write `packages/demo-app/webapp/mockdata/v2/metadata.xml`**
@@ -210,7 +210,9 @@ EDMX V2 with entity types `WarehouseOrder` and `WarehouseTask`, an entity contai
 </edmx:Edmx>
 ```
 
-- [ ] **Step 2: Write `packages/demo-app/webapp/mockdata/v2/WarehouseOrder.json`**
+- [ ] **Step 2: Write `packages/demo-app/webapp/mockdata/v2/WarehouseOrderSet.json`**
+
+The fe-mockserver `MockDataEntitySet.read` implementation resolves seed files by `entitySet.name`, so the JSON file must match the EntitySet name (not the EntityType name) for mockdata to load.
 
 ```json
 [
@@ -267,7 +269,7 @@ EDMX V2 with entity types `WarehouseOrder` and `WarehouseTask`, an entity contai
 ]
 ```
 
-- [ ] **Step 3: Write `packages/demo-app/webapp/mockdata/v2/WarehouseTask.json`**
+- [ ] **Step 3: Write `packages/demo-app/webapp/mockdata/v2/WarehouseTaskSet.json`**
 
 Twelve tasks: one on 1000001 (PICK), three on 1000002 (PICK/PICK/PUT), two on 1000042 (REPL/PUT), two on 1000007 (PICK/PICK), four on 1000091 (PICK/PICK/PUT/REPL). Use sequential `WarehouseTask` keys `2000001`-`2000012`. Sample row:
 
@@ -343,8 +345,8 @@ Goal: mount the V4 twin of Task 2.
 **Files:**
 
 - Create: `packages/demo-app/webapp/mockdata/v4/metadata.xml`
-- Create: `packages/demo-app/webapp/mockdata/v4/WarehouseOrder.json`
-- Create: `packages/demo-app/webapp/mockdata/v4/WarehouseTask.json`
+- Create: `packages/demo-app/webapp/mockdata/v4/WarehouseOrderSet.json`
+- Create: `packages/demo-app/webapp/mockdata/v4/WarehouseTaskSet.json`
 - Modify: `packages/demo-app/ui5.yaml`
 
 - [ ] **Step 1: Write `packages/demo-app/webapp/mockdata/v4/metadata.xml`**
@@ -421,7 +423,7 @@ CSDL V4 with the same conceptual model. Key differences from V2: `edmx` namespac
 
 - [ ] **Step 2: Write V4 seed JSON**
 
-Use the same seed content as the V2 files, but V4 `DateTimeOffset` is ISO 8601 (e.g. `"2026-04-17T00:00:00Z"`), not `/Date(...)/`. Produce `packages/demo-app/webapp/mockdata/v4/WarehouseOrder.json` and `WarehouseTask.json` with identical keys but ISO timestamps.
+Use the same seed content as the V2 files, but V4 `DateTimeOffset` is ISO 8601 (e.g. `"2026-04-17T00:00:00Z"`), not `/Date(...)/`. Produce `packages/demo-app/webapp/mockdata/v4/WarehouseOrderSet.json` and `WarehouseTaskSet.json` with identical keys but ISO timestamps.
 
 - [ ] **Step 3: Register V4 service in `ui5.yaml`**
 
@@ -865,7 +867,7 @@ import fs from "node:fs/promises";
 async function loadOrders(): Promise<Array<Record<string, unknown>>> {
 	const p = path.resolve(
 		process.cwd(),
-		"packages/demo-app/webapp/mockdata/v2/WarehouseOrder.json",
+		"packages/demo-app/webapp/mockdata/v2/WarehouseOrderSet.json",
 	);
 	return JSON.parse(await fs.readFile(p, "utf8"));
 }
