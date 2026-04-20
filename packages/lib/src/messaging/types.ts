@@ -171,18 +171,21 @@ export interface IAttachOptions {
 /** Options for `MessageHandler.showMessageView()`. */
 export interface IMessageViewOptions {
 	/**
-	 * Optional i18n key for the dialog title. Resolved against the
+	 * Optional i18n key for the dialog title, resolved against the
 	 * consumer's own i18n bundle. When omitted, the title falls back to
-	 * a plain English severity label ("Error", "Warning", "Success",
-	 * "Information", or "Messages" for mixed / none). Supply a key to
-	 * localize.
+	 * a severity-based label from the `sap.m` resource bundle
+	 * (`MSGBOX_TITLE_ERROR` / `_WARNING` / `_SUCCESS` / `_INFO`, or
+	 * `MESSAGE_VIEW_ARIA_LABEL` for mixed / none) — already localized in
+	 * every UI5-supported locale. Supply a key to override with your
+	 * own wording.
 	 */
 	titleKey?: string;
 
 	/**
 	 * Optional i18n key for the close-button label, resolved against the
 	 * consumer's own i18n bundle. When omitted, the label falls back to
-	 * the plain English string "Close". Supply a key to localize.
+	 * the `sap.m` resource bundle's `MSGBOX_CLOSE` — already localized.
+	 * Supply a key to override.
 	 */
 	closeLabelKey?: string;
 

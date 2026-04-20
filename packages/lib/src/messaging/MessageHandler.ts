@@ -10,6 +10,7 @@ import BaseObject from "sap/ui/base/Object";
 // @ts-expect-error -- sap/ui/base/BindingParser is a UI5 internal module without official type declarations in @openui5/types
 import BindingParser from "sap/ui/base/BindingParser";
 import type Component from "sap/ui/core/Component";
+import Lib from "sap/ui/core/Lib";
 import type { ValueState } from "sap/ui/core/library";
 import Messaging from "sap/ui/core/Messaging";
 import Message from "sap/ui/core/message/Message";
@@ -694,7 +695,7 @@ export default class MessageHandler extends BaseObject {
 		const groupName = options?.groupName ?? title;
 		const closeText = options?.closeLabelKey
 			? this._resolveText(options.closeLabelKey)
-			: "Close";
+			: (Lib.getResourceBundleFor("sap.m")?.getText("MSGBOX_CLOSE") ?? "Close");
 
 		const items = messages.map(
 			(message) =>
@@ -768,17 +769,24 @@ export default class MessageHandler extends BaseObject {
 	}
 
 	private _severityLabel(type: MessageType): string {
+		// Resolve against sap.m's resource bundle so the fallback is
+		// localized in every UI5-supported locale. sap.m is always loaded
+		// by the time this runs (the handler imports MessageBox, Dialog,
+		// MessageView from it), so getResourceBundleFor returns sync. The
+		// English string in each branch is a last-resort fallback for the
+		// unlikely case the bundle is unavailable.
+		const bundle = Lib.getResourceBundleFor("sap.m");
 		switch (type) {
 			case MessageType.Error:
-				return "Error";
+				return bundle?.getText("MSGBOX_TITLE_ERROR") ?? "Error";
 			case MessageType.Warning:
-				return "Warning";
+				return bundle?.getText("MSGBOX_TITLE_WARNING") ?? "Warning";
 			case MessageType.Information:
-				return "Information";
+				return bundle?.getText("MSGBOX_TITLE_INFO") ?? "Information";
 			case MessageType.Success:
-				return "Success";
+				return bundle?.getText("MSGBOX_TITLE_SUCCESS") ?? "Success";
 			default:
-				return "Messages";
+				return bundle?.getText("MESSAGE_VIEW_ARIA_LABEL") ?? "Messages";
 		}
 	}
 }

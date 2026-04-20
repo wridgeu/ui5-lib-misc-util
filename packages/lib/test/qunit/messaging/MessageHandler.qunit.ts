@@ -2,6 +2,7 @@ import Log from "sap/base/Log";
 import Dialog from "sap/m/Dialog";
 import MessageBox from "sap/m/MessageBox";
 import MessageToast from "sap/m/MessageToast";
+import Lib from "sap/ui/core/Lib";
 import Messaging from "sap/ui/core/Messaging";
 import Message from "sap/ui/core/message/Message";
 import MessageProcessor from "sap/ui/core/message/MessageProcessor";
@@ -1395,6 +1396,40 @@ QUnit.test(
 			dialog?.getState(),
 			MessageType.Error,
 			"Dialog state = hardest severity",
+		);
+
+		dialog?.destroy();
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"showMessageView default title and close label come from the sap.m resource bundle",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Dialog.prototype, "open");
+		const handler = new MessageHandler(makeComponent());
+
+		handler.showMessageView([makeMessage({ type: MessageType.Error, text: "boom" })]);
+
+		const dialog = internals(handler)._activeMessageViewDialog;
+		assert.ok(dialog, "Dialog opened");
+		// The sap.m bundle ships MSGBOX_TITLE_ERROR and MSGBOX_CLOSE in every
+		// supported locale. With the default (no titleKey/closeLabelKey), the
+		// handler resolves both against that bundle rather than hardcoded
+		// English. The exact text depends on the test locale, but it must
+		// equal whatever sap.m returns for these keys.
+		const sapmBundle = Lib.getResourceBundleFor("sap.m") as ResourceBundle | undefined;
+		assert.ok(sapmBundle, "sap.m bundle is loaded in the test environment");
+		assert.strictEqual(
+			dialog?.getTitle(),
+			sapmBundle?.getText("MSGBOX_TITLE_ERROR"),
+			"Default title comes from sap.m MSGBOX_TITLE_ERROR",
+		);
+		const closeButton = dialog?.getButtons()[0];
+		assert.strictEqual(
+			closeButton?.getText(),
+			sapmBundle?.getText("MSGBOX_CLOSE"),
+			"Default close-button label comes from sap.m MSGBOX_CLOSE",
 		);
 
 		dialog?.destroy();
