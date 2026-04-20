@@ -1263,6 +1263,8 @@ Goal: a second V2 model registered with a custom `dispatcher` that routes dispat
 
 - [ ] **Step 1: Write the dialog fragment**
 
+Place fragment at `packages/demo-app/webapp/view/dialogs/DispatchedMessagesDialog.fragment.xml`:
+
 ```xml
 <core:FragmentDefinition xmlns:core="sap.ui.core" xmlns="sap.m">
 	<Dialog title="{i18n>dispatchedDialogTitle}" contentWidth="480px" contentHeight="320px">
@@ -1298,6 +1300,7 @@ Add to `MessagingOData.controller.ts`:
 ```ts
 import JSONModel from "sap/ui/model/json/JSONModel";
 import type Message from "sap/ui/core/message/Message";
+import type View from "sap/ui/core/mvc/View";
 
 // in the class:
 private _dispatchedModel = new JSONModel({ messages: [] });
@@ -1309,27 +1312,38 @@ public onInit(): void {
 	this.getView()!.setModel(v2Dispatch, "v2dispatch");
 	handler.attachToModel(v2Dispatch, {
 		dispatcher: (messages: Message[]) => {
-			const current = this._dispatchedModel.getProperty("/messages") as unknown[];
-			const entries = messages.map((m) => ({
-				message: m.getMessage(),
-				code: m.getCode(),
-				severity: m.getType(),
-			}));
-			this._dispatchedModel.setProperty("/messages", [...current, ...entries]);
-			if (!this._dispatchedDialogOpen) {
-				this._dispatchedDialogOpen = true;
-				this.getOwnerComponent().getDialogManager().open({
-					name: "demo.util.app.fragment.DispatchedMessagesDialog",
-					controller: this,
-					models: { dispatched: this._dispatchedModel },
-					afterClose: () => { this._dispatchedDialogOpen = false; },
-				});
-			}
+			this._dispatchToDialog(messages);
 		},
 	});
 }
 
-public async onV2Dispatcher(): Promise<void> {
+private _dispatchToDialog(messages: Message[]): void {
+	const current = this._dispatchedModel.getProperty("/messages") as unknown[];
+	const entries = messages.map((m) => ({
+		message: m.getMessage(),
+		code: m.getCode(),
+		severity: m.getType(),
+	}));
+	this._dispatchedModel.setProperty("/messages", [...current, ...entries]);
+	if (!this._dispatchedDialogOpen) {
+		this._dispatchedDialogOpen = true;
+		this.getOwnerComponent().getDialogManager().open({
+			id: "dispatchedMessages",
+			rootView: this.getView() as View,
+			data: this._dispatchedModel,
+			configuration: {
+				fragmentName: "DispatchedMessagesDialog",
+				controllerName: "DispatchedMessagesDialogController",
+				cacheMode: "destroy",
+			},
+		}).on("CLOSE", () => {
+			this._dispatchedDialogOpen = false;
+			this._dispatchedModel.setProperty("/messages", []);
+		});
+	}
+}
+
+public onV2Dispatcher(): void {
 	const v2d = this.getView()!.getModel("v2dispatch") as V2ODataModel;
 	v2d.update(
 		"/WarehouseTaskSet(Warehouse='1710',WarehouseTask='2000010')",
@@ -1337,14 +1351,16 @@ public async onV2Dispatcher(): Promise<void> {
 		{ error: () => undefined },
 	);
 }
-
-public onCloseDispatched(event: sap.ui.base.Event): void {
-	const dialog = (event.getSource() as sap.m.Button).getParent() as sap.m.Dialog;
-	dialog.close();
-}
 ```
 
-Verify the real `DialogManager.open(...)` signature from `packages/lib/src/dialog/DialogManager.ts` and adjust the options property names (`name` vs `fragmentName`, `models` vs `data`) to match the actual API. The real signature is authoritative.
+**Reality check from implementation:** The plan's original `open({ name, controller, models, afterClose })` shape was incorrect. The actual `DialogManager.open()` signature is:
+
+- `id: string`: unique dialog identifier
+- `rootView: View`: the caller's view (used for lifecycle scoping)
+- `data?: object`: passed to the dialog controller's `onData()` hook
+- `configuration: { fragmentName, controllerName, cacheMode?, ... }`: fragment and controller names; no direct `models` or `afterClose` parameters
+
+The close handler is observed via `.on("CLOSE", handler)` on the provider returned from `.open()`, not via an `afterClose` callback option. The dispatcher must instantiate a separate controller class extending `AbstractDialogController` (here: `DispatchedMessagesDialogController`) because `DialogManager` requires each fragment to have its own controller for event resolution. That controller's `onData` hook binds the passed data model to the dialog under the expected alias (`dispatched`). See authoritative source: `packages/lib/src/dialog/types.ts` for `DialogOpenProperties` and `packages/demo-app/webapp/controller/dialogs/DispatchedMessagesDialogController.controller.ts` for the dialog controller pattern.
 
 V4 dispatcher scenario: analogous `V4ODataModel` + bound action invocation that fails. If the V4 mock can't reproduce the error path easily, leave the V4 dispatcher button disabled with an explainer tooltip and document that the V4 dispatcher semantics are identical.
 
@@ -1363,7 +1379,7 @@ Click the dispatcher button, verify the dialog opens with two list entries (the 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add packages/demo-app/webapp/fragment/DispatchedMessagesDialog.fragment.xml packages/demo-app/webapp/controller/MessagingOData.controller.ts packages/demo-app/webapp/view/MessagingOData.view.xml packages/demo-app/webapp/i18n/i18n.properties
+git add packages/demo-app/webapp/view/dialogs/DispatchedMessagesDialog.fragment.xml packages/demo-app/webapp/controller/dialogs/DispatchedMessagesDialogController.controller.ts packages/demo-app/webapp/controller/MessagingOData.controller.ts packages/demo-app/webapp/view/MessagingOData.view.xml packages/demo-app/webapp/i18n/i18n.properties
 git commit -m "feat(demo-app): dispatcher routes to DialogManager fragment"
 ```
 

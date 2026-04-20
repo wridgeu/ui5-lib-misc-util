@@ -102,7 +102,7 @@ Added under `packages/demo-app/webapp/`:
 
 - `view/MessagingOData.view.xml` + `controller/MessagingOData.controller.ts`
 - `view/ODataPromisifier.view.xml` + `controller/ODataPromisifier.controller.ts`
-- `fragment/DispatchedMessagesDialog.fragment.xml` (opened via `DialogManager`)
+- `view/dialogs/DispatchedMessagesDialog.fragment.xml` (opened via `DialogManager`)
 
 `controller/Messaging.controller.ts` and `view/Messaging.view.xml` are not modified.
 
