@@ -1,8 +1,8 @@
-<mvc:View controllerName="demo.util.app.controller.GridvisBasicTablar"
+<mvc:View controllerName="demo.util.app.controller.GridvisAdvancedTablar"
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core"
-	xmlns:basicTablar="ui5.misc.util.gridvis.basictablar">
-	<Page id="basicTablarPage" title="BasicTablar Demo" showNavButton="true" navButtonPress=".onNavBack">
+	xmlns:advancedtablar="ui5.misc.util.gridvis.advancedtablar">
+	<Page id="advancedtablarPage" title="AdvancedTablar Demo" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<Panel headerText="Playground" class="sapUiSmallMarginBottom">
@@ -20,7 +20,7 @@
 										<core:Item key="fixedInFixed" text="Fixed cells, fixed box" />
 										<core:Item key="overflow" text="Overflow (narrow box)" />
 										<core:Item key="autoCells" text="Auto-sized cells" />
-										<core:Item key="largeGrid" text="Large 10x10 grid" />
+										<core:Item key="largeGrid" text="Large 10×10 grid" />
 									</items>
 								</Select>
 							</VBox>
@@ -33,6 +33,7 @@
 										<core:Item key="sparse" text="Sparse" />
 										<core:Item key="full" text="Full 3x3" />
 										<core:Item key="spanning" text="Spanning" />
+										<core:Item key="multiSwap" text="Multi-swap" />
 										<core:Item key="content" text="Content" />
 									</items>
 								</Select>
@@ -86,11 +87,22 @@
 								<Input id="heightInput" value="{playground>/height}" width="5.5rem" valueLiveUpdate="true" placeholder="(auto)" />
 							</VBox>
 							<VBox class="sapUiTinyMarginEnd">
-								<Label text="Corners" labelFor="cornerSelect" />
-								<Select id="cornerSelect" selectedKey="{playground>/cornerStyle}" change=".onCornerStyleChange" width="6rem">
+								<Label text="Rot." labelFor="rotationSelect" />
+								<Select id="rotationSelect" selectedKey="{playground>/rotation}" width="5rem">
 									<items>
-										<core:Item key="rounded" text="Round" />
-										<core:Item key="sharp" text="Sharp" />
+										<core:Item key="0" text="0°" />
+										<core:Item key="90" text="90°" />
+										<core:Item key="180" text="180°" />
+										<core:Item key="270" text="270°" />
+									</items>
+								</Select>
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Corners" labelFor="cornerSelect" />
+								<Select id="cornerSelect" selectedKey="{playground>/cornerShape}" width="6rem">
+									<items>
+										<core:Item key="Rounded" text="Round" />
+										<core:Item key="Sharp" text="Sharp" />
 									</items>
 								</Select>
 							</VBox>
@@ -108,14 +120,45 @@
 							</VBox>
 						</HBox>
 
-						<!-- Row 3: Drag & drop toggles. -->
+						<!-- Row 3: Drag & drop + debug. -->
 						<HBox alignItems="End" wrap="Wrap">
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Placement" labelFor="placementModeSelect" />
+								<SegmentedButton id="placementModeSelect" selectedKey="{playground>/placementMode}" width="10rem">
+									<items>
+										<SegmentedButtonItem key="Strict" text="Strict" />
+										<SegmentedButtonItem key="NearestFit" text="Nearest fit" />
+									</items>
+								</SegmentedButton>
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Swap mode" labelFor="swapModeSelect" />
+								<SegmentedButton id="swapModeSelect" selectedKey="{playground>/swapMode}" width="9rem">
+									<items>
+										<SegmentedButtonItem key="Single" text="Single" />
+										<SegmentedButtonItem key="Multi" text="Multi" />
+									</items>
+								</SegmentedButton>
+							</VBox>
 							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 								<CheckBox text="DnD" selected="{playground>/dragDropEnabled}" />
 							</VBox>
 							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 								<CheckBox text="Swap" selected="{playground>/dropSwapEnabled}" />
 							</VBox>
+							<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+								<CheckBox text="Auto" selected="{playground>/dragDropAutoUpdate}" />
+								<Button id="autoInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onAutoInfoPress" class="sapUiNoMarginBegin" />
+							</HBox>
+							<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+								<CheckBox text="Swap indicator" selected="{playground>/showSwapDestination}" />
+								<Button id="destInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onDestInfoPress" class="sapUiNoMarginBegin" />
+							</HBox>
+							<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom"
+								visible="{= ${playground>/activePreset} === 'content'}">
+								<CheckBox text="Rot. aware" selected="{playground>/rotationAwareContent}" />
+								<Button id="rotAwareInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onRotAwareInfoPress" class="sapUiNoMarginBegin" />
+							</HBox>
 							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 								<CheckBox text="Debug grid" selected="{playground>/showGrid}" />
 							</VBox>
@@ -175,64 +218,98 @@
 				</Toolbar>
 
 				<HBox justifyContent="Center" width="100%">
-					<basicTablar:BasicTablar id="demoBasicTablar"
+					<advancedtablar:AdvancedTablar id="demoAdvancedTablar"
 						visible="{= ${playground>/activePreset} !== 'content'}"
 						columns="{playground>/columns}" rows="{playground>/rows}"
 						cellWidth="{playground>/cellWidth}" cellHeight="{playground>/cellHeight}"
 						width="{playground>/width}" height="{playground>/height}"
 						gap="{playground>/gap}"
+						rotation="{= parseInt(${playground>/rotation}) }"
+						cornerShape="{playground>/cornerShape}"
 						design="{playground>/design}"
 						dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
+						swapMode="{playground>/swapMode}"
+						dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"
 						showGrid="{playground>/showGrid}"
+						showSwapDestination="{playground>/showSwapDestination}"
+						placementMode="{playground>/placementMode}"
 						press=".onCellPress"
 						dropRequested=".onDropRequested"
 						drop=".onCellDrop"
-						items="{tablar>/items}">
-						<basicTablar:BasicTablarItem
-							key="{tablar>key}"
-							column="{tablar>column}" row="{tablar>row}"
-							columnSpan="{tablar>columnSpan}" rowSpan="{tablar>rowSpan}"
-							title="{tablar>title}" subtitle="{tablar>subtitle}"
-							state="{tablar>state}"
-							locked="{tablar>locked}" />
-					</basicTablar:BasicTablar>
+						rotateRequested=".onRotateRequested"
+						items="{advancedtablar>/items}">
+						<advancedtablar:AdvancedTablarItem
+							key="{advancedtablar>key}"
+							column="{advancedtablar>column}" row="{advancedtablar>row}"
+							columnSpan="{advancedtablar>columnSpan}" rowSpan="{advancedtablar>rowSpan}"
+							title="{advancedtablar>title}" subtitle="{advancedtablar>subtitle}"
+							state="{advancedtablar>state}"
+							locked="{advancedtablar>locked}" />
+					</advancedtablar:AdvancedTablar>
 
-					<basicTablar:BasicTablar id="demoBasicTablarCustom"
+					<advancedtablar:AdvancedTablar id="demoAdvancedTablarCustom"
 						visible="{= ${playground>/activePreset} === 'content'}"
 						columns="{playground>/columns}" rows="{playground>/rows}"
 						cellWidth="{playground>/cellWidth}" cellHeight="{playground>/cellHeight}"
 						width="{playground>/width}" height="{playground>/height}"
 						gap="{playground>/gap}"
+						rotation="{= parseInt(${playground>/rotation}) }"
+						cornerShape="{playground>/cornerShape}"
 						design="{playground>/design}"
 						dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
+						swapMode="{playground>/swapMode}"
+						dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"
 						showGrid="{playground>/showGrid}"
+						showSwapDestination="{playground>/showSwapDestination}"
+						placementMode="{playground>/placementMode}"
 						press=".onCellPress"
 						dropRequested=".onDropRequested"
-						drop=".onCellDrop">
-						<basicTablar:BasicTablarItem key="dash-1" column="1" row="1" columnSpan="2" rowSpan="1" state="success">
+						drop=".onCellDrop"
+						rotateRequested=".onRotateRequested">
+						<advancedtablar:AdvancedTablarItem key="dash-1" column="1" row="1" columnSpan="2" rowSpan="1" state="success">
 							<VBox>
+								<customData>
+									<core:CustomData key="rotation-aware"
+										value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
+										writeToDom="true" />
+								</customData>
 								<Title text="Dashboard" level="H6" />
 								<ProgressIndicator percentValue="72" displayValue="72%" state="Success" />
 							</VBox>
-						</basicTablar:BasicTablarItem>
-						<basicTablar:BasicTablarItem key="action-1" column="3" row="1" columnSpan="1" rowSpan="1">
+						</advancedtablar:AdvancedTablarItem>
+						<advancedtablar:AdvancedTablarItem key="action-1" column="3" row="1" columnSpan="1" rowSpan="1" state="">
 							<VBox>
+								<customData>
+									<core:CustomData key="rotation-aware"
+										value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
+										writeToDom="true" />
+								</customData>
 								<Title text="Zone A" level="H6" />
 								<Button text="Inspect" press=".onItemAction('action-1')" type="Transparent" />
 							</VBox>
-						</basicTablar:BasicTablarItem>
-						<basicTablar:BasicTablarItem key="status-1" column="4" row="1" columnSpan="1" rowSpan="1" state="warning">
+						</advancedtablar:AdvancedTablarItem>
+						<advancedtablar:AdvancedTablarItem key="status-1" column="4" row="1" columnSpan="1" rowSpan="1" state="warning">
 							<VBox>
+								<customData>
+									<core:CustomData key="rotation-aware"
+										value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
+										writeToDom="true" />
+								</customData>
 								<ObjectStatus text="Maintenance" state="Warning" />
 							</VBox>
-						</basicTablar:BasicTablarItem>
-						<basicTablar:BasicTablarItem key="action-2" column="1" row="2" columnSpan="2" rowSpan="1" state="occupied">
+						</advancedtablar:AdvancedTablarItem>
+						<advancedtablar:AdvancedTablarItem key="action-2" column="1" row="2" columnSpan="2" rowSpan="1" state="occupied">
 							<VBox>
+								<customData>
+									<core:CustomData key="rotation-aware"
+										value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
+										writeToDom="true" />
+								</customData>
 								<Title text="Zone B" level="H6" />
 								<Button text="Details" press=".onItemAction('action-2')" type="Transparent" />
 							</VBox>
-						</basicTablar:BasicTablarItem>
-					</basicTablar:BasicTablar>
+						</advancedtablar:AdvancedTablarItem>
+					</advancedtablar:AdvancedTablar>
 				</HBox>
 
 				<core:Fragment fragmentName="demo.util.app.fragment.KeyboardShortcuts" type="XML" />
@@ -243,15 +320,33 @@
 			<Popover id="coordInfoPopover" title="Grid coordinates" placement="Bottom">
 				<VBox class="sapUiSmallMargin" width="22rem">
 					<Text text="The (column, row) pair is the 1-based logical grid position of the selected item. Column 1 is the leftmost cell, row 1 is the topmost." />
-					<Text class="sapUiTinyMarginTop" text="The display updates on press and on successful drop." />
+					<Text class="sapUiTinyMarginTop" text="The display updates on press and on successful drop. Rotation does not change logical coordinates; a rotated AdvancedTablar renders items in different physical positions but their logical column/row values stay the same." />
+				</VBox>
+			</Popover>
+			<Popover id="destInfoPopover" title="Swap indicator preview" placement="Bottom">
+				<VBox class="sapUiSmallMargin" width="24rem">
+					<Text text="Toggles the AdvancedTablar's showSwapDestination property. When enabled, swap-mode drops render a secondary, labeled indicator at each displaced item's projected landing cell so the user can see where items will end up before releasing." />
+					<Text class="sapUiTinyMarginTop" text="Most useful with swapMode=Multi, where several items may cascade to free the target. With swapMode=Single, only one displaced item lands in the source cell and the signal is usually obvious from the primary indicator alone." />
 				</VBox>
 			</Popover>
 			<Popover id="noDropInfoPopover" title="No-Drop Zones" placement="Bottom">
 				<VBox class="sapUiSmallMargin" width="24rem">
 					<Text text="Why a picker, not a checkbox? &quot;No-drop&quot; is not a single library feature; there is no noDrop property. It is a UX outcome that consumers achieve through two independent mechanisms with different trade-offs. This selector lets you compare them on the same cells (3,3) and (4,3)." />
-					<Text class="sapUiSmallMarginTop" text="dropFilter (non-visual): a predicate set on the BasicTablar via setDropFilter((draggedItem, column, row, occupyingItems) => boolean). Returning false vetoes the drop; the indicator turns red and dropRequested still fires. occupyingItems lets the filter inspect what the drop would land on. The cell stays empty regardless of layout, so this works on every preset." />
-					<Text class="sapUiSmallMarginTop" text="Locked placeholder (visual): a regular BasicTablarItem with locked=true and a custom state (here noDropZone) is inserted into the items model at each restricted cell. The library prevents drag, swap, and displacement; consumer CSS targeting .ui5MiscUtilBasicTablarCell--noDropZone supplies the hatched red look. Placeholders are skipped where the layout already occupies the cell, so the States preset shows both, while presets that cover (3,3)/(4,3) show fewer or none." />
+					<Text class="sapUiSmallMarginTop" text="dropFilter (non-visual): a predicate set on the AdvancedTablar via setDropFilter((draggedItem, column, row, occupyingItems, displacedPlacements) => boolean). Returning false vetoes the drop; the indicator turns red and dropRequested still fires. occupyingItems and displacedPlacements let the filter inspect what the drop would land on / displace. The cell stays empty regardless of layout, so this works on every preset." />
+					<Text class="sapUiSmallMarginTop" text="Locked placeholder (visual): a regular AdvancedTablarItem with locked=true and a custom state (here noDropZone) is inserted into the items model at each restricted cell. The library prevents drag, swap, and displacement; consumer CSS targeting .ui5MiscUtilAdvancedTablarCell--noDropZone supplies the hatched red look. Placeholders are skipped where the layout already occupies the cell, so the States preset shows both, while presets that cover (3,3)/(4,3) show fewer or none." />
 					<Text class="sapUiSmallMarginTop" text="The two are not mutually exclusive in real apps; a consumer can combine them (filter for the strict guarantee, placeholder for the visible marker). The picker keeps them separate here only so the difference is visible." />
+				</VBox>
+			</Popover>
+			<Popover id="rotAwareInfoPopover" title="Rotation-Aware Content" placement="Bottom">
+				<VBox class="sapUiSmallMargin" width="22rem">
+					<Text text="Consumer-side CSS. The library rotates item positions and swaps spans, but content stays upright. Apply a CSS transform via core:CustomData with writeToDom, bound to the grid rotation value." />
+					<Text text="At 90/270 degrees, content renders sideways because CSS transform rotates visually without reflowing layout. Use square cells to avoid distortion. For proper vertical text, consider writing-mode instead of transform." class="sapUiTinyMarginTop" />
+				</VBox>
+			</Popover>
+			<Popover id="autoInfoPopover" title="Auto-update on drop" placement="Bottom">
+				<VBox class="sapUiSmallMargin" width="22rem">
+					<Text text="Controls the AdvancedTablar's dragDropAutoUpdate property. When enabled (default), a successful drop automatically updates the dragged item's column/row — and any swapped items' positions — inside the library. The consumer just observes the drop event." />
+					<Text class="sapUiTinyMarginTop" text="When disabled, the library fires drop with the intended target but does not move any items. The consumer is then responsible for applying the change (e.g. after validating against a backend, or routing through a state manager). Combine with preventDefault() on dropRequested to deny drops entirely." />
 				</VBox>
 			</Popover>
 		</dependents>

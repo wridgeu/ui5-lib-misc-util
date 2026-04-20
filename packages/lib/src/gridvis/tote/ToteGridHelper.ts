@@ -74,7 +74,7 @@ export function clampSpan(
 
 /**
  * Rectangle-vs-existing-segments overlap check. Mirrors
- * `tablar/TablarGridHelper.ts#checkCollision` in shape; duplicated here
+ * `advancedtablar/AdvancedTablarGridHelper.ts#checkCollision` in shape; duplicated here
  * rather than imported across modules so each `gridvis/*` submodule
  * stays independently extractable.
  *

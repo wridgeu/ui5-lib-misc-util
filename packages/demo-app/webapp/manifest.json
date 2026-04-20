@@ -78,14 +78,14 @@
 					"target": "messageBoxSequencer"
 				},
 				{
+					"name": "gridvisAdvancedTablar",
+					"pattern": "gridvis-advancedtablar",
+					"target": "gridvisAdvancedTablar"
+				},
+				{
 					"name": "gridvisTablar",
 					"pattern": "gridvis-tablar",
 					"target": "gridvisTablar"
-				},
-				{
-					"name": "gridvisBasicTablar",
-					"pattern": "gridvis-basictablar",
-					"target": "gridvisBasicTablar"
 				},
 				{
 					"name": "gridvisTote",
@@ -120,12 +120,12 @@
 					"viewName": "MessageBoxSequencer",
 					"viewLevel": 2
 				},
-				"gridvisTablar": {
-					"viewName": "GridvisTablar",
+				"gridvisAdvancedTablar": {
+					"viewName": "GridvisAdvancedTablar",
 					"viewLevel": 2
 				},
-				"gridvisBasicTablar": {
-					"viewName": "GridvisBasicTablar",
+				"gridvisTablar": {
+					"viewName": "GridvisTablar",
 					"viewLevel": 2
 				},
 				"gridvisTote": {

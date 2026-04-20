@@ -145,7 +145,7 @@ QUnit.test("renders with role=grid and aria-col/rowcount", async (assert: Assert
 	assert.strictEqual(root.getAttribute("aria-rowcount"), "3", "aria-rowcount matches maxRows");
 	// `tooltip` emits the standard HTML `title` attribute (hover text).
 	// Accessible naming is the consumer's responsibility via `ariaLabelledBy`,
-	// matching the convention used by Tablar and other UI5 grid-style controls.
+	// matching the convention used by AdvancedTablar and other UI5 grid-style controls.
 	assert.strictEqual(root.getAttribute("title"), "Playground", "title from tooltip");
 	assert.ok(root.classList.contains("ui5MiscUtilDynamicGrid"), "root class present");
 	grid.destroy();

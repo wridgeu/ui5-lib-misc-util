@@ -1,0 +1,3316 @@
+// @ts-expect-error -- sap/ui/qunit/utils/nextUIUpdate has no type declaration in @openui5/types
+import nextUIUpdate from "sap/ui/qunit/utils/nextUIUpdate";
+import * as AdvancedTablarGridHelper from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarGridHelper";
+import AdvancedTablar, {
+	SWAP_ANIMATION_ID,
+	type $AdvancedTablarSettings,
+	type DisplacementPlacement,
+} from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablar";
+import type {
+	AdvancedTablar$DropRequestedEvent,
+	AdvancedTablar$DropRequestedEventParameters,
+} from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablar";
+import AdvancedTablarItem, {
+	type $AdvancedTablarItemSettings,
+} from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarItem";
+
+// The generated `$AdvancedTablarSettings` interface lists properties, aggregations
+// and events, but the UI5 type generator does not emit associations. The
+// `ariaLabelledBy` association (and its generated accessor methods) is
+// therefore merged in locally so tests can exercise it end-to-end.
+type AdvancedTablarTestSettings = $AdvancedTablarSettings & {
+	ariaLabelledBy?: Array<string>;
+};
+
+declare module "ui5/misc/util/gridvis/advancedtablar/AdvancedTablar" {
+	export default interface AdvancedTablar {
+		getAriaLabelledBy(): string[];
+		addAriaLabelledBy(sId: string): this;
+		removeAriaLabelledBy(sId: string): string | null;
+	}
+}
+
+function createAdvancedTablar(settings?: AdvancedTablarTestSettings) {
+	return new AdvancedTablar(settings);
+}
+
+function createItem(settings?: $AdvancedTablarItemSettings) {
+	return new AdvancedTablarItem(settings);
+}
+
+// ============================================================
+// Module: AdvancedTablar
+// ============================================================
+QUnit.module("AdvancedTablar");
+
+QUnit.test("default property values", (assert: Assert) => {
+	const advancedtablar = createAdvancedTablar();
+	assert.strictEqual(advancedtablar.getColumns(), 1, "Default columns");
+	assert.strictEqual(advancedtablar.getRows(), 1, "Default rows");
+	assert.strictEqual(advancedtablar.getRotation(), 0, "Default rotation");
+	assert.strictEqual(advancedtablar.getDragDropEnabled(), false, "DnD disabled by default");
+	advancedtablar.destroy();
+});
+
+QUnit.test("dropFilter property defaults to null", (assert: Assert) => {
+	const advancedtablar = createAdvancedTablar();
+	assert.strictEqual(advancedtablar.getDropFilter(), null, "Default is null");
+	advancedtablar.destroy();
+});
+
+QUnit.test("dropFilter can be set to a function", (assert: Assert) => {
+	const filter = (col: number, _row: number) => col !== 3;
+	const advancedtablar = createAdvancedTablar();
+	advancedtablar.setDropFilter(filter);
+	assert.strictEqual(advancedtablar.getDropFilter(), filter, "Filter function stored");
+	advancedtablar.destroy();
+});
+
+QUnit.test("dropFilter can be reset to null", (assert: Assert) => {
+	const advancedtablar = createAdvancedTablar();
+	advancedtablar.setDropFilter(() => true);
+	advancedtablar.setDropFilter(null);
+	assert.strictEqual(advancedtablar.getDropFilter(), null, "Filter cleared");
+	advancedtablar.destroy();
+});
+
+QUnit.test("items aggregation", (assert: Assert) => {
+	const advancedtablar = createAdvancedTablar();
+	const item = createItem({ key: "a", column: 1, row: 1 });
+	advancedtablar.addItem(item);
+	assert.strictEqual(advancedtablar.getItems().length, 1, "One item added");
+	assert.strictEqual(advancedtablar.getItems()[0].getKey(), "a", "Correct item");
+	advancedtablar.destroy();
+});
+
+QUnit.test("items expose grid coordinates via getters", (assert: Assert) => {
+	const advancedtablar = createAdvancedTablar({ columns: 4, rows: 3 });
+	advancedtablar.addItem(createItem({ key: "a", column: 1, row: 1, columnSpan: 2, rowSpan: 1 }));
+	advancedtablar.addItem(createItem({ key: "b", column: 3, row: 2 }));
+
+	const items = advancedtablar.getItems();
+	assert.strictEqual(items.length, 2);
+	assert.strictEqual(items[0].getColumn(), 1);
+	assert.strictEqual(items[0].getColumnSpan(), 2);
+	assert.strictEqual(items[1].getColumn(), 3);
+	assert.strictEqual(items[1].getRow(), 2);
+	advancedtablar.destroy();
+});
+
+// =================================================================
+// Comprehensive additional tests
+// =================================================================
+
+// ============================================================
+// Module: AdvancedTablar - all property defaults
+// ============================================================
+QUnit.module("AdvancedTablar - all property defaults");
+
+QUnit.test("all defaults are correct", (assert: Assert) => {
+	const advancedtablar = createAdvancedTablar();
+	assert.strictEqual(advancedtablar.getColumns(), 1, "Default columns = 1");
+	assert.strictEqual(advancedtablar.getRows(), 1, "Default rows = 1");
+	assert.strictEqual(advancedtablar.getCellWidth(), "1fr", "Default cellWidth = 1fr");
+	assert.strictEqual(advancedtablar.getCellHeight(), "5rem", "Default cellHeight = 5rem");
+	assert.strictEqual(advancedtablar.getGap(), "0.25rem", "Default gap = 0.25rem");
+	assert.strictEqual(advancedtablar.getRotation(), 0, "Default rotation = 0");
+	assert.strictEqual(
+		advancedtablar.getDragDropEnabled(),
+		false,
+		"Default dragDropEnabled = false",
+	);
+	assert.strictEqual(
+		advancedtablar.getDropSwapEnabled(),
+		false,
+		"Default dropSwapEnabled = false",
+	);
+	assert.strictEqual(
+		advancedtablar.getDragDropAutoUpdate(),
+		true,
+		"Default dragDropAutoUpdate = true",
+	);
+	assert.strictEqual(
+		advancedtablar.getShowSwapDestination(),
+		false,
+		"Default showSwapDestination = false",
+	);
+	advancedtablar.destroy();
+});
+
+// ============================================================
+// Module: AdvancedTablar - property setters
+// ============================================================
+QUnit.module("AdvancedTablar - property setters");
+
+QUnit.test("columns property", (assert: Assert) => {
+	const advancedtablar = createAdvancedTablar({ columns: 4 });
+	assert.strictEqual(advancedtablar.getColumns(), 4, "Initial columns");
+	advancedtablar.setProperty("columns", 8);
+	assert.strictEqual(advancedtablar.getColumns(), 8, "Updated columns");
+	advancedtablar.destroy();
+});
+
+QUnit.test("rows property", (assert: Assert) => {
+	const advancedtablar = createAdvancedTablar({ rows: 3 });
+	assert.strictEqual(advancedtablar.getRows(), 3, "Initial rows");
+	advancedtablar.setProperty("rows", 6);
+	assert.strictEqual(advancedtablar.getRows(), 6, "Updated rows");
+	advancedtablar.destroy();
+});
+
+QUnit.test("cellWidth property", (assert: Assert) => {
+	const advancedtablar = createAdvancedTablar({ cellWidth: "100px" });
+	assert.strictEqual(advancedtablar.getCellWidth(), "100px", "Initial cellWidth");
+	advancedtablar.setProperty("cellWidth", "200px");
+	assert.strictEqual(advancedtablar.getCellWidth(), "200px", "Updated cellWidth");
+	advancedtablar.destroy();
+});
+
+QUnit.test("cellHeight property", (assert: Assert) => {
+	const advancedtablar = createAdvancedTablar({ cellHeight: "10rem" });
+	assert.strictEqual(advancedtablar.getCellHeight(), "10rem", "Initial cellHeight");
+	advancedtablar.setProperty("cellHeight", "3rem");
+	assert.strictEqual(advancedtablar.getCellHeight(), "3rem", "Updated cellHeight");
+	advancedtablar.destroy();
+});
+
+QUnit.test("gap property", (assert: Assert) => {
+	const advancedtablar = createAdvancedTablar({ gap: "1rem" });
+	assert.strictEqual(advancedtablar.getGap(), "1rem", "Initial gap");
+	advancedtablar.setProperty("gap", "0px");
+	assert.strictEqual(advancedtablar.getGap(), "0px", "Updated gap");
+	advancedtablar.destroy();
+});
+
+QUnit.test("rotation property", (assert: Assert) => {
+	const advancedtablar = createAdvancedTablar({ rotation: 90 });
+	assert.strictEqual(advancedtablar.getRotation(), 90, "Initial rotation");
+	advancedtablar.setProperty("rotation", 270);
+	assert.strictEqual(advancedtablar.getRotation(), 270, "Updated rotation");
+	advancedtablar.destroy();
+});
+
+QUnit.test("dragDropEnabled property", (assert: Assert) => {
+	const advancedtablar = createAdvancedTablar({ dragDropEnabled: true });
+	assert.strictEqual(advancedtablar.getDragDropEnabled(), true, "Enabled");
+	advancedtablar.setProperty("dragDropEnabled", false);
+	assert.strictEqual(advancedtablar.getDragDropEnabled(), false, "Disabled");
+	advancedtablar.destroy();
+});
+
+QUnit.test("dropSwapEnabled property", (assert: Assert) => {
+	const advancedtablar = createAdvancedTablar({ dropSwapEnabled: true });
+	assert.strictEqual(advancedtablar.getDropSwapEnabled(), true, "Enabled");
+	advancedtablar.setProperty("dropSwapEnabled", false);
+	assert.strictEqual(advancedtablar.getDropSwapEnabled(), false, "Disabled");
+	advancedtablar.destroy();
+});
+
+QUnit.test("dragDropAutoUpdate property", (assert: Assert) => {
+	const advancedtablar = createAdvancedTablar({ dragDropAutoUpdate: false });
+	assert.strictEqual(advancedtablar.getDragDropAutoUpdate(), false, "Disabled");
+	advancedtablar.setProperty("dragDropAutoUpdate", true);
+	assert.strictEqual(advancedtablar.getDragDropAutoUpdate(), true, "Enabled");
+	advancedtablar.destroy();
+});
+
+QUnit.test("showSwapDestination property", (assert: Assert) => {
+	const advancedtablar = createAdvancedTablar({ showSwapDestination: true });
+	assert.strictEqual(advancedtablar.getShowSwapDestination(), true, "Enabled via constructor");
+	advancedtablar.setProperty("showSwapDestination", false);
+	assert.strictEqual(advancedtablar.getShowSwapDestination(), false, "Disabled via setProperty");
+	advancedtablar.destroy();
+});
+
+// ============================================================
+// Module: AdvancedTablar - items aggregation operations
+// ============================================================
+QUnit.module("AdvancedTablar - items aggregation operations");
+
+QUnit.test("addItem adds items incrementally", (assert: Assert) => {
+	const advancedtablar = createAdvancedTablar();
+	assert.strictEqual(advancedtablar.getItems().length, 0, "Empty initially");
+
+	advancedtablar.addItem(createItem({ key: "a" }));
+	assert.strictEqual(advancedtablar.getItems().length, 1, "After first add");
+
+	advancedtablar.addItem(createItem({ key: "b" }));
+	assert.strictEqual(advancedtablar.getItems().length, 2, "After second add");
+
+	advancedtablar.addItem(createItem({ key: "c" }));
+	assert.strictEqual(advancedtablar.getItems().length, 3, "After third add");
+	advancedtablar.destroy();
+});
+
+QUnit.test("removeItem removes specific item", (assert: Assert) => {
+	const advancedtablar = createAdvancedTablar();
+	const item1 = createItem({ key: "a" });
+	const item2 = createItem({ key: "b" });
+	advancedtablar.addItem(item1);
+	advancedtablar.addItem(item2);
+
+	advancedtablar.removeItem(item1);
+	assert.strictEqual(advancedtablar.getItems().length, 1, "One item remaining");
+	assert.strictEqual(advancedtablar.getItems()[0].getKey(), "b", "Correct item remains");
+
+	item1.destroy();
+	advancedtablar.destroy();
+});
+
+QUnit.test("destroyItems removes and destroys all items", (assert: Assert) => {
+	const advancedtablar = createAdvancedTablar();
+	advancedtablar.addItem(createItem({ key: "a" }));
+	advancedtablar.addItem(createItem({ key: "b" }));
+	advancedtablar.addItem(createItem({ key: "c" }));
+	assert.strictEqual(advancedtablar.getItems().length, 3, "Three items before destroy");
+
+	advancedtablar.destroyItems();
+	assert.strictEqual(advancedtablar.getItems().length, 0, "No items after destroy");
+	advancedtablar.destroy();
+});
+
+QUnit.test("getItems returns empty array when no items", (assert: Assert) => {
+	const advancedtablar = createAdvancedTablar();
+	const items = advancedtablar.getItems();
+	assert.ok(Array.isArray(items), "Returns an array");
+	assert.strictEqual(items.length, 0, "Empty array");
+	advancedtablar.destroy();
+});
+
+QUnit.test("constructor with items via settings", (assert: Assert) => {
+	const advancedtablar = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		items: [
+			createItem({ key: "a", column: 1, row: 1 }),
+			createItem({ key: "b", column: 2, row: 1 }),
+		],
+	});
+	assert.strictEqual(advancedtablar.getItems().length, 2, "Two items from constructor");
+	assert.strictEqual(advancedtablar.getItems()[0].getKey(), "a", "First item");
+	assert.strictEqual(advancedtablar.getItems()[1].getKey(), "b", "Second item");
+	advancedtablar.destroy();
+});
+
+QUnit.test("items preserve order", (assert: Assert) => {
+	const advancedtablar = createAdvancedTablar();
+	const keys = ["z", "a", "m", "b"];
+	keys.forEach((k) => advancedtablar.addItem(createItem({ key: k })));
+	const resultKeys = advancedtablar.getItems().map((i) => i.getKey());
+	assert.deepEqual(resultKeys, keys, "Items maintain insertion order");
+	advancedtablar.destroy();
+});
+
+// =================================================================
+// Regression tests for comprehensive review fixes
+// =================================================================
+
+// ============================================================
+// Module: AdvancedTablar - regression: metadata associations
+// ============================================================
+QUnit.module("AdvancedTablar - regression: metadata associations");
+
+QUnit.test("ariaLabelledBy association is declared", (assert: Assert) => {
+	const metadata = AdvancedTablar.getMetadata();
+	const assoc = metadata.getAssociation("ariaLabelledBy");
+	assert.ok(assoc, "ariaLabelledBy association exists");
+	assert.strictEqual(assoc?.multiple, true, "ariaLabelledBy is multiple");
+	assert.strictEqual(
+		assoc?.type,
+		"sap.ui.core.Control",
+		"ariaLabelledBy targets sap.ui.core.Control",
+	);
+});
+
+QUnit.test(
+	"ariaLabelledBy can be set via constructor and get/add/remove work",
+	(assert: Assert) => {
+		const advancedtablar = createAdvancedTablar({ ariaLabelledBy: ["labelId1"] });
+		const ids = advancedtablar.getAriaLabelledBy();
+		assert.deepEqual(ids, ["labelId1"], "Constructor sets association");
+		advancedtablar.addAriaLabelledBy("labelId2");
+		assert.deepEqual(
+			advancedtablar.getAriaLabelledBy(),
+			["labelId1", "labelId2"],
+			"addAriaLabelledBy appends",
+		);
+		advancedtablar.removeAriaLabelledBy("labelId1");
+		assert.deepEqual(
+			advancedtablar.getAriaLabelledBy(),
+			["labelId2"],
+			"removeAriaLabelledBy removes",
+		);
+		advancedtablar.destroy();
+	},
+);
+
+// ============================================================
+// Module: AdvancedTablar - regression: rendering and accessibility
+// ============================================================
+let renderAdvancedTablar: InstanceType<typeof AdvancedTablar> | undefined;
+const renderHooks = {
+	afterEach: () => {
+		if (renderAdvancedTablar && !renderAdvancedTablar.isDestroyed())
+			renderAdvancedTablar.destroy();
+		renderAdvancedTablar = undefined;
+	},
+};
+QUnit.module("AdvancedTablar - regression: rendering and accessibility", renderHooks);
+
+const render = async (control: AdvancedTablar) => {
+	control.placeAt("qunit-fixture");
+	await nextUIUpdate();
+};
+
+QUnit.test("state appears in aria-label alongside title", async (assert: Assert) => {
+	renderAdvancedTablar = createAdvancedTablar({
+		columns: 2,
+		rows: 2,
+		items: [
+			createItem({
+				key: "a",
+				column: 1,
+				row: 1,
+				title: "Slot A",
+				state: "occupied",
+			}),
+		],
+	});
+	await render(renderAdvancedTablar);
+	const itemDom = renderAdvancedTablar.getItems()[0].getDomRef() as HTMLElement;
+	assert.ok(itemDom, "Item rendered");
+	const label = itemDom.getAttribute("aria-label") ?? "";
+	assert.ok(label.includes("Slot A"), "aria-label contains title");
+	assert.ok(label.includes("occupied"), "aria-label contains state");
+});
+
+QUnit.test("aria-label uses title-only when state is empty", async (assert: Assert) => {
+	renderAdvancedTablar = createAdvancedTablar({
+		columns: 2,
+		rows: 2,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "Only Title" })],
+	});
+	await render(renderAdvancedTablar);
+	const itemDom = renderAdvancedTablar.getItems()[0].getDomRef() as HTMLElement;
+	assert.strictEqual(
+		itemDom.getAttribute("aria-label"),
+		"Only Title",
+		"aria-label is just the title when state is empty",
+	);
+});
+
+QUnit.test('aria-keyshortcuts="r" is rendered when dragDropEnabled', async (assert: Assert) => {
+	renderAdvancedTablar = createAdvancedTablar({
+		columns: 2,
+		rows: 2,
+		dragDropEnabled: true,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+	});
+	await render(renderAdvancedTablar);
+	const itemDom = renderAdvancedTablar.getItems()[0].getDomRef() as HTMLElement;
+	assert.strictEqual(
+		itemDom.getAttribute("aria-keyshortcuts"),
+		"r",
+		"aria-keyshortcuts is set when DnD enabled",
+	);
+});
+
+QUnit.test("aria-keyshortcuts is absent when dragDropEnabled is false", async (assert: Assert) => {
+	renderAdvancedTablar = createAdvancedTablar({
+		columns: 2,
+		rows: 2,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+	});
+	await render(renderAdvancedTablar);
+	const itemDom = renderAdvancedTablar.getItems()[0].getDomRef() as HTMLElement;
+	assert.notOk(
+		itemDom.hasAttribute("aria-keyshortcuts"),
+		"aria-keyshortcuts is omitted when DnD disabled",
+	);
+});
+
+// ============================================================
+// Module: AdvancedTablar - regression: event listener cleanup
+// ============================================================
+let listenerAdvancedTablar: InstanceType<typeof AdvancedTablar> | undefined;
+const listenerHooks = {
+	afterEach: () => {
+		if (listenerAdvancedTablar && !listenerAdvancedTablar.isDestroyed())
+			listenerAdvancedTablar.destroy();
+		listenerAdvancedTablar = undefined;
+	},
+};
+QUnit.module("AdvancedTablar - regression: event listener cleanup", listenerHooks);
+
+QUnit.test(
+	"abort controller exists after rendering and is reused across re-renders",
+	async (assert: Assert) => {
+		listenerAdvancedTablar = createAdvancedTablar({
+			columns: 2,
+			rows: 2,
+			items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+		});
+		listenerAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const firstController = (
+			listenerAdvancedTablar as unknown as { _domListenerController: AbortController }
+		)._domListenerController;
+		assert.ok(firstController, "AbortController created after first render");
+		assert.ok(typeof firstController.abort === "function", "Is an AbortController instance");
+
+		// Force re-render by changing a property
+		listenerAdvancedTablar.setProperty("columns", 3);
+		await nextUIUpdate();
+
+		const secondController = (
+			listenerAdvancedTablar as unknown as { _domListenerController: AbortController }
+		)._domListenerController;
+		assert.notStrictEqual(
+			secondController,
+			firstController,
+			"New AbortController created on re-render (old one was aborted)",
+		);
+		assert.strictEqual(
+			(firstController.signal as AbortSignal).aborted,
+			true,
+			"Previous controller is aborted",
+		);
+	},
+);
+
+QUnit.test("exit() aborts pending listeners", async (assert: Assert) => {
+	listenerAdvancedTablar = createAdvancedTablar({
+		columns: 2,
+		rows: 2,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+	});
+	listenerAdvancedTablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	const controller = (
+		listenerAdvancedTablar as unknown as { _domListenerController: AbortController }
+	)._domListenerController;
+	assert.ok(controller, "Controller exists before destroy");
+
+	listenerAdvancedTablar.destroy();
+	assert.strictEqual(
+		(controller.signal as AbortSignal).aborted,
+		true,
+		"Controller aborted on destroy",
+	);
+});
+
+// ============================================================
+// Module: AdvancedTablar - enum type validation
+// ============================================================
+QUnit.module("AdvancedTablar - enum type validation");
+
+QUnit.test("Rotation: valid values accepted", (assert: Assert) => {
+	const advancedtablar = new AdvancedTablar();
+	for (const value of [0, 90, 180, 270]) {
+		advancedtablar.setProperty("rotation", value);
+		assert.strictEqual(advancedtablar.getRotation(), value, `accepts ${value}`);
+	}
+	advancedtablar.destroy();
+});
+
+QUnit.test("Rotation: invalid value throws", (assert: Assert) => {
+	const advancedtablar = new AdvancedTablar();
+	assert.throws(
+		() => {
+			advancedtablar.setProperty("rotation", 45);
+		},
+		/rotation/,
+		"rejects invalid value with property name in error",
+	);
+	advancedtablar.destroy();
+});
+
+QUnit.test("Rotation: null resets to default", (assert: Assert) => {
+	const advancedtablar = new AdvancedTablar();
+	advancedtablar.setProperty("rotation", 270);
+	advancedtablar.setProperty("rotation", null);
+	assert.strictEqual(advancedtablar.getRotation(), 0, "null resets to default");
+	advancedtablar.destroy();
+});
+
+// ============================================================
+// Module: AdvancedTablar - regression: ItemNavigation delegate
+// ============================================================
+// AdvancedTablar delegates roving-tabindex management to a private
+// AdvancedTablarFocusDelegate subclass of sap/ui/core/delegate/ItemNavigation.
+// The subclass keeps the inherited onfocusin tabindex handling and
+// no-ops the delegate's navigation methods so AdvancedTablar's own spatial
+// onsap* pseudo-event handlers stay authoritative. These tests lock in
+// the wiring so the refactor cannot silently regress to the pre-fix
+// manual tabindex code.
+let itemNavAdvancedTablar: InstanceType<typeof AdvancedTablar> | undefined;
+const itemNavHooks = {
+	afterEach: () => {
+		if (itemNavAdvancedTablar && !itemNavAdvancedTablar.isDestroyed())
+			itemNavAdvancedTablar.destroy();
+		itemNavAdvancedTablar = undefined;
+	},
+};
+QUnit.module("AdvancedTablar - regression: ItemNavigation delegate", itemNavHooks);
+
+QUnit.test("ItemNavigation delegate is created in init()", (assert: Assert) => {
+	itemNavAdvancedTablar = createAdvancedTablar();
+	const nav = itemNavAdvancedTablar.getItemNavigation();
+	assert.ok(nav, "ItemNavigation instance exists after init()");
+	assert.strictEqual(
+		typeof nav?.setItemDomRefs,
+		"function",
+		"Instance exposes ItemNavigation API (setItemDomRefs)",
+	);
+});
+
+QUnit.test("ItemNavigation is registered as an event delegate", (assert: Assert) => {
+	itemNavAdvancedTablar = createAdvancedTablar();
+	const nav = itemNavAdvancedTablar.getItemNavigation();
+	// aDelegates is a UI5-private field on sap/ui/core/Element that holds
+	// the addEventDelegate registrations. Inspecting it lets us assert the
+	// delegate was actually wired without going through rendering.
+	const delegates =
+		(itemNavAdvancedTablar as unknown as { aDelegates?: Array<{ oDelegate: unknown }> })
+			.aDelegates ?? [];
+	const found = delegates.some((d) => d.oDelegate === nav);
+	assert.ok(found, "Delegate appears in the control's aDelegates list");
+});
+
+QUnit.test(
+	"onAfterRendering configures root DOM ref and item DOM refs on the delegate",
+	async (assert: Assert) => {
+		itemNavAdvancedTablar = createAdvancedTablar({
+			columns: 3,
+			rows: 2,
+			items: [
+				createItem({ key: "a", column: 1, row: 1, title: "A" }),
+				createItem({ key: "b", column: 2, row: 1, title: "B" }),
+				createItem({ key: "c", column: 3, row: 1, title: "C" }),
+			],
+		});
+		itemNavAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const nav = itemNavAdvancedTablar.getItemNavigation();
+		assert.ok(nav, "Delegate exists after rendering");
+		assert.strictEqual(
+			nav?.getRootDomRef(),
+			itemNavAdvancedTablar.getDomRef(),
+			"Root DOM ref is the control root",
+		);
+		const itemRefs = (nav?.getItemDomRefs() ?? []) as HTMLElement[];
+		assert.strictEqual(
+			itemRefs.length,
+			3,
+			"All three item DOM refs are registered on the delegate",
+		);
+		for (const ref of itemRefs) {
+			assert.ok(
+				ref.hasAttribute("data-advancedtablar-key"),
+				"Registered refs are the item cells",
+			);
+		}
+	},
+);
+
+QUnit.test(
+	"destroy() tears down the ItemNavigation delegate",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		itemNavAdvancedTablar = createAdvancedTablar();
+		const nav = itemNavAdvancedTablar.getItemNavigation();
+		assert.ok(nav, "Delegate exists before destroy");
+		const destroySpy = this.spy(nav!, "destroy");
+
+		itemNavAdvancedTablar.destroy();
+
+		assert.ok(destroySpy.calledOnce, "Delegate destroy() was called");
+		assert.strictEqual(
+			itemNavAdvancedTablar.getItemNavigation(),
+			undefined,
+			"Delegate reference cleared after destroy",
+		);
+	},
+);
+
+QUnit.test(
+	"delegate's navigation handlers are no-ops (AdvancedTablar's spatial handlers stay authoritative)",
+	(assert: Assert) => {
+		itemNavAdvancedTablar = createAdvancedTablar();
+		const nav = itemNavAdvancedTablar.getItemNavigation() as
+			| {
+					onsapnext?: (event?: unknown) => void;
+					onsapprevious?: (event?: unknown) => void;
+					onsaphome?: (event?: unknown) => void;
+					onsapend?: (event?: unknown) => void;
+					onsappageup?: (event?: unknown) => void;
+					onsappagedown?: (event?: unknown) => void;
+			  }
+			| undefined;
+		assert.ok(nav, "Delegate exists");
+		// Each overridden method must exist on the delegate and must not
+		// throw when called without an event payload. The subclass no-ops
+		// the navigation handlers so AdvancedTablar's own onsap* pseudo-event
+		// handlers are the only ones that react to arrow/Home/End/PageUp/
+		// PageDown inputs.
+		for (const fn of [
+			nav?.onsapnext,
+			nav?.onsapprevious,
+			nav?.onsaphome,
+			nav?.onsapend,
+			nav?.onsappageup,
+			nav?.onsappagedown,
+		] as Array<((event?: unknown) => void) | undefined>) {
+			assert.strictEqual(typeof fn, "function", "Navigation handler is present");
+			let threw = false;
+			try {
+				fn?.();
+			} catch {
+				threw = true;
+			}
+			assert.strictEqual(threw, false, "Navigation handler executes without throwing");
+		}
+	},
+);
+
+// ============================================================
+// Module: AdvancedTablar - regression: arrow navigation scans focused item footprint
+// ============================================================
+type ArrowEvent = { preventDefault(): void; target: null };
+
+interface AdvancedTablarNavInternals {
+	_focusItem(index: number): void;
+	_focusedItemIndex: number;
+	onsapdown(event: ArrowEvent): void;
+	onsapup(event: ArrowEvent): void;
+	onsapleft(event: ArrowEvent): void;
+	onsapright(event: ArrowEvent): void;
+}
+const navInternals = (t: InstanceType<typeof AdvancedTablar>): AdvancedTablarNavInternals =>
+	t as unknown as AdvancedTablarNavInternals;
+
+let navAdvancedTablar: InstanceType<typeof AdvancedTablar> | undefined;
+const navHooks = {
+	afterEach: () => {
+		if (navAdvancedTablar && !navAdvancedTablar.isDestroyed()) navAdvancedTablar.destroy();
+		navAdvancedTablar = undefined;
+	},
+};
+QUnit.module(
+	"AdvancedTablar - regression: arrow navigation scans focused item footprint",
+	navHooks,
+);
+
+/**
+ * Declarative description of the 4x3 demo layout used by every test in
+ * this module.
+ *
+ * ```
+ * +-------+-------+-------+-------+
+ * |    Item 1     | Item2 | Item3 |
+ * +-------+-------+       +-------+
+ * |       | Item5 |       |       |
+ * +-------+-------+-------+ Item7 |
+ * |    Item 6     | Item4 |       |
+ * +-------+-------+-------+-------+
+ * ```
+ */
+const NAV_LAYOUT_ITEMS: ReadonlyArray<{
+	key: string;
+	column: number;
+	row: number;
+	columnSpan: number;
+	rowSpan: number;
+	title: string;
+}> = [
+	{ key: "item1", column: 1, row: 1, columnSpan: 2, rowSpan: 1, title: "Item 1" },
+	{ key: "item2", column: 3, row: 1, columnSpan: 1, rowSpan: 2, title: "Item 2" },
+	{ key: "item3", column: 4, row: 1, columnSpan: 1, rowSpan: 1, title: "Item 3" },
+	{ key: "item5", column: 2, row: 2, columnSpan: 1, rowSpan: 1, title: "Item 5" },
+	{ key: "item7", column: 4, row: 2, columnSpan: 1, rowSpan: 2, title: "Item 7" },
+	{ key: "item6", column: 1, row: 3, columnSpan: 2, rowSpan: 1, title: "Item 6" },
+	{ key: "item4", column: 3, row: 3, columnSpan: 1, rowSpan: 1, title: "Item 4" },
+];
+
+const renderNavLayout = async (): Promise<InstanceType<typeof AdvancedTablar>> => {
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		items: NAV_LAYOUT_ITEMS.map((spec) => createItem(spec)),
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	return t;
+};
+
+const fakeArrowEvent = (): ArrowEvent => ({ preventDefault: () => {}, target: null });
+
+const focusItemByKey = (t: InstanceType<typeof AdvancedTablar>, key: string): void => {
+	const idx = t.getItems().findIndex((it) => it.getKey() === key);
+	if (idx < 0) throw new Error(`No item with key "${key}"`);
+	navInternals(t)._focusItem(idx);
+};
+
+const focusedKey = (t: InstanceType<typeof AdvancedTablar>): string =>
+	t.getItems()[navInternals(t)._focusedItemIndex]?.getKey() ?? "";
+
+QUnit.test(
+	"Arrow Down from a wide item lands on an item below any cell of its footprint",
+	async (assert: Assert) => {
+		navAdvancedTablar = await renderNavLayout();
+		focusItemByKey(navAdvancedTablar, "item1");
+		navInternals(navAdvancedTablar).onsapdown(fakeArrowEvent());
+
+		assert.strictEqual(
+			focusedKey(navAdvancedTablar),
+			"item5",
+			"Arrow Down from wide Item 1 reaches Item 5 at (2, 2), not Item 6 below column 1",
+		);
+	},
+);
+
+QUnit.test(
+	"Arrow Up from a wide item lands on an item above any cell of its footprint",
+	async (assert: Assert) => {
+		navAdvancedTablar = await renderNavLayout();
+		focusItemByKey(navAdvancedTablar, "item6");
+		navInternals(navAdvancedTablar).onsapup(fakeArrowEvent());
+
+		assert.strictEqual(
+			focusedKey(navAdvancedTablar),
+			"item5",
+			"Arrow Up from wide Item 6 reaches Item 5 at (2, 2) in the row above",
+		);
+	},
+);
+
+QUnit.test(
+	"Arrow Right from a tall item lands on an item beside any cell of its footprint",
+	async (assert: Assert) => {
+		navAdvancedTablar = await renderNavLayout();
+		// Item 2 is tall (col 3, rows 1-2). Arrow Right should find
+		// Item 3 at (4, 1), which is the first cell encountered when
+		// scanning column 4 from row 1 downward across Item 2's footprint.
+		focusItemByKey(navAdvancedTablar, "item2");
+		navInternals(navAdvancedTablar).onsapright(fakeArrowEvent());
+
+		assert.strictEqual(
+			focusedKey(navAdvancedTablar),
+			"item3",
+			"Arrow Right from tall Item 2 reaches Item 3 at (4, 1)",
+		);
+	},
+);
+
+QUnit.test(
+	"Arrow Left from a tall item scans the rows of its footprint",
+	async (assert: Assert) => {
+		navAdvancedTablar = await renderNavLayout();
+		// Item 7 is tall (col 4, rows 2-3). Arrow Left should find Item 2
+		// at (3, 1-2) — scanning column 3 from row 2 finds Item 2 (which
+		// occupies (3, 2) as its bottom cell). Before the fix, the old
+		// single-row scan starting at row 2 would also find Item 2, so
+		// this case locks in that the fix did not regress tall items.
+		focusItemByKey(navAdvancedTablar, "item7");
+		navInternals(navAdvancedTablar).onsapleft(fakeArrowEvent());
+
+		assert.strictEqual(
+			focusedKey(navAdvancedTablar),
+			"item2",
+			"Arrow Left from tall Item 7 reaches Item 2 at column 3",
+		);
+	},
+);
+
+QUnit.test(
+	"Arrow Down at the bottom edge is a no-op (and does not loop forever)",
+	async (assert: Assert) => {
+		navAdvancedTablar = await renderNavLayout();
+		focusItemByKey(navAdvancedTablar, "item6");
+		const before = focusedKey(navAdvancedTablar);
+		navInternals(navAdvancedTablar).onsapdown(fakeArrowEvent());
+		const after = focusedKey(navAdvancedTablar);
+
+		assert.strictEqual(
+			after,
+			before,
+			"Arrow Down from the bottom row keeps focus on Item 6 (loop is bounded and exits)",
+		);
+	},
+);
+
+// ============================================================
+// Module: AdvancedTablar - regression: focus index hygiene
+// ============================================================
+QUnit.module("AdvancedTablar - regression: focus index hygiene", navHooks);
+
+QUnit.test(
+	"_focusedItemIndex resets to 0 when items aggregation empties",
+	async (assert: Assert) => {
+		navAdvancedTablar = await renderNavLayout();
+		focusItemByKey(navAdvancedTablar, "item5");
+		const before = navInternals(navAdvancedTablar)._focusedItemIndex;
+		assert.ok(before > 0, "Focused index moved past 0 by focusItem");
+
+		navAdvancedTablar.removeAllItems();
+		await nextUIUpdate();
+
+		assert.strictEqual(
+			navInternals(navAdvancedTablar)._focusedItemIndex,
+			0,
+			"Focused index reset to 0 after removeAllItems",
+		);
+	},
+);
+
+QUnit.test(
+	"focusin records _focusedItemIndex against the render-time snapshot, not the live aggregation",
+	async (assert: Assert) => {
+		// The render-time `items` snapshot is the single source of truth for
+		// focus indexing, because that is also the array `setItemDomRefs`
+		// hands to ItemNavigation. If focusin re-derived the index from a
+		// freshly-fetched `getItems()`, an aggregation mutation between
+		// render and the next focusin (e.g. a binding refresh that defers
+		// re-render) would produce indices that no longer match what
+		// ItemNavigation believes its position is.
+		navAdvancedTablar = await renderNavLayout();
+		const snapshot = navAdvancedTablar.getItems().slice();
+		const target = snapshot[2];
+		const targetDom = target.getDomRef() as HTMLElement | null;
+		assert.ok(targetDom, "Target item has a DOM ref");
+
+		// Mutate aggregation order without re-rendering: live getItems() now
+		// has the previously-last item at position 0, shifting every other
+		// item by one. The DOM still reflects the snapshot.
+		const last = snapshot[snapshot.length - 1];
+		navAdvancedTablar.removeItem(last);
+		navAdvancedTablar.insertItem(last, 0);
+
+		const focusEvent = new FocusEvent("focusin", { bubbles: true });
+		Object.defineProperty(focusEvent, "target", { value: targetDom });
+		navAdvancedTablar.getDomRef()?.dispatchEvent(focusEvent);
+
+		assert.strictEqual(
+			navInternals(navAdvancedTablar)._focusedItemIndex,
+			2,
+			"Snapshot index (2), not live-aggregation index (3), is recorded",
+		);
+	},
+);
+
+// ============================================================
+// Module: AdvancedTablar - regression: drag cancellation on dimension change
+// ============================================================
+
+interface AdvancedTablarDragInternals {
+	_keyboardDragState:
+		| {
+				draggedItem: InstanceType<typeof AdvancedTablarItem>;
+				indicatorCol: number;
+				indicatorRow: number;
+				indicatorState: "valid" | "swap" | "blocked";
+				tentativeRotation: number;
+		  }
+		| undefined;
+	_cancelKeyboardDrag(): void;
+}
+
+const dragInternals = (t: InstanceType<typeof AdvancedTablar>): AdvancedTablarDragInternals =>
+	t as unknown as AdvancedTablarDragInternals;
+
+let dragAdvancedTablar: InstanceType<typeof AdvancedTablar> | undefined;
+const dragHooks = {
+	afterEach: () => {
+		if (dragAdvancedTablar && !dragAdvancedTablar.isDestroyed()) dragAdvancedTablar.destroy();
+		dragAdvancedTablar = undefined;
+	},
+};
+QUnit.module("AdvancedTablar - regression: drag cancellation on dimension change", dragHooks);
+
+const setupKeyboardDragState = async (): Promise<InstanceType<typeof AdvancedTablar>> => {
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		dragDropEnabled: true,
+		items: [
+			createItem({ key: "a", column: 1, row: 1, title: "A" }),
+			createItem({ key: "b", column: 2, row: 1, title: "B" }),
+		],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	// Simulate an active keyboard drag by poking the internal state directly.
+	dragInternals(t)._keyboardDragState = {
+		draggedItem: t.getItems()[0],
+		indicatorCol: 1,
+		indicatorRow: 1,
+		indicatorState: "valid",
+		tentativeRotation: 0,
+	};
+	return t;
+};
+
+QUnit.test("setColumns cancels active keyboard drag", async (assert: Assert) => {
+	dragAdvancedTablar = await setupKeyboardDragState();
+	assert.ok(
+		dragInternals(dragAdvancedTablar)._keyboardDragState,
+		"Keyboard drag active before change",
+	);
+
+	dragAdvancedTablar.setColumns(6);
+
+	assert.strictEqual(
+		dragInternals(dragAdvancedTablar)._keyboardDragState,
+		undefined,
+		"Keyboard drag cancelled after setColumns",
+	);
+	assert.strictEqual(dragAdvancedTablar.getColumns(), 6, "Property updated");
+});
+
+QUnit.test("setRows cancels active keyboard drag", async (assert: Assert) => {
+	dragAdvancedTablar = await setupKeyboardDragState();
+	assert.ok(
+		dragInternals(dragAdvancedTablar)._keyboardDragState,
+		"Keyboard drag active before change",
+	);
+
+	dragAdvancedTablar.setRows(5);
+
+	assert.strictEqual(
+		dragInternals(dragAdvancedTablar)._keyboardDragState,
+		undefined,
+		"Keyboard drag cancelled after setRows",
+	);
+	assert.strictEqual(dragAdvancedTablar.getRows(), 5, "Property updated");
+});
+
+QUnit.test("setRotation cancels active keyboard drag", async (assert: Assert) => {
+	dragAdvancedTablar = await setupKeyboardDragState();
+	assert.ok(
+		dragInternals(dragAdvancedTablar)._keyboardDragState,
+		"Keyboard drag active before change",
+	);
+
+	dragAdvancedTablar.setRotation(90);
+
+	assert.strictEqual(
+		dragInternals(dragAdvancedTablar)._keyboardDragState,
+		undefined,
+		"Keyboard drag cancelled after setRotation",
+	);
+	assert.strictEqual(dragAdvancedTablar.getRotation(), 90, "Property updated");
+});
+
+QUnit.test("setColumns is a no-op when no drag is active", async (assert: Assert) => {
+	dragAdvancedTablar = createAdvancedTablar({ columns: 4, rows: 3, dragDropEnabled: true });
+	dragAdvancedTablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	dragAdvancedTablar.setColumns(6);
+
+	assert.strictEqual(dragAdvancedTablar.getColumns(), 6, "Property updated normally");
+	assert.strictEqual(
+		dragInternals(dragAdvancedTablar)._keyboardDragState,
+		undefined,
+		"No drag state to cancel",
+	);
+});
+
+QUnit.test("setting same value does not cancel keyboard drag", async (assert: Assert) => {
+	dragAdvancedTablar = await setupKeyboardDragState();
+	assert.ok(dragInternals(dragAdvancedTablar)._keyboardDragState, "Keyboard drag active");
+
+	dragAdvancedTablar.setColumns(4);
+
+	assert.ok(
+		dragInternals(dragAdvancedTablar)._keyboardDragState,
+		"Keyboard drag still active after setting same columns value",
+	);
+	assert.strictEqual(dragAdvancedTablar.getColumns(), 4, "Property unchanged");
+});
+
+QUnit.test(
+	"setProperty alone does not cancel keyboard drag (proves setter is the mechanism)",
+	async (assert: Assert) => {
+		dragAdvancedTablar = await setupKeyboardDragState();
+		assert.ok(dragInternals(dragAdvancedTablar)._keyboardDragState, "Keyboard drag active");
+
+		// Bypass the custom setter — call setProperty directly.
+		dragAdvancedTablar.setProperty("columns", 6);
+
+		assert.ok(
+			dragInternals(dragAdvancedTablar)._keyboardDragState,
+			"Keyboard drag survives setProperty (no custom setter cancellation)",
+		);
+		assert.strictEqual(dragAdvancedTablar.getColumns(), 6, "Property still updated");
+	},
+);
+
+// ============================================================
+// Module: AdvancedTablar - placementMode
+// ============================================================
+
+// Internals cast retained only for `_findSwapPosition`. The swap algorithm is
+// pure logic worth testing in isolation; routing it through a full simulated
+// keyboard drag (Space -> arrows -> Enter) per test would couple coverage to
+// rendering and add ~40 lines of setup per case for no behavior gain.
+interface AdvancedTablarSwapInternals {
+	_findSwapPosition(
+		draggedId: string,
+		draggedColSpan: number,
+		draggedRowSpan: number,
+		targetCol: number,
+		targetRow: number,
+		occItem: AdvancedTablarItem,
+		sourceCol: number,
+		sourceRow: number,
+		items: AdvancedTablarItem[],
+	): { column: number; row: number } | null;
+}
+const swapInternals = (t: InstanceType<typeof AdvancedTablar>): AdvancedTablarSwapInternals =>
+	t as unknown as AdvancedTablarSwapInternals;
+
+// Behavior-driven rotation trigger: focus the item DOM (sets _focusedItemIndex
+// via the focusin listener), then dispatch a real keydown that bubbles through
+// UI5's event delegation to onkeydown on the AdvancedTablar. No internals access.
+async function pressRotate(item: AdvancedTablarItem): Promise<void> {
+	const dom = item.getDomRef() as HTMLElement | null;
+	if (!dom) throw new Error("Item not rendered; call placeAt + nextUIUpdate first");
+	dom.focus();
+	await nextUIUpdate();
+	dom.dispatchEvent(new KeyboardEvent("keydown", { key: "r", bubbles: true, cancelable: true }));
+	await nextUIUpdate();
+}
+
+let pmAdvancedTablar: InstanceType<typeof AdvancedTablar> | undefined;
+QUnit.module("AdvancedTablar - placementMode", {
+	afterEach: () => {
+		if (pmAdvancedTablar && !pmAdvancedTablar.isDestroyed()) pmAdvancedTablar.destroy();
+		pmAdvancedTablar = undefined;
+	},
+});
+
+QUnit.test("default placementMode is NearestFit", (assert: Assert) => {
+	pmAdvancedTablar = createAdvancedTablar();
+	assert.strictEqual(pmAdvancedTablar.getPlacementMode(), "NearestFit", "Default is NearestFit");
+});
+
+QUnit.test("placementMode setter stores value", (assert: Assert) => {
+	pmAdvancedTablar = createAdvancedTablar();
+	pmAdvancedTablar.setPlacementMode("Strict");
+	assert.strictEqual(pmAdvancedTablar.getPlacementMode(), "Strict", "Set to Strict");
+});
+
+QUnit.test(
+	"Strict: rotation blocked when rotated footprint doesn't fit",
+	async (assert: Assert) => {
+		// 2x1 item at (1,2) in a 2x2 grid. Rotating to 1x2 spans col 1 rows 2-3, OOB.
+		pmAdvancedTablar = createAdvancedTablar({
+			columns: 2,
+			rows: 2,
+			placementMode: "Strict",
+			items: [createItem({ key: "a", column: 1, row: 2, columnSpan: 2, rowSpan: 1 })],
+		});
+		pmAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const item = pmAdvancedTablar.getItems()[0];
+		await pressRotate(item);
+
+		assert.strictEqual(item.getRotation(), 0, "Rotation blocked in Strict when OOB");
+		assert.strictEqual(item.getColumn(), 1, "Column unchanged");
+		assert.strictEqual(item.getRow(), 2, "Row unchanged");
+	},
+);
+
+QUnit.test(
+	"NearestFit: rotation repositions item when footprint doesn't fit at current",
+	async (assert: Assert) => {
+		// 1x2 at (3,1) in a 3x2 grid. Rotating to 2x1 at (3,1) spans cols 3-4 row 1, OOB.
+		// NearestFit shifts to (2,1) distance 1, within cap 2.
+		pmAdvancedTablar = createAdvancedTablar({
+			columns: 3,
+			rows: 2,
+			placementMode: "NearestFit",
+			items: [createItem({ key: "a", column: 3, row: 1, columnSpan: 1, rowSpan: 2 })],
+		});
+		pmAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const item = pmAdvancedTablar.getItems()[0];
+		await pressRotate(item);
+
+		assert.strictEqual(item.getRotation(), 90, "Rotation applied");
+		assert.ok(
+			item.getColumn() !== 3 || item.getRow() !== 1,
+			"Item repositioned (not at original)",
+		);
+		const dist = Math.abs(item.getColumn() - 3) + Math.abs(item.getRow() - 1);
+		assert.ok(dist <= 2, "Shift within cap 2");
+	},
+);
+
+QUnit.test("NearestFit: rotation blocked when no free slot within cap", async (assert: Assert) => {
+	// 1x3 at (3,1) in 3x3 grid. Rotating to 3x1 needs 3 contiguous cols at some row.
+	// All other rows filled with 2x1 + would still need col 3 vacant -> no slot.
+	pmAdvancedTablar = createAdvancedTablar({
+		columns: 3,
+		rows: 3,
+		placementMode: "NearestFit",
+		items: [
+			createItem({ key: "a", column: 3, row: 1, columnSpan: 1, rowSpan: 3 }),
+			createItem({ key: "f1", column: 1, row: 1, columnSpan: 2, rowSpan: 1 }),
+			createItem({ key: "f2", column: 1, row: 2, columnSpan: 2, rowSpan: 1 }),
+			createItem({ key: "f3", column: 1, row: 3, columnSpan: 2, rowSpan: 1 }),
+		],
+	});
+	pmAdvancedTablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	const item = pmAdvancedTablar.getItems()[0];
+	await pressRotate(item);
+
+	assert.strictEqual(item.getRotation(), 0, "Rotation blocked - no free slot");
+	assert.strictEqual(item.getColumn(), 3, "Column unchanged");
+	assert.strictEqual(item.getRow(), 1, "Row unchanged");
+});
+
+QUnit.test("rotateRequested event: newColumn/newRow present always", async (assert: Assert) => {
+	pmAdvancedTablar = createAdvancedTablar({
+		columns: 2,
+		rows: 2,
+		placementMode: "Strict",
+		items: [createItem({ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 })],
+	});
+	pmAdvancedTablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	let payload:
+		| { item: AdvancedTablarItem; newColumn: number; newRow: number; newRotation: number }
+		| undefined;
+	pmAdvancedTablar.attachRotateRequested((e) => {
+		payload = e.getParameters() as typeof payload;
+	});
+
+	const item = pmAdvancedTablar.getItems()[0];
+	await pressRotate(item);
+
+	assert.ok(payload, "Event fired");
+	assert.strictEqual(payload!.newColumn, 1, "newColumn = current (no shift)");
+	assert.strictEqual(payload!.newRow, 1, "newRow = current (no shift)");
+});
+
+QUnit.test(
+	"rotateRequested event: newColumn/newRow reflect shift in NearestFit",
+	async (assert: Assert) => {
+		pmAdvancedTablar = createAdvancedTablar({
+			columns: 3,
+			rows: 2,
+			placementMode: "NearestFit",
+			items: [createItem({ key: "a", column: 3, row: 1, columnSpan: 1, rowSpan: 2 })],
+		});
+		pmAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let payload: { newColumn: number; newRow: number } | undefined;
+		pmAdvancedTablar.attachRotateRequested((e) => {
+			payload = e.getParameters() as typeof payload;
+		});
+
+		const item = pmAdvancedTablar.getItems()[0];
+		await pressRotate(item);
+
+		assert.ok(payload, "Event fired");
+		assert.ok(
+			payload!.newColumn !== 3 || payload!.newRow !== 1,
+			"Shifted position reported in event",
+		);
+	},
+);
+
+QUnit.test("Strict swap: returns source when displaced fits there", (assert: Assert) => {
+	// Dragged a at (1,1), displaced b at (2,1). Drop target (2,1).
+	// Strict: displaced must fit at source (1,1), which is empty after dragged moves. Fits.
+	pmAdvancedTablar = createAdvancedTablar({
+		columns: 4,
+		rows: 2,
+		placementMode: "Strict",
+		items: [
+			createItem({ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 }),
+			createItem({ key: "b", column: 2, row: 1, columnSpan: 1, rowSpan: 1 }),
+		],
+	});
+	const items = pmAdvancedTablar.getItems();
+	const result = swapInternals(pmAdvancedTablar)._findSwapPosition(
+		items[0].getId(),
+		1,
+		1,
+		2,
+		1,
+		items[1],
+		1,
+		1,
+		items,
+	);
+	assert.deepEqual(result, { column: 1, row: 1 }, "Strict returns source position");
+});
+
+QUnit.test("Strict swap: returns null when source occupied", (assert: Assert) => {
+	// Dragged a at (1,1) 1x1. Displaced b at (2,1) 2x1 (spans cols 2-3). Drop target (2,1).
+	// Source of dragged is (1,1); displaced b is 2x1 and at (1,1) would span cols 1-2
+	// but dragged-at-target occupies col 2. Strict blocks.
+	pmAdvancedTablar = createAdvancedTablar({
+		columns: 4,
+		rows: 2,
+		placementMode: "Strict",
+		items: [
+			createItem({ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 }),
+			createItem({ key: "b", column: 2, row: 1, columnSpan: 2, rowSpan: 1 }),
+		],
+	});
+	const items = pmAdvancedTablar.getItems();
+	const result = swapInternals(pmAdvancedTablar)._findSwapPosition(
+		items[0].getId(),
+		1,
+		1,
+		2,
+		1,
+		items[1],
+		1,
+		1,
+		items,
+	);
+	assert.strictEqual(result, null, "Strict returns null when source conflicts with dragged");
+});
+
+QUnit.test(
+	"Strict swap: shifts occupant anchor so footprint contains source (1x1→top of 1x2)",
+	(assert: Assert) => {
+		// Tall 1x2 occupant spans (col 3, rows 1-2). Small 1x1 dragged at (col 3, row 3).
+		// User targets (3, 1) — dragged fits there. Literal anchor-swap would place the
+		// tall at (3, 3) which overflows row 4; shifted anchor (3, 2) fits and its
+		// footprint (3, 2-3) still contains the source cell (3, 3).
+		pmAdvancedTablar = createAdvancedTablar({
+			columns: 3,
+			rows: 3,
+			placementMode: "Strict",
+			items: [
+				createItem({ key: "tall", column: 3, row: 1, columnSpan: 1, rowSpan: 2 }),
+				createItem({ key: "small", column: 3, row: 3, columnSpan: 1, rowSpan: 1 }),
+			],
+		});
+		const items = pmAdvancedTablar.getItems();
+		const result = swapInternals(pmAdvancedTablar)._findSwapPosition(
+			items[1].getId(),
+			1,
+			1,
+			3,
+			1,
+			items[0],
+			3,
+			3,
+			items,
+		);
+		assert.deepEqual(result, { column: 3, row: 2 }, "occupant shifts up to contain source");
+	},
+);
+
+QUnit.test(
+	"Strict swap: shifts occupant anchor horizontally (1x1→left of 2x1)",
+	(assert: Assert) => {
+		// Wide 2x1 occupant spans (cols 2-3, row 1), 4-col grid. Small 1x1 at (col 4, row 1).
+		// Target (2, 1) — literal anchor-swap puts wide at (4, 1) which overflows col 5;
+		// shifted anchor (3, 1) fits and the footprint (3-4, 1) still contains source col 4.
+		pmAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 1,
+			placementMode: "Strict",
+			items: [
+				createItem({ key: "wide", column: 2, row: 1, columnSpan: 2, rowSpan: 1 }),
+				createItem({ key: "small", column: 4, row: 1, columnSpan: 1, rowSpan: 1 }),
+			],
+		});
+		const items = pmAdvancedTablar.getItems();
+		const result = swapInternals(pmAdvancedTablar)._findSwapPosition(
+			items[1].getId(),
+			1,
+			1,
+			2,
+			1,
+			items[0],
+			4,
+			1,
+			items,
+		);
+		assert.deepEqual(result, { column: 3, row: 1 }, "occupant shifts right to contain source");
+	},
+);
+
+QUnit.test(
+	"Strict swap: literal anchor preferred when it fits (regression for same-span)",
+	(assert: Assert) => {
+		// Two 1x1 items — anchor-search must still prefer the literal (source) anchor
+		// over any equivalent shifted alternative.
+		pmAdvancedTablar = createAdvancedTablar({
+			columns: 3,
+			rows: 1,
+			placementMode: "Strict",
+			items: [
+				createItem({ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 }),
+				createItem({ key: "b", column: 2, row: 1, columnSpan: 1, rowSpan: 1 }),
+			],
+		});
+		const items = pmAdvancedTablar.getItems();
+		const result = swapInternals(pmAdvancedTablar)._findSwapPosition(
+			items[0].getId(),
+			1,
+			1,
+			2,
+			1,
+			items[1],
+			1,
+			1,
+			items,
+		);
+		assert.deepEqual(result, { column: 1, row: 1 }, "literal anchor-swap used");
+	},
+);
+
+QUnit.test(
+	"NearestFit swap (regression): finds alternative when source blocked",
+	(assert: Assert) => {
+		// Use same layout as above. NearestFit should find an alternative position for the displaced.
+		pmAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 2,
+			placementMode: "NearestFit",
+			items: [
+				createItem({ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 }),
+				createItem({ key: "b", column: 2, row: 1, columnSpan: 2, rowSpan: 1 }),
+			],
+		});
+		const items = pmAdvancedTablar.getItems();
+		const result = swapInternals(pmAdvancedTablar)._findSwapPosition(
+			items[0].getId(),
+			1,
+			1,
+			2,
+			1,
+			items[1],
+			1,
+			1,
+			items,
+		);
+		assert.ok(result, "NearestFit found a position");
+	},
+);
+
+QUnit.test("NearestFit swap integration: displaced prefers axis-aligned slot", (assert: Assert) => {
+	// 3x3 grid:
+	//   col 1 row 1: dragged (1x1)
+	//   col 2 row 2: displaced (1x1)
+	// Drag from (1,1) to (2,2) — mixed direction. Source vacancy is (1,1).
+	// Vertical-dominant tie goes to vertical: tier 0 candidates share col 1
+	// and are toward-source (rows 1 or anything with dr <= 0 from source (1,1)).
+	// (1,1) is the source itself — free after dragged moves, so displaced
+	// lands there. Verifies the source-vacancy-first intuition end-to-end.
+	pmAdvancedTablar = createAdvancedTablar({
+		columns: 3,
+		rows: 3,
+		placementMode: "NearestFit",
+		items: [
+			createItem({ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 }),
+			createItem({ key: "b", column: 2, row: 2, columnSpan: 1, rowSpan: 1 }),
+		],
+	});
+	const items = pmAdvancedTablar.getItems();
+	const result = swapInternals(pmAdvancedTablar)._findSwapPosition(
+		items[0].getId(),
+		1,
+		1,
+		2,
+		2,
+		items[1],
+		1,
+		1,
+		items,
+	);
+	assert.deepEqual(result, { column: 1, row: 1 }, "Displaced lands at the vacated source slot");
+});
+
+QUnit.test(
+	"NearestFit rotation: cap scales with item footprint (piece-relative)",
+	async (assert: Assert) => {
+		// 5x5 grid, 1x3 item at col 5 rows 1-3. Rotating to 3x1 at (5,1) spans
+		// cols 5-7 row 1, OOB. Nearest 3x1 slot: (3,1) distance 2.
+		// Cap for 3x1: max(2, ceil(max(3,1)/2)=2) = 2. Allowed.
+		pmAdvancedTablar = createAdvancedTablar({
+			columns: 5,
+			rows: 5,
+			placementMode: "NearestFit",
+			items: [createItem({ key: "a", column: 5, row: 1, columnSpan: 1, rowSpan: 3 })],
+		});
+		pmAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const item = pmAdvancedTablar.getItems()[0];
+		await pressRotate(item);
+
+		assert.strictEqual(item.getRotation(), 90, "Rotation applied within cap");
+		assert.strictEqual(item.getColumn(), 3, "Shifted to nearest valid column");
+		assert.strictEqual(item.getRow(), 1, "Row unchanged");
+	},
+);
+
+QUnit.test(
+	"NearestFit rotation: small item on large grid does not teleport",
+	async (assert: Assert) => {
+		// 20x20 grid, 1x4 item at (20,1) rows 1-4. Rotate to 4x1 at (20,1) cols
+		// 20-23 -> OOB. Cap for 4x1 = max(2, ceil(4/2)=2) = 2. Nearest 4x1 slot
+		// from (20,1) is (17,1), distance 3. 3 > 2 -> blocked. The piece-relative
+		// cap prevents the item from teleporting across a sparse large grid.
+		pmAdvancedTablar = createAdvancedTablar({
+			columns: 20,
+			rows: 20,
+			placementMode: "NearestFit",
+			items: [createItem({ key: "a", column: 20, row: 1, columnSpan: 1, rowSpan: 4 })],
+		});
+		pmAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const item = pmAdvancedTablar.getItems()[0];
+		await pressRotate(item);
+
+		assert.strictEqual(
+			item.getRotation(),
+			0,
+			"Rotation blocked - cap is piece-relative, not grid-relative",
+		);
+		assert.strictEqual(item.getColumn(), 20, "Column unchanged - no teleport");
+	},
+);
+
+QUnit.test("NearestFit rotation: very large item gets adequate leeway", async (assert: Assert) => {
+	// 25x25 grid, 1x20 item at (16,1) rows 1-20. Rotate to 20x1 at (16,1) cols
+	// 16-35 -> OOB. Cap for 20x1 = max(2, ceil(20/2)=10) = 10. Nearest 20x1 slot
+	// (cols 1..6, row 1..25) from (16,1) is (6,1), distance 10. Equals cap ->
+	// accepted. Validates that the formula scales up for genuinely large items
+	// rather than capping them at the small-item floor.
+	pmAdvancedTablar = createAdvancedTablar({
+		columns: 25,
+		rows: 25,
+		placementMode: "NearestFit",
+		items: [createItem({ key: "a", column: 16, row: 1, columnSpan: 1, rowSpan: 20 })],
+	});
+	pmAdvancedTablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	const item = pmAdvancedTablar.getItems()[0];
+	await pressRotate(item);
+
+	assert.strictEqual(item.getRotation(), 90, "Rotation applied at cap boundary");
+	assert.strictEqual(item.getColumn(), 6, "Shifted to nearest valid column");
+	assert.strictEqual(item.getRow(), 1, "Row unchanged");
+});
+
+// ============================================================
+// Module: AdvancedTablar - drag lifecycle events (dragStart / dragEnd)
+// ============================================================
+
+interface KeyboardDragInternals {
+	_keyboardDragState: object | undefined;
+}
+const dragStateOf = (t: InstanceType<typeof AdvancedTablar>): object | undefined =>
+	(t as unknown as KeyboardDragInternals)._keyboardDragState;
+
+async function pressKey(item: AdvancedTablarItem, key: string): Promise<void> {
+	const dom = item.getDomRef() as HTMLElement | null;
+	if (!dom) throw new Error("Item not rendered; call placeAt + nextUIUpdate first");
+	dom.focus();
+	await nextUIUpdate();
+	dom.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+	await nextUIUpdate();
+}
+
+let dragLifecycleAdvancedTablar: InstanceType<typeof AdvancedTablar> | undefined;
+QUnit.module("AdvancedTablar - drag lifecycle events", {
+	afterEach: () => {
+		if (dragLifecycleAdvancedTablar && !dragLifecycleAdvancedTablar.isDestroyed())
+			dragLifecycleAdvancedTablar.destroy();
+		dragLifecycleAdvancedTablar = undefined;
+	},
+});
+
+QUnit.test("dragStart fires on keyboard pickup with source coords", async (assert: Assert) => {
+	dragLifecycleAdvancedTablar = createAdvancedTablar({
+		columns: 3,
+		rows: 3,
+		dragDropEnabled: true,
+		items: [createItem({ key: "a", column: 2, row: 2 })],
+	});
+	dragLifecycleAdvancedTablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	let payload:
+		| { draggedItem: AdvancedTablarItem; sourceColumn: number; sourceRow: number }
+		| undefined;
+	dragLifecycleAdvancedTablar.attachDragStart((e) => {
+		payload = e.getParameters() as typeof payload;
+	});
+
+	const item = dragLifecycleAdvancedTablar.getItems()[0];
+	await pressKey(item, " ");
+
+	assert.ok(payload, "dragStart fired");
+	assert.strictEqual(payload!.draggedItem, item, "Payload references the picked item");
+	assert.strictEqual(payload!.sourceColumn, 2, "Source column reported");
+	assert.strictEqual(payload!.sourceRow, 2, "Source row reported");
+	assert.ok(dragStateOf(dragLifecycleAdvancedTablar), "Keyboard drag state established");
+});
+
+QUnit.test("dragStart preventDefault blocks keyboard pickup", async (assert: Assert) => {
+	dragLifecycleAdvancedTablar = createAdvancedTablar({
+		columns: 3,
+		rows: 3,
+		dragDropEnabled: true,
+		items: [createItem({ key: "a", column: 2, row: 2 })],
+	});
+	dragLifecycleAdvancedTablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	dragLifecycleAdvancedTablar.attachDragStart((e) => e.preventDefault());
+
+	const item = dragLifecycleAdvancedTablar.getItems()[0];
+	await pressKey(item, " ");
+
+	assert.notOk(
+		dragStateOf(dragLifecycleAdvancedTablar),
+		"Pickup blocked - no keyboard drag state",
+	);
+});
+
+QUnit.test("dragEnd fires on Escape cancel", async (assert: Assert) => {
+	dragLifecycleAdvancedTablar = createAdvancedTablar({
+		columns: 3,
+		rows: 3,
+		dragDropEnabled: true,
+		items: [createItem({ key: "a", column: 1, row: 1 })],
+	});
+	dragLifecycleAdvancedTablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	let endPayload: { draggedItem: AdvancedTablarItem } | undefined;
+	dragLifecycleAdvancedTablar.attachDragEnd((e) => {
+		endPayload = e.getParameters() as typeof endPayload;
+	});
+
+	const item = dragLifecycleAdvancedTablar.getItems()[0];
+	await pressKey(item, " "); // pickup
+	assert.ok(dragStateOf(dragLifecycleAdvancedTablar), "Drag state set");
+	await pressKey(item, "Escape"); // cancel
+
+	assert.ok(endPayload, "dragEnd fired on cancel");
+	assert.strictEqual(endPayload!.draggedItem, item, "dragEnd carries the cancelled item");
+	assert.notOk(dragStateOf(dragLifecycleAdvancedTablar), "Drag state cleared");
+});
+
+QUnit.test(
+	"dragStart and dragEnd payloads include browserEvent only for mouse path",
+	async (assert: Assert) => {
+		// Keyboard pickup -> browserEvent should be undefined.
+		dragLifecycleAdvancedTablar = createAdvancedTablar({
+			columns: 3,
+			rows: 3,
+			dragDropEnabled: true,
+			items: [createItem({ key: "a", column: 1, row: 1 })],
+		});
+		dragLifecycleAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let startPayload: { browserEvent: unknown } | undefined;
+		let endPayload: { browserEvent: unknown } | undefined;
+		dragLifecycleAdvancedTablar.attachDragStart((e) => {
+			startPayload = e.getParameters() as typeof startPayload;
+		});
+		dragLifecycleAdvancedTablar.attachDragEnd((e) => {
+			endPayload = e.getParameters() as typeof endPayload;
+		});
+
+		const item = dragLifecycleAdvancedTablar.getItems()[0];
+		await pressKey(item, " ");
+		await pressKey(item, "Escape");
+
+		assert.strictEqual(
+			startPayload!.browserEvent,
+			undefined,
+			"Keyboard dragStart has no browserEvent",
+		);
+		assert.strictEqual(
+			endPayload!.browserEvent,
+			undefined,
+			"Keyboard dragEnd has no browserEvent",
+		);
+	},
+);
+
+// ============================================================
+// Module: AdvancedTablar - swap displacement animation
+// ============================================================
+
+interface ControlBehaviorStatic {
+	getAnimationMode(): string;
+}
+
+let animAdvancedTablar: InstanceType<typeof AdvancedTablar> | undefined;
+let originalGetAnimationMode: (() => string) | undefined;
+QUnit.module("AdvancedTablar - swap displacement animation", {
+	afterEach: async () => {
+		if (animAdvancedTablar && !animAdvancedTablar.isDestroyed()) animAdvancedTablar.destroy();
+		animAdvancedTablar = undefined;
+		if (originalGetAnimationMode !== undefined) {
+			const cb = (await new Promise<unknown>((resolve) => {
+				sap.ui.require(["sap/ui/core/ControlBehavior"], resolve);
+			})) as ControlBehaviorStatic;
+			cb.getAnimationMode = originalGetAnimationMode;
+			originalGetAnimationMode = undefined;
+		}
+	},
+});
+
+// Stub ControlBehavior.getAnimationMode for the duration of one test. Honest
+// unit-test approach: target the API the SUT actually consumes rather than
+// the deprecated Configuration setter.
+async function stubAnimationMode(mode: string): Promise<void> {
+	const cb = (await new Promise<unknown>((resolve) => {
+		sap.ui.require(["sap/ui/core/ControlBehavior"], resolve);
+	})) as ControlBehaviorStatic;
+	if (originalGetAnimationMode === undefined) {
+		originalGetAnimationMode = cb.getAnimationMode;
+	}
+	cb.getAnimationMode = () => mode;
+}
+
+async function performKeyboardSwap(
+	draggedItem: AdvancedTablarItem,
+	steps: ReadonlyArray<string>,
+): Promise<void> {
+	await pressKey(draggedItem, " ");
+	for (const step of steps) {
+		await pressKey(draggedItem, step);
+	}
+	await pressKey(draggedItem, " ");
+}
+
+function getSwapAnimations(dom: HTMLElement): Animation[] {
+	return dom.getAnimations().filter((a) => a.id === SWAP_ANIMATION_ID);
+}
+
+QUnit.test("swap creates a Web Animations FLIP on the displaced item", async (assert: Assert) => {
+	animAdvancedTablar = createAdvancedTablar({
+		columns: 4,
+		rows: 2,
+		dragDropEnabled: true,
+		dropSwapEnabled: true,
+		items: [
+			createItem({ key: "a", column: 1, row: 1 }),
+			createItem({ key: "b", column: 2, row: 1 }),
+		],
+	});
+	animAdvancedTablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	const [a, b] = animAdvancedTablar.getItems();
+	await performKeyboardSwap(a, ["ArrowRight"]);
+
+	const bDom = b.getDomRef() as HTMLElement;
+	const swapAnims = getSwapAnimations(bDom);
+	assert.strictEqual(swapAnims.length, 1, "Exactly one swap animation on the displaced item");
+	assert.strictEqual(swapAnims[0].playState, "running", "Animation is running");
+});
+
+QUnit.test(
+	"swap animation fires under Strict placementMode too (mode-agnostic)",
+	async (assert: Assert) => {
+		// Animation lives in _updateItemPositions and fires whenever a swap
+		// commits, regardless of how _findSwapPosition computed the
+		// destination. Strict and NearestFit both lead through the same
+		// commit path; the animation must fire in both.
+		animAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 2,
+			placementMode: "Strict",
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			items: [
+				createItem({ key: "a", column: 1, row: 1 }),
+				createItem({ key: "b", column: 2, row: 1 }),
+			],
+		});
+		animAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [a, b] = animAdvancedTablar.getItems();
+		// Under Strict, b (1x1) must fit at a's source (1,1); it does.
+		await performKeyboardSwap(a, ["ArrowRight"]);
+
+		const bDom = b.getDomRef() as HTMLElement;
+		assert.strictEqual(
+			getSwapAnimations(bDom).length,
+			1,
+			"Strict-mode swap also triggers FLIP on the displaced item",
+		);
+		assert.strictEqual(b.getColumn(), 1, "b moved to a's source under Strict");
+	},
+);
+
+QUnit.test(
+	"animation skipped when ControlBehavior.getAnimationMode() is 'none'",
+	async (assert: Assert) => {
+		await stubAnimationMode("none");
+		animAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 2,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			items: [
+				createItem({ key: "a", column: 1, row: 1 }),
+				createItem({ key: "b", column: 2, row: 1 }),
+			],
+		});
+		animAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [a, b] = animAdvancedTablar.getItems();
+		await performKeyboardSwap(a, ["ArrowRight"]);
+
+		const bDom = b.getDomRef() as HTMLElement;
+		assert.strictEqual(
+			getSwapAnimations(bDom).length,
+			0,
+			"No swap animation when animation mode is 'none'",
+		);
+	},
+);
+
+QUnit.test("animation skipped when no displacement happens (move-only)", async (assert: Assert) => {
+	animAdvancedTablar = createAdvancedTablar({
+		columns: 4,
+		rows: 2,
+		dragDropEnabled: true,
+		dropSwapEnabled: true,
+		items: [createItem({ key: "a", column: 1, row: 1 })],
+	});
+	animAdvancedTablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	const [a] = animAdvancedTablar.getItems();
+	// Move to empty cell (3,1): no displacement, no animation candidate.
+	await performKeyboardSwap(a, ["ArrowRight", "ArrowRight"]);
+
+	const aDom = a.getDomRef() as HTMLElement;
+	assert.strictEqual(getSwapAnimations(aDom).length, 0, "No swap animation on move-only");
+	assert.strictEqual(a.getColumn(), 3, "Item moved to target column");
+});
+
+QUnit.test(
+	"back-to-back swaps each displaced item gets its own animation",
+	async (assert: Assert) => {
+		// Each swap displaces a different item; each gets its own WAAPI
+		// animation tagged with SWAP_ANIMATION_ID. Verifies animations are
+		// per-element (via dom.getAnimations()), not globally tracked.
+		// (Cancellation when the SAME item is displaced repeatedly is
+		// covered by the WAAPI cancel() call in _runPendingFlip; testing
+		// that case in QUnit is contrived because at swap 1 t=0 the FLIP
+		// inverse keeps the item visually at its old position, so a same-
+		// item swap 2 in the same microtask sees zero delta and correctly
+		// no-ops. Real users get frame time between drags.)
+		animAdvancedTablar = createAdvancedTablar({
+			columns: 5,
+			rows: 1,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			items: [
+				createItem({ key: "a", column: 1, row: 1 }),
+				createItem({ key: "b", column: 2, row: 1 }),
+				createItem({ key: "c", column: 3, row: 1 }),
+			],
+		});
+		animAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [a, b, c] = animAdvancedTablar.getItems();
+		// Swap 1: a → col 2 displaces b → col 1.
+		await performKeyboardSwap(a, ["ArrowRight"]);
+		// Swap 2: a (now col 2) → col 3 displaces c → col 2 (b's old, now free).
+		await performKeyboardSwap(a, ["ArrowRight"]);
+
+		const bDom = b.getDomRef() as HTMLElement;
+		const cDom = c.getDomRef() as HTMLElement;
+		const bAnims = getSwapAnimations(bDom);
+		const cAnims = getSwapAnimations(cDom);
+		assert.strictEqual(bAnims.length, 1, "b carries swap 1's animation, untouched by swap 2");
+		assert.strictEqual(cAnims.length, 1, "c gets its own animation from swap 2");
+		assert.notStrictEqual(bAnims[0], cAnims[0], "b's and c's animations are independent");
+	},
+);
+
+QUnit.test("destroy mid-animation does not throw", async (assert: Assert) => {
+	animAdvancedTablar = createAdvancedTablar({
+		columns: 4,
+		rows: 2,
+		dragDropEnabled: true,
+		dropSwapEnabled: true,
+		items: [
+			createItem({ key: "a", column: 1, row: 1 }),
+			createItem({ key: "b", column: 2, row: 1 }),
+		],
+	});
+	animAdvancedTablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	const [a] = animAdvancedTablar.getItems();
+	await performKeyboardSwap(a, ["ArrowRight"]);
+
+	// Destroy the AdvancedTablar mid-animation. Should clear _pendingFlip and cancel
+	// any in-flight swap animations on items. Detached DOM nodes get GC'd;
+	// no throw.
+	let threw = false;
+	try {
+		animAdvancedTablar!.destroy();
+	} catch {
+		threw = true;
+	}
+	assert.notOk(threw, "Destroy mid-animation does not throw");
+	animAdvancedTablar = undefined; // afterEach already destroys, prevent double
+});
+
+// ============================================================
+// Module: AdvancedTablar - mouse drag pixel-to-cell mapping (regression)
+// ============================================================
+//
+// Regression suite for the bug where calculatePosition assumed uniform tracks
+// (containerWidth / cols), producing wrong target cells whenever cellWidth was
+// fixed-size (e.g. "8rem"), "auto", or any non-1fr value where the grid did
+// not exactly fill its container. Mouse drag would map cursor to the wrong
+// column; keyboard drag was unaffected because it operates on logical grid
+// coordinates without any pixel math.
+//
+// These tests render a real AdvancedTablar at various sizings and verify the
+// pixel-to-cell chain (_readGridTracks + calculatePosition) lands on the
+// right cell when handed a known cursor offset within a known item.
+
+interface MouseMappingInternals {
+	_readGridTracks(domRef: Element): {
+		columnTracks: number[];
+		rowTracks: number[];
+		columnGap: number;
+		rowGap: number;
+	};
+}
+const mouseMappingInternals = (t: InstanceType<typeof AdvancedTablar>): MouseMappingInternals =>
+	t as unknown as MouseMappingInternals;
+
+function calcCellAtClientPoint(
+	t: InstanceType<typeof AdvancedTablar>,
+	clientX: number,
+	clientY: number,
+): { column: number; row: number } {
+	const dom = t.getDomRef() as HTMLElement;
+	const rect = dom.getBoundingClientRect();
+	const tracks = mouseMappingInternals(t)._readGridTracks(dom);
+	// Mirror the chain in _onDragStart / _onDragOver / _onDrop.
+	return AdvancedTablarGridHelper.calculatePosition(
+		t.getRotation(),
+		tracks.columnTracks,
+		tracks.rowTracks,
+		tracks.columnGap,
+		tracks.rowGap,
+		clientX - rect.left,
+		clientY - rect.top,
+		t.getRows(),
+		t.getColumns(),
+	);
+}
+
+let mouseMapAdvancedTablar: InstanceType<typeof AdvancedTablar> | undefined;
+QUnit.module("AdvancedTablar - mouse drag pixel-to-cell mapping (regression)", {
+	afterEach: () => {
+		if (mouseMapAdvancedTablar && !mouseMapAdvancedTablar.isDestroyed())
+			mouseMapAdvancedTablar.destroy();
+		mouseMapAdvancedTablar = undefined;
+	},
+});
+
+QUnit.test(
+	"fixed cellWidth in wide container: cursor over col 4 reports col 4",
+	async (assert: Assert) => {
+		// The exact demo scenario: 4 cols of 8rem in a wide playground area.
+		// Old uniform math would split the container width by 4 and place a
+		// cursor over col 4's actual pixel range into col 2 or 3.
+		mouseMapAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 2,
+			cellWidth: "8rem",
+			cellHeight: "8rem",
+			gap: "0.25rem",
+			items: [
+				createItem({ key: "a", column: 1, row: 1 }),
+				createItem({ key: "b", column: 4, row: 1 }),
+			],
+		});
+		mouseMapAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const b = mouseMapAdvancedTablar
+			.getItems()
+			.find((i) => i.getKey() === "b") as AdvancedTablarItem;
+		const bRect = (b.getDomRef() as HTMLElement).getBoundingClientRect();
+		const cell = calcCellAtClientPoint(mouseMapAdvancedTablar, bRect.left + 10, bRect.top + 10);
+		assert.deepEqual(cell, { column: 4, row: 1 }, "Cursor inside b maps to col 4 row 1");
+	},
+);
+
+QUnit.test(
+	"default cellWidth (1fr): cursor mapping correct across all columns",
+	async (assert: Assert) => {
+		mouseMapAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 2,
+			cellWidth: "1fr",
+			cellHeight: "5rem",
+			items: [
+				createItem({ key: "c1", column: 1, row: 1 }),
+				createItem({ key: "c2", column: 2, row: 1 }),
+				createItem({ key: "c3", column: 3, row: 1 }),
+				createItem({ key: "c4", column: 4, row: 1 }),
+			],
+		});
+		mouseMapAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		for (const item of mouseMapAdvancedTablar.getItems()) {
+			const r = (item.getDomRef() as HTMLElement).getBoundingClientRect();
+			const cell = calcCellAtClientPoint(
+				mouseMapAdvancedTablar,
+				r.left + r.width / 2,
+				r.top + r.height / 2,
+			);
+			assert.deepEqual(
+				cell,
+				{ column: item.getColumn(), row: item.getRow() },
+				`1fr ${item.getKey()}: cursor center maps to its own cell`,
+			);
+		}
+	},
+);
+
+QUnit.test(
+	"larger grid (6x4) with fixed cellWidth: every cell maps to itself",
+	async (assert: Assert) => {
+		mouseMapAdvancedTablar = createAdvancedTablar({
+			columns: 6,
+			rows: 4,
+			cellWidth: "6rem",
+			cellHeight: "4rem",
+			gap: "0.5rem",
+			items: [
+				createItem({ key: "tl", column: 1, row: 1 }),
+				createItem({ key: "tr", column: 6, row: 1 }),
+				createItem({ key: "br", column: 6, row: 4 }),
+				createItem({ key: "bl", column: 1, row: 4 }),
+				createItem({ key: "mid", column: 3, row: 2 }),
+			],
+		});
+		mouseMapAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		for (const item of mouseMapAdvancedTablar.getItems()) {
+			const r = (item.getDomRef() as HTMLElement).getBoundingClientRect();
+			const cell = calcCellAtClientPoint(
+				mouseMapAdvancedTablar,
+				r.left + r.width / 2,
+				r.top + r.height / 2,
+			);
+			assert.deepEqual(
+				cell,
+				{ column: item.getColumn(), row: item.getRow() },
+				`6x4 fixed-cell: ${item.getKey()} center maps to its own cell`,
+			);
+		}
+	},
+);
+
+QUnit.test(
+	"large gap is honored: cursor mapping accounts for inter-track gap",
+	async (assert: Assert) => {
+		// Big gap exposes any gap-ignoring math: cells' actual pixel positions
+		// are offset by gap*N, but uniform math would treat positions as if
+		// gap were zero.
+		mouseMapAdvancedTablar = createAdvancedTablar({
+			columns: 3,
+			rows: 1,
+			cellWidth: "10rem",
+			cellHeight: "5rem",
+			gap: "2rem",
+			items: [
+				createItem({ key: "left", column: 1, row: 1 }),
+				createItem({ key: "mid", column: 2, row: 1 }),
+				createItem({ key: "right", column: 3, row: 1 }),
+			],
+		});
+		mouseMapAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		for (const item of mouseMapAdvancedTablar.getItems()) {
+			const r = (item.getDomRef() as HTMLElement).getBoundingClientRect();
+			const cell = calcCellAtClientPoint(
+				mouseMapAdvancedTablar,
+				r.left + r.width / 2,
+				r.top + r.height / 2,
+			);
+			assert.deepEqual(
+				cell,
+				{ column: item.getColumn(), row: item.getRow() },
+				`Big gap: ${item.getKey()} center maps to its own cell`,
+			);
+		}
+	},
+);
+
+// ============================================================
+// Module: AdvancedTablar - swapMode (single vs multi)
+// ============================================================
+let swapModeAdvancedTablar: InstanceType<typeof AdvancedTablar> | undefined;
+QUnit.module("AdvancedTablar - swapMode", {
+	afterEach: () => {
+		if (swapModeAdvancedTablar && !swapModeAdvancedTablar.isDestroyed())
+			swapModeAdvancedTablar.destroy();
+		swapModeAdvancedTablar = undefined;
+	},
+});
+
+QUnit.test("default swapMode is Single", (assert: Assert) => {
+	swapModeAdvancedTablar = createAdvancedTablar();
+	assert.strictEqual(swapModeAdvancedTablar.getSwapMode(), "Single", "Default swapMode = Single");
+});
+
+QUnit.test(
+	"swapMode=Single: N=1 collision still produces a single-item swap",
+	async (assert: Assert) => {
+		swapModeAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 1,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			items: [
+				createItem({ key: "a", column: 1, row: 1 }),
+				createItem({ key: "b", column: 2, row: 1 }),
+			],
+		});
+		swapModeAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [a, b] = swapModeAdvancedTablar.getItems();
+		await performKeyboardSwap(a, ["ArrowRight"]);
+
+		assert.strictEqual(a.getColumn(), 2, "a moved to b's old cell");
+		assert.strictEqual(b.getColumn(), 1, "b displaced to a's source");
+	},
+);
+
+QUnit.test(
+	"swapMode=Single: N=2 collision is blocked (drop does not commit)",
+	async (assert: Assert) => {
+		swapModeAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 2,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			swapMode: "Single",
+			items: [
+				createItem({ key: "d", column: 1, row: 1, columnSpan: 2, rowSpan: 1 }),
+				createItem({ key: "a", column: 3, row: 1, columnSpan: 1, rowSpan: 1 }),
+				createItem({ key: "b", column: 4, row: 1, columnSpan: 1, rowSpan: 1 }),
+			],
+		});
+		swapModeAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [d, a, b] = swapModeAdvancedTablar.getItems();
+		// Move dragged 2x1 onto cols 3..4 where a and b both live.
+		await performKeyboardSwap(d, ["ArrowRight", "ArrowRight"]);
+
+		assert.strictEqual(d.getColumn(), 1, "Dragged did not move (blocked)");
+		assert.strictEqual(a.getColumn(), 3, "a stayed");
+		assert.strictEqual(b.getColumn(), 4, "b stayed");
+	},
+);
+
+QUnit.test(
+	"swapMode=Multi + NearestFit: two items relocate on a multi-item swap",
+	async (assert: Assert) => {
+		swapModeAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 2,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			swapMode: "Multi",
+			placementMode: "NearestFit",
+			items: [
+				createItem({ key: "d", column: 1, row: 1, columnSpan: 2, rowSpan: 1 }),
+				createItem({ key: "a", column: 3, row: 1, columnSpan: 1, rowSpan: 1 }),
+				createItem({ key: "b", column: 4, row: 1, columnSpan: 1, rowSpan: 1 }),
+			],
+		});
+		swapModeAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [d, a, b] = swapModeAdvancedTablar.getItems();
+		await performKeyboardSwap(d, ["ArrowRight", "ArrowRight"]);
+
+		assert.strictEqual(d.getColumn(), 3, "Dragged landed at col 3");
+		assert.strictEqual(d.getRow(), 1, "Dragged row unchanged");
+		const newCells = new Set([
+			`${a.getColumn()},${a.getRow()}`,
+			`${b.getColumn()},${b.getRow()}`,
+		]);
+		assert.deepEqual(
+			Array.from(newCells).sort(),
+			["1,1", "2,1"],
+			"Displaced items relocated into the vacated source area",
+		);
+	},
+);
+
+QUnit.test(
+	"swapMode=Multi + Strict: blocked when displaced items cannot tile into source",
+	async (assert: Assert) => {
+		swapModeAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			swapMode: "Multi",
+			placementMode: "Strict",
+			items: [
+				createItem({ key: "d", column: 1, row: 1, columnSpan: 4, rowSpan: 1 }),
+				createItem({ key: "a", column: 1, row: 2, columnSpan: 2, rowSpan: 2 }),
+				createItem({ key: "b", column: 3, row: 2, columnSpan: 2, rowSpan: 2 }),
+			],
+		});
+		swapModeAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [d, a, b] = swapModeAdvancedTablar.getItems();
+		// Move dragged 4x1 down into row 2 — would need to displace a and b into
+		// source (4x1 at row 1), but a and b are 2x2 so they can't fit one row tall.
+		await performKeyboardSwap(d, ["ArrowDown"]);
+
+		assert.strictEqual(d.getRow(), 1, "Dragged stayed (blocked in Strict)");
+		assert.strictEqual(a.getRow(), 2, "a stayed");
+		assert.strictEqual(b.getRow(), 2, "b stayed");
+	},
+);
+
+QUnit.test(
+	"dropRequested payload includes displacedPlacements for swap",
+	async (assert: Assert) => {
+		swapModeAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 2,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			swapMode: "Multi",
+			placementMode: "NearestFit",
+			items: [
+				createItem({ key: "d", column: 1, row: 1, columnSpan: 2, rowSpan: 1 }),
+				createItem({ key: "a", column: 3, row: 1 }),
+				createItem({ key: "b", column: 4, row: 1 }),
+			],
+		});
+		swapModeAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let payload: AdvancedTablar$DropRequestedEventParameters | undefined;
+		swapModeAdvancedTablar.attachDropRequested((evt: AdvancedTablar$DropRequestedEvent) => {
+			payload = evt.getParameters();
+		});
+
+		const [d] = swapModeAdvancedTablar.getItems();
+		await performKeyboardSwap(d, ["ArrowRight", "ArrowRight"]);
+
+		assert.ok(payload, "dropRequested fired");
+		assert.strictEqual(payload!.action, "swap", "Action is swap");
+		const placements = payload!.displacedPlacements as DisplacementPlacement[];
+		assert.strictEqual(placements.length, 2, "Two placements reported");
+		const keys = placements.map((p) => p.item.getKey()).sort();
+		assert.deepEqual(keys, ["a", "b"], "Placements reference both displaced items by key");
+		for (const p of placements) {
+			assert.ok(p.column >= 1 && p.column <= 2, `${p.item.getKey()} column in source area`);
+			assert.strictEqual(p.row, 1, `${p.item.getKey()} row in source area`);
+		}
+	},
+);
+
+QUnit.test(
+	"swapMode=Multi + NearestFit: rotation onto two occupants commits as a swap",
+	async (assert: Assert) => {
+		// Scenario: 3x1 dragged at (1,1). Pickup, then R rotates the tentative
+		// footprint to 1x3 at (1,1) spanning col 1 rows 1-3. Cells (1,2) and
+		// (1,3) are occupied by two 1x1 items -> N=2 collision. Under
+		// swapMode=Multi + NearestFit, the rotated drop must commit with both
+		// occupants displaced into the vacated source area (cols 2-3 row 1).
+		swapModeAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			swapMode: "Multi",
+			placementMode: "NearestFit",
+			items: [
+				createItem({ key: "d", column: 1, row: 1, columnSpan: 3, rowSpan: 1 }),
+				createItem({ key: "a", column: 1, row: 2, columnSpan: 1, rowSpan: 1 }),
+				createItem({ key: "b", column: 1, row: 3, columnSpan: 1, rowSpan: 1 }),
+			],
+		});
+		swapModeAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [d, a, b] = swapModeAdvancedTablar.getItems();
+		// Pickup, rotate (R cycles 0 -> 90), drop.
+		await performKeyboardSwap(d, ["r"]);
+
+		assert.strictEqual(d.getColumn(), 1, "Dragged column unchanged");
+		assert.strictEqual(d.getRow(), 1, "Dragged row unchanged");
+
+		// NearestFit greedy picks minimum-movement placements: each 1x1
+		// occupant shifts one column right of its origin rather than packing
+		// into the vacated source row. Pinned to catch unintended algorithm
+		// drift; the non-overlap assertion below remains the durable
+		// invariant if the algorithm's tiebreak ever changes.
+		const displacedCells = [
+			`${a.getColumn()},${a.getRow()}`,
+			`${b.getColumn()},${b.getRow()}`,
+		].sort();
+		assert.deepEqual(
+			displacedCells,
+			["2,2", "2,3"],
+			"Occupants displaced one column right of origin (NearestFit minimum-movement)",
+		);
+
+		// Sanity: no displaced cell falls inside d's new 1x3 footprint at
+		// col 1 rows 1-3, and a and b don't share a cell.
+		const draggedCells = new Set(["1,1", "1,2", "1,3"]);
+		for (const cell of displacedCells) {
+			assert.notOk(
+				draggedCells.has(cell),
+				`Displaced cell ${cell} does not overlap dragged footprint`,
+			);
+		}
+		assert.notStrictEqual(
+			displacedCells[0],
+			displacedCells[1],
+			"Displaced occupants do not share a cell",
+		);
+	},
+);
+
+QUnit.test(
+	"swapMode=Multi + Strict: rotation swaps when occupants tile into the source area",
+	async (assert: Assert) => {
+		// 3x1 dragged at (1,1), rotates to 1x3 covering col 1 rows 1-3.
+		// Two 1x1 occupants at (1,2) and (1,3) -> N=2. Strict tiles them
+		// into the vacated source rect (cols 2-3 row 1) — exact fit, swap commits.
+		swapModeAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			swapMode: "Multi",
+			placementMode: "Strict",
+			items: [
+				createItem({ key: "d", column: 1, row: 1, columnSpan: 3, rowSpan: 1 }),
+				createItem({ key: "a", column: 1, row: 2 }),
+				createItem({ key: "b", column: 1, row: 3 }),
+			],
+		});
+		swapModeAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [d, a, b] = swapModeAdvancedTablar.getItems();
+		await performKeyboardSwap(d, ["r"]);
+
+		assert.strictEqual(d.getColumn(), 1, "Dragged column unchanged");
+		assert.strictEqual(d.getRow(), 1, "Dragged row unchanged");
+		const cells = [`${a.getColumn()},${a.getRow()}`, `${b.getColumn()},${b.getRow()}`].sort();
+		assert.deepEqual(
+			cells,
+			["2,1", "3,1"],
+			"Strict tiles both occupants exactly into the vacated source area",
+		);
+	},
+);
+
+QUnit.test(
+	"swapMode=Multi + Strict: rotation blocked when occupants cannot tile into the source area",
+	async (assert: Assert) => {
+		// 3x1 dragged at (1,1), rotates to 1x3. Occupants are two 2x1 items
+		// (combined footprint 4 cells) that cannot fit into the vacated 2-cell
+		// source area (cols 2-3 row 1). Strict refuses; nothing moves.
+		swapModeAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			swapMode: "Multi",
+			placementMode: "Strict",
+			items: [
+				createItem({ key: "d", column: 1, row: 1, columnSpan: 3, rowSpan: 1 }),
+				createItem({ key: "a", column: 1, row: 2, columnSpan: 2, rowSpan: 1 }),
+				createItem({ key: "b", column: 1, row: 3, columnSpan: 2, rowSpan: 1 }),
+			],
+		});
+		swapModeAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [d, a, b] = swapModeAdvancedTablar.getItems();
+		await performKeyboardSwap(d, ["r"]);
+
+		assert.strictEqual(d.getColumn(), 1, "Dragged did not commit (column)");
+		assert.strictEqual(d.getRow(), 1, "Dragged did not commit (row)");
+		assert.strictEqual(`${a.getColumn()},${a.getRow()}`, "1,2", "a unchanged");
+		assert.strictEqual(`${b.getColumn()},${b.getRow()}`, "1,3", "b unchanged");
+	},
+);
+
+QUnit.test(
+	"swapMode=Single: rotation onto a single occupant still swaps (regression guard)",
+	async (assert: Assert) => {
+		// 2x1 dragged at (1,1) rotates to 1x2 covering col 1 rows 1-2.
+		// One 1x1 occupant at (1,2) -> N=1 single-swap (pre-existing behavior).
+		swapModeAdvancedTablar = createAdvancedTablar({
+			columns: 3,
+			rows: 2,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			swapMode: "Single",
+			placementMode: "NearestFit",
+			items: [
+				createItem({ key: "d", column: 1, row: 1, columnSpan: 2, rowSpan: 1 }),
+				createItem({ key: "a", column: 1, row: 2, columnSpan: 1, rowSpan: 1 }),
+			],
+		});
+		swapModeAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [d, a] = swapModeAdvancedTablar.getItems();
+		await performKeyboardSwap(d, ["r"]);
+
+		assert.notStrictEqual(
+			`${a.getColumn()},${a.getRow()}`,
+			"1,2",
+			"Single-swap displaced the occupant from its origin",
+		);
+	},
+);
+
+QUnit.test(
+	"swapMode=Single + Strict: rotation refuses to displace more than one occupant",
+	async (assert: Assert) => {
+		// Same 3x1-rotated-to-1x3 footprint as the primary test, but Single+Strict.
+		// Single mode refuses any rotation that would displace >1 occupant; Strict
+		// has no shift fallback, so the drop is blocked outright and nothing moves.
+		swapModeAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			swapMode: "Single",
+			placementMode: "Strict",
+			items: [
+				createItem({ key: "d", column: 1, row: 1, columnSpan: 3, rowSpan: 1 }),
+				createItem({ key: "a", column: 1, row: 2 }),
+				createItem({ key: "b", column: 1, row: 3 }),
+			],
+		});
+		swapModeAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [d, a, b] = swapModeAdvancedTablar.getItems();
+		await performKeyboardSwap(d, ["r"]);
+
+		assert.strictEqual(d.getColumn(), 1, "Dragged did not commit (column)");
+		assert.strictEqual(d.getRow(), 1, "Dragged did not commit (row)");
+		assert.strictEqual(`${a.getColumn()},${a.getRow()}`, "1,2", "a unchanged");
+		assert.strictEqual(`${b.getColumn()},${b.getRow()}`, "1,3", "b unchanged");
+	},
+);
+
+QUnit.test(
+	"rotation: an out-of-bounds footprint refuses the rotation entirely (no commit, spans unchanged)",
+	async (assert: Assert) => {
+		// 1x3 dragged in a 2-column / 3-row grid. Rotation to 3x1 needs 3 cols
+		// — exceeds physical bounds. Method early-returns: no tentativeRotation
+		// advance, no indicator update, dragged's persisted state is unchanged.
+		swapModeAdvancedTablar = createAdvancedTablar({
+			columns: 2,
+			rows: 3,
+			dragDropEnabled: true,
+			items: [createItem({ key: "d", column: 1, row: 1, columnSpan: 1, rowSpan: 3 })],
+		});
+		swapModeAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const [d] = swapModeAdvancedTablar.getItems();
+		await performKeyboardSwap(d, ["r"]);
+
+		assert.strictEqual(d.getColumn(), 1, "OOB rotation did not commit (column)");
+		assert.strictEqual(d.getRow(), 1, "OOB rotation did not commit (row)");
+		assert.strictEqual(d.getColumnSpan(), 1, "Spans unchanged (column)");
+		assert.strictEqual(d.getRowSpan(), 3, "Spans unchanged (row)");
+	},
+);
+
+QUnit.test(
+	"dropRequested preventDefault blocks multi-item swap from committing",
+	async (assert: Assert) => {
+		swapModeAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 2,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			swapMode: "Multi",
+			placementMode: "NearestFit",
+			items: [
+				createItem({ key: "d", column: 1, row: 1, columnSpan: 2, rowSpan: 1 }),
+				createItem({ key: "a", column: 3, row: 1 }),
+				createItem({ key: "b", column: 4, row: 1 }),
+			],
+		});
+		swapModeAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		swapModeAdvancedTablar.attachDropRequested((evt: AdvancedTablar$DropRequestedEvent) => {
+			evt.preventDefault();
+		});
+
+		const [d, a, b] = swapModeAdvancedTablar.getItems();
+		await performKeyboardSwap(d, ["ArrowRight", "ArrowRight"]);
+
+		assert.strictEqual(d.getColumn(), 1, "Dragged did not move");
+		assert.strictEqual(a.getColumn(), 3, "a did not move");
+		assert.strictEqual(b.getColumn(), 4, "b did not move");
+	},
+);
+
+QUnit.test(
+	"regression: out-of-bounds drop target with empty occupyingItems stays blocked (not silent swap with 0 displacements)",
+	(assert: Assert) => {
+		// Reproducer for a bug where mouse-drag could produce targetCol=0 after
+		// grab-offset arithmetic. checkCollision short-circuits out-of-bounds to
+		// occupyingItems=[], and findMultiItemDisplacement returns [] for empty
+		// input — the Multi branch previously treated that as a successful swap,
+		// committing the dragged item to the invalid target coordinate.
+		const d = createItem({ key: "d", column: 2, row: 1, columnSpan: 2, rowSpan: 1 });
+		const a = createItem({ key: "a", column: 1, row: 1 });
+		swapModeAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 2,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			swapMode: "Multi",
+			placementMode: "NearestFit",
+			items: [d, a],
+		});
+
+		interface ResolveDropActionInternals {
+			_resolveDropAction(
+				draggedItem: AdvancedTablarItem,
+				targetCol: number,
+				targetRow: number,
+				draggedSpans: { columnSpan: number; rowSpan: number },
+			): {
+				action: "move" | "swap" | "blocked";
+				occupyingItems: AdvancedTablarItem[];
+				displacedPlacements: DisplacementPlacement[];
+			};
+		}
+		const internals = swapModeAdvancedTablar as unknown as ResolveDropActionInternals;
+		const resolved = internals._resolveDropAction(d, 0, 1, { columnSpan: 2, rowSpan: 1 });
+
+		assert.strictEqual(resolved.action, "blocked", "Out-of-bounds target is blocked");
+		assert.deepEqual(resolved.occupyingItems, [], "No occupying items (out of bounds)");
+		assert.deepEqual(resolved.displacedPlacements, [], "No placements");
+	},
+);
+
+QUnit.test(
+	"dropFilter that rejects a multi-swap demotes action to blocked and clears displacedPlacements",
+	(assert: Assert) => {
+		// Targets the _resolveDropAction branch that zeroes displacedPlacements
+		// after the filter demotes a candidate swap to blocked. Direct internals
+		// cast keeps the test tight against the logic branch rather than routing
+		// through keyboard-drop (which short-circuits on indicator=blocked).
+		const d = createItem({ key: "d", column: 1, row: 1, columnSpan: 2, rowSpan: 1 });
+		const a = createItem({ key: "a", column: 3, row: 1 });
+		const b = createItem({ key: "b", column: 4, row: 1 });
+		swapModeAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 2,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			swapMode: "Multi",
+			placementMode: "NearestFit",
+			dropFilter: () => false,
+			items: [d, a, b],
+		});
+
+		interface ResolveDropActionInternals {
+			_resolveDropAction(
+				draggedItem: AdvancedTablarItem,
+				targetCol: number,
+				targetRow: number,
+				draggedSpans: { columnSpan: number; rowSpan: number },
+			): {
+				action: "move" | "swap" | "blocked";
+				occupyingItems: AdvancedTablarItem[];
+				displacedPlacements: DisplacementPlacement[];
+			};
+		}
+		const internals = swapModeAdvancedTablar as unknown as ResolveDropActionInternals;
+		const resolved = internals._resolveDropAction(d, 3, 1, { columnSpan: 2, rowSpan: 1 });
+
+		assert.strictEqual(resolved.action, "blocked", "Filter demoted swap → blocked");
+		assert.deepEqual(
+			resolved.displacedPlacements,
+			[],
+			"displacedPlacements cleared when action is not swap",
+		);
+		assert.deepEqual(
+			resolved.occupyingItems.map((it) => it.getKey()).sort(),
+			["a", "b"],
+			"occupyingItems still reports the items that would have been displaced",
+		);
+	},
+);
+
+QUnit.test(
+	"dropFilter is invoked with (draggedItem, column, row, occupyingItems, displacedPlacements)",
+	(assert: Assert) => {
+		const d = createItem({ key: "d", column: 1, row: 1 });
+		const calls: {
+			item: AdvancedTablarItem;
+			column: number;
+			row: number;
+			occupyingItems: AdvancedTablarItem[];
+			displacedPlacements: DisplacementPlacement[];
+		}[] = [];
+		swapModeAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 2,
+			dragDropEnabled: true,
+			dropSwapEnabled: false,
+			dropFilter: (
+				item: AdvancedTablarItem,
+				column: number,
+				row: number,
+				occupyingItems: AdvancedTablarItem[],
+				displacedPlacements: DisplacementPlacement[],
+			) => {
+				calls.push({ item, column, row, occupyingItems, displacedPlacements });
+				return true;
+			},
+			items: [d],
+		});
+
+		interface ResolveDropActionInternals {
+			_resolveDropAction(
+				draggedItem: AdvancedTablarItem,
+				targetCol: number,
+				targetRow: number,
+				draggedSpans: { columnSpan: number; rowSpan: number },
+			): {
+				action: "move" | "swap" | "blocked";
+				occupyingItems: AdvancedTablarItem[];
+				displacedPlacements: DisplacementPlacement[];
+			};
+		}
+		const internals = swapModeAdvancedTablar as unknown as ResolveDropActionInternals;
+		internals._resolveDropAction(d, 3, 2, { columnSpan: 1, rowSpan: 1 });
+
+		assert.strictEqual(calls.length, 1, "dropFilter invoked once");
+		assert.strictEqual(calls[0].item, d, "First arg is the dragged AdvancedTablarItem");
+		assert.strictEqual(calls[0].column, 3, "Second arg is the target column");
+		assert.strictEqual(calls[0].row, 2, "Third arg is the target row");
+		assert.deepEqual(
+			calls[0].occupyingItems,
+			[],
+			"Fourth arg is the occupyingItems list (empty for a plain move)",
+		);
+		assert.deepEqual(
+			calls[0].displacedPlacements,
+			[],
+			"Fifth arg is the displacedPlacements list (empty for a plain move)",
+		);
+	},
+);
+
+QUnit.test(
+	"dropFilter receives populated occupyingItems and displacedPlacements on a swap",
+	(assert: Assert) => {
+		const d = createItem({ key: "d", column: 1, row: 1 });
+		const occ = createItem({ key: "occ", column: 3, row: 1 });
+		const calls: {
+			occupyingItems: AdvancedTablarItem[];
+			displacedPlacements: DisplacementPlacement[];
+		}[] = [];
+		swapModeAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 2,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			swapMode: "Single",
+			dropFilter: (
+				_item: AdvancedTablarItem,
+				_column: number,
+				_row: number,
+				occupyingItems: AdvancedTablarItem[],
+				displacedPlacements: DisplacementPlacement[],
+			) => {
+				calls.push({ occupyingItems, displacedPlacements });
+				return true;
+			},
+			items: [d, occ],
+		});
+
+		interface ResolveDropActionInternals {
+			_resolveDropAction(
+				draggedItem: AdvancedTablarItem,
+				targetCol: number,
+				targetRow: number,
+				draggedSpans: { columnSpan: number; rowSpan: number },
+			): {
+				action: "move" | "swap" | "blocked";
+				occupyingItems: AdvancedTablarItem[];
+				displacedPlacements: DisplacementPlacement[];
+			};
+		}
+		const internals = swapModeAdvancedTablar as unknown as ResolveDropActionInternals;
+		internals._resolveDropAction(d, 3, 1, { columnSpan: 1, rowSpan: 1 });
+
+		assert.strictEqual(calls.length, 1, "dropFilter invoked once");
+		assert.deepEqual(
+			calls[0].occupyingItems.map((it) => it.getKey()),
+			["occ"],
+			"occupyingItems exposed to filter on swap",
+		);
+		assert.strictEqual(
+			calls[0].displacedPlacements.length,
+			1,
+			"displacedPlacements exposed to filter on swap",
+		);
+		assert.strictEqual(
+			calls[0].displacedPlacements[0].item,
+			occ,
+			"Placement references the displaced item",
+		);
+	},
+);
+
+QUnit.module("AdvancedTablar - findNearestFreePosition");
+
+QUnit.test("returns the anchor cell itself when it is free", (assert: Assert) => {
+	const a = createItem({ key: "a", column: 1, row: 1 });
+	const advancedtablar = createAdvancedTablar({ columns: 4, rows: 3, items: [a] });
+	const spot = advancedtablar.findNearestFreePosition(3, 2, 1, 1);
+	assert.deepEqual(spot, { column: 3, row: 2 }, "Free anchor returned unchanged");
+});
+
+QUnit.test("returns the nearest free cell when the anchor is occupied", (assert: Assert) => {
+	const a = createItem({ key: "a", column: 2, row: 2 });
+	const advancedtablar = createAdvancedTablar({ columns: 4, rows: 3, items: [a] });
+	const spot = advancedtablar.findNearestFreePosition(2, 2, 1, 1);
+	assert.ok(spot !== null, "A nearby free spot exists");
+	assert.notDeepEqual(spot, { column: 2, row: 2 }, "Did not return the occupied anchor");
+});
+
+QUnit.test("excludeId lets the item's own footprint be ignored", (assert: Assert) => {
+	const a = createItem({ key: "a", column: 2, row: 2 });
+	const advancedtablar = createAdvancedTablar({ columns: 2, rows: 2, items: [a] });
+	// Grid is 2x2 and "a" occupies one cell; without excludeId, the anchor at
+	// (2,2) is blocked by `a` itself. With excludeId, the anchor is free.
+	const withoutExclude = advancedtablar.findNearestFreePosition(2, 2, 1, 1);
+	const withExclude = advancedtablar.findNearestFreePosition(2, 2, 1, 1, a.getId());
+	assert.notDeepEqual(withoutExclude, { column: 2, row: 2 }, "Anchor blocked without exclude");
+	assert.deepEqual(
+		withExclude,
+		{ column: 2, row: 2 },
+		"Anchor free once item is excluded from the scan",
+	);
+});
+
+QUnit.test("returns null when no cell in the grid fits the rectangle", (assert: Assert) => {
+	const a = createItem({ key: "a", column: 1, row: 1 });
+	const advancedtablar = createAdvancedTablar({ columns: 2, rows: 2, items: [a] });
+	const spot = advancedtablar.findNearestFreePosition(1, 1, 2, 2);
+	assert.strictEqual(spot, null, "No 2x2 fit on a 2x2 grid with an item present");
+});
+QUnit.module("AdvancedTablar design");
+
+QUnit.test("design property emits the expected modifier class", async (assert: Assert) => {
+	const t = createAdvancedTablar({ design: "Blue" });
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	assert.ok(
+		t.getDomRef()!.classList.contains("ui5MiscUtilAdvancedTablar--design-blue"),
+		"Blue variant class present",
+	);
+	t.setDesign("Red");
+	await nextUIUpdate();
+	assert.ok(
+		t.getDomRef()!.classList.contains("ui5MiscUtilAdvancedTablar--design-red"),
+		"Red variant class present after setDesign",
+	);
+	assert.notOk(
+		t.getDomRef()!.classList.contains("ui5MiscUtilAdvancedTablar--design-blue"),
+		"Blue variant class removed after switching to Red",
+	);
+	t.destroy();
+});
+
+QUnit.test("design=None sets border: 0 on the DOM element", async (assert: Assert) => {
+	const t = createAdvancedTablar({ design: "None" });
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const style = window.getComputedStyle(t.getDomRef()!);
+	assert.strictEqual(style.borderTopWidth, "0px", "border-top-width is 0 for None");
+	assert.strictEqual(style.borderRightWidth, "0px", "border-right-width is 0 for None");
+	assert.strictEqual(style.borderBottomWidth, "0px", "border-bottom-width is 0 for None");
+	assert.strictEqual(style.borderLeftWidth, "0px", "border-left-width is 0 for None");
+	t.destroy();
+});
+
+QUnit.module("AdvancedTablar - corner shape");
+
+QUnit.test("default cornerShape is Rounded - no --sharp class on shell", async (assert: Assert) => {
+	const t = createAdvancedTablar({
+		columns: 2,
+		rows: 1,
+		items: [createItem({ key: "A", column: 1, row: 1 })],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const dom = t.getDomRef() as HTMLElement;
+	assert.notOk(
+		dom.classList.contains("ui5MiscUtilAdvancedTablar--sharp"),
+		"shell has no --sharp class by default",
+	);
+	const cell = dom.querySelector('[data-advancedtablar-key="A"]') as HTMLElement;
+	assert.notOk(
+		cell.classList.contains("ui5MiscUtilAdvancedTablarCell--sharp"),
+		"cell has no --sharp class by default",
+	);
+	t.destroy();
+});
+
+QUnit.test(
+	"cornerShape=Sharp adds --sharp class to shell and every cell",
+	async (assert: Assert) => {
+		const t = createAdvancedTablar({
+			cornerShape: "Sharp",
+			columns: 2,
+			rows: 1,
+			items: [
+				createItem({ key: "A", column: 1, row: 1 }),
+				createItem({ key: "B", column: 2, row: 1 }),
+			],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const dom = t.getDomRef() as HTMLElement;
+		assert.ok(
+			dom.classList.contains("ui5MiscUtilAdvancedTablar--sharp"),
+			"shell carries --sharp",
+		);
+		const cells = dom.querySelectorAll("[data-advancedtablar-key]");
+		assert.strictEqual(cells.length, 2);
+		cells.forEach((c) =>
+			assert.ok(
+				c.classList.contains("ui5MiscUtilAdvancedTablarCell--sharp"),
+				`cell ${c.getAttribute("data-advancedtablar-key")} has --sharp`,
+			),
+		);
+		t.destroy();
+	},
+);
+
+function makeCheckPlacementAdvancedTablar() {
+	return createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		items: [
+			createItem({ key: "a", column: 1, row: 1, columnSpan: 2, rowSpan: 1 }),
+			createItem({ key: "b", column: 3, row: 2, columnSpan: 1, rowSpan: 2 }),
+		],
+	});
+}
+
+QUnit.module("AdvancedTablar - checkPlacement");
+
+QUnit.test("fits in empty cell", (assert: Assert) => {
+	const advancedtablar = makeCheckPlacementAdvancedTablar();
+	const result = advancedtablar.checkPlacement(1, 3, 1, 1);
+	assert.ok(result.fits, "empty cell fits");
+	assert.deepEqual(result.collidingItems, [], "no colliding items");
+	advancedtablar.destroy();
+});
+
+QUnit.test("reports colliding item", (assert: Assert) => {
+	const advancedtablar = makeCheckPlacementAdvancedTablar();
+	const result = advancedtablar.checkPlacement(1, 1, 1, 1);
+	assert.notOk(result.fits, "collision detected");
+	assert.strictEqual(result.collidingItems.length, 1, "one colliding item");
+	assert.strictEqual(result.collidingItems[0].getKey(), "a", "correct item reported");
+	advancedtablar.destroy();
+});
+
+QUnit.test("reports multiple colliding items", (assert: Assert) => {
+	const advancedtablar = makeCheckPlacementAdvancedTablar();
+	const result = advancedtablar.checkPlacement(1, 1, 4, 3);
+	assert.notOk(result.fits, "spans collide");
+	assert.strictEqual(result.collidingItems.length, 2, "both items reported");
+	advancedtablar.destroy();
+});
+
+QUnit.test("excludeId ignores self at target", (assert: Assert) => {
+	const advancedtablar = makeCheckPlacementAdvancedTablar();
+	const a = advancedtablar.getItems()[0];
+	const result = advancedtablar.checkPlacement(1, 1, 2, 1, a.getId());
+	assert.ok(result.fits, "item does not collide with its own position when excluded");
+	advancedtablar.destroy();
+});
+
+QUnit.test("out-of-bounds returns fits=false with empty list", (assert: Assert) => {
+	const advancedtablar = makeCheckPlacementAdvancedTablar();
+	const belowOne = advancedtablar.checkPlacement(0, 1, 1, 1);
+	assert.notOk(belowOne.fits, "column below 1 blocked");
+	assert.deepEqual(belowOne.collidingItems, [], "no items listed for out-of-bounds");
+
+	const exceedsCols = advancedtablar.checkPlacement(4, 1, 2, 1);
+	assert.notOk(exceedsCols.fits, "span exceeds columns blocked");
+	assert.deepEqual(exceedsCols.collidingItems, [], "no items listed");
+
+	const rowBelowOne = advancedtablar.checkPlacement(1, 0, 1, 1);
+	assert.notOk(rowBelowOne.fits, "row below 1 blocked");
+	assert.deepEqual(rowBelowOne.collidingItems, [], "no items listed for row out-of-bounds");
+
+	const exceedsRows = advancedtablar.checkPlacement(1, 3, 1, 2);
+	assert.notOk(exceedsRows.fits, "row+rowSpan exceeds grid height blocked");
+	assert.deepEqual(exceedsRows.collidingItems, [], "no items listed for row overflow");
+	advancedtablar.destroy();
+});
+
+QUnit.test(
+	"rotation-invariant: same logical coords return same result at all rotations",
+	(assert: Assert) => {
+		const advancedtablar = makeCheckPlacementAdvancedTablar();
+		const baseline = advancedtablar.checkPlacement(3, 2, 1, 1);
+		for (const rot of [90, 180, 270] as const) {
+			advancedtablar.setRotation(rot);
+			const result = advancedtablar.checkPlacement(3, 2, 1, 1);
+			assert.strictEqual(result.fits, baseline.fits, `fits stable at rotation ${rot}`);
+			assert.strictEqual(
+				result.collidingItems.length,
+				baseline.collidingItems.length,
+				`collidingItems count stable at rotation ${rot}`,
+			);
+		}
+		advancedtablar.destroy();
+	},
+);
+
+QUnit.test("empty grid: any in-bounds rectangle fits", (assert: Assert) => {
+	const advancedtablar = createAdvancedTablar({ columns: 4, rows: 3 });
+	const r1 = advancedtablar.checkPlacement(1, 1, 1, 1);
+	assert.ok(r1.fits, "1x1 in empty grid fits");
+	assert.deepEqual(r1.collidingItems, [], "no items to collide with");
+
+	const r2 = advancedtablar.checkPlacement(1, 1, 4, 3);
+	assert.ok(r2.fits, "grid-filling span in empty grid fits");
+	assert.deepEqual(r2.collidingItems, [], "still no collisions");
+
+	advancedtablar.destroy();
+});
+
+QUnit.test("does not mutate control state", (assert: Assert) => {
+	const advancedtablar = makeCheckPlacementAdvancedTablar();
+	const snapshot = () =>
+		advancedtablar.getItems().map((it) => ({
+			key: it.getKey(),
+			col: it.getColumn(),
+			row: it.getRow(),
+			cs: it.getColumnSpan(),
+			rs: it.getRowSpan(),
+		}));
+	const before = snapshot();
+	advancedtablar.checkPlacement(1, 1, 1, 1);
+	advancedtablar.checkPlacement(3, 2, 1, 1, advancedtablar.getItems()[1].getId());
+	assert.deepEqual(snapshot(), before, "item positions and spans unchanged");
+	advancedtablar.destroy();
+});
+
+// ============================================================
+// Module: AdvancedTablarItem - locked property
+// ============================================================
+QUnit.module("AdvancedTablarItem - locked property");
+
+QUnit.test("defaults to false", (assert: Assert) => {
+	const item = createItem();
+	assert.strictEqual(item.getLocked(), false, "default is false");
+	item.destroy();
+});
+
+QUnit.test("settable and readable", (assert: Assert) => {
+	const item = createItem({ locked: true });
+	assert.strictEqual(item.getLocked(), true, "settable via constructor");
+	item.setLocked(false);
+	assert.strictEqual(item.getLocked(), false, "settable via setter");
+	item.destroy();
+});
+
+QUnit.test("renders --locked class when locked=true", async (assert: Assert) => {
+	const item = createItem({ key: "x", column: 1, row: 1, locked: true });
+	const advancedtablar = createAdvancedTablar({ columns: 2, rows: 2, items: [item] });
+	advancedtablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	const dom = item.getDomRef() as HTMLElement | null;
+	assert.ok(dom, "item is rendered");
+	assert.ok(
+		dom!.classList.contains("ui5MiscUtilAdvancedTablarCell--locked"),
+		"locked class present",
+	);
+
+	item.setLocked(false);
+	await nextUIUpdate();
+	assert.notOk(
+		item.getDomRef()!.classList.contains("ui5MiscUtilAdvancedTablarCell--locked"),
+		"class removed when unlocked",
+	);
+
+	advancedtablar.destroy();
+});
+
+// ============================================================
+QUnit.module("AdvancedTablar - locked keyboard drag");
+
+QUnit.test("locked item: keyboard Space does not start a drag", async (assert: Assert) => {
+	const item = createItem({ key: "a", column: 1, row: 1, locked: true });
+	const advancedtablar = createAdvancedTablar({
+		columns: 3,
+		rows: 3,
+		items: [item],
+		dragDropEnabled: true,
+	});
+	advancedtablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	await pressKey(item, " ");
+
+	assert.strictEqual(dragStateOf(advancedtablar), undefined, "keyboard drag never entered");
+
+	advancedtablar.destroy();
+});
+
+// ============================================================
+// Module: AdvancedTablar - locked swap target
+// ============================================================
+QUnit.module("AdvancedTablar - locked swap target");
+
+QUnit.test(
+	"locked item: _findSwapPosition returns null when target is locked",
+	(assert: Assert) => {
+		const a = createItem({ key: "a", column: 1, row: 1 });
+		const b = createItem({ key: "b", column: 2, row: 1, locked: true });
+		const advancedtablar = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			items: [a, b],
+			swapMode: "Single",
+		});
+
+		const swapResult = swapInternals(advancedtablar)._findSwapPosition(
+			a.getId(),
+			1,
+			1,
+			2,
+			1,
+			b,
+			1,
+			1,
+			advancedtablar.getItems(),
+		);
+
+		assert.strictEqual(swapResult, null, "_findSwapPosition returns null for locked target");
+
+		// Inverse sanity: same call with b unlocked returns a valid position.
+		b.setLocked(false);
+		const swapResultUnlocked = swapInternals(advancedtablar)._findSwapPosition(
+			a.getId(),
+			1,
+			1,
+			2,
+			1,
+			b,
+			1,
+			1,
+			advancedtablar.getItems(),
+		);
+		assert.notStrictEqual(
+			swapResultUnlocked,
+			null,
+			"_findSwapPosition returns a position for unlocked target",
+		);
+
+		advancedtablar.destroy();
+	},
+);
+
+QUnit.test("swap onto locked item: _resolveDropAction returns blocked", (assert: Assert) => {
+	// The AdvancedTablar keyboard-drop path short-circuits when indicatorState="blocked"
+	// and does NOT fire the drop event in that case (it only announces via a11y).
+	// The closest accessible entry point that verifies the locked-target gate is
+	// _resolveDropAction, which both keyboard and mouse drop paths call to determine
+	// whether a swap is legal before committing.
+	const a = createItem({ key: "a", column: 1, row: 1 });
+	const b = createItem({ key: "b", column: 2, row: 1, locked: true });
+	const advancedtablar = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		items: [a, b],
+		swapMode: "Single",
+		dragDropEnabled: true,
+		dropSwapEnabled: true,
+	});
+
+	interface ResolveDropInternals {
+		_resolveDropAction(
+			draggedItem: AdvancedTablarItem,
+			targetCol: number,
+			targetRow: number,
+			draggedSpans: { columnSpan: number; rowSpan: number },
+		): {
+			action: "move" | "swap" | "blocked";
+			occupyingItems: AdvancedTablarItem[];
+			displacedPlacements: DisplacementPlacement[];
+		};
+	}
+	const internals = advancedtablar as unknown as ResolveDropInternals;
+	const resolved = internals._resolveDropAction(a, 2, 1, { columnSpan: 1, rowSpan: 1 });
+
+	assert.strictEqual(resolved.action, "blocked", "swap onto locked target resolves to blocked");
+
+	advancedtablar.destroy();
+});
+
+QUnit.module("AdvancedTablar - locked mouse drag");
+
+QUnit.test(
+	"locked item: _onDragStart calls preventDefault and skips fireDragStart",
+	async (assert: Assert) => {
+		const item = createItem({ key: "a", column: 1, row: 1, locked: true });
+		const advancedtablar = createAdvancedTablar({
+			columns: 3,
+			rows: 3,
+			items: [item],
+			dragDropEnabled: true,
+		});
+		advancedtablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let dragStartFired = false;
+		advancedtablar.attachDragStart(() => {
+			dragStartFired = true;
+		});
+
+		let prevented = false;
+		const fakeEvent = {
+			getParameter(name: string): unknown {
+				if (name === "target") return item;
+				if (name === "browserEvent")
+					return { clientX: 0, clientY: 0 } as Pick<MouseEvent, "clientX" | "clientY">;
+				if (name === "dragSession") return { setComplexData() {} };
+				return undefined;
+			},
+			preventDefault() {
+				prevented = true;
+			},
+		};
+
+		type Internals = {
+			_onDragStart(event: typeof fakeEvent): void;
+		};
+		(advancedtablar as unknown as Internals)._onDragStart(fakeEvent);
+
+		assert.ok(prevented, "preventDefault called");
+		assert.notOk(dragStartFired, "AdvancedTablar.dragStart event did not fire");
+
+		advancedtablar.destroy();
+	},
+);
+
+QUnit.test("setLocked(false) restores mouse drag", async (assert: Assert) => {
+	const item = createItem({ key: "a", column: 1, row: 1, locked: true });
+	const advancedtablar = createAdvancedTablar({
+		columns: 3,
+		rows: 3,
+		items: [item],
+		dragDropEnabled: true,
+	});
+	advancedtablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	// Build the fake event in the same shape used by the existing
+	// "locked item: _onDragStart calls preventDefault and skips fireDragStart" test.
+	const buildFakeEvent = (targetItem: InstanceType<typeof AdvancedTablarItem>) => {
+		let prevented = false;
+		const event = {
+			getParameter(name: string): unknown {
+				if (name === "target") return targetItem;
+				if (name === "browserEvent")
+					return { clientX: 0, clientY: 0 } as Pick<MouseEvent, "clientX" | "clientY">;
+				if (name === "dragSession") return { setComplexData() {} };
+				return undefined;
+			},
+			preventDefault() {
+				prevented = true;
+			},
+			wasPrevented() {
+				return prevented;
+			},
+		};
+		return event;
+	};
+
+	type DragStartInternals = { _onDragStart(event: ReturnType<typeof buildFakeEvent>): void };
+	const internals = advancedtablar as unknown as DragStartInternals;
+
+	// With locked=true: preventDefault must be called, dragStart must not fire.
+	let dragStartFired = false;
+	const lockedHandler = () => {
+		dragStartFired = true;
+	};
+	advancedtablar.attachDragStart(lockedHandler);
+	const ev1 = buildFakeEvent(item);
+	internals._onDragStart(ev1);
+	assert.ok(ev1.wasPrevented(), "preventDefault called when locked");
+	assert.notOk(dragStartFired, "dragStart did not fire when locked");
+	advancedtablar.detachDragStart(lockedHandler);
+
+	// Unlock: with locked=false, preventDefault must NOT be called, dragStart fires.
+	item.setLocked(false);
+	let dragStartFiredAfterUnlock = false;
+	advancedtablar.attachDragStart(() => {
+		dragStartFiredAfterUnlock = true;
+	});
+	const ev2 = buildFakeEvent(item);
+	internals._onDragStart(ev2);
+	assert.notOk(ev2.wasPrevented(), "preventDefault not called after unlock");
+	assert.ok(dragStartFiredAfterUnlock, "dragStart fires after unlock");
+
+	advancedtablar.destroy();
+});
+
+// ============================================================
+// Module: AdvancedTablar - locked cancels pending keyboard drag
+// ============================================================
+
+let lockedDragAdvancedTablar: InstanceType<typeof AdvancedTablar> | undefined;
+QUnit.module("AdvancedTablar - locked cancels pending keyboard drag", {
+	afterEach: () => {
+		if (lockedDragAdvancedTablar && !lockedDragAdvancedTablar.isDestroyed())
+			lockedDragAdvancedTablar.destroy();
+		lockedDragAdvancedTablar = undefined;
+	},
+});
+
+QUnit.test(
+	"setLocked(true) on the keyboard-drag source cancels the drag",
+	async (assert: Assert) => {
+		lockedDragAdvancedTablar = await setupKeyboardDragState();
+		const draggedItem = dragInternals(lockedDragAdvancedTablar)._keyboardDragState!.draggedItem;
+		assert.ok(dragInternals(lockedDragAdvancedTablar)._keyboardDragState, "drag active before");
+
+		let dragEndFired = false;
+		lockedDragAdvancedTablar.attachDragEnd(() => {
+			dragEndFired = true;
+		});
+
+		draggedItem.setLocked(true);
+		await nextUIUpdate();
+
+		assert.strictEqual(
+			dragInternals(lockedDragAdvancedTablar)._keyboardDragState,
+			undefined,
+			"drag cancelled",
+		);
+		assert.ok(dragEndFired, "dragEnd fired");
+	},
+);
+
+QUnit.test(
+	"setLocked(true) on a non-source item leaves drag state intact",
+	async (assert: Assert) => {
+		lockedDragAdvancedTablar = await setupKeyboardDragState();
+		assert.ok(dragInternals(lockedDragAdvancedTablar)._keyboardDragState, "drag active before");
+
+		// The second item (index 1) is not the drag source; locking it must not cancel the drag.
+		const nonSource = lockedDragAdvancedTablar.getItems()[1];
+		nonSource.setLocked(true);
+		await nextUIUpdate();
+
+		assert.ok(
+			dragInternals(lockedDragAdvancedTablar)._keyboardDragState,
+			"drag still active after locking non-source",
+		);
+	},
+);
+
+// ============================================================
+// Module: AdvancedTablar - locked press regression
+// ============================================================
+
+QUnit.module("AdvancedTablar - locked press regression");
+
+QUnit.test("press event still fires on a locked item", async (assert: Assert) => {
+	const item = createItem({ key: "a", column: 1, row: 1, locked: true });
+	const advancedtablar = createAdvancedTablar({ columns: 2, rows: 2, items: [item] });
+	advancedtablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	let pressed = false;
+	advancedtablar.attachPress(() => {
+		pressed = true;
+	});
+
+	// Simulate using ontap directly to check if press works at all
+	const advancedtablarInternal = advancedtablar as unknown as {
+		ontap(event: { originalEvent?: { clientX: number; clientY: number } }): void;
+	};
+	const advancedtablarDom = advancedtablar.getDomRef() as HTMLElement;
+	const rect = advancedtablarDom.getBoundingClientRect();
+
+	advancedtablarInternal.ontap({
+		originalEvent: {
+			clientX: rect.left + 10,
+			clientY: rect.top + 10,
+		},
+	});
+
+	assert.ok(pressed, "press fired on locked item");
+
+	advancedtablar.destroy();
+});

@@ -1,21 +1,21 @@
 # gridvis: collision-introspection helpers and locked items
 
 **Date:** 2026-04-17
-**Scope:** `ui5.misc.util.gridvis.tablar.Tablar`, `ui5.misc.util.gridvis.tablar.TablarItem`, `ui5.misc.util.gridvis.basictablar.BasicTablar`, `ui5.misc.util.gridvis.basictablar.BasicTablarItem`
+**Scope:** `ui5.misc.util.gridvis.advancedtablar.AdvancedTablar`, `ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem`, `ui5.misc.util.gridvis.tablar.Tablar`, `ui5.misc.util.gridvis.tablar.TablarItem`
 **Related issues:** closes #39; follow-ups tracked as #44 (NearestFit for setters) and #45 (additional per-item DnD flags)
 
 ## Summary
 
 Two additions to the `gridvis` controls:
 
-1. A public, instance-level `checkPlacement(...)` method on both `Tablar` and `BasicTablar` that returns whether a proposed rectangle fits at a grid position and, if not, which existing items collide. The scan reuses the existing internal `checkCollision` helper; no new collision logic.
-2. A `locked: boolean` property on `TablarItem` and `BasicTablarItem` that marks an item as immovable for drag-and-drop purposes: it cannot be picked up, cannot be dropped onto via swap, and cannot be chosen as a multi-item displacement target.
+1. A public, instance-level `checkPlacement(...)` method on both `AdvancedTablar` and `Tablar` that returns whether a proposed rectangle fits at a grid position and, if not, which existing items collide. The scan reuses the existing internal `checkCollision` helper; no new collision logic.
+2. A `locked: boolean` property on `AdvancedTablarItem` and `TablarItem` that marks an item as immovable for drag-and-drop purposes: it cannot be picked up, cannot be dropped onto via swap, and cannot be chosen as a multi-item displacement target.
 
 No render-time warning is emitted. Overlap caused by consumer code outside of drag-and-drop remains a valid runtime state, matching CSS Grid and every surveyed JS grid library.
 
 ## Motivation
 
-`Tablar` and `BasicTablar` have well-defined collision semantics during drag-and-drop, built on the internal `checkCollision`, `findNearestFreePosition`, `_findSwapPosition`, and multi-item displacement routines. Collisions that arrive through other paths are not handled:
+`AdvancedTablar` and `Tablar` have well-defined collision semantics during drag-and-drop, built on the internal `checkCollision`, `findNearestFreePosition`, `_findSwapPosition`, and multi-item displacement routines. Collisions that arrive through other paths are not handled:
 
 - Initial render with overlapping `items` aggregation entries.
 - Programmatic `setColumn` / `setRow` / `setColumnSpan` / `setRowSpan` calls that land on top of other items.
@@ -23,7 +23,7 @@ No render-time warning is emitted. Overlap caused by consumer code outside of dr
 
 Today the library silently renders overlap, which is the correct floor: CSS Grid stacks in paint order, and every mature JS grid library surveyed (`react-grid-layout`, `gridstack.js`, `vue-grid-layout`, `angular-gridster2`, `muuri`, `sap.f.GridContainer`) does the same without throwing, without auto-resolving programmatic changes, and without logging. Consumers are the authority on placement validity because the data model is theirs.
 
-What is missing is an ergonomic way for consumers to **ask** the control a validation question before committing a change. Today that requires either reading the internal `checkCollision` signature and reproducing its inputs, or consuming the `@internal` `TablarGridHelper` module. Both are brittle. A small, stable public helper solves this cleanly.
+What is missing is an ergonomic way for consumers to **ask** the control a validation question before committing a change. Today that requires either reading the internal `checkCollision` signature and reproducing its inputs, or consuming the `@internal` `AdvancedTablarGridHelper` module. Both are brittle. A small, stable public helper solves this cleanly.
 
 The second addition, `locked`, is the declarative form of a pattern consumers already express today through `dragStart.preventDefault()` and `dropFilter`. The event paths cover "cannot be picked up" and "cannot be dropped at cell X", but do not cover "cannot be chosen as a displacement target by another drag's cascade." A `locked` property closes that gap and makes the common "this item is read-only by model state" case declarative and bindable.
 
@@ -47,9 +47,18 @@ Consistent across the field: no library throws on overlap, no library emits a co
 
 ### `checkPlacement` (instance method)
 
-Added to both `Tablar` and `BasicTablar`. Signature:
+Added to both `AdvancedTablar` and `Tablar`. Signature:
 
 ```ts
+// AdvancedTablar
+checkPlacement(
+    column: int,
+    row: int,
+    columnSpan: int,
+    rowSpan: int,
+    excludeId?: string,
+): { fits: boolean; collidingItems: AdvancedTablarItem[] };
+
 // Tablar
 checkPlacement(
     column: int,
@@ -58,20 +67,11 @@ checkPlacement(
     rowSpan: int,
     excludeId?: string,
 ): { fits: boolean; collidingItems: TablarItem[] };
-
-// BasicTablar
-checkPlacement(
-    column: int,
-    row: int,
-    columnSpan: int,
-    rowSpan: int,
-    excludeId?: string,
-): { fits: boolean; collidingItems: BasicTablarItem[] };
 ```
 
 Semantics:
 
-- Coordinates are 1-based logical grid coordinates, the same space `TablarItem.getColumn()` / `getRow()` report. Rotation is not applied, because the control's rotation is a rendering transform that does not change which logical cells items occupy.
+- Coordinates are 1-based logical grid coordinates, the same space `AdvancedTablarItem.getColumn()` / `getRow()` report. Rotation is not applied, because the control's rotation is a rendering transform that does not change which logical cells items occupy.
 - `excludeId` is the id of an item to ignore during the scan, typically the item the consumer is about to move or resize (so it does not collide with itself). Pass `myItem.getId()`.
 - Returns `{ fits: true, collidingItems: [] }` when the rectangle is free.
 - Returns `{ fits: false, collidingItems: [...] }` listing the existing items the rectangle would overlap.
@@ -82,11 +82,11 @@ The method reads the control's current grid state (`columns`, `rows`, current it
 
 ### `locked` (item property)
 
-Added to both `TablarItem` and `BasicTablarItem`:
+Added to both `AdvancedTablarItem` and `TablarItem`:
 
 ```xml
-<TablarItem locked="true" column="1" row="1" .../>
-<BasicTablarItem locked="{/items/0/readonly}" .../>
+<AdvancedTablarItem locked="true" column="1" row="1" .../>
+<TablarItem locked="{/items/0/readonly}" .../>
 ```
 
 - Type: `boolean`, default `false`, bindable.
@@ -96,8 +96,8 @@ Semantics (see the behavior matrix below for the exact per-control application).
 
 ### Documentation delta
 
-- `TablarItem` / `BasicTablarItem` JSDoc on `locked` describes all behavioral consequences.
-- `Tablar` / `BasicTablar` JSDoc on the `dragStart` event is amended: "Not fired for items with `locked: true`. Use the `locked` property for per-item lock semantics; it is bindable and covers swap and displacement cases that event-level filtering cannot express."
+- `AdvancedTablarItem` / `TablarItem` JSDoc on `locked` describes all behavioral consequences.
+- `AdvancedTablar` / `Tablar` JSDoc on the `dragStart` event is amended: "Not fired for items with `locked: true`. Use the `locked` property for per-item lock semantics; it is bindable and covers swap and displacement cases that event-level filtering cannot express."
 - `packages/lib/README.md` gains a new **"Placement contract"** section covering:
     - Silent-stack as the deliberate floor, with a one-sentence justification referencing CSS Grid and the broader JS grid library convention.
     - `checkPlacement` signature, usage example for consumer-driven resize validation.
@@ -105,15 +105,15 @@ Semantics (see the behavior matrix below for the exact per-control application).
 
 ## `locked` behavior matrix
 
-| Behavior                                                             | Tablar                                                                                                                                                                             | BasicTablar                                       |
-| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| Mouse or keyboard drag attempt on a locked item                      | `dragStart` does not fire; drag never starts. No event is visible to the consumer.                                                                                                 | Same.                                             |
-| Swap-mode drop target is a locked item                               | Resolved action becomes `"blocked"`; drop indicator shows the blocked state; `drop` event fires with `success: false, reason: "Blocked"`.                                          | Same.                                             |
-| Multi-item displacement chain would relocate a locked item           | Locked items are treated as immovable blockers in `findMultiItemDisplacement`. If the chain can route around them the drop succeeds; otherwise the action resolves as `"blocked"`. | N/A (BasicTablar has no multi-item displacement). |
-| `setLocked(true)` called during a pending keyboard drag of that item | The drag is cancelled and `dragEnd` fires. Parallels how `setDragDropEnabled(false)` already cancels pending keyboard drags.                                                       | Same.                                             |
-| `press` event on a locked item                                       | Still fires. "Locked" means locked from DnD participation, not "disabled".                                                                                                         | Same.                                             |
-| CSS class on rendered item DOM when `locked === true`                | `ui5MiscUtilTablarItem--locked` is added to the item's root element.                                                                                                               | `ui5MiscUtilBasicTablarItem--locked`.             |
-| Default styles for the `--locked` class                              | None shipped by the library. Matches the library's state styling contract, which ships defaults only for the four `sap.ui.core.ValueState` values.                                 | Same.                                             |
+| Behavior                                                             | AdvancedTablar                                                                                                                                                                     | Tablar                                       |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Mouse or keyboard drag attempt on a locked item                      | `dragStart` does not fire; drag never starts. No event is visible to the consumer.                                                                                                 | Same.                                        |
+| Swap-mode drop target is a locked item                               | Resolved action becomes `"blocked"`; drop indicator shows the blocked state; `drop` event fires with `success: false, reason: "Blocked"`.                                          | Same.                                        |
+| Multi-item displacement chain would relocate a locked item           | Locked items are treated as immovable blockers in `findMultiItemDisplacement`. If the chain can route around them the drop succeeds; otherwise the action resolves as `"blocked"`. | N/A (Tablar has no multi-item displacement). |
+| `setLocked(true)` called during a pending keyboard drag of that item | The drag is cancelled and `dragEnd` fires. Parallels how `setDragDropEnabled(false)` already cancels pending keyboard drags.                                                       | Same.                                        |
+| `press` event on a locked item                                       | Still fires. "Locked" means locked from DnD participation, not "disabled".                                                                                                         | Same.                                        |
+| CSS class on rendered item DOM when `locked === true`                | `ui5MiscUtilAdvancedTablarItem--locked` is added to the item's root element.                                                                                                       | `ui5MiscUtilTablarItem--locked`.             |
+| Default styles for the `--locked` class                              | None shipped by the library. Matches the library's state styling contract, which ships defaults only for the four `sap.ui.core.ValueState` values.                                 | Same.                                        |
 
 ## Implementation outline
 
@@ -121,29 +121,29 @@ Semantics (see the behavior matrix below for the exact per-control application).
 
 Both controls wrap the existing grid-helper function that underpins DnD resolution:
 
-- `Tablar.checkPlacement(...)` calls `TablarGridHelper.checkCollision(column, row, columnSpan, rowSpan, this.getColumns(), this.getRows(), this.getItems(), excludeId)` and maps `occupyingItems` to `collidingItems` in the returned object.
-- `BasicTablar.checkPlacement(...)` does the same against `BasicTablarGridHelper.checkCollision`.
+- `AdvancedTablar.checkPlacement(...)` calls `AdvancedTablarGridHelper.checkCollision(column, row, columnSpan, rowSpan, this.getColumns(), this.getRows(), this.getItems(), excludeId)` and maps `occupyingItems` to `collidingItems` in the returned object.
+- `Tablar.checkPlacement(...)` does the same against `TablarGridHelper.checkCollision`.
 
 No new algorithmic logic is introduced. `checkCollision` already performs the AABB-style overlap test and the in-bounds check. The public method is a thin adapter that binds the control's current state to the helper's parameters.
 
 ### `locked` wiring
 
-**TablarItem / BasicTablarItem:** new metadata entry for the `locked` property and the generated getter/setter. Renderer adds the `ui5MiscUtilTablarItem--locked` (respectively `ui5MiscUtilBasicTablarItem--locked`) CSS class when the value is true. `locked` setter invalidates the item (standard UI5 property behavior), which triggers a re-render and picks up the class change.
+**AdvancedTablarItem / TablarItem:** new metadata entry for the `locked` property and the generated getter/setter. Renderer adds the `ui5MiscUtilAdvancedTablarItem--locked` (respectively `ui5MiscUtilTablarItem--locked`) CSS class when the value is true. `locked` setter invalidates the item (standard UI5 property behavior), which triggers a re-render and picks up the class change.
+
+**AdvancedTablar:**
+
+1. Mouse drag (DragInfo's `dragStart`): at the top of the handler, if the source item's `getLocked()` returns true, call `event.preventDefault()` and return before firing AdvancedTablar's own `dragStart` event. UI5 cancels the drag based on the `preventDefault()` call; skipping our custom event dispatch keeps the lock silent to consumers.
+2. Keyboard pickup (Space on a focused item): the handler checks `getLocked()` with the same short-circuit semantics before any drag state is initialized. Keyboard pickup is a separate entry point from the mouse path.
+3. Swap target resolution: when the candidate swap target is a locked item, the resolver treats the swap as unavailable. In `_findSwapPosition` this is a top-level `occItem.getLocked()` check that returns `null`, which propagates to `"blocked"` in the caller.
+4. Multi-item displacement (`findMultiItemDisplacement` in `AdvancedTablarGridHelper`): when enumerating candidate relays, skip any item whose `getLocked()` returns true. Locked items become immovable blockers alongside out-of-bounds rectangles. This is the only change that touches a shared helper rather than the control; it reuses the helper's existing filter pattern.
+5. `setLocked(true)` on an item that is currently the source of a pending keyboard drag: the item invalidates through the standard UI5 property-setter path, which runs `AdvancedTablar.onBeforeRendering`. If the keyboard drag state's source matches the invalidated item and that item is now locked, the drag is cancelled and `dragEnd` fires. The existing `setDragDropEnabled(false)` cancellation path is the template.
 
 **Tablar:**
 
-1. Mouse drag (DragInfo's `dragStart`): at the top of the handler, if the source item's `getLocked()` returns true, call `event.preventDefault()` and return before firing Tablar's own `dragStart` event. UI5 cancels the drag based on the `preventDefault()` call; skipping our custom event dispatch keeps the lock silent to consumers.
-2. Keyboard pickup (Space on a focused item): the handler checks `getLocked()` with the same short-circuit semantics before any drag state is initialized. Keyboard pickup is a separate entry point from the mouse path.
-3. Swap target resolution: when the candidate swap target is a locked item, the resolver treats the swap as unavailable. In `_findSwapPosition` this is a top-level `occItem.getLocked()` check that returns `null`, which propagates to `"blocked"` in the caller.
-4. Multi-item displacement (`findMultiItemDisplacement` in `TablarGridHelper`): when enumerating candidate relays, skip any item whose `getLocked()` returns true. Locked items become immovable blockers alongside out-of-bounds rectangles. This is the only change that touches a shared helper rather than the control; it reuses the helper's existing filter pattern.
-5. `setLocked(true)` on an item that is currently the source of a pending keyboard drag: the item invalidates through the standard UI5 property-setter path, which runs `Tablar.onBeforeRendering`. If the keyboard drag state's source matches the invalidated item and that item is now locked, the drag is cancelled and `dragEnd` fires. The existing `setDragDropEnabled(false)` cancellation path is the template.
-
-**BasicTablar:**
-
-1. Mouse drag (`_onDragStart`): same lock check and silent-preventDefault pattern as Tablar.
+1. Mouse drag (`_onDragStart`): same lock check and silent-preventDefault pattern as AdvancedTablar.
 2. Keyboard pickup: same `getLocked()` short-circuit.
 3. Swap resolution in `_resolveDropAction`: when the swap target's `getLocked()` returns true, the action resolves to `"blocked"`.
-4. Keyboard-drag cancellation on `setLocked(true)` during a pending drag, mirroring Tablar.
+4. Keyboard-drag cancellation on `setLocked(true)` during a pending drag, mirroring AdvancedTablar.
 
 ### Invariants
 
@@ -156,7 +156,7 @@ No new algorithmic logic is introduced. `checkCollision` already performs the AA
 
 ### `checkPlacement`
 
-New QUnit tests in `gridvis/tablar/Tablar.qunit.ts` and `gridvis/basictablar/BasicTablar.qunit.ts`:
+New QUnit tests in `gridvis/advancedtablar/AdvancedTablar.qunit.ts` and `gridvis/tablar/Tablar.qunit.ts`:
 
 - Empty grid: every rectangle fits.
 - `excludeId` matches an item currently at the target: reports as fitting.
@@ -164,7 +164,7 @@ New QUnit tests in `gridvis/tablar/Tablar.qunit.ts` and `gridvis/basictablar/Bas
 - Multi-item collision: reports all colliding items.
 - Out-of-bounds (column < 1, row < 1, rectangle exceeds `columns` / `rows`): `{ fits: false, collidingItems: [] }`.
 - Large spans that fit exactly inside the grid with no siblings.
-- Rotation-invariance for `Tablar`: identical logical coordinates return identical results across all four rotation values.
+- Rotation-invariance for `AdvancedTablar`: identical logical coordinates return identical results across all four rotation values.
 - Method never mutates: item positions, spans, and ids before/after a call are deep-equal.
 
 ### `locked` regression
@@ -184,7 +184,7 @@ New QUnit tests in the same files:
 - `press` event still fires on a locked item.
 - Rendered item DOM carries the expected CSS class when locked, and drops it when unlocked.
 
-For `Tablar` specifically:
+For `AdvancedTablar` specifically:
 
 - Multi-item displacement routes around a locked item when a valid route exists.
 - Multi-item displacement resolves to `"blocked"` when the only viable chain would relocate a locked item.
@@ -207,4 +207,4 @@ Explicitly out of scope. Each of the following was considered and rejected or de
 
 No breaking changes. Default `locked: false` preserves every existing behavior. `checkPlacement` is additive. Public API surface grows by one instance method per control and one property per item class.
 
-Consumption modes from `packages/lib/README.md` are unaffected. The required post-1.118 UI5 APIs do not change; `checkCollision` is a pure function that does not depend on runtime UI5 APIs beyond what `Tablar` already requires.
+Consumption modes from `packages/lib/README.md` are unaffected. The required post-1.118 UI5 APIs do not change; `checkCollision` is a pure function that does not depend on runtime UI5 APIs beyond what `AdvancedTablar` already requires.

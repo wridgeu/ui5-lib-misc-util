@@ -4,7 +4,7 @@
 
 **Goal:** Replace `BinVis` with a new `Tote` + `ToteSegment` control pair purpose-shaped for handling-unit container visualization: explicit logical position + spans, native outer shell, unified `selectedKey` selection, and a substantial README overhaul.
 
-**Architecture:** The `Tote` control renders an outer HU shell (header + CSS Grid) and places segments at explicit logical positions (`logPos`) with optional `columnSpan` / `rowSpan`. Keyboard navigation uses a `ToteFocusDelegate` subclass of `ItemNavigation` (inherits roving tabindex, no-ops the default arrow handlers) with spatial arrow-key navigation implemented on `Tote` itself, mirroring `Tablar`'s pattern. Collision detection lives in a local `ToteGridHelper` to keep the `gridvis/tote/` module independently extractable per `CLAUDE.md`.
+**Architecture:** The `Tote` control renders an outer HU shell (header + CSS Grid) and places segments at explicit logical positions (`logPos`) with optional `columnSpan` / `rowSpan`. Keyboard navigation uses a `ToteFocusDelegate` subclass of `ItemNavigation` (inherits roving tabindex, no-ops the default arrow handlers) with spatial arrow-key navigation implemented on `Tote` itself, mirroring `AdvancedTablar`'s pattern. Collision detection lives in a local `ToteGridHelper` to keep the `gridvis/tote/` module independently extractable per `CLAUDE.md`.
 
 **Tech stack:** TypeScript (ES2023, strict), UI5 (OpenUI5 1.127+ baseline), `@ui5/ts-interface-generator` for `.gen.d.ts`, QUnit + WebdriverIO for tests, oxlint + oxfmt for lint/format, LESS for themes.
 
@@ -180,7 +180,7 @@ export function clampSpan(
 
 /**
  * Rectangle-vs-existing-segments overlap check. Mirrors
- * `tablar/TablarGridHelper.ts#checkCollision` in shape; duplicated here
+ * `advancedtablar/AdvancedTablarGridHelper.ts#checkCollision` in shape; duplicated here
  * rather than imported across modules so each `gridvis/*` submodule
  * stays independently extractable.
  *
@@ -306,7 +306,7 @@ QUnit.test("overlap detected across multiple priors", (assert: Assert) => {
 
 - [ ] **Step 4: Register the new test file**
 
-Modify `packages/lib/test/qunit/testsuite.qunit.ts`: add a new entry after the `gridvis/basictablar/*` block:
+Modify `packages/lib/test/qunit/testsuite.qunit.ts`: add a new entry after the `gridvis/tablar/*` block:
 
 ```ts
 "gridvis/tote/ToteGridHelper": {
@@ -560,7 +560,7 @@ import type ToteSegment from "./ToteSegment";
  * `ItemNavigation` subclass that keeps the inherited `onfocusin` roving-
  * tabindex behaviour but no-ops the default navigation handlers, so
  * `Tote`'s own span-aware handlers stay authoritative. Mirrors
- * `TablarFocusDelegate` in `tablar/Tablar.ts`.
+ * `AdvancedTablarFocusDelegate` in `advancedtablar/AdvancedTablar.ts`.
  *
  * @internal
  */
@@ -2151,7 +2151,7 @@ Mirror the binvis sap_horizon equivalent verbatim with `Tote` in place of `BinVi
 
 ```less
 // Consumers override these defaults via manifest.json > sap.ui5.resources.css;
-// see Tablar.less for the rationale and for the theme-token / 1.127 baseline
+// see AdvancedTablar.less for the rationale and for the theme-token / 1.127 baseline
 // notes. Theme tokens are referenced as CSS custom properties (var(--sapX))
 // rather than LESS variables (@sapX).
 
@@ -2724,7 +2724,7 @@ Delete lines 981-1031 (the existing `### gridvis/binvis` section). Insert in its
 - `#### Enum: StartCorner`: values and semantics.
 - `#### Selection and events`: `selectedKey` two-way contract, press event payload, preventDefault, late-binding silence rule.
 - `#### Keyboard and ARIA`: key list, ARIA roles, note on `ItemNavigation` subclass pattern for implementation readers.
-- `#### State styling`: four ValueState defaults + consumer-defined states; cross-link to Tablar state styling for pre-1.127 baseline notes.
+- `#### State styling`: four ValueState defaults + consumer-defined states; cross-link to AdvancedTablar state styling for pre-1.127 baseline notes.
 
 Every code example uses real XML / TS code (no pseudo-code). Zero em-dashes. Plain technical prose.
 
@@ -2756,41 +2756,41 @@ git commit -m "docs(tote): rewrite BinVis section as Tote section with domain co
 
 - Modify: `packages/lib/README.md`
 
-- [ ] **Step 1: Replace `## Choosing between Tablar and BasicTablar` with `## Choosing a gridvis control`**
+- [ ] **Step 1: Replace `## Choosing between AdvancedTablar and Tablar` with `## Choosing a gridvis control`**
 
-Delete the existing `## Choosing between Tablar and BasicTablar` section (around line 858). Replace with a broader section titled `## Choosing a gridvis control`. Structure:
+Delete the existing `## Choosing between AdvancedTablar and Tablar` section (around line 858). Replace with a broader section titled `## Choosing a gridvis control`. Structure:
 
 - **Intro paragraph.** The `gridvis/*` family ships four sibling controls. Each answers a related-but-distinct question.
-- **Conceptual orientation.** Three paragraphs (one for `Tablar`/`BasicTablar`, one for `Tote`, one for `DynamicGrid`) matching the spec's `Documentation → Choosing a gridvis control → Conceptual orientation` wording. Plain prose, no em-dashes.
+- **Conceptual orientation.** Three paragraphs (one for `AdvancedTablar`/`Tablar`, one for `Tote`, one for `DynamicGrid`) matching the spec's `Documentation → Choosing a gridvis control → Conceptual orientation` wording. Plain prose, no em-dashes.
 - **Decision table.**
 
 ```markdown
-| Concern                  | Tablar                      | BasicTablar              | Tote                                       | DynamicGrid                          |
-| ------------------------ | --------------------------- | ------------------------ | ------------------------------------------ | ------------------------------------ |
-| Question it answers      | Arrange items in a grid     | Same as Tablar, baseline | Visualize a container and its compartments | Render backend-emitted grid shape    |
-| Primary interaction      | Drag-and-drop + click       | Drag-and-drop + click    | Click + programmatic highlight             | Click + placeholder click            |
-| Data-model anchor        | `column` / `row` / spans    | `column` / `row` / spans | `logPos` + spans                           | `gridX` / `gridY` / spans + presence |
-| Rotation                 | 0 / 90 / 180 / 270          | None                     | None (binary flip via `startCorner`)       | None                                 |
-| Rearranged by user       | Yes                         | Yes                      | No                                         | No                                   |
-| Container-level identity | No                          | No                       | Yes (`huident`, `title`, `subtitle`)       | Via `ariaLabel`                      |
-| Typical use case         | Shelf / freezer layout view | Baseline shelf / freezer | Pick-to-tote, put-to-tote                  | Backend-topological grids            |
+| Concern                  | AdvancedTablar              | Tablar                           | Tote                                       | DynamicGrid                          |
+| ------------------------ | --------------------------- | -------------------------------- | ------------------------------------------ | ------------------------------------ |
+| Question it answers      | Arrange items in a grid     | Same as AdvancedTablar, baseline | Visualize a container and its compartments | Render backend-emitted grid shape    |
+| Primary interaction      | Drag-and-drop + click       | Drag-and-drop + click            | Click + programmatic highlight             | Click + placeholder click            |
+| Data-model anchor        | `column` / `row` / spans    | `column` / `row` / spans         | `logPos` + spans                           | `gridX` / `gridY` / spans + presence |
+| Rotation                 | 0 / 90 / 180 / 270          | None                             | None (binary flip via `startCorner`)       | None                                 |
+| Rearranged by user       | Yes                         | Yes                              | No                                         | No                                   |
+| Container-level identity | No                          | No                               | Yes (`huident`, `title`, `subtitle`)       | Via `ariaLabel`                      |
+| Typical use case         | Shelf / freezer layout view | Baseline shelf / freezer         | Pick-to-tote, put-to-tote                  | Backend-topological grids            |
 ```
 
 - **Cross-links.** Final paragraph: "For an introduction to handling units, logical positions, and the warehouse flows in which these controls appear, see `gridvis/tote § Domain context`."
 
-Restore the `#### Properties` + `#### Aggregations` etc. tables that followed the old chooser section if they were part of the old section block, so the BasicTablar API tables remain intact. (Check the current section boundaries carefully before deleting.)
+Restore the `#### Properties` + `#### Aggregations` etc. tables that followed the old chooser section if they were part of the old section block, so the Tablar API tables remain intact. (Check the current section boundaries carefully before deleting.)
 
 - [ ] **Step 2: Add cross-reference lines at the top of each gridvis section**
 
-In `### gridvis/tablar` (around line 566): add directly after the one-paragraph intro:
+In `### gridvis/advancedtablar` (around line 566): add directly after the one-paragraph intro:
 
 > For compartmentalized-container visualization with no item rearrangement, see [`gridvis/tote`](#gridvistote).
 
-In `### gridvis/basictablar` (around line 854): same pointer.
+In `### gridvis/tablar` (around line 854): same pointer.
 
 In `### gridvis/tote`: add
 
-> For item-level arrangement with drag-and-drop, see [`gridvis/tablar`](#gridvistablar) or [`gridvis/basictablar`](#gridvisbasictablar). For backend-emitted grid shapes with gap redistribution, see [`gridvis/dynamicgrid`](#gridvisdynamicgrid).
+> For item-level arrangement with drag-and-drop, see [`gridvis/advancedtablar`](#gridvisadvancedtablar) or [`gridvis/tablar`](#gridvistablar). For backend-emitted grid shapes with gap redistribution, see [`gridvis/dynamicgrid`](#gridvisdynamicgrid).
 
 In `### gridvis/dynamicgrid` (around line 431): add
 
@@ -2798,7 +2798,7 @@ In `### gridvis/dynamicgrid` (around line 431): add
 
 - [ ] **Step 3: Update the Table of Contents to reflect the renamed chooser section**
 
-Replace the ToC link for `Choosing between Tablar and BasicTablar` with `Choosing a gridvis control`.
+Replace the ToC link for `Choosing between AdvancedTablar and Tablar` with `Choosing a gridvis control`.
 
 - [ ] **Step 4: Em-dash sweep and final check**
 
@@ -2869,7 +2869,7 @@ Replaces `BinVis` with a new `Tote` + `ToteSegment` control pair purpose-shaped 
 - Explicit `logPos` + `columnSpan` / `rowSpan` placement (no more `fillOrder` ordering).
 - Native outer HU shell rendering `huident` / `title` / `subtitle`.
 - Unified `selectedKey` selection driven by click, keyboard, or consumer code; `segmentPress` with preventDefault.
-- `ToteFocusDelegate` subclass of `ItemNavigation` mirroring `TablarFocusDelegate`; span-aware spatial arrow navigation on the control.
+- `ToteFocusDelegate` subclass of `ItemNavigation` mirroring `AdvancedTablarFocusDelegate`; span-aware spatial arrow navigation on the control.
 - CSS-Grid rendering, ValueState defaults, ARIA roles.
 - Demo app: generic variant + EWM-flavoured variant with material-content fragment and simulate-pick-target button.
 - README overhaul: new `gridvis/tote` section, unified `Choosing a gridvis control` chooser, cross-section references.

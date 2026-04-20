@@ -1,9 +1,9 @@
 /**
- * Valid rotation values for the Tablar grid (degrees).
+ * Valid rotation values for the AdvancedTablar grid (degrees).
  *
  * Registered as a UI5 DataType extending int in library.ts via DataType.createType().
  *
- * @namespace ui5.misc.util.gridvis.tablar
+ * @namespace ui5.misc.util.gridvis.advancedtablar
  * @since 0.1.0
  */
 enum Rotation {

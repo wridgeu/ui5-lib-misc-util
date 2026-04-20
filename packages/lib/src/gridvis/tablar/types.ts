@@ -1,26 +1,4 @@
-import type TablarItem from "./TablarItem";
-
-/**
- * Result of a drag-and-drop operation on the Tablar.
- */
 export interface TablarDragResult {
-	/** Whether the drop was successful */
 	success: boolean;
-	/** Human-readable reason */
 	reason: string;
-}
-
-/**
- * A planned displacement: a `TablarItem` plus the grid position it will
- * move to. Used as the element type of the `displacedPlacements` payload
- * on the `dropRequested` and `drop` events; consumers can cast the
- * `object[]` parameter to `DisplacementPlacement[]` for type-safe access.
- */
-export interface DisplacementPlacement {
-	/** The displaced item. */
-	item: TablarItem;
-	/** 1-based destination column. */
-	column: number;
-	/** 1-based destination row. */
-	row: number;
 }

@@ -12,7 +12,7 @@
  * import this file directly at runtime (UI5 treats such imports as deprecated
  * pseudo-module access). For TypeScript type checking, `import type` is fine.
  *
- * @namespace ui5.misc.util.gridvis.tablar
+ * @namespace ui5.misc.util.gridvis.advancedtablar
  * @since 0.1.0
  */
 type PlacementMode = "Strict" | "NearestFit";

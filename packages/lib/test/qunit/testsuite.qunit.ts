@@ -38,14 +38,14 @@ export default {
 		"focus/FocusHandler": {
 			title: "QUnit Tests for ui5.misc.util.focus.FocusHandler",
 		},
-		"gridvis/basictablar/BasicTablar": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.basictablar.BasicTablar",
+		"gridvis/tablar/Tablar": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.tablar.Tablar",
 		},
-		"gridvis/basictablar/BasicTablarGridHelper": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.basictablar.BasicTablarGridHelper",
+		"gridvis/tablar/TablarGridHelper": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.tablar.TablarGridHelper",
 		},
-		"gridvis/basictablar/BasicTablarItem": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.basictablar.BasicTablarItem",
+		"gridvis/tablar/TablarItem": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.tablar.TablarItem",
 		},
 		"gridvis/dynamicgrid/DynamicGrid": {
 			title: "QUnit Tests for ui5.misc.util.gridvis.dynamicgrid.DynamicGrid",
@@ -59,14 +59,14 @@ export default {
 		"gridvis/dynamicgrid/GridEngine.fuzz": {
 			title: "QUnit Fuzz Tests for ui5.misc.util.gridvis.dynamicgrid.GridEngine",
 		},
-		"gridvis/tablar/Tablar": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.tablar.Tablar",
+		"gridvis/advancedtablar/AdvancedTablar": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.advancedtablar.AdvancedTablar",
 		},
-		"gridvis/tablar/TablarGridHelper": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.tablar.TablarGridHelper",
+		"gridvis/advancedtablar/AdvancedTablarGridHelper": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.advancedtablar.AdvancedTablarGridHelper",
 		},
-		"gridvis/tablar/TablarItem": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.tablar.TablarItem",
+		"gridvis/advancedtablar/AdvancedTablarItem": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
 		},
 		"gridvis/tote/Tote": {
 			title: "QUnit Tests for ui5.misc.util.gridvis.tote.Tote",

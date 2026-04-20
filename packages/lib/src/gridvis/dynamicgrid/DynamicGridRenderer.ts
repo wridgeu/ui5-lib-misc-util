@@ -38,7 +38,7 @@ const DynamicGridRenderer = {
 		// `accessibilityState` writes `aria-labelledby` from the standard
 		// association; the additional info object adds the grid-specific
 		// role + counts. Accessible naming is the consumer's job via
-		// `ariaLabelledBy`, matching the convention used by Tablar.
+		// `ariaLabelledBy`, matching the convention used by AdvancedTablar.
 		rm.accessibilityState(control, {
 			role: "grid",
 			colcount: String(control.getMaxCols()),

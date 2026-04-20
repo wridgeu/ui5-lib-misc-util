@@ -549,7 +549,7 @@ The control writes `status` onto the DOM as a CSS class suffix on `ui5MiscUtilDy
 
 For an example of consumer-defined states (`occupied`, `empty`, `reserved`, `picked`, etc.), see [`packages/demo-app/webapp/css/gridvis-dynamicgrid-states.css`](../demo-app/webapp/css/gridvis-dynamicgrid-states.css).
 
-Overrides follow the same contract as the [Tablar state styling](#state-styling) section: declare consumer CSS via `manifest.json > sap.ui5.resources.css`, and UI5 injects it after the library's own stylesheet so plain-class rules win by source order.
+Overrides follow the same contract as the [AdvancedTablar state styling](#state-styling) section: declare consumer CSS via `manifest.json > sap.ui5.resources.css`, and UI5 injects it after the library's own stylesheet so plain-class rules win by source order.
 
 #### CSS custom properties
 
@@ -578,14 +578,14 @@ Planned enhancements tracked as follow-up issues:
 - Layout cache across content-only renders: diff the item topology and skip engine re-runs when only per-cell display fields changed.
 - Extended Change Detection on the `items` aggregation: preserve cell DOM (and its internal state) across model updates that do not mutate topology.
 
-### gridvis/tablar
+### gridvis/advancedtablar
 
 CSS Grid-based control for visualizing items positioned on a grid. Supports arbitrary dimensions, cell spanning, rotation (0/90/180/270), drag-and-drop with position swapping, and click-to-cell mapping.
 
 > For compartmentalized-container visualization with no item rearrangement, see [`gridvis/tote`](#gridvistote).
 
 ```xml
-<tablar:Tablar
+<advancedtablar:AdvancedTablar
   columns="4" rows="3"
   cellHeight="5rem" gap="0.25rem"
   rotation="0"
@@ -595,24 +595,24 @@ CSS Grid-based control for visualizing items positioned on a grid. Supports arbi
   press=".onCellPress"
   drop=".onCellDrop"
   items="{/items}">
-  <tablar:TablarItem
+  <advancedtablar:AdvancedTablarItem
     key="{key}"
     column="{column}" row="{row}"
     columnSpan="{columnSpan}" rowSpan="{rowSpan}"
     title="{title}" subtitle="{subtitle}"
     state="{state}" />
-</tablar:Tablar>
+</advancedtablar:AdvancedTablar>
 ```
 
 #### Cell sizing
 
 The default `cellWidth` is `"1fr"`, which distributes available space equally across all columns. This is recommended for grid visualizations. Other valid values include fixed sizes (`"5rem"`, `"100px"`) or `"auto"` (sizes to content).
 
-> **Note on `cellWidth="auto"`:** When using `auto`-sized columns with drag-and-drop, UI5's DnD framework adds `overflow: hidden` to the `<html>` element during drag (via `sapUiDnDNoScrolling`), which hides the scrollbar and causes auto tracks to redistribute. To avoid this, either use `1fr` (default) or place the Tablar in a fixed-width container.
+> **Note on `cellWidth="auto"`:** When using `auto`-sized columns with drag-and-drop, UI5's DnD framework adds `overflow: hidden` to the `<html>` element during drag (via `sapUiDnDNoScrolling`), which hides the scrollbar and causes auto tracks to redistribute. To avoid this, either use `1fr` (default) or place the AdvancedTablar in a fixed-width container.
 
 #### Item rotation
 
-Each `TablarItem` has a `rotation` property (0, 90, 180, 270) that swaps its `columnSpan` and `rowSpan` at 90/270 degrees. The item content stays upright; only the grid footprint changes.
+Each `AdvancedTablarItem` has a `rotation` property (0, 90, 180, 270) that swaps its `columnSpan` and `rowSpan` at 90/270 degrees. The item content stays upright; only the grid footprint changes.
 
 Keyboard: press `R` on a focused item to rotate it 90° clockwise. During keyboard drag-and-drop (Space → arrows → Enter), `R` rotates the item tentatively before dropping; the indicator updates to preview the new orientation and the rotation is committed at drop time as part of the drop action.
 
@@ -636,7 +636,7 @@ The `rotateRequested` event (cancelable) fires before a **standalone** rotation 
 
 When a drop triggers a swap, the displaced item animates from its old position to its new home using a FLIP technique (`First-Last-Invert-Play`): the new grid position is committed instantly, then a Web Animations API animation transitions the item from its previous visual position back to identity. Default is 200ms ease-out.
 
-The animation respects UI5's global animation mode (`ControlBehavior.getAnimationMode()`) and the user's `prefers-reduced-motion` OS preference. When either signals reduced motion, the swap commits without an animation. No per-Tablar property: global mode is the right knob, matching how `MessageToast` and other UI5 controls handle animation suppression.
+The animation respects UI5's global animation mode (`ControlBehavior.getAnimationMode()`) and the user's `prefers-reduced-motion` OS preference. When either signals reduced motion, the swap commits without an animation. No per-AdvancedTablar property: global mode is the right knob, matching how `MessageToast` and other UI5 controls handle animation suppression.
 
 The Web Animations API is feature-detected at load. Evergreen browsers (Chrome 79+, Firefox 75+, Safari 14+) support it, well below the OpenUI5 1.127 baseline. Older runtimes gracefully degrade to instant snap: the swap still commits correctly, just without the transition.
 
@@ -646,7 +646,7 @@ Back-to-back swaps cancel the prior animation cleanly via the Web Animations API
 
 #### Container sizing contract
 
-The Tablar is a CSS Grid container. Its size is driven by four properties working together:
+The AdvancedTablar is a CSS Grid container. Its size is driven by four properties working together:
 
 | Property                   | Role                                    | Default            |
 | -------------------------- | --------------------------------------- | ------------------ |
@@ -657,19 +657,19 @@ The Tablar is a CSS Grid container. Its size is driven by four properties workin
 
 **Container-first, cells fit within.** The renderer wraps every track size in `minmax(0, <cellWidth>)`, so `cellWidth` / `cellHeight` are interpreted as a **maximum per track**. When the container is smaller than the intrinsic grid size (`columns × cellWidth + gaps > width`, or the row analogue), tracks shrink proportionally rather than overflowing the container. When the container is the same size or larger, tracks use the declared cell size exactly. `1fr` and `auto` behave identically under the wrap (`minmax(0, 1fr) ≡ 1fr`, `minmax(0, auto) ≡ auto`).
 
-The practical consequence: `cellWidth` is a hint the Tablar tries to honor but will not let cells spill past the container's own bounds. Two escape hatches for strict cell sizes:
+The practical consequence: `cellWidth` is a hint the AdvancedTablar tries to honor but will not let cells spill past the container's own bounds. Two escape hatches for strict cell sizes:
 
 1. **Pass an already-`minmax()`-wrapped value as `cellWidth` / `cellHeight`.** The renderer skips its own `minmax(0, …)` wrap when the value already contains `minmax`, so `cellWidth="minmax(10rem, 10rem)"` produces tracks that refuse to shrink. Combine with a container `width` large enough (or `overflow: auto` on a wrapping parent) to allow the grid to overflow.
-2. **Override `grid-template-columns` on the Tablar root via consumer CSS** (higher-specificity selector wins; `!important` works as a last resort):
+2. **Override `grid-template-columns` on the AdvancedTablar root via consumer CSS** (higher-specificity selector wins; `!important` works as a last resort):
 
 ```less
-.myAppOverflowTablar.ui5MiscUtilTablar {
+.myAppOverflowAdvancedTablar.ui5MiscUtilAdvancedTablar {
 	grid-template-columns: repeat(6, 10rem); /* raw, no minmax wrap */
 	overflow: auto; /* allow horizontal scroll */
 }
 ```
 
-**Smart-default container size.** When `width` / `height` are left empty, the renderer detects whether `cellWidth` / `cellHeight` contain `fr` or `%`. Flexible tracks need a parent-supplied width to flex into, so the container stays block-level (`width: auto`, stretches to parent). Fixed-unit tracks have an intrinsic size, so the container uses `fit-content` and hugs its grid. Override either default with the CSS custom properties `--ui5MiscUtilTablar-width` / `--ui5MiscUtilTablar-height` or by setting the `width` / `height` properties explicitly.
+**Smart-default container size.** When `width` / `height` are left empty, the renderer detects whether `cellWidth` / `cellHeight` contain `fr` or `%`. Flexible tracks need a parent-supplied width to flex into, so the container stays block-level (`width: auto`, stretches to parent). Fixed-unit tracks have an intrinsic size, so the container uses `fit-content` and hugs its grid. Override either default with the CSS custom properties `--ui5MiscUtilAdvancedTablar-width` / `--ui5MiscUtilAdvancedTablar-height` or by setting the `width` / `height` properties explicitly.
 
 #### Drag stability contract
 
@@ -679,7 +679,7 @@ Grid configuration must be stable during an active drag. Changing `columns`, `ro
 
 #### Drag lifecycle events
 
-`Tablar` exposes two cancelable/observational events for the drag lifecycle, so consumers can react when a drag begins and ends without having to listen only at drop time.
+`AdvancedTablar` exposes two cancelable/observational events for the drag lifecycle, so consumers can react when a drag begins and ends without having to listen only at drop time.
 
 | Event       | Cancelable | Fires when                                                                                                  |
 | ----------- | ---------- | ----------------------------------------------------------------------------------------------------------- |
@@ -691,7 +691,7 @@ Grid configuration must be stable during an active drag. Changing `columns`, `ro
 `dragEnd` payload: `draggedItem`, `browserEvent` (undefined for keyboard cancel/drop). Symmetric counterpart to `dragStart`. Useful for cleaning up visual state (highlights, dimmed zones) the consumer set up on `dragStart`.
 
 ```ts
-onDragStart(event: Tablar$DragStartEvent): void {
+onDragStart(event: AdvancedTablar$DragStartEvent): void {
     const item = event.getParameter("draggedItem");
     if (this.isLocked(item)) {
         event.preventDefault(); // never enters drag mode
@@ -717,10 +717,10 @@ The default is `NearestFit`, which shifts items to a nearby valid slot when the 
 | `"NearestFit"` (default) | Displaced item lands at the nearest valid position, biased along the drag axis (see below).                  | Same swap-resolution path as Strict, with one extra step: when nothing fits and no swap is possible, the rotated item may shift to a nearby empty cell within a capped radius before being declared blocked. |
 
 ```xml
-<tablar:Tablar placementMode="NearestFit"> ... </tablar:Tablar>
+<advancedtablar:AdvancedTablar placementMode="NearestFit"> ... </advancedtablar:AdvancedTablar>
 ```
 
-The runtime enum is registered on the library namespace. TypeScript consumers can `import type PlacementMode from "ui5/misc/util/gridvis/tablar/PlacementMode"` for type checking; string literals `"Strict"` / `"NearestFit"` are assignable directly.
+The runtime enum is registered on the library namespace. TypeScript consumers can `import type PlacementMode from "ui5/misc/util/gridvis/advancedtablar/PlacementMode"` for type checking; string literals `"Strict"` / `"NearestFit"` are assignable directly.
 
 **Axis-biased swap displacement.** Under `NearestFit`, the displaced item prefers the slot along the dominant drag axis toward the vacated source. A drag down pushes the displaced item up within the same column; a drag right pushes it left within the same row. If that slot is blocked, the algorithm falls back to the nearest slot by Manhattan distance (no axis preference). Exactly-diagonal drags (`|deltaCol| === |deltaRow|`) have no dominant axis; the bias is suppressed and the fallback applies directly.
 
@@ -755,7 +755,7 @@ The `swapMode` property controls how many items may be displaced by a single swa
 | `"Multi"`            | Any collision count is eligible. Displaced items are relocated together; behavior depends on `placementMode` (see below).                             |
 
 ```xml
-<tablar:Tablar dropSwapEnabled="true" swapMode="Multi" placementMode="NearestFit"> ... </tablar:Tablar>
+<advancedtablar:AdvancedTablar dropSwapEnabled="true" swapMode="Multi" placementMode="NearestFit"> ... </advancedtablar:AdvancedTablar>
 ```
 
 **Interaction with `placementMode`.**
@@ -769,16 +769,16 @@ The `swapMode` property controls how many items may be displaced by a single swa
 
 #### State styling
 
-The control writes the `state` property onto the DOM as a CSS class suffix. Tablar ships default styling for the four standard `sap.ui.core.ValueState` values so the common case works out of the box with no consumer CSS.
+The control writes the `state` property onto the DOM as a CSS class suffix. AdvancedTablar ships default styling for the four standard `sap.ui.core.ValueState` values so the common case works out of the box with no consumer CSS.
 
-| `state` value    | Class                                | Default styling                            |
-| ---------------- | ------------------------------------ | ------------------------------------------ |
-| `"success"`      | `ui5MiscUtilTablarCell--success`     | Green border + `--sapSuccessBackground`    |
-| `"error"`        | `ui5MiscUtilTablarCell--error`       | Red border + `--sapErrorBackground`        |
-| `"warning"`      | `ui5MiscUtilTablarCell--warning`     | Amber border + `--sapWarningBackground`    |
-| `"information"`  | `ui5MiscUtilTablarCell--information` | Blue border + `--sapInformationBackground` |
-| `""` (default)   | (no modifier)                        | Base styling only                          |
-| any other string | `ui5MiscUtilTablarCell--{state}`     | **None.** Consumer provides CSS.           |
+| `state` value    | Class                                        | Default styling                            |
+| ---------------- | -------------------------------------------- | ------------------------------------------ |
+| `"success"`      | `ui5MiscUtilAdvancedTablarCell--success`     | Green border + `--sapSuccessBackground`    |
+| `"error"`        | `ui5MiscUtilAdvancedTablarCell--error`       | Red border + `--sapErrorBackground`        |
+| `"warning"`      | `ui5MiscUtilAdvancedTablarCell--warning`     | Amber border + `--sapWarningBackground`    |
+| `"information"`  | `ui5MiscUtilAdvancedTablarCell--information` | Blue border + `--sapInformationBackground` |
+| `""` (default)   | (no modifier)                                | Base styling only                          |
+| any other string | `ui5MiscUtilAdvancedTablarCell--{state}`     | **None.** Consumer provides CSS.           |
 
 **SAP theme CSS variables are the runtime contract.** The default styles reference SAP theme CSS custom properties (`var(--sapSuccessBackground)`, etc.). At the library's 1.127 baseline these are declared natively on `:root` by the Horizon and Quartz themes, so no bootstrap configuration, no flag, and no `manifest.json` entry is required; the library's defaults just render. The demo app in `packages/demo-app` can be used as a reference.
 
@@ -786,7 +786,7 @@ The control writes the `state` property onto the DOM as a CSS class suffix. Tabl
 
 1. **Upgrade to OpenUI5/SAPUI5 1.127+**: cleanest path, nothing else to configure.
 2. **Opt into CSS variables via the (experimental) bootstrap flag.** Add `data-sap-ui-xx-css-variables="true"` to your `index.html` `<script id="sap-ui-bootstrap">` tag. The flag instructs the theme loader to additionally load `css_variables.css` for every library, which declares the `--sap*` custom properties. There is no `manifest.json` equivalent; the flag is a framework-level bootstrap option consumed before any component is instantiated, so the app descriptor is parsed too late to take effect. Note that 1.127 removed this flag entirely; it only exists on 1.120-1.126.
-3. **Ship your own override CSS for the state classes with literal colors** (not `var(--sap*)`). Declare it in `manifest.json > sap.ui5.resources.css`; see the override contract below. Because the library's defaults fall back to transparent on pre-1.127, you're effectively replacing them entirely rather than overriding them, which is fine. If you need guaranteed precedence under unusual bootstrap conditions, raise the specificity of your rules (e.g. `.sapMPage .ui5MiscUtilTablarCell--warning`) rather than relying on source order alone.
+3. **Ship your own override CSS for the state classes with literal colors** (not `var(--sap*)`). Declare it in `manifest.json > sap.ui5.resources.css`; see the override contract below. Because the library's defaults fall back to transparent on pre-1.127, you're effectively replacing them entirely rather than overriding them, which is fine. If you need guaranteed precedence under unusual bootstrap conditions, raise the specificity of your rules (e.g. `.sapMPage .ui5MiscUtilAdvancedTablarCell--warning`) rather than relying on source order alone.
 
 **Overriding a library default.** Declare your override CSS in `manifest.json > sap.ui5.resources.css`. UI5 injects manifest-declared stylesheets after the library's own CSS, so a plain-class consumer rule wins the cascade by source order: no `!important`, no elevated selectors:
 
@@ -802,21 +802,21 @@ The control writes the `state` property onto the DOM as a CSS class suffix. Tabl
 
 ```css
 /* webapp/css/app.css: override the library default for state="warning" */
-.ui5MiscUtilTablarCell--warning {
+.ui5MiscUtilAdvancedTablarCell--warning {
 	border-color: orangered;
 	background: #fff3e0;
 }
 ```
 
-**Custom states.** For any state name that isn't one of the four standard values, set any string on the `state` property and provide the matching CSS rule. The control writes `ui5MiscUtilTablarCell--{yourStateName}` onto the DOM; the library has no rule for it:
+**Custom states.** For any state name that isn't one of the four standard values, set any string on the `state` property and provide the matching CSS rule. The control writes `ui5MiscUtilAdvancedTablarCell--{yourStateName}` onto the DOM; the library has no rule for it:
 
 ```css
 /* Consumer's app CSS: custom domain states */
-.ui5MiscUtilTablarCell--occupied {
+.ui5MiscUtilAdvancedTablarCell--occupied {
 	border-color: var(--sapInformationBorderColor);
 	background: var(--sapInformationBackground);
 }
-.ui5MiscUtilTablarCell--picked {
+.ui5MiscUtilAdvancedTablarCell--picked {
 	border-color: var(--sapErrorBorderColor);
 	background: var(--sapErrorBackground);
 }
@@ -825,14 +825,14 @@ The control writes the `state` property onto the DOM as a CSS class suffix. Tabl
 Custom cell content via aggregation:
 
 ```xml
-<tablar:TablarItem key="hu1" column="1" row="1" columnSpan="2" rowSpan="1">
-  <tablar:content>
+<advancedtablar:AdvancedTablarItem key="hu1" column="1" row="1" columnSpan="2" rowSpan="1">
+  <advancedtablar:content>
     <m:VBox>
       <m:Text text="Custom content" />
       <m:ProgressIndicator percentValue="75" />
     </m:VBox>
-  </tablar:content>
-</tablar:TablarItem>
+  </advancedtablar:content>
+</advancedtablar:AdvancedTablarItem>
 ```
 
 #### Design (container visual style)
@@ -852,25 +852,25 @@ The three coloured variants are **brand-coded gradients**, chosen to evoke indus
 Three customization paths, from lightest to heaviest:
 
 1. **Pick a variant** via `design="Grey" | "Blue" | "Red" | "White" | "None"` (default: `"Grey"`).
-2. **Override the variant defaults** via the `--ui5MiscUtilTablar-background` and `--ui5MiscUtilTablar-borderColor` CSS custom properties. These always win over any built-in variant, regardless of which value is active.
-3. **Full custom skin**: set `design="None"` and write any CSS targeting `.ui5MiscUtilTablar`.
+2. **Override the variant defaults** via the `--ui5MiscUtilAdvancedTablar-background` and `--ui5MiscUtilAdvancedTablar-borderColor` CSS custom properties. These always win over any built-in variant, regardless of which value is active.
+3. **Full custom skin**: set `design="None"` and write any CSS targeting `.ui5MiscUtilAdvancedTablar`.
 
 ```xml
 <!-- Pick a built-in variant -->
-<tablar:Tablar design="Blue" ... />
+<advancedtablar:AdvancedTablar design="Blue" ... />
 
 <!-- Override the variant's border via CSS custom prop -->
-<tablar:Tablar design="Grey" class="myTablar" ... />
-<!-- .myTablar { --ui5MiscUtilTablar-borderColor: var(--sapHighlightColor); } -->
+<advancedtablar:AdvancedTablar design="Grey" class="myAdvancedTablar" ... />
+<!-- .myAdvancedTablar { --ui5MiscUtilAdvancedTablar-borderColor: var(--sapHighlightColor); } -->
 
 <!-- Fully custom look -->
-<tablar:Tablar design="None" class="myTablar" ... />
-<!-- .myTablar.ui5MiscUtilTablar { background: var(--sapGroup_ContentBackground); } -->
+<advancedtablar:AdvancedTablar design="None" class="myAdvancedTablar" ... />
+<!-- .myAdvancedTablar.ui5MiscUtilAdvancedTablar { background: var(--sapGroup_ContentBackground); } -->
 ```
 
 #### Corner shape
 
-The `cornerShape` property controls the border-radius of the Tablar shell and
+The `cornerShape` property controls the border-radius of the AdvancedTablar shell and
 all of its cells.
 
 | Value       | Default | Description                                                       |
@@ -879,7 +879,7 @@ all of its cells.
 | `"Sharp"`   | no      | Forces zero border-radius on the shell and every cell.            |
 
 ```xml
-<tablar:Tablar cornerShape="Sharp" ... />
+<advancedtablar:AdvancedTablar cornerShape="Sharp" ... />
 ```
 
 See [Shared types: CornerShape](#cornershape) for the full enum reference and
@@ -907,27 +907,27 @@ rule at the same specificity wins by source order:
 
 ```css
 /* webapp/css/app.css */
-.ui5MiscUtilTablar {
-	--ui5MiscUtilTablar-borderRadius: 0;
-	--ui5MiscUtilTablarCell-borderRadius: 0;
+.ui5MiscUtilAdvancedTablar {
+	--ui5MiscUtilAdvancedTablar-borderRadius: 0;
+	--ui5MiscUtilAdvancedTablarCell-borderRadius: 0;
 }
 ```
 
-| Custom property                        | Default                                    |
-| -------------------------------------- | ------------------------------------------ |
-| `--ui5MiscUtilTablar-background`       | Variant-dependent (see Design above)       |
-| `--ui5MiscUtilTablar-borderColor`      | Variant-dependent (see Design above)       |
-| `--ui5MiscUtilTablar-borderWidth`      | `2px`                                      |
-| `--ui5MiscUtilTablar-borderRadius`     | `var(--sapElement_BorderCornerRadius)`     |
-| `--ui5MiscUtilTablar-padding`          | `0.25rem`                                  |
-| `--ui5MiscUtilTablar-width`            | `auto` (or `fit-content` for fixed tracks) |
-| `--ui5MiscUtilTablar-height`           | `auto` (or `fit-content` for fixed tracks) |
-| `--ui5MiscUtilTablarCell-borderRadius` | `var(--sapElement_BorderCornerRadius)`     |
-| `--ui5MiscUtilTablarCell-padding`      | `0.5rem`                                   |
+| Custom property                                | Default                                    |
+| ---------------------------------------------- | ------------------------------------------ |
+| `--ui5MiscUtilAdvancedTablar-background`       | Variant-dependent (see Design above)       |
+| `--ui5MiscUtilAdvancedTablar-borderColor`      | Variant-dependent (see Design above)       |
+| `--ui5MiscUtilAdvancedTablar-borderWidth`      | `2px`                                      |
+| `--ui5MiscUtilAdvancedTablar-borderRadius`     | `var(--sapElement_BorderCornerRadius)`     |
+| `--ui5MiscUtilAdvancedTablar-padding`          | `0.25rem`                                  |
+| `--ui5MiscUtilAdvancedTablar-width`            | `auto` (or `fit-content` for fixed tracks) |
+| `--ui5MiscUtilAdvancedTablar-height`           | `auto` (or `fit-content` for fixed tracks) |
+| `--ui5MiscUtilAdvancedTablarCell-borderRadius` | `var(--sapElement_BorderCornerRadius)`     |
+| `--ui5MiscUtilAdvancedTablarCell-padding`      | `0.5rem`                                   |
 
-### gridvis/basictablar
+### gridvis/tablar
 
-Simplified sibling of `gridvis/tablar` for consumers who want CSS-Grid + drag-and-drop without rotation, animation, or NearestFit placement.
+Simplified sibling of `gridvis/advancedtablar` for consumers who want CSS-Grid + drag-and-drop without rotation, animation, or NearestFit placement.
 
 > For compartmentalized-container visualization with no item rearrangement, see [`gridvis/tote`](#gridvistote).
 
@@ -951,7 +951,7 @@ Simplified sibling of `gridvis/tablar` for consumers who want CSS-Grid + drag-an
 
 #### Aggregations
 
-- `items: BasicTablarItem[]` (default aggregation)
+- `items: TablarItem[]` (default aggregation)
 
 #### Associations
 
@@ -967,9 +967,9 @@ Simplified sibling of `gridvis/tablar` for consumers who want CSS-Grid + drag-an
 | `dropRequested` | yes        | `draggedItem`, `targetColumn`, `targetRow`, `occupyingItems`, `action`, `browserEvent`                              |
 | `drop`          | no         | `draggedItem`, `sourceColumn`, `sourceRow`, `targetColumn`, `targetRow`, `occupyingItems`, `result`, `browserEvent` |
 
-`dragStart` and `dropRequested` are cancelable: call `preventDefault()` to block the drag from starting or to veto a specific drop target, respectively. `action` on `dropRequested` is `"move"`, `"swap"`, or `"blocked"`. `result` on `drop` is a `{ success: boolean; reason: string }` object (`BasicTablarDragResult`).
+`dragStart` and `dropRequested` are cancelable: call `preventDefault()` to block the drag from starting or to veto a specific drop target, respectively. `action` on `dropRequested` is `"move"`, `"swap"`, or `"blocked"`. `result` on `drop` is a `{ success: boolean; reason: string }` object (`TablarDragResult`).
 
-#### `BasicTablarItem` properties
+#### `TablarItem` properties
 
 | Property     | Type     | Default | Description                                                         |
 | ------------ | -------- | ------- | ------------------------------------------------------------------- |
@@ -982,21 +982,21 @@ Simplified sibling of `gridvis/tablar` for consumers who want CSS-Grid + drag-an
 | `subtitle`   | `string` | `""`    | Secondary label rendered below the title.                           |
 | `state`      | `string` | `""`    | State string written as CSS class suffix (see State styling below). |
 
-`BasicTablarItem` also exposes a default aggregation `content: sap.ui.core.Control[]`; when provided, the rendered children replace the built-in `title` / `subtitle` template.
+`TablarItem` also exposes a default aggregation `content: sap.ui.core.Control[]`; when provided, the rendered children replace the built-in `title` / `subtitle` template.
 
-`BasicTablarItem` has no `rotation` property. Use `Tablar` / `TablarItem` if rotation is required.
+`TablarItem` has no `rotation` property. Use `AdvancedTablar` / `AdvancedTablarItem` if rotation is required.
 
-> **Note:** `BasicTablar` always auto-commits position changes on drop. There is no `dragDropAutoUpdate` toggle. Consumers observe the committed position via the `drop` event or two-way binding propagation.
+> **Note:** `Tablar` always auto-commits position changes on drop. There is no `dragDropAutoUpdate` toggle. Consumers observe the committed position via the `drop` event or two-way binding propagation.
 
 #### State styling
 
-State styling follows the same contract as `Tablar`: the `state` property value is appended as a CSS class suffix (`ui5MiscUtilBasicTablarCell--{state}`). The library ships defaults for the four standard `sap.ui.core.ValueState` values (`success`, `error`, `warning`, `information`). Any other string is consumer-defined with no library CSS.
+State styling follows the same contract as `AdvancedTablar`: the `state` property value is appended as a CSS class suffix (`ui5MiscUtilTablarCell--{state}`). The library ships defaults for the four standard `sap.ui.core.ValueState` values (`success`, `error`, `warning`, `information`). Any other string is consumer-defined with no library CSS.
 
-CSS custom property namespaces: `--ui5MiscUtilBasicTablar-*` (container) and `--ui5MiscUtilBasicTablarCell-*` (cells). These are separate from `Tablar`'s `--ui5MiscUtilTablar-*` namespace.
+CSS custom property namespaces: `--ui5MiscUtilTablar-*` (container) and `--ui5MiscUtilTablarCell-*` (cells). These are separate from `AdvancedTablar`'s `--ui5MiscUtilAdvancedTablar-*` namespace.
 
 #### Design (container visual style)
 
-The `design` property switches the container between five visual styles, identical in semantics to `Tablar` for visual consistency:
+The `design` property switches the container between five visual styles, identical in semantics to `AdvancedTablar` for visual consistency:
 
 | Value     | Appearance                                                                    |
 | --------- | ----------------------------------------------------------------------------- |
@@ -1006,17 +1006,17 @@ The `design` property switches the container between five visual styles, identic
 | `"White"` | Theme-responsive neutral surface (`var(--sapGroup_ContentBackground)`).       |
 | `"None"`  | Truly invisible: no background, no border. Consumers add their own if needed. |
 
-Same brand-coded vs. theme-responsive distinction as `Tablar`: the three coloured variants are fixed industrial hues; `White` tracks the active UI5 theme.
+Same brand-coded vs. theme-responsive distinction as `AdvancedTablar`: the three coloured variants are fixed industrial hues; `White` tracks the active UI5 theme.
 
 Three customization paths:
 
 1. **Pick a variant** via `design="Grey" | "Blue" | "Red" | "White" | "None"` (default: `"Grey"`).
-2. **Override the variant defaults** via the `--ui5MiscUtilBasicTablar-background` and `--ui5MiscUtilBasicTablar-borderColor` CSS custom properties. These always win over any built-in variant.
-3. **Full custom skin**: set `design="None"` and write any CSS targeting `.ui5MiscUtilBasicTablar`.
+2. **Override the variant defaults** via the `--ui5MiscUtilTablar-background` and `--ui5MiscUtilTablar-borderColor` CSS custom properties. These always win over any built-in variant.
+3. **Full custom skin**: set `design="None"` and write any CSS targeting `.ui5MiscUtilTablar`.
 
 #### Corner shape
 
-The `cornerShape` property controls the border-radius of the BasicTablar shell
+The `cornerShape` property controls the border-radius of the Tablar shell
 and all of its cells.
 
 | Value       | Default | Description                                                       |
@@ -1032,29 +1032,29 @@ XML usage forms.
 The shell and cells use SAP theme tokens by default and expose CSS custom
 properties for spacing and radius adjustments. Declare overrides via
 `manifest.json > sap.ui5.resources.css` as described in the
-[Tablar theming overrides](#theming-overrides) section; the injection
+[AdvancedTablar theming overrides](#theming-overrides) section; the injection
 contract is identical.
 
-| Custom property                             | Default                                    |
-| ------------------------------------------- | ------------------------------------------ |
-| `--ui5MiscUtilBasicTablar-background`       | Variant-dependent (see Design above)       |
-| `--ui5MiscUtilBasicTablar-borderColor`      | Variant-dependent (see Design above)       |
-| `--ui5MiscUtilBasicTablar-borderWidth`      | `2px`                                      |
-| `--ui5MiscUtilBasicTablar-borderRadius`     | `var(--sapElement_BorderCornerRadius)`     |
-| `--ui5MiscUtilBasicTablar-padding`          | `0.25rem`                                  |
-| `--ui5MiscUtilBasicTablar-width`            | `auto` (or `fit-content` for fixed tracks) |
-| `--ui5MiscUtilBasicTablar-height`           | `auto` (or `fit-content` for fixed tracks) |
-| `--ui5MiscUtilBasicTablarCell-borderRadius` | `var(--sapElement_BorderCornerRadius)`     |
-| `--ui5MiscUtilBasicTablarCell-padding`      | `0.5rem`                                   |
+| Custom property                        | Default                                    |
+| -------------------------------------- | ------------------------------------------ |
+| `--ui5MiscUtilTablar-background`       | Variant-dependent (see Design above)       |
+| `--ui5MiscUtilTablar-borderColor`      | Variant-dependent (see Design above)       |
+| `--ui5MiscUtilTablar-borderWidth`      | `2px`                                      |
+| `--ui5MiscUtilTablar-borderRadius`     | `var(--sapElement_BorderCornerRadius)`     |
+| `--ui5MiscUtilTablar-padding`          | `0.25rem`                                  |
+| `--ui5MiscUtilTablar-width`            | `auto` (or `fit-content` for fixed tracks) |
+| `--ui5MiscUtilTablar-height`           | `auto` (or `fit-content` for fixed tracks) |
+| `--ui5MiscUtilTablarCell-borderRadius` | `var(--sapElement_BorderCornerRadius)`     |
+| `--ui5MiscUtilTablarCell-padding`      | `0.5rem`                                   |
 
 #### Usage example
 
 ```xml
 <mvc:View
   xmlns:mvc="sap.ui.core.mvc"
-  xmlns:basictablar="ui5.misc.util.gridvis.basictablar">
+  xmlns:tablar="ui5.misc.util.gridvis.tablar">
 
-  <basictablar:BasicTablar
+  <tablar:Tablar
     columns="4" rows="3"
     cellHeight="5rem" gap="0.25rem"
     dragDropEnabled="true"
@@ -1062,13 +1062,13 @@ contract is identical.
     press=".onCellPress"
     drop=".onCellDrop"
     items="{/items}">
-    <basictablar:BasicTablarItem
+    <tablar:TablarItem
       key="{key}"
       column="{column}" row="{row}"
       columnSpan="{columnSpan}" rowSpan="{rowSpan}"
       title="{title}" subtitle="{subtitle}"
       state="{state}" />
-  </basictablar:BasicTablar>
+  </tablar:Tablar>
 
 </mvc:View>
 ```
@@ -1079,21 +1079,21 @@ contract is identical.
 
 The `gridvis` family ships four sibling controls that answer related-but-distinct questions. All four share the CSS-Grid foundation and the same state-class contract, but differ in their interaction model, data-model anchor, and domain fit.
 
-`Tablar` and `BasicTablar` answer "what is arranged inside this container?" at the item level. Items are individually addressable and the user can rearrange them via drag-and-drop. Item spans and positions are set by the consumer; `Tablar` additionally supports rotation (0, 90, 180, 270 degrees), a NearestFit placement mode, and swap-displacement animation.
+`AdvancedTablar` and `Tablar` answer "what is arranged inside this container?" at the item level. Items are individually addressable and the user can rearrange them via drag-and-drop. Item spans and positions are set by the consumer; `AdvancedTablar` additionally supports rotation (0, 90, 180, 270 degrees), a NearestFit placement mode, and swap-displacement animation.
 
 `Tote` answers "how is this container segmented and what occupies each compartment?" The compartment structure is inherent to the physical handling unit and is not rearranged by the user. Segments are addressed by logical position (`logPos`). The interaction model is click-to-highlight and programmatic highlight, not drag.
 
-`DynamicGrid` answers "the backend emits the grid shape; render it with gap redistribution." It is spatially equivalent to a Tablar at render time but the interaction model is presence flags plus per-row and per-column redistribution, not item placement or drag.
+`DynamicGrid` answers "the backend emits the grid shape; render it with gap redistribution." It is spatially equivalent to an AdvancedTablar at render time but the interaction model is presence flags plus per-row and per-column redistribution, not item placement or drag.
 
-| Concern                  | Tablar                      | BasicTablar              | Tote                                       | DynamicGrid                          |
-| ------------------------ | --------------------------- | ------------------------ | ------------------------------------------ | ------------------------------------ |
-| Question it answers      | Arrange items in a grid     | Same as Tablar, baseline | Visualize a container and its compartments | Render backend-emitted grid shape    |
-| Primary interaction      | Drag-and-drop + click       | Drag-and-drop + click    | Click + programmatic highlight             | Click + placeholder click            |
-| Data-model anchor        | `column` / `row` / spans    | `column` / `row` / spans | `logPos` + spans                           | `gridX` / `gridY` / spans + presence |
-| Rotation                 | 0 / 90 / 180 / 270          | None                     | None (binary flip via `startCorner`)       | None                                 |
-| Rearranged by user       | Yes                         | Yes                      | No                                         | No                                   |
-| Container-level identity | No                          | No                       | Yes (`huident`, `title`, `subtitle`)       | Via `ariaLabel`                      |
-| Typical use case         | Shelf / freezer layout view | Baseline shelf / freezer | Pick-to-tote, put-to-tote                  | Backend-topological grids            |
+| Concern                  | AdvancedTablar              | Tablar                           | Tote                                       | DynamicGrid                          |
+| ------------------------ | --------------------------- | -------------------------------- | ------------------------------------------ | ------------------------------------ |
+| Question it answers      | Arrange items in a grid     | Same as AdvancedTablar, baseline | Visualize a container and its compartments | Render backend-emitted grid shape    |
+| Primary interaction      | Drag-and-drop + click       | Drag-and-drop + click            | Click + programmatic highlight             | Click + placeholder click            |
+| Data-model anchor        | `column` / `row` / spans    | `column` / `row` / spans         | `logPos` + spans                           | `gridX` / `gridY` / spans + presence |
+| Rotation                 | 0 / 90 / 180 / 270          | None                             | None (binary flip via `startCorner`)       | None                                 |
+| Rearranged by user       | Yes                         | Yes                              | No                                         | No                                   |
+| Container-level identity | No                          | No                               | Yes (`huident`, `title`, `subtitle`)       | Via `ariaLabel`                      |
+| Typical use case         | Shelf / freezer layout view | Baseline shelf / freezer         | Pick-to-tote, put-to-tote                  | Backend-topological grids            |
 
 For an introduction to handling units, logical positions, and the warehouse flows in which these controls appear, see [`gridvis/tote` § Domain context](#tote-domain-context).
 
@@ -1122,7 +1122,7 @@ or segments.
 | `"Rounded"` | Default. Uses `var(--sapElement_BorderCornerRadius)`. |
 | `"Sharp"`   | Zero border-radius on shell and cells/segments.       |
 
-Used by `Tablar`, `BasicTablar`, and `Tote` via the `cornerShape` property.
+Used by `AdvancedTablar`, `Tablar`, and `Tote` via the `cornerShape` property.
 
 #### Using gridvis enums in XML views
 
@@ -1151,7 +1151,7 @@ all other registered gridvis enums (`Design`, `StartCorner`, etc.).
 
 `Tote` visualizes a handling unit as a segmented grid of compartments, each compartment representing a sub-HU. The control renders the top-level HU identity in a native header, places segments by their logical position (`logPos`), and tracks a single selected segment with two-way binding support. For sibling-control comparison, see [the gridvis control chooser](#gridvis-chooser).
 
-> For item-level arrangement with drag-and-drop, see [`gridvis/tablar`](#gridvistablar) or [`gridvis/basictablar`](#gridvisbasictablar). For backend-emitted grid shapes with gap redistribution, see [`gridvis/dynamicgrid`](#gridvisdynamicgrid).
+> For item-level arrangement with drag-and-drop, see [`gridvis/advancedtablar`](#gridvisadvancedtablar) or [`gridvis/tablar`](#gridvistablar). For backend-emitted grid shapes with gap redistribution, see [`gridvis/dynamicgrid`](#gridvisdynamicgrid).
 
 #### When to use it
 
@@ -1159,7 +1159,7 @@ all other registered gridvis enums (`Design`, `StartCorner`, etc.).
 - **Supervisor dashboards.** Static occupancy overviews for compartmentalized containers (dividers, tote trays) showing fill state across multiple HUs at a glance.
 - **Packing screens.** Consolidation flows where picked items are placed into shipping containers and each compartment tracks a quantity or material.
 
-Use `Tablar` or `BasicTablar` instead when items are individually addressable and the user rearranges them via drag-and-drop. Use `DynamicGrid` when the backend emits the full grid shape and redistribution on absent cells is needed.
+Use `AdvancedTablar` or `Tablar` instead when items are individually addressable and the user rearranges them via drag-and-drop. Use `DynamicGrid` when the backend emits the full grid shape and redistribution on absent cells is needed.
 
 <a id="tote-domain-context"></a>
 
@@ -1309,7 +1309,7 @@ The Tote header uses three layers of escalating power:
 
 > Note: If the header needs a toolbar (action buttons, search inputs, multi-control layouts), wrap the Tote in `sap.m.Panel` and use its `headerToolbar` aggregation. The Tote's `header` aggregation is sized for identity content (titles, status badges, icons); toolbars belong on the outer container.
 
-This three-layer pattern matches the precedent used by `ToteSegment` (string `title`/`subtitle` + `content` aggregation override). The same approach is being considered for `Tablar` / `BasicTablar`; see issue #48.
+This three-layer pattern matches the precedent used by `ToteSegment` (string `title`/`subtitle` + `content` aggregation override). The same approach is being considered for `AdvancedTablar` / `Tablar`; see issue #48.
 
 #### Control API: `Tote`
 
@@ -1409,7 +1409,7 @@ ARIA roles:
 
 When both sources are available (internal header plus consumer-supplied `ariaLabelledBy`), both sets of ids are joined into a single `aria-labelledby` value so screen readers announce the combined label. When neither is present the attribute is omitted entirely.
 
-Implementation note: `Tote` uses a `ToteFocusDelegate` that subclasses `sap/ui/core/delegate/ItemNavigation` with the `onsap*` handlers no-oped. This retains the inherited `onfocusin` roving-tabindex mechanics. Arrow-key, Home, End, Enter, and Space handlers are implemented directly on the `Tote` control, consistent with the `Tablar` pattern.
+Implementation note: `Tote` uses a `ToteFocusDelegate` that subclasses `sap/ui/core/delegate/ItemNavigation` with the `onsap*` handlers no-oped. This retains the inherited `onfocusin` roving-tabindex mechanics. Arrow-key, Home, End, Enter, and Space handlers are implemented directly on the `Tote` control, consistent with the `AdvancedTablar` pattern.
 
 <a id="tote-state-styling"></a>
 
@@ -1440,14 +1440,14 @@ The library ships default styling only for the four standard `sap.ui.core.ValueS
 }
 ```
 
-Declare consumer CSS via `manifest.json > sap.ui5.resources.css`. UI5 injects manifest-declared stylesheets after the library's own CSS, so a plain-class consumer rule wins by source order without `!important`. The four default states use SAP theme CSS custom properties (`var(--sap*)`) which are first-class CSS variables on `:root` from OpenUI5 1.127 onward. For pre-1.127 usage options and the full override contract, see the [Tablar state styling](#state-styling) section.
+Declare consumer CSS via `manifest.json > sap.ui5.resources.css`. UI5 injects manifest-declared stylesheets after the library's own CSS, so a plain-class consumer rule wins by source order without `!important`. The four default states use SAP theme CSS custom properties (`var(--sap*)`) which are first-class CSS variables on `:root` from OpenUI5 1.127 onward. For pre-1.127 usage options and the full override contract, see the [AdvancedTablar state styling](#state-styling) section.
 
 #### Theming overrides
 
 The shell and segments use SAP theme tokens by default and expose CSS custom
 properties so consumers can tune spacing or radius without overriding individual
 rules. Declare overrides via `manifest.json > sap.ui5.resources.css` as
-described in the [Tablar theming overrides](#theming-overrides) section.
+described in the [AdvancedTablar theming overrides](#theming-overrides) section.
 
 | Custom property                         | Default                                | Notes                                                                                                  |
 | --------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -1461,9 +1461,9 @@ described in the [Tablar theming overrides](#theming-overrides) section.
 | `--ui5MiscUtilToteSegment-borderRadius` | `var(--sapElement_BorderCornerRadius)` |                                                                                                        |
 | `--ui5MiscUtilToteSegment-minHeight`    | `3rem`                                 |                                                                                                        |
 
-## Placement contract (Tablar and BasicTablar)
+## Placement contract (AdvancedTablar and Tablar)
 
-Item positions in `Tablar` and `BasicTablar` are set explicitly by the
+Item positions in `AdvancedTablar` and `Tablar` are set explicitly by the
 consumer through `column`, `row`, `columnSpan`, and `rowSpan`. When two
 items end up covering the same grid cells (for example because an initial
 binding delivers overlapping positions, or a programmatic `setColumn`
@@ -1491,7 +1491,7 @@ before committing:
 ```typescript
 const item = /* ... */;
 const wanted = item.getColumnSpan() + 1;
-const { fits, collidingItems } = tablar.checkPlacement(
+const { fits, collidingItems } = advancedtablar.checkPlacement(
     item.getColumn(),
     item.getRow(),
     wanted,
@@ -1506,9 +1506,9 @@ if (fits) {
 }
 ```
 
-#### Suggesting a nearby free cell: `findNearestFreePosition` (Tablar only)
+#### Suggesting a nearby free cell: `findNearestFreePosition` (AdvancedTablar only)
 
-`Tablar` additionally exposes a read-only helper that suggests the nearest
+`AdvancedTablar` additionally exposes a read-only helper that suggests the nearest
 free grid cell for an item of a given span:
 
 ```
@@ -1526,7 +1526,7 @@ argument verbatim. Consumers that want "place-at-X-or-nearby" semantics
 call this helper, inspect the result, and commit it themselves.
 
 ```typescript
-const spot = tablar.findNearestFreePosition(
+const spot = advancedtablar.findNearestFreePosition(
 	5,
 	4,
 	item.getColumnSpan(),
@@ -1541,14 +1541,14 @@ if (spot) {
 
 ### The `locked` property
 
-`TablarItem.locked` and `BasicTablarItem.locked` mark an item as exempt
+`AdvancedTablarItem.locked` and `TablarItem.locked` mark an item as exempt
 from drag-and-drop:
 
 - The item cannot be picked up (neither mouse nor keyboard). The
   `dragStart` event does not fire for locked items.
 - The item cannot be chosen as a swap-mode drop target; attempts resolve
   to the "blocked" action.
-- (Tablar only) The item cannot be displaced by a multi-item drop
+- (AdvancedTablar only) The item cannot be displaced by a multi-item drop
   cascade. If the only viable relay path would move a locked item, the
   drop resolves to "blocked".
 - The `press` event still fires. Locked means locked from DnD, not
@@ -1558,20 +1558,20 @@ The property is bindable, defaults to `false`, and is fully reversible
 at runtime. Setting `locked = true` on an item with an active keyboard
 drag cancels that drag; `dragEnd` fires during the next rendering cycle.
 
-The rendered item DOM carries `ui5MiscUtilTablarCell--locked` or
-`ui5MiscUtilBasicTablarCell--locked` when the property is true. The
+The rendered item DOM carries `ui5MiscUtilAdvancedTablarCell--locked` or
+`ui5MiscUtilTablarCell--locked` when the property is true. The
 library ships no default styles for these classes; consumers theme the
 lock as fits their UX. A typical minimal stylesheet:
 
 ```css
-.ui5MiscUtilTablarCell--locked,
-.ui5MiscUtilBasicTablarCell--locked {
+.ui5MiscUtilAdvancedTablarCell--locked,
+.ui5MiscUtilTablarCell--locked {
 	cursor: not-allowed;
 	opacity: 0.6;
 	position: relative;
 }
-.ui5MiscUtilTablarCell--locked::after,
-.ui5MiscUtilBasicTablarCell--locked::after {
+.ui5MiscUtilAdvancedTablarCell--locked::after,
+.ui5MiscUtilTablarCell--locked::after {
 	content: "🔒";
 	position: absolute;
 	top: 0.25rem;
@@ -1590,14 +1590,14 @@ the OpenUI5 design system.
 Two complementary mechanisms keep cells from accepting drops. They are
 not mutually exclusive; pick the one whose semantics match the rule.
 
-| Aspect                        | `dropFilter` (container property)                                                                                                                                                                                    | `locked` placeholder item (composition pattern)                                                             |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| What it is                    | Predicate set on the (Basic)Tablar via `setDropFilter`. Receives `(draggedItem, column, row, occupyingItems, displacedPlacements?)` and returns `false` to veto a drop target. `displacedPlacements` is Tablar-only. | A regular `TablarItem` / `BasicTablarItem` placed at the restricted cell with `locked = true`.              |
-| Cell appearance               | Empty. Only the red drop indicator signals the rule, and only while a drag is in progress.                                                                                                                           | The placeholder is a visible item. Consumers theme it via a custom `state` (e.g. `"noDropZone"`) and CSS.   |
-| Works on occupied cells       | Yes. The cell stays hidden behind whatever item already lives there; the filter just blocks new drops.                                                                                                               | No. The placeholder needs the cell free at construction time; otherwise it overlaps with the existing item. |
-| Protects against displacement | The filter only checks targets, so a multi-item swap cascade can still pass through the cell.                                                                                                                        | Yes. Locked items are also exempt from cascade displacement (`Tablar` only).                                |
-| Removable                     | Pass `null` to `setDropFilter`.                                                                                                                                                                                      | Remove the item from the aggregation.                                                                       |
-| Best for                      | Position rules (e.g. "rows 5 and 6 are reserved batch slots"); keeping cells truly empty.                                                                                                                            | Visible reserved zones, labelled placeholders, "out of service" cells the user should see and understand.   |
+| Aspect                        | `dropFilter` (container property)                                                                                                                                                                                                      | `locked` placeholder item (composition pattern)                                                             |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| What it is                    | Predicate set on the AdvancedTablar / Tablar via `setDropFilter`. Receives `(draggedItem, column, row, occupyingItems, displacedPlacements?)` and returns `false` to veto a drop target. `displacedPlacements` is AdvancedTablar-only. | A regular `AdvancedTablarItem` / `TablarItem` placed at the restricted cell with `locked = true`.           |
+| Cell appearance               | Empty. Only the red drop indicator signals the rule, and only while a drag is in progress.                                                                                                                                             | The placeholder is a visible item. Consumers theme it via a custom `state` (e.g. `"noDropZone"`) and CSS.   |
+| Works on occupied cells       | Yes. The cell stays hidden behind whatever item already lives there; the filter just blocks new drops.                                                                                                                                 | No. The placeholder needs the cell free at construction time; otherwise it overlaps with the existing item. |
+| Protects against displacement | The filter only checks targets, so a multi-item swap cascade can still pass through the cell.                                                                                                                                          | Yes. Locked items are also exempt from cascade displacement (`AdvancedTablar` only).                        |
+| Removable                     | Pass `null` to `setDropFilter`.                                                                                                                                                                                                        | Remove the item from the aggregation.                                                                       |
+| Best for                      | Position rules (e.g. "rows 5 and 6 are reserved batch slots"); keeping cells truly empty.                                                                                                                                              | Visible reserved zones, labelled placeholders, "out of service" cells the user should see and understand.   |
 
 Both can also be combined: set a `dropFilter` for the strict guarantee
 and place locked placeholders at the same coordinates for the visual
@@ -1605,7 +1605,7 @@ marker. The library's drag/drop pipeline calls the filter independently
 of item presence, so the placeholder cannot accidentally become a
 target.
 
-The Tablar and BasicTablar pages in the demo app expose a "No-drop"
+The AdvancedTablar and Tablar pages in the demo app expose a "No-drop"
 selector with three modes (`Off`, `dropFilter (non-visual)`,
 `Locked placeholder (visual)`) so both approaches can be compared
 side-by-side at cells `(3,3)` and `(4,3)`.
@@ -1618,8 +1618,8 @@ displaced by someone else's swap"**, keep the item unlocked and inspect
 `occupyingItems` in `dropRequested`:
 
 ```typescript
-tablar.attachDropRequested((event) => {
-	const occ = event.getParameter("occupyingItems") as TablarItem[];
+advancedtablar.attachDropRequested((event) => {
+	const occ = event.getParameter("occupyingItems") as AdvancedTablarItem[];
 	if (
 		event.getParameter("action") === "swap" &&
 		occ.some((it) => it.getBindingContext()?.getProperty("pinned"))
