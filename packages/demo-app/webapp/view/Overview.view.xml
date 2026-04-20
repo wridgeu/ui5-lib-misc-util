@@ -5,10 +5,12 @@
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<Title text="Module Demos" level="H2" class="sapUiSmallMarginBottom" />
-				<MessageStrip text="WebSocket and OData modules require backend integration and are not demonstrated here." type="Information" class="sapUiSmallMarginBottom" />
+				<MessageStrip text="WebSocket module requires backend integration and is not demonstrated yet." type="Information" class="sapUiSmallMarginBottom" />
 				<List>
 					<StandardListItem title="Dialog" description="DialogManager with deferred events" type="Navigation" press=".onNavTo" custom:target="dialog" />
 					<StandardListItem title="Messaging" description="MessageHandler with i18n and display modes" type="Navigation" press=".onNavTo" custom:target="messaging" />
+					<StandardListItem title="{i18n>messagingODataItemTitle}" description="{i18n>messagingODataItemDesc}" type="Navigation" press=".onNavTo" custom:target="messagingOData" />
+					<StandardListItem title="{i18n>odataPromisifierItemTitle}" description="{i18n>odataPromisifierItemDesc}" type="Navigation" press=".onNavTo" custom:target="odataPromisifier" />
 					<StandardListItem title="MessageBox Sequencer" description="Sequential FIFO MessageBox display" type="Navigation" press=".onNavTo" custom:target="messageBoxSequencer" />
 					<StandardListItem title="AdvancedTablar" description="CSS Grid with rotation, drag-and-drop, spanning" type="Navigation" press=".onNavTo" custom:target="gridvisAdvancedTablar" />
 					<StandardListItem title="Tablar" description="CSS Grid drag-and-drop grid, no rotation or placement mode" type="Navigation" press=".onNavTo" custom:target="gridvisTablar" />

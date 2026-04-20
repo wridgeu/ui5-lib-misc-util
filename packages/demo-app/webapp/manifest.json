@@ -101,6 +101,16 @@
 					"name": "focus",
 					"pattern": "focus",
 					"target": "focus"
+				},
+				{
+					"name": "messagingOData",
+					"pattern": "messaging-odata",
+					"target": "messagingOData"
+				},
+				{
+					"name": "odataPromisifier",
+					"pattern": "odata-promisifier",
+					"target": "odataPromisifier"
 				}
 			],
 			"targets": {
@@ -138,6 +148,14 @@
 				},
 				"focus": {
 					"viewName": "Focus",
+					"viewLevel": 2
+				},
+				"messagingOData": {
+					"viewName": "MessagingOData",
+					"viewLevel": 2
+				},
+				"odataPromisifier": {
+					"viewName": "ODataPromisifier",
 					"viewLevel": 2
 				}
 			}
