@@ -29,7 +29,10 @@ const NOT_FOUND_KEY_V2 = "/WarehouseOrderSet(Warehouse='1710',WarehouseOrder='10
 const NOT_FOUND_KEY_V4 = "/WarehouseOrder(Warehouse='1710',WarehouseOrder='1000999')";
 
 const LAYER_C_KEY_V2 = "/WarehouseOrderSet(Warehouse='1710',WarehouseOrder='1000042')";
-const LAYER_C_KEY_V4 = "/WarehouseOrder(Warehouse='1710',WarehouseOrder='1000042')";
+// V4 Layer C key is built inline in `onV4LayerC` from `v4.getServiceUrl()`
+// because the demo side-channels a `fetch()` past the binding layer; see
+// the comment in `onV4LayerC` for the "V4 strips unknown fields" rationale.
+const LAYER_C_URL_V4 = "WarehouseOrder(Warehouse='1710',WarehouseOrder='1000042')";
 
 const CUSTOM_PARSER_KEY_V2 = "/WarehouseOrderSet(Warehouse='1710',WarehouseOrder='1000007')";
 
@@ -136,6 +139,23 @@ function buildMessagePopover(): MessagePopover {
 }
 
 /**
+ * MessagingOData demo controller.
+ *
+ * Message UX conventions the view commits to, documented here so a reader of
+ * the controller does not have to reverse-engineer them from the view:
+ *
+ * - MessagePopover items are not individually deletable. Scenario output is
+ *   transient: re-pressing a button regenerates it, so per-item dismiss would
+ *   only hide state that is about to be replaced. The popover is a read-only
+ *   trace of the last scenario's messages.
+ * - A single "Clear messages" button (`onClearMessages`, calling
+ *   `Messaging.removeAllMessages()`) is the one supported way to reset the
+ *   popover. It lives next to the scenario buttons in each panel.
+ * - `DemoMessageParser` and the Layer C handlers push `persistent: false`
+ *   Messages. Non-persistent messages are flushed automatically on the next
+ *   request against the same MessageProcessor, so repeated scenario presses
+ *   do not accumulate duplicates in the popover.
+ *
  * @namespace demo.util.app.controller
  */
 export default class MessagingOData extends BaseController {
@@ -244,30 +264,41 @@ export default class MessagingOData extends BaseController {
 	/**
 	 * Reads a key that resolves to a normal 200 payload with an extra
 	 * `_customError` sibling synthesized by the handler. The V2 model does
-	 * not know about this sibling, so we parse it out of the body and push
-	 * the Message instance onto the MessageModel directly via
-	 * `Messaging.addMessages`. Using the V2 model as the MessageProcessor
-	 * lets the existing `attachToModel` subscription surface the entry
-	 * through the standard display pipeline without the
-	 * `MessageHandler.addMessage` i18n-key contract.
+	 * not know about this sibling, so we read it off the raw HTTP body
+	 * rather than the parsed `data` argument: the V2 client strips unknown
+	 * fields from `data` before invoking the success callback, so
+	 * `data._customError` is always `undefined`. The second argument
+	 * (`response.body`) is the unparsed JSON string and preserves the
+	 * sibling field.
+	 *
+	 * The parsed entry is pushed via `Messaging.addMessages` with the V2
+	 * model as the MessageProcessor so the existing `attachToModel`
+	 * subscription surfaces it through the standard display pipeline
+	 * without going through `MessageHandler.addMessage`'s i18n-key contract.
 	 */
 	public onV2LayerC(): void {
 		const v2 = this.getView()!.getModel("v2") as V2ODataModel;
 		v2.read(LAYER_C_KEY_V2, {
-			success: (data: ILayerCPayload) => {
-				const custom = data?._customError;
-				if (!custom) return;
-				// Non-persistent so the next request flushes this synthesized
-				// entry and repeated Layer C presses don't duplicate rows.
-				Messaging.addMessages([
-					new Message({
-						type: mapSeverity(custom.severity),
-						message: custom.text,
-						code: custom.code,
-						processor: v2,
-						persistent: false,
-					}),
-				]);
+			success: (_oData: unknown, response: { body: string }) => {
+				try {
+					const parsed = JSON.parse(response.body) as { d?: ILayerCPayload };
+					const custom = parsed.d?._customError;
+					if (!custom) return;
+					// Non-persistent so the next request flushes this synthesized
+					// entry and repeated Layer C presses don't duplicate rows.
+					Messaging.addMessages([
+						new Message({
+							type: mapSeverity(custom.severity),
+							message: custom.text,
+							code: custom.code,
+							processor: v2,
+							persistent: false,
+						}),
+					]);
+				} catch {
+					// Ignore JSON parse failures; only Layer C responses carry
+					// the synthesized sibling and the mock wire format is stable.
+				}
 			},
 		});
 	}
@@ -315,14 +346,24 @@ export default class MessagingOData extends BaseController {
 		}
 	}
 
+	/**
+	 * V4 counterpart to `onV2LayerC`. Same root cause: `bindContext(...).
+	 * requestObject()` returns the parsed entity, which strips unknown
+	 * fields, so `payload._customError` would always be `undefined`. V4
+	 * does not expose the raw response off the binding, so the demo
+	 * side-channels a `fetch()` against the same URL and parses the body.
+	 * The synthesized entry is pushed with the V4 model as the
+	 * MessageProcessor so `attachToModel` surfaces it through the standard
+	 * display pipeline.
+	 */
 	public async onV4LayerC(): Promise<void> {
 		const v4 = this.getView()!.getModel("v4") as V4ODataModel;
 		const handler = this.getOwnerComponent().getMessageHandler();
 		try {
-			const payload = (await v4
-				.bindContext(LAYER_C_KEY_V4)
-				.requestObject()) as ILayerCPayload;
-			const custom = payload?._customError;
+			const url = v4.getServiceUrl() + LAYER_C_URL_V4;
+			const response = await fetch(url, { headers: { Accept: "application/json" } });
+			const body = (await response.json()) as ILayerCPayload;
+			const custom = body?._customError;
 			if (!custom) return;
 			// Non-persistent so the next request flushes this synthesized
 			// entry and repeated Layer C presses don't duplicate rows.

@@ -23,30 +23,44 @@
 								</ColumnListItem>
 							</items>
 						</Table>
+						<HBox class="sapUiSmallMarginTop" alignItems="Center">
+							<Button text="{i18n>messagingOData.messagesToggle}" press=".onOpenV2Popover" class="sapUiTinyMarginEnd" />
+							<Button text="{i18n>messagingOData.clearMessages}" press=".onClearMessages" />
+						</HBox>
 						<Panel headerText="{i18n>messagingOData.sectionReads}" class="sapUiSmallMarginTop">
 							<VBox class="sapUiSmallMargin">
-								<HBox>
-									<Button text="{i18n>messagingOData.happyRead}" press=".onV2HappyRead" type="Emphasized" class="sapUiSmallMarginEnd" />
-									<Button text="{i18n>messagingOData.notFound}" type="Reject" press=".onV2NotFound" class="sapUiSmallMarginEnd" />
-									<Button text="{i18n>messagingOData.layerC}" type="Transparent" press=".onV2LayerC" class="sapUiSmallMarginEnd" />
-									<Button text="{i18n>messagingOData.customParser}" type="Transparent" press=".onV2CustomParser" class="sapUiSmallMarginEnd" />
-									<Button text="{i18n>messagingOData.messagesToggle}" press=".onOpenV2Popover" class="sapUiSmallMarginEnd" />
-									<Button text="{i18n>messagingOData.clearMessages}" press=".onClearMessages" />
+								<HBox alignItems="Start" wrap="Wrap">
+									<VBox class="sapUiTinyMarginEnd sapUiTinyMarginBottom" width="16rem">
+										<Button text="{i18n>messagingOData.happyRead}" press=".onV2HappyRead" type="Emphasized" />
+										<Text text="{i18n>messagingOData.happyReadDesc}" class="sapUiTinyMarginTop" />
+									</VBox>
+									<VBox class="sapUiTinyMarginEnd sapUiTinyMarginBottom" width="16rem">
+										<Button text="{i18n>messagingOData.notFound}" type="Reject" press=".onV2NotFound" />
+										<Text text="{i18n>messagingOData.notFoundDesc}" class="sapUiTinyMarginTop" />
+									</VBox>
+									<VBox class="sapUiTinyMarginEnd sapUiTinyMarginBottom" width="16rem">
+										<Button text="{i18n>messagingOData.layerC}" type="Transparent" press=".onV2LayerC" />
+										<Text text="{i18n>messagingOData.layerCDesc}" class="sapUiTinyMarginTop" />
+									</VBox>
+									<VBox class="sapUiTinyMarginEnd sapUiTinyMarginBottom" width="16rem">
+										<Button text="{i18n>messagingOData.customParser}" type="Transparent" press=".onV2CustomParser" />
+										<Text text="{i18n>messagingOData.customParserDesc}" class="sapUiTinyMarginTop" />
+									</VBox>
 								</HBox>
-								<Text text="{i18n>messagingOData.happyReadDesc}" class="sapUiSmallMarginTop" />
-								<Text text="{i18n>messagingOData.notFoundDesc}" class="sapUiSmallMarginTop" />
-								<Text text="{i18n>messagingOData.layerCDesc}" class="sapUiSmallMarginTop" />
-								<Text text="{i18n>messagingOData.customParserDesc}" class="sapUiSmallMarginTop" />
 							</VBox>
 						</Panel>
 						<Panel headerText="{i18n>messagingOData.sectionMutations}" class="sapUiSmallMarginTop">
 							<VBox class="sapUiSmallMargin">
-								<HBox>
-									<Button text="{i18n>messagingOData.batchErrors}" type="Attention" press=".onV2BatchErrors" class="sapUiSmallMarginEnd" />
-									<Button text="{i18n>messagingOData.dispatcher}" type="Transparent" press=".onV2Dispatcher" />
+								<HBox alignItems="Start" wrap="Wrap">
+									<VBox class="sapUiTinyMarginEnd sapUiTinyMarginBottom" width="16rem">
+										<Button text="{i18n>messagingOData.batchErrors}" type="Attention" press=".onV2BatchErrors" />
+										<Text text="{i18n>messagingOData.batchErrorsDesc}" class="sapUiTinyMarginTop" />
+									</VBox>
+									<VBox class="sapUiTinyMarginEnd sapUiTinyMarginBottom" width="16rem">
+										<Button text="{i18n>messagingOData.dispatcher}" type="Transparent" press=".onV2Dispatcher" />
+										<Text text="{i18n>messagingOData.dispatcherDesc}" class="sapUiTinyMarginTop" />
+									</VBox>
 								</HBox>
-								<Text text="{i18n>messagingOData.batchErrorsDesc}" class="sapUiSmallMarginTop" />
-								<Text text="{i18n>messagingOData.dispatcherDesc}" class="sapUiSmallMarginTop" />
 							</VBox>
 						</Panel>
 						<Panel headerText="{i18n>messagingOData.clientValidationHeader}" class="sapUiSmallMarginTop">
@@ -77,28 +91,44 @@
 								</ColumnListItem>
 							</items>
 						</Table>
+						<HBox class="sapUiSmallMarginTop" alignItems="Center">
+							<Button text="{i18n>messagingOData.messagesToggle}" press=".onOpenV4Popover" class="sapUiTinyMarginEnd" />
+							<Button text="{i18n>messagingOData.clearMessages}" press=".onClearMessages" />
+						</HBox>
 						<Panel headerText="{i18n>messagingOData.sectionReads}" class="sapUiSmallMarginTop">
 							<VBox class="sapUiSmallMargin">
-								<HBox>
-									<Button text="{i18n>messagingOData.happyRead}" press=".onV4HappyRead" type="Emphasized" class="sapUiSmallMarginEnd" />
-									<Button text="{i18n>messagingOData.notFound}" type="Reject" press=".onV4NotFound" class="sapUiSmallMarginEnd" />
-									<Button text="{i18n>messagingOData.layerC}" type="Transparent" press=".onV4LayerC" class="sapUiSmallMarginEnd" />
-									<Button text="{i18n>messagingOData.customParser}" type="Transparent" enabled="false" tooltip="{i18n>messagingOData.customParserV4Notice}" class="sapUiSmallMarginEnd" />
-									<Button text="{i18n>messagingOData.messagesToggle}" press=".onOpenV4Popover" class="sapUiSmallMarginEnd" />
-									<Button text="{i18n>messagingOData.clearMessages}" press=".onClearMessages" />
+								<HBox alignItems="Start" wrap="Wrap">
+									<VBox class="sapUiTinyMarginEnd sapUiTinyMarginBottom" width="16rem">
+										<Button text="{i18n>messagingOData.happyRead}" press=".onV4HappyRead" type="Emphasized" />
+										<Text text="{i18n>messagingOData.happyReadDesc}" class="sapUiTinyMarginTop" />
+									</VBox>
+									<VBox class="sapUiTinyMarginEnd sapUiTinyMarginBottom" width="16rem">
+										<Button text="{i18n>messagingOData.notFound}" type="Reject" press=".onV4NotFound" />
+										<Text text="{i18n>messagingOData.notFoundDesc}" class="sapUiTinyMarginTop" />
+									</VBox>
+									<VBox class="sapUiTinyMarginEnd sapUiTinyMarginBottom" width="16rem">
+										<Button text="{i18n>messagingOData.layerC}" type="Transparent" press=".onV4LayerC" />
+										<Text text="{i18n>messagingOData.layerCDesc}" class="sapUiTinyMarginTop" />
+									</VBox>
+									<VBox class="sapUiTinyMarginEnd sapUiTinyMarginBottom" width="16rem">
+										<Button text="{i18n>messagingOData.customParser}" type="Transparent" enabled="false" tooltip="{i18n>messagingOData.customParserV4Notice}" />
+										<Text text="{i18n>messagingOData.customParserV4Notice}" class="sapUiTinyMarginTop" />
+									</VBox>
 								</HBox>
-								<Text text="{i18n>messagingOData.happyReadDesc}" class="sapUiSmallMarginTop" />
-								<Text text="{i18n>messagingOData.notFoundDesc}" class="sapUiSmallMarginTop" />
-								<Text text="{i18n>messagingOData.layerCDesc}" class="sapUiSmallMarginTop" />
 							</VBox>
 						</Panel>
 						<Panel headerText="{i18n>messagingOData.sectionMutations}" class="sapUiSmallMarginTop">
 							<VBox class="sapUiSmallMargin">
-								<HBox>
-									<Button text="{i18n>messagingOData.batchErrors}" type="Attention" press=".onV4BatchErrors" class="sapUiSmallMarginEnd" />
-									<Button text="{i18n>messagingOData.dispatcher}" type="Transparent" enabled="false" tooltip="{i18n>messagingOData.dispatcherV4Notice}" />
+								<HBox alignItems="Start" wrap="Wrap">
+									<VBox class="sapUiTinyMarginEnd sapUiTinyMarginBottom" width="16rem">
+										<Button text="{i18n>messagingOData.batchErrors}" type="Attention" press=".onV4BatchErrors" />
+										<Text text="{i18n>messagingOData.batchErrorsDesc}" class="sapUiTinyMarginTop" />
+									</VBox>
+									<VBox class="sapUiTinyMarginEnd sapUiTinyMarginBottom" width="16rem">
+										<Button text="{i18n>messagingOData.dispatcher}" type="Transparent" enabled="false" tooltip="{i18n>messagingOData.dispatcherV4Notice}" />
+										<Text text="{i18n>messagingOData.dispatcherV4Notice}" class="sapUiTinyMarginTop" />
+									</VBox>
 								</HBox>
-								<Text text="{i18n>messagingOData.batchErrorsDesc}" class="sapUiSmallMarginTop" />
 							</VBox>
 						</Panel>
 					</VBox>

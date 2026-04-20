@@ -221,6 +221,15 @@ A single client-side validation panel under the V2 panel hosts the constrained `
 
 The V4 panel's `Custom parser (Layer A)` and `Dispatcher → DialogManager` buttons are disabled stubs with tooltip explainers; neither scenario applies in V4.
 
+#### Message UX choices
+
+Locked in during implementation; captured here so the design intent survives beyond the code comments:
+
+- **MessagePopover items are not individually deletable.** The popover is a read-only trace of the last scenario's output. Re-pressing a scenario button regenerates those entries, so per-item dismiss would only hide state that is about to be replaced.
+- **Reset is one button, not per-item.** A single `Clear messages` button in each panel calls `Messaging.removeAllMessages()`. It sits next to the `Messages` toggle so the pair reads as a small message toolbar, separate from the scenario grid.
+- **Scenario-synthesized messages are `persistent: false`.** Both `DemoMessageParser` and the Layer C handlers push non-persistent Messages. The V2 ODataModel flushes non-persistent entries on the next request against the same processor, so repeated button presses do not accumulate duplicates in the popover without requiring manual cleanup.
+- **Each button owns its explainer.** Scenario buttons and their explainer `Text` are co-located inside a narrow VBox column (via a wrapping HBox of fixed-width columns). This beats the earlier wall-of-text layout where all explainers were stacked below the button row and the reader had to mentally re-associate each button with its description.
+
 ### `MessagingOData.controller.ts`
 
 Structure:
