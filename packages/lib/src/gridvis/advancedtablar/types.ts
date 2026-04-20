@@ -11,7 +11,7 @@ export interface AdvancedTablarDragResult {
 }
 
 /**
- * A planned displacement: a `AdvancedTablarItem` plus the grid position it will
+ * A planned displacement: an `AdvancedTablarItem` plus the grid position it will
  * move to. Used as the element type of the `displacedPlacements` payload
  * on the `dropRequested` and `drop` events; consumers can cast the
  * `object[]` parameter to `DisplacementPlacement[]` for type-safe access.
