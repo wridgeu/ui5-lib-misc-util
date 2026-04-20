@@ -1,10 +1,8 @@
-"use strict";
-
 // fe-mockserver V2 unbound-action dispatcher.
 //
 // V2 FunctionImports declared without an `EntitySet` attribute flow through
 // the entity-container branch of DataAccess.performAction and land on this
-// module's `executeAction`. Compare with WarehouseOrderSet.js which handles
+// module's `executeAction`. Compare with WarehouseOrderSet.ts which handles
 // reads/merges on the entity set itself; bound hooks and container hooks
 // are separate surfaces in fe-mockserver.
 //
@@ -22,12 +20,38 @@
 // (`{}` plus `Content-Type: application/json`) to avoid the upstream
 // `_type` assignment crash.
 
+type Entry = Record<string, unknown>;
+
+interface ODataRequest {
+	allParams?: URLSearchParams;
+}
+
+interface EntityInterface {
+	fetchEntries(keyValues: Record<string, unknown>, odataRequest: ODataRequest): Promise<Entry[]>;
+}
+
+interface ActionDefinition {
+	name: string;
+}
+
+interface ContainerHandler {
+	base: {
+		getEntityInterface(entitySetName: string): Promise<EntityInterface>;
+	};
+	throwError(
+		message: string,
+		statusCode: number,
+		messageData: object,
+		isSAPMessage: boolean,
+	): never;
+}
+
 /**
  * Read and unquote a V2 function-import parameter from the query string.
  * Values in SAP V2 URLs look like `Warehouse='1710'`; everything else is
  * passed through untouched.
  */
-function readParam(odataRequest, name) {
+function readParam(odataRequest: ODataRequest, name: string): string | undefined {
 	const raw = odataRequest?.allParams?.get(name);
 	if (raw === null || raw === undefined) {
 		return undefined;
@@ -38,8 +62,14 @@ function readParam(odataRequest, name) {
 	return raw;
 }
 
-module.exports = {
-	async executeAction(actionDefinition, _actionData, _keys, odataRequest) {
+export = {
+	async executeAction(
+		this: ContainerHandler,
+		actionDefinition: ActionDefinition,
+		_actionData: unknown,
+		_keys: unknown,
+		odataRequest: ODataRequest,
+	): Promise<Entry | undefined> {
 		const name = actionDefinition.name;
 		if (name === "LockWarehouseOrder" || name === "UnlockWarehouseOrder") {
 			return handleOrderLockToggle.call(this, name, odataRequest);
@@ -62,7 +92,11 @@ module.exports = {
 	},
 };
 
-async function handleOrderLockToggle(name, odataRequest) {
+async function handleOrderLockToggle(
+	this: ContainerHandler,
+	name: string,
+	odataRequest: ODataRequest,
+): Promise<Entry> {
 	const warehouse = readParam(odataRequest, "Warehouse");
 	const orderId = readParam(odataRequest, "WarehouseOrder");
 	const keyValues = { Warehouse: warehouse, WarehouseOrder: orderId };
@@ -93,7 +127,10 @@ async function handleOrderLockToggle(name, odataRequest) {
 	return order;
 }
 
-async function handleConfirmTask(odataRequest) {
+async function handleConfirmTask(
+	this: ContainerHandler,
+	odataRequest: ODataRequest,
+): Promise<Entry> {
 	const warehouse = readParam(odataRequest, "Warehouse");
 	const taskId = readParam(odataRequest, "WarehouseTask");
 	const taskKey = { Warehouse: warehouse, WarehouseTask: taskId };

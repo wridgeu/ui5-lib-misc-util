@@ -15,6 +15,7 @@ server:
     - name: sap-fe-mockserver
       afterMiddleware: compression
       configuration:
+        tsConfigPath: ./tsconfig-mockserver.json
         services:
           - urlPath: /sap/opu/odata/sap/API_WAREHOUSEORDER_2
             metadataPath: ./webapp/mockdata/v2/metadata.xml
@@ -44,6 +45,8 @@ builder:
       afterTask: replaceVersion
       configuration:
         omitTSFromBuildResult: true
+        excludePatterns:
+          - "mockdata/"
         transformTypeScript:
           allowDeclareFields: true
     - name: ui5-tooling-modules-task

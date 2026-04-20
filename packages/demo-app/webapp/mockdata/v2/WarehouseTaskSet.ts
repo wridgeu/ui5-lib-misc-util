@@ -1,24 +1,22 @@
-"use strict";
-
 // fe-mockserver handler for V2 WarehouseTaskSet.
 //
 // Scenario: PATCH on a task whose parent WarehouseOrder is in status LOCK
 // with WarehouseTaskStatus='CONF' must reject with an SAP-flavoured
 // multi-item errordetails envelope.
 
-const path = require("path");
+import taskSeed from "./WarehouseTaskSet.json";
+import orderSeed from "./WarehouseOrderSet.json";
 
-const TASK_SEED_PATH = path.join(__dirname, "WarehouseTaskSet.json");
-const ORDER_SEED_PATH = path.join(__dirname, "WarehouseOrderSet.json");
+type KeyValues = Record<string, unknown>;
+type Entry = Record<string, unknown>;
 
-/** @type {unknown[]} */
-let taskSeedCache;
-function loadTaskSeed() {
-	if (!taskSeedCache) {
-		// eslint-disable-next-line @typescript-eslint/no-var-requires
-		taskSeedCache = require(TASK_SEED_PATH);
-	}
-	return taskSeedCache;
+interface MockDataHandler {
+	throwError(
+		message: string,
+		statusCode: number,
+		messageData: object,
+		isSAPMessage: boolean,
+	): never;
 }
 
 /**
@@ -29,16 +27,15 @@ function loadTaskSeed() {
  * handler live in the same process but different MockDataEntitySet instances
  * and the cross-entity access helper (`base.getEntityInterface`) is async.
  */
-function parentOrderIsLocked(orderId) {
-	// eslint-disable-next-line @typescript-eslint/no-var-requires
-	const orders = require(ORDER_SEED_PATH);
+function parentOrderIsLocked(orderId: unknown): boolean {
+	const orders = orderSeed as Entry[];
 	const parent = orders.find((o) => o.Warehouse === "1710" && o.WarehouseOrder === orderId);
 	return parent?.WarehouseOrderStatus === "LOCK";
 }
 
-module.exports = {
-	getInitialDataSet() {
-		return loadTaskSeed();
+export = {
+	getInitialDataSet(): unknown[] {
+		return taskSeed as unknown[];
 	},
 
 	/**
@@ -50,7 +47,12 @@ module.exports = {
 	 * carry the WarehouseOrder field (typical PATCH/MERGE against a bound
 	 * key).
 	 */
-	async onBeforeUpdateEntry(keyValues, updatedData, _odataRequest) {
+	async onBeforeUpdateEntry(
+		this: MockDataHandler,
+		keyValues: KeyValues,
+		updatedData: Entry | undefined,
+		_odataRequest: unknown,
+	): Promise<void> {
 		const parentOrderId = updatedData?.WarehouseOrder;
 		const desiredStatus = updatedData?.WarehouseTaskStatus;
 		if (desiredStatus === "CONF" && parentOrderId && parentOrderIsLocked(parentOrderId)) {

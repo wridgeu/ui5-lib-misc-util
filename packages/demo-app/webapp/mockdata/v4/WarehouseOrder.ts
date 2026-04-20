@@ -1,29 +1,36 @@
-"use strict";
-
 // fe-mockserver handler for V4 WarehouseOrder (same scenarios as V2 but with
 // V4 envelope shape: no `d` wrapper, `details` list for inner errors,
 // `@Common.numericSeverity` instead of `severity`).
 
-const path = require("path");
+import seed from "./WarehouseOrder.json";
 
-const SEED_PATH = path.join(__dirname, "WarehouseOrder.json");
+type KeyValues = Record<string, unknown>;
+type Entry = Record<string, unknown>;
 
-/** @type {unknown[]} */
-let seedCache;
-function loadSeed() {
-	if (!seedCache) {
-		// eslint-disable-next-line @typescript-eslint/no-var-requires
-		seedCache = require(SEED_PATH);
-	}
-	return seedCache;
+type ODataRequest = object;
+
+interface ActionDefinition {
+	name: string;
 }
 
-module.exports = {
-	getInitialDataSet() {
-		return loadSeed();
+interface MockDataHandler {
+	base: {
+		fetchEntries(keyValues: KeyValues, odataRequest: ODataRequest): Promise<Entry[]>;
+	};
+	throwError(
+		message: string,
+		statusCode: number,
+		messageData: object,
+		isSAPMessage: boolean,
+	): never;
+}
+
+export = {
+	getInitialDataSet(): unknown[] {
+		return seed as unknown[];
 	},
 
-	fetchEntries(keyValues, odataRequest) {
+	fetchEntries(this: MockDataHandler, keyValues: KeyValues, odataRequest: ODataRequest) {
 		if (keyValues.Warehouse === "1710" && keyValues.WarehouseOrder === "1000999") {
 			this.throwError(
 				"Warehouse order 1000999 not found",
@@ -41,8 +48,11 @@ module.exports = {
 		return this.base.fetchEntries(keyValues, odataRequest);
 	},
 
-	async onAfterRead(data, _odataRequest) {
-		const stamp = (entry) => {
+	async onAfterRead(
+		data: Entry | Entry[],
+		_odataRequest: ODataRequest,
+	): Promise<Entry | Entry[]> {
+		const stamp = (entry: Entry) => {
 			if (
 				entry &&
 				typeof entry === "object" &&
@@ -71,7 +81,13 @@ module.exports = {
 	 * on the live store entry (not on the snapshot clone that might sit on
 	 * `actionData._it`).
 	 */
-	async executeAction(actionDefinition, _actionData, keys, odataRequest) {
+	async executeAction(
+		this: MockDataHandler,
+		actionDefinition: ActionDefinition,
+		_actionData: unknown,
+		keys: KeyValues | undefined,
+		odataRequest: ODataRequest,
+	): Promise<Entry> {
 		const orderId = keys?.WarehouseOrder;
 		const matches = await this.base.fetchEntries(keys ?? {}, odataRequest);
 		const order = matches?.[0];
