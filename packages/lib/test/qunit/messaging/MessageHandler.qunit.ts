@@ -1,5 +1,4 @@
 import Log from "sap/base/Log";
-import type Button from "sap/m/Button";
 import Dialog from "sap/m/Dialog";
 import MessageBox from "sap/m/MessageBox";
 import type MessageItem from "sap/m/MessageItem";
@@ -1515,7 +1514,7 @@ QUnit.test(
 
 		const dialog = internals(handler)._activeMessageViewDialog;
 		assert.ok(dialog, "Dialog tracked");
-		(dialog!.getButtons()[0] as Button).firePress();
+		dialog!.getButtons()[0]!.firePress();
 		// Synthesize afterClose to drive the handler's close lifecycle
 		// without depending on UI5's close animation or DOM attachment.
 		dialog!.fireEvent("afterClose", {});
@@ -1554,7 +1553,7 @@ QUnit.test(
 		const view = (dialog!.getContent() as MessageView[])[0];
 		assert.strictEqual(view?.getItems().length, 3, "MessageView carries three MessageItems");
 
-		(dialog!.getButtons()[0] as Button).firePress();
+		dialog!.getButtons()[0]!.firePress();
 		dialog!.fireEvent("afterClose", {});
 
 		assert.ok(destroySpy.calledOnce, "Dialog destroyed on close");
