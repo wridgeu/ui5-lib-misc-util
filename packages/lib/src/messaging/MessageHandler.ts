@@ -441,16 +441,36 @@ export default class MessageHandler extends BaseObject {
 		options: IAttachOptions,
 		subscription: IModelSubscription,
 	): void {
-		// UI5 1.120 published TS types declare `newMessages` as a single
-		// `Message`, but at runtime it is always a `Message[]`. See
-		// `Messaging.updateMessages` which fires
+		// UI5 1.120 published TS types declare `newMessages` / `oldMessages`
+		// as a single `Message`, but at runtime both are always a `Message[]`.
+		// See `Messaging.updateMessages` which fires
 		// `processor.fireEvent("messageChange", { newMessages, oldMessages })`
 		// with arrays on both slots.
 		const newMessages = event.getParameter("newMessages") as unknown as Message[] | undefined;
-		if (!newMessages || newMessages.length === 0) return;
+		const oldMessages = event.getParameter("oldMessages") as unknown as Message[] | undefined;
 
 		const dedupeEnabled = options.dedupe !== false;
 		const normalizePunctuation = options.normalizePunctuation ?? false;
+
+		// Drop dedupe keys for messages that left the model so a re-trigger of
+		// the same {type, text, target} dispatches again. Without this the set
+		// grows monotonically and silently suppresses legitimate re-errors
+		// (e.g. user fixes a field, re-breaks it with the same value). When a
+		// `transform` is configured the key was originally added from the
+		// transformed message, so run the raw `oldMessage` through the same
+		// transform to reconstruct the stored key. `transform` returning null
+		// means the message was dropped on the way in and never keyed, so
+		// there's nothing to delete. delete() on a missing key is a safe no-op.
+		if (dedupeEnabled && oldMessages && oldMessages.length > 0) {
+			for (const gone of oldMessages) {
+				const keyed = options.transform ? options.transform(gone) : gone;
+				if (!keyed) continue;
+				subscription.dedupeKeys.delete(this._dedupeKey(keyed, normalizePunctuation));
+			}
+		}
+
+		if (!newMessages || newMessages.length === 0) return;
+
 		const displayable: Message[] = [];
 
 		for (const original of newMessages) {

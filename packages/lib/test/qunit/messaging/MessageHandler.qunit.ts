@@ -890,6 +890,59 @@ QUnit.test(
 );
 
 QUnit.test(
+	"dedupe permits re-trigger after the original message clears",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const boxStub = this.stub(MessageBox, "error");
+		const handler = new MessageHandler();
+		const model = new MessageProcessorCtor();
+
+		handler.attachToModel(model);
+
+		const first = makeMessage({ type: MessageType.Error, text: "Required", target: "/Foo" });
+		fireMessageChange(model, [first]);
+		assert.strictEqual(boxStub.callCount, 1, "first trigger dispatches");
+
+		// Same-key re-fire within the dedupe window is still suppressed.
+		fireMessageChange(model, [
+			makeMessage({ type: MessageType.Error, text: "Required", target: "/Foo" }),
+		]);
+		assert.strictEqual(boxStub.callCount, 1, "in-window duplicate stays suppressed");
+
+		// Message leaves the model; the dedupe key for it must be released.
+		fireMessageChange(model, [], [first]);
+
+		// Same-key re-fire after the clear must dispatch again.
+		fireMessageChange(model, [
+			makeMessage({ type: MessageType.Error, text: "Required", target: "/Foo" }),
+		]);
+		assert.strictEqual(boxStub.callCount, 2, "re-trigger after clear dispatches");
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"oldMessages shrinks subscription.dedupeKeys",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(MessageBox, "error");
+		const handler = new MessageHandler();
+		const model = new MessageProcessorCtor();
+
+		handler.attachToModel(model);
+		const msg = makeMessage({ type: MessageType.Error, text: "x", target: "/y" });
+		fireMessageChange(model, [msg]);
+
+		const subs = internals(handler)._modelSubscriptions.get(model);
+		assert.strictEqual(subs?.dedupeKeys.size, 1, "key tracked after add");
+
+		fireMessageChange(model, [], [msg]);
+		assert.strictEqual(subs?.dedupeKeys.size, 0, "key released after clear");
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
 	"normalizePunctuation treats 'Foo' and 'Foo.' as the same message",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const boxStub = this.stub(MessageBox, "error");
