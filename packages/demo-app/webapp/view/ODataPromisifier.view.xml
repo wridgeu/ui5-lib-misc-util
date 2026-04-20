@@ -1,6 +1,6 @@
 <mvc:View controllerName="demo.util.app.controller.ODataPromisifier"
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m">
-	<Page title="{i18n>odataPromisifierPageTitle}" showNavButton="true" navButtonPress=".onNavBack">
+	<Page title="{i18n>odataPromisifier.pageTitle}" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
 			<MessageStrip text="Placeholder. Scenarios land in later tasks." class="sapUiSmallMargin"/>
 		</content>
