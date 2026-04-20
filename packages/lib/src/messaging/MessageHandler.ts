@@ -754,7 +754,16 @@ export default class MessageHandler extends BaseObject {
 				// component may already be torn down and calling back into
 				// it would run application code on invalid state.
 				if (!this._destroyed) {
-					options?.onClose?.(closedByUser);
+					const result = options?.onClose?.(closedByUser);
+					if (result instanceof Promise) {
+						result.catch((error: unknown) => {
+							Log.error(
+								"showMessageView onClose callback rejected",
+								error instanceof Error ? error.message : String(error),
+								LOG_COMPONENT,
+							);
+						});
+					}
 				}
 			},
 		});

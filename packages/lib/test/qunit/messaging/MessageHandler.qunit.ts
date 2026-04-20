@@ -1660,3 +1660,41 @@ QUnit.test(
 		handler.destroy();
 	},
 );
+
+QUnit.test(
+	"async showMessageView onClose rejection is routed through Log.error",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Dialog.prototype, "open");
+		const logErrorStub = this.stub(Log, "error");
+		const handler = new MessageHandler(makeComponent());
+		const onClose = () => Promise.reject(new Error("onClose boom"));
+
+		handler.showMessageView([makeMessage({ text: "m" })], { onClose });
+
+		const dialog = internals(handler)._activeMessageViewDialog;
+		assert.ok(dialog, "Dialog tracked");
+		dialog!.getButtons()[0]!.firePress();
+		dialog!.fireEvent("afterClose", {});
+
+		// Flush the microtask queue so the .catch handler runs.
+		await Promise.resolve();
+		await Promise.resolve();
+
+		const rejectionCall = logErrorStub
+			.getCalls()
+			.find((c) => c.args[0] === "showMessageView onClose callback rejected");
+		assert.ok(rejectionCall, "Rejected onClose Promise logged via Log.error");
+		assert.strictEqual(
+			rejectionCall?.args[2],
+			"ui5.misc.util.messaging.MessageHandler",
+			"Log scoped to MessageHandler component",
+		);
+		assert.ok(
+			typeof rejectionCall?.args[1] === "string" &&
+				rejectionCall.args[1].includes("onClose boom"),
+			"Original error message surfaced in the log details",
+		);
+
+		handler.destroy();
+	},
+);
