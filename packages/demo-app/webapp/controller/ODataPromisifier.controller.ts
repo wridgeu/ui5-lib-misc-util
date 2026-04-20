@@ -1,10 +1,9 @@
-import V2ODataModel from "sap/ui/model/odata/v2/ODataModel";
+import type V2ODataModel from "sap/ui/model/odata/v2/ODataModel";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import ODataV2ModelPromisifier from "ui5/misc/util/odata/ODataV2ModelPromisifier";
 import { HTTPMethod } from "ui5/misc/util/odata/types";
 import BaseController from "./BaseController";
 
-const V2_SERVICE_URL = "/sap/opu/odata/sap/API_WAREHOUSEORDER_2/";
 const DEMO_ORDER_KEY = "/WarehouseOrderSet(Warehouse='1710',WarehouseOrder='1000001')";
 const DEMO_CREATED_ORDER_KEY = "/WarehouseOrderSet(Warehouse='1710',WarehouseOrder='9999999')";
 
@@ -23,8 +22,9 @@ export default class ODataPromisifier extends BaseController {
 
 	public onInit(): void {
 		const view = this.getView()!;
-		const v2 = new V2ODataModel({ serviceUrl: V2_SERVICE_URL, useBatch: true });
-		view.setModel(v2, "v2");
+		// v2 is manifest-declared and component-scoped; Component.init wires
+		// the MessageHandler subscription once for the whole app.
+		const v2 = this.getOwnerComponent().getModel("v2") as V2ODataModel;
 		this._promisifier = new ODataV2ModelPromisifier(v2);
 		const resultState: IResultState = {
 			operation: "",
@@ -33,7 +33,6 @@ export default class ODataPromisifier extends BaseController {
 			payload: "",
 		};
 		view.setModel(new JSONModel(resultState), "result");
-		this.getOwnerComponent().getMessageHandler().attachToModel(v2);
 	}
 
 	public async onV2Read(): Promise<void> {

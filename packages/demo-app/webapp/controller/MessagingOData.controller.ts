@@ -3,19 +3,21 @@ import MessageItem from "sap/m/MessageItem";
 import MessagePopover from "sap/m/MessagePopover";
 import type Event from "sap/ui/base/Event";
 import Messaging from "sap/ui/core/Messaging";
-import ControlMessageProcessor from "sap/ui/core/message/ControlMessageProcessor";
 import Message from "sap/ui/core/message/Message";
 import MessageType from "sap/ui/core/message/MessageType";
 import type View from "sap/ui/core/mvc/View";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import ODataMessageParser from "sap/ui/model/odata/ODataMessageParser";
 import V2ODataModel from "sap/ui/model/odata/v2/ODataModel";
-import V4ODataModel from "sap/ui/model/odata/v4/ODataModel";
+import type V4ODataModel from "sap/ui/model/odata/v4/ODataModel";
 import BaseController from "./BaseController";
 
-const V2_SERVICE_URL = "/sap/opu/odata/sap/API_WAREHOUSEORDER_2/";
-const V4_SERVICE_URL =
-	"/sap/opu/odata4/sap/api_warehouseorder/srvd_a2x/sap/api_warehouseorder/0001/";
+// Standalone V2 model URL kept in code on purpose: the dispatcher demo needs a
+// SECOND v2 model instance so its messageChange subscription can route through
+// a custom dispatcher option without competing with the shared component-level
+// `v2` subscription. The shared model URL itself is declared once in
+// manifest.json under `sap.app.dataSources.ewmV2`.
+const V2_DISPATCH_SERVICE_URL = "/sap/opu/odata/sap/API_WAREHOUSEORDER_2/";
 
 const HAPPY_READ_KEY_V2 = "/WarehouseOrderSet(Warehouse='1710',WarehouseOrder='1000001')";
 const HAPPY_READ_KEY_V4 = "/WarehouseOrder(Warehouse='1710',WarehouseOrder='1000001')";
@@ -138,23 +140,22 @@ export default class MessagingOData extends BaseController {
 
 	public onInit(): void {
 		const view = this.getView()!;
-		const v2 = new V2ODataModel({ serviceUrl: V2_SERVICE_URL, useBatch: true });
-		const v4 = new V4ODataModel({
-			serviceUrl: V4_SERVICE_URL,
-			operationMode: "Server",
+		// v2 and v4 are manifest-declared and component-scoped. Component.init
+		// already subscribed MessageHandler to both so error envelopes surface
+		// through the standard display pipeline without per-controller wiring.
+		const v2 = this.getOwnerComponent().getModel("v2") as V2ODataModel;
+		const v2Dispatch = new V2ODataModel({
+			serviceUrl: V2_DISPATCH_SERVICE_URL,
+			useBatch: true,
 		});
-		const v2Dispatch = new V2ODataModel({ serviceUrl: V2_SERVICE_URL, useBatch: true });
-		view.setModel(v2, "v2");
-		view.setModel(v4, "v4");
 		view.setModel(v2Dispatch, "v2dispatch");
 		view.setModel(new JSONModel({ quantity: 10 }), "validation");
 
-		Messaging.registerMessageProcessor(new ControlMessageProcessor());
-		Messaging.registerObject(view, true);
+		// `sap.ui5.handleValidation: true` in manifest.json wires the
+		// ControlMessageProcessor and registers this component's views with
+		// the Messaging service, so no manual register calls are needed.
 
 		const handler = this.getOwnerComponent().getMessageHandler();
-		handler.attachToModel(v2);
-		handler.attachToModel(v4);
 		handler.attachToModel(v2Dispatch, {
 			dispatcher: (messages: Message[]) => this._dispatchToDialog(messages),
 		});
