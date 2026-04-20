@@ -616,7 +616,16 @@ export default class MessageHandler extends BaseObject {
 
 		if (displayable.length === 0) return;
 		if (options.dispatcher) {
-			options.dispatcher(displayable);
+			const result = options.dispatcher(displayable);
+			if (result instanceof Promise) {
+				result.catch((error: unknown) => {
+					Log.error(
+						"dispatcher callback rejected",
+						error instanceof Error ? error.message : String(error),
+						LOG_COMPONENT,
+					);
+				});
+			}
 			return;
 		}
 		if (displayable.length === 1) {

@@ -1323,6 +1323,98 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"async dispatcher rejection is routed through Log.error",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const logErrorStub = this.stub(Log, "error");
+		const handler = new MessageHandler(makeComponent());
+		const model = new MessageProcessorCtor();
+		const dispatcher = () => Promise.reject(new Error("dispatcher boom"));
+
+		handler.attachToModel(model, { dispatcher });
+		fireMessageChange(model, [makeMessage({ text: "m" })]);
+
+		// Flush the microtask queue so the .catch handler runs.
+		await Promise.resolve();
+		await Promise.resolve();
+
+		const rejectionCall = logErrorStub
+			.getCalls()
+			.find((c) => c.args[0] === "dispatcher callback rejected");
+		assert.ok(rejectionCall, "Rejected dispatcher Promise logged via Log.error");
+		assert.strictEqual(
+			rejectionCall?.args[2],
+			"ui5.misc.util.messaging.MessageHandler",
+			"Log scoped to MessageHandler component",
+		);
+		assert.ok(
+			typeof rejectionCall?.args[1] === "string" &&
+				rejectionCall.args[1].includes("dispatcher boom"),
+			"Original error message surfaced in the log details",
+		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"async dispatcher that resolves does not log an error",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const logErrorStub = this.stub(Log, "error");
+		const handler = new MessageHandler(makeComponent());
+		const model = new MessageProcessorCtor();
+		const dispatched: Message[][] = [];
+		const dispatcher = async (messages: Message[]) => {
+			dispatched.push(messages);
+		};
+
+		handler.attachToModel(model, { dispatcher });
+		fireMessageChange(model, [makeMessage({ text: "m" })]);
+
+		await Promise.resolve();
+		await Promise.resolve();
+
+		assert.strictEqual(dispatched.length, 1, "Dispatcher invoked once");
+		assert.strictEqual(dispatched[0]?.length, 1, "Dispatcher received the message batch");
+		assert.ok(
+			logErrorStub.getCalls().every((c) => c.args[0] !== "dispatcher callback rejected"),
+			"No dispatcher-rejection log for a resolved Promise",
+		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"sync dispatcher throw is not swallowed by the async .catch",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const logErrorStub = this.stub(Log, "error");
+		const handler = new MessageHandler(makeComponent());
+		const model = new MessageProcessorCtor();
+		const dispatcher = () => {
+			throw new Error("sync boom");
+		};
+
+		handler.attachToModel(model, { dispatcher });
+		// UI5's EventProvider does not suppress sync throws from event listeners;
+		// the error propagates out of fireMessageChange. Wrap it here so the test
+		// can still reach the assertion.
+		let threw = false;
+		try {
+			fireMessageChange(model, [makeMessage({ text: "m" })]);
+		} catch {
+			threw = true;
+		}
+		assert.ok(threw, "Sync throw propagated out of fireMessageChange");
+		assert.ok(
+			logErrorStub.getCalls().every((c) => c.args[0] !== "dispatcher callback rejected"),
+			"Sync throw is not mis-reported as an async dispatcher rejection",
+		);
+
+		handler.destroy();
+	},
+);
+
 // ============================================================
 // Module: MessageHandler - showMessageView
 // ============================================================
