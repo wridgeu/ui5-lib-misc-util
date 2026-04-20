@@ -36,6 +36,17 @@ function safeTrack(value: string): string {
 const AdvancedTablarRenderer = {
 	apiVersion: 4,
 
+	/**
+	 * Renders the `AdvancedTablar` container, optional debug-grid overlay,
+	 * every `AdvancedTablarItem` as a positioned grid cell, and delegates the
+	 * drop-indicator overlay to `renderIndicatorOverlay` as the last child.
+	 *
+	 * Physical column / row counts swap when `rotation` is 90 or 270 so the
+	 * accessibility state and track repeats match the visually laid-out grid.
+	 *
+	 * @param rm - the active render manager
+	 * @param control - the `AdvancedTablar` instance being rendered
+	 */
 	render(rm: RenderManager, control: AdvancedTablar): void {
 		const items = control.getItems();
 		const columns = control.getColumns();
@@ -180,16 +191,29 @@ const AdvancedTablarRenderer = {
 			rm.close("div");
 		}
 
-		// Indicator-grid overlay: an empty div pinned over the grid. Drop
-		// indicator and swap-destination children are injected at drag time,
-		// not by the renderer. Grid-template and padding are synced from the
-		// root's computed styles on first drag to align 1:1 with the real
-		// tracks.
+		this.renderIndicatorOverlay(rm, control);
+
+		rm.close("div");
+	},
+
+	/**
+	 * Renders the drop-indicator overlay as the grid's last child. The element
+	 * is described empty; `AdvancedTablar` injects the active drop-indicator
+	 * and swap-destination children at drag time and clears them on drag end.
+	 * Grid-template and padding are synced from the root's computed styles on
+	 * first drag so the overlay tracks align 1:1 with the real grid.
+	 *
+	 * Exposed as a separate renderer method so subclasses can extend the
+	 * overlay (e.g. add screen-reader affordances, structural wrappers) by
+	 * overriding only this piece rather than the full `render` method.
+	 *
+	 * @param rm - the active render manager
+	 * @param control - the `AdvancedTablar` instance being rendered
+	 */
+	renderIndicatorOverlay(rm: RenderManager, _control: AdvancedTablar): void {
 		rm.openStart("div");
 		rm.class("ui5MiscUtilAdvancedTablarIndicatorGrid");
 		rm.openEnd();
-		rm.close("div");
-
 		rm.close("div");
 	},
 };

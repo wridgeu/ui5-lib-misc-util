@@ -33,6 +33,14 @@ function safeTrack(value: string): string {
 const TablarRenderer = {
 	apiVersion: 4,
 
+	/**
+	 * Renders the `Tablar` container, optional debug-grid overlay, every
+	 * `TablarItem` as a positioned grid cell, and delegates the drop-indicator
+	 * overlay to `renderIndicatorOverlay` as the last child.
+	 *
+	 * @param rm - the active render manager
+	 * @param control - the `Tablar` instance being rendered
+	 */
 	render(rm: RenderManager, control: Tablar): void {
 		const items = control.getItems();
 		const columns = control.getColumns();
@@ -151,16 +159,39 @@ const TablarRenderer = {
 			rm.close("div");
 		});
 
-		// Indicator-grid overlay: an empty div pinned over the grid. Drop
-		// indicator children are injected at drag time, not by the renderer.
+		this.renderIndicatorOverlay(rm, control);
+
+		rm.close("div");
+	},
+
+	/**
+	 * Renders the drop-indicator overlay as the grid's last child. The element
+	 * is described empty; `Tablar` injects the active drop-indicator child at
+	 * drag time and removes it on drag end. Inline `grid-template-columns`,
+	 * `grid-template-rows`, and `gap` styles mirror the root grid so the
+	 * overlay's cells line up with the real cells before the first drag, at
+	 * which point `_updateDropIndicator` re-syncs them from the root's
+	 * computed values (resolving `fr` / `%` tracks to pixel widths).
+	 *
+	 * Exposed as a separate renderer method so subclasses can extend the
+	 * overlay (e.g. add screen-reader affordances, structural wrappers) by
+	 * overriding only this piece rather than the full `render` method.
+	 *
+	 * @param rm - the active render manager
+	 * @param control - the `Tablar` instance being rendered
+	 */
+	renderIndicatorOverlay(rm: RenderManager, control: Tablar): void {
+		const columns = control.getColumns();
+		const rows = control.getRows();
+		const cellWidth = control.getCellWidth();
+		const cellHeight = control.getCellHeight();
+		const gap = control.getGap();
 		rm.openStart("div");
 		rm.class("ui5MiscUtilTablarIndicatorGrid");
 		rm.style("grid-template-columns", `repeat(${columns}, ${safeTrack(cellWidth)})`);
 		rm.style("grid-template-rows", `repeat(${rows}, ${safeTrack(cellHeight)})`);
 		rm.style("gap", gap);
 		rm.openEnd();
-		rm.close("div");
-
 		rm.close("div");
 	},
 };
