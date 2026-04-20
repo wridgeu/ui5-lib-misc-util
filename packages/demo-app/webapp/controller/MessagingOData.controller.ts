@@ -5,6 +5,8 @@ import type Event from "sap/ui/base/Event";
 import Messaging from "sap/ui/core/Messaging";
 import Message from "sap/ui/core/message/Message";
 import MessageType from "sap/ui/core/message/MessageType";
+import type View from "sap/ui/core/mvc/View";
+import JSONModel from "sap/ui/model/json/JSONModel";
 import ODataMessageParser from "sap/ui/model/odata/ODataMessageParser";
 import V2ODataModel from "sap/ui/model/odata/v2/ODataModel";
 import V4ODataModel from "sap/ui/model/odata/v4/ODataModel";
@@ -47,6 +49,17 @@ interface IDemoHeaderMessage {
 	severity: string;
 	code: string;
 	text: string;
+}
+
+/**
+ * Row shape the DispatchedMessagesDialog list binding expects. Dispatched
+ * messages are flattened to plain JSON rather than exposed as `Message`
+ * instances so the fragment can data-bind against JSON paths.
+ */
+interface IDispatchedEntry {
+	message: string;
+	code: string;
+	severity: string;
 }
 
 /**
@@ -119,6 +132,8 @@ function buildMessagePopover(): MessagePopover {
 export default class MessagingOData extends BaseController {
 	private _v2Popover?: MessagePopover;
 	private _v4Popover?: MessagePopover;
+	private _dispatchedModel = new JSONModel({ messages: [] as IDispatchedEntry[] });
+	private _dispatchedDialogOpen = false;
 
 	public onInit(): void {
 		const view = this.getView()!;
@@ -127,12 +142,17 @@ export default class MessagingOData extends BaseController {
 			serviceUrl: V4_SERVICE_URL,
 			operationMode: "Server",
 		});
+		const v2Dispatch = new V2ODataModel({ serviceUrl: V2_SERVICE_URL, useBatch: true });
 		view.setModel(v2, "v2");
 		view.setModel(v4, "v4");
+		view.setModel(v2Dispatch, "v2dispatch");
 
 		const handler = this.getOwnerComponent().getMessageHandler();
 		handler.attachToModel(v2);
 		handler.attachToModel(v4);
+		handler.attachToModel(v2Dispatch, {
+			dispatcher: (messages: Message[]) => this._dispatchToDialog(messages),
+		});
 
 		// Install the custom parser AFTER attachToModel so the parser's
 		// Messaging.addMessages push reaches the already-subscribed
@@ -293,6 +313,56 @@ export default class MessagingOData extends BaseController {
 		} catch (err) {
 			handler.showError("Layer C read failed", { error: err });
 		}
+	}
+
+	// ---------------------------------------------------------------------------
+	// Dispatcher → DialogManager
+	// ---------------------------------------------------------------------------
+
+	/**
+	 * Triggers a PATCH on a task of LOCK'ed order 1000091 via the
+	 * `v2dispatch` model. The mock handler rejects with a multi-item
+	 * errordetails envelope; the dispatcher option on `attachToModel`
+	 * routes the messages into the DialogManager-owned fragment instead of
+	 * the default MessageHandler display.
+	 */
+	public onV2Dispatcher(): void {
+		const v2d = this.getView()!.getModel("v2dispatch") as V2ODataModel;
+		v2d.update(
+			BATCH_TASK_KEY_V2,
+			{ WarehouseOrder: "1000091", WarehouseTaskStatus: "CONF" },
+			// Silence the default error callback; attachToModel's dispatcher
+			// handles display.
+			{ error: () => undefined },
+		);
+	}
+
+	private _dispatchToDialog(messages: Message[]): void {
+		const current = this._dispatchedModel.getProperty("/messages") as IDispatchedEntry[];
+		const entries = messages.map((m) => ({
+			message: m.getMessage(),
+			code: m.getCode(),
+			severity: m.getType(),
+		}));
+		this._dispatchedModel.setProperty("/messages", [...current, ...entries]);
+		if (this._dispatchedDialogOpen) return;
+		this._dispatchedDialogOpen = true;
+		this.getOwnerComponent()
+			.getDialogManager()
+			.open({
+				id: "dispatchedMessages",
+				rootView: this.getView() as View,
+				data: this._dispatchedModel,
+				configuration: {
+					fragmentName: "DispatchedMessagesDialog",
+					controllerName: "DispatchedMessagesDialogController",
+					cacheMode: "destroy",
+				},
+			})
+			.on("CLOSE", () => {
+				this._dispatchedDialogOpen = false;
+				this._dispatchedModel.setProperty("/messages", []);
+			});
 	}
 
 	// ---------------------------------------------------------------------------

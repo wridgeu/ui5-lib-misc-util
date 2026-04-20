@@ -1,0 +1,16 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<Dialog id="dispatchedMessagesDialog" title="{i18n>messagingOData.dispatchedDialogTitle}" contentWidth="480px" contentHeight="320px">
+		<content>
+			<List items="{dispatched>/messages}" noDataText="{i18n>messagingOData.dispatchedDialogEmpty}">
+				<StandardListItem
+					title="{dispatched>message}"
+					description="{dispatched>code}"
+					info="{dispatched>severity}"
+					infoState="{= ${dispatched>severity} === 'Error' ? 'Error' : 'Warning' }"/>
+			</List>
+		</content>
+		<beginButton>
+			<Button text="{i18n>messagingOData.dispatchedDialogClose}" press=".onClose"/>
+		</beginButton>
+	</Dialog>
+</core:FragmentDefinition>
