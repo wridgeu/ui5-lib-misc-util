@@ -18,7 +18,7 @@ This guide covers how to lift one or more modules out of `ui5-lib-misc-util` for
 
 Each non-`gridvis` module (`dialog`, `messaging`, `messageBoxSequencer`, `websocket`, `odata`, `focus`) is fully self-contained. Its source tree has zero imports of other modules in this library, so extracting it means copying one directory.
 
-The `gridvis/*` sub-modules are a **family**, not independent units. They share a common design language (`gridvis/Design.ts` is imported by both `tablar` and `basictablar`), and every gridvis control registers its enum types through the shared `src/library.ts` via `DataType.registerEnum` (`StartCorner`, `FillOrder`, `Rotation`, `PlacementMode`, `SwapMode`, `FillDirection`, `FillScope`, `Design`). Extracting a single gridvis control therefore requires copying `Design.ts` alongside it and re-registering the enums it uses in the new target. The work is mechanical; the exact steps are listed below.
+The `gridvis/*` sub-modules are a **family**, not independent units. They share a common design language (`gridvis/Design.ts` is imported by both `advancedtablar` and `tablar`), and every gridvis control registers its enum types through the shared `src/library.ts` via `DataType.registerEnum` (`StartCorner`, `FillOrder`, `Rotation`, `PlacementMode`, `SwapMode`, `FillDirection`, `FillScope`, `Design`). Extracting a single gridvis control therefore requires copying `Design.ts` alongside it and re-registering the enums it uses in the new target. The work is mechanical; the exact steps are listed below.
 
 Four extraction paths are available.
 
@@ -35,7 +35,7 @@ type: module
 
 See [UI5 Tooling Configuration](https://sap.github.io/ui5-tooling/v4/pages/Configuration/) for the full set of project types (`application`, `library`, `theme-library`, `module`).
 
-> **Scope limit.** `type: module` projects have no `library-preload`, no `library.ts` entry point, and therefore no opportunity to call `Lib.init()` or `DataType.registerEnum()` at framework startup. This path fits the **non-UI5 utilities**: `odata`, `focus`, `messageBoxSequencer`, `websocket`, `messaging`. It does **not** fit any `gridvis/*` control: extracted `Tablar`, `BasicTablar`, `Tote`, or `DynamicGrid` must go through path 3 (UI5 library) so their enum types can be registered.
+> **Scope limit.** `type: module` projects have no `library-preload`, no `library.ts` entry point, and therefore no opportunity to call `Lib.init()` or `DataType.registerEnum()` at framework startup. This path fits the **non-UI5 utilities**: `odata`, `focus`, `messageBoxSequencer`, `websocket`, `messaging`. It does **not** fit any `gridvis/*` control: extracted `AdvancedTablar`, `Tablar`, `Tote`, or `DynamicGrid` must go through path 3 (UI5 library) so their enum types can be registered.
 
 ### 2. TypeScript consumption
 
@@ -76,12 +76,12 @@ Import the module's TypeScript source files directly into a consumer project. Tw
 Create a new UI5 library with its own namespace, `library.ts`, `ui5.yaml`, and `manifest.json`. This is the recommended path for `gridvis/*` controls. Checklist:
 
 1. **Set the new namespace consistently.** `metadata.name` in `ui5.yaml` and `sap.app.id` in `manifest.json` must match, and both must reflect the runtime namespace that `data-sap-ui-resource-roots` will map to (e.g. `my.gridvis`).
-2. **Copy the module's `src/` subtree**, including its `themes/base/` and `themes/sap_horizon/` LESS sources. For `gridvis/tablar` or `gridvis/basictablar`, also copy `gridvis/Design.ts` and its enum registration.
+2. **Copy the module's `src/` subtree**, including its `themes/base/` and `themes/sap_horizon/` LESS sources. For `gridvis/advancedtablar` or `gridvis/tablar`, also copy `gridvis/Design.ts` and its enum registration.
 3. **Author a slimmed `library.ts`** that calls `Lib.init({ apiVersion: 2, name: "my.gridvis", dependencies: [...], types: [...], controls: [...], elements: [...] })`, listing only what the new library ships. Copy the matching `DataType.registerEnum` calls and the `thisLib.<Enum> = ...` assignments (required for XML `core:require` access to the enum values). See [`packages/lib/src/library.ts`](../packages/lib/src/library.ts) for the pattern. Note the `apiVersion: 2` floor of OpenUI5 1.120. For older runtimes, omit the field or set `apiVersion: 1`.
 4. **Regenerate the `.gen.d.ts` interface files.** They hardcode `ui5/misc/util/...` imports; hand-editing is wrong. Install `@ui5/ts-interface-generator` in the extracted lib and run the generator from the lib root. Do the same whenever a control's metadata changes.
-5. **Rename the CSS class prefix** in the LESS files (`ui5MiscUtilTablar*` to the consumer-chosen prefix). This is a consumer-facing rename: the `state` styling contract documented in the library README bakes the prefix into downstream app CSS, so pick a prefix the new library intends to keep.
-6. **Rename CSS custom property namespaces** (`--ui5MiscUtilTablar-*`, `--ui5MiscUtilBasicTablar-*`, `--ui5MiscUtilDynamicGrid*`) to the extracted lib's convention. These are public API; downstream overrides target them.
-7. **Update TS import paths** in the copied module from `ui5/misc/util/...` to the new namespace. `TablarRenderer`, `BasicTablarRenderer`, `Tablar.ts` and the corresponding siblings reference each other through the library namespace.
+5. **Rename the CSS class prefix** in the LESS files (`ui5MiscUtilAdvancedTablar*` to the consumer-chosen prefix). This is a consumer-facing rename: the `state` styling contract documented in the library README bakes the prefix into downstream app CSS, so pick a prefix the new library intends to keep.
+6. **Rename CSS custom property namespaces** (`--ui5MiscUtilAdvancedTablar-*`, `--ui5MiscUtilTablar-*`, `--ui5MiscUtilDynamicGrid*`) to the extracted lib's convention. These are public API; downstream overrides target them.
+7. **Update TS import paths** in the copied module from `ui5/misc/util/...` to the new namespace. `AdvancedTablarRenderer`, `TablarRenderer`, `AdvancedTablar.ts` and the corresponding siblings reference each other through the library namespace.
 
 ### 4. Manual integration
 

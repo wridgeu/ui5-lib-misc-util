@@ -13,7 +13,7 @@ Four things change together:
 1. `BinVis` is renamed and redesigned as `Tote` (+ `ToteSegment`). The generic "NxM fill-order grid" framing is dropped.
 2. Sub-HU placement moves from ordered aggregation + `fillOrder` to explicit logical position (`logPos`) plus optional `columnSpan` / `rowSpan`.
 3. The control gains a native outer shell representing the top HU identity (`huident`, `title`, `subtitle`), a single `selectedKey` selection concept driven by clicks and by consumer code, and a clear CSS contract.
-4. The `gridvis` documentation is overhauled: a domain backgrounder explaining handling units, logical positions, and picking / putaway / packing flows; a unified "Choosing a gridvis control" guide covering `Tablar`, `BasicTablar`, `Tote`, and `DynamicGrid`; and a full `Tote` section structured like `DynamicGrid`'s (`When to use it`, `Domain context`, `Data flow`, `Quick-start`, API tables, selection, keyboard / ARIA, state styling).
+4. The `gridvis` documentation is overhauled: a domain backgrounder explaining handling units, logical positions, and picking / putaway / packing flows; a unified "Choosing a gridvis control" guide covering `AdvancedTablar`, `Tablar`, `Tote`, and `DynamicGrid`; and a full `Tote` section structured like `DynamicGrid`'s (`When to use it`, `Domain context`, `Data flow`, `Quick-start`, API tables, selection, keyboard / ARIA, state styling).
 
 There is no deprecation shim. The rename is a hard break because the library has no external consumers.
 
@@ -48,7 +48,7 @@ Settled during brainstorming and frozen here:
 - **Outer shell is native.** Top HU identity properties (`huident`, `title`, `subtitle`) render inside the control. Consumers do not wrap the control in an external header.
 - **No `state` at the Tote level.** State stays a segment concern, matching `BinVisSegment` today.
 - **StartCorner retained with all four values.** Binary RIGHT / LEFT from the reference is a subset of the current enum. The extra corners cost nothing and leave room for display orientations that have not yet been asked for.
-- **No rotation.** `Tablar`-style 0 / 90 / 180 / 270 rotation is not added. Binary left / right display flips are covered by `startCorner`.
+- **No rotation.** `AdvancedTablar`-style 0 / 90 / 180 / 270 rotation is not added. Binary left / right display flips are covered by `startCorner`.
 - **Single-select.** `selectedKey` is a single string. Multi-select is deferred until a real scenario surfaces.
 
 ## Public API
@@ -166,7 +166,7 @@ For each segment in the `segments` aggregation:
 3. Validate:
     - `logPos` out of 11..99 range with row and col each in 1..9: console warning, skip placement.
     - `(col + columnSpan - 1) > columns` or `(row + rowSpan - 1) > rows`: console warning, clamp via `effectiveColumnSpan = Math.min(columnSpan, columns - col + 1)` and `effectiveRowSpan = Math.min(rowSpan, rows - row + 1)`. Render at the clamped size.
-    - Overlap detection uses a `checkCollision` helper in `tote/ToteGridHelper.ts` that mirrors `tablar/TablarGridHelper.ts#checkCollision` (rectangle-vs-rectangle overlap using the `noOverlap = aEnd <= bStart || bEnd <= aStart` short-circuit). When overlap is detected, console warning, later segment wins (renders on top per DOM order). Helper is duplicated rather than imported across modules to preserve each `gridvis/*` submodule's independent extractability per `CLAUDE.md`.
+    - Overlap detection uses a `checkCollision` helper in `tote/ToteGridHelper.ts` that mirrors `advancedtablar/AdvancedTablarGridHelper.ts#checkCollision` (rectangle-vs-rectangle overlap using the `noOverlap = aEnd <= bStart || bEnd <= aStart` short-circuit). When overlap is detected, console warning, later segment wins (renders on top per DOM order). Helper is duplicated rather than imported across modules to preserve each `gridvis/*` submodule's independent extractability per `CLAUDE.md`.
 4. Emit `<div class="ui5MiscUtilToteSegment ...">` with `grid-column: {visualCol} / span {columnSpan}` and `grid-row: {visualRow} / span {rowSpan}`.
 
 After placing all segments, any grid cell not covered by a segment renders an empty placeholder:
@@ -224,19 +224,19 @@ Single-selection model driven by `selectedKey`.
 
 ## Keyboard and ARIA
 
-Keyboard handling mirrors the pattern `Tablar` uses today:
+Keyboard handling mirrors the pattern `AdvancedTablar` uses today:
 
 - A `ToteFocusDelegate` class (top-level in `Tote.ts`, not exported) extends `sap/ui/core/delegate/ItemNavigation` and no-ops the `onsap*` handlers (`onsapnext`, `onsapprevious`, `onsapnextmodifiers`, `onsappreviousmodifiers`, `onsaphome`, `onsapend`, `onsaphomemodifiers`, `onsapendmodifiers`, `onsappageup`, `onsappagedown`). Inheriting `ItemNavigation` is worth the no-ops because its `onfocusin` logic handles the roving-tabindex mechanics correctly.
-- `Tote` owns the spatial navigation handlers directly (`onsapnext`, `onsapprevious`, `onsapup`, `onsapdown`, `onsaphome`, `onsapend`, `onsapenter`, `onsapspace`), consistent with `TablarFocusDelegate` + `Tablar`.
+- `Tote` owns the spatial navigation handlers directly (`onsapnext`, `onsapprevious`, `onsapup`, `onsapdown`, `onsaphome`, `onsapend`, `onsapenter`, `onsapspace`), consistent with `AdvancedTablarFocusDelegate` + `AdvancedTablar`.
 
 Behaviour:
 
 - **Tab in** focuses the first segment in **visual reading order**: left-to-right, top-to-bottom in the rendered grid after `startCorner` has been applied. For `startCorner="TopRight"` this is the segment with the visually-leftmost, top-most placement, which corresponds to LogPos 1,2 in logical coordinates.
-- **Arrow keys** perform spatial navigation across spans, using the same algorithmic shape as `Tablar`'s arrow handlers. From a segment, ArrowRight selects the segment whose leftmost visual column is greater than the current segment's rightmost visual column and whose visual row range overlaps the current segment's. Ties are broken by smaller top-row-index first, then by smaller logPos. ArrowLeft, ArrowUp, and ArrowDown are defined analogously. When no spatial neighbour exists, focus does not move. Exact algorithm reuses or mirrors `tablar/Tablar.ts`'s arrow-key routine, adapted for logPos-anchored placement.
+- **Arrow keys** perform spatial navigation across spans, using the same algorithmic shape as `AdvancedTablar`'s arrow handlers. From a segment, ArrowRight selects the segment whose leftmost visual column is greater than the current segment's rightmost visual column and whose visual row range overlaps the current segment's. Ties are broken by smaller top-row-index first, then by smaller logPos. ArrowLeft, ArrowUp, and ArrowDown are defined analogously. When no spatial neighbour exists, focus does not move. Exact algorithm reuses or mirrors `advancedtablar/AdvancedTablar.ts`'s arrow-key routine, adapted for logPos-anchored placement.
 - **Home** focuses the first segment in visual reading order.
 - **End** focuses the last segment in visual reading order.
 - **Enter / Space** activates the focused segment: fires `segmentPress` and, if not default-prevented, updates `selectedKey`.
-- **Programmatic focus** via an internal `_focusItem(index)` method on `Tote`, paralleling `Tablar._focusItem`.
+- **Programmatic focus** via an internal `_focusItem(index)` method on `Tote`, paralleling `AdvancedTablar._focusItem`.
 
 ARIA summary:
 
@@ -259,7 +259,7 @@ Class structure:
 - `.ui5MiscUtilToteSegment--selected` for the currently selected segment.
 - `.ui5MiscUtilToteSegment--empty` for uncovered placeholder cells.
 
-Built-in theme defaults are shipped only for the four `sap.ui.core.ValueState` values (`Error`, `Warning`, `Success`, `Information`), using `var(--sapError*)` tokens. Any other state string is a consumer-defined state with no library CSS and expects consumer-authored styling. This matches the contract already established by `BinVisSegment.state` and `TablarItem.state` (rendered as `.ui5MiscUtilBinVisSegment--{state}` and `.ui5MiscUtilTablarCell--{state}` respectively).
+Built-in theme defaults are shipped only for the four `sap.ui.core.ValueState` values (`Error`, `Warning`, `Success`, `Information`), using `var(--sapError*)` tokens. Any other state string is a consumer-defined state with no library CSS and expects consumer-authored styling. This matches the contract already established by `BinVisSegment.state` and `AdvancedTablarItem.state` (rendered as `.ui5MiscUtilBinVisSegment--{state}` and `.ui5MiscUtilAdvancedTablarCell--{state}` respectively).
 
 CSS custom properties exposed for theme overrides:
 
@@ -337,7 +337,7 @@ The keyboard-shortcuts fragment and event-log fragment at the bottom of the view
 
 ## Documentation
 
-The README change is substantial and matters for consumer adoption. `gridvis` now ships four sibling controls (`Tablar`, `BasicTablar`, `Tote`, `DynamicGrid`) that answer related-but-distinct questions, and the documentation must make the picking-order obvious to a first-time reader. The rename is not a search-and-replace.
+The README change is substantial and matters for consumer adoption. `gridvis` now ships four sibling controls (`AdvancedTablar`, `Tablar`, `Tote`, `DynamicGrid`) that answer related-but-distinct questions, and the documentation must make the picking-order obvious to a first-time reader. The rename is not a search-and-replace.
 
 ### `### gridvis/tote` section (rewrite)
 
@@ -358,23 +358,23 @@ Replaces the current `### gridvis/binvis` section in `packages/lib/README.md`. S
 - **Enum: `StartCorner`.** Values and semantics.
 - **Selection and events.** `selectedKey` two-way contract, press event payload, preventDefault behaviour, late-binding silence rule.
 - **Keyboard and ARIA.** Key list, ARIA roles, note on the `ItemNavigation` subclass pattern for future readers who look at the implementation.
-- **State styling.** Four `ValueState` defaults plus consumer-defined states, same contract as Tablar and BasicTablar. Cross-link to Tablar state-styling section for pre-1.127 override patterns.
+- **State styling.** Four `ValueState` defaults plus consumer-defined states, same contract as AdvancedTablar and Tablar. Cross-link to AdvancedTablar state-styling section for pre-1.127 override patterns.
 
 ### `## Choosing a gridvis control` section (rewrite)
 
-Replaces the existing `## Choosing between Tablar and BasicTablar` section. Broader scope covering all four gridvis controls. Contents:
+Replaces the existing `## Choosing between AdvancedTablar and Tablar` section. Broader scope covering all four gridvis controls. Contents:
 
 - **Conceptual orientation.** Each control answers a different question.
-    - `Tablar` / `BasicTablar` answer "what is arranged inside this container?" at the item level. Items are individually addressable and (in `Tablar`) draggable. Items can be materials, sub-HUs, or any consumer-modelled entity. Item spans and positions are set by the consumer; the user can rearrange via drag-and-drop.
+    - `AdvancedTablar` / `Tablar` answer "what is arranged inside this container?" at the item level. Items are individually addressable and (in `AdvancedTablar`) draggable. Items can be materials, sub-HUs, or any consumer-modelled entity. Item spans and positions are set by the consumer; the user can rearrange via drag-and-drop.
     - `Tote` answers "how is this container segmented and what occupies each compartment?" The compartment structure is inherent to the physical HU and is not rearranged by the user. Segments are addressed by logical position. Interaction is click-to-highlight and programmatic highlight, not drag.
-    - `DynamicGrid` answers "the backend emits the grid shape, render it with gap redistribution." Spatially equivalent to a Tablar at render time, but the interaction model is presence flags plus per-row / per-column redistribution, not item placement plus drag.
+    - `DynamicGrid` answers "the backend emits the grid shape, render it with gap redistribution." Spatially equivalent to an AdvancedTablar at render time, but the interaction model is presence flags plus per-row / per-column redistribution, not item placement plus drag.
 - **Decision table.** Columns for each control; rows for purpose, primary interaction, data-model anchor, typical use case, drag-and-drop, rotation, spans, identity at the container level.
 - **Cross-links.** Each section's opening paragraph points back to this chooser and sideways to its siblings ("if your scenario is A, see X; if it is B, see Y").
 
 ### Cross-references between control sections
 
-- `gridvis/tablar` and `gridvis/basictablar` both gain a one-line pointer at the top: "For compartmentalized-container visualization with no item rearrangement, see `gridvis/tote`."
-- `gridvis/tote` gains two one-line pointers: one to `gridvis/tablar` / `gridvis/basictablar` for item-level arrangement scenarios, one to `gridvis/dynamicgrid` for backend-emitted grid shapes.
+- `gridvis/advancedtablar` and `gridvis/tablar` both gain a one-line pointer at the top: "For compartmentalized-container visualization with no item rearrangement, see `gridvis/tote`."
+- `gridvis/tote` gains two one-line pointers: one to `gridvis/advancedtablar` / `gridvis/tablar` for item-level arrangement scenarios, one to `gridvis/dynamicgrid` for backend-emitted grid shapes.
 - `gridvis/dynamicgrid` gains a one-line pointer: "For containers with inherent segmentation (totes, dividers), see `gridvis/tote`."
 
 ### Tone
@@ -385,7 +385,7 @@ Plain technical prose. No em-dashes (project convention). No "In this document w
 
 Source tree:
 
-- Create `packages/lib/src/gridvis/tote/Tote.ts`, `ToteSegment.ts`, `ToteRenderer.ts`, `ToteGridHelper.ts`, `StartCorner.ts`, `types.ts`. `Tote.ts` also declares the internal `ToteFocusDelegate` class (subclass of `ItemNavigation` with no-op `onsap*` methods). `ToteGridHelper.ts` exports a local `checkCollision` mirroring `tablar/TablarGridHelper.ts#checkCollision` so each `gridvis/*` submodule stays independently extractable.
+- Create `packages/lib/src/gridvis/tote/Tote.ts`, `ToteSegment.ts`, `ToteRenderer.ts`, `ToteGridHelper.ts`, `StartCorner.ts`, `types.ts`. `Tote.ts` also declares the internal `ToteFocusDelegate` class (subclass of `ItemNavigation` with no-op `onsap*` methods). `ToteGridHelper.ts` exports a local `checkCollision` mirroring `advancedtablar/AdvancedTablarGridHelper.ts#checkCollision` so each `gridvis/*` submodule stays independently extractable.
 - Create `packages/lib/src/gridvis/tote/themes/base/Tote.less` and the theme-variant files mirroring today's `binvis/themes/` layout.
 - Create `packages/lib/src/gridvis/tote/Tote.gen.d.ts` and `ToteSegment.gen.d.ts` via `npm run generate-interfaces`.
 - Delete `packages/lib/src/gridvis/binvis/` entirely.
@@ -412,7 +412,7 @@ Demo app:
 
 Docs:
 
-- Apply the full README overhaul described in the `Documentation` section above: rewrite the `gridvis/binvis` section as the new `gridvis/tote` section, replace `Choosing between Tablar and BasicTablar` with `Choosing a gridvis control`, add the cross-links between control sections.
+- Apply the full README overhaul described in the `Documentation` section above: rewrite the `gridvis/binvis` section as the new `gridvis/tote` section, replace `Choosing between AdvancedTablar and Tablar` with `Choosing a gridvis control`, add the cross-links between control sections.
 - Update the Table of Contents in `packages/lib/README.md` to reflect the renamed and new subsections.
 - Update the API compatibility table if any newly-used UI5 API surfaces a post-1.120 dependency (no change is expected since the same APIs are used).
 
@@ -430,8 +430,8 @@ No alias re-exports, no deprecation wrappers. A single commit scope lands the re
 - **Multi-select** for `selectedKey`. Not supported in this iteration.
 - **Library-shipped HU-type presets** (BIN1 / BIN2 / BIN3 / BIN4 layout helpers). Kept in the demo app. The library stays domain-neutral.
 - **Material-data properties on `ToteSegment`** (`matnr`, `batch`, `sled`, ...). Intentionally not added. The generic `content` aggregation plus the demo-app fragment is the supported pattern.
-- **Tablar parent-identity (#48)**. Independent track. The CSS class structure here (`ui5MiscUtilTote`, `ui5MiscUtilTote__header`, `ui5MiscUtilTote__title`) is designed so a future Tablar parent-identity implementation can mirror it with `ui5MiscUtilTablar__header` etc., giving the library a consistent outer-HU framing pattern across controls.
-- **`ItemNavigation` table mode.** Not used. Spanned segments do not fit its per-cell DOM-ref model. `Tote` instead uses the `Tablar` pattern: subclass `ItemNavigation` as `ToteFocusDelegate`, no-op its `onsap*` handlers, keep the inherited `onfocusin` roving-tabindex behaviour, and implement arrow / Home / End / Enter / Space on the control itself.
+- **AdvancedTablar parent-identity (#48)**. Independent track. The CSS class structure here (`ui5MiscUtilTote`, `ui5MiscUtilTote__header`, `ui5MiscUtilTote__title`) is designed so a future AdvancedTablar parent-identity implementation can mirror it with `ui5MiscUtilAdvancedTablar__header` etc., giving the library a consistent outer-HU framing pattern across controls.
+- **`ItemNavigation` table mode.** Not used. Spanned segments do not fit its per-cell DOM-ref model. `Tote` instead uses the `AdvancedTablar` pattern: subclass `ItemNavigation` as `ToteFocusDelegate`, no-op its `onsap*` handlers, keep the inherited `onfocusin` roving-tabindex behaviour, and implement arrow / Home / End / Enter / Space on the control itself.
 
 ## Acceptance
 

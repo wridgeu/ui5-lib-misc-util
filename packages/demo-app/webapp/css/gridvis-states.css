@@ -1,5 +1,5 @@
 /*
- * Consumer-defined Tablar state styles.
+ * Consumer-defined AdvancedTablar state styles.
  *
  * The library ships defaults for the four standard sap.ui.core.ValueState
  * values (success/error/warning/information). Everything below is a
@@ -8,36 +8,28 @@
  * the rule. This file shows that pattern.
  */
 
-.ui5MiscUtilTablarCell--occupied {
+.ui5MiscUtilAdvancedTablarCell--occupied {
 	border-color: var(--sapInformationBorderColor);
 	background: var(--sapInformationBackground);
 }
-.ui5MiscUtilTablarCell--active {
+.ui5MiscUtilAdvancedTablarCell--active {
 	border-color: var(--sapSuccessBorderColor);
 	background: var(--sapSuccessBackground);
 }
-.ui5MiscUtilTablarCell--blocked {
+.ui5MiscUtilAdvancedTablarCell--blocked {
 	border-color: var(--sapErrorBorderColor);
 	background: var(--sapErrorBackground);
-}
-
-/* Tablar/BasicTablar sharp-corners override used by the "Corners" demo dropdown. */
-.demoTablarSharpCorners {
-	--ui5MiscUtilTablar-borderRadius: 0;
-	--ui5MiscUtilTablarCell-borderRadius: 0;
-	--ui5MiscUtilBasicTablar-borderRadius: 0;
-	--ui5MiscUtilBasicTablarCell-borderRadius: 0;
 }
 
 /*
  * No-drop zone styling -consumer-side visual marker for restricted cells.
  * Used by the "Locked placeholder (visual)" no-drop scenario in both demos:
- * a TablarItem / BasicTablarItem with locked=true and state="noDropZone" is
+ * an AdvancedTablarItem / TablarItem with locked=true and state="noDropZone" is
  * placed at the restricted cell. The hatched background and red border
  * communicate the restriction; the locked flag prevents drag/swap/displace.
  */
-.ui5MiscUtilTablarCell--noDropZone,
-.ui5MiscUtilBasicTablarCell--noDropZone {
+.ui5MiscUtilAdvancedTablarCell--noDropZone,
+.ui5MiscUtilTablarCell--noDropZone {
 	background: repeating-linear-gradient(
 		45deg,
 		transparent,
@@ -50,15 +42,15 @@
 
 /* When a cell is both locked AND noDropZone (the placeholder pattern), swap
  * the lock icon for a no-drop icon so the visual signal matches the intent. */
-.ui5MiscUtilTablarCell--locked.ui5MiscUtilTablarCell--noDropZone::after,
-.ui5MiscUtilBasicTablarCell--locked.ui5MiscUtilBasicTablarCell--noDropZone::after {
+.ui5MiscUtilAdvancedTablarCell--locked.ui5MiscUtilAdvancedTablarCell--noDropZone::after,
+.ui5MiscUtilTablarCell--locked.ui5MiscUtilTablarCell--noDropZone::after {
 	content: "🚫";
 }
 
 /*
  * Rotation-aware content -consumer-side CSS transform driven by
  * core:CustomData writeToDom. The data-rotation-aware attribute is set
- * via expression binding on VBox wrappers inside TablarItem content.
+ * via expression binding on VBox wrappers inside AdvancedTablarItem content.
  */
 /*
  * Keyboard shortcut panel styling.
@@ -86,12 +78,12 @@
  * Demo-only styling for the locked item class. The library itself ships
  * no default styles for --locked; consumers are free to theme it.
  */
-.ui5MiscUtilTablarCell--locked {
+.ui5MiscUtilAdvancedTablarCell--locked {
 	cursor: not-allowed;
 	opacity: 0.6;
 	position: relative;
 }
-.ui5MiscUtilTablarCell--locked::after {
+.ui5MiscUtilAdvancedTablarCell--locked::after {
 	content: "🔒";
 	position: absolute;
 	top: 0.25rem;
@@ -101,15 +93,15 @@
 }
 
 /*
- * Demo-only styling for the locked BasicTablarItem class. The library itself
+ * Demo-only styling for the locked TablarItem class. The library itself
  * ships no default styles for --locked.
  */
-.ui5MiscUtilBasicTablarCell--locked {
+.ui5MiscUtilTablarCell--locked {
 	cursor: not-allowed;
 	opacity: 0.6;
 	position: relative;
 }
-.ui5MiscUtilBasicTablarCell--locked::after {
+.ui5MiscUtilTablarCell--locked::after {
 	content: "🔒";
 	position: absolute;
 	top: 0.25rem;

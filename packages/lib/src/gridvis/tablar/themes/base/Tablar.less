@@ -5,33 +5,29 @@
  * Example: .ui5MiscUtilTablar { --ui5MiscUtilTablar-background: #c4b18a; }
  *
  *   --ui5MiscUtilTablar-background       Container background. Defaults depend
- *                                        on the `design` property (see
- *                                        Customization paths below). This
- *                                        custom property always wins over the
- *                                        variant default regardless of which
- *                                        enum value is active.
+ *                                             on the `design` property (see
+ *                                             Customization paths below). This
+ *                                             custom property always wins over the
+ *                                             variant default regardless of which
+ *                                             enum value is active.
  *   --ui5MiscUtilTablar-borderColor      Container border color. Same override
- *                                        semantics as background.
+ *                                             semantics as background.
  *   --ui5MiscUtilTablar-borderWidth      Container border width (default: 2px)
  *   --ui5MiscUtilTablar-borderRadius     Container border radius (default: var(--sapElement_BorderCornerRadius))
  *   --ui5MiscUtilTablar-padding          Container inner padding (default: 0.25rem)
  *   --ui5MiscUtilTablar-width            Container width. Unset by default so the
- *                                        Tablar inherits block-level sizing from
- *                                        its parent. For a container-hugs-grid
- *                                        look (only sensible when `cellWidth` is
- *                                        a fixed unit like `8rem` — `1fr` and
- *                                        `%` track sizes require a known parent
- *                                        width to distribute into), set this to
- *                                        `fit-content`.
+ *                                             Tablar inherits block-level sizing
+ *                                             from its parent.
  *   --ui5MiscUtilTablar-height           Container height. Same semantics as
- *                                        width; unset by default.
+ *                                             width; unset by default.
  *   --ui5MiscUtilTablarCell-borderRadius Item border radius. Defaults to the
- *                                        concentric-inner value derived from the
- *                                        container radius minus the container
- *                                        padding (`max(0, containerRadius - containerPadding)`),
- *                                        so corner cells curve in harmony with the
- *                                        container's outer radius. Override with any
- *                                        CSS length to force a fixed radius.
+ *                                             concentric-inner value derived from the
+ *                                             container radius minus the container
+ *                                             padding (`max(0, containerRadius - containerPadding)`),
+ *                                             so corner cells curve in harmony with
+ *                                             the container's outer radius. Override
+ *                                             with any CSS length to force a fixed
+ *                                             radius.
  *   --ui5MiscUtilTablarCell-padding      Item inner padding (default: 0.5rem)
  *
  * Typography inside cells uses UI5 theme font-size tokens
@@ -50,18 +46,6 @@
  *     custom properties — these always win over any built-in variant.
  *  3. For full control, set `design="None"` and write any CSS you want
  *     targeting `.ui5MiscUtilTablar`.
- *
- * For a flat/industrial look with sharp edges:
- *   .ui5MiscUtilTablar {
- *     --ui5MiscUtilTablar-borderRadius: 0;
- *     --ui5MiscUtilTablarCell-borderRadius: 0;
- *   }
- *
- * For a container that hugs the grid (fixed cellWidth only):
- *   .ui5MiscUtilTablar {
- *     --ui5MiscUtilTablar-width: fit-content;
- *     --ui5MiscUtilTablar-height: fit-content;
- *   }
  */
 
 // Consumers override these defaults by declaring their own CSS via
@@ -78,7 +62,7 @@
 
 // Smart sizing default: when the renderer detects fixed-unit cellWidth /
 // cellHeight it marks the container with `--fitWidth` / `--fitHeight`, and
-// `fit-content` is applied so the pegboard hugs the grid. With flexible
+// `fit-content` is applied so the container hugs the grid. With flexible
 // (`1fr`, `%`) tracks those classes are omitted and the container keeps
 // `auto` (block-level stretch) so tracks have a parent width to flex into.
 // Consumer overrides via `--ui5MiscUtilTablar-width` / `-height` always win.
@@ -104,9 +88,9 @@
 }
 
 // Design variant classes — each sets the background and border-color.
-// The --ui5MiscUtilTablar-background and --ui5MiscUtilTablar-borderColor custom
-// properties always win over the variant defaults, giving consumers a one-line
-// override escape hatch regardless of which enum value is active.
+// The --ui5MiscUtilTablar-background and --ui5MiscUtilTablar-borderColor
+// custom properties always win over the variant defaults, giving consumers a
+// one-line override escape hatch regardless of which enum value is active.
 
 // A shared subtle diagonal-weave overlay that sits on top of the coloured
 // design variants' base gradient. It reads as an industrial panel without
@@ -301,9 +285,9 @@
 	text-transform: uppercase;
 	letter-spacing: 0.05em;
 	opacity: 0.85;
-	// Keep indicator text on a single line with ellipsis; multi-line wrapping
-	// in a small cell produced hyphenated breaks (e.g. "STATE-/INFORMATION")
-	// that read as visual noise on top of the drag ghost.
+	// Keep indicator text single-line with ellipsis; wrapping in a small cell
+	// produced hyphenated breaks (e.g. "STATE-/INFORMATION") that read as
+	// visual noise layered on top of the drag ghost.
 	min-width: 0;
 	min-height: 0;
 	overflow: hidden;
@@ -338,36 +322,4 @@
 
 .ui5MiscUtilTablarCell--sharp {
 	border-radius: 0;
-}
-
-// Swap destination: where the displaced item will land
-.ui5MiscUtilTablarSwapDestination {
-	border: 2px dashed transparent;
-	border-radius: var(
-		--ui5MiscUtilTablarCell-borderRadius,
-		var(--ui5MiscUtilTablar-cellRadiusDefault)
-	);
-	pointer-events: none;
-	box-sizing: border-box;
-	z-index: 1;
-	transition:
-		border-color 0.15s ease,
-		background 0.15s ease;
-	display: none;
-	align-items: center;
-	justify-content: center;
-	padding: 0 0.25rem;
-	font-size: var(--sapFontSmallSize);
-	font-weight: bold;
-	text-transform: uppercase;
-	letter-spacing: 0.05em;
-	opacity: 0.85;
-	min-width: 0;
-	min-height: 0;
-	overflow: hidden;
-	white-space: nowrap;
-	text-overflow: ellipsis;
-	border-color: var(--sapInformationBorderColor);
-	background: color-mix(in srgb, var(--sapInformationColor) 10%, transparent);
-	color: var(--sapInformationColor);
 }

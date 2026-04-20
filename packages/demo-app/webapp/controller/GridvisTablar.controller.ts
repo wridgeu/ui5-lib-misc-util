@@ -1,4 +1,3 @@
-import MessageToast from "sap/m/MessageToast";
 import type { Select$ChangeEvent } from "sap/m/Select";
 import type Popover from "sap/m/Popover";
 import type Control from "sap/ui/core/Control";
@@ -8,7 +7,6 @@ import type {
 	Tablar$PressEvent,
 	Tablar$DropRequestedEvent,
 	Tablar$DropEvent,
-	Tablar$RotateRequestedEvent,
 } from "ui5/misc/util/gridvis/tablar/Tablar";
 import type TablarItem from "ui5/misc/util/gridvis/tablar/TablarItem";
 import type { TablarDragResult } from "ui5/misc/util/gridvis/tablar/types";
@@ -49,19 +47,13 @@ export default class GridvisTablar extends BaseController {
 			width: "",
 			height: "",
 			gap: "0.25rem",
-			rotation: 0,
 			dragDropEnabled: true,
 			dropSwapEnabled: true,
-			swapMode: "Single",
-			dragDropAutoUpdate: true,
 			showGrid: false,
-			showSwapDestination: true,
-			placementMode: "NearestFit",
 			noDropZoneMode: "",
-			cornerStyle: "rounded",
+			cornerShape: "Rounded",
 			design: "Grey",
 			activePreset: "default",
-			rotationAwareContent: false,
 			selectedItemKey: "",
 			selectedItemColumn: 0,
 			selectedItemRow: 0,
@@ -75,7 +67,6 @@ export default class GridvisTablar extends BaseController {
 		const shortcutsModel = new JSONModel([
 			{ keys: "<span><kbd>Arrow</kbd> keys</span>", description: "Navigate between cells" },
 			{ keys: "<span><kbd>Space</kbd></span>", description: "Pick up / drop focused item" },
-			{ keys: "<span><kbd>R</kbd></span>", description: "Rotate item while dragging" },
 			{ keys: "<span><kbd>Enter</kbd></span>", description: "Activate focused item (press)" },
 			{ keys: "<span><kbd>Escape</kbd></span>", description: "Cancel drag" },
 			{
@@ -112,9 +103,7 @@ export default class GridvisTablar extends BaseController {
 		if (!key) return;
 		const newColSpan = playgroundModel.getProperty("/selectedItemColumnSpan") as number;
 		const newRowSpan = playgroundModel.getProperty("/selectedItemRowSpan") as number;
-		const tablar =
-			(this.byId("demoTablar") as Tablar | undefined) ??
-			(this.byId("demoTablarCustom") as Tablar | undefined);
+		const tablar = this.byId("demoTablar") as Tablar | undefined;
 		const item = tablar?.getItems().find((it) => it.getKey() === key);
 		if (!item) return;
 		item.setColumnSpan(newColSpan);
@@ -126,9 +115,7 @@ export default class GridvisTablar extends BaseController {
 		const key = playgroundModel.getProperty("/selectedItemKey") as string;
 		if (!key) return;
 		const newLocked = playgroundModel.getProperty("/selectedItemLocked") as boolean;
-		const tablar =
-			(this.byId("demoTablar") as Tablar | undefined) ??
-			(this.byId("demoTablarCustom") as Tablar | undefined);
+		const tablar = this.byId("demoTablar") as Tablar | undefined;
 		const item = tablar?.getItems().find((it) => it.getKey() === key);
 		if (!item) return;
 		item.setLocked(newLocked);
@@ -152,11 +139,11 @@ export default class GridvisTablar extends BaseController {
 	}
 
 	/**
-	 * Reads `/noDropZoneMode` from the playground model and reconfigures both
-	 * Tablars and the items model to match. Modes:
+	 * Reads `/noDropZoneMode` from the playground model and reconfigures the
+	 * Tablar and items model to match. Modes:
 	 * - `""`            → off: clear dropFilter, strip placeholder items.
 	 * - `"filter"`      → set a dropFilter that vetoes NO_DROP_CELLS.
-	 * - `"placeholder"` → insert a locked TablarItem at each free NO_DROP_CELL.
+	 * - `"placeholder"` → insert a locked TablarItem at each free cell.
 	 *
 	 * Always strips prior placeholders first so re-entry from layout switches
 	 * does not duplicate them. `verbose` controls whether the change is logged.
@@ -167,7 +154,6 @@ export default class GridvisTablar extends BaseController {
 		const mode = (playgroundModel.getProperty("/noDropZoneMode") as string) || "";
 
 		(this.byId("demoTablar") as Tablar)?.setDropFilter(null);
-		(this.byId("demoTablarCustom") as Tablar)?.setDropFilter(null);
 
 		const items = (tablarModel.getProperty("/items") as TablarItemSpec[] | undefined) ?? [];
 		const stripped = items.filter(
@@ -181,7 +167,6 @@ export default class GridvisTablar extends BaseController {
 			const filter = (_draggedItem: TablarItem, col: number, row: number) =>
 				!GridvisTablar.NO_DROP_CELLS.some((c) => c.col === col && c.row === row);
 			(this.byId("demoTablar") as Tablar)?.setDropFilter(filter);
-			(this.byId("demoTablarCustom") as Tablar)?.setDropFilter(filter);
 			if (verbose) this.logEvent("No-drop: dropFilter set (non-visual)");
 			return;
 		}
@@ -245,29 +230,6 @@ export default class GridvisTablar extends BaseController {
 		popover.openBy(button);
 	}
 
-	public onDestInfoPress(): void {
-		const popover = this.byId("destInfoPopover") as Popover;
-		const button = this.byId("destInfoBtn") as Control;
-		popover.openBy(button);
-	}
-
-	public onItemAction(itemKey: string): void {
-		MessageToast.show(`Action triggered from item ${itemKey}`);
-		this.logEvent(`Item action: ${itemKey}`);
-	}
-
-	public onRotAwareInfoPress(): void {
-		const popover = this.byId("rotAwareInfoPopover") as Popover;
-		const button = this.byId("rotAwareInfoBtn") as Control;
-		popover.openBy(button);
-	}
-
-	public onAutoInfoPress(): void {
-		const popover = this.byId("autoInfoPopover") as Popover;
-		const button = this.byId("autoInfoBtn") as Control;
-		popover.openBy(button);
-	}
-
 	public onCellDrop(event: Tablar$DropEvent): void {
 		const result = event.getParameter("result") as TablarDragResult | undefined;
 		const srcCol = event.getParameter("sourceColumn");
@@ -288,44 +250,12 @@ export default class GridvisTablar extends BaseController {
 		}
 	}
 
-	public onRotateRequested(event: Tablar$RotateRequestedEvent): void {
-		const item = event.getParameter("item");
-		const oldRot = event.getParameter("oldRotation");
-		const newRot = event.getParameter("newRotation");
-		this.logEvent(
-			`RotateRequested: ${item?.getTitle() || item?.getKey()} ${oldRot}° -> ${newRot}°`,
-		);
-	}
-
 	public onDesignChange(event: Select$ChangeEvent): void {
 		const selectedItem = event.getParameter("selectedItem");
 		if (!selectedItem) return;
 		this.logEvent(`Design changed to: ${selectedItem.getKey()}`);
 	}
 
-	public onCornerStyleChange(event: Select$ChangeEvent): void {
-		const selectedItem = event.getParameter("selectedItem");
-		if (!selectedItem) return;
-		const tablar = this.byId("demoTablar") as Control;
-		const tablarCustom = this.byId("demoTablarCustom") as Control;
-
-		if (selectedItem.getKey() === "sharp") {
-			tablar?.addStyleClass("demoTablarSharpCorners");
-			tablarCustom?.addStyleClass("demoTablarSharpCorners");
-		} else {
-			tablar?.removeStyleClass("demoTablarSharpCorners");
-			tablarCustom?.removeStyleClass("demoTablarSharpCorners");
-		}
-	}
-
-	/**
-	 * Applies a pre-configured sizing scenario. Each scenario is a merge-patch
-	 * over the playground model, exercising a different combination of
-	 * `cellWidth` / `cellHeight` (track distribution) and `width` / `height`
-	 * (container size), plus `columns` / `rows` where it changes the picture.
-	 * Items are not touched; swap layout preset separately if a scenario
-	 * works better with a specific item arrangement.
-	 */
 	public onScenarioPresetChange(event: Select$ChangeEvent): void {
 		const selectedItem = event.getParameter("selectedItem");
 		if (!selectedItem) return;
@@ -580,7 +510,7 @@ export default class GridvisTablar extends BaseController {
 						columnSpan: 2,
 						rowSpan: 1,
 						title: "HU-001",
-						subtitle: "Rotatable",
+						subtitle: "",
 						state: "occupied",
 					},
 					{
@@ -600,7 +530,7 @@ export default class GridvisTablar extends BaseController {
 						columnSpan: 2,
 						rowSpan: 1,
 						title: "HU-003",
-						subtitle: "Rotatable",
+						subtitle: "",
 						state: "",
 					},
 					{
@@ -757,66 +687,14 @@ export default class GridvisTablar extends BaseController {
 					},
 				],
 			},
+			// The "content" preset renders a separate Tablar in the view
+			// (demoTablarCustom) whose items are hardcoded with custom
+			// control children (Button, ProgressIndicator, ...). Here we only
+			// set grid dimensions and clear the model-driven items list.
 			content: {
 				columns: 4,
 				rows: 2,
 				items: [],
-			},
-			multiSwap: {
-				columns: 5,
-				rows: 3,
-				items: [
-					{
-						key: "drag-me",
-						column: 1,
-						row: 1,
-						columnSpan: 2,
-						rowSpan: 1,
-						title: "Drag me",
-						subtitle: "2x1 → try col 3..5",
-						state: "occupied",
-					},
-					{
-						key: "ms-a",
-						column: 3,
-						row: 1,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "A",
-						subtitle: "displaced",
-						state: "",
-					},
-					{
-						key: "ms-b",
-						column: 4,
-						row: 1,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "B",
-						subtitle: "displaced",
-						state: "",
-					},
-					{
-						key: "ms-c",
-						column: 5,
-						row: 1,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "C",
-						subtitle: "also displaced",
-						state: "",
-					},
-					{
-						key: "ms-anchor",
-						column: 3,
-						row: 3,
-						columnSpan: 3,
-						rowSpan: 1,
-						title: "Anchor",
-						subtitle: "doesn't move",
-						state: "active",
-					},
-				],
 			},
 		};
 
@@ -825,20 +703,20 @@ export default class GridvisTablar extends BaseController {
 
 		playgroundModel.setProperty("/columns", layout.columns);
 		playgroundModel.setProperty("/rows", layout.rows);
-		// Content preset uses square cells so 90/270 rotation looks correct
 		if (key === "content") {
 			playgroundModel.setProperty("/cellWidth", "8rem");
 			playgroundModel.setProperty("/cellHeight", "8rem");
 		}
-		// The multi-swap preset wants swapMode=Multi; other presets revert to
-		// the default Single so switching away doesn't leave stale state.
-		playgroundModel.setProperty("/swapMode", key === "multiSwap" ? "Multi" : "Single");
 		tablarModel.setProperty("/items", layout.items);
 		playgroundModel.setProperty("/selectedItemKey", "");
 		// Re-apply the active no-drop mode against the fresh items so that
 		// placeholders persist across layout switches (silent: don't log).
 		this.applyNoDropMode(false);
 		this.logEvent(`Layout changed to: ${key}`);
+	}
+
+	public onItemAction(key: string): void {
+		this.logEvent(`Item action: ${key}`);
 	}
 
 	public onResetLayout(): void {
@@ -855,19 +733,13 @@ export default class GridvisTablar extends BaseController {
 				width: "",
 				height: "",
 				gap: "0.25rem",
-				rotation: 0,
 				dragDropEnabled: true,
 				dropSwapEnabled: true,
-				swapMode: "Single",
-				dragDropAutoUpdate: true,
 				showGrid: false,
-				showSwapDestination: true,
-				placementMode: "NearestFit",
-				cornerStyle: "rounded",
-				design: "Grey",
 				noDropZoneMode: "",
+				cornerShape: "Rounded",
+				design: "Grey",
 				activePreset: "default",
-				rotationAwareContent: false,
 				selectedItemKey: "",
 				selectedItemColumn: 0,
 				selectedItemRow: 0,
@@ -878,10 +750,6 @@ export default class GridvisTablar extends BaseController {
 			true,
 		);
 
-		const tablar = this.byId("demoTablar") as Control;
-		tablar?.removeStyleClass("demoTablarSharpCorners");
-		const tablarCustom = this.byId("demoTablarCustom") as Control;
-		tablarCustom?.removeStyleClass("demoTablarSharpCorners");
 		// Clear any active dropFilter and strip stale placeholders.
 		this.applyNoDropMode(false);
 

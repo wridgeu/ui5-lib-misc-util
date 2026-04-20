@@ -7,9 +7,9 @@ const thisLib = Lib.init({
 	version: "${version}",
 	dependencies: ["sap.ui.core", "sap.m", "sap.ui.layout"],
 	types: [
-		"ui5.misc.util.gridvis.tablar.Rotation",
-		"ui5.misc.util.gridvis.tablar.PlacementMode",
-		"ui5.misc.util.gridvis.tablar.SwapMode",
+		"ui5.misc.util.gridvis.advancedtablar.Rotation",
+		"ui5.misc.util.gridvis.advancedtablar.PlacementMode",
+		"ui5.misc.util.gridvis.advancedtablar.SwapMode",
 		"ui5.misc.util.gridvis.dynamicgrid.FillDirection",
 		"ui5.misc.util.gridvis.dynamicgrid.FillScope",
 		"ui5.misc.util.gridvis.tote.StartCorner",
@@ -18,15 +18,15 @@ const thisLib = Lib.init({
 	],
 	interfaces: [],
 	controls: [
-		"ui5.misc.util.gridvis.tablar.Tablar",
+		"ui5.misc.util.gridvis.advancedtablar.AdvancedTablar",
 		"ui5.misc.util.gridvis.dynamicgrid.DynamicGrid",
-		"ui5.misc.util.gridvis.basictablar.BasicTablar",
+		"ui5.misc.util.gridvis.tablar.Tablar",
 		"ui5.misc.util.gridvis.tote.Tote",
 	],
 	elements: [
-		"ui5.misc.util.gridvis.tablar.TablarItem",
+		"ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
 		"ui5.misc.util.gridvis.dynamicgrid.DynamicGridItem",
-		"ui5.misc.util.gridvis.basictablar.BasicTablarItem",
+		"ui5.misc.util.gridvis.tablar.TablarItem",
 		"ui5.misc.util.gridvis.tote.ToteSegment",
 	],
 	noLibraryCSS: false,
@@ -42,7 +42,7 @@ thisLib.StartCorner = StartCorner;
 DataType.registerEnum("ui5.misc.util.gridvis.tote.StartCorner", StartCorner);
 
 DataType.createType(
-	"ui5.misc.util.gridvis.tablar.Rotation",
+	"ui5.misc.util.gridvis.advancedtablar.Rotation",
 	{
 		isValid(v: number): boolean {
 			return v === 0 || v === 90 || v === 180 || v === 270;
@@ -56,14 +56,14 @@ const PlacementMode = {
 	NearestFit: "NearestFit",
 };
 thisLib.PlacementMode = PlacementMode;
-DataType.registerEnum("ui5.misc.util.gridvis.tablar.PlacementMode", PlacementMode);
+DataType.registerEnum("ui5.misc.util.gridvis.advancedtablar.PlacementMode", PlacementMode);
 
 const SwapMode = {
 	Single: "Single",
 	Multi: "Multi",
 };
 thisLib.SwapMode = SwapMode;
-DataType.registerEnum("ui5.misc.util.gridvis.tablar.SwapMode", SwapMode);
+DataType.registerEnum("ui5.misc.util.gridvis.advancedtablar.SwapMode", SwapMode);
 
 const FillDirection = {
 	Row: "Row",

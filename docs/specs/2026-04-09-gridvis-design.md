@@ -10,7 +10,7 @@ This document captures the design decisions made before the `gridvis` module lan
 
 The `gridvis` module adds two grid visualization controls to `ui5-lib-misc-util`:
 
-- **Tablar**: a CSS Grid control for visualizing items positioned on an arbitrary grid. Supports configurable dimensions, cell spanning, rotation (0, 90, 180, 270), drag-and-drop with position swapping, and click-to-cell mapping.
+- **AdvancedTablar**: a CSS Grid control for visualizing items positioned on an arbitrary grid. Supports configurable dimensions, cell spanning, rotation (0, 90, 180, 270), drag-and-drop with position swapping, and click-to-cell mapping.
 - **BinVis**: a CSS Grid control for visualizing a container divided into a configurable NxM layout. Supports configurable start corner, fill order, segment press interaction, and consumer-defined state styling. The original design scoped BinVis to a fixed 2x2 flexbox layout; the shipped control generalized to an NxM CSS Grid with `columns`, `rows`, and `fillOrder` properties.
 
 Both controls are domain-neutral and accept arbitrary content.
@@ -19,15 +19,15 @@ Both controls are domain-neutral and accept arbitrary content.
 
 ```
 packages/lib/src/gridvis/
-  tablar/
-    Tablar.ts                 # Main control (extends sap.ui.core.Control)
-    TablarItem.ts             # Cell element (extends sap.ui.core.Element)
-    TablarRenderer.ts         # Renderer (apiVersion 4)
-    TablarGridHelper.ts       # Pure functions: collision detection, rotation, position calc
+  advancedtablar/
+    AdvancedTablar.ts                 # Main control (extends sap.ui.core.Control)
+    AdvancedTablarItem.ts             # Cell element (extends sap.ui.core.Element)
+    AdvancedTablarRenderer.ts         # Renderer (apiVersion 4)
+    AdvancedTablarGridHelper.ts       # Pure functions: collision detection, rotation, position calc
     types.ts                  # Rotation enum, drag result types
     themes/
       base/
-        Tablar.less           # Base theme styles
+        AdvancedTablar.less           # Base theme styles
         library.source.less
       sap_horizon/
         library.source.less
@@ -48,18 +48,18 @@ packages/lib/src/gridvis/
 
 ```
 packages/lib/test/qunit/gridvis/
-  tablar/
-    TablarGridHelper.qunit.ts   # Pure function tests (collision, rotation, position)
-    Tablar.qunit.ts             # Control tests
-    TablarItem.qunit.ts         # Element property tests
+  advancedtablar/
+    AdvancedTablarGridHelper.qunit.ts   # Pure function tests (collision, rotation, position)
+    AdvancedTablar.qunit.ts             # Control tests
+    AdvancedTablarItem.qunit.ts         # Element property tests
   binvis/
     BinVis.qunit.ts             # Control tests
     BinVisSegment.qunit.ts      # Element property tests
 ```
 
-## 3. Tablar Control
+## 3. AdvancedTablar Control
 
-### Tablar (extends `sap.ui.core.Control`)
+### AdvancedTablar (extends `sap.ui.core.Control`)
 
 The main grid container. Renders a CSS Grid layout with configurable dimensions. Handles
 click-to-cell mapping and drag-and-drop orchestration.
@@ -80,20 +80,20 @@ click-to-cell mapping and drag-and-drop orchestration.
 
 #### Aggregations
 
-| Aggregation | Type         | Cardinality | Description                      |
-| ----------- | ------------ | ----------- | -------------------------------- |
-| `items`     | `TablarItem` | `0..n`      | Grid cells (default aggregation) |
+| Aggregation | Type                 | Cardinality | Description                      |
+| ----------- | -------------------- | ----------- | -------------------------------- |
+| `items`     | `AdvancedTablarItem` | `0..n`      | Grid cells (default aggregation) |
 
 #### Events
 
-| Event   | Parameters                                                                                                               | Description                    |
-| ------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
-| `press` | `column: int`, `row: int`, `item: TablarItem \| undefined`                                                               | Cell or empty position clicked |
-| `drop`  | `dragged: TablarItem`, `targetColumn: int`, `targetRow: int`, `occupyingItems: TablarItem[]`, `result: TablarDragResult` | Item dropped on grid           |
+| Event   | Parameters                                                                                                                                       | Description                    |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
+| `press` | `column: int`, `row: int`, `item: AdvancedTablarItem \| undefined`                                                                               | Cell or empty position clicked |
+| `drop`  | `dragged: AdvancedTablarItem`, `targetColumn: int`, `targetRow: int`, `occupyingItems: AdvancedTablarItem[]`, `result: AdvancedTablarDragResult` | Item dropped on grid           |
 
-### TablarItem (extends `sap.ui.core.Element`)
+### AdvancedTablarItem (extends `sap.ui.core.Element`)
 
-A lightweight element representing a single grid cell. It does not render its own DOM; the parent Tablar's renderer handles all rendering.
+A lightweight element representing a single grid cell. It does not render its own DOM; the parent AdvancedTablar's renderer handles all rendering.
 
 #### Properties
 
@@ -114,7 +114,7 @@ A lightweight element representing a single grid cell. It does not render its ow
 | ----------- | --------------------- | ----------- | ----------------------------------------------- |
 | `content`   | `sap.ui.core.Control` | `0..n`      | Custom content replacing default title/subtitle |
 
-### TablarRenderer (apiVersion 2)
+### AdvancedTablarRenderer (apiVersion 2)
 
 Renders:
 
@@ -124,14 +124,14 @@ Renders:
     - `grid-template-rows: repeat(N, cellHeight)`
     - `gap: gapValue`
     - Rotation applied by swapping rows/columns in the template
-2. For each `TablarItem`: inner `<div>` with:
+2. For each `AdvancedTablarItem`: inner `<div>` with:
     - `grid-column: col / span colSpan`
     - `grid-row: row / span rowSpan`
-    - CSS class `ui5MiscUtilTablarCell` + optional `ui5MiscUtilTablarCell--{state}`
+    - CSS class `ui5MiscUtilAdvancedTablarCell` + optional `ui5MiscUtilAdvancedTablarCell--{state}`
     - If item has `content` aggregation: `renderControl()` for each content control
     - If no custom content: render default title/subtitle spans
 
-### TablarGridHelper (pure functions, no UI5 dependencies)
+### AdvancedTablarGridHelper (pure functions, no UI5 dependencies)
 
 Extracted business logic for testability:
 
@@ -190,7 +190,7 @@ export function rotateCoordinates(
 Uses UI5's `sap.ui.core.dnd.DragDropInfo` framework:
 
 1. **dragStart**: stores grab position in drag session via `setComplexData()`
-2. **drop**: calculates target cell (rotation-aware via `TablarGridHelper`), runs collision
+2. **drop**: calculates target cell (rotation-aware via `AdvancedTablarGridHelper`), runs collision
    check, handles swap or move based on configuration, fires `drop` event
 3. When `dragDropAutoUpdate` is true, the control updates the item's `column`/`row` properties
    directly. When false, it only fires the event and the consumer handles the update.
@@ -304,12 +304,12 @@ rotation of the position array.
 Both controls use LESS-based theming with SAP theme parameters:
 
 ```less
-// Tablar base theme
-.ui5MiscUtilTablar {
+// AdvancedTablar base theme
+.ui5MiscUtilAdvancedTablar {
 	// Grid container styles
 }
 
-.ui5MiscUtilTablarCell {
+.ui5MiscUtilAdvancedTablarCell {
 	background: @sapTile_Background;
 	border: 1px solid @sapTile_BorderColor;
 	border-radius: @sapElement_BorderCornerRadius;
@@ -329,13 +329,13 @@ Both controls use LESS-based theming with SAP theme parameters:
 ```
 
 **State styling is consumer-defined.** The controls render state values as CSS class suffixes
-(e.g., `ui5MiscUtilTablarCell--active`, `ui5MiscUtilBinVisSegment--occupied`). The library
+(e.g., `ui5MiscUtilAdvancedTablarCell--active`, `ui5MiscUtilBinVisSegment--occupied`). The library
 ships no default state colors. The demo app and README provide examples of how consumers
 define state styles:
 
 ```css
 /* Consumer's app CSS */
-.ui5MiscUtilTablarCell--active {
+.ui5MiscUtilAdvancedTablarCell--active {
 	border-color: var(--sapPositiveColor);
 	background: var(--sapPositiveBackground);
 }
@@ -348,12 +348,12 @@ define state styles:
 
 All CSS classes use the library convention prefix `ui5MiscUtil` followed by the control name:
 
-| Control          | Base class                 | State modifier pattern              |
-| ---------------- | -------------------------- | ----------------------------------- |
-| Tablar container | `ui5MiscUtilTablar`        | (none)                              |
-| Tablar cell      | `ui5MiscUtilTablarCell`    | `ui5MiscUtilTablarCell--{state}`    |
-| BinVis container | `ui5MiscUtilBinVis`        | (none)                              |
-| BinVis segment   | `ui5MiscUtilBinVisSegment` | `ui5MiscUtilBinVisSegment--{state}` |
+| Control                  | Base class                      | State modifier pattern                   |
+| ------------------------ | ------------------------------- | ---------------------------------------- |
+| AdvancedTablar container | `ui5MiscUtilAdvancedTablar`     | (none)                                   |
+| AdvancedTablar cell      | `ui5MiscUtilAdvancedTablarCell` | `ui5MiscUtilAdvancedTablarCell--{state}` |
+| BinVis container         | `ui5MiscUtilBinVis`             | (none)                                   |
+| BinVis segment           | `ui5MiscUtilBinVisSegment`      | `ui5MiscUtilBinVisSegment--{state}`      |
 
 ## 7. library.ts Update
 
@@ -367,9 +367,12 @@ const library = Lib.init({
 	dependencies: ["sap.ui.core", "sap.m"],
 	types: [],
 	interfaces: [],
-	controls: ["ui5.misc.util.gridvis.tablar.Tablar", "ui5.misc.util.gridvis.binvis.BinVis"],
+	controls: [
+		"ui5.misc.util.gridvis.advancedtablar.AdvancedTablar",
+		"ui5.misc.util.gridvis.binvis.BinVis",
+	],
 	elements: [
-		"ui5.misc.util.gridvis.tablar.TablarItem",
+		"ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
 		"ui5.misc.util.gridvis.binvis.BinVisSegment",
 	],
 	noLibraryCSS: false,
@@ -378,25 +381,25 @@ const library = Lib.init({
 
 ## 8. Consumer Usage
 
-### Tablar
+### AdvancedTablar
 
 ```xml
-<grid:Tablar
+<grid:AdvancedTablar
   columns="4" rows="3"
   cellWidth="1fr" cellHeight="5rem"
   rotation="0"
   dragDropEnabled="true"
   dropSwapEnabled="true"
-  press=".onTablarPress"
-  drop=".onTablarDrop"
+  press=".onAdvancedTablarPress"
+  drop=".onAdvancedTablarDrop"
   items="{/items}">
-  <grid:TablarItem
+  <grid:AdvancedTablarItem
     key="{key}"
     column="{column}" row="{row}"
     columnSpan="{columnSpan}" rowSpan="{rowSpan}"
     title="{title}" subtitle="{subtitle}"
     state="{state}" />
-</grid:Tablar>
+</grid:AdvancedTablar>
 ```
 
 ### BinVis
@@ -432,14 +435,14 @@ const library = Lib.init({
 
 ## 9. Known Limitations
 
-- **Tablar rotation is visual only.** It remaps coordinates but does not apply CSS transforms.
+- **AdvancedTablar rotation is visual only.** It remaps coordinates but does not apply CSS transforms.
   The grid is physically restructured, which means content inside cells is never rotated.
-- **No TablarTile equivalent.** The original `TablarTile` (XMLComposite wrapping a GenericTile with
-  an embedded Tablar) is not included. XMLComposite is deprecated in modern UI5.
-  Consumers can compose Tablar inside any container control themselves.
+- **No AdvancedTablarTile equivalent.** The original `AdvancedTablarTile` (XMLComposite wrapping a GenericTile with
+  an embedded AdvancedTablar) is not included. XMLComposite is deprecated in modern UI5.
+  Consumers can compose AdvancedTablar inside any container control themselves.
 
 ## 10. Documentation
 
 All module documentation lives in `packages/lib/README.md` under new sections for
-`gridvis/tablar` and `gridvis/binvis`. No per-module README files inside `src/` (they would
+`gridvis/advancedtablar` and `gridvis/binvis`. No per-module README files inside `src/` (they would
 be bundled into `dist/` unnecessarily).

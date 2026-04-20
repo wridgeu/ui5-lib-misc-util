@@ -1,0 +1,2391 @@
+import type ResourceBundle from "sap/base/i18n/ResourceBundle";
+import Control from "sap/ui/core/Control";
+import ControlBehavior from "sap/ui/core/ControlBehavior";
+import InvisibleMessage from "sap/ui/core/InvisibleMessage";
+import ItemNavigation from "sap/ui/core/delegate/ItemNavigation";
+import Lib from "sap/ui/core/Lib";
+import { InvisibleMessageMode } from "sap/ui/core/library";
+import DragInfo from "sap/ui/core/dnd/DragInfo";
+import type { DragInfo$DragEndEvent, DragInfo$DragStartEvent } from "sap/ui/core/dnd/DragInfo";
+import DropInfo from "sap/ui/core/dnd/DropInfo";
+import type { DropInfo$DragOverEvent } from "sap/ui/core/dnd/DropInfo";
+import type { DropInfo$DropEvent } from "sap/ui/core/dnd/DropInfo";
+import AdvancedTablarRenderer from "./AdvancedTablarRenderer";
+import AdvancedTablarItem from "./AdvancedTablarItem";
+import {
+	calculatePosition,
+	checkCollision,
+	calculateDragOffset,
+	findNearestFreePosition,
+	findMultiItemDisplacement,
+	rotateCoordinates,
+	findItemAtPhysicalCell,
+	mapPhysicalToLogical,
+} from "./AdvancedTablarGridHelper";
+import type Rotation from "./Rotation";
+import type { DisplacementPlacement, AdvancedTablarDragResult } from "./types";
+
+/**
+ * Bridge type that lets the renderer call the control's private
+ * helpers without an unsafe cast. Structurally checked against
+ * `AdvancedTablar._getRendererApi()` at compile time.
+ */
+export type AdvancedTablarRendererApi = {
+	_getFocusedItemIndex(): number;
+};
+
+export type { DisplacementPlacement } from "./types";
+
+/**
+ * Identifier used to tag the swap-displacement animation so back-to-back
+ * swaps can find and cancel the prior in-flight animation on a given item
+ * via `dom.getAnimations()`. Exported for tests; not part of the public API.
+ *
+ * @internal
+ */
+export const SWAP_ANIMATION_ID = "ui5-misc-util-advancedtablar-swap";
+
+/** Duration of the displaced-item swap animation in milliseconds. */
+const SWAP_ANIMATION_DURATION_MS = 200;
+
+/** CSS easing for the displaced-item swap animation. */
+const SWAP_ANIMATION_EASING = "ease-out";
+
+/**
+ * Whether the runtime supports the Web Animations API used by the swap
+ * displacement animation. The binding constraint is `getAnimations` (shipped
+ * slightly later than `animate` in some engines, e.g. Safari 14). Evergreen
+ * browsers (Chrome 79+, Firefox 75+, Safari 14+) satisfy this, well below
+ * the OpenUI5 1.127 baseline. On older runtimes the FLIP is silently skipped
+ * and items snap to their new positions, matching `animationMode === "none"`.
+ */
+const HAS_WEB_ANIMATIONS_API =
+	typeof Element !== "undefined" &&
+	"animate" in Element.prototype &&
+	"getAnimations" in Element.prototype;
+
+/**
+ * Cached MediaQueryList for the `prefers-reduced-motion` OS-level preference.
+ * `MediaQueryList.matches` auto-updates on preference change, so one allocation
+ * per load suffices; re-creating per swap is wasteful.
+ */
+const REDUCED_MOTION_MEDIA =
+	typeof window !== "undefined" && typeof window.matchMedia === "function"
+		? window.matchMedia("(prefers-reduced-motion: reduce)")
+		: null;
+
+/**
+ * Max Manhattan distance a rotation operation may shift the rotating item
+ * under `placementMode = "NearestFit"`. Rotation changes orientation and
+ * position at once, so an unbounded jump is surprising; this cap keeps the
+ * movement tight. Swap has no cap because the user explicitly chose the target.
+ *
+ * Scales with the rotated item's footprint, not the grid. A 1x1 item kicked
+ * across a 20x20 grid feels teleport-like regardless of grid size; a 1x10
+ * item genuinely needs more leeway to find a valid slot after rotation. The
+ * formula `max(2, ceil(max(rotatedColSpan, rotatedRowSpan) / 2))` mirrors the
+ * implicit rule in Tetris SRS wall kicks: the allowed shift is roughly half
+ * the piece's own bounding box, never less than 2.
+ */
+function rotationNearestFitCap(columnSpan: number, rowSpan: number): number {
+	return Math.max(2, Math.ceil(Math.max(columnSpan, rowSpan) / 2));
+}
+
+/** `"move"` is future-tense; `"valid"` is how the overlay paints for it. */
+function actionToIndicatorState(action: "move" | "swap" | "blocked"): "valid" | "swap" | "blocked" {
+	return action === "move" ? "valid" : action;
+}
+
+/**
+ * `ItemNavigation` subclass that keeps the inherited `onfocusin` roving
+ * tabindex behavior but no-ops the navigation handlers, so AdvancedTablar's own
+ * span- and rotation-aware `onsap*` handlers stay authoritative.
+ */
+class AdvancedTablarFocusDelegate extends ItemNavigation {
+	onsapnext(): void {}
+	onsapprevious(): void {}
+	onsapnextmodifiers(): void {}
+	onsappreviousmodifiers(): void {}
+	onsaphome(): void {}
+	onsapend(): void {}
+	onsaphomemodifiers(): void {}
+	onsapendmodifiers(): void {}
+	onsappageup(): void {}
+	onsappagedown(): void {}
+}
+
+/**
+ * A CSS Grid-based control for visualizing items positioned on a grid.
+ * Supports arbitrary dimensions, cell spanning, rotation (0/90/180/270),
+ * drag-and-drop with position swapping, and click-to-cell mapping.
+ *
+ * Prominently used in EWM scenarios for visualizing handling units on storage
+ * trays and shelves.
+ *
+ * ## Drag stability contract
+ *
+ * Grid configuration must be stable during an active drag. Changing
+ * `columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, or `rotation`
+ * between `dragStart` and `dragEnd` is undefined behavior: cached track
+ * sizes in the drag session no longer match the new layout. `columns`,
+ * `rows`, and `rotation` are the main grid-geometry knobs consumers
+ * rebind at runtime, so their setters cancel an active keyboard drag
+ * and clear any pending FLIP capture (PR #25 fixed a reproducible
+ * regression here). `cellWidth`, `cellHeight`, and `gap` are not
+ * guarded; consumers should end the drag first.
+ *
+ * @namespace ui5.misc.util.gridvis.advancedtablar
+ * @since 0.1.0
+ *
+ * @example
+ * // XML view usage
+ * // <advancedtablar:AdvancedTablar columns="5" rows="3" cellHeight="4rem" rotation="0">
+ * //   <advancedtablar:AdvancedTablarItem key="HU1" column="1" row="1" columnSpan="2" rowSpan="1"
+ * //     title="HU-001" state="occupied" />
+ * // </advancedtablar:AdvancedTablar>
+ */
+export default class AdvancedTablar extends Control {
+	static readonly metadata = {
+		library: "ui5.misc.util",
+		properties: {
+			/**
+			 * Width of the AdvancedTablar container itself. Empty by default: the container
+			 * auto-sizes to its grid content when `cellWidth` is a fixed unit
+			 * (`fit-content`) or stretches to its parent when `cellWidth` is
+			 * flexible (`1fr`, `%`). Set this to give the container an explicit
+			 * size (any CSS size); tracks then distribute within it according to
+			 * `cellWidth`.
+			 */
+			width: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "" },
+			/**
+			 * Height of the AdvancedTablar container itself. Empty by default: the container
+			 * auto-sizes to its grid content when `cellHeight` is a fixed unit
+			 * (`fit-content`) or stretches to its parent when `cellHeight` is
+			 * flexible (`1fr`, `%`). Set this to give the container an explicit
+			 * size (any CSS size); tracks then distribute within it according to
+			 * `cellHeight`.
+			 */
+			height: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "" },
+			/** Number of columns in the grid */
+			columns: { type: "int", group: "Data", defaultValue: 1 },
+			/**
+			 * Corner shape of the AdvancedTablar shell and each cell.
+			 * `Rounded` (default) uses the theme's element border-radius so the
+			 * control tracks the active theme automatically. `Sharp` forces zero
+			 * border-radius for a hard-edged, industrial look.
+			 */
+			cornerShape: {
+				type: "ui5.misc.util.gridvis.CornerShape",
+				group: "Appearance",
+				defaultValue: "Rounded",
+			},
+			/** Number of rows in the grid */
+			rows: { type: "int", group: "Data", defaultValue: 1 },
+			/**
+			 * Width of each grid cell (any CSS grid track size, e.g. `"1fr"`, `"auto"`,
+			 * `"5rem"`). Interpreted as a *maximum* per track: the renderer wraps the
+			 * value in `minmax(0, …)` so when the container is smaller than the
+			 * intrinsic grid size, tracks shrink proportionally instead of
+			 * overflowing. This keeps the visual inside the AdvancedTablar's own bounds.
+			 * If you need strict fixed widths that overflow a narrow container,
+			 * override the grid-template on the AdvancedTablar root with higher-specificity
+			 * CSS (`.myClass.ui5MiscUtilAdvancedTablar { grid-template-columns: ... }`) or
+			 * pass an already-`minmax()`-wrapped value; the renderer skips its
+			 * wrap when `minmax` is already present.
+			 */
+			cellWidth: {
+				type: "sap.ui.layout.cssgrid.CSSGridTrack",
+				group: "Dimension",
+				defaultValue: "1fr",
+			},
+			/**
+			 * Height of each grid cell (any CSS grid track size, e.g. `"5rem"`,
+			 * `"1fr"`, `"auto"`). Same `minmax(0, …)` clamping semantics as
+			 * `cellWidth`.
+			 */
+			cellHeight: {
+				type: "sap.ui.layout.cssgrid.CSSGridTrack",
+				group: "Dimension",
+				defaultValue: "5rem",
+			},
+			/** Gap between grid cells (CSS size) */
+			gap: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "0.25rem" },
+			/** Visual-design variant for the container surface. */
+			design: {
+				type: "ui5.misc.util.gridvis.Design",
+				group: "Appearance",
+				defaultValue: "Grey",
+			},
+			/** Rotation in degrees (Rotation.None=0, Rotation.Quarter=90, Rotation.Half=180, Rotation.ThreeQuarter=270) */
+			rotation: {
+				type: "ui5.misc.util.gridvis.advancedtablar.Rotation",
+				group: "Appearance",
+				defaultValue: 0,
+			},
+			/** Whether drag-and-drop is enabled */
+			dragDropEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
+			/** Whether dropping on occupied cells triggers a position swap */
+			dropSwapEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
+			/** How many items may be displaced by a single swap-drop. `Single` (default) allows swap only when exactly one item is hit; `Multi` permits any collision count. Only effective with `dropSwapEnabled: true`. See README section "Swap mode" for the Strict vs NearestFit semantics. */
+			swapMode: {
+				type: "ui5.misc.util.gridvis.advancedtablar.SwapMode",
+				group: "Behavior",
+				defaultValue: "Single",
+			},
+			/**
+			 * How the grid resolves spatial conflicts during swap and rotation:
+			 * - `Strict`: operations only succeed if the item fits at its exact target position.
+			 * - `NearestFit` (default): if the target is blocked, searches for the nearest
+			 *   valid position by Manhattan distance. Swap moves the displaced item there;
+			 *   rotation repositions the rotating item itself (other items stay put),
+			 *   capped to a small radius to prevent surprising jumps.
+			 */
+			placementMode: {
+				type: "ui5.misc.util.gridvis.advancedtablar.PlacementMode",
+				group: "Behavior",
+				defaultValue: "NearestFit",
+			},
+			/**
+			 * Whether to show a preview indicator at the position where the
+			 * displaced item will land during a swap. Only effective when
+			 * {@link #getDropSwapEnabled dropSwapEnabled} is also `true`.
+			 *
+			 * The indicator text is resolved from the displaced
+			 * {@link ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem AdvancedTablarItem}'s
+			 * properties using the fallback chain:
+			 * `indicatorLabel` > `key` > `title` > empty string.
+			 *
+			 * @see ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem#getIndicatorLabel
+			 */
+			showSwapDestination: { type: "boolean", group: "Behavior", defaultValue: false },
+			/** Whether to show a debug grid overlay visualizing all cell positions */
+			showGrid: { type: "boolean", group: "Behavior", defaultValue: false },
+			/** Whether the control auto-updates item positions after drop */
+			dragDropAutoUpdate: { type: "boolean", group: "Behavior", defaultValue: true },
+			/**
+			 * Predicate that restricts which grid positions accept a drop.
+			 * Called during drag indicator movement and before drop execution.
+			 *
+			 * Signature:
+			 * `(draggedItem, column, row, occupyingItems, displacedPlacements) => boolean`.
+			 * Returns true to allow or false to block. When blocked, the
+			 * indicator shows "blocked". The dropRequested event still fires
+			 * for event-based handling.
+			 *
+			 * `occupyingItems` lists the items already inside the drop
+			 * footprint; empty for a plain move, populated when a swap is on
+			 * the table. `displacedPlacements` mirrors the `dropRequested`
+			 * event payload: planned destinations for each displaced item
+			 * when the resolved action is a swap, empty otherwise.
+			 */
+			dropFilter: { type: "function", group: "Behavior", defaultValue: null },
+		},
+		dnd: { draggable: false, droppable: true },
+		associations: {
+			ariaLabelledBy: {
+				type: "sap.ui.core.Control",
+				multiple: true,
+				singularName: "ariaLabelledBy",
+			},
+		},
+		aggregations: {
+			items: {
+				type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
+				multiple: true,
+				dnd: { draggable: true, droppable: false, layout: "Horizontal" },
+			},
+		},
+		defaultAggregation: "items",
+		events: {
+			/**
+			 * Fired when a grid cell is clicked/tapped.
+			 */
+			press: {
+				parameters: {
+					/** 1-based logical column */
+					column: { type: "int" },
+					/** 1-based logical row */
+					row: { type: "int" },
+					/** The AdvancedTablarItem at this position, or null if empty */
+					item: { type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem" },
+					/** The native browser event */
+					browserEvent: { type: "object" },
+				},
+			},
+			/**
+			 * Fired when a drag operation begins (mouse drag-start or keyboard
+			 * pickup via Space). Call `preventDefault()` to block the drag from
+			 * starting at all. Useful for per-item or per-condition gating
+			 * (e.g. read-only items, locked model state) where letting the user
+			 * begin a drag and then rejecting at drop time would feel late.
+			 *
+			 * Not fired for items whose `locked` property is `true`. Use the `locked`
+			 * property (bindable on `AdvancedTablarItem`) for per-item lock semantics rather
+			 * than filtering in this handler; `locked` also covers swap-target and
+			 * multi-item displacement cases that event-level filtering cannot express.
+			 */
+			dragStart: {
+				allowPreventDefault: true,
+				parameters: {
+					/** The item being picked up */
+					draggedItem: {
+						type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
+					},
+					/** Source 1-based column at the start of the drag */
+					sourceColumn: { type: "int" },
+					/** Source 1-based row at the start of the drag */
+					sourceRow: { type: "int" },
+					/** The native browser event (undefined for keyboard pickup) */
+					browserEvent: { type: "object" },
+				},
+			},
+			/**
+			 * Fired when a drag operation ends, whether it completed in a drop
+			 * or was cancelled. Symmetric counterpart to `dragStart`. Useful
+			 * for cleaning up visual state (highlights, dimmed zones) the
+			 * consumer set up on `dragStart`.
+			 */
+			dragEnd: {
+				parameters: {
+					/** The item that was being dragged */
+					draggedItem: {
+						type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
+					},
+					/** The native browser event (undefined for keyboard cancel/drop) */
+					browserEvent: { type: "object" },
+				},
+			},
+			/** Fired before a drop action is executed. Call preventDefault() to deny the drop. */
+			dropRequested: {
+				allowPreventDefault: true,
+				parameters: {
+					/** The item being dragged */
+					draggedItem: {
+						type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
+					},
+					/** Target 1-based column */
+					targetColumn: { type: "int" },
+					/** Target 1-based row */
+					targetRow: { type: "int" },
+					/** Items occupying the target area */
+					occupyingItems: {
+						type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem[]",
+					},
+					/** The intended action: "move", "swap", or "blocked" */
+					action: { type: "string" },
+					/**
+					 * Planned destinations for each displaced item when `action` is
+					 * `"swap"`. Order matches `occupyingItems`. Empty for `"move"`
+					 * and `"blocked"`. Populated for both single- and multi-item
+					 * swaps; single-swap yields a length-1 array.
+					 */
+					displacedPlacements: { type: "object[]" },
+					/** The native browser event */
+					browserEvent: { type: "object" },
+				},
+			},
+			/**
+			 * Fired after a drop action has been processed (or denied).
+			 */
+			drop: {
+				parameters: {
+					/** The item that was dragged */
+					draggedItem: {
+						type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
+					},
+					/** Original 1-based column before the drop */
+					sourceColumn: { type: "int" },
+					/** Original 1-based row before the drop */
+					sourceRow: { type: "int" },
+					/** Target 1-based column */
+					targetColumn: { type: "int" },
+					/** Target 1-based row */
+					targetRow: { type: "int" },
+					/** Items that occupied the target area */
+					occupyingItems: {
+						type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem[]",
+					},
+					/**
+					 * Destinations applied to each displaced item when the drop
+					 * produced a swap. Order matches `occupyingItems`. Empty when
+					 * the drop was a move, was blocked, or was denied by the
+					 * consumer. Includes the single-swap case as a length-1 array.
+					 */
+					displacedPlacements: { type: "object[]" },
+					/** The outcome of the drop */
+					result: { type: "object" },
+					/** The native browser event */
+					browserEvent: { type: "object" },
+				},
+			},
+			/**
+			 * Fired when an item rotation is requested. Call preventDefault() to deny.
+			 */
+			rotateRequested: {
+				allowPreventDefault: true,
+				parameters: {
+					/** The item being rotated */
+					item: { type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem" },
+					/** Rotation before the change */
+					oldRotation: { type: "ui5.misc.util.gridvis.advancedtablar.Rotation" },
+					/** Requested new rotation */
+					newRotation: { type: "ui5.misc.util.gridvis.advancedtablar.Rotation" },
+					/**
+					 * Target 1-based column after rotation. Equals the item's current
+					 * column unless `placementMode` is `NearestFit` and the rotated
+					 * footprint required a repositioning.
+					 */
+					newColumn: { type: "int" },
+					/**
+					 * Target 1-based row after rotation. Equals the item's current
+					 * row unless `placementMode` is `NearestFit` and the rotated
+					 * footprint required a repositioning.
+					 */
+					newRow: { type: "int" },
+					/** The native browser event */
+					browserEvent: { type: "object" },
+				},
+			},
+		},
+	};
+
+	static readonly renderer = AdvancedTablarRenderer;
+
+	private _dropIndicator!: HTMLElement | undefined;
+	private _indicatorGrid!: HTMLElement | undefined;
+	/**
+	 * Swap-destination overlay nodes, keyed by displaced item id. Reused across
+	 * drag-over updates (repositioned, not recreated); stale entries are
+	 * removed when the displaced set shrinks, and all entries are cleared on
+	 * drag end.
+	 */
+	private _swapDestinationIndicators!: Map<string, HTMLElement> | undefined;
+	private _resourceBundle!: ResourceBundle | undefined;
+	private _dndConfigured!: boolean;
+	private _focusedItemIndex!: number;
+	private _rendererApi: AdvancedTablarRendererApi | null = null;
+	private _domListenerController!: AbortController | undefined;
+	private _itemNavigation!: AdvancedTablarFocusDelegate | undefined;
+	private _keyboardDragState!:
+		| {
+				draggedItem: AdvancedTablarItem;
+				indicatorCol: number;
+				indicatorRow: number;
+				indicatorState: "valid" | "swap" | "blocked";
+				tentativeRotation: Rotation;
+		  }
+		| undefined;
+
+	/**
+	 * Source rectangles of items whose grid positions are about to change,
+	 * captured before invalidation so `onAfterRendering` can FLIP them to
+	 * their new positions. Cleared after the animation is kicked off (or
+	 * when the render produces no movement).
+	 */
+	private _pendingFlip!: Map<AdvancedTablarItem, DOMRect> | undefined;
+
+	init(): void {
+		super.init();
+		this._dropIndicator = undefined;
+		this._indicatorGrid = undefined;
+		this._swapDestinationIndicators = undefined;
+		this._resourceBundle = undefined;
+		this._dndConfigured = false;
+		this._focusedItemIndex = 0;
+		this._domListenerController = undefined;
+		this._keyboardDragState = undefined;
+		this._pendingFlip = undefined;
+
+		// @ts-expect-error: DOM refs are set in onAfterRendering.
+		this._itemNavigation = new AdvancedTablarFocusDelegate(null, []);
+		this._itemNavigation.setCycling(false);
+		this.addEventDelegate(this._itemNavigation);
+	}
+
+	/** Returns the ItemNavigation delegate instance (exposed for testing). */
+	getItemNavigation(): ItemNavigation | undefined {
+		return this._itemNavigation;
+	}
+
+	/**
+	 * Bridge accessor used by the renderer only. Underscore-prefixed to
+	 * signal private-by-convention; the `AdvancedTablarRendererApi` structural type
+	 * lets the renderer call it without an unsafe cast.
+	 *
+	 * @internal
+	 */
+	_getRendererApi(): AdvancedTablarRendererApi {
+		if (!this._rendererApi) {
+			this._rendererApi = {
+				_getFocusedItemIndex: () => this._focusedItemIndex,
+			};
+		}
+		return this._rendererApi;
+	}
+
+	/** Moves focus to the item at `index`. Roving tabindex is handled by {@link AdvancedTablarFocusDelegate}. */
+	private _focusItem(index: number): void {
+		const items = this.getItems();
+		if (index < 0 || index >= items.length) return;
+
+		const nextDom = items[index]?.getDomRef();
+		if (nextDom) {
+			(nextDom as HTMLElement).focus();
+		}
+
+		this._focusedItemIndex = index;
+	}
+
+	private _getResourceBundle(): ResourceBundle | undefined {
+		if (!this._resourceBundle) {
+			this._resourceBundle = Lib.getResourceBundleFor("ui5.misc.util");
+		}
+		return this._resourceBundle;
+	}
+
+	/**
+	 * Get effective spans for a given rotation value (used for tentative rotation during DnD).
+	 */
+	private _getSpansForRotation(
+		item: AdvancedTablarItem,
+		rotation: Rotation,
+	): { columnSpan: number; rowSpan: number } {
+		if (rotation === 90 || rotation === 270) {
+			return { columnSpan: item.getRowSpan(), rowSpan: item.getColumnSpan() };
+		}
+		return { columnSpan: item.getColumnSpan(), rowSpan: item.getRowSpan() };
+	}
+
+	private _announce(key: string, ...args: (string | number)[]): void {
+		const rb = this._getResourceBundle();
+		if (!rb) return;
+		const text = rb.getText(key, args.map(String)) ?? "";
+		InvisibleMessage.getInstance().announce(text, InvisibleMessageMode.Polite);
+	}
+
+	/**
+	 * Sets the number of columns in the grid.
+	 *
+	 * Cancels any active keyboard drag and discards any pending FLIP capture
+	 * before applying the change, because the drag indicator, position data,
+	 * and captured rectangles all become invalid when grid dimensions change.
+	 *
+	 * @param value - New column count (default 1)
+	 * @returns Reference to `this` for method chaining
+	 */
+	setColumns(value: number): this {
+		if (value !== this.getColumns()) {
+			this._cancelKeyboardDrag();
+			this._pendingFlip = undefined;
+		}
+		this.setProperty("columns", value);
+		return this;
+	}
+
+	/**
+	 * Sets the number of rows in the grid.
+	 *
+	 * Cancels any active keyboard drag and discards any pending FLIP capture
+	 * before applying the change, because the drag indicator, position data,
+	 * and captured rectangles all become invalid when grid dimensions change.
+	 *
+	 * @param value - New row count (default 1)
+	 * @returns Reference to `this` for method chaining
+	 */
+	setRows(value: number): this {
+		if (value !== this.getRows()) {
+			this._cancelKeyboardDrag();
+			this._pendingFlip = undefined;
+		}
+		this.setProperty("rows", value);
+		return this;
+	}
+
+	/**
+	 * Sets the grid rotation.
+	 *
+	 * Cancels any active keyboard drag and discards any pending FLIP capture
+	 * before applying the change, because the drag indicator, position data,
+	 * and captured rectangles all become invalid when the coordinate system
+	 * rotates.
+	 *
+	 * @param value - New rotation (default 0)
+	 * @returns Reference to `this` for method chaining
+	 */
+	setRotation(value: Rotation): this {
+		if (value !== this.getRotation()) {
+			this._cancelKeyboardDrag();
+			this._pendingFlip = undefined;
+		}
+		this.setProperty("rotation", value);
+		return this;
+	}
+
+	/**
+	 * Check whether a rectangle of the given span fits at the given position on
+	 * this grid, and if not, which existing items would collide.
+	 *
+	 * Read-only. The method never mutates the control or its items.
+	 *
+	 * Coordinates are 1-based logical grid coordinates (the same space
+	 * `AdvancedTablarItem.getColumn()` / `getRow()` report). Rotation is a rendering
+	 * transform and does not change which logical cells items occupy, so this
+	 * method returns identical results regardless of the current `rotation`.
+	 *
+	 * Typical use is consumer-driven validation before committing a position or
+	 * span change (e.g. a resize toolbar that asks "would this grow fit?" before
+	 * calling `setColumnSpan`).
+	 *
+	 * @param column - 1-based target column
+	 * @param row - 1-based target row
+	 * @param columnSpan - Number of columns the rectangle spans
+	 * @param rowSpan - Number of rows the rectangle spans
+	 * @param excludeId - Optional id of an item to ignore during the scan (pass
+	 *                    the id of the item being moved or resized so it does
+	 *                    not collide with itself)
+	 * @returns `{ fits: true, collidingItems: [] }` when the rectangle fits;
+	 *          `{ fits: false, collidingItems: [...] }` when it overlaps existing
+	 *          items; `{ fits: false, collidingItems: [] }` when the rectangle
+	 *          is out of grid bounds.
+	 */
+	checkPlacement(
+		column: number,
+		row: number,
+		columnSpan: number,
+		rowSpan: number,
+		excludeId?: string,
+	): { fits: boolean; collidingItems: AdvancedTablarItem[] } {
+		const { fits, occupyingItems } = checkCollision(
+			column,
+			row,
+			columnSpan,
+			rowSpan,
+			this.getColumns(),
+			this.getRows(),
+			this.getItems(),
+			excludeId,
+		);
+		return { fits, collidingItems: occupyingItems };
+	}
+
+	/**
+	 * Suggest the nearest grid cell where a rectangle of the given span would
+	 * fit without colliding with any existing item or exceeding grid bounds.
+	 *
+	 * Read-only. The method never mutates the control or its items; it
+	 * returns a suggested position for the consumer to apply (or ignore).
+	 *
+	 * The search is anchored at `(column, row)` and expands outward to the
+	 * nearest free cell by Manhattan distance. If the anchor itself is free
+	 * the anchor comes back unchanged.
+	 *
+	 * Typical use is programmatic placement where the intended cell is
+	 * occupied and the consumer wants the library's opinion on where an
+	 * item should go instead. `placementMode` does NOT apply here: setter-
+	 * driven position changes (`setColumn` / `setRow`) always store their
+	 * argument verbatim, and this helper only suggests, never commits.
+	 *
+	 * @example
+	 * ```ts
+	 * const spot = advancedtablar.findNearestFreePosition(5, 4, item.getColumnSpan(), item.getRowSpan(), item.getId());
+	 * if (spot) {
+	 *   item.setColumn(spot.column);
+	 *   item.setRow(spot.row);
+	 * }
+	 * ```
+	 *
+	 * @param column - 1-based column anchoring the search
+	 * @param row - 1-based row anchoring the search
+	 * @param columnSpan - Number of columns the rectangle spans. For an item
+	 *                     with per-item rotation (`90` / `270`), pass
+	 *                     `item.getEffectiveSpans().columnSpan` so the search
+	 *                     matches the item's rendered footprint.
+	 * @param rowSpan - Number of rows the rectangle spans. Same rotation
+	 *                  caveat as `columnSpan`.
+	 * @param excludeId - Optional id of an item to ignore during the scan
+	 *                    (pass the id of an item already on the grid so its
+	 *                    own footprint does not block the search)
+	 * @returns The nearest free `{ column, row }` position, or `null` when
+	 *          the grid has no cell that fits the rectangle.
+	 */
+	findNearestFreePosition(
+		column: number,
+		row: number,
+		columnSpan: number,
+		rowSpan: number,
+		excludeId?: string,
+	): { column: number; row: number } | null {
+		return findNearestFreePosition({
+			columnSpan,
+			rowSpan,
+			sourceCol: column,
+			sourceRow: row,
+			maxColumns: this.getColumns(),
+			maxRows: this.getRows(),
+			existingItems: this.getItems(),
+			excludeIds: excludeId !== undefined ? [excludeId] : [],
+		});
+	}
+
+	onBeforeRendering(): void {
+		if (this._keyboardDragState && this._keyboardDragState.draggedItem.getLocked()) {
+			this._cancelKeyboardDrag();
+		}
+
+		// Only recreate DnD config when the enabled state changes
+		const shouldEnable = this.getDragDropEnabled();
+		if (shouldEnable !== this._dndConfigured) {
+			this.destroyDragDropConfig();
+			if (shouldEnable) {
+				const dragInfo = new DragInfo({ sourceAggregation: "items" });
+				dragInfo.attachDragStart((event: DragInfo$DragStartEvent) =>
+					this._onDragStart(event),
+				);
+				dragInfo.attachDragEnd((event) => this._onDragEnd(event));
+				this.addDragDropConfig(dragInfo);
+
+				const dropInfo = new DropInfo();
+				dropInfo.attachDragOver((event: DropInfo$DragOverEvent) => this._onDragOver(event));
+				dropInfo.attachDrop((event: DropInfo$DropEvent) => this._onDrop(event));
+				this.addDragDropConfig(dropInfo);
+			}
+			this._dndConfigured = shouldEnable;
+		}
+	}
+
+	onAfterRendering(): void {
+		// Run any pending FLIP animation first so the displaced item starts
+		// transitioning before we touch indicator refs / event listeners.
+		this._runPendingFlip();
+
+		// Re-render replaces the DOM, so stale indicator refs must be dropped.
+		// Keyboard drag cancellation is handled explicitly by the setColumns/
+		// setRows/setRotation setters; this hook only clears DOM-coupled refs.
+		this._dropIndicator = undefined;
+		this._indicatorGrid = undefined;
+		this._swapDestinationIndicators = undefined;
+
+		// Clamp focused index to valid range
+		const items = this.getItems();
+		if (items.length > 0) {
+			this._focusedItemIndex = Math.min(this._focusedItemIndex, items.length - 1);
+		} else {
+			// When the aggregation empties, leaving _focusedItemIndex at its
+			// old value would point past the end after the next setItems(),
+			// and the focusin listener would mis-record indices relative to
+			// the new array.
+			this._focusedItemIndex = 0;
+		}
+
+		const domRef = this.getDomRef() as HTMLElement | null;
+		if (this._itemNavigation && domRef) {
+			const itemDomRefs = items
+				.map((it) => it.getDomRef() as HTMLElement | null)
+				.filter((el): el is HTMLElement => el !== null);
+			this._itemNavigation.setRootDomRef(domRef);
+			this._itemNavigation.setItemDomRefs(itemDomRefs);
+			this._itemNavigation.setSelectedIndex(this._focusedItemIndex);
+		}
+
+		// apiVersion 4 patches DOM in place; abort prior listeners to avoid accumulation.
+		this._domListenerController?.abort();
+		this._domListenerController = new AbortController();
+		const { signal } = this._domListenerController;
+
+		if (domRef) {
+			// Closure captures the same `items` snapshot that was passed to
+			// `setItemDomRefs`, so the index we store stays consistent with
+			// `ItemNavigation.iFocusedIndex` even if the aggregation mutates
+			// before the next render replaces this listener.
+			const itemsSnapshot = items;
+			domRef.addEventListener(
+				"focusin",
+				(e: FocusEvent) => {
+					const target = e.target as HTMLElement;
+					const idx = itemsSnapshot.findIndex((it) => it.getDomRef()?.contains(target));
+					if (idx >= 0) {
+						this._focusedItemIndex = idx;
+					}
+				},
+				{ signal },
+			);
+
+			domRef.addEventListener(
+				"focusout",
+				(e: FocusEvent) => {
+					if (this._keyboardDragState) {
+						const related = e.relatedTarget as HTMLElement | null;
+						if (!related || !domRef.contains(related)) {
+							this._cancelKeyboardDrag();
+						}
+					}
+				},
+				{ signal },
+			);
+		}
+	}
+
+	/** Handle tap/click - map pixel position to grid cell. */
+	ontap(event: jQuery.Event): void {
+		const domRef = this.getDomRef() as HTMLElement | null;
+		if (!domRef) return;
+
+		const nativeEvent = event.originalEvent ?? event;
+		const clientX = (nativeEvent as { clientX?: number }).clientX;
+		const clientY = (nativeEvent as { clientY?: number }).clientY;
+		if (clientX === undefined || clientY === undefined) return;
+
+		const pos = this._pixelToLogical(domRef, clientX, clientY);
+
+		const item = this.getItems().find((it) => {
+			const col = it.getColumn();
+			const row = it.getRow();
+			const itSpans = it.getEffectiveSpans();
+			return (
+				pos.column >= col &&
+				pos.column < col + itSpans.columnSpan &&
+				pos.row >= row &&
+				pos.row < row + itSpans.rowSpan
+			);
+		});
+
+		this.firePress({
+			column: pos.column,
+			row: pos.row,
+			item: item ?? undefined,
+			browserEvent: nativeEvent,
+		});
+	}
+
+	/**
+	 * Read the parsed grid track sizes and gaps from the rendered AdvancedTablar DOM.
+	 * Used by mouse-drag handlers so pixel→cell mapping reflects how the
+	 * browser actually laid out the grid (rather than naively dividing the
+	 * container width by the column count, which is wrong for any non-`1fr`
+	 * cell sizing or whenever a gap is configured).
+	 *
+	 * Callers on the mouse-drag hot path cache the result in the drag session
+	 * and reuse it across every `dragover` frame; track sizes cannot change
+	 * mid-drag because dimension setters cancel the drag first.
+	 */
+	private _readGridTracks(domRef: Element): {
+		columnTracks: number[];
+		rowTracks: number[];
+		columnGap: number;
+		rowGap: number;
+	} {
+		const cs = getComputedStyle(domRef);
+		const parseTracks = (s: string): number[] =>
+			s
+				.split(/\s+/)
+				.filter(Boolean)
+				.map((t) => Number.parseFloat(t))
+				.filter((n) => Number.isFinite(n));
+		const parseGap = (s: string): number => {
+			const n = Number.parseFloat(s);
+			return Number.isFinite(n) ? n : 0;
+		};
+		return {
+			columnTracks: parseTracks(cs.gridTemplateColumns),
+			rowTracks: parseTracks(cs.gridTemplateRows),
+			columnGap: parseGap(cs.columnGap),
+			rowGap: parseGap(cs.rowGap),
+		};
+	}
+
+	/**
+	 * Map a pointer's client-space coordinates to a 1-based logical grid cell.
+	 *
+	 * Callers on the mouse-drag hot path (`_onDragOver`, `_onDrop`) should
+	 * supply pre-read `tracks` from the drag session to avoid calling
+	 * `getComputedStyle` on every mouse event. Track sizes cannot change
+	 * mid-drag because the dimension setters (`setColumns`/`setRows`/
+	 * `setRotation`) and size setters trigger re-renders that cancel the drag.
+	 * Falls back to reading on the spot when `tracks` is omitted (`ontap`,
+	 * `_onDragStart` itself).
+	 */
+	private _pixelToLogical(
+		domRef: HTMLElement,
+		clientX: number,
+		clientY: number,
+		tracks?: Pick<
+			ReturnType<AdvancedTablar["_readGridTracks"]>,
+			"columnTracks" | "rowTracks" | "columnGap" | "rowGap"
+		>,
+	): { column: number; row: number } {
+		const rect = domRef.getBoundingClientRect();
+		const t = tracks ?? this._readGridTracks(domRef);
+		return calculatePosition(
+			this.getRotation(),
+			t.columnTracks,
+			t.rowTracks,
+			t.columnGap,
+			t.rowGap,
+			clientX - rect.left,
+			clientY - rect.top,
+			this.getRows(),
+			this.getColumns(),
+		);
+	}
+
+	private _onDragStart(event: DragInfo$DragStartEvent): void {
+		const dragSession = event.getParameter("dragSession");
+		const browserEvent = event.getParameter("browserEvent");
+		if (!dragSession || !browserEvent) return;
+
+		const domRef = this.getDomRef();
+		if (!domRef) return;
+
+		const draggedControl = event.getParameter("target") as AdvancedTablarItem | undefined;
+		if (!draggedControl) return;
+
+		if (draggedControl.getLocked()) {
+			event.preventDefault();
+			return;
+		}
+
+		const allowed = this.fireDragStart({
+			draggedItem: draggedControl,
+			sourceColumn: draggedControl.getColumn(),
+			sourceRow: draggedControl.getRow(),
+			browserEvent,
+		});
+		if (!allowed) {
+			event.preventDefault();
+			return;
+		}
+
+		const tracks = this._readGridTracks(domRef);
+		const pos = this._pixelToLogical(
+			domRef as HTMLElement,
+			browserEvent.clientX,
+			browserEvent.clientY,
+			tracks,
+		);
+
+		dragSession.setComplexData("advancedtablarStartPos", pos);
+		dragSession.setComplexData("advancedtablarDraggedControl", draggedControl);
+		// Cache the parsed tracks so _onDragOver / _onDrop can skip the
+		// forced-sync-layout caused by getComputedStyle on every mouse event.
+		// Track sizes are stable for the lifetime of the drag (property setters
+		// that would change them cancel the drag first).
+		dragSession.setComplexData("advancedtablarGridTracks", tracks);
+	}
+
+	private _onDragEnd(event: DragInfo$DragEndEvent): void {
+		this._removeDropIndicator();
+		const dragSession = event.getParameter("dragSession");
+		const item = dragSession?.getComplexData("advancedtablarDraggedControl") as
+			| AdvancedTablarItem
+			| undefined;
+		if (item) {
+			this.fireDragEnd({
+				draggedItem: item,
+				browserEvent: event.getParameter("browserEvent"),
+			});
+		}
+	}
+
+	private _onDragOver(event: DropInfo$DragOverEvent): void {
+		const dragSession = event.getParameter("dragSession");
+		const browserEvent = event.getParameter("browserEvent");
+		if (!dragSession || !browserEvent) return;
+
+		const draggedControl = dragSession.getComplexData("advancedtablarDraggedControl") as
+			| AdvancedTablarItem
+			| undefined;
+		if (!draggedControl) return;
+
+		const domRef = this.getDomRef();
+		if (!domRef) return;
+
+		const startPos = dragSession.getComplexData("advancedtablarStartPos") as
+			| { column: number; row: number }
+			| undefined;
+		if (!startPos) return;
+
+		const cachedTracks = dragSession.getComplexData("advancedtablarGridTracks") as
+			| ReturnType<AdvancedTablar["_readGridTracks"]>
+			| undefined;
+
+		// Reuse a single `getBoundingClientRect` read for both the
+		// out-of-grid check and the pixel-to-cell math, so the hot path
+		// has exactly one forced-sync-layout boundary per dragover.
+		// If the cursor is outside the pixel extent of the explicit grid
+		// tracks (e.g. the AdvancedTablar stretches to fill its flex parent and
+		// the cursor is over the empty decorative background around the
+		// cells), hide the drop indicator. Without this, `findTrackIndex`
+		// clamps out-of-range positions to the last track, pinning the
+		// indicator at the last column / row regardless of how far the
+		// cursor moves, which feels like the drag is stuck.
+		const rect = (domRef as HTMLElement).getBoundingClientRect();
+		const tracks = cachedTracks ?? this._readGridTracks(domRef);
+		const xRel = browserEvent.clientX - rect.left;
+		const yRel = browserEvent.clientY - rect.top;
+		const colCount = tracks.columnTracks.length;
+		const rowCount = tracks.rowTracks.length;
+		let totalColsPx = tracks.columnGap * Math.max(0, colCount - 1);
+		for (let i = 0; i < colCount; i++) totalColsPx += tracks.columnTracks[i];
+		let totalRowsPx = tracks.rowGap * Math.max(0, rowCount - 1);
+		for (let i = 0; i < rowCount; i++) totalRowsPx += tracks.rowTracks[i];
+		if (xRel < 0 || yRel < 0 || xRel > totalColsPx || yRel > totalRowsPx) {
+			this._removeDropIndicator();
+			return;
+		}
+
+		const dropPos = calculatePosition(
+			this.getRotation(),
+			tracks.columnTracks,
+			tracks.rowTracks,
+			tracks.columnGap,
+			tracks.rowGap,
+			xRel,
+			yRel,
+			this.getRows(),
+			this.getColumns(),
+		);
+
+		const offset = calculateDragOffset(
+			draggedControl.getColumn(),
+			draggedControl.getRow(),
+			startPos.column,
+			startPos.row,
+		);
+		const targetCol = dropPos.column + offset.offsetColumn;
+		const targetRow = dropPos.row + offset.offsetRow;
+
+		const draggedSpans = draggedControl.getEffectiveSpans();
+		const resolved = this._resolveDropAction(
+			draggedControl,
+			targetCol,
+			targetRow,
+			draggedSpans,
+		);
+
+		this._updateDropIndicator(
+			targetCol,
+			targetRow,
+			draggedSpans.columnSpan,
+			draggedSpans.rowSpan,
+			actionToIndicatorState(resolved.action),
+			resolved.displacedPlacements,
+		);
+	}
+
+	/**
+	 * Updates the visual drop indicator overlay during drag.
+	 *
+	 * The indicator uses three visual states:
+	 * - **valid** (green): The target position is empty and the item fits.
+	 * - **swap** (orange): The target is occupied but a swap is feasible.
+	 * - **blocked** (red): The item cannot be placed at this position.
+	 */
+	private _updateDropIndicator(
+		column: number,
+		row: number,
+		columnSpan: number,
+		rowSpan: number,
+		state: "valid" | "swap" | "blocked",
+		displacedPlacements: DisplacementPlacement[],
+	): void {
+		const domRef = this.getDomRef();
+		if (!domRef) return;
+
+		// Create the overlay once per drag. `position: absolute` keeps it
+		// out of flow, so the parent's grid auto-sizing is unaffected and
+		// detach-before-read isn't needed. Reading the parent's computed
+		// style at first attach (not at drag start) lets any drag-scoped
+		// CSS class that changes scrollbar width or overflow take effect
+		// first, so the mirror grid's tracks match what the parent is
+		// actually laying out.
+		//
+		// On an AdvancedTablar re-render mid-drag the overlay is inserted outside
+		// the renderer's description. UI5's Patcher (apiVersion 4, see
+		// `sap/ui/core/Patcher.js` `close()`) walks from `lastChild` back
+		// to the last described child and removes everything in between,
+		// so the overlay DOM is cleaned up by UI5. `onAfterRendering`
+		// clears the matching TS refs, and the next call rebuilds.
+		// Verified at runtime.
+		if (!this._indicatorGrid) {
+			this._indicatorGrid = document.createElement("div");
+			this._indicatorGrid.classList.add("ui5MiscUtilAdvancedTablarIndicatorGrid");
+
+			this._dropIndicator = document.createElement("div");
+			this._dropIndicator.classList.add("ui5MiscUtilAdvancedTablarDropIndicator");
+			this._indicatorGrid.appendChild(this._dropIndicator);
+
+			this._swapDestinationIndicators = new Map();
+
+			const computed = getComputedStyle(domRef);
+			this._indicatorGrid.style.gridTemplateColumns = computed.gridTemplateColumns;
+			this._indicatorGrid.style.gridTemplateRows = computed.gridTemplateRows;
+			this._indicatorGrid.style.gap =
+				computed.gap || `${computed.rowGap} ${computed.columnGap}`;
+			this._indicatorGrid.style.padding = `${computed.paddingTop} ${computed.paddingRight} ${computed.paddingBottom} ${computed.paddingLeft}`;
+
+			domRef.appendChild(this._indicatorGrid);
+		}
+
+		// The primary indicator always represents the dragged item at its drop
+		// target; consistent across valid / swap / blocked. The displaced
+		// item's new home is communicated separately by `showSwapDestination`.
+		const rotated = rotateCoordinates(
+			column,
+			row,
+			columnSpan,
+			rowSpan,
+			this.getColumns(),
+			this.getRows(),
+			this.getRotation(),
+		);
+
+		// Placement is left raw: the indicator follows the cursor even when
+		// the target position would overflow the grid (a "blocked" state).
+		// Implicit-track ballooning (where CSS Grid would auto-create a
+		// track absorbing the container's remaining horizontal space when
+		// the child is placed outside the explicit tracks) is prevented
+		// at the CSS level via `grid-auto-columns: 0` / `grid-auto-rows: 0`
+		// on `.ui5MiscUtilAdvancedTablarIndicatorGrid`. That keeps out-of-bounds
+		// indicators visible on the part of the span that fits and
+		// invisible on the overflow, without freezing the indicator at
+		// the last valid placement (which felt like the drag was stuck).
+		const indicator = this._dropIndicator!;
+		indicator.style.gridColumn = `${rotated.column} / span ${rotated.columnSpan}`;
+		indicator.style.gridRow = `${rotated.row} / span ${rotated.rowSpan}`;
+
+		indicator.classList.toggle(
+			"ui5MiscUtilAdvancedTablarDropIndicator--valid",
+			state === "valid",
+		);
+		indicator.classList.toggle(
+			"ui5MiscUtilAdvancedTablarDropIndicator--swap",
+			state === "swap",
+		);
+		indicator.classList.toggle(
+			"ui5MiscUtilAdvancedTablarDropIndicator--blocked",
+			state === "blocked",
+		);
+
+		const rb = this._getResourceBundle();
+		const textKeys: Record<string, string> = {
+			valid: "ADVANCEDTABLAR_DROP_MOVE",
+			swap: "ADVANCEDTABLAR_DROP_SWAP",
+			blocked: "ADVANCEDTABLAR_DROP_BLOCKED",
+		};
+		indicator.textContent = rb?.getText(textKeys[state]) ?? state;
+
+		this._syncSwapDestinationOverlays(state, displacedPlacements);
+	}
+
+	/**
+	 * Reconcile the set of swap-destination overlay nodes with the currently
+	 * displaced placements. Overlays for items already present are repositioned
+	 * and re-labeled; new ones are created; stale ones are removed. No-op when
+	 * the indicator is not in the swap state or `showSwapDestination` is off.
+	 */
+	private _syncSwapDestinationOverlays(
+		state: "valid" | "swap" | "blocked",
+		displacedPlacements: DisplacementPlacement[],
+	): void {
+		const overlays = this._swapDestinationIndicators;
+		if (!overlays || !this._indicatorGrid) return;
+
+		const showDestinations = state === "swap" && this.getShowSwapDestination();
+		const wanted = showDestinations ? displacedPlacements : [];
+
+		const wantedIds = new Set(wanted.map((p) => p.item.getId()));
+		for (const [id, node] of overlays) {
+			if (!wantedIds.has(id)) {
+				node.remove();
+				overlays.delete(id);
+			}
+		}
+
+		for (const p of wanted) {
+			const id = p.item.getId();
+			let node = overlays.get(id);
+			if (!node) {
+				node = document.createElement("div");
+				node.classList.add("ui5MiscUtilAdvancedTablarSwapDestination");
+				this._indicatorGrid.appendChild(node);
+				overlays.set(id, node);
+			}
+			const destSpans = p.item.getEffectiveSpans();
+			const destRotated = rotateCoordinates(
+				p.column,
+				p.row,
+				destSpans.columnSpan,
+				destSpans.rowSpan,
+				this.getColumns(),
+				this.getRows(),
+				this.getRotation(),
+			);
+			node.style.gridColumn = `${destRotated.column} / span ${destRotated.columnSpan}`;
+			node.style.gridRow = `${destRotated.row} / span ${destRotated.rowSpan}`;
+			node.style.display = "flex";
+			node.textContent =
+				p.item.getIndicatorLabel() || p.item.getKey() || p.item.getTitle() || "";
+		}
+	}
+
+	private _removeDropIndicator(): void {
+		if (this._swapDestinationIndicators) {
+			for (const node of this._swapDestinationIndicators.values()) node.remove();
+			this._swapDestinationIndicators = undefined;
+		}
+		if (this._dropIndicator) {
+			this._dropIndicator.remove();
+			this._dropIndicator = undefined;
+		}
+		if (this._indicatorGrid) {
+			this._indicatorGrid.remove();
+			this._indicatorGrid = undefined;
+		}
+	}
+
+	private _onDrop(event: DropInfo$DropEvent): void {
+		this._removeDropIndicator();
+
+		const dragSession = event.getParameter("dragSession");
+		const browserEvent = event.getParameter("browserEvent");
+		const draggedControl = event.getParameter("draggedControl") as
+			| AdvancedTablarItem
+			| undefined;
+		if (!dragSession || !browserEvent || !draggedControl) return;
+
+		const domRef = this.getDomRef();
+		if (!domRef) return;
+
+		const startPos = dragSession.getComplexData("advancedtablarStartPos") as
+			| { column: number; row: number }
+			| undefined;
+		if (!startPos) return;
+
+		const cachedTracks = dragSession.getComplexData("advancedtablarGridTracks") as
+			| ReturnType<AdvancedTablar["_readGridTracks"]>
+			| undefined;
+		const dropPos = this._pixelToLogical(
+			domRef as HTMLElement,
+			browserEvent.clientX,
+			browserEvent.clientY,
+			cachedTracks,
+		);
+
+		const offset = calculateDragOffset(
+			draggedControl.getColumn(),
+			draggedControl.getRow(),
+			startPos.column,
+			startPos.row,
+		);
+		const targetCol = dropPos.column + offset.offsetColumn;
+		const targetRow = dropPos.row + offset.offsetRow;
+
+		const draggedSpans = draggedControl.getEffectiveSpans();
+
+		const sourceCol = draggedControl.getColumn();
+		const sourceRow = draggedControl.getRow();
+
+		const resolved = this._resolveDropAction(
+			draggedControl,
+			targetCol,
+			targetRow,
+			draggedSpans,
+		);
+
+		const allowed = this.fireDropRequested({
+			draggedItem: draggedControl,
+			targetColumn: targetCol,
+			targetRow: targetRow,
+			occupyingItems: resolved.occupyingItems,
+			action: resolved.action,
+			displacedPlacements: resolved.displacedPlacements,
+			browserEvent,
+		});
+
+		if (!allowed) {
+			this.fireDrop({
+				draggedItem: draggedControl,
+				sourceColumn: sourceCol,
+				sourceRow: sourceRow,
+				targetColumn: targetCol,
+				targetRow: targetRow,
+				occupyingItems: resolved.occupyingItems,
+				displacedPlacements: [],
+				result: {
+					success: false,
+					reason: "Denied by consumer",
+				} as AdvancedTablarDragResult,
+				browserEvent,
+			});
+			return;
+		}
+
+		let result: AdvancedTablarDragResult;
+		let committedPlacements: DisplacementPlacement[] = [];
+
+		if (resolved.action === "move") {
+			if (this.getDragDropAutoUpdate()) {
+				this._updateItemPositions(draggedControl, targetCol, targetRow, []);
+			}
+			result = { success: true, reason: "Moved to target position" };
+		} else if (resolved.action === "swap") {
+			committedPlacements = resolved.displacedPlacements;
+			if (this.getDragDropAutoUpdate()) {
+				this._updateItemPositions(
+					draggedControl,
+					targetCol,
+					targetRow,
+					resolved.displacedPlacements,
+				);
+			}
+			result = { success: true, reason: "Swapped with existing items" };
+		} else {
+			result = { success: false, reason: "Target position is occupied" };
+		}
+
+		this.fireDrop({
+			draggedItem: draggedControl,
+			sourceColumn: sourceCol,
+			sourceRow: sourceRow,
+			targetColumn: targetCol,
+			targetRow: targetRow,
+			occupyingItems: resolved.occupyingItems,
+			displacedPlacements: committedPlacements,
+			result,
+			browserEvent,
+		});
+	}
+
+	/**
+	 * Commit position changes for a swap or move. Relies on UI5's default
+	 * synchronous invalidation batching: multiple `setProperty` calls on
+	 * items inside the same call stack produce a single re-render of the
+	 * parent `AdvancedTablar`. This is load-bearing for the FLIP: `_captureFlipPositions`
+	 * stashes source rectangles, expects exactly one `onAfterRendering` to
+	 * follow, and `_runPendingFlip` then consumes and clears the capture.
+	 *
+	 * We do NOT pass `suppressInvalidate = true` to the intermediate calls:
+	 * the FLIP regression suite verifies that animations fire end-to-end,
+	 * and experimentally `suppressInvalidate` on the `AdvancedTablarItem` elements
+	 * prevented the displaced item's DOM from being updated in the single
+	 * render that the final call triggers. Leaving batching to UI5 is what
+	 * the tests exercise and what ships.
+	 */
+	private _updateItemPositions(
+		draggedItem: AdvancedTablarItem,
+		targetCol: number,
+		targetRow: number,
+		displacedPlacements: DisplacementPlacement[],
+	): void {
+		// Capture displaced rectangles before the property writes invalidate
+		// the control. The matching toRect is measured in onAfterRendering
+		// once UI5 has patched the DOM with the new grid-column / grid-row.
+		if (displacedPlacements.length > 0 && this._shouldAnimateSwap()) {
+			this._captureFlipPositions(displacedPlacements.map((p) => p.item));
+		}
+
+		for (const p of displacedPlacements) {
+			p.item.setProperty("column", p.column);
+			p.item.setProperty("row", p.row);
+		}
+		draggedItem.setProperty("column", targetCol);
+		draggedItem.setProperty("row", targetRow);
+	}
+
+	/**
+	 * Returns false when animation should be suppressed. Checks, in order:
+	 * the Web Animations API is available; UI5's animation mode is not `none`
+	 * or `minimal`; and the user has not set `prefers-reduced-motion: reduce`.
+	 */
+	private _shouldAnimateSwap(): boolean {
+		if (!HAS_WEB_ANIMATIONS_API) return false;
+		const mode = ControlBehavior.getAnimationMode();
+		if (mode === "none" || mode === "minimal") return false;
+		if (REDUCED_MOTION_MEDIA?.matches) return false;
+		return true;
+	}
+
+	/**
+	 * Stash the current bounding rect of each item so the next render can
+	 * compute a FLIP delta. No-op for items that have no DOM yet (e.g.
+	 * never rendered).
+	 */
+	private _captureFlipPositions(items: AdvancedTablarItem[]): void {
+		const map = new Map<AdvancedTablarItem, DOMRect>();
+		for (const item of items) {
+			const dom = item.getDomRef();
+			if (dom) map.set(item, dom.getBoundingClientRect());
+		}
+		if (map.size > 0) this._pendingFlip = map;
+	}
+
+	/**
+	 * For each captured displaced item, animate from its previous visual
+	 * position to its current resting position. Uses the Web Animations API
+	 * which handles cancellation, mid-animation re-capture, lifecycle, and
+	 * cleanup natively: no class state, no inline-style juggling, no
+	 * transitionend listener bookkeeping.
+	 */
+	private _runPendingFlip(): void {
+		const pending = this._pendingFlip;
+		if (!pending) return;
+		this._pendingFlip = undefined;
+
+		for (const [item, fromRect] of pending) {
+			const dom = item.getDomRef() as HTMLElement | null;
+			if (!dom) continue;
+
+			// Cancel any in-flight swap animation on this element so a new
+			// FLIP starts cleanly. cancel() reverts the underlying styles
+			// immediately, so getBoundingClientRect() below returns the
+			// resting (post-render) rect rather than an interpolated value.
+			for (const anim of dom.getAnimations()) {
+				if (anim.id === SWAP_ANIMATION_ID) anim.cancel();
+			}
+
+			const toRect = dom.getBoundingClientRect();
+			const dx = fromRect.left - toRect.left;
+			const dy = fromRect.top - toRect.top;
+			if (dx === 0 && dy === 0) continue;
+
+			dom.animate(
+				[{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }],
+				{
+					duration: SWAP_ANIMATION_DURATION_MS,
+					easing: SWAP_ANIMATION_EASING,
+					id: SWAP_ANIMATION_ID,
+				},
+			);
+		}
+	}
+
+	private _getPhysicalPosition(item: AdvancedTablarItem): {
+		column: number;
+		row: number;
+		columnSpan: number;
+		rowSpan: number;
+	} {
+		const spans = item.getEffectiveSpans();
+		return rotateCoordinates(
+			item.getColumn(),
+			item.getRow(),
+			spans.columnSpan,
+			spans.rowSpan,
+			this.getColumns(),
+			this.getRows(),
+			this.getRotation(),
+		);
+	}
+
+	private _getPhysicalDimensions(): { cols: number; rows: number } {
+		const isRotated = this.getRotation() === 90 || this.getRotation() === 270;
+		return {
+			cols: isRotated ? this.getRows() : this.getColumns(),
+			rows: isRotated ? this.getColumns() : this.getRows(),
+		};
+	}
+
+	/**
+	 * Navigate to the next item in a physical direction.
+	 *
+	 * Splits the move into a primary axis (the pressed direction) and a
+	 * perpendicular scan axis (the focused item's footprint on the other
+	 * axis). For each step along the primary axis, scans every physical
+	 * cell inside the focused item's perpendicular span and returns the
+	 * first item found. This makes every item adjacent to any cell of a
+	 * wide or tall focused item reachable, not only items below or beside
+	 * its top-left cell.
+	 *
+	 * Example: focused item at `col=1, row=1, columnSpan=2`. Arrow Down
+	 * scans `(1, 2)` then `(2, 2)` before advancing to row 3, so an item
+	 * at `(2, 2)` wins over an item at `(1, 3)`.
+	 *
+	 * Only orthogonal unit steps are supported; zero-delta and diagonal
+	 * calls are rejected.
+	 *
+	 * @param deltaCol - -1, 0, or +1
+	 * @param deltaRow - -1, 0, or +1
+	 */
+	private _navigateDirection(deltaCol: number, deltaRow: number): void {
+		const isVertical = deltaRow !== 0;
+		const isHorizontal = deltaCol !== 0;
+		if (isVertical === isHorizontal) return;
+
+		const items = this.getItems();
+		const focused = items[this._focusedItemIndex];
+		if (!focused) return;
+
+		const columns = this.getColumns();
+		const rows = this.getRows();
+		const rotation = this.getRotation();
+		const focusedId = focused.getId();
+		const phys = this._getPhysicalPosition(focused);
+		const dims = this._getPhysicalDimensions();
+
+		let primary: number;
+		let primaryLimit: number;
+		let primaryStep: number;
+		let scanStart: number;
+		let scanEnd: number;
+
+		if (isVertical) {
+			primary = deltaRow > 0 ? phys.row + phys.rowSpan : phys.row - 1;
+			primaryLimit = deltaRow > 0 ? dims.rows : 1;
+			primaryStep = deltaRow;
+			scanStart = phys.column;
+			scanEnd = phys.column + phys.columnSpan - 1;
+		} else {
+			primary = deltaCol > 0 ? phys.column + phys.columnSpan : phys.column - 1;
+			primaryLimit = deltaCol > 0 ? dims.cols : 1;
+			primaryStep = deltaCol;
+			scanStart = phys.row;
+			scanEnd = phys.row + phys.rowSpan - 1;
+		}
+
+		// Iteration cap as an infinite-loop backstop on top of the range check.
+		const maxIterations = Math.max(dims.rows, dims.cols);
+		for (let i = 0; i < maxIterations; i++) {
+			if (primaryStep > 0 && primary > primaryLimit) return;
+			if (primaryStep < 0 && primary < primaryLimit) return;
+
+			for (let scan = scanStart; scan <= scanEnd; scan++) {
+				const col = isVertical ? scan : primary;
+				const row = isVertical ? primary : scan;
+				const found = findItemAtPhysicalCell(col, row, items, columns, rows, rotation);
+				if (found && found.getId() !== focusedId) {
+					const idx = items.indexOf(found);
+					if (idx >= 0) this._focusItem(idx);
+					return;
+				}
+			}
+			primary += primaryStep;
+		}
+	}
+
+	onsapspace(event: jQuery.Event): void {
+		event.preventDefault();
+
+		if (!this.getDragDropEnabled()) {
+			this.onsapenter(event);
+			return;
+		}
+
+		// Space toggles: pick up if idle, drop if dragging
+		if (this._keyboardDragState) {
+			this._executeKeyboardDrop();
+			return;
+		}
+
+		const items = this.getItems();
+		const item = items[this._focusedItemIndex];
+		if (!item) return;
+		if (item.getLocked()) return;
+
+		const allowed = this.fireDragStart({
+			draggedItem: item,
+			sourceColumn: item.getColumn(),
+			sourceRow: item.getRow(),
+			browserEvent: undefined,
+		});
+		if (!allowed) return;
+
+		this._keyboardDragState = {
+			draggedItem: item,
+			indicatorCol: item.getColumn(),
+			indicatorRow: item.getRow(),
+			indicatorState: "valid",
+			tentativeRotation: item.getRotation(),
+		};
+
+		const spans = item.getEffectiveSpans();
+		this._updateDropIndicator(
+			item.getColumn(),
+			item.getRow(),
+			spans.columnSpan,
+			spans.rowSpan,
+			"valid",
+			[],
+		);
+
+		const domRef = item.getDomRef();
+		if (domRef)
+			(domRef as HTMLElement).classList.add(
+				"ui5MiscUtilAdvancedTablarCell--keyboardDragging",
+			);
+
+		this._announce(
+			"ADVANCEDTABLAR_A11Y_PICKED_UP",
+			item.getTitle() || item.getKey(),
+			item.getColumn(),
+			item.getRow(),
+		);
+	}
+
+	onsapright(event: jQuery.Event): void {
+		event.preventDefault();
+		if (this._keyboardDragState) {
+			this._moveKeyboardIndicator(1, 0);
+		} else {
+			this._navigateDirection(1, 0);
+		}
+	}
+
+	onsapleft(event: jQuery.Event): void {
+		event.preventDefault();
+		if (this._keyboardDragState) {
+			this._moveKeyboardIndicator(-1, 0);
+		} else {
+			this._navigateDirection(-1, 0);
+		}
+	}
+
+	onsapdown(event: jQuery.Event): void {
+		event.preventDefault();
+		if (this._keyboardDragState) {
+			this._moveKeyboardIndicator(0, 1);
+		} else {
+			this._navigateDirection(0, 1);
+		}
+	}
+
+	onsapup(event: jQuery.Event): void {
+		event.preventDefault();
+		if (this._keyboardDragState) {
+			this._moveKeyboardIndicator(0, -1);
+		} else {
+			this._navigateDirection(0, -1);
+		}
+	}
+
+	/**
+	 * Finds a valid position for the occupied item after a swap.
+	 *
+	 * In `Strict` mode the only valid target is the dragged item's source
+	 * position. In `NearestFit` mode the nearest collision-free position by
+	 * Manhattan distance from the source is returned.
+	 */
+	private _findSwapPosition(
+		draggedId: string,
+		draggedColSpan: number,
+		draggedRowSpan: number,
+		targetCol: number,
+		targetRow: number,
+		occItem: AdvancedTablarItem,
+		sourceCol: number,
+		sourceRow: number,
+		items: AdvancedTablarItem[],
+	): { column: number; row: number } | null {
+		const cols = this.getColumns();
+		const rows = this.getRows();
+
+		// Bail out if the dragged item itself does not fit at the target.
+		if (
+			targetCol < 1 ||
+			targetRow < 1 ||
+			targetCol + draggedColSpan - 1 > cols ||
+			targetRow + draggedRowSpan - 1 > rows
+		) {
+			return null;
+		}
+
+		if (occItem.getLocked()) {
+			return null;
+		}
+
+		const occSpans = occItem.getEffectiveSpans();
+		const draggedAtTarget = {
+			column: targetCol,
+			row: targetRow,
+			columnSpan: draggedColSpan,
+			rowSpan: draggedRowSpan,
+		};
+
+		// Strict: the displaced item relocates to an anchor whose footprint
+		// CONTAINS the dragged's source cell. Literal anchor-swap (anchor =
+		// source) is preferred; when that would overflow the grid or
+		// collide, fall back to shifted anchors. This avoids asymmetric
+		// swap behavior for differently-spanned items, e.g. a 1x1
+		// dragged onto the top cell of a 1x2 occupant can still swap,
+		// with the occupant shifting its footprint to contain the source.
+		if (this.getPlacementMode() === "Strict") {
+			const otherItems = items.filter(
+				(it) => it.getId() !== draggedId && it.getId() !== occItem.getId(),
+			);
+			const occCS = occSpans.columnSpan;
+			const occRS = occSpans.rowSpan;
+
+			const minAc = Math.max(1, sourceCol - occCS + 1);
+			const maxAc = Math.min(sourceCol, cols - occCS + 1);
+			const minAr = Math.max(1, sourceRow - occRS + 1);
+			const maxAr = Math.min(sourceRow, rows - occRS + 1);
+
+			const overlapsDraggedAt = (ac: number, ar: number): boolean => {
+				const overlapsCol = !(
+					draggedAtTarget.column >= ac + occCS ||
+					ac >= draggedAtTarget.column + draggedAtTarget.columnSpan
+				);
+				const overlapsRow = !(
+					draggedAtTarget.row >= ar + occRS ||
+					ar >= draggedAtTarget.row + draggedAtTarget.rowSpan
+				);
+				return overlapsCol && overlapsRow;
+			};
+
+			const candidates: Array<{ col: number; row: number; dist: number }> = [];
+			for (let ar = minAr; ar <= maxAr; ar++) {
+				for (let ac = minAc; ac <= maxAc; ac++) {
+					const dist = Math.abs(sourceCol - ac) + Math.abs(sourceRow - ar);
+					candidates.push({ col: ac, row: ar, dist });
+				}
+			}
+			candidates.sort((a, b) => a.dist - b.dist);
+
+			for (const cand of candidates) {
+				if (overlapsDraggedAt(cand.col, cand.row)) continue;
+				const fit = checkCollision(
+					cand.col,
+					cand.row,
+					occCS,
+					occRS,
+					cols,
+					rows,
+					otherItems,
+				);
+				if (fit.fits) {
+					return { column: cand.col, row: cand.row };
+				}
+			}
+			return null;
+		}
+
+		// NearestFit: axis-biased search for the displaced item's landing spot.
+		// The hint makes a drag down push the displaced up within the same
+		// column rather than jumping diagonally.
+		return findNearestFreePosition({
+			columnSpan: occSpans.columnSpan,
+			rowSpan: occSpans.rowSpan,
+			sourceCol,
+			sourceRow,
+			maxColumns: cols,
+			maxRows: rows,
+			existingItems: items,
+			excludeIds: [draggedId, occItem.getId()],
+			extraBlockers: [draggedAtTarget],
+			axisHint: { deltaCol: targetCol - sourceCol, deltaRow: targetRow - sourceRow },
+		});
+	}
+
+	/**
+	 * Applies the consumer's dropFilter to an already-computed state.
+	 * If the filter returns false, overrides the state to "blocked".
+	 *
+	 * Generic over the non-blocked state so both indicator states
+	 * (`"valid"` / `"swap"`) from `_onDragOver` and action states
+	 * (`"move"` / `"swap"`) from `_onDrop` can share the same predicate.
+	 */
+	private _applyDropFilter<T extends string>(
+		col: number,
+		row: number,
+		draggedItem: AdvancedTablarItem,
+		state: T | "blocked",
+		occupyingItems: AdvancedTablarItem[],
+		displacedPlacements: DisplacementPlacement[],
+	): T | "blocked" {
+		if (state === "blocked") return "blocked";
+		// The metadata declares `dropFilter` as `type: "function"`, so the
+		// generated `getDropFilter()` returns `Function | null` and cannot
+		// express the concrete signature. Narrow it here against the
+		// consumer-facing contract documented in JSDoc and README.
+		const filter = this.getDropFilter() as
+			| ((
+					draggedItem: AdvancedTablarItem,
+					column: number,
+					row: number,
+					occupyingItems: AdvancedTablarItem[],
+					displacedPlacements: DisplacementPlacement[],
+			  ) => boolean)
+			| null;
+		if (
+			typeof filter === "function" &&
+			!filter(draggedItem, col, row, occupyingItems, displacedPlacements)
+		) {
+			return "blocked";
+		}
+		return state;
+	}
+
+	/**
+	 * Single source of truth for turning a candidate drop position into an
+	 * action. Runs the collision check, applies the swap-mode gate (including
+	 * single- vs multi-item displacement), and folds the consumer `dropFilter`
+	 * into the result. Used by every drag-over / drop / rotation path so that
+	 * indicator rendering and commit logic can never drift apart.
+	 *
+	 * `displacedPlacements` is populated only when `action === "swap"`. For a
+	 * single-item swap it is a length-1 array (the displaced occupant plus its
+	 * new position); for a multi-item swap it contains one entry per displaced
+	 * occupant. Ordering matches `occupyingItems`.
+	 */
+	private _resolveDropAction(
+		draggedItem: AdvancedTablarItem,
+		targetCol: number,
+		targetRow: number,
+		draggedSpans: { columnSpan: number; rowSpan: number },
+	): {
+		action: "move" | "swap" | "blocked";
+		occupyingItems: AdvancedTablarItem[];
+		displacedPlacements: DisplacementPlacement[];
+	} {
+		const items = this.getItems();
+		const collision = checkCollision(
+			targetCol,
+			targetRow,
+			draggedSpans.columnSpan,
+			draggedSpans.rowSpan,
+			this.getColumns(),
+			this.getRows(),
+			items,
+			draggedItem.getId(),
+		);
+
+		let action: "move" | "swap" | "blocked" = "blocked";
+		let displacedPlacements: DisplacementPlacement[] = [];
+
+		if (collision.fits) {
+			action = "move";
+		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length >= 1) {
+			// `checkCollision` returns `occupyingItems: []` on out-of-bounds targets.
+			// Gating on `length >= 1` keeps those cases in "blocked" and prevents the
+			// swap branches from treating an empty displacement list as a successful
+			// no-op commit that would otherwise land the dragged item at the invalid
+			// target coordinates.
+			const swapMode = this.getSwapMode();
+			const sourceCol = draggedItem.getColumn();
+			const sourceRow = draggedItem.getRow();
+			if (swapMode === "Single") {
+				if (collision.occupyingItems.length === 1) {
+					const occItem = collision.occupyingItems[0];
+					const swapPos = this._findSwapPosition(
+						draggedItem.getId(),
+						draggedSpans.columnSpan,
+						draggedSpans.rowSpan,
+						targetCol,
+						targetRow,
+						occItem,
+						sourceCol,
+						sourceRow,
+						items,
+					);
+					if (swapPos !== null) {
+						action = "swap";
+						displacedPlacements = [
+							{ item: occItem, column: swapPos.column, row: swapPos.row },
+						];
+					}
+				}
+			} else {
+				// Multi swap: handles any occupying-item count (including 1).
+				// Source rect uses the dragged item's CURRENT effective spans.
+				// For in-place rotation these differ from `draggedSpans` (the
+				// post-rotation indicator footprint), and the cells the item
+				// is actually vacating are bounded by the original spans.
+				const sourceSpans = draggedItem.getEffectiveSpans();
+				const placements = findMultiItemDisplacement({
+					draggedNewRect: {
+						column: targetCol,
+						row: targetRow,
+						columnSpan: draggedSpans.columnSpan,
+						rowSpan: draggedSpans.rowSpan,
+					},
+					draggedSourceRect: {
+						column: sourceCol,
+						row: sourceRow,
+						columnSpan: sourceSpans.columnSpan,
+						rowSpan: sourceSpans.rowSpan,
+					},
+					occupyingItems: collision.occupyingItems,
+					maxColumns: this.getColumns(),
+					maxRows: this.getRows(),
+					allItems: items,
+					draggedItemId: draggedItem.getId(),
+					placementMode: this.getPlacementMode(),
+				});
+				if (placements !== null) {
+					action = "swap";
+					displacedPlacements = placements;
+				}
+			}
+		}
+
+		action = this._applyDropFilter(
+			targetCol,
+			targetRow,
+			draggedItem,
+			action,
+			collision.occupyingItems,
+			displacedPlacements,
+		);
+		if (action !== "swap") displacedPlacements = [];
+
+		return { action, occupyingItems: collision.occupyingItems, displacedPlacements };
+	}
+
+	private _moveKeyboardIndicator(physDeltaCol: number, physDeltaRow: number): void {
+		const state = this._keyboardDragState;
+		if (!state) return;
+
+		const draggedItem = state.draggedItem;
+		const draggedSpans = this._getSpansForRotation(draggedItem, state.tentativeRotation);
+		const currentPhys = rotateCoordinates(
+			state.indicatorCol,
+			state.indicatorRow,
+			draggedSpans.columnSpan,
+			draggedSpans.rowSpan,
+			this.getColumns(),
+			this.getRows(),
+			this.getRotation(),
+		);
+
+		const newPhysCol = currentPhys.column + physDeltaCol;
+		const newPhysRow = currentPhys.row + physDeltaRow;
+		const dims = this._getPhysicalDimensions();
+
+		if (newPhysCol < 1 || newPhysCol + currentPhys.columnSpan - 1 > dims.cols) return;
+		if (newPhysRow < 1 || newPhysRow + currentPhys.rowSpan - 1 > dims.rows) return;
+
+		const logical = mapPhysicalToLogical(
+			newPhysCol,
+			newPhysRow,
+			this.getColumns(),
+			this.getRows(),
+			this.getRotation(),
+		);
+
+		state.indicatorCol = logical.column;
+		state.indicatorRow = logical.row;
+
+		const resolved = this._resolveDropAction(
+			draggedItem,
+			logical.column,
+			logical.row,
+			draggedSpans,
+		);
+		const indicatorState = actionToIndicatorState(resolved.action);
+		state.indicatorState = indicatorState;
+
+		this._updateDropIndicator(
+			logical.column,
+			logical.row,
+			draggedSpans.columnSpan,
+			draggedSpans.rowSpan,
+			indicatorState,
+			resolved.displacedPlacements,
+		);
+
+		if (indicatorState === "swap" && resolved.occupyingItems.length > 0) {
+			const swapItem = resolved.occupyingItems[0];
+			this._announce(
+				"ADVANCEDTABLAR_A11Y_INDICATOR_SWAP",
+				logical.column,
+				logical.row,
+				swapItem.getTitle() || swapItem.getKey() || "",
+			);
+		} else {
+			const announceKey =
+				indicatorState === "valid"
+					? "ADVANCEDTABLAR_A11Y_INDICATOR_MOVE"
+					: "ADVANCEDTABLAR_A11Y_INDICATOR_BLOCKED";
+			this._announce(announceKey, logical.column, logical.row);
+		}
+	}
+
+	onsaphome(event: jQuery.Event): void {
+		event.preventDefault();
+		if (this.getItems().length > 0) this._focusItem(0);
+	}
+
+	onsapend(event: jQuery.Event): void {
+		event.preventDefault();
+		const items = this.getItems();
+		if (items.length > 0) this._focusItem(items.length - 1);
+	}
+
+	onsapenter(event: jQuery.Event): void {
+		const target = event.target as HTMLElement | undefined;
+		if (!target) return;
+		const item = this.getItems().find((it) => it.getDomRef()?.contains(target));
+		if (!item) return;
+
+		this.firePress({
+			column: item.getColumn(),
+			row: item.getRow(),
+			item,
+			browserEvent: event.originalEvent ?? event,
+		});
+	}
+
+	private _executeKeyboardDrop(): void {
+		const state = this._keyboardDragState;
+		if (!state) return;
+
+		if (state.indicatorState === "blocked") {
+			this._announce(
+				"ADVANCEDTABLAR_A11Y_INDICATOR_BLOCKED",
+				state.indicatorCol,
+				state.indicatorRow,
+			);
+			return;
+		}
+
+		const draggedItem = state.draggedItem;
+		const targetCol = state.indicatorCol;
+		const targetRow = state.indicatorRow;
+		const sourceCol = draggedItem.getColumn();
+		const sourceRow = draggedItem.getRow();
+		const tentativeRotation = state.tentativeRotation;
+
+		const draggedSpans = this._getSpansForRotation(draggedItem, tentativeRotation);
+		const resolved = this._resolveDropAction(draggedItem, targetCol, targetRow, draggedSpans);
+
+		if (resolved.action === "blocked") {
+			this._cancelKeyboardDrag();
+			this.fireDrop({
+				draggedItem,
+				sourceColumn: sourceCol,
+				sourceRow: sourceRow,
+				targetColumn: targetCol,
+				targetRow: targetRow,
+				occupyingItems: resolved.occupyingItems,
+				displacedPlacements: [],
+				result: {
+					success: false,
+					reason: "Target position is occupied",
+				} as AdvancedTablarDragResult,
+				browserEvent: undefined,
+			});
+			return;
+		}
+
+		const allowed = this.fireDropRequested({
+			draggedItem,
+			targetColumn: targetCol,
+			targetRow: targetRow,
+			occupyingItems: resolved.occupyingItems,
+			action: resolved.action,
+			displacedPlacements: resolved.displacedPlacements,
+			browserEvent: undefined,
+		});
+
+		this._cancelKeyboardDrag();
+
+		let result: AdvancedTablarDragResult;
+		let committedPlacements: DisplacementPlacement[] = [];
+
+		if (!allowed) {
+			result = { success: false, reason: "Denied by consumer" };
+		} else if (resolved.action === "move") {
+			if (this.getDragDropAutoUpdate()) {
+				draggedItem.setProperty("rotation", tentativeRotation, true);
+				this._updateItemPositions(draggedItem, targetCol, targetRow, []);
+			}
+			result = { success: true, reason: "Moved to target position" };
+		} else {
+			committedPlacements = resolved.displacedPlacements;
+			if (this.getDragDropAutoUpdate()) {
+				draggedItem.setProperty("rotation", tentativeRotation, true);
+				this._updateItemPositions(
+					draggedItem,
+					targetCol,
+					targetRow,
+					resolved.displacedPlacements,
+				);
+			}
+			result = { success: true, reason: "Swapped with existing items" };
+		}
+
+		this.fireDrop({
+			draggedItem,
+			sourceColumn: sourceCol,
+			sourceRow: sourceRow,
+			targetColumn: targetCol,
+			targetRow: targetRow,
+			occupyingItems: resolved.occupyingItems,
+			displacedPlacements: committedPlacements,
+			result,
+			browserEvent: undefined,
+		});
+
+		if (result.success) {
+			const idx = this.getItems().indexOf(draggedItem);
+			if (idx >= 0) this._focusItem(idx);
+			this._announce(
+				"ADVANCEDTABLAR_A11Y_DROPPED",
+				draggedItem.getTitle() || draggedItem.getKey(),
+				targetCol,
+				targetRow,
+			);
+		}
+	}
+
+	private _cancelKeyboardDrag(): void {
+		if (!this._keyboardDragState) return;
+
+		const item = this._keyboardDragState.draggedItem;
+		const domRef = item.getDomRef();
+		if (domRef)
+			(domRef as HTMLElement).classList.remove(
+				"ui5MiscUtilAdvancedTablarCell--keyboardDragging",
+			);
+
+		this._keyboardDragState = undefined;
+		this._removeDropIndicator();
+
+		// Fire dragEnd after state is cleared so consumer-side cleanup runs
+		// against a clean drag state. Covers both Esc-cancel and the implicit
+		// teardown inside _executeKeyboardDrop.
+		this.fireDragEnd({ draggedItem: item, browserEvent: undefined });
+	}
+
+	/**
+	 * Rotate the dragged item during keyboard DnD.
+	 * Updates tentative rotation and recalculates the indicator.
+	 */
+	private _rotateKeyboardDragItem(): void {
+		const state = this._keyboardDragState;
+		if (!state) return;
+
+		const newRotation = ((state.tentativeRotation + 90) % 360) as Rotation;
+		const newSpans = this._getSpansForRotation(state.draggedItem, newRotation);
+
+		// OOB check on the rotated physical footprint. Refuses rotation
+		// entirely (no tentativeRotation advance, no indicator update) so the
+		// user stays in the previous orientation.
+		const dims = this._getPhysicalDimensions();
+		const rotatedPhys = rotateCoordinates(
+			state.indicatorCol,
+			state.indicatorRow,
+			newSpans.columnSpan,
+			newSpans.rowSpan,
+			this.getColumns(),
+			this.getRows(),
+			this.getRotation(),
+		);
+		if (
+			rotatedPhys.column + rotatedPhys.columnSpan - 1 > dims.cols ||
+			rotatedPhys.row + rotatedPhys.rowSpan - 1 > dims.rows
+		) {
+			this._announce("ADVANCEDTABLAR_A11Y_ROTATE_BLOCKED");
+			return;
+		}
+
+		state.tentativeRotation = newRotation;
+
+		// Single uniform gate: `_resolveDropAction` folds in the swap-mode
+		// branch (Single vs Multi) and `dropFilter`. After PR #41 this is the
+		// sole place drop actions are derived; routing rotation through it
+		// closes the last divergent gate.
+		let resolved = this._resolveDropAction(
+			state.draggedItem,
+			state.indicatorCol,
+			state.indicatorRow,
+			newSpans,
+		);
+
+		// Rotation-specific NearestFit shift as a post-blocked fallback:
+		// when neither a valid move nor a viable swap can commit at the
+		// tentative position, nudge the indicator to a nearby empty cell
+		// within `rotationNearestFitCap`. NearestFit-only by design;
+		// Strict forbids silent repositioning.
+		if (resolved.action === "blocked" && this.getPlacementMode() === "NearestFit") {
+			const items = this.getItems();
+			const shifted = findNearestFreePosition({
+				columnSpan: newSpans.columnSpan,
+				rowSpan: newSpans.rowSpan,
+				sourceCol: state.indicatorCol,
+				sourceRow: state.indicatorRow,
+				maxColumns: this.getColumns(),
+				maxRows: this.getRows(),
+				existingItems: items,
+				excludeIds: [state.draggedItem.getId()],
+				// Cumulative axis hint (indicator position relative to item
+				// origin). For multi-step drags with a direction change before
+				// rotation, this can be diagonal and trigger Manhattan
+				// fallback rather than reflecting the user's last arrow
+				// direction. Rare in practice; switching to last-step
+				// tracking would add coordination state for marginal benefit.
+				axisHint: {
+					deltaCol: state.indicatorCol - state.draggedItem.getColumn(),
+					deltaRow: state.indicatorRow - state.draggedItem.getRow(),
+				},
+			});
+			if (
+				shifted &&
+				Math.abs(shifted.column - state.indicatorCol) +
+					Math.abs(shifted.row - state.indicatorRow) <=
+					rotationNearestFitCap(newSpans.columnSpan, newSpans.rowSpan)
+			) {
+				state.indicatorCol = shifted.column;
+				state.indicatorRow = shifted.row;
+				// Re-resolve at the shifted coords so `dropFilter` sees them
+				// and indicator-state derivation stays single-pathed.
+				// `findNearestFreePosition` guarantees the cell is empty, so
+				// the redundant collision check inside `_resolveDropAction`
+				// is cheap; the benefit is one code path to reason about.
+				resolved = this._resolveDropAction(
+					state.draggedItem,
+					shifted.column,
+					shifted.row,
+					newSpans,
+				);
+			}
+		}
+
+		const indicatorState = actionToIndicatorState(resolved.action);
+		state.indicatorState = indicatorState;
+
+		this._updateDropIndicator(
+			state.indicatorCol,
+			state.indicatorRow,
+			newSpans.columnSpan,
+			newSpans.rowSpan,
+			indicatorState,
+			resolved.displacedPlacements,
+		);
+
+		this._announce(
+			"ADVANCEDTABLAR_A11Y_ROTATED",
+			state.draggedItem.getTitle() || state.draggedItem.getKey(),
+			newRotation,
+		);
+	}
+
+	onkeydown(event: KeyboardEvent): void {
+		if (event.key === "Escape" && this._keyboardDragState) {
+			event.preventDefault();
+			event.stopPropagation();
+			const item = this._keyboardDragState.draggedItem;
+			this._cancelKeyboardDrag();
+			const idx = this.getItems().indexOf(item);
+			if (idx >= 0) this._focusItem(idx);
+			this._announce("ADVANCEDTABLAR_A11Y_DROP_CANCELLED");
+		}
+
+		if (event.key === "r" || event.key === "R") {
+			event.preventDefault();
+			event.stopPropagation();
+			if (this._keyboardDragState) {
+				this._rotateKeyboardDragItem();
+			} else {
+				// No explicit gate against mouse-drag state. In practice
+				// rotation during a native HTML5 mouse drag does not
+				// trigger: browsers (at least Chrome) keep focus on the
+				// dragged item but do not deliver keydown to the page
+				// for the drag duration, so this branch is not reached.
+				// Reconfirm if you change keydown wiring or move off UI5's
+				// element-level dispatch; focus alone does not gate this.
+				this._rotateItemInPlace(event);
+			}
+		}
+	}
+
+	private _rotateItemInPlace(event: KeyboardEvent): void {
+		const items = this.getItems();
+		const item = items[this._focusedItemIndex];
+		if (!item) return;
+
+		const oldRotation = item.getRotation();
+		const newRotation = ((oldRotation + 90) % 360) as Rotation;
+
+		const newSpans = this._getSpansForRotation(item, newRotation);
+		const currentCol = item.getColumn();
+		const currentRow = item.getRow();
+
+		const collision = checkCollision(
+			currentCol,
+			currentRow,
+			newSpans.columnSpan,
+			newSpans.rowSpan,
+			this.getColumns(),
+			this.getRows(),
+			items,
+			item.getId(),
+		);
+
+		let newCol = currentCol;
+		let newRow = currentRow;
+
+		if (!collision.fits) {
+			if (this.getPlacementMode() !== "NearestFit") {
+				this._announce("ADVANCEDTABLAR_A11Y_ROTATE_BLOCKED");
+				return;
+			}
+			const shifted = findNearestFreePosition({
+				columnSpan: newSpans.columnSpan,
+				rowSpan: newSpans.rowSpan,
+				sourceCol: currentCol,
+				sourceRow: currentRow,
+				maxColumns: this.getColumns(),
+				maxRows: this.getRows(),
+				existingItems: items,
+				excludeIds: [item.getId()],
+			});
+			if (
+				!shifted ||
+				Math.abs(shifted.column - currentCol) + Math.abs(shifted.row - currentRow) >
+					rotationNearestFitCap(newSpans.columnSpan, newSpans.rowSpan)
+			) {
+				this._announce("ADVANCEDTABLAR_A11Y_ROTATE_BLOCKED");
+				return;
+			}
+			newCol = shifted.column;
+			newRow = shifted.row;
+		}
+
+		const allowed = this.fireRotateRequested({
+			item,
+			oldRotation,
+			newRotation,
+			newColumn: newCol,
+			newRow: newRow,
+			browserEvent: event,
+		});
+
+		if (!allowed) return;
+
+		item.setProperty("rotation", newRotation);
+		if (newCol !== currentCol) item.setProperty("column", newCol);
+		if (newRow !== currentRow) item.setProperty("row", newRow);
+
+		this._announce(
+			"ADVANCEDTABLAR_A11Y_ROTATED",
+			item.getTitle() || item.getKey(),
+			newRotation,
+		);
+	}
+
+	exit(): void {
+		this._domListenerController?.abort();
+		this._domListenerController = undefined;
+		this._pendingFlip = undefined;
+		// Cancel any in-flight swap animations on items so they don't fire
+		// on detached DOM during teardown.
+		if (HAS_WEB_ANIMATIONS_API) {
+			for (const item of this.getItems()) {
+				const dom = item.getDomRef();
+				if (!dom) continue;
+				for (const anim of dom.getAnimations()) {
+					if (anim.id === SWAP_ANIMATION_ID) anim.cancel();
+				}
+			}
+		}
+		this._cancelKeyboardDrag();
+		this._removeDropIndicator();
+		this._resourceBundle = undefined;
+		if (this._itemNavigation) {
+			this.removeEventDelegate(this._itemNavigation);
+			this._itemNavigation.destroy();
+			this._itemNavigation = undefined;
+		}
+		super.exit();
+	}
+}

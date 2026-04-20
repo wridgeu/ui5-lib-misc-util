@@ -1,5 +1,4 @@
 import type RenderManager from "sap/ui/core/RenderManager";
-import { rotateCoordinates } from "./TablarGridHelper";
 import type Tablar from "./Tablar";
 
 /**
@@ -19,8 +18,6 @@ function isFlexibleTrack(value: string): boolean {
  *    (e.g. `8rem` → tracks are exactly `8rem`).
  *  - When the container is too small to fit the sum of tracks + gaps,
  *    tracks shrink proportionally instead of overflowing.
- * `minmax(0, 1fr)` is equivalent to `1fr`; `minmax(0, auto)` is equivalent to
- * `auto`, so the wrap is a no-op for flexible / content-driven tracks.
  */
 function safeTrack(value: string): string {
 	return value.includes("minmax") ? value : `minmax(0, ${value})`;
@@ -45,14 +42,8 @@ const TablarRenderer = {
 		const width = control.getWidth();
 		const height = control.getHeight();
 		const gap = control.getGap();
-		const rotation = control.getRotation();
 		const design = control.getDesign();
 		const isSharp = control.getCornerShape() === "Sharp";
-
-		// For 90/270 rotation, swap physical rows and columns
-		const isRotated = rotation === 90 || rotation === 270;
-		const physicalCols = isRotated ? rows : columns;
-		const physicalRows = isRotated ? columns : rows;
 
 		// Container
 		rm.openStart("div", control);
@@ -70,30 +61,27 @@ const TablarRenderer = {
 		if (!isFlexibleTrack(cellHeight)) rm.class("ui5MiscUtilTablar--fitHeight");
 		rm.accessibilityState(control, {
 			role: "grid",
-			colcount: physicalCols,
-			rowcount: physicalRows,
+			colcount: columns,
+			rowcount: rows,
 		});
 		rm.style("display", "grid");
-		rm.style("grid-template-columns", `repeat(${physicalCols}, ${safeTrack(cellWidth)})`);
-		rm.style("grid-template-rows", `repeat(${physicalRows}, ${safeTrack(cellHeight)})`);
+		rm.style("grid-template-columns", `repeat(${columns}, ${safeTrack(cellWidth)})`);
+		rm.style("grid-template-rows", `repeat(${rows}, ${safeTrack(cellHeight)})`);
 		rm.style("gap", gap);
 		if (width) rm.style("width", width);
 		if (height) rm.style("height", height);
 		rm.openEnd();
 
-		// Render debug grid overlay in a separate stacking layer. Uses
-		// the same `safeTrack` wrap as the main grid so the overlay mirrors
-		// the real track layout (shrinking with the container instead of
-		// overflowing past it).
+		// Render debug grid overlay when showGrid is enabled
 		if (control.getShowGrid()) {
 			rm.openStart("div");
 			rm.class("ui5MiscUtilTablarDebugGrid");
-			rm.style("grid-template-columns", `repeat(${physicalCols}, ${safeTrack(cellWidth)})`);
-			rm.style("grid-template-rows", `repeat(${physicalRows}, ${safeTrack(cellHeight)})`);
+			rm.style("grid-template-columns", `repeat(${columns}, ${safeTrack(cellWidth)})`);
+			rm.style("grid-template-rows", `repeat(${rows}, ${safeTrack(cellHeight)})`);
 			rm.style("gap", gap);
 			rm.openEnd();
-			for (let r = 1; r <= physicalRows; r++) {
-				for (let c = 1; c <= physicalCols; c++) {
+			for (let r = 1; r <= rows; r++) {
+				for (let c = 1; c <= columns; c++) {
 					rm.openStart("div");
 					rm.class("ui5MiscUtilTablarGridCell");
 					rm.style("grid-column", String(c));
@@ -105,41 +93,24 @@ const TablarRenderer = {
 			rm.close("div");
 		}
 
-		// Render each item as a grid cell. Uses an index-based loop so the
-		// roving-tabindex check is O(1) per item rather than `items.indexOf`
-		// making the loop O(n²) overall.
+		// Render each item as a grid cell
 		const { _getFocusedItemIndex } = control._getRendererApi();
-		const focusedItemIndex = _getFocusedItemIndex();
-		for (let itemIndex = 0; itemIndex < items.length; itemIndex++) {
-			const item = items[itemIndex];
-			const spans = item.getEffectiveSpans();
-			const rotated = rotateCoordinates(
-				item.getColumn(),
-				item.getRow(),
-				spans.columnSpan,
-				spans.rowSpan,
-				columns,
-				rows,
-				rotation,
-			);
-
+		const focusedIdx = _getFocusedItemIndex();
+		items.forEach((item, idx) => {
 			rm.openStart("div", item);
 			rm.attr("data-tablar-key", item.getKey());
 			rm.attr("data-tablar-col", String(item.getColumn()));
 			rm.attr("data-tablar-row", String(item.getRow()));
-			rm.attr("tabindex", itemIndex === focusedItemIndex ? "0" : "-1");
+			rm.attr("tabindex", idx === focusedIdx ? "0" : "-1");
 			const labelParts = [item.getTitle(), item.getState()].filter(Boolean);
 			rm.accessibilityState(item, {
 				role: "gridcell",
-				colindex: rotated.column,
-				rowindex: rotated.row,
-				colspan: rotated.columnSpan > 1 ? rotated.columnSpan : undefined,
-				rowspan: rotated.rowSpan > 1 ? rotated.rowSpan : undefined,
+				colindex: item.getColumn(),
+				rowindex: item.getRow(),
+				colspan: item.getColumnSpan() > 1 ? item.getColumnSpan() : undefined,
+				rowspan: item.getRowSpan() > 1 ? item.getRowSpan() : undefined,
 				label: labelParts.length > 0 ? labelParts.join(", ") : undefined,
 			});
-			if (control.getDragDropEnabled()) {
-				rm.attr("aria-keyshortcuts", "r");
-			}
 			rm.class("ui5MiscUtilTablarCell");
 			if (item.getState()) {
 				rm.class(`ui5MiscUtilTablarCell--${item.getState()}`);
@@ -148,8 +119,8 @@ const TablarRenderer = {
 			if (item.getLocked()) {
 				rm.class("ui5MiscUtilTablarCell--locked");
 			}
-			rm.style("grid-column", `${rotated.column} / span ${rotated.columnSpan}`);
-			rm.style("grid-row", `${rotated.row} / span ${rotated.rowSpan}`);
+			rm.style("grid-column", `${item.getColumn()} / span ${item.getColumnSpan()}`);
+			rm.style("grid-row", `${item.getRow()} / span ${item.getRowSpan()}`);
 			rm.openEnd();
 
 			// Render content: custom content or default title/subtitle
@@ -178,7 +149,17 @@ const TablarRenderer = {
 			}
 
 			rm.close("div");
-		}
+		});
+
+		// Indicator-grid overlay: an empty div pinned over the grid. Drop
+		// indicator children are injected at drag time, not by the renderer.
+		rm.openStart("div");
+		rm.class("ui5MiscUtilTablarIndicatorGrid");
+		rm.style("grid-template-columns", `repeat(${columns}, ${safeTrack(cellWidth)})`);
+		rm.style("grid-template-rows", `repeat(${rows}, ${safeTrack(cellHeight)})`);
+		rm.style("gap", gap);
+		rm.openEnd();
+		rm.close("div");
 
 		rm.close("div");
 	},

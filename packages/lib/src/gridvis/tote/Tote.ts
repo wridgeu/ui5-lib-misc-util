@@ -9,7 +9,7 @@ import { applyStartCorner, clampSpan, parseLogPos } from "./ToteGridHelper";
  * `ItemNavigation` subclass that keeps the inherited `onfocusin` roving-
  * tabindex behaviour but no-ops the default navigation handlers, so
  * `Tote`'s own span-aware handlers stay authoritative. Mirrors
- * `TablarFocusDelegate` in `tablar/Tablar.ts`.
+ * `AdvancedTablarFocusDelegate` in `advancedtablar/AdvancedTablar.ts`.
  *
  * @internal
  */
