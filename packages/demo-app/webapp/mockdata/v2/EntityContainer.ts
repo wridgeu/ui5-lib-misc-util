@@ -12,8 +12,10 @@
 // dev-server session.
 //
 // V2 function-import parameters arrive as URL query-string entries, not on
-// `actionData`. We read them from `odataRequest.allParams` (the URL's
-// URLSearchParams) and strip the SAP-style surrounding single quotes.
+// `actionData`. We parse them from the public `odataRequest.url` field
+// (the private `allParams` member works today but is not part of the
+// supported surface). SAP-style single quotes around string values and
+// the V2 `''` escape for an embedded quote are unwrapped below.
 //
 // NOTE: the mockserver normalizes empty POST bodies to the string `"{}"`.
 // When invoking these function imports, always pass a JSON body
@@ -23,7 +25,7 @@
 type Entry = Record<string, unknown>;
 
 interface ODataRequest {
-	allParams?: URLSearchParams;
+	url: string;
 }
 
 interface EntityInterface {
@@ -47,17 +49,58 @@ interface ContainerHandler {
 }
 
 /**
+ * V2 envelope for parent-order-locked rejection. Duplicated from
+ * WarehouseTaskSet.ts to avoid a cross-file import, mirroring how V4
+ * keeps its local helper in WarehouseTask.ts.
+ */
+function buildLockedOrderEnvelopeV2(parentOrderId: unknown): object {
+	return {
+		error: {
+			code: "EWM/LOCK/001",
+			message: {
+				lang: "en",
+				value: `Cannot confirm tasks of locked order ${parentOrderId}`,
+			},
+			innererror: {
+				errordetails: [
+					{
+						code: "EWM/LOCK/002",
+						message: "Unlock the order before confirmation",
+						severity: "error",
+					},
+					{
+						code: "EWM/LOCK/003",
+						message: "Related picks on the same bin are blocked",
+						severity: "warning",
+					},
+				],
+			},
+		},
+	};
+}
+
+/**
+ * Parse the request URL's query string into URLSearchParams. The URL is
+ * typically absolute path only (`/foo?a=1`), so we prepend a dummy origin
+ * for the WHATWG URL parser.
+ */
+function parseQuery(odataRequest: ODataRequest): URLSearchParams {
+	const url = new URL(odataRequest.url, "http://localhost");
+	return url.searchParams;
+}
+
+/**
  * Read and unquote a V2 function-import parameter from the query string.
- * Values in SAP V2 URLs look like `Warehouse='1710'`; everything else is
- * passed through untouched.
+ * SAP V2 URLs look like `Warehouse='1710'`; strip the outer quotes and
+ * unescape any embedded `''` pairs. Non-string values pass through.
  */
 function readParam(odataRequest: ODataRequest, name: string): string | undefined {
-	const raw = odataRequest?.allParams?.get(name);
+	const raw = parseQuery(odataRequest).get(name);
 	if (raw === null || raw === undefined) {
 		return undefined;
 	}
 	if (raw.startsWith("'") && raw.endsWith("'")) {
-		return raw.substring(1, raw.length - 1);
+		return raw.substring(1, raw.length - 1).replace(/''/g, "'");
 	}
 	return raw;
 }
@@ -162,34 +205,13 @@ async function handleConfirmTask(
 			this.throwError(
 				`Cannot confirm tasks of locked order ${parentOrderId}`,
 				400,
-				{
-					error: {
-						code: "EWM/LOCK/001",
-						message: {
-							lang: "en",
-							value: `Cannot confirm tasks of locked order ${parentOrderId}`,
-						},
-						innererror: {
-							errordetails: [
-								{
-									code: "EWM/LOCK/002",
-									message: "Unlock the order before confirmation",
-									severity: "error",
-								},
-								{
-									code: "EWM/LOCK/003",
-									message: "Related picks on the same bin are blocked",
-									severity: "warning",
-								},
-							],
-						},
-					},
-				},
+				buildLockedOrderEnvelopeV2(parentOrderId),
 				false,
 			);
 		}
 	}
 	task.WarehouseTaskStatus = "CONF";
-	task.ConfirmationUTCDateTime = new Date().toISOString();
+	// V2 wire format for Edm.DateTimeOffset: `/Date(ms)/`, not ISO.
+	task.ConfirmationUTCDateTime = `/Date(${Date.now()})/`;
 	return task;
 }

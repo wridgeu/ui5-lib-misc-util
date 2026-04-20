@@ -1,7 +1,6 @@
 // fe-mockserver handler for V4 WarehouseTask.
 
 import taskSeed from "./WarehouseTask.json";
-import orderSeed from "./WarehouseOrder.json";
 
 type KeyValues = Record<string, unknown>;
 type Entry = Record<string, unknown>;
@@ -22,12 +21,6 @@ interface MockDataHandler {
 		messageData: object,
 		isSAPMessage: boolean,
 	): never;
-}
-
-function parentOrderIsLocked(orderId: unknown): boolean {
-	const orders = orderSeed as Entry[];
-	const parent = orders.find((o) => o.Warehouse === "1710" && o.WarehouseOrder === orderId);
-	return parent?.WarehouseOrderStatus === "LOCK";
 }
 
 /**
@@ -60,15 +53,30 @@ export = {
 		return taskSeed as unknown[];
 	},
 
+	/**
+	 * Reject confirmations against tasks belonging to locked orders.
+	 *
+	 * Parent lookup goes through the live WarehouseOrder store so a prior
+	 * LockWarehouseOrder bound action in the same session is observed
+	 * (reading the sibling seed JSON would miss that runtime mutation).
+	 */
 	async onBeforeUpdateEntry(
 		this: MockDataHandler,
 		keyValues: KeyValues,
 		updatedData: Entry | undefined,
-		_odataRequest: ODataRequest,
+		odataRequest: ODataRequest,
 	): Promise<void> {
 		const parentOrderId = updatedData?.WarehouseOrder;
 		const desiredStatus = updatedData?.WarehouseTaskStatus;
-		if (desiredStatus === "CONF" && parentOrderId && parentOrderIsLocked(parentOrderId)) {
+		if (desiredStatus !== "CONF" || !parentOrderId) {
+			return;
+		}
+		const orderSet = await this.base.getEntityInterface("WarehouseOrder");
+		const parents = await orderSet.fetchEntries(
+			{ Warehouse: keyValues.Warehouse, WarehouseOrder: parentOrderId },
+			odataRequest,
+		);
+		if (parents?.[0]?.WarehouseOrderStatus === "LOCK") {
 			this.throwError(
 				`Cannot confirm tasks of locked order ${parentOrderId}`,
 				400,
@@ -105,7 +113,6 @@ export = {
 					error: {
 						code: "EWM/404/002",
 						message: `Warehouse task ${taskId} not found`,
-						"@Common.numericSeverity": 4,
 					},
 				},
 				false,

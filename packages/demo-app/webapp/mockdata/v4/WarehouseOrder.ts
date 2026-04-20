@@ -39,7 +39,6 @@ export = {
 					error: {
 						code: "EWM/404/001",
 						message: "Warehouse order 1000999 not found",
-						"@Common.numericSeverity": 4,
 					},
 				},
 				false,
@@ -99,7 +98,6 @@ export = {
 					error: {
 						code: "EWM/404/001",
 						message: `Warehouse order ${orderId} not found`,
-						"@Common.numericSeverity": 4,
 					},
 				},
 				false,

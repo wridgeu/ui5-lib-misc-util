@@ -5,12 +5,18 @@
 // multi-item errordetails envelope.
 
 import taskSeed from "./WarehouseTaskSet.json";
-import orderSeed from "./WarehouseOrderSet.json";
 
 type KeyValues = Record<string, unknown>;
 type Entry = Record<string, unknown>;
 
+interface EntityInterface {
+	fetchEntries(keyValues: KeyValues, odataRequest: unknown): Promise<Entry[]>;
+}
+
 interface MockDataHandler {
+	base: {
+		getEntityInterface(entitySetName: string): Promise<EntityInterface>;
+	};
 	throwError(
 		message: string,
 		statusCode: number,
@@ -20,17 +26,34 @@ interface MockDataHandler {
 }
 
 /**
- * The parent order lookup is synchronous by design: fe-mockserver reloads the
- * handler module on every request when watch mode fires, and require-cache of
- * a JSON sibling is cheap enough to keep this a straight function. We do NOT
- * read the in-memory order entity set because this handler and the order
- * handler live in the same process but different MockDataEntitySet instances
- * and the cross-entity access helper (`base.getEntityInterface`) is async.
+ * V2 envelope for parent-order-locked rejection. Duplicated in
+ * EntityContainer.ts's handleConfirmTask to avoid a cross-file import,
+ * mirroring how V4 keeps its local helper in WarehouseTask.ts.
  */
-function parentOrderIsLocked(orderId: unknown): boolean {
-	const orders = orderSeed as Entry[];
-	const parent = orders.find((o) => o.Warehouse === "1710" && o.WarehouseOrder === orderId);
-	return parent?.WarehouseOrderStatus === "LOCK";
+function buildLockedOrderEnvelopeV2(parentOrderId: unknown): object {
+	return {
+		error: {
+			code: "EWM/LOCK/001",
+			message: {
+				lang: "en",
+				value: `Cannot confirm tasks of locked order ${parentOrderId}`,
+			},
+			innererror: {
+				errordetails: [
+					{
+						code: "EWM/LOCK/002",
+						message: "Unlock the order before confirmation",
+						severity: "error",
+					},
+					{
+						code: "EWM/LOCK/003",
+						message: "Related picks on the same bin are blocked",
+						severity: "warning",
+					},
+				],
+			},
+		},
+	};
 }
 
 export = {
@@ -42,46 +65,32 @@ export = {
 	 * Reject confirmations against tasks belonging to locked orders.
 	 *
 	 * fe-mockserver calls `onBeforeUpdateEntry` with the *merged* final state
-	 * (base data overlaid with the PATCH body). We re-resolve the parent
-	 * order from the seed so the rule still fires when the patch doesn't
-	 * carry the WarehouseOrder field (typical PATCH/MERGE against a bound
-	 * key).
+	 * (base data overlaid with the PATCH body). We resolve the parent order
+	 * via the live WarehouseOrderSet store so a prior LockWarehouseOrder
+	 * function-import call in the same session is observed (reading the
+	 * sibling seed JSON would miss that runtime mutation).
 	 */
 	async onBeforeUpdateEntry(
 		this: MockDataHandler,
 		keyValues: KeyValues,
 		updatedData: Entry | undefined,
-		_odataRequest: unknown,
+		odataRequest: unknown,
 	): Promise<void> {
 		const parentOrderId = updatedData?.WarehouseOrder;
 		const desiredStatus = updatedData?.WarehouseTaskStatus;
-		if (desiredStatus === "CONF" && parentOrderId && parentOrderIsLocked(parentOrderId)) {
+		if (desiredStatus !== "CONF" || !parentOrderId) {
+			return;
+		}
+		const orderSet = await this.base.getEntityInterface("WarehouseOrderSet");
+		const parents = await orderSet.fetchEntries(
+			{ Warehouse: keyValues.Warehouse, WarehouseOrder: parentOrderId },
+			odataRequest,
+		);
+		if (parents?.[0]?.WarehouseOrderStatus === "LOCK") {
 			this.throwError(
 				`Cannot confirm tasks of locked order ${parentOrderId}`,
 				400,
-				{
-					error: {
-						code: "EWM/LOCK/001",
-						message: {
-							lang: "en",
-							value: `Cannot confirm tasks of locked order ${parentOrderId}`,
-						},
-						innererror: {
-							errordetails: [
-								{
-									code: "EWM/LOCK/002",
-									message: "Unlock the order before confirmation",
-									severity: "error",
-								},
-								{
-									code: "EWM/LOCK/003",
-									message: "Related picks on the same bin are blocked",
-									severity: "warning",
-								},
-							],
-						},
-					},
-				},
+				buildLockedOrderEnvelopeV2(parentOrderId),
 				false,
 			);
 		}
