@@ -1439,10 +1439,21 @@ git commit -m "feat(demo-app): ControlMessageProcessor client-validation scenari
 
 Goal: `LockWarehouseOrder`, `UnlockWarehouseOrder`, `ConfirmWarehouseTaskProduct` are callable and produce correct state mutations in both V2 and V4 mockdata.
 
+**Reality check from Task 6:** the handler API and file locations differ from this plan's original sketch. Confirmed during Task 6:
+
+- Handlers are `.js` (CJS) auto-discovered by entity-set-named files in `packages/demo-app/webapp/mockdata/{v2,v4}/`. The existing files are `WarehouseOrderSet.js` / `WarehouseTaskSet.js` for V2, `WarehouseOrder.js` / `WarehouseTask.js` for V4. There is no `handlers/` subdirectory and no `ui5.yaml` `entities[].handler` config.
+- Module shape is `MockDataContributor` with hooks (`fetchEntries`, `onAfterRead`, `onBeforeUpdateEntry`, `executeAction`, `getInitialDataSet`, etc.). `this.throwError(message, statusCode, messageData, isSAPMessage, headers, isGlobalRequestError)` raises an `ExecutionError` whose `messageData` becomes the response body.
+- `this.base.*` delegates to default behavior. `this.entitySet`, `this.context`, etc. are injected at runtime.
+- Authoritative source: read the existing handler files (`packages/demo-app/webapp/mockdata/v2/WarehouseOrderSet.js`, `WarehouseTaskSet.js`, V4 counterparts) for the proven shape. Only extend them; do not rewrite.
+
 **Files:**
 
-- Modify: `packages/demo-app/webapp/mockdata/v2/handlers/warehouseOrderHandler.ts`
-- Modify: `packages/demo-app/webapp/mockdata/v4/handlers/warehouseOrderHandler.ts`
+- Modify: `packages/demo-app/webapp/mockdata/v2/WarehouseOrderSet.js` (add `executeAction` for Lock / Unlock)
+- Modify: `packages/demo-app/webapp/mockdata/v2/WarehouseTaskSet.js` (add `executeAction` for ConfirmWarehouseTaskProduct)
+- Modify: `packages/demo-app/webapp/mockdata/v4/WarehouseOrder.js` (V4 mirror of Lock / Unlock)
+- Modify: `packages/demo-app/webapp/mockdata/v4/WarehouseTask.js` (V4 mirror of Confirm)
+
+Use `this.throwError(...)` for the LOCK rejection envelope (matching the shape used by the existing `onBeforeUpdateEntry` rejection in the WarehouseTaskSet handler). For state mutations, the mockserver's data store is reachable via `this.entitySet.fetchEntries(...)` plus direct mutation of the result, or via the mockserver's update hook surface — verify which is canonical by reading the fe-mockserver source paths cited in `WarehouseOrderSet.js`. The Step 1/2 code blocks below are illustrative of the LOGIC (find parent, check status, mutate) but the EXACT method names and types differ; align them with the contributor API the existing handlers already use.
 
 - [ ] **Step 1: Implement V2 `executeAction` to mutate seed data in memory**
 
