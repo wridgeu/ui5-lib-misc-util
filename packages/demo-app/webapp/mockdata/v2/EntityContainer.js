@@ -5,7 +5,7 @@
 // V2 FunctionImports declared without an `EntitySet` attribute flow through
 // the entity-container branch of DataAccess.performAction and land on this
 // module's `executeAction`. Compare with WarehouseOrderSet.js which handles
-// reads/merges on the entity set itself — bound hooks and container hooks
+// reads/merges on the entity set itself; bound hooks and container hooks
 // are separate surfaces in fe-mockserver.
 //
 // Cross-entity access is via `this.base.getEntityInterface(entitySetName)`,
