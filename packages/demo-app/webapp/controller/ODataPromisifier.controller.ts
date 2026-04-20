@@ -1,6 +1,7 @@
 import V2ODataModel from "sap/ui/model/odata/v2/ODataModel";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import ODataV2ModelPromisifier from "ui5/misc/util/odata/ODataV2ModelPromisifier";
+import { HTTPMethod } from "ui5/misc/util/odata/types";
 import BaseController from "./BaseController";
 
 const V2_SERVICE_URL = "/sap/opu/odata/sap/API_WAREHOUSEORDER_2/";
@@ -70,6 +71,52 @@ export default class ODataPromisifier extends BaseController {
 
 	public async onV2Remove(): Promise<void> {
 		await this._run("remove", () => this._promisifier!.remove(DEMO_CREATED_ORDER_KEY));
+	}
+
+	public async onV2Lock(): Promise<void> {
+		await this._run("LockWarehouseOrder", () =>
+			this._promisifier!.callFunction("/LockWarehouseOrder", {
+				httpMethod: HTTPMethod.POST,
+				urlParameters: { Warehouse: "1710", WarehouseOrder: "1000001" },
+			}),
+		);
+	}
+
+	public async onV2Unlock(): Promise<void> {
+		await this._run("UnlockWarehouseOrder", () =>
+			this._promisifier!.callFunction("/UnlockWarehouseOrder", {
+				httpMethod: HTTPMethod.POST,
+				urlParameters: { Warehouse: "1710", WarehouseOrder: "1000001" },
+			}),
+		);
+	}
+
+	public async onV2Confirm(): Promise<void> {
+		await this._run("ConfirmWarehouseTaskProduct", () =>
+			this._promisifier!.callFunction("/ConfirmWarehouseTaskProduct", {
+				httpMethod: HTTPMethod.POST,
+				urlParameters: {
+					Warehouse: "1710",
+					WarehouseTask: "2000002",
+					ActualQuantity: "1.000",
+					UnitOfMeasure: "PC",
+				},
+			}),
+		);
+	}
+
+	public async onV2ConfirmLocked(): Promise<void> {
+		await this._run("ConfirmWarehouseTaskProduct (locked)", () =>
+			this._promisifier!.callFunction("/ConfirmWarehouseTaskProduct", {
+				httpMethod: HTTPMethod.POST,
+				urlParameters: {
+					Warehouse: "1710",
+					WarehouseTask: "2000010",
+					ActualQuantity: "1.000",
+					UnitOfMeasure: "PC",
+				},
+			}),
+		);
 	}
 
 	public onNavBack(): void {
