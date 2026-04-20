@@ -1453,7 +1453,7 @@ Goal: `LockWarehouseOrder`, `UnlockWarehouseOrder`, `ConfirmWarehouseTaskProduct
 - Modify: `packages/demo-app/webapp/mockdata/v4/WarehouseOrder.js` (V4 mirror of Lock / Unlock)
 - Modify: `packages/demo-app/webapp/mockdata/v4/WarehouseTask.js` (V4 mirror of Confirm)
 
-Use `this.throwError(...)` for the LOCK rejection envelope (matching the shape used by the existing `onBeforeUpdateEntry` rejection in the WarehouseTaskSet handler). For state mutations, the mockserver's data store is reachable via `this.entitySet.fetchEntries(...)` plus direct mutation of the result, or via the mockserver's update hook surface — verify which is canonical by reading the fe-mockserver source paths cited in `WarehouseOrderSet.js`. The Step 1/2 code blocks below are illustrative of the LOGIC (find parent, check status, mutate) but the EXACT method names and types differ; align them with the contributor API the existing handlers already use.
+Use `this.throwError(...)` for the LOCK rejection envelope (matching the shape used by the existing `onBeforeUpdateEntry` rejection in the WarehouseTaskSet handler). For state mutations, the mockserver's data store is reachable via `this.entitySet.fetchEntries(...)` plus direct mutation of the result, or via the mockserver's update hook surface; verify which is canonical by reading the fe-mockserver source paths cited in `WarehouseOrderSet.js`. The Step 1/2 code blocks below are illustrative of the LOGIC (find parent, check status, mutate) but the EXACT method names and types differ; align them with the contributor API the existing handlers already use.
 
 - [ ] **Step 1: Implement V2 `executeAction` to mutate seed data in memory**
 
