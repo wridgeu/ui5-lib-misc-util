@@ -116,6 +116,22 @@ export default class MessageHandler extends BaseObject {
 		return this._resourceBundleReady ?? Promise.resolve();
 	}
 
+	/**
+	 * Routes a fire-and-forget consumer callback rejection (`dispatcher`,
+	 * `showMessageView`'s `onClose`, `confirm`'s `onClose`) to the UI5 logger
+	 * so it does not escape as `unhandledrejection`. Short-circuits when the
+	 * handler has been destroyed in the interval between the callback firing
+	 * and its returned Promise rejecting, mirroring the
+	 * `oDialog.isDestroyed()` guard pattern used by `sap.m.MessageBox`'s
+	 * async `details` loader. Prefers `error.stack` for richer debugging
+	 * context, falling back to `error.message` for non-`Error` rejections.
+	 */
+	private _onCallbackRejection(callbackName: string, error: unknown): void {
+		if (this._destroyed) return;
+		const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
+		Log.error(`${callbackName} callback rejected`, detail, LOG_COMPONENT);
+	}
+
 	// ---------------------------------------------------------------------------
 	// Initialization
 	// ---------------------------------------------------------------------------
@@ -518,13 +534,9 @@ export default class MessageHandler extends BaseObject {
 					const index = resolvedActions.indexOf(selectedAction);
 					const result = options.onClose(index);
 					if (result instanceof Promise) {
-						result.catch((error: unknown) => {
-							Log.error(
-								"Confirm onClose callback rejected",
-								error instanceof Error ? error.message : String(error),
-								LOG_COMPONENT,
-							);
-						});
+						result.catch((error: unknown) =>
+							this._onCallbackRejection("Confirm onClose", error),
+						);
 					}
 				},
 			});
@@ -627,13 +639,7 @@ export default class MessageHandler extends BaseObject {
 		if (options.dispatcher) {
 			const result = options.dispatcher(displayable);
 			if (result instanceof Promise) {
-				result.catch((error: unknown) => {
-					Log.error(
-						"Dispatcher callback rejected",
-						error instanceof Error ? error.message : String(error),
-						LOG_COMPONENT,
-					);
-				});
+				result.catch((error: unknown) => this._onCallbackRejection("Dispatcher", error));
 			}
 			return;
 		}
@@ -765,13 +771,9 @@ export default class MessageHandler extends BaseObject {
 				if (!this._destroyed) {
 					const result = options?.onClose?.(closedByUser);
 					if (result instanceof Promise) {
-						result.catch((error: unknown) => {
-							Log.error(
-								"ShowMessageView onClose callback rejected",
-								error instanceof Error ? error.message : String(error),
-								LOG_COMPONENT,
-							);
-						});
+						result.catch((error: unknown) =>
+							this._onCallbackRejection("ShowMessageView onClose", error),
+						);
 					}
 				}
 			},

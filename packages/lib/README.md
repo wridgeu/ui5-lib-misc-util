@@ -410,7 +410,13 @@ handler.attachToModel(odataModel, {
 
 `dispatcher` pairs well with an app-wide dialog look-and-feel owned outside this library (for instance via `dialog/DialogManager`). The two modules stay decoupled: the library exposes the hook, the consumer wires it.
 
-**Async callbacks.** `dispatcher`, `showMessageView`'s `onClose`, and `confirm`'s `onClose` accept `void | Promise<void>`. Returning a Promise is supported; rejections are captured and logged via `Log.error`. The library does not await these callbacks; they remain fire-and-forget. `filter`, `transform`, and `dropFilter` stay strictly synchronous; returning a Promise from them is a type error and, in untyped JS, silently treated as "allow".
+##### Async callbacks
+
+The fire-and-forget callbacks `dispatcher`, `showMessageView`'s `onClose`, and `confirm`'s `onClose` accept `void | Promise<void>`. Returning a Promise is supported; rejections are captured and logged via `Log.error` under the `ui5.misc.util.messaging.MessageHandler` component. The library does not `await` these callbacks; they remain fire-and-forget by design.
+
+The pipeline-shaping callbacks `filter` and `transform` stay strictly synchronous because they run inside the synchronous `messageChange` event handler. Returning a Promise from them is a type error in TypeScript; in untyped JS the returned Promise is a truthy non-boolean, so `filter` always passes and `transform` returns the Promise object itself instead of a `Message`, neither of which is what a consumer would intend.
+
+If a consumer's `onClose` Promise rejects after the `MessageHandler` has been destroyed, the rejection is suppressed (no log) so the rejection cannot trigger application logic against a torn-down component.
 
 #### Scope: what this library does, and what it doesn't
 
