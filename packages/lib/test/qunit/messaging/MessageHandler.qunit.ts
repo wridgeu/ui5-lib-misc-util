@@ -1710,6 +1710,9 @@ QUnit.test(
 		const logErrorStub = this.stub(Log, "error");
 		// Capture the onClose passed to MessageBox.show so we can drive
 		// it directly without mounting the dialog.
+		// MessageBox.show has multiple overloads; sinon's callsFake type
+		// is contravariant against the broader overloaded signature, so
+		// a targeted cast is needed to pass tsc in strict mode.
 		let capturedOnClose: ((selectedAction: string) => void) | undefined;
 		(
 			this.stub(MessageBox, "show") as unknown as {
@@ -1734,6 +1737,11 @@ QUnit.test(
 			onClose: () => Promise.reject(new Error("confirm boom")),
 		});
 
+		// confirm() routes through _whenBundleReady. With makeComponent's
+		// sync bundle the inner task (and MessageBox.show) has already run
+		// by the time we return here, so whenReady() resolves immediately.
+		// The await is kept as a safety net for a hypothetical async-bundle
+		// variant of this test.
 		await handler.whenReady();
 		assert.ok(capturedOnClose, "MessageBox.show was called with an onClose");
 		capturedOnClose!("OK");
