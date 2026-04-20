@@ -297,6 +297,33 @@ const bundle = await this.getOwnerComponent().getModel("i18n").getResourceBundle
 handler.showSuccess(bundle.getText("success.saved") ?? "");
 ```
 
+If parameterized i18n calls happen often in your app, wrap the lookup once in your `BaseController` so call sites stay short:
+
+```typescript
+// BaseController.ts
+public async showI18n(
+	type: "success" | "error" | "warning" | "info",
+	key: string,
+	args?: string[],
+	options?: IShowMethodOptions,
+): Promise<void> {
+	const bundle = await this.getResourceBundle();
+	const text = bundle.getText(key, args) ?? key;
+	const handler = this.getOwnerComponent().getMessageHandler();
+	switch (type) {
+		case "success": handler.showSuccess(text, options); break;
+		case "error":   handler.showError(text, options);   break;
+		case "warning": handler.showWarning(text, options); break;
+		case "info":    handler.showInfo(text, options);    break;
+	}
+}
+
+// usage in any controller
+await this.showI18n("success", "msg.orderLoaded", [orderId]);
+```
+
+The library deliberately doesn't ship this wrapper itself; bundle lifecycle, async loading, and key naming conventions are app concerns. The same wrapper pattern works for `addMessage`, `confirm`, and `showMessageView`.
+
 Display modes: `TOAST` (transient), `BOX` (modal), `POPOVER` (non-intrusive via MessageModel).
 
 ```typescript
