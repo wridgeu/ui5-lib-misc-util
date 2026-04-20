@@ -68,8 +68,15 @@ module.exports = {
 	 * Layer C synthesis: augment the happy response for key 1000042 with a
 	 * `_customError` sibling so the client-side attachToModel demo can
 	 * reason about data-shape errors that never reach HTTP status codes.
+	 *
+	 * Custom parser scenario: for key 1000007 we stamp a non-standard
+	 * `x-demo-messages` response header via `odataRequest.addResponseHeader`.
+	 * UI5's stock ODataMessageParser ignores this header; a subclass
+	 * installed via `model.setMessageParser(...)` lifts it into the
+	 * MessageModel. Header value is JSON so we can ship structured entries
+	 * (severity/code/text) without inventing yet another wire format.
 	 */
-	async onAfterRead(data, _odataRequest) {
+	async onAfterRead(data, odataRequest) {
 		const stamp = (entry) => {
 			if (
 				entry &&
@@ -82,6 +89,28 @@ module.exports = {
 					code: "DEMO/LAYERC/001",
 					text: "Order 1000042 is flagged by the custom rule",
 				};
+			}
+			if (
+				entry &&
+				typeof entry === "object" &&
+				entry.Warehouse === "1710" &&
+				entry.WarehouseOrder === "1000007"
+			) {
+				odataRequest.addResponseHeader(
+					"x-demo-messages",
+					JSON.stringify([
+						{
+							severity: "warning",
+							code: "DEMO/PARSER/001",
+							text: "Order 1000007 carries a non-standard advisory",
+						},
+						{
+							severity: "info",
+							code: "DEMO/PARSER/002",
+							text: "Custom parser lifted this from x-demo-messages",
+						},
+					]),
+				);
 			}
 			return entry;
 		};

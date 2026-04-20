@@ -2,7 +2,10 @@ import type Button from "sap/m/Button";
 import MessageItem from "sap/m/MessageItem";
 import MessagePopover from "sap/m/MessagePopover";
 import type Event from "sap/ui/base/Event";
+import Messaging from "sap/ui/core/Messaging";
+import Message from "sap/ui/core/message/Message";
 import MessageType from "sap/ui/core/message/MessageType";
+import ODataMessageParser from "sap/ui/model/odata/ODataMessageParser";
 import V2ODataModel from "sap/ui/model/odata/v2/ODataModel";
 import V4ODataModel from "sap/ui/model/odata/v4/ODataModel";
 import BaseController from "./BaseController";
@@ -20,6 +23,8 @@ const NOT_FOUND_KEY_V4 = "/WarehouseOrder(Warehouse='1710',WarehouseOrder='10009
 const LAYER_C_KEY_V2 = "/WarehouseOrderSet(Warehouse='1710',WarehouseOrder='1000042')";
 const LAYER_C_KEY_V4 = "/WarehouseOrder(Warehouse='1710',WarehouseOrder='1000042')";
 
+const CUSTOM_PARSER_KEY_V2 = "/WarehouseOrderSet(Warehouse='1710',WarehouseOrder='1000007')";
+
 const BATCH_TASK_KEY_V2 = "/WarehouseTaskSet(Warehouse='1710',WarehouseTask='2000010')";
 const BATCH_TASK_KEY_V4 = "/WarehouseTask(Warehouse='1710',WarehouseTask='2000010')";
 
@@ -36,6 +41,64 @@ interface ILayerCErrorInfo {
  */
 interface ILayerCPayload {
 	_customError?: ILayerCErrorInfo;
+}
+
+interface IDemoHeaderMessage {
+	severity: string;
+	code: string;
+	text: string;
+}
+
+/**
+ * Minimal ODataMessageParser subclass that forwards to the built-in parser
+ * and additionally lifts a non-standard `x-demo-messages` response header
+ * into the MessageModel.
+ *
+ * The public `parse` signature is `(oResponse, oRequest, mGetEntities,
+ * mChangeEntities, bMessageScopeSupported)` (5 args, not 2 as the 1.127
+ * `.d.ts` declares). We forward the full `arguments` object to the parent
+ * so aggregated message handling, message scope, and target resolution
+ * stay exactly as UI5 ships them.
+ *
+ * New messages are pushed through `Messaging.addMessages(...)`, which fires
+ * `messageChange` on the registered processor (this parser's model). The
+ * demo's `MessageHandler.attachToModel(v2)` already listens on that event,
+ * so the lifted header entries flow through the standard display pipeline.
+ *
+ * Declared inside the controller module so the demo reads top-to-bottom;
+ * if another scenario needs it we can promote to `model/` later.
+ */
+class DemoMessageParser extends ODataMessageParser {
+	public parse(oResponse: Record<string, unknown>, ...rest: unknown[]): void {
+		// The published 1.127 types declare `parse` as two-arg, but the
+		// runtime takes five (oResponse, oRequest, mGetEntities,
+		// mChangeEntities, bMessageScopeSupported). Forward everything so
+		// message scope and aggregated messages keep working.
+		// @ts-expect-error parent accepts the extra runtime args.
+		super.parse(oResponse, ...rest);
+		const headers = (oResponse.headers ?? {}) as Record<string, string>;
+		const raw = headers["x-demo-messages"];
+		if (!raw) return;
+		let entries: IDemoHeaderMessage[];
+		try {
+			entries = JSON.parse(raw) as IDemoHeaderMessage[];
+		} catch {
+			return;
+		}
+		if (!Array.isArray(entries) || entries.length === 0) return;
+		const processor = this.getProcessor();
+		const messages = entries.map(
+			(entry) =>
+				new Message({
+					type: mapSeverity(entry.severity),
+					message: entry.text,
+					code: entry.code,
+					processor: processor ?? undefined,
+					persistent: true,
+				}),
+		);
+		Messaging.addMessages(messages);
+	}
 }
 
 function buildMessagePopover(): MessagePopover {
@@ -70,6 +133,29 @@ export default class MessagingOData extends BaseController {
 		const handler = this.getOwnerComponent().getMessageHandler();
 		handler.attachToModel(v2);
 		handler.attachToModel(v4);
+
+		// Install the custom parser AFTER attachToModel so the parser's
+		// Messaging.addMessages push reaches the already-subscribed
+		// messageChange listener.
+		//
+		// ODataMessageParser needs (serviceUrl, metadata, persistTechnical)
+		// to compute message targets via ODataMetadata._getEntitySetByPath.
+		// Both internals are set synchronously by the V2 model constructor.
+		const v2Internals = v2 as unknown as {
+			sServiceUrl: string;
+			oMetadata: object;
+		};
+		const parser = new DemoMessageParser(
+			v2Internals.sServiceUrl,
+			// ODataMetadata is not typed in the public types of this project.
+			v2Internals.oMetadata as never,
+			false,
+		);
+		// setMessageParser exists on the V2 model runtime but is absent from
+		// the 1.127 public .d.ts.
+		(v2 as unknown as { setMessageParser(p: ODataMessageParser): unknown }).setMessageParser(
+			parser,
+		);
 	}
 
 	public async onV2HappyRead(): Promise<void> {
@@ -149,6 +235,18 @@ export default class MessagingOData extends BaseController {
 				}
 			},
 		});
+	}
+
+	/**
+	 * Reads key 1000007, whose mock handler stamps an `x-demo-messages`
+	 * response header. The custom `DemoMessageParser` installed in
+	 * `onInit` lifts the header entries into the MessageModel; the
+	 * attachToModel subscription then surfaces them through the standard
+	 * display pipeline.
+	 */
+	public onV2CustomParser(): void {
+		const v2 = this.getView()!.getModel("v2") as V2ODataModel;
+		v2.read(CUSTOM_PARSER_KEY_V2, {});
 	}
 
 	// ---------------------------------------------------------------------------
