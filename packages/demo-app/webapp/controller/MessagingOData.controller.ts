@@ -107,6 +107,8 @@ class DemoMessageParser extends ODataMessageParser {
 		}
 		if (!Array.isArray(entries) || entries.length === 0) return;
 		const processor = this.getProcessor();
+		// Non-persistent so the next request clears previously-lifted entries and
+		// repeated button presses do not accumulate duplicates in the popover.
 		const messages = entries.map(
 			(entry) =>
 				new Message({
@@ -114,7 +116,7 @@ class DemoMessageParser extends ODataMessageParser {
 					message: entry.text,
 					code: entry.code,
 					processor: processor ?? undefined,
-					persistent: true,
+					persistent: false,
 				}),
 		);
 		Messaging.addMessages(messages);
@@ -193,9 +195,9 @@ export default class MessagingOData extends BaseController {
 					error: reject,
 				});
 			});
-			handler.showSuccess("WarehouseOrder 1000001 loaded");
+			handler.showSuccess("messagingOData.readSuccessV2", { messageArgs: ["1000001"] });
 		} catch (err) {
-			handler.showError("Read failed", { error: err });
+			handler.showError("messagingOData.readFailed", { error: err });
 		}
 	}
 
@@ -204,9 +206,9 @@ export default class MessagingOData extends BaseController {
 		const handler = this.getOwnerComponent().getMessageHandler();
 		try {
 			await v4.bindContext(HAPPY_READ_KEY_V4).requestObject();
-			handler.showSuccess("WarehouseOrder 1000001 loaded (V4)");
+			handler.showSuccess("messagingOData.readSuccessV4", { messageArgs: ["1000001"] });
 		} catch (err) {
-			handler.showError("Read failed", { error: err });
+			handler.showError("messagingOData.readFailed", { error: err });
 		}
 	}
 
@@ -255,13 +257,15 @@ export default class MessagingOData extends BaseController {
 			success: (data: ILayerCPayload) => {
 				const custom = data?._customError;
 				if (!custom) return;
+				// Non-persistent so the next request flushes this synthesized
+				// entry and repeated Layer C presses don't duplicate rows.
 				Messaging.addMessages([
 					new Message({
 						type: mapSeverity(custom.severity),
 						message: custom.text,
 						code: custom.code,
 						processor: v2,
-						persistent: true,
+						persistent: false,
 					}),
 				]);
 			},
@@ -320,17 +324,19 @@ export default class MessagingOData extends BaseController {
 				.requestObject()) as ILayerCPayload;
 			const custom = payload?._customError;
 			if (!custom) return;
+			// Non-persistent so the next request flushes this synthesized
+			// entry and repeated Layer C presses don't duplicate rows.
 			Messaging.addMessages([
 				new Message({
 					type: mapSeverity(custom.severity),
 					message: custom.text,
 					code: custom.code,
 					processor: v4,
-					persistent: true,
+					persistent: false,
 				}),
 			]);
 		} catch (err) {
-			handler.showError("Layer C read failed", { error: err });
+			handler.showError("messagingOData.layerCFailed", { error: err });
 		}
 	}
 
@@ -416,6 +422,10 @@ export default class MessagingOData extends BaseController {
 			this.getView()!.addDependent(this._v4Popover);
 		}
 		this._v4Popover.toggle(event.getSource<Control>());
+	}
+
+	public onClearMessages(): void {
+		Messaging.removeAllMessages();
 	}
 
 	public onNavBack(): void {

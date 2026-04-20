@@ -147,7 +147,7 @@ export default class ODataPromisifier extends BaseController {
 			} satisfies IResultState);
 			this.getOwnerComponent()
 				.getMessageHandler()
-				.showError(`${label} failed`, { error: err });
+				.showError("odataPromisifier.callFailed", { messageArgs: [label], error: err });
 		}
 	}
 }

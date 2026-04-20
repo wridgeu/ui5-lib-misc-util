@@ -5,6 +5,7 @@
 			<VBox class="sapUiSmallMargin">
 				<Panel headerText="{i18n>odataPromisifier.v2Header}" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiSmallMargin">
+						<Text text="{i18n>odataPromisifier.v2Explainer}" class="sapUiSmallMarginBottom" />
 						<HBox>
 							<Button text="{i18n>odataPromisifier.read}" press=".onV2Read" type="Emphasized" class="sapUiSmallMarginEnd" />
 							<Button text="{i18n>odataPromisifier.readExpand}" press=".onV2ReadExpand" />
