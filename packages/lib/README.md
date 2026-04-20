@@ -324,6 +324,8 @@ await this.showI18n("success", "msg.orderLoaded", [orderId]);
 
 Same shape works for `addMessage`, `confirm`, and `showMessageView`.
 
+The library doesn't ship a built-in version because the resource bundle's access path is app-specific: which model name holds it in the manifest, whether it loads sync or async, and where on the controller chain the lookup helper sits. A built-in would have to pick one of those for everyone.
+
 Display modes: `TOAST` (transient), `BOX` (modal), `POPOVER` (non-intrusive via MessageModel).
 
 ```typescript
