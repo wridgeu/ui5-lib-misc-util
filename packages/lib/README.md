@@ -410,6 +410,8 @@ handler.attachToModel(odataModel, {
 
 `dispatcher` pairs well with an app-wide dialog look-and-feel owned outside this library (for instance via `dialog/DialogManager`). The two modules stay decoupled: the library exposes the hook, the consumer wires it.
 
+**Async callbacks.** `dispatcher`, `showMessageView`'s `onClose`, and `confirm`'s `onClose` accept `void | Promise<void>`. Returning a Promise is supported; rejections are captured and logged via `Log.error`. The library does not await these callbacks; they remain fire-and-forget. `filter`, `transform`, and `dropFilter` stay strictly synchronous; returning a Promise from them is a type error and, in untyped JS, silently treated as "allow".
+
 #### Scope: what this library does, and what it doesn't
 
 | In scope                                                                                               | Out of scope (by design)                                                                     |
