@@ -1,7 +1,7 @@
 <mvc:View controllerName="demo.util.app.controller.MessagingOData"
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core"
-	core:require="{ DateTimeOffset: 'sap/ui/model/odata/type/DateTimeOffset' }">
+	core:require="{ DateTimeOffset: 'sap/ui/model/odata/type/DateTimeOffset', Integer: 'sap/ui/model/type/Integer' }">
 	<Page title="{i18n>messagingOData.pageTitle}" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
 			<FlexBox wrap="Wrap" class="sapUiSmallMargin">
@@ -35,6 +35,12 @@
 							<Button text="{i18n>messagingOData.dispatcher}" type="Transparent" press=".onV2Dispatcher" />
 						</HBox>
 						<Text text="{i18n>messagingOData.happyReadDesc}" class="sapUiSmallMarginTop" />
+						<Panel headerText="{i18n>messagingOData.clientValidationHeader}" class="sapUiSmallMarginTop">
+							<VBox class="sapUiSmallMargin">
+								<Label text="{i18n>messagingOData.clientValidationLabel}" />
+								<Input value="{path: 'validation>/quantity', type: 'Integer', constraints: { minimum: 1, maximum: 99 }}" />
+							</VBox>
+						</Panel>
 					</VBox>
 				</Panel>
 
@@ -68,6 +74,12 @@
 							<Button text="{i18n>messagingOData.dispatcher}" type="Transparent" enabled="false" tooltip="{i18n>messagingOData.dispatcherV4Notice}" />
 						</HBox>
 						<Text text="{i18n>messagingOData.happyReadDesc}" class="sapUiSmallMarginTop" />
+						<Panel headerText="{i18n>messagingOData.clientValidationHeader}" class="sapUiSmallMarginTop">
+							<VBox class="sapUiSmallMargin">
+								<Label text="{i18n>messagingOData.clientValidationLabel}" />
+								<Input value="{path: 'validation>/quantity', type: 'Integer', constraints: { minimum: 1, maximum: 99 }}" />
+							</VBox>
+						</Panel>
 					</VBox>
 				</Panel>
 			</FlexBox>

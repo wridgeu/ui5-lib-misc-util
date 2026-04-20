@@ -3,6 +3,7 @@ import MessageItem from "sap/m/MessageItem";
 import MessagePopover from "sap/m/MessagePopover";
 import type Event from "sap/ui/base/Event";
 import Messaging from "sap/ui/core/Messaging";
+import ControlMessageProcessor from "sap/ui/core/message/ControlMessageProcessor";
 import Message from "sap/ui/core/message/Message";
 import MessageType from "sap/ui/core/message/MessageType";
 import type View from "sap/ui/core/mvc/View";
@@ -146,6 +147,10 @@ export default class MessagingOData extends BaseController {
 		view.setModel(v2, "v2");
 		view.setModel(v4, "v4");
 		view.setModel(v2Dispatch, "v2dispatch");
+		view.setModel(new JSONModel({ quantity: 10 }), "validation");
+
+		Messaging.registerMessageProcessor(new ControlMessageProcessor());
+		Messaging.registerObject(view, true);
 
 		const handler = this.getOwnerComponent().getMessageHandler();
 		handler.attachToModel(v2);
