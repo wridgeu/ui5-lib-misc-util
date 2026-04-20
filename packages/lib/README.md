@@ -390,11 +390,10 @@ Set `dispatcher` on the options to take full control of rendering. When a dispat
 ```typescript
 handler.attachToModel(odataModel, {
 	dispatcher: (messages) => {
-		// Route through your own DialogManager-owned dialog, a bound
-		// MessagePopover, a queueing scheme, or whatever fits your app.
-		this.getOwnerComponent().getDialogManager().open("msg.batch", {
-			/* bind messages here */
-		});
+		// Route through whatever display mechanism fits your app. Common
+		// patterns: open a DialogManager-owned dialog bound to the batch,
+		// push into a MessagePopover model, enqueue for later display.
+		this.displayMessagesInAppOwnedDialog(messages);
 	},
 });
 ```
@@ -417,28 +416,31 @@ Fiori Elements apps get much of the above automatically (MessagePopover in edit 
 
 `attachToModel` operates at **Layer B**: it filters and transforms messages that have already been parsed into `sap.ui.core.message.Message` instances and added to UI5's MessageModel. Two other layers compose with it.
 
-**Layer A — custom `ODataMessageParser`.** When the backend returns errors in a shape UI5's built-in parser does not fully understand (non-standard inner-error nesting, custom severity encoding, proprietary extensions to `__metadata.messages`), customize at the parser. For V2, subclass `sap.ui.model.odata.ODataMessageParser` and register it via `ODataModel#setMessageParser`. For V4, override `reportBoundMessages` / `reportTransitionMessages` on an `ODataModel` subclass. Layer-A customization is UI5-native; this library does not wrap it. A custom parser normalizes the raw response into `Message` instances, the default dispatch path puts them in the MessageModel, `messageChange` fires on the model, and `attachToModel`'s `filter` / `transform` / `dispatcher` then decide how to display them. Same pipeline, different source.
+**Layer A: custom `ODataMessageParser`.** When the backend returns errors in a shape UI5's built-in parser does not fully understand (non-standard inner-error nesting, custom severity encoding, proprietary extensions to `__metadata.messages`), customize at the parser. For V2, subclass `sap.ui.model.odata.ODataMessageParser` and register it via `ODataModel#setMessageParser`. For V4, override `reportBoundMessages` / `reportTransitionMessages` on an `ODataModel` subclass. Layer-A customization is UI5-native; this library does not wrap it. A custom parser normalizes the raw response into `Message` instances, the default dispatch path puts them in the MessageModel, `messageChange` fires on the model, and `attachToModel`'s `filter` / `transform` / `dispatcher` then decide how to display them. Same pipeline, different source.
 
-**Layer C — runtime message synthesis.** When the transport itself hides the error from UI5 (e.g. HTTP 200 with an embedded error envelope such as `{status: "ERROR", errorMessage: "..."}`, or a non-OData response shape the parser cannot read), the synchronous parser never runs. Detect the condition in a `requestSuccess` / response handler or a thin service wrapper, then synthesize a `Message` manually and push it into `Messaging`. The critical field is `processor`: set it to the attached model so `Messaging.updateMessages` has a processor to fire `messageChange` on.
+**Layer C: runtime message synthesis.** When the transport itself hides the error from UI5 (e.g. HTTP 200 with an embedded error envelope such as `{status: "ERROR", errorMessage: "..."}`, or a non-OData response shape the parser cannot read), the synchronous parser never runs. Detect the condition in a per-request success callback or a thin service wrapper, then synthesize a `Message` manually and push it into `Messaging`. The critical field is `processor`: set it to the attached model so `Messaging.updateMessages` has a processor to fire `messageChange` on.
 
 ```typescript
 import Message from "sap/ui/core/message/Message";
 import Messaging from "sap/ui/core/Messaging";
 import MessageType from "sap/ui/core/message/MessageType";
 
-odataModel.attachRequestSuccess((event) => {
-	const response = event.getParameter("response");
-	const envelope = response?.data;
-	if (envelope?.status === "ERROR") {
-		Messaging.addMessages(
-			new Message({
-				message: envelope.errorMessage,
-				type: MessageType.Error,
-				processor: odataModel, // matches the attached model
-			}),
-		);
-		// Next tick, messageChange fires on odataModel; attachToModel picks it up.
-	}
+// Wrap the V2 read in a service helper that inspects the payload and
+// synthesizes a Message when the backend hides errors in a 200 response.
+// Pairs nicely with `ODataV2ModelPromisifier` from this library.
+odataModel.read("/Orders", {
+	success: (data) => {
+		if (data?.status === "ERROR") {
+			Messaging.addMessages(
+				new Message({
+					message: data.errorMessage,
+					type: MessageType.Error,
+					processor: odataModel, // matches the attached model
+				}),
+			);
+			// messageChange fires on odataModel; attachToModel picks it up.
+		}
+	},
 });
 ```
 

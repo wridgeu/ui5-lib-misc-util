@@ -1087,6 +1087,7 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const boxStub = this.stub(MessageBox, "error");
 		const handler = new MessageHandler(makeComponent());
+		const viewSpy = this.spy(handler, "showMessageView");
 		const model = new MessageProcessorCtor();
 		const a = makeMessage({ type: MessageType.Error, text: "same", target: "/x" });
 		const b = makeMessage({ type: MessageType.Error, text: "same", target: "/x" });
@@ -1094,11 +1095,44 @@ QUnit.test(
 		handler.attachToModel(model);
 		fireMessageChange(model, [a, b]);
 
-		assert.strictEqual(
-			boxStub.callCount,
-			1,
-			"Deduped pair routes as a single-message dispatch (not as a batch)",
+		assert.strictEqual(boxStub.callCount, 1, "Exactly one display fires");
+		assert.ok(
+			viewSpy.notCalled,
+			"Deduped pair routes through the single-message path, not showMessageView",
 		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"dedupe keys include every target, so same-text messages with distinct targets both display",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const boxStub = this.stub(MessageBox, "error");
+		const handler = new MessageHandler(makeComponent());
+		const viewSpy = this.spy(handler, "showMessageView");
+		const model = new MessageProcessorCtor();
+		const msgA = new Message({
+			message: "Field is required",
+			type: MessageType.Error,
+			target: "/Orders('1')/Amount",
+		});
+		const msgB = new Message({
+			message: "Field is required",
+			type: MessageType.Error,
+			target: "/Orders('1')/Quantity",
+		});
+
+		handler.attachToModel(model);
+		fireMessageChange(model, [msgA, msgB]);
+
+		assert.ok(
+			viewSpy.calledOnce,
+			"Both messages survive dedupe and route through the batch path",
+		);
+		const batch = viewSpy.firstCall.args[0] as Message[];
+		assert.strictEqual(batch.length, 2, "Both distinct-target messages reach the view");
+		assert.ok(boxStub.notCalled, "Single-message path not taken for a genuine batch");
 
 		handler.destroy();
 	},

@@ -652,8 +652,11 @@ export default class MessageHandler extends BaseObject {
 		if (normalizePunctuation) {
 			text = text.replace(/[.!?;:,]+$/, "");
 		}
+		// Join all targets with a separator UI5 binding paths cannot contain,
+		// so two messages with the same type+text but different targets (e.g.
+		// /Orders('1')/Amount vs /Orders('1')/Quantity) keep distinct keys.
 		const targets = message.getTargets();
-		const target = targets && targets.length > 0 ? targets[0] : "";
+		const target = targets && targets.length > 0 ? targets.join("\u0001") : "";
 		return `${message.getType()}\u0000${text}\u0000${target}`;
 	}
 
@@ -728,9 +731,21 @@ export default class MessageHandler extends BaseObject {
 			contentWidth: "480px",
 			verticalScrolling: false,
 			afterClose: () => {
-				this._activeMessageViewDialog = null;
+				// Only null the pointer if it still refers to this dialog.
+				// If destroy() already ran, the pointer is already null and
+				// clobbering it could race with a concurrent showMessageView
+				// call that has set a successor.
+				if (this._activeMessageViewDialog === dialog) {
+					this._activeMessageViewDialog = null;
+				}
 				dialog.destroy();
-				options?.onClose?.(closedByUser);
+				// Skip the consumer callback if the handler was destroyed
+				// while the close animation was in flight: the owning
+				// component may already be torn down and calling back into
+				// it would run application code on invalid state.
+				if (!this._destroyed) {
+					options?.onClose?.(closedByUser);
+				}
 			},
 		});
 
