@@ -20,6 +20,10 @@ server:
             metadataPath: ./webapp/mockdata/v2/metadata.xml
             mockdataPath: ./webapp/mockdata/v2
             generateMockData: false
+          - urlPath: /sap/opu/odata4/sap/api_warehouseorder/srvd_a2x/sap/api_warehouseorder/0001
+            metadataPath: ./webapp/mockdata/v4/metadata.xml
+            mockdataPath: ./webapp/mockdata/v4
+            generateMockData: false
     - name: ui5-tooling-transpile-middleware
       afterMiddleware: sap-fe-mockserver
       configuration:
