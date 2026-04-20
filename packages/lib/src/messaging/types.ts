@@ -47,8 +47,6 @@ export interface IShowOptions {
 	displayMode?: MessageDisplayMode;
 	/** Whether to persist the message in the MessageModel */
 	persist?: boolean;
-	/** Grouping key for message categorization */
-	group?: string;
 	/** Detailed description (plain text, already translated by the caller) */
 	description?: string;
 }
@@ -71,8 +69,6 @@ export interface IAddMessageOptions {
 	target?: string;
 	/** Whether the message persists across model updates */
 	persistent?: boolean;
-	/** Grouping key for message categorization */
-	group?: string;
 }
 
 /** Error object with HTTP status information. */

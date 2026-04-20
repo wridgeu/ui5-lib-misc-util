@@ -33,7 +33,7 @@
 				</Panel>
 				<Panel headerText="{i18n>odataPromisifier.v4Header}" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiSmallMargin">
-						<FormattedText htmlText="{i18n>odataPromisifier.v4Explainer}" />
+						<Text text="{i18n>odataPromisifier.v4Explainer}" wrapping="true" />
 					</VBox>
 				</Panel>
 			</VBox>

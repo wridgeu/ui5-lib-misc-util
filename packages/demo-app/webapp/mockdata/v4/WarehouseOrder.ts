@@ -1,6 +1,8 @@
 // fe-mockserver handler for V4 WarehouseOrder (same scenarios as V2 but with
-// V4 envelope shape: no `d` wrapper, `details` list for inner errors,
-// `@Common.numericSeverity` instead of `severity`).
+// V4 envelope shape: no `d` wrapper, top-level `error.message` is a string,
+// inner errors live under `details[]`. `@Common.numericSeverity` is per-detail
+// only and is emitted by the sibling WarehouseTask handler, not here, since
+// WarehouseOrder error scenarios in this file produce single top-level errors.
 
 import seed from "./WarehouseOrder.json";
 

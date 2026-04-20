@@ -77,7 +77,6 @@ export default class Messaging extends BaseController {
 		this.getOwnerComponent().getMessageHandler().addMessage({
 			type: MessageType.Warning,
 			text: "Unsaved changes detected",
-			group: "Validation",
 		});
 		MessageToast.show("Message added to MessageModel");
 		this.logEvent("addMessage: Warning - Unsaved changes detected");

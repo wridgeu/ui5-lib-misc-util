@@ -398,7 +398,7 @@ QUnit.test(
 );
 
 QUnit.test(
-	"show* methods forward title, persist, group, description, displayMode",
+	"show* methods forward title, persist, description, displayMode",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const handler = new MessageHandler();
 		const showSpy = this.spy(handler, "show");
@@ -406,7 +406,6 @@ QUnit.test(
 		handler.showWarning("Careful", {
 			title: "Warning",
 			persist: true,
-			group: "groupA",
 			description: "More detail",
 			displayMode: Types.MessageDisplayMode.POPOVER,
 		});
@@ -414,7 +413,6 @@ QUnit.test(
 		const opts = showSpy.firstCall.args[0];
 		assert.strictEqual(opts.title, "Warning");
 		assert.strictEqual(opts.persist, true);
-		assert.strictEqual(opts.group, "groupA");
 		assert.strictEqual(opts.description, "More detail");
 		assert.strictEqual(opts.displayMode, Types.MessageDisplayMode.POPOVER);
 

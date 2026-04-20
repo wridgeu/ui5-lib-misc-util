@@ -122,7 +122,6 @@ export default class MessageHandler extends BaseObject {
 				type: options.type,
 				text: options.text,
 				description: options.description,
-				group: options.group,
 				persistent: true,
 			});
 		}
@@ -138,7 +137,6 @@ export default class MessageHandler extends BaseObject {
 						type: options.type,
 						text: options.text,
 						description: options.description,
-						group: options.group,
 					});
 				}
 				break;
@@ -201,7 +199,6 @@ export default class MessageHandler extends BaseObject {
 			displayMode: options?.displayMode ?? MessageDisplayMode.BOX,
 			title: options?.title,
 			persist: options?.persist,
-			group: options?.group,
 			description: options?.description,
 		});
 	}
@@ -222,7 +219,6 @@ export default class MessageHandler extends BaseObject {
 			displayMode: options?.displayMode ?? MessageDisplayMode.BOX,
 			title: options?.title,
 			persist: options?.persist,
-			group: options?.group,
 			description: options?.description,
 		});
 	}
@@ -243,7 +239,6 @@ export default class MessageHandler extends BaseObject {
 			displayMode: options?.displayMode ?? MessageDisplayMode.TOAST,
 			title: options?.title,
 			persist: options?.persist,
-			group: options?.group,
 			description: options?.description,
 		});
 	}
@@ -266,7 +261,6 @@ export default class MessageHandler extends BaseObject {
 			displayMode: options?.displayMode ?? MessageDisplayMode.TOAST,
 			title: options?.title,
 			persist: options?.persist,
-			group: options?.group,
 			description: options?.description,
 		});
 	}
@@ -274,7 +268,10 @@ export default class MessageHandler extends BaseObject {
 	/**
 	 * Adds a message to the global UI5 MessageModel via the Messaging service.
 	 *
-	 * @param options - Message type, text, and optional target/persistence
+	 * @param options - Message type, text, optional description, target, and
+	 *                  persistent flag (defaults to `false`, meaning the
+	 *                  message is auto-cleared on the next request against the
+	 *                  same MessageProcessor)
 	 * @returns The created Message instance
 	 */
 	public addMessage(options: IAddMessageOptions): Message {
