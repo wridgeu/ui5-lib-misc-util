@@ -1682,7 +1682,7 @@ QUnit.test(
 
 		const rejectionCall = logErrorStub
 			.getCalls()
-			.find((c) => c.args[0] === "showMessageView onClose callback rejected");
+			.find((c) => c.args[0] === "MessageView onClose callback rejected");
 		assert.ok(rejectionCall, "Rejected onClose Promise logged via Log.error");
 		assert.strictEqual(
 			rejectionCall?.args[2],
