@@ -297,7 +297,7 @@ const bundle = await this.getOwnerComponent().getModel("i18n").getResourceBundle
 handler.showSuccess(bundle.getText("success.saved") ?? "");
 ```
 
-If parameterized i18n calls happen often in your app, wrap the lookup once in your `BaseController` so call sites stay short:
+For frequent parameterized lookups, a `BaseController` helper keeps call sites short:
 
 ```typescript
 // BaseController.ts
@@ -318,11 +318,11 @@ public async showI18n(
 	}
 }
 
-// usage in any controller
+// usage
 await this.showI18n("success", "msg.orderLoaded", [orderId]);
 ```
 
-The library deliberately doesn't ship this wrapper itself; bundle lifecycle, async loading, and key naming conventions are app concerns. The same wrapper pattern works for `addMessage`, `confirm`, and `showMessageView`.
+Same shape works for `addMessage`, `confirm`, and `showMessageView`.
 
 Display modes: `TOAST` (transient), `BOX` (modal), `POPOVER` (non-intrusive via MessageModel).
 
