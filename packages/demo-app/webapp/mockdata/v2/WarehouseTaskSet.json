@@ -12,7 +12,7 @@
 		"DestinationStorageBin": "OUT-01",
 		"WarehouseTaskStatus": "OPEN",
 		"ConfirmationUTCDateTime": null,
-		"CreationDateTime": "/Date(1744915200000)/"
+		"CreationDateTime": "/Date(1776384000000)/"
 	},
 	{
 		"Warehouse": "1710",
@@ -27,7 +27,7 @@
 		"DestinationStorageBin": "OUT-01",
 		"WarehouseTaskStatus": "OPEN",
 		"ConfirmationUTCDateTime": null,
-		"CreationDateTime": "/Date(1744915200000)/"
+		"CreationDateTime": "/Date(1776384000000)/"
 	},
 	{
 		"Warehouse": "1710",
@@ -42,7 +42,7 @@
 		"DestinationStorageBin": "OUT-01",
 		"WarehouseTaskStatus": "OPEN",
 		"ConfirmationUTCDateTime": null,
-		"CreationDateTime": "/Date(1744915200000)/"
+		"CreationDateTime": "/Date(1776384000000)/"
 	},
 	{
 		"Warehouse": "1710",
@@ -57,7 +57,7 @@
 		"DestinationStorageBin": "OUT-01",
 		"WarehouseTaskStatus": "OPEN",
 		"ConfirmationUTCDateTime": null,
-		"CreationDateTime": "/Date(1744915200000)/"
+		"CreationDateTime": "/Date(1776384000000)/"
 	},
 	{
 		"Warehouse": "1710",
@@ -72,7 +72,7 @@
 		"DestinationStorageBin": "OUT-01",
 		"WarehouseTaskStatus": "OPEN",
 		"ConfirmationUTCDateTime": null,
-		"CreationDateTime": "/Date(1744915200000)/"
+		"CreationDateTime": "/Date(1776384000000)/"
 	},
 	{
 		"Warehouse": "1710",
@@ -87,7 +87,7 @@
 		"DestinationStorageBin": "OUT-01",
 		"WarehouseTaskStatus": "OPEN",
 		"ConfirmationUTCDateTime": null,
-		"CreationDateTime": "/Date(1744915200000)/"
+		"CreationDateTime": "/Date(1776384000000)/"
 	},
 	{
 		"Warehouse": "1710",
@@ -102,7 +102,7 @@
 		"DestinationStorageBin": "OUT-01",
 		"WarehouseTaskStatus": "OPEN",
 		"ConfirmationUTCDateTime": null,
-		"CreationDateTime": "/Date(1744915200000)/"
+		"CreationDateTime": "/Date(1776384000000)/"
 	},
 	{
 		"Warehouse": "1710",
@@ -117,7 +117,7 @@
 		"DestinationStorageBin": "OUT-01",
 		"WarehouseTaskStatus": "OPEN",
 		"ConfirmationUTCDateTime": null,
-		"CreationDateTime": "/Date(1744915200000)/"
+		"CreationDateTime": "/Date(1776384000000)/"
 	},
 	{
 		"Warehouse": "1710",
@@ -132,7 +132,7 @@
 		"DestinationStorageBin": "OUT-01",
 		"WarehouseTaskStatus": "OPEN",
 		"ConfirmationUTCDateTime": null,
-		"CreationDateTime": "/Date(1744915200000)/"
+		"CreationDateTime": "/Date(1776384000000)/"
 	},
 	{
 		"Warehouse": "1710",
@@ -147,7 +147,7 @@
 		"DestinationStorageBin": "OUT-01",
 		"WarehouseTaskStatus": "OPEN",
 		"ConfirmationUTCDateTime": null,
-		"CreationDateTime": "/Date(1744915200000)/"
+		"CreationDateTime": "/Date(1776384000000)/"
 	},
 	{
 		"Warehouse": "1710",
@@ -162,7 +162,7 @@
 		"DestinationStorageBin": "OUT-01",
 		"WarehouseTaskStatus": "OPEN",
 		"ConfirmationUTCDateTime": null,
-		"CreationDateTime": "/Date(1744915200000)/"
+		"CreationDateTime": "/Date(1776384000000)/"
 	},
 	{
 		"Warehouse": "1710",
@@ -177,6 +177,6 @@
 		"DestinationStorageBin": "OUT-01",
 		"WarehouseTaskStatus": "OPEN",
 		"ConfirmationUTCDateTime": null,
-		"CreationDateTime": "/Date(1744915200000)/"
+		"CreationDateTime": "/Date(1776384000000)/"
 	}
 ]
