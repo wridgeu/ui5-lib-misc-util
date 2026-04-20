@@ -267,7 +267,7 @@ Fragments that do not declare a `controllerName` run against the root view's con
 
 ### messaging
 
-Centralized, component-scoped message handling with i18n support, display mode control, HTTP error categorization, and integration with UI5's global `MessageModel`.
+Centralized, component-scoped message handling with display mode control, HTTP error categorization, and integration with UI5's global `MessageModel`.
 
 ```typescript
 import MessageHandler from "ui5/misc/util/messaging/MessageHandler";
@@ -277,7 +277,7 @@ export default class Component extends UIComponent {
 
 	public init(): void {
 		super.init();
-		this.messageHandler = new MessageHandler(this);
+		this.messageHandler = new MessageHandler();
 		this.setModel(this.messageHandler.getMessageModel(), "message");
 	}
 
@@ -290,23 +290,30 @@ export default class Component extends UIComponent {
 }
 ```
 
+`MessageHandler` takes plain strings: every `text`, `title`, `description`, `closeLabel`, and `actions` entry is a verbatim string passed to the underlying UI5 surface (`MessageToast.show`, `MessageBox.*`, `new Message({ message })`). The handler never resolves i18n keys on behalf of the caller. When translation is needed, resolve it explicitly against your own `ResourceBundle`:
+
+```typescript
+const bundle = await this.getOwnerComponent().getModel("i18n").getResourceBundle();
+handler.showSuccess(bundle.getText("success.saved") ?? "");
+```
+
 Display modes: `TOAST` (transient), `BOX` (modal), `POPOVER` (non-intrusive via MessageModel).
 
 ```typescript
 // Convenience methods with default display modes
-handler.showError("{i18n>error.loadFailed}", { error }); // default: BOX
-handler.showSuccess("{i18n>success.saved}"); // default: TOAST
-handler.showWarning("{i18n>warning.unsaved}"); // default: BOX
-handler.showInfo("{i18n>info.hint}"); // default: TOAST
+handler.showError("Loading failed", { error }); // default: BOX
+handler.showSuccess("Saved"); // default: TOAST
+handler.showWarning("Unsaved changes"); // default: BOX
+handler.showInfo("Hint text"); // default: TOAST
 
 // HTTP error handling with auto-categorization
-handler.handleHttpError(error, "{i18n>error.http}");
+handler.handleHttpError(error, "Request failed");
 
 // Confirmation dialogs
 handler.confirm({
-	messageKey: "{i18n>confirm.delete}",
-	titleKey: "{i18n>confirm.title}",
-	actions: ["{i18n>delete}", "{i18n>cancel}"],
+	text: "Delete this entry?",
+	title: "Confirmation",
+	actions: ["Delete", "Cancel"],
 	onClose: (selectedIndex) => {
 		if (selectedIndex === 0) performDelete();
 	},
@@ -350,7 +357,7 @@ Batches of 2+ surviving messages dispatch through `showMessageView`, which opens
 
 ```typescript
 handler.showMessageView(someMessages, {
-	titleKey: "{i18n>errors.title}",
+	title: "Errors",
 	groupName: "Batch",
 	onClose: (closedByUser) => {
 		if (closedByUser) refresh();
@@ -1803,7 +1810,6 @@ Every module in this library can be lifted out and reused on its own. The full w
 
 - Native ES module, TypeScript consumption, UI5 library extraction, and manual integration paths, with scope limits and per-path checklists.
 - API Compatibility Reference for OpenUI5 1.118 / 1.119 / 1.120 replacements when targeting older runtimes.
-- Internal API Dependencies (the `BindingParser.simpleParser()` usage in `messaging`) and fallback options.
 
 ## License
 

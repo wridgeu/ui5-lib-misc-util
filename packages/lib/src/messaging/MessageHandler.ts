@@ -1,5 +1,4 @@
 import Log from "sap/base/Log";
-import ResourceBundle from "sap/base/i18n/ResourceBundle";
 import Button from "sap/m/Button";
 import Dialog from "sap/m/Dialog";
 import MessageBox from "sap/m/MessageBox";
@@ -7,9 +6,6 @@ import MessageItem from "sap/m/MessageItem";
 import MessageToast from "sap/m/MessageToast";
 import MessageView from "sap/m/MessageView";
 import BaseObject from "sap/ui/base/Object";
-// @ts-expect-error -- sap/ui/base/BindingParser is a UI5 internal module without official type declarations in @openui5/types
-import BindingParser from "sap/ui/base/BindingParser";
-import type Component from "sap/ui/core/Component";
 import Lib from "sap/ui/core/Lib";
 import type { ValueState } from "sap/ui/core/library";
 import Messaging from "sap/ui/core/Messaging";
@@ -18,7 +14,6 @@ import type MessageProcessor from "sap/ui/core/message/MessageProcessor";
 import type { MessageProcessor$MessageChangeEvent } from "sap/ui/core/message/MessageProcessor";
 import MessageType from "sap/ui/core/message/MessageType";
 import type MessageModel from "sap/ui/model/message/MessageModel";
-import ResourceModel from "sap/ui/model/resource/ResourceModel";
 import {
 	ErrorCategory,
 	MessageDisplayMode,
@@ -56,36 +51,30 @@ interface IModelSubscription {
 /**
  * Component-scoped centralized message handling utility.
  *
- * Each component should create its own MessageHandler instance. The handler integrates
- * with the global UI5 Messaging service for MessageModel-backed messages, and provides
- * convenience methods for showing toasts, message boxes, and confirmation dialogs.
+ * Each component should create its own MessageHandler instance. The handler
+ * integrates with the global UI5 Messaging service for MessageModel-backed
+ * messages, and provides convenience methods for showing toasts, message
+ * boxes, and confirmation dialogs.
+ *
+ * API contract: every `text` / `title` / `description` / `closeLabel` /
+ * `actions` entry is a plain string. The handler never resolves i18n keys
+ * on behalf of the caller. When translation is needed, consumers resolve
+ * it themselves against their own `ResourceBundle`
+ * (`getOwnerComponent().getModel("i18n").getResourceBundle().getText(...)`)
+ * and pass the resulting string in. This matches UI5's own surfaces
+ * (`MessageToast.show`, `MessageBox.*`, `new Message({ message })`), all
+ * of which take plain strings.
  *
  * @namespace ui5.misc.util.messaging
  * @since 0.1.0
  */
 export default class MessageHandler extends BaseObject {
-	private _resourceBundle?: ResourceBundle;
-	private _resourceBundleReady?: Promise<void>;
 	private _ownMessages: Set<Message> = new Set();
 	private _destroyed = false;
 	private _modelSubscriptions: Map<MessageProcessor, IModelSubscription> = new Map();
 	private _activeMessageViewDialog: Dialog | null = null;
 
-	/**
-	 * Creates a new MessageHandler bound to the given component.
-	 * Loads the i18n resource bundle for message text resolution.
-	 *
-	 * @param component - The owning UI5 component
-	 */
-	constructor(component: Component) {
-		super();
-		this._initResourceBundle(component);
-	}
-
 	public override destroy(): void {
-		// Set the destroyed flag before clearing state so any deferred
-		// _whenBundleReady task that resolves after this point can short
-		// out before touching MessageBox/MessageToast/Messaging.
 		this._destroyed = true;
 		for (const [model, subscription] of this._modelSubscriptions) {
 			model.detachMessageChange(subscription.handler);
@@ -96,24 +85,7 @@ export default class MessageHandler extends BaseObject {
 			this._activeMessageViewDialog = null;
 		}
 		this.clearMessages();
-		this._resourceBundle = undefined;
-		this._resourceBundleReady = undefined;
 		super.destroy();
-	}
-
-	/**
-	 * Resolves once the i18n ResourceBundle is loaded. Modern UI5 application
-	 * templates declare i18n with `async: true` in the manifest (the
-	 * recommended path; sync ResourceModel access has been emitting
-	 * deprecation warnings for several minor versions and was disallowed in
-	 * UI5 2.x). In async mode the bundle loads off the critical path;
-	 * awaiting this guarantees that subsequent show/confirm calls resolve
-	 * i18n keys against the loaded bundle without going through the
-	 * internal deferral hop. With sync i18n the returned promise is already
-	 * resolved.
-	 */
-	public whenReady(): Promise<void> {
-		return this._resourceBundleReady ?? Promise.resolve();
 	}
 
 	/**
@@ -133,106 +105,6 @@ export default class MessageHandler extends BaseObject {
 	}
 
 	// ---------------------------------------------------------------------------
-	// Initialization
-	// ---------------------------------------------------------------------------
-
-	private _initResourceBundle(component: Component): void {
-		const i18nModel = component.getModel("i18n") as ResourceModel | undefined;
-		if (!i18nModel) return;
-		const bundleOrPromise = i18nModel.getResourceBundle();
-		if (bundleOrPromise instanceof Promise) {
-			this._resourceBundleReady = bundleOrPromise
-				.then((bundle) => {
-					this._resourceBundle = bundle;
-				})
-				.catch((error: unknown) => {
-					const detail =
-						error instanceof Error ? (error.stack ?? error.message) : String(error);
-					Log.error("Failed to load i18n ResourceBundle", detail, LOG_COMPONENT);
-				});
-		} else {
-			this._resourceBundle = bundleOrPromise as ResourceBundle;
-		}
-	}
-
-	/**
-	 * Runs `task` synchronously when the ResourceBundle is already available
-	 * (async i18n that has finished loading, or sync i18n) and defers it to
-	 * the load completion otherwise. Modern UI5 application templates
-	 * configure i18n as async, so the deferred path is the common one for
-	 * calls made early in the component lifecycle. Public methods that
-	 * produce side effects (show, confirm) route through this so messages
-	 * display with resolved text instead of raw keys when called during the
-	 * async load gap.
-	 */
-	private _whenBundleReady(task: () => void): void {
-		if (this._resourceBundle || !this._resourceBundleReady) {
-			task();
-			return;
-		}
-		this._resourceBundleReady
-			.then(() => {
-				// Drop the deferred task if destroy() ran between the show()/
-				// confirm() call that scheduled it and the bundle resolution:
-				// otherwise the late task would call MessageToast/MessageBox or
-				// add untracked entries to the global Messaging model after the
-				// owning component is gone.
-				if (this._destroyed) return;
-				task();
-			})
-			.catch((error: unknown) => {
-				// Surface any exception thrown inside the deferred task (or
-				// a late bundle rejection) through the UI5 logger. Without
-				// this the rejection propagates as an unhandledrejection and
-				// is silently swallowed in production.
-				Log.error(
-					"Deferred message task failed",
-					error instanceof Error ? error.message : String(error),
-					LOG_COMPONENT,
-				);
-			});
-	}
-
-	// ---------------------------------------------------------------------------
-	// i18n helpers
-	// ---------------------------------------------------------------------------
-
-	/**
-	 * Parses an i18n binding string like "{i18n>my.key}" and returns the key.
-	 * Plain strings are passed through unchanged.
-	 */
-	private _parseI18nBinding(binding: string | undefined): string | undefined {
-		if (!binding) return undefined;
-		const bindingInfo = BindingParser.simpleParser(binding);
-		if (bindingInfo?.path) {
-			if (bindingInfo.model && bindingInfo.model !== "i18n") {
-				Log.warning(
-					`Expected i18n model but got "${bindingInfo.model}"`,
-					undefined,
-					LOG_COMPONENT,
-				);
-				return binding;
-			}
-			return bindingInfo.path;
-		}
-		return binding;
-	}
-
-	private _resolveText(key: string | undefined, args?: string[]): string {
-		if (!key) return "";
-		const resolvedKey = this._parseI18nBinding(key) ?? key;
-		if (!this._resourceBundle) {
-			Log.warning(
-				`ResourceBundle not yet loaded; returning key "${resolvedKey}" as-is`,
-				undefined,
-				LOG_COMPONENT,
-			);
-			return resolvedKey;
-		}
-		return this._resourceBundle.getText(resolvedKey, args) ?? resolvedKey;
-	}
-
-	// ---------------------------------------------------------------------------
 	// Public API
 	// ---------------------------------------------------------------------------
 
@@ -240,48 +112,42 @@ export default class MessageHandler extends BaseObject {
 	 * Unified message display. Routes to Toast, MessageBox, or MessageModel based on
 	 * the displayMode option. Persists to the MessageModel when persist=true.
 	 *
-	 * @param options - Display options including type, message key, and display mode
+	 * @param options - Display options including type, message text, and display mode
 	 */
 	public show(options: IShowOptions): void {
-		this._whenBundleReady(() => {
-			const message = this._resolveText(options.messageKey, options.messageArgs);
-			const title = options.titleKey ? this._resolveText(options.titleKey) : undefined;
-			const displayMode = options.displayMode ?? MessageDisplayMode.BOX;
+		const displayMode = options.displayMode ?? MessageDisplayMode.BOX;
 
-			if (options.persist) {
-				this.addMessage({
-					type: options.type,
-					messageKey: options.messageKey,
-					messageArgs: options.messageArgs,
-					descriptionKey: options.descriptionKey,
-					group: options.group,
-					persistent: true,
-				});
-			}
+		if (options.persist) {
+			this.addMessage({
+				type: options.type,
+				text: options.text,
+				description: options.description,
+				group: options.group,
+				persistent: true,
+			});
+		}
 
-			switch (displayMode) {
-				case MessageDisplayMode.TOAST:
-					MessageToast.show(message);
-					break;
+		switch (displayMode) {
+			case MessageDisplayMode.TOAST:
+				MessageToast.show(options.text);
+				break;
 
-				case MessageDisplayMode.POPOVER:
-					if (!options.persist) {
-						this.addMessage({
-							type: options.type,
-							messageKey: options.messageKey,
-							messageArgs: options.messageArgs,
-							descriptionKey: options.descriptionKey,
-							group: options.group,
-						});
-					}
-					break;
+			case MessageDisplayMode.POPOVER:
+				if (!options.persist) {
+					this.addMessage({
+						type: options.type,
+						text: options.text,
+						description: options.description,
+						group: options.group,
+					});
+				}
+				break;
 
-				case MessageDisplayMode.BOX:
-				default:
-					this._showMessageBox(options.type, message, title);
-					break;
-			}
-		});
+			case MessageDisplayMode.BOX:
+			default:
+				this._showMessageBox(options.type, options.text, options.title);
+				break;
+		}
 	}
 
 	private _showMessageBox(type: MessageType, message: string, title?: string): void {
@@ -306,124 +172,115 @@ export default class MessageHandler extends BaseObject {
 	 * Shows an error message. Defaults to BOX display mode.
 	 * When options.error is provided, logs the error stack trace before displaying.
 	 *
-	 * @param messageKey - The i18n key or binding string for the message text
+	 * @param text - The plain message text (already translated if needed)
 	 * @param options - Optional display mode, title, persistence, and error object
 	 *
 	 * @example
 	 * // Show an error MessageBox with a title
-	 * this.messageHandler.showError("msg.saveFailed", {
-	 *   titleKey: "msg.errorTitle",
+	 * this.messageHandler.showError("Save failed", {
+	 *   title: "Error",
 	 *   error: caughtError,
 	 * });
 	 *
 	 * @example
 	 * // Show an error as a persistent message in the MessagePopover
-	 * this.messageHandler.showError("msg.validationFailed", {
+	 * this.messageHandler.showError("Validation failed", {
 	 *   displayMode: MessageDisplayMode.POPOVER,
 	 *   persist: true,
 	 * });
 	 */
-	public showError(messageKey: string, options?: IShowMethodOptions): void {
+	public showError(text: string, options?: IShowMethodOptions): void {
 		if (options?.error) {
 			const err = options.error;
 			const stack = err instanceof Error ? err.stack : String(err);
-			Log.error(`MessageHandler.showError: ${messageKey}`, stack, LOG_COMPONENT);
+			Log.error(`MessageHandler.showError: ${text}`, stack, LOG_COMPONENT);
 		}
 		this.show({
 			type: MessageType.Error,
-			messageKey,
+			text,
 			displayMode: options?.displayMode ?? MessageDisplayMode.BOX,
-			messageArgs: options?.messageArgs,
-			titleKey: options?.titleKey,
+			title: options?.title,
 			persist: options?.persist,
 			group: options?.group,
-			descriptionKey: options?.descriptionKey,
+			description: options?.description,
 		});
 	}
 
 	/**
 	 * Shows a warning message. Defaults to BOX display mode.
 	 *
-	 * @param messageKey - The i18n key or binding string for the message text
+	 * @param text - The plain message text (already translated if needed)
 	 * @param options - Optional display mode, title, and persistence
 	 *
 	 * @example
-	 * this.messageHandler.showWarning("msg.unsavedChanges");
+	 * this.messageHandler.showWarning("Unsaved changes detected");
 	 */
-	public showWarning(messageKey: string, options?: IShowMethodOptions): void {
+	public showWarning(text: string, options?: IShowMethodOptions): void {
 		this.show({
 			type: MessageType.Warning,
-			messageKey,
+			text,
 			displayMode: options?.displayMode ?? MessageDisplayMode.BOX,
-			messageArgs: options?.messageArgs,
-			titleKey: options?.titleKey,
+			title: options?.title,
 			persist: options?.persist,
 			group: options?.group,
-			descriptionKey: options?.descriptionKey,
+			description: options?.description,
 		});
 	}
 
 	/**
 	 * Shows a success message. Defaults to TOAST display mode.
 	 *
-	 * @param messageKey - The i18n key or binding string for the message text
+	 * @param text - The plain message text (already translated if needed)
 	 * @param options - Optional display mode, title, and persistence
 	 *
 	 * @example
-	 * this.messageHandler.showSuccess("msg.saveSuccessful");
+	 * this.messageHandler.showSuccess("Saved successfully");
 	 */
-	public showSuccess(messageKey: string, options?: IShowMethodOptions): void {
+	public showSuccess(text: string, options?: IShowMethodOptions): void {
 		this.show({
 			type: MessageType.Success,
-			messageKey,
+			text,
 			displayMode: options?.displayMode ?? MessageDisplayMode.TOAST,
-			messageArgs: options?.messageArgs,
-			titleKey: options?.titleKey,
+			title: options?.title,
 			persist: options?.persist,
 			group: options?.group,
-			descriptionKey: options?.descriptionKey,
+			description: options?.description,
 		});
 	}
 
 	/**
 	 * Shows an informational message. Defaults to TOAST display mode.
 	 *
-	 * @param messageKey - The i18n key or binding string for the message text
+	 * @param text - The plain message text (already translated if needed)
 	 * @param options - Optional display mode, title, and persistence
 	 *
 	 * @example
-	 * this.messageHandler.showInfo("{i18n>msg.hint}", {
+	 * this.messageHandler.showInfo("Hint text", {
 	 *   displayMode: MessageDisplayMode.BOX,
 	 * });
 	 */
-	public showInfo(messageKey: string, options?: IShowMethodOptions): void {
+	public showInfo(text: string, options?: IShowMethodOptions): void {
 		this.show({
 			type: MessageType.Information,
-			messageKey,
+			text,
 			displayMode: options?.displayMode ?? MessageDisplayMode.TOAST,
-			messageArgs: options?.messageArgs,
-			titleKey: options?.titleKey,
+			title: options?.title,
 			persist: options?.persist,
 			group: options?.group,
-			descriptionKey: options?.descriptionKey,
+			description: options?.description,
 		});
 	}
 
 	/**
 	 * Adds a message to the global UI5 MessageModel via the Messaging service.
 	 *
-	 * @param options - Message type, text key, and optional target/persistence
+	 * @param options - Message type, text, and optional target/persistence
 	 * @returns The created Message instance
 	 */
 	public addMessage(options: IAddMessageOptions): Message {
-		const messageText = this._resolveText(options.messageKey, options.messageArgs);
-		const description = options.descriptionKey
-			? this._resolveText(options.descriptionKey)
-			: undefined;
-
 		const message = new Message({
-			message: messageText,
-			description,
+			message: options.text,
+			description: options.description,
 			type: options.type,
 			target: options.target,
 			persistent: options.persistent ?? false,
@@ -471,24 +328,20 @@ export default class MessageHandler extends BaseObject {
 	 * an appropriate error message.
 	 *
 	 * @param error - The HTTP error object
-	 * @param messageKey - The i18n key for the user-facing message
+	 * @param text - The plain user-facing message text (already translated if needed)
 	 * @param options - Optional display mode, logging, and persistence
 	 */
-	public handleHttpError(
-		error: IHttpError,
-		messageKey: string,
-		options?: IHttpErrorOptions,
-	): void {
+	public handleHttpError(error: IHttpError, text: string, options?: IHttpErrorOptions): void {
 		const category = this._categorizeHttpError(error);
 		const status = error.status ?? error.statusCode;
 		const logToConsole = options?.logToConsole ?? true;
 
-		const logMessage = `HTTP ${category} error (status: ${String(status ?? "unknown")}): ${messageKey}`;
+		const logMessage = `HTTP ${category} error (status: ${String(status ?? "unknown")}): ${text}`;
 		if (logToConsole) {
 			Log.error(logMessage, error.stack ?? error.message, LOG_COMPONENT);
 		}
 
-		this.showError(messageKey, {
+		this.showError(text, {
 			...options,
 			error,
 		});
@@ -507,39 +360,32 @@ export default class MessageHandler extends BaseObject {
 	}
 
 	/**
-	 * Shows a confirmation dialog with i18n-resolved action labels.
+	 * Shows a confirmation dialog.
 	 * The onClose callback receives the index of the selected action, or -1 when
 	 * the dialog is dismissed without selecting an action.
 	 *
 	 * @param options - Confirmation options including message, title, actions, and callback
 	 */
 	public confirm(options: IConfirmOptions): void {
-		this._whenBundleReady(() => {
-			const message = this._resolveText(options.messageKey);
-			const title = options.titleKey ? this._resolveText(options.titleKey) : undefined;
-			const resolvedActions = options.actions.map((actionKey) =>
-				this._resolveText(actionKey),
-			);
-			const emphasizedAction =
-				options.emphasizedAction !== undefined
-					? resolvedActions[options.emphasizedAction]
-					: undefined;
+		const emphasizedAction =
+			options.emphasizedAction !== undefined
+				? options.actions[options.emphasizedAction]
+				: undefined;
 
-			MessageBox.show(message, {
-				icon: MessageBox.Icon.QUESTION,
-				title,
-				actions: resolvedActions,
-				emphasizedAction,
-				onClose: (selectedAction: string) => {
-					const index = resolvedActions.indexOf(selectedAction);
-					const result = options.onClose(index);
-					if (result instanceof Promise) {
-						result.catch((error: unknown) =>
-							this._onCallbackRejection("Confirm onClose", error),
-						);
-					}
-				},
-			});
+		MessageBox.show(options.text, {
+			icon: MessageBox.Icon.QUESTION,
+			title: options.title,
+			actions: options.actions,
+			emphasizedAction,
+			onClose: (selectedAction: string) => {
+				const index = options.actions.indexOf(selectedAction);
+				const result = options.onClose(index);
+				if (result instanceof Promise) {
+					result.catch((error: unknown) =>
+						this._onCallbackRejection("Confirm onClose", error),
+					);
+				}
+			},
 		});
 	}
 
@@ -652,7 +498,7 @@ export default class MessageHandler extends BaseObject {
 
 	private _displaySingle(message: Message, displayMode: MessageDisplayMode): void {
 		// Messages sourced from messageChange already carry backend-resolved
-		// text; no i18n hop, no deferred bundle wait.
+		// text; no extra resolution step needed.
 		const text = message.getMessage();
 		// getType() widens to `MessageType | keyof typeof MessageType`; the
 		// string values are identical so a direct cast is runtime-safe.
@@ -713,13 +559,12 @@ export default class MessageHandler extends BaseObject {
 		}
 
 		const hardest = this._getHardestSeverity(messages);
-		const title = options?.titleKey
-			? this._resolveText(options.titleKey)
-			: this._severityLabel(hardest);
+		const title = options?.title ?? this._severityLabel(hardest);
 		const groupName = options?.groupName ?? title;
-		const closeText = options?.closeLabelKey
-			? this._resolveText(options.closeLabelKey)
-			: (Lib.getResourceBundleFor("sap.m")?.getText("MSGBOX_CLOSE") ?? "Close");
+		const closeText =
+			options?.closeLabel ??
+			Lib.getResourceBundleFor("sap.m")?.getText("MSGBOX_CLOSE") ??
+			"Close";
 
 		const items = messages.map(
 			(message) =>

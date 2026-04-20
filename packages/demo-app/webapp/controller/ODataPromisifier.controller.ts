@@ -145,9 +145,12 @@ export default class ODataPromisifier extends BaseController {
 				elapsedMs: Math.round(performance.now() - t0),
 				payload: message,
 			} satisfies IResultState);
+			const bundle = await this.getResourceBundle();
 			this.getOwnerComponent()
 				.getMessageHandler()
-				.showError("odataPromisifier.callFailed", { messageArgs: [label], error: err });
+				.showError(bundle.getText("odataPromisifier.callFailed", [label]) ?? "", {
+					error: err,
+				});
 		}
 	}
 }

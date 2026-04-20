@@ -13,23 +13,10 @@ import MessageHandler from "ui5/misc/util/messaging/MessageHandler";
 import * as Types from "ui5/misc/util/messaging/types";
 
 import type ResourceBundle from "sap/base/i18n/ResourceBundle";
-import type Component from "sap/ui/core/Component";
 
 // ---------------------------------------------------------------------------
 // Typed mock shapes and accessors for MessageHandler tests.
 // ---------------------------------------------------------------------------
-
-interface MockResourceBundle {
-	getText(key: string, args?: string[]): string;
-}
-
-interface MockI18nModel {
-	getResourceBundle(): MockResourceBundle | Promise<MockResourceBundle> | Promise<never>;
-}
-
-interface MockComponent {
-	getModel(name: string): MockI18nModel | undefined;
-}
 
 interface ModelSubscriptionShape {
 	handler: (...args: unknown[]) => void;
@@ -38,52 +25,16 @@ interface ModelSubscriptionShape {
 }
 
 interface MessageHandlerInternals {
-	_resourceBundle?: ResourceBundle;
 	_ownMessages: Set<Message>;
 	_modelSubscriptions: Map<MessageProcessor, ModelSubscriptionShape>;
 	_activeMessageViewDialog: Dialog | null;
-	_parseI18nBinding(binding: string | undefined): string | undefined;
 	_categorizeHttpError(error: { status?: number; statusCode?: number }): string;
-	_resolveText(key: string | undefined, args?: string[]): string;
 	_getHardestSeverity(messages: Message[]): string;
 	_dedupeKey(message: Message, normalizePunctuation: boolean): string;
 }
 
 const internals = (h: InstanceType<typeof MessageHandler>) =>
 	h as unknown as MessageHandlerInternals;
-
-const asComponent = (c: MockComponent) => c as unknown as Component;
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-function makeComponent(bundle?: Record<string, string>): Component {
-	const resourceBundle: MockResourceBundle | undefined = bundle
-		? {
-				getText: (key: string, args?: string[]) => {
-					let text = bundle[key] ?? key;
-					if (args) {
-						args.forEach((arg, i) => {
-							text = text.replace(`{${i}}`, arg);
-						});
-					}
-					return text;
-				},
-			}
-		: undefined;
-
-	return asComponent({
-		getModel: (name: string) => {
-			if (name === "i18n" && resourceBundle) {
-				return {
-					getResourceBundle: () => resourceBundle,
-				};
-			}
-			return undefined;
-		},
-	});
-}
 
 // ============================================================
 // Module: MessageHandler - exported runtime enums
@@ -103,38 +54,12 @@ QUnit.test(
 );
 
 // ============================================================
-// Module: MessageHandler - parseI18nBinding
-// ============================================================
-QUnit.module("MessageHandler - parseI18nBinding");
-
-QUnit.test("extracts key from {i18n>my.key} binding syntax", (assert: Assert) => {
-	const handler = new MessageHandler(makeComponent());
-	const result = internals(handler)._parseI18nBinding("{i18n>my.key}");
-	assert.strictEqual(result, "my.key", "Key extracted from i18n binding");
-	handler.destroy();
-});
-
-QUnit.test("passes through plain keys unchanged", (assert: Assert) => {
-	const handler = new MessageHandler(makeComponent());
-	const result = internals(handler)._parseI18nBinding("some.plain.key");
-	assert.strictEqual(result, "some.plain.key", "Plain key returned as-is");
-	handler.destroy();
-});
-
-QUnit.test("returns undefined for undefined input", (assert: Assert) => {
-	const handler = new MessageHandler(makeComponent());
-	const result = internals(handler)._parseI18nBinding(undefined);
-	assert.strictEqual(result, undefined, "undefined input returns undefined");
-	handler.destroy();
-});
-
-// ============================================================
 // Module: MessageHandler - error categorization
 // ============================================================
 QUnit.module("MessageHandler - error categorization");
 
 function categorize(status: number | undefined) {
-	const handler = new MessageHandler(makeComponent());
+	const handler = new MessageHandler();
 	const error = { status, message: "test" };
 	const result = internals(handler)._categorizeHttpError(error);
 	handler.destroy();
@@ -143,16 +68,16 @@ function categorize(status: number | undefined) {
 
 QUnit.test("maps HTTP status codes to ErrorCategory buckets", (assert: Assert) => {
 	const cases: [number | undefined, string, string][] = [
-		[0, Types.ErrorCategory.NETWORK, "status 0 → NETWORK"],
-		[undefined, Types.ErrorCategory.NETWORK, "undefined status → NETWORK"],
-		[401, Types.ErrorCategory.AUTHENTICATION, "401 → AUTHENTICATION"],
-		[403, Types.ErrorCategory.AUTHORIZATION, "403 → AUTHORIZATION"],
-		[404, Types.ErrorCategory.NOT_FOUND, "404 → NOT_FOUND"],
-		[422, Types.ErrorCategory.VALIDATION, "422 → VALIDATION"],
-		[400, Types.ErrorCategory.BUSINESS_LOGIC, "400 → BUSINESS_LOGIC"],
-		[409, Types.ErrorCategory.BUSINESS_LOGIC, "409 → BUSINESS_LOGIC"],
-		[500, Types.ErrorCategory.TECHNICAL, "500 → TECHNICAL"],
-		[503, Types.ErrorCategory.TECHNICAL, "503 → TECHNICAL"],
+		[0, Types.ErrorCategory.NETWORK, "status 0 -> NETWORK"],
+		[undefined, Types.ErrorCategory.NETWORK, "undefined status -> NETWORK"],
+		[401, Types.ErrorCategory.AUTHENTICATION, "401 -> AUTHENTICATION"],
+		[403, Types.ErrorCategory.AUTHORIZATION, "403 -> AUTHORIZATION"],
+		[404, Types.ErrorCategory.NOT_FOUND, "404 -> NOT_FOUND"],
+		[422, Types.ErrorCategory.VALIDATION, "422 -> VALIDATION"],
+		[400, Types.ErrorCategory.BUSINESS_LOGIC, "400 -> BUSINESS_LOGIC"],
+		[409, Types.ErrorCategory.BUSINESS_LOGIC, "409 -> BUSINESS_LOGIC"],
+		[500, Types.ErrorCategory.TECHNICAL, "500 -> TECHNICAL"],
+		[503, Types.ErrorCategory.TECHNICAL, "503 -> TECHNICAL"],
 	];
 	for (const [status, expected, msg] of cases) {
 		assert.strictEqual(categorize(status), expected, msg);
@@ -160,7 +85,7 @@ QUnit.test("maps HTTP status codes to ErrorCategory buckets", (assert: Assert) =
 });
 
 QUnit.test("statusCode property is also checked", (assert: Assert) => {
-	const handler = new MessageHandler(makeComponent());
+	const handler = new MessageHandler();
 	const error = { statusCode: 404, message: "test" };
 	const result = internals(handler)._categorizeHttpError(error);
 	handler.destroy();
@@ -173,7 +98,7 @@ QUnit.test("statusCode property is also checked", (assert: Assert) => {
 QUnit.module("MessageHandler - getMessageModel");
 
 QUnit.test("returns a MessageModel instance", (assert: Assert) => {
-	const handler = new MessageHandler(makeComponent());
+	const handler = new MessageHandler();
 	const model = handler.getMessageModel();
 	assert.ok(model, "getMessageModel returns a value");
 	assert.ok(
@@ -189,24 +114,22 @@ QUnit.test("returns a MessageModel instance", (assert: Assert) => {
 QUnit.module("MessageHandler - component-scoped independence");
 
 QUnit.test("two instances are independent (not singleton)", (assert: Assert) => {
-	const handler1 = new MessageHandler(makeComponent({ "msg.key": "Hello" }));
-	const handler2 = new MessageHandler(makeComponent({ "msg.key": "World" }));
+	const handler1 = new MessageHandler();
+	const handler2 = new MessageHandler();
 
 	assert.notStrictEqual(handler1, handler2, "Different instances");
-
-	// Each handler uses its own resourceBundle
-	const text1 = internals(handler1)._resolveText("msg.key");
-	const text2 = internals(handler2)._resolveText("msg.key");
-
-	assert.strictEqual(text1, "Hello", "Handler 1 resolves from its own bundle");
-	assert.strictEqual(text2, "World", "Handler 2 resolves from its own bundle");
+	assert.notStrictEqual(
+		internals(handler1)._ownMessages,
+		internals(handler2)._ownMessages,
+		"Each handler has its own ownMessages set",
+	);
 
 	handler1.destroy();
 	handler2.destroy();
 });
 
 QUnit.test("destroy completes without error", (assert: Assert) => {
-	const handler = new MessageHandler(makeComponent());
+	const handler = new MessageHandler();
 	handler.destroy();
 	assert.ok(true, "destroy completes");
 });
@@ -217,14 +140,14 @@ QUnit.test("destroy completes without error", (assert: Assert) => {
 QUnit.module("MessageHandler - show() display modes");
 
 QUnit.test(
-	"show() in TOAST mode calls MessageToast.show with resolved text",
+	"show() in TOAST mode calls MessageToast.show with the verbatim text",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const toastStub = this.stub(MessageToast, "show");
-		const handler = new MessageHandler(makeComponent({ "msg.hello": "Hello world" }));
+		const handler = new MessageHandler();
 
 		handler.show({
 			type: MessageType.Information,
-			messageKey: "msg.hello",
+			text: "Hello world",
 			displayMode: Types.MessageDisplayMode.TOAST,
 		});
 
@@ -232,7 +155,7 @@ QUnit.test(
 		assert.strictEqual(
 			toastStub.firstCall.args[0],
 			"Hello world",
-			"Resolved text passed to MessageToast.show",
+			"Text passed verbatim to MessageToast.show",
 		);
 
 		handler.destroy();
@@ -243,16 +166,16 @@ QUnit.test(
 	"show() in BOX mode for Error calls MessageBox.error",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const errorStub = this.stub(MessageBox, "error");
-		const handler = new MessageHandler(makeComponent({ "msg.err": "Boom" }));
+		const handler = new MessageHandler();
 
 		handler.show({
 			type: MessageType.Error,
-			messageKey: "msg.err",
+			text: "Boom",
 			displayMode: Types.MessageDisplayMode.BOX,
 		});
 
 		assert.ok(errorStub.calledOnce, "MessageBox.error called once");
-		assert.strictEqual(errorStub.firstCall.args[0], "Boom", "Resolved text passed");
+		assert.strictEqual(errorStub.firstCall.args[0], "Boom", "Text passed verbatim");
 
 		handler.destroy();
 	},
@@ -262,11 +185,11 @@ QUnit.test(
 	"show() in BOX mode defaults to information for Information type",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const infoStub = this.stub(MessageBox, "information");
-		const handler = new MessageHandler(makeComponent({ "msg.info": "Just so you know" }));
+		const handler = new MessageHandler();
 
 		handler.show({
 			type: MessageType.Information,
-			messageKey: "msg.info",
+			text: "Just so you know",
 			displayMode: Types.MessageDisplayMode.BOX,
 		});
 
@@ -280,11 +203,11 @@ QUnit.test(
 	"show() in BOX mode for Warning calls MessageBox.warning",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const warnStub = this.stub(MessageBox, "warning");
-		const handler = new MessageHandler(makeComponent({ "msg.warn": "Careful" }));
+		const handler = new MessageHandler();
 
 		handler.show({
 			type: MessageType.Warning,
-			messageKey: "msg.warn",
+			text: "Careful",
 			displayMode: Types.MessageDisplayMode.BOX,
 		});
 
@@ -299,11 +222,11 @@ QUnit.test(
 	"show() in BOX mode for Success calls MessageBox.success",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const successStub = this.stub(MessageBox, "success");
-		const handler = new MessageHandler(makeComponent({ "msg.ok": "Saved" }));
+		const handler = new MessageHandler();
 
 		handler.show({
 			type: MessageType.Success,
-			messageKey: "msg.ok",
+			text: "Saved",
 			displayMode: Types.MessageDisplayMode.BOX,
 		});
 
@@ -317,17 +240,17 @@ QUnit.test(
 	"show() in POPOVER mode adds a message via Messaging.addMessages",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const addStub = this.stub(Messaging, "addMessages");
-		const handler = new MessageHandler(makeComponent({ "msg.popover": "Popover text" }));
+		const handler = new MessageHandler();
 
 		handler.show({
 			type: MessageType.Error,
-			messageKey: "msg.popover",
+			text: "Popover text",
 			displayMode: Types.MessageDisplayMode.POPOVER,
 		});
 
 		assert.ok(addStub.calledOnce, "Messaging.addMessages called once");
 		const addedMessage = addStub.firstCall.args[0] as Message;
-		assert.strictEqual(addedMessage.getMessage(), "Popover text", "Message has resolved text");
+		assert.strictEqual(addedMessage.getMessage(), "Popover text", "Message has verbatim text");
 		assert.strictEqual(addedMessage.getType(), MessageType.Error, "Message type is Error");
 
 		handler.destroy();
@@ -339,11 +262,11 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const addStub = this.stub(Messaging, "addMessages");
 		this.stub(MessageBox, "error");
-		const handler = new MessageHandler(makeComponent({ "msg.persist": "Persistent" }));
+		const handler = new MessageHandler();
 
 		handler.show({
 			type: MessageType.Error,
-			messageKey: "msg.persist",
+			text: "Persistent",
 			displayMode: Types.MessageDisplayMode.BOX,
 			persist: true,
 		});
@@ -364,15 +287,15 @@ QUnit.module("MessageHandler - show* delegation");
 QUnit.test(
 	"showError() delegates to show() with Error type and BOX default",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 		const showSpy = this.spy(handler, "show");
 
-		handler.showError("msg.err");
+		handler.showError("Save failed");
 
 		assert.ok(showSpy.calledOnce, "show() called once");
 		const opts = showSpy.firstCall.args[0];
 		assert.strictEqual(opts.type, MessageType.Error, "type is Error");
-		assert.strictEqual(opts.messageKey, "msg.err", "messageKey forwarded");
+		assert.strictEqual(opts.text, "Save failed", "text forwarded verbatim");
 		assert.strictEqual(
 			opts.displayMode,
 			Types.MessageDisplayMode.BOX,
@@ -387,19 +310,20 @@ QUnit.test(
 	"showError() logs stack when an error object is provided",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const logErrorStub = this.stub(Log, "error");
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 		this.stub(handler, "show");
 
 		const err = new Error("boom");
-		handler.showError("msg.err", { error: err });
+		handler.showError("Save failed", { error: err });
 
 		assert.ok(logErrorStub.called, "Log.error was called for the error stack");
 		const call = logErrorStub
 			.getCalls()
 			.find(
-				(c) => typeof c.args[0] === "string" && (c.args[0] as string).includes("msg.err"),
+				(c) =>
+					typeof c.args[0] === "string" && (c.args[0] as string).includes("Save failed"),
 			);
-		assert.ok(call, "Log.error called with the messageKey in the log message");
+		assert.ok(call, "Log.error called with the message text in the log message");
 		assert.strictEqual(
 			call?.args[2],
 			"ui5.misc.util.messaging.MessageHandler",
@@ -413,10 +337,10 @@ QUnit.test(
 QUnit.test(
 	"showWarning() delegates to show() with Warning type and BOX default",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 		const showSpy = this.spy(handler, "show");
 
-		handler.showWarning("msg.warn");
+		handler.showWarning("Careful");
 
 		assert.ok(showSpy.calledOnce, "show() called once");
 		const opts = showSpy.firstCall.args[0];
@@ -434,10 +358,10 @@ QUnit.test(
 QUnit.test(
 	"showSuccess() delegates to show() with Success type and TOAST default",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 		const showSpy = this.spy(handler, "show");
 
-		handler.showSuccess("msg.ok");
+		handler.showSuccess("Saved");
 
 		assert.ok(showSpy.calledOnce, "show() called once");
 		const opts = showSpy.firstCall.args[0];
@@ -455,10 +379,10 @@ QUnit.test(
 QUnit.test(
 	"showInfo() delegates to show() with Information type and TOAST default",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 		const showSpy = this.spy(handler, "show");
 
-		handler.showInfo("msg.info");
+		handler.showInfo("Hint");
 
 		assert.ok(showSpy.calledOnce, "show() called once");
 		const opts = showSpy.firstCall.args[0];
@@ -474,235 +398,43 @@ QUnit.test(
 );
 
 QUnit.test(
-	"show* methods forward titleKey, messageArgs, persist, group, descriptionKey",
+	"show* methods forward title, persist, group, description, displayMode",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 		const showSpy = this.spy(handler, "show");
 
-		handler.showWarning("msg.warn", {
-			titleKey: "msg.title",
-			messageArgs: ["a", "b"],
+		handler.showWarning("Careful", {
+			title: "Warning",
 			persist: true,
 			group: "groupA",
-			descriptionKey: "msg.desc",
+			description: "More detail",
 			displayMode: Types.MessageDisplayMode.POPOVER,
 		});
 
 		const opts = showSpy.firstCall.args[0];
-		assert.strictEqual(opts.titleKey, "msg.title");
-		assert.deepEqual(opts.messageArgs, ["a", "b"]);
+		assert.strictEqual(opts.title, "Warning");
 		assert.strictEqual(opts.persist, true);
 		assert.strictEqual(opts.group, "groupA");
-		assert.strictEqual(opts.descriptionKey, "msg.desc");
+		assert.strictEqual(opts.description, "More detail");
 		assert.strictEqual(opts.displayMode, Types.MessageDisplayMode.POPOVER);
 
 		handler.destroy();
 	},
 );
 
-// ============================================================
-// Module: MessageHandler - initResourceBundle
-// ============================================================
-QUnit.module("MessageHandler - initResourceBundle");
-
 QUnit.test(
-	"catches rejected ResourceBundle promise without unhandled rejection",
-	async function (this: sinon.SinonSandbox, assert: Assert) {
-		const logErrorStub = this.stub(Log, "error");
-
-		const mockComponent = asComponent({
-			getModel: (name: string) =>
-				name === "i18n"
-					? {
-							getResourceBundle: () =>
-								Promise.reject<MockResourceBundle>(new Error("bundle failed")),
-						}
-					: undefined,
-		});
-
-		const handler = new MessageHandler(mockComponent);
-
-		// Wait a microtask for the promise rejection to settle
-		await new Promise((resolve) => setTimeout(resolve, 0));
-
-		const loadErrorCall = logErrorStub
-			.getCalls()
-			.find((c) => c.args[0] === "Failed to load i18n ResourceBundle");
-		assert.ok(loadErrorCall, "Error logged for rejected ResourceBundle promise");
-		assert.strictEqual(
-			loadErrorCall?.args[2],
-			"ui5.misc.util.messaging.MessageHandler",
-			"Error log scoped to MessageHandler component",
-		);
-		assert.strictEqual(
-			internals(handler)._resourceBundle,
-			undefined,
-			"resourceBundle remains undefined after rejection",
-		);
-
-		handler.destroy();
-	},
-);
-
-QUnit.test("accepts a synchronously-returned ResourceBundle", (assert: Assert) => {
-	const bundle: MockResourceBundle = { getText: (k: string) => `T:${k}` };
-	const mockComponent = asComponent({
-		getModel: (name: string) =>
-			name === "i18n" ? { getResourceBundle: () => bundle } : undefined,
-	});
-
-	const handler = new MessageHandler(mockComponent);
-	assert.strictEqual(
-		internals(handler)._resourceBundle,
-		bundle as unknown as ResourceBundle,
-		"Bundle assigned synchronously",
-	);
-
-	handler.destroy();
-});
-
-QUnit.test(
-	"resolves bundle when getResourceBundle returns a fulfilled promise",
-	async (assert: Assert) => {
-		const bundle: MockResourceBundle = { getText: (k: string) => `P:${k}` };
-		const mockComponent = asComponent({
-			getModel: (name: string) =>
-				name === "i18n" ? { getResourceBundle: () => Promise.resolve(bundle) } : undefined,
-		});
-
-		const handler = new MessageHandler(mockComponent);
-
-		await new Promise((resolve) => setTimeout(resolve, 0));
-
-		assert.strictEqual(
-			internals(handler)._resourceBundle,
-			bundle as unknown as ResourceBundle,
-			"Bundle assigned after promise resolves",
-		);
-
-		handler.destroy();
-	},
-);
-
-QUnit.test("whenReady() resolves immediately for sync ResourceBundle", async (assert: Assert) => {
-	const handler = new MessageHandler(makeComponent({ "msg.x": "X" }));
-	await handler.whenReady();
-	assert.ok(internals(handler)._resourceBundle, "Bundle is loaded");
-	handler.destroy();
-});
-
-QUnit.test("whenReady() resolves once async bundle has loaded", async (assert: Assert) => {
-	const bundle: MockResourceBundle = { getText: (k: string) => `P:${k}` };
-	const mockComponent = asComponent({
-		getModel: (name: string) =>
-			name === "i18n" ? { getResourceBundle: () => Promise.resolve(bundle) } : undefined,
-	});
-	const handler = new MessageHandler(mockComponent);
-
-	assert.strictEqual(
-		internals(handler)._resourceBundle,
-		undefined,
-		"Bundle not loaded yet immediately after construction",
-	);
-
-	await handler.whenReady();
-	assert.strictEqual(
-		internals(handler)._resourceBundle,
-		bundle as unknown as ResourceBundle,
-		"Bundle is loaded once whenReady() resolves",
-	);
-
-	handler.destroy();
-});
-
-QUnit.test(
-	"show() called before async bundle resolves still uses resolved text",
-	async function (this: sinon.SinonSandbox, assert: Assert) {
+	"showSuccess passes the text verbatim to MessageToast.show",
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		const toastStub = this.stub(MessageToast, "show");
-		const bundle: MockResourceBundle = {
-			getText: (k: string) => (k === "msg.late" ? "Resolved Text" : k),
-		};
-		const { promise: bundleLoaded, resolve: deliverBundle } =
-			Promise.withResolvers<MockResourceBundle>();
-		const mockComponent = asComponent({
-			getModel: (name: string) =>
-				name === "i18n" ? { getResourceBundle: () => bundleLoaded } : undefined,
-		});
-		const handler = new MessageHandler(mockComponent);
+		const handler = new MessageHandler();
 
-		// Call show() while the bundle is still loading.
-		handler.show({
-			type: MessageType.Information,
-			messageKey: "msg.late",
-			displayMode: Types.MessageDisplayMode.TOAST,
-		});
+		handler.showSuccess("All done");
 
-		assert.ok(toastStub.notCalled, "MessageToast.show is deferred until the bundle resolves");
-
-		deliverBundle(bundle);
-		await handler.whenReady();
-		await Promise.resolve();
-
-		assert.ok(toastStub.calledOnce, "MessageToast.show called after bundle loads");
+		assert.ok(toastStub.calledOnce, "MessageToast.show called once");
 		assert.strictEqual(
 			toastStub.firstCall.args[0],
-			"Resolved Text",
-			"Text resolved against the loaded bundle, not the raw key",
-		);
-		handler.destroy();
-	},
-);
-
-// ============================================================
-// Module: MessageHandler - deferred task error handling
-// ============================================================
-// Regression coverage: a throw inside a task deferred by
-// _whenBundleReady used to become an unhandled promise rejection. The
-// .catch() on the chain now routes it through Log.error.
-QUnit.module("MessageHandler - deferred task error handling");
-
-QUnit.test(
-	"deferred task throw is logged, not propagated as unhandledrejection",
-	async function (this: sinon.SinonSandbox, assert: Assert) {
-		const logErrorStub = this.stub(Log, "error");
-		// Make MessageToast.show throw to force the deferred task to
-		// reject. With the .catch() the rejection flows into Log.error
-		// instead of escaping the promise chain.
-		this.stub(MessageToast, "show").throws(new Error("toast boom"));
-
-		const bundle: MockResourceBundle = { getText: (k: string) => k };
-		const { promise: bundleLoaded, resolve: deliverBundle } =
-			Promise.withResolvers<MockResourceBundle>();
-		const mockComponent = asComponent({
-			getModel: (name: string) =>
-				name === "i18n" ? { getResourceBundle: () => bundleLoaded } : undefined,
-		});
-		const handler = new MessageHandler(mockComponent);
-
-		handler.show({
-			type: MessageType.Information,
-			messageKey: "msg.any",
-			displayMode: Types.MessageDisplayMode.TOAST,
-		});
-
-		deliverBundle(bundle);
-		await handler.whenReady();
-		await Promise.resolve();
-		await Promise.resolve();
-
-		const deferredErrorCall = logErrorStub
-			.getCalls()
-			.find((c) => c.args[0] === "Deferred message task failed");
-		assert.ok(deferredErrorCall, "deferred task throw routed through Log.error");
-		assert.strictEqual(
-			deferredErrorCall?.args[2],
-			"ui5.misc.util.messaging.MessageHandler",
-			"log scoped to MessageHandler component",
-		);
-		assert.ok(
-			typeof deferredErrorCall?.args[1] === "string" &&
-				deferredErrorCall.args[1].includes("toast boom"),
-			"original error message surfaced in the log details",
+			"All done",
+			"Text passed straight through, no i18n resolution",
 		);
 
 		handler.destroy();
@@ -715,25 +447,22 @@ QUnit.test(
 QUnit.module("MessageHandler - messaging service interactions");
 
 QUnit.test(
-	"addMessage creates a Message and calls Messaging.addMessages",
+	"addMessage creates a Message with verbatim text and calls Messaging.addMessages",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const addStub = this.stub(Messaging, "addMessages");
-		const handler = new MessageHandler(
-			makeComponent({ "msg.key": "Hello {0}", "msg.desc": "Description" }),
-		);
+		const handler = new MessageHandler();
 
 		const msg = handler.addMessage({
 			type: MessageType.Warning,
-			messageKey: "msg.key",
-			messageArgs: ["World"],
-			descriptionKey: "msg.desc",
+			text: "Hello World",
+			description: "Description",
 			target: "/path",
 			persistent: true,
 		});
 
 		assert.ok(addStub.calledOnce, "Messaging.addMessages called once");
-		assert.strictEqual(msg.getMessage(), "Hello World", "Message text resolved with args");
-		assert.strictEqual(msg.getDescription(), "Description", "Description resolved");
+		assert.strictEqual(msg.getMessage(), "Hello World", "Message text passed verbatim");
+		assert.strictEqual(msg.getDescription(), "Description", "Description passed verbatim");
 		assert.strictEqual(msg.getType(), MessageType.Warning, "Type forwarded");
 		assert.deepEqual(msg.getTargets(), ["/path"], "Target forwarded");
 		assert.strictEqual(msg.getPersistent(), true, "Persistent flag forwarded");
@@ -752,11 +481,11 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		this.stub(Messaging, "addMessages");
 		const removeStub = this.stub(Messaging, "removeMessages");
-		const handler = new MessageHandler(makeComponent({ "msg.key": "Hi" }));
+		const handler = new MessageHandler();
 
 		const msg = handler.addMessage({
 			type: MessageType.Information,
-			messageKey: "msg.key",
+			text: "Hi",
 		});
 
 		handler.removeMessages(msg);
@@ -778,15 +507,15 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		this.stub(Messaging, "addMessages");
 		const removeStub = this.stub(Messaging, "removeMessages");
-		const handler = new MessageHandler(makeComponent({ "msg.key": "Hi" }));
+		const handler = new MessageHandler();
 
 		const msg1 = handler.addMessage({
 			type: MessageType.Information,
-			messageKey: "msg.key",
+			text: "Hi",
 		});
 		const msg2 = handler.addMessage({
 			type: MessageType.Warning,
-			messageKey: "msg.key",
+			text: "Hi",
 		});
 
 		handler.removeMessages([msg1, msg2]);
@@ -807,10 +536,10 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		this.stub(Messaging, "addMessages");
 		const removeStub = this.stub(Messaging, "removeMessages");
-		const handler = new MessageHandler(makeComponent({ "msg.key": "Hi" }));
+		const handler = new MessageHandler();
 
-		handler.addMessage({ type: MessageType.Information, messageKey: "msg.key" });
-		handler.addMessage({ type: MessageType.Warning, messageKey: "msg.key" });
+		handler.addMessage({ type: MessageType.Information, text: "Hi" });
+		handler.addMessage({ type: MessageType.Warning, text: "Hi" });
 
 		handler.clearMessages();
 
@@ -828,7 +557,7 @@ QUnit.test(
 	"clearMessages is a no-op when no own messages exist",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const removeStub = this.stub(Messaging, "removeMessages");
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 
 		handler.clearMessages();
 
@@ -843,9 +572,9 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		this.stub(Messaging, "addMessages");
 		const removeStub = this.stub(Messaging, "removeMessages");
-		const handler = new MessageHandler(makeComponent({ "msg.key": "Hi" }));
+		const handler = new MessageHandler();
 
-		handler.addMessage({ type: MessageType.Information, messageKey: "msg.key" });
+		handler.addMessage({ type: MessageType.Information, text: "Hi" });
 
 		handler.destroy();
 
@@ -900,7 +629,7 @@ function fireMessageChange(
 QUnit.module("MessageHandler - attachToModel / detachFromModel");
 
 QUnit.test("attachToModel subscribes to messageChange", (assert: Assert) => {
-	const handler = new MessageHandler(makeComponent());
+	const handler = new MessageHandler();
 	const model = new MessageProcessorCtor();
 
 	handler.attachToModel(model);
@@ -918,7 +647,7 @@ QUnit.test(
 	"attachToModel with the same model replaces the prior subscription",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		this.stub(MessageBox, "error");
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 		const model = new MessageProcessorCtor();
 
 		const firstFilter = this.spy(() => true);
@@ -942,7 +671,7 @@ QUnit.test(
 );
 
 QUnit.test("attachToModel tracks separate subscriptions per model", (assert: Assert) => {
-	const handler = new MessageHandler(makeComponent());
+	const handler = new MessageHandler();
 	const modelA = new MessageProcessorCtor();
 	const modelB = new MessageProcessorCtor();
 
@@ -962,7 +691,7 @@ QUnit.test(
 	"detachFromModel removes the listener so future events do not dispatch",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const boxStub = this.stub(MessageBox, "error");
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 		const model = new MessageProcessorCtor();
 
 		handler.attachToModel(model);
@@ -981,7 +710,7 @@ QUnit.test(
 );
 
 QUnit.test("detachFromModel on an unattached model is a no-op", (assert: Assert) => {
-	const handler = new MessageHandler(makeComponent());
+	const handler = new MessageHandler();
 	const model = new MessageProcessorCtor();
 
 	handler.detachFromModel(model);
@@ -999,7 +728,7 @@ QUnit.test(
 	"destroy() detaches all subscriptions and stops dispatching",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const boxStub = this.stub(MessageBox, "error");
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 		const modelA = new MessageProcessorCtor();
 		const modelB = new MessageProcessorCtor();
 
@@ -1025,7 +754,7 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const boxStub = this.stub(MessageBox, "error");
 		const removeStub = this.stub(Messaging, "removeMessages");
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 		const model = new MessageProcessorCtor();
 		const msg = makeMessage({ type: MessageType.Error, text: "hidden" });
 
@@ -1047,7 +776,7 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const boxStub = this.stub(MessageBox, "error");
 		const removeStub = this.stub(Messaging, "removeMessages");
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 		const model = new MessageProcessorCtor();
 		const msg = makeMessage({ type: MessageType.Error, text: "drop me" });
 
@@ -1070,7 +799,7 @@ QUnit.test(
 	"transform returning a new Message uses the transformed one for display",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const boxStub = this.stub(MessageBox, "warning");
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 		const model = new MessageProcessorCtor();
 		const original = makeMessage({ type: MessageType.Error, text: "raw" });
 		const replacement = makeMessage({ type: MessageType.Warning, text: "nicer" });
@@ -1089,7 +818,7 @@ QUnit.test(
 	"dedupe (default true) drops duplicate {type, text, target} within a single event",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const boxStub = this.stub(MessageBox, "error");
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 		const viewSpy = this.spy(handler, "showMessageView");
 		const model = new MessageProcessorCtor();
 		const a = makeMessage({ type: MessageType.Error, text: "same", target: "/x" });
@@ -1112,7 +841,7 @@ QUnit.test(
 	"dedupe keys include every target, so same-text messages with distinct targets both display",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const boxStub = this.stub(MessageBox, "error");
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 		const viewSpy = this.spy(handler, "showMessageView");
 		const model = new MessageProcessorCtor();
 		const msgA = new Message({
@@ -1145,7 +874,7 @@ QUnit.test(
 	"dedupe drops duplicate {type, text, target} across separate events",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const boxStub = this.stub(MessageBox, "error");
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 		const model = new MessageProcessorCtor();
 
 		handler.attachToModel(model);
@@ -1166,7 +895,7 @@ QUnit.test(
 	"normalizePunctuation treats 'Foo' and 'Foo.' as the same message",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const boxStub = this.stub(MessageBox, "error");
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 		const model = new MessageProcessorCtor();
 
 		handler.attachToModel(model, { normalizePunctuation: true });
@@ -1183,7 +912,7 @@ QUnit.test(
 	"dedupe=false lets duplicate messages through",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const boxStub = this.stub(MessageBox, "error");
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 		const model = new MessageProcessorCtor();
 
 		handler.attachToModel(model, { dedupe: false });
@@ -1202,10 +931,10 @@ QUnit.test(
 QUnit.module("MessageHandler - attachToModel dispatch");
 
 QUnit.test(
-	"single surviving message routes to MessageBox with the resolved backend text",
+	"single surviving message routes to MessageBox with the verbatim backend text",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const boxStub = this.stub(MessageBox, "error");
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 		const model = new MessageProcessorCtor();
 
 		handler.attachToModel(model);
@@ -1217,7 +946,7 @@ QUnit.test(
 		assert.strictEqual(
 			boxStub.firstCall.args[0],
 			"Backend-ready text",
-			"Displayed text is the backend-resolved string (no i18n pass)",
+			"Displayed text is the backend string, passed verbatim",
 		);
 
 		handler.destroy();
@@ -1228,7 +957,7 @@ QUnit.test(
 	"displayMode=TOAST routes a single message to MessageToast",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const toastStub = this.stub(MessageToast, "show");
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 		const model = new MessageProcessorCtor();
 
 		handler.attachToModel(model, { displayMode: Types.MessageDisplayMode.TOAST });
@@ -1246,7 +975,7 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const boxStub = this.stub(MessageBox, "error");
 		const toastStub = this.stub(MessageToast, "show");
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 		const model = new MessageProcessorCtor();
 
 		handler.attachToModel(model, { displayMode: Types.MessageDisplayMode.POPOVER });
@@ -1262,7 +991,7 @@ QUnit.test(
 QUnit.test(
 	"multiple surviving messages delegate to showMessageView",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 		const viewSpy = this.spy(handler, "showMessageView");
 		const model = new MessageProcessorCtor();
 
@@ -1285,7 +1014,7 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const boxStub = this.stub(MessageBox, "error");
 		const toastStub = this.stub(MessageToast, "show");
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 		const viewSpy = this.spy(handler, "showMessageView");
 		const dispatcher = this.spy();
 		const model = new MessageProcessorCtor();
@@ -1310,7 +1039,7 @@ QUnit.test(
 QUnit.test(
 	"dispatcher is not invoked when no messages survive the pipeline",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 		const dispatcher = this.spy();
 		const model = new MessageProcessorCtor();
 
@@ -1327,7 +1056,7 @@ QUnit.test(
 	"async dispatcher rejection is routed through Log.error",
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const logErrorStub = this.stub(Log, "error");
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 		const model = new MessageProcessorCtor();
 		const dispatcher = () => Promise.reject(new Error("dispatcher boom"));
 
@@ -1336,9 +1065,7 @@ QUnit.test(
 
 		// One microtask tick is enough: result.catch(fn) on an already-
 		// rejected Promise schedules fn as a single microtask, and fn here
-		// is the sync _onCallbackRejection helper. (The _whenBundleReady
-		// deferred-task test uses two flushes because its chain has an
-		// extra .then() hop; ours does not.)
+		// is the sync _onCallbackRejection helper.
 		await Promise.resolve();
 
 		const rejectionCall = logErrorStub
@@ -1364,7 +1091,7 @@ QUnit.test(
 	"async dispatcher that resolves does not log an error",
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const logErrorStub = this.stub(Log, "error");
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 		const model = new MessageProcessorCtor();
 		const dispatched: Message[][] = [];
 		const dispatcher = async (messages: Message[]) => {
@@ -1392,7 +1119,7 @@ QUnit.test(
 	"sync dispatcher throw is not mis-reported as an async rejection",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const logErrorStub = this.stub(Log, "error");
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 		const model = new MessageProcessorCtor();
 		const dispatcher = () => {
 			throw new Error("sync boom");
@@ -1424,7 +1151,7 @@ QUnit.test(
 QUnit.module("MessageHandler - showMessageView");
 
 QUnit.test("empty array is a no-op", (assert: Assert) => {
-	const handler = new MessageHandler(makeComponent());
+	const handler = new MessageHandler();
 
 	handler.showMessageView([]);
 
@@ -1438,7 +1165,7 @@ QUnit.test("empty array is a no-op", (assert: Assert) => {
 });
 
 QUnit.test("_getHardestSeverity returns Error when any message is Error", (assert: Assert) => {
-	const handler = new MessageHandler(makeComponent());
+	const handler = new MessageHandler();
 
 	const result = internals(handler)._getHardestSeverity([
 		makeMessage({ type: MessageType.Information }),
@@ -1452,7 +1179,7 @@ QUnit.test("_getHardestSeverity returns Error when any message is Error", (asser
 });
 
 QUnit.test("_getHardestSeverity returns Warning when no Error is present", (assert: Assert) => {
-	const handler = new MessageHandler(makeComponent());
+	const handler = new MessageHandler();
 
 	const result = internals(handler)._getHardestSeverity([
 		makeMessage({ type: MessageType.Information }),
@@ -1466,7 +1193,7 @@ QUnit.test("_getHardestSeverity returns Warning when no Error is present", (asse
 });
 
 QUnit.test("_getHardestSeverity returns None for an empty array", (assert: Assert) => {
-	const handler = new MessageHandler(makeComponent());
+	const handler = new MessageHandler();
 
 	const result = internals(handler)._getHardestSeverity([]);
 
@@ -1480,7 +1207,7 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		// Stub open so the dialog does not actually attach to the DOM during tests.
 		this.stub(Dialog.prototype, "open");
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 
 		handler.showMessageView([
 			makeMessage({ type: MessageType.Error, text: "err" }),
@@ -1504,14 +1231,14 @@ QUnit.test(
 	"showMessageView default title and close label come from the sap.m resource bundle",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		this.stub(Dialog.prototype, "open");
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 
 		handler.showMessageView([makeMessage({ type: MessageType.Error, text: "boom" })]);
 
 		const dialog = internals(handler)._activeMessageViewDialog;
 		assert.ok(dialog, "Dialog opened");
 		// The sap.m bundle ships MSGBOX_TITLE_ERROR and MSGBOX_CLOSE in every
-		// supported locale. With the default (no titleKey/closeLabelKey), the
+		// supported locale. With the defaults (no title/closeLabel), the
 		// handler resolves both against that bundle rather than hardcoded
 		// English. The exact text depends on the test locale, but it must
 		// equal whatever sap.m returns for these keys.
@@ -1535,10 +1262,32 @@ QUnit.test(
 );
 
 QUnit.test(
+	"showMessageView uses provided title and closeLabel verbatim",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Dialog.prototype, "open");
+		const handler = new MessageHandler();
+
+		handler.showMessageView([makeMessage({ type: MessageType.Error, text: "boom" })], {
+			title: "Custom Title",
+			closeLabel: "Dismiss",
+		});
+
+		const dialog = internals(handler)._activeMessageViewDialog;
+		assert.ok(dialog, "Dialog opened");
+		assert.strictEqual(dialog?.getTitle(), "Custom Title", "Title passed verbatim");
+		const closeButton = dialog?.getButtons()[0];
+		assert.strictEqual(closeButton?.getText(), "Dismiss", "Close label passed verbatim");
+
+		dialog?.destroy();
+		handler.destroy();
+	},
+);
+
+QUnit.test(
 	"second showMessageView call destroys the first dialog",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		this.stub(Dialog.prototype, "open");
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 
 		handler.showMessageView([makeMessage({ text: "one" })]);
 		const first = internals(handler)._activeMessageViewDialog;
@@ -1560,7 +1309,7 @@ QUnit.test(
 	"destroy() while a dialog is open destroys the dialog",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		this.stub(Dialog.prototype, "open");
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 
 		handler.showMessageView([makeMessage({ text: "hi" })]);
 		const dialog = internals(handler)._activeMessageViewDialog;
@@ -1578,7 +1327,7 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		this.stub(Dialog.prototype, "open");
 		const boxStub = this.stub(MessageBox, "error");
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 
 		handler.showMessageView([makeMessage({ type: MessageType.Error, text: "solo" })]);
 
@@ -1603,7 +1352,7 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		this.stub(Dialog.prototype, "open");
 		const onClose = this.spy();
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 
 		handler.showMessageView([makeMessage({ text: "m" })], { onClose });
 
@@ -1631,7 +1380,7 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		this.stub(Dialog.prototype, "open");
 		const onClose = this.spy();
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 
 		handler.showMessageView(
 			[
@@ -1669,7 +1418,7 @@ QUnit.test(
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		this.stub(Dialog.prototype, "open");
 		const logErrorStub = this.stub(Log, "error");
-		const handler = new MessageHandler(makeComponent());
+		const handler = new MessageHandler();
 		const onClose = () => Promise.reject(new Error("onClose boom"));
 
 		handler.showMessageView([makeMessage({ text: "m" })], { onClose });
@@ -1681,9 +1430,7 @@ QUnit.test(
 
 		// One microtask tick is enough: result.catch(fn) on an already-
 		// rejected Promise schedules fn as a single microtask, and fn here
-		// is the sync _onCallbackRejection helper. (The _whenBundleReady
-		// deferred-task test uses two flushes because its chain has an
-		// extra .then() hop; ours does not.)
+		// is the sync _onCallbackRejection helper.
 		await Promise.resolve();
 
 		const rejectionCall = logErrorStub
@@ -1706,58 +1453,35 @@ QUnit.test(
 );
 
 // ============================================================
-// Module: MessageHandler - confirm
+// Module: MessageHandler - confirm()
 // ============================================================
-QUnit.module("MessageHandler - confirm");
-
-// Shape the library passes as the second argument to MessageBox.show. Used
-// by tests to read back the captured options without rewriting the cast at
-// every call site.
-interface ConfirmShowOptions {
-	icon: unknown;
-	title?: string;
-	actions: string[];
-	emphasizedAction?: string;
-	onClose: (selectedAction: string) => void;
-}
-
-const confirmI18n = {
-	"msg.q": "Proceed?",
-	"title.q": "Please confirm",
-	"btn.ok": "OK",
-	"btn.cancel": "Cancel",
-};
+QUnit.module("MessageHandler - confirm()");
 
 QUnit.test(
-	"resolves messageKey, titleKey, and action keys via the i18n bundle before invoking MessageBox.show",
-	async function (this: sinon.SinonSandbox, assert: Assert) {
+	"confirm passes text, title, and action labels verbatim to MessageBox.show",
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		const showStub = this.stub(MessageBox, "show");
-		const handler = new MessageHandler(makeComponent(confirmI18n));
+		const handler = new MessageHandler();
 
 		handler.confirm({
-			messageKey: "msg.q",
-			titleKey: "title.q",
-			actions: ["btn.ok", "btn.cancel"],
+			text: "Are you sure?",
+			title: "Confirmation",
+			actions: ["Proceed", "Cancel"],
 			emphasizedAction: 0,
 			onClose: () => undefined,
 		});
 
-		await handler.whenReady();
-		assert.ok(showStub.calledOnce, "MessageBox.show called exactly once");
-		const message = showStub.firstCall.args[0] as string;
-		const opts = showStub.firstCall.args[1] as ConfirmShowOptions;
-		assert.strictEqual(message, "Proceed?", "messageKey resolved to the bundle text");
-		assert.strictEqual(opts.title, "Please confirm", "titleKey resolved to the bundle text");
-		assert.deepEqual(
-			opts.actions,
-			["OK", "Cancel"],
-			"action keys resolved in order to the bundle texts",
-		);
-		assert.strictEqual(
-			opts.emphasizedAction,
-			"OK",
-			"emphasizedAction index translated to the resolved action text",
-		);
+		assert.ok(showStub.calledOnce, "MessageBox.show called once");
+		assert.strictEqual(showStub.firstCall.args[0], "Are you sure?", "Text passed verbatim");
+		const opts = showStub.firstCall.args[1] as {
+			icon: unknown;
+			title?: string;
+			actions: string[];
+			emphasizedAction?: string;
+		};
+		assert.strictEqual(opts.title, "Confirmation", "Title passed verbatim");
+		assert.deepEqual(opts.actions, ["Proceed", "Cancel"], "Actions passed verbatim");
+		assert.strictEqual(opts.emphasizedAction, "Proceed", "emphasizedAction resolved to label");
 		assert.strictEqual(
 			opts.icon,
 			MessageBox.Icon.QUESTION,
@@ -1769,32 +1493,26 @@ QUnit.test(
 );
 
 QUnit.test(
-	"sync onClose receives the index of the selected action",
-	async function (this: sinon.SinonSandbox, assert: Assert) {
+	"confirm onClose callback receives the index of the selected action",
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		const showStub = this.stub(MessageBox, "show");
-		const handler = new MessageHandler(makeComponent(confirmI18n));
-		const onClose = this.spy();
+		const handler = new MessageHandler();
+		let selectedIndex = -999;
 
 		handler.confirm({
-			messageKey: "msg.q",
-			actions: ["btn.ok", "btn.cancel"],
-			onClose,
+			text: "Pick",
+			actions: ["A", "B", "C"],
+			onClose: (index) => {
+				selectedIndex = index;
+			},
 		});
 
-		// confirm() runs synchronously when the bundle is already available
-		// (sync-bundle test setup), so MessageBox.show was called inside
-		// confirm(); whenReady() is a no-op safety net here.
-		await handler.whenReady();
-		const opts = showStub.firstCall.args[1] as ConfirmShowOptions;
+		const opts = showStub.firstCall.args[1] as {
+			onClose: (selectedAction: string) => void;
+		};
+		opts.onClose("B");
 
-		opts.onClose("Cancel");
-
-		assert.strictEqual(onClose.callCount, 1, "Sync onClose invoked exactly once");
-		assert.strictEqual(
-			onClose.firstCall.args[0],
-			1,
-			"Sync onClose received the index of the selected action",
-		);
+		assert.strictEqual(selectedIndex, 1, "Index of selected action forwarded");
 
 		handler.destroy();
 	},
@@ -1802,24 +1520,25 @@ QUnit.test(
 
 QUnit.test(
 	"onClose receives -1 when the dialog is dismissed without selecting an action",
-	async function (this: sinon.SinonSandbox, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		const showStub = this.stub(MessageBox, "show");
-		const handler = new MessageHandler(makeComponent(confirmI18n));
+		const handler = new MessageHandler();
 		const onClose = this.spy();
 
 		handler.confirm({
-			messageKey: "msg.q",
-			actions: ["btn.ok", "btn.cancel"],
+			text: "Proceed?",
+			actions: ["OK", "Cancel"],
 			onClose,
 		});
 
-		await handler.whenReady();
-		const opts = showStub.firstCall.args[1] as ConfirmShowOptions;
+		const opts = showStub.firstCall.args[1] as {
+			onClose: (selectedAction: string) => void;
+		};
 
 		// MessageBox.show invokes onClose with whatever string the user picked.
 		// Dismissing the dialog (Esc, backdrop click) yields a value that does
-		// not match any resolved action; indexOf returns -1 and the consumer
-		// callback receives -1, the documented "no action selected" sentinel.
+		// not match any action; indexOf returns -1 and the consumer callback
+		// receives -1, the documented "no action selected" sentinel.
 		opts.onClose("CLOSE");
 
 		assert.strictEqual(onClose.callCount, 1, "onClose invoked exactly once on dismiss");
@@ -1835,19 +1554,20 @@ QUnit.test(
 
 QUnit.test(
 	"sync onClose does not trigger the async-rejection log path",
-	async function (this: sinon.SinonSandbox, assert: Assert) {
+	function (this: sinon.SinonSandbox, assert: Assert) {
 		const logErrorStub = this.stub(Log, "error");
 		const showStub = this.stub(MessageBox, "show");
-		const handler = new MessageHandler(makeComponent(confirmI18n));
+		const handler = new MessageHandler();
 
 		handler.confirm({
-			messageKey: "msg.q",
-			actions: ["btn.ok", "btn.cancel"],
+			text: "Proceed?",
+			actions: ["OK", "Cancel"],
 			onClose: () => undefined,
 		});
 
-		await handler.whenReady();
-		const opts = showStub.firstCall.args[1] as ConfirmShowOptions;
+		const opts = showStub.firstCall.args[1] as {
+			onClose: (selectedAction: string) => void;
+		};
 
 		opts.onClose("OK");
 
@@ -1865,24 +1585,23 @@ QUnit.test(
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const logErrorStub = this.stub(Log, "error");
 		const showStub = this.stub(MessageBox, "show");
-		const handler = new MessageHandler(makeComponent(confirmI18n));
+		const handler = new MessageHandler();
 
 		handler.confirm({
-			messageKey: "msg.q",
-			actions: ["btn.ok", "btn.cancel"],
+			text: "Proceed?",
+			actions: ["OK", "Cancel"],
 			onClose: () => Promise.reject(new Error("confirm boom")),
 		});
 
-		await handler.whenReady();
-		const opts = showStub.firstCall.args[1] as ConfirmShowOptions;
+		const opts = showStub.firstCall.args[1] as {
+			onClose: (selectedAction: string) => void;
+		};
 
 		opts.onClose("OK");
 
 		// One microtask tick is enough: result.catch(fn) on an already-
 		// rejected Promise schedules fn as a single microtask, and fn here
-		// is the sync _onCallbackRejection helper. (The _whenBundleReady
-		// deferred-task test uses two flushes because its chain has an
-		// extra .then() hop; ours does not.)
+		// is the sync _onCallbackRejection helper.
 		await Promise.resolve();
 
 		const rejectionCall = logErrorStub
@@ -1909,7 +1628,7 @@ QUnit.test(
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const logErrorStub = this.stub(Log, "error");
 		const showStub = this.stub(MessageBox, "show");
-		const handler = new MessageHandler(makeComponent(confirmI18n));
+		const handler = new MessageHandler();
 		// Hold the rejection so we can sequence destroy() before the .catch
 		// microtask runs.
 		let reject: (error: Error) => void = () => undefined;
@@ -1918,13 +1637,14 @@ QUnit.test(
 		});
 
 		handler.confirm({
-			messageKey: "msg.q",
-			actions: ["btn.ok", "btn.cancel"],
+			text: "Proceed?",
+			actions: ["OK", "Cancel"],
 			onClose: () => pending,
 		});
 
-		await handler.whenReady();
-		const opts = showStub.firstCall.args[1] as ConfirmShowOptions;
+		const opts = showStub.firstCall.args[1] as {
+			onClose: (selectedAction: string) => void;
+		};
 
 		opts.onClose("OK");
 		// Destroy before the consumer's Promise rejects. The .catch should

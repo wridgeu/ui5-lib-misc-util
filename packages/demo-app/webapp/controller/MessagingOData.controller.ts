@@ -208,6 +208,7 @@ export default class MessagingOData extends BaseController {
 	public async onV2HappyRead(): Promise<void> {
 		const v2 = this.getView()!.getModel("v2") as V2ODataModel;
 		const handler = this.getOwnerComponent().getMessageHandler();
+		const bundle = await this.getResourceBundle();
 		try {
 			await new Promise<void>((resolve, reject) => {
 				v2.read(HAPPY_READ_KEY_V2, {
@@ -215,20 +216,21 @@ export default class MessagingOData extends BaseController {
 					error: reject,
 				});
 			});
-			handler.showSuccess("messagingOData.readSuccessV2", { messageArgs: ["1000001"] });
+			handler.showSuccess(bundle.getText("messagingOData.readSuccessV2", ["1000001"]) ?? "");
 		} catch (err) {
-			handler.showError("messagingOData.readFailed", { error: err });
+			handler.showError(bundle.getText("messagingOData.readFailed") ?? "", { error: err });
 		}
 	}
 
 	public async onV4HappyRead(): Promise<void> {
 		const v4 = this.getView()!.getModel("v4") as V4ODataModel;
 		const handler = this.getOwnerComponent().getMessageHandler();
+		const bundle = await this.getResourceBundle();
 		try {
 			await v4.bindContext(HAPPY_READ_KEY_V4).requestObject();
-			handler.showSuccess("messagingOData.readSuccessV4", { messageArgs: ["1000001"] });
+			handler.showSuccess(bundle.getText("messagingOData.readSuccessV4", ["1000001"]) ?? "");
 		} catch (err) {
-			handler.showError("messagingOData.readFailed", { error: err });
+			handler.showError(bundle.getText("messagingOData.readFailed") ?? "", { error: err });
 		}
 	}
 
@@ -377,7 +379,8 @@ export default class MessagingOData extends BaseController {
 				}),
 			]);
 		} catch (err) {
-			handler.showError("messagingOData.layerCFailed", { error: err });
+			const bundle = await this.getResourceBundle();
+			handler.showError(bundle.getText("messagingOData.layerCFailed") ?? "", { error: err });
 		}
 	}
 

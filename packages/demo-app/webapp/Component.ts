@@ -23,7 +23,7 @@ export default class Component extends UIComponent {
 			fragmentBasePath: "view/dialogs",
 			controllerBasePath: "controller/dialogs",
 		});
-		this.messageHandler = new MessageHandler(this);
+		this.messageHandler = new MessageHandler();
 		this.messageBoxSequencer = new MessageBoxSequencer();
 		this.setModel(this.messageHandler.getMessageModel(), "message");
 		// The v2/v4 OData models are declared in manifest.json; super.init()

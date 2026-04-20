@@ -39,24 +39,22 @@ export enum MessageDisplayMode {
 export interface IShowOptions {
 	/** The message severity */
 	type: MessageType;
-	/** i18n key or binding string for the message text */
-	messageKey: string;
-	/** Arguments for i18n text placeholders */
-	messageArgs?: string[];
-	/** i18n key for the dialog title */
-	titleKey?: string;
+	/** Plain message text (already translated by the caller if needed) */
+	text: string;
+	/** Dialog title (plain text, already translated by the caller) */
+	title?: string;
 	/** How to display the message (default: BOX) */
 	displayMode?: MessageDisplayMode;
 	/** Whether to persist the message in the MessageModel */
 	persist?: boolean;
 	/** Grouping key for message categorization */
 	group?: string;
-	/** i18n key for a detailed description */
-	descriptionKey?: string;
+	/** Detailed description (plain text, already translated by the caller) */
+	description?: string;
 }
 
 /** Options for the convenience show* methods (showError, showWarning, etc.). */
-export type IShowMethodOptions = Partial<Omit<IShowOptions, "type" | "messageKey">> & {
+export type IShowMethodOptions = Partial<Omit<IShowOptions, "type" | "text">> & {
 	/** Optional error object to log before displaying */
 	error?: unknown;
 };
@@ -65,12 +63,10 @@ export type IShowMethodOptions = Partial<Omit<IShowOptions, "type" | "messageKey
 export interface IAddMessageOptions {
 	/** The message severity */
 	type: MessageType;
-	/** i18n key or binding string for the message text */
-	messageKey: string;
-	/** Arguments for i18n text placeholders */
-	messageArgs?: string[];
-	/** i18n key for a detailed description */
-	descriptionKey?: string;
+	/** Plain message text (already translated by the caller if needed) */
+	text: string;
+	/** Detailed description (plain text, already translated by the caller) */
+	description?: string;
 	/** Binding target path for the message */
 	target?: string;
 	/** Whether the message persists across model updates */
@@ -174,23 +170,20 @@ export interface IAttachOptions {
 /** Options for `MessageHandler.showMessageView()`. */
 export interface IMessageViewOptions {
 	/**
-	 * Optional i18n key for the dialog title, resolved against the
-	 * consumer's own i18n bundle. When omitted, the title falls back to
-	 * a severity-based label from the `sap.m` resource bundle
-	 * (`MSGBOX_TITLE_ERROR` / `_WARNING` / `_SUCCESS` / `_INFO`, or
-	 * `MESSAGE_VIEW_ARIA_LABEL` for mixed / none) — already localized in
-	 * every UI5-supported locale. Supply a key to override with your
-	 * own wording.
+	 * Optional dialog title (plain text, already translated by the caller).
+	 * When omitted, the title falls back to a severity-based label from
+	 * the `sap.m` resource bundle (`MSGBOX_TITLE_ERROR` / `_WARNING` /
+	 * `_SUCCESS` / `_INFO`, or `MESSAGE_VIEW_ARIA_LABEL` for mixed / none),
+	 * already localized in every UI5-supported locale.
 	 */
-	titleKey?: string;
+	title?: string;
 
 	/**
-	 * Optional i18n key for the close-button label, resolved against the
-	 * consumer's own i18n bundle. When omitted, the label falls back to
-	 * the `sap.m` resource bundle's `MSGBOX_CLOSE` — already localized.
-	 * Supply a key to override.
+	 * Optional close-button label (plain text, already translated by the
+	 * caller). When omitted, the label falls back to the `sap.m` resource
+	 * bundle's `MSGBOX_CLOSE`, already localized.
 	 */
-	closeLabelKey?: string;
+	closeLabel?: string;
 
 	/**
 	 * Group name for the MessageView items. All messages in the batch
@@ -212,11 +205,11 @@ export interface IMessageViewOptions {
 
 /** Options for the confirmation dialog. */
 export interface IConfirmOptions {
-	/** i18n key for the confirmation message */
-	messageKey: string;
-	/** i18n key for the dialog title */
-	titleKey?: string;
-	/** Array of i18n keys for the action buttons */
+	/** Plain confirmation message text (already translated by the caller) */
+	text: string;
+	/** Dialog title (plain text, already translated by the caller) */
+	title?: string;
+	/** Action button labels (plain text, already translated by the caller) */
 	actions: string[];
 	/** Index of the emphasized action button */
 	emphasizedAction?: number;
