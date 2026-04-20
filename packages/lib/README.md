@@ -313,6 +313,16 @@ handler.confirm({
 });
 ```
 
+#### Display surfaces: bound popover vs. imperative dialog
+
+The handler supports two independent ways to surface messages. Pick one per application, or combine them for different scopes.
+
+1. **Bound `MessagePopover` (canonical Fiori pattern).** Bind a `sap.m.MessagePopover` in your app shell to `handler.getMessageModel()`. Messages accumulate in the model and the popover updates live through binding. No imperative `messageChange` handling, and a new message arriving while the popover is open simply appears in the list. Best when the app has a persistent footer indicator with a message count. The library does not auto-wire this; consumers compose the button and popover themselves. See the [Fiori Message Popover design guideline](https://www.sap.com/design-system/fiori-design-web/ui-elements/message-popover/) for the recommended composition and interaction patterns.
+
+2. **Imperative `showMessageView` dialog.** Each call opens a one-shot `sap.m.Dialog` containing a `sap.m.MessageView` for the given batch, titled and colored by the hardest severity. The dialog is destroyed on close. Calling `showMessageView` again while a prior dialog is still open replaces it: this is not a queue and it does not accumulate messages across calls. Best for freestyle apps that want a forced-to-front modal instead of a popover.
+
+If you use `attachToModel` and want live accumulation across multiple `messageChange` events, pattern 1 is the right choice. Pattern 2 treats each batch as a self-contained event, and `attachToModel`'s routing follows that: a batch of 2+ goes through `showMessageView`, a single surviving message goes through the convenience flow (`MessageBox` / `MessageToast`). A single message arriving while a prior `showMessageView` dialog is still open therefore pops a separate `MessageBox` on top of the dialog; consumers who want live accumulation should wire pattern 1 instead, or provide a `dispatcher` that manages its own surface (see scenario 4 below).
+
 #### Attaching to a MessageProcessor
 
 `attachToModel(processor, options?)` subscribes to a `MessageProcessor`'s `messageChange` event and routes incoming messages through the handler's display pipeline. Every UI5 model extends `sap.ui.model.Model`, which extends `sap.ui.core.message.MessageProcessor`, and both V2 and V4 `ODataModel` write through `sap/ui/core/Messaging`, which fires `messageChange` on every affected processor. A single listener therefore works uniformly across V2 and V4.
