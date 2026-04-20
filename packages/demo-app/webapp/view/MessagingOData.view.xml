@@ -4,8 +4,8 @@
 	core:require="{ DateTimeOffset: 'sap/ui/model/odata/type/DateTimeOffset', Integer: 'sap/ui/model/type/Integer' }">
 	<Page title="{i18n>messagingOData.pageTitle}" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
-			<FlexBox wrap="Wrap" class="sapUiSmallMargin">
-				<Panel headerText="{i18n>messagingOData.v2Header}" width="48%" class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
+			<VBox class="sapUiSmallMargin">
+				<Panel headerText="{i18n>messagingOData.v2Header}" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiSmallMargin">
 						<Table items="{v2>/WarehouseOrderSet}">
 							<columns>
@@ -23,18 +23,26 @@
 								</ColumnListItem>
 							</items>
 						</Table>
-						<HBox class="sapUiSmallMarginTop">
-							<Button text="{i18n>messagingOData.happyRead}" press=".onV2HappyRead" type="Emphasized" class="sapUiSmallMarginEnd" />
-							<Button text="{i18n>messagingOData.messagesToggle}" press=".onOpenV2Popover" />
-						</HBox>
-						<HBox class="sapUiSmallMarginTop">
-							<Button text="{i18n>messagingOData.notFound}" type="Reject" press=".onV2NotFound" class="sapUiSmallMarginEnd" />
-							<Button text="{i18n>messagingOData.batchErrors}" type="Attention" press=".onV2BatchErrors" class="sapUiSmallMarginEnd" />
-							<Button text="{i18n>messagingOData.layerC}" type="Transparent" press=".onV2LayerC" class="sapUiSmallMarginEnd" />
-							<Button text="{i18n>messagingOData.customParser}" type="Transparent" press=".onV2CustomParser" class="sapUiSmallMarginEnd" />
-							<Button text="{i18n>messagingOData.dispatcher}" type="Transparent" press=".onV2Dispatcher" />
-						</HBox>
-						<Text text="{i18n>messagingOData.happyReadDesc}" class="sapUiSmallMarginTop" />
+						<Panel headerText="{i18n>messagingOData.sectionReads}" class="sapUiSmallMarginTop">
+							<VBox class="sapUiSmallMargin">
+								<HBox>
+									<Button text="{i18n>messagingOData.happyRead}" press=".onV2HappyRead" type="Emphasized" class="sapUiSmallMarginEnd" />
+									<Button text="{i18n>messagingOData.notFound}" type="Reject" press=".onV2NotFound" class="sapUiSmallMarginEnd" />
+									<Button text="{i18n>messagingOData.layerC}" type="Transparent" press=".onV2LayerC" class="sapUiSmallMarginEnd" />
+									<Button text="{i18n>messagingOData.customParser}" type="Transparent" press=".onV2CustomParser" class="sapUiSmallMarginEnd" />
+									<Button text="{i18n>messagingOData.messagesToggle}" press=".onOpenV2Popover" />
+								</HBox>
+								<Text text="{i18n>messagingOData.happyReadDesc}" class="sapUiSmallMarginTop" />
+							</VBox>
+						</Panel>
+						<Panel headerText="{i18n>messagingOData.sectionMutations}" class="sapUiSmallMarginTop">
+							<VBox class="sapUiSmallMargin">
+								<HBox>
+									<Button text="{i18n>messagingOData.batchErrors}" type="Attention" press=".onV2BatchErrors" class="sapUiSmallMarginEnd" />
+									<Button text="{i18n>messagingOData.dispatcher}" type="Transparent" press=".onV2Dispatcher" />
+								</HBox>
+							</VBox>
+						</Panel>
 						<Panel headerText="{i18n>messagingOData.clientValidationHeader}" class="sapUiSmallMarginTop">
 							<VBox class="sapUiSmallMargin">
 								<Label text="{i18n>messagingOData.clientValidationLabel}" />
@@ -44,7 +52,7 @@
 					</VBox>
 				</Panel>
 
-				<Panel headerText="{i18n>messagingOData.v4Header}" width="48%" class="sapUiSmallMarginBottom">
+				<Panel headerText="{i18n>messagingOData.v4Header}" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiSmallMargin">
 						<Table items="{v4>/WarehouseOrder}">
 							<columns>
@@ -62,27 +70,29 @@
 								</ColumnListItem>
 							</items>
 						</Table>
-						<HBox class="sapUiSmallMarginTop">
-							<Button text="{i18n>messagingOData.happyRead}" press=".onV4HappyRead" type="Emphasized" class="sapUiSmallMarginEnd" />
-							<Button text="{i18n>messagingOData.messagesToggle}" press=".onOpenV4Popover" />
-						</HBox>
-						<HBox class="sapUiSmallMarginTop">
-							<Button text="{i18n>messagingOData.notFound}" type="Reject" press=".onV4NotFound" class="sapUiSmallMarginEnd" />
-							<Button text="{i18n>messagingOData.batchErrors}" type="Attention" press=".onV4BatchErrors" class="sapUiSmallMarginEnd" />
-							<Button text="{i18n>messagingOData.layerC}" type="Transparent" press=".onV4LayerC" class="sapUiSmallMarginEnd" />
-							<Button text="{i18n>messagingOData.customParser}" type="Transparent" enabled="false" tooltip="{i18n>messagingOData.customParserV4Notice}" class="sapUiSmallMarginEnd" />
-							<Button text="{i18n>messagingOData.dispatcher}" type="Transparent" enabled="false" tooltip="{i18n>messagingOData.dispatcherV4Notice}" />
-						</HBox>
-						<Text text="{i18n>messagingOData.happyReadDesc}" class="sapUiSmallMarginTop" />
-						<Panel headerText="{i18n>messagingOData.clientValidationHeader}" class="sapUiSmallMarginTop">
+						<Panel headerText="{i18n>messagingOData.sectionReads}" class="sapUiSmallMarginTop">
 							<VBox class="sapUiSmallMargin">
-								<Label text="{i18n>messagingOData.clientValidationLabel}" />
-								<Input value="{path: 'validation>/quantity', type: 'Integer', constraints: { minimum: 1, maximum: 99 }}" />
+								<HBox>
+									<Button text="{i18n>messagingOData.happyRead}" press=".onV4HappyRead" type="Emphasized" class="sapUiSmallMarginEnd" />
+									<Button text="{i18n>messagingOData.notFound}" type="Reject" press=".onV4NotFound" class="sapUiSmallMarginEnd" />
+									<Button text="{i18n>messagingOData.layerC}" type="Transparent" press=".onV4LayerC" class="sapUiSmallMarginEnd" />
+									<Button text="{i18n>messagingOData.customParser}" type="Transparent" enabled="false" tooltip="{i18n>messagingOData.customParserV4Notice}" class="sapUiSmallMarginEnd" />
+									<Button text="{i18n>messagingOData.messagesToggle}" press=".onOpenV4Popover" />
+								</HBox>
+								<Text text="{i18n>messagingOData.happyReadDesc}" class="sapUiSmallMarginTop" />
+							</VBox>
+						</Panel>
+						<Panel headerText="{i18n>messagingOData.sectionMutations}" class="sapUiSmallMarginTop">
+							<VBox class="sapUiSmallMargin">
+								<HBox>
+									<Button text="{i18n>messagingOData.batchErrors}" type="Attention" press=".onV4BatchErrors" class="sapUiSmallMarginEnd" />
+									<Button text="{i18n>messagingOData.dispatcher}" type="Transparent" enabled="false" tooltip="{i18n>messagingOData.dispatcherV4Notice}" />
+								</HBox>
 							</VBox>
 						</Panel>
 					</VBox>
 				</Panel>
-			</FlexBox>
+			</VBox>
 		</content>
 	</Page>
 </mvc:View>

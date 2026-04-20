@@ -18,7 +18,7 @@ interface IResultState {
  * @namespace demo.util.app.controller
  */
 export default class ODataPromisifier extends BaseController {
-	private _promisifier?: ODataV2ModelPromisifier;
+	private _promisifier!: ODataV2ModelPromisifier;
 
 	public onInit(): void {
 		const view = this.getView()!;
@@ -36,12 +36,12 @@ export default class ODataPromisifier extends BaseController {
 	}
 
 	public async onV2Read(): Promise<void> {
-		await this._run("read", () => this._promisifier!.read(DEMO_ORDER_KEY, {}));
+		await this._run("read", () => this._promisifier.read(DEMO_ORDER_KEY, {}));
 	}
 
 	public async onV2ReadExpand(): Promise<void> {
 		await this._run("read+expand", () =>
-			this._promisifier!.read(DEMO_ORDER_KEY, {
+			this._promisifier.read(DEMO_ORDER_KEY, {
 				urlParameters: { $expand: "to_WarehouseTask" },
 			}),
 		);
@@ -49,7 +49,7 @@ export default class ODataPromisifier extends BaseController {
 
 	public async onV2Create(): Promise<void> {
 		await this._run("create", () =>
-			this._promisifier!.create("/WarehouseOrderSet", {
+			this._promisifier.create("/WarehouseOrderSet", {
 				Warehouse: "1710",
 				WarehouseOrder: "9999999",
 				WarehouseOrderStatus: "OPEN",
@@ -64,17 +64,17 @@ export default class ODataPromisifier extends BaseController {
 
 	public async onV2Update(): Promise<void> {
 		await this._run("update", () =>
-			this._promisifier!.update(DEMO_CREATED_ORDER_KEY, { TotalWeight: "2.000" }),
+			this._promisifier.update(DEMO_CREATED_ORDER_KEY, { TotalWeight: "2.000" }),
 		);
 	}
 
 	public async onV2Remove(): Promise<void> {
-		await this._run("remove", () => this._promisifier!.remove(DEMO_CREATED_ORDER_KEY));
+		await this._run("remove", () => this._promisifier.remove(DEMO_CREATED_ORDER_KEY));
 	}
 
 	public async onV2Lock(): Promise<void> {
 		await this._run("LockWarehouseOrder", () =>
-			this._promisifier!.callFunction("/LockWarehouseOrder", {
+			this._promisifier.callFunction("/LockWarehouseOrder", {
 				httpMethod: HTTPMethod.POST,
 				urlParameters: { Warehouse: "1710", WarehouseOrder: "1000001" },
 			}),
@@ -83,7 +83,7 @@ export default class ODataPromisifier extends BaseController {
 
 	public async onV2Unlock(): Promise<void> {
 		await this._run("UnlockWarehouseOrder", () =>
-			this._promisifier!.callFunction("/UnlockWarehouseOrder", {
+			this._promisifier.callFunction("/UnlockWarehouseOrder", {
 				httpMethod: HTTPMethod.POST,
 				urlParameters: { Warehouse: "1710", WarehouseOrder: "1000001" },
 			}),
@@ -92,7 +92,7 @@ export default class ODataPromisifier extends BaseController {
 
 	public async onV2Confirm(): Promise<void> {
 		await this._run("ConfirmWarehouseTaskProduct", () =>
-			this._promisifier!.callFunction("/ConfirmWarehouseTaskProduct", {
+			this._promisifier.callFunction("/ConfirmWarehouseTaskProduct", {
 				httpMethod: HTTPMethod.POST,
 				urlParameters: {
 					Warehouse: "1710",
@@ -106,7 +106,7 @@ export default class ODataPromisifier extends BaseController {
 
 	public async onV2ConfirmLocked(): Promise<void> {
 		await this._run("ConfirmWarehouseTaskProduct (locked)", () =>
-			this._promisifier!.callFunction("/ConfirmWarehouseTaskProduct", {
+			this._promisifier.callFunction("/ConfirmWarehouseTaskProduct", {
 				httpMethod: HTTPMethod.POST,
 				urlParameters: {
 					Warehouse: "1710",

@@ -1,12 +1,15 @@
-import type Button from "sap/m/Button";
+// @ts-expect-error -- sap/base/util/restricted/_debounce has no public type declaration; used here to collapse rapid dispatcher clicks into a single dialog open.
+import _debounce from "sap/base/util/restricted/_debounce";
 import MessageItem from "sap/m/MessageItem";
 import MessagePopover from "sap/m/MessagePopover";
 import type Event from "sap/ui/base/Event";
+import type Control from "sap/ui/core/Control";
 import Messaging from "sap/ui/core/Messaging";
 import Message from "sap/ui/core/message/Message";
 import MessageType from "sap/ui/core/message/MessageType";
 import type View from "sap/ui/core/mvc/View";
 import JSONModel from "sap/ui/model/json/JSONModel";
+import type ODataMetadata from "sap/ui/model/odata/ODataMetadata";
 import ODataMessageParser from "sap/ui/model/odata/ODataMessageParser";
 import V2ODataModel from "sap/ui/model/odata/v2/ODataModel";
 import type V4ODataModel from "sap/ui/model/odata/v4/ODataModel";
@@ -70,11 +73,10 @@ interface IDispatchedEntry {
  * and additionally lifts a non-standard `x-demo-messages` response header
  * into the MessageModel.
  *
- * The public `parse` signature is `(oResponse, oRequest, mGetEntities,
- * mChangeEntities, bMessageScopeSupported)` (5 args, not 2 as the 1.127
- * `.d.ts` declares). We forward the full `arguments` object to the parent
- * so aggregated message handling, message scope, and target resolution
- * stay exactly as UI5 ships them.
+ * Matches the parent 5-argument signature exactly: (oResponse, oRequest,
+ * mGetEntities, mChangeEntities, bMessageScopeSupported). Aggregated
+ * message handling, message scope, and target resolution stay exactly as
+ * UI5 ships them.
  *
  * New messages are pushed through `Messaging.addMessages(...)`, which fires
  * `messageChange` on the registered processor (this parser's model). The
@@ -85,14 +87,16 @@ interface IDispatchedEntry {
  * if another scenario needs it we can promote to `model/` later.
  */
 class DemoMessageParser extends ODataMessageParser {
-	public parse(oResponse: Record<string, unknown>, ...rest: unknown[]): void {
-		// The published 1.127 types declare `parse` as two-arg, but the
-		// runtime takes five (oResponse, oRequest, mGetEntities,
-		// mChangeEntities, bMessageScopeSupported). Forward everything so
-		// message scope and aggregated messages keep working.
-		// @ts-expect-error parent accepts the extra runtime args.
-		super.parse(oResponse, ...rest);
-		const headers = (oResponse.headers ?? {}) as Record<string, string>;
+	public parse(
+		oResponse: object,
+		oRequest: object,
+		mGetEntities?: object,
+		mChangeEntities?: object,
+		bMessageScopeSupported?: boolean,
+	): void {
+		super.parse(oResponse, oRequest, mGetEntities, mChangeEntities, bMessageScopeSupported);
+		const headers = ((oResponse as { headers?: Record<string, string> }).headers ??
+			{}) as Record<string, string>;
 		const raw = headers["x-demo-messages"];
 		if (!raw) return;
 		let entries: IDemoHeaderMessage[];
@@ -169,14 +173,9 @@ export default class MessagingOData extends BaseController {
 		// Both internals are set synchronously by the V2 model constructor.
 		const v2Internals = v2 as unknown as {
 			sServiceUrl: string;
-			oMetadata: object;
+			oMetadata: ODataMetadata;
 		};
-		const parser = new DemoMessageParser(
-			v2Internals.sServiceUrl,
-			// ODataMetadata is not typed in the public types of this project.
-			v2Internals.oMetadata as never,
-			false,
-		);
+		const parser = new DemoMessageParser(v2Internals.sServiceUrl, v2Internals.oMetadata, false);
 		// setMessageParser exists on the V2 model runtime but is absent from
 		// the 1.127 public .d.ts.
 		(v2 as unknown as { setMessageParser(p: ODataMessageParser): unknown }).setMessageParser(
@@ -244,21 +243,27 @@ export default class MessagingOData extends BaseController {
 	 * Reads a key that resolves to a normal 200 payload with an extra
 	 * `_customError` sibling synthesized by the handler. The V2 model does
 	 * not know about this sibling, so we parse it out of the body and push
-	 * it onto the MessageModel by hand.
+	 * the Message instance onto the MessageModel directly via
+	 * `Messaging.addMessages`. Using the V2 model as the MessageProcessor
+	 * lets the existing `attachToModel` subscription surface the entry
+	 * through the standard display pipeline without the
+	 * `MessageHandler.addMessage` i18n-key contract.
 	 */
 	public onV2LayerC(): void {
 		const v2 = this.getView()!.getModel("v2") as V2ODataModel;
-		const handler = this.getOwnerComponent().getMessageHandler();
 		v2.read(LAYER_C_KEY_V2, {
 			success: (data: ILayerCPayload) => {
 				const custom = data?._customError;
-				if (custom) {
-					handler.addMessage({
+				if (!custom) return;
+				Messaging.addMessages([
+					new Message({
 						type: mapSeverity(custom.severity),
-						messageKey: custom.text,
-						descriptionKey: custom.code,
-					});
-				}
+						message: custom.text,
+						code: custom.code,
+						processor: v2,
+						persistent: true,
+					}),
+				]);
 			},
 		});
 	}
@@ -292,15 +297,14 @@ export default class MessagingOData extends BaseController {
 	public async onV4BatchErrors(): Promise<void> {
 		const v4 = this.getView()!.getModel("v4") as V4ODataModel;
 		try {
-			// Ensure the bound context exists before mutating it. V4
-			// `getBoundContext()` returns null until the binding has been
-			// requested at least once.
+			// V4 ODataContextBinding.getBoundContext() returns the context
+			// synchronously after requestObject() resolves. The default
+			// `$auto` update group auto-submits the PATCH, so no explicit
+			// submitBatch call is needed; the rejection envelope is surfaced
+			// via the attachToModel subscription.
 			const binding = v4.bindContext(BATCH_TASK_KEY_V4);
 			await binding.requestObject();
-			const context = binding.getBoundContext();
-			if (!context) return;
-			context.setProperty("WarehouseTaskStatus", "CONF");
-			await v4.submitBatch(v4.getUpdateGroupId());
+			binding.getBoundContext().setProperty("WarehouseTaskStatus", "CONF");
 		} catch {
 			// attachToModel surfaces the rejection envelope; the catch only
 			// keeps the controller's control flow clean.
@@ -315,13 +319,16 @@ export default class MessagingOData extends BaseController {
 				.bindContext(LAYER_C_KEY_V4)
 				.requestObject()) as ILayerCPayload;
 			const custom = payload?._customError;
-			if (custom) {
-				handler.addMessage({
+			if (!custom) return;
+			Messaging.addMessages([
+				new Message({
 					type: mapSeverity(custom.severity),
-					messageKey: custom.text,
-					descriptionKey: custom.code,
-				});
-			}
+					message: custom.text,
+					code: custom.code,
+					processor: v4,
+					persistent: true,
+				}),
+			]);
 		} catch (err) {
 			handler.showError("Layer C read failed", { error: err });
 		}
@@ -358,6 +365,19 @@ export default class MessagingOData extends BaseController {
 			severity: m.getType(),
 		}));
 		this._dispatchedModel.setProperty("/messages", [...current, ...entries]);
+		this._openDispatchedDialogDebounced();
+	}
+
+	// Debounced so successive dispatcher callbacks within 50ms collapse to a
+	// single DialogManager.open(). Without this, two rapid clicks both observe
+	// `_dispatchedDialogOpen === false` (the flag flips only after .open()
+	// returns) and race to open the dialog twice.
+	private _openDispatchedDialogDebounced = _debounce(
+		() => this._openDispatchedDialog(),
+		50,
+	) as () => void;
+
+	private _openDispatchedDialog(): void {
 		if (this._dispatchedDialogOpen) return;
 		this._dispatchedDialogOpen = true;
 		this.getOwnerComponent()
@@ -387,7 +407,7 @@ export default class MessagingOData extends BaseController {
 			this._v2Popover = buildMessagePopover();
 			this.getView()!.addDependent(this._v2Popover);
 		}
-		this._v2Popover.toggle(event.getSource() as Button);
+		this._v2Popover.toggle(event.getSource<Control>());
 	}
 
 	public onOpenV4Popover(event: Event): void {
@@ -395,7 +415,7 @@ export default class MessagingOData extends BaseController {
 			this._v4Popover = buildMessagePopover();
 			this.getView()!.addDependent(this._v4Popover);
 		}
-		this._v4Popover.toggle(event.getSource() as Button);
+		this._v4Popover.toggle(event.getSource<Control>());
 	}
 
 	public onNavBack(): void {

@@ -2,8 +2,8 @@
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m">
 	<Page title="{i18n>odataPromisifier.pageTitle}" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
-			<FlexBox wrap="Wrap" class="sapUiSmallMargin">
-				<Panel headerText="{i18n>odataPromisifier.v2Header}" width="48%" class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
+			<VBox class="sapUiSmallMargin">
+				<Panel headerText="{i18n>odataPromisifier.v2Header}" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiSmallMargin">
 						<HBox>
 							<Button text="{i18n>odataPromisifier.read}" press=".onV2Read" type="Emphasized" class="sapUiSmallMarginEnd" />
@@ -25,17 +25,17 @@
 								<Text text="{result>/operation}" />
 								<Text text="{result>/status}" />
 								<Text text="{result>/elapsedMs} {i18n>odataPromisifier.elapsedMs}" />
-								<FormattedText htmlText="{= '&lt;pre&gt;' + ${result>/payload} + '&lt;/pre&gt;'}" />
+								<Text text="{result>/payload}" wrapping="true" renderWhitespace="true" />
 							</VBox>
 						</Panel>
 					</VBox>
 				</Panel>
-				<Panel headerText="{i18n>odataPromisifier.v4Header}" width="48%" class="sapUiSmallMarginBottom">
+				<Panel headerText="{i18n>odataPromisifier.v4Header}" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiSmallMargin">
 						<FormattedText htmlText="{i18n>odataPromisifier.v4Explainer}" />
 					</VBox>
 				</Panel>
-			</FlexBox>
+			</VBox>
 		</content>
 	</Page>
 </mvc:View>
