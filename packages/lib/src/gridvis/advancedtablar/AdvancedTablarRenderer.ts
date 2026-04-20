@@ -180,6 +180,16 @@ const AdvancedTablarRenderer = {
 			rm.close("div");
 		}
 
+		// Indicator-grid overlay: an empty div pinned over the grid. Drop
+		// indicator and swap-destination children are injected at drag time,
+		// not by the renderer. Grid-template and padding are synced from the
+		// root's computed styles on first drag to align 1:1 with the real
+		// tracks.
+		rm.openStart("div");
+		rm.class("ui5MiscUtilAdvancedTablarIndicatorGrid");
+		rm.openEnd();
+		rm.close("div");
+
 		rm.close("div");
 	},
 };

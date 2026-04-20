@@ -758,9 +758,18 @@ export default class AdvancedTablar extends Control {
 		// transitioning before we touch indicator refs / event listeners.
 		this._runPendingFlip();
 
-		// Re-render replaces the DOM, so stale indicator refs must be dropped.
+		// The overlay is now described by the renderer and survives re-render,
+		// but any drop-indicator / swap-destination children we appended at
+		// drag time are ours to manage. Drop them so the next drag rebuilds
+		// fresh against the newly rendered grid (track sizes, padding, and
+		// item positions may all have changed). Clearing refs alone would
+		// risk leaving orphan DOM nodes behind on next drag.
 		// Keyboard drag cancellation is handled explicitly by the setColumns/
-		// setRows/setRotation setters; this hook only clears DOM-coupled refs.
+		// setRows/setRotation setters; this hook only clears DOM-coupled state.
+		const overlay = (this.getDomRef() as HTMLElement | null)?.querySelector(
+			".ui5MiscUtilAdvancedTablarIndicatorGrid",
+		) as HTMLElement | null;
+		if (overlay) overlay.replaceChildren();
 		this._dropIndicator = undefined;
 		this._indicatorGrid = undefined;
 		this._swapDestinationIndicators = undefined;
@@ -1091,24 +1100,20 @@ export default class AdvancedTablar extends Control {
 		const domRef = this.getDomRef();
 		if (!domRef) return;
 
-		// Create the overlay once per drag. `position: absolute` keeps it
-		// out of flow, so the parent's grid auto-sizing is unaffected and
-		// detach-before-read isn't needed. Reading the parent's computed
-		// style at first attach (not at drag start) lets any drag-scoped
-		// CSS class that changes scrollbar width or overflow take effect
-		// first, so the mirror grid's tracks match what the parent is
-		// actually laying out.
-		//
-		// On an AdvancedTablar re-render mid-drag the overlay is inserted outside
-		// the renderer's description. UI5's Patcher (apiVersion 4, see
-		// `sap/ui/core/Patcher.js` `close()`) walks from `lastChild` back
-		// to the last described child and removes everything in between,
-		// so the overlay DOM is cleaned up by UI5. `onAfterRendering`
-		// clears the matching TS refs, and the next call rebuilds.
-		// Verified at runtime.
+		// Lazy-bind the overlay on first drag. The renderer describes an empty
+		// `.ui5MiscUtilAdvancedTablarIndicatorGrid` as the last grid child, so
+		// the overlay element itself outlives re-renders. `position: absolute`
+		// keeps it out of flow, so the parent's grid auto-sizing is
+		// unaffected. Reading the parent's computed style at first attach
+		// (not at drag start) lets any drag-scoped CSS class that changes
+		// scrollbar width or overflow take effect first, so the mirror grid's
+		// tracks match what the parent is actually laying out.
 		if (!this._indicatorGrid) {
-			this._indicatorGrid = document.createElement("div");
-			this._indicatorGrid.classList.add("ui5MiscUtilAdvancedTablarIndicatorGrid");
+			const overlay = domRef.querySelector(
+				".ui5MiscUtilAdvancedTablarIndicatorGrid",
+			) as HTMLElement | null;
+			if (!overlay) return;
+			this._indicatorGrid = overlay;
 
 			this._dropIndicator = document.createElement("div");
 			this._dropIndicator.classList.add("ui5MiscUtilAdvancedTablarDropIndicator");
@@ -1122,8 +1127,6 @@ export default class AdvancedTablar extends Control {
 			this._indicatorGrid.style.gap =
 				computed.gap || `${computed.rowGap} ${computed.columnGap}`;
 			this._indicatorGrid.style.padding = `${computed.paddingTop} ${computed.paddingRight} ${computed.paddingBottom} ${computed.paddingLeft}`;
-
-			domRef.appendChild(this._indicatorGrid);
 		}
 
 		// The primary indicator always represents the dragged item at its drop
@@ -1237,10 +1240,10 @@ export default class AdvancedTablar extends Control {
 			this._dropIndicator.remove();
 			this._dropIndicator = undefined;
 		}
-		if (this._indicatorGrid) {
-			this._indicatorGrid.remove();
-			this._indicatorGrid = undefined;
-		}
+		// Overlay is described DOM owned by the renderer; leave it in place.
+		// Drop the ref so the next drag re-queries and re-syncs computed
+		// styles (track widths may have changed since the last drag).
+		this._indicatorGrid = undefined;
 	}
 
 	private _onDrop(event: DropInfo$DropEvent): void {
