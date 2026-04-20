@@ -25,7 +25,7 @@ Settled during brainstorming and frozen here:
 
 - **V2 and V4 in one pass.** Both services are mounted; the visual diff between the V2 and V4 wiring in the controllers is itself documentation.
 - **Stacked panels per view.** A single view per theme with V2 above V4 in a vertical `VBox`. The original side-by-side layout fought narrow viewports; stacking is simpler and reads top-to-bottom.
-- **OData models declared in `manifest.json`.** Both `v2` and `v4` are component-scoped manifest models bound to their respective `dataSources`. Service URLs are not hardcoded in controllers. The dispatcher demo uses one extra controller-instantiated V2 model so it can install its own `attachToModel` `dispatcher` option without competing with the shared subscription.
+- **OData models declared in `manifest.json`.** Both `v2` and `v4` are component-scoped manifest models bound to their respective `dataSources`. Service URLs are not hardcoded in controllers. The dispatcher demo uses one extra controller-instantiated model per version (`v2dispatch`, `v4dispatch`) so each can install its own `attachToModel` `dispatcher` option without competing with the shared subscription.
 - **Client-side validation via `sap.ui5.handleValidation: true`.** No manual `Messaging.registerMessageProcessor(new ControlMessageProcessor())` or `Messaging.registerObject(...)` in controllers. The framework wires the `ControlMessageProcessor` itself.
 - **EWM-aligned entity model.** `WarehouseOrder` and `WarehouseTask` with authentic field names from the A2X `WAREHOUSEORDER_0001` service. Composite key `(Warehouse, WarehouseOrder)` is preserved even though it makes URLs longer than a synthetic UUID would; the point is that the demo resembles real EWM consumer code.
 - **Function imports are real EWM actions.** `LockWarehouseOrder`, `UnlockWarehouseOrder` (2025 FPS01 additions), and `ConfirmWarehouseTaskProduct`. Validation behaviour (reject confirm when parent order is LOCK) matches the real service.
@@ -219,7 +219,7 @@ Vertical `VBox` with two full-width `Panel`s stacked top-to-bottom: V2 first, th
 
 A single client-side validation panel under the V2 panel hosts the constrained `Input` (Integer 1–99). One panel suffices because `sap.ui5.handleValidation: true` is component-scoped.
 
-The V4 panel's `Custom parser (Layer A)` and `Dispatcher → DialogManager` buttons are disabled stubs with tooltip explainers; neither scenario applies in V4.
+The V4 panel's `Custom parser (Layer A)` button is a disabled stub with an explainer; V4 exposes no consumer-injected parser. The `Dispatcher → DialogManager` button is wired against a second V4 model instance, mirroring the V2 dispatcher.
 
 #### Message UX choices
 
@@ -234,7 +234,7 @@ Locked in during implementation; captured here so the design intent survives bey
 
 Structure:
 
-- `onInit` reads `v2` and `v4` from the Component (manifest-declared) and constructs one extra controller-instantiated V2 model `v2Dispatch` for the dispatcher demo. The shared `v2`/`v4` `attachToModel` subscriptions are owned by `Component.init`; the controller only adds the `v2Dispatch` subscription with its `dispatcher` option.
+- `onInit` reads `v2` and `v4` from the Component (manifest-declared) and constructs two extra controller-instantiated models (`v2Dispatch`, `v4Dispatch`) for the dispatcher demo. The shared `v2`/`v4` `attachToModel` subscriptions are owned by `Component.init`; the controller adds the `v2Dispatch` and `v4Dispatch` subscriptions with their `dispatcher` options.
 - Press handlers named `onV2HappyRead`, `onV2NotFound`, `onV2BatchErrors`, `onV2LayerC`, `onV2CustomParser`, `onV2Dispatcher`, and V4 counterparts.
 - A `DemoMessageParser` subclass installed on the shared `v2` model via `setMessageParser` after `attachToModel`. The subclass forwards to the parent `parse(oResponse, oRequest, mGetEntities, mChangeEntities, bMessageScopeSupported)` and additionally lifts entries from the `x-demo-messages` response header into `Messaging.addMessages(...)` so they flow through the standard `messageChange` listener.
 - `_dispatchToDialog(messages)` accumulates dispatched entries into a local JSONModel and opens the `DispatchedMessagesDialog` fragment via `DialogManager.open(...)`. The open call is debounced (50ms) using `sap/base/util/restricted/_debounce` so two rapid dispatches collapse to one open.

@@ -133,8 +133,8 @@
 										<Text text="{i18n>messagingOData.batchErrorsDesc}" class="sapUiTinyMarginTop" />
 									</VBox>
 									<VBox class="sapUiTinyMarginEnd sapUiTinyMarginBottom" width="16rem">
-										<Button text="{i18n>messagingOData.dispatcher}" type="Transparent" enabled="false" tooltip="{i18n>messagingOData.dispatcherV4Notice}" />
-										<Text text="{i18n>messagingOData.dispatcherV4Notice}" class="sapUiTinyMarginTop" />
+										<Button text="{i18n>messagingOData.dispatcher}" type="Transparent" press=".onV4Dispatcher" />
+										<Text text="{i18n>messagingOData.dispatcherDesc}" class="sapUiTinyMarginTop" />
 									</VBox>
 								</HBox>
 							</VBox>

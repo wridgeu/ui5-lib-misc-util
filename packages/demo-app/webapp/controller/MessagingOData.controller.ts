@@ -12,7 +12,7 @@ import JSONModel from "sap/ui/model/json/JSONModel";
 import type ODataMetadata from "sap/ui/model/odata/ODataMetadata";
 import ODataMessageParser from "sap/ui/model/odata/ODataMessageParser";
 import V2ODataModel from "sap/ui/model/odata/v2/ODataModel";
-import type V4ODataModel from "sap/ui/model/odata/v4/ODataModel";
+import V4ODataModel from "sap/ui/model/odata/v4/ODataModel";
 import BaseController from "./BaseController";
 
 // Standalone V2 model URL kept in code on purpose: the dispatcher demo needs a
@@ -21,6 +21,13 @@ import BaseController from "./BaseController";
 // `v2` subscription. The shared model URL itself is declared once in
 // manifest.json under `sap.app.dataSources.ewmV2`.
 const V2_DISPATCH_SERVICE_URL = "/sap/opu/odata/sap/API_WAREHOUSEORDER_2/";
+
+// Same rationale for V4: a second model instance lets the dispatcher demo
+// register its own `attachToModel` subscription without competing with the
+// shared component-level `v4` subscription. The shared URL is declared in
+// manifest.json under `sap.app.dataSources.ewmV4`.
+const V4_DISPATCH_SERVICE_URL =
+	"/sap/opu/odata4/sap/api_warehouseorder/srvd_a2x/sap/api_warehouseorder/0001/";
 
 const HAPPY_READ_KEY_V2 = "/WarehouseOrderSet(Warehouse='1710',WarehouseOrder='1000001')";
 const HAPPY_READ_KEY_V4 = "/WarehouseOrder(Warehouse='1710',WarehouseOrder='1000001')";
@@ -174,7 +181,12 @@ export default class MessagingOData extends BaseController {
 			serviceUrl: V2_DISPATCH_SERVICE_URL,
 			useBatch: true,
 		});
+		const v4Dispatch = new V4ODataModel({
+			serviceUrl: V4_DISPATCH_SERVICE_URL,
+			operationMode: "Server",
+		});
 		view.setModel(v2Dispatch, "v2dispatch");
+		view.setModel(v4Dispatch, "v4dispatch");
 		view.setModel(new JSONModel({ quantity: 10 }), "validation");
 
 		// `sap.ui5.handleValidation: true` in manifest.json wires the
@@ -183,6 +195,9 @@ export default class MessagingOData extends BaseController {
 
 		const handler = this.getOwnerComponent().getMessageHandler();
 		handler.attachToModel(v2Dispatch, {
+			dispatcher: (messages: Message[]) => this._dispatchToDialog(messages),
+		});
+		handler.attachToModel(v4Dispatch, {
 			dispatcher: (messages: Message[]) => this._dispatchToDialog(messages),
 		});
 
@@ -405,6 +420,25 @@ export default class MessagingOData extends BaseController {
 			// the resulting messages to the dialog fragment.
 			{ error: () => undefined },
 		);
+	}
+
+	/**
+	 * Triggers a PATCH on a task of LOCK'ed order 1000091 via the
+	 * `v4dispatch` model. The mock handler rejects with a multi-detail V4
+	 * error envelope; the dispatcher option on `attachToModel` routes the
+	 * messages into the DialogManager-owned fragment instead of the default
+	 * MessageHandler display.
+	 */
+	public async onV4Dispatcher(): Promise<void> {
+		const v4d = this.getView()!.getModel("v4dispatch") as V4ODataModel;
+		try {
+			const binding = v4d.bindContext(BATCH_TASK_KEY_V4);
+			await binding.requestObject();
+			binding.getBoundContext().setProperty("WarehouseTaskStatus", "CONF");
+		} catch {
+			// attachToModel surfaces the rejection envelope via the
+			// dispatcher option; the catch keeps control flow clean.
+		}
 	}
 
 	private _dispatchToDialog(messages: Message[]): void {

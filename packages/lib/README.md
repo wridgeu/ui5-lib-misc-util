@@ -396,6 +396,14 @@ handler.showMessageView(someMessages, {
 
 Calling `attachToModel` twice with the same processor replaces the prior subscription (detach + re-attach with the new options). Different processors keep independent subscriptions. All subscriptions are detached in `destroy()`.
 
+#### V2 vs V4 message pipelines
+
+Both V2 and V4 `ODataModel` extend `MessageProcessor`. `attachToModel` works for both: it listens to `messageChange` on the model and routes whatever the model's internal parser produces.
+
+V2 lets consumers inject a custom `ODataMessageParser` subclass via `model.setMessageParser(...)`. That is the hook for non-standard response headers or body shapes.
+
+V4 has no equivalent. The model handles `sap-messages` headers and `@Common.Messages` annotations natively, behind private internals. For non-standard custom messages in V4, the practical paths are: a side-channel `fetch()` after the binding resolves (see the demo's Layer C handler below), a `fetch` interceptor at the global level, or a thin model wrapper.
+
 #### Integration scenarios
 
 ##### Scenario 1: backend messages only (V2 or V4 ODataModel)
