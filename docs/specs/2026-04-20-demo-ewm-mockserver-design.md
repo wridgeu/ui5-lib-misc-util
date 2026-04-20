@@ -23,8 +23,10 @@ EWM is the natural theme. The library's `gridvis` controls already lean into han
 
 Settled during brainstorming and frozen here:
 
-- **V2 and V4 in one pass.** Both services are mounted, both views render V2 and V4 columns side-by-side. The visual diff between the columns is itself documentation.
-- **Side-by-side column layout.** Not an `IconTabBar` toggle, not separate routes. A single view per theme with two panels.
+- **V2 and V4 in one pass.** Both services are mounted; the visual diff between the V2 and V4 wiring in the controllers is itself documentation.
+- **Stacked panels per view.** A single view per theme with V2 above V4 in a vertical `VBox`. The original side-by-side layout fought narrow viewports; stacking is simpler and reads top-to-bottom.
+- **OData models declared in `manifest.json`.** Both `v2` and `v4` are component-scoped manifest models bound to their respective `dataSources`. Service URLs are not hardcoded in controllers. The dispatcher demo uses one extra controller-instantiated V2 model so it can install its own `attachToModel` `dispatcher` option without competing with the shared subscription.
+- **Client-side validation via `sap.ui5.handleValidation: true`.** No manual `Messaging.registerMessageProcessor(new ControlMessageProcessor())` or `Messaging.registerObject(...)` in controllers. The framework wires the `ControlMessageProcessor` itself.
 - **EWM-aligned entity model.** `WarehouseOrder` and `WarehouseTask` with authentic field names from the A2X `WAREHOUSEORDER_0001` service. Composite key `(Warehouse, WarehouseOrder)` is preserved even though it makes URLs longer than a synthetic UUID would; the point is that the demo resembles real EWM consumer code.
 - **Function imports are real EWM actions.** `LockWarehouseOrder`, `UnlockWarehouseOrder` (2025 FPS01 additions), and `ConfirmWarehouseTaskProduct`. Validation behaviour (reject confirm when parent order is LOCK) matches the real service.
 - **Existing `Messaging.view.xml` stays untouched.** It is the sync-API playground for `MessageHandler.show*` and retains standalone value. The new `MessagingOData` view is additive.
@@ -70,29 +72,31 @@ The mockserver entry runs before `ui5-tooling-transpile-middleware` so mock URLs
 
 ```
 packages/demo-app/webapp/mockdata/
-  package.json                 # { "type": "commonjs" } scope override
+  package.json                 # { "type": "commonjs" } scope override (still required)
   v2/
     metadata.xml
     WarehouseOrderSet.json
     WarehouseTaskSet.json
-    WarehouseOrderSet.js       # entity-set hooks (404 / Layer C / x-demo-messages)
-    WarehouseTaskSet.js        # entity-set hooks (parent-LOCK rejection)
-    EntityContainer.js         # unbound function imports (Lock / Unlock / Confirm)
+    WarehouseOrderSet.ts       # entity-set hooks (404 / Layer C / x-demo-messages)
+    WarehouseTaskSet.ts        # entity-set hooks (parent-LOCK rejection)
+    EntityContainer.ts         # unbound function imports (Lock / Unlock / Confirm)
   v4/
     metadata.xml
     WarehouseOrder.json
     WarehouseTask.json
-    WarehouseOrder.js          # entity-set hooks + bound Lock / Unlock action
-    WarehouseTask.js           # entity-set hooks + bound Confirm action
+    WarehouseOrder.ts          # entity-set hooks + bound Lock / Unlock action
+    WarehouseTask.ts           # entity-set hooks + bound Confirm action
 ```
 
-Seed JSON files and handler `.js` files are both named after the OData EntitySet (`WarehouseOrderSet` / `WarehouseTaskSet` for V2; `WarehouseOrder` / `WarehouseTask` for V4 since V4 EntitySet names drop the `Set` suffix). fe-mockserver auto-discovers handlers and seed by filename match against `entitySet.name`; there is no `entities[].handler` entry in `ui5.yaml`.
+Seed JSON files and handler `.ts` files are both named after the OData EntitySet (`WarehouseOrderSet` / `WarehouseTaskSet` for V2; `WarehouseOrder` / `WarehouseTask` for V4 since V4 EntitySet names drop the `Set` suffix). fe-mockserver auto-discovers handlers and seed by filename match against `entitySet.name`; there is no `entities[].handler` entry in `ui5.yaml`.
 
-Handlers must be CommonJS (`.js`, not `.ts`) because the dev-server stack does not load `ts-node`. The `webapp/mockdata/package.json` with `"type": "commonjs"` overrides the parent demo-app's ESM scope so the CJS `require()`s resolve.
+Handlers are TypeScript. fe-mockserver detects `ts-node` via `require.resolve('ts-node')` and registers it with `transpileOnly: true` once at startup; per-entity loaders prefer `.ts` over `.js` when both exist. The dev dependency `ts-node` is on `packages/demo-app`; a dedicated `packages/demo-app/tsconfig-mockserver.json` (referenced from `ui5.yaml` via `tsConfigPath`) emits CJS so the loader's `require()` works. The handler `.ts` files are excluded from `npm run typecheck` because pulling them into the main demo-app `tsconfig` would also pull them into the browser-build scope; ts-node validates them at handler-load time instead.
 
-V2 unbound function imports (FunctionImport without an EntitySet attribute) route through `EntityContainer.js`, not the entity-set handlers. V4 bound actions arrive on the bound type's entity-set handler with the parent key in the `keys` argument.
+The `webapp/mockdata/package.json` with `"type": "commonjs"` is still required because `packages/demo-app/package.json` is `type: module`; without the override Node would try to load the ts-node-emitted CJS as ESM and reject it with `ERR_REQUIRE_ESM`.
 
-Module shape is `MockDataContributor` with optional hooks (`fetchEntries`, `onAfterRead`, `onBeforeUpdateEntry`, `executeAction`, …). Errors are raised via `this.throwError(message, statusCode, messageData, isSAPMessage, headers, isGlobalRequestError)`; cross-entity reads use `this.base.getEntityInterface(entitySetName).fetchEntries(...)` and yield live references into the per-tenant in-memory store.
+V2 unbound function imports (FunctionImport without an EntitySet attribute) route through `EntityContainer.ts`, not the entity-set handlers. V4 bound actions arrive on the bound type's entity-set handler with the parent key in the `keys` argument.
+
+Module shape is `MockDataContributor` with optional hooks (`fetchEntries`, `onAfterRead`, `onBeforeUpdateEntry`, `executeAction`, …). Errors are raised via `this.throwError(message, statusCode, messageData, isSAPMessage, headers, isGlobalRequestError)`; cross-entity reads use `this.base.getEntityInterface(entitySetName).fetchEntries(...)` and yield live references into the per-tenant in-memory store. The parent-LOCK lookup in `onBeforeUpdateEntry` walks the live store (not the seed JSON) so a `LockWarehouseOrder` action's effect is observed by subsequent PATCHes.
 
 Seed data is small: 5 `WarehouseOrder` rows, ~12 `WarehouseTask` rows across `PICK`, `PUT`, and `REPL` activity types. Enough to show paging and filtering without being tedious.
 
@@ -206,51 +210,56 @@ The handlers maintain a simple state model so interactive mutations feel real:
 
 ### `MessagingOData.view.xml`
 
-Two-column `FlexBox` with equal widths. Each column is a `Panel` laid out vertically:
+Vertical `VBox` with two full-width `Panel`s stacked top-to-bottom: V2 first, then V4. Each panel contains:
 
 1. Header with the service name and version.
-2. Bound `Table` with columns `WarehouseOrder`, `WarehouseOrderStatus`, `CreationDateTime`. Bound to the respective model's `/WarehouseOrderSet` (V2) or `/WarehouseOrder` (V4). A `Refresh` button triggers a re-read.
-3. Scenario buttons, one per row in the scenario table. Each button has a two-line `Text` sibling that states what it does and what to look for.
-4. `MessagePopover` bound to `messages>/`, with a toggle `Button` in the column header.
+2. Bound `Table` with columns `WarehouseOrder`, `WarehouseOrderStatus`, `CreationDateTime`. Bound to the respective model's `/WarehouseOrderSet` (V2) or `/WarehouseOrder` (V4).
+3. Scenario buttons grouped under nested sub-panels (`messagingOData.sectionReads` and `messagingOData.sectionMutations`) so the row of seven buttons stays readable.
+4. `MessagePopover` bound to `message>/` (the global MessageModel registered as `message` on the Component), with a toggle `Button` next to the scenario rows.
 
-The V4 column's `Custom parser (Layer A)` button is disabled with a tooltip pointing at a one-paragraph explainer elsewhere in the panel.
+A single client-side validation panel under the V2 panel hosts the constrained `Input` (Integer 1–99). One panel suffices because `sap.ui5.handleValidation: true` is component-scoped.
+
+The V4 panel's `Custom parser (Layer A)` and `Dispatcher → DialogManager` buttons are disabled stubs with tooltip explainers; neither scenario applies in V4.
 
 ### `MessagingOData.controller.ts`
 
 Structure:
 
-- `onInit` constructs two V2 `ODataModel` instances (default-dispatch + custom-dispatch) and one V4 `ODataModel`, sets them on the view under names `v2`, `v2dispatch`, and `v4`.
-- Three `attachToModel` invocations: default V2, default V4, dispatcher V2. Each options object is a named `const` at module top so the config reads independently of the call site.
-- Press handlers named `onV2HappyRead`, `onV2NotFound`, `onV2Batch`, `onV2LayerC`, `onV2CustomParser`, `onV2Dispatcher`, `onV2ClientValidation`, and V4 counterparts.
-- A private `_installCustomParser(v2Model)` method that attaches a thin `ODataMessageParser` subclass, intercepts the `x-demo-messages` header, and pushes a `Message` into the model's message scope.
+- `onInit` reads `v2` and `v4` from the Component (manifest-declared) and constructs one extra controller-instantiated V2 model `v2Dispatch` for the dispatcher demo. The shared `v2`/`v4` `attachToModel` subscriptions are owned by `Component.init`; the controller only adds the `v2Dispatch` subscription with its `dispatcher` option.
+- Press handlers named `onV2HappyRead`, `onV2NotFound`, `onV2BatchErrors`, `onV2LayerC`, `onV2CustomParser`, `onV2Dispatcher`, and V4 counterparts.
+- A `DemoMessageParser` subclass installed on the shared `v2` model via `setMessageParser` after `attachToModel`. The subclass forwards to the parent `parse(oResponse, oRequest, mGetEntities, mChangeEntities, bMessageScopeSupported)` and additionally lifts entries from the `x-demo-messages` response header into `Messaging.addMessages(...)` so they flow through the standard `messageChange` listener.
+- `_dispatchToDialog(messages)` accumulates dispatched entries into a local JSONModel and opens the `DispatchedMessagesDialog` fragment via `DialogManager.open(...)`. The open call is debounced (50ms) using `sap/base/util/restricted/_debounce` so two rapid dispatches collapse to one open.
+- Layer C handlers (`onV2LayerC` / `onV4LayerC`) push backend strings as raw `Message` instances via `Messaging.addMessages([...])` rather than misusing `MessageHandler.addMessage`'s i18n-key contract for server-supplied text.
 - `onExit` does nothing beyond the default; `MessageHandler` teardown happens in `Component.exit`.
 
 ### `ODataPromisifier.view.xml`
 
-Two-column layout, same `FlexBox` pattern. V2 column contains:
+Vertical `VBox` with two full-width `Panel`s stacked top-to-bottom: V2 (substantive) above V4 (explainer). The V2 panel contains:
 
 - Read / read-with-expand panel.
-- Mutation panel (create / update / remove) with a small `SimpleForm`.
-- Function-call panel with `LockWarehouseOrder`, `UnlockWarehouseOrder`, `ConfirmWarehouseTaskProduct` buttons.
-- A persistent result pane showing the last call's `{ operation, status, payload, elapsedMs }` from a local JSONModel.
+- Mutation panel (create / update / remove).
+- Function-call panel with `LockWarehouseOrder`, `UnlockWarehouseOrder`, `ConfirmWarehouseTaskProduct`, `ConfirmWarehouseTaskProduct (locked)` buttons.
+- A persistent result pane showing the last call's `{ operation, status, elapsedMs, payload }` from a local JSONModel. The payload renders as plain `<Text wrapping renderWhitespace>` so the JSON is readable without exposing it to `FormattedText`'s HTML pipeline.
 
-V4 column is a `FormattedText` explainer plus two `CodeBlock`-style sections (rendered via `FormattedText` to stay on-library) showing the V4 equivalents.
+The V4 panel is a `FormattedText` explainer noting that V4's native promise-returning APIs make the wrapper unnecessary.
 
 ### `ODataPromisifier.controller.ts`
 
-- `onInit` builds the V2 model and a `ODataV2ModelPromisifier` wrapping it.
-- Press handlers are `async`, use `try`/`catch`, write outcomes into the result pane model, and re-surface rejections via `MessageHandler.showError`.
-- V4 handlers exist as optional demonstrations against the V4 model but are not required for the primary demo.
+- `onInit` reads the manifest-declared `v2` model and wraps it with `ODataV2ModelPromisifier`. No service URL constants in the file.
+- Five read/mutation handlers and four `callFunction` handlers route through a single `_run(label, invoke)` helper that records `{ operation, status, elapsedMs, payload }` and surfaces rejections via `MessageHandler.showError`.
+- `_promisifier` uses TypeScript's definite-assignment (`!`) declaration since `onInit` always assigns it before any handler can run.
 
 ### `DispatchedMessagesDialog.fragment.xml`
 
-A `Dialog` opened via `DialogManager.open({ name, controller, data })`. Contents:
+Lives at `view/dialogs/DispatchedMessagesDialog.fragment.xml` (matching the Component's `fragmentBasePath: "view/dialogs"`). Opened via `DialogManager.open({ id, rootView, data, configuration: { fragmentName, controllerName, cacheMode: "destroy" } })` returning an `IDialogProvider` whose `CLOSE` event resets the controller's `_dispatchedDialogOpen` flag and clears the accumulated messages. Close button delegates to a dedicated `controller/dialogs/DispatchedMessagesDialogController.controller.ts` (extending `AbstractDialogController`) per the `DialogManager` controllerName contract.
 
-- `Title` with `{i18n>dispatchedDialogTitle}`.
-- `List` bound to `dispatched>/messages` with `StandardListItem` entries rendering `message`, `target`, and a severity icon.
-- A single `Close` button that calls `DialogManager.close`.
+Contents:
 
-The dispatcher callback in `MessagingOData.controller.ts` pushes messages into a local JSONModel; when the dialog is already open, the list updates live; when closed, the next dispatched batch reopens it.
+- `Title` from `i18n>messagingOData.dispatchedDialogTitle`.
+- `List` bound to `dispatched>/messages` with `StandardListItem` entries rendering `message`, `code`, and a severity-mapped `infoState`.
+- A single `Close` button that calls the dialog controller's `onClose`.
+
+The dispatcher callback in `MessagingOData.controller.ts` pushes messages into the controller-owned JSONModel; when the dialog is already open, the list updates live; when closed, the next dispatched batch reopens it.
 
 ## Build, lint, and test integration
 
