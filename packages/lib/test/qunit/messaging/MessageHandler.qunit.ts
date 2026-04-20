@@ -1698,3 +1698,64 @@ QUnit.test(
 		handler.destroy();
 	},
 );
+
+// ============================================================
+// Module: MessageHandler - confirm
+// ============================================================
+QUnit.module("MessageHandler - confirm");
+
+QUnit.test(
+	"async confirm onClose rejection is routed through Log.error",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const logErrorStub = this.stub(Log, "error");
+		// Capture the onClose passed to MessageBox.show so we can drive
+		// it directly without mounting the dialog.
+		let capturedOnClose: ((selectedAction: string) => void) | undefined;
+		(
+			this.stub(MessageBox, "show") as unknown as {
+				callsFake: (
+					fn: (
+						_msg: unknown,
+						opts: { actions: string[]; onClose: (sel: string) => void } | undefined,
+					) => void,
+				) => void;
+			}
+		).callsFake((_msg, opts) => {
+			capturedOnClose = opts?.onClose;
+		});
+
+		const handler = new MessageHandler(
+			makeComponent({ "msg.q": "Proceed?", "btn.ok": "OK", "btn.cancel": "Cancel" }),
+		);
+
+		handler.confirm({
+			messageKey: "msg.q",
+			actions: ["btn.ok", "btn.cancel"],
+			onClose: () => Promise.reject(new Error("confirm boom")),
+		});
+
+		await handler.whenReady();
+		assert.ok(capturedOnClose, "MessageBox.show was called with an onClose");
+		capturedOnClose!("OK");
+
+		await Promise.resolve();
+		await Promise.resolve();
+
+		const rejectionCall = logErrorStub
+			.getCalls()
+			.find((c) => c.args[0] === "Confirm onClose callback rejected");
+		assert.ok(rejectionCall, "Rejected confirm onClose Promise logged via Log.error");
+		assert.strictEqual(
+			rejectionCall?.args[2],
+			"ui5.misc.util.messaging.MessageHandler",
+			"Log scoped to MessageHandler component",
+		);
+		assert.ok(
+			typeof rejectionCall?.args[1] === "string" &&
+				rejectionCall.args[1].includes("confirm boom"),
+			"Original error message surfaced in the log details",
+		);
+
+		handler.destroy();
+	},
+);

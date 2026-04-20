@@ -516,7 +516,16 @@ export default class MessageHandler extends BaseObject {
 				emphasizedAction,
 				onClose: (selectedAction: string) => {
 					const index = resolvedActions.indexOf(selectedAction);
-					options.onClose(index);
+					const result = options.onClose(index);
+					if (result instanceof Promise) {
+						result.catch((error: unknown) => {
+							Log.error(
+								"Confirm onClose callback rejected",
+								error instanceof Error ? error.message : String(error),
+								LOG_COMPONENT,
+							);
+						});
+					}
 				},
 			});
 		});
