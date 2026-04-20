@@ -71,19 +71,21 @@ function makeComponent(bundle?: Record<string, string>): Component {
 }
 
 // ============================================================
-// Module: MessageHandler - module loading
+// Module: MessageHandler - exported runtime enums
 // ============================================================
-QUnit.module("MessageHandler - module loading");
+// Catches silent regressions if the runtime-enum objects ever get
+// refactored to type-only exports; erased types would leave Types.X
+// as `undefined` at runtime.
+QUnit.module("MessageHandler - exported runtime enums");
 
-QUnit.test("MessageHandler module is loadable", (assert: Assert) => {
-	assert.ok(MessageHandler, "MessageHandler class is defined");
-});
-
-QUnit.test("types module is loadable", (assert: Assert) => {
-	assert.ok(Types.ErrorCategory, "ErrorCategory enum is defined");
-	assert.ok(Types.MessageDisplayMode, "MessageDisplayMode enum is defined");
-	assert.ok(Types.MessageType, "MessageType re-export is available");
-});
+QUnit.test(
+	"ErrorCategory, MessageDisplayMode, and MessageType are runtime values",
+	(assert: Assert) => {
+		assert.ok(Types.ErrorCategory, "ErrorCategory enum is defined");
+		assert.ok(Types.MessageDisplayMode, "MessageDisplayMode enum is defined");
+		assert.ok(Types.MessageType, "MessageType re-export is available");
+	},
+);
 
 // ============================================================
 // Module: MessageHandler - parseI18nBinding
@@ -124,44 +126,22 @@ function categorize(status: number | undefined) {
 	return result;
 }
 
-QUnit.test("status 0 maps to NETWORK", (assert: Assert) => {
-	assert.strictEqual(categorize(0), Types.ErrorCategory.NETWORK);
-});
-
-QUnit.test("undefined status maps to NETWORK", (assert: Assert) => {
-	assert.strictEqual(categorize(undefined), Types.ErrorCategory.NETWORK);
-});
-
-QUnit.test("status 401 maps to AUTHENTICATION", (assert: Assert) => {
-	assert.strictEqual(categorize(401), Types.ErrorCategory.AUTHENTICATION);
-});
-
-QUnit.test("status 403 maps to AUTHORIZATION", (assert: Assert) => {
-	assert.strictEqual(categorize(403), Types.ErrorCategory.AUTHORIZATION);
-});
-
-QUnit.test("status 404 maps to NOT_FOUND", (assert: Assert) => {
-	assert.strictEqual(categorize(404), Types.ErrorCategory.NOT_FOUND);
-});
-
-QUnit.test("status 422 maps to VALIDATION", (assert: Assert) => {
-	assert.strictEqual(categorize(422), Types.ErrorCategory.VALIDATION);
-});
-
-QUnit.test("status 400 maps to BUSINESS_LOGIC", (assert: Assert) => {
-	assert.strictEqual(categorize(400), Types.ErrorCategory.BUSINESS_LOGIC);
-});
-
-QUnit.test("status 409 maps to BUSINESS_LOGIC", (assert: Assert) => {
-	assert.strictEqual(categorize(409), Types.ErrorCategory.BUSINESS_LOGIC);
-});
-
-QUnit.test("status 500 maps to TECHNICAL", (assert: Assert) => {
-	assert.strictEqual(categorize(500), Types.ErrorCategory.TECHNICAL);
-});
-
-QUnit.test("status 503 maps to TECHNICAL", (assert: Assert) => {
-	assert.strictEqual(categorize(503), Types.ErrorCategory.TECHNICAL);
+QUnit.test("maps HTTP status codes to ErrorCategory buckets", (assert: Assert) => {
+	const cases: [number | undefined, string, string][] = [
+		[0, Types.ErrorCategory.NETWORK, "status 0 → NETWORK"],
+		[undefined, Types.ErrorCategory.NETWORK, "undefined status → NETWORK"],
+		[401, Types.ErrorCategory.AUTHENTICATION, "401 → AUTHENTICATION"],
+		[403, Types.ErrorCategory.AUTHORIZATION, "403 → AUTHORIZATION"],
+		[404, Types.ErrorCategory.NOT_FOUND, "404 → NOT_FOUND"],
+		[422, Types.ErrorCategory.VALIDATION, "422 → VALIDATION"],
+		[400, Types.ErrorCategory.BUSINESS_LOGIC, "400 → BUSINESS_LOGIC"],
+		[409, Types.ErrorCategory.BUSINESS_LOGIC, "409 → BUSINESS_LOGIC"],
+		[500, Types.ErrorCategory.TECHNICAL, "500 → TECHNICAL"],
+		[503, Types.ErrorCategory.TECHNICAL, "503 → TECHNICAL"],
+	];
+	for (const [status, expected, msg] of cases) {
+		assert.strictEqual(categorize(status), expected, msg);
+	}
 });
 
 QUnit.test("statusCode property is also checked", (assert: Assert) => {
@@ -654,6 +634,62 @@ QUnit.test(
 			"Resolved Text",
 			"Text resolved against the loaded bundle, not the raw key",
 		);
+		handler.destroy();
+	},
+);
+
+// ============================================================
+// Module: MessageHandler - deferred task error handling
+// ============================================================
+// Regression coverage: a throw inside a task deferred by
+// _whenBundleReady used to become an unhandled promise rejection. The
+// .catch() on the chain now routes it through Log.error.
+QUnit.module("MessageHandler - deferred task error handling");
+
+QUnit.test(
+	"deferred task throw is logged, not propagated as unhandledrejection",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const logErrorStub = this.stub(Log, "error");
+		// Make MessageToast.show throw to force the deferred task to
+		// reject. With the .catch() the rejection flows into Log.error
+		// instead of escaping the promise chain.
+		this.stub(MessageToast, "show").throws(new Error("toast boom"));
+
+		const bundle: MockResourceBundle = { getText: (k: string) => k };
+		const { promise: bundleLoaded, resolve: deliverBundle } =
+			Promise.withResolvers<MockResourceBundle>();
+		const mockComponent = asComponent({
+			getModel: (name: string) =>
+				name === "i18n" ? { getResourceBundle: () => bundleLoaded } : undefined,
+		});
+		const handler = new MessageHandler(mockComponent);
+
+		handler.show({
+			type: MessageType.Information,
+			messageKey: "msg.any",
+			displayMode: Types.MessageDisplayMode.TOAST,
+		});
+
+		deliverBundle(bundle);
+		await handler.whenReady();
+		await Promise.resolve();
+		await Promise.resolve();
+
+		const deferredErrorCall = logErrorStub
+			.getCalls()
+			.find((c) => c.args[0] === "Deferred message task failed");
+		assert.ok(deferredErrorCall, "deferred task throw routed through Log.error");
+		assert.strictEqual(
+			deferredErrorCall?.args[2],
+			"ui5.misc.util.messaging.MessageHandler",
+			"log scoped to MessageHandler component",
+		);
+		assert.ok(
+			typeof deferredErrorCall?.args[1] === "string" &&
+				deferredErrorCall.args[1].includes("toast boom"),
+			"original error message surfaced in the log details",
+		);
+
 		handler.destroy();
 	},
 );

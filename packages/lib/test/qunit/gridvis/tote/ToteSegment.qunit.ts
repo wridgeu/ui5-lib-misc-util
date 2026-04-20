@@ -7,10 +7,6 @@ function createSegment(settings?: $ToteSegmentSettings) {
 
 QUnit.module("ToteSegment");
 
-QUnit.test("module loads", (assert: Assert) => {
-	assert.ok(ToteSegment, "Module loaded");
-});
-
 QUnit.test("default property values", (assert: Assert) => {
 	const seg = new ToteSegment();
 	assert.strictEqual(seg.getKey(), "");

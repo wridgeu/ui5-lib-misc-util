@@ -29,10 +29,6 @@ function createItem(settings?: MockTablarItemSettings) {
 // ============================================================
 QUnit.module("TablarItem");
 
-QUnit.test("should be loadable", (assert: Assert) => {
-	assert.ok(TablarItem, "Module loaded");
-});
-
 QUnit.test("default property values", (assert: Assert) => {
 	const item = new TablarItem();
 	assert.strictEqual(item.getColumn(), 1, "Default column");

@@ -94,9 +94,8 @@ const BasicTablarRenderer = {
 		}
 
 		// Render each item as a grid cell
-		const focusedIdx = (
-			control as unknown as { _getFocusedItemIndex(): number }
-		)._getFocusedItemIndex();
+		const { _getFocusedItemIndex } = control._getRendererApi();
+		const focusedIdx = _getFocusedItemIndex();
 		items.forEach((item, idx) => {
 			rm.openStart("div", item);
 			rm.attr("data-basictablar-key", item.getKey());

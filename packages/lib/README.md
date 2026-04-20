@@ -398,7 +398,12 @@ const orderResult = await this.getOwnerComponent()
 
 ### focus
 
-Focus management for timing gaps where UI5's built-in `FocusHandler` cannot yet target the control. Typical scenarios: async fragment loading (the focus target does not exist at the time `focus()` is called), view navigation with cached views (the previously-focused control is no longer in the DOM), and dialog content that is rendered after the dialog attaches to its parent. The helper queues focus until the end of the current tick (or for a configurable delay), and the last call in a tick wins.
+Focus management for timing gaps where UI5's built-in `FocusHandler` cannot yet target the control. Typical scenarios: async fragment loading (the focus target does not exist at the time `focus()` is called), view navigation with cached views (the previously-focused control is no longer in the DOM), and dialog content that is rendered after the dialog attaches to its parent. The helper queues focus until the end of the current tick; the last call in a tick wins.
+
+Two complementary deferral mechanisms cover the realistic failure modes:
+
+- **Render deferral (automatic).** When the resolved target is not yet focusable (`Element.isFocusable()` returns false: DOM not rendered, covered by a blocking layer, zero-sized), focus is deferred to the target's next `onAfterRendering` via a one-shot delegate. Mirrors the upstream `sap/ui/core/FocusHandler` patching pattern.
+- **Explicit delay (opt-in, `{ delay: ms }`).** Shifts the flush itself by N milliseconds. Required for scenarios where the DOM is ready but the _environment_ is not: iOS / Android virtual keyboard sliding in, barcode scanner or USB HID keyboard initialising, CSS transitions on an opening dialog or panel, initial-page-load layout that has not settled. These happen _after_ `onAfterRendering` fires, so render deferral alone cannot cover them; real-world Fiori apps reach for an explicit `setTimeout` here. See for example Holger Schäfer's UI5Con 2025 talk "UI5 & Fiori Enhancement" ([timestamped segment](https://youtu.be/0D0_M4RDiZY?t=11373)) where exactly this pattern is used for a scan input on a Fiori initial-page floorplan. The two mechanisms stack: the delay elapses first, and if the element is still not focusable the render delegate takes over.
 
 ```typescript
 import FocusHandler from "ui5/misc/util/focus/FocusHandler";
@@ -416,6 +421,13 @@ export default class Main extends Controller {
 		this.focusHandler.set("searchField");
 	}
 
+	public onScanPageEntered(): void {
+		// Kiosk scan input: wait for the barcode scanner HID to warm up and
+		// for any CSS entrance transition to settle before focusing.
+		// Without the delay the first scanned character is dropped.
+		this.focusHandler.set("scanInput", { delay: 300 });
+	}
+
 	public onDialogOpened(): void {
 		// Immediate focus, bypasses queue
 		this.focusHandler.force("nameInput");
@@ -427,7 +439,7 @@ export default class Main extends Controller {
 }
 ```
 
-UI5 already saves/restores focus across re-renders via its internal `FocusHandler`. This utility addresses timing gaps where the target control's DOM is not yet ready (the same `setTimeout(fn, 0)` pattern UI5's own `Dialog` uses internally for `applyInitialFocus`).
+UI5 already saves/restores focus across re-renders via its internal `FocusHandler`. This utility addresses timing gaps UI5's own handler does not: `setTimeout(fn, 0)` for the last-call-wins window, an explicit `{ delay: ms }` escape hatch for environment/timing scenarios outside the framework's control, and an `onAfterRendering` delegate for any target still not focusable when the tick (or explicit delay) ends. Focus is applied via `element.applyFocusInfo({ selectionStart: 0, selectionEnd })` so `sap.m.InputBase` descendants (Input, TextArea, MaskInput) get select-all-on-focus through the public API; non-input controls' base implementation just calls `focus()`.
 
 ### gridvis/dynamicgrid
 
@@ -674,13 +686,13 @@ Grid configuration must be stable during an active drag. Changing `columns`, `ro
 | `dragStart` | yes        | A drag begins: mouse drag-start, or keyboard pickup via Space.                                              |
 | `dragEnd`   | no         | A drag ends, whether completed in a drop or cancelled (Esc, drop denied by `dropRequested.preventDefault`). |
 
-`dragStart` payload: `item`, `sourceColumn`, `sourceRow`, `browserEvent` (undefined for keyboard pickup). Calling `preventDefault()` blocks the drag from starting at all. Useful for per-item or per-condition gating where letting the user begin a drag and then rejecting at drop time would feel late.
+`dragStart` payload: `draggedItem`, `sourceColumn`, `sourceRow`, `browserEvent` (undefined for keyboard pickup). Calling `preventDefault()` blocks the drag from starting at all. Useful for per-item or per-condition gating where letting the user begin a drag and then rejecting at drop time would feel late.
 
-`dragEnd` payload: `item`, `browserEvent` (undefined for keyboard cancel/drop). Symmetric counterpart to `dragStart`. Useful for cleaning up visual state (highlights, dimmed zones) the consumer set up on `dragStart`.
+`dragEnd` payload: `draggedItem`, `browserEvent` (undefined for keyboard cancel/drop). Symmetric counterpart to `dragStart`. Useful for cleaning up visual state (highlights, dimmed zones) the consumer set up on `dragStart`.
 
 ```ts
 onDragStart(event: Tablar$DragStartEvent): void {
-    const item = event.getParameter("item");
+    const item = event.getParameter("draggedItem");
     if (this.isLocked(item)) {
         event.preventDefault(); // never enters drag mode
     } else {

@@ -18,7 +18,7 @@ export default class Focus extends BaseController {
 
 		const model = new JSONModel({
 			targetInput: "input1",
-			addDelay: false,
+			delayMs: 0,
 			currentlyFocused: "(none)",
 			eventLog: "",
 		});
@@ -53,9 +53,15 @@ export default class Focus extends BaseController {
 	public onSetFocus(): void {
 		const model = this.getView()!.getModel("playground") as JSONModel;
 		const target = model.getProperty("/targetInput") as string;
-		const addDelay = model.getProperty("/addDelay") as boolean;
-		this.focusHandler.set(target, addDelay);
-		this.logEvent(`Set focus (queued) to ${target}${addDelay ? " with delay" : ""}`);
+		const delayMs = Number(model.getProperty("/delayMs") ?? 0);
+		// `set(target, { delay: 0 })` is equivalent to `set(target)`: both
+		// schedule `setTimeout(fn, 0)` → flush at end of the current tick.
+		// The `delay` option only selects the duration; there is no
+		// inactive/disabled state.
+		this.focusHandler.set(target, { delay: delayMs });
+		this.logEvent(
+			`Set focus (queued) to ${target}${delayMs > 0 ? ` with ${delayMs} ms delay` : ""}`,
+		);
 	}
 
 	public onForceToTarget(): void {
@@ -66,22 +72,19 @@ export default class Focus extends BaseController {
 	}
 
 	public onQueueFocus(): void {
-		const model = this.getView()!.getModel("playground") as JSONModel;
-		const addDelay = model.getProperty("/addDelay") as boolean;
-		this.focusHandler.set("input1", addDelay);
-		this.focusHandler.set("input3", addDelay);
-		const suffix = addDelay
-			? " with delay (final focus after ~1 s)"
-			: " (instant; input1 hidden by same-frame collapse)";
-		MessageToast.show(`Queued focus to Input 1, then Input 3${suffix}`);
-		this.logEvent(`Queue focus: input1, then input3 (last wins)${suffix}`);
+		this.focusHandler.set("input1");
+		this.focusHandler.set("input3");
+		MessageToast.show("Queued focus to Input 1, then Input 3 (last call wins)");
+		this.logEvent("Queue focus: input1, then input3 (last wins)");
 	}
 
 	public onForceFocus(): void {
-		this.focusHandler.set("input1", true);
+		this.focusHandler.set("input1", { delay: 1000 });
 		this.focusHandler.force("input2");
-		MessageToast.show("Queued delayed focus to Input 1, then forced Input 2 (force wins)");
-		this.logEvent("set(input1, delay=1s) then force(input2) - force preempts pending timer");
+		MessageToast.show("Queued 1 s delayed focus to Input 1, then forced Input 2 (force wins)");
+		this.logEvent(
+			"set(input1, { delay: 1000 }) then force(input2) - force preempts pending timer",
+		);
 	}
 
 	public onQueueFocusInfoPress(): void {

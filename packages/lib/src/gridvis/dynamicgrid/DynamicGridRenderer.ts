@@ -1,4 +1,6 @@
+import Lib from "sap/ui/core/Lib";
 import type RenderManager from "sap/ui/core/RenderManager";
+import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 
 import type DynamicGrid from "./DynamicGrid";
 import type DynamicGridItem from "./DynamicGridItem";
@@ -89,9 +91,11 @@ const DynamicGridRenderer = {
 		rm.attr("aria-rowindex", String(gridY));
 		rm.attr("data-grid-placeholder-key", `${gridX}-${gridY}`);
 		rm.attr("tabindex", "-1");
-		// aria-label: library i18n TBD; wire up later if/when MessageHandler-style
-		// i18n gets added for this control. For now keep English fallback.
-		rm.attr("aria-label", `Empty position, column ${gridX}, row ${gridY}`);
+		const bundle = Lib.getResourceBundleFor("ui5.misc.util") as ResourceBundle;
+		rm.attr(
+			"aria-label",
+			bundle.getText("DYNAMICGRID_A11Y_EMPTY_POSITION", [String(gridX), String(gridY)]),
+		);
 		rm.style("position", "absolute");
 		// Apply gap as a pixel inset on each side so adjacent cells don't
 		// visually butt up against each other. Matches the prototype's

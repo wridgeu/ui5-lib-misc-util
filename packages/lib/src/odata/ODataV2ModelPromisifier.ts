@@ -123,6 +123,9 @@ class ODataV2ModelPromisifier extends BaseObject {
 	/**
 	 * Reads data from the OData service.
 	 *
+	 * @template T - The expected response body shape. Always supply this;
+	 *   omitting the type argument yields `Promise<unknown>`, which forces a
+	 *   cast at the call site.
 	 * @param path - The OData entity set path (e.g. "/Products")
 	 * @param parameters - Optional URL parameters, filters, and sorters
 	 * @returns A promise resolving with the response data
@@ -147,13 +150,16 @@ class ODataV2ModelPromisifier extends BaseObject {
 	/**
 	 * Creates a new entity in the OData service.
 	 *
+	 * @template T - The expected response body shape. Always supply this;
+	 *   omitting the type argument yields `Promise<unknown>`, which forces a
+	 *   cast at the call site.
 	 * @param path - The OData entity set path (e.g. "/Products")
 	 * @param data - The entity data to create
 	 * @param parameters - Optional URL parameters and group ID
 	 * @returns A promise resolving with the created entity
 	 *
 	 * @example
-	 * const created = await promisifier.create("/Products", {
+	 * const created = await promisifier.create<Product>("/Products", {
 	 *   Name: "Widget",
 	 *   Price: 9.99,
 	 * });
@@ -176,13 +182,16 @@ class ODataV2ModelPromisifier extends BaseObject {
 	/**
 	 * Updates an existing entity in the OData service.
 	 *
+	 * @template T - The expected response body shape. Always supply this;
+	 *   omitting the type argument yields `Promise<unknown>`, which forces a
+	 *   cast at the call site.
 	 * @param path - The entity path (e.g. "/Products('123')")
 	 * @param data - The fields to update
 	 * @param parameters - Optional URL parameters and group ID
 	 * @returns A promise resolving with the updated entity
 	 *
 	 * @example
-	 * await promisifier.update("/Products('123')", { Price: 12.99 });
+	 * await promisifier.update<Product>("/Products('123')", { Price: 12.99 });
 	 */
 	public update<T = unknown>(
 		path: string,
@@ -224,6 +233,9 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * Calls an OData function import. When using the out-of-order batching group,
 	 * automatically submits the deferred group so the call executes immediately.
 	 *
+	 * @template T - The expected response body shape. Always supply this;
+	 *   omitting the type argument yields `Promise<unknown>`, which forces a
+	 *   cast at the call site.
 	 * @param functionName - The function import name (e.g. "/GetPrice")
 	 * @param parameters - Optional HTTP method, URL parameters, and group ID
 	 * @returns A promise resolving with the function import result

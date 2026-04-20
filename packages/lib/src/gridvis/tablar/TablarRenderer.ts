@@ -108,7 +108,8 @@ const TablarRenderer = {
 		// Render each item as a grid cell. Uses an index-based loop so the
 		// roving-tabindex check is O(1) per item rather than `items.indexOf`
 		// making the loop O(n²) overall.
-		const focusedItemIndex = control.getFocusedItemIndex();
+		const { _getFocusedItemIndex } = control._getRendererApi();
+		const focusedItemIndex = _getFocusedItemIndex();
 		for (let itemIndex = 0; itemIndex < items.length; itemIndex++) {
 			const item = items[itemIndex];
 			const spans = item.getEffectiveSpans();

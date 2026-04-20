@@ -66,10 +66,6 @@ const makeMockModel = (overrides: Partial<MockODataModel> = {}): ODataModel => {
 // ============================================================
 QUnit.module("ODataV2ModelPromisifier");
 
-QUnit.test("should be loadable", (assert: Assert) => {
-	assert.ok(ODataV2ModelPromisifier, "Module is loaded");
-});
-
 QUnit.test("GROUP_ID constant is defined", (assert: Assert) => {
 	assert.strictEqual(
 		ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,

@@ -163,10 +163,6 @@ const createMockController = (): MockController => ({
 // ============================================================
 QUnit.module("DialogProvider");
 
-QUnit.test("should be loadable", (assert: Assert) => {
-	assert.ok(DialogProvider, "Module is loaded");
-});
-
 QUnit.test("on() defers handlers when dialog not yet opened", (assert: Assert) => {
 	const provider = new DialogProvider(asComponent(), {
 		id: "test",
@@ -506,7 +502,7 @@ QUnit.module("DialogProvider - open() in reuse mode with existing dialog");
 QUnit.test(
 	"second open() reuses cached dialog and calls onData with latest data",
 	async function (this: sinon.SinonSandbox, assert: Assert) {
-		const dialog = createMockDialog();
+		const dialog = createEventBusDialog();
 		const controller = createMockController();
 		const fragmentLoad = this.stub(Fragment, "load").resolves(dialog as unknown as Dialog);
 		this.stub(Controller, "create").resolves(controller as unknown as AbstractDialogController);
@@ -533,8 +529,12 @@ QUnit.test(
 		controller.onData.resetHistory();
 		fragmentLoad.resetHistory();
 
-		// Simulate the dialog being closed so isOpened is false before reopening.
-		internals(provider)._isOpened = false;
+		// Simulate a real close via the event bus: this invokes the
+		// afterClose listener that DialogProvider attached during the
+		// first open(), which calls the real `_onClose` and naturally
+		// resets the internal open state. Avoids coupling the test to
+		// any specific internal flag name.
+		dialog.dispatch("afterClose");
 
 		await provider.open();
 
@@ -1216,9 +1216,10 @@ QUnit.test(
 		);
 
 		// Close the dialog WITHOUT firing SAVE. In reuse mode the dialog
-		// survives, so before the fix the stale handler would too.
+		// survives, so before the fix the stale handler would too. The
+		// afterClose dispatch runs DialogProvider's real `_onClose`
+		// listener, which resets the internal open state naturally.
 		dialog.dispatch("afterClose");
-		internals(provider)._isOpened = false;
 
 		assert.strictEqual(
 			dialog.handlerCount("SAVE"),
@@ -1292,8 +1293,8 @@ QUnit.test(
 
 		await provider.open();
 		dialog.dispatch("UPDATE");
+		// Real close path via the event bus resets internal open state.
 		dialog.dispatch("afterClose");
-		internals(provider)._isOpened = false;
 
 		await provider.open();
 		dialog.dispatch("UPDATE");

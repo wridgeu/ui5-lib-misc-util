@@ -56,50 +56,41 @@ const makeMockRootView = (): View =>
 // ============================================================
 QUnit.module("DialogManager");
 
-QUnit.test("should be loadable", (assert: Assert) => {
-	assert.ok(DialogManager, "Module is loaded");
-});
+QUnit.test(
+	"resolves module IDs from component namespace for both fragment and controller base paths",
+	(assert: Assert) => {
+		// Fragment and controller paths both flow through the same
+		// _resolveModuleId logic: `<appId>.<basePath>.<name>` with slashes
+		// converted to dots. Covering both in one parameterised test locks
+		// in the shared contract without duplicating boilerplate.
+		const mockComponent = asComponent({
+			getManifestEntry: (path?: string) => {
+				if (path === "/sap.app/id") return "com.example.myapp";
+				return undefined;
+			},
+		});
+		const manager = new DialogManager(mockComponent);
 
-QUnit.test("resolves fragment module ID from component namespace", (assert: Assert) => {
-	const mockComponent = asComponent({
-		getManifestEntry: (path?: string) => {
-			if (path === "/sap.app/id") return "com.example.myapp";
-			return undefined;
-		},
-	});
+		const cases: [string, string, string][] = [
+			["CreateItem", "view/dialogs", "com.example.myapp.view.dialogs.CreateItem"],
+			[
+				"CreateItemController",
+				"controller/dialogs",
+				"com.example.myapp.controller.dialogs.CreateItemController",
+			],
+		];
 
-	const manager = new DialogManager(mockComponent);
-	const resolved = internals(manager)._resolveModuleId("CreateItem", "view/dialogs");
-	assert.strictEqual(
-		resolved,
-		"com.example.myapp.view.dialogs.CreateItem",
-		"Fragment module ID resolved correctly",
-	);
+		for (const [name, basePath, expected] of cases) {
+			assert.strictEqual(
+				internals(manager)._resolveModuleId(name, basePath),
+				expected,
+				`resolves "${name}" under "${basePath}"`,
+			);
+		}
 
-	manager.destroy();
-});
-
-QUnit.test("resolves controller module ID from component namespace", (assert: Assert) => {
-	const mockComponent = asComponent({
-		getManifestEntry: (path?: string) => {
-			if (path === "/sap.app/id") return "com.example.myapp";
-			return undefined;
-		},
-	});
-
-	const manager = new DialogManager(mockComponent);
-	const resolved = internals(manager)._resolveModuleId(
-		"CreateItemController",
-		"controller/dialogs",
-	);
-	assert.strictEqual(
-		resolved,
-		"com.example.myapp.controller.dialogs.CreateItemController",
-		"Controller module ID resolved correctly",
-	);
-
-	manager.destroy();
-});
+		manager.destroy();
+	},
+);
 
 QUnit.test("uses custom base paths when provided", (assert: Assert) => {
 	const mockComponent = asComponent({
@@ -122,9 +113,16 @@ QUnit.test("destroy completes without error", (assert: Assert) => {
 		getManifestEntry: () => "com.example.myapp",
 	});
 
+	// `assert.expect(0)` + try/catch rather than `assert.ok(true)` so a
+	// silent throw inside destroy() fails the test instead of passing
+	// trivially.
+	assert.expect(0);
 	const manager = new DialogManager(mockComponent);
-	manager.destroy();
-	assert.ok(true, "Destroy completes");
+	try {
+		manager.destroy();
+	} catch (error) {
+		assert.ok(false, `destroy() threw: ${String(error)}`);
+	}
 });
 
 // ============================================================
@@ -379,9 +377,23 @@ QUnit.test("reuse-mode provider is NOT removed from the map on CLOSE", (assert: 
 // ============================================================
 // Module: DialogManager - destroy() disposes all providers
 // ============================================================
+let disposeAllManager: InstanceType<typeof DialogManager> | undefined;
+
 QUnit.module("DialogManager - destroy() disposes all providers", {
 	beforeEach: function (this: sinon.SinonSandbox) {
 		this.stub(DialogProvider.prototype, "open").resolves();
+	},
+	afterEach: () => {
+		// Safety net in case a failing assertion prevents the test from
+		// reaching its own destroy() call. destroy() is idempotent.
+		if (disposeAllManager) {
+			try {
+				disposeAllManager.destroy();
+			} catch {
+				/* already disposed */
+			}
+			disposeAllManager = undefined;
+		}
 	},
 });
 
@@ -389,7 +401,8 @@ QUnit.test(
 	"all opened providers are destroyed and the map is cleared",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const destroySpy = this.spy(DialogProvider.prototype, "destroy");
-		const manager = new DialogManager(makeMockComponent());
+		disposeAllManager = new DialogManager(makeMockComponent());
+		const manager = disposeAllManager;
 		const rootView = makeMockRootView();
 
 		const providerA = manager.open({
@@ -678,7 +691,17 @@ QUnit.test(
 			"Three dialogs tracked before destroy",
 		);
 
-		closeLatestManager.destroy();
+		// Wrap in try/catch so a silent throw is surfaced; `_openOrder`
+		// length afterwards is the main observable invariant, but the
+		// "did destroy throw" bit is equally important.
+		let destroyThrew = false;
+		try {
+			closeLatestManager.destroy();
+		} catch (error) {
+			destroyThrew = true;
+			assert.ok(false, `destroy() with pending open dialogs threw: ${String(error)}`);
+		}
+		assert.notOk(destroyThrew, "destroy() with pending open dialogs completed without error");
 
 		assert.strictEqual(
 			internals(closeLatestManager)._openOrder.length,
@@ -688,6 +711,5 @@ QUnit.test(
 
 		// Reassign so afterEach destroy() is a no-op on the already-disposed manager.
 		closeLatestManager = new DialogManager(makeMockComponent());
-		assert.ok(true, "destroy() with pending open dialogs completes without error");
 	},
 );

@@ -15,10 +15,6 @@ function createTote(settings?: $ToteSettings): Tote {
 
 QUnit.module("Tote");
 
-QUnit.test("module loads", (assert: Assert) => {
-	assert.ok(Tote);
-});
-
 QUnit.test("default property values", (assert: Assert) => {
 	const t = new Tote();
 	assert.strictEqual(t.getHuident(), "");
