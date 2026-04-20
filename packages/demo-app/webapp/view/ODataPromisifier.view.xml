@@ -2,7 +2,34 @@
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m">
 	<Page title="{i18n>odataPromisifier.pageTitle}" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
-			<MessageStrip text="Placeholder. Scenarios land in later tasks." class="sapUiSmallMargin"/>
+			<FlexBox wrap="Wrap" class="sapUiSmallMargin">
+				<Panel headerText="{i18n>odataPromisifier.v2Header}" width="48%" class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMargin">
+						<HBox>
+							<Button text="{i18n>odataPromisifier.read}" press=".onV2Read" type="Emphasized" class="sapUiSmallMarginEnd" />
+							<Button text="{i18n>odataPromisifier.readExpand}" press=".onV2ReadExpand" />
+						</HBox>
+						<HBox class="sapUiSmallMarginTop">
+							<Button text="{i18n>odataPromisifier.create}" press=".onV2Create" class="sapUiSmallMarginEnd" />
+							<Button text="{i18n>odataPromisifier.update}" press=".onV2Update" class="sapUiSmallMarginEnd" />
+							<Button text="{i18n>odataPromisifier.remove}" press=".onV2Remove" type="Reject" />
+						</HBox>
+						<Panel headerText="{i18n>odataPromisifier.lastCall}" class="sapUiSmallMarginTop">
+							<VBox class="sapUiSmallMargin">
+								<Text text="{result>/operation}" />
+								<Text text="{result>/status}" />
+								<Text text="{result>/elapsedMs} {i18n>odataPromisifier.elapsedMs}" />
+								<FormattedText htmlText="{= '&lt;pre&gt;' + ${result>/payload} + '&lt;/pre&gt;'}" />
+							</VBox>
+						</Panel>
+					</VBox>
+				</Panel>
+				<Panel headerText="{i18n>odataPromisifier.v4Header}" width="48%" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMargin">
+						<FormattedText htmlText="{i18n>odataPromisifier.v4Explainer}" />
+					</VBox>
+				</Panel>
+			</FlexBox>
 		</content>
 	</Page>
 </mvc:View>
