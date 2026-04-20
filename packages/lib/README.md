@@ -313,6 +313,145 @@ handler.confirm({
 });
 ```
 
+#### Attaching to a MessageProcessor
+
+`attachToModel(processor, options?)` subscribes to a `MessageProcessor`'s `messageChange` event and routes incoming messages through the handler's display pipeline. Every UI5 model extends `sap.ui.model.Model`, which extends `sap.ui.core.message.MessageProcessor`, and both V2 and V4 `ODataModel` write through `sap/ui/core/Messaging`, which fires `messageChange` on every affected processor. A single listener therefore works uniformly across V2 and V4.
+
+```typescript
+handler.attachToModel(this.getModel() as ODataModel, {
+	// Suppress display of specific messages without removing them
+	// from the global MessageModel (a MessagePopover still sees them).
+	filter: (msg) => msg.getCode() !== "INFORMATIONAL_TRACE",
+
+	// Reshape or drop. Returning null also removes the message
+	// from the global MessageModel.
+	transform: (msg) => (msg.getType() === "Success" ? null : msg),
+
+	// Default display mode for a single surviving message.
+	displayMode: MessageDisplayMode.BOX,
+
+	// Drop duplicates by {type, text, target}. Enabled by default.
+	dedupe: true,
+	normalizePunctuation: true, // treats "Foo" and "Foo." as equal
+});
+```
+
+Batches of 2+ surviving messages dispatch through `showMessageView`, which opens a single `sap.m.Dialog` containing an `sap.m.MessageView`. The dialog's state and title follow the hardest severity in the batch (`Error > Warning > Information > Success > None`). Consumers can also invoke it directly:
+
+```typescript
+handler.showMessageView(someMessages, {
+	titleKey: "{i18n>errors.title}",
+	groupName: "Batch",
+	onClose: (closedByUser) => {
+		if (closedByUser) refresh();
+	},
+});
+```
+
+Calling `attachToModel` twice with the same processor replaces the prior subscription (detach + re-attach with the new options). Different processors keep independent subscriptions. All subscriptions are detached in `destroy()`.
+
+#### Integration scenarios
+
+##### Scenario 1: backend messages only (V2 or V4 ODataModel)
+
+Backend-parsed messages have the `ODataModel` as their processor. Attach to the model and everything returned by the service (validation errors in the payload, `sap-message` headers, `__metadata.messages`) flows through the pipeline:
+
+```typescript
+handler.attachToModel(this.getModel() as ODataModel);
+```
+
+##### Scenario 2: client-side control validation (Input / type constraints)
+
+UI5 registers control validation failures on a separate processor: the `sap.ui.core.message.ControlMessageProcessor` singleton. When a `sap.m.Input` fails its attached `sap.ui.model.type.*` validation, UI5 emits a `Message` with that singleton as the processor, _not_ the model the input is bound to. To route client-side validation errors through the same pipeline, attach the singleton:
+
+```typescript
+import ControlMessageProcessor from "sap/ui/core/message/ControlMessageProcessor";
+
+// ControlMessageProcessor's constructor is a singleton, so `new` always
+// returns the same shared instance UI5 uses internally.
+handler.attachToModel(new ControlMessageProcessor(), {
+	displayMode: MessageDisplayMode.TOAST,
+});
+```
+
+##### Scenario 3: both at once, routed differently
+
+Backend messages and validation messages have different ergonomics (backend errors often deserve a modal; validation errors are usually inline-plus-toast). Two attachments with different options keep the flows independent:
+
+```typescript
+handler.attachToModel(odataModel, { displayMode: MessageDisplayMode.BOX });
+handler.attachToModel(new ControlMessageProcessor(), { displayMode: MessageDisplayMode.TOAST });
+```
+
+##### Scenario 4: custom dispatch (own dialog, MessagePopover, queue)
+
+Set `dispatcher` on the options to take full control of rendering. When a dispatcher is provided, the default single-message `_showMessageBox` / `MessageToast` path _and_ the batch `showMessageView` path are bypassed. The dispatcher is called with one or more messages that passed `filter` / `transform` / `dedupe`:
+
+```typescript
+handler.attachToModel(odataModel, {
+	dispatcher: (messages) => {
+		// Route through your own DialogManager-owned dialog, a bound
+		// MessagePopover, a queueing scheme, or whatever fits your app.
+		this.getOwnerComponent().getDialogManager().open("msg.batch", {
+			/* bind messages here */
+		});
+	},
+});
+```
+
+`dispatcher` pairs well with an app-wide dialog look-and-feel owned outside this library (for instance via `dialog/DialogManager`). The two modules stay decoupled: the library exposes the hook, the consumer wires it.
+
+#### Scope: what this library does, and what it doesn't
+
+| In scope                                                                                               | Out of scope (by design)                                                                     |
+| ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| Display pipeline: filter, transform, dedupe, single / batch dispatch, custom dispatcher                | Replacing UI5's validation framework or `Messaging` service                                  |
+| `MessageBox` / `MessageToast` / `MessageView` integration with i18n resolution for convenience methods | Automatic `MessagePopover` wiring (consumers bind it themselves against `getMessageModel()`) |
+| Component-scoped lifecycle and cleanup                                                                 | Fiori Elements' `SAP__Messages` side-effects annotation handling                             |
+| HTTP error categorization helper                                                                       | Draft vs. transition message semantics, 412/503 retry logic                                  |
+| Hardest-severity aggregation for batch dialogs                                                         | Automatic inline field-highlighting (UI5 does this via the binding's DataState)              |
+
+Fiori Elements apps get much of the above automatically (MessagePopover in edit mode, MessageView for unbound messages, toast for single-success transitions, side-effects-driven refresh). This library targets consumers who are _not_ building on Fiori Elements, or who need to augment its behavior: freestyle apps, custom list/detail flows, WebSocket-driven screens. Consumers who need Fiori-Elements semantics should use Fiori Elements directly; this library complements, not replaces, either UI5's `Messaging` primitive or Fiori Elements' opinionated layer on top.
+
+##### Layers A / B / C: where to customize, and how each feeds the pipeline
+
+`attachToModel` operates at **Layer B**: it filters and transforms messages that have already been parsed into `sap.ui.core.message.Message` instances and added to UI5's MessageModel. Two other layers compose with it.
+
+**Layer A — custom `ODataMessageParser`.** When the backend returns errors in a shape UI5's built-in parser does not fully understand (non-standard inner-error nesting, custom severity encoding, proprietary extensions to `__metadata.messages`), customize at the parser. For V2, subclass `sap.ui.model.odata.ODataMessageParser` and register it via `ODataModel#setMessageParser`. For V4, override `reportBoundMessages` / `reportTransitionMessages` on an `ODataModel` subclass. Layer-A customization is UI5-native; this library does not wrap it. A custom parser normalizes the raw response into `Message` instances, the default dispatch path puts them in the MessageModel, `messageChange` fires on the model, and `attachToModel`'s `filter` / `transform` / `dispatcher` then decide how to display them. Same pipeline, different source.
+
+**Layer C — runtime message synthesis.** When the transport itself hides the error from UI5 (e.g. HTTP 200 with an embedded error envelope such as `{status: "ERROR", errorMessage: "..."}`, or a non-OData response shape the parser cannot read), the synchronous parser never runs. Detect the condition in a `requestSuccess` / response handler or a thin service wrapper, then synthesize a `Message` manually and push it into `Messaging`. The critical field is `processor`: set it to the attached model so `Messaging.updateMessages` has a processor to fire `messageChange` on.
+
+```typescript
+import Message from "sap/ui/core/message/Message";
+import Messaging from "sap/ui/core/Messaging";
+import MessageType from "sap/ui/core/message/MessageType";
+
+odataModel.attachRequestSuccess((event) => {
+	const response = event.getParameter("response");
+	const envelope = response?.data;
+	if (envelope?.status === "ERROR") {
+		Messaging.addMessages(
+			new Message({
+				message: envelope.errorMessage,
+				type: MessageType.Error,
+				processor: odataModel, // matches the attached model
+			}),
+		);
+		// Next tick, messageChange fires on odataModel; attachToModel picks it up.
+	}
+});
+```
+
+**How the layers compose.**
+
+| Layer | Where it runs                            | Produces                                                | Reaches `attachToModel`?   |
+| ----- | ---------------------------------------- | ------------------------------------------------------- | -------------------------- |
+| A     | Inside `ODataMessageParser.parse()`      | `Message` with `processor = model`                      | Yes                        |
+| B     | Inside this library's `_onMessageChange` | Filtered / transformed / dispatched `Message` instances | it _is_ the subscriber     |
+| C     | App code on any response                 | `Message` with `processor = model`                      | Yes, if `processor` is set |
+
+**Call-site display stays separate from the pipeline.** `handler.show*()`, `handler.addMessage()`, and `handler.handleHttpError()` display or persist messages at the call site and do not fire `messageChange`: they create `Message` instances without a `processor`. This is deliberate. If they did trigger `attachToModel`, every `handler.showError("foo")` call would double-dispatch. Pick the entry point to match intent: call-site methods for app-controlled messages, `attachToModel` for anything that arrives through a model (Layer A or C).
+
 ### messageBoxSequencer
 
 Ensures `MessageBox` dialogs are shown one at a time in FIFO order. When a MessageBox is already open, subsequent calls are queued and shown sequentially as each is closed.

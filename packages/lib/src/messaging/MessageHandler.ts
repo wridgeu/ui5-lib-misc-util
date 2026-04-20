@@ -1,13 +1,20 @@
 import Log from "sap/base/Log";
 import ResourceBundle from "sap/base/i18n/ResourceBundle";
+import Button from "sap/m/Button";
+import Dialog from "sap/m/Dialog";
 import MessageBox from "sap/m/MessageBox";
+import MessageItem from "sap/m/MessageItem";
 import MessageToast from "sap/m/MessageToast";
+import MessageView from "sap/m/MessageView";
 import BaseObject from "sap/ui/base/Object";
 // @ts-expect-error -- sap/ui/base/BindingParser is a UI5 internal module without official type declarations in @openui5/types
 import BindingParser from "sap/ui/base/BindingParser";
 import type Component from "sap/ui/core/Component";
+import type { ValueState } from "sap/ui/core/library";
 import Messaging from "sap/ui/core/Messaging";
 import Message from "sap/ui/core/message/Message";
+import type MessageProcessor from "sap/ui/core/message/MessageProcessor";
+import type { MessageProcessor$MessageChangeEvent } from "sap/ui/core/message/MessageProcessor";
 import MessageType from "sap/ui/core/message/MessageType";
 import type MessageModel from "sap/ui/model/message/MessageModel";
 import ResourceModel from "sap/ui/model/resource/ResourceModel";
@@ -15,14 +22,35 @@ import {
 	ErrorCategory,
 	MessageDisplayMode,
 	type IAddMessageOptions,
+	type IAttachOptions,
 	type IConfirmOptions,
 	type IHttpError,
 	type IHttpErrorOptions,
+	type IMessageViewOptions,
 	type IShowMethodOptions,
 	type IShowOptions,
 } from "./types";
 
 const LOG_COMPONENT = "ui5.misc.util.messaging.MessageHandler";
+
+/**
+ * Severity order for the hardest-severity helper used by `showMessageView`.
+ * Higher index = stronger signal. `None` sits at the bottom so an empty
+ * batch resolves to it.
+ */
+const SEVERITY_ORDER: MessageType[] = [
+	MessageType.None,
+	MessageType.Success,
+	MessageType.Information,
+	MessageType.Warning,
+	MessageType.Error,
+];
+
+interface IModelSubscription {
+	handler: (event: MessageProcessor$MessageChangeEvent) => void;
+	options: IAttachOptions;
+	dedupeKeys: Set<string>;
+}
 
 /**
  * Component-scoped centralized message handling utility.
@@ -39,6 +67,8 @@ export default class MessageHandler extends BaseObject {
 	private _resourceBundleReady?: Promise<void>;
 	private _ownMessages: Set<Message> = new Set();
 	private _destroyed = false;
+	private _modelSubscriptions: Map<MessageProcessor, IModelSubscription> = new Map();
+	private _activeMessageViewDialog: Dialog | null = null;
 
 	/**
 	 * Creates a new MessageHandler bound to the given component.
@@ -56,6 +86,14 @@ export default class MessageHandler extends BaseObject {
 		// _whenBundleReady task that resolves after this point can short
 		// out before touching MessageBox/MessageToast/Messaging.
 		this._destroyed = true;
+		for (const [model, subscription] of this._modelSubscriptions) {
+			model.detachMessageChange(subscription.handler);
+		}
+		this._modelSubscriptions.clear();
+		if (this._activeMessageViewDialog) {
+			this._activeMessageViewDialog.destroy();
+			this._activeMessageViewDialog = null;
+		}
 		this.clearMessages();
 		this._resourceBundle = undefined;
 		this._resourceBundleReady = undefined;
@@ -481,5 +519,251 @@ export default class MessageHandler extends BaseObject {
 				},
 			});
 		});
+	}
+
+	// ---------------------------------------------------------------------------
+	// Model attachment (messageChange pipeline)
+	// ---------------------------------------------------------------------------
+
+	/**
+	 * Subscribes to the given processor's `messageChange` event and routes
+	 * incoming messages through this handler's display pipeline. Works
+	 * uniformly for `sap.ui.model.odata.v2.ODataModel` and
+	 * `sap.ui.model.odata.v4.ODataModel` because both models inherit from
+	 * `sap.ui.model.Model` which extends `MessageProcessor`, and both write
+	 * through `sap/ui/core/Messaging` which fires `messageChange` on every
+	 * affected processor.
+	 *
+	 * Calling `attachToModel` with a model that is already attached replaces
+	 * the prior subscription (detach + re-attach with the new options). This
+	 * mirrors the singleton-configured ergonomics of other UI5 "set" APIs.
+	 *
+	 * All subscriptions are detached automatically in `destroy()`.
+	 *
+	 * @param model - The message-emitting model (typically a V2 or V4 ODataModel)
+	 * @param options - Filter, transform, dedupe, and display-mode options
+	 */
+	public attachToModel(model: MessageProcessor, options?: IAttachOptions): void {
+		if (this._modelSubscriptions.has(model)) {
+			this.detachFromModel(model);
+		}
+		const resolvedOptions = options ?? {};
+		const subscription: IModelSubscription = {
+			handler: (event: MessageProcessor$MessageChangeEvent) =>
+				this._onMessageChange(event, resolvedOptions, subscription),
+			options: resolvedOptions,
+			dedupeKeys: new Set(),
+		};
+		model.attachMessageChange(subscription.handler);
+		this._modelSubscriptions.set(model, subscription);
+	}
+
+	/**
+	 * Removes a previous `attachToModel` subscription. No-op when the model
+	 * was not attached.
+	 *
+	 * @param model - The model to detach
+	 */
+	public detachFromModel(model: MessageProcessor): void {
+		const subscription = this._modelSubscriptions.get(model);
+		if (!subscription) return;
+		model.detachMessageChange(subscription.handler);
+		this._modelSubscriptions.delete(model);
+	}
+
+	private _onMessageChange(
+		event: MessageProcessor$MessageChangeEvent,
+		options: IAttachOptions,
+		subscription: IModelSubscription,
+	): void {
+		// UI5 1.120 published TS types declare `newMessages` as a single
+		// `Message`, but at runtime it is always a `Message[]`. See
+		// `Messaging.updateMessages` which fires
+		// `processor.fireEvent("messageChange", { newMessages, oldMessages })`
+		// with arrays on both slots.
+		const newMessages = event.getParameter("newMessages") as unknown as Message[] | undefined;
+		if (!newMessages || newMessages.length === 0) return;
+
+		const dedupeEnabled = options.dedupe !== false;
+		const normalizePunctuation = options.normalizePunctuation ?? false;
+		const displayable: Message[] = [];
+
+		for (const original of newMessages) {
+			if (options.filter && !options.filter(original)) continue;
+
+			let message = original;
+			if (options.transform) {
+				const transformed = options.transform(original);
+				if (transformed === null) {
+					// transform=null drops the message entirely, including
+					// from the global MessageModel so bindings (e.g. a
+					// MessagePopover) also see it gone.
+					Messaging.removeMessages(original);
+					continue;
+				}
+				message = transformed;
+			}
+
+			if (dedupeEnabled) {
+				const key = this._dedupeKey(message, normalizePunctuation);
+				if (subscription.dedupeKeys.has(key)) continue;
+				subscription.dedupeKeys.add(key);
+			}
+
+			displayable.push(message);
+		}
+
+		if (displayable.length === 0) return;
+		if (options.dispatcher) {
+			options.dispatcher(displayable);
+			return;
+		}
+		if (displayable.length === 1) {
+			this._displaySingle(displayable[0]!, options.displayMode ?? MessageDisplayMode.BOX);
+		} else {
+			this.showMessageView(displayable);
+		}
+	}
+
+	private _displaySingle(message: Message, displayMode: MessageDisplayMode): void {
+		// Messages sourced from messageChange already carry backend-resolved
+		// text; no i18n hop, no deferred bundle wait.
+		const text = message.getMessage();
+		// getType() widens to `MessageType | keyof typeof MessageType`; the
+		// string values are identical so a direct cast is runtime-safe.
+		const type = message.getType() as MessageType;
+		switch (displayMode) {
+			case MessageDisplayMode.TOAST:
+				MessageToast.show(text);
+				break;
+			case MessageDisplayMode.POPOVER:
+				// Message already lives in the MessageModel; bindings will
+				// surface it without any extra action from the handler.
+				break;
+			case MessageDisplayMode.BOX:
+			default:
+				this._showMessageBox(type, text);
+				break;
+		}
+	}
+
+	private _dedupeKey(message: Message, normalizePunctuation: boolean): string {
+		let text = message.getMessage();
+		if (normalizePunctuation) {
+			text = text.replace(/[.!?;:,]+$/, "");
+		}
+		const targets = message.getTargets();
+		const target = targets && targets.length > 0 ? targets[0] : "";
+		return `${message.getType()}\u0000${text}\u0000${target}`;
+	}
+
+	// ---------------------------------------------------------------------------
+	// Batch display (MessageView dialog)
+	// ---------------------------------------------------------------------------
+
+	/**
+	 * Opens a single `sap.m.Dialog` with an embedded `sap.m.MessageView` that
+	 * lists the given messages. The dialog's state and title are derived from
+	 * the hardest severity in the batch (`Error > Warning > Information >
+	 * Success > None`). The dialog is destroyed on close.
+	 *
+	 * Calling `showMessageView` a second time while a dialog is still open
+	 * destroys the first dialog and opens a new one (replace-the-latest
+	 * semantics; not a queue).
+	 *
+	 * Safe to call with an empty array (no-op).
+	 *
+	 * @param messages - The messages to display
+	 * @param options - Optional title / close-label / group-name / onClose overrides
+	 */
+	public showMessageView(messages: Message[], options?: IMessageViewOptions): void {
+		if (messages.length === 0) return;
+
+		if (this._activeMessageViewDialog) {
+			this._activeMessageViewDialog.destroy();
+			this._activeMessageViewDialog = null;
+		}
+
+		const hardest = this._getHardestSeverity(messages);
+		const title = options?.titleKey
+			? this._resolveText(options.titleKey)
+			: this._severityLabel(hardest);
+		const groupName = options?.groupName ?? title;
+		const closeText = options?.closeLabelKey
+			? this._resolveText(options.closeLabelKey)
+			: "Close";
+
+		const items = messages.map(
+			(message) =>
+				new MessageItem({
+					title: message.getMessage(),
+					type: message.getType() as MessageType,
+					description: message.getDescription(),
+					groupName,
+				}),
+		);
+
+		const messageView = new MessageView({ items });
+
+		let closedByUser = false;
+		const dialog = new Dialog({
+			title,
+			// MessageType and ValueState share the same string values
+			// ("Error" / "Warning" / "Success" / "Information" / "None"),
+			// so the runtime-safe cross-enum cast is a string-identity.
+			state: hardest as unknown as ValueState,
+			resizable: true,
+			draggable: true,
+			content: [messageView],
+			buttons: [
+				new Button({
+					text: closeText,
+					press: () => {
+						closedByUser = true;
+						dialog.close();
+					},
+				}),
+			],
+			contentHeight: "400px",
+			contentWidth: "480px",
+			verticalScrolling: false,
+			afterClose: () => {
+				this._activeMessageViewDialog = null;
+				dialog.destroy();
+				options?.onClose?.(closedByUser);
+			},
+		});
+
+		this._activeMessageViewDialog = dialog;
+		dialog.open();
+	}
+
+	private _getHardestSeverity(messages: Message[]): MessageType {
+		let hardest = MessageType.None;
+		let hardestIndex = 0;
+		for (const message of messages) {
+			const type = message.getType() as MessageType;
+			const index = SEVERITY_ORDER.indexOf(type);
+			if (index > hardestIndex) {
+				hardest = type;
+				hardestIndex = index;
+			}
+		}
+		return hardest;
+	}
+
+	private _severityLabel(type: MessageType): string {
+		switch (type) {
+			case MessageType.Error:
+				return "Error";
+			case MessageType.Warning:
+				return "Warning";
+			case MessageType.Information:
+				return "Information";
+			case MessageType.Success:
+				return "Success";
+			default:
+				return "Messages";
+		}
 	}
 }

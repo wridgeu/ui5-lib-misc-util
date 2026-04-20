@@ -1,3 +1,4 @@
+import type Message from "sap/ui/core/message/Message";
 import MessageType from "sap/ui/core/message/MessageType";
 
 /**
@@ -92,6 +93,109 @@ export interface IHttpError extends Error {
 export interface IHttpErrorOptions extends IShowMethodOptions {
 	/** Whether to log the error to the console (default: true) */
 	logToConsole?: boolean;
+}
+
+/**
+ * Options for `MessageHandler.attachToModel()` subscriptions.
+ *
+ * `filter` and `transform` let a consumer shape the message stream without
+ * subclassing the low-level `ODataMessageParser`. `dedupe` and
+ * `normalizePunctuation` guard against repeat notifications from chatty
+ * backends.
+ */
+export interface IAttachOptions {
+	/**
+	 * Return `false` to suppress display of a message. The message still
+	 * lives in the global MessageModel and stays bindable via `messages>/`,
+	 * so a `sap.m.MessagePopover` can still surface it. The filter only
+	 * gates display via this handler.
+	 *
+	 * Default: always `true`.
+	 */
+	filter?: (message: Message) => boolean;
+
+	/**
+	 * Return a transformed `Message` to display, or `null` to drop it
+	 * entirely (which also removes it from the global MessageModel). Runs
+	 * after `filter`. Use cases: reclassify severity, rewrite text for the
+	 * end user, strip target information, merge related messages.
+	 *
+	 * Default: pass-through.
+	 */
+	transform?: (message: Message) => Message | null;
+
+	/**
+	 * How to display a single surviving message. Batches (2 or more
+	 * messages from one `messageChange` event) always use
+	 * `showMessageView` regardless of this setting.
+	 *
+	 * Default: `MessageDisplayMode.BOX`.
+	 */
+	displayMode?: MessageDisplayMode;
+
+	/**
+	 * Skip messages whose `{type, text, target}` tuple has already been
+	 * displayed through this attachment. Prevents re-showing the same
+	 * validation error when a backend replays it on the next request.
+	 *
+	 * Default: `true`.
+	 */
+	dedupe?: boolean;
+
+	/**
+	 * Sub-flag for `dedupe`. When `true`, normalizes trailing punctuation
+	 * so `"Field required"` and `"Field required."` compare equal. Works
+	 * around the SAP Gateway V2 quirk that sometimes returns the same
+	 * validation text with and without a trailing period.
+	 *
+	 * Default: `false`. Enable only when the backend is known to exhibit
+	 * this behavior.
+	 */
+	normalizePunctuation?: boolean;
+
+	/**
+	 * Custom dispatch for messages that pass `filter` / `transform` /
+	 * `dedupe`. When set, it replaces the default display logic entirely:
+	 * the consumer is responsible for rendering (e.g. through their own
+	 * `DialogManager`-owned dialog, a bound `sap.m.MessagePopover`, a
+	 * queueing scheme).
+	 *
+	 * `displayMode` is ignored when `dispatcher` is set, and the default
+	 * single-message / batch-`showMessageView` dispatch is skipped.
+	 *
+	 * Called with one or more messages; never with an empty array.
+	 */
+	dispatcher?: (messages: Message[]) => void;
+}
+
+/** Options for `MessageHandler.showMessageView()`. */
+export interface IMessageViewOptions {
+	/**
+	 * Optional i18n key for the dialog title. If omitted, the title falls
+	 * back to a severity-based label resolved against the UI5-provided
+	 * `sap.m` resource bundle (e.g. localized "Error", "Warning").
+	 */
+	titleKey?: string;
+
+	/**
+	 * Optional i18n key for the close-button label. Falls back to the
+	 * `sap.m` resource bundle's `MSGBOX_CLOSE`.
+	 */
+	closeLabelKey?: string;
+
+	/**
+	 * Group name for the MessageView items. All messages in the batch
+	 * share the same group so they render together. Default is the
+	 * resolved dialog title.
+	 */
+	groupName?: string;
+
+	/**
+	 * Called after the dialog is closed. Receives `true` if the user
+	 * explicitly pressed the close button, `false` if the dialog was
+	 * dismissed by other means.
+	 */
+	onClose?: (closedByUser: boolean) => void;
 }
 
 /** Options for the confirmation dialog. */

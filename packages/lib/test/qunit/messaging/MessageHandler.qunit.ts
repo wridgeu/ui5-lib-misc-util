@@ -1,14 +1,16 @@
 import Log from "sap/base/Log";
+import Dialog from "sap/m/Dialog";
 import MessageBox from "sap/m/MessageBox";
 import MessageToast from "sap/m/MessageToast";
 import Messaging from "sap/ui/core/Messaging";
+import Message from "sap/ui/core/message/Message";
+import MessageProcessor from "sap/ui/core/message/MessageProcessor";
 import MessageType from "sap/ui/core/message/MessageType";
 import MessageHandler from "ui5/misc/util/messaging/MessageHandler";
 import * as Types from "ui5/misc/util/messaging/types";
 
 import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import type Component from "sap/ui/core/Component";
-import type Message from "sap/ui/core/message/Message";
 
 // ---------------------------------------------------------------------------
 // Typed mock shapes and accessors for MessageHandler tests.
@@ -26,12 +28,22 @@ interface MockComponent {
 	getModel(name: string): MockI18nModel | undefined;
 }
 
+interface ModelSubscriptionShape {
+	handler: (...args: unknown[]) => void;
+	options: Types.IAttachOptions;
+	dedupeKeys: Set<string>;
+}
+
 interface MessageHandlerInternals {
 	_resourceBundle?: ResourceBundle;
 	_ownMessages: Set<Message>;
+	_modelSubscriptions: Map<MessageProcessor, ModelSubscriptionShape>;
+	_activeMessageViewDialog: Dialog | null;
 	_parseI18nBinding(binding: string | undefined): string | undefined;
 	_categorizeHttpError(error: { status?: number; statusCode?: number }): string;
 	_resolveText(key: string | undefined, args?: string[]): string;
+	_getHardestSeverity(messages: Message[]): string;
+	_dedupeKey(message: Message, normalizePunctuation: boolean): string;
 }
 
 const internals = (h: InstanceType<typeof MessageHandler>) =>
@@ -838,5 +850,559 @@ QUnit.test(
 			removeStub.calledOnce,
 			"Messaging.removeMessages called during destroy to clean up own messages",
 		);
+	},
+);
+
+// ---------------------------------------------------------------------------
+// Helpers for attachToModel / showMessageView tests
+// ---------------------------------------------------------------------------
+
+// MessageProcessor is marked `abstract` in the published UI5 TS types but
+// its runtime constructor is instantiable (it just forwards to
+// EventProvider). A real instance is needed to exercise
+// attachMessageChange / fireEvent through the actual UI5 event-provider
+// plumbing. Re-cast the class reference so `new` compiles.
+const MessageProcessorCtor = MessageProcessor as unknown as new () => MessageProcessor;
+
+function makeMessage(opts: {
+	type?: MessageType;
+	text?: string;
+	target?: string;
+	description?: string;
+}): Message {
+	return new Message({
+		message: opts.text ?? "m",
+		type: opts.type ?? MessageType.Error,
+		target: opts.target,
+		description: opts.description,
+	});
+}
+
+function fireMessageChange(
+	model: MessageProcessor,
+	newMessages: Message[],
+	oldMessages: Message[] = [],
+): void {
+	// MessageProcessor extends EventProvider; Messaging.updateMessages fires
+	// the messageChange event via fireEvent, which is what we replicate here.
+	(model as unknown as { fireEvent: (name: string, params: object) => void }).fireEvent(
+		"messageChange",
+		{ newMessages, oldMessages },
+	);
+}
+
+// ============================================================
+// Module: MessageHandler - attachToModel / detachFromModel
+// ============================================================
+QUnit.module("MessageHandler - attachToModel / detachFromModel");
+
+QUnit.test("attachToModel subscribes to messageChange", (assert: Assert) => {
+	const handler = new MessageHandler(makeComponent());
+	const model = new MessageProcessorCtor();
+
+	handler.attachToModel(model);
+
+	assert.strictEqual(internals(handler)._modelSubscriptions.size, 1, "One subscription tracked");
+	assert.ok(
+		internals(handler)._modelSubscriptions.has(model),
+		"Subscription keyed by the model instance",
+	);
+
+	handler.destroy();
+});
+
+QUnit.test(
+	"attachToModel with the same model replaces the prior subscription",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(MessageBox, "error");
+		const handler = new MessageHandler(makeComponent());
+		const model = new MessageProcessorCtor();
+
+		const firstFilter = this.spy(() => true);
+		const secondFilter = this.spy(() => true);
+
+		handler.attachToModel(model, { filter: firstFilter });
+		handler.attachToModel(model, { filter: secondFilter });
+
+		fireMessageChange(model, [makeMessage({ type: MessageType.Error, text: "boom" })]);
+
+		assert.ok(secondFilter.calledOnce, "Second (current) filter fires");
+		assert.ok(firstFilter.notCalled, "First filter no longer fires after re-attach");
+		assert.strictEqual(
+			internals(handler)._modelSubscriptions.size,
+			1,
+			"Still exactly one subscription on the model",
+		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test("attachToModel tracks separate subscriptions per model", (assert: Assert) => {
+	const handler = new MessageHandler(makeComponent());
+	const modelA = new MessageProcessorCtor();
+	const modelB = new MessageProcessorCtor();
+
+	handler.attachToModel(modelA);
+	handler.attachToModel(modelB);
+
+	assert.strictEqual(
+		internals(handler)._modelSubscriptions.size,
+		2,
+		"Both subscriptions tracked independently",
+	);
+
+	handler.destroy();
+});
+
+QUnit.test(
+	"detachFromModel removes the listener so future events do not dispatch",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const boxStub = this.stub(MessageBox, "error");
+		const handler = new MessageHandler(makeComponent());
+		const model = new MessageProcessorCtor();
+
+		handler.attachToModel(model);
+		handler.detachFromModel(model);
+		fireMessageChange(model, [makeMessage({ type: MessageType.Error, text: "boom" })]);
+
+		assert.ok(boxStub.notCalled, "No dispatch happens after detachFromModel");
+		assert.strictEqual(
+			internals(handler)._modelSubscriptions.size,
+			0,
+			"Subscription entry removed",
+		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test("detachFromModel on an unattached model is a no-op", (assert: Assert) => {
+	const handler = new MessageHandler(makeComponent());
+	const model = new MessageProcessorCtor();
+
+	handler.detachFromModel(model);
+
+	assert.strictEqual(
+		internals(handler)._modelSubscriptions.size,
+		0,
+		"No subscriptions tracked; no error thrown",
+	);
+
+	handler.destroy();
+});
+
+QUnit.test(
+	"destroy() detaches all subscriptions and stops dispatching",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const boxStub = this.stub(MessageBox, "error");
+		const handler = new MessageHandler(makeComponent());
+		const modelA = new MessageProcessorCtor();
+		const modelB = new MessageProcessorCtor();
+
+		handler.attachToModel(modelA);
+		handler.attachToModel(modelB);
+
+		handler.destroy();
+
+		fireMessageChange(modelA, [makeMessage({ text: "boom A" })]);
+		fireMessageChange(modelB, [makeMessage({ text: "boom B" })]);
+
+		assert.ok(boxStub.notCalled, "Neither model dispatches after the handler is destroyed");
+	},
+);
+
+// ============================================================
+// Module: MessageHandler - attachToModel message pipeline
+// ============================================================
+QUnit.module("MessageHandler - attachToModel message pipeline");
+
+QUnit.test(
+	"filter returning false suppresses display but keeps the message in the MessageModel",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const boxStub = this.stub(MessageBox, "error");
+		const removeStub = this.stub(Messaging, "removeMessages");
+		const handler = new MessageHandler(makeComponent());
+		const model = new MessageProcessorCtor();
+		const msg = makeMessage({ type: MessageType.Error, text: "hidden" });
+
+		handler.attachToModel(model, { filter: () => false });
+		fireMessageChange(model, [msg]);
+
+		assert.ok(boxStub.notCalled, "No MessageBox shown when filter denies");
+		assert.ok(
+			removeStub.notCalled,
+			"Message is NOT removed from the MessageModel (filter only gates display)",
+		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"transform returning null drops the message and removes it from the MessageModel",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const boxStub = this.stub(MessageBox, "error");
+		const removeStub = this.stub(Messaging, "removeMessages");
+		const handler = new MessageHandler(makeComponent());
+		const model = new MessageProcessorCtor();
+		const msg = makeMessage({ type: MessageType.Error, text: "drop me" });
+
+		handler.attachToModel(model, { transform: () => null });
+		fireMessageChange(model, [msg]);
+
+		assert.ok(boxStub.notCalled, "No MessageBox shown for a dropped transform");
+		assert.ok(removeStub.calledOnce, "Messaging.removeMessages called for transform=null");
+		assert.strictEqual(
+			removeStub.firstCall.args[0],
+			msg,
+			"The original message instance is removed",
+		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"transform returning a new Message uses the transformed one for display",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const boxStub = this.stub(MessageBox, "warning");
+		const handler = new MessageHandler(makeComponent());
+		const model = new MessageProcessorCtor();
+		const original = makeMessage({ type: MessageType.Error, text: "raw" });
+		const replacement = makeMessage({ type: MessageType.Warning, text: "nicer" });
+
+		handler.attachToModel(model, { transform: () => replacement });
+		fireMessageChange(model, [original]);
+
+		assert.ok(boxStub.calledOnce, "MessageBox called for the transformed severity (Warning)");
+		assert.strictEqual(boxStub.firstCall.args[0], "nicer", "Transformed text displayed");
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"dedupe (default true) drops duplicate {type, text, target} within a single event",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const boxStub = this.stub(MessageBox, "error");
+		const handler = new MessageHandler(makeComponent());
+		const model = new MessageProcessorCtor();
+		const a = makeMessage({ type: MessageType.Error, text: "same", target: "/x" });
+		const b = makeMessage({ type: MessageType.Error, text: "same", target: "/x" });
+
+		handler.attachToModel(model);
+		fireMessageChange(model, [a, b]);
+
+		assert.strictEqual(
+			boxStub.callCount,
+			1,
+			"Deduped pair routes as a single-message dispatch (not as a batch)",
+		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"dedupe drops duplicate {type, text, target} across separate events",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const boxStub = this.stub(MessageBox, "error");
+		const handler = new MessageHandler(makeComponent());
+		const model = new MessageProcessorCtor();
+
+		handler.attachToModel(model);
+		fireMessageChange(model, [makeMessage({ text: "same", target: "/x" })]);
+		fireMessageChange(model, [makeMessage({ text: "same", target: "/x" })]);
+
+		assert.strictEqual(
+			boxStub.callCount,
+			1,
+			"Second event's duplicate is suppressed by dedupe memory",
+		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"normalizePunctuation treats 'Foo' and 'Foo.' as the same message",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const boxStub = this.stub(MessageBox, "error");
+		const handler = new MessageHandler(makeComponent());
+		const model = new MessageProcessorCtor();
+
+		handler.attachToModel(model, { normalizePunctuation: true });
+		fireMessageChange(model, [makeMessage({ text: "Foo", target: "/x" })]);
+		fireMessageChange(model, [makeMessage({ text: "Foo.", target: "/x" })]);
+
+		assert.strictEqual(boxStub.callCount, 1, "Trailing-punctuation variant is deduped");
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"dedupe=false lets duplicate messages through",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const boxStub = this.stub(MessageBox, "error");
+		const handler = new MessageHandler(makeComponent());
+		const model = new MessageProcessorCtor();
+
+		handler.attachToModel(model, { dedupe: false });
+		fireMessageChange(model, [makeMessage({ text: "same", target: "/x" })]);
+		fireMessageChange(model, [makeMessage({ text: "same", target: "/x" })]);
+
+		assert.strictEqual(boxStub.callCount, 2, "Both duplicates dispatch when dedupe is off");
+
+		handler.destroy();
+	},
+);
+
+// ============================================================
+// Module: MessageHandler - attachToModel dispatch
+// ============================================================
+QUnit.module("MessageHandler - attachToModel dispatch");
+
+QUnit.test(
+	"single surviving message routes to MessageBox with the resolved backend text",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const boxStub = this.stub(MessageBox, "error");
+		const handler = new MessageHandler(makeComponent());
+		const model = new MessageProcessorCtor();
+
+		handler.attachToModel(model);
+		fireMessageChange(model, [
+			makeMessage({ type: MessageType.Error, text: "Backend-ready text" }),
+		]);
+
+		assert.ok(boxStub.calledOnce, "MessageBox.error called");
+		assert.strictEqual(
+			boxStub.firstCall.args[0],
+			"Backend-ready text",
+			"Displayed text is the backend-resolved string (no i18n pass)",
+		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"displayMode=TOAST routes a single message to MessageToast",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const toastStub = this.stub(MessageToast, "show");
+		const handler = new MessageHandler(makeComponent());
+		const model = new MessageProcessorCtor();
+
+		handler.attachToModel(model, { displayMode: Types.MessageDisplayMode.TOAST });
+		fireMessageChange(model, [makeMessage({ type: MessageType.Success, text: "yay" })]);
+
+		assert.ok(toastStub.calledOnce, "MessageToast.show called");
+		assert.strictEqual(toastStub.firstCall.args[0], "yay", "Text forwarded to toast");
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"displayMode=POPOVER does not show a box or toast for a single message",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const boxStub = this.stub(MessageBox, "error");
+		const toastStub = this.stub(MessageToast, "show");
+		const handler = new MessageHandler(makeComponent());
+		const model = new MessageProcessorCtor();
+
+		handler.attachToModel(model, { displayMode: Types.MessageDisplayMode.POPOVER });
+		fireMessageChange(model, [makeMessage({ type: MessageType.Error, text: "quiet" })]);
+
+		assert.ok(boxStub.notCalled, "No MessageBox for POPOVER mode");
+		assert.ok(toastStub.notCalled, "No MessageToast for POPOVER mode");
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"multiple surviving messages delegate to showMessageView",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const handler = new MessageHandler(makeComponent());
+		const viewSpy = this.spy(handler, "showMessageView");
+		const model = new MessageProcessorCtor();
+
+		handler.attachToModel(model);
+		fireMessageChange(model, [
+			makeMessage({ type: MessageType.Error, text: "one" }),
+			makeMessage({ type: MessageType.Warning, text: "two" }),
+		]);
+
+		assert.ok(viewSpy.calledOnce, "showMessageView called once for a multi-message batch");
+		const forwarded = viewSpy.firstCall.args[0] as Message[];
+		assert.strictEqual(forwarded.length, 2, "Both messages forwarded");
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"dispatcher override receives surviving messages and bypasses default display",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const boxStub = this.stub(MessageBox, "error");
+		const toastStub = this.stub(MessageToast, "show");
+		const handler = new MessageHandler(makeComponent());
+		const viewSpy = this.spy(handler, "showMessageView");
+		const dispatcher = this.spy();
+		const model = new MessageProcessorCtor();
+
+		handler.attachToModel(model, { dispatcher });
+		fireMessageChange(model, [
+			makeMessage({ type: MessageType.Error, text: "one" }),
+			makeMessage({ type: MessageType.Warning, text: "two" }),
+		]);
+
+		assert.ok(dispatcher.calledOnce, "dispatcher invoked");
+		const messages = dispatcher.firstCall.args[0] as Message[];
+		assert.strictEqual(messages.length, 2, "All surviving messages forwarded to dispatcher");
+		assert.ok(boxStub.notCalled, "Default MessageBox path bypassed");
+		assert.ok(toastStub.notCalled, "Default MessageToast path bypassed");
+		assert.ok(viewSpy.notCalled, "Default showMessageView path bypassed");
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"dispatcher is not invoked when no messages survive the pipeline",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const handler = new MessageHandler(makeComponent());
+		const dispatcher = this.spy();
+		const model = new MessageProcessorCtor();
+
+		handler.attachToModel(model, { dispatcher, filter: () => false });
+		fireMessageChange(model, [makeMessage({ text: "filtered out" })]);
+
+		assert.ok(dispatcher.notCalled, "dispatcher is skipped when the pipeline produces nothing");
+
+		handler.destroy();
+	},
+);
+
+// ============================================================
+// Module: MessageHandler - showMessageView
+// ============================================================
+QUnit.module("MessageHandler - showMessageView");
+
+QUnit.test("empty array is a no-op", (assert: Assert) => {
+	const handler = new MessageHandler(makeComponent());
+
+	handler.showMessageView([]);
+
+	assert.strictEqual(
+		internals(handler)._activeMessageViewDialog,
+		null,
+		"No dialog opened for empty input",
+	);
+
+	handler.destroy();
+});
+
+QUnit.test("_getHardestSeverity returns Error when any message is Error", (assert: Assert) => {
+	const handler = new MessageHandler(makeComponent());
+
+	const result = internals(handler)._getHardestSeverity([
+		makeMessage({ type: MessageType.Information }),
+		makeMessage({ type: MessageType.Error }),
+		makeMessage({ type: MessageType.Warning }),
+	]);
+
+	assert.strictEqual(result, MessageType.Error, "Hardest severity is Error");
+
+	handler.destroy();
+});
+
+QUnit.test("_getHardestSeverity returns Warning when no Error is present", (assert: Assert) => {
+	const handler = new MessageHandler(makeComponent());
+
+	const result = internals(handler)._getHardestSeverity([
+		makeMessage({ type: MessageType.Information }),
+		makeMessage({ type: MessageType.Warning }),
+		makeMessage({ type: MessageType.Success }),
+	]);
+
+	assert.strictEqual(result, MessageType.Warning, "Hardest severity is Warning");
+
+	handler.destroy();
+});
+
+QUnit.test("_getHardestSeverity returns None for an empty array", (assert: Assert) => {
+	const handler = new MessageHandler(makeComponent());
+
+	const result = internals(handler)._getHardestSeverity([]);
+
+	assert.strictEqual(result, MessageType.None, "Empty array returns None");
+
+	handler.destroy();
+});
+
+QUnit.test(
+	"showMessageView opens a Dialog and tracks it as the active dialog",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		// Stub open so the dialog does not actually attach to the DOM during tests.
+		this.stub(Dialog.prototype, "open");
+		const handler = new MessageHandler(makeComponent());
+
+		handler.showMessageView([
+			makeMessage({ type: MessageType.Error, text: "err" }),
+			makeMessage({ type: MessageType.Warning, text: "warn" }),
+		]);
+
+		const dialog = internals(handler)._activeMessageViewDialog;
+		assert.ok(dialog, "Active dialog is tracked");
+		assert.strictEqual(
+			dialog?.getState(),
+			MessageType.Error,
+			"Dialog state = hardest severity",
+		);
+
+		dialog?.destroy();
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"second showMessageView call destroys the first dialog",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Dialog.prototype, "open");
+		const handler = new MessageHandler(makeComponent());
+
+		handler.showMessageView([makeMessage({ text: "one" })]);
+		const first = internals(handler)._activeMessageViewDialog;
+		assert.ok(first, "First dialog tracked");
+		const firstDestroySpy = this.spy(first!, "destroy");
+
+		handler.showMessageView([makeMessage({ text: "two" })]);
+
+		assert.ok(firstDestroySpy.calledOnce, "First dialog destroyed when the second opens");
+		const second = internals(handler)._activeMessageViewDialog;
+		assert.notStrictEqual(second, first, "Active dialog is now the second one");
+
+		second?.destroy();
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"destroy() while a dialog is open destroys the dialog",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Dialog.prototype, "open");
+		const handler = new MessageHandler(makeComponent());
+
+		handler.showMessageView([makeMessage({ text: "hi" })]);
+		const dialog = internals(handler)._activeMessageViewDialog;
+		assert.ok(dialog, "Dialog open before destroy");
+		const destroySpy = this.spy(dialog!, "destroy");
+
+		handler.destroy();
+
+		assert.ok(destroySpy.calledOnce, "Dialog destroyed as part of handler destroy");
 	},
 );
