@@ -291,12 +291,18 @@ export default class MessagingOData extends BaseController {
 	public async onV4BatchErrors(): Promise<void> {
 		const v4 = this.getView()!.getModel("v4") as V4ODataModel;
 		try {
-			const context = v4.bindContext(BATCH_TASK_KEY_V4).getBoundContext();
-			await context.requestObject();
+			// Ensure the bound context exists before mutating it. V4
+			// `getBoundContext()` returns null until the binding has been
+			// requested at least once.
+			const binding = v4.bindContext(BATCH_TASK_KEY_V4);
+			await binding.requestObject();
+			const context = binding.getBoundContext();
+			if (!context) return;
 			context.setProperty("WarehouseTaskStatus", "CONF");
 			await v4.submitBatch(v4.getUpdateGroupId());
 		} catch {
-			// See onV4NotFound.
+			// attachToModel surfaces the rejection envelope; the catch only
+			// keeps the controller's control flow clean.
 		}
 	}
 
@@ -336,8 +342,9 @@ export default class MessagingOData extends BaseController {
 		v2d.update(
 			BATCH_TASK_KEY_V2,
 			{ WarehouseOrder: "1000091", WarehouseTaskStatus: "CONF" },
-			// Silence the default error callback; attachToModel's dispatcher
-			// handles display.
+			// `error` only suppresses the V2 model's per-request console log;
+			// attachToModel's `dispatcher` option is what actually routes
+			// the resulting messages to the dialog fragment.
 			{ error: () => undefined },
 		);
 	}

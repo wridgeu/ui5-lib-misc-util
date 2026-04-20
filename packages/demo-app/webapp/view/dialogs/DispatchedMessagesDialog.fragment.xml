@@ -6,7 +6,7 @@
 					title="{dispatched>message}"
 					description="{dispatched>code}"
 					info="{dispatched>severity}"
-					infoState="{= ${dispatched>severity} === 'Error' ? 'Error' : 'Warning' }"/>
+					infoState="{dispatched>severity}"/>
 			</List>
 		</content>
 		<beginButton>

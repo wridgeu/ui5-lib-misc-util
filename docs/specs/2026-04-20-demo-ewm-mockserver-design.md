@@ -70,27 +70,31 @@ The mockserver entry runs before `ui5-tooling-transpile-middleware` so mock URLs
 
 ```
 packages/demo-app/webapp/mockdata/
+  package.json                 # { "type": "commonjs" } scope override
   v2/
     metadata.xml
     WarehouseOrderSet.json
     WarehouseTaskSet.json
-    handlers/
-      warehouseOrderHandler.ts
-      warehouseTaskHandler.ts
+    WarehouseOrderSet.js       # entity-set hooks (404 / Layer C / x-demo-messages)
+    WarehouseTaskSet.js        # entity-set hooks (parent-LOCK rejection)
+    EntityContainer.js         # unbound function imports (Lock / Unlock / Confirm)
   v4/
     metadata.xml
-    WarehouseOrderSet.json
-    WarehouseTaskSet.json
-    handlers/
-      warehouseOrderHandler.ts
-      warehouseTaskHandler.ts
+    WarehouseOrder.json
+    WarehouseTask.json
+    WarehouseOrder.js          # entity-set hooks + bound Lock / Unlock action
+    WarehouseTask.js           # entity-set hooks + bound Confirm action
 ```
 
-Seed JSON files must be named after the OData EntitySet (`WarehouseOrderSet`, `WarehouseTaskSet`), not the EntityType. fe-mockserver resolves mockdata by `entitySet.name`, so `WarehouseOrder.json` would not be picked up.
+Seed JSON files and handler `.js` files are both named after the OData EntitySet (`WarehouseOrderSet` / `WarehouseTaskSet` for V2; `WarehouseOrder` / `WarehouseTask` for V4 since V4 EntitySet names drop the `Set` suffix). fe-mockserver auto-discovers handlers and seed by filename match against `entitySet.name`; there is no `entities[].handler` entry in `ui5.yaml`.
+
+Handlers must be CommonJS (`.js`, not `.ts`) because the dev-server stack does not load `ts-node`. The `webapp/mockdata/package.json` with `"type": "commonjs"` overrides the parent demo-app's ESM scope so the CJS `require()`s resolve.
+
+V2 unbound function imports (FunctionImport without an EntitySet attribute) route through `EntityContainer.js`, not the entity-set handlers. V4 bound actions arrive on the bound type's entity-set handler with the parent key in the `keys` argument.
+
+Module shape is `MockDataContributor` with optional hooks (`fetchEntries`, `onAfterRead`, `onBeforeUpdateEntry`, `executeAction`, …). Errors are raised via `this.throwError(message, statusCode, messageData, isSAPMessage, headers, isGlobalRequestError)`; cross-entity reads use `this.base.getEntityInterface(entitySetName).fetchEntries(...)` and yield live references into the per-tenant in-memory store.
 
 Seed data is small: 5 `WarehouseOrder` rows, ~12 `WarehouseTask` rows across `PICK`, `PUT`, and `REPL` activity types. Enough to show paging and filtering without being tedious.
-
-Handler files export scenario-specific hooks into fe-mockserver's request lifecycle (`onBeforeAction`, `onBeforeGet`, `onBeforeUpdate`, etc.) to implement Layer C synthesis, custom-parser header emission, and batch validation rejection. Keeping them per-scenario means each handler reads like a recipe.
 
 ### New views, controllers, fragments
 
@@ -252,7 +256,7 @@ The dispatcher callback in `MessagingOData.controller.ts` pushes messages into a
 
 - `ui5 build` is unchanged. Mockserver is a dev middleware.
 - The mockdata tree ships inside the built artifact since it sits under `webapp/`. That preserves the "open dist/index.html" happy path for manual smoke tests.
-- `npm run check` covers the new handler TypeScript files once `packages/demo-app/tsconfig.json`'s include globs reach `webapp/mockdata/**/*.ts`. Extend the globs if the current config excludes it.
+- `npm run check` does not need to cover the mock handlers since they are CJS `.js` files; they live outside the TypeScript project. The dev server's transpile middleware ignores them.
 - `npm run lint:ui5` covers the new views and fragments via the existing `ui5lint` invocation.
 - `npm test` is untouched.
 - Oxlint and oxfmt pick up the new `.ts` files automatically via the existing root configuration.
