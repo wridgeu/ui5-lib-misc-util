@@ -1,7 +1,10 @@
 import Log from "sap/base/Log";
+import type Button from "sap/m/Button";
 import Dialog from "sap/m/Dialog";
 import MessageBox from "sap/m/MessageBox";
+import type MessageItem from "sap/m/MessageItem";
 import MessageToast from "sap/m/MessageToast";
+import type MessageView from "sap/m/MessageView";
 import Lib from "sap/ui/core/Lib";
 import Messaging from "sap/ui/core/Messaging";
 import Message from "sap/ui/core/message/Message";
@@ -1473,5 +1476,96 @@ QUnit.test(
 		handler.destroy();
 
 		assert.ok(destroySpy.calledOnce, "Dialog destroyed as part of handler destroy");
+	},
+);
+
+QUnit.test(
+	"direct call with a single message renders a MessageView, not a MessageBox",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Dialog.prototype, "open");
+		const boxStub = this.stub(MessageBox, "error");
+		const handler = new MessageHandler(makeComponent());
+
+		handler.showMessageView([makeMessage({ type: MessageType.Error, text: "solo" })]);
+
+		const dialog = internals(handler)._activeMessageViewDialog;
+		assert.ok(dialog, "Dialog tracked for a single-message direct call");
+		const view = (dialog!.getContent() as MessageView[])[0];
+		const items = view?.getItems() as MessageItem[];
+		assert.strictEqual(items?.length, 1, "MessageView carries one MessageItem");
+		assert.strictEqual(items?.[0]?.getTitle(), "solo", "MessageItem title is the message text");
+		assert.ok(
+			boxStub.notCalled,
+			"showMessageView does not delegate to MessageBox for a 1-message direct call",
+		);
+
+		dialog?.destroy();
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"onClose receives true when the close button is pressed",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Dialog.prototype, "open");
+		const onClose = this.spy();
+		const handler = new MessageHandler(makeComponent());
+
+		handler.showMessageView([makeMessage({ text: "m" })], { onClose });
+
+		const dialog = internals(handler)._activeMessageViewDialog;
+		assert.ok(dialog, "Dialog tracked");
+		(dialog!.getButtons()[0] as Button).firePress();
+		// Synthesize afterClose to drive the handler's close lifecycle
+		// without depending on UI5's close animation or DOM attachment.
+		dialog!.fireEvent("afterClose", {});
+
+		assert.ok(onClose.calledOnce, "onClose invoked exactly once");
+		assert.strictEqual(onClose.firstCall.args[0], true, "onClose received closedByUser=true");
+		assert.strictEqual(
+			internals(handler)._activeMessageViewDialog,
+			null,
+			"Active dialog pointer cleared after close",
+		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"three-message batch close lifecycle: destroy, clear pointer, fire onClose(true)",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Dialog.prototype, "open");
+		const onClose = this.spy();
+		const handler = new MessageHandler(makeComponent());
+
+		handler.showMessageView(
+			[
+				makeMessage({ type: MessageType.Error, text: "e1" }),
+				makeMessage({ type: MessageType.Warning, text: "w1" }),
+				makeMessage({ type: MessageType.Information, text: "i1" }),
+			],
+			{ onClose },
+		);
+
+		const dialog = internals(handler)._activeMessageViewDialog;
+		assert.ok(dialog, "Dialog open with three-message batch");
+		const destroySpy = this.spy(dialog!, "destroy");
+		const view = (dialog!.getContent() as MessageView[])[0];
+		assert.strictEqual(view?.getItems().length, 3, "MessageView carries three MessageItems");
+
+		(dialog!.getButtons()[0] as Button).firePress();
+		dialog!.fireEvent("afterClose", {});
+
+		assert.ok(destroySpy.calledOnce, "Dialog destroyed on close");
+		assert.strictEqual(
+			internals(handler)._activeMessageViewDialog,
+			null,
+			"Handler's active-dialog pointer cleared",
+		);
+		assert.ok(onClose.calledOnce, "onClose fired once");
+		assert.strictEqual(onClose.firstCall.args[0], true, "onClose received true");
+
+		handler.destroy();
 	},
 );
