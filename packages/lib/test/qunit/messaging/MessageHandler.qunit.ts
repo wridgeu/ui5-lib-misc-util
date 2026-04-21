@@ -1323,6 +1323,101 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"async dispatcher rejection is routed through Log.error",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const logErrorStub = this.stub(Log, "error");
+		const handler = new MessageHandler(makeComponent());
+		const model = new MessageProcessorCtor();
+		const dispatcher = () => Promise.reject(new Error("dispatcher boom"));
+
+		handler.attachToModel(model, { dispatcher });
+		fireMessageChange(model, [makeMessage({ text: "m" })]);
+
+		// One microtask tick is enough: result.catch(fn) on an already-
+		// rejected Promise schedules fn as a single microtask, and fn here
+		// is the sync _onCallbackRejection helper. (The _whenBundleReady
+		// deferred-task test uses two flushes because its chain has an
+		// extra .then() hop; ours does not.)
+		await Promise.resolve();
+
+		const rejectionCall = logErrorStub
+			.getCalls()
+			.find((c) => c.args[0] === "Dispatcher callback rejected");
+		assert.ok(rejectionCall, "Rejected dispatcher Promise logged via Log.error");
+		assert.strictEqual(
+			rejectionCall?.args[2],
+			"ui5.misc.util.messaging.MessageHandler",
+			"Log scoped to MessageHandler component",
+		);
+		assert.ok(
+			typeof rejectionCall?.args[1] === "string" &&
+				rejectionCall.args[1].includes("dispatcher boom"),
+			"Original error surfaced in the log details (Error.stack includes the message)",
+		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"async dispatcher that resolves does not log an error",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const logErrorStub = this.stub(Log, "error");
+		const handler = new MessageHandler(makeComponent());
+		const model = new MessageProcessorCtor();
+		const dispatched: Message[][] = [];
+		const dispatcher = async (messages: Message[]) => {
+			dispatched.push(messages);
+		};
+
+		handler.attachToModel(model, { dispatcher });
+		fireMessageChange(model, [makeMessage({ text: "m" })]);
+
+		// One microtask tick is enough; see the rejection test above.
+		await Promise.resolve();
+
+		assert.strictEqual(dispatched.length, 1, "Dispatcher invoked once");
+		assert.strictEqual(dispatched[0]?.length, 1, "Dispatcher received the message batch");
+		assert.ok(
+			logErrorStub.getCalls().every((c) => c.args[0] !== "Dispatcher callback rejected"),
+			"No dispatcher-rejection log for a resolved Promise",
+		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"sync dispatcher throw is not mis-reported as an async rejection",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const logErrorStub = this.stub(Log, "error");
+		const handler = new MessageHandler(makeComponent());
+		const model = new MessageProcessorCtor();
+		const dispatcher = () => {
+			throw new Error("sync boom");
+		};
+
+		handler.attachToModel(model, { dispatcher });
+		// Whether UI5's EventProvider propagates or swallows the sync throw is
+		// not part of this library's contract. Wrap defensively so the test
+		// passes regardless of framework behavior; the only invariant we own
+		// is that the new .catch path does not log a sync throw as an async
+		// dispatcher rejection.
+		try {
+			fireMessageChange(model, [makeMessage({ text: "m" })]);
+		} catch {
+			// Intentionally absorbed; see comment above.
+		}
+		assert.ok(
+			logErrorStub.getCalls().every((c) => c.args[0] !== "Dispatcher callback rejected"),
+			"Sync throw is not mis-reported as an async dispatcher rejection",
+		);
+
+		handler.destroy();
+	},
+);
+
 // ============================================================
 // Module: MessageHandler - showMessageView
 // ============================================================
@@ -1566,5 +1661,283 @@ QUnit.test(
 		assert.strictEqual(onClose.firstCall.args[0], true, "onClose received true");
 
 		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"async showMessageView onClose rejection is routed through Log.error",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Dialog.prototype, "open");
+		const logErrorStub = this.stub(Log, "error");
+		const handler = new MessageHandler(makeComponent());
+		const onClose = () => Promise.reject(new Error("onClose boom"));
+
+		handler.showMessageView([makeMessage({ text: "m" })], { onClose });
+
+		const dialog = internals(handler)._activeMessageViewDialog;
+		assert.ok(dialog, "Dialog tracked");
+		dialog!.getButtons()[0]!.firePress();
+		dialog!.fireEvent("afterClose", {});
+
+		// One microtask tick is enough: result.catch(fn) on an already-
+		// rejected Promise schedules fn as a single microtask, and fn here
+		// is the sync _onCallbackRejection helper. (The _whenBundleReady
+		// deferred-task test uses two flushes because its chain has an
+		// extra .then() hop; ours does not.)
+		await Promise.resolve();
+
+		const rejectionCall = logErrorStub
+			.getCalls()
+			.find((c) => c.args[0] === "ShowMessageView onClose callback rejected");
+		assert.ok(rejectionCall, "Rejected onClose Promise logged via Log.error");
+		assert.strictEqual(
+			rejectionCall?.args[2],
+			"ui5.misc.util.messaging.MessageHandler",
+			"Log scoped to MessageHandler component",
+		);
+		assert.ok(
+			typeof rejectionCall?.args[1] === "string" &&
+				rejectionCall.args[1].includes("onClose boom"),
+			"Original error surfaced in the log details (Error.stack includes the message)",
+		);
+
+		handler.destroy();
+	},
+);
+
+// ============================================================
+// Module: MessageHandler - confirm
+// ============================================================
+QUnit.module("MessageHandler - confirm");
+
+// Shape the library passes as the second argument to MessageBox.show. Used
+// by tests to read back the captured options without rewriting the cast at
+// every call site.
+interface ConfirmShowOptions {
+	icon: unknown;
+	title?: string;
+	actions: string[];
+	emphasizedAction?: string;
+	onClose: (selectedAction: string) => void;
+}
+
+const confirmI18n = {
+	"msg.q": "Proceed?",
+	"title.q": "Please confirm",
+	"btn.ok": "OK",
+	"btn.cancel": "Cancel",
+};
+
+QUnit.test(
+	"resolves messageKey, titleKey, and action keys via the i18n bundle before invoking MessageBox.show",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const showStub = this.stub(MessageBox, "show");
+		const handler = new MessageHandler(makeComponent(confirmI18n));
+
+		handler.confirm({
+			messageKey: "msg.q",
+			titleKey: "title.q",
+			actions: ["btn.ok", "btn.cancel"],
+			emphasizedAction: 0,
+			onClose: () => undefined,
+		});
+
+		await handler.whenReady();
+		assert.ok(showStub.calledOnce, "MessageBox.show called exactly once");
+		const message = showStub.firstCall.args[0] as string;
+		const opts = showStub.firstCall.args[1] as ConfirmShowOptions;
+		assert.strictEqual(message, "Proceed?", "messageKey resolved to the bundle text");
+		assert.strictEqual(opts.title, "Please confirm", "titleKey resolved to the bundle text");
+		assert.deepEqual(
+			opts.actions,
+			["OK", "Cancel"],
+			"action keys resolved in order to the bundle texts",
+		);
+		assert.strictEqual(
+			opts.emphasizedAction,
+			"OK",
+			"emphasizedAction index translated to the resolved action text",
+		);
+		assert.strictEqual(
+			opts.icon,
+			MessageBox.Icon.QUESTION,
+			"confirm always uses the QUESTION icon",
+		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"sync onClose receives the index of the selected action",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const showStub = this.stub(MessageBox, "show");
+		const handler = new MessageHandler(makeComponent(confirmI18n));
+		const onClose = this.spy();
+
+		handler.confirm({
+			messageKey: "msg.q",
+			actions: ["btn.ok", "btn.cancel"],
+			onClose,
+		});
+
+		// confirm() runs synchronously when the bundle is already available
+		// (sync-bundle test setup), so MessageBox.show was called inside
+		// confirm(); whenReady() is a no-op safety net here.
+		await handler.whenReady();
+		const opts = showStub.firstCall.args[1] as ConfirmShowOptions;
+
+		opts.onClose("Cancel");
+
+		assert.strictEqual(onClose.callCount, 1, "Sync onClose invoked exactly once");
+		assert.strictEqual(
+			onClose.firstCall.args[0],
+			1,
+			"Sync onClose received the index of the selected action",
+		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"onClose receives -1 when the dialog is dismissed without selecting an action",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const showStub = this.stub(MessageBox, "show");
+		const handler = new MessageHandler(makeComponent(confirmI18n));
+		const onClose = this.spy();
+
+		handler.confirm({
+			messageKey: "msg.q",
+			actions: ["btn.ok", "btn.cancel"],
+			onClose,
+		});
+
+		await handler.whenReady();
+		const opts = showStub.firstCall.args[1] as ConfirmShowOptions;
+
+		// MessageBox.show invokes onClose with whatever string the user picked.
+		// Dismissing the dialog (Esc, backdrop click) yields a value that does
+		// not match any resolved action; indexOf returns -1 and the consumer
+		// callback receives -1, the documented "no action selected" sentinel.
+		opts.onClose("CLOSE");
+
+		assert.strictEqual(onClose.callCount, 1, "onClose invoked exactly once on dismiss");
+		assert.strictEqual(
+			onClose.firstCall.args[0],
+			-1,
+			"Dismissed dialog yields the documented -1 sentinel",
+		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"sync onClose does not trigger the async-rejection log path",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const logErrorStub = this.stub(Log, "error");
+		const showStub = this.stub(MessageBox, "show");
+		const handler = new MessageHandler(makeComponent(confirmI18n));
+
+		handler.confirm({
+			messageKey: "msg.q",
+			actions: ["btn.ok", "btn.cancel"],
+			onClose: () => undefined,
+		});
+
+		await handler.whenReady();
+		const opts = showStub.firstCall.args[1] as ConfirmShowOptions;
+
+		opts.onClose("OK");
+
+		assert.ok(
+			logErrorStub.getCalls().every((c) => c.args[0] !== "Confirm onClose callback rejected"),
+			"Sync onClose does not trigger the async-rejection log path",
+		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"async confirm onClose rejection is routed through Log.error",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const logErrorStub = this.stub(Log, "error");
+		const showStub = this.stub(MessageBox, "show");
+		const handler = new MessageHandler(makeComponent(confirmI18n));
+
+		handler.confirm({
+			messageKey: "msg.q",
+			actions: ["btn.ok", "btn.cancel"],
+			onClose: () => Promise.reject(new Error("confirm boom")),
+		});
+
+		await handler.whenReady();
+		const opts = showStub.firstCall.args[1] as ConfirmShowOptions;
+
+		opts.onClose("OK");
+
+		// One microtask tick is enough: result.catch(fn) on an already-
+		// rejected Promise schedules fn as a single microtask, and fn here
+		// is the sync _onCallbackRejection helper. (The _whenBundleReady
+		// deferred-task test uses two flushes because its chain has an
+		// extra .then() hop; ours does not.)
+		await Promise.resolve();
+
+		const rejectionCall = logErrorStub
+			.getCalls()
+			.find((c) => c.args[0] === "Confirm onClose callback rejected");
+		assert.ok(rejectionCall, "Rejected confirm onClose Promise logged via Log.error");
+		assert.strictEqual(
+			rejectionCall?.args[2],
+			"ui5.misc.util.messaging.MessageHandler",
+			"Log scoped to MessageHandler component",
+		);
+		assert.ok(
+			typeof rejectionCall?.args[1] === "string" &&
+				rejectionCall.args[1].includes("confirm boom"),
+			"Original error surfaced in the log details (Error.stack includes the message)",
+		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"async onClose rejection that resolves after destroy is not logged",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const logErrorStub = this.stub(Log, "error");
+		const showStub = this.stub(MessageBox, "show");
+		const handler = new MessageHandler(makeComponent(confirmI18n));
+		// Hold the rejection so we can sequence destroy() before the .catch
+		// microtask runs.
+		let reject: (error: Error) => void = () => undefined;
+		const pending = new Promise<void>((_, r) => {
+			reject = r;
+		});
+
+		handler.confirm({
+			messageKey: "msg.q",
+			actions: ["btn.ok", "btn.cancel"],
+			onClose: () => pending,
+		});
+
+		await handler.whenReady();
+		const opts = showStub.firstCall.args[1] as ConfirmShowOptions;
+
+		opts.onClose("OK");
+		// Destroy before the consumer's Promise rejects. The .catch should
+		// short-circuit on _destroyed and skip the Log.error call.
+		handler.destroy();
+		reject(new Error("post-destroy boom"));
+
+		// One microtask tick is enough; see the rejection test above.
+		await Promise.resolve();
+
+		assert.ok(
+			logErrorStub.getCalls().every((c) => c.args[0] !== "Confirm onClose callback rejected"),
+			"Post-destroy rejection is suppressed by the destroy guard",
+		);
 	},
 );

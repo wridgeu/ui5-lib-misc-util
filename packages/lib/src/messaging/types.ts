@@ -164,8 +164,11 @@ export interface IAttachOptions {
 	 * single-message / batch-`showMessageView` dispatch is skipped.
 	 *
 	 * Called with one or more messages; never with an empty array.
+	 *
+	 * May return a Promise; rejections are logged via `Log.error` and
+	 * otherwise ignored. The library does not await.
 	 */
-	dispatcher?: (messages: Message[]) => void;
+	dispatcher?: (messages: Message[]) => void | Promise<void>;
 }
 
 /** Options for `MessageHandler.showMessageView()`. */
@@ -200,8 +203,11 @@ export interface IMessageViewOptions {
 	 * Called after the dialog is closed. Receives `true` if the user
 	 * explicitly pressed the close button, `false` if the dialog was
 	 * dismissed by other means.
+	 *
+	 * May return a Promise; rejections are logged via `Log.error` and
+	 * otherwise ignored. The library does not await.
 	 */
-	onClose?: (closedByUser: boolean) => void;
+	onClose?: (closedByUser: boolean) => void | Promise<void>;
 }
 
 /** Options for the confirmation dialog. */
@@ -214,8 +220,13 @@ export interface IConfirmOptions {
 	actions: string[];
 	/** Index of the emphasized action button */
 	emphasizedAction?: number;
-	/** Callback receiving the index of the selected action (-1 if dismissed) */
-	onClose: (selectedIndex: number) => void;
+	/**
+	 * Callback receiving the index of the selected action (-1 if dismissed).
+	 *
+	 * May return a Promise; rejections are logged via `Log.error` and
+	 * otherwise ignored. The library does not await.
+	 */
+	onClose: (selectedIndex: number) => void | Promise<void>;
 }
 
 export { MessageType };

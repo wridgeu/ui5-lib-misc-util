@@ -116,6 +116,22 @@ export default class MessageHandler extends BaseObject {
 		return this._resourceBundleReady ?? Promise.resolve();
 	}
 
+	/**
+	 * Routes a fire-and-forget consumer callback rejection (`dispatcher`,
+	 * `showMessageView`'s `onClose`, `confirm`'s `onClose`) to the UI5 logger
+	 * so it does not escape as `unhandledrejection`. Short-circuits when the
+	 * handler has been destroyed in the interval between the callback firing
+	 * and its returned Promise rejecting, mirroring the
+	 * `oDialog.isDestroyed()` guard pattern used by `sap.m.MessageBox`'s
+	 * async `details` loader. Prefers `error.stack` for richer debugging
+	 * context, falling back to `error.message` for non-`Error` rejections.
+	 */
+	private _onCallbackRejection(callbackName: string, error: unknown): void {
+		if (this._destroyed) return;
+		const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
+		Log.error(`${callbackName} callback rejected`, detail, LOG_COMPONENT);
+	}
+
 	// ---------------------------------------------------------------------------
 	// Initialization
 	// ---------------------------------------------------------------------------
@@ -516,7 +532,12 @@ export default class MessageHandler extends BaseObject {
 				emphasizedAction,
 				onClose: (selectedAction: string) => {
 					const index = resolvedActions.indexOf(selectedAction);
-					options.onClose(index);
+					const result = options.onClose(index);
+					if (result instanceof Promise) {
+						result.catch((error: unknown) =>
+							this._onCallbackRejection("Confirm onClose", error),
+						);
+					}
 				},
 			});
 		});
@@ -616,7 +637,10 @@ export default class MessageHandler extends BaseObject {
 
 		if (displayable.length === 0) return;
 		if (options.dispatcher) {
-			options.dispatcher(displayable);
+			const result = options.dispatcher(displayable);
+			if (result instanceof Promise) {
+				result.catch((error: unknown) => this._onCallbackRejection("Dispatcher", error));
+			}
 			return;
 		}
 		if (displayable.length === 1) {
@@ -745,7 +769,12 @@ export default class MessageHandler extends BaseObject {
 				// component may already be torn down and calling back into
 				// it would run application code on invalid state.
 				if (!this._destroyed) {
-					options?.onClose?.(closedByUser);
+					const result = options?.onClose?.(closedByUser);
+					if (result instanceof Promise) {
+						result.catch((error: unknown) =>
+							this._onCallbackRejection("ShowMessageView onClose", error),
+						);
+					}
 				}
 			},
 		});
