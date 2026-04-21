@@ -61,6 +61,16 @@ interface FactoryParameters {
 		/** Middleware name from `ui5.yaml` (unused here; UI5 tooling always provides it). */
 		middlewareName?: string;
 	};
+	/**
+	 * `@ui5/server/middleware/MiddlewareUtil` instance. Structural subset:
+	 * @ui5/server ships no type declarations we can pull in. We only use
+	 * `getProject().getRootPath()` (available since specVersion 3.0) to
+	 * resolve handler paths relative to the project root; the util exposes
+	 * more methods per the UI5 tooling docs.
+	 */
+	middlewareUtil: {
+		getProject(): { getRootPath(): string };
+	};
 }
 
 interface HookCallbackArgs {
@@ -273,13 +283,17 @@ function attachConnection(
  * callback. The returned middleware is otherwise a pass-through; WebSocket
  * upgrade requests bypass the HTTP middleware chain entirely.
  */
-export default async function wsMock({ log, options }: FactoryParameters) {
+export default async function wsMock({ log, options, middlewareUtil }: FactoryParameters) {
 	const routes = options.configuration?.routes ?? [];
 	if (routes.length === 0) {
 		log.warn("[ws-mock] no routes configured; middleware is a no-op");
 	}
 
-	const projectRoot = process.cwd();
+	// Use the project's declared root (ui5.yaml location) rather than
+	// `process.cwd()` so relative `handler:` paths resolve correctly regardless
+	// of which directory `ui5 serve` was launched from. Requires specVersion
+	// 3.0+ for `middlewareUtil.getProject()`; this extension is 4.0.
+	const projectRoot = middlewareUtil.getProject().getRootPath();
 	const loaded: LoadedRoute[] = await Promise.all(routes.map((r) => loadHandler(projectRoot, r)));
 	for (const entry of loaded) {
 		if (entry.handler) {
