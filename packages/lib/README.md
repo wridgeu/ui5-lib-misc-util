@@ -768,7 +768,7 @@ The structured identifiers on each slot (`gridX`, `gridY`, `spanX`, `spanY`, `pr
 | `fillScope`     | `ui5.misc.util.gridvis.dynamicgrid.FillScope`     | `"All"`     | Redistribution scope: `"All"` or `"Neighbors"`.                                                                                 |
 | `label`         | `string`                                          | `""`        | Primary label text.                                                                                                             |
 | `sublabel`      | `string`                                          | `""`        | Secondary label text.                                                                                                           |
-| `status`        | `string`                                          | `"default"` | State class suffix (see [State styling](#styling-contract-1)).                                                                  |
+| `status`        | `string`                                          | `"default"` | State class suffix (see [Styling contract](#styling-contract)).                                                                 |
 | `customClass`   | `string`                                          | `""`        | Additional CSS class appended to the cell root.                                                                                 |
 
 | Aggregation | Cardinality | Type                                        |
