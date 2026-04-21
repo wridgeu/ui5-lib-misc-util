@@ -861,8 +861,8 @@ See: [`GridvisTote.controller.ts` lines 288-299](webapp/controller/GridvisTote.c
 
 ### Known gotchas
 
-- **Responsive sizing prefers `renderType="Bare"` on wrapping FlexBoxes.** A default-renderType FlexBox wrapper around a `Tote` injects a `.sapMFlexItem` div sized to content, which breaks the `max-width: 100%` chain and the Tote no longer shrinks with the viewport. The library ships a `:has()` fallback that applies `max-width: 100%` to any `.sapMFlexItem` wrapping a Tote, so default wrappers still work; use `Bare` anyway if you care about DOM footprint and predictable layout.
+- **Responsive sizing prefers `renderType="Bare"` on wrapping FlexBoxes.** A default-renderType FlexBox wrapper around a `Tote` injects a `.sapMFlexItem` div sized to content, which breaks the `max-width: 100%` chain and the Tote stops shrinking with the viewport. `Bare` skips the wrapper and the chain holds.
 - Pressing an already-selected segment toggles the selection off: `selectedKey` returns to the empty string. `selectionChanged` is still `true`; the handler sees `key === previousSelectedKey`.
 - Setting `selectedKey` to a value that no current segment matches is silent: the stored value is kept and no segment receives the selected class. This supports late-binding scenarios where the target key is known before the segment data arrives.
 - `Tote`'s `header` aggregation is sized for identity content (titles, status badges, icons). For toolbars (action buttons, search inputs, multi-control layouts), wrap the Tote in `sap.m.Panel` and use its `headerToolbar` aggregation.
-- `logPos` clamps to 1..9 per axis; `columns` / `rows` both hard-cap at 9. Values above 9 emit a console warning and are clamped.
+- `columns` and `rows` hard-cap at 9: values above 9 are clamped with a console warning. `logPos` outside the 11..99 range (or with a 0 in the ones place) is rejected, not clamped: the segment is not placed.
