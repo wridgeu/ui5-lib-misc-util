@@ -1,0 +1,91 @@
+<mvc:View controllerName="demo.util.app.controller.WebSocketDemo"
+	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core">
+	<Page id="websocketPage" title="{i18n>websocket.pageTitle}" showNavButton="true" navButtonPress=".onNavBack">
+		<content>
+			<VBox class="sapUiSmallMargin">
+				<Title text="{i18n>websocket.header}" level="H3" class="sapUiSmallMarginBottom" />
+				<Text text="{i18n>websocket.intro}" class="sapUiSmallMarginBottom" />
+
+				<Panel headerText="{i18n>websocket.connectionPanel}" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMargin">
+						<HBox alignItems="Center">
+							<Label text="{i18n>websocket.statusLabel}" class="sapUiSmallMarginEnd" />
+							<ObjectStatus
+								text="{playground>/statusText}"
+								state="{playground>/statusState}"
+								class="sapUiSmallMarginEnd" />
+							<CheckBox
+								text="{i18n>websocket.usePcpLabel}"
+								selected="{playground>/usePcp}"
+								enabled="{= !${playground>/connected} }"
+								class="sapUiSmallMarginEnd" />
+						</HBox>
+						<HBox class="sapUiSmallMarginTop">
+							<Button
+								text="{i18n>websocket.connectButton}"
+								press=".onConnect"
+								type="Emphasized"
+								enabled="{= !${playground>/connected} }"
+								class="sapUiSmallMarginEnd" />
+							<Button
+								text="{i18n>websocket.disconnectButton}"
+								press=".onDisconnect"
+								enabled="{playground>/connected}" />
+						</HBox>
+						<Text
+							text="{i18n>websocket.retryStatus}: {playground>/retryStatus}"
+							class="sapUiSmallMarginTop" />
+					</VBox>
+				</Panel>
+
+				<Panel headerText="{i18n>websocket.sendPanel}" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMargin">
+						<HBox alignItems="End">
+							<VBox class="sapUiSmallMarginEnd" width="160px">
+								<Label text="{i18n>websocket.actionLabel}" />
+								<Input value="{playground>/sendAction}" />
+							</VBox>
+							<VBox width="320px">
+								<Label text="{i18n>websocket.payloadLabel}" />
+								<Input value="{playground>/sendPayload}" />
+							</VBox>
+							<Button
+								text="{i18n>websocket.sendButton}"
+								press=".onSendCustom"
+								type="Emphasized"
+								enabled="{playground>/connected}"
+								class="sapUiTinyMarginBegin" />
+						</HBox>
+						<HBox class="sapUiSmallMarginTop">
+							<Button text="{i18n>websocket.pingButton}" press=".onPing"
+								enabled="{playground>/connected}" class="sapUiSmallMarginEnd" />
+							<Button text="{i18n>websocket.orderUpdateButton}" press=".onOrderUpdate"
+								enabled="{playground>/connected}" class="sapUiSmallMarginEnd" />
+							<Button text="{i18n>websocket.disconnectServerButton}"
+								press=".onForceServerClose" type="Attention"
+								enabled="{playground>/connected}" class="sapUiSmallMarginEnd" />
+							<Button text="{i18n>websocket.terminateServerButton}"
+								press=".onForceServerTerminate" type="Reject"
+								enabled="{playground>/connected}" />
+						</HBox>
+					</VBox>
+				</Panel>
+
+				<Panel headerText="{i18n>websocket.feedPanel}" class="sapUiSmallMarginBottom">
+					<List
+						items="{playground>/feed}"
+						noDataText="{i18n>websocket.feedEmpty}"
+						growing="true" growingThreshold="25">
+						<StandardListItem
+							title="{playground>at} &#8211; {playground>action}"
+							description="{playground>summary}"
+							info="{playground>direction}"
+							infoState="{= ${playground>direction} === 'recv' ? 'Success' : 'Information' }" />
+					</List>
+				</Panel>
+
+				<core:Fragment fragmentName="demo.util.app.fragment.EventLog" type="XML" />
+			</VBox>
+		</content>
+	</Page>
+</mvc:View>

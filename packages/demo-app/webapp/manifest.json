@@ -144,6 +144,11 @@
 					"name": "odataPromisifier",
 					"pattern": "odata-promisifier",
 					"target": "odataPromisifier"
+				},
+				{
+					"name": "websocketDemo",
+					"pattern": "websocket",
+					"target": "websocketDemo"
 				}
 			],
 			"targets": {
@@ -189,6 +194,10 @@
 				},
 				"odataPromisifier": {
 					"viewName": "ODataPromisifier",
+					"viewLevel": 2
+				},
+				"websocketDemo": {
+					"viewName": "WebSocketDemo",
 					"viewLevel": 2
 				}
 			}
