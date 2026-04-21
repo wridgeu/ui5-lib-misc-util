@@ -25,8 +25,14 @@ server:
             metadataPath: ./webapp/mockdata/v4/metadata.xml
             mockdataPath: ./webapp/mockdata/v4
             generateMockData: false
-    - name: ui5-tooling-transpile-middleware
+    - name: ui5-middleware-ws-mock
       afterMiddleware: sap-fe-mockserver
+      configuration:
+        routes:
+          - mountPath: /ws/notifications
+            handler: ./wsmock/wsdata/notifications.ts
+    - name: ui5-tooling-transpile-middleware
+      afterMiddleware: ui5-middleware-ws-mock
       configuration:
         transpileDependencies: true
         transformTypeScript:
@@ -51,3 +57,15 @@ builder:
           allowDeclareFields: true
     - name: ui5-tooling-modules-task
       afterTask: ui5-tooling-transpile-task
+
+---
+# Local server-middleware extension declaration for the WebSocket mock.
+# Colocated with the project config so no separate workspace package is needed
+# while the mock lives in the demo app.
+specVersion: "4.0"
+metadata:
+  name: ui5-middleware-ws-mock
+kind: extension
+type: server-middleware
+middleware:
+  path: wsmock/middleware.ts

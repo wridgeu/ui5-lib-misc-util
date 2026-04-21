@@ -3,6 +3,7 @@ import UIComponent from "sap/ui/core/UIComponent";
 import DialogManager from "ui5/misc/util/dialog/DialogManager";
 import MessageHandler from "ui5/misc/util/messaging/MessageHandler";
 import MessageBoxSequencer from "ui5/misc/util/messageBoxSequencer/MessageBoxSequencer";
+import WebSocketService from "ui5/misc/util/websocket/WebSocketService";
 
 /**
  * @namespace demo.util.app
@@ -11,6 +12,7 @@ export default class Component extends UIComponent {
 	private dialogManager!: DialogManager;
 	private messageHandler!: MessageHandler;
 	private messageBoxSequencer!: MessageBoxSequencer;
+	private webSocketService!: WebSocketService;
 
 	public static metadata = {
 		manifest: "json",
@@ -25,6 +27,7 @@ export default class Component extends UIComponent {
 		});
 		this.messageHandler = new MessageHandler();
 		this.messageBoxSequencer = new MessageBoxSequencer();
+		this.webSocketService = new WebSocketService();
 		this.setModel(this.messageHandler.getMessageModel(), "message");
 		// The v2/v4 OData models are declared in manifest.json; super.init()
 		// instantiates them before this point. Routing the messageChange events
@@ -47,9 +50,14 @@ export default class Component extends UIComponent {
 		return this.messageBoxSequencer;
 	}
 
+	public getWebSocketService(): WebSocketService {
+		return this.webSocketService;
+	}
+
 	public exit(): void {
 		this.dialogManager.destroy();
 		this.messageHandler.destroy();
 		this.messageBoxSequencer.destroy();
+		this.webSocketService.destroy();
 	}
 }
