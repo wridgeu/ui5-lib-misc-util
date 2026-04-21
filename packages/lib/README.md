@@ -267,7 +267,7 @@ Fragments that do not declare a `controllerName` run against the root view's con
 
 ### messaging
 
-Centralized, component-scoped message handling with i18n support, display mode control, HTTP error categorization, and integration with UI5's global `MessageModel`.
+Centralized, component-scoped message handling with display mode control, HTTP error categorization, and integration with UI5's global `MessageModel`.
 
 ```typescript
 import MessageHandler from "ui5/misc/util/messaging/MessageHandler";
@@ -277,7 +277,7 @@ export default class Component extends UIComponent {
 
 	public init(): void {
 		super.init();
-		this.messageHandler = new MessageHandler(this);
+		this.messageHandler = new MessageHandler();
 		this.setModel(this.messageHandler.getMessageModel(), "message");
 	}
 
@@ -290,23 +290,59 @@ export default class Component extends UIComponent {
 }
 ```
 
+`MessageHandler` takes plain strings: every `text`, `title`, `description`, `closeLabel`, and `actions` entry is a verbatim string passed to the underlying UI5 surface (`MessageToast.show`, `MessageBox.*`, `new Message({ message })`). The handler never resolves i18n keys on behalf of the caller. When translation is needed, resolve it explicitly against your own `ResourceBundle`:
+
+```typescript
+const bundle = await this.getOwnerComponent().getModel("i18n").getResourceBundle();
+handler.showSuccess(bundle.getText("success.saved") ?? "");
+```
+
+For frequent parameterized lookups, a `BaseController` helper keeps call sites short:
+
+```typescript
+// BaseController.ts
+public async showI18n(
+	type: "success" | "error" | "warning" | "info",
+	key: string,
+	args?: string[],
+	options?: IShowMethodOptions,
+): Promise<void> {
+	const bundle = await this.getResourceBundle();
+	const text = bundle.getText(key, args) ?? key;
+	const handler = this.getOwnerComponent().getMessageHandler();
+	switch (type) {
+		case "success": handler.showSuccess(text, options); break;
+		case "error":   handler.showError(text, options);   break;
+		case "warning": handler.showWarning(text, options); break;
+		case "info":    handler.showInfo(text, options);    break;
+	}
+}
+
+// usage
+await this.showI18n("success", "msg.orderLoaded", [orderId]);
+```
+
+Same shape works for `addMessage`, `confirm`, and `showMessageView`.
+
+The library doesn't ship a built-in version because the resource bundle's access path is app-specific: which model name holds it in the manifest, whether it loads sync or async, and where on the controller chain the lookup helper sits. A built-in would have to pick one of those for everyone.
+
 Display modes: `TOAST` (transient), `BOX` (modal), `POPOVER` (non-intrusive via MessageModel).
 
 ```typescript
 // Convenience methods with default display modes
-handler.showError("{i18n>error.loadFailed}", { error }); // default: BOX
-handler.showSuccess("{i18n>success.saved}"); // default: TOAST
-handler.showWarning("{i18n>warning.unsaved}"); // default: BOX
-handler.showInfo("{i18n>info.hint}"); // default: TOAST
+handler.showError("Loading failed", { error }); // default: BOX
+handler.showSuccess("Saved"); // default: TOAST
+handler.showWarning("Unsaved changes"); // default: BOX
+handler.showInfo("Hint text"); // default: TOAST
 
 // HTTP error handling with auto-categorization
-handler.handleHttpError(error, "{i18n>error.http}");
+handler.handleHttpError(error, "Request failed");
 
 // Confirmation dialogs
 handler.confirm({
-	messageKey: "{i18n>confirm.delete}",
-	titleKey: "{i18n>confirm.title}",
-	actions: ["{i18n>delete}", "{i18n>cancel}"],
+	text: "Delete this entry?",
+	title: "Confirmation",
+	actions: ["Delete", "Cancel"],
 	onClose: (selectedIndex) => {
 		if (selectedIndex === 0) performDelete();
 	},
@@ -350,7 +386,7 @@ Batches of 2+ surviving messages dispatch through `showMessageView`, which opens
 
 ```typescript
 handler.showMessageView(someMessages, {
-	titleKey: "{i18n>errors.title}",
+	title: "Errors",
 	groupName: "Batch",
 	onClose: (closedByUser) => {
 		if (closedByUser) refresh();
@@ -359,6 +395,46 @@ handler.showMessageView(someMessages, {
 ```
 
 Calling `attachToModel` twice with the same processor replaces the prior subscription (detach + re-attach with the new options). Different processors keep independent subscriptions. All subscriptions are detached in `destroy()`.
+
+#### V2 vs V4 message pipelines
+
+Both V2 and V4 `ODataModel` extend `MessageProcessor`. `attachToModel` works for both: it listens to `messageChange` on the model and routes whatever the model's internal parser produces.
+
+V2 lets consumers inject a custom `ODataMessageParser` subclass via `model.setMessageParser(...)`. That is the hook for non-standard response headers or body shapes.
+
+V4 has no equivalent. The model handles `sap-messages` headers and `@Common.Messages` annotations natively, behind private internals. For non-standard custom messages in V4, the practical paths are: a side-channel `fetch()` after the binding resolves (see the demo's Layer C handler below), a `fetch` interceptor at the global level, or a thin model wrapper.
+
+#### HTTP error categorization
+
+`handleHttpError(error, text, options?)` extracts the HTTP status from `error.status` / `error.statusCode`, runs it through a categorizer, logs with the resolved category, and shows the result through `show()`. The default status-to-category mapping lives on the `ErrorCategory` enum: `NETWORK` (status 0 / undefined), `AUTHENTICATION` (401), `AUTHORIZATION` (403), `NOT_FOUND` (404), `VALIDATION` (422), `BUSINESS_LOGIC` (other 4xx), `TECHNICAL` (5xx), `UNKNOWN` (anything else).
+
+The default routes every category as `MessageType.Error` + `MessageDisplayMode.BOX`. To change that app-wide, pass a `categorize` callback to the constructor. The callback receives the error and the extracted status, and returns the routing decision:
+
+```typescript
+import MessageType from "sap/ui/core/message/MessageType";
+import MessageHandler from "ui5/misc/util/messaging/MessageHandler";
+import { ErrorCategory, MessageDisplayMode } from "ui5/misc/util/messaging/types";
+
+this.messageHandler = new MessageHandler({
+	categorize: (_error, status) => {
+		if (status === 422) {
+			return {
+				category: ErrorCategory.VALIDATION,
+				type: MessageType.Warning,
+				displayMode: MessageDisplayMode.POPOVER,
+			};
+		}
+		// Fall through to default-ish routing for everything else.
+		return {
+			category: ErrorCategory.TECHNICAL,
+			type: MessageType.Error,
+			displayMode: MessageDisplayMode.BOX,
+		};
+	},
+});
+```
+
+Use `messageHandler.setCategorize(fn)` to swap the callback at runtime. Per-call options on `handleHttpError(error, text, options)` (`type`, `displayMode`, `title`) win over the categorizer's result, so one call can still override the app-wide routing without replacing the categorizer.
 
 #### Integration scenarios
 
@@ -1803,7 +1879,6 @@ Every module in this library can be lifted out and reused on its own. The full w
 
 - Native ES module, TypeScript consumption, UI5 library extraction, and manual integration paths, with scope limits and per-path checklists.
 - API Compatibility Reference for OpenUI5 1.118 / 1.119 / 1.120 replacements when targeting older runtimes.
-- Internal API Dependencies (the `BindingParser.simpleParser()` usage in `messaging`) and fallback options.
 
 ## License
 

@@ -7,12 +7,31 @@
 		"description": "{{appDescription}}",
 		"applicationVersion": {
 			"version": "1.0.0"
+		},
+		"dataSources": {
+			"ewmV2": {
+				"uri": "/sap/opu/odata/sap/API_WAREHOUSEORDER_2/",
+				"type": "OData",
+				"settings": {
+					"odataVersion": "2.0",
+					"localUri": "mockdata/v2/metadata.xml"
+				}
+			},
+			"ewmV4": {
+				"uri": "/sap/opu/odata4/sap/api_warehouseorder/srvd_a2x/sap/api_warehouseorder/0001/",
+				"type": "OData",
+				"settings": {
+					"odataVersion": "4.0",
+					"localUri": "mockdata/v4/metadata.xml"
+				}
+			}
 		}
 	},
 	"sap.ui": {
 		"technology": "UI5"
 	},
 	"sap.ui5": {
+		"handleValidation": true,
 		"dependencies": {
 			"minUI5Version": "1.127.0",
 			"libs": {
@@ -45,6 +64,20 @@
 					"async": true,
 					"supportedLocales": [""],
 					"fallbackLocale": ""
+				}
+			},
+			"v2": {
+				"dataSource": "ewmV2",
+				"type": "sap.ui.model.odata.v2.ODataModel",
+				"settings": {
+					"useBatch": true
+				}
+			},
+			"v4": {
+				"dataSource": "ewmV4",
+				"type": "sap.ui.model.odata.v4.ODataModel",
+				"settings": {
+					"operationMode": "Server"
 				}
 			}
 		},
@@ -101,6 +134,16 @@
 					"name": "focus",
 					"pattern": "focus",
 					"target": "focus"
+				},
+				{
+					"name": "messagingOData",
+					"pattern": "messaging-odata",
+					"target": "messagingOData"
+				},
+				{
+					"name": "odataPromisifier",
+					"pattern": "odata-promisifier",
+					"target": "odataPromisifier"
 				}
 			],
 			"targets": {
@@ -138,6 +181,14 @@
 				},
 				"focus": {
 					"viewName": "Focus",
+					"viewLevel": 2
+				},
+				"messagingOData": {
+					"viewName": "MessagingOData",
+					"viewLevel": 2
+				},
+				"odataPromisifier": {
+					"viewName": "ODataPromisifier",
 					"viewLevel": 2
 				}
 			}

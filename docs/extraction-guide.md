@@ -124,11 +124,4 @@ When extracting modules for use with UI5 versions below 1.127, the following API
 
 ## Internal API Dependencies
 
-The messaging module uses `BindingParser.simpleParser()` from `sap/ui/base/BindingParser` for i18n binding syntax parsing. This is not a public API.
-
-If the `messaging` module is extracted and the internal-API dependency must be avoided, two fallback options exist:
-
-- **Regex-based extraction.** `{model>key}` and `{key}` tokens follow a narrow syntax; a small regex (roughly `/^\{(?:(\w+)>)?([^}]+)\}$/`) covers the shapes the module actually emits. This drops the internal-API reference at the cost of rejecting expression-binding syntax (`{= ... }`) and composite bindings.
-- **Inline the minimal binding parse.** `BindingParser.simpleParser` is ~30 lines of pure string logic. If the internal-API risk matters more than binary footprint, copy the parts the module uses into the extracted package.
-
-The risk with the internal API is narrow: `BindingParser` has been stable across all versions the library supports, but it is not covered by the compatibility contract and could be renamed or restructured without a deprecation cycle.
+No internal UI5 APIs are currently in use. All modules rely on the public surface; extraction requires no private-API escape hatches.

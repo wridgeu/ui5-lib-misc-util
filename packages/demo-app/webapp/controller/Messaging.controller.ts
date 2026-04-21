@@ -40,7 +40,7 @@ export default class Messaging extends BaseController {
 			.getMessageHandler()
 			.show({
 				type: typeMap[messageType] ?? MessageType.Information,
-				messageKey: text,
+				text,
 				displayMode: modeMap[displayMode] ?? MessageDisplayMode.TOAST,
 			});
 
@@ -76,8 +76,7 @@ export default class Messaging extends BaseController {
 	public onAddMessage(): void {
 		this.getOwnerComponent().getMessageHandler().addMessage({
 			type: MessageType.Warning,
-			messageKey: "Unsaved changes detected",
-			group: "Validation",
+			text: "Unsaved changes detected",
 		});
 		MessageToast.show("Message added to MessageModel");
 		this.logEvent("addMessage: Warning - Unsaved changes detected");
@@ -93,8 +92,8 @@ export default class Messaging extends BaseController {
 		this.getOwnerComponent()
 			.getMessageHandler()
 			.confirm({
-				messageKey: "Are you sure you want to proceed?",
-				titleKey: "Confirmation",
+				text: "Are you sure you want to proceed?",
+				title: "Confirmation",
 				actions: ["Proceed", "Cancel"],
 				emphasizedAction: 0,
 				onClose: (index) => {
