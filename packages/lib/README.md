@@ -168,6 +168,8 @@ Add the package to your `tsconfig.json` types:
 
 ### dialog
 
+> API reference below. For consumer recipes (declaring dialogs by key, fluent `.on()` event wiring, stacked-dialog LIFO close, fragment-owned controllers) see [demo-app README § dialog](../demo-app/README.md#dialog).
+
 Fragment-based overlay lifecycle management. Handles dynamic loading of fragments and controllers, deferred event attachment, overlay type detection (Dialog, Popover, ResponsivePopover), dependency ownership, and caching.
 
 > **Credit**: The `DialogManager` / `DialogProvider` / `AbstractDialogController` pattern is based on the dialog management approach presented by the UI5 Team at SAP during [UI5ers Live](https://youtu.be/bTzFt96yYzk?t=560). This implementation adapts and extends the original with promise-based lifecycle, explicit cache modes, dependency target selection, and a focus-restoration fix for popovers.
@@ -266,6 +268,8 @@ export default class CreateItemController extends AbstractDialogController {
 Fragments that do not declare a `controllerName` run against the root view's controller. In that case, do not extend `AbstractDialogController`: the manager will not call its lifecycle hooks, and the owning controller already has access to the dialog via `this.byId(...)`.
 
 ### messaging
+
+> API reference below. For consumer recipes (display-mode routing, convenience methods, i18n-aware call sites, `addMessage` / `clearMessages` persistence, `confirm` with index-based `onClose`) see [demo-app README § messaging](../demo-app/README.md#messaging). The `attachToModel` / dispatcher / custom parser / Layer C flows pair with the [odata](../demo-app/README.md#odata) demo.
 
 Centralized, component-scoped message handling with display mode control, HTTP error categorization, and integration with UI5's global `MessageModel`.
 
@@ -550,6 +554,8 @@ odataModel.read("/Orders", {
 
 ### messageBoxSequencer
 
+> API reference below. For consumer recipes (batched queueing with a template, single-message queueing, per-box `MessageBox` options override) see [demo-app README § messageBoxSequencer](../demo-app/README.md#messageboxsequencer).
+
 Ensures `MessageBox` dialogs are shown one at a time in FIFO order. When a MessageBox is already open, subsequent calls are queued and shown sequentially as each is closed.
 
 ```typescript
@@ -565,6 +571,8 @@ this.messageBoxSequencer.handleMessage("Third message", { icon: MessageBox.Icon.
 ```
 
 ### websocket
+
+> API reference below. The runnable demo view is deferred to [#70](https://github.com/wridgeu/ui5-lib-misc-util/issues/70) (PCP support); [demo-app README § websocket](../demo-app/README.md#websocket) is a stub pointing back here until that lands.
 
 WebSocket communication service with EventProvider-based eventing, custom message parsers, dynamic action registry, and automatic reconnection via exponential backoff.
 
@@ -594,6 +602,8 @@ this.wsService.attachEvent("retryScheduled", (event) => {
 ```
 
 ### odata
+
+> API reference below. For consumer recipes (promisified V2 CRUD against a mockserver, `callFunction` with a parent-LOCK rejection path, dispatcher-into-DialogManager, custom `ODataMessageParser` for non-standard headers, V2/V4 Layer C synthesis, `ControlMessageProcessor` client-side validation) see [demo-app README § odata](../demo-app/README.md#odata).
 
 Promise-based wrapper for the OData V2 model's callback-based API.
 
@@ -632,6 +642,8 @@ const orderResult = await this.getOwnerComponent()
 ```
 
 ### focus
+
+> API reference below. For consumer recipes (controller-scoped lifecycle, queued `set()` with last-wins semantics, `force()` preemption, observing focus via `onfocusin`) see [demo-app README § focus](../demo-app/README.md#focus).
 
 Focus management for timing gaps where UI5's built-in `FocusHandler` cannot yet target the control. Typical scenarios: async fragment loading (the focus target does not exist at the time `focus()` is called), view navigation with cached views (the previously-focused control is no longer in the DOM), and dialog content that is rendered after the dialog attaches to its parent. The helper queues focus until the end of the current tick; the last call in a tick wins.
 
@@ -677,6 +689,8 @@ export default class Main extends Controller {
 UI5 already saves/restores focus across re-renders via its internal `FocusHandler`. This utility addresses timing gaps UI5's own handler does not: `setTimeout(fn, 0)` for the last-call-wins window, an explicit `{ delay: ms }` escape hatch for environment/timing scenarios outside the framework's control, and an `onAfterRendering` delegate for any target still not focusable when the tick (or explicit delay) ends. Focus is applied via `element.applyFocusInfo({ selectionStart: 0, selectionEnd })` so `sap.m.InputBase` descendants (Input, TextArea, MaskInput) get select-all-on-focus through the public API; non-input controls' base implementation just calls `focus()`.
 
 ### gridvis/dynamicgrid
+
+> API reference below. For consumer recipes (minimal JSONModel binding, merge / unmerge through anchor items, custom CSS for domain states, `setProperty` vs. `setData` merge for topology changes) see [demo-app README § gridvis/dynamicgrid](../demo-app/README.md#gridvisdynamicgrid).
 
 Row/column-positioned grid of cells with adaptive space redistribution when cells are absent. Unlike CSS Grid, which sizes tracks globally for all rows and all columns at once, `DynamicGrid` redistributes vertical track space per-column and horizontal track space per-row. A missing cell in one column grows the remaining cells of that column only, leaving neighbouring columns unchanged. Each item carries `fillDirection` (`None` / `Row` / `Column`) and `fillScope` (`All` / `Neighbors`) hints that act as barriers and scoping rules for the redistribution passes.
 
@@ -814,6 +828,8 @@ Planned enhancements tracked as follow-up issues:
 - Extended Change Detection on the `items` aggregation: preserve cell DOM (and its internal state) across model updates that do not mutate topology.
 
 ### gridvis/advancedtablar
+
+> API reference below. For consumer recipes (standard bound grid, rotation-aware custom content via `CustomData`, `dropFilter` for position rules, the `cellWidth="auto"` + DnD gotcha) see [demo-app README § gridvis/advancedtablar](../demo-app/README.md#gridvisadvancedtablar).
 
 CSS Grid-based control for visualizing items positioned on a grid. Supports arbitrary dimensions, cell spanning, rotation (0/90/180/270), drag-and-drop with position swapping, and click-to-cell mapping.
 
@@ -1162,6 +1178,8 @@ rule at the same specificity wins by source order:
 
 ### gridvis/tablar
 
+> API reference below. For consumer recipes (state-styled cells, arbitrary SAPUI5 content via `TablarItem.content`, when to prefer Tablar over AdvancedTablar or Tote) see [demo-app README § gridvis/tablar](../demo-app/README.md#gridvistablar).
+
 Simplified sibling of `gridvis/advancedtablar` for consumers who want CSS-Grid + drag-and-drop without rotation, animation, or NearestFit placement.
 
 > For compartmentalized-container visualization with no item rearrangement, see [`gridvis/tote`](#gridvistote).
@@ -1383,6 +1401,8 @@ data binding inside a `Select` or similar control. The same pattern applies to
 all other registered gridvis enums (`Design`, `StartCorner`, etc.).
 
 ### gridvis/tote
+
+> API reference below. For consumer recipes (four-corner fragment layout with `FlexBox justifyContent="SpaceBetween" + height="100%" + renderType="Bare"`, `header` aggregation override, toggle-off selection feedback, responsive-sizing gotcha with `.sapMFlexItem`) see [demo-app README § gridvis/tote](../demo-app/README.md#gridvistote).
 
 `Tote` visualizes a handling unit as a segmented grid of compartments, each compartment representing a sub-HU. The control renders the top-level HU identity in a native header, places segments by their logical position (`logPos`), and tracks a single selected segment with two-way binding support. For sibling-control comparison, see [the gridvis control chooser](#gridvis-chooser).
 
