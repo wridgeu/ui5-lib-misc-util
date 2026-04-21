@@ -1,8 +1,6 @@
 # ui5.misc.util demo-app
 
-This is the **consumer-notes hub** for `ui5.misc.util`. Every section below pairs with a module section in [`packages/lib/README.md`](../lib/README.md): the lib README carries API reference, installation modes, and design rationale; this README carries named recipes with snippets lifted from the demo views.
-
-Every snippet here is lifted verbatim from a file in `packages/demo-app/webapp/`. If a snippet looks outdated, grep the cited path: the lived code is the source of truth.
+Consumer-notes hub for `ui5.misc.util`. Each section pairs with a module in [`packages/lib/README.md`](../lib/README.md): the lib README carries API reference, installation modes, and design rationale; this README carries named recipes with snippets from the demo views and a link to the file each snippet comes from.
 
 ## Table of contents
 
@@ -111,7 +109,25 @@ See: [`Dialog.controller.ts` lines 62-79](webapp/controller/Dialog.controller.ts
 
 ### Recipe: fragment-owned controller subclassing `AbstractDialogController`
 
-When a fragment declares its own `controllerName`, that controller must subclass `AbstractDialogController` from the library. The base enforces the lifecycle hooks DialogManager invokes (`onData`, `onInit`, `onBeforeRendering`, `onAfterRendering`, `onExit`) and provides `fragmentById()` plus `fireXEvent()` helpers. Fragments without a declared controller run against the root view's controller (see the dispatcher recipe in [odata](#odata) for the canonical example of the fragment-owned path).
+When a fragment declares its own `controllerName`, that controller must subclass `AbstractDialogController` from the library. The base enforces the lifecycle hooks DialogManager invokes (`onData`, `onInit`, `onBeforeRendering`, `onAfterRendering`, `onExit`) and provides `getRootControl()` / `fragmentById()` / `fireXEvent()` helpers. Fragments without a declared controller run against the root view's controller.
+
+The [dispatcher recipe in odata](#odata) opens a fragment whose controller looks like this:
+
+```typescript
+export default class DispatchedMessagesDialogController extends AbstractDialogController {
+	public onData(data: object | Context | BaseObject | null): void {
+		const dialog = this.getRootControl<Dialog>();
+		if (!dialog) return;
+		dialog.setModel(data as JSONModel, "dispatched");
+	}
+
+	public onClose(): void {
+		this.getRootControl<Dialog>()?.close();
+	}
+}
+```
+
+See: [`controller/dialogs/DispatchedMessagesDialogController.controller.ts`](webapp/controller/dialogs/DispatchedMessagesDialogController.controller.ts).
 
 ### Known gotchas
 
@@ -225,16 +241,16 @@ See: [`MessageBoxSequencer.controller.ts` lines 23-35](webapp/controller/Message
 
 ### Recipe: queue a single templated message
 
-Same API, one call. Useful when the queue is driven by events arriving over time (websocket notifications, save-flow warnings) rather than a batch.
+Same API, one call. Useful when the queue is driven by events arriving over time (save-flow warnings, notifications) rather than a batch.
 
 ```typescript
+const template = model.getProperty("/messageTemplate") as string;
+const message = template.replace("#index", "1");
 const seq = this.getOwnerComponent().getMessageBoxSequencer();
-seq.handleMessage("First message in the queue.");
-seq.handleMessage("Second message - shown after the first is closed.");
-seq.handleMessage("Third and final message.");
+seq.handleMessage(message);
 ```
 
-See: [`MessageBoxSequencer.controller.ts` lines 48-55](webapp/controller/MessageBoxSequencer.controller.ts#L48-L55).
+See: [`MessageBoxSequencer.controller.ts` lines 38-45](webapp/controller/MessageBoxSequencer.controller.ts#L38-L45).
 
 ### Known gotchas
 
@@ -322,21 +338,28 @@ public onV2LayerC(): void {
     const v2 = this.getView()!.getModel("v2") as V2ODataModel;
     v2.read(LAYER_C_KEY_V2, {
         success: (_oData: unknown, response: { body: string }) => {
-            const parsed = JSON.parse(response.body) as { d?: ILayerCPayload };
-            const custom = parsed.d?._customError;
-            if (!custom) return;
-            Messaging.addMessages([new Message({
-                type: mapSeverity(custom.severity),
-                message: custom.text,
-                processor: v2,
-                persistent: false,
-            })]);
+            try {
+                const parsed = JSON.parse(response.body) as { d?: ILayerCPayload };
+                const custom = parsed.d?._customError;
+                if (!custom) return;
+                Messaging.addMessages([
+                    new Message({
+                        type: mapSeverity(custom.severity),
+                        message: custom.text,
+                        code: custom.code,
+                        processor: v2,
+                        persistent: false,
+                    }),
+                ]);
+            } catch {
+                // Non-JSON body or shape mismatch: leave the successful read alone.
+            }
         },
     });
 }
 ```
 
-See: [`MessagingOData.controller.ts` lines 296-320](webapp/controller/MessagingOData.controller.ts#L296-L320).
+See: [`MessagingOData.controller.ts` lines 296-321](webapp/controller/MessagingOData.controller.ts#L296-L321).
 
 ### Recipe: Layer C synthesis for V4 (side-channel fetch)
 
@@ -345,17 +368,26 @@ V4's `bindContext().requestObject()` strips the `_customError` sibling before th
 ```typescript
 public async onV4LayerC(): Promise<void> {
     const v4 = this.getView()!.getModel("v4") as V4ODataModel;
-    const url = v4.getServiceUrl() + LAYER_C_URL_V4;
-    const response = await fetch(url, { headers: { Accept: "application/json" } });
-    const body = (await response.json()) as ILayerCPayload;
-    const custom = body?._customError;
-    if (!custom) return;
-    Messaging.addMessages([new Message({
-        type: mapSeverity(custom.severity),
-        message: custom.text,
-        processor: v4,
-        persistent: false,
-    })]);
+    const handler = this.getOwnerComponent().getMessageHandler();
+    try {
+        const url = v4.getServiceUrl() + LAYER_C_URL_V4;
+        const response = await fetch(url, { headers: { Accept: "application/json" } });
+        const body = (await response.json()) as ILayerCPayload;
+        const custom = body?._customError;
+        if (!custom) return;
+        Messaging.addMessages([
+            new Message({
+                type: mapSeverity(custom.severity),
+                message: custom.text,
+                code: custom.code,
+                processor: v4,
+                persistent: false,
+            }),
+        ]);
+    } catch (err) {
+        const bundle = await this.getResourceBundle();
+        handler.showError(bundle.getText("messagingOData.layerCFailed") ?? "", { error: err });
+    }
 }
 ```
 
@@ -539,7 +571,7 @@ See: [`Focus.controller.ts` lines 27-50](webapp/controller/Focus.controller.ts#L
 
 ## gridvis/dynamicgrid
 
-`DynamicGrid` renders a row/column-positioned grid where absent cells (`present=false`) yield their space to remaining cells in the same column (vertical pass) and then the same row (horizontal pass). Each item's `fillDirection` / `fillScope` control propagation. Designed for backend-emitted shapes: warehouse bins, server racks, parking maps, shelving.
+`DynamicGrid` renders a row/column-positioned grid where absent cells (`present=false`) yield their space to remaining cells in the same column (vertical pass) and then the same row (horizontal pass). The library calls this Adaptive Track Redistribution; each item's `fillDirection` / `fillScope` control propagation. Designed for backend-emitted shapes: warehouse bins, server racks, parking maps, shelving.
 
 **Demo view:** [`view/GridvisDynamicGrid.view.xml`](webapp/view/GridvisDynamicGrid.view.xml) · [`controller/GridvisDynamicGrid.controller.ts`](webapp/controller/GridvisDynamicGrid.controller.ts)
 
@@ -565,7 +597,7 @@ See: [`GridvisDynamicGrid.view.xml` lines 72-82](webapp/view/GridvisDynamicGrid.
 
 ### Recipe: merge selected cells into one anchor
 
-Find the bounding rectangle of the selected items, grow the top-left anchor to cover the rectangle, and mark every item inside the rectangle (other than the anchor) as `present=false`. ATR takes over and redistributes the vacated rows/columns into the anchor.
+Find the bounding rectangle of the selected items, grow the top-left anchor to cover the rectangle, and mark every item inside the rectangle (other than the anchor) as `present=false`. The redistribution pass takes over and reclaims the vacated rows and columns into the anchor.
 
 ```typescript
 public onMerge(_event: Event): void {
@@ -604,21 +636,27 @@ The demo's state stylesheet lives at [`webapp/css/gridvis-dynamicgrid-states.css
 
 ## gridvis/advancedtablar
 
-`AdvancedTablar` is the feature-rich CSS-Grid control: rotation, placement modes (Strict / NearestFit), swap modes (Single / Multi), drag lifecycle events, indicator overlays. The demo is a playground: scenario presets toggle the full property surface side-by-side and a content-preset mode showcases rotation-aware custom content.
+`AdvancedTablar` is the feature-rich CSS-Grid control: rotation, placement modes (Strict / NearestFit), swap modes (Single / Multi), indicator overlays, `dropFilter` for position-based drop rules. The demo is a playground: scenario presets toggle the full property surface side by side, and a content-preset mode showcases rotation-aware custom content.
 
 **Demo view:** [`view/GridvisAdvancedTablar.view.xml`](webapp/view/GridvisAdvancedTablar.view.xml) · [`controller/GridvisAdvancedTablar.controller.ts`](webapp/controller/GridvisAdvancedTablar.controller.ts)
 
 ### Recipe: standard bound `AdvancedTablar`
 
-Items bind column/row coordinates, spans, state, and `locked`. The container props (`columns`, `rows`, `cellWidth`, `cellHeight`, `gap`) come from a playground model so the scenario presets can mutate them at runtime.
+Items bind column/row coordinates, spans, state, and `locked`. Container props (`columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, `rotation`, `cornerShape`, `design`, and the DnD toggles) all bind to a playground model so the demo's scenario presets can mutate them at runtime; a production app typically hard-codes most of these.
 
 ```xml
 <advancedtablar:AdvancedTablar id="demoAdvancedTablar"
     columns="{playground>/columns}" rows="{playground>/rows}"
     cellWidth="{playground>/cellWidth}" cellHeight="{playground>/cellHeight}"
     width="{playground>/width}" height="{playground>/height}"
+    gap="{playground>/gap}"
+    rotation="{= parseInt(${playground>/rotation}) }"
+    cornerShape="{playground>/cornerShape}"
+    design="{playground>/design}"
     dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
     swapMode="{playground>/swapMode}"
+    dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"
+    showSwapDestination="{playground>/showSwapDestination}"
     placementMode="{playground>/placementMode}"
     press=".onCellPress"
     dropRequested=".onDropRequested"
@@ -659,41 +697,18 @@ See: [`GridvisAdvancedTablar.view.xml` lines 269-279](webapp/view/GridvisAdvance
 
 ### Recipe: `dropFilter` for position-based drop rules
 
-`dropFilter` is a setter, not a bindable property. Install in `onInit` (or whenever the rule changes). Returning `false` paints the indicator `blocked` during the drag _and_ prevents the drop. For finer control that lets the user see the full swap preview before rejection, use `dropRequested.preventDefault()` instead.
+`dropFilter` is a setter, not a bindable property. Install it once (in `onInit` or whenever the rule changes), or clear it by passing `null`. Returning `false` paints the drop indicator `blocked` during the drag and prevents the drop. For finer control that lets the user see a full swap preview before rejection, use `dropRequested.preventDefault()` instead.
+
+The demo's "No-drop zones: dropFilter" mode installs a filter that vetoes any target inside a static set of cells:
 
 ```typescript
-const tablar = this.byId("demoAdvancedTablar") as AdvancedTablar;
-tablar.setDropFilter((draggedItem, col, row, occupyingItems, displacedPlacements) => {
-	// Example: rows 5 and 6 are reserved batch slots for non-batch items.
-	if ((row === 5 || row === 6) && !draggedItem.getBindingContext()?.getProperty("isBatch")) {
-		return false;
-	}
-	return true;
-});
+const filter = (_draggedItem: AdvancedTablarItem, col: number, row: number) =>
+	!GridvisAdvancedTablar.NO_DROP_CELLS.some((c) => c.col === col && c.row === row);
+(this.byId("demoAdvancedTablar") as AdvancedTablar)?.setDropFilter(filter);
+(this.byId("demoAdvancedTablarCustom") as AdvancedTablar)?.setDropFilter(filter);
 ```
 
-Pattern lives at [`GridvisAdvancedTablar.controller.ts` lines 184-190](webapp/controller/GridvisAdvancedTablar.controller.ts#L184-L190); adapt to your rule.
-
-### Recipe: drag lifecycle wiring
-
-`dragStart` is cancelable (veto the drag before it begins); `dragEnd` is observational (cleanup regardless of drop outcome). Use these for "highlight droppable zones while dragging" visual state, resetting it on `dragEnd`.
-
-```typescript
-onDragStart(event: AdvancedTablar$DragStartEvent): void {
-    const item = event.getParameter("draggedItem");
-    if (this.isLocked(item)) {
-        event.preventDefault();
-    } else {
-        this.dimNonDroppableZones();
-    }
-}
-
-onDragEnd(): void {
-    this.clearZoneHighlights();
-}
-```
-
-See the drag-event wiring in [`GridvisAdvancedTablar.controller.ts` lines 145-150, 275-293](webapp/controller/GridvisAdvancedTablar.controller.ts#L145-L150).
+See: [`GridvisAdvancedTablar.controller.ts` lines 184-190](webapp/controller/GridvisAdvancedTablar.controller.ts#L184-L190). The enclosing `applyNoDropMode` method at line 166 strips prior placeholders and handles the alternative "locked placeholder" mode.
 
 ### Known gotchas
 
@@ -718,8 +733,14 @@ Bind `state` to a model path and let the library's four default states (`success
 ```xml
 <tablar:Tablar id="demoTablar"
     columns="{playground>/columns}" rows="{playground>/rows}"
+    cellWidth="{playground>/cellWidth}" cellHeight="{playground>/cellHeight}"
+    width="{playground>/width}" height="{playground>/height}"
+    gap="{playground>/gap}"
+    cornerShape="{playground>/cornerShape}"
+    design="{playground>/design}"
     dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
     press=".onCellPress"
+    dropRequested=".onDropRequested"
     drop=".onCellDrop"
     items="{tablar>/items}">
     <tablar:TablarItem

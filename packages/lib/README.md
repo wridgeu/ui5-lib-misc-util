@@ -829,7 +829,7 @@ Planned enhancements tracked as follow-up issues:
 
 ### gridvis/advancedtablar
 
-> API reference below. For consumer recipes (standard bound grid, rotation-aware custom content via `CustomData`, `dropFilter` for position rules, drag lifecycle wiring, the `cellWidth="auto"` + DnD gotcha) see [demo-app README § gridvis/advancedtablar](../demo-app/README.md#gridvisadvancedtablar).
+> API reference below. For consumer recipes (standard bound grid, rotation-aware custom content via `CustomData`, `dropFilter` for position rules, the `cellWidth="auto"` + DnD gotcha) see [demo-app README § gridvis/advancedtablar](../demo-app/README.md#gridvisadvancedtablar).
 
 CSS Grid-based control for visualizing items positioned on a grid. Supports arbitrary dimensions, cell spanning, rotation (0/90/180/270), drag-and-drop with position swapping, and click-to-cell mapping.
 
