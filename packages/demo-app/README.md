@@ -435,6 +435,8 @@ private _openDispatchedDialog(): void {
 
 See: [`MessagingOData.controller.ts` lines 444-483](webapp/controller/MessagingOData.controller.ts#L444-L483). Fragment: [`view/dialogs/DispatchedMessagesDialog.fragment.xml`](webapp/view/dialogs/DispatchedMessagesDialog.fragment.xml).
 
+The demo imports `_debounce` from `sap/base/util/restricted/_debounce` (UI5 internal). Any equivalent debounce will do: a hand-rolled `setTimeout`-based one, `lodash.debounce`, or whatever your app already uses. The pattern (batch dispatcher callbacks, open the dialog once) is what matters.
+
 ### Recipe: promisified V2 CRUD
 
 `ODataV2ModelPromisifier` wraps the callback-based V2 model into Promise-returning methods. The demo runs each operation through a shared `_run(label, invoke)` helper that times and logs the result.
