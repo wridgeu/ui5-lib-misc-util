@@ -572,7 +572,7 @@ this.messageBoxSequencer.handleMessage("Third message", { icon: MessageBox.Icon.
 
 ### websocket
 
-> API reference below. The runnable demo view is deferred to [#70](https://github.com/wridgeu/ui5-lib-misc-util/issues/70) (PCP support); [demo-app README § websocket](../demo-app/README.md#websocket) is a stub pointing back here until that lands.
+> API reference below. For consumer recipes (component-scoped lifecycle, PCP opt-in, inbound action registry, retry-strategy events, server-initiated disconnect scenarios, and the sibling UI5 custom middleware that mocks the server end for local development) see [demo-app README § websocket](../demo-app/README.md#websocket).
 
 WebSocket communication service with EventProvider-based eventing, custom message parsers, dynamic action registry, and automatic reconnection via exponential backoff.
 

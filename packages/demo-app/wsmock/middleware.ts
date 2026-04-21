@@ -25,7 +25,14 @@ import { WebSocketServer, type WebSocket } from "ws";
 // server-listening hook that returns a UI5-compatible middleware factory.
 import hook from "ui5-utils-express/lib/hook.js";
 
-import type { WSContext, WSHandler, WSInboundFrame, WSLog, WSRoute } from "./types.ts";
+import type {
+	WSContext,
+	WSHandler,
+	WSInboundFrame,
+	WSLog,
+	WSMiddlewareConfiguration,
+	WSRoute,
+} from "./types.ts";
 import { decode, encode, SUBPROTOCOL } from "./pcp.ts";
 
 interface LoadedRoute {
@@ -35,6 +42,13 @@ interface LoadedRoute {
 }
 
 interface FactoryParameters {
+	/**
+	 * `@ui5/logger/Logger` instance the UI5 tooling passes in. Structural
+	 * subset: `@ui5/logger` ships no type declarations, so we describe only
+	 * the levels we use. `debug` is optional because older logger versions
+	 * do not expose it; `createContext` falls back to `info` when it's
+	 * missing.
+	 */
 	log: {
 		info: (...args: unknown[]) => void;
 		warn: (...args: unknown[]) => void;
@@ -42,7 +56,9 @@ interface FactoryParameters {
 		debug?: (...args: unknown[]) => void;
 	};
 	options: {
-		configuration?: { routes?: WSRoute[] };
+		/** Value of `customMiddleware[].configuration` as declared in `ui5.yaml`. */
+		configuration?: Partial<WSMiddlewareConfiguration>;
+		/** Middleware name from `ui5.yaml` (unused here; UI5 tooling always provides it). */
 		middlewareName?: string;
 	};
 }

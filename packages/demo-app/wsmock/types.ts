@@ -37,10 +37,22 @@ export interface WSContext {
 	terminate: () => void;
 }
 
+/**
+ * Scoped logger handed to every handler callback through `ctx.log`. Each call
+ * is prefixed with the route's `[ws-mock:<mountPath>]` tag so output stays
+ * distinguishable when multiple routes are mounted. Backed by the
+ * `@ui5/logger/Logger` instance the UI5 tooling hands to the middleware
+ * factory, with `debug` falling back to `info` when the host logger does not
+ * expose one.
+ */
 export interface WSLog {
+	/** Informational message. */
 	info: (...args: unknown[]) => void;
+	/** Warning: something unusual happened but the connection is continuing. */
 	warn: (...args: unknown[]) => void;
+	/** Error: consumer bug, transport failure, or infrastructure issue. */
 	error: (...args: unknown[]) => void;
+	/** Verbose trace; prefer for per-frame logs that would be noisy at `info`. */
 	debug: (...args: unknown[]) => void;
 }
 
@@ -73,9 +85,29 @@ export interface WSInboundFrame {
  * unless the handler calls `ctx.close` or `ctx.terminate` explicitly.
  */
 export interface WSHandler {
+	/**
+	 * Called once per successful WebSocket upgrade, after subprotocol
+	 * negotiation has settled `ctx.mode`. Typical use: send a HELLO frame or
+	 * hydrate per-connection state.
+	 */
 	onConnect?: (ctx: WSContext) => void | Promise<void>;
+	/**
+	 * Fallback for inbound frames whose decoded `action` does not match any
+	 * key in `actions`. Receives the decoded frame plus the raw body so the
+	 * handler can opt into custom parsing. Not called when an `actions` entry
+	 * matches.
+	 */
 	onMessage?: (ctx: WSContext, frame: WSInboundFrame) => void | Promise<void>;
+	/**
+	 * Called after the WebSocket is closed (either peer). `code` is the close
+	 * code, `reason` is the utf-8 reason string (empty when none was sent).
+	 */
 	onClose?: (ctx: WSContext, code: number, reason: string) => void | Promise<void>;
+	/**
+	 * Action-name-to-callback map. When an inbound frame's decoded `action`
+	 * matches a key, its callback runs and `onMessage` is not invoked. The
+	 * callback receives the decoded `data` payload as-is.
+	 */
 	actions?: Record<string, (ctx: WSContext, data: unknown) => void | Promise<void>>;
 }
 
