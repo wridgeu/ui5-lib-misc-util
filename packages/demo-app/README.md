@@ -494,7 +494,7 @@ See: [`ODataPromisifier.controller.ts` lines 75-118](webapp/controller/ODataProm
 - Per-request `error` callbacks on V2 only suppress the V2 model's per-request console log. `attachToModel`'s `dispatcher` is what routes the rejection envelope to your UI; return `() => undefined` to silence the log without changing routing.
 - The V2 model constructor runs `sServiceUrl` and `oMetadata` synchronously, so the custom parser can be constructed immediately in `onInit` without awaiting anything. Both fields are accessed via a narrow `as unknown as {...}` cast because UI5 1.127's `.d.ts` does not expose them.
 - V4's `_customError` sibling is stripped by `requestObject()`; any side-channel fetch you use must target the same URL the binding would hit, otherwise message routing will diverge.
-- `ControlMessageProcessor` validation needs `sap.ui5.handleValidation: true` in `manifest.json` plus the attachment `handler.attachToModel(new ControlMessageProcessor(), { ... })`. The manifest flag registers the component's views with the Messaging service; without it, `ValueState` on bound inputs never produces a `Message`.
+- `ControlMessageProcessor` client-side validation needs `sap.ui5.handleValidation: true` in `manifest.json` (registers the component's views with UI5's Messaging service so bound-input type failures produce `Message` entries in the global `MessageModel`). That alone is enough for a `MessagePopover` bound to `message>/` to show them (the demo's pattern). To instead route validation messages through `MessageHandler`'s display pipeline (BOX / TOAST / dispatcher), also call `handler.attachToModel(new ControlMessageProcessor(), { ... })`.
 
 ---
 
@@ -715,7 +715,7 @@ See: [`GridvisAdvancedTablar.controller.ts` lines 184-190](webapp/controller/Gri
 ### Known gotchas
 
 - `cellWidth="auto"` combined with drag-and-drop fights UI5's DnD framework: UI5 adds `overflow: hidden` to `<html>` during drag (`sapUiDnDNoScrolling`), which hides the scrollbar and causes auto tracks to redistribute visibly. Prefer `1fr` (the default) or wrap the control in a fixed-width container.
-- Grid geometry (`columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, `rotation`) must be **stable during an active drag**. Changing `columns`, `rows`, or `rotation` is guarded (setters cancel the drag); `cellWidth` / `cellHeight` / `gap` are not. End the drag before mutating them.
+- Grid geometry (`columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, `rotation`) must be **stable during an active drag**. The `columns`, `rows`, and `rotation` setters are guarded and cancel an active keyboard drag; `cellWidth` / `cellHeight` / `gap` are not guarded at all. End the drag (Esc for keyboard, release for mouse) before mutating any of them.
 - Rotation swaps the item's `columnSpan`/`rowSpan` footprint but does not transform content. For rotation-aware UI use the `core:CustomData[key="rotation-aware"]` pattern above.
 - `dragDropAutoUpdate="false"` puts you in charge of committing moves. Without it `drop` fires but items do not move until your handler updates the model.
 - `AdvancedTablar` ships a swap-destination indicator overlay (enable via `showSwapDestination`) that labels displaced items' projected landing cells. Most useful under `swapMode="Multi"`.
