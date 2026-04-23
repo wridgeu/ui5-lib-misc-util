@@ -7,7 +7,7 @@
 
 <h1 align="center">ui5-lib-misc-util</h1>
 
-> Part of the [ui5-lib-misc-util](../../README.md) monorepo.
+> Part of the [ui5-lib-misc-util](https://github.com/wridgeu/ui5-lib-misc-util#readme) monorepo.
 
 Reusable UI5 utility patterns for OpenUI5 1.127+ applications, packaged as a single library (`ui5.misc.util`).
 

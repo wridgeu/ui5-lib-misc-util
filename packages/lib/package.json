@@ -10,8 +10,17 @@
 		"ui5",
 		"utilities"
 	],
+	"homepage": "https://github.com/wridgeu/ui5-lib-misc-util#readme",
+	"bugs": {
+		"url": "https://github.com/wridgeu/ui5-lib-misc-util/issues"
+	},
 	"license": "MIT",
 	"author": "Marco Beier",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/wridgeu/ui5-lib-misc-util.git",
+		"directory": "packages/lib"
+	},
 	"files": [
 		"dist/**/*",
 		"src/**/*",
@@ -20,7 +29,15 @@
 		"README.md",
 		"LICENSE"
 	],
+	"type": "module",
+	"main": "dist/resources/ui5/misc/util/library.js",
 	"types": "dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/resources/ui5/misc/util/library.js"
+		}
+	},
 	"publishConfig": {
 		"access": "public"
 	},
@@ -34,6 +51,7 @@
 		"lint:ui5": "ui5lint",
 		"generate-interfaces": "npx @ui5/ts-interface-generator",
 		"verify:gen-interfaces": "node ../../scripts/verify-gen-interfaces.mjs",
+		"pack:check": "npm run build && npm pack --dry-run",
 		"test:fuzz": "node --import ./test/fuzz/register.mjs --experimental-strip-types ./test/fuzz/engine-fuzz.mjs",
 		"test:regen-snapshots": "node --import ./test/fuzz/register.mjs --experimental-strip-types ./test/fuzz/regen-snapshots.mjs"
 	},
