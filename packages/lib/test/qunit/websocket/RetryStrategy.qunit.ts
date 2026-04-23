@@ -98,13 +98,23 @@ QUnit.test("reset() clears attempt count", (assert: Assert) => {
 	assert.strictEqual(resetStrategy.getAttempts(), 0, "reset to 0 after reset()");
 });
 
-QUnit.test("reset() fires 'reset' event", (assert: Assert) => {
+QUnit.test("reset() fires 'reset' event when there is state to reset", (assert: Assert) => {
 	const done = assert.async();
+	resetStrategy.schedule(() => {
+		/* noop */
+	});
 	resetStrategy.attachEvent("reset", () => {
-		assert.ok(true, "'reset' event was fired");
+		assert.ok(true, "'reset' event was fired for the active-to-idle transition");
 		done();
 	});
 	resetStrategy.reset();
+});
+
+QUnit.test("reset() on already-idle strategy is a silent no-op", (assert: Assert) => {
+	const resetSpy = sinon.spy();
+	resetStrategy.attachEvent("reset", resetSpy);
+	resetStrategy.reset();
+	assert.ok(resetSpy.notCalled, "no reset event when there was nothing to reset");
 });
 
 // ============================================================
@@ -323,4 +333,44 @@ QUnit.test("delays stay within [base, base+maxJitter] bounds", (assert: Assert) 
 			`delay[${i}] = ${delays[i]} within [${bases[i]}, ${bases[i] + 50})`,
 		);
 	}
+});
+
+// ============================================================
+// Module: RetryStrategy - post-destroy guard
+// ============================================================
+// Regression: without the guard, schedule() after destroy() would queue a
+// setTimeout that outlives the EventProvider teardown and fire its callback
+// into a destroyed instance / consumer that has already dropped its refs.
+QUnit.module("RetryStrategy - post-destroy guard");
+
+QUnit.test("schedule() after destroy is a no-op and returns false", (assert: Assert) => {
+	const strategy = new RetryStrategy({ initialDelay: 10, maxJitter: 0 });
+	strategy.destroy();
+
+	const callback = sinon.spy();
+	const result = strategy.schedule(callback);
+
+	assert.strictEqual(result, false, "schedule() returns false after destroy");
+	assert.strictEqual(strategy.getAttempts(), 0, "attempt counter not incremented");
+
+	// The callback would fire via setTimeout if the guard were missing.
+	// Wait long enough for an unblocked 10ms timer to have run.
+	const clock = sinon.useFakeTimers();
+	try {
+		clock.tick(1000);
+		assert.ok(callback.notCalled, "callback never runs after destroy");
+	} finally {
+		clock.restore();
+	}
+});
+
+QUnit.test("reset() after destroy is a no-op (no reset event fires)", (assert: Assert) => {
+	const strategy = new RetryStrategy();
+	const resetSpy = sinon.spy();
+	strategy.attachEvent("reset", resetSpy);
+	strategy.destroy();
+
+	strategy.reset();
+
+	assert.ok(resetSpy.notCalled, "reset event does not fire after destroy");
 });

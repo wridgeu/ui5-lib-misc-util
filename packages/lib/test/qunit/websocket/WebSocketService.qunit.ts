@@ -4,11 +4,11 @@ import type {
 	WebSocket$CloseEventParameters,
 	WebSocket$MessageEvent,
 } from "sap/ui/core/ws/WebSocket";
+import SapPcpWebSocket from "sap/ui/core/ws/SapPcpWebSocket";
 
 import WebSocketService from "ui5/misc/util/websocket/WebSocketService";
 
 import type RetryStrategy from "ui5/misc/util/websocket/RetryStrategy";
-import type { ParsedMessage } from "ui5/misc/util/websocket/types";
 
 // ---------------------------------------------------------------------------
 // Typed accessor for private members used in tests. This makes the tests
@@ -26,13 +26,10 @@ interface WebSocketServiceInternals {
 	_closed: boolean;
 	_connectionUrl: string;
 	_usePCP: boolean;
-	_actionRegistry: Map<string, (data: unknown) => void>;
-	_messageParser: (rawData: string) => ParsedMessage | null;
 	_onOpen(): void;
 	_onError(): void;
 	_onClose(event: WebSocket$CloseEvent): void;
 	_onMessage(event: WebSocket$MessageEvent): void;
-	_defaultMessageParser(rawData: string): ParsedMessage | null;
 }
 
 const internals = (service: InstanceType<typeof WebSocketService>) =>
@@ -41,7 +38,7 @@ const internals = (service: InstanceType<typeof WebSocketService>) =>
 // Real sap.ui.base.Event instances, constructed with the service-under-test as
 // the source. The one cast per helper is because UI5's WebSocket$*Event types
 // narrow the source to sap/ui/core/ws/WebSocket, while our source here is the
-// WebSocketService wrapper — _onClose/_onMessage never touch getSource(), so
+// WebSocketService wrapper. _onClose/_onMessage never touch getSource(), so
 // this is type-shape-only and never observed at runtime.
 const makeCloseEvent = (
 	source: WebSocketService,
@@ -53,7 +50,7 @@ const makeCloseEvent = (
 // the tests can pass a realistic pcpFields object without fighting that bug.
 interface TestMessageEventParameters {
 	data?: string;
-	pcpFields?: Record<string, unknown>;
+	pcpFields?: Record<string, string>;
 }
 
 const makeMessageEvent = (
@@ -63,40 +60,80 @@ const makeMessageEvent = (
 	new Event("message", source, params) as unknown as WebSocket$MessageEvent;
 
 // ============================================================
+// Module: WebSocketService - constructor (retrySettings)
+// ============================================================
+QUnit.module("WebSocketService - constructor");
+
+QUnit.test("default retry settings when no argument is passed", (assert: Assert) => {
+	const service = new WebSocketService();
+	try {
+		const strategy = internals(service)._retryStrategy as unknown as {
+			_initialDelay: number;
+			_maxDelay: number;
+			_maxAttempts: number;
+			_maxJitter: number;
+		};
+		assert.strictEqual(strategy._initialDelay, 1000, "default initialDelay 1000");
+		assert.strictEqual(strategy._maxDelay, 16000, "default maxDelay 16000");
+		assert.strictEqual(strategy._maxAttempts, 10, "default maxAttempts 10");
+		assert.strictEqual(strategy._maxJitter, 3000, "default maxJitter 3000");
+	} finally {
+		service.destroy();
+	}
+});
+
+QUnit.test("custom retrySettings forwarded to RetryStrategy", (assert: Assert) => {
+	const service = new WebSocketService({
+		initialDelay: 250,
+		maxDelay: 1000,
+		maxAttempts: 2,
+		maxJitter: 100,
+	});
+	try {
+		const strategy = internals(service)._retryStrategy as unknown as {
+			_initialDelay: number;
+			_maxDelay: number;
+			_maxAttempts: number;
+			_maxJitter: number;
+		};
+		assert.strictEqual(strategy._initialDelay, 250);
+		assert.strictEqual(strategy._maxDelay, 1000);
+		assert.strictEqual(strategy._maxAttempts, 2);
+		assert.strictEqual(strategy._maxJitter, 100);
+	} finally {
+		service.destroy();
+	}
+});
+
+QUnit.test("default stabilityThreshold is 1000ms", (assert: Assert) => {
+	const service = new WebSocketService();
+	try {
+		assert.strictEqual(
+			(service as unknown as { _stabilityThreshold: number })._stabilityThreshold,
+			1000,
+		);
+	} finally {
+		service.destroy();
+	}
+});
+
+// ============================================================
 // Module: WebSocketService - setupConnection()
 // ============================================================
-// Regression coverage for the method that previously had no direct
-// tests: callers wiring the connection lifecycle depend on both the
-// idempotency guard (calling setupConnection twice does not replace
-// the live socket) and on the internal state fields (`_connectionUrl`
-// and `_usePCP`) that the retry path reads when it reconnects.
 QUnit.module("WebSocketService - setupConnection()");
 
 QUnit.test("no-ops when a socket is already bound (idempotency guard)", (assert: Assert) => {
 	const service = new WebSocketService();
 	try {
-		// Inject a fake socket to simulate an already-connected service
-		// without actually opening a real WebSocket in the test.
 		const fakeSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
 		internals(service)._socket = fakeSocket;
 		internals(service)._connectionUrl = "ws://first/";
 
 		service.setupConnection("ws://second/");
 
-		assert.strictEqual(
-			internals(service)._socket,
-			fakeSocket,
-			"existing socket was NOT replaced by a second setupConnection()",
-		);
-		assert.strictEqual(
-			internals(service)._connectionUrl,
-			"ws://first/",
-			"the pre-existing _connectionUrl was NOT overwritten",
-		);
+		assert.strictEqual(internals(service)._socket, fakeSocket);
+		assert.strictEqual(internals(service)._connectionUrl, "ws://first/");
 	} finally {
-		// Clear before destroy so destroy() does not call .close on the
-		// fake: it would pass (fakeSocket.close is a spy) but is
-		// semantically a test-side effect we prefer to avoid.
 		internals(service)._socket = null;
 		service.destroy();
 	}
@@ -106,22 +143,10 @@ QUnit.test("records the URL and PCP flag on the active session", (assert: Assert
 	const service = new WebSocketService();
 	try {
 		service.setupConnection("ws://127.0.0.1:1/nonexistent", true);
-		assert.strictEqual(
-			internals(service)._connectionUrl,
-			"ws://127.0.0.1:1/nonexistent",
-			"_connectionUrl reflects the URL argument (read by the retry path on reconnect)",
-		);
-		assert.strictEqual(
-			internals(service)._usePCP,
-			true,
-			"_usePCP reflects the explicit `true` argument",
-		);
-		assert.strictEqual(
-			internals(service)._closed,
-			false,
-			"_closed reset to false so reconnect logic can proceed",
-		);
-		assert.notStrictEqual(internals(service)._socket, null, "socket handle created");
+		assert.strictEqual(internals(service)._connectionUrl, "ws://127.0.0.1:1/nonexistent");
+		assert.strictEqual(internals(service)._usePCP, true);
+		assert.strictEqual(internals(service)._closed, false);
+		assert.notStrictEqual(internals(service)._socket, null);
 	} finally {
 		service.destroy();
 	}
@@ -131,498 +156,855 @@ QUnit.test("usePCP defaults to false when omitted", (assert: Assert) => {
 	const service = new WebSocketService();
 	try {
 		service.setupConnection("ws://127.0.0.1:1/x");
-		assert.strictEqual(
-			internals(service)._usePCP,
-			false,
-			"_usePCP defaults to false when the second argument is omitted",
-		);
+		assert.strictEqual(internals(service)._usePCP, false);
+	} finally {
+		service.destroy();
+	}
+});
+
+QUnit.test(
+	"constructor-throw path: fires error and schedules retry",
+	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
+		const service = new WebSocketService({
+			initialDelay: 10,
+			maxDelay: 10,
+			maxAttempts: 1,
+			maxJitter: 0,
+		});
+		try {
+			const errorSpy = this.spy();
+			const retryScheduledSpy = this.spy();
+			service.attachError(errorSpy);
+			service.attachRetryScheduled(retryScheduledSpy);
+
+			// Fragment in URL: WHATWG spec mandates SyntaxError at construction.
+			service.setupConnection("ws://localhost/#fragment");
+
+			assert.strictEqual(internals(service)._socket, null, "_socket cleared after throw");
+			assert.ok(errorSpy.calledOnce, "error event fired from the catch block");
+			assert.ok(
+				retryScheduledSpy.calledOnce,
+				"retry scheduled so consumers progress toward retryMaxAttemptsReached",
+			);
+		} finally {
+			service.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"constructor-throw path: close() inside error listener short-circuits the retry",
+	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
+		const service = new WebSocketService({
+			initialDelay: 10,
+			maxAttempts: 1,
+			maxJitter: 0,
+		});
+		try {
+			service.attachError(() => service.close());
+			const retryScheduledSpy = this.spy();
+			service.attachRetryScheduled(retryScheduledSpy);
+
+			service.setupConnection("ws://localhost/#fragment");
+
+			assert.ok(
+				retryScheduledSpy.notCalled,
+				"retry not scheduled when the error listener calls close()",
+			);
+			assert.strictEqual(internals(service)._closed, true, "_closed flag honored");
+		} finally {
+			service.destroy();
+		}
+	},
+);
+
+// ============================================================
+// Module: WebSocketService - isConnected / isPCP
+// ============================================================
+QUnit.module("WebSocketService - isConnected / isPCP");
+
+QUnit.test("isConnected() returns false before setupConnection is called", (assert: Assert) => {
+	const service = new WebSocketService();
+	try {
+		assert.strictEqual(service.isConnected(), false);
+	} finally {
+		service.destroy();
+	}
+});
+
+QUnit.test("isPCP() returns false before setupConnection is called", (assert: Assert) => {
+	const service = new WebSocketService();
+	try {
+		assert.strictEqual(service.isPCP(), false);
+	} finally {
+		service.destroy();
+	}
+});
+
+QUnit.test("isPCP() returns true after setupConnection with usePCP=true", (assert: Assert) => {
+	const service = new WebSocketService();
+	try {
+		// installFakePcpSocket sets the socket's prototype to SapPcpWebSocket.prototype,
+		// which is what isPCP() actually checks (real connection not needed).
+		const mockSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
+		Object.setPrototypeOf(mockSocket, SapPcpWebSocket.prototype);
+		internals(service)._socket = mockSocket;
+		assert.strictEqual(service.isPCP(), true);
+	} finally {
+		internals(service)._socket = null;
+		service.destroy();
+	}
+});
+
+QUnit.test("isPCP() returns false for a plain WebSocket", (assert: Assert) => {
+	const service = new WebSocketService();
+	try {
+		const mockSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
+		internals(service)._socket = mockSocket;
+		assert.strictEqual(service.isPCP(), false);
+	} finally {
+		internals(service)._socket = null;
+		service.destroy();
+	}
+});
+
+// ============================================================
+// Module: WebSocketService - destroy
+// ============================================================
+QUnit.module("WebSocketService - destroy");
+
+QUnit.test("destroy() completes without error", (assert: Assert) => {
+	assert.expect(0);
+	const service = new WebSocketService();
+	try {
+		service.destroy();
+	} catch (error) {
+		assert.ok(false, `destroy threw: ${String(error)}`);
+	}
+});
+
+QUnit.test("setupConnection after destroy is a no-op (no socket created)", (assert: Assert) => {
+	const service = new WebSocketService();
+	service.destroy();
+	// After destroy, setupConnection should refuse to open a socket.
+	service.setupConnection("ws://test/");
+	assert.strictEqual(
+		(service as unknown as { _socket: unknown })._socket,
+		null,
+		"no socket created after destroy",
+	);
+});
+
+// ============================================================
+// Module: WebSocketService - typed event wrappers
+// ============================================================
+QUnit.module("WebSocketService - typed event wrappers");
+
+QUnit.test("attachX/detachX round-trip carries typed params and chains", (assert: Assert) => {
+	const service = new WebSocketService();
+	try {
+		const spy = sinon.spy();
+		const chained = service.attachMessage(spy).attachClose(() => {});
+		assert.strictEqual(chained, service, "attachX returns this for chaining");
+		service.fireEvent("message", { data: "hello", pcpFields: { x: "y" } });
+		assert.ok(spy.calledOnce, "attached handler fired");
+		const params = (spy.firstCall.args[0] as Event).getParameters() as {
+			data: string;
+			pcpFields?: Record<string, string>;
+		};
+		assert.strictEqual(params.data, "hello");
+		assert.deepEqual(params.pcpFields, { x: "y" });
+		service.detachMessage(spy);
+		service.fireEvent("message", { data: "again" });
+		assert.strictEqual(spy.callCount, 1, "detached handler does not fire again");
+	} finally {
+		service.destroy();
+	}
+});
+
+QUnit.test("attachEventOnce is the supported once-semantics escape hatch", (assert: Assert) => {
+	const service = new WebSocketService();
+	try {
+		const spy = sinon.spy();
+		service.attachEventOnce("open", spy);
+		service.fireEvent("open", {});
+		service.fireEvent("open", {});
+		assert.strictEqual(spy.callCount, 1, "once-handler fired only on first emission");
+	} finally {
+		service.destroy();
+	}
+});
+
+QUnit.test("inherited attachEvent reaches the same dispatcher", (assert: Assert) => {
+	const service = new WebSocketService();
+	try {
+		const spy = sinon.spy();
+		service.attachEvent("message", spy);
+		service.fireEvent("message", { data: "via untyped path" });
+		assert.ok(spy.calledOnce, "untyped attach reaches the same dispatcher");
 	} finally {
 		service.destroy();
 	}
 });
 
 // ============================================================
-// Module: WebSocketService - action registry
-// ============================================================
-let actionRegistryService: InstanceType<typeof WebSocketService>;
-
-QUnit.module("WebSocketService - action registry", {
-	beforeEach: () => {
-		actionRegistryService = new WebSocketService();
-	},
-	afterEach: () => {
-		actionRegistryService.destroy();
-	},
-});
-
-QUnit.test("registerAction stores a handler that can be retrieved internally", (assert: Assert) => {
-	const handler = (_data: unknown) => {
-		/* noop */
-	};
-	actionRegistryService.registerAction("testAction", handler);
-	const registry = internals(actionRegistryService)._actionRegistry;
-	assert.ok(registry.has("testAction"), "registry contains the registered action");
-	assert.strictEqual(registry.get("testAction"), handler, "registry stores the correct handler");
-});
-
-QUnit.test("unregisterAction removes the handler", (assert: Assert) => {
-	const handler = (_data: unknown) => {
-		/* noop */
-	};
-	actionRegistryService.registerAction("testAction", handler);
-	actionRegistryService.unregisterAction("testAction");
-	const registry = internals(actionRegistryService)._actionRegistry;
-	assert.notOk(
-		registry.has("testAction"),
-		"registry no longer contains the action after unregister",
-	);
-});
-
-QUnit.test("unregisterAction on unknown action does not throw", (assert: Assert) => {
-	assert.expect(1);
-	try {
-		actionRegistryService.unregisterAction("nonExistent");
-		assert.ok(true, "no error thrown");
-	} catch {
-		assert.ok(false, "unexpected error thrown");
-	}
-});
-
-// ============================================================
-// Module: WebSocketService - setMessageParser
-// ============================================================
-let parserService: InstanceType<typeof WebSocketService>;
-
-QUnit.module("WebSocketService - setMessageParser", {
-	beforeEach: () => {
-		parserService = new WebSocketService();
-	},
-	afterEach: () => {
-		parserService.destroy();
-	},
-});
-
-QUnit.test("setMessageParser replaces the active parser", (assert: Assert) => {
-	const customParser = (_rawData: string): ParsedMessage => ({
-		action: "custom",
-		data: null,
-	});
-	parserService.setMessageParser(customParser);
-	const currentParser = internals(parserService)._messageParser;
-	assert.strictEqual(currentParser, customParser, "parser was replaced");
-});
-
-// ============================================================
-// Module: WebSocketService - isConnected
-// ============================================================
-let isConnectedService: InstanceType<typeof WebSocketService>;
-
-QUnit.module("WebSocketService - isConnected", {
-	beforeEach: () => {
-		isConnectedService = new WebSocketService();
-	},
-	afterEach: () => {
-		isConnectedService.destroy();
-	},
-});
-
-QUnit.test("isConnected() returns false before setupConnection is called", (assert: Assert) => {
-	assert.strictEqual(isConnectedService.isConnected(), false, "not connected initially");
-});
-
-// ============================================================
-// Module: WebSocketService - destroy
-// ============================================================
-let destroyService: InstanceType<typeof WebSocketService>;
-
-QUnit.module("WebSocketService - destroy", {
-	beforeEach: () => {
-		destroyService = new WebSocketService();
-	},
-	afterEach: () => {
-		// Safety net: if the test body skipped its own destroy() (e.g. an
-		// assertion threw before it), ensure the service is disposed so
-		// the next test starts from a clean slate. `destroy()` is
-		// idempotent, so calling it twice in the happy path is harmless.
-		try {
-			destroyService.destroy();
-		} catch {
-			/* already disposed */
-		}
-	},
-});
-
-QUnit.test("destroy() completes without error", (assert: Assert) => {
-	assert.expect(0);
-	try {
-		destroyService.destroy();
-	} catch (error) {
-		assert.ok(false, `destroy threw: ${String(error)}`);
-	}
-});
-
-// ============================================================
 // Module: WebSocketService - internal handlers
 // ============================================================
-let handlersService: InstanceType<typeof WebSocketService>;
-
-QUnit.module("WebSocketService - internal handlers", {
-	beforeEach: () => {
-		handlersService = new WebSocketService();
-	},
-	afterEach: () => {
-		handlersService.destroy();
-	},
-});
+QUnit.module("WebSocketService - internal handlers");
 
 QUnit.test(
-	"_onOpen fires 'open' event and resets retry strategy",
+	"_onOpen fires 'open' event and resets retry strategy (immediate-reset path)",
 	function (this: { stub: sinon.SinonStubStatic; spy: sinon.SinonSpyStatic }, assert: Assert) {
-		const openSpy = this.spy();
-		handlersService.attachEvent("open", openSpy);
-		const retryResetSpy = this.spy(internals(handlersService)._retryStrategy, "reset");
+		// With stabilityThreshold: 0 the legacy immediate-reset path runs
+		// synchronously. The deferred-reset path under the default 1000ms
+		// threshold is exercised by the WebSocketService - stabilityThreshold
+		// module further down.
+		const service = new WebSocketService({ stabilityThreshold: 0 });
+		try {
+			const openSpy = this.spy();
+			service.attachOpen(openSpy);
+			const retryResetSpy = this.spy(internals(service)._retryStrategy, "reset");
 
-		internals(handlersService)._onOpen();
+			internals(service)._onOpen();
 
-		assert.ok(openSpy.calledOnce, "'open' event fired");
-		assert.ok(retryResetSpy.calledOnce, "retryStrategy.reset() called");
+			assert.ok(openSpy.calledOnce, "'open' event fired");
+			assert.ok(retryResetSpy.calledOnce, "retryStrategy.reset() called");
+		} finally {
+			service.destroy();
+		}
 	},
 );
 
 QUnit.test(
 	"_onError fires 'error' event",
 	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
-		const errorSpy = this.spy();
-		handlersService.attachEvent("error", errorSpy);
+		const service = new WebSocketService();
+		try {
+			const errorSpy = this.spy();
+			service.attachError(errorSpy);
 
-		internals(handlersService)._onError();
+			internals(service)._onError();
 
-		assert.ok(errorSpy.calledOnce, "'error' event fired");
+			assert.ok(errorSpy.calledOnce, "'error' event fired");
+		} finally {
+			service.destroy();
+		}
 	},
 );
 
 QUnit.test(
 	"_onClose with code 1000 does NOT schedule retry",
 	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
-		const closeSpy = this.spy();
-		handlersService.attachEvent("close", closeSpy);
-		const scheduleSpy = this.spy(internals(handlersService)._retryStrategy, "schedule");
+		const service = new WebSocketService();
+		try {
+			const closeSpy = this.spy();
+			service.attachClose(closeSpy);
+			const scheduleSpy = this.spy(internals(service)._retryStrategy, "schedule");
 
-		internals(handlersService)._onClose(makeCloseEvent(handlersService, { code: "1000" }));
+			internals(service)._onClose(makeCloseEvent(service, { code: "1000" }));
 
-		assert.ok(closeSpy.calledOnce, "'close' event fired");
-		assert.strictEqual(
-			(closeSpy.firstCall.args[0] as { getParameters(): { code: number } }).getParameters()
-				.code,
-			1000,
-			"code parameter is 1000",
-		);
-		assert.ok(scheduleSpy.notCalled, "retry.schedule NOT called for normal close");
+			assert.ok(closeSpy.calledOnce, "'close' event fired");
+			assert.strictEqual(
+				(
+					closeSpy.firstCall.args[0] as { getParameters(): { code: number } }
+				).getParameters().code,
+				1000,
+			);
+			assert.ok(scheduleSpy.notCalled, "retry.schedule NOT called for normal close");
+		} finally {
+			service.destroy();
+		}
 	},
 );
 
 QUnit.test(
 	"_onClose with abnormal code schedules retry",
 	function (this: { stub: sinon.SinonStubStatic; spy: sinon.SinonSpyStatic }, assert: Assert) {
-		const closeSpy = this.spy();
-		handlersService.attachEvent("close", closeSpy);
-		const scheduleSpy = this.stub(
-			internals(handlersService)._retryStrategy,
-			"schedule",
-		).returns(true);
+		const service = new WebSocketService();
+		try {
+			const closeSpy = this.spy();
+			service.attachClose(closeSpy);
+			const scheduleSpy = this.stub(internals(service)._retryStrategy, "schedule").returns(
+				true,
+			);
 
-		internals(handlersService)._onClose(makeCloseEvent(handlersService, { code: "1006" }));
+			internals(service)._onClose(makeCloseEvent(service, { code: "1006" }));
 
-		assert.ok(closeSpy.calledOnce, "'close' event fired");
-		assert.ok(scheduleSpy.calledOnce, "retry.schedule called for abnormal close");
+			assert.ok(closeSpy.calledOnce);
+			assert.ok(scheduleSpy.calledOnce, "retry.schedule called for abnormal close");
+		} finally {
+			service.destroy();
+		}
 	},
 );
 
 QUnit.test(
 	"_onClose after close() does not schedule retry",
 	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
-		handlersService.close();
-		const scheduleSpy = this.spy(internals(handlersService)._retryStrategy, "schedule");
-		// simulate socket notifying close after manual close
-		internals(handlersService)._onClose(makeCloseEvent(handlersService, { code: "1006" }));
-		assert.ok(scheduleSpy.notCalled, "no retry scheduled after manual close()");
+		const service = new WebSocketService();
+		try {
+			service.close();
+			const scheduleSpy = this.spy(internals(service)._retryStrategy, "schedule");
+			internals(service)._onClose(makeCloseEvent(service, { code: "1006" }));
+			assert.ok(scheduleSpy.notCalled, "no retry scheduled after manual close()");
+		} finally {
+			service.destroy();
+		}
 	},
 );
 
 QUnit.test(
-	"_onMessage routes parsed message to registered action handler",
+	"_onMessage fires 'message' event for every frame (no filtering)",
 	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
-		const handler = this.spy();
-		handlersService.registerAction("MY_ACTION", handler);
+		const service = new WebSocketService();
+		try {
+			const msgSpy = this.spy();
+			service.attachMessage(msgSpy);
 
-		const payload = JSON.stringify({
-			action: "MY_ACTION",
-			data: { foo: "bar" },
-		});
-		internals(handlersService)._onMessage(makeMessageEvent(handlersService, { data: payload }));
+			internals(service)._onMessage(
+				makeMessageEvent(service, { data: '{"action":"ANY","data":1}' }),
+			);
+			internals(service)._onMessage(makeMessageEvent(service, { data: "not-json" }));
 
-		assert.ok(handler.calledOnce, "registered action handler invoked");
-		assert.deepEqual(
-			handler.firstCall.args[0],
-			{ foo: "bar" },
-			"handler called with parsed data",
-		);
+			assert.strictEqual(msgSpy.callCount, 2, "every frame fires the message event");
+		} finally {
+			service.destroy();
+		}
 	},
 );
 
 QUnit.test(
-	"_onMessage fires 'message' event when no action handler matches",
+	"_onMessage forwards pcpFields when present",
 	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
-		const msgSpy = this.spy();
-		handlersService.attachEvent("message", msgSpy);
+		const service = new WebSocketService();
+		try {
+			const msgSpy = this.spy();
+			service.attachMessage(msgSpy);
 
-		const payload = JSON.stringify({ action: "UNKNOWN", data: { x: 1 } });
-		internals(handlersService)._onMessage(makeMessageEvent(handlersService, { data: payload }));
+			internals(service)._onMessage(
+				makeMessageEvent(service, {
+					data: "raw body",
+					pcpFields: { action: "PCP_ACTION", "x-trace": "abc" },
+				}),
+			);
 
-		assert.ok(msgSpy.calledOnce, "generic 'message' event fired");
+			assert.ok(msgSpy.calledOnce);
+			const params = (msgSpy.firstCall.args[0] as Event).getParameters() as {
+				data: string;
+				pcpFields?: Record<string, string>;
+			};
+			assert.strictEqual(params.data, "raw body");
+			assert.deepEqual(params.pcpFields, { action: "PCP_ACTION", "x-trace": "abc" });
+		} finally {
+			service.destroy();
+		}
 	},
 );
 
 QUnit.test(
-	"_onMessage routes native SapPcpWebSocket frame via pcpFields.action",
+	"_onMessage omits pcpFields on a plain socket",
 	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
-		const handler = this.spy();
-		handlersService.registerAction("PCP_ACTION", handler);
+		const service = new WebSocketService();
+		try {
+			const msgSpy = this.spy();
+			service.attachMessage(msgSpy);
 
-		// SapPcpWebSocket delivers headers in `pcpFields` and the raw body in `data`.
-		// The body is NOT JSON — the parser must not be consulted.
-		internals(handlersService)._onMessage(
-			makeMessageEvent(handlersService, {
-				data: "raw body text",
-				pcpFields: { action: "PCP_ACTION" },
-			}),
-		);
+			internals(service)._onMessage(makeMessageEvent(service, { data: "x" }));
 
-		assert.ok(handler.calledOnce, "registered action handler invoked from pcpFields");
-		assert.strictEqual(
-			handler.firstCall.args[0],
-			"raw body text",
-			"handler receives the raw body as data",
-		);
-	},
-);
-
-QUnit.test(
-	"_onMessage fires 'message' event for malformed JSON",
-	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
-		const msgSpy = this.spy();
-		handlersService.attachEvent("message", msgSpy);
-
-		internals(handlersService)._onMessage(
-			makeMessageEvent(handlersService, { data: "not-json" }),
-		);
-
-		assert.ok(msgSpy.calledOnce, "'message' event fired even for unparseable data");
-		const params = (
-			msgSpy.firstCall.args[0] as {
-				getParameters(): { parsed: ParsedMessage | null };
-			}
-		).getParameters();
-		assert.strictEqual(params.parsed, null, "parsed result is null for malformed JSON");
+			const params = (msgSpy.firstCall.args[0] as Event).getParameters() as {
+				data: string;
+				pcpFields?: Record<string, string>;
+			};
+			assert.strictEqual(params.pcpFields, undefined);
+		} finally {
+			service.destroy();
+		}
 	},
 );
 
 QUnit.test(
 	"_onMessage drops frames that arrive after the user closed the service",
 	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
-		const handler = this.spy();
-		const msgSpy = this.spy();
-		handlersService.registerAction("LATE", handler);
-		handlersService.attachEvent("message", msgSpy);
+		const service = new WebSocketService();
+		try {
+			const msgSpy = this.spy();
+			service.attachMessage(msgSpy);
+			service.close();
 
-		// User-intent signal: explicit close().
-		handlersService.close();
+			internals(service)._onMessage(makeMessageEvent(service, { data: "late" }));
 
-		const payload = JSON.stringify({ action: "LATE", data: { x: 1 } });
-		internals(handlersService)._onMessage(makeMessageEvent(handlersService, { data: payload }));
+			assert.ok(msgSpy.notCalled, "no 'message' event fired for late frame");
+		} finally {
+			service.destroy();
+		}
+	},
+);
 
-		assert.ok(handler.notCalled, "registered action handler is not invoked for late frame");
-		assert.ok(msgSpy.notCalled, "no 'message' event fired for late frame");
+QUnit.test(
+	"_onOpen drops async opens that arrive after close() (no dangling stable timer)",
+	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
+		const clock = sinon.useFakeTimers();
+		try {
+			const service = new WebSocketService();
+			try {
+				const openSpy = this.spy();
+				service.attachOpen(openSpy);
+				const resetSpy = sinon.spy(internals(service)._retryStrategy, "reset");
+				service.close();
+				resetSpy.resetHistory(); // ignore the reset from close()
+
+				internals(service)._onOpen();
+				clock.tick(2000);
+
+				assert.ok(openSpy.notCalled, "no synthetic open fired for orphan socket");
+				assert.ok(resetSpy.notCalled, "no stray retry reset after close");
+				assert.strictEqual(
+					(service as unknown as { _stableTimer: unknown })._stableTimer,
+					null,
+					"no dangling stability timer",
+				);
+			} finally {
+				service.destroy();
+			}
+		} finally {
+			clock.restore();
+		}
 	},
 );
 
 // ============================================================
-// Module: WebSocketService - defaultMessageParser
-// ============================================================
-let parserBranchService: InstanceType<typeof WebSocketService>;
-
-QUnit.module("WebSocketService - defaultMessageParser", {
-	beforeEach: () => {
-		parserBranchService = new WebSocketService();
-	},
-	afterEach: () => {
-		parserBranchService.destroy();
-	},
-});
-
-QUnit.test("parses JSON with top-level action field", (assert: Assert) => {
-	const result = internals(parserBranchService)._defaultMessageParser(
-		JSON.stringify({ action: "X", data: { ok: 1 } }),
-	);
-	assert.deepEqual(result, { action: "X", data: { ok: 1 } });
-});
-
-QUnit.test("parses JSON with pcpFields.action taking precedence", (assert: Assert) => {
-	const result = internals(parserBranchService)._defaultMessageParser(
-		JSON.stringify({
-			pcpFields: { action: "PCP_X" },
-			action: "OUTER",
-			data: { val: 2 },
-		}),
-	);
-	assert.ok(result, "result is not null");
-	assert.strictEqual(result?.action, "PCP_X", "pcpFields.action wins");
-});
-
-QUnit.test("returns null when no action field is present", (assert: Assert) => {
-	const result = internals(parserBranchService)._defaultMessageParser(
-		JSON.stringify({ data: { foo: "bar" } }),
-	);
-	assert.strictEqual(result, null, "no action → null");
-});
-
-QUnit.test("returns null for invalid JSON", (assert: Assert) => {
-	const result = internals(parserBranchService)._defaultMessageParser("{{{");
-	assert.strictEqual(result, null, "unparseable → null");
-});
-
-QUnit.test("returns null for plain-text bodies without invoking JSON.parse", (assert: Assert) => {
-	// Bodies that do not start with `{` short-circuit before JSON.parse.
-	assert.strictEqual(internals(parserBranchService)._defaultMessageParser(""), null);
-	assert.strictEqual(internals(parserBranchService)._defaultMessageParser("hello world"), null);
-	assert.strictEqual(internals(parserBranchService)._defaultMessageParser("[1,2,3]"), null);
-});
-
-QUnit.test("falls back to entire parsed object when no data field", (assert: Assert) => {
-	const result = internals(parserBranchService)._defaultMessageParser(
-		JSON.stringify({ action: "X", extra: "present" }),
-	);
-	assert.ok(result, "result is not null");
-	assert.strictEqual(result?.action, "X");
-	assert.deepEqual(
-		result?.data,
-		{ action: "X", extra: "present" },
-		"whole object used when no data field",
-	);
-});
-
-// ============================================================
 // Module: WebSocketService - send()
 // ============================================================
-let sendService: InstanceType<typeof WebSocketService>;
-
-QUnit.module("WebSocketService - send()", {
-	beforeEach: () => {
-		sendService = new WebSocketService();
-	},
-	afterEach: () => {
-		sendService.destroy();
-	},
-});
+QUnit.module("WebSocketService - send()");
 
 QUnit.test("send() without connection is a no-op (does not throw)", (assert: Assert) => {
-	assert.expect(1);
+	const service = new WebSocketService();
 	try {
-		sendService.send("payload");
+		assert.expect(1);
+		service.send("payload");
 		assert.ok(true, "send() safely no-ops when socket is null");
-	} catch {
-		assert.ok(false, "send() should not throw when socket is null");
+	} finally {
+		service.destroy();
 	}
 });
 
 QUnit.test("send() delegates to underlying socket.send when connected", (assert: Assert) => {
-	const mockSocket: MockSocket = {
-		send: sinon.spy(),
-		close: sinon.spy(),
-	};
-	internals(sendService)._socket = mockSocket;
+	const service = new WebSocketService();
+	try {
+		const mockSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
+		internals(service)._socket = mockSocket;
 
-	sendService.send("hello");
+		service.send("hello");
 
-	assert.ok(mockSocket.send.calledOnce, "socket.send called");
-	assert.strictEqual(mockSocket.send.firstCall.args[0], "hello", "payload forwarded");
+		assert.ok(mockSocket.send.calledOnce);
+		assert.strictEqual(mockSocket.send.firstCall.args[0], "hello");
+	} finally {
+		internals(service)._socket = null;
+		service.destroy();
+	}
+});
+
+QUnit.test("send() ignores pcpFields when socket is not a SapPcpWebSocket", (assert: Assert) => {
+	const service = new WebSocketService();
+	try {
+		const mockSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
+		internals(service)._socket = mockSocket;
+
+		service.send("hello", { action: "X" });
+
+		assert.ok(mockSocket.send.calledOnce);
+		assert.strictEqual(mockSocket.send.firstCall.args.length, 1, "only one arg forwarded");
+		assert.strictEqual(mockSocket.send.firstCall.args[0], "hello");
+	} finally {
+		internals(service)._socket = null;
+		service.destroy();
+	}
+});
+
+// Fake a PCP socket without opening a real connection: set the prototype to
+// SapPcpWebSocket.prototype so `instanceof` succeeds on the branch under test
+// while keeping `send` / `close` as spies.
+function installFakePcpSocket(service: InstanceType<typeof WebSocketService>): MockSocket {
+	const mockSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
+	Object.setPrototypeOf(mockSocket, SapPcpWebSocket.prototype);
+	internals(service)._socket = mockSocket;
+	return mockSocket;
+}
+
+QUnit.test("send() forwards pcpFields when socket is a SapPcpWebSocket", (assert: Assert) => {
+	const service = new WebSocketService();
+	try {
+		const mockSocket = installFakePcpSocket(service);
+
+		service.send("hello", { action: "X", extra: "y" });
+
+		assert.ok(mockSocket.send.calledOnce);
+		assert.strictEqual(mockSocket.send.firstCall.args.length, 2);
+		assert.strictEqual(mockSocket.send.firstCall.args[0], "hello");
+		assert.deepEqual(mockSocket.send.firstCall.args[1], { action: "X", extra: "y" });
+	} finally {
+		internals(service)._socket = null;
+		service.destroy();
+	}
 });
 
 // ============================================================
 // Module: WebSocketService - close()
 // ============================================================
-let closeService: InstanceType<typeof WebSocketService>;
-
-QUnit.module("WebSocketService - close()", {
-	beforeEach: () => {
-		closeService = new WebSocketService();
-	},
-	afterEach: () => {
-		closeService.destroy();
-	},
-});
+QUnit.module("WebSocketService - close()");
 
 QUnit.test(
-	"close() sets closed flag, cancels retry, and closes socket",
+	"close() sets closed flag, resets retry, and closes socket",
 	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
-		const mockSocket: MockSocket = {
-			send: sinon.spy(),
-			close: sinon.spy(),
-		};
-		internals(closeService)._socket = mockSocket;
-		const cancelSpy = this.spy(internals(closeService)._retryStrategy, "cancel");
+		const service = new WebSocketService();
+		try {
+			const mockSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
+			internals(service)._socket = mockSocket;
+			// Pre-populate retry state so close() drives a real transition
+			// from active-retry to idle, firing retryReset once.
+			internals(service)._retryStrategy.schedule(() => {
+				/* noop */
+			});
+			const resetSpy = this.spy(internals(service)._retryStrategy, "reset");
+			const retryResetSpy = this.spy();
+			service.attachRetryReset(retryResetSpy);
 
-		closeService.close();
+			service.close();
 
-		assert.strictEqual(internals(closeService)._closed, true, "closed flag set");
-		assert.ok(cancelSpy.calledOnce, "retry.cancel called");
-		assert.ok(mockSocket.close.calledOnce, "socket.close called");
-		assert.strictEqual(internals(closeService)._socket, null, "socket reference cleared");
+			assert.strictEqual(internals(service)._closed, true);
+			assert.ok(resetSpy.calledOnce, "retry.reset called (was cancel before fix)");
+			assert.ok(
+				retryResetSpy.calledOnce,
+				"retryReset fires on the active-to-idle transition",
+			);
+			assert.ok(mockSocket.close.calledOnce);
+			assert.strictEqual(internals(service)._socket, null);
+		} finally {
+			service.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"close() against an already-idle retry fires no retryReset",
+	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
+		const service = new WebSocketService();
+		try {
+			const retryResetSpy = this.spy();
+			service.attachRetryReset(retryResetSpy);
+
+			service.close();
+			service.close();
+
+			assert.ok(
+				retryResetSpy.notCalled,
+				"no spurious retryReset when retry state was never active",
+			);
+		} finally {
+			service.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"close() with no live socket fires synthetic close event with undefined code",
+	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
+		const service = new WebSocketService();
+		try {
+			// No socket is bound (typical state during retry-pending window).
+			const closeSpy = this.spy();
+			service.attachClose(closeSpy);
+
+			service.close();
+
+			assert.ok(closeSpy.calledOnce, "close event fires from close()");
+			const params = (closeSpy.firstCall.args[0] as Event).getParameters() as {
+				code: number | undefined;
+			};
+			assert.strictEqual(params.code, undefined, "code is undefined for manual close");
+		} finally {
+			service.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"close() with live socket does not double-fire close (only _onClose's fire counts)",
+	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
+		const service = new WebSocketService();
+		try {
+			const mockSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
+			internals(service)._socket = mockSocket;
+
+			const closeSpy = this.spy();
+			service.attachClose(closeSpy);
+
+			service.close();
+
+			// close() returned early (socket was non-null). _onClose has not
+			// run yet (we did not simulate the socket reporting closed).
+			// Verify no synthetic event fired in the early-return branch.
+			assert.ok(closeSpy.notCalled, "no synthetic close fired when socket is non-null");
+		} finally {
+			internals(service)._socket = null;
+			service.destroy();
+		}
 	},
 );
 
 // ============================================================
 // Module: WebSocketService - retry event forwarding
 // ============================================================
-let retryForwardingService: InstanceType<typeof WebSocketService>;
+QUnit.module("WebSocketService - retry event forwarding");
 
-QUnit.module("WebSocketService - retry event forwarding", {
-	beforeEach: () => {
-		retryForwardingService = new WebSocketService();
-	},
-	afterEach: () => {
-		retryForwardingService.destroy();
-	},
-});
-
-QUnit.test("retryStrategy 'scheduled' event is forwarded as 'retryScheduled'", (assert: Assert) => {
-	const forwardedSpy = sinon.spy();
-	retryForwardingService.attachEvent("retryScheduled", forwardedSpy);
-
-	internals(retryForwardingService)._retryStrategy.fireEvent("scheduled", {
-		attempt: 2,
-		delay: 500,
-	});
-
-	assert.ok(forwardedSpy.calledOnce, "forwarded event fired");
+QUnit.test("retryStrategy 'scheduled' is forwarded as 'retryScheduled'", (assert: Assert) => {
+	const service = new WebSocketService();
+	try {
+		const spy = sinon.spy();
+		service.attachRetryScheduled(spy);
+		internals(service)._retryStrategy.fireEvent("scheduled", { attempt: 2, delay: 500 });
+		assert.ok(spy.calledOnce);
+	} finally {
+		service.destroy();
+	}
 });
 
 QUnit.test("retryStrategy 'maxAttemptsReached' is forwarded", (assert: Assert) => {
-	const forwardedSpy = sinon.spy();
-	retryForwardingService.attachEvent("retryMaxAttemptsReached", forwardedSpy);
-
-	internals(retryForwardingService)._retryStrategy.fireEvent("maxAttemptsReached", {
-		attempts: 5,
-	});
-
-	assert.ok(forwardedSpy.calledOnce, "forwarded event fired");
+	const service = new WebSocketService();
+	try {
+		const spy = sinon.spy();
+		service.attachRetryMaxAttemptsReached(spy);
+		internals(service)._retryStrategy.fireEvent("maxAttemptsReached", { attempts: 5 });
+		assert.ok(spy.calledOnce);
+	} finally {
+		service.destroy();
+	}
 });
 
 QUnit.test("retryStrategy 'reset' is forwarded as 'retryReset'", (assert: Assert) => {
-	const forwardedSpy = sinon.spy();
-	retryForwardingService.attachEvent("retryReset", forwardedSpy);
-
-	internals(retryForwardingService)._retryStrategy.fireEvent("reset");
-
-	assert.ok(forwardedSpy.calledOnce, "forwarded event fired");
+	const service = new WebSocketService();
+	try {
+		const spy = sinon.spy();
+		service.attachRetryReset(spy);
+		internals(service)._retryStrategy.fireEvent("reset");
+		assert.ok(spy.calledOnce);
+	} finally {
+		service.destroy();
+	}
 });
+
+// ============================================================
+// Module: WebSocketService - stabilityThreshold
+// ============================================================
+QUnit.module("WebSocketService - stabilityThreshold");
+
+QUnit.test(
+	"default stabilityThreshold defers retry reset until connection is stable",
+	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
+		const clock = sinon.useFakeTimers();
+		try {
+			const service = new WebSocketService();
+			try {
+				const resetSpy = sinon.spy(internals(service)._retryStrategy, "reset");
+				internals(service)._onOpen();
+				assert.ok(resetSpy.notCalled, "reset is not called immediately on open");
+				clock.tick(999);
+				assert.ok(resetSpy.notCalled, "still not called before threshold elapses");
+				clock.tick(2);
+				assert.ok(resetSpy.calledOnce, "called once threshold (1000ms) elapses");
+			} finally {
+				service.destroy();
+			}
+		} finally {
+			clock.restore();
+		}
+	},
+);
+
+QUnit.test(
+	"_onClose cancels pending stability timer (counter does NOT reset)",
+	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
+		const clock = sinon.useFakeTimers();
+		try {
+			const service = new WebSocketService();
+			try {
+				const resetSpy = sinon.spy(internals(service)._retryStrategy, "reset");
+				internals(service)._onOpen();
+				clock.tick(500);
+				// Stub schedule so the abnormal-close branch does not actually
+				// queue a reconnect that would later try to open a real socket.
+				sinon.stub(internals(service)._retryStrategy, "schedule").returns(true);
+				internals(service)._onClose(makeCloseEvent(service, { code: "1006" }));
+				clock.tick(2000);
+				assert.ok(
+					resetSpy.notCalled,
+					"stability timer cancelled by close; reset never fires",
+				);
+			} finally {
+				service.destroy();
+			}
+		} finally {
+			clock.restore();
+		}
+	},
+);
+
+QUnit.test(
+	"custom stabilityThreshold honored",
+	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
+		const clock = sinon.useFakeTimers();
+		try {
+			const service = new WebSocketService({ stabilityThreshold: 250 });
+			try {
+				const resetSpy = sinon.spy(internals(service)._retryStrategy, "reset");
+				internals(service)._onOpen();
+				clock.tick(249);
+				assert.ok(resetSpy.notCalled);
+				clock.tick(2);
+				assert.ok(resetSpy.calledOnce);
+			} finally {
+				service.destroy();
+			}
+		} finally {
+			clock.restore();
+		}
+	},
+);
+
+QUnit.test(
+	"stabilityThreshold=0 restores immediate reset on open",
+	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
+		const service = new WebSocketService({ stabilityThreshold: 0 });
+		try {
+			const resetSpy = sinon.spy(internals(service)._retryStrategy, "reset");
+			internals(service)._onOpen();
+			assert.ok(resetSpy.calledOnce, "reset called synchronously when threshold is 0");
+		} finally {
+			service.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"open-then-immediately-close cycle exhausts retry to maxAttemptsReached",
+	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
+		const clock = sinon.useFakeTimers();
+		try {
+			const service = new WebSocketService({
+				initialDelay: 10,
+				maxDelay: 10,
+				maxAttempts: 2,
+				maxJitter: 0,
+				stabilityThreshold: 1000,
+			});
+			try {
+				const maxSpy = sinon.spy();
+				service.attachRetryMaxAttemptsReached(maxSpy);
+				internals(service)._connectionUrl = "ws://test/";
+				// Stub setupConnection so the retry callback does not try to
+				// create a real WebSocket when the scheduled timer fires.
+				sinon.stub(service, "setupConnection");
+
+				// Simulate the open-then-close cycle three times. With
+				// stabilityThreshold 1000ms and close happening at 0ms, the
+				// timer is cancelled before reset fires; the counter
+				// accumulates toward maxAttempts.
+				for (let i = 0; i < 3; i++) {
+					internals(service)._socket = {
+						send: sinon.spy(),
+						close: sinon.spy(),
+					} as MockSocket;
+					internals(service)._onOpen();
+					internals(service)._onClose(makeCloseEvent(service, { code: "1006" }));
+					clock.tick(20); // let scheduled retry's setTimeout fire
+				}
+
+				assert.ok(maxSpy.calledOnce, "maxAttemptsReached fires after maxAttempts cycles");
+			} finally {
+				internals(service)._socket = null;
+				service.destroy();
+			}
+		} finally {
+			clock.restore();
+		}
+	},
+);
+
+// ============================================================
+// Module: WebSocketService - reactive endpoint switch from close listener
+// ============================================================
+QUnit.module("WebSocketService - reactive endpoint switch");
+
+QUnit.test(
+	"_onClose skips retry scheduling when a close listener already opened a new connection",
+	function (this: { spy: sinon.SinonSpyStatic; stub: sinon.SinonStubStatic }, assert: Assert) {
+		const service = new WebSocketService();
+		try {
+			const scheduleSpy = this.stub(internals(service)._retryStrategy, "schedule").returns(
+				true,
+			);
+			// Simulate the "consumer reconnects from inside the close handler"
+			// pattern: the listener re-binds _socket non-null, mimicking what a
+			// reactive setupConnection(otherUrl) would do.
+			service.attachClose(() => {
+				internals(service)._socket = {
+					send: sinon.spy(),
+					close: sinon.spy(),
+				} as MockSocket;
+			});
+
+			internals(service)._onClose(makeCloseEvent(service, { code: "1006" }));
+
+			assert.ok(
+				scheduleSpy.notCalled,
+				"no retry scheduled when listener already re-bound socket",
+			);
+		} finally {
+			internals(service)._socket = null;
+			service.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"retry callback bails when a consumer opened a new socket between schedule and fire",
+	function (this: { spy: sinon.SinonSpyStatic; stub: sinon.SinonStubStatic }, assert: Assert) {
+		const clock = sinon.useFakeTimers();
+		try {
+			const service = new WebSocketService({
+				initialDelay: 10,
+				maxDelay: 10,
+				maxAttempts: 3,
+				maxJitter: 0,
+			});
+			try {
+				internals(service)._connectionUrl = "ws://test/";
+				const setupSpy = this.stub(service, "setupConnection");
+
+				// Close abnormally to schedule a retry. _socket is cleared by
+				// _onClose, schedule() queues a setTimeout.
+				internals(service)._onClose(makeCloseEvent(service, { code: "1006" }));
+				assert.strictEqual(setupSpy.callCount, 0, "setupConnection not called yet");
+
+				// Simulate the consumer opening a fresh socket before the
+				// retry timer fires (e.g. from a deferred listener).
+				internals(service)._socket = {
+					send: sinon.spy(),
+					close: sinon.spy(),
+				} as MockSocket;
+
+				clock.tick(50); // let the scheduled timer run
+
+				assert.ok(
+					setupSpy.notCalled,
+					"retry callback skipped setupConnection because _socket was re-bound",
+				);
+			} finally {
+				internals(service)._socket = null;
+				service.destroy();
+			}
+		} finally {
+			clock.restore();
+		}
+	},
+);

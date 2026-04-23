@@ -171,14 +171,17 @@ Every callback receives a `WSContext` (defined in [`types.ts`](types.ts)):
 ctx.send({ action: "PONG", data: { t: 42 } });
 ```
 
-The payload is wrapped in the right wire format per mode:
+The payload is wrapped in the mode-appropriate wire format:
 
-- **PCP mode:** a PCP frame with `pcp-action:MESSAGE`, an
-  application-level `action:<name>` header field, and the JSON-serialized
-  `data` in the body. Byte-compatible with `SapPcpWebSocket`.
-- **Plain mode:** a JSON envelope `{ "pcpFields": { "action": "PONG" }, "data": { "t": 42 } }`.
-  This is what `WebSocketService.defaultMessageParser` on the client
-  already expects.
+- **PCP mode:** a PCP frame with `pcp-action:MESSAGE`, the
+  application-level `action:<name>` custom header field, and the
+  JSON-serialized `data` as the body. Spec-aligned per the PCP v1.0 wire
+  format: routing metadata lives in header fields, the body holds the
+  payload. Byte-compatible with `SapPcpWebSocket`.
+- **Plain mode:** the JSON envelope `{ "action": "PONG", "data": { "t": 42 } }`.
+  Plain `WebSocket` has no header channel, so the library serializes the
+  envelope into the body; the client's default `WebSocketService` parser
+  reads the same shape.
 
 Same handler code works in both modes.
 
@@ -186,20 +189,28 @@ Same handler code works in both modes.
 
 `WSInboundFrame` (passed to `onMessage`):
 
-| Field    | Type                  | Description                                                                 |
-| -------- | --------------------- | --------------------------------------------------------------------------- |
-| `action` | `string \| undefined` | Decoded action name if the frame carries one; otherwise `undefined`.        |
-| `data`   | `unknown`             | Decoded payload. Best-effort: JSON-parsed when possible, raw string if not. |
-| `raw`    | `string`              | Raw frame body as it arrived on the wire.                                   |
+| Field    | Type                  | Description                                                                                                               |
+| -------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `action` | `string \| undefined` | Decoded action name if the frame carries one; otherwise `undefined`.                                                      |
+| `data`   | `unknown`             | Decoded payload. `undefined` when the frame has no body. JSON-parsed when the body looks like JSON, raw string otherwise. |
+| `raw`    | `string`              | Raw frame body as it arrived on the wire.                                                                                 |
 
-In PCP mode, the decoder recognizes three inbound body shapes in priority
-order, so clients using the library's `WebSocketService.send(...)` work
-without extra wrapping:
+Per-mode contract:
 
-1. Full envelope: `{ pcpFields: { action }, data }` inside the PCP body.
-2. Top-level action: `{ action, data }` inside the PCP body.
-3. Pure body: action comes from the PCP header (if any), body becomes
-   `data` unchanged.
+- **PCP mode:** the decoder reads `action` from the PCP custom header
+  field `action` (what `SapPcpWebSocket.send(body, { action })` and
+  `WebSocketActionRouter.sendAction` both emit). The body is exposed as
+  `data` after a best-effort `JSON.parse`: any body whose first character
+  can legally start a JSON value per RFC 8259 §3 (`{ [ " t f n -` or a
+  digit) is parsed; anything else, or a parse failure, yields the raw
+  string. This lets PCP payloads carry structured objects as well as
+  JSON scalars (`null`, numbers, booleans, strings) symmetrically with
+  the plain-mode `{ action, data }` parser.
+- **Plain mode:** the decoder parses the body as JSON and expects the
+  envelope `{ action, data }`. `action` must be a string; missing or
+  non-string `action` leaves the frame without a routing key (handler's
+  `onMessage` still sees it via the `raw` field). Missing `data` stays
+  `undefined`.
 
 ## Writing handlers for custom scenarios
 
@@ -301,8 +312,10 @@ its `WebSocketServer` with:
 handleProtocols: (protocols) => (protocols.has("v10.pcp.sap.com") ? "v10.pcp.sap.com" : false);
 ```
 
-Clients that offer `v10.pcp.sap.com` get it echoed, which tells `ws` to
-decode/encode using PCP. Clients that offer no subprotocol (plain
+Clients that offer `v10.pcp.sap.com` get it echoed, pinning the
+connection into PCP mode; the middleware then drives encoding and
+decoding through its own [`pcp.ts`](pcp.ts) codec (the `ws` npm package
+itself has no PCP awareness). Clients that offer no subprotocol (plain
 `WebSocket`) get no subprotocol back. Clients that offer something else
 fail their own handshake per RFC 6455 §4.2.2, because we do not echo
 anything we do not understand.
@@ -318,16 +331,17 @@ Every failure site is caught and logged through the route-scoped logger
 (`[ws-mock:<mountPath>]`). The connection stays open unless the handler
 explicitly closes it.
 
-| Site                                       | Policy                                                                                               |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| `JSON.stringify(data)` in `ctx.send`       | try/catch; log at `error`; drop the frame.                                                           |
-| `pcp.encode(...)` in `ctx.send`            | same try/catch (encoder throws on empty field names per spec).                                       |
-| `ws.send` on a non-open socket             | pre-check `ws.readyState === OPEN`; skip with a `warn` when not.                                     |
-| Malformed inbound JSON (plain mode)        | synthesize `{ action: undefined, data: undefined, raw }`; `onMessage` receives it.                   |
-| Malformed inbound PCP frame                | decoder returns partial data; handlers see best-effort `action` / `data`.                            |
-| Handler sync throw                         | caught; log at `error`; connection stays open.                                                       |
-| Handler async rejection                    | `.catch(err => ctx.log.error(...))`; connection stays open.                                          |
-| `require(handler)` load failure at startup | logged at `error`; the route accepts the upgrade then closes with code 1011 (Internal Server Error). |
+| Site                                         | Policy                                                                                               |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `JSON.stringify(data)` in `ctx.send`         | try/catch; log at `error`; drop the frame.                                                           |
+| `pcp.encode(...)` in `ctx.send`              | same try/catch (encoder throws on empty field names per spec).                                       |
+| `ws.send` on a non-open socket               | pre-check `ws.readyState === OPEN`; skip with a `warn` when not.                                     |
+| `ws.send` throws synchronously               | caught around the call; log at `error`; connection is left to close via `ws`'s own error handling.   |
+| Malformed inbound JSON (plain mode)          | synthesize `{ action: undefined, data: undefined, raw }`; `onMessage` receives it.                   |
+| Malformed inbound PCP frame                  | decoder returns partial data; handlers see best-effort `action` / `data`.                            |
+| Handler sync throw                           | caught; log at `error`; connection stays open.                                                       |
+| Handler async rejection                      | `.catch(err => ctx.log.error(...))`; connection stays open.                                          |
+| Dynamic `import(handler)` failure at startup | logged at `error`; the route accepts the upgrade then closes with code 1011 (Internal Server Error). |
 
 ## How it works under the hood
 

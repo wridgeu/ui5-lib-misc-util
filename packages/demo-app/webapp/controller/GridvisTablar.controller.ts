@@ -2,14 +2,14 @@ import type { Select$ChangeEvent } from "sap/m/Select";
 import type Popover from "sap/m/Popover";
 import type Control from "sap/ui/core/Control";
 import JSONModel from "sap/ui/model/json/JSONModel";
-import type Tablar from "ui5/misc/util/gridvis/tablar/Tablar";
 import type {
+	default as Tablar,
 	Tablar$PressEvent,
 	Tablar$DropRequestedEvent,
 	Tablar$DropEvent,
+	TablarDragResult,
 } from "ui5/misc/util/gridvis/tablar/Tablar";
 import type TablarItem from "ui5/misc/util/gridvis/tablar/TablarItem";
-import type { TablarDragResult } from "ui5/misc/util/gridvis/tablar/types";
 import BaseController from "./BaseController";
 
 /**

@@ -1,7 +1,6 @@
 import type V2ODataModel from "sap/ui/model/odata/v2/ODataModel";
 import JSONModel from "sap/ui/model/json/JSONModel";
-import ODataV2ModelPromisifier from "ui5/misc/util/odata/ODataV2ModelPromisifier";
-import { HTTPMethod } from "ui5/misc/util/odata/types";
+import ODataV2ModelPromisifier, { HTTPMethod } from "ui5/misc/util/odata/ODataV2ModelPromisifier";
 import BaseController from "./BaseController";
 
 const DEMO_ORDER_KEY = "/WarehouseOrderSet(Warehouse='1710',WarehouseOrder='1000001')";

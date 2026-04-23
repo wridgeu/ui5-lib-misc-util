@@ -2,10 +2,14 @@ import Control from "sap/ui/core/Control";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import { InvisibleMessageMode } from "sap/ui/core/library";
 import ItemNavigation from "sap/ui/core/delegate/ItemNavigation";
-import DragInfo from "sap/ui/core/dnd/DragInfo";
-import type { DragInfo$DragEndEvent, DragInfo$DragStartEvent } from "sap/ui/core/dnd/DragInfo";
-import DropInfo from "sap/ui/core/dnd/DropInfo";
-import type { DropInfo$DragOverEvent, DropInfo$DropEvent } from "sap/ui/core/dnd/DropInfo";
+import DragInfo, {
+	type DragInfo$DragEndEvent,
+	type DragInfo$DragStartEvent,
+} from "sap/ui/core/dnd/DragInfo";
+import DropInfo, {
+	type DropInfo$DragOverEvent,
+	type DropInfo$DropEvent,
+} from "sap/ui/core/dnd/DropInfo";
 import Lib from "sap/ui/core/Lib";
 import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import {
@@ -16,7 +20,14 @@ import {
 } from "./TablarGridHelper";
 import type TablarItem from "./TablarItem";
 import TablarRenderer from "./TablarRenderer";
-import type { TablarDragResult } from "./types";
+
+/** Result of a drag-and-drop operation on the Tablar. */
+export interface TablarDragResult {
+	/** Whether the drop was successful */
+	success: boolean;
+	/** Human-readable reason */
+	reason: string;
+}
 
 /**
  * Bridge type that lets the renderer call the control's private
@@ -49,6 +60,11 @@ class TablarFocusDelegate extends ItemNavigation {
  * @namespace ui5.misc.util.gridvis.tablar
  */
 export default class Tablar extends Control {
+	/**
+	 * Constructs a new Tablar. Delegates to `sap.ui.core.Control`; use the
+	 * {@link $TablarSettings} interface for the settings shape.
+	 * @since 0.1.0
+	 */
 	constructor(idOrSettings?: string | $TablarSettings);
 	constructor(id?: string, settings?: $TablarSettings);
 	constructor(id?: string, settings?: $TablarSettings) {

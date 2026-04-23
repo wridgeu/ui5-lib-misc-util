@@ -1,5 +1,9 @@
-import { calculateLayout } from "ui5/misc/util/gridvis/dynamicgrid/GridEngine";
-import type { EngineItem, EngineLayout, EngineRect } from "ui5/misc/util/gridvis/dynamicgrid/types";
+import {
+	calculateLayout,
+	type EngineItem,
+	type EngineLayout,
+	type EngineRect,
+} from "ui5/misc/util/gridvis/dynamicgrid/GridEngine";
 import type FillDirection from "ui5/misc/util/gridvis/dynamicgrid/FillDirection";
 import type FillScope from "ui5/misc/util/gridvis/dynamicgrid/FillScope";
 

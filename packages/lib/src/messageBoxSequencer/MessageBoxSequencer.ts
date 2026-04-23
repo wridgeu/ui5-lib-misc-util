@@ -23,6 +23,10 @@ export default class MessageBoxSequencer extends BaseObject {
 	private _currentDialog: Dialog | null = null;
 	private _destroyed = false;
 
+	/**
+	 * Creates a new sequencer with a scoped dialog ID.
+	 * @since 0.1.0
+	 */
 	constructor() {
 		super();
 		this._dialogId = `__MessageBoxSequencer-${uid()}`;
@@ -34,6 +38,7 @@ export default class MessageBoxSequencer extends BaseObject {
 	 *
 	 * @param message - The message text to display
 	 * @param options - Optional MessageBox.show() options (icon, title, actions, etc.)
+	 * @since 0.1.0
 	 */
 	public handleMessage(message: string, options?: object): void {
 		if (this._currentDialog) {
@@ -84,6 +89,11 @@ export default class MessageBoxSequencer extends BaseObject {
 		}
 	}
 
+	/**
+	 * Detaches the active dialog's close listener, clears the queue, and
+	 * tears down the EventProvider.
+	 * @since 0.1.0
+	 */
 	public destroy(): void {
 		if (this._currentDialog) {
 			this._currentDialog.detachAfterClose(this._afterCloseHandler, this);

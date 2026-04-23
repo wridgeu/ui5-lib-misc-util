@@ -345,7 +345,7 @@
 			</Popover>
 			<Popover id="autoInfoPopover" title="Auto-update on drop" placement="Bottom">
 				<VBox class="sapUiSmallMargin" width="22rem">
-					<Text text="Controls the AdvancedTablar's dragDropAutoUpdate property. When enabled (default), a successful drop automatically updates the dragged item's column/row — and any swapped items' positions — inside the library. The consumer just observes the drop event." />
+					<Text text="Controls the AdvancedTablar's dragDropAutoUpdate property. When enabled (default), a successful drop automatically updates the dragged item's column/row (and any swapped items' positions) inside the library. The consumer just observes the drop event." />
 					<Text class="sapUiTinyMarginTop" text="When disabled, the library fires drop with the intended target but does not move any items. The consumer is then responsible for applying the change (e.g. after validating against a backend, or routing through a state manager). Combine with preventDefault() on dropRequested to deny drops entirely." />
 				</VBox>
 			</Popover>

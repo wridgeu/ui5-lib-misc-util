@@ -81,6 +81,7 @@ export default class FocusHandler extends BaseObject {
 	 * Creates a new FocusHandler scoped to the given view.
 	 *
 	 * @param view - The view used for scoped control lookups
+	 * @since 0.1.0
 	 */
 	constructor(view: View) {
 		super();
@@ -120,14 +121,12 @@ export default class FocusHandler extends BaseObject {
 	 *   barcode scanners or kiosk keyboards.
 	 *
 	 * @example
-	 * // Focus an input after a fragment loads
 	 * this.focusHandler.set("myInput");
 	 *
 	 * @example
-	 * // Scan input on a kiosk page: wait for the barcode scanner HID to
-	 * // attach before focusing, otherwise the first scanned character is
-	 * // dropped.
 	 * this.focusHandler.set("scanInput", { delay: 300 });
+	 *
+	 * @since 0.1.0
 	 */
 	public set(element: string | Element, options?: { delay?: number }): void {
 		const control = this._resolveElement(element);
@@ -153,8 +152,9 @@ export default class FocusHandler extends BaseObject {
 	 * @param element - A UI5 Element or its ID
 	 *
 	 * @example
-	 * // Force focus on a specific control right now
 	 * this.focusHandler.force("confirmButton");
+	 *
+	 * @since 0.1.0
 	 */
 	public force(element: string | Element): void {
 		const control = this._resolveElement(element);
@@ -177,7 +177,11 @@ export default class FocusHandler extends BaseObject {
 		this._applyFocus(control);
 	}
 
-	/** Blur the currently focused element. */
+	/**
+	 * Blur the currently focused element.
+	 *
+	 * @since 0.1.0
+	 */
 	public clear(): void {
 		const activeElement = document.activeElement as HTMLElement | null;
 		if (activeElement) {
@@ -191,6 +195,7 @@ export default class FocusHandler extends BaseObject {
 	 *
 	 * @param logOnFlush - When true, logs the focus stack on the next flush
 	 * @returns Array of queued element IDs
+	 * @since 0.1.0
 	 */
 	public trace(logOnFlush = true): string[] {
 		this._traceCall = logOnFlush;
@@ -286,6 +291,10 @@ export default class FocusHandler extends BaseObject {
 		return Element.getElementById(element);
 	}
 
+	/**
+	 * Cancels any pending focus flush and releases internal references.
+	 * @since 0.1.0
+	 */
 	public destroy(): void {
 		if (this._timeoutId !== null) {
 			clearTimeout(this._timeoutId);

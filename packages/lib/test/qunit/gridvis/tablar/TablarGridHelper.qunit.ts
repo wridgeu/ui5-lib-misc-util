@@ -120,7 +120,7 @@ QUnit.test("out of bounds: row + span exceeds maxRow", (assert: Assert) => {
 	assert.notOk(result.fits, "Spanning past max row");
 });
 
-QUnit.test("single occupant at target, different id — fits: false", (assert: Assert) => {
+QUnit.test("single occupant at target, different id; fits: false", (assert: Assert) => {
 	const items = [createItem({ key: "a", column: 2, row: 1, columnSpan: 1, rowSpan: 1 })];
 	const result = TablarGridHelper.checkCollision(2, 1, 1, 1, 4, 3, items);
 	assert.notOk(result.fits, "Does not fit");
@@ -129,7 +129,7 @@ QUnit.test("single occupant at target, different id — fits: false", (assert: A
 	items.forEach((i) => i.destroy());
 });
 
-QUnit.test("single occupant with same id as excludeId — fits: true", (assert: Assert) => {
+QUnit.test("single occupant with same id as excludeId; fits: true", (assert: Assert) => {
 	const items = [createItem({ key: "self", column: 1, row: 1, columnSpan: 1, rowSpan: 1 })];
 	const result = TablarGridHelper.checkCollision(1, 1, 1, 1, 4, 3, items, items[0].getId());
 	assert.ok(result.fits, "Excluded self → fits");
@@ -137,7 +137,7 @@ QUnit.test("single occupant with same id as excludeId — fits: true", (assert: 
 	items.forEach((i) => i.destroy());
 });
 
-QUnit.test("two items both overlap target — both listed", (assert: Assert) => {
+QUnit.test("two items both overlap target; both listed", (assert: Assert) => {
 	const items = [
 		createItem({ key: "a", column: 1, row: 1, columnSpan: 2, rowSpan: 1 }),
 		createItem({ key: "b", column: 2, row: 1, columnSpan: 2, rowSpan: 1 }),

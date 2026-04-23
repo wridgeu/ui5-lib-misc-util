@@ -4,6 +4,11 @@ import UI5Element from "sap/ui/core/Element";
  * @namespace ui5.misc.util.gridvis.tablar
  */
 export default class TablarItem extends UI5Element {
+	/**
+	 * Constructs a new TablarItem. Delegates to `sap.ui.core.Element`; use
+	 * the {@link $TablarItemSettings} interface for the settings shape.
+	 * @since 0.1.0
+	 */
 	constructor(idOrSettings?: string | $TablarItemSettings);
 	constructor(id?: string, settings?: $TablarItemSettings);
 	constructor(id?: string, settings?: $TablarItemSettings) {

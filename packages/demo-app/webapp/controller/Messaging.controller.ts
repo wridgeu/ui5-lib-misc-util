@@ -1,7 +1,7 @@
 import MessageToast from "sap/m/MessageToast";
 import MessageType from "sap/ui/core/message/MessageType";
 import JSONModel from "sap/ui/model/json/JSONModel";
-import { MessageDisplayMode } from "ui5/misc/util/messaging/types";
+import { MessageDisplayMode } from "ui5/misc/util/messaging/MessageHandler";
 import BaseController from "./BaseController";
 
 /**

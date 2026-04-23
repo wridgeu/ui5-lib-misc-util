@@ -4,6 +4,7 @@ import DialogManager from "ui5/misc/util/dialog/DialogManager";
 import MessageHandler from "ui5/misc/util/messaging/MessageHandler";
 import MessageBoxSequencer from "ui5/misc/util/messageBoxSequencer/MessageBoxSequencer";
 import WebSocketService from "ui5/misc/util/websocket/WebSocketService";
+import WebSocketActionRouter from "ui5/misc/util/websocket/WebSocketActionRouter";
 
 /**
  * @namespace demo.util.app
@@ -13,6 +14,7 @@ export default class Component extends UIComponent {
 	private messageHandler!: MessageHandler;
 	private messageBoxSequencer!: MessageBoxSequencer;
 	private webSocketService!: WebSocketService;
+	private webSocketActionRouter!: WebSocketActionRouter;
 
 	public static metadata = {
 		manifest: "json",
@@ -27,12 +29,19 @@ export default class Component extends UIComponent {
 		});
 		this.messageHandler = new MessageHandler();
 		this.messageBoxSequencer = new MessageBoxSequencer();
-		this.webSocketService = new WebSocketService();
+		// Demo retry settings: short enough to make the failing-endpoint
+		// simulator finish in a few seconds rather than the production-default
+		// minute. Real applications instantiate WebSocketService() with no
+		// arguments so the production defaults (initialDelay 1000,
+		// maxDelay 16000, maxAttempts 10, maxJitter 3000) apply.
+		this.webSocketService = new WebSocketService({
+			initialDelay: 300,
+			maxDelay: 1500,
+			maxAttempts: 3,
+			maxJitter: 200,
+		});
+		this.webSocketActionRouter = new WebSocketActionRouter(this.webSocketService);
 		this.setModel(this.messageHandler.getMessageModel(), "message");
-		// The v2/v4 OData models are declared in manifest.json; super.init()
-		// instantiates them before this point. Routing the messageChange events
-		// through MessageHandler once at component scope keeps controllers free
-		// of attach plumbing and avoids duplicate listeners across views.
 		this.messageHandler.attachToModel(this.getModel("v2") as unknown as MessageProcessor);
 		this.messageHandler.attachToModel(this.getModel("v4") as unknown as MessageProcessor);
 		this.getRouter().initialize();
@@ -54,10 +63,18 @@ export default class Component extends UIComponent {
 		return this.webSocketService;
 	}
 
+	public getWebSocketActionRouter(): WebSocketActionRouter {
+		return this.webSocketActionRouter;
+	}
+
 	public exit(): void {
 		this.dialogManager.destroy();
 		this.messageHandler.destroy();
 		this.messageBoxSequencer.destroy();
+		// Destroy the router before the service so its message listener
+		// detaches cleanly; otherwise the service's destroy would tear down
+		// the EventProvider while the listener is still subscribed.
+		this.webSocketActionRouter.destroy();
 		this.webSocketService.destroy();
 	}
 }

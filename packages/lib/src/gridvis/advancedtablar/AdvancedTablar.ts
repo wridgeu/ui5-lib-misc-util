@@ -5,11 +5,14 @@ import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import ItemNavigation from "sap/ui/core/delegate/ItemNavigation";
 import Lib from "sap/ui/core/Lib";
 import { InvisibleMessageMode } from "sap/ui/core/library";
-import DragInfo from "sap/ui/core/dnd/DragInfo";
-import type { DragInfo$DragEndEvent, DragInfo$DragStartEvent } from "sap/ui/core/dnd/DragInfo";
-import DropInfo from "sap/ui/core/dnd/DropInfo";
-import type { DropInfo$DragOverEvent } from "sap/ui/core/dnd/DropInfo";
-import type { DropInfo$DropEvent } from "sap/ui/core/dnd/DropInfo";
+import DragInfo, {
+	type DragInfo$DragEndEvent,
+	type DragInfo$DragStartEvent,
+} from "sap/ui/core/dnd/DragInfo";
+import DropInfo, {
+	type DropInfo$DragOverEvent,
+	type DropInfo$DropEvent,
+} from "sap/ui/core/dnd/DropInfo";
 import AdvancedTablarRenderer from "./AdvancedTablarRenderer";
 import AdvancedTablarItem from "./AdvancedTablarItem";
 import {
@@ -23,7 +26,29 @@ import {
 	mapPhysicalToLogical,
 } from "./AdvancedTablarGridHelper";
 import type Rotation from "./Rotation";
-import type { DisplacementPlacement, AdvancedTablarDragResult } from "./types";
+
+/** Result of a drag-and-drop operation on the AdvancedTablar. */
+export interface AdvancedTablarDragResult {
+	/** Whether the drop was successful */
+	success: boolean;
+	/** Human-readable reason */
+	reason: string;
+}
+
+/**
+ * A planned displacement: an `AdvancedTablarItem` plus the grid position it will
+ * move to. Used as the element type of the `displacedPlacements` payload
+ * on the `dropRequested` and `drop` events; consumers can cast the
+ * `object[]` parameter to `DisplacementPlacement[]` for type-safe access.
+ */
+export interface DisplacementPlacement {
+	/** The displaced item. */
+	item: AdvancedTablarItem;
+	/** 1-based destination column. */
+	column: number;
+	/** 1-based destination row. */
+	row: number;
+}
 
 /**
  * Bridge type that lets the renderer call the control's private
@@ -33,8 +58,6 @@ import type { DisplacementPlacement, AdvancedTablarDragResult } from "./types";
 export type AdvancedTablarRendererApi = {
 	_getFocusedItemIndex(): number;
 };
-
-export type { DisplacementPlacement } from "./types";
 
 /**
  * Identifier used to tag the swap-displacement animation so back-to-back

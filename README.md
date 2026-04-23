@@ -95,7 +95,7 @@ ui5-lib-misc-util/
 
 ### Prerequisites
 
-- Node.js >= 22
+- Node.js >= 22 (the demo app requires >= 22.18 for Node's native TypeScript stripping used by `wsmock/`)
 - npm >= 10
 
 ### Install and run
@@ -120,7 +120,7 @@ The test runner pins Chrome to the `stable` channel via Chrome-for-Testing, so t
 npm run typecheck   # TypeScript type checking
 npm run lint        # oxlint
 npm run fmt:check   # oxfmt format check
-npm run check       # all of the above
+npm run check       # fmt:check + lint + lint:ui5 + typecheck + check:links
 ```
 
 ### Build

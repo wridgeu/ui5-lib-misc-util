@@ -5,7 +5,7 @@
 # diffs, blames, and CI.
 * text=auto eol=lf
 
-# Source files — force LF explicitly so there's no ambiguity even for new
+# Source files: force LF explicitly so there's no ambiguity even for new
 # extensions that the `text=auto` heuristic might not recognize.
 *.ts       text eol=lf
 *.tsx      text eol=lf
@@ -29,7 +29,7 @@
 *.sh       text eol=lf
 *.bash     text eol=lf
 
-# Husky hook scripts must stay LF on every platform — git refuses to run
+# Husky hook scripts must stay LF on every platform: git refuses to run
 # hooks that begin with a CRLF shebang on POSIX shells, and lint-staged /
 # typecheck would silently stop firing on pre-commit.
 .husky/**  text eol=lf
@@ -39,7 +39,7 @@
 *.cmd      text eol=crlf
 *.ps1      text eol=crlf
 
-# Binary assets — never normalize, never show in textual diffs.
+# Binary assets: never normalize, never show in textual diffs.
 *.png      binary
 *.jpg      binary
 *.jpeg     binary
@@ -61,5 +61,5 @@ package-lock.json text eol=lf linguist-generated=true
 yarn.lock         text eol=lf linguist-generated=true
 pnpm-lock.yaml    text eol=lf linguist-generated=true
 
-# UI5 TypeScript interface generator output — tracked but generated.
+# UI5 TypeScript interface generator output: tracked but generated.
 *.gen.d.ts text eol=lf linguist-generated=true

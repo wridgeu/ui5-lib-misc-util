@@ -26,6 +26,7 @@ const tests = [
 	"odata/ODataV2ModelPromisifier",
 	"websocket/RetryStrategy",
 	"websocket/WebSocketService",
+	"websocket/WebSocketActionRouter",
 ];
 
 export const config: WebdriverIO.Config = {

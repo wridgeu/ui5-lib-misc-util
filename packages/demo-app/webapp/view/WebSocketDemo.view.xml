@@ -6,9 +6,10 @@
 				<Title text="{i18n>websocket.header}" level="H3" class="sapUiSmallMarginBottom" />
 				<Text text="{i18n>websocket.intro}" class="sapUiSmallMarginBottom" />
 
+				<!-- Connection panel: shared between both layers. -->
 				<Panel headerText="{i18n>websocket.connectionPanel}" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiSmallMargin">
-						<HBox alignItems="Center">
+						<HBox alignItems="Center" wrap="Wrap">
 							<Label text="{i18n>websocket.statusLabel}" class="sapUiSmallMarginEnd" />
 							<ObjectStatus
 								text="{playground>/statusText}"
@@ -17,35 +18,104 @@
 							<CheckBox
 								text="{i18n>websocket.usePcpLabel}"
 								selected="{playground>/usePcp}"
-								enabled="{= !${playground>/connected} }"
-								class="sapUiSmallMarginEnd" />
+								enabled="{= !${playground>/connected} }" />
 						</HBox>
-						<HBox class="sapUiSmallMarginTop">
+						<HBox class="sapUiSmallMarginTop" wrap="Wrap">
 							<Button
 								text="{i18n>websocket.connectButton}"
 								press=".onConnect"
 								type="Emphasized"
 								enabled="{= !${playground>/connected} }"
-								class="sapUiSmallMarginEnd" />
+								class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
 							<Button
 								text="{i18n>websocket.disconnectButton}"
 								press=".onDisconnect"
-								enabled="{playground>/connected}" />
+								enabled="{= ${playground>/connected} || (${playground>/retryStatus} !== 'idle' &amp;&amp; !${playground>/retryExhausted}) }"
+								class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button
+								text="{i18n>websocket.connectFailingButton}"
+								press=".onConnectFailing"
+								type="Attention"
+								enabled="{= !${playground>/connected} }"
+								class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button
+								text="{i18n>websocket.reconnectButton}"
+								press=".onReconnect"
+								enabled="{playground>/retryExhausted}"
+								class="sapUiTinyMarginBottom" />
 						</HBox>
-						<Text
-							text="{i18n>websocket.retryStatus}: {playground>/retryStatus}"
-							class="sapUiSmallMarginTop" />
+						<HBox alignItems="Center" class="sapUiSmallMarginTop">
+							<Label text="{i18n>websocket.retryStatus}:" class="sapUiTinyMarginEnd" />
+							<BusyIndicator
+								visible="{= ${playground>/retryStatus} !== 'idle' &amp;&amp; !${playground>/retryExhausted} }"
+								size="1rem"
+								class="sapUiTinyMarginEnd" />
+							<ObjectStatus
+								text="{playground>/retryStatus}"
+								state="{= ${playground>/retryStatus} === 'idle' ? 'None' : (${playground>/retryExhausted} ? 'Error' : 'Warning') }" />
+						</HBox>
 					</VBox>
 				</Panel>
 
+				<!-- Layer 1: raw transport. Sits on top because it's the
+				     foundational API; everything else (including the router
+				     panel below) builds on this. -->
+				<Panel headerText="{i18n>websocket.rawPanel}" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMargin">
+						<Text text="{i18n>websocket.rawIntro}" class="sapUiTinyMarginBottom" />
+						<HBox alignItems="End" wrap="Wrap">
+							<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom" width="320px">
+								<Label text="{i18n>websocket.rawPayloadLabel}" />
+								<Input value="{playground>/rawPayload}" />
+							</VBox>
+							<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom" width="320px">
+								<Label text="{i18n>websocket.rawPcpFieldsLabel}" />
+								<Input value="{playground>/rawPcpFields}" />
+							</VBox>
+							<Button
+								text="{i18n>websocket.rawSendButton}"
+								press=".onSendRaw"
+								type="Emphasized"
+								enabled="{playground>/connected}"
+								class="sapUiTinyMarginBottom" />
+						</HBox>
+						<Panel headerText="{i18n>websocket.rawFeedPanel}" expandable="true" expanded="true" class="sapUiSmallMarginTop">
+							<ScrollContainer height="200px" vertical="true" horizontal="false">
+								<List
+									items="{playground>/rawFeed}"
+									noDataText="{i18n>websocket.rawFeedEmpty}">
+									<CustomListItem>
+										<VBox class="sapUiTinyMargin">
+											<HBox alignItems="Center" justifyContent="SpaceBetween">
+												<Text text="{playground>at}" />
+												<ObjectStatus
+													text="{playground>direction}"
+													state="{= ${playground>direction} === 'recv' ? 'Success' : 'Information' }" />
+											</HBox>
+											<Text text="data: {playground>data}" class="sapUiTinyMarginTop" />
+											<Text text="pcpFields: {playground>pcpFields}" class="sapUiTinyMarginTop" />
+										</VBox>
+									</CustomListItem>
+								</List>
+							</ScrollContainer>
+						</Panel>
+					</VBox>
+				</Panel>
+
+				<!-- Divider. Visually separates the two layers and labels what
+				     the panels below build on. -->
+				<Title text="{i18n>websocket.divider}" level="H4" class="sapUiSmallMarginTop sapUiSmallMarginBottom" />
+
+				<!-- Layer 2: action router. Opt-in convenience built on top of
+				     the transport above. -->
 				<Panel headerText="{i18n>websocket.sendPanel}" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiSmallMargin">
-						<HBox alignItems="End">
-							<VBox class="sapUiSmallMarginEnd" width="160px">
+						<HBox alignItems="End" wrap="Wrap">
+							<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom" width="160px">
 								<Label text="{i18n>websocket.actionLabel}" />
 								<Input value="{playground>/sendAction}" />
 							</VBox>
-							<VBox width="320px">
+							<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom" width="320px">
 								<Label text="{i18n>websocket.payloadLabel}" />
 								<Input value="{playground>/sendPayload}" />
 							</VBox>
@@ -54,37 +124,73 @@
 								press=".onSendCustom"
 								type="Emphasized"
 								enabled="{playground>/connected}"
-								class="sapUiTinyMarginBegin" />
+								class="sapUiTinyMarginBottom" />
 						</HBox>
-						<HBox class="sapUiSmallMarginTop">
+						<Text
+							class="sapUiTinyMarginTop"
+							text="{
+								parts: [
+									'playground>/usePcp',
+									'playground>/sendAction',
+									'playground>/sendPayload'
+								],
+								formatter: '.formatWirePreview'
+							}" />
+						<HBox class="sapUiSmallMarginTop" wrap="Wrap">
 							<Button text="{i18n>websocket.pingButton}" press=".onPing"
-								enabled="{playground>/connected}" class="sapUiSmallMarginEnd" />
+								enabled="{playground>/connected}" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
 							<Button text="{i18n>websocket.orderUpdateButton}" press=".onOrderUpdate"
-								enabled="{playground>/connected}" class="sapUiSmallMarginEnd" />
+								enabled="{playground>/connected}" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
 							<Button text="{i18n>websocket.disconnectServerButton}"
 								press=".onForceServerClose" type="Attention"
-								enabled="{playground>/connected}" class="sapUiSmallMarginEnd" />
+								enabled="{playground>/connected}" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
 							<Button text="{i18n>websocket.terminateServerButton}"
 								press=".onForceServerTerminate" type="Reject"
-								enabled="{playground>/connected}" />
+								enabled="{playground>/connected}" class="sapUiTinyMarginBottom" />
 						</HBox>
 					</VBox>
 				</Panel>
 
 				<Panel headerText="{i18n>websocket.feedPanel}" class="sapUiSmallMarginBottom">
-					<List
-						items="{playground>/feed}"
-						noDataText="{i18n>websocket.feedEmpty}"
-						growing="true" growingThreshold="25">
-						<StandardListItem
-							title="{playground>at} &#8211; {playground>action}"
-							description="{playground>summary}"
-							info="{playground>direction}"
-							infoState="{= ${playground>direction} === 'recv' ? 'Success' : 'Information' }" />
-					</List>
+					<ScrollContainer height="320px" vertical="true" horizontal="false">
+						<List
+							items="{playground>/feed}"
+							noDataText="{i18n>websocket.feedEmpty}">
+							<CustomListItem>
+								<VBox class="sapUiTinyMargin">
+									<HBox alignItems="Center" justifyContent="SpaceBetween">
+										<Text text="{playground>at} - {playground>action}" />
+										<ObjectStatus
+											text="{= ${playground>direction} + ' · ' + ${playground>mode} }"
+											state="{= ${playground>direction} === 'recv' ? 'Success' : 'Information' }" />
+									</HBox>
+									<Text text="data: {playground>summary}" class="sapUiTinyMarginTop" />
+									<Text
+										text="{
+											parts: [
+												{ path: 'playground>mode' },
+												{ path: 'playground>action' },
+												{ path: 'playground>summary' }
+											],
+											formatter: '.formatActionWire'
+										}"
+										class="sapUiTinyMarginTop" />
+								</VBox>
+							</CustomListItem>
+						</List>
+					</ScrollContainer>
 				</Panel>
 
-				<core:Fragment fragmentName="demo.util.app.fragment.EventLog" type="XML" />
+				<Panel headerText="Event Log" expandable="true" expanded="false">
+					<VBox class="sapUiSmallMargin">
+						<TextArea
+							value="{playground>/eventLog}"
+							rows="10"
+							width="100%"
+							editable="false"
+							growing="false" />
+					</VBox>
+				</Panel>
 			</VBox>
 		</content>
 	</Page>

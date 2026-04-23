@@ -92,5 +92,8 @@ export default {
 		"websocket/WebSocketService": {
 			title: "QUnit Tests for ui5.misc.util.websocket.WebSocketService",
 		},
+		"websocket/WebSocketActionRouter": {
+			title: "QUnit Tests for ui5.misc.util.websocket.WebSocketActionRouter",
+		},
 	},
 };

@@ -2,25 +2,104 @@ import Log from "sap/base/Log";
 import type Event from "sap/ui/base/Event";
 import EventProvider from "sap/ui/base/EventProvider";
 import ReadyState from "sap/ui/core/ws/ReadyState";
-import UI5WebSocket from "sap/ui/core/ws/WebSocket";
+import UI5WebSocket, {
+	type WebSocket$CloseEvent,
+	type WebSocket$MessageEvent,
+} from "sap/ui/core/ws/WebSocket";
 import SapPcpWebSocket from "sap/ui/core/ws/SapPcpWebSocket";
-import type { WebSocket$CloseEvent, WebSocket$MessageEvent } from "sap/ui/core/ws/WebSocket";
-import RetryStrategy from "./RetryStrategy";
-import WebSocketEventFacade from "./WebSocketEventFacade";
-import type {
-	ActionHandler,
-	MessageParser,
-	ParsedMessage,
-	WebSocketRetryMaxAttemptsReachedEventParameters,
-	WebSocketRetryScheduledEventParameters,
-	WebSocketServiceEventMap,
-} from "./types";
+import RetryStrategy, { type RetryStrategySettings } from "./RetryStrategy";
 
 const logger = Log.getLogger("ui5.misc.util.websocket.WebSocketService");
 
+/** Parameters of the `close` event fired by WebSocketService. */
+export interface WebSocketService$CloseEventParameters {
+	/** Close code reported by the underlying socket, or undefined on manual close. */
+	code: number | undefined;
+}
+
 /**
- * Main WebSocket service with action registry, exponential-backoff reconnection,
- * and a typed event facade.
+ * Parameters of the `message` event fired by WebSocketService for **every**
+ * inbound frame. The transport layer does not parse the body or inspect any
+ * routing identifier; consumers wanting action dispatch should compose a
+ * {@link WebSocketActionRouter} on top.
+ */
+export interface WebSocketService$MessageEventParameters {
+	/** Raw message body as delivered by the underlying socket. */
+	data: string;
+	/**
+	 * PCP custom header fields when the underlying socket is a
+	 * {@link SapPcpWebSocket}; `undefined` on a plain `WebSocket`. Per PCP v1.0
+	 * BNF, field values are always UTF-8 strings.
+	 */
+	pcpFields?: Record<string, string>;
+}
+
+/** Parameters of the `retryScheduled` event forwarded from RetryStrategy. */
+export interface WebSocketService$RetryScheduledEventParameters {
+	/** 1-based attempt counter for the retry that was just scheduled. */
+	attempt: number;
+	/** Delay in ms (including jitter) before the scheduled retry will run. */
+	delay: number;
+}
+
+/** Parameters of the `retryMaxAttemptsReached` event forwarded from RetryStrategy. */
+export interface WebSocketService$RetryMaxAttemptsReachedEventParameters {
+	/** Total number of attempts made before giving up. */
+	attempts: number;
+}
+
+/**
+ * Event map for WebSocketService. Keys are event names, values are the
+ * parameter shapes. Single source of truth for the typed eventing surface
+ * used by the hand-written `attachX` / `detachX` / `fireX` wrappers below.
+ */
+export interface WebSocketServiceEventMap {
+	open: object;
+	error: object;
+	close: WebSocketService$CloseEventParameters;
+	message: WebSocketService$MessageEventParameters;
+	retryScheduled: WebSocketService$RetryScheduledEventParameters;
+	retryMaxAttemptsReached: WebSocketService$RetryMaxAttemptsReachedEventParameters;
+	retryReset: object;
+}
+
+/** The `open` event fired when a WebSocket connection is established. */
+export type WebSocketService$OpenEvent = Event<WebSocketServiceEventMap["open"]>;
+
+/** The `error` event fired when the underlying socket reports an error. */
+export type WebSocketService$ErrorEvent = Event<WebSocketServiceEventMap["error"]>;
+
+/** The `close` event fired when the connection closes (any reason). */
+export type WebSocketService$CloseEvent = Event<WebSocketService$CloseEventParameters>;
+
+/** The `message` event fired for every inbound frame (raw, no parsing). */
+export type WebSocketService$MessageEvent = Event<WebSocketService$MessageEventParameters>;
+
+/** The `retryScheduled` event fired when a reconnect attempt is queued. */
+export type WebSocketService$RetryScheduledEvent =
+	Event<WebSocketService$RetryScheduledEventParameters>;
+
+/** The `retryReset` event fired when the retry counter returns to zero. */
+export type WebSocketService$RetryResetEvent = Event<WebSocketServiceEventMap["retryReset"]>;
+
+/** The `retryMaxAttemptsReached` event fired once the retry strategy gives up. */
+export type WebSocketService$RetryMaxAttemptsReachedEvent =
+	Event<WebSocketService$RetryMaxAttemptsReachedEventParameters>;
+
+/**
+ * Transport-only WebSocket service: open, send, close, retry, lifecycle
+ * events. No action routing, no JSON parsing, no envelope assumptions.
+ *
+ * For action dispatch, compose with {@link WebSocketActionRouter}. The router
+ * subscribes to this service's `message` event (which fires for every frame)
+ * and runs its own dispatch logic on top.
+ *
+ * Eventing: each event in {@link WebSocketServiceEventMap} has a typed
+ * `attachX` / `detachX` wrapper. `fireX` wrappers exist as `protected` for
+ * subclasses; consumers should never fire transport events on a service they
+ * do not own. The inherited `attachEvent` / `detachEvent` / `attachEventOnce`
+ * from EventProvider remain available as untyped escape hatches (use
+ * `attachEventOnce("open", handler)` for once-semantics).
  *
  * @namespace ui5.misc.util.websocket
  * @since 0.1.0
@@ -28,55 +107,52 @@ const logger = Log.getLogger("ui5.misc.util.websocket.WebSocketService");
 export default class WebSocketService extends EventProvider {
 	private _socket: UI5WebSocket | null = null;
 	private _closed = false;
+	private _destroyed = false;
 	private _connectionUrl = "";
 	private _usePCP = false;
 	private readonly _retryStrategy: RetryStrategy;
-	private readonly _eventFacade: WebSocketEventFacade;
-	private readonly _actionRegistry: Map<string, ActionHandler> = new Map();
-	private _messageParser: MessageParser;
+	private readonly _stabilityThreshold: number;
+	private _stableTimer: ReturnType<typeof setTimeout> | null = null;
 
-	constructor() {
+	/**
+	 * @param retrySettings - Optional overrides for the internal
+	 *   {@link RetryStrategy}. Forwarded to the strategy's constructor; defaults
+	 *   are `initialDelay 1000`, `maxDelay 16000`, `maxAttempts 10`,
+	 *   `maxJitter 3000`, `stabilityThreshold 1000`. Settings are
+	 *   constructor-time only and are not reconfigurable mid-connection.
+	 *
+	 * @since 0.1.0
+	 */
+	constructor(retrySettings?: RetryStrategySettings) {
 		super();
-		this._retryStrategy = new RetryStrategy();
-		this._eventFacade = new WebSocketEventFacade(this);
-		this._messageParser = this._defaultMessageParser.bind(this);
+		this._retryStrategy = new RetryStrategy(retrySettings);
+		this._stabilityThreshold = retrySettings?.stabilityThreshold ?? 1000;
 
 		// Forward retry events through this service. RetryStrategy's events are
 		// untyped EventProvider events, so we cast the forwarded parameters to
 		// the typed shapes declared in WebSocketServiceEventMap at this boundary.
 		this._retryStrategy.attachEvent("scheduled", (event: Event) => {
-			this._fire(
-				"retryScheduled",
-				event.getParameters() as WebSocketRetryScheduledEventParameters,
+			this.fireRetryScheduled(
+				event.getParameters() as WebSocketService$RetryScheduledEventParameters,
 			);
 		});
 		this._retryStrategy.attachEvent("maxAttemptsReached", (event: Event) => {
-			this._fire(
-				"retryMaxAttemptsReached",
-				event.getParameters() as WebSocketRetryMaxAttemptsReachedEventParameters,
+			this.fireRetryMaxAttemptsReached(
+				event.getParameters() as WebSocketService$RetryMaxAttemptsReachedEventParameters,
 			);
 		});
 		this._retryStrategy.attachEvent("reset", () => {
-			this._fire("retryReset", {});
+			this.fireRetryReset({});
 		});
-	}
-
-	/**
-	 * Typed wrapper around {@link EventProvider#fireEvent}. Using this helper
-	 * instead of `fireEvent` directly means the event name and the parameter
-	 * shape are both checked against {@link WebSocketServiceEventMap} at
-	 * compile time, catching typos and drift.
-	 */
-	private _fire<K extends keyof WebSocketServiceEventMap>(
-		eventType: K,
-		params: WebSocketServiceEventMap[K],
-	): void {
-		this.fireEvent(eventType, params);
 	}
 
 	/**
 	 * Establishes a WebSocket connection to the given URL.
-	 * If a connection already exists, this method returns without creating a new one.
+	 *
+	 * When called while a socket is already bound, this method returns silently
+	 * (with a `logger.warning`) without replacing the connection. To switch
+	 * endpoints (URL or PCP toggle), call {@link close} first, then call this
+	 * method again.
 	 *
 	 * @param url - The WebSocket server URL
 	 * @param usePCP - When true, creates a SapPcpWebSocket instead of a plain WebSocket
@@ -84,12 +160,24 @@ export default class WebSocketService extends EventProvider {
 	 * @example
 	 * const ws = new WebSocketService();
 	 * ws.setupConnection("/ws/notifications");
-	 *
-	 * // With SAP Push Channel Protocol
 	 * ws.setupConnection("/sap/bc/apc/sap/my_channel", true);
+	 *
+	 * @since 0.1.0
 	 */
 	public setupConnection(url: string, usePCP?: boolean): void {
+		// EventProvider has no destroyed flag of its own; track it here so a
+		// late call after destroy() cannot wire a new socket whose events
+		// would fire into the cleared event registry.
+		if (this._destroyed) {
+			logger.warning(
+				"WebSocketService.setupConnection: called after destroy(); refusing to open a new socket",
+			);
+			return;
+		}
 		if (this._socket !== null) {
+			logger.warning(
+				"WebSocketService.setupConnection: a socket is already bound; call close() first to switch endpoints",
+			);
 			return;
 		}
 
@@ -109,6 +197,25 @@ export default class WebSocketService extends EventProvider {
 				error instanceof Error ? error.message : String(error),
 			);
 			this._socket = null;
+			if (this._stableTimer !== null) {
+				clearTimeout(this._stableTimer);
+				this._stableTimer = null;
+			}
+			this.fireError({});
+			if (this._closed) return;
+			// Construction failed (malformed URL, security error, etc). Drive the
+			// retry path so consumers see the failure progress toward
+			// retryMaxAttemptsReached instead of a silent dead chain.
+			const scheduled = this._retryStrategy.schedule(() => {
+				if (this._closed) return;
+				// Consumer may have opened a fresh socket during the retry
+				// window; do not replace it.
+				if (this._socket !== null) return;
+				this.setupConnection(this._connectionUrl, this._usePCP);
+			});
+			if (!scheduled) {
+				logger.warning("WebSocketService: max reconnect attempts reached, giving up");
+			}
 			return;
 		}
 
@@ -120,6 +227,8 @@ export default class WebSocketService extends EventProvider {
 
 	/**
 	 * Returns whether a socket connection is currently established (OPEN state).
+	 *
+	 * @since 0.1.0
 	 */
 	public isConnected(): boolean {
 		if (this._socket === null) {
@@ -129,76 +238,273 @@ export default class WebSocketService extends EventProvider {
 	}
 
 	/**
-	 * Sends a payload string over the WebSocket connection.
+	 * Returns whether the active socket is a SapPcpWebSocket. Used by
+	 * {@link WebSocketActionRouter} to pick the wire format for action-routed
+	 * sends; consumers can also use it to branch behavior. Returns `false` when
+	 * no socket is bound (after construction or after `close()`).
+	 *
+	 * @since 0.1.0
 	 */
-	public send(payload: string): void {
+	public isPCP(): boolean {
+		return this._socket instanceof SapPcpWebSocket;
+	}
+
+	/**
+	 * Sends a raw payload over the WebSocket connection.
+	 *
+	 * `pcpFields` is forwarded to {@link SapPcpWebSocket.send} when the
+	 * underlying socket is a PCP one, letting callers attach their own PCP
+	 * custom header fields alongside the mandatory `pcp-action` /
+	 * `pcp-body-type` headers. Plain `WebSocket` has no header channel;
+	 * passing `pcpFields` on a plain socket logs a warning and drops them
+	 * (the payload is still sent).
+	 *
+	 * For action-routed sends, prefer {@link WebSocketActionRouter.sendAction}.
+	 *
+	 * @since 0.1.0
+	 */
+	public send(payload: string, pcpFields?: Record<string, string>): void {
 		if (this._socket === null) {
 			logger.warning("WebSocketService.send: no active connection");
 			return;
+		}
+		if (pcpFields !== undefined) {
+			if (this._socket instanceof SapPcpWebSocket) {
+				this._socket.send(payload, pcpFields);
+				return;
+			}
+			logger.warning(
+				"WebSocketService.send: pcpFields ignored on a plain WebSocket (no header channel)",
+			);
 		}
 		this._socket.send(payload);
 	}
 
 	/**
-	 * Cancels any pending reconnect, closes the socket, and releases the reference.
+	 * Cancels any pending reconnect, closes the socket, and releases the
+	 * reference. Calls `_retryStrategy.reset()` (not `cancel()`) so consumers
+	 * wired to `retryReset` observe the transition from active-retry to idle;
+	 * a `close()` against an already-idle retry state fires no `retryReset`.
+	 *
+	 * @since 0.1.0
 	 */
 	public close(): void {
+		if (this._stableTimer !== null) {
+			clearTimeout(this._stableTimer);
+			this._stableTimer = null;
+		}
 		this._closed = true;
-		this._retryStrategy.cancel();
+		this._retryStrategy.reset();
 		if (this._socket !== null) {
+			// _onClose will fire close({ code: undefined }) when the underlying
+			// socket reports closed because _closed is now true.
 			this._socket.close();
 			this._socket = null;
+			return;
 		}
+		// No live socket (typically because a retry is pending between attempts):
+		// _onClose will not fire on its own, so synthesize the close event here
+		// so consumers see a consistent "close" signal per close() call.
+		this.fireClose({ code: undefined });
 	}
 
 	/**
-	 * Returns the event facade for attaching/detaching events on this service.
+	 * Closes the connection, destroys the internal retry strategy, marks the
+	 * service as destroyed so later `setupConnection()` calls short-circuit,
+	 * and tears down the EventProvider.
+	 * @since 0.1.0
 	 */
-	public getEventingFacade(): WebSocketEventFacade {
-		return this._eventFacade;
-	}
-
-	/**
-	 * Registers a handler for the given action name.
-	 * When a message with a matching action is received, the handler is invoked
-	 * directly instead of firing the generic "message" event.
-	 *
-	 * @param actionName - The action identifier to match in incoming messages
-	 * @param handler - The callback invoked with the message data
-	 *
-	 * @example
-	 * ws.registerAction("ORDER_UPDATE", (data) => {
-	 *   // data is the parsed payload for this action
-	 *   model.refresh();
-	 * });
-	 */
-	public registerAction(actionName: string, handler: ActionHandler): void {
-		this._actionRegistry.set(actionName, handler);
-	}
-
-	/**
-	 * Removes a previously registered action handler.
-	 *
-	 * @param actionName - The action identifier to unregister
-	 */
-	public unregisterAction(actionName: string): void {
-		this._actionRegistry.delete(actionName);
-	}
-
-	/**
-	 * Replaces the message parser used to decode incoming WebSocket frames.
-	 *
-	 * @param parser - A function that transforms raw message data into a ParsedMessage or null
-	 */
-	public setMessageParser(parser: MessageParser): void {
-		this._messageParser = parser;
-	}
-
 	override destroy(): void {
 		this.close();
 		this._retryStrategy.destroy();
-		this._eventFacade.destroy();
+		this._destroyed = true;
 		super.destroy();
+	}
+
+	/**
+	 * Attaches a handler to the `open` event.
+	 * @since 0.1.0
+	 */
+	public attachOpen(
+		handler: (event: WebSocketService$OpenEvent) => void,
+		listener?: object,
+	): this {
+		this.attachEvent("open", handler, listener);
+		return this;
+	}
+	/**
+	 * Detaches a handler from the `open` event.
+	 * @since 0.1.0
+	 */
+	public detachOpen(
+		handler: (event: WebSocketService$OpenEvent) => void,
+		listener?: object,
+	): this {
+		this.detachEvent("open", handler, listener);
+		return this;
+	}
+	protected fireOpen(params?: WebSocketServiceEventMap["open"]): this | boolean {
+		return this.fireEvent("open", params);
+	}
+
+	/**
+	 * Attaches a handler to the `error` event.
+	 * @since 0.1.0
+	 */
+	public attachError(
+		handler: (event: WebSocketService$ErrorEvent) => void,
+		listener?: object,
+	): this {
+		this.attachEvent("error", handler, listener);
+		return this;
+	}
+	/**
+	 * Detaches a handler from the `error` event.
+	 * @since 0.1.0
+	 */
+	public detachError(
+		handler: (event: WebSocketService$ErrorEvent) => void,
+		listener?: object,
+	): this {
+		this.detachEvent("error", handler, listener);
+		return this;
+	}
+	protected fireError(params?: WebSocketServiceEventMap["error"]): this | boolean {
+		return this.fireEvent("error", params);
+	}
+
+	/**
+	 * Attaches a handler to the `close` event.
+	 * @since 0.1.0
+	 */
+	public attachClose(
+		handler: (event: WebSocketService$CloseEvent) => void,
+		listener?: object,
+	): this {
+		this.attachEvent("close", handler, listener);
+		return this;
+	}
+	/**
+	 * Detaches a handler from the `close` event.
+	 * @since 0.1.0
+	 */
+	public detachClose(
+		handler: (event: WebSocketService$CloseEvent) => void,
+		listener?: object,
+	): this {
+		this.detachEvent("close", handler, listener);
+		return this;
+	}
+	protected fireClose(params: WebSocketService$CloseEventParameters): this | boolean {
+		return this.fireEvent("close", params);
+	}
+
+	/**
+	 * Attaches a handler to the `message` event. Fires for every inbound frame.
+	 * @since 0.1.0
+	 */
+	public attachMessage(
+		handler: (event: WebSocketService$MessageEvent) => void,
+		listener?: object,
+	): this {
+		this.attachEvent("message", handler, listener);
+		return this;
+	}
+	/**
+	 * Detaches a handler from the `message` event.
+	 * @since 0.1.0
+	 */
+	public detachMessage(
+		handler: (event: WebSocketService$MessageEvent) => void,
+		listener?: object,
+	): this {
+		this.detachEvent("message", handler, listener);
+		return this;
+	}
+	protected fireMessage(params: WebSocketService$MessageEventParameters): this | boolean {
+		return this.fireEvent("message", params);
+	}
+
+	/**
+	 * Attaches a handler to the `retryScheduled` event.
+	 * @since 0.1.0
+	 */
+	public attachRetryScheduled(
+		handler: (event: WebSocketService$RetryScheduledEvent) => void,
+		listener?: object,
+	): this {
+		this.attachEvent("retryScheduled", handler, listener);
+		return this;
+	}
+	/**
+	 * Detaches a handler from the `retryScheduled` event.
+	 * @since 0.1.0
+	 */
+	public detachRetryScheduled(
+		handler: (event: WebSocketService$RetryScheduledEvent) => void,
+		listener?: object,
+	): this {
+		this.detachEvent("retryScheduled", handler, listener);
+		return this;
+	}
+	protected fireRetryScheduled(
+		params: WebSocketService$RetryScheduledEventParameters,
+	): this | boolean {
+		return this.fireEvent("retryScheduled", params);
+	}
+
+	/**
+	 * Attaches a handler to the `retryReset` event.
+	 * @since 0.1.0
+	 */
+	public attachRetryReset(
+		handler: (event: WebSocketService$RetryResetEvent) => void,
+		listener?: object,
+	): this {
+		this.attachEvent("retryReset", handler, listener);
+		return this;
+	}
+	/**
+	 * Detaches a handler from the `retryReset` event.
+	 * @since 0.1.0
+	 */
+	public detachRetryReset(
+		handler: (event: WebSocketService$RetryResetEvent) => void,
+		listener?: object,
+	): this {
+		this.detachEvent("retryReset", handler, listener);
+		return this;
+	}
+	protected fireRetryReset(params?: WebSocketServiceEventMap["retryReset"]): this | boolean {
+		return this.fireEvent("retryReset", params);
+	}
+
+	/**
+	 * Attaches a handler to the `retryMaxAttemptsReached` event.
+	 * @since 0.1.0
+	 */
+	public attachRetryMaxAttemptsReached(
+		handler: (event: WebSocketService$RetryMaxAttemptsReachedEvent) => void,
+		listener?: object,
+	): this {
+		this.attachEvent("retryMaxAttemptsReached", handler, listener);
+		return this;
+	}
+	/**
+	 * Detaches a handler from the `retryMaxAttemptsReached` event.
+	 * @since 0.1.0
+	 */
+	public detachRetryMaxAttemptsReached(
+		handler: (event: WebSocketService$RetryMaxAttemptsReachedEvent) => void,
+		listener?: object,
+	): this {
+		this.detachEvent("retryMaxAttemptsReached", handler, listener);
+		return this;
+	}
+	protected fireRetryMaxAttemptsReached(
+		params: WebSocketService$RetryMaxAttemptsReachedEventParameters,
+	): this | boolean {
+		return this.fireEvent("retryMaxAttemptsReached", params);
 	}
 
 	// ---------------------------------------------------------------------------
@@ -206,29 +512,60 @@ export default class WebSocketService extends EventProvider {
 	// ---------------------------------------------------------------------------
 
 	private _onOpen(): void {
-		this._fire("open", {});
-		this._retryStrategy.reset();
+		// Symmetric with the `_closed` gate in _onMessage: drop async opens
+		// that arrive from an orphan socket after close() / destroy().
+		if (this._closed) return;
+		this.fireOpen({});
+		// Defer the retry-counter reset until the connection has stayed open
+		// for stabilityThreshold ms. If close fires before then, _onClose
+		// cancels this timer and the retry counter continues to accumulate
+		// toward maxAttempts. Without this guard, peers that accept the
+		// WebSocket handshake but immediately terminate would loop forever,
+		// because every retry's open event would reset the counter back to
+		// zero. Set stabilityThreshold to 0 to restore the legacy
+		// immediate-reset behavior.
+		if (this._stabilityThreshold === 0) {
+			this._retryStrategy.reset();
+			return;
+		}
+		this._stableTimer = setTimeout(() => {
+			this._stableTimer = null;
+			this._retryStrategy.reset();
+		}, this._stabilityThreshold);
 	}
 
 	private _onError(): void {
-		this._fire("error", {});
+		this.fireError({});
 	}
 
 	private _onClose(event: WebSocket$CloseEvent): void {
+		if (this._stableTimer !== null) {
+			clearTimeout(this._stableTimer);
+			this._stableTimer = null;
+		}
 		this._socket = null;
 		if (this._closed) {
-			this._fire("close", { code: undefined });
+			this.fireClose({ code: undefined });
 			return;
 		}
 		const params = event.getParameters() as { code?: string };
 		const code = params.code !== undefined ? Number(params.code) : undefined;
-		this._fire("close", { code });
+		this.fireClose({ code });
+
+		// If a `close` listener reactively opened a new connection (typical
+		// "reconnect-with-fresh-credentials" pattern from inside the close
+		// handler), `_socket` is now non-null. There is nothing to retry: the
+		// consumer has already moved past this endpoint. Skipping schedule()
+		// also avoids burning a retry attempt against the new endpoint that
+		// would short-circuit at setupConnection's _socket-already-bound guard.
+		if (this._socket !== null) return;
 
 		if (code !== 1000) {
 			const scheduled = this._retryStrategy.schedule(() => {
 				if (this._closed) return;
+				// Same guard as the catch-path retry.
+				if (this._socket !== null) return;
 				logger.info("WebSocketService: reconnect attempt");
-				this._socket = null;
 				this.setupConnection(this._connectionUrl, this._usePCP);
 			});
 			if (!scheduled) {
@@ -249,51 +586,8 @@ export default class WebSocketService extends EventProvider {
 
 		const params = event.getParameters() as {
 			data?: string;
-			pcpFields?: Record<string, unknown>;
+			pcpFields?: Record<string, string>;
 		};
-		const rawData = params.data ?? "";
-		const pcpFields = params.pcpFields;
-
-		// Native PCP: when the underlying socket is a SapPcpWebSocket, the
-		// headers arrive as a separate `pcpFields` event parameter and the
-		// body is the raw body, not JSON. Short-circuit before the parser,
-		// which only knows how to unwrap a JSON envelope.
-		let parsed: ParsedMessage | null = null;
-		if (pcpFields && typeof pcpFields.action === "string") {
-			parsed = { action: pcpFields.action, data: rawData };
-		} else {
-			parsed = this._messageParser(rawData);
-		}
-
-		if (parsed !== null) {
-			const handler = this._actionRegistry.get(parsed.action);
-			if (handler !== undefined) {
-				handler(parsed.data);
-				return;
-			}
-		}
-
-		this._fire("message", { data: rawData, parsed });
-	}
-
-	// ---------------------------------------------------------------------------
-	// Default message parser
-	// ---------------------------------------------------------------------------
-
-	private _defaultMessageParser(rawData: string): ParsedMessage | null {
-		// Cheap smoke test before allocating a JSON.parse exception on every
-		// plain-text body: only JSON-envelope frames start with `{`.
-		if (rawData.length === 0 || rawData.charAt(0) !== "{") return null;
-		try {
-			const parsedJson = JSON.parse(rawData) as Record<string, unknown>;
-			const pcpFields = parsedJson?.pcpFields as Record<string, unknown> | undefined;
-			const action =
-				(pcpFields?.action as string | undefined) ??
-				(parsedJson?.action as string | undefined);
-			if (!action) return null;
-			return { action, data: (parsedJson.data as unknown) ?? parsedJson };
-		} catch {
-			return null;
-		}
+		this.fireMessage({ data: params.data ?? "", pcpFields: params.pcpFields });
 	}
 }

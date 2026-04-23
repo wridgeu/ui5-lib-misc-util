@@ -1,100 +1,213 @@
 import JSONModel from "sap/ui/model/json/JSONModel";
 import type WebSocketService from "ui5/misc/util/websocket/WebSocketService";
+import type {
+	WebSocketService$CloseEvent,
+	WebSocketService$MessageEvent,
+	WebSocketService$RetryMaxAttemptsReachedEvent,
+	WebSocketService$RetryScheduledEvent,
+} from "ui5/misc/util/websocket/WebSocketService";
+import type WebSocketActionRouter from "ui5/misc/util/websocket/WebSocketActionRouter";
 import BaseController from "./BaseController";
 
-interface FeedEntry {
+interface ActionFeedEntry {
 	at: string;
 	direction: "send" | "recv";
 	action: string;
 	summary: string;
+	mode: "pcp" | "plain";
+}
+
+interface RawFeedEntry {
+	at: string;
+	direction: "send" | "recv";
+	data: string;
+	pcpFields: string;
 }
 
 const MAX_FEED_ENTRIES = 100;
+const URL_NORMAL = "/ws/notifications";
+const URL_FAILING = "/ws/notifications-broken";
+
+const INITIAL_STATE = {
+	usePcp: false,
+	connected: false,
+	statusText: "Disconnected",
+	statusState: "None",
+	retryStatus: "idle",
+	retryExhausted: false,
+	sendAction: "PING",
+	sendPayload: '{"t":1}',
+	feed: [] as ActionFeedEntry[],
+	rawPayload: "hello",
+	rawPcpFields: "action:HELLO",
+	rawFeed: [] as RawFeedEntry[],
+	eventLog: "",
+};
 
 /**
- * Controller for the WebSocket demo view. Wires the component-owned
- * `WebSocketService` to the view's playground model: connect / disconnect,
- * PCP vs plain subprotocol, send / receive action frames, and the retry
- * strategy status strip.
+ * Controller for the WebSocket demo view. Exercises both layers of the
+ * WebSocket API:
  *
- * Action handlers registered on the service fire when the library's default
- * parser extracts a matching `action` from the incoming frame; everything
- * else falls through to the `message` event and is logged as an
- * "(unmatched)" entry in the feed.
+ * - Layer 1 (transport): the component's `WebSocketService`, used directly
+ *   for raw send + raw frame log.
+ * - Layer 2 (router): the component's `WebSocketActionRouter`, used for
+ *   action-routed send + action feed.
+ *
+ * Both share the single component-scoped service instance, so connection
+ * state is shared too.
  *
  * @namespace demo.util.app.controller
  */
 export default class WebSocketDemo extends BaseController {
 	private wsService!: WebSocketService;
+	private wsRouter!: WebSocketActionRouter;
+	private currentUrl: string = URL_NORMAL;
+
+	// Bound service-event handlers. Stored once so the same reference can be
+	// passed to attach* in onInit and detach* in onExit.
+	private _onMessage = this._handleMessage.bind(this);
+	private _onOpen = this._handleOpen.bind(this);
+	private _onClose = this._handleClose.bind(this);
+	private _onError = this._handleError.bind(this);
+	private _onRetryScheduled = this._handleRetryScheduled.bind(this);
+	private _onRetryReset = this._handleRetryReset.bind(this);
+	private _onRetryMaxAttemptsReached = this._handleRetryMaxAttemptsReached.bind(this);
+
+	// Bound action handlers for the router.
+	private _onHello = (data: unknown): void => this._recordAction("recv", "HELLO", data);
+	private _onPong = (data: unknown): void => this._recordAction("recv", "PONG", data);
+	private _onOrderUpdateAck = (data: unknown): void =>
+		this._recordAction("recv", "ORDER_UPDATE_ACK", data);
 
 	public onInit(): void {
-		const model = new JSONModel({
-			usePcp: false,
-			connected: false,
-			statusText: "Disconnected",
-			statusState: "None",
-			retryStatus: "idle",
-			sendAction: "PING",
-			sendPayload: '{"t":1}',
-			feed: [] as FeedEntry[],
-			eventLog: "",
-		});
+		const model = new JSONModel({ ...INITIAL_STATE });
 		this.getView()!.setModel(model, "playground");
 
 		this.wsService = this.getOwnerComponent().getWebSocketService();
+		this.wsRouter = this.getOwnerComponent().getWebSocketActionRouter();
 
-		// Library's default parser extracts `action` from the received frame
-		// and dispatches to the matching registered handler. Unmatched frames
-		// fall through to the `message` event below.
-		this.wsService.registerAction("HELLO", (data) => this._record("recv", "HELLO", data));
-		this.wsService.registerAction("PONG", (data) => this._record("recv", "PONG", data));
-		this.wsService.registerAction("ORDER_UPDATE_ACK", (data) =>
-			this._record("recv", "ORDER_UPDATE_ACK", data),
-		);
+		// Layer-2: action handlers register on the router. Each callback
+		// pushes an entry into the action feed.
+		this.wsRouter.registerAction("HELLO", this._onHello);
+		this.wsRouter.registerAction("PONG", this._onPong);
+		this.wsRouter.registerAction("ORDER_UPDATE_ACK", this._onOrderUpdateAck);
 
-		const facade = this.wsService.getEventingFacade();
-		facade.on("message", (event) => {
-			this._record("recv", "(unmatched)", event.getParameter("data"));
-		});
-		facade.on("open", () => {
-			const usePcp = model.getProperty("/usePcp") as boolean;
-			model.setProperty("/connected", true);
-			model.setProperty("/statusText", `Connected (${usePcp ? "PCP" : "plain"})`);
-			model.setProperty("/statusState", "Success");
-			this.logEvent(`open (usePCP=${usePcp})`);
-		});
-		facade.on("close", (event) => {
-			const code = event.getParameter("code");
-			model.setProperty("/connected", false);
-			model.setProperty("/statusText", `Disconnected (${code ?? "manual"})`);
-			model.setProperty("/statusState", "Warning");
-			this.logEvent(`close ${code ?? "(manual)"}`);
-		});
-		facade.on("error", () => {
-			this.logEvent("error event");
-			model.setProperty("/statusState", "Error");
-		});
-		facade.on("retryScheduled", (event) => {
-			const attempt = event.getParameter("attempt");
-			const delay = event.getParameter("delay");
-			model.setProperty("/retryStatus", `attempt #${attempt} in ${delay} ms`);
-			this.logEvent(`retryScheduled #${attempt} +${delay}ms`);
-		});
-		facade.on("retryReset", () => {
-			model.setProperty("/retryStatus", "idle");
-		});
-		facade.on("retryMaxAttemptsReached", (event) => {
-			const attempts = event.getParameter("attempts");
-			model.setProperty("/retryStatus", `max attempts reached (${attempts})`);
-			this.logEvent(`retryMaxAttemptsReached after ${attempts}`);
-		});
+		// Layer-1: every inbound frame appears in the raw frame log.
+		// Router dispatch and this listener fire independently on the same
+		// frame; they are not mutually exclusive.
+		this.wsService.attachMessage(this._onMessage);
+		this.wsService.attachOpen(this._onOpen);
+		this.wsService.attachClose(this._onClose);
+		this.wsService.attachError(this._onError);
+		this.wsService.attachRetryScheduled(this._onRetryScheduled);
+		this.wsService.attachRetryReset(this._onRetryReset);
+		this.wsService.attachRetryMaxAttemptsReached(this._onRetryMaxAttemptsReached);
+	}
+
+	public onExit(): void {
+		// Detach in reverse attach order. The service and router are
+		// component-owned; Component.exit destroys them. Here we only undo
+		// the per-controller subscriptions so they don't accumulate if the
+		// view is ever destroyed and re-created.
+		this.wsService.detachRetryMaxAttemptsReached(this._onRetryMaxAttemptsReached);
+		this.wsService.detachRetryReset(this._onRetryReset);
+		this.wsService.detachRetryScheduled(this._onRetryScheduled);
+		this.wsService.detachError(this._onError);
+		this.wsService.detachClose(this._onClose);
+		this.wsService.detachOpen(this._onOpen);
+		this.wsService.detachMessage(this._onMessage);
+
+		this.wsRouter.unregisterAction("ORDER_UPDATE_ACK");
+		this.wsRouter.unregisterAction("PONG");
+		this.wsRouter.unregisterAction("HELLO");
+	}
+
+	private _handleMessage(event: WebSocketService$MessageEvent): void {
+		const data = event.getParameter("data");
+		const pcpFields = event.getParameter("pcpFields");
+		this._recordRaw("recv", data, pcpFields);
+	}
+
+	private _handleOpen(): void {
+		const model = this.getView()!.getModel("playground") as JSONModel;
+		// Ground truth for the connection mode is the service; the model's
+		// /usePcp is the toggle for the *next* setupConnection and may drift
+		// from reality if the user toggles during a retry.
+		const usePcp = this.wsService.isPCP();
+		model.setProperty("/connected", true);
+		model.setProperty("/statusText", `Connected (${usePcp ? "PCP" : "plain"})`);
+		model.setProperty("/statusState", "Success");
+		model.setProperty("/retryExhausted", false);
+		// Clear retry text proactively; retryReset also sets "idle" after
+		// stabilityThreshold, but that is up to 1s after open.
+		model.setProperty("/retryStatus", "idle");
+		this.logEvent(`open (usePCP=${usePcp})`);
+	}
+
+	private _handleClose(event: WebSocketService$CloseEvent): void {
+		const model = this.getView()!.getModel("playground") as JSONModel;
+		const code = event.getParameter("code");
+		model.setProperty("/connected", false);
+		model.setProperty("/statusText", `Disconnected (${code ?? "manual"})`);
+		// Manual close (code === undefined) is user intent, not an error: render
+		// it as Information so the status row does not look like a warning. Real
+		// abnormal closes (1001, 1006, etc.) keep the Warning state so the user
+		// notices the disconnect.
+		model.setProperty("/statusState", code === undefined ? "Information" : "Warning");
+		this.logEvent(`close ${code ?? "(manual)"}`);
+	}
+
+	private _handleError(): void {
+		const model = this.getView()!.getModel("playground") as JSONModel;
+		this.logEvent("error event");
+		model.setProperty("/statusState", "Error");
+	}
+
+	private _handleRetryScheduled(event: WebSocketService$RetryScheduledEvent): void {
+		const model = this.getView()!.getModel("playground") as JSONModel;
+		const attempt = event.getParameter("attempt");
+		const delay = event.getParameter("delay");
+		model.setProperty("/retryStatus", `attempt #${attempt} in ${Math.round(delay)} ms`);
+		this.logEvent(`retryScheduled #${attempt} +${Math.round(delay)}ms`);
+	}
+
+	private _handleRetryReset(): void {
+		const model = this.getView()!.getModel("playground") as JSONModel;
+		model.setProperty("/retryStatus", "idle");
+		model.setProperty("/retryExhausted", false);
+	}
+
+	private _handleRetryMaxAttemptsReached(
+		event: WebSocketService$RetryMaxAttemptsReachedEvent,
+	): void {
+		const model = this.getView()!.getModel("playground") as JSONModel;
+		const attempts = event.getParameter("attempts");
+		model.setProperty("/retryStatus", `max attempts reached (${attempts})`);
+		model.setProperty("/retryExhausted", true);
+		this.logEvent(`retryMaxAttemptsReached after ${attempts}`);
 	}
 
 	public onConnect(): void {
+		this.currentUrl = URL_NORMAL;
 		const model = this.getView()!.getModel("playground") as JSONModel;
 		const usePcp = model.getProperty("/usePcp") as boolean;
-		this.wsService.setupConnection("/ws/notifications", usePcp);
-		this.logEvent(`setupConnection /ws/notifications usePCP=${usePcp}`);
+		this.wsService.setupConnection(this.currentUrl, usePcp);
+		this.logEvent(`setupConnection ${this.currentUrl} usePCP=${usePcp}`);
+	}
+
+	public onConnectFailing(): void {
+		this.currentUrl = URL_FAILING;
+		const model = this.getView()!.getModel("playground") as JSONModel;
+		const usePcp = model.getProperty("/usePcp") as boolean;
+		this.wsService.setupConnection(this.currentUrl, usePcp);
+		this.logEvent(`setupConnection ${this.currentUrl} usePCP=${usePcp}`);
+	}
+
+	public onReconnect(): void {
+		const model = this.getView()!.getModel("playground") as JSONModel;
+		const usePcp = model.getProperty("/usePcp") as boolean;
+		this.wsService.setupConnection(this.currentUrl, usePcp);
+		this.logEvent(`reconnect ${this.currentUrl} usePCP=${usePcp}`);
 	}
 
 	public onDisconnect(): void {
@@ -102,24 +215,22 @@ export default class WebSocketDemo extends BaseController {
 		this.logEvent("close()");
 	}
 
+	// ---- Layer-2 (router) actions ----
+
 	public onPing(): void {
-		this._send("PING", { t: Date.now() });
+		this._sendAction("PING", { t: Date.now() });
 	}
 
 	public onOrderUpdate(): void {
-		this._send("ORDER_UPDATE", { orderId: "1000001", status: "CONF" });
+		this._sendAction("ORDER_UPDATE", { orderId: "1000001", status: "CONF" });
 	}
 
 	public onForceServerClose(): void {
-		// Sends DISCONNECT; the server handler closes with code 1001 so the
-		// client's RetryStrategy schedules a reconnect.
-		this._send("DISCONNECT");
+		this._sendAction("DISCONNECT");
 	}
 
 	public onForceServerTerminate(): void {
-		// Sends TERMINATE; the server hard-kills the socket without a close
-		// handshake, so the client observes code 1006.
-		this._send("TERMINATE");
+		this._sendAction("TERMINATE");
 	}
 
 	public onSendCustom(): void {
@@ -133,41 +244,43 @@ export default class WebSocketDemo extends BaseController {
 			try {
 				data = JSON.parse(payloadRaw);
 			} catch {
-				// Let non-JSON payload pass through as a string; useful for quick
-				// scripted probes that do not need an object payload.
 				data = payloadRaw;
 			}
 		}
-		this._send(action, data);
+		this._sendAction(action, data);
+	}
+
+	// ---- Layer-1 (raw transport) action ----
+
+	public onSendRaw(): void {
+		const model = this.getView()!.getModel("playground") as JSONModel;
+		const payload = (model.getProperty("/rawPayload") as string) ?? "";
+		const pcpFieldsRaw = (model.getProperty("/rawPcpFields") as string) ?? "";
+		const usePcp = model.getProperty("/usePcp") as boolean;
+		const pcpFields = usePcp ? this._parsePcpFields(pcpFieldsRaw) : undefined;
+		try {
+			this.wsService.send(payload, pcpFields);
+			this._recordRaw("send", payload, pcpFields);
+		} catch (err) {
+			this.logEvent(`raw send failed: ${(err as Error).message}`);
+		}
 	}
 
 	public onNavBack(): void {
 		this.getOwnerComponent().getRouter().navTo("overview");
 	}
 
-	/**
-	 * Sends an action frame to the server. The envelope `{pcpFields:{action},
-	 * data}` matches what the library's default parser expects and is
-	 * understood by the middleware in both plain and PCP modes: in PCP mode
-	 * SapPcpWebSocket wraps the stringified envelope in a minimal PCP frame
-	 * on the wire, and the middleware's decoder looks at the JSON body to
-	 * recover the `action` when the PCP header doesn't carry one.
-	 */
-	private _send(action: string, data?: unknown): void {
+	private _sendAction(action: string, data?: unknown): void {
 		try {
-			this.wsService.send(JSON.stringify({ pcpFields: { action }, data }));
+			this.wsRouter.sendAction(action, data);
 		} catch (err) {
 			this.logEvent(`send ${action} failed: ${(err as Error).message}`);
 			return;
 		}
-		this._record("send", action, data);
+		this._recordAction("send", action, data);
 	}
 
-	/**
-	 * Pushes an entry to the live feed. Keeps the list bounded so long
-	 * sessions don't blow the view's render budget.
-	 */
-	private _record(direction: "send" | "recv", action: string, data: unknown): void {
+	private _recordAction(direction: "send" | "recv", action: string, data: unknown): void {
 		const model = this.getView()!.getModel("playground") as JSONModel;
 		let summary: string;
 		try {
@@ -175,14 +288,111 @@ export default class WebSocketDemo extends BaseController {
 		} catch {
 			summary = String(data);
 		}
-		const entry: FeedEntry = {
+		const mode: "pcp" | "plain" = (model.getProperty("/usePcp") as boolean) ? "pcp" : "plain";
+		const entry: ActionFeedEntry = {
 			at: new Date().toLocaleTimeString(),
 			direction,
 			action,
 			summary,
+			mode,
 		};
-		const current = (model.getProperty("/feed") as FeedEntry[]) || [];
+		const current = (model.getProperty("/feed") as ActionFeedEntry[]) || [];
 		const next = [entry, ...current].slice(0, MAX_FEED_ENTRIES);
 		model.setProperty("/feed", next);
+	}
+
+	private _recordRaw(
+		direction: "send" | "recv",
+		data: string,
+		pcpFields: Record<string, string> | undefined,
+	): void {
+		const model = this.getView()!.getModel("playground") as JSONModel;
+		const fieldsStr =
+			pcpFields === undefined || Object.keys(pcpFields).length === 0
+				? "(none)"
+				: Object.entries(pcpFields)
+						.map(([k, v]) => `${k}:${v}`)
+						.join(", ");
+		const entry: RawFeedEntry = {
+			at: new Date().toLocaleTimeString(),
+			direction,
+			data,
+			pcpFields: fieldsStr,
+		};
+		const current = (model.getProperty("/rawFeed") as RawFeedEntry[]) || [];
+		const next = [entry, ...current].slice(0, MAX_FEED_ENTRIES);
+		model.setProperty("/rawFeed", next);
+	}
+
+	/**
+	 * Formatter for the per-entry wire-format row in the action feed. Re-derives
+	 * the on-the-wire display string from the entry's `mode`, `action`, and
+	 * already-stringified `summary`, so the model does not have to carry a
+	 * pre-computed `wire` field.
+	 */
+	public formatActionWire(mode: "pcp" | "plain", action: string, summary: string): string {
+		const body = summary === "" ? "(empty)" : summary;
+		if (mode === "pcp") {
+			return `wire: PCP headers [pcp-action:MESSAGE · pcp-body-type:text]  +  custom field [action:${action}]  +  body ${body}`;
+		}
+		let envelope: string;
+		try {
+			const parsedData = summary === "" ? undefined : JSON.parse(summary);
+			envelope = JSON.stringify({ action, data: parsedData });
+		} catch {
+			envelope = `{ "action": ${JSON.stringify(action)}, "data": ${JSON.stringify(summary)} }`;
+		}
+		return `wire: body ${envelope}`;
+	}
+
+	/**
+	 * Formatter for the wire-format preview under the action-router Send
+	 * panel. Shows the difference between PCP (action in custom header,
+	 * payload in body) and plain (envelope in body) before the user clicks
+	 * Send. Mirrors the parse-then-fallback semantics of `onSendCustom`, so
+	 * a non-JSON payload previews as a JSON string literal rather than an
+	 * error: the frame still sends with the raw text as `data`.
+	 */
+	public formatWirePreview(usePcp: boolean, action: string, payload: string): string {
+		const rawAction = typeof action === "string" ? action : "";
+		const rawPayload = typeof payload === "string" && payload.trim() ? payload : "";
+		const emptyActionNote =
+			rawAction.length === 0
+				? " (empty action: dispatches only if a handler is registered for the empty string)"
+				: "";
+		let parsedData: unknown;
+		if (rawPayload.length === 0) {
+			parsedData = undefined;
+		} else {
+			try {
+				parsedData = JSON.parse(rawPayload);
+			} catch {
+				parsedData = rawPayload;
+			}
+		}
+		if (usePcp) {
+			const body = parsedData === undefined ? "(empty)" : JSON.stringify(parsedData);
+			return `PCP wire: header action:${rawAction}, body ${body}${emptyActionNote}`;
+		}
+		return `Plain wire: ${JSON.stringify({ action: rawAction, data: parsedData })}${emptyActionNote}`;
+	}
+
+	/**
+	 * Parses a comma-separated `key:value, key:value` string into a record.
+	 * Empty input or malformed entries return undefined.
+	 */
+	private _parsePcpFields(input: string): Record<string, string> | undefined {
+		const trimmed = input.trim();
+		if (trimmed === "") return undefined;
+		const fields: Record<string, string> = {};
+		for (const pair of trimmed.split(",")) {
+			const idx = pair.indexOf(":");
+			if (idx === -1) continue;
+			const key = pair.slice(0, idx).trim();
+			const value = pair.slice(idx + 1).trim();
+			if (key === "") continue;
+			fields[key] = value;
+		}
+		return Object.keys(fields).length > 0 ? fields : undefined;
 	}
 }

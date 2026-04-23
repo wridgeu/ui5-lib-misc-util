@@ -1,9 +1,8 @@
 import DialogManager from "ui5/misc/util/dialog/DialogManager";
-import DialogProvider from "ui5/misc/util/dialog/DialogProvider";
+import DialogProvider, { type IDialogProvider } from "ui5/misc/util/dialog/DialogProvider";
 
 import type Component from "sap/ui/core/Component";
 import type View from "sap/ui/core/mvc/View";
-import type { IDialogProvider } from "ui5/misc/util/dialog/types";
 
 // ---------------------------------------------------------------------
 // Typed mock shapes. DialogManager only touches a tiny slice of the

@@ -5,8 +5,7 @@ import ItemNavigation from "sap/ui/core/delegate/ItemNavigation";
 
 import DynamicGridItem from "./DynamicGridItem";
 import DynamicGridRenderer from "./DynamicGridRenderer";
-import { calculateLayout } from "./GridEngine";
-import type { EngineRect } from "./types";
+import { calculateLayout, type EngineRect } from "./GridEngine";
 
 /**
  * DynamicGrid: adaptive-track-redistribution grid for non-uniform layouts.

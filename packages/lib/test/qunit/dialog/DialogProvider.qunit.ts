@@ -479,7 +479,7 @@ QUnit.test(
 
 		await provider.open();
 
-		// Remove the opener before the overlay closes — the restore path must
+		// Remove the opener before the overlay closes; the restore path must
 		// not call focus() on a detached element.
 		document.body.removeChild(opener);
 
@@ -778,7 +778,53 @@ QUnit.test(
 		assert.strictEqual(
 			internals(provider)._isOpened,
 			false,
-			"isOpened reset to false via onClose() — unified cleanup ran",
+			"isOpened reset to false via onClose(); unified cleanup ran",
+		);
+
+		provider.destroy();
+	},
+);
+
+// ============================================================
+// Module: DialogProvider - regression: user `.on()` on a close event
+// ============================================================
+// When a consumer registers `.on("CANCEL", cb)` and the provider is
+// configured with `closeEvents: ["CANCEL"]`, the unified close listener
+// (which nulls `_dialog` via onClose) was previously attached before
+// the wrapped user listener. FIFO dispatch meant `wrapped` ran with
+// `_dialog === null` and threw `Cannot read properties of null (reading
+// 'detachEvent')`. The guard inside `wrapped` skips the detach when
+// `_dialog` is already gone and still invokes the user callback.
+QUnit.module("DialogProvider - regression: on() + closeEvents collision");
+
+QUnit.test(
+	"user `.on(CLOSE_EVENT, cb)` fires cleanly when the same event is a closeEvent",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const bus = createEventBusDialog();
+		this.stub(Fragment, "load").resolves(asDialog(bus));
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "collidingDialog",
+			rootView: createMockView(),
+			configuration: {
+				fragmentName: "Colliding",
+				closeEvents: ["CANCEL"],
+			},
+		});
+
+		const userCancel = sinon.spy();
+		provider.on("CANCEL", userCancel);
+
+		await provider.open();
+
+		// Dispatch CANCEL: the close listener runs first (nulls _dialog),
+		// then the wrapped user listener runs. Without the null guard the
+		// wrapped call throws and `userCancel` never fires.
+		assert.ok(!userCancel.called, "sanity check: user handler not called before dispatch");
+		bus.dispatch("CANCEL");
+		assert.ok(
+			userCancel.calledOnce,
+			"user CANCEL handler still fires exactly once after the close listener runs first",
 		);
 
 		provider.destroy();
@@ -819,7 +865,7 @@ QUnit.test("falls back to view ID when no id is provided", (assert: Assert) => {
 });
 
 // ============================================================
-// Module: DialogProvider - once() — promise-based single-event await
+// Module: DialogProvider - once(); promise-based single-event await
 // ============================================================
 QUnit.module("DialogProvider - once()");
 
@@ -932,7 +978,7 @@ QUnit.test(
 		await provider.open();
 
 		const promise = provider.once("SAVE");
-		// Simulate the dialog closing — triggers the closeEvents listener
+		// Simulate the dialog closing; triggers the closeEvents listener
 		// which fires CLOSE on the provider.
 		capturedHandlers.afterClose?.();
 

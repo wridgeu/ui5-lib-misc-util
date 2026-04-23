@@ -3,7 +3,7 @@
 # lint-staged `oxfmt` task on pre-commit.
 
 # UI5 TypeScript interface generator output. Hand-formatting these
-# fights the generator and produces churn on every regen — the
+# fights the generator and produces churn on every regen. The
 # generator's output is the source of truth.
 **/*.gen.d.ts
 
@@ -13,7 +13,7 @@ patches/
 
 # UI5 application/library descriptors. The descriptor is read by the
 # UI5 runtime, by SAP build tooling, and by humans wiring routes /
-# targets / models — long entries belong on multiple lines for
+# targets / models: long entries belong on multiple lines for
 # readability and stable diffs. oxfmt's compaction rules pull short
 # nested objects onto a single line, which fights that convention.
 **/manifest.json

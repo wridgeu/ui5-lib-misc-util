@@ -130,9 +130,15 @@ function createContext(
 		try {
 			const serialized = frame.data === undefined ? "" : JSON.stringify(frame.data ?? null);
 			if (mode === "pcp") {
+				// Spec-aligned PCP: `action` is a custom header field, the
+				// body carries the payload. No JSON envelope wrapping.
 				wire = encode({ fields: { action: frame.action }, body: serialized });
 			} else {
-				wire = JSON.stringify({ pcpFields: { action: frame.action }, data: frame.data });
+				// Plain WebSocket has no header channel, so we serialize the
+				// routing info into the body using the library's default
+				// envelope `{ action, data }` (matches WebSocketService's
+				// default receive-side parser).
+				wire = JSON.stringify({ action: frame.action, data: frame.data });
 			}
 		} catch (err) {
 			log.error(`send failed (action=${frame.action}):`, err);
@@ -171,40 +177,52 @@ function createContext(
  */
 function decodeFrame(raw: string, mode: "pcp" | "plain"): WSInboundFrame {
 	if (mode === "pcp") {
+		// Spec-aligned PCP: the application-level routing `action` arrives
+		// as a custom PCP header field; the body is the payload. Parse the
+		// body as JSON when it looks like JSON, otherwise expose it as the
+		// raw string. No JSON-envelope-in-body heuristic.
 		const { pcpFields, body } = decode(raw);
-		let action: string | undefined = pcpFields["action"];
-		let data: unknown = body || undefined;
-		if (body) {
-			try {
-				const parsed = JSON.parse(body) as {
-					pcpFields?: { action?: string };
-					action?: string;
-					data?: unknown;
-				};
-				// Accept three body shapes, in priority order:
-				//   1. Full JSON envelope `{pcpFields:{action},data}` (so
-				//      callers using `WebSocketService.send(JSON.stringify(...))`
-				//      under PCP work the same as under plain).
-				//   2. Top-level `action` field on the parsed object.
-				//   3. Pure data (no action); leave `action` from the PCP header.
-				action = action ?? parsed?.pcpFields?.action ?? parsed?.action;
-				data = parsed?.data ?? parsed;
-			} catch {
-				// Non-JSON body; keep `data = body` (the raw text).
-			}
-		}
+		const action = pcpFields["action"];
+		const data = parseBodyPayload(body);
 		return { action, data, raw };
 	}
+	// Plain WebSocket has no header channel, so the envelope `{ action, data }`
+	// is the library's default wire contract for action-routed frames. Missing
+	// keys stay `undefined`; the envelope is not treated as payload.
 	try {
-		const envelope = JSON.parse(raw) as {
-			pcpFields?: { action?: string };
-			action?: string;
-			data?: unknown;
-		};
-		const action = envelope.pcpFields?.action ?? envelope.action;
+		const envelope = JSON.parse(raw) as { action?: unknown; data?: unknown };
+		const action = typeof envelope.action === "string" ? envelope.action : undefined;
 		return { action, data: envelope.data, raw };
 	} catch {
 		return { raw };
+	}
+}
+
+/**
+ * Best-effort body decoding for PCP frames. Empty bodies yield `undefined`.
+ * Bodies whose first character can legally start a JSON value per RFC 8259
+ * §3 (`{ [ " t f n -` or a digit) are JSON-parsed so scalar payloads
+ * (`null`, numbers, booleans, strings) decode symmetrically with the
+ * plain-mode `{ action, data }` parser on the client. Anything else is
+ * passed through as the raw string.
+ */
+function parseBodyPayload(body: string): unknown {
+	if (body.length === 0) return undefined;
+	const c = body.charAt(0);
+	const looksLikeJson =
+		c === "{" ||
+		c === "[" ||
+		c === '"' ||
+		c === "t" ||
+		c === "f" ||
+		c === "n" ||
+		c === "-" ||
+		(c >= "0" && c <= "9");
+	if (!looksLikeJson) return body;
+	try {
+		return JSON.parse(body);
+	} catch {
+		return body;
 	}
 }
 

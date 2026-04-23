@@ -19,7 +19,7 @@
  *                                        AdvancedTablar inherits block-level sizing from
  *                                        its parent. For a container-hugs-grid
  *                                        look (only sensible when `cellWidth` is
- *                                        a fixed unit like `8rem` — `1fr` and
+ *                                        a fixed unit like `8rem`; `1fr` and
  *                                        `%` track sizes require a known parent
  *                                        width to distribute into), set this to
  *                                        `fit-content`.
@@ -44,10 +44,10 @@
  *     `design="Grey" | "Blue" | "Red" | "White" | "None"` (default: "Grey").
  *     - Grey, Blue, Red: brand-coded gradients (not theme-tracked).
  *     - White: theme-responsive neutral (uses UI5 semantic tokens).
- *     - None: no backboard — fully transparent, no border.
+ *     - None: no backboard; fully transparent, no border.
  *  2. Override the variant defaults via the
  *     `--ui5MiscUtilAdvancedTablar-background` and `--ui5MiscUtilAdvancedTablar-borderColor`
- *     custom properties — these always win over any built-in variant.
+ *     custom properties. These always win over any built-in variant.
  *  3. For full control, set `design="None"` and write any CSS you want
  *     targeting `.ui5MiscUtilAdvancedTablar`.
  *
@@ -72,7 +72,7 @@
 // Theme tokens are referenced as CSS custom properties (var(--sapX)) rather
 // than LESS variables (@sapX), so the compiled CSS responds to runtime theme
 // changes. At the library's 1.127+ baseline these custom properties ship
-// natively on :root with the Horizon and Quartz themes — no bootstrap
+// natively on :root with the Horizon and Quartz themes; no bootstrap
 // configuration required. See packages/lib/README.md for compat notes on
 // consuming the library below 1.127.
 
@@ -106,7 +106,7 @@
 	--ui5MiscUtilAdvancedTablar-cellRadiusDefault: ~"max(0px, calc(var(--ui5MiscUtilAdvancedTablar-borderRadius, var(--sapElement_BorderCornerRadius)) - var(--ui5MiscUtilAdvancedTablar-borderWidth, 2px) - var(--ui5MiscUtilAdvancedTablar-padding, 0.25rem)))";
 }
 
-// Design variant classes — each sets the background and border-color.
+// Design variant classes: each sets the background and border-color.
 // The --ui5MiscUtilAdvancedTablar-background and --ui5MiscUtilAdvancedTablar-borderColor custom
 // properties always win over the variant defaults, giving consumers a one-line
 // override escape hatch regardless of which enum value is active.

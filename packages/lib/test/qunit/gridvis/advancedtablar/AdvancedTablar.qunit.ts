@@ -809,7 +809,7 @@ QUnit.test(
 	async (assert: Assert) => {
 		navAdvancedTablar = await renderNavLayout();
 		// Item 7 is tall (col 4, rows 2-3). Arrow Left should find Item 2
-		// at (3, 1-2) — scanning column 3 from row 2 finds Item 2 (which
+		// at (3, 1-2); scanning column 3 from row 2 finds Item 2 (which
 		// occupies (3, 2) as its bottom cell). Before the fix, the old
 		// single-row scan starting at row 2 would also find Item 2, so
 		// this case locks in that the fix did not regress tall items.
@@ -1038,7 +1038,7 @@ QUnit.test(
 		dragAdvancedTablar = await setupKeyboardDragState();
 		assert.ok(dragInternals(dragAdvancedTablar)._keyboardDragState, "Keyboard drag active");
 
-		// Bypass the custom setter — call setProperty directly.
+		// Bypass the custom setter; call setProperty directly.
 		dragAdvancedTablar.setProperty("columns", 6);
 
 		assert.ok(
@@ -1290,7 +1290,7 @@ QUnit.test(
 	"Strict swap: shifts occupant anchor so footprint contains source (1x1→top of 1x2)",
 	(assert: Assert) => {
 		// Tall 1x2 occupant spans (col 3, rows 1-2). Small 1x1 dragged at (col 3, row 3).
-		// User targets (3, 1) — dragged fits there. Literal anchor-swap would place the
+		// User targets (3, 1); dragged fits there. Literal anchor-swap would place the
 		// tall at (3, 3) which overflows row 4; shifted anchor (3, 2) fits and its
 		// footprint (3, 2-3) still contains the source cell (3, 3).
 		pmAdvancedTablar = createAdvancedTablar({
@@ -1322,7 +1322,7 @@ QUnit.test(
 	"Strict swap: shifts occupant anchor horizontally (1x1→left of 2x1)",
 	(assert: Assert) => {
 		// Wide 2x1 occupant spans (cols 2-3, row 1), 4-col grid. Small 1x1 at (col 4, row 1).
-		// Target (2, 1) — literal anchor-swap puts wide at (4, 1) which overflows col 5;
+		// Target (2, 1); literal anchor-swap puts wide at (4, 1) which overflows col 5;
 		// shifted anchor (3, 1) fits and the footprint (3-4, 1) still contains source col 4.
 		pmAdvancedTablar = createAdvancedTablar({
 			columns: 4,
@@ -1352,7 +1352,7 @@ QUnit.test(
 QUnit.test(
 	"Strict swap: literal anchor preferred when it fits (regression for same-span)",
 	(assert: Assert) => {
-		// Two 1x1 items — anchor-search must still prefer the literal (source) anchor
+		// Two 1x1 items; anchor-search must still prefer the literal (source) anchor
 		// over any equivalent shifted alternative.
 		pmAdvancedTablar = createAdvancedTablar({
 			columns: 3,
@@ -1412,10 +1412,10 @@ QUnit.test("NearestFit swap integration: displaced prefers axis-aligned slot", (
 	// 3x3 grid:
 	//   col 1 row 1: dragged (1x1)
 	//   col 2 row 2: displaced (1x1)
-	// Drag from (1,1) to (2,2) — mixed direction. Source vacancy is (1,1).
+	// Drag from (1,1) to (2,2); mixed direction. Source vacancy is (1,1).
 	// Vertical-dominant tie goes to vertical: tier 0 candidates share col 1
 	// and are toward-source (rows 1 or anything with dr <= 0 from source (1,1)).
-	// (1,1) is the source itself — free after dragged moves, so displaced
+	// (1,1) is the source itself; free after dragged moves, so displaced
 	// lands there. Verifies the source-vacancy-first intuition end-to-end.
 	pmAdvancedTablar = createAdvancedTablar({
 		columns: 3,
@@ -2205,7 +2205,7 @@ QUnit.test(
 		await nextUIUpdate();
 
 		const [d, a, b] = swapModeAdvancedTablar.getItems();
-		// Move dragged 4x1 down into row 2 — would need to displace a and b into
+		// Move dragged 4x1 down into row 2; would need to displace a and b into
 		// source (4x1 at row 1), but a and b are 2x2 so they can't fit one row tall.
 		await performKeyboardSwap(d, ["ArrowDown"]);
 
@@ -2323,7 +2323,7 @@ QUnit.test(
 	async (assert: Assert) => {
 		// 3x1 dragged at (1,1), rotates to 1x3 covering col 1 rows 1-3.
 		// Two 1x1 occupants at (1,2) and (1,3) -> N=2. Strict tiles them
-		// into the vacated source rect (cols 2-3 row 1) — exact fit, swap commits.
+		// into the vacated source rect (cols 2-3 row 1); exact fit, swap commits.
 		swapModeAdvancedTablar = createAdvancedTablar({
 			columns: 4,
 			rows: 3,
@@ -2453,7 +2453,7 @@ QUnit.test(
 	"rotation: an out-of-bounds footprint refuses the rotation entirely (no commit, spans unchanged)",
 	async (assert: Assert) => {
 		// 1x3 dragged in a 2-column / 3-row grid. Rotation to 3x1 needs 3 cols
-		// — exceeds physical bounds. Method early-returns: no tentativeRotation
+		//;exceeds physical bounds. Method early-returns: no tentativeRotation
 		// advance, no indicator update, dragged's persisted state is unchanged.
 		swapModeAdvancedTablar = createAdvancedTablar({
 			columns: 2,
@@ -2512,7 +2512,7 @@ QUnit.test(
 		// Reproducer for a bug where mouse-drag could produce targetCol=0 after
 		// grab-offset arithmetic. checkCollision short-circuits out-of-bounds to
 		// occupyingItems=[], and findMultiItemDisplacement returns [] for empty
-		// input — the Multi branch previously treated that as a successful swap,
+		// input; the Multi branch previously treated that as a successful swap,
 		// committing the dragged item to the invalid target coordinate.
 		const d = createItem({ key: "d", column: 2, row: 1, columnSpan: 2, rowSpan: 1 });
 		const a = createItem({ key: "a", column: 1, row: 1 });

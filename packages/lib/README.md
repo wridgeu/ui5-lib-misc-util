@@ -416,8 +416,10 @@ The default routes every category as `MessageType.Error` + `MessageDisplayMode.B
 
 ```typescript
 import MessageType from "sap/ui/core/message/MessageType";
-import MessageHandler from "ui5/misc/util/messaging/MessageHandler";
-import { ErrorCategory, MessageDisplayMode } from "ui5/misc/util/messaging/types";
+import MessageHandler, {
+	ErrorCategory,
+	MessageDisplayMode,
+} from "ui5/misc/util/messaging/MessageHandler";
 
 this.messageHandler = new MessageHandler({
 	categorize: (_error, status) => {
@@ -572,34 +574,44 @@ this.messageBoxSequencer.handleMessage("Third message", { icon: MessageBox.Icon.
 
 ### websocket
 
-> API reference below. For consumer recipes (component-scoped lifecycle, PCP opt-in, inbound action registry, retry-strategy events, server-initiated disconnect scenarios, and the sibling UI5 custom middleware that mocks the server end for local development) see [demo-app README § websocket](../demo-app/README.md#websocket).
+> API reference below. For consumer recipes (component-scoped lifecycle, PCP opt-in, raw transport vs action router, retry-strategy events, server-initiated disconnect scenarios, failing-endpoint simulator, and the sibling UI5 custom middleware that mocks the server end for local development) see [demo-app README § websocket](../demo-app/README.md#websocket).
 
-WebSocket communication service with EventProvider-based eventing, custom message parsers, dynamic action registry, and automatic reconnection via exponential backoff.
+Two-layer API: a transport-only `WebSocketService` and an opt-in `WebSocketActionRouter` that composes it.
 
-```typescript
+```ts
 import WebSocketService from "ui5/misc/util/websocket/WebSocketService";
+import WebSocketActionRouter from "ui5/misc/util/websocket/WebSocketActionRouter";
 
-// In Component.init()
-this.wsService = new WebSocketService();
-
-// Register action handlers before or after connecting
-this.wsService.registerAction("NOTIFICATION", (data) => showNotification(data));
-this.wsService.registerAction("STATUS_UPDATE", (data) => updateStatus(data));
-
-// Connect
-this.wsService.setupConnection("/sap/bc/apc/my_channel");
-
-// Custom message parser (replaces default JSON/pcpFields parser)
-this.wsService.setMessageParser((rawData) => {
-	const parsed = JSON.parse(rawData);
-	return { action: parsed.type, data: parsed.payload };
+// Layer 1: transport. Open, send, close, retry, lifecycle events. No
+// routing opinion. Constructor accepts optional RetryStrategySettings.
+const svc = new WebSocketService();
+svc.attachOpen(() => console.log("connected"));
+svc.attachMessage((event) => {
+	const data = event.getParameter("data");
+	const pcpFields = event.getParameter("pcpFields");
+	// Every inbound frame, raw. No parsing, no filtering.
 });
+svc.setupConnection("/ws/notifications", true);
+svc.send("payload", { action: "X" }); // raw send with optional PCP custom header
 
-// Events: open, close, error, message, retryScheduled, retryMaxAttemptsReached, retryReset
-this.wsService.attachEvent("retryScheduled", (event) => {
-	console.log(`Retry #${event.getParameter("attempt")} in ${event.getParameter("delay")}ms`);
-});
+// Layer 2 (opt-in): action router built on top of the same service.
+const router = new WebSocketActionRouter(svc);
+router.registerAction("NOTIFICATION", (data) => showNotification(data));
+router.registerAction("STATUS_UPDATE", (data) => updateStatus(data));
+router.sendAction("ORDER_UPDATE", { orderId: "1000001" });
+
+// Both observers fire on every PONG frame: the router invokes the
+// registered handler, and any service.attachMessage listener also
+// receives the raw frame. They are independent.
 ```
+
+`WebSocketService` extends `EventProvider` and ships hand-written typed `attachX` / `detachX` wrappers per event in `WebSocketServiceEventMap` (`open`, `error`, `close`, `message`, `retryScheduled`, `retryReset`, `retryMaxAttemptsReached`). The matching `fireX` wrappers exist as `protected` for subclasses; consumers should never fire transport events on a service they do not own. For once-semantics use the inherited `attachEventOnce("open", handler)`; the inherited `attachEvent` / `detachEvent` remain as untyped escape hatches.
+
+`WebSocketActionRouter` extends `BaseObject` and takes a `WebSocketService` as its only constructor argument. Wire format is fixed: PCP frames carry the routing key in the `action` PCP custom header field with the payload as the body; plain frames carry a `{ action, data }` JSON envelope as the body. If a peer uses a different shape, drop the router and subscribe to `service.attachMessage` directly.
+
+Action names are matched verbatim. Empty string is legal (PCP v1.0 spec permits empty `field-value`). Re-registering the same name silently replaces. `sendAction` catches `JSON.stringify` failures (e.g. circular payloads) and logs them rather than propagating.
+
+Lifecycle: destroy the router before destroying the service so the message listener detaches cleanly.
 
 ### odata
 

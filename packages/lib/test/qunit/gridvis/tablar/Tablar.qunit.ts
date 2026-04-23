@@ -70,7 +70,7 @@ QUnit.test(
 
 QUnit.module("Tablar a11y + focus");
 
-QUnit.test("roving tabindex — only focused index has tabindex=0", async (assert: Assert) => {
+QUnit.test("roving tabindex; only focused index has tabindex=0", async (assert: Assert) => {
 	const a = new TablarItem({ key: "A", column: 1, row: 1 });
 	const b = new TablarItem({ key: "B", column: 2, row: 1 });
 	const t = new Tablar({ columns: 3, rows: 1, items: [a, b] });
@@ -804,7 +804,7 @@ type ResolveApi = {
 
 QUnit.test("swap 1x1 onto TOP of 1x2 occupant (shifted anchor required)", (assert: Assert) => {
 	// Tall occupant (col 3, rows 1-2). Small dragged at (col 3, row 3).
-	// User targets (3, 1) — dragged goes there, occupant must relocate into
+	// User targets (3, 1); dragged goes there, occupant must relocate into
 	// (3, 2-3), a shifted anchor that still contains the source cell (3, 3).
 	const tall = new TablarItem({ key: "T", column: 3, row: 1, rowSpan: 2 });
 	const small = new TablarItem({ key: "S", column: 3, row: 3 });
@@ -823,7 +823,7 @@ QUnit.test("swap 1x1 onto TOP of 1x2 occupant (shifted anchor required)", (asser
 
 QUnit.test("swap 1x1 onto BOTTOM of 1x2 occupant (literal anchor-swap)", (assert: Assert) => {
 	// Inverse of the above. Dragged at (col 3, row 1). Occupant at (col 3, rows 2-3).
-	// User targets (3, 3) — literal anchor-swap works: occupant moves to (3, 1-2).
+	// User targets (3, 3); literal anchor-swap works: occupant moves to (3, 1-2).
 	const tall = new TablarItem({ key: "T", column: 3, row: 2, rowSpan: 2 });
 	const small = new TablarItem({ key: "S", column: 3, row: 1 });
 	const t = new Tablar({ columns: 3, rows: 3, dropSwapEnabled: true, items: [tall, small] });
@@ -837,7 +837,7 @@ QUnit.test("swap 1x1 onto BOTTOM of 1x2 occupant (literal anchor-swap)", (assert
 
 QUnit.test("swap 1x1 onto LEFT of 2x1 occupant (horizontal shifted anchor)", (assert: Assert) => {
 	// Wide occupant (cols 2-3, row 1), 4-column grid. Small dragged at (col 4, row 1).
-	// User targets (2, 1) — dragged goes there, occupant must relocate into
+	// User targets (2, 1); dragged goes there, occupant must relocate into
 	// (cols 3-4) to contain source col 4 without overlapping dragged at col 2.
 	const wide = new TablarItem({ key: "W", column: 2, row: 1, columnSpan: 2 });
 	const small = new TablarItem({ key: "S", column: 4, row: 1 });
@@ -877,7 +877,7 @@ QUnit.test(
 		const blocker = new TablarItem({ key: "B", column: 1, row: 1, rowSpan: 3 });
 		// Grid is 2 cols x 3 rows, col 1 fully blocked, col 2 has tall + small.
 		// This is contrived: the only valid "swap" anchor for tall occupant
-		// containing (2, 2) is (2, 1) itself — which is tall's own position,
+		// containing (2, 2) is (2, 1) itself; which is tall's own position,
 		// so swap IS possible. To truly block, use a 2x1 occupant that has
 		// no alternate horizontal anchor.
 		const wide = new TablarItem({ key: "W2", column: 1, row: 2, columnSpan: 2 });
@@ -890,7 +890,7 @@ QUnit.test(
 		});
 		// Drag mid (1x1) onto wide's right cell (2, 2). Wide must relocate to
 		// an anchor such that its 2x1 footprint contains (1, 1) (source).
-		// Only (1, 1) qualifies — fits (2x1 in row 1 is fine). SHOULD swap.
+		// Only (1, 1) qualifies; fits (2x1 in row 1 is fine). SHOULD swap.
 		const resolved2 = (t2 as unknown as ResolveApi)._resolveDropAction(mid, 2, 2);
 		assert.strictEqual(resolved2.action, "swap", "2x1 occupant swaps via row-1 anchor");
 		assert.deepEqual(resolved2.swapPos, { column: 1, row: 1 });
@@ -914,7 +914,7 @@ QUnit.test(
 		assert.strictEqual(
 			resolved3.action,
 			"blocked",
-			"occupant cannot fit — collision with other item",
+			"occupant cannot fit; collision with other item",
 		);
 		t3.destroy();
 

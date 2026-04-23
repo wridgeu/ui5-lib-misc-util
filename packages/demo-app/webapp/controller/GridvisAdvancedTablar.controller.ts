@@ -3,15 +3,15 @@ import type { Select$ChangeEvent } from "sap/m/Select";
 import type Popover from "sap/m/Popover";
 import type Control from "sap/ui/core/Control";
 import JSONModel from "sap/ui/model/json/JSONModel";
-import type AdvancedTablar from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablar";
 import type {
+	default as AdvancedTablar,
 	AdvancedTablar$PressEvent,
 	AdvancedTablar$DropRequestedEvent,
 	AdvancedTablar$DropEvent,
 	AdvancedTablar$RotateRequestedEvent,
+	AdvancedTablarDragResult,
 } from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablar";
 import type AdvancedTablarItem from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarItem";
-import type { AdvancedTablarDragResult } from "ui5/misc/util/gridvis/advancedtablar/types";
 import BaseController from "./BaseController";
 
 /**

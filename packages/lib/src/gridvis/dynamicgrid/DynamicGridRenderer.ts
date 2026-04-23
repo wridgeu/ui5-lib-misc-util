@@ -4,7 +4,7 @@ import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 
 import type DynamicGrid from "./DynamicGrid";
 import type DynamicGridItem from "./DynamicGridItem";
-import type { EngineRect } from "./types";
+import type { EngineRect } from "./GridEngine";
 
 const ROOT_CLASS = "ui5MiscUtilDynamicGrid";
 const CELL_CLASS = "ui5MiscUtilDynamicGridCell";

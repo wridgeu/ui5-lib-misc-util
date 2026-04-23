@@ -40,10 +40,10 @@
  *     `design="Grey" | "Blue" | "Red" | "White" | "None"` (default: "Grey").
  *     - Grey, Blue, Red: brand-coded gradients (not theme-tracked).
  *     - White: theme-responsive neutral (uses UI5 semantic tokens).
- *     - None: no backboard — fully transparent, no border.
+ *     - None: no backboard; fully transparent, no border.
  *  2. Override the variant defaults via the
  *     `--ui5MiscUtilTablar-background` and `--ui5MiscUtilTablar-borderColor`
- *     custom properties — these always win over any built-in variant.
+ *     custom properties. These always win over any built-in variant.
  *  3. For full control, set `design="None"` and write any CSS you want
  *     targeting `.ui5MiscUtilTablar`.
  */
@@ -56,7 +56,7 @@
 // Theme tokens are referenced as CSS custom properties (var(--sapX)) rather
 // than LESS variables (@sapX), so the compiled CSS responds to runtime theme
 // changes. At the library's 1.127+ baseline these custom properties ship
-// natively on :root with the Horizon and Quartz themes — no bootstrap
+// natively on :root with the Horizon and Quartz themes; no bootstrap
 // configuration required. See packages/lib/README.md for compat notes on
 // consuming the library below 1.127.
 
@@ -87,7 +87,7 @@
 	--ui5MiscUtilTablar-cellRadiusDefault: ~"max(0px, calc(var(--ui5MiscUtilTablar-borderRadius, var(--sapElement_BorderCornerRadius)) - var(--ui5MiscUtilTablar-borderWidth, 2px) - var(--ui5MiscUtilTablar-padding, 0.25rem)))";
 }
 
-// Design variant classes — each sets the background and border-color.
+// Design variant classes: each sets the background and border-color.
 // The --ui5MiscUtilTablar-background and --ui5MiscUtilTablar-borderColor
 // custom properties always win over the variant defaults, giving consumers a
 // one-line override escape hatch regardless of which enum value is active.

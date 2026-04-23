@@ -217,7 +217,7 @@ Vertical `VBox` with two full-width `Panel`s stacked top-to-bottom: V2 first, th
 3. Scenario buttons grouped under nested sub-panels (`messagingOData.sectionReads` and `messagingOData.sectionMutations`) so the row of seven buttons stays readable.
 4. `MessagePopover` bound to `message>/` (the global MessageModel registered as `message` on the Component), with a toggle `Button` next to the scenario rows.
 
-A single client-side validation panel under the V2 panel hosts the constrained `Input` (Integer 1–99). One panel suffices because `sap.ui5.handleValidation: true` is component-scoped.
+A single client-side validation panel under the V2 panel hosts the constrained `Input` (Integer 1-99). One panel suffices because `sap.ui5.handleValidation: true` is component-scoped.
 
 The V4 panel's `Custom parser (Layer A)` button is a disabled stub with an explainer; V4 exposes no consumer-injected parser. The `Dispatcher → DialogManager` button is wired against a second V4 model instance, mirroring the V2 dispatcher.
 

@@ -20,9 +20,11 @@ export interface WSContext {
 	log: WSLog;
 	/**
 	 * Send an action frame to this connection. In `pcp` mode the middleware
-	 * encodes the frame via the PCP codec; in `plain` mode it wraps the
-	 * payload in the JSON envelope `WebSocketService.defaultMessageParser`
-	 * understands: `{ pcpFields: { action }, data }`.
+	 * encodes the frame as a PCP message with `action` set as a custom
+	 * header field and the serialized `data` as the body (spec-aligned).
+	 * In `plain` mode the envelope `{ action, data }` is serialized into
+	 * the frame body; the client's default `WebSocketService` parser
+	 * recognizes the same shape.
 	 *
 	 * Non-open sockets and `JSON.stringify` failures are logged and swallowed;
 	 * callers never see a throw from this method.

@@ -1,12 +1,40 @@
 import BaseObject from "sap/ui/base/Object";
 import type Component from "sap/ui/core/Component";
-import DialogProvider from "./DialogProvider";
-import type {
-	DialogManagerOptions,
-	DialogOpenProperties,
-	IDialogManager,
-	IDialogProvider,
-} from "./types";
+import DialogProvider, { type DialogOpenProperties, type IDialogProvider } from "./DialogProvider";
+
+/** Optional overrides for DialogManager path resolution. */
+export interface DialogManagerOptions {
+	/** Path prefix for fragment resolution relative to component namespace (default: "view/dialogs") */
+	fragmentBasePath?: string;
+	/** Path prefix for controller resolution relative to component namespace (default: "controller/dialogs") */
+	controllerBasePath?: string;
+}
+
+/**
+ * Public contract for the dialog manager. Consumers should type their
+ * component/field declarations against this interface rather than the
+ * concrete `DialogManager` class.
+ */
+export interface IDialogManager {
+	/**
+	 * Opens a dialog from a fragment definition. Returns a provider that
+	 * can be used to attach handlers, await events, or close the dialog.
+	 */
+	open(props: DialogOpenProperties): IDialogProvider;
+
+	/**
+	 * Closes the most recently opened dialog managed by this manager.
+	 * Useful for global keyboard shortcuts (ESC) and back-button handling
+	 * where the consumer wants "dismiss whatever is on top" without
+	 * tracking which provider owns which dialog.
+	 *
+	 * @returns `true` if a dialog was closed, `false` if no dialog was open
+	 */
+	closeLatest(): boolean;
+
+	/** Destroys all managed providers and clears the registry. */
+	destroy(): void;
+}
 
 /**
  * Central entry point for opening and managing overlay controls (Dialog, Popover,
@@ -39,6 +67,7 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	 *
 	 * @param ownerComponent - The owning UI5 component (used for namespace resolution and model access)
 	 * @param options - Optional overrides for fragment and controller base paths
+	 * @since 0.1.0
 	 */
 	constructor(ownerComponent: Component, options?: DialogManagerOptions) {
 		super();
@@ -57,7 +86,6 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	 * @returns The DialogProvider managing this overlay instance
 	 *
 	 * @example
-	 * // Open a dialog with data and listen for a custom event
 	 * const provider = this.dialogManager.open({
 	 *   id: "editDialog",
 	 *   rootView: this.getView(),
@@ -71,6 +99,8 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	 * provider.on("SAVE", (event) => {
 	 *   // handle save
 	 * });
+	 *
+	 * @since 0.1.0
 	 */
 	public open(props: DialogOpenProperties): IDialogProvider {
 		const dialogId = DialogProvider.createDialogId(props);
@@ -124,6 +154,8 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	/**
 	 * Closes the most recently opened dialog managed by this manager.
 	 * Returns `false` and is a no-op when nothing is open.
+	 *
+	 * @since 0.1.0
 	 */
 	public closeLatest(): boolean {
 		const topId = this._openOrder.at(-1);
@@ -168,6 +200,8 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 
 	/**
 	 * Closes all managed dialogs and releases resources.
+	 *
+	 * @since 0.1.0
 	 */
 	public destroy(): void {
 		for (const [, dialogProvider] of this._dialogs) {
@@ -179,13 +213,7 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	}
 }
 
-// Re-export the public contract types alongside the class, so consumers can
-// write `import DialogManager, { type IDialogManager } from "…/DialogManager"`
-// the same way they would with an `sap/m/*` control and its companion types.
-export type {
-	DialogManagerOptions,
-	DialogOpenProperties,
-	IDialogManager,
-	IDialogProvider,
-	TDialogConfiguration,
-} from "./types";
+// Re-export DialogProvider's shared types so consumers get a single import
+// surface when they pull DialogManager: they do not need to dual-import from
+// DialogManager.ts and DialogProvider.ts for the common properties/contract.
+export type { DialogOpenProperties, IDialogProvider, TDialogConfiguration } from "./DialogProvider";

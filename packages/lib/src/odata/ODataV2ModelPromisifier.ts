@@ -1,7 +1,49 @@
 import BaseObject from "sap/ui/base/Object";
+import type Filter from "sap/ui/model/Filter";
+import type Sorter from "sap/ui/model/Sorter";
 import type ODataModel from "sap/ui/model/odata/v2/ODataModel";
-import { HTTPMethod } from "./types";
-import type { ReadParameters, WriteParameters, FunctionParameters } from "./types";
+
+/** HTTP methods supported by OData function imports. */
+export enum HTTPMethod {
+	/** HTTP GET */
+	GET = "GET",
+	/** HTTP POST */
+	POST = "POST",
+	/** HTTP PUT */
+	PUT = "PUT",
+	/** HTTP PATCH */
+	PATCH = "PATCH",
+	/** HTTP DELETE */
+	DELETE = "DELETE",
+}
+
+/** Parameters for OData read operations. */
+export interface ReadParameters {
+	/** URL query parameters appended to the request */
+	urlParameters?: Record<string, string>;
+	/** OData filters applied to the read */
+	filters?: Filter[];
+	/** OData sorters applied to the read */
+	sorters?: Sorter[];
+}
+
+/** Parameters for OData write operations (create, update, remove). */
+export interface WriteParameters {
+	/** URL query parameters appended to the request */
+	urlParameters?: Record<string, string>;
+	/** Batch group ID for deferred request grouping */
+	groupId?: string;
+}
+
+/** Parameters for OData function import calls. */
+export interface FunctionParameters {
+	/** HTTP method for the function import (default: GET) */
+	httpMethod?: HTTPMethod;
+	/** URL query parameters appended to the request */
+	urlParameters?: Record<string, string>;
+	/** Batch group ID for deferred request grouping */
+	groupId?: string;
+}
 
 /**
  * Single source of truth for the set of `ODataModel` methods forwarded as
@@ -31,7 +73,7 @@ type ForwardedMethods = {
  * `_createMethodMapping()` from the constructor; this merged interface is
  * the compile-time half of that contract, nothing more.
  *
- * The interface–class merge is intentional and the whole point of the
+ * The interface/class merge is intentional and the whole point of the
  * derived-types pattern: the `FORWARDABLE_METHODS` array is the single
  * source of truth, and the type surface of the class follows it. The
  * `no-unsafe-declaration-merging` rule flags this shape because the
@@ -67,6 +109,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * and binds the forwarded delegates to the wrapped model.
 	 *
 	 * @param model - The OData V2 model instance to wrap
+	 * @since 0.1.0
 	 */
 	constructor(model: ODataModel) {
 		super();
@@ -110,6 +153,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * Returns the underlying OData V2 model.
 	 *
 	 * @returns The wrapped OData model
+	 * @since 0.1.0
 	 */
 	public getModel(): ODataModel {
 		return this._model;
@@ -134,6 +178,8 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * const result = await promisifier.read<Products>("/Products", {
 	 *   filters: [new Filter("Status", FilterOperator.EQ, "A")],
 	 * });
+	 *
+	 * @since 0.1.0
 	 */
 	public read<T = unknown>(path: string, parameters?: ReadParameters): Promise<T> {
 		return new Promise((resolve, reject) => {
@@ -163,6 +209,8 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 *   Name: "Widget",
 	 *   Price: 9.99,
 	 * });
+	 *
+	 * @since 0.1.0
 	 */
 	public create<T = unknown>(
 		path: string,
@@ -192,6 +240,8 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 *
 	 * @example
 	 * await promisifier.update<Product>("/Products('123')", { Price: 12.99 });
+	 *
+	 * @since 0.1.0
 	 */
 	public update<T = unknown>(
 		path: string,
@@ -217,6 +267,8 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 *
 	 * @example
 	 * await promisifier.remove("/Products('123')");
+	 *
+	 * @since 0.1.0
 	 */
 	public remove(path: string, parameters?: WriteParameters): Promise<void> {
 		return new Promise((resolve, reject) => {
@@ -245,6 +297,8 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 *   urlParameters: { ProductId: "123" },
 	 *   httpMethod: HTTPMethod.GET,
 	 * });
+	 *
+	 * @since 0.1.0
 	 */
 	public callFunction<T = unknown>(
 		functionName: string,

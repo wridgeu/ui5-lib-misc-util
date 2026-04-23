@@ -963,7 +963,7 @@ QUnit.test("multiple collisions returned in occupyingItems", (assert: Assert) =>
 		);
 	});
 
-	QUnit.test("1x1 onto 1x2 in same column — nearest-fit finds alternative", (assert: Assert) => {
+	QUnit.test("1x1 onto 1x2 in same column; nearest-fit finds alternative", (assert: Assert) => {
 		// Item 3 at (4,1) 1x1, Item 7 at (4,2) 1x2 spanning rows 2-3.
 		// Item 7 can't return to source (4,1) because it would overlap Item 3
 		// at (4,2). Nearest-fit places Item 7 at (3,1) instead (distance 1).
@@ -1057,7 +1057,7 @@ QUnit.test("multiple collisions returned in occupyingItems", (assert: Assert) =>
 	QUnit.test("1x1 swaps with 2x1 using nearest free space (Tetris fit)", (assert: Assert) => {
 		// Item 5 (1x1) at (2,2) drags to (2,1) part of Item 1 (2x1 at 1,1).
 		// Source (2,2) can't fit Item 1 (2x1). But (1,2) is free.
-		// Nearest fit: (1,2) — distance 1 from source (2,2). Feasible.
+		// Nearest fit: (1,2); distance 1 from source (2,2). Feasible.
 		const items = [
 			{ key: "item1", column: 1, row: 1, columnSpan: 2, rowSpan: 1 },
 			{ key: "item5", column: 2, row: 2, columnSpan: 1, rowSpan: 1 },
@@ -1069,7 +1069,7 @@ QUnit.test("multiple collisions returned in occupyingItems", (assert: Assert) =>
 	});
 
 	QUnit.test(
-		"swap with third item blocking source — nearest-fit finds alternative",
+		"swap with third item blocking source; nearest-fit finds alternative",
 		(assert: Assert) => {
 			const items = [
 				{ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
@@ -1099,13 +1099,13 @@ QUnit.test("multiple collisions returned in occupyingItems", (assert: Assert) =>
 		);
 	});
 
-	QUnit.test("tiny grid (2x2): 1x1 and 2x1 — no room to swap", (assert: Assert) => {
+	QUnit.test("tiny grid (2x2): 1x1 and 2x1; no room to swap", (assert: Assert) => {
 		// 2x2 grid with a blocker that prevents the wide item from finding a valid position.
 		// small at (1,1), wide (2x1) at (1,2), blocker at (2,1).
 		// Drag small to (1,2). small placed at (1,2). wide (2x1) displaced.
 		// Remaining after removing small and wide: blocker at (2,1). Plus small at (1,2).
-		// wide (2x1) candidates: (1,1) needs cols 1-2 row 1 — col 2 blocked by blocker. No fit.
-		// (1,2) needs cols 1-2 row 2 — col 1 blocked by small placed there. No fit.
+		// wide (2x1) candidates: (1,1) needs cols 1-2 row 1; col 2 blocked by blocker. No fit.
+		// (1,2) needs cols 1-2 row 2; col 1 blocked by small placed there. No fit.
 		// No valid position for wide. Blocked.
 		const items = [
 			{ key: "small", column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
@@ -1173,7 +1173,7 @@ QUnit.test("multiple collisions returned in occupyingItems", (assert: Assert) =>
 			{ key: "wide", column: 1, row: 1, columnSpan: 3, rowSpan: 1 },
 			{ key: "small", column: 4, row: 1, columnSpan: 1, rowSpan: 1 },
 		];
-		// Drag wide (3x1) to (4,1) — but wide spans cols 4-6, exceeds grid (4 cols). Out of bounds.
+		// Drag wide (3x1) to (4,1); but wide spans cols 4-6, exceeds grid (4 cols). Out of bounds.
 		// Try: drag small to (1,1). small at (1,1). wide (3x1) needs 3 cols.
 		// Free: cols 2,3,4 row 1. Nearest to source col 4: (2,1) distance 2. wide at (2,1) spans cols 2-4. Fits.
 		assert.ok(
@@ -1205,7 +1205,7 @@ QUnit.test("multiple collisions returned in occupyingItems", (assert: Assert) =>
 		// Filter removes small and big, keeps blocker at (3,1). Add small at (1,1).
 		// big (2x2) candidates sorted by distance from source (3,3):
 		// maxCol = 4-2+1=3, maxRow = 4-2+1=3 (assume 4x4 grid)
-		// Source is (3,3). Nearest: (3,3) d=0 — check: big at (3,3) spans (3-4,3-4). blocker at (3,1) no overlap. small at (1,1) no overlap. Fits!
+		// Source is (3,3). Nearest: (3,3) d=0; check: big at (3,3) spans (3-4,3-4). blocker at (3,1) no overlap. small at (1,1) no overlap. Fits!
 		assert.ok(
 			isSwapFeasible(items[0], { column: 1, row: 1 }, items[1], items, 4, 4),
 			"2x2 finds non-source position when source is occupied",
@@ -1215,7 +1215,7 @@ QUnit.test("multiple collisions returned in occupyingItems", (assert: Assert) =>
 	// --- Swap feasibility - crowded grids ---
 
 	QUnit.test(
-		"4x3 grid almost full — only one free cell, swap requires exact placement",
+		"4x3 grid almost full; only one free cell, swap requires exact placement",
 		(assert: Assert) => {
 			// Fill a 4x3 grid (12 cells) with 10 cells occupied, leaving cells (4,2) and (4,3) free.
 			// Actually we need items plus the two swap participants.
@@ -1253,12 +1253,12 @@ QUnit.test("multiple collisions returned in occupyingItems", (assert: Assert) =>
 		];
 		assert.ok(
 			isSwapFeasible(items[0], { column: 1, row: 1 }, items[1], items, 3, 2),
-			"Swap feasible — wide (3x1) fits at (1,2) after small vacates row 2",
+			"Swap feasible; wide (3x1) fits at (1,2) after small vacates row 2",
 		);
 	});
 
 	QUnit.test(
-		"two items with a third item between them — swap routes around the blocker",
+		"two items with a third item between them; swap routes around the blocker",
 		(assert: Assert) => {
 			// 5x2 grid. a at (1,1), b at (5,1), blocker at (3,1) 1x1.
 			// Drag a to (5,1). b (1x1) displaced. Source is (1,1).
@@ -1278,7 +1278,7 @@ QUnit.test("multiple collisions returned in occupyingItems", (assert: Assert) =>
 			// a (1x1) at (1,1), wide (2x1) at (4,1), blocker at (2,1) and (3,1).
 			// Drag a to (4,1). wide (2x1) needs 2 cols.
 			// Source (1,1): wide at (1,1) needs cols 1-2. Col 2 blocked by blocker2. No.
-			// Next: (5,1) d=4: wide at (5,1) needs cols 5-6 — exceeds 5-col grid. No. Wait, 5 cols: col 5+1=6 > 5. No.
+			// Next: (5,1) d=4: wide at (5,1) needs cols 5-6; exceeds 5-col grid. No. Wait, 5 cols: col 5+1=6 > 5. No.
 			// (4,1) d=3: a is placed there. No.
 			// (1,2) d=2: wide at (1,2) needs cols 1-2 row 2. Free? blocker1 at (2,1) only blocks row 1. Yes, fits!
 			const items2 = [
@@ -1354,12 +1354,12 @@ QUnit.test("multiple collisions returned in occupyingItems", (assert: Assert) =>
 
 // --- checkCollision comprehensive ---
 
-QUnit.test("item that exactly fills the grid — fits in empty grid", (assert: Assert) => {
+QUnit.test("item that exactly fills the grid; fits in empty grid", (assert: Assert) => {
 	const result = AdvancedTablarGridHelper.checkCollision(1, 1, 4, 3, 4, 3, []);
 	assert.ok(result.fits, "Item spanning entire 4x3 grid fits when empty");
 });
 
-QUnit.test("two items that together fill the grid — second collides", (assert: Assert) => {
+QUnit.test("two items that together fill the grid; second collides", (assert: Assert) => {
 	// 4x2 grid. First item: 4x1 at row 1. Second item: 4x1 at row 2.
 	const items = [createItem({ key: "top", column: 1, row: 1, columnSpan: 4, rowSpan: 1 })];
 	const result1 = AdvancedTablarGridHelper.checkCollision(1, 2, 4, 1, 4, 2, items);
@@ -1400,12 +1400,12 @@ QUnit.test("self-exclusion: item doesn't collide with itself", (assert: Assert) 
 	items.forEach((i) => i.destroy());
 });
 
-QUnit.test("spanning item partially out of bounds — doesn't fit", (assert: Assert) => {
-	// 4x3 grid. Item at (3,1) with colSpan 3 would need cols 3,4,5 — col 5 exceeds grid.
+QUnit.test("spanning item partially out of bounds; doesn't fit", (assert: Assert) => {
+	// 4x3 grid. Item at (3,1) with colSpan 3 would need cols 3,4,5; col 5 exceeds grid.
 	const result1 = AdvancedTablarGridHelper.checkCollision(3, 1, 3, 1, 4, 3, []);
 	assert.notOk(result1.fits, "colSpan exceeding right boundary doesn't fit");
 
-	// Item at (1,2) with rowSpan 3 would need rows 2,3,4 — row 4 exceeds 3-row grid.
+	// Item at (1,2) with rowSpan 3 would need rows 2,3,4; row 4 exceeds 3-row grid.
 	const result2 = AdvancedTablarGridHelper.checkCollision(1, 2, 1, 3, 4, 3, []);
 	assert.notOk(result2.fits, "rowSpan exceeding bottom boundary doesn't fit");
 
@@ -1414,7 +1414,7 @@ QUnit.test("spanning item partially out of bounds — doesn't fit", (assert: Ass
 	assert.notOk(result3.fits, "Both spans exceeding boundaries doesn't fit");
 });
 
-QUnit.test("zero or negative positions — doesn't fit", (assert: Assert) => {
+QUnit.test("zero or negative positions; doesn't fit", (assert: Assert) => {
 	const result1 = AdvancedTablarGridHelper.checkCollision(0, 1, 1, 1, 4, 3, []);
 	assert.notOk(result1.fits, "Column 0 doesn't fit (1-based grid)");
 
@@ -1956,7 +1956,7 @@ QUnit.test(
 		const cleanup: AdvancedTablarItem[] = [];
 		try {
 			// Source (2,2) blocked, on-axis opposite (2,1) also blocked. Drag down.
-			// No tier 1 for "same-col same-direction" — Manhattan nearest wins.
+			// No tier 1 for "same-col same-direction"; Manhattan nearest wins.
 			const blocker = createItem({ column: 2, row: 1 });
 			cleanup.push(blocker);
 			const result = AdvancedTablarGridHelper.findNearestFreePosition({
@@ -2340,7 +2340,7 @@ QUnit.test("edge: zero span returns null", (assert: Assert) => {
 });
 
 // ---------------------------------------------------------------------------
-// Boundary checks — source at grid corners and edges
+// Boundary checks; source at grid corners and edges
 // ---------------------------------------------------------------------------
 
 QUnit.test("boundary: source at top-left corner, drag down", (assert: Assert) => {
@@ -2516,7 +2516,7 @@ QUnit.module("AdvancedTablarGridHelper - findMultiItemDisplacement");
 QUnit.test("Strict: two 1x1s tile exactly into 2x1 source area", (assert: Assert) => {
 	// Dragged 2x1 from (1,1) drops onto (3,1). Two 1x1s currently at (3,1) and (4,1)
 	// must be displaced. In Strict mode they can only go to the dragged source area,
-	// which is a 2x1 at (1,1) — exactly the right shape.
+	// which is a 2x1 at (1,1); exactly the right shape.
 	const draggedItem = createItem({ key: "d", column: 1, row: 1, columnSpan: 2, rowSpan: 1 });
 	const a = createItem({ key: "a", column: 3, row: 1, columnSpan: 1, rowSpan: 1 });
 	const b = createItem({ key: "b", column: 4, row: 1, columnSpan: 1, rowSpan: 1 });
@@ -2574,7 +2574,7 @@ QUnit.test(
 		assert.deepEqual(
 			Array.from(cells).sort(),
 			["2,1", "3,1"],
-			"Both occupants tile into the source cells (2,1) and (3,1) — never into (1,1)",
+			"Both occupants tile into the source cells (2,1) and (3,1); never into (1,1)",
 		);
 	},
 );
@@ -2602,9 +2602,9 @@ QUnit.test(
 );
 
 QUnit.test("NearestFit: greedy places two items in free cells", (assert: Assert) => {
-	// 4-col, 2-row grid. Dragged 2x1 at (1,1) drops onto (3,1) — occupies (3,1)+(4,1).
+	// 4-col, 2-row grid. Dragged 2x1 at (1,1) drops onto (3,1); occupies (3,1)+(4,1).
 	// Displaced a (1x1 at 3,1) and b (1x1 at 4,1). Source area (1x2 at 1,1) is free
-	// after dragged leaves — both displaced items can land there.
+	// after dragged leaves; both displaced items can land there.
 	const draggedItem = createItem({ key: "d", column: 1, row: 1, columnSpan: 2, rowSpan: 1 });
 	const a = createItem({ key: "a", column: 3, row: 1, columnSpan: 1, rowSpan: 1 });
 	const b = createItem({ key: "b", column: 4, row: 1, columnSpan: 1, rowSpan: 1 });
@@ -2627,7 +2627,7 @@ QUnit.test("NearestFit: greedy places two items in free cells", (assert: Assert)
 QUnit.test("NearestFit: atomic failure when one item has no valid slot", (assert: Assert) => {
 	// 3x1 grid, fully occupied except the source. Dragged 1x1 at (1,1) drops onto
 	// (2,1). Displaced items: a (1x1 at 2,1), b (1x1 at 3,1). After dragged leaves
-	// (1,1), only one cell is free — but two items need homes. Should return null.
+	// (1,1), only one cell is free; but two items need homes. Should return null.
 	const draggedItem = createItem({ key: "d", column: 1, row: 1, columnSpan: 1, rowSpan: 1 });
 	const a = createItem({ key: "a", column: 2, row: 1, columnSpan: 1, rowSpan: 1 });
 	const b = createItem({ key: "b", column: 3, row: 1, columnSpan: 1, rowSpan: 1 });
@@ -2651,7 +2651,7 @@ QUnit.test("NearestFit: atomic failure when one item has no valid slot", (assert
 QUnit.test("NearestFit: state cap prevents runaway on pathological input", (assert: Assert) => {
 	// 1-row grid filled end to end: dragged 1x1 at (1,1), 7 other items at cols 2..8.
 	// Moving dragged onto the whole row (8x1 rect) forces the algorithm to search
-	// for placements for 7 items in a grid with no empty cells — 3^7 = 2187 naive
+	// for placements for 7 items in a grid with no empty cells;3^7 = 2187 naive
 	// branches. The 50-state cap must keep this fast and deterministic.
 	const draggedItem = createItem({ key: "d", column: 1, row: 1, columnSpan: 1, rowSpan: 1 });
 	const occupying: AdvancedTablarItem[] = [];
@@ -2704,7 +2704,7 @@ QUnit.test(
 	(assert: Assert) => {
 		// User repro: item3 1x1 at (1,1), item6 2x1 at (2,1). Drag item6 left one
 		// cell: new rect is (1,1)..(2,1), overlapping item6's own source at col 2.
-		// Item 3 must NOT be placed inside the new rect (cols 1-2 row 1) — the
+		// Item 3 must NOT be placed inside the new rect (cols 1-2 row 1); the
 		// extraBlockers check must catch that.
 		const item3 = createItem({ key: "item3", column: 1, row: 1, columnSpan: 1, rowSpan: 1 });
 		const item6 = createItem({ key: "item6", column: 2, row: 1, columnSpan: 2, rowSpan: 1 });

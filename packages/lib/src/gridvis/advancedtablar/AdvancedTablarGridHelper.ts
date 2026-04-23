@@ -1,7 +1,7 @@
 import type AdvancedTablarItem from "./AdvancedTablarItem";
 import type Rotation from "./Rotation";
 import type PlacementMode from "./PlacementMode";
-import type { DisplacementPlacement } from "./types";
+import type { DisplacementPlacement } from "./AdvancedTablar";
 
 export type { DisplacementPlacement };
 

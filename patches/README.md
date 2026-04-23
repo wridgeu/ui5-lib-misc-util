@@ -9,7 +9,7 @@ Applied automatically via [`patch-package`](https://github.com/ds300/patch-packa
 The `@ui5/ts-interface-generator` cannot resolve UI5 DataTypes that are nested inside `export namespace` blocks within library modules. When a control metadata property references `sap.ui.layout.cssgrid.CSSGridTrack`, the generator falls back to a naive dot-to-slash conversion and produces:
 
 ```ts
-import CSSGridTrack from "sap/ui/layout/cssgrid/CSSGridTrack"; // wrong — module does not exist
+import CSSGridTrack from "sap/ui/layout/cssgrid/CSSGridTrack"; // wrong: module does not exist
 ```
 
 The correct output is:
@@ -25,9 +25,9 @@ The root cause is in `getAllKnownGlobals()` (`typeScriptEnvironment.js`), which 
 
 Two files are modified:
 
-**`typeScriptEnvironment.js`** — `getAllKnownGlobals()` now recursively traverses exported namespaces, indexing nested types with their parent namespace as the import target.
+**`typeScriptEnvironment.js`**: `getAllKnownGlobals()` now recursively traverses exported namespaces, indexing nested types with their parent namespace as the import target.
 
-**`astGenerationHelper.js`** — Two changes:
+**`astGenerationHelper.js`**: two changes.
 
 - `uniqueImport()` detects nested types (via `nestedName` on the `knownGlobals` entry), registers the namespace as a named import, and returns a qualified reference (e.g. `cssgrid.CSSGridTrack`).
 - New `createTypeRefNode()` helper builds `QualifiedName` AST nodes when the type reference contains a dot, so the emitted `.gen.d.ts` uses `cssgrid.CSSGridTrack` instead of a bare identifier.

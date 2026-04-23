@@ -1435,7 +1435,7 @@ this.getView()!.setModel(new JSONModel({ quantity: 10 }), "validation");
 
 ```properties
 msgODataClientValidationHeader=Client-side validation (ControlMessageProcessor)
-msgODataClientValidationLabel=Quantity (1–99)
+msgODataClientValidationLabel=Quantity (1-99)
 ```
 
 - [ ] **Step 5: Run checks + smoke test**
@@ -1899,6 +1899,6 @@ Expected: 811 (or more) QUnit tests pass. No regressions; the feature does not m
 
 ## Self-review notes
 
-- **Spec coverage:** Every scenario in the spec's scenario table maps to a task (Tasks 5–12). Function imports, dispatcher-to-DialogManager, custom parser, Layer C, client validation, and promisifier read/mutate/callFunction all have dedicated task steps. File layout matches Section "Architecture and file layout" in the spec.
+- **Spec coverage:** Every scenario in the spec's scenario table maps to a task (Tasks 5-12). Function imports, dispatcher-to-DialogManager, custom parser, Layer C, client validation, and promisifier read/mutate/callFunction all have dedicated task steps. File layout matches Section "Architecture and file layout" in the spec.
 - **Version-sensitive areas flagged:** fe-mockserver handler config keys (Task 6 Step 4), V2 `ODataMessageParser` internal method names (Task 7 Step 2), `DialogManager.open()` option names (Task 8 Step 3), fe-mockserver entity store API (Task 10 Step 1), `ODataV2ModelPromisifier` method signatures (Task 11 Step 3). Each callout points at the authoritative source so implementation can reconcile quickly.
 - **Risk deferred:** if bound actions don't dispatch cleanly on the V4 mock, Task 10 Step 3 falls back to a V4 explainer instead of live wiring; the V4 column's Lock/Unlock/Confirm buttons in the messaging view would also switch to disabled with tooltips. Acceptable because the library's V4 story is primarily "use it natively"; the demo's teaching goal is met by the V2 path.

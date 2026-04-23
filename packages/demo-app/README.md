@@ -261,157 +261,110 @@ See: [`MessageBoxSequencer.controller.ts` lines 38-45](webapp/controller/Message
 
 ## websocket
 
-`WebSocketService` is the client-side library surface: connect, action registry, custom message parser, retry strategy with exponential backoff, optional `SapPcpWebSocket` subprotocol. The demo exercises all of it against a local mock server that lives inside the demo-app as a sibling UI5 custom middleware (`wsmock/`) and mounts WebSocket routes alongside `sap-fe-mockserver`. The middleware provides fe-mockserver-style handler discovery for WebSocket mocks: per-route handler modules with lifecycle hooks and an action dispatch map. PCP subprotocol negotiation is transparent to handlers.
+`WebSocketService` is the transport-only Layer 1 (open, send, close, retry, lifecycle events). `WebSocketActionRouter` is the opt-in Layer 2 facade that composes a service and adds action dispatch on top. The demo exercises both against a local mock server that lives inside the demo-app as a sibling UI5 custom middleware (`wsmock/`) and mounts WebSocket routes alongside `sap-fe-mockserver`. The middleware provides handler-discovery for WebSocket mocks: per-route handler modules with lifecycle hooks and an action dispatch map. PCP subprotocol negotiation is transparent to handlers.
 
-**Demo view:** [`view/WebSocketDemo.view.xml`](webapp/view/WebSocketDemo.view.xml) · [`controller/WebSocketDemo.controller.ts`](webapp/controller/WebSocketDemo.controller.ts)
+> Demo view: [`webapp/view/WebSocketDemo.view.xml`](webapp/view/WebSocketDemo.view.xml). The view exposes both layers in a single page: raw-transport panel on top (foundational API), divider, action-router panel below (opt-in convenience). A failing-endpoint button drives the retry strategy to exhaustion in a few seconds; a Reconnect button restarts fresh after exhaustion.
 
-**Mock middleware:** [`wsmock/middleware.ts`](wsmock/middleware.ts) · [`wsmock/pcp.ts`](wsmock/pcp.ts) · [`wsmock/types.ts`](wsmock/types.ts) · sample handler [`wsmock/wsdata/notifications.ts`](wsmock/wsdata/notifications.ts)
+### Recipe: register both layers at component scope (recommended pattern for typical apps)
 
-### Recipe: register and instantiate `WebSocketService` at component scope
-
-The service follows the library's component-scoped lifecycle: instantiate in `Component.init()`, expose via a getter, destroy in `exit()`. Mirrors how `DialogManager`, `MessageHandler`, `MessageBoxSequencer` are wired.
-
-```typescript
+```ts
 import WebSocketService from "ui5/misc/util/websocket/WebSocketService";
+import WebSocketActionRouter from "ui5/misc/util/websocket/WebSocketActionRouter";
 
 export default class Component extends UIComponent {
 	private webSocketService!: WebSocketService;
+	private webSocketActionRouter!: WebSocketActionRouter;
 
 	public init(): void {
 		super.init();
 		this.webSocketService = new WebSocketService();
+		this.webSocketActionRouter = new WebSocketActionRouter(this.webSocketService);
 	}
 
 	public getWebSocketService(): WebSocketService {
 		return this.webSocketService;
 	}
+	public getWebSocketActionRouter(): WebSocketActionRouter {
+		return this.webSocketActionRouter;
+	}
 
 	public exit(): void {
+		// Destroy the router before the service so its message listener
+		// detaches cleanly.
+		this.webSocketActionRouter.destroy();
 		this.webSocketService.destroy();
 	}
 }
 ```
 
-See: [`Component.ts`](webapp/Component.ts).
+The library does not dictate this pattern. Alternative shapes that work just as well: instantiate the router per-controller (multiple routers on one connection, each with its own action set), or have a single router dispatch to controls via your own message bus. Pick what fits the app's structure.
 
-### Recipe: subscribe to inbound action frames and retry events
+### Recipe: action router (typical case)
 
-`registerAction(name, handler)` stores one callback per action name in a Map (re-registering overwrites). The typed `getEventingFacade()` is the right entry point for connection lifecycle and retry-strategy events.
+```ts
+const router = this.getOwnerComponent().getWebSocketActionRouter();
+router.registerAction("HELLO", (data) => this._record("recv", "HELLO", data));
+router.registerAction("PONG", (data) => this._record("recv", "PONG", data));
+router.registerAction("ORDER_UPDATE_ACK", (data) => this._record("recv", "ORDER_UPDATE_ACK", data));
 
-```typescript
-const ws = this.getOwnerComponent().getWebSocketService();
-ws.registerAction("HELLO", (data) => this._record("recv", "HELLO", data));
-ws.registerAction("PONG", (data) => this._record("recv", "PONG", data));
+// Send. Picks PCP custom header + body in PCP mode, flat `{ action, data }`
+// JSON envelope in plain mode.
+router.sendAction("PING", { t: Date.now() });
+router.sendAction("ORDER_UPDATE", { orderId: "1000001", status: "CONF" });
+```
 
-const facade = ws.getEventingFacade();
-facade.on("open", () => /* ... */);
-facade.on("close", (event) => /* event.getParameter("code") */);
-facade.on("retryScheduled", (event) => {
-    const attempt = event.getParameter("attempt");
-    const delay = event.getParameter("delay");
-    // surface retry countdown in the UI
+`registerAction` stores one callback per action name in a Map (re-registering overwrites). `sendAction(action, data?)` writes the same call site whether the underlying socket is PCP or plain; the router translates per mode.
+
+### Recipe: raw transport (no router)
+
+```ts
+const svc = this.getOwnerComponent().getWebSocketService();
+
+svc.attachMessage((event) => {
+	const data = event.getParameter("data");
+	const pcpFields = event.getParameter("pcpFields");
+	// Every inbound frame, raw. Use this when you need a custom dispatcher
+	// or want to observe frames in parallel with the router.
+	myCustomDispatcher(data, pcpFields);
 });
-facade.on("retryReset", () => /* ... */);
+
+// Raw send. pcpFields are dropped on plain WebSockets with a warning.
+svc.send("hello", { action: "X" });
 ```
 
-See: [`WebSocketDemo.controller.ts` lines 49-90](webapp/controller/WebSocketDemo.controller.ts#L49-L90).
+Both observers can coexist on the same connection: a router-handled `PONG` frame still fires `attachMessage` listeners with the raw body. The router does not interpose on the transport.
 
-### Recipe: connect with PCP subprotocol opt-in
+### Recipe: failing-endpoint simulator
 
-`setupConnection(url, usePCP?)` is a no-op when already connected. The second parameter picks `SapPcpWebSocket` over the plain `WebSocket`. The library handles subprotocol negotiation and frame encoding on the client side; handlers just see `action` + `data` either way.
+The wsmock middleware exposes `/ws/notifications-broken`, a route whose handler `terminate()`s immediately on connect. With the demo's reduced retry settings (`{ initialDelay: 300, maxDelay: 1500, maxAttempts: 3, maxJitter: 200 }` passed to `new WebSocketService(...)`), connecting to that endpoint exhausts the retry strategy in ~3-5 seconds and surfaces `retryMaxAttemptsReached`. The Reconnect button in the demo view is enabled in the exhausted state and re-attempts the current URL fresh; `RetryStrategy` resets its counter internally before firing `maxAttemptsReached`, so the next reconnect starts from `attempt #1`.
 
-```typescript
-const ws = this.getOwnerComponent().getWebSocketService();
-ws.setupConnection("/ws/notifications", /* usePCP */ true);
+```ts
+// Demo Component instantiates the service with reduced settings so the
+// simulator finishes in a few seconds. Real apps pass no arguments and
+// get the production defaults (1s/16s/10/3s).
+this.webSocketService = new WebSocketService({
+	initialDelay: 300,
+	maxDelay: 1500,
+	maxAttempts: 3,
+	maxJitter: 200,
+});
 ```
 
-See: [`WebSocketDemo.controller.ts` lines 93-98](webapp/controller/WebSocketDemo.controller.ts#L93-L98).
+### Server-initiated disconnect scenarios
 
-### Recipe: send an action frame (mode-agnostic)
+The demo's `notifications` handler exposes two server-initiated disconnect actions so the `WebSocketService.RetryStrategy` can be observed end-to-end:
 
-Wrap the payload in `{ pcpFields: { action }, data }` and stringify. In plain mode the demo middleware decodes this envelope directly; in PCP mode `SapPcpWebSocket` wraps the stringified envelope in a minimal PCP frame on the wire, and the middleware's decoder falls back to the JSON body for the action. Same client-side code works in both modes.
+- **DISCONNECT** sends from the client; the server closes with code 1001. RetryStrategy schedules a reconnect.
+- **TERMINATE** hard-kills the socket; the client observes 1006. RetryStrategy schedules a reconnect.
 
-```typescript
-private _send(action: string, data?: unknown): void {
-    try {
-        this.wsService.send(JSON.stringify({ pcpFields: { action }, data }));
-    } catch (err) {
-        this.logEvent(`send ${action} failed: ${(err as Error).message}`);
-        return;
-    }
-    this._record("send", action, data);
-}
-```
+A manual `Disconnect` button on the client closes with code 1000 and bypasses retry.
 
-See: [`WebSocketDemo.controller.ts` lines 156-164](webapp/controller/WebSocketDemo.controller.ts#L156-L164).
+### Notes
 
-### Recipe: configure the mock middleware in `ui5.yaml`
-
-Multi-document YAML: the project document adds a `customMiddleware` entry; a sibling document declares the local `kind: extension` pointing at the middleware file. One `ui5.yaml` carries both.
-
-```yaml
-server:
-    customMiddleware:
-        - name: ui5-middleware-ws-mock
-          afterMiddleware: sap-fe-mockserver
-          configuration:
-              routes:
-                  - mountPath: /ws/notifications
-                    handler: ./wsmock/wsdata/notifications.ts
----
-specVersion: "4.0"
-metadata:
-    name: ui5-middleware-ws-mock
-kind: extension
-type: server-middleware
-middleware:
-    path: wsmock/middleware.ts
-```
-
-See: [`ui5.yaml`](ui5.yaml).
-
-### Recipe: write a server-side handler module
-
-Default-export a `WSHandler` with any combination of `onConnect`, `onMessage`, `onClose`, and an `actions` map. Inbound frames dispatch to `actions[name]` first, then to `onMessage` if no action match, then drop with a debug log. Handlers may return `Promise`; rejections are logged, the connection stays open.
-
-```typescript
-import type { WSHandler } from "../types.ts";
-
-const handler: WSHandler = {
-	onConnect: (ctx) => {
-		ctx.send({ action: "HELLO", data: { mode: ctx.mode } });
-	},
-	actions: {
-		PING: (ctx, data) => ctx.send({ action: "PONG", data }),
-		DISCONNECT: (ctx) => ctx.close(1001, "requested"),
-		TERMINATE: (ctx) => ctx.terminate(),
-	},
-	onClose: (ctx, code) => ctx.log.info(`close ${code}`),
-};
-
-export default handler;
-```
-
-See: [`wsmock/wsdata/notifications.ts`](wsmock/wsdata/notifications.ts).
-
-### Recipe: force-disconnect scenarios for the retry strategy
-
-The demo's handler exposes two server-initiated disconnect actions so the `WebSocketService.RetryStrategy` can be observed end-to-end:
-
-- `DISCONNECT` closes with code 1001 (Going Away). The client observes a clean close and schedules a retry per the exponential-backoff policy.
-- `TERMINATE` hard-kills the socket without a close handshake. The client observes code 1006 (Abnormal Closure) and also schedules a retry.
-
-Both take the same path on the client; the difference is close-frame semantics. The `retryScheduled` / `retryReset` events fire symmetrically in both cases.
-
-### Known gotchas
-
-- **PCP subprotocol negotiation is per-connection and transparent to handlers.** The middleware snapshots `ctx.mode` at handshake time (`"pcp"` when the client offered `v10.pcp.sap.com`, `"plain"` otherwise). Handlers write `ctx.send({ action, data })` without branching; the middleware encodes the right wire format.
-- **Inbound frames in PCP mode may put `action` in the body rather than the header.** The client's `WebSocketService.send(JSON.stringify(envelope))` on a `SapPcpWebSocket` produces a minimal PCP frame with only `pcp-action:MESSAGE` in the header and the stringified envelope in the body. The middleware decoder looks at `pcpFields.action` first, then the body's `pcpFields.action` or `action`, then drops the frame. Handlers do not see this distinction.
-- **Handler modules are loaded via dynamic `import()`, not `require()`.** `sap-fe-mockserver` registers a `ts-node` hook that would otherwise try to load `.ts` as CJS and fail because the demo package is `"type": "module"`. If you copy the middleware into a project that does not use fe-mockserver, the same dynamic-import path still works.
-- **`registerAction` overwrites by name; no accumulation.** Registering `PING` twice replaces the first handler. Unregister with `unregisterAction(name)` when you intentionally want a handler removed.
-- **Unmatched inbound frames fall through to the `message` event** on the service (not on the facade's `open`/`close`). The demo controller attaches a `message` listener that records them as `(unmatched)` in the feed.
-- **Hot reload does not cover `wsmock/`.** `ui5 serve`'s reload watcher only watches `webapp/`. Changes to middleware or handler files require restarting the server.
-- **Handler load failures do not crash `ui5 serve`.** The middleware accepts the upgrade for the route, logs a `[ws-mock:<mount>] refusing connection: handler failed to load` error, and closes with code 1011 (Internal Server Error).
+- **PCP frames route via the `action` custom header field, plain frames via a flat `{ action, data }` JSON envelope.** This matches the PCP v1.0 spec's intent that applications carry routing metadata in header fields while the body holds the payload. The router's `sendAction` picks the right shape per mode; the middleware's decoder reads `pcpFields.action` in PCP mode and JSON-parses the body as `{ action, data }` in plain mode. Handlers do not see the distinction. The header field name and the envelope shape are hardcoded; if a peer uses something else, drop the router and subscribe to `service.attachMessage` directly.
+- **Action names are matched verbatim.** Case, whitespace, and Unicode are all significant. If a peer emits `"ORDER_UPDATE"` and you registered `"order_update"`, the frame falls through to `attachMessage` listeners and is not dispatched. Normalization, if you need it, is your responsibility on both register and decode sides.
+- **`registerAction` overwrites by name.** Registering `PING` twice replaces the first handler. `unregisterAction(name)` is the explicit removal path.
+- **Destruction order matters.** `router.destroy()` before `service.destroy()`. The router's `destroy` detaches its `message` listener; if the service is destroyed first, the EventProvider tear-down runs while the listener is still attached.
 
 ---
 

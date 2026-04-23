@@ -1,6 +1,6 @@
 import Element from "sap/ui/core/Element";
 import type { MetadataOptions } from "sap/ui/base/ManagedObject";
-import type { EngineItem } from "./types";
+import type { EngineItem } from "./GridEngine";
 
 /**
  * A single cell of a {@link ui5.misc.util.gridvis.dynamicgrid.DynamicGrid DynamicGrid}.
