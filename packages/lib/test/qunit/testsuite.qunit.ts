@@ -86,6 +86,12 @@ export default {
 		"odata/ODataV2ModelPromisifier": {
 			title: "QUnit Tests for ui5.misc.util.odata.ODataV2ModelPromisifier",
 		},
+		"scanner/ScannerInput": {
+			title: "QUnit Tests for ui5.misc.util.scanner.ScannerInput",
+		},
+		"scanner/parsers": {
+			title: "QUnit Tests for ui5.misc.util.scanner.parsers",
+		},
 		"websocket/RetryStrategy": {
 			title: "QUnit Tests for ui5.misc.util.websocket.RetryStrategy",
 		},

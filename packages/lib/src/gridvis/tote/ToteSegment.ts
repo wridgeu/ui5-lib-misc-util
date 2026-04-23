@@ -12,7 +12,7 @@ import type Control from "sap/ui/core/Control";
  * does not render its own DOM.
  *
  * @namespace ui5.misc.util.gridvis.tote
- * @since 0.2.0
+ * @since 0.1.0
  */
 export default class ToteSegment extends Element {
 	static readonly metadata = {

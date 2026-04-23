@@ -17,6 +17,7 @@
 					<StandardListItem title="Tote" description="Logical-position segment grid with spans, start corner, and two-way key selection" type="Navigation" press=".onNavTo" custom:target="gridvisTote" />
 					<StandardListItem title="DynamicGrid" description="Adaptive-track-redistribution grid for non-uniform layouts (warehouse bins, racks, seating)" type="Navigation" press=".onNavTo" custom:target="gridvisDynamicGrid" />
 					<StandardListItem title="Focus Handler" description="Queued and forced focus management" type="Navigation" press=".onNavTo" custom:target="focus" />
+					<StandardListItem title="ScannerInput" description="Scanner-driven input with pluggable parser, autocomplete toggle, clear-on-submit" type="Navigation" press=".onNavTo" custom:target="scanner" />
 				</List>
 			</VBox>
 		</content>

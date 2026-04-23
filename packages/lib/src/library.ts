@@ -22,6 +22,7 @@ const thisLib = Lib.init({
 		"ui5.misc.util.gridvis.dynamicgrid.DynamicGrid",
 		"ui5.misc.util.gridvis.tablar.Tablar",
 		"ui5.misc.util.gridvis.tote.Tote",
+		"ui5.misc.util.scanner.ScannerInput",
 	],
 	elements: [
 		"ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",

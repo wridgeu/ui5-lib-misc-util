@@ -1,0 +1,83 @@
+<mvc:View controllerName="demo.util.app.controller.Scanner"
+	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
+	xmlns:scanner="ui5.misc.util.scanner"
+	xmlns:app="demo.util.app.control">
+	<Page id="scannerPage" title="Scanner Module Demo" showNavButton="true" navButtonPress=".onNavBack">
+		<content>
+			<FlexBox direction="Row" wrap="NoWrap" alignItems="Stretch" class="sapUiSmallMargin" height="100%">
+				<VBox width="50%" class="sapUiTinyMarginEnd">
+					<Title text="ScannerInput Demo" level="H3" class="sapUiSmallMarginBottom" />
+
+					<Panel headerText="1. Pass-through (default)" class="sapUiSmallMarginBottom">
+						<VBox class="sapUiSmallMargin">
+							<Label text="Any scan forwarded verbatim to submit." />
+							<scanner:ScannerInput id="passThroughInput" placeholder="Scan or type, then Enter" submit=".onSubmit" />
+						</VBox>
+					</Panel>
+
+					<Panel headerText="2. Digits-only parser" class="sapUiSmallMarginBottom">
+						<VBox class="sapUiSmallMargin">
+							<Label text="Parser strips non-digit characters before submit." />
+							<scanner:ScannerInput id="digitsOnlyInput" placeholder="e.g. abc123def -&gt; 123" parser=".onParseDigits" submit=".onSubmit" />
+						</VBox>
+					</Panel>
+
+					<Panel headerText="3. clearOnSubmit=true" class="sapUiSmallMarginBottom">
+						<VBox class="sapUiSmallMargin">
+							<Label text="Field empties after each submit, ready for the next scan." />
+							<scanner:ScannerInput id="clearInput" placeholder="Scan, submit, repeat" clearOnSubmit="true" submit=".onSubmit" />
+						</VBox>
+					</Panel>
+
+					<Panel headerText="4. enableBrowserAutoComplete=true" class="sapUiSmallMarginBottom">
+						<VBox class="sapUiSmallMargin">
+							<Label text="Browser history / autocomplete dropdown re-enabled." />
+							<scanner:ScannerInput id="autoCompleteInput" placeholder="Browser autocomplete active" enableBrowserAutoComplete="true" submit=".onSubmit" />
+						</VBox>
+					</Panel>
+
+					<Panel headerText="5. Parser utilities: digits then strip leading zeros" class="sapUiSmallMarginBottom">
+						<VBox class="sapUiSmallMargin">
+							<Label text="Composed parser: extract digits via inline function, then strip leading zeros via library helper." />
+							<scanner:ScannerInput id="digitsThenStripInput" placeholder="e.g. abc-00042xyz -&gt; 42" parser=".onParseDigitsThenStrip" submit=".onSubmit" />
+						</VBox>
+					</Panel>
+
+					<Panel headerText="6. Subclass override: TrimmedInput" class="sapUiSmallMarginBottom">
+						<VBox class="sapUiSmallMargin">
+							<Label text="TrimmedInput subclass overrides parse() to trim surrounding whitespace." />
+							<app:TrimmedInput id="trimmedInput" placeholder="  scan with whitespace  " submit=".onSubmit" />
+						</VBox>
+					</Panel>
+				</VBox>
+				<VBox width="50%" class="sapUiTinyMarginBegin">
+					<Panel headerText="Submit log" class="sapUiSmallMarginBottom">
+						<VBox class="sapUiSmallMargin">
+							<HBox class="sapUiSmallMarginBottom">
+								<Button text="Clear log" press=".onClearLog" />
+							</HBox>
+							<Table items="{scannerLog>/entries}">
+								<columns>
+									<Column><Text text="Time" /></Column>
+									<Column><Text text="Control" /></Column>
+									<Column><Text text="Raw" /></Column>
+									<Column><Text text="Value" /></Column>
+								</columns>
+								<items>
+									<ColumnListItem>
+										<cells>
+											<Text text="{scannerLog>timestamp}" />
+											<Text text="{scannerLog>controlId}" />
+											<Text text="{scannerLog>rawValue}" />
+											<Text text="{scannerLog>value}" />
+										</cells>
+									</ColumnListItem>
+								</items>
+							</Table>
+						</VBox>
+					</Panel>
+				</VBox>
+			</FlexBox>
+		</content>
+	</Page>
+</mvc:View>

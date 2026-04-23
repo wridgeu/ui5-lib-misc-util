@@ -24,6 +24,8 @@ const tests = [
 	"messageBoxSequencer/MessageBoxSequencer",
 	"messaging/MessageHandler",
 	"odata/ODataV2ModelPromisifier",
+	"scanner/ScannerInput",
+	"scanner/parsers",
 	"websocket/RetryStrategy",
 	"websocket/WebSocketService",
 	"websocket/WebSocketActionRouter",

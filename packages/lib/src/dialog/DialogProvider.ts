@@ -462,6 +462,12 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		}
 	}
 
+	/**
+	 * Subclass hook invoked on every close path. Override to perform
+	 * additional teardown; call `super.onClose()` first.
+	 *
+	 * @since 0.1.0
+	 */
 	protected onClose(): void {
 		if (this._controller && !this._exitCalled) {
 			this._exitCalled = true;

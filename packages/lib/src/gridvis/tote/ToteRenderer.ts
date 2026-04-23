@@ -32,7 +32,7 @@ const LOG_COMPONENT = "ui5.misc.util.gridvis.tote.Tote";
  *         segment cells + placeholders
  *
  * @namespace ui5.misc.util.gridvis.tote
- * @since 0.2.0
+ * @since 0.1.0
  */
 const ToteRenderer = {
 	apiVersion: 4,

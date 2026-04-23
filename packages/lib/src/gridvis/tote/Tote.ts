@@ -35,7 +35,7 @@ class ToteFocusDelegate extends ItemNavigation {
  * Prominently used in EWM pick-to-tote and put-to-tote scenarios.
  *
  * @namespace ui5.misc.util.gridvis.tote
- * @since 0.2.0
+ * @since 0.1.0
  */
 export default class Tote extends Control {
 	static readonly metadata = {

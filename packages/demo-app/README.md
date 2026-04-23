@@ -15,6 +15,7 @@ Consumer-notes hub for `ui5.misc.util`. Each section pairs with a module in [`pa
 - [gridvis/advancedtablar](#gridvisadvancedtablar)
 - [gridvis/tablar](#gridvistablar)
 - [gridvis/tote](#gridvistote)
+- [scanner](#scanner)
 
 ## Running the demo
 
@@ -969,3 +970,100 @@ See: [`GridvisTote.controller.ts` lines 288-299](webapp/controller/GridvisTote.c
 - Setting `selectedKey` to a value that no current segment matches is silent: the stored value is kept and no segment receives the selected class. This supports late-binding scenarios where the target key is known before the segment data arrives.
 - `Tote`'s `header` aggregation is sized for identity content (titles, status badges, icons). For toolbars (action buttons, search inputs, multi-control layouts), wrap the Tote in `sap.m.Panel` and use its `headerToolbar` aggregation.
 - `columns` and `rows` hard-cap at 9: values above 9 are clamped with a console warning. `logPos` outside the 11..99 range (or with a 0 in the ones place) is rejected, not clamped: the segment is not placed.
+
+## scanner
+
+> Related: [lib README § scanner](../lib/README.md#scanner).
+
+**Demo view:** [`packages/demo-app/webapp/view/Scanner.view.xml`](webapp/view/Scanner.view.xml)
+
+### Recipe: minimal pass-through ScannerInput
+
+The simplest form. Any scanned or typed value followed by Enter fires a `submit` event with `{ value, rawValue }`:
+
+```xml
+<scanner:ScannerInput id="passThroughInput" placeholder="Scan or type, then Enter" submit=".onSubmit" />
+```
+
+Controller side:
+
+```typescript
+public onSubmit(event: ScannerInput$SubmitEvent): void {
+    const rawValue = event.getParameter("rawValue") ?? "";
+    const value = event.getParameter("value") ?? "";
+    // rawValue === value when no parser is configured.
+    // The demo writes both into a log table; see the full handler below.
+}
+```
+
+See: [`Scanner.controller.ts` lines 45-58](webapp/controller/Scanner.controller.ts#L45-L58).
+
+### Recipe: parser callback for value normalization
+
+Attach a `parser` function; its return value replaces the control's value before `submit` fires. The scanner still receives the original scan as `rawValue` in the event payload:
+
+```xml
+<scanner:ScannerInput id="digitsOnlyInput" placeholder="e.g. abc123def -&gt; 123" parser=".onParseDigits" submit=".onSubmit" />
+```
+
+```typescript
+public onParseDigits(rawValue: string): string {
+    return rawValue.replace(/\D/g, "");
+}
+```
+
+See: [`Scanner.controller.ts` lines 31-33](webapp/controller/Scanner.controller.ts#L31-L33).
+
+### Recipe: clearOnSubmit for rapid repeat-scan workflows
+
+Set `clearOnSubmit="true"` so the field empties after each submit. The attached listener still observes the submitted value via `event.getParameter("value")`:
+
+```xml
+<scanner:ScannerInput id="clearInput" placeholder="Scan, submit, repeat" clearOnSubmit="true" submit=".onSubmit" />
+```
+
+See: [`Scanner.view.xml`](webapp/view/Scanner.view.xml).
+
+### Recipe: subclass override for a domain-named control
+
+When the same transformation is applied across many views, subclass once instead of wiring the property every time. The demo-app ships a minimal `TrimmedInput` that overrides `parse()` to strip surrounding whitespace:
+
+```typescript
+import ScannerInput from "ui5/misc/util/scanner/ScannerInput";
+import ScannerInputRenderer from "ui5/misc/util/scanner/ScannerInputRenderer";
+
+export default class TrimmedInput extends ScannerInput {
+	static readonly renderer = ScannerInputRenderer;
+
+	override parse(rawValue: string): string {
+		return rawValue.trim();
+	}
+}
+```
+
+Use it in XML views through a custom namespace pointing at your control folder, just like any library control.
+
+See: [`TrimmedInput.ts`](webapp/control/TrimmedInput.ts). Usage in the view: [`Scanner.view.xml`](webapp/view/Scanner.view.xml) (TrimmedInput panel).
+
+### Recipe: compose library helpers
+
+The library ships `stripLeadingZeros`, `padLeadingZeros`, and `compose` for common scanner pre-processing. Combine them with inline consumer functions; composition is left-to-right. The demo-app uses this pattern to strip non-digits and then strip leading zeros in one parser:
+
+```typescript
+import { compose, stripLeadingZeros } from "ui5/misc/util/scanner/parsers";
+
+public onParseDigitsThenStrip = compose(
+    (raw: string) => raw.replace(/\D/g, ""),
+    stripLeadingZeros,
+);
+```
+
+Wired in the view as `parser=".onParseDigitsThenStrip"`. Library helpers carry no domain policy; customer-specific transformations stay in consumer code and compose with the shipped primitives as needed.
+
+See: [`Scanner.controller.ts`](webapp/controller/Scanner.controller.ts). Usage in the view: [`Scanner.view.xml`](webapp/view/Scanner.view.xml) (Parser utilities panel).
+
+### Known gotchas
+
+- **Non-`Text` `type` imposes DOM-level filtering.** Setting `type="Number"` strips non-digit input _before_ the parser callback sees it. For scanner input, stick with `Text` and normalize in the `parser`.
+- **The parser is synchronous.** Server-side validation belongs in the submit handler (issue the request, then update `valueState` or roll back the value as needed). Async parsing is out of scope for this control.
+- **Scanner device configuration matters.** Some devices inject the terminating key as Tab or Return depending on firmware. Configure the device to emit Enter; the control listens for `onsapenter`.

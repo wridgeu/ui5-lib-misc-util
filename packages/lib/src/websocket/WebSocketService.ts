@@ -343,6 +343,10 @@ export default class WebSocketService extends EventProvider {
 		this.detachEvent("open", handler, listener);
 		return this;
 	}
+	/**
+	 * Fires the `open` event. Subclass extension point.
+	 * @since 0.1.0
+	 */
 	protected fireOpen(params?: WebSocketServiceEventMap["open"]): this | boolean {
 		return this.fireEvent("open", params);
 	}
@@ -369,6 +373,10 @@ export default class WebSocketService extends EventProvider {
 		this.detachEvent("error", handler, listener);
 		return this;
 	}
+	/**
+	 * Fires the `error` event. Subclass extension point.
+	 * @since 0.1.0
+	 */
 	protected fireError(params?: WebSocketServiceEventMap["error"]): this | boolean {
 		return this.fireEvent("error", params);
 	}
@@ -395,6 +403,10 @@ export default class WebSocketService extends EventProvider {
 		this.detachEvent("close", handler, listener);
 		return this;
 	}
+	/**
+	 * Fires the `close` event. Subclass extension point.
+	 * @since 0.1.0
+	 */
 	protected fireClose(params: WebSocketService$CloseEventParameters): this | boolean {
 		return this.fireEvent("close", params);
 	}
@@ -421,6 +433,10 @@ export default class WebSocketService extends EventProvider {
 		this.detachEvent("message", handler, listener);
 		return this;
 	}
+	/**
+	 * Fires the `message` event. Subclass extension point.
+	 * @since 0.1.0
+	 */
 	protected fireMessage(params: WebSocketService$MessageEventParameters): this | boolean {
 		return this.fireEvent("message", params);
 	}
@@ -447,6 +463,10 @@ export default class WebSocketService extends EventProvider {
 		this.detachEvent("retryScheduled", handler, listener);
 		return this;
 	}
+	/**
+	 * Fires the `retryScheduled` event. Subclass extension point.
+	 * @since 0.1.0
+	 */
 	protected fireRetryScheduled(
 		params: WebSocketService$RetryScheduledEventParameters,
 	): this | boolean {
@@ -475,6 +495,10 @@ export default class WebSocketService extends EventProvider {
 		this.detachEvent("retryReset", handler, listener);
 		return this;
 	}
+	/**
+	 * Fires the `retryReset` event. Subclass extension point.
+	 * @since 0.1.0
+	 */
 	protected fireRetryReset(params?: WebSocketServiceEventMap["retryReset"]): this | boolean {
 		return this.fireEvent("retryReset", params);
 	}
@@ -501,6 +525,10 @@ export default class WebSocketService extends EventProvider {
 		this.detachEvent("retryMaxAttemptsReached", handler, listener);
 		return this;
 	}
+	/**
+	 * Fires the `retryMaxAttemptsReached` event. Subclass extension point.
+	 * @since 0.1.0
+	 */
 	protected fireRetryMaxAttemptsReached(
 		params: WebSocketService$RetryMaxAttemptsReachedEventParameters,
 	): this | boolean {

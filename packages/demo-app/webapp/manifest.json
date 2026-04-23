@@ -149,6 +149,11 @@
 					"name": "websocketDemo",
 					"pattern": "websocket",
 					"target": "websocketDemo"
+				},
+				{
+					"name": "scanner",
+					"pattern": "scanner",
+					"target": "scanner"
 				}
 			],
 			"targets": {
@@ -198,6 +203,10 @@
 				},
 				"websocketDemo": {
 					"viewName": "WebSocketDemo",
+					"viewLevel": 2
+				},
+				"scanner": {
+					"viewName": "Scanner",
 					"viewLevel": 2
 				}
 			}
