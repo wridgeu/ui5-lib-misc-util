@@ -17,3 +17,9 @@ patches/
 # readability and stable diffs. oxfmt's compaction rules pull short
 # nested objects onto a single line, which fights that convention.
 **/manifest.json
+
+# Release-please's own state file. Release-please rewrites this file
+# on every release via the GitHub API (bypassing husky), so letting
+# oxfmt reformat it locally produces churn that release-please then
+# reverts. Treat release-please's format as the source of truth.
+.release-please-manifest.json

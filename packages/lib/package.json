@@ -29,15 +29,8 @@
 		"README.md",
 		"LICENSE"
 	],
-	"type": "module",
 	"main": "dist/resources/ui5/misc/util/library.js",
 	"types": "dist/index.d.ts",
-	"exports": {
-		".": {
-			"types": "./dist/index.d.ts",
-			"default": "./dist/resources/ui5/misc/util/library.js"
-		}
-	},
 	"publishConfig": {
 		"access": "public"
 	},
