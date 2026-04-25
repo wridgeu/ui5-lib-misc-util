@@ -1,8 +1,14 @@
+---
+status: implemented
+date: 2026-04-17
+issue: 39
+follow_ups: [44, 45]
+note: Collision helpers and locked items shipped. Follow-ups #44 (NearestFit for setters) and #45 (per-item DnD flags) are tracked separately.
+---
+
 # gridvis: collision-introspection helpers and locked items
 
-**Date:** 2026-04-17
 **Scope:** `ui5.misc.util.gridvis.advancedtablar.AdvancedTablar`, `ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem`, `ui5.misc.util.gridvis.tablar.Tablar`, `ui5.misc.util.gridvis.tablar.TablarItem`
-**Related issues:** closes #39; follow-ups tracked as #44 (NearestFit for setters) and #45 (additional per-item DnD flags)
 
 ## Summary
 

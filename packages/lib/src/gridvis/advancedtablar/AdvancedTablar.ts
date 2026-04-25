@@ -1,6 +1,8 @@
+import Localization from "sap/base/i18n/Localization";
 import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import Control from "sap/ui/core/Control";
 import ControlBehavior from "sap/ui/core/ControlBehavior";
+import UI5Element from "sap/ui/core/Element";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import ItemNavigation from "sap/ui/core/delegate/ItemNavigation";
 import Lib from "sap/ui/core/Lib";
@@ -26,6 +28,17 @@ import {
 	mapPhysicalToLogical,
 } from "./AdvancedTablarGridHelper";
 import type Rotation from "./Rotation";
+
+/**
+ * Augmentation for the `isMarked` / `setMarked` runtime extensions UI5
+ * applies to `jQuery.Event` (see `sap/ui/events/jquery/EventExtension.js`).
+ * The `@openui5/types` package does not declare these yet, so consumers of
+ * the cooperative event-marking protocol need to augment locally.
+ */
+type MarkedEvent = {
+	isMarked?(key?: string): boolean;
+	setMarked?(key?: string): void;
+};
 
 /** Result of a drag-and-drop operation on the AdvancedTablar. */
 export interface AdvancedTablarDragResult {
@@ -190,7 +203,7 @@ export default class AdvancedTablar extends Control {
 			 */
 			height: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "" },
 			/** Number of columns in the grid */
-			columns: { type: "int", group: "Data", defaultValue: 1 },
+			columns: { type: "int", group: "Dimension", defaultValue: 1 },
 			/**
 			 * Corner shape of the AdvancedTablar shell and each cell.
 			 * `Rounded` (default) uses the theme's element border-radius so the
@@ -202,8 +215,25 @@ export default class AdvancedTablar extends Control {
 				group: "Appearance",
 				defaultValue: "Rounded",
 			},
+			/**
+			 * Alignment of the header text when the property-based header path is active
+			 * (i.e. when `title` is set and the `header` aggregation is empty).
+			 * Maps to the `text-align` value applied inline on the header element via
+			 * the `--ui5MiscUtilAdvancedTablar-headerAlign` CSS custom property.
+			 * Has no effect when the `header` aggregation is filled; consumer controls
+			 * manage their own alignment in that case.
+			 */
+			headerTextAlign: {
+				type: "sap.ui.core.TextAlign",
+				group: "Appearance",
+				defaultValue: "Begin",
+			},
 			/** Number of rows in the grid */
-			rows: { type: "int", group: "Data", defaultValue: 1 },
+			rows: { type: "int", group: "Dimension", defaultValue: 1 },
+			/** Optional secondary label rendered below the title. */
+			subtitle: { type: "string", group: "Data", defaultValue: "" },
+			/** Primary label rendered in the header above the shell. Typically the handling-unit identifier in EWM scenarios. */
+			title: { type: "string", group: "Data", defaultValue: "" },
 			/**
 			 * Width of each grid cell (any CSS grid track size, e.g. `"1fr"`, `"auto"`,
 			 * `"5rem"`). Interpreted as a *maximum* per track: the renderer wraps the
@@ -312,6 +342,31 @@ export default class AdvancedTablar extends Control {
 			},
 		},
 		aggregations: {
+			/**
+			 * Custom header content. When non-empty, overrides the default
+			 * header rendering driven by `title` / `subtitle` /
+			 * `headerTextAlign`. Drop a `Title` element with your own
+			 * `textAlign` here for one-off styling, or any combination of
+			 * controls for richer header content (status badges, icons, etc.).
+			 *
+			 * For toolbars or buttons in the header chrome, prefer wrapping
+			 * the AdvancedTablar in a `sap.m.Panel` and using its
+			 * `headerToolbar` aggregation rather than filling this slot with
+			 * a Toolbar.
+			 *
+			 * Accessibility contract: at least one child of this aggregation
+			 * must contribute to the accessible name (visible text, `tooltip`,
+			 * `alt`, `aria-label`), because the shell's `role=region`
+			 * landmark is labelled via `aria-labelledby` pointing at this
+			 * block. Filling the aggregation with label-less controls (e.g.
+			 * a decorative icon) results in an unnamed region, which
+			 * screen readers typically drop from the landmarks list.
+			 */
+			header: {
+				type: "sap.ui.core.Control",
+				multiple: true,
+				singularName: "header",
+			},
 			items: {
 				type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
 				multiple: true,
@@ -321,15 +376,21 @@ export default class AdvancedTablar extends Control {
 		defaultAggregation: "items",
 		events: {
 			/**
-			 * Fired when a grid cell is clicked/tapped.
+			 * Fired when a grid cell is clicked or tapped. When the click lands
+			 * on an item (including spanning or rotated items), `column` and
+			 * `row` report the item's logical anchor (`item.getColumn()` /
+			 * `item.getRow()`), matching `sap.m.List#itemPress` semantics. For
+			 * empty-cell hits, `item` is omitted (the parameter is `undefined`)
+			 * and `column` / `row` are the pixel-mapped logical coordinates of
+			 * the clicked cell.
 			 */
 			press: {
 				parameters: {
-					/** 1-based logical column */
+					/** 1-based logical column. Equals `item.getColumn()` when an item was hit. */
 					column: { type: "int" },
-					/** 1-based logical row */
+					/** 1-based logical row. Equals `item.getRow()` when an item was hit. */
 					row: { type: "int" },
-					/** The AdvancedTablarItem at this position, or null if empty */
+					/** The AdvancedTablarItem at this position, or `undefined` for empty-cell hits. */
 					item: { type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem" },
 					/** The native browser event */
 					browserEvent: { type: "object" },
@@ -544,6 +605,28 @@ export default class AdvancedTablar extends Control {
 			};
 		}
 		return this._rendererApi;
+	}
+
+	/**
+	 * Resolves the inner `.ui5MiscUtilAdvancedTablar__grid` element that holds
+	 * the CSS Grid, role=list, and the item cells. The control's own DOM ref
+	 * (`getDomRef()`) is the outer flex wrapper that also holds the optional
+	 * header block; pixel-to-cell math, computed-style track parsing, and the
+	 * indicator overlay all need the inner grid. Returns `null` before first
+	 * render.
+	 *
+	 * Anchored selector (`:scope > __shell > __grid`) so a nested
+	 * `AdvancedTablar` placed inside the `header` aggregation cannot be
+	 * resolved by mistake; the outer control's grid is always the direct
+	 * child of its own shell.
+	 *
+	 * @internal
+	 */
+	private _getGridDomRef(): HTMLElement | null {
+		const root = this.getDomRef() as HTMLElement | null;
+		return root?.querySelector(
+			":scope > .ui5MiscUtilAdvancedTablar__shell > .ui5MiscUtilAdvancedTablar__grid",
+		) as HTMLElement | null;
 	}
 
 	/** Moves focus to the item at `index`. Roving tabindex is handled by {@link AdvancedTablarFocusDelegate}. */
@@ -857,34 +940,75 @@ export default class AdvancedTablar extends Control {
 		}
 	}
 
-	/** Handle tap/click - map pixel position to grid cell. */
-	ontap(event: jQuery.Event): void {
-		const domRef = this.getDomRef() as HTMLElement | null;
-		if (!domRef) return;
+	/**
+	 * Handle tap/click. Dispatch shape mirrors `sap.f.GridContainer` and
+	 * `sap.m.ListBase`: the rendered DOM is the source of truth (`__grid` is
+	 * the cell surface; the optional header block above it is not), and the
+	 * hit item is resolved via {@link UI5Element.closestTo}.
+	 *
+	 * Press payload (matches `gridvis/tablar/Tablar`):
+	 * - When an item is hit, `column` / `row` report the item's logical anchor
+	 *   (`item.getColumn()` / `item.getRow()`). Sub-cell precision inside a
+	 *   spanning or rotated footprint is intentionally hidden so consumers
+	 *   think in terms of which item was activated, matching `sap.m.List#itemPress`.
+	 * - For empty-cell hits, `column` / `row` are pixel-mapped through
+	 *   `_pixelToLogical` (which applies the rotation transform).
+	 *
+	 * Two cooperative guards mirror the UI5 1.127 baseline:
+	 * - `isMarked` lets nested interactive controls inside a cell suppress the
+	 *   parent press by calling `setMarked()` first, the same protocol
+	 *   `sap.m/ListItemBase.js:1021,1103,1122,…` and
+	 *   `sap.ui.table/extensions/Pointer.js:597` (1.132) follow.
+	 * - the text-selection guard prevents drag-to-select inside a cell from
+	 *   firing a cell activation on mouseup, matching the
+	 *   `window.getSelection().toString()` check in
+	 *   `sap.m/ListItemBase.js:961-976` (`detectTextSelection`) and
+	 *   `sap.ui.table/extensions/Pointer.js:631`.
+	 *
+	 * `isMarked` is a UI5 runtime extension on `jQuery.Event` that the
+	 * `@openui5/types` package does not declare yet, so the parameter type
+	 * augments `jQuery.Event` with the missing optional methods locally.
+	 */
+	ontap(event: jQuery.Event & MarkedEvent): void {
+		if (event.isMarked?.()) return;
+
+		const gridRef = this._getGridDomRef();
+		if (!gridRef) return;
+
+		const target = (event.target ?? null) as HTMLElement | null;
+		if (!target || !gridRef.contains(target)) return;
+
+		if ((window.getSelection()?.toString().length ?? 0) > 0) return;
 
 		const nativeEvent = event.originalEvent ?? event;
+
+		const nearest = UI5Element.closestTo(target);
+		const hitItem =
+			nearest instanceof AdvancedTablarItem && nearest.getParent() === this
+				? nearest
+				: undefined;
+
+		// Item hit: report the item's logical anchor. No pixel math needed.
+		if (hitItem) {
+			this.firePress({
+				column: hitItem.getColumn(),
+				row: hitItem.getRow(),
+				item: hitItem,
+				browserEvent: nativeEvent,
+			});
+			return;
+		}
+
+		// Empty-cell hit: pixel-map through the rotation-aware helper.
 		const clientX = (nativeEvent as { clientX?: number }).clientX;
 		const clientY = (nativeEvent as { clientY?: number }).clientY;
 		if (clientX === undefined || clientY === undefined) return;
-
-		const pos = this._pixelToLogical(domRef, clientX, clientY);
-
-		const item = this.getItems().find((it) => {
-			const col = it.getColumn();
-			const row = it.getRow();
-			const itSpans = it.getEffectiveSpans();
-			return (
-				pos.column >= col &&
-				pos.column < col + itSpans.columnSpan &&
-				pos.row >= row &&
-				pos.row < row + itSpans.rowSpan
-			);
-		});
+		const pos = this._pixelToLogical(gridRef, clientX, clientY);
 
 		this.firePress({
 			column: pos.column,
 			row: pos.row,
-			item: item ?? undefined,
+			item: undefined,
 			browserEvent: nativeEvent,
 		});
 	}
@@ -965,8 +1089,8 @@ export default class AdvancedTablar extends Control {
 		const browserEvent = event.getParameter("browserEvent");
 		if (!dragSession || !browserEvent) return;
 
-		const domRef = this.getDomRef();
-		if (!domRef) return;
+		const gridRef = this._getGridDomRef();
+		if (!gridRef) return;
 
 		const draggedControl = event.getParameter("target") as AdvancedTablarItem | undefined;
 		if (!draggedControl) return;
@@ -987,9 +1111,9 @@ export default class AdvancedTablar extends Control {
 			return;
 		}
 
-		const tracks = this._readGridTracks(domRef);
+		const tracks = this._readGridTracks(gridRef);
 		const pos = this._pixelToLogical(
-			domRef as HTMLElement,
+			gridRef,
 			browserEvent.clientX,
 			browserEvent.clientY,
 			tracks,
@@ -1028,8 +1152,8 @@ export default class AdvancedTablar extends Control {
 			| undefined;
 		if (!draggedControl) return;
 
-		const domRef = this.getDomRef();
-		if (!domRef) return;
+		const gridRef = this._getGridDomRef();
+		if (!gridRef) return;
 
 		const startPos = dragSession.getComplexData("advancedtablarStartPos") as
 			| { column: number; row: number }
@@ -1050,8 +1174,8 @@ export default class AdvancedTablar extends Control {
 		// clamps out-of-range positions to the last track, pinning the
 		// indicator at the last column / row regardless of how far the
 		// cursor moves, which feels like the drag is stuck.
-		const rect = (domRef as HTMLElement).getBoundingClientRect();
-		const tracks = cachedTracks ?? this._readGridTracks(domRef);
+		const rect = gridRef.getBoundingClientRect();
+		const tracks = cachedTracks ?? this._readGridTracks(gridRef);
 		const xRel = browserEvent.clientX - rect.left;
 		const yRel = browserEvent.clientY - rect.top;
 		const colCount = tracks.columnTracks.length;
@@ -1120,8 +1244,8 @@ export default class AdvancedTablar extends Control {
 		state: "valid" | "swap" | "blocked",
 		displacedPlacements: DisplacementPlacement[],
 	): void {
-		const domRef = this.getDomRef();
-		if (!domRef) return;
+		const gridRef = this._getGridDomRef();
+		if (!gridRef) return;
 
 		// Lazy-bind the overlay on first drag. The renderer describes an empty
 		// `.ui5MiscUtilAdvancedTablarIndicatorGrid` as the last grid child, so
@@ -1132,8 +1256,11 @@ export default class AdvancedTablar extends Control {
 		// scrollbar width or overflow take effect first, so the mirror grid's
 		// tracks match what the parent is actually laying out.
 		if (!this._indicatorGrid) {
-			const overlay = domRef.querySelector(
-				".ui5MiscUtilAdvancedTablarIndicatorGrid",
+			// Anchored selector so a nested AdvancedTablar inside the `header`
+			// aggregation cannot have its own indicator grid resolved by
+			// mistake; the overlay is always a direct child of this grid.
+			const overlay = gridRef.querySelector(
+				":scope > .ui5MiscUtilAdvancedTablarIndicatorGrid",
 			) as HTMLElement | null;
 			if (!overlay) return;
 			this._indicatorGrid = overlay;
@@ -1144,7 +1271,7 @@ export default class AdvancedTablar extends Control {
 
 			this._swapDestinationIndicators = new Map();
 
-			const computed = getComputedStyle(domRef);
+			const computed = getComputedStyle(gridRef);
 			this._indicatorGrid.style.gridTemplateColumns = computed.gridTemplateColumns;
 			this._indicatorGrid.style.gridTemplateRows = computed.gridTemplateRows;
 			this._indicatorGrid.style.gap =
@@ -1279,8 +1406,8 @@ export default class AdvancedTablar extends Control {
 			| undefined;
 		if (!dragSession || !browserEvent || !draggedControl) return;
 
-		const domRef = this.getDomRef();
-		if (!domRef) return;
+		const gridRef = this._getGridDomRef();
+		if (!gridRef) return;
 
 		const startPos = dragSession.getComplexData("advancedtablarStartPos") as
 			| { column: number; row: number }
@@ -1291,7 +1418,7 @@ export default class AdvancedTablar extends Control {
 			| ReturnType<AdvancedTablar["_readGridTracks"]>
 			| undefined;
 		const dropPos = this._pixelToLogical(
-			domRef as HTMLElement,
+			gridRef,
 			browserEvent.clientX,
 			browserEvent.clientY,
 			cachedTracks,
@@ -1649,19 +1776,24 @@ export default class AdvancedTablar extends Control {
 
 	onsapright(event: jQuery.Event): void {
 		event.preventDefault();
+		// Physical ArrowRight should move focus visually right regardless of
+		// page direction. In RTL, column 1 is on the right, so "visually
+		// right" means a lower column index.
+		const deltaCol = Localization.getRTL() ? -1 : 1;
 		if (this._keyboardDragState) {
-			this._moveKeyboardIndicator(1, 0);
+			this._moveKeyboardIndicator(deltaCol, 0);
 		} else {
-			this._navigateDirection(1, 0);
+			this._navigateDirection(deltaCol, 0);
 		}
 	}
 
 	onsapleft(event: jQuery.Event): void {
 		event.preventDefault();
+		const deltaCol = Localization.getRTL() ? 1 : -1;
 		if (this._keyboardDragState) {
-			this._moveKeyboardIndicator(-1, 0);
+			this._moveKeyboardIndicator(deltaCol, 0);
 		} else {
-			this._navigateDirection(-1, 0);
+			this._navigateDirection(deltaCol, 0);
 		}
 	}
 
@@ -2285,36 +2417,36 @@ export default class AdvancedTablar extends Control {
 		);
 	}
 
-	onkeydown(event: KeyboardEvent): void {
-		if (event.key === "Escape" && this._keyboardDragState) {
-			event.preventDefault();
-			event.stopPropagation();
-			const item = this._keyboardDragState.draggedItem;
-			this._cancelKeyboardDrag();
-			const idx = this.getItems().indexOf(item);
-			if (idx >= 0) this._focusItem(idx);
-			this._announce("ADVANCEDTABLAR_A11Y_DROP_CANCELLED");
-		}
+	onsapescape(event: jQuery.Event): void {
+		if (!this._keyboardDragState) return;
+		event.preventDefault();
+		event.stopPropagation();
+		const item = this._keyboardDragState.draggedItem;
+		this._cancelKeyboardDrag();
+		const idx = this.getItems().indexOf(item);
+		if (idx >= 0) this._focusItem(idx);
+		this._announce("ADVANCEDTABLAR_A11Y_DROP_CANCELLED");
+	}
 
-		if (event.key === "r" || event.key === "R") {
-			event.preventDefault();
-			event.stopPropagation();
-			if (this._keyboardDragState) {
-				this._rotateKeyboardDragItem();
-			} else {
-				// No explicit gate against mouse-drag state. In practice
-				// rotation during a native HTML5 mouse drag does not
-				// trigger: browsers (at least Chrome) keep focus on the
-				// dragged item but do not deliver keydown to the page
-				// for the drag duration, so this branch is not reached.
-				// Reconfirm if you change keydown wiring or move off UI5's
-				// element-level dispatch; focus alone does not gate this.
-				this._rotateItemInPlace(event);
-			}
+	onkeydown(event: jQuery.Event): void {
+		if (event.key !== "r" && event.key !== "R") return;
+		event.preventDefault();
+		event.stopPropagation();
+		if (this._keyboardDragState) {
+			this._rotateKeyboardDragItem();
+		} else {
+			// No explicit gate against mouse-drag state. In practice
+			// rotation during a native HTML5 mouse drag does not
+			// trigger: browsers (at least Chrome) keep focus on the
+			// dragged item but do not deliver keydown to the page
+			// for the drag duration, so this branch is not reached.
+			// Reconfirm if you change keydown wiring or move off UI5's
+			// element-level dispatch; focus alone does not gate this.
+			this._rotateItemInPlace(event);
 		}
 	}
 
-	private _rotateItemInPlace(event: KeyboardEvent): void {
+	private _rotateItemInPlace(event: jQuery.Event): void {
 		const items = this.getItems();
 		const item = items[this._focusedItemIndex];
 		if (!item) return;

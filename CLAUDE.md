@@ -75,6 +75,48 @@ For multi-step tasks, state a brief plan:
 
 Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
 
+## 6. Code Review Methodology
+
+**No scoring. Verify each finding individually. Report in-session.**
+
+When reviewing a PR (locally or via a review skill / slash command):
+
+- Do not score or rank findings on a confidence scale. A finding is either real or it is not.
+- Verify each finding one at a time against the actual code and relevant standards (CLAUDE.md, UI5 API docs, existing patterns). Discard anything that does not survive that check.
+- Report the surviving findings back to the user in the current conversation. Do not post to GitHub unless the user explicitly asks.
+
+## 7. Looking up UI5 framework references
+
+When you need to verify a UI5 API, runtime contract, or upstream pattern, check sources in this order. Do not cite line numbers from a research summary you did not personally read.
+
+1. **Local UI5 framework cache (`~/.ui5/framework/packages/@openui5/...`).** Authoritative for the exact version installed on this machine. Grep here first when verifying behavior, signatures, deprecation markers, or precedent for a pattern (`window.getSelection()` usage, `isMarked` / `setMarked`, role/aria attributes, etc.). Pin to the project's baseline (1.127) when present; otherwise use the closest available version and note it.
+2. **`SAP/openui5` GitHub repository.** Use when the local cache lacks the version or file. Cite a commit-pinned URL for traceable references.
+3. **OpenUI5 SDK API reference and the `ui5-mcp` tool.** Use for high-level API contracts, "since" markers, and module-level guidance. The MCP `get_api_reference` tool is the fastest path when available.
+
+## 8. Spec / plan lifecycle
+
+**Specs and plans carry a YAML frontmatter `status`. Implemented specs are historical records, not living documents.**
+
+Every file in `docs/specs/` and `docs/plans/` opens with YAML frontmatter:
+
+```yaml
+---
+status: implemented # one of: draft | approved | implemented | superseded
+implemented_at: 2026-04-21
+shipped_in: <commit-sha or PR#> # for status: implemented
+supersedes: <relative-path> # for status: superseded
+note: <one-line> # optional context
+---
+```
+
+Status semantics:
+
+- **`draft`** / **`approved`**: the spec is the source of truth. Keep it accurate against the work in progress.
+- **`implemented`**: the spec is a historical record of the design that shipped. **Drift is expected and not a review finding.** Do not edit an implemented spec to "catch it up" with later code changes; if requirements change, write a new spec that supersedes it.
+- **`superseded`**: spec replaced by a newer one. Leave the body intact for traceability; only the frontmatter changes.
+
+This means: when reviewing a PR, do not flag drift between an `implemented` spec and current code as a defect. The spec answers "what did we decide back then?", not "what does the code do today?". That latter question is what the README and the code itself answer.
+
 ---
 
 **These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.

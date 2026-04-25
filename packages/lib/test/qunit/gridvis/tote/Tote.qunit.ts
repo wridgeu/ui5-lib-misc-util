@@ -1,5 +1,7 @@
 // @ts-expect-error -- sap/ui/qunit/utils/nextUIUpdate has no type declaration in @openui5/types
 import nextUIUpdate from "sap/ui/qunit/utils/nextUIUpdate";
+// @ts-expect-error -- sap/ui/qunit/QUnitUtils has no type declaration in @openui5/types
+import qutils from "sap/ui/qunit/QUnitUtils";
 import InvisibleText from "sap/ui/core/InvisibleText";
 import Text from "sap/m/Text";
 import Tote, { type $ToteSettings } from "ui5/misc/util/gridvis/tote/Tote";
@@ -13,11 +15,36 @@ function createTote(settings?: $ToteSettings): Tote {
 	return new Tote(settings);
 }
 
+// Tote listens on UI5's `tap` pseudo-event (the unified mouse + touch
+// activation event), so QUnit dispatch via `dom.click()` does not trigger
+// it. Tests use UI5's canonical `qutils.triggerTouchEvent("tap", dom)`
+// helper, which builds a real `jQuery.Event` (with the cooperative-
+// protocol setMarked/isMarked extensions UI5 attaches) and invokes the
+// closest control's `ontap` handler.
+//
+// The segment DOM resolves to ToteSegment (a control with no `ontap`),
+// so we pass Tote's root DOM for closest-control resolution and override
+// `event.target` via oParams to point at the segment.
+const triggerTap = qutils.triggerTouchEvent.bind(qutils) as (
+	name: string,
+	target: HTMLElement,
+	params?: Record<string, unknown>,
+) => void;
+function tapOnSegment(
+	t: Tote,
+	dom: HTMLElement,
+	key: string,
+	params?: Record<string, unknown>,
+): void {
+	const segDom = dom.querySelector(`[data-tote-key="${key}"]`) as HTMLElement;
+	const toteDom = t.getDomRef() as HTMLElement;
+	triggerTap("tap", toteDom, { target: segDom, ...params });
+}
+
 QUnit.module("Tote");
 
 QUnit.test("default property values", (assert: Assert) => {
 	const t = new Tote();
-	assert.strictEqual(t.getHuident(), "");
 	assert.strictEqual(t.getTitle(), "");
 	assert.strictEqual(t.getSubtitle(), "");
 	assert.strictEqual(t.getColumns(), 2);
@@ -93,25 +120,29 @@ async function placeAndRender(t: Tote): Promise<HTMLElement> {
 QUnit.module("Tote - outer shell rendering");
 
 QUnit.test("outer wrapper has ui5MiscUtilTote class and no role", async (assert: Assert) => {
-	const t = new Tote();
+	const t = createTote({ title: "Labelled" });
 	const dom = await placeAndRender(t);
 	assert.ok(dom.classList.contains("ui5MiscUtilTote"), "outer wrapper has control class");
 	assert.strictEqual(dom.getAttribute("role"), null, "outer wrapper has no role");
 	const shell = dom.querySelector(".ui5MiscUtilTote__shell") as HTMLElement;
 	assert.ok(shell, "shell element present");
-	assert.strictEqual(shell.getAttribute("role"), "region", "shell carries role=region");
+	assert.strictEqual(
+		shell.getAttribute("role"),
+		"region",
+		"shell carries role=region when labelled",
+	);
 	t.destroy();
 });
 
-QUnit.test("header omitted when huident / title / subtitle all empty", async (assert: Assert) => {
+QUnit.test("header omitted when title / subtitle both empty", async (assert: Assert) => {
 	const t = new Tote();
 	const dom = await placeAndRender(t);
 	assert.strictEqual(dom.querySelector(".ui5MiscUtilTote__header"), null);
 	t.destroy();
 });
 
-QUnit.test("header renders when only huident is set", async (assert: Assert) => {
-	const t = createTote({ huident: "HU-001" });
+QUnit.test("header renders when title is set", async (assert: Assert) => {
+	const t = createTote({ title: "HU-001" });
 	const dom = await placeAndRender(t);
 	const header = dom.querySelector(".ui5MiscUtilTote__header");
 	assert.ok(header);
@@ -119,22 +150,15 @@ QUnit.test("header renders when only huident is set", async (assert: Assert) => 
 	t.destroy();
 });
 
-QUnit.test("title overrides huident in header", async (assert: Assert) => {
-	const t = createTote({ huident: "HU-001", title: "My Tote" });
-	const dom = await placeAndRender(t);
-	assert.strictEqual(dom.querySelector(".ui5MiscUtilTote__title")?.textContent, "My Tote");
-	t.destroy();
-});
-
 QUnit.test("subtitle renders only when set", async (assert: Assert) => {
-	const t = createTote({ huident: "X", subtitle: "Mixed batch" });
+	const t = createTote({ title: "X", subtitle: "Mixed batch" });
 	const dom = await placeAndRender(t);
 	assert.strictEqual(dom.querySelector(".ui5MiscUtilTote__subtitle")?.textContent, "Mixed batch");
 	t.destroy();
 });
 
 QUnit.test("shell aria-labelledby resolves to title when set", async (assert: Assert) => {
-	const t = createTote({ huident: "X", title: "Tote Y" });
+	const t = createTote({ title: "Tote Y" });
 	const dom = await placeAndRender(t);
 	const header = dom.querySelector(".ui5MiscUtilTote__header") as HTMLElement;
 	const shell = dom.querySelector(".ui5MiscUtilTote__shell") as HTMLElement;
@@ -153,49 +177,43 @@ QUnit.test("shell aria-labelledby resolves to title when set", async (assert: As
 	t.destroy();
 });
 
-QUnit.test("shell aria-labelledby falls back to huident header", async (assert: Assert) => {
-	const t = createTote({ huident: "HU-Z" });
-	const dom = await placeAndRender(t);
-	const header = dom.querySelector(".ui5MiscUtilTote__header") as HTMLElement;
-	const shell = dom.querySelector(".ui5MiscUtilTote__shell") as HTMLElement;
-	assert.ok(header, "header rendered");
-	assert.strictEqual(
-		shell.getAttribute("aria-labelledby"),
-		header.id,
-		"shell aria-labelledby points to header",
-	);
-	assert.strictEqual(
-		header.querySelector(".ui5MiscUtilTote__title")?.textContent,
-		"HU-Z",
-		"huident used as title text",
-	);
-	assert.strictEqual(dom.getAttribute("aria-label"), null, "outer wrapper has no aria-label");
-	t.destroy();
-});
-
 QUnit.test(
-	"shell has no aria-labelledby when neither title nor huident is set",
+	"shell has no role=region and no aria-labelledby when no label source is present",
 	async (assert: Assert) => {
+		// An unnamed region landmark is an ARIA 1.2 / APG violation; the
+		// shell falls back to a plain div when neither `title`, the
+		// `header` aggregation, nor `ariaLabelledBy` supplies a name.
 		const t = new Tote();
 		const dom = await placeAndRender(t);
 		const shell = dom.querySelector(".ui5MiscUtilTote__shell") as HTMLElement;
-		assert.notOk(shell.hasAttribute("aria-labelledby"), "no aria-labelledby when no header");
+		assert.notOk(shell.hasAttribute("role"), "no role on shell when unlabelled");
+		assert.notOk(
+			shell.hasAttribute("aria-labelledby"),
+			"no aria-labelledby when no label source",
+		);
 		assert.notOk(dom.hasAttribute("aria-label"), "outer wrapper has no aria-label");
 		t.destroy();
 	},
 );
 
-QUnit.test("grid has role=grid with correct colcount and rowcount", async (assert: Assert) => {
-	const t = createTote({ columns: 3, rows: 4 });
-	const dom = await placeAndRender(t);
-	const grid = dom.querySelector(".ui5MiscUtilTote__grid") as HTMLElement;
-	assert.strictEqual(grid.getAttribute("role"), "grid");
-	assert.strictEqual(grid.getAttribute("aria-colcount"), "3");
-	assert.strictEqual(grid.getAttribute("aria-rowcount"), "4");
-	assert.ok(grid.style.gridTemplateColumns.includes("repeat(3"));
-	assert.ok(grid.style.gridTemplateRows.includes("repeat(4"));
-	t.destroy();
-});
+QUnit.test(
+	"grid has role=list and does not carry aria-colcount/aria-rowcount",
+	async (assert: Assert) => {
+		// `__grid` carries role=list (matching `sap.f.GridContainer`); the
+		// APG grid pattern does not model spanning segments in a free-form
+		// CSS Grid layout. aria-colcount / aria-rowcount are only valid on
+		// role=grid / treegrid.
+		const t = createTote({ columns: 3, rows: 4 });
+		const dom = await placeAndRender(t);
+		const grid = dom.querySelector(".ui5MiscUtilTote__grid") as HTMLElement;
+		assert.strictEqual(grid.getAttribute("role"), "list");
+		assert.notOk(grid.hasAttribute("aria-colcount"), "no aria-colcount on role=list");
+		assert.notOk(grid.hasAttribute("aria-rowcount"), "no aria-rowcount on role=list");
+		assert.ok(grid.style.gridTemplateColumns.includes("repeat(3"));
+		assert.ok(grid.style.gridTemplateRows.includes("repeat(4"));
+		t.destroy();
+	},
+);
 
 QUnit.module("Tote - segment placement");
 
@@ -317,15 +335,44 @@ QUnit.test("aria attributes on segment cell", async (assert: Assert) => {
 	const t = createTote({
 		columns: 3,
 		rows: 2,
-		segments: [createSegment({ key: "A", logPos: 12, columnSpan: 2 })],
+		segments: [
+			createSegment({ key: "A", logPos: 12, columnSpan: 2 }),
+			createSegment({ key: "B", logPos: 21 }),
+		],
 	});
 	const dom = await placeAndRender(t);
-	const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
-	assert.strictEqual(cell.getAttribute("role"), "gridcell");
-	assert.strictEqual(cell.getAttribute("aria-colindex"), "2");
-	assert.strictEqual(cell.getAttribute("aria-rowindex"), "1");
-	assert.strictEqual(cell.getAttribute("aria-colspan"), "2");
-	assert.notOk(cell.hasAttribute("aria-rowspan"), "rowspan omitted when 1");
+	const cellA = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	// role=listitem with posinset/setsize. aria-col*/aria-row* attributes
+	// are invalid outside role=grid; the CSS-grid layout still places the
+	// cell via inline grid-column / grid-row style, which is separate
+	// from the ARIA role.
+	assert.strictEqual(cellA.getAttribute("role"), "listitem");
+	assert.strictEqual(cellA.getAttribute("aria-posinset"), "1");
+	assert.strictEqual(cellA.getAttribute("aria-setsize"), "2");
+	assert.notOk(cellA.hasAttribute("aria-colindex"), "no aria-colindex on listitem");
+	assert.notOk(cellA.hasAttribute("aria-rowindex"), "no aria-rowindex on listitem");
+	assert.notOk(cellA.hasAttribute("aria-colspan"), "no aria-colspan on listitem");
+	assert.notOk(cellA.hasAttribute("aria-rowspan"), "no aria-rowspan on listitem");
+	const cellB = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
+	assert.strictEqual(cellB.getAttribute("aria-posinset"), "2");
+	t.destroy();
+});
+
+QUnit.test("empty placeholder cells are aria-hidden", async (assert: Assert) => {
+	// Empty placeholders exist only for visual layout. They must not
+	// appear in the AT tree, so they carry no role and aria-hidden="true".
+	const t = createTote({
+		columns: 2,
+		rows: 2,
+		segments: [createSegment({ key: "A", logPos: 11 })],
+	});
+	const dom = await placeAndRender(t);
+	const empties = dom.querySelectorAll(".ui5MiscUtilToteSegment--empty");
+	assert.strictEqual(empties.length, 3, "three uncovered cells in a 2x2 grid with one segment");
+	empties.forEach((empty) => {
+		assert.strictEqual(empty.getAttribute("aria-hidden"), "true", "placeholder is aria-hidden");
+		assert.notOk(empty.hasAttribute("role"), "placeholder carries no role");
+	});
 	t.destroy();
 });
 
@@ -404,7 +451,7 @@ QUnit.test(
 
 QUnit.module("Tote - selection and events");
 
-QUnit.test("segmentPress fires on click", async (assert: Assert) => {
+QUnit.test("segmentPress fires on tap", async (assert: Assert) => {
 	const done = assert.async();
 	const t = createTote({
 		segments: [createSegment({ key: "A", logPos: 11 })],
@@ -416,8 +463,7 @@ QUnit.test("segmentPress fires on click", async (assert: Assert) => {
 		done();
 	});
 	const dom = await placeAndRender(t);
-	const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
-	cell.click();
+	tapOnSegment(t, dom, "A");
 	t.destroy();
 });
 
@@ -426,7 +472,7 @@ QUnit.test("default action updates selectedKey", async (assert: Assert) => {
 		segments: [createSegment({ key: "A", logPos: 11 })],
 	});
 	const dom = await placeAndRender(t);
-	(dom.querySelector('[data-tote-key="A"]') as HTMLElement).click();
+	tapOnSegment(t, dom, "A");
 	assert.strictEqual(t.getSelectedKey(), "A");
 	t.destroy();
 });
@@ -440,13 +486,13 @@ QUnit.test("preventDefault on segmentPress keeps selectedKey unchanged", async (
 		event.preventDefault();
 	});
 	const dom = await placeAndRender(t);
-	(dom.querySelector('[data-tote-key="A"]') as HTMLElement).click();
+	tapOnSegment(t, dom, "A");
 	assert.strictEqual(t.getSelectedKey(), "X");
 	t.destroy();
 });
 
 QUnit.test(
-	"clicking the already-selected segment toggles the selection off",
+	"tapping the already-selected segment toggles the selection off",
 	async (assert: Assert) => {
 		const t = createTote({
 			selectedKey: "A",
@@ -462,11 +508,37 @@ QUnit.test(
 			};
 		});
 		const dom = await placeAndRender(t);
-		(dom.querySelector('[data-tote-key="A"]') as HTMLElement).click();
+		tapOnSegment(t, dom, "A");
 		assert.strictEqual(captured.selectionChanged, true, "toggle counts as a change");
 		assert.strictEqual(captured.previousSelectedKey, "A");
 		assert.strictEqual(captured.key, "A", "key reflects the pressed segment");
 		assert.strictEqual(t.getSelectedKey(), "", "selectedKey cleared by toggle-off");
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"segmentPress is suppressed when a nested control marks the tap event",
+	async (assert: Assert) => {
+		const t = createTote({
+			segments: [createSegment({ key: "A", logPos: 11 })],
+		});
+		const dom = await placeAndRender(t);
+
+		let pressed = false;
+		t.attachSegmentPress(() => {
+			pressed = true;
+		});
+
+		// triggerTouchEvent builds a real jQuery.Event (with the cooperative-
+		// protocol setMarked/isMarked extensions UI5 attaches) and dispatches
+		// to the nearest control's `ontap`. The oParams map overrides
+		// properties on the built event; supplying `isMarked: () => true`
+		// models a nested interactive (sap.m.CheckBox, Switch, Slider, ...)
+		// having handled the event and called setMarked() in its own ontap.
+		tapOnSegment(t, dom, "A", { isMarked: () => true });
+		assert.notOk(pressed, "segmentPress did not fire when tap event was marked");
+		assert.strictEqual(t.getSelectedKey(), "", "selectedKey unchanged when suppressed");
 		t.destroy();
 	},
 );
@@ -685,7 +757,7 @@ QUnit.test("ArrowRight at end of row does not move focus", async (assert: Assert
 
 QUnit.test("shell uses aria-labelledby pointing to the external header", async (assert: Assert) => {
 	const t = createTote({
-		huident: "HU-X",
+		title: "HU-X",
 		segments: [createSegment({ key: "A", logPos: 11 })],
 	});
 	const dom = await placeAndRender(t);
@@ -758,7 +830,7 @@ QUnit.test("default headerTextAlign is Begin", (assert: Assert) => {
 QUnit.test(
 	"headerTextAlign Begin sets --ui5MiscUtilTote-headerAlign: start inline",
 	async (assert: Assert) => {
-		const t = createTote({ huident: "HU-001" });
+		const t = createTote({ title: "HU-001" });
 		const dom = await placeAndRender(t);
 		const header = dom.querySelector(".ui5MiscUtilTote__header") as HTMLElement;
 		assert.ok(header, "header rendered");
@@ -773,7 +845,7 @@ QUnit.test(
 QUnit.test(
 	"headerTextAlign Center sets --ui5MiscUtilTote-headerAlign: center inline",
 	async (assert: Assert) => {
-		const t = createTote({ huident: "HU-001" });
+		const t = createTote({ title: "HU-001" });
 		t.setProperty("headerTextAlign", "Center");
 		const dom = await placeAndRender(t);
 		const header = dom.querySelector(".ui5MiscUtilTote__header") as HTMLElement;
@@ -789,7 +861,7 @@ QUnit.test(
 QUnit.test(
 	"headerTextAlign End sets --ui5MiscUtilTote-headerAlign: end inline",
 	async (assert: Assert) => {
-		const t = createTote({ huident: "HU-001" });
+		const t = createTote({ title: "HU-001" });
 		t.setProperty("headerTextAlign", "End");
 		const dom = await placeAndRender(t);
 		const header = dom.querySelector(".ui5MiscUtilTote__header") as HTMLElement;
@@ -814,7 +886,7 @@ QUnit.test(
 	"header aggregation overrides property-based header rendering",
 	async (assert: Assert) => {
 		const child = new Text({ text: "Custom header content" });
-		const t = createTote({ huident: "HU-001" });
+		const t = createTote({ title: "HU-001" });
 		t.setProperty("headerTextAlign", "Center");
 		t.addAggregation("header", child);
 		const dom = await placeAndRender(t);
@@ -839,7 +911,7 @@ QUnit.test(
 	"aria-labelledby still points to header id when aggregation is used",
 	async (assert: Assert) => {
 		const child = new Text({ text: "Custom" });
-		const t = createTote({ huident: "HU-001" });
+		const t = createTote({ title: "HU-001" });
 		t.addAggregation("header", child);
 		const dom = await placeAndRender(t);
 		const header = dom.querySelector(".ui5MiscUtilTote__header") as HTMLElement;
@@ -855,14 +927,14 @@ QUnit.test(
 );
 
 QUnit.test(
-	"no header is rendered when aggregation is empty AND huident/title are empty",
+	"no header is rendered when aggregation is empty AND title is empty",
 	async (assert: Assert) => {
 		const t = createTote({ subtitle: "only subtitle" });
 		const dom = await placeAndRender(t);
 		assert.strictEqual(
 			dom.querySelector(".ui5MiscUtilTote__header"),
 			null,
-			"no header when aggregation empty and huident/title both empty",
+			"no header when aggregation empty and title empty",
 		);
 		const shell = dom.querySelector(".ui5MiscUtilTote__shell") as HTMLElement;
 		assert.notOk(
@@ -900,7 +972,7 @@ QUnit.test(
 	"ariaLabelledBy passthrough appends the associated ids to aria-labelledby",
 	async (assert: Assert) => {
 		const externalLabel = new InvisibleText({ text: "External pick context" }).toStatic();
-		const t = createTote({ huident: "HU-1" });
+		const t = createTote({ title: "HU-1" });
 		t.addAssociation("ariaLabelledBy", externalLabel);
 		const dom = await placeAndRender(t);
 		const shell = dom.querySelector(".ui5MiscUtilTote__shell") as HTMLElement;

@@ -1,10 +1,100 @@
 // @ts-expect-error -- sap/ui/qunit/utils/nextUIUpdate has no type declaration in @openui5/types
 import nextUIUpdate from "sap/ui/qunit/utils/nextUIUpdate";
+// @ts-expect-error -- sap/ui/qunit/QUnitUtils has no type declaration in @openui5/types
+import qutils from "sap/ui/qunit/QUnitUtils";
 import Text from "sap/m/Text";
 import Tablar from "ui5/misc/util/gridvis/tablar/Tablar";
 import TablarItem from "ui5/misc/util/gridvis/tablar/TablarItem";
 
+// Tablar listens on UI5's `tap` pseudo-event (the unified mouse + touch
+// activation event), so QUnit dispatch via `dom.click()` does not trigger
+// it. Tests use UI5's canonical `qutils.triggerTouchEvent("tap", dom)`
+// helper, which builds a real `jQuery.Event` (with the cooperative-
+// protocol setMarked/isMarked extensions UI5 attaches) and invokes the
+// closest control's `ontap` handler.
+//
+// `triggerTap` is the raw helper: pass any DOM element; the helper finds
+// the closest UI5 control via `Element.closestTo` and dispatches to it.
+// `tapOnTablar` is the typical case: the click target is inside a
+// TablarItem (a control with no `ontap`), so we pass the Tablar root for
+// closest-control resolution and override `event.target` via oParams to
+// point at the actual click target.
+const triggerTap = qutils.triggerTouchEvent.bind(qutils) as (
+	name: string,
+	target: HTMLElement,
+	params?: Record<string, unknown>,
+) => void;
+function tapOnTablar(t: Tablar, target: HTMLElement, params?: Record<string, unknown>): void {
+	const tablarDom = t.getDomRef() as HTMLElement;
+	const rect = target.getBoundingClientRect();
+	triggerTap("tap", tablarDom, {
+		target,
+		clientX: rect.left + 5,
+		clientY: rect.top + 5,
+		...params,
+	});
+}
+
 QUnit.module("Tablar press event");
+
+QUnit.test(
+	"press does not fire when the click lands on the property-driven header",
+	async (assert: Assert) => {
+		const item = new TablarItem({ key: "A", column: 1, row: 1 });
+		const t = new Tablar({
+			columns: 2,
+			rows: 2,
+			title: "HU-001",
+			subtitle: "Bay A",
+			items: [item],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let pressed = false;
+		t.attachPress(() => {
+			pressed = true;
+		});
+
+		const headerDom = t.getDomRef()!.querySelector(".ui5MiscUtilTablar__header") as HTMLElement;
+		assert.ok(headerDom, "property-driven header rendered");
+
+		// headerDom is a non-control div inside Tablar's render, so closestTo
+		// resolves naturally to Tablar; pass headerDom directly.
+		triggerTap("tap", headerDom);
+		assert.notOk(pressed, "press did not fire for header click");
+
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"press does not fire when the click lands inside the header aggregation",
+	async (assert: Assert) => {
+		const headerChild = new Text({ text: "HU-001" });
+		const item = new TablarItem({ key: "A", column: 1, row: 1 });
+		const t = new Tablar({ columns: 2, rows: 2, items: [item] });
+		t.addAggregation("header", headerChild);
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let pressed = false;
+		t.attachPress(() => {
+			pressed = true;
+		});
+
+		const headerChildDom = headerChild.getDomRef() as HTMLElement;
+		assert.ok(headerChildDom, "aggregation header child rendered");
+
+		// headerChild is a Text control. closestTo resolves to Text (not
+		// Tablar), so dispatch via tapOnTablar to reach Tablar.ontap with
+		// the correct target.
+		tapOnTablar(t, headerChildDom);
+		assert.notOk(pressed, "press did not fire for header aggregation click");
+
+		t.destroy();
+	},
+);
 
 QUnit.test("press fires on item click with (column, row, item)", async (assert: Assert) => {
 	const item = new TablarItem({ key: "A", column: 2, row: 1 });
@@ -17,7 +107,7 @@ QUnit.test("press fires on item click with (column, row, item)", async (assert: 
 		payload = e.getParameters() as typeof payload;
 	});
 
-	(item.getDomRef() as HTMLElement).click();
+	tapOnTablar(t, item.getDomRef() as HTMLElement);
 	assert.ok(payload, "press fired");
 	assert.strictEqual(payload!.item, item);
 	assert.strictEqual(payload!.column, 2);
@@ -45,24 +135,48 @@ QUnit.test(
 		});
 
 		const root = t.getDomRef() as HTMLElement;
-		const rect = root.getBoundingClientRect();
-		// Root has 0.25rem padding by default (--ui5MiscUtilTablar-padding).
-		// To hit dead-center of cell (2, 1) in a 3x2 grid with 100px cells and 0 gap:
-		//   x = padding + (col-1)*cellWidth + cellWidth/2
-		//   y = padding + (row-1)*cellHeight + cellHeight/2
-		// Reading root's computed padding to stay robust to CSS changes.
-		const style = window.getComputedStyle(root);
-		const padLeft = parseFloat(style.paddingLeft);
-		const padTop = parseFloat(style.paddingTop);
+		const grid = root.querySelector(".ui5MiscUtilTablar__grid") as HTMLElement;
+		const rect = grid.getBoundingClientRect();
+		// Hit dead-center of cell (2, 1) in a 3x2 grid with 100px cells and 0 gap.
+		const style = window.getComputedStyle(grid);
+		const padLeft = parseFloat(style.paddingLeft) || 0;
+		const padTop = parseFloat(style.paddingTop) || 0;
 		const clientX = rect.left + padLeft + 150; // 1.5 cells in
 		const clientY = rect.top + padTop + 50; // 0.5 cells in
-		const ev = new MouseEvent("click", { clientX, clientY, bubbles: true });
-		root.dispatchEvent(ev);
+		// grid is a non-control div inside Tablar's render, so closestTo
+		// resolves to Tablar; pass it directly with custom coords.
+		triggerTap("tap", grid, { clientX, clientY });
 
 		assert.ok(payload, "press fired");
 		assert.strictEqual(payload!.column, 2);
 		assert.strictEqual(payload!.row, 1);
 		assert.strictEqual(payload!.item, undefined);
+
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"press is suppressed when a nested control marks the tap event",
+	async (assert: Assert) => {
+		const item = new TablarItem({ key: "A", column: 1, row: 1 });
+		const t = new Tablar({ columns: 2, rows: 2, items: [item] });
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let pressed = false;
+		t.attachPress(() => {
+			pressed = true;
+		});
+
+		// triggerTouchEvent builds a real jQuery.Event (with the cooperative-
+		// protocol setMarked/isMarked extensions UI5 attaches) and dispatches
+		// to the closest control's `ontap`. The oParams map overrides
+		// properties on the built event; supplying `isMarked: () => true`
+		// models a nested interactive (sap.m.CheckBox, Switch, Slider, ...)
+		// having handled the event and called setMarked() in its own ontap.
+		tapOnTablar(t, item.getDomRef() as HTMLElement, { isMarked: () => true });
+		assert.notOk(pressed, "press did not fire when tap event was marked");
 
 		t.destroy();
 	},
@@ -98,7 +212,10 @@ QUnit.test("ariaLabelledBy association merges into aria-labelledby", async (asse
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 
-	const val = t.getDomRef()!.getAttribute("aria-labelledby") ?? "";
+	// `ariaLabelledBy` is emitted on the shell (the named region carrying role=region),
+	// not the outer flex wrapper.
+	const shell = t.getDomRef()!.querySelector(".ui5MiscUtilTablar__shell") as HTMLElement;
+	const val = shell.getAttribute("aria-labelledby") ?? "";
 	assert.ok(val.split(/\s+/).includes(label.getId()), "label id included in aria-labelledby");
 
 	t.destroy();
@@ -455,16 +572,18 @@ QUnit.test(
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
-		const fakeTracks = (
+		const fakeGeom = (
 			t as unknown as {
-				_readGridTracks(): {
-					colTracks: string[];
-					rowTracks: string[];
+				_readGridGeometry(): {
+					colTracks: number[];
+					rowTracks: number[];
 					colGap: number;
 					rowGap: number;
+					padLeft: number;
+					padTop: number;
 				};
 			}
-		)._readGridTracks();
+		)._readGridGeometry();
 
 		const fakeSession = {
 			_data: {} as Record<string, unknown>,
@@ -476,22 +595,20 @@ QUnit.test(
 			},
 		};
 		fakeSession.setComplexData("tablarDragged", a);
-		fakeSession.setComplexData("tablarTracks", fakeTracks);
+		fakeSession.setComplexData("tablarGeometry", fakeGeom);
 		fakeSession.setComplexData("tablarStartPos", { column: 1, row: 1 });
 
 		// Drag A over B: target col=2 is occupied by B.
 		const root = t.getDomRef() as HTMLElement;
-		const rect = root.getBoundingClientRect();
-		const style = window.getComputedStyle(root);
-		const padLeft = parseFloat(style.paddingLeft) || 0;
-		const padTop = parseFloat(style.paddingTop) || 0;
+		const grid = root.querySelector(".ui5MiscUtilTablar__grid") as HTMLElement;
+		const rect = grid.getBoundingClientRect();
 		const fakeEvent = {
 			getParameter(name: string) {
 				if (name === "dragSession") return fakeSession;
 				if (name === "browserEvent")
 					return {
-						clientX: rect.left + padLeft + 150,
-						clientY: rect.top + padTop + 50,
+						clientX: rect.left + fakeGeom.padLeft + 150,
+						clientY: rect.top + fakeGeom.padTop + 50,
 					};
 				return undefined;
 			},
@@ -530,16 +647,18 @@ QUnit.test("dropFilter returning false forces action='blocked'", async (assert: 
 	// Simulate _onDragOver at col=2 where the filter vetoes the drop.
 	// item is at col=1; drag with no offset means targetCol = dropPos.column.
 	// startPos matches item position so offset is (0,0).
-	const fakeTracks = (
+	const fakeGeom = (
 		t as unknown as {
-			_readGridTracks(): {
-				colTracks: string[];
-				rowTracks: string[];
+			_readGridGeometry(): {
+				colTracks: number[];
+				rowTracks: number[];
 				colGap: number;
 				rowGap: number;
+				padLeft: number;
+				padTop: number;
 			};
 		}
-	)._readGridTracks();
+	)._readGridGeometry();
 
 	const fakeSession = {
 		_data: {} as Record<string, unknown>,
@@ -551,17 +670,15 @@ QUnit.test("dropFilter returning false forces action='blocked'", async (assert: 
 		},
 	};
 	fakeSession.setComplexData("tablarDragged", item);
-	fakeSession.setComplexData("tablarTracks", fakeTracks);
+	fakeSession.setComplexData("tablarGeometry", fakeGeom);
 	fakeSession.setComplexData("tablarStartPos", { column: 1, row: 1 });
 
 	// Position cursor at col=2: past first track (100px) + no gap.
 	const root = t.getDomRef() as HTMLElement;
-	const rect = root.getBoundingClientRect();
-	const style = window.getComputedStyle(root);
-	const padLeft = parseFloat(style.paddingLeft) || 0;
-	const padTop = parseFloat(style.paddingTop) || 0;
-	const clientX = rect.left + padLeft + 150; // center of col=2 (100 + 50)
-	const clientY = rect.top + padTop + 50; // center of row=1
+	const grid = root.querySelector(".ui5MiscUtilTablar__grid") as HTMLElement;
+	const rect = grid.getBoundingClientRect();
+	const clientX = rect.left + fakeGeom.padLeft + 150; // center of col=2 (100 + 50)
+	const clientY = rect.top + fakeGeom.padTop + 50; // center of row=1
 
 	const fakeEvent = {
 		getParameter(name: string) {
@@ -1172,36 +1289,45 @@ QUnit.test(
 QUnit.module("Tablar baseline render");
 
 QUnit.test(
-	"renders role='grid' with correct aria-colcount/aria-rowcount",
+	"renders role='list' on the inner grid without aria-colcount/aria-rowcount",
 	async (assert: Assert) => {
 		const t = new Tablar({ columns: 3, rows: 2 });
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
-		const root = t.getDomRef();
-		assert.ok(root, "rendered root");
-		assert.strictEqual(root!.getAttribute("role"), "grid");
-		assert.strictEqual(root!.getAttribute("aria-colcount"), "3");
-		assert.strictEqual(root!.getAttribute("aria-rowcount"), "2");
+		// `__grid` carries role=list (matching `sap.f.GridContainer`); the
+		// APG grid pattern does not model spanning items in a free-form CSS
+		// Grid layout. aria-colcount / aria-rowcount are only valid on
+		// role=grid / treegrid, so they must not appear here.
+		const grid = t.getDomRef()!.querySelector(".ui5MiscUtilTablar__grid") as HTMLElement;
+		assert.ok(grid, "rendered grid element");
+		assert.strictEqual(grid.getAttribute("role"), "list");
+		assert.notOk(grid.hasAttribute("aria-colcount"), "no aria-colcount on role=list");
+		assert.notOk(grid.hasAttribute("aria-rowcount"), "no aria-rowcount on role=list");
 
 		t.destroy();
 	},
 );
 
-QUnit.test("positions item via inline grid-column / grid-row", async (assert: Assert) => {
-	const item = new TablarItem({ key: "A", column: 2, row: 1, columnSpan: 2, rowSpan: 1 });
-	const t = new Tablar({ columns: 4, rows: 2, items: [item] });
-	t.placeAt("qunit-fixture");
-	await nextUIUpdate();
+QUnit.test(
+	"positions item via inline grid-column / grid-row with role=listitem",
+	async (assert: Assert) => {
+		const item = new TablarItem({ key: "A", column: 2, row: 1, columnSpan: 2, rowSpan: 1 });
+		const t = new Tablar({ columns: 4, rows: 2, items: [item] });
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
 
-	const cell = item.getDomRef() as HTMLElement | null;
-	assert.ok(cell, "cell rendered");
-	assert.strictEqual(cell!.style.gridColumn, "2 / span 2");
-	assert.strictEqual(cell!.style.gridRow, "1 / span 1");
-	assert.strictEqual(cell!.getAttribute("role"), "gridcell");
+		const cell = item.getDomRef() as HTMLElement | null;
+		assert.ok(cell, "cell rendered");
+		assert.strictEqual(cell!.style.gridColumn, "2 / span 2");
+		assert.strictEqual(cell!.style.gridRow, "1 / span 1");
+		assert.strictEqual(cell!.getAttribute("role"), "listitem");
+		assert.strictEqual(cell!.getAttribute("aria-posinset"), "1");
+		assert.strictEqual(cell!.getAttribute("aria-setsize"), "1");
 
-	t.destroy();
-});
+		t.destroy();
+	},
+);
 
 QUnit.module("Tablar showGrid");
 
@@ -1238,28 +1364,30 @@ QUnit.test("design property emits the expected modifier class", async (assert: A
 	const t = new Tablar({ design: "Blue" });
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
+	const shell = () => t.getDomRef()!.querySelector(".ui5MiscUtilTablar__shell") as HTMLElement;
 	assert.ok(
-		t.getDomRef()!.classList.contains("ui5MiscUtilTablar--design-blue"),
-		"Blue variant class present",
+		shell().classList.contains("ui5MiscUtilTablar__shell--design-blue"),
+		"Blue variant class present on shell",
 	);
 	t.setDesign("Red");
 	await nextUIUpdate();
 	assert.ok(
-		t.getDomRef()!.classList.contains("ui5MiscUtilTablar--design-red"),
-		"Red variant class present after setDesign",
+		shell().classList.contains("ui5MiscUtilTablar__shell--design-red"),
+		"Red variant class present on shell after setDesign",
 	);
 	assert.notOk(
-		t.getDomRef()!.classList.contains("ui5MiscUtilTablar--design-blue"),
+		shell().classList.contains("ui5MiscUtilTablar__shell--design-blue"),
 		"Blue variant class removed after switching to Red",
 	);
 	t.destroy();
 });
 
-QUnit.test("design=None sets border: 0 on the DOM element", async (assert: Assert) => {
+QUnit.test("design=None sets border: 0 on the shell", async (assert: Assert) => {
 	const t = new Tablar({ design: "None" });
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
-	const style = window.getComputedStyle(t.getDomRef()!);
+	const shell = t.getDomRef()!.querySelector(".ui5MiscUtilTablar__shell") as HTMLElement;
+	const style = window.getComputedStyle(shell);
 	assert.strictEqual(style.borderTopWidth, "0px", "border-top-width is 0 for None");
 	assert.strictEqual(style.borderRightWidth, "0px", "border-right-width is 0 for None");
 	assert.strictEqual(style.borderBottomWidth, "0px", "border-bottom-width is 0 for None");
@@ -1686,26 +1814,128 @@ QUnit.test("press event still fires on a locked item", async (assert: Assert) =>
 		pressed = true;
 	});
 
-	// Simulate using onclick directly to check if press works at all
-	const tablarInternal = tablar as unknown as {
-		onclick(event: MouseEvent): void;
-	};
-	const tablarDom = tablar.getDomRef() as HTMLElement;
-	const rect = tablarDom.getBoundingClientRect();
-
-	const fakeEvent = new MouseEvent("click", {
-		clientX: rect.left + 10,
-		clientY: rect.top + 10,
-		bubbles: true,
-	});
-	Object.defineProperty(fakeEvent, "target", {
-		value: item.getDomRef(),
-		enumerable: true,
-	});
-
-	tablarInternal.onclick(fakeEvent);
+	tapOnTablar(tablar, item.getDomRef() as HTMLElement);
 
 	assert.ok(pressed, "press fired on locked item");
 
 	tablar.destroy();
+});
+
+QUnit.module("Tablar - outer shell rendering");
+
+async function renderTablar(t: Tablar): Promise<HTMLElement> {
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	return t.getDomRef() as HTMLElement;
+}
+
+QUnit.test("outer wrapper has ui5MiscUtilTablar class and no role", async (assert: Assert) => {
+	const t = new Tablar({ title: "Labelled" });
+	const dom = await renderTablar(t);
+	assert.ok(dom.classList.contains("ui5MiscUtilTablar"), "outer wrapper has control class");
+	assert.strictEqual(dom.getAttribute("role"), null, "outer wrapper has no role");
+	const shell = dom.querySelector(".ui5MiscUtilTablar__shell") as HTMLElement;
+	assert.ok(shell, "shell element present");
+	assert.strictEqual(
+		shell.getAttribute("role"),
+		"region",
+		"shell carries role=region when labelled",
+	);
+	const grid = dom.querySelector(".ui5MiscUtilTablar__grid") as HTMLElement;
+	assert.ok(grid, "grid element present");
+	assert.strictEqual(grid.getAttribute("role"), "list", "grid carries role=list");
+	t.destroy();
+});
+
+QUnit.test("header omitted when title / header aggregation both empty", async (assert: Assert) => {
+	const t = new Tablar();
+	const dom = await renderTablar(t);
+	assert.strictEqual(dom.querySelector(".ui5MiscUtilTablar__header"), null);
+	t.destroy();
+});
+
+QUnit.test("header renders when title is set", async (assert: Assert) => {
+	const t = new Tablar({ title: "HU-001" });
+	const dom = await renderTablar(t);
+	const header = dom.querySelector(".ui5MiscUtilTablar__header");
+	assert.ok(header);
+	assert.strictEqual(header?.querySelector(".ui5MiscUtilTablar__title")?.textContent, "HU-001");
+	t.destroy();
+});
+
+QUnit.test("subtitle renders only when set", async (assert: Assert) => {
+	const t = new Tablar({ title: "X", subtitle: "Mixed batch" });
+	const dom = await renderTablar(t);
+	assert.strictEqual(
+		dom.querySelector(".ui5MiscUtilTablar__subtitle")?.textContent,
+		"Mixed batch",
+	);
+	t.destroy();
+});
+
+QUnit.test(
+	"shell aria-labelledby resolves to header id when title is set",
+	async (assert: Assert) => {
+		const t = new Tablar({ title: "Shelf Y" });
+		const dom = await renderTablar(t);
+		const header = dom.querySelector(".ui5MiscUtilTablar__header") as HTMLElement;
+		const shell = dom.querySelector(".ui5MiscUtilTablar__shell") as HTMLElement;
+		assert.ok(header, "header rendered");
+		assert.strictEqual(
+			shell.getAttribute("aria-labelledby"),
+			header.id,
+			"shell aria-labelledby points to header",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"shell has no role=region and no aria-labelledby when no label source is present",
+	async (assert: Assert) => {
+		// An unnamed region landmark is an ARIA 1.2 / APG violation; the
+		// shell falls back to a plain div when neither `title`, the
+		// `header` aggregation, nor `ariaLabelledBy` supplies a name.
+		const t = new Tablar();
+		const dom = await renderTablar(t);
+		const shell = dom.querySelector(".ui5MiscUtilTablar__shell") as HTMLElement;
+		assert.notOk(shell.hasAttribute("role"), "no role on shell when unlabelled");
+		assert.notOk(
+			shell.hasAttribute("aria-labelledby"),
+			"no aria-labelledby when no label source",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test("header aggregation overrides property-based header", async (assert: Assert) => {
+	const t = new Tablar({
+		title: "Hidden",
+		header: [new Text({ text: "Custom header" })],
+	});
+	const dom = await renderTablar(t);
+	const header = dom.querySelector(".ui5MiscUtilTablar__header") as HTMLElement;
+	assert.ok(header, "header element present");
+	assert.strictEqual(
+		header.querySelector(".ui5MiscUtilTablar__title"),
+		null,
+		"property-based title span is not rendered",
+	);
+	assert.ok(header.textContent?.includes("Custom header"), "consumer control text is present");
+	t.destroy();
+});
+
+QUnit.test("design variant class moved from root to shell", async (assert: Assert) => {
+	const t = new Tablar({ design: "Blue" });
+	const dom = await renderTablar(t);
+	const shell = dom.querySelector(".ui5MiscUtilTablar__shell") as HTMLElement;
+	assert.ok(
+		shell.classList.contains("ui5MiscUtilTablar__shell--design-blue"),
+		"shell carries design variant class",
+	);
+	assert.notOk(
+		dom.classList.contains("ui5MiscUtilTablar--design-blue"),
+		"root wrapper does not carry design variant class",
+	);
+	t.destroy();
 });

@@ -204,8 +204,8 @@ export default class GridvisTote extends BaseController {
 
 	public onInit(): void {
 		const playgroundModel = new JSONModel({
-			huident: "HU-001",
-			title: "",
+			title: "HU-001",
+			subtitle: "",
 			columns: 2,
 			rows: 2,
 			startCorner: "TopLeft",
@@ -272,6 +272,8 @@ export default class GridvisTote extends BaseController {
 		playgroundModel.setProperty("/width", "30rem");
 		playgroundModel.setProperty("/height", "20rem");
 		playgroundModel.setProperty("/selectedKey", "");
+		playgroundModel.setProperty("/title", "HU-001");
+		playgroundModel.setProperty("/subtitle", "");
 
 		const toteModel = this.getView()!.getModel("tote") as JSONModel;
 		toteModel.setProperty("/segments", GridvisTote.DEFAULT_SEGMENTS);

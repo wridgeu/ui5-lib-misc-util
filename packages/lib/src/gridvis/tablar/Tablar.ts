@@ -1,4 +1,7 @@
+import Localization from "sap/base/i18n/Localization";
+import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import Control from "sap/ui/core/Control";
+import UI5Element from "sap/ui/core/Element";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import { InvisibleMessageMode } from "sap/ui/core/library";
 import ItemNavigation from "sap/ui/core/delegate/ItemNavigation";
@@ -11,15 +14,25 @@ import DropInfo, {
 	type DropInfo$DropEvent,
 } from "sap/ui/core/dnd/DropInfo";
 import Lib from "sap/ui/core/Lib";
-import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import {
 	calculateDragOffset,
 	calculatePosition,
 	checkCollision,
 	findItemAtPhysicalCell,
 } from "./TablarGridHelper";
-import type TablarItem from "./TablarItem";
+import TablarItem from "./TablarItem";
 import TablarRenderer from "./TablarRenderer";
+
+/**
+ * Augmentation for the `isMarked` / `setMarked` runtime extensions UI5
+ * applies to `jQuery.Event` (see `sap/ui/events/jquery/EventExtension.js`).
+ * The `@openui5/types` package does not declare these yet, so consumers of
+ * the cooperative event-marking protocol need to augment locally.
+ */
+type MarkedEvent = {
+	isMarked?(key?: string): boolean;
+	setMarked?(key?: string): void;
+};
 
 /** Result of a drag-and-drop operation on the Tablar. */
 export interface TablarDragResult {
@@ -89,7 +102,24 @@ export default class Tablar extends Control {
 				group: "Appearance",
 				defaultValue: "Rounded",
 			},
+			/**
+			 * Alignment of the header text when the property-based header path is active
+			 * (i.e. when `title` is set and the `header` aggregation is empty).
+			 * Maps to the `text-align` value applied inline on the header element via
+			 * the `--ui5MiscUtilTablar-headerAlign` CSS custom property.
+			 * Has no effect when the `header` aggregation is filled; consumer controls
+			 * manage their own alignment in that case.
+			 */
+			headerTextAlign: {
+				type: "sap.ui.core.TextAlign",
+				group: "Appearance",
+				defaultValue: "Begin",
+			},
 			rows: { type: "int", group: "Dimension", defaultValue: 1 },
+			/** Optional secondary label rendered below the title. */
+			subtitle: { type: "string", group: "Data", defaultValue: "" },
+			/** Primary label rendered in the header above the shell. Typically the handling-unit identifier in EWM scenarios. */
+			title: { type: "string", group: "Data", defaultValue: "" },
 			cellWidth: {
 				type: "sap.ui.layout.cssgrid.CSSGridTrack",
 				group: "Dimension",
@@ -128,6 +158,30 @@ export default class Tablar extends Control {
 		},
 		defaultAggregation: "items",
 		aggregations: {
+			/**
+			 * Custom header content. When non-empty, overrides the default
+			 * header rendering driven by `title` / `subtitle` /
+			 * `headerTextAlign`. Drop a `Title` element with your own
+			 * `textAlign` here for one-off styling, or any combination of
+			 * controls for richer header content (status badges, icons, etc.).
+			 *
+			 * For toolbars or buttons in the header chrome, prefer wrapping
+			 * the Tablar in a `sap.m.Panel` and using its `headerToolbar`
+			 * aggregation rather than filling this slot with a Toolbar.
+			 *
+			 * Accessibility contract: at least one child of this aggregation
+			 * must contribute to the accessible name (visible text, `tooltip`,
+			 * `alt`, `aria-label`), because the shell's `role=region`
+			 * landmark is labelled via `aria-labelledby` pointing at this
+			 * block. Filling the aggregation with label-less controls (e.g.
+			 * a decorative icon) results in an unnamed region, which
+			 * screen readers typically drop from the landmarks list.
+			 */
+			header: {
+				type: "sap.ui.core.Control",
+				multiple: true,
+				singularName: "header",
+			},
 			items: {
 				type: "ui5.misc.util.gridvis.tablar.TablarItem",
 				multiple: true,
@@ -143,11 +197,23 @@ export default class Tablar extends Control {
 			},
 		},
 		events: {
+			/**
+			 * Fired when a grid cell is clicked or tapped. When the click lands
+			 * on an item, `column` and `row` report the item's logical anchor
+			 * (`item.getColumn()` / `item.getRow()`), matching
+			 * `sap.m.List#itemPress` semantics. For empty-cell hits, `item` is
+			 * omitted (the parameter is `undefined`) and `column` / `row` are
+			 * the pixel-mapped logical coordinates of the clicked cell.
+			 */
 			press: {
 				parameters: {
+					/** 1-based logical column. Equals `item.getColumn()` when an item was hit. */
 					column: { type: "int" },
+					/** 1-based logical row. Equals `item.getRow()` when an item was hit. */
 					row: { type: "int" },
+					/** The TablarItem at this position, or `undefined` for empty-cell hits. */
 					item: { type: "ui5.misc.util.gridvis.tablar.TablarItem" },
+					/** The native browser event. */
 					browserEvent: { type: "object" },
 				},
 			},
@@ -266,6 +332,27 @@ export default class Tablar extends Control {
 			};
 		}
 		return this._rendererApi;
+	}
+
+	/**
+	 * Resolves the inner `.ui5MiscUtilTablar__grid` element that holds the
+	 * CSS Grid, role=list, and the item cells. The control's own DOM ref
+	 * (`getDomRef()`) is the outer flex wrapper that also holds the optional
+	 * header block; pixel-to-cell math, computed-style track parsing, and the
+	 * indicator overlay all need the inner grid. Returns `null` before first
+	 * render.
+	 *
+	 * Anchored selector (`:scope > __shell > __grid`) so a nested `Tablar`
+	 * placed inside the `header` aggregation cannot be resolved by mistake;
+	 * the outer control's grid is always the direct child of its own shell.
+	 *
+	 * @internal
+	 */
+	private _getGridDomRef(): HTMLElement | null {
+		const root = this.getDomRef() as HTMLElement | null;
+		return root?.querySelector(
+			":scope > .ui5MiscUtilTablar__shell > .ui5MiscUtilTablar__grid",
+		) as HTMLElement | null;
 	}
 
 	/**
@@ -401,105 +488,129 @@ export default class Tablar extends Control {
 		}
 	}
 
-	onclick(event: MouseEvent): void {
-		const rootDom = this.getDomRef();
-		if (!rootDom) return;
+	/**
+	 * Handle tap (UI5's mouse + touch unified pseudo-event). Dispatch shape
+	 * mirrors `sap.f.GridContainer` and `sap.m.ListBase`: the rendered DOM is
+	 * the source of truth (`__grid` is the cell surface; the optional header
+	 * block above it is not), the hit item is resolved via
+	 * {@link UI5Element.closestTo}, and pixel math runs only when the click
+	 * missed every item.
+	 *
+	 * Listening on `tap` (not `click`) is required for the cooperative
+	 * `setMarked` / `isMarked` protocol to work: child controls call
+	 * `oEvent.setMarked()` inside their own `ontap`, and that marking is only
+	 * visible on the same `jQuery.Event` instance. The DOM `click` event is a
+	 * separate object and never sees the tap-time marking.
+	 *
+	 * Cooperative guards mirror the UI5 1.127 baseline:
+	 * - `isMarked` lets nested interactive controls inside a cell suppress the
+	 *   parent press, matching `sap.m/ListItemBase.js:1021,1103,…` and
+	 *   `sap.ui.table/extensions/Pointer.js:597` (1.132).
+	 * - the text-selection guard prevents drag-to-select inside a cell from
+	 *   firing a cell activation on mouseup, matching
+	 *   `sap.m/ListItemBase.js:961-976` and
+	 *   `sap.ui.table/extensions/Pointer.js:631`.
+	 */
+	ontap(event: jQuery.Event & MarkedEvent): void {
+		if (event.isMarked?.()) return;
 
-		const target = event.target as HTMLElement | null;
-		if (!target) return;
+		const gridDom = this._getGridDomRef();
+		if (!gridDom) return;
 
-		// Hit-test: is the click on a known item cell?
-		const items = this.getItems();
-		const hitItem = items.find((i) => {
-			const dom = i.getDomRef();
-			return dom ? dom.contains(target) : false;
-		});
+		const target = (event.target ?? null) as HTMLElement | null;
+		if (!target || !gridDom.contains(target)) return;
+
+		if ((window.getSelection()?.toString().length ?? 0) > 0) return;
+
+		const nativeEvent = (event.originalEvent ?? event) as Event;
+
+		const nearest = UI5Element.closestTo(target);
+		const hitItem =
+			nearest instanceof TablarItem && nearest.getParent() === this ? nearest : undefined;
 
 		if (hitItem) {
-			this.fireEvent("press", {
+			this.firePress({
 				column: hitItem.getColumn(),
 				row: hitItem.getRow(),
 				item: hitItem,
-				browserEvent: event,
+				browserEvent: nativeEvent,
 			});
 			return;
 		}
 
 		// Empty-cell hit: map pixel coords to logical (col, row).
-		// Ignore clicks on elements outside the root (e.g. overlay elements).
-		if (!rootDom.contains(target)) return;
+		const clientX = (nativeEvent as { clientX?: number }).clientX;
+		const clientY = (nativeEvent as { clientY?: number }).clientY;
+		if (clientX === undefined || clientY === undefined) return;
 
-		const rect = rootDom.getBoundingClientRect();
-		const style = window.getComputedStyle(rootDom);
-		const padLeft = parseFloat(style.paddingLeft) || 0;
-		const padTop = parseFloat(style.paddingTop) || 0;
-		const x = event.clientX - rect.left - padLeft;
-		const y = event.clientY - rect.top - padTop;
+		const rect = gridDom.getBoundingClientRect();
+		const geom = this._readGridGeometry();
+		const x = clientX - rect.left - geom.padLeft;
+		const y = clientY - rect.top - geom.padTop;
+		const pos = calculatePosition(
+			geom.colTracks,
+			geom.rowTracks,
+			geom.colGap,
+			geom.rowGap,
+			x,
+			y,
+		);
 
-		const { colTracks, rowTracks, colGap, rowGap } = this._readGridTracks();
-		const pos = calculatePosition(colTracks, rowTracks, colGap, rowGap, x, y);
-
-		this.fireEvent("press", {
+		this.firePress({
 			column: pos.column,
 			row: pos.row,
-			item: undefined,
-			browserEvent: event,
+			browserEvent: nativeEvent,
 		});
 	}
 
 	private _onDragStart(event: DragInfo$DragStartEvent): void {
-		type EventWithGetParameter = { getParameter(k: string): unknown };
-		const e = event as unknown as EventWithGetParameter & { preventDefault(): void };
-
-		const draggedItem = e.getParameter("target") as TablarItem | undefined;
+		const draggedItem = event.getParameter("target") as TablarItem | undefined;
 		if (!draggedItem) return;
 
 		if (draggedItem.getLocked()) {
-			e.preventDefault();
+			event.preventDefault();
 			return;
 		}
 
-		const browserEvent = e.getParameter("browserEvent");
+		const browserEvent = event.getParameter("browserEvent");
 
-		const allowed = this.fireEvent(
-			"dragStart",
-			{
-				draggedItem,
-				sourceColumn: draggedItem.getColumn(),
-				sourceRow: draggedItem.getRow(),
-				browserEvent,
-			},
-			/* allowPreventDefault */ true,
-		);
+		const allowed = this.fireDragStart({
+			draggedItem,
+			sourceColumn: draggedItem.getColumn(),
+			sourceRow: draggedItem.getRow(),
+			browserEvent,
+		});
 
 		if (!allowed) {
-			e.preventDefault();
+			event.preventDefault();
 			return;
 		}
 
-		const dragSession = e.getParameter("dragSession") as
+		const dragSession = event.getParameter("dragSession") as
 			| { setComplexData(k: string, v: unknown): void }
 			| undefined;
 		if (dragSession) {
-			const tracks = this._readGridTracks();
-			dragSession.setComplexData("tablarTracks", tracks);
+			// Cache the parsed geometry so _onDragOver / _onDrop skip the
+			// forced-sync-layout caused by getComputedStyle on every mouse
+			// event. Geometry is stable for the lifetime of the drag (property
+			// setters that would change tracks, gap, or padding invalidate
+			// the control, which cancels the drag first).
+			const geom = this._readGridGeometry();
+			dragSession.setComplexData("tablarGeometry", geom);
 			dragSession.setComplexData("tablarDragged", draggedItem);
 
 			// Cache the grab position so _onDragOver can compute the drag offset.
 			const be = browserEvent as { clientX?: number; clientY?: number } | undefined;
-			const domRef = this.getDomRef() as HTMLElement | null;
-			if (domRef && be?.clientX != null && be.clientY != null) {
-				const rect = domRef.getBoundingClientRect();
-				const style = window.getComputedStyle(domRef);
-				const padLeft = parseFloat(style.paddingLeft) || 0;
-				const padTop = parseFloat(style.paddingTop) || 0;
+			const gridDom = this._getGridDomRef();
+			if (gridDom && be?.clientX != null && be.clientY != null) {
+				const rect = gridDom.getBoundingClientRect();
 				const grabPos = calculatePosition(
-					tracks.colTracks,
-					tracks.rowTracks,
-					tracks.colGap,
-					tracks.rowGap,
-					be.clientX - rect.left - padLeft,
-					be.clientY - rect.top - padTop,
+					geom.colTracks,
+					geom.rowTracks,
+					geom.colGap,
+					geom.rowGap,
+					be.clientX - rect.left - geom.padLeft,
+					be.clientY - rect.top - geom.padTop,
 				);
 				dragSession.setComplexData("tablarStartPos", grabPos);
 			}
@@ -508,29 +619,24 @@ export default class Tablar extends Control {
 
 	private _onDragEnd(event: DragInfo$DragEndEvent): void {
 		this._clearDropIndicator();
-		type EventWithGetParameter = { getParameter(k: string): unknown };
-		const e = event as unknown as EventWithGetParameter;
-		const dragSession = e.getParameter("dragSession") as
+		const dragSession = event.getParameter("dragSession") as
 			| { getComplexData(k: string): unknown }
 			| undefined;
 		const item = dragSession?.getComplexData("tablarDragged") as TablarItem | undefined;
-		const browserEvent = e.getParameter("browserEvent");
+		const browserEvent = event.getParameter("browserEvent");
 		if (item) {
-			this.fireEvent("dragEnd", { draggedItem: item, browserEvent });
+			this.fireDragEnd({ draggedItem: item, browserEvent });
 		}
 	}
 
 	private _onDragOver(event: DropInfo$DragOverEvent): void {
-		type EventWithGetParameter = { getParameter(k: string): unknown };
-		const e = event as unknown as EventWithGetParameter;
-
-		const dragSession = e.getParameter("dragSession") as
+		const dragSession = event.getParameter("dragSession") as
 			| {
 					getComplexData(k: string): unknown;
 					setComplexData(k: string, v: unknown): void;
 			  }
 			| undefined;
-		const browserEvent = e.getParameter("browserEvent") as
+		const browserEvent = event.getParameter("browserEvent") as
 			| { clientX: number; clientY: number }
 			| undefined;
 		if (!dragSession || !browserEvent) return;
@@ -538,15 +644,19 @@ export default class Tablar extends Control {
 		const draggedItem = dragSession.getComplexData("tablarDragged") as TablarItem | undefined;
 		if (!draggedItem) return;
 
-		const domRef = this.getDomRef() as HTMLElement | null;
-		if (!domRef) return;
+		const gridDom = this._getGridDomRef();
+		if (!gridDom) return;
 
-		const cachedTracks = dragSession.getComplexData("tablarTracks") as
-			| ReturnType<Tablar["_readGridTracks"]>
+		const cachedGeom = dragSession.getComplexData("tablarGeometry") as
+			| ReturnType<Tablar["_readGridGeometry"]>
 			| undefined;
 
-		const rect = domRef.getBoundingClientRect();
-		const tracks = cachedTracks ?? this._readGridTracks();
+		// Reuse a single getBoundingClientRect read for both the
+		// out-of-grid check and the pixel-to-cell math, so the hot path has
+		// exactly one forced-sync-layout boundary per dragover and zero
+		// computed-style reads (geometry was cached at dragstart).
+		const rect = gridDom.getBoundingClientRect();
+		const geom = cachedGeom ?? this._readGridGeometry();
 		const xRel = browserEvent.clientX - rect.left;
 		const yRel = browserEvent.clientY - rect.top;
 
@@ -555,43 +665,35 @@ export default class Tablar extends Control {
 			| { column: number; row: number }
 			| undefined;
 
-		const style = window.getComputedStyle(domRef);
-		const padLeft = parseFloat(style.paddingLeft) || 0;
-		const padTop = parseFloat(style.paddingTop) || 0;
-
 		// If the cursor is outside the pixel extent of the explicit grid
 		// tracks (e.g. over the container's decorative padding/background),
 		// clear the indicator and bail out. Without this, findTrackIndex
 		// clamps out-of-range positions to the first/last track, pinning
 		// the indicator at an edge regardless of cursor position, which
 		// feels like the drag is "stuck".
-		const parsePx = (t: string): number => {
-			const m = /^([\d.]+)px$/.exec(t.trim());
-			return m ? parseFloat(m[1]) : 0;
-		};
-		const totalColsPx =
-			tracks.colGap * Math.max(0, tracks.colTracks.length - 1) +
-			tracks.colTracks.reduce((a, t) => a + parsePx(t), 0);
-		const totalRowsPx =
-			tracks.rowGap * Math.max(0, tracks.rowTracks.length - 1) +
-			tracks.rowTracks.reduce((a, t) => a + parsePx(t), 0);
+		const colCount = geom.colTracks.length;
+		const rowCount = geom.rowTracks.length;
+		let totalColsPx = geom.colGap * Math.max(0, colCount - 1);
+		for (let i = 0; i < colCount; i++) totalColsPx += geom.colTracks[i];
+		let totalRowsPx = geom.rowGap * Math.max(0, rowCount - 1);
+		for (let i = 0; i < rowCount; i++) totalRowsPx += geom.rowTracks[i];
 		if (
-			xRel - padLeft < 0 ||
-			yRel - padTop < 0 ||
-			xRel - padLeft > totalColsPx ||
-			yRel - padTop > totalRowsPx
+			xRel - geom.padLeft < 0 ||
+			yRel - geom.padTop < 0 ||
+			xRel - geom.padLeft > totalColsPx ||
+			yRel - geom.padTop > totalRowsPx
 		) {
 			this._clearDropIndicator();
 			return;
 		}
 
 		const dropPos = calculatePosition(
-			tracks.colTracks,
-			tracks.rowTracks,
-			tracks.colGap,
-			tracks.rowGap,
-			xRel - padLeft,
-			yRel - padTop,
+			geom.colTracks,
+			geom.rowTracks,
+			geom.colGap,
+			geom.rowGap,
+			xRel - geom.padLeft,
+			yRel - geom.padTop,
 		);
 
 		const offset =
@@ -745,15 +847,12 @@ export default class Tablar extends Control {
 	private _onDrop(event: DropInfo$DropEvent): void {
 		const state = this._dropIndicatorState;
 
-		type EventWithGetParameter = { getParameter(k: string): unknown };
-		const e = event as unknown as EventWithGetParameter;
-
 		// UI5 populates "draggedControl" directly on the drop event. This is
 		// the primary source; fall back to the dragSession's complexData in
 		// case the event shape ever regresses.
-		let draggedItem = e.getParameter("draggedControl") as TablarItem | undefined;
+		let draggedItem = event.getParameter("draggedControl") as TablarItem | undefined;
 		if (!draggedItem) {
-			const dragSession = e.getParameter("dragSession") as
+			const dragSession = event.getParameter("dragSession") as
 				| { getComplexData(k: string): unknown }
 				| undefined;
 			draggedItem = dragSession?.getComplexData("tablarDragged") as TablarItem | undefined;
@@ -766,20 +865,16 @@ export default class Tablar extends Control {
 
 		const sourceColumn = draggedItem.getColumn();
 		const sourceRow = draggedItem.getRow();
-		const browserEvent = e.getParameter("browserEvent");
+		const browserEvent = event.getParameter("browserEvent");
 
-		const allowed = this.fireEvent(
-			"dropRequested",
-			{
-				draggedItem,
-				targetColumn: state.targetColumn,
-				targetRow: state.targetRow,
-				occupyingItems: state.occupyingItems,
-				action: state.action,
-				browserEvent,
-			},
-			/* allowPreventDefault */ true,
-		);
+		const allowed = this.fireDropRequested({
+			draggedItem,
+			targetColumn: state.targetColumn,
+			targetRow: state.targetRow,
+			occupyingItems: state.occupyingItems,
+			action: state.action,
+			browserEvent,
+		});
 
 		let result: TablarDragResult;
 		if (!allowed) {
@@ -798,7 +893,7 @@ export default class Tablar extends Control {
 			result = { success: true, reason: state.action === "move" ? "Moved" : "Swapped" };
 		}
 
-		this.fireEvent("drop", {
+		this.fireDrop({
 			draggedItem,
 			sourceColumn,
 			sourceRow,
@@ -849,27 +944,30 @@ export default class Tablar extends Control {
 	): void {
 		this._dropIndicatorState = { action, targetColumn, targetRow, occupyingItems, swapPos };
 
-		const domRef = this.getDomRef();
-		if (!domRef) return;
+		const gridDom = this._getGridDomRef();
+		if (!gridDom) return;
 
 		// Lazy-create the indicator element inside the indicator-grid overlay.
-		// Sync the overlay's grid template + padding to the root's *resolved*
-		// computed values so the overlay's cells align 1:1 with the root's
+		// Sync the overlay's grid template + padding to the grid's *resolved*
+		// computed values so the overlay's cells align 1:1 with the real
 		// cells. Without this, the overlay (position: absolute, inset: 0)
-		// fills the root's full box including padding and its flex tracks
-		// resolve to a different pixel width than the root's tracks, causing
+		// fills the grid's full box including padding and its flex tracks
+		// resolve to a different pixel width than the grid's tracks, causing
 		// horizontal drift across columns.
 		if (!this._dropIndicatorEl) {
-			const overlay = domRef.querySelector(
-				".ui5MiscUtilTablarIndicatorGrid",
+			// Anchored selector so a nested Tablar inside the `header`
+			// aggregation cannot have its own indicator grid resolved by
+			// mistake; the overlay is always a direct child of this grid.
+			const overlay = gridDom.querySelector(
+				":scope > .ui5MiscUtilTablarIndicatorGrid",
 			) as HTMLElement | null;
 			if (!overlay) return;
 
-			const rootStyle = window.getComputedStyle(domRef);
-			overlay.style.gridTemplateColumns = rootStyle.gridTemplateColumns;
-			overlay.style.gridTemplateRows = rootStyle.gridTemplateRows;
-			overlay.style.gap = rootStyle.gap || `${rootStyle.rowGap} ${rootStyle.columnGap}`;
-			overlay.style.padding = `${rootStyle.paddingTop} ${rootStyle.paddingRight} ${rootStyle.paddingBottom} ${rootStyle.paddingLeft}`;
+			const gridStyle = window.getComputedStyle(gridDom);
+			overlay.style.gridTemplateColumns = gridStyle.gridTemplateColumns;
+			overlay.style.gridTemplateRows = gridStyle.gridTemplateRows;
+			overlay.style.gap = gridStyle.gap || `${gridStyle.rowGap} ${gridStyle.columnGap}`;
+			overlay.style.padding = `${gridStyle.paddingTop} ${gridStyle.paddingRight} ${gridStyle.paddingBottom} ${gridStyle.paddingLeft}`;
 
 			const indicator = document.createElement("div");
 			indicator.classList.add("ui5MiscUtilTablarDropIndicator");
@@ -937,20 +1035,53 @@ export default class Tablar extends Control {
 		this._lastAnnouncedIndicator = undefined;
 	}
 
-	private _readGridTracks(): {
-		colTracks: string[];
-		rowTracks: string[];
+	/**
+	 * Reads the grid's geometry (track pixel sizes, gaps, and padding) in a
+	 * single `getComputedStyle` pass. Tracks are parsed to `number[]` here so
+	 * the drag hot path (`_onDragOver`) can skip per-frame regex parsing.
+	 *
+	 * Callers on the mouse-drag hot path cache the result in the dragSession
+	 * and reuse it across every dragover frame; geometry cannot change
+	 * mid-drag because dimension setters cancel the drag first.
+	 */
+	private _readGridGeometry(): {
+		colTracks: number[];
+		rowTracks: number[];
 		colGap: number;
 		rowGap: number;
+		padLeft: number;
+		padTop: number;
 	} {
-		const dom = this.getDomRef();
-		if (!dom) return { colTracks: [], rowTracks: [], colGap: 0, rowGap: 0 };
-		const style = window.getComputedStyle(dom);
-		const colTracks = style.gridTemplateColumns.split(/\s+/).filter(Boolean);
-		const rowTracks = style.gridTemplateRows.split(/\s+/).filter(Boolean);
-		const colGap = parseFloat(style.columnGap) || 0;
-		const rowGap = parseFloat(style.rowGap) || 0;
-		return { colTracks, rowTracks, colGap, rowGap };
+		const gridDom = this._getGridDomRef();
+		if (!gridDom) {
+			return {
+				colTracks: [],
+				rowTracks: [],
+				colGap: 0,
+				rowGap: 0,
+				padLeft: 0,
+				padTop: 0,
+			};
+		}
+		const style = window.getComputedStyle(gridDom);
+		const parseTracks = (s: string): number[] =>
+			s
+				.split(/\s+/)
+				.filter(Boolean)
+				.map((t) => Number.parseFloat(t))
+				.filter((n) => Number.isFinite(n));
+		const parsePx = (s: string): number => {
+			const n = Number.parseFloat(s);
+			return Number.isFinite(n) ? n : 0;
+		};
+		return {
+			colTracks: parseTracks(style.gridTemplateColumns),
+			rowTracks: parseTracks(style.gridTemplateRows),
+			colGap: parsePx(style.columnGap),
+			rowGap: parsePx(style.rowGap),
+			padLeft: parsePx(style.paddingLeft),
+			padTop: parsePx(style.paddingTop),
+		};
 	}
 
 	/** Moves focus to the item at `index`. Roving tabindex is handled by {@link TablarFocusDelegate}. */
@@ -1036,20 +1167,25 @@ export default class Tablar extends Control {
 
 	onsapright(event: jQuery.Event): void {
 		event.preventDefault();
+		// Physical ArrowRight should move focus visually right regardless of
+		// page direction. In RTL, column 1 is on the right, so "visually
+		// right" means a lower column index.
+		const deltaCol = Localization.getRTL() ? -1 : 1;
 		if (this._keyboardDragState) {
-			this._moveKeyboardIndicator(1, 0);
+			this._moveKeyboardIndicator(deltaCol, 0);
 			return;
 		}
-		this._navigateDirection(1, 0);
+		this._navigateDirection(deltaCol, 0);
 	}
 
 	onsapleft(event: jQuery.Event): void {
 		event.preventDefault();
+		const deltaCol = Localization.getRTL() ? 1 : -1;
 		if (this._keyboardDragState) {
-			this._moveKeyboardIndicator(-1, 0);
+			this._moveKeyboardIndicator(deltaCol, 0);
 			return;
 		}
-		this._navigateDirection(-1, 0);
+		this._navigateDirection(deltaCol, 0);
 	}
 
 	onsapdown(event: jQuery.Event): void {
@@ -1082,11 +1218,11 @@ export default class Tablar extends Control {
 		if (items.length > 0) this._focusItem(items.length - 1);
 	}
 
-	onsapspace(event: KeyboardEvent): void {
-		event?.preventDefault?.();
+	onsapspace(event: jQuery.Event): void {
+		event.preventDefault();
 
 		if (!this.getDragDropEnabled()) {
-			this.onsapenter(event as unknown as jQuery.Event);
+			this.onsapenter(event);
 			return;
 		}
 
@@ -1100,16 +1236,12 @@ export default class Tablar extends Control {
 		if (!focused) return;
 		if (focused.getLocked()) return;
 
-		const allowed = this.fireEvent(
-			"dragStart",
-			{
-				draggedItem: focused,
-				sourceColumn: focused.getColumn(),
-				sourceRow: focused.getRow(),
-				browserEvent: event,
-			},
-			/* allowPreventDefault */ true,
-		);
+		const allowed = this.fireDragStart({
+			draggedItem: focused,
+			sourceColumn: focused.getColumn(),
+			sourceRow: focused.getRow(),
+			browserEvent: event,
+		});
 		if (!allowed) return;
 
 		const sourceEl = focused.getDomRef() as HTMLElement | null;
@@ -1136,9 +1268,9 @@ export default class Tablar extends Control {
 		);
 	}
 
-	onsapescape(event: KeyboardEvent): void {
+	onsapescape(event: jQuery.Event): void {
 		if (!this._keyboardDragState) return;
-		event?.preventDefault?.();
+		event.preventDefault();
 		this._cancelKeyboardDrag(event);
 		this._announce("TABLAR_A11Y_DROP_CANCELLED");
 	}
@@ -1149,7 +1281,7 @@ export default class Tablar extends Control {
 		const item = this.getItems().find((it) => it.getDomRef()?.contains(target));
 		if (!item) return;
 
-		this.fireEvent("press", {
+		this.firePress({
 			column: item.getColumn(),
 			row: item.getRow(),
 			item,
@@ -1211,7 +1343,7 @@ export default class Tablar extends Control {
 		);
 	}
 
-	private _executeKeyboardDrop(event: KeyboardEvent): void {
+	private _executeKeyboardDrop(event: jQuery.Event): void {
 		const state = this._keyboardDragState;
 		if (!state) return;
 
@@ -1243,20 +1375,16 @@ export default class Tablar extends Control {
 			}
 		}
 
-		const allowed = this.fireEvent(
-			"dropRequested",
-			{
-				draggedItem,
-				targetColumn: indicatorColumn,
-				targetRow: indicatorRow,
-				occupyingItems,
-				action: indicatorAction,
-				browserEvent: event,
-			},
-			/* allowPreventDefault */ true,
-		);
+		const allowed = this.fireDropRequested({
+			draggedItem,
+			targetColumn: indicatorColumn,
+			targetRow: indicatorRow,
+			occupyingItems,
+			action: indicatorAction,
+			browserEvent: event,
+		});
 
-		let result: { success: boolean; reason: string };
+		let result: TablarDragResult;
 		if (!allowed) {
 			result = { success: false, reason: "Denied by consumer" };
 		} else {
@@ -1280,8 +1408,8 @@ export default class Tablar extends Control {
 		this._keyboardDragState = undefined;
 		this._clearDropIndicator();
 
-		this.fireEvent("dragEnd", { draggedItem: draggedItemRef, browserEvent: event });
-		this.fireEvent("drop", {
+		this.fireDragEnd({ draggedItem: draggedItemRef, browserEvent: event });
+		this.fireDrop({
 			draggedItem: draggedItemRef,
 			sourceColumn,
 			sourceRow,
@@ -1306,7 +1434,7 @@ export default class Tablar extends Control {
 		}
 	}
 
-	private _cancelKeyboardDrag(browserEvent?: Event): void {
+	private _cancelKeyboardDrag(browserEvent?: Event | jQuery.Event): void {
 		const state = this._keyboardDragState;
 		if (!state) return;
 
@@ -1315,7 +1443,7 @@ export default class Tablar extends Control {
 		this._keyboardDragState = undefined;
 		this._clearDropIndicator();
 
-		this.fireEvent("dragEnd", { draggedItem, browserEvent });
+		this.fireDragEnd({ draggedItem, browserEvent });
 
 		// Restore focus to the source item
 		const idx = this.getItems().indexOf(draggedItem);

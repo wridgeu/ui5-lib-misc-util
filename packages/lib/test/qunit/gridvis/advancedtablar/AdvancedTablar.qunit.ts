@@ -1,5 +1,6 @@
 // @ts-expect-error -- sap/ui/qunit/utils/nextUIUpdate has no type declaration in @openui5/types
 import nextUIUpdate from "sap/ui/qunit/utils/nextUIUpdate";
+import Text from "sap/m/Text";
 import * as AdvancedTablarGridHelper from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarGridHelper";
 import AdvancedTablar, {
 	SWAP_ANIMATION_ID,
@@ -14,23 +15,7 @@ import AdvancedTablarItem, {
 	type $AdvancedTablarItemSettings,
 } from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarItem";
 
-// The generated `$AdvancedTablarSettings` interface lists properties, aggregations
-// and events, but the UI5 type generator does not emit associations. The
-// `ariaLabelledBy` association (and its generated accessor methods) is
-// therefore merged in locally so tests can exercise it end-to-end.
-type AdvancedTablarTestSettings = $AdvancedTablarSettings & {
-	ariaLabelledBy?: Array<string>;
-};
-
-declare module "ui5/misc/util/gridvis/advancedtablar/AdvancedTablar" {
-	export default interface AdvancedTablar {
-		getAriaLabelledBy(): string[];
-		addAriaLabelledBy(sId: string): this;
-		removeAriaLabelledBy(sId: string): string | null;
-	}
-}
-
-function createAdvancedTablar(settings?: AdvancedTablarTestSettings) {
+function createAdvancedTablar(settings?: $AdvancedTablarSettings) {
 	return new AdvancedTablar(settings);
 }
 
@@ -326,8 +311,11 @@ QUnit.test(
 	"ariaLabelledBy can be set via constructor and get/add/remove work",
 	(assert: Assert) => {
 		const advancedtablar = createAdvancedTablar({ ariaLabelledBy: ["labelId1"] });
-		const ids = advancedtablar.getAriaLabelledBy();
-		assert.deepEqual(ids, ["labelId1"], "Constructor sets association");
+		assert.deepEqual(
+			advancedtablar.getAriaLabelledBy(),
+			["labelId1"],
+			"Constructor sets association",
+		);
 		advancedtablar.addAriaLabelledBy("labelId2");
 		assert.deepEqual(
 			advancedtablar.getAriaLabelledBy(),
@@ -362,29 +350,46 @@ const render = async (control: AdvancedTablar) => {
 	await nextUIUpdate();
 };
 
-QUnit.test("state appears in aria-label alongside title", async (assert: Assert) => {
-	renderAdvancedTablar = createAdvancedTablar({
-		columns: 2,
-		rows: 2,
-		items: [
-			createItem({
-				key: "a",
-				column: 1,
-				row: 1,
-				title: "Slot A",
-				state: "occupied",
-			}),
-		],
-	});
-	await render(renderAdvancedTablar);
-	const itemDom = renderAdvancedTablar.getItems()[0].getDomRef() as HTMLElement;
-	assert.ok(itemDom, "Item rendered");
-	const label = itemDom.getAttribute("aria-label") ?? "";
-	assert.ok(label.includes("Slot A"), "aria-label contains title");
-	assert.ok(label.includes("occupied"), "aria-label contains state");
-});
+QUnit.test(
+	"state is announced via a visually-hidden span inside the cell body",
+	async (assert: Assert) => {
+		// role=listitem cells derive their accessible name from content, not
+		// from aria-label (NVDA / JAWS ignore aria-label on listitem). The
+		// visible title span covers the title; state is emitted as a
+		// visually-hidden span appended after the title so AT reads
+		// "title, state".
+		renderAdvancedTablar = createAdvancedTablar({
+			columns: 2,
+			rows: 2,
+			items: [
+				createItem({
+					key: "a",
+					column: 1,
+					row: 1,
+					title: "Slot A",
+					state: "occupied",
+				}),
+			],
+		});
+		await render(renderAdvancedTablar);
+		const itemDom = renderAdvancedTablar.getItems()[0].getDomRef() as HTMLElement;
+		assert.ok(itemDom, "Item rendered");
+		const titleSpan = itemDom.querySelector(".ui5MiscUtilAdvancedTablarCell__title");
+		assert.strictEqual(
+			titleSpan?.textContent,
+			"Slot A",
+			"visible title span carries the title",
+		);
+		const a11ySpan = itemDom.querySelector(".ui5MiscUtilAdvancedTablarCell__a11yText");
+		assert.strictEqual(
+			a11ySpan?.textContent,
+			"occupied",
+			"visually-hidden span carries the state text",
+		);
+	},
+);
 
-QUnit.test("aria-label uses title-only when state is empty", async (assert: Assert) => {
+QUnit.test("no a11y-text span is emitted when state is empty", async (assert: Assert) => {
 	renderAdvancedTablar = createAdvancedTablar({
 		columns: 2,
 		rows: 2,
@@ -393,11 +398,54 @@ QUnit.test("aria-label uses title-only when state is empty", async (assert: Asse
 	await render(renderAdvancedTablar);
 	const itemDom = renderAdvancedTablar.getItems()[0].getDomRef() as HTMLElement;
 	assert.strictEqual(
-		itemDom.getAttribute("aria-label"),
-		"Only Title",
-		"aria-label is just the title when state is empty",
+		itemDom.querySelector(".ui5MiscUtilAdvancedTablarCell__a11yText"),
+		null,
+		"no visually-hidden state span when state is empty",
 	);
 });
+
+QUnit.test("cell has role=listitem with posinset and setsize", async (assert: Assert) => {
+	renderAdvancedTablar = createAdvancedTablar({
+		columns: 3,
+		rows: 1,
+		items: [
+			createItem({ key: "a", column: 1, row: 1, title: "A" }),
+			createItem({ key: "b", column: 2, row: 1, title: "B" }),
+			createItem({ key: "c", column: 3, row: 1, title: "C" }),
+		],
+	});
+	await render(renderAdvancedTablar);
+	const items = renderAdvancedTablar.getItems();
+	items.forEach((item, idx) => {
+		const dom = item.getDomRef() as HTMLElement;
+		assert.strictEqual(
+			dom.getAttribute("role"),
+			"listitem",
+			`item ${idx} carries role=listitem`,
+		);
+		assert.strictEqual(
+			dom.getAttribute("aria-posinset"),
+			String(idx + 1),
+			`item ${idx} has aria-posinset=${idx + 1}`,
+		);
+		assert.strictEqual(dom.getAttribute("aria-setsize"), "3", `item ${idx} has aria-setsize=3`);
+	});
+});
+
+QUnit.test(
+	"grid drops aria-colcount/aria-rowcount after role=list switch",
+	async (assert: Assert) => {
+		// aria-colcount and aria-rowcount are only valid on role=grid/treegrid
+		// per ARIA 1.2. Since `__grid` is now role=list, these attributes
+		// must not appear on the container.
+		renderAdvancedTablar = createAdvancedTablar({ columns: 3, rows: 2 });
+		await render(renderAdvancedTablar);
+		const dom = renderAdvancedTablar.getDomRef() as HTMLElement;
+		const grid = dom.querySelector(".ui5MiscUtilAdvancedTablar__grid") as HTMLElement;
+		assert.notOk(grid.hasAttribute("aria-colcount"), "no aria-colcount on role=list");
+		assert.notOk(grid.hasAttribute("aria-rowcount"), "no aria-rowcount on role=list");
+	},
+);
 
 QUnit.test('aria-keyshortcuts="r" is rendered when dragDropEnabled', async (assert: Assert) => {
 	renderAdvancedTablar = createAdvancedTablar({
@@ -426,6 +474,135 @@ QUnit.test("aria-keyshortcuts is absent when dragDropEnabled is false", async (a
 	assert.notOk(
 		itemDom.hasAttribute("aria-keyshortcuts"),
 		"aria-keyshortcuts is omitted when DnD disabled",
+	);
+});
+
+// ============================================================
+// Module: AdvancedTablar - outer shell rendering
+// ============================================================
+QUnit.module("AdvancedTablar - outer shell rendering", renderHooks);
+
+QUnit.test(
+	"outer wrapper has ui5MiscUtilAdvancedTablar class and no role",
+	async (assert: Assert) => {
+		renderAdvancedTablar = createAdvancedTablar({ title: "Labelled" });
+		await render(renderAdvancedTablar);
+		const dom = renderAdvancedTablar.getDomRef() as HTMLElement;
+		assert.ok(
+			dom.classList.contains("ui5MiscUtilAdvancedTablar"),
+			"outer wrapper has control class",
+		);
+		assert.strictEqual(dom.getAttribute("role"), null, "outer wrapper has no role");
+		const shell = dom.querySelector(".ui5MiscUtilAdvancedTablar__shell") as HTMLElement;
+		assert.ok(shell, "shell element present");
+		// The shell is promoted to role=region only when a label source is
+		// present (title, header aggregation, or ariaLabelledBy). The
+		// `title: "Labelled"` setup above covers that path.
+		assert.strictEqual(
+			shell.getAttribute("role"),
+			"region",
+			"shell carries role=region when labelled",
+		);
+		const grid = dom.querySelector(".ui5MiscUtilAdvancedTablar__grid") as HTMLElement;
+		assert.ok(grid, "grid element present");
+		assert.strictEqual(grid.getAttribute("role"), "list", "grid carries role=list");
+	},
+);
+
+QUnit.test("header omitted when title / header aggregation both empty", async (assert: Assert) => {
+	renderAdvancedTablar = createAdvancedTablar();
+	await render(renderAdvancedTablar);
+	const dom = renderAdvancedTablar.getDomRef() as HTMLElement;
+	assert.strictEqual(dom.querySelector(".ui5MiscUtilAdvancedTablar__header"), null);
+});
+
+QUnit.test("header renders when title is set", async (assert: Assert) => {
+	renderAdvancedTablar = createAdvancedTablar({ title: "HU-001" });
+	await render(renderAdvancedTablar);
+	const dom = renderAdvancedTablar.getDomRef() as HTMLElement;
+	const header = dom.querySelector(".ui5MiscUtilAdvancedTablar__header");
+	assert.ok(header);
+	assert.strictEqual(
+		header?.querySelector(".ui5MiscUtilAdvancedTablar__title")?.textContent,
+		"HU-001",
+	);
+});
+
+QUnit.test("subtitle renders only when set", async (assert: Assert) => {
+	renderAdvancedTablar = createAdvancedTablar({ title: "X", subtitle: "Ready to ship" });
+	await render(renderAdvancedTablar);
+	const dom = renderAdvancedTablar.getDomRef() as HTMLElement;
+	assert.strictEqual(
+		dom.querySelector(".ui5MiscUtilAdvancedTablar__subtitle")?.textContent,
+		"Ready to ship",
+	);
+});
+
+QUnit.test(
+	"shell aria-labelledby resolves to header id when title is set",
+	async (assert: Assert) => {
+		renderAdvancedTablar = createAdvancedTablar({ title: "Dock Y" });
+		await render(renderAdvancedTablar);
+		const dom = renderAdvancedTablar.getDomRef() as HTMLElement;
+		const header = dom.querySelector(".ui5MiscUtilAdvancedTablar__header") as HTMLElement;
+		const shell = dom.querySelector(".ui5MiscUtilAdvancedTablar__shell") as HTMLElement;
+		assert.ok(header, "header rendered");
+		assert.strictEqual(
+			shell.getAttribute("aria-labelledby"),
+			header.id,
+			"shell aria-labelledby points to header",
+		);
+	},
+);
+
+QUnit.test(
+	"shell has no role=region and no aria-labelledby when no label source is present",
+	async (assert: Assert) => {
+		renderAdvancedTablar = createAdvancedTablar();
+		await render(renderAdvancedTablar);
+		const dom = renderAdvancedTablar.getDomRef() as HTMLElement;
+		const shell = dom.querySelector(".ui5MiscUtilAdvancedTablar__shell") as HTMLElement;
+		// An unnamed region landmark is an ARIA 1.2 / APG violation and SRs
+		// drop it from the landmarks list; the shell falls back to a plain
+		// div when neither `title`, `header` aggregation, nor `ariaLabelledBy`
+		// provides a name source.
+		assert.notOk(shell.hasAttribute("role"), "no role on shell when unlabelled");
+		assert.notOk(
+			shell.hasAttribute("aria-labelledby"),
+			"no aria-labelledby when no label source",
+		);
+	},
+);
+
+QUnit.test("header aggregation overrides property-based header", async (assert: Assert) => {
+	renderAdvancedTablar = createAdvancedTablar({
+		title: "Hidden",
+		header: [new Text({ text: "Custom header" })],
+	});
+	await render(renderAdvancedTablar);
+	const dom = renderAdvancedTablar.getDomRef() as HTMLElement;
+	const header = dom.querySelector(".ui5MiscUtilAdvancedTablar__header") as HTMLElement;
+	assert.ok(header, "header element present");
+	assert.strictEqual(
+		header.querySelector(".ui5MiscUtilAdvancedTablar__title"),
+		null,
+		"property-based title span is not rendered",
+	);
+	assert.ok(header.textContent?.includes("Custom header"), "consumer control text is present");
+});
+
+QUnit.test("design variant class moved from root to shell", async (assert: Assert) => {
+	renderAdvancedTablar = createAdvancedTablar({ design: "Blue" });
+	await render(renderAdvancedTablar);
+	const dom = renderAdvancedTablar.getDomRef() as HTMLElement;
+	const shell = dom.querySelector(".ui5MiscUtilAdvancedTablar__shell") as HTMLElement;
+	assert.ok(
+		shell.classList.contains("ui5MiscUtilAdvancedTablar__shell--design-blue"),
+		"shell carries design variant class",
+	);
+	assert.notOk(
+		dom.classList.contains("ui5MiscUtilAdvancedTablar--design-blue"),
+		"root wrapper does not carry design variant class",
 	);
 });
 
@@ -1918,9 +2095,13 @@ function calcCellAtClientPoint(
 	clientX: number,
 	clientY: number,
 ): { column: number; row: number } {
-	const dom = t.getDomRef() as HTMLElement;
-	const rect = dom.getBoundingClientRect();
-	const tracks = mouseMappingInternals(t)._readGridTracks(dom);
+	// Runtime pixel-to-cell math reads from the inner `.ui5MiscUtilAdvancedTablar__grid`
+	// element, not the outer control DOM (which is a flex wrapper around header + shell).
+	// Mirror that here so the test exercises the same lookup path.
+	const root = t.getDomRef() as HTMLElement;
+	const grid = root.querySelector(".ui5MiscUtilAdvancedTablar__grid") as HTMLElement;
+	const rect = grid.getBoundingClientRect();
+	const tracks = mouseMappingInternals(t)._readGridTracks(grid);
 	// Mirror the chain in _onDragStart / _onDragOver / _onDrop.
 	return AdvancedTablarGridHelper.calculatePosition(
 		t.getRotation(),
@@ -2764,28 +2945,31 @@ QUnit.test("design property emits the expected modifier class", async (assert: A
 	const t = createAdvancedTablar({ design: "Blue" });
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
+	const shell = () =>
+		t.getDomRef()!.querySelector(".ui5MiscUtilAdvancedTablar__shell") as HTMLElement;
 	assert.ok(
-		t.getDomRef()!.classList.contains("ui5MiscUtilAdvancedTablar--design-blue"),
-		"Blue variant class present",
+		shell().classList.contains("ui5MiscUtilAdvancedTablar__shell--design-blue"),
+		"Blue variant class present on shell",
 	);
 	t.setDesign("Red");
 	await nextUIUpdate();
 	assert.ok(
-		t.getDomRef()!.classList.contains("ui5MiscUtilAdvancedTablar--design-red"),
-		"Red variant class present after setDesign",
+		shell().classList.contains("ui5MiscUtilAdvancedTablar__shell--design-red"),
+		"Red variant class present on shell after setDesign",
 	);
 	assert.notOk(
-		t.getDomRef()!.classList.contains("ui5MiscUtilAdvancedTablar--design-blue"),
+		shell().classList.contains("ui5MiscUtilAdvancedTablar__shell--design-blue"),
 		"Blue variant class removed after switching to Red",
 	);
 	t.destroy();
 });
 
-QUnit.test("design=None sets border: 0 on the DOM element", async (assert: Assert) => {
+QUnit.test("design=None sets border: 0 on the shell", async (assert: Assert) => {
 	const t = createAdvancedTablar({ design: "None" });
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
-	const style = window.getComputedStyle(t.getDomRef()!);
+	const shell = t.getDomRef()!.querySelector(".ui5MiscUtilAdvancedTablar__shell") as HTMLElement;
+	const style = window.getComputedStyle(shell);
 	assert.strictEqual(style.borderTopWidth, "0px", "border-top-width is 0 for None");
 	assert.strictEqual(style.borderRightWidth, "0px", "border-right-width is 0 for None");
 	assert.strictEqual(style.borderBottomWidth, "0px", "border-bottom-width is 0 for None");
@@ -3296,17 +3480,20 @@ QUnit.test("press event still fires on a locked item", async (assert: Assert) =>
 		pressed = true;
 	});
 
-	// Simulate using ontap directly to check if press works at all
+	// Synthetic ontap with the locked item as target. Matches what the
+	// browser sets event.target to when a user clicks the rendered cell. The
+	// dispatch resolves the item via Element.closestTo.
 	const advancedtablarInternal = advancedtablar as unknown as {
-		ontap(event: { originalEvent?: { clientX: number; clientY: number } }): void;
+		ontap(event: { target: Node; originalEvent?: { clientX: number; clientY: number } }): void;
 	};
-	const advancedtablarDom = advancedtablar.getDomRef() as HTMLElement;
-	const rect = advancedtablarDom.getBoundingClientRect();
+	const itemDom = item.getDomRef() as HTMLElement;
+	const rect = itemDom.getBoundingClientRect();
 
 	advancedtablarInternal.ontap({
+		target: itemDom,
 		originalEvent: {
-			clientX: rect.left + 10,
-			clientY: rect.top + 10,
+			clientX: rect.left + 5,
+			clientY: rect.top + 5,
 		},
 	});
 
@@ -3314,3 +3501,493 @@ QUnit.test("press event still fires on a locked item", async (assert: Assert) =>
 
 	advancedtablar.destroy();
 });
+
+QUnit.test(
+	"press does not fire when the click lands on the property-driven header",
+	async (assert: Assert) => {
+		const item = createItem({ key: "a", column: 1, row: 1 });
+		const advancedtablar = createAdvancedTablar({
+			columns: 2,
+			rows: 2,
+			title: "HU-001",
+			subtitle: "Bay A",
+			items: [item],
+		});
+		advancedtablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let pressed = false;
+		advancedtablar.attachPress(() => {
+			pressed = true;
+		});
+
+		const advancedtablarInternal = advancedtablar as unknown as {
+			ontap(event: {
+				target: Node;
+				originalEvent?: { clientX: number; clientY: number };
+			}): void;
+		};
+		const headerDom = advancedtablar
+			.getDomRef()!
+			.querySelector(".ui5MiscUtilAdvancedTablar__header") as HTMLElement;
+		assert.ok(headerDom, "property-driven header rendered");
+		const rect = headerDom.getBoundingClientRect();
+
+		advancedtablarInternal.ontap({
+			target: headerDom,
+			originalEvent: {
+				clientX: rect.left + 5,
+				clientY: rect.top + 5,
+			},
+		});
+
+		assert.notOk(pressed, "press did not fire for header click");
+
+		advancedtablar.destroy();
+	},
+);
+
+QUnit.test(
+	"press does not fire when the click lands inside the header aggregation",
+	async (assert: Assert) => {
+		const headerChild = new Text({ text: "HU-001" });
+		const item = createItem({ key: "a", column: 1, row: 1 });
+		const advancedtablar = createAdvancedTablar({
+			columns: 2,
+			rows: 2,
+			items: [item],
+		});
+		advancedtablar.addAggregation("header", headerChild);
+		advancedtablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let pressed = false;
+		advancedtablar.attachPress(() => {
+			pressed = true;
+		});
+
+		const advancedtablarInternal = advancedtablar as unknown as {
+			ontap(event: {
+				target: Node;
+				originalEvent?: { clientX: number; clientY: number };
+			}): void;
+		};
+		const headerChildDom = headerChild.getDomRef() as HTMLElement;
+		assert.ok(headerChildDom, "aggregation header child rendered");
+		const rect = headerChildDom.getBoundingClientRect();
+
+		advancedtablarInternal.ontap({
+			target: headerChildDom,
+			originalEvent: {
+				clientX: rect.left + 5,
+				clientY: rect.top + 5,
+			},
+		});
+
+		assert.notOk(pressed, "press did not fire for header aggregation click");
+
+		advancedtablar.destroy();
+	},
+);
+
+// ============================================================
+// Module: AdvancedTablar - press dispatch under rotation
+// ============================================================
+//
+// Rotation rotates the *physical* grid relative to the logical model. The
+// press payload is logical (consumers think in model coordinates), so a
+// click on the same physical cell must yield different `column`/`row`
+// values per rotation. The dispatch primitives (`Element.closestTo` for
+// items, `_pixelToLogical` -> `mapPhysicalToLogical` for cell coords) are
+// rotation-agnostic by construction; this module locks that in.
+
+QUnit.module("AdvancedTablar - press dispatch under rotation");
+
+type RotationDeg = 0 | 90 | 180 | 270;
+
+interface RotatedScenario {
+	rotation: RotationDeg;
+	// Expected logical (column, row) when clicking the visual top-left cell of
+	// a 4-col x 3-row grid.
+	visualTopLeftLogical: { column: number; row: number };
+}
+
+// Expected logical (column, row) per rotation when the click hits the visual
+// top-left of a 4-col x 3-row grid (maxColumns=4, maxRows=3 in the model).
+// Derived from `mapPhysicalToLogical(physCol=1, physRow=1, 4, 3, rot)`:
+// - 0°:   identity                                  -> (1, 1)
+// - 90°:  { col: physRow, row: maxRows-physCol+1 }  -> (1, 3)
+// - 180°: { col: maxCols-physCol+1, row: maxRows-physRow+1 } -> (4, 3)
+// - 270°: { col: maxCols-physRow+1, row: physCol }  -> (4, 1)
+const rotationScenarios: RotatedScenario[] = [
+	{ rotation: 0, visualTopLeftLogical: { column: 1, row: 1 } },
+	{ rotation: 90, visualTopLeftLogical: { column: 1, row: 3 } },
+	{ rotation: 180, visualTopLeftLogical: { column: 4, row: 3 } },
+	{ rotation: 270, visualTopLeftLogical: { column: 4, row: 1 } },
+];
+
+for (const scenario of rotationScenarios) {
+	QUnit.test(
+		`item click resolves to the underlying item via closestTo at rotation ${scenario.rotation}°`,
+		async (assert: Assert) => {
+			const item = createItem({ key: "a", column: 1, row: 1 });
+			const advancedtablar = createAdvancedTablar({
+				columns: 4,
+				rows: 3,
+				cellWidth: "60px",
+				cellHeight: "60px",
+				gap: "0px",
+				rotation: scenario.rotation,
+				items: [item],
+			});
+			advancedtablar.placeAt("qunit-fixture");
+			await nextUIUpdate();
+
+			let pressed: { column: number; row: number; itemKey: string | null } | undefined;
+			advancedtablar.attachPress((e) => {
+				pressed = {
+					column: e.getParameter("column") as number,
+					row: e.getParameter("row") as number,
+					itemKey:
+						(e.getParameter("item") as AdvancedTablarItem | null)?.getKey() ?? null,
+				};
+			});
+
+			const advancedtablarInternal = advancedtablar as unknown as {
+				ontap(event: {
+					target: Node;
+					originalEvent?: { clientX: number; clientY: number };
+				}): void;
+			};
+			const itemDom = item.getDomRef() as HTMLElement;
+			const rect = itemDom.getBoundingClientRect();
+
+			advancedtablarInternal.ontap({
+				target: itemDom,
+				originalEvent: {
+					clientX: rect.left + rect.width / 2,
+					clientY: rect.top + rect.height / 2,
+				},
+			});
+
+			assert.ok(pressed, "press fired");
+			assert.strictEqual(
+				pressed!.itemKey,
+				"a",
+				"Element.closestTo resolved the rotated item",
+			);
+			// Item-hit press always reports the item's logical anchor,
+			// regardless of rotation or sub-cell click position.
+			assert.strictEqual(pressed!.column, 1, "press column == item.getColumn()");
+			assert.strictEqual(pressed!.row, 1, "press row == item.getRow()");
+			advancedtablar.destroy();
+		},
+	);
+
+	QUnit.test(
+		`empty-cell click reports logical coordinates at rotation ${scenario.rotation}°`,
+		async (assert: Assert) => {
+			const advancedtablar = createAdvancedTablar({
+				columns: 4,
+				rows: 3,
+				cellWidth: "60px",
+				cellHeight: "60px",
+				gap: "0px",
+				rotation: scenario.rotation,
+			});
+			advancedtablar.placeAt("qunit-fixture");
+			await nextUIUpdate();
+
+			let pressed: { column: number; row: number; itemKey: string | null } | undefined;
+			advancedtablar.attachPress((e) => {
+				pressed = {
+					column: e.getParameter("column") as number,
+					row: e.getParameter("row") as number,
+					itemKey:
+						(e.getParameter("item") as AdvancedTablarItem | null)?.getKey() ?? null,
+				};
+			});
+
+			const grid = advancedtablar
+				.getDomRef()!
+				.querySelector(".ui5MiscUtilAdvancedTablar__grid") as HTMLElement;
+			const rect = grid.getBoundingClientRect();
+
+			const advancedtablarInternal = advancedtablar as unknown as {
+				ontap(event: {
+					target: Node;
+					originalEvent?: { clientX: number; clientY: number };
+				}): void;
+			};
+
+			// Click the visual top-left cell. The expected logical coordinates
+			// flip per rotation per the table above.
+			advancedtablarInternal.ontap({
+				target: grid,
+				originalEvent: {
+					clientX: rect.left + 5,
+					clientY: rect.top + 5,
+				},
+			});
+
+			assert.ok(pressed, "press fired");
+			assert.strictEqual(pressed!.itemKey, null, "no item under empty cell");
+			assert.strictEqual(
+				pressed!.column,
+				scenario.visualTopLeftLogical.column,
+				`logical column for rotation ${scenario.rotation}°`,
+			);
+			assert.strictEqual(
+				pressed!.row,
+				scenario.visualTopLeftLogical.row,
+				`logical row for rotation ${scenario.rotation}°`,
+			);
+			advancedtablar.destroy();
+		},
+	);
+
+	QUnit.test(
+		`header click does not fire press at rotation ${scenario.rotation}°`,
+		async (assert: Assert) => {
+			const advancedtablar = createAdvancedTablar({
+				columns: 4,
+				rows: 3,
+				cellWidth: "60px",
+				cellHeight: "60px",
+				gap: "0px",
+				rotation: scenario.rotation,
+				title: "HU-001",
+				subtitle: "Bay A",
+			});
+			advancedtablar.placeAt("qunit-fixture");
+			await nextUIUpdate();
+
+			let pressed = false;
+			advancedtablar.attachPress(() => {
+				pressed = true;
+			});
+
+			const headerDom = advancedtablar
+				.getDomRef()!
+				.querySelector(".ui5MiscUtilAdvancedTablar__header") as HTMLElement;
+			const rect = headerDom.getBoundingClientRect();
+
+			const advancedtablarInternal = advancedtablar as unknown as {
+				ontap(event: {
+					target: Node;
+					originalEvent?: { clientX: number; clientY: number };
+				}): void;
+			};
+			advancedtablarInternal.ontap({
+				target: headerDom,
+				originalEvent: { clientX: rect.left + 5, clientY: rect.top + 5 },
+			});
+
+			assert.notOk(pressed, "header click suppressed by surface guard");
+			advancedtablar.destroy();
+		},
+	);
+}
+
+// ============================================================
+// Module: AdvancedTablar - press dispatch across cell sizes / designs
+// ============================================================
+
+QUnit.module("AdvancedTablar - press dispatch across configurations");
+
+const cellSizeScenarios: Array<{ name: string; cellWidth: string; cellHeight: string }> = [
+	{ name: "fr-distributed", cellWidth: "1fr", cellHeight: "1fr" },
+	{ name: "fixed-px", cellWidth: "80px", cellHeight: "60px" },
+	{ name: "auto-content", cellWidth: "auto", cellHeight: "auto" },
+	{ name: "minmax-clamped", cellWidth: "minmax(40px, 80px)", cellHeight: "60px" },
+];
+
+for (const sizing of cellSizeScenarios) {
+	QUnit.test(`item click resolves with cell sizing ${sizing.name}`, async (assert: Assert) => {
+		const item = createItem({ key: "a", column: 2, row: 2 });
+		const advancedtablar = createAdvancedTablar({
+			columns: 3,
+			rows: 3,
+			cellWidth: sizing.cellWidth,
+			cellHeight: sizing.cellHeight,
+			gap: "0px",
+			width: "300px",
+			height: "180px",
+			items: [item],
+		});
+		advancedtablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let pressed: { itemKey: string | null } | undefined;
+		advancedtablar.attachPress((e) => {
+			pressed = { itemKey: e.getParameter("item")?.getKey() ?? null };
+		});
+
+		const advancedtablarInternal = advancedtablar as unknown as {
+			ontap(event: {
+				target: Node;
+				originalEvent?: { clientX: number; clientY: number };
+			}): void;
+		};
+		const itemDom = item.getDomRef() as HTMLElement;
+		const rect = itemDom.getBoundingClientRect();
+
+		advancedtablarInternal.ontap({
+			target: itemDom,
+			originalEvent: {
+				clientX: rect.left + rect.width / 2,
+				clientY: rect.top + rect.height / 2,
+			},
+		});
+
+		assert.ok(pressed, "press fired");
+		assert.strictEqual(
+			pressed!.itemKey,
+			"a",
+			"closestTo resolves the item regardless of track sizing",
+		);
+		advancedtablar.destroy();
+	});
+}
+
+const designScenarios: Array<"Grey" | "Blue" | "Red" | "White" | "None"> = [
+	"Grey",
+	"Blue",
+	"Red",
+	"White",
+	"None",
+];
+
+for (const design of designScenarios) {
+	QUnit.test(`header click suppressed under design ${design}`, async (assert: Assert) => {
+		const advancedtablar = createAdvancedTablar({
+			columns: 3,
+			rows: 2,
+			cellWidth: "60px",
+			cellHeight: "60px",
+			gap: "0px",
+			design,
+			title: "HU-001",
+		});
+		advancedtablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let pressed = false;
+		advancedtablar.attachPress(() => {
+			pressed = true;
+		});
+
+		const headerDom = advancedtablar
+			.getDomRef()!
+			.querySelector(".ui5MiscUtilAdvancedTablar__header") as HTMLElement;
+		const rect = headerDom.getBoundingClientRect();
+
+		const advancedtablarInternal = advancedtablar as unknown as {
+			ontap(event: {
+				target: Node;
+				originalEvent?: { clientX: number; clientY: number };
+			}): void;
+		};
+		advancedtablarInternal.ontap({
+			target: headerDom,
+			originalEvent: { clientX: rect.left + 5, clientY: rect.top + 5 },
+		});
+
+		assert.notOk(pressed, `header click suppressed for design=${design}`);
+		advancedtablar.destroy();
+	});
+}
+
+QUnit.test(
+	"isMarked guard: a child handler that calls setMarked suppresses the parent press",
+	async (assert: Assert) => {
+		const item = createItem({ key: "a", column: 1, row: 1 });
+		const advancedtablar = createAdvancedTablar({
+			columns: 2,
+			rows: 2,
+			cellWidth: "60px",
+			cellHeight: "60px",
+			gap: "0px",
+			items: [item],
+		});
+		advancedtablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let pressed = false;
+		advancedtablar.attachPress(() => {
+			pressed = true;
+		});
+
+		const advancedtablarInternal = advancedtablar as unknown as {
+			ontap(event: {
+				target: Node;
+				originalEvent?: { clientX: number; clientY: number };
+				isMarked: () => boolean;
+			}): void;
+		};
+		const itemDom = item.getDomRef() as HTMLElement;
+		const rect = itemDom.getBoundingClientRect();
+
+		advancedtablarInternal.ontap({
+			target: itemDom,
+			originalEvent: { clientX: rect.left + 5, clientY: rect.top + 5 },
+			isMarked: () => true,
+		});
+
+		assert.notOk(pressed, "isMarked() === true suppresses the parent press");
+		advancedtablar.destroy();
+	},
+);
+
+QUnit.test(
+	"item-hit press reports the item's anchor, not the clicked sub-cell of a spanning footprint",
+	async (assert: Assert) => {
+		// Item at (1, 1) spanning 2 columns. A click on the second sub-cell
+		// must still report column 1, row 1 (the anchor), matching Tablar
+		// and sap.m.List#itemPress semantics.
+		const item = createItem({ key: "spanned", column: 1, row: 1, columnSpan: 2, rowSpan: 1 });
+		const advancedtablar = createAdvancedTablar({
+			columns: 3,
+			rows: 1,
+			cellWidth: "60px",
+			cellHeight: "60px",
+			gap: "0px",
+			items: [item],
+		});
+		advancedtablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let pressed: { column: number; row: number; itemKey: string | null } | undefined;
+		advancedtablar.attachPress((e) => {
+			pressed = {
+				column: e.getParameter("column") as number,
+				row: e.getParameter("row") as number,
+				itemKey: (e.getParameter("item") as AdvancedTablarItem | null)?.getKey() ?? null,
+			};
+		});
+
+		const advancedtablarInternal = advancedtablar as unknown as {
+			ontap(event: {
+				target: Node;
+				originalEvent?: { clientX: number; clientY: number };
+			}): void;
+		};
+		const itemDom = item.getDomRef() as HTMLElement;
+		const rect = itemDom.getBoundingClientRect();
+		// Aim for the second sub-cell (75% across the spanning footprint).
+		advancedtablarInternal.ontap({
+			target: itemDom,
+			originalEvent: {
+				clientX: rect.left + rect.width * 0.75,
+				clientY: rect.top + rect.height / 2,
+			},
+		});
+
+		assert.deepEqual(
+			pressed,
+			{ column: 1, row: 1, itemKey: "spanned" },
+			"press reports the item's anchor (1, 1), not the clicked sub-cell (2, 1)",
+		);
+		advancedtablar.destroy();
+	},
+);

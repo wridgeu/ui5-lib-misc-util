@@ -120,6 +120,18 @@
 								<CheckBox text="Debug grid" selected="{playground>/showGrid}" />
 							</VBox>
 						</HBox>
+
+						<!-- Row 4: Outer shell header (title + subtitle + shell state). -->
+						<HBox alignItems="End" wrap="Wrap" class="sapUiTinyMarginTop">
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Title" labelFor="huTitleInput" />
+								<Input id="huTitleInput" value="{playground>/title}" width="13rem" valueLiveUpdate="true" placeholder="HU-001" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="Subtitle" labelFor="huSubtitleInput" />
+								<Input id="huSubtitleInput" value="{playground>/subtitle}" width="15rem" valueLiveUpdate="true" placeholder="Ready to ship" />
+							</VBox>
+						</HBox>
 					</VBox>
 				</Panel>
 
@@ -183,6 +195,8 @@
 						gap="{playground>/gap}"
 						cornerShape="{playground>/cornerShape}"
 						design="{playground>/design}"
+						title="{playground>/title}"
+						subtitle="{playground>/subtitle}"
 						dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
 						showGrid="{playground>/showGrid}"
 						press=".onCellPress"
@@ -206,11 +220,23 @@
 						gap="{playground>/gap}"
 						cornerShape="{playground>/cornerShape}"
 						design="{playground>/design}"
+						title="{playground>/title}"
+						subtitle="{playground>/subtitle}"
 						dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
 						showGrid="{playground>/showGrid}"
 						press=".onCellPress"
 						dropRequested=".onDropRequested"
 						drop=".onCellDrop">
+						<!--
+							The content preset demonstrates the `header` aggregation path:
+							when this slot is filled, the renderer skips the `title` /
+							`subtitle` property path (the Row 4 inputs) entirely and the
+							consumer's controls own the header band.
+						-->
+						<tablar:header>
+							<Title text="HU-001" level="H4" />
+							<ObjectStatus state="Success" text="Ready to ship" />
+						</tablar:header>
 						<tablar:TablarItem key="dash-1" column="1" row="1" columnSpan="2" rowSpan="1" state="success">
 							<VBox>
 								<Title text="Dashboard" level="H6" />

@@ -1,3 +1,10 @@
+---
+status: completed
+date: 2026-04-17
+related_spec: docs/specs/2026-04-17-binvis-to-tote-reshape-design.md
+note: Plan executed and shipped. The `huident` property referenced in steps was later replaced by the generic title / subtitle / header-aggregation API under issue #48 (gridvis outer shell). Plan retained as historical record.
+---
+
 # BinVis-to-Tote reshape implementation plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.

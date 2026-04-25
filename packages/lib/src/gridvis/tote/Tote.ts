@@ -6,6 +6,17 @@ import type ToteSegment from "./ToteSegment";
 import { applyStartCorner, clampSpan, parseLogPos } from "./ToteGridHelper";
 
 /**
+ * Augmentation for the `isMarked` / `setMarked` runtime extensions UI5
+ * applies to `jQuery.Event` (see `sap/ui/events/jquery/EventExtension.js`).
+ * The `@openui5/types` package does not declare these yet, so consumers of
+ * the cooperative event-marking protocol need to augment locally.
+ */
+type MarkedEvent = {
+	isMarked?(key?: string): boolean;
+	setMarked?(key?: string): void;
+};
+
+/**
  * `ItemNavigation` subclass that keeps the inherited `onfocusin` roving-
  * tabindex behaviour but no-ops the default navigation handlers, so
  * `Tote`'s own span-aware handlers stay authoritative. Mirrors
@@ -30,7 +41,8 @@ class ToteFocusDelegate extends ItemNavigation {
  * A container control visualizing one top-level handling unit and its
  * sub-HU compartments. Each `ToteSegment` declares its logical position
  * and optional span; the control places segments on a CSS Grid and
- * renders an outer HU shell with `huident`, `title`, `subtitle`.
+ * renders an outer shell whose header is driven by `title` / `subtitle`
+ * or the `header` aggregation.
  *
  * Prominently used in EWM pick-to-tote and put-to-tote scenarios.
  *
@@ -65,10 +77,10 @@ export default class Tote extends Control {
 				defaultValue: "Rounded",
 			},
 			/** Grid columns. Hard-capped at 9; values above 9 are clamped with a console warning. */
-			columns: { type: "int", group: "Data", defaultValue: 2 },
+			columns: { type: "int", group: "Dimension", defaultValue: 2 },
 			/**
 			 * Alignment of the header text when the property-based header path is active
-			 * (i.e. when `huident` or `title` is set and the `header` aggregation is empty).
+			 * (i.e. when `title` is set and the `header` aggregation is empty).
 			 * Maps to the `text-align` value applied inline on the header element via
 			 * the `--ui5MiscUtilTote-headerAlign` CSS custom property.
 			 * Has no effect when the `header` aggregation is filled; consumer controls
@@ -79,10 +91,8 @@ export default class Tote extends Control {
 				group: "Appearance",
 				defaultValue: "Begin",
 			},
-			/** Identifier of the top HU (rendered in the header when set). */
-			huident: { type: "string", group: "Data", defaultValue: "" },
 			/** Grid rows. Hard-capped at 9; values above 9 are clamped with a console warning. */
-			rows: { type: "int", group: "Data", defaultValue: 2 },
+			rows: { type: "int", group: "Dimension", defaultValue: 2 },
 			/** Key of the currently selected segment. Two-way bindable. */
 			selectedKey: { type: "string", group: "Data", defaultValue: "" },
 			/** Which visual corner maps to LogPos 1,1. */
@@ -91,9 +101,9 @@ export default class Tote extends Control {
 				group: "Appearance",
 				defaultValue: "TopLeft",
 			},
-			/** Optional subtitle rendered below the title. */
+			/** Optional secondary label rendered below the title. */
 			subtitle: { type: "string", group: "Data", defaultValue: "" },
-			/** Optional display title override (takes precedence over huident). */
+			/** Primary label rendered in the header above the shell. Typically the handling-unit identifier in EWM scenarios. */
 			title: { type: "string", group: "Data", defaultValue: "" },
 		},
 		associations: {
@@ -106,7 +116,7 @@ export default class Tote extends Control {
 		aggregations: {
 			/**
 			 * Custom header content. When non-empty, overrides the default
-			 * header rendering driven by `huident` / `title` / `subtitle` /
+			 * header rendering driven by `title` / `subtitle` /
 			 * `headerTextAlign`. Drop a `Title` element with your own
 			 * `textAlign` here for one-off styling, or any combination of
 			 * controls for richer header content (status badges, icons, etc.).
@@ -114,6 +124,14 @@ export default class Tote extends Control {
 			 * For toolbars or buttons in the header chrome, prefer wrapping
 			 * the Tote in a `sap.m.Panel` and using its `headerToolbar`
 			 * aggregation rather than filling this slot with a Toolbar.
+			 *
+			 * Accessibility contract: at least one child of this aggregation
+			 * must contribute to the accessible name (visible text, `tooltip`,
+			 * `alt`, `aria-label`), because the shell's `role=region`
+			 * landmark is labelled via `aria-labelledby` pointing at this
+			 * block. Filling the aggregation with label-less controls (e.g.
+			 * a decorative icon) results in an unnamed region, which
+			 * screen readers typically drop from the landmarks list.
 			 */
 			header: {
 				type: "sap.ui.core.Control",
@@ -259,9 +277,6 @@ export default class Tote extends Control {
 	getHeight(): string {
 		return this.getProperty("height");
 	}
-	getHuident(): string {
-		return this.getProperty("huident");
-	}
 	getRows(): number {
 		return this.getProperty("rows");
 	}
@@ -324,15 +339,26 @@ export default class Tote extends Control {
 		}
 	}
 
-	onclick(event: MouseEvent): void {
+	/**
+	 * Pointer activation. Listens on `tap` (UI5's mouse + touch unified
+	 * pseudo-event) rather than the DOM `click` event so the cooperative
+	 * `setMarked` / `isMarked` protocol works: child controls call
+	 * `oEvent.setMarked()` inside their own `ontap`, and that marking is only
+	 * visible on the same `jQuery.Event` instance. Mirrors `AdvancedTablar`
+	 * and `Tablar`.
+	 */
+	ontap(event: jQuery.Event & MarkedEvent): void {
+		if (event.isMarked?.()) return;
 		this._activateSegmentFromEvent(event);
 	}
 
-	onsapenter(event: jQuery.Event): void {
+	onsapenter(event: jQuery.Event & MarkedEvent): void {
+		if (event.isMarked?.()) return;
 		this._activateSegmentFromEvent(event);
 	}
 
-	onsapspace(event: jQuery.Event): void {
+	onsapspace(event: jQuery.Event & MarkedEvent): void {
+		if (event.isMarked?.()) return;
 		event.preventDefault();
 		this._activateSegmentFromEvent(event);
 	}

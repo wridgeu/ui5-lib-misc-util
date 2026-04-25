@@ -20,9 +20,9 @@ function createItem(settings?: MockTablarItemSettings) {
 	return new TablarItem(settings as unknown as TablarItemCtorArg);
 }
 
-/** Uniform CSS px track sizes for evenly-distributed grids. */
-function uniformTracks(count: number, sizePx: number): string[] {
-	return Array.from({ length: count }, () => `${sizePx}px`);
+/** Uniform pixel track sizes for evenly-distributed grids. */
+function uniformTracks(count: number, sizePx: number): number[] {
+	return Array.from({ length: count }, () => sizePx);
 }
 
 // ============================================================

@@ -1,8 +1,13 @@
+---
+status: implemented
+date: 2026-04-20
+issues: [61, 56, 60]
+note: OData V2/V4 mockserver and messaging/promisifier demos shipped. The WebSocket portion of #61 was deferred and tracked separately under #74 (websocket layered redesign).
+---
+
 # demo-app: EWM-themed OData V2 / V4 mock services + messaging and promisifier demos
 
-**Date:** 2026-04-20
 **Scope:** `packages/demo-app/webapp/**` (new mockdata, views, fragments, controller code), `packages/demo-app/ui5.yaml`, `packages/demo-app/package.json`, `packages/demo-app/webapp/manifest.json`, `packages/demo-app/webapp/i18n/i18n.properties`.
-**Related issues:** closes #61 (OData V2/V4 + messaging portion). The WebSocket portion of #61 is deferred to a follow-up issue. Feeds #56 (demo-app README) and #60 (MessageHandler + DialogManager composition docs).
 
 ## Summary
 

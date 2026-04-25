@@ -85,7 +85,7 @@ See: [`Dialog.controller.ts` lines 41-56](webapp/controller/Dialog.controller.ts
 
 ### Recipe: stack dialogs and close LIFO on Escape
 
-Opening a second dialog while the first is still open stacks them. UI5 closes them LIFO on Escape (inner first, then outer). The demo opens an outer dialog, hooks its `OPEN_INNER` event, and opens the inner from that hook.
+Opening a second dialog while the first is open stacks them. UI5 closes them LIFO on Escape (inner first, then outer). The demo opens an outer dialog, hooks its `OPEN_INNER` event, and opens the inner from that hook.
 
 ```typescript
 this.getOwnerComponent()
@@ -223,7 +223,7 @@ See: [`Messaging.controller.ts` lines 91-104](webapp/controller/Messaging.contro
 
 ## messageBoxSequencer
 
-`MessageBoxSequencer` serializes `MessageBox` calls so a second call arriving while a box is still open gets queued and shown after the first closes. The demo exercises batched queuing with a template (`Message #index`) and a hardcoded three-message queue.
+`MessageBoxSequencer` serializes `MessageBox` calls so a second call arriving while a box is open gets queued and shown after the first closes. The demo exercises batched queuing with a template (`Message #index`) and a hardcoded three-message queue.
 
 **Demo view:** [`view/MessageBoxSequencer.view.xml`](webapp/view/MessageBoxSequencer.view.xml) · [`controller/MessageBoxSequencer.controller.ts`](webapp/controller/MessageBoxSequencer.controller.ts)
 
@@ -333,7 +333,7 @@ svc.attachMessage((event) => {
 svc.send("hello", { action: "X" });
 ```
 
-Both observers can coexist on the same connection: a router-handled `PONG` frame still fires `attachMessage` listeners with the raw body. The router does not interpose on the transport.
+Both observers can coexist on the same connection: a router-handled `PONG` frame also fires `attachMessage` listeners with the raw body. The router does not interpose on the transport.
 
 ### Recipe: failing-endpoint simulator
 
@@ -365,7 +365,7 @@ A manual `Disconnect` button on the client closes with code 1000 and bypasses re
 - **PCP frames route via the `action` custom header field, plain frames via a flat `{ action, data }` JSON envelope.** This matches the PCP v1.0 spec's intent that applications carry routing metadata in header fields while the body holds the payload. The router's `sendAction` picks the right shape per mode; the middleware's decoder reads `pcpFields.action` in PCP mode and JSON-parses the body as `{ action, data }` in plain mode. Handlers do not see the distinction. The header field name and the envelope shape are hardcoded; if a peer uses something else, drop the router and subscribe to `service.attachMessage` directly.
 - **Action names are matched verbatim.** Case, whitespace, and Unicode are all significant. If a peer emits `"ORDER_UPDATE"` and you registered `"order_update"`, the frame falls through to `attachMessage` listeners and is not dispatched. Normalization, if you need it, is your responsibility on both register and decode sides.
 - **`registerAction` overwrites by name.** Registering `PING` twice replaces the first handler. `unregisterAction(name)` is the explicit removal path.
-- **Destruction order matters.** `router.destroy()` before `service.destroy()`. The router's `destroy` detaches its `message` listener; if the service is destroyed first, the EventProvider tear-down runs while the listener is still attached.
+- **Destruction order matters.** `router.destroy()` before `service.destroy()`. The router's `destroy` detaches its `message` listener; if the service is destroyed first, the EventProvider tear-down runs while the listener is attached.
 
 ---
 
@@ -757,6 +757,8 @@ Items bind column/row coordinates, spans, state, and `locked`. Container props (
     rotation="{= parseInt(${playground>/rotation}) }"
     cornerShape="{playground>/cornerShape}"
     design="{playground>/design}"
+    title="{playground>/title}"
+    subtitle="{playground>/subtitle}"
     dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
     swapMode="{playground>/swapMode}"
     dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"
@@ -777,7 +779,34 @@ Items bind column/row coordinates, spans, state, and `locked`. Container props (
 </advancedtablar:AdvancedTablar>
 ```
 
-See: [`GridvisAdvancedTablar.view.xml` lines 221-248](webapp/view/GridvisAdvancedTablar.view.xml#L221-L248).
+See: [`GridvisAdvancedTablar.view.xml` lines 233-262](webapp/view/GridvisAdvancedTablar.view.xml#L233-L262).
+
+### Recipe: outer shell header via properties or aggregation
+
+The playground's "Row 4" exposes `title` and `subtitle` as live inputs bound to the playground model, so you can watch the outer shell react without redrawing the grid. An empty `title` suppresses the header element entirely; any non-empty value surfaces the bold title line with the subtitle below it.
+
+```xml
+<advancedtablar:AdvancedTablar
+    title="{playground>/title}"
+    subtitle="{playground>/subtitle}"
+    ... >
+  ...
+</advancedtablar:AdvancedTablar>
+```
+
+For richer header content (a status badge next to the title, icons, a custom layout), skip the properties and fill the `header` aggregation. This mirrors the pattern the `Tote` EWM panel uses: when the aggregation is non-empty, the renderer ignores the property-driven path entirely. An `ObjectStatus` in the header is the idiomatic way to communicate HU-level status; there is no shell-level `state` property because the aggregation path already covers it with proper text and a11y.
+
+```xml
+<advancedtablar:AdvancedTablar ...>
+  <advancedtablar:header>
+    <Title text="HU-001" level="H4" />
+    <ObjectStatus state="Success" text="Ready to ship" />
+  </advancedtablar:header>
+  ...
+</advancedtablar:AdvancedTablar>
+```
+
+The shell is promoted to `role=region` only when a label source is present (`title`, `header` aggregation, or the `ariaLabelledBy` association); without any, the shell renders as a plain div so the landmarks list does not contain an unnamed region. When labelled, `aria-labelledby` points at the header id and appends any `ariaLabelledBy` consumer ids. The `__grid` inside carries `role=list`; item cells carry `role=listitem` with `aria-posinset` / `aria-setsize` (matching `sap.f.GridContainer`). Design variants live on the shell: `.ui5MiscUtilAdvancedTablar__shell--design-{variant}`.
 
 ### Recipe: rotation-aware custom content
 
@@ -797,7 +826,7 @@ When custom content via the `content` aggregation needs to react to the item's r
 </advancedtablar:AdvancedTablarItem>
 ```
 
-See: [`GridvisAdvancedTablar.view.xml` lines 269-279](webapp/view/GridvisAdvancedTablar.view.xml#L269-L279).
+See: [`GridvisAdvancedTablar.view.xml` lines 295-305](webapp/view/GridvisAdvancedTablar.view.xml#L295-L305).
 
 ### Recipe: `dropFilter` for position-based drop rules
 
@@ -842,6 +871,8 @@ Bind `state` to a model path and let the library's four default states (`success
     gap="{playground>/gap}"
     cornerShape="{playground>/cornerShape}"
     design="{playground>/design}"
+    title="{playground>/title}"
+    subtitle="{playground>/subtitle}"
     dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
     press=".onCellPress"
     dropRequested=".onDropRequested"
@@ -857,7 +888,11 @@ Bind `state` to a model path and let the library's four default states (`success
 </tablar:Tablar>
 ```
 
-See: [`GridvisTablar.view.xml` lines 178-199](webapp/view/GridvisTablar.view.xml#L178-L199).
+See: [`GridvisTablar.view.xml` lines 190-213](webapp/view/GridvisTablar.view.xml#L190-L213).
+
+### Recipe: outer shell header via properties or aggregation
+
+`Tablar` exposes the same outer-shell contract as `AdvancedTablar`: property-driven (`title` / `subtitle` / `headerTextAlign`) or aggregation-driven via `header`. See [`gridvis/advancedtablar` § Recipe: outer shell header](#recipe-outer-shell-header-via-properties-or-aggregation) for the shape; the only difference is the CSS prefix (`ui5MiscUtilTablar__shell--...`).
 
 ### Recipe: arbitrary SAPUI5 content inside `TablarItem`
 
@@ -878,7 +913,7 @@ See: [`GridvisTablar.view.xml` lines 178-199](webapp/view/GridvisTablar.view.xml
 </tablar:TablarItem>
 ```
 
-See: [`GridvisTablar.view.xml` lines 214-230](webapp/view/GridvisTablar.view.xml#L214-L230).
+See: [`GridvisTablar.view.xml` lines 240-262](webapp/view/GridvisTablar.view.xml#L240-L262).
 
 ### When to prefer Tablar over AdvancedTablar
 
@@ -927,7 +962,7 @@ See: [`ToteSegmentMaterialContent.fragment.xml` lines 23-35](webapp/fragment/Tot
 
 ### Recipe: header aggregation override
 
-Setting `huident` / `title` / `subtitle` on `Tote` gets you the default property-based header. When you need richer header content (a status badge alongside the title, an icon, a custom layout), fill the `header` aggregation and the renderer skips the property-based path entirely. The consumer's controls manage their own alignment.
+Setting `title` / `subtitle` on `Tote` gets you the default property-based header. When you need richer header content (a status badge alongside the title, an icon, a custom layout), fill the `header` aggregation and the renderer skips the property-based path entirely. The consumer's controls manage their own alignment.
 
 ```xml
 <tote:Tote id="demo-tote-ewm"
@@ -939,12 +974,12 @@ Setting `huident` / `title` / `subtitle` on `Tote` gets you the default property
         <ObjectStatus state="Success" text="Ready to ship" />
     </tote:header>
     <tote:ToteSegment
-        key="{ewm>key}" logPos="{ewm>logPos}"
+        key="{ewm>huident}" logPos="{ewm>logPos}"
         columnSpan="{ewm>columnSpan}" rowSpan="{ewm>rowSpan}" />
 </tote:Tote>
 ```
 
-See: [`GridvisTote.view.xml` lines 119-134](webapp/view/GridvisTote.view.xml#L119-L134).
+See: [`GridvisTote.view.xml` lines 138-163](webapp/view/GridvisTote.view.xml#L138-L163).
 
 ### Recipe: toggle-off selection feedback
 
@@ -961,12 +996,12 @@ public onSegmentPress(event: Tote$SegmentPressEvent): void {
 }
 ```
 
-See: [`GridvisTote.controller.ts` lines 288-299](webapp/controller/GridvisTote.controller.ts#L288-L299).
+See: [`GridvisTote.controller.ts` lines 290-301](webapp/controller/GridvisTote.controller.ts#L290-L301).
 
 ### Known gotchas
 
 - **Responsive sizing prefers `renderType="Bare"` on wrapping FlexBoxes.** A default-renderType FlexBox wrapper around a `Tote` injects a `.sapMFlexItem` div sized to content, which breaks the `max-width: 100%` chain and the Tote stops shrinking with the viewport. `Bare` skips the wrapper and the chain holds.
-- Pressing an already-selected segment toggles the selection off: `selectedKey` returns to the empty string. `selectionChanged` is still `true`; the handler sees `key === previousSelectedKey`.
+- Pressing an already-selected segment toggles the selection off: `selectedKey` returns to the empty string. `selectionChanged` is `true`; the handler sees `key === previousSelectedKey`.
 - Setting `selectedKey` to a value that no current segment matches is silent: the stored value is kept and no segment receives the selected class. This supports late-binding scenarios where the target key is known before the segment data arrives.
 - `Tote`'s `header` aggregation is sized for identity content (titles, status badges, icons). For toolbars (action buttons, search inputs, multi-control layouts), wrap the Tote in `sap.m.Panel` and use its `headerToolbar` aggregation.
 - `columns` and `rows` hard-cap at 9: values above 9 are clamped with a console warning. `logPos` outside the 11..99 range (or with a 0 in the ones place) is rejected, not clamped: the segment is not placed.
@@ -1000,7 +1035,7 @@ See: [`Scanner.controller.ts` lines 45-58](webapp/controller/Scanner.controller.
 
 ### Recipe: parser callback for value normalization
 
-Attach a `parser` function; its return value replaces the control's value before `submit` fires. The scanner still receives the original scan as `rawValue` in the event payload:
+Attach a `parser` function; its return value replaces the control's value before `submit` fires. The scanner exposes the original scan as `rawValue` in the event payload:
 
 ```xml
 <scanner:ScannerInput id="digitsOnlyInput" placeholder="e.g. abc123def -&gt; 123" parser=".onParseDigits" submit=".onSubmit" />
@@ -1016,7 +1051,7 @@ See: [`Scanner.controller.ts` lines 31-33](webapp/controller/Scanner.controller.
 
 ### Recipe: clearOnSubmit for rapid repeat-scan workflows
 
-Set `clearOnSubmit="true"` so the field empties after each submit. The attached listener still observes the submitted value via `event.getParameter("value")`:
+Set `clearOnSubmit="true"` so the field empties after each submit. The attached listener observes the submitted value via `event.getParameter("value")`:
 
 ```xml
 <scanner:ScannerInput id="clearInput" placeholder="Scan, submit, repeat" clearOnSubmit="true" submit=".onSubmit" />

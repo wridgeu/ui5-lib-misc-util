@@ -1,3 +1,10 @@
+---
+status: completed
+date: 2026-04-20
+related_spec: docs/specs/2026-04-20-demo-ewm-mockserver-design.md
+note: Plan executed and shipped. WebSocket portion deferred to plan 2026-04-22-websocket-layered-redesign-plan.
+---
+
 # demo-app: EWM OData V2/V4 mock + messaging/promisifier demos (Implementation Plan)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.

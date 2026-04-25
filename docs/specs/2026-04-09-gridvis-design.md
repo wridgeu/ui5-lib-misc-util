@@ -1,7 +1,11 @@
+---
+status: superseded
+date: 2026-04-09
+note: Superseded by the gridvis sections in packages/lib/README.md, which are the source of truth for the shipped API. Body retained for traceability.
+---
+
 # gridvis Module Design Specification
 
-**Date:** 2026-04-09
-**Status:** Historical. Superseded by the gridvis sections in [`packages/lib/README.md`](../../packages/lib/README.md), which are the source of truth for the shipped API.
 **Target UI5 Version:** OpenUI5 1.120+
 
 ## 1. Overview

@@ -1,8 +1,16 @@
+---
+status: implemented
+date: 2026-04-17
+issues: [12, 47]
+note: Tote / ToteSegment shipped. The `huident` property was later replaced by the generic title / subtitle / header-aggregation API under issue #48 (gridvis outer shell). This spec is a historical record of the original Tote design.
+---
+
 # gridvis: reshape BinVis into Tote (handling-unit container visualization)
 
-**Date:** 2026-04-17
 **Scope:** `ui5.misc.util.gridvis.binvis.*` (removed), `ui5.misc.util.gridvis.tote.*` (new)
 **Related issues:** closes #12; supersedes and closes #47; demo-title side task from #12 is absorbed
+
+> **Status note (2026-04-25):** Issue #48 (gridvis outer shell) replaced this spec's domain-specific `huident` property on `Tote` with the generic `title` / `subtitle` properties and a `header` aggregation shared across `AdvancedTablar`, `Tablar`, and `Tote`. Where this document refers to `huident` as a Tote property, treat the property as removed and consult `packages/lib/README.md § gridvis/tote` for the current API. The `huident` term still appears legitimately as a JSON model field name in demo recipes, since EWM Huident is the source value the demo binds to `title`.
 
 ## Summary
 

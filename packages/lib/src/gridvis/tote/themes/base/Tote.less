@@ -20,8 +20,10 @@
 //                                             radius regardless of shell sizing.
 //   --ui5MiscUtilToteSegment-minHeight        Minimum height of each segment tile (default: 3rem)
 //
-// The header (huident / title / subtitle) renders ABOVE the bordered shell,
-// left-aligned. The shell is a pure container body.
+// The header (title / subtitle, or a consumer-filled `header`
+// aggregation) renders ABOVE the bordered shell, start-aligned by default
+// (flow-relative; left in LTR, right in RTL). The shell is a pure
+// container body.
 //
 // Use the `cornerShape="Sharp"` property (or the --sharp modifier classes) to
 // force zero border-radius on both the shell and all segment tiles.
@@ -40,7 +42,9 @@
 }
 
 .ui5MiscUtilTote__header {
-	// Left-aligned title block above the shell.
+	// Header block above the shell; property-driven headers write the
+	// `--ui5MiscUtilTote-headerAlign` inline via the renderer so the
+	// text-align rule below picks the right value per instance.
 	padding: var(--ui5MiscUtilTote-headerPadding, 0);
 	display: flex;
 	flex-direction: column;
@@ -48,14 +52,19 @@
 	text-align: var(--ui5MiscUtilTote-headerAlign, start);
 }
 
+// Header typography. Defaults track the SAP "card-like header" scale
+// (`@sapFontHeader6Size` / `@sapFontSmallSize`, 0.875rem / 0.75rem in
+// Horizon). Consumers can override per-instance via the
+// `--ui5MiscUtilTote-titleFontSize` / `--ui5MiscUtilTote-subtitleFontSize`
+// custom properties.
 .ui5MiscUtilTote__title {
 	font-weight: bold;
-	font-size: 1rem;
+	font-size: var(--ui5MiscUtilTote-titleFontSize, var(--sapFontHeader6Size));
 	color: var(--sapTitleColor);
 }
 
 .ui5MiscUtilTote__subtitle {
-	font-size: 0.875rem;
+	font-size: var(--ui5MiscUtilTote-subtitleFontSize, var(--sapFontSmallSize));
 	color: var(--sapContent_LabelColor);
 }
 
@@ -149,6 +158,22 @@
 .ui5MiscUtilToteSegment__subtitle {
 	font-size: 0.75rem;
 	color: var(--sapContent_LabelColor);
+}
+
+// Visually-hidden text used to announce segment state to screen readers.
+// Kept in the accessible tree (not `display: none` / `visibility: hidden`)
+// so AT reads it as segment content; clipped to 1x1 so it never affects
+// layout or paints.
+.ui5MiscUtilToteSegment__a11yText {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
 }
 
 // Outer wrapper has no radius of its own; class kept as a selector target for consumers / tests.

@@ -1,29 +1,16 @@
 import type TablarItem from "./TablarItem";
 
 /**
- * Parse a CSS track size string to a pixel number.
- * Only `px` values are supported directly (the runtime caller is expected to
- * read computed style, which always resolves to `px`). For any non-px value
- * (flexible tracks, `rem`, `auto`, etc.) that somehow reaches this path,
- * fall back to `0` so the caller's clamping logic still produces a valid
- * 1-based result.
- */
-function parseTrackPx(track: string): number {
-	const match = /^([\d.]+)px$/.exec(track.trim());
-	return match ? parseFloat(match[1]) : 0;
-}
-
-/**
  * Find which 1-based track index contains a given pixel position along one
  * axis. Walks the computed track sizes plus inter-track gaps. A position that
  * falls in an inter-track gap is assigned to the next track. Clamps to the
  * first or last track when the position is outside the range.
  */
-function findTrackIndex(tracks: string[], gap: number, pos: number): number {
+function findTrackIndex(tracks: number[], gap: number, pos: number): number {
 	if (pos <= 0) return 1;
 	let cursor = 0;
 	for (let i = 0; i < tracks.length; i++) {
-		const trackEnd = cursor + parseTrackPx(tracks[i]);
+		const trackEnd = cursor + tracks[i];
 		if (pos < trackEnd) return i + 1;
 		cursor = trackEnd + gap;
 	}
@@ -33,13 +20,14 @@ function findTrackIndex(tracks: string[], gap: number, pos: number): number {
 /**
  * Map pixel coordinates to a 1-based grid cell position.
  *
- * The caller is expected to pass computed track sizes (read from
- * `getComputedStyle().gridTemplateColumns` / `gridTemplateRows` split on
- * spaces) so that flexible tracks (`1fr`, `%`) are already resolved to `px`
- * strings by the browser.
+ * The caller is expected to pass already-parsed pixel track sizes (read from
+ * `getComputedStyle().gridTemplateColumns` / `gridTemplateRows`, split on
+ * spaces, and `Number.parseFloat`d). The browser resolves flexible tracks
+ * (`1fr`, `%`) to `px` strings, so a single parse pass at read time
+ * eliminates per-frame regex parsing on the drag hot path.
  *
- * @param colTracks - Computed pixel widths of each column, e.g. `["100px", "200px"]`
- * @param rowTracks - Computed pixel heights of each row
+ * @param colTracks - Pixel widths of each column, e.g. `[100, 200]`
+ * @param rowTracks - Pixel heights of each row
  * @param colGap - Gap between columns in pixels
  * @param rowGap - Gap between rows in pixels
  * @param x - Horizontal pixel offset from grid container left edge
@@ -47,8 +35,8 @@ function findTrackIndex(tracks: string[], gap: number, pos: number): number {
  * @returns The 1-based `{ column, row }`
  */
 export function calculatePosition(
-	colTracks: string[],
-	rowTracks: string[],
+	colTracks: number[],
+	rowTracks: number[],
 	colGap: number,
 	rowGap: number,
 	x: number,
