@@ -101,18 +101,19 @@ Every file in `docs/specs/` and `docs/plans/` opens with YAML frontmatter:
 
 ```yaml
 ---
-status: implemented # one of: draft | approved | implemented | superseded
-implemented_at: 2026-04-21
-shipped_in: <commit-sha or PR#> # for status: implemented
+status: implemented # specs: draft | approved | implemented | superseded. plans use `completed` in place of `implemented`.
+date: 2026-04-21 # date the spec or plan was authored
+shipped_in: <commit-sha or PR#> # optional; encouraged for status: implemented / completed
 supersedes: <relative-path> # for status: superseded
-note: <one-line> # optional context
+related_spec: <relative-path> # plans only: the spec this plan implements
+note: <one-line> # optional context, including post-shipping retrospective annotations
 ---
 ```
 
 Status semantics:
 
 - **`draft`** / **`approved`**: the spec is the source of truth. Keep it accurate against the work in progress.
-- **`implemented`**: the spec is a historical record of the design that shipped. **Drift is expected and not a review finding.** Do not edit an implemented spec to "catch it up" with later code changes; if requirements change, write a new spec that supersedes it.
+- **`implemented`** (specs) / **`completed`** (plans): the document is a historical record of what shipped. **Drift is expected and not a review finding.** Do not edit the body to "catch it up" with later code changes; if requirements change, write a new spec that supersedes it. Frontmatter `note:` is the only place a retrospective annotation belongs.
 - **`superseded`**: spec replaced by a newer one. Leave the body intact for traceability; only the frontmatter changes.
 
 This means: when reviewing a PR, do not flag drift between an `implemented` spec and current code as a defect. The spec answers "what did we decide back then?", not "what does the code do today?". That latter question is what the README and the code itself answer.

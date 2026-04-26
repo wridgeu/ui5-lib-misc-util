@@ -1,7 +1,7 @@
 ---
-status: superseded
+status: implemented
 date: 2026-04-09
-note: Superseded by the gridvis sections in packages/lib/README.md, which are the source of truth for the shipped API. Body retained for traceability.
+note: Original gridvis module design. The API, renderer details, and theming conventions were refined during implementation; current source of truth for the shipped API is packages/lib/README.md.
 ---
 
 # gridvis Module Design Specification

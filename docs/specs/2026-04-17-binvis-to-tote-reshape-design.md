@@ -10,8 +10,6 @@ note: Tote / ToteSegment shipped. The `huident` property was later replaced by t
 **Scope:** `ui5.misc.util.gridvis.binvis.*` (removed), `ui5.misc.util.gridvis.tote.*` (new)
 **Related issues:** closes #12; supersedes and closes #47; demo-title side task from #12 is absorbed
 
-> **Status note (2026-04-25):** Issue #48 (gridvis outer shell) replaced this spec's domain-specific `huident` property on `Tote` with the generic `title` / `subtitle` properties and a `header` aggregation shared across `AdvancedTablar`, `Tablar`, and `Tote`. Where this document refers to `huident` as a Tote property, treat the property as removed and consult `packages/lib/README.md § gridvis/tote` for the current API. The `huident` term still appears legitimately as a JSON model field name in demo recipes, since EWM Huident is the source value the demo binds to `title`.
-
 ## Summary
 
 Replace `BinVis` with a new control `Tote` that is purpose-shaped for handling-unit visualization: one top-level handling unit with N sub-HU compartments, each compartment showing material occupancy, with segment-level click and programmatic highlight semantics for picking and putaway flows.

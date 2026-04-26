@@ -700,6 +700,69 @@ export default class Main extends Controller {
 
 UI5 already saves/restores focus across re-renders via its internal `FocusHandler`. This utility addresses timing gaps UI5's own handler does not: `setTimeout(fn, 0)` for the last-call-wins window, an explicit `{ delay: ms }` escape hatch for environment/timing scenarios outside the framework's control, and an `onAfterRendering` delegate for any target still not focusable when the tick (or explicit delay) ends. Focus is applied via `element.applyFocusInfo({ selectionStart: 0, selectionEnd })` so `sap.m.InputBase` descendants (Input, TextArea, MaskInput) get select-all-on-focus through the public API; non-input controls' base implementation just calls `focus()`.
 
+### scanner
+
+> API reference below. For consumer recipes (pass-through, parser callback, clear-on-submit, subclass override, composing the shipped parser utilities) see [demo-app README § scanner](../demo-app/README.md#scanner).
+
+A `sap.m.InputBase` subclass tailored for barcode-scanner workflows. Scanners typically emit the scanned content followed by an Enter keypress; `ScannerInput` converts that gesture into a `submit` event, exposes a pluggable parser for normalizing the scanned value, disables the browser's native autocomplete dropdown by default, and optionally clears the field after submit for rapid repeat scans.
+
+#### Properties
+
+| Property                    | Type               | Default  | Description                                                                                                                                                                                                                                        |
+| --------------------------- | ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`                      | `sap.m.InputType`  | `"Text"` | HTML input type. Non-`Text` modes (`Number`, `Email`, `Tel`, `Url`) impose DOM-level filtering that can reject valid barcode content before the `parser` runs. Use the `parser` for normalization instead of narrowing here.                       |
+| `enableBrowserAutoComplete` | `boolean`          | `false`  | When `true`, the browser's native autocomplete / history dropdown is allowed on the underlying input. Default `false` keeps the dropdown out of scanner workflows.                                                                                 |
+| `clearOnSubmit`             | `boolean`          | `false`  | When `true`, the control's value is cleared after the `submit` event fires so the next scan starts empty. Cleared via `setValue("")`; two-way bindings are notified.                                                                               |
+| `parser`                    | `function \| null` | `null`   | `(rawValue: string) => string`. Optional parser invoked on Enter. Returns the string to set on the control before the `submit` event fires. `null` is pass-through. Non-string return or thrown error falls back to the raw value with a log line. |
+
+Inherited properties (`value`, `placeholder`, `enabled`, `editable`, `valueState`, `valueStateText`, `width`, `textAlign`, `textDirection`, `required`, `name`), the inherited `change` event, and the `ariaLabelledBy` association come from [`sap.m.InputBase`](https://sdk.openui5.org/api/sap.m.InputBase) and behave unchanged.
+
+#### Events
+
+| Event    | Parameters                          | Description                                                                                                                                                                   |
+| -------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `submit` | `value: string`, `rawValue: string` | Fired on Enter when the control is enabled and editable. `value` is the post-parse string; `rawValue` is the pre-parse input content (useful for audit logs and diagnostics). |
+
+#### Extension points
+
+Two ways to customize the Enter-time transformation:
+
+1. **`parser` property** (view-level): assign a function with signature `(rawValue: string) => string`. Primary path for app code and for parsers that vary per usage site.
+2. **`parse()` method override** (subclass): override the protected `parse(rawValue: string): string` method in a TypeScript subclass for domain-named controls that ship a fixed transformation.
+
+Precedence: when `parser` is a function, it runs and the method is skipped. When `parser` is `null` (default), the method runs. Both paths share the same error handling: a non-string return logs a warning and uses the raw value; a thrown error logs an error and uses the raw value.
+
+#### Renderer
+
+`ScannerInputRenderer` extends `sap.m.InputBaseRenderer` and overrides only `writeInnerAttributes` to mirror `sap.m.InputRenderer`'s pattern for `type` (lowercased) and conditional `autocomplete="off"`. It ships as a standalone module (`ui5/misc/util/scanner/ScannerInputRenderer`) so subclasses can reuse it via `static readonly renderer = ScannerInputRenderer;`. Accessibility output is inherited unchanged from the base renderer (`aria-invalid`, `aria-labelledby`, `aria-readonly` / `aria-disabled`).
+
+#### Parser utilities
+
+Small helpers for composing common scanner parsers. Import from `ui5/misc/util/scanner/parsers`.
+
+| Utility             | Signature                                                                     | Description                                                                                                                                                                                        |
+| ------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stripLeadingZeros` | `(raw: string) => string`                                                     | Strips leading `0` characters. `""` stays `""`; `"0"` and `"0000"` collapse to `"0"`; `"00012"` becomes `"12"`.                                                                                    |
+| `padLeadingZeros`   | `(raw: string, width: number) => string`                                      | Left-pads with `0` to the given width. Never truncates: an input already at or above `width` is returned unchanged. Negative, zero, or non-integer `width` is treated as misuse and returns `raw`. |
+| `compose`           | `(...parsers: ReadonlyArray<(v: string) => string>) => (v: string) => string` | Composes parsers left-to-right into a single parser. Empty `compose()` returns an identity function.                                                                                               |
+
+Examples:
+
+```typescript
+import { compose, stripLeadingZeros, padLeadingZeros } from "ui5/misc/util/scanner/parsers";
+
+// Strip leading zeros from inbound scans ("00000012" -> "12").
+parser: stripLeadingZeros;
+
+// Left-pad scans to 20 characters before firing submit.
+parser: (raw) => padLeadingZeros(raw, 20);
+
+// Extract digits and strip zeros via composition.
+parser: compose((v) => v.replace(/\D/g, ""), stripLeadingZeros);
+```
+
+The library deliberately ships no domain-specific parsers (material numbers, handling units, EAN validators, etc.). Consumers encode their own policy in `parser` / `parse()` and compose the shipped primitives as needed.
+
 ### gridvis/dynamicgrid
 
 > API reference below. For consumer recipes (minimal JSONModel binding, merge / unmerge through anchor items, custom CSS for domain states, `setProperty` vs. `setData` merge for topology changes) see [demo-app README § gridvis/dynamicgrid](../demo-app/README.md#gridvisdynamicgrid).
@@ -1386,69 +1449,6 @@ contract is identical.
 
 </mvc:View>
 ```
-
-### scanner
-
-> API reference below. For consumer recipes (pass-through, parser callback, clear-on-submit, subclass override, composing the shipped parser utilities) see [demo-app README § scanner](../demo-app/README.md#scanner).
-
-A `sap.m.InputBase` subclass tailored for barcode-scanner workflows. Scanners typically emit the scanned content followed by an Enter keypress; `ScannerInput` converts that gesture into a `submit` event, exposes a pluggable parser for normalizing the scanned value, disables the browser's native autocomplete dropdown by default, and optionally clears the field after submit for rapid repeat scans.
-
-#### Properties
-
-| Property                    | Type               | Default  | Description                                                                                                                                                                                                                                        |
-| --------------------------- | ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `type`                      | `sap.m.InputType`  | `"Text"` | HTML input type. Non-`Text` modes (`Number`, `Email`, `Tel`, `Url`) impose DOM-level filtering that can reject valid barcode content before the `parser` runs. Use the `parser` for normalization instead of narrowing here.                       |
-| `enableBrowserAutoComplete` | `boolean`          | `false`  | When `true`, the browser's native autocomplete / history dropdown is allowed on the underlying input. Default `false` keeps the dropdown out of scanner workflows.                                                                                 |
-| `clearOnSubmit`             | `boolean`          | `false`  | When `true`, the control's value is cleared after the `submit` event fires so the next scan starts empty. Cleared via `setValue("")`; two-way bindings are notified.                                                                               |
-| `parser`                    | `function \| null` | `null`   | `(rawValue: string) => string`. Optional parser invoked on Enter. Returns the string to set on the control before the `submit` event fires. `null` is pass-through. Non-string return or thrown error falls back to the raw value with a log line. |
-
-Inherited properties (`value`, `placeholder`, `enabled`, `editable`, `valueState`, `valueStateText`, `width`, `textAlign`, `textDirection`, `required`, `name`), the inherited `change` event, and the `ariaLabelledBy` association come from [`sap.m.InputBase`](https://sdk.openui5.org/api/sap.m.InputBase) and behave unchanged.
-
-#### Events
-
-| Event    | Parameters                          | Description                                                                                                                                                                   |
-| -------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `submit` | `value: string`, `rawValue: string` | Fired on Enter when the control is enabled and editable. `value` is the post-parse string; `rawValue` is the pre-parse input content (useful for audit logs and diagnostics). |
-
-#### Extension points
-
-Two ways to customize the Enter-time transformation:
-
-1. **`parser` property** (view-level): assign a function with signature `(rawValue: string) => string`. Primary path for app code and for parsers that vary per usage site.
-2. **`parse()` method override** (subclass): override the protected `parse(rawValue: string): string` method in a TypeScript subclass for domain-named controls that ship a fixed transformation.
-
-Precedence: when `parser` is a function, it runs and the method is skipped. When `parser` is `null` (default), the method runs. Both paths share the same error handling: a non-string return logs a warning and uses the raw value; a thrown error logs an error and uses the raw value.
-
-#### Renderer
-
-`ScannerInputRenderer` extends `sap.m.InputBaseRenderer` and overrides only `writeInnerAttributes` to mirror `sap.m.InputRenderer`'s pattern for `type` (lowercased) and conditional `autocomplete="off"`. It ships as a standalone module (`ui5/misc/util/scanner/ScannerInputRenderer`) so subclasses can reuse it via `static readonly renderer = ScannerInputRenderer;`. Accessibility output is inherited unchanged from the base renderer (`aria-invalid`, `aria-labelledby`, `aria-readonly` / `aria-disabled`).
-
-#### Parser utilities
-
-Small helpers for composing common scanner parsers. Import from `ui5/misc/util/scanner/parsers`.
-
-| Utility             | Signature                                                                     | Description                                                                                                                                                                                        |
-| ------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stripLeadingZeros` | `(raw: string) => string`                                                     | Strips leading `0` characters. `""` stays `""`; `"0"` and `"0000"` collapse to `"0"`; `"00012"` becomes `"12"`.                                                                                    |
-| `padLeadingZeros`   | `(raw: string, width: number) => string`                                      | Left-pads with `0` to the given width. Never truncates: an input already at or above `width` is returned unchanged. Negative, zero, or non-integer `width` is treated as misuse and returns `raw`. |
-| `compose`           | `(...parsers: ReadonlyArray<(v: string) => string>) => (v: string) => string` | Composes parsers left-to-right into a single parser. Empty `compose()` returns an identity function.                                                                                               |
-
-Examples:
-
-```typescript
-import { compose, stripLeadingZeros, padLeadingZeros } from "ui5/misc/util/scanner/parsers";
-
-// Strip leading zeros from inbound scans ("00000012" -> "12").
-parser: stripLeadingZeros;
-
-// Left-pad scans to 20 characters before firing submit.
-parser: (raw) => padLeadingZeros(raw, 20);
-
-// Extract digits and strip zeros via composition.
-parser: compose((v) => v.replace(/\D/g, ""), stripLeadingZeros);
-```
-
-The library deliberately ships no domain-specific parsers (material numbers, handling units, EAN validators, etc.). Consumers encode their own policy in `parser` / `parse()` and compose the shipped primitives as needed.
 
 <a id="gridvis-chooser"></a>
 
