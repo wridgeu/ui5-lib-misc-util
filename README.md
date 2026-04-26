@@ -12,7 +12,7 @@ These are solutions to problems commonly encountered in UI5 application developm
 
 > [!NOTE]
 > **How this library was built**
-> Much of this repository was authored hands-off, through speech-to-text dictation paired with AI coding assistance, during post-surgery recovery. That said, the majority of the implementation is grounded in pre-existing, battle-tested code and designs that were ported, refactored, and hardened. It was not "vibe-coded" from thin air.
+> Much of this repository was authored hands-off, through speech-to-text dictation paired with AI coding assistance, during post-surgery recovery. That said, the majority of the implementation is grounded in pre-existing, battle-tested code and designs that were ported, refactored, and hardened. It was not "vibe-coded" from thin air. That being said, there can be hallucinations I missed or simple consumption side bugs of course - no software is perfect. Feel free reporting them or opening up a PR and fix them directly!
 
 > [!IMPORTANT]
 > **UI5 compatibility**
