@@ -4,10 +4,19 @@
 // rather than LESS variables (@sapX) so the compiled CSS responds to runtime
 // theme changes.
 //
-// Only the four sap.ui.core.ValueState defaults (Error / Warning / Success /
-// Information) ship from the library. Every other `status` string is a
-// consumer-defined state and needs consumer CSS; declare it via
-// manifest.json > sap.ui5.resources.css so it loads after the library.
+// The library ships four built-in cell-status rules keyed on the lowercase
+// ValueState names: `error`, `warning`, `success`, `information`. Pass the
+// lowercase form via `DynamicGridItem#status` to hit the built-in defaults;
+// any other `status` string is a consumer-defined state and needs consumer
+// CSS, declared via manifest.json > sap.ui5.resources.css so it loads after
+// the library.
+//
+// CSS Custom Properties:
+//   --ui5MiscUtilDynamicGrid-focusOutline    Focus-visible outline shared by cells and placeholders.
+//                                            Default chains through var(--sapContent_FocusWidth)
+//                                            var(--sapContent_FocusStyle) var(--sapContent_FocusColor).
+//                                            Set to `none` on any ancestor to mute the focus
+//                                            indicator on both cell and placeholder rules at once.
 
 .ui5MiscUtilDynamicGrid {
 	position: relative;
@@ -16,15 +25,15 @@
 	// container without truncating outline-offset focus rings (which
 	// `overflow: hidden` would clip).
 	overflow: clip;
-	--ui5MiscUtilDynamicGridCellBg: var(--sapTile_Background);
-	--ui5MiscUtilDynamicGridCellColor: var(--sapTextColor);
-	--ui5MiscUtilDynamicGridCellBorder: var(--sapTile_BorderColor);
-	--ui5MiscUtilDynamicGridCellRadius: var(--sapElement_BorderCornerRadius);
-	// --ui5MiscUtilDynamicGridPlaceholderBg is intentionally unset at the
+	--ui5MiscUtilDynamicGridCell-background: var(--sapTile_Background);
+	--ui5MiscUtilDynamicGridCell-color: var(--sapTextColor);
+	--ui5MiscUtilDynamicGridCell-borderColor: var(--sapTile_BorderColor);
+	--ui5MiscUtilDynamicGridCell-borderRadius: var(--sapElement_BorderCornerRadius);
+	// --ui5MiscUtilDynamicGridPlaceholder-background is intentionally unset at the
 	// root so the placeholder rule can fall back to its default hatched
 	// gradient via `var(name, fallback)`. Consumers can override it from
 	// their own CSS to supply a solid color / different pattern.
-	--ui5MiscUtilDynamicGridPlaceholderBorder: var(--sapField_BorderColor);
+	--ui5MiscUtilDynamicGridPlaceholder-borderColor: var(--sapField_BorderColor);
 }
 
 // Cells and placeholders are absolute-positioned by the renderer with
@@ -34,10 +43,10 @@
 	box-sizing: border-box;
 	overflow: hidden;
 	text-align: center;
-	background: var(--ui5MiscUtilDynamicGridCellBg);
-	color: var(--ui5MiscUtilDynamicGridCellColor);
-	border: 1px solid var(--ui5MiscUtilDynamicGridCellBorder);
-	border-radius: var(--ui5MiscUtilDynamicGridCellRadius);
+	background: var(--ui5MiscUtilDynamicGridCell-background);
+	color: var(--ui5MiscUtilDynamicGridCell-color);
+	border: 1px solid var(--ui5MiscUtilDynamicGridCell-borderColor);
+	border-radius: var(--ui5MiscUtilDynamicGridCell-borderRadius);
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -46,7 +55,10 @@
 }
 
 .ui5MiscUtilDynamicGridCell:focus-visible {
-	outline: var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor);
+	outline: var(
+		--ui5MiscUtilDynamicGrid-focusOutline,
+		var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)
+	);
 	outline-offset: -2px;
 }
 
@@ -59,7 +71,7 @@
 .ui5MiscUtilDynamicGridPlaceholder {
 	box-sizing: border-box;
 	background: var(
-		--ui5MiscUtilDynamicGridPlaceholderBg,
+		--ui5MiscUtilDynamicGridPlaceholder-background,
 		repeating-linear-gradient(
 			45deg,
 			color-mix(in srgb, var(--sapContent_LabelColor) 12%, transparent),
@@ -68,44 +80,47 @@
 			color-mix(in srgb, var(--sapContent_LabelColor) 4%, transparent) 6px
 		)
 	);
-	border: 1px dashed var(--ui5MiscUtilDynamicGridPlaceholderBorder);
-	border-radius: var(--ui5MiscUtilDynamicGridCellRadius);
+	border: 1px dashed var(--ui5MiscUtilDynamicGridPlaceholder-borderColor);
+	border-radius: var(--ui5MiscUtilDynamicGridCell-borderRadius);
 	outline: none;
 	cursor: pointer;
 }
 
 .ui5MiscUtilDynamicGridPlaceholder:focus-visible {
-	outline: var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor);
+	outline: var(
+		--ui5MiscUtilDynamicGrid-focusOutline,
+		var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)
+	);
 	outline-offset: -2px;
 }
 
-.ui5MiscUtilDynamicGridCell--Error {
+.ui5MiscUtilDynamicGridCell--error {
 	background: var(--sapNegativeColor);
 	color: var(--sapButton_Negative_TextColor);
 }
 
-.ui5MiscUtilDynamicGridCell--Warning {
+.ui5MiscUtilDynamicGridCell--warning {
 	background: var(--sapCriticalColor);
 	color: var(--sapButton_Critical_TextColor);
 }
 
-.ui5MiscUtilDynamicGridCell--Success {
+.ui5MiscUtilDynamicGridCell--success {
 	background: var(--sapPositiveColor);
 	color: var(--sapButton_Positive_TextColor);
 }
 
-.ui5MiscUtilDynamicGridCell--Information {
+.ui5MiscUtilDynamicGridCell--information {
 	background: var(--sapInformativeColor);
 	color: var(--sapButton_Information_TextColor);
 }
 
-.ui5MiscUtilDynamicGridCellLabel {
+.ui5MiscUtilDynamicGridCell__label {
 	font-weight: 600;
 	font-size: 0.78rem;
 	line-height: 1.2;
 }
 
-.ui5MiscUtilDynamicGridCellSublabel {
+.ui5MiscUtilDynamicGridCell__sublabel {
 	font-size: 0.7rem;
 	opacity: 0.75;
 	margin-top: 2px;

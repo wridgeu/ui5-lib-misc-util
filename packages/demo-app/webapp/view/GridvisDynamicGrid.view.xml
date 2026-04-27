@@ -31,7 +31,7 @@
 					class="sapUiTinyMarginBottom">
 					<!-- tooltip="{hint}" surfaces the full explainer text on hover
 					     since the visible hint is ellipsis-truncated to one line. -->
-					<VBox class="presetCard" tooltip="{hint}">
+					<VBox class="demoPresetCard" tooltip="{hint}">
 						<customData>
 							<!-- writeToDom requires a string value (booleans
 							     are silently dropped), so coerce explicitly. -->
@@ -40,30 +40,30 @@
 								writeToDom="true" />
 						</customData>
 						<core:HTML content="{thumbnailHtml}" />
-						<Text text="{name}" class="presetName" />
-						<Text text="{hint}" class="presetHint" maxLines="1" />
+						<Text text="{name}" class="demoPresetCard__name" />
+						<Text text="{hint}" class="demoPresetCard__hint" maxLines="1" />
 					</VBox>
 				</HBox>
 
 				<!-- Legend: explains the thumbnail color coding -->
-				<HBox alignItems="Center" class="sapUiSmallMarginBottom presetLegend"
+				<HBox alignItems="Center" class="sapUiSmallMarginBottom demoPresetLegend"
 					wrap="Wrap">
-					<Text text="Legend:" class="presetLegendHeading sapUiTinyMarginEnd" />
-					<HBox alignItems="Center" class="presetLegendEntry">
-						<core:HTML content="&lt;span class=&quot;presetLegendSwatch presetCellPresent&quot;&gt;&lt;/span&gt;" />
-						<Text text="Present" class="presetLegendLabel" />
+					<Text text="Legend:" class="demoPresetLegend__heading sapUiTinyMarginEnd" />
+					<HBox alignItems="Center" class="demoPresetLegend__entry">
+						<core:HTML content="&lt;span class=&quot;demoPresetLegend__swatch demoPresetThumb__cell--present&quot;&gt;&lt;/span&gt;" />
+						<Text text="Present" class="demoPresetLegend__label" />
 					</HBox>
-					<HBox alignItems="Center" class="presetLegendEntry">
-						<core:HTML content="&lt;span class=&quot;presetLegendSwatch presetCellRow&quot;&gt;&lt;/span&gt;" />
-						<Text text="Row fill (horizontal)" class="presetLegendLabel" />
+					<HBox alignItems="Center" class="demoPresetLegend__entry">
+						<core:HTML content="&lt;span class=&quot;demoPresetLegend__swatch demoPresetThumb__cell--row&quot;&gt;&lt;/span&gt;" />
+						<Text text="Row fill (horizontal)" class="demoPresetLegend__label" />
 					</HBox>
-					<HBox alignItems="Center" class="presetLegendEntry">
-						<core:HTML content="&lt;span class=&quot;presetLegendSwatch presetCellCol&quot;&gt;&lt;/span&gt;" />
-						<Text text="Column fill (vertical)" class="presetLegendLabel" />
+					<HBox alignItems="Center" class="demoPresetLegend__entry">
+						<core:HTML content="&lt;span class=&quot;demoPresetLegend__swatch demoPresetThumb__cell--col&quot;&gt;&lt;/span&gt;" />
+						<Text text="Column fill (vertical)" class="demoPresetLegend__label" />
 					</HBox>
-					<HBox alignItems="Center" class="presetLegendEntry">
-						<core:HTML content="&lt;span class=&quot;presetLegendSwatch presetCellNone&quot;&gt;&lt;/span&gt;" />
-						<Text text="None (placeholder)" class="presetLegendLabel" />
+					<HBox alignItems="Center" class="demoPresetLegend__entry">
+						<core:HTML content="&lt;span class=&quot;demoPresetLegend__swatch demoPresetThumb__cell--none&quot;&gt;&lt;/span&gt;" />
+						<Text text="None (placeholder)" class="demoPresetLegend__label" />
 					</HBox>
 				</HBox>
 

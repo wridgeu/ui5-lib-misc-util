@@ -1,33 +1,33 @@
 /* ── Consumer status palette (softer pastels, matches prototype demo) ── */
 
 .ui5MiscUtilDynamicGridCell--default {
-	--ui5MiscUtilDynamicGridCellBg: #f5f5f5;
-	--ui5MiscUtilDynamicGridCellColor: #666;
-	--ui5MiscUtilDynamicGridCellBorder: #ddd;
+	--ui5MiscUtilDynamicGridCell-background: #f5f5f5;
+	--ui5MiscUtilDynamicGridCell-color: #666;
+	--ui5MiscUtilDynamicGridCell-borderColor: #ddd;
 }
 
 .ui5MiscUtilDynamicGridCell--active {
-	--ui5MiscUtilDynamicGridCellBg: #e8f5e9;
-	--ui5MiscUtilDynamicGridCellColor: #2e7d32;
-	--ui5MiscUtilDynamicGridCellBorder: #a5d6a7;
+	--ui5MiscUtilDynamicGridCell-background: #e8f5e9;
+	--ui5MiscUtilDynamicGridCell-color: #2e7d32;
+	--ui5MiscUtilDynamicGridCell-borderColor: #a5d6a7;
 }
 
 .ui5MiscUtilDynamicGridCell--occupied {
-	--ui5MiscUtilDynamicGridCellBg: #c8e6c9;
-	--ui5MiscUtilDynamicGridCellColor: #1b5e20;
-	--ui5MiscUtilDynamicGridCellBorder: #81c784;
+	--ui5MiscUtilDynamicGridCell-background: #c8e6c9;
+	--ui5MiscUtilDynamicGridCell-color: #1b5e20;
+	--ui5MiscUtilDynamicGridCell-borderColor: #81c784;
 }
 
 .ui5MiscUtilDynamicGridCell--full {
-	--ui5MiscUtilDynamicGridCellBg: #ffcdd2;
-	--ui5MiscUtilDynamicGridCellColor: #b71c1c;
-	--ui5MiscUtilDynamicGridCellBorder: #ef9a9a;
+	--ui5MiscUtilDynamicGridCell-background: #ffcdd2;
+	--ui5MiscUtilDynamicGridCell-color: #b71c1c;
+	--ui5MiscUtilDynamicGridCell-borderColor: #ef9a9a;
 }
 
 .ui5MiscUtilDynamicGridCell--blocked {
-	--ui5MiscUtilDynamicGridCellBg: #ffe0b2;
-	--ui5MiscUtilDynamicGridCellColor: #e65100;
-	--ui5MiscUtilDynamicGridCellBorder: #ffb74d;
+	--ui5MiscUtilDynamicGridCell-background: #ffe0b2;
+	--ui5MiscUtilDynamicGridCell-color: #e65100;
+	--ui5MiscUtilDynamicGridCell-borderColor: #ffb74d;
 }
 
 /* Hover lift on cells */
@@ -36,15 +36,15 @@
 	cursor: pointer;
 }
 
-/* Playground selection highlight */
-.ui5MiscUtilDynamicGridCell.playgroundSelected {
+/* Playground selection highlight (consumer modifier on the lib block) */
+.ui5MiscUtilDynamicGridCell--playgroundSelected {
 	outline: 3px solid #0854a0;
 	outline-offset: -3px;
 }
 
 /* ── Preset bar ── */
 
-.presetCard {
+.demoPresetCard {
 	cursor: pointer;
 	padding: 0.25rem 0.375rem;
 	margin: 0.125rem;
@@ -71,12 +71,12 @@
 /* The whole tile is a single click target; let the pointer cursor
  * cascade through inner Text and the HTML thumbnail so the user
  * sees an interactive affordance everywhere on the card. */
-.presetCard,
-.presetCard * {
+.demoPresetCard,
+.demoPresetCard * {
 	cursor: pointer;
 }
 
-.presetCard:hover {
+.demoPresetCard:hover {
 	background-color: rgba(0, 0, 0, 0.04);
 	border-color: rgba(0, 0, 0, 0.2);
 	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
@@ -85,19 +85,19 @@
 /* Critical-pattern accent: surfaced from the XML view via CustomData
  * (data-critical="true") because UI5 XML `class` attributes are static
  * only, so conditional class names can't be expressed with binding. */
-.presetCard[data-critical="true"] {
+.demoPresetCard[data-critical="true"] {
 	border-color: #ef6c00;
 	background-color: rgba(239, 108, 0, 0.04);
 }
 
-.presetCard[data-critical="true"]:hover {
+.demoPresetCard[data-critical="true"]:hover {
 	border-color: #e65100;
 	background-color: rgba(239, 108, 0, 0.08);
 }
 
 /* Preset name is a Text (not a Button); the whole tile handles
  * the click via an event delegate so we keep the inner element flat. */
-.presetName.sapMText {
+.demoPresetCard__name.sapMText {
 	font-size: 0.7rem;
 	font-weight: 600;
 	line-height: 1.2;
@@ -105,7 +105,7 @@
 	color: var(--sapLinkColor);
 }
 
-.presetHint.sapMText {
+.demoPresetCard__hint.sapMText {
 	font-size: 0.6rem;
 	line-height: 1.2;
 	opacity: 0.7;
@@ -118,14 +118,14 @@
 /* ── Preset thumbnail ──
  * The controller emits only --cols / --rows on the container and
  * --x / --y / --sx / --sy on each cell; the CSS owns every layout and
- * sizing declaration. Consumers can override --presetThumbSize to
+ * sizing declaration. Consumers can override --demoPresetThumb-size to
  * rescale the thumbnails without changing markup.
  */
 
-.presetThumb {
-	--presetThumbSize: 48px;
-	width: var(--presetThumbSize);
-	height: var(--presetThumbSize);
+.demoPresetThumb {
+	--demoPresetThumb-size: 48px;
+	width: var(--demoPresetThumb-size);
+	height: var(--demoPresetThumb-size);
 	display: grid;
 	grid-template-columns: repeat(var(--cols), 1fr);
 	grid-template-rows: repeat(var(--rows), 1fr);
@@ -137,49 +137,51 @@
 	margin: 0 auto;
 }
 
-.presetCell {
+.demoPresetThumb__cell {
 	grid-column: var(--x) / span var(--sx);
 	grid-row: var(--y) / span var(--sy);
 	border-radius: 1.5px;
 	box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
 }
 
-.presetCellPresent {
+.demoPresetThumb__cell--present {
 	background-color: #66bb6a;
 }
 
-.presetCellRow {
+.demoPresetThumb__cell--row {
 	background-color: #42a5f5;
 }
 
-.presetCellCol {
+.demoPresetThumb__cell--col {
 	background-color: #ffa726;
 }
 
-.presetCellNone {
+.demoPresetThumb__cell--none {
 	background: repeating-linear-gradient(45deg, #aaa, #aaa 2px, #d4d4d4 2px, #d4d4d4 4px);
 }
 
 /* ── Legend ── */
 
-.presetLegend {
+.demoPresetLegend {
 	padding: 0.25rem 0.5rem;
 	background: rgba(0, 0, 0, 0.02);
 	border: 1px solid rgba(0, 0, 0, 0.06);
 	border-radius: 0.25rem;
 }
 
-.presetLegendHeading.sapMText {
+.demoPresetLegend__heading.sapMText {
 	font-weight: 600;
 	font-size: 0.75rem;
 	color: #444;
 }
 
-.presetLegendEntry {
+.demoPresetLegend__entry {
 	margin: 0 0.75rem 0 0;
 }
 
-.presetLegendSwatch {
+/* Legend swatches reuse the demoPresetThumb__cell--{role} modifier classes
+ * for the colour fills, so swatch + thumb cells stay visually in sync. */
+.demoPresetLegend__swatch {
 	display: inline-block;
 	width: 14px;
 	height: 14px;
@@ -188,7 +190,7 @@
 	margin-right: 0.375rem;
 }
 
-.presetLegendLabel.sapMText {
+.demoPresetLegend__label.sapMText {
 	font-size: 0.75rem;
 	color: #555;
 }

@@ -809,17 +809,17 @@ The structured identifiers on each slot (`gridX`, `gridY`, `spanX`, `spanY`, `pr
 
 #### Control API: `DynamicGrid`
 
-| Property           | Type                  | Default  | Description                                                  |
-| ------------------ | --------------------- | -------- | ------------------------------------------------------------ |
-| `maxCols`          | `int`                 | `5`      | Maximum number of columns in the grid coordinate space.      |
-| `maxRows`          | `int`                 | `5`      | Maximum number of rows in the grid coordinate space.         |
-| `gap`              | `int`                 | `3`      | Gap between cells in pixels (`--ui5MiscUtilDynamicGridGap`). |
-| `width`            | `sap.ui.core.CSSSize` | `"100%"` | Overall control width.                                       |
-| `height`           | `sap.ui.core.CSSSize` | `"100%"` | Overall control height.                                      |
-| `showPlaceholders` | `boolean`             | `true`   | Render interactive placeholders for uncovered positions.     |
-| `placeholderClass` | `string`              | `""`     | Additional CSS class appended to each placeholder.           |
-| `ariaLabel`        | `string`              | `""`     | ARIA label applied to the grid root.                         |
-| `ariaLabelledBy`   | `string`              | `""`     | Space-separated list of element ids labelling the grid root. |
+| Property           | Type                  | Default  | Description                                                                        |
+| ------------------ | --------------------- | -------- | ---------------------------------------------------------------------------------- |
+| `maxCols`          | `int`                 | `5`      | Maximum number of columns in the grid coordinate space.                            |
+| `maxRows`          | `int`                 | `5`      | Maximum number of rows in the grid coordinate space.                               |
+| `gap`              | `int`                 | `3`      | Gap between cells in pixels (baked into per-cell `calc()` insets by the renderer). |
+| `width`            | `sap.ui.core.CSSSize` | `"100%"` | Overall control width.                                                             |
+| `height`           | `sap.ui.core.CSSSize` | `"100%"` | Overall control height.                                                            |
+| `showPlaceholders` | `boolean`             | `true`   | Render interactive placeholders for uncovered positions.                           |
+| `placeholderClass` | `string`              | `""`     | Additional CSS class appended to each placeholder.                                 |
+| `ariaLabel`        | `string`              | `""`     | ARIA label applied to the grid root.                                               |
+| `ariaLabelledBy`   | `string`              | `""`     | Space-separated list of element ids labelling the grid root.                       |
 
 | Event              | Parameters                       | Fires when                                                   |
 | ------------------ | -------------------------------- | ------------------------------------------------------------ |
@@ -869,7 +869,7 @@ The canonical behavioural reference is the snapshot fixture at [`test/qunit/grid
 
 #### Styling contract
 
-The control writes `status` onto the DOM as a CSS class suffix on `ui5MiscUtilDynamicGridCell--{status}`. `DynamicGrid` ships default styling only for the four standard `sap.ui.core.ValueState` values (`"Error"`, `"Warning"`, `"Success"`, `"Information"`). Any other `status` string is consumer-defined and requires consumer CSS; the library will emit the class but no rule.
+The control writes `status` onto the DOM as a CSS class suffix on `ui5MiscUtilDynamicGridCell--{status}`. `DynamicGrid` ships default styling only for the four lowercase ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`). Pass the lowercase form to hit the built-in defaults; this matches the `state` convention on `AdvancedTablar`, `Tablar`, and `Tote`. Any other `status` string is consumer-defined and requires consumer CSS; the library will emit the class but no rule.
 
 For an example of consumer-defined states (`occupied`, `empty`, `reserved`, `picked`, etc.), see [`packages/demo-app/webapp/css/gridvis-dynamicgrid-states.css`](../demo-app/webapp/css/gridvis-dynamicgrid-states.css).
 
@@ -879,13 +879,19 @@ Overrides follow the same contract as the [AdvancedTablar state styling](#state-
 
 Set any of these on the `DynamicGrid` root (or a parent) to theme the control without overriding individual selectors:
 
-- `--ui5MiscUtilDynamicGridCellBg` (default `var(--sapTile_Background)`): cell background.
-- `--ui5MiscUtilDynamicGridCellColor` (default `var(--sapTextColor)`): cell text colour.
-- `--ui5MiscUtilDynamicGridCellBorder` (default `var(--sapTile_BorderColor)`): cell border colour.
-- `--ui5MiscUtilDynamicGridCellRadius` (default `var(--sapElement_BorderCornerRadius)`): cell border radius (also used by placeholders).
-- `--ui5MiscUtilDynamicGridPlaceholderBg` (default `transparent`): placeholder background.
-- `--ui5MiscUtilDynamicGridPlaceholderBorder` (default `var(--sapField_BorderColor)`): placeholder border colour.
-- `--ui5MiscUtilDynamicGridGap` (default `3px`): spacing between cells; mirrored from the `gap` property.
+| Variable                                          | Default                                                                                  |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `--ui5MiscUtilDynamicGrid-focusOutline`           | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)` |
+| `--ui5MiscUtilDynamicGridCell-background`         | `var(--sapTile_Background)`                                                              |
+| `--ui5MiscUtilDynamicGridCell-color`              | `var(--sapTextColor)`                                                                    |
+| `--ui5MiscUtilDynamicGridCell-borderColor`        | `var(--sapTile_BorderColor)`                                                             |
+| `--ui5MiscUtilDynamicGridCell-borderRadius`       | `var(--sapElement_BorderCornerRadius)` (placeholders inherit)                            |
+| `--ui5MiscUtilDynamicGridPlaceholder-background`  | hatched gradient (see source)                                                            |
+| `--ui5MiscUtilDynamicGridPlaceholder-borderColor` | `var(--sapField_BorderColor)`                                                            |
+
+`-focusOutline` is shared by `.ui5MiscUtilDynamicGridCell` and `.ui5MiscUtilDynamicGridPlaceholder`. Set it to `none` to disable the visual ring on both at once; focus behavior is unchanged. For per-rule overrides, write a more specific consumer selector. Inter-cell spacing comes from the control's `gap` property (no CSS variable; the renderer bakes `gap` into the per-cell `calc()` insets).
+
+Library CSS loads first, so consumer overrides win on cascade order without `!important`. For the override recipe and a runnable demo, see [demo-app README § Recipe: mute focus and hover](../demo-app/README.md#recipe-mute-focus-and-hover).
 
 #### Accessibility
 
@@ -1119,7 +1125,7 @@ The `swapMode` property controls how many items may be displaced by a single swa
 
 #### State styling
 
-The control writes the `state` property onto the DOM as a CSS class suffix. AdvancedTablar ships default styling for the four standard `sap.ui.core.ValueState` values so the common case works out of the box with no consumer CSS.
+The control writes the `state` property onto the DOM as a CSS class suffix. AdvancedTablar ships default styling for the four lowercase ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`); pass the lowercase form to hit the built-in defaults. The common case works out of the box with no consumer CSS.
 
 | `state` value    | Class                                        | Default styling                            |
 | ---------------- | -------------------------------------------- | ------------------------------------------ |
@@ -1263,20 +1269,25 @@ rule at the same specificity wins by source order:
 }
 ```
 
-| Custom property                                | Default                                    |
-| ---------------------------------------------- | ------------------------------------------ |
-| `--ui5MiscUtilAdvancedTablar-background`       | Variant-dependent (see Design above)       |
-| `--ui5MiscUtilAdvancedTablar-borderColor`      | Variant-dependent (see Design above)       |
-| `--ui5MiscUtilAdvancedTablar-borderWidth`      | `2px`                                      |
-| `--ui5MiscUtilAdvancedTablar-borderRadius`     | `var(--sapElement_BorderCornerRadius)`     |
-| `--ui5MiscUtilAdvancedTablar-padding`          | `0.25rem`                                  |
-| `--ui5MiscUtilAdvancedTablar-width`            | `auto` (or `fit-content` for fixed tracks) |
-| `--ui5MiscUtilAdvancedTablar-height`           | `auto` (or `fit-content` for fixed tracks) |
-| `--ui5MiscUtilAdvancedTablar-headerAlign`      | `start` (flow-relative)                    |
-| `--ui5MiscUtilAdvancedTablar-headerGap`        | `0.5rem` (between header and shell)        |
-| `--ui5MiscUtilAdvancedTablar-headerPadding`    | `0` (inside the header block)              |
-| `--ui5MiscUtilAdvancedTablarCell-borderRadius` | `var(--sapElement_BorderCornerRadius)`     |
-| `--ui5MiscUtilAdvancedTablarCell-padding`      | `0.5rem`                                   |
+| Custom property                                 | Default                                                                                  |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `--ui5MiscUtilAdvancedTablar-background`        | Variant-dependent (see Design above)                                                     |
+| `--ui5MiscUtilAdvancedTablar-borderColor`       | Variant-dependent (see Design above)                                                     |
+| `--ui5MiscUtilAdvancedTablar-borderWidth`       | `2px`                                                                                    |
+| `--ui5MiscUtilAdvancedTablar-borderRadius`      | `var(--sapElement_BorderCornerRadius)`                                                   |
+| `--ui5MiscUtilAdvancedTablar-padding`           | `0.25rem`                                                                                |
+| `--ui5MiscUtilAdvancedTablar-width`             | `auto` (or `fit-content` for fixed tracks)                                               |
+| `--ui5MiscUtilAdvancedTablar-height`            | `auto` (or `fit-content` for fixed tracks)                                               |
+| `--ui5MiscUtilAdvancedTablar-headerAlign`       | `start` (flow-relative)                                                                  |
+| `--ui5MiscUtilAdvancedTablar-headerGap`         | `0.5rem` (between header and shell)                                                      |
+| `--ui5MiscUtilAdvancedTablar-headerPadding`     | `0` (inside the header block)                                                            |
+| `--ui5MiscUtilAdvancedTablarCell-borderRadius`  | `var(--sapElement_BorderCornerRadius)`                                                   |
+| `--ui5MiscUtilAdvancedTablarCell-padding`       | `0.5rem`                                                                                 |
+| `--ui5MiscUtilAdvancedTablarCell-focusOutline`  | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)` |
+| `--ui5MiscUtilAdvancedTablarCell-restingShadow` | Always-on two-layer `color-mix` drop-shadow stack (see source)                           |
+| `--ui5MiscUtilAdvancedTablarCell-hoverShadow`   | Two-layer `color-mix` drop-shadow stack on hover (see source)                            |
+
+Set `--ui5MiscUtilAdvancedTablarCell-focusOutline` to `none` from consumer CSS to disable the focus indicator. Mute the cell drop-shadow by setting **both** `-restingShadow` and `-hoverShadow` to `none` (the resting and hover rules each define `box-shadow` outright, so muting only one of the two leaves an asymmetric "shadow appears or disappears on hover" artifact). Library CSS loads first, so consumer overrides win on cascade order without `!important`. For the override recipe and a runnable demo, see [demo-app README § Recipe: mute focus and hover](../demo-app/README.md#recipe-mute-focus-and-hover).
 
 ### gridvis/tablar
 
@@ -1364,7 +1375,7 @@ Header paths: property-driven via `title` / `subtitle` / `headerTextAlign`, or a
 
 #### State styling
 
-State styling follows the same contract as `AdvancedTablar`: the `state` property value is appended as a CSS class suffix (`ui5MiscUtilTablarCell--{state}`). The library ships defaults for the four standard `sap.ui.core.ValueState` values (`success`, `error`, `warning`, `information`). Any other string is consumer-defined with no library CSS.
+State styling follows the same contract as `AdvancedTablar`: the `state` property value is appended as a CSS class suffix (`ui5MiscUtilTablarCell--{state}`). The library ships defaults for the four lowercase ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`); pass the lowercase form to hit the built-in defaults. Any other string is consumer-defined with no library CSS.
 
 CSS custom property namespaces: `--ui5MiscUtilTablar-*` (container) and `--ui5MiscUtilTablarCell-*` (cells). These are separate from `AdvancedTablar`'s `--ui5MiscUtilAdvancedTablar-*` namespace.
 
@@ -1409,20 +1420,25 @@ properties for spacing and radius adjustments. Declare overrides via
 [AdvancedTablar theming overrides](#theming-overrides) section; the injection
 contract is identical.
 
-| Custom property                        | Default                                    |
-| -------------------------------------- | ------------------------------------------ |
-| `--ui5MiscUtilTablar-background`       | Variant-dependent (see Design above)       |
-| `--ui5MiscUtilTablar-borderColor`      | Variant-dependent (see Design above)       |
-| `--ui5MiscUtilTablar-borderWidth`      | `2px`                                      |
-| `--ui5MiscUtilTablar-borderRadius`     | `var(--sapElement_BorderCornerRadius)`     |
-| `--ui5MiscUtilTablar-padding`          | `0.25rem`                                  |
-| `--ui5MiscUtilTablar-width`            | `auto` (or `fit-content` for fixed tracks) |
-| `--ui5MiscUtilTablar-height`           | `auto` (or `fit-content` for fixed tracks) |
-| `--ui5MiscUtilTablar-headerAlign`      | `start` (flow-relative)                    |
-| `--ui5MiscUtilTablar-headerGap`        | `0.5rem` (between header and shell)        |
-| `--ui5MiscUtilTablar-headerPadding`    | `0` (inside the header block)              |
-| `--ui5MiscUtilTablarCell-borderRadius` | `var(--sapElement_BorderCornerRadius)`     |
-| `--ui5MiscUtilTablarCell-padding`      | `0.5rem`                                   |
+| Custom property                         | Default                                                                                  |
+| --------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `--ui5MiscUtilTablar-background`        | Variant-dependent (see Design above)                                                     |
+| `--ui5MiscUtilTablar-borderColor`       | Variant-dependent (see Design above)                                                     |
+| `--ui5MiscUtilTablar-borderWidth`       | `2px`                                                                                    |
+| `--ui5MiscUtilTablar-borderRadius`      | `var(--sapElement_BorderCornerRadius)`                                                   |
+| `--ui5MiscUtilTablar-padding`           | `0.25rem`                                                                                |
+| `--ui5MiscUtilTablar-width`             | `auto` (or `fit-content` for fixed tracks)                                               |
+| `--ui5MiscUtilTablar-height`            | `auto` (or `fit-content` for fixed tracks)                                               |
+| `--ui5MiscUtilTablar-headerAlign`       | `start` (flow-relative)                                                                  |
+| `--ui5MiscUtilTablar-headerGap`         | `0.5rem` (between header and shell)                                                      |
+| `--ui5MiscUtilTablar-headerPadding`     | `0` (inside the header block)                                                            |
+| `--ui5MiscUtilTablarCell-borderRadius`  | `var(--sapElement_BorderCornerRadius)`                                                   |
+| `--ui5MiscUtilTablarCell-padding`       | `0.5rem`                                                                                 |
+| `--ui5MiscUtilTablarCell-focusOutline`  | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)` |
+| `--ui5MiscUtilTablarCell-restingShadow` | Always-on two-layer `color-mix` drop-shadow stack (see source)                           |
+| `--ui5MiscUtilTablarCell-hoverShadow`   | Two-layer `color-mix` drop-shadow stack on hover (see source)                            |
+
+Set `--ui5MiscUtilTablarCell-focusOutline` to `none` from consumer CSS to disable the focus indicator. Mute the cell drop-shadow by setting **both** `-restingShadow` and `-hoverShadow` to `none` (the resting and hover rules each define `box-shadow` outright, so muting only one of the two leaves an asymmetric "shadow appears or disappears on hover" artifact). Library CSS loads first, so consumer overrides win on cascade order without `!important`. For the override recipe and a runnable demo, see [demo-app README § Recipe: mute focus and hover](../demo-app/README.md#recipe-mute-focus-and-hover).
 
 #### Usage example
 
@@ -1808,7 +1824,7 @@ The `state` property value is appended as a CSS class suffix on the segment cell
 | `""` (default)   | (no modifier)                         | Base styling only.                         |
 | any other string | `ui5MiscUtilToteSegment--{state}`     | **None.** Consumer provides CSS.           |
 
-The library ships default styling only for the four standard `sap.ui.core.ValueState` values. Any other `state` string produces the CSS class on the DOM but no library rule exists for it. Consumers must supply their own CSS:
+The library ships default styling only for the four lowercase ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`); pass the lowercase form to hit the built-in defaults. Any other `state` string produces the CSS class on the DOM but no library rule exists for it. Consumers must supply their own CSS:
 
 ```css
 /* Consumer CSS for custom domain states */
@@ -1831,17 +1847,22 @@ properties so consumers can tune spacing or radius without overriding individual
 rules. Declare overrides via `manifest.json > sap.ui5.resources.css` as
 described in the [AdvancedTablar theming overrides](#theming-overrides) section.
 
-| Custom property                         | Default                                | Notes                                                                                                  |
-| --------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `--ui5MiscUtilTote-padding`             | `0.5rem`                               | Padding inside the bordered shell.                                                                     |
-| `--ui5MiscUtilTote-gap`                 | `0.5rem`                               | Gap between segment cells inside the grid.                                                             |
-| `--ui5MiscUtilTote-headerGap`           | `0.5rem`                               | Vertical gap between the external header and the shell.                                                |
-| `--ui5MiscUtilTote-headerPadding`       | `0`                                    | Padding of the header block above the shell.                                                           |
-| `--ui5MiscUtilTote-headerAlign`         | `start`                                | RTL-safe alignment of the external header (`start` / `center` / `end`, also accepts `left` / `right`). |
-| `--ui5MiscUtilTote-borderRadius`        | `var(--sapElement_BorderCornerRadius)` | Border-radius of the shell.                                                                            |
-| `--ui5MiscUtilToteSegment-padding`      | `0.25rem`                              |                                                                                                        |
-| `--ui5MiscUtilToteSegment-borderRadius` | `var(--sapElement_BorderCornerRadius)` |                                                                                                        |
-| `--ui5MiscUtilToteSegment-minHeight`    | `3rem`                                 |                                                                                                        |
+| Custom property                         | Default                                                                                  |
+| --------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `--ui5MiscUtilTote-padding`             | `0.5rem`                                                                                 |
+| `--ui5MiscUtilTote-gap`                 | `0.5rem`                                                                                 |
+| `--ui5MiscUtilTote-headerGap`           | `0.5rem`                                                                                 |
+| `--ui5MiscUtilTote-headerPadding`       | `0`                                                                                      |
+| `--ui5MiscUtilTote-headerAlign`         | `start` (RTL-safe; also accepts `center`, `end`, `left`, `right`)                        |
+| `--ui5MiscUtilTote-borderRadius`        | `var(--sapElement_BorderCornerRadius)`                                                   |
+| `--ui5MiscUtilToteSegment-padding`      | `0.25rem`                                                                                |
+| `--ui5MiscUtilToteSegment-borderRadius` | `var(--sapElement_BorderCornerRadius)`                                                   |
+| `--ui5MiscUtilToteSegment-minHeight`    | `3rem`                                                                                   |
+| `--ui5MiscUtilToteSegment-focusOutline` | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)` |
+
+Names follow `--ui5MiscUtilTote-*` for shell-level rules and `--ui5MiscUtilToteSegment-*` for per-segment rules. Set `--ui5MiscUtilToteSegment-focusOutline` to `none` from consumer CSS to disable the focus indicator; focus behavior is unchanged.
+
+Library CSS loads first, so consumer overrides win on cascade order without `!important`. For the override recipe and a runnable demo, see [demo-app README § Recipe: mute focus and hover](../demo-app/README.md#recipe-mute-focus-and-hover).
 
 ## Placement contract (AdvancedTablar and Tablar)
 

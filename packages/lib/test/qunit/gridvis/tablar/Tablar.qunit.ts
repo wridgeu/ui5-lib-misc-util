@@ -1352,7 +1352,7 @@ QUnit.test(
 
 		const overlay = t.getDomRef()!.querySelector(".ui5MiscUtilTablarDebugGrid");
 		assert.ok(overlay, "debug overlay rendered");
-		const cells = overlay!.querySelectorAll(".ui5MiscUtilTablarGridCell");
+		const cells = overlay!.querySelectorAll(".ui5MiscUtilTablarDebugGrid__cell");
 		assert.strictEqual(cells.length, 6, "one debug cell per logical position (3x2)");
 		t.destroy();
 	},

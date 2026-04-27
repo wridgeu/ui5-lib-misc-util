@@ -126,11 +126,11 @@ export default class GridvisDynamicGrid extends BaseController {
 			}
 		}
 
-		const roleClass = (it: PlaygroundItem): string => {
-			if (it.present) return "presetCellPresent";
-			if (it.fillDirection === "None") return "presetCellNone";
-			if (it.fillDirection === "Column") return "presetCellCol";
-			return "presetCellRow";
+		const roleModifier = (it: PlaygroundItem): string => {
+			if (it.present) return "demoPresetThumb__cell--present";
+			if (it.fillDirection === "None") return "demoPresetThumb__cell--none";
+			if (it.fillDirection === "Column") return "demoPresetThumb__cell--col";
+			return "demoPresetThumb__cell--row";
 		};
 
 		const cells = items
@@ -139,11 +139,11 @@ export default class GridvisDynamicGrid extends BaseController {
 				const sx = it.present ? it.spanX || 1 : 1;
 				const sy = it.present ? it.spanY || 1 : 1;
 				const vars = `--x:${it.gridX};--y:${it.gridY};--sx:${sx};--sy:${sy}`;
-				return `<div class="presetCell ${roleClass(it)}" style="${vars}"></div>`;
+				return `<div class="demoPresetThumb__cell ${roleModifier(it)}" style="${vars}"></div>`;
 			})
 			.join("");
 
-		return `<div class="presetThumb" style="--cols:${cols};--rows:${rows}">${cells}</div>`;
+		return `<div class="demoPresetThumb" style="--cols:${cols};--rows:${rows}">${cells}</div>`;
 	}
 
 	public onNavBack(): void {
@@ -171,7 +171,7 @@ export default class GridvisDynamicGrid extends BaseController {
 	 * card area is the click target (not just an inner button). UI5 XML
 	 * VBox doesn't expose a press event, so we use UI5's standard
 	 * attachBrowserEvent with event delegation: catch the click on the
-	 * container, walk up to the nearest .presetCard via Element.closestTo,
+	 * container, walk up to the nearest .demoPresetCard via Element.closestTo,
 	 * and resolve its binding context to load the preset.
 	 */
 	public onAfterRendering(): void {
@@ -192,7 +192,7 @@ export default class GridvisDynamicGrid extends BaseController {
 	private _handlePresetClick(event: Event): void {
 		const target = (event as unknown as { target: EventTarget | null }).target;
 		if (!(target instanceof HTMLElement)) return;
-		const cardEl = target.closest<HTMLElement>(".presetCard");
+		const cardEl = target.closest<HTMLElement>(".demoPresetCard");
 		if (!cardEl) return;
 		const cardControl = UI5Element.closestTo(cardEl);
 		const ctx = cardControl?.getBindingContext();
@@ -289,11 +289,12 @@ export default class GridvisDynamicGrid extends BaseController {
 	}
 
 	/**
-	 * Toggle the .playgroundSelected class on each rendered cell to reflect
-	 * `/selectedKeys`. Called from selection-mutating handlers and from
-	 * onAfterRendering (the grid may re-render and lose the highlight when
-	 * an item's properties change). DOM-direct because UI5 doesn't bind
-	 * arbitrary CSS classes onto rendered cells from the consumer side.
+	 * Toggle the .ui5MiscUtilDynamicGridCell--playgroundSelected modifier on
+	 * each rendered cell to reflect `/selectedKeys`. Called from selection-
+	 * mutating handlers and from onAfterRendering (the grid may re-render
+	 * and lose the highlight when an item's properties change). DOM-direct
+	 * because UI5 doesn't bind arbitrary CSS classes onto rendered cells
+	 * from the consumer side.
 	 */
 	private _syncSelectionHighlight(): void {
 		const root = this.byId("mainGrid")?.getDomRef();
@@ -301,7 +302,10 @@ export default class GridvisDynamicGrid extends BaseController {
 		const selected = new Set((this._model().getProperty("/selectedKeys") as string[]) ?? []);
 		root.querySelectorAll<HTMLElement>("[data-grid-key]").forEach((cell) => {
 			const key = cell.getAttribute("data-grid-key");
-			cell.classList.toggle("playgroundSelected", !!key && selected.has(key));
+			cell.classList.toggle(
+				"ui5MiscUtilDynamicGridCell--playgroundSelected",
+				!!key && selected.has(key),
+			);
 		});
 	}
 

@@ -32,6 +32,18 @@
  *                                             with any CSS length to force a fixed
  *                                             radius.
  *   --ui5MiscUtilTablarCell-padding      Item inner padding (default: 0.5rem)
+ *   --ui5MiscUtilTablarCell-focusOutline Cell focus-visible outline. Default chains through
+ *                                             var(--sapContent_FocusWidth) var(--sapContent_FocusStyle)
+ *                                             var(--sapContent_FocusColor). Set to `none` to mute the
+ *                                             focus indicator (handheld scenarios).
+ *   --ui5MiscUtilTablarCell-restingShadow Resting cell drop-shadow. Default is the always-on
+ *                                             two-layer color-mix shadow that paints at rest. Pair with
+ *                                             `-hoverShadow` to flatten the cell at all times (combi-device
+ *                                             sticky-hover scenarios); muting only one of the two leaves an
+ *                                             asymmetric "shadow appears or disappears on hover" artifact.
+ *   --ui5MiscUtilTablarCell-hoverShadow  Cell hover drop-shadow. Default is a two-layer
+ *                                             color-mix shadow stack (see source). Pair with `-restingShadow`
+ *                                             (see above) to mute hover feedback consistently.
  *
  * Typography inside cells uses UI5 theme font-size tokens
  * (var(--sapFontHeader6Size) for titles, var(--sapFontSmallSize) for
@@ -213,10 +225,10 @@
 	min-height: 0;
 }
 
-// The .ui5MiscUtilTablarGridCell overlay is only rendered when a consumer
-// sets showGrid="true" on the control, which is a developer-facing debug
-// aid. The border deliberately uses the negative/error semantic token so
-// the grid guide stays conspicuous in every theme, including high-contrast
+// The .ui5MiscUtilTablarDebugGrid__cell overlay is only rendered when a
+// consumer sets showGrid="true" on the control, which is a developer-facing
+// debug aid. The border deliberately uses the negative/error semantic token
+// so the grid guide stays conspicuous in every theme, including high-contrast
 // variants. The parent rule's opacity: 0.4 already softens the look into
 // an overlay, and semantic correctness for a debug-only overlay is less
 // important than reliable visibility for the developers using it.
@@ -229,7 +241,7 @@
 	box-sizing: border-box;
 }
 
-.ui5MiscUtilTablarGridCell {
+.ui5MiscUtilTablarDebugGrid__cell {
 	border: 1px solid var(--sapNegativeColor);
 	border-radius: var(
 		--ui5MiscUtilTablarCell-borderRadius,
@@ -248,9 +260,16 @@
 		--ui5MiscUtilTablarCell-borderRadius,
 		var(--ui5MiscUtilTablar-cellRadiusDefault)
 	);
-	box-shadow:
+	// The base box-shadow paints at rest. Because `:hover` redefines `box-shadow`
+	// (CSS replacement, not addition), muting only the hover variable would leave
+	// the resting shadow visible at rest but make it disappear on hover. Wrap the
+	// resting value too so consumers can flatten the cell at all times by setting
+	// both `-restingShadow` and `-hoverShadow` to `none`.
+	box-shadow: var(
+		--ui5MiscUtilTablarCell-restingShadow,
 		0 0 0 1px color-mix(in srgb, var(--sapContent_ShadowColor) 8%, transparent),
-		0 1px 3px color-mix(in srgb, var(--sapContent_ShadowColor) 12%, transparent);
+		0 1px 3px color-mix(in srgb, var(--sapContent_ShadowColor) 12%, transparent)
+	);
 	padding: var(--ui5MiscUtilTablarCell-padding, 0.5rem);
 	box-sizing: border-box;
 	min-width: 0;
@@ -262,15 +281,22 @@
 }
 
 .ui5MiscUtilTablarCell:hover {
-	box-shadow:
+	box-shadow: var(
+		--ui5MiscUtilTablarCell-hoverShadow,
 		0 0 0 1px color-mix(in srgb, var(--sapContent_ShadowColor) 12%, transparent),
-		0 2px 6px color-mix(in srgb, var(--sapContent_ShadowColor) 16%, transparent);
+		0 2px 6px color-mix(in srgb, var(--sapContent_ShadowColor) 16%, transparent)
+	);
 }
 
 // :focus-visible so mouse clicks do not paint the focus ring; keyboard-
 // initiated focus (Tab, arrow-key navigation) still gets the indicator.
+// Default chains through SAP theme tokens; override
+// `--ui5MiscUtilTablarCell-focusOutline` to mute (set `none`) or customize.
 .ui5MiscUtilTablarCell:focus-visible {
-	outline: 2px solid var(--sapContent_FocusColor);
+	outline: var(
+		--ui5MiscUtilTablarCell-focusOutline,
+		var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)
+	);
 	outline-offset: -2px;
 }
 

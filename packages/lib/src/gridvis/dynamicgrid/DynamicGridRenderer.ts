@@ -171,14 +171,14 @@ const DynamicGridRenderer = {
 		const sublabel = item.getSublabel();
 		if (label) {
 			rm.openStart("span");
-			rm.class(`${CELL_CLASS}Label`);
+			rm.class(`${CELL_CLASS}__label`);
 			rm.openEnd();
 			rm.text(label);
 			rm.close("span");
 		}
 		if (sublabel) {
 			rm.openStart("span");
-			rm.class(`${CELL_CLASS}Sublabel`);
+			rm.class(`${CELL_CLASS}__sublabel`);
 			rm.openEnd();
 			rm.text(sublabel);
 			rm.close("span");

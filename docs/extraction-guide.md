@@ -16,9 +16,9 @@ This guide covers how to lift one or more modules out of `ui5-lib-misc-util` for
 
 ## Extraction paths
 
-Each non-`gridvis` module (`dialog`, `messaging`, `messageBoxSequencer`, `websocket`, `odata`, `focus`) is fully self-contained. Its source tree has zero imports of other modules in this library, so extracting it means copying one directory.
+Each non-`gridvis` module (`dialog`, `messaging`, `messageBoxSequencer`, `websocket`, `odata`, `focus`, `scanner`) is fully self-contained. Its source tree has zero imports of other modules in this library, so extracting it means copying one directory. `scanner` ships a UI5 control (`ScannerInput`); the others ship helper classes and orchestration code only.
 
-The `gridvis/*` sub-modules are a **family**, not independent units. They share a common design language (`gridvis/Design.ts` is imported by both `advancedtablar` and `tablar`), and every gridvis control registers its enum types through the shared `src/library.ts` via `DataType.registerEnum` (`StartCorner`, `FillOrder`, `Rotation`, `PlacementMode`, `SwapMode`, `FillDirection`, `FillScope`, `Design`). Extracting a single gridvis control therefore requires copying `Design.ts` alongside it and re-registering the enums it uses in the new target. The work is mechanical; the exact steps are listed below.
+The `gridvis/*` sub-modules are a **family**, not independent units. They share two enum types at the family level: `gridvis/Design.ts` (imported by `advancedtablar` and `tablar`) and `gridvis/CornerShape.ts` (imported by `advancedtablar`, `tablar`, and `tote`). Every gridvis control registers its enum types through the shared `src/library.ts` via `DataType.registerEnum` (`StartCorner`, `Rotation`, `PlacementMode`, `SwapMode`, `FillDirection`, `FillScope`, `Design`, `CornerShape`). Extracting a single gridvis control therefore requires copying the shared enum file(s) it uses alongside it and re-registering those enums in the new target. The work is mechanical; the exact steps are listed below.
 
 Four extraction paths are available.
 
@@ -35,7 +35,7 @@ type: module
 
 See [UI5 Tooling Configuration](https://sap.github.io/ui5-tooling/v4/pages/Configuration/) for the full set of project types (`application`, `library`, `theme-library`, `module`).
 
-> **Scope limit.** `type: module` projects have no `library-preload`, no `library.ts` entry point, and therefore no opportunity to call `Lib.init()` or `DataType.registerEnum()` at framework startup. This path fits the **non-UI5 utilities**: `odata`, `focus`, `messageBoxSequencer`, `websocket`, `messaging`. It does **not** fit any `gridvis/*` control: extracted `AdvancedTablar`, `Tablar`, `Tote`, or `DynamicGrid` must go through path 3 (UI5 library) so their enum types can be registered.
+> **Scope limit.** `type: module` projects have no `library-preload`, no `library.ts` entry point, and therefore no opportunity to call `Lib.init()` or `DataType.registerEnum()` at framework startup. This path fits the **non-control utilities**: `dialog`, `odata`, `focus`, `messageBoxSequencer`, `websocket`, `messaging`. It does **not** fit modules that ship UI5 controls: extracted `AdvancedTablar`, `Tablar`, `Tote`, `DynamicGrid`, or `ScannerInput` must go through path 3 (UI5 library) so their metadata, enum types, and (for gridvis) themed CSS can register correctly.
 
 ### 2. TypeScript consumption
 
@@ -73,14 +73,14 @@ Import the module's TypeScript source files directly into a consumer project. Tw
 
 ### 3. UI5 library extraction
 
-Create a new UI5 library with its own namespace, `library.ts`, `ui5.yaml`, and `manifest.json`. This is the recommended path for `gridvis/*` controls. Checklist:
+Create a new UI5 library with its own namespace, `library.ts`, `ui5.yaml`, and `manifest.json`. This is the recommended path for any module that ships a UI5 control (`gridvis/*` and `scanner`). Checklist:
 
 1. **Set the new namespace consistently.** `metadata.name` in `ui5.yaml` and `sap.app.id` in `manifest.json` must match, and both must reflect the runtime namespace that `data-sap-ui-resource-roots` will map to (e.g. `my.gridvis`).
 2. **Copy the module's `src/` subtree**, including its `themes/base/` and `themes/sap_horizon/` LESS sources. For `gridvis/advancedtablar` or `gridvis/tablar`, also copy `gridvis/Design.ts` and its enum registration.
 3. **Author a slimmed `library.ts`** that calls `Lib.init({ apiVersion: 2, name: "my.gridvis", dependencies: [...], types: [...], controls: [...], elements: [...] })`, listing only what the new library ships. Copy the matching `DataType.registerEnum` calls and the `thisLib.<Enum> = ...` assignments (required for XML `core:require` access to the enum values). See [`packages/lib/src/library.ts`](../packages/lib/src/library.ts) for the pattern. Note the `apiVersion: 2` floor of OpenUI5 1.120. For older runtimes, omit the field or set `apiVersion: 1`.
 4. **Regenerate the `.gen.d.ts` interface files.** They hardcode `ui5/misc/util/...` imports; hand-editing is wrong. Install `@ui5/ts-interface-generator` in the extracted lib and run the generator from the lib root. Do the same whenever a control's metadata changes.
 5. **Rename the CSS class prefix** in the LESS files (`ui5MiscUtilAdvancedTablar*` to the consumer-chosen prefix). This is a consumer-facing rename: the `state` styling contract documented in the library README bakes the prefix into downstream app CSS, so pick a prefix the new library intends to keep.
-6. **Rename CSS custom property namespaces** (`--ui5MiscUtilAdvancedTablar-*`, `--ui5MiscUtilTablar-*`, `--ui5MiscUtilDynamicGrid*`) to the extracted lib's convention. These are public API; downstream overrides target them.
+6. **Rename CSS custom property namespaces** (`--ui5MiscUtilAdvancedTablar-*` / `--ui5MiscUtilAdvancedTablarCell-*`, `--ui5MiscUtilTablar-*` / `--ui5MiscUtilTablarCell-*`, `--ui5MiscUtilTote-*` / `--ui5MiscUtilToteSegment-*`, `--ui5MiscUtilDynamicGrid-*` / `--ui5MiscUtilDynamicGridCell-*` / `--ui5MiscUtilDynamicGridPlaceholder-*`) to the extracted lib's convention. These are public API; downstream overrides target them.
 7. **Update TS import paths** in the copied module from `ui5/misc/util/...` to the new namespace. `AdvancedTablarRenderer`, `TablarRenderer`, `AdvancedTablar.ts` and the corresponding siblings reference each other through the library namespace.
 
 ### 4. Manual integration
@@ -101,7 +101,7 @@ What to copy:
 - **For `gridvis/*` controls also copy the theme output**: `dist/resources/ui5/misc/util/themes/base/{library.css, library-RTL.css, library-parameters.json}` and the same under `themes/sap_horizon/`. Without them the control renders unstyled.
 - Skip `library-preload.js`, `library.js`, `manifest.json`, and `.library`. These are library-scoped and will clash with the consuming app. Load the individual module files directly, or build a fresh preload if the request count matters.
 
-For `gridvis/*` controls the app bootstrap (or a `Component.init`) must additionally call `DataType.registerEnum(...)` for each enum the copied control uses; in a manual-integration flow there is no library entry point to do it automatically. At that point, path 3 is usually less work.
+For `gridvis/*` controls the app bootstrap (or a `Component.init`) must additionally call `DataType.registerEnum(...)` for each enum the copied control uses; in a manual-integration flow there is no library entry point to do it automatically. (`scanner/ScannerInput` ships no enums of its own and so needs no `registerEnum` call.) At that point, path 3 is usually less work.
 
 ## API Compatibility Reference
 

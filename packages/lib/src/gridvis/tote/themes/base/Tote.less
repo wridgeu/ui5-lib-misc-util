@@ -19,6 +19,10 @@
 //                                             with any CSS length to force a fixed
 //                                             radius regardless of shell sizing.
 //   --ui5MiscUtilToteSegment-minHeight        Minimum height of each segment tile (default: 3rem)
+//   --ui5MiscUtilToteSegment-focusOutline     Segment focus-visible outline. Default chains through
+//                                             var(--sapContent_FocusWidth) var(--sapContent_FocusStyle)
+//                                             var(--sapContent_FocusColor). Set to `none` to mute the
+//                                             focus indicator (handheld scenarios).
 //
 // The header (title / subtitle, or a consumer-filled `header`
 // aggregation) renders ABOVE the bordered shell, start-aligned by default
@@ -142,8 +146,14 @@
 }
 
 // Placed after --selected so focus indicator always wins on selected items.
+// Default fallback chains through SAP theme tokens (width / style / color);
+// override `--ui5MiscUtilToteSegment-focusOutline` from any ancestor to mute
+// (set to `none`) or to customize.
 .ui5MiscUtilToteSegment:focus-visible {
-	outline: 2px solid var(--sapContent_FocusColor);
+	outline: var(
+		--ui5MiscUtilToteSegment-focusOutline,
+		var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)
+	);
 }
 
 .ui5MiscUtilToteSegment__title {

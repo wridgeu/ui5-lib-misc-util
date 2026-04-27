@@ -137,3 +137,22 @@
 	transform: rotate(270deg);
 	transform-origin: center center;
 }
+
+/*
+ * Demo-only mute toggle: applied to AdvancedTablar instances when the
+ * "Mute focus / hover" CheckBox is selected. Demonstrates the consumer-side
+ * override pattern documented on the gridvis controls. The mute is
+ * input-source-agnostic: keyboard focus is also hidden while the class is
+ * applied. Real-app consumers usually scope this on a top-level container
+ * (route, app shell) rather than per control.
+ *
+ * Both `-restingShadow` and `-hoverShadow` are set to `none` because the
+ * `:hover` rule replaces `box-shadow` rather than adding to it; muting only
+ * the hover variable would leave the resting shadow visible at rest but make
+ * it disappear on hover, producing the inverse of the intended effect.
+ */
+.demoMuteFocusHover {
+	--ui5MiscUtilAdvancedTablarCell-focusOutline: none;
+	--ui5MiscUtilAdvancedTablarCell-restingShadow: none;
+	--ui5MiscUtilAdvancedTablarCell-hoverShadow: none;
+}

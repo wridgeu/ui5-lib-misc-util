@@ -179,7 +179,7 @@ const TablarRenderer = {
 			for (let r = 1; r <= rows; r++) {
 				for (let c = 1; c <= columns; c++) {
 					rm.openStart("div");
-					rm.class("ui5MiscUtilTablarGridCell");
+					rm.class("ui5MiscUtilTablarDebugGrid__cell");
 					rm.style("grid-column", String(c));
 					rm.style("grid-row", String(r));
 					rm.openEnd();

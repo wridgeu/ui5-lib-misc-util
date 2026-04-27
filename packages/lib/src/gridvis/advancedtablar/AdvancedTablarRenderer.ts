@@ -194,7 +194,7 @@ const AdvancedTablarRenderer = {
 			for (let r = 1; r <= physicalRows; r++) {
 				for (let c = 1; c <= physicalCols; c++) {
 					rm.openStart("div");
-					rm.class("ui5MiscUtilAdvancedTablarGridCell");
+					rm.class("ui5MiscUtilAdvancedTablarDebugGrid__cell");
 					rm.style("grid-column", String(c));
 					rm.style("grid-row", String(r));
 					rm.openEnd();

@@ -1,3 +1,4 @@
+import type { CheckBox$SelectEvent } from "sap/m/CheckBox";
 import MessageToast from "sap/m/MessageToast";
 import type { Select$ChangeEvent } from "sap/m/Select";
 import type Popover from "sap/m/Popover";
@@ -57,6 +58,7 @@ export default class GridvisAdvancedTablar extends BaseController {
 			swapMode: "Single",
 			dragDropAutoUpdate: true,
 			showGrid: false,
+			muteFocusHover: false,
 			showSwapDestination: true,
 			placementMode: "NearestFit",
 			noDropZoneMode: "",
@@ -271,6 +273,26 @@ export default class GridvisAdvancedTablar extends BaseController {
 	public onAutoInfoPress(): void {
 		const popover = this.byId("autoInfoPopover") as Popover;
 		const button = this.byId("autoInfoBtn") as Control;
+		popover.openBy(button);
+	}
+
+	public onMuteFocusHoverChange(event: CheckBox$SelectEvent): void {
+		const enabled = event.getParameter("selected") === true;
+		const main = this.byId("demoAdvancedTablar") as Control | undefined;
+		const custom = this.byId("demoAdvancedTablarCustom") as Control | undefined;
+		for (const target of [main, custom]) {
+			if (!target) continue;
+			if (enabled) {
+				target.addStyleClass("demoMuteFocusHover");
+			} else {
+				target.removeStyleClass("demoMuteFocusHover");
+			}
+		}
+	}
+
+	public onMuteFocusHoverInfoPress(): void {
+		const popover = this.byId("muteFocusHoverInfoPopover") as Popover;
+		const button = this.byId("muteFocusHoverInfoBtn") as Control;
 		popover.openBy(button);
 	}
 

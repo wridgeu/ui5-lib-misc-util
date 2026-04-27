@@ -940,6 +940,28 @@ const filter = (_draggedItem: AdvancedTablarItem, col: number, row: number) =>
 
 See: [`GridvisAdvancedTablar.controller.ts` lines 184-190](webapp/controller/GridvisAdvancedTablar.controller.ts#L184-L190). The enclosing `applyNoDropMode` method at line 166 strips prior placeholders and handles the alternative "locked placeholder" mode.
 
+### Recipe: mute focus and hover
+
+Warehouse and handheld scenarios often want the segment / cell selection state to be the only "active" signal, with no browser focus ring or sticky `:hover` shadow competing for attention. Each gridvis control exposes per-state CSS variables; setting them to `none` from consumer CSS stops the indicator from painting. Library CSS loads first, so consumer rules win on cascade order alone, no `!important` needed. Behavior (focus moves, selection updates) is unchanged; only the visual is suppressed.
+
+`packages/demo-app/webapp/css/gridvis-states.css` (rule applied via `addStyleClass("demoMuteFocusHover")` on the AdvancedTablar instances when the toggle is selected):
+
+```css
+.demoMuteFocusHover {
+	--ui5MiscUtilAdvancedTablarCell-focusOutline: none;
+	--ui5MiscUtilAdvancedTablarCell-restingShadow: none;
+	--ui5MiscUtilAdvancedTablarCell-hoverShadow: none;
+}
+```
+
+`AdvancedTablar` and `Tablar` cells carry an always-on baseline drop-shadow that the `:hover` rule replaces (CSS `box-shadow` is single-valued; `:hover` overrides rather than adds). Setting **only** `-hoverShadow: none` would leave the resting shadow visible at rest but make it disappear on hover, which is the inverse of "mute hover". Set `-restingShadow` and `-hoverShadow` together to flatten the cell at all times. To preserve the baseline lift but mask hover changes instead, set `-hoverShadow` to the same shadow stack as `-restingShadow`.
+
+The mute is input-source-agnostic. While the class is applied, keyboard Tab and arrow-key navigation also stop showing the focus ring; only use this when the deployment context (handheld, kiosk) justifies dropping the keyboard a11y indicator. Combi-device sticky-hover (where a touch tap leaves a stale mouse cursor on the cell and the `:hover` shadow keeps painting) is the canonical hover-side use case.
+
+The same per-control variable pattern applies to `Tote`, `Tablar`, and `DynamicGrid`. Each gridvis section in the lib README documents the relevant variable name(s). `Tote` and `DynamicGrid` only ship a focus variable (no hover styles).
+
+Demo view: [`GridvisAdvancedTablar.view.xml`](webapp/view/GridvisAdvancedTablar.view.xml) (toolbar Row 3, "Mute focus / hover" CheckBox).
+
 ### Known gotchas
 
 - `cellWidth="auto"` combined with drag-and-drop fights UI5's DnD framework: UI5 adds `overflow: hidden` to `<html>` during drag (`sapUiDnDNoScrolling`), which hides the scrollbar and causes auto tracks to redistribute visibly. Prefer `1fr` (the default) or wrap the control in a fixed-width container.

@@ -162,6 +162,10 @@
 							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 								<CheckBox text="Debug grid" selected="{playground>/showGrid}" />
 							</VBox>
+							<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+								<CheckBox text="Mute focus / hover" selected="{playground>/muteFocusHover}" select=".onMuteFocusHoverChange" />
+								<Button id="muteFocusHoverInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onMuteFocusHoverInfoPress" class="sapUiNoMarginBegin" />
+							</HBox>
 						</HBox>
 
 						<!-- Row 4: Outer shell header (title + subtitle + shell state). -->
@@ -373,6 +377,15 @@
 				<VBox class="sapUiSmallMargin" width="22rem">
 					<Text text="Controls the AdvancedTablar's dragDropAutoUpdate property. When enabled (default), a successful drop automatically updates the dragged item's column/row (and any swapped items' positions) inside the library. The consumer just observes the drop event." />
 					<Text class="sapUiTinyMarginTop" text="When disabled, the library fires drop with the intended target but does not move any items. The consumer is then responsible for applying the change (e.g. after validating against a backend, or routing through a state manager). Combine with preventDefault() on dropRequested to deny drops entirely." />
+				</VBox>
+			</Popover>
+			<Popover id="muteFocusHoverInfoPopover" title="Focus and hover indicators" placement="Bottom">
+				<VBox class="sapUiSmallMargin" width="24rem">
+					<Text text="Each gridvis control wraps its :focus-visible and :hover (and resting box-shadow on Tablar / AdvancedTablar) rules with documented CSS variables. Setting any variable to `none` from consumer CSS hides the indicator on that control without `!important`, because library CSS loads before consumer manifest CSS." />
+					<Text class="sapUiTinyMarginTop" text="The mute is input-source-agnostic. While the toggle is on, keyboard Tab and arrow-key navigation also stop showing the focus ring on these AdvancedTablar instances. Use this only when the consumer scenario justifies it (handheld picking, kiosk)." />
+					<Text class="sapUiTinyMarginTop" text="Both `-restingShadow` and `-hoverShadow` are set: the `:hover` rule replaces `box-shadow` outright, so muting only the hover variable would leave the resting shadow visible at rest but make it disappear on hover." />
+					<Text class="sapUiTinyMarginTop" text="Demo CSS used here, lifted verbatim from packages/demo-app/webapp/css/gridvis-states.css:" />
+					<Text class="sapUiTinyMarginTop" text=".demoMuteFocusHover { --ui5MiscUtilAdvancedTablarCell-focusOutline: none; --ui5MiscUtilAdvancedTablarCell-restingShadow: none; --ui5MiscUtilAdvancedTablarCell-hoverShadow: none; }" />
 				</VBox>
 			</Popover>
 		</dependents>
