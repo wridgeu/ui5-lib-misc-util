@@ -169,8 +169,13 @@ export function checkCollision(
 	existingItems: AdvancedTablarItem[],
 	excludeId?: string,
 ): { fits: boolean; occupyingItems: AdvancedTablarItem[] } {
-	// Boundary check
+	// Boundary check. Spans must be at least 1 -- a zero or negative span
+	// would let the boundary arithmetic underflow (`column + 0 - 1 < column`)
+	// and the empty rectangle would always report `fits: true`. Guard up
+	// front so the rest of the function never has to reason about that.
 	if (
+		columnSpan < 1 ||
+		rowSpan < 1 ||
 		column < 1 ||
 		row < 1 ||
 		column + columnSpan - 1 > maxColumns ||
@@ -249,6 +254,15 @@ export interface FindNearestFreePositionOptions {
  * dominant drag axis, toward the vacated source, are preferred. Falls back to
  * pure Manhattan when no hint is given, when the drag is exactly diagonal
  * (|dx| === |dy|), or when no axial candidate fits.
+ *
+ * Returns `null` when no candidate position fits. Common triggers:
+ *  - the grid is fully occupied (every cell already covered by an item or
+ *    `extraBlockers` rect, with `excludeIds` not freeing a fitting slot);
+ *  - the requested span exceeds the remaining bounds (e.g. `columnSpan`
+ *    larger than `maxColumns`);
+ *  - either span is non-positive (zero or negative).
+ * Callers planning placement (e.g. stacking, resize) must handle the `null`
+ * return as a "blocked" outcome.
  *
  * @internal Exported so the AdvancedTablar control and its QUnit tests can share
  *   the implementation. Not part of the public API of the `gridvis/advancedtablar`
@@ -341,40 +355,54 @@ export function findNearestFreePositions(
 	}
 	candidates.sort((a, b) => a.tier - b.tier || a.dist - b.dist);
 
+	// Build a single occupancy bitmap covering every cell blocked by an
+	// existing item (minus excludeIds) or an extraBlockers rect. Each
+	// candidate then scans its own footprint against this bitmap in
+	// O(columnSpan * rowSpan), instead of replaying the full O(items)
+	// rect-overlap loop per candidate. For typical grids (10x10, 50 items)
+	// this collapses worst-case displacement search from ~5 million
+	// rectangle comparisons to ~20 thousand bit reads -- the difference
+	// becomes load-bearing once stacking / multi-displacement land on top.
 	const excludeSet = new Set(excludeIds);
+	const stride = maxColumns + 1;
+	const occupied = new Uint8Array(stride * (maxRows + 1));
+	for (const item of existingItems) {
+		if (excludeSet.has(item.getId())) continue;
+		const spans = item.getEffectiveSpans();
+		const ic = item.getColumn();
+		const ir = item.getRow();
+		const cMax = Math.min(ic + spans.columnSpan - 1, maxColumns);
+		const rMax = Math.min(ir + spans.rowSpan - 1, maxRows);
+		for (let rr = ir; rr <= rMax; rr++) {
+			const rowBase = rr * stride;
+			for (let cc = ic; cc <= cMax; cc++) {
+				occupied[rowBase + cc] = 1;
+			}
+		}
+	}
+	for (const rect of extraBlockers) {
+		const cMax = Math.min(rect.column + rect.columnSpan - 1, maxColumns);
+		const rMax = Math.min(rect.row + rect.rowSpan - 1, maxRows);
+		for (let rr = rect.row; rr <= rMax; rr++) {
+			const rowBase = rr * stride;
+			for (let cc = rect.column; cc <= cMax; cc++) {
+				occupied[rowBase + cc] = 1;
+			}
+		}
+	}
+
 	const results: { column: number; row: number }[] = [];
-	for (const pos of candidates) {
-		let fits = true;
-		for (const item of existingItems) {
-			if (excludeSet.has(item.getId())) continue;
-			const spans = item.getEffectiveSpans();
-			const noOverlap =
-				item.getColumn() >= pos.column + columnSpan ||
-				pos.column >= item.getColumn() + spans.columnSpan ||
-				item.getRow() >= pos.row + rowSpan ||
-				pos.row >= item.getRow() + spans.rowSpan;
-			if (!noOverlap) {
-				fits = false;
-				break;
+	candidate: for (const pos of candidates) {
+		const cEnd = pos.column + columnSpan - 1;
+		const rEnd = pos.row + rowSpan - 1;
+		for (let rr = pos.row; rr <= rEnd; rr++) {
+			const rowBase = rr * stride;
+			for (let cc = pos.column; cc <= cEnd; cc++) {
+				if (occupied[rowBase + cc]) continue candidate;
 			}
 		}
-		if (fits) {
-			for (const rect of extraBlockers) {
-				const noOverlap =
-					rect.column >= pos.column + columnSpan ||
-					pos.column >= rect.column + rect.columnSpan ||
-					rect.row >= pos.row + rowSpan ||
-					pos.row >= rect.row + rect.rowSpan;
-				if (!noOverlap) {
-					fits = false;
-					break;
-				}
-			}
-		}
-		if (fits) {
-			results.push({ column: pos.column, row: pos.row });
-			if (results.length >= limit) break;
-		}
+		results.push({ column: pos.column, row: pos.row });
+		if (results.length >= limit) break;
 	}
 	return results;
 }

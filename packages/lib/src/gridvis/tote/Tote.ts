@@ -259,49 +259,16 @@ export default class Tote extends Control {
 	}
 
 	// ------------------------------------------------------------------
-	// Getters for renderer + tests
-	// ------------------------------------------------------------------
-
-	getCornerShape(): "Rounded" | "Sharp" {
-		return this.getProperty("cornerShape");
-	}
-	getColumns(): number {
-		return this.getProperty("columns");
-	}
-	getHeader(): import("sap/ui/core/Control").default[] {
-		return (this.getAggregation("header") as import("sap/ui/core/Control").default[]) ?? [];
-	}
-	getHeaderTextAlign(): string {
-		return this.getProperty("headerTextAlign");
-	}
-	getHeight(): string {
-		return this.getProperty("height");
-	}
-	getRows(): number {
-		return this.getProperty("rows");
-	}
-	getSelectedKey(): string {
-		return this.getProperty("selectedKey");
-	}
-	getSegments(): ToteSegment[] {
-		return (this.getAggregation("segments") as ToteSegment[]) ?? [];
-	}
-	getStartCorner(): "TopLeft" | "TopRight" | "BottomLeft" | "BottomRight" {
-		return this.getProperty("startCorner");
-	}
-	getSubtitle(): string {
-		return this.getProperty("subtitle");
-	}
-	getTitle(): string {
-		return this.getProperty("title");
-	}
-	getWidth(): string {
-		return this.getProperty("width");
-	}
-
-	// ------------------------------------------------------------------
 	// Selection and events
 	// ------------------------------------------------------------------
+
+	// Property and aggregation getters (`getCornerShape`, `getColumns`,
+	// `getHeader`, `getHeaderTextAlign`, `getHeight`, `getRows`,
+	// `getSelectedKey`, `getSegments`, `getStartCorner`, `getSubtitle`,
+	// `getTitle`, `getWidth`) are emitted by `@ui5/ts-interface-generator`
+	// into `Tote.gen.d.ts` with their proper UI5-typed return types and
+	// implemented at runtime by `ManagedObject`'s metadata-driven property
+	// accessors. No hand-written overrides needed.
 
 	/**
 	 * Shared handler for click/tap/Enter/Space. Finds the segment under the

@@ -1939,3 +1939,69 @@ QUnit.test("design variant class moved from root to shell", async (assert: Asser
 	);
 	t.destroy();
 });
+
+// ============================================================
+// Module: Tablar - state class suffix contract
+// ============================================================
+QUnit.module("Tablar - state class suffix contract");
+
+QUnit.test('default state ("") emits no --{state} class', async (assert: Assert) => {
+	const item = new TablarItem({ key: "A", column: 1, row: 1 });
+	const t = new Tablar({ columns: 2, rows: 2, items: [item] });
+	const dom = await renderTablar(t);
+	const cell = dom.querySelector(`#${item.getId()}`) as HTMLElement;
+	const offending = Array.from(cell.classList).filter(
+		(c) => c.startsWith("ui5MiscUtilTablarCell--") && !c.endsWith("--locked"),
+	);
+	assert.deepEqual(offending, [], "No state-suffix class for default state");
+	t.destroy();
+});
+
+QUnit.test(
+	"ValueState state value emits ui5MiscUtilTablarCell--{state}",
+	async (assert: Assert) => {
+		const item = new TablarItem({ key: "A", column: 1, row: 1, state: "warning" });
+		const t = new Tablar({ columns: 2, rows: 2, items: [item] });
+		const dom = await renderTablar(t);
+		const cell = dom.querySelector(`#${item.getId()}`) as HTMLElement;
+		assert.ok(cell.classList.contains("ui5MiscUtilTablarCell--warning"), "warning suffix");
+		t.destroy();
+	},
+);
+
+QUnit.test("custom state string emits as suffix verbatim", async (assert: Assert) => {
+	const item = new TablarItem({ key: "A", column: 1, row: 1, state: "consumer-state" });
+	const t = new Tablar({ columns: 2, rows: 2, items: [item] });
+	const dom = await renderTablar(t);
+	const cell = dom.querySelector(`#${item.getId()}`) as HTMLElement;
+	assert.ok(
+		cell.classList.contains("ui5MiscUtilTablarCell--consumer-state"),
+		"Custom state emits verbatim suffix",
+	);
+	t.destroy();
+});
+
+// ============================================================
+// Module: Tablar - empty aggregation
+// ============================================================
+QUnit.module("Tablar - empty aggregation");
+
+QUnit.test("renders without items and without throwing", async (assert: Assert) => {
+	const t = new Tablar({ columns: 3, rows: 2 });
+	const dom = await renderTablar(t);
+	assert.ok(dom, "Tablar with empty items aggregation renders");
+	const cells = dom.querySelectorAll(".ui5MiscUtilTablarCell");
+	assert.strictEqual(cells.length, 0, "No cells when items aggregation is empty");
+	t.destroy();
+});
+
+QUnit.test("Home/End on empty aggregation are no-ops", async (assert: Assert) => {
+	const t = new Tablar({ columns: 3, rows: 2 });
+	await renderTablar(t);
+	const tablarInternal = t as unknown as { onsaphome(e: Event): void; onsapend(e: Event): void };
+	assert.strictEqual(typeof tablarInternal.onsaphome, "function", "onsaphome defined");
+	tablarInternal.onsaphome(new Event("keydown"));
+	tablarInternal.onsapend(new Event("keydown"));
+	assert.ok(true, "Home/End did not throw on an empty Tablar");
+	t.destroy();
+});

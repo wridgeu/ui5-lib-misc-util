@@ -832,19 +832,19 @@ The structured identifiers on each slot (`gridX`, `gridY`, `spanX`, `spanY`, `pr
 
 #### Item API: `DynamicGridItem`
 
-| Property        | Type                                              | Default     | Description                                                                                                                     |
-| --------------- | ------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `gridX`         | `int`                                             | `1`         | 1-based column origin of the cell.                                                                                              |
-| `gridY`         | `int`                                             | `1`         | 1-based row origin of the cell.                                                                                                 |
-| `spanX`         | `int`                                             | `1`         | Column span.                                                                                                                    |
-| `spanY`         | `int`                                             | `1`         | Row span.                                                                                                                       |
-| `present`       | `boolean`                                         | `true`      | Whether the cell occupies its slot. When `false`, the item's space is redistributed according to `fillDirection` / `fillScope`. |
-| `fillDirection` | `ui5.misc.util.gridvis.dynamicgrid.FillDirection` | `"Row"`     | Redistribution hint: `"None"`, `"Row"`, `"Column"`.                                                                             |
-| `fillScope`     | `ui5.misc.util.gridvis.dynamicgrid.FillScope`     | `"All"`     | Redistribution scope: `"All"` or `"Neighbors"`.                                                                                 |
-| `label`         | `string`                                          | `""`        | Primary label text.                                                                                                             |
-| `sublabel`      | `string`                                          | `""`        | Secondary label text.                                                                                                           |
-| `status`        | `string`                                          | `"default"` | State class suffix (see [Styling contract](#styling-contract)).                                                                 |
-| `customClass`   | `string`                                          | `""`        | Additional CSS class appended to the cell root.                                                                                 |
+| Property        | Type                                              | Default | Description                                                                                                                     |
+| --------------- | ------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `gridX`         | `int`                                             | `1`     | 1-based column origin of the cell.                                                                                              |
+| `gridY`         | `int`                                             | `1`     | 1-based row origin of the cell.                                                                                                 |
+| `spanX`         | `int`                                             | `1`     | Column span.                                                                                                                    |
+| `spanY`         | `int`                                             | `1`     | Row span.                                                                                                                       |
+| `present`       | `boolean`                                         | `true`  | Whether the cell occupies its slot. When `false`, the item's space is redistributed according to `fillDirection` / `fillScope`. |
+| `fillDirection` | `ui5.misc.util.gridvis.dynamicgrid.FillDirection` | `"Row"` | Redistribution hint: `"None"`, `"Row"`, `"Column"`.                                                                             |
+| `fillScope`     | `ui5.misc.util.gridvis.dynamicgrid.FillScope`     | `"All"` | Redistribution scope: `"All"` or `"Neighbors"`.                                                                                 |
+| `label`         | `string`                                          | `""`    | Primary label text.                                                                                                             |
+| `sublabel`      | `string`                                          | `""`    | Secondary label text.                                                                                                           |
+| `status`        | `string`                                          | `""`    | State class suffix (see [Styling contract](#styling-contract)).                                                                 |
+| `customClass`   | `string`                                          | `""`    | Additional CSS class appended to the cell root.                                                                                 |
 
 | Aggregation | Cardinality | Type                                        |
 | ----------- | ----------- | ------------------------------------------- |
@@ -1356,16 +1356,17 @@ Header paths: property-driven via `title` / `subtitle` / `headerTextAlign`, or a
 
 #### `TablarItem` properties
 
-| Property     | Type     | Default | Description                                                         |
-| ------------ | -------- | ------- | ------------------------------------------------------------------- |
-| `key`        | `string` | `""`    | Unique item key.                                                    |
-| `column`     | `int`    | `1`     | Grid column (1-based).                                              |
-| `row`        | `int`    | `1`     | Grid row (1-based).                                                 |
-| `columnSpan` | `int`    | `1`     | Number of columns the item spans.                                   |
-| `rowSpan`    | `int`    | `1`     | Number of rows the item spans.                                      |
-| `title`      | `string` | `""`    | Primary label rendered in the cell.                                 |
-| `subtitle`   | `string` | `""`    | Secondary label rendered below the title.                           |
-| `state`      | `string` | `""`    | State string written as CSS class suffix (see State styling below). |
+| Property     | Type      | Default | Description                                                                                            |
+| ------------ | --------- | ------- | ------------------------------------------------------------------------------------------------------ |
+| `key`        | `string`  | `""`    | Unique item key.                                                                                       |
+| `column`     | `int`     | `1`     | Grid column (1-based).                                                                                 |
+| `row`        | `int`     | `1`     | Grid row (1-based).                                                                                    |
+| `columnSpan` | `int`     | `1`     | Number of columns the item spans.                                                                      |
+| `rowSpan`    | `int`     | `1`     | Number of rows the item spans.                                                                         |
+| `title`      | `string`  | `""`    | Primary label rendered in the cell.                                                                    |
+| `subtitle`   | `string`  | `""`    | Secondary label rendered below the title.                                                              |
+| `state`      | `string`  | `""`    | State string written as CSS class suffix (see State styling below).                                    |
+| `locked`     | `boolean` | `false` | When `true`, the item is exempt from drag-and-drop. See [The `locked` property](#the-locked-property). |
 
 `TablarItem` also exposes a default aggregation `content: sap.ui.core.Control[]`; when provided, the rendered children replace the built-in `title` / `subtitle` template.
 

@@ -364,6 +364,11 @@ interface Context {
 	colFilledSet: Record<string, boolean>;
 	noneFilledSet: Record<string, boolean>;
 	rowFilledSet: Record<string, boolean>;
+	// Tracks cells claimed by a prior absent item (any fillDirection).
+	// Used by Phase 0 to reject overlapping absent declarations while still
+	// allowing absent items to redundantly overlap a present footprint
+	// (the latter pattern is used by fixtures that enumerate every cell).
+	absentClaimed: Record<string, boolean>;
 
 	customY: Record<string, RectPos>;
 	colFilledCols: Record<number, boolean>;
@@ -469,6 +474,7 @@ function _createContext(maxCols: number, maxRows: number): Context {
 		colFilledSet: {},
 		noneFilledSet: {},
 		rowFilledSet: {},
+		absentClaimed: {},
 
 		customY: {},
 		colFilledCols: {},
@@ -543,6 +549,15 @@ function _indexItems(ctx: Context, items: readonly EngineItem[]): void {
 		const rEnd = gy + sy;
 		const cEnd = gx + sx;
 
+		// Phase 0 input validation:
+		//  - Present items must not overlap any previously-claimed cell
+		//    (existing behavior).
+		//  - Absent items must not overlap any *prior absent item*, but may
+		//    redundantly overlap a present footprint (some consumers
+		//    enumerate every grid cell as an explicit `present | absent`
+		//    declaration; an absent declaration that lands inside a
+		//    present span is a no-op for placement and a meaningful hint
+		//    for downstream redistribution).
 		if (item.present !== false) {
 			const clash = _findClaimedCell(ctx, gx, gy, cEnd, rEnd);
 			if (clash) {
@@ -556,6 +571,24 @@ function _indexItems(ctx: Context, items: readonly EngineItem[]): void {
 						"," +
 						clash.row +
 						") already claimed by a prior item",
+					(item as { label?: string }).label || "",
+					COMPONENT,
+				);
+				continue;
+			}
+		} else {
+			const absentClash = _findAbsentClaimedCell(ctx, gx, gy, cEnd, rEnd);
+			if (absentClash) {
+				Log.warning(
+					"Phase 0: skipping absent item at (" +
+						gx +
+						"," +
+						gy +
+						") -- cell (" +
+						absentClash.col +
+						"," +
+						absentClash.row +
+						") already declared by a prior absent item",
 					(item as { label?: string }).label || "",
 					COMPONENT,
 				);
@@ -616,6 +649,23 @@ function _findClaimedCell(
 	return null;
 }
 
+function _findAbsentClaimedCell(
+	ctx: Context,
+	gx: number,
+	gy: number,
+	cEnd: number,
+	rEnd: number,
+): { col: number; row: number } | null {
+	for (let r = gy; r < rEnd; r++) {
+		for (let c = gx; c < cEnd; c++) {
+			if (ctx.absentClaimed[_key(c, r)]) {
+				return { col: c, row: r };
+			}
+		}
+	}
+	return null;
+}
+
 function _classifyAbsent(
 	ctx: Context,
 	item: EngineItem,
@@ -630,6 +680,7 @@ function _classifyAbsent(
 				const k = _key(c, r);
 				ctx.occupied[k] = true;
 				ctx.noneFilledSet[k] = true;
+				ctx.absentClaimed[k] = true;
 			}
 		return;
 	}
@@ -642,6 +693,7 @@ function _classifyAbsent(
 		for (let c = gx; c < cEnd; c++) {
 			const k = _key(c, r);
 			ctx.gapRules[k] = rule;
+			ctx.absentClaimed[k] = true;
 			if (dir === "Column") ctx.colFilledSet[k] = true;
 			if (dir === "Row") ctx.rowFilledSet[k] = true;
 		}

@@ -1040,3 +1040,64 @@ QUnit.test(
 		t.destroy();
 	},
 );
+
+// ============================================================
+// Module: Tote - state class suffix contract
+// ============================================================
+QUnit.module("Tote - state class suffix contract");
+
+QUnit.test('default state ("") emits no --{state} class', async (assert: Assert) => {
+	const seg = createSegment({ key: "A", logPos: 11 });
+	const t = createTote({ segments: [seg] });
+	const dom = await placeAndRender(t);
+	const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	const offending = Array.from(cell.classList).filter(
+		(c) =>
+			c.startsWith("ui5MiscUtilToteSegment--") &&
+			!["selected", "sharp"].includes(c.replace("ui5MiscUtilToteSegment--", "")),
+	);
+	assert.deepEqual(offending, [], "No state-suffix class for default state");
+	t.destroy();
+});
+
+QUnit.test("ValueState state value emits the state suffix", async (assert: Assert) => {
+	const seg = createSegment({ key: "A", logPos: 11, state: "warning" });
+	const t = createTote({ segments: [seg] });
+	const dom = await placeAndRender(t);
+	const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	assert.ok(cell.classList.contains("ui5MiscUtilToteSegment--warning"));
+	t.destroy();
+});
+
+QUnit.test("custom state string emits as suffix verbatim", async (assert: Assert) => {
+	const seg = createSegment({ key: "A", logPos: 11, state: "consumer-state" });
+	const t = createTote({ segments: [seg] });
+	const dom = await placeAndRender(t);
+	const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	assert.ok(cell.classList.contains("ui5MiscUtilToteSegment--consumer-state"));
+	t.destroy();
+});
+
+// ============================================================
+// Module: Tote - empty aggregation
+// ============================================================
+QUnit.module("Tote - empty aggregation");
+
+QUnit.test("renders without segments and without throwing", async (assert: Assert) => {
+	const t = createTote({ columns: 2, rows: 2 });
+	const dom = await placeAndRender(t);
+	assert.ok(dom, "Tote with empty segments aggregation renders");
+	const segCells = dom.querySelectorAll("[data-tote-key]");
+	assert.strictEqual(segCells.length, 0, "No segment cells when empty");
+	t.destroy();
+});
+
+QUnit.test("single segment: posinset=1, setsize=1", async (assert: Assert) => {
+	const seg = createSegment({ key: "solo", logPos: 11 });
+	const t = createTote({ columns: 2, rows: 2, segments: [seg] });
+	const dom = await placeAndRender(t);
+	const cell = dom.querySelector('[data-tote-key="solo"]') as HTMLElement;
+	assert.strictEqual(cell.getAttribute("aria-posinset"), "1");
+	assert.strictEqual(cell.getAttribute("aria-setsize"), "1");
+	t.destroy();
+});

@@ -263,6 +263,24 @@ QUnit.test("detects multi-span collision", (assert: Assert) => {
 	items.forEach((i) => i.destroy());
 });
 
+QUnit.test("zero columnSpan is rejected (does not match empty rectangle)", (assert: Assert) => {
+	const items = [createItem({ key: "a", column: 1, row: 1 })];
+	const result = AdvancedTablarGridHelper.checkCollision(2, 1, 0, 1, 4, 3, items);
+	assert.notOk(result.fits, "Zero columnSpan returns fits: false");
+	assert.deepEqual(result.occupyingItems, [], "No occupants reported for zero-span query");
+	items.forEach((i) => i.destroy());
+});
+
+QUnit.test("zero rowSpan is rejected", (assert: Assert) => {
+	const result = AdvancedTablarGridHelper.checkCollision(2, 1, 1, 0, 4, 3, []);
+	assert.notOk(result.fits, "Zero rowSpan returns fits: false");
+});
+
+QUnit.test("negative spans are rejected", (assert: Assert) => {
+	const result = AdvancedTablarGridHelper.checkCollision(2, 1, -1, 1, 4, 3, []);
+	assert.notOk(result.fits, "Negative columnSpan returns fits: false");
+});
+
 // ============================================================
 // Module: AdvancedTablarGridHelper - rotateCoordinates
 // ============================================================

@@ -42,7 +42,7 @@ QUnit.test("default property values", (assert: Assert) => {
 	assert.strictEqual(item.getFillScope(), "All", "Default fillScope");
 	assert.strictEqual(item.getLabel(), "", "Default label");
 	assert.strictEqual(item.getSublabel(), "", "Default sublabel");
-	assert.strictEqual(item.getStatus(), "default", "Default status");
+	assert.strictEqual(item.getStatus(), "", "Default status");
 	assert.strictEqual(item.getCustomClass(), "", "Default customClass");
 	item.destroy();
 });

@@ -439,7 +439,18 @@ export default class AdvancedTablar extends Control {
 					browserEvent: { type: "object" },
 				},
 			},
-			/** Fired before a drop action is executed. Call preventDefault() to deny the drop. */
+			/**
+			 * Fired before a drop action is executed. Call `preventDefault()`
+			 * to deny the drop.
+			 *
+			 * `preventDefault()` must be called synchronously inside the
+			 * handler. UI5's event system evaluates the prevent-default flag
+			 * the moment the handler returns, so calling `preventDefault()`
+			 * after `await` (or from a `setTimeout`) commits the drop
+			 * regardless. Resolve any async permission check before firing
+			 * the drop, or veto via `dropFilter` (which runs earlier in the
+			 * drag-over loop).
+			 */
 			dropRequested: {
 				allowPreventDefault: true,
 				parameters: {
@@ -812,7 +823,9 @@ export default class AdvancedTablar extends Control {
 	 *                    (pass the id of an item already on the grid so its
 	 *                    own footprint does not block the search)
 	 * @returns The nearest free `{ column, row }` position, or `null` when
-	 *          the grid has no cell that fits the rectangle.
+	 *          no cell fits the rectangle. The most common triggers are a
+	 *          fully occupied grid and a span that exceeds the grid
+	 *          dimensions; callers must handle `null` as a blocked outcome.
 	 */
 	findNearestFreePosition(
 		column: number,
@@ -1715,7 +1728,8 @@ export default class AdvancedTablar extends Control {
 		}
 	}
 
-	onsapspace(event: jQuery.Event): void {
+	onsapspace(event: jQuery.Event & MarkedEvent): void {
+		if (event.isMarked?.()) return;
 		event.preventDefault();
 
 		if (!this.getDragDropEnabled()) {
@@ -2168,7 +2182,8 @@ export default class AdvancedTablar extends Control {
 		if (items.length > 0) this._focusItem(items.length - 1);
 	}
 
-	onsapenter(event: jQuery.Event): void {
+	onsapenter(event: jQuery.Event & MarkedEvent): void {
+		if (event.isMarked?.()) return;
 		const target = event.target as HTMLElement | undefined;
 		if (!target) return;
 		const item = this.getItems().find((it) => it.getDomRef()?.contains(target));

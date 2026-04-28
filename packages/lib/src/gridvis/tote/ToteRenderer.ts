@@ -424,6 +424,10 @@ const ToteRenderer = {
 	/**
 	 * Maps a sap.ui.core.TextAlign enum string to the CSS text-align value
 	 * used by the --ui5MiscUtilTote-headerAlign custom property.
+	 *
+	 * Intentionally duplicated in `advancedtablar/AdvancedTablarRenderer.ts`
+	 * and `tablar/TablarRenderer.ts` so each gridvis sub-module remains
+	 * individually extractable. Keep all copies byte-identical.
 	 */
 	_textAlignToCss(value: string): string {
 		switch (value) {

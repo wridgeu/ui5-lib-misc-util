@@ -1,7 +1,30 @@
 // @ts-expect-error -- sap/ui/qunit/utils/nextUIUpdate has no type declaration in @openui5/types
 import nextUIUpdate from "sap/ui/qunit/utils/nextUIUpdate";
+// @ts-expect-error -- sap/ui/qunit/QUnitUtils has no type declaration in @openui5/types
+import qutils from "sap/ui/qunit/QUnitUtils";
 import DynamicGrid from "ui5/misc/util/gridvis/dynamicgrid/DynamicGrid";
 import DynamicGridItem from "ui5/misc/util/gridvis/dynamicgrid/DynamicGridItem";
+
+// DynamicGrid listens on UI5's `tap` pseudo-event (the unified mouse + touch
+// activation event), so QUnit dispatch via `dom.click()` does not trigger
+// it. Tests use UI5's canonical `qutils.triggerTouchEvent("tap", dom)`
+// helper, which builds a real jQuery.Event (with the cooperative-protocol
+// setMarked / isMarked extensions UI5 attaches) and invokes the closest
+// control's `ontap` handler.
+const triggerTap = qutils.triggerTouchEvent.bind(qutils) as (
+	name: string,
+	target: HTMLElement,
+	params?: Record<string, unknown>,
+) => void;
+
+// Cell DOM resolves to a DynamicGridItem element via Element.closestTo, but
+// DynamicGridItem has no `ontap` handler. To reach DynamicGrid.ontap we
+// dispatch on the grid root (which IS a control) and override the event
+// target via params so the activation-dispatch logic still sees the cell.
+function tapOnGrid(g: DynamicGrid, target: HTMLElement, params?: Record<string, unknown>): void {
+	const root = g.getDomRef() as HTMLElement;
+	triggerTap("tap", root, { target, ...params });
+}
 
 // UI5 metadata-driven properties / events are declared via `$DynamicGrid*Settings`
 // but the generated TS class constructor signature does not accept them
@@ -256,7 +279,7 @@ QUnit.test("placeholder id matches <control-id>--ph-X-Y pattern", async (assert:
 // ============================================================
 QUnit.module("DynamicGrid - events");
 
-QUnit.test("itemPress fires on cell click", async (assert: Assert) => {
+QUnit.test("itemPress fires on cell tap", async (assert: Assert) => {
 	const item = makeItem({ gridX: 1, gridY: 1, label: "A" });
 	const grid = makeGrid({ maxCols: 2, maxRows: 2, items: [item] });
 
@@ -271,7 +294,7 @@ QUnit.test("itemPress fires on cell click", async (assert: Assert) => {
 	const root = await placeInDom(grid);
 	const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']");
 	assert.ok(cell, "Cell rendered");
-	cell?.click();
+	tapOnGrid(grid, cell!);
 
 	assert.strictEqual(calls, 1, "itemPress fired once");
 	assert.strictEqual(receivedItem, item, "event carries the correct item");
@@ -327,7 +350,7 @@ QUnit.test("placeholderPress fires with correct gridX/gridY", async (assert: Ass
 	const root = await placeInDom(grid);
 	const ph = root.querySelector<HTMLElement>("[data-grid-placeholder-key='2-1']");
 	assert.ok(ph, "Placeholder at (2,1) found");
-	ph?.click();
+	triggerTap("tap", ph!);
 
 	assert.strictEqual(calls, 1, "placeholderPress fired once");
 	assert.strictEqual(gx, 2, "gridX parameter");
@@ -412,3 +435,182 @@ QUnit.test("delegate reused across re-renders (not recreated)", async (assert: A
 	assert.strictEqual(secondNav, firstNav, "Same delegate instance reused after re-render");
 	grid.destroy();
 });
+
+// ============================================================
+// Module: DynamicGrid - state class suffix contract
+// ============================================================
+QUnit.module("DynamicGrid - state class suffix contract");
+
+QUnit.test('default status ("") emits no --{status} class', async (assert: Assert) => {
+	const grid = makeGrid({
+		maxCols: 2,
+		maxRows: 2,
+		items: [makeItem({ gridX: 1, gridY: 1, label: "A" })],
+	});
+	const root = await placeInDom(grid);
+	const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']");
+	assert.ok(cell, "Cell rendered");
+	const classList = Array.from(cell!.classList);
+	const offending = classList.filter((c) => c.startsWith("ui5MiscUtilDynamicGridCell--"));
+	assert.deepEqual(offending, [], "No state-suffix class emitted for default status");
+	grid.destroy();
+});
+
+QUnit.test(
+	"non-empty status emits ui5MiscUtilDynamicGridCell--{status}",
+	async (assert: Assert) => {
+		const grid = makeGrid({
+			maxCols: 2,
+			maxRows: 2,
+			items: [makeItem({ gridX: 1, gridY: 1, label: "A", status: "warning" })],
+		});
+		const root = await placeInDom(grid);
+		const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']");
+		assert.ok(
+			cell?.classList.contains("ui5MiscUtilDynamicGridCell--warning"),
+			"warning suffix",
+		);
+		grid.destroy();
+	},
+);
+
+QUnit.test("custom status string emits as suffix verbatim", async (assert: Assert) => {
+	const grid = makeGrid({
+		maxCols: 2,
+		maxRows: 2,
+		items: [makeItem({ gridX: 1, gridY: 1, label: "A", status: "consumer-state" })],
+	});
+	const root = await placeInDom(grid);
+	const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']");
+	assert.ok(
+		cell?.classList.contains("ui5MiscUtilDynamicGridCell--consumer-state"),
+		"Consumer status emits verbatim suffix",
+	);
+	grid.destroy();
+});
+
+// ============================================================
+// Module: DynamicGrid - activation via UI5 tap pseudo-event
+// ============================================================
+QUnit.module("DynamicGrid - activation");
+
+QUnit.test(
+	"itemPress is suppressed when nested control marks the tap event",
+	async (assert: Assert) => {
+		// Models a nested interactive (sap.m.CheckBox, Switch, ...) inside a cell
+		// having handled the tap in its own ontap and called setMarked(); the
+		// outer DynamicGrid.ontap must observe the marker and not fire itemPress.
+		const item = makeItem({ gridX: 1, gridY: 1, label: "A" });
+		const grid = makeGrid({ maxCols: 2, maxRows: 2, items: [item] });
+		let calls = 0;
+		grid.attachItemPress(() => {
+			calls++;
+		});
+		const root = await placeInDom(grid);
+		const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']");
+		tapOnGrid(grid, cell!, { isMarked: () => true });
+		assert.strictEqual(calls, 0, "itemPress suppressed when tap is marked");
+		grid.destroy();
+	},
+);
+
+QUnit.test("placeholderPress is suppressed when tap event is marked", async (assert: Assert) => {
+	const grid = makeGrid({ maxCols: 2, maxRows: 2 });
+	let calls = 0;
+	grid.attachPlaceholderPress(() => {
+		calls++;
+	});
+	const root = await placeInDom(grid);
+	const ph = root.querySelector<HTMLElement>("[data-grid-placeholder-key='2-1']");
+	triggerTap("tap", ph!, { isMarked: () => true });
+	assert.strictEqual(calls, 0, "placeholderPress suppressed when tap is marked");
+	grid.destroy();
+});
+
+// ============================================================
+// Module: DynamicGrid - FillDirection × FillScope renderer
+// ============================================================
+QUnit.module("DynamicGrid - fill direction and scope");
+
+QUnit.test(
+	"absent item with fillDirection=None reserves the cell as a placeholder",
+	async (assert: Assert) => {
+		// fillDirection="None" means "this cell stays empty and does not
+		// redistribute". The renderer's getOccupiedMap excludes such cells
+		// (they are absent and not redistributed), so the placeholder layer
+		// renders a placeholder there. The three present items still render
+		// as cells.
+		const grid = makeGrid({
+			maxCols: 2,
+			maxRows: 2,
+			items: [
+				makeItem({ gridX: 1, gridY: 1, label: "A" }),
+				makeItem({ gridX: 2, gridY: 1, present: false, fillDirection: "None" }),
+				makeItem({ gridX: 1, gridY: 2, label: "C" }),
+				makeItem({ gridX: 2, gridY: 2, label: "D" }),
+			],
+		});
+		const root = await placeInDom(grid);
+		const placeholders = root.querySelectorAll("[data-grid-placeholder-key]");
+		assert.strictEqual(placeholders.length, 1, "One placeholder for the None gap");
+		const ph = root.querySelector("[data-grid-placeholder-key='2-1']");
+		assert.ok(ph, "Placeholder is at the absent-None position");
+		const cells = root.querySelectorAll("[data-grid-key]");
+		assert.strictEqual(cells.length, 3, "Three present items render");
+		grid.destroy();
+	},
+);
+
+QUnit.test("absent item with fillDirection=Row redistributes neighbors", async (assert: Assert) => {
+	const grid = makeGrid({
+		maxCols: 3,
+		maxRows: 1,
+		items: [
+			makeItem({ gridX: 1, gridY: 1, label: "A" }),
+			makeItem({ gridX: 2, gridY: 1, present: false, fillDirection: "Row" }),
+			makeItem({ gridX: 3, gridY: 1, label: "C" }),
+		],
+	});
+	await placeInDom(grid);
+	const layout = grid.getCalculatedLayout();
+	const a = layout.find((r) => r.item.gridX === 1 && r.item.present !== false);
+	const c = layout.find((r) => r.item.gridX === 3 && r.item.present !== false);
+	const absent = layout.find((r) => r.item.present === false);
+	assert.ok(a?.layout && c?.layout, "Both present items have layout");
+	assert.ok(absent?.redistributed, "Absent gap was redistributed");
+	const sumWidth = (a!.layout!.width ?? 0) + (c!.layout!.width ?? 0);
+	assert.ok(
+		Math.abs(sumWidth - 100) < 0.01,
+		`Two present items absorb the gap (sum width ≈ 100, got ${sumWidth})`,
+	);
+	grid.destroy();
+});
+
+QUnit.test(
+	"fillScope=Neighbors only redistributes to immediate adjacent items",
+	async (assert: Assert) => {
+		// 3-column row with absent at col 2, scope=Neighbors. Both neighbors
+		// (col 1 and col 3) are direct neighbors so this is equivalent to All
+		// in this trivial case; verify they both expand.
+		const grid = makeGrid({
+			maxCols: 3,
+			maxRows: 1,
+			items: [
+				makeItem({ gridX: 1, gridY: 1, label: "A" }),
+				makeItem({
+					gridX: 2,
+					gridY: 1,
+					present: false,
+					fillDirection: "Row",
+					fillScope: "Neighbors",
+				}),
+				makeItem({ gridX: 3, gridY: 1, label: "C" }),
+			],
+		});
+		await placeInDom(grid);
+		const layout = grid.getCalculatedLayout();
+		const absent = layout.find((r) => r.item.present === false);
+		assert.ok(absent?.redistributed, "Neighbor scope redistributes");
+		grid.destroy();
+	},
+);

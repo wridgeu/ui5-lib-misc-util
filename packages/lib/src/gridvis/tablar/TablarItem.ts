@@ -1,7 +1,15 @@
 import UI5Element from "sap/ui/core/Element";
 
 /**
+ * A grid cell element for the {@link ui5.misc.util.gridvis.tablar.Tablar Tablar}
+ * control. Carries its 1-based grid position (`column`, `row`), span
+ * (`columnSpan`, `rowSpan`), display fields (`title`, `subtitle`, `state`),
+ * the `locked` drag-and-drop opt-out, and an optional `content` aggregation
+ * for arbitrary nested controls. Does not render its own DOM; the parent
+ * Tablar's renderer handles all rendering.
+ *
  * @namespace ui5.misc.util.gridvis.tablar
+ * @since 0.1.0
  */
 export default class TablarItem extends UI5Element {
 	/**
@@ -18,13 +26,28 @@ export default class TablarItem extends UI5Element {
 	static readonly metadata = {
 		library: "ui5.misc.util",
 		properties: {
+			/** Unique key identifying this item. Consumer-defined; the library does not interpret it. */
 			key: { type: "string", defaultValue: "" },
+			/** 1-based column position in the grid. */
 			column: { type: "int", defaultValue: 1 },
+			/** 1-based row position in the grid. */
 			row: { type: "int", defaultValue: 1 },
+			/** Number of columns this item spans. Must be >= 1. */
 			columnSpan: { type: "int", defaultValue: 1 },
+			/** Number of rows this item spans. Must be >= 1. */
 			rowSpan: { type: "int", defaultValue: 1 },
+			/** Primary label rendered in the cell when no `content` aggregation is supplied. */
 			title: { type: "string", defaultValue: "" },
+			/** Secondary label rendered below the title when no `content` aggregation is supplied. */
 			subtitle: { type: "string", defaultValue: "" },
+			/**
+			 * State string written as a CSS class suffix on the cell:
+			 * `ui5MiscUtilTablarCell--{state}`. The library ships default
+			 * styling only for the four lowercase ValueState names
+			 * (`"error"`, `"warning"`, `"success"`, `"information"`); pass
+			 * the lowercase form to hit the built-in defaults. Any other
+			 * value is consumer-defined and requires consumer CSS.
+			 */
 			state: { type: "string", defaultValue: "" },
 			/**
 			 * `locked: boolean` - when `true`, the item is exempt from drag-and-drop:

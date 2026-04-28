@@ -244,6 +244,18 @@ export default class Tablar extends Control {
 					browserEvent: { type: "object" },
 				},
 			},
+			/**
+			 * Fired before a drop action is executed. Call `preventDefault()`
+			 * to deny the drop.
+			 *
+			 * `preventDefault()` must be called synchronously inside the
+			 * handler. UI5's event system evaluates the prevent-default flag
+			 * the moment the handler returns, so calling `preventDefault()`
+			 * after `await` (or from a `setTimeout`) commits the drop
+			 * regardless. Resolve any async permission check before firing
+			 * the drop, or veto via `dropFilter` (which runs earlier in the
+			 * drag-over loop).
+			 */
 			dropRequested: {
 				allowPreventDefault: true,
 				parameters: {
@@ -1218,7 +1230,8 @@ export default class Tablar extends Control {
 		if (items.length > 0) this._focusItem(items.length - 1);
 	}
 
-	onsapspace(event: jQuery.Event): void {
+	onsapspace(event: jQuery.Event & MarkedEvent): void {
+		if (event.isMarked?.()) return;
 		event.preventDefault();
 
 		if (!this.getDragDropEnabled()) {
@@ -1275,7 +1288,8 @@ export default class Tablar extends Control {
 		this._announce("TABLAR_A11Y_DROP_CANCELLED");
 	}
 
-	onsapenter(event: jQuery.Event): void {
+	onsapenter(event: jQuery.Event & MarkedEvent): void {
+		if (event.isMarked?.()) return;
 		const target = event.target as HTMLElement | undefined;
 		if (!target) return;
 		const item = this.getItems().find((it) => it.getDomRef()?.contains(target));

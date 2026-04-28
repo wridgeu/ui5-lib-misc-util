@@ -8,12 +8,24 @@ import DynamicGridRenderer from "./DynamicGridRenderer";
 import { calculateLayout, type EngineRect } from "./GridEngine";
 
 /**
+ * Augmentation for the `isMarked` / `setMarked` runtime extensions UI5
+ * adds to jQuery events for the cooperative tap-marking protocol. Mirrors
+ * the type declared in `Tablar.ts`; kept local so each gridvis module
+ * stays self-contained and individually extractable.
+ */
+type MarkedEvent = {
+	isMarked?(key?: string): boolean;
+	setMarked?(key?: string): void;
+};
+
+/**
  * DynamicGrid: adaptive-track-redistribution grid for non-uniform layouts.
  *
  * Renders a collection of {@link ui5.misc.util.gridvis.dynamicgrid.DynamicGridItem DynamicGridItem}
  * cells on a row/column coordinate system. When cells are absent, their space
  * is redistributed to remaining cells according to each item's `fillDirection`
- * and `fillScope` hints. See the library README for the engine overview.
+ * and `fillScope` hints. See the {@link module:ui5/misc/util/gridvis/dynamicgrid/GridEngine GridEngine}
+ * module header for the algorithm walkthrough.
  *
  * @namespace ui5.misc.util.gridvis.dynamicgrid
  * @since 0.1.0
@@ -116,8 +128,15 @@ export default class DynamicGrid extends Control {
 	 *   - an absent item declared redistribution at that position (the
 	 *     surrounding cells absorb the space).
 	 *
-	 * Computed on first call after each layout refresh and cached for the
-	 * remainder of the render pass. Stable read surface for renderers.
+	 * Render-pass-scoped: computed on first call after each layout refresh
+	 * and cached for the remainder of the render pass. The cache is
+	 * invalidated in `onBeforeRendering` when the layout is recomputed, so
+	 * calls outside a render pass return whatever was cached at the end of
+	 * the last render -- intended for renderer / `onAfterRendering`
+	 * consumption only. External callers should treat the return value as
+	 * stable only for the lifetime of the current render.
+	 *
+	 * @internal Renderer-facing helper; not part of the consumer API.
 	 */
 	getOccupiedMap(): ReadonlySet<string> {
 		if (this._occupiedCache) return this._occupiedCache;
@@ -238,21 +257,31 @@ export default class DynamicGrid extends Control {
 		).call(this, info) as this;
 	}
 
-	onclick(oEvent: MouseEvent): void {
+	/**
+	 * Handle the UI5 `tap` pseudo-event (mouse + touch unified). Listening on
+	 * `tap` (not raw `click`) lets nested interactive controls suppress
+	 * activation by calling `oEvent.setMarked()` inside their own `ontap`,
+	 * matching the cooperative protocol used by `sap.m.ListItemBase` and the
+	 * sibling Tablar / Tote controls.
+	 */
+	ontap(oEvent: jQuery.Event & MarkedEvent): void {
+		if (oEvent.isMarked?.()) return;
 		this._dispatchActivation(oEvent);
 	}
 
-	onsapenter(oEvent: Event): void {
+	onsapenter(oEvent: jQuery.Event & MarkedEvent): void {
+		if (oEvent.isMarked?.()) return;
 		this._dispatchActivation(oEvent);
 	}
 
-	onsapspace(oEvent: Event): void {
+	onsapspace(oEvent: jQuery.Event & MarkedEvent): void {
+		if (oEvent.isMarked?.()) return;
 		// Suppress page-scroll default before firing activation.
 		oEvent.preventDefault();
 		this._dispatchActivation(oEvent);
 	}
 
-	private _dispatchActivation(oEvent: Event): void {
+	private _dispatchActivation(oEvent: jQuery.Event | Event): void {
 		const target = oEvent.target as Element | null;
 		if (!target) return;
 

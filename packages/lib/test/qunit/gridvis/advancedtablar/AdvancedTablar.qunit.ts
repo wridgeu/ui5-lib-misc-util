@@ -3991,3 +3991,43 @@ QUnit.test(
 		advancedtablar.destroy();
 	},
 );
+
+// ============================================================
+// Module: AdvancedTablar - state class suffix contract
+// ============================================================
+QUnit.module("AdvancedTablar - state class suffix contract");
+
+QUnit.test('default state ("") emits no --{state} class', async (assert: Assert) => {
+	const item = createItem({ key: "A", column: 1, row: 1 });
+	const at = createAdvancedTablar({ columns: 2, rows: 2, items: [item] });
+	at.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const cell = item.getDomRef() as HTMLElement;
+	const offending = Array.from(cell.classList).filter(
+		(c) =>
+			c.startsWith("ui5MiscUtilAdvancedTablarCell--") &&
+			!["sharp", "locked"].includes(c.replace("ui5MiscUtilAdvancedTablarCell--", "")),
+	);
+	assert.deepEqual(offending, [], "No state-suffix class for default state");
+	at.destroy();
+});
+
+QUnit.test("ValueState state emits suffix verbatim", async (assert: Assert) => {
+	const item = createItem({ key: "A", column: 1, row: 1, state: "warning" });
+	const at = createAdvancedTablar({ columns: 2, rows: 2, items: [item] });
+	at.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const cell = item.getDomRef() as HTMLElement;
+	assert.ok(cell.classList.contains("ui5MiscUtilAdvancedTablarCell--warning"));
+	at.destroy();
+});
+
+QUnit.test("custom state emits suffix verbatim", async (assert: Assert) => {
+	const item = createItem({ key: "A", column: 1, row: 1, state: "consumer-state" });
+	const at = createAdvancedTablar({ columns: 2, rows: 2, items: [item] });
+	at.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const cell = item.getDomRef() as HTMLElement;
+	assert.ok(cell.classList.contains("ui5MiscUtilAdvancedTablarCell--consumer-state"));
+	at.destroy();
+});

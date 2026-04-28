@@ -8,6 +8,10 @@ import type AdvancedTablar from "./AdvancedTablar";
  * contains an `fr` unit or a `%` value, directly or inside a `minmax()`.
  * Fixed-unit tracks (`rem`, `px`, `em`, `ch`, `vw`, etc., and `auto`) give
  * the grid an intrinsic size and pair well with `width: fit-content`.
+ *
+ * Intentionally duplicated in `tablar/TablarRenderer.ts` so each gridvis
+ * sub-module remains individually extractable. Keep the two copies
+ * byte-identical; if you change one, change the other.
  */
 function isFlexibleTrack(value: string): boolean {
 	return /fr\b|%/.test(value);
@@ -22,6 +26,9 @@ function isFlexibleTrack(value: string): boolean {
  *    tracks shrink proportionally instead of overflowing.
  * `minmax(0, 1fr)` is equivalent to `1fr`; `minmax(0, auto)` is equivalent to
  * `auto`, so the wrap is a no-op for flexible / content-driven tracks.
+ *
+ * Intentionally duplicated in `tablar/TablarRenderer.ts`; see the note on
+ * `isFlexibleTrack` above.
  */
 function safeTrack(value: string): string {
 	return value.includes("minmax") ? value : `minmax(0, ${value})`;
@@ -398,6 +405,10 @@ const AdvancedTablarRenderer = {
 	/**
 	 * Maps a sap.ui.core.TextAlign enum string to the CSS text-align value
 	 * used by the --ui5MiscUtilAdvancedTablar-headerAlign custom property.
+	 *
+	 * Intentionally duplicated in `tablar/TablarRenderer.ts` and
+	 * `tote/ToteRenderer.ts` so each gridvis sub-module remains individually
+	 * extractable. Keep all copies byte-identical.
 	 */
 	_textAlignToCss(value: string): string {
 		switch (value) {

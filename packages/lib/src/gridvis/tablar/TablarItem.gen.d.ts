@@ -9,13 +9,50 @@ declare module "./TablarItem" {
      * Interface defining the settings object used in constructor calls
      */
     interface $TablarItemSettings extends $ElementSettings {
+
+        /**
+         * Unique key identifying this item. Consumer-defined; the library does not interpret it.
+         */
         key?: string | PropertyBindingInfo;
+
+        /**
+         * 1-based column position in the grid.
+         */
         column?: number | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * 1-based row position in the grid.
+         */
         row?: number | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * Number of columns this item spans. Must be >= 1.
+         */
         columnSpan?: number | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * Number of rows this item spans. Must be >= 1.
+         */
         rowSpan?: number | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * Primary label rendered in the cell when no `content` aggregation is supplied.
+         */
         title?: string | PropertyBindingInfo;
+
+        /**
+         * Secondary label rendered below the title when no `content` aggregation is supplied.
+         */
         subtitle?: string | PropertyBindingInfo;
+
+        /**
+         * State string written as a CSS class suffix on the cell:
+        `ui5MiscUtilTablarCell--{state}`. The library ships default
+        styling only for the four lowercase ValueState names
+        (`"error"`, `"warning"`, `"success"`, `"information"`); pass
+        the lowercase form to hit the built-in defaults. Any other
+        value is consumer-defined and requires consumer CSS.
+         */
         state?: string | PropertyBindingInfo;
 
         /**
@@ -37,176 +74,112 @@ declare module "./TablarItem" {
         // property: key
 
         /**
-         * Gets current value of property "key".
-         *
-         * Default value is: ""
-         * @returns Value of property "key"
+         * Unique key identifying this item. Consumer-defined; the library does not interpret it.
          */
         getKey(): string;
 
         /**
-         * Sets a new value for property "key".
-         *
-         * When called with a value of "null" or "undefined", the default value of the property will be restored.
-         *
-         * Default value is: ""
-         * @param [key=""] New value for property "key"
-         * @returns Reference to "this" in order to allow method chaining
+         * Unique key identifying this item. Consumer-defined; the library does not interpret it.
          */
         setKey(key: string): this;
 
         // property: column
 
         /**
-         * Gets current value of property "column".
-         *
-         * Default value is: 1
-         * @returns Value of property "column"
+         * 1-based column position in the grid.
          */
         getColumn(): number;
 
         /**
-         * Sets a new value for property "column".
-         *
-         * When called with a value of "null" or "undefined", the default value of the property will be restored.
-         *
-         * Default value is: 1
-         * @param [column=1] New value for property "column"
-         * @returns Reference to "this" in order to allow method chaining
+         * 1-based column position in the grid.
          */
         setColumn(column: number): this;
 
         // property: row
 
         /**
-         * Gets current value of property "row".
-         *
-         * Default value is: 1
-         * @returns Value of property "row"
+         * 1-based row position in the grid.
          */
         getRow(): number;
 
         /**
-         * Sets a new value for property "row".
-         *
-         * When called with a value of "null" or "undefined", the default value of the property will be restored.
-         *
-         * Default value is: 1
-         * @param [row=1] New value for property "row"
-         * @returns Reference to "this" in order to allow method chaining
+         * 1-based row position in the grid.
          */
         setRow(row: number): this;
 
         // property: columnSpan
 
         /**
-         * Gets current value of property "columnSpan".
-         *
-         * Default value is: 1
-         * @returns Value of property "columnSpan"
+         * Number of columns this item spans. Must be >= 1.
          */
         getColumnSpan(): number;
 
         /**
-         * Sets a new value for property "columnSpan".
-         *
-         * When called with a value of "null" or "undefined", the default value of the property will be restored.
-         *
-         * Default value is: 1
-         * @param [columnSpan=1] New value for property "columnSpan"
-         * @returns Reference to "this" in order to allow method chaining
+         * Number of columns this item spans. Must be >= 1.
          */
         setColumnSpan(columnSpan: number): this;
 
         // property: rowSpan
 
         /**
-         * Gets current value of property "rowSpan".
-         *
-         * Default value is: 1
-         * @returns Value of property "rowSpan"
+         * Number of rows this item spans. Must be >= 1.
          */
         getRowSpan(): number;
 
         /**
-         * Sets a new value for property "rowSpan".
-         *
-         * When called with a value of "null" or "undefined", the default value of the property will be restored.
-         *
-         * Default value is: 1
-         * @param [rowSpan=1] New value for property "rowSpan"
-         * @returns Reference to "this" in order to allow method chaining
+         * Number of rows this item spans. Must be >= 1.
          */
         setRowSpan(rowSpan: number): this;
 
         // property: title
 
         /**
-         * Gets current value of property "title".
-         *
-         * Default value is: ""
-         * @returns Value of property "title"
+         * Primary label rendered in the cell when no `content` aggregation is supplied.
          */
         getTitle(): string;
 
         /**
-         * Sets a new value for property "title".
-         *
-         * When called with a value of "null" or "undefined", the default value of the property will be restored.
-         *
-         * Default value is: ""
-         * @param [title=""] New value for property "title"
-         * @returns Reference to "this" in order to allow method chaining
+         * Primary label rendered in the cell when no `content` aggregation is supplied.
          */
         setTitle(title: string): this;
 
         // property: subtitle
 
         /**
-         * Gets current value of property "subtitle".
-         *
-         * Default value is: ""
-         * @returns Value of property "subtitle"
+         * Secondary label rendered below the title when no `content` aggregation is supplied.
          */
         getSubtitle(): string;
 
         /**
-         * Sets a new value for property "subtitle".
-         *
-         * When called with a value of "null" or "undefined", the default value of the property will be restored.
-         *
-         * Default value is: ""
-         * @param [subtitle=""] New value for property "subtitle"
-         * @returns Reference to "this" in order to allow method chaining
+         * Secondary label rendered below the title when no `content` aggregation is supplied.
          */
         setSubtitle(subtitle: string): this;
 
         // property: state
 
         /**
-         * Gets current value of property "state".
-         *
-         * Default value is: ""
-         * @returns Value of property "state"
+         * State string written as a CSS class suffix on the cell:
+        `ui5MiscUtilTablarCell--{state}`. The library ships default
+        styling only for the four lowercase ValueState names
+        (`"error"`, `"warning"`, `"success"`, `"information"`); pass
+        the lowercase form to hit the built-in defaults. Any other
+        value is consumer-defined and requires consumer CSS.
          */
         getState(): string;
 
         /**
-         * Sets a new value for property "state".
-         *
-         * When called with a value of "null" or "undefined", the default value of the property will be restored.
-         *
-         * Default value is: ""
-         * @param [state=""] New value for property "state"
-         * @returns Reference to "this" in order to allow method chaining
+         * State string written as a CSS class suffix on the cell:
+        `ui5MiscUtilTablarCell--{state}`. The library ships default
+        styling only for the four lowercase ValueState names
+        (`"error"`, `"warning"`, `"success"`, `"information"`); pass
+        the lowercase form to hit the built-in defaults. Any other
+        value is consumer-defined and requires consumer CSS.
          */
         setState(state: string): this;
 
         // property: locked
 
         /**
-         * Gets current value of property "locked".
-         *
          * `locked: boolean` - when `true`, the item is exempt from drag-and-drop:
         it cannot be picked up (mouse or keyboard) and cannot be chosen as a
         swap-mode drop target. The `press` event still fires. The rendered DOM
@@ -215,15 +188,10 @@ declare module "./TablarItem" {
         own stylesheet (e.g. `cursor: not-allowed`, a padlock pseudo-element).
         
         Default `false`. Bindable.
-         *
-         * Default value is: false
-         * @returns Value of property "locked"
          */
         getLocked(): boolean;
 
         /**
-         * Sets a new value for property "locked".
-         *
          * `locked: boolean` - when `true`, the item is exempt from drag-and-drop:
         it cannot be picked up (mouse or keyboard) and cannot be chosen as a
         swap-mode drop target. The `press` event still fires. The rendered DOM
@@ -232,72 +200,16 @@ declare module "./TablarItem" {
         own stylesheet (e.g. `cursor: not-allowed`, a padlock pseudo-element).
         
         Default `false`. Bindable.
-         *
-         * When called with a value of "null" or "undefined", the default value of the property will be restored.
-         *
-         * Default value is: false
-         * @param [locked=false] New value for property "locked"
-         * @returns Reference to "this" in order to allow method chaining
          */
         setLocked(locked: boolean): this;
 
         // aggregation: content
-
-        /**
-         * Gets content of aggregation "content".
-         */
         getContent(): Control[];
-
-        /**
-         * Adds some content to the aggregation "content".
-         *
-         * @param content The content to add; if empty, nothing is inserted
-         * @returns Reference to "this" in order to allow method chaining
-         */
         addContent(content: Control): this;
-
-        /**
-         * Inserts a content into the aggregation "content".
-         *
-         * @param content The content to insert; if empty, nothing is inserted
-         * @param index The "0"-based index the content should be inserted at; for
-         *              a negative value of "iIndex", the content is inserted at position 0; for a value
-         *              greater than the current size of the aggregation, the content is inserted at
-         *              the last position
-         * @returns Reference to "this" in order to allow method chaining
-         */
         insertContent(content: Control, index: number): this;
-
-        /**
-         * Removes a content from the aggregation "content".
-         *
-         * @param content The content to remove or its index or id
-         * @returns The removed content or "null"
-         */
         removeContent(content: number | string | Control): Control | null;
-
-        /**
-         * Removes all the controls from the aggregation "content".
-         * Additionally, it unregisters them from the hosting UIArea.
-         *
-         * @returns  An array of the removed elements (might be empty)
-         */
         removeAllContent(): Control[];
-
-        /**
-         * Checks for the provided "sap.ui.core.Control" in the aggregation "content".
-         * and returns its index if found or -1 otherwise.
-         *
-         * @param content The content whose index is looked for
-         * @returns The index of the provided control in the aggregation if found, or -1 otherwise
-         */
         indexOfContent(content: Control): number;
-
-        /**
-         * Destroys all the content in the aggregation "content".
-         *
-         * @returns Reference to "this" in order to allow method chaining
-         */
         destroyContent(): this;
     }
 }

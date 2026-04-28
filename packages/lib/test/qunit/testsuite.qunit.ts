@@ -59,6 +59,12 @@ export default {
 		"gridvis/dynamicgrid/GridEngine.fuzz": {
 			title: "QUnit Fuzz Tests for ui5.misc.util.gridvis.dynamicgrid.GridEngine",
 		},
+		"gridvis/dynamicgrid/GridEngine.validation": {
+			title: "QUnit Validation Tests for ui5.misc.util.gridvis.dynamicgrid.GridEngine",
+		},
+		"gridvis/library": {
+			title: "QUnit Tests for ui5.misc.util.gridvis library registration",
+		},
 		"gridvis/advancedtablar/AdvancedTablar": {
 			title: "QUnit Tests for ui5.misc.util.gridvis.advancedtablar.AdvancedTablar",
 		},

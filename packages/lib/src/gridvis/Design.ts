@@ -14,6 +14,7 @@
  * win over every built-in variant.
  *
  * @namespace ui5.misc.util.gridvis
+ * @since 0.1.0
  */
 type Design = "Grey" | "Blue" | "Red" | "White" | "None";
 export default Design;

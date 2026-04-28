@@ -10,3 +10,5 @@ docs/superpowers/
 # that nothing from an individual developer's session leaks into the repo.
 .claude/
 .claude-scratch/
+.claude-review-screenshots/
+

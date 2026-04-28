@@ -12,6 +12,7 @@
  * corners.
  *
  * @namespace ui5.misc.util.gridvis
+ * @since 0.1.0
  */
 type CornerShape = "Rounded" | "Sharp";
 export default CornerShape;
