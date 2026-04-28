@@ -828,15 +828,18 @@ QUnit.test("default headerTextAlign is Begin", (assert: Assert) => {
 });
 
 QUnit.test(
-	"headerTextAlign Begin sets --ui5MiscUtilTote-headerAlign: start inline",
+	"headerTextAlign Begin sets --ui5MiscUtilTote-headerAlign to a physical alignment",
 	async (assert: Assert) => {
 		const t = createTote({ title: "HU-001" });
 		const dom = await placeAndRender(t);
 		const header = dom.querySelector(".ui5MiscUtilTote__header") as HTMLElement;
 		assert.ok(header, "header rendered");
+		// Renderer.getTextAlign resolves Begin to physical "left" (LTR) or "right" (RTL)
+		// based on Localization.getRTL(); avoid pinning the test to either direction.
+		const value = header.style.getPropertyValue("--ui5MiscUtilTote-headerAlign").trim();
 		assert.ok(
-			header.style.getPropertyValue("--ui5MiscUtilTote-headerAlign").trim() === "start",
-			"CSS custom property is start for Begin",
+			value === "left" || value === "right",
+			`CSS custom property resolves Begin to a physical alignment (got: "${value}")`,
 		);
 		t.destroy();
 	},
@@ -859,16 +862,17 @@ QUnit.test(
 );
 
 QUnit.test(
-	"headerTextAlign End sets --ui5MiscUtilTote-headerAlign: end inline",
+	"headerTextAlign End sets --ui5MiscUtilTote-headerAlign to a physical alignment",
 	async (assert: Assert) => {
 		const t = createTote({ title: "HU-001" });
 		t.setProperty("headerTextAlign", "End");
 		const dom = await placeAndRender(t);
 		const header = dom.querySelector(".ui5MiscUtilTote__header") as HTMLElement;
 		assert.ok(header, "header rendered");
+		const value = header.style.getPropertyValue("--ui5MiscUtilTote-headerAlign").trim();
 		assert.ok(
-			header.style.getPropertyValue("--ui5MiscUtilTote-headerAlign").trim() === "end",
-			"CSS custom property is end for End",
+			value === "left" || value === "right",
+			`CSS custom property resolves End to a physical alignment (got: "${value}")`,
 		);
 		t.destroy();
 	},

@@ -1,5 +1,7 @@
 import type RenderManager from "sap/ui/core/RenderManager";
 import type Control from "sap/ui/core/Control";
+import Renderer from "sap/ui/core/Renderer";
+import { TextDirection } from "sap/ui/core/library";
 import type Tablar from "./Tablar";
 
 /**
@@ -7,10 +9,6 @@ import type Tablar from "./Tablar";
  * contains an `fr` unit or a `%` value, directly or inside a `minmax()`.
  * Fixed-unit tracks (`rem`, `px`, `em`, `ch`, `vw`, etc., and `auto`) give
  * the grid an intrinsic size and pair well with `width: fit-content`.
- *
- * Intentionally duplicated in `advancedtablar/AdvancedTablarRenderer.ts` so
- * each gridvis sub-module remains individually extractable. Keep the two
- * copies byte-identical; if you change one, change the other.
  */
 function isFlexibleTrack(value: string): boolean {
 	return /fr\b|%/.test(value);
@@ -23,9 +21,6 @@ function isFlexibleTrack(value: string): boolean {
  *    (e.g. `8rem` → tracks are exactly `8rem`).
  *  - When the container is too small to fit the sum of tracks + gaps,
  *    tracks shrink proportionally instead of overflowing.
- *
- * Intentionally duplicated in `advancedtablar/AdvancedTablarRenderer.ts`;
- * see the note on `isFlexibleTrack` above.
  */
 function safeTrack(value: string): string {
 	return value.includes("minmax") ? value : `minmax(0, ${value})`;
@@ -316,7 +311,7 @@ const TablarRenderer = {
 	 */
 	_renderHeaderProperties(rm: RenderManager, control: Tablar, title: string): void {
 		const headerId = TablarRenderer._headerId(control);
-		const cssAlign = TablarRenderer._textAlignToCss(control.getHeaderTextAlign());
+		const cssAlign = Renderer.getTextAlign(control.getHeaderTextAlign(), TextDirection.Inherit);
 		rm.openStart("div");
 		rm.attr("id", headerId);
 		rm.class("ui5MiscUtilTablar__header");
@@ -371,33 +366,6 @@ const TablarRenderer = {
 		if (control.getHeader().length > 0) return TablarRenderer._headerId(control);
 		if (control.getTitle() !== "") return TablarRenderer._headerId(control);
 		return null;
-	},
-
-	/**
-	 * Maps a sap.ui.core.TextAlign enum string to the CSS text-align value
-	 * used by the --ui5MiscUtilTablar-headerAlign custom property.
-	 *
-	 * Intentionally duplicated in `advancedtablar/AdvancedTablarRenderer.ts`
-	 * and `tote/ToteRenderer.ts` so each gridvis sub-module remains
-	 * individually extractable. Keep all copies byte-identical.
-	 */
-	_textAlignToCss(value: string): string {
-		switch (value) {
-			case "Begin":
-				return "start";
-			case "End":
-				return "end";
-			case "Left":
-				return "left";
-			case "Right":
-				return "right";
-			case "Center":
-				return "center";
-			case "Initial":
-				return "initial";
-			default:
-				return "start";
-		}
 	},
 };
 

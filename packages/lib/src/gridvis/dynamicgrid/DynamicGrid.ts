@@ -9,9 +9,7 @@ import { calculateLayout, type EngineRect } from "./GridEngine";
 
 /**
  * Augmentation for the `isMarked` / `setMarked` runtime extensions UI5
- * adds to jQuery events for the cooperative tap-marking protocol. Mirrors
- * the type declared in `Tablar.ts`; kept local so each gridvis module
- * stays self-contained and individually extractable.
+ * adds to jQuery events for the cooperative tap-marking protocol.
  */
 type MarkedEvent = {
 	isMarked?(key?: string): boolean;

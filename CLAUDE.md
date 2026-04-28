@@ -45,6 +45,18 @@ When your changes create orphans:
 
 The test: Every changed line should trace directly to the user's request.
 
+## 3a. Sharing Has a Cost
+
+Before extracting a helper into a shared module, weigh the size of the shared code against the cost of sharing: a new file, a new import edge, a new line in the extraction guide, a new internal API surface to keep stable.
+
+For one-line helpers used in two places, duplication is usually cheaper than abstraction. Hoist when:
+
+- the shared code is non-trivial (several lines of logic, not a single regex or ternary),
+- the duplicates have a real risk of diverging incorrectly (different test coverage, different bug fixes), or
+- a third call site appears.
+
+Don't pre-emptively share for the sake of dedup, and don't add cross-reference comments ("intentionally duplicated, keep byte-identical") to compensate. If the duplication is small enough that you considered hoisting and chose not to, the duplication is also small enough that no comment is needed.
+
 ## 4. Bug Fixes Come With Tests
 
 **Every bug fix ships with a regression test that would have caught it.**

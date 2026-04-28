@@ -1,5 +1,7 @@
 import type RenderManager from "sap/ui/core/RenderManager";
 import type Control from "sap/ui/core/Control";
+import Renderer from "sap/ui/core/Renderer";
+import { TextDirection } from "sap/ui/core/library";
 import Log from "sap/base/Log";
 import { applyStartCorner, checkCollision, clampSpan, parseLogPos } from "./ToteGridHelper";
 import type Tote from "./Tote";
@@ -364,7 +366,7 @@ const ToteRenderer = {
 	 */
 	_renderHeaderProperties(rm: RenderManager, control: Tote, title: string): void {
 		const headerId = ToteRenderer._headerId(control);
-		const cssAlign = ToteRenderer._textAlignToCss(control.getHeaderTextAlign());
+		const cssAlign = Renderer.getTextAlign(control.getHeaderTextAlign(), TextDirection.Inherit);
 		rm.openStart("div");
 		rm.attr("id", headerId);
 		rm.class("ui5MiscUtilTote__header");
@@ -419,33 +421,6 @@ const ToteRenderer = {
 		if (control.getHeader().length > 0) return ToteRenderer._headerId(control);
 		if (control.getTitle() !== "") return ToteRenderer._headerId(control);
 		return null;
-	},
-
-	/**
-	 * Maps a sap.ui.core.TextAlign enum string to the CSS text-align value
-	 * used by the --ui5MiscUtilTote-headerAlign custom property.
-	 *
-	 * Intentionally duplicated in `advancedtablar/AdvancedTablarRenderer.ts`
-	 * and `tablar/TablarRenderer.ts` so each gridvis sub-module remains
-	 * individually extractable. Keep all copies byte-identical.
-	 */
-	_textAlignToCss(value: string): string {
-		switch (value) {
-			case "Begin":
-				return "start";
-			case "End":
-				return "end";
-			case "Left":
-				return "left";
-			case "Right":
-				return "right";
-			case "Center":
-				return "center";
-			case "Initial":
-				return "initial";
-			default:
-				return "start";
-		}
 	},
 };
 

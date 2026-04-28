@@ -73,10 +73,7 @@ export function clampSpan(
 }
 
 /**
- * Rectangle-vs-existing-segments overlap check. Mirrors
- * `advancedtablar/AdvancedTablarGridHelper.ts#checkCollision` in shape; duplicated here
- * rather than imported across modules so each `gridvis/*` submodule
- * stays independently extractable.
+ * Rectangle-vs-existing-segments overlap check.
  *
  * Coordinates are 1-based logical grid coordinates (pre-`startCorner`).
  *
