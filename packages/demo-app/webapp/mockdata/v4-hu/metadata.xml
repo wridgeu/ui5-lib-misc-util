@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Mock V4 EWM handling-unit / storage-bin service used by the
+  GridvisAdvancedTablarV4 demo view to prove that AdvancedTablar binds
+  cleanly against a typical EWM OData V4 shape with no consumer-side
+  reshape, in both one-way and two-way binding modes.
+-->
+<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+  <edmx:DataServices>
+    <Schema Namespace="com.sap.gateway.srvd_a2x.api_handlingunit.v0001"
+      Alias="SAP__self" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+
+      <EntityType Name="Warehouse">
+        <Key>
+          <PropertyRef Name="Warehouse"/>
+        </Key>
+        <Property Name="Warehouse" Type="Edm.String" Nullable="false" MaxLength="4"/>
+        <Property Name="Description" Type="Edm.String" MaxLength="40"/>
+        <Property Name="TimeZone" Type="Edm.String" MaxLength="6"/>
+        <NavigationProperty Name="StorageBins" Type="Collection(SAP__self.StorageBin)"/>
+        <NavigationProperty Name="HandlingUnits" Type="Collection(SAP__self.HandlingUnit)"/>
+      </EntityType>
+
+      <EntityType Name="StorageBin">
+        <Key>
+          <PropertyRef Name="Warehouse"/>
+          <PropertyRef Name="StorageBin"/>
+        </Key>
+        <Property Name="Warehouse" Type="Edm.String" Nullable="false" MaxLength="4"/>
+        <Property Name="StorageBin" Type="Edm.String" Nullable="false" MaxLength="18"/>
+        <Property Name="StorageType" Type="Edm.String" MaxLength="4"/>
+        <Property Name="StorageSection" Type="Edm.String" MaxLength="4"/>
+        <Property Name="BinDescription" Type="Edm.String" MaxLength="60"/>
+        <Property Name="GridColumn" Type="Edm.Int32"/>
+        <Property Name="GridRow" Type="Edm.Int32"/>
+        <NavigationProperty Name="HUs" Type="Collection(SAP__self.HandlingUnit)" Partner="CurrentBin"/>
+      </EntityType>
+
+      <EntityType Name="HandlingUnit">
+        <Key>
+          <PropertyRef Name="Warehouse"/>
+          <PropertyRef Name="HandlingUnit"/>
+        </Key>
+        <Property Name="Warehouse" Type="Edm.String" Nullable="false" MaxLength="4"/>
+        <Property Name="HandlingUnit" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="HUType" Type="Edm.String" MaxLength="4"/>
+        <Property Name="PackagingMaterial" Type="Edm.String" MaxLength="40"/>
+        <Property Name="GrossWeight" Type="Edm.Decimal" Precision="13" Scale="3"/>
+        <Property Name="WeightUnit" Type="Edm.String" MaxLength="3"/>
+        <Property Name="Volume" Type="Edm.Decimal" Precision="13" Scale="3"/>
+        <Property Name="VolumeUnit" Type="Edm.String" MaxLength="3"/>
+        <Property Name="Status" Type="Edm.String" MaxLength="8"/>
+        <Property Name="StatusName" Type="Edm.String" MaxLength="40"/>
+        <Property Name="GridColumn" Type="Edm.Int32"/>
+        <Property Name="GridRow" Type="Edm.Int32"/>
+        <Property Name="ColSpan" Type="Edm.Int32"/>
+        <Property Name="RowSpan" Type="Edm.Int32"/>
+        <Property Name="Locked" Type="Edm.Boolean"/>
+        <Property Name="StorageBin" Type="Edm.String" MaxLength="18"/>
+        <NavigationProperty Name="HUItems" Type="Collection(SAP__self.HUItem)"/>
+        <NavigationProperty Name="CurrentBin" Type="SAP__self.StorageBin" Partner="HUs"/>
+      </EntityType>
+
+      <EntityType Name="HUItem">
+        <Key>
+          <PropertyRef Name="Warehouse"/>
+          <PropertyRef Name="HandlingUnit"/>
+          <PropertyRef Name="HUItem"/>
+        </Key>
+        <Property Name="Warehouse" Type="Edm.String" Nullable="false" MaxLength="4"/>
+        <Property Name="HandlingUnit" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="HUItem" Type="Edm.String" Nullable="false" MaxLength="4"/>
+        <Property Name="Product" Type="Edm.String" MaxLength="40"/>
+        <Property Name="Quantity" Type="Edm.Decimal" Precision="13" Scale="3"/>
+        <Property Name="UoM" Type="Edm.String" MaxLength="3"/>
+        <Property Name="Batch" Type="Edm.String" MaxLength="10"/>
+        <Property Name="StockType" Type="Edm.String" MaxLength="2"/>
+        <NavigationProperty Name="ProductRef" Type="SAP__self.Product"/>
+      </EntityType>
+
+      <EntityType Name="Product">
+        <Key>
+          <PropertyRef Name="Product"/>
+        </Key>
+        <Property Name="Product" Type="Edm.String" Nullable="false" MaxLength="40"/>
+        <Property Name="Description" Type="Edm.String" MaxLength="60"/>
+        <Property Name="BaseUoM" Type="Edm.String" MaxLength="3"/>
+        <Property Name="ProductType" Type="Edm.String" MaxLength="4"/>
+      </EntityType>
+
+      <EntityContainer Name="EntityContainer">
+        <EntitySet Name="Warehouse" EntityType="SAP__self.Warehouse">
+          <NavigationPropertyBinding Path="StorageBins" Target="StorageBin"/>
+          <NavigationPropertyBinding Path="HandlingUnits" Target="HandlingUnit"/>
+        </EntitySet>
+        <EntitySet Name="StorageBin" EntityType="SAP__self.StorageBin">
+          <NavigationPropertyBinding Path="HUs" Target="HandlingUnit"/>
+        </EntitySet>
+        <EntitySet Name="HandlingUnit" EntityType="SAP__self.HandlingUnit">
+          <NavigationPropertyBinding Path="HUItems" Target="HUItem"/>
+          <NavigationPropertyBinding Path="CurrentBin" Target="StorageBin"/>
+        </EntitySet>
+        <EntitySet Name="HUItem" EntityType="SAP__self.HUItem">
+          <NavigationPropertyBinding Path="ProductRef" Target="Product"/>
+        </EntitySet>
+        <EntitySet Name="Product" EntityType="SAP__self.Product"/>
+      </EntityContainer>
+
+    </Schema>
+  </edmx:DataServices>
+</edmx:Edmx>

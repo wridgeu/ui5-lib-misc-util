@@ -1,0 +1,74 @@
+[
+	{
+		"Warehouse": "1710",
+		"StorageBin": "BIN-A1-01",
+		"StorageType": "WHRF",
+		"StorageSection": "FAST",
+		"BinDescription": "Aisle A1, slot 01",
+		"GridColumn": 1,
+		"GridRow": 1
+	},
+	{
+		"Warehouse": "1710",
+		"StorageBin": "BIN-A1-02",
+		"StorageType": "WHRF",
+		"StorageSection": "FAST",
+		"BinDescription": "Aisle A1, slot 02",
+		"GridColumn": 2,
+		"GridRow": 1
+	},
+	{
+		"Warehouse": "1710",
+		"StorageBin": "BIN-A1-03",
+		"StorageType": "WHRF",
+		"StorageSection": "FAST",
+		"BinDescription": "Aisle A1, slot 03",
+		"GridColumn": 3,
+		"GridRow": 1
+	},
+	{
+		"Warehouse": "1710",
+		"StorageBin": "BIN-A1-04",
+		"StorageType": "WHRF",
+		"StorageSection": "FAST",
+		"BinDescription": "Aisle A1, slot 04",
+		"GridColumn": 4,
+		"GridRow": 1
+	},
+	{
+		"Warehouse": "1710",
+		"StorageBin": "BIN-B1-01",
+		"StorageType": "WHRF",
+		"StorageSection": "BULK",
+		"BinDescription": "Aisle B1, slot 01",
+		"GridColumn": 1,
+		"GridRow": 2
+	},
+	{
+		"Warehouse": "1710",
+		"StorageBin": "BIN-B1-02",
+		"StorageType": "WHRF",
+		"StorageSection": "BULK",
+		"BinDescription": "Aisle B1, slot 02",
+		"GridColumn": 2,
+		"GridRow": 2
+	},
+	{
+		"Warehouse": "1710",
+		"StorageBin": "BIN-B1-03",
+		"StorageType": "WHRF",
+		"StorageSection": "BULK",
+		"BinDescription": "Aisle B1, slot 03",
+		"GridColumn": 3,
+		"GridRow": 2
+	},
+	{
+		"Warehouse": "1710",
+		"StorageBin": "BIN-B1-04",
+		"StorageType": "WHRF",
+		"StorageSection": "BULK",
+		"BinDescription": "Aisle B1, slot 04",
+		"GridColumn": 4,
+		"GridRow": 2
+	}
+]

@@ -1,0 +1,67 @@
+<mvc:View controllerName="demo.util.app.controller.GridvisAdvancedTablarV4"
+	xmlns:mvc="sap.ui.core.mvc"
+	xmlns="sap.m"
+	xmlns:core="sap.ui.core"
+	xmlns:advancedtablar="ui5.misc.util.gridvis.advancedtablar">
+	<Page id="advancedtablarV4Page"
+		title="AdvancedTablar bound to OData V4 (EWM HU)"
+		showNavButton="true"
+		navButtonPress=".onNavBack">
+		<content>
+			<VBox class="sapUiSmallMargin">
+				<MessageStrip
+					text="Live binding against the V4 EWM mock service. Drag any non-locked HU to a free slot to PATCH HandlingUnit/GridColumn and HandlingUnit/GridRow back through the OData V4 model. The locked HU (HU-1000003) cannot be picked up; dropping over its slot is also blocked. The control reads only the items collection; no consumer-side reshape between the OData payload and the AdvancedTablar item contract."
+					type="Information"
+					showIcon="true"
+					class="sapUiSmallMarginBottom" />
+
+				<Panel headerText="Warehouse 1710 — handling units (V4)" class="sapUiSmallMarginBottom">
+					<advancedtablar:AdvancedTablar
+						id="huGrid"
+						width="38rem"
+						columns="4"
+						rows="2"
+						cellWidth="9rem"
+						cellHeight="6.5rem"
+						gap="0.4rem"
+						design="Grey"
+						dragDropEnabled="true"
+						dragDropAutoUpdate="true"
+						title="Floor map"
+						subtitle="HUs grouped by storage bin"
+						items="{
+							path: 'v4hu>/HandlingUnit',
+							parameters: {
+								'$orderby': 'GridRow,GridColumn'
+							}
+						}"
+						drop=".onHuDrop"
+						dropRequested=".onHuDropRequested">
+						<advancedtablar:items>
+							<advancedtablar:AdvancedTablarItem
+								key="{v4hu>HandlingUnit}"
+								column="{ path: 'v4hu>GridColumn', mode: 'TwoWay' }"
+								row="{ path: 'v4hu>GridRow', mode: 'TwoWay' }"
+								columnSpan="{ path: 'v4hu>ColSpan', mode: 'TwoWay' }"
+								rowSpan="{ path: 'v4hu>RowSpan', mode: 'TwoWay' }"
+								title="{v4hu>HandlingUnit}"
+								subtitle="{= ${v4hu>GrossWeight} + ' ' + ${v4hu>WeightUnit} }"
+								state="{v4hu>Status}"
+								locked="{v4hu>Locked}" />
+						</advancedtablar:items>
+					</advancedtablar:AdvancedTablar>
+				</Panel>
+
+				<Panel headerText="V4 round-trip log" expandable="true" expanded="true">
+					<List items="{round>/entries}" noDataText="No round-trips yet. Drag a HU to record one.">
+						<StandardListItem
+							title="{round>label}"
+							description="{round>detail}"
+							info="{round>status}"
+							infoState="{= ${round>status} === 'OK' ? 'Success' : (${round>status} === 'BLOCKED' ? 'Warning' : 'Error') }" />
+					</List>
+				</Panel>
+			</VBox>
+		</content>
+	</Page>
+</mvc:View>

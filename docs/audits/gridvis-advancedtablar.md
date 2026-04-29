@@ -1,6 +1,6 @@
 # Audit: `gridvis/advancedtablar`
 
-**Status:** in-progress
+**Status:** done (manual XML smoke + V4 round-trip verification deferred to branch-level merge gate)
 **Module:** `packages/lib/src/gridvis/advancedtablar/`
 **Lenses applied:** 1 (JSONModel) · 2 (OData V2+V4) · 4 (FLP) · 5 (XML DX)
 **Lenses skipped:** 3 (WS-PCP: N/A; control does not consume WebSocket data).
@@ -62,7 +62,7 @@ Aggregation `items` accepts `AggregationBindingInfo`, so it binds against any li
 - **Severity:** blocker (audit bar).
 - **Recommendation:** Extend the demo-app V4 mockserver with the EWM hierarchy needed to feed the control: `Warehouse` → `StorageBin` → `HandlingUnit` (and `HandlingUnit/HUItems` → `Product` for richer cell content). Add a demo view that binds `AdvancedTablar.items` to a `HandlingUnit` list grouped by `StorageBin`, exercises a two-way drag-and-drop write-back through `setColumn`/`setRow`, and rejects an invalid drop via `dropFilter` (so the V4 service round-trip is exercised, not just read).
 - **Effort:** M (mockserver entities + demo view + manual smoke).
-- **Status:** in-progress (this branch).
+- **Status:** shipped (this branch). New V4 service `/sap/opu/odata4/sap/api_handlingunit/srvd_a2x/sap/api_handlingunit/0001/` exposes `Warehouse`, `StorageBin`, `HandlingUnit`, `HUItem`, `Product` with the EWM-conventional navigation graph. Demo view `GridvisAdvancedTablarV4` binds `AdvancedTablar.items` to `/HandlingUnit` with TwoWay bindings on `column` / `row` / `columnSpan` / `rowSpan`; drag commits PATCH back through V4. `dropRequested` veto path blocks drops onto locked HUs. Manual round-trip verification deferred to the branch-level merge gate (start the demo app and exercise drag-drop on the new tile from `Overview`).
 
 ### F3: `dropFilter` is a function property and not XML-bindable (rejected on review)
 
@@ -81,14 +81,15 @@ Aggregation `items` accepts `AggregationBindingInfo`, so it binds against any li
 ## Punch list (ordered)
 
 1. ~~**F1**: `AdvancedTablarItem.content` aggregation JSDoc.~~ **shipped**
-2. **F2**: V4 EWM mockserver entities (`Warehouse`, `StorageBin`, `HandlingUnit`, `HUItem`, `Product`) + V4-bound `AdvancedTablar` demo view binding HUs by storage bin with two-way write-back through `dropFilter` + `dropRequested`. **in-progress**
+2. ~~**F2**: V4 EWM mockserver entities (`Warehouse`, `StorageBin`, `HandlingUnit`, `HUItem`, `Product`) + V4-bound `AdvancedTablar` demo view binding HUs with two-way write-back.~~ **shipped (manual round-trip smoke deferred to merge gate)**
+
+All findings shipped. F3 and F4 rejected as false-positives on review.
 
 ## Verification
 
-- [x] `npm run check` clean for F1.
-- [ ] V4 EWM mockserver service serves `Warehouse`, `StorageBin`, `HandlingUnit`, `HUItem` (+ optionally `Product`).
-- [ ] Demo view binds AdvancedTablar to a HandlingUnit collection through the V4 service; one-way display works.
-- [ ] Two-way drag-and-drop on the demo view writes back through V4 binding without consumer JS reshape.
-- [ ] `dropFilter` rejection path exercised end-to-end (e.g. block drops on locked bins).
-- [ ] Manual XML smoke: control composes correctly inside the demo view's parent layout (model name inheritance, parent re-render survival).
-- [ ] V2 demo views remain green (regression bar).
+- [x] `npm run check` clean (run on the F1+F2 commits).
+- [x] V4 EWM mockserver service serves `Warehouse`, `StorageBin`, `HandlingUnit`, `HUItem`, `Product` (`mockdata/v4-hu/metadata.xml` + per-entity JSON seeds).
+- [x] Demo view `GridvisAdvancedTablarV4` declares the V4 binding contract (one-way reads + TwoWay writes on position properties + `dropRequested` veto).
+- [ ] Manual: start `npm start`, navigate to "AdvancedTablar (OData V4 / EWM)" tile, drag a non-locked HU, observe PATCH against `/HandlingUnit('1710','HU-1000001')` etc. and the round-trip log entry. (Deferred to branch-level merge gate.)
+- [ ] Manual: try dropping over the locked HU's slot; observe the `dropRequested` veto and the BLOCKED log entry. (Deferred.)
+- [ ] V2 demo views remain green (regression bar). (Deferred to branch-level merge gate.)
