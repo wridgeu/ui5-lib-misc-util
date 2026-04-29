@@ -1835,7 +1835,7 @@ When both label sources are available (internal header plus consumer-supplied `a
 
 Screen-reader announcement of `state`: the segment's state string is emitted as a visually-hidden span appended to the cell body (`.ui5MiscUtilToteSegment__a11yText`). This works because screen readers read `listitem` content; `aria-label` on `listitem` is not reliably announced across NVDA / JAWS.
 
-Implementation note: `Tote` uses a `ToteFocusDelegate` that subclasses `sap/ui/core/delegate/ItemNavigation` with the `onsap*` handlers no-oped. This retains the inherited `onfocusin` roving-tabindex mechanics. Arrow-key, Home, End, Enter, and Space handlers are implemented directly on the `Tote` control, consistent with the `AdvancedTablar` pattern.
+Implementation note: `Tote` uses the shared `NoNavigationItemDelegate` that subclasses `sap/ui/core/delegate/ItemNavigation` with the `onsap*` handlers no-oped. This retains the inherited `onfocusin` roving-tabindex mechanics. Arrow-key, Home, End, Enter, and Space handlers are implemented directly on the `Tote` control, consistent with the `AdvancedTablar` and `Tablar` patterns.
 
 <a id="tote-state-styling"></a>
 
