@@ -286,6 +286,14 @@ export default class WebSocketService extends EventProvider {
 	 * wired to `retryReset` observe the transition from active-retry to idle;
 	 * a `close()` against an already-idle retry state fires no `retryReset`.
 	 *
+	 * Detaches the service's listeners from the abandoned socket before asking
+	 * the socket to close. Without this, an async close event from the old
+	 * socket can fire after the consumer has already called `setupConnection`
+	 * for a new endpoint, and `_onClose` on the new instance would null the
+	 * freshly bound socket and schedule a stray retry. The synthetic
+	 * `close({ code: undefined })` is fired here so the consumer sees a
+	 * consistent close signal whether or not a socket was bound.
+	 *
 	 * @since 0.1.0
 	 */
 	public close(): void {
@@ -295,16 +303,15 @@ export default class WebSocketService extends EventProvider {
 		}
 		this._closed = true;
 		this._retryStrategy.reset();
-		if (this._socket !== null) {
-			// _onClose will fire close({ code: undefined }) when the underlying
-			// socket reports closed because _closed is now true.
-			this._socket.close();
-			this._socket = null;
-			return;
+		const socket = this._socket;
+		this._socket = null;
+		if (socket !== null) {
+			socket.detachOpen(this._onOpen, this);
+			socket.detachError(this._onError, this);
+			socket.detachClose(this._onClose, this);
+			socket.detachMessage(this._onMessage, this);
+			socket.close();
 		}
-		// No live socket (typically because a retry is pending between attempts):
-		// _onClose will not fire on its own, so synthesize the close event here
-		// so consumers see a consistent "close" signal per close() call.
 		this.fireClose({ code: undefined });
 	}
 
@@ -571,11 +578,12 @@ export default class WebSocketService extends EventProvider {
 			clearTimeout(this._stableTimer);
 			this._stableTimer = null;
 		}
+		// `close()` detaches the service's listeners from the abandoned socket
+		// before this handler can run, so reaching `_onClose` while `_closed`
+		// is true means a test invoked the handler directly. The user-facing
+		// close event was already fired by `close()`; nothing to do here.
+		if (this._closed) return;
 		this._socket = null;
-		if (this._closed) {
-			this.fireClose({ code: undefined });
-			return;
-		}
 		const params = event.getParameters() as { code?: string };
 		const code = params.code !== undefined ? Number(params.code) : undefined;
 		this.fireClose({ code });
