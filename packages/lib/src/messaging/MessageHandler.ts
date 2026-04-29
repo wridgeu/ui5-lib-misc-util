@@ -282,6 +282,13 @@ interface IModelSubscription {
 	handler: (event: MessageProcessor$MessageChangeEvent) => void;
 	options: IAttachOptions;
 	dedupeKeys: Set<string>;
+	/**
+	 * Maps an `oldMessages` entry back to the dedupe key it produced when it
+	 * first passed through the pipeline. Lets `_onMessageChange` release keys
+	 * on removal without re-invoking `transform`, so the dedupe cleanup is
+	 * correct regardless of `transform`'s purity.
+	 */
+	keyByOriginal: WeakMap<Message, string>;
 }
 
 /**
@@ -744,6 +751,7 @@ export default class MessageHandler extends BaseObject {
 				this._onMessageChange(event, resolvedOptions, subscription),
 			options: resolvedOptions,
 			dedupeKeys: new Set(),
+			keyByOriginal: new WeakMap(),
 		};
 		model.attachMessageChange(subscription.handler);
 		this._modelSubscriptions.set(model, subscription);
@@ -782,17 +790,19 @@ export default class MessageHandler extends BaseObject {
 		// Drop dedupe keys for messages that left the model so a re-trigger of
 		// the same {type, text, target} dispatches again. Without this the set
 		// grows monotonically and silently suppresses legitimate re-errors
-		// (e.g. user fixes a field, re-breaks it with the same value). When a
-		// `transform` is configured the key was originally added from the
-		// transformed message, so run the raw `oldMessage` through the same
-		// transform to reconstruct the stored key. `transform` returning null
-		// means the message was dropped on the way in and never keyed, so
-		// there's nothing to delete. delete() on a missing key is a safe no-op.
+		// (e.g. user fixes a field, re-breaks it with the same value). The key
+		// is looked up by the original `Message` instance via `keyByOriginal`
+		// rather than re-derived through `transform`, so a non-deterministic
+		// or side-effecting `transform` cannot desynchronize the cleanup. A
+		// missing entry (filtered, transformed-to-null, or duplicate-skipped
+		// on insertion) leaves the lookup undefined and `Set.delete(undefined)`
+		// is a safe no-op.
 		if (dedupeEnabled && oldMessages && oldMessages.length > 0) {
 			for (const gone of oldMessages) {
-				const keyed = options.transform ? options.transform(gone) : gone;
-				if (!keyed) continue;
-				subscription.dedupeKeys.delete(this._dedupeKey(keyed, normalizePunctuation));
+				const key = subscription.keyByOriginal.get(gone);
+				if (key === undefined) continue;
+				subscription.dedupeKeys.delete(key);
+				subscription.keyByOriginal.delete(gone);
 			}
 		}
 
@@ -820,6 +830,10 @@ export default class MessageHandler extends BaseObject {
 				const key = this._dedupeKey(message, normalizePunctuation);
 				if (subscription.dedupeKeys.has(key)) continue;
 				subscription.dedupeKeys.add(key);
+				// Key the entry against the ORIGINAL message instance so the
+				// `oldMessages` cleanup branch can release it on removal
+				// without invoking `transform` a second time.
+				subscription.keyByOriginal.set(original, key);
 			}
 
 			displayable.push(message);
