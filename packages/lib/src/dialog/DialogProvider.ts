@@ -165,6 +165,10 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	private _closeFired = false;
 	private _cancelPending = false;
 	private _exitCalled = false;
+	// Set in `destroy()`; checked after every `await` in `open()` so an
+	// in-flight load resolving against a torn-down provider does not open an
+	// orphaned overlay (FLP `Component.exit` race).
+	private _destroyed = false;
 	private readonly _dialogModuleId: string;
 	private readonly _controllerModuleId?: string;
 	private _controller?: AbstractDialogController;
@@ -250,6 +254,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * @since 0.1.0
 	 */
 	public async open(): Promise<void> {
+		if (this._destroyed) return;
 		if (this._isOpening) return;
 		this._isOpening = true;
 
@@ -259,12 +264,14 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			// async init (e.g. sap.ui.richtexteditor bundling TinyMCE).
 			if (this._lazyLibraries.length > 0) {
 				await Promise.all(this._lazyLibraries.map((name) => Lib.load({ name })));
+				if (this._destroyed) return;
 			}
 
 			if (this._cacheMode === "reuse" && this._dialog && this._controller) {
 				this._closeFired = false;
 				this._exitCalled = false;
 				await this._controller.onData(this._data);
+				if (this._destroyed) return;
 
 				// Defensive: if close-path cleanup did not run (e.g. the previous
 				// cycle ended via an unusual path), remove any lingering
@@ -285,6 +292,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				this._controller = (await Controller.create({
 					name: this._controllerModuleId,
 				})) as AbstractDialogController;
+				if (this._destroyed) return;
 			}
 
 			const loadedFragment = await Fragment.load({
@@ -292,6 +300,22 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				name: this._dialogModuleId,
 				controller: this._controller,
 			});
+
+			// `destroy()` may have fired while `Fragment.load` was in flight
+			// (typical FLP `Component.exit` race). Tear down the freshly loaded
+			// fragment instead of attaching it to the (now-disposed) view.
+			if (this._destroyed) {
+				if (loadedFragment) {
+					if (Array.isArray(loadedFragment)) {
+						for (const root of loadedFragment) {
+							root?.destroy();
+						}
+					} else {
+						(loadedFragment as OverlayControl).destroy();
+					}
+				}
+				return;
+			}
 
 			if (Array.isArray(loadedFragment)) {
 				throw new Error(
@@ -312,6 +336,10 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				this._controller.setRootControl(this._dialog);
 				this._controller.onInit();
 				await this._controller.onData(this._data);
+				if (this._destroyed) {
+					this._dialog.destroy();
+					return;
+				}
 				this._controller.onBeforeRendering();
 			}
 
@@ -663,6 +691,11 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * @since 0.1.0
 	 */
 	public override destroy(): void {
+		// Set the destroyed flag synchronously before any potential
+		// re-entrancy. An in-flight `open()` resumes after each `await` by
+		// checking `_destroyed`, so flipping this first guarantees the resumed
+		// continuation bails out instead of attaching an orphaned overlay.
+		this._destroyed = true;
 		// Fire CLOSE first so pending once() promises resolve their
 		// `attachEventOnce("CLOSE", ...)` listener before the EventProvider
 		// bus is torn down by super.destroy() below.

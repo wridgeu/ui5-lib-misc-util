@@ -1313,6 +1313,68 @@ QUnit.test(
 	},
 );
 
+// ============================================================
+// Module: DialogProvider - regression: destroy() during in-flight Fragment.load
+// FLP `Component.exit` race: destroy() fires while `Fragment.load` is still
+// pending. The resumed continuation must bail out and tear down the freshly
+// loaded fragment instead of attaching an orphaned overlay to the (now-
+// disposed) view and opening it.
+// ============================================================
+QUnit.module("DialogProvider - regression: destroy() during in-flight Fragment.load");
+
+QUnit.test(
+	"resumed open() destroys the loaded fragment and never opens it",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const dialog = createMockDialog();
+		let resolveLoad!: (value: unknown) => void;
+		const pending = new Promise((resolve) => {
+			resolveLoad = resolve;
+		});
+		this.stub(Fragment, "load").returns(pending as unknown as ReturnType<typeof Fragment.load>);
+
+		const view = createMockView();
+		const provider = new DialogProvider(asComponent(), {
+			id: "raceDialog",
+			rootView: view,
+			configuration: {
+				fragmentName: "RaceDialog",
+				closeEvents: ["afterClose"],
+			},
+		});
+
+		// Fire-and-forget open(); the await on Fragment.load will not resolve
+		// until we explicitly resolveLoad() below.
+		const openPromise = provider.open();
+
+		// Tear the provider down while the fragment load is still pending.
+		provider.destroy();
+
+		// Now resolve Fragment.load with a freshly built dialog. The provider
+		// must NOT attach it to the view, NOT open it, and MUST destroy it.
+		resolveLoad(dialog);
+		await openPromise;
+
+		assert.ok(
+			dialog.destroy.calledOnce,
+			"loaded fragment is destroyed by the post-await guard",
+		);
+		assert.ok(dialog.open.notCalled, "loaded fragment is NEVER opened");
+		// `_dialog` is left undefined (the field was annotated `_dialog!` but
+		// never assigned because the guard returned before the assignment).
+		assert.strictEqual(
+			(provider as unknown as { _dialog?: unknown })._dialog,
+			undefined,
+			"provider does not retain a reference to the loaded fragment",
+		);
+
+		const viewMock = view as unknown as { addDependent: sinon.SinonSpy };
+		assert.ok(
+			viewMock.addDependent.notCalled,
+			"loaded fragment is NOT added as a dependent of the view",
+		);
+	},
+);
+
 QUnit.test(
 	"persistent handlers survive reuse cycles (control group)",
 	async function (this: sinon.SinonSandbox, assert: Assert) {
