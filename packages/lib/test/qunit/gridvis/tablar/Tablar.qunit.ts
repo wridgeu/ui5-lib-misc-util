@@ -2005,3 +2005,106 @@ QUnit.test("Home/End on empty aggregation are no-ops", async (assert: Assert) =>
 	assert.ok(true, "Home/End did not throw on an empty Tablar");
 	t.destroy();
 });
+
+// ============================================================
+// Module: Tablar - renderer clamps misconfigured spans
+// ============================================================
+QUnit.module("Tablar - renderer clamps misconfigured spans");
+
+QUnit.test(
+	"item placed past the right edge renders with clamped grid-column",
+	async (assert: Assert) => {
+		const item = new TablarItem({ key: "A", column: 2, row: 1, columnSpan: 5 });
+		const t = new Tablar({ columns: 3, rows: 2, items: [item] });
+		const dom = await renderTablar(t);
+		const cell = dom.querySelector(".ui5MiscUtilTablarCell") as HTMLElement;
+		assert.strictEqual(
+			cell.style.gridColumn,
+			"2 / span 2",
+			"columnSpan clamped from 5 to 2 (grid is 3 wide, anchor at col 2)",
+		);
+		assert.strictEqual(item.getColumnSpan(), 5, "logical columnSpan preserved on the item");
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"item placed past the bottom edge renders with clamped grid-row",
+	async (assert: Assert) => {
+		const item = new TablarItem({ key: "A", column: 1, row: 2, rowSpan: 4 });
+		const t = new Tablar({ columns: 3, rows: 2, items: [item] });
+		const dom = await renderTablar(t);
+		const cell = dom.querySelector(".ui5MiscUtilTablarCell") as HTMLElement;
+		assert.strictEqual(
+			cell.style.gridRow,
+			"2 / span 1",
+			"rowSpan clamped from 4 to 1 (grid is 2 tall, anchor at row 2)",
+		);
+		t.destroy();
+	},
+);
+
+// ============================================================
+// Module: Tablar - dimension setters cancel keyboard drag
+// ============================================================
+QUnit.module("Tablar - dimension setters cancel keyboard drag");
+
+interface TablarKeyboardDragInternals {
+	onsapspace(e: KeyboardEvent): void;
+	_keyboardDragState: unknown;
+}
+
+QUnit.test("setColumns cancels active keyboard drag", async (assert: Assert) => {
+	const a = new TablarItem({ key: "A", column: 1, row: 1 });
+	const t = new Tablar({ columns: 3, rows: 3, dragDropEnabled: true, items: [a] });
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	(a.getDomRef() as HTMLElement).focus();
+	const api = t as unknown as TablarKeyboardDragInternals;
+	api.onsapspace(new KeyboardEvent("keydown", { key: " ", code: "Space" }));
+	assert.ok(api._keyboardDragState, "drag picked up");
+
+	t.setColumns(4);
+	assert.strictEqual(
+		api._keyboardDragState,
+		undefined,
+		"keyboard drag cancelled when columns change",
+	);
+	t.destroy();
+});
+
+QUnit.test("setRows cancels active keyboard drag", async (assert: Assert) => {
+	const a = new TablarItem({ key: "A", column: 1, row: 1 });
+	const t = new Tablar({ columns: 3, rows: 3, dragDropEnabled: true, items: [a] });
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	(a.getDomRef() as HTMLElement).focus();
+	const api = t as unknown as TablarKeyboardDragInternals;
+	api.onsapspace(new KeyboardEvent("keydown", { key: " ", code: "Space" }));
+	assert.ok(api._keyboardDragState, "drag picked up");
+
+	t.setRows(4);
+	assert.strictEqual(
+		api._keyboardDragState,
+		undefined,
+		"keyboard drag cancelled when rows change",
+	);
+	t.destroy();
+});
+
+QUnit.test("setColumns to the same value does not cancel keyboard drag", async (assert: Assert) => {
+	const a = new TablarItem({ key: "A", column: 1, row: 1 });
+	const t = new Tablar({ columns: 3, rows: 3, dragDropEnabled: true, items: [a] });
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	(a.getDomRef() as HTMLElement).focus();
+	const api = t as unknown as TablarKeyboardDragInternals;
+	api.onsapspace(new KeyboardEvent("keydown", { key: " ", code: "Space" }));
+
+	t.setColumns(3);
+	assert.ok(api._keyboardDragState, "no-op setter call leaves drag intact");
+	t.destroy();
+});

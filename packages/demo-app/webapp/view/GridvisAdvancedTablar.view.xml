@@ -35,6 +35,7 @@
 										<core:Item key="spanning" text="Spanning" />
 										<core:Item key="multiSwap" text="Multi-swap" />
 										<core:Item key="content" text="Content" />
+										<core:Item key="resize" text="Resize" />
 									</items>
 								</Select>
 							</VBox>
@@ -166,6 +167,10 @@
 								<CheckBox text="Mute focus / hover" selected="{playground>/muteFocusHover}" select=".onMuteFocusHoverChange" />
 								<Button id="muteFocusHoverInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onMuteFocusHoverInfoPress" class="sapUiNoMarginBegin" />
 							</HBox>
+							<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+								<CheckBox text="Resize" selected="{playground>/resizeEnabled}" />
+								<Button id="resizeInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onResizeInfoPress" class="sapUiNoMarginBegin" />
+							</HBox>
 						</HBox>
 
 						<!-- Row 4: Outer shell header (title + subtitle + shell state). -->
@@ -225,6 +230,13 @@
 							select=".onSelectedItemLockedChange"
 							tooltip="Toggle the locked flag on the selected item" />
 					</VBox>
+					<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+						<CheckBox
+							text="Resizable"
+							selected="{playground>/selectedItemResizable}"
+							select=".onSelectedItemResizableChange"
+							tooltip="Toggle the resizable flag on the selected item" />
+					</VBox>
 					<Button
 						icon="sap-icon://decline"
 						type="Transparent"
@@ -251,10 +263,13 @@
 						showGrid="{playground>/showGrid}"
 						showSwapDestination="{playground>/showSwapDestination}"
 						placementMode="{playground>/placementMode}"
+						resizeEnabled="{playground>/resizeEnabled}"
 						press=".onCellPress"
 						dropRequested=".onDropRequested"
 						drop=".onCellDrop"
 						rotateRequested=".onRotateRequested"
+						resizeRequested=".onResizeRequestedLog"
+						resize=".onResizeLog"
 						items="{advancedtablar>/items}">
 						<advancedtablar:AdvancedTablarItem
 							key="{advancedtablar>key}"
@@ -262,7 +277,9 @@
 							columnSpan="{advancedtablar>columnSpan}" rowSpan="{advancedtablar>rowSpan}"
 							title="{advancedtablar>title}" subtitle="{advancedtablar>subtitle}"
 							state="{advancedtablar>state}"
-							locked="{advancedtablar>locked}" />
+							locked="{advancedtablar>locked}"
+							resizable="{= ${advancedtablar>resizable} !== false }"
+							rotation="{= ${advancedtablar>rotation} || 0 }" />
 					</advancedtablar:AdvancedTablar>
 
 					<advancedtablar:AdvancedTablar id="demoAdvancedTablarCustom"
@@ -282,10 +299,13 @@
 						showGrid="{playground>/showGrid}"
 						showSwapDestination="{playground>/showSwapDestination}"
 						placementMode="{playground>/placementMode}"
+						resizeEnabled="{playground>/resizeEnabled}"
 						press=".onCellPress"
 						dropRequested=".onDropRequested"
 						drop=".onCellDrop"
-						rotateRequested=".onRotateRequested">
+						rotateRequested=".onRotateRequested"
+						resizeRequested=".onResizeRequestedLog"
+						resize=".onResizeLog">
 						<!--
 							The content preset demonstrates the `header` aggregation path:
 							when this slot is filled, the renderer skips the `title` /
@@ -386,6 +406,14 @@
 					<Text class="sapUiTinyMarginTop" text="Both `-restingShadow` and `-hoverShadow` are set: the `:hover` rule replaces `box-shadow` outright, so muting only the hover variable would leave the resting shadow visible at rest but make it disappear on hover." />
 					<Text class="sapUiTinyMarginTop" text="Demo CSS used here, lifted verbatim from packages/demo-app/webapp/css/gridvis-states.css:" />
 					<Text class="sapUiTinyMarginTop" text=".demoMuteFocusHover { --ui5MiscUtilAdvancedTablarCell-focusOutline: none; --ui5MiscUtilAdvancedTablarCell-restingShadow: none; --ui5MiscUtilAdvancedTablarCell-hoverShadow: none; }" />
+				</VBox>
+			</Popover>
+			<Popover id="resizeInfoPopover" title="User-driven resize" placement="Bottom">
+				<VBox class="sapUiSmallMargin" width="24rem">
+					<Text text="Toggles AdvancedTablar's resizeEnabled. When on, every cell shows a corner grip on hover or focus; drag the grip to grow or shrink columnSpan and rowSpan. Hold Shift to lock to the dominant axis." />
+					<Text class="sapUiTinyMarginTop" text="Keyboard: focus a cell, press Shift+Space to enter resize mode, then arrow keys grow / shrink at the bottom-right anchor (Right / Down grow, Left / Up shrink to a 1x1 floor). Space commits, Escape cancels. R is ignored." />
+					<Text class="sapUiTinyMarginTop" text="Per-item opt-out lives on AdvancedTablarItem.resizable (default true). Click a cell to use the selected-item toolbar's Resizable checkbox to toggle it for that item. Locked items never resize, even if Resizable is true." />
+					<Text class="sapUiTinyMarginTop" text="Resize never displaces neighbours: any collision (with another item, a locked item, or the grid edge) blocks the gesture and the indicator turns red. Pick the Resize entry in the Item layout dropdown to load a layout that exercises rotation, blocked-by-locked, and per-item opt-out." />
 				</VBox>
 			</Popover>
 		</dependents>

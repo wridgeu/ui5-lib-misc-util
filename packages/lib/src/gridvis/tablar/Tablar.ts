@@ -331,6 +331,42 @@ export default class Tablar extends Control {
 	}
 
 	/**
+	 * Sets the number of columns in the grid.
+	 *
+	 * Cancels any active keyboard drag before applying the change, because
+	 * the indicator coordinates and `_keyboardDragState` are bound to the
+	 * old grid dimensions and become invalid the moment the column count
+	 * shifts under an in-flight session.
+	 *
+	 * @param value - New column count (default 1)
+	 * @returns Reference to `this` for method chaining
+	 */
+	setColumns(value: number): this {
+		if (value !== this.getColumns() && this._keyboardDragState) {
+			this._cancelKeyboardDrag();
+		}
+		this.setProperty("columns", value);
+		return this;
+	}
+
+	/**
+	 * Sets the number of rows in the grid.
+	 *
+	 * Cancels any active keyboard drag before applying the change, for the
+	 * same reason {@link setColumns} does.
+	 *
+	 * @param value - New row count (default 1)
+	 * @returns Reference to `this` for method chaining
+	 */
+	setRows(value: number): this {
+		if (value !== this.getRows() && this._keyboardDragState) {
+			this._cancelKeyboardDrag();
+		}
+		this.setProperty("rows", value);
+		return this;
+	}
+
+	/**
 	 * Bridge accessor used by the renderer only. Underscore-prefixed to
 	 * signal private-by-convention; the `TablarRendererApi` structural
 	 * type lets the renderer call it without an unsafe cast.

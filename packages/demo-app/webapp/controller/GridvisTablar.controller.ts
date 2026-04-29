@@ -35,8 +35,9 @@ export default class GridvisTablar extends BaseController {
 	private static readonly NO_DROP_KEY_PREFIX = "__nodrop-";
 
 	public onInit(): void {
-		const tablarModel = new JSONModel();
-		tablarModel.loadData(sap.ui.require.toUrl("demo/util/app/model/tablarData.json"));
+		const tablarModel = new JSONModel(
+			sap.ui.require.toUrl("demo/util/app/model/tablarData.json"),
+		);
 		this.getView()!.setModel(tablarModel, "tablar");
 
 		const playgroundModel = new JSONModel({
@@ -750,6 +751,7 @@ export default class GridvisTablar extends BaseController {
 				selectedItemColumnSpan: 1,
 				selectedItemRowSpan: 1,
 				selectedItemLocked: false,
+				eventLog: "",
 			},
 			true,
 		);

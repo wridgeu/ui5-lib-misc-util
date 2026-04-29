@@ -164,7 +164,11 @@ declare module "./AdvancedTablar" {
         showGrid?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Whether the control auto-updates item positions after drop
+         * Whether the control writes item state automatically after a successful
+        gesture commit. When `true` (default), drop commits update `column` /
+        `row` and resize commits update `columnSpan` / `rowSpan` on the item.
+        When `false`, the control fires `drop` / `resize` and leaves the
+        write to the consumer (e.g. for server-confirmed flows).
          */
         dragDropAutoUpdate?: boolean | PropertyBindingInfo | `{${string}}`;
 
@@ -185,6 +189,26 @@ declare module "./AdvancedTablar" {
         when the resolved action is a swap, empty otherwise.
          */
         dropFilter?: (Function | null) | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * /**
+                     * Master switch for user-driven resize. When `false`, the corner grip is
+                     * not rendered, the keyboard resize mode (Shift+Space) cannot be entered,
+                     * and the per-item
+        {@link ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem#getResizable resizable}
+        
+                     * flag has no effect. Symmetric with
+        {@link #getDragDropEnabled dragDropEnabled}
+        .
+                     *
+                     * Effective resize requires this flag, the per-item `resizable` flag, and
+                     * the absence of the per-item `locked` flag. Locked beats resizable.
+                     *
+                     *
+         *
+         * @since 0.1.0
+         */
+        resizeEnabled?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Custom header content. When non-empty, overrides the default
@@ -266,6 +290,32 @@ declare module "./AdvancedTablar" {
          * Fired when an item rotation is requested. Call preventDefault() to deny.
          */
         rotateRequested?: (event: AdvancedTablar$RotateRequestedEvent) => void;
+
+        /**
+         * Fired before a resize is committed. Call `preventDefault()` to deny.
+        
+        Only fires for valid commits: blocked footprints (collisions with
+        existing items, locked items, or the grid edge) abort at the indicator
+        stage and never reach this event.
+        
+        `preventDefault()` must be called synchronously inside the handler.
+        UI5 evaluates the prevent-default flag the moment the handler returns;
+        calling `preventDefault()` after `await` (or from a `setTimeout`)
+        commits the resize regardless. Resolve any async permission check
+        before the gesture commits, or gate via `resizable` / `locked`.
+         */
+        resizeRequested?: (event: AdvancedTablar$ResizeRequestedEvent) => void;
+
+        /**
+         * /**
+                     * Fired after a resize has been processed (either auto-applied by the
+                     * control, or left to the consumer when
+        {@link #getDragDropAutoUpdate}
+        
+                     * is `false`). Does not fire when `resizeRequested` was prevented or
+                     * the gesture was blocked.
+         */
+        resize?: (event: AdvancedTablar$ResizeEvent) => void;
     }
 
     export default interface AdvancedTablar {
@@ -597,12 +647,20 @@ declare module "./AdvancedTablar" {
         // property: dragDropAutoUpdate
 
         /**
-         * Whether the control auto-updates item positions after drop
+         * Whether the control writes item state automatically after a successful
+        gesture commit. When `true` (default), drop commits update `column` /
+        `row` and resize commits update `columnSpan` / `rowSpan` on the item.
+        When `false`, the control fires `drop` / `resize` and leaves the
+        write to the consumer (e.g. for server-confirmed flows).
          */
         getDragDropAutoUpdate(): boolean;
 
         /**
-         * Whether the control auto-updates item positions after drop
+         * Whether the control writes item state automatically after a successful
+        gesture commit. When `true` (default), drop commits update `column` /
+        `row` and resize commits update `columnSpan` / `rowSpan` on the item.
+        When `false`, the control fires `drop` / `resize` and leaves the
+        write to the consumer (e.g. for server-confirmed flows).
          */
         setDragDropAutoUpdate(dragDropAutoUpdate: boolean): this;
 
@@ -643,6 +701,48 @@ declare module "./AdvancedTablar" {
         when the resolved action is a swap, empty otherwise.
          */
         setDropFilter(dropFilter: Function | null): this;
+
+        // property: resizeEnabled
+
+        /**
+         * /**
+                     * Master switch for user-driven resize. When `false`, the corner grip is
+                     * not rendered, the keyboard resize mode (Shift+Space) cannot be entered,
+                     * and the per-item
+        {@link ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem#getResizable resizable}
+        
+                     * flag has no effect. Symmetric with
+        {@link #getDragDropEnabled dragDropEnabled}
+        .
+                     *
+                     * Effective resize requires this flag, the per-item `resizable` flag, and
+                     * the absence of the per-item `locked` flag. Locked beats resizable.
+                     *
+                     *
+         *
+         * @since 0.1.0
+         */
+        getResizeEnabled(): boolean;
+
+        /**
+         * /**
+                     * Master switch for user-driven resize. When `false`, the corner grip is
+                     * not rendered, the keyboard resize mode (Shift+Space) cannot be entered,
+                     * and the per-item
+        {@link ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem#getResizable resizable}
+        
+                     * flag has no effect. Symmetric with
+        {@link #getDragDropEnabled dragDropEnabled}
+        .
+                     *
+                     * Effective resize requires this flag, the per-item `resizable` flag, and
+                     * the absence of the per-item `locked` flag. Locked beats resizable.
+                     *
+                     *
+         *
+         * @since 0.1.0
+         */
+        setResizeEnabled(resizeEnabled: boolean): this;
 
         // aggregation: header
 
@@ -1054,6 +1154,114 @@ declare module "./AdvancedTablar" {
          * Fired when an item rotation is requested. Call preventDefault() to deny.
          */
         fireRotateRequested(parameters?: AdvancedTablar$RotateRequestedEventParameters): boolean;
+
+        // event: resizeRequested
+
+        /**
+         * Fired before a resize is committed. Call `preventDefault()` to deny.
+        
+        Only fires for valid commits: blocked footprints (collisions with
+        existing items, locked items, or the grid edge) abort at the indicator
+        stage and never reach this event.
+        
+        `preventDefault()` must be called synchronously inside the handler.
+        UI5 evaluates the prevent-default flag the moment the handler returns;
+        calling `preventDefault()` after `await` (or from a `setTimeout`)
+        commits the resize regardless. Resolve any async permission check
+        before the gesture commits, or gate via `resizable` / `locked`.
+         */
+        attachResizeRequested(fn: (event: AdvancedTablar$ResizeRequestedEvent) => void, listener?: object): this;
+
+        /**
+         * Fired before a resize is committed. Call `preventDefault()` to deny.
+        
+        Only fires for valid commits: blocked footprints (collisions with
+        existing items, locked items, or the grid edge) abort at the indicator
+        stage and never reach this event.
+        
+        `preventDefault()` must be called synchronously inside the handler.
+        UI5 evaluates the prevent-default flag the moment the handler returns;
+        calling `preventDefault()` after `await` (or from a `setTimeout`)
+        commits the resize regardless. Resolve any async permission check
+        before the gesture commits, or gate via `resizable` / `locked`.
+         */
+        attachResizeRequested<CustomDataType extends object>(data: CustomDataType, fn: (event: AdvancedTablar$ResizeRequestedEvent, data: CustomDataType) => void, listener?: object): this;
+
+        /**
+         * Fired before a resize is committed. Call `preventDefault()` to deny.
+        
+        Only fires for valid commits: blocked footprints (collisions with
+        existing items, locked items, or the grid edge) abort at the indicator
+        stage and never reach this event.
+        
+        `preventDefault()` must be called synchronously inside the handler.
+        UI5 evaluates the prevent-default flag the moment the handler returns;
+        calling `preventDefault()` after `await` (or from a `setTimeout`)
+        commits the resize regardless. Resolve any async permission check
+        before the gesture commits, or gate via `resizable` / `locked`.
+         */
+        detachResizeRequested(fn: (event: AdvancedTablar$ResizeRequestedEvent) => void, listener?: object): this;
+
+        /**
+         * Fired before a resize is committed. Call `preventDefault()` to deny.
+        
+        Only fires for valid commits: blocked footprints (collisions with
+        existing items, locked items, or the grid edge) abort at the indicator
+        stage and never reach this event.
+        
+        `preventDefault()` must be called synchronously inside the handler.
+        UI5 evaluates the prevent-default flag the moment the handler returns;
+        calling `preventDefault()` after `await` (or from a `setTimeout`)
+        commits the resize regardless. Resolve any async permission check
+        before the gesture commits, or gate via `resizable` / `locked`.
+         */
+        fireResizeRequested(parameters?: AdvancedTablar$ResizeRequestedEventParameters): boolean;
+
+        // event: resize
+
+        /**
+         * /**
+                     * Fired after a resize has been processed (either auto-applied by the
+                     * control, or left to the consumer when
+        {@link #getDragDropAutoUpdate}
+        
+                     * is `false`). Does not fire when `resizeRequested` was prevented or
+                     * the gesture was blocked.
+         */
+        attachResize(fn: (event: AdvancedTablar$ResizeEvent) => void, listener?: object): this;
+
+        /**
+         * /**
+                     * Fired after a resize has been processed (either auto-applied by the
+                     * control, or left to the consumer when
+        {@link #getDragDropAutoUpdate}
+        
+                     * is `false`). Does not fire when `resizeRequested` was prevented or
+                     * the gesture was blocked.
+         */
+        attachResize<CustomDataType extends object>(data: CustomDataType, fn: (event: AdvancedTablar$ResizeEvent, data: CustomDataType) => void, listener?: object): this;
+
+        /**
+         * /**
+                     * Fired after a resize has been processed (either auto-applied by the
+                     * control, or left to the consumer when
+        {@link #getDragDropAutoUpdate}
+        
+                     * is `false`). Does not fire when `resizeRequested` was prevented or
+                     * the gesture was blocked.
+         */
+        detachResize(fn: (event: AdvancedTablar$ResizeEvent) => void, listener?: object): this;
+
+        /**
+         * /**
+                     * Fired after a resize has been processed (either auto-applied by the
+                     * control, or left to the consumer when
+        {@link #getDragDropAutoUpdate}
+        
+                     * is `false`). Does not fire when `resizeRequested` was prevented or
+                     * the gesture was blocked.
+         */
+        fireResize(parameters?: AdvancedTablar$ResizeEventParameters): this;
     }
 
     /**
@@ -1296,6 +1504,100 @@ declare module "./AdvancedTablar" {
     }
 
     /**
+     * Interface describing the parameters of AdvancedTablar's 'resizeRequested' event.
+     * Fired before a resize is committed. Call `preventDefault()` to deny.
+    
+    Only fires for valid commits: blocked footprints (collisions with
+    existing items, locked items, or the grid edge) abort at the indicator
+    stage and never reach this event.
+    
+    `preventDefault()` must be called synchronously inside the handler.
+    UI5 evaluates the prevent-default flag the moment the handler returns;
+    calling `preventDefault()` after `await` (or from a `setTimeout`)
+    commits the resize regardless. Resolve any async permission check
+    before the gesture commits, or gate via `resizable` / `locked`.
+     */
+    export interface AdvancedTablar$ResizeRequestedEventParameters {
+
+        /**
+         * The item being resized
+         */
+        item?: AdvancedTablarItem;
+
+        /**
+         * Old column span before commit
+         */
+        oldColumnSpan?: number;
+
+        /**
+         * Old row span before commit
+         */
+        oldRowSpan?: number;
+
+        /**
+         * Proposed new column span
+         */
+        newColumnSpan?: number;
+
+        /**
+         * Proposed new row span
+         */
+        newRowSpan?: number;
+
+        /**
+         * The native pointer event; undefined for keyboard commits
+         */
+        browserEvent?: object;
+    }
+
+    /**
+     * Interface describing the parameters of AdvancedTablar's 'resize' event.
+     * /**
+                 * Fired after a resize has been processed (either auto-applied by the
+                 * control, or left to the consumer when
+    {@link #getDragDropAutoUpdate}
+    
+                 * is `false`). Does not fire when `resizeRequested` was prevented or
+                 * the gesture was blocked.
+     */
+    export interface AdvancedTablar$ResizeEventParameters {
+
+        /**
+         * The resized item
+         */
+        item?: AdvancedTablarItem;
+
+        /**
+         * Column span before the resize
+         */
+        oldColumnSpan?: number;
+
+        /**
+         * Row span before the resize
+         */
+        oldRowSpan?: number;
+
+        /**
+         * /** New column span (already applied on the item when
+        {@link #getDragDropAutoUpdate}
+         is `true`)
+         */
+        newColumnSpan?: number;
+
+        /**
+         * /** New row span (already applied on the item when
+        {@link #getDragDropAutoUpdate}
+         is `true`)
+         */
+        newRowSpan?: number;
+
+        /**
+         * The native pointer event; undefined for keyboard commits
+         */
+        browserEvent?: object;
+    }
+
+    /**
      * Type describing the AdvancedTablar's 'press' event.
      * Fired when a grid cell is clicked or tapped. When the click lands
     on an item (including spanning or rotated items), `column` and
@@ -1357,4 +1659,32 @@ declare module "./AdvancedTablar" {
      * Fired when an item rotation is requested. Call preventDefault() to deny.
      */
     export type AdvancedTablar$RotateRequestedEvent = Event<AdvancedTablar$RotateRequestedEventParameters>;
+
+    /**
+     * Type describing the AdvancedTablar's 'resizeRequested' event.
+     * Fired before a resize is committed. Call `preventDefault()` to deny.
+    
+    Only fires for valid commits: blocked footprints (collisions with
+    existing items, locked items, or the grid edge) abort at the indicator
+    stage and never reach this event.
+    
+    `preventDefault()` must be called synchronously inside the handler.
+    UI5 evaluates the prevent-default flag the moment the handler returns;
+    calling `preventDefault()` after `await` (or from a `setTimeout`)
+    commits the resize regardless. Resolve any async permission check
+    before the gesture commits, or gate via `resizable` / `locked`.
+     */
+    export type AdvancedTablar$ResizeRequestedEvent = Event<AdvancedTablar$ResizeRequestedEventParameters>;
+
+    /**
+     * Type describing the AdvancedTablar's 'resize' event.
+     * /**
+                 * Fired after a resize has been processed (either auto-applied by the
+                 * control, or left to the consumer when
+    {@link #getDragDropAutoUpdate}
+    
+                 * is `false`). Does not fire when `resizeRequested` was prevented or
+                 * the gesture was blocked.
+     */
+    export type AdvancedTablar$ResizeEvent = Event<AdvancedTablar$ResizeEventParameters>;
 }

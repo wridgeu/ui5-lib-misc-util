@@ -497,3 +497,56 @@
 	background: color-mix(in srgb, var(--sapInformationColor) 10%, transparent);
 	color: var(--sapInformationColor);
 }
+
+// Resize grip (Issue #58)
+// Anchored at the visual bottom-right corner of the cell. Renders the
+// SAP icon font's `resize-corner` glyph (codepoint U+E24F) so the
+// affordance reuses Fiori's icon set instead of inventing one. Visible
+// on cell hover and on `:focus-visible` only, hidden otherwise.
+// Cursor is `nwse-resize` for free 2D resize; the `--resizeAxisX` /
+// `--resizeAxisY` modifier classes are added by the control's pointer
+// handler when Shift is held to switch the cursor to one-axis.
+// `.ui5MiscUtilAdvancedTablarCell` already declares `position: relative`
+// (see the cell rule above) so the grip anchors against the cell box.
+// `--sapContent_IconColor` is Fiori's interactive-icon token; every
+// Horizon variant aliases it to a foreground that carries contrast
+// against the default cell background.
+.ui5MiscUtilAdvancedTablarCell__resizeGrip {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	width: 1rem;
+	height: 1rem;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	cursor: nwse-resize;
+	opacity: 0;
+	pointer-events: auto;
+	transition: opacity 120ms ease-out;
+	color: var(--sapContent_IconColor);
+	font-family: "SAP-icons";
+	font-size: 0.75rem;
+	line-height: 1;
+}
+
+.ui5MiscUtilAdvancedTablarCell__resizeGrip::before {
+	content: "\e24f";
+}
+
+.ui5MiscUtilAdvancedTablarCell:hover .ui5MiscUtilAdvancedTablarCell__resizeGrip,
+.ui5MiscUtilAdvancedTablarCell:focus-visible .ui5MiscUtilAdvancedTablarCell__resizeGrip {
+	opacity: 0.9;
+}
+
+.ui5MiscUtilAdvancedTablarCell__resizeGrip:hover {
+	opacity: 1;
+}
+
+.ui5MiscUtilAdvancedTablarCell--resizeAxisX .ui5MiscUtilAdvancedTablarCell__resizeGrip {
+	cursor: ew-resize;
+}
+
+.ui5MiscUtilAdvancedTablarCell--resizeAxisY .ui5MiscUtilAdvancedTablarCell__resizeGrip {
+	cursor: ns-resize;
+}

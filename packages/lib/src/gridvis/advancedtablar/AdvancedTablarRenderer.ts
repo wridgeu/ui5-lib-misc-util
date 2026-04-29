@@ -2,8 +2,11 @@ import type RenderManager from "sap/ui/core/RenderManager";
 import type Control from "sap/ui/core/Control";
 import Renderer from "sap/ui/core/Renderer";
 import { TextDirection } from "sap/ui/core/library";
+import Log from "sap/base/Log";
 import { rotateCoordinates } from "./AdvancedTablarGridHelper";
 import type AdvancedTablar from "./AdvancedTablar";
+
+const LOG_COMPONENT = "ui5.misc.util.gridvis.advancedtablar.AdvancedTablar";
 
 /**
  * A grid track is flexible (needs parent-supplied width to flex into) when it
@@ -223,6 +226,34 @@ const AdvancedTablarRenderer = {
 				rows,
 				rotation,
 			);
+			// Clamp the visual footprint to the grid bounds so a misconfigured
+			// item never paints past the explicit tracks (which would let CSS
+			// Grid auto-create implicit tracks and let the cell visually
+			// overflow). Clamping keeps the canvas tidy; the warning makes
+			// the misconfiguration discoverable.
+			let clampedColumnSpan = rotated.columnSpan;
+			let clampedRowSpan = rotated.rowSpan;
+			if (rotated.column + clampedColumnSpan - 1 > physicalCols) {
+				clampedColumnSpan = Math.max(1, physicalCols - rotated.column + 1);
+			}
+			if (rotated.row + clampedRowSpan - 1 > physicalRows) {
+				clampedRowSpan = Math.max(1, physicalRows - rotated.row + 1);
+			}
+			if (clampedColumnSpan !== rotated.columnSpan || clampedRowSpan !== rotated.rowSpan) {
+				const itemRotationNote = item.getRotation()
+					? `, item rotation ${item.getRotation()}°`
+					: "";
+				const controlRotationNote = rotation ? `, control rotation ${rotation}°` : "";
+				Log.warning(
+					`AdvancedTablar: rendered span clamped for item '${item.getKey()}'. ` +
+						`The item is anchored at (column ${item.getColumn()}, row ${item.getRow()}) with spans ${item.getColumnSpan()}x${item.getRowSpan()}${itemRotationNote}${controlRotationNote}, which does not fit inside the ${columns}x${rows} grid. ` +
+						`To keep the layout within the explicit tracks, the cell is rendered at the largest fitting span ${clampedColumnSpan}x${clampedRowSpan}. ` +
+						`The item's columnSpan/rowSpan values are preserved unchanged, so this is not a data write. ` +
+						`To resolve: shrink the item's columnSpan/rowSpan, grow the host's columns/rows, move the item to a position where its full span fits, or rotate it so the visual footprint fits.`,
+					undefined,
+					LOG_COMPONENT,
+				);
+			}
 
 			rm.openStart("div", item);
 			rm.attr("data-advancedtablar-key", item.getKey());
@@ -253,8 +284,8 @@ const AdvancedTablarRenderer = {
 			if (item.getLocked()) {
 				rm.class("ui5MiscUtilAdvancedTablarCell--locked");
 			}
-			rm.style("grid-column", `${rotated.column} / span ${rotated.columnSpan}`);
-			rm.style("grid-row", `${rotated.row} / span ${rotated.rowSpan}`);
+			rm.style("grid-column", `${rotated.column} / span ${clampedColumnSpan}`);
+			rm.style("grid-row", `${rotated.row} / span ${clampedRowSpan}`);
 			rm.openEnd();
 
 			// Render content: custom content or default title/subtitle
@@ -290,6 +321,19 @@ const AdvancedTablarRenderer = {
 				rm.class("ui5MiscUtilAdvancedTablarCell__a11yText");
 				rm.openEnd();
 				rm.text(state);
+				rm.close("span");
+			}
+
+			const showResizeGrip =
+				control.getResizeEnabled() && item.getResizable() && !item.getLocked();
+			if (showResizeGrip) {
+				rm.openStart("span");
+				rm.class("ui5MiscUtilAdvancedTablarCell__resizeGrip");
+				rm.attr("aria-hidden", "true");
+				// data-attribute is what the AdvancedTablar pointer handler looks for
+				// to disambiguate grip pointer-down from cell pointer-down.
+				rm.attr("data-advancedtablar-resize-grip", "");
+				rm.openEnd();
 				rm.close("span");
 			}
 

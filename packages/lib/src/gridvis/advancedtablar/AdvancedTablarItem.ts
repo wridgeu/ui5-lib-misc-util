@@ -54,6 +54,19 @@ export default class AdvancedTablarItem extends Element {
 			 * Default `false`. Bindable.
 			 */
 			locked: { type: "boolean", group: "Behavior", defaultValue: false },
+			/**
+			 * Per-item opt-out for user-driven resize. When `false`, this cell shows
+			 * no corner grip and the keyboard resize toggle does nothing for it,
+			 * regardless of the parent AdvancedTablar's
+			 * {@link ui5.misc.util.gridvis.advancedtablar.AdvancedTablar#getResizeEnabled resizeEnabled}.
+			 *
+			 * Has no effect when `locked` is `true`: locked items never resize. Has
+			 * no effect when the parent's `resizeEnabled` is `false`. Default `true`.
+			 * Bindable.
+			 *
+			 * @since 0.1.0
+			 */
+			resizable: { type: "boolean", group: "Behavior", defaultValue: true },
 		},
 		aggregations: {
 			content: { type: "sap.ui.core.Control", multiple: true },

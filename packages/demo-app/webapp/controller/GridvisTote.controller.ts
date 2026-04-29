@@ -274,6 +274,7 @@ export default class GridvisTote extends BaseController {
 		playgroundModel.setProperty("/selectedKey", "");
 		playgroundModel.setProperty("/title", "HU-001");
 		playgroundModel.setProperty("/subtitle", "");
+		playgroundModel.setProperty("/eventLog", "");
 
 		const toteModel = this.getView()!.getModel("tote") as JSONModel;
 		toteModel.setProperty("/segments", GridvisTote.DEFAULT_SEGMENTS);

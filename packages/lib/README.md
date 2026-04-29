@@ -1061,6 +1061,25 @@ onDragEnd(): void {
 }
 ```
 
+#### Resize
+
+User-driven resize is gated by the `resizeEnabled` property on the control (default `false`). When on, every cell whose `resizable` property is `true` (the `AdvancedTablarItem` default) and whose `locked` property is `false` shows a corner grip on hover or focus-visible. Pointer drag from the grip grows or shrinks `columnSpan` and `rowSpan`; hold Shift to lock to the dominant axis. Keyboard users press Shift+Space on a focused cell to enter resize mode, then arrow keys grow or shrink at the bottom-right anchor (Right / Down grow, Left / Up shrink down to the 1x1 floor). Space commits, Escape cancels.
+
+Resize never displaces neighbours. Any collision with an existing item, a locked item, or the grid edge blocks the gesture: the indicator turns blocked and the user releases without a commit.
+
+| Event             | Cancelable | Fires when                                                                              |
+| ----------------- | ---------- | --------------------------------------------------------------------------------------- |
+| `resizeRequested` | yes        | A valid resize is about to commit. Blocked attempts never reach this event.             |
+| `resize`          | no         | After the commit completes. Suppressed when `resizeRequested` was prevented or blocked. |
+
+`resizeRequested` parameters: `item`, `oldColumnSpan`, `oldRowSpan`, `newColumnSpan`, `newRowSpan`, `browserEvent` (`undefined` for keyboard commits). `preventDefault()` denies the commit and must be called synchronously, the same constraint as `dropRequested`.
+
+`resize` parameters: same payload as `resizeRequested`, no cancel flag.
+
+`dragDropAutoUpdate` governs span-write behaviour the same way it governs position-write: when `true` (default), the control writes `columnSpan` / `rowSpan` after `resizeRequested` is allowed; when `false`, the consumer writes spans from inside the `resize` handler, typically against a JSON or OData model.
+
+Recipes and demo snippets: [demo-app README § resize](../demo-app/README.md#resize).
+
 #### Placement mode
 
 The `placementMode` property governs how both swap and rotation resolve spatial conflicts.

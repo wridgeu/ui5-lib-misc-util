@@ -962,6 +962,49 @@ The same per-control variable pattern applies to `Tote`, `Tablar`, and `DynamicG
 
 Demo view: [`GridvisAdvancedTablar.view.xml`](webapp/view/GridvisAdvancedTablar.view.xml) (toolbar Row 3, "Mute focus / hover" CheckBox).
 
+### Resize
+
+Demo view: [`view/GridvisAdvancedTablar.view.xml`](webapp/view/GridvisAdvancedTablar.view.xml). Toggle the toolbar's "Resize" checkbox to enable corner-grip dragging on every cell, or pick the **Resize** entry in the **Item layout** dropdown to load a layout that exercises the corner cases (locked-neighbour blocking, item rotation, per-item opt-out).
+
+Cross-reference: [Lib README § gridvis/advancedtablar > Resize](../lib/README.md#resize).
+
+The control-level toggle is a single boolean property, `resizeEnabled`. The per-item opt-out lives on `AdvancedTablarItem.resizable` (default `true`); locked items never resize regardless. The Resize layout preset combines all three: a primary drag target, a locked neighbour that blocks growth, an item rotated 90, and an opt-out item.
+
+```xml
+<advancedtablar:AdvancedTablar id="demoAdvancedTablar"
+    resizeEnabled="{playground>/resizeEnabled}"
+    resizeRequested=".onResizeRequestedLog"
+    resize=".onResizeLog"
+    items="{advancedtablar>/items}">
+    <advancedtablar:AdvancedTablarItem
+        key="{advancedtablar>key}"
+        column="{advancedtablar>column}" row="{advancedtablar>row}"
+        columnSpan="{advancedtablar>columnSpan}" rowSpan="{advancedtablar>rowSpan}"
+        title="{advancedtablar>title}" subtitle="{advancedtablar>subtitle}"
+        state="{advancedtablar>state}"
+        locked="{advancedtablar>locked}"
+        resizable="{= ${advancedtablar>resizable} !== false }"
+        rotation="{= ${advancedtablar>rotation} || 0 }" />
+</advancedtablar:AdvancedTablar>
+```
+
+The selected-item toolbar exposes a `Resizable` checkbox so any item can be flipped between resizable and not-resizable at runtime to confirm the gating cascade. Locked + Resizable=true still produces no grip.
+
+Resize never displaces neighbours. An attempt to grow into a locked cell, another item, or off the grid paints the indicator red and no event fires.
+
+Pointer gestures are physical (visually-right grows the rightmost-visible span); keyboard arrows are logical (Right always grows `columnSpan`). Item rotation 90 / 270 is supported transparently.
+
+Keyboard cheat sheet:
+
+| Key              | Action                             |
+| ---------------- | ---------------------------------- |
+| `Shift+Space`    | Toggle resize mode on focused cell |
+| `Right` / `Down` | Grow span at bottom-right anchor   |
+| `Left` / `Up`    | Shrink span (clamped to 1)         |
+| `Space`          | Commit and exit resize mode        |
+| `Escape`         | Cancel without committing          |
+| `R`              | Ignored in resize mode             |
+
 ### Known gotchas
 
 - `cellWidth="auto"` combined with drag-and-drop fights UI5's DnD framework: UI5 adds `overflow: hidden` to `<html>` during drag (`sapUiDnDNoScrolling`), which hides the scrollbar and causes auto tracks to redistribute visibly. Prefer `1fr` (the default) or wrap the control in a fixed-width container.

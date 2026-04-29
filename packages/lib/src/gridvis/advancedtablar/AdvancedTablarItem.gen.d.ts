@@ -81,6 +81,25 @@ declare module "./AdvancedTablarItem" {
         Default `false`. Bindable.
          */
         locked?: boolean | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * /**
+                     * Per-item opt-out for user-driven resize. When `false`, this cell shows
+                     * no corner grip and the keyboard resize toggle does nothing for it,
+                     * regardless of the parent AdvancedTablar's
+                     *
+        {@link ui5.misc.util.gridvis.advancedtablar.AdvancedTablar#getResizeEnabled resizeEnabled}
+        .
+                     *
+                     * Has no effect when `locked` is `true`: locked items never resize. Has
+                     * no effect when the parent's `resizeEnabled` is `false`. Default `true`.
+                     * Bindable.
+                     *
+                     *
+         *
+         * @since 0.1.0
+         */
+        resizable?: boolean | PropertyBindingInfo | `{${string}}`;
         content?: Control[] | Control | AggregationBindingInfo | `{${string}}`;
     }
 
@@ -249,6 +268,46 @@ declare module "./AdvancedTablarItem" {
         Default `false`. Bindable.
          */
         setLocked(locked: boolean): this;
+
+        // property: resizable
+
+        /**
+         * /**
+                     * Per-item opt-out for user-driven resize. When `false`, this cell shows
+                     * no corner grip and the keyboard resize toggle does nothing for it,
+                     * regardless of the parent AdvancedTablar's
+                     *
+        {@link ui5.misc.util.gridvis.advancedtablar.AdvancedTablar#getResizeEnabled resizeEnabled}
+        .
+                     *
+                     * Has no effect when `locked` is `true`: locked items never resize. Has
+                     * no effect when the parent's `resizeEnabled` is `false`. Default `true`.
+                     * Bindable.
+                     *
+                     *
+         *
+         * @since 0.1.0
+         */
+        getResizable(): boolean;
+
+        /**
+         * /**
+                     * Per-item opt-out for user-driven resize. When `false`, this cell shows
+                     * no corner grip and the keyboard resize toggle does nothing for it,
+                     * regardless of the parent AdvancedTablar's
+                     *
+        {@link ui5.misc.util.gridvis.advancedtablar.AdvancedTablar#getResizeEnabled resizeEnabled}
+        .
+                     *
+                     * Has no effect when `locked` is `true`: locked items never resize. Has
+                     * no effect when the parent's `resizeEnabled` is `false`. Default `true`.
+                     * Bindable.
+                     *
+                     *
+         *
+         * @since 0.1.0
+         */
+        setResizable(resizable: boolean): this;
 
         // aggregation: content
         getContent(): Control[];

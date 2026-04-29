@@ -313,7 +313,13 @@ export default class AdvancedTablar extends Control {
 			showSwapDestination: { type: "boolean", group: "Behavior", defaultValue: false },
 			/** Whether to show a debug grid overlay visualizing all cell positions */
 			showGrid: { type: "boolean", group: "Behavior", defaultValue: false },
-			/** Whether the control auto-updates item positions after drop */
+			/**
+			 * Whether the control writes item state automatically after a successful
+			 * gesture commit. When `true` (default), drop commits update `column` /
+			 * `row` and resize commits update `columnSpan` / `rowSpan` on the item.
+			 * When `false`, the control fires `drop` / `resize` and leaves the
+			 * write to the consumer (e.g. for server-confirmed flows).
+			 */
 			dragDropAutoUpdate: { type: "boolean", group: "Behavior", defaultValue: true },
 			/**
 			 * Predicate that restricts which grid positions accept a drop.
@@ -332,6 +338,18 @@ export default class AdvancedTablar extends Control {
 			 * when the resolved action is a swap, empty otherwise.
 			 */
 			dropFilter: { type: "function", group: "Behavior", defaultValue: null },
+			/**
+			 * Master switch for user-driven resize. When `false`, the corner grip is
+			 * not rendered, the keyboard resize mode (Shift+Space) cannot be entered,
+			 * and the per-item {@link ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem#getResizable resizable}
+			 * flag has no effect. Symmetric with {@link #getDragDropEnabled dragDropEnabled}.
+			 *
+			 * Effective resize requires this flag, the per-item `resizable` flag, and
+			 * the absence of the per-item `locked` flag. Locked beats resizable.
+			 *
+			 * @since 0.1.0
+			 */
+			resizeEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
 		},
 		dnd: { draggable: false, droppable: true },
 		associations: {
@@ -541,6 +559,58 @@ export default class AdvancedTablar extends Control {
 					browserEvent: { type: "object" },
 				},
 			},
+			/**
+			 * Fired before a resize is committed. Call `preventDefault()` to deny.
+			 *
+			 * Only fires for valid commits: blocked footprints (collisions with
+			 * existing items, locked items, or the grid edge) abort at the indicator
+			 * stage and never reach this event.
+			 *
+			 * `preventDefault()` must be called synchronously inside the handler.
+			 * UI5 evaluates the prevent-default flag the moment the handler returns;
+			 * calling `preventDefault()` after `await` (or from a `setTimeout`)
+			 * commits the resize regardless. Resolve any async permission check
+			 * before the gesture commits, or gate via `resizable` / `locked`.
+			 */
+			resizeRequested: {
+				allowPreventDefault: true,
+				parameters: {
+					/** The item being resized */
+					item: { type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem" },
+					/** Old column span before commit */
+					oldColumnSpan: { type: "int" },
+					/** Old row span before commit */
+					oldRowSpan: { type: "int" },
+					/** Proposed new column span */
+					newColumnSpan: { type: "int" },
+					/** Proposed new row span */
+					newRowSpan: { type: "int" },
+					/** The native pointer event; undefined for keyboard commits */
+					browserEvent: { type: "object" },
+				},
+			},
+			/**
+			 * Fired after a resize has been processed (either auto-applied by the
+			 * control, or left to the consumer when {@link #getDragDropAutoUpdate}
+			 * is `false`). Does not fire when `resizeRequested` was prevented or
+			 * the gesture was blocked.
+			 */
+			resize: {
+				parameters: {
+					/** The resized item */
+					item: { type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem" },
+					/** Column span before the resize */
+					oldColumnSpan: { type: "int" },
+					/** Row span before the resize */
+					oldRowSpan: { type: "int" },
+					/** New column span (already applied on the item when {@link #getDragDropAutoUpdate} is `true`) */
+					newColumnSpan: { type: "int" },
+					/** New row span (already applied on the item when {@link #getDragDropAutoUpdate} is `true`) */
+					newRowSpan: { type: "int" },
+					/** The native pointer event; undefined for keyboard commits */
+					browserEvent: { type: "object" },
+				},
+			},
 		},
 	};
 
@@ -570,6 +640,41 @@ export default class AdvancedTablar extends Control {
 				tentativeRotation: Rotation;
 		  }
 		| undefined;
+	private _keyboardResizeState!:
+		| {
+				item: AdvancedTablarItem;
+				proposedColSpan: number;
+				proposedRowSpan: number;
+		  }
+		| undefined;
+	private _pointerResizeState!:
+		| {
+				item: AdvancedTablarItem;
+				startCol: number;
+				startRow: number;
+				startColSpan: number;
+				startRowSpan: number;
+				anchorRect: DOMRect;
+				cellSize: { width: number; height: number };
+				/**
+				 * `true` when item rotation and control rotation contribute
+				 * different swaps (XOR), so visual axes are flipped relative
+				 * to logical axes. Cached at pointer-down to avoid recomputing
+				 * the rotation derivation on every pointermove.
+				 */
+				axesSwapped: boolean;
+				proposal: { columnSpan: number; rowSpan: number } | undefined;
+				/**
+				 * The grip element holding pointer capture and the captured
+				 * pointer id, so cancel paths (Esc mid-drag) can release
+				 * capture symmetrically. The browser auto-releases on
+				 * pointerup/pointercancel, so the normal commit path does
+				 * not need to call release explicitly.
+				 */
+				grip: HTMLElement;
+				pointerId: number;
+		  }
+		| undefined;
 
 	/**
 	 * Source rectangles of items whose grid positions are about to change,
@@ -589,6 +694,8 @@ export default class AdvancedTablar extends Control {
 		this._focusedItemIndex = 0;
 		this._domListenerController = undefined;
 		this._keyboardDragState = undefined;
+		this._keyboardResizeState = undefined;
+		this._pointerResizeState = undefined;
 		this._pendingFlip = undefined;
 
 		// @ts-expect-error: DOM refs are set in onAfterRendering.
@@ -683,9 +790,10 @@ export default class AdvancedTablar extends Control {
 	/**
 	 * Sets the number of columns in the grid.
 	 *
-	 * Cancels any active keyboard drag and discards any pending FLIP capture
-	 * before applying the change, because the drag indicator, position data,
-	 * and captured rectangles all become invalid when grid dimensions change.
+	 * Cancels any active keyboard drag or keyboard resize and discards any
+	 * pending FLIP capture before applying the change, because the indicator,
+	 * position data, and captured rectangles all become invalid when grid
+	 * dimensions change.
 	 *
 	 * @param value - New column count (default 1)
 	 * @returns Reference to `this` for method chaining
@@ -693,6 +801,7 @@ export default class AdvancedTablar extends Control {
 	setColumns(value: number): this {
 		if (value !== this.getColumns()) {
 			this._cancelKeyboardDrag();
+			this._cancelKeyboardResize();
 			this._pendingFlip = undefined;
 		}
 		this.setProperty("columns", value);
@@ -702,9 +811,10 @@ export default class AdvancedTablar extends Control {
 	/**
 	 * Sets the number of rows in the grid.
 	 *
-	 * Cancels any active keyboard drag and discards any pending FLIP capture
-	 * before applying the change, because the drag indicator, position data,
-	 * and captured rectangles all become invalid when grid dimensions change.
+	 * Cancels any active keyboard drag or keyboard resize and discards any
+	 * pending FLIP capture before applying the change, because the indicator,
+	 * position data, and captured rectangles all become invalid when grid
+	 * dimensions change.
 	 *
 	 * @param value - New row count (default 1)
 	 * @returns Reference to `this` for method chaining
@@ -712,6 +822,7 @@ export default class AdvancedTablar extends Control {
 	setRows(value: number): this {
 		if (value !== this.getRows()) {
 			this._cancelKeyboardDrag();
+			this._cancelKeyboardResize();
 			this._pendingFlip = undefined;
 		}
 		this.setProperty("rows", value);
@@ -721,10 +832,10 @@ export default class AdvancedTablar extends Control {
 	/**
 	 * Sets the grid rotation.
 	 *
-	 * Cancels any active keyboard drag and discards any pending FLIP capture
-	 * before applying the change, because the drag indicator, position data,
-	 * and captured rectangles all become invalid when the coordinate system
-	 * rotates.
+	 * Cancels any active keyboard drag or keyboard resize and discards any
+	 * pending FLIP capture before applying the change, because the indicator,
+	 * position data, and captured rectangles all become invalid when the
+	 * coordinate system rotates.
 	 *
 	 * @param value - New rotation (default 0)
 	 * @returns Reference to `this` for method chaining
@@ -732,6 +843,7 @@ export default class AdvancedTablar extends Control {
 	setRotation(value: Rotation): this {
 		if (value !== this.getRotation()) {
 			this._cancelKeyboardDrag();
+			this._cancelKeyboardResize();
 			this._pendingFlip = undefined;
 		}
 		this.setProperty("rotation", value);
@@ -783,6 +895,308 @@ export default class AdvancedTablar extends Control {
 			excludeId,
 		);
 		return { fits, collidingItems: occupyingItems };
+	}
+
+	/**
+	 * Translates an arbitrary pair of _logical_ spans into _visual_ spans
+	 * for the given item, applying only the item's own rotation (90/270
+	 * swap axes; 0/180 leave them alone). Generalisation of
+	 * {@link AdvancedTablarItem#getEffectiveSpans} to spans the item does
+	 * not yet hold (e.g. a proposed resize before commit).
+	 *
+	 * `_updateDropIndicator` and `checkPlacement` both expect post-item-
+	 * rotation spans; both pointer and keyboard resize paths route through
+	 * this helper so the rotation translation lives in one place.
+	 *
+	 * @internal
+	 */
+	private _visualSpansFor(
+		item: AdvancedTablarItem,
+		colSpan: number,
+		rowSpan: number,
+	): { columnSpan: number; rowSpan: number } {
+		const r = item.getRotation();
+		if (r === 90 || r === 270) {
+			return { columnSpan: rowSpan, rowSpan: colSpan };
+		}
+		return { columnSpan: colSpan, rowSpan };
+	}
+
+	/**
+	 * Validates a proposed resize for `item`. Uses {@link checkPlacement}
+	 * with the item itself excluded from the scan. Rejects spans below the
+	 * 1x1 floor; otherwise delegates entirely to the existing engine.
+	 *
+	 * Caller passes _logical_ spans (the values that will be written to
+	 * `setColumnSpan` / `setRowSpan`); the helper handles the rotation
+	 * translation internally.
+	 *
+	 * @internal
+	 */
+	private _validateResize(
+		item: AdvancedTablarItem,
+		newColSpan: number,
+		newRowSpan: number,
+	): { fits: boolean; collidingItems: AdvancedTablarItem[] } {
+		if (newColSpan < 1 || newRowSpan < 1) {
+			return { fits: false, collidingItems: [] };
+		}
+		const visual = this._visualSpansFor(item, newColSpan, newRowSpan);
+		return this.checkPlacement(
+			item.getColumn(),
+			item.getRow(),
+			visual.columnSpan,
+			visual.rowSpan,
+			item.getId(),
+		);
+	}
+
+	/**
+	 * Fires `resizeRequested`. If allowed, optionally writes the new spans
+	 * (gated on {@link #getDragDropAutoUpdate}), fires `resize`, and
+	 * announces the commit. Returns `true` when the resize committed,
+	 * `false` when the consumer prevented it.
+	 *
+	 * Caller is responsible for validating the proposed spans against the
+	 * grid; this method assumes the footprint already fits.
+	 *
+	 * @internal
+	 */
+	private _commitResize(
+		item: AdvancedTablarItem,
+		newColSpan: number,
+		newRowSpan: number,
+		browserEvent: object | undefined,
+	): boolean {
+		const oldColumnSpan = item.getColumnSpan();
+		const oldRowSpan = item.getRowSpan();
+		if (oldColumnSpan === newColSpan && oldRowSpan === newRowSpan) {
+			return false;
+		}
+		const allowed = this.fireResizeRequested({
+			item,
+			oldColumnSpan,
+			oldRowSpan,
+			newColumnSpan: newColSpan,
+			newRowSpan: newRowSpan,
+			browserEvent,
+		});
+		if (!allowed) return false;
+
+		if (this.getDragDropAutoUpdate()) {
+			item.setColumnSpan(newColSpan);
+			item.setRowSpan(newRowSpan);
+		}
+
+		this.fireResize({
+			item,
+			oldColumnSpan,
+			oldRowSpan,
+			newColumnSpan: newColSpan,
+			newRowSpan: newRowSpan,
+			browserEvent,
+		});
+
+		this._announce(
+			"ADVANCEDTABLAR_A11Y_RESIZE_COMMITTED",
+			item.getTitle() || item.getKey(),
+			newColSpan,
+			newRowSpan,
+		);
+		return true;
+	}
+
+	/**
+	 * Pointer-down on a resize grip. Captures drag state and registers
+	 * per-drag pointermove / pointerup / pointercancel listeners. Stops the
+	 * cell-press path via `preventDefault` + `stopPropagation` so the grip
+	 * doesn't double as a tap target.
+	 */
+	private _onResizePointerDown(event: PointerEvent, grip: HTMLElement): void {
+		// Only the primary button starts a gesture; right-click and middle-
+		// click would otherwise capture an unwanted resize and steal the
+		// browser's context menu / autoscroll.
+		if (event.button !== 0) return;
+		if (!this.getResizeEnabled()) return;
+		const cell = grip.closest(".ui5MiscUtilAdvancedTablarCell") as HTMLElement | null;
+		if (!cell) return;
+		const itemId = cell.id;
+		const item = this.getItems().find((it) => it.getId() === itemId);
+		if (!item || !item.getResizable() || item.getLocked()) return;
+
+		event.preventDefault();
+		event.stopPropagation();
+
+		const cellRect = cell.getBoundingClientRect();
+		// `cellRect.width` is the rendered visual width. The renderer
+		// composes item rotation (`getEffectiveSpans`) with control rotation
+		// (`rotateCoordinates`); each contributes one axis swap, so visual
+		// columnSpan equals logical columnSpan iff the two swaps cancel.
+		// Compute the visual columnSpan / rowSpan directly so `cellSize`
+		// always carries the per-cell width and height the user actually
+		// sees, regardless of which rotation paths are active.
+		const itemR = item.getRotation();
+		const controlR = this.getRotation();
+		const itemRotated = itemR === 90 || itemR === 270;
+		const controlRotated = controlR === 90 || controlR === 270;
+		const axesSwapped = itemRotated !== controlRotated;
+		const visualColSpan = axesSwapped ? item.getRowSpan() : item.getColumnSpan();
+		const visualRowSpan = axesSwapped ? item.getColumnSpan() : item.getRowSpan();
+		this._pointerResizeState = {
+			item,
+			startCol: item.getColumn(),
+			startRow: item.getRow(),
+			startColSpan: item.getColumnSpan(),
+			startRowSpan: item.getRowSpan(),
+			anchorRect: cellRect,
+			cellSize: {
+				width: cellRect.width / visualColSpan,
+				height: cellRect.height / visualRowSpan,
+			},
+			axesSwapped,
+			proposal: undefined,
+			grip,
+			pointerId: event.pointerId,
+		};
+		grip.setPointerCapture(event.pointerId);
+
+		const controller = this._domListenerController!;
+		const move = (e: PointerEvent): void => this._onResizePointerMove(e, item);
+		const up = (e: PointerEvent): void => {
+			grip.removeEventListener("pointermove", move);
+			grip.removeEventListener("pointerup", up);
+			grip.removeEventListener("pointercancel", up);
+			this._onResizePointerUp(e, item);
+		};
+		grip.addEventListener("pointermove", move, { signal: controller.signal });
+		grip.addEventListener("pointerup", up, { signal: controller.signal });
+		grip.addEventListener("pointercancel", up, { signal: controller.signal });
+	}
+
+	/**
+	 * Pointer-move during a resize drag. Translates pointer delta into span
+	 * deltas, applies the optional Shift axis-lock, validates against the
+	 * grid, and previews the proposed footprint via the drop indicator.
+	 */
+	private _onResizePointerMove(event: PointerEvent, item: AdvancedTablarItem): void {
+		const state = this._pointerResizeState;
+		if (!state || state.item !== item) return;
+		const { axesSwapped } = state;
+		const dx = event.clientX - state.anchorRect.right;
+		const dy = event.clientY - state.anchorRect.bottom;
+		const visualColDelta = Math.round(dx / state.cellSize.width);
+		const visualRowDelta = Math.round(dy / state.cellSize.height);
+
+		// Translate visual deltas (what the user dragged) into logical span
+		// deltas via the cached `axesSwapped` (item-rotation XOR
+		// control-rotation, set at pointer-down).
+		const colDelta = axesSwapped ? visualRowDelta : visualColDelta;
+		const rowDelta = axesSwapped ? visualColDelta : visualRowDelta;
+
+		let newColSpan = Math.max(1, state.startColSpan + colDelta);
+		let newRowSpan = Math.max(1, state.startRowSpan + rowDelta);
+
+		if (event.shiftKey) {
+			// Axis-lock follows the user's visual movement. The dominant
+			// visual axis grows; the other span stays. With axes swapped the
+			// visually-locked dimension maps to the opposite logical span.
+			if (Math.abs(visualColDelta) >= Math.abs(visualRowDelta)) {
+				if (axesSwapped) {
+					newColSpan = state.startColSpan;
+				} else {
+					newRowSpan = state.startRowSpan;
+				}
+			} else {
+				if (axesSwapped) {
+					newRowSpan = state.startRowSpan;
+				} else {
+					newColSpan = state.startColSpan;
+				}
+			}
+		}
+
+		const result = this._validateResize(item, newColSpan, newRowSpan);
+		// `_updateDropIndicator` expects post-item-rotation spans (it
+		// applies control rotation itself). Route the preview through
+		// `_visualSpansFor` so the indicator footprint matches what the
+		// renderer paints after commit, regardless of either rotation.
+		const previewLogicalCol = result.fits ? newColSpan : state.startColSpan;
+		const previewLogicalRow = result.fits ? newRowSpan : state.startRowSpan;
+		const previewVisual = this._visualSpansFor(item, previewLogicalCol, previewLogicalRow);
+		this._updateDropIndicator(
+			state.startCol,
+			state.startRow,
+			previewVisual.columnSpan,
+			previewVisual.rowSpan,
+			result.fits ? "valid" : "blocked",
+			[],
+		);
+
+		const cellNode = item.getDomRef() as HTMLElement | null;
+		if (cellNode) {
+			cellNode.classList.toggle(
+				"ui5MiscUtilAdvancedTablarCell--resizeAxisX",
+				event.shiftKey && newRowSpan === state.startRowSpan,
+			);
+			cellNode.classList.toggle(
+				"ui5MiscUtilAdvancedTablarCell--resizeAxisY",
+				event.shiftKey && newColSpan === state.startColSpan,
+			);
+		}
+
+		state.proposal = result.fits ? { columnSpan: newColSpan, rowSpan: newRowSpan } : undefined;
+	}
+
+	/**
+	 * Pointer-up / pointer-cancel ends a resize drag. Clears state before
+	 * any commit logic runs (so a thrown error in the commit path still
+	 * leaves the control in a clean state), hides the drop indicator,
+	 * removes axis-lock classes, and routes the proposed footprint through
+	 * `_commitResize` when one was captured and differs from the start spans.
+	 */
+	private _onResizePointerUp(event: PointerEvent, item: AdvancedTablarItem): void {
+		const state = this._pointerResizeState;
+		if (!state || state.item !== item) return;
+		const proposal = state.proposal;
+		this._clearPointerResizeIndicator(item);
+		this._pointerResizeState = undefined;
+
+		if (!proposal) return;
+		if (proposal.columnSpan === state.startColSpan && proposal.rowSpan === state.startRowSpan) {
+			return;
+		}
+		this._commitResize(item, proposal.columnSpan, proposal.rowSpan, event);
+	}
+
+	/**
+	 * Cancels a pointer resize drag mid-flight. Clears the indicator and
+	 * the axis-lock classes, releases pointer capture (so subsequent
+	 * pointer events route normally to the document instead of staying on
+	 * the captured grip until the user releases the physical button), and
+	 * drops the captured state. No commit, no announcement (the user
+	 * already saw the indicator disappear). Used by `onsapescape` so ESC
+	 * during a mouse drag aborts the gesture, matching the keyboard mode
+	 * contract.
+	 */
+	private _cancelPointerResize(): void {
+		const state = this._pointerResizeState;
+		if (!state) return;
+		this._clearPointerResizeIndicator(state.item);
+		if (state.grip.hasPointerCapture(state.pointerId)) {
+			state.grip.releasePointerCapture(state.pointerId);
+		}
+		this._pointerResizeState = undefined;
+	}
+
+	private _clearPointerResizeIndicator(item: AdvancedTablarItem): void {
+		if (this._dropIndicator) {
+			this._dropIndicator.style.display = "none";
+		}
+		const cellNode = item.getDomRef() as HTMLElement | null;
+		cellNode?.classList.remove(
+			"ui5MiscUtilAdvancedTablarCell--resizeAxisX",
+			"ui5MiscUtilAdvancedTablarCell--resizeAxisY",
+		);
 	}
 
 	/**
@@ -941,15 +1355,36 @@ export default class AdvancedTablar extends Control {
 			domRef.addEventListener(
 				"focusout",
 				(e: FocusEvent) => {
+					const related = e.relatedTarget as HTMLElement | null;
+					const focusLeftControl = !related || !domRef.contains(related);
+					if (!focusLeftControl) return;
 					if (this._keyboardDragState) {
-						const related = e.relatedTarget as HTMLElement | null;
-						if (!related || !domRef.contains(related)) {
-							this._cancelKeyboardDrag();
-						}
+						this._cancelKeyboardDrag();
+					}
+					if (this._keyboardResizeState) {
+						this._cancelKeyboardResize();
 					}
 				},
 				{ signal },
 			);
+		}
+
+		// Resize grips: each rendered grip span is the pointer-down target.
+		// Per-drag pointermove / pointerup / pointercancel listeners are
+		// registered on the grip itself in `_onResizePointerDown`, all sharing
+		// the same `_domListenerController` signal so the next render's
+		// `controller.abort()` cleans up any in-flight drag listeners.
+		const gridRef = this._getGridDomRef();
+		if (gridRef) {
+			gridRef
+				.querySelectorAll<HTMLElement>("[data-advancedtablar-resize-grip]")
+				.forEach((grip) => {
+					grip.addEventListener(
+						"pointerdown",
+						(event) => this._onResizePointerDown(event, grip),
+						{ signal },
+					);
+				});
 		}
 	}
 
@@ -1316,6 +1751,8 @@ export default class AdvancedTablar extends Control {
 		// invisible on the overflow, without freezing the indicator at
 		// the last valid placement (which felt like the drag was stuck).
 		const indicator = this._dropIndicator!;
+		// Cancel paths hide the indicator with `display: none`; reset on reuse.
+		indicator.style.display = "";
 		indicator.style.gridColumn = `${rotated.column} / span ${rotated.columnSpan}`;
 		indicator.style.gridRow = `${rotated.row} / span ${rotated.rowSpan}`;
 
@@ -1732,6 +2169,14 @@ export default class AdvancedTablar extends Control {
 		if (event.isMarked?.()) return;
 		event.preventDefault();
 
+		// Plain Space inside resize mode commits the proposed spans. Shift+Space
+		// is routed to `onsapspacemodifiers` and handles the toggle / commit
+		// itself; this branch covers the no-modifier commit path.
+		if (this._keyboardResizeState) {
+			this._executeKeyboardResizeCommit(event.originalEvent);
+			return;
+		}
+
 		if (!this.getDragDropEnabled()) {
 			this.onsapenter(event);
 			return;
@@ -1788,12 +2233,73 @@ export default class AdvancedTablar extends Control {
 		);
 	}
 
+	/**
+	 * Space with modifier keys. UI5 routes Shift+Space (and other modifier
+	 * combinations) to this handler rather than `onsapspace`. Used as the
+	 * resize-mode toggle: enters resize mode on the focused cell, or commits
+	 * the proposed spans if already in resize mode. Other modifier combinations
+	 * are ignored.
+	 */
+	onsapspacemodifiers(event: jQuery.Event & MarkedEvent): void {
+		if (event.isMarked?.()) return;
+		const original = event.originalEvent as KeyboardEvent | undefined;
+		if (!original?.shiftKey || original.ctrlKey || original.altKey || original.metaKey) {
+			return;
+		}
+		if (!this.getResizeEnabled()) return;
+		event.preventDefault();
+
+		if (this._keyboardResizeState) {
+			this._executeKeyboardResizeCommit(original);
+			return;
+		}
+		const items = this.getItems();
+		const item = items[this._focusedItemIndex];
+		if (!item) return;
+		if (item.getLocked() || !item.getResizable()) return;
+		// Mutual exclusion with any other in-flight gesture. Keyboard events
+		// are not subject to pointer capture, so a user holding a pointer
+		// drag and pressing Shift+Space could otherwise stack a keyboard
+		// resize on top of the pointer one (sharing `_dropIndicator` and
+		// leaving the pointer state zombified until pointerup).
+		if (this._pointerResizeState) {
+			this._cancelPointerResize();
+		}
+		if (this._keyboardDragState) {
+			this._cancelKeyboardDrag();
+		}
+		this._keyboardResizeState = {
+			item,
+			proposedColSpan: item.getColumnSpan(),
+			proposedRowSpan: item.getRowSpan(),
+		};
+		const visual = this._visualSpansFor(item, item.getColumnSpan(), item.getRowSpan());
+		this._updateDropIndicator(
+			item.getColumn(),
+			item.getRow(),
+			visual.columnSpan,
+			visual.rowSpan,
+			"valid",
+			[],
+		);
+		this._announce(
+			"ADVANCEDTABLAR_A11Y_RESIZE_ENTERED",
+			item.getTitle() || item.getKey(),
+			item.getColumnSpan(),
+			item.getRowSpan(),
+		);
+	}
+
 	onsapright(event: jQuery.Event): void {
 		event.preventDefault();
-		// Physical ArrowRight should move focus visually right regardless of
-		// page direction. In RTL, column 1 is on the right, so "visually
-		// right" means a lower column index.
+		// Physical ArrowRight is "visually right" in both directions. The
+		// horizontal axis flips under RTL, so a single delta drives focus,
+		// drag, and resize alike.
 		const deltaCol = Localization.getRTL() ? -1 : 1;
+		if (this._keyboardResizeState) {
+			this._adjustKeyboardResize(deltaCol, 0);
+			return;
+		}
 		if (this._keyboardDragState) {
 			this._moveKeyboardIndicator(deltaCol, 0);
 		} else {
@@ -1804,6 +2310,10 @@ export default class AdvancedTablar extends Control {
 	onsapleft(event: jQuery.Event): void {
 		event.preventDefault();
 		const deltaCol = Localization.getRTL() ? 1 : -1;
+		if (this._keyboardResizeState) {
+			this._adjustKeyboardResize(deltaCol, 0);
+			return;
+		}
 		if (this._keyboardDragState) {
 			this._moveKeyboardIndicator(deltaCol, 0);
 		} else {
@@ -1813,6 +2323,10 @@ export default class AdvancedTablar extends Control {
 
 	onsapdown(event: jQuery.Event): void {
 		event.preventDefault();
+		if (this._keyboardResizeState) {
+			this._adjustKeyboardResize(0, 1);
+			return;
+		}
 		if (this._keyboardDragState) {
 			this._moveKeyboardIndicator(0, 1);
 		} else {
@@ -1822,6 +2336,10 @@ export default class AdvancedTablar extends Control {
 
 	onsapup(event: jQuery.Event): void {
 		event.preventDefault();
+		if (this._keyboardResizeState) {
+			this._adjustKeyboardResize(0, -1);
+			return;
+		}
 		if (this._keyboardDragState) {
 			this._moveKeyboardIndicator(0, -1);
 		} else {
@@ -2320,6 +2838,74 @@ export default class AdvancedTablar extends Control {
 	}
 
 	/**
+	 * Drops the current keyboard resize session and clears the indicator.
+	 * Silent: callers that represent a user gesture (e.g. `onsapescape`)
+	 * are responsible for announcing the cancellation via `_announce`.
+	 * Programmatic callers (`setColumns`, `setRows`, `setRotation`) stay
+	 * silent so screen-reader users don't hear "Resize cancelled" as a
+	 * side effect of a property change. Mirrors {@link _cancelKeyboardDrag}.
+	 */
+	private _cancelKeyboardResize(): void {
+		if (!this._keyboardResizeState) return;
+		this._keyboardResizeState = undefined;
+		const gridRef = this._getGridDomRef();
+		if (this._dropIndicator && gridRef) {
+			this._dropIndicator.style.display = "none";
+		}
+	}
+
+	private _executeKeyboardResizeCommit(browserEvent: object | undefined): void {
+		const state = this._keyboardResizeState;
+		if (!state) return;
+		const { item, proposedColSpan, proposedRowSpan } = state;
+		this._keyboardResizeState = undefined;
+		if (this._dropIndicator) this._dropIndicator.style.display = "none";
+		this._commitResize(item, proposedColSpan, proposedRowSpan, browserEvent);
+	}
+
+	private _adjustKeyboardResize(dCol: number, dRow: number): void {
+		const state = this._keyboardResizeState;
+		if (!state) return;
+		const newCol = Math.max(1, state.proposedColSpan + dCol);
+		const newRow = Math.max(1, state.proposedRowSpan + dRow);
+		const result = this._validateResize(state.item, newCol, newRow);
+		if (!result.fits) {
+			// Mirror pointer-drag behaviour: paint the indicator in "blocked"
+			// state at the current valid footprint so keyboard users get the
+			// same visual feedback the mouse path provides while the cursor
+			// sits on a blocked target. State is not advanced; Space commits
+			// the last valid proposed spans, Escape cancels.
+			const blockedVisual = this._visualSpansFor(
+				state.item,
+				state.proposedColSpan,
+				state.proposedRowSpan,
+			);
+			this._updateDropIndicator(
+				state.item.getColumn(),
+				state.item.getRow(),
+				blockedVisual.columnSpan,
+				blockedVisual.rowSpan,
+				"blocked",
+				[],
+			);
+			this._announce("ADVANCEDTABLAR_A11Y_RESIZE_BLOCKED");
+			return;
+		}
+		state.proposedColSpan = newCol;
+		state.proposedRowSpan = newRow;
+		const visual = this._visualSpansFor(state.item, newCol, newRow);
+		this._updateDropIndicator(
+			state.item.getColumn(),
+			state.item.getRow(),
+			visual.columnSpan,
+			visual.rowSpan,
+			"valid",
+			[],
+		);
+		this._announce("ADVANCEDTABLAR_A11Y_RESIZE_CHANGED", newCol, newRow);
+	}
+
+	/**
 	 * Rotate the dragged item during keyboard DnD.
 	 * Updates tentative rotation and recalculates the indicator.
 	 */
@@ -2433,6 +3019,17 @@ export default class AdvancedTablar extends Control {
 	}
 
 	onsapescape(event: jQuery.Event): void {
+		if (this._pointerResizeState) {
+			event.preventDefault();
+			this._cancelPointerResize();
+			return;
+		}
+		if (this._keyboardResizeState) {
+			event.preventDefault();
+			this._cancelKeyboardResize();
+			this._announce("ADVANCEDTABLAR_A11Y_RESIZE_CANCELLED");
+			return;
+		}
 		if (!this._keyboardDragState) return;
 		event.preventDefault();
 		event.stopPropagation();
@@ -2444,6 +3041,12 @@ export default class AdvancedTablar extends Control {
 	}
 
 	onkeydown(event: jQuery.Event): void {
+		// Resize mode swallows R so the rotation shortcut cannot fire mid-
+		// gesture. Other keys fall through to the existing rotation branch.
+		if (this._keyboardResizeState && (event.key === "r" || event.key === "R")) {
+			event.preventDefault();
+			return;
+		}
 		if (event.key !== "r" && event.key !== "R") return;
 		event.preventDefault();
 		event.stopPropagation();
@@ -2552,6 +3155,8 @@ export default class AdvancedTablar extends Control {
 			}
 		}
 		this._cancelKeyboardDrag();
+		this._cancelKeyboardResize();
+		this._cancelPointerResize();
 		this._removeDropIndicator();
 		this._resourceBundle = undefined;
 		if (this._itemNavigation) {

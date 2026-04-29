@@ -10,6 +10,8 @@ import type {
 	AdvancedTablar$DropRequestedEvent,
 	AdvancedTablar$DropEvent,
 	AdvancedTablar$RotateRequestedEvent,
+	AdvancedTablar$ResizeRequestedEvent,
+	AdvancedTablar$ResizeEvent,
 	AdvancedTablarDragResult,
 } from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablar";
 import type AdvancedTablarItem from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarItem";
@@ -38,8 +40,7 @@ export default class GridvisAdvancedTablar extends BaseController {
 	private static readonly NO_DROP_KEY_PREFIX = "__nodrop-";
 
 	public onInit(): void {
-		const advancedtablarModel = new JSONModel();
-		advancedtablarModel.loadData(
+		const advancedtablarModel = new JSONModel(
 			sap.ui.require.toUrl("demo/util/app/model/advancedtablarData.json"),
 		);
 		this.getView()!.setModel(advancedtablarModel, "advancedtablar");
@@ -66,6 +67,7 @@ export default class GridvisAdvancedTablar extends BaseController {
 			design: "Grey",
 			activePreset: "default",
 			rotationAwareContent: false,
+			resizeEnabled: false,
 			title: "",
 			subtitle: "",
 			selectedItemKey: "",
@@ -74,6 +76,7 @@ export default class GridvisAdvancedTablar extends BaseController {
 			selectedItemColumnSpan: 1,
 			selectedItemRowSpan: 1,
 			selectedItemLocked: false,
+			selectedItemResizable: true,
 			eventLog: "",
 		});
 		this.getView()!.setModel(playgroundModel, "playground");
@@ -82,6 +85,10 @@ export default class GridvisAdvancedTablar extends BaseController {
 			{ keys: "<span><kbd>Arrow</kbd> keys</span>", description: "Navigate between cells" },
 			{ keys: "<span><kbd>Space</kbd></span>", description: "Pick up / drop focused item" },
 			{ keys: "<span><kbd>R</kbd></span>", description: "Rotate item while dragging" },
+			{
+				keys: "<span><kbd>Shift</kbd>+<kbd>Space</kbd></span>",
+				description: "Toggle resize mode on focused cell (when Resize is on)",
+			},
 			{ keys: "<span><kbd>Enter</kbd></span>", description: "Activate focused item (press)" },
 			{ keys: "<span><kbd>Escape</kbd></span>", description: "Cancel drag" },
 			{
@@ -107,6 +114,7 @@ export default class GridvisAdvancedTablar extends BaseController {
 			playgroundModel.setProperty("/selectedItemColumnSpan", item.getColumnSpan());
 			playgroundModel.setProperty("/selectedItemRowSpan", item.getRowSpan());
 			playgroundModel.setProperty("/selectedItemLocked", item.getLocked());
+			playgroundModel.setProperty("/selectedItemResizable", item.getResizable());
 		} else {
 			playgroundModel.setProperty("/selectedItemKey", "");
 		}
@@ -122,9 +130,28 @@ export default class GridvisAdvancedTablar extends BaseController {
 			(this.byId("demoAdvancedTablar") as AdvancedTablar | undefined) ??
 			(this.byId("demoAdvancedTablarCustom") as AdvancedTablar | undefined);
 		const item = advancedtablar?.getItems().find((it) => it.getKey() === key);
-		if (!item) return;
+		if (!item || !advancedtablar) return;
 		item.setColumnSpan(newColSpan);
 		item.setRowSpan(newRowSpan);
+		// `setColumnSpan` / `setRowSpan` are property writes on the data
+		// contract, separate from the user-driven resize gesture. The data
+		// contract is intentionally permissive so a consumer can hold an
+		// oversized span during a multi-step rearrangement (grow this cell,
+		// shrink or move others to make space, then re-apply). The
+		// renderer's last-line clamp keeps the visual layout inside the
+		// explicit tracks, but the result can read as a no-op to the user.
+		// Surface a non-blocking toast so the rendered-vs-requested
+		// discrepancy is visible. The model write is still accepted.
+		const cols = advancedtablar.getColumns();
+		const rows = advancedtablar.getRows();
+		const overflowsCols = item.getColumn() + newColSpan - 1 > cols;
+		const overflowsRows = item.getRow() + newRowSpan - 1 > rows;
+		if (overflowsCols || overflowsRows) {
+			MessageToast.show(
+				`Span ${newColSpan}x${newRowSpan} at (col ${item.getColumn()}, row ${item.getRow()}) does not fit the ${cols}x${rows} grid. The cell is rendered at the largest fitting span; item data is preserved. Move or shrink other items to make space, then re-apply.`,
+				{ duration: 5000, width: "32rem" },
+			);
+		}
 	}
 
 	public onSelectedItemLockedChange(): void {
@@ -139,6 +166,41 @@ export default class GridvisAdvancedTablar extends BaseController {
 		if (!item) return;
 		item.setLocked(newLocked);
 		this.logEvent(`Locked changed: ${key} -> ${newLocked}`);
+	}
+
+	public onSelectedItemResizableChange(): void {
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		const key = playgroundModel.getProperty("/selectedItemKey") as string;
+		if (!key) return;
+		const newResizable = playgroundModel.getProperty("/selectedItemResizable") as boolean;
+		const advancedtablar =
+			(this.byId("demoAdvancedTablar") as AdvancedTablar | undefined) ??
+			(this.byId("demoAdvancedTablarCustom") as AdvancedTablar | undefined);
+		const item = advancedtablar?.getItems().find((it) => it.getKey() === key);
+		if (item) {
+			item.setResizable(newResizable);
+			this.logEvent(`Resizable ${newResizable ? "on" : "off"} for ${key}`);
+		}
+	}
+
+	public onResizeInfoPress(): void {
+		const popover = this.byId("resizeInfoPopover") as Popover;
+		const button = this.byId("resizeInfoBtn") as Control;
+		popover.openBy(button);
+	}
+
+	public onResizeRequestedLog(event: AdvancedTablar$ResizeRequestedEvent): void {
+		const item = event.getParameter("item");
+		const newCols = event.getParameter("newColumnSpan");
+		const newRows = event.getParameter("newRowSpan");
+		this.logEvent(`Resize requested: ${item?.getKey()} -> ${newCols}x${newRows}`);
+	}
+
+	public onResizeLog(event: AdvancedTablar$ResizeEvent): void {
+		const item = event.getParameter("item");
+		const newCols = event.getParameter("newColumnSpan");
+		const newRows = event.getParameter("newRowSpan");
+		this.logEvent(`Resize committed: ${item?.getKey()} -> ${newCols}x${newRows}`);
 	}
 
 	public onDeselectItem(): void {
@@ -276,8 +338,13 @@ export default class GridvisAdvancedTablar extends BaseController {
 		popover.openBy(button);
 	}
 
-	public onMuteFocusHoverChange(event: CheckBox$SelectEvent): void {
-		const enabled = event.getParameter("selected") === true;
+	public onMuteFocusHoverChange(_event: CheckBox$SelectEvent): void {
+		this._syncMuteFocusHover();
+	}
+
+	private _syncMuteFocusHover(): void {
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		const enabled = playgroundModel.getProperty("/muteFocusHover") === true;
 		const main = this.byId("demoAdvancedTablar") as Control | undefined;
 		const custom = this.byId("demoAdvancedTablarCustom") as Control | undefined;
 		for (const target of [main, custom]) {
@@ -419,419 +486,11 @@ export default class GridvisAdvancedTablar extends BaseController {
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
 		playgroundModel.setProperty("/activePreset", key);
 
-		const layouts: Record<string, { columns: number; rows: number; items: object[] }> = {
-			default: {
-				columns: 4,
-				rows: 3,
-				items: [
-					{
-						key: "item1",
-						column: 1,
-						row: 1,
-						columnSpan: 2,
-						rowSpan: 1,
-						title: "Item 1",
-						subtitle: "Large item",
-						state: "",
-					},
-					{
-						key: "item2",
-						column: 3,
-						row: 1,
-						columnSpan: 1,
-						rowSpan: 2,
-						title: "Item 2",
-						subtitle: "Tall item",
-						state: "",
-					},
-					{
-						key: "item3",
-						column: 4,
-						row: 1,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "Item 3",
-						subtitle: "",
-						state: "",
-					},
-					{
-						key: "item4",
-						column: 1,
-						row: 2,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "Item 4",
-						subtitle: "Small",
-						state: "",
-					},
-					{
-						key: "item5",
-						column: 2,
-						row: 2,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "Item 5",
-						subtitle: "",
-						state: "",
-					},
-					{
-						key: "item6",
-						column: 1,
-						row: 3,
-						columnSpan: 2,
-						rowSpan: 1,
-						title: "Item 6",
-						subtitle: "Bottom row",
-						state: "",
-					},
-					{
-						key: "item7",
-						column: 4,
-						row: 2,
-						columnSpan: 1,
-						rowSpan: 2,
-						title: "Item 7",
-						subtitle: "Corner item",
-						state: "",
-					},
-				],
-			},
-			states: {
-				columns: 4,
-				rows: 3,
-				items: [
-					{
-						key: "state-success",
-						column: 1,
-						row: 1,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "Success",
-						subtitle: "library default",
-						state: "success",
-					},
-					{
-						key: "state-error",
-						column: 2,
-						row: 1,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "Error",
-						subtitle: "library default",
-						state: "error",
-					},
-					{
-						key: "state-warning",
-						column: 3,
-						row: 1,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "Warning",
-						subtitle: "library default",
-						state: "warning",
-					},
-					{
-						key: "state-information",
-						column: 4,
-						row: 1,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "Information",
-						subtitle: "library default",
-						state: "information",
-					},
-					{
-						key: "state-none",
-						column: 1,
-						row: 2,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "None",
-						subtitle: "base styling",
-						state: "",
-					},
-					{
-						key: "state-occupied",
-						column: 2,
-						row: 2,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "Occupied",
-						subtitle: "custom state",
-						state: "occupied",
-					},
-					{
-						key: "state-active",
-						column: 3,
-						row: 2,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "Active",
-						subtitle: "custom state",
-						state: "active",
-					},
-					{
-						key: "state-blocked",
-						column: 4,
-						row: 2,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "Blocked",
-						subtitle: "custom state",
-						state: "blocked",
-					},
-				],
-			},
-			sparse: {
-				columns: 5,
-				rows: 4,
-				items: [
-					{
-						key: "hu1",
-						column: 1,
-						row: 1,
-						columnSpan: 2,
-						rowSpan: 1,
-						title: "HU-001",
-						subtitle: "Rotatable",
-						state: "occupied",
-					},
-					{
-						key: "hu2",
-						column: 4,
-						row: 1,
-						columnSpan: 1,
-						rowSpan: 2,
-						title: "HU-002",
-						subtitle: "Tall",
-						state: "active",
-					},
-					{
-						key: "hu3",
-						column: 2,
-						row: 2,
-						columnSpan: 2,
-						rowSpan: 1,
-						title: "HU-003",
-						subtitle: "Rotatable",
-						state: "",
-					},
-					{
-						key: "hu4",
-						column: 3,
-						row: 3,
-						columnSpan: 2,
-						rowSpan: 1,
-						title: "HU-004",
-						subtitle: "Wide",
-						state: "warning",
-					},
-				],
-			},
-			full: {
-				columns: 3,
-				rows: 3,
-				items: [
-					{
-						key: "a",
-						column: 1,
-						row: 1,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "A",
-						subtitle: "",
-						state: "occupied",
-					},
-					{
-						key: "b",
-						column: 2,
-						row: 1,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "B",
-						subtitle: "",
-						state: "active",
-					},
-					{
-						key: "c",
-						column: 3,
-						row: 1,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "C",
-						subtitle: "",
-						state: "",
-					},
-					{
-						key: "d",
-						column: 1,
-						row: 2,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "D",
-						subtitle: "",
-						state: "warning",
-					},
-					{
-						key: "e",
-						column: 2,
-						row: 2,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "E",
-						subtitle: "",
-						state: "",
-					},
-					{
-						key: "f",
-						column: 3,
-						row: 2,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "F",
-						subtitle: "",
-						state: "blocked",
-					},
-					{
-						key: "g",
-						column: 1,
-						row: 3,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "G",
-						subtitle: "",
-						state: "",
-					},
-					{
-						key: "h",
-						column: 2,
-						row: 3,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "H",
-						subtitle: "",
-						state: "occupied",
-					},
-					{
-						key: "i",
-						column: 3,
-						row: 3,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "I",
-						subtitle: "",
-						state: "active",
-					},
-				],
-			},
-			spanning: {
-				columns: 6,
-				rows: 4,
-				items: [
-					{
-						key: "s1",
-						column: 1,
-						row: 1,
-						columnSpan: 3,
-						rowSpan: 2,
-						title: "Large HU",
-						subtitle: "3x2 item",
-						state: "occupied",
-					},
-					{
-						key: "s2",
-						column: 5,
-						row: 1,
-						columnSpan: 2,
-						rowSpan: 1,
-						title: "Wide",
-						subtitle: "2x1",
-						state: "active",
-					},
-					{
-						key: "s3",
-						column: 1,
-						row: 3,
-						columnSpan: 1,
-						rowSpan: 2,
-						title: "Tall",
-						subtitle: "1x2",
-						state: "warning",
-					},
-					{
-						key: "s4",
-						column: 3,
-						row: 3,
-						columnSpan: 2,
-						rowSpan: 1,
-						title: "Medium",
-						subtitle: "2x1",
-						state: "",
-					},
-				],
-			},
-			content: {
-				columns: 4,
-				rows: 2,
-				items: [],
-			},
-			multiSwap: {
-				columns: 5,
-				rows: 3,
-				items: [
-					{
-						key: "drag-me",
-						column: 1,
-						row: 1,
-						columnSpan: 2,
-						rowSpan: 1,
-						title: "Drag me",
-						subtitle: "2x1 → try col 3..5",
-						state: "occupied",
-					},
-					{
-						key: "ms-a",
-						column: 3,
-						row: 1,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "A",
-						subtitle: "displaced",
-						state: "",
-					},
-					{
-						key: "ms-b",
-						column: 4,
-						row: 1,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "B",
-						subtitle: "displaced",
-						state: "",
-					},
-					{
-						key: "ms-c",
-						column: 5,
-						row: 1,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "C",
-						subtitle: "also displaced",
-						state: "",
-					},
-					{
-						key: "ms-anchor",
-						column: 3,
-						row: 3,
-						columnSpan: 3,
-						rowSpan: 1,
-						title: "Anchor",
-						subtitle: "doesn't move",
-						state: "active",
-					},
-				],
-			},
-		};
+		const layoutsModel = this.getView()!.getModel("advancedtablarLayouts") as JSONModel;
+		const layouts = layoutsModel.getData() as Record<
+			string,
+			{ columns: number; rows: number; items: object[] }
+		>;
 
 		const layout = layouts[key];
 		if (!layout) return;
@@ -842,6 +501,13 @@ export default class GridvisAdvancedTablar extends BaseController {
 		if (key === "content") {
 			playgroundModel.setProperty("/cellWidth", "8rem");
 			playgroundModel.setProperty("/cellHeight", "8rem");
+		}
+		// Resize preset turns the feature on and uses square cells so the
+		// corner grip drags map cleanly to span deltas
+		if (key === "resize") {
+			playgroundModel.setProperty("/cellWidth", "6rem");
+			playgroundModel.setProperty("/cellHeight", "6rem");
+			playgroundModel.setProperty("/resizeEnabled", true);
 		}
 		// The multi-swap preset wants swapMode=Multi; other presets revert to
 		// the default Single so switching away doesn't leave stale state.
@@ -883,6 +549,8 @@ export default class GridvisAdvancedTablar extends BaseController {
 				noDropZoneMode: "",
 				activePreset: "default",
 				rotationAwareContent: false,
+				resizeEnabled: false,
+				muteFocusHover: false,
 				title: "",
 				subtitle: "",
 				selectedItemKey: "",
@@ -891,12 +559,17 @@ export default class GridvisAdvancedTablar extends BaseController {
 				selectedItemColumnSpan: 1,
 				selectedItemRowSpan: 1,
 				selectedItemLocked: false,
+				selectedItemResizable: true,
+				eventLog: "",
 			},
 			true,
 		);
 
 		// Clear any active dropFilter and strip stale placeholders.
 		this.applyNoDropMode(false);
+		// Mute-focus/hover is applied imperatively via CSS classes; the model
+		// reset alone does not strip the class from the controls.
+		this._syncMuteFocusHover();
 
 		this.logEvent("Layout reset to defaults");
 	}

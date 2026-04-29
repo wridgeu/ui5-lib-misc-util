@@ -2,7 +2,10 @@ import type RenderManager from "sap/ui/core/RenderManager";
 import type Control from "sap/ui/core/Control";
 import Renderer from "sap/ui/core/Renderer";
 import { TextDirection } from "sap/ui/core/library";
+import Log from "sap/base/Log";
 import type Tablar from "./Tablar";
+
+const LOG_COMPONENT = "ui5.misc.util.gridvis.tablar.Tablar";
 
 /**
  * A grid track is flexible (needs parent-supplied width to flex into) when it
@@ -218,8 +221,34 @@ const TablarRenderer = {
 			if (item.getLocked()) {
 				rm.class("ui5MiscUtilTablarCell--locked");
 			}
-			rm.style("grid-column", `${item.getColumn()} / span ${item.getColumnSpan()}`);
-			rm.style("grid-row", `${item.getRow()} / span ${item.getRowSpan()}`);
+			// Clamp the visual span to the grid bounds so a misconfigured item
+			// never paints past the explicit tracks (which would let CSS Grid
+			// auto-create implicit tracks and let the cell visually overflow).
+			// Item data is left unchanged; only the rendered span is reduced.
+			let clampedColumnSpan = item.getColumnSpan();
+			let clampedRowSpan = item.getRowSpan();
+			if (item.getColumn() + clampedColumnSpan - 1 > columns) {
+				clampedColumnSpan = Math.max(1, columns - item.getColumn() + 1);
+			}
+			if (item.getRow() + clampedRowSpan - 1 > rows) {
+				clampedRowSpan = Math.max(1, rows - item.getRow() + 1);
+			}
+			if (
+				clampedColumnSpan !== item.getColumnSpan() ||
+				clampedRowSpan !== item.getRowSpan()
+			) {
+				Log.warning(
+					`Tablar: rendered span clamped for item '${item.getKey()}'. ` +
+						`The item is anchored at (column ${item.getColumn()}, row ${item.getRow()}) with spans ${item.getColumnSpan()}x${item.getRowSpan()}, which does not fit inside the ${columns}x${rows} grid. ` +
+						`To keep the layout within the explicit tracks, the cell is rendered at the largest fitting span ${clampedColumnSpan}x${clampedRowSpan}. ` +
+						`The item's columnSpan/rowSpan values are preserved unchanged, so this is not a data write. ` +
+						`To resolve: shrink the item's columnSpan/rowSpan, grow the host's columns/rows, or move the item to a position where its full span fits.`,
+					undefined,
+					LOG_COMPONENT,
+				);
+			}
+			rm.style("grid-column", `${item.getColumn()} / span ${clampedColumnSpan}`);
+			rm.style("grid-row", `${item.getRow()} / span ${clampedRowSpan}`);
 			rm.openEnd();
 
 			// Render content: custom content or default title/subtitle

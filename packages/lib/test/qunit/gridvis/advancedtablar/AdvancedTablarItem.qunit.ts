@@ -141,6 +141,14 @@ QUnit.test("default subtitle is empty string", (assert: Assert) => {
 	item.destroy();
 });
 
+QUnit.test("resizable property", (assert: Assert) => {
+	const item = new AdvancedTablarItem();
+	assert.strictEqual(item.getResizable(), true, "default true");
+	item.setResizable(false);
+	assert.strictEqual(item.getResizable(), false, "setter writes through");
+	item.destroy();
+});
+
 // ============================================================
 // Module: AdvancedTablarItem - getters with various configurations
 // ============================================================

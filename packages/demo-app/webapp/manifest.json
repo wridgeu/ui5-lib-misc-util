@@ -83,6 +83,13 @@
 				"settings": {
 					"operationMode": "Server"
 				}
+			},
+			"advancedtablarLayouts": {
+				"type": "sap.ui.model.json.JSONModel",
+				"uri": "model/advancedtablar-layouts.json",
+				"settings": {
+					"async": true
+				}
 			}
 		},
 		"routing": {

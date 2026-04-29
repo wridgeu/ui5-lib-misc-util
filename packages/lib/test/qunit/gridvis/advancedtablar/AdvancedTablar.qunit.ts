@@ -10,6 +10,7 @@ import AdvancedTablar, {
 import type {
 	AdvancedTablar$DropRequestedEvent,
 	AdvancedTablar$DropRequestedEventParameters,
+	AdvancedTablar$ResizeEventParameters,
 } from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablar";
 import AdvancedTablarItem, {
 	type $AdvancedTablarItemSettings,
@@ -114,6 +115,7 @@ QUnit.test("all defaults are correct", (assert: Assert) => {
 		true,
 		"Default dragDropAutoUpdate = true",
 	);
+	assert.strictEqual(advancedtablar.getResizeEnabled(), false, "resizeEnabled defaults to false");
 	assert.strictEqual(
 		advancedtablar.getShowSwapDestination(),
 		false,
@@ -197,6 +199,14 @@ QUnit.test("dragDropAutoUpdate property", (assert: Assert) => {
 	advancedtablar.setProperty("dragDropAutoUpdate", true);
 	assert.strictEqual(advancedtablar.getDragDropAutoUpdate(), true, "Enabled");
 	advancedtablar.destroy();
+});
+
+QUnit.test("resizeEnabled property", (assert: Assert) => {
+	const t = createAdvancedTablar();
+	assert.strictEqual(t.getResizeEnabled(), false, "default false");
+	t.setResizeEnabled(true);
+	assert.strictEqual(t.getResizeEnabled(), true, "setter writes through");
+	t.destroy();
 });
 
 QUnit.test("showSwapDestination property", (assert: Assert) => {
@@ -1225,6 +1235,105 @@ QUnit.test(
 		assert.strictEqual(dragAdvancedTablar.getColumns(), 6, "Property still updated");
 	},
 );
+
+// ============================================================
+// Module: AdvancedTablar - regression: resize cancellation on dimension change
+// ============================================================
+
+let resizeAdvancedTablar: InstanceType<typeof AdvancedTablar> | undefined;
+const resizeHooks = {
+	afterEach: () => {
+		if (resizeAdvancedTablar && !resizeAdvancedTablar.isDestroyed())
+			resizeAdvancedTablar.destroy();
+		resizeAdvancedTablar = undefined;
+	},
+};
+QUnit.module("AdvancedTablar - regression: resize cancellation on dimension change", resizeHooks);
+
+const dispatchKey = (target: Element, key: string, code: string, shiftKey = false): void => {
+	target.dispatchEvent(
+		new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key, code, shiftKey }),
+	);
+};
+
+const enterResizeAndGrow = async (t: InstanceType<typeof AdvancedTablar>): Promise<HTMLElement> => {
+	const cell = t.getItems()[0].getDomRef() as HTMLElement;
+	cell.focus();
+	dispatchKey(cell, " ", "Space", true); // enter resize mode at 1x1
+	dispatchKey(cell, "ArrowRight", "ArrowRight"); // proposed colSpan -> 2
+	await nextUIUpdate();
+	return cell;
+};
+
+const indicatorVisible = (t: InstanceType<typeof AdvancedTablar>): boolean => {
+	const node = t
+		.getDomRef()
+		?.querySelector(".ui5MiscUtilAdvancedTablarDropIndicator") as HTMLElement | null;
+	return !!node && node.style.display !== "none";
+};
+
+const setupResizeFixture = async (): Promise<InstanceType<typeof AdvancedTablar>> => {
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		resizeEnabled: true,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	return t;
+};
+
+QUnit.test("setColumns cancels active keyboard resize", async (assert: Assert) => {
+	resizeAdvancedTablar = await setupResizeFixture();
+	const cell = await enterResizeAndGrow(resizeAdvancedTablar);
+	assert.ok(indicatorVisible(resizeAdvancedTablar), "Indicator visible during resize");
+
+	resizeAdvancedTablar.setColumns(6);
+	await nextUIUpdate();
+
+	assert.notOk(indicatorVisible(resizeAdvancedTablar), "Indicator hidden after setColumns");
+	dispatchKey(cell, " ", "Space"); // would commit if mode were still active
+	assert.strictEqual(
+		resizeAdvancedTablar.getItems()[0].getColumnSpan(),
+		1,
+		"Item columnSpan unchanged - no commit happened",
+	);
+});
+
+QUnit.test("setRows cancels active keyboard resize", async (assert: Assert) => {
+	resizeAdvancedTablar = await setupResizeFixture();
+	const cell = await enterResizeAndGrow(resizeAdvancedTablar);
+	assert.ok(indicatorVisible(resizeAdvancedTablar), "Indicator visible during resize");
+
+	resizeAdvancedTablar.setRows(5);
+	await nextUIUpdate();
+
+	assert.notOk(indicatorVisible(resizeAdvancedTablar), "Indicator hidden after setRows");
+	dispatchKey(cell, " ", "Space");
+	assert.strictEqual(
+		resizeAdvancedTablar.getItems()[0].getColumnSpan(),
+		1,
+		"Item columnSpan unchanged - no commit happened",
+	);
+});
+
+QUnit.test("setRotation cancels active keyboard resize", async (assert: Assert) => {
+	resizeAdvancedTablar = await setupResizeFixture();
+	const cell = await enterResizeAndGrow(resizeAdvancedTablar);
+	assert.ok(indicatorVisible(resizeAdvancedTablar), "Indicator visible during resize");
+
+	resizeAdvancedTablar.setRotation(90);
+	await nextUIUpdate();
+
+	assert.notOk(indicatorVisible(resizeAdvancedTablar), "Indicator hidden after setRotation");
+	dispatchKey(cell, " ", "Space");
+	assert.strictEqual(
+		resizeAdvancedTablar.getItems()[0].getColumnSpan(),
+		1,
+		"Item columnSpan unchanged - no commit happened",
+	);
+});
 
 // ============================================================
 // Module: AdvancedTablar - placementMode
@@ -4031,3 +4140,1053 @@ QUnit.test("custom state emits suffix verbatim", async (assert: Assert) => {
 	assert.ok(cell.classList.contains("ui5MiscUtilAdvancedTablarCell--consumer-state"));
 	at.destroy();
 });
+
+// ============================================================
+// Module: AdvancedTablar - resize grip rendering
+// ============================================================
+QUnit.module("AdvancedTablar - resize grip rendering");
+
+QUnit.test("grip not rendered when resizeEnabled is false", async (assert: Assert) => {
+	const t = createAdvancedTablar({
+		resizeEnabled: false,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const cell = t.getDomRef()!.querySelector(".ui5MiscUtilAdvancedTablarCell")!;
+	assert.notOk(
+		cell.querySelector(".ui5MiscUtilAdvancedTablarCell__resizeGrip"),
+		"no grip when feature is off",
+	);
+	t.destroy();
+});
+
+QUnit.test(
+	"grip rendered on resizable, non-locked cell when resizeEnabled is true",
+	async (assert: Assert) => {
+		const t = createAdvancedTablar({
+			resizeEnabled: true,
+			items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const cell = t.getDomRef()!.querySelector(".ui5MiscUtilAdvancedTablarCell")!;
+		assert.ok(
+			cell.querySelector(".ui5MiscUtilAdvancedTablarCell__resizeGrip"),
+			"grip rendered",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test("grip suppressed when item is locked", async (assert: Assert) => {
+	const t = createAdvancedTablar({
+		resizeEnabled: true,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A", locked: true })],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const cell = t.getDomRef()!.querySelector(".ui5MiscUtilAdvancedTablarCell")!;
+	assert.notOk(
+		cell.querySelector(".ui5MiscUtilAdvancedTablarCell__resizeGrip"),
+		"no grip on locked",
+	);
+	t.destroy();
+});
+
+QUnit.test("grip suppressed when item.resizable is false", async (assert: Assert) => {
+	const t = createAdvancedTablar({
+		resizeEnabled: true,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A", resizable: false })],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const cell = t.getDomRef()!.querySelector(".ui5MiscUtilAdvancedTablarCell")!;
+	assert.notOk(
+		cell.querySelector(".ui5MiscUtilAdvancedTablarCell__resizeGrip"),
+		"no grip on opted-out item",
+	);
+	t.destroy();
+});
+
+// `_validateResize` rotation variant has no clean public driver: it requires
+// driving the validator with logical spans on a rotation=90 item, and the
+// keyboard arrow paths translate logical/visual implicitly. The other cases
+// (collision, overrun, span clamp) are covered end-to-end by the keyboard
+// resize tests below ("blocked arrow press paints indicator blocked",
+// "ArrowLeft clamps to 1", etc.) and by the resize commit tests below.
+interface AdvancedTablarValidateInternals {
+	_validateResize(
+		item: InstanceType<typeof AdvancedTablarItem>,
+		newColSpan: number,
+		newRowSpan: number,
+	): { fits: boolean; collidingItems: InstanceType<typeof AdvancedTablarItem>[] };
+}
+
+const validateInternals = (
+	t: InstanceType<typeof AdvancedTablar>,
+): AdvancedTablarValidateInternals => t as unknown as AdvancedTablarValidateInternals;
+
+QUnit.module("AdvancedTablar - resize validation under rotation");
+
+QUnit.test(
+	"rotated item: validator operates on logical spans regardless of visual orientation",
+	(assert: Assert) => {
+		const t = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			items: [createItem({ key: "a", column: 1, row: 1, title: "A", rotation: 90 })],
+		});
+		// Rotation 90: logical 1x3 has visual 3x1, fits in a 4-col grid.
+		const fits = validateInternals(t)._validateResize(t.getItems()[0], 1, 3);
+		assert.ok(fits.fits, "logical 1x3 fits at rotation 90 (visual 3x1)");
+		// Logical 3x1 has visual 1x3, fits in a 3-row grid.
+		const alsoFits = validateInternals(t)._validateResize(t.getItems()[0], 3, 1);
+		assert.ok(alsoFits.fits, "logical 3x1 fits at rotation 90 (visual 1x3)");
+		t.destroy();
+	},
+);
+
+QUnit.module("AdvancedTablar - resize commit semantics");
+
+QUnit.test(
+	"keyboard commit writes spans and fires resize when dragDropAutoUpdate is true",
+	async (assert: Assert) => {
+		const t = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			resizeEnabled: true,
+			dragDropAutoUpdate: true,
+			items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		let payload: AdvancedTablar$ResizeEventParameters | undefined;
+		t.attachResize((e) => {
+			payload = e.getParameters() as AdvancedTablar$ResizeEventParameters;
+		});
+		const cell = t.getItems()[0].getDomRef() as HTMLElement;
+		cell.focus();
+		dispatchKey(cell, " ", "Space", true); // enter
+		dispatchKey(cell, "ArrowRight", "ArrowRight");
+		dispatchKey(cell, "ArrowDown", "ArrowDown");
+		dispatchKey(cell, " ", "Space"); // commit
+		await nextUIUpdate();
+		assert.strictEqual(t.getItems()[0].getColumnSpan(), 2, "column span written");
+		assert.strictEqual(t.getItems()[0].getRowSpan(), 2, "row span written");
+		assert.ok(payload, "resize fired");
+		assert.deepEqual(
+			{ newColumnSpan: payload!.newColumnSpan, newRowSpan: payload!.newRowSpan },
+			{ newColumnSpan: 2, newRowSpan: 2 },
+			"payload reports new spans",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"keyboard commit fires resize but does not write spans when dragDropAutoUpdate is false",
+	async (assert: Assert) => {
+		const t = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			resizeEnabled: true,
+			dragDropAutoUpdate: false,
+			items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		let fired = false;
+		t.attachResize(() => {
+			fired = true;
+		});
+		const cell = t.getItems()[0].getDomRef() as HTMLElement;
+		cell.focus();
+		dispatchKey(cell, " ", "Space", true);
+		dispatchKey(cell, "ArrowRight", "ArrowRight");
+		dispatchKey(cell, "ArrowDown", "ArrowDown");
+		dispatchKey(cell, " ", "Space");
+		await nextUIUpdate();
+		assert.strictEqual(t.getItems()[0].getColumnSpan(), 1, "column span untouched");
+		assert.strictEqual(t.getItems()[0].getRowSpan(), 1, "row span untouched");
+		assert.ok(fired, "resize fired so consumer can write spans");
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"preventDefault on resizeRequested blocks the keyboard commit",
+	async (assert: Assert) => {
+		const t = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			resizeEnabled: true,
+			dragDropAutoUpdate: true,
+			items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		t.attachResizeRequested((e) => e.preventDefault());
+		let resizeFired = false;
+		t.attachResize(() => {
+			resizeFired = true;
+		});
+		const cell = t.getItems()[0].getDomRef() as HTMLElement;
+		cell.focus();
+		dispatchKey(cell, " ", "Space", true);
+		dispatchKey(cell, "ArrowRight", "ArrowRight");
+		dispatchKey(cell, " ", "Space");
+		await nextUIUpdate();
+		assert.strictEqual(t.getItems()[0].getColumnSpan(), 1, "spans untouched");
+		assert.notOk(resizeFired, "resize did not fire after preventDefault");
+		t.destroy();
+	},
+);
+
+QUnit.module("AdvancedTablar - resize pointer drag");
+
+const dispatchPointer = (
+	target: Element,
+	type: string,
+	x: number,
+	y: number,
+	shiftKey = false,
+): void => {
+	target.dispatchEvent(
+		new PointerEvent(type, {
+			bubbles: true,
+			cancelable: true,
+			clientX: x,
+			clientY: y,
+			pointerType: "mouse",
+			pointerId: 1,
+			shiftKey,
+		}),
+	);
+};
+
+QUnit.test("pointer drag from grip commits a 2x2 resize", async (assert: Assert) => {
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		cellWidth: "5rem",
+		cellHeight: "5rem",
+		resizeEnabled: true,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const item = t.getItems()[0];
+	const grip = item
+		.getDomRef()!
+		.querySelector(".ui5MiscUtilAdvancedTablarCell__resizeGrip") as HTMLElement;
+	const cellRect = item.getDomRef()!.getBoundingClientRect();
+	// Derive per-cell pixel size from the rendered DOM so the test is
+	// independent of rem-to-px conversion (browser default font, OS DPI
+	// scaling). The implementation rounds dx / cellSize.width to a span
+	// delta; a 1.2 multiplier sits cleanly inside the [0.5, 1.5) Math.round
+	// +1 bucket regardless of the actual cell pixel width.
+	const stepX = cellRect.width / item.getColumnSpan();
+	const stepY = cellRect.height / item.getRowSpan();
+	dispatchPointer(grip, "pointerdown", cellRect.right - 1, cellRect.bottom - 1);
+	dispatchPointer(
+		grip,
+		"pointermove",
+		cellRect.right + 1.2 * stepX,
+		cellRect.bottom + 1.2 * stepY,
+	);
+	dispatchPointer(grip, "pointerup", cellRect.right + 1.2 * stepX, cellRect.bottom + 1.2 * stepY);
+	await nextUIUpdate();
+	assert.strictEqual(item.getColumnSpan(), 2, "columnSpan grown to 2");
+	assert.strictEqual(item.getRowSpan(), 2, "rowSpan grown to 2");
+	t.destroy();
+});
+
+QUnit.test("Shift held during pointer drag locks to the dominant axis", async (assert: Assert) => {
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		cellWidth: "5rem",
+		cellHeight: "5rem",
+		resizeEnabled: true,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const item = t.getItems()[0];
+	const grip = item
+		.getDomRef()!
+		.querySelector(".ui5MiscUtilAdvancedTablarCell__resizeGrip") as HTMLElement;
+	const cellRect = item.getDomRef()!.getBoundingClientRect();
+	const stepX = cellRect.width / item.getColumnSpan();
+	const stepY = cellRect.height / item.getRowSpan();
+	// Horizontally dominant move: visual width grows by ~1 cell, vertical
+	// stays inside the start cell so Shift locks the row span.
+	dispatchPointer(grip, "pointerdown", cellRect.right - 1, cellRect.bottom - 1);
+	dispatchPointer(
+		grip,
+		"pointermove",
+		cellRect.right + 1.2 * stepX,
+		cellRect.bottom + 0.2 * stepY,
+		true,
+	);
+	dispatchPointer(
+		grip,
+		"pointerup",
+		cellRect.right + 1.2 * stepX,
+		cellRect.bottom + 0.2 * stepY,
+		true,
+	);
+	await nextUIUpdate();
+	assert.strictEqual(item.getColumnSpan(), 2, "columnSpan grew");
+	assert.strictEqual(item.getRowSpan(), 1, "rowSpan locked");
+	t.destroy();
+});
+
+QUnit.test("blocked drag does not commit", async (assert: Assert) => {
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		cellWidth: "5rem",
+		cellHeight: "5rem",
+		resizeEnabled: true,
+		items: [
+			createItem({ key: "a", column: 1, row: 1, title: "A" }),
+			createItem({ key: "b", column: 2, row: 1, title: "B" }),
+		],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const item = t.getItems()[0];
+	const grip = item
+		.getDomRef()!
+		.querySelector(".ui5MiscUtilAdvancedTablarCell__resizeGrip") as HTMLElement;
+	const cellRect = item.getDomRef()!.getBoundingClientRect();
+	const stepX = cellRect.width / item.getColumnSpan();
+	dispatchPointer(grip, "pointerdown", cellRect.right - 1, cellRect.bottom - 1);
+	dispatchPointer(grip, "pointermove", cellRect.right + 1.2 * stepX, cellRect.bottom);
+	dispatchPointer(grip, "pointerup", cellRect.right + 1.2 * stepX, cellRect.bottom);
+	await nextUIUpdate();
+	assert.strictEqual(item.getColumnSpan(), 1, "columnSpan untouched");
+	t.destroy();
+});
+
+QUnit.test(
+	"pointer drag on rotation=90 item maps visual deltas to logical spans",
+	async (assert: Assert) => {
+		const t = createAdvancedTablar({
+			columns: 4,
+			rows: 4,
+			cellWidth: "5rem",
+			cellHeight: "5rem",
+			resizeEnabled: true,
+			items: [
+				createItem({
+					key: "r",
+					column: 2,
+					row: 2,
+					columnSpan: 1,
+					rowSpan: 2,
+					rotation: 90,
+					title: "R",
+				}),
+			],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const item = t.getItems()[0];
+		const grip = item
+			.getDomRef()!
+			.querySelector(".ui5MiscUtilAdvancedTablarCell__resizeGrip") as HTMLElement;
+		const cellRect = item.getDomRef()!.getBoundingClientRect();
+		// rotation=90 swaps visual axes: visual width = logical rowSpan,
+		// visual height = logical columnSpan. Per-cell pixel size derives
+		// from those visual spans so the deltas land cleanly in the +1
+		// round bucket regardless of rem-to-px conversion.
+		const stepX = cellRect.width / item.getRowSpan();
+		const stepY = cellRect.height / item.getColumnSpan();
+		// One cell to the right (visual) + one cell down (visual). User
+		// expectation: rowSpan +1, columnSpan +1.
+		dispatchPointer(grip, "pointerdown", cellRect.right - 1, cellRect.bottom - 1);
+		dispatchPointer(
+			grip,
+			"pointermove",
+			cellRect.right + 1.2 * stepX,
+			cellRect.bottom + 1.2 * stepY,
+		);
+		dispatchPointer(
+			grip,
+			"pointerup",
+			cellRect.right + 1.2 * stepX,
+			cellRect.bottom + 1.2 * stepY,
+		);
+		await nextUIUpdate();
+		assert.strictEqual(item.getColumnSpan(), 2, "logical columnSpan grew (visual height +1)");
+		assert.strictEqual(item.getRowSpan(), 3, "logical rowSpan grew (visual width +1)");
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"Shift axis-lock on rotation=90 item locks visual axis, not logical",
+	async (assert: Assert) => {
+		const t = createAdvancedTablar({
+			columns: 4,
+			rows: 4,
+			cellWidth: "5rem",
+			cellHeight: "5rem",
+			resizeEnabled: true,
+			items: [
+				createItem({
+					key: "r",
+					column: 2,
+					row: 2,
+					columnSpan: 1,
+					rowSpan: 2,
+					rotation: 90,
+					title: "R",
+				}),
+			],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const item = t.getItems()[0];
+		const grip = item
+			.getDomRef()!
+			.querySelector(".ui5MiscUtilAdvancedTablarCell__resizeGrip") as HTMLElement;
+		const cellRect = item.getDomRef()!.getBoundingClientRect();
+		const stepX = cellRect.width / item.getRowSpan();
+		const stepY = cellRect.height / item.getColumnSpan();
+		// Visual-horizontal-dominant move with Shift: visual height stays
+		// the same; for rotation 90 that means logical columnSpan stays.
+		dispatchPointer(grip, "pointerdown", cellRect.right - 1, cellRect.bottom - 1);
+		dispatchPointer(
+			grip,
+			"pointermove",
+			cellRect.right + 1.2 * stepX,
+			cellRect.bottom + 0.2 * stepY,
+			true,
+		);
+		dispatchPointer(
+			grip,
+			"pointerup",
+			cellRect.right + 1.2 * stepX,
+			cellRect.bottom + 0.2 * stepY,
+			true,
+		);
+		await nextUIUpdate();
+		assert.strictEqual(item.getColumnSpan(), 1, "logical columnSpan locked (visual height)");
+		assert.strictEqual(item.getRowSpan(), 3, "logical rowSpan grew (visual width +1)");
+		t.destroy();
+	},
+);
+
+QUnit.test("Pointer-down on the grip stops the press path", async (assert: Assert) => {
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		resizeEnabled: true,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	let pressed = false;
+	t.attachPress(() => {
+		pressed = true;
+	});
+	const grip = t
+		.getItems()[0]
+		.getDomRef()!
+		.querySelector(".ui5MiscUtilAdvancedTablarCell__resizeGrip") as HTMLElement;
+	grip.click();
+	assert.notOk(pressed, "press did not fire from grip click");
+	t.destroy();
+});
+
+QUnit.test("Escape mid pointer drag cancels without committing", async (assert: Assert) => {
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		cellWidth: "5rem",
+		cellHeight: "5rem",
+		resizeEnabled: true,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	let resizeFired = 0;
+	t.attachResize(() => {
+		resizeFired++;
+	});
+	const item = t.getItems()[0];
+	const cell = item.getDomRef() as HTMLElement;
+	const grip = cell.querySelector(".ui5MiscUtilAdvancedTablarCell__resizeGrip") as HTMLElement;
+	const cellRect = cell.getBoundingClientRect();
+	const stepX = cellRect.width / item.getColumnSpan();
+	const stepY = cellRect.height / item.getRowSpan();
+	dispatchPointer(grip, "pointerdown", cellRect.right - 1, cellRect.bottom - 1);
+	dispatchPointer(
+		grip,
+		"pointermove",
+		cellRect.right + 1.2 * stepX,
+		cellRect.bottom + 1.2 * stepY,
+	);
+	dispatchKey(cell, "Escape", "Escape");
+	dispatchPointer(grip, "pointerup", cellRect.right + 1.2 * stepX, cellRect.bottom + 1.2 * stepY);
+	await nextUIUpdate();
+	assert.strictEqual(item.getColumnSpan(), 1, "columnSpan untouched");
+	assert.strictEqual(item.getRowSpan(), 1, "rowSpan untouched");
+	assert.strictEqual(resizeFired, 0, "no resize event fired");
+	t.destroy();
+});
+
+QUnit.test(
+	"resizeRequested.preventDefault on pointer drag denies the commit",
+	async (assert: Assert) => {
+		const t = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			cellWidth: "5rem",
+			cellHeight: "5rem",
+			resizeEnabled: true,
+			items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		let requestedFired = 0;
+		let resizeFired = 0;
+		t.attachResizeRequested((e) => {
+			requestedFired++;
+			e.preventDefault();
+		});
+		t.attachResize(() => {
+			resizeFired++;
+		});
+		const item = t.getItems()[0];
+		const grip = item
+			.getDomRef()!
+			.querySelector(".ui5MiscUtilAdvancedTablarCell__resizeGrip") as HTMLElement;
+		const cellRect = item.getDomRef()!.getBoundingClientRect();
+		const stepX = cellRect.width / item.getColumnSpan();
+		const stepY = cellRect.height / item.getRowSpan();
+		dispatchPointer(grip, "pointerdown", cellRect.right - 1, cellRect.bottom - 1);
+		dispatchPointer(
+			grip,
+			"pointermove",
+			cellRect.right + 1.2 * stepX,
+			cellRect.bottom + 1.2 * stepY,
+		);
+		dispatchPointer(
+			grip,
+			"pointerup",
+			cellRect.right + 1.2 * stepX,
+			cellRect.bottom + 1.2 * stepY,
+		);
+		await nextUIUpdate();
+		assert.strictEqual(requestedFired, 1, "resizeRequested fired once");
+		assert.strictEqual(resizeFired, 0, "resize did not fire after preventDefault");
+		assert.strictEqual(item.getColumnSpan(), 1, "columnSpan unchanged");
+		assert.strictEqual(item.getRowSpan(), 1, "rowSpan unchanged");
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"pointer drag with dragDropAutoUpdate=false fires resize but does not write spans",
+	async (assert: Assert) => {
+		const t = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			cellWidth: "5rem",
+			cellHeight: "5rem",
+			resizeEnabled: true,
+			dragDropAutoUpdate: false,
+			items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		let observedNewCols = 0;
+		let observedNewRows = 0;
+		t.attachResize((e) => {
+			observedNewCols = e.getParameter("newColumnSpan") as number;
+			observedNewRows = e.getParameter("newRowSpan") as number;
+		});
+		const item = t.getItems()[0];
+		const grip = item
+			.getDomRef()!
+			.querySelector(".ui5MiscUtilAdvancedTablarCell__resizeGrip") as HTMLElement;
+		const cellRect = item.getDomRef()!.getBoundingClientRect();
+		const stepX = cellRect.width / item.getColumnSpan();
+		const stepY = cellRect.height / item.getRowSpan();
+		dispatchPointer(grip, "pointerdown", cellRect.right - 1, cellRect.bottom - 1);
+		dispatchPointer(
+			grip,
+			"pointermove",
+			cellRect.right + 1.2 * stepX,
+			cellRect.bottom + 1.2 * stepY,
+		);
+		dispatchPointer(
+			grip,
+			"pointerup",
+			cellRect.right + 1.2 * stepX,
+			cellRect.bottom + 1.2 * stepY,
+		);
+		await nextUIUpdate();
+		assert.strictEqual(observedNewCols, 2, "resize event reported newColumnSpan=2");
+		assert.strictEqual(observedNewRows, 2, "resize event reported newRowSpan=2");
+		assert.strictEqual(item.getColumnSpan(), 1, "columnSpan not auto-written");
+		assert.strictEqual(item.getRowSpan(), 1, "rowSpan not auto-written");
+		t.destroy();
+	},
+);
+
+// ============================================================
+// Module: AdvancedTablar - keyboard resize mode
+// ============================================================
+
+QUnit.module("AdvancedTablar - keyboard resize mode");
+
+const indicatorEl = (t: InstanceType<typeof AdvancedTablar>): HTMLElement | null =>
+	t.getDomRef()?.querySelector(".ui5MiscUtilAdvancedTablarDropIndicator") as HTMLElement | null;
+
+const indicatorIsVisible = (t: InstanceType<typeof AdvancedTablar>): boolean => {
+	const node = indicatorEl(t);
+	return !!node && node.style.display !== "none";
+};
+
+const indicatorSpan = (
+	t: InstanceType<typeof AdvancedTablar>,
+): { col: number; row: number } | null => {
+	const node = indicatorEl(t);
+	if (!node) return null;
+	const colMatch = /span\s+(\d+)/.exec(node.style.gridColumn);
+	const rowMatch = /span\s+(\d+)/.exec(node.style.gridRow);
+	if (!colMatch || !rowMatch) return null;
+	return { col: Number(colMatch[1]), row: Number(rowMatch[1]) };
+};
+
+QUnit.test("Shift+Space enters resize mode on focused cell", async (assert: Assert) => {
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		resizeEnabled: true,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const cell = t.getItems()[0].getDomRef() as HTMLElement;
+	cell.focus();
+	dispatchKey(cell, " ", "Space", true);
+	await nextUIUpdate();
+	assert.ok(indicatorIsVisible(t), "indicator painted at item footprint");
+	assert.deepEqual(indicatorSpan(t), { col: 1, row: 1 }, "indicator matches 1x1 item");
+	t.destroy();
+});
+
+QUnit.test("Shift+Space is a no-op when resizeEnabled is false", async (assert: Assert) => {
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		resizeEnabled: false,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const cell = t.getItems()[0].getDomRef() as HTMLElement;
+	cell.focus();
+	dispatchKey(cell, " ", "Space", true);
+	await nextUIUpdate();
+	assert.notOk(indicatorIsVisible(t), "indicator stays hidden when resize is disabled");
+	t.destroy();
+});
+
+QUnit.test("ArrowRight in resize mode grows columnSpan by 1", async (assert: Assert) => {
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		resizeEnabled: true,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const cell = t.getItems()[0].getDomRef() as HTMLElement;
+	cell.focus();
+	dispatchKey(cell, " ", "Space", true);
+	dispatchKey(cell, "ArrowRight", "ArrowRight");
+	await nextUIUpdate();
+	assert.deepEqual(indicatorSpan(t), { col: 2, row: 1 }, "indicator grew to 2x1");
+});
+
+QUnit.test("ArrowLeft clamps to 1", async (assert: Assert) => {
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		resizeEnabled: true,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const cell = t.getItems()[0].getDomRef() as HTMLElement;
+	cell.focus();
+	dispatchKey(cell, " ", "Space", true);
+	dispatchKey(cell, "ArrowLeft", "ArrowLeft");
+	assert.deepEqual(indicatorSpan(t), { col: 1, row: 1 }, "indicator clamped at 1x1");
+	t.destroy();
+});
+
+QUnit.test("Space commits, item spans updated", async (assert: Assert) => {
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		resizeEnabled: true,
+		dragDropAutoUpdate: true,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const cell = t.getItems()[0].getDomRef() as HTMLElement;
+	cell.focus();
+	dispatchKey(cell, " ", "Space", true);
+	dispatchKey(cell, "ArrowRight", "ArrowRight");
+	dispatchKey(cell, "ArrowDown", "ArrowDown");
+	dispatchKey(cell, " ", "Space");
+	await nextUIUpdate();
+	assert.strictEqual(t.getItems()[0].getColumnSpan(), 2, "col span committed");
+	assert.strictEqual(t.getItems()[0].getRowSpan(), 2, "row span committed");
+	assert.notOk(indicatorIsVisible(t), "indicator gone after commit");
+	t.destroy();
+});
+
+QUnit.test("Escape cancels resize mode without committing", async (assert: Assert) => {
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		resizeEnabled: true,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const cell = t.getItems()[0].getDomRef() as HTMLElement;
+	cell.focus();
+	dispatchKey(cell, " ", "Space", true);
+	dispatchKey(cell, "ArrowRight", "ArrowRight");
+	dispatchKey(cell, "Escape", "Escape");
+	assert.strictEqual(t.getItems()[0].getColumnSpan(), 1, "no commit");
+	assert.notOk(indicatorIsVisible(t), "indicator gone after Escape");
+	dispatchKey(cell, " ", "Space"); // would commit if mode were still active
+	assert.strictEqual(t.getItems()[0].getColumnSpan(), 1, "subsequent Space is a no-op");
+	t.destroy();
+});
+
+QUnit.test("R is ignored in resize mode", async (assert: Assert) => {
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		resizeEnabled: true,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const cell = t.getItems()[0].getDomRef() as HTMLElement;
+	cell.focus();
+	dispatchKey(cell, " ", "Space", true);
+	dispatchKey(cell, "r", "KeyR");
+	assert.strictEqual(t.getItems()[0].getRotation(), 0, "rotation ignored");
+	assert.ok(indicatorIsVisible(t), "still in resize mode (indicator visible)");
+	t.destroy();
+});
+
+QUnit.test(
+	"entering resize cancels active keyboard drag (mutual exclusion)",
+	async (assert: Assert) => {
+		const t = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			dragDropEnabled: true,
+			resizeEnabled: true,
+			items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const cell = t.getItems()[0].getDomRef() as HTMLElement;
+		cell.focus();
+		dispatchKey(cell, " ", "Space"); // drag pickup
+		await nextUIUpdate();
+		assert.ok(indicatorIsVisible(t), "drag indicator visible");
+		dispatchKey(cell, " ", "Space", true); // resize toggle
+		await nextUIUpdate();
+		// In resize mode, ArrowRight grows the resize span; if drag were still
+		// active it would move the indicator instead. Observe the resize-mode
+		// behaviour to confirm the takeover.
+		dispatchKey(cell, "ArrowRight", "ArrowRight");
+		await nextUIUpdate();
+		assert.deepEqual(indicatorSpan(t), { col: 2, row: 1 }, "ArrowRight grew the resize span");
+		t.destroy();
+	},
+);
+
+// ============================================================
+// Module: AdvancedTablar - resize gating contract
+// ============================================================
+
+QUnit.module("AdvancedTablar - resize gating contract");
+
+QUnit.test("locked item: pointer-down on grip is a no-op", async (assert: Assert) => {
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		resizeEnabled: true,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A", locked: true })],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const cell = t.getItems()[0].getDomRef() as HTMLElement;
+	// Locked: no grip is rendered, so the test asserts that.
+	assert.notOk(
+		cell.querySelector(".ui5MiscUtilAdvancedTablarCell__resizeGrip"),
+		"no grip on locked item",
+	);
+	t.destroy();
+});
+
+QUnit.test("locked neighbour blocks resize commit", async (assert: Assert) => {
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		resizeEnabled: true,
+		items: [
+			createItem({ key: "a", column: 1, row: 1, title: "A" }),
+			createItem({ key: "b", column: 2, row: 1, title: "B", locked: true }),
+		],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const cell = t.getItems()[0].getDomRef() as HTMLElement;
+	cell.focus();
+	dispatchKey(cell, " ", "Space", true); // enter resize mode on A
+	dispatchKey(cell, "ArrowRight", "ArrowRight"); // would collide with locked B
+	await nextUIUpdate();
+	const indicator = indicatorEl(t)!;
+	assert.ok(
+		indicator.classList.contains("ui5MiscUtilAdvancedTablarDropIndicator--blocked"),
+		"locked neighbour paints indicator blocked",
+	);
+	dispatchKey(cell, " ", "Space"); // attempt commit
+	await nextUIUpdate();
+	assert.strictEqual(t.getItems()[0].getColumnSpan(), 1, "no commit through locked neighbour");
+	t.destroy();
+});
+
+QUnit.test("Shift+Space on locked item does not enter resize mode", async (assert: Assert) => {
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		resizeEnabled: true,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A", locked: true })],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const cell = t.getItems()[0].getDomRef() as HTMLElement;
+	cell.focus();
+	dispatchKey(cell, " ", "Space", true);
+	assert.notOk(indicatorIsVisible(t), "no entry: indicator never painted");
+	t.destroy();
+});
+
+QUnit.test(
+	"Shift+Space on item with resizable=false does not enter resize mode",
+	async (assert: Assert) => {
+		const t = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			resizeEnabled: true,
+			items: [createItem({ key: "a", column: 1, row: 1, title: "A", resizable: false })],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const cell = t.getItems()[0].getDomRef() as HTMLElement;
+		cell.focus();
+		dispatchKey(cell, " ", "Space", true);
+		assert.notOk(indicatorIsVisible(t), "no entry: indicator never painted");
+		t.destroy();
+	},
+);
+
+// ============================================================
+// Module: AdvancedTablar - keyboard resize indicator with rotation
+// ============================================================
+
+QUnit.module("AdvancedTablar - keyboard resize indicator with rotation");
+
+QUnit.test(
+	"keyboard entry on rotation=90 item paints indicator with visual spans",
+	async (assert: Assert) => {
+		// Logical 1x2 + rotation 90 renders as visual 2x1. The indicator must
+		// match the cell's painted footprint (`grid-column: 1 / span 2`,
+		// `grid-row: 1 / span 1`), not the logical spans.
+		const t = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			resizeEnabled: true,
+			items: [
+				createItem({
+					key: "a",
+					column: 1,
+					row: 1,
+					columnSpan: 1,
+					rowSpan: 2,
+					rotation: 90,
+					title: "A",
+				}),
+			],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const cell = t.getItems()[0].getDomRef() as HTMLElement;
+		cell.focus();
+		dispatchKey(cell, " ", "Space", true);
+		await nextUIUpdate();
+		const indicator = indicatorEl(t)!;
+		assert.strictEqual(
+			indicator.style.gridColumn,
+			"1 / span 2",
+			"indicator visual columnSpan = item's rowSpan after item rotation",
+		);
+		assert.strictEqual(
+			indicator.style.gridRow,
+			"1 / span 1",
+			"indicator visual rowSpan = item's columnSpan after item rotation",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"blocked arrow press paints indicator in blocked state at current valid spans",
+	async (assert: Assert) => {
+		// Two items side by side, no room for A to grow right. ArrowRight is
+		// rejected; the indicator should turn blocked at A's current footprint
+		// so keyboard users see the same visual feedback as pointer drag.
+		const t = createAdvancedTablar({
+			columns: 2,
+			rows: 2,
+			resizeEnabled: true,
+			items: [
+				createItem({ key: "a", column: 1, row: 1, title: "A" }),
+				createItem({ key: "b", column: 2, row: 1, title: "B" }),
+			],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const cell = t.getItems()[0].getDomRef() as HTMLElement;
+		cell.focus();
+		dispatchKey(cell, " ", "Space", true); // enter resize mode
+		await nextUIUpdate();
+		dispatchKey(cell, "ArrowRight", "ArrowRight"); // blocked by B
+		await nextUIUpdate();
+		const indicator = indicatorEl(t)!;
+		assert.ok(
+			indicator.classList.contains("ui5MiscUtilAdvancedTablarDropIndicator--blocked"),
+			"indicator paints blocked state on rejected arrow press",
+		);
+		assert.strictEqual(
+			indicator.style.gridColumn,
+			"1 / span 1",
+			"blocked indicator footprint = current valid spans",
+		);
+		// Commit at this point: if the blocked arrow had advanced the proposed
+		// span, the commit would write 2; the contract is that it stays at 1.
+		dispatchKey(cell, " ", "Space");
+		await nextUIUpdate();
+		assert.strictEqual(
+			t.getItems()[0].getColumnSpan(),
+			1,
+			"commit writes the still-valid span, not the rejected one",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"ArrowRight on rotation=90 item grows logical columnSpan but visual rowSpan",
+	async (assert: Assert) => {
+		const t = createAdvancedTablar({
+			columns: 4,
+			rows: 4,
+			resizeEnabled: true,
+			items: [
+				createItem({
+					key: "a",
+					column: 1,
+					row: 1,
+					columnSpan: 1,
+					rowSpan: 2,
+					rotation: 90,
+					title: "A",
+				}),
+			],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const cell = t.getItems()[0].getDomRef() as HTMLElement;
+		cell.focus();
+		dispatchKey(cell, " ", "Space", true);
+		dispatchKey(cell, "ArrowRight", "ArrowRight");
+		await nextUIUpdate();
+		const indicator = indicatorEl(t)!;
+		// proposedColSpan went from 1 to 2 (logical). With rotation 90, the
+		// visual rowSpan is the logical columnSpan, so the indicator paints
+		// 2 rows tall and 2 columns wide (visual columnSpan = logical rowSpan).
+		assert.strictEqual(indicator.style.gridColumn, "1 / span 2", "visual columnSpan = 2");
+		assert.strictEqual(indicator.style.gridRow, "1 / span 2", "visual rowSpan = 2");
+		t.destroy();
+	},
+);
+
+// ============================================================
+// Module: AdvancedTablar - renderer clamps misconfigured spans
+// ============================================================
+
+QUnit.module("AdvancedTablar - renderer clamps misconfigured spans");
+
+QUnit.test(
+	"item placed past the right edge renders with clamped grid-column",
+	async (assert: Assert) => {
+		const t = createAdvancedTablar({
+			columns: 2,
+			rows: 2,
+			items: [createItem({ key: "a", column: 2, row: 1, columnSpan: 3, title: "A" })],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const cell = t.getItems()[0].getDomRef() as HTMLElement;
+		assert.strictEqual(
+			cell.style.gridColumn,
+			"2 / span 1",
+			"columnSpan clamped from 3 to 1 (grid is 2 wide, anchor at col 2)",
+		);
+		// Item data unchanged: only the rendered span is reduced.
+		assert.strictEqual(t.getItems()[0].getColumnSpan(), 3, "logical columnSpan preserved");
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"item placed past the bottom edge renders with clamped grid-row",
+	async (assert: Assert) => {
+		const t = createAdvancedTablar({
+			columns: 3,
+			rows: 2,
+			items: [createItem({ key: "a", column: 1, row: 2, rowSpan: 3, title: "A" })],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const cell = t.getItems()[0].getDomRef() as HTMLElement;
+		assert.strictEqual(
+			cell.style.gridRow,
+			"2 / span 1",
+			"rowSpan clamped from 3 to 1 (grid is 2 tall, anchor at row 2)",
+		);
+		t.destroy();
+	},
+);
