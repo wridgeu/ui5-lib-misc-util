@@ -824,8 +824,6 @@ The structured identifiers on each slot (`gridX`, `gridY`, `spanX`, `spanY`, `pr
 | `height`           | `sap.ui.core.CSSSize` | `"100%"` | Overall control height.                                                            |
 | `showPlaceholders` | `boolean`             | `true`   | Render interactive placeholders for uncovered positions.                           |
 | `placeholderClass` | `string`              | `""`     | Additional CSS class appended to each placeholder.                                 |
-| `ariaLabel`        | `string`              | `""`     | ARIA label applied to the grid root.                                               |
-| `ariaLabelledBy`   | `string`              | `""`     | Space-separated list of element ids labelling the grid root.                       |
 
 | Event              | Parameters                       | Fires when                                                   |
 | ------------------ | -------------------------------- | ------------------------------------------------------------ |
@@ -835,6 +833,10 @@ The structured identifiers on each slot (`gridX`, `gridY`, `spanX`, `spanY`, `pr
 | Aggregation | Cardinality | Type                                                |
 | ----------- | ----------- | --------------------------------------------------- |
 | `items`     | `0..n`      | `ui5.misc.util.gridvis.dynamicgrid.DynamicGridItem` |
+
+| Association      | Type                             | Description                                                                                                                                                                  |
+| ---------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ariaLabelledBy` | `sap.ui.core.Control` (multiple) | Controls whose text is used as the accessible name for the grid root (emitted as `aria-labelledby`). The base hover-text surface comes from the standard `tooltip` property. |
 
 #### Item API: `DynamicGridItem`
 
@@ -901,7 +903,7 @@ Library CSS loads first, so consumer overrides win on cascade order without `!im
 
 #### Accessibility
 
-- The root element carries `role="grid"` with `aria-colcount` and `aria-rowcount` set from `maxCols` / `maxRows`; `ariaLabel` / `ariaLabelledBy` are applied there.
+- The root element carries `role="grid"` with `aria-colcount` and `aria-rowcount` set from `maxCols` / `maxRows`; the `ariaLabelledBy` association is emitted as `aria-labelledby`, and the standard `tooltip` property emits the hover-text `title` attribute.
 - Cells are `role="gridcell"` with `aria-colindex` / `aria-rowindex` matching their `gridX` / `gridY`, and `aria-colspan` / `aria-rowspan` when the item's span exceeds 1.
 - Placeholders are keyboard-reachable: the control wires an `ItemNavigation` delegate over cells **and** placeholders, so arrow-key traversal covers the full grid.
 - When `content` is empty, a cell's `aria-label` is composed from `label` + `sublabel`; consumers supplying custom content own their own labelling.
