@@ -94,6 +94,10 @@ interface ODataV2ModelPromisifier extends ForwardedMethods {}
  * {@link FORWARDABLE_METHODS}) as bound delegates so consumers can write
  * `promisifier.createKey(...)` instead of `promisifier.getModel().createKey(...)`.
  *
+ * V2-specific helper. OData V4 consumers do not need this wrapper: the V4
+ * `ODataModel` API is Promise-native and exposes `requestSideEffects`, `$apply`,
+ * and draft handling through dedicated methods.
+ *
  * @namespace ui5.misc.util.odata
  * @since 0.1.0
  */
@@ -159,23 +163,41 @@ class ODataV2ModelPromisifier extends BaseObject {
 		return this._model;
 	}
 
-	// The @openui5/types definitions for ODataModel do not include the callback-style
-	// method signatures (success/error in options object). The 'as any' casts below
-	// are necessary to pass these options. This is a known limitation of the type
-	// definitions, not a type safety issue -- the runtime API accepts these options.
+	/**
+	 * Removes the out-of-order batching group from the wrapped model's
+	 * deferred-groups list and tears down the base object. Idempotent.
+	 *
+	 * @since 0.1.0
+	 */
+	public destroy(): void {
+		const deferredGroups = this._model.getDeferredGroups() ?? [];
+		const filtered = deferredGroups.filter(
+			(group) => group !== ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
+		);
+		if (filtered.length !== deferredGroups.length) {
+			this._model.setDeferredGroups(filtered);
+		}
+		super.destroy();
+	}
 
 	/**
 	 * Reads data from the OData service.
 	 *
+	 * V2 entity-set reads resolve with `{ results: TItem[] }`; single-entity
+	 * reads resolve with `TItem` directly. Pick `T` accordingly:
+	 *
+	 * - Single entity: `read<Order>("/Orders('1')")`
+	 * - Entity set: `read<{ results: Order[] }>("/Orders")`
+	 *
 	 * @template T - The expected response body shape. Always supply this;
 	 *   omitting the type argument yields `Promise<unknown>`, which forces a
 	 *   cast at the call site.
-	 * @param path - The OData entity set path (e.g. "/Products")
+	 * @param path - The OData entity path or entity-set path
 	 * @param parameters - Optional URL parameters, filters, and sorters
 	 * @returns A promise resolving with the response data
 	 *
 	 * @example
-	 * const result = await promisifier.read<Products>("/Products", {
+	 * const result = await promisifier.read<{ results: Product[] }>("/Products", {
 	 *   filters: [new Filter("Status", FilterOperator.EQ, "A")],
 	 * });
 	 *
@@ -183,7 +205,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 */
 	public read<T = unknown>(path: string, parameters?: ReadParameters): Promise<T> {
 		return new Promise((resolve, reject) => {
-			(this._model as any).read(path, {
+			this._model.read(path, {
 				urlParameters: parameters?.urlParameters,
 				filters: parameters?.filters,
 				sorters: parameters?.sorters,
@@ -218,7 +240,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 		parameters?: WriteParameters,
 	): Promise<T> {
 		return new Promise((resolve, reject) => {
-			(this._model as any).create(path, data, {
+			this._model.create(path, data, {
 				urlParameters: parameters?.urlParameters,
 				groupId: parameters?.groupId,
 				success: (responseData: T) => resolve(responseData),
@@ -249,7 +271,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 		parameters?: WriteParameters,
 	): Promise<T> {
 		return new Promise((resolve, reject) => {
-			(this._model as any).update(path, data, {
+			this._model.update(path, data, {
 				urlParameters: parameters?.urlParameters,
 				groupId: parameters?.groupId,
 				success: (responseData: T) => resolve(responseData),
@@ -272,7 +294,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 */
 	public remove(path: string, parameters?: WriteParameters): Promise<void> {
 		return new Promise((resolve, reject) => {
-			(this._model as any).remove(path, {
+			this._model.remove(path, {
 				urlParameters: parameters?.urlParameters,
 				groupId: parameters?.groupId,
 				success: () => resolve(),
@@ -305,7 +327,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 		parameters?: FunctionParameters,
 	): Promise<T> {
 		return new Promise((resolve, reject) => {
-			(this._model as any).callFunction(functionName, {
+			this._model.callFunction(functionName, {
 				method: parameters?.httpMethod ?? HTTPMethod.GET,
 				urlParameters: parameters?.urlParameters,
 				groupId: parameters?.groupId,

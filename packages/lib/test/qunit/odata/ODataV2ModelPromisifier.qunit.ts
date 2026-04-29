@@ -131,6 +131,52 @@ QUnit.test("does not duplicate deferred group if already present", (assert: Asse
 	assert.ok(setDeferredSpy.notCalled, "setDeferredGroups not called when group exists");
 });
 
+QUnit.test("destroy removes the registered deferred group", (assert: Assert) => {
+	let groups: string[] = ["existingGroup"];
+	const setDeferredSpy = sinon.spy((next: string[]) => {
+		groups = next;
+	});
+	const mockModel = makeMockModel({
+		getDeferredGroups: () => groups,
+		setDeferredGroups: setDeferredSpy,
+	});
+
+	const promisifier = new ODataV2ModelPromisifier(mockModel);
+	assert.deepEqual(
+		groups,
+		["existingGroup", "OUT_OF_ORDER_BATCHING"],
+		"construction added the OOOB group",
+	);
+
+	promisifier.destroy();
+
+	assert.deepEqual(groups, ["existingGroup"], "destroy filtered the OOOB group out");
+});
+
+QUnit.test("destroy is idempotent when group is already absent", (assert: Assert) => {
+	let groups: string[] = ["unrelatedGroup"];
+	const setDeferredSpy = sinon.spy((next: string[]) => {
+		groups = next;
+	});
+	const mockModel = makeMockModel({
+		getDeferredGroups: () => groups,
+		setDeferredGroups: setDeferredSpy,
+	});
+
+	const promisifier = new ODataV2ModelPromisifier(mockModel);
+	// Pretend the OOOB group went missing between init and destroy.
+	groups = ["unrelatedGroup"];
+	const callsAfterReset = setDeferredSpy.callCount;
+
+	promisifier.destroy();
+
+	assert.strictEqual(
+		setDeferredSpy.callCount,
+		callsAfterReset,
+		"destroy skips the model write when OOOB group is already absent",
+	);
+});
+
 QUnit.test("getModel returns the wrapped model", (assert: Assert) => {
 	const mockModel = makeMockModel();
 

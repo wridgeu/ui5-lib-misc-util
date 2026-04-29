@@ -617,7 +617,7 @@ Lifecycle: destroy the router before destroying the service so the message liste
 
 > API reference below. For consumer recipes (promisified V2 CRUD against a mockserver, `callFunction` with a parent-LOCK rejection path, dispatcher-into-DialogManager, custom `ODataMessageParser` for non-standard headers, V2/V4 Layer C synthesis, `ControlMessageProcessor` client-side validation) see [demo-app README § odata](../demo-app/README.md#odata).
 
-Promise-based wrapper for the OData V2 model's callback-based API.
+Promise-based wrapper for the OData V2 model's callback-based API. V2-specific. OData V4 consumers do not need a wrapper: V4's `ODataModel` API is Promise-native and exposes `requestSideEffects`, `$apply`, and draft handling through dedicated methods.
 
 ```typescript
 import ODataV2ModelPromisifier from "ui5/misc/util/odata/ODataV2ModelPromisifier";
@@ -633,12 +633,18 @@ interface Product {
 // In Component.init()
 this.odataService = new ODataV2ModelPromisifier(this.getModel() as ODataModel);
 
-// Controller usage. The generic is optional; omit it for unknown payload.
-const products = await this.getOwnerComponent()
+// V2 entity-set reads resolve with `{ results: T[] }`; pick the generic accordingly.
+const productSet = await this.getOwnerComponent()
 	.getODataService()
-	.read<Product[]>("/Products", {
+	.read<{ results: Product[] }>("/Products", {
 		filters: [new Filter("Status", FilterOperator.EQ, "active")],
 	});
+const products = productSet.results;
+
+// Single-entity reads resolve with the entity directly.
+const product = await this.getOwnerComponent()
+	.getODataService()
+	.read<Product>("/Products('P-123')");
 
 await this.getOwnerComponent().getODataService().create<Product>("/Products", newProduct);
 await this.getOwnerComponent().getODataService().update("/Products('P-123')", updatedProduct);
