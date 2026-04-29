@@ -48,7 +48,7 @@
 - **Symptom (initial):** Lens 3 anchor: server-pushed heartbeat handling, behaviour under missed heartbeat. The service implements neither side of an application-level keepalive. ABAP APC implementations often layer one on top of PCP for early dead-peer detection.
 - **Where:** N/A.
 - **Lens:** 3.
-- **Review:** RFC 6455 PING/PONG control frames are handled at the browser/UI5 level, so transport-level liveness already works. PCP v1.0 does not mandate an application-level heartbeat; the layered redesign spec's non-goals list explicitly excludes "binary frame handling conventions" and similar protocol-extension scope. A consumer who needs application-level keepalives subscribes to the service's `message` event and uses `send()` to round-trip a `PING`/`PONG` action; the demo's `notifications` handler shows the pattern. Wiring keepalives into the library would force a policy on consumers who don't want one. Not a finding.
+- **Review:** RFC 6455 PING/PONG control frames are handled at the browser/UI5 level, so transport-level liveness already works. PCP v1.0 does not mandate an application-level keepalive. A consumer who needs application-level keepalives subscribes to the service's `message` event and uses `send()` to round-trip a `PING`/`PONG` action; the demo's `notifications` handler shows the pattern. Wiring keepalives into the library would force a policy on consumers who don't want one. Not a finding.
 - **Status:** rejected (false-positive); deferred under "Open follow-ups" in the redesign spec if a concrete need emerges.
 
 ### F5: No `document.visibilitychange` integration (rejected on review)
