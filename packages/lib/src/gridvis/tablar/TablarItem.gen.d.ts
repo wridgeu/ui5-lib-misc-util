@@ -66,6 +66,18 @@ declare module "./TablarItem" {
         Default `false`. Bindable.
          */
         locked?: boolean | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * Optional custom content rendered inside the cell. When the aggregation
+        is non-empty, the parent renderer renders these controls in place of
+        the default `title` / `subtitle` `<span>`s; when empty, the renderer
+        falls back to `title` / `subtitle`. Use one or the other, not both.
+
+        The cell does not size custom content automatically. Content controls
+        inherit the cell's grid track size; consumers control overflow,
+        padding, and inner layout themselves (e.g. via a `VBox` with a fixed
+        height, or by styling the content in a consumer stylesheet).
+         */
         content?: Control[] | Control | AggregationBindingInfo | `{${string}}`;
     }
 
@@ -204,12 +216,96 @@ declare module "./TablarItem" {
         setLocked(locked: boolean): this;
 
         // aggregation: content
+
+        /**
+         * Optional custom content rendered inside the cell. When the aggregation
+        is non-empty, the parent renderer renders these controls in place of
+        the default `title` / `subtitle` `<span>`s; when empty, the renderer
+        falls back to `title` / `subtitle`. Use one or the other, not both.
+
+        The cell does not size custom content automatically. Content controls
+        inherit the cell's grid track size; consumers control overflow,
+        padding, and inner layout themselves (e.g. via a `VBox` with a fixed
+        height, or by styling the content in a consumer stylesheet).
+         */
         getContent(): Control[];
+
+        /**
+         * Optional custom content rendered inside the cell. When the aggregation
+        is non-empty, the parent renderer renders these controls in place of
+        the default `title` / `subtitle` `<span>`s; when empty, the renderer
+        falls back to `title` / `subtitle`. Use one or the other, not both.
+
+        The cell does not size custom content automatically. Content controls
+        inherit the cell's grid track size; consumers control overflow,
+        padding, and inner layout themselves (e.g. via a `VBox` with a fixed
+        height, or by styling the content in a consumer stylesheet).
+         */
         addContent(content: Control): this;
+
+        /**
+         * Optional custom content rendered inside the cell. When the aggregation
+        is non-empty, the parent renderer renders these controls in place of
+        the default `title` / `subtitle` `<span>`s; when empty, the renderer
+        falls back to `title` / `subtitle`. Use one or the other, not both.
+
+        The cell does not size custom content automatically. Content controls
+        inherit the cell's grid track size; consumers control overflow,
+        padding, and inner layout themselves (e.g. via a `VBox` with a fixed
+        height, or by styling the content in a consumer stylesheet).
+         */
         insertContent(content: Control, index: number): this;
+
+        /**
+         * Optional custom content rendered inside the cell. When the aggregation
+        is non-empty, the parent renderer renders these controls in place of
+        the default `title` / `subtitle` `<span>`s; when empty, the renderer
+        falls back to `title` / `subtitle`. Use one or the other, not both.
+
+        The cell does not size custom content automatically. Content controls
+        inherit the cell's grid track size; consumers control overflow,
+        padding, and inner layout themselves (e.g. via a `VBox` with a fixed
+        height, or by styling the content in a consumer stylesheet).
+         */
         removeContent(content: number | string | Control): Control | null;
+
+        /**
+         * Optional custom content rendered inside the cell. When the aggregation
+        is non-empty, the parent renderer renders these controls in place of
+        the default `title` / `subtitle` `<span>`s; when empty, the renderer
+        falls back to `title` / `subtitle`. Use one or the other, not both.
+
+        The cell does not size custom content automatically. Content controls
+        inherit the cell's grid track size; consumers control overflow,
+        padding, and inner layout themselves (e.g. via a `VBox` with a fixed
+        height, or by styling the content in a consumer stylesheet).
+         */
         removeAllContent(): Control[];
+
+        /**
+         * Optional custom content rendered inside the cell. When the aggregation
+        is non-empty, the parent renderer renders these controls in place of
+        the default `title` / `subtitle` `<span>`s; when empty, the renderer
+        falls back to `title` / `subtitle`. Use one or the other, not both.
+
+        The cell does not size custom content automatically. Content controls
+        inherit the cell's grid track size; consumers control overflow,
+        padding, and inner layout themselves (e.g. via a `VBox` with a fixed
+        height, or by styling the content in a consumer stylesheet).
+         */
         indexOfContent(content: Control): number;
+
+        /**
+         * Optional custom content rendered inside the cell. When the aggregation
+        is non-empty, the parent renderer renders these controls in place of
+        the default `title` / `subtitle` `<span>`s; when empty, the renderer
+        falls back to `title` / `subtitle`. Use one or the other, not both.
+
+        The cell does not size custom content automatically. Content controls
+        inherit the cell's grid track size; consumers control overflow,
+        padding, and inner layout themselves (e.g. via a `VBox` with a fixed
+        height, or by styling the content in a consumer stylesheet).
+         */
         destroyContent(): this;
     }
 }
