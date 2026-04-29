@@ -60,7 +60,7 @@ note: <one-line> # optional, including post-shipping retrospective
 
 npm workspaces monorepo:
 
-- `packages/lib`: published library `ui5.misc.util` (npm: `ui5-lib-misc-util`). Modules under `packages/lib/src/<module>/` (`dialog`, `messaging`, `messageBoxSequencer`, `websocket`, `odata`, `focus`, `gridvis/advancedtablar`, `gridvis/tablar`, `gridvis/dynamicgrid`, `gridvis/tote`) are independent and individually extractable.
+- `packages/lib`: published library `ui5.misc.util` (npm: `ui5-lib-misc-util`). Modules under `packages/lib/src/<module>/` (`dialog`, `messaging`, `messageBoxSequencer`, `websocket`, `odata`, `focus`, `scanner`, `gridvis/advancedtablar`, `gridvis/tablar`, `gridvis/dynamicgrid`, `gridvis/tote`) are independent and individually extractable.
 - `packages/demo-app`: UI5 app consuming the built library; manual harness for every module.
 
 Ships as a single `library-preload` bundle by design (see root README).

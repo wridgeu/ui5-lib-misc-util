@@ -15,6 +15,7 @@ import DropInfo, {
 	type DropInfo$DragOverEvent,
 	type DropInfo$DropEvent,
 } from "sap/ui/core/dnd/DropInfo";
+import NoNavigationItemDelegate from "../NoNavigationItemDelegate";
 import AdvancedTablarRenderer from "./AdvancedTablarRenderer";
 import AdvancedTablarItem from "./AdvancedTablarItem";
 import {
@@ -130,24 +131,6 @@ function rotationNearestFitCap(columnSpan: number, rowSpan: number): number {
 /** `"move"` is future-tense; `"valid"` is how the overlay paints for it. */
 function actionToIndicatorState(action: "move" | "swap" | "blocked"): "valid" | "swap" | "blocked" {
 	return action === "move" ? "valid" : action;
-}
-
-/**
- * `ItemNavigation` subclass that keeps the inherited `onfocusin` roving
- * tabindex behavior but no-ops the navigation handlers, so AdvancedTablar's own
- * span- and rotation-aware `onsap*` handlers stay authoritative.
- */
-class AdvancedTablarFocusDelegate extends ItemNavigation {
-	onsapnext(): void {}
-	onsapprevious(): void {}
-	onsapnextmodifiers(): void {}
-	onsappreviousmodifiers(): void {}
-	onsaphome(): void {}
-	onsapend(): void {}
-	onsaphomemodifiers(): void {}
-	onsapendmodifiers(): void {}
-	onsappageup(): void {}
-	onsappagedown(): void {}
 }
 
 /**
@@ -630,7 +613,7 @@ export default class AdvancedTablar extends Control {
 	private _focusedItemIndex!: number;
 	private _rendererApi: AdvancedTablarRendererApi | null = null;
 	private _domListenerController!: AbortController | undefined;
-	private _itemNavigation!: AdvancedTablarFocusDelegate | undefined;
+	private _itemNavigation!: NoNavigationItemDelegate | undefined;
 	private _keyboardDragState!:
 		| {
 				draggedItem: AdvancedTablarItem;
@@ -699,7 +682,7 @@ export default class AdvancedTablar extends Control {
 		this._pendingFlip = undefined;
 
 		// @ts-expect-error: DOM refs are set in onAfterRendering.
-		this._itemNavigation = new AdvancedTablarFocusDelegate(null, []);
+		this._itemNavigation = new NoNavigationItemDelegate(null, []);
 		this._itemNavigation.setCycling(false);
 		this.addEventDelegate(this._itemNavigation);
 	}
@@ -747,7 +730,7 @@ export default class AdvancedTablar extends Control {
 		) as HTMLElement | null;
 	}
 
-	/** Moves focus to the item at `index`. Roving tabindex is handled by {@link AdvancedTablarFocusDelegate}. */
+	/** Moves focus to the item at `index`. Roving tabindex is handled by {@link NoNavigationItemDelegate}. */
 	private _focusItem(index: number): void {
 		const items = this.getItems();
 		if (index < 0 || index >= items.length) return;

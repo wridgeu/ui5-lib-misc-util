@@ -1,6 +1,7 @@
 import Control from "sap/ui/core/Control";
 import ItemNavigation from "sap/ui/core/delegate/ItemNavigation";
 import Log from "sap/base/Log";
+import NoNavigationItemDelegate from "../NoNavigationItemDelegate";
 import ToteRenderer from "./ToteRenderer";
 import type ToteSegment from "./ToteSegment";
 import { applyStartCorner, clampSpan, parseLogPos } from "./ToteGridHelper";
@@ -15,27 +16,6 @@ type MarkedEvent = {
 	isMarked?(key?: string): boolean;
 	setMarked?(key?: string): void;
 };
-
-/**
- * `ItemNavigation` subclass that keeps the inherited `onfocusin` roving-
- * tabindex behaviour but no-ops the default navigation handlers, so
- * `Tote`'s own span-aware handlers stay authoritative. Mirrors
- * `AdvancedTablarFocusDelegate` in `advancedtablar/AdvancedTablar.ts`.
- *
- * @internal
- */
-class ToteFocusDelegate extends ItemNavigation {
-	onsapnext(): void {}
-	onsapprevious(): void {}
-	onsapnextmodifiers(): void {}
-	onsappreviousmodifiers(): void {}
-	onsaphome(): void {}
-	onsapend(): void {}
-	onsaphomemodifiers(): void {}
-	onsapendmodifiers(): void {}
-	onsappageup(): void {}
-	onsappagedown(): void {}
-}
 
 /**
  * A container control visualizing one top-level handling unit and its
@@ -159,14 +139,14 @@ export default class Tote extends Control {
 
 	static readonly renderer = ToteRenderer;
 
-	private _itemNavigation!: ToteFocusDelegate | undefined;
+	private _itemNavigation!: NoNavigationItemDelegate | undefined;
 	private _focusedItemIndex!: number;
 
 	init(): void {
 		super.init();
 		this._focusedItemIndex = 0;
 		// @ts-expect-error: DOM refs are set in onAfterRendering.
-		this._itemNavigation = new ToteFocusDelegate(null, []);
+		this._itemNavigation = new NoNavigationItemDelegate(null, []);
 		this._itemNavigation.setCycling(false);
 		this.addEventDelegate(this._itemNavigation);
 	}

@@ -4,7 +4,6 @@ import Control from "sap/ui/core/Control";
 import UI5Element from "sap/ui/core/Element";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import { InvisibleMessageMode } from "sap/ui/core/library";
-import ItemNavigation from "sap/ui/core/delegate/ItemNavigation";
 import DragInfo, {
 	type DragInfo$DragEndEvent,
 	type DragInfo$DragStartEvent,
@@ -14,6 +13,7 @@ import DropInfo, {
 	type DropInfo$DropEvent,
 } from "sap/ui/core/dnd/DropInfo";
 import Lib from "sap/ui/core/Lib";
+import NoNavigationItemDelegate from "../NoNavigationItemDelegate";
 import {
 	calculateDragOffset,
 	calculatePosition,
@@ -50,24 +50,6 @@ export interface TablarDragResult {
 export type TablarRendererApi = {
 	_getFocusedItemIndex(): number;
 };
-
-/**
- * `ItemNavigation` subclass that no-ops navigation handlers so Tablar's
- * own `onsap*` handlers stay authoritative. The inherited `onfocusin`
- * roving-tabindex behavior is preserved.
- */
-class TablarFocusDelegate extends ItemNavigation {
-	onsapnext(): void {}
-	onsapprevious(): void {}
-	onsapnextmodifiers(): void {}
-	onsappreviousmodifiers(): void {}
-	onsaphome(): void {}
-	onsapend(): void {}
-	onsaphomemodifiers(): void {}
-	onsapendmodifiers(): void {}
-	onsappageup(): void {}
-	onsappagedown(): void {}
-}
 
 /**
  * @namespace ui5.misc.util.gridvis.tablar
@@ -286,7 +268,7 @@ export default class Tablar extends Control {
 
 	private _focusedItemIndex!: number;
 	private _rendererApi: TablarRendererApi | null = null;
-	private _itemNavigation!: TablarFocusDelegate | undefined;
+	private _itemNavigation!: NoNavigationItemDelegate | undefined;
 	private _domListenerController: AbortController | undefined;
 	/**
 	 * DragInfo and DropInfo are created and destroyed together as a single
@@ -325,7 +307,7 @@ export default class Tablar extends Control {
 		super.init();
 		this._focusedItemIndex = 0;
 		// @ts-expect-error: DOM refs are set in onAfterRendering.
-		this._itemNavigation = new TablarFocusDelegate(null, []);
+		this._itemNavigation = new NoNavigationItemDelegate(null, []);
 		this._itemNavigation.setCycling(false);
 		this.addEventDelegate(this._itemNavigation);
 	}
@@ -1132,7 +1114,7 @@ export default class Tablar extends Control {
 		};
 	}
 
-	/** Moves focus to the item at `index`. Roving tabindex is handled by {@link TablarFocusDelegate}. */
+	/** Moves focus to the item at `index`. Roving tabindex is handled by {@link NoNavigationItemDelegate}. */
 	private _focusItem(index: number): void {
 		const items = this.getItems();
 		if (index < 0 || index >= items.length) return;
