@@ -47,7 +47,7 @@ Cross-references: this audit is a structural twin of [`gridvis-advancedtablar.md
 - **Severity:** dx-paper-cut.
 - **Recommendation:** Mirror the AdvancedTablar F1 fix: add JSDoc on the aggregation explaining (a) content takes precedence over `title` / `subtitle`, (b) the cell does not size custom content automatically, (c) consumers manage overflow / padding / inner layout themselves.
 - **Effort:** XS.
-- **Status:** shipped (this branch). JSDoc added to the source aggregation declaration; matching JSDoc threaded into `TablarItem.gen.d.ts` for the settings interface and each generated content method, mirroring the AdvancedTablarItem pattern committed in the F1 ship. Per `feedback_jsdoc_ignore_generator.md`, the source JSDoc is the canonical record; the gen.d.ts edit is just to keep the published interface aligned with the sibling.
+- **Status:** shipped (this branch). JSDoc added to the source aggregation declaration in `TablarItem.ts`. The companion `TablarItem.gen.d.ts` is generator output and is intentionally left unchanged: per `feedback_jsdoc_ignore_generator.md` ("ignore generator mangling"), source JSDoc is the canonical record and the gen.d.ts is regenerated as a separate maintenance pass. A regen run during this audit produced verbose getter/setter boilerplate across every gen.d.ts in the repo (an upstream `@ui5/ts-interface-generator` version drift), so a clean regen is a separate chore tracked outside this branch.
 
 ### F2 (rejected): no V4-bound `Tablar` demo view
 
@@ -82,5 +82,5 @@ All findings shipped. F2-F5 rejected on review (F2 due to inherited V4 coverage,
 
 - [x] `npm run check` clean (run on the F1 commit).
 - [x] `TablarItem.ts` source JSDoc on `content` aggregation matches the AdvancedTablarItem F1 ship.
-- [x] `TablarItem.gen.d.ts` settings interface and content methods carry the same JSDoc, threaded manually per `feedback_jsdoc_ignore_generator.md` (the generator emits boilerplate noise across every method when re-run; only the necessary content-aggregation deltas are landed).
+- [ ] `TablarItem.gen.d.ts` lags the source JSDoc on `content`. Acceptable per `feedback_jsdoc_ignore_generator.md` ("ignore generator mangling"); a clean regen of all `*.gen.d.ts` files is a separate chore tracked outside this branch (current `@ui5/ts-interface-generator` produces verbose getter/setter boilerplate that the existing committed gen files do not have).
 - [x] No regression-test required (pure-doc fix, per CLAUDE.md "Bug fixes ship with regression tests" carve-out).
