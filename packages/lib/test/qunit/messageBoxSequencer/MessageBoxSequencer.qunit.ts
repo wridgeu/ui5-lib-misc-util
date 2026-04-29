@@ -27,6 +27,7 @@ interface MockDialog {
 	getId(): string;
 	attachAfterClose: sinon.SinonSpy | ((fn: () => void, listener: object) => void);
 	detachAfterClose: sinon.SinonSpy;
+	close?: sinon.SinonSpy;
 }
 
 const asDialog = (d: MockDialog) => d as unknown as Dialog;
@@ -105,6 +106,7 @@ QUnit.test(
 			getId: () => internals(seq)._dialogId,
 			attachAfterClose: this.spy(),
 			detachAfterClose: this.spy(),
+			close: this.spy(),
 		};
 		// _showAndAttach queries InstanceManager once after MessageBox.show
 		// to find the just-created dialog and cache it in _currentDialog.
@@ -150,6 +152,7 @@ QUnit.test(
 				attachedListener = listener;
 			},
 			detachAfterClose: this.spy(),
+			close: this.spy(),
 		};
 
 		const openDialogsStub = this.stub(InstanceManager, "getOpenDialogs");
@@ -207,6 +210,7 @@ QUnit.test(
 				attachedListener = listener;
 			},
 			detachAfterClose: this.spy(),
+			close: this.spy(),
 		};
 
 		const openDialogsStub = this.stub(InstanceManager, "getOpenDialogs");
@@ -252,23 +256,33 @@ QUnit.test(
 );
 
 QUnit.test(
-	"handleMessage after destroy is safe and does not call MessageBox.show",
+	"handleMessage after destroy is a no-op and does not call MessageBox.show",
 	function (this: sinon.SinonSandbox, assert: Assert) {
+		// Locks in the lens 4 invariant: a late caller (resolved promise,
+		// delayed timer, cross-app intent firing after Component.exit) must
+		// not be able to pop a stray dialog from a torn-down sequencer.
 		const showStub = this.stub(MessageBox, "show");
 		this.stub(InstanceManager, "getOpenDialogs").returns([]);
 
 		const seq = new MessageBoxSequencer();
 		seq.destroy();
 
-		// After destroy, calling handleMessage should not throw.
-		// Current implementation would still forward to MessageBox.show, but the
-		// afterCloseHandler guards against advancing on a destroyed instance.
-		// We assert no crash and that the destroyed flag is set.
 		assert.strictEqual(internals(seq)._destroyed, true, "destroyed flag set after destroy()");
 		assert.strictEqual(
 			internals(seq)._messageQueue.length,
 			0,
 			"Queue remains empty after destroy",
+		);
+
+		seq.handleMessage("late message");
+		assert.ok(
+			showStub.notCalled,
+			"handleMessage on a destroyed sequencer does not call MessageBox.show",
+		);
+		assert.strictEqual(
+			internals(seq)._messageQueue.length,
+			0,
+			"Queue is not appended to on a destroyed sequencer",
 		);
 
 		// Simulate invoking afterCloseHandler on a destroyed sequencer: should be a no-op
@@ -277,6 +291,48 @@ QUnit.test(
 			showStub.notCalled,
 			"No MessageBox.show triggered by afterCloseHandler on destroyed sequencer",
 		);
+	},
+);
+
+QUnit.test(
+	"destroy closes the in-flight dialog and detaches the afterClose listener",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		// Locks in the lens 4 invariant: an FLP app close (Component.exit
+		// calling destroy) must not strand the active sequencer dialog on
+		// screen for the next app to inherit. The detach must happen before
+		// close so MessageBox's own onclose still destroys the dialog while
+		// our afterClose listener no longer sees the close event.
+		const seq = new MessageBoxSequencer();
+		const closeSpy = this.spy();
+		const detachSpy = this.spy();
+		const fakeDialog = {
+			getId: () => internals(seq)._dialogId,
+			attachAfterClose: this.spy(),
+			detachAfterClose: detachSpy,
+			close: closeSpy,
+		};
+		this.stub(InstanceManager, "getOpenDialogs").returns([asDialog(fakeDialog)]);
+		this.stub(MessageBox, "show");
+
+		seq.handleMessage("active");
+		seq.handleMessage("queued behind active");
+
+		assert.strictEqual(
+			internals(seq)._messageQueue.length,
+			1,
+			"second message is queued behind the active dialog",
+		);
+
+		seq.destroy();
+
+		assert.ok(detachSpy.calledOnce, "afterClose listener detached on destroy");
+		assert.ok(closeSpy.calledOnce, "in-flight dialog closed on destroy");
+		assert.ok(
+			detachSpy.calledBefore(closeSpy),
+			"detach runs before close so afterClose does not dequeue into a destroyed sequencer",
+		);
+		assert.strictEqual(internals(seq)._messageQueue.length, 0, "queue is cleared on destroy");
+		assert.strictEqual(internals(seq)._destroyed, true, "destroyed flag set");
 	},
 );
 

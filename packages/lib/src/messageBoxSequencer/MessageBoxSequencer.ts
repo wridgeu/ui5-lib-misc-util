@@ -36,11 +36,16 @@ export default class MessageBoxSequencer extends BaseObject {
 	 * Shows a message or queues it if another MessageBox is already open.
 	 * Messages are displayed in FIFO order, one at a time.
 	 *
+	 * Calls after {@link destroy} are no-ops so a late callback (a resolved
+	 * promise, a delayed timer, an FLP cross-app intent firing after
+	 * `Component.exit`) cannot pop a stray dialog from a torn-down sequencer.
+	 *
 	 * @param message - The message text to display
 	 * @param options - Optional MessageBox.show() options (icon, title, actions, etc.)
 	 * @since 0.1.0
 	 */
 	public handleMessage(message: string, options?: object): void {
+		if (this._destroyed) return;
 		if (this._currentDialog) {
 			this._messageQueue.push({ message, options });
 			return;
@@ -90,13 +95,21 @@ export default class MessageBoxSequencer extends BaseObject {
 	}
 
 	/**
-	 * Detaches the active dialog's close listener, clears the queue, and
-	 * tears down the EventProvider.
+	 * Detaches the active dialog's close listener, closes the in-flight
+	 * dialog so an FLP app-close does not strand it on screen, clears the
+	 * queue, and tears down the EventProvider.
+	 *
+	 * The active dialog is closed (not destroyed directly) so `sap.m.MessageBox`'s
+	 * own onclose handler still runs and destroys the dialog itself. The
+	 * sequencer's afterClose listener is detached first to prevent it
+	 * dequeuing a follow-up message into the about-to-die sequencer.
+	 *
 	 * @since 0.1.0
 	 */
 	public destroy(): void {
 		if (this._currentDialog) {
 			this._currentDialog.detachAfterClose(this._afterCloseHandler, this);
+			this._currentDialog.close();
 			this._currentDialog = null;
 		}
 		this._messageQueue = [];
