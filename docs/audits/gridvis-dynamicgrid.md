@@ -95,4 +95,4 @@ All findings shipped. F2-F5 rejected on review (F2 due to inherited V4 coverage,
 - [x] README property and association tables for `DynamicGrid` match the source metadata in `packages/lib/src/gridvis/dynamicgrid/DynamicGrid.ts`.
 - [x] README accessibility bullet references `ariaLabelledBy` (association) and `tooltip` (standard property) instead of a non-existent `ariaLabel`.
 - [x] No regression-test required (pure-doc fix, per CLAUDE.md "Bug fixes ship with regression tests" carve-out).
-- [ ] Source-side `*.gen.d.ts` files for DynamicGrid are unchanged. Per `feedback_jsdoc_ignore_generator.md` ("ignore generator mangling"), source JSDoc is the canonical record and the gen.d.ts is regenerated as a separate maintenance pass; current `@ui5/ts-interface-generator` produces verbose getter/setter boilerplate the existing committed gen files do not have, so a clean regen is a separate chore tracked outside this branch.
+- [x] `*.gen.d.ts` files for DynamicGrid kept in sync via a branch-wide regen chore covering all gridvis siblings + scanner.
