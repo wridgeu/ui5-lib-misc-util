@@ -386,6 +386,28 @@ export default class Tablar extends Control {
 	}
 
 	/**
+	 * Constrains the framework `On`-position drop-zone indicator
+	 * (`.sapUiDnDIndicator`, painted by `sap.ui.core.dnd.DragAndDrop`) to the
+	 * bordered shell rather than the full root DOM ref. Without this hook the
+	 * indicator falls back to `getBoundingClientRect()` on the outer wrapper,
+	 * which since the header was added covers the title/subtitle band on top of
+	 * the shell. The shell is the actual drop surface; aligning the framework
+	 * indicator with it removes the visual artifact during drag.
+	 *
+	 * Returns the root rect as a safe fallback before first render or if the
+	 * shell node cannot be resolved.
+	 *
+	 * @returns Drop-area rectangle in viewport coordinates.
+	 */
+	public getDropAreaRect(): DOMRect {
+		const root = this.getDomRef() as HTMLElement | null;
+		const shell = root?.querySelector(
+			":scope > .ui5MiscUtilTablar__shell",
+		) as HTMLElement | null;
+		return (shell ?? root)!.getBoundingClientRect();
+	}
+
+	/**
 	 * Check whether a rectangle of the given span fits at the given position on
 	 * this grid, and if not, which existing items would collide.
 	 *
