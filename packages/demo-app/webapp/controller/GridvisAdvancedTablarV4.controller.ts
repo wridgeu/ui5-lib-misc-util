@@ -26,7 +26,7 @@ interface ViewState {
 }
 
 const STRIP_DEFAULT: ViewState["strip"] = {
-	text: "Live binding against a SAP-shaped V4 handling-unit service. Drag any non-locked sub-HU or material line to a free slot inside HU-T-1710-001 to PATCH HandlingUnitItem/GridColumn and HandlingUnitItem/GridRow back through the OData V4 model. The locked sub-HU (HU-1000003, EWMHUMovementChangeIsBlocked) cannot be picked up; dropping over its slot is also blocked. Property names mirror SAP S/4HANA OP_HANDLINGUNIT_0001 minus four demo-only Grid* annotations on the item.",
+	text: "Live binding against a SAP-shaped V4 handling-unit service. Drag any non-locked sub-HU or material line to a free slot inside HU-T-1710-001 to PATCH the per-item _LayoutPosition entity back through the OData V4 model. The locked sub-HU (HU-1000003, EWMHUMovementChangeIsBlocked) cannot be picked up; dropping over its slot is also blocked. Property names on HandlingUnit and HandlingUnitItem mirror SAP S/4HANA OP_HANDLINGUNIT_0001; HandlingUnitItemLayoutPosition is a side-store entity carrying coordinates, one of many shapes a real consumer might use.",
 	type: "Information",
 };
 
@@ -37,8 +37,10 @@ const STRIP_DEFAULT: ViewState["strip"] = {
  * _HandlingUnitItem navigation, which carries both nested-HU lines
  * (HandlingUnitTypeOfContent="2", HandlingUnitNestedExternalID set) and
  * material lines (HandlingUnitTypeOfContent="1", Material/Batch set).
- * Drag-drop writes back to per-item GridColumn / GridRow, synthetic
- * positional fields the demo adds on top of the standard SAP shape.
+ * Drag-drop writes back to a sibling HandlingUnitItemLayoutPosition entity
+ * reached through the _LayoutPosition navigation, demonstrating one shape
+ * a consumer might use to carry spatial coordinates alongside the standard
+ * EWM HU model.
  *
  * @namespace demo.util.app.controller
  */
@@ -92,11 +94,11 @@ export default class GridvisAdvancedTablarV4 extends BaseController {
 	 * Drop event. Fires on every drop including vetoed ones. With
 	 * `dragDropAutoUpdate: true` the control writes setColumn / setRow
 	 * (and span counterparts) on the AdvancedTablarItem only when
-	 * `result.success` is true; the TwoWay bindings then PATCH
-	 * HandlingUnitItem/GridColumn etc. through the V4 model. On a vetoed
-	 * drop the writeback is skipped and this handler returns early so
-	 * the BLOCKED entry recorded by `onHuDropRequested` is not duplicated
-	 * by a misleading "OK PATCH" line.
+	 * `result.success` is true; the TwoWay bindings then PATCH the
+	 * sibling HandlingUnitItemLayoutPosition entity through the V4 model.
+	 * On a vetoed drop the writeback is skipped and this handler returns
+	 * early so the BLOCKED entry recorded by `onHuDropRequested` is not
+	 * duplicated by a misleading "OK PATCH" line.
 	 */
 	public onHuDrop(event: AdvancedTablar$DropEvent): void {
 		const draggedItem = event.getParameter("draggedItem");
@@ -113,11 +115,11 @@ export default class GridvisAdvancedTablarV4 extends BaseController {
 				? `Swap with ${displacedPlacements.map((p) => p.item.getKey()).join(", ")}`
 				: "Plain move";
 		this._setStrip(
-			`PATCH committed for ${draggedItem?.getKey() ?? "?"} → GridColumn=${targetColumn}, GridRow=${targetRow}.`,
+			`PATCH committed for ${draggedItem?.getKey() ?? "?"} → _LayoutPosition Column=${targetColumn}, Row=${targetRow}.`,
 			"Success",
 		);
 		this._log({
-			label: `PATCH ${draggedItem?.getKey() ?? "?"} → GridColumn=${targetColumn}, GridRow=${targetRow}`,
+			label: `PATCH ${draggedItem?.getKey() ?? "?"} → _LayoutPosition Column=${targetColumn}, Row=${targetRow}`,
 			detail,
 			status: "OK",
 		});

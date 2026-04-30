@@ -24,8 +24,8 @@ Cross-references: this audit is a structural twin of [`gridvis-advancedtablar.md
 | TablarItem property     | EWM/V4 field source                                                                              |
 | ----------------------- | ------------------------------------------------------------------------------------------------ |
 | `key`                   | `HandlingUnit/Lenum`                                                                             |
-| `column`, `row`         | `HandlingUnit/GridColumn`, `HandlingUnit/GridRow`                                                |
-| `columnSpan`, `rowSpan` | `HandlingUnit/ColSpan`, `HandlingUnit/RowSpan` (omit for 1x1 slot grids; defaults are `1`)       |
+| `column`, `row`         | Consumer-modelled spatial source (see AdvancedTablar audit for shape options)                    |
+| `columnSpan`, `rowSpan` | Same source as `column`/`row`. Omit for 1x1 slot grids; defaults are `1`                         |
 | `title`                 | `HandlingUnit/Lenum` or `HandlingUnit/PackagingMaterial/Description`                             |
 | `subtitle`              | `HandlingUnit/Status`, `HandlingUnit/HUItems/$count`, or any short scalar via expression binding |
 | `state`                 | `HandlingUnit/Status` as CSS-class suffix                                                        |

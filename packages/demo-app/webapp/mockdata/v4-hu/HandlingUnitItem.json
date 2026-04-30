@@ -11,11 +11,7 @@
 		"Plant": "1710",
 		"StorageLocation": "171A",
 		"HandlingUnitQuantity": "0.000",
-		"HandlingUnitQuantityUnit": "",
-		"GridColumn": 1,
-		"GridRow": 1,
-		"GridColumnSpan": 1,
-		"GridRowSpan": 1
+		"HandlingUnitQuantityUnit": ""
 	},
 	{
 		"HandlingUnitExternalID": "HU-T-1710-001",
@@ -29,11 +25,7 @@
 		"Plant": "1710",
 		"StorageLocation": "171A",
 		"HandlingUnitQuantity": "0.000",
-		"HandlingUnitQuantityUnit": "",
-		"GridColumn": 2,
-		"GridRow": 1,
-		"GridColumnSpan": 1,
-		"GridRowSpan": 1
+		"HandlingUnitQuantityUnit": ""
 	},
 	{
 		"HandlingUnitExternalID": "HU-T-1710-001",
@@ -47,11 +39,7 @@
 		"Plant": "1710",
 		"StorageLocation": "171A",
 		"HandlingUnitQuantity": "0.000",
-		"HandlingUnitQuantityUnit": "",
-		"GridColumn": 4,
-		"GridRow": 1,
-		"GridColumnSpan": 1,
-		"GridRowSpan": 1
+		"HandlingUnitQuantityUnit": ""
 	},
 	{
 		"HandlingUnitExternalID": "HU-T-1710-001",
@@ -65,11 +53,7 @@
 		"Plant": "1710",
 		"StorageLocation": "171A",
 		"HandlingUnitQuantity": "0.000",
-		"HandlingUnitQuantityUnit": "",
-		"GridColumn": 1,
-		"GridRow": 2,
-		"GridColumnSpan": 2,
-		"GridRowSpan": 1
+		"HandlingUnitQuantityUnit": ""
 	},
 	{
 		"HandlingUnitExternalID": "HU-T-1710-001",
@@ -83,10 +67,6 @@
 		"Plant": "1710",
 		"StorageLocation": "171A",
 		"HandlingUnitQuantity": "50.000",
-		"HandlingUnitQuantityUnit": "EA",
-		"GridColumn": 4,
-		"GridRow": 2,
-		"GridColumnSpan": 1,
-		"GridRowSpan": 1
+		"HandlingUnitQuantityUnit": "EA"
 	}
 ]

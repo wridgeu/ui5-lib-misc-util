@@ -14,13 +14,15 @@
   the contained HU. Lock state lives on the HU header
   (EWMHUMovementChangeIsBlocked).
 
-  Demo-only annotations: GridColumn / GridRow / GridColumnSpan /
-  GridRowSpan on HandlingUnitItem. The real OP_HANDLINGUNIT_0001 service
-  does not carry positional layout fields; the demo adds them so the
-  AdvancedTablar control has somewhere to write back drag-drop targets.
-  Consumers wiring against a live service replace these with whatever
-  shape their layout extension uses (CDS extension, side-by-side store,
-  or none at all when the spatial UI is read-only).
+  HandlingUnitItemLayoutPosition is a side-store entity, not part of
+  OP_HANDLINGUNIT_0001. Real EWM does not expose a layout extension;
+  consumers wanting a spatial UI choose their own model. The shape
+  demonstrated here, a separate entity joined 1:1 to HandlingUnitItem and
+  bound through a navigation property, is one of many. Other shapes that
+  come to mind: a CDS extension on the HU item itself, deriving
+  coordinates from LogPos against HU-type dimensions, fixed grids implied
+  by packaging-material-type metadata. Plenty more besides. The control's
+  column / row / columnSpan / rowSpan accept any source.
 
   StorageBin is exposed only as a scalar string on the HU header. Real
   EWM serves bins through a separate service (technical name
@@ -87,11 +89,6 @@
         <Property Name="StorageLocation" Type="Edm.String" MaxLength="4"/>
         <Property Name="HandlingUnitQuantity" Type="Edm.Decimal" Precision="15" Scale="3"/>
         <Property Name="HandlingUnitQuantityUnit" Type="Edm.String" MaxLength="3"/>
-        <!-- Demo-only positional annotations; not part of OP_HANDLINGUNIT_0001. -->
-        <Property Name="GridColumn" Type="Edm.Int32"/>
-        <Property Name="GridRow" Type="Edm.Int32"/>
-        <Property Name="GridColumnSpan" Type="Edm.Int32"/>
-        <Property Name="GridRowSpan" Type="Edm.Int32"/>
         <NavigationProperty Name="_HandlingUnit"
           Type="SAP__self.HandlingUnitType" Partner="_HandlingUnitItem">
           <ReferentialConstraint Property="HandlingUnitExternalID" ReferencedProperty="HandlingUnitExternalID"/>
@@ -102,6 +99,29 @@
           <ReferentialConstraint Property="HandlingUnitNestedExternalID" ReferencedProperty="HandlingUnitExternalID"/>
           <ReferentialConstraint Property="Warehouse" ReferencedProperty="Warehouse"/>
         </NavigationProperty>
+        <NavigationProperty Name="_LayoutPosition"
+          Type="SAP__self.HandlingUnitItemLayoutPositionType" Partner="_HandlingUnitItem"/>
+      </EntityType>
+
+      <EntityType Name="HandlingUnitItemLayoutPositionType">
+        <Key>
+          <PropertyRef Name="HandlingUnitExternalID"/>
+          <PropertyRef Name="Warehouse"/>
+          <PropertyRef Name="StockItemUUID"/>
+        </Key>
+        <Property Name="HandlingUnitExternalID" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="Warehouse" Type="Edm.String" Nullable="false" MaxLength="4"/>
+        <Property Name="StockItemUUID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Column" Type="Edm.Int32"/>
+        <Property Name="Row" Type="Edm.Int32"/>
+        <Property Name="ColumnSpan" Type="Edm.Int32"/>
+        <Property Name="RowSpan" Type="Edm.Int32"/>
+        <NavigationProperty Name="_HandlingUnitItem"
+          Type="SAP__self.HandlingUnitItemType" Partner="_LayoutPosition">
+          <ReferentialConstraint Property="HandlingUnitExternalID" ReferencedProperty="HandlingUnitExternalID"/>
+          <ReferentialConstraint Property="Warehouse" ReferencedProperty="Warehouse"/>
+          <ReferentialConstraint Property="StockItemUUID" ReferencedProperty="StockItemUUID"/>
+        </NavigationProperty>
       </EntityType>
 
       <EntityContainer Name="EntityContainer">
@@ -111,6 +131,10 @@
         <EntitySet Name="HandlingUnitItem" EntityType="SAP__self.HandlingUnitItemType">
           <NavigationPropertyBinding Path="_HandlingUnit" Target="HandlingUnit"/>
           <NavigationPropertyBinding Path="_NestedHandlingUnit" Target="HandlingUnit"/>
+          <NavigationPropertyBinding Path="_LayoutPosition" Target="HandlingUnitItemLayoutPosition"/>
+        </EntitySet>
+        <EntitySet Name="HandlingUnitItemLayoutPosition" EntityType="SAP__self.HandlingUnitItemLayoutPositionType">
+          <NavigationPropertyBinding Path="_HandlingUnitItem" Target="HandlingUnitItem"/>
         </EntitySet>
       </EntityContainer>
 

@@ -1052,8 +1052,8 @@ The parent HU is bound as the Panel's context. The AdvancedTablar's `items` bind
         items="{
             path: 'v4hu>_HandlingUnitItem',
             parameters: {
-                '$expand': '_NestedHandlingUnit',
-                '$orderby': 'GridRow,GridColumn'
+                '$expand': '_NestedHandlingUnit,_LayoutPosition',
+                '$orderby': '_LayoutPosition/Row,_LayoutPosition/Column'
             }
         }"
         drop=".onHuDrop"
@@ -1061,10 +1061,10 @@ The parent HU is bound as the Panel's context. The AdvancedTablar's `items` bind
         <advancedtablar:items>
             <advancedtablar:AdvancedTablarItem
                 key="{v4hu>StockItemUUID}"
-                column="{ path: 'v4hu>GridColumn', mode: 'TwoWay' }"
-                row="{ path: 'v4hu>GridRow', mode: 'TwoWay' }"
-                columnSpan="{ path: 'v4hu>GridColumnSpan', mode: 'TwoWay' }"
-                rowSpan="{ path: 'v4hu>GridRowSpan', mode: 'TwoWay' }"
+                column="{ path: 'v4hu>_LayoutPosition/Column', mode: 'TwoWay' }"
+                row="{ path: 'v4hu>_LayoutPosition/Row', mode: 'TwoWay' }"
+                columnSpan="{ path: 'v4hu>_LayoutPosition/ColumnSpan', mode: 'TwoWay' }"
+                rowSpan="{ path: 'v4hu>_LayoutPosition/RowSpan', mode: 'TwoWay' }"
                 title="{
                     parts: [
                         'v4hu>HandlingUnitTypeOfContent',
@@ -1107,7 +1107,7 @@ Only boolean parts need the override. String parts like `HandlingUnitTypeOfConte
 
 ### `dragDropAutoUpdate: true` for V4 TwoWay binding
 
-`dragDropAutoUpdate="true"` tells `AdvancedTablar` to call `setColumn` and `setRow` (and the span counterparts) on the `AdvancedTablarItem` immediately when a drop is committed. Because the coordinates are bound `TwoWay`, each setter triggers a V4 PATCH against `_HandlingUnitItem(StockItemUUID=...)`, batched under the `$$updateGroupId` declared on the Panel context binding.
+`dragDropAutoUpdate="true"` tells `AdvancedTablar` to call `setColumn` and `setRow` (and the span counterparts) on the `AdvancedTablarItem` immediately when a drop is committed. Because the coordinates are bound `TwoWay` through the `_LayoutPosition` navigation, each setter triggers a V4 PATCH against the sibling `HandlingUnitItemLayoutPosition` entity, batched under the `$$updateGroupId` declared on the Panel context binding.
 
 The `result.success` guard in the `drop` handler is the complement: when a `dropRequested` handler calls `event.preventDefault()`, the control records the veto, fires `drop` with `result.success = false`, and skips the setter calls. The handler can return early without logging a misleading success entry.
 
@@ -1138,7 +1138,7 @@ public onHuDrop(event: AdvancedTablar$DropEvent): void {
     if (!result.success) return;
 
     this._log({
-        label: `PATCH ${draggedItem?.getKey() ?? "?"} -> GridColumn=${targetColumn}, GridRow=${targetRow}`,
+        label: `PATCH ${draggedItem?.getKey() ?? "?"} -> _LayoutPosition Column=${targetColumn}, Row=${targetRow}`,
         detail: "Plain move",
         status: "OK",
     });
@@ -1210,9 +1210,11 @@ export function formatHuItemTitle(
 
 Lifted from [`webapp/model/formatter.ts`](webapp/model/formatter.ts).
 
-### `Grid*` annotation fields are demo-only
+### `_LayoutPosition` is a demo-only side-store
 
-`GridColumn`, `GridRow`, `GridColumnSpan`, and `GridRowSpan` are synthetic positional fields the demo adds to the mock `HandlingUnitItem` entity. The real `OP_HANDLINGUNIT_0001` OData service does not carry them. Consumers wiring `AdvancedTablar` against a live EWM endpoint must extend the CDS view (or equivalent OData annotation layer) to expose positional fields, or maintain a side-by-side store that maps `StockItemUUID` to grid coordinates.
+`HandlingUnitItemLayoutPosition` is a sibling entity the demo carves alongside `HandlingUnitItem`, joined 1:1 via the `_LayoutPosition` navigation. It is not part of real `OP_HANDLINGUNIT_0001`. Real EWM does not expose a layout extension; consumers wanting a spatial UI choose their own model.
+
+The shape demonstrated here is one of many. Other shapes that come to mind: a CDS extension on the HU item itself, deriving coordinates from `LogPos` against HU-type dimensions, or fixed grids implied by packaging-material-type metadata. Plenty more besides. The point is that the control's `column` / `row` / `columnSpan` / `rowSpan` accept any source; the demo wires one of them.
 
 The remaining mapping (`HandlingUnitTypeOfContent`, `HandlingUnitNestedExternalID`, `Material`, `_NestedHandlingUnit/EWMHUMovementChangeIsBlocked`, and the other boolean flags) mirrors the real `OP_HANDLINGUNIT_0001` shape and requires no extension.
 

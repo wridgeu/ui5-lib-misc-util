@@ -4,6 +4,12 @@
 // binding on items. The point of these tests is the binding wiring itself,
 // that AdvancedTablar's internal position writes propagate back through TwoWay
 // bindings, and that a vetoing dropRequested handler leaves the model untouched.
+//
+// The fixture mirrors the V4 EWM mockserver shape: HandlingUnitItem rows carry
+// only domain fields, while spatial coordinates live on a sibling
+// HandlingUnitItemLayoutPosition entity reached through the _LayoutPosition
+// navigation. JSONModel embeds the navigated object inline so the same property
+// paths used in the demo view (`_LayoutPosition/Column` etc.) resolve.
 import JSONModel from "sap/ui/model/json/JSONModel";
 import AdvancedTablar, {
 	type $AdvancedTablarSettings,
@@ -22,16 +28,38 @@ interface UpdatePositionsInternals {
 	): void;
 }
 
+interface LayoutPositionFixture {
+	Column: number;
+	Row: number;
+	ColumnSpan: number;
+	RowSpan: number;
+}
+
 interface HuItemFixture {
 	HandlingUnitNestedExternalID: string;
-	GridColumn: number;
-	GridRow: number;
-	GridColumnSpan: number;
-	GridRowSpan: number;
+	_LayoutPosition: LayoutPositionFixture;
 }
 
 function makeModel(rows: HuItemFixture[]): JSONModel {
 	return new JSONModel({ HandlingUnitItem: rows });
+}
+
+function makeRow(
+	id: string,
+	column: number,
+	row: number,
+	columnSpan = 1,
+	rowSpan = 1,
+): HuItemFixture {
+	return {
+		HandlingUnitNestedExternalID: id,
+		_LayoutPosition: {
+			Column: column,
+			Row: row,
+			ColumnSpan: columnSpan,
+			RowSpan: rowSpan,
+		},
+	};
 }
 
 function bindV4(model: JSONModel, settings?: $AdvancedTablarSettings): AdvancedTablar {
@@ -46,10 +74,10 @@ function bindV4(model: JSONModel, settings?: $AdvancedTablarSettings): AdvancedT
 	advancedtablar.setModel(model);
 	const templateSettings: $AdvancedTablarItemSettings = {
 		key: { path: "HandlingUnitNestedExternalID" },
-		column: { path: "GridColumn", mode: "TwoWay" },
-		row: { path: "GridRow", mode: "TwoWay" },
-		columnSpan: { path: "GridColumnSpan", mode: "TwoWay" },
-		rowSpan: { path: "GridRowSpan", mode: "TwoWay" },
+		column: { path: "_LayoutPosition/Column", mode: "TwoWay" },
+		row: { path: "_LayoutPosition/Row", mode: "TwoWay" },
+		columnSpan: { path: "_LayoutPosition/ColumnSpan", mode: "TwoWay" },
+		rowSpan: { path: "_LayoutPosition/RowSpan", mode: "TwoWay" },
 	};
 	advancedtablar.bindAggregation("items", {
 		path: "/HandlingUnitItem",
@@ -66,27 +94,9 @@ QUnit.module("AdvancedTablar V4 binding - aggregation");
 
 QUnit.test("items aggregation populates from a JSONModel array", (assert: Assert) => {
 	const model = makeModel([
-		{
-			HandlingUnitNestedExternalID: "HU-1000001",
-			GridColumn: 1,
-			GridRow: 1,
-			GridColumnSpan: 1,
-			GridRowSpan: 1,
-		},
-		{
-			HandlingUnitNestedExternalID: "HU-1000002",
-			GridColumn: 2,
-			GridRow: 1,
-			GridColumnSpan: 2,
-			GridRowSpan: 1,
-		},
-		{
-			HandlingUnitNestedExternalID: "HU-1000003",
-			GridColumn: 1,
-			GridRow: 2,
-			GridColumnSpan: 1,
-			GridRowSpan: 1,
-		},
+		makeRow("HU-1000001", 1, 1),
+		makeRow("HU-1000002", 2, 1, 2, 1),
+		makeRow("HU-1000003", 1, 2),
 	]);
 	const advancedtablar = bindV4(model);
 
@@ -102,34 +112,11 @@ QUnit.test("items aggregation populates from a JSONModel array", (assert: Assert
 });
 
 QUnit.test("model array changes flow through to the items aggregation", (assert: Assert) => {
-	const model = makeModel([
-		{
-			HandlingUnitNestedExternalID: "HU-A",
-			GridColumn: 1,
-			GridRow: 1,
-			GridColumnSpan: 1,
-			GridRowSpan: 1,
-		},
-	]);
+	const model = makeModel([makeRow("HU-A", 1, 1)]);
 	const advancedtablar = bindV4(model);
 	assert.strictEqual(advancedtablar.getItems().length, 1, "Initial single row");
 
-	model.setProperty("/HandlingUnitItem", [
-		{
-			HandlingUnitNestedExternalID: "HU-A",
-			GridColumn: 1,
-			GridRow: 1,
-			GridColumnSpan: 1,
-			GridRowSpan: 1,
-		},
-		{
-			HandlingUnitNestedExternalID: "HU-B",
-			GridColumn: 2,
-			GridRow: 1,
-			GridColumnSpan: 1,
-			GridRowSpan: 1,
-		},
-	]);
+	model.setProperty("/HandlingUnitItem", [makeRow("HU-A", 1, 1), makeRow("HU-B", 2, 1)]);
 	const items = advancedtablar.getItems();
 	assert.strictEqual(items.length, 2, "Aggregation re-bound to two rows");
 	assert.strictEqual(items[1].getKey(), "HU-B", "Second row key");
@@ -144,15 +131,7 @@ QUnit.test("model array changes flow through to the items aggregation", (assert:
 QUnit.module("AdvancedTablar V4 binding - TwoWay writeback");
 
 QUnit.test("move action writes new column/row back through TwoWay binding", (assert: Assert) => {
-	const model = makeModel([
-		{
-			HandlingUnitNestedExternalID: "HU-1000001",
-			GridColumn: 1,
-			GridRow: 1,
-			GridColumnSpan: 1,
-			GridRowSpan: 1,
-		},
-	]);
+	const model = makeModel([makeRow("HU-1000001", 1, 1)]);
 	const advancedtablar = bindV4(model);
 	const dragged = advancedtablar.getItems()[0];
 
@@ -160,8 +139,8 @@ QUnit.test("move action writes new column/row back through TwoWay binding", (ass
 	internals._updateItemPositions(dragged, 3, 2, []);
 
 	const row = (model.getProperty("/HandlingUnitItem") as HuItemFixture[])[0];
-	assert.strictEqual(row.GridColumn, 3, "Model column updated");
-	assert.strictEqual(row.GridRow, 2, "Model row updated");
+	assert.strictEqual(row._LayoutPosition.Column, 3, "Model column updated");
+	assert.strictEqual(row._LayoutPosition.Row, 2, "Model row updated");
 
 	advancedtablar.destroy();
 	model.destroy();
@@ -170,22 +149,7 @@ QUnit.test("move action writes new column/row back through TwoWay binding", (ass
 QUnit.test(
 	"swap action writes displaced placements back through TwoWay binding",
 	(assert: Assert) => {
-		const model = makeModel([
-			{
-				HandlingUnitNestedExternalID: "HU-1000001",
-				GridColumn: 1,
-				GridRow: 1,
-				GridColumnSpan: 1,
-				GridRowSpan: 1,
-			},
-			{
-				HandlingUnitNestedExternalID: "HU-1000002",
-				GridColumn: 2,
-				GridRow: 1,
-				GridColumnSpan: 1,
-				GridRowSpan: 1,
-			},
-		]);
+		const model = makeModel([makeRow("HU-1000001", 1, 1), makeRow("HU-1000002", 2, 1)]);
 		const advancedtablar = bindV4(model);
 		const [dragged, displaced] = advancedtablar.getItems();
 
@@ -193,10 +157,18 @@ QUnit.test(
 		internals._updateItemPositions(dragged, 2, 1, [{ item: displaced, column: 1, row: 1 }]);
 
 		const rows = model.getProperty("/HandlingUnitItem") as HuItemFixture[];
-		assert.strictEqual(rows[0].GridColumn, 2, "Dragged HU column updated to swap target");
-		assert.strictEqual(rows[1].GridColumn, 1, "Displaced HU column updated to dragged source");
-		assert.strictEqual(rows[0].GridRow, 1, "Rows unchanged on horizontal swap");
-		assert.strictEqual(rows[1].GridRow, 1, "Rows unchanged on horizontal swap");
+		assert.strictEqual(
+			rows[0]._LayoutPosition.Column,
+			2,
+			"Dragged HU column updated to swap target",
+		);
+		assert.strictEqual(
+			rows[1]._LayoutPosition.Column,
+			1,
+			"Displaced HU column updated to dragged source",
+		);
+		assert.strictEqual(rows[0]._LayoutPosition.Row, 1, "Rows unchanged on horizontal swap");
+		assert.strictEqual(rows[1]._LayoutPosition.Row, 1, "Rows unchanged on horizontal swap");
 
 		advancedtablar.destroy();
 		model.destroy();
@@ -216,15 +188,7 @@ QUnit.test(
 		// to the bound properties itself. This mirrors the V4 demo's controlled
 		// update flow where drop is observed and the model is updated by the
 		// consumer once the OData call returns.
-		const model = makeModel([
-			{
-				HandlingUnitNestedExternalID: "HU-1000001",
-				GridColumn: 1,
-				GridRow: 1,
-				GridColumnSpan: 1,
-				GridRowSpan: 1,
-			},
-		]);
+		const model = makeModel([makeRow("HU-1000001", 1, 1)]);
 		const advancedtablar = bindV4(model, { dragDropAutoUpdate: false });
 		assert.strictEqual(
 			advancedtablar.getDragDropAutoUpdate(),
@@ -237,8 +201,8 @@ QUnit.test(
 		// The test asserts the binding contract: until the consumer writes the
 		// model, the model row stays at its original coordinates.
 		const row = (model.getProperty("/HandlingUnitItem") as HuItemFixture[])[0];
-		assert.strictEqual(row.GridColumn, 1, "Model column unchanged");
-		assert.strictEqual(row.GridRow, 1, "Model row unchanged");
+		assert.strictEqual(row._LayoutPosition.Column, 1, "Model column unchanged");
+		assert.strictEqual(row._LayoutPosition.Row, 1, "Model row unchanged");
 
 		advancedtablar.destroy();
 		model.destroy();
@@ -252,15 +216,7 @@ QUnit.test(
 		// preventDefaults dropRequested. Asserting that contract by attaching
 		// a veto listener and checking that a hypothetical drop sequence on
 		// the same row coordinates leaves model state intact.
-		const model = makeModel([
-			{
-				HandlingUnitNestedExternalID: "HU-1000001",
-				GridColumn: 1,
-				GridRow: 1,
-				GridColumnSpan: 1,
-				GridRowSpan: 1,
-			},
-		]);
+		const model = makeModel([makeRow("HU-1000001", 1, 1)]);
 		const advancedtablar = bindV4(model);
 		const dragged = advancedtablar.getItems()[0];
 
@@ -285,8 +241,8 @@ QUnit.test(
 		assert.strictEqual(allowed, false, "fireDropRequested returned false after preventDefault");
 
 		const row = (model.getProperty("/HandlingUnitItem") as HuItemFixture[])[0];
-		assert.strictEqual(row.GridColumn, 1, "Model column unchanged after veto");
-		assert.strictEqual(row.GridRow, 1, "Model row unchanged after veto");
+		assert.strictEqual(row._LayoutPosition.Column, 1, "Model column unchanged after veto");
+		assert.strictEqual(row._LayoutPosition.Row, 1, "Model row unchanged after veto");
 
 		advancedtablar.destroy();
 		model.destroy();

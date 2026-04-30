@@ -38,8 +38,8 @@
 						items="{
 							path: 'v4hu>_HandlingUnitItem',
 							parameters: {
-								'$expand': '_NestedHandlingUnit',
-								'$orderby': 'GridRow,GridColumn'
+								'$expand': '_NestedHandlingUnit,_LayoutPosition',
+								'$orderby': '_LayoutPosition/Row,_LayoutPosition/Column'
 							}
 						}"
 						drop=".onHuDrop"
@@ -47,10 +47,10 @@
 						<advancedtablar:items>
 							<advancedtablar:AdvancedTablarItem
 								key="{v4hu>StockItemUUID}"
-								column="{ path: 'v4hu>GridColumn', mode: 'TwoWay' }"
-								row="{ path: 'v4hu>GridRow', mode: 'TwoWay' }"
-								columnSpan="{ path: 'v4hu>GridColumnSpan', mode: 'TwoWay' }"
-								rowSpan="{ path: 'v4hu>GridRowSpan', mode: 'TwoWay' }"
+								column="{ path: 'v4hu>_LayoutPosition/Column', mode: 'TwoWay' }"
+								row="{ path: 'v4hu>_LayoutPosition/Row', mode: 'TwoWay' }"
+								columnSpan="{ path: 'v4hu>_LayoutPosition/ColumnSpan', mode: 'TwoWay' }"
+								rowSpan="{ path: 'v4hu>_LayoutPosition/RowSpan', mode: 'TwoWay' }"
 								title="{
 									parts: [
 										'v4hu>HandlingUnitTypeOfContent',
