@@ -18,6 +18,7 @@ const tests = [
 	"gridvis/advancedtablar/AdvancedTablar",
 	"gridvis/advancedtablar/AdvancedTablarGridHelper",
 	"gridvis/advancedtablar/AdvancedTablarItem",
+	"gridvis/advancedtablar/AdvancedTablarV4Binding",
 	"gridvis/tote/Tote",
 	"gridvis/tote/ToteGridHelper",
 	"gridvis/tote/ToteSegment",

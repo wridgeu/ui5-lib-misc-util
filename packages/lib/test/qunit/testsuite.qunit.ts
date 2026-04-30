@@ -74,6 +74,9 @@ export default {
 		"gridvis/advancedtablar/AdvancedTablarItem": {
 			title: "QUnit Tests for ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
 		},
+		"gridvis/advancedtablar/AdvancedTablarV4Binding": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.advancedtablar V4 binding round-trip",
+		},
 		"gridvis/tote/Tote": {
 			title: "QUnit Tests for ui5.misc.util.gridvis.tote.Tote",
 		},
