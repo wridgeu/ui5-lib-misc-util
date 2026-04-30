@@ -445,3 +445,4 @@ All new symbols and reshaped existing symbols use `@since 0.1.0`. The library is
 - Binary frame handling. Layer 1 stays string-typed in `send` and `message.data`; binary support is a separate redesign.
 - Shipping additional default codecs (e.g. `JsonRpcCodec`, `TopicPayloadCodec`). The plain function options on the router make this easy to add later without breaking the existing call sites.
 - A `MessageBus` aggregate (one event bus across multiple WebSocket connections) is a separate composition layer above the router; not addressed here.
+- WS-to-OData bridge (when a push frame should trigger an OData cache refresh or `requestSideEffects`): decided as a consumer concern in [docs/specs/2026-04-30-websocket-to-odata-bridge.md](2026-04-30-websocket-to-odata-bridge.md).
