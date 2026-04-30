@@ -1,0 +1,93 @@
+import NumberFormat from "sap/ui/core/format/NumberFormat";
+
+/**
+ * Locale-aware number-with-unit formatter for the EWM HU demo.
+ *
+ * Real EWM consumers in non-English locales expect locale-correct grouping
+ * and decimal separators (e.g. "1.234,500 KG" in de-DE), so the demo binds
+ * weight and quantity through NumberFormat instead of literal string
+ * concatenation. NumberFormat picks up the current Localization locale
+ * implicitly when no explicit locale argument is passed.
+ */
+export function formatQuantityWithUnit(
+	amount: number | string | null | undefined,
+	unit: string | null | undefined,
+): string {
+	if (amount === null || amount === undefined || amount === "") return "";
+	const numeric = typeof amount === "string" ? Number.parseFloat(amount) : amount;
+	if (!Number.isFinite(numeric)) return "";
+	const fmt = NumberFormat.getFloatInstance({ decimals: 3 });
+	const cleanUnit = (unit ?? "").trim();
+	const formatted = fmt.format(numeric);
+	return cleanUnit ? `${formatted} ${cleanUnit}` : formatted;
+}
+
+/**
+ * Maps an HU header's EWM lock flags onto the demo's EWM-status state
+ * classes (see webapp/css/gridvis-ewm-status.css). Movement-blocked is
+ * the strongest signal, then content-blocked, then closed, with the
+ * default in-stock case last. Material (HandlingUnitTypeOfContent="1")
+ * items fall through this mapping when the nested-HU branch is empty.
+ */
+export function formatEwmHuState(
+	typeOfContent: string | null | undefined,
+	movementBlocked: boolean | null | undefined,
+	contentBlocked: boolean | null | undefined,
+	isClosed: boolean | null | undefined,
+	inStock: boolean | null | undefined,
+): string {
+	if (typeOfContent === "1") return "Material";
+	if (movementBlocked) return "MovementBlocked";
+	if (contentBlocked) return "ContentBlocked";
+	if (isClosed) return "Closed";
+	if (inStock) return "InStock";
+	return "";
+}
+
+/**
+ * Tile title formatter. Nested-HU items (HandlingUnitTypeOfContent="2")
+ * show the nested HU's external ID; material items show the material
+ * number. Real EWM tiles often show the material description in
+ * addition; the demo keeps the tile compact and surfaces the description
+ * elsewhere (tooltip, side pane).
+ */
+export function formatHuItemTitle(
+	typeOfContent: string | null | undefined,
+	nestedExternalID: string | null | undefined,
+	material: string | null | undefined,
+): string {
+	if (typeOfContent === "2") return nestedExternalID ?? "";
+	if (typeOfContent === "1") return material ?? "";
+	return "";
+}
+
+/**
+ * Tile subtitle formatter. Nested-HU items show their gross weight (read
+ * through the _NestedHandlingUnit navigation); material items show
+ * Quantity + UoM. Both flow through the locale-aware NumberFormat above.
+ */
+export function formatHuItemSubtitle(
+	typeOfContent: string | null | undefined,
+	nestedGrossWeight: number | string | null | undefined,
+	nestedWeightUnit: string | null | undefined,
+	quantity: number | string | null | undefined,
+	quantityUnit: string | null | undefined,
+): string {
+	if (typeOfContent === "2") return formatQuantityWithUnit(nestedGrossWeight, nestedWeightUnit);
+	if (typeOfContent === "1") return formatQuantityWithUnit(quantity, quantityUnit);
+	return "";
+}
+
+/**
+ * Tile-level locked formatter. Only nested-HU items are lockable in this
+ * demo, mirroring real EWM where movement-block / content-block are
+ * header-level flags on the contained HU. Material items default to
+ * unlocked (the parent's content-block flag, if any, governs the
+ * collection's mutability at a higher level than the per-item drag).
+ */
+export function formatHuItemLocked(
+	typeOfContent: string | null | undefined,
+	nestedMovementBlocked: boolean | null | undefined,
+): boolean {
+	return typeOfContent === "2" && Boolean(nestedMovementBlocked);
+}

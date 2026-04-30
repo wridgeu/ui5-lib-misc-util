@@ -30,7 +30,7 @@
 				}
 			},
 			"ewmV4Hu": {
-				"uri": "/sap/opu/odata4/sap/api_handlingunit/srvd_a2x/sap/api_handlingunit/0001/",
+				"uri": "/sap/opu/odata4/sap/api_handlingunit/srvd_a2x/sap/handlingunit/0001/",
 				"type": "OData",
 				"settings": {
 					"odataVersion": "4.0",
@@ -60,6 +60,9 @@
 				},
 				{
 					"uri": "css/gridvis-dynamicgrid-states.css"
+				},
+				{
+					"uri": "css/gridvis-ewm-status.css"
 				}
 			]
 		},

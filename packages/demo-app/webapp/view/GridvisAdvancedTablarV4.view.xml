@@ -10,12 +10,18 @@
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<MessageStrip
-					text="Live binding against the V4 EWM mock service. Drag any non-locked HU to a free slot to PATCH HandlingUnit/GridColumn and HandlingUnit/GridRow back through the OData V4 model. The locked HU (HU-1000003) cannot be picked up; dropping over its slot is also blocked. The control reads only the items collection; no consumer-side reshape between the OData payload and the AdvancedTablar item contract."
-					type="Information"
+					text="{viewState>/strip/text}"
+					type="{viewState>/strip/type}"
 					showIcon="true"
 					class="sapUiSmallMarginBottom" />
 
-				<Panel headerText="Warehouse 1710 — handling units (V4)" class="sapUiSmallMarginBottom">
+				<Panel
+					headerText="Top HU HU-T-1710-001: sub-handling units"
+					class="sapUiSmallMarginBottom"
+					binding="{
+						path: 'v4hu>/HandlingUnit(HandlingUnitExternalID=\'HU-T-1710-001\',Warehouse=\'1710\')',
+						parameters: { '$$updateGroupId': 'huGroup' }
+					}">
 					<advancedtablar:AdvancedTablar
 						id="huGrid"
 						width="38rem"
@@ -27,11 +33,12 @@
 						design="Grey"
 						dragDropEnabled="true"
 						dragDropAutoUpdate="true"
-						title="Floor map"
-						subtitle="HUs grouped by storage bin"
+						title="Tablar layout"
+						subtitle="Sub-HUs and material lines packed in HU-T-1710-001"
 						items="{
-							path: 'v4hu>/HandlingUnit',
+							path: 'v4hu>_HandlingUnitItem',
 							parameters: {
+								'$expand': '_NestedHandlingUnit',
 								'$orderby': 'GridRow,GridColumn'
 							}
 						}"
@@ -39,21 +46,52 @@
 						dropRequested=".onHuDropRequested">
 						<advancedtablar:items>
 							<advancedtablar:AdvancedTablarItem
-								key="{v4hu>HandlingUnit}"
+								key="{v4hu>StockItemUUID}"
 								column="{ path: 'v4hu>GridColumn', mode: 'TwoWay' }"
 								row="{ path: 'v4hu>GridRow', mode: 'TwoWay' }"
-								columnSpan="{ path: 'v4hu>ColSpan', mode: 'TwoWay' }"
-								rowSpan="{ path: 'v4hu>RowSpan', mode: 'TwoWay' }"
-								title="{v4hu>HandlingUnit}"
-								subtitle="{= ${v4hu>GrossWeight} + ' ' + ${v4hu>WeightUnit} }"
-								state="{v4hu>Status}"
-								locked="{v4hu>Locked}" />
+								columnSpan="{ path: 'v4hu>GridColumnSpan', mode: 'TwoWay' }"
+								rowSpan="{ path: 'v4hu>GridRowSpan', mode: 'TwoWay' }"
+								title="{
+									parts: [
+										'v4hu>HandlingUnitTypeOfContent',
+										'v4hu>HandlingUnitNestedExternalID',
+										'v4hu>Material'
+									],
+									formatter: '.formatter.formatHuItemTitle'
+								}"
+								subtitle="{
+									parts: [
+										'v4hu>HandlingUnitTypeOfContent',
+										'v4hu>_NestedHandlingUnit/GrossWeight',
+										'v4hu>_NestedHandlingUnit/WeightUnit',
+										'v4hu>HandlingUnitQuantity',
+										'v4hu>HandlingUnitQuantityUnit'
+									],
+									formatter: '.formatter.formatHuItemSubtitle'
+								}"
+								state="{
+									parts: [
+										{ path: 'v4hu>HandlingUnitTypeOfContent' },
+										{ path: 'v4hu>_NestedHandlingUnit/EWMHUMovementChangeIsBlocked', targetType: 'any' },
+										{ path: 'v4hu>_NestedHandlingUnit/EWMHUContentChangeIsBlocked', targetType: 'any' },
+										{ path: 'v4hu>_NestedHandlingUnit/HandlingUnitIsClosed', targetType: 'any' },
+										{ path: 'v4hu>_NestedHandlingUnit/EWMHandlingUnitIsInStock', targetType: 'any' }
+									],
+									formatter: '.formatter.formatEwmHuState'
+								}"
+								locked="{
+									parts: [
+										{ path: 'v4hu>HandlingUnitTypeOfContent', targetType: 'any' },
+										{ path: 'v4hu>_NestedHandlingUnit/EWMHUMovementChangeIsBlocked', targetType: 'any' }
+									],
+									formatter: '.formatter.formatHuItemLocked'
+								}" />
 						</advancedtablar:items>
 					</advancedtablar:AdvancedTablar>
 				</Panel>
 
 				<Panel headerText="V4 round-trip log" expandable="true" expanded="true">
-					<List items="{round>/entries}" noDataText="No round-trips yet. Drag a HU to record one.">
+					<List items="{round>/entries}" noDataText="No round-trips yet. Drag a HU item to record one.">
 						<StandardListItem
 							title="{round>label}"
 							description="{round>detail}"
