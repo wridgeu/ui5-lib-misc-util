@@ -329,8 +329,6 @@ export default class AdvancedTablar extends Control {
 			 *
 			 * Effective resize requires this flag, the per-item `resizable` flag, and
 			 * the absence of the per-item `locked` flag. Locked beats resizable.
-			 *
-			 * @since 0.1.0
 			 */
 			resizeEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
 		},

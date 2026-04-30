@@ -113,7 +113,6 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * and binds the forwarded delegates to the wrapped model.
 	 *
 	 * @param model - The OData V2 model instance to wrap
-	 * @since 0.1.0
 	 */
 	constructor(model: ODataModel) {
 		super();
@@ -157,7 +156,6 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * Returns the underlying OData V2 model.
 	 *
 	 * @returns The wrapped OData model
-	 * @since 0.1.0
 	 */
 	public getModel(): ODataModel {
 		return this._model;
@@ -166,8 +164,6 @@ class ODataV2ModelPromisifier extends BaseObject {
 	/**
 	 * Removes the out-of-order batching group from the wrapped model's
 	 * deferred-groups list and tears down the base object. Idempotent.
-	 *
-	 * @since 0.1.0
 	 */
 	public destroy(): void {
 		const deferredGroups = this._model.getDeferredGroups() ?? [];
@@ -200,8 +196,6 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * const result = await promisifier.read<{ results: Product[] }>("/Products", {
 	 *   filters: [new Filter("Status", FilterOperator.EQ, "A")],
 	 * });
-	 *
-	 * @since 0.1.0
 	 */
 	public read<T = unknown>(path: string, parameters?: ReadParameters): Promise<T> {
 		return new Promise((resolve, reject) => {
@@ -231,8 +225,6 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 *   Name: "Widget",
 	 *   Price: 9.99,
 	 * });
-	 *
-	 * @since 0.1.0
 	 */
 	public create<T = unknown>(
 		path: string,
@@ -262,8 +254,6 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 *
 	 * @example
 	 * await promisifier.update<Product>("/Products('123')", { Price: 12.99 });
-	 *
-	 * @since 0.1.0
 	 */
 	public update<T = unknown>(
 		path: string,
@@ -289,8 +279,6 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 *
 	 * @example
 	 * await promisifier.remove("/Products('123')");
-	 *
-	 * @since 0.1.0
 	 */
 	public remove(path: string, parameters?: WriteParameters): Promise<void> {
 		return new Promise((resolve, reject) => {
@@ -319,8 +307,6 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 *   urlParameters: { ProductId: "123" },
 	 *   httpMethod: HTTPMethod.GET,
 	 * });
-	 *
-	 * @since 0.1.0
 	 */
 	public callFunction<T = unknown>(
 		functionName: string,

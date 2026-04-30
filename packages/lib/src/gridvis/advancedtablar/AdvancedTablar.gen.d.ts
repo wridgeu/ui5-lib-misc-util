@@ -203,10 +203,6 @@ declare module "./AdvancedTablar" {
                      *
                      * Effective resize requires this flag, the per-item `resizable` flag, and
                      * the absence of the per-item `locked` flag. Locked beats resizable.
-                     *
-                     *
-         *
-         * @since 0.1.0
          */
         resizeEnabled?: boolean | PropertyBindingInfo | `{${string}}`;
 
@@ -990,10 +986,7 @@ declare module "./AdvancedTablar" {
                      *
                      * Effective resize requires this flag, the per-item `resizable` flag, and
                      * the absence of the per-item `locked` flag. Locked beats resizable.
-                     *
-                     *
          *
-         * @since 0.1.0
          * Default value is: false
          * @returns Value of property "resizeEnabled"
          */
@@ -1014,10 +1007,7 @@ declare module "./AdvancedTablar" {
                      *
                      * Effective resize requires this flag, the per-item `resizable` flag, and
                      * the absence of the per-item `locked` flag. Locked beats resizable.
-                     *
-                     *
          *
-         * @since 0.1.0
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
          * Default value is: false

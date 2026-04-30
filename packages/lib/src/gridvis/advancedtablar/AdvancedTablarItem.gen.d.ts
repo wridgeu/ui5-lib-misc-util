@@ -94,10 +94,6 @@ declare module "./AdvancedTablarItem" {
                      * Has no effect when `locked` is `true`: locked items never resize. Has
                      * no effect when the parent's `resizeEnabled` is `false`. Default `true`.
                      * Bindable.
-                     *
-                     *
-         *
-         * @since 0.1.0
          */
         resizable?: boolean | PropertyBindingInfo | `{${string}}`;
 
@@ -111,8 +107,6 @@ declare module "./AdvancedTablarItem" {
         inherit the cell's grid track size; consumers control overflow,
         padding, and inner layout themselves (e.g. via a `VBox` with a fixed
         height, or by styling the content in a consumer stylesheet).
-         *
-         * @since 0.1.0
          */
         content?: Control[] | Control | AggregationBindingInfo | `{${string}}`;
     }
@@ -442,10 +436,7 @@ declare module "./AdvancedTablarItem" {
                      * Has no effect when `locked` is `true`: locked items never resize. Has
                      * no effect when the parent's `resizeEnabled` is `false`. Default `true`.
                      * Bindable.
-                     *
-                     *
          *
-         * @since 0.1.0
          * Default value is: true
          * @returns Value of property "resizable"
          */
@@ -465,10 +456,7 @@ declare module "./AdvancedTablarItem" {
                      * Has no effect when `locked` is `true`: locked items never resize. Has
                      * no effect when the parent's `resizeEnabled` is `false`. Default `true`.
                      * Bindable.
-                     *
-                     *
          *
-         * @since 0.1.0
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
          * Default value is: true
@@ -491,8 +479,6 @@ declare module "./AdvancedTablarItem" {
         inherit the cell's grid track size; consumers control overflow,
         padding, and inner layout themselves (e.g. via a `VBox` with a fixed
         height, or by styling the content in a consumer stylesheet).
-         *
-         * @since 0.1.0
          */
         getContent(): Control[];
 
@@ -509,7 +495,6 @@ declare module "./AdvancedTablarItem" {
         padding, and inner layout themselves (e.g. via a `VBox` with a fixed
         height, or by styling the content in a consumer stylesheet).
          *
-         * @since 0.1.0
          * @param content The content to add; if empty, nothing is inserted
          * @returns Reference to "this" in order to allow method chaining
          */
@@ -528,7 +513,6 @@ declare module "./AdvancedTablarItem" {
         padding, and inner layout themselves (e.g. via a `VBox` with a fixed
         height, or by styling the content in a consumer stylesheet).
          *
-         * @since 0.1.0
          * @param content The content to insert; if empty, nothing is inserted
          * @param index The "0"-based index the content should be inserted at; for
          *              a negative value of "iIndex", the content is inserted at position 0; for a value
@@ -551,7 +535,6 @@ declare module "./AdvancedTablarItem" {
         padding, and inner layout themselves (e.g. via a `VBox` with a fixed
         height, or by styling the content in a consumer stylesheet).
          *
-         * @since 0.1.0
          * @param content The content to remove or its index or id
          * @returns The removed content or "null"
          */
@@ -571,7 +554,6 @@ declare module "./AdvancedTablarItem" {
         padding, and inner layout themselves (e.g. via a `VBox` with a fixed
         height, or by styling the content in a consumer stylesheet).
          *
-         * @since 0.1.0
          * @returns  An array of the removed elements (might be empty)
          */
         removeAllContent(): Control[];
@@ -590,7 +572,6 @@ declare module "./AdvancedTablarItem" {
         padding, and inner layout themselves (e.g. via a `VBox` with a fixed
         height, or by styling the content in a consumer stylesheet).
          *
-         * @since 0.1.0
          * @param content The content whose index is looked for
          * @returns The index of the provided control in the aggregation if found, or -1 otherwise
          */
@@ -609,7 +590,6 @@ declare module "./AdvancedTablarItem" {
         padding, and inner layout themselves (e.g. via a `VBox` with a fixed
         height, or by styling the content in a consumer stylesheet).
          *
-         * @since 0.1.0
          * @returns Reference to "this" in order to allow method chaining
          */
         destroyContent(): this;

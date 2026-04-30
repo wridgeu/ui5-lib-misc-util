@@ -199,7 +199,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 *
 	 * @param props - Object containing `id` and `rootView`
 	 * @returns The scoped dialog ID
-	 * @since 0.1.0
 	 */
 	public static createDialogId({
 		id,
@@ -215,7 +214,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 *
 	 * @param ownerComponent - The owning UI5 component
 	 * @param props - Fragment/controller configuration plus per-open data
-	 * @since 0.1.0
 	 */
 	constructor(ownerComponent: Component, props: DialogOpenProperties) {
 		super();
@@ -238,8 +236,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	/**
 	 * Returns the view-scoped dialog ID used internally by
 	 * {@link Fragment.load} and {@link DialogManager}'s registry.
-	 *
-	 * @since 0.1.0
 	 */
 	public getId(): string {
 		return this._dialogId;
@@ -251,7 +247,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * `onData()` on the existing controller without reloading the fragment.
 	 *
 	 * @returns A promise that resolves when the overlay is open
-	 * @since 0.1.0
 	 */
 	public async open(): Promise<void> {
 		if (this._destroyed) return;
@@ -471,8 +466,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	/**
 	 * Closes the overlay control. If the overlay is still opening, the close is
 	 * deferred until opening completes.
-	 *
-	 * @since 0.1.0
 	 */
 	public close(): void {
 		if (this._isOpening) {
@@ -493,8 +486,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	/**
 	 * Subclass hook invoked on every close path. Override to perform
 	 * additional teardown; call `super.onClose()` first.
-	 *
-	 * @since 0.1.0
 	 */
 	protected onClose(): void {
 		if (this._controller && !this._exitCalled) {
@@ -551,7 +542,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * @param eventType - The event name to listen for
 	 * @param callback - The handler function
 	 * @returns This instance for chaining
-	 * @since 0.1.0
 	 */
 	public on(eventType: string, callback: (event?: Event) => void): this {
 		if (this._isOpened) {
@@ -569,7 +559,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * @param eventType - The event name to listen for
 	 * @param callback - The handler function
 	 * @returns This instance for chaining
-	 * @since 0.1.0
 	 */
 	public onPersistent(eventType: string, callback: (event?: Event) => void): this {
 		if (this._isOpened) {
@@ -610,8 +599,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * } catch {
 	 *   // user cancelled or dismissed the dialog
 	 * }
-	 *
-	 * @since 0.1.0
 	 */
 	public once(eventType: string): Promise<Event> {
 		const { promise, resolve, reject } = Promise.withResolvers<Event>();
@@ -655,7 +642,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * Returns the controller associated with this dialog, if one was loaded.
 	 *
 	 * @returns The dialog controller or undefined
-	 * @since 0.1.0
 	 */
 	public getController(): AbstractDialogController | undefined {
 		return this._controller;
@@ -665,7 +651,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * Returns the cache mode for this provider.
 	 *
 	 * @returns "destroy" or "reuse"
-	 * @since 0.1.0
 	 */
 	public getCacheMode(): "destroy" | "reuse" {
 		return this._cacheMode;
@@ -675,7 +660,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * Replaces the data that will be passed to the controller's `onData()` on the next open.
 	 *
 	 * @param data - New data payload
-	 * @since 0.1.0
 	 */
 	public updateData(data: object | Context | BaseObject | null): void {
 		this._data = data;
@@ -687,8 +671,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * Fires the provider's `CLOSE` event before tearing down so any pending
 	 * `once()` promises reject with the standard "dialog closed before event
 	 * was fired" reason instead of hanging forever.
-	 *
-	 * @since 0.1.0
 	 */
 	public override destroy(): void {
 		// Set the destroyed flag synchronously before any potential

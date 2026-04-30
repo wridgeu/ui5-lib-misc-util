@@ -25,7 +25,6 @@ export default class MessageBoxSequencer extends BaseObject {
 
 	/**
 	 * Creates a new sequencer with a scoped dialog ID.
-	 * @since 0.1.0
 	 */
 	constructor() {
 		super();
@@ -42,7 +41,6 @@ export default class MessageBoxSequencer extends BaseObject {
 	 *
 	 * @param message - The message text to display
 	 * @param options - Optional MessageBox.show() options (icon, title, actions, etc.)
-	 * @since 0.1.0
 	 */
 	public handleMessage(message: string, options?: object): void {
 		if (this._destroyed) return;
@@ -103,8 +101,6 @@ export default class MessageBoxSequencer extends BaseObject {
 	 * own onclose handler still runs and destroys the dialog itself. The
 	 * sequencer's afterClose listener is detached first to prevent it
 	 * dequeuing a follow-up message into the about-to-die sequencer.
-	 *
-	 * @since 0.1.0
 	 */
 	public destroy(): void {
 		if (this._currentDialog) {

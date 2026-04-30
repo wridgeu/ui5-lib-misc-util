@@ -32,22 +32,18 @@ export default abstract class AbstractDialogController extends Controller {
 	/**
 	 * UI5 lifecycle hook invoked once after the controller is instantiated.
 	 * Override to perform one-time setup.
-	 * @since 0.1.0
 	 */
 	public onInit(): void {}
 	/**
 	 * UI5 lifecycle hook invoked before every rendering cycle of the view.
-	 * @since 0.1.0
 	 */
 	public onBeforeRendering(): void {}
 	/**
 	 * UI5 lifecycle hook invoked after every rendering cycle of the view.
-	 * @since 0.1.0
 	 */
 	public onAfterRendering(): void {}
 	/**
 	 * UI5 lifecycle hook invoked when the controller is destroyed.
-	 * @since 0.1.0
 	 */
 	public onExit(): void {}
 
@@ -65,7 +61,6 @@ export default abstract class AbstractDialogController extends Controller {
 	 * Stores the owner component reference for model and service access.
 	 *
 	 * @param component - The owning UI5 component
-	 * @since 0.1.0
 	 */
 	public setOwnerComponent(component: Component): void {
 		this.ownerComponent = component;
@@ -75,7 +70,6 @@ export default abstract class AbstractDialogController extends Controller {
 	 * Returns the owner component.
 	 *
 	 * @returns The owning UI5 component
-	 * @since 0.1.0
 	 */
 	public getOwnerComponent(): Component {
 		return this.ownerComponent;
@@ -85,7 +79,6 @@ export default abstract class AbstractDialogController extends Controller {
 	 * Stores the fragment ID prefix used for scoped control lookups.
 	 *
 	 * @param id - The fragment-scoped ID prefix
-	 * @since 0.1.0
 	 */
 	public setFragmentId(id: string): void {
 		this.fragmentId = id;
@@ -98,7 +91,6 @@ export default abstract class AbstractDialogController extends Controller {
 	 * intended for direct use by subclasses.
 	 *
 	 * @param control - The fragment's root control, or `undefined` to clear
-	 * @since 0.1.0
 	 */
 	public setRootControl(control: Control | undefined): void {
 		this._rootControl = control;
@@ -114,7 +106,6 @@ export default abstract class AbstractDialogController extends Controller {
 	 * destroyed.
 	 *
 	 * @returns The root control or `undefined`
-	 * @since 0.1.0
 	 */
 	public getRootControl<T extends Control = Control>(): T | undefined {
 		return this._rootControl as T | undefined;
@@ -125,7 +116,6 @@ export default abstract class AbstractDialogController extends Controller {
 	 *
 	 * @param id - The local control ID (without fragment prefix)
 	 * @returns The control or undefined if not found
-	 * @since 0.1.0
 	 */
 	public fragmentById<T extends Element>(id: string): T | undefined {
 		return Fragment.byId(this.fragmentId, id) as T | undefined;
@@ -135,7 +125,6 @@ export default abstract class AbstractDialogController extends Controller {
 	 * Resolves the i18n resource bundle from the owner component.
 	 *
 	 * @returns The resource bundle
-	 * @since 0.1.0
 	 */
 	protected async getResourceBundle(): Promise<ResourceBundle> {
 		const i18nModel = this.ownerComponent.getModel("i18n") as ResourceModel | undefined;
@@ -157,7 +146,6 @@ export default abstract class AbstractDialogController extends Controller {
 	 *
 	 * @param control - The control to fire the event on
 	 * @param settings - Event ID, parameters, and optional flags
-	 * @since 0.1.0
 	 */
 	protected fireDialogEvent(
 		control: Control,
@@ -181,7 +169,6 @@ export default abstract class AbstractDialogController extends Controller {
 	 *
 	 * @param control - The control to fire the event on
 	 * @param data - The creation data
-	 * @since 0.1.0
 	 */
 	protected fireCreateEvent(control: Control, data: object): void {
 		this.fireDialogEvent(control, { eventId: "CREATE", parameters: { data } });
@@ -193,7 +180,6 @@ export default abstract class AbstractDialogController extends Controller {
 	 * @param control - The control to fire the event on
 	 * @param source - The binding context of the entity being saved
 	 * @param updateFields - Object containing the updated field values
-	 * @since 0.1.0
 	 */
 	protected fireSaveEvent(
 		control: Control,
@@ -210,7 +196,6 @@ export default abstract class AbstractDialogController extends Controller {
 	 * Fires a "CANCEL" event.
 	 *
 	 * @param control - The control to fire the event on
-	 * @since 0.1.0
 	 */
 	protected fireCancelEvent(control: Control): void {
 		this.fireDialogEvent(control, { eventId: "CANCEL" });
@@ -221,7 +206,6 @@ export default abstract class AbstractDialogController extends Controller {
 	 *
 	 * @param control - The control to fire the event on
 	 * @param data - The binding context of the entity to delete
-	 * @since 0.1.0
 	 */
 	protected fireDeleteEvent(control: Control, data: Context | null | undefined): void {
 		this.fireDialogEvent(control, { eventId: "DELETE", parameters: { data } });
@@ -232,7 +216,6 @@ export default abstract class AbstractDialogController extends Controller {
 	 *
 	 * @param control - The control to fire the event on
 	 * @param data - The binding context of the entity to edit
-	 * @since 0.1.0
 	 */
 	protected fireEditEvent(control: Control, data: Context | null | undefined): void {
 		this.fireDialogEvent(control, { eventId: "EDIT", parameters: { data } });

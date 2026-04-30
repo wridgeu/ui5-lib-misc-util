@@ -53,12 +53,12 @@ export type TablarRendererApi = {
 
 /**
  * @namespace ui5.misc.util.gridvis.tablar
+ * @since 0.1.0
  */
 export default class Tablar extends Control {
 	/**
 	 * Constructs a new Tablar. Delegates to `sap.ui.core.Control`; use the
 	 * {@link $TablarSettings} interface for the settings shape.
-	 * @since 0.1.0
 	 */
 	constructor(idOrSettings?: string | $TablarSettings);
 	constructor(id?: string, settings?: $TablarSettings);

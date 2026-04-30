@@ -81,7 +81,6 @@ export default class FocusHandler extends BaseObject {
 	 * Creates a new FocusHandler scoped to the given view.
 	 *
 	 * @param view - The view used for scoped control lookups
-	 * @since 0.1.0
 	 */
 	constructor(view: View) {
 		super();
@@ -125,8 +124,6 @@ export default class FocusHandler extends BaseObject {
 	 *
 	 * @example
 	 * this.focusHandler.set("scanInput", { delay: 300 });
-	 *
-	 * @since 0.1.0
 	 */
 	public set(element: string | Element, options?: { delay?: number }): void {
 		const control = this._resolveElement(element);
@@ -153,8 +150,6 @@ export default class FocusHandler extends BaseObject {
 	 *
 	 * @example
 	 * this.focusHandler.force("confirmButton");
-	 *
-	 * @since 0.1.0
 	 */
 	public force(element: string | Element): void {
 		const control = this._resolveElement(element);
@@ -179,8 +174,6 @@ export default class FocusHandler extends BaseObject {
 
 	/**
 	 * Blur the currently focused element.
-	 *
-	 * @since 0.1.0
 	 */
 	public clear(): void {
 		const activeElement = document.activeElement as HTMLElement | null;
@@ -195,7 +188,6 @@ export default class FocusHandler extends BaseObject {
 	 *
 	 * @param logOnFlush - When true, logs the focus stack on the next flush
 	 * @returns Array of queued element IDs
-	 * @since 0.1.0
 	 */
 	public trace(logOnFlush = true): string[] {
 		this._traceCall = logOnFlush;
@@ -293,7 +285,6 @@ export default class FocusHandler extends BaseObject {
 
 	/**
 	 * Cancels any pending focus flush and releases internal references.
-	 * @since 0.1.0
 	 */
 	public destroy(): void {
 		if (this._timeoutId !== null) {

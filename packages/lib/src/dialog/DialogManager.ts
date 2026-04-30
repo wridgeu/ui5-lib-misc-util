@@ -67,7 +67,6 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	 *
 	 * @param ownerComponent - The owning UI5 component (used for namespace resolution and model access)
 	 * @param options - Optional overrides for fragment and controller base paths
-	 * @since 0.1.0
 	 */
 	constructor(ownerComponent: Component, options?: DialogManagerOptions) {
 		super();
@@ -99,8 +98,6 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	 * provider.on("SAVE", (event) => {
 	 *   // handle save
 	 * });
-	 *
-	 * @since 0.1.0
 	 */
 	public open(props: DialogOpenProperties): IDialogProvider {
 		const dialogId = DialogProvider.createDialogId(props);
@@ -154,8 +151,6 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	/**
 	 * Closes the most recently opened dialog managed by this manager.
 	 * Returns `false` and is a no-op when nothing is open.
-	 *
-	 * @since 0.1.0
 	 */
 	public closeLatest(): boolean {
 		const topId = this._openOrder.at(-1);
@@ -200,8 +195,6 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 
 	/**
 	 * Closes all managed dialogs and releases resources.
-	 *
-	 * @since 0.1.0
 	 */
 	public destroy(): void {
 		for (const [, dialogProvider] of this._dialogs) {

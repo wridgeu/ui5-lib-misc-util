@@ -15,7 +15,6 @@ export default class TablarItem extends UI5Element {
 	/**
 	 * Constructs a new TablarItem. Delegates to `sap.ui.core.Element`; use
 	 * the {@link $TablarItemSettings} interface for the settings shape.
-	 * @since 0.1.0
 	 */
 	constructor(idOrSettings?: string | $TablarItemSettings);
 	constructor(id?: string, settings?: $TablarItemSettings);
@@ -73,8 +72,6 @@ export default class TablarItem extends UI5Element {
 			 * inherit the cell's grid track size; consumers control overflow,
 			 * padding, and inner layout themselves (e.g. via a `VBox` with a fixed
 			 * height, or by styling the content in a consumer stylesheet).
-			 *
-			 * @since 0.1.0
 			 */
 			content: { type: "sap.ui.core.Control", multiple: true, singularName: "content" },
 		},

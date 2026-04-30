@@ -336,7 +336,6 @@ export default class MessageHandler extends BaseObject {
 	 * Creates a new MessageHandler with an optional HTTP-error categorizer.
 	 *
 	 * @param options - Optional overrides (currently only `categorize`)
-	 * @since 0.1.0
 	 */
 	constructor(options?: IMessageHandlerOptions) {
 		super();
@@ -346,7 +345,6 @@ export default class MessageHandler extends BaseObject {
 	/**
 	 * Detaches every model subscription, closes any active MessageView dialog,
 	 * clears owned messages, and tears down the BaseObject.
-	 * @since 0.1.0
 	 */
 	public override destroy(): void {
 		this._destroyed = true;
@@ -387,7 +385,6 @@ export default class MessageHandler extends BaseObject {
 	 * the displayMode option. Persists to the MessageModel when persist=true.
 	 *
 	 * @param options - Display options including type, message text, and display mode
-	 * @since 0.1.0
 	 */
 	public show(options: IShowOptions): void {
 		const displayMode = options.displayMode ?? MessageDisplayMode.BOX;
@@ -459,8 +456,6 @@ export default class MessageHandler extends BaseObject {
 	 *   displayMode: MessageDisplayMode.POPOVER,
 	 *   persist: true,
 	 * });
-	 *
-	 * @since 0.1.0
 	 */
 	public showError(text: string, options?: IShowMethodOptions): void {
 		if (options?.error) {
@@ -486,8 +481,6 @@ export default class MessageHandler extends BaseObject {
 	 *
 	 * @example
 	 * this.messageHandler.showWarning("Unsaved changes detected");
-	 *
-	 * @since 0.1.0
 	 */
 	public showWarning(text: string, options?: IShowMethodOptions): void {
 		this.show({
@@ -508,8 +501,6 @@ export default class MessageHandler extends BaseObject {
 	 *
 	 * @example
 	 * this.messageHandler.showSuccess("Saved successfully");
-	 *
-	 * @since 0.1.0
 	 */
 	public showSuccess(text: string, options?: IShowMethodOptions): void {
 		this.show({
@@ -532,8 +523,6 @@ export default class MessageHandler extends BaseObject {
 	 * this.messageHandler.showInfo("Hint text", {
 	 *   displayMode: MessageDisplayMode.BOX,
 	 * });
-	 *
-	 * @since 0.1.0
 	 */
 	public showInfo(text: string, options?: IShowMethodOptions): void {
 		this.show({
@@ -554,7 +543,6 @@ export default class MessageHandler extends BaseObject {
 	 *                  message is auto-cleared on the next request against the
 	 *                  same MessageProcessor)
 	 * @returns The created Message instance
-	 * @since 0.1.0
 	 */
 	public addMessage(options: IAddMessageOptions): Message {
 		const message = new Message({
@@ -574,7 +562,6 @@ export default class MessageHandler extends BaseObject {
 	 * Removes specific messages from the MessageModel.
 	 *
 	 * @param messages - A single message or array of messages to remove
-	 * @since 0.1.0
 	 */
 	public removeMessages(messages: Message | Message[]): void {
 		Messaging.removeMessages(messages);
@@ -586,8 +573,6 @@ export default class MessageHandler extends BaseObject {
 
 	/**
 	 * Removes only messages created by this instance from the MessageModel.
-	 *
-	 * @since 0.1.0
 	 */
 	public clearMessages(): void {
 		if (this._ownMessages.size > 0) {
@@ -600,7 +585,6 @@ export default class MessageHandler extends BaseObject {
 	 * Returns the global MessageModel from the Messaging service.
 	 *
 	 * @returns The global message model
-	 * @since 0.1.0
 	 */
 	public getMessageModel(): MessageModel {
 		return Messaging.getMessageModel();
@@ -632,7 +616,6 @@ export default class MessageHandler extends BaseObject {
 	 * @param error - The HTTP error. Cast internally; safe to pass an unknown.
 	 * @param text - The plain user-facing message text (already translated if needed).
 	 * @param options - Optional display mode, severity, logging, persistence.
-	 * @since 0.1.0
 	 */
 	public handleHttpError(error: unknown, text: string, options?: IHttpErrorOptions): void {
 		const httpError = error as IHttpError;
@@ -663,7 +646,6 @@ export default class MessageHandler extends BaseObject {
 	 * the handler. Pass `undefined` to restore the default.
 	 *
 	 * @param fn - The replacement categorizer, or `undefined` to reset.
-	 * @since 0.1.0
 	 */
 	public setCategorize(fn: HttpErrorCategorizer | undefined): void {
 		this._categorize = fn ?? this._defaultCategorize.bind(this);
@@ -693,7 +675,6 @@ export default class MessageHandler extends BaseObject {
 	 * the dialog is dismissed without selecting an action.
 	 *
 	 * @param options - Confirmation options including message, title, actions, and callback
-	 * @since 0.1.0
 	 */
 	public confirm(options: IConfirmOptions): void {
 		const emphasizedAction =
@@ -739,7 +720,6 @@ export default class MessageHandler extends BaseObject {
 	 *
 	 * @param model - The message-emitting model (typically a V2 or V4 ODataModel)
 	 * @param options - Filter, transform, dedupe, and display-mode options
-	 * @since 0.1.0
 	 */
 	public attachToModel(model: MessageProcessor, options?: IAttachOptions): void {
 		if (this._modelSubscriptions.has(model)) {
@@ -762,7 +742,6 @@ export default class MessageHandler extends BaseObject {
 	 * was not attached.
 	 *
 	 * @param model - The model to detach
-	 * @since 0.1.0
 	 */
 	public detachFromModel(model: MessageProcessor): void {
 		const subscription = this._modelSubscriptions.get(model);
@@ -907,7 +886,6 @@ export default class MessageHandler extends BaseObject {
 	 *
 	 * @param messages - The messages to display
 	 * @param options - Optional title / close-label / group-name / onClose overrides
-	 * @since 0.1.0
 	 */
 	public showMessageView(messages: Message[], options?: IMessageViewOptions): void {
 		if (messages.length === 0) return;

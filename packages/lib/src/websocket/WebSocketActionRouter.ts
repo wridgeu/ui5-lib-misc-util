@@ -46,8 +46,6 @@ export default class WebSocketActionRouter extends BaseObject {
 	 * Composes the router with the given transport. Attaches the internal
 	 * `message` listener immediately. Call {@link destroy} to detach it before
 	 * destroying the service.
-	 *
-	 * @since 0.1.0
 	 */
 	constructor(service: WebSocketService) {
 		super();
@@ -71,8 +69,6 @@ export default class WebSocketActionRouter extends BaseObject {
 	 * handler synchronously and does not await its return value; a handler
 	 * that returns a rejected promise will surface as an unhandled rejection
 	 * in the browser console.
-	 *
-	 * @since 0.1.0
 	 */
 	public registerAction<T = unknown>(actionName: string, handler: (data: T) => void): void {
 		this._registry.set(actionName, handler as (data: unknown) => void);
@@ -81,8 +77,6 @@ export default class WebSocketActionRouter extends BaseObject {
 	/**
 	 * Removes a previously registered action handler. No-op if the name is
 	 * not registered.
-	 *
-	 * @since 0.1.0
 	 */
 	public unregisterAction(actionName: string): void {
 		this._registry.delete(actionName);
@@ -99,8 +93,6 @@ export default class WebSocketActionRouter extends BaseObject {
 	 *
 	 * `JSON.stringify` failures (e.g. circular payloads) are caught and
 	 * logged. The frame is dropped rather than thrown at the caller.
-	 *
-	 * @since 0.1.0
 	 */
 	public sendAction(action: string, data?: unknown): void {
 		try {
@@ -121,7 +113,6 @@ export default class WebSocketActionRouter extends BaseObject {
 	/**
 	 * Detaches the internal `message` listener from the composed service,
 	 * clears the action registry, and tears down the BaseObject.
-	 * @since 0.1.0
 	 */
 	override destroy(): void {
 		this._service.detachMessage(this._onMessageBound);

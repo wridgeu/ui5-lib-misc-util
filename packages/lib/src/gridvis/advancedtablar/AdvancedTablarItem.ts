@@ -63,8 +63,6 @@ export default class AdvancedTablarItem extends Element {
 			 * Has no effect when `locked` is `true`: locked items never resize. Has
 			 * no effect when the parent's `resizeEnabled` is `false`. Default `true`.
 			 * Bindable.
-			 *
-			 * @since 0.1.0
 			 */
 			resizable: { type: "boolean", group: "Behavior", defaultValue: true },
 		},
@@ -79,8 +77,6 @@ export default class AdvancedTablarItem extends Element {
 			 * inherit the cell's grid track size; consumers control overflow,
 			 * padding, and inner layout themselves (e.g. via a `VBox` with a fixed
 			 * height, or by styling the content in a consumer stylesheet).
-			 *
-			 * @since 0.1.0
 			 */
 			content: { type: "sap.ui.core.Control", multiple: true },
 		},

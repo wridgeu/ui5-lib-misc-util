@@ -44,7 +44,6 @@ export default class RetryStrategy extends EventProvider {
 	 * Creates a new RetryStrategy with the given settings.
 	 *
 	 * @param settings - Optional overrides for delay, jitter, and max attempts
-	 * @since 0.1.0
 	 */
 	constructor(settings?: RetryStrategySettings) {
 		super();
@@ -61,7 +60,6 @@ export default class RetryStrategy extends EventProvider {
 	 *
 	 * @param fn - The function to invoke after the delay
 	 * @returns True if the retry was scheduled, false if max attempts exceeded
-	 * @since 0.1.0
 	 */
 	public schedule(fn: () => void): boolean {
 		// Post-destroy guard: a scheduled setTimeout would outlive the
@@ -93,8 +91,6 @@ export default class RetryStrategy extends EventProvider {
 	 * attempts or a queued timeout). Calling reset() on an already-idle strategy
 	 * is a silent no-op so consumers wired to the event see transitions, not
 	 * redundant firings.
-	 *
-	 * @since 0.1.0
 	 */
 	public reset(): void {
 		if (this._destroyed) return;
@@ -107,8 +103,6 @@ export default class RetryStrategy extends EventProvider {
 
 	/**
 	 * Clears any pending timeout without resetting counters.
-	 *
-	 * @since 0.1.0
 	 */
 	public cancel(): void {
 		if (this._timeoutHandle !== null) {
@@ -119,8 +113,6 @@ export default class RetryStrategy extends EventProvider {
 
 	/**
 	 * Returns the current number of retry attempts made.
-	 *
-	 * @since 0.1.0
 	 */
 	public getAttempts(): number {
 		return this._attempts;
@@ -130,7 +122,6 @@ export default class RetryStrategy extends EventProvider {
 	 * Cancels any pending timeout, marks the strategy as destroyed so later
 	 * `schedule()`/`reset()` calls short-circuit, and tears down the
 	 * EventProvider.
-	 * @since 0.1.0
 	 */
 	override destroy(): void {
 		this.cancel();
