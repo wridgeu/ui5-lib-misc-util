@@ -743,6 +743,7 @@ export default class AdvancedTablar extends Control {
 	 * shell node cannot be resolved.
 	 *
 	 * @returns Drop-area rectangle in viewport coordinates.
+	 * @internal
 	 */
 	public getDropAreaRect(): DOMRect {
 		const root = this.getDomRef() as HTMLElement | null;
