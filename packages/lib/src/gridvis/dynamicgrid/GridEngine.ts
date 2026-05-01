@@ -63,7 +63,7 @@ export interface EngineRect {
 }
 
 /**
- * GridEngine -- Adaptive Track Redistribution (ATR) layout algorithm.
+ * GridEngine: Adaptive Track Redistribution (ATR) layout algorithm.
  *
  * Pure layout-calculation module. Computes percentage-space rects for a
  * row/column grid where absent cells can redistribute their track space
@@ -81,7 +81,7 @@ export interface EngineRect {
  *            row, respecting anchors (span-above cells, rigid spanY>1
  *            cells, column-fill covered columns) as segment barriers.
  *
- * The implementation is deterministic -- no randomness, no wall-clock
+ * The implementation is deterministic: no randomness, no wall-clock
  * reads, no environment-dependent iteration order beyond the stable
  * numeric sorts applied explicitly inside each phase.
  *
@@ -157,7 +157,7 @@ export interface EngineRect {
  *     { gridX:3, gridY:4, present:false, fillDirection:"Column" }
  *
  *   WITHOUT the explicit absent items: positions default to row fill
- *   and C1/C2 stay at natural 25% height -- usually not desired.
+ *   and C1/C2 stay at natural 25% height. Usually not desired.
  *
  *
  * --- D. None fill: placeholder (no redistribution) ---
@@ -719,7 +719,7 @@ function _indexPresent(
 }
 
 // ----------------------------------------------------------
-//  Phase 1: Column fill -- vertical redistribution
+//  Phase 1: Column fill (vertical redistribution)
 // ----------------------------------------------------------
 
 function _resolveColumnFill(ctx: Context): void {
@@ -919,7 +919,7 @@ function _buildColumnCoverage(ctx: Context): void {
 }
 
 // ----------------------------------------------------------
-//  Phase 2: Row fill -- horizontal redistribution
+//  Phase 2: Row fill (horizontal redistribution)
 // ----------------------------------------------------------
 
 function _resolveRowFill(ctx: Context): void {
@@ -1085,7 +1085,7 @@ function _hasNeighborsScope(ctx: Context, row: number): boolean {
 	return false;
 }
 
-// -- Row fill: neighbors strategy --
+// Row fill: neighbors strategy
 
 function _distributeRowNeighbors(
 	ctx: Context,
@@ -1166,7 +1166,7 @@ function _distributeRowNeighbors(
 	}
 }
 
-// -- Row fill: all-scope strategy (segment-based) --
+// Row fill: all-scope strategy (segment-based)
 
 function _distributeRowAllScope(
 	ctx: Context,
@@ -1269,7 +1269,7 @@ function _distributeRowAllScope(
 	}
 }
 
-// -- Unabsorbed row-fill gap detection --
+// Unabsorbed row-fill gap detection
 
 function _markUnabsorbedRowGaps(ctx: Context, row: number, positionedItems: EngineItem[]): void {
 	const intervals: { left: number; right: number }[] = [];
@@ -1351,7 +1351,7 @@ function _buildResult(ctx: Context, items: readonly EngineItem[]): EngineRect[] 
  * positions and clamping out-of-bounds spans with a warning), Phase 1
  * redistributes vertical space per column, Phase 2 redistributes
  * horizontal space per row. All output is deterministic for a given
- * input -- no randomness, no wall-clock input.
+ * input: no randomness, no wall-clock input.
  *
  * Returns one `EngineRect` per input item, in the same order. The
  * `item` field is reference-equal to the input item. `layout` is `null`

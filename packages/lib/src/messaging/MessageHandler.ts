@@ -65,10 +65,13 @@ export interface IShowOptions {
 }
 
 /** Options for the convenience show* methods (showError, showWarning, etc.). */
-export type IShowMethodOptions = Partial<Omit<IShowOptions, "type" | "text">> & {
+export type IShowMethodOptions = Partial<Omit<IShowOptions, "type" | "text">>;
+
+/** Options for `showError`, adding an optional error object for logging. */
+export interface IShowErrorOptions extends IShowMethodOptions {
 	/** Optional error object to log before displaying */
 	error?: unknown;
-};
+}
 
 /** Options for adding a message to the MessageModel without displaying it. */
 export interface IAddMessageOptions {
@@ -96,6 +99,8 @@ export interface IHttpError extends Error {
 
 /** Options for handleHttpError, extending show method options with logging control. */
 export interface IHttpErrorOptions extends IShowMethodOptions {
+	/** Optional error object to log before displaying */
+	error?: unknown;
 	/** Whether to log the error to the console (default: true) */
 	logToConsole?: boolean;
 	/**
@@ -282,6 +287,13 @@ interface IModelSubscription {
 	handler: (event: MessageProcessor$MessageChangeEvent) => void;
 	options: IAttachOptions;
 	dedupeKeys: Set<string>;
+	/**
+	 * Maps an `oldMessages` entry back to the dedupe key it produced when it
+	 * first passed through the pipeline. Lets `_onMessageChange` release keys
+	 * on removal without re-invoking `transform`, so the dedupe cleanup is
+	 * correct regardless of `transform`'s purity.
+	 */
+	keyByOriginal: WeakMap<Message, string>;
 }
 
 /**
@@ -328,8 +340,7 @@ export default class MessageHandler extends BaseObject {
 	/**
 	 * Creates a new MessageHandler with an optional HTTP-error categorizer.
 	 *
-	 * @param options - Optional overrides (currently only `categorize`)
-	 * @since 0.1.0
+	 * @param options - Optional overrides for the message pipeline.
 	 */
 	constructor(options?: IMessageHandlerOptions) {
 		super();
@@ -339,7 +350,6 @@ export default class MessageHandler extends BaseObject {
 	/**
 	 * Detaches every model subscription, closes any active MessageView dialog,
 	 * clears owned messages, and tears down the BaseObject.
-	 * @since 0.1.0
 	 */
 	public override destroy(): void {
 		this._destroyed = true;
@@ -380,7 +390,6 @@ export default class MessageHandler extends BaseObject {
 	 * the displayMode option. Persists to the MessageModel when persist=true.
 	 *
 	 * @param options - Display options including type, message text, and display mode
-	 * @since 0.1.0
 	 */
 	public show(options: IShowOptions): void {
 		const displayMode = options.displayMode ?? MessageDisplayMode.BOX;
@@ -452,10 +461,8 @@ export default class MessageHandler extends BaseObject {
 	 *   displayMode: MessageDisplayMode.POPOVER,
 	 *   persist: true,
 	 * });
-	 *
-	 * @since 0.1.0
 	 */
-	public showError(text: string, options?: IShowMethodOptions): void {
+	public showError(text: string, options?: IShowErrorOptions): void {
 		if (options?.error) {
 			const err = options.error;
 			const stack = err instanceof Error ? err.stack : String(err);
@@ -479,8 +486,6 @@ export default class MessageHandler extends BaseObject {
 	 *
 	 * @example
 	 * this.messageHandler.showWarning("Unsaved changes detected");
-	 *
-	 * @since 0.1.0
 	 */
 	public showWarning(text: string, options?: IShowMethodOptions): void {
 		this.show({
@@ -501,8 +506,6 @@ export default class MessageHandler extends BaseObject {
 	 *
 	 * @example
 	 * this.messageHandler.showSuccess("Saved successfully");
-	 *
-	 * @since 0.1.0
 	 */
 	public showSuccess(text: string, options?: IShowMethodOptions): void {
 		this.show({
@@ -525,8 +528,6 @@ export default class MessageHandler extends BaseObject {
 	 * this.messageHandler.showInfo("Hint text", {
 	 *   displayMode: MessageDisplayMode.BOX,
 	 * });
-	 *
-	 * @since 0.1.0
 	 */
 	public showInfo(text: string, options?: IShowMethodOptions): void {
 		this.show({
@@ -547,7 +548,6 @@ export default class MessageHandler extends BaseObject {
 	 *                  message is auto-cleared on the next request against the
 	 *                  same MessageProcessor)
 	 * @returns The created Message instance
-	 * @since 0.1.0
 	 */
 	public addMessage(options: IAddMessageOptions): Message {
 		const message = new Message({
@@ -564,10 +564,11 @@ export default class MessageHandler extends BaseObject {
 	}
 
 	/**
-	 * Removes specific messages from the MessageModel.
+	 * Removes specific messages from the MessageModel. Also untracks the
+	 * removed messages from the internal `_ownMessages` registry, so a later
+	 * `clearMessages()` does not attempt to remove them again.
 	 *
 	 * @param messages - A single message or array of messages to remove
-	 * @since 0.1.0
 	 */
 	public removeMessages(messages: Message | Message[]): void {
 		Messaging.removeMessages(messages);
@@ -579,8 +580,6 @@ export default class MessageHandler extends BaseObject {
 
 	/**
 	 * Removes only messages created by this instance from the MessageModel.
-	 *
-	 * @since 0.1.0
 	 */
 	public clearMessages(): void {
 		if (this._ownMessages.size > 0) {
@@ -593,7 +592,6 @@ export default class MessageHandler extends BaseObject {
 	 * Returns the global MessageModel from the Messaging service.
 	 *
 	 * @returns The global message model
-	 * @since 0.1.0
 	 */
 	public getMessageModel(): MessageModel {
 		return Messaging.getMessageModel();
@@ -625,7 +623,6 @@ export default class MessageHandler extends BaseObject {
 	 * @param error - The HTTP error. Cast internally; safe to pass an unknown.
 	 * @param text - The plain user-facing message text (already translated if needed).
 	 * @param options - Optional display mode, severity, logging, persistence.
-	 * @since 0.1.0
 	 */
 	public handleHttpError(error: unknown, text: string, options?: IHttpErrorOptions): void {
 		const httpError = error as IHttpError;
@@ -656,7 +653,6 @@ export default class MessageHandler extends BaseObject {
 	 * the handler. Pass `undefined` to restore the default.
 	 *
 	 * @param fn - The replacement categorizer, or `undefined` to reset.
-	 * @since 0.1.0
 	 */
 	public setCategorize(fn: HttpErrorCategorizer | undefined): void {
 		this._categorize = fn ?? this._defaultCategorize.bind(this);
@@ -686,7 +682,6 @@ export default class MessageHandler extends BaseObject {
 	 * the dialog is dismissed without selecting an action.
 	 *
 	 * @param options - Confirmation options including message, title, actions, and callback
-	 * @since 0.1.0
 	 */
 	public confirm(options: IConfirmOptions): void {
 		const emphasizedAction =
@@ -699,8 +694,9 @@ export default class MessageHandler extends BaseObject {
 			title: options.title,
 			actions: options.actions,
 			emphasizedAction,
-			onClose: (selectedAction: string) => {
-				const index = options.actions.indexOf(selectedAction);
+			onClose: (selectedAction: string | undefined) => {
+				const index =
+					selectedAction === undefined ? -1 : options.actions.indexOf(selectedAction);
 				const result = options.onClose(index);
 				if (result instanceof Promise) {
 					result.catch((error: unknown) =>
@@ -732,7 +728,6 @@ export default class MessageHandler extends BaseObject {
 	 *
 	 * @param model - The message-emitting model (typically a V2 or V4 ODataModel)
 	 * @param options - Filter, transform, dedupe, and display-mode options
-	 * @since 0.1.0
 	 */
 	public attachToModel(model: MessageProcessor, options?: IAttachOptions): void {
 		if (this._modelSubscriptions.has(model)) {
@@ -744,6 +739,7 @@ export default class MessageHandler extends BaseObject {
 				this._onMessageChange(event, resolvedOptions, subscription),
 			options: resolvedOptions,
 			dedupeKeys: new Set(),
+			keyByOriginal: new WeakMap(),
 		};
 		model.attachMessageChange(subscription.handler);
 		this._modelSubscriptions.set(model, subscription);
@@ -754,7 +750,6 @@ export default class MessageHandler extends BaseObject {
 	 * was not attached.
 	 *
 	 * @param model - The model to detach
-	 * @since 0.1.0
 	 */
 	public detachFromModel(model: MessageProcessor): void {
 		const subscription = this._modelSubscriptions.get(model);
@@ -773,8 +768,8 @@ export default class MessageHandler extends BaseObject {
 		// See `Messaging.updateMessages` which fires
 		// `processor.fireEvent("messageChange", { newMessages, oldMessages })`
 		// with arrays on both slots.
-		const newMessages = event.getParameter("newMessages") as unknown as Message[] | undefined;
-		const oldMessages = event.getParameter("oldMessages") as unknown as Message[] | undefined;
+		const newMessages = event.getParameter("newMessages") as Message[] | undefined;
+		const oldMessages = event.getParameter("oldMessages") as Message[] | undefined;
 
 		const dedupeEnabled = options.dedupe !== false;
 		const normalizePunctuation = options.normalizePunctuation ?? false;
@@ -782,17 +777,19 @@ export default class MessageHandler extends BaseObject {
 		// Drop dedupe keys for messages that left the model so a re-trigger of
 		// the same {type, text, target} dispatches again. Without this the set
 		// grows monotonically and silently suppresses legitimate re-errors
-		// (e.g. user fixes a field, re-breaks it with the same value). When a
-		// `transform` is configured the key was originally added from the
-		// transformed message, so run the raw `oldMessage` through the same
-		// transform to reconstruct the stored key. `transform` returning null
-		// means the message was dropped on the way in and never keyed, so
-		// there's nothing to delete. delete() on a missing key is a safe no-op.
+		// (e.g. user fixes a field, re-breaks it with the same value). The key
+		// is looked up by the original `Message` instance via `keyByOriginal`
+		// rather than re-derived through `transform`, so a non-deterministic
+		// or side-effecting `transform` cannot desynchronize the cleanup. A
+		// missing entry (filtered, transformed-to-null, or duplicate-skipped
+		// on insertion) leaves the lookup undefined and `Set.delete(undefined)`
+		// is a safe no-op.
 		if (dedupeEnabled && oldMessages && oldMessages.length > 0) {
 			for (const gone of oldMessages) {
-				const keyed = options.transform ? options.transform(gone) : gone;
-				if (!keyed) continue;
-				subscription.dedupeKeys.delete(this._dedupeKey(keyed, normalizePunctuation));
+				const key = subscription.keyByOriginal.get(gone);
+				if (key === undefined) continue;
+				subscription.dedupeKeys.delete(key);
+				subscription.keyByOriginal.delete(gone);
 			}
 		}
 
@@ -820,6 +817,10 @@ export default class MessageHandler extends BaseObject {
 				const key = this._dedupeKey(message, normalizePunctuation);
 				if (subscription.dedupeKeys.has(key)) continue;
 				subscription.dedupeKeys.add(key);
+				// Key the entry against the ORIGINAL message instance so the
+				// `oldMessages` cleanup branch can release it on removal
+				// without invoking `transform` a second time.
+				subscription.keyByOriginal.set(original, key);
 			}
 
 			displayable.push(message);
@@ -893,7 +894,6 @@ export default class MessageHandler extends BaseObject {
 	 *
 	 * @param messages - The messages to display
 	 * @param options - Optional title / close-label / group-name / onClose overrides
-	 * @since 0.1.0
 	 */
 	public showMessageView(messages: Message[], options?: IMessageViewOptions): void {
 		if (messages.length === 0) return;

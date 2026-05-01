@@ -3,15 +3,12 @@ import type Popover from "sap/m/Popover";
 import type ResponsivePopover from "sap/m/ResponsivePopover";
 import type Event from "sap/ui/base/Event";
 import EventProvider from "sap/ui/base/EventProvider";
-import type BaseObject from "sap/ui/base/Object";
 import type Component from "sap/ui/core/Component";
 import type Control from "sap/ui/core/Control";
-import type Element from "sap/ui/core/Element";
 import Fragment from "sap/ui/core/Fragment";
 import Lib from "sap/ui/core/Lib";
 import Controller from "sap/ui/core/mvc/Controller";
 import type View from "sap/ui/core/mvc/View";
-import type Context from "sap/ui/model/Context";
 import type AbstractDialogController from "./AbstractDialogController";
 
 /** Configuration for a dialog fragment and its controller. */
@@ -21,7 +18,7 @@ export interface TDialogConfiguration {
 	/** Controller name relative to component namespace + controllerBasePath (omit to use parent controller) */
 	controllerName?: string;
 	/** Events that trigger dialog close (default: ["afterClose"]) */
-	closeEvents?: readonly string[] | string[];
+	closeEvents?: readonly string[];
 	/** Cache mode: "destroy" recreates on each open, "reuse" caches and re-calls onData() */
 	cacheMode?: "destroy" | "reuse";
 	/** Where to call addDependent(): "rootView" (default), "control", or "none" */
@@ -47,7 +44,7 @@ export interface TDialogConfiguration {
 	 *   lazyLibraries: ["sap.ui.richtexteditor"],
 	 * }
 	 */
-	lazyLibraries?: readonly string[] | string[];
+	lazyLibraries?: readonly string[];
 }
 
 /** Properties passed to DialogManager.open() to configure and open a dialog. */
@@ -57,11 +54,11 @@ export interface DialogOpenProperties {
 	/** Root view for dependent management and ID scoping */
 	rootView: View;
 	/** Data to pass to the dialog controller's onData() */
-	data?: object | Context | BaseObject | null;
+	data?: object | null;
 	/** Dialog configuration */
 	configuration: TDialogConfiguration;
 	/** Control to dock a Popover/ResponsivePopover to */
-	dockingControl?: Element;
+	dockingControl?: Control;
 }
 
 /**
@@ -94,7 +91,7 @@ export interface IDialogProvider {
 	 *
 	 * @returns This instance for chaining.
 	 */
-	on(eventType: string, callback: (event?: Event) => void): this;
+	on(eventType: string, callback: (event: Event) => void): this;
 
 	/**
 	 * Attaches a persistent event handler to the overlay control. Unlike
@@ -103,7 +100,7 @@ export interface IDialogProvider {
 	 *
 	 * @returns This instance for chaining.
 	 */
-	onPersistent(eventType: string, callback: (event?: Event) => void): this;
+	onPersistent(eventType: string, callback: (event: Event) => void): this;
 
 	/**
 	 * Returns a Promise that resolves with the Event when the given event
@@ -135,7 +132,7 @@ export interface IDialogProvider {
 	 * Replaces the data passed to the controller's `onData()` on the next
 	 * open. Primarily used in reuse mode to update context between opens.
 	 */
-	updateData(data: object | Context | BaseObject | null): void;
+	updateData(data: object | null): void;
 
 	/** Destroys the overlay control, its controller, and all handlers. */
 	destroy(): void;
@@ -143,7 +140,7 @@ export interface IDialogProvider {
 
 type DeferredEventHandler = {
 	eventType: string;
-	callback: (event?: Event) => void;
+	callback: (event: Event) => void;
 	persistent?: boolean;
 };
 
@@ -165,16 +162,20 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	private _closeFired = false;
 	private _cancelPending = false;
 	private _exitCalled = false;
+	// Set in `destroy()`; checked after every `await` in `open()` so an
+	// in-flight load resolving against a torn-down provider does not open an
+	// orphaned overlay (FLP `Component.exit` race).
+	private _destroyed = false;
 	private readonly _dialogModuleId: string;
 	private readonly _controllerModuleId?: string;
 	private _controller?: AbstractDialogController;
 	private readonly _ownerComponent: Component;
-	private _dialog!: OverlayControl;
+	private _dialog: OverlayControl | null = null;
 	private readonly _rootView: View;
 	private readonly _dockingControl: Control | undefined;
 	private readonly _closeEvents: string[];
 	private readonly _dialogId: string;
-	private _data: object | Context | BaseObject | null;
+	private _data: object | null;
 	private readonly _dependentTarget: "rootView" | "control" | "none";
 	private readonly _cacheMode: "destroy" | "reuse";
 	private readonly _lazyLibraries: readonly string[];
@@ -195,7 +196,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 *
 	 * @param props - Object containing `id` and `rootView`
 	 * @returns The scoped dialog ID
-	 * @since 0.1.0
 	 */
 	public static createDialogId({
 		id,
@@ -211,7 +211,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 *
 	 * @param ownerComponent - The owning UI5 component
 	 * @param props - Fragment/controller configuration plus per-open data
-	 * @since 0.1.0
 	 */
 	constructor(ownerComponent: Component, props: DialogOpenProperties) {
 		super();
@@ -222,7 +221,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		this._dialogModuleId = props.configuration.fragmentName;
 		this._controllerModuleId = props.configuration.controllerName;
 		this._rootView = props.rootView;
-		this._dockingControl = props.dockingControl as Control | undefined;
+		this._dockingControl = props.dockingControl;
 		this._data = props.data ?? null;
 		this._closeEvents = [...(props.configuration.closeEvents ?? ["afterClose"])];
 		this._ownerComponent = ownerComponent;
@@ -234,8 +233,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	/**
 	 * Returns the view-scoped dialog ID used internally by
 	 * {@link Fragment.load} and {@link DialogManager}'s registry.
-	 *
-	 * @since 0.1.0
 	 */
 	public getId(): string {
 		return this._dialogId;
@@ -247,9 +244,9 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * `onData()` on the existing controller without reloading the fragment.
 	 *
 	 * @returns A promise that resolves when the overlay is open
-	 * @since 0.1.0
 	 */
 	public async open(): Promise<void> {
+		if (this._destroyed) return;
 		if (this._isOpening) return;
 		this._isOpening = true;
 
@@ -259,12 +256,24 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			// async init (e.g. sap.ui.richtexteditor bundling TinyMCE).
 			if (this._lazyLibraries.length > 0) {
 				await Promise.all(this._lazyLibraries.map((name) => Lib.load({ name })));
+				if (this._destroyed) return;
 			}
 
 			if (this._cacheMode === "reuse" && this._dialog && this._controller) {
 				this._closeFired = false;
 				this._exitCalled = false;
 				await this._controller.onData(this._data);
+				if (this._destroyed) return;
+
+				if (this._cancelPending) {
+					this._cancelPending = false;
+					if (!this._closeFired) {
+						this._closeFired = true;
+						this.onClose();
+						this.fireEvent("CLOSE");
+					}
+					return;
+				}
 
 				// Defensive: if close-path cleanup did not run (e.g. the previous
 				// cycle ended via an unusual path), remove any lingering
@@ -278,6 +287,15 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 
 				this._openOverlay();
 				this._isOpened = true;
+
+				if (this._cancelPending) {
+					this._cancelPending = false;
+					if (!this._closeFired) {
+						this._closeFired = true;
+						this.onClose();
+						this.fireEvent("CLOSE");
+					}
+				}
 				return;
 			}
 
@@ -285,6 +303,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				this._controller = (await Controller.create({
 					name: this._controllerModuleId,
 				})) as AbstractDialogController;
+				if (this._destroyed) return;
 			}
 
 			const loadedFragment = await Fragment.load({
@@ -292,6 +311,22 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				name: this._dialogModuleId,
 				controller: this._controller,
 			});
+
+			// `destroy()` may have fired while `Fragment.load` was in flight
+			// (typical FLP `Component.exit` race). Tear down the freshly loaded
+			// fragment instead of attaching it to the (now-disposed) view.
+			if (this._destroyed) {
+				if (loadedFragment) {
+					if (Array.isArray(loadedFragment)) {
+						for (const root of loadedFragment) {
+							root?.destroy();
+						}
+					} else {
+						(loadedFragment as OverlayControl).destroy();
+					}
+				}
+				return;
+			}
 
 			if (Array.isArray(loadedFragment)) {
 				throw new Error(
@@ -303,7 +338,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			if (this._dependentTarget === "rootView") {
 				this._rootView.addDependent(this._dialog);
 			} else if (this._dependentTarget === "control" && this._dockingControl) {
-				(this._dockingControl as Control).addDependent(this._dialog);
+				this._dockingControl.addDependent(this._dialog);
 			}
 
 			if (this._controller) {
@@ -312,6 +347,10 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				this._controller.setRootControl(this._dialog);
 				this._controller.onInit();
 				await this._controller.onData(this._data);
+				if (this._destroyed) {
+					this._dialog.destroy();
+					return;
+				}
 				this._controller.onBeforeRendering();
 			}
 
@@ -380,6 +419,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * explicitly if it never fires.
 	 */
 	private _attachDeferredHandler(handler: DeferredEventHandler): void {
+		if (!this._dialog) return;
 		if (handler.persistent) {
 			this._dialog.attachEvent(handler.eventType, handler.callback);
 			return;
@@ -401,7 +441,11 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					(r) => r.wrapped !== wrapped,
 				);
 			}
-			userCallback(event);
+			// UI5 always passes an Event for non-synthetic dispatches; the only
+			// path that omits it is `fireEvent("INTERNAL_CLOSE")` for non-Dialog
+			// overlays, which never lands here because INTERNAL_CLOSE is routed
+			// through the close listener attached in open().
+			userCallback(event as Event);
 		};
 		this._dialog.attachEvent(eventType, wrapped);
 		this._pendingOnceRegistrations.push({ eventType, wrapped });
@@ -412,13 +456,17 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * current dialog. Called on close in reuse mode, on open in reuse mode,
 	 * and from {@link destroy}, so stale closures do not leak across cycles.
 	 *
-	 * The loop is safe without a `_dialog` null guard: the registration list
-	 * only gets entries inside {@link _attachDeferredHandler}, which itself
-	 * is only reached after `_dialog` has been assigned. If `_dialog` is
-	 * still unset (destroy called before open), the list is empty and the
-	 * loop never runs.
+	 * The registration list only gets entries inside
+	 * {@link _attachDeferredHandler}, which itself is only reached after
+	 * `_dialog` has been assigned. If `_dialog` is null (destroy called
+	 * before open or after teardown), the list is also empty and the loop
+	 * is skipped.
 	 */
 	private _detachPendingOnceHandlers(): void {
+		if (!this._dialog) {
+			this._pendingOnceRegistrations = [];
+			return;
+		}
 		for (const r of this._pendingOnceRegistrations) {
 			this._dialog.detachEvent(r.eventType, r.wrapped);
 		}
@@ -426,6 +474,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	}
 
 	private _openOverlay(): void {
+		if (!this._dialog) return;
 		this._openerElement = document.activeElement as HTMLElement | null;
 		// sap.m.Dialog restores focus internally; Popover/ResponsivePopover do not.
 		this._needsFocusRestore = "openBy" in this._dialog;
@@ -437,14 +486,12 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	}
 
 	private _hasCloseMethod(): boolean {
-		return "close" in this._dialog;
+		return this._dialog !== null && "close" in this._dialog;
 	}
 
 	/**
 	 * Closes the overlay control. If the overlay is still opening, the close is
 	 * deferred until opening completes.
-	 *
-	 * @since 0.1.0
 	 */
 	public close(): void {
 		if (this._isOpening) {
@@ -465,8 +512,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	/**
 	 * Subclass hook invoked on every close path. Override to perform
 	 * additional teardown; call `super.onClose()` first.
-	 *
-	 * @since 0.1.0
 	 */
 	protected onClose(): void {
 		if (this._controller && !this._exitCalled) {
@@ -493,10 +538,9 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			if (this._dependentTarget === "rootView") {
 				this._rootView.removeDependent(this._dialog);
 			} else if (this._dependentTarget === "control" && this._dockingControl) {
-				(this._dockingControl as Control).removeDependent(this._dialog);
+				this._dockingControl.removeDependent(this._dialog);
 			}
 			this._dialog.destroy();
-			// @ts-expect-error: clearing ref after destroy for GC.
 			this._dialog = null;
 		}
 
@@ -523,11 +567,14 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * @param eventType - The event name to listen for
 	 * @param callback - The handler function
 	 * @returns This instance for chaining
-	 * @since 0.1.0
 	 */
-	public on(eventType: string, callback: (event?: Event) => void): this {
-		if (this._isOpened) {
-			this._dialog.attachEventOnce(eventType, callback);
+	public on(eventType: string, callback: (event: Event) => void): this {
+		if (this._isOpened && this._dialog) {
+			// Route through `_attachDeferredHandler` so the wrapper lands in
+			// `_pendingOnceRegistrations` and reuse-mode close cleanup can
+			// detach it. A direct `attachEventOnce` here would leave an unfired
+			// wrapper bound to the reused dialog across cycles.
+			this._attachDeferredHandler({ eventType, callback });
 		} else {
 			this._deferredEventHandlers.push({ eventType, callback });
 		}
@@ -541,10 +588,9 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * @param eventType - The event name to listen for
 	 * @param callback - The handler function
 	 * @returns This instance for chaining
-	 * @since 0.1.0
 	 */
-	public onPersistent(eventType: string, callback: (event?: Event) => void): this {
-		if (this._isOpened) {
+	public onPersistent(eventType: string, callback: (event: Event) => void): this {
+		if (this._isOpened && this._dialog) {
 			this._dialog.attachEvent(eventType, callback);
 		} else {
 			this._deferredEventHandlers.push({ eventType, callback, persistent: true });
@@ -582,27 +628,22 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * } catch {
 	 *   // user cancelled or dismissed the dialog
 	 * }
-	 *
-	 * @since 0.1.0
 	 */
 	public once(eventType: string): Promise<Event> {
 		const { promise, resolve, reject } = Promise.withResolvers<Event>();
 		let settled = false;
 
-		const eventHandler = (event?: Event) => {
+		const eventHandler = (event: Event) => {
 			if (settled) return;
 			settled = true;
-			if (event) {
-				resolve(event);
-			} else {
-				reject(
-					new Error(`DialogProvider.once("${eventType}"): event fired without payload`),
-				);
-			}
+			resolve(event);
 		};
 
-		if (this._isOpened) {
-			this._dialog.attachEventOnce(eventType, eventHandler);
+		if (this._isOpened && this._dialog) {
+			// Route through `_attachDeferredHandler` so the wrapper is tracked
+			// in `_pendingOnceRegistrations` and detached on close. See `on()`
+			// for the underlying reuse-mode leak this guards against.
+			this._attachDeferredHandler({ eventType, callback: eventHandler });
 		} else {
 			this._deferredEventHandlers.push({ eventType, callback: eventHandler });
 		}
@@ -627,7 +668,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * Returns the controller associated with this dialog, if one was loaded.
 	 *
 	 * @returns The dialog controller or undefined
-	 * @since 0.1.0
 	 */
 	public getController(): AbstractDialogController | undefined {
 		return this._controller;
@@ -637,7 +677,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * Returns the cache mode for this provider.
 	 *
 	 * @returns "destroy" or "reuse"
-	 * @since 0.1.0
 	 */
 	public getCacheMode(): "destroy" | "reuse" {
 		return this._cacheMode;
@@ -647,9 +686,8 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * Replaces the data that will be passed to the controller's `onData()` on the next open.
 	 *
 	 * @param data - New data payload
-	 * @since 0.1.0
 	 */
-	public updateData(data: object | Context | BaseObject | null): void {
+	public updateData(data: object | null): void {
 		this._data = data;
 	}
 
@@ -659,10 +697,13 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * Fires the provider's `CLOSE` event before tearing down so any pending
 	 * `once()` promises reject with the standard "dialog closed before event
 	 * was fired" reason instead of hanging forever.
-	 *
-	 * @since 0.1.0
 	 */
 	public override destroy(): void {
+		// Set the destroyed flag synchronously before any potential
+		// re-entrancy. An in-flight `open()` resumes after each `await` by
+		// checking `_destroyed`, so flipping this first guarantees the resumed
+		// continuation bails out instead of attaching an orphaned overlay.
+		this._destroyed = true;
 		// Fire CLOSE first so pending once() promises resolve their
 		// `attachEventOnce("CLOSE", ...)` listener before the EventProvider
 		// bus is torn down by super.destroy() below.
@@ -675,7 +716,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			if (this._dependentTarget === "rootView") {
 				this._rootView.removeDependent(this._dialog);
 			} else if (this._dependentTarget === "control" && this._dockingControl) {
-				(this._dockingControl as Control).removeDependent(this._dialog);
+				this._dockingControl.removeDependent(this._dialog);
 			}
 			this._dialog.destroy();
 		}

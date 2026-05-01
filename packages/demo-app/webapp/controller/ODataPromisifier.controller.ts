@@ -34,6 +34,10 @@ export default class ODataPromisifier extends BaseController {
 		view.setModel(new JSONModel(resultState), "result");
 	}
 
+	public onExit(): void {
+		this._promisifier?.destroy();
+	}
+
 	public async onV2Read(): Promise<void> {
 		await this._run("read", () => this._promisifier.read(DEMO_ORDER_KEY, {}));
 	}

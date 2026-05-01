@@ -120,8 +120,6 @@ export default class WebSocketService extends EventProvider {
 	 *   are `initialDelay 1000`, `maxDelay 16000`, `maxAttempts 10`,
 	 *   `maxJitter 3000`, `stabilityThreshold 1000`. Settings are
 	 *   constructor-time only and are not reconfigurable mid-connection.
-	 *
-	 * @since 0.1.0
 	 */
 	constructor(retrySettings?: RetryStrategySettings) {
 		super();
@@ -161,8 +159,6 @@ export default class WebSocketService extends EventProvider {
 	 * const ws = new WebSocketService();
 	 * ws.setupConnection("/ws/notifications");
 	 * ws.setupConnection("/sap/bc/apc/sap/my_channel", true);
-	 *
-	 * @since 0.1.0
 	 */
 	public setupConnection(url: string, usePCP?: boolean): void {
 		// EventProvider has no destroyed flag of its own; track it here so a
@@ -227,8 +223,6 @@ export default class WebSocketService extends EventProvider {
 
 	/**
 	 * Returns whether a socket connection is currently established (OPEN state).
-	 *
-	 * @since 0.1.0
 	 */
 	public isConnected(): boolean {
 		if (this._socket === null) {
@@ -242,8 +236,6 @@ export default class WebSocketService extends EventProvider {
 	 * {@link WebSocketActionRouter} to pick the wire format for action-routed
 	 * sends; consumers can also use it to branch behavior. Returns `false` when
 	 * no socket is bound (after construction or after `close()`).
-	 *
-	 * @since 0.1.0
 	 */
 	public isPCP(): boolean {
 		return this._socket instanceof SapPcpWebSocket;
@@ -260,8 +252,6 @@ export default class WebSocketService extends EventProvider {
 	 * (the payload is still sent).
 	 *
 	 * For action-routed sends, prefer {@link WebSocketActionRouter.sendAction}.
-	 *
-	 * @since 0.1.0
 	 */
 	public send(payload: string, pcpFields?: Record<string, string>): void {
 		if (this._socket === null) {
@@ -286,7 +276,13 @@ export default class WebSocketService extends EventProvider {
 	 * wired to `retryReset` observe the transition from active-retry to idle;
 	 * a `close()` against an already-idle retry state fires no `retryReset`.
 	 *
-	 * @since 0.1.0
+	 * Detaches the service's listeners from the abandoned socket before asking
+	 * the socket to close. Without this, an async close event from the old
+	 * socket can fire after the consumer has already called `setupConnection`
+	 * for a new endpoint, and `_onClose` on the new instance would null the
+	 * freshly bound socket and schedule a stray retry. The synthetic
+	 * `close({ code: undefined })` is fired here so the consumer sees a
+	 * consistent close signal whether or not a socket was bound.
 	 */
 	public close(): void {
 		if (this._stableTimer !== null) {
@@ -295,16 +291,15 @@ export default class WebSocketService extends EventProvider {
 		}
 		this._closed = true;
 		this._retryStrategy.reset();
-		if (this._socket !== null) {
-			// _onClose will fire close({ code: undefined }) when the underlying
-			// socket reports closed because _closed is now true.
-			this._socket.close();
-			this._socket = null;
-			return;
+		const socket = this._socket;
+		this._socket = null;
+		if (socket !== null) {
+			socket.detachOpen(this._onOpen, this);
+			socket.detachError(this._onError, this);
+			socket.detachClose(this._onClose, this);
+			socket.detachMessage(this._onMessage, this);
+			socket.close();
 		}
-		// No live socket (typically because a retry is pending between attempts):
-		// _onClose will not fire on its own, so synthesize the close event here
-		// so consumers see a consistent "close" signal per close() call.
 		this.fireClose({ code: undefined });
 	}
 
@@ -312,18 +307,16 @@ export default class WebSocketService extends EventProvider {
 	 * Closes the connection, destroys the internal retry strategy, marks the
 	 * service as destroyed so later `setupConnection()` calls short-circuit,
 	 * and tears down the EventProvider.
-	 * @since 0.1.0
 	 */
 	override destroy(): void {
+		this._destroyed = true;
 		this.close();
 		this._retryStrategy.destroy();
-		this._destroyed = true;
 		super.destroy();
 	}
 
 	/**
 	 * Attaches a handler to the `open` event.
-	 * @since 0.1.0
 	 */
 	public attachOpen(
 		handler: (event: WebSocketService$OpenEvent) => void,
@@ -334,7 +327,6 @@ export default class WebSocketService extends EventProvider {
 	}
 	/**
 	 * Detaches a handler from the `open` event.
-	 * @since 0.1.0
 	 */
 	public detachOpen(
 		handler: (event: WebSocketService$OpenEvent) => void,
@@ -345,7 +337,6 @@ export default class WebSocketService extends EventProvider {
 	}
 	/**
 	 * Fires the `open` event. Subclass extension point.
-	 * @since 0.1.0
 	 */
 	protected fireOpen(params?: WebSocketServiceEventMap["open"]): this | boolean {
 		return this.fireEvent("open", params);
@@ -353,7 +344,6 @@ export default class WebSocketService extends EventProvider {
 
 	/**
 	 * Attaches a handler to the `error` event.
-	 * @since 0.1.0
 	 */
 	public attachError(
 		handler: (event: WebSocketService$ErrorEvent) => void,
@@ -364,7 +354,6 @@ export default class WebSocketService extends EventProvider {
 	}
 	/**
 	 * Detaches a handler from the `error` event.
-	 * @since 0.1.0
 	 */
 	public detachError(
 		handler: (event: WebSocketService$ErrorEvent) => void,
@@ -375,7 +364,6 @@ export default class WebSocketService extends EventProvider {
 	}
 	/**
 	 * Fires the `error` event. Subclass extension point.
-	 * @since 0.1.0
 	 */
 	protected fireError(params?: WebSocketServiceEventMap["error"]): this | boolean {
 		return this.fireEvent("error", params);
@@ -383,7 +371,6 @@ export default class WebSocketService extends EventProvider {
 
 	/**
 	 * Attaches a handler to the `close` event.
-	 * @since 0.1.0
 	 */
 	public attachClose(
 		handler: (event: WebSocketService$CloseEvent) => void,
@@ -394,7 +381,6 @@ export default class WebSocketService extends EventProvider {
 	}
 	/**
 	 * Detaches a handler from the `close` event.
-	 * @since 0.1.0
 	 */
 	public detachClose(
 		handler: (event: WebSocketService$CloseEvent) => void,
@@ -405,7 +391,6 @@ export default class WebSocketService extends EventProvider {
 	}
 	/**
 	 * Fires the `close` event. Subclass extension point.
-	 * @since 0.1.0
 	 */
 	protected fireClose(params: WebSocketService$CloseEventParameters): this | boolean {
 		return this.fireEvent("close", params);
@@ -413,7 +398,6 @@ export default class WebSocketService extends EventProvider {
 
 	/**
 	 * Attaches a handler to the `message` event. Fires for every inbound frame.
-	 * @since 0.1.0
 	 */
 	public attachMessage(
 		handler: (event: WebSocketService$MessageEvent) => void,
@@ -424,7 +408,6 @@ export default class WebSocketService extends EventProvider {
 	}
 	/**
 	 * Detaches a handler from the `message` event.
-	 * @since 0.1.0
 	 */
 	public detachMessage(
 		handler: (event: WebSocketService$MessageEvent) => void,
@@ -435,7 +418,6 @@ export default class WebSocketService extends EventProvider {
 	}
 	/**
 	 * Fires the `message` event. Subclass extension point.
-	 * @since 0.1.0
 	 */
 	protected fireMessage(params: WebSocketService$MessageEventParameters): this | boolean {
 		return this.fireEvent("message", params);
@@ -443,7 +425,6 @@ export default class WebSocketService extends EventProvider {
 
 	/**
 	 * Attaches a handler to the `retryScheduled` event.
-	 * @since 0.1.0
 	 */
 	public attachRetryScheduled(
 		handler: (event: WebSocketService$RetryScheduledEvent) => void,
@@ -454,7 +435,6 @@ export default class WebSocketService extends EventProvider {
 	}
 	/**
 	 * Detaches a handler from the `retryScheduled` event.
-	 * @since 0.1.0
 	 */
 	public detachRetryScheduled(
 		handler: (event: WebSocketService$RetryScheduledEvent) => void,
@@ -465,7 +445,6 @@ export default class WebSocketService extends EventProvider {
 	}
 	/**
 	 * Fires the `retryScheduled` event. Subclass extension point.
-	 * @since 0.1.0
 	 */
 	protected fireRetryScheduled(
 		params: WebSocketService$RetryScheduledEventParameters,
@@ -475,7 +454,6 @@ export default class WebSocketService extends EventProvider {
 
 	/**
 	 * Attaches a handler to the `retryReset` event.
-	 * @since 0.1.0
 	 */
 	public attachRetryReset(
 		handler: (event: WebSocketService$RetryResetEvent) => void,
@@ -486,7 +464,6 @@ export default class WebSocketService extends EventProvider {
 	}
 	/**
 	 * Detaches a handler from the `retryReset` event.
-	 * @since 0.1.0
 	 */
 	public detachRetryReset(
 		handler: (event: WebSocketService$RetryResetEvent) => void,
@@ -497,7 +474,6 @@ export default class WebSocketService extends EventProvider {
 	}
 	/**
 	 * Fires the `retryReset` event. Subclass extension point.
-	 * @since 0.1.0
 	 */
 	protected fireRetryReset(params?: WebSocketServiceEventMap["retryReset"]): this | boolean {
 		return this.fireEvent("retryReset", params);
@@ -505,7 +481,6 @@ export default class WebSocketService extends EventProvider {
 
 	/**
 	 * Attaches a handler to the `retryMaxAttemptsReached` event.
-	 * @since 0.1.0
 	 */
 	public attachRetryMaxAttemptsReached(
 		handler: (event: WebSocketService$RetryMaxAttemptsReachedEvent) => void,
@@ -516,7 +491,6 @@ export default class WebSocketService extends EventProvider {
 	}
 	/**
 	 * Detaches a handler from the `retryMaxAttemptsReached` event.
-	 * @since 0.1.0
 	 */
 	public detachRetryMaxAttemptsReached(
 		handler: (event: WebSocketService$RetryMaxAttemptsReachedEvent) => void,
@@ -527,7 +501,6 @@ export default class WebSocketService extends EventProvider {
 	}
 	/**
 	 * Fires the `retryMaxAttemptsReached` event. Subclass extension point.
-	 * @since 0.1.0
 	 */
 	protected fireRetryMaxAttemptsReached(
 		params: WebSocketService$RetryMaxAttemptsReachedEventParameters,
@@ -571,12 +544,17 @@ export default class WebSocketService extends EventProvider {
 			clearTimeout(this._stableTimer);
 			this._stableTimer = null;
 		}
+		// `close()` detaches the service's listeners from the abandoned socket
+		// before this handler can run, so reaching `_onClose` while `_closed`
+		// is true means a test invoked the handler directly. The user-facing
+		// close event was already fired by `close()`; nothing to do here.
+		if (this._closed) return;
 		this._socket = null;
-		if (this._closed) {
-			this.fireClose({ code: undefined });
-			return;
-		}
-		const params = event.getParameters() as { code?: string };
+		// UI5 1.127 @types declare WebSocket$CloseEventParameters.code as
+		// string; the underlying CloseEvent.code is a numeric uint16. Coerce
+		// here so consumers always see a number regardless of whether UI5
+		// stringified the value upstream.
+		const params = event.getParameters() as { code?: string | number };
 		const code = params.code !== undefined ? Number(params.code) : undefined;
 		this.fireClose({ code });
 
@@ -612,6 +590,7 @@ export default class WebSocketService extends EventProvider {
 		// not blocked.
 		if (this._closed) return;
 
+		// UI5 1.127 @types declare SapPcpWebSocket$MessageEventParameters.pcpFields as string; runtime is Record<string, string>.
 		const params = event.getParameters() as {
 			data?: string;
 			pcpFields?: Record<string, string>;

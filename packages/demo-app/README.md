@@ -14,6 +14,7 @@ Consumer-notes hub for `ui5.misc.util`. Each section pairs with a module in [`pa
 - [scanner](#scanner)
 - [gridvis/dynamicgrid](#gridvisdynamicgrid)
 - [gridvis/advancedtablar](#gridvisadvancedtablar)
+- [gridvis/advancedtablar (EWM V4)](#gridvisadvancedtablar-ewm-v4)
 - [gridvis/tablar](#gridvistablar)
 - [gridvis/tote](#gridvistote)
 
@@ -134,7 +135,10 @@ See: [`controller/dialogs/DispatchedMessagesDialogController.controller.ts`](web
 
 - Fragment path is configured via `fragmentBasePath` on the Component's `DialogManager` constructor (`view/dialogs` in this demo). The `fragmentName` on the per-open configuration is relative to that base, not to the view.
 - `cacheMode: "reuse"` keeps state across opens (user-typed inputs, scroll position). Switch to `"destroy"` when state should reset each open.
-- The `.on()` API registers one-shot handlers per open. Re-registering the same event on the same open layers handlers; the library does not dedupe.
+- Three handler methods cover three lifetimes: `.on()` is single-fire, detached on close. `.once()` is single-fire, returns `Promise<Event>` and rejects on close-without-fire (terminates chaining). `.onPersistent()` survives reuse-mode close cycles. The persistent vs non-persistent distinction is only observable in `cacheMode: "reuse"`; in destroy mode the dialog dies on close, taking every listener with it.
+- Re-registering the same event on the same open layers handlers; the library does not dedupe.
+- In `cacheMode: "destroy"`, a second `open()` call against the same dialog `id` while the first open is still in flight (user double-clicks during a slow `Fragment.load`) silently returns the in-flight provider without starting a new load. Disable the trigger until the dialog actually opens, or debounce the click handler if the trigger can fire repeatedly.
+- `onClose` on the demo's `AbstractDialogController` subclasses is a UI5-conventional button-press handler bound in the fragment XML, not a lifecycle hook. The manager invokes exactly five hooks: `onData`, `onInit`, `onBeforeRendering`, `onAfterRendering`, `onExit`. Close-path teardown belongs in `onExit`.
 
 ---
 
@@ -1012,6 +1016,218 @@ Keyboard cheat sheet:
 - Rotation swaps the item's `columnSpan`/`rowSpan` footprint but does not transform content. For rotation-aware UI use the `core:CustomData[key="rotation-aware"]` pattern above.
 - `dragDropAutoUpdate="false"` puts you in charge of committing moves. Without it `drop` fires but items do not move until your handler updates the model.
 - `AdvancedTablar` ships a swap-destination indicator overlay (enable via `showSwapDestination`) that labels displaced items' projected landing cells. Most useful under `swapMode="Multi"`.
+
+---
+
+## gridvis/advancedtablar (EWM V4)
+
+AdvancedTablar bound to an OData V4 EWM handling-unit service. The demo models the pattern where one parent HU is the grid container and its `_HandlingUnitItem` navigation provides the cell items. Items are a heterogeneous mix: nested-HU lines (`HandlingUnitTypeOfContent="2"`) that expand a `_NestedHandlingUnit` sub-entity, and material lines (`HandlingUnitTypeOfContent="1"`) that carry stock data directly. A single `AdvancedTablarItem` template handles both shapes through composite bindings and formatters; no second item template is needed.
+
+**Demo view:** [`view/GridvisAdvancedTablarV4.view.xml`](webapp/view/GridvisAdvancedTablarV4.view.xml) · [`controller/GridvisAdvancedTablarV4.controller.ts`](webapp/controller/GridvisAdvancedTablarV4.controller.ts)
+
+**Lib reference:** [gridvis/advancedtablar](../lib/README.md#gridvisadvancedtablar)
+
+### Recipe: panel context binding and item aggregation
+
+The parent HU is bound as the Panel's context. The AdvancedTablar's `items` binding follows `_HandlingUnitItem` from that context, keeping the HU key in one place and letting the Panel header and the grid items resolve against the same OData entity.
+
+```xml
+<Panel
+    headerText="Top HU HU-T-1710-001: sub-handling units"
+    class="sapUiSmallMarginBottom"
+    binding="{
+        path: 'v4hu>/HandlingUnit(HandlingUnitExternalID=\'HU-T-1710-001\',Warehouse=\'1710\')',
+        parameters: { '$$updateGroupId': 'huGroup' }
+    }">
+    <advancedtablar:AdvancedTablar
+        id="huGrid"
+        width="38rem"
+        columns="4"
+        rows="2"
+        cellWidth="9rem"
+        cellHeight="6.5rem"
+        gap="0.4rem"
+        design="Grey"
+        dragDropEnabled="true"
+        dragDropAutoUpdate="true"
+        title="Tablar layout"
+        subtitle="Sub-HUs and material lines packed in HU-T-1710-001"
+        items="{
+            path: 'v4hu>_HandlingUnitItem',
+            parameters: {
+                '$expand': '_NestedHandlingUnit,_LayoutPosition',
+                '$orderby': '_LayoutPosition/Row,_LayoutPosition/Column'
+            }
+        }"
+        drop=".onHuDrop"
+        dropRequested=".onHuDropRequested">
+        <advancedtablar:items>
+            <advancedtablar:AdvancedTablarItem
+                key="{v4hu>StockItemUUID}"
+                column="{ path: 'v4hu>_LayoutPosition/Column', mode: 'TwoWay' }"
+                row="{ path: 'v4hu>_LayoutPosition/Row', mode: 'TwoWay' }"
+                columnSpan="{ path: 'v4hu>_LayoutPosition/ColumnSpan', mode: 'TwoWay' }"
+                rowSpan="{ path: 'v4hu>_LayoutPosition/RowSpan', mode: 'TwoWay' }"
+                title="{
+                    parts: [
+                        'v4hu>HandlingUnitTypeOfContent',
+                        'v4hu>HandlingUnitNestedExternalID',
+                        'v4hu>Material'
+                    ],
+                    formatter: '.formatter.formatHuItemTitle'
+                }"
+                state="{
+                    parts: [
+                        { path: 'v4hu>HandlingUnitTypeOfContent' },
+                        { path: 'v4hu>_NestedHandlingUnit/EWMHUMovementChangeIsBlocked', targetType: 'any' },
+                        { path: 'v4hu>_NestedHandlingUnit/EWMHUContentChangeIsBlocked', targetType: 'any' },
+                        { path: 'v4hu>_NestedHandlingUnit/HandlingUnitIsClosed', targetType: 'any' },
+                        { path: 'v4hu>_NestedHandlingUnit/EWMHandlingUnitIsInStock', targetType: 'any' }
+                    ],
+                    formatter: '.formatter.formatEwmHuState'
+                }"
+                locked="{
+                    parts: [
+                        { path: 'v4hu>HandlingUnitTypeOfContent', targetType: 'any' },
+                        { path: 'v4hu>_NestedHandlingUnit/EWMHUMovementChangeIsBlocked', targetType: 'any' }
+                    ],
+                    formatter: '.formatter.formatHuItemLocked'
+                }" />
+        </advancedtablar:items>
+    </advancedtablar:AdvancedTablar>
+</Panel>
+```
+
+Lifted from [`view/GridvisAdvancedTablarV4.view.xml`](webapp/view/GridvisAdvancedTablarV4.view.xml) (subtitle binding omitted for brevity, see file).
+
+### `targetType: 'any'` on composite bindings over `Edm.Boolean`
+
+The OData V4 model auto-coerces `Edm.Boolean` fields through its default type formatter. When such fields participate in a composite binding, each part arrives at the formatter as the string `"Yes"` or `"No"` rather than a boolean, because the composite binding uses `String` as its internal transport type. Formatters that branch on truthiness silently fail: `if (movementBlocked)` is always truthy for the string `"Yes"`.
+
+Fix: add `targetType: 'any'` to each boolean part. The V4 model then skips type formatting and hands the raw value to the composite binding as a boolean. The error that surfaces without the fix is `FormatException: EnumType sap.ui.model.odata.type.Boolean: 1 is not a valid boolean value`.
+
+Only boolean parts need the override. String parts like `HandlingUnitTypeOfContent` can omit `targetType`; the default formatter leaves strings as-is.
+
+### `dragDropAutoUpdate: true` for V4 TwoWay binding
+
+`dragDropAutoUpdate="true"` tells `AdvancedTablar` to call `setColumn` and `setRow` (and the span counterparts) on the `AdvancedTablarItem` immediately when a drop is committed. Because the coordinates are bound `TwoWay` through the `_LayoutPosition` navigation, each setter triggers a V4 PATCH against the sibling `HandlingUnitItemLayoutPosition` entity, batched under the `$$updateGroupId` declared on the Panel context binding.
+
+The `result.success` guard in the `drop` handler is the complement: when a `dropRequested` handler calls `event.preventDefault()`, the control records the veto, fires `drop` with `result.success = false`, and skips the setter calls. The handler can return early without logging a misleading success entry.
+
+```typescript
+public onHuDropRequested(event: AdvancedTablar$DropRequestedEvent): void {
+    const draggedItem = event.getParameter("draggedItem");
+    const occupyingItems = event.getParameter("occupyingItems") ?? [];
+    const targetColumn = event.getParameter("targetColumn");
+    const targetRow = event.getParameter("targetRow");
+
+    const blockingItem = occupyingItems.find((item) => item.getLocked());
+    if (blockingItem) {
+        event.preventDefault();
+        this._log({
+            label: `Drop ${draggedItem?.getKey() ?? "?"} -> (${targetColumn},${targetRow})`,
+            detail: `Blocked by locked sub-HU ${blockingItem.getKey()}`,
+            status: "BLOCKED",
+        });
+    }
+}
+
+public onHuDrop(event: AdvancedTablar$DropEvent): void {
+    const draggedItem = event.getParameter("draggedItem");
+    const targetColumn = event.getParameter("targetColumn");
+    const targetRow = event.getParameter("targetRow");
+    const result = event.getParameter("result") as AdvancedTablarDragResult;
+
+    if (!result.success) return;
+
+    this._log({
+        label: `PATCH ${draggedItem?.getKey() ?? "?"} -> _LayoutPosition Column=${targetColumn}, Row=${targetRow}`,
+        detail: "Plain move",
+        status: "OK",
+    });
+}
+```
+
+Lifted from [`controller/GridvisAdvancedTablarV4.controller.ts`](webapp/controller/GridvisAdvancedTablarV4.controller.ts) (MessageStrip wiring trimmed).
+
+### Recipe: EWM-status CSS for non-ValueState states
+
+The library ships default cell styles only for the four lowercase `ValueState` names (`success`, `error`, `warning`, `information`). EWM lock codes are domain states, not `ValueState` values, so the consumer defines the modifier classes the `state` binding writes onto each cell.
+
+```css
+.ui5MiscUtilAdvancedTablarCell--MovementBlocked {
+	border-color: var(--sapErrorBorderColor);
+	background: var(--sapErrorBackground);
+}
+.ui5MiscUtilAdvancedTablarCell--ContentBlocked {
+	border-color: var(--sapWarningBorderColor);
+	background: var(--sapWarningBackground);
+}
+.ui5MiscUtilAdvancedTablarCell--Closed {
+	border-color: var(--sapNeutralBorderColor);
+	background: var(--sapNeutralBackground);
+	opacity: 0.85;
+}
+.ui5MiscUtilAdvancedTablarCell--InStock {
+	border-color: var(--sapSuccessBorderColor);
+	background: var(--sapSuccessBackground);
+}
+.ui5MiscUtilAdvancedTablarCell--Material {
+	border-color: var(--sapInformationBorderColor);
+	background: var(--sapInformationBackground);
+}
+```
+
+Lifted from [`webapp/css/gridvis-ewm-status.css`](webapp/css/gridvis-ewm-status.css) and registered via `manifest.json` `sap.ui5.resources.css`. Theme variables (`var(--sap*)`) flow through light/dark/high-contrast switches automatically.
+
+### Recipe: single template for heterogeneous content
+
+`HandlingUnitTypeOfContent` distinguishes nested-HU lines (`"2"`) from material lines (`"1"`). Branching inside each formatter keeps the binding fully declarative without two `AdvancedTablarItem` templates or an `items` factory function.
+
+```typescript
+export function formatEwmHuState(
+	typeOfContent: string | null | undefined,
+	movementBlocked: boolean | null | undefined,
+	contentBlocked: boolean | null | undefined,
+	isClosed: boolean | null | undefined,
+	inStock: boolean | null | undefined,
+): string {
+	if (typeOfContent === "1") return "Material";
+	if (movementBlocked) return "MovementBlocked";
+	if (contentBlocked) return "ContentBlocked";
+	if (isClosed) return "Closed";
+	if (inStock) return "InStock";
+	return "";
+}
+
+export function formatHuItemTitle(
+	typeOfContent: string | null | undefined,
+	nestedExternalID: string | null | undefined,
+	material: string | null | undefined,
+): string {
+	if (typeOfContent === "2") return nestedExternalID ?? "";
+	if (typeOfContent === "1") return material ?? "";
+	return "";
+}
+```
+
+Lifted from [`webapp/model/formatter.ts`](webapp/model/formatter.ts).
+
+### `_LayoutPosition` is a demo-only side-store
+
+`HandlingUnitItemLayoutPosition` is a sibling entity the demo carves alongside `HandlingUnitItem`, joined 1:1 via the `_LayoutPosition` navigation. It is not part of real `OP_HANDLINGUNIT_0001`. Real EWM does not expose a layout extension; consumers wanting a spatial UI choose their own model.
+
+The shape demonstrated here is one of many. Other shapes that come to mind: a CDS extension on the HU item itself, deriving coordinates from `LogPos` against HU-type dimensions, or fixed grids implied by packaging-material-type metadata. Plenty more besides. The point is that the control's `column` / `row` / `columnSpan` / `rowSpan` accept any source; the demo wires one of them.
+
+The remaining mapping (`HandlingUnitTypeOfContent`, `HandlingUnitNestedExternalID`, `Material`, `_NestedHandlingUnit/EWMHUMovementChangeIsBlocked`, and the other boolean flags) mirrors the real `OP_HANDLINGUNIT_0001` shape and requires no extension.
+
+### Wrapping and sizing
+
+`width="38rem"` fits the demo's four-column layout: four cells at `cellWidth="9rem"` plus three inter-cell gaps at `gap="0.4rem"` plus minor outer padding. Adjust proportionally when changing `columns` or `cellWidth`.
+
+`cellHeight="6.5rem"` fits two lines of text (HU ID or material number, weight or quantity). Shorter cells clip the subtitle; taller cells add whitespace.
+
+For responsive layouts where the grid must fit a variable-width container, set `width="100%"` and use a `columns`-relative `cellWidth` such as `1fr` or `minmax(7rem, 1fr)`. The fixed width in the demo is intentional: physical-grid representations of warehouse layouts are typically rendered at a fixed scale so operators can map screen positions to real rack positions.
 
 ---
 

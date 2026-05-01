@@ -63,12 +63,21 @@ export default class AdvancedTablarItem extends Element {
 			 * Has no effect when `locked` is `true`: locked items never resize. Has
 			 * no effect when the parent's `resizeEnabled` is `false`. Default `true`.
 			 * Bindable.
-			 *
-			 * @since 0.1.0
 			 */
 			resizable: { type: "boolean", group: "Behavior", defaultValue: true },
 		},
 		aggregations: {
+			/**
+			 * Optional custom content rendered inside the cell. When the aggregation
+			 * is non-empty, the parent renderer renders these controls in place of
+			 * the default `title` / `subtitle` `<span>`s; when empty, the renderer
+			 * falls back to `title` / `subtitle`. Use one or the other, not both.
+			 *
+			 * The cell does not size custom content automatically. Content controls
+			 * inherit the cell's grid track size; consumers control overflow,
+			 * padding, and inner layout themselves (e.g. via a `VBox` with a fixed
+			 * height, or by styling the content in a consumer stylesheet).
+			 */
 			content: { type: "sap.ui.core.Control", multiple: true },
 		},
 		defaultAggregation: "content",

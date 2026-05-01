@@ -658,7 +658,19 @@ QUnit.test(
 	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
 		const service = new WebSocketService();
 		try {
-			const mockSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
+			const mockSocket: MockSocket & {
+				detachOpen: sinon.SinonSpy;
+				detachError: sinon.SinonSpy;
+				detachClose: sinon.SinonSpy;
+				detachMessage: sinon.SinonSpy;
+			} = {
+				send: sinon.spy(),
+				close: sinon.spy(),
+				detachOpen: sinon.spy(),
+				detachError: sinon.spy(),
+				detachClose: sinon.spy(),
+				detachMessage: sinon.spy(),
+			};
 			internals(service)._socket = mockSocket;
 			// Pre-populate retry state so close() drives a real transition
 			// from active-retry to idle, firing retryReset once.
@@ -678,6 +690,13 @@ QUnit.test(
 				"retryReset fires on the active-to-idle transition",
 			);
 			assert.ok(mockSocket.close.calledOnce);
+			assert.ok(mockSocket.detachOpen.calledOnce, "detachOpen called on abandoned socket");
+			assert.ok(mockSocket.detachError.calledOnce, "detachError called on abandoned socket");
+			assert.ok(mockSocket.detachClose.calledOnce, "detachClose called on abandoned socket");
+			assert.ok(
+				mockSocket.detachMessage.calledOnce,
+				"detachMessage called on abandoned socket",
+			);
 			assert.strictEqual(internals(service)._socket, null);
 		} finally {
 			service.destroy();
@@ -729,11 +748,23 @@ QUnit.test(
 );
 
 QUnit.test(
-	"close() with live socket does not double-fire close (only _onClose's fire counts)",
+	"close() with live socket fires synthetic close once and only once",
 	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
 		const service = new WebSocketService();
 		try {
-			const mockSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
+			const mockSocket: MockSocket & {
+				detachOpen: sinon.SinonSpy;
+				detachError: sinon.SinonSpy;
+				detachClose: sinon.SinonSpy;
+				detachMessage: sinon.SinonSpy;
+			} = {
+				send: sinon.spy(),
+				close: sinon.spy(),
+				detachOpen: sinon.spy(),
+				detachError: sinon.spy(),
+				detachClose: sinon.spy(),
+				detachMessage: sinon.spy(),
+			};
 			internals(service)._socket = mockSocket;
 
 			const closeSpy = this.spy();
@@ -741,10 +772,78 @@ QUnit.test(
 
 			service.close();
 
-			// close() returned early (socket was non-null). _onClose has not
-			// run yet (we did not simulate the socket reporting closed).
-			// Verify no synthetic event fired in the early-return branch.
-			assert.ok(closeSpy.notCalled, "no synthetic close fired when socket is non-null");
+			// close() now fires the synthetic close({ code: undefined })
+			// itself and detaches the service's listeners from the abandoned
+			// socket. A subsequent late close from the abandoned socket can
+			// no longer reach `_onClose`, so consumers see exactly one close
+			// event per close() call.
+			assert.ok(closeSpy.calledOnce, "synthetic close fired exactly once from close()");
+			const params = (closeSpy.firstCall.args[0] as Event).getParameters() as {
+				code: number | undefined;
+			};
+			assert.strictEqual(params.code, undefined);
+		} finally {
+			internals(service)._socket = null;
+			service.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"close() then setupConnection: late close from abandoned socket does not corrupt new socket",
+	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
+		// Regression: without `close()` detaching listeners from the abandoned
+		// socket, a late async close event from the old socket would null
+		// `_socket` and schedule a retry against the new endpoint, even though
+		// the consumer's close-then-reconnect already moved on.
+		const service = new WebSocketService();
+		try {
+			const oldSocket: MockSocket & {
+				detachOpen: sinon.SinonSpy;
+				detachError: sinon.SinonSpy;
+				detachClose: sinon.SinonSpy;
+				detachMessage: sinon.SinonSpy;
+			} = {
+				send: sinon.spy(),
+				close: sinon.spy(),
+				detachOpen: sinon.spy(),
+				detachError: sinon.spy(),
+				detachClose: sinon.spy(),
+				detachMessage: sinon.spy(),
+			};
+			internals(service)._socket = oldSocket;
+
+			service.close();
+			assert.strictEqual(
+				internals(service)._socket,
+				null,
+				"close() nulls the abandoned socket reference",
+			);
+			assert.ok(
+				oldSocket.detachClose.calledOnce,
+				"close() detaches the service's listener from the abandoned socket",
+			);
+
+			// Bind a fresh socket as if `setupConnection` ran synchronously
+			// after close(), then verify a stale `_onClose` invocation from
+			// the abandoned socket would not corrupt the new socket. In
+			// production the detach above prevents the invocation entirely;
+			// here we drive the handler directly to confirm the `_closed`
+			// guard backstops it.
+			const newSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
+			internals(service)._socket = newSocket;
+			internals(service)._closed = false;
+
+			const scheduleSpy = this.spy(internals(service)._retryStrategy, "schedule");
+			internals(service)._closed = true; // simulate the close() state pre-detach
+			internals(service)._onClose(makeCloseEvent(service, { code: "1006" }));
+
+			assert.strictEqual(
+				internals(service)._socket,
+				newSocket,
+				"_onClose under _closed=true does not null the new socket",
+			);
+			assert.ok(scheduleSpy.notCalled, "no stray retry scheduled for the new endpoint");
 		} finally {
 			internals(service)._socket = null;
 			service.destroy();

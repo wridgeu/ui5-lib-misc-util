@@ -236,6 +236,25 @@ this.getOwnerComponent()
 	});
 ```
 
+Three handler-registration methods cover three different consumer needs:
+
+- **`.on(eventType, callback)`**: single-fire callback, detached on close. Returns `this` (chainable). Use for fire-and-forget handlers.
+- **`.once(eventType): Promise<Event>`**: single-fire promise. Resolves with the event when it fires, or rejects when the dialog closes via any route (`afterClose`, custom `closeEvents`, `close()`, `destroy()`) without firing it. Returns a promise (terminates chaining). Use with `await` when "fired or aborted" are two distinct outcomes:
+
+```typescript
+const provider = this.getOwnerComponent().getDialogManager().open({ ... });
+try {
+	const event = await provider.once("CONFIRM");
+	processConfirmation(event.getParameter("reason"));
+} catch {
+	// dialog closed without firing CONFIRM
+}
+```
+
+- **`.onPersistent(eventType, callback)`**: survives reuse-mode close cycles. In `cacheMode: "destroy"` it degenerates to single-fire (the dialog is destroyed on close anyway); in `cacheMode: "reuse"` it stays attached across cycles until the provider itself is destroyed. Use for cycle-spanning concerns like audit logging or telemetry.
+
+These methods compose on one dialog: `.on("AUDIT", ...).on("WARN", ...).once("CONFIRM")` is a normal pattern.
+
 Fragments that ship their own dedicated controller (configured via `controllerName`) must extend `AbstractDialogController`. The abstract base enforces the lifecycle contract the manager invokes (`onData`, `onInit`, `onBeforeRendering`, `onAfterRendering`, `onExit`) and provides fragment-scoped control lookup plus helpers for firing the standard dialog events:
 
 ```typescript
@@ -249,14 +268,14 @@ export default class CreateItemController extends AbstractDialogController {
 		this.formData = { ...data };
 	}
 
-	public onSavePressed(): void {
+	public onSave(): void {
 		const dialog = this.fragmentById<Dialog>("dialog");
 		if (dialog) {
 			this.fireSaveEvent(dialog, null, this.formData);
 		}
 	}
 
-	public onCancelPressed(): void {
+	public onCancel(): void {
 		const dialog = this.fragmentById<Dialog>("dialog");
 		if (dialog) {
 			this.fireCancelEvent(dialog);
@@ -265,7 +284,33 @@ export default class CreateItemController extends AbstractDialogController {
 }
 ```
 
+UI5 names button-press handlers with the same `on…` prefix as the lifecycle hooks, so a button handler like `onSave` and a hook like `onInit` look superficially alike. Only the five names enumerated above are hooks the manager invokes; everything else is a regular method wired by name from the fragment XML (`<Button press="onSave"/>`).
+
 Fragments that do not declare a `controllerName` run against the root view's controller. In that case, do not extend `AbstractDialogController`: the manager will not call its lifecycle hooks, and the owning controller already has access to the dialog via `this.byId(...)`.
+
+```typescript
+// In the root view's controller (e.g. Main.controller.ts):
+public openSimpleConfirmDialog(): void {
+	this.getOwnerComponent()
+		.getDialogManager()
+		.open({
+			id: "simpleConfirm",
+			rootView: this.getView(),
+			configuration: { fragmentName: "SimpleConfirm" },
+		});
+}
+
+public onSimpleConfirmAccept(): void {
+	this.commitPendingChanges();
+	this.byId("simpleConfirm")?.close();
+}
+
+public onSimpleConfirmCancel(): void {
+	this.byId("simpleConfirm")?.close();
+}
+```
+
+The fragment binds its buttons to those handlers (`<Button press="onSimpleConfirmAccept"/>`). No subclass, no separate controller file, no event wiring through the provider; useful for trivial dialogs whose logic naturally lives in the opener.
 
 ### messaging
 
@@ -617,7 +662,7 @@ Lifecycle: destroy the router before destroying the service so the message liste
 
 > API reference below. For consumer recipes (promisified V2 CRUD against a mockserver, `callFunction` with a parent-LOCK rejection path, dispatcher-into-DialogManager, custom `ODataMessageParser` for non-standard headers, V2/V4 Layer C synthesis, `ControlMessageProcessor` client-side validation) see [demo-app README § odata](../demo-app/README.md#odata).
 
-Promise-based wrapper for the OData V2 model's callback-based API.
+Promise-based wrapper for the OData V2 model's callback-based API. V2-specific. OData V4 consumers do not need a wrapper: V4's `ODataModel` API is Promise-native and exposes `requestSideEffects`, `$apply`, and draft handling through dedicated methods.
 
 ```typescript
 import ODataV2ModelPromisifier from "ui5/misc/util/odata/ODataV2ModelPromisifier";
@@ -633,12 +678,18 @@ interface Product {
 // In Component.init()
 this.odataService = new ODataV2ModelPromisifier(this.getModel() as ODataModel);
 
-// Controller usage. The generic is optional; omit it for unknown payload.
-const products = await this.getOwnerComponent()
+// V2 entity-set reads resolve with `{ results: T[] }`; pick the generic accordingly.
+const productSet = await this.getOwnerComponent()
 	.getODataService()
-	.read<Product[]>("/Products", {
+	.read<{ results: Product[] }>("/Products", {
 		filters: [new Filter("Status", FilterOperator.EQ, "active")],
 	});
+const products = productSet.results;
+
+// Single-entity reads resolve with the entity directly.
+const product = await this.getOwnerComponent()
+	.getODataService()
+	.read<Product>("/Products('P-123')");
 
 await this.getOwnerComponent().getODataService().create<Product>("/Products", newProduct);
 await this.getOwnerComponent().getODataService().update("/Products('P-123')", updatedProduct);
@@ -818,8 +869,6 @@ The structured identifiers on each slot (`gridX`, `gridY`, `spanX`, `spanY`, `pr
 | `height`           | `sap.ui.core.CSSSize` | `"100%"` | Overall control height.                                                            |
 | `showPlaceholders` | `boolean`             | `true`   | Render interactive placeholders for uncovered positions.                           |
 | `placeholderClass` | `string`              | `""`     | Additional CSS class appended to each placeholder.                                 |
-| `ariaLabel`        | `string`              | `""`     | ARIA label applied to the grid root.                                               |
-| `ariaLabelledBy`   | `string`              | `""`     | Space-separated list of element ids labelling the grid root.                       |
 
 | Event              | Parameters                       | Fires when                                                   |
 | ------------------ | -------------------------------- | ------------------------------------------------------------ |
@@ -829,6 +878,10 @@ The structured identifiers on each slot (`gridX`, `gridY`, `spanX`, `spanY`, `pr
 | Aggregation | Cardinality | Type                                                |
 | ----------- | ----------- | --------------------------------------------------- |
 | `items`     | `0..n`      | `ui5.misc.util.gridvis.dynamicgrid.DynamicGridItem` |
+
+| Association      | Type                             | Description                                                                                                                                                                  |
+| ---------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ariaLabelledBy` | `sap.ui.core.Control` (multiple) | Controls whose text is used as the accessible name for the grid root (emitted as `aria-labelledby`). The base hover-text surface comes from the standard `tooltip` property. |
 
 #### Item API: `DynamicGridItem`
 
@@ -895,7 +948,7 @@ Library CSS loads first, so consumer overrides win on cascade order without `!im
 
 #### Accessibility
 
-- The root element carries `role="grid"` with `aria-colcount` and `aria-rowcount` set from `maxCols` / `maxRows`; `ariaLabel` / `ariaLabelledBy` are applied there.
+- The root element carries `role="grid"` with `aria-colcount` and `aria-rowcount` set from `maxCols` / `maxRows`; the `ariaLabelledBy` association is emitted as `aria-labelledby`, and the standard `tooltip` property emits the hover-text `title` attribute.
 - Cells are `role="gridcell"` with `aria-colindex` / `aria-rowindex` matching their `gridX` / `gridY`, and `aria-colspan` / `aria-rowspan` when the item's span exceeds 1.
 - Placeholders are keyboard-reachable: the control wires an `ItemNavigation` delegate over cells **and** placeholders, so arrow-key traversal covers the full grid.
 - When `content` is empty, a cell's `aria-label` is composed from `label` + `sublabel`; consumers supplying custom content own their own labelling.
@@ -907,6 +960,21 @@ Planned enhancements tracked as follow-up issues:
 
 - Layout cache across content-only renders: diff the item topology and skip engine re-runs when only per-cell display fields changed.
 - Extended Change Detection on the `items` aggregation: preserve cell DOM (and its internal state) across model updates that do not mutate topology.
+
+#### Binding against OData V4 (EWM)
+
+`DynamicGrid` is read-only at the control level: no drag, no resize, no write-back path. All `DynamicGridItem` properties bind one-way. Unlike the other gridvis controls, the natural V4 shape for EWM scenarios is the **storage-bin** collection, not the handling-unit collection: `DynamicGrid` was conceived for shelf and freezer-compartment visualizations where each cell is a physical bin (the bin layout is typically encoded in the bin name and resolved consumer-side). The closest standard service is `OP_WAREHOUSESTORAGEBIN_0001`.
+
+| `DynamicGridItem` property | EWM source                                                                                                                                                                                                                                                            |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gridX`, `gridY`           | Bin coordinates. `OP_WAREHOUSESTORAGEBIN_0001` exposes `StorageBin` and the `StorageType`/`StorageSection` parents, but not direct row/column scalars; consumers parse the bin coordinate out of `StorageBin` (typical EWM convention) or supply via a CDS extension. |
+| `spanX`, `spanY`           | Default `1`. Bins that occupy multiple physical compartments override; otherwise omit.                                                                                                                                                                                |
+| `present`                  | Derived from bin existence, or `StorageBinIsBlocked` for the inverse. Absent bins yield space according to `fillDirection`.                                                                                                                                           |
+| `label`                    | `StorageBin` (bin number) or any short scalar.                                                                                                                                                                                                                        |
+| `sublabel`                 | `BinAccessType`, occupancy counts, or any short scalar via expression binding.                                                                                                                                                                                        |
+| `status`                   | A consumer-defined string mapped to a CSS-class suffix (e.g. `StorageBinIsBlocked` resolved to one of the four ValueState lowercase names plus consumer states).                                                                                                      |
+
+The demo-app does not ship a V4 storage-bin mockserver: V4 demo coverage at the gridvis-family level is provided by the `AdvancedTablar` HU demo. The audit framework treats Tablar / DynamicGrid / Tote V4 demos as optional per-module decisions; `DynamicGrid`'s binding contract is one-way only, so a V4 demo would re-test shared UI5 binding plumbing.
 
 ### gridvis/advancedtablar
 
@@ -1308,6 +1376,28 @@ rule at the same specificity wins by source order:
 
 Set `--ui5MiscUtilAdvancedTablarCell-focusOutline` to `none` from consumer CSS to disable the focus indicator. Mute the cell drop-shadow by setting **both** `-restingShadow` and `-hoverShadow` to `none` (the resting and hover rules each define `box-shadow` outright, so muting only one of the two leaves an asymmetric "shadow appears or disappears on hover" artifact). Library CSS loads first, so consumer overrides win on cascade order without `!important`. For the override recipe and a runnable demo, see [demo-app README § Recipe: mute focus and hover](../demo-app/README.md#recipe-mute-focus-and-hover).
 
+#### Binding against OData V4 (EWM)
+
+`AdvancedTablar` is the canonical V4 binding target in the gridvis family. The demo binds against an `OP_HANDLINGUNIT_0001`-shaped mockserver so property names match the real SAP S/4HANA Cloud EWM service and the binding can be repointed at a live endpoint without renaming.
+
+**Shape.** The control (or its enclosing panel) binds to a single `HandlingUnit` key `(HandlingUnitExternalID, Warehouse)`. The `items` aggregation binds to the `_HandlingUnitItem` navigation with `_NestedHandlingUnit` expanded so lock flags and weight fields are inline on each item context.
+
+| `AdvancedTablarItem` property | EWM source                                                                                                                                                                                            |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `key`                         | `HandlingUnitItem/StockItemUUID`.                                                                                                                                                                     |
+| `column`, `row`               | `HandlingUnitItem/_LayoutPosition/Column`, `HandlingUnitItem/_LayoutPosition/Row`. Two-way; PATCH on drop.                                                                                            |
+| `columnSpan`, `rowSpan`       | `HandlingUnitItem/_LayoutPosition/ColumnSpan`, `HandlingUnitItem/_LayoutPosition/RowSpan`. Two-way; PATCH on resize.                                                                                  |
+| `title`                       | Formatter on `HandlingUnitTypeOfContent` + `HandlingUnitNestedExternalID` (type "2") or `Material` (type "1").                                                                                        |
+| `subtitle`                    | Formatter on `_NestedHandlingUnit/GrossWeight`+`WeightUnit` (type "2") or `HandlingUnitQuantity`+`HandlingUnitQuantityUnit` (type "1"). Locale-aware via `NumberFormat`.                              |
+| `state`                       | Formatter on the four lock flags from `_NestedHandlingUnit`. Priority: `EWMHUMovementChangeIsBlocked` over `EWMHUContentChangeIsBlocked` over `HandlingUnitIsClosed` over `EWMHandlingUnitIsInStock`. |
+| `locked`                      | `_NestedHandlingUnit/EWMHUMovementChangeIsBlocked` for type "2" rows; `false` for type "1".                                                                                                           |
+
+`HandlingUnitItemLayoutPosition` is a side-store entity, not part of real `OP_HANDLINGUNIT_0001`. Real EWM does not expose a layout extension; consumers wanting a spatial UI choose their own model. The demo wires one shape (a 1:1 sibling entity reached through `_LayoutPosition`); other shapes that come to mind include a CDS extension on the HU item itself, deriving coordinates from `LogPos` against HU-type dimensions, or fixed grids implied by packaging-material-type metadata. Plenty more besides. The control's `column` / `row` / `columnSpan` / `rowSpan` accept any source.
+
+**Write-back.** With `dragDropAutoUpdate="true"` (default), drop and resize commits invoke `setColumn` / `setRow` / `setColumnSpan` / `setRowSpan` on the item, and TwoWay binding propagates the value to the V4 model as a queued PATCH. Submit through an `updateGroupId` aligned with your transaction boundaries. For server-confirmed flows, set `dragDropAutoUpdate="false"` and write through `dropRequested` / `resizeRequested` after a `requestSideEffects` round-trip.
+
+For the working V4 demo (view XML, controller, formatters, drop log) see [demo-app README § gridvis/advancedtablar (EWM V4)](../demo-app/README.md#gridvisadvancedtablar-ewm-v4).
+
 ### gridvis/tablar
 
 > API reference below. For consumer recipes (state-styled cells, arbitrary SAPUI5 content via `TablarItem.content`, when to prefer Tablar over AdvancedTablar or Tote) see [demo-app README § gridvis/tablar](../demo-app/README.md#gridvistablar).
@@ -1486,9 +1576,21 @@ Set `--ui5MiscUtilTablarCell-focusOutline` to `none` from consumer CSS to disabl
 </mvc:View>
 ```
 
+#### Binding against OData V4 (EWM)
+
+`Tablar` binds against the same `OP_HANDLINGUNIT_0001`-shaped V4 service as `AdvancedTablar` (see [§ AdvancedTablar / Binding against OData V4 (EWM)](#binding-against-odata-v4-ewm-1)). The mapping carries over with two deltas:
+
+- `TablarItem` has no `rotation` property; rotation fields are not bound.
+- `Tablar` always auto-commits position changes on drop. There is no `dragDropAutoUpdate` toggle; TwoWay bindings on `column`, `row`, `columnSpan`, `rowSpan` always propagate. Server-confirmed flows still gate via `dropRequested` / `resizeRequested` `preventDefault`.
+
+`Tablar` is the baseline sibling: no NearestFit placement, no FLIP animation, no resize. It suits flat single-column layouts or scenarios where rotation and nearest-fit displacement are not required.
+
 <a id="gridvis-chooser"></a>
 
 ## Choosing a gridvis control
+
+> [!NOTE]
+> **Before going freestyle.** If your use case fits CDS views with SQL Hierarchy, Fiori Elements covers tree and hierarchical reports without freestyle UI5. See [Fiori Elements: complex tree / hierarchical reports](https://community.sap.com/t5/technology-blog-posts-by-members/fiori-elements-complex-tree-hierarchical-reports-challenges-solution-design/ba-p/13484187) for the modern non-freestyle pattern. The blog uses a parametrized CDS table function backed by AMDP to invoke the SQL `HIERARCHY` function, with the parent node passed as a parameter so each fetch returns only the requested subtree. Whether to go freestyle is a separate decision; the `gridvis` family is one freestyle option among many.
 
 The `gridvis` family ships four sibling controls that answer related-but-distinct questions. All four share the CSS-Grid foundation and the same state-class contract, but differ in their interaction model, data-model anchor, and domain fit.
 
@@ -1827,7 +1929,7 @@ When both label sources are available (internal header plus consumer-supplied `a
 
 Screen-reader announcement of `state`: the segment's state string is emitted as a visually-hidden span appended to the cell body (`.ui5MiscUtilToteSegment__a11yText`). This works because screen readers read `listitem` content; `aria-label` on `listitem` is not reliably announced across NVDA / JAWS.
 
-Implementation note: `Tote` uses a `ToteFocusDelegate` that subclasses `sap/ui/core/delegate/ItemNavigation` with the `onsap*` handlers no-oped. This retains the inherited `onfocusin` roving-tabindex mechanics. Arrow-key, Home, End, Enter, and Space handlers are implemented directly on the `Tote` control, consistent with the `AdvancedTablar` pattern.
+Implementation note: `Tote` uses the shared `NoNavigationItemDelegate` that subclasses `sap/ui/core/delegate/ItemNavigation` with the `onsap*` handlers no-oped. This retains the inherited `onfocusin` roving-tabindex mechanics. Arrow-key, Home, End, Enter, and Space handlers are implemented directly on the `Tote` control, consistent with the `AdvancedTablar` and `Tablar` patterns.
 
 <a id="tote-state-styling"></a>
 
@@ -1883,6 +1985,26 @@ described in the [AdvancedTablar theming overrides](#theming-overrides) section.
 Names follow `--ui5MiscUtilTote-*` for shell-level rules and `--ui5MiscUtilToteSegment-*` for per-segment rules. Set `--ui5MiscUtilToteSegment-focusOutline` to `none` from consumer CSS to disable the focus indicator; focus behavior is unchanged.
 
 Library CSS loads first, so consumer overrides win on cascade order without `!important`. For the override recipe and a runnable demo, see [demo-app README § Recipe: mute focus and hover](../demo-app/README.md#recipe-mute-focus-and-hover).
+
+#### Binding against OData V4 (EWM)
+
+`Tote` maps to `OP_HANDLINGUNIT_0001` differently from the other gridvis controls: the container represents the top-level `HandlingUnit`, and each `ToteSegment` represents one nested-HU row from `_HandlingUnitItem` (rows where `HandlingUnitTypeOfContent` is "2"). Material rows ("1") belong inside the nested HU's own representation and are not rendered as segments.
+
+`Tote` is read-only. All bindings are one-way except `selectedKey`, which is two-way and tracks client-side selection state only; no OData write occurs on any user gesture.
+
+| `Tote` / `ToteSegment` property     | EWM source                                                                                                                                   |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Tote.title`                        | `HandlingUnit/HandlingUnitExternalID` (top-level HU identifier).                                                                             |
+| `Tote.columns`, `Tote.rows`         | Resolved from `HandlingUnit/PackagingMaterialType` (consumer-side). `OP_HANDLINGUNIT_0001` exposes the type, not explicit row/column counts. |
+| `Tote.selectedKey`                  | Client-side state (e.g. a `JSONModel` field). Not derived from any EWM field.                                                                |
+| `ToteSegment.key`                   | `HandlingUnitItem/HandlingUnitNestedExternalID`. Matches `Tote.selectedKey` for selection tracking.                                          |
+| `ToteSegment.logPos`                | Consumer-resolved 2-digit position (tens=row, ones=column). Not in `OP_HANDLINGUNIT_0001`; supply via CDS extension or BFF.                  |
+| `ToteSegment.columnSpan`, `rowSpan` | Consumer-resolved from packaging type or a synthetic span field. Same caveat as `logPos`.                                                    |
+| `ToteSegment.title`                 | `HandlingUnitItem/HandlingUnitNestedExternalID` or a description fetched via `_NestedHandlingUnit`.                                          |
+| `ToteSegment.subtitle`              | `_NestedHandlingUnit/GrossWeight` + `WeightUnit` via formatter.                                                                              |
+| `ToteSegment.state`                 | Same lock-flag priority as `AdvancedTablarItem.state` (see § AdvancedTablar / Binding against OData V4).                                     |
+
+Because `Tote` performs no write-back, it suits supervisor dashboards, pick-to-tote guidance, and read-only compartment visualizations where the backend drives content.
 
 ## Placement contract (AdvancedTablar and Tablar)
 

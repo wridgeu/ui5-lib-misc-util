@@ -28,6 +28,7 @@ interface ModelSubscriptionShape {
 	handler: (...args: unknown[]) => void;
 	options: IAttachOptions;
 	dedupeKeys: Set<string>;
+	keyByOriginal: WeakMap<Message, string>;
 }
 
 interface MessageHandlerInternals {
@@ -1050,6 +1051,50 @@ QUnit.test(
 
 		fireMessageChange(model, [], [msg]);
 		assert.strictEqual(subs?.dedupeKeys.size, 0, "key released after clear");
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"oldMessages cleanup releases dedupe keys without re-invoking transform",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(MessageBox, "error");
+		const handler = new MessageHandler();
+		const model = new MessageProcessorCtor();
+
+		// Non-deterministic transform: returns a different replacement Message
+		// every call. If the cleanup branch ran transform a second time on
+		// `oldMessages` it would derive a different key from the second
+		// replacement, leak the original key, and silently suppress the
+		// next genuine re-error of the same {type, text, target}.
+		let counter = 0;
+		const transform = (m: Message): Message => {
+			counter += 1;
+			return new Message({
+				type: m.getType() as MessageType,
+				message: `${m.getMessage()}#${String(counter)}`,
+				target: m.getTargets()[0],
+			});
+		};
+
+		handler.attachToModel(model, { transform });
+
+		const first = makeMessage({ type: MessageType.Error, text: "Boom", target: "/x" });
+		fireMessageChange(model, [first]);
+		const subs = internals(handler)._modelSubscriptions.get(model);
+		assert.strictEqual(subs?.dedupeKeys.size, 1, "key tracked after first add");
+		const callsAfterAdd = counter;
+
+		// Message leaves the model. Cleanup must release the key WITHOUT
+		// running transform again.
+		fireMessageChange(model, [], [first]);
+		assert.strictEqual(
+			counter,
+			callsAfterAdd,
+			"transform not re-invoked during oldMessages cleanup",
+		);
+		assert.strictEqual(subs?.dedupeKeys.size, 0, "dedupe key released on removal");
 
 		handler.destroy();
 	},

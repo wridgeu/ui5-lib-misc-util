@@ -1,3 +1,4 @@
+import Log from "sap/base/Log";
 import BaseObject from "sap/ui/base/Object";
 import type Component from "sap/ui/core/Component";
 import DialogProvider, { type DialogOpenProperties, type IDialogProvider } from "./DialogProvider";
@@ -67,7 +68,6 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	 *
 	 * @param ownerComponent - The owning UI5 component (used for namespace resolution and model access)
 	 * @param options - Optional overrides for fragment and controller base paths
-	 * @since 0.1.0
 	 */
 	constructor(ownerComponent: Component, options?: DialogManagerOptions) {
 		super();
@@ -99,8 +99,6 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	 * provider.on("SAVE", (event) => {
 	 *   // handle save
 	 * });
-	 *
-	 * @since 0.1.0
 	 */
 	public open(props: DialogOpenProperties): IDialogProvider {
 		const dialogId = DialogProvider.createDialogId(props);
@@ -109,7 +107,12 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 		if (dialogProvider) {
 			if (props.configuration.cacheMode === "reuse") {
 				dialogProvider.updateData(props.data ?? null);
-				void dialogProvider.open();
+				dialogProvider.open().catch((error: unknown) => {
+					Log.getLogger("ui5.misc.util.dialog.DialogManager").error(
+						`Failed to re-open dialog "${dialogId}" in reuse mode`,
+						error instanceof Error ? error.stack || error.message : String(error),
+					);
+				});
 				this._trackOpen(dialogId);
 			}
 			// Reuse: re-open with updated data. Destroy: return existing
@@ -137,7 +140,12 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 		});
 
 		this._dialogs.set(dialogId, dialogProvider);
-		void dialogProvider.open();
+		dialogProvider.open().catch((error: unknown) => {
+			Log.getLogger("ui5.misc.util.dialog.DialogManager").error(
+				`Failed to open dialog "${dialogId}"`,
+				error instanceof Error ? error.stack || error.message : String(error),
+			);
+		});
 		this._trackOpen(dialogId);
 
 		if (props.configuration.cacheMode === "reuse") {
@@ -154,8 +162,6 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	/**
 	 * Closes the most recently opened dialog managed by this manager.
 	 * Returns `false` and is a no-op when nothing is open.
-	 *
-	 * @since 0.1.0
 	 */
 	public closeLatest(): boolean {
 		const topId = this._openOrder.at(-1);
@@ -200,10 +206,8 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 
 	/**
 	 * Closes all managed dialogs and releases resources.
-	 *
-	 * @since 0.1.0
 	 */
-	public destroy(): void {
+	public override destroy(): void {
 		for (const [, dialogProvider] of this._dialogs) {
 			dialogProvider.destroy();
 		}

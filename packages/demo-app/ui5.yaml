@@ -25,6 +25,10 @@ server:
             metadataPath: ./webapp/mockdata/v4/metadata.xml
             mockdataPath: ./webapp/mockdata/v4
             generateMockData: false
+          - urlPath: /sap/opu/odata4/sap/api_handlingunit/srvd_a2x/sap/handlingunit/0001
+            metadataPath: ./webapp/mockdata/v4-hu/metadata.xml
+            mockdataPath: ./webapp/mockdata/v4-hu
+            generateMockData: false
     - name: ui5-middleware-ws-mock
       afterMiddleware: sap-fe-mockserver
       configuration:

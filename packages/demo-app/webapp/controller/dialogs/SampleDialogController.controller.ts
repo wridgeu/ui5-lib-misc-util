@@ -13,7 +13,11 @@ export default class SampleDialogController extends AbstractDialogController {
 
 	public onSave(): void {
 		const dialog = this.getRootControl<Dialog>();
-		if (dialog) this.fireSaveEvent(dialog, null, {});
+		if (dialog)
+			this.fireDialogEvent(dialog, {
+				eventId: "SAVE",
+				parameters: { source: null, updateFields: {} },
+			});
 		// Explicitly close the dialog for reuse-mode compatibility.
 		// In destroy mode the DialogProvider already destroyed it above,
 		// so getRootControl returns undefined and this is a no-op.
@@ -22,7 +26,7 @@ export default class SampleDialogController extends AbstractDialogController {
 
 	public onCancel(): void {
 		const dialog = this.getRootControl<Dialog>();
-		if (dialog) this.fireCancelEvent(dialog);
+		if (dialog) this.fireDialogEvent(dialog, { eventId: "CANCEL" });
 		this.getRootControl<Dialog>()?.close();
 	}
 }

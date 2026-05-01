@@ -93,8 +93,6 @@ export default class ScannerInput extends InputBase {
 	 * Precedence: if the `parser` property is a function, it is called
 	 * and this method is not. Only when `parser` is `null` does this
 	 * method run.
-	 *
-	 * @since 0.1.0
 	 */
 	protected parse(rawValue: string): string {
 		return rawValue;

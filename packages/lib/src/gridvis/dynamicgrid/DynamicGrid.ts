@@ -1,8 +1,8 @@
 import Control from "sap/ui/core/Control";
 import type { MetadataOptions } from "sap/ui/base/ManagedObject";
 import UI5Element from "sap/ui/core/Element";
-import ItemNavigation from "sap/ui/core/delegate/ItemNavigation";
 
+import NoNavigationItemDelegate from "../NoNavigationItemDelegate";
 import DynamicGridItem from "./DynamicGridItem";
 import DynamicGridRenderer from "./DynamicGridRenderer";
 import { calculateLayout, type EngineRect } from "./GridEngine";
@@ -89,10 +89,14 @@ export default class DynamicGrid extends Control {
 
 	static readonly renderer = DynamicGridRenderer;
 
-	// ItemNavigation is constructed lazily on the first render (we need DOM
-	// refs to pass into the constructor) and then persists across renders,
-	// retargeted in `onAfterRendering`. Cleaned up in `exit`.
-	private _itemNavigation: ItemNavigation | undefined = undefined;
+	// `NoNavigationItemDelegate` keeps `ItemNavigation`'s inherited
+	// `onfocusin` roving-tabindex contract while no-oping its arrow-key
+	// movement so this control's coord-driven `_navigateSpatial` stays
+	// authoritative. Mirrors the Tote pattern: ItemNavigation's grid-mode
+	// arrow logic ignores `spanX>1`/`spanY>1` items and miscounts steps,
+	// so it cannot be reused for non-uniform layouts.
+	private _itemNavigation: NoNavigationItemDelegate | undefined = undefined;
+	private _focusedCellKey: string = "";
 	private _lastLayoutCache: EngineRect[] = [];
 	// Lazily computed on first `getOccupiedMap()` call after a layout
 	// refresh. Invalidated to `undefined` in `onBeforeRendering` when
@@ -114,6 +118,8 @@ export default class DynamicGrid extends Control {
 	 * Phase-0-rejected items and for absent items that were not redistributed.
 	 *
 	 * Stable read surface for renderers (default and consumer subclasses).
+	 *
+	 * @internal Renderer-facing helper; not part of the consumer API.
 	 */
 	getCalculatedLayout(): readonly EngineRect[] {
 		return this._lastLayoutCache;
@@ -130,7 +136,7 @@ export default class DynamicGrid extends Control {
 	 * and cached for the remainder of the render pass. The cache is
 	 * invalidated in `onBeforeRendering` when the layout is recomputed, so
 	 * calls outside a render pass return whatever was cached at the end of
-	 * the last render -- intended for renderer / `onAfterRendering`
+	 * the last render: intended for renderer / `onAfterRendering`
 	 * consumption only. External callers should treat the return value as
 	 * stable only for the lifetime of the current render.
 	 *
@@ -161,39 +167,28 @@ export default class DynamicGrid extends Control {
 		const root = this.getDomRef() as HTMLElement | null;
 		if (!root) return;
 
-		// Collect every keyboard-reachable cell (items + placeholders when
-		// shown) and sort row-major so the ItemNavigation delegate's arrow-key
-		// traversal lines up with the visual grid order. The getItems() order
-		// reflects aggregation insertion order, which is not guaranteed to be
-		// row-major, so sorting after collection is the correctness fix.
-		const cells = Array.from(
-			root.querySelectorAll<HTMLElement>("[data-grid-key], [data-grid-placeholder-key]"),
-		);
-		cells.sort((a, b) => {
-			const aKey =
-				a.getAttribute("data-grid-key") ?? a.getAttribute("data-grid-placeholder-key");
-			const bKey =
-				b.getAttribute("data-grid-key") ?? b.getAttribute("data-grid-placeholder-key");
-			if (!aKey || !bKey) return 0;
-			const [aX, aY] = aKey.split("-").map(Number);
-			const [bX, bY] = bKey.split("-").map(Number);
-			if (aY !== bY) return (aY ?? 0) - (bY ?? 0);
-			return (aX ?? 0) - (bX ?? 0);
-		});
+		const cells = this._collectFocusableCells(root);
 
 		if (!this._itemNavigation) {
-			this._itemNavigation = new ItemNavigation(root, cells);
+			// @ts-expect-error: DOM refs are wired below before any focus event reaches the delegate.
+			this._itemNavigation = new NoNavigationItemDelegate(null, []);
 			this._itemNavigation.setCycling(false);
-			// Table mode enables WAI-ARIA grid keyboard semantics: Tab exits
-			// the grid, arrow keys stay within, Home/End/PgUp/PgDn respect
-			// the grid.
-			this._itemNavigation.setTableMode(true);
 			this.addEventDelegate(this._itemNavigation);
-		} else {
-			this._itemNavigation.setRootDomRef(root);
-			this._itemNavigation.setItemDomRefs(cells);
 		}
-		this._itemNavigation.setColumns(this.getMaxCols(), false);
+		// Zero tabindex on every cell first so the delegate's own tabindex
+		// rewrite becomes a no-op; we promote exactly one cell below to
+		// drive roving focus.
+		cells.forEach((el) => el.setAttribute("tabindex", "-1"));
+		this._itemNavigation.setRootDomRef(root);
+		this._itemNavigation.setItemDomRefs(cells);
+
+		if (cells.length === 0) return;
+		const stillPresent = this._focusedCellKey
+			? cells.find((el) => this._cellKey(el) === this._focusedCellKey)
+			: null;
+		const target = stillPresent ?? cells[0];
+		target.setAttribute("tabindex", "0");
+		this._focusedCellKey = this._cellKey(target);
 	}
 
 	exit(): void {
@@ -205,8 +200,8 @@ export default class DynamicGrid extends Control {
 		super.exit();
 	}
 
-	/** Returns the ItemNavigation delegate instance (exposed for testing). */
-	getItemNavigation(): ItemNavigation | undefined {
+	/** Returns the keyboard-nav delegate instance (exposed for testing). */
+	getItemNavigation(): NoNavigationItemDelegate | undefined {
 		return this._itemNavigation;
 	}
 
@@ -235,6 +230,7 @@ export default class DynamicGrid extends Control {
 			if (typeof gridKey === "string") {
 				const target = root.querySelector<HTMLElement>(`[data-grid-key="${gridKey}"]`);
 				if (target) {
+					this._focusedCellKey = gridKey;
 					target.focus({ preventScroll });
 					return this;
 				}
@@ -245,6 +241,7 @@ export default class DynamicGrid extends Control {
 					`[data-grid-placeholder-key="${placeholderKey}"]`,
 				);
 				if (target) {
+					this._focusedCellKey = placeholderKey;
 					target.focus({ preventScroll });
 					return this;
 				}
@@ -294,9 +291,12 @@ export default class DynamicGrid extends Control {
 			return;
 		}
 
-		// Placeholder activation: match by id prefix.
+		// Placeholder activation: ownership check via the grid's own DOM
+		// subtree. Placeholders are pure DOM (no UI5 Element backing), so
+		// `Element.closestTo` would walk past them to the grid root.
 		const phEl = target.closest<HTMLElement>("[data-grid-placeholder-key]");
-		if (phEl && phEl.id.startsWith(`${this.getId()}--ph-`)) {
+		const root = this.getDomRef();
+		if (phEl && root && root.contains(phEl)) {
 			const key = phEl.getAttribute("data-grid-placeholder-key")!;
 			const [gxStr, gyStr] = key.split("-");
 			this.firePlaceholderPress({
@@ -305,5 +305,226 @@ export default class DynamicGrid extends Control {
 				browserEvent: oEvent,
 			});
 		}
+	}
+
+	// ------------------------------------------------------------------
+	// Coord-driven spatial navigation
+	// ------------------------------------------------------------------
+
+	/** Visual rectangle (1-based, inclusive top-left) of a focusable cell. */
+	private _cellRect(
+		el: HTMLElement,
+	): { x: number; y: number; spanX: number; spanY: number } | null {
+		const key =
+			el.getAttribute("data-grid-key") ?? el.getAttribute("data-grid-placeholder-key");
+		if (!key) return null;
+		const [xStr, yStr] = key.split("-");
+		const x = Number(xStr);
+		const y = Number(yStr);
+		if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+		const spanX = Number(el.getAttribute("data-grid-span-x") ?? "1") || 1;
+		const spanY = Number(el.getAttribute("data-grid-span-y") ?? "1") || 1;
+		return { x, y, spanX, spanY };
+	}
+
+	private _cellKey(el: HTMLElement): string {
+		return (
+			el.getAttribute("data-grid-key") ?? el.getAttribute("data-grid-placeholder-key") ?? ""
+		);
+	}
+
+	/**
+	 * Row-major reading order: top-to-bottom by `gridY`, then left-to-right
+	 * by `gridX`. Used to enumerate cells once per render and to derive
+	 * Home/End targets within the focused cell's row range.
+	 */
+	private _collectFocusableCells(root: HTMLElement): HTMLElement[] {
+		const cells = Array.from(
+			root.querySelectorAll<HTMLElement>("[data-grid-key], [data-grid-placeholder-key]"),
+		);
+		cells.sort((a, b) => {
+			const ra = this._cellRect(a);
+			const rb = this._cellRect(b);
+			if (!ra || !rb) return 0;
+			if (ra.y !== rb.y) return ra.y - rb.y;
+			return ra.x - rb.x;
+		});
+		return cells;
+	}
+
+	private _findFocusedCell(): HTMLElement | null {
+		const root = this.getDomRef() as HTMLElement | null;
+		if (!root) return null;
+		const active = document.activeElement as HTMLElement | null;
+		if (active && root.contains(active)) {
+			const cell = active.closest<HTMLElement>(
+				"[data-grid-key], [data-grid-placeholder-key]",
+			);
+			if (cell && root.contains(cell)) return cell;
+		}
+		if (this._focusedCellKey) {
+			const byKey = root.querySelector<HTMLElement>(
+				`[data-grid-key="${this._focusedCellKey}"], [data-grid-placeholder-key="${this._focusedCellKey}"]`,
+			);
+			if (byKey) return byKey;
+		}
+		return null;
+	}
+
+	private _focusCell(el: HTMLElement): void {
+		const root = this.getDomRef() as HTMLElement | null;
+		if (!root) return;
+		const cells = this._collectFocusableCells(root);
+		cells.forEach((c) => c.setAttribute("tabindex", "-1"));
+		el.setAttribute("tabindex", "0");
+		this._focusedCellKey = this._cellKey(el);
+		el.focus();
+	}
+
+	private _navigateSpatial(direction: "up" | "down" | "left" | "right"): void {
+		const root = this.getDomRef() as HTMLElement | null;
+		if (!root) return;
+		const current = this._findFocusedCell();
+		if (!current) return;
+		const currentRect = this._cellRect(current);
+		if (!currentRect) return;
+
+		const candidates = this._collectFocusableCells(root)
+			.filter((el) => el !== current)
+			.map((el) => ({ el, rect: this._cellRect(el) }))
+			.filter(
+				(
+					c,
+				): c is {
+					el: HTMLElement;
+					rect: NonNullable<ReturnType<DynamicGrid["_cellRect"]>>;
+				} => c.rect !== null,
+			);
+
+		const rowOverlap = (a: { y: number; spanY: number }, b: { y: number; spanY: number }) =>
+			a.y < b.y + b.spanY && b.y < a.y + a.spanY;
+		const colOverlap = (a: { x: number; spanX: number }, b: { x: number; spanX: number }) =>
+			a.x < b.x + b.spanX && b.x < a.x + a.spanX;
+
+		let filtered: typeof candidates;
+		if (direction === "right") {
+			filtered = candidates.filter(
+				(c) =>
+					c.rect.x >= currentRect.x + currentRect.spanX &&
+					rowOverlap(c.rect, currentRect),
+			);
+			filtered.sort((a, b) => a.rect.x - b.rect.x || a.rect.y - b.rect.y);
+		} else if (direction === "left") {
+			filtered = candidates.filter(
+				(c) => c.rect.x + c.rect.spanX <= currentRect.x && rowOverlap(c.rect, currentRect),
+			);
+			filtered.sort(
+				(a, b) =>
+					b.rect.x + b.rect.spanX - (a.rect.x + a.rect.spanX) || a.rect.y - b.rect.y,
+			);
+		} else if (direction === "down") {
+			filtered = candidates.filter(
+				(c) =>
+					c.rect.y >= currentRect.y + currentRect.spanY &&
+					colOverlap(c.rect, currentRect),
+			);
+			filtered.sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x);
+		} else {
+			filtered = candidates.filter(
+				(c) => c.rect.y + c.rect.spanY <= currentRect.y && colOverlap(c.rect, currentRect),
+			);
+			filtered.sort(
+				(a, b) =>
+					b.rect.y + b.rect.spanY - (a.rect.y + a.rect.spanY) || a.rect.x - b.rect.x,
+			);
+		}
+
+		const target = filtered[0];
+		if (!target) return;
+		this._focusCell(target.el);
+	}
+
+	// Bind to the literal directional pseudo-events (`onsapleft` / `onsapright`
+	// / `onsapup` / `onsapdown`) rather than the logical `onsapnext` /
+	// `onsapprevious`. The logical events flip Left and Right under RTL so
+	// "next" means visual-left in RTL; the spatial nav model here works in
+	// visual coordinates, so the literal-direction events keep the mapping
+	// unambiguous regardless of text direction.
+	onsapright(event: jQuery.Event): void {
+		this._handleDirectionalKey(event, "right");
+	}
+
+	onsapleft(event: jQuery.Event): void {
+		this._handleDirectionalKey(event, "left");
+	}
+
+	onsapdown(event: jQuery.Event): void {
+		this._handleDirectionalKey(event, "down");
+	}
+
+	onsapup(event: jQuery.Event): void {
+		this._handleDirectionalKey(event, "up");
+	}
+
+	private _handleDirectionalKey(
+		event: jQuery.Event,
+		direction: "up" | "down" | "left" | "right",
+	): void {
+		const current = this._findFocusedCell();
+		if (!current) return;
+		event.preventDefault();
+		this._navigateSpatial(direction);
+	}
+
+	onsaphome(event: jQuery.Event): void {
+		const root = this.getDomRef() as HTMLElement | null;
+		if (!root) return;
+		const current = this._findFocusedCell();
+		if (!current) return;
+		const currentRect = this._cellRect(current);
+		if (!currentRect) return;
+		event.preventDefault();
+		const rowMates = this._collectFocusableCells(root)
+			.map((el) => ({ el, rect: this._cellRect(el) }))
+			.filter(
+				(
+					c,
+				): c is {
+					el: HTMLElement;
+					rect: NonNullable<ReturnType<DynamicGrid["_cellRect"]>>;
+				} =>
+					c.rect !== null &&
+					c.rect.y < currentRect.y + currentRect.spanY &&
+					currentRect.y < c.rect.y + c.rect.spanY,
+			);
+		if (rowMates.length === 0) return;
+		rowMates.sort((a, b) => a.rect.x - b.rect.x);
+		this._focusCell(rowMates[0].el);
+	}
+
+	onsapend(event: jQuery.Event): void {
+		const root = this.getDomRef() as HTMLElement | null;
+		if (!root) return;
+		const current = this._findFocusedCell();
+		if (!current) return;
+		const currentRect = this._cellRect(current);
+		if (!currentRect) return;
+		event.preventDefault();
+		const rowMates = this._collectFocusableCells(root)
+			.map((el) => ({ el, rect: this._cellRect(el) }))
+			.filter(
+				(
+					c,
+				): c is {
+					el: HTMLElement;
+					rect: NonNullable<ReturnType<DynamicGrid["_cellRect"]>>;
+				} =>
+					c.rect !== null &&
+					c.rect.y < currentRect.y + currentRect.spanY &&
+					currentRect.y < c.rect.y + c.rect.spanY,
+			);
+		if (rowMates.length === 0) return;
+		rowMates.sort((a, b) => b.rect.x + b.rect.spanX - (a.rect.x + a.rect.spanX));
+		this._focusCell(rowMates[0].el);
 	}
 }

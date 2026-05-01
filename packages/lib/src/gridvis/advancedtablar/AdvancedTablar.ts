@@ -329,8 +329,6 @@ export default class AdvancedTablar extends Control {
 			 *
 			 * Effective resize requires this flag, the per-item `resizable` flag, and
 			 * the absence of the per-item `locked` flag. Locked beats resizable.
-			 *
-			 * @since 0.1.0
 			 */
 			resizeEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
 		},
@@ -728,6 +726,29 @@ export default class AdvancedTablar extends Control {
 		return root?.querySelector(
 			":scope > .ui5MiscUtilAdvancedTablar__shell > .ui5MiscUtilAdvancedTablar__grid",
 		) as HTMLElement | null;
+	}
+
+	/**
+	 * Constrains the framework `On`-position drop-zone indicator
+	 * (`.sapUiDnDIndicator`, painted by `sap.ui.core.dnd.DragAndDrop`) to the
+	 * bordered shell rather than the full root DOM ref. Without this hook the
+	 * indicator falls back to `getBoundingClientRect()` on the outer wrapper,
+	 * which includes the title/subtitle header band and would paint the
+	 * indicator over it. The shell is the actual drop surface; aligning the
+	 * framework indicator with it removes the visual artifact during drag.
+	 *
+	 * Returns the root rect as a safe fallback before first render or if the
+	 * shell node cannot be resolved.
+	 *
+	 * @returns Drop-area rectangle in viewport coordinates.
+	 * @internal
+	 */
+	public getDropAreaRect(): DOMRect {
+		const root = this.getDomRef() as HTMLElement | null;
+		const shell = root?.querySelector(
+			":scope > .ui5MiscUtilAdvancedTablar__shell",
+		) as HTMLElement | null;
+		return (shell ?? root)!.getBoundingClientRect();
 	}
 
 	/** Moves focus to the item at `index`. Roving tabindex is handled by {@link NoNavigationItemDelegate}. */
@@ -1274,7 +1295,7 @@ export default class AdvancedTablar extends Control {
 		// transitioning before we touch indicator refs / event listeners.
 		this._runPendingFlip();
 
-		// The overlay is now described by the renderer and survives re-render,
+		// The overlay is described by the renderer and survives re-render,
 		// but any drop-indicator / swap-destination children we appended at
 		// drag time are ours to manage. Drop them so the next drag rebuilds
 		// fresh against the newly rendered grid (track sizes, padding, and

@@ -28,6 +28,14 @@
 					"odataVersion": "4.0",
 					"localUri": "mockdata/v4/metadata.xml"
 				}
+			},
+			"ewmV4Hu": {
+				"uri": "/sap/opu/odata4/sap/api_handlingunit/srvd_a2x/sap/handlingunit/0001/",
+				"type": "OData",
+				"settings": {
+					"odataVersion": "4.0",
+					"localUri": "mockdata/v4-hu/metadata.xml"
+				}
 			}
 		}
 	},
@@ -52,6 +60,9 @@
 				},
 				{
 					"uri": "css/gridvis-dynamicgrid-states.css"
+				},
+				{
+					"uri": "css/gridvis-ewm-status.css"
 				}
 			]
 		},
@@ -82,6 +93,14 @@
 				"type": "sap.ui.model.odata.v4.ODataModel",
 				"settings": {
 					"operationMode": "Server"
+				}
+			},
+			"v4hu": {
+				"dataSource": "ewmV4Hu",
+				"type": "sap.ui.model.odata.v4.ODataModel",
+				"settings": {
+					"operationMode": "Server",
+					"autoExpandSelect": true
 				}
 			},
 			"advancedtablarLayouts": {
@@ -125,6 +144,11 @@
 					"name": "gridvisAdvancedTablar",
 					"pattern": "gridvis-advancedtablar",
 					"target": "gridvisAdvancedTablar"
+				},
+				{
+					"name": "gridvisAdvancedTablarV4",
+					"pattern": "gridvis-advancedtablar-v4",
+					"target": "gridvisAdvancedTablarV4"
 				},
 				{
 					"name": "gridvisTablar",
@@ -186,6 +210,10 @@
 				},
 				"gridvisAdvancedTablar": {
 					"viewName": "GridvisAdvancedTablar",
+					"viewLevel": 2
+				},
+				"gridvisAdvancedTablarV4": {
+					"viewName": "GridvisAdvancedTablarV4",
 					"viewLevel": 2
 				},
 				"gridvisTablar": {

@@ -1,6 +1,7 @@
 import Log from "sap/base/Log";
 import BaseObject from "sap/ui/base/Object";
 import Element from "sap/ui/core/Element";
+import { FocusInfo } from "sap/ui/core/library";
 import type View from "sap/ui/core/mvc/View";
 
 const logger = Log.getLogger("ui5.misc.util.focus.FocusHandler");
@@ -11,18 +12,6 @@ const logger = Log.getLogger("ui5.misc.util.focus.FocusHandler");
  * new `set()`/`force()` supersedes the focus target, or on `destroy()`.
  */
 type RenderDelegate = { onAfterRendering(): void };
-
-/**
- * Focus-info shape accepted by `sap.m.InputBase.applyFocusInfo` at
- * runtime. `@openui5/types` narrows `Element.applyFocusInfo` to
- * `{ preventScroll? }` only; this widens it via a local cast.
- */
-type FocusInfoWithSelection = {
-	selectionStart?: number;
-	selectionEnd?: number;
-	cursorPos?: number;
-	preventScroll?: boolean;
-};
 
 /**
  * Returns the control's current text value if it looks like an
@@ -37,14 +26,8 @@ function readInputValue(element: Element): string | undefined {
 	return typeof value === "string" ? value : undefined;
 }
 
-/**
- * Defers to `Element.isFocusable()` when present (1.120+) and defaults
- * to `true` otherwise, preserving the original behaviour for runtimes
- * that predate the helper.
- */
 function isFocusable(element: Element): boolean {
-	const candidate = element as Partial<{ isFocusable(): boolean }>;
-	return typeof candidate.isFocusable === "function" ? candidate.isFocusable() : true;
+	return element.isFocusable();
 }
 
 /**
@@ -81,7 +64,6 @@ export default class FocusHandler extends BaseObject {
 	 * Creates a new FocusHandler scoped to the given view.
 	 *
 	 * @param view - The view used for scoped control lookups
-	 * @since 0.1.0
 	 */
 	constructor(view: View) {
 		super();
@@ -125,8 +107,6 @@ export default class FocusHandler extends BaseObject {
 	 *
 	 * @example
 	 * this.focusHandler.set("scanInput", { delay: 300 });
-	 *
-	 * @since 0.1.0
 	 */
 	public set(element: string | Element, options?: { delay?: number }): void {
 		const control = this._resolveElement(element);
@@ -153,8 +133,6 @@ export default class FocusHandler extends BaseObject {
 	 *
 	 * @example
 	 * this.focusHandler.force("confirmButton");
-	 *
-	 * @since 0.1.0
 	 */
 	public force(element: string | Element): void {
 		const control = this._resolveElement(element);
@@ -166,6 +144,12 @@ export default class FocusHandler extends BaseObject {
 			logger.warning(
 				`FocusHandler.force: element "${control.getId()}" is not focusable (no DOM ref, blocked, or off-screen)`,
 			);
+			if (this._timeoutId !== null) {
+				clearTimeout(this._timeoutId);
+				this._timeoutId = null;
+			}
+			this._cancelPendingRender();
+			this._stack = [];
 			return;
 		}
 		if (this._timeoutId !== null) {
@@ -178,11 +162,18 @@ export default class FocusHandler extends BaseObject {
 	}
 
 	/**
-	 * Blur the currently focused element.
-	 *
-	 * @since 0.1.0
+	 * Blurs the currently focused element AND cancels any pending `set()`
+	 * flush or render-deferred focus. Use this to dismiss in-flight focus
+	 * intent (e.g. on navigation away from the view).
 	 */
 	public clear(): void {
+		if (this._timeoutId !== null) {
+			clearTimeout(this._timeoutId);
+			this._timeoutId = null;
+		}
+		this._cancelPendingRender();
+		this._stack = [];
+
 		const activeElement = document.activeElement as HTMLElement | null;
 		if (activeElement) {
 			activeElement.blur();
@@ -195,7 +186,6 @@ export default class FocusHandler extends BaseObject {
 	 *
 	 * @param logOnFlush - When true, logs the focus stack on the next flush
 	 * @returns Array of queued element IDs
-	 * @since 0.1.0
 	 */
 	public trace(logOnFlush = true): string[] {
 		this._traceCall = logOnFlush;
@@ -241,7 +231,7 @@ export default class FocusHandler extends BaseObject {
 		// include InputBase's `selectionStart`/`selectionEnd`; runtime
 		// accepts them unconditionally.
 		const value = readInputValue(element);
-		(element.applyFocusInfo as (info: FocusInfoWithSelection) => Element)({
+		(element.applyFocusInfo as (info: FocusInfo) => Element)({
 			selectionStart: 0,
 			selectionEnd: value !== undefined ? value.length : 0,
 		});
@@ -293,9 +283,8 @@ export default class FocusHandler extends BaseObject {
 
 	/**
 	 * Cancels any pending focus flush and releases internal references.
-	 * @since 0.1.0
 	 */
-	public destroy(): void {
+	public override destroy(): void {
 		if (this._timeoutId !== null) {
 			clearTimeout(this._timeoutId);
 			this._timeoutId = null;

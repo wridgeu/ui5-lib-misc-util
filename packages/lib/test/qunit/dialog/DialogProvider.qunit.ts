@@ -54,17 +54,42 @@ const createEventBusDialog = (extras?: Partial<MockDialog>): EventBusDialog => {
 		arr.push(fn);
 		bus.set(name, arr);
 	});
+	// Bus-aware attachEventOnce: wraps the listener so dispatch self-detaches it,
+	// matching UI5's EventProvider.attachEventOnce semantics. The wrapper is what
+	// goes into the bus, so handlerCount reflects the once-handler until it fires
+	// (or is detached by `detachEvent` keyed on the original fn, see below).
+	const attachEventOnce = sinon.spy((name: string, fn: (event?: FakeEvent) => void) => {
+		const wrapper = (event?: FakeEvent) => {
+			const arr = bus.get(name);
+			if (arr) {
+				const idx = arr.indexOf(wrapper);
+				if (idx >= 0) arr.splice(idx, 1);
+			}
+			fn(event);
+		};
+		// Tag the wrapper so detachEvent can resolve a detach by the original fn,
+		// mirroring UI5's `oOriginal.fFunction` fallback in EventProvider.
+		(wrapper as unknown as { _oOriginal?: typeof fn })._oOriginal = fn;
+		const arr = bus.get(name) ?? [];
+		arr.push(wrapper);
+		bus.set(name, arr);
+	});
 	const detachEvent = sinon.spy((name: string, fn: (event?: FakeEvent) => void) => {
 		const arr = bus.get(name);
 		if (!arr) return;
-		const idx = arr.indexOf(fn);
+		let idx = arr.indexOf(fn);
+		if (idx < 0) {
+			idx = arr.findIndex(
+				(h) => (h as unknown as { _oOriginal?: typeof fn })._oOriginal === fn,
+			);
+		}
 		if (idx >= 0) arr.splice(idx, 1);
 	});
 	const base: EventBusDialog = {
 		open: sinon.spy(),
 		close: sinon.spy(),
 		attachEvent,
-		attachEventOnce: sinon.spy(),
+		attachEventOnce,
 		detachEvent,
 		destroy: sinon.spy(),
 		addDependent: sinon.spy(),
@@ -611,6 +636,186 @@ QUnit.test(
 );
 
 // ============================================================
+// Module: DialogProvider - regression: reuse-mode close-during-onData
+// ============================================================
+// Reuse-mode reentry path 1: a consumer calls close() while the second
+// `await onData(...)` is in flight. The cancelPending check immediately
+// after onData() must short-circuit, fire CLOSE, and skip _openOverlay so
+// the cached dialog never re-opens.
+QUnit.module("DialogProvider - regression: reuse-mode close-during-onData");
+
+QUnit.test(
+	"close() during reuse-mode onData fires CLOSE without re-opening the cached dialog",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const dialog = createEventBusDialog();
+		// onData on the second cycle returns a deferred promise so the test
+		// can call provider.close() while it is still pending.
+		let resolveSecondOnData!: () => void;
+		const secondOnData = new Promise<void>((resolve) => {
+			resolveSecondOnData = resolve;
+		});
+		const controller = createMockController();
+		// onData is a stub — first call resolves immediately, second call
+		// returns the deferred promise.
+		controller.onData
+			.onFirstCall()
+			.resolves()
+			.onSecondCall()
+			.returns(secondOnData as unknown as Promise<unknown>);
+
+		this.stub(Fragment, "load").resolves(dialog as unknown as Dialog);
+		this.stub(Controller, "create").resolves(controller as unknown as AbstractDialogController);
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "reuseCloseDuringOnData",
+			rootView: createMockView(),
+			configuration: {
+				fragmentName: "ReuseDialog",
+				controllerName: "ReuseController",
+				cacheMode: "reuse",
+				closeEvents: ["afterClose"],
+			},
+		});
+
+		let closeFired = 0;
+		provider.attachEvent("CLOSE", () => {
+			closeFired += 1;
+		});
+
+		// First open: establish the cached dialog + controller.
+		await provider.open();
+		dialog.dispatch("afterClose");
+		assert.strictEqual(closeFired, 1, "First cycle CLOSE fired normally");
+
+		// Second open: onData stays pending; dialog.open spy count baseline.
+		const openCallsBefore = dialog.open.callCount;
+		const secondOpen = provider.open();
+
+		// Now close while the second onData is still pending. Provider is
+		// `_isOpening`, so close() flips `_cancelPending` and returns.
+		provider.close();
+		assert.strictEqual(
+			internals(provider)._cancelPending,
+			true,
+			"cancelPending set while second onData is pending",
+		);
+
+		// Resolve onData; the cancelPending branch must fire CLOSE and skip
+		// the openOverlay path entirely.
+		resolveSecondOnData();
+		await secondOpen;
+
+		assert.strictEqual(
+			closeFired,
+			2,
+			"CLOSE fired again from the cancelPending-after-onData branch",
+		);
+		assert.strictEqual(
+			dialog.open.callCount,
+			openCallsBefore,
+			"Cached dialog.open() was NOT called a second time",
+		);
+		assert.strictEqual(
+			internals(provider)._cancelPending,
+			false,
+			"cancelPending reset after CLOSE fired",
+		);
+		assert.strictEqual(
+			internals(provider)._isOpened,
+			false,
+			"isOpened stays false because openOverlay was skipped",
+		);
+
+		provider.destroy();
+	},
+);
+
+// ============================================================
+// Module: DialogProvider - regression: reuse-mode close-during-openOverlay
+// ============================================================
+// Reuse-mode reentry path 2: a synchronous close() during _openOverlay()
+// (e.g. an open hook that immediately decides to abort). cancelPending
+// stays false through the post-onData check, then is set during open(),
+// and the post-_openOverlay check must fire CLOSE.
+QUnit.module("DialogProvider - regression: reuse-mode close-during-openOverlay");
+
+QUnit.test(
+	"close() during reuse-mode _openOverlay fires CLOSE via the post-open cancelPending branch",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const controller = createMockController();
+		// Trip the post-_openOverlay branch by calling provider.close() from
+		// inside dialog.open() on the SECOND cycle only. We need a handle to
+		// the provider before the spy is attached, so the spy resolves it
+		// from a closure variable filled after construction.
+		let providerRef: InstanceType<typeof DialogProvider> | undefined;
+		let openCallCount = 0;
+		const dialog = createEventBusDialog({
+			open: sinon.spy(() => {
+				openCallCount += 1;
+				if (openCallCount === 2 && providerRef) {
+					// While inside _openOverlay, _isOpening is still true so
+					// close() takes the cancelPending path.
+					providerRef.close();
+				}
+			}),
+		});
+
+		this.stub(Fragment, "load").resolves(dialog as unknown as Dialog);
+		this.stub(Controller, "create").resolves(controller as unknown as AbstractDialogController);
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "reuseCloseDuringOpenOverlay",
+			rootView: createMockView(),
+			configuration: {
+				fragmentName: "ReuseDialog",
+				controllerName: "ReuseController",
+				cacheMode: "reuse",
+				closeEvents: ["afterClose"],
+			},
+		});
+		providerRef = provider;
+
+		let closeFired = 0;
+		provider.attachEvent("CLOSE", () => {
+			closeFired += 1;
+		});
+
+		// First cycle: normal open + close.
+		await provider.open();
+		dialog.dispatch("afterClose");
+		assert.strictEqual(closeFired, 1, "First-cycle CLOSE fires via afterClose");
+
+		// Second cycle: dialog.open synchronously calls provider.close(),
+		// which sets cancelPending while _isOpening. The post-_openOverlay
+		// branch then fires CLOSE.
+		await provider.open();
+
+		assert.strictEqual(
+			openCallCount,
+			2,
+			"Cached dialog.open() was invoked a second time (we DID enter _openOverlay)",
+		);
+		assert.strictEqual(
+			closeFired,
+			2,
+			"CLOSE fired from the post-_openOverlay cancelPending branch",
+		);
+		assert.strictEqual(
+			internals(provider)._cancelPending,
+			false,
+			"cancelPending reset after CLOSE fired",
+		);
+		assert.strictEqual(
+			internals(provider)._isOpened,
+			false,
+			"isOpened reset (post-_openOverlay branch fires CLOSE which calls onClose)",
+		);
+
+		provider.destroy();
+	},
+);
+
+// ============================================================
 // Module: DialogProvider - getController/getCacheMode/updateData accessors
 // ============================================================
 QUnit.module("DialogProvider - getController/getCacheMode/updateData accessors");
@@ -872,10 +1077,16 @@ QUnit.module("DialogProvider - once()");
 QUnit.test(
 	"resolves with the event when it fires after open()",
 	async function (this: sinon.SinonSandbox, assert: Assert) {
-		// Build a dialog mock whose attachEventOnce captures the handler so
-		// the test can invoke it with a fake Event object.
+		// Capture handlers from BOTH attachEvent and attachEventOnce. Post-open
+		// once() now routes through `_attachDeferredHandler`, which calls
+		// `attachEvent` with a self-detaching wrapper (so the registration is
+		// trackable in `_pendingOnceRegistrations`); the test invokes the
+		// captured handler with a fake Event regardless of which path was used.
 		const capturedHandlers: Record<string, (event: FakeEvent) => void> = {};
 		const dialogMock = createMockDialog({
+			attachEvent: sinon.spy((eventName: string, handler: (event: FakeEvent) => void) => {
+				capturedHandlers[eventName] = handler;
+			}),
 			attachEventOnce: sinon.spy((eventName: string, handler: (event: FakeEvent) => void) => {
 				capturedHandlers[eventName] = handler;
 			}),
@@ -1310,6 +1521,203 @@ QUnit.test(
 		);
 
 		provider.destroy();
+	},
+);
+
+QUnit.test(
+	"on() handler attached AFTER open is detached on close (reuse cycle)",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		// Same leak as the test above, but on the post-open registration path
+		// rather than the deferred (pre-open) one. Before the fix, on() called
+		// after open() bypassed `_attachDeferredHandler` and routed straight to
+		// `_dialog.attachEventOnce`, leaving the wrapper in the dialog's event
+		// bus across reuse cycles when the event never fired.
+		const dialog = createEventBusDialog();
+		const controller = createMockController();
+		this.stub(Fragment, "load").resolves(dialog as unknown as Dialog);
+		this.stub(Controller, "create").resolves(controller as unknown as AbstractDialogController);
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "reuseLeakPostOpen",
+			rootView: createMockView(),
+			configuration: {
+				fragmentName: "ReuseDialog",
+				controllerName: "ReuseController",
+				cacheMode: "reuse",
+				closeEvents: ["afterClose"],
+			},
+		});
+
+		await provider.open();
+
+		const cycleOneCalls: Array<{ cycle: string }> = [];
+		provider.on("SAVE", () => {
+			cycleOneCalls.push({ cycle: "first" });
+		});
+
+		assert.strictEqual(
+			dialog.handlerCount("SAVE"),
+			1,
+			"cycle 1: post-open SAVE handler is attached",
+		);
+
+		// Close without firing SAVE. The handler must be detached on close,
+		// not stay bound on the reused dialog.
+		dialog.dispatch("afterClose");
+
+		assert.strictEqual(
+			dialog.handlerCount("SAVE"),
+			0,
+			"cycle 1 close: post-open SAVE handler is detached",
+		);
+
+		await provider.open();
+
+		assert.strictEqual(
+			dialog.handlerCount("SAVE"),
+			0,
+			"cycle 2: no leaked handler from cycle 1",
+		);
+
+		dialog.dispatch("SAVE");
+
+		assert.deepEqual(cycleOneCalls, [], "cycle 1 post-open handler does NOT fire in cycle 2");
+
+		provider.destroy();
+	},
+);
+
+QUnit.test(
+	"once() handler attached AFTER open is detached on close (reuse cycle)",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		// `once()` mirrors `on()`'s post-open registration path. Before the
+		// fix, the once-wrapper stayed on the reused dialog after a close
+		// route that did not fire the awaited event.
+		const dialog = createEventBusDialog();
+		const controller = createMockController();
+		this.stub(Fragment, "load").resolves(dialog as unknown as Dialog);
+		this.stub(Controller, "create").resolves(controller as unknown as AbstractDialogController);
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "reuseLeakPostOpenOnce",
+			rootView: createMockView(),
+			configuration: {
+				fragmentName: "ReuseDialog",
+				controllerName: "ReuseController",
+				cacheMode: "reuse",
+				closeEvents: ["afterClose"],
+			},
+		});
+
+		await provider.open();
+
+		const oncePromise = provider.once("CONFIRM");
+		// Swallow the rejection from the close path so unhandled-rejection
+		// noise does not leak into other tests.
+		const onceOutcome: { resolved: boolean; rejected: boolean } = {
+			resolved: false,
+			rejected: false,
+		};
+		void oncePromise.then(
+			() => {
+				onceOutcome.resolved = true;
+			},
+			() => {
+				onceOutcome.rejected = true;
+			},
+		);
+
+		assert.strictEqual(
+			dialog.handlerCount("CONFIRM"),
+			1,
+			"cycle 1: post-open CONFIRM once-handler is attached",
+		);
+
+		// Close without firing CONFIRM. The provider's CLOSE path will reject
+		// the promise; the dialog-side wrapper must be detached.
+		dialog.dispatch("afterClose");
+		await Promise.resolve();
+		await Promise.resolve();
+
+		assert.strictEqual(
+			dialog.handlerCount("CONFIRM"),
+			0,
+			"cycle 1 close: post-open CONFIRM once-handler is detached",
+		);
+		assert.ok(onceOutcome.rejected, "once() promise rejects via the CLOSE path");
+		assert.notOk(onceOutcome.resolved, "once() promise does NOT resolve");
+
+		await provider.open();
+
+		assert.strictEqual(
+			dialog.handlerCount("CONFIRM"),
+			0,
+			"cycle 2: no leaked CONFIRM once-handler from cycle 1",
+		);
+
+		provider.destroy();
+	},
+);
+
+// ============================================================
+// Module: DialogProvider - regression: destroy() during in-flight Fragment.load
+// FLP `Component.exit` race: destroy() fires while `Fragment.load` is still
+// pending. The resumed continuation must bail out and tear down the freshly
+// loaded fragment instead of attaching an orphaned overlay to the (now-
+// disposed) view and opening it.
+// ============================================================
+QUnit.module("DialogProvider - regression: destroy() during in-flight Fragment.load");
+
+QUnit.test(
+	"resumed open() destroys the loaded fragment and never opens it",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const dialog = createMockDialog();
+		let resolveLoad!: (value: unknown) => void;
+		const pending = new Promise((resolve) => {
+			resolveLoad = resolve;
+		});
+		this.stub(Fragment, "load").returns(pending as unknown as ReturnType<typeof Fragment.load>);
+
+		const view = createMockView();
+		const provider = new DialogProvider(asComponent(), {
+			id: "raceDialog",
+			rootView: view,
+			configuration: {
+				fragmentName: "RaceDialog",
+				closeEvents: ["afterClose"],
+			},
+		});
+
+		// Fire-and-forget open(); the await on Fragment.load will not resolve
+		// until we explicitly resolveLoad() below.
+		const openPromise = provider.open();
+
+		// Tear the provider down while the fragment load is still pending.
+		provider.destroy();
+
+		// Now resolve Fragment.load with a freshly built dialog. The provider
+		// must NOT attach it to the view, NOT open it, and MUST destroy it.
+		resolveLoad(dialog);
+		await openPromise;
+
+		assert.ok(
+			dialog.destroy.calledOnce,
+			"loaded fragment is destroyed by the post-await guard",
+		);
+		assert.ok(dialog.open.notCalled, "loaded fragment is NEVER opened");
+		// `_dialog` stays null (initial value); the post-await guard returns
+		// before the assignment that would have captured the loaded fragment.
+		assert.strictEqual(
+			(provider as unknown as { _dialog: unknown })._dialog,
+			null,
+			"provider does not retain a reference to the loaded fragment",
+		);
+
+		const viewMock = view as unknown as { addDependent: sinon.SinonSpy };
+		assert.ok(
+			viewMock.addDependent.notCalled,
+			"loaded fragment is NOT added as a dependent of the view",
+		);
 	},
 );
 

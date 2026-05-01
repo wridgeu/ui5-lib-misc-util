@@ -394,9 +394,15 @@ QUnit.test("focus restored across invalidation", async (assert: Assert) => {
 });
 
 // ============================================================
-// Module: DynamicGrid - ItemNavigation lifecycle
+// Module: DynamicGrid - focus delegate lifecycle
 // ============================================================
-QUnit.module("DynamicGrid - ItemNavigation lifecycle");
+// `_itemNavigation` holds a `NoNavigationItemDelegate` (an `ItemNavigation`
+// subclass that no-ops the framework arrow-key handler so DynamicGrid's
+// own coord-driven `_navigateSpatial` stays authoritative). The lifecycle
+// contract assertions below are unchanged from the original
+// `ItemNavigation`-based wiring: lazy creation on first render, single
+// instance across re-renders, cleared on exit.
+QUnit.module("DynamicGrid - focus delegate lifecycle");
 
 QUnit.test(
 	"delegate lazily created on first render and torn down on exit()",
@@ -435,6 +441,255 @@ QUnit.test("delegate reused across re-renders (not recreated)", async (assert: A
 	assert.strictEqual(secondNav, firstNav, "Same delegate instance reused after re-render");
 	grid.destroy();
 });
+
+// ============================================================
+// Module: DynamicGrid - coord-driven spatial navigation
+// ============================================================
+// The canonical 3×2 + spanX:2 layout from the audit:
+//
+//     +-----------+-----------+-----------+
+//     |       A (spanX=2)      |     B    |   row 1
+//     +-----------+-----------+-----------+
+//     |     C     |     D     |     E     |   row 2
+//     +-----------+-----------+-----------+
+//
+// Asserts the contract documented on `_navigateSpatial`,
+// `_handleDirectionalKey`, `onsaphome`, and `onsapend`:
+// - Right/Left/Up/Down respect span occupancy (skip cells already
+//   covered by a span; cross spans on Left/Up).
+// - Home/End walk to the visual row endpoints within the focused
+//   cell's row range, where "row range" is defined by row-overlap
+//   with the focused cell's vertical extent.
+// - Arrow handlers are bound to the LITERAL directional pseudo-events
+//   (`sapright`, `sapleft`, `sapup`, `sapdown`) rather than the logical
+//   `sapnext`/`sapprevious`, so the mapping is RTL-stable.
+QUnit.module("DynamicGrid - coord-driven spatial navigation");
+
+function dispatchArrow(target: HTMLElement, key: string, keyCode: number): void {
+	target.dispatchEvent(
+		new KeyboardEvent("keydown", {
+			key,
+			code: key,
+			keyCode,
+			which: keyCode,
+			bubbles: true,
+			cancelable: true,
+		}),
+	);
+}
+
+interface SpanGrid {
+	grid: DynamicGrid;
+	root: HTMLElement;
+	cellAt: (key: string) => HTMLElement;
+}
+
+async function makeSpanGrid(): Promise<SpanGrid> {
+	const grid = makeGrid({
+		maxCols: 3,
+		maxRows: 2,
+		showPlaceholders: false,
+		items: [
+			makeItem({ gridX: 1, gridY: 1, spanX: 2, label: "A" }),
+			makeItem({ gridX: 3, gridY: 1, label: "B" }),
+			makeItem({ gridX: 1, gridY: 2, label: "C" }),
+			makeItem({ gridX: 2, gridY: 2, label: "D" }),
+			makeItem({ gridX: 3, gridY: 2, label: "E" }),
+		],
+	});
+	const root = await placeInDom(grid);
+	const cellAt = (key: string): HTMLElement => {
+		const el = root.querySelector<HTMLElement>(`[data-grid-key='${key}']`);
+		if (!el) throw new Error(`cell ${key} not found`);
+		return el;
+	};
+	return { grid, root, cellAt };
+}
+
+QUnit.test(
+	"Right from spanned (1,1)x2 jumps to (3,1), skipping covered (2,1)",
+	async (assert: Assert) => {
+		const { grid, cellAt } = await makeSpanGrid();
+		const A = cellAt("1-1");
+		const B = cellAt("3-1");
+		A.focus();
+		assert.strictEqual(document.activeElement, A, "Precondition: A is focused");
+
+		dispatchArrow(A, "ArrowRight", 39);
+
+		assert.strictEqual(document.activeElement, B, "Right from A jumps over the span to B");
+		grid.destroy();
+	},
+);
+
+QUnit.test("Left from (3,1) lands on the spanned (1,1)x2", async (assert: Assert) => {
+	const { grid, cellAt } = await makeSpanGrid();
+	const A = cellAt("1-1");
+	const B = cellAt("3-1");
+	B.focus();
+
+	dispatchArrow(B, "ArrowLeft", 37);
+
+	assert.strictEqual(
+		document.activeElement,
+		A,
+		"Left from B lands on the spanned cell A (its right edge abuts B's left edge)",
+	);
+	grid.destroy();
+});
+
+QUnit.test(
+	"Down from spanned A picks the leftmost col-overlapping cell (C)",
+	async (assert: Assert) => {
+		const { grid, cellAt } = await makeSpanGrid();
+		const A = cellAt("1-1");
+		const C = cellAt("1-2");
+		A.focus();
+
+		dispatchArrow(A, "ArrowDown", 40);
+
+		assert.strictEqual(
+			document.activeElement,
+			C,
+			"Down from A targets C (lowest x among col-overlapping row-2 cells)",
+		);
+		grid.destroy();
+	},
+);
+
+QUnit.test("Up from C lands on the spanned A (col-overlap on spanX=2)", async (assert: Assert) => {
+	const { grid, cellAt } = await makeSpanGrid();
+	const A = cellAt("1-1");
+	const C = cellAt("1-2");
+	C.focus();
+
+	dispatchArrow(C, "ArrowUp", 38);
+
+	assert.strictEqual(document.activeElement, A, "Up from C lands on the spanned cell A");
+	grid.destroy();
+});
+
+QUnit.test(
+	"Up from D also lands on the spanned A (col-overlap on spanX=2)",
+	async (assert: Assert) => {
+		const { grid, cellAt } = await makeSpanGrid();
+		const A = cellAt("1-1");
+		const D = cellAt("2-2");
+		D.focus();
+
+		dispatchArrow(D, "ArrowUp", 38);
+
+		assert.strictEqual(
+			document.activeElement,
+			A,
+			"Up from D (col 2) lands on A because A's spanX=2 overlaps col 2",
+		);
+		grid.destroy();
+	},
+);
+
+QUnit.test("Right at row end (B) is a no-op (focus stays)", async (assert: Assert) => {
+	const { grid, cellAt } = await makeSpanGrid();
+	const B = cellAt("3-1");
+	B.focus();
+
+	dispatchArrow(B, "ArrowRight", 39);
+
+	assert.strictEqual(document.activeElement, B, "No candidate to the right; focus stays on B");
+	grid.destroy();
+});
+
+QUnit.test("Left at row start (spanned A) is a no-op; focus stays on A", async (assert: Assert) => {
+	const { grid, cellAt } = await makeSpanGrid();
+	const A = cellAt("1-1");
+	A.focus();
+
+	dispatchArrow(A, "ArrowLeft", 37);
+
+	assert.strictEqual(document.activeElement, A, "No candidate to the left; focus stays on A");
+	grid.destroy();
+});
+
+QUnit.test(
+	"Home from D walks to the leftmost cell within the row range (C)",
+	async (assert: Assert) => {
+		const { grid, cellAt } = await makeSpanGrid();
+		const C = cellAt("1-2");
+		const D = cellAt("2-2");
+		D.focus();
+
+		dispatchArrow(D, "Home", 36);
+
+		assert.strictEqual(document.activeElement, C, "Home targets the leftmost row-2 cell");
+		grid.destroy();
+	},
+);
+
+QUnit.test(
+	"End from C walks to the rightmost cell within the row range (E)",
+	async (assert: Assert) => {
+		const { grid, cellAt } = await makeSpanGrid();
+		const C = cellAt("1-2");
+		const E = cellAt("3-2");
+		C.focus();
+
+		dispatchArrow(C, "End", 35);
+
+		assert.strictEqual(document.activeElement, E, "End targets the rightmost row-2 cell");
+		grid.destroy();
+	},
+);
+
+QUnit.test(
+	"Home from spanned A stays on A (already leftmost in its row range)",
+	async (assert: Assert) => {
+		const { grid, cellAt } = await makeSpanGrid();
+		const A = cellAt("1-1");
+		A.focus();
+
+		dispatchArrow(A, "Home", 36);
+
+		assert.strictEqual(
+			document.activeElement,
+			A,
+			"Home from the leftmost row-1 cell stays put",
+		);
+		grid.destroy();
+	},
+);
+
+QUnit.test("End from spanned A jumps to B (rightmost row-1 cell)", async (assert: Assert) => {
+	const { grid, cellAt } = await makeSpanGrid();
+	const A = cellAt("1-1");
+	const B = cellAt("3-1");
+	A.focus();
+
+	dispatchArrow(A, "End", 35);
+
+	assert.strictEqual(document.activeElement, B, "End from A targets B (row-1 right end)");
+	grid.destroy();
+});
+
+QUnit.test(
+	"focused cell receives tabindex=0 while siblings carry tabindex=-1",
+	async (assert: Assert) => {
+		// Locks in the roving-tabindex contract enforced by `_focusCell`.
+		const { grid, cellAt } = await makeSpanGrid();
+		const A = cellAt("1-1");
+		const B = cellAt("3-1");
+		A.focus();
+
+		dispatchArrow(A, "ArrowRight", 39);
+
+		assert.strictEqual(B.getAttribute("tabindex"), "0", "Target cell has tabindex=0");
+		assert.strictEqual(
+			A.getAttribute("tabindex"),
+			"-1",
+			"Previously focused cell has tabindex=-1",
+		);
+		grid.destroy();
+	},
+);
 
 // ============================================================
 // Module: DynamicGrid - state class suffix contract
