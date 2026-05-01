@@ -54,17 +54,42 @@ const createEventBusDialog = (extras?: Partial<MockDialog>): EventBusDialog => {
 		arr.push(fn);
 		bus.set(name, arr);
 	});
+	// Bus-aware attachEventOnce: wraps the listener so dispatch self-detaches it,
+	// matching UI5's EventProvider.attachEventOnce semantics. The wrapper is what
+	// goes into the bus, so handlerCount reflects the once-handler until it fires
+	// (or is detached by `detachEvent` keyed on the original fn, see below).
+	const attachEventOnce = sinon.spy((name: string, fn: (event?: FakeEvent) => void) => {
+		const wrapper = (event?: FakeEvent) => {
+			const arr = bus.get(name);
+			if (arr) {
+				const idx = arr.indexOf(wrapper);
+				if (idx >= 0) arr.splice(idx, 1);
+			}
+			fn(event);
+		};
+		// Tag the wrapper so detachEvent can resolve a detach by the original fn,
+		// mirroring UI5's `oOriginal.fFunction` fallback in EventProvider.
+		(wrapper as unknown as { _oOriginal?: typeof fn })._oOriginal = fn;
+		const arr = bus.get(name) ?? [];
+		arr.push(wrapper);
+		bus.set(name, arr);
+	});
 	const detachEvent = sinon.spy((name: string, fn: (event?: FakeEvent) => void) => {
 		const arr = bus.get(name);
 		if (!arr) return;
-		const idx = arr.indexOf(fn);
+		let idx = arr.indexOf(fn);
+		if (idx < 0) {
+			idx = arr.findIndex(
+				(h) => (h as unknown as { _oOriginal?: typeof fn })._oOriginal === fn,
+			);
+		}
 		if (idx >= 0) arr.splice(idx, 1);
 	});
 	const base: EventBusDialog = {
 		open: sinon.spy(),
 		close: sinon.spy(),
 		attachEvent,
-		attachEventOnce: sinon.spy(),
+		attachEventOnce,
 		detachEvent,
 		destroy: sinon.spy(),
 		addDependent: sinon.spy(),
@@ -604,6 +629,186 @@ QUnit.test(
 			internals(provider)._cancelPending,
 			false,
 			"cancelPending is reset after CLOSE fires",
+		);
+
+		provider.destroy();
+	},
+);
+
+// ============================================================
+// Module: DialogProvider - regression: reuse-mode close-during-onData
+// ============================================================
+// Reuse-mode reentry path 1: a consumer calls close() while the second
+// `await onData(...)` is in flight. The cancelPending check immediately
+// after onData() must short-circuit, fire CLOSE, and skip _openOverlay so
+// the cached dialog never re-opens.
+QUnit.module("DialogProvider - regression: reuse-mode close-during-onData");
+
+QUnit.test(
+	"close() during reuse-mode onData fires CLOSE without re-opening the cached dialog",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const dialog = createEventBusDialog();
+		// onData on the second cycle returns a deferred promise so the test
+		// can call provider.close() while it is still pending.
+		let resolveSecondOnData!: () => void;
+		const secondOnData = new Promise<void>((resolve) => {
+			resolveSecondOnData = resolve;
+		});
+		const controller = createMockController();
+		// onData is a stub — first call resolves immediately, second call
+		// returns the deferred promise.
+		controller.onData
+			.onFirstCall()
+			.resolves()
+			.onSecondCall()
+			.returns(secondOnData as unknown as Promise<unknown>);
+
+		this.stub(Fragment, "load").resolves(dialog as unknown as Dialog);
+		this.stub(Controller, "create").resolves(controller as unknown as AbstractDialogController);
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "reuseCloseDuringOnData",
+			rootView: createMockView(),
+			configuration: {
+				fragmentName: "ReuseDialog",
+				controllerName: "ReuseController",
+				cacheMode: "reuse",
+				closeEvents: ["afterClose"],
+			},
+		});
+
+		let closeFired = 0;
+		provider.attachEvent("CLOSE", () => {
+			closeFired += 1;
+		});
+
+		// First open: establish the cached dialog + controller.
+		await provider.open();
+		dialog.dispatch("afterClose");
+		assert.strictEqual(closeFired, 1, "First cycle CLOSE fired normally");
+
+		// Second open: onData stays pending; dialog.open spy count baseline.
+		const openCallsBefore = dialog.open.callCount;
+		const secondOpen = provider.open();
+
+		// Now close while the second onData is still pending. Provider is
+		// `_isOpening`, so close() flips `_cancelPending` and returns.
+		provider.close();
+		assert.strictEqual(
+			internals(provider)._cancelPending,
+			true,
+			"cancelPending set while second onData is pending",
+		);
+
+		// Resolve onData; the cancelPending branch must fire CLOSE and skip
+		// the openOverlay path entirely.
+		resolveSecondOnData();
+		await secondOpen;
+
+		assert.strictEqual(
+			closeFired,
+			2,
+			"CLOSE fired again from the cancelPending-after-onData branch",
+		);
+		assert.strictEqual(
+			dialog.open.callCount,
+			openCallsBefore,
+			"Cached dialog.open() was NOT called a second time",
+		);
+		assert.strictEqual(
+			internals(provider)._cancelPending,
+			false,
+			"cancelPending reset after CLOSE fired",
+		);
+		assert.strictEqual(
+			internals(provider)._isOpened,
+			false,
+			"isOpened stays false because openOverlay was skipped",
+		);
+
+		provider.destroy();
+	},
+);
+
+// ============================================================
+// Module: DialogProvider - regression: reuse-mode close-during-openOverlay
+// ============================================================
+// Reuse-mode reentry path 2: a synchronous close() during _openOverlay()
+// (e.g. an open hook that immediately decides to abort). cancelPending
+// stays false through the post-onData check, then is set during open(),
+// and the post-_openOverlay check must fire CLOSE.
+QUnit.module("DialogProvider - regression: reuse-mode close-during-openOverlay");
+
+QUnit.test(
+	"close() during reuse-mode _openOverlay fires CLOSE via the post-open cancelPending branch",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const controller = createMockController();
+		// Trip the post-_openOverlay branch by calling provider.close() from
+		// inside dialog.open() on the SECOND cycle only. We need a handle to
+		// the provider before the spy is attached, so the spy resolves it
+		// from a closure variable filled after construction.
+		let providerRef: InstanceType<typeof DialogProvider> | undefined;
+		let openCallCount = 0;
+		const dialog = createEventBusDialog({
+			open: sinon.spy(() => {
+				openCallCount += 1;
+				if (openCallCount === 2 && providerRef) {
+					// While inside _openOverlay, _isOpening is still true so
+					// close() takes the cancelPending path.
+					providerRef.close();
+				}
+			}),
+		});
+
+		this.stub(Fragment, "load").resolves(dialog as unknown as Dialog);
+		this.stub(Controller, "create").resolves(controller as unknown as AbstractDialogController);
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "reuseCloseDuringOpenOverlay",
+			rootView: createMockView(),
+			configuration: {
+				fragmentName: "ReuseDialog",
+				controllerName: "ReuseController",
+				cacheMode: "reuse",
+				closeEvents: ["afterClose"],
+			},
+		});
+		providerRef = provider;
+
+		let closeFired = 0;
+		provider.attachEvent("CLOSE", () => {
+			closeFired += 1;
+		});
+
+		// First cycle: normal open + close.
+		await provider.open();
+		dialog.dispatch("afterClose");
+		assert.strictEqual(closeFired, 1, "First-cycle CLOSE fires via afterClose");
+
+		// Second cycle: dialog.open synchronously calls provider.close(),
+		// which sets cancelPending while _isOpening. The post-_openOverlay
+		// branch then fires CLOSE.
+		await provider.open();
+
+		assert.strictEqual(
+			openCallCount,
+			2,
+			"Cached dialog.open() was invoked a second time (we DID enter _openOverlay)",
+		);
+		assert.strictEqual(
+			closeFired,
+			2,
+			"CLOSE fired from the post-_openOverlay cancelPending branch",
+		);
+		assert.strictEqual(
+			internals(provider)._cancelPending,
+			false,
+			"cancelPending reset after CLOSE fired",
+		);
+		assert.strictEqual(
+			internals(provider)._isOpened,
+			false,
+			"isOpened reset (post-_openOverlay branch fires CLOSE which calls onClose)",
 		);
 
 		provider.destroy();
@@ -1500,11 +1705,11 @@ QUnit.test(
 			"loaded fragment is destroyed by the post-await guard",
 		);
 		assert.ok(dialog.open.notCalled, "loaded fragment is NEVER opened");
-		// `_dialog` is left undefined (the field was annotated `_dialog!` but
-		// never assigned because the guard returned before the assignment).
+		// `_dialog` stays null (initial value); the post-await guard returns
+		// before the assignment that would have captured the loaded fragment.
 		assert.strictEqual(
-			(provider as unknown as { _dialog?: unknown })._dialog,
-			undefined,
+			(provider as unknown as { _dialog: unknown })._dialog,
+			null,
 			"provider does not retain a reference to the loaded fragment",
 		);
 

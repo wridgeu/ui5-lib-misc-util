@@ -1,3 +1,4 @@
+import Log from "sap/base/Log";
 import BaseObject from "sap/ui/base/Object";
 import type Component from "sap/ui/core/Component";
 import DialogProvider, { type DialogOpenProperties, type IDialogProvider } from "./DialogProvider";
@@ -106,7 +107,12 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 		if (dialogProvider) {
 			if (props.configuration.cacheMode === "reuse") {
 				dialogProvider.updateData(props.data ?? null);
-				void dialogProvider.open();
+				dialogProvider.open().catch((error: unknown) => {
+					Log.getLogger("ui5.misc.util.dialog.DialogManager").error(
+						`Failed to re-open dialog "${dialogId}" in reuse mode`,
+						error instanceof Error ? error.stack || error.message : String(error),
+					);
+				});
 				this._trackOpen(dialogId);
 			}
 			// Reuse: re-open with updated data. Destroy: return existing
@@ -134,7 +140,12 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 		});
 
 		this._dialogs.set(dialogId, dialogProvider);
-		void dialogProvider.open();
+		dialogProvider.open().catch((error: unknown) => {
+			Log.getLogger("ui5.misc.util.dialog.DialogManager").error(
+				`Failed to open dialog "${dialogId}"`,
+				error instanceof Error ? error.stack || error.message : String(error),
+			);
+		});
 		this._trackOpen(dialogId);
 
 		if (props.configuration.cacheMode === "reuse") {
