@@ -112,7 +112,7 @@ Each lib section pairs with a demo-app section; both cross-link in both directio
 
 Sync rules:
 
-- **New library module.** Add `## Modules > ### {module}` to lib README and `## {module}` to demo-app README, cross-linked. If no demo view yet, stub demo-app section the way `websocket` is stubbed.
+- **New library module.** Add `## Modules > ### {module}` to lib README and `## {module}` to demo-app README, cross-linked. If no demo view ships yet, stub the demo-app section with a one-paragraph note pointing at the lib README and a "Demo views (none yet)" placeholder.
 - **Public API change referenced by a demo-app snippet.** Update the snippet. Drift is a review blocker.
 - **New demo view/fragment.** Add a recipe to the matching demo-app section; update the "Demo view:" link if filename changed.
 - **Consumer-tips prose** (wrapping, sizing, responsive, styling-contract gotchas) goes in demo-app README only.
