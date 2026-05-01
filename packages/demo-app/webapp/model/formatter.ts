@@ -9,7 +9,7 @@ import NumberFormat from "sap/ui/core/format/NumberFormat";
  * concatenation. NumberFormat picks up the current Localization locale
  * implicitly when no explicit locale argument is passed.
  */
-export function formatQuantityWithUnit(
+export function quantityWithUnit(
 	amount: number | string | null | undefined,
 	unit: string | null | undefined,
 ): string {
@@ -29,7 +29,7 @@ export function formatQuantityWithUnit(
  * default in-stock case last. Material (HandlingUnitTypeOfContent="1")
  * items fall through this mapping when the nested-HU branch is empty.
  */
-export function formatEwmHuState(
+export function huState(
 	typeOfContent: string | null | undefined,
 	movementBlocked: boolean | null | undefined,
 	contentBlocked: boolean | null | undefined,
@@ -45,49 +45,58 @@ export function formatEwmHuState(
 }
 
 /**
- * Tile title formatter. Nested-HU items (HandlingUnitTypeOfContent="2")
- * show the nested HU's external ID; material items show the material
- * number. Real EWM tiles often show the material description in
- * addition; the demo keeps the tile compact and surfaces the description
- * elsewhere (tooltip, side pane).
+ * HU-item tile formatters. Title, subtitle, and the locked-flag map all
+ * branch on `HandlingUnitTypeOfContent` ("1" = material item, "2" = nested
+ * HU) and the subtitle flows through `quantityWithUnit` for locale-aware
+ * numbers. Grouped so a view can bind through a single `.formatter.huItem.*`
+ * namespace and the related JSDoc stays adjacent.
  */
-export function formatHuItemTitle(
-	typeOfContent: string | null | undefined,
-	nestedExternalID: string | null | undefined,
-	material: string | null | undefined,
-): string {
-	if (typeOfContent === "2") return nestedExternalID ?? "";
-	if (typeOfContent === "1") return material ?? "";
-	return "";
-}
+export const huItem = {
+	/**
+	 * Tile title. Nested-HU items show the nested HU's external ID; material
+	 * items show the material number. Real EWM tiles often show the material
+	 * description as well; the demo keeps the tile compact and surfaces the
+	 * description elsewhere (tooltip, side pane).
+	 */
+	title(
+		typeOfContent: string | null | undefined,
+		nestedExternalID: string | null | undefined,
+		material: string | null | undefined,
+	): string {
+		if (typeOfContent === "2") return nestedExternalID ?? "";
+		if (typeOfContent === "1") return material ?? "";
+		return "";
+	},
 
-/**
- * Tile subtitle formatter. Nested-HU items show their gross weight (read
- * through the _NestedHandlingUnit navigation); material items show
- * Quantity + UoM. Both flow through the locale-aware NumberFormat above.
- */
-export function formatHuItemSubtitle(
-	typeOfContent: string | null | undefined,
-	nestedGrossWeight: number | string | null | undefined,
-	nestedWeightUnit: string | null | undefined,
-	quantity: number | string | null | undefined,
-	quantityUnit: string | null | undefined,
-): string {
-	if (typeOfContent === "2") return formatQuantityWithUnit(nestedGrossWeight, nestedWeightUnit);
-	if (typeOfContent === "1") return formatQuantityWithUnit(quantity, quantityUnit);
-	return "";
-}
+	/**
+	 * Tile subtitle. Nested-HU items show their gross weight (read through
+	 * the `_NestedHandlingUnit` navigation); material items show
+	 * Quantity + UoM. Both flow through the locale-aware
+	 * {@link quantityWithUnit}.
+	 */
+	subtitle(
+		typeOfContent: string | null | undefined,
+		nestedGrossWeight: number | string | null | undefined,
+		nestedWeightUnit: string | null | undefined,
+		quantity: number | string | null | undefined,
+		quantityUnit: string | null | undefined,
+	): string {
+		if (typeOfContent === "2") return quantityWithUnit(nestedGrossWeight, nestedWeightUnit);
+		if (typeOfContent === "1") return quantityWithUnit(quantity, quantityUnit);
+		return "";
+	},
 
-/**
- * Tile-level locked formatter. Only nested-HU items are lockable in this
- * demo, mirroring real EWM where movement-block / content-block are
- * header-level flags on the contained HU. Material items default to
- * unlocked (the parent's content-block flag, if any, governs the
- * collection's mutability at a higher level than the per-item drag).
- */
-export function formatHuItemLocked(
-	typeOfContent: string | null | undefined,
-	nestedMovementBlocked: boolean | null | undefined,
-): boolean {
-	return typeOfContent === "2" && Boolean(nestedMovementBlocked);
-}
+	/**
+	 * Tile-level locked flag. Only nested-HU items are lockable in this
+	 * demo, mirroring real EWM where movement-block / content-block are
+	 * header-level flags on the contained HU. Material items default to
+	 * unlocked: the parent's content-block flag, if any, governs the
+	 * collection's mutability at a higher level than the per-item drag.
+	 */
+	locked(
+		typeOfContent: string | null | undefined,
+		nestedMovementBlocked: boolean | null | undefined,
+	): boolean {
+		return typeOfContent === "2" && Boolean(nestedMovementBlocked);
+	},
+};

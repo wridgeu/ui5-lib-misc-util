@@ -57,7 +57,7 @@
 										'v4hu>HandlingUnitNestedExternalID',
 										'v4hu>Material'
 									],
-									formatter: '.formatter.formatHuItemTitle'
+									formatter: '.formatter.huItem.title'
 								}"
 								subtitle="{
 									parts: [
@@ -67,7 +67,7 @@
 										'v4hu>HandlingUnitQuantity',
 										'v4hu>HandlingUnitQuantityUnit'
 									],
-									formatter: '.formatter.formatHuItemSubtitle'
+									formatter: '.formatter.huItem.subtitle'
 								}"
 								state="{
 									parts: [
@@ -77,14 +77,14 @@
 										{ path: 'v4hu>_NestedHandlingUnit/HandlingUnitIsClosed', targetType: 'any' },
 										{ path: 'v4hu>_NestedHandlingUnit/EWMHandlingUnitIsInStock', targetType: 'any' }
 									],
-									formatter: '.formatter.formatEwmHuState'
+									formatter: '.formatter.huState'
 								}"
 								locked="{
 									parts: [
 										{ path: 'v4hu>HandlingUnitTypeOfContent', targetType: 'any' },
 										{ path: 'v4hu>_NestedHandlingUnit/EWMHUMovementChangeIsBlocked', targetType: 'any' }
 									],
-									formatter: '.formatter.formatHuItemLocked'
+									formatter: '.formatter.huItem.locked'
 								}" />
 						</advancedtablar:items>
 					</advancedtablar:AdvancedTablar>
