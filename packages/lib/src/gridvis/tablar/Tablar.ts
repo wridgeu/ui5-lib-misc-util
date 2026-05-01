@@ -1515,19 +1515,17 @@ export default class Tablar extends Control {
 			this._itemNavigation = undefined;
 		}
 
-		// Scrub the keyboard-drag visual state on the source item before UI5
-		// tears down the aggregation. Protects against the item outliving the
-		// control (explicit removeItem before destroy) with a stale class.
-		this._keyboardDragState?.sourceItemElement?.classList.remove(
-			"ui5MiscUtilTablarCell--keyboardDragging",
-		);
+		// Cancel any in-flight keyboard drag so consumers receive the public
+		// `dragEnd` event before teardown, and the source item's visual state
+		// is scrubbed (protects against the item outliving the control via
+		// explicit removeItem before destroy with a stale class).
+		this._cancelKeyboardDrag();
 		this._clearDropIndicator();
 
 		// _dndConfig holds aggregation children destroyed by UI5 via the
 		// owner's destroy(); mirrors AdvancedTablar's exit pattern.
 		this._dndConfig = undefined;
 
-		this._keyboardDragState = undefined;
 		this._dropIndicatorState = undefined;
 		this._invisibleMessage = undefined;
 		this._resourceBundle = undefined;
