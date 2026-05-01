@@ -15,9 +15,10 @@ export default class MessageBoxSequencer extends BaseController {
 		this.getView()!.setModel(model, "playground");
 	}
 
-	private updateQueueDepth(count: number): void {
+	private refreshQueueDepth(): void {
+		const seq = this.getOwnerComponent().getMessageBoxSequencer();
 		const model = this.getView()!.getModel("playground") as JSONModel;
-		model.setProperty("/queueDepth", count);
+		model.setProperty("/queueDepth", seq.getQueueDepth());
 	}
 
 	public onQueueBatch(): void {
@@ -31,7 +32,7 @@ export default class MessageBoxSequencer extends BaseController {
 			seq.handleMessage(message);
 		}
 
-		this.updateQueueDepth(count);
+		this.refreshQueueDepth();
 		this.logEvent(`Queued ${count} messages using template "${template}"`);
 	}
 
@@ -42,6 +43,7 @@ export default class MessageBoxSequencer extends BaseController {
 		const seq = this.getOwnerComponent().getMessageBoxSequencer();
 
 		seq.handleMessage(message);
+		this.refreshQueueDepth();
 		this.logEvent(`Queued single message: "${message}"`);
 	}
 
@@ -50,7 +52,7 @@ export default class MessageBoxSequencer extends BaseController {
 		seq.handleMessage("First message in the queue.");
 		seq.handleMessage("Second message - shown after the first is closed.");
 		seq.handleMessage("Third and final message.");
-		this.updateQueueDepth(3);
+		this.refreshQueueDepth();
 		this.logEvent("Queued 3 hardcoded messages");
 	}
 

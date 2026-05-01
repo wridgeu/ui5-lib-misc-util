@@ -337,6 +337,82 @@ QUnit.test(
 );
 
 // ============================================================
+// Module: MessageBoxSequencer - getQueueDepth / clear
+// ============================================================
+QUnit.module("MessageBoxSequencer - getQueueDepth / clear");
+
+QUnit.test(
+	"getQueueDepth reports zero on a fresh sequencer and excludes the active dialog",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const seq = new MessageBoxSequencer();
+		const fakeDialog = {
+			getId: () => internals(seq)._dialogId,
+			attachAfterClose: this.spy(),
+			detachAfterClose: this.spy(),
+			close: this.spy(),
+		};
+		this.stub(InstanceManager, "getOpenDialogs").returns([asDialog(fakeDialog)]);
+		this.stub(MessageBox, "show");
+
+		assert.strictEqual(seq.getQueueDepth(), 0, "Fresh sequencer reports depth 0");
+
+		seq.handleMessage("active");
+		assert.strictEqual(
+			seq.getQueueDepth(),
+			0,
+			"Depth stays 0 when the only message is the active dialog (queue excludes it)",
+		);
+
+		seq.handleMessage("queued 1");
+		seq.handleMessage("queued 2");
+		assert.strictEqual(seq.getQueueDepth(), 2, "Depth reflects queued messages");
+
+		seq.destroy();
+	},
+);
+
+QUnit.test(
+	"clear drops queued messages without closing the active dialog",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const seq = new MessageBoxSequencer();
+		const closeSpy = this.spy();
+		const fakeDialog = {
+			getId: () => internals(seq)._dialogId,
+			attachAfterClose: this.spy(),
+			detachAfterClose: this.spy(),
+			close: closeSpy,
+		};
+		this.stub(InstanceManager, "getOpenDialogs").returns([asDialog(fakeDialog)]);
+		this.stub(MessageBox, "show");
+
+		seq.handleMessage("active");
+		seq.handleMessage("queued 1");
+		seq.handleMessage("queued 2");
+		assert.strictEqual(seq.getQueueDepth(), 2, "Two messages queued before clear");
+
+		seq.clear();
+
+		assert.strictEqual(seq.getQueueDepth(), 0, "Queue drained by clear()");
+		assert.ok(closeSpy.notCalled, "clear() does NOT close the active dialog");
+		assert.strictEqual(
+			internals(seq)._destroyed,
+			false,
+			"clear() does NOT mark the sequencer destroyed",
+		);
+
+		// Sequencer is still usable after clear: a fresh enqueue lands in the queue.
+		seq.handleMessage("after-clear");
+		assert.strictEqual(
+			seq.getQueueDepth(),
+			1,
+			"Sequencer continues to accept messages after clear()",
+		);
+
+		seq.destroy();
+	},
+);
+
+// ============================================================
 // Module: MessageBoxSequencer - integration with real sap.m
 // ============================================================
 // This module intentionally does NOT stub sap.m.MessageBox or

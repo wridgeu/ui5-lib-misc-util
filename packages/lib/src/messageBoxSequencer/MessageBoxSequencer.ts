@@ -1,12 +1,17 @@
 import BaseObject from "sap/ui/base/Object";
 import uid from "sap/base/util/uid";
+import Log from "sap/base/Log";
 import type Dialog from "sap/m/Dialog";
 import MessageBox from "sap/m/MessageBox";
 import InstanceManager from "sap/m/InstanceManager";
 
+const logger = Log.getLogger("ui5.misc.util.messageBoxSequencer.MessageBoxSequencer");
+
+type MessageBoxOptions = Parameters<typeof MessageBox.show>[1];
+
 interface QueuedMessage {
 	message: string;
-	options?: object;
+	options?: MessageBoxOptions;
 }
 
 /**
@@ -23,9 +28,6 @@ export default class MessageBoxSequencer extends BaseObject {
 	private _currentDialog: Dialog | null = null;
 	private _destroyed = false;
 
-	/**
-	 * Creates a new sequencer with a scoped dialog ID.
-	 */
 	constructor() {
 		super();
 		this._dialogId = `__MessageBoxSequencer-${uid()}`;
@@ -42,7 +44,7 @@ export default class MessageBoxSequencer extends BaseObject {
 	 * @param message - The message text to display
 	 * @param options - Optional MessageBox.show() options (icon, title, actions, etc.)
 	 */
-	public handleMessage(message: string, options?: object): void {
+	public handleMessage(message: string, options?: MessageBoxOptions): void {
 		if (this._destroyed) return;
 		if (this._currentDialog) {
 			this._messageQueue.push({ message, options });
@@ -52,16 +54,40 @@ export default class MessageBoxSequencer extends BaseObject {
 	}
 
 	/**
+	 * Returns the count of queued messages waiting to display. Excludes the
+	 * currently-displayed message. Useful for rendering a queue-depth badge
+	 * without consumer-side bookkeeping.
+	 */
+	public getQueueDepth(): number {
+		return this._messageQueue.length;
+	}
+
+	/**
+	 * Drops every queued message without dequeuing them. The currently-displayed
+	 * dialog (if any) stays open; queued messages are discarded so the queue
+	 * does not drain after the user dismisses the active dialog. Useful for
+	 * navigation-flush scenarios.
+	 */
+	public clear(): void {
+		this._messageQueue = [];
+	}
+
+	/**
 	 * Shows a MessageBox with this sequencer's scoped ID and caches the
 	 * resulting dialog in `_currentDialog` so subsequent calls can skip
 	 * the `InstanceManager` lookup.
 	 *
-	 * `MessageBox.show()` registers the dialog with `InstanceManager`
-	 * synchronously (verified against OpenUI5 main through 1.147): the
-	 * `Dialog` is constructed, `open()`ed, and `InstanceManager.addDialogInstance`
-	 * is called before `show()` returns. The sync lookup is therefore safe.
+	 * As of 1.127, MessageBox.show registers the dialog with InstanceManager
+	 * synchronously: the Dialog is constructed, open()'ed, and
+	 * InstanceManager.addDialogInstance is called before show() returns.
+	 * The sync lookup is therefore safe.
 	 */
-	private _showAndAttach(message: string, options?: object): void {
+	private _showAndAttach(message: string, options?: MessageBoxOptions): void {
+		if (options?.id !== undefined && options.id !== this._dialogId) {
+			logger.warning(
+				"MessageBoxSequencer.handleMessage: caller-provided 'id' was overridden by the sequencer's scoped id; pass options without 'id' to silence this warning.",
+			);
+		}
 		MessageBox.show(message, {
 			...options,
 			id: this._dialogId,
