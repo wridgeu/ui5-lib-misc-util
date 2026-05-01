@@ -1,4 +1,5 @@
 import BaseObject from "sap/ui/base/Object";
+import type Context from "sap/ui/model/Context";
 import type Filter from "sap/ui/model/Filter";
 import type Sorter from "sap/ui/model/Sorter";
 import type ODataModel from "sap/ui/model/odata/v2/ODataModel";
@@ -25,15 +26,49 @@ export interface ReadParameters {
 	filters?: Filter[];
 	/** OData sorters applied to the read */
 	sorters?: Sorter[];
+	/** Custom HTTP headers applied to the request */
+	headers?: Record<string, string>;
+	/** Batch group ID for deferred request grouping */
+	groupId?: string;
+	/** Binding context for relative path resolution */
+	context?: object;
+	/** When true, aggregated messages are updated for the entity. */
+	updateAggregatedMessages?: boolean;
 }
 
-/** Parameters for OData write operations (create, update, remove). */
-export interface WriteParameters {
+/**
+ * Parameters for `create`. ETag is intentionally absent: V2 `ODataModel.create`
+ * does not honor `mParameters.eTag` (POST has no `If-Match` semantics on a
+ * resource that does not yet exist). For optimistic-concurrency writes use
+ * {@link UpdateParameters} / {@link RemoveParameters}.
+ */
+export interface CreateParameters {
 	/** URL query parameters appended to the request */
 	urlParameters?: Record<string, string>;
 	/** Batch group ID for deferred request grouping */
 	groupId?: string;
+	/** Custom HTTP headers applied to the request */
+	headers?: Record<string, string>;
+	/** When true, the model is refreshed after the request completes */
+	refreshAfterChange?: boolean;
+	/** Change set ID for grouping changes within a deferred group */
+	changeSetId?: string;
+	/** Binding context for relative path resolution */
+	context?: object;
 }
+
+/**
+ * Parameters for `update`. Includes `eTag` for optimistic concurrency: V2
+ * sends it as `If-Match`, and the server rejects with 412 Precondition Failed
+ * if the entity changed since it was read.
+ */
+export interface UpdateParameters extends CreateParameters {
+	/** ETag for optimistic concurrency control. Sent as `If-Match`. */
+	eTag?: string;
+}
+
+/** Parameters for `remove`. Same shape as {@link UpdateParameters}. */
+export type RemoveParameters = UpdateParameters;
 
 /** Parameters for OData function import calls. */
 export interface FunctionParameters {
@@ -43,56 +78,40 @@ export interface FunctionParameters {
 	urlParameters?: Record<string, string>;
 	/** Batch group ID for deferred request grouping */
 	groupId?: string;
+	/** Custom HTTP headers applied to the request */
+	headers?: Record<string, string>;
+	/** ETag for optimistic concurrency control */
+	eTag?: string;
+	/** When true, the model is refreshed after the request completes */
+	refreshAfterChange?: boolean;
+	/** Change set ID for grouping changes within a deferred group */
+	changeSetId?: string;
 }
 
 /**
- * Single source of truth for the set of `ODataModel` methods forwarded as
- * bound delegates on this facade. To forward an additional method, add its
- * name here; the class-level type surface and the runtime binding loop
- * both derive from this array, so nothing else needs to change.
- *
- * Methods already implemented on the facade (e.g. `read`, `create`, …) must
- * NOT be added; there is no dedup, and the delegate assignment below would
- * overwrite the promisified versions at construction time.
+ * V2 error envelope delivered to `ODataModel.fnError` callbacks. Mirrors the
+ * shape that V2 `ODataModel` constructs from the underlying HTTP response.
+ * Consumers handling rejected wrapper Promises should narrow against this.
  */
-const FORWARDABLE_METHODS = ["createKey"] as const satisfies readonly (keyof ODataModel)[];
-
-/**
- * Derived type surface of all forwarded delegates. Produced by mapping over
- * {@link FORWARDABLE_METHODS} so there is exactly one place to edit when the
- * forwarded set changes.
- */
-type ForwardedMethods = {
-	[K in (typeof FORWARDABLE_METHODS)[number]]: ODataModel[K];
-};
-
-/**
- * Declaration merge: tells TypeScript that the class also exposes every
- * method named in {@link FORWARDABLE_METHODS}, typed against the real
- * `ODataModel` signatures. The runtime bindings are installed by
- * `_createMethodMapping()` from the constructor; this merged interface is
- * the compile-time half of that contract, nothing more.
- *
- * The interface/class merge is intentional and the whole point of the
- * derived-types pattern: the `FORWARDABLE_METHODS` array is the single
- * source of truth, and the type surface of the class follows it. The
- * `no-unsafe-declaration-merging` rule flags this shape because the
- * interface properties aren't initialised in the class body; in our case
- * the constructor installs the runtime bindings via `_createMethodMapping`,
- * so the disable is load-bearing, not cosmetic.
- */
-// oxlint-disable-next-line typescript-eslint/no-unsafe-declaration-merging
-interface ODataV2ModelPromisifier extends ForwardedMethods {}
+export interface V2ODataError {
+	/** Human-readable error message. */
+	message: string;
+	/** HTTP status code (string in V2's contract). */
+	statusCode?: string;
+	/** HTTP status text. */
+	statusText?: string;
+	/** Raw response body. */
+	responseText?: string;
+	/** Response headers. */
+	headers?: Record<string, string>;
+}
 
 /**
  * Promise-based wrapper around OData V2 model operations (read, create, update,
  * remove, callFunction). Converts the callback-style API into Promises for
  * cleaner async/await usage.
  *
- * Also registers a deferred batch group for out-of-order function import calls,
- * and forwards an allow-listed set of `ODataModel` methods (see
- * {@link FORWARDABLE_METHODS}) as bound delegates so consumers can write
- * `promisifier.createKey(...)` instead of `promisifier.getModel().createKey(...)`.
+ * Also registers a deferred batch group for out-of-order function import calls.
  *
  * V2-specific helper. OData V4 consumers do not need this wrapper: the V4
  * `ODataModel` API is Promise-native and exposes `requestSideEffects`, `$apply`,
@@ -107,10 +126,11 @@ class ODataV2ModelPromisifier extends BaseObject {
 
 	private readonly _model: ODataModel;
 
+	private _pendingHandles: Set<{ abort(): void }> = new Set();
+
 	/**
 	 * Creates a new promisifier wrapping the given OData V2 model.
-	 * Registers the deferred batch group for out-of-order function imports
-	 * and binds the forwarded delegates to the wrapped model.
+	 * Registers the deferred batch group for out-of-order function imports.
 	 *
 	 * @param model - The OData V2 model instance to wrap
 	 */
@@ -126,30 +146,6 @@ class ODataV2ModelPromisifier extends BaseObject {
 				ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
 			]);
 		}
-
-		this._createMethodMapping(this._model);
-	}
-
-	/**
-	 * Walks {@link FORWARDABLE_METHODS} and installs each entry as a bound
-	 * delegate on this instance, so `promisifier.<name>(...)` dispatches
-	 * directly to the wrapped model without an extra `.getModel()` hop.
-	 *
-	 * Why not plain inheritance? Extending `ODataModel` directly to build a
-	 * "fully promisified" subclass breaks UI5's native binding machinery,
-	 * which walks the prototype chain and expects the concrete model class.
-	 * An allow-listed delegate pattern sidesteps that entirely while still
-	 * giving consumers a single-object API surface.
-	 */
-	private _createMethodMapping(model: ODataModel): void {
-		for (const name of FORWARDABLE_METHODS) {
-			const member = model[name] as unknown;
-			if (typeof member === "function") {
-				(this as unknown as Record<string, unknown>)[name] = (
-					member as (...args: unknown[]) => unknown
-				).bind(model);
-			}
-		}
 	}
 
 	/**
@@ -162,10 +158,26 @@ class ODataV2ModelPromisifier extends BaseObject {
 	}
 
 	/**
-	 * Removes the out-of-order batching group from the wrapped model's
-	 * deferred-groups list and tears down the base object. Idempotent.
+	 * Forwards to the wrapped model's `createKey`. Equivalent to
+	 * `this.getModel().createKey(...)`.
+	 */
+	public createKey(
+		...args: Parameters<ODataModel["createKey"]>
+	): ReturnType<ODataModel["createKey"]> {
+		return this._model.createKey(...args);
+	}
+
+	/**
+	 * Aborts any in-flight requests, removes the out-of-order batching group
+	 * from the wrapped model's deferred-groups list, and tears down the base
+	 * object. Idempotent.
 	 */
 	public override destroy(): void {
+		for (const handle of this._pendingHandles) {
+			handle.abort();
+		}
+		this._pendingHandles.clear();
+
 		const deferredGroups = this._model.getDeferredGroups() ?? [];
 		const filtered = deferredGroups.filter(
 			(group) => group !== ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
@@ -199,13 +211,35 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 */
 	public read<T = unknown>(path: string, parameters?: ReadParameters): Promise<T> {
 		return new Promise((resolve, reject) => {
-			this._model.read(path, {
+			// `handle` is forward-declared so `success`/`error` can reach it
+			// without TDZ if the model fires callbacks synchronously (test
+			// mocks; never V2's real XHR transport). `settled` prevents adding
+			// an already-finished handle to `_pendingHandles` in that case.
+			let handle: { abort(): void } | undefined;
+			let settled = false;
+			const release = () => {
+				settled = true;
+				if (handle) this._pendingHandles.delete(handle);
+			};
+			handle = this._model.read(path, {
 				urlParameters: parameters?.urlParameters,
 				filters: parameters?.filters,
 				sorters: parameters?.sorters,
-				success: (data: T) => resolve(data),
-				error: (error: Error) => reject(error),
-			});
+				// @ts-expect-error @openui5/types 1.127 omits `headers` from ODataModel.read's mParameters; V2 runtime honors it (see ODataModel.js _processRequest header merge).
+				headers: parameters?.headers,
+				groupId: parameters?.groupId,
+				context: parameters?.context,
+				updateAggregatedMessages: parameters?.updateAggregatedMessages,
+				success: (data: T) => {
+					release();
+					resolve(data);
+				},
+				error: (error: V2ODataError) => {
+					release();
+					reject(error);
+				},
+			}) as { abort(): void };
+			if (!settled) this._pendingHandles.add(handle);
 		});
 	}
 
@@ -229,15 +263,32 @@ class ODataV2ModelPromisifier extends BaseObject {
 	public create<T = unknown>(
 		path: string,
 		data: object,
-		parameters?: WriteParameters,
+		parameters?: CreateParameters,
 	): Promise<T> {
 		return new Promise((resolve, reject) => {
-			this._model.create(path, data, {
+			let handle: { abort(): void } | undefined;
+			let settled = false;
+			const release = () => {
+				settled = true;
+				if (handle) this._pendingHandles.delete(handle);
+			};
+			handle = this._model.create(path, data, {
 				urlParameters: parameters?.urlParameters,
 				groupId: parameters?.groupId,
-				success: (responseData: T) => resolve(responseData),
-				error: (error: Error) => reject(error),
-			});
+				headers: parameters?.headers,
+				refreshAfterChange: parameters?.refreshAfterChange,
+				changeSetId: parameters?.changeSetId,
+				context: parameters?.context,
+				success: (responseData: T) => {
+					release();
+					resolve(responseData);
+				},
+				error: (error: V2ODataError) => {
+					release();
+					reject(error);
+				},
+			}) as { abort(): void };
+			if (!settled) this._pendingHandles.add(handle);
 		});
 	}
 
@@ -258,15 +309,33 @@ class ODataV2ModelPromisifier extends BaseObject {
 	public update<T = unknown>(
 		path: string,
 		data: object,
-		parameters?: WriteParameters,
+		parameters?: UpdateParameters,
 	): Promise<T> {
 		return new Promise((resolve, reject) => {
-			this._model.update(path, data, {
+			let handle: { abort(): void } | undefined;
+			let settled = false;
+			const release = () => {
+				settled = true;
+				if (handle) this._pendingHandles.delete(handle);
+			};
+			handle = this._model.update(path, data, {
 				urlParameters: parameters?.urlParameters,
 				groupId: parameters?.groupId,
-				success: (responseData: T) => resolve(responseData),
-				error: (error: Error) => reject(error),
-			});
+				headers: parameters?.headers,
+				eTag: parameters?.eTag,
+				refreshAfterChange: parameters?.refreshAfterChange,
+				changeSetId: parameters?.changeSetId,
+				context: parameters?.context,
+				success: (responseData: T) => {
+					release();
+					resolve(responseData);
+				},
+				error: (error: V2ODataError) => {
+					release();
+					reject(error);
+				},
+			}) as { abort(): void };
+			if (!settled) this._pendingHandles.add(handle);
 		});
 	}
 
@@ -280,14 +349,32 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * @example
 	 * await promisifier.remove("/Products('123')");
 	 */
-	public remove(path: string, parameters?: WriteParameters): Promise<void> {
+	public remove(path: string, parameters?: RemoveParameters): Promise<void> {
 		return new Promise((resolve, reject) => {
-			this._model.remove(path, {
+			let handle: { abort(): void } | undefined;
+			let settled = false;
+			const release = () => {
+				settled = true;
+				if (handle) this._pendingHandles.delete(handle);
+			};
+			handle = this._model.remove(path, {
 				urlParameters: parameters?.urlParameters,
 				groupId: parameters?.groupId,
-				success: () => resolve(),
-				error: (error: Error) => reject(error),
-			});
+				headers: parameters?.headers,
+				eTag: parameters?.eTag,
+				refreshAfterChange: parameters?.refreshAfterChange,
+				changeSetId: parameters?.changeSetId,
+				context: parameters?.context,
+				success: () => {
+					release();
+					resolve();
+				},
+				error: (error: V2ODataError) => {
+					release();
+					reject(error);
+				},
+			}) as { abort(): void };
+			if (!settled) this._pendingHandles.add(handle);
 		});
 	}
 
@@ -313,13 +400,30 @@ class ODataV2ModelPromisifier extends BaseObject {
 		parameters?: FunctionParameters,
 	): Promise<T> {
 		return new Promise((resolve, reject) => {
-			this._model.callFunction(functionName, {
+			let handle: { abort(): void } | undefined;
+			let settled = false;
+			const release = () => {
+				settled = true;
+				if (handle) this._pendingHandles.delete(handle);
+			};
+			handle = this._model.callFunction(functionName, {
 				method: parameters?.httpMethod ?? HTTPMethod.GET,
 				urlParameters: parameters?.urlParameters,
 				groupId: parameters?.groupId,
-				success: (data: T) => resolve(data),
-				error: (error: Error) => reject(error),
-			});
+				headers: parameters?.headers,
+				eTag: parameters?.eTag,
+				refreshAfterChange: parameters?.refreshAfterChange,
+				changeSetId: parameters?.changeSetId,
+				success: (data: T) => {
+					release();
+					resolve(data);
+				},
+				error: (error: V2ODataError) => {
+					release();
+					reject(error);
+				},
+			}) as { abort(): void };
+			if (!settled) this._pendingHandles.add(handle);
 
 			// Auto-submit if using the out-of-order batching group. Both this
 			// `error` callback and the `callFunction.error` above can settle
@@ -329,7 +433,96 @@ class ODataV2ModelPromisifier extends BaseObject {
 			if (parameters?.groupId === ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING) {
 				this._model.submitChanges({
 					groupId: ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
-					error: (error: Error) => reject(error),
+					error: (error: V2ODataError) => reject(error),
+				});
+			}
+		});
+	}
+
+	/**
+	 * Calls an OData function import and returns both the response data and
+	 * the binding `Context` of the function-result entity.
+	 *
+	 * Use this overload when you need to bind controls (or sub-bindings) to
+	 * the function's returned entity. For action-style functions that return
+	 * void or primitive values, prefer {@link callFunction}; `contextCreated`
+	 * is meaningless when there is no entity behind the result.
+	 *
+	 * Like {@link callFunction}, when `parameters.groupId` matches
+	 * {@link GROUP_ID_OUT_OF_ORDER_BATCHING} the deferred group is auto-submitted
+	 * so the call executes immediately.
+	 *
+	 * @template T - The expected response body shape. Always supply this;
+	 *   omitting the type argument yields `Promise<unknown>`, which forces a
+	 *   cast at the call site.
+	 * @param functionName - The function import name (e.g. "/CreateOrder")
+	 * @param parameters - Optional HTTP method, URL parameters, group ID, headers, eTag
+	 * @returns A promise resolving with `{ result, context }`. Rejects on
+	 *   either the function call's `error` or `contextCreated` rejection,
+	 *   whichever fires first.
+	 *
+	 * @example
+	 * const { result, context } = await promisifier.callFunctionWithContext<Order>(
+	 *     "/CreateOrder",
+	 *     { urlParameters: { CustomerId: "4711" }, httpMethod: HTTPMethod.POST },
+	 * );
+	 * detailControl.setBindingContext(context);
+	 */
+	public callFunctionWithContext<T = unknown>(
+		functionName: string,
+		parameters?: FunctionParameters,
+	): Promise<{ result: T; context: Context }> {
+		return new Promise((resolve, reject) => {
+			let handle: { abort(): void; contextCreated?: () => Promise<Context> } | undefined;
+			let settled = false;
+			const release = () => {
+				settled = true;
+				if (handle) this._pendingHandles.delete(handle);
+			};
+			handle = this._model.callFunction(functionName, {
+				method: parameters?.httpMethod ?? HTTPMethod.GET,
+				urlParameters: parameters?.urlParameters,
+				groupId: parameters?.groupId,
+				headers: parameters?.headers,
+				eTag: parameters?.eTag,
+				refreshAfterChange: parameters?.refreshAfterChange,
+				changeSetId: parameters?.changeSetId,
+				success: () => {
+					/* result is delivered through `contextCreated` */
+				},
+				error: (error: V2ODataError) => {
+					release();
+					reject(error);
+				},
+			}) as { abort(): void; contextCreated?: () => Promise<Context> };
+			if (!settled) this._pendingHandles.add(handle);
+
+			const contextCreatedFn = handle.contextCreated;
+			if (typeof contextCreatedFn !== "function") {
+				release();
+				reject(
+					new Error(
+						`ODataV2ModelPromisifier.callFunctionWithContext: V2 callFunction did not return a contextCreated Promise for "${functionName}".`,
+					),
+				);
+				return;
+			}
+			contextCreatedFn().then(
+				(context) => {
+					release();
+					const result = context.getObject() as T;
+					resolve({ result, context });
+				},
+				(error) => {
+					release();
+					reject(error);
+				},
+			);
+
+			if (parameters?.groupId === ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING) {
+				this._model.submitChanges({
+					groupId: ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
+					error: (error: V2ODataError) => reject(error),
 				});
 			}
 		});
