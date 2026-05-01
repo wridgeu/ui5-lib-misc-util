@@ -286,7 +286,7 @@ export default class FocusHandler extends BaseObject {
 	/**
 	 * Cancels any pending focus flush and releases internal references.
 	 */
-	public destroy(): void {
+	public override destroy(): void {
 		if (this._timeoutId !== null) {
 			clearTimeout(this._timeoutId);
 			this._timeoutId = null;

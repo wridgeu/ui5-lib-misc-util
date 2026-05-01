@@ -102,7 +102,7 @@ export default class MessageBoxSequencer extends BaseObject {
 	 * sequencer's afterClose listener is detached first to prevent it
 	 * dequeuing a follow-up message into the about-to-die sequencer.
 	 */
-	public destroy(): void {
+	public override destroy(): void {
 		if (this._currentDialog) {
 			this._currentDialog.detachAfterClose(this._afterCloseHandler, this);
 			this._currentDialog.close();

@@ -196,7 +196,7 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	/**
 	 * Closes all managed dialogs and releases resources.
 	 */
-	public destroy(): void {
+	public override destroy(): void {
 		for (const [, dialogProvider] of this._dialogs) {
 			dialogProvider.destroy();
 		}

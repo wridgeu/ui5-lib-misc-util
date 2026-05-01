@@ -165,7 +165,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * Removes the out-of-order batching group from the wrapped model's
 	 * deferred-groups list and tears down the base object. Idempotent.
 	 */
-	public destroy(): void {
+	public override destroy(): void {
 		const deferredGroups = this._model.getDeferredGroups() ?? [];
 		const filtered = deferredGroups.filter(
 			(group) => group !== ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
