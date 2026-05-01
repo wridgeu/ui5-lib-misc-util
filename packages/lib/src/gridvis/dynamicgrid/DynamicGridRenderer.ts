@@ -56,11 +56,15 @@ const DynamicGridRenderer = {
 	renderPlaceholders(
 		rm: RenderManager,
 		control: DynamicGrid,
-		_rects: readonly EngineRect[],
+		rects: readonly EngineRect[],
 	): void {
 		if (!control.getShowPlaceholders()) return;
 		// `getOccupiedMap()` is cached on the control and shared with any
 		// other code that needs the same answer in the same render pass.
+		// The `rects` parameter is the same data source the cache is built
+		// from; consumers overriding this method receive it for symmetry
+		// with `renderItems` and to avoid the extra control lookup.
+		void rects;
 		const covered = control.getOccupiedMap();
 		const maxCols = control.getMaxCols();
 		const maxRows = control.getMaxRows();
@@ -139,6 +143,11 @@ const DynamicGridRenderer = {
 		if (item.getSpanX() > 1) rm.attr("aria-colspan", String(item.getSpanX()));
 		if (item.getSpanY() > 1) rm.attr("aria-rowspan", String(item.getSpanY()));
 		rm.attr("data-grid-key", `${item.getGridX()}-${item.getGridY()}`);
+		// Span attrs are read by the control's coord-driven keyboard
+		// navigation to compute spatial neighbors of `spanX>1`/`spanY>1`
+		// items.
+		if (item.getSpanX() > 1) rm.attr("data-grid-span-x", String(item.getSpanX()));
+		if (item.getSpanY() > 1) rm.attr("data-grid-span-y", String(item.getSpanY()));
 		rm.attr("tabindex", "-1");
 		if (item.getContent().length === 0) {
 			const label = item.getLabel();
