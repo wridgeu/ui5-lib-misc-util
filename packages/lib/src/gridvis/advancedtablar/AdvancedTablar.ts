@@ -733,9 +733,9 @@ export default class AdvancedTablar extends Control {
 	 * (`.sapUiDnDIndicator`, painted by `sap.ui.core.dnd.DragAndDrop`) to the
 	 * bordered shell rather than the full root DOM ref. Without this hook the
 	 * indicator falls back to `getBoundingClientRect()` on the outer wrapper,
-	 * which since the header was added covers the title/subtitle band on top of
-	 * the shell. The shell is the actual drop surface; aligning the framework
-	 * indicator with it removes the visual artifact during drag.
+	 * which includes the title/subtitle header band and would paint the
+	 * indicator over it. The shell is the actual drop surface; aligning the
+	 * framework indicator with it removes the visual artifact during drag.
 	 *
 	 * Returns the root rect as a safe fallback before first render or if the
 	 * shell node cannot be resolved.
@@ -1295,7 +1295,7 @@ export default class AdvancedTablar extends Control {
 		// transitioning before we touch indicator refs / event listeners.
 		this._runPendingFlip();
 
-		// The overlay is now described by the renderer and survives re-render,
+		// The overlay is described by the renderer and survives re-render,
 		// but any drop-indicator / swap-destination children we appended at
 		// drag time are ours to manage. Drop them so the next drag rebuilds
 		// fresh against the newly rendered grid (track sizes, padding, and
