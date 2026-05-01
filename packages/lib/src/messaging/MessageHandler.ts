@@ -65,10 +65,13 @@ export interface IShowOptions {
 }
 
 /** Options for the convenience show* methods (showError, showWarning, etc.). */
-export type IShowMethodOptions = Partial<Omit<IShowOptions, "type" | "text">> & {
+export type IShowMethodOptions = Partial<Omit<IShowOptions, "type" | "text">>;
+
+/** Options for `showError`, adding an optional error object for logging. */
+export interface IShowErrorOptions extends IShowMethodOptions {
 	/** Optional error object to log before displaying */
 	error?: unknown;
-};
+}
 
 /** Options for adding a message to the MessageModel without displaying it. */
 export interface IAddMessageOptions {
@@ -96,6 +99,8 @@ export interface IHttpError extends Error {
 
 /** Options for handleHttpError, extending show method options with logging control. */
 export interface IHttpErrorOptions extends IShowMethodOptions {
+	/** Optional error object to log before displaying */
+	error?: unknown;
 	/** Whether to log the error to the console (default: true) */
 	logToConsole?: boolean;
 	/**
@@ -335,7 +340,7 @@ export default class MessageHandler extends BaseObject {
 	/**
 	 * Creates a new MessageHandler with an optional HTTP-error categorizer.
 	 *
-	 * @param options - Optional overrides (currently only `categorize`)
+	 * @param options - Optional overrides for the message pipeline.
 	 */
 	constructor(options?: IMessageHandlerOptions) {
 		super();
@@ -457,7 +462,7 @@ export default class MessageHandler extends BaseObject {
 	 *   persist: true,
 	 * });
 	 */
-	public showError(text: string, options?: IShowMethodOptions): void {
+	public showError(text: string, options?: IShowErrorOptions): void {
 		if (options?.error) {
 			const err = options.error;
 			const stack = err instanceof Error ? err.stack : String(err);
@@ -559,7 +564,9 @@ export default class MessageHandler extends BaseObject {
 	}
 
 	/**
-	 * Removes specific messages from the MessageModel.
+	 * Removes specific messages from the MessageModel. Also untracks the
+	 * removed messages from the internal `_ownMessages` registry, so a later
+	 * `clearMessages()` does not attempt to remove them again.
 	 *
 	 * @param messages - A single message or array of messages to remove
 	 */
@@ -687,8 +694,9 @@ export default class MessageHandler extends BaseObject {
 			title: options.title,
 			actions: options.actions,
 			emphasizedAction,
-			onClose: (selectedAction: string) => {
-				const index = options.actions.indexOf(selectedAction);
+			onClose: (selectedAction: string | undefined) => {
+				const index =
+					selectedAction === undefined ? -1 : options.actions.indexOf(selectedAction);
 				const result = options.onClose(index);
 				if (result instanceof Promise) {
 					result.catch((error: unknown) =>
@@ -760,8 +768,8 @@ export default class MessageHandler extends BaseObject {
 		// See `Messaging.updateMessages` which fires
 		// `processor.fireEvent("messageChange", { newMessages, oldMessages })`
 		// with arrays on both slots.
-		const newMessages = event.getParameter("newMessages") as unknown as Message[] | undefined;
-		const oldMessages = event.getParameter("oldMessages") as unknown as Message[] | undefined;
+		const newMessages = event.getParameter("newMessages") as Message[] | undefined;
+		const oldMessages = event.getParameter("oldMessages") as Message[] | undefined;
 
 		const dedupeEnabled = options.dedupe !== false;
 		const normalizePunctuation = options.normalizePunctuation ?? false;
