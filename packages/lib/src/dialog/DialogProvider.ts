@@ -545,7 +545,11 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 */
 	public on(eventType: string, callback: (event?: Event) => void): this {
 		if (this._isOpened) {
-			this._dialog.attachEventOnce(eventType, callback);
+			// Route through `_attachDeferredHandler` so the wrapper lands in
+			// `_pendingOnceRegistrations` and reuse-mode close cleanup can
+			// detach it. A direct `attachEventOnce` here would leave an unfired
+			// wrapper bound to the reused dialog across cycles.
+			this._attachDeferredHandler({ eventType, callback });
 		} else {
 			this._deferredEventHandlers.push({ eventType, callback });
 		}
@@ -617,7 +621,10 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		};
 
 		if (this._isOpened) {
-			this._dialog.attachEventOnce(eventType, eventHandler);
+			// Route through `_attachDeferredHandler` so the wrapper is tracked
+			// in `_pendingOnceRegistrations` and detached on close. See `on()`
+			// for the underlying reuse-mode leak this guards against.
+			this._attachDeferredHandler({ eventType, callback: eventHandler });
 		} else {
 			this._deferredEventHandlers.push({ eventType, callback: eventHandler });
 		}

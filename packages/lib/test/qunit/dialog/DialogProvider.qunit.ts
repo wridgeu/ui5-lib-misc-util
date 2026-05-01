@@ -872,10 +872,16 @@ QUnit.module("DialogProvider - once()");
 QUnit.test(
 	"resolves with the event when it fires after open()",
 	async function (this: sinon.SinonSandbox, assert: Assert) {
-		// Build a dialog mock whose attachEventOnce captures the handler so
-		// the test can invoke it with a fake Event object.
+		// Capture handlers from BOTH attachEvent and attachEventOnce. Post-open
+		// once() now routes through `_attachDeferredHandler`, which calls
+		// `attachEvent` with a self-detaching wrapper (so the registration is
+		// trackable in `_pendingOnceRegistrations`); the test invokes the
+		// captured handler with a fake Event regardless of which path was used.
 		const capturedHandlers: Record<string, (event: FakeEvent) => void> = {};
 		const dialogMock = createMockDialog({
+			attachEvent: sinon.spy((eventName: string, handler: (event: FakeEvent) => void) => {
+				capturedHandlers[eventName] = handler;
+			}),
 			attachEventOnce: sinon.spy((eventName: string, handler: (event: FakeEvent) => void) => {
 				capturedHandlers[eventName] = handler;
 			}),
@@ -1307,6 +1313,141 @@ QUnit.test(
 			dialog.handlerCount("SAVE"),
 			0,
 			"after fire, the non-persistent handler self-detaches",
+		);
+
+		provider.destroy();
+	},
+);
+
+QUnit.test(
+	"on() handler attached AFTER open is detached on close (reuse cycle)",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		// Same leak as the test above, but on the post-open registration path
+		// rather than the deferred (pre-open) one. Before the fix, on() called
+		// after open() bypassed `_attachDeferredHandler` and routed straight to
+		// `_dialog.attachEventOnce`, leaving the wrapper in the dialog's event
+		// bus across reuse cycles when the event never fired.
+		const dialog = createEventBusDialog();
+		const controller = createMockController();
+		this.stub(Fragment, "load").resolves(dialog as unknown as Dialog);
+		this.stub(Controller, "create").resolves(controller as unknown as AbstractDialogController);
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "reuseLeakPostOpen",
+			rootView: createMockView(),
+			configuration: {
+				fragmentName: "ReuseDialog",
+				controllerName: "ReuseController",
+				cacheMode: "reuse",
+				closeEvents: ["afterClose"],
+			},
+		});
+
+		await provider.open();
+
+		const cycleOneCalls: Array<{ cycle: string }> = [];
+		provider.on("SAVE", () => {
+			cycleOneCalls.push({ cycle: "first" });
+		});
+
+		assert.strictEqual(
+			dialog.handlerCount("SAVE"),
+			1,
+			"cycle 1: post-open SAVE handler is attached",
+		);
+
+		// Close without firing SAVE. The handler must be detached on close,
+		// not stay bound on the reused dialog.
+		dialog.dispatch("afterClose");
+
+		assert.strictEqual(
+			dialog.handlerCount("SAVE"),
+			0,
+			"cycle 1 close: post-open SAVE handler is detached",
+		);
+
+		await provider.open();
+
+		assert.strictEqual(
+			dialog.handlerCount("SAVE"),
+			0,
+			"cycle 2: no leaked handler from cycle 1",
+		);
+
+		dialog.dispatch("SAVE");
+
+		assert.deepEqual(cycleOneCalls, [], "cycle 1 post-open handler does NOT fire in cycle 2");
+
+		provider.destroy();
+	},
+);
+
+QUnit.test(
+	"once() handler attached AFTER open is detached on close (reuse cycle)",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		// `once()` mirrors `on()`'s post-open registration path. Before the
+		// fix, the once-wrapper stayed on the reused dialog after a close
+		// route that did not fire the awaited event.
+		const dialog = createEventBusDialog();
+		const controller = createMockController();
+		this.stub(Fragment, "load").resolves(dialog as unknown as Dialog);
+		this.stub(Controller, "create").resolves(controller as unknown as AbstractDialogController);
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "reuseLeakPostOpenOnce",
+			rootView: createMockView(),
+			configuration: {
+				fragmentName: "ReuseDialog",
+				controllerName: "ReuseController",
+				cacheMode: "reuse",
+				closeEvents: ["afterClose"],
+			},
+		});
+
+		await provider.open();
+
+		const oncePromise = provider.once("CONFIRM");
+		// Swallow the rejection from the close path so unhandled-rejection
+		// noise does not leak into other tests.
+		const onceOutcome: { resolved: boolean; rejected: boolean } = {
+			resolved: false,
+			rejected: false,
+		};
+		void oncePromise.then(
+			() => {
+				onceOutcome.resolved = true;
+			},
+			() => {
+				onceOutcome.rejected = true;
+			},
+		);
+
+		assert.strictEqual(
+			dialog.handlerCount("CONFIRM"),
+			1,
+			"cycle 1: post-open CONFIRM once-handler is attached",
+		);
+
+		// Close without firing CONFIRM. The provider's CLOSE path will reject
+		// the promise; the dialog-side wrapper must be detached.
+		dialog.dispatch("afterClose");
+		await Promise.resolve();
+		await Promise.resolve();
+
+		assert.strictEqual(
+			dialog.handlerCount("CONFIRM"),
+			0,
+			"cycle 1 close: post-open CONFIRM once-handler is detached",
+		);
+		assert.ok(onceOutcome.rejected, "once() promise rejects via the CLOSE path");
+		assert.notOk(onceOutcome.resolved, "once() promise does NOT resolve");
+
+		await provider.open();
+
+		assert.strictEqual(
+			dialog.handlerCount("CONFIRM"),
+			0,
+			"cycle 2: no leaked CONFIRM once-handler from cycle 1",
 		);
 
 		provider.destroy();
