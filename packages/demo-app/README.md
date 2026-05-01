@@ -135,7 +135,10 @@ See: [`controller/dialogs/DispatchedMessagesDialogController.controller.ts`](web
 
 - Fragment path is configured via `fragmentBasePath` on the Component's `DialogManager` constructor (`view/dialogs` in this demo). The `fragmentName` on the per-open configuration is relative to that base, not to the view.
 - `cacheMode: "reuse"` keeps state across opens (user-typed inputs, scroll position). Switch to `"destroy"` when state should reset each open.
-- The `.on()` API registers one-shot handlers per open. Re-registering the same event on the same open layers handlers; the library does not dedupe.
+- Three handler methods cover three lifetimes: `.on()` is single-fire, detached on close. `.once()` is single-fire, returns `Promise<Event>` and rejects on close-without-fire (terminates chaining). `.onPersistent()` survives reuse-mode close cycles. The persistent vs non-persistent distinction is only observable in `cacheMode: "reuse"`; in destroy mode the dialog dies on close, taking every listener with it.
+- Re-registering the same event on the same open layers handlers; the library does not dedupe.
+- In `cacheMode: "destroy"`, a second `open()` call against the same dialog `id` while the first open is still in flight (user double-clicks during a slow `Fragment.load`) silently returns the in-flight provider without starting a new load. Disable the trigger until the dialog actually opens, or debounce the click handler if the trigger can fire repeatedly.
+- `onClose` on the demo's `AbstractDialogController` subclasses is a UI5-conventional button-press handler bound in the fragment XML, not a lifecycle hook. The manager invokes exactly five hooks: `onData`, `onInit`, `onBeforeRendering`, `onAfterRendering`, `onExit`. Close-path teardown belongs in `onExit`.
 
 ---
 

@@ -236,6 +236,25 @@ this.getOwnerComponent()
 	});
 ```
 
+Three handler-registration methods cover three different consumer needs:
+
+- **`.on(eventType, callback)`**: single-fire callback, detached on close. Returns `this` (chainable). Use for fire-and-forget handlers.
+- **`.once(eventType): Promise<Event>`**: single-fire promise. Resolves with the event when it fires, or rejects when the dialog closes via any route (`afterClose`, custom `closeEvents`, `close()`, `destroy()`) without firing it. Returns a promise (terminates chaining). Use with `await` when "fired or aborted" are two distinct outcomes:
+
+```typescript
+const provider = this.getOwnerComponent().getDialogManager().open({ ... });
+try {
+	const event = await provider.once("CONFIRM");
+	processConfirmation(event.getParameter("reason"));
+} catch {
+	// dialog closed without firing CONFIRM
+}
+```
+
+- **`.onPersistent(eventType, callback)`**: survives reuse-mode close cycles. In `cacheMode: "destroy"` it degenerates to single-fire (the dialog is destroyed on close anyway); in `cacheMode: "reuse"` it stays attached across cycles until the provider itself is destroyed. Use for cycle-spanning concerns like audit logging or telemetry.
+
+These methods compose on one dialog: `.on("AUDIT", ...).on("WARN", ...).once("CONFIRM")` is a normal pattern.
+
 Fragments that ship their own dedicated controller (configured via `controllerName`) must extend `AbstractDialogController`. The abstract base enforces the lifecycle contract the manager invokes (`onData`, `onInit`, `onBeforeRendering`, `onAfterRendering`, `onExit`) and provides fragment-scoped control lookup plus helpers for firing the standard dialog events:
 
 ```typescript
@@ -249,14 +268,14 @@ export default class CreateItemController extends AbstractDialogController {
 		this.formData = { ...data };
 	}
 
-	public onSavePressed(): void {
+	public onSave(): void {
 		const dialog = this.fragmentById<Dialog>("dialog");
 		if (dialog) {
 			this.fireSaveEvent(dialog, null, this.formData);
 		}
 	}
 
-	public onCancelPressed(): void {
+	public onCancel(): void {
 		const dialog = this.fragmentById<Dialog>("dialog");
 		if (dialog) {
 			this.fireCancelEvent(dialog);
@@ -265,7 +284,33 @@ export default class CreateItemController extends AbstractDialogController {
 }
 ```
 
+UI5 names button-press handlers with the same `on…` prefix as the lifecycle hooks, so a button handler like `onSave` and a hook like `onInit` look superficially alike. Only the five names enumerated above are hooks the manager invokes; everything else is a regular method wired by name from the fragment XML (`<Button press="onSave"/>`).
+
 Fragments that do not declare a `controllerName` run against the root view's controller. In that case, do not extend `AbstractDialogController`: the manager will not call its lifecycle hooks, and the owning controller already has access to the dialog via `this.byId(...)`.
+
+```typescript
+// In the root view's controller (e.g. Main.controller.ts):
+public openSimpleConfirmDialog(): void {
+	this.getOwnerComponent()
+		.getDialogManager()
+		.open({
+			id: "simpleConfirm",
+			rootView: this.getView(),
+			configuration: { fragmentName: "SimpleConfirm" },
+		});
+}
+
+public onSimpleConfirmAccept(): void {
+	this.commitPendingChanges();
+	this.byId("simpleConfirm")?.close();
+}
+
+public onSimpleConfirmCancel(): void {
+	this.byId("simpleConfirm")?.close();
+}
+```
+
+The fragment binds its buttons to those handlers (`<Button press="onSimpleConfirmAccept"/>`). No subclass, no separate controller file, no event wiring through the provider; useful for trivial dialogs whose logic naturally lives in the opener.
 
 ### messaging
 
