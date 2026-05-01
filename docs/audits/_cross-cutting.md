@@ -1,3 +1,9 @@
+---
+status: completed
+date: 2026-04-29
+shipped_in: PR#86
+---
+
 # Cross-cutting summary: ecosystem audit
 
 **Branch:** `audit/ecosystem-dx`, commit range `2c6b032..HEAD` against `main`.

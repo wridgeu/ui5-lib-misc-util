@@ -1,3 +1,9 @@
+---
+status: completed
+date: 2026-04-29
+shipped_in: PR#86
+---
+
 # Audit: `gridvis/advancedtablar`
 
 **Status:** done (manual XML smoke + V4 round-trip verification deferred to branch-level merge gate)

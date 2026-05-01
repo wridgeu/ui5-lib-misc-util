@@ -1,3 +1,9 @@
+---
+status: completed
+date: 2026-04-29
+shipped_in: PR#86
+---
+
 # Audit: `gridvis/dynamicgrid`
 
 **Status:** done (manual XML smoke verified by demo route `#/gridvis-dynamicgrid`; V4 EWM parity covered by the AdvancedTablar audit, no V4 demo for DynamicGrid required by the audit bar).

@@ -1,3 +1,9 @@
+---
+status: completed
+date: 2026-04-29
+shipped_in: PR#86
+---
+
 # Audit: `messaging`
 
 **Status:** done
