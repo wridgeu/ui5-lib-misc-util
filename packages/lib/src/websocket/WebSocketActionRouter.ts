@@ -91,6 +91,11 @@ export default class WebSocketActionRouter extends BaseObject {
 	 *   an empty body.
 	 * - Plain mode: emits the `{ action, data }` JSON envelope as the body.
 	 *
+	 * On a plain (non-PCP) socket, `data === undefined` results in
+	 * `JSON.stringify({ action })` (the `data` key is dropped entirely),
+	 * so the receiving peer sees `data: undefined`. To send an explicit
+	 * null body cross-mode, pass `null` rather than `undefined`.
+	 *
 	 * `JSON.stringify` failures (e.g. circular payloads) are caught and
 	 * logged. The frame is dropped rather than thrown at the caller.
 	 */

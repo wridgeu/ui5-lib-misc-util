@@ -28,6 +28,7 @@ export interface RetryStrategySettings {
  *
  * @namespace ui5.misc.util.websocket
  * @since 0.1.0
+ * @internal
  */
 export default class RetryStrategy extends EventProvider {
 	private readonly _initialDelay: number;

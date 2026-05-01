@@ -309,9 +309,9 @@ export default class WebSocketService extends EventProvider {
 	 * and tears down the EventProvider.
 	 */
 	override destroy(): void {
+		this._destroyed = true;
 		this.close();
 		this._retryStrategy.destroy();
-		this._destroyed = true;
 		super.destroy();
 	}
 
@@ -550,7 +550,11 @@ export default class WebSocketService extends EventProvider {
 		// close event was already fired by `close()`; nothing to do here.
 		if (this._closed) return;
 		this._socket = null;
-		const params = event.getParameters() as { code?: string };
+		// UI5 1.127 @types declare WebSocket$CloseEventParameters.code as
+		// string; the underlying CloseEvent.code is a numeric uint16. Coerce
+		// here so consumers always see a number regardless of whether UI5
+		// stringified the value upstream.
+		const params = event.getParameters() as { code?: string | number };
 		const code = params.code !== undefined ? Number(params.code) : undefined;
 		this.fireClose({ code });
 
@@ -586,6 +590,7 @@ export default class WebSocketService extends EventProvider {
 		// not blocked.
 		if (this._closed) return;
 
+		// UI5 1.127 @types declare SapPcpWebSocket$MessageEventParameters.pcpFields as string; runtime is Record<string, string>.
 		const params = event.getParameters() as {
 			data?: string;
 			pcpFields?: Record<string, string>;
