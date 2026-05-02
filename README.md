@@ -8,7 +8,7 @@
 
 A collection of reusable UI5 utility patterns for OpenUI5 1.127+ applications, packaged as a single library.
 
-These are solutions to problems commonly encountered in UI5 application development. They were individually developed and battle-tested across projects before being consolidated here. The project is consumable as a library dependency, but it is equally a reference implementation: developers are encouraged to extract individual modules into their own applications or libraries as needed.
+These are solutions to problems commonly encountered in UI5 **freestyle** application development. Most of the time with a focus on warehousing (EWM). They were individually developed and battle-tested across projects before being consolidated here. The project is consumable as a library dependency, but it is equally a reference implementation: developers are encouraged to extract individual modules into their own applications or libraries as needed.
 
 > [!NOTE]
 > Much of this repository was authored hands-off, through speech-to-text dictation paired with AI coding assistance, during post-surgery recovery with only one hand. That said, the majority of the implementations and ideas are grounded in pre-existing, code and designs that was ported, refactored, and hardened. It was partially "vibe-coded". That being said, there can be hallucinations I missed or simple consumption side bugs - no software is perfect. Feel free reporting them or opening up a PR and fix them directly!
