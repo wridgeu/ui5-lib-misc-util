@@ -11,11 +11,15 @@ A collection of reusable UI5 utility patterns for OpenUI5 1.127+ applications, p
 These are solutions to problems commonly encountered in UI5 application development. They were individually developed and battle-tested across projects before being consolidated here. The project is consumable as a library dependency, but it is equally a reference implementation: developers are encouraged to extract individual modules into their own applications or libraries as needed.
 
 > [!NOTE]
-> **How this library was built**
-> Much of this repository was authored hands-off, through speech-to-text dictation paired with AI coding assistance, during post-surgery recovery. That said, the majority of the implementation is grounded in pre-existing, battle-tested code and designs that were ported, refactored, and hardened. It was not "vibe-coded" from thin air. That being said, there can be hallucinations I missed or simple consumption side bugs of course - no software is perfect. Feel free reporting them or opening up a PR and fix them directly!
+> Much of this repository was authored hands-off, through speech-to-text dictation paired with AI coding assistance, during post-surgery recovery with only one hand. That said, the majority of the implementations and ideas are grounded in pre-existing, code and designs that was ported, refactored, and hardened. It was partially "vibe-coded". That being said, there can be hallucinations I missed or simple consumption side bugs - no software is perfect. Feel free reporting them or opening up a PR and fix them directly!
+>
+> Consumption mental model of custom controls and data binding: as this was mostly implemented without an SAP system at the time, it could very well be that some data models, consumption DX or mental models do not properly fit. At best it'll be refactored over time. But feel free to open up an issue or pull request yourself.
+>
+> Lastly: It is hard - if not impossible - to make some of these controls truly "universally reusable". As customer requirements and system differ vastly. In those cases maybe it can at least serve as starting point for your own custom control.
 
 > [!IMPORTANT]
 > **UI5 compatibility**
+>
 > Supported package baseline: OpenUI5 1.127.0. The baseline was chosen so that SAP theme CSS custom properties (`var(--sap*)`) ship natively in the Horizon and Quartz themes without any bootstrap flag; the experimental `data-sap-ui-xx-css-variables` option was removed in 1.127.
 > See [packages/lib/README.md](packages/lib/README.md#state-styling) for how to consume the library on older OpenUI5 versions (1.120-1.126).
 
