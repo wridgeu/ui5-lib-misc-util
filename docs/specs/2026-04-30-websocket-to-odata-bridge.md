@@ -6,7 +6,6 @@ related_spec: docs/specs/2026-04-22-websocket-layered-redesign-design.md
 
 # WebSocket-to-OData bridge: library module or consumer concern?
 
-**Author:** Marco Beier
 **Target release:** 0.1.0
 
 ## Problem statement

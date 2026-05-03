@@ -6,7 +6,6 @@ issues: [54]
 
 # gridvis: CSS variable contract for focus and hover suppression
 
-**Author:** Marco Beier
 **Target release:** 0.1.0
 
 ## Summary

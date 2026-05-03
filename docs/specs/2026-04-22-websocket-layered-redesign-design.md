@@ -8,7 +8,6 @@ note: WebSocket layered redesign shipped. Several spec details landed differentl
 
 # WebSocket layered redesign: transport + action router
 
-**Author:** Marco Beier
 **Target release:** 0.1.0
 
 ## Problem

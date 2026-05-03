@@ -6,7 +6,6 @@ issues: [7]
 
 # Cross-module ecosystem audit: framework alignment, binding fitness, EWM V4 reference
 
-**Author:** Marco Beier
 **Target release:** 0.1.0
 **Branch:** `audit/ecosystem-dx`
 
@@ -34,7 +33,7 @@ The five lenses give cross-module finding comparability and prevent the audit fr
 - **EWM as the V4 reference model.** Not a synthetic schema. Standard EWM entities, standard keying (warehouse number, storage-type/section/bin codes), standard navigations. See [§ EWM V4 reference model](#ewm-v4-reference-model).
 - **All real findings fix on this branch.** No severity gate. Only false-positives are filtered. Findings deferred to follow-up issues require a stated reason (e.g. needs a V4 mockserver capability outside this branch's scope).
 - **One branch, one PR, continuous development.** Branch `audit/ecosystem-dx`. PR opened after framework spec lands; description is the live cross-module punch list. Stages are review checkpoints, not commit boundaries; commit granularity is whatever's natural.
-- **No artificial pause between stages.** PR is the review surface; the user reviews async and comes back with findings/changes. Rolling forward through pilots and remaining modules without checking back at each stage boundary.
+- **No artificial pause between stages.** PR is the review surface; review happens async on the PR. Rolling forward through pilots and remaining modules without checking back at each stage boundary.
 
 ## The bar (definition of done per module)
 

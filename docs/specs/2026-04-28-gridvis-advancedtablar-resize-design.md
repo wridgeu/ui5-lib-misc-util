@@ -7,7 +7,6 @@ issues: [58, 45]
 
 # gridvis: user-driven resize on AdvancedTablar
 
-**Author:** Marco Beier
 **Target release:** 0.1.0
 
 ## Summary

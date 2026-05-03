@@ -24,7 +24,7 @@ Introduce a sibling control `Tablar` under `gridvis/tablar/` that trims rotation
 1. **Name**: `Tablar` / `TablarItem`.
 2. **Module path**: own namespace `ui5.misc.util.gridvis.tablar`: sibling of `gridvis/advancedtablar`, clean separation for individual-module extraction.
 3. **Helpers**: own `TablarGridHelper.ts`: duplicated from `AdvancedTablarGridHelper.ts` with rotation stripped. Not shared.
-4. **Keyboard navigation**: **span-aware**, ported from current `AdvancedTablar._navigateDirection` (rotation stripped). This overrides the issue's "stock `ItemNavigation`" exclusion: the maintainer wants the span-aware, grid-aware behavior consumers already expect.
+4. **Keyboard navigation**: **span-aware**, ported from current `AdvancedTablar._navigateDirection` (rotation stripped). This overrides the issue's "stock `ItemNavigation`" exclusion: the project keeps the span-aware, grid-aware behavior consumers already expect.
 5. **`dragDropAutoUpdate` property**: **dropped entirely**. Tablar always auto-updates item positions on successful drop. Consumers observe via `drop` event or via two-way binding propagation.
 6. **Implementation approach**: structural port + surgical trim. Use the current `AdvancedTablar` (modern conventions) and the ancestor-repo baseline (simpler math) as functional references during implementation, but author fresh TS against this repo's conventions.
 

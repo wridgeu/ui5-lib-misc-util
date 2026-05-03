@@ -7,7 +7,6 @@ note: ScannerInput shipped under packages/lib/src/scanner/. Several details land
 
 # ScannerInput: Design
 
-**Author:** Marco Beier
 **Target release:** 0.1.0
 
 ## Problem
