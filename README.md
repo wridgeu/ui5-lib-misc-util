@@ -100,7 +100,7 @@ ui5-lib-misc-util/
 
 ### Prerequisites
 
-- Node.js >= 22 (the demo app requires >= 22.18 for Node's native TypeScript stripping used by `wsmock/`)
+- Node.js >= 22 (the demo app requires >= 22.18 for Node's native TypeScript stripping used by `ui5-middleware-ws-mock` handler modules under `wsmock/wsdata/`)
 - npm >= 10
 
 ### Install and run

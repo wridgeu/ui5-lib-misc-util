@@ -1,4 +1,4 @@
-import type { WSHandler } from "../types.ts";
+import type { WebSocketHandler } from "ui5-middleware-ws-mock";
 
 /**
  * Demo WebSocket handler wired at `/ws/notifications`.
@@ -11,9 +11,9 @@ import type { WSHandler } from "../types.ts";
  *   - ORDER_UPDATE: echoes the payload as ORDER_UPDATE_ACK
  *
  * The file stays free of the middleware's internal imports; it only needs
- * the public `WSHandler` / `WSContext` types.
+ * the public `WebSocketHandler` / `WebSocketContext` types.
  */
-const handler: WSHandler = {
+const handler: WebSocketHandler = {
 	onConnect: (ctx) => {
 		const remote = ctx.req.socket.remoteAddress ?? "unknown";
 		ctx.log.info(`connect from ${remote}`);

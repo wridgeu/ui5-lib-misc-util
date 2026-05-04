@@ -1,4 +1,4 @@
-import type { WSHandler } from "../types.ts";
+import type { WebSocketHandler } from "ui5-middleware-ws-mock";
 
 /**
  * Demo handler wired at `/ws/notifications-broken`.
@@ -9,7 +9,7 @@ import type { WSHandler } from "../types.ts";
  * to drive the retry strategy to exhaustion in a few seconds and surface
  * the `retryMaxAttemptsReached` event in the UI.
  */
-const handler: WSHandler = {
+const handler: WebSocketHandler = {
 	onConnect: (ctx) => {
 		ctx.log.info("notifications-broken: terminating immediately to drive retry exhaustion");
 		ctx.terminate();
