@@ -5,18 +5,19 @@ import type Sorter from "sap/ui/model/Sorter";
 import type ODataModel from "sap/ui/model/odata/v2/ODataModel";
 
 /** HTTP methods supported by OData function imports. */
-export enum HTTPMethod {
+export type HTTPMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+export const HTTPMethod = {
 	/** HTTP GET */
-	GET = "GET",
+	GET: "GET",
 	/** HTTP POST */
-	POST = "POST",
+	POST: "POST",
 	/** HTTP PUT */
-	PUT = "PUT",
+	PUT: "PUT",
 	/** HTTP PATCH */
-	PATCH = "PATCH",
+	PATCH: "PATCH",
 	/** HTTP DELETE */
-	DELETE = "DELETE",
-}
+	DELETE: "DELETE",
+} satisfies Record<string, HTTPMethod>;
 
 /** Parameters for OData read operations. */
 export interface ReadParameters {
