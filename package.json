@@ -8,7 +8,7 @@
 	"scripts": {
 		"clean": "npm run clean --workspaces",
 		"fmt": "oxfmt --ignore-path=.oxfmtignore .",
-		"fmt:check": "oxfmt --ignore-path=.oxfmtignore --check .",
+		"fmt:check": "node ./scripts/fmt-check.mjs",
 		"lint": "oxlint packages/ --tsconfig tsconfig.base.json --import-plugin --deny-warnings",
 		"lint:fix": "oxlint packages/ --tsconfig tsconfig.base.json --import-plugin --fix",
 		"lint:ui5": "npm run lint:ui5 --workspaces --if-present",
