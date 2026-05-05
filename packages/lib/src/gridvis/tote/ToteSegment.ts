@@ -1,5 +1,4 @@
 import Element from "sap/ui/core/Element";
-import type Control from "sap/ui/core/Control";
 
 /**
  * A compartment element inside a `Tote`. Represents one sub-HU occupying
@@ -38,29 +37,4 @@ export default class ToteSegment extends Element {
 		},
 		defaultAggregation: "content",
 	};
-
-	getKey(): string {
-		return this.getProperty("key");
-	}
-	getLogPos(): number {
-		return this.getProperty("logPos");
-	}
-	getColumnSpan(): number {
-		return this.getProperty("columnSpan");
-	}
-	getRowSpan(): number {
-		return this.getProperty("rowSpan");
-	}
-	getTitle(): string {
-		return this.getProperty("title");
-	}
-	getSubtitle(): string {
-		return this.getProperty("subtitle");
-	}
-	getState(): string {
-		return this.getProperty("state");
-	}
-	getContent(): Control[] {
-		return (this.getAggregation("content") as Control[]) ?? [];
-	}
 }
