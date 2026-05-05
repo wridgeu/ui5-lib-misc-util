@@ -681,6 +681,8 @@ See: [`Focus.controller.ts` lines 27-50](webapp/controller/Focus.controller.ts#L
 
 **Demo view:** [`view/Scanner.view.xml`](webapp/view/Scanner.view.xml) · [`controller/Scanner.controller.ts`](webapp/controller/Scanner.controller.ts)
 
+> **Consider [`sap.ndc.BarcodeScannerButton`](https://ui5.sap.com/#/entity/sap.ndc.BarcodeScannerButton) first.** It is the SAP-standard go-to control for barcode scanning and is the right default for most apps. `ScannerInput` is _not_ a barcode detector: it does no camera, image, or hardware decoding. It is a plain input field for HID-keyboard scanners (e.g. Zebra USB/Bluetooth devices) that emit the scanned value followed by Enter. Reach for it only when the standard control does not fit, e.g. desktop or kiosk scenarios driven by a hand scanner.
+
 ### Recipe: minimal pass-through ScannerInput
 
 The simplest form. Any scanned or typed value followed by Enter fires a `submit` event with `{ value, rawValue }`:

@@ -10,6 +10,14 @@ const LOG_COMPONENT = "ui5.misc.util.scanner.ScannerInput";
  * `submit` event, with an optional synchronous `parser` hook for normalizing
  * the scanned value before it fires.
  *
+ * Not a barcode detector: this control does no camera, image, or hardware
+ * decoding work. It is a plain input field for HID-keyboard scanners (e.g.
+ * Zebra USB/Bluetooth devices) that emit the scanned value followed by
+ * Enter. For most apps the SAP-standard
+ * {@link https://ui5.sap.com/#/entity/sap.ndc.BarcodeScannerButton sap.ndc.BarcodeScannerButton}
+ * is the right default; reach for `ScannerInput` only when that control
+ * does not fit, e.g. desktop or kiosk scenarios driven by a hand scanner.
+ *
  * @namespace ui5.misc.util.scanner
  * @since 0.1.0
  */
