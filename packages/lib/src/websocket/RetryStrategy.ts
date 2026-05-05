@@ -10,17 +10,6 @@ export interface RetryStrategySettings {
 	maxAttempts?: number;
 	/** Maximum random jitter in ms added to each delay (default: 3000) */
 	maxJitter?: number;
-	/**
-	 * Minimum time in ms a connection must stay open before its successful open
-	 * is considered "stable" and the retry counter is reset to zero. Connections
-	 * that close before this threshold are treated as failed reconnect attempts
-	 * (counter accumulates toward `maxAttempts`). Default: 1000.
-	 *
-	 * Set to `0` to restore the legacy "reset on every open" behavior; this is
-	 * almost never what you want for production use, but can be useful for
-	 * test scenarios that don't tolerate the deferred reset.
-	 */
-	stabilityThreshold?: number;
 }
 
 /**

@@ -629,7 +629,7 @@ import WebSocketService from "ui5/misc/util/websocket/WebSocketService";
 import WebSocketActionRouter from "ui5/misc/util/websocket/WebSocketActionRouter";
 
 // Layer 1: transport. Open, send, close, retry, lifecycle events. No
-// routing opinion. Constructor accepts optional RetryStrategySettings.
+// routing opinion. Constructor accepts optional WebSocketServiceSettings.
 const svc = new WebSocketService();
 svc.attachOpen(() => console.log("connected"));
 svc.attachMessage((event) => {

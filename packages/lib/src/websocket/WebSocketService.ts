@@ -11,6 +11,25 @@ import RetryStrategy, { type RetryStrategySettings } from "./RetryStrategy";
 
 const logger = Log.getLogger("ui5.misc.util.websocket.WebSocketService");
 
+/**
+ * Configuration for {@link WebSocketService}. Extends {@link RetryStrategySettings}
+ * with WebSocket-service-specific orchestration knobs; retry-algorithm fields
+ * are forwarded to the internal {@link RetryStrategy}.
+ */
+export interface WebSocketServiceSettings extends RetryStrategySettings {
+	/**
+	 * Minimum time in ms a connection must stay open before its successful open
+	 * is considered "stable" and the retry counter is reset to zero. Connections
+	 * that close before this threshold are treated as failed reconnect attempts
+	 * (counter accumulates toward `maxAttempts`). Default: 1000.
+	 *
+	 * Set to `0` to restore the legacy "reset on every open" behavior; this is
+	 * almost never what you want for production use, but can be useful for
+	 * test scenarios that don't tolerate the deferred reset.
+	 */
+	stabilityThreshold?: number;
+}
+
 /** Parameters of the `close` event fired by WebSocketService. */
 export interface WebSocketService$CloseEventParameters {
 	/** Close code reported by the underlying socket, or undefined on manual close. */
@@ -115,16 +134,17 @@ export default class WebSocketService extends EventProvider {
 	private _stableTimer: ReturnType<typeof setTimeout> | null = null;
 
 	/**
-	 * @param retrySettings - Optional overrides for the internal
-	 *   {@link RetryStrategy}. Forwarded to the strategy's constructor; defaults
-	 *   are `initialDelay 1000`, `maxDelay 16000`, `maxAttempts 10`,
-	 *   `maxJitter 3000`, `stabilityThreshold 1000`. Settings are
-	 *   constructor-time only and are not reconfigurable mid-connection.
+	 * @param settings - Optional overrides for the WebSocket service and its
+	 *   internal {@link RetryStrategy}. Retry-algorithm fields are forwarded to
+	 *   the strategy's constructor; defaults are `initialDelay 1000`,
+	 *   `maxDelay 16000`, `maxAttempts 10`, `maxJitter 3000`,
+	 *   `stabilityThreshold 1000`. Settings are constructor-time only and are
+	 *   not reconfigurable mid-connection.
 	 */
-	constructor(retrySettings?: RetryStrategySettings) {
+	constructor(settings?: WebSocketServiceSettings) {
 		super();
-		this._retryStrategy = new RetryStrategy(retrySettings);
-		this._stabilityThreshold = retrySettings?.stabilityThreshold ?? 1000;
+		this._retryStrategy = new RetryStrategy(settings);
+		this._stabilityThreshold = settings?.stabilityThreshold ?? 1000;
 
 		// Forward retry events through this service. RetryStrategy's events are
 		// untyped EventProvider events, so we cast the forwarded parameters to
