@@ -126,7 +126,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 
 	private readonly _model: ODataModel;
 
-	private _pendingHandles: Set<{ abort(): void }> = new Set();
+	private _pendingHandles: Set<{ abort(): void; reject(reason: unknown): void }> = new Set();
 
 	/**
 	 * Creates a new promisifier wrapping the given OData V2 model.
@@ -173,8 +173,9 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * object. Idempotent.
 	 */
 	public override destroy(): void {
-		for (const handle of this._pendingHandles) {
-			handle.abort();
+		for (const entry of this._pendingHandles) {
+			entry.abort();
+			entry.reject(new Error("ODataV2ModelPromisifier destroyed; aborted in-flight request"));
 		}
 		this._pendingHandles.clear();
 
@@ -211,17 +212,17 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 */
 	public read<T = unknown>(path: string, parameters?: ReadParameters): Promise<T> {
 		return new Promise((resolve, reject) => {
-			// `handle` is forward-declared so `success`/`error` can reach it
+			// `entry` is forward-declared so `success`/`error` can reach it
 			// without TDZ if the model fires callbacks synchronously (test
 			// mocks; never V2's real XHR transport). `settled` prevents adding
-			// an already-finished handle to `_pendingHandles` in that case.
-			let handle: { abort(): void } | undefined;
+			// an already-finished entry to `_pendingHandles` in that case.
+			let entry: { abort(): void; reject(reason: unknown): void } | undefined;
 			let settled = false;
 			const release = () => {
 				settled = true;
-				if (handle) this._pendingHandles.delete(handle);
+				if (entry) this._pendingHandles.delete(entry);
 			};
-			handle = this._model.read(path, {
+			const handle = this._model.read(path, {
 				urlParameters: parameters?.urlParameters,
 				filters: parameters?.filters,
 				sorters: parameters?.sorters,
@@ -239,7 +240,8 @@ class ODataV2ModelPromisifier extends BaseObject {
 					reject(error);
 				},
 			}) as { abort(): void };
-			if (!settled) this._pendingHandles.add(handle);
+			entry = { abort: () => handle.abort(), reject };
+			if (!settled) this._pendingHandles.add(entry);
 		});
 	}
 
@@ -266,13 +268,13 @@ class ODataV2ModelPromisifier extends BaseObject {
 		parameters?: CreateParameters,
 	): Promise<T> {
 		return new Promise((resolve, reject) => {
-			let handle: { abort(): void } | undefined;
+			let entry: { abort(): void; reject(reason: unknown): void } | undefined;
 			let settled = false;
 			const release = () => {
 				settled = true;
-				if (handle) this._pendingHandles.delete(handle);
+				if (entry) this._pendingHandles.delete(entry);
 			};
-			handle = this._model.create(path, data, {
+			const handle = this._model.create(path, data, {
 				urlParameters: parameters?.urlParameters,
 				groupId: parameters?.groupId,
 				headers: parameters?.headers,
@@ -288,7 +290,8 @@ class ODataV2ModelPromisifier extends BaseObject {
 					reject(error);
 				},
 			}) as { abort(): void };
-			if (!settled) this._pendingHandles.add(handle);
+			entry = { abort: () => handle.abort(), reject };
+			if (!settled) this._pendingHandles.add(entry);
 		});
 	}
 
@@ -312,13 +315,13 @@ class ODataV2ModelPromisifier extends BaseObject {
 		parameters?: UpdateParameters,
 	): Promise<T> {
 		return new Promise((resolve, reject) => {
-			let handle: { abort(): void } | undefined;
+			let entry: { abort(): void; reject(reason: unknown): void } | undefined;
 			let settled = false;
 			const release = () => {
 				settled = true;
-				if (handle) this._pendingHandles.delete(handle);
+				if (entry) this._pendingHandles.delete(entry);
 			};
-			handle = this._model.update(path, data, {
+			const handle = this._model.update(path, data, {
 				urlParameters: parameters?.urlParameters,
 				groupId: parameters?.groupId,
 				headers: parameters?.headers,
@@ -335,7 +338,8 @@ class ODataV2ModelPromisifier extends BaseObject {
 					reject(error);
 				},
 			}) as { abort(): void };
-			if (!settled) this._pendingHandles.add(handle);
+			entry = { abort: () => handle.abort(), reject };
+			if (!settled) this._pendingHandles.add(entry);
 		});
 	}
 
@@ -351,13 +355,13 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 */
 	public remove(path: string, parameters?: RemoveParameters): Promise<void> {
 		return new Promise((resolve, reject) => {
-			let handle: { abort(): void } | undefined;
+			let entry: { abort(): void; reject(reason: unknown): void } | undefined;
 			let settled = false;
 			const release = () => {
 				settled = true;
-				if (handle) this._pendingHandles.delete(handle);
+				if (entry) this._pendingHandles.delete(entry);
 			};
-			handle = this._model.remove(path, {
+			const handle = this._model.remove(path, {
 				urlParameters: parameters?.urlParameters,
 				groupId: parameters?.groupId,
 				headers: parameters?.headers,
@@ -374,7 +378,8 @@ class ODataV2ModelPromisifier extends BaseObject {
 					reject(error);
 				},
 			}) as { abort(): void };
-			if (!settled) this._pendingHandles.add(handle);
+			entry = { abort: () => handle.abort(), reject };
+			if (!settled) this._pendingHandles.add(entry);
 		});
 	}
 
@@ -400,13 +405,13 @@ class ODataV2ModelPromisifier extends BaseObject {
 		parameters?: FunctionParameters,
 	): Promise<T> {
 		return new Promise((resolve, reject) => {
-			let handle: { abort(): void } | undefined;
+			let entry: { abort(): void; reject(reason: unknown): void } | undefined;
 			let settled = false;
 			const release = () => {
 				settled = true;
-				if (handle) this._pendingHandles.delete(handle);
+				if (entry) this._pendingHandles.delete(entry);
 			};
-			handle = this._model.callFunction(functionName, {
+			const handle = this._model.callFunction(functionName, {
 				method: parameters?.httpMethod ?? HTTPMethod.GET,
 				urlParameters: parameters?.urlParameters,
 				groupId: parameters?.groupId,
@@ -423,7 +428,8 @@ class ODataV2ModelPromisifier extends BaseObject {
 					reject(error);
 				},
 			}) as { abort(): void };
-			if (!settled) this._pendingHandles.add(handle);
+			entry = { abort: () => handle.abort(), reject };
+			if (!settled) this._pendingHandles.add(entry);
 
 			// Auto-submit if using the out-of-order batching group. Both this
 			// `error` callback and the `callFunction.error` above can settle
@@ -473,13 +479,13 @@ class ODataV2ModelPromisifier extends BaseObject {
 		parameters?: FunctionParameters,
 	): Promise<{ result: T; context: Context }> {
 		return new Promise((resolve, reject) => {
-			let handle: { abort(): void; contextCreated?: () => Promise<Context> } | undefined;
+			let entry: { abort(): void; reject(reason: unknown): void } | undefined;
 			let settled = false;
 			const release = () => {
 				settled = true;
-				if (handle) this._pendingHandles.delete(handle);
+				if (entry) this._pendingHandles.delete(entry);
 			};
-			handle = this._model.callFunction(functionName, {
+			const handle = this._model.callFunction(functionName, {
 				method: parameters?.httpMethod ?? HTTPMethod.GET,
 				urlParameters: parameters?.urlParameters,
 				groupId: parameters?.groupId,
@@ -495,7 +501,8 @@ class ODataV2ModelPromisifier extends BaseObject {
 					reject(error);
 				},
 			}) as { abort(): void; contextCreated?: () => Promise<Context> };
-			if (!settled) this._pendingHandles.add(handle);
+			entry = { abort: () => handle.abort(), reject };
+			if (!settled) this._pendingHandles.add(entry);
 
 			const contextCreatedFn = handle.contextCreated;
 			if (typeof contextCreatedFn !== "function") {

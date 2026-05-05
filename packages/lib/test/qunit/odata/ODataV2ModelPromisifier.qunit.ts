@@ -184,6 +184,104 @@ QUnit.test("getModel returns the wrapped model", (assert: Assert) => {
 	assert.strictEqual(promisifier.getModel(), mockModel, "Returns wrapped model");
 });
 
+QUnit.test(
+	"destroy rejects pending read() promise (V2 abort does not fire fnError)",
+	async (assert: Assert) => {
+		// V2 ODataModel._processAborted only fires `requestCompleted` events on
+		// abort, never the fnError callback. Without explicit rejection in
+		// destroy(), the awaiting consumer would hang forever after teardown.
+		const abortSpy = sinon.spy();
+		const readImpl = (_path: string, _options: ReadOptions): { abort: () => void } => ({
+			abort: abortSpy,
+		});
+		const mockModel = makeMockModel({
+			read: readImpl as unknown as MockODataModel["read"],
+		});
+
+		const promisifier = new ODataV2ModelPromisifier(mockModel);
+		const pending = promisifier.read("/EntitySet");
+
+		promisifier.destroy();
+
+		try {
+			await pending;
+			assert.ok(false, "pending read() should have rejected after destroy");
+		} catch (error) {
+			assert.ok(
+				(error as Error).message.includes("destroyed"),
+				`rejection message names destruction (got: "${(error as Error).message}")`,
+			);
+		}
+		assert.ok(abortSpy.calledOnce, "destroy aborted the in-flight request handle");
+	},
+);
+
+QUnit.test("destroy rejects pending callFunction() promise", async (assert: Assert) => {
+	const abortSpy = sinon.spy();
+	const callFunctionImpl = (_name: string, _options: FunctionOptions): { abort: () => void } => ({
+		abort: abortSpy,
+	});
+	const mockModel = makeMockModel({
+		callFunction: callFunctionImpl as unknown as MockODataModel["callFunction"],
+	});
+
+	const promisifier = new ODataV2ModelPromisifier(mockModel);
+	const pending = promisifier.callFunction("/GetPrice");
+
+	promisifier.destroy();
+
+	try {
+		await pending;
+		assert.ok(false, "pending callFunction() should have rejected after destroy");
+	} catch (error) {
+		assert.ok(
+			(error as Error).message.includes("destroyed"),
+			`rejection message names destruction (got: "${(error as Error).message}")`,
+		);
+	}
+	assert.ok(abortSpy.calledOnce, "destroy aborted the in-flight callFunction handle");
+});
+
+QUnit.test(
+	"destroy rejects pending callFunctionWithContext() before contextCreated settles",
+	async (assert: Assert) => {
+		// callFunctionWithContext has a dual hang point: the V2 XHR (success/
+		// error) AND the contextCreated chain. Even when contextCreated never
+		// resolves, destroy must reject the outer Promise.
+		const abortSpy = sinon.spy();
+		const callFunctionImpl = (
+			_name: string,
+			_options: FunctionOptionsWithContext,
+		): CallFunctionHandle => ({
+			abort: abortSpy,
+			// never resolves
+			contextCreated: () => new Promise<ContextLike>(() => {}),
+		});
+		const mockModel = makeMockModel({
+			callFunction: callFunctionImpl as unknown as MockODataModel["callFunction"],
+		});
+
+		const promisifier = new ODataV2ModelPromisifier(mockModel);
+		const pending = promisifier.callFunctionWithContext("/CreateProduct");
+
+		promisifier.destroy();
+
+		try {
+			await pending;
+			assert.ok(
+				false,
+				"pending callFunctionWithContext() should have rejected after destroy",
+			);
+		} catch (error) {
+			assert.ok(
+				(error as Error).message.includes("destroyed"),
+				`rejection message names destruction (got: "${(error as Error).message}")`,
+			);
+		}
+		assert.ok(abortSpy.calledOnce, "destroy aborted the in-flight callFunction handle");
+	},
+);
+
 // ============================================================
 // Module: ODataV2ModelPromisifier - create()
 // ============================================================
