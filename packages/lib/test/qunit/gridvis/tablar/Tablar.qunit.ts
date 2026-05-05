@@ -1227,6 +1227,7 @@ QUnit.test(
 			_dropIndicatorEl: HTMLElement | undefined;
 			_dropIndicatorState: unknown;
 			_keyboardDragState: unknown;
+			_lastAnnouncedIndicator: unknown;
 		};
 		api.onsapspace(new KeyboardEvent("keydown", { key: " ", code: "Space" }));
 
@@ -1248,6 +1249,11 @@ QUnit.test(
 			api._dropIndicatorState,
 			undefined,
 			"indicator state cleared on re-render",
+		);
+		assert.strictEqual(
+			api._lastAnnouncedIndicator,
+			undefined,
+			"announce-dedup token cleared on re-render",
 		);
 		t.destroy();
 	},

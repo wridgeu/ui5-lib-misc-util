@@ -541,7 +541,7 @@ export default class Tablar extends Control {
 					if (this._keyboardDragState) {
 						const related = e.relatedTarget as HTMLElement | null;
 						if (!related || !domRef.contains(related)) {
-							this._cancelKeyboardDrag(e);
+							this._cancelKeyboardDrag();
 						}
 					}
 				},
@@ -1334,7 +1334,7 @@ export default class Tablar extends Control {
 	onsapescape(event: jQuery.Event): void {
 		if (!this._keyboardDragState) return;
 		event.preventDefault();
-		this._cancelKeyboardDrag(event.originalEvent ?? undefined);
+		this._cancelKeyboardDrag();
 		this._announce("TABLAR_A11Y_DROP_CANCELLED");
 	}
 
@@ -1491,7 +1491,7 @@ export default class Tablar extends Control {
 		}
 	}
 
-	private _cancelKeyboardDrag(browserEvent?: Event): void {
+	private _cancelKeyboardDrag(): void {
 		const state = this._keyboardDragState;
 		if (!state) return;
 
@@ -1500,7 +1500,7 @@ export default class Tablar extends Control {
 		this._keyboardDragState = undefined;
 		this._clearDropIndicator();
 
-		this.fireDragEnd({ draggedItem, browserEvent });
+		this.fireDragEnd({ draggedItem, browserEvent: undefined });
 
 		// Restore focus to the source item
 		const idx = this.getItems().indexOf(draggedItem);
