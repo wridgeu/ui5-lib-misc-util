@@ -756,6 +756,45 @@ QUnit.test("ArrowRight at end of row does not move focus", async (assert: Assert
 	t.destroy();
 });
 
+QUnit.test("LTR: ArrowLeft on B moves focus to visually-left segment A", async (assert: Assert) => {
+	const t = createTote({
+		columns: 3,
+		segments: [
+			createSegment({ key: "A", logPos: 11 }),
+			createSegment({ key: "B", logPos: 12 }),
+			createSegment({ key: "C", logPos: 13 }),
+		],
+	});
+	const dom = await placeAndRender(t);
+	const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
+	b.focus();
+	keydown(b, "ArrowLeft");
+	assert.strictEqual(document.activeElement, a, "LTR ArrowLeft on B targets A (col 1)");
+	t.destroy();
+});
+
+QUnit.test(
+	"LTR: ArrowRight on B moves focus to visually-right segment C",
+	async (assert: Assert) => {
+		const t = createTote({
+			columns: 3,
+			segments: [
+				createSegment({ key: "A", logPos: 11 }),
+				createSegment({ key: "B", logPos: 12 }),
+				createSegment({ key: "C", logPos: 13 }),
+			],
+		});
+		const dom = await placeAndRender(t);
+		const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
+		const c = dom.querySelector('[data-tote-key="C"]') as HTMLElement;
+		b.focus();
+		keydown(b, "ArrowRight");
+		assert.strictEqual(document.activeElement, c, "LTR ArrowRight on B targets C (col 3)");
+		t.destroy();
+	},
+);
+
 // Spatial navigation under RTL.
 //
 // Tote is keyed off the literal `onsapleft`/`onsapright`/`onsapup`/`onsapdown`
@@ -812,50 +851,6 @@ QUnit.test(
 		b.focus();
 		keydown(b, "ArrowRight");
 		assert.strictEqual(document.activeElement, a, "RTL ArrowRight on B targets A (col 1)");
-		t.destroy();
-	},
-);
-
-QUnit.test("LTR: ArrowLeft on B moves focus to visually-left segment A", async (assert: Assert) => {
-	// Same fixture in LTR for symmetry; LTR is the default but the
-	// surrounding module forces RTL via beforeEach/afterEach. This test
-	// re-asserts LTR explicitly to keep the contrast visible.
-	Localization.setRTL(false);
-	const t = createTote({
-		columns: 3,
-		segments: [
-			createSegment({ key: "A", logPos: 11 }),
-			createSegment({ key: "B", logPos: 12 }),
-			createSegment({ key: "C", logPos: 13 }),
-		],
-	});
-	const dom = await placeAndRender(t);
-	const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
-	const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
-	b.focus();
-	keydown(b, "ArrowLeft");
-	assert.strictEqual(document.activeElement, a, "LTR ArrowLeft on B targets A (col 1)");
-	t.destroy();
-});
-
-QUnit.test(
-	"LTR: ArrowRight on B moves focus to visually-right segment C",
-	async (assert: Assert) => {
-		Localization.setRTL(false);
-		const t = createTote({
-			columns: 3,
-			segments: [
-				createSegment({ key: "A", logPos: 11 }),
-				createSegment({ key: "B", logPos: 12 }),
-				createSegment({ key: "C", logPos: 13 }),
-			],
-		});
-		const dom = await placeAndRender(t);
-		const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
-		const c = dom.querySelector('[data-tote-key="C"]') as HTMLElement;
-		b.focus();
-		keydown(b, "ArrowRight");
-		assert.strictEqual(document.activeElement, c, "LTR ArrowRight on B targets C (col 3)");
 		t.destroy();
 	},
 );

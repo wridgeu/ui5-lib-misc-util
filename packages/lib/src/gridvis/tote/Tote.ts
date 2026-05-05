@@ -529,6 +529,8 @@ export default class Tote extends Control {
 
 	onsapleft(event: jQuery.Event): void {
 		event.preventDefault();
+		// Physical ArrowLeft should move focus visually left regardless of
+		// page direction. In RTL that means a higher column index.
 		const direction = Localization.getRTL() ? "right" : "left";
 		this._navigateSpatial(direction);
 	}
