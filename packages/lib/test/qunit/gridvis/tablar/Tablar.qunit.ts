@@ -1213,6 +1213,91 @@ QUnit.test("focusout beyond root cancels active keyboard drag", async (assert: A
 	t.destroy();
 });
 
+QUnit.test(
+	"re-render mid-drag clears stale _dropIndicatorEl (apiVersion 4 in-place patch)",
+	async (assert: Assert) => {
+		const a = new TablarItem({ key: "A", column: 1, row: 1 });
+		const t = new Tablar({ columns: 3, rows: 3, dragDropEnabled: true, items: [a] });
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		(a.getDomRef() as HTMLElement).focus();
+		const api = t as unknown as {
+			onsapspace(e: KeyboardEvent): void;
+			_dropIndicatorEl: HTMLElement | undefined;
+			_dropIndicatorState: unknown;
+			_keyboardDragState: unknown;
+		};
+		api.onsapspace(new KeyboardEvent("keydown", { key: " ", code: "Space" }));
+
+		assert.ok(api._dropIndicatorEl, "indicator DOM ref populated after pickup");
+		assert.ok(api._dropIndicatorState, "indicator state populated after pickup");
+
+		// Force a re-render mid-drag. apiVersion 4 patches DOM in place; the
+		// onAfterRendering hook must reset our indicator refs so the next
+		// _updateDropIndicator rebuilds against the freshly rendered grid.
+		t.invalidate();
+		await nextUIUpdate();
+
+		assert.strictEqual(
+			api._dropIndicatorEl,
+			undefined,
+			"indicator DOM ref cleared on re-render",
+		);
+		assert.strictEqual(
+			api._dropIndicatorState,
+			undefined,
+			"indicator state cleared on re-render",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"keyboard drag/drop firing paths pass browserEvent: undefined (no jQuery.Event)",
+	async (assert: Assert) => {
+		const a = new TablarItem({ key: "A", column: 1, row: 1 });
+		const t = new Tablar({ columns: 3, rows: 3, dragDropEnabled: true, items: [a] });
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		(a.getDomRef() as HTMLElement).focus();
+
+		const captured: Record<string, unknown> = {};
+		t.attachDragStart((e) => {
+			captured.dragStart = e.getParameter("browserEvent");
+		});
+		t.attachDropRequested((e) => {
+			captured.dropRequested = e.getParameter("browserEvent");
+		});
+		t.attachDrop((e) => {
+			captured.drop = e.getParameter("browserEvent");
+		});
+		t.attachDragEnd((e) => {
+			captured.dragEnd = e.getParameter("browserEvent");
+		});
+
+		const api = t as unknown as {
+			onsapspace(e: KeyboardEvent): void;
+			onsapright(e: KeyboardEvent): void;
+		};
+		// Pickup -> arrow -> drop, full keyboard lifecycle.
+		api.onsapspace(new KeyboardEvent("keydown", { key: " ", code: "Space" }));
+		api.onsapright(new KeyboardEvent("keydown", { key: "ArrowRight", code: "ArrowRight" }));
+		api.onsapspace(new KeyboardEvent("keydown", { key: " ", code: "Space" }));
+
+		assert.strictEqual(captured.dragStart, undefined, "dragStart browserEvent is undefined");
+		assert.strictEqual(
+			captured.dropRequested,
+			undefined,
+			"dropRequested browserEvent is undefined",
+		);
+		assert.strictEqual(captured.drop, undefined, "drop browserEvent is undefined");
+		assert.strictEqual(captured.dragEnd, undefined, "dragEnd browserEvent is undefined");
+		t.destroy();
+	},
+);
+
 QUnit.module("Tablar locked keyboard drag");
 
 QUnit.test("locked item: keyboard Space does not start a drag", async (assert: Assert) => {

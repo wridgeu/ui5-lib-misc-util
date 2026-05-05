@@ -479,6 +479,15 @@ export default class Tablar extends Control {
 	}
 
 	onAfterRendering(): void {
+		// apiVersion 4 patches DOM in place. Any drop-indicator element we
+		// appended at drag time may now be detached (or its parent rebuilt);
+		// keeping the ref would let _updateDropIndicator write into invisible
+		// DOM on the next mid-drag update. Drop the ref and state so the next
+		// indicator update rebuilds against the freshly rendered grid.
+		// Keyboard drag cancellation is handled explicitly by the setColumns/
+		// setRows setters; this hook only clears DOM-coupled indicator state.
+		this._clearDropIndicator();
+
 		const items = this.getItems();
 		if (items.length > 0) {
 			this._focusedItemIndex = Math.min(this._focusedItemIndex, items.length - 1);
@@ -1281,7 +1290,7 @@ export default class Tablar extends Control {
 		}
 
 		if (this._keyboardDragState) {
-			this._executeKeyboardDrop(event);
+			this._executeKeyboardDrop();
 			return;
 		}
 
@@ -1294,7 +1303,7 @@ export default class Tablar extends Control {
 			draggedItem: focused,
 			sourceColumn: focused.getColumn(),
 			sourceRow: focused.getRow(),
-			browserEvent: event,
+			browserEvent: undefined,
 		});
 		if (!allowed) return;
 
@@ -1325,7 +1334,7 @@ export default class Tablar extends Control {
 	onsapescape(event: jQuery.Event): void {
 		if (!this._keyboardDragState) return;
 		event.preventDefault();
-		this._cancelKeyboardDrag(event);
+		this._cancelKeyboardDrag(event.originalEvent ?? undefined);
 		this._announce("TABLAR_A11Y_DROP_CANCELLED");
 	}
 
@@ -1398,7 +1407,7 @@ export default class Tablar extends Control {
 		);
 	}
 
-	private _executeKeyboardDrop(event: jQuery.Event): void {
+	private _executeKeyboardDrop(): void {
 		const state = this._keyboardDragState;
 		if (!state) return;
 
@@ -1412,23 +1421,16 @@ export default class Tablar extends Control {
 		}
 
 		// Re-resolve to get up-to-date occupyingItems
-		const items = this.getItems();
-		const colSpan = draggedItem.getColumnSpan();
-		const rowSpan = draggedItem.getRowSpan();
-		const occupyingItems: TablarItem[] = [];
-		for (const it of items) {
-			if (it.getId() === draggedItem.getId()) continue;
-			const itCol = it.getColumn();
-			const itRow = it.getRow();
-			if (
-				indicatorColumn < itCol + it.getColumnSpan() &&
-				indicatorColumn + colSpan > itCol &&
-				indicatorRow < itRow + it.getRowSpan() &&
-				indicatorRow + rowSpan > itRow
-			) {
-				occupyingItems.push(it);
-			}
-		}
+		const { occupyingItems } = checkCollision(
+			indicatorColumn,
+			indicatorRow,
+			draggedItem.getColumnSpan(),
+			draggedItem.getRowSpan(),
+			this.getColumns(),
+			this.getRows(),
+			this.getItems(),
+			draggedItem.getId(),
+		);
 
 		const allowed = this.fireDropRequested({
 			draggedItem,
@@ -1436,7 +1438,7 @@ export default class Tablar extends Control {
 			targetRow: indicatorRow,
 			occupyingItems,
 			action: indicatorAction,
-			browserEvent: event,
+			browserEvent: undefined,
 		});
 
 		let result: TablarDragResult;
@@ -1463,7 +1465,7 @@ export default class Tablar extends Control {
 		this._keyboardDragState = undefined;
 		this._clearDropIndicator();
 
-		this.fireDragEnd({ draggedItem: draggedItemRef, browserEvent: event });
+		this.fireDragEnd({ draggedItem: draggedItemRef, browserEvent: undefined });
 		this.fireDrop({
 			draggedItem: draggedItemRef,
 			sourceColumn,
@@ -1472,7 +1474,7 @@ export default class Tablar extends Control {
 			targetRow: indicatorRow,
 			occupyingItems,
 			result,
-			browserEvent: event,
+			browserEvent: undefined,
 		});
 
 		// Restore focus on the (possibly moved) dragged item
@@ -1489,7 +1491,7 @@ export default class Tablar extends Control {
 		}
 	}
 
-	private _cancelKeyboardDrag(browserEvent?: Event | jQuery.Event): void {
+	private _cancelKeyboardDrag(browserEvent?: Event): void {
 		const state = this._keyboardDragState;
 		if (!state) return;
 
