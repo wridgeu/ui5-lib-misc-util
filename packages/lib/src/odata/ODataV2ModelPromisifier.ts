@@ -170,7 +170,9 @@ class ODataV2ModelPromisifier extends BaseObject {
 	/**
 	 * Aborts any in-flight requests, removes the out-of-order batching group
 	 * from the wrapped model's deferred-groups list, and tears down the base
-	 * object. Idempotent.
+	 * object. Idempotent. Pending Promises returned by this wrapper are
+	 * rejected with an `Error` naming the destroy, so awaiting consumers
+	 * unwind instead of hanging.
 	 */
 	public override destroy(): void {
 		for (const entry of this._pendingHandles) {

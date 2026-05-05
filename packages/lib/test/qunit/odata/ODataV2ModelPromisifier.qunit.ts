@@ -216,6 +216,92 @@ QUnit.test(
 	},
 );
 
+QUnit.test("destroy rejects pending create() promise", async (assert: Assert) => {
+	const abortSpy = sinon.spy();
+	const createImpl = (
+		_path: string,
+		_data: object,
+		_options: WriteOptions,
+	): { abort: () => void } => ({
+		abort: abortSpy,
+	});
+	const mockModel = makeMockModel({
+		create: createImpl as unknown as MockODataModel["create"],
+	});
+
+	const promisifier = new ODataV2ModelPromisifier(mockModel);
+	const pending = promisifier.create("/Products", { Name: "Widget" });
+
+	promisifier.destroy();
+
+	try {
+		await pending;
+		assert.ok(false, "pending create() should have rejected after destroy");
+	} catch (error) {
+		assert.ok(
+			(error as Error).message.includes("destroyed"),
+			`rejection message names destruction (got: "${(error as Error).message}")`,
+		);
+	}
+	assert.ok(abortSpy.calledOnce, "destroy aborted the in-flight create handle");
+});
+
+QUnit.test("destroy rejects pending update() promise", async (assert: Assert) => {
+	const abortSpy = sinon.spy();
+	const updateImpl = (
+		_path: string,
+		_data: object,
+		_options: WriteOptions,
+	): { abort: () => void } => ({
+		abort: abortSpy,
+	});
+	const mockModel = makeMockModel({
+		update: updateImpl as unknown as MockODataModel["update"],
+	});
+
+	const promisifier = new ODataV2ModelPromisifier(mockModel);
+	const pending = promisifier.update("/Products('1')", { Price: 12.99 });
+
+	promisifier.destroy();
+
+	try {
+		await pending;
+		assert.ok(false, "pending update() should have rejected after destroy");
+	} catch (error) {
+		assert.ok(
+			(error as Error).message.includes("destroyed"),
+			`rejection message names destruction (got: "${(error as Error).message}")`,
+		);
+	}
+	assert.ok(abortSpy.calledOnce, "destroy aborted the in-flight update handle");
+});
+
+QUnit.test("destroy rejects pending remove() promise", async (assert: Assert) => {
+	const abortSpy = sinon.spy();
+	const removeImpl = (_path: string, _options: WriteOptions): { abort: () => void } => ({
+		abort: abortSpy,
+	});
+	const mockModel = makeMockModel({
+		remove: removeImpl as unknown as MockODataModel["remove"],
+	});
+
+	const promisifier = new ODataV2ModelPromisifier(mockModel);
+	const pending = promisifier.remove("/Products('1')");
+
+	promisifier.destroy();
+
+	try {
+		await pending;
+		assert.ok(false, "pending remove() should have rejected after destroy");
+	} catch (error) {
+		assert.ok(
+			(error as Error).message.includes("destroyed"),
+			`rejection message names destruction (got: "${(error as Error).message}")`,
+		);
+	}
+	assert.ok(abortSpy.calledOnce, "destroy aborted the in-flight remove handle");
+});
+
 QUnit.test("destroy rejects pending callFunction() promise", async (assert: Assert) => {
 	const abortSpy = sinon.spy();
 	const callFunctionImpl = (_name: string, _options: FunctionOptions): { abort: () => void } => ({
