@@ -299,7 +299,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					if (this._hasCloseMethod()) {
 						(this._dialog as Dialog).close();
 					} else {
-						this._dialog?.fireEvent("INTERNAL_CLOSE");
+						this._dialog.fireEvent("INTERNAL_CLOSE");
 					}
 				}
 				return;

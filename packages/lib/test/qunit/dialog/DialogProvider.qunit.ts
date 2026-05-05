@@ -5,6 +5,7 @@ import DialogProvider from "ui5/misc/util/dialog/DialogProvider";
 
 import type Component from "sap/ui/core/Component";
 import type Dialog from "sap/m/Dialog";
+import type Control from "sap/ui/core/Control";
 import type Popover from "sap/m/Popover";
 import type View from "sap/ui/core/mvc/View";
 import type AbstractDialogController from "ui5/misc/util/dialog/AbstractDialogController";
@@ -815,6 +816,105 @@ QUnit.test(
 		// translates it to the provider-level CLOSE event.
 		dialog.dispatch("afterClose");
 
+		assert.strictEqual(
+			closeFired,
+			2,
+			"Provider CLOSE fires exactly once after the cancel-during-open path completes",
+		);
+		assert.strictEqual(
+			internals(provider)._isOpened,
+			false,
+			"isOpened reset by the unified close listener calling onClose()",
+		);
+
+		provider.destroy();
+	},
+);
+
+QUnit.test(
+	"close() during reuse-mode _openOverlay on a non-Dialog overlay fires INTERNAL_CLOSE and CLOSE via the unified listener",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const controller = createMockController();
+		// Popover-style overlay: no close() method, openBy instead. The
+		// post-_openOverlay cancelPending branch must dispatch
+		// INTERNAL_CLOSE on the dialog so the unified listener (which
+		// includes INTERNAL_CLOSE in _closeEvents for non-Dialog overlays)
+		// runs onClose() + CLOSE synchronously.
+		let providerRef: InstanceType<typeof DialogProvider> | undefined;
+		let openByCallCount = 0;
+		const dialog = createEventBusDialog({
+			openBy: sinon.spy(() => {
+				openByCallCount += 1;
+				if (openByCallCount === 2 && providerRef) {
+					providerRef.close();
+				}
+			}),
+		});
+		delete (dialog as { close?: sinon.SinonSpy }).close;
+		// Real UI5 Element.fireEvent dispatches synchronously to attached
+		// listeners. The base mock's fireEvent is a no-op spy; route it
+		// through the bus so the unified close listener fires when the
+		// production code dispatches INTERNAL_CLOSE.
+		const fireEventSpy = sinon.spy((name: string) => {
+			dialog.dispatch(name);
+		});
+		(dialog as { fireEvent: sinon.SinonSpy }).fireEvent = fireEventSpy;
+
+		this.stub(Fragment, "load").resolves(dialog as unknown as Dialog);
+		this.stub(Controller, "create").resolves(controller as unknown as AbstractDialogController);
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "reuseCloseDuringOpenOverlayPopover",
+			rootView: createMockView(),
+			dockingControl: { id: "anchor" } as unknown as Control,
+			configuration: {
+				fragmentName: "ReusePopover",
+				controllerName: "ReuseController",
+				cacheMode: "reuse",
+			},
+		});
+		providerRef = provider;
+
+		let closeFired = 0;
+		provider.attachEvent("CLOSE", () => {
+			closeFired += 1;
+		});
+
+		// First cycle: normal open. INTERNAL_CLOSE on the dialog drives the
+		// CLOSE listener since there is no afterClose for a non-Dialog
+		// overlay.
+		await provider.open();
+		dialog.dispatch("INTERNAL_CLOSE");
+		assert.strictEqual(closeFired, 1, "First-cycle CLOSE fires via INTERNAL_CLOSE");
+
+		const fireEventCallsBefore = fireEventSpy.callCount;
+
+		// Second cycle: openBy synchronously calls provider.close(),
+		// which sets cancelPending. Post-_openOverlay branch must fire
+		// INTERNAL_CLOSE on the dialog. INTERNAL_CLOSE dispatch is
+		// synchronous, so the unified listener fires CLOSE before
+		// provider.open() resolves.
+		await provider.open();
+
+		assert.strictEqual(
+			openByCallCount,
+			2,
+			"Cached dialog.openBy() was invoked a second time (we DID enter _openOverlay)",
+		);
+		const internalCloseFires = fireEventSpy
+			.getCalls()
+			.slice(fireEventCallsBefore)
+			.filter((c) => c.args[0] === "INTERNAL_CLOSE").length;
+		assert.strictEqual(
+			internalCloseFires,
+			1,
+			"INTERNAL_CLOSE fired once from the post-_openOverlay cancelPending branch",
+		);
+		assert.strictEqual(
+			internals(provider)._cancelPending,
+			false,
+			"cancelPending reset after triggering INTERNAL_CLOSE",
+		);
 		assert.strictEqual(
 			closeFired,
 			2,
