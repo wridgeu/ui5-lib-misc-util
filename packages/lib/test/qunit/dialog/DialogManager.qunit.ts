@@ -295,14 +295,18 @@ QUnit.test(
 		// self-detaching wrapper, so spying on attachEvent does not
 		// distinguish direct from delegated calls. We rely on
 		// attachEventOnce being invoked directly by DialogManager instead.
+		// The provider only ever fires CLOSE; INTERNAL_CLOSE flows through
+		// the dialog and is translated to CLOSE by the unified close
+		// listener inside DialogProvider.open(), so the manager only needs
+		// the CLOSE registration.
 		const onceEvents = attachOnceSpy.getCalls().map((c) => c.args[0] as string);
 		assert.ok(
 			onceEvents.includes("CLOSE"),
 			"attachEventOnce('CLOSE') registered for destroy-mode close cleanup",
 		);
-		assert.ok(
+		assert.notOk(
 			onceEvents.includes("INTERNAL_CLOSE"),
-			"attachEventOnce('INTERNAL_CLOSE') registered for destroy-mode close cleanup",
+			"INTERNAL_CLOSE is NOT registered on the provider (provider only fires CLOSE)",
 		);
 	},
 );

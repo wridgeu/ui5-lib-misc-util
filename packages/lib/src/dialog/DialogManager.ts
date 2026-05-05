@@ -150,10 +150,8 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 
 		if (props.configuration.cacheMode === "reuse") {
 			dialogProvider.attachEvent("CLOSE", () => this._onDialogClose(dialogId));
-			dialogProvider.attachEvent("INTERNAL_CLOSE", () => this._onDialogClose(dialogId));
 		} else {
 			dialogProvider.attachEventOnce("CLOSE", () => this._onDialogClose(dialogId));
-			dialogProvider.attachEventOnce("INTERNAL_CLOSE", () => this._onDialogClose(dialogId));
 		}
 
 		return dialogProvider;
