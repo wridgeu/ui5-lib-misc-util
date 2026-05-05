@@ -137,11 +137,7 @@ export default abstract class AbstractDialogController extends Controller {
 					'Ensure a ResourceModel named "i18n" is set before calling getResourceBundle().',
 			);
 		}
-		const bundleOrPromise = i18nModel.getResourceBundle();
-		if (bundleOrPromise instanceof Promise) {
-			return bundleOrPromise;
-		}
-		return bundleOrPromise;
+		return i18nModel.getResourceBundle();
 	}
 
 	/**

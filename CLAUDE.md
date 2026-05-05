@@ -121,7 +121,7 @@ Snippets in demo-app README must trace to a real file in `packages/demo-app/weba
 
 ## Toolchain
 
-- Node ≥ 22, npm ≥ 10. TypeScript `~6.0.0` (strict, ES2023, Bundler resolution, composite).
+- Node ≥ 22, npm ≥ 10. TypeScript `~6.0.0` (strict, ES2024, Bundler resolution).
 - Linter/formatter is **oxlint + oxfmt**, not ESLint/Prettier. lint-staged runs both via husky on commit; commitlint enforces conventional commits.
 - `patch-package` runs on `postinstall`; patches in `patches/`. Investigate before regenerating.
 - `docs/superpowers/` and `.superpowers/` are gitignored: local-only, never commit.
