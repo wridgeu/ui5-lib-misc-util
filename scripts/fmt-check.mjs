@@ -12,6 +12,13 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 
+// Invoke the oxfmt CLI shim directly with the current Node binary.
+// Going through `npx` would require either `shell: true` (which then
+// has to escape every filename passed in `args`, with [DEP0190] in
+// newer Node) or platform-specific `npx.cmd` handling on Windows.
+// Spawning Node against the bin entry sidesteps both.
+const OXFMT_BIN = "node_modules/oxfmt/bin/oxfmt";
+
 const IGNORE_FILE = ".oxfmtignore";
 const EXTENSIONS = new Set([
 	"ts",
@@ -46,7 +53,8 @@ const EXTENSIONS = new Set([
  */
 function compilePattern(pattern) {
 	if (pattern.startsWith("**/*")) {
-		const suffix = pattern.slice(3);
+		// Skip the full `**/*` prefix so `**/*.gen.d.ts` becomes `.gen.d.ts`.
+		const suffix = pattern.slice(4);
 		return (p) => p.endsWith(suffix);
 	}
 	if (pattern.startsWith("**/")) {
@@ -97,9 +105,9 @@ let exitCode = 0;
 for (let i = 0; i < files.length; i += BATCH) {
 	const batch = files.slice(i, i + BATCH);
 	const result = spawnSync(
-		"npx",
-		["oxfmt", `--ignore-path=${IGNORE_FILE}`, "--check", ...batch],
-		{ stdio: "inherit", shell: true },
+		process.execPath,
+		[OXFMT_BIN, `--ignore-path=${IGNORE_FILE}`, "--check", ...batch],
+		{ stdio: "inherit" },
 	);
 	if ((result.status ?? 1) !== 0) exitCode = result.status ?? 1;
 }
