@@ -1,8 +1,10 @@
 import type MessageProcessor from "sap/ui/core/message/MessageProcessor";
 import UIComponent from "sap/ui/core/UIComponent";
+import type V2ODataModel from "sap/ui/model/odata/v2/ODataModel";
 import DialogManager from "ui5/misc/util/dialog/DialogManager";
 import MessageHandler from "ui5/misc/util/messaging/MessageHandler";
 import MessageBoxSequencer from "ui5/misc/util/messageBoxSequencer/MessageBoxSequencer";
+import ODataV2ModelPromisifier from "ui5/misc/util/odata/ODataV2ModelPromisifier";
 import WebSocketService from "ui5/misc/util/websocket/WebSocketService";
 import WebSocketActionRouter from "ui5/misc/util/websocket/WebSocketActionRouter";
 
@@ -13,6 +15,7 @@ export default class Component extends UIComponent {
 	private dialogManager!: DialogManager;
 	private messageHandler!: MessageHandler;
 	private messageBoxSequencer!: MessageBoxSequencer;
+	private odataService!: ODataV2ModelPromisifier;
 	private webSocketService!: WebSocketService;
 	private webSocketActionRouter!: WebSocketActionRouter;
 
@@ -41,6 +44,7 @@ export default class Component extends UIComponent {
 			maxJitter: 200,
 		});
 		this.webSocketActionRouter = new WebSocketActionRouter(this.webSocketService);
+		this.odataService = new ODataV2ModelPromisifier(this.getModel("v2") as V2ODataModel);
 		this.setModel(this.messageHandler.getMessageModel(), "message");
 		this.messageHandler.attachToModel(this.getModel("v2") as unknown as MessageProcessor);
 		this.messageHandler.attachToModel(this.getModel("v4") as unknown as MessageProcessor);
@@ -67,10 +71,15 @@ export default class Component extends UIComponent {
 		return this.webSocketActionRouter;
 	}
 
+	public getODataService(): ODataV2ModelPromisifier {
+		return this.odataService;
+	}
+
 	public exit(): void {
 		this.dialogManager.destroy();
 		this.messageHandler.destroy();
 		this.messageBoxSequencer.destroy();
+		this.odataService.destroy();
 		// Destroy the router before the service so its message listener
 		// detaches cleanly; otherwise the service's destroy would tear down
 		// the EventProvider while the listener is still subscribed.

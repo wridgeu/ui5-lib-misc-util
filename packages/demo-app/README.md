@@ -549,24 +549,24 @@ The demo imports `_debounce` from `sap/base/util/restricted/_debounce`, which is
 
 ```typescript
 public async onV2Read(): Promise<void> {
-    await this._run("read", () => this._promisifier.read(DEMO_ORDER_KEY, {}));
+    await this._run("read", () => this.getOwnerComponent().getODataService().read(DEMO_ORDER_KEY, {}));
 }
 public async onV2ReadExpand(): Promise<void> {
     await this._run("read+expand", () =>
-        this._promisifier.read(DEMO_ORDER_KEY, { urlParameters: { $expand: "to_WarehouseTask" } }));
+        this.getOwnerComponent().getODataService().read(DEMO_ORDER_KEY, { urlParameters: { $expand: "to_WarehouseTask" } }));
 }
 public async onV2Create(): Promise<void> {
-    await this._run("create", () => this._promisifier.create("/WarehouseOrderSet", { /* ... */ }));
+    await this._run("create", () => this.getOwnerComponent().getODataService().create("/WarehouseOrderSet", { /* ... */ }));
 }
 public async onV2Update(): Promise<void> {
-    await this._run("update", () => this._promisifier.update(DEMO_CREATED_ORDER_KEY, { TotalWeight: "2.000" }));
+    await this._run("update", () => this.getOwnerComponent().getODataService().update(DEMO_CREATED_ORDER_KEY, { TotalWeight: "2.000" }));
 }
 public async onV2Remove(): Promise<void> {
-    await this._run("remove", () => this._promisifier.remove(DEMO_CREATED_ORDER_KEY));
+    await this._run("remove", () => this.getOwnerComponent().getODataService().remove(DEMO_CREATED_ORDER_KEY));
 }
 ```
 
-See: [`ODataPromisifier.controller.ts` lines 38-73](webapp/controller/ODataPromisifier.controller.ts#L38-L73).
+See: [`ODataPromisifier.controller.ts`](webapp/controller/ODataPromisifier.controller.ts).
 
 ### Recipe: promisified V2 `callFunction` with a parent-LOCK rejection
 
@@ -575,7 +575,7 @@ The demo chains Lock, Unlock, and Confirm function imports. The "locked" variant
 ```typescript
 public async onV2Lock(): Promise<void> {
     await this._run("LockWarehouseOrder", () =>
-        this._promisifier.callFunction("/LockWarehouseOrder", {
+        this.getOwnerComponent().getODataService().callFunction("/LockWarehouseOrder", {
             httpMethod: HTTPMethod.POST,
             urlParameters: { Warehouse: "1710", WarehouseOrder: "1000001" },
         }),
@@ -583,7 +583,7 @@ public async onV2Lock(): Promise<void> {
 }
 public async onV2ConfirmLocked(): Promise<void> {
     await this._run("ConfirmWarehouseTaskProduct (locked)", () =>
-        this._promisifier.callFunction("/ConfirmWarehouseTaskProduct", {
+        this.getOwnerComponent().getODataService().callFunction("/ConfirmWarehouseTaskProduct", {
             httpMethod: HTTPMethod.POST,
             urlParameters: { Warehouse: "1710", WarehouseTask: "2000010", ActualQuantity: "1.000", UnitOfMeasure: "PC" },
         }),
@@ -591,7 +591,7 @@ public async onV2ConfirmLocked(): Promise<void> {
 }
 ```
 
-See: [`ODataPromisifier.controller.ts` lines 75-118](webapp/controller/ODataPromisifier.controller.ts#L75-L118).
+See: [`ODataPromisifier.controller.ts`](webapp/controller/ODataPromisifier.controller.ts).
 
 ### Known gotchas
 
