@@ -289,11 +289,17 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				this._isOpened = true;
 
 				if (this._cancelPending) {
+					// Route through the dialog's own close machinery so the
+					// overlay actually disappears: reuse-mode `onClose()` does
+					// not call `_dialog.close()`, so a synthetic CLOSE here
+					// would leave the visible overlay behind. The unified close
+					// listener attached during open then handles `onClose()` +
+					// CLOSE on its own.
 					this._cancelPending = false;
-					if (!this._closeFired) {
-						this._closeFired = true;
-						this.onClose();
-						this.fireEvent("CLOSE");
+					if (this._hasCloseMethod()) {
+						(this._dialog as Dialog).close();
+					} else {
+						this._dialog?.fireEvent("INTERNAL_CLOSE");
 					}
 				}
 				return;

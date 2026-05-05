@@ -736,11 +736,13 @@ QUnit.test(
 // Reuse-mode reentry path 2: a synchronous close() during _openOverlay()
 // (e.g. an open hook that immediately decides to abort). cancelPending
 // stays false through the post-onData check, then is set during open(),
-// and the post-_openOverlay check must fire CLOSE.
+// and the post-_openOverlay branch must route through the dialog's own
+// close machinery so the visible overlay actually disappears. The unified
+// close listener (afterClose) then fires onClose() + CLOSE.
 QUnit.module("DialogProvider - regression: reuse-mode close-during-openOverlay");
 
 QUnit.test(
-	"close() during reuse-mode _openOverlay fires CLOSE via the post-open cancelPending branch",
+	"close() during reuse-mode _openOverlay invokes dialog.close() and fires CLOSE via the unified listener",
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const controller = createMockController();
 		// Trip the post-_openOverlay branch by calling provider.close() from
@@ -785,9 +787,11 @@ QUnit.test(
 		dialog.dispatch("afterClose");
 		assert.strictEqual(closeFired, 1, "First-cycle CLOSE fires via afterClose");
 
+		const closeCallsBefore = dialog.close.callCount;
+
 		// Second cycle: dialog.open synchronously calls provider.close(),
 		// which sets cancelPending while _isOpening. The post-_openOverlay
-		// branch then fires CLOSE.
+		// branch must invoke dialog.close() so the overlay disappears.
 		await provider.open();
 
 		assert.strictEqual(
@@ -796,19 +800,30 @@ QUnit.test(
 			"Cached dialog.open() was invoked a second time (we DID enter _openOverlay)",
 		);
 		assert.strictEqual(
-			closeFired,
-			2,
-			"CLOSE fired from the post-_openOverlay cancelPending branch",
+			dialog.close.callCount - closeCallsBefore,
+			1,
+			"dialog.close() was invoked from the post-_openOverlay cancelPending branch",
 		);
 		assert.strictEqual(
 			internals(provider)._cancelPending,
 			false,
-			"cancelPending reset after CLOSE fired",
+			"cancelPending reset after triggering dialog.close()",
+		);
+
+		// Real Dialog.close() asynchronously fires afterClose. Simulate that
+		// here so the unified close listener attached during the first open
+		// translates it to the provider-level CLOSE event.
+		dialog.dispatch("afterClose");
+
+		assert.strictEqual(
+			closeFired,
+			2,
+			"Provider CLOSE fires exactly once after the cancel-during-open path completes",
 		);
 		assert.strictEqual(
 			internals(provider)._isOpened,
 			false,
-			"isOpened reset (post-_openOverlay branch fires CLOSE which calls onClose)",
+			"isOpened reset by the unified close listener calling onClose()",
 		);
 
 		provider.destroy();
