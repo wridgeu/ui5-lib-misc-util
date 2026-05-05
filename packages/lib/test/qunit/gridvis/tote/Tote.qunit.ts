@@ -3,6 +3,7 @@ import nextUIUpdate from "sap/ui/qunit/utils/nextUIUpdate";
 // @ts-expect-error -- sap/ui/qunit/QUnitUtils has no type declaration in @openui5/types
 import qutils from "sap/ui/qunit/QUnitUtils";
 import InvisibleText from "sap/ui/core/InvisibleText";
+import Localization from "sap/base/i18n/Localization";
 import Text from "sap/m/Text";
 import Tote, { type $ToteSettings } from "ui5/misc/util/gridvis/tote/Tote";
 import ToteSegment, { type $ToteSegmentSettings } from "ui5/misc/util/gridvis/tote/ToteSegment";
@@ -754,6 +755,158 @@ QUnit.test("ArrowRight at end of row does not move focus", async (assert: Assert
 	assert.strictEqual(document.activeElement, a);
 	t.destroy();
 });
+
+// Spatial navigation under RTL.
+//
+// Tote is keyed off the literal `onsapleft`/`onsapright`/`onsapup`/`onsapdown`
+// pseudo-events (not the logical `onsapnext`/`onsapprevious`) and applies an
+// `Localization.getRTL()` flip on the horizontal axis. The rendered grid uses
+// `dir="rtl"` semantics (CSS `grid-column: 1` is visually rightmost in RTL),
+// so a physical ArrowLeft must move toward the higher-column-index segment
+// (`_navigateSpatial("right")`), and ArrowRight toward the lower-column-index
+// segment (`_navigateSpatial("left")`). Vertical arrows are not flipped.
+QUnit.module("Tote - keyboard arrows under RTL", {
+	beforeEach() {
+		Localization.setRTL(true);
+	},
+	afterEach() {
+		Localization.setRTL(false);
+	},
+});
+
+QUnit.test("RTL: ArrowLeft on B moves focus to visually-left segment C", async (assert: Assert) => {
+	// Logical layout (logPos 11/12/13): A=col1, B=col2, C=col3.
+	// RTL visual order: [C][B][A] (col 1 is rightmost).
+	// ArrowLeft on B is "visually left" => C.
+	const t = createTote({
+		columns: 3,
+		segments: [
+			createSegment({ key: "A", logPos: 11 }),
+			createSegment({ key: "B", logPos: 12 }),
+			createSegment({ key: "C", logPos: 13 }),
+		],
+	});
+	const dom = await placeAndRender(t);
+	const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
+	const c = dom.querySelector('[data-tote-key="C"]') as HTMLElement;
+	b.focus();
+	keydown(b, "ArrowLeft");
+	assert.strictEqual(document.activeElement, c, "RTL ArrowLeft on B targets C (col 3)");
+	t.destroy();
+});
+
+QUnit.test(
+	"RTL: ArrowRight on B moves focus to visually-right segment A",
+	async (assert: Assert) => {
+		const t = createTote({
+			columns: 3,
+			segments: [
+				createSegment({ key: "A", logPos: 11 }),
+				createSegment({ key: "B", logPos: 12 }),
+				createSegment({ key: "C", logPos: 13 }),
+			],
+		});
+		const dom = await placeAndRender(t);
+		const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+		const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
+		b.focus();
+		keydown(b, "ArrowRight");
+		assert.strictEqual(document.activeElement, a, "RTL ArrowRight on B targets A (col 1)");
+		t.destroy();
+	},
+);
+
+QUnit.test("LTR: ArrowLeft on B moves focus to visually-left segment A", async (assert: Assert) => {
+	// Same fixture in LTR for symmetry; LTR is the default but the
+	// surrounding module forces RTL via beforeEach/afterEach. This test
+	// re-asserts LTR explicitly to keep the contrast visible.
+	Localization.setRTL(false);
+	const t = createTote({
+		columns: 3,
+		segments: [
+			createSegment({ key: "A", logPos: 11 }),
+			createSegment({ key: "B", logPos: 12 }),
+			createSegment({ key: "C", logPos: 13 }),
+		],
+	});
+	const dom = await placeAndRender(t);
+	const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+	const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
+	b.focus();
+	keydown(b, "ArrowLeft");
+	assert.strictEqual(document.activeElement, a, "LTR ArrowLeft on B targets A (col 1)");
+	t.destroy();
+});
+
+QUnit.test(
+	"LTR: ArrowRight on B moves focus to visually-right segment C",
+	async (assert: Assert) => {
+		Localization.setRTL(false);
+		const t = createTote({
+			columns: 3,
+			segments: [
+				createSegment({ key: "A", logPos: 11 }),
+				createSegment({ key: "B", logPos: 12 }),
+				createSegment({ key: "C", logPos: 13 }),
+			],
+		});
+		const dom = await placeAndRender(t);
+		const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
+		const c = dom.querySelector('[data-tote-key="C"]') as HTMLElement;
+		b.focus();
+		keydown(b, "ArrowRight");
+		assert.strictEqual(document.activeElement, c, "LTR ArrowRight on B targets C (col 3)");
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"RTL: ArrowDown is not flipped (vertical axis is direction-agnostic)",
+	async (assert: Assert) => {
+		// 2x2 grid; ArrowDown from top-left targets the same column's bottom cell
+		// regardless of page direction.
+		const t = createTote({
+			columns: 2,
+			rows: 2,
+			segments: [
+				createSegment({ key: "tl", logPos: 11 }),
+				createSegment({ key: "tr", logPos: 12 }),
+				createSegment({ key: "bl", logPos: 21 }),
+				createSegment({ key: "br", logPos: 22 }),
+			],
+		});
+		const dom = await placeAndRender(t);
+		const tl = dom.querySelector('[data-tote-key="tl"]') as HTMLElement;
+		const bl = dom.querySelector('[data-tote-key="bl"]') as HTMLElement;
+		tl.focus();
+		keydown(tl, "ArrowDown");
+		assert.strictEqual(document.activeElement, bl, "ArrowDown stays on the same column");
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"RTL: ArrowUp is not flipped (vertical axis is direction-agnostic)",
+	async (assert: Assert) => {
+		const t = createTote({
+			columns: 2,
+			rows: 2,
+			segments: [
+				createSegment({ key: "tl", logPos: 11 }),
+				createSegment({ key: "tr", logPos: 12 }),
+				createSegment({ key: "bl", logPos: 21 }),
+				createSegment({ key: "br", logPos: 22 }),
+			],
+		});
+		const dom = await placeAndRender(t);
+		const tl = dom.querySelector('[data-tote-key="tl"]') as HTMLElement;
+		const bl = dom.querySelector('[data-tote-key="bl"]') as HTMLElement;
+		bl.focus();
+		keydown(bl, "ArrowUp");
+		assert.strictEqual(document.activeElement, tl, "ArrowUp stays on the same column");
+		t.destroy();
+	},
+);
 
 QUnit.test("shell uses aria-labelledby pointing to the external header", async (assert: Assert) => {
 	const t = createTote({

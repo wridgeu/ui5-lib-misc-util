@@ -1,5 +1,6 @@
 import Control from "sap/ui/core/Control";
 import ItemNavigation from "sap/ui/core/delegate/ItemNavigation";
+import Localization from "sap/base/i18n/Localization";
 import Log from "sap/base/Log";
 import NoNavigationItemDelegate from "../NoNavigationItemDelegate";
 import ToteRenderer from "./ToteRenderer";
@@ -517,17 +518,28 @@ export default class Tote extends Control {
 		if (targetIndex >= 0) this._focusItem(targetIndex);
 	}
 
-	onsapnext(event: jQuery.Event): void {
+	onsapright(event: jQuery.Event): void {
 		event.preventDefault();
-		const code = (event.originalEvent as KeyboardEvent | undefined)?.key;
-		if (code === "ArrowDown") this._navigateSpatial("down");
-		else this._navigateSpatial("right");
+		// Physical ArrowRight should move focus visually right regardless of
+		// page direction. In RTL, column 1 is on the right, so "visually
+		// right" means a lower column index.
+		const direction = Localization.getRTL() ? "left" : "right";
+		this._navigateSpatial(direction);
 	}
 
-	onsapprevious(event: jQuery.Event): void {
+	onsapleft(event: jQuery.Event): void {
 		event.preventDefault();
-		const code = (event.originalEvent as KeyboardEvent | undefined)?.key;
-		if (code === "ArrowUp") this._navigateSpatial("up");
-		else this._navigateSpatial("left");
+		const direction = Localization.getRTL() ? "right" : "left";
+		this._navigateSpatial(direction);
+	}
+
+	onsapdown(event: jQuery.Event): void {
+		event.preventDefault();
+		this._navigateSpatial("down");
+	}
+
+	onsapup(event: jQuery.Event): void {
+		event.preventDefault();
+		this._navigateSpatial("up");
 	}
 }
