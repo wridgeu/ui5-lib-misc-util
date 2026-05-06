@@ -425,7 +425,7 @@ QUnit.test(
 );
 
 QUnit.test(
-	"showError() logs stack when an error object is provided",
+	"showError() forwards an Error instance to Log.error directly",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const logErrorStub = this.stub(Log, "error");
 		const handler = new MessageHandler();
@@ -434,7 +434,6 @@ QUnit.test(
 		const err = new Error("boom");
 		handler.showError("Save failed", { error: err });
 
-		assert.ok(logErrorStub.called, "Log.error was called for the error stack");
 		const call = logErrorStub
 			.getCalls()
 			.find(
@@ -443,9 +442,70 @@ QUnit.test(
 			);
 		assert.ok(call, "Log.error called with the message text in the log message");
 		assert.strictEqual(
+			call?.args[1],
+			err,
+			"Error object is forwarded as vDetails so UI5 prints the source-mapped stack",
+		);
+		assert.strictEqual(
 			call?.args[2],
 			"ui5.misc.util.messaging.MessageHandler",
 			"Log.error called with the component name as the third argument",
+		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"showError() serializes a non-Error error payload as JSON",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const logErrorStub = this.stub(Log, "error");
+		const handler = new MessageHandler();
+		this.stub(handler, "show");
+
+		const odataLikeRejection = {
+			statusCode: 400,
+			message: "Cannot confirm tasks of locked order 1000091",
+		};
+		handler.showError("Confirm failed", { error: odataLikeRejection });
+
+		const call = logErrorStub
+			.getCalls()
+			.find(
+				(c) =>
+					typeof c.args[0] === "string" &&
+					(c.args[0] as string).includes("Confirm failed"),
+			);
+		assert.ok(call, "Log.error called with the message text");
+		assert.strictEqual(
+			call?.args[1],
+			JSON.stringify(odataLikeRejection),
+			"non-Error payload is logged as JSON, not '[object Object]'",
+		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"showError() falls back to String(err) when JSON.stringify throws (circular)",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const logErrorStub = this.stub(Log, "error");
+		const handler = new MessageHandler();
+		this.stub(handler, "show");
+
+		const circular: Record<string, unknown> = { code: "X" };
+		circular.self = circular;
+		handler.showError("Boom", { error: circular });
+
+		const call = logErrorStub
+			.getCalls()
+			.find((c) => typeof c.args[0] === "string" && (c.args[0] as string).includes("Boom"));
+		assert.ok(call, "Log.error called with the message text");
+		assert.strictEqual(
+			call?.args[1],
+			String(circular),
+			"circular payload falls back to String(err) without throwing",
 		);
 
 		handler.destroy();

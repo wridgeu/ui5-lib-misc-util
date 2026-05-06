@@ -445,7 +445,11 @@ export default class MessageHandler extends BaseObject {
 
 	/**
 	 * Shows an error message. Defaults to BOX display mode.
-	 * When options.error is provided, logs the error stack trace before displaying.
+	 * When `options.error` is provided, logs it via `Log.error` before
+	 * displaying. `Error` instances are forwarded to `Log.error` directly so
+	 * the browser console renders the stack trace; strings pass through as-is;
+	 * any other payload is JSON-serialized (with a `String(err)` fallback if
+	 * serialization throws, e.g. on circular references).
 	 *
 	 * @param text - The plain message text (already translated if needed)
 	 * @param options - Optional display mode, title, persistence, and error object
@@ -465,8 +469,17 @@ export default class MessageHandler extends BaseObject {
 	public showError(text: string, options?: IShowErrorOptions): void {
 		if (options?.error) {
 			const err = options.error;
-			const stack = err instanceof Error ? err.stack : String(err);
-			Log.error(`MessageHandler.showError: ${text}`, stack, LOG_COMPONENT);
+			let details: string | Error;
+			if (err instanceof Error || typeof err === "string") {
+				details = err;
+			} else {
+				try {
+					details = JSON.stringify(err);
+				} catch {
+					details = String(err);
+				}
+			}
+			Log.error(`MessageHandler.showError: ${text}`, details, LOG_COMPONENT);
 		}
 		this.show({
 			type: MessageType.Error,
