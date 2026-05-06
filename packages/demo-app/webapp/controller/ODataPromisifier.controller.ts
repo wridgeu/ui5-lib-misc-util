@@ -1,5 +1,5 @@
 import JSONModel from "sap/ui/model/json/JSONModel";
-import { HTTPMethod } from "ui5/misc/util/odata/ODataV2ModelPromisifier";
+import ODataV2ModelPromisifier, { HTTPMethod } from "ui5/misc/util/odata/ODataV2ModelPromisifier";
 import BaseController from "./BaseController";
 
 const DEMO_ORDER_KEY = "/WarehouseOrderSet(Warehouse='1710',WarehouseOrder='1000001')";
@@ -16,8 +16,11 @@ interface IResultState {
  * @namespace demo.util.app.controller
  */
 export default class ODataPromisifier extends BaseController {
+	private _odata!: ODataV2ModelPromisifier;
+
 	public onInit(): void {
 		const view = this.getView()!;
+		this._odata = this.getOwnerComponent().getODataService();
 		const resultState: IResultState = {
 			operation: "",
 			status: "",
@@ -28,103 +31,85 @@ export default class ODataPromisifier extends BaseController {
 	}
 
 	public async onV2Read(): Promise<void> {
-		await this._run("read", () =>
-			this.getOwnerComponent().getODataService().read(DEMO_ORDER_KEY, {}),
-		);
+		await this._run("read", () => this._odata.read(DEMO_ORDER_KEY, {}));
 	}
 
 	public async onV2ReadExpand(): Promise<void> {
 		await this._run("read+expand", () =>
-			this.getOwnerComponent()
-				.getODataService()
-				.read(DEMO_ORDER_KEY, {
-					urlParameters: { $expand: "to_WarehouseTask" },
-				}),
+			this._odata.read(DEMO_ORDER_KEY, {
+				urlParameters: { $expand: "to_WarehouseTask" },
+			}),
 		);
 	}
 
 	public async onV2Create(): Promise<void> {
 		await this._run("create", () =>
-			this.getOwnerComponent()
-				.getODataService()
-				.create("/WarehouseOrderSet", {
-					Warehouse: "1710",
-					WarehouseOrder: "9999999",
-					WarehouseOrderStatus: "OPEN",
-					WarehouseOrderStatusName: "Open",
-					CreationDateTime: `/Date(${Date.now()})/`,
-					ExecutingResource: null,
-					TotalWeight: "1.000",
-					WeightUnit: "KG",
-				}),
+			this._odata.create("/WarehouseOrderSet", {
+				Warehouse: "1710",
+				WarehouseOrder: "9999999",
+				WarehouseOrderStatus: "OPEN",
+				WarehouseOrderStatusName: "Open",
+				CreationDateTime: `/Date(${Date.now()})/`,
+				ExecutingResource: null,
+				TotalWeight: "1.000",
+				WeightUnit: "KG",
+			}),
 		);
 	}
 
 	public async onV2Update(): Promise<void> {
 		await this._run("update", () =>
-			this.getOwnerComponent()
-				.getODataService()
-				.update(DEMO_CREATED_ORDER_KEY, { TotalWeight: "2.000" }),
+			this._odata.update(DEMO_CREATED_ORDER_KEY, { TotalWeight: "2.000" }),
 		);
 	}
 
 	public async onV2Remove(): Promise<void> {
-		await this._run("remove", () =>
-			this.getOwnerComponent().getODataService().remove(DEMO_CREATED_ORDER_KEY),
-		);
+		await this._run("remove", () => this._odata.remove(DEMO_CREATED_ORDER_KEY));
 	}
 
 	public async onV2Lock(): Promise<void> {
 		await this._run("LockWarehouseOrder", () =>
-			this.getOwnerComponent()
-				.getODataService()
-				.callFunction("/LockWarehouseOrder", {
-					httpMethod: HTTPMethod.POST,
-					urlParameters: { Warehouse: "1710", WarehouseOrder: "1000001" },
-				}),
+			this._odata.callFunction("/LockWarehouseOrder", {
+				httpMethod: HTTPMethod.POST,
+				urlParameters: { Warehouse: "1710", WarehouseOrder: "1000001" },
+			}),
 		);
 	}
 
 	public async onV2Unlock(): Promise<void> {
 		await this._run("UnlockWarehouseOrder", () =>
-			this.getOwnerComponent()
-				.getODataService()
-				.callFunction("/UnlockWarehouseOrder", {
-					httpMethod: HTTPMethod.POST,
-					urlParameters: { Warehouse: "1710", WarehouseOrder: "1000001" },
-				}),
+			this._odata.callFunction("/UnlockWarehouseOrder", {
+				httpMethod: HTTPMethod.POST,
+				urlParameters: { Warehouse: "1710", WarehouseOrder: "1000001" },
+			}),
 		);
 	}
 
 	public async onV2Confirm(): Promise<void> {
 		await this._run("ConfirmWarehouseTaskProduct", () =>
-			this.getOwnerComponent()
-				.getODataService()
-				.callFunction("/ConfirmWarehouseTaskProduct", {
-					httpMethod: HTTPMethod.POST,
-					urlParameters: {
-						Warehouse: "1710",
-						WarehouseTask: "2000002",
-						ActualQuantity: "1.000",
-						UnitOfMeasure: "PC",
-					},
-				}),
+			this._odata.callFunction("/ConfirmWarehouseTaskProduct", {
+				httpMethod: HTTPMethod.POST,
+				urlParameters: {
+					Warehouse: "1710",
+					WarehouseTask: "2000002",
+					ActualQuantity: "1.000",
+					UnitOfMeasure: "PC",
+				},
+			}),
 		);
 	}
 
 	public async onV2ConfirmLocked(): Promise<void> {
 		await this._run("ConfirmWarehouseTaskProduct (locked)", () =>
-			this.getOwnerComponent()
-				.getODataService()
-				.callFunction("/ConfirmWarehouseTaskProduct", {
-					httpMethod: HTTPMethod.POST,
-					urlParameters: {
-						Warehouse: "1710",
-						WarehouseTask: "2000010",
-						ActualQuantity: "1.000",
-						UnitOfMeasure: "PC",
-					},
-				}),
+			this._odata.callFunction("/ConfirmWarehouseTaskProduct", {
+				httpMethod: HTTPMethod.POST,
+				urlParameters: {
+					Warehouse: "1710",
+					WarehouseTask: "2000010",
+					ActualQuantity: "1.000",
+					UnitOfMeasure: "PC",
+				},
+			}),
 		);
 	}
 

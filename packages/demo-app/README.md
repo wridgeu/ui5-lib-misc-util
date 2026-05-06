@@ -220,7 +220,7 @@ See: [`Messaging.controller.ts` lines 91-104](webapp/controller/Messaging.contro
 ### Known gotchas
 
 - The display-mode XML control binds string keys (`"TOAST"`, `"BOX"`, `"POPOVER"`); the controller maps those to the `MessageDisplayMode` enum before calling `show()`. UI5 enums are runtime strings, so the mapping is a plain `Record<string, MessageDisplayMode>`.
-- `showError(text, { error })` writes `Log.error(text, err.stack, "ui5.misc.util.messaging.MessageHandler")` _before_ displaying. Drop the `error` property when the text is not derived from an exception.
+- `showError(text, { error })` writes `Log.error(text, err, "ui5.misc.util.messaging.MessageHandler")` _before_ displaying. `Error` instances are forwarded directly so the browser console renders the source-mapped stack; non-Error payloads (e.g. an OData rejection object) are JSON-serialized so the log entry shows the structured detail rather than `[object Object]`. Drop the `error` property when the text is not derived from an exception.
 - For i18n, resolve plain strings yourself and pass them in. The handler never reads an i18n bundle; see the `BaseController.showI18n` wrapper recipe in the lib README.
 
 ---
@@ -545,24 +545,30 @@ The demo imports `_debounce` from `sap/base/util/restricted/_debounce`, which is
 
 ### Recipe: promisified V2 CRUD
 
-`ODataV2ModelPromisifier` wraps the callback-based V2 model into Promise-returning methods. The demo runs each operation through a shared `_run(label, invoke)` helper that times and logs the result.
+`ODataV2ModelPromisifier` wraps the callback-based V2 model into Promise-returning methods. The component owns the service; the controller caches a reference at `onInit` and runs each operation through a shared `_run(label, invoke)` helper that times and logs the result.
 
 ```typescript
+private _odata!: ODataV2ModelPromisifier;
+
+public onInit(): void {
+    this._odata = this.getOwnerComponent().getODataService();
+}
+
 public async onV2Read(): Promise<void> {
-    await this._run("read", () => this.getOwnerComponent().getODataService().read(DEMO_ORDER_KEY, {}));
+    await this._run("read", () => this._odata.read(DEMO_ORDER_KEY, {}));
 }
 public async onV2ReadExpand(): Promise<void> {
     await this._run("read+expand", () =>
-        this.getOwnerComponent().getODataService().read(DEMO_ORDER_KEY, { urlParameters: { $expand: "to_WarehouseTask" } }));
+        this._odata.read(DEMO_ORDER_KEY, { urlParameters: { $expand: "to_WarehouseTask" } }));
 }
 public async onV2Create(): Promise<void> {
-    await this._run("create", () => this.getOwnerComponent().getODataService().create("/WarehouseOrderSet", { /* ... */ }));
+    await this._run("create", () => this._odata.create("/WarehouseOrderSet", { /* ... */ }));
 }
 public async onV2Update(): Promise<void> {
-    await this._run("update", () => this.getOwnerComponent().getODataService().update(DEMO_CREATED_ORDER_KEY, { TotalWeight: "2.000" }));
+    await this._run("update", () => this._odata.update(DEMO_CREATED_ORDER_KEY, { TotalWeight: "2.000" }));
 }
 public async onV2Remove(): Promise<void> {
-    await this._run("remove", () => this.getOwnerComponent().getODataService().remove(DEMO_CREATED_ORDER_KEY));
+    await this._run("remove", () => this._odata.remove(DEMO_CREATED_ORDER_KEY));
 }
 ```
 
@@ -575,7 +581,7 @@ The demo chains Lock, Unlock, and Confirm function imports. The "locked" variant
 ```typescript
 public async onV2Lock(): Promise<void> {
     await this._run("LockWarehouseOrder", () =>
-        this.getOwnerComponent().getODataService().callFunction("/LockWarehouseOrder", {
+        this._odata.callFunction("/LockWarehouseOrder", {
             httpMethod: HTTPMethod.POST,
             urlParameters: { Warehouse: "1710", WarehouseOrder: "1000001" },
         }),
@@ -583,7 +589,7 @@ public async onV2Lock(): Promise<void> {
 }
 public async onV2ConfirmLocked(): Promise<void> {
     await this._run("ConfirmWarehouseTaskProduct (locked)", () =>
-        this.getOwnerComponent().getODataService().callFunction("/ConfirmWarehouseTaskProduct", {
+        this._odata.callFunction("/ConfirmWarehouseTaskProduct", {
             httpMethod: HTTPMethod.POST,
             urlParameters: { Warehouse: "1710", WarehouseTask: "2000010", ActualQuantity: "1.000", UnitOfMeasure: "PC" },
         }),

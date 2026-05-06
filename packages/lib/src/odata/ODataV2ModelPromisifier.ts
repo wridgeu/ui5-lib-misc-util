@@ -4,6 +4,9 @@ import type Filter from "sap/ui/model/Filter";
 import type Sorter from "sap/ui/model/Sorter";
 import type ODataModel from "sap/ui/model/odata/v2/ODataModel";
 
+/** Tracker for an in-flight V2 request: aborts the underlying handle and rejects the wrapper Promise on destroy. */
+type PendingHandle = { abort(): void; reject(reason: unknown): void };
+
 /** HTTP methods supported by OData function imports. */
 export type HTTPMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export const HTTPMethod = {
@@ -127,7 +130,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 
 	private readonly _model: ODataModel;
 
-	private _pendingHandles: Set<{ abort(): void; reject(reason: unknown): void }> = new Set();
+	private _pendingHandles: Set<PendingHandle> = new Set();
 
 	/**
 	 * Creates a new promisifier wrapping the given OData V2 model.
@@ -219,7 +222,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 			// without TDZ if the model fires callbacks synchronously (test
 			// mocks; never V2's real XHR transport). `settled` prevents adding
 			// an already-finished entry to `_pendingHandles` in that case.
-			let entry: { abort(): void; reject(reason: unknown): void } | undefined;
+			let entry: PendingHandle | undefined;
 			let settled = false;
 			const release = () => {
 				settled = true;
@@ -271,7 +274,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 		parameters?: CreateParameters,
 	): Promise<T> {
 		return new Promise((resolve, reject) => {
-			let entry: { abort(): void; reject(reason: unknown): void } | undefined;
+			let entry: PendingHandle | undefined;
 			let settled = false;
 			const release = () => {
 				settled = true;
@@ -318,7 +321,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 		parameters?: UpdateParameters,
 	): Promise<T> {
 		return new Promise((resolve, reject) => {
-			let entry: { abort(): void; reject(reason: unknown): void } | undefined;
+			let entry: PendingHandle | undefined;
 			let settled = false;
 			const release = () => {
 				settled = true;
@@ -358,7 +361,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 */
 	public remove(path: string, parameters?: RemoveParameters): Promise<void> {
 		return new Promise((resolve, reject) => {
-			let entry: { abort(): void; reject(reason: unknown): void } | undefined;
+			let entry: PendingHandle | undefined;
 			let settled = false;
 			const release = () => {
 				settled = true;
@@ -408,7 +411,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 		parameters?: FunctionParameters,
 	): Promise<T> {
 		return new Promise((resolve, reject) => {
-			let entry: { abort(): void; reject(reason: unknown): void } | undefined;
+			let entry: PendingHandle | undefined;
 			let settled = false;
 			const release = () => {
 				settled = true;
@@ -482,7 +485,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 		parameters?: FunctionParameters,
 	): Promise<{ result: T; context: Context }> {
 		return new Promise((resolve, reject) => {
-			let entry: { abort(): void; reject(reason: unknown): void } | undefined;
+			let entry: PendingHandle | undefined;
 			let settled = false;
 			const release = () => {
 				settled = true;
