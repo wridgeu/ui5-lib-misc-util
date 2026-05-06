@@ -418,7 +418,13 @@ export default class AdvancedTablar extends Control {
 					sourceColumn: { type: "int" },
 					/** Source 1-based row at the start of the drag */
 					sourceRow: { type: "int" },
-					/** The native browser event (undefined for keyboard pickup) */
+					/**
+					 * The native event that originated this action. `DragEvent`
+					 * for mouse drag-start, `KeyboardEvent` for keyboard pickup
+					 * (Space), `undefined` for implicit-cancel paths (focusout,
+					 * dimension setters). Consumers narrowing on type should use
+					 * `instanceof`.
+					 */
 					browserEvent: { type: "object" },
 				},
 			},
@@ -434,7 +440,11 @@ export default class AdvancedTablar extends Control {
 					draggedItem: {
 						type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
 					},
-					/** The native browser event (undefined for keyboard cancel/drop) */
+					/**
+					 * The native event that ended the drag. `DragEvent` for mouse,
+					 * `KeyboardEvent` for keyboard drop (Space) or cancel (Escape),
+					 * `undefined` for implicit-cancel paths.
+					 */
 					browserEvent: { type: "object" },
 				},
 			},
@@ -474,7 +484,10 @@ export default class AdvancedTablar extends Control {
 					 * swaps; single-swap yields a length-1 array.
 					 */
 					displacedPlacements: { type: "object[]" },
-					/** The native browser event */
+					/**
+					 * The native event that originated this action. `DragEvent`
+					 * for mouse drop, `KeyboardEvent` for keyboard drop (Space).
+					 */
 					browserEvent: { type: "object" },
 				},
 			},
@@ -508,7 +521,10 @@ export default class AdvancedTablar extends Control {
 					displacedPlacements: { type: "object[]" },
 					/** The outcome of the drop */
 					result: { type: "object" },
-					/** The native browser event */
+					/**
+					 * The native event that originated this action. `DragEvent`
+					 * for mouse drop, `KeyboardEvent` for keyboard drop (Space).
+					 */
 					browserEvent: { type: "object" },
 				},
 			},
@@ -536,7 +552,11 @@ export default class AdvancedTablar extends Control {
 					 * footprint required a repositioning.
 					 */
 					newRow: { type: "int" },
-					/** The native browser event */
+					/**
+					 * The native event that originated this rotation. `KeyboardEvent`
+					 * for keyboard rotation (R); pointer event for mouse-driven
+					 * rotations.
+					 */
 					browserEvent: { type: "object" },
 				},
 			},
@@ -566,7 +586,10 @@ export default class AdvancedTablar extends Control {
 					newColumnSpan: { type: "int" },
 					/** Proposed new row span */
 					newRowSpan: { type: "int" },
-					/** The native pointer event; undefined for keyboard commits */
+					/**
+					 * The native event that originated this commit. Pointer event
+					 * for mouse commits, `KeyboardEvent` for keyboard commits.
+					 */
 					browserEvent: { type: "object" },
 				},
 			},
@@ -588,7 +611,10 @@ export default class AdvancedTablar extends Control {
 					newColumnSpan: { type: "int" },
 					/** New row span (already applied on the item when {@link #getDragDropAutoUpdate} is `true`) */
 					newRowSpan: { type: "int" },
-					/** The native pointer event; undefined for keyboard commits */
+					/**
+					 * The native event that originated this commit. Pointer event
+					 * for mouse commits, `KeyboardEvent` for keyboard commits.
+					 */
 					browserEvent: { type: "object" },
 				},
 			},
@@ -597,8 +623,6 @@ export default class AdvancedTablar extends Control {
 
 	static readonly renderer = AdvancedTablarRenderer;
 
-	private _dropIndicator!: HTMLElement | undefined;
-	private _indicatorGrid!: HTMLElement | undefined;
 	/**
 	 * Swap-destination overlay nodes, keyed by displaced item id. Reused across
 	 * drag-over updates (repositioned, not recreated); stale entries are
@@ -667,8 +691,6 @@ export default class AdvancedTablar extends Control {
 
 	init(): void {
 		super.init();
-		this._dropIndicator = undefined;
-		this._indicatorGrid = undefined;
 		this._swapDestinationIndicators = undefined;
 		this._resourceBundle = undefined;
 		this._dndConfigured = false;
@@ -711,21 +733,15 @@ export default class AdvancedTablar extends Control {
 	 * the CSS Grid, role=list, and the item cells. The control's own DOM ref
 	 * (`getDomRef()`) is the outer flex wrapper that also holds the optional
 	 * header block; pixel-to-cell math, computed-style track parsing, and the
-	 * indicator overlay all need the inner grid. Returns `null` before first
-	 * render.
-	 *
-	 * Anchored selector (`:scope > __shell > __grid`) so a nested
-	 * `AdvancedTablar` placed inside the `header` aggregation cannot be
-	 * resolved by mistake; the outer control's grid is always the direct
-	 * child of its own shell.
+	 * indicator overlay all need the inner grid. Resolved via the renderer's
+	 * stable `-grid` id suffix so a nested `AdvancedTablar` placed inside the
+	 * `header` aggregation cannot be picked up by mistake. Returns `null`
+	 * before first render.
 	 *
 	 * @internal
 	 */
 	private _getGridDomRef(): HTMLElement | null {
-		const root = this.getDomRef() as HTMLElement | null;
-		return root?.querySelector(
-			":scope > .ui5MiscUtilAdvancedTablar__shell > .ui5MiscUtilAdvancedTablar__grid",
-		) as HTMLElement | null;
+		return this.getDomRef("grid") as HTMLElement | null;
 	}
 
 	/**
@@ -1193,9 +1209,8 @@ export default class AdvancedTablar extends Control {
 	}
 
 	private _clearPointerResizeIndicator(item: AdvancedTablarItem): void {
-		if (this._dropIndicator) {
-			this._dropIndicator.style.display = "none";
-		}
+		const indicator = this.getDomRef("dropIndicator") as HTMLElement | null;
+		indicator?.classList.add("ui5MiscUtilAdvancedTablarDropIndicator--hidden");
 		const cellNode = item.getDomRef() as HTMLElement | null;
 		cellNode?.classList.remove(
 			"ui5MiscUtilAdvancedTablarCell--resizeAxisX",
@@ -1292,24 +1307,18 @@ export default class AdvancedTablar extends Control {
 
 	onAfterRendering(): void {
 		// Run any pending FLIP animation first so the displaced item starts
-		// transitioning before we touch indicator refs / event listeners.
+		// transitioning before we touch indicator-side state.
 		this._runPendingFlip();
 
-		// The overlay is described by the renderer and survives re-render,
-		// but any drop-indicator / swap-destination children we appended at
-		// drag time are ours to manage. Drop them so the next drag rebuilds
-		// fresh against the newly rendered grid (track sizes, padding, and
-		// item positions may all have changed). Clearing refs alone would
-		// risk leaving orphan DOM nodes behind on next drag.
-		// Keyboard drag cancellation is handled explicitly by the setColumns/
-		// setRows/setRotation setters; this hook only clears DOM-coupled state.
-		const overlay = (this.getDomRef() as HTMLElement | null)?.querySelector(
-			".ui5MiscUtilAdvancedTablarIndicatorGrid",
-		) as HTMLElement | null;
-		if (overlay) overlay.replaceChildren();
-		this._dropIndicator = undefined;
-		this._indicatorGrid = undefined;
-		this._swapDestinationIndicators = undefined;
+		// Overlay and primary drop-indicator are renderer-owned and resolved by
+		// id via `getDomRef`, so no stale-ref cleanup is needed. Any dynamic
+		// swap-destination overlays we appended during the previous drag are
+		// ours to manage; the renderer's stream omits them, so apiVersion 4
+		// already removes them from the DOM, but stale Map entries would
+		// still keep references alive. Clear the Map so the next drag rebuilds
+		// against the freshly rendered grid. Keyboard drag cancellation itself
+		// is handled explicitly by the setColumns/setRows/setRotation setters.
+		this._swapDestinationIndicators?.clear();
 
 		// Clamp focused index to valid range
 		const items = this.getItems();
@@ -1696,40 +1705,8 @@ export default class AdvancedTablar extends Control {
 		state: "valid" | "swap" | "blocked",
 		displacedPlacements: DisplacementPlacement[],
 	): void {
-		const gridRef = this._getGridDomRef();
-		if (!gridRef) return;
-
-		// Lazy-bind the overlay on first drag. The renderer describes an empty
-		// `.ui5MiscUtilAdvancedTablarIndicatorGrid` as the last grid child, so
-		// the overlay element itself outlives re-renders. `position: absolute`
-		// keeps it out of flow, so the parent's grid auto-sizing is
-		// unaffected. Reading the parent's computed style at first attach
-		// (not at drag start) lets any drag-scoped CSS class that changes
-		// scrollbar width or overflow take effect first, so the mirror grid's
-		// tracks match what the parent is actually laying out.
-		if (!this._indicatorGrid) {
-			// Anchored selector so a nested AdvancedTablar inside the `header`
-			// aggregation cannot have its own indicator grid resolved by
-			// mistake; the overlay is always a direct child of this grid.
-			const overlay = gridRef.querySelector(
-				":scope > .ui5MiscUtilAdvancedTablarIndicatorGrid",
-			) as HTMLElement | null;
-			if (!overlay) return;
-			this._indicatorGrid = overlay;
-
-			this._dropIndicator = document.createElement("div");
-			this._dropIndicator.classList.add("ui5MiscUtilAdvancedTablarDropIndicator");
-			this._indicatorGrid.appendChild(this._dropIndicator);
-
-			this._swapDestinationIndicators = new Map();
-
-			const computed = getComputedStyle(gridRef);
-			this._indicatorGrid.style.gridTemplateColumns = computed.gridTemplateColumns;
-			this._indicatorGrid.style.gridTemplateRows = computed.gridTemplateRows;
-			this._indicatorGrid.style.gap =
-				computed.gap || `${computed.rowGap} ${computed.columnGap}`;
-			this._indicatorGrid.style.padding = `${computed.paddingTop} ${computed.paddingRight} ${computed.paddingBottom} ${computed.paddingLeft}`;
-		}
+		const indicator = this._resolveDropIndicatorEl();
+		if (!indicator) return;
 
 		// The primary indicator always represents the dragged item at its drop
 		// target; consistent across valid / swap / blocked. The displaced
@@ -1754,9 +1731,7 @@ export default class AdvancedTablar extends Control {
 		// indicators visible on the part of the span that fits and
 		// invisible on the overflow, without freezing the indicator at
 		// the last valid placement (which felt like the drag was stuck).
-		const indicator = this._dropIndicator!;
-		// Cancel paths hide the indicator with `display: none`; reset on reuse.
-		indicator.style.display = "";
+		indicator.classList.remove("ui5MiscUtilAdvancedTablarDropIndicator--hidden");
 		indicator.style.gridColumn = `${rotated.column} / span ${rotated.columnSpan}`;
 		indicator.style.gridRow = `${rotated.row} / span ${rotated.rowSpan}`;
 
@@ -1794,8 +1769,10 @@ export default class AdvancedTablar extends Control {
 		state: "valid" | "swap" | "blocked",
 		displacedPlacements: DisplacementPlacement[],
 	): void {
+		const overlay = this.getDomRef("indicatorOverlay") as HTMLElement | null;
+		if (!overlay) return;
+		this._swapDestinationIndicators ??= new Map();
 		const overlays = this._swapDestinationIndicators;
-		if (!overlays || !this._indicatorGrid) return;
 
 		const showDestinations = state === "swap" && this.getShowSwapDestination();
 		const wanted = showDestinations ? displacedPlacements : [];
@@ -1814,7 +1791,7 @@ export default class AdvancedTablar extends Control {
 			if (!node) {
 				node = document.createElement("div");
 				node.classList.add("ui5MiscUtilAdvancedTablarSwapDestination");
-				this._indicatorGrid.appendChild(node);
+				overlay.appendChild(node);
 				overlays.set(id, node);
 			}
 			const destSpans = p.item.getEffectiveSpans();
@@ -1835,19 +1812,54 @@ export default class AdvancedTablar extends Control {
 		}
 	}
 
+	/**
+	 * Resolves the renderer-owned drop-indicator element via its
+	 * `<controlId>-dropIndicator` id and syncs the overlay's grid template +
+	 * padding to the grid's resolved computed values. The overlay
+	 * (`position: absolute; inset: 0`) covers the grid's full box including
+	 * padding, and its flex tracks would otherwise resolve to different pixel
+	 * widths than the grid's tracks, causing horizontal drift across columns.
+	 *
+	 * No caching: with stable ids the lookup is a single
+	 * `document.getElementById` per call. The sync runs every call so
+	 * drag-scoped CSS classes that change scrollbar width or overflow take
+	 * effect on the next dragover frame.
+	 */
+	private _resolveDropIndicatorEl(): HTMLElement | null {
+		const gridRef = this._getGridDomRef();
+		const overlay = this.getDomRef("indicatorOverlay") as HTMLElement | null;
+		const indicator = this.getDomRef("dropIndicator") as HTMLElement | null;
+		if (!gridRef || !overlay || !indicator) return null;
+		const computed = getComputedStyle(gridRef);
+		overlay.style.gridTemplateColumns = computed.gridTemplateColumns;
+		overlay.style.gridTemplateRows = computed.gridTemplateRows;
+		overlay.style.gap = computed.gap || `${computed.rowGap} ${computed.columnGap}`;
+		overlay.style.padding = `${computed.paddingTop} ${computed.paddingRight} ${computed.paddingBottom} ${computed.paddingLeft}`;
+		return indicator;
+	}
+
 	private _removeDropIndicator(): void {
+		// Swap-destination overlays are dynamically created (one per displaced
+		// placement) so they are still imperatively removed.
 		if (this._swapDestinationIndicators) {
 			for (const node of this._swapDestinationIndicators.values()) node.remove();
-			this._swapDestinationIndicators = undefined;
+			this._swapDestinationIndicators.clear();
 		}
-		if (this._dropIndicator) {
-			this._dropIndicator.remove();
-			this._dropIndicator = undefined;
+		// The primary indicator is renderer-owned and resolved by id: hide it
+		// and reset its per-drag inline styles/state classes instead of
+		// removing it from the DOM.
+		const indicator = this.getDomRef("dropIndicator") as HTMLElement | null;
+		if (indicator) {
+			indicator.classList.add("ui5MiscUtilAdvancedTablarDropIndicator--hidden");
+			indicator.classList.remove(
+				"ui5MiscUtilAdvancedTablarDropIndicator--valid",
+				"ui5MiscUtilAdvancedTablarDropIndicator--swap",
+				"ui5MiscUtilAdvancedTablarDropIndicator--blocked",
+			);
+			indicator.style.gridColumn = "";
+			indicator.style.gridRow = "";
+			indicator.textContent = "";
 		}
-		// Overlay is described DOM owned by the renderer; leave it in place.
-		// Drop the ref so the next drag re-queries and re-syncs computed
-		// styles (track widths may have changed since the last drag).
-		this._indicatorGrid = undefined;
 	}
 
 	private _onDrop(event: DropInfo$DropEvent): void {
@@ -2177,7 +2189,9 @@ export default class AdvancedTablar extends Control {
 		// is routed to `onsapspacemodifiers` and handles the toggle / commit
 		// itself; this branch covers the no-modifier commit path.
 		if (this._keyboardResizeState) {
-			this._executeKeyboardResizeCommit(event.originalEvent);
+			this._executeKeyboardResizeCommit(
+				(event.originalEvent as KeyboardEvent | undefined) ?? undefined,
+			);
 			return;
 		}
 
@@ -2186,9 +2200,10 @@ export default class AdvancedTablar extends Control {
 			return;
 		}
 
+		const keyboardEvent = (event.originalEvent as KeyboardEvent | undefined) ?? undefined;
 		// Space toggles: pick up if idle, drop if dragging
 		if (this._keyboardDragState) {
-			this._executeKeyboardDrop();
+			this._executeKeyboardDrop(keyboardEvent);
 			return;
 		}
 
@@ -2201,7 +2216,7 @@ export default class AdvancedTablar extends Control {
 			draggedItem: item,
 			sourceColumn: item.getColumn(),
 			sourceRow: item.getRow(),
-			browserEvent: undefined,
+			browserEvent: keyboardEvent,
 		});
 		if (!allowed) return;
 
@@ -2264,8 +2279,8 @@ export default class AdvancedTablar extends Control {
 		// Mutual exclusion with any other in-flight gesture. Keyboard events
 		// are not subject to pointer capture, so a user holding a pointer
 		// drag and pressing Shift+Space could otherwise stack a keyboard
-		// resize on top of the pointer one (sharing `_dropIndicator` and
-		// leaving the pointer state zombified until pointerup).
+		// resize on top of the pointer one (sharing the renderer-owned
+		// indicator and leaving the pointer state zombified until pointerup).
 		if (this._pointerResizeState) {
 			this._cancelPointerResize();
 		}
@@ -2719,7 +2734,7 @@ export default class AdvancedTablar extends Control {
 		});
 	}
 
-	private _executeKeyboardDrop(): void {
+	private _executeKeyboardDrop(keyboardEvent?: KeyboardEvent): void {
 		const state = this._keyboardDragState;
 		if (!state) return;
 
@@ -2743,7 +2758,7 @@ export default class AdvancedTablar extends Control {
 		const resolved = this._resolveDropAction(draggedItem, targetCol, targetRow, draggedSpans);
 
 		if (resolved.action === "blocked") {
-			this._cancelKeyboardDrag();
+			this._cancelKeyboardDrag(keyboardEvent);
 			this.fireDrop({
 				draggedItem,
 				sourceColumn: sourceCol,
@@ -2756,7 +2771,7 @@ export default class AdvancedTablar extends Control {
 					success: false,
 					reason: "Target position is occupied",
 				} as AdvancedTablarDragResult,
-				browserEvent: undefined,
+				browserEvent: keyboardEvent,
 			});
 			return;
 		}
@@ -2768,10 +2783,10 @@ export default class AdvancedTablar extends Control {
 			occupyingItems: resolved.occupyingItems,
 			action: resolved.action,
 			displacedPlacements: resolved.displacedPlacements,
-			browserEvent: undefined,
+			browserEvent: keyboardEvent,
 		});
 
-		this._cancelKeyboardDrag();
+		this._cancelKeyboardDrag(keyboardEvent);
 
 		let result: AdvancedTablarDragResult;
 		let committedPlacements: DisplacementPlacement[] = [];
@@ -2807,7 +2822,7 @@ export default class AdvancedTablar extends Control {
 			occupyingItems: resolved.occupyingItems,
 			displacedPlacements: committedPlacements,
 			result,
-			browserEvent: undefined,
+			browserEvent: keyboardEvent,
 		});
 
 		if (result.success) {
@@ -2822,7 +2837,7 @@ export default class AdvancedTablar extends Control {
 		}
 	}
 
-	private _cancelKeyboardDrag(): void {
+	private _cancelKeyboardDrag(keyboardEvent?: KeyboardEvent): void {
 		if (!this._keyboardDragState) return;
 
 		const item = this._keyboardDragState.draggedItem;
@@ -2838,7 +2853,7 @@ export default class AdvancedTablar extends Control {
 		// Fire dragEnd after state is cleared so consumer-side cleanup runs
 		// against a clean drag state. Covers both Esc-cancel and the implicit
 		// teardown inside _executeKeyboardDrop.
-		this.fireDragEnd({ draggedItem: item, browserEvent: undefined });
+		this.fireDragEnd({ draggedItem: item, browserEvent: keyboardEvent });
 	}
 
 	/**
@@ -2852,19 +2867,18 @@ export default class AdvancedTablar extends Control {
 	private _cancelKeyboardResize(): void {
 		if (!this._keyboardResizeState) return;
 		this._keyboardResizeState = undefined;
-		const gridRef = this._getGridDomRef();
-		if (this._dropIndicator && gridRef) {
-			this._dropIndicator.style.display = "none";
-		}
+		const indicator = this.getDomRef("dropIndicator") as HTMLElement | null;
+		indicator?.classList.add("ui5MiscUtilAdvancedTablarDropIndicator--hidden");
 	}
 
-	private _executeKeyboardResizeCommit(browserEvent: object | undefined): void {
+	private _executeKeyboardResizeCommit(keyboardEvent: KeyboardEvent | undefined): void {
 		const state = this._keyboardResizeState;
 		if (!state) return;
 		const { item, proposedColSpan, proposedRowSpan } = state;
 		this._keyboardResizeState = undefined;
-		if (this._dropIndicator) this._dropIndicator.style.display = "none";
-		this._commitResize(item, proposedColSpan, proposedRowSpan, browserEvent);
+		const indicator = this.getDomRef("dropIndicator") as HTMLElement | null;
+		indicator?.classList.add("ui5MiscUtilAdvancedTablarDropIndicator--hidden");
+		this._commitResize(item, proposedColSpan, proposedRowSpan, keyboardEvent);
 	}
 
 	private _adjustKeyboardResize(dCol: number, dRow: number): void {
@@ -3038,7 +3052,7 @@ export default class AdvancedTablar extends Control {
 		event.preventDefault();
 		event.stopPropagation();
 		const item = this._keyboardDragState.draggedItem;
-		this._cancelKeyboardDrag();
+		this._cancelKeyboardDrag((event.originalEvent as KeyboardEvent | undefined) ?? undefined);
 		const idx = this.getItems().indexOf(item);
 		if (idx >= 0) this._focusItem(idx);
 		this._announce("ADVANCEDTABLAR_A11Y_DROP_CANCELLED");
@@ -3127,7 +3141,7 @@ export default class AdvancedTablar extends Control {
 			newRotation,
 			newColumn: newCol,
 			newRow: newRow,
-			browserEvent: event,
+			browserEvent: (event.originalEvent as KeyboardEvent | undefined) ?? undefined,
 		});
 
 		if (!allowed) return;

@@ -454,6 +454,12 @@
 	color: var(--sapNegativeTextColor);
 }
 
+// Default state: indicator is renderer-owned and always present in the DOM.
+// Toggled to display:none until a drag pickup writes the position/state.
+.ui5MiscUtilAdvancedTablarDropIndicator--hidden {
+	display: none;
+}
+
 // Outer wrapper has no radius of its own; class kept as a selector target for consumers / tests.
 .ui5MiscUtilAdvancedTablar--sharp {
 }

@@ -40,14 +40,15 @@ function safeTrack(value: string): string {
  * labelling source is present), and the list container (`role=list`)
  * holding cells, debug overlay, and indicator overlay.
  *
- * DOM structure:
- *   .ui5MiscUtilAdvancedTablar              layout wrapper, flex column
- *     .ui5MiscUtilAdvancedTablar__header    (optional) title + subtitle above shell
- *     .ui5MiscUtilAdvancedTablar__shell     bordered, design variant (role=region when labelled)
- *       .ui5MiscUtilAdvancedTablar__grid    CSS grid, role=list
- *         debug-grid overlay (optional)
- *         item cells (role=listitem)
- *         indicator overlay (aria-hidden)
+ * DOM structure (every element carries a control-relative id):
+ *   #{id}                                .ui5MiscUtilAdvancedTablar              layout wrapper, flex column
+ *     #{id}-header (optional)            .ui5MiscUtilAdvancedTablar__header      title + subtitle above shell
+ *     #{id}-shell                        .ui5MiscUtilAdvancedTablar__shell       bordered, design variant (role=region when labelled)
+ *       #{id}-grid                       .ui5MiscUtilAdvancedTablar__grid        CSS grid, role=list
+ *         #{id}-debugGrid (optional)     .ui5MiscUtilAdvancedTablarDebugGrid     debug overlay
+ *         #{itemId}                      .ui5MiscUtilAdvancedTablarCell          item cells (role=listitem)
+ *         #{id}-indicatorOverlay         .ui5MiscUtilAdvancedTablarIndicatorGrid drop-indicator overlay
+ *           #{id}-dropIndicator          .ui5MiscUtilAdvancedTablarDropIndicator initially `--hidden`
  *
  * ARIA choice: `role=list` / `role=listitem` matches `sap.f.GridContainer`
  * and the APG list pattern. Grid pattern requires `grid > row > gridcell`
@@ -79,9 +80,6 @@ const AdvancedTablarRenderer = {
 		const height = control.getHeight();
 		const isSharp = control.getCornerShape() === "Sharp";
 
-		rm.openStart("div", control);
-		rm.class("ui5MiscUtilAdvancedTablar");
-		if (isSharp) rm.class("ui5MiscUtilAdvancedTablar--sharp");
 		// Smart sizing default: when cell tracks are fixed-unit (`rem`, `px`,
 		// etc.) the grid has an intrinsic size, so mark the root so CSS can
 		// apply `fit-content`. When tracks are flexible (`1fr`, `50%`) they
@@ -89,6 +87,8 @@ const AdvancedTablarRenderer = {
 		// stretching. The `width` / `height` properties and the
 		// `--ui5MiscUtilAdvancedTablar-width` / `-height` CSS custom properties
 		// always win over these defaults.
+		rm.openStart("div", control).class("ui5MiscUtilAdvancedTablar");
+		if (isSharp) rm.class("ui5MiscUtilAdvancedTablar--sharp");
 		if (!isFlexibleTrack(cellWidth)) rm.class("ui5MiscUtilAdvancedTablar--fitWidth");
 		if (!isFlexibleTrack(cellHeight)) rm.class("ui5MiscUtilAdvancedTablar--fitHeight");
 		if (width) rm.style("width", width);
@@ -136,9 +136,9 @@ const AdvancedTablarRenderer = {
 		const headerId = AdvancedTablarRenderer._headerIdIfPresent(control);
 		const hasExternalLabel = control.getAriaLabelledBy().length > 0;
 
-		rm.openStart("div");
-		rm.class("ui5MiscUtilAdvancedTablar__shell");
-		rm.class(`ui5MiscUtilAdvancedTablar__shell--design-${design.toLowerCase()}`);
+		rm.openStart("div", `${control.getId()}-shell`)
+			.class("ui5MiscUtilAdvancedTablar__shell")
+			.class(`ui5MiscUtilAdvancedTablar__shell--design-${design.toLowerCase()}`);
 		if (isSharp) rm.class("ui5MiscUtilAdvancedTablar__shell--sharp");
 		const shellA11y: Record<string, unknown> = {};
 		if (headerId || hasExternalLabel) {
@@ -170,39 +170,40 @@ const AdvancedTablarRenderer = {
 		const gap = control.getGap();
 		const rotation = control.getRotation();
 		const isSharp = control.getCornerShape() === "Sharp";
+		const controlId = control.getId();
 
 		// For 90/270 rotation, swap physical rows and columns
 		const isRotated = rotation === 90 || rotation === 270;
 		const physicalCols = isRotated ? rows : columns;
 		const physicalRows = isRotated ? columns : rows;
 
-		rm.openStart("div");
-		rm.class("ui5MiscUtilAdvancedTablar__grid");
-		rm.accessibilityState({ role: "list" });
-		rm.style("display", "grid");
-		rm.style("grid-template-columns", `repeat(${physicalCols}, ${safeTrack(cellWidth)})`);
-		rm.style("grid-template-rows", `repeat(${physicalRows}, ${safeTrack(cellHeight)})`);
-		rm.style("gap", gap);
-		rm.openEnd();
+		rm.openStart("div", `${controlId}-grid`)
+			.class("ui5MiscUtilAdvancedTablar__grid")
+			.accessibilityState({ role: "list" })
+			.style("display", "grid")
+			.style("grid-template-columns", `repeat(${physicalCols}, ${safeTrack(cellWidth)})`)
+			.style("grid-template-rows", `repeat(${physicalRows}, ${safeTrack(cellHeight)})`)
+			.style("gap", gap)
+			.openEnd();
 
 		// Render debug grid overlay in a separate stacking layer. Uses
 		// the same `safeTrack` wrap as the main grid so the overlay mirrors
 		// the real track layout (shrinking with the container instead of
 		// overflowing past it).
 		if (control.getShowGrid()) {
-			rm.openStart("div");
-			rm.class("ui5MiscUtilAdvancedTablarDebugGrid");
-			rm.style("grid-template-columns", `repeat(${physicalCols}, ${safeTrack(cellWidth)})`);
-			rm.style("grid-template-rows", `repeat(${physicalRows}, ${safeTrack(cellHeight)})`);
-			rm.style("gap", gap);
-			rm.openEnd();
+			rm.openStart("div", `${controlId}-debugGrid`)
+				.class("ui5MiscUtilAdvancedTablarDebugGrid")
+				.style("grid-template-columns", `repeat(${physicalCols}, ${safeTrack(cellWidth)})`)
+				.style("grid-template-rows", `repeat(${physicalRows}, ${safeTrack(cellHeight)})`)
+				.style("gap", gap)
+				.openEnd();
 			for (let r = 1; r <= physicalRows; r++) {
 				for (let c = 1; c <= physicalCols; c++) {
-					rm.openStart("div");
-					rm.class("ui5MiscUtilAdvancedTablarDebugGrid__cell");
-					rm.style("grid-column", String(c));
-					rm.style("grid-row", String(r));
-					rm.openEnd();
+					rm.openStart("div", `${controlId}-debugCell-${c}-${r}`)
+						.class("ui5MiscUtilAdvancedTablarDebugGrid__cell")
+						.style("grid-column", String(c))
+						.style("grid-row", String(r))
+						.openEnd();
 					rm.close("div");
 				}
 			}
@@ -255,21 +256,21 @@ const AdvancedTablarRenderer = {
 				);
 			}
 
-			rm.openStart("div", item);
-			rm.attr("data-advancedtablar-key", item.getKey());
-			rm.attr("data-advancedtablar-col", String(item.getColumn()));
-			rm.attr("data-advancedtablar-row", String(item.getRow()));
-			rm.attr("tabindex", itemIndex === focusedItemIndex ? "0" : "-1");
 			// role=listitem with posinset/setsize. aria-label is not reliably
 			// read on listitem across AT (see NVDA #10324), so state is
 			// announced via a visually-hidden span inside the cell body and
 			// title is the visible cell content. This keeps the accessible
 			// name content-based, which is consistently honoured by AT.
-			rm.accessibilityState(item, {
-				role: "listitem",
-				posinset: itemIndex + 1,
-				setsize: items.length,
-			});
+			rm.openStart("div", item)
+				.attr("data-advancedtablar-key", item.getKey())
+				.attr("data-advancedtablar-col", String(item.getColumn()))
+				.attr("data-advancedtablar-row", String(item.getRow()))
+				.attr("tabindex", itemIndex === focusedItemIndex ? "0" : "-1")
+				.accessibilityState(item, {
+					role: "listitem",
+					posinset: itemIndex + 1,
+					setsize: items.length,
+				});
 			if (control.getDragDropEnabled()) {
 				// WCAG 2.1.4 exception "active only on focus" applies: the
 				// `R` rotation only fires when a cell has focus, so the
@@ -277,16 +278,12 @@ const AdvancedTablarRenderer = {
 				rm.attr("aria-keyshortcuts", "r");
 			}
 			rm.class("ui5MiscUtilAdvancedTablarCell");
-			if (item.getState()) {
-				rm.class(`ui5MiscUtilAdvancedTablarCell--${item.getState()}`);
-			}
+			if (item.getState()) rm.class(`ui5MiscUtilAdvancedTablarCell--${item.getState()}`);
 			if (isSharp) rm.class("ui5MiscUtilAdvancedTablarCell--sharp");
-			if (item.getLocked()) {
-				rm.class("ui5MiscUtilAdvancedTablarCell--locked");
-			}
-			rm.style("grid-column", `${rotated.column} / span ${clampedColumnSpan}`);
-			rm.style("grid-row", `${rotated.row} / span ${clampedRowSpan}`);
-			rm.openEnd();
+			if (item.getLocked()) rm.class("ui5MiscUtilAdvancedTablarCell--locked");
+			rm.style("grid-column", `${rotated.column} / span ${clampedColumnSpan}`)
+				.style("grid-row", `${rotated.row} / span ${clampedRowSpan}`)
+				.openEnd();
 
 			// Render content: custom content or default title/subtitle
 			const content = item.getContent();
@@ -298,16 +295,16 @@ const AdvancedTablarRenderer = {
 				const title = item.getTitle();
 				const subtitle = item.getSubtitle();
 				if (title) {
-					rm.openStart("span");
-					rm.class("ui5MiscUtilAdvancedTablarCell__title");
-					rm.openEnd();
+					rm.openStart("span", `${item.getId()}-title`)
+						.class("ui5MiscUtilAdvancedTablarCell__title")
+						.openEnd();
 					rm.text(title);
 					rm.close("span");
 				}
 				if (subtitle) {
-					rm.openStart("span");
-					rm.class("ui5MiscUtilAdvancedTablarCell__subtitle");
-					rm.openEnd();
+					rm.openStart("span", `${item.getId()}-subtitle`)
+						.class("ui5MiscUtilAdvancedTablarCell__subtitle")
+						.openEnd();
 					rm.text(subtitle);
 					rm.close("span");
 				}
@@ -317,9 +314,9 @@ const AdvancedTablarRenderer = {
 			// "title, subtitle, state" (or "<custom content>, state").
 			const state = item.getState();
 			if (state) {
-				rm.openStart("span");
-				rm.class("ui5MiscUtilAdvancedTablarCell__a11yText");
-				rm.openEnd();
+				rm.openStart("span", `${item.getId()}-a11yState`)
+					.class("ui5MiscUtilAdvancedTablarCell__a11yText")
+					.openEnd();
 				rm.text(state);
 				rm.close("span");
 			}
@@ -327,13 +324,13 @@ const AdvancedTablarRenderer = {
 			const showResizeGrip =
 				control.getResizeEnabled() && item.getResizable() && !item.getLocked();
 			if (showResizeGrip) {
-				rm.openStart("span");
-				rm.class("ui5MiscUtilAdvancedTablarCell__resizeGrip");
-				rm.attr("aria-hidden", "true");
-				// data-attribute is what the AdvancedTablar pointer handler looks for
-				// to disambiguate grip pointer-down from cell pointer-down.
-				rm.attr("data-advancedtablar-resize-grip", "");
-				rm.openEnd();
+				// data-attribute is what the AdvancedTablar pointer handler looks
+				// for to disambiguate grip pointer-down from cell pointer-down.
+				rm.openStart("span", `${item.getId()}-resizeGrip`)
+					.class("ui5MiscUtilAdvancedTablarCell__resizeGrip")
+					.attr("aria-hidden", "true")
+					.attr("data-advancedtablar-resize-grip", "")
+					.openEnd();
 				rm.close("span");
 			}
 
@@ -346,11 +343,16 @@ const AdvancedTablarRenderer = {
 	},
 
 	/**
-	 * Renders the drop-indicator overlay as the grid's last child. The element
-	 * is described empty; `AdvancedTablar` injects the active drop-indicator
-	 * and swap-destination children at drag time and clears them on drag end.
-	 * Grid-template and padding are synced from the grid's computed styles on
-	 * first drag so the overlay tracks align 1:1 with the real grid.
+	 * Renders the drop-indicator overlay as the grid's last child, with the
+	 * primary drop-indicator emitted up front in `--hidden` state.
+	 * `AdvancedTablar` toggles visibility, position, and text via
+	 * `_updateDropIndicator` / `_clearDropIndicator` without ever creating or
+	 * removing the indicator DOM, so the element is always renderer-owned and
+	 * survives apiVersion 4 in-place patching by construction. Swap-destination
+	 * overlays remain dynamically created per displaced item; they are cleared
+	 * explicitly in `_clearDropIndicator` and on re-render. Grid-template and
+	 * padding are synced from the grid's computed styles on first drag so the
+	 * overlay tracks align 1:1 with the real grid.
 	 *
 	 * Exposed as a separate renderer method so subclasses can extend the
 	 * overlay (e.g. add screen-reader affordances, structural wrappers) by
@@ -359,15 +361,21 @@ const AdvancedTablarRenderer = {
 	 * @param rm - the active render manager
 	 * @param control - the `AdvancedTablar` instance being rendered
 	 */
-	renderIndicatorOverlay(rm: RenderManager, _control: AdvancedTablar): void {
-		rm.openStart("div");
-		rm.class("ui5MiscUtilAdvancedTablarIndicatorGrid");
-		// aria-hidden so AT does not traverse the indicator overlay when
-		// walking the list. Drop-state transitions are announced via
-		// `InvisibleMessage` (polite live region), so the on-screen
-		// indicator text doubles up on the reading cursor otherwise.
-		rm.attr("aria-hidden", "true");
-		rm.openEnd();
+	renderIndicatorOverlay(rm: RenderManager, control: AdvancedTablar): void {
+		const controlId = control.getId();
+		// aria-hidden so AT does not traverse the overlay when walking the list.
+		// Drop-state transitions are announced via `InvisibleMessage` (polite
+		// live region); a duplicate on-screen indicator text would double up
+		// on the reading cursor otherwise.
+		rm.openStart("div", `${controlId}-indicatorOverlay`)
+			.class("ui5MiscUtilAdvancedTablarIndicatorGrid")
+			.attr("aria-hidden", "true")
+			.openEnd();
+		rm.openStart("div", `${controlId}-dropIndicator`)
+			.class("ui5MiscUtilAdvancedTablarDropIndicator")
+			.class("ui5MiscUtilAdvancedTablarDropIndicator--hidden")
+			.openEnd();
+		rm.close("div");
 		rm.close("div");
 	},
 
@@ -379,23 +387,22 @@ const AdvancedTablarRenderer = {
 	 * text-align rule in the LESS sheet picks it up.
 	 */
 	_renderHeaderProperties(rm: RenderManager, control: AdvancedTablar, title: string): void {
-		const headerId = AdvancedTablarRenderer._headerId(control);
+		const headerId = `${control.getId()}-header`;
 		const cssAlign = Renderer.getTextAlign(control.getHeaderTextAlign(), TextDirection.Inherit);
-		rm.openStart("div");
-		rm.attr("id", headerId);
-		rm.class("ui5MiscUtilAdvancedTablar__header");
-		rm.style("--ui5MiscUtilAdvancedTablar-headerAlign", cssAlign);
-		rm.openEnd();
-		rm.openStart("span");
-		rm.class("ui5MiscUtilAdvancedTablar__title");
-		rm.openEnd();
+		rm.openStart("div", headerId)
+			.class("ui5MiscUtilAdvancedTablar__header")
+			.style("--ui5MiscUtilAdvancedTablar-headerAlign", cssAlign)
+			.openEnd();
+		rm.openStart("span", `${headerId}-title`)
+			.class("ui5MiscUtilAdvancedTablar__title")
+			.openEnd();
 		rm.text(title);
 		rm.close("span");
 		const subtitle = control.getSubtitle();
 		if (subtitle !== "") {
-			rm.openStart("span");
-			rm.class("ui5MiscUtilAdvancedTablar__subtitle");
-			rm.openEnd();
+			rm.openStart("span", `${headerId}-subtitle`)
+				.class("ui5MiscUtilAdvancedTablar__subtitle")
+				.openEnd();
 			rm.text(subtitle);
 			rm.close("span");
 		}
@@ -411,11 +418,9 @@ const AdvancedTablarRenderer = {
 		control: AdvancedTablar,
 		customHeader: Control[],
 	): void {
-		const headerId = AdvancedTablarRenderer._headerId(control);
-		rm.openStart("div");
-		rm.attr("id", headerId);
-		rm.class("ui5MiscUtilAdvancedTablar__header");
-		rm.openEnd();
+		rm.openStart("div", `${control.getId()}-header`)
+			.class("ui5MiscUtilAdvancedTablar__header")
+			.openEnd();
 		for (const child of customHeader) {
 			rm.renderControl(child);
 		}
@@ -423,22 +428,14 @@ const AdvancedTablarRenderer = {
 	},
 
 	/**
-	 * Returns the stable header element id for a given control instance.
-	 * The id-format contract: `<controlId>-header`.
-	 */
-	_headerId(control: AdvancedTablar): string {
-		return `${control.getId()}-header`;
-	},
-
-	/**
-	 * Returns the header id when a header will be rendered (either path), or
-	 * null when no header is emitted. Used by renderShell to conditionally set
-	 * aria-labelledby without ever pointing at a missing element.
+	 * Returns the header id (`<controlId>-header`) when a header will be
+	 * rendered (either path), or `null` when no header is emitted. Used by
+	 * `renderShell` to set `aria-labelledby` only when a referenceable
+	 * element will exist.
 	 */
 	_headerIdIfPresent(control: AdvancedTablar): string | null {
-		if (control.getHeader().length > 0) return AdvancedTablarRenderer._headerId(control);
-		if (control.getTitle() !== "") return AdvancedTablarRenderer._headerId(control);
-		return null;
+		if (control.getHeader().length === 0 && control.getTitle() === "") return null;
+		return `${control.getId()}-header`;
 	},
 };
 

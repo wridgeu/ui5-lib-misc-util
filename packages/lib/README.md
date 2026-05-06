@@ -1113,9 +1113,9 @@ Grid configuration must be stable during an active drag. Changing `columns`, `ro
 | `dragStart` | yes        | A drag begins: mouse drag-start, or keyboard pickup via Space.                                              |
 | `dragEnd`   | no         | A drag ends, whether completed in a drop or cancelled (Esc, drop denied by `dropRequested.preventDefault`). |
 
-`dragStart` payload: `draggedItem`, `sourceColumn`, `sourceRow`, `browserEvent` (undefined for keyboard pickup). Calling `preventDefault()` blocks the drag from starting at all. Useful for per-item or per-condition gating where letting the user begin a drag and then rejecting at drop time would feel late.
+`dragStart` payload: `draggedItem`, `sourceColumn`, `sourceRow`, `browserEvent` (`DragEvent` for mouse drag-start, `KeyboardEvent` for keyboard pickup via Space; `undefined` only on implicit-cancel paths such as focusout or dimension setters). Calling `preventDefault()` blocks the drag from starting at all. Useful for per-item or per-condition gating where letting the user begin a drag and then rejecting at drop time would feel late.
 
-`dragEnd` payload: `draggedItem`, `browserEvent` (undefined for keyboard cancel/drop). Symmetric counterpart to `dragStart`. Useful for cleaning up visual state (highlights, dimmed zones) the consumer set up on `dragStart`.
+`dragEnd` payload: `draggedItem`, `browserEvent` (`DragEvent` for mouse, `KeyboardEvent` for keyboard drop or cancel; `undefined` only on implicit-cancel paths). Symmetric counterpart to `dragStart`. Useful for cleaning up visual state (highlights, dimmed zones) the consumer set up on `dragStart`.
 
 ```ts
 onDragStart(event: AdvancedTablar$DragStartEvent): void {
@@ -1143,7 +1143,7 @@ Resize never displaces neighbours. Any collision with an existing item, a locked
 | `resizeRequested` | yes        | A valid resize is about to commit. Blocked attempts never reach this event.             |
 | `resize`          | no         | After the commit completes. Suppressed when `resizeRequested` was prevented or blocked. |
 
-`resizeRequested` parameters: `item`, `oldColumnSpan`, `oldRowSpan`, `newColumnSpan`, `newRowSpan`, `browserEvent` (`undefined` for keyboard commits). `preventDefault()` denies the commit and must be called synchronously, the same constraint as `dropRequested`.
+`resizeRequested` parameters: `item`, `oldColumnSpan`, `oldRowSpan`, `newColumnSpan`, `newRowSpan`, `browserEvent` (pointer event for mouse commits, `KeyboardEvent` for keyboard commits). `preventDefault()` denies the commit and must be called synchronously, the same constraint as `dropRequested`.
 
 `resize` parameters: same payload as `resizeRequested`, no cancel flag.
 
@@ -1457,8 +1457,8 @@ Header paths: property-driven via `title` / `subtitle` / `headerTextAlign`, or a
 | Event           | Cancelable | Payload                                                                                                             |
 | --------------- | ---------- | ------------------------------------------------------------------------------------------------------------------- |
 | `press`         | no         | `column`, `row`, `item`, `browserEvent`                                                                             |
-| `dragStart`     | yes        | `item`, `sourceColumn`, `sourceRow`, `browserEvent`                                                                 |
-| `dragEnd`       | no         | `item`, `browserEvent`                                                                                              |
+| `dragStart`     | yes        | `draggedItem`, `sourceColumn`, `sourceRow`, `browserEvent`                                                          |
+| `dragEnd`       | no         | `draggedItem`, `browserEvent`                                                                                       |
 | `dropRequested` | yes        | `draggedItem`, `targetColumn`, `targetRow`, `occupyingItems`, `action`, `browserEvent`                              |
 | `drop`          | no         | `draggedItem`, `sourceColumn`, `sourceRow`, `targetColumn`, `targetRow`, `occupyingItems`, `result`, `browserEvent` |
 

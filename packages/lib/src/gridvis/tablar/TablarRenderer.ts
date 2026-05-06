@@ -37,14 +37,15 @@ function safeTrack(value: string): string {
  * labelling source is present), and the list container (`role=list`)
  * holding cells and the indicator overlay.
  *
- * DOM structure:
- *   .ui5MiscUtilTablar              layout wrapper, flex column
- *     .ui5MiscUtilTablar__header    (optional) title + subtitle above shell
- *     .ui5MiscUtilTablar__shell     bordered, design variant (role=region when labelled)
- *       .ui5MiscUtilTablar__grid    CSS grid, role=list
- *         debug-grid overlay (optional)
- *         item cells (role=listitem)
- *         indicator overlay (aria-hidden)
+ * DOM structure (every element carries a control-relative id):
+ *   #{id}                                .ui5MiscUtilTablar              layout wrapper, flex column
+ *     #{id}-header (optional)            .ui5MiscUtilTablar__header      title + subtitle above shell
+ *     #{id}-shell                        .ui5MiscUtilTablar__shell       bordered, design variant (role=region when labelled)
+ *       #{id}-grid                       .ui5MiscUtilTablar__grid        CSS grid, role=list
+ *         #{id}-debugGrid (optional)     .ui5MiscUtilTablarDebugGrid     debug grid overlay
+ *         #{itemId}                      .ui5MiscUtilTablarCell          item cells (role=listitem)
+ *         #{id}-indicatorOverlay         .ui5MiscUtilTablarIndicatorGrid drop-indicator overlay
+ *           #{id}-dropIndicator          .ui5MiscUtilTablarDropIndicator initially `--hidden`
  *
  * ARIA choice: `role=list` / `role=listitem` matches `sap.f.GridContainer`
  * and the APG list pattern. Grid pattern requires `grid > row > gridcell`
@@ -76,15 +77,14 @@ const TablarRenderer = {
 		const height = control.getHeight();
 		const isSharp = control.getCornerShape() === "Sharp";
 
-		rm.openStart("div", control);
-		rm.class("ui5MiscUtilTablar");
-		if (isSharp) rm.class("ui5MiscUtilTablar--sharp");
 		// Smart sizing default: when cell tracks are fixed-unit the grid has
 		// an intrinsic size so mark the root for `fit-content`. When tracks
 		// are flexible they need a parent-supplied width to flex against, so
 		// keep block stretching. `width` / `height` properties and the
 		// `--ui5MiscUtilTablar-width` / `-height` CSS custom properties
 		// always win over these defaults.
+		rm.openStart("div", control).class("ui5MiscUtilTablar");
+		if (isSharp) rm.class("ui5MiscUtilTablar--sharp");
 		if (!isFlexibleTrack(cellWidth)) rm.class("ui5MiscUtilTablar--fitWidth");
 		if (!isFlexibleTrack(cellHeight)) rm.class("ui5MiscUtilTablar--fitHeight");
 		if (width) rm.style("width", width);
@@ -132,9 +132,9 @@ const TablarRenderer = {
 		const headerId = TablarRenderer._headerIdIfPresent(control);
 		const hasExternalLabel = control.getAriaLabelledBy().length > 0;
 
-		rm.openStart("div");
-		rm.class("ui5MiscUtilTablar__shell");
-		rm.class(`ui5MiscUtilTablar__shell--design-${design.toLowerCase()}`);
+		rm.openStart("div", `${control.getId()}-shell`)
+			.class("ui5MiscUtilTablar__shell")
+			.class(`ui5MiscUtilTablar__shell--design-${design.toLowerCase()}`);
 		if (isSharp) rm.class("ui5MiscUtilTablar__shell--sharp");
 		const shellA11y: Record<string, unknown> = {};
 		if (headerId || hasExternalLabel) {
@@ -163,31 +163,32 @@ const TablarRenderer = {
 		const cellHeight = control.getCellHeight();
 		const gap = control.getGap();
 		const isSharp = control.getCornerShape() === "Sharp";
+		const controlId = control.getId();
 
-		rm.openStart("div");
-		rm.class("ui5MiscUtilTablar__grid");
-		rm.accessibilityState({ role: "list" });
-		rm.style("display", "grid");
-		rm.style("grid-template-columns", `repeat(${columns}, ${safeTrack(cellWidth)})`);
-		rm.style("grid-template-rows", `repeat(${rows}, ${safeTrack(cellHeight)})`);
-		rm.style("gap", gap);
-		rm.openEnd();
+		rm.openStart("div", `${controlId}-grid`)
+			.class("ui5MiscUtilTablar__grid")
+			.accessibilityState({ role: "list" })
+			.style("display", "grid")
+			.style("grid-template-columns", `repeat(${columns}, ${safeTrack(cellWidth)})`)
+			.style("grid-template-rows", `repeat(${rows}, ${safeTrack(cellHeight)})`)
+			.style("gap", gap)
+			.openEnd();
 
 		// Render debug grid overlay when showGrid is enabled
 		if (control.getShowGrid()) {
-			rm.openStart("div");
-			rm.class("ui5MiscUtilTablarDebugGrid");
-			rm.style("grid-template-columns", `repeat(${columns}, ${safeTrack(cellWidth)})`);
-			rm.style("grid-template-rows", `repeat(${rows}, ${safeTrack(cellHeight)})`);
-			rm.style("gap", gap);
-			rm.openEnd();
+			rm.openStart("div", `${controlId}-debugGrid`)
+				.class("ui5MiscUtilTablarDebugGrid")
+				.style("grid-template-columns", `repeat(${columns}, ${safeTrack(cellWidth)})`)
+				.style("grid-template-rows", `repeat(${rows}, ${safeTrack(cellHeight)})`)
+				.style("gap", gap)
+				.openEnd();
 			for (let r = 1; r <= rows; r++) {
 				for (let c = 1; c <= columns; c++) {
-					rm.openStart("div");
-					rm.class("ui5MiscUtilTablarDebugGrid__cell");
-					rm.style("grid-column", String(c));
-					rm.style("grid-row", String(r));
-					rm.openEnd();
+					rm.openStart("div", `${controlId}-debugCell-${c}-${r}`)
+						.class("ui5MiscUtilTablarDebugGrid__cell")
+						.style("grid-column", String(c))
+						.style("grid-row", String(r))
+						.openEnd();
 					rm.close("div");
 				}
 			}
@@ -198,29 +199,6 @@ const TablarRenderer = {
 		const { _getFocusedItemIndex } = control._getRendererApi();
 		const focusedIdx = _getFocusedItemIndex();
 		items.forEach((item, idx) => {
-			rm.openStart("div", item);
-			rm.attr("data-tablar-key", item.getKey());
-			rm.attr("data-tablar-col", String(item.getColumn()));
-			rm.attr("data-tablar-row", String(item.getRow()));
-			rm.attr("tabindex", idx === focusedIdx ? "0" : "-1");
-			// role=listitem with posinset/setsize. aria-label is not reliably
-			// read on listitem across AT (see NVDA #10324), so state is
-			// announced via a visually-hidden span inside the cell body and
-			// title is the visible cell content. This keeps the accessible
-			// name content-based, which is consistently honoured by AT.
-			rm.accessibilityState(item, {
-				role: "listitem",
-				posinset: idx + 1,
-				setsize: items.length,
-			});
-			rm.class("ui5MiscUtilTablarCell");
-			if (item.getState()) {
-				rm.class(`ui5MiscUtilTablarCell--${item.getState()}`);
-			}
-			if (isSharp) rm.class("ui5MiscUtilTablarCell--sharp");
-			if (item.getLocked()) {
-				rm.class("ui5MiscUtilTablarCell--locked");
-			}
 			// Clamp the visual span to the grid bounds so a misconfigured item
 			// never paints past the explicit tracks (which would let CSS Grid
 			// auto-create implicit tracks and let the cell visually overflow).
@@ -247,9 +225,31 @@ const TablarRenderer = {
 					LOG_COMPONENT,
 				);
 			}
-			rm.style("grid-column", `${item.getColumn()} / span ${clampedColumnSpan}`);
-			rm.style("grid-row", `${item.getRow()} / span ${clampedRowSpan}`);
-			rm.openEnd();
+
+			// role=listitem with posinset/setsize. aria-label is not reliably
+			// read on listitem across AT (see NVDA #10324), so state is
+			// announced via a visually-hidden span inside the cell body and
+			// title is the visible cell content. This keeps the accessible
+			// name content-based, which is consistently honoured by AT.
+			rm.openStart("div", item)
+				.attr("data-tablar-key", item.getKey())
+				.attr("data-tablar-col", String(item.getColumn()))
+				.attr("data-tablar-row", String(item.getRow()))
+				.attr("tabindex", idx === focusedIdx ? "0" : "-1")
+				.accessibilityState(item, {
+					role: "listitem",
+					posinset: idx + 1,
+					setsize: items.length,
+				})
+				.class("ui5MiscUtilTablarCell");
+			if (item.getState()) {
+				rm.class(`ui5MiscUtilTablarCell--${item.getState()}`);
+			}
+			if (isSharp) rm.class("ui5MiscUtilTablarCell--sharp");
+			if (item.getLocked()) rm.class("ui5MiscUtilTablarCell--locked");
+			rm.style("grid-column", `${item.getColumn()} / span ${clampedColumnSpan}`)
+				.style("grid-row", `${item.getRow()} / span ${clampedRowSpan}`)
+				.openEnd();
 
 			// Render content: custom content or default title/subtitle
 			const content = item.getContent();
@@ -261,16 +261,16 @@ const TablarRenderer = {
 				const title = item.getTitle();
 				const subtitle = item.getSubtitle();
 				if (title) {
-					rm.openStart("span");
-					rm.class("ui5MiscUtilTablarCell__title");
-					rm.openEnd();
+					rm.openStart("span", `${item.getId()}-title`)
+						.class("ui5MiscUtilTablarCell__title")
+						.openEnd();
 					rm.text(title);
 					rm.close("span");
 				}
 				if (subtitle) {
-					rm.openStart("span");
-					rm.class("ui5MiscUtilTablarCell__subtitle");
-					rm.openEnd();
+					rm.openStart("span", `${item.getId()}-subtitle`)
+						.class("ui5MiscUtilTablarCell__subtitle")
+						.openEnd();
 					rm.text(subtitle);
 					rm.close("span");
 				}
@@ -280,9 +280,9 @@ const TablarRenderer = {
 			// "title, subtitle, state" (or "<custom content>, state").
 			const state = item.getState();
 			if (state) {
-				rm.openStart("span");
-				rm.class("ui5MiscUtilTablarCell__a11yText");
-				rm.openEnd();
+				rm.openStart("span", `${item.getId()}-a11yState`)
+					.class("ui5MiscUtilTablarCell__a11yText")
+					.openEnd();
 				rm.text(state);
 				rm.close("span");
 			}
@@ -296,13 +296,16 @@ const TablarRenderer = {
 	},
 
 	/**
-	 * Renders the drop-indicator overlay as the grid's last child. The element
-	 * is described empty; `Tablar` injects the active drop-indicator child at
-	 * drag time and removes it on drag end. Inline `grid-template-columns`,
-	 * `grid-template-rows`, and `gap` styles mirror the inner grid so the
-	 * overlay's cells line up with the real cells before the first drag, at
-	 * which point `_updateDropIndicator` re-syncs them from the grid's
-	 * computed values (resolving `fr` / `%` tracks to pixel widths).
+	 * Renders the drop-indicator overlay as the grid's last child, with the
+	 * indicator element emitted up front in `--hidden` state. `Tablar` toggles
+	 * visibility, position, and text via `_updateDropIndicator` /
+	 * `_clearDropIndicator` without ever creating or removing DOM, so the
+	 * element is always renderer-owned and survives apiVersion 4 in-place
+	 * patching by construction. Inline `grid-template-columns`, `grid-template-rows`,
+	 * and `gap` styles mirror the inner grid so the overlay's cells line up
+	 * with the real cells before the first drag; `_updateDropIndicator`
+	 * re-syncs them from the grid's computed values (resolving `fr` / `%`
+	 * tracks to pixel widths) when a drag begins.
 	 *
 	 * Exposed as a separate renderer method so subclasses can extend the
 	 * overlay (e.g. add screen-reader affordances, structural wrappers) by
@@ -317,17 +320,23 @@ const TablarRenderer = {
 		const cellWidth = control.getCellWidth();
 		const cellHeight = control.getCellHeight();
 		const gap = control.getGap();
-		rm.openStart("div");
-		rm.class("ui5MiscUtilTablarIndicatorGrid");
-		// aria-hidden so AT does not traverse the indicator overlay when
-		// walking the list. Drop-state transitions are announced via
-		// `InvisibleMessage` (polite live region), so the on-screen
-		// indicator text doubles up on the reading cursor otherwise.
-		rm.attr("aria-hidden", "true");
-		rm.style("grid-template-columns", `repeat(${columns}, ${safeTrack(cellWidth)})`);
-		rm.style("grid-template-rows", `repeat(${rows}, ${safeTrack(cellHeight)})`);
-		rm.style("gap", gap);
-		rm.openEnd();
+		const controlId = control.getId();
+		// aria-hidden so AT does not traverse the overlay when walking the list.
+		// Drop-state transitions are announced via `InvisibleMessage` (polite
+		// live region); a duplicate on-screen indicator text would double up
+		// on the reading cursor otherwise.
+		rm.openStart("div", `${controlId}-indicatorOverlay`)
+			.class("ui5MiscUtilTablarIndicatorGrid")
+			.attr("aria-hidden", "true")
+			.style("grid-template-columns", `repeat(${columns}, ${safeTrack(cellWidth)})`)
+			.style("grid-template-rows", `repeat(${rows}, ${safeTrack(cellHeight)})`)
+			.style("gap", gap)
+			.openEnd();
+		rm.openStart("div", `${controlId}-dropIndicator`)
+			.class("ui5MiscUtilTablarDropIndicator")
+			.class("ui5MiscUtilTablarDropIndicator--hidden")
+			.openEnd();
+		rm.close("div");
 		rm.close("div");
 	},
 
@@ -339,23 +348,20 @@ const TablarRenderer = {
 	 * text-align rule in the LESS sheet picks it up.
 	 */
 	_renderHeaderProperties(rm: RenderManager, control: Tablar, title: string): void {
-		const headerId = TablarRenderer._headerId(control);
+		const headerId = `${control.getId()}-header`;
 		const cssAlign = Renderer.getTextAlign(control.getHeaderTextAlign(), TextDirection.Inherit);
-		rm.openStart("div");
-		rm.attr("id", headerId);
-		rm.class("ui5MiscUtilTablar__header");
-		rm.style("--ui5MiscUtilTablar-headerAlign", cssAlign);
-		rm.openEnd();
-		rm.openStart("span");
-		rm.class("ui5MiscUtilTablar__title");
-		rm.openEnd();
+		rm.openStart("div", headerId)
+			.class("ui5MiscUtilTablar__header")
+			.style("--ui5MiscUtilTablar-headerAlign", cssAlign)
+			.openEnd();
+		rm.openStart("span", `${headerId}-title`).class("ui5MiscUtilTablar__title").openEnd();
 		rm.text(title);
 		rm.close("span");
 		const subtitle = control.getSubtitle();
 		if (subtitle !== "") {
-			rm.openStart("span");
-			rm.class("ui5MiscUtilTablar__subtitle");
-			rm.openEnd();
+			rm.openStart("span", `${headerId}-subtitle`)
+				.class("ui5MiscUtilTablar__subtitle")
+				.openEnd();
 			rm.text(subtitle);
 			rm.close("span");
 		}
@@ -367,11 +373,9 @@ const TablarRenderer = {
 	 * No alignment style is applied; consumer controls manage their own alignment.
 	 */
 	_renderHeaderAggregation(rm: RenderManager, control: Tablar, customHeader: Control[]): void {
-		const headerId = TablarRenderer._headerId(control);
-		rm.openStart("div");
-		rm.attr("id", headerId);
-		rm.class("ui5MiscUtilTablar__header");
-		rm.openEnd();
+		rm.openStart("div", `${control.getId()}-header`)
+			.class("ui5MiscUtilTablar__header")
+			.openEnd();
 		for (const child of customHeader) {
 			rm.renderControl(child);
 		}
@@ -379,22 +383,14 @@ const TablarRenderer = {
 	},
 
 	/**
-	 * Returns the stable header element id for a given control instance.
-	 * The id-format contract: `<controlId>-header`.
-	 */
-	_headerId(control: Tablar): string {
-		return `${control.getId()}-header`;
-	},
-
-	/**
-	 * Returns the header id when a header will be rendered (either path), or
-	 * null when no header is emitted. Used by renderShell to conditionally set
-	 * aria-labelledby without ever pointing at a missing element.
+	 * Returns the header id (`<controlId>-header`) when a header will be
+	 * rendered (either path), or `null` when no header is emitted. Used by
+	 * `renderShell` to set `aria-labelledby` only when a referenceable
+	 * element will exist.
 	 */
 	_headerIdIfPresent(control: Tablar): string | null {
-		if (control.getHeader().length > 0) return TablarRenderer._headerId(control);
-		if (control.getTitle() !== "") return TablarRenderer._headerId(control);
-		return null;
+		if (control.getHeader().length === 0 && control.getTitle() === "") return null;
+		return `${control.getId()}-header`;
 	},
 };
 

@@ -515,7 +515,7 @@ QUnit.test("_updateDropIndicator repositioning swaps modifier class", async (ass
 	t.destroy();
 });
 
-QUnit.test("_clearDropIndicator removes the indicator DOM", async (assert: Assert) => {
+QUnit.test("_clearDropIndicator hides the renderer-emitted indicator", async (assert: Assert) => {
 	const item = new TablarItem({ key: "A", column: 1, row: 1 });
 	const t = new Tablar({ columns: 3, rows: 3, dragDropEnabled: true, items: [item] });
 	t.placeAt("qunit-fixture");
@@ -531,11 +531,27 @@ QUnit.test("_clearDropIndicator removes the indicator DOM", async (assert: Asser
 		): void;
 		_clearDropIndicator(): void;
 	};
+	const indicator = t.getDomRef("dropIndicator") as HTMLElement;
+	assert.ok(indicator, "renderer emits the drop-indicator element");
+	assert.ok(
+		indicator.classList.contains("ui5MiscUtilTablarDropIndicator--hidden"),
+		"indicator starts hidden via --hidden class",
+	);
 
 	api._updateDropIndicator("move", 2, 2, [], item);
-	assert.ok(t.getDomRef()!.querySelector(".ui5MiscUtilTablarDropIndicator"));
+	assert.notOk(
+		indicator.classList.contains("ui5MiscUtilTablarDropIndicator--hidden"),
+		"--hidden cleared after _updateDropIndicator",
+	);
+	assert.ok(indicator.style.gridColumn, "grid-column inline style applied");
+
 	api._clearDropIndicator();
-	assert.notOk(t.getDomRef()!.querySelector(".ui5MiscUtilTablarDropIndicator"));
+	assert.ok(
+		indicator.classList.contains("ui5MiscUtilTablarDropIndicator--hidden"),
+		"--hidden re-applied after _clearDropIndicator",
+	);
+	assert.strictEqual(indicator.style.gridColumn, "", "grid-column inline style cleared");
+	assert.strictEqual(indicator.textContent, "", "text content cleared");
 	t.destroy();
 });
 
@@ -1214,41 +1230,53 @@ QUnit.test("focusout beyond root cancels active keyboard drag", async (assert: A
 });
 
 QUnit.test(
-	"re-render mid-drag clears stale _dropIndicatorEl (apiVersion 4 in-place patch)",
+	"re-render mid-drag: renderer-owned indicator survives, per-drag state reset",
 	async (assert: Assert) => {
 		const a = new TablarItem({ key: "A", column: 1, row: 1 });
 		const t = new Tablar({ columns: 3, rows: 3, dragDropEnabled: true, items: [a] });
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
+		const indicatorId = `${t.getId()}-dropIndicator`;
+		assert.ok(
+			document.getElementById(indicatorId),
+			"renderer emits the drop indicator element by id at first render",
+		);
+
 		(a.getDomRef() as HTMLElement).focus();
 		const api = t as unknown as {
 			onsapspace(e: KeyboardEvent): void;
-			_dropIndicatorEl: HTMLElement | undefined;
 			_dropIndicatorState: unknown;
 			_keyboardDragState: unknown;
 			_lastAnnouncedIndicator: unknown;
 		};
 		api.onsapspace(new KeyboardEvent("keydown", { key: " ", code: "Space" }));
 
-		assert.ok(api._dropIndicatorEl, "indicator DOM ref populated after pickup");
+		const indicatorBefore = document.getElementById(indicatorId);
+		assert.ok(indicatorBefore, "indicator element present after pickup");
+		assert.notOk(
+			indicatorBefore!.classList.contains("ui5MiscUtilTablarDropIndicator--hidden"),
+			"indicator visible (--hidden cleared) after pickup",
+		);
 		assert.ok(api._dropIndicatorState, "indicator state populated after pickup");
 
 		// Force a re-render mid-drag. apiVersion 4 patches DOM in place; the
-		// onAfterRendering hook must reset our indicator refs so the next
-		// _updateDropIndicator rebuilds against the freshly rendered grid.
+		// renderer always emits a fresh indicator (hidden by default), so the
+		// element survives. onAfterRendering resets per-drag state so the next
+		// `_updateDropIndicator` re-validates against the freshly rendered grid.
 		t.invalidate();
 		await nextUIUpdate();
 
-		assert.strictEqual(
-			api._dropIndicatorEl,
-			undefined,
-			"indicator DOM ref cleared on re-render",
+		const indicatorAfter = document.getElementById(indicatorId);
+		assert.ok(indicatorAfter, "renderer-emitted indicator element present after re-render");
+		assert.ok(
+			indicatorAfter!.classList.contains("ui5MiscUtilTablarDropIndicator--hidden"),
+			"renderer re-emits indicator in --hidden state after re-render",
 		);
 		assert.strictEqual(
 			api._dropIndicatorState,
 			undefined,
-			"indicator state cleared on re-render",
+			"per-drag indicator state cleared on re-render",
 		);
 		assert.strictEqual(
 			api._lastAnnouncedIndicator,
@@ -1260,7 +1288,34 @@ QUnit.test(
 );
 
 QUnit.test(
-	"keyboard drag/drop firing paths pass browserEvent: undefined (no jQuery.Event)",
+	"renderer emits all named sub-elements with control-relative ids",
+	async (assert: Assert) => {
+		const a = new TablarItem({ key: "A", column: 1, row: 1 });
+		const t = new Tablar({
+			title: "MyTablar",
+			columns: 3,
+			rows: 3,
+			showGrid: true,
+			dragDropEnabled: true,
+			items: [a],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const id = t.getId();
+		assert.ok(document.getElementById(id), "root id");
+		assert.ok(document.getElementById(`${id}-header`), "header id");
+		assert.ok(document.getElementById(`${id}-shell`), "shell id");
+		assert.ok(document.getElementById(`${id}-grid`), "grid id");
+		assert.ok(document.getElementById(`${id}-debugGrid`), "debugGrid id");
+		assert.ok(document.getElementById(`${id}-indicatorOverlay`), "indicatorOverlay id");
+		assert.ok(document.getElementById(`${id}-dropIndicator`), "dropIndicator id");
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"keyboard drag/drop firings: browserEvent is the originating KeyboardEvent",
 	async (assert: Assert) => {
 		const a = new TablarItem({ key: "A", column: 1, row: 1 });
 		const t = new Tablar({ columns: 3, rows: 3, dragDropEnabled: true, items: [a] });
@@ -1283,23 +1338,85 @@ QUnit.test(
 			captured.dragEnd = e.getParameter("browserEvent");
 		});
 
-		const api = t as unknown as {
-			onsapspace(e: KeyboardEvent): void;
-			onsapright(e: KeyboardEvent): void;
+		// Pickup -> arrow -> drop, full keyboard lifecycle. Pass jQuery.Event-
+		// shaped objects whose `originalEvent` is a real KeyboardEvent so the
+		// control's `event.originalEvent as KeyboardEvent` extraction lands on
+		// the same object the consumer asserts on.
+		const apiHandlers = t as unknown as {
+			onsapspace(e: jQuery.Event): void;
+			onsapright(e: jQuery.Event): void;
 		};
-		// Pickup -> arrow -> drop, full keyboard lifecycle.
-		api.onsapspace(new KeyboardEvent("keydown", { key: " ", code: "Space" }));
-		api.onsapright(new KeyboardEvent("keydown", { key: "ArrowRight", code: "ArrowRight" }));
-		api.onsapspace(new KeyboardEvent("keydown", { key: " ", code: "Space" }));
+		const pickupKey = new KeyboardEvent("keydown", { key: " ", code: "Space" });
+		const arrowKey = new KeyboardEvent("keydown", {
+			key: "ArrowRight",
+			code: "ArrowRight",
+		});
+		const dropKey = new KeyboardEvent("keydown", { key: " ", code: "Space" });
+		apiHandlers.onsapspace({
+			originalEvent: pickupKey,
+			preventDefault: () => {},
+		} as unknown as jQuery.Event);
+		apiHandlers.onsapright({
+			originalEvent: arrowKey,
+			preventDefault: () => {},
+		} as unknown as jQuery.Event);
+		apiHandlers.onsapspace({
+			originalEvent: dropKey,
+			preventDefault: () => {},
+		} as unknown as jQuery.Event);
 
-		assert.strictEqual(captured.dragStart, undefined, "dragStart browserEvent is undefined");
+		assert.strictEqual(captured.dragStart, pickupKey, "dragStart browserEvent === pickup key");
 		assert.strictEqual(
 			captured.dropRequested,
-			undefined,
-			"dropRequested browserEvent is undefined",
+			dropKey,
+			"dropRequested browserEvent === drop key",
 		);
-		assert.strictEqual(captured.drop, undefined, "drop browserEvent is undefined");
-		assert.strictEqual(captured.dragEnd, undefined, "dragEnd browserEvent is undefined");
+		assert.strictEqual(captured.drop, dropKey, "drop browserEvent === drop key");
+		assert.strictEqual(captured.dragEnd, dropKey, "dragEnd browserEvent === drop key");
+		assert.ok(
+			captured.dragStart instanceof KeyboardEvent,
+			"browserEvent is a KeyboardEvent on keyboard paths (instanceof check)",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"escape-cancel firing path: browserEvent is the Escape KeyboardEvent",
+	async (assert: Assert) => {
+		const a = new TablarItem({ key: "A", column: 1, row: 1 });
+		const t = new Tablar({ columns: 3, rows: 3, dragDropEnabled: true, items: [a] });
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		(a.getDomRef() as HTMLElement).focus();
+
+		const apiHandlers = t as unknown as {
+			onsapspace(e: jQuery.Event): void;
+			onsapescape(e: jQuery.Event): void;
+		};
+		// Pickup, then ESC to cancel.
+		apiHandlers.onsapspace({
+			originalEvent: new KeyboardEvent("keydown", { key: " ", code: "Space" }),
+			preventDefault: () => {},
+		} as unknown as jQuery.Event);
+
+		let endBrowserEvent: unknown = "unset";
+		t.attachDragEnd((e) => {
+			endBrowserEvent = e.getParameter("browserEvent");
+		});
+
+		const escapeKey = new KeyboardEvent("keydown", { key: "Escape", code: "Escape" });
+		apiHandlers.onsapescape({
+			originalEvent: escapeKey,
+			preventDefault: () => {},
+		} as unknown as jQuery.Event);
+
+		assert.strictEqual(
+			endBrowserEvent,
+			escapeKey,
+			"dragEnd browserEvent is the Escape KeyboardEvent",
+		);
 		t.destroy();
 	},
 );

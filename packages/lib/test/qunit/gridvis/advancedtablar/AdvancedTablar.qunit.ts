@@ -1266,10 +1266,8 @@ const enterResizeAndGrow = async (t: InstanceType<typeof AdvancedTablar>): Promi
 };
 
 const indicatorVisible = (t: InstanceType<typeof AdvancedTablar>): boolean => {
-	const node = t
-		.getDomRef()
-		?.querySelector(".ui5MiscUtilAdvancedTablarDropIndicator") as HTMLElement | null;
-	return !!node && node.style.display !== "none";
+	const node = t.getDomRef("dropIndicator") as HTMLElement | null;
+	return !!node && !node.classList.contains("ui5MiscUtilAdvancedTablarDropIndicator--hidden");
 };
 
 const setupResizeFixture = async (): Promise<InstanceType<typeof AdvancedTablar>> => {
@@ -1904,9 +1902,11 @@ QUnit.test("dragEnd fires on Escape cancel", async (assert: Assert) => {
 });
 
 QUnit.test(
-	"dragStart and dragEnd payloads include browserEvent only for mouse path",
+	"dragStart and dragEnd payloads carry the originating native event polymorphically",
 	async (assert: Assert) => {
-		// Keyboard pickup -> browserEvent should be undefined.
+		// Keyboard pickup / Escape -> browserEvent is the originating
+		// KeyboardEvent. Mouse paths would deliver a DragEvent here
+		// (covered by the mouse-drag pixel-mapping suite).
 		dragLifecycleAdvancedTablar = createAdvancedTablar({
 			columns: 3,
 			rows: 3,
@@ -1929,15 +1929,13 @@ QUnit.test(
 		await pressKey(item, " ");
 		await pressKey(item, "Escape");
 
-		assert.strictEqual(
-			startPayload!.browserEvent,
-			undefined,
-			"Keyboard dragStart has no browserEvent",
+		assert.ok(
+			startPayload!.browserEvent instanceof KeyboardEvent,
+			"Keyboard dragStart browserEvent is the originating KeyboardEvent",
 		);
-		assert.strictEqual(
-			endPayload!.browserEvent,
-			undefined,
-			"Keyboard dragEnd has no browserEvent",
+		assert.ok(
+			endPayload!.browserEvent instanceof KeyboardEvent,
+			"Keyboard dragEnd browserEvent is the Escape KeyboardEvent",
 		);
 	},
 );
@@ -4747,11 +4745,11 @@ QUnit.test(
 QUnit.module("AdvancedTablar - keyboard resize mode");
 
 const indicatorEl = (t: InstanceType<typeof AdvancedTablar>): HTMLElement | null =>
-	t.getDomRef()?.querySelector(".ui5MiscUtilAdvancedTablarDropIndicator") as HTMLElement | null;
+	t.getDomRef("dropIndicator") as HTMLElement | null;
 
 const indicatorIsVisible = (t: InstanceType<typeof AdvancedTablar>): boolean => {
 	const node = indicatorEl(t);
-	return !!node && node.style.display !== "none";
+	return !!node && !node.classList.contains("ui5MiscUtilAdvancedTablarDropIndicator--hidden");
 };
 
 const indicatorSpan = (

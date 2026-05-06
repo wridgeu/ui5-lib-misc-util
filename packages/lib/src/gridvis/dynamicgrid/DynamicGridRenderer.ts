@@ -33,24 +33,22 @@ const DynamicGridRenderer = {
 	},
 
 	renderGridOpen(rm: RenderManager, control: DynamicGrid): void {
-		rm.openStart("div", control);
-		rm.class(ROOT_CLASS);
 		// `accessibilityState` writes `aria-labelledby` from the standard
 		// association; the additional info object adds the grid-specific
 		// role + counts. Accessible naming is the consumer's job via
 		// `ariaLabelledBy`, matching the convention used by AdvancedTablar.
-		rm.accessibilityState(control, {
-			role: "grid",
-			colcount: String(control.getMaxCols()),
-			rowcount: String(control.getMaxRows()),
-		});
+		rm.openStart("div", control)
+			.class(ROOT_CLASS)
+			.accessibilityState(control, {
+				role: "grid",
+				colcount: String(control.getMaxCols()),
+				rowcount: String(control.getMaxRows()),
+			});
 		// Emit the standard HTML `title` attribute from the control's
 		// tooltip so consumers get hover-text without needing custom CSS.
 		const tooltip = control.getTooltip_AsString();
 		if (tooltip) rm.attr("title", tooltip);
-		rm.style("width", control.getWidth());
-		rm.style("height", control.getHeight());
-		rm.openEnd();
+		rm.style("width", control.getWidth()).style("height", control.getHeight()).openEnd();
 	},
 
 	renderPlaceholders(
@@ -84,31 +82,29 @@ const DynamicGridRenderer = {
 		const top = ((gridY - 1) / maxRows) * 100;
 		const width = (1 / maxCols) * 100;
 		const height = (1 / maxRows) * 100;
+		const bundle = Lib.getResourceBundleFor("ui5.misc.util") as ResourceBundle;
 
-		rm.openStart("div");
-		rm.attr("id", `${control.getId()}--ph-${gridX}-${gridY}`);
-		rm.class(PLACEHOLDER_CLASS);
+		rm.openStart("div", `${control.getId()}--ph-${gridX}-${gridY}`).class(PLACEHOLDER_CLASS);
 		const extra = control.getPlaceholderClass();
 		if (extra) rm.class(extra);
-		rm.attr("role", "gridcell");
-		rm.attr("aria-colindex", String(gridX));
-		rm.attr("aria-rowindex", String(gridY));
-		rm.attr("data-grid-placeholder-key", `${gridX}-${gridY}`);
-		rm.attr("tabindex", "-1");
-		const bundle = Lib.getResourceBundleFor("ui5.misc.util") as ResourceBundle;
-		rm.attr(
-			"aria-label",
-			bundle.getText("DYNAMICGRID_A11Y_EMPTY_POSITION", [String(gridX), String(gridY)]),
-		);
-		rm.style("position", "absolute");
-		// Apply gap as a pixel inset on each side so adjacent cells don't
-		// visually butt up against each other. Matches the prototype's
-		// `gap` contract.
-		rm.style("left", `calc(${left}% + ${gap}px)`);
-		rm.style("top", `calc(${top}% + ${gap}px)`);
-		rm.style("width", `calc(${width}% - ${gap * 2}px)`);
-		rm.style("height", `calc(${height}% - ${gap * 2}px)`);
-		rm.openEnd();
+		rm.attr("role", "gridcell")
+			.attr("aria-colindex", String(gridX))
+			.attr("aria-rowindex", String(gridY))
+			.attr("data-grid-placeholder-key", `${gridX}-${gridY}`)
+			.attr("tabindex", "-1")
+			.attr(
+				"aria-label",
+				bundle.getText("DYNAMICGRID_A11Y_EMPTY_POSITION", [String(gridX), String(gridY)]),
+			)
+			// Apply gap as a pixel inset on each side so adjacent cells don't
+			// visually butt up against each other. Matches the prototype's
+			// `gap` contract.
+			.style("position", "absolute")
+			.style("left", `calc(${left}% + ${gap}px)`)
+			.style("top", `calc(${top}% + ${gap}px)`)
+			.style("width", `calc(${width}% - ${gap * 2}px)`)
+			.style("height", `calc(${height}% - ${gap * 2}px)`)
+			.openEnd();
 		rm.close("div");
 	},
 

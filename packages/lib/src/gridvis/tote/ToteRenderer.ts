@@ -27,12 +27,13 @@ const LOG_COMPONENT = "ui5.misc.util.gridvis.tote.Tote";
  * present), the list container (`role=list`), and the grid body
  * (segment cells as `role=listitem` plus `aria-hidden` empty placeholders).
  *
- * DOM structure:
- *   .ui5MiscUtilTote                    layout wrapper, no border/background
- *     .ui5MiscUtilTote__header          (optional) title + subtitle above shell
- *     .ui5MiscUtilTote__shell           bordered container (role=region when labelled)
- *       .ui5MiscUtilTote__grid          CSS grid, role=list
- *         segment cells (role=listitem) + aria-hidden placeholders
+ * DOM structure (every element carries a control-relative id):
+ *   #{id}                                .ui5MiscUtilTote                layout wrapper, no border/background
+ *     #{id}-header (optional)            .ui5MiscUtilTote__header        title + subtitle above shell
+ *     #{id}-shell                        .ui5MiscUtilTote__shell         bordered container (role=region when labelled)
+ *       #{id}-grid                       .ui5MiscUtilTote__grid          CSS grid, role=list
+ *         #{segmentId}                   .ui5MiscUtilToteSegment         segment cells (role=listitem)
+ *         #{id}-emptyCell-{c}-{r}        .ui5MiscUtilToteSegment--empty  empty placeholder cells
  *
  * ARIA choice: `role=list` / `role=listitem` matches `sap.f.GridContainer`
  * and the APG list pattern. Grid pattern requires `grid > row > gridcell`
@@ -58,8 +59,7 @@ const ToteRenderer = {
 	 * consumers can size the Tote without wrapping it in a sized box.
 	 */
 	renderOuter(rm: RenderManager, control: Tote): void {
-		rm.openStart("div", control);
-		rm.class("ui5MiscUtilTote");
+		rm.openStart("div", control).class("ui5MiscUtilTote");
 		if (control.getCornerShape() === "Sharp") rm.class("ui5MiscUtilTote--sharp");
 		const width = control.getWidth();
 		if (width) rm.style("width", width);
@@ -107,16 +107,14 @@ const ToteRenderer = {
 	renderShell(rm: RenderManager, control: Tote): void {
 		const headerId = ToteRenderer._headerIdIfPresent(control);
 		const hasExternalLabel = control.getAriaLabelledBy().length > 0;
-		rm.openStart("div");
-		rm.class("ui5MiscUtilTote__shell");
+		rm.openStart("div", `${control.getId()}-shell`).class("ui5MiscUtilTote__shell");
 		if (control.getCornerShape() === "Sharp") rm.class("ui5MiscUtilTote__shell--sharp");
 		const shellA11y: Record<string, unknown> = {};
 		if (headerId || hasExternalLabel) {
 			shellA11y.role = "region";
 			if (headerId) shellA11y.labelledby = { value: headerId, append: true };
 		}
-		rm.accessibilityState(control, shellA11y);
-		rm.openEnd();
+		rm.accessibilityState(control, shellA11y).openEnd();
 
 		ToteRenderer.renderGrid(rm, control);
 
@@ -135,14 +133,15 @@ const ToteRenderer = {
 		const startCorner = control.getStartCorner();
 		const selectedKey = control.getSelectedKey();
 		const isSharp = control.getCornerShape() === "Sharp";
+		const controlId = control.getId();
 
-		rm.openStart("div");
-		rm.class("ui5MiscUtilTote__grid");
-		rm.accessibilityState({ role: "list" });
-		rm.style("display", "grid");
-		rm.style("grid-template-columns", `repeat(${columns}, 1fr)`);
-		rm.style("grid-template-rows", `repeat(${rows}, 1fr)`);
-		rm.openEnd();
+		rm.openStart("div", `${controlId}-grid`)
+			.class("ui5MiscUtilTote__grid")
+			.accessibilityState({ role: "list" })
+			.style("display", "grid")
+			.style("grid-template-columns", `repeat(${columns}, 1fr)`)
+			.style("grid-template-rows", `repeat(${rows}, 1fr)`)
+			.openEnd();
 
 		const placed: PlacedRect[] = [];
 		const priorRects: Array<{
@@ -255,7 +254,7 @@ const ToteRenderer = {
 			for (let c = 1; c <= columns; c++) {
 				if (occupancy[r][c]) continue;
 				const visual = applyStartCorner(r, c, columns, rows, startCorner);
-				ToteRenderer.renderEmptyCell(rm, visual.col, visual.row);
+				ToteRenderer.renderEmptyCell(rm, controlId, c, r, visual.col, visual.row);
 			}
 		}
 
@@ -289,23 +288,24 @@ const ToteRenderer = {
 		const subtitle = segment.getSubtitle();
 		const content = segment.getContent();
 
-		rm.openStart("div", segment);
-		rm.attr("data-tote-key", segment.getKey());
-		rm.attr("tabindex", "-1");
 		const accState: Record<string, unknown> = {
 			role: "listitem",
 			posinset,
 			setsize,
 		};
 		if (isSelected) accState.selected = true;
-		rm.accessibilityState(segment, accState);
-		rm.class("ui5MiscUtilToteSegment");
+
+		rm.openStart("div", segment)
+			.attr("data-tote-key", segment.getKey())
+			.attr("tabindex", "-1")
+			.accessibilityState(segment, accState)
+			.class("ui5MiscUtilToteSegment");
 		if (state) rm.class(`ui5MiscUtilToteSegment--${state}`);
 		if (isSelected) rm.class("ui5MiscUtilToteSegment--selected");
 		if (isSharp) rm.class("ui5MiscUtilToteSegment--sharp");
-		rm.style("grid-column", `${p.visualCol} / span ${p.columnSpan}`);
-		rm.style("grid-row", `${p.visualRow} / span ${p.rowSpan}`);
-		rm.openEnd();
+		rm.style("grid-column", `${p.visualCol} / span ${p.columnSpan}`)
+			.style("grid-row", `${p.visualRow} / span ${p.rowSpan}`)
+			.openEnd();
 
 		if (content.length > 0) {
 			for (const child of content) {
@@ -313,16 +313,16 @@ const ToteRenderer = {
 			}
 		} else {
 			if (title) {
-				rm.openStart("span");
-				rm.class("ui5MiscUtilToteSegment__title");
-				rm.openEnd();
+				rm.openStart("span", `${segment.getId()}-title`)
+					.class("ui5MiscUtilToteSegment__title")
+					.openEnd();
 				rm.text(title);
 				rm.close("span");
 			}
 			if (subtitle) {
-				rm.openStart("span");
-				rm.class("ui5MiscUtilToteSegment__subtitle");
-				rm.openEnd();
+				rm.openStart("span", `${segment.getId()}-subtitle`)
+					.class("ui5MiscUtilToteSegment__subtitle")
+					.openEnd();
 				rm.text(subtitle);
 				rm.close("span");
 			}
@@ -331,9 +331,9 @@ const ToteRenderer = {
 		// Visually-hidden state text. Appended last so AT reads
 		// "title, subtitle, state" (or "<custom content>, state").
 		if (state) {
-			rm.openStart("span");
-			rm.class("ui5MiscUtilToteSegment__a11yText");
-			rm.openEnd();
+			rm.openStart("span", `${segment.getId()}-a11yState`)
+				.class("ui5MiscUtilToteSegment__a11yText")
+				.openEnd();
 			rm.text(state);
 			rm.close("span");
 		}
@@ -344,16 +344,25 @@ const ToteRenderer = {
 	/**
 	 * One empty placeholder cell at a given visual position. Marked
 	 * `aria-hidden` so screen readers skip over it and the `list`'s
-	 * `posinset` / `setsize` only count real segments.
+	 * `posinset` / `setsize` only count real segments. Id pairs the
+	 * logical cell coordinates (`{c}-{r}`, 1-based) with the control id so
+	 * the same placeholder can be queried regardless of `startCorner`.
 	 */
-	renderEmptyCell(rm: RenderManager, visualCol: number, visualRow: number): void {
-		rm.openStart("div");
-		rm.class("ui5MiscUtilToteSegment");
-		rm.class("ui5MiscUtilToteSegment--empty");
-		rm.attr("aria-hidden", "true");
-		rm.style("grid-column", String(visualCol));
-		rm.style("grid-row", String(visualRow));
-		rm.openEnd();
+	renderEmptyCell(
+		rm: RenderManager,
+		controlId: string,
+		logicalCol: number,
+		logicalRow: number,
+		visualCol: number,
+		visualRow: number,
+	): void {
+		rm.openStart("div", `${controlId}-emptyCell-${logicalCol}-${logicalRow}`)
+			.class("ui5MiscUtilToteSegment")
+			.class("ui5MiscUtilToteSegment--empty")
+			.attr("aria-hidden", "true")
+			.style("grid-column", String(visualCol))
+			.style("grid-row", String(visualRow))
+			.openEnd();
 		rm.close("div");
 	},
 
@@ -365,23 +374,20 @@ const ToteRenderer = {
 	 * text-align rule in the LESS sheet picks it up.
 	 */
 	_renderHeaderProperties(rm: RenderManager, control: Tote, title: string): void {
-		const headerId = ToteRenderer._headerId(control);
+		const headerId = `${control.getId()}-header`;
 		const cssAlign = Renderer.getTextAlign(control.getHeaderTextAlign(), TextDirection.Inherit);
-		rm.openStart("div");
-		rm.attr("id", headerId);
-		rm.class("ui5MiscUtilTote__header");
-		rm.style("--ui5MiscUtilTote-headerAlign", cssAlign);
-		rm.openEnd();
-		rm.openStart("span");
-		rm.class("ui5MiscUtilTote__title");
-		rm.openEnd();
+		rm.openStart("div", headerId)
+			.class("ui5MiscUtilTote__header")
+			.style("--ui5MiscUtilTote-headerAlign", cssAlign)
+			.openEnd();
+		rm.openStart("span", `${headerId}-title`).class("ui5MiscUtilTote__title").openEnd();
 		rm.text(title);
 		rm.close("span");
 		const subtitle = control.getSubtitle();
 		if (subtitle !== "") {
-			rm.openStart("span");
-			rm.class("ui5MiscUtilTote__subtitle");
-			rm.openEnd();
+			rm.openStart("span", `${headerId}-subtitle`)
+				.class("ui5MiscUtilTote__subtitle")
+				.openEnd();
 			rm.text(subtitle);
 			rm.close("span");
 		}
@@ -393,11 +399,7 @@ const ToteRenderer = {
 	 * No alignment style is applied; consumer controls manage their own alignment.
 	 */
 	_renderHeaderAggregation(rm: RenderManager, control: Tote, customHeader: Control[]): void {
-		const headerId = ToteRenderer._headerId(control);
-		rm.openStart("div");
-		rm.attr("id", headerId);
-		rm.class("ui5MiscUtilTote__header");
-		rm.openEnd();
+		rm.openStart("div", `${control.getId()}-header`).class("ui5MiscUtilTote__header").openEnd();
 		for (const child of customHeader) {
 			rm.renderControl(child);
 		}
@@ -405,22 +407,14 @@ const ToteRenderer = {
 	},
 
 	/**
-	 * Returns the stable header element id for a given control instance.
-	 * The id-format contract: `<controlId>-header`.
-	 */
-	_headerId(control: Tote): string {
-		return `${control.getId()}-header`;
-	},
-
-	/**
-	 * Returns the header id when a header will be rendered (either path), or
-	 * null when no header is emitted. Used by renderShell to conditionally set
-	 * aria-labelledby without ever pointing at a missing element.
+	 * Returns the header id (`<controlId>-header`) when a header will be
+	 * rendered (either path), or `null` when no header is emitted. Used by
+	 * `renderShell` to set `aria-labelledby` only when a referenceable
+	 * element will exist.
 	 */
 	_headerIdIfPresent(control: Tote): string | null {
-		if (control.getHeader().length > 0) return ToteRenderer._headerId(control);
-		if (control.getTitle() !== "") return ToteRenderer._headerId(control);
-		return null;
+		if (control.getHeader().length === 0 && control.getTitle() === "") return null;
+		return `${control.getId()}-header`;
 	},
 };
 

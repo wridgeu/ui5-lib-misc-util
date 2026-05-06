@@ -406,6 +406,12 @@
 	text-overflow: ellipsis;
 }
 
+// Default state: indicator is renderer-owned and always present in the DOM.
+// Toggled to display:none until a drag pickup writes the position/state.
+.ui5MiscUtilTablarDropIndicator--hidden {
+	display: none;
+}
+
 // Target is empty, item fits
 .ui5MiscUtilTablarDropIndicator--valid {
 	border-color: var(--sapPositiveColor);
