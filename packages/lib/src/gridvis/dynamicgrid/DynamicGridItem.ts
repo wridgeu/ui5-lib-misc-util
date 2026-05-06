@@ -1,5 +1,4 @@
-import Element from "sap/ui/core/Element";
-import type { MetadataOptions } from "sap/ui/base/ManagedObject";
+import Element, { type MetadataOptions } from "sap/ui/core/Element";
 import type { EngineItem } from "./GridEngine";
 
 /**

@@ -1,7 +1,7 @@
 import Localization from "sap/base/i18n/Localization";
 import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import Control from "sap/ui/core/Control";
-import UI5Element from "sap/ui/core/Element";
+import UI5Element, { type MetadataOptions } from "sap/ui/core/Element";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import { InvisibleMessageMode } from "sap/ui/core/library";
 import DragInfo, {
@@ -66,7 +66,7 @@ export default class Tablar extends Control {
 		super(id, settings);
 	}
 
-	static readonly metadata = {
+	static readonly metadata: MetadataOptions = {
 		library: "ui5.misc.util",
 		dnd: { draggable: false, droppable: true },
 		properties: {

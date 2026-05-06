@@ -1,5 +1,6 @@
 import InputBase from "sap/m/InputBase";
 import Log from "sap/base/Log";
+import type { MetadataOptions } from "sap/ui/core/Element";
 import ScannerInputRenderer from "./ScannerInputRenderer";
 
 const LOG_COMPONENT = "ui5.misc.util.scanner.ScannerInput";
@@ -14,7 +15,7 @@ const LOG_COMPONENT = "ui5.misc.util.scanner.ScannerInput";
  * @since 0.1.0
  */
 export default class ScannerInput extends InputBase {
-	static readonly metadata = {
+	static readonly metadata: MetadataOptions = {
 		library: "ui5.misc.util",
 		properties: {
 			/**

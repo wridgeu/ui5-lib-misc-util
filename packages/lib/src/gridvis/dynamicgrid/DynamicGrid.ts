@@ -1,6 +1,5 @@
 import Control from "sap/ui/core/Control";
-import type { MetadataOptions } from "sap/ui/base/ManagedObject";
-import UI5Element from "sap/ui/core/Element";
+import UI5Element, { type MetadataOptions } from "sap/ui/core/Element";
 
 import NoNavigationItemDelegate from "../NoNavigationItemDelegate";
 import DynamicGridItem from "./DynamicGridItem";

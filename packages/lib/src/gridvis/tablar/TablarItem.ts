@@ -1,4 +1,4 @@
-import UI5Element from "sap/ui/core/Element";
+import UI5Element, { type MetadataOptions } from "sap/ui/core/Element";
 
 /**
  * A grid cell element for the {@link ui5.misc.util.gridvis.tablar.Tablar Tablar}
@@ -22,7 +22,7 @@ export default class TablarItem extends UI5Element {
 		super(id, settings);
 	}
 
-	static readonly metadata = {
+	static readonly metadata: MetadataOptions = {
 		library: "ui5.misc.util",
 		properties: {
 			/** Unique key identifying this item. Consumer-defined; the library does not interpret it. */

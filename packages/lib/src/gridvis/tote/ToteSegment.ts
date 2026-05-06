@@ -1,4 +1,4 @@
-import Element from "sap/ui/core/Element";
+import Element, { type MetadataOptions } from "sap/ui/core/Element";
 
 /**
  * A compartment element inside a `Tote`. Represents one sub-HU occupying
@@ -14,7 +14,7 @@ import Element from "sap/ui/core/Element";
  * @since 0.1.0
  */
 export default class ToteSegment extends Element {
-	static readonly metadata = {
+	static readonly metadata: MetadataOptions = {
 		library: "ui5.misc.util",
 		properties: {
 			/** Unique identifier of the sub-HU (typically its Huident). */

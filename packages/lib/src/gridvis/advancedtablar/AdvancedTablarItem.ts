@@ -1,4 +1,4 @@
-import Element from "sap/ui/core/Element";
+import Element, { type MetadataOptions } from "sap/ui/core/Element";
 
 /**
  * A grid cell element for the AdvancedTablar control.
@@ -8,7 +8,7 @@ import Element from "sap/ui/core/Element";
  * @since 0.1.0
  */
 export default class AdvancedTablarItem extends Element {
-	static readonly metadata = {
+	static readonly metadata: MetadataOptions = {
 		library: "ui5.misc.util",
 		properties: {
 			/** Unique key identifying this item */

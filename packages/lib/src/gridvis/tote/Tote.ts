@@ -1,4 +1,5 @@
 import Control from "sap/ui/core/Control";
+import type { MetadataOptions } from "sap/ui/core/Element";
 import ItemNavigation from "sap/ui/core/delegate/ItemNavigation";
 import Localization from "sap/base/i18n/Localization";
 import Log from "sap/base/Log";
@@ -31,7 +32,7 @@ type MarkedEvent = {
  * @since 0.1.0
  */
 export default class Tote extends Control {
-	static readonly metadata = {
+	static readonly metadata: MetadataOptions = {
 		library: "ui5.misc.util",
 		properties: {
 			/**

@@ -2,7 +2,7 @@ import Localization from "sap/base/i18n/Localization";
 import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import Control from "sap/ui/core/Control";
 import ControlBehavior from "sap/ui/core/ControlBehavior";
-import UI5Element from "sap/ui/core/Element";
+import UI5Element, { type MetadataOptions } from "sap/ui/core/Element";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import ItemNavigation from "sap/ui/core/delegate/ItemNavigation";
 import Lib from "sap/ui/core/Lib";
@@ -164,7 +164,7 @@ function actionToIndicatorState(action: "move" | "swap" | "blocked"): "valid" | 
  * // </advancedtablar:AdvancedTablar>
  */
 export default class AdvancedTablar extends Control {
-	static readonly metadata = {
+	static readonly metadata: MetadataOptions = {
 		library: "ui5.misc.util",
 		properties: {
 			/**
