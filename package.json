@@ -47,7 +47,7 @@
 			"oxlint --fix --tsconfig tsconfig.base.json --import-plugin --deny-warnings",
 			"oxfmt --ignore-path=.oxfmtignore"
 		],
-		"!(manifest).{json,md,yaml,yml}": "oxfmt --ignore-path=.oxfmtignore"
+		"!(manifest|package-lock).{json,md,yaml,yml}": "oxfmt --ignore-path=.oxfmtignore"
 	},
 	"engines": {
 		"node": ">=22"
