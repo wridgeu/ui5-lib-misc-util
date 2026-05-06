@@ -52,12 +52,12 @@ const handler: WebSocketHandler = {
 	onMessage: (ctx, message) => {
 		const decoded = decodeAction(message);
 		if (decoded === null) {
-			ctx.log.debug(`unhandled frame (no action key) raw=${stringify(message)}`);
+			ctx.log.verbose(`unhandled frame (no action key) raw=${stringify(message)}`);
 			return;
 		}
 		const fn = actions[decoded.action];
 		if (!fn) {
-			ctx.log.debug(`unhandled action=${decoded.action}`);
+			ctx.log.verbose(`unhandled action=${decoded.action}`);
 			return;
 		}
 		fn(ctx, decoded.data);
