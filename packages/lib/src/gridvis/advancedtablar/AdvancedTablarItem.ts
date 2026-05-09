@@ -25,7 +25,11 @@ export default class AdvancedTablarItem extends Element {
 			title: { type: "string", group: "Data", defaultValue: "" },
 			/** Display subtitle rendered below the title */
 			subtitle: { type: "string", group: "Data", defaultValue: "" },
-			/** State string used for CSS class suffixing (e.g. "occupied", "empty") */
+			/**
+			 * State string written as the CSS class suffix
+			 * `ui5MiscUtilAdvancedTablarCell--{state}` on the cell. See
+			 * [State styling contract](../../../README.md#state-styling-contract).
+			 */
 			state: { type: "string", group: "Appearance", defaultValue: "" },
 			/**
 			 * Label shown in the swap destination indicator when this item is

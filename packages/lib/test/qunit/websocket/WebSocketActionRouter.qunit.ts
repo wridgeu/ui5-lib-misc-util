@@ -569,3 +569,106 @@ QUnit.test("plain-mode dispatch tolerates leading whitespace per RFC 8259", (ass
 		svc.destroy();
 	}
 });
+
+// ============================================================
+// Module: WebSocketActionRouter - custom actionHeader
+// ============================================================
+QUnit.module("WebSocketActionRouter - custom actionHeader");
+
+QUnit.test("PCP inbound dispatch uses the configured header field", (assert: Assert) => {
+	const svc = new WebSocketService();
+	const router = new WebSocketActionRouter(svc, { actionHeader: "X-Action" });
+	try {
+		const handler = sinon.spy();
+		router.registerAction("DO", handler);
+		svcInternals(svc)._onMessage(
+			makeMessageEvent(svc, {
+				data: JSON.stringify({ ok: true }),
+				pcpFields: { "X-Action": "DO" },
+			}),
+		);
+		assert.ok(handler.calledOnce, "handler routed via custom header");
+		assert.deepEqual(handler.firstCall.args[0], { ok: true });
+	} finally {
+		router.destroy();
+		svc.destroy();
+	}
+});
+
+QUnit.test(
+	"PCP inbound: default 'action' field is ignored when a custom header is configured",
+	(assert: Assert) => {
+		const svc = new WebSocketService();
+		const router = new WebSocketActionRouter(svc, { actionHeader: "X-Action" });
+		try {
+			const handler = sinon.spy();
+			router.registerAction("DO", handler);
+			svcInternals(svc)._onMessage(
+				makeMessageEvent(svc, {
+					data: JSON.stringify({ ok: true }),
+					pcpFields: { action: "DO" },
+				}),
+			);
+			assert.ok(handler.notCalled, "default field does not reach a custom-header router");
+		} finally {
+			router.destroy();
+			svc.destroy();
+		}
+	},
+);
+
+QUnit.test("PCP sendAction emits the configured header field", (assert: Assert) => {
+	const svc = new WebSocketService();
+	const router = new WebSocketActionRouter(svc, { actionHeader: "messageType" });
+	try {
+		const sock = installFakePcpSocket(svc);
+		router.sendAction("DO", { x: 1 });
+		assert.ok(sock.send.calledOnce);
+		const headers = sock.send.firstCall.args[1] as Record<string, string>;
+		assert.strictEqual(headers.messageType, "DO");
+		assert.notOk("action" in headers, "default field is not emitted");
+	} finally {
+		svcInternals(svc)._socket = null;
+		router.destroy();
+		svc.destroy();
+	}
+});
+
+QUnit.test(
+	"plain-mode wire format is unchanged when actionHeader is overridden",
+	(assert: Assert) => {
+		const svc = new WebSocketService();
+		const router = new WebSocketActionRouter(svc, { actionHeader: "X-Action" });
+		try {
+			const sock = installFakePlainSocket(svc);
+			router.sendAction("DO", { x: 1 });
+			assert.deepEqual(JSON.parse(sock.send.firstCall.args[0] as string), {
+				action: "DO",
+				data: { x: 1 },
+			});
+		} finally {
+			svcInternals(svc)._socket = null;
+			router.destroy();
+			svc.destroy();
+		}
+	},
+);
+
+QUnit.test("omitted options keeps the default 'action' header (back-compat)", (assert: Assert) => {
+	const svc = new WebSocketService();
+	const router = new WebSocketActionRouter(svc);
+	try {
+		const handler = sinon.spy();
+		router.registerAction("DO", handler);
+		svcInternals(svc)._onMessage(
+			makeMessageEvent(svc, {
+				data: JSON.stringify({ ok: true }),
+				pcpFields: { action: "DO" },
+			}),
+		);
+		assert.ok(handler.calledOnce, "default header still resolves with no options");
+	} finally {
+		router.destroy();
+		svc.destroy();
+	}
+});

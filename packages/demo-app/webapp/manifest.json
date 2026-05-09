@@ -109,6 +109,13 @@
 				"settings": {
 					"async": true
 				}
+			},
+			"tiles": {
+				"type": "sap.ui.model.json.TypedJSONModel",
+				"uri": "model/overview-tiles.json",
+				"settings": {
+					"async": true
+				}
 			}
 		},
 		"routing": {
@@ -189,6 +196,11 @@
 					"name": "scanner",
 					"pattern": "scanner",
 					"target": "scanner"
+				},
+				{
+					"name": "scannerGs1",
+					"pattern": "scanner-gs1",
+					"target": "scannerGs1"
 				}
 			],
 			"targets": {
@@ -246,6 +258,10 @@
 				},
 				"scanner": {
 					"viewName": "Scanner",
+					"viewLevel": 2
+				},
+				"scannerGs1": {
+					"viewName": "ScannerGs1",
 					"viewLevel": 2
 				}
 			}

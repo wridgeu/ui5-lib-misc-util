@@ -1,4 +1,4 @@
-import JSONModel from "sap/ui/model/json/JSONModel";
+import TypedJSONModel from "sap/ui/model/json/TypedJSONModel";
 import type {
 	AdvancedTablar$DropEvent,
 	AdvancedTablar$DropRequestedEvent,
@@ -12,6 +12,10 @@ interface RoundTripEntry {
 	label: string;
 	detail: string;
 	status: "OK" | "BLOCKED" | "ERR";
+}
+
+interface RoundTripState {
+	entries: RoundTripEntry[];
 }
 
 interface DisplacedPlacement {
@@ -48,18 +52,11 @@ export default class GridvisAdvancedTablarV4 extends BaseController {
 	public formatter = formatter;
 
 	public onInit(): void {
+		this.getView()!.setModel(new TypedJSONModel<RoundTripState>({ entries: [] }), "round");
 		this.getView()!.setModel(
-			new JSONModel({ entries: [] satisfies RoundTripEntry[] }),
-			"round",
-		);
-		this.getView()!.setModel(
-			new JSONModel({ strip: { ...STRIP_DEFAULT } } satisfies ViewState),
+			new TypedJSONModel<ViewState>({ strip: { ...STRIP_DEFAULT } }),
 			"viewState",
 		);
-	}
-
-	public onNavBack(): void {
-		this.getOwnerComponent().getRouter().navTo("overview");
 	}
 
 	/**
@@ -126,14 +123,14 @@ export default class GridvisAdvancedTablarV4 extends BaseController {
 	}
 
 	private _setStrip(text: string, type: ViewState["strip"]["type"]): void {
-		const model = this.getView()!.getModel("viewState") as JSONModel;
+		const model = this.getView()!.getModel("viewState") as TypedJSONModel<ViewState>;
 		model.setProperty("/strip/text", text);
 		model.setProperty("/strip/type", type);
 	}
 
 	private _log(entry: RoundTripEntry): void {
-		const model = this.getView()!.getModel("round") as JSONModel;
-		const entries = (model.getProperty("/entries") as RoundTripEntry[]).slice();
+		const model = this.getView()!.getModel("round") as TypedJSONModel<RoundTripState>;
+		const entries = model.getProperty("/entries").slice();
 		entries.unshift(entry);
 		model.setProperty("/entries", entries);
 	}

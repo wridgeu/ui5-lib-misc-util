@@ -1364,13 +1364,14 @@ function _buildResult(ctx: Context, items: readonly EngineItem[]): EngineRect[] 
  *
  * **Mutation contract:** Phase 0 may mutate `item.spanX` / `item.spanY`
  * on the input items when an out-of-bounds span is clamped to the grid
- * remainder. The control supplies fresh `toEngineItem()` copies so this
- * is invisible to UI5 consumers; direct callers (snapshot regen, fuzz,
- * downstream library users) should pass clone-able items if mutation
- * would be problematic.
+ * remainder. The parameter is therefore typed as a mutable `EngineItem[]`
+ * rather than `readonly`. The control supplies fresh `toEngineItem()`
+ * copies so this is invisible to UI5 consumers; direct callers (snapshot
+ * regen, fuzz, downstream library users) should pass clone-able items if
+ * mutation would be problematic.
  */
 export function calculateLayout(
-	items: readonly EngineItem[] | null | undefined,
+	items: EngineItem[] | null | undefined,
 	maxCols: number,
 	maxRows: number,
 ): EngineRect[] {

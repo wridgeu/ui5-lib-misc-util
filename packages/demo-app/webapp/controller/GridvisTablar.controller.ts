@@ -761,8 +761,4 @@ export default class GridvisTablar extends BaseController {
 
 		this.logEvent("Layout reset to defaults");
 	}
-
-	public onNavBack(): void {
-		this.getOwnerComponent().getRouter().navTo("overview");
-	}
 }

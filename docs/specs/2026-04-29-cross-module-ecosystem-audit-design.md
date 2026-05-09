@@ -1,7 +1,8 @@
 ---
-status: draft
+status: implemented
 date: 2026-04-29
 issues: [7]
+shipped_in: PR#94
 ---
 
 # Cross-module ecosystem audit: framework alignment, binding fitness, EWM V4 reference

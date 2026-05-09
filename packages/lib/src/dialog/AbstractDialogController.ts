@@ -37,7 +37,16 @@ export default abstract class AbstractDialogController extends Controller {
 	 */
 	public onBeforeRendering(): void {}
 	/**
-	 * Invoked once by `DialogProvider.open()` after the overlay is opened.
+	 * Invoked by `DialogProvider.open()` synchronously after `dialog.open()`
+	 * is called, before the open animation completes and before UI5's own
+	 * `_setInitialFocus()` runs. Suitable for post-render setup that does
+	 * not interact with focus or animation timing.
+	 *
+	 * Do not use this hook to focus a control: UI5's open-completion logic
+	 * runs afterwards and will overwrite any focus set here. Prefer the
+	 * declarative `initialFocus` association on the `<Dialog>` (or
+	 * `<Popover>` / `<ResponsivePopover>`) in the XML fragment; for a
+	 * dynamic focus target, wire `provider.on("afterOpen", ...)` instead.
 	 */
 	public onAfterRendering(): void {}
 	/**
@@ -50,6 +59,14 @@ export default abstract class AbstractDialogController extends Controller {
 	/**
 	 * Called by the DialogProvider after initialization and on each reopen.
 	 * Subclasses use this to populate the dialog with the provided data.
+	 *
+	 * In `cacheMode: "reuse"` this is also the explicit reset point. The
+	 * controller, fragment, bindings, and DOM persist across open/close
+	 * cycles, and `onInit()` runs only on the first open; any field whose
+	 * prior-cycle value should not survive into the next open must be
+	 * cleared here (typically by overwriting the model state the bindings
+	 * read from). `cacheMode: "destroy"` recreates everything per open and
+	 * does not need this discipline.
 	 *
 	 * @param data - Data payload passed from the caller
 	 * @returns Either void for synchronous population, or a `Promise` that

@@ -1,0 +1,74 @@
+{
+	"items": [
+		{
+			"title": "Dialog",
+			"description": "DialogManager with deferred events",
+			"target": "dialog"
+		},
+		{
+			"title": "Messaging",
+			"description": "MessageHandler with i18n and display modes",
+			"target": "messaging"
+		},
+		{
+			"title": "Messaging + OData",
+			"description": "MessageHandler.attachToModel against V2 and V4 EWM services",
+			"target": "messagingOData"
+		},
+		{
+			"title": "OData Promisifier",
+			"description": "ODataV2ModelPromisifier exercised end-to-end",
+			"target": "odataPromisifier"
+		},
+		{
+			"title": "MessageBox Sequencer",
+			"description": "Sequential FIFO MessageBox display",
+			"target": "messageBoxSequencer"
+		},
+		{
+			"title": "WebSocket",
+			"description": "Layered WebSocket: transport (Layer 1) + action router (Layer 2)",
+			"target": "websocketDemo"
+		},
+		{
+			"title": "AdvancedTablar",
+			"description": "CSS Grid with rotation, drag-and-drop, spanning",
+			"target": "gridvisAdvancedTablar"
+		},
+		{
+			"title": "AdvancedTablar (OData V4 / EWM)",
+			"description": "V4-bound top HU with nested sub-HU and material lines, two-way drag-drop write-back",
+			"target": "gridvisAdvancedTablarV4"
+		},
+		{
+			"title": "Tablar",
+			"description": "CSS Grid drag-and-drop grid, no rotation or placement mode",
+			"target": "gridvisTablar"
+		},
+		{
+			"title": "Tote",
+			"description": "Logical-position segment grid with spans, start corner, and two-way key selection",
+			"target": "gridvisTote"
+		},
+		{
+			"title": "DynamicGrid",
+			"description": "Adaptive-track-redistribution grid for non-uniform layouts (warehouse bins, racks, seating)",
+			"target": "gridvisDynamicGrid"
+		},
+		{
+			"title": "Focus Handler",
+			"description": "Queued and forced focus management",
+			"target": "focus"
+		},
+		{
+			"title": "ScannerInput",
+			"description": "Scanner-driven input with pluggable parser, autocomplete toggle, clear-on-submit",
+			"target": "scanner"
+		},
+		{
+			"title": "ScannerInput + GS1 parser",
+			"description": "ScannerInput wired into a community GS1 parser; structured pallet / batch / use-by output",
+			"target": "scannerGs1"
+		}
+	]
+}

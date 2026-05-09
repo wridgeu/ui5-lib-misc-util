@@ -1,24 +1,15 @@
 <mvc:View controllerName="demo.util.app.controller.Overview"
-	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
-	xmlns:custom="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m">
 	<Page id="overviewPage" title="ui5-lib-misc-util Demo">
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<Title text="Module Demos" level="H2" class="sapUiSmallMarginBottom" />
-				<List>
-					<StandardListItem title="Dialog" description="DialogManager with deferred events" type="Navigation" press=".onNavTo" custom:target="dialog" />
-					<StandardListItem title="Messaging" description="MessageHandler with i18n and display modes" type="Navigation" press=".onNavTo" custom:target="messaging" />
-					<StandardListItem title="{i18n>messagingOData.itemTitle}" description="{i18n>messagingOData.itemDesc}" type="Navigation" press=".onNavTo" custom:target="messagingOData" />
-					<StandardListItem title="{i18n>odataPromisifier.itemTitle}" description="{i18n>odataPromisifier.itemDesc}" type="Navigation" press=".onNavTo" custom:target="odataPromisifier" />
-					<StandardListItem title="MessageBox Sequencer" description="Sequential FIFO MessageBox display" type="Navigation" press=".onNavTo" custom:target="messageBoxSequencer" />
-					<StandardListItem title="{i18n>websocket.itemTitle}" description="{i18n>websocket.itemDesc}" type="Navigation" press=".onNavTo" custom:target="websocketDemo" />
-					<StandardListItem title="AdvancedTablar" description="CSS Grid with rotation, drag-and-drop, spanning" type="Navigation" press=".onNavTo" custom:target="gridvisAdvancedTablar" />
-					<StandardListItem title="AdvancedTablar (OData V4 / EWM)" description="V4-bound top HU with nested sub-HU and material lines, two-way drag-drop write-back" type="Navigation" press=".onNavTo" custom:target="gridvisAdvancedTablarV4" />
-					<StandardListItem title="Tablar" description="CSS Grid drag-and-drop grid, no rotation or placement mode" type="Navigation" press=".onNavTo" custom:target="gridvisTablar" />
-					<StandardListItem title="Tote" description="Logical-position segment grid with spans, start corner, and two-way key selection" type="Navigation" press=".onNavTo" custom:target="gridvisTote" />
-					<StandardListItem title="DynamicGrid" description="Adaptive-track-redistribution grid for non-uniform layouts (warehouse bins, racks, seating)" type="Navigation" press=".onNavTo" custom:target="gridvisDynamicGrid" />
-					<StandardListItem title="Focus Handler" description="Queued and forced focus management" type="Navigation" press=".onNavTo" custom:target="focus" />
-					<StandardListItem title="ScannerInput" description="Scanner-driven input with pluggable parser, autocomplete toggle, clear-on-submit" type="Navigation" press=".onNavTo" custom:target="scanner" />
+				<List items="{tiles>/items}">
+					<StandardListItem
+						title="{tiles>title}"
+						description="{tiles>description}"
+						type="Navigation"
+						press=".onNavTo" />
 				</List>
 			</VBox>
 		</content>

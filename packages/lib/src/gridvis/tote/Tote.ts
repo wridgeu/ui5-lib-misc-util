@@ -6,7 +6,7 @@ import Log from "sap/base/Log";
 import NoNavigationItemDelegate from "../NoNavigationItemDelegate";
 import ToteRenderer from "./ToteRenderer";
 import type ToteSegment from "./ToteSegment";
-import { applyStartCorner, clampSpan, parseLogPos } from "./ToteGridHelper";
+import { applySpanAnchorShift, applyStartCorner, clampSpan, parseLogPos } from "./ToteGridHelper";
 
 /**
  * Augmentation for the `isMarked` / `setMarked` runtime extensions UI5
@@ -27,6 +27,19 @@ type MarkedEvent = {
  * or the `header` aggregation.
  *
  * Prominently used in EWM pick-to-tote and put-to-tote scenarios.
+ *
+ * Overlapping segments: when two segments occupy any of the same cells,
+ * both are still placed on the grid and the later one in aggregation
+ * order paints on top (DOM order). A `Log.warning` is emitted naming
+ * the colliding segment together with the count of prior segments it
+ * overlaps; consumers can rely on this "later wins" rule when a
+ * binding intentionally stacks segments.
+ *
+ * Segments with `logPos` outside 11..99 (or with column 0) and segments
+ * whose resolved row/column falls outside the grid are dropped from
+ * rendering with a `Log.warning`. See
+ * [Data validation policy](../../../README.md#data-validation-policy) for the
+ * library-wide stance and how to investigate drift.
  *
  * @namespace ui5.misc.util.gridvis.tote
  * @since 0.1.0
@@ -420,16 +433,13 @@ export default class Tote extends Control {
 			rows,
 		);
 		const visual = applyStartCorner(coords.row, coords.col, columns, rows, startCorner);
-		let visualCol = visual.col;
-		let visualRow = visual.row;
-		// Right/bottom corners mirror the anchor to the opposite edge of the span;
-		// shift back by (span - 1) so visualCol/Row point at the segment's visual top-left.
-		if (startCorner === "TopRight" || startCorner === "BottomRight") {
-			visualCol = visualCol - columnSpan + 1;
-		}
-		if (startCorner === "BottomLeft" || startCorner === "BottomRight") {
-			visualRow = visualRow - rowSpan + 1;
-		}
+		const { visualCol, visualRow } = applySpanAnchorShift(
+			visual.col,
+			visual.row,
+			columnSpan,
+			rowSpan,
+			startCorner,
+		);
 		return { col: visualCol, row: visualRow, columnSpan, rowSpan };
 	}
 

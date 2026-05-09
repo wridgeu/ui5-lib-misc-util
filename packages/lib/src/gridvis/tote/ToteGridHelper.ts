@@ -73,6 +73,41 @@ export function clampSpan(
 }
 
 /**
+ * Shift a span's visual anchor back to its top-left after `applyStartCorner`
+ * has mirrored the placement onto a right- or bottom-anchored corner.
+ *
+ * `applyStartCorner` mirrors the anchor cell onto the opposite edge but does
+ * not know about span; for a `*Right` corner the visual column points at the
+ * span's right edge, for a `Bottom*` corner the visual row points at the
+ * span's bottom edge. CSS Grid placement (and arrow-key spatial navigation)
+ * needs the top-left corner of the rendered rectangle, so this helper
+ * subtracts `(span - 1)` on each mirrored axis.
+ *
+ * Both the renderer (placement) and `Tote#_visualRect` (arrow-key
+ * navigation) read these coordinates; keeping the arithmetic in one place
+ * prevents the two from drifting out of sync.
+ *
+ * @internal
+ */
+export function applySpanAnchorShift(
+	visualCol: number,
+	visualRow: number,
+	columnSpan: number,
+	rowSpan: number,
+	startCorner: StartCorner,
+): { visualCol: number; visualRow: number } {
+	let col = visualCol;
+	let row = visualRow;
+	if (startCorner === "TopRight" || startCorner === "BottomRight") {
+		col = col - columnSpan + 1;
+	}
+	if (startCorner === "BottomLeft" || startCorner === "BottomRight") {
+		row = row - rowSpan + 1;
+	}
+	return { visualCol: col, visualRow: row };
+}
+
+/**
  * Rectangle-vs-existing-segments overlap check.
  *
  * Coordinates are 1-based logical grid coordinates (pre-`startCorner`).

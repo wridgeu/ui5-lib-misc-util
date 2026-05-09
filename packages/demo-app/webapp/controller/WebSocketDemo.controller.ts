@@ -266,10 +266,6 @@ export default class WebSocketDemo extends BaseController {
 		}
 	}
 
-	public onNavBack(): void {
-		this.getOwnerComponent().getRouter().navTo("overview");
-	}
-
 	private _sendAction(action: string, data?: unknown): void {
 		try {
 			this.wsRouter.sendAction(action, data);

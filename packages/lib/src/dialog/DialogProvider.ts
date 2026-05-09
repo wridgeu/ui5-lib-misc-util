@@ -19,9 +19,45 @@ export interface TDialogConfiguration {
 	controllerName?: string;
 	/** Events that trigger dialog close (default: ["afterClose"]) */
 	closeEvents?: readonly string[];
-	/** Cache mode: "destroy" recreates on each open, "reuse" caches and re-calls onData() */
+	/**
+	 * Cache mode: "destroy" recreates the fragment, controller, and any DOM
+	 * state on each open; "reuse" caches the instance and only re-invokes
+	 * `onData()` between opens.
+	 *
+	 * Reuse mode preserves form state by design: two-way bound model values,
+	 * input contents, scroll positions, and any DOM-only state (validation
+	 * markers, expanded sections, selected items) survive a close/reopen
+	 * cycle. `onInit()` runs only on the first open; `onData(data)` runs on
+	 * every open and is the explicit reset point for state the consumer
+	 * wants cleared between cycles. Pick "destroy" when the simpler
+	 * recreate-everything semantics fit; pick "reuse" when carrying state
+	 * across opens is the goal and `onData()` resets exactly what needs
+	 * resetting.
+	 */
 	cacheMode?: "destroy" | "reuse";
-	/** Where to call addDependent(): "rootView" (default), "control", or "none" */
+	/**
+	 * Where to call `addDependent()`. Determines the dialog's parent in
+	 * UI5's control hierarchy, which in turn determines which models
+	 * propagate into the dialog via inheritance.
+	 *
+	 * - `"rootView"` (default): the dialog inherits the root view's models
+	 *   (typically `i18n`, the named OData/JSON models bound at component
+	 *   level, and any view-level overrides). Standard choice for modal
+	 *   dialogs.
+	 * - `"control"`: the dialog inherits the docking control's models.
+	 *   Useful when a popover docks to a control whose binding context
+	 *   already carries the data the popover should bind to. Requires
+	 *   `dockingControl` to be passed; if it is omitted, `addDependent()`
+	 *   is not called and the result is the same as `"none"`.
+	 * - `"none"`: `addDependent()` is not called at all. The dialog has no
+	 *   parent in the control hierarchy, so view-level models do not
+	 *   propagate. The consumer must call `setModel()` explicitly on the
+	 *   dialog (or on its controls) for every model the bindings reach
+	 *   for, including `i18n`. Pick this only when full model isolation
+	 *   is the goal. Dialog destruction is unaffected: the provider
+	 *   destroys the dialog directly on close/destroy regardless of this
+	 *   setting.
+	 */
 	dependentTarget?: "rootView" | "control" | "none";
 	/**
 	 * Specialist escape hatch: UI5 libraries to fully load (via `Lib.load()`)
@@ -242,6 +278,11 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * Opens the overlay control. On first call, loads the fragment and optionally
 	 * its controller. In "reuse" cache mode, subsequent calls re-invoke
 	 * `onData()` on the existing controller without reloading the fragment.
+	 *
+	 * The returned promise rejects if any step throws (typically a rejection
+	 * from the consumer's `onData()` or a fragment/library load failure).
+	 * `DialogManager` catches the rejection, logs it, and destroys the
+	 * half-built provider so a retry produces a fresh instance.
 	 *
 	 * @returns A promise that resolves when the overlay is open
 	 */
@@ -516,8 +557,10 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	}
 
 	/**
-	 * Subclass hook invoked on every close path. Override to perform
-	 * additional teardown; call `super.onClose()` first.
+	 * Subclass hook invoked on every soft-close path (event-driven dialog
+	 * dismissal). Not invoked on {@link destroy}; subclasses that need a
+	 * single teardown hook for both paths should override `destroy` instead.
+	 * Override to perform additional teardown; call `super.onClose()` first.
 	 */
 	protected onClose(): void {
 		if (this._controller && !this._exitCalled) {
@@ -568,7 +611,17 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 
 	/**
 	 * Attaches a one-time event handler to the overlay control. If the overlay
-	 * is not yet open, the handler is deferred and attached once the fragment loads.
+	 * is not yet open, the handler is deferred and attached once the fragment
+	 * loads.
+	 *
+	 * Calling `.on()` repeatedly with the same `(eventType, callback)` pair
+	 * adds a separate listener each time; the library does not dedupe by
+	 * identity. The layering matches `EventProvider.attachEvent` semantics:
+	 * each registered callback fires once when the event fires next, in
+	 * registration order. This is intentional so that distinct callbacks for
+	 * the same event compose; no `.off()` counterpart is exposed because the
+	 * one-shot listener auto-detaches on close (destroy mode) or cycle end
+	 * (reuse mode).
 	 *
 	 * @param eventType - The event name to listen for
 	 * @param callback - The handler function
@@ -588,8 +641,10 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	}
 
 	/**
-	 * Attaches a persistent event handler to the overlay control. Unlike {@link on},
-	 * the handler remains attached across multiple open/close cycles.
+	 * Attaches a persistent event handler to the overlay control. Unlike
+	 * {@link on}, the handler remains attached across multiple open/close
+	 * cycles. Repeated calls with the same `(eventType, callback)` pair layer
+	 * additional listeners; see {@link on} for the layering rationale.
 	 *
 	 * @param eventType - The event name to listen for
 	 * @param callback - The handler function
@@ -610,11 +665,18 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 *
 	 * The promise rejects with an Error if the dialog is closed or destroyed
 	 * before the target event fires. This includes user-initiated close via
-	 * `close()`, cleanup via `destroy()`, and any close-event path configured
-	 * in `closeEvents`.
+	 * `close()`, cleanup via `destroy()`, any close-event path configured
+	 * in `closeEvents`, and the destroy-driven cleanup `DialogManager`
+	 * runs when an open path fails.
 	 *
 	 * Designed for async/await flows where a dialog has a single expected
 	 * outcome such as confirmation dialogs or result-returning dialogs.
+	 *
+	 * The promise does not impose a timeout. If neither the awaited event
+	 * nor any close path fires, it stays pending indefinitely. The library
+	 * has no basis for picking a default deadline (a confirm dialog wants
+	 * seconds, a worklist could need minutes); consumers that need one
+	 * wrap the call in `Promise.race` with their own timer.
 	 *
 	 * @param eventType - The event name to wait for
 	 * @returns A promise that resolves with the event, or rejects if the
@@ -634,6 +696,15 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * } catch {
 	 *   // user cancelled or dismissed the dialog
 	 * }
+	 *
+	 * @example
+	 * // Adding a deadline:
+	 * const event = await Promise.race([
+	 *   provider.once("CONFIRM"),
+	 *   new Promise<never>((_, reject) =>
+	 *     setTimeout(() => reject(new Error("dialog timeout")), 30_000),
+	 *   ),
+	 * ]);
 	 */
 	public once(eventType: string): Promise<Event> {
 		const { promise, resolve, reject } = Promise.withResolvers<Event>();
@@ -654,9 +725,9 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			this._deferredEventHandlers.push({ eventType, callback: eventHandler });
 		}
 
-		// Reject when the provider's CLOSE event fires if the event we're
-		// waiting for has not fired first. The attached event handler
-		// becomes a no-op via the `settled` guard.
+		// Reject on CLOSE if the awaited event has not fired first.
+		// Covers user-driven close, destroy(), and the destroy-driven
+		// cleanup DialogManager runs on a failed open.
 		this.attachEventOnce("CLOSE", () => {
 			if (settled) return;
 			settled = true;

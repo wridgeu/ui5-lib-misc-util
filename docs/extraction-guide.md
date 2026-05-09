@@ -18,7 +18,15 @@ This guide covers how to lift one or more modules out of `ui5-lib-misc-util` for
 
 Each non-`gridvis` module (`dialog`, `messaging`, `messageBoxSequencer`, `websocket`, `odata`, `focus`, `scanner`) is fully self-contained. Its source tree has zero imports of other modules in this library, so extracting it means copying one directory. `scanner` ships a UI5 control (`ScannerInput`); the others ship helper classes and orchestration code only.
 
-The `gridvis/*` sub-modules are a **family**, not independent units. They share two enum types at the family level: `gridvis/Design.ts` (imported by `advancedtablar` and `tablar`) and `gridvis/CornerShape.ts` (imported by `advancedtablar`, `tablar`, and `tote`). Every gridvis control registers its enum types through the shared `src/library.ts` via `DataType.registerEnum` (`StartCorner`, `Rotation`, `PlacementMode`, `SwapMode`, `FillDirection`, `FillScope`, `Design`, `CornerShape`). Extracting a single gridvis control therefore requires copying the shared enum file(s) it uses alongside it and re-registering those enums in the new target. The work is mechanical; the exact steps are listed below.
+The `gridvis/*` sub-modules are a **family**, not independent units. Three files at the family level are shared:
+
+- `gridvis/Design.ts` (referenced by `advancedtablar` and `tablar`).
+- `gridvis/CornerShape.ts` (referenced by `advancedtablar`, `tablar`, and `tote`).
+- `gridvis/NoNavigationItemDelegate.ts` (runtime-imported by all four controls; subclasses `sap/ui/core/delegate/ItemNavigation` to disable arrow-key navigation while preserving the inherited tabindex management).
+
+Every gridvis control registers its types through the shared `src/library.ts`. Seven string enums register via `DataType.registerEnum` (`StartCorner`, `PlacementMode`, `SwapMode`, `FillDirection`, `FillScope`, `Design`, `CornerShape`). `Rotation` is a numeric int subtype registered via `DataType.createType` (valid values 0, 90, 180, 270); it does not go through `registerEnum`.
+
+Extracting a single gridvis control therefore requires copying the shared file(s) it uses alongside it and re-registering its types in the new target. The work is mechanical; the exact steps are listed below.
 
 Four extraction paths are available.
 
@@ -76,8 +84,8 @@ Import the module's TypeScript source files directly into a consumer project. Tw
 Create a new UI5 library with its own namespace, `library.ts`, `ui5.yaml`, and `manifest.json`. This is the recommended path for any module that ships a UI5 control (`gridvis/*` and `scanner`). Checklist:
 
 1. **Set the new namespace consistently.** `metadata.name` in `ui5.yaml` and `sap.app.id` in `manifest.json` must match, and both must reflect the runtime namespace that `data-sap-ui-resource-roots` will map to (e.g. `my.gridvis`).
-2. **Copy the module's `src/` subtree**, including its `themes/base/` and `themes/sap_horizon/` LESS sources. For `gridvis/advancedtablar` or `gridvis/tablar`, also copy `gridvis/Design.ts` and its enum registration.
-3. **Author a slimmed `library.ts`** that calls `Lib.init({ apiVersion: 2, name: "my.gridvis", dependencies: [...], types: [...], controls: [...], elements: [...] })`, listing only what the new library ships. Copy the matching `DataType.registerEnum` calls and the `thisLib.<Enum> = ...` assignments (required for XML `core:require` access to the enum values). See [`packages/lib/src/library.ts`](../packages/lib/src/library.ts) for the pattern. Note the `apiVersion: 2` floor of OpenUI5 1.120. For older runtimes, omit the field or set `apiVersion: 1`.
+2. **Copy the module's `src/` subtree**, including its `themes/base/` LESS sources and `themes/sap_horizon/` if present. `tablar` ships only `themes/base/`; the other three gridvis controls ship both. For `gridvis/*` controls, also copy the family-level shared files they use: `gridvis/Design.ts` (`advancedtablar`, `tablar`), `gridvis/CornerShape.ts` (`advancedtablar`, `tablar`, `tote`), and `gridvis/NoNavigationItemDelegate.ts` (all four).
+3. **Author a slimmed `library.ts`** that calls `Lib.init({ apiVersion: 2, name: "my.gridvis", dependencies: [...], types: [...], controls: [...], elements: [...] })`, listing only what the new library ships. Copy the matching `DataType.registerEnum` calls and the `thisLib.<Enum> = ...` assignments (required for XML `core:require` access to the string-enum values). For `advancedtablar`, also copy the `DataType.createType` block that registers `Rotation` as a numeric int subtype; no `thisLib.Rotation` assignment is needed since XML binds it via integer literal (e.g. `rotation="90"`). See [`packages/lib/src/library.ts`](../packages/lib/src/library.ts) for the pattern. Note the `apiVersion: 2` floor of OpenUI5 1.120. For older runtimes, omit the field or set `apiVersion: 1`.
 4. **Regenerate the `.gen.d.ts` interface files.** They hardcode `ui5/misc/util/...` imports; hand-editing is wrong. Install `@ui5/ts-interface-generator` in the extracted lib and run the generator from the lib root. Do the same whenever a control's metadata changes.
 5. **Rename the CSS class prefix** in the LESS files (`ui5MiscUtilAdvancedTablar*` to the consumer-chosen prefix). This is a consumer-facing rename: the `state` styling contract documented in the library README bakes the prefix into downstream app CSS, so pick a prefix the new library intends to keep.
 6. **Rename CSS custom property namespaces** (`--ui5MiscUtilAdvancedTablar-*` / `--ui5MiscUtilAdvancedTablarCell-*`, `--ui5MiscUtilTablar-*` / `--ui5MiscUtilTablarCell-*`, `--ui5MiscUtilTote-*` / `--ui5MiscUtilToteSegment-*`, `--ui5MiscUtilDynamicGrid-*` / `--ui5MiscUtilDynamicGridCell-*` / `--ui5MiscUtilDynamicGridPlaceholder-*`) to the extracted lib's convention. These are public API; downstream overrides target them.
@@ -107,20 +115,25 @@ For `gridvis/*` controls the app bootstrap (or a `Component.init`) must addition
 
 When extracting modules for use with UI5 versions below 1.127, the following APIs (used internally) require replacement:
 
-| 1.120+ API                      | Pre-1.120 equivalent                                                     | Since |
-| ------------------------------- | ------------------------------------------------------------------------ | ----- |
-| `Element.getElementById(id)`    | `Core.byId(id)` (deprecated 1.119)                                       | 1.119 |
-| `Element.getActiveElement()`    | `document.activeElement` + manual lookup                                 | 1.119 |
-| `Element.closestTo(domRef)`     | `jQuery(domRef).control(0)` or `sap.ui.getCore().byId(...)` walk         | 1.106 |
-| `Lib.init({ apiVersion: 2 })`   | `Lib.init({ apiVersion: 1 })` (proxy-based namespace, default pre-1.120) | 1.120 |
-| `Messaging.addMessages()`       | `sap.ui.getCore().getMessageManager().addMessages()` (deprecated 1.118)  | 1.118 |
-| `Messaging.removeMessages()`    | `sap.ui.getCore().getMessageManager().removeMessages()`                  | 1.118 |
-| `Messaging.removeAllMessages()` | `sap.ui.getCore().getMessageManager().removeAllMessages()`               | 1.118 |
-| `Messaging.getMessageModel()`   | `sap.ui.getCore().getMessageManager().getMessageModel()`                 | 1.118 |
-| `Lib.init()`                    | `sap.ui.getCore().initLibrary()` (deprecated 1.118)                      | 1.118 |
-| `Log.getLogger()`               | `jQuery.sap.log.getLogger()` (deprecated 1.58)                           | 1.58  |
-| `Fragment.load()`               | `sap.ui.xmlfragment()` (deprecated 1.58)                                 | 1.58  |
-| `Controller.create()`           | `sap.ui.controller()` (deprecated 1.56)                                  | 1.56  |
+| 1.120+ API                               | Pre-1.120 equivalent                                                        | Since |
+| ---------------------------------------- | --------------------------------------------------------------------------- | ----- |
+| `Element.getElementById(id)`             | `Core.byId(id)` (deprecated 1.119)                                          | 1.119 |
+| `Element.getActiveElement()`             | `document.activeElement` + manual lookup                                    | 1.119 |
+| `Element.closestTo(domRef)`              | `jQuery(domRef).control(0)` or `sap.ui.getCore().byId(...)` walk            | 1.106 |
+| `Localization.getRTL()`                  | `sap.ui.getCore().getConfiguration().getRTL()` (deprecated 1.119)           | 1.120 |
+| `ControlBehavior.getAnimationMode()`     | `sap.ui.getCore().getConfiguration().getAnimationMode()` (deprecated 1.120) | 1.120 |
+| `Lib.init({ apiVersion: 2 })`            | `Lib.init({ apiVersion: 1 })` (proxy-based namespace, default pre-1.120)    | 1.120 |
+| `Lib.init()`                             | `sap.ui.getCore().initLibrary()` (deprecated 1.118)                         | 1.118 |
+| `Lib.getResourceBundleFor(name)`         | `sap.ui.getCore().getLibraryResourceBundle(name)` (deprecated 1.119)        | 1.118 |
+| `Messaging.addMessages()`                | `sap.ui.getCore().getMessageManager().addMessages()` (deprecated 1.118)     | 1.118 |
+| `Messaging.removeMessages()`             | `sap.ui.getCore().getMessageManager().removeMessages()`                     | 1.118 |
+| `Messaging.removeAllMessages()`          | `sap.ui.getCore().getMessageManager().removeAllMessages()`                  | 1.118 |
+| `Messaging.getMessageModel()`            | `sap.ui.getCore().getMessageManager().getMessageModel()`                    | 1.118 |
+| `Messaging.registerMessageProcessor()`   | `sap.ui.getCore().getMessageManager().registerMessageProcessor()`           | 1.118 |
+| `Messaging.unregisterMessageProcessor()` | `sap.ui.getCore().getMessageManager().unregisterMessageProcessor()`         | 1.118 |
+| `Log.getLogger()`                        | `jQuery.sap.log.getLogger()` (deprecated 1.58)                              | 1.58  |
+| `Fragment.load()`                        | `sap.ui.xmlfragment()` (deprecated 1.58)                                    | 1.58  |
+| `Controller.create()`                    | `sap.ui.controller()` (deprecated 1.56)                                     | 1.56  |
 
 ## Internal API Dependencies
 

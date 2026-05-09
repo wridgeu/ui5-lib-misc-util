@@ -199,47 +199,68 @@ QUnit.test(
 	},
 );
 
-QUnit.test("after maxAttemptsReached, attempts counter is reset internally", (assert: Assert) => {
-	maxAttemptsStrategy.schedule(() => {
-		/* noop */
-	});
-	maxAttemptsStrategy.schedule(() => {
-		/* noop */
-	});
-	maxAttemptsStrategy.schedule(() => {
-		/* noop */
-	});
-	maxAttemptsStrategy.schedule(() => {
-		/* noop */
-	});
-	assert.strictEqual(
-		maxAttemptsStrategy.getAttempts(),
-		0,
-		"_reset() has cleared the attempts counter",
-	);
-});
+QUnit.test(
+	"after maxAttemptsReached, attempts counter sticks at maxAttempts + 1",
+	(assert: Assert) => {
+		maxAttemptsStrategy.schedule(() => {});
+		maxAttemptsStrategy.schedule(() => {});
+		maxAttemptsStrategy.schedule(() => {});
+		maxAttemptsStrategy.schedule(() => {});
+		assert.strictEqual(
+			maxAttemptsStrategy.getAttempts(),
+			4,
+			"counter stays at maxAttempts + 1, not reset to 0",
+		);
+	},
+);
 
-QUnit.test("after maxAttemptsReached, scheduling can restart from attempt 1", (assert: Assert) => {
-	// Exhaust.
-	maxAttemptsStrategy.schedule(() => {
-		/* noop */
-	});
-	maxAttemptsStrategy.schedule(() => {
-		/* noop */
-	});
-	maxAttemptsStrategy.schedule(() => {
-		/* noop */
-	});
-	maxAttemptsStrategy.schedule(() => {
-		/* noop */
-	});
-	// New schedule should be a fresh attempt 1.
-	const result = maxAttemptsStrategy.schedule(() => {
-		/* noop */
-	});
-	assert.strictEqual(result, true, "schedule succeeds after internal reset");
-	assert.strictEqual(maxAttemptsStrategy.getAttempts(), 1, "attempts restarts at 1");
-});
+QUnit.test(
+	"after maxAttemptsReached, schedule() returns false until reset() is called",
+	(assert: Assert) => {
+		// Exhaust.
+		maxAttemptsStrategy.schedule(() => {});
+		maxAttemptsStrategy.schedule(() => {});
+		maxAttemptsStrategy.schedule(() => {});
+		maxAttemptsStrategy.schedule(() => {});
+
+		// Sticky: extra schedule() calls remain no-ops.
+		const exhausted = maxAttemptsStrategy.schedule(() => {});
+		assert.strictEqual(exhausted, false, "schedule() returns false while exhausted");
+		assert.strictEqual(
+			maxAttemptsStrategy.getAttempts(),
+			4,
+			"counter does not advance past exhausted",
+		);
+
+		// Explicit reset re-arms the strategy.
+		maxAttemptsStrategy.reset();
+		const afterReset = maxAttemptsStrategy.schedule(() => {});
+		assert.strictEqual(afterReset, true, "schedule() succeeds after explicit reset()");
+		assert.strictEqual(maxAttemptsStrategy.getAttempts(), 1, "attempts restarts at 1");
+	},
+);
+
+QUnit.test(
+	"maxAttemptsReached fires exactly once per exhaustion (no spam on extra schedule calls)",
+	(assert: Assert) => {
+		let fireCount = 0;
+		maxAttemptsStrategy.attachEvent("maxAttemptsReached", () => {
+			fireCount++;
+		});
+
+		// First schedule past the cap fires the event.
+		maxAttemptsStrategy.schedule(() => {});
+		maxAttemptsStrategy.schedule(() => {});
+		maxAttemptsStrategy.schedule(() => {});
+		maxAttemptsStrategy.schedule(() => {});
+		assert.strictEqual(fireCount, 1, "event fires on transition into exhausted");
+
+		// Subsequent schedule()s while exhausted must not re-fire the event.
+		maxAttemptsStrategy.schedule(() => {});
+		maxAttemptsStrategy.schedule(() => {});
+		assert.strictEqual(fireCount, 1, "event does not re-fire on later schedule() calls");
+	},
+);
 
 // ============================================================
 // Module: RetryStrategy - exponential backoff

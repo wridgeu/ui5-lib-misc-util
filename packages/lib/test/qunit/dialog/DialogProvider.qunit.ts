@@ -366,6 +366,51 @@ QUnit.test(
 );
 
 // ============================================================
+// Module: DialogProvider - once() rejects on failed-open cleanup
+// ============================================================
+QUnit.module("DialogProvider - once() rejects on failed-open cleanup");
+
+QUnit.test(
+	"once() rejects via the destroy-driven CLOSE when open path fails",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const onDataError = new Error("simulated onData rejection");
+		const controller = createMockController();
+		controller.onData.rejects(onDataError);
+		this.stub(Controller, "create").resolves(asController(controller));
+		this.stub(Fragment, "load").resolves(asDialog(createMockDialog()));
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "onceFailedOpen",
+			rootView: createMockView(),
+			configuration: { fragmentName: "FailedOpen", controllerName: "FailedOpen" },
+		});
+
+		const pending = provider.once("SAVE");
+		// Mirror the manager's catch path: swallow open() rejection and
+		// destroy the provider so CLOSE fires and once() rejects.
+		const openOutcome = provider.open().catch(() => {
+			provider.destroy();
+		});
+
+		let rejected = false;
+		let errorMessage = "";
+		try {
+			await pending;
+		} catch (error) {
+			rejected = true;
+			errorMessage = (error as Error).message;
+		}
+		await openOutcome;
+
+		assert.ok(rejected, "once() promise rejected via the CLOSE path after destroy()");
+		assert.ok(
+			errorMessage.includes("closed before event was fired"),
+			`rejection uses the close-before-fire message (got: "${errorMessage}")`,
+		);
+	},
+);
+
+// ============================================================
 // Module: DialogProvider - regression: focus restoration flag
 // ============================================================
 QUnit.module("DialogProvider - regression: focus restoration flag");

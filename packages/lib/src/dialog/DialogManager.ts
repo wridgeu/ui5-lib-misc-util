@@ -20,6 +20,8 @@ export interface IDialogManager {
 	/**
 	 * Opens a dialog from a fragment definition. Returns a provider that
 	 * can be used to attach handlers, await events, or close the dialog.
+	 *
+	 * @throws {Error} When the manager has been destroyed.
 	 */
 	open(props: DialogOpenProperties): IDialogProvider;
 
@@ -62,6 +64,7 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	private readonly _fragmentBasePath: string;
 	private readonly _controllerBasePath: string;
 	private readonly _componentNamespace: string;
+	private _destroyed = false;
 
 	/**
 	 * Creates a new DialogManager bound to the given component.
@@ -79,11 +82,21 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 
 	/**
 	 * Opens a dialog/popover from a fragment definition. If a cached provider
-	 * exists for the same ID and `cacheMode` is "reuse", the existing instance is
-	 * re-opened with updated data. Otherwise, a new provider is created.
+	 * exists for the same ID and `cacheMode` is "reuse", the existing instance
+	 * is re-opened with updated data. Otherwise, a new provider is created.
+	 *
+	 * Calling `open()` again with the same `id` while the first call is still
+	 * loading the fragment returns the in-flight provider rather than starting
+	 * a second load. In `cacheMode: "destroy"` the second call's `data` is
+	 * therefore dropped on the floor; in `cacheMode: "reuse"` `updateData()`
+	 * is applied to the in-flight provider before the load completes. This
+	 * shape is the safer default for FLP back-button and double-tap patterns;
+	 * consumers that need a guaranteed-fresh open should `await` the
+	 * `provider.once("CLOSE", ...)` of the previous cycle first.
 	 *
 	 * @param props - Dialog configuration and data
 	 * @returns The DialogProvider managing this overlay instance
+	 * @throws {Error} When the manager has been destroyed.
 	 *
 	 * @example
 	 * const provider = this.dialogManager.open({
@@ -101,17 +114,24 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	 * });
 	 */
 	public open(props: DialogOpenProperties): IDialogProvider {
+		if (this._destroyed) {
+			throw new Error("DialogManager has been destroyed and cannot be used anymore.");
+		}
 		const dialogId = DialogProvider.createDialogId(props);
 
 		let dialogProvider = this._dialogs.get(dialogId);
 		if (dialogProvider) {
 			if (props.configuration.cacheMode === "reuse") {
-				dialogProvider.updateData(props.data ?? null);
-				dialogProvider.open().catch((error: unknown) => {
+				const cached = dialogProvider;
+				cached.updateData(props.data ?? null);
+				cached.open().catch((error: unknown) => {
 					Log.getLogger("ui5.misc.util.dialog.DialogManager").error(
 						`Failed to re-open dialog "${dialogId}" in reuse mode`,
 						error instanceof Error ? error.stack || error.message : String(error),
 					);
+					// Evict and destroy: a half-built provider is not reusable, and destroy() fires CLOSE so pending once() promises reject.
+					this._dialogs.delete(dialogId);
+					cached.destroy();
 				});
 				this._trackOpen(dialogId);
 			}
@@ -145,6 +165,9 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 				`Failed to open dialog "${dialogId}"`,
 				error instanceof Error ? error.stack || error.message : String(error),
 			);
+			// Evict and destroy even in reuse mode: a never-opened provider is half-built. destroy() fires CLOSE -> _onDialogClose for open-order cleanup and rejects pending once() promises.
+			this._dialogs.delete(dialogId);
+			dialogProvider.destroy();
 		});
 		this._trackOpen(dialogId);
 
@@ -206,6 +229,7 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	 * Closes all managed dialogs and releases resources.
 	 */
 	public override destroy(): void {
+		this._destroyed = true;
 		for (const [, dialogProvider] of this._dialogs) {
 			dialogProvider.destroy();
 		}

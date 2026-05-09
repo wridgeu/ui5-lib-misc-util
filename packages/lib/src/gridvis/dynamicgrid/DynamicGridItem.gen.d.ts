@@ -22,15 +22,9 @@ declare module "./DynamicGridItem" {
         sublabel?: string | PropertyBindingInfo;
 
         /**
-         * State string written as a CSS class suffix on the cell:
-        `ui5MiscUtilDynamicGridCell--{status}`. The library ships
-        default styling only for the four lowercase ValueState names
-        (`"error"`, `"warning"`, `"success"`, `"information"`); pass
-        the lowercase form to hit the built-in defaults. Any other
-        value is consumer-defined and requires consumer CSS.
-        
-        Default `""` (no class emitted). Consistent with
-        `TablarItem.state` and `ToteSegment.state`.
+         * Status string written as the CSS class suffix
+        `ui5MiscUtilDynamicGridCell--{status}` on the cell. See
+        [State styling contract](../../../README.md#state-styling-contract).
          */
         status?: string | PropertyBindingInfo;
         customClass?: string | PropertyBindingInfo;
@@ -233,15 +227,9 @@ declare module "./DynamicGridItem" {
         /**
          * Gets current value of property "status".
          *
-         * State string written as a CSS class suffix on the cell:
-        `ui5MiscUtilDynamicGridCell--{status}`. The library ships
-        default styling only for the four lowercase ValueState names
-        (`"error"`, `"warning"`, `"success"`, `"information"`); pass
-        the lowercase form to hit the built-in defaults. Any other
-        value is consumer-defined and requires consumer CSS.
-        
-        Default `""` (no class emitted). Consistent with
-        `TablarItem.state` and `ToteSegment.state`.
+         * Status string written as the CSS class suffix
+        `ui5MiscUtilDynamicGridCell--{status}` on the cell. See
+        [State styling contract](../../../README.md#state-styling-contract).
          *
          * Default value is: ""
          * @returns Value of property "status"
@@ -251,15 +239,9 @@ declare module "./DynamicGridItem" {
         /**
          * Sets a new value for property "status".
          *
-         * State string written as a CSS class suffix on the cell:
-        `ui5MiscUtilDynamicGridCell--{status}`. The library ships
-        default styling only for the four lowercase ValueState names
-        (`"error"`, `"warning"`, `"success"`, `"information"`); pass
-        the lowercase form to hit the built-in defaults. Any other
-        value is consumer-defined and requires consumer CSS.
-        
-        Default `""` (no class emitted). Consistent with
-        `TablarItem.state` and `ToteSegment.state`.
+         * Status string written as the CSS class suffix
+        `ui5MiscUtilDynamicGridCell--{status}` on the cell. See
+        [State styling contract](../../../README.md#state-styling-contract).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

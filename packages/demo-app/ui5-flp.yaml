@@ -1,0 +1,72 @@
+specVersion: "4.0"
+metadata:
+  name: demo.util.app
+type: application
+# Switches to SAPUI5 because OpenUI5 does not ship `sap.ushell` (the FLP
+# runtime). The standalone dev / build path stays on OpenUI5 via the
+# default `ui5.yaml`; this file is only loaded when running the FLP
+# sandbox (`npm run start:flp`).
+framework:
+  name: SAPUI5
+  version: "1.140.0"
+  libraries:
+    - name: sap.m
+    - name: sap.ui.core
+    - name: sap.ui.layout
+    - name: sap.ushell
+    - name: themelib_sap_horizon
+server:
+  customMiddleware:
+    # `preview-middleware` runs first so it can intercept its own
+    # `/test/flp.html`, `/preview/*`, `/test-resources/sap/ushell/*`
+    # routes before any file-serving middleware (mockserver, transpile,
+    # modules) tries to handle them. Recommended order in the
+    # `@sap-ux/preview-middleware` README.
+    - name: preview-middleware
+      afterMiddleware: compression
+      configuration:
+        flp:
+          path: /test/flp.html
+          theme: sap_horizon
+          intent:
+            object: app
+            action: preview
+    - name: sap-fe-mockserver
+      afterMiddleware: preview-middleware
+      configuration:
+        tsConfigPath: ./tsconfig-mockserver.json
+        services:
+          - urlPath: /sap/opu/odata/sap/API_WAREHOUSEORDER_2
+            metadataPath: ./webapp/mockdata/v2/metadata.xml
+            mockdataPath: ./webapp/mockdata/v2
+            generateMockData: false
+          - urlPath: /sap/opu/odata4/sap/api_warehouseorder/srvd_a2x/sap/api_warehouseorder/0001
+            metadataPath: ./webapp/mockdata/v4/metadata.xml
+            mockdataPath: ./webapp/mockdata/v4
+            generateMockData: false
+          - urlPath: /sap/opu/odata4/sap/api_handlingunit/srvd_a2x/sap/handlingunit/0001
+            metadataPath: ./webapp/mockdata/v4-hu/metadata.xml
+            mockdataPath: ./webapp/mockdata/v4-hu
+            generateMockData: false
+    - name: ui5-middleware-ws-mock
+      afterMiddleware: sap-fe-mockserver
+      configuration:
+        routes:
+          - mountPath: /ws/notifications
+            handler: ./wsmock/wsdata/notifications.ts
+          - mountPath: /ws/notifications-broken
+            handler: ./wsmock/wsdata/notifications-broken.ts
+    - name: ui5-tooling-transpile-middleware
+      afterMiddleware: ui5-middleware-ws-mock
+      configuration:
+        transpileDependencies: true
+        transformTypeScript:
+          allowDeclareFields: true
+    - name: ui5-tooling-modules-middleware
+      afterMiddleware: ui5-tooling-transpile-middleware
+    - name: ui5-middleware-livereload
+      afterMiddleware: ui5-tooling-modules-middleware
+resources:
+  configuration:
+    paths:
+      webapp: webapp

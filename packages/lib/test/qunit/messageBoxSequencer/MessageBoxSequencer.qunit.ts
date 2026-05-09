@@ -468,6 +468,13 @@ QUnit.test(
 			seq.handleMessage("msg 2");
 			seq.handleMessage("msg 3");
 
+			// Pins the synchronous-registration invariant: the sequencer caches
+			// `_currentDialog` from `InstanceManager.getOpenDialogs()` at the
+			// next line after `MessageBox.show()` returns. If `MessageBox.show`
+			// ever defers the InstanceManager registration (a 1.127 contract
+			// the sequencer relies on), this assertion fails immediately
+			// instead of leaving the regression latent in production. Do not
+			// relax to a polled / awaited check.
 			assert.ok(openNow(), "msg 1 dialog is open after handleMessage('msg 1')");
 			assert.strictEqual(
 				internals(seq)._messageQueue.length,

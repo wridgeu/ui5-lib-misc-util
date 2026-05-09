@@ -43,6 +43,7 @@ interface SubmitOptions {
 interface MockODataModel {
 	getDeferredGroups(): string[];
 	setDeferredGroups(groups: string[]): void;
+	metadataLoaded(rejectOnFailure?: boolean): Promise<unknown>;
 	read?(path: string, options: ReadOptions): void;
 	create?(path: string, data: object, options: WriteOptions): void;
 	update?(path: string, data: object, options: WriteOptions): void;
@@ -56,9 +57,22 @@ const makeMockModel = (overrides: Partial<MockODataModel> = {}): ODataModel => {
 	const base: MockODataModel = {
 		getDeferredGroups: () => [],
 		setDeferredGroups: sinon.spy(),
+		metadataLoaded: () => Promise.resolve(),
 		...overrides,
 	};
 	return base as unknown as ODataModel;
+};
+
+/**
+ * Flushes the microtask queue so the metadata gate (which chains
+ * `metadataLoaded(true).catch(...)` then `.then(runRequest)`) settles
+ * before any wrapper-call side effect is observable. Await this between a
+ * wrapper invocation and any assertion on the underlying spy.
+ */
+const flushGate = async (): Promise<void> => {
+	await Promise.resolve();
+	await Promise.resolve();
+	await Promise.resolve();
 };
 
 // ============================================================
@@ -185,6 +199,44 @@ QUnit.test("getModel returns the wrapped model", (assert: Assert) => {
 });
 
 QUnit.test(
+	"destroy during pending metadata gate suppresses the deferred V2 model call",
+	async (assert: Assert) => {
+		// Without the _destroyed short-circuit in _gatedExec, destroy() would
+		// reject the outer Promise but the .then() continuation would still run
+		// once metadataLoaded resolved, firing a stray V2 read after tear-down.
+		const readSpy = sinon.spy();
+		let resolveMetadata: (() => void) | undefined;
+		const mockModel = makeMockModel({
+			metadataLoaded: () =>
+				new Promise<void>((resolve) => {
+					resolveMetadata = resolve;
+				}),
+			read: readSpy as unknown as MockODataModel["read"],
+		});
+
+		const promisifier = new ODataV2ModelPromisifier(mockModel);
+		const pending = promisifier.read("/EntitySet");
+		// Metadata gate is still pending; destroy now.
+		promisifier.destroy();
+
+		// Resolve metadata after destroy; the deferred runRequest must NOT fire.
+		resolveMetadata?.();
+		await flushGate();
+
+		try {
+			await pending;
+			assert.ok(false, "pending read() should have rejected after destroy");
+		} catch (error) {
+			assert.ok(
+				(error as Error).message.includes("destroyed"),
+				"rejection message names destruction",
+			);
+		}
+		assert.ok(readSpy.notCalled, "no V2 read issued after destroy resolved metadata");
+	},
+);
+
+QUnit.test(
 	"destroy rejects pending read() promise (V2 abort does not fire fnError)",
 	async (assert: Assert) => {
 		// V2 ODataModel._processAborted only fires `requestCompleted` events on
@@ -200,6 +252,7 @@ QUnit.test(
 
 		const promisifier = new ODataV2ModelPromisifier(mockModel);
 		const pending = promisifier.read("/EntitySet");
+		await flushGate();
 
 		promisifier.destroy();
 
@@ -231,6 +284,7 @@ QUnit.test("destroy rejects pending create() promise", async (assert: Assert) =>
 
 	const promisifier = new ODataV2ModelPromisifier(mockModel);
 	const pending = promisifier.create("/Products", { Name: "Widget" });
+	await flushGate();
 
 	promisifier.destroy();
 
@@ -261,6 +315,7 @@ QUnit.test("destroy rejects pending update() promise", async (assert: Assert) =>
 
 	const promisifier = new ODataV2ModelPromisifier(mockModel);
 	const pending = promisifier.update("/Products('1')", { Price: 12.99 });
+	await flushGate();
 
 	promisifier.destroy();
 
@@ -287,6 +342,7 @@ QUnit.test("destroy rejects pending remove() promise", async (assert: Assert) =>
 
 	const promisifier = new ODataV2ModelPromisifier(mockModel);
 	const pending = promisifier.remove("/Products('1')");
+	await flushGate();
 
 	promisifier.destroy();
 
@@ -313,6 +369,7 @@ QUnit.test("destroy rejects pending callFunction() promise", async (assert: Asse
 
 	const promisifier = new ODataV2ModelPromisifier(mockModel);
 	const pending = promisifier.callFunction("/GetPrice");
+	await flushGate();
 
 	promisifier.destroy();
 
@@ -349,6 +406,7 @@ QUnit.test(
 
 		const promisifier = new ODataV2ModelPromisifier(mockModel);
 		const pending = promisifier.callFunctionWithContext("/CreateProduct");
+		await flushGate();
 
 		promisifier.destroy();
 
@@ -365,6 +423,82 @@ QUnit.test(
 			);
 		}
 		assert.ok(abortSpy.calledOnce, "destroy aborted the in-flight callFunction handle");
+	},
+);
+
+QUnit.test(
+	"metadata gate failure rejects the wrapper Promise as a V2ODataError shape",
+	async (assert: Assert) => {
+		// V2 chains every read/create/update/remove/callFunction through
+		// `oMetadata.loaded()` internally. On metadata failure the success/
+		// error callbacks never fire, hanging awaiting consumers. The gate
+		// has to surface the failure as a typed rejection.
+		const mockModel = makeMockModel({
+			metadataLoaded: () => Promise.reject(new Error("404 metadata")),
+			read: () => {
+				assert.ok(false, "read must not be invoked when metadata gate rejects");
+			},
+		});
+
+		const promisifier = new ODataV2ModelPromisifier(mockModel);
+
+		try {
+			await promisifier.read("/EntitySet");
+			assert.ok(false, "Should have rejected");
+		} catch (error) {
+			const err = error as { message: string; statusCode?: number | string };
+			assert.strictEqual(
+				err.message,
+				"metadata load failed: 404 metadata",
+				"rejection carries the V2ODataError-shaped message",
+			);
+			assert.strictEqual(
+				err.statusCode,
+				undefined,
+				"statusCode is undefined for metadata failures",
+			);
+		}
+	},
+);
+
+QUnit.test(
+	"destroy rejection messages name each pending handle individually",
+	async (assert: Assert) => {
+		// Two distinct calls register two handles; their rejection messages
+		// must include the per-handle label so consumers can trace which call
+		// got cut off.
+		const mockModel = makeMockModel({
+			read: () => ({ abort: () => {} }) as unknown as void,
+			update: () => ({ abort: () => {} }) as unknown as void,
+		});
+
+		const promisifier = new ODataV2ModelPromisifier(mockModel);
+		const pendingRead = promisifier.read("/A");
+		const pendingUpdate = promisifier.update("/B", { x: 1 });
+		await flushGate();
+
+		promisifier.destroy();
+
+		const messages: string[] = [];
+		try {
+			await pendingRead;
+		} catch (error) {
+			messages.push((error as Error).message);
+		}
+		try {
+			await pendingUpdate;
+		} catch (error) {
+			messages.push((error as Error).message);
+		}
+
+		assert.ok(
+			messages.some((m) => m.includes("read /A")),
+			`one rejection labels the read call (messages: ${JSON.stringify(messages)})`,
+		);
+		assert.ok(
+			messages.some((m) => m.includes("update /B")),
+			`other rejection labels the update call (messages: ${JSON.stringify(messages)})`,
+		);
 	},
 );
 
@@ -403,26 +537,30 @@ QUnit.test("rejects with error on failure", async (assert: Assert) => {
 	}
 });
 
-QUnit.test("forwards path, data, urlParameters, and groupId to the model", (assert: Assert) => {
-	const createSpy = sinon.spy();
-	const mockModel = makeMockModel({
-		create: createSpy as unknown as MockODataModel["create"],
-	});
+QUnit.test(
+	"forwards path, data, urlParameters, and groupId to the model",
+	async (assert: Assert) => {
+		const createSpy = sinon.spy();
+		const mockModel = makeMockModel({
+			create: createSpy as unknown as MockODataModel["create"],
+		});
 
-	const promisifier = new ODataV2ModelPromisifier(mockModel);
-	void promisifier.create(
-		"/Products",
-		{ Name: "Widget" },
-		{ urlParameters: { foo: "bar" }, groupId: "myGroup" },
-	);
+		const promisifier = new ODataV2ModelPromisifier(mockModel);
+		void promisifier.create(
+			"/Products",
+			{ Name: "Widget" },
+			{ urlParameters: { foo: "bar" }, groupId: "myGroup" },
+		);
+		await flushGate();
 
-	assert.ok(createSpy.calledOnce, "create called once");
-	assert.strictEqual(createSpy.firstCall.args[0], "/Products", "path forwarded");
-	assert.deepEqual(createSpy.firstCall.args[1], { Name: "Widget" }, "data forwarded");
-	const options = createSpy.firstCall.args[2] as WriteOptions;
-	assert.deepEqual(options.urlParameters, { foo: "bar" }, "urlParameters forwarded");
-	assert.strictEqual(options.groupId, "myGroup", "groupId forwarded");
-});
+		assert.ok(createSpy.calledOnce, "create called once");
+		assert.strictEqual(createSpy.firstCall.args[0], "/Products", "path forwarded");
+		assert.deepEqual(createSpy.firstCall.args[1], { Name: "Widget" }, "data forwarded");
+		const options = createSpy.firstCall.args[2] as WriteOptions;
+		assert.deepEqual(options.urlParameters, { foo: "bar" }, "urlParameters forwarded");
+		assert.strictEqual(options.groupId, "myGroup", "groupId forwarded");
+	},
+);
 
 // ============================================================
 // Module: ODataV2ModelPromisifier - update()
@@ -459,7 +597,7 @@ QUnit.test("rejects with error on failure", async (assert: Assert) => {
 	}
 });
 
-QUnit.test("forwards path, data, and options to the model", (assert: Assert) => {
+QUnit.test("forwards path, data, and options to the model", async (assert: Assert) => {
 	const updateSpy = sinon.spy();
 	const mockModel = makeMockModel({
 		update: updateSpy as unknown as MockODataModel["update"],
@@ -467,6 +605,7 @@ QUnit.test("forwards path, data, and options to the model", (assert: Assert) => 
 
 	const promisifier = new ODataV2ModelPromisifier(mockModel);
 	void promisifier.update("/Products('1')", { Price: 12.99 }, { groupId: "g1" });
+	await flushGate();
 
 	assert.ok(updateSpy.calledOnce, "update called once");
 	assert.strictEqual(updateSpy.firstCall.args[0], "/Products('1')", "path");
@@ -510,7 +649,7 @@ QUnit.test("rejects with error on failure", async (assert: Assert) => {
 	}
 });
 
-QUnit.test("forwards path and options to the model", (assert: Assert) => {
+QUnit.test("forwards path and options to the model", async (assert: Assert) => {
 	const removeSpy = sinon.spy();
 	const mockModel = makeMockModel({
 		remove: removeSpy as unknown as MockODataModel["remove"],
@@ -521,6 +660,7 @@ QUnit.test("forwards path and options to the model", (assert: Assert) => {
 		urlParameters: { purge: "true" },
 		groupId: "g1",
 	});
+	await flushGate();
 
 	assert.ok(removeSpy.calledOnce, "remove called once");
 	assert.strictEqual(removeSpy.firstCall.args[0], "/Products('1')", "path");
@@ -573,7 +713,7 @@ QUnit.test("rejects with error on failure (no auto-submit)", async (assert: Asse
 	assert.ok(submitSpy.notCalled, "submitChanges NOT called");
 });
 
-QUnit.test("does not call submitChanges for non-auto-submit groupId", (assert: Assert) => {
+QUnit.test("does not call submitChanges for non-auto-submit groupId", async (assert: Assert) => {
 	const submitSpy = sinon.spy();
 	const mockModel = makeMockModel({
 		callFunction: () => {
@@ -584,11 +724,12 @@ QUnit.test("does not call submitChanges for non-auto-submit groupId", (assert: A
 
 	const promisifier = new ODataV2ModelPromisifier(mockModel);
 	void promisifier.callFunction("/GetPrice", { groupId: "someOtherGroup" });
+	await flushGate();
 
 	assert.ok(submitSpy.notCalled, "submitChanges NOT called for non-auto-submit groupId");
 });
 
-QUnit.test("auto-submit groupId triggers submitChanges with same group", (assert: Assert) => {
+QUnit.test("auto-submit groupId triggers submitChanges with same group", async (assert: Assert) => {
 	const submitSpy = sinon.spy();
 	const mockModel = makeMockModel({
 		callFunction: () => {
@@ -601,6 +742,7 @@ QUnit.test("auto-submit groupId triggers submitChanges with same group", (assert
 	void promisifier.callFunction("/GetPrice", {
 		groupId: ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
 	});
+	await flushGate();
 
 	assert.ok(submitSpy.calledOnce, "submitChanges called once");
 	const options = submitSpy.firstCall.args[0] as SubmitOptions;
@@ -685,6 +827,7 @@ QUnit.test(
 		const promise = promisifier.callFunction("/GetPrice", {
 			groupId: ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
 		});
+		await flushGate();
 
 		// Fire the late submit error after the promise is already resolved.
 		assert.ok(
@@ -828,6 +971,54 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"rejects when contextCreated returns a context with no entity",
+	async (assert: Assert) => {
+		// V2 may resolve `contextCreated` against a context whose `getObject()`
+		// returns undefined (function returned no entity, e.g. a void action
+		// behind a context-shaped overload). Without the check the wrapper
+		// silently resolves with `result: undefined`; consumers should call
+		// `callFunction` for void-returning functions instead.
+		const fakeContext: ContextLike = {
+			getObject: () => undefined,
+		};
+		const callFunctionImpl = (
+			_name: string,
+			options: FunctionOptionsWithContext,
+		): CallFunctionHandle => {
+			options.success?.(undefined);
+			return {
+				abort: () => {},
+				contextCreated: () => Promise.resolve(fakeContext),
+			};
+		};
+		const mockModel = makeMockModel({
+			callFunction: callFunctionImpl as unknown as MockODataModel["callFunction"],
+		});
+
+		const promisifier = new ODataV2ModelPromisifier(mockModel);
+
+		try {
+			await promisifier.callFunctionWithContext("/VoidAction");
+			assert.ok(false, "Should have rejected");
+		} catch (error) {
+			const message = (error as { message: string }).message;
+			assert.ok(
+				message.includes("/VoidAction"),
+				`rejection includes the function name (got: "${message}")`,
+			);
+			assert.ok(
+				message.includes("no entity"),
+				`rejection explains the missing entity (got: "${message}")`,
+			);
+			assert.ok(
+				message.includes("callFunction"),
+				`rejection points at callFunction as the void-returning path (got: "${message}")`,
+			);
+		}
+	},
+);
+
 QUnit.test("rejects when contextCreated rejects", async (assert: Assert) => {
 	const callFunctionImpl = (
 		_name: string,
@@ -897,7 +1088,7 @@ QUnit.test(
 
 QUnit.test(
 	"auto-submits the deferred group when groupId matches the OOOB constant",
-	(assert: Assert) => {
+	async (assert: Assert) => {
 		const submitSpy = sinon.spy();
 		const callFunctionImpl = (
 			_name: string,
@@ -919,6 +1110,7 @@ QUnit.test(
 		void promisifier.callFunctionWithContext("/CreateProduct", {
 			groupId: ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
 		});
+		await flushGate();
 
 		assert.ok(submitSpy.calledOnce, "submitChanges called once for the OOOB group");
 		const opts = submitSpy.firstCall.args[0] as SubmitOptions;
@@ -932,7 +1124,7 @@ QUnit.test(
 
 QUnit.test(
 	"forwards method, urlParameters, headers, eTag, refreshAfterChange, changeSetId, groupId",
-	(assert: Assert) => {
+	async (assert: Assert) => {
 		const callFunctionSpy = sinon.spy(
 			(_name: string, _options: FunctionOptionsWithContext): CallFunctionHandle => ({
 				abort: () => {},
@@ -953,6 +1145,7 @@ QUnit.test(
 			changeSetId: "cs1",
 			groupId: "gA",
 		});
+		await flushGate();
 
 		assert.ok(callFunctionSpy.calledOnce, "callFunction invoked once");
 		const args = callFunctionSpy.firstCall.args[1] as FunctionOptionsWithContext &

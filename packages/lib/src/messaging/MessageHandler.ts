@@ -5,14 +5,12 @@ import MessageBox from "sap/m/MessageBox";
 import MessageItem from "sap/m/MessageItem";
 import MessageToast from "sap/m/MessageToast";
 import MessageView from "sap/m/MessageView";
-import BaseObject from "sap/ui/base/Object";
 import Lib from "sap/ui/core/Lib";
-import type { ValueState } from "sap/ui/core/library";
+import { ValueState } from "sap/ui/core/library";
 import Messaging from "sap/ui/core/Messaging";
 import Message from "sap/ui/core/message/Message";
-import type {
-	default as MessageProcessor,
-	MessageProcessor$MessageChangeEvent,
+import MessageProcessor, {
+	type MessageProcessor$MessageChangeEvent,
 } from "sap/ui/core/message/MessageProcessor";
 import MessageType from "sap/ui/core/message/MessageType";
 import type MessageModel from "sap/ui/model/message/MessageModel";
@@ -89,10 +87,15 @@ export interface IAddMessageOptions {
 
 /** Error object with HTTP status information. */
 export interface IHttpError extends Error {
-	/** HTTP status code (alternative property name) */
-	status?: number;
-	/** HTTP status code */
-	statusCode?: number;
+	/**
+	 * HTTP status code. Accepts `number` (typical fetch / XHR surfaces) or
+	 * `string` (V2 ODataModel batched-response errors, where datajs parses
+	 * the status off the multipart boundary as text). `handleHttpError`
+	 * coerces to a number before invoking the categorizer.
+	 */
+	status?: number | string;
+	/** HTTP status code (alternative property name). Same shape as {@link status}. */
+	statusCode?: number | string;
 	/** HTTP status text */
 	statusText?: string;
 }
@@ -129,8 +132,9 @@ export interface IHttpErrorCategory {
 
 /**
  * Function signature for customizing how HTTP errors are categorized and
- * displayed. Receives the error and the HTTP status (already extracted
- * from `status` or `statusCode`), returns the routing decision.
+ * displayed. Receives the error and the HTTP status (already extracted from
+ * `status` or `statusCode` and normalized to a number; `NaN` if the source
+ * was a non-numeric string), returns the routing decision.
  */
 export type HttpErrorCategorizer = (
 	error: IHttpError,
@@ -243,10 +247,16 @@ export interface IMessageViewOptions {
 	 * explicitly pressed the close button, `false` if the dialog was
 	 * dismissed by other means.
 	 *
+	 * `replaced` is `true` when the callback fires because a subsequent
+	 * `showMessageView` call replaced this dialog (see the
+	 * replace-the-latest semantics on {@link MessageHandler.showMessageView}).
+	 * In that case `closedByUser` is `false`. `replaced` is `undefined` on
+	 * the normal close path.
+	 *
 	 * May return a Promise; rejections are logged via `Log.error` and
 	 * otherwise ignored. The library does not await.
 	 */
-	onClose?: (closedByUser: boolean) => void | Promise<void>;
+	onClose?: (closedByUser: boolean, replaced?: boolean) => void | Promise<void>;
 }
 
 /** Options for the confirmation dialog. */
@@ -313,10 +323,19 @@ export interface IMessageHandlerOptions {
 /**
  * Component-scoped centralized message handling utility.
  *
- * Each component should create its own MessageHandler instance. The handler
- * integrates with the global UI5 Messaging service for MessageModel-backed
- * messages, and provides convenience methods for showing toasts, message
- * boxes, and confirmation dialogs.
+ * Each component should create its own `MessageHandler` instance. The
+ * handler is itself a `sap.ui.core.message.MessageProcessor`: it registers
+ * with `sap/ui/core/Messaging` on construction and tags every message it
+ * produces with `processor: this`, so its messages live under their own
+ * scope in UI5's per-processor message store. UI5's processor-destroy hook
+ * automatically removes that scope when the handler is destroyed; no
+ * manual bookkeeping. This is the same pattern UI5's own producers
+ * (`ControlMessageProcessor`, V2 / V4 `ODataModel`) follow.
+ *
+ * Aside from registering itself, the handler provides convenience methods
+ * for showing toasts, message boxes, and confirmation dialogs, plus an
+ * `attachToModel` pipeline for routing messages produced by external
+ * `MessageProcessor`s (typically OData models) through a custom dispatcher.
  *
  * API contract: every `text` / `title` / `description` / `closeLabel` /
  * `actions` entry is a plain string. The handler never resolves i18n keys
@@ -330,26 +349,59 @@ export interface IMessageHandlerOptions {
  * @namespace ui5.misc.util.messaging
  * @since 0.1.0
  */
-export default class MessageHandler extends BaseObject {
-	private _ownMessages: Set<Message> = new Set();
+export default class MessageHandler extends MessageProcessor {
+	// `mMessages` is set by `MessageProcessor`'s runtime constructor but
+	// not declared in `@openui5/types`; we declare it here so the override
+	// of `setMessages` below can assign without a cast.
+	protected mMessages: Record<string, Message[]> | null = null;
 	private _destroyed = false;
 	private _modelSubscriptions: Map<MessageProcessor, IModelSubscription> = new Map();
 	private _activeMessageViewDialog: Dialog | null = null;
+	private _activeMessageViewOnClose:
+		| ((closedByUser: boolean, replaced?: boolean) => void | Promise<void>)
+		| null = null;
 	private _categorize: HttpErrorCategorizer;
 
 	/**
 	 * Creates a new MessageHandler with an optional HTTP-error categorizer.
 	 *
+	 * The handler registers itself as a `MessageProcessor` so messages it
+	 * produces are scoped to this instance in UI5's per-processor message
+	 * store. UI5's destroy hook then auto-removes them when the handler is
+	 * destroyed (no manual bookkeeping required).
+	 *
 	 * @param options - Optional overrides for the message pipeline.
 	 */
 	constructor(options?: IMessageHandlerOptions) {
 		super();
+		Messaging.registerMessageProcessor(this);
 		this._categorize = options?.categorize ?? this._defaultCategorize.bind(this);
 	}
 
 	/**
+	 * `MessageProcessor` contract: `Messaging._pushMessages` calls this
+	 * whenever it pushes the per-processor message map back to the
+	 * processor (currently on add/remove/update flows that touch this
+	 * scope, and on register if pre-existing messages are pending).
+	 *
+	 * The handler does not render messages on itself; consumers bind the
+	 * global `MessageModel` (returned by {@link getMessageModel}) into
+	 * their own surfaces. So we only store the latest map on the
+	 * inherited `mMessages` field for shape-completeness; no further work.
+	 */
+	public override setMessages(mMessages: Record<string, Message[]>): void {
+		// UI5's `_pushMessages` may pass `null` when the per-processor map
+		// is empty, despite the public type. JS allows the assignment; we
+		// keep the override's signature aligned with the base.
+		this.mMessages = mMessages;
+	}
+
+	/**
 	 * Detaches every model subscription, closes any active MessageView dialog,
-	 * clears owned messages, and tears down the BaseObject.
+	 * and tears down the MessageProcessor base. UI5's `MessageProcessor`
+	 * destroy hook calls `Messaging.unregisterMessageProcessor(this)`, which
+	 * auto-removes every message scoped to this processor from the global
+	 * `MessageModel`. No explicit `clearMessages()` call needed.
 	 */
 	public override destroy(): void {
 		this._destroyed = true;
@@ -361,7 +413,7 @@ export default class MessageHandler extends BaseObject {
 			this._activeMessageViewDialog.destroy();
 			this._activeMessageViewDialog = null;
 		}
-		this.clearMessages();
+		this._activeMessageViewOnClose = null;
 		super.destroy();
 	}
 
@@ -554,12 +606,18 @@ export default class MessageHandler extends BaseObject {
 	}
 
 	/**
-	 * Adds a message to the global UI5 MessageModel via the Messaging service.
+	 * Adds a message to the global UI5 `MessageModel` and tags it with this
+	 * handler as its `MessageProcessor`. The resulting `Message` is scoped
+	 * to this handler in `Messaging`'s per-processor store and is removed
+	 * by {@link clearMessages} or automatically when the handler is
+	 * destroyed. For surgical removal of a specific `Message` instance,
+	 * call `Messaging.removeMessages(...)` directly.
 	 *
 	 * @param options - Message type, text, optional description, target, and
-	 *                  persistent flag (defaults to `false`, meaning the
-	 *                  message is auto-cleared on the next request against the
-	 *                  same MessageProcessor)
+	 *                  `persistent` flag. The flag is forwarded onto the
+	 *                  `Message` for downstream consumers that filter on it;
+	 *                  the handler itself does not run model requests, so the
+	 *                  OData state-message auto-clear path does not apply.
 	 * @returns The created Message instance
 	 */
 	public addMessage(options: IAddMessageOptions): Message {
@@ -569,35 +627,47 @@ export default class MessageHandler extends BaseObject {
 			type: options.type,
 			target: options.target,
 			persistent: options.persistent ?? false,
+			processor: this,
 		});
 
 		Messaging.addMessages(message);
-		this._ownMessages.add(message);
 		return message;
 	}
 
 	/**
-	 * Removes specific messages from the MessageModel. Also untracks the
-	 * removed messages from the internal `_ownMessages` registry, so a later
-	 * `clearMessages()` does not attempt to remove them again.
+	 * Removes only messages this `MessageHandler` instance produced from the
+	 * global UI5 `MessageModel`. Filtering is done via the standard UI5
+	 * mechanism: every message the handler creates carries `processor: this`,
+	 * so the model is queried for entries whose `getMessageProcessor()`
+	 * matches this instance.
 	 *
-	 * @param messages - A single message or array of messages to remove
-	 */
-	public removeMessages(messages: Message | Message[]): void {
-		Messaging.removeMessages(messages);
-		const toRemove = Array.isArray(messages) ? messages : [messages];
-		for (const msg of toRemove) {
-			this._ownMessages.delete(msg);
-		}
-	}
-
-	/**
-	 * Removes only messages created by this instance from the MessageModel.
+	 * In UI5 lifecycle terms these are app-controlled transition messages:
+	 * they are not bound to an entity reload, so the state-message
+	 * auto-clear path that the OData V2/V4 parsers apply does not run on
+	 * them. `clearMessages()` is the explicit reset point, analogous to
+	 * the busy-session boundaries Fiori Elements uses to drop transition
+	 * messages it produced.
+	 *
+	 * Messages produced by other processors are left in place:
+	 *
+	 * - direct `Messaging.addMessages(...)` calls without a processor
+	 * - other `MessageHandler` instances on different components
+	 * - the OData V2/V4 message parsers (Layer C) that push backend
+	 *   messages with the model as their processor
+	 * - any UI5-internal `MessageProcessor` (e.g. `ControlMessageProcessor`
+	 *   for validation messages, a model-level processor on a `Binding`)
+	 *
+	 * For surgical removal use `Messaging.removeMessages(specific)`, or
+	 * `Messaging.removeAllMessages()` for the blunt "clear everything"
+	 * path. Destroying the handler also drops every message scoped to it
+	 * via UI5's processor-destroy hook.
 	 */
 	public clearMessages(): void {
-		if (this._ownMessages.size > 0) {
-			Messaging.removeMessages(Array.from(this._ownMessages));
-			this._ownMessages.clear();
+		const all = Messaging.getMessageModel().getProperty("/") as Message[] | null;
+		if (!all || all.length === 0) return;
+		const own = all.filter((m) => m.getMessageProcessor() === this);
+		if (own.length > 0) {
+			Messaging.removeMessages(own);
 		}
 	}
 
@@ -639,12 +709,16 @@ export default class MessageHandler extends BaseObject {
 	 */
 	public handleHttpError(error: unknown, text: string, options?: IHttpErrorOptions): void {
 		const httpError = error as IHttpError;
-		const status = httpError?.status ?? httpError?.statusCode;
+		const rawStatus = httpError?.status ?? httpError?.statusCode;
+		// V2 batched-response errors deliver statusCode as a string; coerce so
+		// the categorizer's === / >= checks behave uniformly. Malformed inputs
+		// become NaN, which fails every comparison and lands in UNKNOWN.
+		const status = typeof rawStatus === "string" ? Number(rawStatus) : rawStatus;
 		const result = this._categorize(httpError, status);
 
 		if (options?.logToConsole !== false) {
 			Log.error(
-				`MessageHandler.handleHttpError [${result.category}] (status: ${String(status ?? "unknown")}): ${text}`,
+				`MessageHandler.handleHttpError [${result.category}] (status: ${String(rawStatus ?? "unknown")}): ${text}`,
 				httpError?.stack ?? httpError?.message,
 				LOG_COMPONENT,
 			);
@@ -743,6 +817,13 @@ export default class MessageHandler extends BaseObject {
 	 * @param options - Filter, transform, dedupe, and display-mode options
 	 */
 	public attachToModel(model: MessageProcessor, options?: IAttachOptions): void {
+		if (model === this) {
+			throw new Error(
+				"MessageHandler.attachToModel: cannot attach a handler to itself; " +
+					"every message added by this handler would re-enter the dispatcher and loop. " +
+					"Pass an external MessageProcessor (typically the OData model).",
+			);
+		}
 		if (this._modelSubscriptions.has(model)) {
 			this.detachFromModel(model);
 		}
@@ -899,9 +980,13 @@ export default class MessageHandler extends BaseObject {
 	 * the hardest severity in the batch (`Error > Warning > Information >
 	 * Success > None`). The dialog is destroyed on close.
 	 *
-	 * Calling `showMessageView` a second time while a dialog is still open
-	 * destroys the first dialog and opens a new one (replace-the-latest
-	 * semantics; not a queue).
+	 * Calling `showMessageView` again while a previous batch is still on
+	 * screen replaces it (replace-the-latest; not a queue). The previous
+	 * dialog's `onClose` callback fires first with
+	 * `closedByUser=false, replaced=true` so consumer-side cleanup runs
+	 * before the dialog is destroyed. UI5's `Dialog.exit()` does not fire
+	 * `afterClose`, so the destroy path on its own would swallow the
+	 * signal.
 	 *
 	 * Safe to call with an empty array (no-op).
 	 *
@@ -912,8 +997,18 @@ export default class MessageHandler extends BaseObject {
 		if (messages.length === 0) return;
 
 		if (this._activeMessageViewDialog) {
+			const previousOnClose = this._activeMessageViewOnClose;
+			if (previousOnClose) {
+				const result = previousOnClose(false, true);
+				if (result instanceof Promise) {
+					result.catch((error: unknown) =>
+						this._onCallbackRejection("ShowMessageView onClose", error),
+					);
+				}
+			}
 			this._activeMessageViewDialog.destroy();
 			this._activeMessageViewDialog = null;
+			this._activeMessageViewOnClose = null;
 		}
 
 		const hardest = this._getHardestSeverity(messages);
@@ -939,10 +1034,8 @@ export default class MessageHandler extends BaseObject {
 		let closedByUser = false;
 		const dialog = new Dialog({
 			title,
-			// MessageType and ValueState share the same string values
-			// ("Error" / "Warning" / "Success" / "Information" / "None"),
-			// so the runtime-safe cross-enum cast is a string-identity.
-			state: hardest as unknown as ValueState,
+			// MessageType and ValueState share member names; reverse-key into ValueState.
+			state: ValueState[hardest as keyof typeof ValueState],
 			resizable: true,
 			draggable: true,
 			content: [messageView],
@@ -959,12 +1052,13 @@ export default class MessageHandler extends BaseObject {
 			contentWidth: "480px",
 			verticalScrolling: false,
 			afterClose: () => {
-				// Only null the pointer if it still refers to this dialog.
-				// If destroy() already ran, the pointer is already null and
-				// clobbering it could race with a concurrent showMessageView
-				// call that has set a successor.
+				// Only null the pointers if they still refer to this dialog.
+				// If destroy() already ran, the dialog pointer is already
+				// null and clobbering it could race with a concurrent
+				// showMessageView call that has set a successor.
 				if (this._activeMessageViewDialog === dialog) {
 					this._activeMessageViewDialog = null;
+					this._activeMessageViewOnClose = null;
 				}
 				dialog.destroy();
 				// Skip the consumer callback if the handler was destroyed
@@ -983,6 +1077,7 @@ export default class MessageHandler extends BaseObject {
 		});
 
 		this._activeMessageViewDialog = dialog;
+		this._activeMessageViewOnClose = options?.onClose ?? null;
 		dialog.open();
 	}
 

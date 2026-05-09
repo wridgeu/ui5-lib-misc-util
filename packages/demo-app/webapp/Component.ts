@@ -85,5 +85,6 @@ export default class Component extends UIComponent {
 		// the EventProvider while the listener is still subscribed.
 		this.webSocketActionRouter.destroy();
 		this.webSocketService.destroy();
+		super.exit();
 	}
 }

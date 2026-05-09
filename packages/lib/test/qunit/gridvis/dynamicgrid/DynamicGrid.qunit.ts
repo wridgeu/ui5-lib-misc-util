@@ -691,6 +691,30 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"arrow keypress walks focusable cells exactly once (no duplicate collect)",
+	async (assert: Assert) => {
+		const { grid, cellAt } = await makeSpanGrid();
+		const A = cellAt("1-1");
+		A.focus();
+
+		const internals = grid as unknown as {
+			_collectFocusableCells: (root: HTMLElement) => HTMLElement[];
+		};
+		const spy = sinon.spy(internals, "_collectFocusableCells");
+
+		dispatchArrow(A, "ArrowRight", 39);
+
+		assert.strictEqual(
+			spy.callCount,
+			1,
+			"_collectFocusableCells called once per arrow keypress",
+		);
+		spy.restore();
+		grid.destroy();
+	},
+);
+
 // ============================================================
 // Module: DynamicGrid - state class suffix contract
 // ============================================================

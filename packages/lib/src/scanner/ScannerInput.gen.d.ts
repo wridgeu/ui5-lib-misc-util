@@ -35,6 +35,9 @@ declare module "./ScannerInput" {
         `submit` event fires so the next scan starts from an empty
         state. Defaults to `false` to preserve caller-visible state.
         Cleared via `setValue("")`, so two-way bindings are notified.
+        With `debounceMs > 0`, the clear runs together with the
+        trailing submit, not before it, so the field stays populated
+        across coalesced rapid repeats.
          */
         clearOnSubmit?: boolean | PropertyBindingInfo | `{${string}}`;
 
@@ -52,8 +55,25 @@ declare module "./ScannerInput" {
         Consumers who prefer subclassing can override the protected
         `parse` method instead. The property takes precedence over
         the method when both are set.
+        
+        The generated setter is typed `Function | null` because
+        `@ui5/ts-interface-generator` cannot refine `type: "function"`.
+        Cast assignments to `ScannerInputParser` for the canonical
+        `(rawValue: string) => string` signature.
          */
         parser?: (Function | null) | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * Debounce window in milliseconds. When `> 0`, consecutive Enter
+        gestures inside the window collapse into a single trailing
+        `submit` (the last value wins). `0` (default) disables
+        debouncing: every Enter fires immediately. Useful when a
+        scanner profile injects redundant Enter suffixes or a user
+        holds the trigger and the consumer does not want to implement
+        its own idempotency. Implemented via UI5's internal
+        `sap/base/util/restricted/_debounce`.
+         */
+        debounceMs?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Fired on Enter (keyboard or scanner-injected) when the
@@ -146,6 +166,9 @@ declare module "./ScannerInput" {
         `submit` event fires so the next scan starts from an empty
         state. Defaults to `false` to preserve caller-visible state.
         Cleared via `setValue("")`, so two-way bindings are notified.
+        With `debounceMs > 0`, the clear runs together with the
+        trailing submit, not before it, so the field stays populated
+        across coalesced rapid repeats.
          *
          * Default value is: false
          * @returns Value of property "clearOnSubmit"
@@ -159,6 +182,9 @@ declare module "./ScannerInput" {
         `submit` event fires so the next scan starts from an empty
         state. Defaults to `false` to preserve caller-visible state.
         Cleared via `setValue("")`, so two-way bindings are notified.
+        With `debounceMs > 0`, the clear runs together with the
+        trailing submit, not before it, so the field stays populated
+        across coalesced rapid repeats.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -186,6 +212,11 @@ declare module "./ScannerInput" {
         Consumers who prefer subclassing can override the protected
         `parse` method instead. The property takes precedence over
         the method when both are set.
+        
+        The generated setter is typed `Function | null` because
+        `@ui5/ts-interface-generator` cannot refine `type: "function"`.
+        Cast assignments to `ScannerInputParser` for the canonical
+        `(rawValue: string) => string` signature.
          *
          * @returns Value of property "parser"
          */
@@ -207,6 +238,11 @@ declare module "./ScannerInput" {
         Consumers who prefer subclassing can override the protected
         `parse` method instead. The property takes precedence over
         the method when both are set.
+        
+        The generated setter is typed `Function | null` because
+        `@ui5/ts-interface-generator` cannot refine `type: "function"`.
+        Cast assignments to `ScannerInputParser` for the canonical
+        `(rawValue: string) => string` signature.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -214,6 +250,45 @@ declare module "./ScannerInput" {
          * @returns Reference to "this" in order to allow method chaining
          */
         setParser(parser: Function | null): this;
+
+        // property: debounceMs
+
+        /**
+         * Gets current value of property "debounceMs".
+         *
+         * Debounce window in milliseconds. When `> 0`, consecutive Enter
+        gestures inside the window collapse into a single trailing
+        `submit` (the last value wins). `0` (default) disables
+        debouncing: every Enter fires immediately. Useful when a
+        scanner profile injects redundant Enter suffixes or a user
+        holds the trigger and the consumer does not want to implement
+        its own idempotency. Implemented via UI5's internal
+        `sap/base/util/restricted/_debounce`.
+         *
+         * Default value is: 0
+         * @returns Value of property "debounceMs"
+         */
+        getDebounceMs(): number;
+
+        /**
+         * Sets a new value for property "debounceMs".
+         *
+         * Debounce window in milliseconds. When `> 0`, consecutive Enter
+        gestures inside the window collapse into a single trailing
+        `submit` (the last value wins). `0` (default) disables
+        debouncing: every Enter fires immediately. Useful when a
+        scanner profile injects redundant Enter suffixes or a user
+        holds the trigger and the consumer does not want to implement
+        its own idempotency. Implemented via UI5's internal
+        `sap/base/util/restricted/_debounce`.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: 0
+         * @param [debounceMs=0] New value for property "debounceMs"
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        setDebounceMs(debounceMs: number): this;
 
         // event: submit
 

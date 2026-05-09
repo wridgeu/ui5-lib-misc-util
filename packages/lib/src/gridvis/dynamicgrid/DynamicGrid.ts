@@ -41,7 +41,18 @@ export default class DynamicGrid extends Control {
 			width: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "100%" },
 			/** Overall control height (CSS size). */
 			height: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "100%" },
-			/** Whether to render interactive placeholders for uncovered grid positions. */
+			/**
+			 * Whether to render interactive placeholders for uncovered grid positions.
+			 *
+			 * Performance note. Each placeholder is an absolute-positioned
+			 * `<div>` with role/aria attributes. Total DOM nodes equal
+			 * `maxCols * maxRows - covered`. For grids beyond ~100 cells
+			 * consider setting `showPlaceholders: false`. With placeholders
+			 * disabled, empty cells produce no DOM and are not focusable;
+			 * spatial navigation only traverses item cells. Re-enable
+			 * placeholders if empty-cell focus or `placeholderPress` is
+			 * required.
+			 */
 			showPlaceholders: { type: "boolean", group: "Appearance", defaultValue: true },
 			/** Additional CSS class appended to each placeholder element. */
 			placeholderClass: { type: "string", group: "Appearance", defaultValue: "" },
@@ -370,11 +381,11 @@ export default class DynamicGrid extends Control {
 		return null;
 	}
 
-	private _focusCell(el: HTMLElement): void {
+	private _focusCell(el: HTMLElement, cells?: HTMLElement[]): void {
 		const root = this.getDomRef() as HTMLElement | null;
 		if (!root) return;
-		const cells = this._collectFocusableCells(root);
-		cells.forEach((c) => c.setAttribute("tabindex", "-1"));
+		const list = cells ?? this._collectFocusableCells(root);
+		list.forEach((c) => c.setAttribute("tabindex", "-1"));
 		el.setAttribute("tabindex", "0");
 		this._focusedCellKey = this._cellKey(el);
 		el.focus();
@@ -388,7 +399,8 @@ export default class DynamicGrid extends Control {
 		const currentRect = this._cellRect(current);
 		if (!currentRect) return;
 
-		const candidates = this._collectFocusableCells(root)
+		const cells = this._collectFocusableCells(root);
+		const candidates = cells
 			.filter((el) => el !== current)
 			.map((el) => ({ el, rect: this._cellRect(el) }))
 			.filter(
@@ -440,7 +452,7 @@ export default class DynamicGrid extends Control {
 
 		const target = filtered[0];
 		if (!target) return;
-		this._focusCell(target.el);
+		this._focusCell(target.el, cells);
 	}
 
 	// Bind to the literal directional pseudo-events (`onsapleft` / `onsapright`
@@ -483,7 +495,8 @@ export default class DynamicGrid extends Control {
 		const currentRect = this._cellRect(current);
 		if (!currentRect) return;
 		event.preventDefault();
-		const rowMates = this._collectFocusableCells(root)
+		const cells = this._collectFocusableCells(root);
+		const rowMates = cells
 			.map((el) => ({ el, rect: this._cellRect(el) }))
 			.filter(
 				(
@@ -498,7 +511,7 @@ export default class DynamicGrid extends Control {
 			);
 		if (rowMates.length === 0) return;
 		rowMates.sort((a, b) => a.rect.x - b.rect.x);
-		this._focusCell(rowMates[0].el);
+		this._focusCell(rowMates[0].el, cells);
 	}
 
 	onsapend(event: jQuery.Event): void {
@@ -509,7 +522,8 @@ export default class DynamicGrid extends Control {
 		const currentRect = this._cellRect(current);
 		if (!currentRect) return;
 		event.preventDefault();
-		const rowMates = this._collectFocusableCells(root)
+		const cells = this._collectFocusableCells(root);
+		const rowMates = cells
 			.map((el) => ({ el, rect: this._cellRect(el) }))
 			.filter(
 				(
@@ -524,6 +538,6 @@ export default class DynamicGrid extends Control {
 			);
 		if (rowMates.length === 0) return;
 		rowMates.sort((a, b) => b.rect.x + b.rect.spanX - (a.rect.x + a.rect.spanX));
-		this._focusCell(rowMates[0].el);
+		this._focusCell(rowMates[0].el, cells);
 	}
 }

@@ -34,15 +34,9 @@ export default class DynamicGridItem extends Element {
 			label: { type: "string", group: "Data", defaultValue: "" },
 			sublabel: { type: "string", group: "Data", defaultValue: "" },
 			/**
-			 * State string written as a CSS class suffix on the cell:
-			 * `ui5MiscUtilDynamicGridCell--{status}`. The library ships
-			 * default styling only for the four lowercase ValueState names
-			 * (`"error"`, `"warning"`, `"success"`, `"information"`); pass
-			 * the lowercase form to hit the built-in defaults. Any other
-			 * value is consumer-defined and requires consumer CSS.
-			 *
-			 * Default `""` (no class emitted). Consistent with
-			 * `TablarItem.state` and `ToteSegment.state`.
+			 * Status string written as the CSS class suffix
+			 * `ui5MiscUtilDynamicGridCell--{status}` on the cell. See
+			 * [State styling contract](../../../README.md#state-styling-contract).
 			 */
 			status: { type: "string", group: "Appearance", defaultValue: "" },
 			customClass: { type: "string", group: "Appearance", defaultValue: "" },

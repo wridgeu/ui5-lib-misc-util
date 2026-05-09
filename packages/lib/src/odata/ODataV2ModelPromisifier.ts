@@ -4,8 +4,11 @@ import type Filter from "sap/ui/model/Filter";
 import type Sorter from "sap/ui/model/Sorter";
 import type ODataModel from "sap/ui/model/odata/v2/ODataModel";
 
-/** Tracker for an in-flight V2 request: aborts the underlying handle and rejects the wrapper Promise on destroy. */
-type PendingHandle = { abort(): void; reject(reason: unknown): void };
+/** Tracker for an in-flight V2 request: aborts the underlying handle and rejects the wrapper Promise on destroy. `abort` is set once `runRequest` returns the V2 handle; before that, destroy only rejects. `label` identifies the call site (e.g. `read /Products`) in destroy rejection messages. */
+type PendingHandle = { abort?: () => void; reject(reason: unknown): void; label: string };
+
+/** Auto-releasing settle hooks handed to `_gatedExec` callers. The first call to `resolve` or `reject` removes the pending entry from `_pendingHandles`; subsequent calls are no-ops. */
+type Settle<T> = { resolve(value: T): void; reject(reason: unknown): void };
 
 /** HTTP methods supported by OData function imports. */
 export type HTTPMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -100,8 +103,13 @@ export interface FunctionParameters {
 export interface V2ODataError {
 	/** Human-readable error message. */
 	message: string;
-	/** HTTP status code (string in V2's contract). */
-	statusCode?: string;
+	/**
+	 * HTTP status code. V2 delivers this inconsistently: batched responses
+	 * arrive as a string (datajs parses it from the multipart boundary text),
+	 * non-batched responses and aborts arrive as a number. Compare with
+	 * `Number(statusCode) === 409` or loose `==` to cover both shapes.
+	 */
+	statusCode?: number | string;
 	/** HTTP status text. */
 	statusText?: string;
 	/** Raw response body. */
@@ -131,6 +139,86 @@ class ODataV2ModelPromisifier extends BaseObject {
 	private readonly _model: ODataModel;
 
 	private _pendingHandles: Set<PendingHandle> = new Set();
+
+	private _destroyed = false;
+
+	/**
+	 * Awaits `metadataLoaded(true)` and reshapes any rejection into a
+	 * `V2ODataError`-shaped object so the wrapper's reject path stays uniform
+	 * with backend errors. V2 caches its metadata Promise on the model, so
+	 * calling per request is effectively free and lets a successful
+	 * `refreshMetadata()` recover from a transient failure.
+	 */
+	private _metadataGate(): Promise<unknown> {
+		return this._model.metadataLoaded(true).catch((reason: unknown) => {
+			const detail = reason instanceof Error ? reason.message : String(reason);
+			const error: V2ODataError = {
+				message: `metadata load failed: ${detail}`,
+				statusCode: undefined,
+			};
+			throw error;
+		});
+	}
+
+	/**
+	 * Why this exists, not just `new Promise(...).then(this._model.read(...))`:
+	 *
+	 * - V2 reads issued before metadata is loaded behave inconsistently, so
+	 *   every entry point must wait on `metadataLoaded(true)` first.
+	 * - V2's `handle.abort()` does NOT call the `error` callback, so a
+	 *   consumer awaiting the wrapper Promise hangs forever after
+	 *   `destroy()` unless we explicitly reject it ourselves.
+	 * - `success` / `error` / `submitChanges.error` / `contextCreated` can
+	 *   race; we need first-wins settle plus pending-set bookkeeping that
+	 *   doesn't grow unboundedly.
+	 *
+	 * Centralising those three concerns here keeps the six entry points
+	 * trivial.
+	 *
+	 * Per-call cost: V2 caches the metadata Promise on the model, so after
+	 * the first load `metadataLoaded(true)` returns the same already-resolved
+	 * Promise. Each call costs one microtask, no network. Re-checking per
+	 * call (rather than once at construction) is what lets a transient
+	 * metadata failure recover via `refreshMetadata()` later.
+	 *
+	 * Wraps the metadata gate, pending-handle registration, and Promise
+	 * lifecycle that every entry point shares. The pending entry is
+	 * registered before the gate so `destroy()` can reject a consumer
+	 * Promise that is still waiting for metadata; the in-flight metadata
+	 * fetch on the V2 model itself is owned by the model and continues,
+	 * but the post-gate continuation short-circuits via the `_destroyed`
+	 * guard. Once metadata resolves, calls `runRequest`, which issues the
+	 * V2 model call and returns its abort handle; the handle's `abort` is
+	 * then attached to the pending entry so `destroy()` can cancel the
+	 * underlying request. The `settle` object handed to `runRequest`
+	 * exposes auto-releasing `resolve` / `reject` callbacks; the first
+	 * invocation removes the entry from `_pendingHandles`, subsequent
+	 * ones are no-ops (native Promise idempotence covers ordering races).
+	 */
+	private _gatedExec<T>(label: string, runRequest: (settle: Settle<T>) => unknown): Promise<T> {
+		return new Promise<T>((resolveOuter, rejectOuter) => {
+			const pending: PendingHandle = { reject: rejectOuter, label };
+			let settled = false;
+			const finish =
+				<R>(fn: (value: R) => void) =>
+				(value: R): void => {
+					if (settled) return;
+					settled = true;
+					this._pendingHandles.delete(pending);
+					fn(value);
+				};
+			const settle: Settle<T> = {
+				resolve: finish(resolveOuter),
+				reject: finish(rejectOuter),
+			};
+			this._pendingHandles.add(pending);
+			this._metadataGate().then(() => {
+				if (this._destroyed) return;
+				const handle = runRequest(settle) as { abort?: () => void } | undefined;
+				if (!settled && handle?.abort) pending.abort = handle.abort.bind(handle);
+			}, settle.reject);
+		});
+	}
 
 	/**
 	 * Creates a new promisifier wrapping the given OData V2 model.
@@ -179,9 +267,12 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * unwind instead of hanging.
 	 */
 	public override destroy(): void {
+		this._destroyed = true;
 		for (const entry of this._pendingHandles) {
-			entry.abort();
-			entry.reject(new Error("ODataV2ModelPromisifier destroyed; aborted in-flight request"));
+			entry.abort?.();
+			entry.reject(
+				new Error(`ODataV2ModelPromisifier destroyed; aborted in-flight ${entry.label}`),
+			);
 		}
 		this._pendingHandles.clear();
 
@@ -217,38 +308,20 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * });
 	 */
 	public read<T = unknown>(path: string, parameters?: ReadParameters): Promise<T> {
-		return new Promise((resolve, reject) => {
-			// `entry` is forward-declared so `success`/`error` can reach it
-			// without TDZ if the model fires callbacks synchronously (test
-			// mocks; never V2's real XHR transport). `settled` prevents adding
-			// an already-finished entry to `_pendingHandles` in that case.
-			let entry: PendingHandle | undefined;
-			let settled = false;
-			const release = () => {
-				settled = true;
-				if (entry) this._pendingHandles.delete(entry);
-			};
-			const handle = this._model.read(path, {
+		return this._gatedExec<T>(`read ${path}`, ({ resolve, reject }) =>
+			this._model.read(path, {
 				urlParameters: parameters?.urlParameters,
 				filters: parameters?.filters,
 				sorters: parameters?.sorters,
-				// @ts-expect-error @openui5/types 1.127 omits `headers` from ODataModel.read's mParameters; V2 runtime honors it (see ODataModel.js _processRequest header merge).
+				// @ts-expect-error - @openui5/types omits `headers` from ODataModel.read's parameter bag because the upstream public JSDoc on `read` does not document it; runtime honors the field. Verified still divergent through @openui5/types 1.146.
 				headers: parameters?.headers,
 				groupId: parameters?.groupId,
 				context: parameters?.context,
 				updateAggregatedMessages: parameters?.updateAggregatedMessages,
-				success: (data: T) => {
-					release();
-					resolve(data);
-				},
-				error: (error: V2ODataError) => {
-					release();
-					reject(error);
-				},
-			}) as { abort(): void };
-			entry = { abort: () => handle.abort(), reject };
-			if (!settled) this._pendingHandles.add(entry);
-		});
+				success: resolve,
+				error: reject,
+			}),
+		);
 	}
 
 	/**
@@ -273,32 +346,18 @@ class ODataV2ModelPromisifier extends BaseObject {
 		data: object,
 		parameters?: CreateParameters,
 	): Promise<T> {
-		return new Promise((resolve, reject) => {
-			let entry: PendingHandle | undefined;
-			let settled = false;
-			const release = () => {
-				settled = true;
-				if (entry) this._pendingHandles.delete(entry);
-			};
-			const handle = this._model.create(path, data, {
+		return this._gatedExec<T>(`create ${path}`, ({ resolve, reject }) =>
+			this._model.create(path, data, {
 				urlParameters: parameters?.urlParameters,
 				groupId: parameters?.groupId,
 				headers: parameters?.headers,
 				refreshAfterChange: parameters?.refreshAfterChange,
 				changeSetId: parameters?.changeSetId,
 				context: parameters?.context,
-				success: (responseData: T) => {
-					release();
-					resolve(responseData);
-				},
-				error: (error: V2ODataError) => {
-					release();
-					reject(error);
-				},
-			}) as { abort(): void };
-			entry = { abort: () => handle.abort(), reject };
-			if (!settled) this._pendingHandles.add(entry);
-		});
+				success: resolve,
+				error: reject,
+			}),
+		);
 	}
 
 	/**
@@ -320,14 +379,8 @@ class ODataV2ModelPromisifier extends BaseObject {
 		data: object,
 		parameters?: UpdateParameters,
 	): Promise<T> {
-		return new Promise((resolve, reject) => {
-			let entry: PendingHandle | undefined;
-			let settled = false;
-			const release = () => {
-				settled = true;
-				if (entry) this._pendingHandles.delete(entry);
-			};
-			const handle = this._model.update(path, data, {
+		return this._gatedExec<T>(`update ${path}`, ({ resolve, reject }) =>
+			this._model.update(path, data, {
 				urlParameters: parameters?.urlParameters,
 				groupId: parameters?.groupId,
 				headers: parameters?.headers,
@@ -335,18 +388,10 @@ class ODataV2ModelPromisifier extends BaseObject {
 				refreshAfterChange: parameters?.refreshAfterChange,
 				changeSetId: parameters?.changeSetId,
 				context: parameters?.context,
-				success: (responseData: T) => {
-					release();
-					resolve(responseData);
-				},
-				error: (error: V2ODataError) => {
-					release();
-					reject(error);
-				},
-			}) as { abort(): void };
-			entry = { abort: () => handle.abort(), reject };
-			if (!settled) this._pendingHandles.add(entry);
-		});
+				success: resolve,
+				error: reject,
+			}),
+		);
 	}
 
 	/**
@@ -360,14 +405,8 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * await promisifier.remove("/Products('123')");
 	 */
 	public remove(path: string, parameters?: RemoveParameters): Promise<void> {
-		return new Promise((resolve, reject) => {
-			let entry: PendingHandle | undefined;
-			let settled = false;
-			const release = () => {
-				settled = true;
-				if (entry) this._pendingHandles.delete(entry);
-			};
-			const handle = this._model.remove(path, {
+		return this._gatedExec<void>(`remove ${path}`, ({ resolve, reject }) =>
+			this._model.remove(path, {
 				urlParameters: parameters?.urlParameters,
 				groupId: parameters?.groupId,
 				headers: parameters?.headers,
@@ -375,18 +414,10 @@ class ODataV2ModelPromisifier extends BaseObject {
 				refreshAfterChange: parameters?.refreshAfterChange,
 				changeSetId: parameters?.changeSetId,
 				context: parameters?.context,
-				success: () => {
-					release();
-					resolve();
-				},
-				error: (error: V2ODataError) => {
-					release();
-					reject(error);
-				},
-			}) as { abort(): void };
-			entry = { abort: () => handle.abort(), reject };
-			if (!settled) this._pendingHandles.add(entry);
-		});
+				success: () => resolve(),
+				error: reject,
+			}),
+		);
 	}
 
 	/**
@@ -410,13 +441,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 		functionName: string,
 		parameters?: FunctionParameters,
 	): Promise<T> {
-		return new Promise((resolve, reject) => {
-			let entry: PendingHandle | undefined;
-			let settled = false;
-			const release = () => {
-				settled = true;
-				if (entry) this._pendingHandles.delete(entry);
-			};
+		return this._gatedExec<T>(`callFunction ${functionName}`, ({ resolve, reject }) => {
 			const handle = this._model.callFunction(functionName, {
 				method: parameters?.httpMethod ?? HTTPMethod.GET,
 				urlParameters: parameters?.urlParameters,
@@ -425,29 +450,22 @@ class ODataV2ModelPromisifier extends BaseObject {
 				eTag: parameters?.eTag,
 				refreshAfterChange: parameters?.refreshAfterChange,
 				changeSetId: parameters?.changeSetId,
-				success: (data: T) => {
-					release();
-					resolve(data);
-				},
-				error: (error: V2ODataError) => {
-					release();
-					reject(error);
-				},
-			}) as { abort(): void };
-			entry = { abort: () => handle.abort(), reject };
-			if (!settled) this._pendingHandles.add(entry);
+				success: resolve,
+				error: reject,
+			});
 
 			// Auto-submit if using the out-of-order batching group. Both this
-			// `error` callback and the `callFunction.error` above can settle
-			// the Promise; native Promise idempotence guarantees first-wins,
-			// so a late submit error after `callFunction.success` is a silent
-			// no-op (no unhandled rejection, no resolved-then-rejected drift).
+			// submit error and the callFunction.error above can settle the
+			// Promise; native Promise idempotence (via auto-releasing settle)
+			// guarantees first-wins, so a late submit error after callFunction
+			// success is a silent no-op.
 			if (parameters?.groupId === ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING) {
 				this._model.submitChanges({
 					groupId: ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
-					error: (error: V2ODataError) => reject(error),
+					error: reject,
 				});
 			}
+			return handle;
 		});
 	}
 
@@ -484,61 +502,55 @@ class ODataV2ModelPromisifier extends BaseObject {
 		functionName: string,
 		parameters?: FunctionParameters,
 	): Promise<{ result: T; context: Context }> {
-		return new Promise((resolve, reject) => {
-			let entry: PendingHandle | undefined;
-			let settled = false;
-			const release = () => {
-				settled = true;
-				if (entry) this._pendingHandles.delete(entry);
-			};
-			const handle = this._model.callFunction(functionName, {
-				method: parameters?.httpMethod ?? HTTPMethod.GET,
-				urlParameters: parameters?.urlParameters,
-				groupId: parameters?.groupId,
-				headers: parameters?.headers,
-				eTag: parameters?.eTag,
-				refreshAfterChange: parameters?.refreshAfterChange,
-				changeSetId: parameters?.changeSetId,
-				success: () => {
-					/* result is delivered through `contextCreated` */
-				},
-				error: (error: V2ODataError) => {
-					release();
-					reject(error);
-				},
-			}) as { abort(): void; contextCreated?: () => Promise<Context> };
-			entry = { abort: () => handle.abort(), reject };
-			if (!settled) this._pendingHandles.add(entry);
+		return this._gatedExec<{ result: T; context: Context }>(
+			`callFunctionWithContext ${functionName}`,
+			({ resolve, reject }) => {
+				const handle = this._model.callFunction(functionName, {
+					method: parameters?.httpMethod ?? HTTPMethod.GET,
+					urlParameters: parameters?.urlParameters,
+					groupId: parameters?.groupId,
+					headers: parameters?.headers,
+					eTag: parameters?.eTag,
+					refreshAfterChange: parameters?.refreshAfterChange,
+					changeSetId: parameters?.changeSetId,
+					success: () => {
+						/* result is delivered through `contextCreated` */
+					},
+					error: reject,
+				}) as { abort(): void; contextCreated?: () => Promise<Context> };
 
-			const contextCreatedFn = handle.contextCreated;
-			if (typeof contextCreatedFn !== "function") {
-				release();
-				reject(
-					new Error(
-						`ODataV2ModelPromisifier.callFunctionWithContext: V2 callFunction did not return a contextCreated Promise for "${functionName}".`,
-					),
-				);
-				return;
-			}
-			contextCreatedFn().then(
-				(context) => {
-					release();
-					const result = context.getObject() as T;
+				const contextCreatedFn = handle.contextCreated;
+				if (typeof contextCreatedFn !== "function") {
+					reject(
+						new Error(
+							`ODataV2ModelPromisifier.callFunctionWithContext: V2 callFunction did not return a contextCreated Promise for "${functionName}".`,
+						),
+					);
+					return handle;
+				}
+				contextCreatedFn().then((context) => {
+					const result = context.getObject() as T | undefined;
+					if (result === undefined) {
+						const error: V2ODataError = {
+							message: `callFunctionWithContext("${functionName}"): backend returned a context with no entity; use callFunction for void-returning functions`,
+						};
+						reject(error);
+						return;
+					}
 					resolve({ result, context });
-				},
-				(error) => {
-					release();
-					reject(error);
-				},
-			);
+				}, reject);
 
-			if (parameters?.groupId === ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING) {
-				this._model.submitChanges({
-					groupId: ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
-					error: (error: V2ODataError) => reject(error),
-				});
-			}
-		});
+				if (
+					parameters?.groupId === ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING
+				) {
+					this._model.submitChanges({
+						groupId: ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
+						error: reject,
+					});
+				}
+				return handle;
+			},
+		);
 	}
 }
 

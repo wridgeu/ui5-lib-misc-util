@@ -32,15 +32,50 @@ interface ModelSubscriptionShape {
 }
 
 interface MessageHandlerInternals {
-	_ownMessages: Set<Message>;
 	_modelSubscriptions: Map<MessageProcessor, ModelSubscriptionShape>;
 	_activeMessageViewDialog: Dialog | null;
 	_defaultCategorize(
-		error: { status?: number; statusCode?: number },
+		error: { status?: number | string; statusCode?: number | string },
 		status: number | undefined,
 	): IHttpErrorCategory;
 	_getHardestSeverity(messages: Message[]): string;
 	_dedupeKey(message: Message, normalizePunctuation: boolean): string;
+}
+
+/**
+ * Stubs `Messaging.addMessages` / `removeMessages` / `getMessageModel` to a
+ * shared in-memory message list keyed off this MessageProcessor scope, so
+ * tests can exercise the per-processor query path inside `clearMessages()`
+ * without writing to the real global MessageModel.
+ */
+function stubMessagingScope(sandbox: sinon.SinonSandbox): {
+	messages: Message[];
+	addStub: sinon.SinonStub;
+	removeStub: sinon.SinonStub;
+} {
+	const messages: Message[] = [];
+	const addStub = sandbox.stub(Messaging, "addMessages").callsFake((m: Message | Message[]) => {
+		if (Array.isArray(m)) messages.push(...m);
+		else messages.push(m);
+	});
+	const removeStub = sandbox
+		.stub(Messaging, "removeMessages")
+		.callsFake((m: Message | Message[]) => {
+			const toRemove = Array.isArray(m) ? m : [m];
+			for (const msg of toRemove) {
+				const idx = messages.indexOf(msg);
+				if (idx >= 0) messages.splice(idx, 1);
+			}
+		});
+	// Stub getProperty on the REAL message model so clearMessages's query
+	// reads our in-memory list, without replacing getMessageModel itself
+	// (which would also break the destroy-driven _updateMessageModel call
+	// that needs the real setData).
+	const realModel = Messaging.getMessageModel();
+	sandbox
+		.stub(realModel, "getProperty")
+		.callsFake((path: string) => (path === "/" ? messages : null));
+	return { messages, addStub, removeStub };
 }
 
 const internals = (h: InstanceType<typeof MessageHandler>) =>
@@ -214,6 +249,80 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"handleHttpError coerces string statusCode (V2 batched-response shape) before categorizing",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(MessageBox, "error");
+		const categorizer = this.spy(
+			(_error: IHttpError, _status: number | undefined): IHttpErrorCategory => ({
+				category: ErrorCategory.NOT_FOUND,
+				type: MessageType.Error,
+				displayMode: MessageDisplayMode.BOX,
+			}),
+		);
+		const handler = new MessageHandler({ categorize: categorizer });
+
+		// V2 ODataModel batched-response errors carry statusCode as a string;
+		// non-batched and aborts give a number. The categorizer must see a
+		// number so its === / >= checks behave uniformly.
+		handler.handleHttpError({ statusCode: "404", message: "not found" } as IHttpError, "x", {
+			logToConsole: false,
+		});
+
+		assert.strictEqual(
+			categorizer.firstCall.args[1],
+			404,
+			"string '404' coerced to number 404",
+		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"handleHttpError default categorizer maps numeric-string status into the specific bucket",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(MessageBox, "error");
+		const logSpy = this.spy(Log, "error");
+		const handler = new MessageHandler();
+
+		// Pin the boundary cases that the explicit-bucket coercion must catch:
+		// without `Number(status)`, '404' slips past `=== 404` and falls into
+		// BUSINESS_LOGIC via the `>= 400 && < 500` branch, and '500' falls into
+		// TECHNICAL via the relational branch. Both must hit the explicit
+		// bucket.
+		handler.handleHttpError({ statusCode: "404" } as IHttpError, "Not found");
+		handler.handleHttpError({ status: "401" } as IHttpError, "Auth");
+		handler.handleHttpError({ status: "500" } as IHttpError, "Server");
+
+		assert.ok(String(logSpy.getCall(0).args[0]).includes("[NOT_FOUND]"), "'404' -> NOT_FOUND");
+		assert.ok(
+			String(logSpy.getCall(1).args[0]).includes("[AUTHENTICATION]"),
+			"'401' -> AUTHENTICATION",
+		);
+		assert.ok(String(logSpy.getCall(2).args[0]).includes("[TECHNICAL]"), "'500' -> TECHNICAL");
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"handleHttpError unparseable status falls into UNKNOWN and preserves the raw value in the log",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(MessageBox, "error");
+		const logSpy = this.spy(Log, "error");
+		const handler = new MessageHandler();
+
+		handler.handleHttpError({ status: "abc" } as IHttpError, "Garbage");
+
+		const logArg = String(logSpy.firstCall.args[0]);
+		assert.ok(logArg.includes("[UNKNOWN]"), `expected UNKNOWN; got: ${logArg}`);
+		assert.ok(logArg.includes("status: abc"), `raw status preserved; got: ${logArg}`);
+
+		handler.destroy();
+	},
+);
+
 // ============================================================
 // Module: MessageHandler - getMessageModel
 // ============================================================
@@ -241,9 +350,9 @@ QUnit.test("two instances are independent (not singleton)", (assert: Assert) => 
 
 	assert.notStrictEqual(handler1, handler2, "Different instances");
 	assert.notStrictEqual(
-		internals(handler1)._ownMessages,
-		internals(handler2)._ownMessages,
-		"Each handler has its own ownMessages set",
+		handler1.getId(),
+		handler2.getId(),
+		"Each handler has a distinct MessageProcessor id",
 	);
 
 	handler1.destroy();
@@ -621,7 +730,7 @@ QUnit.module("MessageHandler - messaging service interactions");
 QUnit.test(
 	"addMessage creates a Message with verbatim text and calls Messaging.addMessages",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		const addStub = this.stub(Messaging, "addMessages");
+		const { addStub } = stubMessagingScope(this);
 		const handler = new MessageHandler();
 
 		const msg = handler.addMessage({
@@ -639,9 +748,9 @@ QUnit.test(
 		assert.deepEqual(msg.getTargets(), ["/path"], "Target forwarded");
 		assert.strictEqual(msg.getPersistent(), true, "Persistent flag forwarded");
 		assert.strictEqual(
-			internals(handler)._ownMessages.size,
-			1,
-			"Message tracked in ownMessages",
+			msg.getMessageProcessor(),
+			handler,
+			"Message scoped to this handler as its MessageProcessor",
 		);
 
 		handler.destroy();
@@ -649,86 +758,43 @@ QUnit.test(
 );
 
 QUnit.test(
-	"removeMessages removes a single message from Messaging and ownMessages",
+	"clearMessages removes only messages whose processor is this handler",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		this.stub(Messaging, "addMessages");
-		const removeStub = this.stub(Messaging, "removeMessages");
+		const { messages, removeStub } = stubMessagingScope(this);
 		const handler = new MessageHandler();
+		const otherProcessor = new (MessageProcessor as unknown as new () => MessageProcessor)();
 
-		const msg = handler.addMessage({
-			type: MessageType.Information,
-			text: "Hi",
+		handler.addMessage({ type: MessageType.Information, text: "mine 1" });
+		handler.addMessage({ type: MessageType.Warning, text: "mine 2" });
+		// Inject a foreign-processor message into the same model bucket
+		// directly so the test exercises the per-processor filter.
+		const foreign = new Message({
+			message: "foreign",
+			type: MessageType.Error,
+			processor: otherProcessor,
 		});
-
-		handler.removeMessages(msg);
-
-		assert.ok(removeStub.calledOnce, "Messaging.removeMessages called");
-		assert.strictEqual(removeStub.firstCall.args[0], msg, "Correct message forwarded");
-		assert.strictEqual(
-			internals(handler)._ownMessages.size,
-			0,
-			"Message removed from ownMessages",
-		);
-
-		handler.destroy();
-	},
-);
-
-QUnit.test(
-	"removeMessages removes an array of messages",
-	function (this: sinon.SinonSandbox, assert: Assert) {
-		this.stub(Messaging, "addMessages");
-		const removeStub = this.stub(Messaging, "removeMessages");
-		const handler = new MessageHandler();
-
-		const msg1 = handler.addMessage({
-			type: MessageType.Information,
-			text: "Hi",
-		});
-		const msg2 = handler.addMessage({
-			type: MessageType.Warning,
-			text: "Hi",
-		});
-
-		handler.removeMessages([msg1, msg2]);
-
-		assert.ok(removeStub.calledOnce, "Messaging.removeMessages called");
-		assert.strictEqual(
-			internals(handler)._ownMessages.size,
-			0,
-			"Both messages removed from ownMessages",
-		);
-
-		handler.destroy();
-	},
-);
-
-QUnit.test(
-	"clearMessages removes only messages created by this instance",
-	function (this: sinon.SinonSandbox, assert: Assert) {
-		this.stub(Messaging, "addMessages");
-		const removeStub = this.stub(Messaging, "removeMessages");
-		const handler = new MessageHandler();
-
-		handler.addMessage({ type: MessageType.Information, text: "Hi" });
-		handler.addMessage({ type: MessageType.Warning, text: "Hi" });
+		messages.push(foreign);
 
 		handler.clearMessages();
 
 		assert.ok(removeStub.calledOnce, "Messaging.removeMessages called once");
-		const removedArg = removeStub.firstCall.args[0];
-		assert.ok(Array.isArray(removedArg), "Called with array of own messages");
-		assert.strictEqual((removedArg as unknown[]).length, 2, "All own messages included");
-		assert.strictEqual(internals(handler)._ownMessages.size, 0, "ownMessages cleared");
+		const removedArg = removeStub.firstCall.args[0] as Message[];
+		assert.strictEqual(removedArg.length, 2, "Only this handler's messages were removed");
+		assert.ok(
+			removedArg.every((m) => m.getMessageProcessor() === handler),
+			"Every removed message belongs to this handler",
+		);
+		assert.ok(messages.includes(foreign), "Foreign-processor message is left in place");
 
 		handler.destroy();
+		otherProcessor.destroy();
 	},
 );
 
 QUnit.test(
 	"clearMessages is a no-op when no own messages exist",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		const removeStub = this.stub(Messaging, "removeMessages");
+		const { removeStub } = stubMessagingScope(this);
 		const handler = new MessageHandler();
 
 		handler.clearMessages();
@@ -740,22 +806,33 @@ QUnit.test(
 );
 
 QUnit.test(
-	"destroy clears own messages via clearMessages",
+	"destroy unregisters the handler so UI5 auto-clears its messages",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		this.stub(Messaging, "addMessages");
-		const removeStub = this.stub(Messaging, "removeMessages");
+		// destroy() relies on UI5's MessageProcessor.prototype.destroy patch,
+		// which calls Messaging.unregisterMessageProcessor(this) and removes
+		// every message scoped to this processor from mAllMessages.
+		const unregisterSpy = this.spy(Messaging, "unregisterMessageProcessor");
 		const handler = new MessageHandler();
-
 		handler.addMessage({ type: MessageType.Information, text: "Hi" });
 
 		handler.destroy();
 
 		assert.ok(
-			removeStub.calledOnce,
-			"Messaging.removeMessages called during destroy to clean up own messages",
+			unregisterSpy.calledWith(handler),
+			"Messaging.unregisterMessageProcessor called with the handler on destroy",
 		);
 	},
 );
+
+QUnit.test("attachToModel(self) throws to prevent the self-listener loop", (assert: Assert) => {
+	const handler = new MessageHandler();
+	assert.throws(
+		() => handler.attachToModel(handler),
+		/cannot attach a handler to itself/,
+		"throws when called with this handler instance",
+	);
+	handler.destroy();
+});
 
 // ---------------------------------------------------------------------------
 // Helpers for attachToModel / showMessageView tests
@@ -1558,17 +1635,101 @@ QUnit.test(
 		this.stub(Dialog.prototype, "open");
 		const handler = new MessageHandler();
 
-		handler.showMessageView([makeMessage({ text: "one" })]);
+		const onCloseA = this.spy();
+		handler.showMessageView([makeMessage({ text: "one" })], { onClose: onCloseA });
 		const first = internals(handler)._activeMessageViewDialog;
 		assert.ok(first, "First dialog tracked");
 		const firstDestroySpy = this.spy(first!, "destroy");
 
 		handler.showMessageView([makeMessage({ text: "two" })]);
 
+		assert.ok(onCloseA.calledOnce, "Previous onClose invoked when a replacing call arrives");
+		assert.ok(
+			onCloseA.calledBefore(firstDestroySpy),
+			"Previous onClose fires before the previous dialog is destroyed",
+		);
+		assert.strictEqual(
+			onCloseA.firstCall.args[0],
+			false,
+			"Previous onClose received closedByUser=false on replace",
+		);
+		assert.strictEqual(
+			onCloseA.firstCall.args[1],
+			true,
+			"Previous onClose received replaced=true on replace",
+		);
 		assert.ok(firstDestroySpy.calledOnce, "First dialog destroyed when the second opens");
 		const second = internals(handler)._activeMessageViewDialog;
 		assert.notStrictEqual(second, first, "Active dialog is now the second one");
 
+		second?.destroy();
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"replace path does not invoke the second call's onClose",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Dialog.prototype, "open");
+		const handler = new MessageHandler();
+
+		const onCloseA = this.spy();
+		const onCloseB = this.spy();
+		handler.showMessageView([makeMessage({ text: "one" })], { onClose: onCloseA });
+		handler.showMessageView([makeMessage({ text: "two" })], { onClose: onCloseB });
+
+		assert.strictEqual(onCloseA.callCount, 1, "Previous onClose fired once");
+		assert.strictEqual(onCloseB.callCount, 0, "Successor onClose stays untouched");
+
+		const second = internals(handler)._activeMessageViewDialog;
+		second?.destroy();
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"single-call onClose still receives closedByUser=true and replaced=undefined",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Dialog.prototype, "open");
+		const handler = new MessageHandler();
+		const onClose = this.spy();
+
+		handler.showMessageView([makeMessage({ text: "m" })], { onClose });
+
+		const dialog = internals(handler)._activeMessageViewDialog;
+		dialog!.getButtons()[0]!.firePress();
+		dialog!.fireEvent("afterClose", {});
+
+		assert.strictEqual(onClose.firstCall.args[0], true, "closedByUser=true on user dismissal");
+		assert.strictEqual(
+			onClose.firstCall.args[1],
+			undefined,
+			"replaced is undefined on user dismissal",
+		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"replace path logs async onClose rejection from the previous callback",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Dialog.prototype, "open");
+		const logErrorStub = this.stub(Log, "error");
+		const handler = new MessageHandler();
+		const onCloseA = () => Promise.reject(new Error("replace boom"));
+
+		handler.showMessageView([makeMessage({ text: "one" })], { onClose: onCloseA });
+		handler.showMessageView([makeMessage({ text: "two" })]);
+
+		await Promise.resolve();
+
+		const rejectionCall = logErrorStub
+			.getCalls()
+			.find((c) => c.args[0] === "ShowMessageView onClose callback rejected");
+		assert.ok(rejectionCall, "Rejected previous-onClose Promise logged via Log.error");
+
+		const second = internals(handler)._activeMessageViewDialog;
 		second?.destroy();
 		handler.destroy();
 	},

@@ -1,4 +1,4 @@
-import JSONModel from "sap/ui/model/json/JSONModel";
+import TypedJSONModel from "sap/ui/model/json/TypedJSONModel";
 import ODataV2ModelPromisifier, { HTTPMethod } from "ui5/misc/util/odata/ODataV2ModelPromisifier";
 import BaseController from "./BaseController";
 
@@ -27,7 +27,7 @@ export default class ODataPromisifier extends BaseController {
 			elapsedMs: 0,
 			payload: "",
 		};
-		view.setModel(new JSONModel(resultState), "result");
+		view.setModel(new TypedJSONModel<IResultState>(resultState), "result");
 	}
 
 	public async onV2Read(): Promise<void> {
@@ -113,13 +113,9 @@ export default class ODataPromisifier extends BaseController {
 		);
 	}
 
-	public onNavBack(): void {
-		this.getOwnerComponent().getRouter().navTo("overview");
-	}
-
 	private async _run(label: string, invoke: () => Promise<unknown>): Promise<void> {
 		const t0 = performance.now();
-		const resultModel = this.getView()!.getModel("result") as JSONModel;
+		const resultModel = this.getView()!.getModel("result") as TypedJSONModel<IResultState>;
 		try {
 			const payload = await invoke();
 			// `remove` resolves with `undefined`; JSON.stringify would return the

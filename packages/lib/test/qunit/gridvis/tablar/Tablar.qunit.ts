@@ -157,6 +157,54 @@ QUnit.test(
 );
 
 QUnit.test(
+	"empty-cell press fires on the touch path (coords on wrapper, not on the raw TouchEvent)",
+	async (assert: Assert) => {
+		const t = new Tablar({
+			columns: 3,
+			rows: 2,
+			cellWidth: "100px",
+			cellHeight: "100px",
+			gap: "0px",
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let payload: { column: number; row: number; item: TablarItem | undefined } | undefined;
+		t.attachPress((e) => {
+			payload = e.getParameters() as typeof payload;
+		});
+
+		const root = t.getDomRef() as HTMLElement;
+		const grid = root.querySelector(".ui5MiscUtilTablar__grid") as HTMLElement;
+		const rect = grid.getBoundingClientRect();
+		const style = window.getComputedStyle(grid);
+		const padLeft = parseFloat(style.paddingLeft) || 0;
+		const padTop = parseFloat(style.paddingTop) || 0;
+		const clientX = rect.left + padLeft + 150;
+		const clientY = rect.top + padTop + 50;
+
+		// On a real handheld device, UI5's tap-event normalisation copies
+		// clientX/Y onto the wrapper while the underlying TouchEvent carries
+		// no client coords (those live on changedTouches[0]). Reading off
+		// the wrapper recovers the empty-cell hit; reading off the unwrapped
+		// originalEvent silently drops it.
+		(t as unknown as { ontap: (event: unknown) => void }).ontap({
+			target: grid,
+			clientX,
+			clientY,
+			originalEvent: new Event("touchend"),
+		});
+
+		assert.ok(payload, "press fired on touch-path tap");
+		assert.strictEqual(payload!.column, 2);
+		assert.strictEqual(payload!.row, 1);
+		assert.strictEqual(payload!.item, undefined);
+
+		t.destroy();
+	},
+);
+
+QUnit.test(
 	"press is suppressed when a nested control marks the tap event",
 	async (assert: Assert) => {
 		const item = new TablarItem({ key: "A", column: 1, row: 1 });
@@ -204,6 +252,60 @@ QUnit.test("roving tabindex; only focused index has tabindex=0", async (assert: 
 
 	t.destroy();
 });
+
+QUnit.test(
+	"roving tabindex survives re-render with non-zero focused index (iFocusedIndex pre-seed)",
+	async (assert: Assert) => {
+		// Regression pin for the `iFocusedIndex` cast in onAfterRendering:
+		// `(this._itemNavigation as unknown as { iFocusedIndex: number }).iFocusedIndex`
+		// reaches into UI5's `ItemNavigation` internal field to pre-seed the
+		// focused index before `setItemDomRefs`. Without it, setItemDomRefs
+		// resets every tabindex="0" item to -1 (because iFocusedIndex starts
+		// at -1), so after any re-render the rendered tabindex shape collapses
+		// to "all -1" and keyboard navigation breaks. A future UI5 internal
+		// rename of `iFocusedIndex` would silently regress this; the test
+		// catches it.
+		const a = new TablarItem({ key: "A", column: 1, row: 1 });
+		const b = new TablarItem({ key: "B", column: 2, row: 1 });
+		const c = new TablarItem({ key: "C", column: 3, row: 1 });
+		const t = new Tablar({ columns: 3, rows: 1, items: [a, b, c] });
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		// Move focus to B via DOM .focus(); the focusin listener installed in
+		// onAfterRendering updates _focusedItemIndex (mirrors the existing
+		// "_focusedItemIndex resets to 0" test which uses the same path).
+		(b.getDomRef() as HTMLElement).focus();
+		await nextUIUpdate();
+		const internals = t as unknown as { _focusedItemIndex: number };
+		assert.strictEqual(internals._focusedItemIndex, 1, "focused index moved to B");
+
+		// Trigger a re-render by mutating columns; setColumns invalidates,
+		// renderer re-emits tabindex from _focusedItemIndex, then
+		// onAfterRendering's setItemDomRefs runs against the pre-seeded
+		// iFocusedIndex.
+		t.setColumns(4);
+		await nextUIUpdate();
+
+		assert.strictEqual(
+			a.getDomRef()!.getAttribute("tabindex"),
+			"-1",
+			"A is not the roving target after re-render",
+		);
+		assert.strictEqual(
+			b.getDomRef()!.getAttribute("tabindex"),
+			"0",
+			"B remains the roving target after re-render",
+		);
+		assert.strictEqual(
+			c.getDomRef()!.getAttribute("tabindex"),
+			"-1",
+			"C is not the roving target after re-render",
+		);
+
+		t.destroy();
+	},
+);
 
 QUnit.test("ariaLabelledBy association merges into aria-labelledby", async (assert: Assert) => {
 	const label = new Text({ text: "Grid X" });

@@ -28,6 +28,21 @@ export interface WebSocketServiceSettings extends RetryStrategySettings {
 	 * test scenarios that don't tolerate the deferred reset.
 	 */
 	stabilityThreshold?: number;
+	/**
+	 * Heartbeat probe interval in ms. Default 0 disables the heartbeat
+	 * feature entirely. When set, the service fires a `heartbeatProbe` event
+	 * every interval while a socket is OPEN so consumers can send their own
+	 * ping payload, and arms an inbound-message-driven watchdog that closes
+	 * the socket when no frame arrives within {@link heartbeatTimeout}.
+	 */
+	heartbeatInterval?: number;
+	/**
+	 * Watchdog deadline in ms before declaring the connection stalled. When
+	 * 0/unset, defaults to `heartbeatInterval`. Lets consumers separate
+	 * expected-ping interval from stall-deadline if their network has
+	 * variable latency. Ignored when `heartbeatInterval` is 0.
+	 */
+	heartbeatTimeout?: number;
 }
 
 /** Parameters of the `close` event fired by WebSocketService. */
@@ -80,6 +95,7 @@ export interface WebSocketServiceEventMap {
 	retryScheduled: WebSocketService$RetryScheduledEventParameters;
 	retryMaxAttemptsReached: WebSocketService$RetryMaxAttemptsReachedEventParameters;
 	retryReset: object;
+	heartbeatProbe: object;
 }
 
 /** The `open` event fired when a WebSocket connection is established. */
@@ -105,6 +121,11 @@ export type WebSocketService$RetryResetEvent = Event<WebSocketServiceEventMap["r
 export type WebSocketService$RetryMaxAttemptsReachedEvent =
 	Event<WebSocketService$RetryMaxAttemptsReachedEventParameters>;
 
+/** The `heartbeatProbe` event fired every `heartbeatInterval` while OPEN. */
+export type WebSocketService$HeartbeatProbeEvent = Event<
+	WebSocketServiceEventMap["heartbeatProbe"]
+>;
+
 /**
  * Transport-only WebSocket service: open, send, close, retry, lifecycle
  * events. No action routing, no JSON parsing, no envelope assumptions.
@@ -120,6 +141,12 @@ export type WebSocketService$RetryMaxAttemptsReachedEvent =
  * from EventProvider remain available as untyped escape hatches (use
  * `attachEventOnce("open", handler)` for once-semantics).
  *
+ * Opt-in heartbeat: setting `heartbeatInterval` arms an inbound-message-driven
+ * watchdog that closes the socket when no frame arrives within
+ * `heartbeatTimeout`, releasing the OS-level handle so the existing retry
+ * path takes over. Consumers wire their own ping payload via the
+ * `heartbeatProbe` event; the service sends nothing on its own.
+ *
  * @namespace ui5.misc.util.websocket
  * @since 0.1.0
  */
@@ -132,6 +159,10 @@ export default class WebSocketService extends EventProvider {
 	private readonly _retryStrategy: RetryStrategy;
 	private readonly _stabilityThreshold: number;
 	private _stableTimer: ReturnType<typeof setTimeout> | null = null;
+	private readonly _heartbeatInterval: number;
+	private readonly _heartbeatTimeout: number;
+	private _heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+	private _watchdogTimer: ReturnType<typeof setTimeout> | null = null;
 
 	/**
 	 * @param settings - Optional overrides for the WebSocket service and its
@@ -145,6 +176,14 @@ export default class WebSocketService extends EventProvider {
 		super();
 		this._retryStrategy = new RetryStrategy(settings);
 		this._stabilityThreshold = settings?.stabilityThreshold ?? 1000;
+		this._heartbeatInterval = settings?.heartbeatInterval ?? 0;
+		// Default the watchdog deadline to the probe interval when the
+		// consumer did not split the two; preserves "ping every N, expect
+		// reply within N" as the simple case.
+		this._heartbeatTimeout =
+			settings?.heartbeatTimeout && settings.heartbeatTimeout > 0
+				? settings.heartbeatTimeout
+				: this._heartbeatInterval;
 
 		// Forward retry events through this service. RetryStrategy's events are
 		// untyped EventProvider events, so we cast the forwarded parameters to
@@ -155,9 +194,12 @@ export default class WebSocketService extends EventProvider {
 			);
 		});
 		this._retryStrategy.attachEvent("maxAttemptsReached", (event: Event) => {
-			this.fireRetryMaxAttemptsReached(
-				event.getParameters() as WebSocketService$RetryMaxAttemptsReachedEventParameters,
+			const params =
+				event.getParameters() as WebSocketService$RetryMaxAttemptsReachedEventParameters;
+			logger.warning(
+				`WebSocketService: max reconnect attempts (${params.attempts}) reached, giving up`,
 			);
+			this.fireRetryMaxAttemptsReached(params);
 		});
 		this._retryStrategy.attachEvent("reset", () => {
 			this.fireRetryReset({});
@@ -222,16 +264,13 @@ export default class WebSocketService extends EventProvider {
 			// Construction failed (malformed URL, security error, etc). Drive the
 			// retry path so consumers see the failure progress toward
 			// retryMaxAttemptsReached instead of a silent dead chain.
-			const scheduled = this._retryStrategy.schedule(() => {
+			this._retryStrategy.schedule(() => {
 				if (this._closed) return;
 				// Consumer may have opened a fresh socket during the retry
 				// window; do not replace it.
 				if (this._socket !== null) return;
 				this.setupConnection(this._connectionUrl, this._usePCP);
 			});
-			if (!scheduled) {
-				logger.warning("WebSocketService: max reconnect attempts reached, giving up");
-			}
 			return;
 		}
 
@@ -309,6 +348,7 @@ export default class WebSocketService extends EventProvider {
 			clearTimeout(this._stableTimer);
 			this._stableTimer = null;
 		}
+		this._disarmHeartbeat();
 		this._closed = true;
 		this._retryStrategy.reset();
 		const socket = this._socket;
@@ -327,6 +367,10 @@ export default class WebSocketService extends EventProvider {
 	 * Closes the connection, destroys the internal retry strategy, marks the
 	 * service as destroyed so later `setupConnection()` calls short-circuit,
 	 * and tears down the EventProvider.
+	 *
+	 * If a {@link WebSocketActionRouter} (or other consumer) is composed on
+	 * top, destroy it first so its detach calls run against a live
+	 * EventProvider.
 	 */
 	override destroy(): void {
 		this._destroyed = true;
@@ -536,6 +580,7 @@ export default class WebSocketService extends EventProvider {
 		// Symmetric with the `_closed` gate in _onMessage: drop async opens
 		// that arrive from an orphan socket after close() / destroy().
 		if (this._closed) return;
+		this._armHeartbeat();
 		this.fireOpen({});
 		// Defer the retry-counter reset until the connection has stayed open
 		// for stabilityThreshold ms. If close fires before then, _onClose
@@ -564,16 +609,17 @@ export default class WebSocketService extends EventProvider {
 			clearTimeout(this._stableTimer);
 			this._stableTimer = null;
 		}
+		this._disarmHeartbeat();
 		// `close()` detaches the service's listeners from the abandoned socket
 		// before this handler can run, so reaching `_onClose` while `_closed`
 		// is true means a test invoked the handler directly. The user-facing
 		// close event was already fired by `close()`; nothing to do here.
 		if (this._closed) return;
 		this._socket = null;
-		// UI5 1.127 @types declare WebSocket$CloseEventParameters.code as
-		// string; the underlying CloseEvent.code is a numeric uint16. Coerce
-		// here so consumers always see a number regardless of whether UI5
-		// stringified the value upstream.
+		// @openui5/types declares `WebSocket$CloseEventParameters.code` as
+		// `string` while the runtime CloseEvent.code is a numeric uint16;
+		// verified still divergent at @openui5/types 1.140. Coerce here so
+		// consumers always see a number.
 		const params = event.getParameters() as { code?: string | number };
 		const code = params.code !== undefined ? Number(params.code) : undefined;
 		this.fireClose({ code });
@@ -587,16 +633,13 @@ export default class WebSocketService extends EventProvider {
 		if (this._socket !== null) return;
 
 		if (code !== 1000) {
-			const scheduled = this._retryStrategy.schedule(() => {
+			this._retryStrategy.schedule(() => {
 				if (this._closed) return;
 				// Same guard as the catch-path retry.
 				if (this._socket !== null) return;
 				logger.info("WebSocketService: reconnect attempt");
 				this.setupConnection(this._connectionUrl, this._usePCP);
 			});
-			if (!scheduled) {
-				logger.warning("WebSocketService: max reconnect attempts reached, giving up");
-			}
 		}
 	}
 
@@ -610,11 +653,101 @@ export default class WebSocketService extends EventProvider {
 		// not blocked.
 		if (this._closed) return;
 
-		// UI5 1.127 @types declare SapPcpWebSocket$MessageEventParameters.pcpFields as string; runtime is Record<string, string>.
+		this._resetWatchdog();
+
+		// @openui5/types declares `SapPcpWebSocket$MessageEventParameters.pcpFields`
+		// as `string` while the runtime shape is `Record<string, string>`;
+		// verified still divergent at @openui5/types 1.140.
 		const params = event.getParameters() as {
 			data?: string;
 			pcpFields?: Record<string, string>;
 		};
 		this.fireMessage({ data: params.data ?? "", pcpFields: params.pcpFields });
+	}
+
+	// ---------------------------------------------------------------------------
+	// Heartbeat / stall detection
+	// ---------------------------------------------------------------------------
+
+	/**
+	 * Arms the periodic probe and watchdog against the current `_socket`.
+	 * No-op when the heartbeat is disabled (`heartbeatInterval === 0`) or
+	 * no socket is bound. Always disarms first so re-arming on reconnection
+	 * cannot leak the previous timers.
+	 */
+	private _armHeartbeat(): void {
+		if (this._heartbeatInterval === 0) return;
+		if (this._socket === null) return;
+		this._disarmHeartbeat();
+		this._heartbeatTimer = setInterval(() => {
+			if (this._closed || this._socket === null) return;
+			this.fireHeartbeatProbe({});
+		}, this._heartbeatInterval);
+		this._resetWatchdog();
+	}
+
+	/** Clears the probe interval and watchdog timer. Idempotent. */
+	private _disarmHeartbeat(): void {
+		if (this._heartbeatTimer !== null) {
+			clearInterval(this._heartbeatTimer);
+			this._heartbeatTimer = null;
+		}
+		if (this._watchdogTimer !== null) {
+			clearTimeout(this._watchdogTimer);
+			this._watchdogTimer = null;
+		}
+	}
+
+	/**
+	 * Restarts the watchdog deadline. Called on every inbound frame and
+	 * once when the heartbeat is armed. Skipped when the feature is off so
+	 * the timer never appears.
+	 */
+	private _resetWatchdog(): void {
+		if (this._heartbeatInterval === 0) return;
+		if (this._watchdogTimer !== null) {
+			clearTimeout(this._watchdogTimer);
+		}
+		this._watchdogTimer = setTimeout(() => {
+			this._onWatchdogExpire();
+		}, this._heartbeatTimeout);
+	}
+
+	/**
+	 * Watchdog expiry path. Closes the underlying socket so its native
+	 * close event runs `_onClose` exactly as a peer-initiated close would,
+	 * tripping the existing retry strategy.
+	 */
+	private _onWatchdogExpire(): void {
+		const socket = this._socket;
+		if (socket === null) return;
+		logger.info(
+			"WebSocketService: heartbeat watchdog expired; closing socket to trigger retry",
+		);
+		this._disarmHeartbeat();
+		socket.close();
+	}
+
+	/** Attaches a handler to the `heartbeatProbe` event. */
+	public attachHeartbeatProbe(
+		handler: (event: WebSocketService$HeartbeatProbeEvent) => void,
+		listener?: object,
+	): this {
+		this.attachEvent("heartbeatProbe", handler, listener);
+		return this;
+	}
+	/** Detaches a handler from the `heartbeatProbe` event. */
+	public detachHeartbeatProbe(
+		handler: (event: WebSocketService$HeartbeatProbeEvent) => void,
+		listener?: object,
+	): this {
+		this.detachEvent("heartbeatProbe", handler, listener);
+		return this;
+	}
+	/** Fires the `heartbeatProbe` event. Subclass extension point. */
+	protected fireHeartbeatProbe(
+		params?: WebSocketServiceEventMap["heartbeatProbe"],
+	): this | boolean {
+		return this.fireEvent("heartbeatProbe", params);
 	}
 }

@@ -55,8 +55,4 @@ export default class MessageBoxSequencer extends BaseController {
 		this.refreshQueueDepth();
 		this.logEvent("Queued 3 hardcoded messages");
 	}
-
-	public onNavBack(): void {
-		this.getOwnerComponent().getRouter().navTo("overview");
-	}
 }

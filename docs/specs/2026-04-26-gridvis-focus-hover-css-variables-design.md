@@ -1,7 +1,8 @@
 ---
-status: approved
+status: implemented
 date: 2026-04-26
 issues: [54]
+shipped_in: PR#81
 ---
 
 # gridvis: CSS variable contract for focus and hover suppression

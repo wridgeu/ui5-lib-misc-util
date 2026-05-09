@@ -17,3 +17,8 @@ patches/
 # readability and stable diffs. oxfmt's compaction rules pull short
 # nested objects onto a single line, which fights that convention.
 **/manifest.json
+
+# Vendored third-party assets (e.g. WASM shims) shipped verbatim from
+# upstream. Hand-formatting these fights the upstream source of truth
+# and produces churn on every refresh.
+webapp/thirdparty/

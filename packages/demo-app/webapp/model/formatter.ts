@@ -1,4 +1,23 @@
+import DateFormat from "sap/ui/core/format/DateFormat";
 import NumberFormat from "sap/ui/core/format/NumberFormat";
+
+// UTC: false reads local fields, matching the GS1 symbol's local-time
+// semantics. toISOString() would convert to UTC and shift the displayed
+// day at boundaries.
+const GS1_DATE_FORMAT = DateFormat.getDateInstance({ pattern: "yyyy-MM-dd", UTC: false });
+
+/**
+ * View formatter for the GS1 parser's `parsedCodeItems[i].data` field.
+ * The parser yields `string | number | Date` on a single binding path,
+ * which rules out `sap.ui.model.type.Date` as a binding type; the `Date`
+ * branch routes through `DateFormat` to keep the symbol's calendar day
+ * intact.
+ */
+export function gs1FieldValue(value: string | number | Date | null | undefined): string {
+	if (value === null || value === undefined) return "";
+	if (value instanceof Date) return GS1_DATE_FORMAT.format(value);
+	return typeof value === "string" ? value : String(value);
+}
 
 /**
  * Locale-aware number-with-unit formatter for the EWM HU demo.

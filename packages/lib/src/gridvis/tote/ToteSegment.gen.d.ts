@@ -16,7 +16,13 @@ declare module "./ToteSegment" {
         key?: string | PropertyBindingInfo;
 
         /**
-         * Two-digit decimal 11..99. Tens digit = row, ones digit = column.
+         * Required two-digit decimal 11..99. Tens digit (1..9) = row,
+        ones digit (1..9) = column. The metadata default value `0`
+        is parsed as invalid: any segment whose `logPos` is omitted,
+        mis-bound, or set to a multiple of 10 (column 0) is dropped
+        from rendering and a console warning naming the segment key
+        is emitted via `Log.warning`. Bind a real position; the
+        default is a sentinel, not a usable value.
          */
         logPos?: number | PropertyBindingInfo | `{${string}}`;
 
@@ -36,14 +42,21 @@ declare module "./ToteSegment" {
         title?: string | PropertyBindingInfo;
 
         /**
-         * Optional display subtitle.
+         * Optional display subtitle; rendered when `content` is empty.
          */
         subtitle?: string | PropertyBindingInfo;
 
         /**
-         * CSS-class suffix for segment-level visual state.
+         * State string written as the CSS class suffix
+        `ui5MiscUtilToteSegment--{state}` on the segment cell. See
+        [State styling contract](../../../README.md#state-styling-contract).
          */
         state?: string | PropertyBindingInfo;
+
+        /**
+         * Optional consumer-supplied content. When non-empty, suppresses
+        the default `title` / `subtitle` rendering for this segment.
+         */
         content?: Control[] | Control | AggregationBindingInfo | `{${string}}`;
     }
 
@@ -79,7 +92,13 @@ declare module "./ToteSegment" {
         /**
          * Gets current value of property "logPos".
          *
-         * Two-digit decimal 11..99. Tens digit = row, ones digit = column.
+         * Required two-digit decimal 11..99. Tens digit (1..9) = row,
+        ones digit (1..9) = column. The metadata default value `0`
+        is parsed as invalid: any segment whose `logPos` is omitted,
+        mis-bound, or set to a multiple of 10 (column 0) is dropped
+        from rendering and a console warning naming the segment key
+        is emitted via `Log.warning`. Bind a real position; the
+        default is a sentinel, not a usable value.
          *
          * Default value is: 0
          * @returns Value of property "logPos"
@@ -89,7 +108,13 @@ declare module "./ToteSegment" {
         /**
          * Sets a new value for property "logPos".
          *
-         * Two-digit decimal 11..99. Tens digit = row, ones digit = column.
+         * Required two-digit decimal 11..99. Tens digit (1..9) = row,
+        ones digit (1..9) = column. The metadata default value `0`
+        is parsed as invalid: any segment whose `logPos` is omitted,
+        mis-bound, or set to a multiple of 10 (column 0) is dropped
+        from rendering and a console warning naming the segment key
+        is emitted via `Log.warning`. Bind a real position; the
+        default is a sentinel, not a usable value.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -179,7 +204,7 @@ declare module "./ToteSegment" {
         /**
          * Gets current value of property "subtitle".
          *
-         * Optional display subtitle.
+         * Optional display subtitle; rendered when `content` is empty.
          *
          * Default value is: ""
          * @returns Value of property "subtitle"
@@ -189,7 +214,7 @@ declare module "./ToteSegment" {
         /**
          * Sets a new value for property "subtitle".
          *
-         * Optional display subtitle.
+         * Optional display subtitle; rendered when `content` is empty.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -204,7 +229,9 @@ declare module "./ToteSegment" {
         /**
          * Gets current value of property "state".
          *
-         * CSS-class suffix for segment-level visual state.
+         * State string written as the CSS class suffix
+        `ui5MiscUtilToteSegment--{state}` on the segment cell. See
+        [State styling contract](../../../README.md#state-styling-contract).
          *
          * Default value is: ""
          * @returns Value of property "state"
@@ -214,7 +241,9 @@ declare module "./ToteSegment" {
         /**
          * Sets a new value for property "state".
          *
-         * CSS-class suffix for segment-level visual state.
+         * State string written as the CSS class suffix
+        `ui5MiscUtilToteSegment--{state}` on the segment cell. See
+        [State styling contract](../../../README.md#state-styling-contract).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -228,11 +257,17 @@ declare module "./ToteSegment" {
 
         /**
          * Gets content of aggregation "content".
+         *
+         * Optional consumer-supplied content. When non-empty, suppresses
+        the default `title` / `subtitle` rendering for this segment.
          */
         getContent(): Control[];
 
         /**
          * Adds some content to the aggregation "content".
+         *
+         * Optional consumer-supplied content. When non-empty, suppresses
+        the default `title` / `subtitle` rendering for this segment.
          *
          * @param content The content to add; if empty, nothing is inserted
          * @returns Reference to "this" in order to allow method chaining
@@ -241,6 +276,9 @@ declare module "./ToteSegment" {
 
         /**
          * Inserts a content into the aggregation "content".
+         *
+         * Optional consumer-supplied content. When non-empty, suppresses
+        the default `title` / `subtitle` rendering for this segment.
          *
          * @param content The content to insert; if empty, nothing is inserted
          * @param index The "0"-based index the content should be inserted at; for
@@ -254,6 +292,9 @@ declare module "./ToteSegment" {
         /**
          * Removes a content from the aggregation "content".
          *
+         * Optional consumer-supplied content. When non-empty, suppresses
+        the default `title` / `subtitle` rendering for this segment.
+         *
          * @param content The content to remove or its index or id
          * @returns The removed content or "null"
          */
@@ -263,6 +304,9 @@ declare module "./ToteSegment" {
          * Removes all the controls from the aggregation "content".
          * Additionally, it unregisters them from the hosting UIArea.
          *
+         * Optional consumer-supplied content. When non-empty, suppresses
+        the default `title` / `subtitle` rendering for this segment.
+         *
          * @returns  An array of the removed elements (might be empty)
          */
         removeAllContent(): Control[];
@@ -271,6 +315,9 @@ declare module "./ToteSegment" {
          * Checks for the provided "sap.ui.core.Control" in the aggregation "content".
          * and returns its index if found or -1 otherwise.
          *
+         * Optional consumer-supplied content. When non-empty, suppresses
+        the default `title` / `subtitle` rendering for this segment.
+         *
          * @param content The content whose index is looked for
          * @returns The index of the provided control in the aggregation if found, or -1 otherwise
          */
@@ -278,6 +325,9 @@ declare module "./ToteSegment" {
 
         /**
          * Destroys all the content in the aggregation "content".
+         *
+         * Optional consumer-supplied content. When non-empty, suppresses
+        the default `title` / `subtitle` rendering for this segment.
          *
          * @returns Reference to "this" in order to allow method chaining
          */

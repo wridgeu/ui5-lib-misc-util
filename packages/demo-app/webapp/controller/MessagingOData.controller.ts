@@ -515,10 +515,6 @@ export default class MessagingOData extends BaseController {
 		const count = messages?.length ?? 0;
 		return count > 0 ? String(count) : "";
 	}
-
-	public onNavBack(): void {
-		this.getOwnerComponent().getRouter().navTo("overview");
-	}
 }
 
 function mapSeverity(severity: string): MessageType {

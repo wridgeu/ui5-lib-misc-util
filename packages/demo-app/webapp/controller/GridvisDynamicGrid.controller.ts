@@ -146,10 +146,6 @@ export default class GridvisDynamicGrid extends BaseController {
 		return `<div class="demoPresetThumb" style="--cols:${cols};--rows:${rows}">${cells}</div>`;
 	}
 
-	public onNavBack(): void {
-		this.getOwnerComponent().getRouter().navTo("overview");
-	}
-
 	private _model(): JSONModel {
 		return this.getView()!.getModel() as JSONModel;
 	}

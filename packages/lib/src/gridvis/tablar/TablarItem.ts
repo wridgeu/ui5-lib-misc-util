@@ -40,12 +40,9 @@ export default class TablarItem extends UI5Element {
 			/** Secondary label rendered below the title when no `content` aggregation is supplied. */
 			subtitle: { type: "string", defaultValue: "" },
 			/**
-			 * State string written as a CSS class suffix on the cell:
-			 * `ui5MiscUtilTablarCell--{state}`. The library ships default
-			 * styling only for the four lowercase ValueState names
-			 * (`"error"`, `"warning"`, `"success"`, `"information"`); pass
-			 * the lowercase form to hit the built-in defaults. Any other
-			 * value is consumer-defined and requires consumer CSS.
+			 * State string written as the CSS class suffix
+			 * `ui5MiscUtilTablarCell--{state}` on the cell. See
+			 * [State styling contract](../../../README.md#state-styling-contract).
 			 */
 			state: { type: "string", defaultValue: "" },
 			/**

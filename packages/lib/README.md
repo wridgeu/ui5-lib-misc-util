@@ -15,7 +15,7 @@ Reusable UI5 utility patterns for OpenUI5 1.127+ applications, packaged as a sin
 > **UI5 compatibility**
 > Supported package baseline: OpenUI5 1.127.0.
 > The library's `gridvis` controls reference SAP theme CSS custom properties (`var(--sap*)`). At 1.127+ the Horizon and Quartz themes ship these as first-class CSS variables on `:root`, so no bootstrap flag or manifest setting is needed.
-> To use the library on OpenUI5 1.120-1.126, see [State styling: using the library on OpenUI5 < 1.127](#state-styling).
+> To use the library on OpenUI5 1.120-1.126, see [Using the library on OpenUI5 1.120-1.126](#using-the-library-on-openui5-1120-1126).
 
 ## Table of Contents
 
@@ -24,6 +24,10 @@ Reusable UI5 utility patterns for OpenUI5 1.127+ applications, packaged as a sin
 - [Modules](#modules)
 - [Choosing a gridvis control](#gridvis-chooser)
 - [Validation and typing at boundaries](#validation-and-typing-at-boundaries)
+- [Data validation policy](#data-validation-policy)
+- [Data binding hazards](#data-binding-hazards)
+- [Out-of-scope features](#out-of-scope-features)
+- [State styling contract](#state-styling-contract)
 - [Extraction and compatibility](#extraction-and-compatibility)
 - [License](#license)
 
@@ -252,9 +256,22 @@ try {
 }
 ```
 
+`.once()` does not impose a timeout. If neither the awaited event nor any close path fires, the promise stays pending. The library has no basis for picking a default (a confirm dialog wants seconds, a worklist could need minutes); consumers that need a deadline wrap the call in `Promise.race`:
+
+```typescript
+const event = await Promise.race([
+	provider.once("CONFIRM"),
+	new Promise<never>((_, reject) =>
+		setTimeout(() => reject(new Error("dialog timeout")), 30_000),
+	),
+]);
+```
+
 - **`.onPersistent(eventType, callback)`**: survives reuse-mode close cycles. In `cacheMode: "destroy"` it degenerates to single-fire (the dialog is destroyed on close anyway); in `cacheMode: "reuse"` it stays attached across cycles until the provider itself is destroyed. Use for cycle-spanning concerns like audit logging or telemetry.
 
 These methods compose on one dialog: `.on("AUDIT", ...).on("WARN", ...).once("CONFIRM")` is a normal pattern.
+
+`cacheMode: "reuse"` preserves form state across opens by design: two-way bound model values, input contents, scroll positions, and DOM-only state (validation markers, expanded sections, selected items) all survive a close/reopen cycle. The library does not snapshot or reset bindings; it cannot tell which fields are "persist this" (a chosen tab, a partial entry the user paused on) from "reset this" (a previously-saved order id). `onInit()` runs only on the first open; `onData(data)` runs on every open and is the explicit reset point. Clear in `onData()` exactly the state that should not survive into the next open. Switch to `cacheMode: "destroy"` when recreate-everything semantics fit better than per-field reset discipline.
 
 Fragments that ship their own dedicated controller (configured via `controllerName`) must extend `AbstractDialogController`. The abstract base enforces the lifecycle contract the manager invokes (`onData`, `onInit`, `onBeforeRendering`, `onAfterRendering`, `onExit`) and provides fragment-scoped control lookup plus helpers for firing the standard dialog events:
 
@@ -313,11 +330,20 @@ public onSimpleConfirmCancel(): void {
 
 The fragment binds its buttons to those handlers (`<Button press="onSimpleConfirmAccept"/>`). No subclass, no separate controller file, no event wiring through the provider; useful for trivial dialogs whose logic naturally lives in the opener.
 
+#### Initial focus on open
+
+Use UI5's native paths first; the provider does not add a layer for this:
+
+1. **Declarative `initialFocus`.** Set the association on the overlay control in the XML fragment, e.g. `<Dialog initialFocus="scannerInput"> ... </Dialog>`. UI5 runs `_setInitialFocus()` after the open animation completes, so timing is correct without any controller code.
+2. **Auto-fallback.** If `initialFocus` is omitted, the dialog focuses the first focusable element in its content area, then `beginButton`, then `endButton`. Sufficient for most form dialogs with a single primary input.
+3. **Dynamic target.** When the focus target depends on data (e.g. focus the scanner input only when the order has zero items, otherwise focus the first list row), wire `provider.on("afterOpen", ...)` after the `open()` call. `afterOpen` fires after the open animation completes and after UI5's own focus assignment, so a `focus()` call there sticks.
+4. **Do not use `onAfterRendering`.** It runs synchronously after `dialog.open()` is called, _before_ the animation completes and _before_ UI5's `_setInitialFocus()`. Anything you focus there gets overwritten by UI5 moments later.
+
 ### messaging
 
 > API reference below. For consumer recipes (display-mode routing, convenience methods, i18n-aware call sites, `addMessage` / `clearMessages` persistence, `confirm` with index-based `onClose`) see [demo-app README § messaging](../demo-app/README.md#messaging). The `attachToModel` / dispatcher / custom parser / Layer C flows pair with the [odata](../demo-app/README.md#odata) demo.
 
-Centralized, component-scoped message handling with display mode control, HTTP error categorization, and integration with UI5's global `MessageModel`.
+Centralized, component-scoped message handling with display mode control, HTTP error categorization, and integration with UI5's global `MessageModel`. `MessageHandler` is itself a `sap.ui.core.message.MessageProcessor`: it registers with `sap/ui/core/Messaging` on construction and tags every message it produces with `processor: this`, the same pattern UI5's own producers (`ControlMessageProcessor`, V2 / V4 `ODataModel`) follow. Destroying the handler unregisters that scope automatically and drops every message scoped to it.
 
 ```typescript
 import MessageHandler from "ui5/misc/util/messaging/MessageHandler";
@@ -457,6 +483,8 @@ V4 has no equivalent. The model handles `sap-messages` headers and `@Common.Mess
 #### HTTP error categorization
 
 `handleHttpError(error, text, options?)` extracts the HTTP status from `error.status` / `error.statusCode`, runs it through a categorizer, logs with the resolved category, and shows the result through `show()`. The default status-to-category mapping lives on the `ErrorCategory` enum: `NETWORK` (status 0 / undefined), `AUTHENTICATION` (401), `AUTHORIZATION` (403), `NOT_FOUND` (404), `VALIDATION` (422), `BUSINESS_LOGIC` (other 4xx), `TECHNICAL` (5xx), `UNKNOWN` (anything else).
+
+The status is normalised to a number before reaching the categorizer: V2 ODataModel batched-response errors carry `statusCode` as a string (`"404"`), and `Number()` coercion lets the same `===` checks fire for both shapes. A non-numeric source (e.g. `status: "abc"`) coerces to `NaN`; the default categorizer falls through to `UNKNOWN` because every comparison against `NaN` is false. A custom categorizer that combines `===` and `>=` checks should account for `NaN` (typically by returning UNKNOWN in the final `else`).
 
 The default routes every category as `MessageType.Error` + `MessageDisplayMode.BOX`. To change that app-wide, pass a `categorize` callback to the constructor. The callback receives the error and the extracted status, and returns the routing decision:
 
@@ -651,9 +679,32 @@ router.sendAction("ORDER_UPDATE", { orderId: "1000001" });
 // receives the raw frame. They are independent.
 ```
 
-`WebSocketService` extends `EventProvider` and ships hand-written typed `attachX` / `detachX` wrappers per event in `WebSocketServiceEventMap` (`open`, `error`, `close`, `message`, `retryScheduled`, `retryReset`, `retryMaxAttemptsReached`). The matching `fireX` wrappers exist as `protected` for subclasses; consumers should never fire transport events on a service they do not own. For once-semantics use the inherited `attachEventOnce("open", handler)`; the inherited `attachEvent` / `detachEvent` remain as untyped escape hatches.
+`WebSocketService` extends `EventProvider` and ships hand-written typed `attachX` / `detachX` wrappers per event in `WebSocketServiceEventMap` (`open`, `error`, `close`, `message`, `retryScheduled`, `retryReset`, `retryMaxAttemptsReached`, `heartbeatProbe`). The matching `fireX` wrappers exist as `protected` for subclasses; consumers should never fire transport events on a service they do not own. For once-semantics use the inherited `attachEventOnce("open", handler)`; the inherited `attachEvent` / `detachEvent` remain as untyped escape hatches.
 
-`WebSocketActionRouter` extends `BaseObject` and takes a `WebSocketService` as its only constructor argument. Wire format is fixed: PCP frames carry the routing key in the `action` PCP custom header field with the payload as the body; plain frames carry a `{ action, data }` JSON envelope as the body. If a peer uses a different shape, drop the router and subscribe to `service.attachMessage` directly.
+#### Heartbeat / stall detection
+
+A network drop without a TCP `close` (radio out of range, NAT translation expiring, sleeping handheld device) leaves the socket in OPEN state forever; the existing retry path never fires because no close event arrives. The heartbeat is the opt-in cure: setting `heartbeatInterval` arms an inbound-message-driven watchdog and a periodic probe event. Default 0 disables it; existing consumers see no behavior change.
+
+- `heartbeatInterval` (ms): probe cadence and, when `heartbeatTimeout` is unset, the watchdog deadline.
+- `heartbeatTimeout` (ms): watchdog deadline, separate from the probe interval. Useful when network latency is variable. Defaults to `heartbeatInterval`.
+- `heartbeatProbe` event: fires every `heartbeatInterval` while a socket is OPEN. The library sends nothing on its own; the listener decides the payload (a PCP `ping` action, a `{ "op": "ping" }` JSON envelope, or whatever the peer expects).
+
+When no inbound frame arrives within `heartbeatTimeout`, the service closes the underlying socket; `_onClose` runs as for any peer-initiated close, and the retry strategy schedules a reconnect against the same URL. The watchdog re-arms automatically against each new socket.
+
+The service intentionally does not ship a default payload. Like `ws` for Node, it sits at the transport layer, not the protocol layer. Libraries that bake in a default heartbeat (Socket.IO, Phoenix Channels, SignalR) own both ends of the wire format and can ship one shape. This service wraps UI5's `WebSocket` / `SapPcpWebSocket` against whatever backend the consumer brings, so any default would be wrong for half of them. For first-time consumers without an opinion, comparable libraries land at: Phoenix 30 s, Socket.IO 25 s / 20 s, SignalR 15 s / 30 s. Match the latency tolerance of your backend.
+
+The watchdog is inbound-driven, so consumers whose server already sends periodic frames (push notifications, server-side keep-alive, telemetry) do not need to attach `heartbeatProbe` at all. The watchdog resets on any inbound message; the probe event is only required for an otherwise idle channel.
+
+```ts
+const svc = new WebSocketService({ heartbeatInterval: 30_000 });
+const router = new WebSocketActionRouter(svc);
+svc.attachHeartbeatProbe(() => router.sendAction("ping"));
+svc.setupConnection("/ws/notifications", true);
+```
+
+For consumer recipes see [demo-app README § websocket](../demo-app/README.md#websocket).
+
+`WebSocketActionRouter` extends `BaseObject` and takes a `WebSocketService` plus an optional `WebSocketActionRouterOptions` bag. PCP frames carry the routing key in a configurable PCP custom header field (`actionHeader`, default `"action"`) with the payload as the body; plain frames carry a `{ action, data }` JSON envelope as the body. If a peer uses a different envelope shape, drop the router and subscribe to `service.attachMessage` directly.
 
 Action names are matched verbatim. Empty string is legal (PCP v1.0 spec permits empty `field-value`). Re-registering the same name silently replaces. `sendAction` catches `JSON.stringify` failures (e.g. circular payloads) and logs them rather than propagating.
 
@@ -762,12 +813,13 @@ A `sap.m.InputBase` subclass tailored for barcode-scanner workflows. Scanners ty
 
 #### Properties
 
-| Property                    | Type               | Default  | Description                                                                                                                                                                                                                                        |
-| --------------------------- | ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `type`                      | `sap.m.InputType`  | `"Text"` | HTML input type. Non-`Text` modes (`Number`, `Email`, `Tel`, `Url`) impose DOM-level filtering that can reject valid barcode content before the `parser` runs. Use the `parser` for normalization instead of narrowing here.                       |
-| `enableBrowserAutoComplete` | `boolean`          | `false`  | When `true`, the browser's native autocomplete / history dropdown is allowed on the underlying input. Default `false` keeps the dropdown out of scanner workflows.                                                                                 |
-| `clearOnSubmit`             | `boolean`          | `false`  | When `true`, the control's value is cleared after the `submit` event fires so the next scan starts empty. Cleared via `setValue("")`; two-way bindings are notified.                                                                               |
-| `parser`                    | `function \| null` | `null`   | `(rawValue: string) => string`. Optional parser invoked on Enter. Returns the string to set on the control before the `submit` event fires. `null` is pass-through. Non-string return or thrown error falls back to the raw value with a log line. |
+| Property                    | Type               | Default  | Description                                                                                                                                                                                                                                                                     |
+| --------------------------- | ------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`                      | `sap.m.InputType`  | `"Text"` | HTML input type. Non-`Text` modes (`Number`, `Email`, `Tel`, `Url`) impose DOM-level filtering that can reject valid barcode content before the `parser` runs. Use the `parser` for normalization instead of narrowing here.                                                    |
+| `enableBrowserAutoComplete` | `boolean`          | `false`  | When `true`, the browser's native autocomplete / history dropdown is allowed on the underlying input. Default `false` keeps the dropdown out of scanner workflows.                                                                                                              |
+| `clearOnSubmit`             | `boolean`          | `false`  | When `true`, the control's value is cleared after the `submit` event fires so the next scan starts empty. Cleared via `setValue("")`; two-way bindings are notified.                                                                                                            |
+| `parser`                    | `function \| null` | `null`   | `(rawValue: string) => string`. Optional parser invoked on Enter. Returns the string to set on the control before the `submit` event fires. `null` is pass-through. Non-string return or thrown error falls back to the raw value with a log line.                              |
+| `debounceMs`                | `int`              | `0`      | Debounce window in milliseconds. When `> 0`, consecutive Enter gestures inside the window collapse into a single trailing `submit` (last value wins). `0` disables the feature; every Enter fires synchronously. Backed by UI5's internal `sap/base/util/restricted/_debounce`. |
 
 Inherited properties (`value`, `placeholder`, `enabled`, `editable`, `valueState`, `valueStateText`, `width`, `textAlign`, `textDirection`, `required`, `name`), the inherited `change` event, and the `ariaLabelledBy` association come from [`sap.m.InputBase`](https://sdk.openui5.org/api/sap.m.InputBase) and behave unchanged.
 
@@ -899,7 +951,7 @@ The structured identifiers on each slot (`gridX`, `gridY`, `spanX`, `spanY`, `pr
 | `fillScope`     | `ui5.misc.util.gridvis.dynamicgrid.FillScope`     | `"All"` | Redistribution scope: `"All"` or `"Neighbors"`.                                                                                 |
 | `label`         | `string`                                          | `""`    | Primary label text.                                                                                                             |
 | `sublabel`      | `string`                                          | `""`    | Secondary label text.                                                                                                           |
-| `status`        | `string`                                          | `""`    | State class suffix (see [Styling contract](#styling-contract)).                                                                 |
+| `status`        | `string`                                          | `""`    | State class suffix (see [State styling contract](#state-styling-contract)).                                                     |
 | `customClass`   | `string`                                          | `""`    | Additional CSS class appended to the cell root.                                                                                 |
 
 | Aggregation | Cardinality | Type                                        |
@@ -925,11 +977,9 @@ The canonical behavioural reference is the snapshot fixture at [`test/qunit/grid
 
 #### Styling contract
 
-The control writes `status` onto the DOM as a CSS class suffix on `ui5MiscUtilDynamicGridCell--{status}`. `DynamicGrid` ships default styling only for the four lowercase ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`). Pass the lowercase form to hit the built-in defaults; this matches the `state` convention on `AdvancedTablar`, `Tablar`, and `Tote`. Any other `status` string is consumer-defined and requires consumer CSS; the library will emit the class but no rule.
+`DynamicGridItem.status` writes `ui5MiscUtilDynamicGridCell--{status}` on the cell. Defaults ship for the four lowercase ValueState names; any other string is consumer-defined and requires consumer CSS. See the [State styling contract](#state-styling-contract) for the full contract and override recipe.
 
 For an example of consumer-defined states (`occupied`, `empty`, `reserved`, `picked`, etc.), see [`packages/demo-app/webapp/css/gridvis-dynamicgrid-states.css`](../demo-app/webapp/css/gridvis-dynamicgrid-states.css).
-
-Overrides follow the same contract as the [AdvancedTablar state styling](#state-styling) section: declare consumer CSS via `manifest.json > sap.ui5.resources.css`, and UI5 injects it after the library's own stylesheet so plain-class rules win by source order.
 
 #### CSS custom properties
 
@@ -1215,58 +1265,7 @@ The `swapMode` property controls how many items may be displaced by a single swa
 
 #### State styling
 
-The control writes the `state` property onto the DOM as a CSS class suffix. AdvancedTablar ships default styling for the four lowercase ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`); pass the lowercase form to hit the built-in defaults. The common case works out of the box with no consumer CSS.
-
-| `state` value    | Class                                        | Default styling                            |
-| ---------------- | -------------------------------------------- | ------------------------------------------ |
-| `"success"`      | `ui5MiscUtilAdvancedTablarCell--success`     | Green border + `--sapSuccessBackground`    |
-| `"error"`        | `ui5MiscUtilAdvancedTablarCell--error`       | Red border + `--sapErrorBackground`        |
-| `"warning"`      | `ui5MiscUtilAdvancedTablarCell--warning`     | Amber border + `--sapWarningBackground`    |
-| `"information"`  | `ui5MiscUtilAdvancedTablarCell--information` | Blue border + `--sapInformationBackground` |
-| `""` (default)   | (no modifier)                                | Base styling only                          |
-| any other string | `ui5MiscUtilAdvancedTablarCell--{state}`     | **None.** Consumer provides CSS.           |
-
-**SAP theme CSS variables are the runtime contract.** The default styles reference SAP theme CSS custom properties (`var(--sapSuccessBackground)`, etc.). At the library's 1.127 baseline these are declared natively on `:root` by the Horizon and Quartz themes, so no bootstrap configuration, no flag, and no `manifest.json` entry is required; the library's defaults just render. The demo app in `packages/demo-app` can be used as a reference.
-
-**Using the library on OpenUI5 1.120-1.126.** Pre-1.127, the SAP theme tokens are not declared at `:root` by default, so the library's `var(--sap*)` references fall back to `initial` (effectively transparent backgrounds, missing borders). You have three options:
-
-1. **Upgrade to OpenUI5/SAPUI5 1.127+**: cleanest path, nothing else to configure.
-2. **Opt into CSS variables via the (experimental) bootstrap flag.** Add `data-sap-ui-xx-css-variables="true"` to your `index.html` `<script id="sap-ui-bootstrap">` tag. The flag instructs the theme loader to additionally load `css_variables.css` for every library, which declares the `--sap*` custom properties. There is no `manifest.json` equivalent; the flag is a framework-level bootstrap option consumed before any component is instantiated, so the app descriptor is parsed too late to take effect. Note that 1.127 removed this flag entirely; it only exists on 1.120-1.126.
-3. **Ship your own override CSS for the state classes with literal colors** (not `var(--sap*)`). Declare it in `manifest.json > sap.ui5.resources.css`; see the override contract below. Because the library's defaults fall back to transparent on pre-1.127, you're effectively replacing them entirely rather than overriding them, which is fine. If you need guaranteed precedence under unusual bootstrap conditions, raise the specificity of your rules (e.g. `.sapMPage .ui5MiscUtilAdvancedTablarCell--warning`) rather than relying on source order alone.
-
-**Overriding a library default.** Declare your override CSS in `manifest.json > sap.ui5.resources.css`. UI5 injects manifest-declared stylesheets after the library's own CSS, so a plain-class consumer rule wins the cascade by source order: no `!important`, no elevated selectors:
-
-```json
-{
-	"sap.ui5": {
-		"resources": {
-			"css": [{ "uri": "css/app.css" }]
-		}
-	}
-}
-```
-
-```css
-/* webapp/css/app.css: override the library default for state="warning" */
-.ui5MiscUtilAdvancedTablarCell--warning {
-	border-color: orangered;
-	background: #fff3e0;
-}
-```
-
-**Custom states.** For any state name that isn't one of the four standard values, set any string on the `state` property and provide the matching CSS rule. The control writes `ui5MiscUtilAdvancedTablarCell--{yourStateName}` onto the DOM; the library has no rule for it:
-
-```css
-/* Consumer's app CSS: custom domain states */
-.ui5MiscUtilAdvancedTablarCell--occupied {
-	border-color: var(--sapInformationBorderColor);
-	background: var(--sapInformationBackground);
-}
-.ui5MiscUtilAdvancedTablarCell--picked {
-	border-color: var(--sapErrorBorderColor);
-	background: var(--sapErrorBackground);
-}
-```
+`AdvancedTablarItem.state` writes `ui5MiscUtilAdvancedTablarCell--{state}` on the cell. Defaults ship for the four lowercase ValueState names; any other string is consumer-defined and requires consumer CSS. See the [State styling contract](#state-styling-contract) for the full table, override recipe, and the pre-1.127 fallback options.
 
 Custom cell content via aggregation:
 
@@ -1488,7 +1487,7 @@ Header paths: property-driven via `title` / `subtitle` / `headerTextAlign`, or a
 
 #### State styling
 
-State styling follows the same contract as `AdvancedTablar`: the `state` property value is appended as a CSS class suffix (`ui5MiscUtilTablarCell--{state}`). The library ships defaults for the four lowercase ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`); pass the lowercase form to hit the built-in defaults. Any other string is consumer-defined with no library CSS.
+`TablarItem.state` writes `ui5MiscUtilTablarCell--{state}` on the cell. Defaults ship for the four lowercase ValueState names; any other string is consumer-defined and requires consumer CSS. See the [State styling contract](#state-styling-contract) for the full contract.
 
 CSS custom property namespaces: `--ui5MiscUtilTablar-*` (container) and `--ui5MiscUtilTablarCell-*` (cells). These are separate from `AdvancedTablar`'s `--ui5MiscUtilAdvancedTablar-*` namespace.
 
@@ -1861,15 +1860,15 @@ This three-layer pattern matches the precedent used by `ToteSegment` (string `ti
 
 #### Segment API: `ToteSegment`
 
-| Property     | Type     | Default | Description                                                                                       |
-| ------------ | -------- | ------- | ------------------------------------------------------------------------------------------------- |
-| `key`        | `string` | `""`    | Unique identifier, typically the sub-HU's `huident`.                                              |
-| `logPos`     | `int`    | `0`     | Two-digit decimal in the range 11..99: tens digit is the row, ones digit is the column.           |
-| `columnSpan` | `int`    | `1`     | Number of columns the segment covers.                                                             |
-| `rowSpan`    | `int`    | `1`     | Number of rows the segment covers.                                                                |
-| `title`      | `string` | `""`    | Optional display title, rendered inside the segment when `content` is empty.                      |
-| `subtitle`   | `string` | `""`    | Optional display subtitle, rendered below the title when `content` is empty.                      |
-| `state`      | `string` | `""`    | CSS class suffix for segment-level visual state (see [State styling](#tote-state-styling) below). |
+| Property     | Type     | Default | Description                                                                                             |
+| ------------ | -------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `key`        | `string` | `""`    | Unique identifier, typically the sub-HU's `huident`.                                                    |
+| `logPos`     | `int`    | `0`     | Two-digit decimal in the range 11..99: tens digit is the row, ones digit is the column.                 |
+| `columnSpan` | `int`    | `1`     | Number of columns the segment covers.                                                                   |
+| `rowSpan`    | `int`    | `1`     | Number of rows the segment covers.                                                                      |
+| `title`      | `string` | `""`    | Optional display title, rendered inside the segment when `content` is empty.                            |
+| `subtitle`   | `string` | `""`    | Optional display subtitle, rendered below the title when `content` is empty.                            |
+| `state`      | `string` | `""`    | CSS class suffix for segment-level visual state. See [State styling contract](#state-styling-contract). |
 
 | Aggregation | Cardinality | Type                  | Description                                                                                       |
 | ----------- | ----------- | --------------------- | ------------------------------------------------------------------------------------------------- |
@@ -1938,32 +1937,7 @@ Implementation note: `Tote` uses the shared `NoNavigationItemDelegate` that subc
 
 #### State styling
 
-The `state` property value is appended as a CSS class suffix on the segment cell.
-
-| `state` value    | Class                                 | Default styling                            |
-| ---------------- | ------------------------------------- | ------------------------------------------ |
-| `"success"`      | `ui5MiscUtilToteSegment--success`     | Green border + `--sapSuccessBackground`    |
-| `"error"`        | `ui5MiscUtilToteSegment--error`       | Red border + `--sapErrorBackground`        |
-| `"warning"`      | `ui5MiscUtilToteSegment--warning`     | Amber border + `--sapWarningBackground`    |
-| `"information"`  | `ui5MiscUtilToteSegment--information` | Blue border + `--sapInformationBackground` |
-| `""` (default)   | (no modifier)                         | Base styling only.                         |
-| any other string | `ui5MiscUtilToteSegment--{state}`     | **None.** Consumer provides CSS.           |
-
-The library ships default styling only for the four lowercase ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`); pass the lowercase form to hit the built-in defaults. Any other `state` string produces the CSS class on the DOM but no library rule exists for it. Consumers must supply their own CSS:
-
-```css
-/* Consumer CSS for custom domain states */
-.ui5MiscUtilToteSegment--picked {
-	border-color: var(--sapErrorBorderColor);
-	background: var(--sapErrorBackground);
-}
-.ui5MiscUtilToteSegment--empty-slot {
-	border-color: var(--sapField_BorderColor);
-	background: transparent;
-}
-```
-
-Declare consumer CSS via `manifest.json > sap.ui5.resources.css`. UI5 injects manifest-declared stylesheets after the library's own CSS, so a plain-class consumer rule wins by source order without `!important`. The four default states use SAP theme CSS custom properties (`var(--sap*)`) which are first-class CSS variables on `:root` from OpenUI5 1.127 onward. For pre-1.127 usage options and the full override contract, see the [AdvancedTablar state styling](#state-styling) section.
+`ToteSegment.state` writes `ui5MiscUtilToteSegment--{state}` on the segment cell. Defaults ship for the four lowercase ValueState names; any other string is consumer-defined and requires consumer CSS. See the [State styling contract](#state-styling-contract) for the full contract, override recipe, and the pre-1.127 fallback options.
 
 #### Theming overrides
 
@@ -2275,6 +2249,164 @@ Notes on combining odata2ts with this library:
 - odata2ts ships its own runtime client. It does not wrap `sap.ui.model.odata.v2.ODataModel`, so its client is not the one that drives UI5 control bindings.
 - A practical split: use odata2ts-generated TypeScript interfaces as the type parameter for `ODataV2ModelPromisifier.read<T>(...)`, while letting `sap.ui.model.odata.v2.ODataModel` drive UI bindings as usual. When pairing the two this way, enable the [`@odata2ts/converter-ui5-v2`](https://github.com/odata2ts/converter/tree/main/packages/converter-ui5-v2) converter at codegen time so the generated types match the runtime shapes the V2 model hands back (e.g. `Edm.DateTime` and `Edm.DateTimeOffset` as `Date`, `Edm.Time` as the V2 model's `{ ms }` object, `Edm.Int64` and `Edm.Decimal` kept as `string` for precision).
 - For runtime validation of OData responses (rather than only compile-time typing), combine an odata2ts-generated interface with a hand-written or codegen'd schema in one of the validators above.
+
+## Data validation policy
+
+The `gridvis` controls accept inputs that can violate their own structural rules: spans that overflow the grid, `logPos` outside the 11..99 envelope, segments that overlap, items beyond `maxCols` / `maxRows`. The library degrades these rather than raising. The signal is a runtime warning under the namespaced logger; no event, no aggregated callback, no `dropRequested`-style cancel hook fires for validation drift.
+
+Sites that surface drift through `Log.warning`:
+
+| Control                      | Component logger                                      | Trigger                                                                        | Degradation                                                           |
+| ---------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| `AdvancedTablar`             | `ui5.misc.util.gridvis.advancedtablar.AdvancedTablar` | Item `column + columnSpan` (or row analogue) renders past the explicit tracks. | Visual span clamped to the largest fitting size; item data preserved. |
+| `Tablar`                     | `ui5.misc.util.gridvis.tablar.Tablar`                 | Same span overflow at render time.                                             | Same clamp; item data preserved.                                      |
+| `Tote` (`ToteRenderer`)      | `ui5.misc.util.gridvis.tote.Tote`                     | Segment `logPos` outside 11..99 or with column 0 (multiples of 10).            | Segment dropped from rendering.                                       |
+| `Tote` (`ToteRenderer`)      | `ui5.misc.util.gridvis.tote.Tote`                     | Segment `logPos` resolves to a row/column past `columns` / `rows`.             | Segment dropped from rendering.                                       |
+| `Tote` (`ToteRenderer`)      | `ui5.misc.util.gridvis.tote.Tote`                     | Segment overlaps any prior segment.                                            | Both render; later in DOM order wins.                                 |
+| `DynamicGrid` (`GridEngine`) | `ui5.misc.util.gridvis.dynamicgrid.GridEngine`        | Item position outside `[1, maxCols]` / `[1, maxRows]`.                         | Item rejected from layout.                                            |
+
+Consumer responsibility is to validate at the data layer before assigning to the control's aggregations. The patterns the library already documents apply directly:
+
+- Bind through formatters or `sap.ui.model.SimpleType` subclasses that reject out-of-range values at parse time. The bound write never reaches the control.
+- For multi-field structural shapes (e.g. backend-emitted bin layouts, GS1 parses with multiple application identifiers), validate at the boundary using a Standard Schema-conformant validator. See [Validation and typing at boundaries](#validation-and-typing-at-boundaries) for the recommended approach.
+- For server-owned schemas, generate types from `$metadata` (see [OData typing](#odata-typing)) and let the V2/V4 model raise structural errors before they reach the control.
+
+To investigate drift in a running app, raise the SAP UI5 log level (`sap-ui-loglevel=DEBUG` URL parameter, or `Log.setLevel(Log.Level.WARNING)` from the console) and filter the console output by the component logger names above. Each warning carries the offending key, the input that triggered it, and the control's grid dimensions.
+
+The library does not promise an event-driven validation API. Drift is a backend or data-binding bug; the canonical fix is to eliminate it upstream rather than route it through a control event.
+
+## Data binding hazards
+
+`AdvancedTablar` (when `dragDropAutoUpdate="true"`, the default) and `Tablar` (always) commit a successful drop by calling `setColumn` / `setRow` (and `setColumnSpan` / `setRowSpan` for `AdvancedTablar` resize) imperatively on the affected items. With a `TwoWay` binding to an OData V2 or V4 model, those setters propagate to the model and queue a PATCH on the next `submitChanges` (or auto-submit) cycle. The PATCH fires before any server confirmation, so the model briefly diverges from the server: a refresh that lands while the request is in flight rolls the user's drop back; an outright server reject leaves the optimistic move stranded.
+
+The recommended pattern for server-confirmed flows on `AdvancedTablar`:
+
+1. Set `dragDropAutoUpdate="false"`. Drop and resize commits stop calling the position setters; the control fires the `drop` / `resize` events without writing.
+2. In the `drop` handler, gate on `result.success` and call the OData mutator. Use `ODataV2ModelPromisifier` for V2; for V4, await the model's group-submit Promise.
+3. On success, write the new position back to the model. On failure, log/show the error and leave the model unchanged so the next render restores the original position.
+
+```typescript
+import type AdvancedTablar from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablar";
+import type AdvancedTablarItem from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarItem";
+import type { AdvancedTablar$DropEvent } from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablar";
+import type { AdvancedTablarDragResult } from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablar";
+
+public async onCellDrop(event: AdvancedTablar$DropEvent): Promise<void> {
+    const result = event.getParameter("result") as AdvancedTablarDragResult;
+    if (!result.success) return;
+
+    const item = event.getParameter("draggedItem") as AdvancedTablarItem;
+    const targetColumn = event.getParameter("targetColumn") as number;
+    const targetRow = event.getParameter("targetRow") as number;
+    const ctx = item.getBindingContext();
+    if (!ctx) return;
+
+    try {
+        await this.getOwnerComponent().getODataService().update(ctx.getPath(), {
+            Column: targetColumn,
+            Row: targetRow,
+        });
+        ctx.getModel().setProperty(`${ctx.getPath()}/Column`, targetColumn);
+        ctx.getModel().setProperty(`${ctx.getPath()}/Row`, targetRow);
+    } catch (err) {
+        this.getOwnerComponent().getMessageHandler().handleHttpError(err, "Move rejected");
+    }
+}
+```
+
+`Tablar` exposes no `dragDropAutoUpdate` knob: a successful `dropRequested` always writes the new position via `setColumn` / `setRow` (and the displaced item's positions on swap). To keep the model out of sync until the server confirms, call `event.preventDefault()` synchronously inside `dropRequested`, run the mutator, and then commit the position from your own code on success:
+
+```typescript
+public onTablarDropRequested(event: Tablar$DropRequestedEvent): void {
+    event.preventDefault(); // suppress the imperative write
+    const item = event.getParameter("draggedItem") as TablarItem;
+    const targetColumn = event.getParameter("targetColumn") as number;
+    const targetRow = event.getParameter("targetRow") as number;
+    void this._commitTablarMove(item, targetColumn, targetRow);
+}
+```
+
+`preventDefault()` must be synchronous: the cancel flag is read the moment the handler returns. Resolve any async permission check before firing the drop, or veto via `dropFilter` (which runs earlier in the drag-over loop). For `AdvancedTablar`, `dragDropAutoUpdate="false"` is the simpler shape because `drop` carries the full set of post-resolution coordinates including any `displacedPlacements`; for `Tablar`, the `dropRequested` `occupyingItems` payload exposes the displaced item so the mutator call has every value it needs.
+
+See [`AdvancedTablar`](#gridvisadvancedtablar) and [`Tablar`](#gridvistablar) for the rest of the drop / drag-end event surface.
+
+## Out-of-scope features
+
+A short list of features the library does not ship, and the consumer-side patterns that cover them.
+
+### GS1 application-identifier parsing
+
+The [GS1 General Specification](https://www.gs1.org/standards/barcodes/application-identifiers) defines application identifiers (AIs) that frame multiple fields inside a single barcode (e.g. `(01)` GTIN, `(10)` batch, `(17)` use-by date). The library does not ship a GS1 parser. The right plug-in slot depends on your goal: for normalising the displayed value, assign a function with signature `(rawValue: string) => string` (the canonical `ScannerInputParser` type) to [`ScannerInput.parser`](#scanner), or compose with the [parser utilities](#parser-utilities). For multi-field decompositions where you want the structured object directly, decode in the `submit` handler and validate at the boundary as in [Validation and typing at boundaries](#validation-and-typing-at-boundaries).
+
+The demo-app ships a worked example wiring [`gs1-barcode-parser-mod2`](https://www.npmjs.com/package/gs1-barcode-parser-mod2) into `ScannerInput.submit` via the canonical UI5 npm-consumption pattern, with a comparison of available parser packages (TypeScript-native, AIDC-toolkit-family, plain JS), why the official GS1 reference impl ([gs1encoder](https://github.com/gs1/gs1-syntax-engine)) doesn't compose with `ui5-tooling-modules` cleanly, and the canonical pitfalls (FNC1 emission, `<input>` sanitisation, parser permissiveness on length / date validity / check digits). See the demo-app's [GS1 application-identifier parsing recipe](../demo-app/README.md#recipe-gs1-application-identifier-parsing).
+
+### 409 lock conflicts
+
+V2 `ODataModel` surfaces the HTTP status through `ODataV2ModelPromisifier`'s rejection envelope (`V2ODataError.statusCode`) and writes the canonical error message to UI5's `Messaging` stream. The wrapper does not synthesize a domain-specific lock-conflict event: 409 is just one status among many. Consumers branch on the status code and subscribe to the message model where they need the parsed details:
+
+```typescript
+try {
+	await odataService.update(path, payload);
+} catch (err) {
+	const e = err as V2ODataError;
+	if (Number(e.statusCode) === 409) {
+		// Inspect the message model for the parsed conflict details.
+		const messages = handler.getMessageModel().getProperty("/") as Message[];
+		showLockConflict(messages);
+	} else {
+		handler.handleHttpError(e, "Update failed");
+	}
+}
+```
+
+`Number(e.statusCode) === 409` covers both the string and number shapes V2 emits (batched responses arrive as a string; non-batched responses and aborts arrive as a number).
+
+## State styling contract
+
+Each `gridvis` control writes its `state` (or `status`, on `DynamicGridItem`) property onto the DOM as a CSS class suffix. The library ships default styling only for the four lowercase ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`); pass the lowercase form to hit the built-in defaults. Any other string is a consumer-defined state with no library CSS; the control emits the class on the cell, consumer CSS provides the rule.
+
+| Control / item                          | Property | Class suffix                             | Built-in default styling                                              |
+| --------------------------------------- | -------- | ---------------------------------------- | --------------------------------------------------------------------- |
+| `AdvancedTablar` / `AdvancedTablarItem` | `state`  | `ui5MiscUtilAdvancedTablarCell--{state}` | Border + background per ValueState (see table below).                 |
+| `Tablar` / `TablarItem`                 | `state`  | `ui5MiscUtilTablarCell--{state}`         | Border + background per ValueState (same tokens as `AdvancedTablar`). |
+| `DynamicGrid` / `DynamicGridItem`       | `status` | `ui5MiscUtilDynamicGridCell--{status}`   | Border + background per ValueState (same tokens).                     |
+| `Tote` / `ToteSegment`                  | `state`  | `ui5MiscUtilToteSegment--{state}`        | Border + background per ValueState (same tokens).                     |
+
+The four ValueState defaults reference SAP theme CSS custom properties:
+
+| Value           | Default styling                            |
+| --------------- | ------------------------------------------ |
+| `"success"`     | Green border + `--sapSuccessBackground`    |
+| `"error"`       | Red border + `--sapErrorBackground`        |
+| `"warning"`     | Amber border + `--sapWarningBackground`    |
+| `"information"` | Blue border + `--sapInformationBackground` |
+| `""` (default)  | Base styling only; no modifier class.      |
+
+**SAP theme CSS variables are the runtime contract.** From OpenUI5 1.127 onward, the Horizon and Quartz themes declare these custom properties natively on `:root`, so the defaults render without any bootstrap configuration.
+
+**Consumer-defined states.** Any non-default string produces a class but no library rule. Provide CSS in `manifest.json > sap.ui5.resources.css`; UI5 injects manifest stylesheets after the library's own CSS, so a plain-class consumer rule wins by source order without `!important`:
+
+```css
+/* webapp/css/app.css: custom domain states */
+.ui5MiscUtilAdvancedTablarCell--occupied {
+	border-color: var(--sapInformationBorderColor);
+	background: var(--sapInformationBackground);
+}
+.ui5MiscUtilToteSegment--picked {
+	border-color: var(--sapErrorBorderColor);
+	background: var(--sapErrorBackground);
+}
+```
+
+The same recipe overrides a library default: declare a rule for `ui5MiscUtilAdvancedTablarCell--warning` (or any of the four) and the library default is replaced.
+
+### Using the library on OpenUI5 1.120-1.126
+
+Pre-1.127, the SAP theme tokens are not declared on `:root` by default, so the `var(--sap*)` references in the library defaults fall back to `initial` (transparent backgrounds, missing borders). Three options:
+
+1. **Upgrade to OpenUI5/SAPUI5 1.127+.** Cleanest path; nothing else to configure.
+2. **Opt into CSS variables via the bootstrap flag.** Add `data-sap-ui-xx-css-variables="true"` to the `<script id="sap-ui-bootstrap">` tag in `index.html`. The flag instructs the theme loader to additionally load `css_variables.css`, which declares the `--sap*` properties. There is no `manifest.json` equivalent: the flag is consumed before any component is instantiated. The flag was removed in 1.127; it only exists on 1.120-1.126.
+3. **Ship literal-color override CSS for the state classes** (not `var(--sap*)`). Declare via `manifest.json > sap.ui5.resources.css`. Because the defaults fall back to transparent on pre-1.127, the override replaces them entirely.
 
 ## Extraction and compatibility
 

@@ -20,12 +20,19 @@ Consumer-notes hub for `ui5.misc.util`. Each section pairs with a module in [`pa
 
 ## Running the demo
 
+Two run modes:
+
 ```bash
-npm install          # from the repo root, once
-npm run start        # serves the demo app at http://localhost:8080
+npm install                   # from the repo root, once
+npm run start                 # standalone:  http://localhost:8080/index.html                (OpenUI5)
+npm run start:flp             # FLP sandbox: http://localhost:8081/test/flp.html#app-preview  (SAPUI5)
 ```
 
-The mockserver-backed scenarios (OData V2 and V4 EWM handling-unit services) load with the app; no external backend needed. For library development against a separately-served demo, see `npm run start:lib` in the root README.
+The mockserver-backed scenarios (OData V2 and V4 EWM handling-unit services), websocket mocks, and the `ui5-tooling-modules` npm-bundling pipeline are wired into both modes. No external backend needed. For library development against a separately-served demo, see `npm run start:lib` in the root README.
+
+**Standalone** (`npm run start`) uses the project's primary [`ui5.yaml`](ui5.yaml) on OpenUI5 1.140 and serves a vanilla `index.html` that bootstraps the demo Component directly. Fast feedback loop, no shell chrome.
+
+**FLP sandbox** (`npm run start:flp`) uses a sibling [`ui5-flp.yaml`](ui5-flp.yaml) on SAPUI5 1.140 (because OpenUI5 does not ship `sap.ushell`, the Fiori Launchpad runtime) and routes through [`@sap-ux/preview-middleware`](https://www.npmjs.com/package/@sap-ux/preview-middleware), which generates the FLP HTML on the fly. The demo Component runs as a sandbox app under the intent `#app-preview`. This mode validates that the npm-consumed third-party dependencies (`gs1-barcode-parser-mod2`), the OData mock services, and the controls all compose correctly under the FLP routing model that ABAP-deployed apps run in.
 
 Navigation: the `Overview` landing page tiles route to each demo view. The two OData views (`MessagingOData` and `ODataPromisifier`) are backed by the fe-mockserver services under `webapp/mockdata/{v2,v4}/`.
 
@@ -134,11 +141,15 @@ See: [`controller/dialogs/DispatchedMessagesDialogController.controller.ts`](web
 ### Known gotchas
 
 - Fragment path is configured via `fragmentBasePath` on the Component's `DialogManager` constructor (`view/dialogs` in this demo). The `fragmentName` on the per-open configuration is relative to that base, not to the view.
-- `cacheMode: "reuse"` keeps state across opens (user-typed inputs, scroll position). Switch to `"destroy"` when state should reset each open.
+- `cacheMode: "reuse"` keeps state across opens (inputs, scroll, validation markers) by design. `onInit()` runs only on the first open; `onData(data)` runs on every open and is the explicit reset point. Switch to `"destroy"` when recreate-everything semantics fit better than per-field reset discipline.
 - Three handler methods cover three lifetimes: `.on()` is single-fire, detached on close. `.once()` is single-fire, returns `Promise<Event>` and rejects on close-without-fire (terminates chaining). `.onPersistent()` survives reuse-mode close cycles. The persistent vs non-persistent distinction is only observable in `cacheMode: "reuse"`; in destroy mode the dialog dies on close, taking every listener with it.
+- `.once()` has no built-in timeout. If a dialog never closes and never fires the awaited event the promise stays pending; layer `Promise.race` with a timer when your UX needs a deadline. The library declines to pick a default because the right value is dialog-specific (seconds for confirm, minutes for a worklist).
 - Re-registering the same event on the same open layers handlers; the library does not dedupe.
 - In `cacheMode: "destroy"`, a second `open()` call against the same dialog `id` while the first open is still in flight (user double-clicks during a slow `Fragment.load`) silently returns the in-flight provider without starting a new load. Disable the trigger until the dialog actually opens, or debounce the click handler if the trigger can fire repeatedly.
 - `onClose` on the demo's `AbstractDialogController` subclasses is a UI5-conventional button-press handler bound in the fragment XML, not a lifecycle hook. The manager invokes exactly five hooks: `onData`, `onInit`, `onBeforeRendering`, `onAfterRendering`, `onExit`. Close-path teardown belongs in `onExit`.
+- For initial focus, prefer the declarative `initialFocus` association on `<Dialog>` (or the auto-fallback to the first focusable element). Do not use `onAfterRendering` for focus calls: it runs synchronously after `dialog.open()` and before UI5's own focus assignment, so the focus you set there gets overwritten. When the target depends on data, wire `provider.on("afterOpen", ...)` instead.
+- `DialogManager.open()` after the manager is destroyed throws an `Error`. This protects against late-arriving callbacks (delayed promise resolutions, queued events) that try to open a dialog after `Component.exit()` has already torn the manager down. Guard with an `_destroyed` flag on the controller if your code path can race the exit hook.
+- `dependentTarget` controls the dialog's parent in the control hierarchy and therefore which models propagate. The default `"rootView"` inherits the view's models (`i18n`, OData/JSON, etc.). `"control"` requires `dockingControl` to be passed and inherits its models; if `dockingControl` is omitted the option silently behaves like `"none"`. `"none"` skips `addDependent()` entirely, so view-level models do not propagate and the consumer must `setModel()` explicitly on the dialog for every model the bindings reach for, including `i18n`.
 
 ---
 
@@ -183,7 +194,7 @@ See: [`Messaging.controller.ts` lines 50-73](webapp/controller/Messaging.control
 
 ### Recipe: persistent messages via `addMessage` / `clearMessages`
 
-`addMessage` pushes a `Message` into the global `MessageModel` that the handler tracks as "owned". `clearMessages` removes only the owned ones. Wire a `MessagePopover` to `getMessageModel()` to surface them; the Fiori footer-indicator pattern is the canonical consumption.
+`addMessage` pushes a `Message` into the global `MessageModel` and tags it with this handler as its `MessageProcessor`. `clearMessages` removes only messages whose processor is this handler; messages produced by other processors (direct `Messaging.addMessages` calls without a processor, OData V2/V4 parsers writing Layer C messages with the model as their processor, other `MessageHandler` instances on sibling components) stay in the model. For surgical removal call `Messaging.removeMessages(specific)`, or `Messaging.removeAllMessages()` for the blunt clear-everything path. Destroying the handler also drops every message scoped to it via UI5's processor-destroy hook. Wire a `MessagePopover` to `getMessageModel()` to surface them; the Fiori footer-indicator pattern is the canonical consumption.
 
 ```typescript
 this.getOwnerComponent().getMessageHandler().addMessage({
@@ -355,6 +366,25 @@ this.webSocketService = new WebSocketService({
 });
 ```
 
+### Recipe: opt-in heartbeat for stall detection
+
+A network drop without a TCP `close` (mobile radio out of range, NAT translation expiring, handheld asleep) leaves the socket in OPEN forever; retry never fires because no close event arrives. Set `heartbeatInterval` to arm an inbound-message-driven watchdog plus a periodic probe event. The service does not invent a payload; the listener picks the wire shape its peer expects.
+
+```ts
+this.webSocketService = new WebSocketService({ heartbeatInterval: 30_000 });
+const router = new WebSocketActionRouter(this.webSocketService);
+
+// Send a ping every 30s. Any inbound frame from the peer (the matching
+// pong, an unsolicited NOTIFICATION, anything) resets the watchdog.
+this.webSocketService.attachHeartbeatProbe(() => router.sendAction("ping"));
+```
+
+When no inbound frame arrives within `heartbeatTimeout` (defaults to `heartbeatInterval`), the service closes the underlying socket; the existing retry path picks up the close and schedules a reconnect. Set `heartbeatTimeout` separately when network latency is variable enough that the probe interval is a bad stall deadline.
+
+If the backend already pushes frames regularly (server-initiated keep-alive, periodic notifications, telemetry), skip `attachHeartbeatProbe` entirely. The watchdog resets on any inbound frame; the probe event is only needed for an idle channel.
+
+API contract and lifecycle details: [lib README § websocket](../lib/README.md#websocket).
+
 ### Server-initiated disconnect scenarios
 
 The demo's `notifications` handler exposes two server-initiated disconnect actions so the `WebSocketService.RetryStrategy` can be observed end-to-end:
@@ -366,7 +396,7 @@ A manual `Disconnect` button on the client closes with code 1000 and bypasses re
 
 ### Notes
 
-- **PCP frames route via the `action` custom header field, plain frames via a flat `{ action, data }` JSON envelope.** This matches the PCP v1.0 spec's intent that applications carry routing metadata in header fields while the body holds the payload. The router's `sendAction` picks the right shape per mode; the middleware's decoder reads `pcpFields.action` in PCP mode and JSON-parses the body as `{ action, data }` in plain mode. Handlers do not see the distinction. The header field name and the envelope shape are hardcoded; if a peer uses something else, drop the router and subscribe to `service.attachMessage` directly.
+- **PCP frames route via the `action` custom header field (configurable per router via `actionHeader`), plain frames via a flat `{ action, data }` JSON envelope.** This matches the PCP v1.0 spec's intent that applications carry routing metadata in header fields while the body holds the payload. The router's `sendAction` picks the right shape per mode; the middleware's decoder reads `pcpFields[actionHeader]` in PCP mode and JSON-parses the body as `{ action, data }` in plain mode. Handlers do not see the distinction. The plain-mode envelope shape is fixed; if a peer uses a different envelope, drop the router and subscribe to `service.attachMessage` directly.
 - **Action names are matched verbatim.** Case, whitespace, and Unicode are all significant. If a peer emits `"ORDER_UPDATE"` and you registered `"order_update"`, the frame falls through to `attachMessage` listeners and is not dispatched. Normalization, if you need it, is your responsibility on both register and decode sides.
 - **`registerAction` overwrites by name.** Registering `PING` twice replaces the first handler. `unregisterAction(name)` is the explicit removal path.
 - **Destruction order matters.** `router.destroy()` before `service.destroy()`. The router's `destroy` detaches its `message` listener; if the service is destroyed first, the EventProvider tear-down runs while the listener is attached.
@@ -774,11 +804,162 @@ Wired in the view as `parser=".onParseDigitsThenStrip"`. Library helpers carry n
 
 See: [`Scanner.controller.ts`](webapp/controller/Scanner.controller.ts). Usage in the view: [`Scanner.view.xml`](webapp/view/Scanner.view.xml) (Parser utilities panel).
 
+### Recipe: scanner workflow (scan, OData read, dialog, refocus)
+
+End-to-end shape of a scanner-driven Fiori screen. `ScannerInput` captures the scan, `ODataV2ModelPromisifier` runs the lookup as an awaitable Promise, `DialogManager` opens the detail overlay on the success path, `MessageHandler.handleHttpError` categorizes the failure path, and `FocusHandler` puts focus back on the scanner so the next scan starts clean. Fill in the entity-set path and the detail-fragment name and the rest is wiring.
+
+```typescript
+import type View from "sap/ui/core/mvc/View";
+import type ScannerInput from "ui5/misc/util/scanner/ScannerInput";
+import type { ScannerInput$SubmitEvent } from "ui5/misc/util/scanner/ScannerInput";
+import type { V2ODataError } from "ui5/misc/util/odata/ODataV2ModelPromisifier";
+import FocusHandler from "ui5/misc/util/focus/FocusHandler";
+import BaseController from "./BaseController";
+
+interface ProductRow {
+	Id: string;
+	Name: string;
+	Stock: number;
+}
+
+export default class ScanFlow extends BaseController {
+	private focusHandler!: FocusHandler;
+
+	public onInit(): void {
+		this.focusHandler = new FocusHandler(this.getView() as View);
+	}
+
+	public async onScan(event: ScannerInput$SubmitEvent): Promise<void> {
+		const code = event.getParameter("value") ?? "";
+		const scanner = event.getSource() as ScannerInput;
+		const odata = this.getOwnerComponent().getODataService();
+		const messages = this.getOwnerComponent().getMessageHandler();
+		const dialogs = this.getOwnerComponent().getDialogManager();
+
+		try {
+			const product = await odata.read<ProductRow>(`/ProductSet('${code}')`);
+
+			// afterClose fires on ESC, button-press, and router navigation, so
+			// it is the single hand-off point for refocus.
+			dialogs
+				.open({
+					id: `scan-detail-${code}`,
+					rootView: this.getView() as View,
+					data: { product },
+					configuration: { fragmentName: "ProductDetail" },
+				})
+				.on("afterClose", () => this.focusHandler.set(scanner));
+		} catch (error: unknown) {
+			const err = error as V2ODataError;
+			// V2 batched errors deliver statusCode as a string; coerce for numeric compare.
+			const text =
+				Number(err.statusCode) === 404 ? `Code ${code} not found.` : "Lookup failed.";
+			messages.handleHttpError(err, text);
+			this.focusHandler.set(scanner);
+		}
+	}
+}
+```
+
+Wire it from XML with `submit=".onScan"` on the `ScannerInput`, plus `clearOnSubmit="true"` for rapid repeat scans (see [Recipe: clearOnSubmit for rapid repeat-scan workflows](#recipe-clearonsubmit-for-rapid-repeat-scan-workflows)).
+
+#### What this does
+
+- **OData read returns a typed Promise.** Resolves to the entity body; rejects with `V2ODataError`. See [lib README § odata](../lib/README.md#odata).
+- **Error display goes through `handleHttpError`.** Categorizes by HTTP status, logs once with the category prefix, routes through `show()`. See [lib README § HTTP error categorization](../lib/README.md#http-error-categorization).
+- **`afterClose` is the dialog's universal close signal.** ESC, the close button, and router navigation all flow through it. See [lib README § Initial focus on open](../lib/README.md#initial-focus-on-open) for the symmetric initial-focus pattern.
+- **`focusHandler.set()` queues to end-of-tick.** The scanner refocus runs after the dialog's close animation drops the modal layer. See [lib README § focus](../lib/README.md#focus).
+
+#### Pitfalls
+
+- **Duplicate scans firing twice.** `ScannerInput` does not de-duplicate Enter by default. If the device profile injects redundant Enter suffixes, set `debounceMs` on the control instead of guarding in the handler. See [lib README § scanner](../lib/README.md#scanner).
+- **Refocus from inside a dialog button press.** `focusHandler.set()` queues to end-of-tick; calling it from a button handler that synchronously closes the dialog can race with UI5's own focus restoration on the dialog's `afterClose`. Hang the refocus off `afterClose` (as above), not off the button press. See [lib README § focus](../lib/README.md#focus) and [lib README § Initial focus on open](../lib/README.md#initial-focus-on-open).
+- **`statusCode` is `number | string`.** V2 batched-response errors arrive with `statusCode` as a string parsed from the multipart boundary; non-batched and abort errors arrive as a number. Compare with `Number(err.statusCode) === 404` so both shapes match. `handleHttpError` itself already coerces internally; the gotcha is consumer-side comparisons.
+
 ### Known gotchas
 
 - **Non-`Text` `type` imposes DOM-level filtering.** Setting `type="Number"` strips non-digit input _before_ the parser callback sees it. For scanner input, stick with `Text` and normalize in the `parser`.
 - **The parser is synchronous.** Server-side validation belongs in the submit handler (issue the request, then update `valueState` or roll back the value as needed). Async parsing is out of scope for this control.
 - **Scanner device configuration matters.** Some devices inject the terminating key as Tab or Return depending on firmware. Configure the device to emit Enter; the control listens for `onsapenter`.
+
+### Recipe: GS1 application-identifier parsing
+
+**Demo view:** [`view/ScannerGs1.view.xml`](webapp/view/ScannerGs1.view.xml) · [`controller/ScannerGs1.controller.ts`](webapp/controller/ScannerGs1.controller.ts)
+
+GS1 application identifiers (AIs) frame multiple fields inside a single barcode (SSCC, GTIN, batch, expiry, serial, ...). The `ScannerInput`'s `submit` handler is the right hook for a GS1 parser: receive the raw value, decode it, render the structured fields. The library deliberately does not ship a parser; pick one from npm and wire it in with a few lines.
+
+#### What the demo does
+
+The demo uses [`gs1-barcode-parser-mod2`](https://www.npmjs.com/package/gs1-barcode-parser-mod2), a fork of [Peter Brockfeld's reference parser](https://github.com/PeterBrockfeld/BarcodeParser). Plain JavaScript, ~5 KB, MIT-licensed, synchronous. Consumed via the canonical UI5 pattern: imported from npm, no vendoring, no special tooling configuration. Same flow [spreadsheet-importer](https://github.com/spreadsheetimporter/ui5-cc-spreadsheetimporter) uses for `xlsx`. `ui5-tooling-modules-task` bundles the package into the component-namespaced `thirdparty/` folder at build time, AMD-wrapped and FLP-deployable.
+
+```typescript
+// @ts-expect-error: no types shipped by gs1-barcode-parser-mod2
+import { parseBarcode } from "gs1-barcode-parser-mod2";
+
+public onSubmit(event: ScannerInput$SubmitEvent): void {
+    const rawValue = event.getParameter("rawValue") ?? "";
+    try {
+        const parsed = parseBarcode(rawValue);
+        // parsed.codeName: symbology identifier (e.g. "GS1-128")
+        // parsed.parsedCodeItems: [{ ai, dataTitle, data }, ...]
+        //   data is string | number | Date depending on the AI's type spec.
+    } catch (err: unknown) {
+        // Throws short string codes ("invalid year in date", etc.) on malformed input.
+    }
+}
+```
+
+End users see only the structured fields rendered from `parsedCodeItems`. The raw FNC1 bytes stay behind a "Technical view" panel that defaults to collapsed.
+
+#### Why not the official GS1 Barcode Syntax Engine?
+
+[`gs1encoder`](https://www.npmjs.com/package/gs1encoder) is GS1's own [reference implementation](https://github.com/gs1/gs1-syntax-engine) (full check-digit validation, AI-association rules, character-set checks). It would be the natural choice if it composed cleanly with the UI5 pipeline; it does not. The package is an Emscripten-built ESM that chains into a WASM glue module and uses `import.meta.url` to locate its sibling `.wasm`. Three failure modes apply to any Emscripten ESM consumed under `ui5-tooling-modules`:
+
+- `ui5-tooling-modules` unconditionally injects [`rollup-plugin-polyfill-node`](https://github.com/FredKSchott/rollup-plugin-polyfill-node), which substitutes a `process` shim that fools Emscripten's runtime environment detection into taking the Node code path. The bundle calls `createRequire` and crashes (`TypeError: createRequire is not a function`). No opt-out flag exists.
+- A workaround that bypasses the bundling with `(0, eval)("u => import(u)")` requires `'unsafe-eval'`. Strict-CSP launchpads (SAP Build Work Zone in particular) block this; UI5 tooling 4.0 was specifically rebuilt to eliminate `eval` so customers can run strict-CSP.
+- `.mjs` and `.wasm` MIME-type registration in the ABAP `SDOKMIME` table is per-system. Browsers refuse `.mjs` without `application/javascript` and refuse WASM streaming compilation without `application/wasm`. Not something the app can verify from inside.
+
+For production use, `mod2` covers the spec-compliant wire format and runs cleanly through the standard pipeline. Where pure WASM is genuinely needed, the [canonical UI5 WASM pattern](https://github.com/gladimdim/webasm-ui5-loader) is manual `fetch(...).arrayBuffer().then(WebAssembly.instantiate)` against a vendored `.wasm` only, with the consumer owning the C-ABI bindings.
+
+#### Wire format: a quick refresher
+
+The GS1 General Specifications define how AIs are concatenated in a single barcode:
+
+> Fixed-length AIs may be placed adjacent to one another because their length is known. Variable-length AIs **must** be terminated with the FNC1 character, except when the variable-length AI is the last element in the symbol.
+
+(Paraphrased from GS1 General Specifications § 7.8.)
+
+Concrete example for SSCC + GTIN + production date + batch + use-by:
+
+```
+00<18 digits>01<14 digits>11<6 digits>10<batch><FNC1>17<6 digits>
+```
+
+Only one FNC1, between the variable-length batch and the fixed use-by date. None between SSCC and GTIN, none between GTIN and production date, none between production date and the batch, none after use-by (it's the last element).
+
+Real-world scanner output sometimes diverges:
+
+- **Spec-compliant** wire format (FNC1 only after variable, terminal element omitted) is what GS1-conformant readers emit. Most modern handheld scanners default to this when configured for "GS1 mode".
+- **Over-emitting** configurations insert FNC1 after every AI, including fixed-length ones. Defensible (it parses with any AI-table-aware decoder) but not what the spec calls for.
+- **FNC1-suppressed** configurations strip FNC1 entirely. No parser can disambiguate variable-length AIs from their successors in this case; the only fix is at the device.
+
+`mod2` handles the first two configurations correctly. The third is unrecoverable at the JS layer regardless of parser choice.
+
+#### Alternative parsers
+
+The wiring contract stays the same regardless of parser choice; swap the import and adapt the result mapping. Some other options, with their trade-offs:
+
+- **[`@aidc-toolkit/gs1`](https://www.npmjs.com/package/@aidc-toolkit/gs1)**: comprehensive AIDC toolkit family, TypeScript-typed. Targets GS1 ID generation, identifier-key validation, and check-digit / character-set verification rather than wire-format scan decoding. Pair it with `mod2` if you need the validation features alongside scan decoding.
+- **[`@valentynb/gs1-parser`](https://www.npmjs.com/package/@valentynb/gs1-parser)**: TypeScript-native, modern API, ESM + CJS. Verified in v2.0.0: silently drops the AI following a fixed-length AI when no FNC1 separates them, which is the canonical wire format. Use only if your scanner is configured to over-emit FNC1 between every AI.
+- **[`gs1-barcode-parser-mod`](https://www.npmjs.com/package/gs1-barcode-parser-mod)** (the older predecessor of `mod2`, last published 2018) and **[`gs1-parser`](https://www.npmjs.com/package/gs1-parser)** / **[`gs1-barcode-parser`](https://www.npmjs.com/package/gs1-barcode-parser)**: older forks of the Brockfeld lineage. Prefer `mod2`.
+
+#### Pitfalls
+
+- **Control bytes round-trip through `setValue` cleanly.** Verified at UI5 1.127 and 1.140: `InputBase.setValue` writes via `updateDomValue` to `<input>.value` without character sanitisation beyond HTML5's spec-mandated newline strip for `type=text`, so FNC1 (`\x1D`) and the rest of the GS1 separator family survive end-to-end. The demo's preset buttons populate the field via `setValue` and then run the same submit-driven decode path a real keystroke triggers; no two-track wiring needed. A regression test pins this contract in `packages/lib/test/qunit/scanner/ScannerInput.qunit.ts`.
+- **End users never see FNC1 or `<GS>`.** The "Technical view" panel in the demo visualises FNC1 bytes as `<GS>` for inspection. That is for the demo reader, not for end users; production apps render the structured fields and discard the raw delimiter representation.
+- **Scanner FNC1 emission must be configured on the device.** The hardware must be set to emit GS (ASCII 29) for FNC1; with FNC1 suppressed, variable-length AIs absorb everything to end-of-string regardless of which parser you pick. This is the most common production failure mode and is silent at the JS layer.
+- **mod2 returns `Date` for date AIs; format with local fields.** `parsed.parsedCodeItems[i].data` is a JS `Date` for AIs `11`, `13`, `15`, `17`. `toISOString()` converts to UTC and can shift the displayed day. Use `DateFormat.getDateInstance({ pattern: 'yyyy-MM-dd', UTC: false })` (or any formatter reading local fields) to keep the symbol's local-time semantics intact; the demo binds the value cell through `gs1FieldValue` in [`webapp/model/formatter.ts`](webapp/model/formatter.ts), which routes `Date` instances through `DateFormat`. The parsed `data` field is heterogeneous (`string | number | Date`), which rules out `sap.ui.model.type.Date` as a binding type on that single path.
+- **mod2 ships no TypeScript types.** Use an inline `@ts-expect-error` on the import (the demo does this); avoid `declare module` shims that drift from the runtime shape.
 
 ---
 
@@ -1020,7 +1201,7 @@ Keyboard cheat sheet:
 ### Known gotchas
 
 - `cellWidth="auto"` combined with drag-and-drop fights UI5's DnD framework: UI5 adds `overflow: hidden` to `<html>` during drag (`sapUiDnDNoScrolling`), which hides the scrollbar and causes auto tracks to redistribute visibly. Prefer `1fr` (the default) or wrap the control in a fixed-width container.
-- Grid geometry (`columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, `rotation`) must be **stable during an active drag**. The `columns`, `rows`, and `rotation` setters are guarded and cancel an active keyboard drag; `cellWidth` / `cellHeight` / `gap` are not guarded at all. End the drag (Esc for keyboard, release for mouse) before mutating any of them.
+- Grid geometry (`columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, `rotation`) must be **stable during an active drag**. All six setters are guarded: changing any of them cancels an active keyboard drag or resize and discards any pending FLIP capture before applying the change. For mouse drags, release before mutating geometry.
 - Rotation swaps the item's `columnSpan`/`rowSpan` footprint but does not transform content. For rotation-aware UI use the `core:CustomData[key="rotation-aware"]` pattern above.
 - `dragDropAutoUpdate="false"` puts you in charge of committing moves. Without it `drop` fires but items do not move until your handler updates the model.
 - `AdvancedTablar` ships a swap-destination indicator overlay (enable via `showSwapDestination`) that labels displaced items' projected landing cells. Most useful under `swapMode="Multi"`.

@@ -48,7 +48,10 @@ function isFocusable(element: Element): boolean {
  * `domNode.focus()` directly. `clear()` is deliberately broader: it
  * blurs whatever currently holds focus (UI5 control, raw input, iframe,
  * etc.) via the DOM API, since the consumer does not own or know the
- * currently-focused element at call time.
+ * currently-focused element at call time. In a Fiori launchpad, prefer
+ * view-local IDs or `Element` references: the string-id fallback uses the
+ * page-global `Element.getElementById` registry, and a raw ID not
+ * component-prefixed can resolve to a sibling app's control.
  *
  * @namespace ui5.misc.util.focus
  * @since 0.1.0
@@ -95,6 +98,11 @@ export default class FocusHandler extends BaseObject {
 	 * first, then if the element is still not focusable the render delegate
 	 * takes over.
 	 *
+	 * If the target never becomes focusable (permanently hidden, visibility
+	 * bound off), the delegate re-attaches on every render of the target
+	 * until `clear()` or `destroy()` runs; call `clear()` when navigating
+	 * away from a flow whose target may not appear.
+	 *
 	 * @param element - A UI5 Element or its ID (view-scoped lookup first, then global)
 	 * @param options - Optional deferral controls
 	 * @param options.delay - Milliseconds to wait before attempting focus.
@@ -127,7 +135,10 @@ export default class FocusHandler extends BaseObject {
 
 	/**
 	 * Immediate focus, bypasses queue. No-ops if the target is not
-	 * focusable per `Element.isFocusable()`.
+	 * focusable per `Element.isFocusable()`. On a non-focusable target,
+	 * `force()` logs a warning and drops the queued stack and pending
+	 * render delegate before no-opping; if a fallback is wanted, call
+	 * `set(fallback)` after a defensive `force(primary)`.
 	 *
 	 * @param element - A UI5 Element or its ID
 	 *

@@ -52,6 +52,25 @@ export type TablarRendererApi = {
 };
 
 /**
+ * Simplified sibling of `AdvancedTablar`: CSS Grid plus drag-and-drop
+ * without rotation, animation, or NearestFit placement.
+ *
+ * ## Visual span clamping
+ *
+ * When `columnSpan` or `rowSpan` would render past the explicit grid
+ * tracks, the renderer clamps the visual span to the largest fitting size
+ * and logs a warning. Item data is preserved. See
+ * [Data validation policy](../../../README.md#data-validation-policy).
+ *
+ * ## Drag-drop binding hazards
+ *
+ * Tablar always commits a successful drop by calling `setColumn` / `setRow`
+ * imperatively; there is no `dragDropAutoUpdate` toggle. With a TwoWay
+ * OData binding that triggers a PATCH before any server confirmation. See
+ * [Data binding hazards](../../../README.md#data-binding-hazards) for the
+ * `dropRequested.preventDefault()` pattern that suppresses the imperative
+ * write so the consumer can commit only after the server confirms.
+ *
  * @namespace ui5.misc.util.gridvis.tablar
  * @since 0.1.0
  */
@@ -616,9 +635,12 @@ export default class Tablar extends Control {
 			return;
 		}
 
-		// Empty-cell hit: map pixel coords to logical (col, row).
-		const clientX = (nativeEvent as { clientX?: number }).clientX;
-		const clientY = (nativeEvent as { clientY?: number }).clientY;
+		// Empty-cell hit: map pixel coords to logical (col, row). Coords
+		// come off the wrapper rather than the unwrapped originalEvent:
+		// on the touch path, UI5's tap normalisation copies clientX/Y
+		// from changedTouches[0] onto the wrapper, while the raw
+		// TouchEvent itself carries no top-level client coords.
+		const { clientX, clientY } = event;
 		if (clientX === undefined || clientY === undefined) return;
 
 		const rect = gridDom.getBoundingClientRect();

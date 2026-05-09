@@ -46,12 +46,9 @@ declare module "./TablarItem" {
         subtitle?: string | PropertyBindingInfo;
 
         /**
-         * State string written as a CSS class suffix on the cell:
-        `ui5MiscUtilTablarCell--{state}`. The library ships default
-        styling only for the four lowercase ValueState names
-        (`"error"`, `"warning"`, `"success"`, `"information"`); pass
-        the lowercase form to hit the built-in defaults. Any other
-        value is consumer-defined and requires consumer CSS.
+         * State string written as the CSS class suffix
+        `ui5MiscUtilTablarCell--{state}` on the cell. See
+        [State styling contract](../../../README.md#state-styling-contract).
          */
         state?: string | PropertyBindingInfo;
 
@@ -263,12 +260,9 @@ declare module "./TablarItem" {
         /**
          * Gets current value of property "state".
          *
-         * State string written as a CSS class suffix on the cell:
-        `ui5MiscUtilTablarCell--{state}`. The library ships default
-        styling only for the four lowercase ValueState names
-        (`"error"`, `"warning"`, `"success"`, `"information"`); pass
-        the lowercase form to hit the built-in defaults. Any other
-        value is consumer-defined and requires consumer CSS.
+         * State string written as the CSS class suffix
+        `ui5MiscUtilTablarCell--{state}` on the cell. See
+        [State styling contract](../../../README.md#state-styling-contract).
          *
          * Default value is: ""
          * @returns Value of property "state"
@@ -278,12 +272,9 @@ declare module "./TablarItem" {
         /**
          * Sets a new value for property "state".
          *
-         * State string written as a CSS class suffix on the cell:
-        `ui5MiscUtilTablarCell--{state}`. The library ships default
-        styling only for the four lowercase ValueState names
-        (`"error"`, `"warning"`, `"success"`, `"information"`); pass
-        the lowercase form to hit the built-in defaults. Any other
-        value is consumer-defined and requires consumer CSS.
+         * State string written as the CSS class suffix
+        `ui5MiscUtilTablarCell--{state}` on the cell. See
+        [State styling contract](../../../README.md#state-styling-contract).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

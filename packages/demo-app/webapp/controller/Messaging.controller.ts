@@ -103,8 +103,4 @@ export default class Messaging extends BaseController {
 				},
 			});
 	}
-
-	public onNavBack(): void {
-		this.getOwnerComponent().getRouter().navTo("overview");
-	}
 }

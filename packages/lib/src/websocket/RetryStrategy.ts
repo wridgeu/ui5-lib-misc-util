@@ -45,23 +45,30 @@ export default class RetryStrategy extends EventProvider {
 	}
 
 	/**
-	 * Schedules a retry with exponential backoff and jitter.
-	 * Returns false when maxAttempts is reached.
+	 * Schedules a retry with exponential backoff and jitter. Returns false
+	 * when `maxAttempts` is reached and stays sticky after that: the strategy
+	 * remains in the exhausted state, `maxAttemptsReached` fires exactly once,
+	 * and subsequent `schedule()` calls are silent no-ops until {@link reset}
+	 * is invoked. A consumer that wires `retryMaxAttemptsReached` to a
+	 * reconnect path therefore cannot accidentally loop the counter back to 1.
 	 *
 	 * @param fn - The function to invoke after the delay
-	 * @returns True if the retry was scheduled, false if max attempts exceeded
+	 * @returns True if the retry was scheduled, false if max attempts reached
+	 *          (or the strategy is exhausted / destroyed)
 	 */
 	public schedule(fn: () => void): boolean {
 		// Post-destroy guard: a scheduled setTimeout would outlive the
 		// EventProvider teardown and fire into nothing (or worse, into a
 		// consumer that already dropped its references).
 		if (this._destroyed) return false;
+
+		// Sticky-exhaustion guard: explicit reset() required to re-arm.
+		if (this._attempts > this._maxAttempts) return false;
+
 		this._attempts++;
 
 		if (this._attempts > this._maxAttempts) {
-			const attempts = this._attempts - 1;
-			this._reset();
-			this.fireEvent("maxAttemptsReached", { attempts });
+			this.fireEvent("maxAttemptsReached", { attempts: this._attempts - 1 });
 			return false;
 		}
 
@@ -102,7 +109,9 @@ export default class RetryStrategy extends EventProvider {
 	}
 
 	/**
-	 * Returns the current number of retry attempts made.
+	 * Returns the current number of retry attempts made. While exhausted
+	 * (after `maxAttemptsReached` has fired and before {@link reset} is
+	 * called) this is `maxAttempts + 1`.
 	 */
 	public getAttempts(): number {
 		return this._attempts;

@@ -8,12 +8,28 @@ import type {
 const logger = Log.getLogger("ui5.misc.util.websocket.WebSocketActionRouter");
 
 /**
- * PCP custom header field that carries the routing key in PCP mode. Hardcoded:
- * the router does not let consumers reconfigure this. If a peer uses a
- * different field name, drop the router and subscribe to the service's
- * `message` event directly.
+ * Default PCP custom header field that carries the routing key in PCP mode.
+ * Override per-router via {@link WebSocketActionRouterOptions.actionHeader}
+ * when the peer pins a different field name (e.g. `"X-Action"`,
+ * `"messageType"`). The body shape contract is unchanged: JSON or empty.
+ * If the peer also carries a different body shape, drop the router and
+ * subscribe to the service's `message` event directly via
+ * {@link WebSocketService.attachMessage} (or `attachEvent("message", ...)`).
  */
-const ACTION_HEADER = "action";
+const DEFAULT_ACTION_HEADER = "action";
+
+export interface WebSocketActionRouterOptions {
+	/**
+	 * PCP custom header field that carries the routing key in PCP mode.
+	 * Defaults to `"action"`. Used both when reading inbound frames and
+	 * when emitting via {@link WebSocketActionRouter.sendAction}.
+	 *
+	 * Plain (non-PCP) mode is unaffected: the wire format stays
+	 * `{ action, data }` regardless of this setting, since the routing
+	 * key lives in the body, not a header.
+	 */
+	actionHeader?: string;
+}
 
 /**
  * Opt-in action-routing facade composed on top of a {@link WebSocketService}.
@@ -24,9 +40,9 @@ const ACTION_HEADER = "action";
  * service directly to observe raw frames in parallel with router dispatch.
  *
  * Wire format:
- * - PCP mode: routing key in the `action` PCP custom header field, payload in
- *   the body. Body is JSON-decoded when valid JSON; otherwise passed through
- *   as a raw string.
+ * - PCP mode: routing key in the configured `actionHeader` PCP custom header
+ *   field (default `"action"`), payload in the body. Body is JSON-decoded
+ *   when valid JSON; otherwise passed through as a raw string.
  * - Plain mode: `{ action, data }` JSON envelope in the body.
  *
  * Action names are matched verbatim. No case folding, no whitespace
@@ -41,15 +57,22 @@ export default class WebSocketActionRouter extends BaseObject {
 	private readonly _service: WebSocketService;
 	private readonly _registry: Map<string, (data: unknown) => void> = new Map();
 	private readonly _onMessageBound: (event: WebSocketService$MessageEvent) => void;
+	private readonly _actionHeader: string;
 
 	/**
 	 * Composes the router with the given transport. Attaches the internal
 	 * `message` listener immediately. Call {@link destroy} to detach it before
 	 * destroying the service.
+	 *
+	 * @param service - the underlying transport.
+	 * @param options - optional router configuration. `actionHeader`
+	 *   overrides the PCP routing-key header field name (defaults to
+	 *   `"action"`).
 	 */
-	constructor(service: WebSocketService) {
+	constructor(service: WebSocketService, options?: WebSocketActionRouterOptions) {
 		super();
 		this._service = service;
+		this._actionHeader = options?.actionHeader ?? DEFAULT_ACTION_HEADER;
 		this._onMessageBound = this._onMessage.bind(this);
 		this._service.attachMessage(this._onMessageBound);
 	}
@@ -87,8 +110,8 @@ export default class WebSocketActionRouter extends BaseObject {
 	 * underlying socket type:
 	 *
 	 * - PCP mode: `data` is JSON-serialized into the body, `action` is emitted
-	 *   in the `action` PCP custom header field. `data === undefined` sends
-	 *   an empty body.
+	 *   in the configured `actionHeader` PCP custom header field (default
+	 *   `"action"`). `data === undefined` sends an empty body.
 	 * - Plain mode: emits the `{ action, data }` JSON envelope as the body.
 	 *
 	 * On a plain (non-PCP) socket, `data === undefined` results in
@@ -103,7 +126,7 @@ export default class WebSocketActionRouter extends BaseObject {
 		try {
 			if (this._service.isPCP()) {
 				const body = data === undefined ? "" : JSON.stringify(data);
-				this._service.send(body, { [ACTION_HEADER]: action });
+				this._service.send(body, { [this._actionHeader]: action });
 				return;
 			}
 			this._service.send(JSON.stringify({ action, data }));
@@ -118,6 +141,10 @@ export default class WebSocketActionRouter extends BaseObject {
 	/**
 	 * Detaches the internal `message` listener from the composed service,
 	 * clears the action registry, and tears down the BaseObject.
+	 *
+	 * Must be called before the composed {@link WebSocketService} is destroyed;
+	 * the router's `detachMessage` runs against a live EventProvider only while
+	 * the service is still alive.
 	 */
 	override destroy(): void {
 		this._service.detachMessage(this._onMessageBound);
@@ -133,8 +160,8 @@ export default class WebSocketActionRouter extends BaseObject {
 		let action: string | undefined;
 		let payload: unknown;
 
-		if (pcpFields !== undefined && typeof pcpFields[ACTION_HEADER] === "string") {
-			action = pcpFields[ACTION_HEADER];
+		if (pcpFields !== undefined && typeof pcpFields[this._actionHeader] === "string") {
+			action = pcpFields[this._actionHeader];
 			payload = tryParseJsonBody(data);
 		} else {
 			const decoded = parseEnvelope(data);

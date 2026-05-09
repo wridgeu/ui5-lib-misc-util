@@ -1,7 +1,8 @@
 ---
-status: approved
+status: implemented
 date: 2026-05-02
 issues: [82]
+shipped_in: PR#89
 ---
 
 # Schema validation at module boundaries: scope decision

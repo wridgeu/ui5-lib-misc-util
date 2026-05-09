@@ -15,9 +15,16 @@ interface QueuedMessage {
 }
 
 /**
- * Ensures MessageBox dialogs are shown sequentially in FIFO order.
- * When a MessageBox is already open, subsequent calls are queued
- * and shown one at a time as each is closed.
+ * Ensures MessageBox dialogs are shown sequentially in FIFO order. When a
+ * MessageBox is already open, subsequent calls are queued and shown one at
+ * a time as each is closed.
+ *
+ * Result handling is per-call: pass `options.onClose(action)` on each
+ * `handleMessage` invocation and the underlying `sap.m.MessageBox.show`
+ * invokes it with the chosen action string. The sequencer adds no
+ * action-aggregation event of its own; the per-call callback is the
+ * canonical result hook. Consumers needing a Promise-shaped result
+ * adapt at the call site (`new Promise(resolve => sequencer.handleMessage(text, { onClose: resolve }))`).
  *
  * @namespace ui5.misc.util.messageBoxSequencer
  * @since 0.1.0
@@ -121,7 +128,10 @@ export default class MessageBoxSequencer extends BaseObject {
 	/**
 	 * Detaches the active dialog's close listener, closes the in-flight
 	 * dialog so an FLP app-close does not strand it on screen, clears the
-	 * queue, and tears down the EventProvider.
+	 * queue, and tears down the EventProvider. The active dialog vanishes
+	 * immediately; there is intentionally no `flush()` variant because
+	 * `Component.exit` is synchronous and a Promise-returning flush cannot
+	 * actually delay teardown.
 	 *
 	 * The active dialog is closed (not destroyed directly) so `sap.m.MessageBox`'s
 	 * own onclose handler still runs and destroys the dialog itself. The
@@ -129,13 +139,13 @@ export default class MessageBoxSequencer extends BaseObject {
 	 * dequeuing a follow-up message into the about-to-die sequencer.
 	 */
 	public override destroy(): void {
+		this._destroyed = true;
 		if (this._currentDialog) {
 			this._currentDialog.detachAfterClose(this._afterCloseHandler, this);
 			this._currentDialog.close();
 			this._currentDialog = null;
 		}
 		this._messageQueue = [];
-		this._destroyed = true;
 		super.destroy();
 	}
 }

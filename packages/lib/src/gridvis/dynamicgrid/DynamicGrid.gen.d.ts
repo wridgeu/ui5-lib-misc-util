@@ -40,6 +40,15 @@ declare module "./DynamicGrid" {
 
         /**
          * Whether to render interactive placeholders for uncovered grid positions.
+        
+        Performance note. Each placeholder is an absolute-positioned
+        `<div>` with role/aria attributes. Total DOM nodes equal
+        `maxCols * maxRows - covered`. For grids beyond ~100 cells
+        consider setting `showPlaceholders: false`. With placeholders
+        disabled, empty cells produce no DOM and are not focusable;
+        spatial navigation only traverses item cells. Re-enable
+        placeholders if empty-cell focus or `placeholderPress` is
+        required.
          */
         showPlaceholders?: boolean | PropertyBindingInfo | `{${string}}`;
 
@@ -201,6 +210,15 @@ declare module "./DynamicGrid" {
          * Gets current value of property "showPlaceholders".
          *
          * Whether to render interactive placeholders for uncovered grid positions.
+        
+        Performance note. Each placeholder is an absolute-positioned
+        `<div>` with role/aria attributes. Total DOM nodes equal
+        `maxCols * maxRows - covered`. For grids beyond ~100 cells
+        consider setting `showPlaceholders: false`. With placeholders
+        disabled, empty cells produce no DOM and are not focusable;
+        spatial navigation only traverses item cells. Re-enable
+        placeholders if empty-cell focus or `placeholderPress` is
+        required.
          *
          * Default value is: true
          * @returns Value of property "showPlaceholders"
@@ -211,6 +229,15 @@ declare module "./DynamicGrid" {
          * Sets a new value for property "showPlaceholders".
          *
          * Whether to render interactive placeholders for uncovered grid positions.
+        
+        Performance note. Each placeholder is an absolute-positioned
+        `<div>` with role/aria attributes. Total DOM nodes equal
+        `maxCols * maxRows - covered`. For grids beyond ~100 cells
+        consider setting `showPlaceholders: false`. With placeholders
+        disabled, empty cells produce no DOM and are not focusable;
+        spatial navigation only traverses item cells. Re-enable
+        placeholders if empty-cell focus or `placeholderPress` is
+        required.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

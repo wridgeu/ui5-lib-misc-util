@@ -78,8 +78,4 @@ export default class Dialog extends BaseController {
 				this.logEvent("Inner dialog opened (press Escape to close top-down)");
 			});
 	}
-
-	public onNavBack(): void {
-		this.getOwnerComponent().getRouter().navTo("overview");
-	}
 }

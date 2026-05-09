@@ -47,7 +47,9 @@ declare module "./AdvancedTablarItem" {
         subtitle?: string | PropertyBindingInfo;
 
         /**
-         * State string used for CSS class suffixing (e.g. "occupied", "empty")
+         * State string written as the CSS class suffix
+        `ui5MiscUtilAdvancedTablarCell--{state}` on the cell. See
+        [State styling contract](../../../README.md#state-styling-contract).
          */
         state?: string | PropertyBindingInfo;
 
@@ -293,7 +295,9 @@ declare module "./AdvancedTablarItem" {
         /**
          * Gets current value of property "state".
          *
-         * State string used for CSS class suffixing (e.g. "occupied", "empty")
+         * State string written as the CSS class suffix
+        `ui5MiscUtilAdvancedTablarCell--{state}` on the cell. See
+        [State styling contract](../../../README.md#state-styling-contract).
          *
          * Default value is: ""
          * @returns Value of property "state"
@@ -303,7 +307,9 @@ declare module "./AdvancedTablarItem" {
         /**
          * Sets a new value for property "state".
          *
-         * State string used for CSS class suffixing (e.g. "occupied", "empty")
+         * State string written as the CSS class suffix
+        `ui5MiscUtilAdvancedTablarCell--{state}` on the cell. See
+        [State styling contract](../../../README.md#state-styling-contract).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

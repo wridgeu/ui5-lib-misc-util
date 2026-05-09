@@ -1,0 +1,78 @@
+<mvc:View controllerName="demo.util.app.controller.ScannerGs1"
+	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core"
+	xmlns:scanner="ui5.misc.util.scanner"
+	core:require="{ formatter: 'demo/util/app/model/formatter' }">
+	<Page id="scannerGs1Page" title="ScannerInput + GS1 parser" showNavButton="true" navButtonPress=".onNavBack">
+		<content>
+			<FlexBox direction="Row" wrap="NoWrap" alignItems="Stretch" class="sapUiSmallMargin" height="100%">
+				<VBox width="50%" class="sapUiTinyMarginEnd">
+					<Title text="ScannerInput wired to gs1-barcode-parser-mod2" level="H3" class="sapUiSmallMarginBottom" />
+					<MessageStrip type="Information" showIcon="true" class="sapUiSmallMarginBottom"
+						text="Library ships no GS1 parser by design. This view shows the canonical UI5 wiring: import a parser from npm, decode in the submit handler, render the structured fields. The library has no dependency on the parser; swap it for any other GS1 implementation without touching the control." />
+					<Panel headerText="Sample scans" class="sapUiSmallMarginBottom">
+						<VBox class="sapUiSmallMargin">
+							<Label text="Click a sample to populate the input field below with a scanner-shaped barcode and run the parser. Each preset includes the appropriate FNC1 (0x1D) separator between variable-length AIs. UI5's setValue and the underlying &lt;input&gt; preserve control characters end-to-end, so the bytes the parser receives match what a real HID-keyboard scanner delivers." />
+							<HBox class="sapUiSmallMarginTop" wrap="Wrap">
+								<Button text="GTIN only" press=".onPresetGtin" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
+								<Button text="Pallet (SSCC, GTIN, prod, batch, use-by)" press=".onPresetPallet" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
+								<Button text="GTIN + batch + serial" press=".onPresetBatchSerial" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
+								<Button text="GS1-128 (AIM ]C1 prefixed)" press=".onPresetAimGs1128" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
+								<Button text="Malformed input" press=".onPresetMalformed" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" type="Reject" />
+								<Button text="Clear" press=".onClearResult" class="sapUiTinyMarginBottom" />
+							</HBox>
+						</VBox>
+					</Panel>
+					<Panel headerText="ScannerInput" class="sapUiSmallMarginBottom">
+						<VBox class="sapUiSmallMargin">
+							<Label text="Type a value and press Enter, or click a sample above. Both paths land the same byte sequence (including any FNC1) in this field; the submit handler then invokes the GS1 parser with the raw value." />
+							<scanner:ScannerInput id="gs1Scanner" placeholder="Click a sample, or type and press Enter" submit=".onSubmit" />
+						</VBox>
+					</Panel>
+				</VBox>
+				<VBox width="50%" class="sapUiTinyMarginBegin">
+					<Panel headerText="Structured data (what your app consumes)" class="sapUiSmallMarginBottom">
+						<VBox class="sapUiSmallMargin">
+							<MessageStrip type="Information" showIcon="false" class="sapUiSmallMarginBottom"
+								text="This is the structured shape your application binds to. End users never see the raw bytes; they see the rendered fields (or whatever UI you compose from them)." />
+							<HBox alignItems="Center" class="sapUiSmallMarginBottom">
+								<Label text="Parse status:" class="sapUiTinyMarginEnd" />
+								<ObjectStatus
+									text="{= ${result>/isValid} ? 'valid' : 'invalid' }"
+									state="{= ${result>/isValid} ? 'Success' : 'Error' }" />
+							</HBox>
+							<Label text="Parse error" visible="{= !${result>/isValid} &amp;&amp; ${result>/errorMessage}.length > 0 }" />
+							<Text text="{result>/errorMessage}" visible="{= !${result>/isValid} &amp;&amp; ${result>/errorMessage}.length > 0 }" class="sapUiSmallMarginBottom" />
+							<Label text="Parsed AIs" />
+							<Table items="{result>/fields}">
+								<columns>
+									<Column><Text text="AI" /></Column>
+									<Column><Text text="Title" /></Column>
+									<Column><Text text="Value" /></Column>
+								</columns>
+								<items>
+									<ColumnListItem>
+										<cells>
+											<Text text="{result>ai}" />
+											<Text text="{result>dataTitle}" />
+											<Text text="{ path: 'result>data', formatter: 'formatter.gs1FieldValue' }" />
+										</cells>
+									</ColumnListItem>
+								</items>
+							</Table>
+						</VBox>
+					</Panel>
+					<Panel headerText="Technical view (debugging only)" expandable="true" expanded="true" class="sapUiSmallMarginBottom">
+						<VBox class="sapUiSmallMargin">
+							<MessageStrip type="Warning" showIcon="false" class="sapUiSmallMarginBottom"
+								text="Visualisations of the parser's input and intermediate state. Useful for diagnosing scanner FNC1-emission misconfiguration; not something to surface to end users." />
+							<Label text="Raw input (FNC1 / 0x1D bytes visualised as &lt;GS&gt;)" />
+							<Text text="{result>/rawValueDisplay}" class="sapUiSmallMarginBottom" />
+							<Label text="Symbology identifier (codeName)" />
+							<Text text="{result>/codeName}" class="sapUiSmallMarginBottom" />
+						</VBox>
+					</Panel>
+				</VBox>
+			</FlexBox>
+		</content>
+	</Page>
+</mvc:View>

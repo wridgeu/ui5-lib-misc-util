@@ -124,6 +124,25 @@ QUnit.test("destroy completes without error", (assert: Assert) => {
 	}
 });
 
+QUnit.test(
+	"open() throws after destroy() so a stale Promise continuation cannot load a fragment against a torn-down component",
+	(assert: Assert) => {
+		const manager = new DialogManager(makeMockComponent());
+		manager.destroy();
+
+		assert.throws(
+			() =>
+				manager.open({
+					id: "stale",
+					rootView: makeMockRootView(),
+					configuration: { fragmentName: "Stale", cacheMode: "destroy" },
+				}),
+			/destroyed/,
+			"open() throws a 'destroyed' error mirroring ManagedObject convention",
+		);
+	},
+);
+
 // ============================================================
 // Module: DialogManager - regression: destroy-mode double-open guard
 // ============================================================
@@ -179,6 +198,169 @@ QUnit.test(
 			3,
 			"DialogProvider constructor ran exactly once (no orphaned second provider)",
 		);
+	},
+);
+
+// ============================================================
+// Module: DialogManager - registry cleanup on open() rejection
+// ============================================================
+let rejectionManager: InstanceType<typeof DialogManager>;
+
+QUnit.module("DialogManager - registry cleanup on open() rejection", {
+	beforeEach: function (this: sinon.SinonSandbox) {
+		this.stub(DialogProvider.prototype, "open").rejects(new Error("simulated open failure"));
+		rejectionManager = new DialogManager(makeMockComponent());
+	},
+	afterEach: () => {
+		rejectionManager.destroy();
+	},
+});
+
+QUnit.test(
+	"failed first open removes the provider from the registry and stack",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const props = {
+			id: "failingDialog",
+			rootView: makeMockRootView(),
+			configuration: {
+				fragmentName: "Failing",
+				cacheMode: "destroy" as const,
+			},
+		};
+
+		rejectionManager.open(props);
+
+		// The manager's catch handler runs in a microtask after open() rejects.
+		// Yield twice to flush both the rejection and the catch.
+		await Promise.resolve();
+		await Promise.resolve();
+
+		assert.strictEqual(
+			internals(rejectionManager)._dialogs.size,
+			0,
+			"Registry is empty after rejection",
+		);
+		assert.strictEqual(
+			internals(rejectionManager)._openOrder.length,
+			0,
+			"Open-order stack is empty after rejection",
+		);
+	},
+);
+
+QUnit.test(
+	"retry after rejection produces a fresh provider instance",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const props = {
+			id: "retryDialog",
+			rootView: makeMockRootView(),
+			configuration: {
+				fragmentName: "Retry",
+				cacheMode: "destroy" as const,
+			},
+		};
+
+		const first = rejectionManager.open(props);
+		await Promise.resolve();
+		await Promise.resolve();
+
+		const second = rejectionManager.open(props);
+
+		assert.notStrictEqual(
+			second,
+			first,
+			"Second open() returns a fresh provider, not the corrupt one",
+		);
+		assert.strictEqual(
+			internals(rejectionManager)._dialogs.get("viewId--retryDialog"),
+			second,
+			"The fresh provider is registered under the same id",
+		);
+	},
+);
+
+QUnit.test(
+	"failed first open of a reuse-mode provider also clears the cache",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const props = {
+			id: "reuseFailingDialog",
+			rootView: makeMockRootView(),
+			configuration: {
+				fragmentName: "ReuseFailing",
+				cacheMode: "reuse" as const,
+			},
+		};
+
+		const first = rejectionManager.open(props);
+		await Promise.resolve();
+		await Promise.resolve();
+
+		assert.strictEqual(
+			internals(rejectionManager)._dialogs.size,
+			0,
+			"Reuse-mode provider is not cached when its first open fails",
+		);
+
+		const second = rejectionManager.open(props);
+		assert.notStrictEqual(
+			second,
+			first,
+			"Retry produces a fresh provider instead of returning the half-built one",
+		);
+	},
+);
+
+// ============================================================
+// Module: DialogManager - re-open rejection in reuse mode
+// ============================================================
+QUnit.module("DialogManager - re-open rejection in reuse mode");
+
+QUnit.test(
+	"failed re-open of a cached reuse-mode provider evicts the cache and rejects pending once() promises",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		// Distinct setup: first open succeeds (so the provider gets cached),
+		// second open rejects (so the re-open hits the catch path under test).
+		const openStub = this.stub(DialogProvider.prototype, "open");
+		openStub.onFirstCall().resolves();
+		openStub.onSecondCall().rejects(new Error("simulated re-open failure"));
+
+		const manager = new DialogManager(makeMockComponent());
+		const props = {
+			id: "reuseRejoinDialog",
+			rootView: makeMockRootView(),
+			configuration: {
+				fragmentName: "ReuseRejoin",
+				cacheMode: "reuse" as const,
+			},
+		};
+
+		const first = manager.open(props);
+		await Promise.resolve();
+		await Promise.resolve();
+		assert.strictEqual(
+			internals(manager)._dialogs.size,
+			1,
+			"Provider cached after successful first open",
+		);
+
+		// Second open: cached provider re-opens, fails. Pending once() must reject.
+		const second = manager.open(props);
+		const onceRejection = second.once("ANY").catch((err: unknown) => err);
+		await Promise.resolve();
+		await Promise.resolve();
+		await Promise.resolve();
+
+		assert.strictEqual(second, first, "Same cached provider returned synchronously");
+		assert.strictEqual(
+			internals(manager)._dialogs.size,
+			0,
+			"Cache evicted after re-open failure",
+		);
+
+		const rejected = await onceRejection;
+		assert.ok(rejected instanceof Error, "Pending once() promise rejected, did not hang");
+
+		manager.destroy();
 	},
 );
 

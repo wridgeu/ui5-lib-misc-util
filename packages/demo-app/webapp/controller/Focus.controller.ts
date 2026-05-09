@@ -105,10 +105,6 @@ export default class Focus extends BaseController {
 		this.logEvent("Focus cleared");
 	}
 
-	public onNavBack(): void {
-		this.getOwnerComponent().getRouter().navTo("overview");
-	}
-
 	public onExit(): void {
 		this.focusHandler.destroy();
 	}

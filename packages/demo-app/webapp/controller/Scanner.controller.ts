@@ -61,8 +61,4 @@ export default class Scanner extends BaseController {
 		const model = this.getView()!.getModel("scannerLog") as JSONModel;
 		model.setProperty("/entries", []);
 	}
-
-	public onNavBack(): void {
-		this.getOwnerComponent().getRouter().navTo("overview");
-	}
 }

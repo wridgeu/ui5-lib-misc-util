@@ -3,7 +3,13 @@ import type Control from "sap/ui/core/Control";
 import Renderer from "sap/ui/core/Renderer";
 import { TextDirection } from "sap/ui/core/library";
 import Log from "sap/base/Log";
-import { applyStartCorner, checkCollision, clampSpan, parseLogPos } from "./ToteGridHelper";
+import {
+	applySpanAnchorShift,
+	applyStartCorner,
+	checkCollision,
+	clampSpan,
+	parseLogPos,
+} from "./ToteGridHelper";
 import type Tote from "./Tote";
 import type ToteSegment from "./ToteSegment";
 
@@ -197,15 +203,13 @@ const ToteRenderer = {
 			}
 
 			const visual = applyStartCorner(row, col, columns, rows, startCorner);
-			// Mirrored corners flip the span anchor; shift back by (span - 1).
-			let visualCol = visual.col;
-			let visualRow = visual.row;
-			if (startCorner === "TopRight" || startCorner === "BottomRight") {
-				visualCol = visualCol - clamped.columnSpan + 1;
-			}
-			if (startCorner === "BottomLeft" || startCorner === "BottomRight") {
-				visualRow = visualRow - clamped.rowSpan + 1;
-			}
+			const { visualCol, visualRow } = applySpanAnchorShift(
+				visual.col,
+				visual.row,
+				clamped.columnSpan,
+				clamped.rowSpan,
+				startCorner,
+			);
 
 			priorRects.push({
 				col,

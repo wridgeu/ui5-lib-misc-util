@@ -1,4 +1,5 @@
 import {
+	applySpanAnchorShift,
 	applyStartCorner,
 	checkCollision,
 	clampSpan,
@@ -94,4 +95,51 @@ QUnit.test("overlap detected across multiple priors", (assert: Assert) => {
 	const r = checkCollision(1, 1, 3, 2, existing);
 	assert.strictEqual(r.fits, false);
 	assert.deepEqual(r.overlapping, [0, 1]);
+});
+
+QUnit.module("ToteGridHelper - applySpanAnchorShift");
+
+QUnit.test("TopLeft does not shift the visual anchor", (assert: Assert) => {
+	// 2x3 span anchored at visual (col=2, row=2): no mirroring, no shift.
+	assert.deepEqual(applySpanAnchorShift(2, 2, 2, 3, "TopLeft"), {
+		visualCol: 2,
+		visualRow: 2,
+	});
+});
+
+QUnit.test("TopRight shifts col back by columnSpan - 1", (assert: Assert) => {
+	// applyStartCorner mirrors a logPos (row=1, col=1) on a 4x4 grid with span 2x3
+	// to visual (col=4, row=1); the helper then shifts col to 4 - 2 + 1 = 3.
+	assert.deepEqual(applySpanAnchorShift(4, 1, 2, 3, "TopRight"), {
+		visualCol: 3,
+		visualRow: 1,
+	});
+});
+
+QUnit.test("BottomLeft shifts row back by rowSpan - 1", (assert: Assert) => {
+	// Visual anchor (col=1, row=4) on a 4x4 grid with span 2x3:
+	// row shifts to 4 - 3 + 1 = 2; col untouched.
+	assert.deepEqual(applySpanAnchorShift(1, 4, 2, 3, "BottomLeft"), {
+		visualCol: 1,
+		visualRow: 2,
+	});
+});
+
+QUnit.test("BottomRight shifts both axes", (assert: Assert) => {
+	// Visual anchor (col=4, row=4) on a 4x4 grid with span 2x3:
+	// col shifts to 4 - 2 + 1 = 3; row shifts to 4 - 3 + 1 = 2.
+	assert.deepEqual(applySpanAnchorShift(4, 4, 2, 3, "BottomRight"), {
+		visualCol: 3,
+		visualRow: 2,
+	});
+});
+
+QUnit.test("1x1 span is a no-op for every corner", (assert: Assert) => {
+	for (const corner of ["TopLeft", "TopRight", "BottomLeft", "BottomRight"] as const) {
+		assert.deepEqual(
+			applySpanAnchorShift(2, 2, 1, 1, corner),
+			{ visualCol: 2, visualRow: 2 },
+			`${corner} 1x1 unchanged`,
+		);
+	}
 });

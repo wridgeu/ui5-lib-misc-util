@@ -146,12 +146,27 @@ function actionToIndicatorState(action: "move" | "swap" | "blocked"): "valid" | 
  * Grid configuration must be stable during an active drag. Changing
  * `columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, or `rotation`
  * between `dragStart` and `dragEnd` is undefined behavior: cached track
- * sizes in the drag session no longer match the new layout. `columns`,
- * `rows`, and `rotation` are the main grid-geometry knobs consumers
- * rebind at runtime, so their setters cancel an active keyboard drag
- * and clear any pending FLIP capture (PR #25 fixed a reproducible
- * regression here). `cellWidth`, `cellHeight`, and `gap` are not
- * guarded; consumers should end the drag first.
+ * sizes in the drag session no longer match the new layout. The setters
+ * for these properties cancel an active keyboard drag and discard any
+ * pending FLIP capture before applying the change.
+ *
+ * ## Visual span clamping
+ *
+ * When `columnSpan` or `rowSpan` would render past the explicit grid
+ * tracks, the renderer clamps the visual span to the largest fitting size
+ * and logs a warning via `sap.base.Log`. Item data is preserved; only the
+ * rendered span is reduced. See
+ * [Data validation policy](../../../README.md#data-validation-policy) for the
+ * library-wide stance and how to investigate drift.
+ *
+ * ## Drag-drop binding hazards
+ *
+ * `dragDropAutoUpdate` defaults to `true`: a successful drop calls
+ * `setColumn` / `setRow` (and the span counterparts on resize) imperatively.
+ * With a TwoWay OData binding that triggers a PATCH before any server
+ * confirmation. See
+ * [Data binding hazards](../../../README.md#data-binding-hazards) for the
+ * server-confirmed pattern.
  *
  * @namespace ui5.misc.util.gridvis.advancedtablar
  * @since 0.1.0
@@ -302,6 +317,11 @@ export default class AdvancedTablar extends Control {
 			 * `row` and resize commits update `columnSpan` / `rowSpan` on the item.
 			 * When `false`, the control fires `drop` / `resize` and leaves the
 			 * write to the consumer (e.g. for server-confirmed flows).
+			 *
+			 * Two-way bindings receive the position write synchronously on drop.
+			 * Server-confirmed flows should set this to `false` and commit from the
+			 * `drop` event (or use `dropRequested.preventDefault()` to veto). See
+			 * the demo-app README's data-binding hazards section.
 			 */
 			dragDropAutoUpdate: { type: "boolean", group: "Behavior", defaultValue: true },
 			/**
@@ -820,9 +840,7 @@ export default class AdvancedTablar extends Control {
 	 */
 	setColumns(value: number): this {
 		if (value !== this.getColumns()) {
-			this._cancelKeyboardDrag();
-			this._cancelKeyboardResize();
-			this._pendingFlip = undefined;
+			this._cancelDragSession();
 		}
 		this.setProperty("columns", value);
 		return this;
@@ -841,9 +859,7 @@ export default class AdvancedTablar extends Control {
 	 */
 	setRows(value: number): this {
 		if (value !== this.getRows()) {
-			this._cancelKeyboardDrag();
-			this._cancelKeyboardResize();
-			this._pendingFlip = undefined;
+			this._cancelDragSession();
 		}
 		this.setProperty("rows", value);
 		return this;
@@ -862,11 +878,63 @@ export default class AdvancedTablar extends Control {
 	 */
 	setRotation(value: Rotation): this {
 		if (value !== this.getRotation()) {
-			this._cancelKeyboardDrag();
-			this._cancelKeyboardResize();
-			this._pendingFlip = undefined;
+			this._cancelDragSession();
 		}
 		this.setProperty("rotation", value);
+		return this;
+	}
+
+	/**
+	 * Sets the grid cell width.
+	 *
+	 * Cancels any active keyboard drag or keyboard resize and discards any
+	 * pending FLIP capture before applying the change, because the cached
+	 * track sizes in the drag session would no longer match the new layout.
+	 *
+	 * @param value - New cell width (any CSS grid track size)
+	 * @returns Reference to `this` for method chaining
+	 */
+	setCellWidth(value: string): this {
+		if (value !== this.getCellWidth()) {
+			this._cancelDragSession();
+		}
+		this.setProperty("cellWidth", value);
+		return this;
+	}
+
+	/**
+	 * Sets the grid cell height.
+	 *
+	 * Cancels any active keyboard drag or keyboard resize and discards any
+	 * pending FLIP capture before applying the change, because the cached
+	 * track sizes in the drag session would no longer match the new layout.
+	 *
+	 * @param value - New cell height (any CSS grid track size)
+	 * @returns Reference to `this` for method chaining
+	 */
+	setCellHeight(value: string): this {
+		if (value !== this.getCellHeight()) {
+			this._cancelDragSession();
+		}
+		this.setProperty("cellHeight", value);
+		return this;
+	}
+
+	/**
+	 * Sets the grid gap.
+	 *
+	 * Cancels any active keyboard drag or keyboard resize and discards any
+	 * pending FLIP capture before applying the change, because the cached
+	 * track sizes in the drag session would no longer match the new layout.
+	 *
+	 * @param value - New gap (any CSS size)
+	 * @returns Reference to `this` for method chaining
+	 */
+	setGap(value: string): this {
+		if (value !== this.getGap()) {
+			this._cancelDragSession();
+		}
+		this.setProperty("gap", value);
 		return this;
 	}
 
@@ -1317,7 +1385,8 @@ export default class AdvancedTablar extends Control {
 		// already removes them from the DOM, but stale Map entries would
 		// still keep references alive. Clear the Map so the next drag rebuilds
 		// against the freshly rendered grid. Keyboard drag cancellation itself
-		// is handled explicitly by the setColumns/setRows/setRotation setters.
+		// is handled explicitly by every grid-geometry setter via
+		// `_cancelDragSession()`.
 		this._swapDestinationIndicators?.clear();
 
 		// Clamp focused index to valid range
@@ -1460,9 +1529,12 @@ export default class AdvancedTablar extends Control {
 			return;
 		}
 
-		// Empty-cell hit: pixel-map through the rotation-aware helper.
-		const clientX = (nativeEvent as { clientX?: number }).clientX;
-		const clientY = (nativeEvent as { clientY?: number }).clientY;
+		// Empty-cell hit: pixel-map through the rotation-aware helper. Coords
+		// come off the wrapper rather than the unwrapped originalEvent: on
+		// the touch path, UI5's tap normalisation copies clientX/Y from
+		// changedTouches[0] onto the wrapper, while the raw TouchEvent
+		// itself carries no top-level client coords.
+		const { clientX, clientY } = event;
 		if (clientX === undefined || clientY === undefined) return;
 		const pos = this._pixelToLogical(gridRef, clientX, clientY);
 
@@ -1516,10 +1588,10 @@ export default class AdvancedTablar extends Control {
 	 * Callers on the mouse-drag hot path (`_onDragOver`, `_onDrop`) should
 	 * supply pre-read `tracks` from the drag session to avoid calling
 	 * `getComputedStyle` on every mouse event. Track sizes cannot change
-	 * mid-drag because the dimension setters (`setColumns`/`setRows`/
-	 * `setRotation`) and size setters trigger re-renders that cancel the drag.
-	 * Falls back to reading on the spot when `tracks` is omitted (`ontap`,
-	 * `_onDragStart` itself).
+	 * mid-drag because every grid-geometry setter
+	 * (`setColumns`/`setRows`/`setRotation`/`setCellWidth`/`setCellHeight`/`setGap`)
+	 * cancels the drag before applying the change. Falls back to reading on
+	 * the spot when `tracks` is omitted (`ontap`, `_onDragStart` itself).
 	 */
 	private _pixelToLogical(
 		domRef: HTMLElement,
@@ -2837,6 +2909,20 @@ export default class AdvancedTablar extends Control {
 		}
 	}
 
+	/**
+	 * Cancels both the keyboard-drag and keyboard-resize sessions and
+	 * discards any pending FLIP capture. Called from each grid-geometry
+	 * setter (`setColumns`/`setRows`/`setRotation`/`setCellWidth`/
+	 * `setCellHeight`/`setGap`) before applying the change because the
+	 * cached track sizes, drag state, and captured rectangles all become
+	 * invalid when grid dimensions change.
+	 */
+	private _cancelDragSession(): void {
+		this._cancelKeyboardDrag();
+		this._cancelKeyboardResize();
+		this._pendingFlip = undefined;
+	}
+
 	private _cancelKeyboardDrag(keyboardEvent?: KeyboardEvent): void {
 		if (!this._keyboardDragState) return;
 
@@ -2860,9 +2946,10 @@ export default class AdvancedTablar extends Control {
 	 * Drops the current keyboard resize session and clears the indicator.
 	 * Silent: callers that represent a user gesture (e.g. `onsapescape`)
 	 * are responsible for announcing the cancellation via `_announce`.
-	 * Programmatic callers (`setColumns`, `setRows`, `setRotation`) stay
-	 * silent so screen-reader users don't hear "Resize cancelled" as a
-	 * side effect of a property change. Mirrors {@link _cancelKeyboardDrag}.
+	 * The grid-geometry setters reach this via {@link _cancelDragSession}
+	 * and stay silent so screen-reader users don't hear "Resize cancelled"
+	 * as a side effect of a property change. Mirrors
+	 * {@link _cancelKeyboardDrag}.
 	 */
 	private _cancelKeyboardResize(): void {
 		if (!this._keyboardResizeState) return;

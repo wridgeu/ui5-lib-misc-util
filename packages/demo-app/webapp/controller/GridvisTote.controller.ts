@@ -301,10 +301,6 @@ export default class GridvisTote extends BaseController {
 		);
 	}
 
-	public onNavBack(): void {
-		this.getOwnerComponent().getRouter().navTo("overview");
-	}
-
 	private readonly _ewmSegments = [
 		{
 			huident: "HU-A1",

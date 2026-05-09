@@ -420,3 +420,196 @@ QUnit.test("submit payload includes both value and rawValue", async (assert: Ass
 	ctrl.destroy();
 	host.remove();
 });
+
+// Fake timers are installed per-test AFTER the control is rendered. UI5's
+// `nextUIUpdate` resolves on real microtasks/timers; an outer beforeEach
+// hook would freeze rendering before the host is ready.
+QUnit.module("ScannerInput - debounce");
+
+QUnit.test(
+	"two Enter presses inside the debounce window collapse to a single submit",
+	async (assert: Assert) => {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const ctrl = createScannerInput({ value: "PKG-001", debounceMs: 100 });
+		await renderInto(ctrl, host);
+		const clock = sinon.useFakeTimers();
+		try {
+			let submits = 0;
+			ctrl.attachSubmit(() => {
+				submits++;
+			});
+			fireEnter(ctrl);
+			clock.tick(40);
+			fireEnter(ctrl);
+			clock.tick(40);
+			assert.strictEqual(submits, 0, "no submit yet inside the window");
+			clock.tick(80);
+			assert.strictEqual(submits, 1, "single trailing submit after the window expires");
+		} finally {
+			clock.restore();
+			ctrl.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test(
+	"two Enter presses separated by more than the debounce window fire two submits",
+	async (assert: Assert) => {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const ctrl = createScannerInput({ value: "PKG-002", debounceMs: 100 });
+		await renderInto(ctrl, host);
+		const clock = sinon.useFakeTimers();
+		try {
+			let submits = 0;
+			ctrl.attachSubmit(() => {
+				submits++;
+			});
+			fireEnter(ctrl);
+			clock.tick(150);
+			assert.strictEqual(submits, 1, "first submit fired after window expired");
+			fireEnter(ctrl);
+			clock.tick(150);
+			assert.strictEqual(submits, 2, "second submit fired independently");
+		} finally {
+			clock.restore();
+			ctrl.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test("debounceMs of 0 fires synchronously on every Enter", async (assert: Assert) => {
+	const host = document.createElement("div");
+	document.body.appendChild(host);
+	const ctrl = createScannerInput({ value: "PKG-003" });
+	await renderInto(ctrl, host);
+	let submits = 0;
+	ctrl.attachSubmit(() => {
+		submits++;
+	});
+	fireEnter(ctrl);
+	fireEnter(ctrl);
+	assert.strictEqual(submits, 2, "both Enters fired synchronously");
+	ctrl.destroy();
+	host.remove();
+});
+
+QUnit.test(
+	"clearOnSubmit + debounceMs: clear runs together with the trailing submit, not before it",
+	async (assert: Assert) => {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const ctrl = createScannerInput({
+			value: "PKG-005",
+			debounceMs: 100,
+			clearOnSubmit: true,
+		});
+		await renderInto(ctrl, host);
+		const clock = sinon.useFakeTimers();
+		try {
+			let valueAtSubmit: string | undefined;
+			ctrl.attachSubmit((e) => {
+				valueAtSubmit = e.getParameter("value");
+			});
+			fireEnter(ctrl);
+			assert.strictEqual(
+				ctrl.getValue(),
+				"PKG-005",
+				"field still populated immediately after Enter (clear deferred to trailing submit)",
+			);
+			clock.tick(150);
+			assert.strictEqual(
+				valueAtSubmit,
+				"PKG-005",
+				"trailing submit carried the parsed value",
+			);
+			assert.strictEqual(ctrl.getValue(), "", "field cleared together with trailing submit");
+		} finally {
+			clock.restore();
+			ctrl.destroy();
+			host.remove();
+		}
+	},
+);
+
+QUnit.test("destroy cancels a pending debounced submit", async (assert: Assert) => {
+	const host = document.createElement("div");
+	document.body.appendChild(host);
+	const ctrl = createScannerInput({ value: "PKG-004", debounceMs: 100 });
+	await renderInto(ctrl, host);
+	const clock = sinon.useFakeTimers();
+	try {
+		let submits = 0;
+		ctrl.attachSubmit(() => {
+			submits++;
+		});
+		fireEnter(ctrl);
+		ctrl.destroy();
+		clock.tick(500);
+		assert.strictEqual(submits, 0, "destroyed control fires no trailing submit");
+	} finally {
+		clock.restore();
+		host.remove();
+	}
+});
+
+// Regression contract: scanner-driven workflows depend on FNC1 (0x1D) and other
+// non-printable separators surviving programmatic injection. UI5's
+// InputBase.setValue writes to <input>.value via updateDomValue with no
+// sanitisation beyond HTML5's type=text newline strip, so control bytes
+// round-trip end-to-end. If a future UI5 version starts sanitising, GS1
+// preset injection and any "paste a scan" reproduction path silently corrupt
+// variable-length AIs; this test catches that.
+QUnit.module("ScannerInput - control character preservation");
+
+QUnit.test("setValue preserves FNC1 (0x1D) end-to-end", async (assert: Assert) => {
+	const host = document.createElement("div");
+	document.body.appendChild(host);
+	const ctrl = createScannerInput();
+	await renderInto(ctrl, host);
+
+	const FNC1 = String.fromCharCode(0x1d);
+	const sample = `0109521234543213` + `10LOT42${FNC1}` + `21SER-007`;
+
+	ctrl.setValue(sample);
+	await nextUIUpdate();
+
+	assert.strictEqual(ctrl.getValue(), sample, "getValue round-trips byte-for-byte");
+	assert.ok(ctrl.getValue().includes(FNC1), "FNC1 (0x1D) preserved in value property");
+	const dom = ctrl.getDomRef("inner") as HTMLInputElement | null;
+	assert.ok(dom, "rendered inner <input>");
+	assert.strictEqual(dom!.value, sample, "DOM <input>.value matches");
+	assert.ok(dom!.value.includes(FNC1), "FNC1 (0x1D) preserved in DOM");
+
+	ctrl.destroy();
+	host.remove();
+});
+
+QUnit.test("submit after setValue: rawValue includes FNC1 (0x1D)", async (assert: Assert) => {
+	const host = document.createElement("div");
+	document.body.appendChild(host);
+	const ctrl = createScannerInput();
+	await renderInto(ctrl, host);
+
+	const FNC1 = String.fromCharCode(0x1d);
+	const sample = `0109521234543213` + `10LOT42${FNC1}` + `21SER-007`;
+
+	let captured: { rawValue?: string } | null = null;
+	ctrl.attachSubmit((e) => {
+		captured = { rawValue: e.getParameter("rawValue") };
+	});
+
+	ctrl.setValue(sample);
+	await nextUIUpdate();
+	fireEnter(ctrl);
+
+	assert.ok(captured, "submit fired");
+	assert.strictEqual(captured!.rawValue, sample, "rawValue retains all bytes");
+	assert.ok(captured!.rawValue!.includes(FNC1), "rawValue contains FNC1");
+
+	ctrl.destroy();
+	host.remove();
+});

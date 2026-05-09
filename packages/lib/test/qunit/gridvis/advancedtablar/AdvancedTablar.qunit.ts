@@ -1191,6 +1191,57 @@ QUnit.test("setRotation cancels active keyboard drag", async (assert: Assert) =>
 	assert.strictEqual(dragAdvancedTablar.getRotation(), 90, "Property updated");
 });
 
+QUnit.test("setCellWidth cancels active keyboard drag", async (assert: Assert) => {
+	dragAdvancedTablar = await setupKeyboardDragState();
+	assert.ok(
+		dragInternals(dragAdvancedTablar)._keyboardDragState,
+		"Keyboard drag active before change",
+	);
+
+	dragAdvancedTablar.setCellWidth("8rem");
+
+	assert.strictEqual(
+		dragInternals(dragAdvancedTablar)._keyboardDragState,
+		undefined,
+		"Keyboard drag cancelled after setCellWidth",
+	);
+	assert.strictEqual(dragAdvancedTablar.getCellWidth(), "8rem", "Property updated");
+});
+
+QUnit.test("setCellHeight cancels active keyboard drag", async (assert: Assert) => {
+	dragAdvancedTablar = await setupKeyboardDragState();
+	assert.ok(
+		dragInternals(dragAdvancedTablar)._keyboardDragState,
+		"Keyboard drag active before change",
+	);
+
+	dragAdvancedTablar.setCellHeight("6rem");
+
+	assert.strictEqual(
+		dragInternals(dragAdvancedTablar)._keyboardDragState,
+		undefined,
+		"Keyboard drag cancelled after setCellHeight",
+	);
+	assert.strictEqual(dragAdvancedTablar.getCellHeight(), "6rem", "Property updated");
+});
+
+QUnit.test("setGap cancels active keyboard drag", async (assert: Assert) => {
+	dragAdvancedTablar = await setupKeyboardDragState();
+	assert.ok(
+		dragInternals(dragAdvancedTablar)._keyboardDragState,
+		"Keyboard drag active before change",
+	);
+
+	dragAdvancedTablar.setGap("1rem");
+
+	assert.strictEqual(
+		dragInternals(dragAdvancedTablar)._keyboardDragState,
+		undefined,
+		"Keyboard drag cancelled after setGap",
+	);
+	assert.strictEqual(dragAdvancedTablar.getGap(), "1rem", "Property updated");
+});
+
 QUnit.test("setColumns is a no-op when no drag is active", async (assert: Assert) => {
 	dragAdvancedTablar = createAdvancedTablar({ columns: 4, rows: 3, dragDropEnabled: true });
 	dragAdvancedTablar.placeAt("qunit-fixture");
@@ -1325,6 +1376,57 @@ QUnit.test("setRotation cancels active keyboard resize", async (assert: Assert) 
 	await nextUIUpdate();
 
 	assert.notOk(indicatorVisible(resizeAdvancedTablar), "Indicator hidden after setRotation");
+	dispatchKey(cell, " ", "Space");
+	assert.strictEqual(
+		resizeAdvancedTablar.getItems()[0].getColumnSpan(),
+		1,
+		"Item columnSpan unchanged - no commit happened",
+	);
+});
+
+QUnit.test("setCellWidth cancels active keyboard resize", async (assert: Assert) => {
+	resizeAdvancedTablar = await setupResizeFixture();
+	const cell = await enterResizeAndGrow(resizeAdvancedTablar);
+	assert.ok(indicatorVisible(resizeAdvancedTablar), "Indicator visible during resize");
+
+	resizeAdvancedTablar.setCellWidth("8rem");
+	await nextUIUpdate();
+
+	assert.notOk(indicatorVisible(resizeAdvancedTablar), "Indicator hidden after setCellWidth");
+	dispatchKey(cell, " ", "Space");
+	assert.strictEqual(
+		resizeAdvancedTablar.getItems()[0].getColumnSpan(),
+		1,
+		"Item columnSpan unchanged - no commit happened",
+	);
+});
+
+QUnit.test("setCellHeight cancels active keyboard resize", async (assert: Assert) => {
+	resizeAdvancedTablar = await setupResizeFixture();
+	const cell = await enterResizeAndGrow(resizeAdvancedTablar);
+	assert.ok(indicatorVisible(resizeAdvancedTablar), "Indicator visible during resize");
+
+	resizeAdvancedTablar.setCellHeight("6rem");
+	await nextUIUpdate();
+
+	assert.notOk(indicatorVisible(resizeAdvancedTablar), "Indicator hidden after setCellHeight");
+	dispatchKey(cell, " ", "Space");
+	assert.strictEqual(
+		resizeAdvancedTablar.getItems()[0].getColumnSpan(),
+		1,
+		"Item columnSpan unchanged - no commit happened",
+	);
+});
+
+QUnit.test("setGap cancels active keyboard resize", async (assert: Assert) => {
+	resizeAdvancedTablar = await setupResizeFixture();
+	const cell = await enterResizeAndGrow(resizeAdvancedTablar);
+	assert.ok(indicatorVisible(resizeAdvancedTablar), "Indicator visible during resize");
+
+	resizeAdvancedTablar.setGap("1rem");
+	await nextUIUpdate();
+
+	assert.notOk(indicatorVisible(resizeAdvancedTablar), "Indicator hidden after setGap");
 	dispatchKey(cell, " ", "Space");
 	assert.strictEqual(
 		resizeAdvancedTablar.getItems()[0].getColumnSpan(),
@@ -3591,17 +3693,15 @@ QUnit.test("press event still fires on a locked item", async (assert: Assert) =>
 	// browser sets event.target to when a user clicks the rendered cell. The
 	// dispatch resolves the item via Element.closestTo.
 	const advancedtablarInternal = advancedtablar as unknown as {
-		ontap(event: { target: Node; originalEvent?: { clientX: number; clientY: number } }): void;
+		ontap(event: { target: Node; clientX: number; clientY: number }): void;
 	};
 	const itemDom = item.getDomRef() as HTMLElement;
 	const rect = itemDom.getBoundingClientRect();
 
 	advancedtablarInternal.ontap({
 		target: itemDom,
-		originalEvent: {
-			clientX: rect.left + 5,
-			clientY: rect.top + 5,
-		},
+		clientX: rect.left + 5,
+		clientY: rect.top + 5,
 	});
 
 	assert.ok(pressed, "press fired on locked item");
@@ -3629,10 +3729,7 @@ QUnit.test(
 		});
 
 		const advancedtablarInternal = advancedtablar as unknown as {
-			ontap(event: {
-				target: Node;
-				originalEvent?: { clientX: number; clientY: number };
-			}): void;
+			ontap(event: { target: Node; clientX: number; clientY: number }): void;
 		};
 		const headerDom = advancedtablar
 			.getDomRef()!
@@ -3642,10 +3739,8 @@ QUnit.test(
 
 		advancedtablarInternal.ontap({
 			target: headerDom,
-			originalEvent: {
-				clientX: rect.left + 5,
-				clientY: rect.top + 5,
-			},
+			clientX: rect.left + 5,
+			clientY: rect.top + 5,
 		});
 
 		assert.notOk(pressed, "press did not fire for header click");
@@ -3674,10 +3769,7 @@ QUnit.test(
 		});
 
 		const advancedtablarInternal = advancedtablar as unknown as {
-			ontap(event: {
-				target: Node;
-				originalEvent?: { clientX: number; clientY: number };
-			}): void;
+			ontap(event: { target: Node; clientX: number; clientY: number }): void;
 		};
 		const headerChildDom = headerChild.getDomRef() as HTMLElement;
 		assert.ok(headerChildDom, "aggregation header child rendered");
@@ -3685,10 +3777,8 @@ QUnit.test(
 
 		advancedtablarInternal.ontap({
 			target: headerChildDom,
-			originalEvent: {
-				clientX: rect.left + 5,
-				clientY: rect.top + 5,
-			},
+			clientX: rect.left + 5,
+			clientY: rect.top + 5,
 		});
 
 		assert.notOk(pressed, "press did not fire for header aggregation click");
@@ -3761,20 +3851,15 @@ for (const scenario of rotationScenarios) {
 			});
 
 			const advancedtablarInternal = advancedtablar as unknown as {
-				ontap(event: {
-					target: Node;
-					originalEvent?: { clientX: number; clientY: number };
-				}): void;
+				ontap(event: { target: Node; clientX: number; clientY: number }): void;
 			};
 			const itemDom = item.getDomRef() as HTMLElement;
 			const rect = itemDom.getBoundingClientRect();
 
 			advancedtablarInternal.ontap({
 				target: itemDom,
-				originalEvent: {
-					clientX: rect.left + rect.width / 2,
-					clientY: rect.top + rect.height / 2,
-				},
+				clientX: rect.left + rect.width / 2,
+				clientY: rect.top + rect.height / 2,
 			});
 
 			assert.ok(pressed, "press fired");
@@ -3821,20 +3906,15 @@ for (const scenario of rotationScenarios) {
 			const rect = grid.getBoundingClientRect();
 
 			const advancedtablarInternal = advancedtablar as unknown as {
-				ontap(event: {
-					target: Node;
-					originalEvent?: { clientX: number; clientY: number };
-				}): void;
+				ontap(event: { target: Node; clientX: number; clientY: number }): void;
 			};
 
 			// Click the visual top-left cell. The expected logical coordinates
 			// flip per rotation per the table above.
 			advancedtablarInternal.ontap({
 				target: grid,
-				originalEvent: {
-					clientX: rect.left + 5,
-					clientY: rect.top + 5,
-				},
+				clientX: rect.left + 5,
+				clientY: rect.top + 5,
 			});
 
 			assert.ok(pressed, "press fired");
@@ -3880,14 +3960,12 @@ for (const scenario of rotationScenarios) {
 			const rect = headerDom.getBoundingClientRect();
 
 			const advancedtablarInternal = advancedtablar as unknown as {
-				ontap(event: {
-					target: Node;
-					originalEvent?: { clientX: number; clientY: number };
-				}): void;
+				ontap(event: { target: Node; clientX: number; clientY: number }): void;
 			};
 			advancedtablarInternal.ontap({
 				target: headerDom,
-				originalEvent: { clientX: rect.left + 5, clientY: rect.top + 5 },
+				clientX: rect.left + 5,
+				clientY: rect.top + 5,
 			});
 
 			assert.notOk(pressed, "header click suppressed by surface guard");
@@ -3895,6 +3973,59 @@ for (const scenario of rotationScenarios) {
 		},
 	);
 }
+
+// ============================================================
+// Module: AdvancedTablar - press dispatch on the touch path
+// ============================================================
+
+QUnit.module("AdvancedTablar - press dispatch on the touch path");
+
+QUnit.test(
+	"empty-cell press fires when client coords live on the wrapper but not on the raw TouchEvent",
+	async (assert: Assert) => {
+		const advancedtablar = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			cellWidth: "60px",
+			cellHeight: "60px",
+			gap: "0px",
+		});
+		advancedtablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let pressed: { column: number; row: number; itemKey: string | null } | undefined;
+		advancedtablar.attachPress((e) => {
+			pressed = {
+				column: e.getParameter("column") as number,
+				row: e.getParameter("row") as number,
+				itemKey: (e.getParameter("item") as AdvancedTablarItem | null)?.getKey() ?? null,
+			};
+		});
+
+		const grid = advancedtablar
+			.getDomRef()!
+			.querySelector(".ui5MiscUtilAdvancedTablar__grid") as HTMLElement;
+		const rect = grid.getBoundingClientRect();
+
+		// On a real handheld device, UI5's tap-event normalisation copies
+		// clientX/Y onto the wrapper while the underlying TouchEvent carries
+		// no client coords (those live on changedTouches[0]). Reading off
+		// the wrapper recovers the empty-cell hit; reading off the unwrapped
+		// originalEvent silently drops it.
+		(advancedtablar as unknown as { ontap(event: unknown): void }).ontap({
+			target: grid,
+			clientX: rect.left + 5,
+			clientY: rect.top + 5,
+			originalEvent: new Event("touchend"),
+		});
+
+		assert.ok(pressed, "press fired on touch-path tap");
+		assert.strictEqual(pressed!.column, 1, "logical column");
+		assert.strictEqual(pressed!.row, 1, "logical row");
+		assert.strictEqual(pressed!.itemKey, null, "no item under empty cell");
+		advancedtablar.destroy();
+	},
+);
 
 // ============================================================
 // Module: AdvancedTablar - press dispatch across cell sizes / designs
@@ -3931,20 +4062,15 @@ for (const sizing of cellSizeScenarios) {
 		});
 
 		const advancedtablarInternal = advancedtablar as unknown as {
-			ontap(event: {
-				target: Node;
-				originalEvent?: { clientX: number; clientY: number };
-			}): void;
+			ontap(event: { target: Node; clientX: number; clientY: number }): void;
 		};
 		const itemDom = item.getDomRef() as HTMLElement;
 		const rect = itemDom.getBoundingClientRect();
 
 		advancedtablarInternal.ontap({
 			target: itemDom,
-			originalEvent: {
-				clientX: rect.left + rect.width / 2,
-				clientY: rect.top + rect.height / 2,
-			},
+			clientX: rect.left + rect.width / 2,
+			clientY: rect.top + rect.height / 2,
 		});
 
 		assert.ok(pressed, "press fired");
@@ -3990,14 +4116,12 @@ for (const design of designScenarios) {
 		const rect = headerDom.getBoundingClientRect();
 
 		const advancedtablarInternal = advancedtablar as unknown as {
-			ontap(event: {
-				target: Node;
-				originalEvent?: { clientX: number; clientY: number };
-			}): void;
+			ontap(event: { target: Node; clientX: number; clientY: number }): void;
 		};
 		advancedtablarInternal.ontap({
 			target: headerDom,
-			originalEvent: { clientX: rect.left + 5, clientY: rect.top + 5 },
+			clientX: rect.left + 5,
+			clientY: rect.top + 5,
 		});
 
 		assert.notOk(pressed, `header click suppressed for design=${design}`);
@@ -4028,7 +4152,8 @@ QUnit.test(
 		const advancedtablarInternal = advancedtablar as unknown as {
 			ontap(event: {
 				target: Node;
-				originalEvent?: { clientX: number; clientY: number };
+				clientX: number;
+				clientY: number;
 				isMarked: () => boolean;
 			}): void;
 		};
@@ -4037,7 +4162,8 @@ QUnit.test(
 
 		advancedtablarInternal.ontap({
 			target: itemDom,
-			originalEvent: { clientX: rect.left + 5, clientY: rect.top + 5 },
+			clientX: rect.left + 5,
+			clientY: rect.top + 5,
 			isMarked: () => true,
 		});
 
@@ -4074,20 +4200,15 @@ QUnit.test(
 		});
 
 		const advancedtablarInternal = advancedtablar as unknown as {
-			ontap(event: {
-				target: Node;
-				originalEvent?: { clientX: number; clientY: number };
-			}): void;
+			ontap(event: { target: Node; clientX: number; clientY: number }): void;
 		};
 		const itemDom = item.getDomRef() as HTMLElement;
 		const rect = itemDom.getBoundingClientRect();
 		// Aim for the second sub-cell (75% across the spanning footprint).
 		advancedtablarInternal.ontap({
 			target: itemDom,
-			originalEvent: {
-				clientX: rect.left + rect.width * 0.75,
-				clientY: rect.top + rect.height / 2,
-			},
+			clientX: rect.left + rect.width * 0.75,
+			clientY: rect.top + rect.height / 2,
 		});
 
 		assert.deepEqual(

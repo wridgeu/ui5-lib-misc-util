@@ -169,6 +169,11 @@ declare module "./AdvancedTablar" {
         `row` and resize commits update `columnSpan` / `rowSpan` on the item.
         When `false`, the control fires `drop` / `resize` and leaves the
         write to the consumer (e.g. for server-confirmed flows).
+        
+        Two-way bindings receive the position write synchronously on drop.
+        Server-confirmed flows should set this to `false` and commit from the
+        `drop` event (or use `dropRequested.preventDefault()` to veto). See
+        the demo-app README's data-binding hazards section.
          */
         dragDropAutoUpdate?: boolean | PropertyBindingInfo | `{${string}}`;
 
@@ -897,6 +902,11 @@ declare module "./AdvancedTablar" {
         `row` and resize commits update `columnSpan` / `rowSpan` on the item.
         When `false`, the control fires `drop` / `resize` and leaves the
         write to the consumer (e.g. for server-confirmed flows).
+        
+        Two-way bindings receive the position write synchronously on drop.
+        Server-confirmed flows should set this to `false` and commit from the
+        `drop` event (or use `dropRequested.preventDefault()` to veto). See
+        the demo-app README's data-binding hazards section.
          *
          * Default value is: true
          * @returns Value of property "dragDropAutoUpdate"
@@ -911,6 +921,11 @@ declare module "./AdvancedTablar" {
         `row` and resize commits update `columnSpan` / `rowSpan` on the item.
         When `false`, the control fires `drop` / `resize` and leaves the
         write to the consumer (e.g. for server-confirmed flows).
+        
+        Two-way bindings receive the position write synchronously on drop.
+        Server-confirmed flows should set this to `false` and commit from the
+        `drop` event (or use `dropRequested.preventDefault()` to veto). See
+        the demo-app README's data-binding hazards section.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

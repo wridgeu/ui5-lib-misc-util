@@ -1,4 +1,5 @@
 import Event from "sap/ui/base/Event";
+import Log from "sap/base/Log";
 import type {
 	WebSocket$CloseEvent,
 	WebSocket$CloseEventParameters,
@@ -26,10 +27,15 @@ interface WebSocketServiceInternals {
 	_closed: boolean;
 	_connectionUrl: string;
 	_usePCP: boolean;
+	_heartbeatInterval: number;
+	_heartbeatTimeout: number;
+	_heartbeatTimer: ReturnType<typeof setInterval> | null;
+	_watchdogTimer: ReturnType<typeof setTimeout> | null;
 	_onOpen(): void;
 	_onError(): void;
 	_onClose(event: WebSocket$CloseEvent): void;
 	_onMessage(event: WebSocket$MessageEvent): void;
+	_armHeartbeat(): void;
 }
 
 const internals = (service: InstanceType<typeof WebSocketService>) =>
@@ -892,6 +898,45 @@ QUnit.test("retryStrategy 'reset' is forwarded as 'retryReset'", (assert: Assert
 	}
 });
 
+QUnit.test(
+	"max-attempts log fires once at the transition, not per post-exhaustion schedule()",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		// Regression for the move from per-schedule logging to event-handler logging:
+		// RetryStrategy is sticky, so post-exhaustion schedule() calls must not produce
+		// repeat warnings.
+		const warningStub = this.stub(Log, "warning");
+		const service = new WebSocketService({
+			maxAttempts: 2,
+			initialDelay: 60_000,
+			maxJitter: 0,
+		});
+		try {
+			const strategy = internals(service)._retryStrategy;
+			const noop = () => {};
+			strategy.schedule(noop);
+			strategy.schedule(noop);
+			strategy.schedule(noop); // transition: fires maxAttemptsReached
+			strategy.schedule(noop); // sticky no-op
+			strategy.schedule(noop); // sticky no-op
+
+			const maxAttemptsCalls = warningStub
+				.getCalls()
+				.filter(
+					(c) =>
+						typeof c.args[0] === "string" &&
+						(c.args[0] as string).includes("max reconnect attempts"),
+				);
+			assert.strictEqual(
+				maxAttemptsCalls.length,
+				1,
+				"max-attempts warning logged exactly once across the exhaustion + 2 follow-up schedules",
+			);
+		} finally {
+			service.destroy();
+		}
+	},
+);
+
 // ============================================================
 // Module: WebSocketService - stabilityThreshold
 // ============================================================
@@ -1107,3 +1152,312 @@ QUnit.test(
 		}
 	},
 );
+
+// ============================================================
+// Module: WebSocketService - heartbeat / stall detection
+// ============================================================
+QUnit.module("WebSocketService - heartbeat");
+
+QUnit.test("heartbeat disabled by default: no timers armed on open", (assert: Assert) => {
+	const clock = sinon.useFakeTimers();
+	try {
+		const service = new WebSocketService({ stabilityThreshold: 0 });
+		try {
+			internals(service)._socket = { send: sinon.spy(), close: sinon.spy() };
+			internals(service)._onOpen();
+
+			assert.strictEqual(internals(service)._heartbeatTimer, null, "no probe timer");
+			assert.strictEqual(internals(service)._watchdogTimer, null, "no watchdog timer");
+
+			const probeSpy = sinon.spy();
+			service.attachHeartbeatProbe(probeSpy);
+			clock.tick(60_000);
+			assert.ok(probeSpy.notCalled, "no probe ever fires when heartbeat is disabled");
+		} finally {
+			internals(service)._socket = null;
+			service.destroy();
+		}
+	} finally {
+		clock.restore();
+	}
+});
+
+QUnit.test("heartbeatProbe fires at configured interval while OPEN", (assert: Assert) => {
+	const clock = sinon.useFakeTimers();
+	try {
+		// Generous heartbeatTimeout so the watchdog does not interrupt the
+		// probe interval while the test only exercises the periodic probe.
+		const service = new WebSocketService({
+			stabilityThreshold: 0,
+			heartbeatInterval: 1000,
+			heartbeatTimeout: 60_000,
+		});
+		try {
+			internals(service)._socket = { send: sinon.spy(), close: sinon.spy() };
+			const probeSpy = sinon.spy();
+			service.attachHeartbeatProbe(probeSpy);
+
+			internals(service)._onOpen();
+
+			clock.tick(999);
+			assert.strictEqual(probeSpy.callCount, 0, "no probe before first interval");
+			clock.tick(2);
+			assert.strictEqual(probeSpy.callCount, 1, "probe fires at interval");
+			clock.tick(1000);
+			assert.strictEqual(probeSpy.callCount, 2, "probe fires again at next interval");
+		} finally {
+			internals(service)._socket = null;
+			service.destroy();
+		}
+	} finally {
+		clock.restore();
+	}
+});
+
+QUnit.test("inbound message resets the watchdog", (assert: Assert) => {
+	const clock = sinon.useFakeTimers();
+	try {
+		const service = new WebSocketService({
+			stabilityThreshold: 0,
+			heartbeatInterval: 1000,
+		});
+		try {
+			const mockSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
+			internals(service)._socket = mockSocket;
+			internals(service)._onOpen();
+
+			clock.tick(700);
+			internals(service)._onMessage(makeMessageEvent(service, { data: "alive" }));
+			clock.tick(700); // total 1400ms, but watchdog re-armed at 700ms
+
+			assert.ok(mockSocket.close.notCalled, "watchdog reset by inbound message");
+		} finally {
+			internals(service)._socket = null;
+			service.destroy();
+		}
+	} finally {
+		clock.restore();
+	}
+});
+
+QUnit.test("watchdog expiry closes the underlying socket", (assert: Assert) => {
+	const clock = sinon.useFakeTimers();
+	try {
+		const service = new WebSocketService({
+			stabilityThreshold: 0,
+			heartbeatInterval: 1000,
+		});
+		try {
+			const mockSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
+			internals(service)._socket = mockSocket;
+			internals(service)._onOpen();
+
+			clock.tick(1001);
+
+			assert.ok(mockSocket.close.calledOnce, "underlying socket closed on watchdog expiry");
+		} finally {
+			internals(service)._socket = null;
+			service.destroy();
+		}
+	} finally {
+		clock.restore();
+	}
+});
+
+QUnit.test("watchdog expiry triggers the retry path", (assert: Assert) => {
+	const clock = sinon.useFakeTimers();
+	try {
+		const service = new WebSocketService({
+			stabilityThreshold: 0,
+			heartbeatInterval: 1000,
+			initialDelay: 10,
+			maxDelay: 10,
+			maxAttempts: 3,
+			maxJitter: 0,
+		});
+		try {
+			const mockSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
+			internals(service)._socket = mockSocket;
+			internals(service)._connectionUrl = "ws://test/";
+			const scheduleSpy = sinon
+				.stub(internals(service)._retryStrategy, "schedule")
+				.returns(true);
+
+			internals(service)._onOpen();
+			clock.tick(1001); // watchdog expires, socket.close() called
+
+			// Real WebSocket would fire close asynchronously; here we drive it.
+			internals(service)._onClose(makeCloseEvent(service, { code: "1006" }));
+
+			assert.ok(scheduleSpy.calledOnce, "retry scheduled after stall-driven close");
+		} finally {
+			internals(service)._socket = null;
+			service.destroy();
+		}
+	} finally {
+		clock.restore();
+	}
+});
+
+QUnit.test("close() disarms the heartbeat", (assert: Assert) => {
+	const clock = sinon.useFakeTimers();
+	try {
+		const service = new WebSocketService({
+			stabilityThreshold: 0,
+			heartbeatInterval: 1000,
+			heartbeatTimeout: 5000,
+		});
+		try {
+			const mockSocket = {
+				send: sinon.spy(),
+				close: sinon.spy(),
+				detachOpen: sinon.spy(),
+				detachError: sinon.spy(),
+				detachClose: sinon.spy(),
+				detachMessage: sinon.spy(),
+			};
+			internals(service)._socket = mockSocket as unknown as MockSocket;
+			internals(service)._onOpen();
+			const probeSpy = sinon.spy();
+			service.attachHeartbeatProbe(probeSpy);
+
+			service.close();
+			clock.tick(2000);
+
+			assert.ok(probeSpy.notCalled, "no probe fires after close()");
+			assert.strictEqual(internals(service)._heartbeatTimer, null);
+			assert.strictEqual(internals(service)._watchdogTimer, null);
+		} finally {
+			service.destroy();
+		}
+	} finally {
+		clock.restore();
+	}
+});
+
+QUnit.test("destroy() disarms the heartbeat (no leaked timers)", (assert: Assert) => {
+	const clock = sinon.useFakeTimers();
+	try {
+		const service = new WebSocketService({
+			stabilityThreshold: 0,
+			heartbeatInterval: 1000,
+			heartbeatTimeout: 5000,
+		});
+		const mockSocket = {
+			send: sinon.spy(),
+			close: sinon.spy(),
+			detachOpen: sinon.spy(),
+			detachError: sinon.spy(),
+			detachClose: sinon.spy(),
+			detachMessage: sinon.spy(),
+		};
+		internals(service)._socket = mockSocket as unknown as MockSocket;
+		internals(service)._onOpen();
+		const probeSpy = sinon.spy();
+		service.attachHeartbeatProbe(probeSpy);
+
+		service.destroy();
+		clock.tick(2000);
+
+		assert.ok(probeSpy.notCalled, "no probe fires after destroy()");
+	} finally {
+		clock.restore();
+	}
+});
+
+QUnit.test("re-arm on reconnection: watchdog runs against the new socket", (assert: Assert) => {
+	const clock = sinon.useFakeTimers();
+	try {
+		const service = new WebSocketService({
+			stabilityThreshold: 0,
+			heartbeatInterval: 1000,
+			initialDelay: 10,
+			maxDelay: 10,
+			maxAttempts: 3,
+			maxJitter: 0,
+		});
+		try {
+			internals(service)._connectionUrl = "ws://test/";
+			sinon.stub(service, "setupConnection");
+
+			// First socket stalls.
+			const firstSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
+			internals(service)._socket = firstSocket;
+			internals(service)._onOpen();
+			clock.tick(1001);
+			assert.ok(firstSocket.close.calledOnce, "first socket closed by watchdog");
+
+			// Drive _onClose so the timers are disarmed and _socket is nulled.
+			internals(service)._onClose(makeCloseEvent(service, { code: "1006" }));
+
+			// Simulate retry binding a new socket and that socket opening.
+			const secondSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
+			internals(service)._socket = secondSocket;
+			internals(service)._onOpen();
+
+			assert.notStrictEqual(
+				internals(service)._watchdogTimer,
+				null,
+				"watchdog re-armed for new socket",
+			);
+
+			clock.tick(1001);
+			assert.ok(secondSocket.close.calledOnce, "watchdog fires against the new socket");
+			assert.ok(firstSocket.close.calledOnce, "first socket not closed twice");
+		} finally {
+			internals(service)._socket = null;
+			service.destroy();
+		}
+	} finally {
+		clock.restore();
+	}
+});
+
+QUnit.test(
+	"heartbeatTimeout greater than heartbeatInterval: probe per interval, expiry at timeout",
+	(assert: Assert) => {
+		const clock = sinon.useFakeTimers();
+		try {
+			const service = new WebSocketService({
+				stabilityThreshold: 0,
+				heartbeatInterval: 1000,
+				heartbeatTimeout: 3000,
+			});
+			try {
+				const mockSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
+				internals(service)._socket = mockSocket;
+				const probeSpy = sinon.spy();
+				service.attachHeartbeatProbe(probeSpy);
+
+				internals(service)._onOpen();
+
+				clock.tick(1001);
+				assert.strictEqual(probeSpy.callCount, 1, "probe fires at interval 1");
+				assert.ok(mockSocket.close.notCalled, "no expiry yet at 1s");
+
+				clock.tick(1000);
+				assert.strictEqual(probeSpy.callCount, 2, "probe fires at interval 2");
+				assert.ok(mockSocket.close.notCalled, "no expiry yet at 2s");
+
+				clock.tick(1000);
+				assert.strictEqual(probeSpy.callCount, 3, "probe fires at interval 3");
+				assert.ok(mockSocket.close.calledOnce, "expiry at 3s timeout");
+			} finally {
+				internals(service)._socket = null;
+				service.destroy();
+			}
+		} finally {
+			clock.restore();
+		}
+	},
+);
+
+QUnit.test("heartbeatTimeout defaults to heartbeatInterval when unset", (assert: Assert) => {
+	const service = new WebSocketService({ heartbeatInterval: 2500 });
+	try {
+		assert.strictEqual(internals(service)._heartbeatInterval, 2500);
+		assert.strictEqual(internals(service)._heartbeatTimeout, 2500);
+	} finally {
+		service.destroy();
+	}
+});
