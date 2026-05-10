@@ -115,7 +115,11 @@ declare module "./AdvancedTablar" {
         rotation?: Rotation | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Whether drag-and-drop is enabled
+         * Whether drag-and-drop is enabled. Toggling this to `false` while
+        a mouse drag is in flight silently aborts the drag without
+        firing `dragEnd`; consumers that must observe drag termination
+        should not flip this property mid-drag. Keyboard drags are
+        cancelled gracefully (their `dragEnd` fires).
          */
         dragDropEnabled?: boolean | PropertyBindingInfo | `{${string}}`;
 
@@ -710,7 +714,11 @@ declare module "./AdvancedTablar" {
         /**
          * Gets current value of property "dragDropEnabled".
          *
-         * Whether drag-and-drop is enabled
+         * Whether drag-and-drop is enabled. Toggling this to `false` while
+        a mouse drag is in flight silently aborts the drag without
+        firing `dragEnd`; consumers that must observe drag termination
+        should not flip this property mid-drag. Keyboard drags are
+        cancelled gracefully (their `dragEnd` fires).
          *
          * Default value is: false
          * @returns Value of property "dragDropEnabled"
@@ -720,7 +728,11 @@ declare module "./AdvancedTablar" {
         /**
          * Sets a new value for property "dragDropEnabled".
          *
-         * Whether drag-and-drop is enabled
+         * Whether drag-and-drop is enabled. Toggling this to `false` while
+        a mouse drag is in flight silently aborts the drag without
+        firing `dragEnd`; consumers that must observe drag termination
+        should not flip this property mid-drag. Keyboard drags are
+        cancelled gracefully (their `dragEnd` fires).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

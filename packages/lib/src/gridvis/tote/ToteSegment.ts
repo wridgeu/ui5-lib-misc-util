@@ -49,7 +49,7 @@ export default class ToteSegment extends Element {
 			 * Optional consumer-supplied content. When non-empty, suppresses
 			 * the default `title` / `subtitle` rendering for this segment.
 			 */
-			content: { type: "sap.ui.core.Control", multiple: true },
+			content: { type: "sap.ui.core.Control", multiple: true, singularName: "content" },
 		},
 		defaultAggregation: "content",
 	};
