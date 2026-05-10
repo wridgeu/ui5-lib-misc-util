@@ -13,6 +13,13 @@ import {
 import type Tote from "./Tote";
 import type ToteSegment from "./ToteSegment";
 
+/**
+ * Per-render placement record handed to renderer extension points. Exported
+ * so that `Tote`'s `static readonly renderer` reference can be typed without
+ * an opaque renderer name; consumers should not import this directly.
+ *
+ * @internal Renderer-internal; signature may change without a semver major bump.
+ */
 export interface PlacedRect {
 	col: number;
 	row: number;

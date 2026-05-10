@@ -206,6 +206,8 @@ export function checkCollision(
  * A rectangular region on the grid. Used as an additional synthetic blocker
  * in `findNearestFreePosition` (e.g. swap's "dragged item at its new target"
  * position, which isn't represented in the actual item list yet).
+ *
+ * @internal Signature may change without a semver major bump.
  */
 export interface GridRect {
 	column: number;
