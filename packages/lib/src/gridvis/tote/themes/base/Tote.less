@@ -156,9 +156,13 @@
 	);
 }
 
+// Segment typography mirrors the outer-header pattern: defaults track the SAP
+// scale via theme tokens (`--sapFontHeader6Size` / `--sapFontSmallSize`), and
+// consumers can override per-instance via `--ui5MiscUtilToteSegment-titleFontSize`
+// / `--ui5MiscUtilToteSegment-subtitleFontSize` without touching tokens.
 .ui5MiscUtilToteSegment__title {
 	font-weight: 500;
-	font-size: 0.875rem;
+	font-size: var(--ui5MiscUtilToteSegment-titleFontSize, var(--sapFontHeader6Size));
 	color: var(--sapTextColor);
 	white-space: nowrap;
 	overflow: hidden;
@@ -166,7 +170,7 @@
 }
 
 .ui5MiscUtilToteSegment__subtitle {
-	font-size: 0.75rem;
+	font-size: var(--ui5MiscUtilToteSegment-subtitleFontSize, var(--sapFontSmallSize));
 	color: var(--sapContent_LabelColor);
 }
 
