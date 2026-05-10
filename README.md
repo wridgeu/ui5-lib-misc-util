@@ -87,6 +87,14 @@ export default class Component extends UIComponent {
 
 See [packages/lib/README.md](packages/lib/README.md) for full installation options, API documentation, and usage examples.
 
+## Versioning and releases
+
+Releases are produced by [release-please](https://github.com/googleapis/release-please) on every merge to `main`. The version stays in the `0.x.y` range until the API stabilizes:
+
+- `feat:` commits bump the minor (`0.1.0` → `0.2.0`). **Minor bumps may introduce breaking changes**; consumers who cannot tolerate breakage at minor boundaries should pin a specific minor in their dependency range until `1.0.0`.
+- `fix:` and `refactor:` commits bump the patch (`0.1.0` → `0.1.1`).
+- Breaking changes flagged with `feat!:` / `fix!:` or a `BREAKING CHANGE:` footer surface as the `## ⚠ BREAKING CHANGES` block in `packages/lib/CHANGELOG.md`.
+
 ## Library Preload
 
 The built library-preload ships all modules. This is a deliberate choice: these utilities are often used together, and a single dependency is simpler than one per module. For consumers who want only a subset, see the [Extraction Guide](docs/extraction-guide.md).

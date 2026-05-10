@@ -1,10 +1,6 @@
 {
-	"extends": "../../tsconfig.base.json",
+	"extends": "./tsconfig.json",
 	"compilerOptions": {
-		"rootDir": ".",
-		"paths": {
-			"ui5/misc/util/*": ["./src/*"]
-		},
 		"allowUmdGlobalAccess": true,
 		"types": ["@openui5/types", "@types/qunit", "@types/sinon"]
 	},
