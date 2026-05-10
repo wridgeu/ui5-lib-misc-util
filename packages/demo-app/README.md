@@ -1232,7 +1232,7 @@ Real-world scanner output sometimes diverges:
 
 The wiring contract stays the same regardless of parser choice; swap the import and adapt the result mapping. Some other options, with their trade-offs:
 
-- **[`@aidc-toolkit/gs1`](https://www.npmjs.com/package/@aidc-toolkit/gs1)**: comprehensive AIDC toolkit family, TypeScript-typed. Targets GS1 ID generation, identifier-key validation, and check-digit / character-set verification rather than wire-format scan decoding. Pair it with `mod2` if you need the validation features alongside scan decoding.
+- **[`@aidc-toolkit/gs1`](https://www.npmjs.com/package/@aidc-toolkit/gs1)**: AIDC toolkit family, TypeScript-typed. Targets GS1 ID generation, identifier-key validation, and check-digit / character-set verification rather than wire-format scan decoding. Pair it with `mod2` if you need the validation features alongside scan decoding.
 - **[`@valentynb/gs1-parser`](https://www.npmjs.com/package/@valentynb/gs1-parser)**: TypeScript-native, modern API, ESM + CJS. Verified in v2.0.0: silently drops the AI following a fixed-length AI when no FNC1 separates them, which is the canonical wire format. Use only if your scanner is configured to over-emit FNC1 between every AI.
 - **[`gs1-barcode-parser-mod`](https://www.npmjs.com/package/gs1-barcode-parser-mod)** (the older predecessor of `mod2`, last published 2018) and **[`gs1-parser`](https://www.npmjs.com/package/gs1-parser)** / **[`gs1-barcode-parser`](https://www.npmjs.com/package/gs1-barcode-parser)**: older forks of the Brockfeld lineage. Prefer `mod2`.
 
