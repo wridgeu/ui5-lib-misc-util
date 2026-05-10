@@ -19,9 +19,9 @@ interface PlaygroundItem {
 	present: boolean;
 	fillDirection: "Row" | "Column" | "None";
 	fillScope: "All" | "Neighbors";
-	label: string;
-	sublabel: string;
-	status: string;
+	title: string;
+	subtitle: string;
+	state: string;
 }
 
 interface Preset {
@@ -280,9 +280,9 @@ export default class GridvisDynamicGrid extends BaseController {
 			present: true,
 			fillDirection: "Row",
 			fillScope: "All",
-			label: "new",
-			sublabel: "",
-			status: "default",
+			title: "new",
+			subtitle: "",
+			state: "default",
 		};
 		// Replace, not append: placeholders also cover absent items that were
 		// not redistributed, and a second item on the same cell is skipped.

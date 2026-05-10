@@ -13,9 +13,9 @@ interface MockDynamicGridItemSettings {
 	present?: boolean;
 	fillDirection?: "Row" | "Column" | "None";
 	fillScope?: "All" | "Neighbors";
-	label?: string;
-	sublabel?: string;
-	status?: string;
+	title?: string;
+	subtitle?: string;
+	state?: string;
 	customClass?: string;
 }
 
@@ -39,9 +39,9 @@ QUnit.test("default property values", (assert: Assert) => {
 	assert.strictEqual(item.getPresent(), true, "Default present");
 	assert.strictEqual(item.getFillDirection(), "Row", "Default fillDirection");
 	assert.strictEqual(item.getFillScope(), "All", "Default fillScope");
-	assert.strictEqual(item.getLabel(), "", "Default label");
-	assert.strictEqual(item.getSublabel(), "", "Default sublabel");
-	assert.strictEqual(item.getStatus(), "", "Default status");
+	assert.strictEqual(item.getTitle(), "", "Default title");
+	assert.strictEqual(item.getSubtitle(), "", "Default subtitle");
+	assert.strictEqual(item.getState(), "", "Default state");
 	assert.strictEqual(item.getCustomClass(), "", "Default customClass");
 	item.destroy();
 });

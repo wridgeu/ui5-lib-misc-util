@@ -6,7 +6,7 @@ import type { EngineItem } from "./GridEngine";
  *
  * Carries its 1-based grid position (`gridX`, `gridY`), span (`spanX`, `spanY`),
  * presence flag, redistribution hints (`fillDirection`, `fillScope`) and display
- * fields (`label`, `sublabel`, `status`, `customClass`). Children in the default
+ * fields (`title`, `subtitle`, `state`, `customClass`). Children in the default
  * `content` aggregation may supply custom cell content rendered by `DynamicGrid`.
  *
  * @namespace ui5.misc.util.gridvis.dynamicgrid
@@ -31,14 +31,14 @@ export default class DynamicGridItem extends Element {
 				group: "Behavior",
 				defaultValue: "All",
 			},
-			label: { type: "string", group: "Data", defaultValue: "" },
-			sublabel: { type: "string", group: "Data", defaultValue: "" },
+			title: { type: "string", group: "Data", defaultValue: "" },
+			subtitle: { type: "string", group: "Data", defaultValue: "" },
 			/**
-			 * Status string written as the CSS class suffix
-			 * `ui5MiscUtilDynamicGridCell--{status}` on the cell. See
+			 * State string written as the CSS class suffix
+			 * `ui5MiscUtilDynamicGridCell--{state}` on the cell. See
 			 * [State styling contract](../../../README.md#state-styling-contract).
 			 */
-			status: { type: "string", group: "Appearance", defaultValue: "" },
+			state: { type: "string", group: "Appearance", defaultValue: "" },
 			customClass: { type: "string", group: "Appearance", defaultValue: "" },
 		},
 		aggregations: {

@@ -124,8 +124,8 @@ const DynamicGridRenderer = {
 		const gap = control.getGap();
 		rm.openStart("div", item);
 		rm.class(CELL_CLASS);
-		const status = item.getStatus();
-		if (status) rm.class(`${CELL_CLASS}--${status}`);
+		const state = item.getState();
+		if (state) rm.class(`${CELL_CLASS}--${state}`);
 		const extra = item.getCustomClass();
 		if (extra) rm.class(extra);
 		rm.attr("role", "listitem");
@@ -137,9 +137,9 @@ const DynamicGridRenderer = {
 		if (item.getSpanY() > 1) rm.attr("data-grid-span-y", String(item.getSpanY()));
 		rm.attr("tabindex", "-1");
 		if (item.getContent().length === 0) {
-			const label = item.getLabel();
-			const sublabel = item.getSublabel();
-			const parts = [label, sublabel, status].filter(Boolean);
+			const title = item.getTitle();
+			const subtitle = item.getSubtitle();
+			const parts = [title, subtitle, state].filter(Boolean);
 			if (parts.length) rm.attr("aria-label", parts.join(", "));
 		}
 		rm.style("position", "absolute");
@@ -152,14 +152,14 @@ const DynamicGridRenderer = {
 		rm.style("height", `calc(${height}% - ${gap * 2}px)`);
 		rm.openEnd();
 		this.renderItemContent(rm, item);
-		// Visually-hidden status text. `status` is otherwise only a color, and
+		// Visually-hidden state text. `state` is otherwise only a color, and
 		// custom content has no `aria-label`; appended last so AT reads
-		// "<content>, status".
-		if (status) {
+		// "<content>, state".
+		if (state) {
 			rm.openStart("span", `${item.getId()}-a11yState`)
 				.class(`${CELL_CLASS}__a11yText`)
 				.openEnd();
-			rm.text(status);
+			rm.text(state);
 			rm.close("span");
 		}
 		rm.close("div");
@@ -173,20 +173,20 @@ const DynamicGridRenderer = {
 			}
 			return;
 		}
-		const label = item.getLabel();
-		const sublabel = item.getSublabel();
-		if (label) {
+		const title = item.getTitle();
+		const subtitle = item.getSubtitle();
+		if (title) {
 			rm.openStart("span");
-			rm.class(`${CELL_CLASS}__label`);
+			rm.class(`${CELL_CLASS}__title`);
 			rm.openEnd();
-			rm.text(label);
+			rm.text(title);
 			rm.close("span");
 		}
-		if (sublabel) {
+		if (subtitle) {
 			rm.openStart("span");
-			rm.class(`${CELL_CLASS}__sublabel`);
+			rm.class(`${CELL_CLASS}__subtitle`);
 			rm.openEnd();
-			rm.text(sublabel);
+			rm.text(subtitle);
 			rm.close("span");
 		}
 	},

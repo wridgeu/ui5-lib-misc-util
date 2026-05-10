@@ -4,10 +4,10 @@
 // rather than LESS variables (@sapX) so the compiled CSS responds to runtime
 // theme changes.
 //
-// The library ships four built-in cell-status rules keyed on the lowercase
+// The library ships four built-in cell-state rules keyed on the lowercase
 // ValueState names: `error`, `warning`, `success`, `information`. Pass the
-// lowercase form via `DynamicGridItem#status` to hit the built-in defaults;
-// any other `status` string is a consumer-defined state and needs consumer
+// lowercase form via `DynamicGridItem#state` to hit the built-in defaults;
+// any other `state` string is a consumer-defined value and needs consumer
 // CSS, declared via manifest.json > sap.ui5.resources.css so it loads after
 // the library.
 //
@@ -114,7 +114,7 @@
 	background: var(--sapInformationBackground);
 }
 
-.ui5MiscUtilDynamicGridCell__label {
+.ui5MiscUtilDynamicGridCell__title {
 	font-weight: 600;
 	font-size: 0.78rem;
 	line-height: 1.2;
@@ -132,7 +132,7 @@
 	border: 0;
 }
 
-.ui5MiscUtilDynamicGridCell__sublabel {
+.ui5MiscUtilDynamicGridCell__subtitle {
 	font-size: 0.7rem;
 	opacity: 0.75;
 	margin-top: 2px;

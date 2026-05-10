@@ -55,9 +55,9 @@ interface ItemSettings {
 	present?: boolean;
 	fillDirection?: "Row" | "Column" | "None";
 	fillScope?: "All" | "Neighbors";
-	label?: string;
-	sublabel?: string;
-	status?: string;
+	title?: string;
+	subtitle?: string;
+	state?: string;
 	customClass?: string;
 }
 
@@ -105,8 +105,8 @@ QUnit.module("DynamicGrid - items aggregation");
 
 QUnit.test("addItem / getItems / removeItem / destroyItems", (assert: Assert) => {
 	const grid = new DynamicGrid();
-	const a = makeItem({ gridX: 1, gridY: 1, label: "A" });
-	const b = makeItem({ gridX: 2, gridY: 1, label: "B" });
+	const a = makeItem({ gridX: 1, gridY: 1, title: "A" });
+	const b = makeItem({ gridX: 2, gridY: 1, title: "B" });
 
 	grid.addItem(a);
 	grid.addItem(b);
@@ -163,7 +163,7 @@ QUnit.test("cell and placeholder have data keys + role=listitem", async (assert:
 	const grid = makeGrid({
 		maxCols: 3,
 		maxRows: 3,
-		items: [makeItem({ gridX: 2, gridY: 1, label: "A" })],
+		items: [makeItem({ gridX: 2, gridY: 1, title: "A" })],
 	});
 	const root = await placeInDom(grid);
 	const cell = root.querySelector<HTMLElement>("[data-grid-key='2-1']");
@@ -182,7 +182,7 @@ QUnit.test("no aria-colspan / aria-rowspan when span > 1", async (assert: Assert
 	const grid = makeGrid({
 		maxCols: 3,
 		maxRows: 3,
-		items: [makeItem({ gridX: 1, gridY: 1, spanX: 2, spanY: 2, label: "Big" })],
+		items: [makeItem({ gridX: 1, gridY: 1, spanX: 2, spanY: 2, title: "Big" })],
 	});
 	const root = await placeInDom(grid);
 	const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']");
@@ -197,7 +197,7 @@ QUnit.test("status is announced on the label path via aria-label", async (assert
 	const grid = makeGrid({
 		maxCols: 2,
 		maxRows: 2,
-		items: [makeItem({ gridX: 1, gridY: 1, label: "A", sublabel: "a", status: "error" })],
+		items: [makeItem({ gridX: 1, gridY: 1, title: "A", subtitle: "a", state: "error" })],
 	});
 	const root = await placeInDom(grid);
 	const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']");
@@ -205,14 +205,14 @@ QUnit.test("status is announced on the label path via aria-label", async (assert
 	grid.destroy();
 });
 
-QUnit.test("status is announced on the content path via hidden text", async (assert: Assert) => {
-	const withStatus = makeItem({ gridX: 1, gridY: 1, status: "error" });
-	withStatus.addContent(new Text({ text: "T" }));
+QUnit.test("state is announced on the content path via hidden text", async (assert: Assert) => {
+	const withState = makeItem({ gridX: 1, gridY: 1, state: "error" });
+	withState.addContent(new Text({ text: "T" }));
 	const without = makeItem({ gridX: 2, gridY: 1 });
 	without.addContent(new Text({ text: "U" }));
-	const grid = makeGrid({ maxCols: 2, maxRows: 1, items: [withStatus, without] });
+	const grid = makeGrid({ maxCols: 2, maxRows: 1, items: [withState, without] });
 	await placeInDom(grid);
-	const state = document.getElementById(`${withStatus.getId()}-a11yState`);
+	const state = document.getElementById(`${withState.getId()}-a11yState`);
 	assert.strictEqual(state?.textContent, "error", "hidden state text rendered");
 	assert.ok(
 		state?.classList.contains("ui5MiscUtilDynamicGridCell__a11yText"),
@@ -221,13 +221,13 @@ QUnit.test("status is announced on the content path via hidden text", async (ass
 	assert.strictEqual(
 		document.getElementById(`${without.getId()}-a11yState`),
 		null,
-		"no hidden state text without status",
+		"no hidden state text without state",
 	);
 	grid.destroy();
 });
 
 QUnit.test("cell carries item's id (rm.openStart('div', item))", async (assert: Assert) => {
-	const item = makeItem({ gridX: 1, gridY: 1, label: "A" });
+	const item = makeItem({ gridX: 1, gridY: 1, title: "A" });
 	const grid = makeGrid({ maxCols: 2, maxRows: 2, items: [item] });
 	const root = await placeInDom(grid);
 	const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']");
@@ -245,7 +245,7 @@ QUnit.test("placeholder count = maxCols*maxRows - covered", async (assert: Asser
 	const grid = makeGrid({
 		maxCols: 3,
 		maxRows: 2,
-		items: [makeItem({ gridX: 1, gridY: 1, label: "A" })],
+		items: [makeItem({ gridX: 1, gridY: 1, title: "A" })],
 	});
 	const root = await placeInDom(grid);
 	const placeholders = root.querySelectorAll("[data-grid-placeholder-key]");
@@ -263,8 +263,8 @@ QUnit.test(
 			maxCols: 3,
 			maxRows: 2,
 			items: [
-				makeItem({ gridX: 1, gridY: 1, label: "A" }),
-				makeItem({ gridX: 3, gridY: 1, label: "C" }),
+				makeItem({ gridX: 1, gridY: 1, title: "A" }),
+				makeItem({ gridX: 3, gridY: 1, title: "C" }),
 			],
 		});
 		const root = await placeInDom(grid);
@@ -296,7 +296,7 @@ QUnit.test("no placeholders when showPlaceholders=false", async (assert: Assert)
 		maxCols: 3,
 		maxRows: 2,
 		showPlaceholders: false,
-		items: [makeItem({ gridX: 1, gridY: 1, label: "A" })],
+		items: [makeItem({ gridX: 1, gridY: 1, title: "A" })],
 	});
 	const root = await placeInDom(grid);
 	const placeholders = root.querySelectorAll("[data-grid-placeholder-key]");
@@ -319,7 +319,7 @@ QUnit.test("placeholder id matches <control-id>--ph-X-Y pattern", async (assert:
 QUnit.module("DynamicGrid - events");
 
 QUnit.test("itemPress fires on cell tap", async (assert: Assert) => {
-	const item = makeItem({ gridX: 1, gridY: 1, label: "A" });
+	const item = makeItem({ gridX: 1, gridY: 1, title: "A" });
 	const grid = makeGrid({ maxCols: 2, maxRows: 2, items: [item] });
 
 	let calls = 0;
@@ -341,7 +341,7 @@ QUnit.test("itemPress fires on cell tap", async (assert: Assert) => {
 });
 
 QUnit.test("itemPress fires on Enter keydown", async (assert: Assert) => {
-	const item = makeItem({ gridX: 1, gridY: 1, label: "A" });
+	const item = makeItem({ gridX: 1, gridY: 1, title: "A" });
 	const grid = makeGrid({ maxCols: 2, maxRows: 2, items: [item] });
 
 	let calls = 0;
@@ -400,7 +400,7 @@ for (const [name, key, keyCode] of [
 	QUnit.test(
 		`itemPress fires on Shift+${name} with shiftKey in browserEvent`,
 		async (assert: Assert) => {
-			const item = makeItem({ gridX: 1, gridY: 1, label: "A" });
+			const item = makeItem({ gridX: 1, gridY: 1, title: "A" });
 			const grid = makeGrid({ maxCols: 2, maxRows: 2, items: [item] });
 			const shiftKeys: boolean[] = [];
 			grid.attachItemPress((oEvent: unknown) => {
@@ -464,8 +464,8 @@ QUnit.test("focus restored across invalidation", async (assert: Assert) => {
 		maxCols: 3,
 		maxRows: 3,
 		items: [
-			makeItem({ gridX: 1, gridY: 1, label: "A" }),
-			makeItem({ gridX: 2, gridY: 2, label: "B" }),
+			makeItem({ gridX: 1, gridY: 1, title: "A" }),
+			makeItem({ gridX: 2, gridY: 2, title: "B" }),
 		],
 	});
 	const root = await placeInDom(grid);
@@ -505,7 +505,7 @@ QUnit.test(
 		const grid = makeGrid({
 			maxCols: 2,
 			maxRows: 2,
-			items: [makeItem({ gridX: 1, gridY: 1, label: "A" })],
+			items: [makeItem({ gridX: 1, gridY: 1, title: "A" })],
 		});
 		assert.notOk(grid.getItemNavigation(), "_itemNavigation is absent before first render");
 		await placeInDom(grid);
@@ -520,7 +520,7 @@ QUnit.test("delegate reused across re-renders (not recreated)", async (assert: A
 	const grid = makeGrid({
 		maxCols: 2,
 		maxRows: 2,
-		items: [makeItem({ gridX: 1, gridY: 1, label: "A" })],
+		items: [makeItem({ gridX: 1, gridY: 1, title: "A" })],
 	});
 	await placeInDom(grid);
 
@@ -582,11 +582,11 @@ async function makeSpanGrid(): Promise<SpanGrid> {
 		maxRows: 2,
 		showPlaceholders: false,
 		items: [
-			makeItem({ gridX: 1, gridY: 1, spanX: 2, label: "A" }),
-			makeItem({ gridX: 3, gridY: 1, label: "B" }),
-			makeItem({ gridX: 1, gridY: 2, label: "C" }),
-			makeItem({ gridX: 2, gridY: 2, label: "D" }),
-			makeItem({ gridX: 3, gridY: 2, label: "E" }),
+			makeItem({ gridX: 1, gridY: 1, spanX: 2, title: "A" }),
+			makeItem({ gridX: 3, gridY: 1, title: "B" }),
+			makeItem({ gridX: 1, gridY: 2, title: "C" }),
+			makeItem({ gridX: 2, gridY: 2, title: "D" }),
+			makeItem({ gridX: 3, gridY: 2, title: "E" }),
 		],
 	});
 	const root = await placeInDom(grid);
@@ -790,7 +790,7 @@ QUnit.test("keys pressed inside a nested input are left to the input", async (as
 	const grid = makeGrid({
 		maxCols: 2,
 		maxRows: 1,
-		items: [item, makeItem({ gridX: 2, gridY: 1, label: "B" })],
+		items: [item, makeItem({ gridX: 2, gridY: 1, title: "B" })],
 	});
 	await placeInDom(grid);
 	const inner = input.getFocusDomRef() as HTMLElement;
@@ -866,51 +866,43 @@ QUnit.test(
 // ============================================================
 QUnit.module("DynamicGrid - state class suffix contract");
 
-QUnit.test('default status ("") emits no --{status} class', async (assert: Assert) => {
+QUnit.test('default state ("") emits no --{state} class', async (assert: Assert) => {
 	const grid = makeGrid({
 		maxCols: 2,
 		maxRows: 2,
-		items: [makeItem({ gridX: 1, gridY: 1, label: "A" })],
+		items: [makeItem({ gridX: 1, gridY: 1, title: "A" })],
 	});
 	const root = await placeInDom(grid);
 	const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']");
 	assert.ok(cell, "Cell rendered");
 	const classList = Array.from(cell!.classList);
 	const offending = classList.filter((c) => c.startsWith("ui5MiscUtilDynamicGridCell--"));
-	assert.deepEqual(offending, [], "No state-suffix class emitted for default status");
+	assert.deepEqual(offending, [], "No state-suffix class emitted for default state");
 	grid.destroy();
 });
 
-QUnit.test(
-	"non-empty status emits ui5MiscUtilDynamicGridCell--{status}",
-	async (assert: Assert) => {
-		const grid = makeGrid({
-			maxCols: 2,
-			maxRows: 2,
-			items: [makeItem({ gridX: 1, gridY: 1, label: "A", status: "warning" })],
-		});
-		const root = await placeInDom(grid);
-		const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']");
-		assert.ok(
-			cell?.classList.contains("ui5MiscUtilDynamicGridCell--warning"),
-			"warning suffix",
-		);
-		grid.destroy();
-	},
-);
+QUnit.test("non-empty state emits ui5MiscUtilDynamicGridCell--{state}", async (assert: Assert) => {
+	const grid = makeGrid({
+		maxCols: 2,
+		maxRows: 2,
+		items: [makeItem({ gridX: 1, gridY: 1, title: "A", state: "warning" })],
+	});
+	const root = await placeInDom(grid);
+	const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']");
+	assert.ok(cell?.classList.contains("ui5MiscUtilDynamicGridCell--warning"), "warning suffix");
+	grid.destroy();
+});
 
-QUnit.test("built-in status rules use the ValueState family tokens", async (assert: Assert) => {
-	const statuses = ["error", "warning", "success", "information"];
+QUnit.test("built-in state rules use the ValueState family tokens", async (assert: Assert) => {
+	const states = ["error", "warning", "success", "information"];
 	const tokens = ["Error", "Warning", "Success", "Information"];
 	const grid = makeGrid({
 		maxCols: 4,
 		maxRows: 1,
-		items: statuses.map((status, i) =>
-			makeItem({ gridX: i + 1, gridY: 1, label: "A", status }),
-		),
+		items: states.map((state, i) => makeItem({ gridX: i + 1, gridY: 1, title: "A", state })),
 	});
 	const root = await placeInDom(grid);
-	statuses.forEach((status, i) => {
+	states.forEach((state, i) => {
 		const cell = root.querySelector<HTMLElement>(`[data-grid-key='${i + 1}-1']`)!;
 		const probe = document.createElement("div");
 		probe.style.cssText = `background: var(--sap${tokens[i]}Background); border: 1px solid var(--sap${tokens[i]}BorderColor); color: var(--sapTextColor)`;
@@ -920,27 +912,27 @@ QUnit.test("built-in status rules use the ValueState family tokens", async (asse
 		assert.notStrictEqual(
 			want.backgroundColor,
 			"rgba(0, 0, 0, 0)",
-			`${status}: theme token resolved`,
+			`${state}: theme token resolved`,
 		);
-		assert.strictEqual(got.backgroundColor, want.backgroundColor, `${status}: background`);
-		assert.strictEqual(got.borderTopColor, want.borderTopColor, `${status}: border color`);
-		assert.strictEqual(got.color, want.color, `${status}: text color`);
+		assert.strictEqual(got.backgroundColor, want.backgroundColor, `${state}: background`);
+		assert.strictEqual(got.borderTopColor, want.borderTopColor, `${state}: border color`);
+		assert.strictEqual(got.color, want.color, `${state}: text color`);
 		probe.remove();
 	});
 	grid.destroy();
 });
 
-QUnit.test("custom status string emits as suffix verbatim", async (assert: Assert) => {
+QUnit.test("custom state string emits as suffix verbatim", async (assert: Assert) => {
 	const grid = makeGrid({
 		maxCols: 2,
 		maxRows: 2,
-		items: [makeItem({ gridX: 1, gridY: 1, label: "A", status: "consumer-state" })],
+		items: [makeItem({ gridX: 1, gridY: 1, title: "A", state: "consumer-state" })],
 	});
 	const root = await placeInDom(grid);
 	const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']");
 	assert.ok(
 		cell?.classList.contains("ui5MiscUtilDynamicGridCell--consumer-state"),
-		"Consumer status emits verbatim suffix",
+		"Consumer state emits verbatim suffix",
 	);
 	grid.destroy();
 });
@@ -956,7 +948,7 @@ QUnit.test(
 		// Models a nested interactive (sap.m.CheckBox, Switch, ...) inside a cell
 		// having handled the tap in its own ontap and called setMarked(); the
 		// outer DynamicGrid.ontap must observe the marker and not fire itemPress.
-		const item = makeItem({ gridX: 1, gridY: 1, label: "A" });
+		const item = makeItem({ gridX: 1, gridY: 1, title: "A" });
 		const grid = makeGrid({ maxCols: 2, maxRows: 2, items: [item] });
 		let calls = 0;
 		grid.attachItemPress(() => {
@@ -1000,10 +992,10 @@ QUnit.test(
 			maxCols: 2,
 			maxRows: 2,
 			items: [
-				makeItem({ gridX: 1, gridY: 1, label: "A" }),
+				makeItem({ gridX: 1, gridY: 1, title: "A" }),
 				makeItem({ gridX: 2, gridY: 1, present: false, fillDirection: "None" }),
-				makeItem({ gridX: 1, gridY: 2, label: "C" }),
-				makeItem({ gridX: 2, gridY: 2, label: "D" }),
+				makeItem({ gridX: 1, gridY: 2, title: "C" }),
+				makeItem({ gridX: 2, gridY: 2, title: "D" }),
 			],
 		});
 		const root = await placeInDom(grid);
@@ -1022,9 +1014,9 @@ QUnit.test("absent item with fillDirection=Row redistributes neighbors", async (
 		maxCols: 3,
 		maxRows: 1,
 		items: [
-			makeItem({ gridX: 1, gridY: 1, label: "A" }),
+			makeItem({ gridX: 1, gridY: 1, title: "A" }),
 			makeItem({ gridX: 2, gridY: 1, present: false, fillDirection: "Row" }),
-			makeItem({ gridX: 3, gridY: 1, label: "C" }),
+			makeItem({ gridX: 3, gridY: 1, title: "C" }),
 		],
 	});
 	await placeInDom(grid);
@@ -1051,8 +1043,8 @@ QUnit.test(
 			maxCols: 4,
 			maxRows: 1,
 			items: [
-				makeItem({ gridX: 1, gridY: 1, label: "A" }),
-				makeItem({ gridX: 2, gridY: 1, label: "B" }),
+				makeItem({ gridX: 1, gridY: 1, title: "A" }),
+				makeItem({ gridX: 2, gridY: 1, title: "B" }),
 				makeItem({
 					gridX: 3,
 					gridY: 1,
@@ -1060,7 +1052,7 @@ QUnit.test(
 					fillDirection: "Row",
 					fillScope: "Neighbors",
 				}),
-				makeItem({ gridX: 4, gridY: 1, label: "D" }),
+				makeItem({ gridX: 4, gridY: 1, title: "D" }),
 			],
 		});
 		await placeInDom(grid);

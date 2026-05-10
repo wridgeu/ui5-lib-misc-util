@@ -1270,7 +1270,7 @@ Items are bound with `gridX`/`gridY` (1-based coordinates), `spanX`/`spanY`, and
     <gridvis:DynamicGridItem gridX="{gridX}" gridY="{gridY}"
         spanX="{spanX}" spanY="{spanY}" present="{present}"
         fillDirection="{fillDirection}" fillScope="{fillScope}"
-        label="{label}" sublabel="{sublabel}" status="{status}"
+        title="{title}" subtitle="{subtitle}" state="{state}"
         customClass="{= ${/selectedKeys}.indexOf(${gridX} + '-' + ${gridY}) !== -1 ? 'ui5MiscUtilDynamicGridCell--playgroundSelected' : '' }" />
 </gridvis:DynamicGrid>
 ```

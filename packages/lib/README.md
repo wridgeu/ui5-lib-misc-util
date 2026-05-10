@@ -1030,8 +1030,8 @@ The structured identifiers on each slot (`gridX`, `gridY`, `spanX`, `spanY`, `pr
       gridX="{gridX}" gridY="{gridY}"
       spanX="{spanX}" spanY="{spanY}"
       present="{present}"
-      label="{label}" sublabel="{sublabel}"
-      status="{status}" />
+      title="{title}" subtitle="{subtitle}"
+      state="{state}" />
   </gridvis:DynamicGrid>
 </mvc:View>
 ```
@@ -1072,9 +1072,9 @@ The structured identifiers on each slot (`gridX`, `gridY`, `spanX`, `spanY`, `pr
 | `present`       | `boolean`                                         | `true`  | Whether the cell occupies its slot. When `false`, the item's space is redistributed according to `fillDirection` / `fillScope`. |
 | `fillDirection` | `ui5.misc.util.gridvis.dynamicgrid.FillDirection` | `"Row"` | Redistribution hint: `"None"`, `"Row"`, `"Column"`.                                                                             |
 | `fillScope`     | `ui5.misc.util.gridvis.dynamicgrid.FillScope`     | `"All"` | Redistribution scope: `"All"` or `"Neighbors"`.                                                                                 |
-| `label`         | `string`                                          | `""`    | Primary label text.                                                                                                             |
-| `sublabel`      | `string`                                          | `""`    | Secondary label text.                                                                                                           |
-| `status`        | `string`                                          | `""`    | State class suffix (see [State styling contract](#state-styling-contract)).                                                     |
+| `title`         | `string`                                          | `""`    | Primary label text.                                                                                                             |
+| `subtitle`      | `string`                                          | `""`    | Secondary label text.                                                                                                           |
+| `state`         | `string`                                          | `""`    | State class suffix (see [State styling contract](#state-styling-contract)).                                                     |
 | `customClass`   | `string`                                          | `""`    | Additional CSS class appended to the cell root.                                                                                 |
 
 | Aggregation | Cardinality | Type                                        |
@@ -1100,7 +1100,7 @@ The canonical behavioural reference is the snapshot fixture at [`test/qunit/grid
 
 #### Styling contract
 
-`DynamicGridItem.status` writes `ui5MiscUtilDynamicGridCell--{status}` on the cell. Defaults ship for the four lowercase ValueState names; any other string is consumer-defined and requires consumer CSS. See the [State styling contract](#state-styling-contract) for the full contract and override recipe.
+`DynamicGridItem.state` writes `ui5MiscUtilDynamicGridCell--{state}` on the cell. Defaults ship for the four lowercase ValueState names; any other string is consumer-defined and requires consumer CSS. See the [State styling contract](#state-styling-contract) for the full contract and override recipe.
 
 For an example of consumer-defined states (`occupied`, `empty`, `reserved`, `picked`, etc.), see [`packages/demo-app/webapp/css/gridvis-dynamicgrid-states.css`](../demo-app/webapp/css/gridvis-dynamicgrid-states.css).
 
@@ -1127,7 +1127,7 @@ Library CSS loads first, so consumer overrides win on cascade order without `!im
 - The root element carries `role="list"`; the `ariaLabelledBy` association is emitted as `aria-labelledby`, and the standard `tooltip` property emits the hover-text `title` attribute.
 - Item cells and placeholders are `role="listitem"` with no positional ARIA attributes (`aria-colindex` etc.). Keyboard navigation reads positions from `data-grid-key` / `data-grid-placeholder-key` and `data-grid-span-x` / `data-grid-span-y`. Placeholders are labelled "Empty position, column {x}, row {y}".
 - Placeholders are keyboard-reachable: the control's own arrow-key handlers traverse cells **and** placeholders spatially; a `NoNavigationItemDelegate` (an `ItemNavigation` subclass with its key handlers disabled) manages the roving tabindex.
-- When `content` is empty, a cell's `aria-label` is composed from `label` + `sublabel` + `status`; consumers supplying custom content own its labelling. A non-empty `status` also renders as visually hidden text (`<itemId>-a11yState`), so custom-content cells still announce it.
+- When `content` is empty, a cell's `aria-label` is composed from `title` + `subtitle` + `state`; consumers supplying custom content own its labelling. A non-empty `state` also renders as visually hidden text (`<itemId>-a11yState`), so custom-content cells still announce it.
 - The focused cell's key is recorded on `focusin` (click, Tab, `focus()` or arrow keys), and `onAfterRendering` keeps that cell as the only `tabindex="0"` stop; the grid root is `tabindex="-1"` whenever cells exist. Focus itself is restored across re-rendering by UI5's `getFocusInfo` / `applyFocusInfo` hooks (placeholders via their `data-grid-placeholder-key`).
 
 #### Future improvements
@@ -1146,9 +1146,9 @@ Not yet scheduled:
 | `gridX`, `gridY`           | Bin coordinates. `OP_WAREHOUSESTORAGEBIN_0001` exposes `StorageBin` and the `StorageType`/`StorageSection` parents, but not direct row/column scalars; consumers parse the bin coordinate out of `StorageBin` (typical EWM convention) or supply via a CDS extension. |
 | `spanX`, `spanY`           | Default `1`. Bins that occupy multiple physical compartments override; otherwise omit.                                                                                                                                                                                |
 | `present`                  | Derived from bin existence, or `StorageBinIsBlocked` for the inverse. Absent bins yield space according to `fillDirection`.                                                                                                                                           |
-| `label`                    | `StorageBin` (bin number) or any short scalar.                                                                                                                                                                                                                        |
-| `sublabel`                 | `BinAccessType`, occupancy counts, or any short scalar via expression binding.                                                                                                                                                                                        |
-| `status`                   | A consumer-defined string mapped to a CSS-class suffix (e.g. `StorageBinIsBlocked` resolved to one of the four ValueState lowercase names plus consumer states).                                                                                                      |
+| `title`                    | `StorageBin` (bin number) or any short scalar.                                                                                                                                                                                                                        |
+| `subtitle`                 | `BinAccessType`, occupancy counts, or any short scalar via expression binding.                                                                                                                                                                                        |
+| `state`                    | A consumer-defined string mapped to a CSS-class suffix (e.g. `StorageBinIsBlocked` resolved to one of the four ValueState lowercase names plus consumer states).                                                                                                      |
 
 The demo-app does not ship a V4 storage-bin mockserver: V4 demo coverage at the gridvis-family level is provided by the `AdvancedTablar` HU demo. `DynamicGrid`'s binding contract is one-way only, so a V4 demo would re-test shared UI5 binding plumbing.
 
@@ -2475,7 +2475,7 @@ try {
 
 ## State styling contract
 
-Each `gridvis` control writes its `state` (or `status`, on `DynamicGridItem`) property onto the DOM as a CSS class suffix. The library ships default styling only for the four lowercase ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`); pass the lowercase form to hit the built-in defaults. Any other string is a consumer-defined state with no library CSS; the control emits the class on the cell, consumer CSS provides the rule.
+Each `gridvis` control writes its `state` property onto the DOM as a CSS class suffix. The library ships default styling only for the four lowercase ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`); pass the lowercase form to hit the built-in defaults. Any other string is a consumer-defined state with no library CSS; the control emits the class on the cell, consumer CSS provides the rule.
 
 Reserved suffixes (modifiers the library emits itself; do not use as `state`): `ToteSegment`: `selected`, `empty`, `sharp`. `AdvancedTablarItem`: `sharp`, `locked`, `keyboardDragging`, `resizeAxisX`, `resizeAxisY`. `TablarItem`: `sharp`, `locked`, `keyboardDragging`.
 
@@ -2483,7 +2483,7 @@ Reserved suffixes (modifiers the library emits itself; do not use as `state`): `
 | --------------------------------------- | -------- | ---------------------------------------- | --------------------------------------------------------------------- |
 | `AdvancedTablar` / `AdvancedTablarItem` | `state`  | `ui5MiscUtilAdvancedTablarCell--{state}` | Border + background per ValueState (see table below).                 |
 | `Tablar` / `TablarItem`                 | `state`  | `ui5MiscUtilTablarCell--{state}`         | Border + background per ValueState (same tokens as `AdvancedTablar`). |
-| `DynamicGrid` / `DynamicGridItem`       | `status` | `ui5MiscUtilDynamicGridCell--{status}`   | Border + background per ValueState (same tokens).                     |
+| `DynamicGrid` / `DynamicGridItem`       | `state`  | `ui5MiscUtilDynamicGridCell--{state}`    | Border + background per ValueState (same tokens).                     |
 | `Tote` / `ToteSegment`                  | `state`  | `ui5MiscUtilToteSegment--{state}`        | Border + background per ValueState (same tokens).                     |
 
 The four ValueState defaults reference SAP theme CSS custom properties:

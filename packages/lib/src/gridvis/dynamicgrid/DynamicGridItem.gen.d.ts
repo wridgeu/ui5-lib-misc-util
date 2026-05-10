@@ -18,15 +18,15 @@ declare module "./DynamicGridItem" {
         present?: boolean | PropertyBindingInfo | `{${string}}`;
         fillDirection?: FillDirection | PropertyBindingInfo | `{${string}}`;
         fillScope?: FillScope | PropertyBindingInfo | `{${string}}`;
-        label?: string | PropertyBindingInfo;
-        sublabel?: string | PropertyBindingInfo;
+        title?: string | PropertyBindingInfo;
+        subtitle?: string | PropertyBindingInfo;
 
         /**
-         * Status string written as the CSS class suffix
-        `ui5MiscUtilDynamicGridCell--{status}` on the cell. See
+         * State string written as the CSS class suffix
+        `ui5MiscUtilDynamicGridCell--{state}` on the cell. See
         [State styling contract](../../../README.md#state-styling-contract).
          */
-        status?: string | PropertyBindingInfo;
+        state?: string | PropertyBindingInfo;
         customClass?: string | PropertyBindingInfo;
         content?: Control[] | Control | AggregationBindingInfo | `{${string}}`;
     }
@@ -180,76 +180,76 @@ declare module "./DynamicGridItem" {
          */
         setFillScope(fillScope: FillScope): this;
 
-        // property: label
+        // property: title
 
         /**
-         * Gets current value of property "label".
+         * Gets current value of property "title".
          *
          * Default value is: ""
-         * @returns Value of property "label"
+         * @returns Value of property "title"
          */
-        getLabel(): string;
+        getTitle(): string;
 
         /**
-         * Sets a new value for property "label".
+         * Sets a new value for property "title".
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
          * Default value is: ""
-         * @param [label=""] New value for property "label"
+         * @param [title=""] New value for property "title"
          * @returns Reference to "this" in order to allow method chaining
          */
-        setLabel(label: string): this;
+        setTitle(title: string): this;
 
-        // property: sublabel
+        // property: subtitle
 
         /**
-         * Gets current value of property "sublabel".
+         * Gets current value of property "subtitle".
          *
          * Default value is: ""
-         * @returns Value of property "sublabel"
+         * @returns Value of property "subtitle"
          */
-        getSublabel(): string;
+        getSubtitle(): string;
 
         /**
-         * Sets a new value for property "sublabel".
+         * Sets a new value for property "subtitle".
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
          * Default value is: ""
-         * @param [sublabel=""] New value for property "sublabel"
+         * @param [subtitle=""] New value for property "subtitle"
          * @returns Reference to "this" in order to allow method chaining
          */
-        setSublabel(sublabel: string): this;
+        setSubtitle(subtitle: string): this;
 
-        // property: status
+        // property: state
 
         /**
-         * Gets current value of property "status".
+         * Gets current value of property "state".
          *
-         * Status string written as the CSS class suffix
-        `ui5MiscUtilDynamicGridCell--{status}` on the cell. See
+         * State string written as the CSS class suffix
+        `ui5MiscUtilDynamicGridCell--{state}` on the cell. See
         [State styling contract](../../../README.md#state-styling-contract).
          *
          * Default value is: ""
-         * @returns Value of property "status"
+         * @returns Value of property "state"
          */
-        getStatus(): string;
+        getState(): string;
 
         /**
-         * Sets a new value for property "status".
+         * Sets a new value for property "state".
          *
-         * Status string written as the CSS class suffix
-        `ui5MiscUtilDynamicGridCell--{status}` on the cell. See
+         * State string written as the CSS class suffix
+        `ui5MiscUtilDynamicGridCell--{state}` on the cell. See
         [State styling contract](../../../README.md#state-styling-contract).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
          * Default value is: ""
-         * @param [status=""] New value for property "status"
+         * @param [state=""] New value for property "state"
          * @returns Reference to "this" in order to allow method chaining
          */
-        setStatus(status: string): this;
+        setState(state: string): this;
 
         // property: customClass
 
