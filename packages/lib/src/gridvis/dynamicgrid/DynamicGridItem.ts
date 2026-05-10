@@ -52,12 +52,7 @@ export default class DynamicGridItem extends Element {
 		return `${this.getGridX()}-${this.getGridY()}`;
 	}
 
-	/** Returns the `gridX-gridY` cell key for a given item. */
-	static keyOf(item: DynamicGridItem): string {
-		return item.getKey();
-	}
-
-	/** Returns the `x-y` cell key for given coordinates. */
+	/** Returns the `x-y` cell key for raw coordinates (when no item is in hand). */
 	static keyOfXY(x: number, y: number): string {
 		return `${x}-${y}`;
 	}

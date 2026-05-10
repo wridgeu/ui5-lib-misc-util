@@ -57,16 +57,6 @@ QUnit.test('getKey returns "<gridX>-<gridY>"', (assert: Assert) => {
 	item.destroy();
 });
 
-QUnit.test("static keyOf matches instance getKey", (assert: Assert) => {
-	const item = createItem({ gridX: 4, gridY: 9 });
-	assert.strictEqual(
-		DynamicGridItem.keyOf(item),
-		item.getKey(),
-		"keyOf(item) equals item.getKey()",
-	);
-	item.destroy();
-});
-
 QUnit.test("static keyOfXY builds the same key", (assert: Assert) => {
 	assert.strictEqual(DynamicGridItem.keyOfXY(2, 3), "2-3", "keyOfXY joins coords with a dash");
 });

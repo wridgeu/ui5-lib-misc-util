@@ -1084,8 +1084,7 @@ The structured identifiers on each slot (`gridX`, `gridY`, `spanX`, `spanY`, `pr
 Methods:
 
 - `getKey()`: returns the `"{gridX}-{gridY}"` cell key.
-- `static keyOf(item)`: returns the cell key for an item.
-- `static keyOfXY(x, y)`: returns the `"{x}-{y}"` cell key for raw coordinates.
+- `static keyOfXY(x, y)`: returns the `"{x}-{y}"` cell key for raw coordinates (when no item is in hand).
 - `toEngineItem()`: snapshot of the element as a plain `EngineItem` consumed by `GridEngine`.
 
 #### Engine overview: Adaptive Track Redistribution (ATR)
@@ -2285,7 +2284,7 @@ The recommended approach is to validate at that boundary using a schema-validato
 | Validator | Homepage                            | npm                                                | Repository                                                        | Notes                                                          |
 | --------- | ----------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------- |
 | Zod       | [zod.dev](https://zod.dev/)         | [`zod`](https://www.npmjs.com/package/zod)         | [colinhacks/zod](https://github.com/colinhacks/zod)               | Mature, broad ecosystem, larger bundle.                        |
-| Valibot   | [valibot.dev](https://valibot.dev/) | [`valibot`](https://www.npmjs.com/package/valibot) | [fabian-hiller/valibot](https://github.com/fabian-hiller/valibot) | Modular pipelines, very small bundle.                          |
+| Valibot   | [valibot.dev](https://valibot.dev/) | [`valibot`](https://www.npmjs.com/package/valibot) | [fabian-hiller/valibot](https://github.com/fabian-hiller/valibot) | Modular pipelines, lean bundle.                                |
 | ArkType   | [arktype.io](https://arktype.io/)   | [`arktype`](https://www.npmjs.com/package/arktype) | [arktypeio/arktype](https://github.com/arktypeio/arktype)         | Schema-as-TypeScript-syntax, optimised for editor and runtime. |
 
 Other Standard Schema-conformant validators exist (the spec's repository keeps a current list); pick whichever your project already uses, or that fits your bundle and ergonomic budget. The call-site shape is similar across them. This library does not depend on any of them and does not expose a wrapper around them.
