@@ -4,10 +4,21 @@ import type Filter from "sap/ui/model/Filter";
 import type Sorter from "sap/ui/model/Sorter";
 import type ODataModel from "sap/ui/model/odata/v2/ODataModel";
 
-/** Tracker for an in-flight V2 request: on destroy, rejects the wrapper Promise and then aborts the underlying handle. `abort` is set once `runRequest` returns the V2 handle; before that, destroy only rejects. `label` identifies the call site (e.g. `read /Products`) in destroy rejection messages. */
-type PendingHandle = { abort?: () => void; reject(reason: unknown): void; label: string };
+/**
+ * Tracker for an in-flight V2 request. `settle.resolve` / `settle.reject` are
+ * idempotent and self-removing: the first call sets `done`, drops the entry
+ * from `_pendingHandles`, and forwards to the wrapper Promise; subsequent
+ * calls are no-ops. `abort` is set once `runRequest` returns the V2 handle;
+ * before that, `destroy()` can only reject. `label` identifies the call site
+ * (e.g. `read /Products`) in destroy rejection messages.
+ */
+type PendingHandle<T = unknown> = {
+	abort?: () => void;
+	settle: Settle<T>;
+	label: string;
+};
 
-/** Auto-releasing settle hooks handed to `_gatedExec` callers. The first call to `resolve` or `reject` removes the pending entry from `_pendingHandles`; subsequent calls are no-ops. */
+/** Idempotent settle hooks. The first call to `resolve` or `reject` wins; the rest are no-ops. */
 type Settle<T> = { resolve(value: T): void; reject(reason: unknown): void };
 
 /** HTTP methods supported by OData function imports. */
@@ -138,7 +149,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 
 	private readonly _model: ODataModel;
 
-	private _pendingHandles: Set<PendingHandle> = new Set();
+	private _pendingHandles: Set<PendingHandle<unknown>> = new Set();
 
 	private _destroyed = false;
 
@@ -196,23 +207,31 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 */
 	private _gatedExec<T>(label: string, runRequest: (settle: Settle<T>) => unknown): Promise<T> {
 		return new Promise<T>((resolveOuter, rejectOuter) => {
-			const pending: PendingHandle = { reject: rejectOuter, label };
-			const finish =
-				<R>(fn: (value: R) => void) =>
-				(value: R): void => {
-					this._pendingHandles.delete(pending);
-					fn(value);
-				};
-			const settle: Settle<T> = {
-				resolve: finish(resolveOuter),
-				reject: finish(rejectOuter),
+			let done = false;
+			const pending: PendingHandle<T> = {
+				label,
+				settle: {
+					resolve: (value) => {
+						if (done) return;
+						done = true;
+						this._pendingHandles.delete(pending as PendingHandle<unknown>);
+						resolveOuter(value);
+					},
+					reject: (reason) => {
+						if (done) return;
+						done = true;
+						this._pendingHandles.delete(pending as PendingHandle<unknown>);
+						rejectOuter(reason);
+					},
+				},
 			};
-			this._pendingHandles.add(pending);
+			this._pendingHandles.add(pending as PendingHandle<unknown>);
 			this._metadataGate().then(() => {
+				if (done) return;
 				if (this._destroyed) return;
-				const handle = runRequest(settle) as { abort?: () => void } | undefined;
-				if (handle?.abort) pending.abort = handle.abort.bind(handle);
-			}, settle.reject);
+				const handle = runRequest(pending.settle) as { abort?: () => void } | undefined;
+				if (!done && handle?.abort) pending.abort = handle.abort.bind(handle);
+			}, pending.settle.reject);
 		});
 	}
 
@@ -264,13 +283,16 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 */
 	public override destroy(): void {
 		this._destroyed = true;
-		for (const entry of this._pendingHandles) {
-			entry.reject(
+		// Snapshot before iterating: each settle.reject removes its own entry
+		// from _pendingHandles, which would invalidate the iterator otherwise.
+		const inFlight = [...this._pendingHandles];
+		this._pendingHandles.clear();
+		for (const entry of inFlight) {
+			entry.settle.reject(
 				new Error(`ODataV2ModelPromisifier destroyed; aborted in-flight ${entry.label}`),
 			);
 			entry.abort?.();
 		}
-		this._pendingHandles.clear();
 
 		const deferredGroups = this._model.getDeferredGroups();
 		const filtered = deferredGroups.filter(
