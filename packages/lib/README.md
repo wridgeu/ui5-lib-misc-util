@@ -1137,11 +1137,11 @@ Not yet scheduled:
 - Layout cache across content-only renders: diff the item topology and skip engine re-runs when only per-cell display fields changed.
 - Extended Change Detection on the `items` aggregation: preserve cell DOM (and its internal state) across model updates that do not mutate topology.
 
-#### Binding against OData V4 (EWM)
+#### Possible mapping if you wire your own V4 source
 
-`DynamicGrid` is read-only at the control level: no drag, no resize, no write-back path. All `DynamicGridItem` properties bind one-way. Unlike the other gridvis controls, the natural V4 shape for EWM scenarios is the **storage-bin** collection, not the handling-unit collection: `DynamicGrid` was conceived for shelf and freezer-compartment visualizations where each cell is a physical bin (the bin layout is typically encoded in the bin name and resolved consumer-side). The closest standard service is `OP_WAREHOUSESTORAGEBIN_0001`.
+`DynamicGrid` is read-only at the control level: no drag, no resize, no write-back path. All `DynamicGridItem` properties bind one-way. The control is layout-only and storage-agnostic; the table below sketches one mapping (storage-bin scenarios, e.g. via `OP_WAREHOUSESTORAGEBIN_0001`) for orientation. Other shapes work equally well.
 
-| `DynamicGridItem` property | EWM source                                                                                                                                                                                                                                                            |
+| `DynamicGridItem` property | Possible source                                                                                                                                                                                                                                                       |
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `gridX`, `gridY`           | Bin coordinates. `OP_WAREHOUSESTORAGEBIN_0001` exposes `StorageBin` and the `StorageType`/`StorageSection` parents, but not direct row/column scalars; consumers parse the bin coordinate out of `StorageBin` (typical EWM convention) or supply via a CDS extension. |
 | `spanX`, `spanY`           | Default `1`. Bins that occupy multiple physical compartments override; otherwise omit.                                                                                                                                                                                |
@@ -1738,13 +1738,6 @@ The `gridvis` family ships four sibling controls that answer related-but-distinc
 | Typical use case         | Shelf / freezer layout view | Baseline shelf / freezer         | Pick-to-tote, put-to-tote                  | Backend-topological grids                     |
 
 For an introduction to handling units, logical positions, and the warehouse flows in which these controls appear, see [`gridvis/tote` § Domain context](#tote-domain-context).
-
-> **On the roadmap.** A few HU-adjacent additions are planned for upcoming
-> releases: a reusable `huident` formatter, custom handling-unit input controls
-> that extend the sap.m baseline (`HUInput`, `HUComboBox`, etc.) with
-> check-digit validation and EWM-style parsing, and a small set of related
-> helpers. Expect them under a new `hu` module alongside the existing
-> `gridvis` family.
 
 ### Shared types
 
