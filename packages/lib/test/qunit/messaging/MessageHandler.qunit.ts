@@ -2241,3 +2241,142 @@ QUnit.test(
 		);
 	},
 );
+
+// ============================================================
+// Module: MessageHandler - destroy fires pending consumer callbacks
+// ============================================================
+// `UI5 Dialog.destroy()` does not fire `afterClose`, so a `showMessageView`
+// or `confirm` whose dialog is still on screen at destroy time would silently
+// drop the consumer's onClose callback. That hangs awaited Promises and
+// leaves consumer-side cleanup unrun. destroy() now invokes any pending
+// callback with the documented "library-driven close" sentinel before
+// tearing the dialog down.
+QUnit.module("MessageHandler - destroy fires pending consumer callbacks");
+
+QUnit.test(
+	"showMessageView onClose fires with (closedByUser=false, replaced=true) on destroy",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Dialog.prototype, "open");
+		const handler = new MessageHandler();
+		const onClose = this.spy();
+
+		handler.showMessageView([makeMessage({ type: MessageType.Error, text: "boom" })], {
+			onClose,
+		});
+
+		assert.ok(internals(handler)._activeMessageViewDialog, "Dialog is active before destroy");
+
+		handler.destroy();
+
+		assert.strictEqual(onClose.callCount, 1, "onClose invoked exactly once from destroy");
+		assert.strictEqual(
+			onClose.firstCall.args[0],
+			false,
+			"closedByUser=false (library-driven, not user-driven)",
+		);
+		assert.strictEqual(
+			onClose.firstCall.args[1],
+			true,
+			"replaced=true sentinel signals library-driven teardown",
+		);
+	},
+);
+
+QUnit.test(
+	"showMessageView onClose is NOT double-fired if afterClose still runs",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		// Sequence: destroy fires onClose once. The dialog's afterClose
+		// closure still references `options.onClose` via capture, but the
+		// pre-existing `_destroyed` guard inside afterClose skips the
+		// consumer callback. Net: exactly one invocation, never two.
+		this.stub(Dialog.prototype, "open");
+		const handler = new MessageHandler();
+		const onClose = this.spy();
+
+		handler.showMessageView([makeMessage({ type: MessageType.Error, text: "boom" })], {
+			onClose,
+		});
+		const dialog = internals(handler)._activeMessageViewDialog;
+		assert.ok(dialog, "Dialog captured pre-destroy");
+		handler.destroy();
+
+		// Best-effort attempt to fire afterClose against the (now destroyed)
+		// dialog. UI5 will no-op if the EventProvider registry is cleared;
+		// the assertion holds either way.
+		try {
+			dialog?.fireAfterClose({} as Parameters<Dialog["fireAfterClose"]>[0]);
+		} catch {
+			// Acceptable: post-destroy fireEvent may throw in future UI5.
+		}
+
+		assert.strictEqual(
+			onClose.callCount,
+			1,
+			"onClose still fired exactly once, not double-fired by afterClose",
+		);
+	},
+);
+
+QUnit.test(
+	"confirm onClose fires with -1 on destroy",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(MessageBox, "show");
+		const handler = new MessageHandler();
+		const onClose = this.spy();
+
+		handler.confirm({
+			text: "Proceed?",
+			actions: ["OK", "Cancel"],
+			onClose,
+		});
+
+		handler.destroy();
+
+		assert.strictEqual(
+			onClose.callCount,
+			1,
+			"confirm onClose invoked exactly once from destroy",
+		);
+		assert.strictEqual(
+			onClose.firstCall.args[0],
+			-1,
+			"index=-1 sentinel signals dismissal without action",
+		);
+	},
+);
+
+QUnit.test(
+	"confirm onClose is NOT fired again if user clicks after destroy",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const showStub = this.stub(MessageBox, "show");
+		const handler = new MessageHandler();
+		const onClose = this.spy();
+
+		handler.confirm({
+			text: "Proceed?",
+			actions: ["OK", "Cancel"],
+			onClose,
+		});
+
+		const opts = showStub.firstCall.args[1] as {
+			onClose: (selectedAction: string) => void;
+		};
+
+		handler.destroy();
+		// User dismisses the leftover MessageBox after destroy. The wrapper
+		// must short-circuit on `_destroyed` so the consumer callback does
+		// not fire against a torn-down owner component.
+		opts.onClose("OK");
+
+		assert.strictEqual(
+			onClose.callCount,
+			1,
+			"Total invocations stay at 1 (from destroy); post-destroy click is suppressed",
+		);
+		assert.strictEqual(
+			onClose.firstCall.args[0],
+			-1,
+			"The single invocation is the destroy-time -1",
+		);
+	},
+);

@@ -258,11 +258,13 @@ export interface IMessageViewOptions {
 	 * explicitly pressed the close button, `false` if the dialog was
 	 * dismissed by other means.
 	 *
-	 * `replaced` is `true` when the callback fires because a subsequent
+	 * `replaced` is `true` when the callback fires because the library
+	 * tore the dialog down on the consumer's behalf: a subsequent
 	 * `showMessageView` call replaced this dialog (see the
-	 * replace-the-latest semantics on {@link MessageHandler.showMessageView}).
-	 * In that case `closedByUser` is `false`. `replaced` is `undefined` on
-	 * the normal close path.
+	 * replace-the-latest semantics on {@link MessageHandler.showMessageView}),
+	 * or {@link MessageHandler.destroy} was called while the dialog was
+	 * still on screen. In both cases `closedByUser` is `false`.
+	 * `replaced` is `undefined` on the normal user-dismissal path.
 	 *
 	 * May return a Promise; rejections are logged via `Log.error` and
 	 * otherwise ignored. The library does not await.
@@ -284,7 +286,13 @@ export interface IConfirmOptions {
 	/** Index of the emphasized action button */
 	emphasizedAction?: number;
 	/**
-	 * Callback receiving the index of the selected action (-1 if dismissed).
+	 * Callback receiving the index of the selected action. Receives `-1`
+	 * when the dialog is dismissed without a deliberate action: user
+	 * pressed Esc / clicked the X / clicked outside, OR
+	 * {@link MessageHandler.destroy} was called while the confirm was
+	 * still on screen. A post-destroy click on the leftover MessageBox is
+	 * suppressed so the consumer callback never runs against a
+	 * torn-down owner component.
 	 *
 	 * May return a Promise; rejections are logged via `Log.error` and
 	 * otherwise ignored. The library does not await.
@@ -383,6 +391,12 @@ export default class MessageHandler extends MessageProcessor {
 	private _activeMessageViewOnClose:
 		| ((closedByUser: boolean, replaced?: boolean) => void | Promise<void>)
 		| null = null;
+	// confirm() opens a MessageBox via `MessageBox.show`, which does not
+	// return a handle to the underlying dialog. We track the consumer
+	// onClose here so destroy() can settle a still-on-screen confirm with
+	// the documented `-1` dismissal sentinel instead of leaving the
+	// awaited Promise hanging.
+	private _activeConfirmOnClose: ((selectedIndex: number) => void | Promise<void>) | null = null;
 	private _categorize: HttpErrorCategorizer;
 
 	/**
@@ -420,11 +434,19 @@ export default class MessageHandler extends MessageProcessor {
 	}
 
 	/**
-	 * Detaches every model subscription, closes any active MessageView dialog,
-	 * and tears down the MessageProcessor base. UI5's `MessageProcessor`
-	 * destroy hook calls `Messaging.unregisterMessageProcessor(this)`, which
+	 * Detaches every model subscription, settles any still-on-screen
+	 * showMessageView / confirm with the documented library-driven sentinel
+	 * (`replaced=true` for showMessageView, `-1` for confirm) so awaited
+	 * Promises resolve instead of hanging, destroys the backing dialogs, and
+	 * tears down the MessageProcessor base. UI5's `MessageProcessor` destroy
+	 * hook calls `Messaging.unregisterMessageProcessor(this)`, which
 	 * auto-removes every message scoped to this processor from the global
 	 * `MessageModel`. No explicit `clearMessages()` call needed.
+	 *
+	 * UI5 `Dialog.destroy()` does not fire `afterClose`, so without these
+	 * destroy-time callback invocations the consumer Promise would never
+	 * resolve. The `_destroyed` guard inside the existing afterClose / MessageBox
+	 * onClose closures prevents a double-fire if the framework ever changes.
 	 */
 	public override destroy(): void {
 		this._destroyed = true;
@@ -433,11 +455,36 @@ export default class MessageHandler extends MessageProcessor {
 		}
 		this._modelSubscriptions.clear();
 		this._releaseMessageModelObserver();
+
+		// Settle pending consumer callbacks BEFORE destroying the backing
+		// dialogs. Order matters: setting `_destroyed = true` above ensures
+		// any concurrent in-flight callbacks see the destroyed flag and
+		// short-circuit through `_onCallbackRejection`.
+		if (this._activeMessageViewOnClose) {
+			const onClose = this._activeMessageViewOnClose;
+			this._activeMessageViewOnClose = null;
+			const result = onClose(false, true);
+			if (result instanceof Promise) {
+				result.catch((error: unknown) =>
+					this._onCallbackRejection("ShowMessageView onClose", error),
+				);
+			}
+		}
+		if (this._activeConfirmOnClose) {
+			const onClose = this._activeConfirmOnClose;
+			this._activeConfirmOnClose = null;
+			const result = onClose(-1);
+			if (result instanceof Promise) {
+				result.catch((error: unknown) =>
+					this._onCallbackRejection("Confirm onClose", error),
+				);
+			}
+		}
+
 		if (this._activeMessageViewDialog) {
 			this._activeMessageViewDialog.destroy();
 			this._activeMessageViewDialog = null;
 		}
-		this._activeMessageViewOnClose = null;
 		super.destroy();
 	}
 
@@ -811,11 +858,21 @@ export default class MessageHandler extends MessageProcessor {
 				? options.actions[options.emphasizedAction]
 				: undefined;
 
+		this._activeConfirmOnClose = options.onClose;
+
 		MessageBox.confirm(options.text, {
 			title: options.title,
 			actions: options.actions,
 			emphasizedAction,
 			onClose: (selectedAction: string | null) => {
+				// If destroy() already invoked the callback with the `-1`
+				// sentinel, suppress this post-destroy click so the consumer
+				// callback does not run against a torn-down owner component
+				// and the callback is not double-fired.
+				if (this._destroyed) return;
+				if (this._activeConfirmOnClose === options.onClose) {
+					this._activeConfirmOnClose = null;
+				}
 				const index =
 					selectedAction === null ? -1 : options.actions.indexOf(selectedAction);
 				const result = options.onClose(index);
