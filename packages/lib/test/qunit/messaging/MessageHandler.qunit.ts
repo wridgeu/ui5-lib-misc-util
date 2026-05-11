@@ -2380,3 +2380,66 @@ QUnit.test(
 		);
 	},
 );
+
+QUnit.test(
+	"overlapping confirm() settles the displaced callback with -1 immediately",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		// MessageBox stacks dialogs, so a second confirm() can arrive while
+		// the first is still on screen. The earlier consumer must not hang
+		// across a destroy() that would only see the most recent slot; it
+		// is settled with -1 the moment it is displaced.
+		const showStub = this.stub(MessageBox, "show");
+		const handler = new MessageHandler();
+		const firstOnClose = this.spy();
+		const secondOnClose = this.spy();
+
+		handler.confirm({
+			text: "First?",
+			actions: ["OK", "Cancel"],
+			onClose: firstOnClose,
+		});
+		handler.confirm({
+			text: "Second?",
+			actions: ["OK", "Cancel"],
+			onClose: secondOnClose,
+		});
+
+		assert.strictEqual(firstOnClose.callCount, 1, "Displaced first onClose fired exactly once");
+		assert.strictEqual(
+			firstOnClose.firstCall.args[0],
+			-1,
+			"Displaced consumer receives the -1 dismissal sentinel",
+		);
+		assert.strictEqual(secondOnClose.callCount, 0, "Second onClose still pending");
+
+		// User now dismisses the original (still on-screen) MessageBox.
+		// The wrapper must suppress that to avoid double-firing the consumer.
+		const firstOpts = showStub.firstCall.args[1] as {
+			onClose: (selectedAction: string) => void;
+		};
+		firstOpts.onClose("OK");
+		assert.strictEqual(
+			firstOnClose.callCount,
+			1,
+			"Late dismissal of the displaced box does not re-invoke its consumer",
+		);
+
+		// The second confirm still resolves normally on its own click.
+		const secondOpts = showStub.secondCall.args[1] as {
+			onClose: (selectedAction: string) => void;
+		};
+		secondOpts.onClose("Cancel");
+		assert.strictEqual(
+			secondOnClose.callCount,
+			1,
+			"Second confirm resolves normally on dismissal",
+		);
+		assert.strictEqual(
+			secondOnClose.firstCall.args[0],
+			1,
+			"Second onClose receives the index of the clicked action",
+		);
+
+		handler.destroy();
+	},
+);

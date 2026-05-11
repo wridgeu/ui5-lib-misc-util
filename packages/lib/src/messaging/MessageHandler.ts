@@ -397,6 +397,11 @@ export default class MessageHandler extends MessageProcessor {
 	// the documented `-1` dismissal sentinel instead of leaving the
 	// awaited Promise hanging.
 	private _activeConfirmOnClose: ((selectedIndex: number) => void | Promise<void>) | null = null;
+	// MessageBox stacks dialogs, so a second confirm() can land before the
+	// first is dismissed. We settle the displaced callback with `-1`
+	// immediately and record it here so the eventual UI5-driven onClose
+	// from the still-open prior box does not double-fire the consumer.
+	private _displacedConfirms = new WeakSet<(selectedIndex: number) => void | Promise<void>>();
 	private _categorize: HttpErrorCategorizer;
 
 	/**
@@ -858,6 +863,21 @@ export default class MessageHandler extends MessageProcessor {
 				? options.actions[options.emphasizedAction]
 				: undefined;
 
+		// A confirm() that arrives while a prior one is still on screen
+		// displaces the prior: settle it with `-1` now, and mark it so the
+		// eventual click on the older box does not double-fire the consumer.
+		if (this._activeConfirmOnClose && this._activeConfirmOnClose !== options.onClose) {
+			const displaced = this._activeConfirmOnClose;
+			this._activeConfirmOnClose = null;
+			this._displacedConfirms.add(displaced);
+			const result = displaced(-1);
+			if (result instanceof Promise) {
+				result.catch((error: unknown) =>
+					this._onCallbackRejection("Confirm onClose", error),
+				);
+			}
+		}
+
 		this._activeConfirmOnClose = options.onClose;
 
 		MessageBox.confirm(options.text, {
@@ -870,6 +890,11 @@ export default class MessageHandler extends MessageProcessor {
 				// callback does not run against a torn-down owner component
 				// and the callback is not double-fired.
 				if (this._destroyed) return;
+				// Same suppression for the displaced-by-overlap case.
+				if (this._displacedConfirms.has(options.onClose)) {
+					this._displacedConfirms.delete(options.onClose);
+					return;
+				}
 				if (this._activeConfirmOnClose === options.onClose) {
 					this._activeConfirmOnClose = null;
 				}
