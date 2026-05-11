@@ -514,6 +514,7 @@ export default class Tablar extends Control {
 			// sap.m.IconTabHeader / IconTabBarSelectList; consumers that
 			// must observe drag termination should not toggle
 			// `dragDropEnabled` while a mouse drag is in flight.
+			if (this._keyboardDragState) this._cancelKeyboardDrag();
 
 			const { drag, drop } = this._dndConfig;
 			this.removeDragDropConfig(drag);

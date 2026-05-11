@@ -1397,10 +1397,13 @@ export default class AdvancedTablar extends Control {
 		// mouse drag. Matches OpenUI5's own behavior in
 		// sap.m.IconTabHeader / IconTabBarSelectList; consumers that must
 		// observe drag termination should not toggle `dragDropEnabled`
-		// while a mouse drag is in flight. Keyboard drags ARE cancelled
-		// gracefully by `_cancelKeyboardDrag` above.
+		// while a mouse drag is in flight. Keyboard drags are cancelled
+		// gracefully below before the configs are torn down.
 		const shouldEnable = this.getDragDropEnabled();
 		if (shouldEnable !== this._dndConfigured) {
+			if (!shouldEnable && this._keyboardDragState) {
+				this._cancelKeyboardDrag();
+			}
 			this.destroyDragDropConfig();
 			if (shouldEnable) {
 				// The group keeps another AdvancedTablar's DropInfo from accepting

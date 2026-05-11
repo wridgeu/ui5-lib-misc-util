@@ -746,6 +746,57 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"roving tabindex survives re-render with non-zero focused index (iFocusedIndex pre-seed)",
+	async (assert: Assert) => {
+		// Regression pin for the `iFocusedIndex` cast in onAfterRendering:
+		// `(this._itemNavigation as unknown as { iFocusedIndex: number }).iFocusedIndex`
+		// reaches into UI5's `ItemNavigation` internal field to pre-seed the
+		// focused index before `setItemDomRefs`. Without it, setItemDomRefs
+		// resets every tabindex="0" item to -1 (because iFocusedIndex starts
+		// at -1), so after any re-render the rendered tabindex shape collapses
+		// to "all -1" and keyboard navigation breaks. A future UI5 internal
+		// rename of `iFocusedIndex` would silently regress this; the test
+		// catches it.
+		const a = createItem({ key: "A", column: 1, row: 1 });
+		const b = createItem({ key: "B", column: 2, row: 1 });
+		const c = createItem({ key: "C", column: 3, row: 1 });
+		itemNavAdvancedTablar = createAdvancedTablar({ columns: 3, rows: 1, items: [a, b, c] });
+		itemNavAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		// Move focus to B via DOM .focus(); the focusin listener installed in
+		// onAfterRendering updates _focusedItemIndex.
+		(b.getDomRef() as HTMLElement).focus();
+		await nextUIUpdate();
+		const internals = itemNavAdvancedTablar as unknown as { _focusedItemIndex: number };
+		assert.strictEqual(internals._focusedItemIndex, 1, "focused index moved to B");
+
+		// Trigger a re-render by mutating columns; setColumns invalidates,
+		// renderer re-emits tabindex from _focusedItemIndex, then
+		// onAfterRendering's setItemDomRefs runs against the pre-seeded
+		// iFocusedIndex.
+		itemNavAdvancedTablar.setColumns(4);
+		await nextUIUpdate();
+
+		assert.strictEqual(
+			a.getDomRef()!.getAttribute("tabindex"),
+			"-1",
+			"A is not the roving target after re-render",
+		);
+		assert.strictEqual(
+			b.getDomRef()!.getAttribute("tabindex"),
+			"0",
+			"B remains the roving target after re-render",
+		);
+		assert.strictEqual(
+			c.getDomRef()!.getAttribute("tabindex"),
+			"-1",
+			"C is not the roving target after re-render",
+		);
+	},
+);
+
 // ============================================================
 // Module: AdvancedTablar - regression: arrow navigation scans focused item footprint
 // ============================================================
