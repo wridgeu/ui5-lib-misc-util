@@ -32,6 +32,7 @@ server:
     - name: ui5-middleware-ws-mock
       afterMiddleware: sap-fe-mockserver
       configuration:
+        rootPath: "."
         routes:
           - mountPath: /ws/notifications
             handler: ./wsmock/wsdata/notifications.ts
