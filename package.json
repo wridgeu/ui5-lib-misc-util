@@ -43,7 +43,6 @@
 		"oxfmt": "^0.41.0",
 		"oxlint": "^1.56.0",
 		"patch-package": "^8.0.1",
-		"release-please": "^17.3.0",
 		"rimraf": "^6.0.0",
 		"typescript": "~6.0.0",
 		"wdio-qunit-service": "^2.0.0"
