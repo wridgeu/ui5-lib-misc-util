@@ -19,14 +19,7 @@
 			"include-component-in-tag": false,
 			"bump-minor-pre-major": true,
 			"draft": false,
-			"prerelease": false,
-			"extra-files": [
-				{
-					"type": "json",
-					"path": "src/manifest.json",
-					"jsonpath": "$['sap.app'].applicationVersion.version"
-				}
-			]
+			"prerelease": false
 		}
 	}
 }
