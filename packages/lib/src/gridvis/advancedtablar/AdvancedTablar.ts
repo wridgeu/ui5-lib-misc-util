@@ -4,7 +4,6 @@ import Control from "sap/ui/core/Control";
 import ControlBehavior from "sap/ui/core/ControlBehavior";
 import { type MetadataOptions } from "sap/ui/core/Element";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
-import ItemNavigation from "sap/ui/core/delegate/ItemNavigation";
 import Lib from "sap/ui/core/Lib";
 import { InvisibleMessageMode } from "sap/ui/core/library";
 import DragInfo, {
@@ -734,11 +733,6 @@ export default class AdvancedTablar extends Control {
 		this._itemNavigation = new NoNavigationItemDelegate(null, []);
 		this._itemNavigation.setCycling(false);
 		this.addEventDelegate(this._itemNavigation);
-	}
-
-	/** Returns the ItemNavigation delegate instance (exposed for testing). */
-	getItemNavigation(): ItemNavigation | undefined {
-		return this._itemNavigation;
 	}
 
 	/**

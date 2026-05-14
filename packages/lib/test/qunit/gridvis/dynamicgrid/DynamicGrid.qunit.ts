@@ -507,12 +507,13 @@ QUnit.test(
 			maxRows: 2,
 			items: [makeItem({ gridX: 1, gridY: 1, title: "A" })],
 		});
-		assert.notOk(grid.getItemNavigation(), "_itemNavigation is absent before first render");
+		const internals = grid as unknown as { _itemNavigation: object | undefined };
+		assert.notOk(internals._itemNavigation, "_itemNavigation is absent before first render");
 		await placeInDom(grid);
-		assert.ok(grid.getItemNavigation(), "_itemNavigation instantiated after first render");
+		assert.ok(internals._itemNavigation, "_itemNavigation instantiated after first render");
 
 		grid.destroy();
-		assert.notOk(grid.getItemNavigation(), "_itemNavigation cleared on exit");
+		assert.notOk(internals._itemNavigation, "_itemNavigation cleared on exit");
 	},
 );
 
@@ -524,13 +525,14 @@ QUnit.test("delegate reused across re-renders (not recreated)", async (assert: A
 	});
 	await placeInDom(grid);
 
-	const firstNav = grid.getItemNavigation();
+	const internals = grid as unknown as { _itemNavigation: object | undefined };
+	const firstNav = internals._itemNavigation;
 	assert.ok(firstNav, "_itemNavigation created on first render");
 
 	grid.invalidate();
 	await nextUIUpdate();
 
-	const secondNav = grid.getItemNavigation();
+	const secondNav = internals._itemNavigation;
 	assert.strictEqual(secondNav, firstNav, "Same delegate instance reused after re-render");
 	grid.destroy();
 });

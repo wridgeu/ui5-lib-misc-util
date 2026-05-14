@@ -1,6 +1,5 @@
 import Control from "sap/ui/core/Control";
 import type { MetadataOptions } from "sap/ui/core/Element";
-import ItemNavigation from "sap/ui/core/delegate/ItemNavigation";
 import Localization from "sap/base/i18n/Localization";
 import Log from "sap/base/Log";
 import NoNavigationItemDelegate from "../NoNavigationItemDelegate";
@@ -171,10 +170,6 @@ export default class Tote extends Control {
 			this._itemNavigation = undefined;
 		}
 		super.exit();
-	}
-
-	getItemNavigation(): ItemNavigation | undefined {
-		return this._itemNavigation;
 	}
 
 	// ------------------------------------------------------------------

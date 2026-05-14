@@ -98,14 +98,16 @@ QUnit.module("Tote - lifecycle");
 
 QUnit.test("ItemNavigation delegate is attached after init", (assert: Assert) => {
 	const t = new Tote();
-	assert.ok(t.getItemNavigation(), "delegate present");
+	const internals = t as unknown as { _itemNavigation: object | undefined };
+	assert.ok(internals._itemNavigation, "delegate present");
 	t.destroy();
 });
 
 QUnit.test("delegate cleaned up on exit", (assert: Assert) => {
 	const t = new Tote();
 	t.destroy();
-	assert.strictEqual(t.getItemNavigation(), undefined);
+	const internals = t as unknown as { _itemNavigation: object | undefined };
+	assert.strictEqual(internals._itemNavigation, undefined);
 });
 
 async function placeAndRender(t: Tote): Promise<HTMLElement> {

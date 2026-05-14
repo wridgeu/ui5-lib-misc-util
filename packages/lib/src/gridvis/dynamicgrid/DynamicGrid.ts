@@ -252,11 +252,6 @@ export default class DynamicGrid extends Control {
 		if (cell) this._focusedCellKey = this._cellKey(cell);
 	}
 
-	/** Returns the keyboard-nav delegate instance (exposed for testing). */
-	getItemNavigation(): NoNavigationItemDelegate | undefined {
-		return this._itemNavigation;
-	}
-
 	/**
 	 * UI5 focus-persistence hook. Snapshots which placeholder has focus so
 	 * `applyFocusInfo` can restore it after a re-render. Item cells carry the

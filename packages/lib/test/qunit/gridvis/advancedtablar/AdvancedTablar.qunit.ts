@@ -31,6 +31,18 @@ function createItem(settings?: $AdvancedTablarItemSettings) {
 	return new AdvancedTablarItem(settings);
 }
 
+// `_itemNavigation` holds the `NoNavigationItemDelegate` (an `ItemNavigation`
+// subclass) created in `init`. Reached via the project's internals-cast
+// pattern instead of a public test-only accessor.
+type ItemNavigationInternals = {
+	setItemDomRefs?: unknown;
+	getRootDomRef?: () => Element | null;
+	getItemDomRefs?: () => Element[];
+	destroy?: () => void;
+};
+const itemNavOf = (t: InstanceType<typeof AdvancedTablar>): ItemNavigationInternals | undefined =>
+	(t as unknown as { _itemNavigation: ItemNavigationInternals | undefined })._itemNavigation;
+
 // ============================================================
 // Module: AdvancedTablar
 // ============================================================
@@ -628,7 +640,7 @@ QUnit.module("AdvancedTablar - regression: ItemNavigation delegate", itemNavHook
 
 QUnit.test("ItemNavigation delegate is created in init()", (assert: Assert) => {
 	itemNavAdvancedTablar = createAdvancedTablar();
-	const nav = itemNavAdvancedTablar.getItemNavigation();
+	const nav = itemNavOf(itemNavAdvancedTablar);
 	assert.ok(nav, "ItemNavigation instance exists after init()");
 	assert.strictEqual(
 		typeof nav?.setItemDomRefs,
@@ -639,7 +651,7 @@ QUnit.test("ItemNavigation delegate is created in init()", (assert: Assert) => {
 
 QUnit.test("ItemNavigation is registered as an event delegate", (assert: Assert) => {
 	itemNavAdvancedTablar = createAdvancedTablar();
-	const nav = itemNavAdvancedTablar.getItemNavigation();
+	const nav = itemNavOf(itemNavAdvancedTablar);
 	// aDelegates is a UI5-private field on sap/ui/core/Element that holds
 	// the addEventDelegate registrations. Inspecting it lets us assert the
 	// delegate was actually wired without going through rendering.
@@ -665,14 +677,14 @@ QUnit.test(
 		itemNavAdvancedTablar.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
-		const nav = itemNavAdvancedTablar.getItemNavigation();
+		const nav = itemNavOf(itemNavAdvancedTablar);
 		assert.ok(nav, "Delegate exists after rendering");
 		assert.strictEqual(
-			nav?.getRootDomRef(),
+			nav?.getRootDomRef?.(),
 			itemNavAdvancedTablar.getDomRef(),
 			"Root DOM ref is the control root",
 		);
-		const itemRefs = (nav?.getItemDomRefs() ?? []) as HTMLElement[];
+		const itemRefs = (nav?.getItemDomRefs?.() ?? []) as HTMLElement[];
 		assert.strictEqual(
 			itemRefs.length,
 			3,
@@ -691,15 +703,15 @@ QUnit.test(
 	"destroy() tears down the ItemNavigation delegate",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		itemNavAdvancedTablar = createAdvancedTablar();
-		const nav = itemNavAdvancedTablar.getItemNavigation();
+		const nav = itemNavOf(itemNavAdvancedTablar);
 		assert.ok(nav, "Delegate exists before destroy");
-		const destroySpy = this.spy(nav!, "destroy");
+		const destroySpy = this.spy(nav as { destroy: () => void }, "destroy");
 
 		itemNavAdvancedTablar.destroy();
 
 		assert.ok(destroySpy.calledOnce, "Delegate destroy() was called");
 		assert.strictEqual(
-			itemNavAdvancedTablar.getItemNavigation(),
+			itemNavOf(itemNavAdvancedTablar),
 			undefined,
 			"Delegate reference cleared after destroy",
 		);
@@ -710,7 +722,7 @@ QUnit.test(
 	"delegate's navigation handlers are no-ops (AdvancedTablar's spatial handlers stay authoritative)",
 	(assert: Assert) => {
 		itemNavAdvancedTablar = createAdvancedTablar();
-		const nav = itemNavAdvancedTablar.getItemNavigation() as
+		const nav = itemNavOf(itemNavAdvancedTablar) as
 			| {
 					onsapnext?: (event?: unknown) => void;
 					onsapprevious?: (event?: unknown) => void;
