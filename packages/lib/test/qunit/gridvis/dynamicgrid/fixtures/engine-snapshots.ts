@@ -1,4 +1,4 @@
-/* eslint-disable */
+/* oxlint-disable */
 /**
  * Engine snapshot goldens for GridEngine.calculateLayout.
  *
