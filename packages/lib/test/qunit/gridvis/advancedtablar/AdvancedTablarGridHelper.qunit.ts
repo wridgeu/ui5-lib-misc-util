@@ -444,9 +444,9 @@ QUnit.test("non-square grid: more rows than columns (2x6)", (assert: Assert) => 
 });
 
 // ============================================================
-// Module: AdvancedTablarGridHelper - rotateCoordinates (comprehensive)
+// Module: AdvancedTablarGridHelper - rotateCoordinates
 // ============================================================
-QUnit.module("AdvancedTablarGridHelper - rotateCoordinates (comprehensive)");
+QUnit.module("AdvancedTablarGridHelper - rotateCoordinates");
 
 // All tests use a 4 columns x 3 rows grid
 
@@ -650,9 +650,9 @@ QUnit.test("item spanning to boundary edge: (3,1) 2x1 on 4x3", (assert: Assert) 
 });
 
 // ============================================================
-// Module: AdvancedTablarGridHelper - checkCollision (comprehensive)
+// Module: AdvancedTablarGridHelper - checkCollision
 // ============================================================
-QUnit.module("AdvancedTablarGridHelper - checkCollision (comprehensive)");
+QUnit.module("AdvancedTablarGridHelper - checkCollision");
 
 QUnit.test("empty grid: any valid 1x1 position fits", (assert: Assert) => {
 	for (let col = 1; col <= 4; col++) {
@@ -843,9 +843,9 @@ QUnit.test("zero or negative positions; doesn't fit", (assert: Assert) => {
 });
 
 // ============================================================
-// Module: AdvancedTablarGridHelper - calculateDragOffset (comprehensive)
+// Module: AdvancedTablarGridHelper - calculateDragOffset
 // ============================================================
-QUnit.module("AdvancedTablarGridHelper - calculateDragOffset (comprehensive)");
+QUnit.module("AdvancedTablarGridHelper - calculateDragOffset");
 
 QUnit.test("grab at origin of item (offset 0,0)", (assert: Assert) => {
 	const r = AdvancedTablarGridHelper.calculateDragOffset(3, 2, 3, 2);
