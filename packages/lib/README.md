@@ -346,6 +346,8 @@ For trivial popups and dynamic content where authoring a fragment file plus an `
 
 Trivial confirm:
 
+`ButtonType` and `PlacementType` are TS string-enums from `sap/m/library`; import them via named imports (`import { ButtonType, PlacementType } from "sap/m/library";`).
+
 ```ts
 const provider = this.dialogManager.open({
 	id: "confirmDelete",
@@ -355,7 +357,7 @@ const provider = this.dialogManager.open({
 		title: "Confirm",
 		beginButton: {
 			text: "Delete",
-			type: "Reject",
+			type: ButtonType.Reject,
 			press: (_, close) => {
 				/* delete */ close();
 			},
@@ -396,7 +398,7 @@ this.dialogManager.open({
 	configuration: {
 		content: new Text({ text: "Quick info." }),
 		overlayType: "Popover",
-		placement: "Bottom",
+		placement: PlacementType.Bottom,
 		dependentTarget: "control",
 	},
 });
