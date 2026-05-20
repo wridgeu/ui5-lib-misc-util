@@ -36,6 +36,16 @@ function openProvider(owner: VBox, props: Partial<DialogOpenProperties> = {}): D
 	return provider;
 }
 
+// DialogProvider's overlay is private; expose it via a typed accessor
+// rather than scattering raw casts across the test file (matches the
+// `internals()` pattern in DialogProvider.qunit.ts).
+interface DialogProviderContentInternals {
+	_dialog: Dialog | null;
+}
+
+const internals = (p: InstanceType<typeof DialogProvider>) =>
+	p as unknown as DialogProviderContentInternals;
+
 QUnit.module("DialogProvider content mode - Dialog basic");
 
 QUnit.test("opens a sap.m.Dialog from content + title", async (assert: Assert) => {
@@ -45,7 +55,7 @@ QUnit.test("opens a sap.m.Dialog from content + title", async (assert: Assert) =
 	await provider.open();
 	await nextUIUpdate();
 
-	const dialog = (provider as unknown as { _dialog: Dialog })._dialog;
+	const dialog = internals(provider)._dialog as Dialog;
 	assert.ok(dialog, "Dialog instance constructed");
 	assert.ok(dialog instanceof Dialog, "Dialog is a sap.m.Dialog");
 	assert.deepEqual(
@@ -69,7 +79,7 @@ QUnit.test("accepts content: Control[]", async (assert: Assert) => {
 	await provider.open();
 	await nextUIUpdate();
 
-	const dialog = (provider as unknown as { _dialog: Dialog })._dialog;
+	const dialog = internals(provider)._dialog as Dialog;
 	assert.deepEqual(
 		dialog.getContent().map((c) => c.getId()),
 		[a.getId(), b.getId()],
