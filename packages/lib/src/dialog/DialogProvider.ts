@@ -1,8 +1,8 @@
 import Button from "sap/m/Button";
 import Dialog from "sap/m/Dialog";
 import type { ButtonType, PlacementType } from "sap/m/library";
-import type Popover from "sap/m/Popover";
-import type ResponsivePopover from "sap/m/ResponsivePopover";
+import Popover from "sap/m/Popover";
+import ResponsivePopover from "sap/m/ResponsivePopover";
 import type Event from "sap/ui/base/Event";
 import EventProvider from "sap/ui/base/EventProvider";
 import type ManagedObject from "sap/ui/base/ManagedObject";
@@ -721,12 +721,13 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 
 	/**
 	 * Builds the overlay control instance from a content-mode configuration.
-	 * Popover and ResponsivePopover variants are added in later tasks.
 	 */
 	private _buildOverlay(
 		config: ContentDialogConfiguration,
 	): Dialog | Popover | ResponsivePopover {
 		const overlayType = config.overlayType ?? "Dialog";
+		const contentArray = Array.isArray(config.content) ? config.content : [config.content];
+
 		if (overlayType === "Dialog") {
 			const dialogConfig = config as ContentDialogConfigurationDialog;
 			return new Dialog({
@@ -735,9 +736,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				state: dialogConfig.state,
 				contentWidth: dialogConfig.contentWidth,
 				contentHeight: dialogConfig.contentHeight,
-				content: Array.isArray(dialogConfig.content)
-					? dialogConfig.content
-					: [dialogConfig.content],
+				content: contentArray,
 				beginButton: dialogConfig.beginButton
 					? this._buildButton(dialogConfig.beginButton)
 					: undefined,
@@ -746,9 +745,36 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					: undefined,
 			});
 		}
-		throw new Error(
-			`DialogProvider: overlayType "${overlayType}" is not yet implemented in content mode.`,
-		);
+
+		if (overlayType === "Popover") {
+			const popoverConfig = config as ContentDialogConfigurationPopover;
+			return new Popover({
+				id: this._dialogId,
+				title: popoverConfig.title,
+				placement: popoverConfig.placement,
+				contentWidth: popoverConfig.contentWidth,
+				contentHeight: popoverConfig.contentHeight,
+				content: contentArray,
+			});
+		}
+
+		if (overlayType === "ResponsivePopover") {
+			const rpConfig = config as ContentDialogConfigurationResponsivePopover;
+			return new ResponsivePopover({
+				id: this._dialogId,
+				title: rpConfig.title,
+				placement: rpConfig.placement,
+				contentWidth: rpConfig.contentWidth,
+				contentHeight: rpConfig.contentHeight,
+				content: contentArray,
+				beginButton: rpConfig.beginButton
+					? this._buildButton(rpConfig.beginButton)
+					: undefined,
+				endButton: rpConfig.endButton ? this._buildButton(rpConfig.endButton) : undefined,
+			});
+		}
+
+		throw new Error(`DialogProvider: unknown overlayType "${overlayType as string}"`);
 	}
 
 	/**

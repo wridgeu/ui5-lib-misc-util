@@ -1,6 +1,8 @@
 /* global QUnit */
 import Button from "sap/m/Button";
 import Dialog from "sap/m/Dialog";
+import Popover from "sap/m/Popover";
+import ResponsivePopover from "sap/m/ResponsivePopover";
 import Text from "sap/m/Text";
 import VBox from "sap/m/VBox";
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
@@ -46,7 +48,7 @@ function openProvider(owner: VBox, props: Partial<DialogOpenProperties> = {}): D
 // rather than scattering raw casts across the test file (matches the
 // `internals()` pattern in DialogProvider.qunit.ts).
 interface DialogProviderContentInternals {
-	_dialog: Dialog | null;
+	_dialog: Dialog | Popover | ResponsivePopover | null;
 }
 
 const internals = (p: InstanceType<typeof DialogProvider>) =>
@@ -184,3 +186,76 @@ QUnit.test("endButton accepts press with no close call", async (assert: Assert) 
 	provider.destroy();
 	view.destroy();
 });
+
+QUnit.test(
+	"overlayType: Popover constructs sap.m.Popover anchored to dockingControl",
+	async (assert: Assert) => {
+		const view = createOwnerView();
+		const anchor = new Button({ text: "anchor" });
+		view.addItem(anchor);
+		anchor.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const provider = new DialogProvider(createOwnerComponent(), {
+			id: "p1",
+			owner: view as unknown as DialogOwner,
+			dockingControl: anchor,
+			configuration: {
+				content: new Text({ text: "info" }),
+				overlayType: "Popover",
+				placement: "Bottom",
+				dependentTarget: "control",
+			},
+		} as DialogOpenProperties);
+
+		await provider.open();
+		await nextUIUpdate();
+
+		const popover = internals(provider)._dialog as Popover;
+		assert.ok(popover instanceof Popover, "Overlay is a sap.m.Popover");
+		assert.strictEqual(popover.getPlacement(), "Bottom", "Placement propagated");
+		assert.deepEqual(
+			anchor.getDependents().map((d) => d.getId()),
+			[popover.getId()],
+			"Popover attached to dockingControl as dependent",
+		);
+
+		provider.destroy();
+		view.destroy();
+	},
+);
+
+QUnit.test(
+	"overlayType: ResponsivePopover constructs sap.m.ResponsivePopover with buttons",
+	async (assert: Assert) => {
+		const view = createOwnerView();
+		const anchor = new Button({ text: "anchor" });
+		anchor.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const provider = new DialogProvider(createOwnerComponent(), {
+			id: "rp1",
+			owner: view as unknown as DialogOwner,
+			dockingControl: anchor,
+			configuration: {
+				content: new Text({ text: "info" }),
+				overlayType: "ResponsivePopover",
+				placement: "Top",
+				dependentTarget: "control",
+				beginButton: { text: "OK", press: (_, close) => close() },
+			},
+		} as DialogOpenProperties);
+
+		await provider.open();
+		await nextUIUpdate();
+
+		const rp = internals(provider)._dialog as ResponsivePopover;
+		assert.ok(rp instanceof ResponsivePopover, "Overlay is a sap.m.ResponsivePopover");
+		assert.strictEqual(rp.getPlacement(), "Top", "Placement propagated");
+		assert.ok(rp.getBeginButton() instanceof Button, "beginButton present");
+
+		provider.destroy();
+		anchor.destroy();
+		view.destroy();
+	},
+);
