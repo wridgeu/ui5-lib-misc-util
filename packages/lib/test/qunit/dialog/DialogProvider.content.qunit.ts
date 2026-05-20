@@ -259,3 +259,58 @@ QUnit.test(
 		view.destroy();
 	},
 );
+
+QUnit.test("onData receives data on first open", async (assert: Assert) => {
+	const view = createOwnerView();
+	let observed: object | null = null;
+	const provider = new DialogProvider(createOwnerComponent(), {
+		id: "d1",
+		owner: view as unknown as DialogOwner,
+		data: { orderId: "4711" },
+		configuration: {
+			content: new Text({ text: "x" }),
+			onData: (data) => {
+				observed = data;
+			},
+		},
+	} as DialogOpenProperties);
+
+	await provider.open();
+	await nextUIUpdate();
+
+	assert.deepEqual(observed, { orderId: "4711" }, "onData received the data payload");
+
+	provider.destroy();
+	view.destroy();
+});
+
+QUnit.test("onData awaited before open in content mode", async (assert: Assert) => {
+	const view = createOwnerView();
+	let openedBeforeOnDataResolved = false;
+	let resolveOnData: (() => void) | undefined;
+	const onDataPromise = new Promise<void>((r) => {
+		resolveOnData = r;
+	});
+	const provider = new DialogProvider(createOwnerComponent(), {
+		id: "d2",
+		owner: view as unknown as DialogOwner,
+		configuration: {
+			content: new Text({ text: "x" }),
+			onData: () => onDataPromise,
+		},
+	} as DialogOpenProperties);
+
+	const openP = provider.open();
+	// At this point onData is awaited; the dialog should not be open yet.
+	await Promise.resolve();
+	const dialog = internals(provider)._dialog as Dialog | null;
+	if (dialog?.isOpen?.()) openedBeforeOnDataResolved = true;
+	resolveOnData!();
+	await openP;
+	await nextUIUpdate();
+
+	assert.notOk(openedBeforeOnDataResolved, "open() awaits onData before showing the overlay");
+
+	provider.destroy();
+	view.destroy();
+});

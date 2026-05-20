@@ -536,6 +536,15 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					return;
 				}
 
+				if (config.onData) {
+					await config.onData(this._data);
+					if (this._destroyed) {
+						this._dialog.destroy();
+						this._dialog = null;
+						return;
+					}
+				}
+
 				if (this._dependentTarget === "rootView") {
 					this._owner.addDependent(this._dialog);
 				} else if (this._dependentTarget === "control" && this._dockingControl) {
