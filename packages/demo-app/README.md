@@ -230,6 +230,83 @@ public onPopoverOpen(event: Button$PressEvent): void {
 
 See: [`DialogProgrammatic.controller.ts` `onPopoverOpen`](webapp/controller/DialogProgrammatic.controller.ts).
 
+#### Recipe: async (Promise) content with auto-busy
+
+`content` accepts a `Promise<Control | Control[] | string>`. The provider opens the overlay immediately in busy state (with zero indicator delay) and replaces the busy indicator with the resolved control once the promise settles. A rejection clears busy and leaves the content area empty; attach a `.catch()` upstream to surface the error.
+
+```typescript
+this.getOwnerComponent()
+	.getDialogManager()
+	.open({
+		id: "asyncDeepDive",
+		owner: this.getView() as View,
+		title: "Deep dive (async)",
+		content: new Promise<FormattedText>((resolve) => {
+			setTimeout(() => {
+				resolve(
+					new FormattedText({
+						htmlText:
+							"<h4>Summary</h4><p>Loaded after a simulated delay. " +
+							"The lib opened the dialog immediately in busy state " +
+							"and populated content on resolve.</p>",
+					}),
+				);
+			}, 800);
+		}),
+		endButton: { text: "Close", press: (_event, close) => close() },
+	});
+```
+
+See: [`DialogProgrammatic.controller.ts` `onPromiseOpen`](webapp/controller/DialogProgrammatic.controller.ts).
+
+#### Recipe: `configure(overlay)` plus `onAfterOpen` / `onDestroy`
+
+`configure(overlay)` runs after the lib instantiates the shell and before `open()`, so it can reach properties not exposed by the top-level option set (here, `draggable` and `resizable` on `sap.m.Dialog`). The `onAfterOpen` and `onDestroy` callbacks hang off the provider lifecycle: `onAfterOpen` fires after the open animation completes (on every reuse-mode reopen); `onDestroy` fires once on `provider.destroy()`. The example also exercises the `content: string` shorthand.
+
+```typescript
+this.getOwnerComponent()
+	.getDialogManager()
+	.open({
+		id: "configurable",
+		owner: this.getView() as View,
+		title: "Resizable + draggable",
+		content:
+			"Use `configure(overlay)` to reach properties the core shell config does not expose.",
+		configure: (overlay) => {
+			(overlay as Dialog).setDraggable(true);
+			(overlay as Dialog).setResizable(true);
+		},
+		onAfterOpen: (overlay) => {
+			Log.info(`Dialog opened: ${overlay.getId()}`, undefined, "DialogProgrammatic");
+		},
+		onDestroy: () => {
+			Log.info("Dialog destroyed", undefined, "DialogProgrammatic");
+		},
+		endButton: { text: "Close", press: (_event, close) => close() },
+	});
+```
+
+See: [`DialogProgrammatic.controller.ts` `onConfigureOpen`](webapp/controller/DialogProgrammatic.controller.ts).
+
+#### Recipe: severity-styled Dialog via `state`
+
+`overlayType: "Dialog"` accepts `state: sap.ui.core.ValueState` (`None`, `Information`, `Success`, `Warning`, `Error`). UI5 renders the dialog header with the matching semantic color band. The discriminated union rejects `state` on `Popover` / `ResponsivePopover` at compile time.
+
+```typescript
+this.getOwnerComponent()
+	.getDialogManager()
+	.open({
+		id: "warningState",
+		owner: this.getView() as View,
+		title: "Disk usage near limit",
+		content: "You are at 92% of your quota. Consider archiving old logs.",
+		state: ValueState.Warning,
+		endButton: { text: "Acknowledge", press: (_event, close) => close() },
+	});
+```
+
+See: [`DialogProgrammatic.controller.ts` `onStateOpen`](webapp/controller/DialogProgrammatic.controller.ts).
+
 ### Known gotchas
 
 - Fragment path is configured via `fragmentBasePath` on the Component's `DialogManager` constructor (`view/dialogs` in this demo). The `fragmentName` on the per-open configuration is relative to that base, not to the view.

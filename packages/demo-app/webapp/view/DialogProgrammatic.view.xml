@@ -6,10 +6,13 @@
 				<Title text="DialogManager content mode" level="H3" />
 				<Text text="Three content-mode flows exercised programmatically: a trivial confirm Dialog, a reuse-mode Dialog rehydrated on every open via onData, and a Popover anchored to its trigger button via dockingControl." class="sapUiSmallMarginBottom" />
 
-				<HBox class="sapUiSmallMarginTop">
-					<Button id="confirmBtn" text="Trivial confirm" press=".onConfirm" class="sapUiTinyMarginEnd" />
-					<Button id="reuseBtn" text="Reuse-mode form" press=".onReuseOpen" class="sapUiTinyMarginEnd" />
-					<Button id="popoverBtn" text="Anchored popover" press=".onPopoverOpen" />
+				<HBox class="sapUiSmallMarginTop" wrap="Wrap">
+					<Button id="confirmBtn" text="Trivial confirm" press=".onConfirm" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
+					<Button id="reuseBtn" text="Reuse-mode form" press=".onReuseOpen" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
+					<Button id="popoverBtn" text="Anchored popover" press=".onPopoverOpen" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
+					<Button id="promiseBtn" text="Async (Promise) content" press=".onPromiseOpen" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
+					<Button id="configureBtn" text="Configure (draggable Dialog)" press=".onConfigureOpen" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
+					<Button id="stateBtn" text="Warning state Dialog" press=".onStateOpen" class="sapUiTinyMarginBottom" />
 				</HBox>
 			</VBox>
 		</content>
