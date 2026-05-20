@@ -79,7 +79,7 @@ this.getOwnerComponent()
 	.getDialogManager()
 	.open({
 		id,
-		rootView: this.getView() as View,
+		owner: this.getView() as View,
 		data: { message: dataToPass },
 		configuration: { ...DIALOGS.SAMPLE, cacheMode },
 	})
@@ -102,7 +102,7 @@ this.getOwnerComponent()
 	.getDialogManager()
 	.open({
 		id: "stackedOuter",
-		rootView: this.getView() as View,
+		owner: this.getView() as View,
 		configuration: DIALOGS.STACKED_OUTER,
 	})
 	.onPersistent("OPEN_INNER", () => {
@@ -110,7 +110,7 @@ this.getOwnerComponent()
 			.getDialogManager()
 			.open({
 				id: "stackedInner",
-				rootView: this.getView() as View,
+				owner: this.getView() as View,
 				configuration: DIALOGS.STACKED_INNER,
 			});
 	});
@@ -589,7 +589,7 @@ private _openDispatchedDialog(): void {
         .getDialogManager()
         .open({
             id: "dispatchedMessages",
-            rootView: this.getView() as View,
+            owner: this.getView() as View,
             data: this._dispatchedModel,
             configuration: {
                 fragmentName: "DispatchedMessagesDialog",

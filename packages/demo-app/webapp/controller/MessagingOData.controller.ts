@@ -471,7 +471,7 @@ export default class MessagingOData extends BaseController {
 			.getDialogManager()
 			.open({
 				id: "dispatchedMessages",
-				rootView: this.getView() as View,
+				owner: this.getView() as View,
 				data: this._dispatchedModel,
 				configuration: {
 					fragmentName: "DispatchedMessagesDialog",

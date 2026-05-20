@@ -102,7 +102,7 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	 * @example
 	 * const provider = this.dialogManager.open({
 	 *   id: "editDialog",
-	 *   rootView: this.getView(),
+	 *   owner: this.getView(),
 	 *   data: { orderId: "4711" },
 	 *   configuration: {
 	 *     fragmentName: "EditOrder",
@@ -242,4 +242,9 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 // Re-export DialogProvider's shared types so consumers get a single import
 // surface when they pull DialogManager: they do not need to dual-import from
 // DialogManager.ts and DialogProvider.ts for the common properties/contract.
-export type { DialogOpenProperties, IDialogProvider, TDialogConfiguration } from "./DialogProvider";
+export type {
+	DialogOpenProperties,
+	DialogOwner,
+	IDialogProvider,
+	TDialogConfiguration,
+} from "./DialogProvider";

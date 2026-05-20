@@ -3,13 +3,31 @@ import type Popover from "sap/m/Popover";
 import type ResponsivePopover from "sap/m/ResponsivePopover";
 import type Event from "sap/ui/base/Event";
 import EventProvider from "sap/ui/base/EventProvider";
+import type ManagedObject from "sap/ui/base/ManagedObject";
 import type Component from "sap/ui/core/Component";
 import type Control from "sap/ui/core/Control";
 import Fragment from "sap/ui/core/Fragment";
 import Lib from "sap/ui/core/Lib";
 import Controller from "sap/ui/core/mvc/Controller";
-import type View from "sap/ui/core/mvc/View";
 import type AbstractDialogController from "./AbstractDialogController";
+
+/**
+ * Anything that can own a dialog in the UI5 dependent chain. UI5's runtime
+ * exposes `addDependent`/`removeDependent` on every `Element` (View, Control)
+ * and on `UIComponent`, and `createId` on `View`, `Controller`, and
+ * `UIComponent`. The OpenUI5 TypeScript bundle does not surface those
+ * methods on `ManagedObject`, so the structural shape is restated here to
+ * keep the field assignable from any concrete donor without forcing a cast
+ * at every call site. `getController` is optional: a View has one, and
+ * fragments loaded without a `controllerName` resolve handlers against it.
+ */
+export type DialogOwner = ManagedObject & {
+	addDependent(dependent: Control): unknown;
+	removeDependent(dependent: Control): unknown;
+	createId(id: string): string;
+	getId(): string;
+	getController?(): Controller;
+};
 
 /** Configuration for a dialog fragment and its controller. */
 export interface TDialogConfiguration {
@@ -87,8 +105,13 @@ export interface TDialogConfiguration {
 export interface DialogOpenProperties {
 	/** Unique ID for this dialog instance */
 	id: string;
-	/** Root view for dependent management and ID scoping */
-	rootView: View;
+	/**
+	 * Owner of the dialog. Donates model context via the dependent chain and
+	 * scopes the dialog ID. Typically `this.getView()`; a UIComponent or any
+	 * other ManagedObject that exposes `addDependent` and `createId` is also
+	 * accepted.
+	 */
+	owner: DialogOwner;
 	/** Data to pass to the dialog controller's onData() */
 	data?: object | null;
 	/** Dialog configuration */
@@ -207,7 +230,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	private _controller?: AbstractDialogController;
 	private readonly _ownerComponent: Component;
 	private _dialog: OverlayControl | null = null;
-	private readonly _rootView: View;
+	private readonly _owner: DialogOwner;
 	private readonly _dockingControl: Control | undefined;
 	private readonly _closeEvents: string[];
 	private readonly _dialogId: string;
@@ -230,14 +253,14 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	/**
 	 * Creates a stable dialog ID scoped to the root view.
 	 *
-	 * @param props - Object containing `id` and `rootView`
+	 * @param props - Object containing `id` and `owner`
 	 * @returns The scoped dialog ID
 	 */
 	public static createDialogId({
 		id,
-		rootView,
-	}: Pick<DialogOpenProperties, "id" | "rootView">): string {
-		return id ? rootView.createId(id) : rootView.getId();
+		owner,
+	}: Pick<DialogOpenProperties, "id" | "owner">): string {
+		return id ? owner.createId(id) : owner.getId();
 	}
 
 	/**
@@ -252,11 +275,11 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		super();
 		this._dialogId = DialogProvider.createDialogId({
 			id: props.id,
-			rootView: props.rootView,
+			owner: props.owner,
 		});
 		this._dialogModuleId = props.configuration.fragmentName;
 		this._controllerModuleId = props.configuration.controllerName;
-		this._rootView = props.rootView;
+		this._owner = props.owner;
 		this._dockingControl = props.dockingControl;
 		this._data = props.data ?? null;
 		this._closeEvents = [...(props.configuration.closeEvents ?? ["afterClose"])];
@@ -368,8 +391,8 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				Fragment.load({
 					id: this._dialogId,
 					name: this._dialogModuleId,
-					// Without a dialog controller, handlers resolve against the root view's.
-					controller: controller ?? this._rootView.getController(),
+					// Without a dialog controller, handlers resolve against the owner's.
+					controller: controller ?? this._owner.getController?.(),
 				}),
 			)) as Control | Control[];
 
@@ -398,7 +421,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			this._controller = controller;
 
 			if (this._dependentTarget === "rootView") {
-				this._rootView.addDependent(this._dialog);
+				this._owner.addDependent(this._dialog);
 			} else if (this._dependentTarget === "control" && this._dockingControl) {
 				this._dockingControl.addDependent(this._dialog);
 			}
@@ -610,7 +633,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 
 		if (this._cacheMode === "destroy" && this._dialog) {
 			if (this._dependentTarget === "rootView") {
-				this._rootView.removeDependent(this._dialog);
+				this._owner.removeDependent(this._dialog);
 			} else if (this._dependentTarget === "control" && this._dockingControl) {
 				this._dockingControl.removeDependent(this._dialog);
 			}
@@ -712,7 +735,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * @example
 	 * const provider = this._dialogManager.open({
 	 *   id: "confirmDelete",
-	 *   rootView: this.getView(),
+	 *   owner: this.getView(),
 	 *   configuration: { fragmentName: "ConfirmDialog" },
 	 * });
 	 *
@@ -825,7 +848,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		}
 		if (this._dialog) {
 			if (this._dependentTarget === "rootView") {
-				this._rootView.removeDependent(this._dialog);
+				this._owner.removeDependent(this._dialog);
 			} else if (this._dependentTarget === "control" && this._dockingControl) {
 				this._dockingControl.removeDependent(this._dialog);
 			}

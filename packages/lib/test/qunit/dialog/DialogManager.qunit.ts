@@ -14,7 +14,7 @@ interface MockComponent {
 	getManifestEntry(path?: string): string | undefined;
 }
 
-interface MockRootView {
+interface Mockowner {
 	getId(): string;
 	createId(id: string): string;
 }
@@ -38,7 +38,7 @@ const internals = (m: InstanceType<typeof DialogManager>) => m as unknown as Dia
 const providerInternals = (p: AnyProvider) => p as unknown as DialogProviderInternals;
 
 const asComponent = (c: MockComponent) => c as unknown as Component;
-const asView = (v: MockRootView) => v as unknown as View;
+const asView = (v: Mockowner) => v as unknown as View;
 
 // Shared mock helpers for the open()-related test modules below.
 const makeMockComponent = (): Component =>
@@ -46,7 +46,7 @@ const makeMockComponent = (): Component =>
 		getManifestEntry: () => "com.example.myapp",
 	});
 
-const makeMockRootView = (): View =>
+const makeMockOwner = (): View =>
 	asView({
 		getId: () => "viewId",
 		createId: (id: string) => `viewId--${id}`,
@@ -105,7 +105,7 @@ QUnit.test(
 		const provider = providerInternals(
 			manager.open({
 				id: "myDialog",
-				rootView: makeMockRootView(),
+				owner: makeMockOwner(),
 				configuration: { fragmentName: "MyDialog", controllerName: "MyController" },
 			}),
 		);
@@ -135,7 +135,7 @@ QUnit.test(
 			() =>
 				manager.open({
 					id: "stale",
-					rootView: makeMockRootView(),
+					owner: makeMockOwner(),
 					configuration: { fragmentName: "Stale", cacheMode: "destroy" },
 				}),
 			/destroyed/,
@@ -170,7 +170,7 @@ QUnit.test(
 
 		const props = {
 			id: "editDialog",
-			rootView: makeMockRootView(),
+			owner: makeMockOwner(),
 			data: { orderId: "4711" },
 			configuration: {
 				fragmentName: "EditOrder",
@@ -221,7 +221,7 @@ QUnit.test(
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const props = {
 			id: "failingDialog",
-			rootView: makeMockRootView(),
+			owner: makeMockOwner(),
 			configuration: {
 				fragmentName: "Failing",
 				cacheMode: "destroy" as const,
@@ -253,7 +253,7 @@ QUnit.test(
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const props = {
 			id: "retryDialog",
-			rootView: makeMockRootView(),
+			owner: makeMockOwner(),
 			configuration: {
 				fragmentName: "Retry",
 				cacheMode: "destroy" as const,
@@ -284,7 +284,7 @@ QUnit.test(
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const props = {
 			id: "reuseFailingDialog",
-			rootView: makeMockRootView(),
+			owner: makeMockOwner(),
 			configuration: {
 				fragmentName: "ReuseFailing",
 				cacheMode: "reuse" as const,
@@ -327,7 +327,7 @@ QUnit.test(
 		const manager = new DialogManager(makeMockComponent());
 		const props = {
 			id: "reuseRejoinDialog",
-			rootView: makeMockRootView(),
+			owner: makeMockOwner(),
 			configuration: {
 				fragmentName: "ReuseRejoin",
 				cacheMode: "reuse" as const,
@@ -384,10 +384,10 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const updateDataSpy = this.spy(DialogProvider.prototype, "updateData");
 
-		const rootView = makeMockRootView();
+		const owner = makeMockOwner();
 		const first = reuseManager.open({
 			id: "filterDialog",
-			rootView,
+			owner,
 			data: { filter: "A" },
 			configuration: {
 				fragmentName: "Filter",
@@ -398,7 +398,7 @@ QUnit.test(
 
 		const second = reuseManager.open({
 			id: "filterDialog",
-			rootView,
+			owner,
 			data: { filter: "B" },
 			configuration: {
 				fragmentName: "Filter",
@@ -448,7 +448,7 @@ QUnit.test(
 
 		const provider = destroyInitialManager.open({
 			id: "editDialog",
-			rootView: makeMockRootView(),
+			owner: makeMockOwner(),
 			data: { id: 1 },
 			configuration: {
 				fragmentName: "EditOrder",
@@ -511,7 +511,7 @@ QUnit.module("DialogManager - onDialogClose cleans up destroy-mode providers", {
 QUnit.test("destroy-mode provider is removed from the map on CLOSE", (assert: Assert) => {
 	const provider = onCloseManager.open({
 		id: "editDialog",
-		rootView: makeMockRootView(),
+		owner: makeMockOwner(),
 		configuration: {
 			fragmentName: "EditOrder",
 			controllerName: "EditOrder",
@@ -535,7 +535,7 @@ QUnit.test("destroy-mode provider is removed from the map on CLOSE", (assert: As
 QUnit.test("reuse-mode provider is NOT removed from the map on CLOSE", (assert: Assert) => {
 	const provider = onCloseManager.open({
 		id: "filterDialog",
-		rootView: makeMockRootView(),
+		owner: makeMockOwner(),
 		configuration: {
 			fragmentName: "Filter",
 			controllerName: "Filter",
@@ -582,11 +582,11 @@ QUnit.test(
 		const destroySpy = this.spy(DialogProvider.prototype, "destroy");
 		disposeAllManager = new DialogManager(makeMockComponent());
 		const manager = disposeAllManager;
-		const rootView = makeMockRootView();
+		const owner = makeMockOwner();
 
 		const providerA = manager.open({
 			id: "dialogA",
-			rootView,
+			owner,
 			configuration: {
 				fragmentName: "DialogA",
 				cacheMode: "destroy",
@@ -594,7 +594,7 @@ QUnit.test(
 		});
 		const providerB = manager.open({
 			id: "dialogB",
-			rootView,
+			owner,
 			configuration: {
 				fragmentName: "DialogB",
 				cacheMode: "reuse",
@@ -626,12 +626,12 @@ let closeLatestManager: InstanceType<typeof DialogManager>;
 
 const openDestroyDialog = (
 	manager: InstanceType<typeof DialogManager>,
-	rootView: View,
+	owner: View,
 	id: string,
 ): IDialogProvider =>
 	manager.open({
 		id,
-		rootView,
+		owner,
 		configuration: {
 			fragmentName: id,
 			cacheMode: "destroy",
@@ -640,12 +640,12 @@ const openDestroyDialog = (
 
 const openReuseDialog = (
 	manager: InstanceType<typeof DialogManager>,
-	rootView: View,
+	owner: View,
 	id: string,
 ): IDialogProvider =>
 	manager.open({
 		id,
-		rootView,
+		owner,
 		configuration: {
 			fragmentName: id,
 			cacheMode: "reuse",
@@ -680,11 +680,11 @@ QUnit.test(
 	"closes the most recently opened dialog and returns true",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const closeStub = DialogProvider.prototype.close as sinon.SinonStub;
-		const rootView = makeMockRootView();
+		const owner = makeMockOwner();
 
-		const first = openDestroyDialog(closeLatestManager, rootView, "first");
-		const second = openDestroyDialog(closeLatestManager, rootView, "second");
-		const third = openDestroyDialog(closeLatestManager, rootView, "third");
+		const first = openDestroyDialog(closeLatestManager, owner, "first");
+		const second = openDestroyDialog(closeLatestManager, owner, "second");
+		const third = openDestroyDialog(closeLatestManager, owner, "third");
 
 		assert.strictEqual(
 			internals(closeLatestManager)._openOrder.length,
@@ -711,11 +711,11 @@ QUnit.test(
 	"successive closeLatest() calls dismiss dialogs in LIFO order",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const closeStub = DialogProvider.prototype.close as sinon.SinonStub;
-		const rootView = makeMockRootView();
+		const owner = makeMockOwner();
 
-		const first = openDestroyDialog(closeLatestManager, rootView, "first");
-		const second = openDestroyDialog(closeLatestManager, rootView, "second");
-		const third = openDestroyDialog(closeLatestManager, rootView, "third");
+		const first = openDestroyDialog(closeLatestManager, owner, "first");
+		const second = openDestroyDialog(closeLatestManager, owner, "second");
+		const third = openDestroyDialog(closeLatestManager, owner, "third");
 
 		closeLatestManager.closeLatest();
 		closeLatestManager.closeLatest();
@@ -736,11 +736,11 @@ QUnit.test(
 	"explicit close of a middle dialog removes it via splice (not pop)",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const closeStub = DialogProvider.prototype.close as sinon.SinonStub;
-		const rootView = makeMockRootView();
+		const owner = makeMockOwner();
 
-		const first = openDestroyDialog(closeLatestManager, rootView, "first");
-		const second = openDestroyDialog(closeLatestManager, rootView, "second");
-		const third = openDestroyDialog(closeLatestManager, rootView, "third");
+		const first = openDestroyDialog(closeLatestManager, owner, "first");
+		const second = openDestroyDialog(closeLatestManager, owner, "second");
+		const third = openDestroyDialog(closeLatestManager, owner, "third");
 
 		// Out-of-order close: dismissing the middle dialog must splice its id
 		// at index 1 (a pop() would remove the top id), leaving [first, third].
@@ -772,9 +772,9 @@ QUnit.test(
 	"destroy-mode: opening the same id twice (with close in between) pushes and removes correctly",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const closeStub = DialogProvider.prototype.close as sinon.SinonStub;
-		const rootView = makeMockRootView();
+		const owner = makeMockOwner();
 
-		const firstInstance = openDestroyDialog(closeLatestManager, rootView, "destroyDialog");
+		const firstInstance = openDestroyDialog(closeLatestManager, owner, "destroyDialog");
 		assert.strictEqual(
 			internals(closeLatestManager)._openOrder.length,
 			1,
@@ -788,7 +788,7 @@ QUnit.test(
 			"Stack is empty after the close completes",
 		);
 
-		const secondInstance = openDestroyDialog(closeLatestManager, rootView, "destroyDialog");
+		const secondInstance = openDestroyDialog(closeLatestManager, owner, "destroyDialog");
 		assert.notStrictEqual(
 			secondInstance,
 			firstInstance,
@@ -814,9 +814,9 @@ QUnit.test(
 	"reuse-mode: opening the same id twice (with close in between) pushes and removes correctly",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const closeStub = DialogProvider.prototype.close as sinon.SinonStub;
-		const rootView = makeMockRootView();
+		const owner = makeMockOwner();
 
-		const firstInstance = openReuseDialog(closeLatestManager, rootView, "reuseDialog");
+		const firstInstance = openReuseDialog(closeLatestManager, owner, "reuseDialog");
 		assert.strictEqual(
 			internals(closeLatestManager)._openOrder.length,
 			1,
@@ -830,7 +830,7 @@ QUnit.test(
 			"Stack is empty after the close completes",
 		);
 
-		const secondInstance = openReuseDialog(closeLatestManager, rootView, "reuseDialog");
+		const secondInstance = openReuseDialog(closeLatestManager, owner, "reuseDialog");
 		assert.strictEqual(
 			secondInstance,
 			firstInstance,
@@ -855,11 +855,11 @@ QUnit.test(
 QUnit.test(
 	"destroy() clears the stack and does not error when dialogs are still open",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		const rootView = makeMockRootView();
+		const owner = makeMockOwner();
 
-		openDestroyDialog(closeLatestManager, rootView, "first");
-		openDestroyDialog(closeLatestManager, rootView, "second");
-		openReuseDialog(closeLatestManager, rootView, "third");
+		openDestroyDialog(closeLatestManager, owner, "first");
+		openDestroyDialog(closeLatestManager, owner, "second");
+		openReuseDialog(closeLatestManager, owner, "third");
 
 		assert.strictEqual(
 			internals(closeLatestManager)._openOrder.length,

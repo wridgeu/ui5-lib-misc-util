@@ -42,7 +42,7 @@ export default class Dialog extends BaseController {
 			.getDialogManager()
 			.open({
 				id,
-				rootView: this.getView() as View,
+				owner: this.getView() as View,
 				data: { message: dataToPass },
 				configuration: { ...DIALOGS.SAMPLE, cacheMode },
 			})
@@ -63,7 +63,7 @@ export default class Dialog extends BaseController {
 			.getDialogManager()
 			.open({
 				id: "stackedOuter",
-				rootView: this.getView() as View,
+				owner: this.getView() as View,
 				configuration: DIALOGS.STACKED_OUTER,
 			})
 			.onPersistent("OPEN_INNER", () => {
@@ -72,7 +72,7 @@ export default class Dialog extends BaseController {
 					.getDialogManager()
 					.open({
 						id: "stackedInner",
-						rootView: this.getView() as View,
+						owner: this.getView() as View,
 						configuration: DIALOGS.STACKED_INNER,
 					});
 				this.logEvent("Inner dialog opened (press Escape to close top-down)");

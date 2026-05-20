@@ -225,7 +225,7 @@ this.getOwnerComponent()
 	.getDialogManager()
 	.open({
 		id: "createDlg",
-		rootView: this.getView(),
+		owner: this.getView(),
 		data: someData,
 		configuration: MY_DIALOGS.CREATE_ITEM,
 	})
@@ -314,7 +314,7 @@ public openSimpleConfirmDialog(): void {
 		.getDialogManager()
 		.open({
 			id: "simpleConfirm",
-			rootView: this.getView(),
+			owner: this.getView(),
 			configuration: { fragmentName: "SimpleConfirm" },
 		});
 }
