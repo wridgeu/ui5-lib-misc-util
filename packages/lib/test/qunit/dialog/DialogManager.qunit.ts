@@ -14,7 +14,7 @@ interface MockComponent {
 	getManifestEntry(path?: string): string | undefined;
 }
 
-interface Mockowner {
+interface MockOwner {
 	getId(): string;
 	createId(id: string): string;
 }
@@ -38,7 +38,7 @@ const internals = (m: InstanceType<typeof DialogManager>) => m as unknown as Dia
 const providerInternals = (p: AnyProvider) => p as unknown as DialogProviderInternals;
 
 const asComponent = (c: MockComponent) => c as unknown as Component;
-const asView = (v: Mockowner) => v as unknown as View;
+const asView = (v: MockOwner) => v as unknown as View;
 
 // Shared mock helpers for the open()-related test modules below.
 const makeMockComponent = (): Component =>
