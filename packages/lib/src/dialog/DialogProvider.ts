@@ -168,8 +168,14 @@ interface ContentDialogBase {
 	 */
 	onAfterOpen?: (overlay: Dialog | Popover | ResponsivePopover) => void;
 
-	/** Runs on `provider.destroy()`. Cleanup hook for caller-owned state. */
-	onExit?: () => void;
+	/**
+	 * Runs once on `provider.destroy()`. Cleanup hook for caller-owned state.
+	 * Note this is distinct from fragment-mode
+	 * `AbstractDialogController.onExit`, which fires on every close in destroy
+	 * mode; in content mode the per-close hook is `closeEvents` plus
+	 * `provider.on("CLOSE", ...)`.
+	 */
+	onDestroy?: () => void;
 
 	/**
 	 * Additional overlay events that close the dialog. The provider always
@@ -387,8 +393,8 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		eventType: string;
 		wrapped: (event: Event) => void;
 	}[] = [];
-	private _contentOnExit?: () => void;
-	private _contentOnExitCalled = false;
+	private _contentOnDestroy?: () => void;
+	private _contentOnDestroyCalled = false;
 	private _reuseWarningEmitted = false;
 
 	/**
@@ -420,7 +426,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		});
 		this._configuration = props.configuration;
 		if (isContentConfig(props.configuration)) {
-			this._contentOnExit = props.configuration.onExit;
+			this._contentOnDestroy = props.configuration.onDestroy;
 			// Content mode: no fragment / controller modules to resolve.
 			this._dialogModuleId = "";
 			this._controllerModuleId = undefined;
@@ -1178,9 +1184,9 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		this._needsFocusRestore = false;
 		this._isOpened = false;
 		this._isOpening = false;
-		if (this._contentOnExit && !this._contentOnExitCalled) {
-			this._contentOnExitCalled = true;
-			this._contentOnExit();
+		if (this._contentOnDestroy && !this._contentOnDestroyCalled) {
+			this._contentOnDestroyCalled = true;
+			this._contentOnDestroy();
 		}
 		super.destroy();
 	}

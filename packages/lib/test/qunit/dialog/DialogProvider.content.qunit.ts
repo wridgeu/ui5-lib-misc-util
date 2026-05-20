@@ -316,7 +316,7 @@ QUnit.test("onAfterOpen fires after open animation", async (assert: Assert) => {
 	await nextUIUpdate();
 });
 
-QUnit.test("onExit fires once on provider.destroy()", async (assert: Assert) => {
+QUnit.test("onDestroy fires once on provider.destroy()", async (assert: Assert) => {
 	const view = createOwnerView();
 	let exitCalls = 0;
 	const provider = new DialogProvider(createOwnerComponent(), {
@@ -324,7 +324,7 @@ QUnit.test("onExit fires once on provider.destroy()", async (assert: Assert) => 
 		owner: view as unknown as DialogOwner,
 		configuration: {
 			content: new Text({ text: "x" }),
-			onExit: () => {
+			onDestroy: () => {
 				exitCalls += 1;
 			},
 		},
@@ -334,7 +334,7 @@ QUnit.test("onExit fires once on provider.destroy()", async (assert: Assert) => 
 	await nextUIUpdate();
 	provider.destroy();
 	provider.destroy();
-	assert.strictEqual(exitCalls, 1, "onExit called exactly once");
+	assert.strictEqual(exitCalls, 1, "onDestroy called exactly once");
 
 	view.destroy();
 });

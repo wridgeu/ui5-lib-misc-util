@@ -379,7 +379,7 @@ const provider = this.dialogManager.open({
 		onData: async (data) => {
 			await this._loadOrder(data);
 		},
-		onExit: () => {
+		onDestroy: () => {
 			this._clearOrderForm();
 		},
 	},
