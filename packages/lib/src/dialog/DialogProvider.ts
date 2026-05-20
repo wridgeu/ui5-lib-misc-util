@@ -1,4 +1,5 @@
 import type Dialog from "sap/m/Dialog";
+import type { ButtonType, PlacementType } from "sap/m/library";
 import type Popover from "sap/m/Popover";
 import type ResponsivePopover from "sap/m/ResponsivePopover";
 import type Event from "sap/ui/base/Event";
@@ -8,6 +9,7 @@ import type Component from "sap/ui/core/Component";
 import type Control from "sap/ui/core/Control";
 import Fragment from "sap/ui/core/Fragment";
 import Lib from "sap/ui/core/Lib";
+import type { ValueState } from "sap/ui/core/library";
 import Controller from "sap/ui/core/mvc/Controller";
 import type AbstractDialogController from "./AbstractDialogController";
 
@@ -29,8 +31,10 @@ export type DialogOwner = ManagedObject & {
 	getController?(): Controller;
 };
 
-/** Configuration for a dialog fragment and its controller. */
-export interface TDialogConfiguration {
+/** Configuration for a fragment-based dialog (default mode). */
+export interface FragmentDialogConfiguration {
+	/** Discriminator pin: fragment mode has no `content`. */
+	content?: never;
 	/** Fragment name relative to component namespace + fragmentBasePath */
 	fragmentName: string;
 	/** Controller name relative to component namespace + controllerBasePath (omit to use parent controller) */
@@ -100,6 +104,100 @@ export interface TDialogConfiguration {
 	 */
 	lazyLibraries?: readonly string[];
 }
+
+/** Button shorthand for content-mode dialog shells. */
+export interface ContentButtonConfig {
+	/** Button label. */
+	text: string;
+	/** UI5 ButtonType. */
+	type?: ButtonType;
+	/**
+	 * Press handler. Receives the original `press` event and a `close` helper
+	 * that calls `provider.close()` on the owning provider.
+	 */
+	press?: (event: Event, close: () => void) => void;
+}
+
+/** Shared content-mode fields independent of overlayType. */
+interface ContentDialogBase {
+	/** Discriminator pin: content mode has no `fragmentName`. */
+	fragmentName?: never;
+	/** Discriminator pin: content mode has no `controllerName`. */
+	controllerName?: never;
+	/**
+	 * UI5 controls to place in the overlay's content aggregation. The
+	 * provider takes ownership of these controls; they are destroyed when
+	 * the overlay is destroyed. Callers that hold external references to
+	 * these controls and reuse them across `open()` calls must use
+	 * `cacheMode: "reuse"` or rebuild the controls per call.
+	 */
+	content: Control | Control[];
+
+	title?: string;
+	contentWidth?: string;
+	contentHeight?: string;
+
+	/**
+	 * Escape hatch invoked after the lib instantiates the overlay shell,
+	 * before `open()` is called. Use for arbitrary property assignments
+	 * (e.g. `draggable`, `resizable`) not exposed in the core shell config.
+	 * Do not call `open` or `close` from inside `configure`.
+	 */
+	configure?: (overlay: Dialog | Popover | ResponsivePopover) => void;
+
+	/**
+	 * Async data load / per-open reset. Replaces `AbstractDialogController.onData`
+	 * in content mode. In `cacheMode: "reuse"` this runs on every open and is
+	 * the explicit reset point.
+	 */
+	onData?: (data: object | null) => void | Promise<void>;
+
+	/**
+	 * Fires after the overlay's open animation completes. Use this for focus
+	 * management or post-open instrumentation. Prefer the declarative
+	 * `initialFocus` association via `configure` for static focus targets.
+	 */
+	onAfterOpen?: (overlay: Dialog | Popover | ResponsivePopover) => void;
+
+	/** Runs on `provider.destroy()`. Cleanup hook for caller-owned state. */
+	onExit?: () => void;
+
+	closeEvents?: readonly string[];
+	cacheMode?: "destroy" | "reuse";
+	dependentTarget?: "rootView" | "control" | "none";
+	lazyLibraries?: readonly string[];
+}
+
+/** Content mode for `sap.m.Dialog`. */
+export interface ContentDialogConfigurationDialog extends ContentDialogBase {
+	overlayType?: "Dialog";
+	state?: ValueState;
+	beginButton?: ContentButtonConfig;
+	endButton?: ContentButtonConfig;
+}
+
+/** Content mode for `sap.m.Popover`. No footer buttons or value state. */
+export interface ContentDialogConfigurationPopover extends ContentDialogBase {
+	overlayType: "Popover";
+	placement?: PlacementType;
+}
+
+/** Content mode for `sap.m.ResponsivePopover`. Footer buttons, no value state. */
+export interface ContentDialogConfigurationResponsivePopover extends ContentDialogBase {
+	overlayType: "ResponsivePopover";
+	placement?: PlacementType;
+	beginButton?: ContentButtonConfig;
+	endButton?: ContentButtonConfig;
+}
+
+/** Configuration for content-mode (programmatic) dialogs. */
+export type ContentDialogConfiguration =
+	| ContentDialogConfigurationDialog
+	| ContentDialogConfigurationPopover
+	| ContentDialogConfigurationResponsivePopover;
+
+/** Top-level dialog configuration union: fragment mode or content mode. */
+export type TDialogConfiguration = FragmentDialogConfiguration | ContentDialogConfiguration;
 
 /** Properties passed to DialogManager.open() to configure and open a dialog. */
 export interface DialogOpenProperties {
@@ -277,8 +375,11 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			id: props.id,
 			owner: props.owner,
 		});
-		this._dialogModuleId = props.configuration.fragmentName;
-		this._controllerModuleId = props.configuration.controllerName;
+		// The runtime currently exercises fragment fields only; narrow to
+		// FragmentDialogConfiguration so the union does not leak through.
+		const fragmentConfig = props.configuration as FragmentDialogConfiguration;
+		this._dialogModuleId = fragmentConfig.fragmentName;
+		this._controllerModuleId = fragmentConfig.controllerName;
 		this._owner = props.owner;
 		this._dockingControl = props.dockingControl;
 		this._data = props.data ?? null;

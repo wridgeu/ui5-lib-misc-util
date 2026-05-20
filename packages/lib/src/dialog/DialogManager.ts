@@ -1,7 +1,11 @@
 import Log from "sap/base/Log";
 import BaseObject from "sap/ui/base/Object";
 import type Component from "sap/ui/core/Component";
-import DialogProvider, { type DialogOpenProperties, type IDialogProvider } from "./DialogProvider";
+import DialogProvider, {
+	type DialogOpenProperties,
+	type FragmentDialogConfiguration,
+	type IDialogProvider,
+} from "./DialogProvider";
 
 /** Optional overrides for DialogManager path resolution. */
 export interface DialogManagerOptions {
@@ -140,17 +144,17 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 			return cached;
 		}
 
-		const resolvedConfig = {
-			...props.configuration,
+		// The runtime currently exercises fragment fields only; narrow to
+		// FragmentDialogConfiguration so the union does not leak through.
+		const fragmentConfig = props.configuration as FragmentDialogConfiguration;
+		const resolvedConfig: FragmentDialogConfiguration = {
+			...fragmentConfig,
 			fragmentName: this._resolveModuleId(
-				props.configuration.fragmentName,
+				fragmentConfig.fragmentName,
 				this._fragmentBasePath,
 			),
-			controllerName: props.configuration.controllerName
-				? this._resolveModuleId(
-						props.configuration.controllerName,
-						this._controllerBasePath,
-					)
+			controllerName: fragmentConfig.controllerName
+				? this._resolveModuleId(fragmentConfig.controllerName, this._controllerBasePath)
 				: undefined,
 		};
 
@@ -243,8 +247,11 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 // surface when they pull DialogManager: they do not need to dual-import from
 // DialogManager.ts and DialogProvider.ts for the common properties/contract.
 export type {
+	ContentButtonConfig,
+	ContentDialogConfiguration,
 	DialogOpenProperties,
 	DialogOwner,
+	FragmentDialogConfiguration,
 	IDialogProvider,
 	TDialogConfiguration,
 } from "./DialogProvider";
