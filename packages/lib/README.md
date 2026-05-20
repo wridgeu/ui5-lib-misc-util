@@ -421,6 +421,30 @@ Constraints:
 - `sap.m.Popover` has no `beginButton` / `endButton`. Use `configure(overlay)` to attach a `footer` Bar manually if footer buttons are required, or switch to `overlayType: "ResponsivePopover"`.
 - Reuse mode without `onData` is legal (for example for a static help dialog). The provider logs a one-time warning so the responsibility for inter-cycle state reset is visible.
 
+#### Lifecycle hooks beyond `onData`
+
+In addition to `onData` (per-open data load / reset, awaited before the overlay opens), content mode exposes two more callbacks:
+
+- `onAfterOpen(overlay)`: fires after the open animation completes. Use for post-open instrumentation or to focus a control dynamically when the declarative `initialFocus` association on the shell is not enough. Fires on every reuse-mode reopen.
+- `onDestroy()`: fires once on `provider.destroy()`. Cleanup hook for caller-owned state (held references, timers, listeners). Unlike fragment-mode `AbstractDialogController.onExit`, `onDestroy` does NOT fire on per-cycle close in destroy mode; for per-close cleanup use `closeEvents` plus `provider.on("CLOSE", ...)`.
+
+#### Severity styling
+
+`overlayType: "Dialog"` accepts a `state` field of type `sap.ui.core.ValueState` (`None`, `Information`, `Success`, `Warning`, `Error`). The shell renders its header with the corresponding semantic color band, matching `sap.m.Dialog`'s built-in severity styling.
+
+```ts
+this.dialogManager.open({
+	id: "quotaWarn",
+	owner: this.getView(),
+	title: "Disk usage near limit",
+	content: "You are at 92% of your quota.",
+	state: ValueState.Warning,
+	endButton: { text: "Acknowledge", press: (_, close) => close() },
+});
+```
+
+`state` is not valid for `Popover` / `ResponsivePopover` overlay types; the TS discriminator rejects it at compile time.
+
 `configure(overlay)` escape hatch:
 
 ```ts
