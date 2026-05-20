@@ -478,6 +478,44 @@ QUnit.test("reuse mode without onData logs a one-time warning", async (assert: A
 	view.destroy();
 });
 
+QUnit.test("onAfterOpen fires on every reuse-mode reopen", async (assert: Assert) => {
+	const done = assert.async();
+	const view = createOwnerView();
+	let openCount = 0;
+	const provider = new DialogProvider(createOwnerComponent(), {
+		id: "rao1",
+		owner: view as unknown as DialogOwner,
+		configuration: {
+			content: new Text({ text: "x" }),
+			cacheMode: "reuse",
+			onAfterOpen: () => {
+				openCount += 1;
+			},
+		},
+	} as DialogOpenProperties);
+
+	await provider.open();
+	const dialog = internals(provider)._dialog as Dialog;
+	dialog.attachEventOnce("afterOpen", () => {
+		// First open observed.
+		setTimeout(() => {
+			provider.close();
+			setTimeout(async () => {
+				await provider.open();
+				dialog.attachEventOnce("afterOpen", () => {
+					setTimeout(() => {
+						assert.strictEqual(openCount, 2, "onAfterOpen fired on both opens");
+						provider.destroy();
+						view.destroy();
+						done();
+					}, 50);
+				});
+			}, 100);
+		}, 0);
+	});
+	await nextUIUpdate();
+});
+
 QUnit.test("getController() returns undefined in content mode", async (assert: Assert) => {
 	const view = createOwnerView();
 	const provider = openProvider(view);

@@ -533,6 +533,14 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					// CLOSE on its own.
 					this._cancelPending = false;
 					this._closeOverlay();
+					return;
+				}
+
+				if (isContentConfig(config) && config.onAfterOpen) {
+					this._dialog.attachEventOnce("afterOpen", () => {
+						if (this._destroyed) return;
+						config.onAfterOpen!(this._dialog as Dialog | Popover | ResponsivePopover);
+					});
 				}
 				return;
 			}
