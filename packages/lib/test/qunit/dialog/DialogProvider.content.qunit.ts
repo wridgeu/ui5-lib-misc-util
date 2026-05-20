@@ -477,3 +477,42 @@ QUnit.test("reuse mode without onData logs a one-time warning", async (assert: A
 	}
 	view.destroy();
 });
+
+QUnit.test("getController() returns undefined in content mode", async (assert: Assert) => {
+	const view = createOwnerView();
+	const provider = openProvider(view);
+	await provider.open();
+	await nextUIUpdate();
+	assert.strictEqual(provider.getController(), undefined, "No controller in content mode");
+	provider.destroy();
+	view.destroy();
+});
+
+// Type-level check: mixing fragmentName and content in the same
+// configuration object must be a compile error. The `@ts-expect-error`
+// will turn into a typecheck failure if the union ever stops enforcing
+// the discrimination.
+function _typeCheckDiscriminatedUnion(): void {
+	const valid: DialogOpenProperties = {
+		id: "x",
+		owner: {} as DialogOwner,
+		configuration: { fragmentName: "F", controllerName: "C" },
+	};
+	void valid;
+
+	const alsoValid: DialogOpenProperties = {
+		id: "x",
+		owner: {} as DialogOwner,
+		configuration: { content: new Text({ text: "y" }) },
+	};
+	void alsoValid;
+
+	const invalid: DialogOpenProperties = {
+		id: "x",
+		owner: {} as DialogOwner,
+		// @ts-expect-error - cannot mix fragmentName and content in one configuration
+		configuration: { fragmentName: "F", content: new Text({ text: "z" }) },
+	};
+	void invalid;
+}
+void _typeCheckDiscriminatedUnion;
