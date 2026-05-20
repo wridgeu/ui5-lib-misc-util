@@ -6,6 +6,11 @@
 			"target": "dialog"
 		},
 		{
+			"title": "Dialog (programmatic)",
+			"description": "DialogManager content mode: confirm, reuse-mode form, anchored popover",
+			"target": "dialogProgrammatic"
+		},
+		{
 			"title": "Messaging",
 			"description": "MessageHandler with i18n and display modes",
 			"target": "messaging"

@@ -134,6 +134,11 @@
 					"target": "dialog"
 				},
 				{
+					"name": "dialogProgrammatic",
+					"pattern": "dialog-programmatic",
+					"target": "dialogProgrammatic"
+				},
+				{
 					"name": "messaging",
 					"pattern": "messaging",
 					"target": "messaging"
@@ -207,6 +212,10 @@
 				"dialog": {
 					"name": "Dialog",
 					"level": 2
+				},
+				"dialogProgrammatic": {
+					"viewName": "DialogProgrammatic",
+					"viewLevel": 2
 				},
 				"messaging": {
 					"name": "Messaging",

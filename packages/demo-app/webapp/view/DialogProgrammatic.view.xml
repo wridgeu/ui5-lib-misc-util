@@ -1,0 +1,17 @@
+<mvc:View controllerName="demo.util.app.controller.DialogProgrammatic"
+	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m">
+	<Page id="dialogProgrammaticPage" title="Programmatic dialog content" showNavButton="true" navButtonPress=".onNavBack">
+		<content>
+			<VBox class="sapUiSmallMargin">
+				<Title text="DialogManager content mode" level="H3" />
+				<Text text="Three content-mode flows exercised programmatically: a trivial confirm Dialog, a reuse-mode Dialog rehydrated on every open via onData, and a Popover anchored to its trigger button via dockingControl." class="sapUiSmallMarginBottom" />
+
+				<HBox class="sapUiSmallMarginTop">
+					<Button id="confirmBtn" text="Trivial confirm" press=".onConfirm" class="sapUiTinyMarginEnd" />
+					<Button id="reuseBtn" text="Reuse-mode form" press=".onReuseOpen" class="sapUiTinyMarginEnd" />
+					<Button id="popoverBtn" text="Anchored popover" press=".onPopoverOpen" />
+				</HBox>
+			</VBox>
+		</content>
+	</Page>
+</mvc:View>

@@ -342,7 +342,7 @@ Use UI5's native paths first; the provider does not add a layer for this:
 
 #### Content mode
 
-For trivial popups and dynamic content where authoring a fragment file plus an `AbstractDialogController` is disproportionate, `DialogManager.open()` accepts a `content` configuration instead of `fragmentName`. The lib builds the overlay shell (`sap.m.Dialog` by default; `sap.m.Popover` or `sap.m.ResponsivePopover` via `overlayType`), applies the supplied shell config, and reuses the same cache, dependent-target, focus-restoration, and close-event machinery as the fragment path.
+For trivial popups and dynamic content where authoring a fragment file plus an `AbstractDialogController` is disproportionate, `DialogManager.open()` accepts a `content` configuration instead of `fragmentName`. The lib builds the overlay shell (`sap.m.Dialog` by default; `sap.m.Popover` or `sap.m.ResponsivePopover` via `overlayType`), applies the supplied shell config, and reuses the same cache, dependent-target, focus-restoration, and close-event machinery as the fragment path. Demo recipes: [demo-app README § Content mode](../demo-app/README.md#content-mode).
 
 Trivial confirm:
 

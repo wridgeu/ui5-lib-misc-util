@@ -140,6 +140,102 @@ export default class DispatchedMessagesDialogController extends AbstractDialogCo
 
 See: [`controller/dialogs/DispatchedMessagesDialogController.controller.ts`](webapp/controller/dialogs/DispatchedMessagesDialogController.controller.ts).
 
+### Content mode
+
+For trivial popups or dynamic overlay content where a fragment file plus an `AbstractDialogController` is overkill, `DialogManager.open()` accepts a `content` configuration instead of `fragmentName`. The library wraps the supplied controls in a shell (`sap.m.Dialog` by default; `sap.m.Popover` or `sap.m.ResponsivePopover` via `overlayType`) and reuses the same cache, dependent-target, focus-restoration, and close-event machinery as the fragment path. API reference: [`packages/lib/README.md` § Content mode](../lib/README.md#content-mode).
+
+**Demo view:** [`view/DialogProgrammatic.view.xml`](webapp/view/DialogProgrammatic.view.xml) · [`controller/DialogProgrammatic.controller.ts`](webapp/controller/DialogProgrammatic.controller.ts)
+
+#### Recipe: trivial confirm with shell buttons
+
+`beginButton` and `endButton` accept a shorthand object; the press handler receives the original press event and a `close` helper that calls `provider.close()` on the owning provider, so the caller never needs to capture the provider reference.
+
+```typescript
+this.getOwnerComponent()
+	.getDialogManager()
+	.open({
+		id: "confirmDelete",
+		owner: this.getView() as View,
+		configuration: {
+			content: new Text({ text: "Delete this row?" }),
+			title: "Confirm",
+			beginButton: {
+				text: "Delete",
+				type: ButtonType.Reject,
+				press: (_event, close) => {
+					close();
+				},
+			},
+			endButton: {
+				text: "Cancel",
+				press: (_event, close) => {
+					close();
+				},
+			},
+		},
+	});
+```
+
+See: [`DialogProgrammatic.controller.ts` `onConfirm`](webapp/controller/DialogProgrammatic.controller.ts).
+
+#### Recipe: reuse-mode form with `onData` reset
+
+Build the content control once on the controller, then let the provider keep the overlay alive across opens via `cacheMode: "reuse"`. `onData` runs on every open and is the explicit reset point for state the consumer wants refreshed between cycles.
+
+```typescript
+this._orderForm ??= new Input({ placeholder: "Order id", value: "{/orderId}" });
+if (!this._orderForm.getModel()) {
+	this._orderForm.setModel(new JSONModel({ orderId: "" }));
+}
+this.getOwnerComponent()
+	.getDialogManager()
+	.open({
+		id: "editOrder",
+		owner: this.getView() as View,
+		data: { orderId: "4711" },
+		configuration: {
+			content: this._orderForm,
+			title: "Edit order",
+			cacheMode: "reuse",
+			onData: (data) => {
+				(this._orderForm!.getModel() as JSONModel).setProperty(
+					"/orderId",
+					(data as { orderId: string }).orderId,
+				);
+			},
+			beginButton: { text: "Save", press: (_event, close) => close() },
+			endButton: { text: "Cancel", press: (_event, close) => close() },
+		},
+	});
+```
+
+See: [`DialogProgrammatic.controller.ts` `onReuseOpen`](webapp/controller/DialogProgrammatic.controller.ts).
+
+#### Recipe: anchored popover via `dockingControl`
+
+`overlayType: "Popover"` swaps the shell from `sap.m.Dialog` to `sap.m.Popover`. Pair it with `dockingControl` (the anchor control, typically the trigger button) and `dependentTarget: "control"` so the popover inherits the anchor's models instead of the root view's.
+
+```typescript
+public onPopoverOpen(event: Button$PressEvent): void {
+	const anchor = event.getSource();
+	this.getOwnerComponent()
+		.getDialogManager()
+		.open({
+			id: "rowDetails",
+			owner: this.getView() as View,
+			dockingControl: anchor,
+			configuration: {
+				content: new Text({ text: "Quick info." }),
+				overlayType: "Popover",
+				placement: PlacementType.Bottom,
+				dependentTarget: "control",
+			},
+		});
+}
+```
+
+See: [`DialogProgrammatic.controller.ts` `onPopoverOpen`](webapp/controller/DialogProgrammatic.controller.ts).
+
 ### Known gotchas
 
 - Fragment path is configured via `fragmentBasePath` on the Component's `DialogManager` constructor (`view/dialogs` in this demo). The `fragmentName` on the per-open configuration is relative to that base, not to the view.
