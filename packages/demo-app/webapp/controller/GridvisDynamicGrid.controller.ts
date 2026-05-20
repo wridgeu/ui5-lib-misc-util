@@ -324,6 +324,10 @@ export default class GridvisDynamicGrid extends BaseController {
 			// Users who want fill behavior can pick it explicitly afterwards.
 			if (!state) it.fillDirection = "None";
 		});
+		// Keep the editor dropdown in sync with the data we just wrote.
+		if (!state) {
+			this._model().setProperty("/editor/fillDirection", "None");
+		}
 	}
 
 	public onFillDirectionChange(event: Select$ChangeEvent): void {
