@@ -270,7 +270,7 @@ export interface DialogOpenProperties {
  * `DialogProvider` class.
  */
 export interface IDialogProvider {
-	/** Returns the scoped dialog ID (unique per root view). */
+	/** Returns the scoped dialog ID (unique per owner). */
 	getId(): string;
 
 	/**
@@ -398,7 +398,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	private _reuseWarningEmitted = false;
 
 	/**
-	 * Creates a stable dialog ID scoped to the root view.
+	 * Creates a stable dialog ID scoped to the owner.
 	 *
 	 * @param props - Object containing `id` and `owner`
 	 * @returns The scoped dialog ID
