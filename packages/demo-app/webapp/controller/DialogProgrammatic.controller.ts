@@ -14,8 +14,10 @@ import BaseController from "./BaseController";
  *   `close` helper.
  * - Reuse-mode form Dialog that holds a single `Input` across opens and
  *   uses `onData` as the explicit per-open reset point.
- * - Popover anchored to its trigger button via `dockingControl`, with
- *   `dependentTarget: "control"` so the button's models propagate.
+ * - Popover anchored to its trigger button via `dockingControl`; the
+ *   provider defaults `dependentTarget` to `"control"` for popovers with
+ *   a docking control, so the button's models propagate without an
+ *   explicit setting.
  *
  * @namespace demo.util.app.controller
  */
@@ -100,7 +102,6 @@ export default class DialogProgrammatic extends BaseController {
 					content: new Text({ text: "Quick info." }),
 					overlayType: "Popover",
 					placement: PlacementType.Bottom,
-					dependentTarget: "control",
 				},
 			});
 	}

@@ -213,7 +213,7 @@ See: [`DialogProgrammatic.controller.ts` `onReuseOpen`](webapp/controller/Dialog
 
 #### Recipe: anchored popover via `dockingControl`
 
-`overlayType: "Popover"` swaps the shell from `sap.m.Dialog` to `sap.m.Popover`. Pair it with `dockingControl` (the anchor control, typically the trigger button) and `dependentTarget: "control"` so the popover inherits the anchor's models instead of the root view's.
+`overlayType: "Popover"` swaps the shell from `sap.m.Dialog` to `sap.m.Popover`. Pair it with `dockingControl` (the anchor control, typically the trigger button); when `dockingControl` is set on a popover, `dependentTarget` defaults to `"control"` so the popover inherits the anchor's models instead of the root view's.
 
 ```typescript
 public onPopoverOpen(event: Button$PressEvent): void {
@@ -228,7 +228,6 @@ public onPopoverOpen(event: Button$PressEvent): void {
 				content: new Text({ text: "Quick info." }),
 				overlayType: "Popover",
 				placement: PlacementType.Bottom,
-				dependentTarget: "control",
 			},
 		});
 }

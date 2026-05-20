@@ -199,10 +199,12 @@ interface ContentDialogBase {
 
 	/**
 	 * Where to call `addDependent()` so view-level models propagate into
-	 * the overlay. `"rootView"` (default) attaches to the `owner`.
-	 * `"control"` attaches to `dockingControl` (popovers). `"none"` skips
+	 * the overlay. `"rootView"` attaches to the `owner`. `"control"`
+	 * attaches to `dockingControl` (popovers). `"none"` skips
 	 * `addDependent` entirely; the caller is responsible for setting any
-	 * models the overlay's bindings reach for.
+	 * models the overlay's bindings reach for. Defaults to `"control"`
+	 * when `overlayType` is `"Popover"` or `"ResponsivePopover"` and
+	 * `dockingControl` is set; `"rootView"` otherwise.
 	 */
 	dependentTarget?: "rootView" | "control" | "none";
 
@@ -445,7 +447,19 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		this._data = props.data ?? null;
 		this._closeEvents = [...(props.configuration.closeEvents ?? ["afterClose"])];
 		this._ownerComponent = ownerComponent;
-		this._dependentTarget = props.configuration.dependentTarget ?? "rootView";
+		const explicitTarget = props.configuration.dependentTarget;
+		if (explicitTarget !== undefined) {
+			this._dependentTarget = explicitTarget;
+		} else if (
+			isContentConfig(props.configuration) &&
+			(props.configuration.overlayType === "Popover" ||
+				props.configuration.overlayType === "ResponsivePopover") &&
+			props.dockingControl !== undefined
+		) {
+			this._dependentTarget = "control";
+		} else {
+			this._dependentTarget = "rootView";
+		}
 		this._cacheMode = props.configuration.cacheMode ?? "destroy";
 		this._lazyLibraries = props.configuration.lazyLibraries ?? [];
 	}

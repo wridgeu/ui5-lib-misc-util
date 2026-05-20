@@ -399,10 +399,11 @@ this.dialogManager.open({
 		content: new Text({ text: "Quick info." }),
 		overlayType: "Popover",
 		placement: PlacementType.Bottom,
-		dependentTarget: "control",
 	},
 });
 ```
+
+`dependentTarget` defaults to `"control"` when `overlayType` is `"Popover"` or `"ResponsivePopover"` and `dockingControl` is set, so the docking control's models propagate without an explicit setting.
 
 Constraints:
 

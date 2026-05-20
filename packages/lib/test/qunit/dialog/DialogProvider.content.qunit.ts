@@ -205,7 +205,6 @@ QUnit.test(
 				content: new Text({ text: "info" }),
 				overlayType: "Popover",
 				placement: "Bottom",
-				dependentTarget: "control",
 			},
 		} as DialogOpenProperties);
 
@@ -515,6 +514,45 @@ QUnit.test("onAfterOpen fires on every reuse-mode reopen", async (assert: Assert
 	});
 	await nextUIUpdate();
 });
+
+QUnit.test(
+	"Popover defaults dependentTarget to 'control' when dockingControl is set",
+	async (assert: Assert) => {
+		const view = createOwnerView();
+		const anchor = new Button({ text: "anchor" });
+		anchor.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const provider = new DialogProvider(createOwnerComponent(), {
+			id: "pdef1",
+			owner: view as unknown as DialogOwner,
+			dockingControl: anchor,
+			configuration: {
+				content: "info",
+				overlayType: "Popover",
+			},
+		} as DialogOpenProperties);
+
+		await provider.open();
+		await nextUIUpdate();
+
+		const popover = internals(provider)._dialog as Popover;
+		assert.deepEqual(
+			anchor.getDependents().map((d) => d.getId()),
+			[popover.getId()],
+			"Popover attached to dockingControl as dependent by default",
+		);
+		assert.deepEqual(
+			view.getDependents().map((d) => d.getId()),
+			[],
+			"Owner has no dependent (default routed to control)",
+		);
+
+		provider.destroy();
+		anchor.destroy();
+		view.destroy();
+	},
+);
 
 QUnit.test("accepts content: string and wraps it in sap.m.Text", async (assert: Assert) => {
 	const view = createOwnerView();
