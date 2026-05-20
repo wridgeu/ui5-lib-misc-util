@@ -340,6 +340,90 @@ Use UI5's native paths first; the provider does not add a layer for this:
 3. **Dynamic target.** When the focus target depends on data (e.g. focus the scanner input only when the order has zero items, otherwise focus the first list row), wire `provider.on("afterOpen", ...)` after the `open()` call. `afterOpen` fires after the open animation completes and after UI5's own focus assignment, so a `focus()` call there sticks.
 4. **Do not use `onAfterRendering`.** It runs synchronously after `dialog.open()` is called, _before_ the animation completes and _before_ UI5's `_setInitialFocus()`. Anything you focus there gets overwritten by UI5 moments later.
 
+#### Content mode
+
+For trivial popups and dynamic content where authoring a fragment file plus an `AbstractDialogController` is disproportionate, `DialogManager.open()` accepts a `content` configuration instead of `fragmentName`. The lib builds the overlay shell (`sap.m.Dialog` by default; `sap.m.Popover` or `sap.m.ResponsivePopover` via `overlayType`), applies the supplied shell config, and reuses the same cache, dependent-target, focus-restoration, and close-event machinery as the fragment path.
+
+Trivial confirm:
+
+```ts
+const provider = this.dialogManager.open({
+	id: "confirmDelete",
+	owner: this.getView(),
+	configuration: {
+		content: new Text({ text: "Delete this row?" }),
+		title: "Confirm",
+		beginButton: {
+			text: "Delete",
+			type: "Reject",
+			press: (_, close) => {
+				/* delete */ close();
+			},
+		},
+		endButton: { text: "Cancel", press: (_, close) => close() },
+	},
+});
+```
+
+Reuse mode with per-open reset:
+
+```ts
+const provider = this.dialogManager.open({
+	id: "editOrder",
+	owner: this.getView(),
+	data: { orderId: "4711" },
+	configuration: {
+		content: this._buildOrderForm(),
+		title: "Edit order",
+		cacheMode: "reuse",
+		onData: async (data) => {
+			await this._loadOrder(data);
+		},
+		onExit: () => {
+			this._clearOrderForm();
+		},
+	},
+});
+```
+
+Popover anchored to a control:
+
+```ts
+this.dialogManager.open({
+	id: "rowDetails",
+	owner: this.getView(),
+	dockingControl: oButton,
+	configuration: {
+		content: new Text({ text: "Quick info." }),
+		overlayType: "Popover",
+		placement: "Bottom",
+		dependentTarget: "control",
+	},
+});
+```
+
+Constraints:
+
+- `content` accepts `Control | Control[]`. Strings are not accepted; pass `new Text({ text })` explicitly so binding expressions like `"{i18n>foo}"` are never interpreted ambiguously.
+- The provider takes ownership of the controls passed in `content`. They are destroyed with the overlay. Callers that hold external references and reuse them across opens must use `cacheMode: "reuse"`, or rebuild the controls per call.
+- Consumer-built controls keep whatever IDs were assigned. Opening the same dialog twice in destroy mode with identical IDs causes UI5 to reject the second instance; rely on UI5 auto-generated IDs for content controls or pass unique IDs per open.
+- `sap.m.Popover` has no `beginButton` / `endButton`. Use `configure(overlay)` to attach a `footer` Bar manually if footer buttons are required, or switch to `overlayType: "ResponsivePopover"`.
+- Reuse mode without `onData` is legal (for example for a static help dialog). The provider logs a one-time warning so the responsibility for inter-cycle state reset is visible.
+
+`configure(overlay)` escape hatch:
+
+```ts
+configuration: {
+	content: ...,
+	configure: (overlay) => {
+		(overlay as Dialog).setDraggable(true);
+		(overlay as Dialog).addStyleClass("myAppCustomDialog");
+	},
+}
+```
+
+Runs once after the overlay is constructed, before `open()`. Do not call `open` / `close` from inside `configure`.
+
 ### messaging
 
 > API reference below. For consumer recipes (display-mode routing, convenience methods, i18n-aware call sites, `addMessage` / `clearMessages` persistence, `confirm` with index-based `onClose`) see [demo-app README § messaging](../demo-app/README.md#messaging). The `attachToModel` / dispatcher / custom parser / Layer C flows pair with the [odata](../demo-app/README.md#odata) demo.
