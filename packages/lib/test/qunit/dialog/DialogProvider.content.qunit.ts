@@ -5,6 +5,7 @@ import Popover from "sap/m/Popover";
 import ResponsivePopover from "sap/m/ResponsivePopover";
 import Text from "sap/m/Text";
 import VBox from "sap/m/VBox";
+import Log from "sap/base/Log";
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 
 import DialogProvider, {
@@ -366,5 +367,83 @@ QUnit.test("onData awaited before open in content mode", async (assert: Assert) 
 	assert.notOk(openedBeforeOnDataResolved, "open() awaits onData before showing the overlay");
 
 	provider.destroy();
+	view.destroy();
+});
+
+QUnit.test("reuse mode reopens content overlay and re-runs onData", async (assert: Assert) => {
+	const view = createOwnerView();
+	const dataCalls: object[] = [];
+	const provider = new DialogProvider(createOwnerComponent(), {
+		id: "rc1",
+		owner: view as unknown as DialogOwner,
+		data: { v: 1 },
+		configuration: {
+			content: new Text({ text: "x" }),
+			cacheMode: "reuse",
+			onData: (data) => {
+				dataCalls.push({ ...(data as object) });
+			},
+		},
+	} as DialogOpenProperties);
+
+	await provider.open();
+	await nextUIUpdate();
+	const firstOverlay = internals(provider)._dialog as Dialog;
+	provider.close();
+	await nextUIUpdate();
+
+	provider.updateData({ v: 2 });
+	await provider.open();
+	await nextUIUpdate();
+	const secondOverlay = internals(provider)._dialog as Dialog;
+
+	assert.ok(firstOverlay === secondOverlay, "Same overlay instance reused");
+	assert.deepEqual(dataCalls, [{ v: 1 }, { v: 2 }], "onData re-ran with updated data");
+
+	provider.destroy();
+	view.destroy();
+});
+
+QUnit.test("reuse mode without onData logs a one-time warning", async (assert: Assert) => {
+	const view = createOwnerView();
+	// `Log.getLogger(name)` returns a fresh Logger instance per call (not
+	// cached), so patching the Logger we hold here would not intercept the
+	// implementation's call. Logger#warning delegates to the static
+	// `Log.warning`, so patch that instead.
+	const calls: { msg: string; component?: string }[] = [];
+	const originalWarning = Log.warning.bind(Log);
+	Log.warning = ((msg: string, _details?: unknown, component?: string) => {
+		if (component === "ui5.misc.util.dialog.DialogProvider") {
+			calls.push({ msg, component });
+		}
+	}) as typeof Log.warning;
+	try {
+		const provider = new DialogProvider(createOwnerComponent(), {
+			id: "rcw1",
+			owner: view as unknown as DialogOwner,
+			configuration: {
+				content: new Text({ text: "x" }),
+				cacheMode: "reuse",
+			},
+		} as DialogOpenProperties);
+
+		await provider.open();
+		await nextUIUpdate();
+		provider.close();
+		await nextUIUpdate();
+		await provider.open();
+		await nextUIUpdate();
+		provider.close();
+		await nextUIUpdate();
+		await provider.open();
+		await nextUIUpdate();
+
+		assert.strictEqual(calls.length, 1, "Warning emitted exactly once across multiple reopens");
+		assert.ok(calls[0].msg.includes("rcw1"), "Warning mentions the dialog id");
+
+		provider.destroy();
+	} finally {
+		Log.warning = originalWarning;
+	}
 	view.destroy();
 });

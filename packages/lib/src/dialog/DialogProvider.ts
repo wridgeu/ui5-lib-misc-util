@@ -1,3 +1,4 @@
+import Log from "sap/base/Log";
 import Button from "sap/m/Button";
 import Dialog from "sap/m/Dialog";
 import type { ButtonType, PlacementType } from "sap/m/library";
@@ -388,6 +389,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	}[] = [];
 	private _contentOnExit?: () => void;
 	private _contentOnExitCalled = false;
+	private _reuseWarningEmitted = false;
 
 	/**
 	 * Creates a stable dialog ID scoped to the root view.
@@ -470,10 +472,27 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				if (this._destroyed) return;
 			}
 
-			if (this._cacheMode === "reuse" && this._dialog && this._controller) {
+			// Reuse mode is keyed off the cached dialog only. Content mode and
+			// fragments without `controllerName` have no controller, and must
+			// short-circuit just like the controllerful path; otherwise the
+			// overlay is rebuilt on each reopen next to the cached one.
+			if (this._cacheMode === "reuse" && this._dialog) {
 				this._closeFired = false;
 				this._exitCalled = false;
-				await this._controller.onData(this._data);
+
+				const config = this._configuration;
+				if (isContentConfig(config)) {
+					if (config.onData) {
+						await config.onData(this._data);
+					} else if (!this._reuseWarningEmitted) {
+						this._reuseWarningEmitted = true;
+						Log.getLogger("ui5.misc.util.dialog.DialogProvider").warning(
+							`reuse-mode dialog "${this._dialogId}" opened without onData; caller is responsible for re-populating content between cycles`,
+						);
+					}
+				} else {
+					await this._controller?.onData(this._data);
+				}
 				if (this._destroyed) return;
 
 				if (this._cancelPending) {
