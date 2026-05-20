@@ -36,10 +36,6 @@ export type DialogOwner = ManagedObject & {
 
 /** Configuration for a fragment-based dialog (default mode). */
 export interface FragmentDialogConfiguration {
-	/** Discriminator pin: fragment mode has no `content`. */
-	content?: never;
-	/** Discriminator pin: fragment mode does not carry an overlayType. */
-	overlayType?: never;
 	/** Fragment name relative to component namespace + fragmentBasePath */
 	fragmentName: string;
 	/** Controller name relative to component namespace + controllerBasePath (omit to use parent controller) */
@@ -123,12 +119,34 @@ export interface ContentButtonConfig {
 	press?: (event: Event, close: () => void) => void;
 }
 
+interface BaseDialogOpenProperties {
+	/** Unique ID for this dialog instance */
+	id: string;
+	/**
+	 * Owner of the dialog. Donates model context via the dependent chain and
+	 * scopes the dialog ID. Typically `this.getView()`; a UIComponent or any
+	 * other ManagedObject that exposes `addDependent` and `createId` is also
+	 * accepted.
+	 */
+	owner: DialogOwner;
+	/** Data to pass to the dialog controller's onData() */
+	data?: object | null;
+	/** Control to dock a Popover/ResponsivePopover to (required for those; `open()` rejects without it) */
+	dockingControl?: Control;
+}
+
+/** Properties for opening a fragment-based dialog. */
+export interface FragmentDialogOpenProperties extends BaseDialogOpenProperties {
+	/** Fragment-mode configuration. */
+	configuration: FragmentDialogConfiguration;
+	/** Discriminator pin: fragment mode has no top-level `content`. */
+	content?: never;
+}
+
 /** Shared content-mode fields independent of overlayType. */
-interface ContentDialogBase {
-	/** Discriminator pin: content mode has no `fragmentName`. */
-	fragmentName?: never;
-	/** Discriminator pin: content mode has no `controllerName`. */
-	controllerName?: never;
+interface ContentDialogOpenPropertiesBase extends BaseDialogOpenProperties {
+	/** Discriminator pin: content mode has no nested `configuration`. */
+	configuration?: never;
 	/**
 	 * Overlay content. UI5 controls go into the overlay's content aggregation;
 	 * the provider takes ownership and destroys them with the overlay. Callers
@@ -217,7 +235,7 @@ interface ContentDialogBase {
 }
 
 /** Content mode for `sap.m.Dialog`. */
-interface ContentDialogConfigurationDialog extends ContentDialogBase {
+interface ContentDialogOpenPropertiesDialog extends ContentDialogOpenPropertiesBase {
 	overlayType?: "Dialog";
 	state?: ValueState;
 	beginButton?: ContentButtonConfig;
@@ -225,50 +243,31 @@ interface ContentDialogConfigurationDialog extends ContentDialogBase {
 }
 
 /** Content mode for `sap.m.Popover`. No footer buttons or value state. */
-interface ContentDialogConfigurationPopover extends ContentDialogBase {
+interface ContentDialogOpenPropertiesPopover extends ContentDialogOpenPropertiesBase {
 	overlayType: "Popover";
 	placement?: PlacementType;
 }
 
 /** Content mode for `sap.m.ResponsivePopover`. Footer buttons, no value state. */
-interface ContentDialogConfigurationResponsivePopover extends ContentDialogBase {
+interface ContentDialogOpenPropertiesResponsivePopover extends ContentDialogOpenPropertiesBase {
 	overlayType: "ResponsivePopover";
 	placement?: PlacementType;
 	beginButton?: ContentButtonConfig;
 	endButton?: ContentButtonConfig;
 }
 
-/** Configuration for content-mode (programmatic) dialogs. */
-export type ContentDialogConfiguration =
-	| ContentDialogConfigurationDialog
-	| ContentDialogConfigurationPopover
-	| ContentDialogConfigurationResponsivePopover;
-
-/** Top-level dialog configuration union: fragment mode or content mode. */
-export type TDialogConfiguration = FragmentDialogConfiguration | ContentDialogConfiguration;
-
-/** Narrows a configuration to its content-mode variant. */
-function isContentConfig(config: TDialogConfiguration): config is ContentDialogConfiguration {
-	return "content" in config && config.content !== undefined;
-}
+/** Properties for opening a content-mode (programmatic) dialog. */
+export type ContentDialogOpenProperties =
+	| ContentDialogOpenPropertiesDialog
+	| ContentDialogOpenPropertiesPopover
+	| ContentDialogOpenPropertiesResponsivePopover;
 
 /** Properties passed to DialogManager.open() to configure and open a dialog. */
-export interface DialogOpenProperties {
-	/** Unique ID for this dialog instance */
-	id: string;
-	/**
-	 * Owner of the dialog. Donates model context via the dependent chain and
-	 * scopes the dialog ID. Typically `this.getView()`; a UIComponent or any
-	 * other ManagedObject that exposes `addDependent` and `createId` is also
-	 * accepted.
-	 */
-	owner: DialogOwner;
-	/** Data to pass to the dialog controller's onData() */
-	data?: object | null;
-	/** Dialog configuration */
-	configuration: TDialogConfiguration;
-	/** Control to dock a Popover/ResponsivePopover to (required for those; `open()` rejects without it) */
-	dockingControl?: Control;
+export type DialogOpenProperties = FragmentDialogOpenProperties | ContentDialogOpenProperties;
+
+/** Narrows open properties to the content-mode variant. */
+function isContentProps(props: DialogOpenProperties): props is ContentDialogOpenProperties {
+	return "content" in props && props.content !== undefined;
 }
 
 /**
@@ -376,7 +375,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	// in-flight load resolving against a torn-down provider does not open an
 	// orphaned overlay (FLP `Component.exit` race).
 	private _destroyed = false;
-	private readonly _configuration: TDialogConfiguration;
+	private readonly _props: DialogOpenProperties;
 	private readonly _dialogModuleId: string;
 	private readonly _controllerModuleId?: string;
 	private _controller?: AbstractDialogController;
@@ -432,9 +431,9 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			id: props.id,
 			owner: props.owner,
 		});
-		this._configuration = props.configuration;
-		if (isContentConfig(props.configuration)) {
-			this._contentOnDestroy = props.configuration.onDestroy;
+		this._props = props;
+		if (isContentProps(props)) {
+			this._contentOnDestroy = props.onDestroy;
 			// Content mode: no fragment / controller modules to resolve.
 			this._dialogModuleId = "";
 			this._controllerModuleId = undefined;
@@ -445,23 +444,23 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		this._owner = props.owner;
 		this._dockingControl = props.dockingControl;
 		this._data = props.data ?? null;
-		this._closeEvents = [...(props.configuration.closeEvents ?? ["afterClose"])];
+		const source = isContentProps(props) ? props : props.configuration;
+		this._closeEvents = [...(source.closeEvents ?? ["afterClose"])];
 		this._ownerComponent = ownerComponent;
-		const explicitTarget = props.configuration.dependentTarget;
+		const explicitTarget = source.dependentTarget;
 		if (explicitTarget !== undefined) {
 			this._dependentTarget = explicitTarget;
 		} else if (
-			isContentConfig(props.configuration) &&
-			(props.configuration.overlayType === "Popover" ||
-				props.configuration.overlayType === "ResponsivePopover") &&
+			isContentProps(props) &&
+			(props.overlayType === "Popover" || props.overlayType === "ResponsivePopover") &&
 			props.dockingControl !== undefined
 		) {
 			this._dependentTarget = "control";
 		} else {
 			this._dependentTarget = "rootView";
 		}
-		this._cacheMode = props.configuration.cacheMode ?? "destroy";
-		this._lazyLibraries = props.configuration.lazyLibraries ?? [];
+		this._cacheMode = source.cacheMode ?? "destroy";
+		this._lazyLibraries = source.lazyLibraries ?? [];
 	}
 
 	/**
@@ -506,10 +505,10 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				this._closeFired = false;
 				this._exitCalled = false;
 
-				const config = this._configuration;
-				if (isContentConfig(config)) {
-					if (config.onData) {
-						await config.onData(this._data);
+				const props = this._props;
+				if (isContentProps(props)) {
+					if (props.onData) {
+						await props.onData(this._data);
 					} else if (!this._reuseWarningEmitted) {
 						this._reuseWarningEmitted = true;
 						Log.getLogger("ui5.misc.util.dialog.DialogProvider").warning(
@@ -562,10 +561,10 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					return;
 				}
 
-				if (isContentConfig(config) && config.onAfterOpen) {
+				if (isContentProps(props) && props.onAfterOpen) {
 					this._dialog.attachEventOnce("afterOpen", () => {
 						if (this._destroyed) return;
-						config.onAfterOpen!(this._dialog as Dialog | Popover | ResponsivePopover);
+						props.onAfterOpen!(this._dialog as Dialog | Popover | ResponsivePopover);
 					});
 				}
 				return;
@@ -575,9 +574,9 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			this._closeFired = false;
 			this._exitCalled = false;
 
-			const config = this._configuration;
-			if (isContentConfig(config)) {
-				this._dialog = this._buildOverlay(config);
+			const props = this._props;
+			if (isContentProps(props)) {
+				this._dialog = this._buildOverlay(props);
 
 				if (this._destroyed) {
 					this._dialog.destroy();
@@ -585,15 +584,15 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					return;
 				}
 
-				config.configure?.(this._dialog);
+				props.configure?.(this._dialog);
 				if (this._destroyed) {
 					this._dialog.destroy();
 					this._dialog = null;
 					return;
 				}
 
-				if (config.onData) {
-					await config.onData(this._data);
+				if (props.onData) {
+					await props.onData(this._data);
 					if (this._destroyed) {
 						this._dialog.destroy();
 						this._dialog = null;
@@ -626,10 +625,10 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					return;
 				}
 
-				if (config.onAfterOpen) {
+				if (props.onAfterOpen) {
 					this._dialog.attachEventOnce("afterOpen", () => {
 						if (this._destroyed) return;
-						config.onAfterOpen!(this._dialog as Dialog | Popover | ResponsivePopover);
+						props.onAfterOpen!(this._dialog as Dialog | Popover | ResponsivePopover);
 					});
 				}
 
@@ -792,62 +791,62 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	}
 
 	/**
-	 * Builds the overlay control instance from a content-mode configuration.
+	 * Builds the overlay control instance from content-mode open properties.
 	 */
 	private _buildOverlay(
-		config: ContentDialogConfiguration,
+		props: ContentDialogOpenProperties,
 	): Dialog | Popover | ResponsivePopover {
-		const overlayType = config.overlayType ?? "Dialog";
+		const overlayType = props.overlayType ?? "Dialog";
 		const contentArray: Control[] =
-			typeof config.content === "string"
-				? [new Text({ text: config.content })]
-				: Array.isArray(config.content)
-					? config.content
-					: [config.content];
+			typeof props.content === "string"
+				? [new Text({ text: props.content })]
+				: Array.isArray(props.content)
+					? props.content
+					: [props.content];
 
 		if (overlayType === "Dialog") {
-			const dialogConfig = config as ContentDialogConfigurationDialog;
+			const dialogProps = props as ContentDialogOpenPropertiesDialog;
 			return new Dialog({
 				id: this._dialogId,
-				title: dialogConfig.title,
-				state: dialogConfig.state,
-				contentWidth: dialogConfig.contentWidth,
-				contentHeight: dialogConfig.contentHeight,
+				title: dialogProps.title,
+				state: dialogProps.state,
+				contentWidth: dialogProps.contentWidth,
+				contentHeight: dialogProps.contentHeight,
 				content: contentArray,
-				beginButton: dialogConfig.beginButton
-					? this._buildButton(dialogConfig.beginButton)
+				beginButton: dialogProps.beginButton
+					? this._buildButton(dialogProps.beginButton)
 					: undefined,
-				endButton: dialogConfig.endButton
-					? this._buildButton(dialogConfig.endButton)
+				endButton: dialogProps.endButton
+					? this._buildButton(dialogProps.endButton)
 					: undefined,
 			});
 		}
 
 		if (overlayType === "Popover") {
-			const popoverConfig = config as ContentDialogConfigurationPopover;
+			const popoverProps = props as ContentDialogOpenPropertiesPopover;
 			return new Popover({
 				id: this._dialogId,
-				title: popoverConfig.title,
-				placement: popoverConfig.placement,
-				contentWidth: popoverConfig.contentWidth,
-				contentHeight: popoverConfig.contentHeight,
+				title: popoverProps.title,
+				placement: popoverProps.placement,
+				contentWidth: popoverProps.contentWidth,
+				contentHeight: popoverProps.contentHeight,
 				content: contentArray,
 			});
 		}
 
 		if (overlayType === "ResponsivePopover") {
-			const rpConfig = config as ContentDialogConfigurationResponsivePopover;
+			const rpProps = props as ContentDialogOpenPropertiesResponsivePopover;
 			return new ResponsivePopover({
 				id: this._dialogId,
-				title: rpConfig.title,
-				placement: rpConfig.placement,
-				contentWidth: rpConfig.contentWidth,
-				contentHeight: rpConfig.contentHeight,
+				title: rpProps.title,
+				placement: rpProps.placement,
+				contentWidth: rpProps.contentWidth,
+				contentHeight: rpProps.contentHeight,
 				content: contentArray,
-				beginButton: rpConfig.beginButton
-					? this._buildButton(rpConfig.beginButton)
+				beginButton: rpProps.beginButton
+					? this._buildButton(rpProps.beginButton)
 					: undefined,
-				endButton: rpConfig.endButton ? this._buildButton(rpConfig.endButton) : undefined,
+				endButton: rpProps.endButton ? this._buildButton(rpProps.endButton) : undefined,
 			});
 		}
 

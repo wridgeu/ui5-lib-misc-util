@@ -142,7 +142,7 @@ See: [`controller/dialogs/DispatchedMessagesDialogController.controller.ts`](web
 
 ### Content mode
 
-For trivial popups or dynamic overlay content where a fragment file plus an `AbstractDialogController` is overkill, `DialogManager.open()` accepts a `content` configuration instead of `fragmentName`. The library wraps the supplied controls in a shell (`sap.m.Dialog` by default; `sap.m.Popover` or `sap.m.ResponsivePopover` via `overlayType`) and reuses the same cache, dependent-target, focus-restoration, and close-event machinery as the fragment path. API reference: [`packages/lib/README.md` § Content mode](../lib/README.md#content-mode).
+For trivial popups or dynamic overlay content where a fragment file plus an `AbstractDialogController` is overkill, `DialogManager.open()` accepts a `content` field at the top level instead of `configuration.fragmentName` for content mode. The library wraps the supplied controls in a shell (`sap.m.Dialog` by default; `sap.m.Popover` or `sap.m.ResponsivePopover` via `overlayType`) and reuses the same cache, dependent-target, focus-restoration, and close-event machinery as the fragment path. API reference: [`packages/lib/README.md` § Content mode](../lib/README.md#content-mode).
 
 **Demo view:** [`view/DialogProgrammatic.view.xml`](webapp/view/DialogProgrammatic.view.xml) · [`controller/DialogProgrammatic.controller.ts`](webapp/controller/DialogProgrammatic.controller.ts)
 
@@ -156,21 +156,19 @@ this.getOwnerComponent()
 	.open({
 		id: "confirmDelete",
 		owner: this.getView() as View,
-		configuration: {
-			content: new Text({ text: "Delete this row?" }),
-			title: "Confirm",
-			beginButton: {
-				text: "Delete",
-				type: ButtonType.Reject,
-				press: (_event, close) => {
-					close();
-				},
+		content: new Text({ text: "Delete this row?" }),
+		title: "Confirm",
+		beginButton: {
+			text: "Delete",
+			type: ButtonType.Reject,
+			press: (_event, close) => {
+				close();
 			},
-			endButton: {
-				text: "Cancel",
-				press: (_event, close) => {
-					close();
-				},
+		},
+		endButton: {
+			text: "Cancel",
+			press: (_event, close) => {
+				close();
 			},
 		},
 	});
@@ -193,19 +191,17 @@ this.getOwnerComponent()
 		id: "editOrder",
 		owner: this.getView() as View,
 		data: { orderId: "4711" },
-		configuration: {
-			content: this._orderForm,
-			title: "Edit order",
-			cacheMode: "reuse",
-			onData: (data) => {
-				(this._orderForm!.getModel() as JSONModel).setProperty(
-					"/orderId",
-					(data as { orderId: string }).orderId,
-				);
-			},
-			beginButton: { text: "Save", press: (_event, close) => close() },
-			endButton: { text: "Cancel", press: (_event, close) => close() },
+		content: this._orderForm,
+		title: "Edit order",
+		cacheMode: "reuse",
+		onData: (data) => {
+			(this._orderForm!.getModel() as JSONModel).setProperty(
+				"/orderId",
+				(data as { orderId: string }).orderId,
+			);
 		},
+		beginButton: { text: "Save", press: (_event, close) => close() },
+		endButton: { text: "Cancel", press: (_event, close) => close() },
 	});
 ```
 
@@ -224,11 +220,9 @@ public onPopoverOpen(event: Button$PressEvent): void {
 			id: "rowDetails",
 			owner: this.getView() as View,
 			dockingControl: anchor,
-			configuration: {
-				content: new Text({ text: "Quick info." }),
-				overlayType: "Popover",
-				placement: PlacementType.Bottom,
-			},
+			content: new Text({ text: "Quick info." }),
+			overlayType: "Popover",
+			placement: PlacementType.Bottom,
 		});
 }
 ```

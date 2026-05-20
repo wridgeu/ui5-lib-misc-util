@@ -30,21 +30,19 @@ export default class DialogProgrammatic extends BaseController {
 			.open({
 				id: "confirmDelete",
 				owner: this.getView() as View,
-				configuration: {
-					content: new Text({ text: "Delete this row?" }),
-					title: "Confirm",
-					beginButton: {
-						text: "Delete",
-						type: ButtonType.Reject,
-						press: (_event, close) => {
-							close();
-						},
+				content: new Text({ text: "Delete this row?" }),
+				title: "Confirm",
+				beginButton: {
+					text: "Delete",
+					type: ButtonType.Reject,
+					press: (_event, close) => {
+						close();
 					},
-					endButton: {
-						text: "Cancel",
-						press: (_event, close) => {
-							close();
-						},
+				},
+				endButton: {
+					text: "Cancel",
+					press: (_event, close) => {
+						close();
 					},
 				},
 			});
@@ -64,27 +62,25 @@ export default class DialogProgrammatic extends BaseController {
 				id: "editOrder",
 				owner: this.getView() as View,
 				data: { orderId: "4711" },
-				configuration: {
-					content: this._orderForm,
-					title: "Edit order",
-					cacheMode: "reuse",
-					onData: (data) => {
-						(this._orderForm!.getModel() as JSONModel).setProperty(
-							"/orderId",
-							(data as { orderId: string }).orderId,
-						);
+				content: this._orderForm,
+				title: "Edit order",
+				cacheMode: "reuse",
+				onData: (data) => {
+					(this._orderForm!.getModel() as JSONModel).setProperty(
+						"/orderId",
+						(data as { orderId: string }).orderId,
+					);
+				},
+				beginButton: {
+					text: "Save",
+					press: (_event, close) => {
+						close();
 					},
-					beginButton: {
-						text: "Save",
-						press: (_event, close) => {
-							close();
-						},
-					},
-					endButton: {
-						text: "Cancel",
-						press: (_event, close) => {
-							close();
-						},
+				},
+				endButton: {
+					text: "Cancel",
+					press: (_event, close) => {
+						close();
 					},
 				},
 			});
@@ -98,11 +94,9 @@ export default class DialogProgrammatic extends BaseController {
 				id: "rowDetails",
 				owner: this.getView() as View,
 				dockingControl: anchor,
-				configuration: {
-					content: new Text({ text: "Quick info." }),
-					overlayType: "Popover",
-					placement: PlacementType.Bottom,
-				},
+				content: new Text({ text: "Quick info." }),
+				overlayType: "Popover",
+				placement: PlacementType.Bottom,
 			});
 	}
 }

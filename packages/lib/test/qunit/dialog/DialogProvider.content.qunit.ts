@@ -39,7 +39,7 @@ function openProvider(owner: VBox, props: Partial<DialogOpenProperties> = {}): D
 	const provider = new DialogProvider(ownerComponent, {
 		id: "testDialog",
 		owner: owner as unknown as DialogOwner,
-		configuration: { content: new Text({ text: "hello" }) },
+		content: new Text({ text: "hello" }),
 		...props,
 	} as DialogOpenProperties);
 	return provider;
@@ -82,7 +82,8 @@ QUnit.test("accepts content: Control[]", async (assert: Assert) => {
 	const a = new Text({ text: "a" });
 	const b = new Text({ text: "b" });
 	const provider = openProvider(view, {
-		configuration: { content: [a, b], title: "Two" },
+		content: [a, b],
+		title: "Two",
 	});
 
 	await provider.open();
@@ -104,13 +105,11 @@ QUnit.test("configure(overlay) runs after build, before open", async (assert: As
 	let callCount = 0;
 	let observedAtCall: Dialog | undefined;
 	const provider = openProvider(view, {
-		configuration: {
-			content: new Text({ text: "x" }),
-			configure: (overlay) => {
-				callCount += 1;
-				observedAtCall = overlay as Dialog;
-				(overlay as Dialog).setDraggable(true);
-			},
+		content: new Text({ text: "x" }),
+		configure: (overlay) => {
+			callCount += 1;
+			observedAtCall = overlay as Dialog;
+			(overlay as Dialog).setDraggable(true);
 		},
 	});
 
@@ -131,12 +130,10 @@ QUnit.test("beginButton.press receives close helper that fires CLOSE", async (as
 	const view = createOwnerView();
 	let closeFired = false;
 	const provider = openProvider(view, {
-		configuration: {
-			content: new Text({ text: "x" }),
-			beginButton: {
-				text: "OK",
-				press: (_event, close) => close(),
-			},
+		content: new Text({ text: "x" }),
+		beginButton: {
+			text: "OK",
+			press: (_event, close) => close(),
 		},
 	});
 	provider.attachEvent("CLOSE", () => {
@@ -165,13 +162,11 @@ QUnit.test("endButton accepts press with no close call", async (assert: Assert) 
 	const view = createOwnerView();
 	let calls = 0;
 	const provider = openProvider(view, {
-		configuration: {
-			content: new Text({ text: "x" }),
-			endButton: {
-				text: "Cancel",
-				press: () => {
-					calls += 1;
-				},
+		content: new Text({ text: "x" }),
+		endButton: {
+			text: "Cancel",
+			press: () => {
+				calls += 1;
 			},
 		},
 	});
@@ -201,11 +196,9 @@ QUnit.test(
 			id: "p1",
 			owner: view as unknown as DialogOwner,
 			dockingControl: anchor,
-			configuration: {
-				content: new Text({ text: "info" }),
-				overlayType: "Popover",
-				placement: "Bottom",
-			},
+			content: new Text({ text: "info" }),
+			overlayType: "Popover",
+			placement: "Bottom",
 		} as DialogOpenProperties);
 
 		await provider.open();
@@ -237,13 +230,11 @@ QUnit.test(
 			id: "rp1",
 			owner: view as unknown as DialogOwner,
 			dockingControl: anchor,
-			configuration: {
-				content: new Text({ text: "info" }),
-				overlayType: "ResponsivePopover",
-				placement: "Top",
-				dependentTarget: "control",
-				beginButton: { text: "OK", press: (_, close) => close() },
-			},
+			content: new Text({ text: "info" }),
+			overlayType: "ResponsivePopover",
+			placement: "Top",
+			dependentTarget: "control",
+			beginButton: { text: "OK", press: (_, close) => close() },
 		} as DialogOpenProperties);
 
 		await provider.open();
@@ -267,11 +258,9 @@ QUnit.test("onData receives data on first open", async (assert: Assert) => {
 		id: "d1",
 		owner: view as unknown as DialogOwner,
 		data: { orderId: "4711" },
-		configuration: {
-			content: new Text({ text: "x" }),
-			onData: (data) => {
-				observed = data;
-			},
+		content: new Text({ text: "x" }),
+		onData: (data) => {
+			observed = data;
 		},
 	} as DialogOpenProperties);
 
@@ -292,12 +281,10 @@ QUnit.test("onAfterOpen fires after open animation", async (assert: Assert) => {
 	const provider = new DialogProvider(createOwnerComponent(), {
 		id: "ao1",
 		owner: view as unknown as DialogOwner,
-		configuration: {
-			content: new Text({ text: "x" }),
-			onAfterOpen: (overlay) => {
-				fired = true;
-				observedOverlay = overlay as Dialog;
-			},
+		content: new Text({ text: "x" }),
+		onAfterOpen: (overlay) => {
+			fired = true;
+			observedOverlay = overlay as Dialog;
 		},
 	} as DialogOpenProperties);
 
@@ -321,11 +308,9 @@ QUnit.test("onDestroy fires once on provider.destroy()", async (assert: Assert) 
 	const provider = new DialogProvider(createOwnerComponent(), {
 		id: "ex1",
 		owner: view as unknown as DialogOwner,
-		configuration: {
-			content: new Text({ text: "x" }),
-			onDestroy: () => {
-				exitCalls += 1;
-			},
+		content: new Text({ text: "x" }),
+		onDestroy: () => {
+			exitCalls += 1;
 		},
 	} as DialogOpenProperties);
 
@@ -348,10 +333,8 @@ QUnit.test("onData awaited before open in content mode", async (assert: Assert) 
 	const provider = new DialogProvider(createOwnerComponent(), {
 		id: "d2",
 		owner: view as unknown as DialogOwner,
-		configuration: {
-			content: new Text({ text: "x" }),
-			onData: () => onDataPromise,
-		},
+		content: new Text({ text: "x" }),
+		onData: () => onDataPromise,
 	} as DialogOpenProperties);
 
 	const openP = provider.open();
@@ -376,12 +359,10 @@ QUnit.test("reuse mode reopens content overlay and re-runs onData", async (asser
 		id: "rc1",
 		owner: view as unknown as DialogOwner,
 		data: { v: 1 },
-		configuration: {
-			content: new Text({ text: "x" }),
-			cacheMode: "reuse",
-			onData: (data) => {
-				dataCalls.push({ ...(data as object) });
-			},
+		content: new Text({ text: "x" }),
+		cacheMode: "reuse",
+		onData: (data) => {
+			dataCalls.push({ ...(data as object) });
 		},
 	} as DialogOpenProperties);
 
@@ -414,10 +395,8 @@ QUnit.test(
 		const provider = new DialogProvider(createOwnerComponent(), {
 			id: "race1",
 			owner: view as unknown as DialogOwner,
-			configuration: {
-				content: new Text({ text: "x" }),
-				onData: () => onDataPromise,
-			},
+			content: new Text({ text: "x" }),
+			onData: () => onDataPromise,
 		} as DialogOpenProperties);
 
 		const openP = provider.open();
@@ -450,10 +429,8 @@ QUnit.test("reuse mode without onData logs a one-time warning", async (assert: A
 		const provider = new DialogProvider(createOwnerComponent(), {
 			id: "rcw1",
 			owner: view as unknown as DialogOwner,
-			configuration: {
-				content: new Text({ text: "x" }),
-				cacheMode: "reuse",
-			},
+			content: new Text({ text: "x" }),
+			cacheMode: "reuse",
 		} as DialogOpenProperties);
 
 		await provider.open();
@@ -484,12 +461,10 @@ QUnit.test("onAfterOpen fires on every reuse-mode reopen", async (assert: Assert
 	const provider = new DialogProvider(createOwnerComponent(), {
 		id: "rao1",
 		owner: view as unknown as DialogOwner,
-		configuration: {
-			content: new Text({ text: "x" }),
-			cacheMode: "reuse",
-			onAfterOpen: () => {
-				openCount += 1;
-			},
+		content: new Text({ text: "x" }),
+		cacheMode: "reuse",
+		onAfterOpen: () => {
+			openCount += 1;
 		},
 	} as DialogOpenProperties);
 
@@ -527,10 +502,8 @@ QUnit.test(
 			id: "pdef1",
 			owner: view as unknown as DialogOwner,
 			dockingControl: anchor,
-			configuration: {
-				content: "info",
-				overlayType: "Popover",
-			},
+			content: "info",
+			overlayType: "Popover",
 		} as DialogOpenProperties);
 
 		await provider.open();
@@ -557,7 +530,7 @@ QUnit.test(
 QUnit.test("accepts content: string and wraps it in sap.m.Text", async (assert: Assert) => {
 	const view = createOwnerView();
 	const provider = openProvider(view, {
-		configuration: { content: "Hello." },
+		content: "Hello.",
 	});
 
 	await provider.open();
@@ -583,10 +556,11 @@ QUnit.test("getController() returns undefined in content mode", async (assert: A
 	view.destroy();
 });
 
-// Type-level check: mixing fragmentName and content in the same
-// configuration object must be a compile error. The `@ts-expect-error`
-// will turn into a typecheck failure if the union ever stops enforcing
-// the discrimination.
+// Type-level check: mixing the fragment-mode `configuration` wrapper
+// and content-mode top-level `content` in the same open properties
+// object must be a compile error. The `@ts-expect-error` will turn
+// into a typecheck failure if the union ever stops enforcing the
+// discrimination.
 function _typeCheckDiscriminatedUnion(): void {
 	const valid: DialogOpenProperties = {
 		id: "x",
@@ -598,15 +572,16 @@ function _typeCheckDiscriminatedUnion(): void {
 	const alsoValid: DialogOpenProperties = {
 		id: "x",
 		owner: {} as DialogOwner,
-		configuration: { content: new Text({ text: "y" }) },
+		content: new Text({ text: "y" }),
 	};
 	void alsoValid;
 
+	// @ts-expect-error - cannot mix fragment-mode configuration and content-mode content
 	const invalid: DialogOpenProperties = {
 		id: "x",
 		owner: {} as DialogOwner,
-		// @ts-expect-error - cannot mix fragmentName and content in one configuration
-		configuration: { fragmentName: "F", content: new Text({ text: "z" }) },
+		configuration: { fragmentName: "F" },
+		content: new Text({ text: "z" }),
 	};
 	void invalid;
 }

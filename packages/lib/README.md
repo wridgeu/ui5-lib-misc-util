@@ -342,7 +342,7 @@ Use UI5's native paths first; the provider does not add a layer for this:
 
 #### Content mode
 
-For trivial popups and dynamic content where authoring a fragment file plus an `AbstractDialogController` is disproportionate, `DialogManager.open()` accepts a `content` configuration instead of `fragmentName`. The lib builds the overlay shell (`sap.m.Dialog` by default; `sap.m.Popover` or `sap.m.ResponsivePopover` via `overlayType`), applies the supplied shell config, and reuses the same cache, dependent-target, focus-restoration, and close-event machinery as the fragment path. Demo recipes: [demo-app README § Content mode](../demo-app/README.md#content-mode).
+For trivial popups and dynamic content where authoring a fragment file plus an `AbstractDialogController` is disproportionate, `DialogManager.open()` accepts a `content` field at the top level instead of `configuration.fragmentName` for content mode. The lib builds the overlay shell (`sap.m.Dialog` by default; `sap.m.Popover` or `sap.m.ResponsivePopover` via `overlayType`), applies the supplied shell config, and reuses the same cache, dependent-target, focus-restoration, and close-event machinery as the fragment path. Demo recipes: [demo-app README § Content mode](../demo-app/README.md#content-mode).
 
 Trivial confirm:
 
@@ -352,18 +352,16 @@ Trivial confirm:
 const provider = this.dialogManager.open({
 	id: "confirmDelete",
 	owner: this.getView(),
-	configuration: {
-		content: new Text({ text: "Delete this row?" }),
-		title: "Confirm",
-		beginButton: {
-			text: "Delete",
-			type: ButtonType.Reject,
-			press: (_, close) => {
-				/* delete */ close();
-			},
+	content: new Text({ text: "Delete this row?" }),
+	title: "Confirm",
+	beginButton: {
+		text: "Delete",
+		type: ButtonType.Reject,
+		press: (_, close) => {
+			/* delete */ close();
 		},
-		endButton: { text: "Cancel", press: (_, close) => close() },
 	},
+	endButton: { text: "Cancel", press: (_, close) => close() },
 });
 ```
 
@@ -374,16 +372,14 @@ const provider = this.dialogManager.open({
 	id: "editOrder",
 	owner: this.getView(),
 	data: { orderId: "4711" },
-	configuration: {
-		content: this._buildOrderForm(),
-		title: "Edit order",
-		cacheMode: "reuse",
-		onData: async (data) => {
-			await this._loadOrder(data);
-		},
-		onDestroy: () => {
-			this._clearOrderForm();
-		},
+	content: this._buildOrderForm(),
+	title: "Edit order",
+	cacheMode: "reuse",
+	onData: async (data) => {
+		await this._loadOrder(data);
+	},
+	onDestroy: () => {
+		this._clearOrderForm();
 	},
 });
 ```
@@ -395,11 +391,9 @@ this.dialogManager.open({
 	id: "rowDetails",
 	owner: this.getView(),
 	dockingControl: oButton,
-	configuration: {
-		content: new Text({ text: "Quick info." }),
-		overlayType: "Popover",
-		placement: PlacementType.Bottom,
-	},
+	content: new Text({ text: "Quick info." }),
+	overlayType: "Popover",
+	placement: PlacementType.Bottom,
 });
 ```
 
@@ -416,13 +410,15 @@ Constraints:
 `configure(overlay)` escape hatch:
 
 ```ts
-configuration: {
+this.dialogManager.open({
+	id: "x",
+	owner: this.getView(),
 	content: ...,
 	configure: (overlay) => {
 		(overlay as Dialog).setDraggable(true);
 		(overlay as Dialog).addStyleClass("myAppCustomDialog");
 	},
-}
+});
 ```
 
 Runs once after the overlay is constructed, before `open()`. Do not call `open` / `close` from inside `configure`.

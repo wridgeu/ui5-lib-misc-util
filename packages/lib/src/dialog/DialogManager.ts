@@ -1,11 +1,7 @@
 import Log from "sap/base/Log";
 import BaseObject from "sap/ui/base/Object";
 import type Component from "sap/ui/core/Component";
-import DialogProvider, {
-	type DialogOpenProperties,
-	type IDialogProvider,
-	type TDialogConfiguration,
-} from "./DialogProvider";
+import DialogProvider, { type DialogOpenProperties, type IDialogProvider } from "./DialogProvider";
 
 /** Optional overrides for DialogManager path resolution. */
 export interface DialogManagerOptions {
@@ -124,9 +120,12 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 		}
 		const dialogId = DialogProvider.createDialogId(props);
 
+		const isFragment = !("content" in props && props.content !== undefined);
+		const cacheMode = isFragment ? props.configuration.cacheMode : props.cacheMode;
+
 		const cached = this._dialogs.get(dialogId);
 		if (cached) {
-			if (props.configuration.cacheMode === "reuse") {
+			if (cacheMode === "reuse") {
 				cached.updateData(props.data ?? null);
 				cached.open().catch((error: unknown) => {
 					Log.getLogger("ui5.misc.util.dialog.DialogManager").error(
@@ -144,16 +143,13 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 			return cached;
 		}
 
-		// Content-mode configurations carry inline controls, not fragment
-		// module IDs. Pass them through untouched; only fragment-mode
-		// configs need module-path resolution against the component's
-		// base paths.
-		let providerConfig: TDialogConfiguration;
-		if ("content" in props.configuration) {
-			providerConfig = props.configuration;
-		} else {
+		let dialogProvider: DialogProvider;
+		// Content-mode props carry inline controls, not fragment module IDs.
+		// Pass them through untouched; only fragment-mode props need
+		// module-path resolution against the component's base paths.
+		if (isFragment) {
 			const fragmentConfig = props.configuration;
-			providerConfig = {
+			const resolvedConfig = {
 				...fragmentConfig,
 				fragmentName: this._resolveModuleId(
 					fragmentConfig.fragmentName,
@@ -163,12 +159,13 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 					? this._resolveModuleId(fragmentConfig.controllerName, this._controllerBasePath)
 					: undefined,
 			};
+			dialogProvider = new DialogProvider(this._ownerComponent, {
+				...props,
+				configuration: resolvedConfig,
+			});
+		} else {
+			dialogProvider = new DialogProvider(this._ownerComponent, props);
 		}
-
-		const dialogProvider = new DialogProvider(this._ownerComponent, {
-			...props,
-			configuration: providerConfig,
-		});
 
 		this._dialogs.set(dialogId, dialogProvider);
 		dialogProvider.open().catch((error: unknown) => {
@@ -182,7 +179,7 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 		});
 		this._trackOpen(dialogId);
 
-		if (props.configuration.cacheMode === "reuse") {
+		if (cacheMode === "reuse") {
 			dialogProvider.attachEvent("CLOSE", () => this._onDialogClose(dialogId));
 		} else {
 			dialogProvider.attachEventOnce("CLOSE", () => this._onDialogClose(dialogId));
@@ -255,10 +252,10 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 // DialogManager.ts and DialogProvider.ts for the common properties/contract.
 export type {
 	ContentButtonConfig,
-	ContentDialogConfiguration,
+	ContentDialogOpenProperties,
 	DialogOpenProperties,
 	DialogOwner,
 	FragmentDialogConfiguration,
+	FragmentDialogOpenProperties,
 	IDialogProvider,
-	TDialogConfiguration,
 } from "./DialogProvider";
