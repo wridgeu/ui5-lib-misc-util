@@ -307,6 +307,102 @@ this.getOwnerComponent()
 
 See: [`DialogProgrammatic.controller.ts` `onStateOpen`](webapp/controller/DialogProgrammatic.controller.ts).
 
+#### Recipe: complex form (multi-field) with required-field validation
+
+A `sap.ui.layout.form.SimpleForm` holding five controls (two `Input`, a `Select`, a `DatePicker`, a `CheckBox`) bound to a single JSON model demonstrates that content mode handles realistic form-shaped dialogs. The form is built once on the controller and reused across opens via `cacheMode: "reuse"`; `onData` writes the per-open defaults into the form's model and resets `valueState` from any previous open; `onAfterOpen` focuses the first input once the open animation completes; the Submit press handler sets `ValueState.Error` on empty required fields and only calls `close()` when both are filled.
+
+```typescript
+if (!this._complexForm) {
+	this._complexForm = new SimpleForm({
+		editable: true,
+		layout: "ResponsiveGridLayout",
+		labelSpanXL: 4,
+		labelSpanL: 4,
+		labelSpanM: 4,
+		content: [
+			new Label({ text: "Name", required: true, labelFor: "complexFormName" }),
+			new Input({ id: "complexFormName", value: "{/name}", valueState: "{/nameState}" }),
+			new Label({ text: "Email", required: true, labelFor: "complexFormEmail" }),
+			new Input({
+				id: "complexFormEmail",
+				type: "Email",
+				value: "{/email}",
+				valueState: "{/emailState}",
+			}),
+			new Label({ text: "Department" }),
+			new Select({
+				id: "complexFormDept",
+				selectedKey: "{/department}",
+				items: [
+					new Item({ key: "eng", text: "Engineering" }),
+					new Item({ key: "sales", text: "Sales" }),
+					new Item({ key: "ops", text: "Operations" }),
+				],
+			}),
+			new Label({ text: "Start date" }),
+			new DatePicker({ id: "complexFormStart", value: "{/startDate}" }),
+			new Label({ text: "Notifications" }),
+			new CheckBox({
+				id: "complexFormNotify",
+				selected: "{/notify}",
+				text: "Email me updates",
+			}),
+		],
+	});
+	this._complexForm.setModel(new JSONModel({}));
+}
+
+const form = this._complexForm;
+
+this.getOwnerComponent()
+	.getDialogManager()
+	.open({
+		id: "complexForm",
+		owner: this.getView() as View,
+		data: {
+			name: "Ada Lovelace",
+			email: "ada@example.com",
+			department: "eng",
+			startDate: "",
+			notify: true,
+		},
+		title: "Onboard new hire",
+		content: form,
+		cacheMode: "reuse",
+		contentWidth: "30rem",
+		onData: (data) => {
+			(form.getModel() as JSONModel).setData({
+				...(data as object),
+				nameState: ValueState.None,
+				emailState: ValueState.None,
+			});
+		},
+		onAfterOpen: () => {
+			const firstInput = UI5Element.getElementById("complexFormName") as Input | undefined;
+			firstInput?.focus();
+		},
+		beginButton: {
+			text: "Submit",
+			type: ButtonType.Emphasized,
+			press: (_event, close) => {
+				const model = form.getModel() as JSONModel;
+				const name = ((model.getProperty("/name") as string) ?? "").trim();
+				const email = ((model.getProperty("/email") as string) ?? "").trim();
+				const nameState = name.length === 0 ? ValueState.Error : ValueState.None;
+				const emailState = email.length === 0 ? ValueState.Error : ValueState.None;
+				model.setProperty("/nameState", nameState);
+				model.setProperty("/emailState", emailState);
+				if (nameState === ValueState.None && emailState === ValueState.None) {
+					close();
+				}
+			},
+		},
+		endButton: { text: "Cancel", press: (_event, close) => close() },
+	});
+```
+
+See: [`DialogProgrammatic.controller.ts` `onComplexFormOpen`](webapp/controller/DialogProgrammatic.controller.ts).
+
 ### Known gotchas
 
 - Fragment path is configured via `fragmentBasePath` on the Component's `DialogManager` constructor (`view/dialogs` in this demo). The `fragmentName` on the per-open configuration is relative to that base, not to the view.

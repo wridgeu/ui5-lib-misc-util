@@ -12,7 +12,8 @@
 					<Button id="popoverBtn" text="Anchored popover" press=".onPopoverOpen" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
 					<Button id="promiseBtn" text="Async (Promise) content" press=".onPromiseOpen" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
 					<Button id="configureBtn" text="Configure (draggable Dialog)" press=".onConfigureOpen" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
-					<Button id="stateBtn" text="Warning state Dialog" press=".onStateOpen" class="sapUiTinyMarginBottom" />
+					<Button id="stateBtn" text="Warning state Dialog" press=".onStateOpen" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
+					<Button id="formBtn" text="Complex form (multi-field)" press=".onComplexFormOpen" class="sapUiTinyMarginBottom" />
 				</HBox>
 			</VBox>
 		</content>

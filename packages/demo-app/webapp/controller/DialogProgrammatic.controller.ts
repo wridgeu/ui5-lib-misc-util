@@ -1,12 +1,19 @@
 import Log from "sap/base/Log";
 import type { Button$PressEvent } from "sap/m/Button";
+import CheckBox from "sap/m/CheckBox";
+import DatePicker from "sap/m/DatePicker";
 import type Dialog from "sap/m/Dialog";
 import FormattedText from "sap/m/FormattedText";
 import Input from "sap/m/Input";
-import { ButtonType, PlacementType } from "sap/m/library";
+import Label from "sap/m/Label";
+import Select from "sap/m/Select";
 import Text from "sap/m/Text";
+import { ButtonType, PlacementType } from "sap/m/library";
+import UI5Element from "sap/ui/core/Element";
+import Item from "sap/ui/core/Item";
 import { ValueState } from "sap/ui/core/library";
 import type View from "sap/ui/core/mvc/View";
+import SimpleForm from "sap/ui/layout/form/SimpleForm";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import BaseController from "./BaseController";
 
@@ -29,11 +36,16 @@ import BaseController from "./BaseController";
  *   `onDestroy` lifecycle hooks; the shell is made draggable and
  *   resizable from the configure callback.
  * - Severity-styled Dialog via the `state` field (`ValueState.Warning`).
+ * - Complex multi-field SimpleForm with required-field validation; the
+ *   form is built once and reused across opens via `cacheMode: "reuse"`,
+ *   `onData` resets values per open, and `onAfterOpen` focuses the first
+ *   field after the open animation.
  *
  * @namespace demo.util.app.controller
  */
 export default class DialogProgrammatic extends BaseController {
 	private _orderForm?: Input;
+	private _complexForm?: SimpleForm;
 
 	public onConfirm(): void {
 		this.getOwnerComponent()
@@ -170,6 +182,116 @@ export default class DialogProgrammatic extends BaseController {
 				content: "You are at 92% of your quota. Consider archiving old logs.",
 				state: ValueState.Warning,
 				endButton: { text: "Acknowledge", press: (_event, close) => close() },
+			});
+	}
+
+	public onComplexFormOpen(): void {
+		if (!this._complexForm) {
+			// Built once and reused across opens; onData resets values per open.
+			this._complexForm = new SimpleForm({
+				editable: true,
+				layout: "ResponsiveGridLayout",
+				labelSpanXL: 4,
+				labelSpanL: 4,
+				labelSpanM: 4,
+				content: [
+					new Label({ text: "Name", required: true, labelFor: "complexFormName" }),
+					new Input({
+						id: "complexFormName",
+						value: "{/name}",
+						valueState: "{/nameState}",
+					}),
+					new Label({ text: "Email", required: true, labelFor: "complexFormEmail" }),
+					new Input({
+						id: "complexFormEmail",
+						type: "Email",
+						value: "{/email}",
+						valueState: "{/emailState}",
+					}),
+					new Label({ text: "Department" }),
+					new Select({
+						id: "complexFormDept",
+						selectedKey: "{/department}",
+						items: [
+							new Item({ key: "eng", text: "Engineering" }),
+							new Item({ key: "sales", text: "Sales" }),
+							new Item({ key: "ops", text: "Operations" }),
+						],
+					}),
+					new Label({ text: "Start date" }),
+					new DatePicker({ id: "complexFormStart", value: "{/startDate}" }),
+					new Label({ text: "Notifications" }),
+					new CheckBox({
+						id: "complexFormNotify",
+						selected: "{/notify}",
+						text: "Email me updates",
+					}),
+				],
+			});
+			this._complexForm.setModel(new JSONModel({}));
+		}
+
+		const form = this._complexForm;
+
+		this.getOwnerComponent()
+			.getDialogManager()
+			.open({
+				id: "complexForm",
+				owner: this.getView() as View,
+				data: {
+					name: "Ada Lovelace",
+					email: "ada@example.com",
+					department: "eng",
+					startDate: "",
+					notify: true,
+				},
+				title: "Onboard new hire",
+				content: form,
+				cacheMode: "reuse",
+				contentWidth: "30rem",
+				onData: (data) => {
+					// Per-open reset: write supplied defaults into the form's JSON model and
+					// clear leftover validation state from a previous open.
+					(form.getModel() as JSONModel).setData({
+						...(data as object),
+						nameState: ValueState.None,
+						emailState: ValueState.None,
+					});
+				},
+				onAfterOpen: () => {
+					// Focus the first input once the open animation completes.
+					const firstInput = UI5Element.getElementById("complexFormName") as
+						| Input
+						| undefined;
+					firstInput?.focus();
+				},
+				beginButton: {
+					text: "Submit",
+					type: ButtonType.Emphasized,
+					press: (_event, close) => {
+						const model = form.getModel() as JSONModel;
+						const name = ((model.getProperty("/name") as string) ?? "").trim();
+						const email = ((model.getProperty("/email") as string) ?? "").trim();
+						const nameState = name.length === 0 ? ValueState.Error : ValueState.None;
+						const emailState = email.length === 0 ? ValueState.Error : ValueState.None;
+						model.setProperty("/nameState", nameState);
+						model.setProperty("/emailState", emailState);
+
+						if (nameState === ValueState.None && emailState === ValueState.None) {
+							Log.info(
+								`Submit: name=${name} email=${email}`,
+								undefined,
+								"DialogProgrammatic",
+							);
+							close();
+						}
+						// Otherwise leave dialog open with red-bordered fields.
+					},
+				},
+				endButton: {
+					text: "Cancel",
+					press: (_event, close) => close(),
+				},
 			});
 	}
 }
