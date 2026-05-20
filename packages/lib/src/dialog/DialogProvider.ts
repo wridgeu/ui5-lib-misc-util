@@ -602,6 +602,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 
 				if (config.onAfterOpen) {
 					this._dialog.attachEventOnce("afterOpen", () => {
+						if (this._destroyed) return;
 						config.onAfterOpen!(this._dialog as Dialog | Popover | ResponsivePopover);
 					});
 				}
