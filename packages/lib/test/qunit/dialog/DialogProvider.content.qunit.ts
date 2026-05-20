@@ -404,6 +404,36 @@ QUnit.test("reuse mode reopens content overlay and re-runs onData", async (asser
 	view.destroy();
 });
 
+QUnit.test(
+	"destroy during onData await leaves no overlay attached to owner",
+	async (assert: Assert) => {
+		const view = createOwnerView();
+		let resolveOnData: (() => void) | undefined;
+		const onDataPromise = new Promise<void>((r) => {
+			resolveOnData = r;
+		});
+		const provider = new DialogProvider(createOwnerComponent(), {
+			id: "race1",
+			owner: view as unknown as DialogOwner,
+			configuration: {
+				content: new Text({ text: "x" }),
+				onData: () => onDataPromise,
+			},
+		} as DialogOpenProperties);
+
+		const openP = provider.open();
+		await Promise.resolve();
+		provider.destroy();
+		resolveOnData!();
+		await openP;
+		await nextUIUpdate();
+
+		assert.deepEqual(view.getDependents(), [], "No overlay left attached to owner");
+
+		view.destroy();
+	},
+);
+
 QUnit.test("reuse mode without onData logs a one-time warning", async (assert: Assert) => {
 	const view = createOwnerView();
 	// `Log.getLogger(name)` returns a fresh Logger instance per call (not
