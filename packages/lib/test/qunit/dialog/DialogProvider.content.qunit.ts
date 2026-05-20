@@ -127,9 +127,7 @@ QUnit.test("configure(overlay) runs after build, before open", async (assert: As
 });
 
 QUnit.test("beginButton.press receives close helper that fires CLOSE", async (assert: Assert) => {
-	const done = assert.async();
 	const view = createOwnerView();
-	let closeFired = false;
 	const provider = openProvider(view, {
 		content: new Text({ text: "x" }),
 		beginButton: {
@@ -137,8 +135,8 @@ QUnit.test("beginButton.press receives close helper that fires CLOSE", async (as
 			press: (_event, close) => close(),
 		},
 	});
-	provider.attachEvent("CLOSE", () => {
-		closeFired = true;
+	const closeFired = new Promise<void>((resolve) => {
+		provider.attachEvent("CLOSE", () => resolve());
 	});
 
 	await provider.open();
@@ -150,13 +148,11 @@ QUnit.test("beginButton.press receives close helper that fires CLOSE", async (as
 	assert.strictEqual(button.getText(), "OK", "Button text propagated");
 
 	button.firePress();
+	await closeFired;
+	assert.ok(true, "CLOSE fired after button-press close helper");
 
-	setTimeout(() => {
-		assert.ok(closeFired, "CLOSE fired after button-press close helper");
-		provider.destroy();
-		view.destroy();
-		done();
-	}, 500);
+	provider.destroy();
+	view.destroy();
 });
 
 QUnit.test("endButton accepts press with no close call", async (assert: Assert) => {
@@ -275,7 +271,6 @@ QUnit.test("onData receives data on first open", async (assert: Assert) => {
 });
 
 QUnit.test("onAfterOpen fires after open animation", async (assert: Assert) => {
-	const done = assert.async();
 	const view = createOwnerView();
 	let fired = false;
 	let observedOverlay: Dialog | undefined;
@@ -291,16 +286,16 @@ QUnit.test("onAfterOpen fires after open animation", async (assert: Assert) => {
 
 	await provider.open();
 	const dialog = internals(provider)._dialog as Dialog;
-	dialog.attachAfterOpen(() => {
-		setTimeout(() => {
-			assert.ok(fired, "onAfterOpen fired");
-			assert.ok(observedOverlay === dialog, "Received the overlay reference");
-			provider.destroy();
-			view.destroy();
-			done();
-		}, 0);
+	const afterOpen = new Promise<void>((resolve) => {
+		dialog.attachEventOnce("afterOpen", () => resolve());
 	});
 	await nextUIUpdate();
+	await afterOpen;
+	assert.ok(fired, "onAfterOpen fired");
+	assert.ok(observedOverlay === dialog, "Received the overlay reference");
+
+	provider.destroy();
+	view.destroy();
 });
 
 QUnit.test("onDestroy fires once on provider.destroy()", async (assert: Assert) => {
@@ -456,7 +451,6 @@ QUnit.test("reuse mode without onData logs a one-time warning", async (assert: A
 });
 
 QUnit.test("onAfterOpen fires on every reuse-mode reopen", async (assert: Assert) => {
-	const done = assert.async();
 	const view = createOwnerView();
 	let openCount = 0;
 	const provider = new DialogProvider(createOwnerComponent(), {
@@ -471,24 +465,23 @@ QUnit.test("onAfterOpen fires on every reuse-mode reopen", async (assert: Assert
 
 	await provider.open();
 	const dialog = internals(provider)._dialog as Dialog;
-	dialog.attachEventOnce("afterOpen", () => {
-		// First open observed.
-		setTimeout(() => {
-			provider.close();
-			setTimeout(async () => {
-				await provider.open();
-				dialog.attachEventOnce("afterOpen", () => {
-					setTimeout(() => {
-						assert.strictEqual(openCount, 2, "onAfterOpen fired on both opens");
-						provider.destroy();
-						view.destroy();
-						done();
-					}, 50);
-				});
-			}, 100);
-		}, 0);
-	});
+	const waitAfterOpen = () =>
+		new Promise<void>((r) => dialog.attachEventOnce("afterOpen", () => r()));
+	const waitAfterClose = () =>
+		new Promise<void>((r) => dialog.attachEventOnce("afterClose", () => r()));
 	await nextUIUpdate();
+	await waitAfterOpen();
+
+	provider.close();
+	await waitAfterClose();
+
+	await provider.open();
+	await waitAfterOpen();
+
+	assert.strictEqual(openCount, 2, "onAfterOpen fired on both opens");
+
+	provider.destroy();
+	view.destroy();
 });
 
 QUnit.test(
@@ -560,7 +553,6 @@ QUnit.test("getController() returns undefined in content mode", async (assert: A
 QUnit.test(
 	"Promise content: dialog opens in busy state and populates on resolve",
 	async (assert: Assert) => {
-		const done = assert.async();
 		const view = createOwnerView();
 		let resolveContent: ((value: Control) => void) | undefined;
 		const contentPromise = new Promise<Control>((r) => {
@@ -582,48 +574,49 @@ QUnit.test(
 
 		const resolvedControl = new Text({ text: "loaded" });
 		resolveContent!(resolvedControl);
+		// Allow the .then handler attached to contentPromise to run.
+		await contentPromise;
+		await nextUIUpdate();
 
-		setTimeout(() => {
-			assert.notOk(dialog.getBusy(), "Busy cleared after promise resolved");
-			assert.strictEqual(dialog.getContent().length, 1, "Content populated");
-			assert.ok(dialog.getContent()[0] === resolvedControl, "Resolved control attached");
-			provider.destroy();
-			view.destroy();
-			done();
-		}, 50);
+		assert.notOk(dialog.getBusy(), "Busy cleared after promise resolved");
+		assert.strictEqual(dialog.getContent().length, 1, "Content populated");
+		assert.ok(dialog.getContent()[0] === resolvedControl, "Resolved control attached");
+
+		provider.destroy();
+		view.destroy();
 	},
 );
 
 QUnit.test(
 	"Promise content: string value is wrapped in Text on resolve",
 	async (assert: Assert) => {
-		const done = assert.async();
 		const view = createOwnerView();
+		const contentPromise = Promise.resolve("Hello async.");
 		const provider = new DialogProvider(createOwnerComponent(), {
 			id: "pc2",
 			owner: view as unknown as DialogOwner,
-			content: Promise.resolve("Hello async."),
+			content: contentPromise,
 		} as DialogOpenProperties);
 
 		await provider.open();
 		await nextUIUpdate();
+		// Drain the .then chain attached to contentPromise.
+		await contentPromise;
+		await nextUIUpdate();
 
-		setTimeout(() => {
-			const dialog = internals(provider)._dialog as Dialog;
-			assert.notOk(dialog.getBusy(), "Busy cleared");
-			const content = dialog.getContent();
-			assert.strictEqual(content.length, 1, "One control");
-			assert.ok(content[0] instanceof Text, "String wrapped in Text");
-			assert.strictEqual((content[0] as Text).getText(), "Hello async.", "Text matches");
-			provider.destroy();
-			view.destroy();
-			done();
-		}, 50);
+		const dialog = internals(provider)._dialog as Dialog;
+		assert.notOk(dialog.getBusy(), "Busy cleared");
+		const content = dialog.getContent();
+		assert.strictEqual(content.length, 1, "One control");
+		assert.ok(content[0] instanceof Text, "String wrapped in Text");
+		assert.strictEqual((content[0] as Text).getText(), "Hello async.", "Text matches");
+
+		provider.destroy();
+		view.destroy();
 	},
 );
 
 QUnit.test("Promise content: rejection clears busy without crashing", async (assert: Assert) => {
-	const done = assert.async();
 	const view = createOwnerView();
 	let rejectContent: ((reason: Error) => void) | undefined;
 	const contentPromise = new Promise<Control>((_, r) => {
@@ -642,20 +635,20 @@ QUnit.test("Promise content: rejection clears busy without crashing", async (ass
 	assert.ok(dialog.getBusy(), "Initially busy");
 
 	rejectContent!(new Error("boom"));
+	// Drain the .catch handler attached to contentPromise.
+	await contentPromise.catch(() => undefined);
+	await nextUIUpdate();
 
-	setTimeout(() => {
-		assert.notOk(dialog.getBusy(), "Busy cleared on rejection");
-		assert.strictEqual(dialog.getContent().length, 0, "Content remains empty after rejection");
-		provider.destroy();
-		view.destroy();
-		done();
-	}, 50);
+	assert.notOk(dialog.getBusy(), "Busy cleared on rejection");
+	assert.strictEqual(dialog.getContent().length, 0, "Content remains empty after rejection");
+
+	provider.destroy();
+	view.destroy();
 });
 
 QUnit.test(
 	"Promise content: destroy before resolve does not touch dialog",
 	async (assert: Assert) => {
-		const done = assert.async();
 		const view = createOwnerView();
 		let resolveContent: ((value: Control) => void) | undefined;
 		const contentPromise = new Promise<Control>((r) => {
@@ -675,13 +668,12 @@ QUnit.test(
 
 		// Resolve AFTER destroy; the .then handler should no-op via _destroyed guard.
 		resolveContent!(new Text({ text: "late" }));
+		// Drain the .then handler chained inside the provider.
+		await contentPromise;
 
-		setTimeout(() => {
-			// No assertion-level check needed; if the handler tried to touch the destroyed
-			// dialog this test would throw inside the microtask.
-			assert.ok(true, "destroy + late resolve did not crash");
-			done();
-		}, 50);
+		// If the handler had touched the destroyed dialog the await above would
+		// have surfaced the throw inside the microtask queue.
+		assert.ok(true, "destroy + late resolve did not crash");
 	},
 );
 
@@ -703,31 +695,29 @@ QUnit.test("dialog is visible in the DOM after open in destroy mode", async (ass
 });
 
 QUnit.test("dialog is removed from the DOM after destroy-mode close", async (assert: Assert) => {
-	const done = assert.async();
 	const view = createOwnerView();
 	const provider = openProvider(view);
 	await provider.open();
 	await nextUIUpdate();
 	const dialog = internals(provider)._dialog as Dialog;
 	const domId = dialog.getId();
-	dialog.attachEventOnce("afterClose", () => {
-		setTimeout(() => {
-			assert.notOk(
-				document.getElementById(domId),
-				"Dialog element removed from DOM after afterClose",
-			);
-			assert.deepEqual(view.getDependents(), [], "Owner has no remaining dependents");
-			view.destroy();
-			done();
-		}, 0);
-	});
+	const afterClose = new Promise<void>((r) => dialog.attachEventOnce("afterClose", () => r()));
 	provider.close();
+	await afterClose;
+	await nextUIUpdate();
+
+	assert.notOk(
+		document.getElementById(domId),
+		"Dialog element removed from DOM after afterClose",
+	);
+	assert.deepEqual(view.getDependents(), [], "Owner has no remaining dependents");
+
+	view.destroy();
 });
 
 QUnit.test(
-	"Promise content sets the busy DOM class immediately on open",
+	"Promise content puts the dialog in busy state immediately on open",
 	async (assert: Assert) => {
-		const done = assert.async();
 		const view = createOwnerView();
 		let resolveContent: ((value: Control) => void) | undefined;
 		const contentPromise = new Promise<Control>((r) => {
@@ -743,35 +733,28 @@ QUnit.test(
 		await nextUIUpdate();
 
 		const dialog = internals(provider)._dialog as Dialog;
-		// setBusyIndicatorDelay(0) means the busy state should be visible immediately.
-		// UI5 busy DOM class names have varied between versions; check the DOM
-		// first and fall back to the model state.
-		const domRef = dialog.getDomRef();
-		const hasBusyClass =
-			(domRef?.querySelector(".sapUiLocalBusy") ?? null) !== null ||
-			domRef?.classList.contains("sapUiLocalBusy") === true ||
-			dialog.getBusy();
-		assert.ok(hasBusyClass, "Busy indicator is present on the dialog while content pending");
+		// setBusyIndicatorDelay(0) means the busy state is visible immediately.
+		assert.ok(dialog.getBusy(), "Dialog reports busy state while content pending");
 
 		resolveContent?.(new Text({ text: "resolved" }));
-		setTimeout(() => {
-			provider.destroy();
-			view.destroy();
-			done();
-		}, 50);
+		await contentPromise;
+		await nextUIUpdate();
+
+		provider.destroy();
+		view.destroy();
 	},
 );
 
 QUnit.test(
 	"configure(overlay) receives an empty content aggregation for Promise content",
 	async (assert: Assert) => {
-		const done = assert.async();
 		const view = createOwnerView();
 		let observedContent: number | undefined;
+		const contentPromise = Promise.resolve(new Text({ text: "later" }));
 		const provider = new DialogProvider(createOwnerComponent(), {
 			id: "cfgprom1",
 			owner: view as unknown as DialogOwner,
-			content: Promise.resolve(new Text({ text: "later" })),
+			content: contentPromise,
 			configure: (overlay) => {
 				observedContent = (overlay as Dialog).getContent().length;
 			},
@@ -786,11 +769,10 @@ QUnit.test(
 			"configure ran with an empty content aggregation while the promise was pending",
 		);
 
-		setTimeout(() => {
-			provider.destroy();
-			view.destroy();
-			done();
-		}, 50);
+		await contentPromise;
+		await nextUIUpdate();
+		provider.destroy();
+		view.destroy();
 	},
 );
 
