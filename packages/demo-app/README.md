@@ -1279,12 +1279,28 @@ See: [`GridvisDynamicGrid.view.xml` lines 71-85](webapp/view/GridvisDynamicGrid.
 
 ### Recipe: merge selected cells into one anchor
 
-Find the bounding rectangle of the selected items, grow the top-left anchor to cover the rectangle, and mark every item inside the rectangle (other than the anchor) as `present=false`. Absorbed items are reset to 1x1, so a previously merged anchor does not leave overlapping absent spans. The redistribution pass takes over and reclaims the vacated rows and columns into the anchor.
+A merge requires the selection to form a **filled rectangle**: every present cell inside the selection's bounding rectangle must itself be in the selection. Selecting an L-shape (for example `a1`, `b1`, `b2` with `a2` unselected) would otherwise silently absorb `a2` into the anchor's footprint. The controller rejects such selections with an inline `MessageStrip` bound to `/mergeError` and leaves `/items` untouched. On a valid rectangular selection the top-left anchor grows to cover the rectangle and every other item inside the rectangle is marked `present=false`. Absorbed items are reset to 1x1, so a previously merged anchor does not leave overlapping absent spans. The redistribution pass takes over and reclaims the vacated rows and columns into the anchor.
 
 ```typescript
 public onMerge(_event: Event): void {
     const selectedItems = items.filter((it) => selected.includes(GridvisDynamicGrid._keyOf(it)));
     // Compute minX, minY, maxX, maxY from selectedItems
+
+    // Reject non-rectangular selections before mutating /items.
+    const selectedKeys = new Set(selected);
+    const offending = items.find(
+        (it) =>
+            it.present === true &&
+            !selectedKeys.has(GridvisDynamicGrid._keyOf(it)) &&
+            it.gridX >= minX && it.gridX <= maxX &&
+            it.gridY >= minY && it.gridY <= maxY,
+    );
+    if (offending) {
+        model.setProperty("/mergeError", `Merge requires a rectangular selection. Cell "${GridvisDynamicGrid._keyOf(offending)}" sits inside the bounding rectangle but was not selected.`);
+        return;
+    }
+    model.setProperty("/mergeError", "");
+
     const anchor = items.find((it) => it.gridX === minX && it.gridY === minY);
     const next = items.map((it) => {
         const key = GridvisDynamicGrid._keyOf(it);
@@ -1300,7 +1316,9 @@ public onMerge(_event: Event): void {
 }
 ```
 
-See: [`GridvisDynamicGrid.controller.ts` lines 336-390](webapp/controller/GridvisDynamicGrid.controller.ts#L336-L390).
+The view renders a `MessageStrip` bound to `/mergeError` with `visible="{= !!${/mergeError} }"` so the rejection surfaces inline next to the Merge button. `onItemPress`, `onUnmerge`, and `onReset` clear `/mergeError` so the message disappears as soon as the user adjusts the selection.
+
+See: [`GridvisDynamicGrid.controller.ts`](webapp/controller/GridvisDynamicGrid.controller.ts) (`onMerge`) and [`GridvisDynamicGrid.view.xml`](webapp/view/GridvisDynamicGrid.view.xml) for the `MessageStrip` binding.
 
 ### Recipe: custom CSS for domain states
 

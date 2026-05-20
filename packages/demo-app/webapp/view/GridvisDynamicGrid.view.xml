@@ -102,6 +102,12 @@
 								enabled="{= ${/selectedKeys}.length === 1 }"
 								class="sapUiTinyMarginBegin" />
 						</HBox>
+						<MessageStrip
+							text="{/mergeError}"
+							type="Error"
+							showIcon="true"
+							class="sapUiSmallMarginTop"
+							visible="{= !!${/mergeError} }" />
 						<HBox alignItems="Center" class="sapUiSmallMarginTop" wrap="Wrap">
 							<Label text="Fill direction" labelFor="fillDirectionSelect" class="sapUiTinyMarginEnd" />
 							<Select id="fillDirectionSelect" selectedKey="{/editor/fillDirection}"

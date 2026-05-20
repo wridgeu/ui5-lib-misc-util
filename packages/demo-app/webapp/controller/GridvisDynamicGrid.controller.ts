@@ -44,6 +44,7 @@ interface PlaygroundState {
 	presets: Preset[];
 	selectedKeys: string[];
 	selectedKeysDisplay: string;
+	mergeError: string;
 	editor: {
 		present: boolean;
 		fillDirection: "Row" | "Column" | "None";
@@ -64,6 +65,7 @@ export default class GridvisDynamicGrid extends BaseController {
 			presets: [],
 			selectedKeys: [],
 			selectedKeysDisplay: "",
+			mergeError: "",
 			editor: { present: true, fillDirection: "Row", fillScope: "All" },
 		};
 		const model = new JSONModel(initial);
@@ -194,6 +196,7 @@ export default class GridvisDynamicGrid extends BaseController {
 				columns: preset.cols,
 				rows: preset.rows,
 				selectedKeysDisplay: "",
+				mergeError: "",
 				editor: { present: true, fillDirection: "Row", fillScope: "All" },
 			},
 			true,
@@ -225,6 +228,7 @@ export default class GridvisDynamicGrid extends BaseController {
 				rows: 5,
 				showPlaceholders: true,
 				selectedKeysDisplay: "",
+				mergeError: "",
 				editor: { present: true, fillDirection: "Row", fillScope: "All" },
 			},
 			true,
@@ -255,6 +259,7 @@ export default class GridvisDynamicGrid extends BaseController {
 			: undefined;
 
 		model.setProperty("/selectedKeys", next);
+		model.setProperty("/mergeError", "");
 		model.setData(
 			{
 				selectedKeysDisplay: next.join(", "),
@@ -333,6 +338,32 @@ export default class GridvisDynamicGrid extends BaseController {
 		});
 	}
 
+	/**
+	 * Pure validation predicate used by onMerge. Returns the first present
+	 * item that lies inside the bounding rect but is not in selectedKeys, or
+	 * undefined when the selection forms a filled rectangle. Static so the
+	 * regression test can pin both branches without instantiating the
+	 * controller.
+	 */
+	public static _findUnselectedPresentInRect(
+		items: PlaygroundItem[],
+		selectedKeys: ReadonlySet<string>,
+		minX: number,
+		minY: number,
+		maxX: number,
+		maxY: number,
+	): PlaygroundItem | undefined {
+		return items.find(
+			(it) =>
+				it.present === true &&
+				!selectedKeys.has(GridvisDynamicGrid._keyOf(it)) &&
+				it.gridX >= minX &&
+				it.gridX <= maxX &&
+				it.gridY >= minY &&
+				it.gridY <= maxY,
+		);
+	}
+
 	public onMerge(_event: Event): void {
 		const model = this._model();
 		const selected = (model.getProperty("/selectedKeys") as string[]) ?? [];
@@ -353,6 +384,30 @@ export default class GridvisDynamicGrid extends BaseController {
 			if (it.gridX + it.spanX - 1 > maxX) maxX = it.gridX + it.spanX - 1;
 			if (it.gridY + it.spanY - 1 > maxY) maxY = it.gridY + it.spanY - 1;
 		}
+
+		// Reject non-rectangular selections: every present cell inside the
+		// bounding rect must be in the selection, otherwise the merge would
+		// silently absorb unselected present items into the anchor's footprint.
+		// The Merge button stays enabled (the check is cheap), but the press
+		// surfaces an inline error and bails before mutating /items.
+		const selectedKeys = new Set(selected);
+		const offending = GridvisDynamicGrid._findUnselectedPresentInRect(
+			items,
+			selectedKeys,
+			minX,
+			minY,
+			maxX,
+			maxY,
+		);
+		if (offending) {
+			const offendingKey = GridvisDynamicGrid._keyOf(offending);
+			model.setProperty(
+				"/mergeError",
+				`Merge requires a rectangular selection. Cell "${offendingKey}" sits inside the bounding rectangle but was not selected.`,
+			);
+			return;
+		}
+		model.setProperty("/mergeError", "");
 
 		const anchor = items.find((it) => it.gridX === minX && it.gridY === minY);
 		if (!anchor) return;
@@ -391,6 +446,7 @@ export default class GridvisDynamicGrid extends BaseController {
 
 	public onUnmerge(_event: Event): void {
 		const model = this._model();
+		model.setProperty("/mergeError", "");
 		const selected = (model.getProperty("/selectedKeys") as string[]) ?? [];
 		if (selected.length !== 1) return;
 		const anchorKey = selected[0]!;
