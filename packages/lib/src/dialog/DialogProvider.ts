@@ -1,4 +1,4 @@
-import type Dialog from "sap/m/Dialog";
+import Dialog from "sap/m/Dialog";
 import type { ButtonType, PlacementType } from "sap/m/library";
 import type Popover from "sap/m/Popover";
 import type ResponsivePopover from "sap/m/ResponsivePopover";
@@ -231,6 +231,11 @@ export type ContentDialogConfiguration =
 /** Top-level dialog configuration union: fragment mode or content mode. */
 export type TDialogConfiguration = FragmentDialogConfiguration | ContentDialogConfiguration;
 
+/** Narrows a configuration to its content-mode variant. */
+function isContentConfig(config: TDialogConfiguration): config is ContentDialogConfiguration {
+	return "content" in config && config.content !== undefined;
+}
+
 /** Properties passed to DialogManager.open() to configure and open a dialog. */
 export interface DialogOpenProperties {
 	/** Unique ID for this dialog instance */
@@ -355,6 +360,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	// in-flight load resolving against a torn-down provider does not open an
 	// orphaned overlay (FLP `Component.exit` race).
 	private _destroyed = false;
+	private readonly _configuration: TDialogConfiguration;
 	private readonly _dialogModuleId: string;
 	private readonly _controllerModuleId?: string;
 	private _controller?: AbstractDialogController;
@@ -362,7 +368,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	private _dialog: OverlayControl | null = null;
 	private readonly _owner: DialogOwner;
 	private readonly _dockingControl: Control | undefined;
-	private readonly _closeEvents: string[];
+	private _closeEvents: string[];
 	private readonly _dialogId: string;
 	private _data: object | null;
 	private readonly _dependentTarget: "rootView" | "control" | "none";
@@ -407,11 +413,15 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			id: props.id,
 			owner: props.owner,
 		});
-		// Bridge cast: the constructor currently reads fragment-only fields.
-		// Task 3 introduces mode branching that replaces this cast.
-		const fragmentConfig = props.configuration as FragmentDialogConfiguration;
-		this._dialogModuleId = fragmentConfig.fragmentName;
-		this._controllerModuleId = fragmentConfig.controllerName;
+		this._configuration = props.configuration;
+		if (isContentConfig(props.configuration)) {
+			// Content mode: no fragment / controller modules to resolve.
+			this._dialogModuleId = "";
+			this._controllerModuleId = undefined;
+		} else {
+			this._dialogModuleId = props.configuration.fragmentName;
+			this._controllerModuleId = props.configuration.controllerName;
+		}
 		this._owner = props.owner;
 		this._dockingControl = props.dockingControl;
 		this._data = props.data ?? null;
@@ -508,6 +518,45 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			this._closeFired = false;
 			this._exitCalled = false;
 
+			const config = this._configuration;
+			if (isContentConfig(config)) {
+				this._dialog = this._buildOverlay(config);
+
+				if (this._destroyed) {
+					this._dialog.destroy();
+					this._dialog = null;
+					return;
+				}
+
+				if (this._dependentTarget === "rootView") {
+					this._owner.addDependent(this._dialog);
+				} else if (this._dependentTarget === "control" && this._dockingControl) {
+					this._dockingControl.addDependent(this._dialog);
+				}
+
+				this._attachUnifiedCloseListener();
+
+				for (const handler of this._deferredEventHandlers) {
+					this._attachDeferredHandler(handler);
+				}
+				this._deferredEventHandlers = [];
+
+				this._openOverlay();
+
+				if (this._cancelPending) {
+					this._cancelPending = false;
+					if (this._hasCloseMethod()) {
+						(this._dialog as Dialog).close();
+					} else {
+						this._dialog.fireEvent("INTERNAL_CLOSE");
+					}
+					return;
+				}
+
+				this._isOpened = true;
+				return;
+			}
+
 			// Kept local until the fragment loads: `destroy()` must not call
 			// `onExit()` on a controller whose `onInit()` never ran.
 			let controller: AbstractDialogController | undefined;
@@ -569,34 +618,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				this._controller.onBeforeRendering();
 			}
 
-			if (this._hasCloseMethod()) {
-				if (!this._closeEvents.includes("afterClose")) {
-					this._closeEvents.push("afterClose");
-				}
-			} else {
-				// Overlay types without a native close() method (e.g. custom
-				// overlays) do not fire sap.m.Dialog-specific events, so strip
-				// any default or configured "afterClose" in place and route
-				// close signals through INTERNAL_CLOSE via the unified cleanup
-				// listener below.
-				for (let i = this._closeEvents.length - 1; i >= 0; i--) {
-					if (this._closeEvents[i] === "afterClose") {
-						this._closeEvents.splice(i, 1);
-					}
-				}
-				if (!this._closeEvents.includes("INTERNAL_CLOSE")) {
-					this._closeEvents.push("INTERNAL_CLOSE");
-				}
-			}
-
-			for (const eventType of this._closeEvents) {
-				this._dialog.attachEvent(eventType, () => {
-					if (this._closeFired) return;
-					this._closeFired = true;
-					this.onClose();
-					this.fireEvent("CLOSE");
-				});
-			}
+			this._attachUnifiedCloseListener();
 
 			for (const handler of this._deferredEventHandlers) {
 				this._attachDeferredHandler(handler);
@@ -687,6 +709,65 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			this._dialog.detachEvent(r.eventType, r.wrapped);
 		}
 		this._pendingOnceRegistrations = [];
+	}
+
+	/**
+	 * Builds the overlay control instance from a content-mode configuration.
+	 * Popover and ResponsivePopover variants are added in later tasks.
+	 */
+	private _buildOverlay(
+		config: ContentDialogConfiguration,
+	): Dialog | Popover | ResponsivePopover {
+		const overlayType = config.overlayType ?? "Dialog";
+		if (overlayType === "Dialog") {
+			const dialogConfig = config as ContentDialogConfigurationDialog;
+			return new Dialog({
+				id: this._dialogId,
+				title: dialogConfig.title,
+				state: dialogConfig.state,
+				contentWidth: dialogConfig.contentWidth,
+				contentHeight: dialogConfig.contentHeight,
+				content: Array.isArray(dialogConfig.content)
+					? dialogConfig.content
+					: [dialogConfig.content],
+			});
+		}
+		throw new Error(
+			`DialogProvider: overlayType "${overlayType}" is not yet implemented in content mode.`,
+		);
+	}
+
+	/**
+	 * Attaches the unified close-event listeners that translate overlay
+	 * close events into the provider's `onClose()` + `CLOSE` event. Shared
+	 * by fragment-mode and content-mode open paths.
+	 */
+	private _attachUnifiedCloseListener(): void {
+		// Callers only reach here after `_dialog` is assigned.
+		const dialog = this._dialog!;
+		if (this._hasCloseMethod()) {
+			if (!this._closeEvents.includes("afterClose")) {
+				this._closeEvents.push("afterClose");
+			}
+		} else {
+			// Overlay types without a native close() method (e.g. custom
+			// overlays) do not fire sap.m.Dialog-specific events: strip
+			// any default or configured "afterClose" and route close
+			// signals through INTERNAL_CLOSE.
+			this._closeEvents = this._closeEvents.filter((e) => e !== "afterClose");
+			if (!this._closeEvents.includes("INTERNAL_CLOSE")) {
+				this._closeEvents.push("INTERNAL_CLOSE");
+			}
+		}
+
+		for (const eventType of this._closeEvents) {
+			dialog.attachEvent(eventType, () => {
+				if (this._closeFired) return;
+				this._closeFired = true;
+				this.onClose();
+				this.fireEvent("CLOSE");
+			});
+		}
 	}
 
 	private _openOverlay(): void {

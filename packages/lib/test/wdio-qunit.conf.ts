@@ -7,6 +7,7 @@ const tests = [
 	"dialog/AbstractDialogController",
 	"dialog/DialogManager",
 	"dialog/DialogProvider",
+	"dialog/DialogProvider.content",
 	"focus/FocusHandler",
 	"gridvis/tablar/Tablar",
 	"gridvis/tablar/TablarGridHelper",

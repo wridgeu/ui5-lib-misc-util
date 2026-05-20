@@ -1,0 +1,81 @@
+/* global QUnit */
+import Dialog from "sap/m/Dialog";
+import Text from "sap/m/Text";
+import VBox from "sap/m/VBox";
+import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
+
+import DialogProvider, {
+	type DialogOpenProperties,
+	type DialogOwner,
+} from "ui5/misc/util/dialog/DialogProvider";
+import type Component from "sap/ui/core/Component";
+
+// Minimal mock owner component for provider construction.
+function createOwnerComponent(): Component {
+	return {
+		getManifestEntry: () => "test.app",
+		getModel: () => undefined,
+	} as unknown as Component;
+}
+
+// `sap.ui.core.mvc.View` is abstract; use a VBox as a concrete owner.
+// VBox extends Control and provides `addDependent` / `getDependents` /
+// `createId` / `getId`, which is the entire DialogOwner contract.
+function createOwnerView(): VBox {
+	return new VBox({ id: "testView" });
+}
+
+function openProvider(owner: VBox, props: Partial<DialogOpenProperties> = {}): DialogProvider {
+	const ownerComponent = createOwnerComponent();
+	const provider = new DialogProvider(ownerComponent, {
+		id: "testDialog",
+		owner: owner as unknown as DialogOwner,
+		configuration: { content: new Text({ text: "hello" }) },
+		...props,
+	} as DialogOpenProperties);
+	return provider;
+}
+
+QUnit.module("DialogProvider content mode - Dialog basic");
+
+QUnit.test("opens a sap.m.Dialog from content + title", async (assert: Assert) => {
+	const view = createOwnerView();
+	const provider = openProvider(view);
+
+	await provider.open();
+	await nextUIUpdate();
+
+	const dialog = (provider as unknown as { _dialog: Dialog })._dialog;
+	assert.ok(dialog, "Dialog instance constructed");
+	assert.ok(dialog instanceof Dialog, "Dialog is a sap.m.Dialog");
+	assert.deepEqual(
+		view.getDependents().map((d) => d.getId()),
+		[dialog.getId()],
+		"Dialog attached to owner as dependent",
+	);
+
+	provider.destroy();
+	view.destroy();
+});
+
+QUnit.test("accepts content: Control[]", async (assert: Assert) => {
+	const view = createOwnerView();
+	const a = new Text({ text: "a" });
+	const b = new Text({ text: "b" });
+	const provider = openProvider(view, {
+		configuration: { content: [a, b], title: "Two" },
+	});
+
+	await provider.open();
+	await nextUIUpdate();
+
+	const dialog = (provider as unknown as { _dialog: Dialog })._dialog;
+	assert.deepEqual(
+		dialog.getContent().map((c) => c.getId()),
+		[a.getId(), b.getId()],
+		"Both controls in the dialog content aggregation",
+	);
+
+	provider.destroy();
+	view.destroy();
+});

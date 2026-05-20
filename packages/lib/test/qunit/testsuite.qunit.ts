@@ -35,6 +35,9 @@ export default {
 		"dialog/DialogProvider": {
 			title: "QUnit Tests for ui5.misc.util.dialog.DialogProvider",
 		},
+		"dialog/DialogProvider.content": {
+			title: "QUnit Tests for ui5.misc.util.dialog.DialogProvider content mode",
+		},
 		"focus/FocusHandler": {
 			title: "QUnit Tests for ui5.misc.util.focus.FocusHandler",
 		},

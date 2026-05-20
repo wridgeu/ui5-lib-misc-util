@@ -3,8 +3,8 @@ import BaseObject from "sap/ui/base/Object";
 import type Component from "sap/ui/core/Component";
 import DialogProvider, {
 	type DialogOpenProperties,
-	type FragmentDialogConfiguration,
 	type IDialogProvider,
+	type TDialogConfiguration,
 } from "./DialogProvider";
 
 /** Optional overrides for DialogManager path resolution. */
@@ -144,23 +144,30 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 			return cached;
 		}
 
-		// Bridge cast: open() currently reads fragment-only fields.
-		// Task 3 introduces mode branching that replaces this cast.
-		const fragmentConfig = props.configuration as FragmentDialogConfiguration;
-		const resolvedConfig: FragmentDialogConfiguration = {
-			...fragmentConfig,
-			fragmentName: this._resolveModuleId(
-				fragmentConfig.fragmentName,
-				this._fragmentBasePath,
-			),
-			controllerName: fragmentConfig.controllerName
-				? this._resolveModuleId(fragmentConfig.controllerName, this._controllerBasePath)
-				: undefined,
-		};
+		// Content-mode configurations carry inline controls, not fragment
+		// module IDs. Pass them through untouched; only fragment-mode
+		// configs need module-path resolution against the component's
+		// base paths.
+		let providerConfig: TDialogConfiguration;
+		if ("content" in props.configuration) {
+			providerConfig = props.configuration;
+		} else {
+			const fragmentConfig = props.configuration;
+			providerConfig = {
+				...fragmentConfig,
+				fragmentName: this._resolveModuleId(
+					fragmentConfig.fragmentName,
+					this._fragmentBasePath,
+				),
+				controllerName: fragmentConfig.controllerName
+					? this._resolveModuleId(fragmentConfig.controllerName, this._controllerBasePath)
+					: undefined,
+			};
+		}
 
 		const dialogProvider = new DialogProvider(this._ownerComponent, {
 			...props,
-			configuration: resolvedConfig,
+			configuration: providerConfig,
 		});
 
 		this._dialogs.set(dialogId, dialogProvider);
