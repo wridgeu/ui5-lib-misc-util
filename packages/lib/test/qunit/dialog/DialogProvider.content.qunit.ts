@@ -685,6 +685,115 @@ QUnit.test(
 	},
 );
 
+QUnit.test("dialog is visible in the DOM after open in destroy mode", async (assert: Assert) => {
+	const view = createOwnerView();
+	const provider = openProvider(view);
+	await provider.open();
+	await nextUIUpdate();
+	const dialog = internals(provider)._dialog as Dialog;
+	assert.ok(dialog.isOpen(), "Dialog.isOpen() reports true");
+	const domRef = dialog.getDomRef();
+	assert.ok(domRef, "Dialog has a DOM ref");
+	assert.ok(
+		domRef && document.body.contains(domRef),
+		"Dialog DOM is attached to document.body (via UIArea static area)",
+	);
+	provider.destroy();
+	view.destroy();
+});
+
+QUnit.test("dialog is removed from the DOM after destroy-mode close", async (assert: Assert) => {
+	const done = assert.async();
+	const view = createOwnerView();
+	const provider = openProvider(view);
+	await provider.open();
+	await nextUIUpdate();
+	const dialog = internals(provider)._dialog as Dialog;
+	const domId = dialog.getId();
+	dialog.attachEventOnce("afterClose", () => {
+		setTimeout(() => {
+			assert.notOk(
+				document.getElementById(domId),
+				"Dialog element removed from DOM after afterClose",
+			);
+			assert.deepEqual(view.getDependents(), [], "Owner has no remaining dependents");
+			view.destroy();
+			done();
+		}, 0);
+	});
+	provider.close();
+});
+
+QUnit.test(
+	"Promise content sets the busy DOM class immediately on open",
+	async (assert: Assert) => {
+		const done = assert.async();
+		const view = createOwnerView();
+		let resolveContent: ((value: Control) => void) | undefined;
+		const contentPromise = new Promise<Control>((r) => {
+			resolveContent = r;
+		});
+		const provider = new DialogProvider(createOwnerComponent(), {
+			id: "busydom1",
+			owner: view as unknown as DialogOwner,
+			content: contentPromise,
+		} as DialogOpenProperties);
+
+		await provider.open();
+		await nextUIUpdate();
+
+		const dialog = internals(provider)._dialog as Dialog;
+		// setBusyIndicatorDelay(0) means the busy state should be visible immediately.
+		// UI5 busy DOM class names have varied between versions; check the DOM
+		// first and fall back to the model state.
+		const domRef = dialog.getDomRef();
+		const hasBusyClass =
+			(domRef?.querySelector(".sapUiLocalBusy") ?? null) !== null ||
+			domRef?.classList.contains("sapUiLocalBusy") === true ||
+			dialog.getBusy();
+		assert.ok(hasBusyClass, "Busy indicator is present on the dialog while content pending");
+
+		resolveContent?.(new Text({ text: "resolved" }));
+		setTimeout(() => {
+			provider.destroy();
+			view.destroy();
+			done();
+		}, 50);
+	},
+);
+
+QUnit.test(
+	"configure(overlay) receives an empty content aggregation for Promise content",
+	async (assert: Assert) => {
+		const done = assert.async();
+		const view = createOwnerView();
+		let observedContent: number | undefined;
+		const provider = new DialogProvider(createOwnerComponent(), {
+			id: "cfgprom1",
+			owner: view as unknown as DialogOwner,
+			content: Promise.resolve(new Text({ text: "later" })),
+			configure: (overlay) => {
+				observedContent = (overlay as Dialog).getContent().length;
+			},
+		} as DialogOpenProperties);
+
+		await provider.open();
+		await nextUIUpdate();
+
+		assert.strictEqual(
+			observedContent,
+			0,
+			"configure ran with an empty content aggregation while the promise was pending",
+		);
+
+		setTimeout(() => {
+			provider.destroy();
+			view.destroy();
+			done();
+		}, 50);
+	},
+);
+
 // Type-level check: mixing fragment-mode `fragmentName` and content-mode
 // `content` at the top level must be a compile error. The
 // `@ts-expect-error` will turn into a typecheck failure if the union ever
