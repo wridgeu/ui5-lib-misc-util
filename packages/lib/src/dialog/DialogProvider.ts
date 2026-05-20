@@ -1,3 +1,4 @@
+import Button from "sap/m/Button";
 import Dialog from "sap/m/Dialog";
 import type { ButtonType, PlacementType } from "sap/m/library";
 import type Popover from "sap/m/Popover";
@@ -737,11 +738,32 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				content: Array.isArray(dialogConfig.content)
 					? dialogConfig.content
 					: [dialogConfig.content],
+				beginButton: dialogConfig.beginButton
+					? this._buildButton(dialogConfig.beginButton)
+					: undefined,
+				endButton: dialogConfig.endButton
+					? this._buildButton(dialogConfig.endButton)
+					: undefined,
 			});
 		}
 		throw new Error(
 			`DialogProvider: overlayType "${overlayType}" is not yet implemented in content mode.`,
 		);
+	}
+
+	/**
+	 * Builds a sap.m.Button from a content-mode button shorthand. The press
+	 * handler receives the original press event and a close helper bound to
+	 * this provider's close().
+	 */
+	private _buildButton(config: ContentButtonConfig): Button {
+		return new Button({
+			text: config.text,
+			type: config.type,
+			press: config.press
+				? (event: Event) => config.press!(event, () => this.close())
+				: undefined,
+		});
 	}
 
 	/**

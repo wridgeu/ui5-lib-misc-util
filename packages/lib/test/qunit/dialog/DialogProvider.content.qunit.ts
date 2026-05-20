@@ -1,4 +1,5 @@
 /* global QUnit */
+import Button from "sap/m/Button";
 import Dialog from "sap/m/Dialog";
 import Text from "sap/m/Text";
 import VBox from "sap/m/VBox";
@@ -117,6 +118,68 @@ QUnit.test("configure(overlay) runs after build, before open", async (assert: As
 	assert.strictEqual(callCount, 1, "configure ran exactly once");
 	assert.ok(observedAtCall === dialog, "configure observed the built overlay");
 	assert.strictEqual(dialog.getDraggable(), true, "Property set in configure survives open");
+
+	provider.destroy();
+	view.destroy();
+});
+
+QUnit.test("beginButton.press receives close helper that fires CLOSE", async (assert: Assert) => {
+	const done = assert.async();
+	const view = createOwnerView();
+	let closeFired = false;
+	const provider = openProvider(view, {
+		configuration: {
+			content: new Text({ text: "x" }),
+			beginButton: {
+				text: "OK",
+				press: (_event, close) => close(),
+			},
+		},
+	});
+	provider.attachEvent("CLOSE", () => {
+		closeFired = true;
+	});
+
+	await provider.open();
+	await nextUIUpdate();
+
+	const dialog = internals(provider)._dialog as Dialog;
+	const button = dialog.getBeginButton() as Button;
+	assert.ok(button instanceof Button, "Begin button is a sap.m.Button");
+	assert.strictEqual(button.getText(), "OK", "Button text propagated");
+
+	button.firePress();
+
+	setTimeout(() => {
+		assert.ok(closeFired, "CLOSE fired after button-press close helper");
+		provider.destroy();
+		view.destroy();
+		done();
+	}, 500);
+});
+
+QUnit.test("endButton accepts press with no close call", async (assert: Assert) => {
+	const view = createOwnerView();
+	let calls = 0;
+	const provider = openProvider(view, {
+		configuration: {
+			content: new Text({ text: "x" }),
+			endButton: {
+				text: "Cancel",
+				press: () => {
+					calls += 1;
+				},
+			},
+		},
+	});
+
+	await provider.open();
+	await nextUIUpdate();
+
+	const dialog = internals(provider)._dialog as Dialog;
+	const button = dialog.getEndButton() as Button;
+	button.firePress();
+	assert.strictEqual(calls, 1, "endButton press invoked");
 
 	provider.destroy();
 	view.destroy();
