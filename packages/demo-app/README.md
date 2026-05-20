@@ -1318,6 +1318,8 @@ public onMerge(_event: Event): void {
 
 The view renders a `MessageStrip` bound to `/mergeError` with `visible="{= !!${/mergeError} }"` so the rejection surfaces inline next to the Merge button. `onItemPress`, `onUnmerge`, and `onReset` clear `/mergeError` so the message disappears as soon as the user adjusts the selection.
 
+Toggling the **Present** switch off resets the cell's `fillDirection` to `"None"` so the grey-hatched placeholder appears at that position. Users who want a cleared cell to participate in row or column fill (redistributing its space into the neighbors) can set the Fill Direction dropdown to `"Row"` or `"Column"` after toggling off. The same rule applies to cells inside a merge: inner cells take `fillDirection: "None"` automatically so the anchor's footprint is not distorted by leftover row fill.
+
 See: [`GridvisDynamicGrid.controller.ts`](webapp/controller/GridvisDynamicGrid.controller.ts) (`onMerge`) and [`GridvisDynamicGrid.view.xml`](webapp/view/GridvisDynamicGrid.view.xml) for the `MessageStrip` binding.
 
 ### Recipe: custom CSS for domain states

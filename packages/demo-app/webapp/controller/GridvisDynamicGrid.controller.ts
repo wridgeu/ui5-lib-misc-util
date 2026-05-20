@@ -317,6 +317,12 @@ export default class GridvisDynamicGrid extends BaseController {
 		const state = event.getParameter("state") === true;
 		this._updateSelected((it) => {
 			it.present = state;
+			// A present:false cell shows the grey-hatched placeholder only
+			// when fillDirection is "None". The default "Row" redistributes
+			// the vacated space into row neighbors, so toggling Present off
+			// would silently absorb the cell instead of placeholdering it.
+			// Users who want fill behavior can pick it explicitly afterwards.
+			if (!state) it.fillDirection = "None";
 		});
 	}
 
@@ -424,7 +430,9 @@ export default class GridvisDynamicGrid extends BaseController {
 				};
 			}
 			if (it.gridX >= minX && it.gridX <= maxX && it.gridY >= minY && it.gridY <= maxY) {
-				return { ...it, present: false, spanX: 1, spanY: 1 };
+				// Reset fillDirection to "None" so the absorbed cell does not
+				// redistribute its row space against the anchor's footprint.
+				return { ...it, present: false, spanX: 1, spanY: 1, fillDirection: "None" };
 			}
 			return it;
 		});
