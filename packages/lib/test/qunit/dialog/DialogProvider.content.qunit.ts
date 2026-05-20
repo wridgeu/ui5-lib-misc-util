@@ -13,6 +13,7 @@ import DialogProvider, {
 	type DialogOwner,
 } from "ui5/misc/util/dialog/DialogProvider";
 import type Component from "sap/ui/core/Component";
+import type Control from "sap/ui/core/Control";
 
 // Minimal mock owner component for provider construction.
 function createOwnerComponent(): Component {
@@ -555,6 +556,134 @@ QUnit.test("getController() returns undefined in content mode", async (assert: A
 	provider.destroy();
 	view.destroy();
 });
+
+QUnit.test(
+	"Promise content: dialog opens in busy state and populates on resolve",
+	async (assert: Assert) => {
+		const done = assert.async();
+		const view = createOwnerView();
+		let resolveContent: ((value: Control) => void) | undefined;
+		const contentPromise = new Promise<Control>((r) => {
+			resolveContent = r;
+		});
+		const provider = new DialogProvider(createOwnerComponent(), {
+			id: "pc1",
+			owner: view as unknown as DialogOwner,
+			content: contentPromise,
+			title: "Loading",
+		} as DialogOpenProperties);
+
+		await provider.open();
+		await nextUIUpdate();
+
+		const dialog = internals(provider)._dialog as Dialog;
+		assert.ok(dialog.getBusy(), "Dialog is busy while content promise pending");
+		assert.strictEqual(dialog.getContent().length, 0, "Content empty while pending");
+
+		const resolvedControl = new Text({ text: "loaded" });
+		resolveContent!(resolvedControl);
+
+		setTimeout(() => {
+			assert.notOk(dialog.getBusy(), "Busy cleared after promise resolved");
+			assert.strictEqual(dialog.getContent().length, 1, "Content populated");
+			assert.ok(dialog.getContent()[0] === resolvedControl, "Resolved control attached");
+			provider.destroy();
+			view.destroy();
+			done();
+		}, 50);
+	},
+);
+
+QUnit.test(
+	"Promise content: string value is wrapped in Text on resolve",
+	async (assert: Assert) => {
+		const done = assert.async();
+		const view = createOwnerView();
+		const provider = new DialogProvider(createOwnerComponent(), {
+			id: "pc2",
+			owner: view as unknown as DialogOwner,
+			content: Promise.resolve("Hello async."),
+		} as DialogOpenProperties);
+
+		await provider.open();
+		await nextUIUpdate();
+
+		setTimeout(() => {
+			const dialog = internals(provider)._dialog as Dialog;
+			assert.notOk(dialog.getBusy(), "Busy cleared");
+			const content = dialog.getContent();
+			assert.strictEqual(content.length, 1, "One control");
+			assert.ok(content[0] instanceof Text, "String wrapped in Text");
+			assert.strictEqual((content[0] as Text).getText(), "Hello async.", "Text matches");
+			provider.destroy();
+			view.destroy();
+			done();
+		}, 50);
+	},
+);
+
+QUnit.test("Promise content: rejection clears busy without crashing", async (assert: Assert) => {
+	const done = assert.async();
+	const view = createOwnerView();
+	let rejectContent: ((reason: Error) => void) | undefined;
+	const contentPromise = new Promise<Control>((_, r) => {
+		rejectContent = r;
+	});
+	const provider = new DialogProvider(createOwnerComponent(), {
+		id: "pc3",
+		owner: view as unknown as DialogOwner,
+		content: contentPromise,
+	} as DialogOpenProperties);
+
+	await provider.open();
+	await nextUIUpdate();
+
+	const dialog = internals(provider)._dialog as Dialog;
+	assert.ok(dialog.getBusy(), "Initially busy");
+
+	rejectContent!(new Error("boom"));
+
+	setTimeout(() => {
+		assert.notOk(dialog.getBusy(), "Busy cleared on rejection");
+		assert.strictEqual(dialog.getContent().length, 0, "Content remains empty after rejection");
+		provider.destroy();
+		view.destroy();
+		done();
+	}, 50);
+});
+
+QUnit.test(
+	"Promise content: destroy before resolve does not touch dialog",
+	async (assert: Assert) => {
+		const done = assert.async();
+		const view = createOwnerView();
+		let resolveContent: ((value: Control) => void) | undefined;
+		const contentPromise = new Promise<Control>((r) => {
+			resolveContent = r;
+		});
+		const provider = new DialogProvider(createOwnerComponent(), {
+			id: "pc4",
+			owner: view as unknown as DialogOwner,
+			content: contentPromise,
+		} as DialogOpenProperties);
+
+		await provider.open();
+		await nextUIUpdate();
+
+		provider.destroy();
+		view.destroy();
+
+		// Resolve AFTER destroy; the .then handler should no-op via _destroyed guard.
+		resolveContent!(new Text({ text: "late" }));
+
+		setTimeout(() => {
+			// No assertion-level check needed; if the handler tried to touch the destroyed
+			// dialog this test would throw inside the microtask.
+			assert.ok(true, "destroy + late resolve did not crash");
+			done();
+		}, 50);
+	},
+);
 
 // Type-level check: mixing the fragment-mode `configuration` wrapper
 // and content-mode top-level `content` in the same open properties

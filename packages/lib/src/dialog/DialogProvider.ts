@@ -143,6 +143,9 @@ export interface FragmentDialogOpenProperties extends BaseDialogOpenProperties {
 	content?: never;
 }
 
+/** Synchronous content value passed to a content-mode dialog. */
+type ContentValue = Control | Control[] | string;
+
 /** Shared content-mode fields independent of overlayType. */
 interface ContentDialogOpenPropertiesBase extends BaseDialogOpenProperties {
 	/** Discriminator pin: content mode has no nested `configuration`. */
@@ -158,8 +161,17 @@ interface ContentDialogOpenPropertiesBase extends BaseDialogOpenProperties {
 	 * in string content (e.g. `{i18n>foo}`) resolve through UI5's standard
 	 * property-binding parser via the dialog's inherited model context. Escape
 	 * literal braces with `\{`.
+	 *
+	 * Also accepts a `Promise<Control | Control[] | string>`. When a Promise
+	 * is passed, the overlay opens immediately in `busy` state with
+	 * `busyIndicatorDelay` set to `0` and populates the content area when the
+	 * Promise resolves. On rejection the busy indicator clears and the
+	 * content area stays empty so consumers can attach their own `.catch()`
+	 * upstream to surface errors. In `cacheMode: "reuse"` the Promise is
+	 * awaited once on the first open; subsequent reopens show the cached
+	 * content. Use `onData` for per-open async refresh in reuse mode.
 	 */
-	content: Control | Control[] | string;
+	content: ContentValue | Promise<ContentValue>;
 
 	/** Overlay title. Plain string; binding expressions are not parsed. */
 	title?: string;
@@ -577,6 +589,9 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			const props = this._props;
 			if (isContentProps(props)) {
 				this._dialog = this._buildOverlay(props);
+				const contentIsPromise =
+					typeof (props.content as { then?: unknown } | null | undefined)?.then ===
+					"function";
 
 				if (this._destroyed) {
 					this._dialog.destroy();
@@ -612,6 +627,29 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					this._attachDeferredHandler(handler);
 				}
 				this._deferredEventHandlers = [];
+
+				if (contentIsPromise) {
+					// Zero the indicator delay so the busy state is visible from
+					// the first paint instead of after UI5's default 1000 ms.
+					this._dialog.setBusyIndicatorDelay(0);
+					this._dialog.setBusy(true);
+					(props.content as Promise<ContentValue>).then(
+						(value) => {
+							if (this._destroyed || !this._dialog) return;
+							const controls = this._normalizeContentValue(value);
+							const overlay = this._dialog as Dialog;
+							overlay.removeAllContent();
+							for (const c of controls) {
+								overlay.addContent(c);
+							}
+							this._dialog.setBusy(false);
+						},
+						() => {
+							if (this._destroyed || !this._dialog) return;
+							this._dialog.setBusy(false);
+						},
+					);
+				}
 
 				this._openOverlay();
 
@@ -791,18 +829,31 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	}
 
 	/**
+	 * Normalises a synchronous content value into the array shape UI5 expects
+	 * on the overlay's content aggregation. Strings are wrapped in a
+	 * `sap.m.Text`; everything else is passed through (single control wrapped
+	 * in a one-element array).
+	 */
+	private _normalizeContentValue(value: ContentValue): Control[] {
+		if (typeof value === "string") return [new Text({ text: value })];
+		return Array.isArray(value) ? value : [value];
+	}
+
+	/**
 	 * Builds the overlay control instance from content-mode open properties.
+	 * When `props.content` is a Promise the overlay is built with an empty
+	 * content array; the caller is responsible for populating it once the
+	 * Promise resolves.
 	 */
 	private _buildOverlay(
 		props: ContentDialogOpenProperties,
 	): Dialog | Popover | ResponsivePopover {
 		const overlayType = props.overlayType ?? "Dialog";
-		const contentArray: Control[] =
-			typeof props.content === "string"
-				? [new Text({ text: props.content })]
-				: Array.isArray(props.content)
-					? props.content
-					: [props.content];
+		const isPromise =
+			typeof (props.content as { then?: unknown } | null | undefined)?.then === "function";
+		const contentArray: Control[] = isPromise
+			? []
+			: this._normalizeContentValue(props.content as ContentValue);
 
 		if (overlayType === "Dialog") {
 			const dialogProps = props as ContentDialogOpenPropertiesDialog;

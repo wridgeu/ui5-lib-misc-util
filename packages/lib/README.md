@@ -399,6 +399,20 @@ this.dialogManager.open({
 
 `dependentTarget` defaults to `"control"` when `overlayType` is `"Popover"` or `"ResponsivePopover"` and `dockingControl` is set, so the docking control's models propagate without an explicit setting.
 
+`content` also accepts a `Promise<Control | Control[] | string>`. When a Promise is passed, the dialog opens immediately in `busy` state (`busyIndicatorDelay` is set to `0` so the indicator shows without delay), then populates when the Promise resolves. If the Promise rejects, the busy indicator clears and the content area remains empty; consumers attach their own `.catch()` to handle errors before passing the Promise.
+
+In `cacheMode: "reuse"`, the Promise is awaited on the first open only (the overlay survives across cycles). For per-open async refresh in reuse mode, use `onData` instead.
+
+```ts
+this.dialogManager.open({
+	id: "deepDive",
+	owner: this.getView(),
+	title: "Deep dive",
+	content: this._fetchSummary(orderId), // returns a Promise<string>
+	endButton: { text: "Close", press: (_, close) => close() },
+});
+```
+
 Constraints:
 
 - `content` accepts `Control | Control[] | string`. A string is wrapped in `new Text({ text })`; UI5's standard property-binding parser resolves expressions like `{i18n>foo}` against the dialog's inherited model context. Use a control instance directly when you need a non-Text control (e.g. `FormattedText` for HTML, `Label` for a label role).
