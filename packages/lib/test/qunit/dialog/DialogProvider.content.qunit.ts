@@ -20,9 +20,14 @@ function createOwnerComponent(): Component {
 
 // `sap.ui.core.mvc.View` is abstract; use a VBox as a concrete owner.
 // VBox extends Control and provides `addDependent` / `getDependents` /
-// `createId` / `getId`, which is the entire DialogOwner contract.
+// `getId` natively. `createId` exists only on `View.prototype` in
+// OpenUI5, so patch it onto the instance to complete the DialogOwner
+// contract that `DialogProvider.createDialogId` invokes.
 function createOwnerView(): VBox {
-	return new VBox({ id: "testView" });
+	const view = new VBox({ id: "testView" });
+	(view as unknown as { createId(sId: string): string }).createId = (sId: string) =>
+		`${view.getId()}--${sId}`;
+	return view;
 }
 
 function openProvider(owner: VBox, props: Partial<DialogOpenProperties> = {}): DialogProvider {
