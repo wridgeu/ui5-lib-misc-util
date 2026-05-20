@@ -284,6 +284,60 @@ QUnit.test("onData receives data on first open", async (assert: Assert) => {
 	view.destroy();
 });
 
+QUnit.test("onAfterOpen fires after open animation", async (assert: Assert) => {
+	const done = assert.async();
+	const view = createOwnerView();
+	let fired = false;
+	let observedOverlay: Dialog | undefined;
+	const provider = new DialogProvider(createOwnerComponent(), {
+		id: "ao1",
+		owner: view as unknown as DialogOwner,
+		configuration: {
+			content: new Text({ text: "x" }),
+			onAfterOpen: (overlay) => {
+				fired = true;
+				observedOverlay = overlay as Dialog;
+			},
+		},
+	} as DialogOpenProperties);
+
+	await provider.open();
+	const dialog = internals(provider)._dialog as Dialog;
+	dialog.attachAfterOpen(() => {
+		setTimeout(() => {
+			assert.ok(fired, "onAfterOpen fired");
+			assert.ok(observedOverlay === dialog, "Received the overlay reference");
+			provider.destroy();
+			view.destroy();
+			done();
+		}, 0);
+	});
+	await nextUIUpdate();
+});
+
+QUnit.test("onExit fires once on provider.destroy()", async (assert: Assert) => {
+	const view = createOwnerView();
+	let exitCalls = 0;
+	const provider = new DialogProvider(createOwnerComponent(), {
+		id: "ex1",
+		owner: view as unknown as DialogOwner,
+		configuration: {
+			content: new Text({ text: "x" }),
+			onExit: () => {
+				exitCalls += 1;
+			},
+		},
+	} as DialogOpenProperties);
+
+	await provider.open();
+	await nextUIUpdate();
+	provider.destroy();
+	provider.destroy();
+	assert.strictEqual(exitCalls, 1, "onExit called exactly once");
+
+	view.destroy();
+});
+
 QUnit.test("onData awaited before open in content mode", async (assert: Assert) => {
 	const view = createOwnerView();
 	let openedBeforeOnDataResolved = false;

@@ -386,6 +386,8 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		eventType: string;
 		wrapped: (event: Event) => void;
 	}[] = [];
+	private _contentOnExit?: () => void;
+	private _contentOnExitCalled = false;
 
 	/**
 	 * Creates a stable dialog ID scoped to the root view.
@@ -416,6 +418,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		});
 		this._configuration = props.configuration;
 		if (isContentConfig(props.configuration)) {
+			this._contentOnExit = props.configuration.onExit;
 			// Content mode: no fragment / controller modules to resolve.
 			this._dialogModuleId = "";
 			this._controllerModuleId = undefined;
@@ -568,6 +571,12 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 						this._dialog.fireEvent("INTERNAL_CLOSE");
 					}
 					return;
+				}
+
+				if (config.onAfterOpen) {
+					this._dialog.attachEventOnce("afterOpen", () => {
+						config.onAfterOpen!(this._dialog as Dialog | Popover | ResponsivePopover);
+					});
 				}
 
 				this._isOpened = true;
@@ -1141,6 +1150,10 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		this._needsFocusRestore = false;
 		this._isOpened = false;
 		this._isOpening = false;
+		if (this._contentOnExit && !this._contentOnExitCalled) {
+			this._contentOnExitCalled = true;
+			this._contentOnExit();
+		}
 		super.destroy();
 	}
 }
