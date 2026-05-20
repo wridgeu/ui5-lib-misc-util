@@ -35,6 +35,8 @@ export type DialogOwner = ManagedObject & {
 export interface FragmentDialogConfiguration {
 	/** Discriminator pin: fragment mode has no `content`. */
 	content?: never;
+	/** Discriminator pin: fragment mode does not carry an overlayType. */
+	overlayType?: never;
 	/** Fragment name relative to component namespace + fragmentBasePath */
 	fragmentName: string;
 	/** Controller name relative to component namespace + controllerBasePath (omit to use parent controller) */
@@ -133,8 +135,13 @@ interface ContentDialogBase {
 	 */
 	content: Control | Control[];
 
+	/** Overlay title. Plain string; binding expressions are not parsed. */
 	title?: string;
+
+	/** CSS width of the overlay content area (e.g. `"30rem"`). */
 	contentWidth?: string;
+
+	/** CSS height of the overlay content area (e.g. `"20rem"`). */
 	contentHeight?: string;
 
 	/**
@@ -162,14 +169,39 @@ interface ContentDialogBase {
 	/** Runs on `provider.destroy()`. Cleanup hook for caller-owned state. */
 	onExit?: () => void;
 
+	/**
+	 * Additional overlay events that close the dialog. The provider always
+	 * treats `afterClose` as a close trigger; entries here are appended.
+	 */
 	closeEvents?: readonly string[];
+
+	/**
+	 * `destroy` (default) recreates the overlay shell on every open and
+	 * destroys it on close. `reuse` keeps the overlay instance across
+	 * cycles; `onData` is the per-open reset point for state the consumer
+	 * wants cleared between cycles.
+	 */
 	cacheMode?: "destroy" | "reuse";
+
+	/**
+	 * Where to call `addDependent()` so view-level models propagate into
+	 * the overlay. `"rootView"` (default) attaches to the `owner`.
+	 * `"control"` attaches to `dockingControl` (popovers). `"none"` skips
+	 * `addDependent` entirely; the caller is responsible for setting any
+	 * models the overlay's bindings reach for.
+	 */
 	dependentTarget?: "rootView" | "control" | "none";
+
+	/**
+	 * UI5 libraries to pre-load before the overlay opens. Use only when a
+	 * library has non-trivial async init (e.g. `sap.ui.richtexteditor`).
+	 * Matches the fragment-mode escape hatch.
+	 */
 	lazyLibraries?: readonly string[];
 }
 
 /** Content mode for `sap.m.Dialog`. */
-export interface ContentDialogConfigurationDialog extends ContentDialogBase {
+interface ContentDialogConfigurationDialog extends ContentDialogBase {
 	overlayType?: "Dialog";
 	state?: ValueState;
 	beginButton?: ContentButtonConfig;
@@ -177,13 +209,13 @@ export interface ContentDialogConfigurationDialog extends ContentDialogBase {
 }
 
 /** Content mode for `sap.m.Popover`. No footer buttons or value state. */
-export interface ContentDialogConfigurationPopover extends ContentDialogBase {
+interface ContentDialogConfigurationPopover extends ContentDialogBase {
 	overlayType: "Popover";
 	placement?: PlacementType;
 }
 
 /** Content mode for `sap.m.ResponsivePopover`. Footer buttons, no value state. */
-export interface ContentDialogConfigurationResponsivePopover extends ContentDialogBase {
+interface ContentDialogConfigurationResponsivePopover extends ContentDialogBase {
 	overlayType: "ResponsivePopover";
 	placement?: PlacementType;
 	beginButton?: ContentButtonConfig;
@@ -375,8 +407,8 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			id: props.id,
 			owner: props.owner,
 		});
-		// The runtime currently exercises fragment fields only; narrow to
-		// FragmentDialogConfiguration so the union does not leak through.
+		// Bridge cast: the constructor currently reads fragment-only fields.
+		// Task 3 introduces mode branching that replaces this cast.
 		const fragmentConfig = props.configuration as FragmentDialogConfiguration;
 		this._dialogModuleId = fragmentConfig.fragmentName;
 		this._controllerModuleId = fragmentConfig.controllerName;

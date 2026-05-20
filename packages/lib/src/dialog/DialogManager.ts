@@ -144,8 +144,8 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 			return cached;
 		}
 
-		// The runtime currently exercises fragment fields only; narrow to
-		// FragmentDialogConfiguration so the union does not leak through.
+		// Bridge cast: open() currently reads fragment-only fields.
+		// Task 3 introduces mode branching that replaces this cast.
 		const fragmentConfig = props.configuration as FragmentDialogConfiguration;
 		const resolvedConfig: FragmentDialogConfiguration = {
 			...fragmentConfig,
