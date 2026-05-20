@@ -4,6 +4,7 @@ import Dialog from "sap/m/Dialog";
 import type { ButtonType, PlacementType } from "sap/m/library";
 import Popover from "sap/m/Popover";
 import ResponsivePopover from "sap/m/ResponsivePopover";
+import Text from "sap/m/Text";
 import type Event from "sap/ui/base/Event";
 import EventProvider from "sap/ui/base/EventProvider";
 import type ManagedObject from "sap/ui/base/ManagedObject";
@@ -129,13 +130,18 @@ interface ContentDialogBase {
 	/** Discriminator pin: content mode has no `controllerName`. */
 	controllerName?: never;
 	/**
-	 * UI5 controls to place in the overlay's content aggregation. The
-	 * provider takes ownership of these controls; they are destroyed when
-	 * the overlay is destroyed. Callers that hold external references to
-	 * these controls and reuse them across `open()` calls must use
-	 * `cacheMode: "reuse"` or rebuild the controls per call.
+	 * Overlay content. UI5 controls go into the overlay's content aggregation;
+	 * the provider takes ownership and destroys them with the overlay. Callers
+	 * that hold external references to these controls and reuse them across
+	 * `open()` calls must use `cacheMode: "reuse"` or rebuild the controls per
+	 * call.
+	 *
+	 * Strings are wrapped in a `sap.m.Text` automatically. Binding expressions
+	 * in string content (e.g. `{i18n>foo}`) resolve through UI5's standard
+	 * property-binding parser via the dialog's inherited model context. Escape
+	 * literal braces with `\{`.
 	 */
-	content: Control | Control[];
+	content: Control | Control[] | string;
 
 	/** Overlay title. Plain string; binding expressions are not parsed. */
 	title?: string;
@@ -778,7 +784,12 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		config: ContentDialogConfiguration,
 	): Dialog | Popover | ResponsivePopover {
 		const overlayType = config.overlayType ?? "Dialog";
-		const contentArray = Array.isArray(config.content) ? config.content : [config.content];
+		const contentArray: Control[] =
+			typeof config.content === "string"
+				? [new Text({ text: config.content })]
+				: Array.isArray(config.content)
+					? config.content
+					: [config.content];
 
 		if (overlayType === "Dialog") {
 			const dialogConfig = config as ContentDialogConfigurationDialog;

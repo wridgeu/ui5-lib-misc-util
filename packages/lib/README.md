@@ -406,7 +406,7 @@ this.dialogManager.open({
 
 Constraints:
 
-- `content` accepts `Control | Control[]`. Strings are not accepted; pass `new Text({ text })` explicitly so binding expressions like `"{i18n>foo}"` are never interpreted ambiguously.
+- `content` accepts `Control | Control[] | string`. A string is wrapped in `new Text({ text })`; UI5's standard property-binding parser resolves expressions like `{i18n>foo}` against the dialog's inherited model context. Use a control instance directly when you need a non-Text control (e.g. `FormattedText` for HTML, `Label` for a label role).
 - The provider takes ownership of the controls passed in `content`. They are destroyed with the overlay. Callers that hold external references and reuse them across opens must use `cacheMode: "reuse"`, or rebuild the controls per call.
 - Consumer-built controls keep whatever IDs were assigned. Opening the same dialog twice in destroy mode with identical IDs causes UI5 to reject the second instance; rely on UI5 auto-generated IDs for content controls or pass unique IDs per open.
 - `sap.m.Popover` has no `beginButton` / `endButton`. Use `configure(overlay)` to attach a `footer` Bar manually if footer buttons are required, or switch to `overlayType: "ResponsivePopover"`.

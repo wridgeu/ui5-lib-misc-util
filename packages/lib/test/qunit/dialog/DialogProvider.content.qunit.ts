@@ -516,6 +516,25 @@ QUnit.test("onAfterOpen fires on every reuse-mode reopen", async (assert: Assert
 	await nextUIUpdate();
 });
 
+QUnit.test("accepts content: string and wraps it in sap.m.Text", async (assert: Assert) => {
+	const view = createOwnerView();
+	const provider = openProvider(view, {
+		configuration: { content: "Hello." },
+	});
+
+	await provider.open();
+	await nextUIUpdate();
+
+	const dialog = internals(provider)._dialog as Dialog;
+	const content = dialog.getContent();
+	assert.strictEqual(content.length, 1, "Single control in content aggregation");
+	assert.ok(content[0] instanceof Text, "String content wrapped in sap.m.Text");
+	assert.strictEqual((content[0] as Text).getText(), "Hello.", "Text content matches the string");
+
+	provider.destroy();
+	view.destroy();
+});
+
 QUnit.test("getController() returns undefined in content mode", async (assert: Assert) => {
 	const view = createOwnerView();
 	const provider = openProvider(view);
