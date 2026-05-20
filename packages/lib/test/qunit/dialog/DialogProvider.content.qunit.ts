@@ -94,3 +94,30 @@ QUnit.test("accepts content: Control[]", async (assert: Assert) => {
 	provider.destroy();
 	view.destroy();
 });
+
+QUnit.test("configure(overlay) runs after build, before open", async (assert: Assert) => {
+	const view = createOwnerView();
+	let callCount = 0;
+	let observedAtCall: Dialog | undefined;
+	const provider = openProvider(view, {
+		configuration: {
+			content: new Text({ text: "x" }),
+			configure: (overlay) => {
+				callCount += 1;
+				observedAtCall = overlay as Dialog;
+				(overlay as Dialog).setDraggable(true);
+			},
+		},
+	});
+
+	await provider.open();
+	await nextUIUpdate();
+
+	const dialog = internals(provider)._dialog as Dialog;
+	assert.strictEqual(callCount, 1, "configure ran exactly once");
+	assert.ok(observedAtCall === dialog, "configure observed the built overlay");
+	assert.strictEqual(dialog.getDraggable(), true, "Property set in configure survives open");
+
+	provider.destroy();
+	view.destroy();
+});
