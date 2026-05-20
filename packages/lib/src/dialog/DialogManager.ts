@@ -104,11 +104,9 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	 *   id: "editDialog",
 	 *   owner: this.getView(),
 	 *   data: { orderId: "4711" },
-	 *   configuration: {
-	 *     fragmentName: "EditOrder",
-	 *     controllerName: "EditOrder",
-	 *     cacheMode: "destroy",
-	 *   },
+	 *   fragmentName: "EditOrder",
+	 *   controllerName: "EditOrder",
+	 *   cacheMode: "destroy",
 	 * });
 	 * provider.on("SAVE", (event) => {
 	 *   // handle save
@@ -121,7 +119,7 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 		const dialogId = DialogProvider.createDialogId(props);
 
 		const isFragment = !("content" in props && props.content !== undefined);
-		const cacheMode = isFragment ? props.configuration.cacheMode : props.cacheMode;
+		const cacheMode = props.cacheMode;
 
 		const cached = this._dialogs.get(dialogId);
 		if (cached) {
@@ -148,20 +146,12 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 		// Pass them through untouched; only fragment-mode props need
 		// module-path resolution against the component's base paths.
 		if (isFragment) {
-			const fragmentConfig = props.configuration;
-			const resolvedConfig = {
-				...fragmentConfig,
-				fragmentName: this._resolveModuleId(
-					fragmentConfig.fragmentName,
-					this._fragmentBasePath,
-				),
-				controllerName: fragmentConfig.controllerName
-					? this._resolveModuleId(fragmentConfig.controllerName, this._controllerBasePath)
-					: undefined,
-			};
 			dialogProvider = new DialogProvider(this._ownerComponent, {
 				...props,
-				configuration: resolvedConfig,
+				fragmentName: this._resolveModuleId(props.fragmentName, this._fragmentBasePath),
+				controllerName: props.controllerName
+					? this._resolveModuleId(props.controllerName, this._controllerBasePath)
+					: undefined,
 			});
 		} else {
 			dialogProvider = new DialogProvider(this._ownerComponent, props);
@@ -255,7 +245,6 @@ export type {
 	ContentDialogOpenProperties,
 	DialogOpenProperties,
 	DialogOwner,
-	FragmentDialogConfiguration,
 	FragmentDialogOpenProperties,
 	IDialogProvider,
 } from "./DialogProvider";

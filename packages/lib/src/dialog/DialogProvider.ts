@@ -34,78 +34,6 @@ export type DialogOwner = ManagedObject & {
 	getController?(): Controller;
 };
 
-/** Configuration for a fragment-based dialog (default mode). */
-export interface FragmentDialogConfiguration {
-	/** Fragment name relative to component namespace + fragmentBasePath */
-	fragmentName: string;
-	/** Controller name relative to component namespace + controllerBasePath (omit to use parent controller) */
-	controllerName?: string;
-	/** Events that trigger dialog close (default: ["afterClose"]) */
-	closeEvents?: readonly string[];
-	/**
-	 * Cache mode: "destroy" recreates the fragment, controller, and any DOM
-	 * state on each open; "reuse" caches the instance and only re-invokes
-	 * `onData()` between opens.
-	 *
-	 * Reuse mode preserves form state by design: two-way bound model values,
-	 * input contents, scroll positions, and any DOM-only state (validation
-	 * markers, expanded sections, selected items) survive a close/reopen
-	 * cycle. `onInit()` runs only on the first open; `onData(data)` runs on
-	 * every open and is the explicit reset point for state the consumer
-	 * wants cleared between cycles. Pick "destroy" when the simpler
-	 * recreate-everything semantics fit; pick "reuse" when carrying state
-	 * across opens is the goal and `onData()` resets exactly what needs
-	 * resetting.
-	 */
-	cacheMode?: "destroy" | "reuse";
-	/**
-	 * Where to call `addDependent()`. Determines the dialog's parent in
-	 * UI5's control hierarchy, which in turn determines which models
-	 * propagate into the dialog via inheritance.
-	 *
-	 * - `"rootView"` (default): the dialog inherits the root view's models
-	 *   (typically `i18n`, the named OData/JSON models bound at component
-	 *   level, and any view-level overrides). Standard choice for modal
-	 *   dialogs.
-	 * - `"control"`: the dialog inherits the docking control's models.
-	 *   Useful when a popover docks to a control whose binding context
-	 *   already carries the data the popover should bind to. Requires
-	 *   `dockingControl` to be passed; if it is omitted, `addDependent()`
-	 *   is not called and the result is the same as `"none"`.
-	 * - `"none"`: `addDependent()` is not called at all. The dialog has no
-	 *   parent in the control hierarchy, so view-level models do not
-	 *   propagate. The consumer must call `setModel()` explicitly on the
-	 *   dialog (or on its controls) for every model the bindings reach
-	 *   for, including `i18n`. Pick this only when full model isolation
-	 *   is the goal. Dialog destruction is unaffected: the provider
-	 *   destroys the dialog directly on close/destroy regardless of this
-	 *   setting.
-	 */
-	dependentTarget?: "rootView" | "control" | "none";
-	/**
-	 * Specialist escape hatch: UI5 libraries to fully load (via `Lib.load()`)
-	 * **before** `Fragment.load()` is called. In most cases you do NOT need
-	 * this. Declaring libraries as `{ "lazy": true }` in the component's
-	 * `manifest.json` is sufficient, because UI5's XML fragment parser
-	 * auto-resolves missing libraries on demand.
-	 *
-	 * Use this **only** when a library has non-trivial async initialization
-	 * (e.g., `sap.ui.richtexteditor` which bundles TinyMCE as a third-party
-	 * dependency) and you see race conditions where controls render before
-	 * their secondary deps are ready. The explicit pre-load gives the
-	 * library's own `init()` code a chance to await its third-party deps
-	 * before the fragment parser instantiates any controls.
-	 *
-	 * @example
-	 * configuration: {
-	 *   fragmentName: "NotesDialog",
-	 *   controllerName: "NotesDialog",
-	 *   lazyLibraries: ["sap.ui.richtexteditor"],
-	 * }
-	 */
-	lazyLibraries?: readonly string[];
-}
-
 /** Button shorthand for content-mode dialog shells. */
 export interface ContentButtonConfig {
 	/** Button label. */
@@ -133,14 +61,99 @@ interface BaseDialogOpenProperties {
 	data?: object | null;
 	/** Control to dock a Popover/ResponsivePopover to (required for those; `open()` rejects without it) */
 	dockingControl?: Control;
+	/**
+	 * Additional overlay events that close the dialog. The provider always
+	 * treats `afterClose` as a close trigger; entries here are appended.
+	 */
+	closeEvents?: readonly string[];
+	/**
+	 * Cache mode: "destroy" recreates the overlay (and, in fragment mode,
+	 * the fragment and controller) on each open; "reuse" caches the
+	 * instance and only re-invokes the per-open reset hook between opens.
+	 *
+	 * Reuse mode preserves form state by design: two-way bound model values,
+	 * input contents, scroll positions, and any DOM-only state (validation
+	 * markers, expanded sections, selected items) survive a close/reopen
+	 * cycle. In fragment mode `onInit()` runs only on the first open and
+	 * `onData(data)` runs on every open as the explicit reset point; in
+	 * content mode `onData` (top-level callback) plays the same role. Pick
+	 * "destroy" when recreate-everything semantics fit; pick "reuse" when
+	 * carrying state across opens is the goal.
+	 */
+	cacheMode?: "destroy" | "reuse";
+	/**
+	 * Where to call `addDependent()`. Determines the dialog's parent in
+	 * UI5's control hierarchy, which in turn determines which models
+	 * propagate into the dialog via inheritance.
+	 *
+	 * - `"rootView"`: the dialog inherits the root view's models
+	 *   (typically `i18n`, the named OData/JSON models bound at component
+	 *   level, and any view-level overrides). Default for fragment mode
+	 *   and for content-mode Dialog overlays.
+	 * - `"control"`: the dialog inherits the docking control's models.
+	 *   Useful when a popover docks to a control whose binding context
+	 *   already carries the data the popover should bind to. Requires
+	 *   `dockingControl` to be passed; if it is omitted, `addDependent()`
+	 *   is not called and the result is the same as `"none"`. Default in
+	 *   content mode for `overlayType` `"Popover"` / `"ResponsivePopover"`
+	 *   when `dockingControl` is set.
+	 * - `"none"`: `addDependent()` is not called at all. The dialog has no
+	 *   parent in the control hierarchy, so view-level models do not
+	 *   propagate. The consumer must call `setModel()` explicitly on the
+	 *   dialog (or on its controls) for every model the bindings reach
+	 *   for, including `i18n`. Pick this only when full model isolation
+	 *   is the goal. Dialog destruction is unaffected: the provider
+	 *   destroys the dialog directly on close/destroy regardless of this
+	 *   setting.
+	 */
+	dependentTarget?: "rootView" | "control" | "none";
+	/**
+	 * Specialist escape hatch: UI5 libraries to fully load (via `Lib.load()`)
+	 * **before** the fragment or overlay shell is constructed. In most cases
+	 * you do NOT need this. Declaring libraries as `{ "lazy": true }` in
+	 * the component's `manifest.json` is sufficient, because UI5's XML
+	 * fragment parser auto-resolves missing libraries on demand.
+	 *
+	 * Use this **only** when a library has non-trivial async initialization
+	 * (e.g., `sap.ui.richtexteditor` which bundles TinyMCE as a third-party
+	 * dependency) and you see race conditions where controls render before
+	 * their secondary deps are ready. The explicit pre-load gives the
+	 * library's own `init()` code a chance to await its third-party deps
+	 * before the fragment parser instantiates any controls.
+	 *
+	 * @example
+	 * dialogManager.open({
+	 *   id: "notes",
+	 *   owner: this.getView(),
+	 *   fragmentName: "NotesDialog",
+	 *   controllerName: "NotesDialog",
+	 *   lazyLibraries: ["sap.ui.richtexteditor"],
+	 * });
+	 */
+	lazyLibraries?: readonly string[];
 }
 
 /** Properties for opening a fragment-based dialog. */
 export interface FragmentDialogOpenProperties extends BaseDialogOpenProperties {
-	/** Fragment-mode configuration. */
-	configuration: FragmentDialogConfiguration;
-	/** Discriminator pin: fragment mode has no top-level `content`. */
+	/** Fragment name relative to component namespace + fragmentBasePath */
+	fragmentName: string;
+	/** Controller name relative to component namespace + controllerBasePath (omit to use parent controller) */
+	controllerName?: string;
+	// Discriminator pins: fragment mode forbids the content-mode fields at
+	// the top level so the union narrows correctly on `"content" in props`.
 	content?: never;
+	overlayType?: never;
+	title?: never;
+	beginButton?: never;
+	endButton?: never;
+	state?: never;
+	placement?: never;
+	contentWidth?: never;
+	contentHeight?: never;
+	configure?: never;
+	onData?: never;
+	onAfterOpen?: never;
+	onDestroy?: never;
 }
 
 /** Synchronous content value passed to a content-mode dialog. */
@@ -148,8 +161,9 @@ type ContentValue = Control | Control[] | string;
 
 /** Shared content-mode fields independent of overlayType. */
 interface ContentDialogOpenPropertiesBase extends BaseDialogOpenProperties {
-	/** Discriminator pin: content mode has no nested `configuration`. */
-	configuration?: never;
+	// Discriminator pins: content mode has no fragment module fields.
+	fragmentName?: never;
+	controllerName?: never;
 	/**
 	 * Overlay content. UI5 controls go into the overlay's content aggregation;
 	 * the provider takes ownership and destroys them with the overlay. Callers
@@ -212,38 +226,6 @@ interface ContentDialogOpenPropertiesBase extends BaseDialogOpenProperties {
 	 * `provider.on("CLOSE", ...)`.
 	 */
 	onDestroy?: () => void;
-
-	/**
-	 * Additional overlay events that close the dialog. The provider always
-	 * treats `afterClose` as a close trigger; entries here are appended.
-	 */
-	closeEvents?: readonly string[];
-
-	/**
-	 * `destroy` (default) recreates the overlay shell on every open and
-	 * destroys it on close. `reuse` keeps the overlay instance across
-	 * cycles; `onData` is the per-open reset point for state the consumer
-	 * wants cleared between cycles.
-	 */
-	cacheMode?: "destroy" | "reuse";
-
-	/**
-	 * Where to call `addDependent()` so view-level models propagate into
-	 * the overlay. `"rootView"` attaches to the `owner`. `"control"`
-	 * attaches to `dockingControl` (popovers). `"none"` skips
-	 * `addDependent` entirely; the caller is responsible for setting any
-	 * models the overlay's bindings reach for. Defaults to `"control"`
-	 * when `overlayType` is `"Popover"` or `"ResponsivePopover"` and
-	 * `dockingControl` is set; `"rootView"` otherwise.
-	 */
-	dependentTarget?: "rootView" | "control" | "none";
-
-	/**
-	 * UI5 libraries to pre-load before the overlay opens. Use only when a
-	 * library has non-trivial async init (e.g. `sap.ui.richtexteditor`).
-	 * Matches the fragment-mode escape hatch.
-	 */
-	lazyLibraries?: readonly string[];
 }
 
 /** Content mode for `sap.m.Dialog`. */
@@ -450,16 +432,15 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			this._dialogModuleId = "";
 			this._controllerModuleId = undefined;
 		} else {
-			this._dialogModuleId = props.configuration.fragmentName;
-			this._controllerModuleId = props.configuration.controllerName;
+			this._dialogModuleId = props.fragmentName;
+			this._controllerModuleId = props.controllerName;
 		}
 		this._owner = props.owner;
 		this._dockingControl = props.dockingControl;
 		this._data = props.data ?? null;
-		const source = isContentProps(props) ? props : props.configuration;
-		this._closeEvents = [...(source.closeEvents ?? ["afterClose"])];
+		this._closeEvents = [...(props.closeEvents ?? ["afterClose"])];
 		this._ownerComponent = ownerComponent;
-		const explicitTarget = source.dependentTarget;
+		const explicitTarget = props.dependentTarget;
 		if (explicitTarget !== undefined) {
 			this._dependentTarget = explicitTarget;
 		} else if (
@@ -471,8 +452,8 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		} else {
 			this._dependentTarget = "rootView";
 		}
-		this._cacheMode = source.cacheMode ?? "destroy";
-		this._lazyLibraries = source.lazyLibraries ?? [];
+		this._cacheMode = props.cacheMode ?? "destroy";
+		this._lazyLibraries = props.lazyLibraries ?? [];
 	}
 
 	/**
@@ -1132,7 +1113,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * const provider = this._dialogManager.open({
 	 *   id: "confirmDelete",
 	 *   owner: this.getView(),
-	 *   configuration: { fragmentName: "ConfirmDialog" },
+	 *   fragmentName: "ConfirmDialog",
 	 * });
 	 *
 	 * try {

@@ -106,7 +106,8 @@ QUnit.test(
 			manager.open({
 				id: "myDialog",
 				owner: makeMockOwner(),
-				configuration: { fragmentName: "MyDialog", controllerName: "MyController" },
+				fragmentName: "MyDialog",
+				controllerName: "MyController",
 			}),
 		);
 
@@ -136,7 +137,8 @@ QUnit.test(
 				manager.open({
 					id: "stale",
 					owner: makeMockOwner(),
-					configuration: { fragmentName: "Stale", cacheMode: "destroy" },
+					fragmentName: "Stale",
+					cacheMode: "destroy",
 				}),
 			/destroyed/,
 			"open() throws a 'destroyed' error mirroring ManagedObject convention",
@@ -172,11 +174,9 @@ QUnit.test(
 			id: "editDialog",
 			owner: makeMockOwner(),
 			data: { orderId: "4711" },
-			configuration: {
-				fragmentName: "EditOrder",
-				controllerName: "EditOrder",
-				cacheMode: "destroy" as const,
-			},
+			fragmentName: "EditOrder",
+			controllerName: "EditOrder",
+			cacheMode: "destroy" as const,
 		};
 
 		const first = doubleOpenManager.open(props);
@@ -222,10 +222,8 @@ QUnit.test(
 		const props = {
 			id: "failingDialog",
 			owner: makeMockOwner(),
-			configuration: {
-				fragmentName: "Failing",
-				cacheMode: "destroy" as const,
-			},
+			fragmentName: "Failing",
+			cacheMode: "destroy" as const,
 		};
 
 		rejectionManager.open(props);
@@ -254,10 +252,8 @@ QUnit.test(
 		const props = {
 			id: "retryDialog",
 			owner: makeMockOwner(),
-			configuration: {
-				fragmentName: "Retry",
-				cacheMode: "destroy" as const,
-			},
+			fragmentName: "Retry",
+			cacheMode: "destroy" as const,
 		};
 
 		const first = rejectionManager.open(props);
@@ -285,10 +281,8 @@ QUnit.test(
 		const props = {
 			id: "reuseFailingDialog",
 			owner: makeMockOwner(),
-			configuration: {
-				fragmentName: "ReuseFailing",
-				cacheMode: "reuse" as const,
-			},
+			fragmentName: "ReuseFailing",
+			cacheMode: "reuse" as const,
 		};
 
 		const first = rejectionManager.open(props);
@@ -328,10 +322,8 @@ QUnit.test(
 		const props = {
 			id: "reuseRejoinDialog",
 			owner: makeMockOwner(),
-			configuration: {
-				fragmentName: "ReuseRejoin",
-				cacheMode: "reuse" as const,
-			},
+			fragmentName: "ReuseRejoin",
+			cacheMode: "reuse" as const,
 		};
 
 		const first = manager.open(props);
@@ -389,22 +381,18 @@ QUnit.test(
 			id: "filterDialog",
 			owner,
 			data: { filter: "A" },
-			configuration: {
-				fragmentName: "Filter",
-				controllerName: "Filter",
-				cacheMode: "reuse",
-			},
+			fragmentName: "Filter",
+			controllerName: "Filter",
+			cacheMode: "reuse",
 		});
 
 		const second = reuseManager.open({
 			id: "filterDialog",
 			owner,
 			data: { filter: "B" },
-			configuration: {
-				fragmentName: "Filter",
-				controllerName: "Filter",
-				cacheMode: "reuse",
-			},
+			fragmentName: "Filter",
+			controllerName: "Filter",
+			cacheMode: "reuse",
 		});
 
 		assert.strictEqual(second, first, "Second open() returns the cached provider");
@@ -450,11 +438,9 @@ QUnit.test(
 			id: "editDialog",
 			owner: makeMockOwner(),
 			data: { id: 1 },
-			configuration: {
-				fragmentName: "EditOrder",
-				controllerName: "EditOrder",
-				cacheMode: "destroy",
-			},
+			fragmentName: "EditOrder",
+			controllerName: "EditOrder",
+			cacheMode: "destroy",
 		});
 
 		assert.ok(provider instanceof DialogProvider, "Returns a DialogProvider");
@@ -512,11 +498,9 @@ QUnit.test("destroy-mode provider is removed from the map on CLOSE", (assert: As
 	const provider = onCloseManager.open({
 		id: "editDialog",
 		owner: makeMockOwner(),
-		configuration: {
-			fragmentName: "EditOrder",
-			controllerName: "EditOrder",
-			cacheMode: "destroy",
-		},
+		fragmentName: "EditOrder",
+		controllerName: "EditOrder",
+		cacheMode: "destroy",
 	});
 
 	assert.strictEqual(internals(onCloseManager)._dialogs.size, 1, "Provider tracked before close");
@@ -536,11 +520,9 @@ QUnit.test("reuse-mode provider is NOT removed from the map on CLOSE", (assert: 
 	const provider = onCloseManager.open({
 		id: "filterDialog",
 		owner: makeMockOwner(),
-		configuration: {
-			fragmentName: "Filter",
-			controllerName: "Filter",
-			cacheMode: "reuse",
-		},
+		fragmentName: "Filter",
+		controllerName: "Filter",
+		cacheMode: "reuse",
 	});
 
 	assert.strictEqual(internals(onCloseManager)._dialogs.size, 1, "Provider tracked before close");
@@ -587,18 +569,14 @@ QUnit.test(
 		const providerA = manager.open({
 			id: "dialogA",
 			owner,
-			configuration: {
-				fragmentName: "DialogA",
-				cacheMode: "destroy",
-			},
+			fragmentName: "DialogA",
+			cacheMode: "destroy",
 		});
 		const providerB = manager.open({
 			id: "dialogB",
 			owner,
-			configuration: {
-				fragmentName: "DialogB",
-				cacheMode: "reuse",
-			},
+			fragmentName: "DialogB",
+			cacheMode: "reuse",
 		});
 
 		assert.strictEqual(
@@ -632,10 +610,8 @@ const openDestroyDialog = (
 	manager.open({
 		id,
 		owner,
-		configuration: {
-			fragmentName: id,
-			cacheMode: "destroy",
-		},
+		fragmentName: id,
+		cacheMode: "destroy",
 	});
 
 const openReuseDialog = (
@@ -646,10 +622,8 @@ const openReuseDialog = (
 	manager.open({
 		id,
 		owner,
-		configuration: {
-			fragmentName: id,
-			cacheMode: "reuse",
-		},
+		fragmentName: id,
+		cacheMode: "reuse",
 	});
 
 QUnit.module("DialogManager - closeLatest()", {

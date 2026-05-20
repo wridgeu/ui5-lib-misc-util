@@ -227,7 +227,7 @@ this.getOwnerComponent()
 		id: "createDlg",
 		owner: this.getView(),
 		data: someData,
-		configuration: MY_DIALOGS.CREATE_ITEM,
+		...MY_DIALOGS.CREATE_ITEM,
 	})
 	.on("CREATE", (event) => {
 		/* handle create */
@@ -315,7 +315,7 @@ public openSimpleConfirmDialog(): void {
 		.open({
 			id: "simpleConfirm",
 			owner: this.getView(),
-			configuration: { fragmentName: "SimpleConfirm" },
+			fragmentName: "SimpleConfirm",
 		});
 }
 
@@ -342,7 +342,7 @@ Use UI5's native paths first; the provider does not add a layer for this:
 
 #### Content mode
 
-For trivial popups and dynamic content where authoring a fragment file plus an `AbstractDialogController` is disproportionate, `DialogManager.open()` accepts a `content` field at the top level instead of `configuration.fragmentName` for content mode. The lib builds the overlay shell (`sap.m.Dialog` by default; `sap.m.Popover` or `sap.m.ResponsivePopover` via `overlayType`), applies the supplied shell config, and reuses the same cache, dependent-target, focus-restoration, and close-event machinery as the fragment path. Demo recipes: [demo-app README § Content mode](../demo-app/README.md#content-mode).
+For trivial popups and dynamic content where authoring a fragment file plus an `AbstractDialogController` is disproportionate, `DialogManager.open()` accepts a `content` field at the top level instead of `fragmentName` for content mode. The lib builds the overlay shell (`sap.m.Dialog` by default; `sap.m.Popover` or `sap.m.ResponsivePopover` via `overlayType`), applies the supplied shell config, and reuses the same cache, dependent-target, focus-restoration, and close-event machinery as the fragment path. Demo recipes: [demo-app README § Content mode](../demo-app/README.md#content-mode).
 
 Trivial confirm:
 

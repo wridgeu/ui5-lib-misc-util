@@ -473,11 +473,9 @@ export default class MessagingOData extends BaseController {
 				id: "dispatchedMessages",
 				owner: this.getView() as View,
 				data: this._dispatchedModel,
-				configuration: {
-					fragmentName: "DispatchedMessagesDialog",
-					controllerName: "DispatchedMessagesDialogController",
-					cacheMode: "destroy",
-				},
+				fragmentName: "DispatchedMessagesDialog",
+				controllerName: "DispatchedMessagesDialogController",
+				cacheMode: "destroy",
 			})
 			.on("afterClose", () => {
 				this._dispatchedDialogOpen = false;

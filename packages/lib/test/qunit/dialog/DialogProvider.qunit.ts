@@ -190,7 +190,7 @@ QUnit.test("chaining works with multiple on() calls", (assert: Assert) => {
 			getId: () => "view",
 			createId: (id: string) => `view--${id}`,
 		}),
-		configuration: { fragmentName: "TestDialog" },
+		fragmentName: "TestDialog",
 	});
 
 	const result = provider
@@ -216,7 +216,7 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "test",
 			owner: createMockView(),
-			configuration: { fragmentName: "TestDialog" },
+			fragmentName: "TestDialog",
 		});
 
 		let caught: unknown;
@@ -268,7 +268,7 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "test",
 			owner: createMockView(),
-			configuration: { fragmentName: "TestDialog" },
+			fragmentName: "TestDialog",
 		});
 
 		let caught: Error | undefined;
@@ -310,7 +310,8 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "onceFailedOpen",
 			owner: createMockView(),
-			configuration: { fragmentName: "FailedOpen", controllerName: "FailedOpen" },
+			fragmentName: "FailedOpen",
+			controllerName: "FailedOpen",
 		});
 
 		const pending = provider.once("SAVE");
@@ -344,7 +345,7 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "onceAfterDestroy",
 			owner: createMockView(),
-			configuration: { fragmentName: "OnceAfterDestroy" },
+			fragmentName: "OnceAfterDestroy",
 		});
 		provider.destroy();
 
@@ -396,7 +397,8 @@ QUnit.test(
 		const provider = new DialogProvider(component, {
 			id: "ownerScope",
 			owner: createMockView(),
-			configuration: { fragmentName: "OwnerScope", controllerName: "OwnerScope" },
+			fragmentName: "OwnerScope",
+			controllerName: "OwnerScope",
 		});
 
 		await provider.open();
@@ -428,7 +430,7 @@ QUnit.test(
 				addDependent: sinon.spy(),
 				removeDependent: sinon.spy(),
 			}),
-			configuration: { fragmentName: "NoController" },
+			fragmentName: "NoController",
 		});
 
 		await provider.open();
@@ -463,10 +465,8 @@ QUnit.test(
 			id: "test",
 			owner: createMockView(),
 			dockingControl: { id: "anchor" } as unknown as Control,
-			configuration: {
-				fragmentName: "TestPopover",
-				closeEvents: ["afterClose"],
-			},
+			fragmentName: "TestPopover",
+			closeEvents: ["afterClose"],
 		});
 
 		await provider.open();
@@ -490,10 +490,8 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "test",
 			owner: createMockView(),
-			configuration: {
-				fragmentName: "TestDialog",
-				closeEvents: ["afterClose"],
-			},
+			fragmentName: "TestDialog",
+			closeEvents: ["afterClose"],
 		});
 
 		await provider.open();
@@ -534,10 +532,8 @@ QUnit.test(
 			id: "test",
 			owner: createMockView(),
 			dockingControl: { id: "anchor" } as unknown as Control,
-			configuration: {
-				fragmentName: "TestPopover",
-				closeEvents: ["afterClose"],
-			},
+			fragmentName: "TestPopover",
+			closeEvents: ["afterClose"],
 		});
 
 		await provider.open();
@@ -585,10 +581,8 @@ QUnit.test(
 			id: "test",
 			owner: createMockView(),
 			dockingControl: { id: "anchor" } as unknown as Control,
-			configuration: {
-				fragmentName: "TestPopover",
-				closeEvents: ["afterClose"],
-			},
+			fragmentName: "TestPopover",
+			closeEvents: ["afterClose"],
 		});
 
 		await provider.open();
@@ -617,7 +611,7 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "noDockingControl",
 			owner: createMockView(),
-			configuration: { fragmentName: "TestPopover" },
+			fragmentName: "TestPopover",
 		});
 
 		let caught: Error | undefined;
@@ -655,10 +649,8 @@ QUnit.test(
 			id: "test",
 			owner: createMockView(),
 			dockingControl: { id: "anchor" } as unknown as Control,
-			configuration: {
-				fragmentName: "TestPopover",
-				closeEvents: ["afterClose"],
-			},
+			fragmentName: "TestPopover",
+			closeEvents: ["afterClose"],
 		});
 
 		await provider.open();
@@ -693,7 +685,7 @@ const openRealPopover = async (sandbox: sinon.SinonSandbox, assert: Assert) => {
 		id: "realPopover",
 		owner: createMockView(),
 		dockingControl: opener,
-		configuration: { fragmentName: "RealPopover" },
+		fragmentName: "RealPopover",
 	});
 
 	opener.focus();
@@ -761,12 +753,10 @@ QUnit.test(
 			id: "test",
 			owner: createMockView(),
 			data: { foo: 0 },
-			configuration: {
-				fragmentName: "TestDialog",
-				controllerName: "TestController",
-				cacheMode: "reuse",
-				closeEvents: ["afterClose"],
-			},
+			fragmentName: "TestDialog",
+			controllerName: "TestController",
+			cacheMode: "reuse",
+			closeEvents: ["afterClose"],
 		});
 
 		await provider.open();
@@ -822,10 +812,8 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "test",
 			owner: createMockView(),
-			configuration: {
-				fragmentName: "TestDialog",
-				closeEvents: ["afterClose"],
-			},
+			fragmentName: "TestDialog",
+			closeEvents: ["afterClose"],
 		});
 
 		let closeEventFired = false;
@@ -873,7 +861,8 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "reuseCancelFirstLoad",
 			owner: createMockView(),
-			configuration: { fragmentName: "ReuseDialog", cacheMode: "reuse" },
+			fragmentName: "ReuseDialog",
+			cacheMode: "reuse",
 		});
 
 		let closeFired = 0;
@@ -914,11 +903,9 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "reuseCancelReopenWhileOpen",
 			owner: createMockView(),
-			configuration: {
-				fragmentName: "ReuseDialog",
-				controllerName: "ReuseController",
-				cacheMode: "reuse",
-			},
+			fragmentName: "ReuseDialog",
+			controllerName: "ReuseController",
+			cacheMode: "reuse",
 		});
 
 		let closeFired = 0;
@@ -971,12 +958,10 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "reuseCloseDuringOnData",
 			owner: createMockView(),
-			configuration: {
-				fragmentName: "ReuseDialog",
-				controllerName: "ReuseController",
-				cacheMode: "reuse",
-				closeEvents: ["afterClose"],
-			},
+			fragmentName: "ReuseDialog",
+			controllerName: "ReuseController",
+			cacheMode: "reuse",
+			closeEvents: ["afterClose"],
 		});
 
 		let closeFired = 0;
@@ -1070,12 +1055,10 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "reuseCloseDuringOpenOverlay",
 			owner: createMockView(),
-			configuration: {
-				fragmentName: "ReuseDialog",
-				controllerName: "ReuseController",
-				cacheMode: "reuse",
-				closeEvents: ["afterClose"],
-			},
+			fragmentName: "ReuseDialog",
+			controllerName: "ReuseController",
+			cacheMode: "reuse",
+			closeEvents: ["afterClose"],
 		});
 		providerRef = provider;
 
@@ -1168,11 +1151,9 @@ QUnit.test(
 			id: "reuseCloseDuringOpenOverlayPopover",
 			owner: createMockView(),
 			dockingControl: { id: "anchor" } as unknown as Control,
-			configuration: {
-				fragmentName: "ReusePopover",
-				controllerName: "ReuseController",
-				cacheMode: "reuse",
-			},
+			fragmentName: "ReusePopover",
+			controllerName: "ReuseController",
+			cacheMode: "reuse",
 		});
 		providerRef = provider;
 
@@ -1240,7 +1221,7 @@ QUnit.test("getCacheMode returns configured cacheMode", (assert: Assert) => {
 	const providerDefault = new DialogProvider(asComponent(), {
 		id: "test",
 		owner: createMockView(),
-		configuration: { fragmentName: "TestDialog" },
+		fragmentName: "TestDialog",
 	});
 	assert.strictEqual(providerDefault.getCacheMode(), "destroy", "Default cacheMode is 'destroy'");
 	providerDefault.destroy();
@@ -1248,10 +1229,8 @@ QUnit.test("getCacheMode returns configured cacheMode", (assert: Assert) => {
 	const providerReuse = new DialogProvider(asComponent(), {
 		id: "test",
 		owner: createMockView(),
-		configuration: {
-			fragmentName: "TestDialog",
-			cacheMode: "reuse",
-		},
+		fragmentName: "TestDialog",
+		cacheMode: "reuse",
 	});
 	assert.strictEqual(
 		providerReuse.getCacheMode(),
@@ -1266,7 +1245,7 @@ QUnit.test("updateData replaces internal data payload", (assert: Assert) => {
 		id: "test",
 		owner: createMockView(),
 		data: { initial: true },
-		configuration: { fragmentName: "TestDialog" },
+		fragmentName: "TestDialog",
 	});
 
 	const next = { foo: 1 };
@@ -1281,10 +1260,8 @@ QUnit.test("getController returns undefined before open()", (assert: Assert) => 
 	const provider = new DialogProvider(asComponent(), {
 		id: "test",
 		owner: createMockView(),
-		configuration: {
-			fragmentName: "TestDialog",
-			controllerName: "TestController",
-		},
+		fragmentName: "TestDialog",
+		controllerName: "TestController",
 	});
 
 	assert.strictEqual(
@@ -1318,7 +1295,7 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "noCloseDialog",
 			owner: createMockView(),
-			configuration: { fragmentName: "NoClose" },
+			fragmentName: "NoClose",
 		});
 
 		await provider.open();
@@ -1371,7 +1348,7 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "noCloseDialog2",
 			owner: createMockView(),
-			configuration: { fragmentName: "NoClose" },
+			fragmentName: "NoClose",
 		});
 
 		await provider.open();
@@ -1421,10 +1398,8 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "collidingDialog",
 			owner: createMockView(),
-			configuration: {
-				fragmentName: "Colliding",
-				closeEvents: ["CANCEL"],
-			},
+			fragmentName: "Colliding",
+			closeEvents: ["CANCEL"],
 		});
 
 		const userCancel = sinon.spy();
@@ -1464,7 +1439,8 @@ QUnit.test(
 			const provider = new DialogProvider(asComponent(), {
 				id: "collidingOnce",
 				owner: createMockView(),
-				configuration: { fragmentName: "Colliding", closeEvents: ["CANCEL"] },
+				fragmentName: "Colliding",
+				closeEvents: ["CANCEL"],
 			});
 
 			let outcome: Promise<unknown> | undefined;
@@ -1494,7 +1470,7 @@ QUnit.test("returns the view-scoped dialog ID", (assert: Assert) => {
 	const provider = new DialogProvider(asComponent(), {
 		id: "editDialog",
 		owner: createMockView(),
-		configuration: { fragmentName: "Edit" },
+		fragmentName: "Edit",
 	});
 
 	assert.strictEqual(provider.getId(), "view--editDialog", "getId returns the scoped dialog ID");
@@ -1506,7 +1482,7 @@ QUnit.test("falls back to view ID when no id is provided", (assert: Assert) => {
 	const provider = new DialogProvider(asComponent(), {
 		id: "",
 		owner: createMockView(),
-		configuration: { fragmentName: "Edit" },
+		fragmentName: "Edit",
 	});
 
 	assert.strictEqual(
@@ -1541,7 +1517,7 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "saveDialog",
 			owner: createMockView(),
-			configuration: { fragmentName: "SaveDialog" },
+			fragmentName: "SaveDialog",
 		});
 
 		await provider.open();
@@ -1579,7 +1555,7 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "confirmDialog",
 			owner: createMockView(),
-			configuration: { fragmentName: "Confirm" },
+			fragmentName: "Confirm",
 		});
 
 		// Queue the once() BEFORE open() so the handler is deferred
@@ -1617,7 +1593,7 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "cancelDialog",
 			owner: createMockView(),
-			configuration: { fragmentName: "Cancel" },
+			fragmentName: "Cancel",
 		});
 
 		await provider.open();
@@ -1655,10 +1631,8 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "richTextDialog",
 			owner: createMockView(),
-			configuration: {
-				fragmentName: "RichTextDialog",
-				lazyLibraries: ["sap.ui.richtexteditor", "sap.ui.layout"],
-			},
+			fragmentName: "RichTextDialog",
+			lazyLibraries: ["sap.ui.richtexteditor", "sap.ui.layout"],
 		});
 
 		await provider.open();
@@ -1691,7 +1665,7 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "plainDialog",
 			owner: createMockView(),
-			configuration: { fragmentName: "Plain" },
+			fragmentName: "Plain",
 		});
 
 		await provider.open();
@@ -1715,10 +1689,8 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "broken",
 			owner: createMockView(),
-			configuration: {
-				fragmentName: "BrokenDialog",
-				lazyLibraries: ["nonexistent.lib"],
-			},
+			fragmentName: "BrokenDialog",
+			lazyLibraries: ["nonexistent.lib"],
 		});
 
 		let caught: unknown;
@@ -1759,7 +1731,7 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "destroyWhilePending",
 			owner: createMockView(),
-			configuration: { fragmentName: "DestroyDialog" },
+			fragmentName: "DestroyDialog",
 		});
 
 		await provider.open();
@@ -1794,7 +1766,7 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "neverOpened",
 			owner: createMockView(),
-			configuration: { fragmentName: "NeverOpenedDialog" },
+			fragmentName: "NeverOpenedDialog",
 		});
 
 		let closeCount = 0;
@@ -1827,7 +1799,7 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "normalClose",
 			owner: createMockView(),
-			configuration: { fragmentName: "NormalCloseDialog" },
+			fragmentName: "NormalCloseDialog",
 		});
 
 		let closeCount = 0;
@@ -1865,7 +1837,8 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "destroyExitOrder",
 			owner: createMockView(),
-			configuration: { fragmentName: "ExitOrder", controllerName: "ExitOrder" },
+			fragmentName: "ExitOrder",
+			controllerName: "ExitOrder",
 		});
 
 		await provider.open();
@@ -1896,7 +1869,8 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "destroyModeReopen",
 			owner: createMockView(),
-			configuration: { fragmentName: "Reopen", controllerName: "Reopen" },
+			fragmentName: "Reopen",
+			controllerName: "Reopen",
 		});
 
 		let closeCount = 0;
@@ -1938,12 +1912,10 @@ QUnit.test(
 			id: "reuseLeak",
 			owner: createMockView(),
 			data: { cycle: 1 },
-			configuration: {
-				fragmentName: "ReuseDialog",
-				controllerName: "ReuseController",
-				cacheMode: "reuse",
-				closeEvents: ["afterClose"],
-			},
+			fragmentName: "ReuseDialog",
+			controllerName: "ReuseController",
+			cacheMode: "reuse",
+			closeEvents: ["afterClose"],
 		});
 
 		const firstCycleCalls: Array<{ cycle: string }> = [];
@@ -2034,12 +2006,10 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "reuseLeakPostOpen",
 			owner: createMockView(),
-			configuration: {
-				fragmentName: "ReuseDialog",
-				controllerName: "ReuseController",
-				cacheMode: "reuse",
-				closeEvents: ["afterClose"],
-			},
+			fragmentName: "ReuseDialog",
+			controllerName: "ReuseController",
+			cacheMode: "reuse",
+			closeEvents: ["afterClose"],
 		});
 
 		await provider.open();
@@ -2095,12 +2065,10 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "reuseLeakPostOpenOnce",
 			owner: createMockView(),
-			configuration: {
-				fragmentName: "ReuseDialog",
-				controllerName: "ReuseController",
-				cacheMode: "reuse",
-				closeEvents: ["afterClose"],
-			},
+			fragmentName: "ReuseDialog",
+			controllerName: "ReuseController",
+			cacheMode: "reuse",
+			closeEvents: ["afterClose"],
 		});
 
 		await provider.open();
@@ -2163,11 +2131,9 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "reuseReopenWhileOpen",
 			owner: createMockView(),
-			configuration: {
-				fragmentName: "ReuseDialog",
-				controllerName: "ReuseController",
-				cacheMode: "reuse",
-			},
+			fragmentName: "ReuseDialog",
+			controllerName: "ReuseController",
+			cacheMode: "reuse",
 		});
 
 		await provider.open();
@@ -2221,10 +2187,8 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "raceDialog",
 			owner: view,
-			configuration: {
-				fragmentName: "RaceDialog",
-				closeEvents: ["afterClose"],
-			},
+			fragmentName: "RaceDialog",
+			closeEvents: ["afterClose"],
 		});
 
 		// Fire-and-forget open(); the await on Fragment.load will not resolve
@@ -2276,7 +2240,8 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "raceController",
 			owner: createMockView(),
-			configuration: { fragmentName: "RaceDialog", controllerName: "RaceController" },
+			fragmentName: "RaceDialog",
+			controllerName: "RaceController",
 		});
 
 		const openPromise = provider.open();
@@ -2302,7 +2267,8 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "failedLoadController",
 			owner: createMockView(),
-			configuration: { fragmentName: "Failed", controllerName: "FailedController" },
+			fragmentName: "Failed",
+			controllerName: "FailedController",
 		});
 
 		// Mirror DialogManager's catch path.
@@ -2323,12 +2289,10 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "reusePersistent",
 			owner: createMockView(),
-			configuration: {
-				fragmentName: "ReuseDialog",
-				controllerName: "ReuseController",
-				cacheMode: "reuse",
-				closeEvents: ["afterClose"],
-			},
+			fragmentName: "ReuseDialog",
+			controllerName: "ReuseController",
+			cacheMode: "reuse",
+			closeEvents: ["afterClose"],
 		});
 
 		const calls: string[] = [];

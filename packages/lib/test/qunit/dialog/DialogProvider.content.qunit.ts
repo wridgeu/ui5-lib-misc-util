@@ -685,31 +685,31 @@ QUnit.test(
 	},
 );
 
-// Type-level check: mixing the fragment-mode `configuration` wrapper
-// and content-mode top-level `content` in the same open properties
-// object must be a compile error. The `@ts-expect-error` will turn
-// into a typecheck failure if the union ever stops enforcing the
-// discrimination.
+// Type-level check: mixing fragment-mode `fragmentName` and content-mode
+// `content` at the top level must be a compile error. The
+// `@ts-expect-error` will turn into a typecheck failure if the union ever
+// stops enforcing the discrimination.
 function _typeCheckDiscriminatedUnion(): void {
-	const valid: DialogOpenProperties = {
+	const validFragment: DialogOpenProperties = {
 		id: "x",
 		owner: {} as DialogOwner,
-		configuration: { fragmentName: "F", controllerName: "C" },
+		fragmentName: "F",
+		controllerName: "C",
 	};
-	void valid;
+	void validFragment;
 
-	const alsoValid: DialogOpenProperties = {
+	const validContent: DialogOpenProperties = {
 		id: "x",
 		owner: {} as DialogOwner,
 		content: new Text({ text: "y" }),
 	};
-	void alsoValid;
+	void validContent;
 
-	// @ts-expect-error - cannot mix fragment-mode configuration and content-mode content
+	// @ts-expect-error - cannot mix fragmentName and content at top level
 	const invalid: DialogOpenProperties = {
 		id: "x",
 		owner: {} as DialogOwner,
-		configuration: { fragmentName: "F" },
+		fragmentName: "F",
 		content: new Text({ text: "z" }),
 	};
 	void invalid;

@@ -44,7 +44,8 @@ export default class Dialog extends BaseController {
 				id,
 				owner: this.getView() as View,
 				data: { message: dataToPass },
-				configuration: { ...DIALOGS.SAMPLE, cacheMode },
+				...DIALOGS.SAMPLE,
+				cacheMode,
 			})
 			.on("SAVE", () => {
 				model.setProperty("/lastEvent", `SAVE (${cacheMode})`);
@@ -64,7 +65,7 @@ export default class Dialog extends BaseController {
 			.open({
 				id: "stackedOuter",
 				owner: this.getView() as View,
-				configuration: DIALOGS.STACKED_OUTER,
+				...DIALOGS.STACKED_OUTER,
 			})
 			.onPersistent("OPEN_INNER", () => {
 				this.logEvent("Outer dialog → opening inner dialog...");
@@ -73,7 +74,7 @@ export default class Dialog extends BaseController {
 					.open({
 						id: "stackedInner",
 						owner: this.getView() as View,
-						configuration: DIALOGS.STACKED_INNER,
+						...DIALOGS.STACKED_INNER,
 					});
 				this.logEvent("Inner dialog opened (press Escape to close top-down)");
 			});

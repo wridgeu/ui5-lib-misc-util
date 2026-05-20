@@ -81,7 +81,8 @@ this.getOwnerComponent()
 		id,
 		owner: this.getView() as View,
 		data: { message: dataToPass },
-		configuration: { ...DIALOGS.SAMPLE, cacheMode },
+		...DIALOGS.SAMPLE,
+		cacheMode,
 	})
 	.on("SAVE", () => {
 		model.setProperty("/lastEvent", `SAVE (${cacheMode})`);
@@ -103,7 +104,7 @@ this.getOwnerComponent()
 	.open({
 		id: "stackedOuter",
 		owner: this.getView() as View,
-		configuration: DIALOGS.STACKED_OUTER,
+		...DIALOGS.STACKED_OUTER,
 	})
 	.onPersistent("OPEN_INNER", () => {
 		this.getOwnerComponent()
@@ -111,7 +112,7 @@ this.getOwnerComponent()
 			.open({
 				id: "stackedInner",
 				owner: this.getView() as View,
-				configuration: DIALOGS.STACKED_INNER,
+				...DIALOGS.STACKED_INNER,
 			});
 	});
 ```
@@ -142,7 +143,7 @@ See: [`controller/dialogs/DispatchedMessagesDialogController.controller.ts`](web
 
 ### Content mode
 
-For trivial popups or dynamic overlay content where a fragment file plus an `AbstractDialogController` is overkill, `DialogManager.open()` accepts a `content` field at the top level instead of `configuration.fragmentName` for content mode. The library wraps the supplied controls in a shell (`sap.m.Dialog` by default; `sap.m.Popover` or `sap.m.ResponsivePopover` via `overlayType`) and reuses the same cache, dependent-target, focus-restoration, and close-event machinery as the fragment path. API reference: [`packages/lib/README.md` § Content mode](../lib/README.md#content-mode).
+For trivial popups or dynamic overlay content where a fragment file plus an `AbstractDialogController` is overkill, `DialogManager.open()` accepts a `content` field at the top level instead of `fragmentName` for content mode. The library wraps the supplied controls in a shell (`sap.m.Dialog` by default; `sap.m.Popover` or `sap.m.ResponsivePopover` via `overlayType`) and reuses the same cache, dependent-target, focus-restoration, and close-event machinery as the fragment path. API reference: [`packages/lib/README.md` § Content mode](../lib/README.md#content-mode).
 
 **Demo view:** [`view/DialogProgrammatic.view.xml`](webapp/view/DialogProgrammatic.view.xml) · [`controller/DialogProgrammatic.controller.ts`](webapp/controller/DialogProgrammatic.controller.ts)
 
@@ -680,11 +681,9 @@ private _openDispatchedDialog(): void {
             id: "dispatchedMessages",
             owner: this.getView() as View,
             data: this._dispatchedModel,
-            configuration: {
-                fragmentName: "DispatchedMessagesDialog",
-                controllerName: "DispatchedMessagesDialogController",
-                cacheMode: "destroy",
-            },
+            fragmentName: "DispatchedMessagesDialog",
+            controllerName: "DispatchedMessagesDialogController",
+            cacheMode: "destroy",
         })
         .on("afterClose", () => {
             this._dispatchedDialogOpen = false;
