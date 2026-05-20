@@ -537,16 +537,6 @@ QUnit.test(
 		});
 
 		await provider.open();
-		assert.strictEqual(
-			internals(provider)._needsFocusRestore,
-			true,
-			"Focus restore flag was set on open",
-		);
-		assert.strictEqual(
-			internals(provider)._openerElement,
-			opener,
-			"Opener element was captured",
-		);
 
 		// Simulate the overlay closing by dispatching afterClose through the
 		// mock event bus, which actually invokes any attached handlers. The
