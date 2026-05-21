@@ -44,7 +44,7 @@
 		"lint:ui5": "ui5lint",
 		"generate-interfaces": "npx @ui5/ts-interface-generator",
 		"verify:gen-interfaces": "node ../../scripts/verify-gen-interfaces.mjs",
-		"pack:check": "npm run build && npm pack --dry-run",
+		"pack:check": "npm pack --dry-run",
 		"test:fuzz": "node --import ./test/fuzz/register.mjs --experimental-strip-types ./test/fuzz/engine-fuzz.mjs",
 		"test:regen-snapshots": "node --import ./test/fuzz/register.mjs --experimental-strip-types ./test/fuzz/regen-snapshots.mjs"
 	},
