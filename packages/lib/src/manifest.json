@@ -6,7 +6,7 @@
 		"title": "UI5 Utility Library",
 		"description": "Reusable UI5 utility patterns for OpenUI5 1.127+ applications",
 		"applicationVersion": {
-			"version": "${version}"
+			"version": "0.1.0"
 		}
 	},
 	"sap.ui": {
