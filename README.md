@@ -92,7 +92,7 @@ See [packages/lib/README.md](packages/lib/README.md) for full installation optio
 Releases are produced by [release-please](https://github.com/googleapis/release-please) on every merge to `main`. The version stays in the `0.x.y` range until the API stabilizes:
 
 - `feat:` commits bump the minor (`0.1.0` → `0.2.0`). **Minor bumps may introduce breaking changes**; consumers who cannot tolerate breakage at minor boundaries should pin a specific minor in their dependency range until `1.0.0`.
-- `fix:` and `refactor:` commits bump the patch (`0.1.0` → `0.1.1`).
+- `fix:` commits bump the patch (`0.1.0` → `0.1.1`). `refactor:`, `perf:`, and `docs:` commits show up in the changelog when another commit triggers a release, but do not bump the version on their own.
 - Breaking changes flagged with `feat!:` / `fix!:` or a `BREAKING CHANGE:` footer surface as the `## ⚠ BREAKING CHANGES` block in `packages/lib/CHANGELOG.md`.
 
 ## Library Preload
