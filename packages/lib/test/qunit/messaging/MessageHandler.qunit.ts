@@ -826,8 +826,21 @@ QUnit.test("attachToModel(self) throws to prevent the self-listener loop", (asse
 // its runtime constructor is instantiable (it just forwards to
 // EventProvider). A real instance is needed to exercise
 // attachMessageChange / fireEvent through the actual UI5 event-provider
-// plumbing. Re-cast the class reference so `new` compiles.
+// plumbing. The cast lets `new` compile; the factory tracks instances so
+// the QUnit.testDone hook below destroys them and prevents UI5 element
+// registry leaks accumulating across the ~30 tests that touch a model.
 const MessageProcessorCtor = MessageProcessor as unknown as new () => MessageProcessor;
+const _trackedProcessors: MessageProcessor[] = [];
+function makeProcessor(): MessageProcessor {
+	const p = new MessageProcessorCtor();
+	_trackedProcessors.push(p);
+	return p;
+}
+QUnit.testDone(() => {
+	while (_trackedProcessors.length) {
+		_trackedProcessors.pop()!.destroy();
+	}
+});
 
 function makeMessage(opts: {
 	type?: MessageType;
@@ -865,7 +878,7 @@ QUnit.module("MessageHandler - attachToModel / detachFromModel");
 
 QUnit.test("attachToModel subscribes to messageChange", (assert: Assert) => {
 	const handler = new MessageHandler();
-	const model = new MessageProcessorCtor();
+	const model = makeProcessor();
 
 	handler.attachToModel(model);
 
@@ -883,7 +896,7 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		this.stub(MessageBox, "error");
 		const handler = new MessageHandler();
-		const model = new MessageProcessorCtor();
+		const model = makeProcessor();
 
 		const firstFilter = this.spy(() => true);
 		const secondFilter = this.spy(() => true);
@@ -907,8 +920,8 @@ QUnit.test(
 
 QUnit.test("attachToModel tracks separate subscriptions per model", (assert: Assert) => {
 	const handler = new MessageHandler();
-	const modelA = new MessageProcessorCtor();
-	const modelB = new MessageProcessorCtor();
+	const modelA = makeProcessor();
+	const modelB = makeProcessor();
 
 	handler.attachToModel(modelA);
 	handler.attachToModel(modelB);
@@ -927,7 +940,7 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const boxStub = this.stub(MessageBox, "error");
 		const handler = new MessageHandler();
-		const model = new MessageProcessorCtor();
+		const model = makeProcessor();
 
 		handler.attachToModel(model);
 		handler.detachFromModel(model);
@@ -946,7 +959,7 @@ QUnit.test(
 
 QUnit.test("detachFromModel on an unattached model is a no-op", (assert: Assert) => {
 	const handler = new MessageHandler();
-	const model = new MessageProcessorCtor();
+	const model = makeProcessor();
 
 	handler.detachFromModel(model);
 
@@ -964,8 +977,8 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const boxStub = this.stub(MessageBox, "error");
 		const handler = new MessageHandler();
-		const modelA = new MessageProcessorCtor();
-		const modelB = new MessageProcessorCtor();
+		const modelA = makeProcessor();
+		const modelB = makeProcessor();
 
 		handler.attachToModel(modelA);
 		handler.attachToModel(modelB);
@@ -1023,7 +1036,7 @@ QUnit.test(
 		const boxStub = this.stub(MessageBox, "error");
 		const removeStub = this.stub(Messaging, "removeMessages");
 		const handler = new MessageHandler();
-		const model = new MessageProcessorCtor();
+		const model = makeProcessor();
 		const msg = makeMessage({ type: MessageType.Error, text: "hidden" });
 
 		handler.attachToModel(model, { filter: () => false });
@@ -1045,7 +1058,7 @@ QUnit.test(
 		const boxStub = this.stub(MessageBox, "error");
 		const removeStub = this.stub(Messaging, "removeMessages");
 		const handler = new MessageHandler();
-		const model = new MessageProcessorCtor();
+		const model = makeProcessor();
 		const msg = makeMessage({ type: MessageType.Error, text: "drop me" });
 
 		handler.attachToModel(model, { transform: () => null });
@@ -1068,7 +1081,7 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const boxStub = this.stub(MessageBox, "warning");
 		const handler = new MessageHandler();
-		const model = new MessageProcessorCtor();
+		const model = makeProcessor();
 		const original = makeMessage({ type: MessageType.Error, text: "raw" });
 		const replacement = makeMessage({ type: MessageType.Warning, text: "nicer" });
 
@@ -1088,7 +1101,7 @@ QUnit.test(
 		const boxStub = this.stub(MessageBox, "error");
 		const handler = new MessageHandler();
 		const viewSpy = this.spy(handler, "showMessageView");
-		const model = new MessageProcessorCtor();
+		const model = makeProcessor();
 		const a = makeMessage({ type: MessageType.Error, text: "same", target: "/x" });
 		const b = makeMessage({ type: MessageType.Error, text: "same", target: "/x" });
 
@@ -1111,7 +1124,7 @@ QUnit.test(
 		const boxStub = this.stub(MessageBox, "error");
 		const handler = new MessageHandler();
 		const viewSpy = this.spy(handler, "showMessageView");
-		const model = new MessageProcessorCtor();
+		const model = makeProcessor();
 		const msgA = new Message({
 			message: "Field is required",
 			type: MessageType.Error,
@@ -1376,7 +1389,7 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const boxStub = this.stub(MessageBox, "error");
 		const handler = new MessageHandler();
-		const model = new MessageProcessorCtor();
+		const model = makeProcessor();
 
 		handler.attachToModel(model);
 		fireMessageChange(model, [
@@ -1399,7 +1412,7 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const toastStub = this.stub(MessageToast, "show");
 		const handler = new MessageHandler();
-		const model = new MessageProcessorCtor();
+		const model = makeProcessor();
 
 		handler.attachToModel(model, { displayMode: MessageDisplayMode.TOAST });
 		fireMessageChange(model, [makeMessage({ type: MessageType.Success, text: "yay" })]);
@@ -1417,7 +1430,7 @@ QUnit.test(
 		const boxStub = this.stub(MessageBox, "error");
 		const toastStub = this.stub(MessageToast, "show");
 		const handler = new MessageHandler();
-		const model = new MessageProcessorCtor();
+		const model = makeProcessor();
 
 		handler.attachToModel(model, { displayMode: MessageDisplayMode.POPOVER });
 		fireMessageChange(model, [makeMessage({ type: MessageType.Error, text: "quiet" })]);
@@ -1434,7 +1447,7 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const handler = new MessageHandler();
 		const viewSpy = this.spy(handler, "showMessageView");
-		const model = new MessageProcessorCtor();
+		const model = makeProcessor();
 
 		handler.attachToModel(model);
 		fireMessageChange(model, [
@@ -1458,7 +1471,7 @@ QUnit.test(
 		const handler = new MessageHandler();
 		const viewSpy = this.spy(handler, "showMessageView");
 		const dispatcher = this.spy();
-		const model = new MessageProcessorCtor();
+		const model = makeProcessor();
 
 		handler.attachToModel(model, { dispatcher });
 		fireMessageChange(model, [
@@ -1482,7 +1495,7 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const handler = new MessageHandler();
 		const dispatcher = this.spy();
-		const model = new MessageProcessorCtor();
+		const model = makeProcessor();
 
 		handler.attachToModel(model, { dispatcher, filter: () => false });
 		fireMessageChange(model, [makeMessage({ text: "filtered out" })]);
@@ -1498,7 +1511,7 @@ QUnit.test(
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const logErrorStub = this.stub(Log, "error");
 		const handler = new MessageHandler();
-		const model = new MessageProcessorCtor();
+		const model = makeProcessor();
 		const dispatcher = () => Promise.reject(new Error("dispatcher boom"));
 
 		handler.attachToModel(model, { dispatcher });
@@ -1533,7 +1546,7 @@ QUnit.test(
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const logErrorStub = this.stub(Log, "error");
 		const handler = new MessageHandler();
-		const model = new MessageProcessorCtor();
+		const model = makeProcessor();
 		const dispatched: Message[][] = [];
 		const dispatcher = async (messages: Message[]) => {
 			dispatched.push(messages);
@@ -1561,7 +1574,7 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const logErrorStub = this.stub(Log, "error");
 		const handler = new MessageHandler();
-		const model = new MessageProcessorCtor();
+		const model = makeProcessor();
 		const dispatcher = () => {
 			throw new Error("sync boom");
 		};
@@ -1663,7 +1676,6 @@ QUnit.test(
 			"Dialog state = hardest severity",
 		);
 
-		dialog?.destroy();
 		handler.destroy();
 	},
 );
@@ -1697,7 +1709,6 @@ QUnit.test(
 			"Default close-button label comes from sap.m MSGBOX_CLOSE",
 		);
 
-		dialog?.destroy();
 		handler.destroy();
 	},
 );
@@ -1719,7 +1730,6 @@ QUnit.test(
 		const closeButton = dialog?.getButtons()[0];
 		assert.strictEqual(closeButton?.getText(), "Dismiss", "Close label passed verbatim");
 
-		dialog?.destroy();
 		handler.destroy();
 	},
 );
@@ -1757,7 +1767,6 @@ QUnit.test(
 		const second = internals(handler)._activeMessageViewDialog;
 		assert.notStrictEqual(second, first, "Active dialog is now the second one");
 
-		second?.destroy();
 		handler.destroy();
 	},
 );
@@ -1838,8 +1847,6 @@ QUnit.test(
 		assert.strictEqual(onCloseA.callCount, 1, "Previous onClose fired once");
 		assert.strictEqual(onCloseB.callCount, 0, "Successor onClose stays untouched");
 
-		const second = internals(handler)._activeMessageViewDialog;
-		second?.destroy();
 		handler.destroy();
 	},
 );
@@ -1888,8 +1895,6 @@ QUnit.test(
 			.find((c) => c.args[0] === "ShowMessageView onClose callback rejected");
 		assert.ok(rejectionCall, "Rejected previous-onClose Promise logged via Log.error");
 
-		const second = internals(handler)._activeMessageViewDialog;
-		second?.destroy();
 		handler.destroy();
 	},
 );
@@ -1931,7 +1936,6 @@ QUnit.test(
 			"showMessageView does not delegate to MessageBox for a 1-message direct call",
 		);
 
-		dialog?.destroy();
 		handler.destroy();
 	},
 );
