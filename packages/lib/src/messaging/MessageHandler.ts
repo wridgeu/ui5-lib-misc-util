@@ -497,11 +497,15 @@ export default class MessageHandler extends MessageProcessor {
 	 * Routes a fire-and-forget consumer callback rejection (`dispatcher`,
 	 * `showMessageView`'s `onClose`, `confirm`'s `onClose`) to the UI5 logger
 	 * so it does not escape as `unhandledrejection`. Short-circuits when the
-	 * handler has been destroyed in the interval between the callback firing
-	 * and its returned Promise rejecting, mirroring the
-	 * `oDialog.isDestroyed()` guard pattern used by `sap.m.MessageBox`'s
-	 * async `details` loader. Prefers `error.stack` for richer debugging
-	 * context, falling back to `error.message` for non-`Error` rejections.
+	 * handler is destroyed, mirroring the `oDialog.isDestroyed()` guard
+	 * pattern used by `sap.m.MessageBox`'s async `details` loader. This
+	 * covers two cases: (a) the callback fired before destroy and its
+	 * Promise rejects afterwards, and (b) the callback was invoked by
+	 * `destroy()` itself to settle a pending consumer Promise (`replaced=true`
+	 * for showMessageView, `-1` for confirm). In both cases the consumer
+	 * cannot react meaningfully to the rejection, so it is suppressed.
+	 * Prefers `error.stack` for richer debugging context, falling back to
+	 * `error.message` for non-`Error` rejections.
 	 */
 	private _onCallbackRejection(callbackName: string, error: unknown): void {
 		if (this._destroyed) return;
