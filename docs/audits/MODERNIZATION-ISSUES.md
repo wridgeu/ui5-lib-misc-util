@@ -9,6 +9,8 @@ This document lists issues that could not be automatically fixed.
 
 Generated: 2026-09-13
 
+Run summary and non-blocking follow-ups: [MODERNIZATION-REPORT.md](./MODERNIZATION-REPORT.md).
+
 ## Summary
 
 - Total unfixable issues: 2
