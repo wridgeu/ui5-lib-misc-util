@@ -28,7 +28,6 @@ function getArg(name) {
 const readyUrl = getArg("--ready-url") || "http://localhost:8080";
 const serverScript = getArg("--server-script") || "start:lib";
 const testScript = getArg("--test-script") || "wdio:qunit";
-const testBaseUrl = getArg("--test-base-url");
 
 async function waitForServer(url, maxAttempts = 60) {
 	for (let i = 0; i < maxAttempts; i++) {
@@ -80,8 +79,16 @@ function killProcessTree(proc) {
 	}
 }
 
+// ui5 serve moves to the next free port when its default port is taken, so
+// waitForServer would pass against whatever already answers at readyUrl.
+try {
+	await fetch(readyUrl);
+	console.error(`${readyUrl} is already in use; stop that server first.`);
+	process.exit(1);
+} catch {}
+
 const isWin = platform() === "win32";
-const server = spawn("npm", ["run", serverScript], {
+const server = spawn(`npm run ${serverScript}`, {
 	stdio: "pipe",
 	shell: true,
 	// On Unix/macOS, create a process group so killProcessTree can send
@@ -93,6 +100,15 @@ const server = spawn("npm", ["run", serverScript], {
 server.stdout.pipe(process.stdout);
 server.stderr.pipe(process.stderr);
 
+// Node exits on SIGINT/SIGTERM without running the finally below, and the
+// detached Unix server group does not receive the terminal signal itself.
+for (const sig of ["SIGINT", "SIGTERM"]) {
+	process.on(sig, () => {
+		killProcessTree(server);
+		process.exit(sig === "SIGINT" ? 130 : 143);
+	});
+}
+
 // On Unix, the server is detached (process group leader). Unref it so
 // Node doesn't keep the event loop alive solely because of the server's
 // stdio pipes. If killProcessTree fails, the parent should still exit.
@@ -101,18 +117,13 @@ if (!isWin) server.unref();
 try {
 	await waitForServer(readyUrl);
 
-	const testArgs = ["run", testScript];
-	if (testBaseUrl) {
-		testArgs.push("--", `--baseUrl=${testBaseUrl}`);
-	}
-
-	const test = spawn("npm", testArgs, {
+	const test = spawn(`npm run ${testScript}`, {
 		stdio: "inherit",
 		shell: true,
 	});
 
 	const code = await new Promise((resolve) => test.on("close", resolve));
-	process.exitCode = code;
+	process.exitCode = code ?? 1;
 } finally {
 	killProcessTree(server);
 }

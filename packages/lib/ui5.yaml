@@ -26,5 +26,6 @@ server:
     - name: ui5-tooling-transpile-middleware
       afterMiddleware: compression
       configuration:
+        generateTsInterfacesJsDoc: verbose
         transformTypeScript:
           allowDeclareFields: true

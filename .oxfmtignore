@@ -1,4 +1,4 @@
-# Auto-discovered by oxfmt (and prettier, if ever introduced).
+# Not auto-discovered: every oxfmt invocation passes --ignore-path=.oxfmtignore.
 # Listed paths are skipped by both `npm run fmt(:check)` and the
 # lint-staged `oxfmt` task on pre-commit.
 
@@ -17,8 +17,3 @@ patches/
 # readability and stable diffs. oxfmt's compaction rules pull short
 # nested objects onto a single line, which fights that convention.
 **/manifest.json
-
-# Vendored third-party assets (e.g. WASM shims) shipped verbatim from
-# upstream. Hand-formatting these fights the upstream source of truth
-# and produces churn on every refresh.
-webapp/thirdparty/

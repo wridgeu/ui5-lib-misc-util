@@ -97,9 +97,9 @@ if (files.length === 0) {
 	process.exit(0);
 }
 
-// Batch to stay under Windows' cmd.exe ~8KB command-line limit. Average
-// path length here is ~60 chars, so 50 files per batch leaves ample
-// headroom (~3KB) for the fixed prefix and quoting.
+// Batch to stay under Windows' CreateProcess 32,767-char command-line limit.
+// Average path length here is ~60 chars, so 50 files per batch (~3KB)
+// leaves ample headroom.
 const BATCH = 50;
 let exitCode = 0;
 for (let i = 0; i < files.length; i += BATCH) {

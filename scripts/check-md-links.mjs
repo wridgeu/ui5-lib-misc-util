@@ -6,12 +6,12 @@
 //   characters like / and `.
 // - HTTP(S) URLs: not checked (too expensive, intentionally out of scope).
 //
-// Usage: node scripts/check-md-links.mjs [--paths paths.txt] [...md files]
+// Usage: node scripts/check-md-links.mjs [...md files]
 // Exits non-zero on any broken link.
 
 import { readFileSync, existsSync, statSync } from "node:fs";
 import { dirname, resolve, relative } from "node:path";
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
@@ -20,7 +20,7 @@ function listMarkdownFiles() {
 	// Tracked + untracked markdown, minus the ignored ones, minus a small
 	// explicit skip list we do not want to validate (local-only specs etc.).
 	const skipPrefixes = ["docs/superpowers/", "node_modules/"];
-	const out = execSync("git ls-files -co --exclude-standard *.md", {
+	const out = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "*.md"], {
 		encoding: "utf8",
 	})
 		.split("\n")
@@ -51,7 +51,7 @@ function collectHeadings(md) {
 	const lines = md.split(/\r?\n/);
 	let inFence = false;
 	for (const line of lines) {
-		if (/^```/.test(line)) {
+		if (line.startsWith("```")) {
 			inFence = !inFence;
 			continue;
 		}
@@ -71,20 +71,19 @@ function collectHeadings(md) {
 	return { slugs, anchorIds };
 }
 
-// Regex to extract markdown inline links: [text](target) but not images ![alt](src).
-// Handles nested brackets loosely. Skips code fences and inline code spans.
 function stripCode(md) {
 	// Remove fenced code blocks and inline code so links inside aren't parsed.
 	return md.replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]*`/g, "");
 }
 
+// Inline markdown links [text](target), excluding images ![alt](src).
 const LINK_RE = /(?<!!)\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
 
 function extractLinks(md) {
 	const stripped = stripCode(md);
 	const links = [];
 	for (const m of stripped.matchAll(LINK_RE)) {
-		links.push({ text: m[1], target: m[2] });
+		links.push({ target: m[2] });
 	}
 	return links;
 }
@@ -92,10 +91,6 @@ function extractLinks(md) {
 const cache = new Map();
 function headingsFor(absFile) {
 	if (cache.has(absFile)) return cache.get(absFile);
-	if (!existsSync(absFile)) {
-		cache.set(absFile, null);
-		return null;
-	}
 	const h = collectHeadings(readFileSync(absFile, "utf8"));
 	cache.set(absFile, h);
 	return h;
@@ -143,9 +138,8 @@ for (const file of files) {
 			continue;
 		}
 		const abs = resolve(dirname(file), cleanPath);
-		let exists = existsSync(abs);
-		let isDir = exists && statSync(abs).isDirectory();
-		// GitHub treats a directory link as pointing at the README / index; do not flag.
+		const exists = existsSync(abs);
+		const isDir = exists && statSync(abs).isDirectory();
 		if (!exists) {
 			brokenCount += 1;
 			console.error(
@@ -153,6 +147,7 @@ for (const file of files) {
 			);
 			continue;
 		}
+		// GitHub treats a directory link as pointing at the README / index; do not flag.
 		if (anchor && !isDir) {
 			// GitHub's `#L<n>` / `#L<n>-L<m>` syntax on non-markdown source
 			// files (.ts, .js, .xml, .css, etc.) is a line-number anchor that
@@ -164,11 +159,6 @@ for (const file of files) {
 				continue;
 			}
 			const targetHeadings = headingsFor(abs);
-			if (!targetHeadings) {
-				brokenCount += 1;
-				console.error(`BROKEN ${relative(ROOT, file)} -> ${target} (target unreadable)`);
-				continue;
-			}
 			if (targetHeadings.slugs.has(anchor) || targetHeadings.anchorIds.has(anchor)) {
 				okCount += 1;
 			} else {

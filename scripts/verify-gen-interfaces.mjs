@@ -48,7 +48,7 @@ rejectIfDirty(
 	"*.gen.d.ts files have local modifications. Do not hand-edit generator output; edit packages/lib/src/**/*.ts (excluding *.gen.d.ts) and run `npm run generate-interfaces` in packages/lib to regenerate.",
 );
 
-const gen = spawnSync("npm", ["run", "generate-interfaces"], {
+const gen = spawnSync("npm run generate-interfaces", {
 	cwd: libPkg,
 	stdio: "inherit",
 	shell: true,

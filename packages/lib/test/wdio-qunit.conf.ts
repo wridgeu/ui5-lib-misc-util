@@ -15,6 +15,8 @@ const tests = [
 	"gridvis/dynamicgrid/DynamicGridItem",
 	"gridvis/dynamicgrid/GridEngine",
 	"gridvis/dynamicgrid/GridEngine.fuzz",
+	"gridvis/dynamicgrid/GridEngine.validation",
+	"gridvis/library",
 	"gridvis/advancedtablar/AdvancedTablar",
 	"gridvis/advancedtablar/AdvancedTablarGridHelper",
 	"gridvis/advancedtablar/AdvancedTablarItem",

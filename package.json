@@ -9,8 +9,8 @@
 		"clean": "npm run clean --workspaces",
 		"fmt": "oxfmt --ignore-path=.oxfmtignore .",
 		"fmt:check": "node ./scripts/fmt-check.mjs",
-		"lint": "oxlint packages/ --tsconfig tsconfig.base.json --import-plugin --ignore-pattern=**/thirdparty/** --deny-warnings",
-		"lint:fix": "oxlint packages/ --tsconfig tsconfig.base.json --import-plugin --ignore-pattern=**/thirdparty/** --fix",
+		"lint": "oxlint packages/ scripts/ --tsconfig tsconfig.base.json --import-plugin --deny-warnings",
+		"lint:fix": "oxlint packages/ scripts/ --tsconfig tsconfig.base.json --import-plugin --fix",
 		"lint:ui5": "npm run lint:ui5 --workspaces --if-present",
 		"check:links": "node ./scripts/check-md-links.mjs",
 		"check": "npm run fmt:check && npm run lint && npm run lint:ui5 && npm run typecheck && npm run verify:gen-interfaces --workspace=packages/lib && npm run check:links",
@@ -44,10 +44,11 @@
 	},
 	"lint-staged": {
 		"{packages,scripts}/**/!(*.gen.d).{ts,js,mjs}": [
-			"oxlint --fix --tsconfig tsconfig.base.json --import-plugin --ignore-pattern=**/thirdparty/** --deny-warnings",
+			"oxlint --fix --tsconfig tsconfig.base.json --import-plugin --deny-warnings",
 			"oxfmt --ignore-path=.oxfmtignore"
 		],
-		"!(manifest|package-lock).{json,md,yaml,yml}": "oxfmt --ignore-path=.oxfmtignore"
+		"!(manifest|package-lock).{json,md,yaml,yml,css,less,html}": "oxfmt --ignore-path=.oxfmtignore",
+		"commitlint.config.mjs": "oxfmt --ignore-path=.oxfmtignore"
 	},
 	"engines": {
 		"node": ">=22"
