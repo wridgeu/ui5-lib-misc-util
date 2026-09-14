@@ -560,6 +560,13 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					return;
 				}
 
+				// Before configure/onData so the content's bindings see the inherited models.
+				if (this._dependentTarget === "owner") {
+					this._owner.addDependent(this._dialog);
+				} else if (this._dependentTarget === "control" && this._dockingControl) {
+					this._dockingControl.addDependent(this._dialog);
+				}
+
 				(props.configure as ((overlay: OverlayControl) => void) | undefined)?.(
 					this._dialog,
 				);
@@ -576,12 +583,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 						this._dialog = null;
 						return;
 					}
-				}
-
-				if (this._dependentTarget === "owner") {
-					this._owner.addDependent(this._dialog);
-				} else if (this._dependentTarget === "control" && this._dockingControl) {
-					this._dockingControl.addDependent(this._dialog);
 				}
 
 				this._attachUnifiedCloseListener();

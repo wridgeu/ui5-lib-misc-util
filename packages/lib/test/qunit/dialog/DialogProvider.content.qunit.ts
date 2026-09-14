@@ -6,6 +6,7 @@ import ResponsivePopover from "sap/m/ResponsivePopover";
 import Text from "sap/m/Text";
 import VBox from "sap/m/VBox";
 import Log from "sap/base/Log";
+import JSONModel from "sap/ui/model/json/JSONModel";
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 
 import DialogManager from "ui5/misc/util/dialog/DialogManager";
@@ -283,6 +284,34 @@ QUnit.test("onData receives data on first open", async (assert: Assert) => {
 	provider.destroy();
 	view.destroy();
 });
+
+QUnit.test(
+	"configure and onData see content bound through the owner's models on first open",
+	async (assert: Assert) => {
+		const view = createOwnerView();
+		view.setModel(new JSONModel({ greeting: "hi" }), "m");
+		const text = new Text({ text: "{m>/greeting}" });
+		let boundInConfigure: boolean | undefined;
+		let boundInOnData: boolean | undefined;
+		const provider = openProvider(view, {
+			content: () => text,
+			configure: () => {
+				boundInConfigure = text.getBinding("text") !== undefined;
+			},
+			onData: () => {
+				boundInOnData = text.getBinding("text") !== undefined;
+			},
+		});
+
+		await provider.open();
+
+		assert.strictEqual(boundInConfigure, true, "Binding exists when configure runs");
+		assert.strictEqual(boundInOnData, true, "Binding exists when onData runs");
+
+		provider.destroy();
+		view.destroy();
+	},
+);
 
 QUnit.test("onAfterOpen fires after open animation", async (assert: Assert) => {
 	const view = createOwnerView();
