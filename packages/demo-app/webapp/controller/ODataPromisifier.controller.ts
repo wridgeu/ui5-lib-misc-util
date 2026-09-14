@@ -118,8 +118,8 @@ export default class ODataPromisifier extends BaseController {
 		const resultModel = this.getView()!.getModel("result") as TypedJSONModel<IResultState>;
 		try {
 			const payload = await invoke();
-			// `remove` resolves with `undefined`; JSON.stringify would return the
-			// literal string "undefined", which is confusing in the pane.
+			// `remove` resolves with `undefined`; JSON.stringify(undefined) returns
+			// undefined, which would blank the pane.
 			const serialized =
 				payload === undefined ? "(no response body)" : JSON.stringify(payload, null, 2);
 			resultModel.setData({
@@ -127,15 +127,15 @@ export default class ODataPromisifier extends BaseController {
 				status: "resolved",
 				elapsedMs: Math.round(performance.now() - t0),
 				payload: serialized,
-			} satisfies IResultState);
+			});
 		} catch (err) {
-			const message = err instanceof Error ? err.message : String(err);
+			const message = (err as { message?: string } | null)?.message ?? String(err);
 			resultModel.setData({
 				operation: label,
 				status: "rejected",
 				elapsedMs: Math.round(performance.now() - t0),
 				payload: message,
-			} satisfies IResultState);
+			});
 			const bundle = await this.getResourceBundle();
 			this.getOwnerComponent()
 				.getMessageHandler()

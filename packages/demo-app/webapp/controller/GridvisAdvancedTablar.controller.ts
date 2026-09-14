@@ -1,3 +1,4 @@
+import type { Button$PressEvent } from "sap/m/Button";
 import type { CheckBox$SelectEvent } from "sap/m/CheckBox";
 import MessageToast from "sap/m/MessageToast";
 import type { Select$ChangeEvent } from "sap/m/Select";
@@ -38,6 +39,41 @@ export default class GridvisAdvancedTablar extends BaseController {
 		{ col: 4, row: 3 },
 	];
 	private static readonly NO_DROP_KEY_PREFIX = "__nodrop-";
+	private static readonly PLAYGROUND_DEFAULTS = {
+		columns: 4,
+		rows: 3,
+		cellWidth: "1fr",
+		cellHeight: "5rem",
+		width: "",
+		height: "",
+		gap: "0.25rem",
+		rotation: 0,
+		dragDropEnabled: true,
+		dropSwapEnabled: true,
+		swapMode: "Single",
+		dragDropAutoUpdate: true,
+		showGrid: false,
+		muteFocusHover: false,
+		showSwapDestination: true,
+		placementMode: "NearestFit",
+		noDropZoneMode: "",
+		cornerShape: "Rounded",
+		design: "Grey",
+		scenario: "",
+		activePreset: "default",
+		rotationAwareContent: false,
+		resizeEnabled: false,
+		title: "",
+		subtitle: "",
+		selectedItemKey: "",
+		selectedItemColumn: 0,
+		selectedItemRow: 0,
+		selectedItemColumnSpan: 1,
+		selectedItemRowSpan: 1,
+		selectedItemLocked: false,
+		selectedItemResizable: true,
+		eventLog: "",
+	};
 
 	public onInit(): void {
 		const advancedtablarModel = new JSONModel(
@@ -45,40 +81,7 @@ export default class GridvisAdvancedTablar extends BaseController {
 		);
 		this.getView()!.setModel(advancedtablarModel, "advancedtablar");
 
-		const playgroundModel = new JSONModel({
-			columns: 4,
-			rows: 3,
-			cellWidth: "1fr",
-			cellHeight: "5rem",
-			width: "",
-			height: "",
-			gap: "0.25rem",
-			rotation: 0,
-			dragDropEnabled: true,
-			dropSwapEnabled: true,
-			swapMode: "Single",
-			dragDropAutoUpdate: true,
-			showGrid: false,
-			muteFocusHover: false,
-			showSwapDestination: true,
-			placementMode: "NearestFit",
-			noDropZoneMode: "",
-			cornerShape: "Rounded",
-			design: "Grey",
-			activePreset: "default",
-			rotationAwareContent: false,
-			resizeEnabled: false,
-			title: "",
-			subtitle: "",
-			selectedItemKey: "",
-			selectedItemColumn: 0,
-			selectedItemRow: 0,
-			selectedItemColumnSpan: 1,
-			selectedItemRowSpan: 1,
-			selectedItemLocked: false,
-			selectedItemResizable: true,
-			eventLog: "",
-		});
+		const playgroundModel = new JSONModel({ ...GridvisAdvancedTablar.PLAYGROUND_DEFAULTS });
 		this.getView()!.setModel(playgroundModel, "playground");
 
 		const shortcutsModel = new JSONModel([
@@ -126,11 +129,13 @@ export default class GridvisAdvancedTablar extends BaseController {
 		if (!key) return;
 		const newColSpan = playgroundModel.getProperty("/selectedItemColumnSpan") as number;
 		const newRowSpan = playgroundModel.getProperty("/selectedItemRowSpan") as number;
-		const advancedtablar =
-			(this.byId("demoAdvancedTablar") as AdvancedTablar | undefined) ??
-			(this.byId("demoAdvancedTablarCustom") as AdvancedTablar | undefined);
-		const item = advancedtablar?.getItems().find((it) => it.getKey() === key);
-		if (!item || !advancedtablar) return;
+		const advancedtablar = this.byId(
+			playgroundModel.getProperty("/activePreset") === "content"
+				? "demoAdvancedTablarCustom"
+				: "demoAdvancedTablar",
+		) as AdvancedTablar;
+		const item = advancedtablar.getItems().find((it) => it.getKey() === key);
+		if (!item) return;
 		item.setColumnSpan(newColSpan);
 		item.setRowSpan(newRowSpan);
 		// `setColumnSpan` / `setRowSpan` are property writes on the data
@@ -144,8 +149,9 @@ export default class GridvisAdvancedTablar extends BaseController {
 		// discrepancy is visible. The model write is still accepted.
 		const cols = advancedtablar.getColumns();
 		const rows = advancedtablar.getRows();
-		const overflowsCols = item.getColumn() + newColSpan - 1 > cols;
-		const overflowsRows = item.getRow() + newRowSpan - 1 > rows;
+		const eff = item.getEffectiveSpans();
+		const overflowsCols = item.getColumn() + eff.columnSpan - 1 > cols;
+		const overflowsRows = item.getRow() + eff.rowSpan - 1 > rows;
 		if (overflowsCols || overflowsRows) {
 			MessageToast.show(
 				`Span ${newColSpan}x${newRowSpan} at (col ${item.getColumn()}, row ${item.getRow()}) does not fit the ${cols}x${rows} grid. The cell is rendered at the largest fitting span; item data is preserved. Move or shrink other items to make space, then re-apply.`,
@@ -159,10 +165,12 @@ export default class GridvisAdvancedTablar extends BaseController {
 		const key = playgroundModel.getProperty("/selectedItemKey") as string;
 		if (!key) return;
 		const newLocked = playgroundModel.getProperty("/selectedItemLocked") as boolean;
-		const advancedtablar =
-			(this.byId("demoAdvancedTablar") as AdvancedTablar | undefined) ??
-			(this.byId("demoAdvancedTablarCustom") as AdvancedTablar | undefined);
-		const item = advancedtablar?.getItems().find((it) => it.getKey() === key);
+		const advancedtablar = this.byId(
+			playgroundModel.getProperty("/activePreset") === "content"
+				? "demoAdvancedTablarCustom"
+				: "demoAdvancedTablar",
+		) as AdvancedTablar;
+		const item = advancedtablar.getItems().find((it) => it.getKey() === key);
 		if (!item) return;
 		item.setLocked(newLocked);
 		this.logEvent(`Locked changed: ${key} -> ${newLocked}`);
@@ -173,20 +181,20 @@ export default class GridvisAdvancedTablar extends BaseController {
 		const key = playgroundModel.getProperty("/selectedItemKey") as string;
 		if (!key) return;
 		const newResizable = playgroundModel.getProperty("/selectedItemResizable") as boolean;
-		const advancedtablar =
-			(this.byId("demoAdvancedTablar") as AdvancedTablar | undefined) ??
-			(this.byId("demoAdvancedTablarCustom") as AdvancedTablar | undefined);
-		const item = advancedtablar?.getItems().find((it) => it.getKey() === key);
+		const advancedtablar = this.byId(
+			playgroundModel.getProperty("/activePreset") === "content"
+				? "demoAdvancedTablarCustom"
+				: "demoAdvancedTablar",
+		) as AdvancedTablar;
+		const item = advancedtablar.getItems().find((it) => it.getKey() === key);
 		if (item) {
 			item.setResizable(newResizable);
 			this.logEvent(`Resizable ${newResizable ? "on" : "off"} for ${key}`);
 		}
 	}
 
-	public onResizeInfoPress(): void {
-		const popover = this.byId("resizeInfoPopover") as Popover;
-		const button = this.byId("resizeInfoBtn") as Control;
-		popover.openBy(button);
+	public onInfoPress(event: Button$PressEvent, popoverId: string): void {
+		(this.byId(popoverId) as Popover).openBy(event.getSource());
 	}
 
 	public onResizeRequestedLog(event: AdvancedTablar$ResizeRequestedEvent): void {
@@ -201,6 +209,11 @@ export default class GridvisAdvancedTablar extends BaseController {
 		const newCols = event.getParameter("newColumnSpan");
 		const newRows = event.getParameter("newRowSpan");
 		this.logEvent(`Resize committed: ${item?.getKey()} -> ${newCols}x${newRows}`);
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		if (item && item.getKey() === playgroundModel.getProperty("/selectedItemKey")) {
+			playgroundModel.setProperty("/selectedItemColumnSpan", item.getColumnSpan());
+			playgroundModel.setProperty("/selectedItemRowSpan", item.getRowSpan());
+		}
 	}
 
 	public onDeselectItem(): void {
@@ -234,8 +247,8 @@ export default class GridvisAdvancedTablar extends BaseController {
 		const advancedtablarModel = this.getView()!.getModel("advancedtablar") as JSONModel;
 		const mode = (playgroundModel.getProperty("/noDropZoneMode") as string) || "";
 
-		(this.byId("demoAdvancedTablar") as AdvancedTablar)?.setDropFilter(null);
-		(this.byId("demoAdvancedTablarCustom") as AdvancedTablar)?.setDropFilter(null);
+		(this.byId("demoAdvancedTablar") as AdvancedTablar).setDropFilter(null);
+		(this.byId("demoAdvancedTablarCustom") as AdvancedTablar).setDropFilter(null);
 
 		const items =
 			(advancedtablarModel.getProperty("/items") as AdvancedTablarItemSpec[] | undefined) ??
@@ -250,8 +263,8 @@ export default class GridvisAdvancedTablar extends BaseController {
 		if (mode === "filter") {
 			const filter = (_draggedItem: AdvancedTablarItem, col: number, row: number) =>
 				!GridvisAdvancedTablar.NO_DROP_CELLS.some((c) => c.col === col && c.row === row);
-			(this.byId("demoAdvancedTablar") as AdvancedTablar)?.setDropFilter(filter);
-			(this.byId("demoAdvancedTablarCustom") as AdvancedTablar)?.setDropFilter(filter);
+			(this.byId("demoAdvancedTablar") as AdvancedTablar).setDropFilter(filter);
+			(this.byId("demoAdvancedTablarCustom") as AdvancedTablar).setDropFilter(filter);
 			if (verbose) this.logEvent("No-drop: dropFilter set (non-visual)");
 			return;
 		}
@@ -303,39 +316,9 @@ export default class GridvisAdvancedTablar extends BaseController {
 		if (verbose) this.logEvent("No-drop: cleared");
 	}
 
-	public onNoDropInfoPress(): void {
-		const popover = this.byId("noDropInfoPopover") as Popover;
-		const button = this.byId("noDropInfoBtn") as Control;
-		popover.openBy(button);
-	}
-
-	public onCoordInfoPress(): void {
-		const popover = this.byId("coordInfoPopover") as Popover;
-		const button = this.byId("coordInfoBtn") as Control;
-		popover.openBy(button);
-	}
-
-	public onDestInfoPress(): void {
-		const popover = this.byId("destInfoPopover") as Popover;
-		const button = this.byId("destInfoBtn") as Control;
-		popover.openBy(button);
-	}
-
 	public onItemAction(itemKey: string): void {
 		MessageToast.show(`Action triggered from item ${itemKey}`);
 		this.logEvent(`Item action: ${itemKey}`);
-	}
-
-	public onRotAwareInfoPress(): void {
-		const popover = this.byId("rotAwareInfoPopover") as Popover;
-		const button = this.byId("rotAwareInfoBtn") as Control;
-		popover.openBy(button);
-	}
-
-	public onAutoInfoPress(): void {
-		const popover = this.byId("autoInfoPopover") as Popover;
-		const button = this.byId("autoInfoBtn") as Control;
-		popover.openBy(button);
 	}
 
 	public onMuteFocusHoverChange(_event: CheckBox$SelectEvent): void {
@@ -357,12 +340,6 @@ export default class GridvisAdvancedTablar extends BaseController {
 		}
 	}
 
-	public onMuteFocusHoverInfoPress(): void {
-		const popover = this.byId("muteFocusHoverInfoPopover") as Popover;
-		const button = this.byId("muteFocusHoverInfoBtn") as Control;
-		popover.openBy(button);
-	}
-
 	public onCellDrop(event: AdvancedTablar$DropEvent): void {
 		const result = event.getParameter("result") as AdvancedTablarDragResult | undefined;
 		const srcCol = event.getParameter("sourceColumn");
@@ -375,10 +352,13 @@ export default class GridvisAdvancedTablar extends BaseController {
 		if (result?.success) {
 			const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
 			const selectedKey = playgroundModel.getProperty("/selectedItemKey") as string;
-			const draggedItem = event.getParameter("draggedItem");
-			if (selectedKey && draggedItem?.getKey() === selectedKey) {
-				playgroundModel.setProperty("/selectedItemColumn", draggedItem.getColumn());
-				playgroundModel.setProperty("/selectedItemRow", draggedItem.getRow());
+			// A swap can move the selected item even when it is not the dragged one.
+			const selected = (event.getSource() as AdvancedTablar)
+				.getItems()
+				.find((it) => it.getKey() === selectedKey);
+			if (selectedKey && selected) {
+				playgroundModel.setProperty("/selectedItemColumn", selected.getColumn());
+				playgroundModel.setProperty("/selectedItemRow", selected.getRow());
 			}
 		}
 	}
@@ -512,7 +492,12 @@ export default class GridvisAdvancedTablar extends BaseController {
 		// The multi-swap preset wants swapMode=Multi; other presets revert to
 		// the default Single so switching away doesn't leave stale state.
 		playgroundModel.setProperty("/swapMode", key === "multiSwap" ? "Multi" : "Single");
-		advancedtablarModel.setProperty("/items", layout.items);
+		// Copy the items: TwoWay item bindings would otherwise write drags,
+		// resizes and toolbar edits back into the shared preset objects.
+		advancedtablarModel.setProperty(
+			"/items",
+			layout.items.map((it) => ({ ...it })),
+		);
 		playgroundModel.setProperty("/selectedItemKey", "");
 		// Re-apply the active no-drop mode against the fresh items so that
 		// placeholders persist across layout switches (silent: don't log).
@@ -527,43 +512,7 @@ export default class GridvisAdvancedTablar extends BaseController {
 		);
 
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
-		playgroundModel.setData(
-			{
-				columns: 4,
-				rows: 3,
-				cellWidth: "1fr",
-				cellHeight: "5rem",
-				width: "",
-				height: "",
-				gap: "0.25rem",
-				rotation: 0,
-				dragDropEnabled: true,
-				dropSwapEnabled: true,
-				swapMode: "Single",
-				dragDropAutoUpdate: true,
-				showGrid: false,
-				showSwapDestination: true,
-				placementMode: "NearestFit",
-				cornerShape: "Rounded",
-				design: "Grey",
-				noDropZoneMode: "",
-				activePreset: "default",
-				rotationAwareContent: false,
-				resizeEnabled: false,
-				muteFocusHover: false,
-				title: "",
-				subtitle: "",
-				selectedItemKey: "",
-				selectedItemColumn: 0,
-				selectedItemRow: 0,
-				selectedItemColumnSpan: 1,
-				selectedItemRowSpan: 1,
-				selectedItemLocked: false,
-				selectedItemResizable: true,
-				eventLog: "",
-			},
-			true,
-		);
+		playgroundModel.setData({ ...GridvisAdvancedTablar.PLAYGROUND_DEFAULTS }, true);
 
 		// Clear any active dropFilter and strip stale placeholders.
 		this.applyNoDropMode(false);

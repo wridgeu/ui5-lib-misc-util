@@ -33,6 +33,32 @@ export default class GridvisTablar extends BaseController {
 		{ col: 4, row: 3 },
 	];
 	private static readonly NO_DROP_KEY_PREFIX = "__nodrop-";
+	private static readonly PLAYGROUND_DEFAULTS = {
+		columns: 4,
+		rows: 3,
+		cellWidth: "1fr",
+		cellHeight: "5rem",
+		width: "",
+		height: "",
+		gap: "0.25rem",
+		dragDropEnabled: true,
+		dropSwapEnabled: true,
+		showGrid: false,
+		noDropZoneMode: "",
+		cornerShape: "Rounded",
+		design: "Grey",
+		title: "",
+		subtitle: "",
+		scenario: "",
+		activePreset: "default",
+		selectedItemKey: "",
+		selectedItemColumn: 0,
+		selectedItemRow: 0,
+		selectedItemColumnSpan: 1,
+		selectedItemRowSpan: 1,
+		selectedItemLocked: false,
+		eventLog: "",
+	};
 
 	public onInit(): void {
 		const tablarModel = new JSONModel(
@@ -40,31 +66,7 @@ export default class GridvisTablar extends BaseController {
 		);
 		this.getView()!.setModel(tablarModel, "tablar");
 
-		const playgroundModel = new JSONModel({
-			columns: 4,
-			rows: 3,
-			cellWidth: "1fr",
-			cellHeight: "5rem",
-			width: "",
-			height: "",
-			gap: "0.25rem",
-			dragDropEnabled: true,
-			dropSwapEnabled: true,
-			showGrid: false,
-			noDropZoneMode: "",
-			cornerShape: "Rounded",
-			design: "Grey",
-			title: "",
-			subtitle: "",
-			activePreset: "default",
-			selectedItemKey: "",
-			selectedItemColumn: 0,
-			selectedItemRow: 0,
-			selectedItemColumnSpan: 1,
-			selectedItemRowSpan: 1,
-			selectedItemLocked: false,
-			eventLog: "",
-		});
+		const playgroundModel = new JSONModel({ ...GridvisTablar.PLAYGROUND_DEFAULTS });
 		this.getView()!.setModel(playgroundModel, "playground");
 
 		const shortcutsModel = new JSONModel([
@@ -106,8 +108,12 @@ export default class GridvisTablar extends BaseController {
 		if (!key) return;
 		const newColSpan = playgroundModel.getProperty("/selectedItemColumnSpan") as number;
 		const newRowSpan = playgroundModel.getProperty("/selectedItemRowSpan") as number;
-		const tablar = this.byId("demoTablar") as Tablar | undefined;
-		const item = tablar?.getItems().find((it) => it.getKey() === key);
+		const tablar = this.byId(
+			playgroundModel.getProperty("/activePreset") === "content"
+				? "demoTablarCustom"
+				: "demoTablar",
+		) as Tablar;
+		const item = tablar.getItems().find((it) => it.getKey() === key);
 		if (!item) return;
 		item.setColumnSpan(newColSpan);
 		item.setRowSpan(newRowSpan);
@@ -118,8 +124,12 @@ export default class GridvisTablar extends BaseController {
 		const key = playgroundModel.getProperty("/selectedItemKey") as string;
 		if (!key) return;
 		const newLocked = playgroundModel.getProperty("/selectedItemLocked") as boolean;
-		const tablar = this.byId("demoTablar") as Tablar | undefined;
-		const item = tablar?.getItems().find((it) => it.getKey() === key);
+		const tablar = this.byId(
+			playgroundModel.getProperty("/activePreset") === "content"
+				? "demoTablarCustom"
+				: "demoTablar",
+		) as Tablar;
+		const item = tablar.getItems().find((it) => it.getKey() === key);
 		if (!item) return;
 		item.setLocked(newLocked);
 		this.logEvent(`Locked changed: ${key} -> ${newLocked}`);
@@ -156,7 +166,7 @@ export default class GridvisTablar extends BaseController {
 		const tablarModel = this.getView()!.getModel("tablar") as JSONModel;
 		const mode = (playgroundModel.getProperty("/noDropZoneMode") as string) || "";
 
-		(this.byId("demoTablar") as Tablar)?.setDropFilter(null);
+		(this.byId("demoTablar") as Tablar).setDropFilter(null);
 
 		const items = (tablarModel.getProperty("/items") as TablarItemSpec[] | undefined) ?? [];
 		const stripped = items.filter(
@@ -169,7 +179,7 @@ export default class GridvisTablar extends BaseController {
 		if (mode === "filter") {
 			const filter = (_draggedItem: TablarItem, col: number, row: number) =>
 				!GridvisTablar.NO_DROP_CELLS.some((c) => c.col === col && c.row === row);
-			(this.byId("demoTablar") as Tablar)?.setDropFilter(filter);
+			(this.byId("demoTablar") as Tablar).setDropFilter(filter);
 			if (verbose) this.logEvent("No-drop: dropFilter set (non-visual)");
 			return;
 		}
@@ -245,10 +255,13 @@ export default class GridvisTablar extends BaseController {
 		if (result?.success) {
 			const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
 			const selectedKey = playgroundModel.getProperty("/selectedItemKey") as string;
-			const draggedItem = event.getParameter("draggedItem");
-			if (selectedKey && draggedItem?.getKey() === selectedKey) {
-				playgroundModel.setProperty("/selectedItemColumn", draggedItem.getColumn());
-				playgroundModel.setProperty("/selectedItemRow", draggedItem.getRow());
+			// A swap can move the selected item even when it is not the dragged one.
+			const selected = (event.getSource() as Tablar)
+				.getItems()
+				.find((it) => it.getKey() === selectedKey);
+			if (selectedKey && selected) {
+				playgroundModel.setProperty("/selectedItemColumn", selected.getColumn());
+				playgroundModel.setProperty("/selectedItemRow", selected.getRow());
 			}
 		}
 	}
@@ -727,34 +740,7 @@ export default class GridvisTablar extends BaseController {
 		tablarModel.loadData(sap.ui.require.toUrl("demo/util/app/model/tablarData.json"));
 
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
-		playgroundModel.setData(
-			{
-				columns: 4,
-				rows: 3,
-				cellWidth: "1fr",
-				cellHeight: "5rem",
-				width: "",
-				height: "",
-				gap: "0.25rem",
-				dragDropEnabled: true,
-				dropSwapEnabled: true,
-				showGrid: false,
-				noDropZoneMode: "",
-				cornerShape: "Rounded",
-				design: "Grey",
-				activePreset: "default",
-				title: "",
-				subtitle: "",
-				selectedItemKey: "",
-				selectedItemColumn: 0,
-				selectedItemRow: 0,
-				selectedItemColumnSpan: 1,
-				selectedItemRowSpan: 1,
-				selectedItemLocked: false,
-				eventLog: "",
-			},
-			true,
-		);
+		playgroundModel.setData({ ...GridvisTablar.PLAYGROUND_DEFAULTS }, true);
 
 		// Clear any active dropFilter and strip stale placeholders.
 		this.applyNoDropMode(false);

@@ -37,7 +37,7 @@ export = {
 	},
 
 	/**
-	 * Custom GET-by-key routing for the three error scenarios.
+	 * Custom GET-by-key routing.
 	 *
 	 * - 1000999 -> 404 with SAP error envelope (isSAPMessage=false so the
 	 *   body is the JSON envelope, not a sap-messages header).
@@ -71,8 +71,9 @@ export = {
 	 * `_customError` sibling so the client-side attachToModel demo can
 	 * reason about data-shape errors that never reach HTTP status codes.
 	 *
-	 * Custom parser scenario: for key 1000007 we stamp a non-standard
-	 * `x-demo-messages` response header via `odataRequest.addResponseHeader`.
+	 * Custom parser scenario: only the GET-by-key response for 1000007 gets
+	 * a non-standard `x-demo-messages` response header via
+	 * `odataRequest.addResponseHeader`.
 	 * UI5's stock ODataMessageParser ignores this header; a subclass
 	 * installed via `model.setMessageParser(...)` lifts it into the
 	 * MessageModel. Header value is JSON so we can ship structured entries
@@ -80,44 +81,34 @@ export = {
 	 */
 	async onAfterRead(data: Entry | Entry[], odataRequest: ODataRequest): Promise<Entry | Entry[]> {
 		const stamp = (entry: Entry) => {
-			if (
-				entry &&
-				typeof entry === "object" &&
-				entry.Warehouse === "1710" &&
-				entry.WarehouseOrder === "1000042"
-			) {
+			if (entry?.Warehouse === "1710" && entry.WarehouseOrder === "1000042") {
 				entry._customError = {
 					severity: "error",
 					code: "DEMO/LAYERC/001",
 					text: "Order 1000042 is flagged by the custom rule",
 				};
 			}
-			if (
-				entry &&
-				typeof entry === "object" &&
-				entry.Warehouse === "1710" &&
-				entry.WarehouseOrder === "1000007"
-			) {
-				odataRequest.addResponseHeader(
-					"x-demo-messages",
-					JSON.stringify([
-						{
-							severity: "warning",
-							code: "DEMO/PARSER/001",
-							text: "Order 1000007 carries a non-standard advisory",
-						},
-						{
-							severity: "info",
-							code: "DEMO/PARSER/002",
-							text: "Custom parser lifted this from x-demo-messages",
-						},
-					]),
-				);
-			}
 			return entry;
 		};
 		if (Array.isArray(data)) {
 			return data.map(stamp);
+		}
+		if (data?.Warehouse === "1710" && data.WarehouseOrder === "1000007") {
+			odataRequest.addResponseHeader(
+				"x-demo-messages",
+				JSON.stringify([
+					{
+						severity: "warning",
+						code: "DEMO/PARSER/001",
+						text: "Order 1000007 carries a non-standard advisory",
+					},
+					{
+						severity: "info",
+						code: "DEMO/PARSER/002",
+						text: "Custom parser lifted this from x-demo-messages",
+					},
+				]),
+			);
 		}
 		return stamp(data);
 	},

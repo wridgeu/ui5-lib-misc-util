@@ -55,7 +55,7 @@ const handler: WebSocketHandler = {
 			ctx.log.verbose(`unhandled frame (no action key) raw=${stringify(message)}`);
 			return;
 		}
-		const fn = actions[decoded.action];
+		const fn = Object.hasOwn(actions, decoded.action) ? actions[decoded.action] : undefined;
 		if (!fn) {
 			ctx.log.verbose(`unhandled action=${decoded.action}`);
 			return;

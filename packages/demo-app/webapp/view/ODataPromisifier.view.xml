@@ -6,20 +6,20 @@
 				<Panel headerText="{i18n>odataPromisifier.v2Header}" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiSmallMargin">
 						<Text text="{i18n>odataPromisifier.v2Explainer}" class="sapUiSmallMarginBottom" />
-						<HBox>
-							<Button text="{i18n>odataPromisifier.read}" press=".onV2Read" type="Emphasized" class="sapUiSmallMarginEnd" />
-							<Button text="{i18n>odataPromisifier.readExpand}" press=".onV2ReadExpand" />
+						<HBox wrap="Wrap">
+							<Button text="{i18n>odataPromisifier.read}" press=".onV2Read" type="Emphasized" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button text="{i18n>odataPromisifier.readExpand}" press=".onV2ReadExpand" class="sapUiTinyMarginBottom" />
 						</HBox>
-						<HBox class="sapUiSmallMarginTop">
-							<Button text="{i18n>odataPromisifier.create}" press=".onV2Create" class="sapUiSmallMarginEnd" />
-							<Button text="{i18n>odataPromisifier.update}" press=".onV2Update" class="sapUiSmallMarginEnd" />
-							<Button text="{i18n>odataPromisifier.remove}" press=".onV2Remove" type="Reject" />
+						<HBox class="sapUiSmallMarginTop" wrap="Wrap">
+							<Button text="{i18n>odataPromisifier.create}" press=".onV2Create" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button text="{i18n>odataPromisifier.update}" press=".onV2Update" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button text="{i18n>odataPromisifier.remove}" press=".onV2Remove" type="Reject" class="sapUiTinyMarginBottom" />
 						</HBox>
-						<HBox class="sapUiSmallMarginTop">
-							<Button text="{i18n>odataPromisifier.lock}" press=".onV2Lock" class="sapUiSmallMarginEnd" />
-							<Button text="{i18n>odataPromisifier.unlock}" press=".onV2Unlock" class="sapUiSmallMarginEnd" />
-							<Button text="{i18n>odataPromisifier.confirm}" press=".onV2Confirm" class="sapUiSmallMarginEnd" />
-							<Button text="{i18n>odataPromisifier.confirmLocked}" press=".onV2ConfirmLocked" type="Reject" />
+						<HBox class="sapUiSmallMarginTop" wrap="Wrap">
+							<Button text="{i18n>odataPromisifier.lock}" press=".onV2Lock" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button text="{i18n>odataPromisifier.unlock}" press=".onV2Unlock" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button text="{i18n>odataPromisifier.confirm}" press=".onV2Confirm" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button text="{i18n>odataPromisifier.confirmLocked}" press=".onV2ConfirmLocked" type="Reject" class="sapUiTinyMarginBottom" />
 						</HBox>
 						<Panel headerText="{i18n>odataPromisifier.lastCall}" class="sapUiSmallMarginTop">
 							<VBox class="sapUiSmallMargin">

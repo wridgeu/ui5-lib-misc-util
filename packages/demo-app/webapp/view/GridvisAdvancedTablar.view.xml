@@ -11,7 +11,7 @@
 						<HBox alignItems="End" wrap="Wrap" class="sapUiTinyMarginBottom">
 							<VBox class="sapUiTinyMarginEnd">
 								<Label text="Scenario" labelFor="scenarioSelect" />
-								<Select id="scenarioSelect" change=".onScenarioPresetChange" width="14rem">
+								<Select id="scenarioSelect" selectedKey="{playground>/scenario}" change=".onScenarioPresetChange" width="14rem">
 									<items>
 										<core:Item key="" text="(manual)" />
 										<core:Item key="fluid" text="Fluid (default)" />
@@ -26,7 +26,7 @@
 							</VBox>
 							<VBox class="sapUiTinyMarginEnd">
 								<Label text="Item layout" labelFor="layoutSelect" />
-								<Select id="layoutSelect" change=".onLayoutPresetChange" width="8rem">
+								<Select id="layoutSelect" selectedKey="{playground>/activePreset}" change=".onLayoutPresetChange" width="8rem">
 									<items>
 										<core:Item key="default" text="Default" />
 										<core:Item key="states" text="States" />
@@ -50,7 +50,7 @@
 										</items>
 									</Select>
 								</VBox>
-								<Button id="noDropInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onNoDropInfoPress" class="sapUiNoMarginBegin" />
+								<Button id="noDropInfoBtn" icon="sap-icon://hint" type="Transparent" tooltip="About no-drop modes" press=".onInfoPress($event, 'noDropInfoPopover')" class="sapUiNoMarginBegin" />
 							</HBox>
 							<VBox class="sapUiTinyMarginEnd" justifyContent="End">
 								<Button text="Reset" press=".onResetLayout" type="Emphasized" icon="sap-icon://reset" />
@@ -149,27 +149,27 @@
 							</VBox>
 							<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 								<CheckBox text="Auto" selected="{playground>/dragDropAutoUpdate}" />
-								<Button id="autoInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onAutoInfoPress" class="sapUiNoMarginBegin" />
+								<Button id="autoInfoBtn" icon="sap-icon://hint" type="Transparent" tooltip="About auto-update on drop" press=".onInfoPress($event, 'autoInfoPopover')" class="sapUiNoMarginBegin" />
 							</HBox>
 							<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 								<CheckBox text="Swap indicator" selected="{playground>/showSwapDestination}" />
-								<Button id="destInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onDestInfoPress" class="sapUiNoMarginBegin" />
+								<Button id="destInfoBtn" icon="sap-icon://hint" type="Transparent" tooltip="About the swap indicator" press=".onInfoPress($event, 'destInfoPopover')" class="sapUiNoMarginBegin" />
 							</HBox>
 							<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom"
 								visible="{= ${playground>/activePreset} === 'content'}">
 								<CheckBox text="Rot. aware" selected="{playground>/rotationAwareContent}" />
-								<Button id="rotAwareInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onRotAwareInfoPress" class="sapUiNoMarginBegin" />
+								<Button id="rotAwareInfoBtn" icon="sap-icon://hint" type="Transparent" tooltip="About rotation-aware content" press=".onInfoPress($event, 'rotAwareInfoPopover')" class="sapUiNoMarginBegin" />
 							</HBox>
 							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 								<CheckBox text="Debug grid" selected="{playground>/showGrid}" />
 							</VBox>
 							<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 								<CheckBox text="Mute focus / hover" selected="{playground>/muteFocusHover}" select=".onMuteFocusHoverChange" />
-								<Button id="muteFocusHoverInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onMuteFocusHoverInfoPress" class="sapUiNoMarginBegin" />
+								<Button id="muteFocusHoverInfoBtn" icon="sap-icon://hint" type="Transparent" tooltip="About muting focus and hover" press=".onInfoPress($event, 'muteFocusHoverInfoPopover')" class="sapUiNoMarginBegin" />
 							</HBox>
 							<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 								<CheckBox text="Resize" selected="{playground>/resizeEnabled}" />
-								<Button id="resizeInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onResizeInfoPress" class="sapUiNoMarginBegin" />
+								<Button id="resizeInfoBtn" icon="sap-icon://hint" type="Transparent" tooltip="About resize" press=".onInfoPress($event, 'resizeInfoPopover')" class="sapUiNoMarginBegin" />
 							</HBox>
 						</HBox>
 
@@ -198,7 +198,7 @@
 						class="sapUiTinyMarginEnd" />
 					<HBox alignItems="Center" class="sapUiTinyMarginEnd">
 						<Text text="at ({playground>/selectedItemColumn}, {playground>/selectedItemRow})" class="sapUiTinyMarginEnd" />
-						<Button id="coordInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onCoordInfoPress" class="sapUiNoMarginBegin" />
+						<Button id="coordInfoBtn" icon="sap-icon://hint" type="Transparent" tooltip="About grid coordinates" press=".onInfoPress($event, 'coordInfoPopover')" class="sapUiNoMarginBegin" />
 					</HBox>
 					<ToolbarSpacer />
 					<HBox alignItems="Center" class="sapUiTinyMarginEnd">
@@ -278,8 +278,8 @@
 							title="{advancedtablar>title}" subtitle="{advancedtablar>subtitle}"
 							state="{advancedtablar>state}"
 							locked="{advancedtablar>locked}"
-							resizable="{= ${advancedtablar>resizable} !== false }"
-							rotation="{= ${advancedtablar>rotation} || 0 }" />
+							resizable="{advancedtablar>resizable}"
+							rotation="{advancedtablar>rotation}" />
 					</advancedtablar:AdvancedTablar>
 
 					<advancedtablar:AdvancedTablar id="demoAdvancedTablarCustom"

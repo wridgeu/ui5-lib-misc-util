@@ -3,8 +3,8 @@ import type {
 	AdvancedTablar$DropEvent,
 	AdvancedTablar$DropRequestedEvent,
 	AdvancedTablarDragResult,
+	DisplacementPlacement,
 } from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablar";
-import type AdvancedTablarItem from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarItem";
 import BaseController from "./BaseController";
 import * as formatter from "../model/formatter";
 
@@ -16,10 +16,6 @@ interface RoundTripEntry {
 
 interface RoundTripState {
 	entries: RoundTripEntry[];
-}
-
-interface DisplacedPlacement {
-	item: AdvancedTablarItem;
 }
 
 interface ViewState {
@@ -102,7 +98,7 @@ export default class GridvisAdvancedTablarV4 extends BaseController {
 		const targetColumn = event.getParameter("targetColumn");
 		const targetRow = event.getParameter("targetRow");
 		const displacedPlacements = (event.getParameter("displacedPlacements") ??
-			[]) as DisplacedPlacement[];
+			[]) as DisplacementPlacement[];
 		const result = event.getParameter("result") as AdvancedTablarDragResult;
 
 		if (!result.success) return;

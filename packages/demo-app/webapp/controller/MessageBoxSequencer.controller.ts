@@ -5,6 +5,10 @@ import BaseController from "./BaseController";
  * @namespace demo.util.app.controller
  */
 export default class MessageBoxSequencer extends BaseController {
+	// MessageBox runs onClose before the sequencer's afterClose listener
+	// dequeues the next message, so the depth is re-read on the next tick.
+	private _refreshDepthOnClose = { onClose: () => setTimeout(() => this.refreshQueueDepth()) };
+
 	public onInit(): void {
 		const model = new JSONModel({
 			messageCount: 3,
@@ -28,8 +32,8 @@ export default class MessageBoxSequencer extends BaseController {
 		const seq = this.getOwnerComponent().getMessageBoxSequencer();
 
 		for (let i = 1; i <= count; i++) {
-			const message = template.replace("#index", String(i));
-			seq.handleMessage(message);
+			const message = template.replaceAll("#index", String(i));
+			seq.handleMessage(message, this._refreshDepthOnClose);
 		}
 
 		this.refreshQueueDepth();
@@ -39,19 +43,22 @@ export default class MessageBoxSequencer extends BaseController {
 	public onQueueSingle(): void {
 		const model = this.getView()!.getModel("playground") as JSONModel;
 		const template = model.getProperty("/messageTemplate") as string;
-		const message = template.replace("#index", "1");
+		const message = template.replaceAll("#index", "1");
 		const seq = this.getOwnerComponent().getMessageBoxSequencer();
 
-		seq.handleMessage(message);
+		seq.handleMessage(message, this._refreshDepthOnClose);
 		this.refreshQueueDepth();
 		this.logEvent(`Queued single message: "${message}"`);
 	}
 
 	public onQueue(): void {
 		const seq = this.getOwnerComponent().getMessageBoxSequencer();
-		seq.handleMessage("First message in the queue.");
-		seq.handleMessage("Second message - shown after the first is closed.");
-		seq.handleMessage("Third and final message.");
+		seq.handleMessage("First message in the queue.", this._refreshDepthOnClose);
+		seq.handleMessage(
+			"Second message - shown after the first is closed.",
+			this._refreshDepthOnClose,
+		);
+		seq.handleMessage("Third and final message.", this._refreshDepthOnClose);
 		this.refreshQueueDepth();
 		this.logEvent("Queued 3 hardcoded messages");
 	}

@@ -4,7 +4,7 @@ import BaseController from "./BaseController";
 
 /**
  * Shape of each entry in `webapp/model/overview-tiles.json`, loaded into
- * the `tiles` TypedJSONModel via the manifest dataSource. Bound by the
+ * the `tiles` TypedJSONModel via the model's `uri` in manifest.json. Bound by the
  * `<List>` in `Overview.view.xml`; press handler reads `target` to drive
  * routing.
  */
@@ -19,10 +19,9 @@ interface OverviewTilesData {
 }
 
 /**
- * Element.getBindingContext returns the base Context type, but the
- * runtime instance is a TypedJSONContext when the underlying model is
- * a TypedJSONModel. Casting unlocks the typed getProperty signature so
- * the path string is checked against `OverviewTile`'s keys.
+ * TypedJSONContext is a type-only refinement of the Context that
+ * getBindingContext returns; casting unlocks the typed getProperty
+ * signature so the path string is checked against `OverviewTile`'s keys.
  */
 type TilesRowContext = TypedJSONContext<OverviewTilesData, `/items/${number}`>;
 

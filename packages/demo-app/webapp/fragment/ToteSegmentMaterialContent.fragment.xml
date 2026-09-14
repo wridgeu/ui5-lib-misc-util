@@ -2,7 +2,7 @@
 	<!--
 		Four-corner layout inside a Tote segment cell:
 
-		  top-left:    Title (matnr) + Text (description)
+		  top-left:    Label (matnr) + Text (description)
 		  bottom-left: stacked meta (batch above SLED)
 		  bottom-right: ObjectNumber (quantity + unit), baseline-aligned with SLED
 

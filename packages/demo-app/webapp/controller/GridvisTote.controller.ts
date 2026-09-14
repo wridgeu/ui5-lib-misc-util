@@ -206,6 +206,7 @@ export default class GridvisTote extends BaseController {
 		const playgroundModel = new JSONModel({
 			title: "HU-001",
 			subtitle: "",
+			scenario: "0",
 			columns: 2,
 			rows: 2,
 			startCorner: "TopLeft",
@@ -265,6 +266,7 @@ export default class GridvisTote extends BaseController {
 
 	public onResetToDefaults(): void {
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		playgroundModel.setProperty("/scenario", "0");
 		playgroundModel.setProperty("/columns", 2);
 		playgroundModel.setProperty("/rows", 2);
 		playgroundModel.setProperty("/startCorner", "TopLeft");

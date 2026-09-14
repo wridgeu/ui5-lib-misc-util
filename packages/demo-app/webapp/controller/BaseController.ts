@@ -1,10 +1,8 @@
 import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import UIComponent from "sap/ui/core/UIComponent";
 import Controller from "sap/ui/core/mvc/Controller";
-import type View from "sap/ui/core/mvc/View";
 import History from "sap/ui/core/routing/History";
 import type Router from "sap/ui/core/routing/Router";
-import type Model from "sap/ui/model/Model";
 import type JSONModel from "sap/ui/model/json/JSONModel";
 import type ResourceModel from "sap/ui/model/resource/ResourceModel";
 import type Component from "../Component";
@@ -14,26 +12,11 @@ import type Component from "../Component";
  */
 export default abstract class BaseController extends Controller {
 	public getOwnerComponent(): Component {
-		return super.getOwnerComponent() as unknown as Component;
+		return super.getOwnerComponent() as Component;
 	}
 
-	/**
-	 * Returns the component's router. Uses `UIComponent.getRouterFor(this)`
-	 * (the canonical form) rather than `getOwnerComponent().getRouter()`
-	 * so it resolves correctly inside nested components, where the owner
-	 * component's router may not be the routing context for the view.
-	 */
 	public getRouter(): Router {
 		return UIComponent.getRouterFor(this);
-	}
-
-	public getModel(name?: string): Model {
-		return (this.getView() as View).getModel(name) as Model;
-	}
-
-	public setModel(model: Model, name?: string): this {
-		(this.getView() as View).setModel(model, name);
-		return this;
 	}
 
 	/**
@@ -44,7 +27,7 @@ export default abstract class BaseController extends Controller {
 	 */
 	protected async getResourceBundle(): Promise<ResourceBundle> {
 		const i18nModel = this.getOwnerComponent().getModel("i18n") as ResourceModel;
-		return Promise.resolve(i18nModel.getResourceBundle()) as Promise<ResourceBundle>;
+		return i18nModel.getResourceBundle();
 	}
 
 	/**

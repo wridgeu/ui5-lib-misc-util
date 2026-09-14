@@ -104,6 +104,10 @@ export default class ScannerGs1 extends BaseController {
 
 	private _decode(rawValue: string): void {
 		const model = this.getView()!.getModel("result") as TypedJSONModel<ResultState>;
+		if (rawValue === "") {
+			model.setData({ ...EMPTY_RESULT });
+			return;
+		}
 		const state: ResultState = {
 			...EMPTY_RESULT,
 			rawValue,

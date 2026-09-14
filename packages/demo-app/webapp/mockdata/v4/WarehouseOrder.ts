@@ -54,12 +54,7 @@ export = {
 		_odataRequest: ODataRequest,
 	): Promise<Entry | Entry[]> {
 		const stamp = (entry: Entry) => {
-			if (
-				entry &&
-				typeof entry === "object" &&
-				entry.Warehouse === "1710" &&
-				entry.WarehouseOrder === "1000042"
-			) {
+			if (entry?.Warehouse === "1710" && entry.WarehouseOrder === "1000042") {
 				entry._customError = {
 					severity: "error",
 					code: "DEMO/LAYERC/001",

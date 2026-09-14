@@ -13,10 +13,10 @@
 						<StepInput id="messageCountInput" value="{playground>/messageCount}" min="1" max="10" step="1" class="sapUiSmallMarginBottom" />
 						<Label text="Message template (use #index for number)" labelFor="messageTemplateInput" />
 						<Input id="messageTemplateInput" value="{playground>/messageTemplate}" class="sapUiSmallMarginBottom" />
-						<HBox>
-							<Button text="Queue Messages" press=".onQueueBatch" type="Emphasized" class="sapUiSmallMarginEnd" />
-							<Button text="Queue Single Message" press=".onQueueSingle" class="sapUiSmallMarginEnd" />
-							<Button text="Queue 3 Messages" press=".onQueue" />
+						<HBox wrap="Wrap">
+							<Button text="Queue Messages" press=".onQueueBatch" type="Emphasized" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button text="Queue Single Message" press=".onQueueSingle" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button text="Queue 3 Messages" press=".onQueue" class="sapUiTinyMarginBottom" />
 						</HBox>
 					</VBox>
 				</Panel>

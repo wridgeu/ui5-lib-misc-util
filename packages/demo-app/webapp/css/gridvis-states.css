@@ -8,15 +8,18 @@
  * the rule. This file shows that pattern.
  */
 
-.ui5MiscUtilAdvancedTablarCell--occupied {
+.ui5MiscUtilAdvancedTablarCell--occupied,
+.ui5MiscUtilTablarCell--occupied {
 	border-color: var(--sapInformationBorderColor);
 	background: var(--sapInformationBackground);
 }
-.ui5MiscUtilAdvancedTablarCell--active {
+.ui5MiscUtilAdvancedTablarCell--active,
+.ui5MiscUtilTablarCell--active {
 	border-color: var(--sapSuccessBorderColor);
 	background: var(--sapSuccessBackground);
 }
-.ui5MiscUtilAdvancedTablarCell--blocked {
+.ui5MiscUtilAdvancedTablarCell--blocked,
+.ui5MiscUtilTablarCell--blocked {
 	border-color: var(--sapErrorBorderColor);
 	background: var(--sapErrorBackground);
 }
@@ -47,11 +50,6 @@
 	content: "🚫";
 }
 
-/*
- * Rotation-aware content -consumer-side CSS transform driven by
- * core:CustomData writeToDom. The data-rotation-aware attribute is set
- * via expression binding on VBox wrappers inside AdvancedTablarItem content.
- */
 /*
  * Keyboard shortcut panel styling.
  * Uses <kbd> HTML element rendered via sap.ui.core.HTML inside a List.

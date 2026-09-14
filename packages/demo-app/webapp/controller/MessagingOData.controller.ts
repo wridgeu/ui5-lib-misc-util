@@ -1,5 +1,3 @@
-// @ts-expect-error -- sap/base/util/restricted/_debounce has no public type declaration; used here to collapse rapid dispatcher clicks into a single dialog open.
-import _debounce from "sap/base/util/restricted/_debounce";
 import MessageItem from "sap/m/MessageItem";
 import MessagePopover from "sap/m/MessagePopover";
 import type Event from "sap/ui/base/Event";
@@ -53,9 +51,9 @@ interface ILayerCErrorInfo {
 }
 
 /**
- * Shape a Layer C synthesis entry (`_customError` sibling) is parsed into so
- * the handler can feed it through `messageHandler.addMessage`. Kept loose on
- * purpose: the mock handlers emit plain objects, not typed errors.
+ * Shape of the `_customError` sibling a Layer C response carries; the
+ * handlers push it via `Messaging.addMessages`. Kept loose on purpose: the
+ * mock handlers emit plain objects, not typed errors.
  */
 interface ILayerCPayload {
 	_customError?: ILayerCErrorInfo;
@@ -105,8 +103,7 @@ class DemoMessageParser extends ODataMessageParser {
 		bMessageScopeSupported?: boolean,
 	): void {
 		super.parse(oResponse, oRequest, mGetEntities, mChangeEntities, bMessageScopeSupported);
-		const headers = ((oResponse as { headers?: Record<string, string> }).headers ??
-			{}) as Record<string, string>;
+		const headers = (oResponse as { headers?: Record<string, string> }).headers ?? {};
 		const raw = headers["x-demo-messages"];
 		if (!raw) return;
 		let entries: IDemoHeaderMessage[];
@@ -170,6 +167,8 @@ export default class MessagingOData extends BaseController {
 	private _v4Popover?: MessagePopover;
 	private _dispatchedModel = new JSONModel({ messages: [] as IDispatchedEntry[] });
 	private _dispatchedDialogOpen = false;
+	private _v2Dispatch!: V2ODataModel;
+	private _v4Dispatch!: V4ODataModel;
 
 	public onInit(): void {
 		const view = this.getView()!;
@@ -177,16 +176,16 @@ export default class MessagingOData extends BaseController {
 		// already subscribed MessageHandler to both so error envelopes surface
 		// through the standard display pipeline without per-controller wiring.
 		const v2 = this.getOwnerComponent().getModel("v2") as V2ODataModel;
-		const v2Dispatch = new V2ODataModel({
+		this._v2Dispatch = new V2ODataModel({
 			serviceUrl: V2_DISPATCH_SERVICE_URL,
 			useBatch: true,
 		});
-		const v4Dispatch = new V4ODataModel({
+		this._v4Dispatch = new V4ODataModel({
 			serviceUrl: V4_DISPATCH_SERVICE_URL,
 			operationMode: "Server",
 		});
-		view.setModel(v2Dispatch, "v2dispatch");
-		view.setModel(v4Dispatch, "v4dispatch");
+		view.setModel(this._v2Dispatch, "v2dispatch");
+		view.setModel(this._v4Dispatch, "v4dispatch");
 		view.setModel(new JSONModel({ quantity: 10 }), "validation");
 
 		// `sap.ui5.handleValidation: true` in manifest.json wires the
@@ -194,10 +193,10 @@ export default class MessagingOData extends BaseController {
 		// the Messaging service, so no manual register calls are needed.
 
 		const handler = this.getOwnerComponent().getMessageHandler();
-		handler.attachToModel(v2Dispatch, {
+		handler.attachToModel(this._v2Dispatch, {
 			dispatcher: (messages: Message[]) => this._dispatchToDialog(messages),
 		});
-		handler.attachToModel(v4Dispatch, {
+		handler.attachToModel(this._v4Dispatch, {
 			dispatcher: (messages: Message[]) => this._dispatchToDialog(messages),
 		});
 
@@ -207,17 +206,22 @@ export default class MessagingOData extends BaseController {
 		//
 		// ODataMessageParser needs (serviceUrl, metadata, persistTechnical)
 		// to compute message targets via ODataMetadata._getEntitySetByPath.
-		// Both internals are set synchronously by the V2 model constructor.
-		const v2Internals = v2 as unknown as {
-			sServiceUrl: string;
-			oMetadata: ODataMetadata;
-		};
-		const parser = new DemoMessageParser(v2Internals.sServiceUrl, v2Internals.oMetadata, false);
+		// oMetadata is set synchronously by the V2 model constructor.
+		const { oMetadata } = v2 as unknown as { oMetadata: ODataMetadata };
+		const parser = new DemoMessageParser(v2.getServiceUrl(), oMetadata, false);
 		// setMessageParser exists on the V2 model runtime but is absent from
-		// the 1.127 public .d.ts.
+		// the 1.140 public .d.ts.
 		(v2 as unknown as { setMessageParser(p: ODataMessageParser): unknown }).setMessageParser(
 			parser,
 		);
+	}
+
+	public onExit(): void {
+		const handler = this.getOwnerComponent().getMessageHandler();
+		handler.detachFromModel(this._v4Dispatch);
+		handler.detachFromModel(this._v2Dispatch);
+		this._v4Dispatch.destroy();
+		this._v2Dispatch.destroy();
 	}
 
 	public async onV2HappyRead(): Promise<void> {
@@ -241,11 +245,14 @@ export default class MessagingOData extends BaseController {
 		const v4 = this.getView()!.getModel("v4") as V4ODataModel;
 		const handler = this.getOwnerComponent().getMessageHandler();
 		const bundle = await this.getResourceBundle();
+		const binding = v4.bindContext(HAPPY_READ_KEY_V4);
 		try {
-			await v4.bindContext(HAPPY_READ_KEY_V4).requestObject();
+			await binding.requestObject();
 			handler.showSuccess(bundle.getText("messagingOData.readSuccessV4", ["1000001"]) ?? "");
 		} catch (err) {
 			handler.showError(bundle.getText("messagingOData.readFailed") ?? "", { error: err });
+		} finally {
+			binding.destroy();
 		}
 	}
 
@@ -338,28 +345,33 @@ export default class MessagingOData extends BaseController {
 
 	public async onV4NotFound(): Promise<void> {
 		const v4 = this.getView()!.getModel("v4") as V4ODataModel;
+		const binding = v4.bindContext(NOT_FOUND_KEY_V4);
 		try {
-			await v4.bindContext(NOT_FOUND_KEY_V4).requestObject();
+			await binding.requestObject();
 		} catch {
 			// attachToModel surfaces the envelope; the rejected promise is
 			// only awaited so the caller has a clean control flow.
+		} finally {
+			binding.destroy();
 		}
 	}
 
 	public async onV4BatchErrors(): Promise<void> {
 		const v4 = this.getView()!.getModel("v4") as V4ODataModel;
+		const binding = v4.bindContext(BATCH_TASK_KEY_V4);
 		try {
 			// V4 ODataContextBinding.getBoundContext() returns the context
 			// synchronously after requestObject() resolves. The default
 			// `$auto` update group auto-submits the PATCH, so no explicit
 			// submitBatch call is needed; the rejection envelope is surfaced
 			// via the attachToModel subscription.
-			const binding = v4.bindContext(BATCH_TASK_KEY_V4);
 			await binding.requestObject();
-			binding.getBoundContext().setProperty("WarehouseTaskStatus", "CONF");
+			await binding.getBoundContext().setProperty("WarehouseTaskStatus", "CONF");
 		} catch {
 			// attachToModel surfaces the rejection envelope; the catch only
 			// keeps the controller's control flow clean.
+		} finally {
+			binding.destroy();
 		}
 	}
 
@@ -415,10 +427,7 @@ export default class MessagingOData extends BaseController {
 		v2d.update(
 			BATCH_TASK_KEY_V2,
 			{ WarehouseOrder: "1000091", WarehouseTaskStatus: "CONF" },
-			// `error` only suppresses the V2 model's per-request console log;
-			// attachToModel's `dispatcher` option is what actually routes
-			// the resulting messages to the dialog fragment.
-			{ error: () => undefined },
+			{},
 		);
 	}
 
@@ -431,13 +440,15 @@ export default class MessagingOData extends BaseController {
 	 */
 	public async onV4Dispatcher(): Promise<void> {
 		const v4d = this.getView()!.getModel("v4dispatch") as V4ODataModel;
+		const binding = v4d.bindContext(BATCH_TASK_KEY_V4);
 		try {
-			const binding = v4d.bindContext(BATCH_TASK_KEY_V4);
 			await binding.requestObject();
-			binding.getBoundContext().setProperty("WarehouseTaskStatus", "CONF");
+			await binding.getBoundContext().setProperty("WarehouseTaskStatus", "CONF");
 		} catch {
 			// attachToModel surfaces the rejection envelope via the
 			// dispatcher option; the catch keeps control flow clean.
+		} finally {
+			binding.destroy();
 		}
 	}
 
@@ -449,17 +460,8 @@ export default class MessagingOData extends BaseController {
 			severity: m.getType(),
 		}));
 		this._dispatchedModel.setProperty("/messages", [...current, ...entries]);
-		this._openDispatchedDialogDebounced();
+		this._openDispatchedDialog();
 	}
-
-	// Debounced so successive dispatcher callbacks within 50ms collapse to a
-	// single DialogManager.open(). Without this, two rapid clicks both observe
-	// `_dispatchedDialogOpen === false` (the flag flips only after .open()
-	// returns) and race to open the dialog twice.
-	private _openDispatchedDialogDebounced = _debounce(
-		() => this._openDispatchedDialog(),
-		50,
-	) as () => void;
 
 	private _openDispatchedDialog(): void {
 		if (this._dispatchedDialogOpen) return;
@@ -476,7 +478,7 @@ export default class MessagingOData extends BaseController {
 					cacheMode: "destroy",
 				},
 			})
-			.on("CLOSE", () => {
+			.on("afterClose", () => {
 				this._dispatchedDialogOpen = false;
 				this._dispatchedModel.setProperty("/messages", []);
 			});

@@ -13,7 +13,7 @@
 						<HBox alignItems="End" wrap="Wrap" class="sapUiTinyMarginBottom">
 							<VBox class="sapUiTinyMarginEnd">
 								<Label text="{i18n>tote.scenarioLabel}" labelFor="toteScenarioSelect" />
-								<Select id="toteScenarioSelect" change=".onScenarioChange" width="14rem">
+								<Select id="toteScenarioSelect" selectedKey="{playground>/scenario}" change=".onScenarioChange" width="14rem">
 									<items>
 										<core:Item key="0" text="{i18n>tote.scenario.defaultStates}" />
 										<core:Item key="1" text="{i18n>tote.scenario.plain3x3}" />

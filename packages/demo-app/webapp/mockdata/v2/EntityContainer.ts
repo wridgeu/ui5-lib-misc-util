@@ -96,7 +96,7 @@ function parseQuery(odataRequest: ODataRequest): URLSearchParams {
  */
 function readParam(odataRequest: ODataRequest, name: string): string | undefined {
 	const raw = parseQuery(odataRequest).get(name);
-	if (raw === null || raw === undefined) {
+	if (raw === null) {
 		return undefined;
 	}
 	if (raw.startsWith("'") && raw.endsWith("'")) {

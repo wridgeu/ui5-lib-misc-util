@@ -93,6 +93,14 @@ export default class GridvisDynamicGrid extends BaseController {
 					true,
 				);
 			});
+
+		// Click delegate on the preset bar so the WHOLE card area is the click
+		// target (VBox has no press event): walk up to the nearest
+		// .demoPresetCard via Element.closestTo and load its bound preset.
+		// attachBrowserEvent re-binds the handler after every rendering.
+		(this.byId("presetBar") as Control).attachBrowserEvent("click", (e: jQuery.Event) =>
+			this._handlePresetClick(e),
+		);
 	}
 
 	/**
@@ -162,31 +170,8 @@ export default class GridvisDynamicGrid extends BaseController {
 		return `${item.gridX}-${item.gridY}`;
 	}
 
-	/**
-	 * One-time wiring of a click delegate on the preset bar so the WHOLE
-	 * card area is the click target (not just an inner button). UI5 XML
-	 * VBox doesn't expose a press event, so we use UI5's standard
-	 * attachBrowserEvent with event delegation: catch the click on the
-	 * container, walk up to the nearest .demoPresetCard via Element.closestTo,
-	 * and resolve its binding context to load the preset.
-	 */
-	public onAfterRendering(): void {
-		if (!this._presetClickWired) {
-			const bar = this.byId("presetBar") as Control | undefined;
-			if (bar?.getDomRef()) {
-				bar.attachBrowserEvent("click", (e: Event) => this._handlePresetClick(e));
-				this._presetClickWired = true;
-			}
-		}
-		// Re-apply selection highlight after the grid (or anything in the
-		// view) re-renders and discards the previously-toggled CSS classes.
-		this._syncSelectionHighlight();
-	}
-
-	private _presetClickWired = false;
-
-	private _handlePresetClick(event: Event): void {
-		const target = (event as unknown as { target: EventTarget | null }).target;
+	private _handlePresetClick(event: jQuery.Event): void {
+		const target = event.target;
 		if (!(target instanceof HTMLElement)) return;
 		const cardEl = target.closest<HTMLElement>(".demoPresetCard");
 		if (!cardEl) return;
@@ -281,28 +266,6 @@ export default class GridvisDynamicGrid extends BaseController {
 			},
 			true,
 		);
-		this._syncSelectionHighlight();
-	}
-
-	/**
-	 * Toggle the .ui5MiscUtilDynamicGridCell--playgroundSelected modifier on
-	 * each rendered cell to reflect `/selectedKeys`. Called from selection-
-	 * mutating handlers and from onAfterRendering (the grid may re-render
-	 * and lose the highlight when an item's properties change). DOM-direct
-	 * because UI5 doesn't bind arbitrary CSS classes onto rendered cells
-	 * from the consumer side.
-	 */
-	private _syncSelectionHighlight(): void {
-		const root = this.byId("mainGrid")?.getDomRef();
-		if (!root) return;
-		const selected = new Set((this._model().getProperty("/selectedKeys") as string[]) ?? []);
-		root.querySelectorAll<HTMLElement>("[data-grid-key]").forEach((cell) => {
-			const key = cell.getAttribute("data-grid-key");
-			cell.classList.toggle(
-				"ui5MiscUtilDynamicGridCell--playgroundSelected",
-				!!key && selected.has(key),
-			);
-		});
 	}
 
 	public onPlaceholderPress(event: DynamicGrid$PlaceholderPressEvent): void {
@@ -321,7 +284,13 @@ export default class GridvisDynamicGrid extends BaseController {
 			sublabel: "",
 			status: "default",
 		};
-		this._setItems([...this._items(), newItem]);
+		// Replace, not append: placeholders also cover absent items that were
+		// not redistributed, and a second item on the same cell is skipped.
+		const key = GridvisDynamicGrid._keyOf(newItem);
+		this._setItems([
+			...this._items().filter((it) => GridvisDynamicGrid._keyOf(it) !== key),
+			newItem,
+		]);
 	}
 
 	private _updateSelected(mutator: (item: PlaygroundItem) => void): void {
@@ -400,7 +369,7 @@ export default class GridvisDynamicGrid extends BaseController {
 				};
 			}
 			if (it.gridX >= minX && it.gridX <= maxX && it.gridY >= minY && it.gridY <= maxY) {
-				return { ...it, present: false };
+				return { ...it, present: false, spanX: 1, spanY: 1 };
 			}
 			return it;
 		});

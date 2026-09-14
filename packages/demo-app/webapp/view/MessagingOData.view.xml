@@ -69,8 +69,8 @@
 						</Panel>
 						<Panel headerText="{i18n>messagingOData.clientValidationHeader}" class="sapUiSmallMarginTop">
 							<VBox class="sapUiSmallMargin">
-								<Label text="{i18n>messagingOData.clientValidationLabel}" />
-								<Input value="{path: 'validation>/quantity', type: 'Integer', constraints: { minimum: 1, maximum: 99 }}" />
+								<Label text="{i18n>messagingOData.clientValidationLabel}" labelFor="quantityInput" />
+								<Input id="quantityInput" value="{path: 'validation>/quantity', type: 'Integer', constraints: { minimum: 1, maximum: 99 }}" />
 								<Text text="{i18n>messagingOData.clientValidationExplainer}" class="sapUiSmallMarginTop" />
 							</VBox>
 						</Panel>

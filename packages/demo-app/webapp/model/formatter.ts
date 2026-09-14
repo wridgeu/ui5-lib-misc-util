@@ -16,7 +16,7 @@ const GS1_DATE_FORMAT = DateFormat.getDateInstance({ pattern: "yyyy-MM-dd", UTC:
 export function gs1FieldValue(value: string | number | Date | null | undefined): string {
 	if (value === null || value === undefined) return "";
 	if (value instanceof Date) return GS1_DATE_FORMAT.format(value);
-	return typeof value === "string" ? value : String(value);
+	return String(value);
 }
 
 /**
@@ -46,7 +46,7 @@ export function quantityWithUnit(
  * classes (see webapp/css/gridvis-ewm-status.css). Movement-blocked is
  * the strongest signal, then content-blocked, then closed, with the
  * default in-stock case last. Material (HandlingUnitTypeOfContent="1")
- * items fall through this mapping when the nested-HU branch is empty.
+ * items short-circuit to "Material" before the lock flags are read.
  */
 export function huState(
 	typeOfContent: string | null | undefined,

@@ -65,12 +65,12 @@
 						<Text text="{i18n>websocket.rawIntro}" class="sapUiTinyMarginBottom" />
 						<HBox alignItems="End" wrap="Wrap">
 							<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom" width="320px">
-								<Label text="{i18n>websocket.rawPayloadLabel}" />
-								<Input value="{playground>/rawPayload}" />
+								<Label text="{i18n>websocket.rawPayloadLabel}" labelFor="rawPayloadInput" />
+								<Input id="rawPayloadInput" value="{playground>/rawPayload}" />
 							</VBox>
 							<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom" width="320px">
-								<Label text="{i18n>websocket.rawPcpFieldsLabel}" />
-								<Input value="{playground>/rawPcpFields}" />
+								<Label text="{i18n>websocket.rawPcpFieldsLabel}" labelFor="rawPcpFieldsInput" />
+								<Input id="rawPcpFieldsInput" value="{playground>/rawPcpFields}" />
 							</VBox>
 							<Button
 								text="{i18n>websocket.rawSendButton}"
@@ -112,12 +112,12 @@
 					<VBox class="sapUiSmallMargin">
 						<HBox alignItems="End" wrap="Wrap">
 							<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom" width="160px">
-								<Label text="{i18n>websocket.actionLabel}" />
-								<Input value="{playground>/sendAction}" />
+								<Label text="{i18n>websocket.actionLabel}" labelFor="sendActionInput" />
+								<Input id="sendActionInput" value="{playground>/sendAction}" />
 							</VBox>
 							<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom" width="320px">
-								<Label text="{i18n>websocket.payloadLabel}" />
-								<Input value="{playground>/sendPayload}" />
+								<Label text="{i18n>websocket.payloadLabel}" labelFor="sendPayloadInput" />
+								<Input id="sendPayloadInput" value="{playground>/sendPayload}" />
 							</VBox>
 							<Button
 								text="{i18n>websocket.sendButton}"
@@ -183,12 +183,14 @@
 
 				<Panel headerText="Event Log" expandable="true" expanded="false">
 					<VBox class="sapUiSmallMargin">
+						<core:InvisibleText id="eventLogLabel" text="Event Log" />
 						<TextArea
 							value="{playground>/eventLog}"
 							rows="10"
 							width="100%"
 							editable="false"
-							growing="false" />
+							growing="false"
+							ariaLabelledBy="eventLogLabel" />
 					</VBox>
 				</Panel>
 			</VBox>

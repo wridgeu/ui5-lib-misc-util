@@ -132,8 +132,9 @@ export default class WebSocketDemo extends BaseController {
 		const model = this.getView()!.getModel("playground") as JSONModel;
 		// Ground truth for the connection mode is the service; the model's
 		// /usePcp is the toggle for the *next* setupConnection and may drift
-		// from reality if the user toggles during a retry.
+		// from reality if the user toggles during a retry, so resync it here.
 		const usePcp = this.wsService.isPCP();
+		model.setProperty("/usePcp", usePcp);
 		model.setProperty("/connected", true);
 		model.setProperty("/statusText", `Connected (${usePcp ? "PCP" : "plain"})`);
 		model.setProperty("/statusState", "Success");
@@ -235,7 +236,7 @@ export default class WebSocketDemo extends BaseController {
 
 	public onSendCustom(): void {
 		const model = this.getView()!.getModel("playground") as JSONModel;
-		const action = (model.getProperty("/sendAction") as string) || "PING";
+		const action = (model.getProperty("/sendAction") as string | undefined) ?? "";
 		const payloadRaw = (model.getProperty("/sendPayload") as string) ?? "";
 		let data: unknown;
 		if (payloadRaw.trim() === "") {
@@ -267,12 +268,7 @@ export default class WebSocketDemo extends BaseController {
 	}
 
 	private _sendAction(action: string, data?: unknown): void {
-		try {
-			this.wsRouter.sendAction(action, data);
-		} catch (err) {
-			this.logEvent(`send ${action} failed: ${(err as Error).message}`);
-			return;
-		}
+		this.wsRouter.sendAction(action, data);
 		this._recordAction("send", action, data);
 	}
 

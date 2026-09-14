@@ -8,12 +8,12 @@
 
 				<Panel headerText="Custom Message Builder" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiSmallMargin">
-						<Label text="Message text" />
-						<Input value="{playground>/messageText}" class="sapUiSmallMarginBottom" />
+						<Label text="Message text" labelFor="messageTextInput" />
+						<Input id="messageTextInput" value="{playground>/messageText}" class="sapUiSmallMarginBottom" />
 						<HBox>
 							<VBox class="sapUiSmallMarginEnd">
-								<Label text="Display Mode" />
-								<Select selectedKey="{playground>/displayMode}">
+								<Label text="Display Mode" labelFor="displayModeSelect" />
+								<Select id="displayModeSelect" selectedKey="{playground>/displayMode}">
 									<items>
 										<core:Item key="TOAST" text="Toast" />
 										<core:Item key="BOX" text="Box" />
@@ -22,8 +22,8 @@
 								</Select>
 							</VBox>
 							<VBox>
-								<Label text="Message Type" />
-								<Select selectedKey="{playground>/messageType}">
+								<Label text="Message Type" labelFor="messageTypeSelect" />
+								<Select id="messageTypeSelect" selectedKey="{playground>/messageType}">
 									<items>
 										<core:Item key="Error" text="Error" />
 										<core:Item key="Warning" text="Warning" />
@@ -39,16 +39,16 @@
 
 				<Panel headerText="Quick Actions" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiSmallMargin">
-						<HBox>
-							<Button text="Show Success (Toast)" press=".onShowSuccess" class="sapUiSmallMarginEnd" />
-							<Button text="Show Error (Box)" press=".onShowError" type="Reject" class="sapUiSmallMarginEnd" />
-							<Button text="Show Warning (Box)" press=".onShowWarning" type="Attention" class="sapUiSmallMarginEnd" />
-							<Button text="Show Info (Toast)" press=".onShowInfo" />
+						<HBox wrap="Wrap">
+							<Button text="Show Success (Toast)" press=".onShowSuccess" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button text="Show Error (Box)" press=".onShowError" type="Reject" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button text="Show Warning (Box)" press=".onShowWarning" type="Attention" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button text="Show Info (Toast)" press=".onShowInfo" class="sapUiTinyMarginBottom" />
 						</HBox>
-						<HBox class="sapUiSmallMarginTop">
-							<Button text="Add to Message Model" press=".onAddMessage" class="sapUiSmallMarginEnd" />
-							<Button text="Clear Messages" press=".onClearMessages" class="sapUiSmallMarginEnd" />
-							<Button text="Show Confirm Dialog" press=".onConfirm" />
+						<HBox class="sapUiSmallMarginTop" wrap="Wrap">
+							<Button text="Add to Message Model" press=".onAddMessage" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button text="Clear Messages" press=".onClearMessages" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button text="Show Confirm Dialog" press=".onConfirm" class="sapUiTinyMarginBottom" />
 						</HBox>
 					</VBox>
 				</Panel>

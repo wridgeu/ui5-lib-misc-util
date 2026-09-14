@@ -11,10 +11,10 @@
 					<VBox class="sapUiSmallMarginEnd" width="50%">
 						<Panel headerText="Configuration" class="sapUiSmallMarginBottom">
 							<VBox class="sapUiSmallMargin">
-								<Label text="Data to pass" />
-								<Input value="{playground>/dataToPass}" class="sapUiSmallMarginBottom" />
-								<Label text="Cache mode" class="sapUiSmallMarginTop" />
-								<SegmentedButton selectedKey="{playground>/cacheMode}" class="sapUiSmallMarginBottom">
+								<Label text="Data to pass" labelFor="dataToPassInput" />
+								<Input id="dataToPassInput" value="{playground>/dataToPass}" class="sapUiSmallMarginBottom" />
+								<Label text="Cache mode" labelFor="cacheModeSegmentedButton" class="sapUiSmallMarginTop" />
+								<SegmentedButton id="cacheModeSegmentedButton" selectedKey="{playground>/cacheMode}" class="sapUiSmallMarginBottom">
 									<items>
 										<SegmentedButtonItem key="destroy" text="Destroy" />
 										<SegmentedButtonItem key="reuse" text="Reuse" />

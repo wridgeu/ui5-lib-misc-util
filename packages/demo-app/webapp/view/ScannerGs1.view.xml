@@ -37,8 +37,8 @@
 							<HBox alignItems="Center" class="sapUiSmallMarginBottom">
 								<Label text="Parse status:" class="sapUiTinyMarginEnd" />
 								<ObjectStatus
-									text="{= ${result>/isValid} ? 'valid' : 'invalid' }"
-									state="{= ${result>/isValid} ? 'Success' : 'Error' }" />
+									text="{= ${result>/isValid} ? 'valid' : (${result>/errorMessage} ? 'invalid' : 'not parsed') }"
+									state="{= ${result>/isValid} ? 'Success' : (${result>/errorMessage} ? 'Error' : 'None') }" />
 							</HBox>
 							<Label text="Parse error" visible="{= !${result>/isValid} &amp;&amp; ${result>/errorMessage}.length > 0 }" />
 							<Text text="{result>/errorMessage}" visible="{= !${result>/isValid} &amp;&amp; ${result>/errorMessage}.length > 0 }" class="sapUiSmallMarginBottom" />

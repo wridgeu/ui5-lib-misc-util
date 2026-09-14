@@ -16,14 +16,14 @@
 						class="sapUiTinyMarginBegin sapUiTinyMarginEnd" />
 					<StepInput id="rowsInput" min="1" max="12" value="{/rows}"
 						change=".onDimChange" />
-					<Switch state="{/showPlaceholders}" class="sapUiTinyMarginBegin" />
-					<Label text="Show placeholders" class="sapUiTinyMarginBegin" />
+					<Switch id="showPlaceholdersSwitch" state="{/showPlaceholders}" class="sapUiTinyMarginBegin" />
+					<Label text="Show placeholders" labelFor="showPlaceholdersSwitch" class="sapUiTinyMarginBegin" />
 					<Button text="Reset" press=".onReset" class="sapUiSmallMarginBegin" />
 				</HBox>
 
 				<!-- Preset bar (wraps to as many rows as the width demands).
 				     The whole tile is clickable; the controller wires a single
-				     click delegate to this container in onAfterRendering and
+				     click delegate to this container in onInit and
 				     resolves the clicked card via UI5's Element.closestTo.
 				     Each card carries a `data-critical` attribute (CustomData)
 				     so CSS can highlight the critical-pattern presets. -->
@@ -33,8 +33,8 @@
 					     since the visible hint is ellipsis-truncated to one line. -->
 					<VBox class="demoPresetCard" tooltip="{hint}">
 						<customData>
-							<!-- writeToDom requires a string value (booleans
-							     are silently dropped), so coerce explicitly. -->
+							<!-- writeToDom requires a string value (non-strings
+							     are rejected with a logged error), so coerce explicitly. -->
 							<core:CustomData key="critical"
 								value="{= ${critical} ? 'true' : 'false' }"
 								writeToDom="true" />
@@ -68,8 +68,10 @@
 				</HBox>
 
 				<!-- Main grid -->
+				<core:InvisibleText id="mainGridLabel" text="Dynamic grid playground" />
 				<Panel height="400px" class="sapUiSmallMarginTop">
 					<gridvis:DynamicGrid id="mainGrid" width="100%" height="100%"
+						ariaLabelledBy="mainGridLabel"
 						maxCols="{/columns}" maxRows="{/rows}"
 						showPlaceholders="{/showPlaceholders}"
 						itemPress=".onItemPress"
@@ -78,7 +80,8 @@
 						<gridvis:DynamicGridItem gridX="{gridX}" gridY="{gridY}"
 							spanX="{spanX}" spanY="{spanY}" present="{present}"
 							fillDirection="{fillDirection}" fillScope="{fillScope}"
-							label="{label}" sublabel="{sublabel}" status="{status}" />
+							label="{label}" sublabel="{sublabel}" status="{status}"
+							customClass="{= ${/selectedKeys}.indexOf(${gridX} + '-' + ${gridY}) !== -1 ? 'ui5MiscUtilDynamicGridCell--playgroundSelected' : '' }" />
 					</gridvis:DynamicGrid>
 				</Panel>
 
@@ -89,8 +92,8 @@
 					<VBox class="sapUiSmallMargin">
 						<Text text="Selected: {/selectedKeysDisplay}" />
 						<HBox alignItems="Center" class="sapUiSmallMarginTop">
-							<Switch state="{/editor/present}" change=".onPresentChange" />
-							<Label text="Present" class="sapUiTinyMarginBegin" />
+							<Switch id="presentSwitch" state="{/editor/present}" change=".onPresentChange" />
+							<Label text="Present" labelFor="presentSwitch" class="sapUiTinyMarginBegin" />
 						</HBox>
 						<HBox class="sapUiSmallMarginTop">
 							<Button text="Merge" press=".onMerge"
@@ -100,16 +103,16 @@
 								class="sapUiTinyMarginBegin" />
 						</HBox>
 						<HBox alignItems="Center" class="sapUiSmallMarginTop" wrap="Wrap">
-							<Label text="Fill direction" class="sapUiTinyMarginEnd" />
-							<Select selectedKey="{/editor/fillDirection}"
+							<Label text="Fill direction" labelFor="fillDirectionSelect" class="sapUiTinyMarginEnd" />
+							<Select id="fillDirectionSelect" selectedKey="{/editor/fillDirection}"
 								change=".onFillDirectionChange">
 								<core:Item key="Row" text="Row" />
 								<core:Item key="Column" text="Column" />
 								<core:Item key="None" text="None" />
 							</Select>
-							<Label text="Fill scope"
+							<Label text="Fill scope" labelFor="fillScopeSelect"
 								class="sapUiSmallMarginBegin sapUiTinyMarginEnd" />
-							<Select selectedKey="{/editor/fillScope}" change=".onFillScopeChange">
+							<Select id="fillScopeSelect" selectedKey="{/editor/fillScope}" change=".onFillScopeChange">
 								<core:Item key="All" text="All" />
 								<core:Item key="Neighbors" text="Neighbors" />
 							</Select>

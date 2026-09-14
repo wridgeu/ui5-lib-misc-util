@@ -46,8 +46,8 @@ export default class Component extends UIComponent {
 		this.webSocketActionRouter = new WebSocketActionRouter(this.webSocketService);
 		this.odataService = new ODataV2ModelPromisifier(this.getModel("v2") as V2ODataModel);
 		this.setModel(this.messageHandler.getMessageModel(), "message");
-		this.messageHandler.attachToModel(this.getModel("v2") as unknown as MessageProcessor);
-		this.messageHandler.attachToModel(this.getModel("v4") as unknown as MessageProcessor);
+		this.messageHandler.attachToModel(this.getModel("v2") as MessageProcessor);
+		this.messageHandler.attachToModel(this.getModel("v4") as MessageProcessor);
 		this.getRouter().initialize();
 	}
 
@@ -85,6 +85,5 @@ export default class Component extends UIComponent {
 		// the EventProvider while the listener is still subscribed.
 		this.webSocketActionRouter.destroy();
 		this.webSocketService.destroy();
-		super.exit();
 	}
 }

@@ -19,8 +19,7 @@
 					headerText="Top HU HU-T-1710-001: sub-handling units"
 					class="sapUiSmallMarginBottom"
 					binding="{
-						path: 'v4hu>/HandlingUnit(HandlingUnitExternalID=\'HU-T-1710-001\',Warehouse=\'1710\')',
-						parameters: { '$$updateGroupId': 'huGroup' }
+						path: 'v4hu>/HandlingUnit(HandlingUnitExternalID=\'HU-T-1710-001\',Warehouse=\'1710\')'
 					}">
 					<advancedtablar:AdvancedTablar
 						id="huGrid"
@@ -62,9 +61,9 @@
 								subtitle="{
 									parts: [
 										'v4hu>HandlingUnitTypeOfContent',
-										'v4hu>_NestedHandlingUnit/GrossWeight',
+										{ path: 'v4hu>_NestedHandlingUnit/GrossWeight', targetType: 'any' },
 										'v4hu>_NestedHandlingUnit/WeightUnit',
-										'v4hu>HandlingUnitQuantity',
+										{ path: 'v4hu>HandlingUnitQuantity', targetType: 'any' },
 										'v4hu>HandlingUnitQuantityUnit'
 									],
 									formatter: '.formatter.huItem.subtitle'

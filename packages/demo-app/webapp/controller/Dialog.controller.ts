@@ -6,7 +6,7 @@ const DIALOGS = {
 	SAMPLE: {
 		fragmentName: "SampleDialog",
 		controllerName: "SampleDialogController",
-		closeEvents: ["CANCEL", "SAVE"] as string[],
+		closeEvents: ["CANCEL", "SAVE"],
 	},
 	STACKED_OUTER: {
 		fragmentName: "StackedDialogOuter",
@@ -66,7 +66,7 @@ export default class Dialog extends BaseController {
 				rootView: this.getView() as View,
 				configuration: DIALOGS.STACKED_OUTER,
 			})
-			.on("OPEN_INNER", () => {
+			.onPersistent("OPEN_INNER", () => {
 				this.logEvent("Outer dialog → opening inner dialog...");
 				this.getOwnerComponent()
 					.getDialogManager()
