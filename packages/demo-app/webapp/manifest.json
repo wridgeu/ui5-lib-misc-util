@@ -214,8 +214,8 @@
 					"level": 2
 				},
 				"dialogProgrammatic": {
-					"viewName": "DialogProgrammatic",
-					"viewLevel": 2
+					"name": "DialogProgrammatic",
+					"level": 2
 				},
 				"messaging": {
 					"name": "Messaging",
