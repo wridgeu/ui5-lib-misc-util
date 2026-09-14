@@ -66,7 +66,7 @@ Two independent bugs:
 
 ### What the patch does
 
-**`collectClassInfo.js`**: Reads `pSettings.doc`, `pSettings.since`, `pSettings.deprecation`, `pSettings.experimental` instead of `settings.*`. Consistent with how all other `each()` callbacks in the file work.
+**`collectClassInfo.js`**: Reads `pSettings.doc`, `pSettings.since`, `pSettings.deprecation`, `pSettings.experimental` instead of `settings.*`.
 
 **`interfaceGenerationHelper.js`**: Adds `enrichEventParameterDocs()`, which walks the AST for the `parameters` object literal within each event and extracts JSDoc from each parameter property assignment. Uses the same `extractJSDoc()` + `Object.assign()` pattern that `getMemberFromPropertyAssignment()` already uses for top-level members. Called from `getMemberFromPropertyAssignment()` when `memberKind === "events"`, gated by the existing `jsdoc !== "none"` preference check. This populates `pSettings.doc` (and `since`, `deprecation`, `experimental`) before `collectClassInfo()` consumes them.
 

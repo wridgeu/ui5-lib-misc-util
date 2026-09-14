@@ -77,7 +77,7 @@ npm run typecheck          # tsc --noEmit across lib, lib test, demo-app
 npm run lint               # oxlint
 npm run lint:ui5           # ui5lint per-workspace
 npm run fmt / fmt:check    # oxfmt
-npm run check              # fmt:check + lint + lint:ui5 + typecheck (run before claiming done)
+npm run check              # fmt:check + lint + lint:ui5 + typecheck + verify:gen-interfaces + check:links (run before claiming done)
 ```
 
 **Single QUnit test:** edit the `tests` array in `packages/lib/test/wdio-qunit.conf.ts` (and mirror in `packages/lib/test/qunit/testsuite.qunit.ts`), or open `http://localhost:8080/test-resources/ui5/misc/util/qunit/testsuite.qunit.html` after `npm run start:lib`. No CLI filter flag exists. The `npm test` server lifecycle is managed by `scripts/run-with-server.mjs`; don't start it separately.

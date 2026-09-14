@@ -39,7 +39,13 @@ specVersion: "4.0"
 metadata:
     name: my.util.dialog
 type: module
+resources:
+    configuration:
+        paths:
+            /resources/my/util/dialog/: dist
 ```
+
+`dist` is the folder holding the compiled `.js` files. Without the `paths` mapping, UI5 Tooling serves the project root at `/`, not under the namespace.
 
 See [UI5 Tooling Configuration](https://sap.github.io/ui5-tooling/v4/pages/Configuration/) for the full set of project types (`application`, `library`, `theme-library`, `module`).
 
@@ -47,7 +53,7 @@ See [UI5 Tooling Configuration](https://sap.github.io/ui5-tooling/v4/pages/Confi
 
 ### 2. TypeScript consumption
 
-Import the module's TypeScript source files directly into a consumer project. Two pieces of configuration are both required: one for the TS compiler, one for UI5's runtime module loader.
+Import the module's TypeScript source files directly into a consumer project. Three pieces of configuration are required: TS type resolution, UI5 runtime resolution, and transpilation.
 
 1. **TS type resolution.** Point the consumer's `tsconfig.json` `paths` at the extracted source directory:
 
@@ -84,12 +90,12 @@ Import the module's TypeScript source files directly into a consumer project. Tw
 Create a new UI5 library with its own namespace, `library.ts`, `ui5.yaml`, and `manifest.json`. This is the recommended path for any module that ships a UI5 control (`gridvis/*` and `scanner`). Checklist:
 
 1. **Set the new namespace consistently.** `metadata.name` in `ui5.yaml` and `sap.app.id` in `manifest.json` must match, and both must reflect the runtime namespace that `data-sap-ui-resource-roots` will map to (e.g. `my.gridvis`).
-2. **Copy the module's `src/` subtree**, including its `themes/base/` LESS sources and `themes/sap_horizon/` if present. `tablar` ships only `themes/base/`; the other three gridvis controls ship both. For `gridvis/*` controls, also copy the family-level shared files they use: `gridvis/Design.ts` (`advancedtablar`, `tablar`), `gridvis/CornerShape.ts` (`advancedtablar`, `tablar`, `tote`), and `gridvis/NoNavigationItemDelegate.ts` (all four).
+2. **Copy the module's `src/` subtree**, including its `themes/base/` LESS sources and `themes/sap_horizon/` if present. `tablar` ships only `themes/base/`; the other three gridvis controls ship both. For `gridvis/*` controls, also copy the family-level shared files they use: `gridvis/Design.ts` (`advancedtablar`, `tablar`), `gridvis/CornerShape.ts` (`advancedtablar`, `tablar`, `tote`), and `gridvis/NoNavigationItemDelegate.ts` (all four). For `advancedtablar`, `tablar` and `dynamicgrid`, also copy the matching `ADVANCEDTABLAR_*` / `TABLAR_*` / `DYNAMICGRID_*` keys from `src/messagebundle.properties` into the new library's root `messagebundle.properties`.
 3. **Author a slimmed `library.ts`** that calls `Lib.init({ apiVersion: 2, name: "my.gridvis", dependencies: [...], types: [...], controls: [...], elements: [...] })`, listing only what the new library ships. Copy the matching `DataType.registerEnum` calls and the `thisLib.<Enum> = ...` assignments (required for XML `core:require` access to the string-enum values). For `advancedtablar`, also copy the `DataType.createType` block that registers `Rotation` as a numeric int subtype; no `thisLib.Rotation` assignment is needed since XML binds it via integer literal (e.g. `rotation="90"`). See [`packages/lib/src/library.ts`](../packages/lib/src/library.ts) for the pattern. Note the `apiVersion: 2` floor of OpenUI5 1.120. For older runtimes, omit the field or set `apiVersion: 1`.
 4. **Regenerate the `.gen.d.ts` interface files.** They hardcode `ui5/misc/util/...` imports; hand-editing is wrong. Install `@ui5/ts-interface-generator` in the extracted lib and run the generator from the lib root. Do the same whenever a control's metadata changes.
-5. **Rename the CSS class prefix** in the LESS files (`ui5MiscUtilAdvancedTablar*` to the consumer-chosen prefix). This is a consumer-facing rename: the `state` styling contract documented in the library README bakes the prefix into downstream app CSS, so pick a prefix the new library intends to keep.
+5. **Rename the CSS class prefix** in the LESS files and in the TS controls and renderers that write those class names (`ui5MiscUtilAdvancedTablar*` to the consumer-chosen prefix). This is a consumer-facing rename: the `state` styling contract documented in the library README bakes the prefix into downstream app CSS, so pick a prefix the new library intends to keep.
 6. **Rename CSS custom property namespaces** (`--ui5MiscUtilAdvancedTablar-*` / `--ui5MiscUtilAdvancedTablarCell-*`, `--ui5MiscUtilTablar-*` / `--ui5MiscUtilTablarCell-*`, `--ui5MiscUtilTote-*` / `--ui5MiscUtilToteSegment-*`, `--ui5MiscUtilDynamicGrid-*` / `--ui5MiscUtilDynamicGridCell-*` / `--ui5MiscUtilDynamicGridPlaceholder-*`) to the extracted lib's convention. These are public API; downstream overrides target them.
-7. **Update TS import paths** in the copied module from `ui5/misc/util/...` to the new namespace. `AdvancedTablarRenderer`, `TablarRenderer`, `AdvancedTablar.ts` and the corresponding siblings reference each other through the library namespace.
+7. **Rename the dotted namespace strings** in the copied sources to the new namespace: `@namespace` and `{@link}` JSDoc targets, `metadata.library: "ui5.misc.util"`, metadata `type: "ui5.misc.util.*"` strings, the `Renderer.extend` name in `ScannerInputRenderer.ts`, log component names, and `Lib.getResourceBundleFor("ui5.misc.util")`. Imports between the copied files are relative and need no change.
 
 ### 4. Manual integration
 
@@ -106,24 +112,25 @@ Copy the module's built resources into the application's `webapp/` folder and ex
 What to copy:
 
 - All transpiled `.js` files under the module's namespace path (e.g. `dist/resources/ui5/misc/util/dialog/*.js`).
-- **For `gridvis/*` controls also copy the theme output**: `dist/resources/ui5/misc/util/themes/base/{library.css, library-RTL.css, library-parameters.json}` and the same under `themes/sap_horizon/`. Without them the control renders unstyled.
+- **For `gridvis/*` controls also copy the theme output**: `dist/resources/ui5/misc/util/themes/base/{library.css, library-RTL.css, library-parameters.json}` and the same under `themes/sap_horizon/`, `themes/sap_horizon_dark/`, `themes/sap_horizon_hcb/` and `themes/sap_horizon_hcw/`. Without them the control renders unstyled.
+- **For `advancedtablar`, `tablar` and `dynamicgrid` also copy** `dist/resources/ui5/misc/util/messagebundle*.properties`.
 - Skip `library-preload.js`, `library.js`, `manifest.json`, and `.library`. These are library-scoped and will clash with the consuming app. Load the individual module files directly, or build a fresh preload if the request count matters.
 
-For `gridvis/*` controls the app bootstrap (or a `Component.init`) must additionally call `DataType.registerEnum(...)` for each enum the copied control uses; in a manual-integration flow there is no library entry point to do it automatically. (`scanner/ScannerInput` ships no enums of its own and so needs no `registerEnum` call.) At that point, path 3 is usually less work.
+For `gridvis/*` controls the app bootstrap (or a `Component.init`) must additionally call `DataType.registerEnum(...)` for each string enum the copied control uses and, for `advancedtablar`, the `DataType.createType("ui5.misc.util.gridvis.advancedtablar.Rotation", ..., DataType.getType("int"))` block from `library.ts`; in a manual-integration flow there is no library entry point to do it automatically. (`scanner/ScannerInput` ships no enums of its own and so needs no `registerEnum` call.) At that point, path 3 is usually less work.
 
 ## API Compatibility Reference
 
-When extracting modules for use with UI5 versions below 1.127, the following APIs (used internally) require replacement:
+When extracting modules for a UI5 version older than an API's **Since** value, replace it with the legacy equivalent:
 
-| 1.120+ API                               | Pre-1.120 equivalent                                                        | Since |
+| API used internally                      | Legacy equivalent                                                           | Since |
 | ---------------------------------------- | --------------------------------------------------------------------------- | ----- |
 | `Element.getElementById(id)`             | `Core.byId(id)` (deprecated 1.119)                                          | 1.119 |
-| `Element.getActiveElement()`             | `document.activeElement` + manual lookup                                    | 1.119 |
 | `Element.closestTo(domRef)`              | `jQuery(domRef).control(0)` or `sap.ui.getCore().byId(...)` walk            | 1.106 |
 | `Localization.getRTL()`                  | `sap.ui.getCore().getConfiguration().getRTL()` (deprecated 1.119)           | 1.120 |
 | `ControlBehavior.getAnimationMode()`     | `sap.ui.getCore().getConfiguration().getAnimationMode()` (deprecated 1.120) | 1.120 |
 | `Lib.init({ apiVersion: 2 })`            | `Lib.init({ apiVersion: 1 })` (proxy-based namespace, default pre-1.120)    | 1.120 |
-| `Lib.init()`                             | `sap.ui.getCore().initLibrary()` (deprecated 1.118)                         | 1.118 |
+| `Lib.init()`                             | `sap.ui.getCore().initLibrary()` (deprecated 1.119)                         | 1.118 |
+| `Lib.load({ name })`                     | `sap.ui.getCore().loadLibrary(name, { async: true })` (deprecated 1.119)    | 1.118 |
 | `Lib.getResourceBundleFor(name)`         | `sap.ui.getCore().getLibraryResourceBundle(name)` (deprecated 1.119)        | 1.118 |
 | `Messaging.addMessages()`                | `sap.ui.getCore().getMessageManager().addMessages()` (deprecated 1.118)     | 1.118 |
 | `Messaging.removeMessages()`             | `sap.ui.getCore().getMessageManager().removeMessages()`                     | 1.118 |
@@ -137,4 +144,4 @@ When extracting modules for use with UI5 versions below 1.127, the following API
 
 ## Internal API Dependencies
 
-No internal UI5 APIs are currently in use. All modules rely on the public surface; extraction requires no private-API escape hatches.
+`scanner/ScannerInput.ts` imports `sap/base/util/restricted/_debounce` (`@private @ui5-restricted`, since 1.71; it has no public typings, hence the `@ts-expect-error`). When extracting to a runtime where that module is missing or has changed, swap in a local debounce that supports `cancel()`. All other modules use only the public surface.

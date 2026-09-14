@@ -1,7 +1,6 @@
 ---
 status: draft
 date: 2026-04-30
-related_spec: docs/specs/2026-04-22-websocket-layered-redesign-design.md
 ---
 
 # WebSocket-to-OData bridge: library module or consumer concern?
@@ -12,19 +11,19 @@ related_spec: docs/specs/2026-04-22-websocket-layered-redesign-design.md
 
 Real EWM workflows (HU lock/unlock, bin status change, putaway-task assignment) arrive over SAP PCP WebSocket channels, not by polling. When an inbound WS frame signals that server-side state has changed, the consuming UI5 app needs to refresh its OData bindings. The library ships `WebSocketService` (transport) and `WebSocketActionRouter` (action dispatch) but nothing that bridges an inbound action to an OData cache-bust or a `requestSideEffects` call on a V4 binding.
 
-This gap was flagged in the "Open follow-ups" section of the layered redesign spec. This spec decides whether the library should close it with new code or document it as a consumer responsibility with a recipe.
+This gap was flagged in the "Open follow-ups" section of the [layered redesign spec](2026-04-22-websocket-layered-redesign-design.md). This spec decides whether the library should close it with new code or document it as a consumer responsibility with a recipe.
 
 ## Constraints
 
 **FLP lifecycle.** `WebSocketService` instances are component-scoped and torn down in `Component.exit()`. In a Fiori Launchpad, the module registry is page-scoped, so module-level closures survive across app restarts. Any bridge object that references both a WS service and an OData binding must be component-scoped and torn down in `exit()` to avoid callbacks firing into a stale component after the app is destroyed and restarted.
 
-**V4 model semantics.** The V4 `ODataListBinding.requestSideEffects(paths)` method is the targeted invalidation entry point. The call must be made on a specific binding instance, not on the model. The consuming app knows which binding to refresh (warehouse order list, HU aggregation, bin occupancy view); a library module would have to be told. Alternatively, a blanket `ODataModel.refresh()` invalidates all bindings on the model: simpler, but more network traffic and more re-renders.
+**V4 model semantics.** The V4 `Context#requestSideEffects(paths)` method, called on a list binding's header context (`getHeaderContext()`), is the targeted invalidation entry point. The call must be made on a specific binding's context, not on the model. The consuming app knows which binding to refresh (warehouse order list, HU aggregation, bin occupancy view); a library module would have to be told. Alternatively, a blanket `ODataModel.refresh()` invalidates all bindings on the model: simpler, but more network traffic and more re-renders.
 
 **Consumer-specific message shapes.** EWM PCP channels do not have a single canonical frame shape. The `action` PCP header field is a convention this library established, not a protocol standard. Real ABAP push channel implementations vary: some use a different PCP header name, some put the topic in a JSON body field, some send opaque XML. Any library-level bridge must either be shape-agnostic (delegating dispatch to a consumer callback) or must make assumptions that are wrong for a non-trivial fraction of real deployments.
 
 **Library carve-out.** The library's stated design intent is infrastructure for binding contracts, not domain orchestration. `ODataV2ModelPromisifier` wraps a framework API to make it usable; it does not decide which entity sets to read or what business logic follows a response. `WebSocketActionRouter` establishes action dispatch; it does not decide what those actions mean. A bridge that says "when action X arrives, refresh binding Y" encodes business semantics at the intersection of both domains, adding no infrastructure value: both the WS listener and the `requestSideEffects` call are single-line framework calls the consumer writes directly.
 
-## Option A: build a MessageBus aggregate
+## Option A: build an `ODataPushBridge` library class
 
 ### API sketch
 
@@ -61,23 +60,22 @@ bridge.addRule("BIN_STATUS_CHANGE", ["*"]);
 
 ### Recipe sketch
 
-Add a prose section to the lib README's `### websocket` block and `### odata` block, cross-linked, under the heading "Bridging push events to OData bindings." The demo-app README `## websocket` section gets the full recipe with EWM context.
+Add a section to the lib README's `### websocket` block under the heading "Bridging push events to OData bindings," cross-referenced from `### odata`. The demo-app README `## websocket` section gets a short EWM-context paragraph linking to it.
 
 V4 path, typical case:
 
 ```ts
-// In Component.init(). All three objects are component-scoped;
-// destroy order in exit(): bridge rules are just action registrations,
-// so unregistering or destroying the router is sufficient cleanup.
+// In Component.init(): the router is component-scoped; destroy it before the service in exit().
 this._wsRouter = new WebSocketActionRouter(this._wsService);
 
-const huListBinding = (this.getRootControl() as View)
-	.byId("huList")
-	.getBinding("items") as ODataListBinding;
-
-// Targeted refresh: only the affected navigation paths are re-fetched.
+// Targeted refresh: re-reads the structural properties of this binding's rows.
+// The binding is looked up when the action fires: with IAsyncContentCreation
+// the root view is not yet aggregated while init() runs.
 this._wsRouter.registerAction("HU_LOCK", () => {
-	huListBinding.requestSideEffects(["*"]);
+	const list = (this.getRootControl() as View | null)?.byId("huList");
+	void (list?.getBinding("items") as ODataListBinding | undefined)
+		?.getHeaderContext()
+		?.requestSideEffects(["*"]);
 });
 
 // Blanket refresh: use when the affected binding is not known at
@@ -101,14 +99,17 @@ For consumers that sit at the transport layer instead of the router:
 this._wsService.attachMessage((event) => {
 	const action = event.getParameter("pcpFields")?.["action"];
 	if (action === "HU_LOCK") {
-		huListBinding.requestSideEffects(["*"]);
+		const list = (this.getRootControl() as View | null)?.byId("huList");
+		void (list?.getBinding("items") as ODataListBinding | undefined)
+			?.getHeaderContext()
+			?.requestSideEffects(["*"]);
 	}
 });
 ```
 
 ### Where the recipe lives
 
-The lib README `### websocket` section gets a brief paragraph, and `### odata` gets a one-sentence cross-reference. The demo-app README `## websocket` section gets the full recipe with EWM framing, as a stub ("Demo view: TBD") until a dedicated demo view is wired up, matching the style of the existing websocket stub.
+The lib README `### websocket` section gets the recipe, and `### odata` gets a one-sentence cross-reference. The demo-app README `## websocket` section gets a short EWM-framing paragraph that links to the lib README recipe. It has no snippet until the pattern is wired into a demo view, because demo-app README snippets must trace to a real file in `packages/demo-app/webapp/`.
 
 No new source files. No new imports. No new test surface.
 
@@ -118,7 +119,7 @@ The library's intentional carve-out is infrastructure for binding contracts, not
 
 Specific reasons Option B wins:
 
-**No shared algorithmic value.** The bridge body is `router.registerAction(name, () => binding.requestSideEffects(paths))`. One line per rule. A library class adds more code than it removes.
+**No shared algorithmic value.** The bridge body is `router.registerAction(name, () => binding.getHeaderContext()?.requestSideEffects(paths))`. One line per rule. A library class adds more code than it removes.
 
 **Binding lifecycle stays with the consumer regardless.** A library bridge class does not absorb the binding's lifecycle; the consumer still tracks when bindings are created and destroyed. The library class adds overhead without removing responsibility.
 
@@ -137,6 +138,6 @@ Update `packages/lib/README.md`:
 
 Update `packages/demo-app/README.md`:
 
-3. In `## websocket`: add a "Recipe: bridging push events to OData bindings" subsection after the existing action-router recipe, with EWM scenario framing. Stub the "Demo view:" line as TBD until a demo view is wired up.
+3. In `## websocket`: add a "Recipe: bridging push events to OData bindings" subsection after the existing action-router recipe, with EWM scenario framing and a link to the lib README recipe (no snippet until a demo view wires the pattern).
 
 No new source files, no new tests. The README changes are the complete deliverable.
