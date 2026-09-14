@@ -678,8 +678,8 @@ QUnit.test(
 	},
 );
 
-// The mocks above assume when a real sap.m.Popover moves focus relative to
-// afterClose. These run the real control so a framework timing change fails here.
+// The mock tests above assume how a real sap.m.Popover orders focus and
+// afterClose. These use the real control so a framework timing change fails here.
 const openRealPopover = async (sandbox: sinon.SinonSandbox, assert: Assert) => {
 	const opener = new Button({ text: "Open" });
 	const outside = new Input();

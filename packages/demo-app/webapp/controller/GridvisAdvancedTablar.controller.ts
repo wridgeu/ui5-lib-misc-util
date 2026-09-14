@@ -186,9 +186,8 @@ export default class GridvisAdvancedTablar extends BaseController {
 			);
 			return;
 		}
-		// Overlap is equally permissive (lib README, Placement contract): the
-		// cells stack silently in paint order. `checkPlacement` is the public way
-		// to ask the control; it expects post-rotation spans, like `eff`.
+		// Overlaps are accepted too and stack in paint order. `checkPlacement`
+		// expects post-rotation spans, like `eff`.
 		const { collidingItems } = advancedtablar.checkPlacement(
 			item.getColumn(),
 			item.getRow(),

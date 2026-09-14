@@ -370,12 +370,7 @@ export default class MessageHandler extends MessageProcessor {
 	protected mMessages: Record<string, Message[]> | null = null;
 	private _destroyed = false;
 	private _modelSubscriptions: Map<MessageProcessor, IModelSubscription> = new Map();
-	/**
-	 * Change binding on the global MessageModel, shared by every dedupe
-	 * subscription. `messageChange` fires after `Messaging` already removed
-	 * the event's `oldMessages`, so the model has to be watched beforehand
-	 * to know whether a replaced message was live.
-	 */
+	/** Change binding on the global MessageModel, shared by every dedupe subscription. */
 	private _liveBinding: PropertyBinding | null = null;
 	/**
 	 * Every message seen in the MessageModel since it last settled (one
