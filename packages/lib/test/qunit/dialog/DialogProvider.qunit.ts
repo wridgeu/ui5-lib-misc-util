@@ -1,12 +1,15 @@
+import Button from "sap/m/Button";
+import Input from "sap/m/Input";
+import Popover from "sap/m/Popover";
 import Controller from "sap/ui/core/mvc/Controller";
 import Fragment from "sap/ui/core/Fragment";
 import Lib from "sap/ui/core/Lib";
+import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 import DialogProvider from "ui5/misc/util/dialog/DialogProvider";
 
 import type Component from "sap/ui/core/Component";
 import type Dialog from "sap/m/Dialog";
 import type Control from "sap/ui/core/Control";
-import type Popover from "sap/m/Popover";
 import type View from "sap/ui/core/mvc/View";
 import type AbstractDialogController from "ui5/misc/util/dialog/AbstractDialogController";
 
@@ -672,6 +675,72 @@ QUnit.test(
 		);
 
 		provider.destroy();
+	},
+);
+
+// The mocks above assume when a real sap.m.Popover moves focus relative to
+// afterClose. These run the real control so a framework timing change fails here.
+const openRealPopover = async (sandbox: sinon.SinonSandbox, assert: Assert) => {
+	const opener = new Button({ text: "Open" });
+	const outside = new Input();
+	opener.placeAt("qunit-fixture");
+	outside.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	const popover = new Popover({ content: new Button({ text: "Inside" }) });
+	sandbox.stub(Fragment, "load").resolves(popover);
+	const provider = new DialogProvider(asComponent(), {
+		id: "realPopover",
+		rootView: createMockView(),
+		dockingControl: opener,
+		configuration: { fragmentName: "RealPopover" },
+	});
+
+	opener.focus();
+	const opened = new Promise((resolve) => popover.attachEventOnce("afterOpen", resolve));
+	await provider.open();
+	await opened;
+	assert.ok(
+		popover.getDomRef()?.contains(document.activeElement),
+		"precondition: focus is inside",
+	);
+
+	const closed = new Promise((resolve) => provider.attachEventOnce("CLOSE", resolve));
+	const cleanup = () => {
+		provider.destroy();
+		opener.destroy();
+		outside.destroy();
+	};
+	return { opener, outside, provider, closed, cleanup };
+};
+
+QUnit.test(
+	"real Popover: focus stays on the outside control after an autoclose",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const { outside, closed, cleanup } = await openRealPopover(this, assert);
+
+		outside.focus();
+		await closed;
+
+		assert.strictEqual(document.activeElement, outside.getFocusDomRef(), "focus stays outside");
+		cleanup();
+	},
+);
+
+QUnit.test(
+	"real Popover: close() returns focus to the opener",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const { opener, provider, closed, cleanup } = await openRealPopover(this, assert);
+
+		provider.close();
+		await closed;
+
+		assert.strictEqual(
+			document.activeElement,
+			opener.getFocusDomRef(),
+			"focus is on the opener",
+		);
+		cleanup();
 	},
 );
 

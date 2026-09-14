@@ -83,6 +83,21 @@ QUnit.test(
 	},
 );
 
+// Lib.init falls back to a sync load, with a warning, for every dependency
+// whose library.js has not run yet, so library.ts must import them first.
+QUnit.module("gridvis library: dependencies");
+
+QUnit.test("Lib.init finds every dependency already initialized", (assert: Assert) => {
+	assert.ok(Log.getLevel() >= Log.Level.WARNING, "precondition: warnings are recorded");
+	assert.deepEqual(
+		Log.getLogEntries()
+			.map((entry) => entry.message)
+			.filter((message) => message.startsWith("Dependency from ui5.misc.util to ")),
+		[],
+		"no unresolved-dependency warning",
+	);
+});
+
 // ThemeManager does not fall back to `base` for `sap_*` themes, so a missing
 // theme folder leaves every gridvis control unstyled under that theme.
 QUnit.module("gridvis library: theme CSS");
