@@ -975,7 +975,12 @@ export default class MessageHandler extends MessageProcessor {
 	private _dedupeKey(message: Message, normalizePunctuation: boolean): string {
 		let text = message.getMessage();
 		if (normalizePunctuation) {
-			text = text.replace(/[.!?;:,]+$/, "");
+			// Backward scan instead of `/[.!?;:,]+$/`: the anchored regex
+			// backtracks quadratically on a long punctuation run that is
+			// followed by a non-punctuation char.
+			let end = text.length;
+			while (end > 0 && ".!?;:,".includes(text[end - 1]!)) end--;
+			text = text.slice(0, end);
 		}
 		// Join all targets with a separator UI5 binding paths cannot contain,
 		// so two messages with the same type+text but different targets (e.g.

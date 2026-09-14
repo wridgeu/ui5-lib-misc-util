@@ -1250,6 +1250,29 @@ QUnit.test(
 );
 
 QUnit.test(
+	"normalizePunctuation strips a long punctuation run in linear time",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(MessageBox, "error");
+		const handler = new MessageHandler();
+		const model = new JSONModel();
+
+		handler.attachToModel(model, { normalizePunctuation: true });
+
+		// A long punctuation run followed by a non-punctuation char made the
+		// old `/[.!?;:,]+$/` regex backtrack quadratically (seconds at 100k).
+		const text = ".".repeat(100_000) + "a";
+		const start = performance.now();
+		Messaging.updateMessages([], [makeMessage({ text, target: "/x", processor: model })]);
+		const elapsed = performance.now() - start;
+
+		assert.ok(elapsed < 500, `dedupe key computed in ${Math.round(elapsed)} ms`);
+
+		handler.destroy();
+		model.destroy();
+	},
+);
+
+QUnit.test(
 	"dedupe=false lets duplicate messages through",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const boxStub = this.stub(MessageBox, "error");
