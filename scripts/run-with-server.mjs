@@ -10,7 +10,7 @@
  * @see {@link ../packages/lib/test/wdio-qunit.conf.ts} QUnit config
  */
 import { spawn, execSync } from "node:child_process";
-import { platform } from "node:os";
+import { constants, platform } from "node:os";
 
 const args = process.argv.slice(2);
 
@@ -56,8 +56,9 @@ async function waitForServer(url, maxAttempts = 60) {
  *   the entire group (npm + ui5 serve + any children).
  *
  * @param {import("node:child_process").ChildProcess} proc Process to kill
+ * @param {NodeJS.Signals} [signal="SIGTERM"] Signal sent to the Unix process group
  */
-function killProcessTree(proc) {
+function killProcessTree(proc, signal = "SIGTERM") {
 	if (platform() === "win32") {
 		try {
 			execSync(`taskkill /pid ${proc.pid} /T /F`, { stdio: "ignore" });
@@ -66,7 +67,7 @@ function killProcessTree(proc) {
 		}
 	} else {
 		try {
-			process.kill(-proc.pid, "SIGTERM");
+			process.kill(-proc.pid, signal);
 		} catch {
 			// Fallback: kill the direct process if group kill fails
 			// (e.g., process already exited or not a group leader)
@@ -100,12 +101,17 @@ const server = spawn(`npm run ${serverScript}`, {
 server.stdout.pipe(process.stdout);
 server.stderr.pipe(process.stderr);
 
-// Node exits on SIGINT/SIGTERM without running the finally below, and the
-// detached Unix server group does not receive the terminal signal itself.
-for (const sig of ["SIGINT", "SIGTERM"]) {
+// Node exits on these signals without running the finally below, and the
+// detached Unix process groups do not receive the terminal signal themselves.
+// Windows delivers console events to the whole attached tree already.
+let test;
+for (const sig of isWin ? ["SIGINT", "SIGTERM"] : ["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT"]) {
 	process.on(sig, () => {
+		// Forward the received signal so the runner's own handler (e.g. wdio's
+		// graceful SIGINT shutdown) still runs.
+		if (test && !isWin) killProcessTree(test, sig);
 		killProcessTree(server);
-		process.exit(sig === "SIGINT" ? 130 : 143);
+		process.exit(128 + constants.signals[sig]);
 	});
 }
 
@@ -117,9 +123,14 @@ if (!isWin) server.unref();
 try {
 	await waitForServer(readyUrl);
 
-	const test = spawn(`npm run ${testScript}`, {
+	test = spawn(`npm run ${testScript}`, {
 		stdio: "inherit",
 		shell: true,
+		// On Unix, create a process group so the signal handler can kill the
+		// whole test tree, not just the shell wrapper. The group lives in a new
+		// session without a controlling terminal, so terminal signals (Ctrl+C,
+		// Ctrl+\, hangup) reach the test only through that handler.
+		detached: !isWin,
 	});
 
 	const code = await new Promise((resolve) => test.on("close", resolve));
