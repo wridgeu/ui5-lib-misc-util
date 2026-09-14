@@ -451,6 +451,66 @@ QUnit.test(
 	},
 );
 
+for (const cacheMode of ["destroy", "reuse"] as const) {
+	for (const overlayType of ["Dialog", "Popover"] as const) {
+		QUnit.test(
+			`${overlayType}, ${cacheMode} mode: close() during onData ends the cycle without showing the overlay`,
+			async (assert: Assert) => {
+				const view = createOwnerView();
+				const anchor = new Button({ text: "anchor" });
+				anchor.placeAt("qunit-fixture");
+				await nextUIUpdate();
+				let releaseOnData!: () => void;
+				const onDataGate = new Promise<void>((r) => {
+					releaseOnData = r;
+				});
+				const provider = openProvider(view, {
+					overlayType,
+					dockingControl: anchor,
+					cacheMode,
+					onData: () => onDataGate,
+				} as Partial<DialogOpenProperties>);
+				let beforeOpenCount = 0;
+				let closeCount = 0;
+				provider.onPersistent("beforeOpen", () => {
+					beforeOpenCount += 1;
+				});
+				provider.attachEvent("CLOSE", () => {
+					closeCount += 1;
+				});
+
+				const opening = provider.open();
+				provider.close();
+				releaseOnData();
+				await opening;
+
+				assert.strictEqual(beforeOpenCount, 0, "beforeOpen never fired");
+				assert.strictEqual(closeCount, 1, "CLOSE fired once");
+				if (cacheMode === "destroy") {
+					assert.strictEqual(
+						internals(provider)._dialog === null,
+						true,
+						"Overlay destroyed",
+					);
+					assert.strictEqual(view.getDependents().length, 0, "Owner has no dependents");
+				} else {
+					await provider.open();
+					assert.strictEqual(
+						internals(provider)._dialog?.isOpen(),
+						true,
+						"The cached overlay opens on the next open()",
+					);
+					assert.strictEqual(closeCount, 1, "Re-open fired no extra CLOSE");
+				}
+
+				provider.destroy();
+				anchor.destroy();
+				view.destroy();
+			},
+		);
+	}
+}
+
 QUnit.test("reuse mode without onData logs a one-time warning", async (assert: Assert) => {
 	const view = createOwnerView();
 	// `Log.getLogger(name)` returns a fresh Logger instance per call (not

@@ -490,10 +490,8 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					if (this._isOpened) {
 						// Re-open of a still-open overlay: close it for real, see below.
 						this._closeOverlay();
-					} else if (!this._closeFired) {
-						this._closeFired = true;
-						this.onClose();
-						this.fireEvent("CLOSE");
+					} else {
+						this._endCycle();
 					}
 					return;
 				}
@@ -615,6 +613,13 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					);
 				}
 
+				if (this._cancelPending) {
+					// close() arrived during an await above: end the cycle unshown.
+					this._cancelPending = false;
+					this._endCycle();
+					return;
+				}
+
 				this._openOverlay();
 
 				if (this._cancelPending) {
@@ -708,10 +713,8 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					// `onClose()` would leave the opened overlay on screen.
 					this._isOpened = true;
 					this._closeOverlay();
-				} else if (!this._closeFired) {
-					this._closeFired = true;
-					this.onClose();
-					this.fireEvent("CLOSE");
+				} else {
+					this._endCycle();
 				}
 				return;
 			}
@@ -887,13 +890,16 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		}
 
 		for (const eventType of this._closeEvents) {
-			dialog.attachEvent(eventType, () => {
-				if (this._closeFired) return;
-				this._closeFired = true;
-				this.onClose();
-				this.fireEvent("CLOSE");
-			});
+			dialog.attachEvent(eventType, () => this._endCycle());
 		}
+	}
+
+	/** Ends the current cycle once: runs `onClose()`, then fires the provider's `CLOSE`. */
+	private _endCycle(): void {
+		if (this._closeFired) return;
+		this._closeFired = true;
+		this.onClose();
+		this.fireEvent("CLOSE");
 	}
 
 	private _openOverlay(): void {
