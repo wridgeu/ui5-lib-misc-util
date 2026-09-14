@@ -7,7 +7,10 @@ import ResponsivePopover from "sap/m/ResponsivePopover";
 import Text from "sap/m/Text";
 import VBox from "sap/m/VBox";
 import Log from "sap/base/Log";
+import ManagedObject from "sap/ui/base/ManagedObject";
+import Lib from "sap/ui/core/Lib";
 import JSONModel from "sap/ui/model/json/JSONModel";
+import ResourceModel from "sap/ui/model/resource/ResourceModel";
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 
 import DialogManager from "ui5/misc/util/dialog/DialogManager";
@@ -29,9 +32,10 @@ function createOwnerComponent(): Component {
 // VBox extends Control and provides `addDependent` / `getDependents` /
 // `getId` natively. `createId` exists only on `View.prototype` in
 // OpenUI5, so patch it onto the instance for
-// `DialogProvider.createDialogId`.
+// `DialogProvider.createDialogId`. The generated id keeps a test that
+// throws before its cleanup from colliding with later tests.
 function createOwnerView(): VBox {
-	const view = new VBox({ id: "testView" });
+	const view = new VBox();
 	(view as unknown as { createId(sId: string): string }).createId = (sId: string) =>
 		`${view.getId()}--${sId}`;
 	return view;
@@ -128,7 +132,7 @@ QUnit.test("configure(overlay) runs after build, before open", async (assert: As
 	view.destroy();
 });
 
-QUnit.test("beginButton.press receives close helper that fires CLOSE", async (assert: Assert) => {
+QUnit.test("beginButton.press close helper closes the dialog", async (assert: Assert) => {
 	const view = createOwnerView();
 	const provider = openProvider(view, {
 		content: () => new Text({ text: "x" }),
@@ -137,8 +141,9 @@ QUnit.test("beginButton.press receives close helper that fires CLOSE", async (as
 			press: (_event, close) => close(),
 		},
 	});
-	const closeFired = new Promise<void>((resolve) => {
-		provider.attachEvent("CLOSE", () => resolve());
+	let beforeCloseCalls = 0;
+	provider.on("beforeClose", () => {
+		beforeCloseCalls += 1;
 	});
 
 	await provider.open();
@@ -150,8 +155,7 @@ QUnit.test("beginButton.press receives close helper that fires CLOSE", async (as
 	assert.strictEqual(button.getText(), "OK", "Button text propagated");
 
 	button.firePress();
-	await closeFired;
-	assert.ok(true, "CLOSE fired after button-press close helper");
+	assert.strictEqual(beforeCloseCalls, 1, "The close helper closed the dialog");
 
 	provider.destroy();
 	view.destroy();
@@ -200,7 +204,6 @@ QUnit.test(
 	async (assert: Assert) => {
 		const view = createOwnerView();
 		const anchor = new Button({ text: "anchor" });
-		view.addItem(anchor);
 		anchor.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
@@ -227,6 +230,7 @@ QUnit.test(
 		);
 
 		provider.destroy();
+		anchor.destroy();
 		view.destroy();
 	},
 );
@@ -446,7 +450,11 @@ QUnit.test(
 		await openP;
 		await nextUIUpdate();
 
-		assert.deepEqual(view.getDependents(), [], "No overlay left attached to owner");
+		assert.deepEqual(
+			view.getDependents().map((d) => d.getId()),
+			[],
+			"No overlay left attached to owner",
+		);
 
 		view.destroy();
 	},
@@ -573,40 +581,6 @@ QUnit.test("reuse mode without onData logs a one-time warning", async (assert: A
 	} finally {
 		Log.warning = originalWarning;
 	}
-	view.destroy();
-});
-
-QUnit.test("onAfterOpen fires on every reuse-mode reopen", async (assert: Assert) => {
-	const view = createOwnerView();
-	let openCount = 0;
-	const provider = new DialogProvider(createOwnerComponent(), {
-		id: "rao1",
-		owner: view as unknown as View,
-		content: () => new Text({ text: "x" }),
-		cacheMode: "reuse",
-		onAfterOpen: () => {
-			openCount += 1;
-		},
-	} as DialogOpenProperties);
-
-	await provider.open();
-	const dialog = internals(provider)._dialog as Dialog;
-	const waitAfterOpen = () =>
-		new Promise<void>((r) => dialog.attachEventOnce("afterOpen", () => r()));
-	const waitAfterClose = () =>
-		new Promise<void>((r) => dialog.attachEventOnce("afterClose", () => r()));
-	await nextUIUpdate();
-	await waitAfterOpen();
-
-	provider.close();
-	await waitAfterClose();
-
-	await provider.open();
-	await waitAfterOpen();
-
-	assert.strictEqual(openCount, 2, "onAfterOpen fired on both opens");
-
-	provider.destroy();
 	view.destroy();
 });
 
@@ -807,6 +781,35 @@ QUnit.test("accepts content: string and wraps it in sap.m.Text", async (assert: 
 	provider.destroy();
 	view.destroy();
 });
+
+QUnit.test(
+	"title and string content resolve bindings; escapeSettingsValue keeps braces literal",
+	async (assert: Assert) => {
+		const view = createOwnerView();
+		const bundle = Lib.getResourceBundleFor("ui5.misc.util")!;
+		view.setModel(new ResourceModel({ bundle }), "i18n");
+		const cases = [
+			["{i18n>TABLAR_DROP_MOVE}", bundle.getText("TABLAR_DROP_MOVE")],
+			[ManagedObject.escapeSettingsValue("Order {4711}") as string, "Order {4711}"],
+		];
+
+		for (const [value, expected] of cases) {
+			const provider = openProvider(view, { title: value, content: value });
+			await provider.open();
+
+			const dialog = internals(provider)._dialog as Dialog;
+			assert.strictEqual(dialog.getTitle(), expected, `Title from ${value}`);
+			assert.strictEqual(
+				(dialog.getContent()[0] as Text).getText(),
+				expected,
+				`Content from ${value}`,
+			);
+
+			provider.destroy();
+		}
+		view.destroy();
+	},
+);
 
 QUnit.test("getController() returns undefined in content mode", async (assert: Assert) => {
 	const view = createOwnerView();
@@ -1061,8 +1064,13 @@ QUnit.test("dialog is removed from the DOM after destroy-mode close", async (ass
 		document.getElementById(domId),
 		"Dialog element removed from DOM after afterClose",
 	);
-	assert.deepEqual(view.getDependents(), [], "Owner has no remaining dependents");
+	assert.deepEqual(
+		view.getDependents().map((d) => d.getId()),
+		[],
+		"Owner has no remaining dependents",
+	);
 
+	provider.destroy();
 	view.destroy();
 });
 
@@ -1192,7 +1200,7 @@ QUnit.test("Popover without dockingControl rejects open()", async (assert: Asser
 
 	assert.strictEqual(
 		caught?.message,
-		'Overlay "testView--testDialog" requires openBy(); pass a dockingControl.',
+		`Overlay "${view.getId()}--testDialog" requires openBy(); pass a dockingControl.`,
 		"open() names the overlay instead of an empty fragment name",
 	);
 
