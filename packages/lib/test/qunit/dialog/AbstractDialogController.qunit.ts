@@ -27,16 +27,16 @@ interface MockControl {
 
 const asControl = (c: MockControl) => c as unknown as Control;
 
+const ConcreteController = AbstractDialogController.extend("test.ConcreteDialogController", {
+	onData() {},
+}) as unknown as new () => InstanceType<typeof AbstractDialogController>;
+
 // ============================================================
 // Module: AbstractDialogController
 // ============================================================
 QUnit.module("AbstractDialogController");
 
 QUnit.test("setOwnerComponent and getOwnerComponent", (assert: Assert) => {
-	const ConcreteController = AbstractDialogController.extend("test.ConcreteDialogController", {
-		onData() {},
-	}) as unknown as new () => InstanceType<typeof AbstractDialogController>;
-
 	const ctrl = new ConcreteController();
 	const mockComponent = { getId: () => "testComponent" } as unknown as Component;
 
@@ -45,20 +45,12 @@ QUnit.test("setOwnerComponent and getOwnerComponent", (assert: Assert) => {
 });
 
 QUnit.test("setFragmentId stores fragment ID", (assert: Assert) => {
-	const ConcreteController = AbstractDialogController.extend("test.ConcreteDialogController2", {
-		onData() {},
-	}) as unknown as new () => InstanceType<typeof AbstractDialogController>;
-
 	const ctrl = new ConcreteController();
 	ctrl.setFragmentId("myFragment");
 	assert.strictEqual(internals(ctrl).fragmentId, "myFragment", "Fragment ID stored");
 });
 
 QUnit.test("setRootControl and getRootControl", (assert: Assert) => {
-	const ConcreteController = AbstractDialogController.extend("test.ConcreteDialogController4", {
-		onData() {},
-	}) as unknown as new () => InstanceType<typeof AbstractDialogController>;
-
 	const ctrl = new ConcreteController();
 
 	assert.strictEqual(ctrl.getRootControl(), undefined, "undefined before setRootControl");
@@ -72,10 +64,6 @@ QUnit.test("setRootControl and getRootControl", (assert: Assert) => {
 });
 
 QUnit.test("fireDialogEvent delegates to control.fireEvent", (assert: Assert) => {
-	const ConcreteController = AbstractDialogController.extend("test.ConcreteDialogController3", {
-		onData() {},
-	}) as unknown as new () => InstanceType<typeof AbstractDialogController>;
-
 	const ctrl = new ConcreteController();
 	const mockControlShape: MockControl = {
 		fireEvent: sinon.spy(),

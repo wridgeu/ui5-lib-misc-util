@@ -91,38 +91,35 @@ QUnit.test(
 	},
 );
 
-QUnit.test("uses custom base paths when provided", (assert: Assert) => {
-	const mockComponent = asComponent({
-		getManifestEntry: () => "com.example.myapp",
-	});
+QUnit.test(
+	"uses custom base paths when provided",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(DialogProvider.prototype, "open").resolves();
+		const manager = new DialogManager(makeMockComponent(), {
+			fragmentBasePath: "fragments",
+			controllerBasePath: "controllers",
+		});
 
-	const manager = new DialogManager(mockComponent, {
-		fragmentBasePath: "fragments",
-		controllerBasePath: "controllers",
-	});
+		const provider = manager.open({
+			id: "myDialog",
+			rootView: makeMockRootView(),
+			configuration: { fragmentName: "MyDialog", controllerName: "MyController" },
+		}) as unknown as { _dialogModuleId: string; _controllerModuleId?: string };
 
-	const resolved = internals(manager)._resolveModuleId("MyDialog", "fragments");
-	assert.strictEqual(resolved, "com.example.myapp.fragments.MyDialog", "Custom base path used");
+		assert.strictEqual(
+			provider._dialogModuleId,
+			"com.example.myapp.fragments.MyDialog",
+			"Custom fragment base path used",
+		);
+		assert.strictEqual(
+			provider._controllerModuleId,
+			"com.example.myapp.controllers.MyController",
+			"Custom controller base path used",
+		);
 
-	manager.destroy();
-});
-
-QUnit.test("destroy completes without error", (assert: Assert) => {
-	const mockComponent = asComponent({
-		getManifestEntry: () => "com.example.myapp",
-	});
-
-	// `assert.expect(0)` + try/catch rather than `assert.ok(true)` so a
-	// silent throw inside destroy() fails the test instead of passing
-	// trivially.
-	assert.expect(0);
-	const manager = new DialogManager(mockComponent);
-	try {
 		manager.destroy();
-	} catch (error) {
-		assert.ok(false, `destroy() threw: ${String(error)}`);
-	}
-});
+	},
+);
 
 QUnit.test(
 	"open() throws after destroy() so a stale Promise continuation cannot load a fragment against a torn-down component",
@@ -188,11 +185,10 @@ QUnit.test(
 			"Only one provider is tracked in the internal map",
 		);
 
-		// Without the fix, the second open() would construct a second
-		// provider (+1 createDialogId call from the constructor) and
-		// leak it. Expected counts with the fix:
+		// Expected createDialogId calls:
 		//   open() call #1: 1 (manager) + 1 (ctor) = 2
 		//   open() call #2: 1 (manager) + 0         = 3
+		// A second provider would add a ctor call.
 		assert.strictEqual(
 			createIdSpy.callCount,
 			3,
@@ -571,14 +567,8 @@ QUnit.module("DialogManager - destroy() disposes all providers", {
 	afterEach: () => {
 		// Safety net in case a failing assertion prevents the test from
 		// reaching its own destroy() call. destroy() is idempotent.
-		if (disposeAllManager) {
-			try {
-				disposeAllManager.destroy();
-			} catch {
-				/* already disposed */
-			}
-			disposeAllManager = undefined;
-		}
+		disposeAllManager?.destroy();
+		disposeAllManager = undefined;
 	},
 });
 
@@ -748,11 +738,8 @@ QUnit.test(
 		const second = openDestroyDialog(closeLatestManager, rootView, "second");
 		const third = openDestroyDialog(closeLatestManager, rootView, "third");
 
-		// Out-of-order close: dismiss the middle dialog directly. Pre-fix
-		// PopupHandler.js bug: a blind pop() would remove the third id from
-		// the top of the stack while the actual middle dialog stayed in.
-		// The splice-by-id implementation must remove the second id at its
-		// real index (1), leaving [first, third].
+		// Out-of-order close: dismissing the middle dialog must splice its id
+		// at index 1 (a pop() would remove the top id), leaving [first, third].
 		second.close();
 
 		assert.strictEqual(
@@ -876,25 +863,12 @@ QUnit.test(
 			"Three dialogs tracked before destroy",
 		);
 
-		// Wrap in try/catch so a silent throw is surfaced; `_openOrder`
-		// length afterwards is the main observable invariant, but the
-		// "did destroy throw" bit is equally important.
-		let destroyThrew = false;
-		try {
-			closeLatestManager.destroy();
-		} catch (error) {
-			destroyThrew = true;
-			assert.ok(false, `destroy() with pending open dialogs threw: ${String(error)}`);
-		}
-		assert.notOk(destroyThrew, "destroy() with pending open dialogs completed without error");
+		closeLatestManager.destroy();
 
 		assert.strictEqual(
 			internals(closeLatestManager)._openOrder.length,
 			0,
 			"Stack is empty after destroy",
 		);
-
-		// Reassign so afterEach destroy() is a no-op on the already-disposed manager.
-		closeLatestManager = new DialogManager(makeMockComponent());
 	},
 );

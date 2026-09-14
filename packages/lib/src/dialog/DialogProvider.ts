@@ -93,7 +93,7 @@ export interface DialogOpenProperties {
 	data?: object | null;
 	/** Dialog configuration */
 	configuration: TDialogConfiguration;
-	/** Control to dock a Popover/ResponsivePopover to */
+	/** Control to dock a Popover/ResponsivePopover to (required for those; `open()` rejects without it) */
 	dockingControl?: Control;
 }
 
@@ -224,7 +224,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	// cycle.
 	private _pendingOnceRegistrations: {
 		eventType: string;
-		wrapped: (event?: Event) => void;
+		wrapped: (event: Event) => void;
 	}[] = [];
 
 	/**
@@ -308,7 +308,10 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 
 				if (this._cancelPending) {
 					this._cancelPending = false;
-					if (!this._closeFired) {
+					if (this._isOpened) {
+						// Re-open of a still-open overlay: close it for real, see below.
+						this._closeOverlay();
+					} else if (!this._closeFired) {
 						this._closeFired = true;
 						this.onClose();
 						this.fireEvent("CLOSE");
@@ -318,8 +321,11 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 
 				// Defensive: if close-path cleanup did not run (e.g. the previous
 				// cycle ended via an unusual path), remove any lingering
-				// non-persistent handlers before re-attaching deferred ones.
-				this._detachPendingOnceHandlers();
+				// non-persistent handlers before re-attaching deferred ones. Skip
+				// while still open: those handlers belong to the live cycle.
+				if (!this._isOpened) {
+					this._detachPendingOnceHandlers();
+				}
 
 				for (const handler of this._deferredEventHandlers) {
 					this._attachDeferredHandler(handler);
@@ -337,27 +343,35 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					// listener attached during open then handles `onClose()` +
 					// CLOSE on its own.
 					this._cancelPending = false;
-					if (this._hasCloseMethod()) {
-						(this._dialog as Dialog).close();
-					} else {
-						this._dialog.fireEvent("INTERNAL_CLOSE");
-					}
+					this._closeOverlay();
 				}
 				return;
 			}
 
+			// A destroy-mode provider re-opened after its close starts a fresh cycle.
+			this._closeFired = false;
+			this._exitCalled = false;
+
+			// Kept local until the fragment loads: `destroy()` must not call
+			// `onExit()` on a controller whose `onInit()` never ran.
+			let controller: AbstractDialogController | undefined;
 			if (this._controllerModuleId) {
-				this._controller = (await Controller.create({
-					name: this._controllerModuleId,
-				})) as AbstractDialogController;
+				// Run the factories as the owner component so the controller
+				// gets its manifest extensions and fragment controls get an owner.
+				controller = (await this._ownerComponent.runAsOwner(() =>
+					Controller.create({ name: this._controllerModuleId as string }),
+				)) as AbstractDialogController;
 				if (this._destroyed) return;
 			}
 
-			const loadedFragment = await Fragment.load({
-				id: this._dialogId,
-				name: this._dialogModuleId,
-				controller: this._controller,
-			});
+			const loadedFragment = (await this._ownerComponent.runAsOwner(() =>
+				Fragment.load({
+					id: this._dialogId,
+					name: this._dialogModuleId,
+					// Without a dialog controller, handlers resolve against the root view's.
+					controller: controller ?? this._rootView.getController(),
+				}),
+			)) as Control | Control[];
 
 			// `destroy()` may have fired while `Fragment.load` was in flight
 			// (typical FLP `Component.exit` race). Tear down the freshly loaded
@@ -381,6 +395,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				);
 			}
 			this._dialog = loadedFragment as OverlayControl;
+			this._controller = controller;
 
 			if (this._dependentTarget === "rootView") {
 				this._rootView.addDependent(this._dialog);
@@ -394,10 +409,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				this._controller.setRootControl(this._dialog);
 				this._controller.onInit();
 				await this._controller.onData(this._data);
-				if (this._destroyed) {
-					this._dialog.destroy();
-					return;
-				}
+				if (this._destroyed) return;
 				this._controller.onBeforeRendering();
 			}
 
@@ -443,7 +455,12 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 
 			if (this._cancelPending) {
 				this._cancelPending = false;
-				if (!this._closeFired) {
+				if (this._cacheMode === "reuse") {
+					// Same routing as the reuse re-open path: reuse-mode
+					// `onClose()` would leave the opened overlay on screen.
+					this._isOpened = true;
+					this._closeOverlay();
+				} else if (!this._closeFired) {
 					this._closeFired = true;
 					this.onClose();
 					this.fireEvent("CLOSE");
@@ -473,7 +490,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		}
 		const userCallback = handler.callback;
 		const eventType = handler.eventType;
-		const wrapped = (event?: Event) => {
+		const wrapped = (event: Event) => {
 			// `this._dialog` may already be null when an earlier listener on the
 			// same event triggered `onClose()` synchronously. That happens when
 			// the user registers `.on(CLOSE_EVENT, ...)` on the same name that
@@ -488,11 +505,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					(r) => r.wrapped !== wrapped,
 				);
 			}
-			// UI5 always passes an Event for non-synthetic dispatches; the only
-			// path that omits it is `fireEvent("INTERNAL_CLOSE")` for non-Dialog
-			// overlays, which never lands here because INTERNAL_CLOSE is routed
-			// through the close listener attached in open().
-			userCallback(event as Event);
+			userCallback(event);
 		};
 		this._dialog.attachEvent(eventType, wrapped);
 		this._pendingOnceRegistrations.push({ eventType, wrapped });
@@ -523,12 +536,20 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	private _openOverlay(): void {
 		if (!this._dialog) return;
 		this._openerElement = document.activeElement as HTMLElement | null;
-		// sap.m.Dialog restores focus internally; Popover/ResponsivePopover do not.
+		// sap.m.Popover.close() restores focus itself, but a light dismiss or
+		// a destroy while open does not; see onClose().
 		this._needsFocusRestore = "openBy" in this._dialog;
-		if ("openBy" in this._dialog && this._dockingControl) {
-			(this._dialog as Popover).openBy(this._dockingControl);
+		if ("openBy" in this._dialog) {
+			// Popover/ResponsivePopover have no open(); without a docking
+			// control they would silently never show.
+			if (!this._dockingControl) {
+				throw new Error(
+					`Fragment "${this._dialogModuleId}" root requires openBy(); pass a dockingControl.`,
+				);
+			}
+			this._dialog.openBy(this._dockingControl);
 		} else if ("open" in this._dialog) {
-			(this._dialog as Dialog).open();
+			this._dialog.open();
 		}
 	}
 
@@ -545,9 +566,13 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			this._cancelPending = true;
 			return;
 		}
+		this._closeOverlay();
+	}
+
+	private _closeOverlay(): void {
 		if (!this._dialog) return;
 		if (this._hasCloseMethod()) {
-			(this._dialog as Dialog).close();
+			this._dialog.close();
 		} else {
 			// Fire INTERNAL_CLOSE on the dialog so it flows through the
 			// unified cleanup listener attached in open(). This ensures
@@ -595,12 +620,14 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 
 		this._isOpened = false;
 
-		// Restore focus to the element that triggered the open.
-		// sap.m.Dialog handles focus restoration internally; only restore
-		// for Popover/ResponsivePopover which do not.
+		// Restore focus to the element that triggered the open, but only when
+		// focus fell to body (overlay destroyed while focused). sap.m.Dialog
+		// and Popover.close() restore focus themselves, and after a light
+		// dismiss the user has already moved focus elsewhere.
 		if (
 			this._needsFocusRestore &&
 			this._openerElement &&
+			(document.activeElement === null || document.activeElement === document.body) &&
 			document.body.contains(this._openerElement)
 		) {
 			this._openerElement.focus();
@@ -707,35 +734,37 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * ]);
 	 */
 	public once(eventType: string): Promise<Event> {
+		if (this._destroyed) {
+			return Promise.reject(
+				new Error(
+					`DialogProvider.once("${eventType}"): dialog closed before event was fired`,
+				),
+			);
+		}
 		const { promise, resolve, reject } = Promise.withResolvers<Event>();
-		let settled = false;
-
-		const eventHandler = (event: Event) => {
-			if (settled) return;
-			settled = true;
-			resolve(event);
-		};
 
 		if (this._isOpened && this._dialog) {
 			// Route through `_attachDeferredHandler` so the wrapper is tracked
 			// in `_pendingOnceRegistrations` and detached on close. See `on()`
 			// for the underlying reuse-mode leak this guards against.
-			this._attachDeferredHandler({ eventType, callback: eventHandler });
+			this._attachDeferredHandler({ eventType, callback: resolve });
 		} else {
-			this._deferredEventHandlers.push({ eventType, callback: eventHandler });
+			this._deferredEventHandlers.push({ eventType, callback: resolve });
 		}
 
 		// Reject on CLOSE if the awaited event has not fired first.
 		// Covers user-driven close, destroy(), and the destroy-driven
-		// cleanup DialogManager runs on a failed open.
+		// cleanup DialogManager runs on a failed open. Deferred one microtask
+		// so an awaited event that is also a closeEvent, whose close listener
+		// fires CLOSE before the once() handler runs, still resolves.
 		this.attachEventOnce("CLOSE", () => {
-			if (settled) return;
-			settled = true;
-			reject(
-				new Error(
-					`DialogProvider.once("${eventType}"): dialog closed before event was fired`,
-				),
-			);
+			queueMicrotask(() => {
+				reject(
+					new Error(
+						`DialogProvider.once("${eventType}"): dialog closed before event was fired`,
+					),
+				);
+			});
 		});
 
 		return promise;
@@ -789,6 +818,11 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			this.fireEvent("CLOSE");
 		}
 		this._detachPendingOnceHandlers();
+		// Same order as onClose(): onExit() runs while the fragment is alive.
+		if (this._controller && !this._exitCalled) {
+			this._exitCalled = true;
+			this._controller.onExit();
+		}
 		if (this._dialog) {
 			if (this._dependentTarget === "rootView") {
 				this._rootView.removeDependent(this._dialog);
@@ -798,9 +832,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			this._dialog.destroy();
 		}
 		if (this._controller) {
-			if (!this._exitCalled) {
-				this._controller.onExit();
-			}
 			this._controller.setRootControl(undefined);
 			this._controller = undefined;
 		}

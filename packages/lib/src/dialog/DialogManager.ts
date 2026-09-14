@@ -91,8 +91,9 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	 * therefore dropped on the floor; in `cacheMode: "reuse"` `updateData()`
 	 * is applied to the in-flight provider before the load completes. This
 	 * shape is the safer default for FLP back-button and double-tap patterns;
-	 * consumers that need a guaranteed-fresh open should `await` the
-	 * `provider.once("CLOSE", ...)` of the previous cycle first.
+	 * consumers that need a guaranteed-fresh open should wait for the previous
+	 * cycle to close first, e.g. `await provider.once("CLOSE").catch(() => undefined)`
+	 * (every pending `once()` promise rejects when the provider closes).
 	 *
 	 * @param props - Dialog configuration and data
 	 * @returns The DialogProvider managing this overlay instance
@@ -119,10 +120,9 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 		}
 		const dialogId = DialogProvider.createDialogId(props);
 
-		let dialogProvider = this._dialogs.get(dialogId);
-		if (dialogProvider) {
+		const cached = this._dialogs.get(dialogId);
+		if (cached) {
 			if (props.configuration.cacheMode === "reuse") {
-				const cached = dialogProvider;
 				cached.updateData(props.data ?? null);
 				cached.open().catch((error: unknown) => {
 					Log.getLogger("ui5.misc.util.dialog.DialogManager").error(
@@ -137,7 +137,7 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 			}
 			// Reuse: re-open with updated data. Destroy: return existing
 			// provider to prevent orphaned duplicate dialogs.
-			return dialogProvider;
+			return cached;
 		}
 
 		const resolvedConfig = {
@@ -154,7 +154,7 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 				: undefined,
 		};
 
-		dialogProvider = new DialogProvider(this._ownerComponent, {
+		const dialogProvider = new DialogProvider(this._ownerComponent, {
 			...props,
 			configuration: resolvedConfig,
 		});

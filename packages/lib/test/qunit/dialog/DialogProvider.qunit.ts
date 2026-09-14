@@ -20,6 +20,7 @@ import type AbstractDialogController from "ui5/misc/util/dialog/AbstractDialogCo
 interface MockView {
 	getId(): string;
 	createId(id: string): string;
+	getController?(): object | undefined;
 	addDependent?: sinon.SinonSpy;
 	removeDependent?: sinon.SinonSpy;
 }
@@ -28,11 +29,8 @@ interface MockDialog {
 	open: sinon.SinonSpy;
 	close: sinon.SinonSpy;
 	attachEvent: sinon.SinonSpy;
-	attachEventOnce: sinon.SinonSpy;
 	detachEvent?: sinon.SinonSpy;
 	destroy: sinon.SinonSpy;
-	addDependent: sinon.SinonSpy;
-	isDestroyed(): boolean;
 	openBy?: sinon.SinonSpy;
 	fireEvent?: sinon.SinonSpy;
 }
@@ -43,7 +41,6 @@ interface MockDialog {
  * reuse-mode open/close cycles.
  */
 interface EventBusDialog extends MockDialog {
-	_bus: Map<string, Array<(event?: FakeEvent) => void>>;
 	dispatch(eventName: string, event?: FakeEvent): void;
 	handlerCount(eventName: string): number;
 }
@@ -55,48 +52,19 @@ const createEventBusDialog = (extras?: Partial<MockDialog>): EventBusDialog => {
 		arr.push(fn);
 		bus.set(name, arr);
 	});
-	// Bus-aware attachEventOnce: wraps the listener so dispatch self-detaches it,
-	// matching UI5's EventProvider.attachEventOnce semantics. The wrapper is what
-	// goes into the bus, so handlerCount reflects the once-handler until it fires
-	// (or is detached by `detachEvent` keyed on the original fn, see below).
-	const attachEventOnce = sinon.spy((name: string, fn: (event?: FakeEvent) => void) => {
-		const wrapper = (event?: FakeEvent) => {
-			const arr = bus.get(name);
-			if (arr) {
-				const idx = arr.indexOf(wrapper);
-				if (idx >= 0) arr.splice(idx, 1);
-			}
-			fn(event);
-		};
-		// Tag the wrapper so detachEvent can resolve a detach by the original fn,
-		// mirroring UI5's `oOriginal.fFunction` fallback in EventProvider.
-		(wrapper as unknown as { _oOriginal?: typeof fn })._oOriginal = fn;
-		const arr = bus.get(name) ?? [];
-		arr.push(wrapper);
-		bus.set(name, arr);
-	});
 	const detachEvent = sinon.spy((name: string, fn: (event?: FakeEvent) => void) => {
 		const arr = bus.get(name);
 		if (!arr) return;
-		let idx = arr.indexOf(fn);
-		if (idx < 0) {
-			idx = arr.findIndex(
-				(h) => (h as unknown as { _oOriginal?: typeof fn })._oOriginal === fn,
-			);
-		}
+		const idx = arr.indexOf(fn);
 		if (idx >= 0) arr.splice(idx, 1);
 	});
 	const base: EventBusDialog = {
 		open: sinon.spy(),
 		close: sinon.spy(),
 		attachEvent,
-		attachEventOnce,
 		detachEvent,
 		destroy: sinon.spy(),
-		addDependent: sinon.spy(),
-		isDestroyed: () => false,
 		fireEvent: sinon.spy(),
-		_bus: bus,
 		dispatch(eventName: string, event?: FakeEvent) {
 			// Copy the handler list so self-detach during dispatch does not
 			// disturb iteration.
@@ -132,7 +100,7 @@ interface DialogProviderInternals {
 	_needsFocusRestore: boolean;
 	_openerElement: HTMLElement | null;
 	_data: object | null;
-	fireEvent(name: string): void;
+	_dialog: unknown;
 }
 
 const internals = (p: InstanceType<typeof DialogProvider>) =>
@@ -143,7 +111,8 @@ interface FakeEvent {
 	getParameter(key: string): unknown;
 }
 
-const asComponent = (c: object = {}) => c as unknown as Component;
+const asComponent = (c: object = { runAsOwner: (fn: () => unknown) => fn() }) =>
+	c as unknown as Component;
 const asView = (v: MockView) => v as unknown as View;
 const asDialog = (d: MockDialog) => d as unknown as Dialog;
 const asController = (c: MockController) => c as unknown as AbstractDialogController;
@@ -152,6 +121,7 @@ const createMockView = (): View => {
 	const mock: MockView = {
 		getId: () => "view",
 		createId: (id: string) => `view--${id}`,
+		getController: () => undefined,
 		addDependent: sinon.spy(),
 		removeDependent: sinon.spy(),
 	};
@@ -162,11 +132,8 @@ const createMockDialog = (extras?: Partial<MockDialog>): MockDialog => ({
 	open: sinon.spy(),
 	close: sinon.spy(),
 	attachEvent: sinon.spy(),
-	attachEventOnce: sinon.spy(),
 	detachEvent: sinon.spy(),
 	destroy: sinon.spy(),
-	addDependent: sinon.spy(),
-	isDestroyed: () => false,
 	fireEvent: sinon.spy(),
 	...extras,
 });
@@ -188,48 +155,6 @@ const createMockController = (): MockController => ({
 // Module: DialogProvider
 // ============================================================
 QUnit.module("DialogProvider");
-
-QUnit.test("on() defers handlers when dialog not yet opened", (assert: Assert) => {
-	const provider = new DialogProvider(asComponent(), {
-		id: "test",
-		rootView: asView({
-			getId: () => "view",
-			createId: (id: string) => `view--${id}`,
-		}),
-		configuration: {
-			fragmentName: "TestDialog",
-			controllerName: "TestController",
-		},
-	});
-
-	const handler = sinon.spy();
-	const result = provider.on("SAVE", handler);
-
-	assert.strictEqual(result, provider, "Returns this for chaining");
-	assert.ok(handler.notCalled, "Handler not called immediately");
-
-	provider.destroy();
-});
-
-QUnit.test("onPersistent() defers persistent handlers", (assert: Assert) => {
-	const provider = new DialogProvider(asComponent(), {
-		id: "test",
-		rootView: asView({
-			getId: () => "view",
-			createId: (id: string) => `view--${id}`,
-		}),
-		configuration: {
-			fragmentName: "TestDialog",
-		},
-	});
-
-	const handler = sinon.spy();
-	const result = provider.onPersistent("CREATE", handler);
-
-	assert.strictEqual(result, provider, "Returns this for chaining");
-
-	provider.destroy();
-});
 
 QUnit.test("createDialogId generates scoped ID", (assert: Assert) => {
 	const result = DialogProvider.createDialogId({
@@ -410,6 +335,116 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"once() called after destroy() rejects instead of staying pending",
+	async (assert: Assert) => {
+		const provider = new DialogProvider(asComponent(), {
+			id: "onceAfterDestroy",
+			rootView: createMockView(),
+			configuration: { fragmentName: "OnceAfterDestroy" },
+		});
+		provider.destroy();
+
+		const outcome = await Promise.race([
+			provider.once("SAVE").then(
+				() => "resolved",
+				(error: Error) => error.message,
+			),
+			new Promise((resolve) => setTimeout(() => resolve("pending"), 0)),
+		]);
+
+		assert.ok(
+			String(outcome).includes("closed before event was fired"),
+			`once() rejects with the close-before-fire message (got: "${String(outcome)}")`,
+		);
+	},
+);
+
+// ============================================================
+// Module: DialogProvider - regression: factories run inside the owner component
+// ============================================================
+QUnit.module("DialogProvider - regression: factories run inside the owner component");
+
+QUnit.test(
+	"Controller.create and Fragment.load run inside ownerComponent.runAsOwner",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		let inOwner = false;
+		const component = asComponent({
+			runAsOwner: (fn: () => unknown) => {
+				inOwner = true;
+				try {
+					return fn();
+				} finally {
+					inOwner = false;
+				}
+			},
+		});
+		let controllerInOwner = false;
+		let fragmentInOwner = false;
+		this.stub(Controller, "create").callsFake(() => {
+			controllerInOwner = inOwner;
+			return Promise.resolve(asController(createMockController()));
+		});
+		this.stub(Fragment, "load").callsFake(() => {
+			fragmentInOwner = inOwner;
+			return Promise.resolve(asDialog(createMockDialog()));
+		});
+
+		const provider = new DialogProvider(component, {
+			id: "ownerScope",
+			rootView: createMockView(),
+			configuration: { fragmentName: "OwnerScope", controllerName: "OwnerScope" },
+		});
+
+		await provider.open();
+
+		assert.ok(controllerInOwner, "Controller.create ran inside runAsOwner");
+		assert.ok(fragmentInOwner, "Fragment.load ran inside runAsOwner");
+
+		provider.destroy();
+	},
+);
+
+// ============================================================
+// Module: DialogProvider - regression: controller-less fragments
+// ============================================================
+QUnit.module("DialogProvider - regression: controller-less fragments");
+
+QUnit.test(
+	"Fragment.load receives the root view's controller when no controllerName is set",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const rootController = { onConfirm: sinon.spy() };
+		const fragmentLoad = this.stub(Fragment, "load").resolves(asDialog(createMockDialog()));
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "noController",
+			rootView: asView({
+				getId: () => "view",
+				createId: (id: string) => `view--${id}`,
+				getController: () => rootController,
+				addDependent: sinon.spy(),
+				removeDependent: sinon.spy(),
+			}),
+			configuration: { fragmentName: "NoController" },
+		});
+
+		await provider.open();
+
+		assert.strictEqual(
+			(fragmentLoad.firstCall.args[0] as { controller?: object }).controller,
+			rootController,
+			"fragment event handlers resolve against the root view's controller",
+		);
+		assert.strictEqual(
+			provider.getController(),
+			undefined,
+			"the root view's controller is not adopted as the dialog controller",
+		);
+
+		provider.destroy();
+	},
+);
+
 // ============================================================
 // Module: DialogProvider - regression: focus restoration flag
 // ============================================================
@@ -424,6 +459,7 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "test",
 			rootView: createMockView(),
+			dockingControl: { id: "anchor" } as unknown as Control,
 			configuration: {
 				fragmentName: "TestPopover",
 				closeEvents: ["afterClose"],
@@ -494,6 +530,7 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "test",
 			rootView: createMockView(),
+			dockingControl: { id: "anchor" } as unknown as Control,
 			configuration: {
 				fragmentName: "TestPopover",
 				closeEvents: ["afterClose"],
@@ -513,7 +550,9 @@ QUnit.test(
 		);
 
 		// Simulate the overlay closing by dispatching afterClose through the
-		// mock event bus, which actually invokes any attached handlers.
+		// mock event bus, which actually invokes any attached handlers. The
+		// blur models focus falling to body when the focused overlay goes away.
+		opener.blur();
 		popover.dispatch("afterClose");
 
 		assert.ok(
@@ -523,6 +562,76 @@ QUnit.test(
 
 		provider.destroy();
 		document.body.removeChild(opener);
+	},
+);
+
+QUnit.test(
+	"focus is not pulled back to the opener after a light dismiss moved it elsewhere",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const opener = document.createElement("button");
+		const other = document.createElement("button");
+		document.body.append(opener, other);
+		opener.focus();
+
+		const focusSpy = this.spy(opener, "focus");
+
+		const popover = createEventBusDialog({ openBy: sinon.spy() });
+		this.stub(Fragment, "load").resolves(popover as unknown as Popover);
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "test",
+			rootView: createMockView(),
+			dockingControl: { id: "anchor" } as unknown as Control,
+			configuration: {
+				fragmentName: "TestPopover",
+				closeEvents: ["afterClose"],
+			},
+		});
+
+		await provider.open();
+
+		// Autoclose on blur: the user clicked another control, then afterClose fires.
+		other.focus();
+		popover.dispatch("afterClose");
+
+		assert.ok(focusSpy.notCalled, "opener.focus() was NOT called");
+		assert.strictEqual(document.activeElement, other, "focus stays on the clicked control");
+
+		provider.destroy();
+		opener.remove();
+		other.remove();
+	},
+);
+
+QUnit.test(
+	"open() rejects for a Popover-like overlay without a dockingControl",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const popover = createMockPopover();
+		// Real sap.m.Popover / ResponsivePopover have no open() method.
+		delete (popover as { open?: sinon.SinonSpy }).open;
+		this.stub(Fragment, "load").resolves(popover as unknown as Popover);
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "noDockingControl",
+			rootView: createMockView(),
+			configuration: { fragmentName: "TestPopover" },
+		});
+
+		let caught: Error | undefined;
+		try {
+			await provider.open();
+		} catch (e) {
+			caught = e as Error;
+		}
+
+		assert.ok(
+			caught && /dockingControl/.test(caught.message),
+			`open() rejects with a dockingControl error (got: "${caught?.message}")`,
+		);
+		assert.ok(popover.openBy?.notCalled, "openBy() was not called");
+		assert.strictEqual(internals(provider)._isOpened, false, "provider is not tracked as open");
+
+		provider.destroy();
 	},
 );
 
@@ -542,6 +651,7 @@ QUnit.test(
 		const provider = new DialogProvider(asComponent(), {
 			id: "test",
 			rootView: createMockView(),
+			dockingControl: { id: "anchor" } as unknown as Control,
 			configuration: {
 				fragmentName: "TestPopover",
 				closeEvents: ["afterClose"],
@@ -602,7 +712,7 @@ QUnit.test(
 
 		// Simulate a real close via the event bus: this invokes the
 		// afterClose listener that DialogProvider attached during the
-		// first open(), which calls the real `_onClose` and naturally
+		// first open(), which calls the real `onClose()` and naturally
 		// resets the internal open state. Avoids coupling the test to
 		// any specific internal flag name.
 		dialog.dispatch("afterClose");
@@ -681,6 +791,89 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"reuse mode: close() during the first load closes the overlay through dialog.close()",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const dialog = createEventBusDialog();
+		let resolveLoad!: (value: unknown) => void;
+		const pending = new Promise((resolve) => {
+			resolveLoad = resolve;
+		});
+		this.stub(Fragment, "load").returns(pending as unknown as ReturnType<typeof Fragment.load>);
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "reuseCancelFirstLoad",
+			rootView: createMockView(),
+			configuration: { fragmentName: "ReuseDialog", cacheMode: "reuse" },
+		});
+
+		let closeFired = 0;
+		provider.attachEvent("CLOSE", () => {
+			closeFired += 1;
+		});
+
+		const openPromise = provider.open();
+		provider.close();
+		resolveLoad(dialog);
+		await openPromise;
+
+		assert.ok(dialog.close.calledOnce, "dialog.close() hides the opened overlay");
+		assert.strictEqual(closeFired, 0, "CLOSE waits for the dialog's afterClose");
+
+		dialog.dispatch("afterClose");
+
+		assert.strictEqual(closeFired, 1, "CLOSE fires once via the unified close listener");
+		assert.strictEqual(internals(provider)._isOpened, false, "isOpened reset by onClose()");
+
+		provider.destroy();
+	},
+);
+
+QUnit.test(
+	"reuse mode: close() during onData of a re-open while still open closes the overlay",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const dialog = createEventBusDialog();
+		let resolveSecondOnData!: () => void;
+		const secondOnData = new Promise<void>((resolve) => {
+			resolveSecondOnData = resolve;
+		});
+		const controller = createMockController();
+		controller.onData.onFirstCall().resolves().onSecondCall().returns(secondOnData);
+		this.stub(Fragment, "load").resolves(asDialog(dialog));
+		this.stub(Controller, "create").resolves(asController(controller));
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "reuseCancelReopenWhileOpen",
+			rootView: createMockView(),
+			configuration: {
+				fragmentName: "ReuseDialog",
+				controllerName: "ReuseController",
+				cacheMode: "reuse",
+			},
+		});
+
+		let closeFired = 0;
+		provider.attachEvent("CLOSE", () => {
+			closeFired += 1;
+		});
+
+		await provider.open();
+		const secondOpen = provider.open();
+		provider.close();
+		resolveSecondOnData();
+		await secondOpen;
+
+		assert.ok(dialog.close.calledOnce, "dialog.close() hides the still-open overlay");
+		assert.strictEqual(closeFired, 0, "CLOSE waits for the dialog's afterClose");
+
+		dialog.dispatch("afterClose");
+
+		assert.strictEqual(closeFired, 1, "CLOSE fires once via the unified close listener");
+
+		provider.destroy();
+	},
+);
+
 // ============================================================
 // Module: DialogProvider - regression: reuse-mode close-during-onData
 // ============================================================
@@ -701,13 +894,7 @@ QUnit.test(
 			resolveSecondOnData = resolve;
 		});
 		const controller = createMockController();
-		// onData is a stub — first call resolves immediately, second call
-		// returns the deferred promise.
-		controller.onData
-			.onFirstCall()
-			.resolves()
-			.onSecondCall()
-			.returns(secondOnData as unknown as Promise<unknown>);
+		controller.onData.onFirstCall().resolves().onSecondCall().returns(secondOnData);
 
 		this.stub(Fragment, "load").resolves(dialog as unknown as Dialog);
 		this.stub(Controller, "create").resolves(controller as unknown as AbstractDialogController);
@@ -1053,11 +1240,8 @@ QUnit.test(
 		// openOverlay() branch is a no-op in tests.
 		const noCloseOverlay = {
 			attachEvent: sinon.spy(),
-			attachEventOnce: sinon.spy(),
 			detachEvent: sinon.spy(),
 			destroy: sinon.spy(),
-			addDependent: sinon.spy(),
-			isDestroyed: () => false,
 			fireEvent: sinon.spy(),
 		};
 		this.stub(Fragment, "load").resolves(noCloseOverlay as unknown as Dialog);
@@ -1093,7 +1277,7 @@ QUnit.test(
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		// Capture the INTERNAL_CLOSE listener when it's attached so we can
 		// simulate the dialog's own fireEvent() bubbling back into the
-		// closeEvents.forEach callback that calls onClose() + fireEvent("CLOSE").
+		// close-event listener that calls onClose() + fireEvent("CLOSE").
 		let capturedInternalCloseHandler: (() => void) | undefined;
 
 		const noCloseOverlay = {
@@ -1102,11 +1286,8 @@ QUnit.test(
 					capturedInternalCloseHandler = handler;
 				}
 			}),
-			attachEventOnce: sinon.spy(),
 			detachEvent: sinon.spy(),
 			destroy: sinon.spy(),
-			addDependent: sinon.spy(),
-			isDestroyed: () => false,
 			fireEvent: sinon.spy((eventName: string) => {
 				// Mirror real UI5 EventProvider semantics: firing dispatches to
 				// attached listeners. For this test we only care about the
@@ -1196,6 +1377,45 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"once(CLOSE_EVENT) resolves when the same event is a closeEvent (pre- and post-open)",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const fakeEvent: FakeEvent = { getParameter: () => undefined };
+		const settle = (p: Promise<unknown>) =>
+			p.then(
+				(event) => event,
+				(error: Error) => error.message,
+			);
+
+		for (const registration of ["pre-open", "post-open"]) {
+			const bus = createEventBusDialog();
+			const fragmentLoad = this.stub(Fragment, "load").resolves(asDialog(bus));
+
+			const provider = new DialogProvider(asComponent(), {
+				id: "collidingOnce",
+				rootView: createMockView(),
+				configuration: { fragmentName: "Colliding", closeEvents: ["CANCEL"] },
+			});
+
+			let outcome: Promise<unknown> | undefined;
+			if (registration === "pre-open") outcome = settle(provider.once("CANCEL"));
+			await provider.open();
+			if (registration === "post-open") outcome = settle(provider.once("CANCEL"));
+
+			bus.dispatch("CANCEL", fakeEvent);
+
+			assert.strictEqual(
+				await outcome,
+				fakeEvent,
+				`${registration}: once() resolves with the event`,
+			);
+
+			provider.destroy();
+			fragmentLoad.restore();
+		}
+	},
+);
+
 // ============================================================
 // Module: DialogProvider - getId()
 // ============================================================
@@ -1237,22 +1457,17 @@ QUnit.module("DialogProvider - once()");
 QUnit.test(
 	"resolves with the event when it fires after open()",
 	async function (this: sinon.SinonSandbox, assert: Assert) {
-		// Capture handlers from BOTH attachEvent and attachEventOnce. Post-open
-		// once() now routes through `_attachDeferredHandler`, which calls
-		// `attachEvent` with a self-detaching wrapper (so the registration is
-		// trackable in `_pendingOnceRegistrations`); the test invokes the
-		// captured handler with a fake Event regardless of which path was used.
+		// Capture handlers from attachEvent. Post-open once() routes through
+		// `_attachDeferredHandler`, which calls `attachEvent` with a
+		// self-detaching wrapper; the test invokes the captured handler with
+		// a fake Event.
 		const capturedHandlers: Record<string, (event: FakeEvent) => void> = {};
 		const dialogMock = createMockDialog({
 			attachEvent: sinon.spy((eventName: string, handler: (event: FakeEvent) => void) => {
 				capturedHandlers[eventName] = handler;
 			}),
-			attachEventOnce: sinon.spy((eventName: string, handler: (event: FakeEvent) => void) => {
-				capturedHandlers[eventName] = handler;
-			}),
 		});
 		this.stub(Fragment, "load").resolves(asDialog(dialogMock));
-		this.stub(Controller, "create").resolves(asController(createMockController()));
 
 		const provider = new DialogProvider(asComponent(), {
 			id: "saveDialog",
@@ -1289,12 +1504,8 @@ QUnit.test(
 			attachEvent: sinon.spy((eventName: string, handler: (event: FakeEvent) => void) => {
 				capturedHandlers[eventName] = handler;
 			}),
-			attachEventOnce: sinon.spy((eventName: string, handler: (event: FakeEvent) => void) => {
-				capturedHandlers[eventName] = handler;
-			}),
 		});
 		this.stub(Fragment, "load").resolves(asDialog(dialogMock));
-		this.stub(Controller, "create").resolves(asController(createMockController()));
 
 		const provider = new DialogProvider(asComponent(), {
 			id: "confirmDialog",
@@ -1331,14 +1542,8 @@ QUnit.test(
 			attachEvent: sinon.spy((eventName: string, handler: (event?: FakeEvent) => void) => {
 				capturedHandlers[eventName] = handler;
 			}),
-			attachEventOnce: sinon.spy(
-				(eventName: string, handler: (event?: FakeEvent) => void) => {
-					capturedHandlers[eventName] = handler;
-				},
-			),
 		});
 		this.stub(Fragment, "load").resolves(asDialog(dialogMock));
-		this.stub(Controller, "create").resolves(asController(createMockController()));
 
 		const provider = new DialogProvider(asComponent(), {
 			id: "cancelDialog",
@@ -1377,7 +1582,6 @@ QUnit.test(
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const libLoadSpy = this.stub(Lib, "load").resolves();
 		const fragmentLoadStub = this.stub(Fragment, "load").resolves(asDialog(createMockDialog()));
-		this.stub(Controller, "create").resolves(asController(createMockController()));
 
 		const provider = new DialogProvider(asComponent(), {
 			id: "richTextDialog",
@@ -1414,7 +1618,6 @@ QUnit.test(
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const libLoadSpy = this.spy(Lib, "load");
 		this.stub(Fragment, "load").resolves(asDialog(createMockDialog()));
-		this.stub(Controller, "create").resolves(asController(createMockController()));
 
 		const provider = new DialogProvider(asComponent(), {
 			id: "plainDialog",
@@ -1439,7 +1642,6 @@ QUnit.test(
 		const loadError = new Error("simulated library load failure");
 		this.stub(Lib, "load").rejects(loadError);
 		const fragmentLoadStub = this.stub(Fragment, "load").resolves(asDialog(createMockDialog()));
-		this.stub(Controller, "create").resolves(asController(createMockController()));
 
 		const provider = new DialogProvider(asComponent(), {
 			id: "broken",
@@ -1484,7 +1686,6 @@ QUnit.test(
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const dialog = createEventBusDialog();
 		this.stub(Fragment, "load").resolves(dialog as unknown as Dialog);
-		this.stub(Controller, "create").resolves(asController(createMockController()));
 
 		const provider = new DialogProvider(asComponent(), {
 			id: "destroyWhilePending",
@@ -1521,8 +1722,6 @@ QUnit.test(
 QUnit.test(
 	"destroy() on a never-opened provider is safe and fires CLOSE exactly once",
 	(assert: Assert) => {
-		// Locks in the unguarded-loop invariant documented on
-		// DialogProvider#_detachPendingOnceHandlers.
 		const provider = new DialogProvider(asComponent(), {
 			id: "neverOpened",
 			rootView: createMockView(),
@@ -1555,7 +1754,6 @@ QUnit.test(
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const dialog = createEventBusDialog();
 		this.stub(Fragment, "load").resolves(dialog as unknown as Dialog);
-		this.stub(Controller, "create").resolves(asController(createMockController()));
 
 		const provider = new DialogProvider(asComponent(), {
 			id: "normalClose",
@@ -1580,6 +1778,73 @@ QUnit.test(
 			1,
 			"CLOSE is NOT re-fired by destroy() because closeFired is already set",
 		);
+	},
+);
+
+QUnit.test(
+	"destroy() calls the controller's onExit before destroying the dialog",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const dialog = createEventBusDialog();
+		const controller = createMockController();
+		let destroyedAtExit: boolean | undefined;
+		controller.onExit = sinon.spy(() => {
+			destroyedAtExit = dialog.destroy.called;
+		});
+		this.stub(Fragment, "load").resolves(asDialog(dialog));
+		this.stub(Controller, "create").resolves(asController(controller));
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "destroyExitOrder",
+			rootView: createMockView(),
+			configuration: { fragmentName: "ExitOrder", controllerName: "ExitOrder" },
+		});
+
+		await provider.open();
+		provider.destroy();
+
+		assert.ok(controller.onExit.calledOnce, "onExit runs once");
+		assert.strictEqual(destroyedAtExit, false, "dialog is still alive when onExit runs");
+	},
+);
+
+QUnit.test(
+	"destroy-mode provider re-opened after a close runs cleanup and fires CLOSE again",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const first = createEventBusDialog();
+		const second = createEventBusDialog();
+		this.stub(Fragment, "load")
+			.onFirstCall()
+			.resolves(asDialog(first))
+			.onSecondCall()
+			.resolves(asDialog(second));
+		const secondController = createMockController();
+		this.stub(Controller, "create")
+			.onFirstCall()
+			.resolves(asController(createMockController()))
+			.onSecondCall()
+			.resolves(asController(secondController));
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "destroyModeReopen",
+			rootView: createMockView(),
+			configuration: { fragmentName: "Reopen", controllerName: "Reopen" },
+		});
+
+		let closeCount = 0;
+		provider.attachEvent("CLOSE", () => {
+			closeCount += 1;
+		});
+
+		await provider.open();
+		first.dispatch("afterClose");
+		await provider.open();
+		second.dispatch("afterClose");
+
+		assert.strictEqual(closeCount, 2, "CLOSE fires for both cycles");
+		assert.ok(second.destroy.calledOnce, "second cycle's dialog is destroyed on close");
+		assert.ok(secondController.onExit.calledOnce, "second cycle's controller gets onExit");
+
+		provider.destroy();
 	},
 );
 
@@ -1634,7 +1899,7 @@ QUnit.test(
 
 		// Close the dialog WITHOUT firing SAVE. In reuse mode the dialog
 		// survives, so before the fix the stale handler would too. The
-		// afterClose dispatch runs DialogProvider's real `_onClose`
+		// afterClose dispatch runs DialogProvider's real `onClose()`
 		// listener, which resets the internal open state naturally.
 		dialog.dispatch("afterClose");
 
@@ -1819,6 +2084,51 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"re-open while still open keeps the live cycle's on()/once() handlers attached",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const dialog = createEventBusDialog();
+		this.stub(Fragment, "load").resolves(asDialog(dialog));
+		this.stub(Controller, "create").resolves(asController(createMockController()));
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "reuseReopenWhileOpen",
+			rootView: createMockView(),
+			configuration: {
+				fragmentName: "ReuseDialog",
+				controllerName: "ReuseController",
+				cacheMode: "reuse",
+			},
+		});
+
+		await provider.open();
+
+		// DialogManager.open() on a still-open reuse provider returns it
+		// synchronously; the consumer chains handlers before open() resumes.
+		const reopen = provider.open();
+		const saved = provider.once("SAVE").then(
+			(event): unknown => event,
+			() => "rejected",
+		);
+		const onSave = sinon.spy();
+		provider.on("SAVE", onSave);
+		await reopen;
+
+		assert.strictEqual(
+			dialog.handlerCount("SAVE"),
+			2,
+			"once() and on() handlers stay attached",
+		);
+
+		const fakeEvent: FakeEvent = { getParameter: () => undefined };
+		dialog.dispatch("SAVE", fakeEvent);
+		provider.destroy();
+
+		assert.strictEqual(await saved, fakeEvent, "once() resolves with the SAVE event");
+		assert.ok(onSave.calledOnce, "on() handler fires");
+	},
+);
+
 // ============================================================
 // Module: DialogProvider - regression: destroy() during in-flight Fragment.load
 // FLP `Component.exit` race: destroy() fires while `Fragment.load` is still
@@ -1868,7 +2178,7 @@ QUnit.test(
 		// `_dialog` stays null (initial value); the post-await guard returns
 		// before the assignment that would have captured the loaded fragment.
 		assert.strictEqual(
-			(provider as unknown as { _dialog: unknown })._dialog,
+			internals(provider)._dialog,
 			null,
 			"provider does not retain a reference to the loaded fragment",
 		);
@@ -1878,6 +2188,58 @@ QUnit.test(
 			viewMock.addDependent.notCalled,
 			"loaded fragment is NOT added as a dependent of the view",
 		);
+	},
+);
+
+QUnit.test(
+	"destroy() while Fragment.load is pending does not call onExit on an uninitialized controller",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const controller = createMockController();
+		this.stub(Controller, "create").resolves(asController(controller));
+		let resolveLoad!: (value: unknown) => void;
+		const pending = new Promise((resolve) => {
+			resolveLoad = resolve;
+		});
+		const fragmentLoad = this.stub(Fragment, "load").returns(
+			pending as unknown as ReturnType<typeof Fragment.load>,
+		);
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "raceController",
+			rootView: createMockView(),
+			configuration: { fragmentName: "RaceDialog", controllerName: "RaceController" },
+		});
+
+		const openPromise = provider.open();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		assert.ok(fragmentLoad.calledOnce, "precondition: Controller.create settled, load pending");
+
+		provider.destroy();
+		resolveLoad(createMockDialog());
+		await openPromise;
+
+		assert.ok(controller.onInit.notCalled, "onInit never ran");
+		assert.ok(controller.onExit.notCalled, "onExit is not called without onInit");
+	},
+);
+
+QUnit.test(
+	"destroy() after a failed Fragment.load does not call onExit on an uninitialized controller",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const controller = createMockController();
+		this.stub(Controller, "create").resolves(asController(controller));
+		this.stub(Fragment, "load").rejects(new Error("load failed"));
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "failedLoadController",
+			rootView: createMockView(),
+			configuration: { fragmentName: "Failed", controllerName: "FailedController" },
+		});
+
+		// Mirror DialogManager's catch path.
+		await provider.open().catch(() => provider.destroy());
+
+		assert.ok(controller.onExit.notCalled, "onExit is not called without onInit");
 	},
 );
 
