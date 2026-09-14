@@ -14,7 +14,8 @@ Reusable UI5 utility patterns for OpenUI5 1.127+ applications, packaged as a sin
 > [!IMPORTANT]
 > **UI5 compatibility**
 > Supported package baseline: OpenUI5 1.127.0.
-> The library's `gridvis` controls reference SAP theme CSS custom properties (`var(--sap*)`). At 1.127+ the Horizon and Quartz themes ship these as first-class CSS variables on `:root`, so no bootstrap flag or manifest setting is needed.
+> The library's `gridvis` controls reference SAP theme CSS custom properties (`var(--sap*)`). At 1.127+ the SAP themes ship these as first-class CSS variables on `:root`, so no bootstrap flag or manifest setting is needed.
+> The library ships theme CSS for the Horizon family only (`sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`). Under other themes such as Quartz (`sap_fiori_3*`), UI5 does not fall back to the library's `base` CSS, so the `gridvis` controls render unstyled.
 > To use the library on OpenUI5 1.120-1.126, see [Using the library on OpenUI5 1.120-1.126](#using-the-library-on-openui5-1120-1126).
 
 ## Table of Contents
@@ -65,11 +66,7 @@ Before choosing a mode, declare the library in your app `manifest.json`:
 
 Recommended for published/runtime usage.
 
-Install the package, keep the library in `manifest.json`, and let UI5 Tooling resolve it from `node_modules`.
-
-```bash
-npm install ui5-lib-misc-util
-```
+Keep the library in `manifest.json` and let UI5 Tooling resolve it from `node_modules`.
 
 If your app build should copy the library resources into the app `dist/`, add the UI5 project name to `builder.settings.includeDependency`:
 
@@ -105,7 +102,7 @@ If you deploy the built app to a plain static server while bootstrapping UI5 fro
 
 Recommended for monorepos and local development when you want to work against the library source instead of the prebuilt distributable.
 
-Enable dependency transpilation in both the build task and dev server middleware:
+Enable dependency transpilation in the dev server middleware (the build task ignores `transpileDependencies`):
 
 ```yaml
 builder:
@@ -113,7 +110,6 @@ builder:
         - name: ui5-tooling-transpile-task
           afterTask: replaceVersion
           configuration:
-              transpileDependencies: true
               transformTypeScript:
                   allowDeclareFields: true
 server:
@@ -179,7 +175,7 @@ Fragment-based overlay lifecycle management. Handles dynamic loading of fragment
 
 > **Credit**: The `DialogManager` / `DialogProvider` / `AbstractDialogController` pattern is based on the dialog management approach presented by the UI5 Team at SAP during [UI5ers Live](https://youtu.be/bTzFt96yYzk?t=560). This implementation adapts and extends the original with promise-based lifecycle, explicit cache modes, dependency target selection, and a focus-restoration fix for popovers.
 
-All module classes are component-scoped. Initialize `DialogManager` in your `Component.init()`:
+`DialogManager` is component-scoped. Initialize it in your `Component.init()`:
 
 ```typescript
 import DialogManager from "ui5/misc/util/dialog/DialogManager";
@@ -241,10 +237,12 @@ this.getOwnerComponent()
 	});
 ```
 
+For a `Popover` or `ResponsivePopover` root, also pass `dockingControl` (the control handed to `openBy()`). Without it the open fails: `DialogManager` logs the error and destroys the provider, so pending `once()` promises reject.
+
 Three handler-registration methods cover three different consumer needs:
 
 - **`.on(eventType, callback)`**: single-fire callback, detached on close. Returns `this` (chainable). Use for fire-and-forget handlers.
-- **`.once(eventType): Promise<Event>`**: single-fire promise. Resolves with the event when it fires, or rejects when the dialog closes via any route (`afterClose`, custom `closeEvents`, `close()`, `destroy()`) without firing it. Returns a promise (terminates chaining). Use with `await` when "fired or aborted" are two distinct outcomes:
+- **`.once(eventType): Promise<Event>`**: single-fire promise. Resolves with the event when it fires, or rejects when the dialog closes via any route (`afterClose`, custom `closeEvents`, `close()`, `destroy()`) without firing it. On a provider that is already destroyed it rejects immediately. Returns a promise (terminates chaining). Use with `await` when "fired or aborted" are two distinct outcomes:
 
 ```typescript
 const provider = this.getOwnerComponent().getDialogManager().open({ ... });
@@ -267,13 +265,13 @@ const event = await Promise.race([
 ]);
 ```
 
-- **`.onPersistent(eventType, callback)`**: survives reuse-mode close cycles. In `cacheMode: "destroy"` it degenerates to single-fire (the dialog is destroyed on close anyway); in `cacheMode: "reuse"` it stays attached across cycles until the provider itself is destroyed. Use for cycle-spanning concerns like audit logging or telemetry.
+- **`.onPersistent(eventType, callback)`**: survives reuse-mode close cycles. In `cacheMode: "destroy"` its lifetime is a single open cycle (the dialog is destroyed on close), but it still fires on every occurrence within that cycle; in `cacheMode: "reuse"` it stays attached across cycles until the provider itself is destroyed. Use for cycle-spanning concerns like audit logging or telemetry.
 
 These methods compose on one dialog: `.on("AUDIT", ...).on("WARN", ...).once("CONFIRM")` is a normal pattern.
 
 `cacheMode: "reuse"` preserves form state across opens by design: two-way bound model values, input contents, scroll positions, and DOM-only state (validation markers, expanded sections, selected items) all survive a close/reopen cycle. The library does not snapshot or reset bindings; it cannot tell which fields are "persist this" (a chosen tab, a partial entry the user paused on) from "reset this" (a previously-saved order id). `onInit()` runs only on the first open; `onData(data)` runs on every open and is the explicit reset point. Clear in `onData()` exactly the state that should not survive into the next open. Switch to `cacheMode: "destroy"` when recreate-everything semantics fit better than per-field reset discipline.
 
-Fragments that ship their own dedicated controller (configured via `controllerName`) must extend `AbstractDialogController`. The abstract base enforces the lifecycle contract the manager invokes (`onData`, `onInit`, `onBeforeRendering`, `onAfterRendering`, `onExit`) and provides fragment-scoped control lookup plus helpers for firing the standard dialog events:
+Fragments that ship their own dedicated controller (configured via `controllerName`) must extend `AbstractDialogController`. The abstract base enforces the lifecycle contract the manager invokes (`onData`, `onInit`, `onBeforeRendering`, `onAfterRendering`, `onExit`) and provides fragment-scoped control lookup plus a `fireDialogEvent` helper for firing custom dialog events:
 
 ```typescript
 import AbstractDialogController from "ui5/misc/util/dialog/AbstractDialogController";
@@ -289,14 +287,17 @@ export default class CreateItemController extends AbstractDialogController {
 	public onSave(): void {
 		const dialog = this.fragmentById<Dialog>("dialog");
 		if (dialog) {
-			this.fireSaveEvent(dialog, null, this.formData);
+			this.fireDialogEvent(dialog, {
+				eventId: "CREATE",
+				parameters: { data: this.formData },
+			});
 		}
 	}
 
 	public onCancel(): void {
 		const dialog = this.fragmentById<Dialog>("dialog");
 		if (dialog) {
-			this.fireCancelEvent(dialog);
+			this.fireDialogEvent(dialog, { eventId: "CANCEL" });
 		}
 	}
 }
@@ -304,7 +305,7 @@ export default class CreateItemController extends AbstractDialogController {
 
 UI5 names button-press handlers with the same `on…` prefix as the lifecycle hooks, so a button handler like `onSave` and a hook like `onInit` look superficially alike. Only the five names enumerated above are hooks the manager invokes; everything else is a regular method wired by name from the fragment XML (`<Button press="onSave"/>`).
 
-Fragments that do not declare a `controllerName` run against the root view's controller. In that case, do not extend `AbstractDialogController`: the manager will not call its lifecycle hooks, and the owning controller already has access to the dialog via `this.byId(...)`.
+Fragments that do not declare a `controllerName` run against the root view's controller. In that case, do not extend `AbstractDialogController`: the manager will not call its lifecycle hooks, and the owning controller already has access to the dialog via `this.byId("<id>--<dialogLocalId>")` (fragment controls are prefixed with the fragment id).
 
 ```typescript
 // In the root view's controller (e.g. Main.controller.ts):
@@ -320,15 +321,15 @@ public openSimpleConfirmDialog(): void {
 
 public onSimpleConfirmAccept(): void {
 	this.commitPendingChanges();
-	this.byId("simpleConfirm")?.close();
+	(this.byId("simpleConfirm--dialog") as Dialog | undefined)?.close();
 }
 
 public onSimpleConfirmCancel(): void {
-	this.byId("simpleConfirm")?.close();
+	(this.byId("simpleConfirm--dialog") as Dialog | undefined)?.close();
 }
 ```
 
-The fragment binds its buttons to those handlers (`<Button press="onSimpleConfirmAccept"/>`). No subclass, no separate controller file, no event wiring through the provider; useful for trivial dialogs whose logic naturally lives in the opener.
+The fragment gives its root a local id (`<Dialog id="dialog">`) and binds its buttons to those handlers (`<Button press="onSimpleConfirmAccept"/>`). No subclass, no separate controller file, no event wiring through the provider; useful for trivial dialogs whose logic naturally lives in the opener.
 
 #### Initial focus on open
 
@@ -433,7 +434,7 @@ The handler supports two independent ways to surface messages. Pick one per appl
 
 2. **Imperative `showMessageView` dialog.** Each call opens a one-shot `sap.m.Dialog` containing a `sap.m.MessageView` for the given batch, titled and colored by the hardest severity. The dialog is destroyed on close. Calling `showMessageView` during an open dialog replaces it: this is not a queue and it does not accumulate messages across calls. Best for freestyle apps that want a forced-to-front modal instead of a popover.
 
-If you use `attachToModel` and want live accumulation across multiple `messageChange` events, pattern 1 is the right choice. Pattern 2 treats each batch as a self-contained event, and `attachToModel`'s routing follows that: a batch of 2+ goes through `showMessageView`, a single surviving message goes through the convenience flow (`MessageBox` / `MessageToast`). A single message arriving during an open `showMessageView` dialog therefore pops a separate `MessageBox` on top of the dialog; consumers who want live accumulation should wire pattern 1 instead, or provide a `dispatcher` that manages its own surface (see scenario 4 below).
+`attachToModel`'s routing is batch-scoped: a batch of 2+ goes through `showMessageView`, a single surviving message goes through the convenience flow (`MessageBox` / `MessageToast`). A single message arriving during an open `showMessageView` dialog therefore pops a separate `MessageBox` on top of the dialog; consumers who want live accumulation should wire pattern 1 instead, or provide a `dispatcher` that manages its own surface (see scenario 4 below).
 
 #### Attaching to a MessageProcessor
 
@@ -446,13 +447,15 @@ handler.attachToModel(this.getModel() as ODataModel, {
 	filter: (msg) => msg.getCode() !== "INFORMATIONAL_TRACE",
 
 	// Reshape or drop. Returning null also removes the message
-	// from the global MessageModel.
+	// from the global MessageModel. Under POPOVER a single rewritten
+	// message is not written back; the popover shows the original.
 	transform: (msg) => (msg.getType() === "Success" ? null : msg),
 
 	// Default display mode for a single surviving message.
 	displayMode: MessageDisplayMode.BOX,
 
-	// Drop duplicates by {type, text, target}. Enabled by default.
+	// Drop duplicates by {type, text, target} while an identical message
+	// is still in the global MessageModel. Enabled by default.
 	dedupe: true,
 	normalizePunctuation: true, // treats "Foo" and "Foo." as equal
 });
@@ -463,7 +466,7 @@ Batches of 2+ surviving messages dispatch through `showMessageView`, which opens
 ```typescript
 handler.showMessageView(someMessages, {
 	title: "Errors",
-	groupName: "Batch",
+	groupName: "Batch", // groups the items under this header; omit for an ungrouped list
 	onClose: (closedByUser) => {
 		if (closedByUser) refresh();
 	},
@@ -474,7 +477,7 @@ Calling `attachToModel` twice with the same processor replaces the prior subscri
 
 #### V2 vs V4 message pipelines
 
-Both V2 and V4 `ODataModel` extend `MessageProcessor`. `attachToModel` works for both: it listens to `messageChange` on the model and routes whatever the model's internal parser produces.
+`attachToModel` routes whatever the model's internal message parser produces.
 
 V2 lets consumers inject a custom `ODataMessageParser` subclass via `model.setMessageParser(...)`. That is the hook for non-standard response headers or body shapes.
 
@@ -576,13 +579,13 @@ If a consumer's `onClose` Promise rejects after the `MessageHandler` is destroye
 
 #### Scope: what this library does, and what it doesn't
 
-| In scope                                                                                               | Out of scope (by design)                                                                     |
-| ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| Display pipeline: filter, transform, dedupe, single / batch dispatch, custom dispatcher                | Replacing UI5's validation framework or `Messaging` service                                  |
-| `MessageBox` / `MessageToast` / `MessageView` integration with i18n resolution for convenience methods | Automatic `MessagePopover` wiring (consumers bind it themselves against `getMessageModel()`) |
-| Component-scoped lifecycle and cleanup                                                                 | Fiori Elements' `SAP__Messages` side-effects annotation handling                             |
-| HTTP error categorization helper                                                                       | Draft vs. transition message semantics, 412/503 retry logic                                  |
-| Hardest-severity aggregation for batch dialogs                                                         | Automatic inline field-highlighting (UI5 does this via the binding's DataState)              |
+| In scope                                                                                                                        | Out of scope (by design)                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Display pipeline: filter, transform, dedupe, single / batch dispatch, custom dispatcher                                         | Replacing UI5's validation framework or `Messaging` service                                  |
+| `MessageBox` / `MessageToast` / `MessageView` integration (plain-string API; `sap.m`-localized fallback titles and close label) | Automatic `MessagePopover` wiring (consumers bind it themselves against `getMessageModel()`) |
+| Component-scoped lifecycle and cleanup                                                                                          | Fiori Elements' `SAP__Messages` side-effects annotation handling                             |
+| HTTP error categorization helper                                                                                                | Draft vs. transition message semantics, 412/503 retry logic                                  |
+| Hardest-severity aggregation for batch dialogs                                                                                  | Automatic inline field-highlighting (UI5 does this via the binding's DataState)              |
 
 Fiori Elements apps get much of the above automatically (MessagePopover in edit mode, MessageView for unbound messages, toast for single-success transitions, side-effects-driven refresh). This library targets consumers who are _not_ building on Fiori Elements, or who need to augment its behavior: freestyle apps, custom list/detail flows, WebSocket-driven screens. Consumers who need Fiori-Elements semantics should use Fiori Elements directly; this library complements, not replaces, either UI5's `Messaging` primitive or Fiori Elements' opinionated layer on top.
 
@@ -590,7 +593,7 @@ Fiori Elements apps get much of the above automatically (MessagePopover in edit 
 
 `attachToModel` operates at **Layer B**: it filters and transforms messages that have already been parsed into `sap.ui.core.message.Message` instances and added to UI5's MessageModel. Two other layers compose with it.
 
-**Layer A: custom `ODataMessageParser`.** When the backend returns errors in a shape UI5's built-in parser does not fully understand (non-standard inner-error nesting, custom severity encoding, proprietary extensions to `__metadata.messages`), customize at the parser. For V2, subclass `sap.ui.model.odata.ODataMessageParser` and register it via `ODataModel#setMessageParser`. For V4, override `reportBoundMessages` / `reportTransitionMessages` on an `ODataModel` subclass. Layer-A customization is UI5-native; this library does not wrap it. A custom parser normalizes the raw response into `Message` instances, the default dispatch path puts them in the MessageModel, `messageChange` fires on the model, and `attachToModel`'s `filter` / `transform` / `dispatcher` then decide how to display them. Same pipeline, different source.
+**Layer A: custom `ODataMessageParser`.** When the backend returns errors in a shape UI5's built-in parser does not fully understand (non-standard inner-error nesting, custom severity encoding, proprietary extensions to `__metadata.messages`), customize at the parser. For V2, subclass `sap.ui.model.odata.ODataMessageParser` and register it via `ODataModel#setMessageParser`. V4 exposes no public parser hook (see [V2 vs V4 message pipelines](#v2-vs-v4-message-pipelines)); for non-standard V4 message shapes use Layer C. Layer-A customization is UI5-native; this library does not wrap it. A custom parser normalizes the raw response into `Message` instances, the default dispatch path puts them in the MessageModel, `messageChange` fires on the model, and `attachToModel`'s `filter` / `transform` / `dispatcher` then decide how to display them. Same pipeline, different source.
 
 **Layer C: runtime message synthesis.** When the transport itself hides the error from UI5 (e.g. HTTP 200 with an embedded error envelope such as `{status: "ERROR", errorMessage: "..."}`, or a non-OData response shape the parser cannot read), the synchronous parser never runs. Detect the condition in a per-request success callback or a thin service wrapper, then synthesize a `Message` manually and push it into `Messaging`. The critical field is `processor`: set it to the attached model so `Messaging.updateMessages` has a processor to fire `messageChange` on.
 
@@ -605,12 +608,15 @@ import MessageType from "sap/ui/core/message/MessageType";
 odataModel.read("/Orders", {
 	success: (data) => {
 		if (data?.status === "ERROR") {
-			Messaging.addMessages(
-				new Message({
-					message: data.errorMessage,
-					type: MessageType.Error,
-					processor: odataModel, // matches the attached model
-				}),
+			Messaging.updateMessages(
+				[],
+				[
+					new Message({
+						message: data.errorMessage,
+						type: MessageType.Error,
+						processor: odataModel, // matches the attached model
+					}),
+				],
 			);
 			// messageChange fires on odataModel; attachToModel picks it up.
 		}
@@ -620,19 +626,19 @@ odataModel.read("/Orders", {
 
 **How the layers compose.**
 
-| Layer | Where it runs                            | Produces                                                | Reaches `attachToModel`?   |
-| ----- | ---------------------------------------- | ------------------------------------------------------- | -------------------------- |
-| A     | Inside `ODataMessageParser.parse()`      | `Message` with `processor = model`                      | Yes                        |
-| B     | Inside this library's `_onMessageChange` | Filtered / transformed / dispatched `Message` instances | it _is_ the subscriber     |
-| C     | App code on any response                 | `Message` with `processor = model`                      | Yes, if `processor` is set |
+| Layer | Where it runs                            | Produces                                                | Reaches `attachToModel`?                                           |
+| ----- | ---------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------ |
+| A     | Inside `ODataMessageParser.parse()`      | `Message` with `processor = model`                      | Yes                                                                |
+| B     | Inside this library's `_onMessageChange` | Filtered / transformed / dispatched `Message` instances | it _is_ the subscriber                                             |
+| C     | App code on any response                 | `Message` with `processor = model`                      | Yes, if pushed via `Messaging.updateMessages` with `processor` set |
 
-**Call-site display stays separate from the pipeline.** `handler.show*()`, `handler.addMessage()`, and `handler.handleHttpError()` display or persist messages at the call site and do not fire `messageChange`: they create `Message` instances without a `processor`. This is deliberate. If they did trigger `attachToModel`, every `handler.showError("foo")` call would double-dispatch. Pick the entry point to match intent: call-site methods for app-controlled messages, `attachToModel` for anything that arrives through a model (Layer A or C).
+**Call-site display stays separate from the pipeline.** `handler.show*()`, `handler.addMessage()`, and `handler.handleHttpError()` display or persist messages at the call site and do not fire `messageChange`: messages they persist go through `Messaging.addMessages` (which never fires the event) and carry `processor: handler`, not an attached model, so they cannot re-enter an `attachToModel` subscription. This is deliberate. If they did trigger `attachToModel`, every `handler.showError("foo")` call would double-dispatch. Pick the entry point to match intent: call-site methods for app-controlled messages, `attachToModel` for anything that arrives through a model (Layer A or C).
 
 ### messageBoxSequencer
 
 > API reference below. For consumer recipes (batched queueing with a template, single-message queueing, per-box `MessageBox` options override) see [demo-app README § messageBoxSequencer](../demo-app/README.md#messageboxsequencer).
 
-Ensures `MessageBox` dialogs are shown one at a time in FIFO order. When a MessageBox is already open, subsequent calls are queued and shown sequentially as each is closed.
+Ensures `MessageBox` dialogs are shown one at a time in FIFO order. While a MessageBox opened through this sequencer is still open, subsequent `handleMessage` calls are queued and shown one by one as each box closes. MessageBoxes opened elsewhere (`MessageBox.*` directly, `MessageHandler`) are not tracked.
 
 ```typescript
 import MessageBoxSequencer from "ui5/misc/util/messageBoxSequencer/MessageBoxSequencer";
@@ -674,7 +680,7 @@ router.registerAction("NOTIFICATION", (data) => showNotification(data));
 router.registerAction("STATUS_UPDATE", (data) => updateStatus(data));
 router.sendAction("ORDER_UPDATE", { orderId: "1000001" });
 
-// Both observers fire on every PONG frame: the router invokes the
+// Both observers fire on every NOTIFICATION frame: the router invokes the
 // registered handler, and any service.attachMessage listener also
 // receives the raw frame. They are independent.
 ```
@@ -685,11 +691,11 @@ router.sendAction("ORDER_UPDATE", { orderId: "1000001" });
 
 A network drop without a TCP `close` (radio out of range, NAT translation expiring, sleeping handheld device) leaves the socket in OPEN state forever; the existing retry path never fires because no close event arrives. The heartbeat is the opt-in cure: setting `heartbeatInterval` arms an inbound-message-driven watchdog and a periodic probe event. Default 0 disables it; existing consumers see no behavior change.
 
-- `heartbeatInterval` (ms): probe cadence and, when `heartbeatTimeout` is unset, the watchdog deadline.
-- `heartbeatTimeout` (ms): watchdog deadline, separate from the probe interval. Useful when network latency is variable. Defaults to `heartbeatInterval`.
+- `heartbeatInterval` (ms): probe cadence.
+- `heartbeatTimeout` (ms): watchdog deadline, separate from the probe interval. Useful when network latency is variable. Defaults to `2 * heartbeatInterval`. Counted from the last inbound frame, not from the probe, so it must exceed `heartbeatInterval` plus the probe round-trip time.
 - `heartbeatProbe` event: fires every `heartbeatInterval` while a socket is OPEN. The library sends nothing on its own; the listener decides the payload (a PCP `ping` action, a `{ "op": "ping" }` JSON envelope, or whatever the peer expects).
 
-When no inbound frame arrives within `heartbeatTimeout`, the service closes the underlying socket; `_onClose` runs as for any peer-initiated close, and the retry strategy schedules a reconnect against the same URL. The watchdog re-arms automatically against each new socket.
+When no inbound frame arrives within `heartbeatTimeout`, the service closes the underlying socket; `_onClose` runs as for any peer-initiated close, and the retry strategy schedules a reconnect against the same URL, whatever close code the peer echoes. The watchdog re-arms automatically against each new socket.
 
 The service intentionally does not ship a default payload. Like `ws` for Node, it sits at the transport layer, not the protocol layer. Libraries that bake in a default heartbeat (Socket.IO, Phoenix Channels, SignalR) own both ends of the wire format and can ship one shape. This service wraps UI5's `WebSocket` / `SapPcpWebSocket` against whatever backend the consumer brings, so any default would be wrong for half of them. For first-time consumers without an opinion, comparable libraries land at: Phoenix 30 s, Socket.IO 25 s / 20 s, SignalR 15 s / 30 s. Match the latency tolerance of your backend.
 
@@ -701,8 +707,6 @@ const router = new WebSocketActionRouter(svc);
 svc.attachHeartbeatProbe(() => router.sendAction("ping"));
 svc.setupConnection("/ws/notifications", true);
 ```
-
-For consumer recipes see [demo-app README § websocket](../demo-app/README.md#websocket).
 
 `WebSocketActionRouter` extends `BaseObject` and takes a `WebSocketService` plus an optional `WebSocketActionRouterOptions` bag. PCP frames carry the routing key in a configurable PCP custom header field (`actionHeader`, default `"action"`) with the payload as the body; plain frames carry a `{ action, data }` JSON envelope as the body. If a peer uses a different envelope shape, drop the router and subscribe to `service.attachMessage` directly.
 
@@ -764,7 +768,7 @@ Focus management for timing gaps where UI5's built-in `FocusHandler` cannot yet 
 
 Two complementary deferral mechanisms cover the realistic failure modes:
 
-- **Render deferral (automatic).** When the resolved target is not yet focusable (`Element.isFocusable()` returns false: DOM not rendered, covered by a blocking layer, zero-sized), focus is deferred to the target's next `onAfterRendering` via a one-shot delegate. Mirrors the upstream `sap/ui/core/FocusHandler` patching pattern.
+- **Render deferral (automatic).** When the resolved target is not yet focusable (`Element.isFocusable()` returns false), focus is deferred to the target's next `onAfterRendering` via a one-shot delegate. Mirrors the upstream `sap/ui/core/FocusHandler` patching pattern. Deferral only helps when the target's DOM is not rendered yet. Removing a busy, blocked or modal-covered state (`setBusy(false)`, `setBlocked(false)`, closing a popup) does not re-render the target, so the delegate would move focus on a later, unrelated render. Call `set()` after removing the blocker (e.g. in the popup's `afterClose`), or `clear()` to drop the delegate.
 - **Explicit delay (opt-in, `{ delay: ms }`).** Shifts the flush itself by N milliseconds. Required for scenarios where the DOM is ready but the _environment_ is not: iOS / Android virtual keyboard sliding in, barcode scanner or USB HID keyboard initialising, CSS transitions on an opening dialog or panel, initial-page-load layout that has not settled. These happen _after_ `onAfterRendering` fires, so render deferral alone cannot cover them; real-world Fiori apps reach for an explicit `setTimeout` here. See for example Holger Schäfer's UI5Con 2025 talk "UI5 & Fiori Enhancement" ([timestamped segment](https://youtu.be/0D0_M4RDiZY?t=11373)) where exactly this pattern is used for a scan input on a Fiori initial-page floorplan. The two mechanisms stack: the delay elapses first, and if the element is still not focusable the render delegate takes over.
 
 ```typescript
@@ -801,7 +805,7 @@ export default class Main extends Controller {
 }
 ```
 
-UI5 already saves/restores focus across re-renders via its internal `FocusHandler`. This utility addresses timing gaps UI5's own handler does not: `setTimeout(fn, 0)` for the last-call-wins window, an explicit `{ delay: ms }` escape hatch for environment/timing scenarios outside the framework's control, and an `onAfterRendering` delegate for any target still not focusable when the tick (or explicit delay) ends. Focus is applied via `element.applyFocusInfo({ selectionStart: 0, selectionEnd })` so `sap.m.InputBase` descendants (Input, TextArea, MaskInput) get select-all-on-focus through the public API; non-input controls' base implementation just calls `focus()`.
+UI5 already saves/restores focus across re-renders via its internal `FocusHandler`. Focus is applied via `element.applyFocusInfo({ selectionStart: 0, selectionEnd })` so `sap.m.InputBase` descendants (Input, TextArea, MaskInput) get select-all-on-focus through the control's protected `applyFocusInfo` hook; the base `Element` implementation calls `focus()`, and controls may override it (e.g. DatePicker skips focus on non-desktop touch devices).
 
 ### scanner
 
@@ -813,13 +817,13 @@ A `sap.m.InputBase` subclass tailored for barcode-scanner workflows. Scanners ty
 
 #### Properties
 
-| Property                    | Type               | Default  | Description                                                                                                                                                                                                                                                                     |
-| --------------------------- | ------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `type`                      | `sap.m.InputType`  | `"Text"` | HTML input type. Non-`Text` modes (`Number`, `Email`, `Tel`, `Url`) impose DOM-level filtering that can reject valid barcode content before the `parser` runs. Use the `parser` for normalization instead of narrowing here.                                                    |
-| `enableBrowserAutoComplete` | `boolean`          | `false`  | When `true`, the browser's native autocomplete / history dropdown is allowed on the underlying input. Default `false` keeps the dropdown out of scanner workflows.                                                                                                              |
-| `clearOnSubmit`             | `boolean`          | `false`  | When `true`, the control's value is cleared after the `submit` event fires so the next scan starts empty. Cleared via `setValue("")`; two-way bindings are notified.                                                                                                            |
-| `parser`                    | `function \| null` | `null`   | `(rawValue: string) => string`. Optional parser invoked on Enter. Returns the string to set on the control before the `submit` event fires. `null` is pass-through. Non-string return or thrown error falls back to the raw value with a log line.                              |
-| `debounceMs`                | `int`              | `0`      | Debounce window in milliseconds. When `> 0`, consecutive Enter gestures inside the window collapse into a single trailing `submit` (last value wins). `0` disables the feature; every Enter fires synchronously. Backed by UI5's internal `sap/base/util/restricted/_debounce`. |
+| Property                    | Type               | Default  | Description                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| --------------------------- | ------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `type`                      | `sap.m.InputType`  | `"Text"` | HTML input type. Non-`Text` modes (`Number`, `Email`, `Tel`, `Url`) impose DOM-level filtering that can reject valid barcode content before the `parser` runs. Use the `parser` for normalization instead of narrowing here.                                                                                                                                                                                                                           |
+| `enableBrowserAutoComplete` | `boolean`          | `false`  | When `true`, the browser's native autocomplete / history dropdown is allowed on the underlying input. Default `false` keeps the dropdown out of scanner workflows.                                                                                                                                                                                                                                                                                     |
+| `clearOnSubmit`             | `boolean`          | `false`  | When `true`, the control's value is cleared after the `submit` event fires so the next scan starts empty. Cleared via `setValue("")`; two-way bindings are notified.                                                                                                                                                                                                                                                                                   |
+| `parser`                    | `function \| null` | `null`   | `(rawValue: string) => string`. Optional parser invoked on Enter. Returns the string to set on the control before the `submit` event fires. `null` is pass-through. Non-string return or thrown error falls back to the raw value with a log line.                                                                                                                                                                                                     |
+| `debounceMs`                | `int`              | `0`      | Debounce window in milliseconds. When `> 0`, consecutive Enter gestures inside the window collapse into a single trailing `submit` (last value wins). `0` disables the feature; every Enter fires synchronously. With `debounceMs > 0` the `parser` runs once, on the last Enter's value, together with the trailing `submit`, so the field keeps the unparsed value inside the window. Backed by UI5's internal `sap/base/util/restricted/_debounce`. |
 
 Inherited properties (`value`, `placeholder`, `enabled`, `editable`, `valueState`, `valueStateText`, `width`, `textAlign`, `textDirection`, `required`, `name`), the inherited `change` event, and the `ariaLabelledBy` association come from [`sap.m.InputBase`](https://sdk.openui5.org/api/sap.m.InputBase) and behave unchanged.
 
@@ -840,7 +844,7 @@ Precedence: when `parser` is a function, it runs and the method is skipped. When
 
 #### Renderer
 
-`ScannerInputRenderer` extends `sap.m.InputBaseRenderer` and overrides only `writeInnerAttributes` to mirror `sap.m.InputRenderer`'s pattern for `type` (lowercased) and conditional `autocomplete="off"`. It ships as a standalone module (`ui5/misc/util/scanner/ScannerInputRenderer`) so subclasses can reuse it via `static readonly renderer = ScannerInputRenderer;`. Accessibility output is inherited unchanged from the base renderer (`aria-invalid`, `aria-labelledby`, `aria-readonly` / `aria-disabled`).
+`ScannerInputRenderer` extends `sap.m.InputBaseRenderer` and overrides only `writeInnerAttributes` to mirror `sap.m.InputRenderer`'s pattern for `type` (lowercased) and conditional `autocomplete="off"`. It ships as a standalone module (`ui5/misc/util/scanner/ScannerInputRenderer`) so subclasses can reuse it via `static readonly renderer = ScannerInputRenderer;`. Accessibility output is inherited unchanged from the base renderer (`aria-invalid` / `aria-errormessage`, `aria-labelledby`, `aria-describedby`; disabled and read-only are conveyed by the native `disabled` / `readonly` attributes).
 
 #### Parser utilities
 
@@ -915,20 +919,20 @@ The structured identifiers on each slot (`gridX`, `gridY`, `spanX`, `spanY`, `pr
 
 #### Control API: `DynamicGrid`
 
-| Property           | Type                  | Default  | Description                                                                        |
-| ------------------ | --------------------- | -------- | ---------------------------------------------------------------------------------- |
-| `maxCols`          | `int`                 | `5`      | Maximum number of columns in the grid coordinate space.                            |
-| `maxRows`          | `int`                 | `5`      | Maximum number of rows in the grid coordinate space.                               |
-| `gap`              | `int`                 | `3`      | Gap between cells in pixels (baked into per-cell `calc()` insets by the renderer). |
-| `width`            | `sap.ui.core.CSSSize` | `"100%"` | Overall control width.                                                             |
-| `height`           | `sap.ui.core.CSSSize` | `"100%"` | Overall control height.                                                            |
-| `showPlaceholders` | `boolean`             | `true`   | Render interactive placeholders for uncovered positions.                           |
-| `placeholderClass` | `string`              | `""`     | Additional CSS class appended to each placeholder.                                 |
+| Property           | Type                  | Default  | Description                                                                                                                    |
+| ------------------ | --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `maxCols`          | `int`                 | `5`      | Maximum number of columns in the grid coordinate space.                                                                        |
+| `maxRows`          | `int`                 | `5`      | Maximum number of rows in the grid coordinate space.                                                                           |
+| `gap`              | `int`                 | `3`      | Gap between cells in pixels (baked into per-cell `calc()` insets by the renderer).                                             |
+| `width`            | `sap.ui.core.CSSSize` | `"100%"` | Overall control width.                                                                                                         |
+| `height`           | `sap.ui.core.CSSSize` | `"100%"` | Overall control height.                                                                                                        |
+| `showPlaceholders` | `boolean`             | `true`   | Render interactive placeholders for positions no present item's laid-out rect covers. Positions a neighbour absorbed get none. |
+| `placeholderClass` | `string`              | `""`     | Additional CSS class appended to each placeholder.                                                                             |
 
-| Event              | Parameters                       | Fires when                                                   |
-| ------------------ | -------------------------------- | ------------------------------------------------------------ |
-| `itemPress`        | `item`, `browserEvent`           | A `DynamicGridItem` cell is activated via click or keyboard. |
-| `placeholderPress` | `gridX`, `gridY`, `browserEvent` | A placeholder cell is activated via click or keyboard.       |
+| Event              | Parameters                       | Fires when                                                                                                                                                                                                                                                                                                           |
+| ------------------ | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `itemPress`        | `item`, `browserEvent`           | A `DynamicGridItem` cell is activated by a tap (also on non-focusable content such as label spans or `sap.m.Text`) or by Enter / Space, with or without Shift, Ctrl or Alt (read the modifier from `browserEvent`). Taps and keys inside nested focusable content (inputs, buttons, links) are left to that content. |
+| `placeholderPress` | `gridX`, `gridY`, `browserEvent` | A placeholder cell is activated via click or keyboard.                                                                                                                                                                                                                                                               |
 
 | Aggregation | Cardinality | Type                                                |
 | ----------- | ----------- | --------------------------------------------------- |
@@ -969,7 +973,7 @@ Methods:
 
 Layout runs in three phases before rendering:
 
-- **Phase 0: Validation and clamping.** Coordinates and spans are clamped to `[1, maxCols]` / `[1, maxRows]`; overlapping or out-of-bounds items are normalised.
+- **Phase 0: Validation.** Items whose `gridX` / `gridY` are not integers in `[1, maxCols]` / `[1, maxRows]` are rejected, as are present items overlapping an already-claimed cell and absent items overlapping a prior absent item. Each rejection logs a `Log.warning`, and the rejected item gets `layout: null` and `redistributed: false`. Only spans overflowing the grid are clamped, to the remaining tracks.
 - **Phase 1: Vertical redistribution, per-column.** For each column, absent cells yield their row height to remaining cells of the same column. Items with `fillDirection` `"None"` or `"Row"` act as barriers that stop vertical propagation.
 - **Phase 2: Horizontal redistribution, per-row.** For each row, absent cells yield their column width to remaining cells of the same row. Items with `fillDirection` `"None"` or `"Column"` act as barriers. `fillScope` decides the reach: `"All"` redistributes across the entire row, `"Neighbors"` only to immediate neighbours.
 
@@ -1001,15 +1005,15 @@ Library CSS loads first, so consumer overrides win on cascade order without `!im
 
 #### Accessibility
 
-- The root element carries `role="grid"` with `aria-colcount` and `aria-rowcount` set from `maxCols` / `maxRows`; the `ariaLabelledBy` association is emitted as `aria-labelledby`, and the standard `tooltip` property emits the hover-text `title` attribute.
-- Cells are `role="gridcell"` with `aria-colindex` / `aria-rowindex` matching their `gridX` / `gridY`, and `aria-colspan` / `aria-rowspan` when the item's span exceeds 1.
-- Placeholders are keyboard-reachable: the control wires an `ItemNavigation` delegate over cells **and** placeholders, so arrow-key traversal covers the full grid.
-- When `content` is empty, a cell's `aria-label` is composed from `label` + `sublabel`; consumers supplying custom content own their own labelling.
-- Focus is restored across invalidation via an internal `data-grid-key` lookup: the focused cell key is captured in `onBeforeRendering` and the matching element is re-focused in `onAfterRendering`.
+- The root element carries `role="list"`; the `ariaLabelledBy` association is emitted as `aria-labelledby`, and the standard `tooltip` property emits the hover-text `title` attribute.
+- Item cells and placeholders are `role="listitem"` with no positional ARIA attributes (`aria-colindex` etc.). Keyboard navigation reads positions from `data-grid-key` / `data-grid-placeholder-key` and `data-grid-span-x` / `data-grid-span-y`. Placeholders are labelled "Empty position, column {x}, row {y}".
+- Placeholders are keyboard-reachable: the control's own arrow-key handlers traverse cells **and** placeholders spatially; a `NoNavigationItemDelegate` (an `ItemNavigation` subclass with its key handlers disabled) manages the roving tabindex.
+- When `content` is empty, a cell's `aria-label` is composed from `label` + `sublabel` + `status`; consumers supplying custom content own its labelling. A non-empty `status` also renders as visually hidden text (`<itemId>-a11yState`), so custom-content cells still announce it.
+- The focused cell's key is recorded on `focusin` (click, Tab, `focus()` or arrow keys), and `onAfterRendering` keeps that cell as the only `tabindex="0"` stop; the grid root is `tabindex="-1"` whenever cells exist. Focus itself is restored across re-rendering by UI5's `getFocusInfo` / `applyFocusInfo` hooks (placeholders via their `data-grid-placeholder-key`).
 
 #### Future improvements
 
-Planned enhancements tracked as follow-up issues:
+Not yet scheduled:
 
 - Layout cache across content-only renders: diff the item topology and skip engine re-runs when only per-cell display fields changed.
 - Extended Change Detection on the `items` aggregation: preserve cell DOM (and its internal state) across model updates that do not mutate topology.
@@ -1027,13 +1031,13 @@ Planned enhancements tracked as follow-up issues:
 | `sublabel`                 | `BinAccessType`, occupancy counts, or any short scalar via expression binding.                                                                                                                                                                                        |
 | `status`                   | A consumer-defined string mapped to a CSS-class suffix (e.g. `StorageBinIsBlocked` resolved to one of the four ValueState lowercase names plus consumer states).                                                                                                      |
 
-The demo-app does not ship a V4 storage-bin mockserver: V4 demo coverage at the gridvis-family level is provided by the `AdvancedTablar` HU demo. The audit framework treats Tablar / DynamicGrid / Tote V4 demos as optional per-module decisions; `DynamicGrid`'s binding contract is one-way only, so a V4 demo would re-test shared UI5 binding plumbing.
+The demo-app does not ship a V4 storage-bin mockserver: V4 demo coverage at the gridvis-family level is provided by the `AdvancedTablar` HU demo. `DynamicGrid`'s binding contract is one-way only, so a V4 demo would re-test shared UI5 binding plumbing.
 
 ### gridvis/advancedtablar
 
 > API reference below. For consumer recipes (standard bound grid, rotation-aware custom content via `CustomData`, `dropFilter` for position rules, the `cellWidth="auto"` + DnD gotcha) see [demo-app README § gridvis/advancedtablar](../demo-app/README.md#gridvisadvancedtablar).
 
-CSS Grid-based control for visualizing items positioned on a grid. Supports arbitrary dimensions, cell spanning, rotation (0/90/180/270), drag-and-drop with position swapping, and click-to-cell mapping.
+CSS Grid-based control for visualizing items positioned on a grid. Supports arbitrary dimensions, cell spanning, rotation (0/90/180/270), drag-and-drop with position swapping, and click-to-cell mapping. Pointer paths honor RTL: empty-cell press, mouse drag-and-drop and grip resize map column 1 to the right edge, and a grip resize grows toward the left.
 
 > For compartmentalized-container visualization with no item rearrangement, see [`gridvis/tote`](#gridvistote).
 
@@ -1059,9 +1063,7 @@ CSS Grid-based control for visualizing items positioned on a grid. Supports arbi
 
 #### Cell sizing
 
-The default `cellWidth` is `"1fr"`, which distributes available space equally across all columns. This is recommended for grid visualizations. Other valid values include fixed sizes (`"5rem"`, `"100px"`) or `"auto"` (sizes to content).
-
-> **Note on `cellWidth="auto"`:** When using `auto`-sized columns with drag-and-drop, UI5's DnD framework adds `overflow: hidden` to the `<html>` element during drag (via `sapUiDnDNoScrolling`), which hides the scrollbar and causes auto tracks to redistribute. To avoid this, either use `1fr` (default) or place the AdvancedTablar in a fixed-width container.
+The default `cellWidth` is `"1fr"`, which distributes available space equally across all columns. Other valid values include fixed sizes (`"5rem"`, `"100px"`) or `"auto"` (sizes to content).
 
 #### Outer shell header
 
@@ -1081,31 +1083,31 @@ The header above the shell is driven by one of two paths:
 - **Property-driven:** set `title` / `subtitle` / `headerTextAlign`. When `title` is empty no header element is emitted at all and the shell sits flush at the top.
 - **Aggregation-driven:** fill the `header` aggregation with any controls (`sap.m.Title`, `sap.m.ObjectStatus`, icons, etc.). When non-empty it wins over the property path.
 
-Accessibility: the `__shell` is promoted to `role=region` only when at least one accessible-name source is present (`title`, the `header` aggregation, or the `ariaLabelledBy` association). Without any source, the shell renders as a plain `div` (an unnamed `region` landmark is an ARIA 1.2 violation that screen readers drop from the landmarks list). When `role=region` is emitted, `aria-labelledby` points at the internal header id and appends any `ariaLabelledBy` ids the consumer supplied. Aggregation children must contribute to the accessible name (visible text, `tooltip`, `alt`); a header aggregation filled with only decorative icons produces an empty region name.
+Accessibility: the `__shell` is promoted to `role=region` only when at least one accessible-name source is present (`title`, the `header` aggregation, the `ariaLabelledBy` association, or a `sap.m.Label` whose `labelFor` targets the control; its id is merged into `aria-labelledby`). Without any source, the shell renders as a plain `div` (an unnamed `region` landmark is an ARIA 1.2 violation that screen readers drop from the landmarks list). When `role=region` is emitted, `aria-labelledby` points at the internal header id and appends any `ariaLabelledBy` ids the consumer supplied. Aggregation children must contribute to the accessible name (visible text, `tooltip`, `alt`); a header aggregation filled with only decorative icons produces an empty region name.
 
 The `__grid` inside the shell is a `role=list`; each item cell is a `role=listitem` with `aria-posinset` / `aria-setsize`. This matches `sap.f.GridContainer` and the APG list pattern; the APG grid pattern does not model spanning items in a free-form CSS Grid layout.
 
-The design variants (`design="Grey" | "Blue" | "Red" | "White" | "None"`) live on the shell: the class is `.ui5MiscUtilAdvancedTablar__shell--design-{variant}`.
+The design variants (`design="Grey" | "Blue" | "Red" | "White" | "None"`) live on the shell: the class is `.ui5MiscUtilAdvancedTablar__shell--design-{variant}` with the variant lowercased (e.g. `--design-grey`).
 
 #### Item rotation
 
 Each `AdvancedTablarItem` has a `rotation` property (0, 90, 180, 270) that swaps its `columnSpan` and `rowSpan` at 90/270 degrees. The item content stays upright; only the grid footprint changes.
 
-Keyboard: press `R` on a focused item to rotate it 90° clockwise. During keyboard drag-and-drop (Space → arrows → Enter), `R` rotates the item tentatively before dropping; the indicator updates to preview the new orientation and the rotation is committed at drop time as part of the drop action.
+Keyboard: press `R` on a focused item to rotate it 90° clockwise. During keyboard drag-and-drop (Space → arrows → Space), `R` rotates the item tentatively before dropping; the indicator updates to preview the new orientation and the rotation is committed at drop time as part of the drop action.
 
 The drag-time rotation indicator goes through the same drop-resolution path as a non-rotating move, so it observes both `swapMode` and `placementMode`:
 
 - **Fits at the current position** → indicator is `valid`, drop commits as a move + rotation.
 - **Collides with occupants** → resolved via `swapMode` (see [Swap mode](#swap-mode-single-vs-multi-item)). Single allows a 1-occupant swap; Multi allows N-occupant displacement. Successful resolution → indicator is `swap`, drop commits the rotation plus the displaced placements.
 - **Collides and no swap is possible** → with `placementMode="NearestFit"`, the indicator may shift the rotated item to a nearby empty cell (capped, see [Rotation repositioning cap](#placement-mode)). Strict mode skips this fallback.
-- **None of the above** → indicator is `blocked`; Space/Enter does not commit.
+- **None of the above** → indicator is `blocked`; Space does not commit.
 
 > [!NOTE]
 > Rotation during an active mouse drag does not trigger. Use keyboard DnD (Space → arrows → `R` → Space) for rotation while dragging.
 
 The `rotateRequested` event (cancelable) fires before a **standalone** rotation is applied: when the user presses `R` on a focused item without an active drag. Its payload includes `newColumn` and `newRow`. They equal the item's current position unless `placementMode="NearestFit"` shifted the item to make room for the rotated footprint.
 
-> **Drag-time rotation is vetoed via `dropRequested`, not `rotateRequested`.** When `R` is pressed during a keyboard drag, the rotation is tentative and the indicator updates to preview the new orientation; the rotation is committed at drop time as part of the drop action. Consumers who want to block specific drop+rotation combinations should call `preventDefault()` on `dropRequested`, which suppresses both the move and the associated rotation.
+> **Drag-time rotation is vetoed via `dropRequested`, not `rotateRequested`.** Call `preventDefault()` on `dropRequested` to suppress both the move and the associated rotation.
 
 > **Custom content note:** When using custom content via the `content` aggregation, consumers are responsible for ensuring their content renders correctly at any item rotation. The control only swaps the footprint dimensions; it does not transform or reflow the content.
 
@@ -1134,9 +1136,9 @@ The AdvancedTablar is a CSS Grid container. Its size is driven by four propertie
 
 **Container-first, cells fit within.** The renderer wraps every track size in `minmax(0, <cellWidth>)`, so `cellWidth` / `cellHeight` are interpreted as a **maximum per track**. When the container is smaller than the intrinsic grid size (`columns × cellWidth + gaps > width`, or the row analogue), tracks shrink proportionally rather than overflowing the container. When the container is the same size or larger, tracks use the declared cell size exactly. `1fr` and `auto` behave identically under the wrap (`minmax(0, 1fr) ≡ 1fr`, `minmax(0, auto) ≡ auto`).
 
-The practical consequence: `cellWidth` is a hint the AdvancedTablar tries to honor but will not let cells spill past the container's own bounds. Two escape hatches for strict cell sizes:
+Two escape hatches for strict cell sizes:
 
-1. **Pass an already-`minmax()`-wrapped value as `cellWidth` / `cellHeight`.** The renderer skips its own `minmax(0, …)` wrap when the value already contains `minmax`, so `cellWidth="minmax(10rem, 10rem)"` produces tracks that refuse to shrink. Combine with a container `width` large enough (or `overflow: auto` on a wrapping parent) to allow the grid to overflow.
+1. **Pass an already-`minmax()`-wrapped value as `cellWidth` / `cellHeight`.** The renderer skips its own `minmax(0, …)` wrap when the value already contains `minmax` (or `fit-content(...)`, which cannot be a `minmax()` argument), so `cellWidth="minmax(10rem, 10rem)"` produces tracks that refuse to shrink. Combine with a container `width` large enough (or `overflow: auto` on a wrapping parent) to allow the grid to overflow.
 2. **Override `grid-template-columns` on the inner `__grid` via consumer CSS** (the outer wrapper is `display: flex`; the CSS Grid lives on `__grid`). Higher-specificity selector wins; `!important` works as a last resort:
 
 ```less
@@ -1152,7 +1154,9 @@ The practical consequence: `cellWidth` is a hint the AdvancedTablar tries to hon
 
 Grid configuration must be stable during an active drag. Changing `columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, or `rotation` between `dragStart` and `dragEnd` is undefined behavior: cached track sizes in the drag session do not match the changed layout, and the drop indicator visibly misaligns. This matches HTML5 native DnD, React DnD, and SortableJS conventions.
 
-`columns`, `rows`, and `rotation` are guarded anyway: their setters cancel an active keyboard drag and clear any pending FLIP capture. These three are the primary grid-geometry properties consumers are likely to rebind at runtime (column/row count driving layout, rotation driving orientation), and PR #25 fixed a reproducible regression where a dimension change during a keyboard drag left a stale indicator on the grid. `cellWidth`, `cellHeight`, and `gap` are not guarded; end the drag (Esc for keyboard, release for mouse) before changing them.
+All six setters (`columns`, `rows`, `rotation`, `cellWidth`, `cellHeight`, `gap`) cancel an active keyboard drag or keyboard resize and clear any pending FLIP capture before applying the change. An active mouse drag is not cancelled; release it before changing grid geometry.
+
+Some other mid-gesture changes end the gesture at the next render. Setting `dragDropEnabled` to `false`, or locking the dragged item, cancels an active keyboard drag (`dragEnd` fires). Setting `resizeEnabled` or the item's `resizable` to `false`, or locking the item, cancels an active keyboard resize without committing. Any re-render during a mouse grip resize ends that gesture without a commit. Any other re-render during a keyboard drag or resize leaves the gesture active and keeps its indicator and dragging feedback.
 
 #### Drag lifecycle events
 
@@ -1182,6 +1186,8 @@ onDragEnd(): void {
 }
 ```
 
+Drags stay within one control: `DragInfo` and `DropInfo` use the control id as `groupName`, so an item cannot be dropped into another `AdvancedTablar`. A mouse drop released outside the grid tracks (over the header, or the empty background around fixed-size tracks) fires neither `dropRequested` nor `drop`.
+
 #### Resize
 
 User-driven resize is gated by the `resizeEnabled` property on the control (default `false`). When on, every cell whose `resizable` property is `true` (the `AdvancedTablarItem` default) and whose `locked` property is `false` shows a corner grip on hover or focus-visible. Pointer drag from the grip grows or shrinks `columnSpan` and `rowSpan`; hold Shift to lock to the dominant axis. Keyboard users press Shift+Space on a focused cell to enter resize mode, then arrow keys grow or shrink at the bottom-right anchor (Right / Down grow, Left / Up shrink down to the 1x1 floor). Space commits, Escape cancels.
@@ -1207,10 +1213,10 @@ The `placementMode` property governs how both swap and rotation resolve spatial 
 
 The default is `NearestFit`, which shifts items to a nearby valid slot when the exact target is blocked: swap places the displaced item at the nearest free position, and rotation may shift the rotating item itself within a small radius. Set `placementMode="Strict"` to require an exact fit and block the operation otherwise.
 
-| Value                    | Swap                                                                                                         | Rotation (drag-time)                                                                                                                                                                                         |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `"Strict"`               | Succeeds only if displaced item(s) tile exactly into the dragged item's source rectangle; blocked otherwise. | Succeeds if the rotated footprint fits at the current position, or under `swapMode="Multi"` if displaced occupants tile into the source rectangle. No shift fallback; blocked if neither path works.         |
-| `"NearestFit"` (default) | Displaced item lands at the nearest valid position, biased along the drag axis (see below).                  | Same swap-resolution path as Strict, with one extra step: when nothing fits and no swap is possible, the rotated item may shift to a nearby empty cell within a capped radius before being declared blocked. |
+| Value                    | Swap                                                                                                                                                                                                                                                          | Rotation (drag-time)                                                                                                                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `"Strict"`               | `swapMode="Single"`: the displaced item moves to an anchor whose footprint contains the dragged item's source cell, trying the literal anchor swap first. `swapMode="Multi"`: displaced items must tile exactly into the source rectangle. Blocked otherwise. | Succeeds if the rotated footprint fits at the current position, or if the collision resolves as a swap under the active `swapMode` (see Swap cell). No shift fallback; blocked if neither path works.        |
+| `"NearestFit"` (default) | Displaced item lands at the nearest valid position, biased along the drag axis (see below).                                                                                                                                                                   | Same swap-resolution path as Strict, with one extra step: when nothing fits and no swap is possible, the rotated item may shift to a nearby empty cell within a capped radius before being declared blocked. |
 
 ```xml
 <advancedtablar:AdvancedTablar placementMode="NearestFit"> ... </advancedtablar:AdvancedTablar>
@@ -1259,7 +1265,7 @@ The `swapMode` property controls how many items may be displaced by a single swa
 - `"Multi"` + `"Strict"`: all displaced items must tile exactly within the dragged item's source rectangle. Deterministic, no nearest-fit search. If they don't fit, the drop is blocked.
 - `"Multi"` + `"NearestFit"`: displaced items are placed via ordered-greedy placement (largest-span-first, Manhattan tiebreak) biased toward the vacated source. On failure, a bounded backtracking fallback tries alternate candidates per item, hard-capped so worst-case search stays fast.
 
-**Failure is atomic.** If the algorithm cannot place every displaced item, the drop is blocked entirely with no partial commits. `dropRequested` fires with `action: "blocked"` so consumers can react.
+**Failure is atomic.** If the algorithm cannot place every displaced item, the drop is blocked entirely with no partial commits. For a mouse drop, `dropRequested` fires with `action: "blocked"` so consumers can react; a blocked keyboard drop only announces the blocked target and keeps the drag active.
 
 **Event payload: `displacedPlacements`.** Both `dropRequested` and `drop` carry a `displacedPlacements: { item, column, row }[]` array whenever `action === "swap"`, populated in the same order as `occupyingItems`. The single-swap path (`swapMode: "Single"`) populates it too, as a length-1 array, so consumer code can treat single and multi uniformly without branching.
 
@@ -1282,7 +1288,7 @@ Custom cell content via aggregation:
 
 #### Design (container visual style)
 
-The `design` property switches the container between five visual styles. The three coloured variants are brand-coded and do not track the active UI5 theme. `White` is fully theme-responsive. `None` is completely invisible.
+The `design` property switches the container between five visual styles. The three coloured variants are brand-coded gradients evoking industrial warehouse fixtures and do not track the active UI5 theme. `White` is fully theme-responsive. `None` is completely invisible.
 
 | Value     | Appearance                                                                    |
 | --------- | ----------------------------------------------------------------------------- |
@@ -1291,8 +1297,6 @@ The `design` property switches the container between five visual styles. The thr
 | `"Red"`   | Red gradient with a subtle diagonal-weave texture.                            |
 | `"White"` | Theme-responsive neutral surface (`var(--sapGroup_ContentBackground)`).       |
 | `"None"`  | Truly invisible: no background, no border. Consumers add their own if needed. |
-
-The three coloured variants are **brand-coded gradients**, chosen to evoke industrial warehouse fixtures but not tracked by the UI5 theme. The `White` variant is fully theme-responsive. `None` is fully transparent.
 
 Three customization paths, from lightest to heaviest:
 
@@ -1358,23 +1362,25 @@ rule at the same specificity wins by source order:
 }
 ```
 
-| Custom property                                 | Default                                                                                  |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `--ui5MiscUtilAdvancedTablar-background`        | Variant-dependent (see Design above)                                                     |
-| `--ui5MiscUtilAdvancedTablar-borderColor`       | Variant-dependent (see Design above)                                                     |
-| `--ui5MiscUtilAdvancedTablar-borderWidth`       | `2px`                                                                                    |
-| `--ui5MiscUtilAdvancedTablar-borderRadius`      | `var(--sapElement_BorderCornerRadius)`                                                   |
-| `--ui5MiscUtilAdvancedTablar-padding`           | `0.25rem`                                                                                |
-| `--ui5MiscUtilAdvancedTablar-width`             | `auto` (or `fit-content` for fixed tracks)                                               |
-| `--ui5MiscUtilAdvancedTablar-height`            | `auto` (or `fit-content` for fixed tracks)                                               |
-| `--ui5MiscUtilAdvancedTablar-headerAlign`       | `start` (flow-relative)                                                                  |
-| `--ui5MiscUtilAdvancedTablar-headerGap`         | `0.5rem` (between header and shell)                                                      |
-| `--ui5MiscUtilAdvancedTablar-headerPadding`     | `0` (inside the header block)                                                            |
-| `--ui5MiscUtilAdvancedTablarCell-borderRadius`  | `var(--sapElement_BorderCornerRadius)`                                                   |
-| `--ui5MiscUtilAdvancedTablarCell-padding`       | `0.5rem`                                                                                 |
-| `--ui5MiscUtilAdvancedTablarCell-focusOutline`  | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)` |
-| `--ui5MiscUtilAdvancedTablarCell-restingShadow` | Always-on two-layer `color-mix` drop-shadow stack (see source)                           |
-| `--ui5MiscUtilAdvancedTablarCell-hoverShadow`   | Two-layer `color-mix` drop-shadow stack on hover (see source)                            |
+| Custom property                                 | Default                                                                                   |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `--ui5MiscUtilAdvancedTablar-background`        | Variant-dependent (see Design above)                                                      |
+| `--ui5MiscUtilAdvancedTablar-borderColor`       | Variant-dependent (see Design above)                                                      |
+| `--ui5MiscUtilAdvancedTablar-borderWidth`       | `2px`                                                                                     |
+| `--ui5MiscUtilAdvancedTablar-borderRadius`      | `var(--sapElement_BorderCornerRadius)`                                                    |
+| `--ui5MiscUtilAdvancedTablar-padding`           | `0.25rem`                                                                                 |
+| `--ui5MiscUtilAdvancedTablar-width`             | `auto` (or `fit-content` for fixed tracks)                                                |
+| `--ui5MiscUtilAdvancedTablar-height`            | `auto` (or `fit-content` for fixed tracks)                                                |
+| `--ui5MiscUtilAdvancedTablar-headerAlign`       | `start` (flow-relative)                                                                   |
+| `--ui5MiscUtilAdvancedTablar-headerGap`         | `0.5rem` (between header and shell)                                                       |
+| `--ui5MiscUtilAdvancedTablar-headerPadding`     | `0` (inside the header block)                                                             |
+| `--ui5MiscUtilAdvancedTablar-titleFontSize`     | `var(--sapFontHeader6Size)`                                                               |
+| `--ui5MiscUtilAdvancedTablar-subtitleFontSize`  | `var(--sapFontSmallSize)`                                                                 |
+| `--ui5MiscUtilAdvancedTablarCell-borderRadius`  | Concentric inner radius: `max(0, shell borderRadius - shell borderWidth - shell padding)` |
+| `--ui5MiscUtilAdvancedTablarCell-padding`       | `0.5rem`                                                                                  |
+| `--ui5MiscUtilAdvancedTablarCell-focusOutline`  | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)`  |
+| `--ui5MiscUtilAdvancedTablarCell-restingShadow` | Always-on two-layer `color-mix` drop-shadow stack (see source)                            |
+| `--ui5MiscUtilAdvancedTablarCell-hoverShadow`   | Two-layer `color-mix` drop-shadow stack on hover (see source)                             |
 
 Set `--ui5MiscUtilAdvancedTablarCell-focusOutline` to `none` from consumer CSS to disable the focus indicator. Mute the cell drop-shadow by setting **both** `-restingShadow` and `-hoverShadow` to `none` (the resting and hover rules each define `box-shadow` outright, so muting only one of the two leaves an asymmetric "shadow appears or disappears on hover" artifact). Library CSS loads first, so consumer overrides win on cascade order without `!important`. For the override recipe and a runnable demo, see [demo-app README § Recipe: mute focus and hover](../demo-app/README.md#recipe-mute-focus-and-hover).
 
@@ -1394,7 +1400,7 @@ Set `--ui5MiscUtilAdvancedTablarCell-focusOutline` to `none` from consumer CSS t
 | `state`                       | Formatter on the four lock flags from `_NestedHandlingUnit`. Priority: `EWMHUMovementChangeIsBlocked` over `EWMHUContentChangeIsBlocked` over `HandlingUnitIsClosed` over `EWMHandlingUnitIsInStock`. |
 | `locked`                      | `_NestedHandlingUnit/EWMHUMovementChangeIsBlocked` for type "2" rows; `false` for type "1".                                                                                                           |
 
-`HandlingUnitItemLayoutPosition` is a side-store entity, not part of real `OP_HANDLINGUNIT_0001`. Real EWM does not expose a layout extension; consumers wanting a spatial UI choose their own model. The demo wires one shape (a 1:1 sibling entity reached through `_LayoutPosition`); other shapes that come to mind include a CDS extension on the HU item itself, deriving coordinates from `LogPos` against HU-type dimensions, or fixed grids implied by packaging-material-type metadata. Plenty more besides. The control's `column` / `row` / `columnSpan` / `rowSpan` accept any source.
+`HandlingUnitItemLayoutPosition` is a side-store entity, not part of real `OP_HANDLINGUNIT_0001`. Real EWM does not expose a layout extension; consumers wanting a spatial UI choose their own model. The demo wires one shape (a 1:1 sibling entity reached through `_LayoutPosition`). The control's `column` / `row` / `columnSpan` / `rowSpan` accept any source.
 
 **Write-back.** With `dragDropAutoUpdate="true"` (default), drop and resize commits invoke `setColumn` / `setRow` / `setColumnSpan` / `setRowSpan` on the item, and TwoWay binding propagates the value to the V4 model as a queued PATCH. Submit through an `updateGroupId` aligned with your transaction boundaries. For server-confirmed flows, set `dragDropAutoUpdate="false"` and write through `dropRequested` / `resizeRequested` after a `requestSideEffects` round-trip.
 
@@ -1404,7 +1410,7 @@ For the working V4 demo (view XML, controller, formatters, drop log) see [demo-a
 
 > API reference below. For consumer recipes (state-styled cells, arbitrary SAPUI5 content via `TablarItem.content`, when to prefer Tablar over AdvancedTablar or Tote) see [demo-app README § gridvis/tablar](../demo-app/README.md#gridvistablar).
 
-Simplified sibling of `gridvis/advancedtablar` for consumers who want CSS-Grid + drag-and-drop without rotation, animation, or NearestFit placement.
+Simplified sibling of `gridvis/advancedtablar` for consumers who want CSS-Grid + drag-and-drop without rotation, animation, resize, or NearestFit placement.
 
 > For compartmentalized-container visualization with no item rearrangement, see [`gridvis/tote`](#gridvistote).
 
@@ -1440,7 +1446,7 @@ Simplified sibling of `gridvis/advancedtablar` for consumers who want CSS-Grid +
 
 #### Outer shell header
 
-`Tablar` renders as three nested layers; the responsibilities and accessibility contract are identical to `AdvancedTablar` (see the [outer shell header section](#outer-shell-header) under `gridvis/advancedtablar`). Only the CSS-class prefix differs:
+`Tablar` renders as three nested layers; the responsibilities and accessibility contract are identical to `AdvancedTablar` (see the [outer shell header section](#outer-shell-header) under `gridvis/advancedtablar`), except that a `sap.m.Label` `labelFor` alone does not promote the `Tablar` shell to `role=region`. Otherwise only the CSS-class prefix differs:
 
 ```text
 .ui5MiscUtilTablar              outer layout wrapper (flex column)
@@ -1449,7 +1455,7 @@ Simplified sibling of `gridvis/advancedtablar` for consumers who want CSS-Grid +
     .ui5MiscUtilTablar__grid    CSS Grid with cells, role=list
 ```
 
-Header paths: property-driven via `title` / `subtitle` / `headerTextAlign`, or aggregation-driven via `header`. Design variants live on the shell (`.ui5MiscUtilTablar__shell--design-{variant}`). For HU-level status indicators, drop an `sap.m.ObjectStatus` into the `header` aggregation rather than reaching for a dedicated property. The same aggregation-child accessibility contract applies: at least one child must contribute to the accessible name or the `role=region` landmark ends up unnamed.
+Header paths: property-driven via `title` / `subtitle` / `headerTextAlign`, or aggregation-driven via `header`. Design variants live on the shell (`.ui5MiscUtilTablar__shell--design-{variant}`, variant lowercased, e.g. `--design-blue`). For HU-level status indicators, drop an `sap.m.ObjectStatus` into the `header` aggregation rather than reaching for a dedicated property. The same aggregation-child accessibility contract applies: at least one child must contribute to the accessible name or the `role=region` landmark ends up unnamed.
 
 #### Events
 
@@ -1461,9 +1467,9 @@ Header paths: property-driven via `title` / `subtitle` / `headerTextAlign`, or a
 | `dropRequested` | yes        | `draggedItem`, `targetColumn`, `targetRow`, `occupyingItems`, `action`, `browserEvent`                              |
 | `drop`          | no         | `draggedItem`, `sourceColumn`, `sourceRow`, `targetColumn`, `targetRow`, `occupyingItems`, `result`, `browserEvent` |
 
-`dragStart` and `dropRequested` are cancelable: call `preventDefault()` to block the drag from starting or to veto a specific drop target, respectively. `action` on `dropRequested` is `"move"`, `"swap"`, or `"blocked"`. `result` on `drop` is a `{ success: boolean; reason: string }` object (`TablarDragResult`).
+`dragStart` and `dropRequested` are cancelable: call `preventDefault()` to block the drag from starting or to veto a specific drop target, respectively. `action` on `dropRequested` is `"move"`, `"swap"`, or `"blocked"`. `result` on `drop` is a `{ success: boolean; reason: string }` object (`TablarDragResult`). `DragInfo` and `DropInfo` use the control id as `groupName`, so items cannot be dropped onto another `Tablar`; a consumer `DropInfo` without a `groupName` still accepts them.
 
-**`press` payload contract.** When the click lands on an item, `column` and `row` report the item's logical anchor (`item.getColumn()` / `item.getRow()`) regardless of where inside a spanning footprint the click occurred. This matches `sap.m.List#itemPress` semantics: consumers think in terms of which item was activated, not which sub-cell of it was struck. For empty-cell hits, `item` is `null` and `column` / `row` are the pixel-mapped logical coordinates of the clicked cell. `AdvancedTablar` exposes the same contract.
+**`press` payload contract.** When the click lands on an item, including on a control nested in its `content`, `column` and `row` report the item's logical anchor (`item.getColumn()` / `item.getRow()`) regardless of where inside a spanning footprint the click occurred. This matches `sap.m.List#itemPress` semantics: consumers think in terms of which item was activated, not which sub-cell of it was struck. For empty-cell hits, `item` is `undefined` and `column` / `row` are the pixel-mapped logical coordinates of the clicked cell. A tap that fires `press` is marked (`setMarked`), so an enclosing interactive container (e.g. a `ListItem` or an outer `Tablar`) does not fire its own press. `AdvancedTablar` exposes the same contract for taps on the cell itself; a tap on a control nested in an `AdvancedTablarItem`'s `content` is reported as an empty-cell hit and is not marked.
 
 #### `TablarItem` properties
 
@@ -1532,23 +1538,25 @@ properties for spacing and radius adjustments. Declare overrides via
 [AdvancedTablar theming overrides](#theming-overrides) section; the injection
 contract is identical.
 
-| Custom property                         | Default                                                                                  |
-| --------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `--ui5MiscUtilTablar-background`        | Variant-dependent (see Design above)                                                     |
-| `--ui5MiscUtilTablar-borderColor`       | Variant-dependent (see Design above)                                                     |
-| `--ui5MiscUtilTablar-borderWidth`       | `2px`                                                                                    |
-| `--ui5MiscUtilTablar-borderRadius`      | `var(--sapElement_BorderCornerRadius)`                                                   |
-| `--ui5MiscUtilTablar-padding`           | `0.25rem`                                                                                |
-| `--ui5MiscUtilTablar-width`             | `auto` (or `fit-content` for fixed tracks)                                               |
-| `--ui5MiscUtilTablar-height`            | `auto` (or `fit-content` for fixed tracks)                                               |
-| `--ui5MiscUtilTablar-headerAlign`       | `start` (flow-relative)                                                                  |
-| `--ui5MiscUtilTablar-headerGap`         | `0.5rem` (between header and shell)                                                      |
-| `--ui5MiscUtilTablar-headerPadding`     | `0` (inside the header block)                                                            |
-| `--ui5MiscUtilTablarCell-borderRadius`  | `var(--sapElement_BorderCornerRadius)`                                                   |
-| `--ui5MiscUtilTablarCell-padding`       | `0.5rem`                                                                                 |
-| `--ui5MiscUtilTablarCell-focusOutline`  | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)` |
-| `--ui5MiscUtilTablarCell-restingShadow` | Always-on two-layer `color-mix` drop-shadow stack (see source)                           |
-| `--ui5MiscUtilTablarCell-hoverShadow`   | Two-layer `color-mix` drop-shadow stack on hover (see source)                            |
+| Custom property                         | Default                                                                                   |
+| --------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `--ui5MiscUtilTablar-background`        | Variant-dependent (see Design above)                                                      |
+| `--ui5MiscUtilTablar-borderColor`       | Variant-dependent (see Design above)                                                      |
+| `--ui5MiscUtilTablar-borderWidth`       | `2px`                                                                                     |
+| `--ui5MiscUtilTablar-borderRadius`      | `var(--sapElement_BorderCornerRadius)`                                                    |
+| `--ui5MiscUtilTablar-padding`           | `0.25rem`                                                                                 |
+| `--ui5MiscUtilTablar-width`             | `auto` (or `fit-content` for fixed tracks)                                                |
+| `--ui5MiscUtilTablar-height`            | `auto` (or `fit-content` for fixed tracks)                                                |
+| `--ui5MiscUtilTablar-headerAlign`       | `start` (flow-relative)                                                                   |
+| `--ui5MiscUtilTablar-headerGap`         | `0.5rem` (between header and shell)                                                       |
+| `--ui5MiscUtilTablar-headerPadding`     | `0` (inside the header block)                                                             |
+| `--ui5MiscUtilTablar-titleFontSize`     | `var(--sapFontHeader6Size)`                                                               |
+| `--ui5MiscUtilTablar-subtitleFontSize`  | `var(--sapFontSmallSize)`                                                                 |
+| `--ui5MiscUtilTablarCell-borderRadius`  | Concentric inner radius: `max(0, shell borderRadius - shell borderWidth - shell padding)` |
+| `--ui5MiscUtilTablarCell-padding`       | `0.5rem`                                                                                  |
+| `--ui5MiscUtilTablarCell-focusOutline`  | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)`  |
+| `--ui5MiscUtilTablarCell-restingShadow` | Always-on two-layer `color-mix` drop-shadow stack (see source)                            |
+| `--ui5MiscUtilTablarCell-hoverShadow`   | Two-layer `color-mix` drop-shadow stack on hover (see source)                             |
 
 Set `--ui5MiscUtilTablarCell-focusOutline` to `none` from consumer CSS to disable the focus indicator. Mute the cell drop-shadow by setting **both** `-restingShadow` and `-hoverShadow` to `none` (the resting and hover rules each define `box-shadow` outright, so muting only one of the two leaves an asymmetric "shadow appears or disappears on hover" artifact). Library CSS loads first, so consumer overrides win on cascade order without `!important`. For the override recipe and a runnable demo, see [demo-app README § Recipe: mute focus and hover](../demo-app/README.md#recipe-mute-focus-and-hover).
 
@@ -1583,9 +1591,7 @@ Set `--ui5MiscUtilTablarCell-focusOutline` to `none` from consumer CSS to disabl
 `Tablar` binds against the same `OP_HANDLINGUNIT_0001`-shaped V4 service as `AdvancedTablar` (see [§ AdvancedTablar / Binding against OData V4 (EWM)](#binding-against-odata-v4-ewm-1)). The mapping carries over with two deltas:
 
 - `TablarItem` has no `rotation` property; rotation fields are not bound.
-- `Tablar` always auto-commits position changes on drop. There is no `dragDropAutoUpdate` toggle; TwoWay bindings on `column`, `row`, `columnSpan`, `rowSpan` always propagate. Server-confirmed flows still gate via `dropRequested` / `resizeRequested` `preventDefault`.
-
-`Tablar` is the baseline sibling: no NearestFit placement, no FLIP animation, no resize. It suits flat single-column layouts or scenarios where rotation and nearest-fit displacement are not required.
+- `Tablar` always auto-commits position changes on drop. There is no `dragDropAutoUpdate` toggle; TwoWay bindings on `column` / `row` always propagate. Server-confirmed flows still gate via `dropRequested` `preventDefault`.
 
 <a id="gridvis-chooser"></a>
 
@@ -1594,7 +1600,7 @@ Set `--ui5MiscUtilTablarCell-focusOutline` to `none` from consumer CSS to disabl
 > [!NOTE]
 > **Before going freestyle.** If your use case fits CDS views with SQL Hierarchy, Fiori Elements covers tree and hierarchical reports without freestyle UI5. See [Fiori Elements: complex tree / hierarchical reports](https://community.sap.com/t5/technology-blog-posts-by-members/fiori-elements-complex-tree-hierarchical-reports-challenges-solution-design/ba-p/13484187) for the modern non-freestyle pattern. The blog uses a parametrized CDS table function backed by AMDP to invoke the SQL `HIERARCHY` function, with the parent node passed as a parameter so each fetch returns only the requested subtree. Whether to go freestyle is a separate decision; the `gridvis` family is one freestyle option among many.
 
-The `gridvis` family ships four sibling controls that answer related-but-distinct questions. All four share the CSS-Grid foundation and the same state-class contract, but differ in their interaction model, data-model anchor, and domain fit.
+The `gridvis` family ships four sibling controls that answer related-but-distinct questions. `AdvancedTablar`, `Tablar` and `Tote` share a CSS-Grid foundation; `DynamicGrid` positions cells absolutely from its engine layout. All four follow the same state-class contract, but differ in their interaction model, data-model anchor, and domain fit.
 
 `AdvancedTablar` and `Tablar` answer "what is arranged inside this container?" at the item level. Items are individually addressable and the user can rearrange them via drag-and-drop. Item spans and positions are set by the consumer; `AdvancedTablar` additionally supports rotation (0, 90, 180, 270 degrees), a NearestFit placement mode, and swap-displacement animation.
 
@@ -1602,15 +1608,15 @@ The `gridvis` family ships four sibling controls that answer related-but-distinc
 
 `DynamicGrid` answers "the backend emits the grid shape; render it with gap redistribution." It is spatially equivalent to an AdvancedTablar at render time but the interaction model is presence flags plus per-row and per-column redistribution, not item placement or drag.
 
-| Concern                  | AdvancedTablar              | Tablar                           | Tote                                       | DynamicGrid                          |
-| ------------------------ | --------------------------- | -------------------------------- | ------------------------------------------ | ------------------------------------ |
-| Question it answers      | Arrange items in a grid     | Same as AdvancedTablar, baseline | Visualize a container and its compartments | Render backend-emitted grid shape    |
-| Primary interaction      | Drag-and-drop + click       | Drag-and-drop + click            | Click + programmatic highlight             | Click + placeholder click            |
-| Data-model anchor        | `column` / `row` / spans    | `column` / `row` / spans         | `logPos` + spans                           | `gridX` / `gridY` / spans + presence |
-| Rotation                 | 0 / 90 / 180 / 270          | None                             | None (binary flip via `startCorner`)       | None                                 |
-| Rearranged by user       | Yes                         | Yes                              | No                                         | No                                   |
-| Container-level identity | Yes (`title`, `subtitle`)   | Yes (`title`, `subtitle`)        | Yes (`title`, `subtitle`)                  | Via `ariaLabel`                      |
-| Typical use case         | Shelf / freezer layout view | Baseline shelf / freezer         | Pick-to-tote, put-to-tote                  | Backend-topological grids            |
+| Concern                  | AdvancedTablar              | Tablar                           | Tote                                       | DynamicGrid                                   |
+| ------------------------ | --------------------------- | -------------------------------- | ------------------------------------------ | --------------------------------------------- |
+| Question it answers      | Arrange items in a grid     | Same as AdvancedTablar, baseline | Visualize a container and its compartments | Render backend-emitted grid shape             |
+| Primary interaction      | Drag-and-drop + click       | Drag-and-drop + click            | Click + programmatic highlight             | Click + placeholder click                     |
+| Data-model anchor        | `column` / `row` / spans    | `column` / `row` / spans         | `logPos` + spans                           | `gridX` / `gridY` / spans + presence          |
+| Rotation                 | 0 / 90 / 180 / 270          | None                             | None (binary flip via `startCorner`)       | None                                          |
+| Rearranged by user       | Yes                         | Yes                              | No                                         | No                                            |
+| Container-level identity | Yes (`title`, `subtitle`)   | Yes (`title`, `subtitle`)        | Yes (`title`, `subtitle`)                  | No (`ariaLabelledBy` association / `tooltip`) |
+| Typical use case         | Shelf / freezer layout view | Baseline shelf / freezer         | Pick-to-tote, put-to-tote                  | Backend-topological grids                     |
 
 For an introduction to handling units, logical positions, and the warehouse flows in which these controls appear, see [`gridvis/tote` § Domain context](#tote-domain-context).
 
@@ -1643,26 +1649,23 @@ Used by `AdvancedTablar`, `Tablar`, and `Tote` via the `cornerShape` property.
 
 #### Using gridvis enums in XML views
 
-A registered enum value can be set three equivalent ways from XML:
+A registered enum value can be set two ways from XML:
 
 ```xml
 <!-- a) Literal string. UI5 maps it to the registered enum. -->
 <tote:Tote cornerShape="Sharp" />
 
-<!-- b) Direct enum import via core:require. -->
-<mvc:View core:require="{ CornerShape: 'ui5/misc/util/gridvis/CornerShape' }">
-    <tote:Tote cornerShape="{:= CornerShape.Sharp}" />
-</mvc:View>
-
-<!-- c) Library namespace (handy when the view already imports the lib). -->
+<!-- b) Library namespace (handy when the view already imports the lib). -->
 <mvc:View core:require="{ lib: 'ui5/misc/util/library' }">
     <tote:Tote cornerShape="{:= lib.CornerShape.Sharp}" />
 </mvc:View>
 ```
 
-Form (a) is shortest. Forms (b) and (c) are useful when the value comes from
-data binding inside a `Select` or similar control. The same pattern applies to
-all other registered gridvis enums (`Design`, `StartCorner`, etc.).
+Form (a) is shortest. Form (b) reaches the registered enum object through the
+library namespace. Do not `core:require` the per-enum module (e.g.
+`ui5/misc/util/gridvis/CornerShape`): it is type-only and resolves to
+`undefined` at runtime. The same pattern applies to all other registered
+gridvis enums (`Design`, `StartCorner`, etc.).
 
 ### gridvis/tote
 
@@ -1744,7 +1747,7 @@ Viable when the backend only sends `Hutyp` and `LogPos`. Consumer owns the `huty
 </tote:Tote>
 ```
 
-The cleanest DX. Every property binds directly. This is the shape the demo app exercises.
+Every property binds directly. This is the shape the demo app exercises.
 
 **Shape 3: custom segment content via fragment**
 
@@ -1808,7 +1811,7 @@ this.setModel(
 
 #### Header customization
 
-The Tote header uses three layers of escalating power:
+The Tote header has three customization layers:
 
 1. **String properties (default).** Set `title` (typically bound to the HU identifier) to get a rendered header with the default layout. `subtitle` adds a second line below. The renderer emits a `__header` div with a `__title` span and, when set, a `__subtitle` span. An empty `title` suppresses the header element entirely.
 
@@ -1825,8 +1828,6 @@ The Tote header uses three layers of escalating power:
     <tote:ToteSegment key="{tote>key}" logPos="{tote>logPos}" title="{tote>title}" />
 </tote:Tote>
 ```
-
-> Note: If the header needs a toolbar (action buttons, search inputs, multi-control layouts), wrap the Tote in `sap.m.Panel` and use its `headerToolbar` aggregation. The Tote's `header` aggregation is sized for identity content (titles, status badges, icons); toolbars belong on the outer container.
 
 This three-layer pattern matches the precedent used by `ToteSegment` (string `title`/`subtitle` + `content` aggregation override) and by `AdvancedTablar` / `Tablar`.
 
@@ -1927,8 +1928,6 @@ ARIA roles:
 
 Aggregation-content contract for the `header` slot: at least one child must contribute to the accessible name (visible text, `tooltip`, `alt`) so the region's `aria-labelledby` resolves to a non-empty string. A header filled with decorative-only icons produces an unnamed region landmark, which screen readers typically drop from the landmarks list.
 
-When both label sources are available (internal header plus consumer-supplied `ariaLabelledBy`), both sets of ids are joined into a single `aria-labelledby` value so screen readers announce the combined label. When neither is present the shell renders as a plain div; the `region` landmark is only promoted when it has a name.
-
 Screen-reader announcement of `state`: the segment's state string is emitted as a visually-hidden span appended to the cell body (`.ui5MiscUtilToteSegment__a11yText`). This works because screen readers read `listitem` content; `aria-label` on `listitem` is not reliably announced across NVDA / JAWS.
 
 Implementation note: `Tote` uses the shared `NoNavigationItemDelegate` that subclasses `sap/ui/core/delegate/ItemNavigation` with the `onsap*` handlers no-oped. This retains the inherited `onfocusin` roving-tabindex mechanics. Arrow-key, Home, End, Enter, and Space handlers are implemented directly on the `Tote` control, consistent with the `AdvancedTablar` and `Tablar` patterns.
@@ -1946,18 +1945,21 @@ properties so consumers can tune spacing or radius without overriding individual
 rules. Declare overrides via `manifest.json > sap.ui5.resources.css` as
 described in the [AdvancedTablar theming overrides](#theming-overrides) section.
 
-| Custom property                         | Default                                                                                  |
-| --------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `--ui5MiscUtilTote-padding`             | `0.5rem`                                                                                 |
-| `--ui5MiscUtilTote-gap`                 | `0.5rem`                                                                                 |
-| `--ui5MiscUtilTote-headerGap`           | `0.5rem`                                                                                 |
-| `--ui5MiscUtilTote-headerPadding`       | `0`                                                                                      |
-| `--ui5MiscUtilTote-headerAlign`         | `start` (RTL-safe; also accepts `center`, `end`, `left`, `right`)                        |
-| `--ui5MiscUtilTote-borderRadius`        | `var(--sapElement_BorderCornerRadius)`                                                   |
-| `--ui5MiscUtilToteSegment-padding`      | `0.25rem`                                                                                |
-| `--ui5MiscUtilToteSegment-borderRadius` | `var(--sapElement_BorderCornerRadius)`                                                   |
-| `--ui5MiscUtilToteSegment-minHeight`    | `3rem`                                                                                   |
-| `--ui5MiscUtilToteSegment-focusOutline` | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)` |
+| Custom property                         | Default                                                                                   |
+| --------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `--ui5MiscUtilTote-padding`             | `0.25rem`                                                                                 |
+| `--ui5MiscUtilTote-borderWidth`         | `1px`                                                                                     |
+| `--ui5MiscUtilTote-gap`                 | `0.5rem`                                                                                  |
+| `--ui5MiscUtilTote-headerGap`           | `0.5rem`                                                                                  |
+| `--ui5MiscUtilTote-headerPadding`       | `0`                                                                                       |
+| `--ui5MiscUtilTote-headerAlign`         | `start` (RTL-safe; also accepts `center`, `end`, `left`, `right`)                         |
+| `--ui5MiscUtilTote-borderRadius`        | `var(--sapElement_BorderCornerRadius)`                                                    |
+| `--ui5MiscUtilTote-titleFontSize`       | `var(--sapFontHeader6Size)`                                                               |
+| `--ui5MiscUtilTote-subtitleFontSize`    | `var(--sapFontSmallSize)`                                                                 |
+| `--ui5MiscUtilToteSegment-padding`      | `0.25rem`                                                                                 |
+| `--ui5MiscUtilToteSegment-borderRadius` | Concentric inner radius: `max(0, shell borderRadius - shell borderWidth - shell padding)` |
+| `--ui5MiscUtilToteSegment-minHeight`    | `3rem`                                                                                    |
+| `--ui5MiscUtilToteSegment-focusOutline` | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)`  |
 
 Names follow `--ui5MiscUtilTote-*` for shell-level rules and `--ui5MiscUtilToteSegment-*` for per-segment rules. Set `--ui5MiscUtilToteSegment-focusOutline` to `none` from consumer CSS to disable the focus indicator; focus behavior is unchanged.
 
@@ -1980,8 +1982,6 @@ Library CSS loads first, so consumer overrides win on cascade order without `!im
 | `ToteSegment.title`                 | `HandlingUnitItem/HandlingUnitNestedExternalID` or a description fetched via `_NestedHandlingUnit`.                                          |
 | `ToteSegment.subtitle`              | `_NestedHandlingUnit/GrossWeight` + `WeightUnit` via formatter.                                                                              |
 | `ToteSegment.state`                 | Same lock-flag priority as `AdvancedTablarItem.state` (see § AdvancedTablar / Binding against OData V4).                                     |
-
-Because `Tote` performs no write-back, it suits supervisor dashboards, pick-to-tote guidance, and read-only compartment visualizations where the backend drives content.
 
 ## Placement contract (AdvancedTablar and Tablar)
 
@@ -2256,14 +2256,14 @@ The `gridvis` controls accept inputs that can violate their own structural rules
 
 Sites that surface drift through `Log.warning`:
 
-| Control                      | Component logger                                      | Trigger                                                                        | Degradation                                                           |
-| ---------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| `AdvancedTablar`             | `ui5.misc.util.gridvis.advancedtablar.AdvancedTablar` | Item `column + columnSpan` (or row analogue) renders past the explicit tracks. | Visual span clamped to the largest fitting size; item data preserved. |
-| `Tablar`                     | `ui5.misc.util.gridvis.tablar.Tablar`                 | Same span overflow at render time.                                             | Same clamp; item data preserved.                                      |
-| `Tote` (`ToteRenderer`)      | `ui5.misc.util.gridvis.tote.Tote`                     | Segment `logPos` outside 11..99 or with column 0 (multiples of 10).            | Segment dropped from rendering.                                       |
-| `Tote` (`ToteRenderer`)      | `ui5.misc.util.gridvis.tote.Tote`                     | Segment `logPos` resolves to a row/column past `columns` / `rows`.             | Segment dropped from rendering.                                       |
-| `Tote` (`ToteRenderer`)      | `ui5.misc.util.gridvis.tote.Tote`                     | Segment overlaps any prior segment.                                            | Both render; later in DOM order wins.                                 |
-| `DynamicGrid` (`GridEngine`) | `ui5.misc.util.gridvis.dynamicgrid.GridEngine`        | Item position outside `[1, maxCols]` / `[1, maxRows]`.                         | Item rejected from layout.                                            |
+| Control                      | Component logger                                      | Trigger                                                                                                                                                              | Degradation                                                                                         |
+| ---------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `AdvancedTablar`             | `ui5.misc.util.gridvis.advancedtablar.AdvancedTablar` | Item `column + columnSpan` (or row analogue) renders past the explicit tracks.                                                                                       | Visual span clamped to the largest fitting size; item data preserved.                               |
+| `Tablar`                     | `ui5.misc.util.gridvis.tablar.Tablar`                 | Item span overflow, or an item anchor (`column` / `row`) past the explicit tracks, at render time.                                                                   | Anchor clamped to the last track and span clamped to the largest fitting size; item data preserved. |
+| `Tote` (`ToteRenderer`)      | `ui5.misc.util.gridvis.tote.Tote`                     | Segment `logPos` outside 11..99 or with column 0 (multiples of 10).                                                                                                  | Segment dropped from rendering.                                                                     |
+| `Tote` (`ToteRenderer`)      | `ui5.misc.util.gridvis.tote.Tote`                     | Segment `logPos` resolves to a row/column past `columns` / `rows`.                                                                                                   | Segment dropped from rendering.                                                                     |
+| `Tote` (`ToteRenderer`)      | `ui5.misc.util.gridvis.tote.Tote`                     | Segment overlaps any prior segment.                                                                                                                                  | Both render; later in DOM order wins.                                                               |
+| `DynamicGrid` (`GridEngine`) | `ui5.misc.util.gridvis.dynamicgrid.GridEngine`        | Item position outside `[1, maxCols]` / `[1, maxRows]`, or an item overlapping an earlier claim (present item on a claimed cell, absent item on a prior absent item). | Item rejected from layout.                                                                          |
 
 Consumer responsibility is to validate at the data layer before assigning to the control's aggregations. The patterns the library already documents apply directly:
 
@@ -2365,6 +2365,8 @@ try {
 
 Each `gridvis` control writes its `state` (or `status`, on `DynamicGridItem`) property onto the DOM as a CSS class suffix. The library ships default styling only for the four lowercase ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`); pass the lowercase form to hit the built-in defaults. Any other string is a consumer-defined state with no library CSS; the control emits the class on the cell, consumer CSS provides the rule.
 
+Reserved suffixes (modifiers the library emits itself; do not use as `state`): `ToteSegment`: `selected`, `empty`, `sharp`. `AdvancedTablarItem`: `sharp`, `locked`, `keyboardDragging`, `resizeAxisX`, `resizeAxisY`. `TablarItem`: `sharp`, `locked`, `keyboardDragging`.
+
 | Control / item                          | Property | Class suffix                             | Built-in default styling                                              |
 | --------------------------------------- | -------- | ---------------------------------------- | --------------------------------------------------------------------- |
 | `AdvancedTablar` / `AdvancedTablarItem` | `state`  | `ui5MiscUtilAdvancedTablarCell--{state}` | Border + background per ValueState (see table below).                 |
@@ -2382,7 +2384,7 @@ The four ValueState defaults reference SAP theme CSS custom properties:
 | `"information"` | Blue border + `--sapInformationBackground` |
 | `""` (default)  | Base styling only; no modifier class.      |
 
-**SAP theme CSS variables are the runtime contract.** From OpenUI5 1.127 onward, the Horizon and Quartz themes declare these custom properties natively on `:root`, so the defaults render without any bootstrap configuration.
+**SAP theme CSS variables are the runtime contract.** From OpenUI5 1.127 onward, the SAP themes declare these custom properties natively on `:root`, so the defaults render without any bootstrap configuration. The library ships its theme CSS for the Horizon family only (`sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`); under Quartz (`sap_fiori_3*`) the `gridvis` controls render unstyled.
 
 **Consumer-defined states.** Any non-default string produces a class but no library rule. Provide CSS in `manifest.json > sap.ui5.resources.css`; UI5 injects manifest stylesheets after the library's own CSS, so a plain-class consumer rule wins by source order without `!important`:
 
