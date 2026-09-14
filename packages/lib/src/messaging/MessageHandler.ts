@@ -191,9 +191,9 @@ export interface IAttachOptions {
 	 * in the global MessageModel. Prevents re-showing the same validation
 	 * error when a backend replays it on the next request. Once every copy
 	 * has left the model (including via `Messaging.removeMessages` /
-	 * `removeAllMessages`), the next identical message displays again. A
-	 * removal is picked up in a microtask, so an identical message arriving
-	 * before that stays suppressed.
+	 * `removeAllMessages`), the next identical message displays again. Such a
+	 * removal is picked up in a microtask; until then, an event that still
+	 * lists the removed message in `oldMessages` (as V2 does) stays suppressed.
 	 *
 	 * Default: `true`.
 	 */
