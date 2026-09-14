@@ -511,6 +511,28 @@ for (const cacheMode of ["destroy", "reuse"] as const) {
 	}
 }
 
+QUnit.test(
+	"close() from beforeOpen on a first open: on() during the close animation joins that cycle",
+	async (assert: Assert) => {
+		const view = createOwnerView();
+		const provider = openProvider(view, { cacheMode: "reuse", onData: () => undefined });
+		provider.on("beforeOpen", () => provider.close());
+		await provider.open();
+
+		let afterCloseCalls = 0;
+		const closed = new Promise<void>((r) => provider.attachEventOnce("CLOSE", () => r()));
+		provider.on("afterClose", () => {
+			afterCloseCalls += 1;
+		});
+		await closed;
+
+		assert.strictEqual(afterCloseCalls, 1, "Handler fired for the close in progress");
+
+		provider.destroy();
+		view.destroy();
+	},
+);
+
 QUnit.test("reuse mode without onData logs a one-time warning", async (assert: Assert) => {
 	const view = createOwnerView();
 	// `Log.getLogger(name)` returns a fresh Logger instance per call (not

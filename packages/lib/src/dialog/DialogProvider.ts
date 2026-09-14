@@ -606,14 +606,12 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				}
 
 				this._openOverlay();
+				this._isOpened = true;
 
 				if (this._cancelPending) {
 					this._cancelPending = false;
 					this._closeOverlay();
-					return;
 				}
-
-				this._isOpened = true;
 				return;
 			}
 
