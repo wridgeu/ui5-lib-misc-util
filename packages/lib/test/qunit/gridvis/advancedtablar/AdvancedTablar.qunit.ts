@@ -4034,7 +4034,7 @@ QUnit.test("press event still fires on a locked item", async (assert: Assert) =>
 
 	// Synthetic ontap with the locked item as target. Matches what the
 	// browser sets event.target to when a user clicks the rendered cell. The
-	// dispatch resolves the item via Element.closestTo.
+	// dispatch resolves the item whose DOM contains the target.
 	const advancedtablarInternal = advancedtablar as unknown as {
 		ontap(event: { target: Node; clientX: number; clientY: number }): void;
 	};
@@ -4137,7 +4137,7 @@ QUnit.test(
 // Rotation rotates the *physical* grid relative to the logical model. The
 // press payload is logical (consumers think in model coordinates), so a
 // click on the same physical cell must yield different `column`/`row`
-// values per rotation. The dispatch primitives (`Element.closestTo` for
+// values per rotation. The dispatch primitives (DOM containment for
 // items, `_pixelToLogical` -> `mapPhysicalToLogical` for cell coords) are
 // rotation-agnostic by construction; this module locks that in.
 
@@ -4168,7 +4168,7 @@ const rotationScenarios: RotatedScenario[] = [
 
 for (const scenario of rotationScenarios) {
 	QUnit.test(
-		`item click resolves to the underlying item via closestTo at rotation ${scenario.rotation}°`,
+		`item click resolves to the underlying item at rotation ${scenario.rotation}°`,
 		async (assert: Assert) => {
 			const item = createItem({ key: "a", column: 1, row: 1 });
 			const advancedtablar = createAdvancedTablar({
@@ -4206,11 +4206,7 @@ for (const scenario of rotationScenarios) {
 			});
 
 			assert.ok(pressed, "press fired");
-			assert.strictEqual(
-				pressed!.itemKey,
-				"a",
-				"Element.closestTo resolved the rotated item",
-			);
+			assert.strictEqual(pressed!.itemKey, "a", "the rotated item was resolved");
 			// Item-hit press always reports the item's logical anchor,
 			// regardless of rotation or sub-cell click position.
 			assert.strictEqual(pressed!.column, 1, "press column == item.getColumn()");
@@ -4589,11 +4585,7 @@ for (const sizing of cellSizeScenarios) {
 		});
 
 		assert.ok(pressed, "press fired");
-		assert.strictEqual(
-			pressed!.itemKey,
-			"a",
-			"closestTo resolves the item regardless of track sizing",
-		);
+		assert.strictEqual(pressed!.itemKey, "a", "the item resolves regardless of track sizing");
 		advancedtablar.destroy();
 	});
 }
