@@ -7,7 +7,7 @@
 		},
 		{
 			"title": "Dialog (programmatic)",
-			"description": "DialogManager content mode: confirm, reuse-mode form, anchored popover",
+			"description": "DialogManager content mode: confirm, reuse, popover, Promise content, configure, state, form",
 			"target": "dialogProgrammatic"
 		},
 		{

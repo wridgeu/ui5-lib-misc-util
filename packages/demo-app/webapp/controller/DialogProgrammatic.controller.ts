@@ -8,7 +8,6 @@ import Label from "sap/m/Label";
 import Select from "sap/m/Select";
 import Text from "sap/m/Text";
 import { ButtonType, PlacementType } from "sap/m/library";
-import UI5Element from "sap/ui/core/Element";
 import Item from "sap/ui/core/Item";
 import { ValueState } from "sap/ui/core/library";
 import type View from "sap/ui/core/mvc/View";
@@ -25,17 +24,16 @@ import BaseController from "./BaseController";
  * - Reuse-mode form Dialog that holds a single `Input` across opens and
  *   uses `onData` as the explicit per-open reset point.
  * - Popover anchored to its trigger button via `dockingControl`.
- * - Async (Promise) content: the dialog opens immediately in busy state
- *   and populates when the Promise resolves; auto-busy is wired by the
- *   provider with zero indicator delay.
+ * - Async (Promise) content: the dialog opens immediately with a busy
+ *   indicator in its content area, which the resolved control replaces.
  * - `configure(overlay)` escape hatch combined with the `onAfterOpen` and
  *   `onDestroy` lifecycle hooks; the shell is made draggable and
  *   resizable from the configure callback.
  * - Severity-styled Dialog via the `state` field (`ValueState.Warning`).
  * - Complex multi-field SimpleForm with required-field validation; the
  *   form is built on the first open and reused via `cacheMode: "reuse"`,
- *   `onData` resets values per open, and `onAfterOpen` focuses the first
- *   field after the open animation.
+ *   `onData` resets values per open, and the Dialog's default initial focus
+ *   lands on the first field.
  *
  * @namespace demo.util.app.controller
  */
@@ -113,14 +111,13 @@ export default class DialogProgrammatic extends BaseController {
 				owner: this.getView() as View,
 				dockingControl: anchor,
 				content: () => new Text({ text: "Quick info." }),
+				title: "Row details",
 				overlayType: "Popover",
 				placement: PlacementType.Bottom,
 			});
 	}
 
 	public onPromiseOpen(): void {
-		// Promise content: dialog opens immediately in busy state and populates
-		// when the promise resolves. Auto-busy is wired by the provider.
 		this.getOwnerComponent()
 			.getDialogManager()
 			.open({
@@ -134,8 +131,8 @@ export default class DialogProgrammatic extends BaseController {
 								new FormattedText({
 									htmlText:
 										"<h4>Summary</h4><p>Loaded after a simulated delay. " +
-										"The lib opened the dialog immediately in busy state " +
-										"and populated content on resolve.</p>",
+										"The dialog opened immediately with a busy indicator " +
+										"that this text replaced on resolve.</p>",
 								}),
 							);
 						}, 800);
@@ -204,30 +201,16 @@ export default class DialogProgrammatic extends BaseController {
 						labelSpanL: 4,
 						labelSpanM: 4,
 						content: [
-							new Label({
-								text: "Name",
-								required: true,
-								labelFor: "complexFormName",
-							}),
+							new Label({ text: "Name", required: true }),
+							new Input({ value: "{/name}", valueState: "{/nameState}" }),
+							new Label({ text: "Email", required: true }),
 							new Input({
-								id: "complexFormName",
-								value: "{/name}",
-								valueState: "{/nameState}",
-							}),
-							new Label({
-								text: "Email",
-								required: true,
-								labelFor: "complexFormEmail",
-							}),
-							new Input({
-								id: "complexFormEmail",
 								type: "Email",
 								value: "{/email}",
 								valueState: "{/emailState}",
 							}),
 							new Label({ text: "Department" }),
 							new Select({
-								id: "complexFormDept",
 								selectedKey: "{/department}",
 								items: [
 									new Item({ key: "eng", text: "Engineering" }),
@@ -236,10 +219,9 @@ export default class DialogProgrammatic extends BaseController {
 								],
 							}),
 							new Label({ text: "Start date" }),
-							new DatePicker({ id: "complexFormStart", value: "{/startDate}" }),
+							new DatePicker({ value: "{/startDate}" }),
 							new Label({ text: "Notifications" }),
 							new CheckBox({
-								id: "complexFormNotify",
 								selected: "{/notify}",
 								text: "Email me updates",
 							}),
@@ -258,13 +240,6 @@ export default class DialogProgrammatic extends BaseController {
 						nameState: ValueState.None,
 						emailState: ValueState.None,
 					});
-				},
-				onAfterOpen: () => {
-					// Focus the first input once the open animation completes.
-					const firstInput = UI5Element.getElementById("complexFormName") as
-						| Input
-						| undefined;
-					firstInput?.focus();
 				},
 				beginButton: {
 					text: "Submit",
