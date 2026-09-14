@@ -448,11 +448,11 @@ this._v4Dispatch.destroy();
 this._v2Dispatch.destroy();
 ```
 
-See: [`MessagingOData.controller.ts` lines 195-201, 219-225](webapp/controller/MessagingOData.controller.ts#L195-L201).
+See: [`MessagingOData.controller.ts` lines 198-204, 222-228](webapp/controller/MessagingOData.controller.ts#L198-L204).
 
 ### Recipe: custom `ODataMessageParser` lifting a non-standard response header
 
-Subclass `sap.ui.model.odata.ODataMessageParser`, call `super.parse()` to get the standard pipeline, then mine the raw response for whatever custom shape the backend emits. The demo pushes the lifted entries via `Messaging.addMessages` with `processor` set to the parser's processor. That puts them in the `MessageModel`, where the view's `MessagePopover` shows them, but `addMessages` does not fire `messageChange`, so `attachToModel`'s display pipeline never sees them. To route them through it, push with `Messaging.updateMessages([], messages)`, which is what `super.parse()` uses for the standard messages. See [lib README § Layers A / B / C](../lib/README.md#layers-a--b--c-where-to-customize-and-how-each-feeds-the-pipeline).
+Subclass `sap.ui.model.odata.ODataMessageParser`, call `super.parse()` to get the standard pipeline, then mine the raw response for whatever custom shape the backend emits. The demo pushes the lifted entries via `Messaging.updateMessages([], messages)` with `processor` set to the parser's processor: that is the call `super.parse()` uses for the standard messages, and it fires `messageChange` on the processor so `attachToModel`'s display pipeline sees them. (`Messaging.addMessages` would only put them in the `MessageModel`, where the view's `MessagePopover` shows them.) See [lib README § Layers A / B / C](../lib/README.md#layers-a--b--c-where-to-customize-and-how-each-feeds-the-pipeline).
 
 ```typescript
 class DemoMessageParser extends ODataMessageParser {
@@ -479,12 +479,12 @@ class DemoMessageParser extends ODataMessageParser {
 					persistent: false,
 				}),
 		);
-		Messaging.addMessages(messages);
+		Messaging.updateMessages([], messages);
 	}
 }
 ```
 
-See: [`MessagingOData.controller.ts` lines 97-131](webapp/controller/MessagingOData.controller.ts#L97-L131).
+See: [`MessagingOData.controller.ts` lines 100-134](webapp/controller/MessagingOData.controller.ts#L100-L134).
 
 Register the parser in `onInit`. The component-scoped `v2` model is already attached in `Component.init`, so the `messageChange` events `super.parse()` fires have a subscriber from the first response on.
 
@@ -494,11 +494,11 @@ const parser = new DemoMessageParser(v2.getServiceUrl(), oMetadata, false);
 (v2 as unknown as { setMessageParser(p: ODataMessageParser): unknown }).setMessageParser(parser);
 ```
 
-See: [`MessagingOData.controller.ts` lines 203-216](webapp/controller/MessagingOData.controller.ts#L203-L216).
+See: [`MessagingOData.controller.ts` lines 206-219](webapp/controller/MessagingOData.controller.ts#L206-L219).
 
 ### Recipe: Layer C synthesis for V2 (200 with embedded error)
 
-V2's `read` `success` callback delivers the parsed payload in `data` (unknown fields stripped) and the raw JSON body in `response.body`. For 200-responses that carry a custom `_customError` sibling, parse the raw body and push a synthesized `Message` with `processor: v2`. The demo pushes with `Messaging.addMessages`, so the entry shows in the `MessagePopover` but skips `attachToModel`'s display pipeline; push with `Messaging.updateMessages([], [message])` to fire `messageChange` on the model.
+V2's `read` `success` callback delivers the parsed payload in `data` (unknown fields stripped) and the raw JSON body in `response.body`. For 200-responses that carry a custom `_customError` sibling, parse the raw body and push a synthesized `Message` with `processor: v2`. The demo pushes with `Messaging.updateMessages([], [message])`, which fires `messageChange` on the model so the entry reaches `attachToModel`'s display pipeline as well as the `MessagePopover`.
 
 ```typescript
 public onV2LayerC(): void {
@@ -509,15 +509,18 @@ public onV2LayerC(): void {
                 const parsed = JSON.parse(response.body) as { d?: ILayerCPayload };
                 const custom = parsed.d?._customError;
                 if (!custom) return;
-                Messaging.addMessages([
-                    new Message({
-                        type: mapSeverity(custom.severity),
-                        message: custom.text,
-                        code: custom.code,
-                        processor: v2,
-                        persistent: false,
-                    }),
-                ]);
+                Messaging.updateMessages(
+                    [],
+                    [
+                        new Message({
+                            type: mapSeverity(custom.severity),
+                            message: custom.text,
+                            code: custom.code,
+                            processor: v2,
+                            persistent: false,
+                        }),
+                    ],
+                );
             } catch {
                 // Non-JSON body or shape mismatch: leave the successful read alone.
             }
@@ -526,11 +529,11 @@ public onV2LayerC(): void {
 }
 ```
 
-See: [`MessagingOData.controller.ts` lines 303-328](webapp/controller/MessagingOData.controller.ts#L303-L328).
+See: [`MessagingOData.controller.ts` lines 307-335](webapp/controller/MessagingOData.controller.ts#L307-L335).
 
 ### Recipe: Layer C synthesis for V4 (side-channel fetch)
 
-V4's `bindContext().requestObject()` strips the `_customError` sibling before the model surfaces it. A side-channel `fetch()` against the same URL preserves it. The entry is pushed as in the V2 recipe, with the same `addMessages` caveat.
+V4's `bindContext().requestObject()` strips the `_customError` sibling before the model surfaces it. A side-channel `fetch()` against the same URL preserves it. The entry is pushed as in the V2 recipe, via `Messaging.updateMessages`.
 
 ```typescript
 public async onV4LayerC(): Promise<void> {
@@ -542,15 +545,18 @@ public async onV4LayerC(): Promise<void> {
         const body = (await response.json()) as ILayerCPayload;
         const custom = body?._customError;
         if (!custom) return;
-        Messaging.addMessages([
-            new Message({
-                type: mapSeverity(custom.severity),
-                message: custom.text,
-                code: custom.code,
-                processor: v4,
-                persistent: false,
-            }),
-        ]);
+        Messaging.updateMessages(
+            [],
+            [
+                new Message({
+                    type: mapSeverity(custom.severity),
+                    message: custom.text,
+                    code: custom.code,
+                    processor: v4,
+                    persistent: false,
+                }),
+            ],
+        );
     } catch (err) {
         const bundle = await this.getResourceBundle();
         handler.showError(bundle.getText("messagingOData.layerCFailed") ?? "", { error: err });
@@ -558,7 +564,7 @@ public async onV4LayerC(): Promise<void> {
 }
 ```
 
-See: [`MessagingOData.controller.ts` lines 388-412](webapp/controller/MessagingOData.controller.ts#L388-L412).
+See: [`MessagingOData.controller.ts` lines 395-422](webapp/controller/MessagingOData.controller.ts#L395-L422).
 
 ### Recipe: dispatcher into a `DialogManager`-owned fragment
 
@@ -598,7 +604,7 @@ private _openDispatchedDialog(): void {
 }
 ```
 
-See: [`MessagingOData.controller.ts` lines 455-485](webapp/controller/MessagingOData.controller.ts#L455-L485). Fragment: [`view/dialogs/DispatchedMessagesDialog.fragment.xml`](webapp/view/dialogs/DispatchedMessagesDialog.fragment.xml).
+See: [`MessagingOData.controller.ts` lines 461-491](webapp/controller/MessagingOData.controller.ts#L461-L491). Fragment: [`view/dialogs/DispatchedMessagesDialog.fragment.xml`](webapp/view/dialogs/DispatchedMessagesDialog.fragment.xml).
 
 ### Recipe: promisified V2 CRUD
 
@@ -659,7 +665,7 @@ See: [`ODataPromisifier.controller.ts`](webapp/controller/ODataPromisifier.contr
 ### Known gotchas
 
 - V4 has no equivalent of the V2 model's `setMessageParser` (`sap.ui.model.odata.v2.ODataModel#setMessageParser`). Custom messages in V4 use the side-channel fetch pattern (Layer C recipe above), a global `fetch` interceptor, or an `ODataModel` subclass.
-- **`Messaging.addMessages` does not fire `messageChange`; `Messaging.updateMessages` does.** Entries pushed with `addMessages` reach the `MessageModel` and a bound `MessagePopover`, but `attachToModel`'s `filter` / `transform` / `dispatcher` never see them. The demo's header parser and both Layer C handlers use `addMessages`.
+- **`Messaging.addMessages` does not fire `messageChange`; `Messaging.updateMessages` does.** Entries pushed with `addMessages` reach the `MessageModel` and a bound `MessagePopover`, but `attachToModel`'s `filter` / `transform` / `dispatcher` never see them. The demo's header parser and both Layer C handlers push with `updateMessages([], messages)` for that reason.
 - The V2 model constructor sets `oMetadata` synchronously, so the custom parser can be constructed immediately in `onInit` without awaiting anything. The service URL comes from the public `getServiceUrl()` (since 1.130, available in the demo's 1.140 pin); only `oMetadata` needs the narrow `as unknown as {...}` cast because the `.d.ts` does not expose it.
 - `ControlMessageProcessor` client-side validation needs `sap.ui5.handleValidation: true` in `manifest.json` (registers the component's views with UI5's Messaging service so bound-input type failures produce `Message` entries in the global `MessageModel`). That alone is enough for a `MessagePopover` bound to `message>/` to show them (the demo's pattern). To instead route validation messages through `MessageHandler`'s display pipeline (BOX / TOAST / dispatcher), also call `handler.attachToModel(new ControlMessageProcessor(), { ... })`.
 

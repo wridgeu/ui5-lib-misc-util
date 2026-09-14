@@ -52,7 +52,7 @@ interface ILayerCErrorInfo {
 
 /**
  * Shape of the `_customError` sibling a Layer C response carries; the
- * handlers push it via `Messaging.addMessages`. Kept loose on purpose: the
+ * handlers push it via `Messaging.updateMessages`. Kept loose on purpose: the
  * mock handlers emit plain objects, not typed errors.
  */
 interface ILayerCPayload {
@@ -86,10 +86,13 @@ interface IDispatchedEntry {
  * message handling, message scope, and target resolution stay exactly as
  * UI5 ships them.
  *
- * New messages are pushed through `Messaging.addMessages(...)`, which fires
- * `messageChange` on the registered processor (this parser's model). The
- * demo's `MessageHandler.attachToModel(v2)` already listens on that event,
- * so the lifted header entries flow through the standard display pipeline.
+ * New messages are pushed through `Messaging.updateMessages([], ...)`, the
+ * same call `super.parse()` uses for the standard messages: it fires
+ * `messageChange` on the registered processor (this parser's model), which
+ * `Messaging.addMessages` never does (it only imports into the
+ * MessageModel). The demo's `MessageHandler.attachToModel(v2)` already
+ * listens on that event, so the lifted header entries flow through the
+ * standard display pipeline.
  *
  * Declared inside the controller module so the demo reads top-to-bottom;
  * if another scenario needs it we can promote to `model/` later.
@@ -126,7 +129,7 @@ class DemoMessageParser extends ODataMessageParser {
 					persistent: false,
 				}),
 		);
-		Messaging.addMessages(messages);
+		Messaging.updateMessages([], messages);
 	}
 }
 
@@ -201,7 +204,7 @@ export default class MessagingOData extends BaseController {
 		});
 
 		// Install the custom parser AFTER attachToModel so the parser's
-		// Messaging.addMessages push reaches the already-subscribed
+		// Messaging.updateMessages push reaches the already-subscribed
 		// messageChange listener.
 		//
 		// ODataMessageParser needs (serviceUrl, metadata, persistTechnical)
@@ -295,10 +298,11 @@ export default class MessagingOData extends BaseController {
 	 * (`response.body`) is the unparsed JSON string and preserves the
 	 * sibling field.
 	 *
-	 * The parsed entry is pushed via `Messaging.addMessages` with the V2
-	 * model as the MessageProcessor so the existing `attachToModel`
-	 * subscription surfaces it through the standard display pipeline
-	 * without going through `MessageHandler.addMessage`'s i18n-key contract.
+	 * The parsed entry is pushed via `Messaging.updateMessages` (which fires
+	 * `messageChange`; `Messaging.addMessages` does not) with the V2 model
+	 * as the MessageProcessor so the existing `attachToModel` subscription
+	 * surfaces it through the standard display pipeline without going
+	 * through `MessageHandler.addMessage`'s i18n-key contract.
 	 */
 	public onV2LayerC(): void {
 		const v2 = this.getView()!.getModel("v2") as V2ODataModel;
@@ -310,15 +314,18 @@ export default class MessagingOData extends BaseController {
 					if (!custom) return;
 					// Non-persistent so the next request flushes this synthesized
 					// entry and repeated Layer C presses don't duplicate rows.
-					Messaging.addMessages([
-						new Message({
-							type: mapSeverity(custom.severity),
-							message: custom.text,
-							code: custom.code,
-							processor: v2,
-							persistent: false,
-						}),
-					]);
+					Messaging.updateMessages(
+						[],
+						[
+							new Message({
+								type: mapSeverity(custom.severity),
+								message: custom.text,
+								code: custom.code,
+								processor: v2,
+								persistent: false,
+							}),
+						],
+					);
 				} catch {
 					// Ignore JSON parse failures; only Layer C responses carry
 					// the synthesized sibling and the mock wire format is stable.
@@ -381,9 +388,9 @@ export default class MessagingOData extends BaseController {
 	 * fields, so `payload._customError` would always be `undefined`. V4
 	 * does not expose the raw response off the binding, so the demo
 	 * side-channels a `fetch()` against the same URL and parses the body.
-	 * The synthesized entry is pushed with the V4 model as the
-	 * MessageProcessor so `attachToModel` surfaces it through the standard
-	 * display pipeline.
+	 * The synthesized entry is pushed via `Messaging.updateMessages` with
+	 * the V4 model as the MessageProcessor so `attachToModel` surfaces it
+	 * through the standard display pipeline.
 	 */
 	public async onV4LayerC(): Promise<void> {
 		const v4 = this.getView()!.getModel("v4") as V4ODataModel;
@@ -396,15 +403,18 @@ export default class MessagingOData extends BaseController {
 			if (!custom) return;
 			// Non-persistent so the next request flushes this synthesized
 			// entry and repeated Layer C presses don't duplicate rows.
-			Messaging.addMessages([
-				new Message({
-					type: mapSeverity(custom.severity),
-					message: custom.text,
-					code: custom.code,
-					processor: v4,
-					persistent: false,
-				}),
-			]);
+			Messaging.updateMessages(
+				[],
+				[
+					new Message({
+						type: mapSeverity(custom.severity),
+						message: custom.text,
+						code: custom.code,
+						processor: v4,
+						persistent: false,
+					}),
+				],
+			);
 		} catch (err) {
 			const bundle = await this.getResourceBundle();
 			handler.showError(bundle.getText("messagingOData.layerCFailed") ?? "", { error: err });
