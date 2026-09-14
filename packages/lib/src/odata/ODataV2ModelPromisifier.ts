@@ -4,7 +4,7 @@ import type Filter from "sap/ui/model/Filter";
 import type Sorter from "sap/ui/model/Sorter";
 import type ODataModel from "sap/ui/model/odata/v2/ODataModel";
 
-/** Tracker for an in-flight V2 request: aborts the underlying handle and rejects the wrapper Promise on destroy. `abort` is set once `runRequest` returns the V2 handle; before that, destroy only rejects. `label` identifies the call site (e.g. `read /Products`) in destroy rejection messages. */
+/** Tracker for an in-flight V2 request: on destroy, rejects the wrapper Promise and then aborts the underlying handle. `abort` is set once `runRequest` returns the V2 handle; before that, destroy only rejects. `label` identifies the call site (e.g. `read /Products`) in destroy rejection messages. */
 type PendingHandle = { abort?: () => void; reject(reason: unknown): void; label: string };
 
 /** Auto-releasing settle hooks handed to `_gatedExec` callers. The first call to `resolve` or `reject` removes the pending entry from `_pendingHandles`; subsequent calls are no-ops. */
@@ -146,8 +146,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * Awaits `metadataLoaded(true)` and reshapes any rejection into a
 	 * `V2ODataError`-shaped object so the wrapper's reject path stays uniform
 	 * with backend errors. V2 caches its metadata Promise on the model, so
-	 * calling per request is effectively free and lets a successful
-	 * `refreshMetadata()` recover from a transient failure.
+	 * calling per request is effectively free.
 	 */
 	private _metadataGate(): Promise<unknown> {
 		return this._model.metadataLoaded(true).catch((reason: unknown) => {
@@ -165,9 +164,11 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 *
 	 * - V2 reads issued before metadata is loaded behave inconsistently, so
 	 *   every entry point must wait on `metadataLoaded(true)` first.
-	 * - V2's `handle.abort()` does NOT call the `error` callback, so a
-	 *   consumer awaiting the wrapper Promise hangs forever after
-	 *   `destroy()` unless we explicitly reject it ourselves.
+	 * - A call still waiting on the gate has no V2 handle to abort, so
+	 *   `destroy()` must reject the wrapper Promise itself. It rejects
+	 *   before calling `handle.abort()`, because V2's abort synchronously
+	 *   fires the `error` callback with a generic aborted error that would
+	 *   otherwise win over the named destroy Error.
 	 * - `success` / `error` / `submitChanges.error` / `contextCreated` can
 	 *   race; we need first-wins settle plus pending-set bookkeeping that
 	 *   doesn't grow unboundedly.
@@ -177,9 +178,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 *
 	 * Per-call cost: V2 caches the metadata Promise on the model, so after
 	 * the first load `metadataLoaded(true)` returns the same already-resolved
-	 * Promise. Each call costs one microtask, no network. Re-checking per
-	 * call (rather than once at construction) is what lets a transient
-	 * metadata failure recover via `refreshMetadata()` later.
+	 * Promise. Each call costs one microtask, no network.
 	 *
 	 * Wraps the metadata gate, pending-handle registration, and Promise
 	 * lifecycle that every entry point shares. The pending entry is
@@ -198,12 +197,9 @@ class ODataV2ModelPromisifier extends BaseObject {
 	private _gatedExec<T>(label: string, runRequest: (settle: Settle<T>) => unknown): Promise<T> {
 		return new Promise<T>((resolveOuter, rejectOuter) => {
 			const pending: PendingHandle = { reject: rejectOuter, label };
-			let settled = false;
 			const finish =
 				<R>(fn: (value: R) => void) =>
 				(value: R): void => {
-					if (settled) return;
-					settled = true;
 					this._pendingHandles.delete(pending);
 					fn(value);
 				};
@@ -215,7 +211,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 			this._metadataGate().then(() => {
 				if (this._destroyed) return;
 				const handle = runRequest(settle) as { abort?: () => void } | undefined;
-				if (!settled && handle?.abort) pending.abort = handle.abort.bind(handle);
+				if (handle?.abort) pending.abort = handle.abort.bind(handle);
 			}, settle.reject);
 		});
 	}
@@ -231,7 +227,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 		this._model = model;
 
 		// Register deferred group if not already present
-		const deferredGroups = this._model.getDeferredGroups() ?? [];
+		const deferredGroups = this._model.getDeferredGroups();
 		if (!deferredGroups.includes(ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING)) {
 			this._model.setDeferredGroups([
 				...deferredGroups,
@@ -269,14 +265,14 @@ class ODataV2ModelPromisifier extends BaseObject {
 	public override destroy(): void {
 		this._destroyed = true;
 		for (const entry of this._pendingHandles) {
-			entry.abort?.();
 			entry.reject(
 				new Error(`ODataV2ModelPromisifier destroyed; aborted in-flight ${entry.label}`),
 			);
+			entry.abort?.();
 		}
 		this._pendingHandles.clear();
 
-		const deferredGroups = this._model.getDeferredGroups() ?? [];
+		const deferredGroups = this._model.getDeferredGroups();
 		const filtered = deferredGroups.filter(
 			(group) => group !== ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
 		);
@@ -429,7 +425,9 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 *   cast at the call site.
 	 * @param functionName - The function import name (e.g. "/GetPrice")
 	 * @param parameters - Optional HTTP method, URL parameters, and group ID
-	 * @returns A promise resolving with the function import result
+	 * @returns A promise resolving with the function import result. Also
+	 *   rejects when `functionName` lacks the leading slash or no function
+	 *   import in metadata matches the name and HTTP method.
 	 *
 	 * @example
 	 * const result = await promisifier.callFunction<PriceResult>("/GetPrice", {
@@ -442,8 +440,9 @@ class ODataV2ModelPromisifier extends BaseObject {
 		parameters?: FunctionParameters,
 	): Promise<T> {
 		return this._gatedExec<T>(`callFunction ${functionName}`, ({ resolve, reject }) => {
+			const method = parameters?.httpMethod ?? HTTPMethod.GET;
 			const handle = this._model.callFunction(functionName, {
-				method: parameters?.httpMethod ?? HTTPMethod.GET,
+				method,
 				urlParameters: parameters?.urlParameters,
 				groupId: parameters?.groupId,
 				headers: parameters?.headers,
@@ -452,6 +451,24 @@ class ODataV2ModelPromisifier extends BaseObject {
 				changeSetId: parameters?.changeSetId,
 				success: resolve,
 				error: reject,
+			}) as { abort(): void; contextCreated?: () => Promise<Context> } | undefined;
+
+			// V2 calls neither `success` nor `error` when the name lacks a
+			// leading slash (no handle returned) or when no function import
+			// matches name and method (only `contextCreated` rejects).
+			if (!handle) {
+				reject(
+					new Error(
+						`ODataV2ModelPromisifier.callFunction: V2 callFunction returned no request handle for "${functionName}" (function name must start with "/").`,
+					),
+				);
+				return handle;
+			}
+			handle.contextCreated?.().catch(() => {
+				const error: V2ODataError = {
+					message: `callFunction("${functionName}"): no function import with HTTP method ${method} in metadata`,
+				};
+				reject(error);
 			});
 
 			// Auto-submit if using the out-of-order batching group. Both this
@@ -471,7 +488,9 @@ class ODataV2ModelPromisifier extends BaseObject {
 
 	/**
 	 * Calls an OData function import and returns both the response data and
-	 * the binding `Context` of the function-result entity.
+	 * the function-import `Context` V2 creates for the call (V2's
+	 * `contextCreated`). That context points at the call's parameters; the
+	 * returned entity binds at `$result` relative to it.
 	 *
 	 * Use this overload when you need to bind controls (or sub-bindings) to
 	 * the function's returned entity. For action-style functions that return
@@ -487,16 +506,18 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 *   cast at the call site.
 	 * @param functionName - The function import name (e.g. "/CreateOrder")
 	 * @param parameters - Optional HTTP method, URL parameters, group ID, headers, eTag
-	 * @returns A promise resolving with `{ result, context }`. Rejects on
-	 *   either the function call's `error` or `contextCreated` rejection,
-	 *   whichever fires first.
+	 * @returns A promise resolving with `{ result, context }` once the backend
+	 *   responds; `result` is the response data. Rejects on the function
+	 *   call's `error`, when the backend returns no entity, or when
+	 *   `contextCreated` rejects (no function import in metadata matches the
+	 *   name and HTTP method).
 	 *
 	 * @example
 	 * const { result, context } = await promisifier.callFunctionWithContext<Order>(
 	 *     "/CreateOrder",
 	 *     { urlParameters: { CustomerId: "4711" }, httpMethod: HTTPMethod.POST },
 	 * );
-	 * detailControl.setBindingContext(context);
+	 * detailControl.bindElement(context.getPath() + "/$result");
 	 */
 	public callFunctionWithContext<T = unknown>(
 		functionName: string,
@@ -505,21 +526,32 @@ class ODataV2ModelPromisifier extends BaseObject {
 		return this._gatedExec<{ result: T; context: Context }>(
 			`callFunctionWithContext ${functionName}`,
 			({ resolve, reject }) => {
+				const method = parameters?.httpMethod ?? HTTPMethod.GET;
+				let context: Context | undefined;
 				const handle = this._model.callFunction(functionName, {
-					method: parameters?.httpMethod ?? HTTPMethod.GET,
+					method,
 					urlParameters: parameters?.urlParameters,
 					groupId: parameters?.groupId,
 					headers: parameters?.headers,
 					eTag: parameters?.eTag,
 					refreshAfterChange: parameters?.refreshAfterChange,
 					changeSetId: parameters?.changeSetId,
-					success: () => {
-						/* result is delivered through `contextCreated` */
+					success: (result: T | undefined) => {
+						if (result === undefined) {
+							const error: V2ODataError = {
+								message: `callFunctionWithContext("${functionName}"): backend returned no entity; use callFunction for void-returning functions`,
+							};
+							reject(error);
+							return;
+						}
+						// V2 resolves `contextCreated` before it queues the
+						// request, so `context` is set once a response arrives.
+						resolve({ result, context: context as Context });
 					},
 					error: reject,
-				}) as { abort(): void; contextCreated?: () => Promise<Context> };
+				}) as { abort(): void; contextCreated?: () => Promise<Context> } | undefined;
 
-				const contextCreatedFn = handle.contextCreated;
+				const contextCreatedFn = handle?.contextCreated;
 				if (typeof contextCreatedFn !== "function") {
 					reject(
 						new Error(
@@ -528,17 +560,19 @@ class ODataV2ModelPromisifier extends BaseObject {
 					);
 					return handle;
 				}
-				contextCreatedFn().then((context) => {
-					const result = context.getObject() as T | undefined;
-					if (result === undefined) {
+				// V2 rejects `contextCreated` without calling `error` when no
+				// function import matches name and method.
+				contextCreatedFn().then(
+					(created) => {
+						context = created;
+					},
+					() => {
 						const error: V2ODataError = {
-							message: `callFunctionWithContext("${functionName}"): backend returned a context with no entity; use callFunction for void-returning functions`,
+							message: `callFunctionWithContext("${functionName}"): no function import with HTTP method ${method} in metadata`,
 						};
 						reject(error);
-						return;
-					}
-					resolve({ result, context });
-				}, reject);
+					},
+				);
 
 				if (
 					parameters?.groupId === ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING

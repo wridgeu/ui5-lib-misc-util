@@ -10,8 +10,7 @@ type RenderDelegate = { onAfterRendering(): void };
 
 interface MockElement {
 	getId(): string;
-	focus: sinon.SinonSpy | (() => void);
-	applyFocusInfo: sinon.SinonSpy | ((info: object) => Element);
+	applyFocusInfo: sinon.SinonSpy;
 	isFocusable(): boolean;
 	addEventDelegate(d: RenderDelegate): void;
 	removeEventDelegate: sinon.SinonSpy | ((d: RenderDelegate) => void);
@@ -22,7 +21,6 @@ interface MockView {
 }
 
 const asView = (v: MockView) => v as unknown as View;
-const asElement = (e: MockElement) => e as unknown as Element;
 
 /**
  * Builds a mock element. By default the element is focusable and
@@ -41,7 +39,6 @@ function makeMockElement(
 	const focusable = options.focusable ?? true;
 	return {
 		getId: () => id,
-		focus: sinon.spy(),
 		applyFocusInfo: sinon.spy(),
 		isFocusable: () => focusable,
 		addEventDelegate: (d: RenderDelegate) => {
@@ -53,15 +50,16 @@ function makeMockElement(
 
 /**
  * Asserts the element was focused: i.e. `applyFocusInfo` was called.
- * FocusHandler routes through `applyFocusInfo` instead of raw `focus()`
- * so InputBase descendants get select-all-on-focus via the public API.
+ * FocusHandler routes through the control's protected `applyFocusInfo`
+ * hook instead of raw `focus()` so InputBase descendants get
+ * select-all-on-focus.
  */
 function assertFocused(assert: Assert, el: MockElement, msg: string): void {
-	assert.ok((el.applyFocusInfo as sinon.SinonSpy).calledOnce, msg);
+	assert.ok(el.applyFocusInfo.calledOnce, msg);
 }
 
 function assertNotFocused(assert: Assert, el: MockElement, msg: string): void {
-	assert.ok((el.applyFocusInfo as sinon.SinonSpy).notCalled, msg);
+	assert.ok(el.applyFocusInfo.notCalled, msg);
 }
 
 /**
@@ -84,7 +82,7 @@ QUnit.test("resolves string element via view.byId", (assert: Assert) => {
 	};
 
 	const handler = new FocusHandler(asView(mockView));
-	handler.force(asElement(el));
+	handler.force("myInput");
 
 	assertFocused(assert, el, "applyFocusInfo called on forced element");
 
@@ -109,13 +107,18 @@ QUnit.test("trace returns queued element IDs", (assert: Assert) => {
 });
 
 QUnit.test("clear blurs active element", (assert: Assert) => {
+	const input = document.createElement("input");
+	document.body.appendChild(input);
+	input.focus();
+	assert.strictEqual(document.activeElement, input, "Precondition: input is focused");
 	const mockView: MockView = { byId: () => undefined };
 	const handler = new FocusHandler(asView(mockView));
 
 	handler.clear();
-	assert.ok(true, "clear() completes without error");
+	assert.notStrictEqual(document.activeElement, input, "clear() blurred the focused input");
 
 	handler.destroy();
+	input.remove();
 });
 
 QUnit.test(
@@ -160,17 +163,6 @@ QUnit.test(
 		handler.destroy();
 	},
 );
-
-QUnit.test("destroy clears timeout and stack", (assert: Assert) => {
-	const el = makeMockElement("el");
-	const mockView: MockView = { byId: () => el };
-
-	const handler = new FocusHandler(asView(mockView));
-	handler.set("el");
-	handler.destroy();
-
-	assertNotFocused(assert, el, "Focus not applied after destroy");
-});
 
 // ============================================================
 // Module: FocusHandler - deferred focus (fake timers)
@@ -226,6 +218,31 @@ QUnit.test(
 );
 
 QUnit.test(
+	"set() flush does not blur the currently focused element before applying focus",
+	function (this: FakeClockContext, assert: Assert) {
+		// Blurring first runs a focusout/focusin cycle on an input that
+		// already holds focus (value-state message flicker, re-fired suggest).
+		const input = document.createElement("input");
+		document.body.appendChild(input);
+		input.focus();
+		assert.strictEqual(document.activeElement, input, "Precondition: input is focused");
+		const blur = sinon.spy(input, "blur");
+		const el = makeMockElement("el");
+		const handler = new FocusHandler(asView({ byId: () => el }));
+
+		handler.set("el");
+		this.clock.tick(0);
+
+		assertFocused(assert, el, "focus applied");
+		assert.ok(blur.notCalled, "focused element was not blurred");
+
+		handler.destroy();
+		blur.restore();
+		input.remove();
+	},
+);
+
+QUnit.test(
 	"applyFocusInfo carries select-all range when element has text",
 	function (this: FakeClockContext, assert: Assert) {
 		const el = makeMockElement("input");
@@ -236,7 +253,7 @@ QUnit.test(
 		handler.set("input");
 		this.clock.tick(0);
 
-		const call = (el.applyFocusInfo as sinon.SinonSpy).firstCall;
+		const call = el.applyFocusInfo.firstCall;
 		assert.deepEqual(
 			call.args[0],
 			{ selectionStart: 0, selectionEnd: 5 },
@@ -257,7 +274,7 @@ QUnit.test(
 		handler.set("button");
 		this.clock.tick(0);
 
-		const call = (el.applyFocusInfo as sinon.SinonSpy).firstCall;
+		const call = el.applyFocusInfo.firstCall;
 		assert.deepEqual(
 			call.args[0],
 			{ selectionStart: 0, selectionEnd: 0 },
@@ -267,6 +284,18 @@ QUnit.test(
 		handler.destroy();
 	},
 );
+
+QUnit.test("destroy clears timeout and stack", function (this: FakeClockContext, assert: Assert) {
+	const el = makeMockElement("el");
+	const mockView: MockView = { byId: () => el };
+
+	const handler = new FocusHandler(asView(mockView));
+	handler.set("el");
+	handler.destroy();
+	this.clock.tick(0);
+
+	assertNotFocused(assert, el, "Focus not applied after destroy");
+});
 
 // ============================================================
 // Module: FocusHandler - explicit delay (environment/timing escape hatch)
@@ -422,9 +451,8 @@ QUnit.test(
 // ============================================================
 // Module: FocusHandler - defer until element is focusable
 // ============================================================
-// Replaces the legacy `addDelay` scenarios. A non-focusable target (DOM
-// not yet rendered, covered by a blocking layer, zero-sized) is held
-// until the element's next `onAfterRendering` via a one-shot delegate.
+// A non-focusable target (e.g. DOM not yet rendered) is held until the
+// element's next `onAfterRendering` via a one-shot delegate.
 QUnit.module("FocusHandler - defer until focusable", {
 	beforeEach(this: FakeClockContext) {
 		this.clock = sinon.useFakeTimers();
@@ -490,9 +518,6 @@ QUnit.test(
 QUnit.test(
 	"a new set() cancels a pending render delegate from an earlier non-focusable set()",
 	function (this: FakeClockContext, assert: Assert) {
-		// Replaces the legacy "later set(addDelay=false) cancels a pending
-		// delayed set(addDelay=true)" test with the equivalent mechanic
-		// under the render-delegate model.
 		let el1Delegate: RenderDelegate | undefined;
 		const el1 = makeMockElement("el1", {
 			focusable: false,
@@ -528,12 +553,7 @@ QUnit.test(
 QUnit.test(
 	"destroy removes a pending render delegate",
 	function (this: FakeClockContext, assert: Assert) {
-		const el = makeMockElement("el", {
-			focusable: false,
-			captureDelegate: () => {
-				/* no-op */
-			},
-		});
+		const el = makeMockElement("el", { focusable: false });
 		const mockView: MockView = { byId: () => el };
 
 		const handler = new FocusHandler(asView(mockView));
@@ -624,43 +644,6 @@ QUnit.test(
 	},
 );
 
-QUnit.test(
-	"destroy after element was destroyed: still cleans up without throwing",
-	function (this: FakeClockContext, assert: Assert) {
-		// Real scenario: a controller exits, the view is destroyed (taking
-		// the target element with it), and then the FocusHandler's own
-		// destroy runs as part of the cleanup chain. UI5 clears an
-		// element's delegate array on Element.destroy(), so our
-		// removeEventDelegate call is a no-op, but it must not throw.
-		let capturedRemove: ((d: RenderDelegate) => void) | undefined;
-		const el = makeMockElement("soon-destroyed", { focusable: false });
-		el.removeEventDelegate = (d: RenderDelegate) => {
-			capturedRemove?.(d);
-		};
-		const mockView: MockView = { byId: () => el };
-
-		const handler = new FocusHandler(asView(mockView));
-		handler.set("soon-destroyed");
-		this.clock.tick(0);
-
-		// Simulate the element being destroyed: removeEventDelegate now
-		// behaves as if the delegate list has been cleared (still a valid
-		// no-op call, but we verify our handler doesn't rely on any
-		// particular return shape).
-		let invoked = false;
-		capturedRemove = () => {
-			invoked = true;
-		};
-
-		handler.destroy();
-
-		assert.ok(
-			invoked,
-			"handler.destroy() still called removeEventDelegate on the (notionally dead) target element",
-		);
-	},
-);
-
 // ============================================================
 // Module: FocusHandler - force() semantics
 // ============================================================
@@ -693,12 +676,34 @@ QUnit.test(
 
 		assertNotFocused(assert, el1, "Queued set() never fires after force()");
 		assert.strictEqual(
-			(el2.applyFocusInfo as sinon.SinonSpy).callCount,
+			el2.applyFocusInfo.callCount,
 			1,
 			"force target still has a single focus call after the would-be timer deadline",
 		);
 
 		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"force() does not blur the currently focused element before applying focus",
+	function (this: FakeClockContext, assert: Assert) {
+		const input = document.createElement("input");
+		document.body.appendChild(input);
+		input.focus();
+		assert.strictEqual(document.activeElement, input, "Precondition: input is focused");
+		const blur = sinon.spy(input, "blur");
+		const el = makeMockElement("el");
+		const handler = new FocusHandler(asView({ byId: () => el }));
+
+		handler.force("el");
+
+		assertFocused(assert, el, "focus applied");
+		assert.ok(blur.notCalled, "focused element was not blurred");
+
+		handler.destroy();
+		blur.restore();
+		input.remove();
 	},
 );
 
@@ -743,12 +748,7 @@ QUnit.test(
 QUnit.test(
 	"force() also cancels a pending render delegate",
 	function (this: FakeClockContext, assert: Assert) {
-		const el1 = makeMockElement("el1", {
-			focusable: false,
-			captureDelegate: () => {
-				/* captured */
-			},
-		});
+		const el1 = makeMockElement("el1", { focusable: false });
 		const el2 = makeMockElement("el2");
 		const mockView: MockView = {
 			byId: (id: string) => (id === "el1" ? el1 : el2),

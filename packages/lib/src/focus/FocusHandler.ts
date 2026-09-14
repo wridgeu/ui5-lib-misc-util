@@ -26,20 +26,17 @@ function readInputValue(element: Element): string | undefined {
 	return typeof value === "string" ? value : undefined;
 }
 
-function isFocusable(element: Element): boolean {
-	return element.isFocusable();
-}
-
 /**
  * Focus management for timing gaps where UI5's built-in FocusHandler cannot
  * yet target the control: async fragment loading (the target does not exist
  * when `focus()` is called), cached view re-navigation (the previously
  * focused control is no longer in the DOM), and dialog content rendered
  * after attachment. The helper queues focus until the end of the current
- * tick; the last call in a tick wins. Non-focusable targets (DOM not ready,
- * covered by a blocking layer, etc.) are automatically deferred to the
- * next `onAfterRendering` via a one-shot delegate, mirroring the
- * upstream `sap/ui/core/FocusHandler` patching pattern.
+ * tick; the last call in a tick wins. Targets whose DOM is not rendered
+ * yet are automatically deferred to the next `onAfterRendering` via a
+ * one-shot delegate, mirroring the upstream `sap/ui/core/FocusHandler`
+ * patching pattern. Busy, blocked or modal-covered targets are not
+ * re-rendered when the blocker goes away; see `set()`.
  *
  * **Target contract.** `set()` and `force()` accept UI5 elements only
  * (either a `sap/ui/core/Element` instance or an ID resolvable via
@@ -80,10 +77,14 @@ export default class FocusHandler extends BaseObject {
 	 * Two complementary deferral mechanisms are in play:
 	 *
 	 * 1. **Render deferral** (automatic). If the resolved target is not yet
-	 *    focusable at flush time (`Element.isFocusable()` returns false:
-	 *    DOM not rendered, covered by a blocking layer, zero-sized), focus
-	 *    is deferred to the target's next `onAfterRendering` via a one-shot
-	 *    delegate. Handles "control exists but DOM not ready yet".
+	 *    focusable at flush time (`Element.isFocusable()` returns false),
+	 *    focus is deferred to the target's next `onAfterRendering` via a
+	 *    one-shot delegate. Handles "control exists but DOM not ready yet".
+	 *    It does not handle busy, blocked or modal-covered targets: removing
+	 *    the blocker (e.g. `setBusy(false)`, closing the popup) does not
+	 *    re-render the target, so the delegate would move focus on a later,
+	 *    unrelated render. Call `set()` after removing the blocker (e.g. in
+	 *    the popup's `afterClose`), or `clear()` to drop the delegate.
 	 *
 	 * 2. **Explicit delay** (opt-in via `options.delay`). Shifts the flush
 	 *    itself by N milliseconds. Required for scenarios where the DOM is
@@ -151,7 +152,7 @@ export default class FocusHandler extends BaseObject {
 			logger.warning(`FocusHandler.force: could not resolve element "${String(element)}"`);
 			return;
 		}
-		if (!isFocusable(control)) {
+		if (!control.isFocusable()) {
 			logger.warning(
 				`FocusHandler.force: element "${control.getId()}" is not focusable (no DOM ref, blocked, or off-screen)`,
 			);
@@ -224,7 +225,7 @@ export default class FocusHandler extends BaseObject {
 	 * one-shot `onAfterRendering` delegate and retry on the next render.
 	 */
 	private _applyFocusDeferred(element: Element): void {
-		if (isFocusable(element)) {
+		if (element.isFocusable()) {
 			this._applyFocus(element);
 		} else {
 			this._attachRenderDelegate(element);
@@ -232,12 +233,11 @@ export default class FocusHandler extends BaseObject {
 	}
 
 	private _applyFocus(element: Element): void {
-		this.clear();
-
-		// Route through `applyFocusInfo` so `sap.m.InputBase` descendants
-		// (Input, TextArea, MaskInput, etc.) get select-all-on-focus via
-		// the public API. Non-input controls' base implementation just
-		// calls `focus()`, so the call is safe unconditionally.
+		// Route through the control's protected `applyFocusInfo` hook so
+		// control-specific focus logic applies: `sap.m.InputBase`
+		// descendants (Input, TextArea, MaskInput, etc.) select the given
+		// range, and some controls override it (e.g. DatePicker skips
+		// focus on touch devices).
 		// Cast widens @openui5/types' narrow `{ preventScroll? }` shape to
 		// include InputBase's `selectionStart`/`selectionEnd`; runtime
 		// accepts them unconditionally.
@@ -268,11 +268,9 @@ export default class FocusHandler extends BaseObject {
 		if (!pending) return;
 		// Nullify the field before calling removeEventDelegate so any
 		// reentrant code path (synchronous callback during removal,
-		// exception propagating up) sees a clean slate. The delegate
-		// object becomes unreachable after this and is GC'd along with
-		// its captured `element` reference. UI5's own `Element.destroy`
-		// clears delegate arrays, so calling removeEventDelegate on an
-		// already-destroyed element is a harmless no-op.
+		// exception propagating up) sees a clean slate.
+		// removeEventDelegate on an already-destroyed element only splices
+		// its retained delegate array, so it is safe to call.
 		this._pendingRenderDelegate = null;
 		pending.element.removeEventDelegate(pending.delegate);
 	}

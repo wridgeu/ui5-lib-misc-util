@@ -3,12 +3,9 @@ import ODataV2ModelPromisifier, { HTTPMethod } from "ui5/misc/util/odata/ODataV2
 import type ODataModel from "sap/ui/model/odata/v2/ODataModel";
 
 // ---------------------------------------------------------------------------
-// Typed mock shapes. The real ODataModel TS definitions do not include the
-// callback-style signatures (success/error in options), so we declare test-
-// internal interfaces that capture exactly the callback-based contract the
-// promisifier relies on. Casting through `unknown` to ODataModel gives the
-// constructor a nominally correct type without scattering `any` across
-// every test.
+// Typed mock shapes for the subset of ODataModel the promisifier calls.
+// `makeMockModel` casts through `unknown` to ODataModel once, so test bodies
+// stay typed without `any`.
 // ---------------------------------------------------------------------------
 
 interface ReadOptions {
@@ -211,7 +208,7 @@ QUnit.test(
 				new Promise<void>((resolve) => {
 					resolveMetadata = resolve;
 				}),
-			read: readSpy as unknown as MockODataModel["read"],
+			read: readSpy,
 		});
 
 		const promisifier = new ODataV2ModelPromisifier(mockModel);
@@ -237,17 +234,19 @@ QUnit.test(
 );
 
 QUnit.test(
-	"destroy rejects pending read() promise (V2 abort does not fire fnError)",
+	"destroy rejects pending read() promise with the destroy Error, not V2's abort error",
 	async (assert: Assert) => {
-		// V2 ODataModel._processAborted only fires `requestCompleted` events on
-		// abort, never the fnError callback. Without explicit rejection in
-		// destroy(), the awaiting consumer would hang forever after teardown.
-		const abortSpy = sinon.spy();
-		const readImpl = (_path: string, _options: ReadOptions): { abort: () => void } => ({
-			abort: abortSpy,
-		});
+		// V2's request handle `abort()` calls the request's `error` callback
+		// synchronously with an "aborted" error. destroy() must reject with
+		// its own Error first so that late abort error is a no-op.
+		let error: ((e: Error) => void) | undefined;
+		const abortSpy = sinon.spy(() => error?.(new Error("Request aborted")));
+		const readImpl = (_path: string, options: ReadOptions): { abort: () => void } => {
+			error = options.error;
+			return { abort: abortSpy };
+		};
 		const mockModel = makeMockModel({
-			read: readImpl as unknown as MockODataModel["read"],
+			read: readImpl,
 		});
 
 		const promisifier = new ODataV2ModelPromisifier(mockModel);
@@ -270,16 +269,18 @@ QUnit.test(
 );
 
 QUnit.test("destroy rejects pending create() promise", async (assert: Assert) => {
-	const abortSpy = sinon.spy();
+	let error: ((e: Error) => void) | undefined;
+	const abortSpy = sinon.spy(() => error?.(new Error("Request aborted")));
 	const createImpl = (
 		_path: string,
 		_data: object,
-		_options: WriteOptions,
-	): { abort: () => void } => ({
-		abort: abortSpy,
-	});
+		options: WriteOptions,
+	): { abort: () => void } => {
+		error = options.error;
+		return { abort: abortSpy };
+	};
 	const mockModel = makeMockModel({
-		create: createImpl as unknown as MockODataModel["create"],
+		create: createImpl,
 	});
 
 	const promisifier = new ODataV2ModelPromisifier(mockModel);
@@ -301,16 +302,18 @@ QUnit.test("destroy rejects pending create() promise", async (assert: Assert) =>
 });
 
 QUnit.test("destroy rejects pending update() promise", async (assert: Assert) => {
-	const abortSpy = sinon.spy();
+	let error: ((e: Error) => void) | undefined;
+	const abortSpy = sinon.spy(() => error?.(new Error("Request aborted")));
 	const updateImpl = (
 		_path: string,
 		_data: object,
-		_options: WriteOptions,
-	): { abort: () => void } => ({
-		abort: abortSpy,
-	});
+		options: WriteOptions,
+	): { abort: () => void } => {
+		error = options.error;
+		return { abort: abortSpy };
+	};
 	const mockModel = makeMockModel({
-		update: updateImpl as unknown as MockODataModel["update"],
+		update: updateImpl,
 	});
 
 	const promisifier = new ODataV2ModelPromisifier(mockModel);
@@ -332,12 +335,14 @@ QUnit.test("destroy rejects pending update() promise", async (assert: Assert) =>
 });
 
 QUnit.test("destroy rejects pending remove() promise", async (assert: Assert) => {
-	const abortSpy = sinon.spy();
-	const removeImpl = (_path: string, _options: WriteOptions): { abort: () => void } => ({
-		abort: abortSpy,
-	});
+	let error: ((e: Error) => void) | undefined;
+	const abortSpy = sinon.spy(() => error?.(new Error("Request aborted")));
+	const removeImpl = (_path: string, options: WriteOptions): { abort: () => void } => {
+		error = options.error;
+		return { abort: abortSpy };
+	};
 	const mockModel = makeMockModel({
-		remove: removeImpl as unknown as MockODataModel["remove"],
+		remove: removeImpl,
 	});
 
 	const promisifier = new ODataV2ModelPromisifier(mockModel);
@@ -359,12 +364,14 @@ QUnit.test("destroy rejects pending remove() promise", async (assert: Assert) =>
 });
 
 QUnit.test("destroy rejects pending callFunction() promise", async (assert: Assert) => {
-	const abortSpy = sinon.spy();
-	const callFunctionImpl = (_name: string, _options: FunctionOptions): { abort: () => void } => ({
-		abort: abortSpy,
-	});
+	let error: ((e: Error) => void) | undefined;
+	const abortSpy = sinon.spy(() => error?.(new Error("Request aborted")));
+	const callFunctionImpl = (_name: string, options: FunctionOptions): { abort: () => void } => {
+		error = options.error;
+		return { abort: abortSpy };
+	};
 	const mockModel = makeMockModel({
-		callFunction: callFunctionImpl as unknown as MockODataModel["callFunction"],
+		callFunction: callFunctionImpl,
 	});
 
 	const promisifier = new ODataV2ModelPromisifier(mockModel);
@@ -391,17 +398,18 @@ QUnit.test(
 		// callFunctionWithContext has a dual hang point: the V2 XHR (success/
 		// error) AND the contextCreated chain. Even when contextCreated never
 		// resolves, destroy must reject the outer Promise.
-		const abortSpy = sinon.spy();
-		const callFunctionImpl = (
-			_name: string,
-			_options: FunctionOptionsWithContext,
-		): CallFunctionHandle => ({
-			abort: abortSpy,
-			// never resolves
-			contextCreated: () => new Promise<ContextLike>(() => {}),
-		});
+		let error: ((e: Error) => void) | undefined;
+		const abortSpy = sinon.spy(() => error?.(new Error("Request aborted")));
+		const callFunctionImpl = (_name: string, options: FunctionOptions): CallFunctionHandle => {
+			error = options.error;
+			return {
+				abort: abortSpy,
+				// never resolves
+				contextCreated: () => new Promise<ContextLike>(() => {}),
+			};
+		};
 		const mockModel = makeMockModel({
-			callFunction: callFunctionImpl as unknown as MockODataModel["callFunction"],
+			callFunction: callFunctionImpl,
 		});
 
 		const promisifier = new ODataV2ModelPromisifier(mockModel);
@@ -468,8 +476,8 @@ QUnit.test(
 		// must include the per-handle label so consumers can trace which call
 		// got cut off.
 		const mockModel = makeMockModel({
-			read: () => ({ abort: () => {} }) as unknown as void,
-			update: () => ({ abort: () => {} }) as unknown as void,
+			read: () => ({ abort: () => {} }),
+			update: () => ({ abort: () => {} }),
 		});
 
 		const promisifier = new ODataV2ModelPromisifier(mockModel);
@@ -542,7 +550,7 @@ QUnit.test(
 	async (assert: Assert) => {
 		const createSpy = sinon.spy();
 		const mockModel = makeMockModel({
-			create: createSpy as unknown as MockODataModel["create"],
+			create: createSpy,
 		});
 
 		const promisifier = new ODataV2ModelPromisifier(mockModel);
@@ -600,7 +608,7 @@ QUnit.test("rejects with error on failure", async (assert: Assert) => {
 QUnit.test("forwards path, data, and options to the model", async (assert: Assert) => {
 	const updateSpy = sinon.spy();
 	const mockModel = makeMockModel({
-		update: updateSpy as unknown as MockODataModel["update"],
+		update: updateSpy,
 	});
 
 	const promisifier = new ODataV2ModelPromisifier(mockModel);
@@ -652,7 +660,7 @@ QUnit.test("rejects with error on failure", async (assert: Assert) => {
 QUnit.test("forwards path and options to the model", async (assert: Assert) => {
 	const removeSpy = sinon.spy();
 	const mockModel = makeMockModel({
-		remove: removeSpy as unknown as MockODataModel["remove"],
+		remove: removeSpy,
 	});
 
 	const promisifier = new ODataV2ModelPromisifier(mockModel);
@@ -679,8 +687,9 @@ QUnit.test("resolves with data on success (no auto-submit)", async (assert: Asse
 	const mockModel = makeMockModel({
 		callFunction: (_name, options) => {
 			options.success?.({ result: 99 });
+			return { abort: () => {} };
 		},
-		submitChanges: submitSpy as unknown as MockODataModel["submitChanges"],
+		submitChanges: submitSpy,
 	});
 
 	const promisifier = new ODataV2ModelPromisifier(mockModel);
@@ -697,8 +706,9 @@ QUnit.test("rejects with error on failure (no auto-submit)", async (assert: Asse
 	const mockModel = makeMockModel({
 		callFunction: (_name, options) => {
 			options.error?.(new Error("Function failed"));
+			return { abort: () => {} };
 		},
-		submitChanges: submitSpy as unknown as MockODataModel["submitChanges"],
+		submitChanges: submitSpy,
 	});
 
 	const promisifier = new ODataV2ModelPromisifier(mockModel);
@@ -713,13 +723,54 @@ QUnit.test("rejects with error on failure (no auto-submit)", async (assert: Asse
 	assert.ok(submitSpy.notCalled, "submitChanges NOT called");
 });
 
+QUnit.test(
+	"rejects when V2 returns no request handle (function name without leading slash)",
+	async (assert: Assert) => {
+		// V2 logs fatal and returns undefined without calling success/error.
+		// Awaiting a hanging Promise would stall the suite, so capture the
+		// rejection and check it after a macrotask.
+		const mockModel = makeMockModel({ callFunction: () => undefined });
+
+		const promisifier = new ODataV2ModelPromisifier(mockModel);
+		let rejection: unknown;
+		promisifier.callFunction("GetPrice").catch((error: unknown) => {
+			rejection = error;
+		});
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		const message = (rejection as Error | undefined)?.message ?? "";
+		assert.ok(message.includes("GetPrice"), `names the function (got: "${message}")`);
+		assert.ok(message.includes('start with "/"'), `explains the cause (got: "${message}")`);
+	},
+);
+
+QUnit.test(
+	"rejects when V2 finds no function import for the name and HTTP method",
+	async (assert: Assert) => {
+		// V2 rejects contextCreated (with undefined) and sends no request, so
+		// success/error never fire.
+		const mockModel = makeMockModel({
+			callFunction: () => ({ abort: () => {}, contextCreated: () => Promise.reject() }),
+		});
+
+		const promisifier = new ODataV2ModelPromisifier(mockModel);
+		let rejection: unknown;
+		promisifier.callFunction("/LockOrder").catch((error: unknown) => {
+			rejection = error;
+		});
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		const message = (rejection as { message: string } | undefined)?.message ?? "";
+		assert.ok(message.includes("/LockOrder"), `names the function (got: "${message}")`);
+		assert.ok(message.includes("GET"), `names the HTTP method (got: "${message}")`);
+	},
+);
+
 QUnit.test("does not call submitChanges for non-auto-submit groupId", async (assert: Assert) => {
 	const submitSpy = sinon.spy();
 	const mockModel = makeMockModel({
-		callFunction: () => {
-			/* no synchronous callback */
-		},
-		submitChanges: submitSpy as unknown as MockODataModel["submitChanges"],
+		callFunction: () => ({ abort: () => {} }),
+		submitChanges: submitSpy,
 	});
 
 	const promisifier = new ODataV2ModelPromisifier(mockModel);
@@ -732,10 +783,8 @@ QUnit.test("does not call submitChanges for non-auto-submit groupId", async (ass
 QUnit.test("auto-submit groupId triggers submitChanges with same group", async (assert: Assert) => {
 	const submitSpy = sinon.spy();
 	const mockModel = makeMockModel({
-		callFunction: () => {
-			/* no synchronous callback */
-		},
-		submitChanges: submitSpy as unknown as MockODataModel["submitChanges"],
+		callFunction: () => ({ abort: () => {} }),
+		submitChanges: submitSpy,
 	});
 
 	const promisifier = new ODataV2ModelPromisifier(mockModel);
@@ -757,9 +806,7 @@ QUnit.test(
 	"regression: submitChanges error rejects the promise (no hang)",
 	async (assert: Assert) => {
 		const mockModel = makeMockModel({
-			callFunction: () => {
-				/* never invokes callbacks */
-			},
+			callFunction: () => ({ abort: () => {} }),
 			submitChanges: (options) => {
 				options.error?.(new Error("Batch submit failed"));
 			},
@@ -783,27 +830,6 @@ QUnit.test(
 );
 
 QUnit.test(
-	"auto-submit resolves when callFunction success fires before submit error",
-	async (assert: Assert) => {
-		// Defends against regressions where a later submit error could override
-		// a prior successful resolution.
-		const mockModel = makeMockModel({
-			callFunction: (_name, options) => {
-				options.success?.({ ok: true });
-			},
-			submitChanges: sinon.spy() as unknown as MockODataModel["submitChanges"],
-		});
-
-		const promisifier = new ODataV2ModelPromisifier(mockModel);
-		const result = await promisifier.callFunction("/GetPrice", {
-			groupId: ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
-		});
-
-		assert.deepEqual(result, { ok: true }, "Promise resolves with callFunction data");
-	},
-);
-
-QUnit.test(
 	"auto-submit stays resolved when submitChanges error fires AFTER callFunction success",
 	async (assert: Assert) => {
 		// Both callFunction.error and submitChanges.error reach the same
@@ -817,6 +843,7 @@ QUnit.test(
 		const mockModel = makeMockModel({
 			callFunction: (_name, options) => {
 				options.success?.({ ok: true });
+				return { abort: () => {} };
 			},
 			submitChanges: (options) => {
 				capturedSubmitError = options.error;
@@ -846,45 +873,47 @@ QUnit.test(
 // ============================================================
 QUnit.module("ODataV2ModelPromisifier - forwarded methods");
 
-QUnit.test("createKey is exposed as a delegate on the promisifier", (assert: Assert) => {
+QUnit.test("createKey forwards arguments and preserves `this` binding", (assert: Assert) => {
+	const createKeySpy = sinon.spy(function createKeyImpl(
+		this: unknown,
+		collection: string,
+		keyProperties: object,
+	) {
+		assert.strictEqual(
+			(this as { getDeferredGroups?: () => string[] }).getDeferredGroups?.()[0],
+			"OUT_OF_ORDER_BATCHING",
+			"`this` inside the delegate is bound to the wrapped model",
+		);
+		return `${collection}(${JSON.stringify(keyProperties)})`;
+	});
+
 	const mockModel = makeMockModel({
-		createKey: (collection, keyProperties) =>
-			`${collection}(${Object.entries(keyProperties as Record<string, unknown>)
-				.map(([k, v]) => `${k}='${String(v)}'`)
-				.join(",")})`,
+		getDeferredGroups: () => ["OUT_OF_ORDER_BATCHING"],
+		createKey: createKeySpy,
 	});
 
 	const promisifier = new ODataV2ModelPromisifier(mockModel);
+	const result = promisifier.createKey("/Orders", { OrderId: "42" });
 
-	assert.strictEqual(
-		typeof promisifier.createKey,
-		"function",
-		"createKey is bound on the promisifier after construction",
-	);
-
-	const key = promisifier.createKey("/Products", { ProductId: "P-123" });
-	assert.strictEqual(
-		key,
-		"/Products(ProductId='P-123')",
-		"createKey delegates to the underlying model and returns its result",
-	);
+	assert.ok(createKeySpy.calledOnce, "createKey called exactly once");
+	assert.strictEqual(createKeySpy.firstCall.args[0], "/Orders", "collection forwarded");
+	assert.deepEqual(createKeySpy.firstCall.args[1], { OrderId: "42" }, "key properties forwarded");
+	assert.strictEqual(result, '/Orders({"OrderId":"42"})', "return value propagates to caller");
 });
 
 // ============================================================
 // Module: ODataV2ModelPromisifier - callFunctionWithContext()
 // ============================================================
 // Verifies the dual-Promise interleaving documented on
-// `callFunctionWithContext`: the result is delivered via `contextCreated`
-// (not via `success`), an early `error` settles the outer Promise before
-// `contextCreated` ever fires, and a missing `contextCreated` (legacy or
-// non-V2 model shape) rejects with a descriptive error.
+// `callFunctionWithContext`. Mocks follow V2 1.127 ordering: `contextCreated`
+// resolves with the function-import parameter context before the request is
+// sent, and `success` / `error` arrive later with the backend response. The
+// result is delivered via `success`, an early `error` settles the outer
+// Promise, and a missing `contextCreated` (legacy or non-V2 model shape)
+// rejects with a descriptive error.
 
 interface ContextLike {
 	getObject(): unknown;
-}
-
-interface FunctionOptionsWithContext extends FunctionOptions {
-	method?: string;
 }
 
 interface CallFunctionHandle {
@@ -895,25 +924,22 @@ interface CallFunctionHandle {
 QUnit.module("ODataV2ModelPromisifier - callFunctionWithContext()");
 
 QUnit.test(
-	"resolves with { result, context } when contextCreated fulfills",
+	"resolves with the success payload and the contextCreated context once the backend responds",
 	async (assert: Assert) => {
-		const fakeContext: ContextLike = {
-			getObject: () => ({ Id: "P-1", Name: "Widget" }),
+		// V2 resolves contextCreated with the function-import parameter
+		// context (parameters plus a `$result` placeholder) before sending.
+		const paramContext: ContextLike = {
+			getObject: () => ({ Name: "Widget", $result: { __ref: {} } }),
 		};
-		const callFunctionImpl = (
-			_name: string,
-			options: FunctionOptionsWithContext,
-		): CallFunctionHandle => {
-			// `success` fires but does NOT carry the result; the result is
-			// delivered through the contextCreated promise.
-			options.success?.(undefined);
+		const callFunctionImpl = (_name: string, options: FunctionOptions): CallFunctionHandle => {
+			setTimeout(() => options.success?.({ Id: "P-1", Name: "Widget" }), 0);
 			return {
 				abort: () => {},
-				contextCreated: () => Promise.resolve(fakeContext),
+				contextCreated: () => Promise.resolve(paramContext),
 			};
 		};
 		const mockModel = makeMockModel({
-			callFunction: callFunctionImpl as unknown as MockODataModel["callFunction"],
+			callFunction: callFunctionImpl,
 		});
 
 		const promisifier = new ODataV2ModelPromisifier(mockModel);
@@ -922,32 +948,57 @@ QUnit.test(
 			Name: string;
 		}>("/CreateProduct", { urlParameters: { Name: "Widget" } });
 
-		assert.deepEqual(result, { Id: "P-1", Name: "Widget" }, "result is context.getObject()");
-		assert.strictEqual(context, fakeContext, "context is the resolved binding context");
+		assert.deepEqual(result, { Id: "P-1", Name: "Widget" }, "result is the success payload");
+		assert.strictEqual(context, paramContext, "context is the contextCreated context");
+	},
+);
+
+QUnit.test(
+	"rejects when the backend error arrives after contextCreated resolved",
+	async (assert: Assert) => {
+		const paramContext: ContextLike = {
+			getObject: () => ({ Name: "Widget", $result: { __ref: {} } }),
+		};
+		const callFunctionImpl = (_name: string, options: FunctionOptions): CallFunctionHandle => {
+			setTimeout(() => options.error?.(new Error("backend failed")), 0);
+			return {
+				abort: () => {},
+				contextCreated: () => Promise.resolve(paramContext),
+			};
+		};
+		const mockModel = makeMockModel({
+			callFunction: callFunctionImpl,
+		});
+
+		const promisifier = new ODataV2ModelPromisifier(mockModel);
+
+		try {
+			await promisifier.callFunctionWithContext("/CreateProduct");
+			assert.ok(false, "Should have rejected");
+		} catch (error) {
+			assert.strictEqual(
+				(error as Error).message,
+				"backend failed",
+				"Outer promise rejects with the backend error",
+			);
+		}
 	},
 );
 
 QUnit.test(
 	"rejects when callFunction error fires before contextCreated resolves",
 	async (assert: Assert) => {
-		// The promise must reject promptly via `error`; the (later)
-		// contextCreated resolution is a no-op due to Promise idempotence.
-		let resolveContext!: (value: ContextLike) => void;
-		const deferredContext = new Promise<ContextLike>((resolve) => {
-			resolveContext = resolve;
-		});
-		const callFunctionImpl = (
-			_name: string,
-			options: FunctionOptionsWithContext,
-		): CallFunctionHandle => {
+		// The promise must reject promptly via `error` without waiting on
+		// contextCreated.
+		const callFunctionImpl = (_name: string, options: FunctionOptions): CallFunctionHandle => {
 			options.error?.(new Error("Function call failed"));
 			return {
 				abort: () => {},
-				contextCreated: () => deferredContext,
+				contextCreated: () => new Promise<ContextLike>(() => {}),
 			};
 		};
 		const mockModel = makeMockModel({
-			callFunction: callFunctionImpl as unknown as MockODataModel["callFunction"],
+			callFunction: callFunctionImpl,
 		});
 
 		const promisifier = new ODataV2ModelPromisifier(mockModel);
@@ -962,91 +1013,96 @@ QUnit.test(
 				"Outer promise rejects with the call error",
 			);
 		}
-
-		// Late contextCreated resolution must not corrupt the already-rejected
-		// promise. We don't re-await it; we just confirm it can settle without
-		// throwing. (Promise idempotence guarantees first-settle wins.)
-		resolveContext({ getObject: () => null });
-		assert.ok(true, "Late contextCreated resolution after rejection is a silent no-op");
 	},
 );
 
-QUnit.test(
-	"rejects when contextCreated returns a context with no entity",
-	async (assert: Assert) => {
-		// V2 may resolve `contextCreated` against a context whose `getObject()`
-		// returns undefined (function returned no entity, e.g. a void action
-		// behind a context-shaped overload). Without the check the wrapper
-		// silently resolves with `result: undefined`; consumers should call
-		// `callFunction` for void-returning functions instead.
-		const fakeContext: ContextLike = {
-			getObject: () => undefined,
-		};
-		const callFunctionImpl = (
-			_name: string,
-			options: FunctionOptionsWithContext,
-		): CallFunctionHandle => {
-			options.success?.(undefined);
-			return {
-				abort: () => {},
-				contextCreated: () => Promise.resolve(fakeContext),
-			};
-		};
-		const mockModel = makeMockModel({
-			callFunction: callFunctionImpl as unknown as MockODataModel["callFunction"],
-		});
-
-		const promisifier = new ODataV2ModelPromisifier(mockModel);
-
-		try {
-			await promisifier.callFunctionWithContext("/VoidAction");
-			assert.ok(false, "Should have rejected");
-		} catch (error) {
-			const message = (error as { message: string }).message;
-			assert.ok(
-				message.includes("/VoidAction"),
-				`rejection includes the function name (got: "${message}")`,
-			);
-			assert.ok(
-				message.includes("no entity"),
-				`rejection explains the missing entity (got: "${message}")`,
-			);
-			assert.ok(
-				message.includes("callFunction"),
-				`rejection points at callFunction as the void-returning path (got: "${message}")`,
-			);
-		}
-	},
-);
-
-QUnit.test("rejects when contextCreated rejects", async (assert: Assert) => {
-	const callFunctionImpl = (
-		_name: string,
-		options: FunctionOptionsWithContext,
-	): CallFunctionHandle => {
-		options.success?.(undefined);
+QUnit.test("rejects when the backend returns no entity", async (assert: Assert) => {
+	// A void function import answers 204, so V2 calls `success(undefined)`.
+	// Without the check the wrapper silently resolves with
+	// `result: undefined`; consumers should call `callFunction` for
+	// void-returning functions instead.
+	const paramContext: ContextLike = {
+		getObject: () => ({ $result: { __ref: {} } }),
+	};
+	const callFunctionImpl = (_name: string, options: FunctionOptions): CallFunctionHandle => {
+		setTimeout(() => options.success?.(undefined), 0);
 		return {
 			abort: () => {},
-			contextCreated: () => Promise.reject(new Error("Context creation failed")),
+			contextCreated: () => Promise.resolve(paramContext),
 		};
 	};
 	const mockModel = makeMockModel({
-		callFunction: callFunctionImpl as unknown as MockODataModel["callFunction"],
+		callFunction: callFunctionImpl,
 	});
 
 	const promisifier = new ODataV2ModelPromisifier(mockModel);
 
 	try {
-		await promisifier.callFunctionWithContext("/CreateProduct");
+		await promisifier.callFunctionWithContext("/VoidAction");
 		assert.ok(false, "Should have rejected");
 	} catch (error) {
-		assert.strictEqual(
-			(error as Error).message,
-			"Context creation failed",
-			"Outer promise rejects with the contextCreated rejection",
+		const message = (error as { message: string }).message;
+		assert.ok(
+			message.includes("/VoidAction"),
+			`rejection includes the function name (got: "${message}")`,
+		);
+		assert.ok(
+			message.includes("no entity"),
+			`rejection explains the missing entity (got: "${message}")`,
+		);
+		assert.ok(
+			message.includes("callFunction"),
+			`rejection points at callFunction as the void-returning path (got: "${message}")`,
 		);
 	}
 });
+
+QUnit.test(
+	"rejects with a descriptive error when contextCreated rejects (no function import for the HTTP method)",
+	async (assert: Assert) => {
+		// V2 rejects contextCreated with undefined and never calls success/error.
+		const callFunctionImpl = (
+			_name: string,
+			_options: FunctionOptions,
+		): CallFunctionHandle => ({
+			abort: () => {},
+			contextCreated: () => Promise.reject(),
+		});
+		const mockModel = makeMockModel({
+			callFunction: callFunctionImpl,
+		});
+
+		const promisifier = new ODataV2ModelPromisifier(mockModel);
+
+		try {
+			await promisifier.callFunctionWithContext("/CreateProduct", {
+				httpMethod: HTTPMethod.POST,
+			});
+			assert.ok(false, "Should have rejected");
+		} catch (error) {
+			const message = (error as { message: string } | undefined)?.message ?? "";
+			assert.ok(message.includes("/CreateProduct"), `names the function (got: "${message}")`);
+			assert.ok(message.includes("POST"), `names the HTTP method (got: "${message}")`);
+		}
+	},
+);
+
+QUnit.test(
+	"rejects when V2 returns no request handle (function name without leading slash)",
+	async (assert: Assert) => {
+		const mockModel = makeMockModel({ callFunction: () => undefined });
+
+		const promisifier = new ODataV2ModelPromisifier(mockModel);
+		let rejection: unknown;
+		promisifier.callFunctionWithContext("CreateProduct").catch((error: unknown) => {
+			rejection = error;
+		});
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		const message = (rejection as Error | undefined)?.message ?? "";
+		assert.ok(message.includes("CreateProduct"), `names the function (got: "${message}")`);
+	},
+);
 
 QUnit.test(
 	"rejects with descriptive error when callFunction did not return contextCreated",
@@ -1055,17 +1111,14 @@ QUnit.test(
 		// without the contextCreated extension (mocks, older runtimes,
 		// non-V2 wrappers). The promisifier must surface a clear error
 		// rather than waiting forever or throwing a TypeError.
-		const callFunctionImpl = (
-			_name: string,
-			_options: FunctionOptionsWithContext,
-		): CallFunctionHandle => {
+		const callFunctionImpl = (_name: string, _options: FunctionOptions): CallFunctionHandle => {
 			return {
 				abort: () => {},
 				// no contextCreated property
 			};
 		};
 		const mockModel = makeMockModel({
-			callFunction: callFunctionImpl as unknown as MockODataModel["callFunction"],
+			callFunction: callFunctionImpl,
 		});
 
 		const promisifier = new ODataV2ModelPromisifier(mockModel);
@@ -1090,10 +1143,7 @@ QUnit.test(
 	"auto-submits the deferred group when groupId matches the OOOB constant",
 	async (assert: Assert) => {
 		const submitSpy = sinon.spy();
-		const callFunctionImpl = (
-			_name: string,
-			_options: FunctionOptionsWithContext,
-		): CallFunctionHandle => {
+		const callFunctionImpl = (_name: string, _options: FunctionOptions): CallFunctionHandle => {
 			// Never invokes callbacks; we only care about submitChanges side
 			// effects here.
 			return {
@@ -1102,8 +1152,8 @@ QUnit.test(
 			};
 		};
 		const mockModel = makeMockModel({
-			callFunction: callFunctionImpl as unknown as MockODataModel["callFunction"],
-			submitChanges: submitSpy as unknown as MockODataModel["submitChanges"],
+			callFunction: callFunctionImpl,
+			submitChanges: submitSpy,
 		});
 
 		const promisifier = new ODataV2ModelPromisifier(mockModel);
@@ -1126,13 +1176,13 @@ QUnit.test(
 	"forwards method, urlParameters, headers, eTag, refreshAfterChange, changeSetId, groupId",
 	async (assert: Assert) => {
 		const callFunctionSpy = sinon.spy(
-			(_name: string, _options: FunctionOptionsWithContext): CallFunctionHandle => ({
+			(_name: string, _options: FunctionOptions): CallFunctionHandle => ({
 				abort: () => {},
 				contextCreated: () => new Promise<ContextLike>(() => {}),
 			}),
 		);
 		const mockModel = makeMockModel({
-			callFunction: callFunctionSpy as unknown as MockODataModel["callFunction"],
+			callFunction: callFunctionSpy,
 		});
 
 		const promisifier = new ODataV2ModelPromisifier(mockModel);
@@ -1148,8 +1198,7 @@ QUnit.test(
 		await flushGate();
 
 		assert.ok(callFunctionSpy.calledOnce, "callFunction invoked once");
-		const args = callFunctionSpy.firstCall.args[1] as FunctionOptionsWithContext &
-			Record<string, unknown>;
+		const args = callFunctionSpy.firstCall.args[1] as FunctionOptions & Record<string, unknown>;
 		assert.strictEqual(args.method, "POST", "httpMethod forwarded as method");
 		assert.deepEqual(args.urlParameters, { Name: "Widget" }, "urlParameters forwarded");
 		assert.deepEqual(args.headers, { "X-Custom": "1" }, "headers forwarded");
@@ -1159,31 +1208,3 @@ QUnit.test(
 		assert.strictEqual(args.groupId, "gA", "groupId forwarded");
 	},
 );
-
-QUnit.test("createKey forwards arguments and preserves `this` binding", (assert: Assert) => {
-	const createKeySpy = sinon.spy(function createKeyImpl(
-		this: unknown,
-		collection: string,
-		keyProperties: object,
-	) {
-		assert.strictEqual(
-			(this as { getDeferredGroups?: () => string[] }).getDeferredGroups?.()[0],
-			"OUT_OF_ORDER_BATCHING",
-			"`this` inside the delegate is bound to the wrapped model",
-		);
-		return `${collection}(${JSON.stringify(keyProperties)})`;
-	});
-
-	const mockModel = makeMockModel({
-		getDeferredGroups: () => ["OUT_OF_ORDER_BATCHING"],
-		createKey: createKeySpy as unknown as MockODataModel["createKey"],
-	});
-
-	const promisifier = new ODataV2ModelPromisifier(mockModel);
-	const result = promisifier.createKey("/Orders", { OrderId: "42" });
-
-	assert.ok(createKeySpy.calledOnce, "createKey called exactly once");
-	assert.strictEqual(createKeySpy.firstCall.args[0], "/Orders", "collection forwarded");
-	assert.deepEqual(createKeySpy.firstCall.args[1], { OrderId: "42" }, "key properties forwarded");
-	assert.strictEqual(result, '/Orders({"OrderId":"42"})', "return value propagates to caller");
-});
