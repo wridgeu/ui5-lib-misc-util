@@ -1414,14 +1414,15 @@ QUnit.test(
 				heartbeatInterval: 1000,
 			});
 			try {
-				internals(service)._socket = {
+				const stalledSocket = {
 					send: sinon.spy(),
 					close: sinon.spy(),
 					detachOpen: sinon.spy(),
 					detachError: sinon.spy(),
 					detachClose: sinon.spy(),
 					detachMessage: sinon.spy(),
-				} as MockSocket;
+				};
+				internals(service)._socket = stalledSocket;
 				internals(service)._onOpen();
 				clock.tick(2001); // watchdog expires
 				service.close(); // detaches, so the stalled socket's close never reaches _onClose

@@ -24,9 +24,7 @@ QUnit.test("default property values", (assert: Assert) => {
 });
 
 QUnit.test("getters return configured values", (assert: Assert) => {
-	// Object literal straight into the constructor: compiles only when the
-	// class declares the `$AdvancedTablarItemSettings` constructor overloads.
-	const item = new AdvancedTablarItem({
+	const item = createItem({
 		key: "test",
 		column: 2,
 		row: 3,

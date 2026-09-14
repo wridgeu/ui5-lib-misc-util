@@ -1387,9 +1387,10 @@ QUnit.test(
 				(error: Error) => error.message,
 			);
 
+		const fragmentLoad = this.stub(Fragment, "load");
 		for (const registration of ["pre-open", "post-open"]) {
 			const bus = createEventBusDialog();
-			const fragmentLoad = this.stub(Fragment, "load").resolves(asDialog(bus));
+			fragmentLoad.resolves(asDialog(bus));
 
 			const provider = new DialogProvider(asComponent(), {
 				id: "collidingOnce",
@@ -1411,7 +1412,6 @@ QUnit.test(
 			);
 
 			provider.destroy();
-			fragmentLoad.restore();
 		}
 	},
 );

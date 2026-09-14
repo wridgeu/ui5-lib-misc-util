@@ -89,7 +89,6 @@ function bindV4(model: JSONModel, settings?: $AdvancedTablarSettings): AdvancedT
 	return advancedtablar;
 }
 
-// Keyboard drag of `item` one cell to the right: Space, ArrowRight, Space.
 async function keyboardDropRight(item: AdvancedTablarItem): Promise<void> {
 	for (const key of [" ", "ArrowRight", " "]) {
 		const dom = item.getDomRef() as HTMLElement;

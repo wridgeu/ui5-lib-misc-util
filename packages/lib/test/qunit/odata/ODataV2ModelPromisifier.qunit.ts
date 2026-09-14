@@ -239,10 +239,10 @@ QUnit.test(
 		// V2's request handle `abort()` calls the request's `error` callback
 		// synchronously with an "aborted" error. destroy() must reject with
 		// its own Error first so that late abort error is a no-op.
-		let error: ((e: Error) => void) | undefined;
-		const abortSpy = sinon.spy(() => error?.(new Error("Request aborted")));
+		let onError: ((e: Error) => void) | undefined;
+		const abortSpy = sinon.spy(() => onError?.(new Error("Request aborted")));
 		const readImpl = (_path: string, options: ReadOptions): { abort: () => void } => {
-			error = options.error;
+			onError = options.error;
 			return { abort: abortSpy };
 		};
 		const mockModel = makeMockModel({
@@ -269,14 +269,14 @@ QUnit.test(
 );
 
 QUnit.test("destroy rejects pending create() promise", async (assert: Assert) => {
-	let error: ((e: Error) => void) | undefined;
-	const abortSpy = sinon.spy(() => error?.(new Error("Request aborted")));
+	let onError: ((e: Error) => void) | undefined;
+	const abortSpy = sinon.spy(() => onError?.(new Error("Request aborted")));
 	const createImpl = (
 		_path: string,
 		_data: object,
 		options: WriteOptions,
 	): { abort: () => void } => {
-		error = options.error;
+		onError = options.error;
 		return { abort: abortSpy };
 	};
 	const mockModel = makeMockModel({
@@ -302,14 +302,14 @@ QUnit.test("destroy rejects pending create() promise", async (assert: Assert) =>
 });
 
 QUnit.test("destroy rejects pending update() promise", async (assert: Assert) => {
-	let error: ((e: Error) => void) | undefined;
-	const abortSpy = sinon.spy(() => error?.(new Error("Request aborted")));
+	let onError: ((e: Error) => void) | undefined;
+	const abortSpy = sinon.spy(() => onError?.(new Error("Request aborted")));
 	const updateImpl = (
 		_path: string,
 		_data: object,
 		options: WriteOptions,
 	): { abort: () => void } => {
-		error = options.error;
+		onError = options.error;
 		return { abort: abortSpy };
 	};
 	const mockModel = makeMockModel({
@@ -335,10 +335,10 @@ QUnit.test("destroy rejects pending update() promise", async (assert: Assert) =>
 });
 
 QUnit.test("destroy rejects pending remove() promise", async (assert: Assert) => {
-	let error: ((e: Error) => void) | undefined;
-	const abortSpy = sinon.spy(() => error?.(new Error("Request aborted")));
+	let onError: ((e: Error) => void) | undefined;
+	const abortSpy = sinon.spy(() => onError?.(new Error("Request aborted")));
 	const removeImpl = (_path: string, options: WriteOptions): { abort: () => void } => {
-		error = options.error;
+		onError = options.error;
 		return { abort: abortSpy };
 	};
 	const mockModel = makeMockModel({
@@ -364,10 +364,10 @@ QUnit.test("destroy rejects pending remove() promise", async (assert: Assert) =>
 });
 
 QUnit.test("destroy rejects pending callFunction() promise", async (assert: Assert) => {
-	let error: ((e: Error) => void) | undefined;
-	const abortSpy = sinon.spy(() => error?.(new Error("Request aborted")));
+	let onError: ((e: Error) => void) | undefined;
+	const abortSpy = sinon.spy(() => onError?.(new Error("Request aborted")));
 	const callFunctionImpl = (_name: string, options: FunctionOptions): { abort: () => void } => {
-		error = options.error;
+		onError = options.error;
 		return { abort: abortSpy };
 	};
 	const mockModel = makeMockModel({
@@ -398,10 +398,10 @@ QUnit.test(
 		// callFunctionWithContext has a dual hang point: the V2 XHR (success/
 		// error) AND the contextCreated chain. Even when contextCreated never
 		// resolves, destroy must reject the outer Promise.
-		let error: ((e: Error) => void) | undefined;
-		const abortSpy = sinon.spy(() => error?.(new Error("Request aborted")));
+		let onError: ((e: Error) => void) | undefined;
+		const abortSpy = sinon.spy(() => onError?.(new Error("Request aborted")));
 		const callFunctionImpl = (_name: string, options: FunctionOptions): CallFunctionHandle => {
-			error = options.error;
+			onError = options.error;
 			return {
 				abort: abortSpy,
 				// never resolves

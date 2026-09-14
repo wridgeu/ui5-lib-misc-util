@@ -2521,7 +2521,7 @@ QUnit.test("header aggregation overrides property-based header", async (assert: 
 	t.destroy();
 });
 
-QUnit.test("design variant class is on the shell, not the root wrapper", async (assert: Assert) => {
+QUnit.test("design variant class is not on the root wrapper", async (assert: Assert) => {
 	const t = new Tablar({ design: "Blue" });
 	const dom = await renderTablar(t);
 	assert.notOk(

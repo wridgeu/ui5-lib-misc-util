@@ -25,15 +25,17 @@ interface DialogManagerInternals {
 	_resolveModuleId(name: string, basePath: string): string;
 }
 
-interface DialogProviderFireEvent {
+interface DialogProviderInternals {
 	fireEvent(name: string): void;
+	_dialogModuleId: string;
+	_controllerModuleId?: string;
 }
 
 type AnyProvider = InstanceType<typeof DialogProvider> | IDialogProvider;
 
 const internals = (m: InstanceType<typeof DialogManager>) => m as unknown as DialogManagerInternals;
 
-const providerInternals = (p: AnyProvider) => p as unknown as DialogProviderFireEvent;
+const providerInternals = (p: AnyProvider) => p as unknown as DialogProviderInternals;
 
 const asComponent = (c: MockComponent) => c as unknown as Component;
 const asView = (v: MockRootView) => v as unknown as View;
@@ -100,11 +102,13 @@ QUnit.test(
 			controllerBasePath: "controllers",
 		});
 
-		const provider = manager.open({
-			id: "myDialog",
-			rootView: makeMockRootView(),
-			configuration: { fragmentName: "MyDialog", controllerName: "MyController" },
-		}) as unknown as { _dialogModuleId: string; _controllerModuleId?: string };
+		const provider = providerInternals(
+			manager.open({
+				id: "myDialog",
+				rootView: makeMockRootView(),
+				configuration: { fragmentName: "MyDialog", controllerName: "MyController" },
+			}),
+		);
 
 		assert.strictEqual(
 			provider._dialogModuleId,

@@ -2034,46 +2034,47 @@ QUnit.test("NearestFit: atomic failure when one item has no valid slot", (assert
 	assert.strictEqual(result, null, "No valid assignment → null");
 });
 
-QUnit.test("NearestFit: state cap prevents runaway on pathological input", (assert: Assert) => {
-	// 15x1 grid: dragged 1x1 at (1,1) drops as an 8x1 rect over cols 1..8,
-	// displacing 7 items at cols 2..8. A blocker at col 15 leaves only cols
-	// 9..14 free: 6 cells for 7 items, so greedy fails and backtracking
-	// branches 3 ways per level without a solution (~450 searches uncapped).
-	const draggedItem = createItem({ key: "d", column: 1, row: 1, columnSpan: 1, rowSpan: 1 });
-	const blocker = createItem({ key: "x", column: 15, row: 1, columnSpan: 1, rowSpan: 1 });
-	const occupying: AdvancedTablarItem[] = [];
-	for (let i = 0; i < 7; i++) {
-		occupying.push(
-			createItem({
-				key: `o${i}`,
-				column: 2 + i,
-				row: 1,
-				columnSpan: 1,
-				rowSpan: 1,
-			}),
+QUnit.test(
+	"NearestFit: state cap prevents runaway on pathological input",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		// 15x1 grid: dragged 1x1 at (1,1) drops as an 8x1 rect over cols 1..8,
+		// displacing 7 items at cols 2..8. A blocker at col 15 leaves only cols
+		// 9..14 free: 6 cells for 7 items, so greedy fails and backtracking
+		// branches 3 ways per level without a solution (~450 searches uncapped).
+		const draggedItem = createItem({ key: "d", column: 1, row: 1, columnSpan: 1, rowSpan: 1 });
+		const blocker = createItem({ key: "x", column: 15, row: 1, columnSpan: 1, rowSpan: 1 });
+		const occupying: AdvancedTablarItem[] = [];
+		for (let i = 0; i < 7; i++) {
+			occupying.push(
+				createItem({
+					key: `o${i}`,
+					column: 2 + i,
+					row: 1,
+					columnSpan: 1,
+					rowSpan: 1,
+				}),
+			);
+		}
+		// The blocker's spans are read once per candidate search, which makes
+		// the number of visited search states observable.
+		const searches = this.spy(blocker, "getEffectiveSpans");
+		const result = AdvancedTablarGridHelper.findMultiItemDisplacement({
+			draggedNewRect: { column: 1, row: 1, columnSpan: 8, rowSpan: 1 },
+			draggedSourceRect: { column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
+			occupyingItems: occupying,
+			maxColumns: 15,
+			maxRows: 1,
+			allItems: [draggedItem, blocker, ...occupying],
+			draggedItemId: draggedItem.getId(),
+			placementMode: "NearestFit",
+		});
+		assert.strictEqual(result, null, "No valid assignment (6 free cells for 7 items)");
+		assert.ok(
+			searches.callCount < 100,
+			`State cap bounds the search (actual: ${searches.callCount} searches)`,
 		);
-	}
-	// The blocker's spans are read once per candidate search, which makes
-	// the number of visited search states observable.
-	let searches = 0;
-	const getEffectiveSpans = blocker.getEffectiveSpans.bind(blocker);
-	blocker.getEffectiveSpans = () => {
-		searches++;
-		return getEffectiveSpans();
-	};
-	const result = AdvancedTablarGridHelper.findMultiItemDisplacement({
-		draggedNewRect: { column: 1, row: 1, columnSpan: 8, rowSpan: 1 },
-		draggedSourceRect: { column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
-		occupyingItems: occupying,
-		maxColumns: 15,
-		maxRows: 1,
-		allItems: [draggedItem, blocker, ...occupying],
-		draggedItemId: draggedItem.getId(),
-		placementMode: "NearestFit",
-	});
-	assert.strictEqual(result, null, "No valid assignment (6 free cells for 7 items)");
-	assert.ok(searches < 100, `State cap bounds the search (actual: ${searches} searches)`);
-});
+	},
+);
 
 QUnit.test("occupyingItems empty → returns empty array", (assert: Assert) => {
 	const draggedItem = createItem({ key: "d", column: 1, row: 1, columnSpan: 1, rowSpan: 1 });

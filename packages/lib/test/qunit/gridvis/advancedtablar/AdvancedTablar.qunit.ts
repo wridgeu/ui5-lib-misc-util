@@ -2365,7 +2365,7 @@ QUnit.test(
 	},
 );
 
-QUnit.test("destroy mid-animation does not throw", async (assert: Assert) => {
+QUnit.test("destroy cancels in-flight swap animations", async (assert: Assert) => {
 	animAdvancedTablar = createAdvancedTablar({
 		columns: 4,
 		rows: 2,
@@ -2382,11 +2382,10 @@ QUnit.test("destroy mid-animation does not throw", async (assert: Assert) => {
 	const [a] = animAdvancedTablar.getItems();
 	await performKeyboardSwap(a, ["ArrowRight"]);
 
-	// Destroy the AdvancedTablar mid-animation. Should clear _pendingFlip and cancel
-	// any in-flight swap animations on items. Detached DOM nodes get GC'd;
-	// no throw.
+	const [bAnim] = getSwapAnimations(animAdvancedTablar.getItems()[1].getDomRef() as HTMLElement);
+	assert.ok(bAnim, "swap animation in flight before destroy");
 	animAdvancedTablar.destroy();
-	assert.ok(animAdvancedTablar.isDestroyed(), "Destroy mid-animation completes");
+	assert.strictEqual(bAnim.playState, "idle", "destroy cancelled the swap animation");
 });
 
 // ============================================================
@@ -3173,7 +3172,6 @@ QUnit.test(
 
 		const [d] = swapModeAdvancedTablar.getItems();
 		await performKeyboardSwap(d, ["r"]);
-		await nextUIUpdate();
 
 		assert.strictEqual(d.getRotation(), 90, "Rotation committed");
 		const cell = d.getDomRef() as HTMLElement;
