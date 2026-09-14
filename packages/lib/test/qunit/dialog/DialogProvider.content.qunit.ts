@@ -180,6 +180,19 @@ QUnit.test("endButton accepts press with no close call", async (assert: Assert) 
 	view.destroy();
 });
 
+QUnit.test("footer button without press builds and opens", async (assert: Assert) => {
+	const view = createOwnerView();
+	const provider = openProvider(view, { endButton: { text: "Close" } });
+
+	await provider.open();
+
+	const dialog = internals(provider)._dialog as Dialog;
+	assert.strictEqual((dialog.getEndButton() as Button).getText(), "Close", "End button built");
+
+	provider.destroy();
+	view.destroy();
+});
+
 QUnit.test(
 	"overlayType: Popover constructs sap.m.Popover anchored to dockingControl",
 	async (assert: Assert) => {

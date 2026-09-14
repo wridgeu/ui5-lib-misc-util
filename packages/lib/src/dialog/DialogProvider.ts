@@ -891,12 +891,12 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * this provider's close().
 	 */
 	private _buildButton(config: ContentButtonConfig): Button {
+		const { press } = config;
 		return new Button({
 			text: config.text,
 			type: config.type,
-			press: config.press
-				? (event: Event) => config.press!(event, () => this.close())
-				: undefined,
+			// Omit the key without a handler: `press: undefined` throws in applySettings.
+			...(press && { press: (event: Event) => press(event, () => this.close()) }),
 		});
 	}
 
