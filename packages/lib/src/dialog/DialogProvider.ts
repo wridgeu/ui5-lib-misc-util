@@ -1,4 +1,5 @@
 import Log from "sap/base/Log";
+import BusyIndicator from "sap/m/BusyIndicator";
 import Button from "sap/m/Button";
 import Dialog from "sap/m/Dialog";
 import type { ButtonType, PlacementType } from "sap/m/library";
@@ -157,12 +158,12 @@ interface ContentDialogOpenPropertiesBase<
 	 * property-binding parser via the dialog's inherited model context. Escape
 	 * literal braces with `\{`.
 	 *
-	 * When the factory returns a Promise, the overlay opens immediately in
-	 * `busy` state with `busyIndicatorDelay` set to `0` and populates the
-	 * content area when the Promise resolves. On rejection the busy indicator
-	 * clears and the content area stays empty so consumers can attach their
-	 * own `.catch()` upstream to surface errors. Use `onData` for per-open
-	 * async refresh in reuse mode.
+	 * When the factory returns a Promise, the overlay opens immediately with a
+	 * `sap.m.BusyIndicator` in the content area; title, footer buttons and
+	 * Escape stay usable. The resolved controls take the indicator's place, or
+	 * are destroyed if the overlay is gone by then. On rejection the indicator
+	 * is removed and the error is logged. Use `onData` for per-open async
+	 * refresh in reuse mode.
 	 */
 	content: string | (() => ContentValue | Promise<ContentValue>);
 
@@ -536,10 +537,37 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					const content =
 						typeof props.content === "function" ? props.content() : props.content;
 					return content instanceof Promise
-						? [this._buildOverlay(props, []), content]
+						? [this._buildOverlay(props, [new BusyIndicator()]), content]
 						: [this._buildOverlay(props, this._normalizeContentValue(content))];
 				}) as [OverlayControl, Promise<ContentValue>?];
 				this._dialog = overlay;
+
+				if (pendingContent) {
+					const placeholder = overlay.getContent()[0];
+					// Attached before any early return so late content is always handled.
+					pendingContent.then(
+						(value) => {
+							const controls = this._normalizeContentValue(value);
+							// The placeholder dies with the overlay; nothing else owns these then.
+							if (placeholder.isDestroyed()) {
+								for (const c of controls) c.destroy();
+								return;
+							}
+							const index = overlay.indexOfContent(placeholder);
+							placeholder.destroy();
+							controls.forEach((c, i) => overlay.insertContent(c, index + i));
+						},
+						(error: unknown) => {
+							placeholder.destroy();
+							Log.getLogger("ui5.misc.util.dialog.DialogProvider").error(
+								`Content for dialog "${this._dialogId}" failed to load`,
+								error instanceof Error
+									? error.stack || error.message
+									: String(error),
+							);
+						},
+					);
+				}
 
 				// One listener per shell: a re-open while OPENING or OPEN fires no afterOpen.
 				const onAfterOpen = props.onAfterOpen as
@@ -574,29 +602,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					this._attachDeferredHandler(handler);
 				}
 				this._deferredEventHandlers = [];
-
-				if (pendingContent) {
-					// Zero the indicator delay so the busy state is visible from
-					// the first paint instead of after UI5's default 1000 ms.
-					this._dialog.setBusyIndicatorDelay(0);
-					this._dialog.setBusy(true);
-					pendingContent.then(
-						(value) => {
-							if (this._destroyed || !this._dialog) return;
-							const controls = this._normalizeContentValue(value);
-							const overlay = this._dialog as Dialog;
-							overlay.removeAllContent();
-							for (const c of controls) {
-								overlay.addContent(c);
-							}
-							this._dialog.setBusy(false);
-						},
-						() => {
-							if (this._destroyed || !this._dialog) return;
-							this._dialog.setBusy(false);
-						},
-					);
-				}
 
 				if (this._cancelPending) {
 					// close() arrived during an await above: end the cycle unshown.
