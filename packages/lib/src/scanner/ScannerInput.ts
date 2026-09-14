@@ -5,7 +5,7 @@ import type { MetadataOptions } from "sap/ui/core/Element";
 import _debounce from "sap/base/util/restricted/_debounce";
 import ScannerInputRenderer from "./ScannerInputRenderer";
 
-type DebouncedFn = ((...args: unknown[]) => void) & { cancel?: () => void };
+type DebouncedFn = ((...args: unknown[]) => void) & { cancel: () => void };
 
 const LOG_COMPONENT = "ui5.misc.util.scanner.ScannerInput";
 
@@ -104,10 +104,13 @@ export default class ScannerInput extends InputBase {
 			 * Debounce window in milliseconds. When `> 0`, consecutive Enter
 			 * gestures inside the window collapse into a single trailing
 			 * `submit` (the last value wins). `0` (default) disables
-			 * debouncing: every Enter fires immediately. Useful when a
-			 * scanner profile injects redundant Enter suffixes or a user
-			 * holds the trigger and the consumer does not want to implement
-			 * its own idempotency. Implemented via UI5's internal
+			 * debouncing: every Enter fires immediately. With `debounceMs > 0`,
+			 * the `parser` runs once, on the last Enter's value, together
+			 * with the trailing `submit`, so the field keeps the unparsed
+			 * value inside the window. Useful when a scanner profile injects
+			 * redundant Enter suffixes or a user holds the trigger and the
+			 * consumer does not want to implement its own idempotency.
+			 * Implemented via UI5's internal
 			 * `sap/base/util/restricted/_debounce`.
 			 */
 			debounceMs: { type: "int", group: "Behavior", defaultValue: 0 },
@@ -152,25 +155,17 @@ export default class ScannerInput extends InputBase {
 		super.onsapenter(event);
 		if (!this.getEnabled() || !this.getEditable()) return;
 
-		const rawValue = this.getValue() ?? "";
-		const parsedValue = this._resolveParsed(rawValue);
-		if (parsedValue !== rawValue) {
-			this.setValue(parsedValue);
-		}
-
+		const rawValue = this.getValue();
 		const debounceMs = this.getDebounceMs();
 		if (debounceMs > 0) {
-			this._getDebouncedFire(debounceMs)(parsedValue, rawValue);
+			this._getDebouncedFire(debounceMs)(rawValue);
 			return;
 		}
-		this.fireSubmit({ value: parsedValue, rawValue });
-		if (this.getClearOnSubmit()) {
-			this.setValue("");
-		}
+		this._commit(rawValue);
 	}
 
 	exit(): void {
-		this._debouncedFire?.cancel?.();
+		this._debouncedFire?.cancel();
 		this._debouncedFire = null;
 		// InputBase.exit destroys _oValueStateMessage and _oInvisibleMessage.
 		super.exit();
@@ -178,16 +173,25 @@ export default class ScannerInput extends InputBase {
 
 	private _getDebouncedFire(debounceMs: number): DebouncedFn {
 		if (!this._debouncedFire || this._debouncedForMs !== debounceMs) {
-			this._debouncedFire?.cancel?.();
-			this._debouncedFire = _debounce((value: string, rawValue: string) => {
-				this.fireSubmit({ value, rawValue });
-				if (this.getClearOnSubmit()) {
-					this.setValue("");
-				}
-			}, debounceMs) as DebouncedFn;
+			this._debouncedFire?.cancel();
+			this._debouncedFire = _debounce(
+				(rawValue: string) => this._commit(rawValue),
+				debounceMs,
+			) as DebouncedFn;
 			this._debouncedForMs = debounceMs;
 		}
 		return this._debouncedFire;
+	}
+
+	private _commit(rawValue: string): void {
+		const parsedValue = this._resolveParsed(rawValue);
+		if (parsedValue !== rawValue) {
+			this.setValue(parsedValue);
+		}
+		this.fireSubmit({ value: parsedValue, rawValue });
+		if (this.getClearOnSubmit()) {
+			this.setValue("");
+		}
 	}
 
 	private _resolveParsed(rawValue: string): string {

@@ -1,5 +1,4 @@
-// @ts-expect-error -- sap/ui/qunit/utils/nextUIUpdate has no type declaration in @openui5/types
-import nextUIUpdate from "sap/ui/qunit/utils/nextUIUpdate";
+import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 import { InputType } from "sap/m/library";
 import Log from "sap/base/Log";
 import ScannerInput, { type $ScannerInputSettings } from "ui5/misc/util/scanner/ScannerInput";
@@ -318,7 +317,7 @@ async function placeInto(ctrl: ScannerInput, parent: HTMLElement): Promise<HTMLI
 	await nextUIUpdate();
 	const input = ctrl.getDomRef()?.querySelector("input");
 	if (!input) throw new Error("ScannerInput did not render an <input>");
-	return input as HTMLInputElement;
+	return input;
 }
 
 QUnit.test("autocomplete default: off", async (assert: Assert) => {
@@ -371,16 +370,16 @@ QUnit.test(
 	async (assert: Assert) => {
 		class RenderableSubclass extends ScannerInput {
 			static readonly renderer = ScannerInputRenderer;
-			override parse(raw: string): string {
-				return raw.toUpperCase();
-			}
 		}
 		const host = document.createElement("div");
 		document.body.appendChild(host);
 		const ctrl = new RenderableSubclass({ value: "abc" });
-		const input = await placeInto(ctrl as ScannerInput, host);
-		assert.ok(input, "subclass renders an <input> element");
-		assert.strictEqual(input.tagName, "INPUT");
+		const input = await placeInto(ctrl, host);
+		assert.strictEqual(
+			input.getAttribute("autocomplete"),
+			"off",
+			"subclass rendered through ScannerInputRenderer.writeInnerAttributes",
+		);
 		ctrl.destroy();
 		host.remove();
 	},
@@ -535,6 +534,44 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"parser + debounceMs: repeated Enter parses once and keeps the pre-parse rawValue",
+	async (assert: Assert) => {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const ctrl = createScannerInput({
+			value: "abc",
+			debounceMs: 100,
+			parser: (raw: string) => "P-" + raw,
+		});
+		await renderInto(ctrl, host);
+		const clock = sinon.useFakeTimers();
+		try {
+			const captured: { value?: string; rawValue?: string }[] = [];
+			ctrl.attachSubmit((e) => {
+				captured.push({
+					value: e.getParameter("value"),
+					rawValue: e.getParameter("rawValue"),
+				});
+			});
+			fireEnter(ctrl);
+			clock.tick(40);
+			fireEnter(ctrl);
+			clock.tick(150);
+			assert.deepEqual(
+				captured,
+				[{ value: "P-abc", rawValue: "abc" }],
+				"single trailing submit with the parser applied once",
+			);
+			assert.strictEqual(ctrl.getValue(), "P-abc", "control value holds the parsed value");
+		} finally {
+			clock.restore();
+			ctrl.destroy();
+			host.remove();
+		}
+	},
+);
+
 QUnit.test("destroy cancels a pending debounced submit", async (assert: Assert) => {
 	const host = document.createElement("div");
 	document.body.appendChild(host);
@@ -542,14 +579,13 @@ QUnit.test("destroy cancels a pending debounced submit", async (assert: Assert) 
 	await renderInto(ctrl, host);
 	const clock = sinon.useFakeTimers();
 	try {
-		let submits = 0;
-		ctrl.attachSubmit(() => {
-			submits++;
-		});
+		// Spy on the instance: destroy() empties the event registry, so an
+		// attachSubmit listener would stay silent even if the timer still fired.
+		const fireSpy = sinon.spy(ctrl, "fireSubmit");
 		fireEnter(ctrl);
 		ctrl.destroy();
 		clock.tick(500);
-		assert.strictEqual(submits, 0, "destroyed control fires no trailing submit");
+		assert.ok(fireSpy.notCalled, "destroyed control fires no trailing submit");
 	} finally {
 		clock.restore();
 		host.remove();

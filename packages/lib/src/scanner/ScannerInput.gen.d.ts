@@ -67,10 +67,13 @@ declare module "./ScannerInput" {
          * Debounce window in milliseconds. When `> 0`, consecutive Enter
         gestures inside the window collapse into a single trailing
         `submit` (the last value wins). `0` (default) disables
-        debouncing: every Enter fires immediately. Useful when a
-        scanner profile injects redundant Enter suffixes or a user
-        holds the trigger and the consumer does not want to implement
-        its own idempotency. Implemented via UI5's internal
+        debouncing: every Enter fires immediately. With `debounceMs > 0`,
+        the `parser` runs once, on the last Enter's value, together
+        with the trailing `submit`, so the field keeps the unparsed
+        value inside the window. Useful when a scanner profile injects
+        redundant Enter suffixes or a user holds the trigger and the
+        consumer does not want to implement its own idempotency.
+        Implemented via UI5's internal
         `sap/base/util/restricted/_debounce`.
          */
         debounceMs?: number | PropertyBindingInfo | `{${string}}`;
@@ -259,10 +262,13 @@ declare module "./ScannerInput" {
          * Debounce window in milliseconds. When `> 0`, consecutive Enter
         gestures inside the window collapse into a single trailing
         `submit` (the last value wins). `0` (default) disables
-        debouncing: every Enter fires immediately. Useful when a
-        scanner profile injects redundant Enter suffixes or a user
-        holds the trigger and the consumer does not want to implement
-        its own idempotency. Implemented via UI5's internal
+        debouncing: every Enter fires immediately. With `debounceMs > 0`,
+        the `parser` runs once, on the last Enter's value, together
+        with the trailing `submit`, so the field keeps the unparsed
+        value inside the window. Useful when a scanner profile injects
+        redundant Enter suffixes or a user holds the trigger and the
+        consumer does not want to implement its own idempotency.
+        Implemented via UI5's internal
         `sap/base/util/restricted/_debounce`.
          *
          * Default value is: 0
@@ -276,10 +282,13 @@ declare module "./ScannerInput" {
          * Debounce window in milliseconds. When `> 0`, consecutive Enter
         gestures inside the window collapse into a single trailing
         `submit` (the last value wins). `0` (default) disables
-        debouncing: every Enter fires immediately. Useful when a
-        scanner profile injects redundant Enter suffixes or a user
-        holds the trigger and the consumer does not want to implement
-        its own idempotency. Implemented via UI5's internal
+        debouncing: every Enter fires immediately. With `debounceMs > 0`,
+        the `parser` runs once, on the last Enter's value, together
+        with the trailing `submit`, so the field keeps the unparsed
+        value inside the window. Useful when a scanner profile injects
+        redundant Enter suffixes or a user holds the trigger and the
+        consumer does not want to implement its own idempotency.
+        Implemented via UI5's internal
         `sap/base/util/restricted/_debounce`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
