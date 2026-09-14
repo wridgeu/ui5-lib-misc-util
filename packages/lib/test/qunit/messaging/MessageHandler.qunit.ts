@@ -26,11 +26,11 @@ interface ModelSubscriptionShape {
 	handler: (...args: unknown[]) => void;
 	options: IAttachOptions;
 	keyByOriginal: Map<Message, string>;
-	liveBinding: { hasListeners(name: string): boolean };
 }
 
 interface MessageHandlerInternals {
 	_modelSubscriptions: Map<MessageProcessor, ModelSubscriptionShape>;
+	_liveBinding: { hasListeners(name: string): boolean } | null;
 	_activeMessageViewDialog: Dialog | null;
 	_defaultCategorize(
 		error: { status?: number | string; statusCode?: number | string },
@@ -980,30 +980,35 @@ QUnit.test(
 );
 
 QUnit.test(
-	"attachToModel releases its MessageModel observer on detachFromModel and destroy",
+	"dedupe subscriptions share one MessageModel observer, released with the last of them",
 	(assert: Assert) => {
 		const handler = new MessageHandler();
 		const modelA = new JSONModel();
 		const modelB = new JSONModel();
+		const modelC = new JSONModel();
+
+		handler.attachToModel(modelC, { dedupe: false });
+		assert.strictEqual(internals(handler)._liveBinding, null, "dedupe=false needs no observer");
 
 		handler.attachToModel(modelA);
+		const binding = internals(handler)._liveBinding!;
 		handler.attachToModel(modelB);
-		const bindingA = internals(handler)._modelSubscriptions.get(modelA)!.liveBinding;
-		const bindingB = internals(handler)._modelSubscriptions.get(modelB)!.liveBinding;
+		assert.strictEqual(internals(handler)._liveBinding, binding, "one observer per handler");
+		assert.ok(binding.hasListeners("change"), "observer listens to the MessageModel");
 
 		handler.detachFromModel(modelA);
-		assert.strictEqual(
-			bindingA.hasListeners("change"),
-			false,
-			"detached model's observer released",
-		);
-		assert.strictEqual(bindingB.hasListeners("change"), true, "other model's observer kept");
+		assert.ok(binding.hasListeners("change"), "kept while a dedupe subscription remains");
+		handler.detachFromModel(modelB);
+		assert.notOk(binding.hasListeners("change"), "released with the last dedupe subscription");
 
+		handler.attachToModel(modelA);
+		const second = internals(handler)._liveBinding!;
 		handler.destroy();
-		assert.strictEqual(bindingB.hasListeners("change"), false, "destroy releases the observer");
+		assert.notOk(second.hasListeners("change"), "destroy releases the observer");
 
 		modelA.destroy();
 		modelB.destroy();
+		modelC.destroy();
 	},
 );
 

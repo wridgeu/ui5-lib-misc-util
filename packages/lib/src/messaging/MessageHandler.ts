@@ -318,13 +318,6 @@ interface IModelSubscription {
 	 * `transform`'s purity.
 	 */
 	keyByOriginal: Map<Message, string>;
-	/**
-	 * Observes the global MessageModel so removals outside `messageChange`
-	 * release tracked originals.
-	 */
-	liveBinding: PropertyBinding;
-	/** Change listener on `liveBinding`; prunes `keyByOriginal`. */
-	onLiveChange: () => void;
 }
 
 /**
@@ -377,6 +370,20 @@ export default class MessageHandler extends MessageProcessor {
 	protected mMessages: Record<string, Message[]> | null = null;
 	private _destroyed = false;
 	private _modelSubscriptions: Map<MessageProcessor, IModelSubscription> = new Map();
+	/**
+	 * Change binding on the global MessageModel, shared by every dedupe
+	 * subscription. `messageChange` fires after `Messaging` already removed
+	 * the event's `oldMessages`, so the model has to be watched beforehand
+	 * to know whether a replaced message was live.
+	 */
+	private _liveBinding: PropertyBinding | null = null;
+	/**
+	 * Every message seen in the MessageModel since it last settled (one
+	 * microtask after a change), so it still contains messages the current
+	 * synchronous update removed.
+	 */
+	private _recentlyLive = new Set<Message>();
+	private _settlePending = false;
 	private _activeMessageViewDialog: Dialog | null = null;
 	private _activeMessageViewOnClose:
 		| ((closedByUser: boolean, replaced?: boolean) => void | Promise<void>)
@@ -428,9 +435,9 @@ export default class MessageHandler extends MessageProcessor {
 		this._destroyed = true;
 		for (const [model, subscription] of this._modelSubscriptions) {
 			model.detachMessageChange(subscription.handler);
-			subscription.liveBinding.detachChange(subscription.onLiveChange);
 		}
 		this._modelSubscriptions.clear();
+		this._releaseMessageModelObserver();
 		if (this._activeMessageViewDialog) {
 			this._activeMessageViewDialog.destroy();
 			this._activeMessageViewDialog = null;
@@ -854,26 +861,10 @@ export default class MessageHandler extends MessageProcessor {
 				this._onMessageChange(event, resolvedOptions, subscription),
 			options: resolvedOptions,
 			keyByOriginal: new Map(),
-			liveBinding: Messaging.getMessageModel().bindProperty("/"),
-			onLiveChange: () => {
-				// updateMessages removes, adds and fires messageChange in one
-				// synchronous call. Deferring the prune keeps a message removed
-				// by the replay itself tracked during that event, so the replay
-				// stays suppressed. A removal in an earlier turn is pruned before
-				// the next event.
-				queueMicrotask(() => {
-					const live = new Set(
-						(Messaging.getMessageModel().getProperty("/") as Message[] | null) ?? [],
-					);
-					for (const tracked of subscription.keyByOriginal.keys()) {
-						if (!live.has(tracked)) subscription.keyByOriginal.delete(tracked);
-					}
-				});
-			},
 		};
 		model.attachMessageChange(subscription.handler);
-		subscription.liveBinding.attachChange(subscription.onLiveChange);
 		this._modelSubscriptions.set(model, subscription);
+		if (resolvedOptions.dedupe !== false) this._observeMessageModel();
 	}
 
 	/**
@@ -886,8 +877,40 @@ export default class MessageHandler extends MessageProcessor {
 		const subscription = this._modelSubscriptions.get(model);
 		if (!subscription) return;
 		model.detachMessageChange(subscription.handler);
-		subscription.liveBinding.detachChange(subscription.onLiveChange);
 		this._modelSubscriptions.delete(model);
+		if (![...this._modelSubscriptions.values()].some((s) => s.options.dedupe !== false)) {
+			this._releaseMessageModelObserver();
+		}
+	}
+
+	private _observeMessageModel(): void {
+		if (this._liveBinding) return;
+		this._recentlyLive = new Set(this._liveMessages());
+		this._liveBinding = Messaging.getMessageModel().bindProperty("/");
+		this._liveBinding.attachChange(this._onMessageModelChange, this);
+	}
+
+	private _releaseMessageModelObserver(): void {
+		this._liveBinding?.detachChange(this._onMessageModelChange, this);
+		this._liveBinding = null;
+		this._recentlyLive.clear();
+	}
+
+	private _onMessageModelChange(): void {
+		// `Messaging.updateMessages` removes, adds and fires `messageChange`
+		// in one synchronous call, so a message the update removed stays in
+		// the set until the microtask after it.
+		for (const message of this._liveMessages()) this._recentlyLive.add(message);
+		if (this._settlePending) return;
+		this._settlePending = true;
+		queueMicrotask(() => {
+			this._settlePending = false;
+			if (this._liveBinding) this._recentlyLive = new Set(this._liveMessages());
+		});
+	}
+
+	private _liveMessages(): Message[] {
+		return (Messaging.getMessageModel().getProperty("/") as Message[] | null) ?? [];
 	}
 
 	private _onMessageChange(
@@ -908,28 +931,26 @@ export default class MessageHandler extends MessageProcessor {
 
 		if (!newMessages || newMessages.length === 0) return;
 
-		// A dedupe key is held while a message that produced it is still in
-		// the global MessageModel, so a re-trigger of the same {type, text,
-		// target} dispatches again once the original is gone (e.g. user fixes
-		// a field, re-breaks it with the same value). Liveness is read from
-		// the model rather than from `oldMessages`: transition messages never
-		// appear in `oldMessages`, and `Messaging.removeMessages` /
-		// `removeAllMessages` fire no event. This event's `oldMessages` count
-		// as live so a backend replay (`oldMessages=[A]`, `newMessages=[A']`)
-		// stays suppressed. That only applies while A is still tracked: the
-		// MessageModel observer set up in `attachToModel` prunes originals
-		// that left the model in an earlier turn, because V2's
-		// `ODataMessageParser` keeps listing them in `oldMessages` after
-		// `removeMessages` / `removeAllMessages`. Keys come from
+		// A dedupe key is held while a message that produced it is live, so a
+		// re-trigger of the same {type, text, target} dispatches again once
+		// the original is gone (e.g. user fixes a field, re-breaks it with the
+		// same value). Liveness comes from the global MessageModel:
+		// transition messages never appear in `oldMessages`, and
+		// `Messaging.removeMessages` / `removeAllMessages` fire no event. A
+		// message this update replaced (`oldMessages`) also counts when it
+		// was live before the update, so a backend replay (`oldMessages=[A]`,
+		// `newMessages=[A']`) stays suppressed. `oldMessages` alone is not
+		// proof: V2's `ODataMessageParser` keeps listing messages that were
+		// removed through `Messaging` in the meantime. Keys come from
 		// `keyByOriginal`, never from re-running `transform`, so a
 		// non-deterministic or side-effecting `transform` cannot desynchronize
 		// the release.
 		const heldKeys = new Set<string>();
 		if (dedupeEnabled) {
-			const live = new Set<Message>([
-				...((Messaging.getMessageModel().getProperty("/") as Message[] | null) ?? []),
-				...(oldMessages ?? []),
-			]);
+			const live = new Set(this._liveMessages());
+			for (const replaced of oldMessages ?? []) {
+				if (this._recentlyLive.has(replaced)) live.add(replaced);
+			}
 			for (const [tracked, key] of subscription.keyByOriginal) {
 				if (live.has(tracked)) heldKeys.add(key);
 				else subscription.keyByOriginal.delete(tracked);
