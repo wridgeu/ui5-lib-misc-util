@@ -10,9 +10,11 @@
 // HandlingUnitItemLayoutPosition entity reached through the _LayoutPosition
 // navigation. JSONModel embeds the navigated object inline so the same property
 // paths used in the demo view (`_LayoutPosition/Column` etc.) resolve.
+import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import AdvancedTablar, {
 	type $AdvancedTablarSettings,
+	type AdvancedTablarDragResult,
 	type DisplacementPlacement,
 } from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablar";
 import AdvancedTablarItem, {
@@ -85,6 +87,17 @@ function bindV4(model: JSONModel, settings?: $AdvancedTablarSettings): AdvancedT
 		templateShareable: false,
 	});
 	return advancedtablar;
+}
+
+// Keyboard drag of `item` one cell to the right: Space, ArrowRight, Space.
+async function keyboardDropRight(item: AdvancedTablarItem): Promise<void> {
+	for (const key of [" ", "ArrowRight", " "]) {
+		const dom = item.getDomRef() as HTMLElement;
+		dom.focus();
+		await nextUIUpdate();
+		dom.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+		await nextUIUpdate();
+	}
 }
 
 // ============================================================
@@ -182,7 +195,7 @@ QUnit.module("AdvancedTablar V4 binding - dropRequested veto");
 
 QUnit.test(
 	"dragDropAutoUpdate=false leaves the model untouched on consumer-driven update path",
-	(assert: Assert) => {
+	async (assert: Assert) => {
 		// When the consumer disables autoUpdate (e.g. to issue a V4 PATCH first
 		// and only mutate the model on success), AdvancedTablar must not write
 		// to the bound properties itself. This mirrors the V4 demo's controlled
@@ -190,19 +203,21 @@ QUnit.test(
 		// consumer once the OData call returns.
 		const model = makeModel([makeRow("HU-1000001", 1, 1)]);
 		const advancedtablar = bindV4(model, { dragDropAutoUpdate: false });
-		assert.strictEqual(
-			advancedtablar.getDragDropAutoUpdate(),
-			false,
-			"autoUpdate disabled for this fixture",
-		);
+		advancedtablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const dragged = advancedtablar.getItems()[0];
+		let result: AdvancedTablarDragResult | undefined;
+		advancedtablar.attachDrop((event) => {
+			result = event.getParameter("result") as AdvancedTablarDragResult;
+		});
 
-		// With autoUpdate off, the control's drop pipeline never reaches
-		// _updateItemPositions; the consumer is responsible for the writeback.
-		// The test asserts the binding contract: until the consumer writes the
-		// model, the model row stays at its original coordinates.
+		await keyboardDropRight(dragged);
+
+		assert.strictEqual(result?.success, true, "Drop fired as a successful move");
 		const row = (model.getProperty("/HandlingUnitItem") as HuItemFixture[])[0];
 		assert.strictEqual(row._LayoutPosition.Column, 1, "Model column unchanged");
 		assert.strictEqual(row._LayoutPosition.Row, 1, "Model row unchanged");
+		assert.strictEqual(dragged.getColumn(), 1, "Item column unchanged");
 
 		advancedtablar.destroy();
 		model.destroy();
@@ -211,13 +226,11 @@ QUnit.test(
 
 QUnit.test(
 	"vetoing dropRequested keeps the model untouched even with autoUpdate enabled",
-	(assert: Assert) => {
-		// _onDrop early-returns before the autoUpdate branch when the consumer
-		// preventDefaults dropRequested. Asserting that contract by attaching
-		// a veto listener and checking that a hypothetical drop sequence on
-		// the same row coordinates leaves model state intact.
+	async (assert: Assert) => {
 		const model = makeModel([makeRow("HU-1000001", 1, 1)]);
 		const advancedtablar = bindV4(model);
+		advancedtablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
 		const dragged = advancedtablar.getItems()[0];
 
 		let vetoFired = 0;
@@ -226,23 +239,20 @@ QUnit.test(
 			event.preventDefault();
 		});
 
-		// Direct fire: simulate the consumer-supplied dropRequested handler
-		// returning a vetoed allowed flag, mirroring _onDrop's check.
-		const allowed = advancedtablar.fireDropRequested({
-			draggedItem: dragged,
-			targetColumn: 3,
-			targetRow: 2,
-			occupyingItems: [],
-			action: "move",
-			displacedPlacements: [],
+		let result: AdvancedTablarDragResult | undefined;
+		advancedtablar.attachDrop((event) => {
+			result = event.getParameter("result") as AdvancedTablarDragResult;
 		});
 
+		await keyboardDropRight(dragged);
+
 		assert.strictEqual(vetoFired, 1, "Veto handler fired once");
-		assert.strictEqual(allowed, false, "fireDropRequested returned false after preventDefault");
+		assert.strictEqual(result?.reason, "Denied by consumer", "Drop reports the veto");
 
 		const row = (model.getProperty("/HandlingUnitItem") as HuItemFixture[])[0];
 		assert.strictEqual(row._LayoutPosition.Column, 1, "Model column unchanged after veto");
 		assert.strictEqual(row._LayoutPosition.Row, 1, "Model row unchanged after veto");
+		assert.strictEqual(dragged.getColumn(), 1, "Item column unchanged after veto");
 
 		advancedtablar.destroy();
 		model.destroy();

@@ -242,7 +242,7 @@ export default class AdvancedTablar extends Control {
 			 * override the grid-template on the AdvancedTablar root with higher-specificity
 			 * CSS (`.myClass.ui5MiscUtilAdvancedTablar { grid-template-columns: ... }`) or
 			 * pass an already-`minmax()`-wrapped value; the renderer skips its
-			 * wrap when `minmax` is already present.
+			 * wrap when `minmax` or `fit-content` is already present.
 			 */
 			cellWidth: {
 				type: "sap.ui.layout.cssgrid.CSSGridTrack",
@@ -331,8 +331,9 @@ export default class AdvancedTablar extends Control {
 			 * Signature:
 			 * `(draggedItem, column, row, occupyingItems, displacedPlacements) => boolean`.
 			 * Returns true to allow or false to block. When blocked, the
-			 * indicator shows "blocked". The dropRequested event still fires
-			 * for event-based handling.
+			 * indicator shows "blocked". For mouse drops the dropRequested
+			 * event still fires with `action: "blocked"`; a blocked keyboard
+			 * drop only announces and keeps the drag active.
 			 *
 			 * `occupyingItems` lists the items already inside the drop
 			 * footprint; empty for a plain move, populated when a swap is on
@@ -773,8 +774,9 @@ export default class AdvancedTablar extends Control {
 	 * indicator over it. The shell is the actual drop surface; aligning the
 	 * framework indicator with it removes the visual artifact during drag.
 	 *
-	 * Returns the root rect as a safe fallback before first render or if the
-	 * shell node cannot be resolved.
+	 * Falls back to the root rect if the shell node cannot be resolved. Only
+	 * called by `sap.ui.core.dnd.DragAndDrop` during a drag, when the DOM is
+	 * rendered.
 	 *
 	 * @returns Drop-area rectangle in viewport coordinates.
 	 * @internal
@@ -1042,8 +1044,7 @@ export default class AdvancedTablar extends Control {
 	/**
 	 * Fires `resizeRequested`. If allowed, optionally writes the new spans
 	 * (gated on {@link #getDragDropAutoUpdate}), fires `resize`, and
-	 * announces the commit. Returns `true` when the resize committed,
-	 * `false` when the consumer prevented it.
+	 * announces the commit.
 	 *
 	 * Caller is responsible for validating the proposed spans against the
 	 * grid; this method assumes the footprint already fits.
@@ -1055,11 +1056,11 @@ export default class AdvancedTablar extends Control {
 		newColSpan: number,
 		newRowSpan: number,
 		browserEvent: object | undefined,
-	): boolean {
+	): void {
 		const oldColumnSpan = item.getColumnSpan();
 		const oldRowSpan = item.getRowSpan();
 		if (oldColumnSpan === newColSpan && oldRowSpan === newRowSpan) {
-			return false;
+			return;
 		}
 		const allowed = this.fireResizeRequested({
 			item,
@@ -1069,7 +1070,7 @@ export default class AdvancedTablar extends Control {
 			newRowSpan: newRowSpan,
 			browserEvent,
 		});
-		if (!allowed) return false;
+		if (!allowed) return;
 
 		if (this.getDragDropAutoUpdate()) {
 			item.setColumnSpan(newColSpan);
@@ -1091,7 +1092,6 @@ export default class AdvancedTablar extends Control {
 			newColSpan,
 			newRowSpan,
 		);
-		return true;
 	}
 
 	/**
@@ -1170,7 +1170,10 @@ export default class AdvancedTablar extends Control {
 		const state = this._pointerResizeState;
 		if (!state || state.item !== item) return;
 		const { axesSwapped } = state;
-		const dx = event.clientX - state.anchorRect.right;
+		// Under RTL the grip sits on the left edge and spans grow leftward.
+		const dx = Localization.getRTL()
+			? state.anchorRect.left - event.clientX
+			: event.clientX - state.anchorRect.right;
 		const dy = event.clientY - state.anchorRect.bottom;
 		const visualColDelta = Math.round(dx / state.cellSize.width);
 		const visualRowDelta = Math.round(dy / state.cellSize.height);
@@ -1348,8 +1351,20 @@ export default class AdvancedTablar extends Control {
 	}
 
 	onBeforeRendering(): void {
-		if (this._keyboardDragState && this._keyboardDragState.draggedItem.getLocked()) {
+		// A keyboard gesture whose enabling flags were switched off mid-gesture
+		// cannot commit any more; end it instead of leaving it to a later Space.
+		const dragState = this._keyboardDragState;
+		if (dragState && (dragState.draggedItem.getLocked() || !this.getDragDropEnabled())) {
 			this._cancelKeyboardDrag();
+		}
+		const resizeState = this._keyboardResizeState;
+		if (
+			resizeState &&
+			(resizeState.item.getLocked() ||
+				!resizeState.item.getResizable() ||
+				!this.getResizeEnabled())
+		) {
+			this._cancelKeyboardResize();
 		}
 
 		// Only recreate DnD config when the enabled state changes
@@ -1357,14 +1372,19 @@ export default class AdvancedTablar extends Control {
 		if (shouldEnable !== this._dndConfigured) {
 			this.destroyDragDropConfig();
 			if (shouldEnable) {
-				const dragInfo = new DragInfo({ sourceAggregation: "items" });
+				// The group keeps another AdvancedTablar's DropInfo from accepting
+				// this control's items (a DropInfo without a group accepts any drag).
+				const dragInfo = new DragInfo({
+					sourceAggregation: "items",
+					groupName: this.getId(),
+				});
 				dragInfo.attachDragStart((event: DragInfo$DragStartEvent) =>
 					this._onDragStart(event),
 				);
 				dragInfo.attachDragEnd((event) => this._onDragEnd(event));
 				this.addDragDropConfig(dragInfo);
 
-				const dropInfo = new DropInfo();
+				const dropInfo = new DropInfo({ groupName: this.getId() });
 				dropInfo.attachDragOver((event: DropInfo$DragOverEvent) => this._onDragOver(event));
 				dropInfo.attachDrop((event: DropInfo$DropEvent) => this._onDrop(event));
 				this.addDragDropConfig(dropInfo);
@@ -1412,6 +1432,9 @@ export default class AdvancedTablar extends Control {
 		}
 
 		// apiVersion 4 patches DOM in place; abort prior listeners to avoid accumulation.
+		// The abort also drops an in-flight pointer resize's listeners, so end
+		// that gesture with them rather than leave its state behind.
+		this._cancelPointerResize();
 		this._domListenerController?.abort();
 		this._domListenerController = new AbortController();
 		const { signal } = this._domListenerController;
@@ -1421,12 +1444,11 @@ export default class AdvancedTablar extends Control {
 			// `setItemDomRefs`, so the index we store stays consistent with
 			// `ItemNavigation.iFocusedIndex` even if the aggregation mutates
 			// before the next render replaces this listener.
-			const itemsSnapshot = items;
 			domRef.addEventListener(
 				"focusin",
 				(e: FocusEvent) => {
 					const target = e.target as HTMLElement;
-					const idx = itemsSnapshot.findIndex((it) => it.getDomRef()?.contains(target));
+					const idx = items.findIndex((it) => it.getDomRef()?.contains(target));
 					if (idx >= 0) {
 						this._focusedItemIndex = idx;
 					}
@@ -1467,6 +1489,52 @@ export default class AdvancedTablar extends Control {
 						{ signal },
 					);
 				});
+		}
+
+		// The renderer emits the cells and the drop indicator without any
+		// keyboard-gesture feedback, so a render during a keyboard drag or
+		// resize (e.g. a bound property update) would hide it while the gesture
+		// stays active. Paint it again from the gesture state.
+		const dragState = this._keyboardDragState;
+		if (dragState) {
+			dragState.draggedItem
+				.getDomRef()
+				?.classList.add("ui5MiscUtilAdvancedTablarCell--keyboardDragging");
+			const spans = this._getSpansForRotation(
+				dragState.draggedItem,
+				dragState.tentativeRotation,
+			);
+			const resolved = this._resolveDropAction(
+				dragState.draggedItem,
+				dragState.indicatorCol,
+				dragState.indicatorRow,
+				spans,
+			);
+			dragState.indicatorState = actionToIndicatorState(resolved.action);
+			this._updateDropIndicator(
+				dragState.indicatorCol,
+				dragState.indicatorRow,
+				spans.columnSpan,
+				spans.rowSpan,
+				dragState.indicatorState,
+				resolved.displacedPlacements,
+			);
+		}
+		const resizeState = this._keyboardResizeState;
+		if (resizeState) {
+			const visual = this._visualSpansFor(
+				resizeState.item,
+				resizeState.proposedColSpan,
+				resizeState.proposedRowSpan,
+			);
+			this._updateDropIndicator(
+				resizeState.item.getColumn(),
+				resizeState.item.getRow(),
+				visual.columnSpan,
+				visual.rowSpan,
+				"valid",
+				[],
+			);
 		}
 	}
 
@@ -1591,30 +1659,45 @@ export default class AdvancedTablar extends Control {
 	 * mid-drag because every grid-geometry setter
 	 * (`setColumns`/`setRows`/`setRotation`/`setCellWidth`/`setCellHeight`/`setGap`)
 	 * cancels the drag before applying the change. Falls back to reading on
-	 * the spot when `tracks` is omitted (`ontap`, `_onDragStart` itself).
+	 * the spot when `tracks` is omitted (`ontap`).
+	 *
+	 * The horizontal offset is measured from the inline-start edge: CSS Grid
+	 * lays column 1 out at the right edge under RTL. `inTracks` is `false`
+	 * when the pointer lies outside the pixel extent of the tracks (e.g. over
+	 * the header, or over the empty background around fixed-size tracks); the
+	 * cell is then clamped to the nearest edge track.
 	 */
 	private _pixelToLogical(
 		domRef: HTMLElement,
 		clientX: number,
 		clientY: number,
-		tracks?: Pick<
-			ReturnType<AdvancedTablar["_readGridTracks"]>,
-			"columnTracks" | "rowTracks" | "columnGap" | "rowGap"
-		>,
-	): { column: number; row: number } {
+		tracks?: ReturnType<AdvancedTablar["_readGridTracks"]>,
+	): { column: number; row: number; inTracks: boolean } {
 		const rect = domRef.getBoundingClientRect();
 		const t = tracks ?? this._readGridTracks(domRef);
-		return calculatePosition(
+		const x = Localization.getRTL() ? rect.right - clientX : clientX - rect.left;
+		const y = clientY - rect.top;
+		const colCount = t.columnTracks.length;
+		const rowCount = t.rowTracks.length;
+		let totalColsPx = t.columnGap * Math.max(0, colCount - 1);
+		for (let i = 0; i < colCount; i++) totalColsPx += t.columnTracks[i];
+		let totalRowsPx = t.rowGap * Math.max(0, rowCount - 1);
+		for (let i = 0; i < rowCount; i++) totalRowsPx += t.rowTracks[i];
+		const pos = calculatePosition(
 			this.getRotation(),
 			t.columnTracks,
 			t.rowTracks,
 			t.columnGap,
 			t.rowGap,
-			clientX - rect.left,
-			clientY - rect.top,
+			x,
+			y,
 			this.getRows(),
 			this.getColumns(),
 		);
+		return {
+			...pos,
+			inTracks: x >= 0 && y >= 0 && x <= totalColsPx && y <= totalRowsPx,
+		};
 	}
 
 	private _onDragStart(event: DragInfo$DragStartEvent): void {
@@ -1697,9 +1780,6 @@ export default class AdvancedTablar extends Control {
 			| ReturnType<AdvancedTablar["_readGridTracks"]>
 			| undefined;
 
-		// Reuse a single `getBoundingClientRect` read for both the
-		// out-of-grid check and the pixel-to-cell math, so the hot path
-		// has exactly one forced-sync-layout boundary per dragover.
 		// If the cursor is outside the pixel extent of the explicit grid
 		// tracks (e.g. the AdvancedTablar stretches to fill its flex parent and
 		// the cursor is over the empty decorative background around the
@@ -1707,32 +1787,16 @@ export default class AdvancedTablar extends Control {
 		// clamps out-of-range positions to the last track, pinning the
 		// indicator at the last column / row regardless of how far the
 		// cursor moves, which feels like the drag is stuck.
-		const rect = gridRef.getBoundingClientRect();
-		const tracks = cachedTracks ?? this._readGridTracks(gridRef);
-		const xRel = browserEvent.clientX - rect.left;
-		const yRel = browserEvent.clientY - rect.top;
-		const colCount = tracks.columnTracks.length;
-		const rowCount = tracks.rowTracks.length;
-		let totalColsPx = tracks.columnGap * Math.max(0, colCount - 1);
-		for (let i = 0; i < colCount; i++) totalColsPx += tracks.columnTracks[i];
-		let totalRowsPx = tracks.rowGap * Math.max(0, rowCount - 1);
-		for (let i = 0; i < rowCount; i++) totalRowsPx += tracks.rowTracks[i];
-		if (xRel < 0 || yRel < 0 || xRel > totalColsPx || yRel > totalRowsPx) {
+		const dropPos = this._pixelToLogical(
+			gridRef,
+			browserEvent.clientX,
+			browserEvent.clientY,
+			cachedTracks,
+		);
+		if (!dropPos.inTracks) {
 			this._removeDropIndicator();
 			return;
 		}
-
-		const dropPos = calculatePosition(
-			this.getRotation(),
-			tracks.columnTracks,
-			tracks.rowTracks,
-			tracks.columnGap,
-			tracks.rowGap,
-			xRel,
-			yRel,
-			this.getRows(),
-			this.getColumns(),
-		);
 
 		const offset = calculateDragOffset(
 			draggedControl.getColumn(),
@@ -1879,8 +1943,7 @@ export default class AdvancedTablar extends Control {
 			node.style.gridColumn = `${destRotated.column} / span ${destRotated.columnSpan}`;
 			node.style.gridRow = `${destRotated.row} / span ${destRotated.rowSpan}`;
 			node.style.display = "flex";
-			node.textContent =
-				p.item.getIndicatorLabel() || p.item.getKey() || p.item.getTitle() || "";
+			node.textContent = p.item.getIndicatorLabel() || p.item.getKey() || p.item.getTitle();
 		}
 	}
 
@@ -1961,6 +2024,9 @@ export default class AdvancedTablar extends Control {
 			browserEvent.clientY,
 			cachedTracks,
 		);
+		// Matches `_onDragOver`, which shows no indicator outside the tracks:
+		// a release there is not a drop on a cell.
+		if (!dropPos.inTracks) return;
 
 		const offset = calculateDragOffset(
 			draggedControl.getColumn(),
@@ -2244,8 +2310,7 @@ export default class AdvancedTablar extends Control {
 				const row = isVertical ? primary : scan;
 				const found = findItemAtPhysicalCell(col, row, items, columns, rows, rotation);
 				if (found && found.getId() !== focusedId) {
-					const idx = items.indexOf(found);
-					if (idx >= 0) this._focusItem(idx);
+					this._focusItem(items.indexOf(found));
 					return;
 				}
 			}
@@ -2253,8 +2318,18 @@ export default class AdvancedTablar extends Control {
 		}
 	}
 
+	/**
+	 * Whether a key event targets one of this control's own cells. Keys
+	 * pressed in a control nested in the `header` aggregation or in an item's
+	 * `content` bubble up to the AdvancedTablar too; those belong to that
+	 * control.
+	 */
+	private _isCellEvent(event: jQuery.Event): boolean {
+		return this.getItems().some((it) => it.getDomRef() === event.target);
+	}
+
 	onsapspace(event: jQuery.Event & MarkedEvent): void {
-		if (event.isMarked?.()) return;
+		if (event.isMarked?.() || !this._isCellEvent(event)) return;
 		event.preventDefault();
 
 		// Plain Space inside resize mode commits the proposed spans. Shift+Space
@@ -2332,7 +2407,7 @@ export default class AdvancedTablar extends Control {
 	 * are ignored.
 	 */
 	onsapspacemodifiers(event: jQuery.Event & MarkedEvent): void {
-		if (event.isMarked?.()) return;
+		if (event.isMarked?.() || !this._isCellEvent(event)) return;
 		const original = event.originalEvent as KeyboardEvent | undefined;
 		if (!original?.shiftKey || original.ctrlKey || original.altKey || original.metaKey) {
 			return;
@@ -2382,6 +2457,7 @@ export default class AdvancedTablar extends Control {
 	}
 
 	onsapright(event: jQuery.Event): void {
+		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
 		// Physical ArrowRight is "visually right" in both directions. The
 		// horizontal axis flips under RTL, so a single delta drives focus,
@@ -2399,6 +2475,7 @@ export default class AdvancedTablar extends Control {
 	}
 
 	onsapleft(event: jQuery.Event): void {
+		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
 		const deltaCol = Localization.getRTL() ? 1 : -1;
 		if (this._keyboardResizeState) {
@@ -2413,6 +2490,7 @@ export default class AdvancedTablar extends Control {
 	}
 
 	onsapdown(event: jQuery.Event): void {
+		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
 		if (this._keyboardResizeState) {
 			this._adjustKeyboardResize(0, 1);
@@ -2426,6 +2504,7 @@ export default class AdvancedTablar extends Control {
 	}
 
 	onsapup(event: jQuery.Event): void {
+		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
 		if (this._keyboardResizeState) {
 			this._adjustKeyboardResize(0, -1);
@@ -2763,13 +2842,13 @@ export default class AdvancedTablar extends Control {
 			resolved.displacedPlacements,
 		);
 
-		if (indicatorState === "swap" && resolved.occupyingItems.length > 0) {
+		if (indicatorState === "swap") {
 			const swapItem = resolved.occupyingItems[0];
 			this._announce(
 				"ADVANCEDTABLAR_A11Y_INDICATOR_SWAP",
 				logical.column,
 				logical.row,
-				swapItem.getTitle() || swapItem.getKey() || "",
+				swapItem.getTitle() || swapItem.getKey(),
 			);
 		} else {
 			const announceKey =
@@ -2781,11 +2860,13 @@ export default class AdvancedTablar extends Control {
 	}
 
 	onsaphome(event: jQuery.Event): void {
+		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
 		if (this.getItems().length > 0) this._focusItem(0);
 	}
 
 	onsapend(event: jQuery.Event): void {
+		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
 		const items = this.getItems();
 		if (items.length > 0) this._focusItem(items.length - 1);
@@ -2867,14 +2948,16 @@ export default class AdvancedTablar extends Control {
 			result = { success: false, reason: "Denied by consumer" };
 		} else if (resolved.action === "move") {
 			if (this.getDragDropAutoUpdate()) {
-				draggedItem.setProperty("rotation", tentativeRotation, true);
+				// Not invalidate-suppressed: a rotation dropped at its own anchor
+				// changes no column/row, so this write is the only invalidation.
+				draggedItem.setProperty("rotation", tentativeRotation);
 				this._updateItemPositions(draggedItem, targetCol, targetRow, []);
 			}
 			result = { success: true, reason: "Moved to target position" };
 		} else {
 			committedPlacements = resolved.displacedPlacements;
 			if (this.getDragDropAutoUpdate()) {
-				draggedItem.setProperty("rotation", tentativeRotation, true);
+				draggedItem.setProperty("rotation", tentativeRotation);
 				this._updateItemPositions(
 					draggedItem,
 					targetCol,
@@ -3021,22 +3104,14 @@ export default class AdvancedTablar extends Control {
 		const newRotation = ((state.tentativeRotation + 90) % 360) as Rotation;
 		const newSpans = this._getSpansForRotation(state.draggedItem, newRotation);
 
-		// OOB check on the rotated physical footprint. Refuses rotation
+		// OOB check on the rotated logical footprint. Refuses rotation
 		// entirely (no tentativeRotation advance, no indicator update) so the
-		// user stays in the previous orientation.
-		const dims = this._getPhysicalDimensions();
-		const rotatedPhys = rotateCoordinates(
-			state.indicatorCol,
-			state.indicatorRow,
-			newSpans.columnSpan,
-			newSpans.rowSpan,
-			this.getColumns(),
-			this.getRows(),
-			this.getRotation(),
-		);
+		// user stays in the previous orientation. Checked in logical space:
+		// under control rotation a logical overflow maps to a physical start
+		// <= 0, which a check on the far physical edges would miss.
 		if (
-			rotatedPhys.column + rotatedPhys.columnSpan - 1 > dims.cols ||
-			rotatedPhys.row + rotatedPhys.rowSpan - 1 > dims.rows
+			state.indicatorCol + newSpans.columnSpan - 1 > this.getColumns() ||
+			state.indicatorRow + newSpans.rowSpan - 1 > this.getRows()
 		) {
 			this._announce("ADVANCEDTABLAR_A11Y_ROTATE_BLOCKED");
 			return;
@@ -3045,9 +3120,7 @@ export default class AdvancedTablar extends Control {
 		state.tentativeRotation = newRotation;
 
 		// Single uniform gate: `_resolveDropAction` folds in the swap-mode
-		// branch (Single vs Multi) and `dropFilter`. After PR #41 this is the
-		// sole place drop actions are derived; routing rotation through it
-		// closes the last divergent gate.
+		// branch (Single vs Multi) and `dropFilter`.
 		let resolved = this._resolveDropAction(
 			state.draggedItem,
 			state.indicatorCol,
@@ -3126,11 +3199,14 @@ export default class AdvancedTablar extends Control {
 	onsapescape(event: jQuery.Event): void {
 		if (this._pointerResizeState) {
 			event.preventDefault();
+			// Stop here, or an enclosing sap.m.Dialog closes on the same Escape.
+			event.stopPropagation();
 			this._cancelPointerResize();
 			return;
 		}
 		if (this._keyboardResizeState) {
 			event.preventDefault();
+			event.stopPropagation();
 			this._cancelKeyboardResize();
 			this._announce("ADVANCEDTABLAR_A11Y_RESIZE_CANCELLED");
 			return;
@@ -3146,14 +3222,13 @@ export default class AdvancedTablar extends Control {
 	}
 
 	onkeydown(event: jQuery.Event): void {
-		// Resize mode swallows R so the rotation shortcut cannot fire mid-
-		// gesture. Other keys fall through to the existing rotation branch.
-		if (this._keyboardResizeState && (event.key === "r" || event.key === "R")) {
-			event.preventDefault();
-			return;
-		}
+		// Ctrl/Cmd/Alt+R are browser shortcuts (reload), and keys typed into a
+		// nested control belong to that control.
+		if (event.ctrlKey || event.metaKey || event.altKey || !this._isCellEvent(event)) return;
 		if (event.key !== "r" && event.key !== "R") return;
 		event.preventDefault();
+		// Resize mode swallows R so the rotation shortcut cannot fire mid-gesture.
+		if (this._keyboardResizeState) return;
 		event.stopPropagation();
 		if (this._keyboardDragState) {
 			this._rotateKeyboardDragItem();

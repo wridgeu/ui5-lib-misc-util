@@ -3,8 +3,6 @@ import type Rotation from "./Rotation";
 import type PlacementMode from "./PlacementMode";
 import type { DisplacementPlacement } from "./AdvancedTablar";
 
-export type { DisplacementPlacement };
-
 /**
  * Map pixel coordinates to a grid cell position, accounting for rotation
  * and the actual computed track sizes of the rendered CSS Grid.
@@ -22,7 +20,8 @@ export type { DisplacementPlacement };
  * @param rowTracks - Computed pixel heights of each physical row, in order
  * @param columnGap - Gap between columns in pixels
  * @param rowGap - Gap between rows in pixels
- * @param x - Horizontal pixel offset from grid container left edge
+ * @param x - Horizontal pixel offset from the grid container's inline-start
+ *            edge (the right edge under RTL)
  * @param y - Vertical pixel offset from grid container top edge
  * @param rows - Number of logical rows
  * @param columns - Number of logical columns
@@ -39,9 +38,8 @@ export function calculatePosition(
 	rows: number,
 	columns: number,
 ): { column: number; row: number } {
-	// Degenerate grid (zero-track dimension) would divide-by-zero below and
-	// propagate NaN/Infinity into pointer and drop logic. Fall back to the
-	// (1, 1) cell so callers get a stable, in-range result.
+	// An empty track list would make findTrackIndex return an out-of-range 0.
+	// Fall back to the (1, 1) cell so callers get a stable, in-range result.
 	if (columnTracks.length === 0 || rowTracks.length === 0) {
 		return { column: 1, row: 1 };
 	}
@@ -57,8 +55,7 @@ export function calculatePosition(
  * Walks the track sizes plus inter-track gaps. Track intervals are half-open
  * (`[start, end)`); a position that lands in the inter-track gap is assigned
  * to the next track. Clamps to the first or last track when the position is
- * outside the range, matching the previous
- * `Math.max(1, Math.min(..., physicalCols))` behavior.
+ * outside the range.
  */
 function findTrackIndex(tracks: number[], gap: number, pos: number): number {
 	if (pos <= 0) return 1;
@@ -261,7 +258,7 @@ export interface FindNearestFreePositionOptions {
  *  - the requested span exceeds the remaining bounds (e.g. `columnSpan`
  *    larger than `maxColumns`);
  *  - either span is non-positive (zero or negative).
- * Callers planning placement (e.g. stacking, resize) must handle the `null`
+ * Callers planning placement (e.g. swap, rotation) must handle the `null`
  * return as a "blocked" outcome.
  *
  * @internal Exported so the AdvancedTablar control and its QUnit tests can share
@@ -320,11 +317,10 @@ export function findNearestFreePositions(
 	// is suppressed and the algorithm falls back to pure Manhattan. This avoids
 	// an arbitrary tie-break and makes the rule principled: "claim an axis only
 	// when the drag clearly has one."
-	const hasHint = !!axisHint && (axisHint.deltaCol !== 0 || axisHint.deltaRow !== 0);
-	const absDy = hasHint ? Math.abs(axisHint!.deltaRow) : 0;
-	const absDx = hasHint ? Math.abs(axisHint!.deltaCol) : 0;
-	const axisDominant = hasHint && absDy !== absDx;
-	const verticalDrag = axisDominant && absDy > absDx;
+	const hintCol = axisHint?.deltaCol ?? 0;
+	const hintRow = axisHint?.deltaRow ?? 0;
+	const axisDominant = Math.abs(hintRow) !== Math.abs(hintCol);
+	const verticalDrag = Math.abs(hintRow) > Math.abs(hintCol);
 
 	const candidates: Array<{ column: number; row: number; tier: number; dist: number }> = [];
 	for (let r = 1; r <= maxRow; r++) {
@@ -333,22 +329,10 @@ export function findNearestFreePositions(
 			const dr = r - sourceRow;
 			const dist = Math.abs(dc) + Math.abs(dr);
 			let tier = axisDominant ? 1 : 0;
-			if (axisDominant) {
-				if (verticalDrag) {
-					const sameCol = dc === 0;
-					const towardSource =
-						dr === 0 ||
-						(axisHint!.deltaRow !== 0 &&
-							Math.sign(dr) !== Math.sign(axisHint!.deltaRow));
-					if (sameCol && towardSource) tier = 0;
-				} else {
-					const sameRow = dr === 0;
-					const towardSource =
-						dc === 0 ||
-						(axisHint!.deltaCol !== 0 &&
-							Math.sign(dc) !== Math.sign(axisHint!.deltaCol));
-					if (sameRow && towardSource) tier = 0;
-				}
+			if (verticalDrag) {
+				if (dc === 0 && Math.sign(dr) !== Math.sign(hintRow)) tier = 0;
+			} else if (axisDominant) {
+				if (dr === 0 && Math.sign(dc) !== Math.sign(hintCol)) tier = 0;
 			}
 			candidates.push({ column: c, row: r, tier, dist });
 		}
@@ -361,8 +345,7 @@ export function findNearestFreePositions(
 	// O(columnSpan * rowSpan), instead of replaying the full O(items)
 	// rect-overlap loop per candidate. For typical grids (10x10, 50 items)
 	// this collapses worst-case displacement search from ~5 million
-	// rectangle comparisons to ~20 thousand bit reads -- the difference
-	// becomes load-bearing once stacking / multi-displacement land on top.
+	// rectangle comparisons to ~20 thousand bit reads.
 	const excludeSet = new Set(excludeIds);
 	const stride = maxColumns + 1;
 	const occupied = new Uint8Array(stride * (maxRows + 1));
@@ -500,8 +483,9 @@ const MULTI_DISPLACEMENT_CANDIDATE_K = 3;
  * Hard cap on recursion states the backtracking fallback may visit before
  * giving up and returning `null`. Protects against pathological grids where
  * K^N would otherwise explode: K=3, N=10 is 59049 branches; the cap keeps
- * the worst case bounded and the primary algorithm deterministic. Realistic
- * EWM-tray grids (N ≤ 4, K=3 → ≤ 81 branches) resolve well below the limit.
+ * the worst case bounded and the primary algorithm deterministic. Exhaustive
+ * search is guaranteed for N ≤ 3 (K=3 → at most 3+9+27 = 39 states); N = 4
+ * (up to 120 states) can be truncated.
  */
 const MULTI_DISPLACEMENT_STATE_CAP = 50;
 

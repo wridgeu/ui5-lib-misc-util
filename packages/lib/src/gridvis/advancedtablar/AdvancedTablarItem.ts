@@ -8,6 +8,16 @@ import Element, { type MetadataOptions } from "sap/ui/core/Element";
  * @since 0.1.0
  */
 export default class AdvancedTablarItem extends Element {
+	/**
+	 * Constructs a new AdvancedTablarItem. Delegates to `sap.ui.core.Element`;
+	 * use the {@link $AdvancedTablarItemSettings} interface for the settings shape.
+	 */
+	constructor(idOrSettings?: string | $AdvancedTablarItemSettings);
+	constructor(id?: string, settings?: $AdvancedTablarItemSettings);
+	constructor(id?: string, settings?: $AdvancedTablarItemSettings) {
+		super(id, settings);
+	}
+
 	static readonly metadata: MetadataOptions = {
 		library: "ui5.misc.util",
 		properties: {

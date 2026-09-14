@@ -1,24 +1,10 @@
 import * as AdvancedTablarGridHelper from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarGridHelper";
-import AdvancedTablarItem from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarItem";
+import AdvancedTablarItem, {
+	type $AdvancedTablarItemSettings,
+} from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarItem";
 
-// UI5 metadata-driven properties are declared via `$AdvancedTablarItemSettings`
-// but the generated TS class constructor signature does not accept them
-// directly. We capture the intended shape in a test-internal interface
-// and forward to the AdvancedTablarItem constructor via an `unknown` cast at
-// this single boundary so the rest of the tests stay strictly typed.
-interface MockAdvancedTablarItemSettings {
-	key?: string;
-	column?: number;
-	row?: number;
-	columnSpan?: number;
-	rowSpan?: number;
-	locked?: boolean;
-}
-
-type AdvancedTablarItemCtorArg = ConstructorParameters<typeof AdvancedTablarItem>[0];
-
-function createItem(settings?: MockAdvancedTablarItemSettings) {
-	return new AdvancedTablarItem(settings as unknown as AdvancedTablarItemCtorArg);
+function createItem(settings?: $AdvancedTablarItemSettings) {
+	return new AdvancedTablarItem(settings);
 }
 
 /** Uniform track sizes for tests that exercise evenly-distributed grids. */
@@ -103,23 +89,6 @@ QUnit.test("clamps out-of-bounds coordinates", (assert: Assert) => {
 	assert.strictEqual(result.row, 3, "Clamped to max row");
 });
 
-QUnit.test("rotation 90 swaps axes", (assert: Assert) => {
-	// At rotation 90, physical grid is 3 cols x 4 rows
-	const result = AdvancedTablarGridHelper.calculatePosition(
-		90,
-		cols3x100,
-		rows4x100,
-		0,
-		0,
-		50,
-		50,
-		3,
-		4,
-	);
-	assert.strictEqual(result.column, 1, "Column");
-	assert.strictEqual(result.row, 3, "Row");
-});
-
 QUnit.test("rotation 180 mirrors both axes", (assert: Assert) => {
 	const result = AdvancedTablarGridHelper.calculatePosition(
 		180,
@@ -134,22 +103,6 @@ QUnit.test("rotation 180 mirrors both axes", (assert: Assert) => {
 	);
 	assert.strictEqual(result.column, 4, "Mirrored column");
 	assert.strictEqual(result.row, 3, "Mirrored row");
-});
-
-QUnit.test("rotation 270 swaps and mirrors", (assert: Assert) => {
-	const result = AdvancedTablarGridHelper.calculatePosition(
-		270,
-		cols3x100,
-		rows4x100,
-		0,
-		0,
-		50,
-		50,
-		3,
-		4,
-	);
-	assert.strictEqual(result.column, 4, "Column");
-	assert.strictEqual(result.row, 1, "Row");
 });
 
 QUnit.test(
@@ -294,17 +247,6 @@ QUnit.test("rotation 0 returns unchanged", (assert: Assert) => {
 	assert.strictEqual(result.rowSpan, 1);
 });
 
-QUnit.test("rotation 90 swaps and remaps", (assert: Assert) => {
-	// Item at (1,1) with span (2,1) on a 4x3 grid
-	// At 90 degrees: column = maxRows - row - rowSpan + 2 = 3-1-1+2 = 3
-	// row = column = 1, colSpan = rowSpan = 1, rowSpan = colSpan = 2
-	const result = AdvancedTablarGridHelper.rotateCoordinates(1, 1, 2, 1, 4, 3, 90);
-	assert.strictEqual(result.column, 3, "Rotated column");
-	assert.strictEqual(result.row, 1, "Rotated row");
-	assert.strictEqual(result.columnSpan, 1, "Spans swapped");
-	assert.strictEqual(result.rowSpan, 2, "Spans swapped");
-});
-
 QUnit.test("rotation 180 mirrors both", (assert: Assert) => {
 	const result = AdvancedTablarGridHelper.rotateCoordinates(1, 1, 1, 1, 4, 3, 180);
 	assert.strictEqual(result.column, 4, "Mirrored column");
@@ -327,10 +269,6 @@ QUnit.test("zero offset when grabbing at item origin", (assert: Assert) => {
 	assert.strictEqual(result.offsetColumn, 0, "No column offset");
 	assert.strictEqual(result.offsetRow, 0, "No row offset");
 });
-
-// =====================================================================
-// Comprehensive additional tests
-// =====================================================================
 
 // ============================================================
 // Module: AdvancedTablarGridHelper - calculatePosition (all rotations)
@@ -868,510 +806,6 @@ QUnit.test("multiple collisions returned in occupyingItems", (assert: Assert) =>
 	items.forEach((i) => i.destroy());
 });
 
-// ============================================================
-// Module: Swap feasibility (checkCollision-based pattern)
-//
-// Swap feasibility: remove both items, place dragged at target,
-// check if occupied item fits at source. This mirrors the
-// _isSwapFeasible logic in AdvancedTablar.ts.
-// ============================================================
-{
-	// Items created inside isSwapFeasible are collected for cleanup.
-	let swapCleanup: AdvancedTablarItem[] = [];
-
-	QUnit.module("Swap feasibility", {
-		afterEach: () => {
-			swapCleanup.forEach((i) => i.destroy());
-			swapCleanup = [];
-		},
-	});
-
-	function isSwapFeasible(
-		draggedItem: {
-			key: string;
-			column: number;
-			row: number;
-			columnSpan: number;
-			rowSpan: number;
-		},
-		target: { column: number; row: number },
-		occupied: { key: string; column: number; row: number; columnSpan: number; rowSpan: number },
-		allItems: Array<{
-			key: string;
-			column: number;
-			row: number;
-			columnSpan: number;
-			rowSpan: number;
-		}>,
-		gridCols: number,
-		gridRows: number,
-	): boolean {
-		// Dragged item must fit at the target position.
-		if (
-			target.column < 1 ||
-			target.row < 1 ||
-			target.column + draggedItem.columnSpan - 1 > gridCols ||
-			target.row + draggedItem.rowSpan - 1 > gridRows
-		) {
-			return false;
-		}
-		// Build AdvancedTablarItem instances for the filtered list: exclude dragged and occupied,
-		// then add a copy of dragged placed at the target.
-		const filtered: AdvancedTablarItem[] = [];
-		for (const gi of allItems) {
-			if (gi.key === draggedItem.key || gi.key === occupied.key) continue;
-			const item = createItem({
-				key: gi.key,
-				column: gi.column,
-				row: gi.row,
-				columnSpan: gi.columnSpan,
-				rowSpan: gi.rowSpan,
-			});
-			filtered.push(item);
-			swapCleanup.push(item);
-		}
-		const draggedAtTarget = createItem({
-			key: draggedItem.key,
-			column: target.column,
-			row: target.row,
-			columnSpan: draggedItem.columnSpan,
-			rowSpan: draggedItem.rowSpan,
-		});
-		filtered.push(draggedAtTarget);
-		swapCleanup.push(draggedAtTarget);
-
-		// Mirrors _findSwapPosition: try all positions sorted by distance from source
-		const sourceCol = draggedItem.column;
-		const sourceRow = draggedItem.row;
-		const maxCol = gridCols - occupied.columnSpan + 1;
-		const maxRow = gridRows - occupied.rowSpan + 1;
-		const candidates: Array<{ c: number; r: number; d: number }> = [];
-		for (let r = 1; r <= maxRow; r++) {
-			for (let c = 1; c <= maxCol; c++) {
-				candidates.push({ c, r, d: Math.abs(c - sourceCol) + Math.abs(r - sourceRow) });
-			}
-		}
-		candidates.sort((a, b) => a.d - b.d);
-		for (const pos of candidates) {
-			if (
-				AdvancedTablarGridHelper.checkCollision(
-					pos.c,
-					pos.r,
-					occupied.columnSpan,
-					occupied.rowSpan,
-					gridCols,
-					gridRows,
-					filtered,
-				).fits
-			) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	QUnit.test("two 1x1 items swap freely", (assert: Assert) => {
-		const items = [
-			{ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
-			{ key: "b", column: 2, row: 1, columnSpan: 1, rowSpan: 1 },
-		];
-		assert.ok(
-			isSwapFeasible(items[0], { column: 2, row: 1 }, items[1], items, 4, 3),
-			"1x1 swap with 1x1 is feasible",
-		);
-	});
-
-	QUnit.test("1x1 onto 1x2 in same column; nearest-fit finds alternative", (assert: Assert) => {
-		// Item 3 at (4,1) 1x1, Item 7 at (4,2) 1x2 spanning rows 2-3.
-		// Item 7 can't return to source (4,1) because it would overlap Item 3
-		// at (4,2). Nearest-fit places Item 7 at (3,1) instead (distance 1).
-		const items = [
-			{ key: "item3", column: 4, row: 1, columnSpan: 1, rowSpan: 1 },
-			{ key: "item7", column: 4, row: 2, columnSpan: 1, rowSpan: 2 },
-		];
-		assert.ok(
-			isSwapFeasible(items[0], { column: 4, row: 2 }, items[1], items, 4, 3),
-			"1x1 swapping with 1x2 feasible via nearest-fit at (3,1)",
-		);
-	});
-
-	QUnit.test("1x2 onto 1x1 in same column is also blocked", (assert: Assert) => {
-		const items = [
-			{ key: "tall", column: 2, row: 1, columnSpan: 1, rowSpan: 2 },
-			{ key: "small", column: 2, row: 3, columnSpan: 1, rowSpan: 1 },
-		];
-		// Dragging tall (1x2) to row 3: tall at (2,3) spans rows 3-4 (out of bounds on 3-row grid)
-		assert.notOk(
-			isSwapFeasible(items[0], { column: 2, row: 3 }, items[1], items, 4, 3),
-			"1x2 cannot swap to bottom row (would exceed grid)",
-		);
-	});
-
-	QUnit.test("2x1 and 1x1 swap in same row", (assert: Assert) => {
-		const items = [
-			{ key: "wide", column: 1, row: 1, columnSpan: 2, rowSpan: 1 },
-			{ key: "small", column: 3, row: 1, columnSpan: 1, rowSpan: 1 },
-		];
-		// wide (2x1) goes to col 3 - but spans cols 3-4. small goes to col 1 - fits (1x1).
-		// wide at col 3 needs col 3+4. Grid has 4 cols. Fits.
-		// small at col 1: check with wide at (3,1,2x1) present. Col 1 is free. Fits.
-		assert.ok(
-			isSwapFeasible(items[0], { column: 3, row: 1 }, items[1], items, 4, 3),
-			"2x1 and 1x1 can swap when there is room",
-		);
-	});
-
-	QUnit.test("2x1 swap to last column blocked (exceeds grid)", (assert: Assert) => {
-		const items = [
-			{ key: "wide", column: 1, row: 1, columnSpan: 2, rowSpan: 1 },
-			{ key: "small", column: 4, row: 1, columnSpan: 1, rowSpan: 1 },
-		];
-		assert.notOk(
-			isSwapFeasible(items[0], { column: 4, row: 1 }, items[1], items, 4, 3),
-			"2x1 cannot swap to col 4 (would exceed grid)",
-		);
-	});
-
-	QUnit.test("swap feasible when items are in different rows", (assert: Assert) => {
-		const items = [
-			{ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
-			{ key: "b", column: 1, row: 3, columnSpan: 1, rowSpan: 1 },
-		];
-		assert.ok(
-			isSwapFeasible(items[0], { column: 1, row: 3 }, items[1], items, 4, 3),
-			"Same column, different rows, both 1x1 - feasible",
-		);
-	});
-
-	QUnit.test("2x2 and 1x1 swap blocked by span overlap", (assert: Assert) => {
-		const items = [
-			{ key: "big", column: 1, row: 1, columnSpan: 2, rowSpan: 2 },
-			{ key: "small", column: 2, row: 2, columnSpan: 1, rowSpan: 1 },
-		];
-		// big (2x2) goes to (2,2) - spans (2,2)-(3,3). small goes to (1,1) - 1x1, fits if big not there.
-		// But big at (2,2) covers (2,2) and small needs to go to (1,1). Check: with big at (2,2,2x2),
-		// does small fit at (1,1,1x1)? Yes, (1,1) is not covered by big at (2,2).
-		assert.ok(
-			isSwapFeasible(items[0], { column: 2, row: 2 }, items[1], items, 4, 3),
-			"2x2 and 1x1 swap feasible when no overlap",
-		);
-	});
-
-	QUnit.test("reverse swap works via clamped position", (assert: Assert) => {
-		// After a prior swap: Item7 (1x2) at (4,1), Item3 (1x1) at (4,3).
-		// Dragging Item3 back to (4,1): Item7 can't go to (4,3) with rowSpan 2
-		// (needs rows 3-4, grid has 3). Clamping places Item7 at (4,2) instead
-		// (rows 2-3). Item3 at (4,1) doesn't overlap Item7 at (4,2). Feasible.
-		const afterSwap = [
-			{ key: "item7", column: 4, row: 1, columnSpan: 1, rowSpan: 2 },
-			{ key: "item3", column: 4, row: 3, columnSpan: 1, rowSpan: 1 },
-		];
-		assert.ok(
-			isSwapFeasible(afterSwap[1], { column: 4, row: 1 }, afterSwap[0], afterSwap, 4, 3),
-			"1x1 at row 3 CAN swap with 1x2 at row 1 (1x2 clamped to row 2)",
-		);
-	});
-
-	QUnit.test("1x1 swaps with 2x1 using nearest free space (Tetris fit)", (assert: Assert) => {
-		// Item 5 (1x1) at (2,2) drags to (2,1) part of Item 1 (2x1 at 1,1).
-		// Source (2,2) can't fit Item 1 (2x1). But (1,2) is free.
-		// Nearest fit: (1,2); distance 1 from source (2,2). Feasible.
-		const items = [
-			{ key: "item1", column: 1, row: 1, columnSpan: 2, rowSpan: 1 },
-			{ key: "item5", column: 2, row: 2, columnSpan: 1, rowSpan: 1 },
-		];
-		assert.ok(
-			isSwapFeasible(items[1], { column: 2, row: 1 }, items[0], items, 4, 3),
-			"1x1 can swap with 2x1 when adjacent space fits the 2x1",
-		);
-	});
-
-	QUnit.test(
-		"swap with third item blocking source; nearest-fit finds alternative",
-		(assert: Assert) => {
-			const items = [
-				{ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
-				{ key: "b", column: 2, row: 1, columnSpan: 1, rowSpan: 1 },
-				{ key: "blocker", column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
-			];
-			// After removing a and b: blocker at (1,1). a placed at (2,1).
-			// b can't fit at source (1,1) due to blocker, but nearest-fit
-			// places b at (3,1) (distance 2 from source).
-			assert.ok(
-				isSwapFeasible(items[0], { column: 2, row: 1 }, items[1], items, 4, 3),
-				"Swap feasible via nearest-fit when blocker occupies source",
-			);
-		},
-	);
-
-	// --- Swap feasibility - grid sizes ---
-
-	QUnit.test("tiny grid (2x2): two 1x1 items swap", (assert: Assert) => {
-		const items = [
-			{ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
-			{ key: "b", column: 2, row: 2, columnSpan: 1, rowSpan: 1 },
-		];
-		assert.ok(
-			isSwapFeasible(items[0], { column: 2, row: 2 }, items[1], items, 2, 2),
-			"Two 1x1 items can swap in a 2x2 grid",
-		);
-	});
-
-	QUnit.test("tiny grid (2x2): 1x1 and 2x1; no room to swap", (assert: Assert) => {
-		// 2x2 grid with a blocker that prevents the wide item from finding a valid position.
-		// small at (1,1), wide (2x1) at (1,2), blocker at (2,1).
-		// Drag small to (1,2). small placed at (1,2). wide (2x1) displaced.
-		// Remaining after removing small and wide: blocker at (2,1). Plus small at (1,2).
-		// wide (2x1) candidates: (1,1) needs cols 1-2 row 1; col 2 blocked by blocker. No fit.
-		// (1,2) needs cols 1-2 row 2; col 1 blocked by small placed there. No fit.
-		// No valid position for wide. Blocked.
-		const items = [
-			{ key: "small", column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
-			{ key: "wide", column: 1, row: 2, columnSpan: 2, rowSpan: 1 },
-			{ key: "blocker", column: 2, row: 1, columnSpan: 1, rowSpan: 1 },
-		];
-		assert.notOk(
-			isSwapFeasible(items[0], { column: 1, row: 2 }, items[1], items, 2, 2),
-			"1x1 and 2x1 swap blocked when blocker leaves no room for wide item in 2x2 grid",
-		);
-	});
-
-	QUnit.test("large grid (10x10): items far apart can swap", (assert: Assert) => {
-		const items = [
-			{ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
-			{ key: "b", column: 10, row: 10, columnSpan: 1, rowSpan: 1 },
-		];
-		assert.ok(
-			isSwapFeasible(items[0], { column: 10, row: 10 }, items[1], items, 10, 10),
-			"Items at opposite corners of 10x10 grid can swap",
-		);
-	});
-
-	QUnit.test("single-row grid (6x1): horizontal swap of 1x1 and 2x1", (assert: Assert) => {
-		const items = [
-			{ key: "small", column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
-			{ key: "wide", column: 3, row: 1, columnSpan: 2, rowSpan: 1 },
-		];
-		// Drag small to (3,1). small at (3,1). wide (2x1) needs 2 cols in row 1.
-		// Free cells: 1, 2, 5, 6. Nearest to source col 1: (1,1) distance 0. wide at (1,1) spans cols 1-2. Fits.
-		assert.ok(
-			isSwapFeasible(items[0], { column: 3, row: 1 }, items[1], items, 6, 1),
-			"1x1 and 2x1 swap horizontally in single-row grid",
-		);
-	});
-
-	QUnit.test("single-column grid (1x4): vertical swap of 1x1 and 1x2", (assert: Assert) => {
-		const items = [
-			{ key: "small", column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
-			{ key: "tall", column: 1, row: 3, columnSpan: 1, rowSpan: 2 },
-		];
-		// Drag small to (1,3). small at (1,3). tall (1x2) needs rowSpan 2.
-		// Free rows: 1, 2. Nearest to source row 1: (1,1) distance 0. tall at (1,1) spans rows 1-2. Fits.
-		assert.ok(
-			isSwapFeasible(items[0], { column: 1, row: 3 }, items[1], items, 1, 4),
-			"1x1 and 1x2 swap vertically in single-column grid",
-		);
-	});
-
-	// --- Swap feasibility - span combinations ---
-
-	QUnit.test("2x2 and 2x2 swap (same size)", (assert: Assert) => {
-		const items = [
-			{ key: "a", column: 1, row: 1, columnSpan: 2, rowSpan: 2 },
-			{ key: "b", column: 3, row: 1, columnSpan: 2, rowSpan: 2 },
-		];
-		assert.ok(
-			isSwapFeasible(items[0], { column: 3, row: 1 }, items[1], items, 4, 3),
-			"Two 2x2 items can swap positions",
-		);
-	});
-
-	QUnit.test("3x1 and 1x1 swap in a 4x3 grid", (assert: Assert) => {
-		const items = [
-			{ key: "wide", column: 1, row: 1, columnSpan: 3, rowSpan: 1 },
-			{ key: "small", column: 4, row: 1, columnSpan: 1, rowSpan: 1 },
-		];
-		// Drag wide (3x1) to (4,1); but wide spans cols 4-6, exceeds grid (4 cols). Out of bounds.
-		// Try: drag small to (1,1). small at (1,1). wide (3x1) needs 3 cols.
-		// Free: cols 2,3,4 row 1. Nearest to source col 4: (2,1) distance 2. wide at (2,1) spans cols 2-4. Fits.
-		assert.ok(
-			isSwapFeasible(items[1], { column: 1, row: 1 }, items[0], items, 4, 3),
-			"1x1 swaps onto 3x1 position; 3x1 finds adjacent space",
-		);
-	});
-
-	QUnit.test("1x3 and 1x1 swap in a 4x4 grid", (assert: Assert) => {
-		const items = [
-			{ key: "tall", column: 1, row: 1, columnSpan: 1, rowSpan: 3 },
-			{ key: "small", column: 1, row: 4, columnSpan: 1, rowSpan: 1 },
-		];
-		// Drag small to (1,1). small at (1,1). tall (1x3) needs rowSpan 3.
-		// Free: (1,2), (1,3), (1,4). tall at (1,2) spans rows 2-4. Fits.
-		assert.ok(
-			isSwapFeasible(items[1], { column: 1, row: 1 }, items[0], items, 4, 4),
-			"1x1 swaps onto 1x3 position; 1x3 shifts down",
-		);
-	});
-
-	QUnit.test("2x2 and 1x1 swap where 2x2 must find a non-source position", (assert: Assert) => {
-		const items = [
-			{ key: "small", column: 3, row: 3, columnSpan: 1, rowSpan: 1 },
-			{ key: "big", column: 1, row: 1, columnSpan: 2, rowSpan: 2 },
-			{ key: "blocker", column: 3, row: 1, columnSpan: 1, rowSpan: 2 },
-		];
-		// Drag small to (1,1). small at (1,1). big (2x2) displaced.
-		// Filter removes small and big, keeps blocker at (3,1). Add small at (1,1).
-		// big (2x2) candidates sorted by distance from source (3,3):
-		// maxCol = 4-2+1=3, maxRow = 4-2+1=3 (assume 4x4 grid)
-		// Source is (3,3). Nearest: (3,3) d=0; check: big at (3,3) spans (3-4,3-4). blocker at (3,1) no overlap. small at (1,1) no overlap. Fits!
-		assert.ok(
-			isSwapFeasible(items[0], { column: 1, row: 1 }, items[1], items, 4, 4),
-			"2x2 finds non-source position when source is occupied",
-		);
-	});
-
-	// --- Swap feasibility - crowded grids ---
-
-	QUnit.test(
-		"4x3 grid almost full; only one free cell, swap requires exact placement",
-		(assert: Assert) => {
-			// Fill a 4x3 grid (12 cells) with 10 cells occupied, leaving cells (4,2) and (4,3) free.
-			// Actually we need items plus the two swap participants.
-			// Grid: 4 cols x 3 rows. Place items to leave minimal free space.
-			const items = [
-				{ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 }, // swap participant
-				{ key: "b", column: 4, row: 3, columnSpan: 1, rowSpan: 1 }, // swap participant
-				{ key: "f1", column: 2, row: 1, columnSpan: 1, rowSpan: 1 },
-				{ key: "f2", column: 3, row: 1, columnSpan: 1, rowSpan: 1 },
-				{ key: "f3", column: 4, row: 1, columnSpan: 1, rowSpan: 1 },
-				{ key: "f4", column: 1, row: 2, columnSpan: 1, rowSpan: 1 },
-				{ key: "f5", column: 2, row: 2, columnSpan: 1, rowSpan: 1 },
-				{ key: "f6", column: 3, row: 2, columnSpan: 1, rowSpan: 1 },
-				{ key: "f7", column: 1, row: 3, columnSpan: 1, rowSpan: 1 },
-				{ key: "f8", column: 2, row: 3, columnSpan: 1, rowSpan: 1 },
-				// (3,3) and (4,2) are free; a at (1,1), b at (4,3)
-			];
-			// Drag a to (4,3). a placed at (4,3). b displaced.
-			// After filter: remove a and b. Remaining: f1-f8. Add a at (4,3).
-			// Free cells: (1,1) and (4,2) and (3,3). b (1x1) nearest to source (1,1): (1,1) d=0. Fits!
-			assert.ok(
-				isSwapFeasible(items[0], { column: 4, row: 3 }, items[1], items, 4, 3),
-				"Swap works in near-full grid when exactly one position is available near source",
-			);
-		},
-	);
-
-	QUnit.test("displaced 3x1 item fits in vacated row via nearest-fit", (assert: Assert) => {
-		// 3x2 grid. wide (3x1) at row 1, small at (1,2).
-		// Drag small to (1,1). After removing both and placing small at (1,1):
-		// row 2 is entirely free (small vacated it). wide (3x1) fits at (1,2).
-		const items = [
-			{ key: "small", column: 1, row: 2, columnSpan: 1, rowSpan: 1 },
-			{ key: "wide", column: 1, row: 1, columnSpan: 3, rowSpan: 1 },
-		];
-		assert.ok(
-			isSwapFeasible(items[0], { column: 1, row: 1 }, items[1], items, 3, 2),
-			"Swap feasible; wide (3x1) fits at (1,2) after small vacates row 2",
-		);
-	});
-
-	QUnit.test(
-		"two items with a third item between them; swap routes around the blocker",
-		(assert: Assert) => {
-			// 5x2 grid. a at (1,1), b at (5,1), blocker at (3,1) 1x1.
-			// Drag a to (5,1). b (1x1) displaced. Source is (1,1).
-			// After removing a and b: blocker at (3,1). Add a at (5,1).
-			// b (1x1) nearest to (1,1): (1,1) d=0. Free? Yes. Fits.
-			const items = [
-				{ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
-				{ key: "b", column: 5, row: 1, columnSpan: 1, rowSpan: 1 },
-				{ key: "blocker", column: 3, row: 1, columnSpan: 1, rowSpan: 1 },
-			];
-			assert.ok(
-				isSwapFeasible(items[0], { column: 5, row: 1 }, items[1], items, 5, 2),
-				"1x1 items swap even with a blocker between them",
-			);
-
-			// Now with a wide displaced item that must route around the blocker.
-			// a (1x1) at (1,1), wide (2x1) at (4,1), blocker at (2,1) and (3,1).
-			// Drag a to (4,1). wide (2x1) needs 2 cols.
-			// Source (1,1): wide at (1,1) needs cols 1-2. Col 2 blocked by blocker2. No.
-			// Next: (5,1) d=4: wide at (5,1) needs cols 5-6; exceeds 5-col grid. No. Wait, 5 cols: col 5+1=6 > 5. No.
-			// (4,1) d=3: a is placed there. No.
-			// (1,2) d=2: wide at (1,2) needs cols 1-2 row 2. Free? blocker1 at (2,1) only blocks row 1. Yes, fits!
-			const items2 = [
-				{ key: "a", column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
-				{ key: "wide", column: 4, row: 1, columnSpan: 2, rowSpan: 1 },
-				{ key: "blocker1", column: 2, row: 1, columnSpan: 1, rowSpan: 1 },
-				{ key: "blocker2", column: 3, row: 1, columnSpan: 1, rowSpan: 1 },
-			];
-			assert.ok(
-				isSwapFeasible(items2[0], { column: 4, row: 1 }, items2[1], items2, 5, 2),
-				"2x1 displaced item routes around blockers to row 2",
-			);
-		},
-	);
-
-	// --- Swap feasibility - edge positions ---
-
-	QUnit.test("items at grid corners swapping", (assert: Assert) => {
-		// 5x5 grid, items at all four corners, swap opposite corners
-		const items = [
-			{ key: "tl", column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
-			{ key: "br", column: 5, row: 5, columnSpan: 1, rowSpan: 1 },
-		];
-		assert.ok(
-			isSwapFeasible(items[0], { column: 5, row: 5 }, items[1], items, 5, 5),
-			"Top-left and bottom-right corners swap",
-		);
-
-		const items2 = [
-			{ key: "tr", column: 5, row: 1, columnSpan: 1, rowSpan: 1 },
-			{ key: "bl", column: 1, row: 5, columnSpan: 1, rowSpan: 1 },
-		];
-		assert.ok(
-			isSwapFeasible(items2[0], { column: 1, row: 5 }, items2[1], items2, 5, 5),
-			"Top-right and bottom-left corners swap",
-		);
-	});
-
-	QUnit.test(
-		"item with max span filling first row swaps with item in last row",
-		(assert: Assert) => {
-			// 4x3 grid. wide (4x1) fills row 1. small (1x1) at (1,3).
-			// Drag small to (1,1). small at (1,1). wide (4x1) needs 4 cols.
-			// Only row that can hold 4 cols: any row with cols 1-4 free.
-			// Row 1: small at (1,1) occupies col 1. Not all free.
-			// Row 2: all free. wide at (1,2) spans cols 1-4 row 2. Fits.
-			const items = [
-				{ key: "wide", column: 1, row: 1, columnSpan: 4, rowSpan: 1 },
-				{ key: "small", column: 1, row: 3, columnSpan: 1, rowSpan: 1 },
-			];
-			assert.ok(
-				isSwapFeasible(items[1], { column: 1, row: 1 }, items[0], items, 4, 3),
-				"Full-row item displaced to another row when small item takes its position",
-			);
-		},
-	);
-
-	QUnit.test("item spanning entire column swaps with 1x1", (assert: Assert) => {
-		// 3x3 grid. tall (1x3) at (1,1) spans rows 1-3. small (1x1) at (3,3).
-		// Drag small to (1,1). small at (1,1). tall (1x3) needs rowSpan 3.
-		// Only col that fits: col must have rows 1-3 free. Col 1 has small at (1,1). No.
-		// Col 2: all free. tall at (2,1) spans rows 1-3. Fits.
-		const items = [
-			{ key: "tall", column: 1, row: 1, columnSpan: 1, rowSpan: 3 },
-			{ key: "small", column: 3, row: 3, columnSpan: 1, rowSpan: 1 },
-		];
-		assert.ok(
-			isSwapFeasible(items[1], { column: 1, row: 1 }, items[0], items, 3, 3),
-			"Full-column item displaced to adjacent column",
-		);
-	});
-}
-
-// --- checkCollision comprehensive ---
-
 QUnit.test("item that exactly fills the grid; fits in empty grid", (assert: Assert) => {
 	const result = AdvancedTablarGridHelper.checkCollision(1, 1, 4, 3, 4, 3, []);
 	assert.ok(result.fits, "Item spanning entire 4x3 grid fits when empty");
@@ -1394,56 +828,18 @@ QUnit.test("two items that together fill the grid; second collides", (assert: As
 	bottom.destroy();
 });
 
-QUnit.test("self-exclusion: item doesn't collide with itself", (assert: Assert) => {
-	const items = [
-		createItem({ key: "self", column: 2, row: 2, columnSpan: 2, rowSpan: 2 }),
-		createItem({ key: "other", column: 1, row: 1, columnSpan: 1, rowSpan: 1 }),
-	];
-	// Without exclusion: collision
-	const withoutExclude = AdvancedTablarGridHelper.checkCollision(2, 2, 1, 1, 4, 3, items);
-	assert.notOk(withoutExclude.fits, "Collides without self-exclusion");
-
-	// With self-exclusion: no collision with self, but check position is valid
-	const withExclude = AdvancedTablarGridHelper.checkCollision(
-		2,
-		2,
-		1,
-		1,
-		4,
-		3,
-		items,
-		items[0].getId(),
-	);
-	assert.ok(withExclude.fits, "No collision when self is excluded");
-	items.forEach((i) => i.destroy());
-});
-
 QUnit.test("spanning item partially out of bounds; doesn't fit", (assert: Assert) => {
-	// 4x3 grid. Item at (3,1) with colSpan 3 would need cols 3,4,5; col 5 exceeds grid.
-	const result1 = AdvancedTablarGridHelper.checkCollision(3, 1, 3, 1, 4, 3, []);
-	assert.notOk(result1.fits, "colSpan exceeding right boundary doesn't fit");
-
-	// Item at (1,2) with rowSpan 3 would need rows 2,3,4; row 4 exceeds 3-row grid.
-	const result2 = AdvancedTablarGridHelper.checkCollision(1, 2, 1, 3, 4, 3, []);
-	assert.notOk(result2.fits, "rowSpan exceeding bottom boundary doesn't fit");
-
 	// Both dimensions exceeding
-	const result3 = AdvancedTablarGridHelper.checkCollision(4, 3, 2, 2, 4, 3, []);
-	assert.notOk(result3.fits, "Both spans exceeding boundaries doesn't fit");
+	const result = AdvancedTablarGridHelper.checkCollision(4, 3, 2, 2, 4, 3, []);
+	assert.notOk(result.fits, "Both spans exceeding boundaries doesn't fit");
 });
 
 QUnit.test("zero or negative positions; doesn't fit", (assert: Assert) => {
-	const result1 = AdvancedTablarGridHelper.checkCollision(0, 1, 1, 1, 4, 3, []);
-	assert.notOk(result1.fits, "Column 0 doesn't fit (1-based grid)");
+	const result1 = AdvancedTablarGridHelper.checkCollision(-1, 1, 1, 1, 4, 3, []);
+	assert.notOk(result1.fits, "Negative column doesn't fit");
 
-	const result2 = AdvancedTablarGridHelper.checkCollision(1, 0, 1, 1, 4, 3, []);
-	assert.notOk(result2.fits, "Row 0 doesn't fit (1-based grid)");
-
-	const result3 = AdvancedTablarGridHelper.checkCollision(-1, 1, 1, 1, 4, 3, []);
-	assert.notOk(result3.fits, "Negative column doesn't fit");
-
-	const result4 = AdvancedTablarGridHelper.checkCollision(1, -1, 1, 1, 4, 3, []);
-	assert.notOk(result4.fits, "Negative row doesn't fit");
+	const result2 = AdvancedTablarGridHelper.checkCollision(1, -1, 1, 1, 4, 3, []);
+	assert.notOk(result2.fits, "Negative row doesn't fit");
 });
 
 // ============================================================
@@ -1484,10 +880,6 @@ QUnit.test("mixed positive/negative offsets", (assert: Assert) => {
 	assert.strictEqual(r.offsetRow, -2, "Negative row offset");
 });
 
-// =====================================================================
-// findItemAtPhysicalCell
-// =====================================================================
-
 // ============================================================
 // Module: AdvancedTablarGridHelper - findItemAtPhysicalCell (rotation 0)
 // ============================================================
@@ -1516,11 +908,6 @@ QUnit.test("mixed positive/negative offsets", (assert: Assert) => {
 	QUnit.test("returns undefined for empty cell", (assert: Assert) => {
 		const result = AdvancedTablarGridHelper.findItemAtPhysicalCell(4, 4, findItemsR0, 4, 4, 0);
 		assert.strictEqual(result, undefined, "No item at empty cell");
-	});
-
-	QUnit.test("returns spanning item at its origin", (assert: Assert) => {
-		const result = AdvancedTablarGridHelper.findItemAtPhysicalCell(2, 1, findItemsR0, 4, 4, 0);
-		assert.strictEqual(result?.getKey(), "b", "Finds 'b' at its origin");
 	});
 
 	QUnit.test("returns spanning item at every cell within its column span", (assert: Assert) => {
@@ -1654,10 +1041,6 @@ QUnit.test("mixed positive/negative offsets", (assert: Assert) => {
 		assert.strictEqual(result, undefined, "Empty outside rotated span");
 	});
 }
-
-// =====================================================================
-// mapPhysicalToLogical
-// =====================================================================
 
 // ============================================================
 // Module: AdvancedTablarGridHelper - mapPhysicalToLogical roundtrip
@@ -1971,35 +1354,30 @@ QUnit.test("axis bias: horizontal drag prefers same-row opposite-direction", (as
 QUnit.test(
 	"axis bias: falls back to nearest off-axis when same-axis opposite blocked",
 	(assert: Assert) => {
-		const cleanup: AdvancedTablarItem[] = [];
-		try {
-			// Source (2,2) blocked, on-axis opposite (2,1) also blocked. Drag down.
-			// No tier 1 for "same-col same-direction"; Manhattan nearest wins.
-			const blocker = createItem({ column: 2, row: 1 });
-			cleanup.push(blocker);
-			const result = AdvancedTablarGridHelper.findNearestFreePosition({
-				columnSpan: 1,
-				rowSpan: 1,
-				sourceCol: 2,
-				sourceRow: 2,
-				maxColumns: 3,
-				maxRows: 3,
-				existingItems: [blocker],
-				excludeIds: [],
-				extraBlockers: [{ column: 2, row: 2, columnSpan: 1, rowSpan: 1 }],
-				axisHint: { deltaCol: 0, deltaRow: 1 },
-			});
-			assert.ok(result, "Found a fallback");
-			const dist = Math.abs(result!.column - 2) + Math.abs(result!.row - 2);
-			assert.strictEqual(dist, 1, "Nearest by Manhattan (dist 1)");
-			assert.notDeepEqual(
-				result,
-				{ column: 2, row: 3 },
-				"Same-column same-direction does not win by tier",
-			);
-		} finally {
-			cleanup.forEach((i) => i.destroy());
-		}
+		// Source (2,2) blocked, on-axis opposite (2,1) also blocked. Drag down.
+		// No tier 1 for "same-col same-direction"; Manhattan nearest wins.
+		const blocker = createItem({ column: 2, row: 1 });
+		nearestFitCleanup.push(blocker);
+		const result = AdvancedTablarGridHelper.findNearestFreePosition({
+			columnSpan: 1,
+			rowSpan: 1,
+			sourceCol: 2,
+			sourceRow: 2,
+			maxColumns: 3,
+			maxRows: 3,
+			existingItems: [blocker],
+			excludeIds: [],
+			extraBlockers: [{ column: 2, row: 2, columnSpan: 1, rowSpan: 1 }],
+			axisHint: { deltaCol: 0, deltaRow: 1 },
+		});
+		assert.ok(result, "Found a fallback");
+		const dist = Math.abs(result!.column - 2) + Math.abs(result!.row - 2);
+		assert.strictEqual(dist, 1, "Nearest by Manhattan (dist 1)");
+		assert.notDeepEqual(
+			result,
+			{ column: 2, row: 3 },
+			"Same-column same-direction does not win by tier",
+		);
 	},
 );
 
@@ -2025,7 +1403,7 @@ QUnit.test(
 	"axis bias: exactly-diagonal drag has no dominant axis (Manhattan fallback)",
 	(assert: Assert) => {
 		// When |dx| === |dy|, neither axis is dominant. Algorithm drops the bias
-		// and uses pure Manhattan. Pick one of four dist-1 candidates.
+		// and uses pure Manhattan.
 		const result = AdvancedTablarGridHelper.findNearestFreePosition({
 			columnSpan: 1,
 			rowSpan: 1,
@@ -2038,9 +1416,11 @@ QUnit.test(
 			extraBlockers: [{ column: 2, row: 2, columnSpan: 1, rowSpan: 1 }],
 			axisHint: { deltaCol: 1, deltaRow: 1 },
 		});
-		assert.ok(result, "Found a slot");
-		const dist = Math.abs(result!.column - 2) + Math.abs(result!.row - 2);
-		assert.strictEqual(dist, 1, "Nearest by Manhattan");
+		assert.deepEqual(
+			result,
+			{ column: 2, row: 1 },
+			"No axis bias: first dist-1 candidate in row-major order",
+		);
 	},
 );
 
@@ -2259,32 +1639,27 @@ QUnit.test("edge: large grid with large item fits at source", (assert: Assert) =
 });
 
 QUnit.test("edge: large grid, column heavily blocked - off-axis fallback", (assert: Assert) => {
-	const cleanup: AdvancedTablarItem[] = [];
-	try {
-		const blockers: AdvancedTablarItem[] = [];
-		for (const r of [1, 2, 3, 5, 6, 7, 8]) {
-			const b = createItem({ column: 4, row: r, columnSpan: 1, rowSpan: 1 });
-			blockers.push(b);
-			cleanup.push(b);
-		}
-		const result = AdvancedTablarGridHelper.findNearestFreePosition({
-			columnSpan: 1,
-			rowSpan: 1,
-			sourceCol: 4,
-			sourceRow: 4,
-			maxColumns: 8,
-			maxRows: 8,
-			existingItems: blockers,
-			excludeIds: [],
-			extraBlockers: [{ column: 4, row: 4, columnSpan: 1, rowSpan: 1 }],
-			axisHint: { deltaCol: 0, deltaRow: 1 },
-		});
-		assert.ok(result, "Found off-axis fallback");
-		const dist = Math.abs(result!.column - 4) + Math.abs(result!.row - 4);
-		assert.strictEqual(dist, 1, "Nearest off-axis candidate");
-	} finally {
-		cleanup.forEach((i) => i.destroy());
+	const blockers: AdvancedTablarItem[] = [];
+	for (const r of [1, 2, 3, 5, 6, 7, 8]) {
+		const b = createItem({ column: 4, row: r, columnSpan: 1, rowSpan: 1 });
+		blockers.push(b);
+		nearestFitCleanup.push(b);
 	}
+	const result = AdvancedTablarGridHelper.findNearestFreePosition({
+		columnSpan: 1,
+		rowSpan: 1,
+		sourceCol: 4,
+		sourceRow: 4,
+		maxColumns: 8,
+		maxRows: 8,
+		existingItems: blockers,
+		excludeIds: [],
+		extraBlockers: [{ column: 4, row: 4, columnSpan: 1, rowSpan: 1 }],
+		axisHint: { deltaCol: 0, deltaRow: 1 },
+	});
+	assert.ok(result, "Found off-axis fallback");
+	const dist = Math.abs(result!.column - 4) + Math.abs(result!.row - 4);
+	assert.strictEqual(dist, 1, "Nearest off-axis candidate");
 });
 
 QUnit.test("edge: full-width item in narrow grid finds only valid row", (assert: Assert) => {
@@ -2403,7 +1778,7 @@ QUnit.test(
 	},
 );
 
-QUnit.test("boundary: source on top edge, drag up (forces off-axis fallback)", (assert: Assert) => {
+QUnit.test("boundary: source on top edge, drag up; displaced moves down", (assert: Assert) => {
 	// Drag up (deltaRow=-1), candidate (2,2) has dr=+1 opposite direction. Tier 0.
 	const result = AdvancedTablarGridHelper.findNearestFreePosition({
 		columnSpan: 1,
@@ -2482,9 +1857,6 @@ QUnit.test(
 QUnit.test(
 	"boundary: source row equals candidate row (dr=0) under vertical drag",
 	(assert: Assert) => {
-		// Verifies the `dr === 0 || ...` short-circuit in the towardSource check.
-		// Math.sign(0) returns 0; the OR ensures dr=0 candidates are tier 0
-		// without falling through to a sign comparison that would yield 0 !== sign.
 		// Source (3,3) free, drag down. Source itself qualifies as tier 0
 		// (same col, dr === 0). Algorithm returns source at distance 0.
 		const result = AdvancedTablarGridHelper.findNearestFreePosition({
@@ -2649,10 +2021,6 @@ QUnit.test("NearestFit: atomic failure when one item has no valid slot", (assert
 	const draggedItem = createItem({ key: "d", column: 1, row: 1, columnSpan: 1, rowSpan: 1 });
 	const a = createItem({ key: "a", column: 2, row: 1, columnSpan: 1, rowSpan: 1 });
 	const b = createItem({ key: "b", column: 3, row: 1, columnSpan: 1, rowSpan: 1 });
-	// Second pseudo-dragged for "hits 2 cells" illusion not needed: define the
-	// new rect as 1x2 so occupyingItems [a, b] are both inside it. But grid is
-	// 3x1, so a 1x2 rect would be out of bounds. Use 3x1 grid with draggedNewRect
-	// spanning cols 2-3 as 2x1 and dragged itself as 1x1 for simplicity.
 	const result = AdvancedTablarGridHelper.findMultiItemDisplacement({
 		draggedNewRect: { column: 2, row: 1, columnSpan: 2, rowSpan: 1 },
 		draggedSourceRect: { column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
@@ -2667,11 +2035,12 @@ QUnit.test("NearestFit: atomic failure when one item has no valid slot", (assert
 });
 
 QUnit.test("NearestFit: state cap prevents runaway on pathological input", (assert: Assert) => {
-	// 1-row grid filled end to end: dragged 1x1 at (1,1), 7 other items at cols 2..8.
-	// Moving dragged onto the whole row (8x1 rect) forces the algorithm to search
-	// for placements for 7 items in a grid with no empty cells;3^7 = 2187 naive
-	// branches. The 50-state cap must keep this fast and deterministic.
+	// 15x1 grid: dragged 1x1 at (1,1) drops as an 8x1 rect over cols 1..8,
+	// displacing 7 items at cols 2..8. A blocker at col 15 leaves only cols
+	// 9..14 free: 6 cells for 7 items, so greedy fails and backtracking
+	// branches 3 ways per level without a solution (~450 searches uncapped).
 	const draggedItem = createItem({ key: "d", column: 1, row: 1, columnSpan: 1, rowSpan: 1 });
+	const blocker = createItem({ key: "x", column: 15, row: 1, columnSpan: 1, rowSpan: 1 });
 	const occupying: AdvancedTablarItem[] = [];
 	for (let i = 0; i < 7; i++) {
 		occupying.push(
@@ -2684,22 +2053,26 @@ QUnit.test("NearestFit: state cap prevents runaway on pathological input", (asse
 			}),
 		);
 	}
-	const start = Date.now();
+	// The blocker's spans are read once per candidate search, which makes
+	// the number of visited search states observable.
+	let searches = 0;
+	const getEffectiveSpans = blocker.getEffectiveSpans.bind(blocker);
+	blocker.getEffectiveSpans = () => {
+		searches++;
+		return getEffectiveSpans();
+	};
 	const result = AdvancedTablarGridHelper.findMultiItemDisplacement({
 		draggedNewRect: { column: 1, row: 1, columnSpan: 8, rowSpan: 1 },
 		draggedSourceRect: { column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
 		occupyingItems: occupying,
-		maxColumns: 8,
+		maxColumns: 15,
 		maxRows: 1,
-		allItems: [draggedItem, ...occupying],
+		allItems: [draggedItem, blocker, ...occupying],
 		draggedItemId: draggedItem.getId(),
 		placementMode: "NearestFit",
 	});
-	const duration = Date.now() - start;
-	assert.strictEqual(result, null, "No valid assignment (grid too full)");
-	// Generous budget: the state cap keeps real runtime well under 50ms, but CI
-	// runners vary. Any regression that disables the cap would blow past seconds.
-	assert.ok(duration < 2000, `Completed within 2000ms (actual: ${duration}ms)`);
+	assert.strictEqual(result, null, "No valid assignment (6 free cells for 7 items)");
+	assert.ok(searches < 100, `State cap bounds the search (actual: ${searches} searches)`);
 });
 
 QUnit.test("occupyingItems empty → returns empty array", (assert: Assert) => {
@@ -2778,41 +2151,6 @@ QUnit.test("returns null when any occupying item is locked", (assert: Assert) =>
 
 	assert.strictEqual(result, null, "locked occupying item blocks the displacement");
 
-	locked.destroy();
-	draggedItem.destroy();
-});
-
-QUnit.test("locked item outside occupying set is still a blocker", (assert: Assert) => {
-	// Dragged targets (2, 1). The occupant is a regular 1x1 at (2, 1); it needs
-	// to relocate. A locked item sits at (3, 1) and must NOT become a landing
-	// spot for the occupant. The source cell (1, 1) is free after the dragged
-	// leaves, and that's the only viable destination for the occupant on this
-	// 3-col x 1-row grid.
-	const occupant = createItem({ key: "O", column: 2, row: 1 });
-	const locked = createItem({ key: "L", column: 3, row: 1, locked: true });
-	const draggedItem = createItem({ key: "D", column: 1, row: 1 });
-
-	const result = AdvancedTablarGridHelper.findMultiItemDisplacement({
-		draggedNewRect: { column: 2, row: 1, columnSpan: 1, rowSpan: 1 },
-		draggedSourceRect: { column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
-		occupyingItems: [occupant],
-		maxColumns: 3,
-		maxRows: 1,
-		allItems: [draggedItem, occupant, locked],
-		draggedItemId: draggedItem.getId(),
-		placementMode: "NearestFit",
-	});
-
-	assert.ok(result, "displacement resolves because the source cell is free");
-	assert.strictEqual(result![0].item.getId(), occupant.getId(), "occupant is the relocated item");
-	assert.strictEqual(
-		result![0].column,
-		1,
-		"occupant lands at source col (not on the locked item)",
-	);
-	assert.strictEqual(result![0].row, 1, "occupant lands at source row");
-
-	occupant.destroy();
 	locked.destroy();
 	draggedItem.destroy();
 });

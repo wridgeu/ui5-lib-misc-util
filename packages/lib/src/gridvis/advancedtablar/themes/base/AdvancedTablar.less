@@ -82,10 +82,10 @@
  *
  * The header (title / subtitle, or a consumer-filled `header`
  * aggregation) renders ABOVE the bordered shell, start-aligned by default
- * (flow-relative; left in LTR, right in RTL). State on the shell
- * (`state="success"` etc.) applies a CSS class suffix
- * `ui5MiscUtilAdvancedTablar__shell--{state}`; built-in visuals ship for
- * the four `sap.ui.core.ValueState` values only.
+ * (flow-relative; left in LTR, right in RTL). Item state
+ * (`AdvancedTablarItem` `state="success"` etc.) applies the CSS class suffix
+ * `ui5MiscUtilAdvancedTablarCell--{state}`; built-in visuals ship for the
+ * four lowercase `sap.ui.core.ValueState` names only.
  */
 
 // Consumers override these defaults by declaring their own CSS via
@@ -239,7 +239,7 @@
 	border: 0;
 }
 
-// Inner grid: the actual CSS Grid with role=grid. Tracks are set inline
+// Inner grid: the actual CSS Grid with role=list. Tracks are set inline
 // by the renderer. `position: relative` anchors the indicator overlay
 // (absolutely-positioned child) against the grid's content area so its
 // tracks line up 1:1 with the real cells. `flex: 1 1 auto` lets the grid
@@ -402,7 +402,8 @@
 	grid-auto-rows: 0;
 }
 
-.ui5MiscUtilAdvancedTablarDropIndicator {
+.ui5MiscUtilAdvancedTablarDropIndicator,
+.ui5MiscUtilAdvancedTablarSwapDestination {
 	border: 2px dashed transparent;
 	border-radius: var(
 		--ui5MiscUtilAdvancedTablarCell-borderRadius,
@@ -474,31 +475,7 @@
 
 // Swap destination: where the displaced item will land
 .ui5MiscUtilAdvancedTablarSwapDestination {
-	border: 2px dashed transparent;
-	border-radius: var(
-		--ui5MiscUtilAdvancedTablarCell-borderRadius,
-		var(--ui5MiscUtilAdvancedTablar-cellRadiusDefault)
-	);
-	pointer-events: none;
-	box-sizing: border-box;
-	z-index: 1;
-	transition:
-		border-color 0.15s ease,
-		background 0.15s ease;
 	display: none;
-	align-items: center;
-	justify-content: center;
-	padding: 0 0.25rem;
-	font-size: var(--sapFontSmallSize);
-	font-weight: bold;
-	text-transform: uppercase;
-	letter-spacing: 0.05em;
-	opacity: 0.85;
-	min-width: 0;
-	min-height: 0;
-	overflow: hidden;
-	white-space: nowrap;
-	text-overflow: ellipsis;
 	border-color: var(--sapInformationBorderColor);
 	background: color-mix(in srgb, var(--sapInformationColor) 10%, transparent);
 	color: var(--sapInformationColor);
@@ -529,6 +506,9 @@
 	cursor: nwse-resize;
 	opacity: 0;
 	pointer-events: auto;
+	// Keeps touch drags on the grip from being claimed for browser panning,
+	// which would fire pointercancel mid-resize.
+	touch-action: none;
 	transition: opacity 120ms ease-out;
 	color: var(--sapContent_IconColor);
 	font-family: "SAP-icons";

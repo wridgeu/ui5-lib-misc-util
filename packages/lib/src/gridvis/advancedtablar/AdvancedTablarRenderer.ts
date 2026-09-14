@@ -1,5 +1,6 @@
 import type RenderManager from "sap/ui/core/RenderManager";
 import type Control from "sap/ui/core/Control";
+import LabelEnablement from "sap/ui/core/LabelEnablement";
 import Renderer from "sap/ui/core/Renderer";
 import { TextDirection } from "sap/ui/core/library";
 import Log from "sap/base/Log";
@@ -20,16 +21,18 @@ function isFlexibleTrack(value: string): boolean {
 
 /**
  * Wrap a track-size value in `minmax(0, …)` unless the consumer already used
- * `minmax()` themselves. The effect:
+ * `minmax()` or `fit-content()` themselves. The effect:
  *  - When the container is large enough, tracks size to the declared value
  *    (e.g. `8rem` → tracks are exactly `8rem`).
  *  - When the container is too small to fit the sum of tracks + gaps,
  *    tracks shrink proportionally instead of overflowing.
  * `minmax(0, 1fr)` is equivalent to `1fr`; `minmax(0, auto)` is equivalent to
  * `auto`, so the wrap is a no-op for flexible / content-driven tracks.
+ * `fit-content()` is not a valid `minmax()` argument, and wrapping it would
+ * make the browser drop the whole grid-template declaration.
  */
 function safeTrack(value: string): string {
-	return value.includes("minmax") ? value : `minmax(0, ${value})`;
+	return /minmax|fit-content/.test(value) ? value : `minmax(0, ${value})`;
 }
 
 /**
@@ -63,7 +66,7 @@ const AdvancedTablarRenderer = {
 	apiVersion: 4,
 
 	render(rm: RenderManager, control: AdvancedTablar): void {
-		AdvancedTablarRenderer.renderOuter(rm, control);
+		this.renderOuter(rm, control);
 	},
 
 	/**
@@ -95,8 +98,8 @@ const AdvancedTablarRenderer = {
 		if (height) rm.style("height", height);
 		rm.openEnd();
 
-		AdvancedTablarRenderer.renderHeader(rm, control);
-		AdvancedTablarRenderer.renderShell(rm, control);
+		this.renderHeader(rm, control);
+		this.renderShell(rm, control);
 
 		rm.close("div");
 	},
@@ -110,31 +113,34 @@ const AdvancedTablarRenderer = {
 	renderHeader(rm: RenderManager, control: AdvancedTablar): void {
 		const customHeader = control.getHeader();
 		if (customHeader.length > 0) {
-			AdvancedTablarRenderer._renderHeaderAggregation(rm, control, customHeader);
+			this._renderHeaderAggregation(rm, control, customHeader);
 			return;
 		}
 		const title = control.getTitle();
 		if (title === "") {
 			return;
 		}
-		AdvancedTablarRenderer._renderHeaderProperties(rm, control, title);
+		this._renderHeaderProperties(rm, control, title);
 	},
 
 	/**
 	 * Shell: bordered container body. Carries the design variant class and
 	 * becomes `role=region` when at least one accessible-name source is
 	 * present: the internal header id (from `title` or the `header`
-	 * aggregation) or the `ariaLabelledBy` association. Without a label
-	 * source the shell renders as a plain div, because an unnamed region
-	 * landmark is an ARIA 1.2 / APG violation. The association ids are
-	 * merged in automatically via `rm.accessibilityState(control, …)` when
-	 * the role is set. Delegates list layout to `renderGrid`.
+	 * aggregation), the `ariaLabelledBy` association, or a Label whose
+	 * `labelFor` targets the control. Without a label source the shell
+	 * renders as a plain div, because an unnamed region landmark is an
+	 * ARIA 1.2 / APG violation. The association and Label ids are merged in
+	 * automatically via `rm.accessibilityState(control, …)`. Delegates list
+	 * layout to `renderGrid`.
 	 */
 	renderShell(rm: RenderManager, control: AdvancedTablar): void {
 		const design = control.getDesign();
 		const isSharp = control.getCornerShape() === "Sharp";
-		const headerId = AdvancedTablarRenderer._headerIdIfPresent(control);
-		const hasExternalLabel = control.getAriaLabelledBy().length > 0;
+		const headerId = this._headerIdIfPresent(control);
+		const hasExternalLabel =
+			control.getAriaLabelledBy().length > 0 ||
+			LabelEnablement.getReferencingLabels(control).length > 0;
 
 		rm.openStart("div", `${control.getId()}-shell`)
 			.class("ui5MiscUtilAdvancedTablar__shell")
@@ -148,7 +154,7 @@ const AdvancedTablarRenderer = {
 		rm.accessibilityState(control, shellA11y);
 		rm.openEnd();
 
-		AdvancedTablarRenderer.renderGrid(rm, control);
+		this.renderGrid(rm, control);
 
 		rm.close("div");
 	},
@@ -218,29 +224,32 @@ const AdvancedTablarRenderer = {
 		for (let itemIndex = 0; itemIndex < items.length; itemIndex++) {
 			const item = items[itemIndex];
 			const spans = item.getEffectiveSpans();
-			const rotated = rotateCoordinates(
-				item.getColumn(),
-				item.getRow(),
-				spans.columnSpan,
-				spans.rowSpan,
-				columns,
-				rows,
-				rotation,
-			);
 			// Clamp the visual footprint to the grid bounds so a misconfigured
 			// item never paints past the explicit tracks (which would let CSS
 			// Grid auto-create implicit tracks and let the cell visually
 			// overflow). Clamping keeps the canvas tidy; the warning makes
-			// the misconfiguration discoverable.
-			let clampedColumnSpan = rotated.columnSpan;
-			let clampedRowSpan = rotated.rowSpan;
-			if (rotated.column + clampedColumnSpan - 1 > physicalCols) {
-				clampedColumnSpan = Math.max(1, physicalCols - rotated.column + 1);
+			// the misconfiguration discoverable. The clamp runs on logical
+			// spans before rotating: under control rotation an overflow past
+			// the logical end maps to a physical start <= 0, which a
+			// physical-space check would miss.
+			let clampedColumnSpan = spans.columnSpan;
+			let clampedRowSpan = spans.rowSpan;
+			if (item.getColumn() + clampedColumnSpan - 1 > columns) {
+				clampedColumnSpan = Math.max(1, columns - item.getColumn() + 1);
 			}
-			if (rotated.row + clampedRowSpan - 1 > physicalRows) {
-				clampedRowSpan = Math.max(1, physicalRows - rotated.row + 1);
+			if (item.getRow() + clampedRowSpan - 1 > rows) {
+				clampedRowSpan = Math.max(1, rows - item.getRow() + 1);
 			}
-			if (clampedColumnSpan !== rotated.columnSpan || clampedRowSpan !== rotated.rowSpan) {
+			const rotated = rotateCoordinates(
+				item.getColumn(),
+				item.getRow(),
+				clampedColumnSpan,
+				clampedRowSpan,
+				columns,
+				rows,
+				rotation,
+			);
+			if (clampedColumnSpan !== spans.columnSpan || clampedRowSpan !== spans.rowSpan) {
 				const itemRotationNote = item.getRotation()
 					? `, item rotation ${item.getRotation()}°`
 					: "";
@@ -271,18 +280,16 @@ const AdvancedTablarRenderer = {
 					posinset: itemIndex + 1,
 					setsize: items.length,
 				});
-			if (control.getDragDropEnabled()) {
-				// WCAG 2.1.4 exception "active only on focus" applies: the
-				// `R` rotation only fires when a cell has focus, so the
-				// single-letter shortcut is conformant.
-				rm.attr("aria-keyshortcuts", "r");
-			}
+			// WCAG 2.1.4 exception "active only on focus" applies: the
+			// `R` rotation only fires when a cell has focus, so the
+			// single-letter shortcut is conformant.
+			rm.attr("aria-keyshortcuts", "r");
 			rm.class("ui5MiscUtilAdvancedTablarCell");
 			if (item.getState()) rm.class(`ui5MiscUtilAdvancedTablarCell--${item.getState()}`);
 			if (isSharp) rm.class("ui5MiscUtilAdvancedTablarCell--sharp");
 			if (item.getLocked()) rm.class("ui5MiscUtilAdvancedTablarCell--locked");
-			rm.style("grid-column", `${rotated.column} / span ${clampedColumnSpan}`)
-				.style("grid-row", `${rotated.row} / span ${clampedRowSpan}`)
+			rm.style("grid-column", `${rotated.column} / span ${rotated.columnSpan}`)
+				.style("grid-row", `${rotated.row} / span ${rotated.rowSpan}`)
 				.openEnd();
 
 			// Render content: custom content or default title/subtitle
@@ -337,7 +344,7 @@ const AdvancedTablarRenderer = {
 			rm.close("div");
 		}
 
-		AdvancedTablarRenderer.renderIndicatorOverlay(rm, control);
+		this.renderIndicatorOverlay(rm, control);
 
 		rm.close("div"); // .ui5MiscUtilAdvancedTablar__grid
 	},
@@ -346,13 +353,14 @@ const AdvancedTablarRenderer = {
 	 * Renders the drop-indicator overlay as the grid's last child, with the
 	 * primary drop-indicator emitted up front in `--hidden` state.
 	 * `AdvancedTablar` toggles visibility, position, and text via
-	 * `_updateDropIndicator` / `_clearDropIndicator` without ever creating or
+	 * `_updateDropIndicator` / `_removeDropIndicator` without ever creating or
 	 * removing the indicator DOM, so the element is always renderer-owned and
 	 * survives apiVersion 4 in-place patching by construction. Swap-destination
 	 * overlays remain dynamically created per displaced item; they are cleared
-	 * explicitly in `_clearDropIndicator` and on re-render. Grid-template and
-	 * padding are synced from the grid's computed styles on first drag so the
-	 * overlay tracks align 1:1 with the real grid.
+	 * explicitly in `_removeDropIndicator` and on re-render. Grid-template and
+	 * padding are synced from the grid's computed styles on every indicator
+	 * update (`_resolveDropIndicatorEl`) so the overlay tracks align 1:1 with
+	 * the real grid.
 	 *
 	 * Exposed as a separate renderer method so subclasses can extend the
 	 * overlay (e.g. add screen-reader affordances, structural wrappers) by

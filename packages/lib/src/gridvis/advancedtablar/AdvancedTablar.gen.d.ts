@@ -88,7 +88,7 @@ declare module "./AdvancedTablar" {
         override the grid-template on the AdvancedTablar root with higher-specificity
         CSS (`.myClass.ui5MiscUtilAdvancedTablar { grid-template-columns: ... }`) or
         pass an already-`minmax()`-wrapped value; the renderer skips its
-        wrap when `minmax` is already present.
+        wrap when `minmax` or `fit-content` is already present.
          */
         cellWidth?: cssgrid.CSSGridTrack | PropertyBindingInfo | `{${string}}`;
 
@@ -184,8 +184,9 @@ declare module "./AdvancedTablar" {
         Signature:
         `(draggedItem, column, row, occupyingItems, displacedPlacements) => boolean`.
         Returns true to allow or false to block. When blocked, the
-        indicator shows "blocked". The dropRequested event still fires
-        for event-based handling.
+        indicator shows "blocked". For mouse drops the dropRequested
+        event still fires with `action: "blocked"`; a blocked keyboard
+        drop only announces and keeps the drag active.
         
         `occupyingItems` lists the items already inside the drop
         footprint; empty for a plain move, populated when a swap is on
@@ -571,7 +572,7 @@ declare module "./AdvancedTablar" {
         override the grid-template on the AdvancedTablar root with higher-specificity
         CSS (`.myClass.ui5MiscUtilAdvancedTablar { grid-template-columns: ... }`) or
         pass an already-`minmax()`-wrapped value; the renderer skips its
-        wrap when `minmax` is already present.
+        wrap when `minmax` or `fit-content` is already present.
          *
          * Default value is: "1fr"
          * @returns Value of property "cellWidth"
@@ -590,7 +591,7 @@ declare module "./AdvancedTablar" {
         override the grid-template on the AdvancedTablar root with higher-specificity
         CSS (`.myClass.ui5MiscUtilAdvancedTablar { grid-template-columns: ... }`) or
         pass an already-`minmax()`-wrapped value; the renderer skips its
-        wrap when `minmax` is already present.
+        wrap when `minmax` or `fit-content` is already present.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -946,8 +947,9 @@ declare module "./AdvancedTablar" {
         Signature:
         `(draggedItem, column, row, occupyingItems, displacedPlacements) => boolean`.
         Returns true to allow or false to block. When blocked, the
-        indicator shows "blocked". The dropRequested event still fires
-        for event-based handling.
+        indicator shows "blocked". For mouse drops the dropRequested
+        event still fires with `action: "blocked"`; a blocked keyboard
+        drop only announces and keeps the drag active.
         
         `occupyingItems` lists the items already inside the drop
         footprint; empty for a plain move, populated when a swap is on
@@ -968,8 +970,9 @@ declare module "./AdvancedTablar" {
         Signature:
         `(draggedItem, column, row, occupyingItems, displacedPlacements) => boolean`.
         Returns true to allow or false to block. When blocked, the
-        indicator shows "blocked". The dropRequested event still fires
-        for event-based handling.
+        indicator shows "blocked". For mouse drops the dropRequested
+        event still fires with `action: "blocked"`; a blocked keyboard
+        drop only announces and keeps the drag active.
         
         `occupyingItems` lists the items already inside the drop
         footprint; empty for a plain move, populated when a swap is on

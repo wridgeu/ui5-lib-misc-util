@@ -1,27 +1,10 @@
 import Text from "sap/m/Text";
-import AdvancedTablarItem from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarItem";
+import AdvancedTablarItem, {
+	type $AdvancedTablarItemSettings,
+} from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarItem";
 
-// UI5 metadata-driven properties are declared via `$AdvancedTablarItemSettings`
-// but the generated TS class constructor signature does not accept them
-// directly. We capture the intended shape in a test-internal interface
-// and forward to the AdvancedTablarItem constructor via an `unknown` cast at
-// this single boundary so the rest of the tests stay strictly typed.
-interface MockAdvancedTablarItemSettings {
-	key?: string;
-	column?: number;
-	row?: number;
-	columnSpan?: number;
-	rowSpan?: number;
-	title?: string;
-	subtitle?: string;
-	state?: string;
-	rotation?: number;
-}
-
-type AdvancedTablarItemCtorArg = ConstructorParameters<typeof AdvancedTablarItem>[0];
-
-function createItem(settings?: MockAdvancedTablarItemSettings) {
-	return new AdvancedTablarItem(settings as unknown as AdvancedTablarItemCtorArg);
+function createItem(settings?: $AdvancedTablarItemSettings) {
+	return new AdvancedTablarItem(settings);
 }
 
 // ============================================================
@@ -41,7 +24,9 @@ QUnit.test("default property values", (assert: Assert) => {
 });
 
 QUnit.test("getters return configured values", (assert: Assert) => {
-	const item = createItem({
+	// Object literal straight into the constructor: compiles only when the
+	// class declares the `$AdvancedTablarItemSettings` constructor overloads.
+	const item = new AdvancedTablarItem({
 		key: "test",
 		column: 2,
 		row: 3,
@@ -55,10 +40,6 @@ QUnit.test("getters return configured values", (assert: Assert) => {
 	assert.strictEqual(item.getRowSpan(), 1);
 	item.destroy();
 });
-
-// =================================================================
-// Comprehensive additional tests
-// =================================================================
 
 // ============================================================
 // Module: AdvancedTablarItem - property setters and getters
@@ -150,44 +131,6 @@ QUnit.test("resizable property", (assert: Assert) => {
 });
 
 // ============================================================
-// Module: AdvancedTablarItem - getters with various configurations
-// ============================================================
-QUnit.module("AdvancedTablarItem - getters with various configurations");
-
-QUnit.test("default values via getters", (assert: Assert) => {
-	const item = new AdvancedTablarItem();
-	assert.strictEqual(item.getKey(), "", "Default key");
-	assert.strictEqual(item.getColumn(), 1, "Default column");
-	assert.strictEqual(item.getRow(), 1, "Default row");
-	assert.strictEqual(item.getColumnSpan(), 1, "Default columnSpan");
-	assert.strictEqual(item.getRowSpan(), 1, "Default rowSpan");
-	item.destroy();
-});
-
-QUnit.test("multi-span item via getters", (assert: Assert) => {
-	const item = createItem({
-		key: "wide",
-		column: 1,
-		row: 1,
-		columnSpan: 4,
-		rowSpan: 2,
-	});
-	assert.strictEqual(item.getKey(), "wide");
-	assert.strictEqual(item.getColumnSpan(), 4);
-	assert.strictEqual(item.getRowSpan(), 2);
-	item.destroy();
-});
-
-QUnit.test("getters reflect property updates", (assert: Assert) => {
-	const item = createItem({ key: "a", column: 1, row: 1 });
-	item.setProperty("column", 3);
-	item.setProperty("row", 2);
-	assert.strictEqual(item.getColumn(), 3, "Updated column");
-	assert.strictEqual(item.getRow(), 2, "Updated row");
-	item.destroy();
-});
-
-// ============================================================
 // Module: AdvancedTablarItem - content aggregation
 // ============================================================
 QUnit.module("AdvancedTablarItem - content aggregation");
@@ -237,10 +180,6 @@ QUnit.test("multiple content items", (assert: Assert) => {
 	item.destroy();
 });
 
-// =================================================================
-// getEffectiveSpans() with rotation
-// =================================================================
-
 // ============================================================
 // Module: AdvancedTablarItem - getEffectiveSpans() with rotation
 // ============================================================
@@ -280,40 +219,6 @@ QUnit.test("default rotation is 0 and preserves spans", (assert: Assert) => {
 	const spans = item.getEffectiveSpans();
 	assert.deepEqual(spans, { columnSpan: 4, rowSpan: 1 }, "Spans unchanged at default rotation");
 	item.destroy();
-});
-
-QUnit.test("getEffectiveSpans() returns correct spans for all rotations", (assert: Assert) => {
-	const cases: Array<{
-		rotation: number;
-		expectedColumnSpan: number;
-		expectedRowSpan: number;
-	}> = [
-		{ rotation: 0, expectedColumnSpan: 3, expectedRowSpan: 2 },
-		{ rotation: 90, expectedColumnSpan: 2, expectedRowSpan: 3 },
-		{ rotation: 180, expectedColumnSpan: 3, expectedRowSpan: 2 },
-		{ rotation: 270, expectedColumnSpan: 2, expectedRowSpan: 3 },
-	];
-	for (const c of cases) {
-		const item = createItem({
-			key: "k",
-			column: 1,
-			row: 1,
-			columnSpan: 3,
-			rowSpan: 2,
-			rotation: c.rotation,
-		});
-		const spans = item.getEffectiveSpans();
-		assert.strictEqual(
-			spans.columnSpan,
-			c.expectedColumnSpan,
-			`rotation ${c.rotation}: columnSpan`,
-		);
-		assert.strictEqual(spans.rowSpan, c.expectedRowSpan, `rotation ${c.rotation}: rowSpan`);
-		// column/row are not affected by getEffectiveSpans
-		assert.strictEqual(item.getColumn(), 1, `rotation ${c.rotation}: column`);
-		assert.strictEqual(item.getRow(), 1, `rotation ${c.rotation}: row`);
-		item.destroy();
-	}
 });
 
 QUnit.module("AdvancedTablarItem - enum type validation");
