@@ -1,6 +1,7 @@
 ---
 status: completed
 date: 2026-09-13
+note: The gen.d.ts drift cause (serve-time `jsdoc` default) and the wdio test runner gap were both fixed later on this branch in 706f246.
 ---
 
 # UI5 Modernization Summary

@@ -151,7 +151,7 @@ See: [`controller/dialogs/DispatchedMessagesDialogController.controller.ts`](web
 - `onClose` on the demo's `AbstractDialogController` subclasses is a UI5-conventional button-press handler bound in the fragment XML, not a lifecycle hook. The manager invokes exactly five hooks: `onData`, `onInit`, `onBeforeRendering`, `onAfterRendering`, `onExit`. Close-path teardown belongs in `onExit`.
 - For initial focus, prefer the declarative `initialFocus` association on `<Dialog>` (or the auto-fallback to the first focusable element). Do not use `onAfterRendering` for focus calls: it runs synchronously after `dialog.open()` and before UI5's own focus assignment, so the focus you set there gets overwritten. When the target depends on data, wire `provider.on("afterOpen", ...)` instead.
 - `DialogManager.open()` after the manager is destroyed throws an `Error`. This protects against late-arriving callbacks (delayed promise resolutions, queued events) that try to open a dialog after `Component.exit()` has already torn the manager down. Guard with an `_destroyed` flag on the controller if your code path can race the exit hook.
-- `dependentTarget` controls the dialog's parent in the control hierarchy and therefore which models propagate. The default `"rootView"` inherits the view's models (`i18n`, OData/JSON, etc.). `"control"` requires `dockingControl` to be passed and inherits its models; if `dockingControl` is omitted the option silently behaves like `"none"`. `"none"` skips `addDependent()` entirely, so view-level models do not propagate and the consumer must `setModel()` explicitly on the dialog for every model the bindings reach for, including `i18n`. Independent of `dependentTarget`, a `Popover` or `ResponsivePopover` fragment root requires `dockingControl`: without it `open()` rejects, and `DialogManager` logs the error and destroys the provider.
+- `dependentTarget` controls the dialog's parent in the control hierarchy and therefore which models propagate. The default `"rootView"` inherits the view's models (`i18n`, OData/JSON, etc.). `"control"` requires `dockingControl` to be passed and inherits its models; if `dockingControl` is omitted the option silently behaves like `"none"`. `"none"` skips `addDependent()` entirely, so view-level models do not propagate and the consumer must `setModel()` explicitly on the dialog for every model the bindings reach for, including `i18n`.
 
 ---
 
@@ -461,7 +461,13 @@ class DemoMessageParser extends ODataMessageParser {
 		const headers = (oResponse as { headers?: Record<string, string> }).headers ?? {};
 		const raw = headers["x-demo-messages"];
 		if (!raw) return;
-		const entries = JSON.parse(raw) as IDemoHeaderMessage[];
+		let entries: IDemoHeaderMessage[];
+		try {
+			entries = JSON.parse(raw) as IDemoHeaderMessage[];
+		} catch {
+			return;
+		}
+		if (!Array.isArray(entries) || entries.length === 0) return;
 		const processor = this.getProcessor();
 		const messages = entries.map(
 			(entry) =>
@@ -831,13 +837,6 @@ End-to-end shape of a scanner-driven Fiori screen. `ScannerInput` captures the s
 
 Wire the handler from XML with `submit` on the `ScannerInput`, plus `clearOnSubmit="true"` for rapid repeat scans (see [Recipe: clearOnSubmit for rapid repeat-scan workflows](#recipe-clearonsubmit-for-rapid-repeat-scan-workflows)).
 
-#### What this does
-
-- **OData read returns a typed Promise.** Resolves to the entity body; rejects with `V2ODataError`. See [lib README § odata](../lib/README.md#odata).
-- **Error display goes through `handleHttpError`.** Categorizes by HTTP status, logs once with the category prefix, routes through `show()`. See [lib README § HTTP error categorization](../lib/README.md#http-error-categorization).
-- **`afterClose` is the dialog's universal close signal.** ESC, the close button, and router navigation all flow through it. See [lib README § Initial focus on open](../lib/README.md#initial-focus-on-open) for the symmetric initial-focus pattern.
-- **`focusHandler.set()` queues to end-of-tick.** The scanner refocus runs after the dialog's close animation drops the modal layer. See [lib README § focus](../lib/README.md#focus).
-
 #### Pitfalls
 
 - **Duplicate scans firing twice.** `ScannerInput` does not de-duplicate Enter by default. If the device profile injects redundant Enter suffixes, set `debounceMs` on the control instead of guarding in the handler. See [lib README § scanner](../lib/README.md#scanner).
@@ -1072,7 +1071,7 @@ For richer header content (a status badge next to the title, icons, a custom lay
 </advancedtablar:AdvancedTablar>
 ```
 
-The shell is promoted to `role=region` only when a label source is present (`title`, `header` aggregation, the `ariaLabelledBy` association, or a `Label` pointing at the control via `labelFor`); without any, the shell renders as a plain div so the landmarks list does not contain an unnamed region. When labelled, `aria-labelledby` points at the header id and appends any `ariaLabelledBy` and referencing `Label` ids. The `__grid` inside carries `role=list`; item cells carry `role=listitem` with `aria-posinset` / `aria-setsize` (matching `sap.f.GridContainer`). Design variants live on the shell: `.ui5MiscUtilAdvancedTablar__shell--design-{variant}`.
+Accessibility contract: [lib README § Outer shell header](../lib/README.md#outer-shell-header).
 
 ### Recipe: rotation-aware custom content
 

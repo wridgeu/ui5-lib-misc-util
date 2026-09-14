@@ -303,7 +303,7 @@ export default class CreateItemController extends AbstractDialogController {
 }
 ```
 
-UI5 names button-press handlers with the same `on…` prefix as the lifecycle hooks, so a button handler like `onSave` and a hook like `onInit` look superficially alike. Only the five names enumerated above are hooks the manager invokes; everything else is a regular method wired by name from the fragment XML (`<Button press="onSave"/>`).
+UI5 names button-press handlers with the same `on…` prefix as the lifecycle hooks, so a button handler like `onSave` and a hook like `onInit` look superficially alike. Only the five names enumerated above are hooks the manager invokes; everything else is a regular method wired by name from the fragment XML (`<Button press=".onSave"/>`).
 
 Fragments that do not declare a `controllerName` run against the root view's controller. In that case, do not extend `AbstractDialogController`: the manager will not call its lifecycle hooks, and the owning controller already has access to the dialog via `this.byId("<id>--<dialogLocalId>")` (fragment controls are prefixed with the fragment id).
 
@@ -329,7 +329,7 @@ public onSimpleConfirmCancel(): void {
 }
 ```
 
-The fragment gives its root a local id (`<Dialog id="dialog">`) and binds its buttons to those handlers (`<Button press="onSimpleConfirmAccept"/>`). No subclass, no separate controller file, no event wiring through the provider; useful for trivial dialogs whose logic naturally lives in the opener.
+The fragment gives its root a local id (`<Dialog id="dialog">`) and binds its buttons to those handlers (`<Button press=".onSimpleConfirmAccept"/>`). No subclass, no separate controller file, no event wiring through the provider; useful for trivial dialogs whose logic naturally lives in the opener.
 
 #### Initial focus on open
 
