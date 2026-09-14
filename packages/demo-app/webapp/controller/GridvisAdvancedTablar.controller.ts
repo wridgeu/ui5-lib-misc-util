@@ -15,7 +15,10 @@ import type {
 	AdvancedTablar$ResizeEvent,
 	AdvancedTablarDragResult,
 } from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablar";
-import type AdvancedTablarItem from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarItem";
+import type {
+	default as AdvancedTablarItem,
+	$AdvancedTablarItemSettings,
+} from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarItem";
 import BaseController from "./BaseController";
 
 /**
@@ -74,6 +77,13 @@ export default class GridvisAdvancedTablar extends BaseController {
 		selectedItemResizable: true,
 		eventLog: "",
 	};
+	// XML-declared state of the Content preset's hardcoded items. They have no
+	// model data to reload, so Reset and re-picking Content re-apply this
+	// snapshot to undo toolbar, rotation and drag-and-drop edits.
+	private readonly contentItemDefaults = new Map<
+		AdvancedTablarItem,
+		$AdvancedTablarItemSettings
+	>();
 
 	public onInit(): void {
 		const advancedtablarModel = new JSONModel(
@@ -83,6 +93,18 @@ export default class GridvisAdvancedTablar extends BaseController {
 
 		const playgroundModel = new JSONModel({ ...GridvisAdvancedTablar.PLAYGROUND_DEFAULTS });
 		this.getView()!.setModel(playgroundModel, "playground");
+
+		for (const item of (this.byId("demoAdvancedTablarCustom") as AdvancedTablar).getItems()) {
+			this.contentItemDefaults.set(item, {
+				column: item.getColumn(),
+				row: item.getRow(),
+				columnSpan: item.getColumnSpan(),
+				rowSpan: item.getRowSpan(),
+				locked: item.getLocked(),
+				resizable: item.getResizable(),
+				rotation: item.getRotation(),
+			});
+		}
 
 		const shortcutsModel = new JSONModel([
 			{ keys: "<span><kbd>Arrow</kbd> keys</span>", description: "Navigate between cells" },
@@ -160,6 +182,23 @@ export default class GridvisAdvancedTablar extends BaseController {
 		if (overflowsCols || overflowsRows) {
 			MessageToast.show(
 				`Span ${newColSpan}x${newRowSpan} at (col ${item.getColumn()}, row ${item.getRow()}) does not fit the ${cols}x${rows} grid. The cell is rendered at the largest fitting span; item data is preserved. Move or shrink other items to make space, then re-apply.`,
+				{ duration: 5000, width: "32rem" },
+			);
+			return;
+		}
+		// Overlap is equally permissive (lib README, Placement contract): the
+		// cells stack silently in paint order. `checkPlacement` is the public way
+		// to ask the control; it expects post-rotation spans, like `eff`.
+		const { collidingItems } = advancedtablar.checkPlacement(
+			item.getColumn(),
+			item.getRow(),
+			eff.columnSpan,
+			eff.rowSpan,
+			item.getId(),
+		);
+		if (collidingItems.length > 0) {
+			MessageToast.show(
+				`Span ${newColSpan}x${newRowSpan} at (col ${item.getColumn()}, row ${item.getRow()}) overlaps ${collidingItems.map((it) => it.getKey()).join(", ")}. Overlapping cells stack in paint order; item data is preserved. Move or shrink other items to make space, then re-apply.`,
 				{ duration: 5000, width: "32rem" },
 			);
 		}
@@ -477,6 +516,12 @@ export default class GridvisAdvancedTablar extends BaseController {
 		if (key === "content") {
 			playgroundModel.setProperty("/cellWidth", "8rem");
 			playgroundModel.setProperty("/cellHeight", "8rem");
+			// The Content tiles need 8rem cells: drop any scenario's container box
+			// and key (the view disables the Scenario select while Content is active).
+			playgroundModel.setProperty("/width", "");
+			playgroundModel.setProperty("/height", "");
+			playgroundModel.setProperty("/scenario", "");
+			this.restoreContentItems();
 		}
 		// Resize preset turns the feature on and uses square cells so the
 		// corner grip drags map cleanly to span deltas
@@ -515,7 +560,14 @@ export default class GridvisAdvancedTablar extends BaseController {
 		// Mute-focus/hover is applied imperatively via CSS classes; the model
 		// reset alone does not strip the class from the controls.
 		this._syncMuteFocusHover();
+		this.restoreContentItems();
 
 		this.logEvent("Layout reset to defaults");
+	}
+
+	private restoreContentItems(): void {
+		for (const [item, settings] of this.contentItemDefaults) {
+			item.applySettings(settings);
+		}
 	}
 }

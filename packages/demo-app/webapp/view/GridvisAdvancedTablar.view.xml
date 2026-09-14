@@ -11,7 +11,7 @@
 						<HBox alignItems="End" wrap="Wrap" class="sapUiTinyMarginBottom">
 							<VBox class="sapUiTinyMarginEnd">
 								<Label text="Scenario" labelFor="scenarioSelect" />
-								<Select id="scenarioSelect" selectedKey="{playground>/scenario}" change=".onScenarioPresetChange" width="14rem">
+								<Select id="scenarioSelect" selectedKey="{playground>/scenario}" enabled="{= ${playground>/activePreset} !== 'content'}" change=".onScenarioPresetChange" width="14rem">
 									<items>
 										<core:Item key="" text="(manual)" />
 										<core:Item key="fluid" text="Fluid (default)" />

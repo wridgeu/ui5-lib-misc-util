@@ -1112,7 +1112,7 @@ const filter = (_draggedItem: AdvancedTablarItem, col: number, row: number) =>
 (this.byId("demoAdvancedTablarCustom") as AdvancedTablar).setDropFilter(filter);
 ```
 
-See: [`GridvisAdvancedTablar.controller.ts` lines 264-267](webapp/controller/GridvisAdvancedTablar.controller.ts#L264-L267). The enclosing `applyNoDropMode` method at line 245 strips prior placeholders and handles the alternative "locked placeholder" mode.
+See: [`GridvisAdvancedTablar.controller.ts` lines 300-303](webapp/controller/GridvisAdvancedTablar.controller.ts#L300-L303). The enclosing `applyNoDropMode` method at line 281 strips prior placeholders and handles the alternative "locked placeholder" mode.
 
 ### Recipe: mute focus and hover
 

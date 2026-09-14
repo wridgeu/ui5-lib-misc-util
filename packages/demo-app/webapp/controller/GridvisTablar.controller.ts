@@ -9,7 +9,10 @@ import type {
 	Tablar$DropEvent,
 	TablarDragResult,
 } from "ui5/misc/util/gridvis/tablar/Tablar";
-import type TablarItem from "ui5/misc/util/gridvis/tablar/TablarItem";
+import type {
+	default as TablarItem,
+	$TablarItemSettings,
+} from "ui5/misc/util/gridvis/tablar/TablarItem";
 import BaseController from "./BaseController";
 
 /**
@@ -59,6 +62,10 @@ export default class GridvisTablar extends BaseController {
 		selectedItemLocked: false,
 		eventLog: "",
 	};
+	// XML-declared state of the Content preset's hardcoded items. They have no
+	// model data to reload, so Reset and re-picking Content re-apply this
+	// snapshot to undo toolbar and drag-and-drop edits.
+	private readonly contentItemDefaults = new Map<TablarItem, $TablarItemSettings>();
 
 	public onInit(): void {
 		const tablarModel = new JSONModel(
@@ -68,6 +75,16 @@ export default class GridvisTablar extends BaseController {
 
 		const playgroundModel = new JSONModel({ ...GridvisTablar.PLAYGROUND_DEFAULTS });
 		this.getView()!.setModel(playgroundModel, "playground");
+
+		for (const item of (this.byId("demoTablarCustom") as Tablar).getItems()) {
+			this.contentItemDefaults.set(item, {
+				column: item.getColumn(),
+				row: item.getRow(),
+				columnSpan: item.getColumnSpan(),
+				rowSpan: item.getRowSpan(),
+				locked: item.getLocked(),
+			});
+		}
 
 		const shortcutsModel = new JSONModel([
 			{ keys: "<span><kbd>Arrow</kbd> keys</span>", description: "Navigate between cells" },
@@ -721,6 +738,12 @@ export default class GridvisTablar extends BaseController {
 		if (key === "content") {
 			playgroundModel.setProperty("/cellWidth", "8rem");
 			playgroundModel.setProperty("/cellHeight", "8rem");
+			// The Content tiles need 8rem cells: drop any scenario's container box
+			// and key (the view disables the Scenario select while Content is active).
+			playgroundModel.setProperty("/width", "");
+			playgroundModel.setProperty("/height", "");
+			playgroundModel.setProperty("/scenario", "");
+			this.restoreContentItems();
 		}
 		tablarModel.setProperty("/items", layout.items);
 		playgroundModel.setProperty("/selectedItemKey", "");
@@ -743,7 +766,14 @@ export default class GridvisTablar extends BaseController {
 
 		// Clear any active dropFilter and strip stale placeholders.
 		this.applyNoDropMode(false);
+		this.restoreContentItems();
 
 		this.logEvent("Layout reset to defaults");
+	}
+
+	private restoreContentItems(): void {
+		for (const [item, settings] of this.contentItemDefaults) {
+			item.applySettings(settings);
+		}
 	}
 }
