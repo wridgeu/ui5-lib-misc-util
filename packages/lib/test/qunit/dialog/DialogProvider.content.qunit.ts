@@ -716,6 +716,38 @@ QUnit.test("dialog is removed from the DOM after destroy-mode close", async (ass
 });
 
 QUnit.test(
+	"destroy mode: re-open after close starts a fresh close cycle",
+	async (assert: Assert) => {
+		const view = createOwnerView();
+		// String content builds a fresh Text per open; a Control instance would be
+		// destroyed with the first overlay.
+		const provider = openProvider(view, { content: "hello" });
+		let closeCount = 0;
+		provider.attachEvent("CLOSE", () => {
+			closeCount += 1;
+		});
+
+		for (let cycle = 0; cycle < 2; cycle++) {
+			await provider.open();
+			await nextUIUpdate();
+			const dialog = internals(provider)._dialog as Dialog;
+			const afterClose = new Promise<void>((r) =>
+				dialog.attachEventOnce("afterClose", () => r()),
+			);
+			provider.close();
+			await afterClose;
+		}
+
+		assert.strictEqual(closeCount, 2, "CLOSE fired for both cycles");
+		assert.ok(internals(provider)._dialog === null, "Second overlay destroyed on close");
+		assert.strictEqual(view.getDependents().length, 0, "Owner has no remaining dependents");
+
+		provider.destroy();
+		view.destroy();
+	},
+);
+
+QUnit.test(
 	"Promise content puts the dialog in busy state immediately on open",
 	async (assert: Assert) => {
 		const view = createOwnerView();

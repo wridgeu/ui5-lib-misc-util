@@ -450,6 +450,30 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"reuse-mode re-open without controllerName keeps the cached fragment",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const dialog = createEventBusDialog();
+		const fragmentLoad = this.stub(Fragment, "load").resolves(asDialog(dialog));
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "reuseNoController",
+			owner: createMockView(),
+			fragmentName: "NoController",
+			cacheMode: "reuse",
+		});
+
+		await provider.open();
+		dialog.dispatch("afterClose");
+		await provider.open();
+
+		assert.strictEqual(fragmentLoad.callCount, 1, "Fragment.load ran only on the first open");
+		assert.strictEqual(dialog.open.callCount, 2, "the cached dialog opened again");
+
+		provider.destroy();
+	},
+);
+
 // ============================================================
 // Module: DialogProvider - regression: focus restoration flag
 // ============================================================
