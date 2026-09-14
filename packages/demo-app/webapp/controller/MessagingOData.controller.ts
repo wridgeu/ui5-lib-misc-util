@@ -117,8 +117,6 @@ class DemoMessageParser extends ODataMessageParser {
 		}
 		if (!Array.isArray(entries) || entries.length === 0) return;
 		const processor = this.getProcessor();
-		// Non-persistent so the next request clears previously-lifted entries and
-		// repeated button presses do not accumulate duplicates in the popover.
 		const messages = entries.map(
 			(entry) =>
 				new Message({
@@ -159,9 +157,10 @@ function buildMessagePopover(): MessagePopover {
  *   `Messaging.removeAllMessages()`) is the one supported way to reset the
  *   popover. It lives next to the scenario buttons in each panel.
  * - `DemoMessageParser` and the Layer C handlers push `persistent: false`
- *   Messages. Non-persistent messages are flushed automatically on the next
- *   request against the same MessageProcessor, so repeated scenario presses
- *   do not accumulate duplicates in the popover.
+ *   Messages. A model only flushes messages its own parser propagated, so
+ *   these synthesized entries stay in the MessageModel until "Clear
+ *   messages": repeated presses add rows, and `attachToModel`'s dedupe skips
+ *   re-displaying an entry while an identical one is still there.
  *
  * @namespace demo.util.app.controller
  */
@@ -312,8 +311,6 @@ export default class MessagingOData extends BaseController {
 					const parsed = JSON.parse(response.body) as { d?: ILayerCPayload };
 					const custom = parsed.d?._customError;
 					if (!custom) return;
-					// Non-persistent so the next request flushes this synthesized
-					// entry and repeated Layer C presses don't duplicate rows.
 					Messaging.updateMessages(
 						[],
 						[
@@ -401,8 +398,6 @@ export default class MessagingOData extends BaseController {
 			const body = (await response.json()) as ILayerCPayload;
 			const custom = body?._customError;
 			if (!custom) return;
-			// Non-persistent so the next request flushes this synthesized
-			// entry and repeated Layer C presses don't duplicate rows.
 			Messaging.updateMessages(
 				[],
 				[

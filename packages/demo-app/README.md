@@ -448,7 +448,7 @@ this._v4Dispatch.destroy();
 this._v2Dispatch.destroy();
 ```
 
-See: [`MessagingOData.controller.ts` lines 198-204, 222-228](webapp/controller/MessagingOData.controller.ts#L198-L204).
+See: [`MessagingOData.controller.ts` lines 197-203, 221-227](webapp/controller/MessagingOData.controller.ts#L197-L203).
 
 ### Recipe: custom `ODataMessageParser` lifting a non-standard response header
 
@@ -484,7 +484,7 @@ class DemoMessageParser extends ODataMessageParser {
 }
 ```
 
-See: [`MessagingOData.controller.ts` lines 100-134](webapp/controller/MessagingOData.controller.ts#L100-L134).
+See: [`MessagingOData.controller.ts` lines 100-132](webapp/controller/MessagingOData.controller.ts#L100-L132).
 
 Register the parser in `onInit`. The component-scoped `v2` model is already attached in `Component.init`, so the `messageChange` events `super.parse()` fires have a subscriber from the first response on.
 
@@ -494,7 +494,7 @@ const parser = new DemoMessageParser(v2.getServiceUrl(), oMetadata, false);
 (v2 as unknown as { setMessageParser(p: ODataMessageParser): unknown }).setMessageParser(parser);
 ```
 
-See: [`MessagingOData.controller.ts` lines 206-219](webapp/controller/MessagingOData.controller.ts#L206-L219).
+See: [`MessagingOData.controller.ts` lines 205-218](webapp/controller/MessagingOData.controller.ts#L205-L218).
 
 ### Recipe: Layer C synthesis for V2 (200 with embedded error)
 
@@ -529,7 +529,7 @@ public onV2LayerC(): void {
 }
 ```
 
-See: [`MessagingOData.controller.ts` lines 307-335](webapp/controller/MessagingOData.controller.ts#L307-L335).
+See: [`MessagingOData.controller.ts` lines 306-332](webapp/controller/MessagingOData.controller.ts#L306-L332).
 
 ### Recipe: Layer C synthesis for V4 (side-channel fetch)
 
@@ -564,7 +564,7 @@ public async onV4LayerC(): Promise<void> {
 }
 ```
 
-See: [`MessagingOData.controller.ts` lines 395-422](webapp/controller/MessagingOData.controller.ts#L395-L422).
+See: [`MessagingOData.controller.ts` lines 392-417](webapp/controller/MessagingOData.controller.ts#L392-L417).
 
 ### Recipe: dispatcher into a `DialogManager`-owned fragment
 
@@ -604,7 +604,7 @@ private _openDispatchedDialog(): void {
 }
 ```
 
-See: [`MessagingOData.controller.ts` lines 461-491](webapp/controller/MessagingOData.controller.ts#L461-L491). Fragment: [`view/dialogs/DispatchedMessagesDialog.fragment.xml`](webapp/view/dialogs/DispatchedMessagesDialog.fragment.xml).
+See: [`MessagingOData.controller.ts` lines 456-486](webapp/controller/MessagingOData.controller.ts#L456-L486). Fragment: [`view/dialogs/DispatchedMessagesDialog.fragment.xml`](webapp/view/dialogs/DispatchedMessagesDialog.fragment.xml).
 
 ### Recipe: promisified V2 CRUD
 
