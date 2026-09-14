@@ -26,6 +26,7 @@ interface ModelSubscriptionShape {
 	handler: (...args: unknown[]) => void;
 	options: IAttachOptions;
 	keyByOriginal: Map<Message, string>;
+	liveBinding: { hasListeners(name: string): boolean };
 }
 
 interface MessageHandlerInternals {
@@ -978,6 +979,34 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"attachToModel releases its MessageModel observer on detachFromModel and destroy",
+	(assert: Assert) => {
+		const handler = new MessageHandler();
+		const modelA = new JSONModel();
+		const modelB = new JSONModel();
+
+		handler.attachToModel(modelA);
+		handler.attachToModel(modelB);
+		const bindingA = internals(handler)._modelSubscriptions.get(modelA)!.liveBinding;
+		const bindingB = internals(handler)._modelSubscriptions.get(modelB)!.liveBinding;
+
+		handler.detachFromModel(modelA);
+		assert.strictEqual(
+			bindingA.hasListeners("change"),
+			false,
+			"detached model's observer released",
+		);
+		assert.strictEqual(bindingB.hasListeners("change"), true, "other model's observer kept");
+
+		handler.destroy();
+		assert.strictEqual(bindingB.hasListeners("change"), false, "destroy releases the observer");
+
+		modelA.destroy();
+		modelB.destroy();
+	},
+);
+
 // ============================================================
 // Module: MessageHandler - attachToModel message pipeline
 // ============================================================
@@ -1188,6 +1217,42 @@ QUnit.test(
 
 		Messaging.updateMessages([replay], [makeMessage(opts)]);
 		assert.strictEqual(boxStub.callCount, 1, "second replay is suppressed");
+
+		handler.destroy();
+		model.destroy();
+	},
+);
+
+QUnit.test(
+	"dedupe dispatches a backend replay after removeAllMessages cleared the original",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const boxStub = this.stub(MessageBox, "error");
+		const handler = new MessageHandler();
+		const model = new JSONModel();
+		const opts = { text: "Required", target: "/Foo", processor: model };
+
+		handler.attachToModel(model);
+		const first = makeMessage(opts);
+		Messaging.updateMessages([], [first]);
+		assert.strictEqual(boxStub.callCount, 1, "first trigger dispatches");
+
+		await Promise.resolve();
+		const replay = makeMessage(opts);
+		Messaging.updateMessages([first], [replay]);
+		assert.strictEqual(
+			boxStub.callCount,
+			1,
+			"replay across an await stays suppressed while the original is live",
+		);
+
+		// V2 ODataMessageParser keeps removed messages in its private
+		// _lastMessages and reports them as oldMessages on the next response;
+		// backend replies arrive in a later task.
+		Messaging.removeAllMessages();
+		await Promise.resolve();
+
+		Messaging.updateMessages([replay], [makeMessage(opts)]);
+		assert.strictEqual(boxStub.callCount, 2, "replay after removeAllMessages dispatches");
 
 		handler.destroy();
 		model.destroy();

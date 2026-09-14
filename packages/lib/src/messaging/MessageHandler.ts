@@ -13,6 +13,7 @@ import MessageProcessor, {
 	type MessageProcessor$MessageChangeEvent,
 } from "sap/ui/core/message/MessageProcessor";
 import MessageType from "sap/ui/core/message/MessageType";
+import type PropertyBinding from "sap/ui/model/PropertyBinding";
 import type MessageModel from "sap/ui/model/message/MessageModel";
 const LOG_COMPONENT = "ui5.misc.util.messaging.MessageHandler";
 
@@ -190,7 +191,9 @@ export interface IAttachOptions {
 	 * in the global MessageModel. Prevents re-showing the same validation
 	 * error when a backend replays it on the next request. Once every copy
 	 * has left the model (including via `Messaging.removeMessages` /
-	 * `removeAllMessages`), the next identical message displays again.
+	 * `removeAllMessages`), the next identical message displays again. A
+	 * removal is picked up in a microtask, so an identical message arriving
+	 * before that stays suppressed.
 	 *
 	 * Default: `true`.
 	 */
@@ -315,6 +318,13 @@ interface IModelSubscription {
 	 * `transform`'s purity.
 	 */
 	keyByOriginal: Map<Message, string>;
+	/**
+	 * Observes the global MessageModel so removals outside `messageChange`
+	 * release tracked originals.
+	 */
+	liveBinding: PropertyBinding;
+	/** Change listener on `liveBinding`; prunes `keyByOriginal`. */
+	onLiveChange: () => void;
 }
 
 /**
@@ -418,6 +428,7 @@ export default class MessageHandler extends MessageProcessor {
 		this._destroyed = true;
 		for (const [model, subscription] of this._modelSubscriptions) {
 			model.detachMessageChange(subscription.handler);
+			subscription.liveBinding.detachChange(subscription.onLiveChange);
 		}
 		this._modelSubscriptions.clear();
 		if (this._activeMessageViewDialog) {
@@ -843,8 +854,25 @@ export default class MessageHandler extends MessageProcessor {
 				this._onMessageChange(event, resolvedOptions, subscription),
 			options: resolvedOptions,
 			keyByOriginal: new Map(),
+			liveBinding: Messaging.getMessageModel().bindProperty("/"),
+			onLiveChange: () => {
+				// updateMessages removes, adds and fires messageChange in one
+				// synchronous call. Deferring the prune keeps a message removed
+				// by the replay itself tracked during that event, so the replay
+				// stays suppressed. A removal in an earlier turn is pruned before
+				// the next event.
+				queueMicrotask(() => {
+					const live = new Set(
+						(Messaging.getMessageModel().getProperty("/") as Message[] | null) ?? [],
+					);
+					for (const tracked of subscription.keyByOriginal.keys()) {
+						if (!live.has(tracked)) subscription.keyByOriginal.delete(tracked);
+					}
+				});
+			},
 		};
 		model.attachMessageChange(subscription.handler);
+		subscription.liveBinding.attachChange(subscription.onLiveChange);
 		this._modelSubscriptions.set(model, subscription);
 	}
 
@@ -858,6 +886,7 @@ export default class MessageHandler extends MessageProcessor {
 		const subscription = this._modelSubscriptions.get(model);
 		if (!subscription) return;
 		model.detachMessageChange(subscription.handler);
+		subscription.liveBinding.detachChange(subscription.onLiveChange);
 		this._modelSubscriptions.delete(model);
 	}
 
@@ -887,9 +916,14 @@ export default class MessageHandler extends MessageProcessor {
 		// appear in `oldMessages`, and `Messaging.removeMessages` /
 		// `removeAllMessages` fire no event. This event's `oldMessages` count
 		// as live so a backend replay (`oldMessages=[A]`, `newMessages=[A']`)
-		// stays suppressed. Keys come from `keyByOriginal`, never from
-		// re-running `transform`, so a non-deterministic or side-effecting
-		// `transform` cannot desynchronize the release.
+		// stays suppressed. That only applies while A is still tracked: the
+		// MessageModel observer set up in `attachToModel` prunes originals
+		// that left the model in an earlier turn, because V2's
+		// `ODataMessageParser` keeps listing them in `oldMessages` after
+		// `removeMessages` / `removeAllMessages`. Keys come from
+		// `keyByOriginal`, never from re-running `transform`, so a
+		// non-deterministic or side-effecting `transform` cannot desynchronize
+		// the release.
 		const heldKeys = new Set<string>();
 		if (dedupeEnabled) {
 			const live = new Set<Message>([
