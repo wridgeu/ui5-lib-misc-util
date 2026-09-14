@@ -365,19 +365,19 @@ QUnit.test("delays stay within [base, base+maxJitter] bounds", (assert: Assert) 
 QUnit.module("RetryStrategy - post-destroy guard");
 
 QUnit.test("schedule() after destroy is a no-op and returns false", (assert: Assert) => {
-	const strategy = new RetryStrategy({ initialDelay: 10, maxJitter: 0 });
-	strategy.destroy();
-
-	const callback = sinon.spy();
-	const result = strategy.schedule(callback);
-
-	assert.strictEqual(result, false, "schedule() returns false after destroy");
-	assert.strictEqual(strategy.getAttempts(), 0, "attempt counter not incremented");
-
-	// The callback would fire via setTimeout if the guard were missing.
-	// Wait long enough for an unblocked 10ms timer to have run.
 	const clock = sinon.useFakeTimers();
 	try {
+		const strategy = new RetryStrategy({ initialDelay: 10, maxJitter: 0 });
+		strategy.destroy();
+
+		const callback = sinon.spy();
+		const result = strategy.schedule(callback);
+
+		assert.strictEqual(result, false, "schedule() returns false after destroy");
+		assert.strictEqual(strategy.getAttempts(), 0, "attempt counter not incremented");
+
+		// The callback would fire via setTimeout if the guard were missing.
+		// Wait long enough for an unblocked 10ms timer to have run.
 		clock.tick(1000);
 		assert.ok(callback.notCalled, "callback never runs after destroy");
 	} finally {
@@ -385,13 +385,16 @@ QUnit.test("schedule() after destroy is a no-op and returns false", (assert: Ass
 	}
 });
 
-QUnit.test("reset() after destroy is a no-op (no reset event fires)", (assert: Assert) => {
-	const strategy = new RetryStrategy();
-	const resetSpy = sinon.spy();
-	strategy.attachEvent("reset", resetSpy);
+QUnit.test("reset() after destroy is a no-op", (assert: Assert) => {
+	const strategy = new RetryStrategy({ initialDelay: 10, maxJitter: 0 });
+	strategy.schedule(() => {});
 	strategy.destroy();
 
 	strategy.reset();
 
-	assert.ok(resetSpy.notCalled, "reset event does not fire after destroy");
+	assert.strictEqual(
+		strategy.getAttempts(),
+		1,
+		"reset() after destroy leaves counters untouched",
+	);
 });

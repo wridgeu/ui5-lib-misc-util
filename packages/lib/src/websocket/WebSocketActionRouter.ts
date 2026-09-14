@@ -175,9 +175,8 @@ export default class WebSocketActionRouter extends BaseObject {
 		const handler = this._registry.get(action);
 		if (handler === undefined) return;
 
-		// Isolate handler failures from the dispatch path: a throwing consumer
-		// handler should not interrupt UI5's event machinery or prevent
-		// sibling listeners from running on future frames.
+		// Isolate handler failures: an uncaught throw would abort the service's
+		// fireEvent loop and skip the remaining "message" listeners for this frame.
 		try {
 			handler(payload);
 		} catch (error) {
@@ -195,15 +194,8 @@ export default class WebSocketActionRouter extends BaseObject {
  * fails to parse as JSON, or has a missing/non-string `action` field.
  */
 function parseEnvelope(rawData: string): { action: string; data: unknown } | null {
-	// RFC 8259 §2: insignificant whitespace is space, tab, LF, CR. Skip any
-	// leading whitespace before checking the first significant character.
-	let i = 0;
-	while (i < rawData.length) {
-		const ch = rawData.charAt(i);
-		if (ch !== " " && ch !== "\t" && ch !== "\n" && ch !== "\r") break;
-		i++;
-	}
-	if (i === rawData.length || rawData.charAt(i) !== "{") return null;
+	// RFC 8259 §2 insignificant whitespace, then an object start.
+	if (!/^[ \t\n\r]*\{/.test(rawData)) return null;
 	try {
 		const envelope = JSON.parse(rawData) as { action?: unknown; data?: unknown };
 		if (typeof envelope.action !== "string") return null;

@@ -92,7 +92,9 @@ export default class RetryStrategy extends EventProvider {
 	public reset(): void {
 		if (this._destroyed) return;
 		const hadState = this._attempts > 0 || this._timeoutHandle !== null;
-		this._reset();
+		this.cancel();
+		this._attempts = 0;
+		this._currentDelay = this._initialDelay;
 		if (hadState) {
 			this.fireEvent("reset");
 		}
@@ -126,11 +128,5 @@ export default class RetryStrategy extends EventProvider {
 		this.cancel();
 		this._destroyed = true;
 		super.destroy();
-	}
-
-	private _reset(): void {
-		this.cancel();
-		this._attempts = 0;
-		this._currentDelay = this._initialDelay;
 	}
 }

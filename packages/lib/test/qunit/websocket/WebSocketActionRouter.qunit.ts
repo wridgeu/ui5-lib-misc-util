@@ -493,6 +493,7 @@ QUnit.test("destroy detaches the message listener", (assert: Assert) => {
 		const handler = sinon.spy();
 		router.registerAction("X", handler);
 		router.destroy();
+		assert.notOk(svc.hasListeners("message"), "router listener detached from service");
 		// Frame after destroy must not dispatch.
 		svcInternals(svc)._onMessage(
 			makeMessageEvent(svc, { data: JSON.stringify({ action: "X", data: 1 }) }),
@@ -653,22 +654,3 @@ QUnit.test(
 		}
 	},
 );
-
-QUnit.test("omitted options keeps the default 'action' header (back-compat)", (assert: Assert) => {
-	const svc = new WebSocketService();
-	const router = new WebSocketActionRouter(svc);
-	try {
-		const handler = sinon.spy();
-		router.registerAction("DO", handler);
-		svcInternals(svc)._onMessage(
-			makeMessageEvent(svc, {
-				data: JSON.stringify({ ok: true }),
-				pcpFields: { action: "DO" },
-			}),
-		);
-		assert.ok(handler.calledOnce, "default header still resolves with no options");
-	} finally {
-		router.destroy();
-		svc.destroy();
-	}
-});
