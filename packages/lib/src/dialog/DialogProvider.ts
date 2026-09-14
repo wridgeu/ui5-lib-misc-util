@@ -19,7 +19,7 @@ import type AbstractDialogController from "./AbstractDialogController";
 
 /** Button shorthand for content-mode dialog shells. */
 export interface ContentButtonConfig {
-	/** Button label. */
+	/** Button label. Binding-parsed like `title`. */
 	text: string;
 	/** UI5 ButtonType. */
 	type?: ButtonType | keyof typeof ButtonType;
@@ -155,8 +155,8 @@ interface ContentDialogOpenPropertiesBase<
 	 *
 	 * Strings are wrapped in a `sap.m.Text` automatically. Binding expressions
 	 * in string content (e.g. `{i18n>foo}`) resolve through UI5's standard
-	 * property-binding parser via the dialog's inherited model context. Escape
-	 * literal braces with `\{`.
+	 * property-binding parser via the dialog's inherited model context. Wrap
+	 * literal or user-supplied text in `ManagedObject.escapeSettingsValue()`.
 	 *
 	 * When the factory returns a Promise, the overlay opens immediately with a
 	 * `sap.m.BusyIndicator` in the content area; title, footer buttons and
@@ -167,7 +167,11 @@ interface ContentDialogOpenPropertiesBase<
 	 */
 	content: string | (() => ContentValue | Promise<ContentValue>);
 
-	/** Overlay title. Plain string; binding expressions are not parsed. */
+	/**
+	 * Overlay title. Like any constructor setting, UI5's binding parser
+	 * resolves expressions such as `{i18n>title}`. Wrap literal or
+	 * user-supplied text in `ManagedObject.escapeSettingsValue()`.
+	 */
 	title?: string;
 
 	/** CSS width of the overlay content area (e.g. `"30rem"`). */
@@ -276,7 +280,7 @@ export interface IDialogProvider {
 	/**
 	 * Attaches a one-time event handler to the overlay control. If the
 	 * overlay is not yet open, the handler is deferred and attached once the
-	 * fragment loads.
+	 * overlay is built.
 	 *
 	 * @returns This instance for chaining.
 	 */
@@ -318,8 +322,8 @@ export interface IDialogProvider {
 	getCacheMode(): "destroy" | "reuse";
 
 	/**
-	 * Replaces the data passed to the controller's `onData()` on the next
-	 * open. Primarily used in reuse mode to update context between opens.
+	 * Replaces the data passed to `onData()` on the next open. Primarily
+	 * used in reuse mode to update context between opens.
 	 */
 	updateData(data: object | null): void;
 
@@ -401,7 +405,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * rather than directly by consumers.
 	 *
 	 * @param ownerComponent - The owning UI5 component
-	 * @param props - Fragment/controller configuration plus per-open data
+	 * @param props - Fragment or content-mode open properties plus per-open data
 	 */
 	constructor(ownerComponent: Component, props: DialogOpenProperties) {
 		super();
@@ -438,8 +442,8 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 
 	/**
 	 * Opens the overlay control. On first call, loads the fragment and optionally
-	 * its controller. In "reuse" cache mode, subsequent calls re-invoke
-	 * `onData()` on the existing controller without reloading the fragment.
+	 * its controller, or builds the content-mode shell. In "reuse" cache mode,
+	 * subsequent calls re-invoke `onData()` without rebuilding the overlay.
 	 *
 	 * The returned promise rejects if any step throws (typically a rejection
 	 * from the consumer's `onData()` or a fragment/library load failure).
@@ -997,8 +1001,8 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 
 	/**
 	 * Attaches a one-time event handler to the overlay control. If the overlay
-	 * is not yet open, the handler is deferred and attached once the fragment
-	 * loads.
+	 * is not yet open, the handler is deferred and attached once the overlay
+	 * is built.
 	 *
 	 * Calling `.on()` repeatedly with the same `(eventType, callback)` pair
 	 * adds a separate listener each time; the library does not dedupe by
@@ -1148,7 +1152,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	}
 
 	/**
-	 * Replaces the data that will be passed to the controller's `onData()` on the next open.
+	 * Replaces the data that will be passed to `onData()` on the next open.
 	 *
 	 * @param data - New data payload
 	 */

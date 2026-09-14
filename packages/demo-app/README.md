@@ -40,7 +40,7 @@ Navigation: the `Overview` landing page tiles route to each demo view. The three
 
 ## dialog
 
-`DialogManager` is a component-scoped fragment-lifecycle helper: you configure dialogs once (by fragment name and optional controller name) and open them by key, with a fluent `.on(event, handler)` API for close-event wiring. The demo exercises both cache modes (`destroy` and `reuse`) and a stacked-dialog flow where Escape closes the inner dialog before the outer.
+`DialogManager` is a component-scoped overlay-lifecycle helper: you configure fragment dialogs once (by fragment name and optional controller name) and open them by key, or pass inline `content` ([content mode](#content-mode)), with a fluent `.on(event, handler)` API for close-event wiring. The demo exercises both cache modes (`destroy` and `reuse`) and a stacked-dialog flow where Escape closes the inner dialog before the outer.
 
 **Demo view:** [`view/Dialog.view.xml`](webapp/view/Dialog.view.xml) · [`controller/Dialog.controller.ts`](webapp/controller/Dialog.controller.ts)
 
@@ -72,7 +72,7 @@ See: [`Dialog.controller.ts` lines 5-19](webapp/controller/Dialog.controller.ts#
 
 ### Recipe: open a dialog with data and fluent event handlers
 
-Pass runtime state through `data`, receive close events through `.on(eventName, handler)`. The `cacheMode` on the per-open configuration override picks `destroy` (fresh dialog each open; state starts clean) or `reuse` (dialog instance is cached; state persists across opens).
+Pass runtime state through `data`, receive close events through `.on(eventName, handler)`. The `cacheMode` on the per-open props picks `destroy` (fresh dialog each open; state starts clean) or `reuse` (dialog instance is cached; state persists across opens).
 
 ```typescript
 this.getOwnerComponent()
@@ -92,7 +92,7 @@ this.getOwnerComponent()
 	});
 ```
 
-See: [`Dialog.controller.ts` lines 41-56](webapp/controller/Dialog.controller.ts#L41-L56).
+See: [`Dialog.controller.ts` lines 41-57](webapp/controller/Dialog.controller.ts#L41-L57).
 
 ### Recipe: stack dialogs and close LIFO on Escape
 
@@ -117,7 +117,7 @@ this.getOwnerComponent()
 	});
 ```
 
-See: [`Dialog.controller.ts` lines 62-79](webapp/controller/Dialog.controller.ts#L62-L79).
+See: [`Dialog.controller.ts` lines 63-80](webapp/controller/Dialog.controller.ts#L63-L80).
 
 ### Recipe: fragment-owned controller subclassing `AbstractDialogController`
 
@@ -143,7 +143,7 @@ See: [`controller/dialogs/DispatchedMessagesDialogController.controller.ts`](web
 
 ### Content mode
 
-For trivial popups or dynamic overlay content where a fragment file plus an `AbstractDialogController` is overkill, `DialogManager.open()` accepts a `content` field at the top level instead of `fragmentName` for content mode. The library wraps the supplied controls in a shell (`sap.m.Dialog` by default; `sap.m.Popover` or `sap.m.ResponsivePopover` via `overlayType`) and reuses the same cache, dependent-target, focus-restoration, and close-event machinery as the fragment path. API reference: [`packages/lib/README.md` § Content mode](../lib/README.md#content-mode).
+For trivial popups or dynamic overlay content where a fragment file plus an `AbstractDialogController` is overkill, `DialogManager.open()` accepts a `content` field at the top level instead of `fragmentName` for content mode. `content` is a string or a factory returning the controls; the library wraps them in a shell (`sap.m.Dialog` by default; `sap.m.Popover` or `sap.m.ResponsivePopover` via `overlayType`) and reuses the same cache, dependent-target, focus-restoration, and close-event machinery as the fragment path. API reference: [`packages/lib/README.md` § Content mode](../lib/README.md#content-mode).
 
 **Demo view:** [`view/DialogProgrammatic.view.xml`](webapp/view/DialogProgrammatic.view.xml) · [`controller/DialogProgrammatic.controller.ts`](webapp/controller/DialogProgrammatic.controller.ts)
 
@@ -157,7 +157,7 @@ this.getOwnerComponent()
 	.open({
 		id: "confirmDelete",
 		owner: this.getView() as View,
-		content: new Text({ text: "Delete this row?" }),
+		content: () => new Text({ text: "Delete this row?" }),
 		title: "Confirm",
 		beginButton: {
 			text: "Delete",
@@ -179,20 +179,22 @@ See: [`DialogProgrammatic.controller.ts` `onConfirm`](webapp/controller/DialogPr
 
 #### Recipe: reuse-mode form with `onData` reset
 
-Build the content control once on the controller, then let the provider keep the overlay alive across opens via `cacheMode: "reuse"`. `onData` runs on every open and is the explicit reset point for state the consumer wants refreshed between cycles.
+With `cacheMode: "reuse"` the provider calls the `content` factory on the first open only and keeps the overlay alive across opens. The factory stores the `Input` on the controller so `onData`, which runs on every open, can reset its model: that is the explicit reset point for state the consumer wants refreshed between cycles.
 
 ```typescript
-this._orderForm ??= new Input({ placeholder: "Order id", value: "{/orderId}" });
-if (!this._orderForm.getModel()) {
-	this._orderForm.setModel(new JSONModel({ orderId: "" }));
-}
 this.getOwnerComponent()
 	.getDialogManager()
 	.open({
 		id: "editOrder",
 		owner: this.getView() as View,
 		data: { orderId: "4711" },
-		content: this._orderForm,
+		// Runs on the first open only: reuse mode keeps the overlay, and
+		// with it this Input, alive between cycles.
+		content: () => {
+			this._orderForm = new Input({ placeholder: "Order id", value: "{/orderId}" });
+			this._orderForm.setModel(new JSONModel({ orderId: "" }));
+			return this._orderForm;
+		},
 		title: "Edit order",
 		cacheMode: "reuse",
 		onData: (data) => {
@@ -201,8 +203,18 @@ this.getOwnerComponent()
 				(data as { orderId: string }).orderId,
 			);
 		},
-		beginButton: { text: "Save", press: (_event, close) => close() },
-		endButton: { text: "Cancel", press: (_event, close) => close() },
+		beginButton: {
+			text: "Save",
+			press: (_event, close) => {
+				close();
+			},
+		},
+		endButton: {
+			text: "Cancel",
+			press: (_event, close) => {
+				close();
+			},
+		},
 	});
 ```
 
@@ -210,7 +222,7 @@ See: [`DialogProgrammatic.controller.ts` `onReuseOpen`](webapp/controller/Dialog
 
 #### Recipe: anchored popover via `dockingControl`
 
-`overlayType: "Popover"` swaps the shell from `sap.m.Dialog` to `sap.m.Popover`. It requires `dockingControl` (the anchor control, typically the trigger button), and `dependentTarget` then defaults to `"control"` so the popover inherits the anchor's models instead of the root view's.
+`overlayType: "Popover"` swaps the shell from `sap.m.Dialog` to `sap.m.Popover`. It requires `dockingControl` (the anchor control, typically the trigger button). Like every overlay, the popover is a dependent of `owner` by default, so it inherits the view's models. Give it a `title`: the popover's `role="dialog"` takes its accessible name from the header title, and without one screen readers announce an unnamed dialog above an empty header bar.
 
 ```typescript
 public onPopoverOpen(event: Button$PressEvent): void {
@@ -221,7 +233,8 @@ public onPopoverOpen(event: Button$PressEvent): void {
 			id: "rowDetails",
 			owner: this.getView() as View,
 			dockingControl: anchor,
-			content: new Text({ text: "Quick info." }),
+			content: () => new Text({ text: "Quick info." }),
+			title: "Row details",
 			overlayType: "Popover",
 			placement: PlacementType.Bottom,
 		});
@@ -230,9 +243,9 @@ public onPopoverOpen(event: Button$PressEvent): void {
 
 See: [`DialogProgrammatic.controller.ts` `onPopoverOpen`](webapp/controller/DialogProgrammatic.controller.ts).
 
-#### Recipe: async (Promise) content with auto-busy
+#### Recipe: async (Promise) content with a busy indicator
 
-`content` accepts a `Promise<Control | Control[] | string>`. The provider opens the overlay immediately in busy state (with zero indicator delay) and replaces the busy indicator with the resolved control once the promise settles. A rejection clears busy and leaves the content area empty; attach a `.catch()` upstream to surface the error.
+A `content` factory may return a `Promise<Control | Control[] | string>`. The provider opens the overlay immediately with a `sap.m.BusyIndicator` in the content area, so the title, the Close button and Escape stay usable while the Promise is pending, then swaps the indicator for the resolved control. A rejection removes the indicator and logs the error; catch inside the factory to render a fallback instead.
 
 ```typescript
 this.getOwnerComponent()
@@ -241,18 +254,19 @@ this.getOwnerComponent()
 		id: "asyncDeepDive",
 		owner: this.getView() as View,
 		title: "Deep dive (async)",
-		content: new Promise<FormattedText>((resolve) => {
-			setTimeout(() => {
-				resolve(
-					new FormattedText({
-						htmlText:
-							"<h4>Summary</h4><p>Loaded after a simulated delay. " +
-							"The lib opened the dialog immediately in busy state " +
-							"and populated content on resolve.</p>",
-					}),
-				);
-			}, 800);
-		}),
+		content: () =>
+			new Promise<FormattedText>((resolve) => {
+				setTimeout(() => {
+					resolve(
+						new FormattedText({
+							htmlText:
+								"<h4>Summary</h4><p>Loaded after a simulated delay. " +
+								"The dialog opened immediately with a busy indicator " +
+								"that this text replaced on resolve.</p>",
+						}),
+					);
+				}, 800);
+			}),
 		endButton: { text: "Close", press: (_event, close) => close() },
 	});
 ```
@@ -261,7 +275,7 @@ See: [`DialogProgrammatic.controller.ts` `onPromiseOpen`](webapp/controller/Dial
 
 #### Recipe: `configure(overlay)` plus `onAfterOpen` / `onDestroy`
 
-`configure(overlay)` runs after the lib instantiates the shell and before `open()`, so it can reach properties not exposed by the top-level option set (here, `draggable` and `resizable` on `sap.m.Dialog`). The `onAfterOpen` and `onDestroy` callbacks hang off the provider lifecycle: `onAfterOpen` fires after the open animation completes (on every reuse-mode reopen); `onDestroy` fires once on `provider.destroy()`. The example also exercises the `content: string` shorthand.
+`configure(overlay)` runs after the lib instantiates the shell and before `open()`, so it can reach properties not exposed by the top-level option set (here, `draggable` and `resizable` on `sap.m.Dialog`). `overlay` is typed for the chosen `overlayType`, so no cast is needed. `onAfterOpen` fires after the open animation completes, once per open; `onDestroy` fires when the provider destroys the overlay, which for this destroy-mode dialog happens after every close. The example also exercises the `content: string` shorthand.
 
 ```typescript
 this.getOwnerComponent()
@@ -272,9 +286,10 @@ this.getOwnerComponent()
 		title: "Resizable + draggable",
 		content:
 			"Use `configure(overlay)` to reach properties the core shell config does not expose.",
+		// configure runs after the lib instantiates the shell, before open().
 		configure: (overlay) => {
-			(overlay as Dialog).setDraggable(true);
-			(overlay as Dialog).setResizable(true);
+			overlay.setDraggable(true);
+			overlay.setResizable(true);
 		},
 		onAfterOpen: (overlay) => {
 			Log.info(`Dialog opened: ${overlay.getId()}`, undefined, "DialogProgrammatic");
@@ -309,51 +324,9 @@ See: [`DialogProgrammatic.controller.ts` `onStateOpen`](webapp/controller/Dialog
 
 #### Recipe: complex form (multi-field) with required-field validation
 
-A `sap.ui.layout.form.SimpleForm` holding five controls (two `Input`, a `Select`, a `DatePicker`, a `CheckBox`) bound to a single JSON model demonstrates that content mode handles realistic form-shaped dialogs. The form is built once on the controller and reused across opens via `cacheMode: "reuse"`; `onData` writes the per-open defaults into the form's model and resets `valueState` from any previous open; `onAfterOpen` focuses the first input once the open animation completes; the Submit press handler sets `ValueState.Error` on empty required fields and only calls `close()` when both are filled.
+A `sap.ui.layout.form.SimpleForm` holding five controls (two `Input`, a `Select`, a `DatePicker`, a `CheckBox`) bound to a single JSON model demonstrates that content mode handles realistic form-shaped dialogs. The `content` factory builds the form on the first open and stores it on the controller, and `cacheMode: "reuse"` keeps it across opens; `onData` writes the per-open defaults into the form's model and resets `valueState` from any previous open; the Submit press handler sets `ValueState.Error` on empty required fields and only calls `close()` when both are filled. No focus or ID wiring is needed: `sap.m.Dialog` focuses the first focusable content element (the Name input) on every open, and the form links each `Label` to the field after it without `labelFor`.
 
 ```typescript
-if (!this._complexForm) {
-	this._complexForm = new SimpleForm({
-		editable: true,
-		layout: "ResponsiveGridLayout",
-		labelSpanXL: 4,
-		labelSpanL: 4,
-		labelSpanM: 4,
-		content: [
-			new Label({ text: "Name", required: true, labelFor: "complexFormName" }),
-			new Input({ id: "complexFormName", value: "{/name}", valueState: "{/nameState}" }),
-			new Label({ text: "Email", required: true, labelFor: "complexFormEmail" }),
-			new Input({
-				id: "complexFormEmail",
-				type: "Email",
-				value: "{/email}",
-				valueState: "{/emailState}",
-			}),
-			new Label({ text: "Department" }),
-			new Select({
-				id: "complexFormDept",
-				selectedKey: "{/department}",
-				items: [
-					new Item({ key: "eng", text: "Engineering" }),
-					new Item({ key: "sales", text: "Sales" }),
-					new Item({ key: "ops", text: "Operations" }),
-				],
-			}),
-			new Label({ text: "Start date" }),
-			new DatePicker({ id: "complexFormStart", value: "{/startDate}" }),
-			new Label({ text: "Notifications" }),
-			new CheckBox({
-				id: "complexFormNotify",
-				selected: "{/notify}",
-				text: "Email me updates",
-			}),
-		],
-	});
-	this._complexForm.setModel(new JSONModel({}));
-}
-
-const form = this._complexForm;
-
 this.getOwnerComponent()
 	.getDialogManager()
 	.open({
@@ -367,37 +340,77 @@ this.getOwnerComponent()
 			notify: true,
 		},
 		title: "Onboard new hire",
-		content: form,
+		// Built on the first open and reused across opens; onData resets values per open.
+		content: () => {
+			this._complexForm = new SimpleForm({
+				editable: true,
+				layout: "ResponsiveGridLayout",
+				labelSpanXL: 4,
+				labelSpanL: 4,
+				labelSpanM: 4,
+				content: [
+					new Label({ text: "Name", required: true }),
+					new Input({ value: "{/name}", valueState: "{/nameState}" }),
+					new Label({ text: "Email", required: true }),
+					new Input({
+						type: "Email",
+						value: "{/email}",
+						valueState: "{/emailState}",
+					}),
+					new Label({ text: "Department" }),
+					new Select({
+						selectedKey: "{/department}",
+						items: [
+							new Item({ key: "eng", text: "Engineering" }),
+							new Item({ key: "sales", text: "Sales" }),
+							new Item({ key: "ops", text: "Operations" }),
+						],
+					}),
+					new Label({ text: "Start date" }),
+					new DatePicker({ value: "{/startDate}" }),
+					new Label({ text: "Notifications" }),
+					new CheckBox({
+						selected: "{/notify}",
+						text: "Email me updates",
+					}),
+				],
+			});
+			this._complexForm.setModel(new JSONModel({}));
+			return this._complexForm;
+		},
 		cacheMode: "reuse",
 		contentWidth: "30rem",
 		onData: (data) => {
-			(form.getModel() as JSONModel).setData({
+			// Per-open reset: write supplied defaults into the form's JSON model and
+			// clear leftover validation state from a previous open.
+			(this._complexForm!.getModel() as JSONModel).setData({
 				...(data as object),
 				nameState: ValueState.None,
 				emailState: ValueState.None,
 			});
 		},
-		onAfterOpen: () => {
-			const firstInput = UI5Element.getElementById("complexFormName") as Input | undefined;
-			firstInput?.focus();
-		},
 		beginButton: {
 			text: "Submit",
 			type: ButtonType.Emphasized,
 			press: (_event, close) => {
-				const model = form.getModel() as JSONModel;
+				const model = this._complexForm!.getModel() as JSONModel;
 				const name = ((model.getProperty("/name") as string) ?? "").trim();
 				const email = ((model.getProperty("/email") as string) ?? "").trim();
 				const nameState = name.length === 0 ? ValueState.Error : ValueState.None;
 				const emailState = email.length === 0 ? ValueState.Error : ValueState.None;
 				model.setProperty("/nameState", nameState);
 				model.setProperty("/emailState", emailState);
+
 				if (nameState === ValueState.None && emailState === ValueState.None) {
 					close();
 				}
+				// Otherwise leave dialog open with red-bordered fields.
 			},
 		},
-		endButton: { text: "Cancel", press: (_event, close) => close() },
+		endButton: {
+			text: "Cancel",
+			press: (_event, close) => close(),
+		},
 	});
 ```
 
@@ -405,7 +418,7 @@ See: [`DialogProgrammatic.controller.ts` `onComplexFormOpen`](webapp/controller/
 
 ### Known gotchas
 
-- Fragment path is configured via `fragmentBasePath` on the Component's `DialogManager` constructor (`view/dialogs` in this demo). The `fragmentName` on the per-open configuration is relative to that base, not to the view.
+- Fragment path is configured via `fragmentBasePath` on the Component's `DialogManager` constructor (`view/dialogs` in this demo). The `fragmentName` on the per-open props is relative to that base, not to the view.
 - `cacheMode: "reuse"` keeps state across opens (inputs, scroll, validation markers) by design. `onInit()` runs only on the first open; `onData(data)` runs on every open and is the explicit reset point. Switch to `"destroy"` when recreate-everything semantics fit better than per-field reset discipline.
 - Three handler methods cover three lifetimes: `.on()` is single-fire, detached on close. `.once()` is single-fire, returns `Promise<Event>` and rejects on close-without-fire (terminates chaining). `.onPersistent()` survives reuse-mode close cycles and also keeps firing within a single open when an event fires more than once (the stacked-dialog demo's `OPEN_INNER`); in destroy mode the close ends it.
 - `.once()` has no built-in timeout. If a dialog never closes and never fires the awaited event the promise stays pending; layer `Promise.race` with a timer when your UX needs a deadline. The library declines to pick a default because the right value is dialog-specific (seconds for confirm, minutes for a worklist).
@@ -414,7 +427,7 @@ See: [`DialogProgrammatic.controller.ts` `onComplexFormOpen`](webapp/controller/
 - `onClose` on the demo's `AbstractDialogController` subclasses is a UI5-conventional button-press handler bound in the fragment XML, not a lifecycle hook. The manager invokes exactly five hooks: `onData`, `onInit`, `onBeforeRendering`, `onAfterRendering`, `onExit`. Close-path teardown belongs in `onExit`.
 - For initial focus, prefer the declarative `initialFocus` association on `<Dialog>` (or the auto-fallback to the first focusable element). Do not use `onAfterRendering` for focus calls: it runs synchronously after `dialog.open()` and before UI5's own focus assignment, so the focus you set there gets overwritten. When the target depends on data, wire `provider.on("afterOpen", ...)` instead.
 - `DialogManager.open()` after the manager is destroyed throws an `Error`. This protects against late-arriving callbacks (delayed promise resolutions, queued events) that try to open a dialog after `Component.exit()` has already torn the manager down. Guard with an `_destroyed` flag on the controller if your code path can race the exit hook.
-- `dependentTarget` controls the dialog's parent in the control hierarchy and therefore which models propagate. The default `"rootView"` inherits the view's models (`i18n`, OData/JSON, etc.). `"control"` requires `dockingControl` to be passed and inherits its models; if `dockingControl` is omitted the option silently behaves like `"none"`. `"none"` skips `addDependent()` entirely, so view-level models do not propagate and the consumer must `setModel()` explicitly on the dialog for every model the bindings reach for, including `i18n`.
+- `dependentTarget` controls the dialog's parent in the control hierarchy and therefore which models propagate. The default `"owner"` inherits the owner view's models (`i18n`, OData/JSON, etc.), for popovers too. `"control"` requires `dockingControl` to be passed and inherits its models; the overlay then shares the control's lifetime, so destroying the control (for example a list row rebuilt by a binding refresh) destroys the overlay without a close event. If `dockingControl` is omitted the option silently behaves like `"none"`. `"none"` skips `addDependent()` entirely, so view-level models do not propagate and the consumer must `setModel()` explicitly on the dialog for every model the bindings reach for, including `i18n`.
 
 ---
 

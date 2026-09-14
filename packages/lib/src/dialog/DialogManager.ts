@@ -22,7 +22,7 @@ export interface DialogManagerOptions {
  */
 export interface IDialogManager {
 	/**
-	 * Opens a dialog from a fragment definition. Returns a provider that
+	 * Opens a dialog from a fragment or inline content. Returns a provider that
 	 * can be used to attach handlers, await events, or close the dialog.
 	 *
 	 * @throws {Error} When the manager has been destroyed.
@@ -45,7 +45,7 @@ export interface IDialogManager {
 
 /**
  * Central entry point for opening and managing overlay controls (Dialog, Popover,
- * ResponsivePopover) from fragments. Handles fragment/controller namespace resolution,
+ * ResponsivePopover) from fragments or inline content. Handles fragment/controller namespace resolution,
  * instance caching, and cleanup.
  *
  * The pattern (fragment-controller pair loaded via `Controller.create` + `Fragment.load`,
@@ -85,13 +85,16 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	}
 
 	/**
-	 * Opens a dialog/popover from a fragment definition. If a cached provider
+	 * Opens a dialog/popover from a fragment or inline content. If a cached provider
 	 * exists for the same ID and `cacheMode` is "reuse", the existing instance
 	 * is re-opened with updated data. Otherwise, a new provider is created.
+	 * A call that hits a cached provider applies at most its `data`; every other
+	 * property (fragment, content factory, callbacks, buttons) comes from the
+	 * call that created the provider.
 	 *
 	 * Calling `open()` again with the same `id` while the first call is still
-	 * loading the fragment returns the in-flight provider rather than starting
-	 * a second load. In `cacheMode: "destroy"` the second call's `data` is
+	 * opening returns the in-flight provider rather than starting a second
+	 * load. In `cacheMode: "destroy"` the second call's `data` is
 	 * therefore dropped on the floor; in `cacheMode: "reuse"` `updateData()`
 	 * is applied to the in-flight provider before the load completes. This
 	 * shape is the safer default for FLP back-button and double-tap patterns;
