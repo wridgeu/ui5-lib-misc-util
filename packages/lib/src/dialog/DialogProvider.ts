@@ -569,7 +569,11 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 
 			const props = this._props;
 			if (isContentProps(props)) {
-				this._dialog = this._buildOverlay(props);
+				// Like the fragment path, build as the owner component so the shell
+				// and the controls it creates get an owner.
+				this._dialog = this._ownerComponent.runAsOwner(() =>
+					this._buildOverlay(props),
+				) as OverlayControl;
 				const contentIsPromise =
 					typeof (props.content as { then?: unknown } | null | undefined)?.then ===
 					"function";

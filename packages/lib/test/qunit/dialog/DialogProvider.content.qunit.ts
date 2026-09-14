@@ -12,7 +12,7 @@ import DialogProvider, {
 	type DialogOpenProperties,
 	type DialogOwner,
 } from "ui5/misc/util/dialog/DialogProvider";
-import type Component from "sap/ui/core/Component";
+import Component from "sap/ui/core/Component";
 import type Control from "sap/ui/core/Control";
 
 // Minimal mock owner component for provider construction.
@@ -20,6 +20,7 @@ function createOwnerComponent(): Component {
 	return {
 		getManifestEntry: () => "test.app",
 		getModel: () => undefined,
+		runAsOwner: (fn: () => unknown) => fn(),
 	} as unknown as Component;
 }
 
@@ -820,6 +821,39 @@ QUnit.test(
 		view.destroy();
 	},
 );
+
+QUnit.test("builds the overlay shell inside the owner component", async (assert: Assert) => {
+	const OwnerComponent = Component.extend("ui5.misc.util.test.dialog.ContentOwner", {
+		metadata: {},
+	}) as unknown as new (id: string) => Component;
+	const component = new OwnerComponent("contentOwner");
+	const view = createOwnerView();
+	const provider = new DialogProvider(component, {
+		id: "owned",
+		owner: view as unknown as DialogOwner,
+		content: "Owned text",
+		beginButton: { text: "OK" },
+	} as DialogOpenProperties);
+
+	await provider.open();
+
+	const dialog = internals(provider)._dialog as Dialog;
+	assert.strictEqual(Component.getOwnerIdFor(dialog), "contentOwner", "Shell has the owner");
+	assert.strictEqual(
+		Component.getOwnerIdFor(dialog.getBeginButton()),
+		"contentOwner",
+		"Footer button has the owner",
+	);
+	assert.strictEqual(
+		Component.getOwnerIdFor(dialog.getContent()[0]),
+		"contentOwner",
+		"String content Text has the owner",
+	);
+
+	provider.destroy();
+	view.destroy();
+	component.destroy();
+});
 
 // Type-level check: mixing fragment-mode `fragmentName` and content-mode
 // `content` at the top level must be a compile error. The
