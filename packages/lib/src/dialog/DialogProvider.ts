@@ -198,11 +198,13 @@ interface ContentDialogOpenPropertiesBase<
 	onAfterOpen?: (overlay: Overlay) => void;
 
 	/**
-	 * Runs once on `provider.destroy()`. Cleanup hook for caller-owned state.
-	 * Note this is distinct from fragment-mode
-	 * `AbstractDialogController.onExit`, which fires on every close in destroy
-	 * mode; in content mode the per-close hook is `closeEvents` plus
-	 * `provider.on("CLOSE", ...)`.
+	 * Runs each time the provider destroys the overlay: after every close in
+	 * `cacheMode: "destroy"`, and on `provider.destroy()` while an overlay is
+	 * alive (in `"reuse"`, the only time). Through `DialogManager` it runs once
+	 * per destroy-mode dialog, and at manager teardown for a reuse-mode one.
+	 * For per-close cleanup, listen to the overlay's native `afterClose`:
+	 * `provider.on("afterClose", ...)` for the current cycle,
+	 * `provider.onPersistent("afterClose", ...)` for every cycle.
 	 */
 	onDestroy?: () => void;
 }
@@ -377,8 +379,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		eventType: string;
 		wrapped: (event: Event) => void;
 	}[] = [];
-	private _contentOnDestroy?: () => void;
-	private _contentOnDestroyCalled = false;
 	private _reuseWarningEmitted = false;
 
 	/**
@@ -410,7 +410,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		});
 		this._props = props;
 		if (isContentProps(props)) {
-			this._contentOnDestroy = props.onDestroy;
 			// Content mode: no fragment / controller modules to resolve.
 			this._dialogModuleId = "";
 			this._controllerModuleId = undefined;
@@ -552,12 +551,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					);
 				}
 
-				if (this._destroyed) {
-					this._dialog.destroy();
-					this._dialog = null;
-					return;
-				}
-
 				// Before configure/onData so the content's bindings see the inherited models.
 				if (this._dependentTarget === "owner") {
 					this._owner.addDependent(this._dialog);
@@ -568,19 +561,11 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				(props.configure as ((overlay: OverlayControl) => void) | undefined)?.(
 					this._dialog,
 				);
-				if (this._destroyed) {
-					this._dialog.destroy();
-					this._dialog = null;
-					return;
-				}
+				if (this._destroyed) return;
 
 				if (props.onData) {
 					await props.onData(this._data);
-					if (this._destroyed) {
-						this._dialog.destroy();
-						this._dialog = null;
-						return;
-					}
+					if (this._destroyed) return;
 				}
 
 				this._attachUnifiedCloseListener();
@@ -922,6 +907,17 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		}
 	}
 
+	/**
+	 * Destroys the overlay, which also removes it from its dependent parent,
+	 * and runs the content-mode `onDestroy` hook.
+	 */
+	private _destroyOverlay(): void {
+		if (!this._dialog) return;
+		this._dialog.destroy();
+		this._dialog = null;
+		this._props.onDestroy?.();
+	}
+
 	private _hasCloseMethod(): boolean {
 		return this._dialog !== null && "close" in this._dialog;
 	}
@@ -975,16 +971,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		if (this._cacheMode === "destroy") {
 			this._controller?.setRootControl(undefined);
 			this._controller = undefined;
-		}
-
-		if (this._cacheMode === "destroy" && this._dialog) {
-			if (this._dependentTarget === "owner") {
-				this._owner.removeDependent(this._dialog);
-			} else if (this._dependentTarget === "control" && this._dockingControl) {
-				this._dockingControl.removeDependent(this._dialog);
-			}
-			this._dialog.destroy();
-			this._dialog = null;
+			this._destroyOverlay();
 		}
 
 		this._isOpened = false;
@@ -1192,14 +1179,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			this._exitCalled = true;
 			this._controller.onExit();
 		}
-		if (this._dialog) {
-			if (this._dependentTarget === "owner") {
-				this._owner.removeDependent(this._dialog);
-			} else if (this._dependentTarget === "control" && this._dockingControl) {
-				this._dockingControl.removeDependent(this._dialog);
-			}
-			this._dialog.destroy();
-		}
+		this._destroyOverlay();
 		if (this._controller) {
 			this._controller.setRootControl(undefined);
 			this._controller = undefined;
@@ -1209,10 +1189,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		this._needsFocusRestore = false;
 		this._isOpened = false;
 		this._isOpening = false;
-		if (this._contentOnDestroy && !this._contentOnDestroyCalled) {
-			this._contentOnDestroyCalled = true;
-			this._contentOnDestroy();
-		}
 		super.destroy();
 	}
 }

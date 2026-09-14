@@ -726,6 +726,46 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"DialogManager runs onDestroy once per destroy-mode dialog and at teardown in reuse mode",
+	async (assert: Assert) => {
+		const view = createOwnerView();
+		const manager = new DialogManager(createOwnerComponent());
+		const calls = { destroy: 0, reuse: 0 };
+		const openAndClose = async (cacheMode: "destroy" | "reuse") => {
+			const provider = manager.open({
+				id: cacheMode,
+				owner: view as unknown as View,
+				cacheMode,
+				content: "x",
+				onDestroy: () => {
+					calls[cacheMode] += 1;
+				},
+			});
+			const opened = new Promise<void>((r) => provider.on("afterOpen", () => r()));
+			const closed = new Promise<void>((r) => provider.on("afterClose", () => r()));
+			await opened;
+			provider.close();
+			await closed;
+		};
+
+		await openAndClose("destroy");
+		await openAndClose("reuse");
+		assert.strictEqual(
+			calls.destroy,
+			1,
+			"Destroy mode: runs when the close destroys the overlay",
+		);
+		assert.strictEqual(calls.reuse, 0, "Reuse mode: close keeps the overlay");
+
+		manager.destroy();
+		assert.strictEqual(calls.destroy, 1, "Destroy mode: manager teardown adds no call");
+		assert.strictEqual(calls.reuse, 1, "Reuse mode: runs once at manager teardown");
+
+		view.destroy();
+	},
+);
+
 QUnit.test("accepts content: string and wraps it in sap.m.Text", async (assert: Assert) => {
 	const view = createOwnerView();
 	const provider = openProvider(view, {
