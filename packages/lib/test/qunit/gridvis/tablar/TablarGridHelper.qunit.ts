@@ -1,23 +1,8 @@
 import * as TablarGridHelper from "ui5/misc/util/gridvis/tablar/TablarGridHelper";
-import TablarItem from "ui5/misc/util/gridvis/tablar/TablarItem";
+import TablarItem, { type $TablarItemSettings } from "ui5/misc/util/gridvis/tablar/TablarItem";
 
-// UI5 metadata-driven properties are declared via `$TablarItemSettings`
-// but the generated TS class constructor signature does not accept them
-// directly. We capture the intended shape in a test-internal interface
-// and forward to the TablarItem constructor via an `unknown` cast at
-// this single boundary so the rest of the tests stay strictly typed.
-interface MockTablarItemSettings {
-	key?: string;
-	column?: number;
-	row?: number;
-	columnSpan?: number;
-	rowSpan?: number;
-}
-
-type TablarItemCtorArg = ConstructorParameters<typeof TablarItem>[0];
-
-function createItem(settings?: MockTablarItemSettings) {
-	return new TablarItem(settings as unknown as TablarItemCtorArg);
+function createItem(settings?: $TablarItemSettings) {
+	return new TablarItem(settings);
 }
 
 /** Uniform pixel track sizes for evenly-distributed grids. */

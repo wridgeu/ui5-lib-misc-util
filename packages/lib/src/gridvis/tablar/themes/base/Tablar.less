@@ -64,10 +64,10 @@
  *
  * The header (title / subtitle, or a consumer-filled `header`
  * aggregation) renders ABOVE the bordered shell, start-aligned by default
- * (flow-relative; left in LTR, right in RTL). State on the shell
- * (`state="success"` etc.) applies a CSS class suffix
- * `ui5MiscUtilTablar__shell--{state}`; built-in visuals ship for the four
- * `sap.ui.core.ValueState` values only.
+ * (flow-relative; left in LTR, right in RTL). State on an item
+ * (`TablarItem.state`, e.g. `"success"`) applies the CSS class suffix
+ * `ui5MiscUtilTablarCell--{state}` on the cell; built-in visuals ship for the
+ * four lowercase `sap.ui.core.ValueState` names only.
  */
 
 // Consumers override these defaults by declaring their own CSS via
@@ -166,7 +166,9 @@
 .ui5MiscUtilTablar__shell--design-grey,
 .ui5MiscUtilTablar__shell--design-blue,
 .ui5MiscUtilTablar__shell--design-red {
-	background-image:
+	// `background` (not `background-image`): its final layer also accepts a
+	// plain colour, so a colour in --ui5MiscUtilTablar-background stays valid.
+	background:
 		repeating-linear-gradient(
 			45deg,
 			transparent,
@@ -178,7 +180,7 @@
 }
 
 // Per-variant colour defaults. `--ui5MiscUtilTablar-design-gradient` is an
-// internal custom property; the layered `background-image` above reads it
+// internal custom property; the layered `background` above reads it
 // as the base colour layer. `--ui5MiscUtilTablar-background` (consumer-
 // facing) still wins because it is checked FIRST in the var() fallback
 // chain on the line above.
@@ -212,7 +214,7 @@
 	border: 0;
 }
 
-// Inner grid: the actual CSS Grid with role=grid. Tracks are set inline
+// Inner grid: the actual CSS Grid with role=list. Tracks are set inline
 // by the renderer. `position: relative` anchors the indicator overlay
 // (absolutely-positioned child) against the grid's content area so its
 // tracks line up 1:1 with the real cells. `flex: 1 1 auto` lets the grid

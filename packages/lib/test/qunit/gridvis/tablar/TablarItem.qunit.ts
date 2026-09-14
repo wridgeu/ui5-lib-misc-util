@@ -3,7 +3,7 @@ import TablarItem from "ui5/misc/util/gridvis/tablar/TablarItem";
 
 QUnit.module("TablarItem properties");
 
-QUnit.test("defaults + round-trip for all 8 properties", (assert: Assert) => {
+QUnit.test("defaults + round-trip for all 9 properties", (assert: Assert) => {
 	const item = new TablarItem();
 	assert.strictEqual(item.getKey(), "", "default key");
 	assert.strictEqual(item.getColumn(), 1, "default column");
@@ -13,6 +13,7 @@ QUnit.test("defaults + round-trip for all 8 properties", (assert: Assert) => {
 	assert.strictEqual(item.getTitle(), "", "default title");
 	assert.strictEqual(item.getSubtitle(), "", "default subtitle");
 	assert.strictEqual(item.getState(), "", "default state");
+	assert.strictEqual(item.getLocked(), false, "default locked");
 
 	item.setKey("K1")
 		.setColumn(3)
@@ -21,7 +22,8 @@ QUnit.test("defaults + round-trip for all 8 properties", (assert: Assert) => {
 		.setRowSpan(2)
 		.setTitle("T")
 		.setSubtitle("S")
-		.setState("error");
+		.setState("error")
+		.setLocked(true);
 
 	assert.strictEqual(item.getKey(), "K1");
 	assert.strictEqual(item.getColumn(), 3);
@@ -31,6 +33,7 @@ QUnit.test("defaults + round-trip for all 8 properties", (assert: Assert) => {
 	assert.strictEqual(item.getTitle(), "T");
 	assert.strictEqual(item.getSubtitle(), "S");
 	assert.strictEqual(item.getState(), "error");
+	assert.strictEqual(item.getLocked(), true);
 
 	item.destroy();
 });

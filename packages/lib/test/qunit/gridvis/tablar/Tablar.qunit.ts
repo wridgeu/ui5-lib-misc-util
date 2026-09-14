@@ -1,8 +1,13 @@
-// @ts-expect-error -- sap/ui/qunit/utils/nextUIUpdate has no type declaration in @openui5/types
-import nextUIUpdate from "sap/ui/qunit/utils/nextUIUpdate";
+import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 // @ts-expect-error -- sap/ui/qunit/QUnitUtils has no type declaration in @openui5/types
 import qutils from "sap/ui/qunit/QUnitUtils";
+import Localization from "sap/base/i18n/Localization";
+import Log from "sap/base/Log";
+import type ResourceBundle from "sap/base/i18n/ResourceBundle";
+import Input from "sap/m/Input";
 import Text from "sap/m/Text";
+import InvisibleMessage from "sap/ui/core/InvisibleMessage";
+import Lib from "sap/ui/core/Lib";
 import Tablar from "ui5/misc/util/gridvis/tablar/Tablar";
 import TablarItem from "ui5/misc/util/gridvis/tablar/TablarItem";
 
@@ -33,6 +38,15 @@ function tapOnTablar(t: Tablar, target: HTMLElement, params?: Record<string, unk
 		clientY: rect.top + 5,
 		...params,
 	});
+}
+
+// The key handlers act only on events that target one of the Tablar's own
+// cells, so direct handler calls carry the cell as target, like a dispatched
+// keydown on the focused cell does.
+function keydownOn(item: TablarItem, key: string): KeyboardEvent {
+	const event = new KeyboardEvent("keydown", { key });
+	Object.defineProperty(event, "target", { value: item.getDomRef() });
+	return event;
 }
 
 QUnit.module("Tablar press event");
@@ -230,6 +244,89 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"press on a control nested in an item's content reports that item",
+	async (assert: Assert) => {
+		const text = new Text({ text: "x" });
+		const item = new TablarItem({
+			key: "A",
+			column: 2,
+			row: 1,
+			columnSpan: 2,
+			content: [text],
+		});
+		const t = new Tablar({ columns: 3, rows: 2, items: [item] });
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let payload: { column: number; row: number; item: TablarItem | undefined } | undefined;
+		t.attachPress((e) => {
+			payload = e.getParameters() as typeof payload;
+		});
+
+		tapOnTablar(t, text.getDomRef() as HTMLElement);
+		assert.ok(payload, "press fired");
+		assert.strictEqual(payload!.item, item, "item is the TablarItem holding the content");
+		assert.strictEqual(payload!.column, 2, "column is the item's anchor");
+		assert.strictEqual(payload!.row, 1, "row is the item's anchor");
+
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"a handled tap is marked, so an enclosing Tablar does not fire a second press",
+	async (assert: Assert) => {
+		const innerItem = new TablarItem({ key: "in", column: 1, row: 1 });
+		const inner = new Tablar({ columns: 2, rows: 1, items: [innerItem] });
+		const outer = new Tablar({
+			columns: 1,
+			rows: 1,
+			items: [new TablarItem({ key: "out", column: 1, row: 1, content: [inner] })],
+		});
+		outer.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let innerPresses = 0;
+		let outerPresses = 0;
+		inner.attachPress(() => innerPresses++);
+		outer.attachPress(() => outerPresses++);
+
+		// UIArea hands the same event object to the inner Tablar and then to
+		// each ancestor control; the mark set by the inner one travels with it.
+		// First tap an item, then the empty column 2.
+		const itemRect = (innerItem.getDomRef() as HTMLElement).getBoundingClientRect();
+		const innerGrid = inner.getDomRef("grid") as HTMLElement;
+		const gridRect = innerGrid.getBoundingClientRect();
+		for (const [target, clientX, clientY] of [
+			[innerItem.getDomRef() as HTMLElement, itemRect.left + 5, itemRect.top + 5],
+			[innerGrid, gridRect.right - 5, gridRect.top + 5],
+		] as const) {
+			let marked = false;
+			const event = {
+				target,
+				clientX,
+				clientY,
+				setMarked: () => {
+					marked = true;
+				},
+				isMarked: () => marked,
+			} as unknown as jQuery.Event;
+			inner.ontap(event);
+			outer.ontap(event);
+		}
+
+		assert.strictEqual(
+			innerPresses,
+			2,
+			"inner Tablar fired press for the item and the empty cell",
+		);
+		assert.strictEqual(outerPresses, 0, "outer Tablar did not fire a second press");
+
+		outer.destroy();
+	},
+);
+
 QUnit.module("Tablar a11y + focus");
 
 QUnit.test("roving tabindex; only focused index has tabindex=0", async (assert: Assert) => {
@@ -383,6 +480,34 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"focus leaving the Tablar keeps the roving tabindex on the last focused cell",
+	async (assert: Assert) => {
+		const a = new TablarItem({ key: "A", column: 1, row: 1 });
+		const b = new TablarItem({ key: "B", column: 2, row: 1 });
+		const c = new TablarItem({ key: "C", column: 3, row: 1 });
+		const t = new Tablar({ columns: 3, rows: 1, items: [a, b, c] });
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		(a.getDomRef() as HTMLElement).focus();
+		a.getDomRef()!.dispatchEvent(
+			new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+		);
+		assert.strictEqual(document.activeElement, b.getDomRef(), "arrow moved focus to B");
+
+		// Focus leaves the control (e.g. Tab to the next page element).
+		(
+			t as unknown as { _itemNavigation: { onsapfocusleave(e: unknown): void } }
+		)._itemNavigation.onsapfocusleave({ relatedControlId: null });
+
+		assert.strictEqual(b.getDomRef()!.getAttribute("tabindex"), "0", "B stays the tab stop");
+		assert.strictEqual(a.getDomRef()!.getAttribute("tabindex"), "-1", "A is not the tab stop");
+
+		t.destroy();
+	},
+);
+
 QUnit.module("Tablar arrow-key navigation");
 
 QUnit.test("ArrowRight moves focus to the next item (span-aware)", async (assert: Assert) => {
@@ -481,6 +606,45 @@ QUnit.test("ArrowDown/Up traverse rows", async (assert: Assert) => {
 	t.destroy();
 });
 
+QUnit.test(
+	"keys pressed in a control nested in a cell are left to that control",
+	async (assert: Assert) => {
+		const input = new Input();
+		const a = new TablarItem({ key: "A", column: 1, row: 1, content: [input] });
+		const b = new TablarItem({ key: "B", column: 2, row: 1 });
+		const t = new Tablar({ columns: 2, rows: 1, dragDropEnabled: true, items: [a, b] });
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let fired = 0;
+		t.attachPress(() => fired++);
+		t.attachDragStart(() => fired++);
+
+		const inputDom = input.getFocusDomRef() as HTMLElement;
+		inputDom.focus();
+		for (const key of [" ", "ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp", "Home", "End"]) {
+			const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+			inputDom.dispatchEvent(event);
+			assert.notOk(event.defaultPrevented, `'${key}' keeps its default action`);
+			assert.strictEqual(
+				document.activeElement,
+				inputDom,
+				`'${key}' leaves focus in the input`,
+			);
+		}
+		inputDom.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+
+		assert.strictEqual(fired, 0, "no press or dragStart fired");
+		assert.strictEqual(
+			(t as unknown as { _keyboardDragState: unknown })._keyboardDragState,
+			undefined,
+			"no keyboard drag started",
+		);
+
+		t.destroy();
+	},
+);
+
 QUnit.module("Tablar drag start");
 
 QUnit.test("dragStart fires with (item, sourceColumn, sourceRow)", async (assert: Assert) => {
@@ -553,6 +717,65 @@ QUnit.test("dragStart preventDefault cancels the drag session", async (assert: A
 
 	assert.ok(browserPrevented, "event.preventDefault was called on the drag session");
 	t.destroy();
+});
+
+QUnit.test("a Tablar does not accept item drags from another Tablar", async (assert: Assert) => {
+	const settings = {
+		columns: 2,
+		rows: 1,
+		cellWidth: "100px",
+		cellHeight: "100px",
+		gap: "0px",
+		dragDropEnabled: true,
+	};
+	const itemA = new TablarItem({ key: "A", column: 1, row: 1 });
+	const tablarA = new Tablar({ ...settings, items: [itemA] });
+	const tablarB = new Tablar({
+		...settings,
+		items: [new TablarItem({ key: "B", column: 1, row: 1 })],
+	});
+	tablarA.placeAt("qunit-fixture");
+	tablarB.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	// Native drag events through UIArea, so sap.ui.core.dnd.DragAndDrop picks
+	// the DropInfos that accept the drag.
+	const dataTransfer = new DataTransfer();
+	const drag = (type: string, target: HTMLElement, column: number) => {
+		const rect = target.getBoundingClientRect();
+		target.dispatchEvent(
+			new DragEvent(type, {
+				bubbles: true,
+				cancelable: true,
+				dataTransfer,
+				clientX: rect.left + (column - 0.5) * 100,
+				clientY: rect.top + 50,
+			}),
+		);
+	};
+	type Internals = { _dropIndicatorState: unknown };
+	const gridA = tablarA.getDomRef("grid") as HTMLElement;
+	const gridB = tablarB.getDomRef("grid") as HTMLElement;
+
+	drag("dragstart", itemA.getDomRef() as HTMLElement, 1);
+	drag("dragenter", gridA, 2);
+	drag("dragover", gridA, 2);
+	assert.ok(
+		(tablarA as unknown as Internals)._dropIndicatorState,
+		"the source Tablar accepts its own item",
+	);
+
+	drag("dragenter", gridB, 2);
+	drag("dragover", gridB, 2);
+	assert.strictEqual(
+		(tablarB as unknown as Internals)._dropIndicatorState,
+		undefined,
+		"the other Tablar does not handle the drag",
+	);
+
+	drag("dragend", itemA.getDomRef() as HTMLElement, 1);
+	tablarA.destroy();
+	tablarB.destroy();
 });
 
 QUnit.module("Tablar drop indicator");
@@ -658,6 +881,45 @@ QUnit.test("_clearDropIndicator hides the renderer-emitted indicator", async (as
 });
 
 QUnit.test(
+	"indicator and announcement texts come from the bundle Lib returns now (no instance cache)",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const item = new TablarItem({ key: "A", column: 1, row: 1 });
+		const t = new Tablar({ columns: 3, rows: 3, dragDropEnabled: true, items: [item] });
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const announced: string[] = [];
+		this.stub(InvisibleMessage, "getInstance").returns({
+			announce: (text: string) => announced.push(text),
+		} as unknown as InvisibleMessage);
+		const bundleFor = this.stub(Lib, "getResourceBundleFor");
+		bundleFor.returns({ getText: () => "A" } as unknown as ResourceBundle);
+
+		const api = t as unknown as {
+			_updateDropIndicator(
+				a: "move" | "swap" | "blocked",
+				c: number,
+				r: number,
+				occ: TablarItem[],
+				draggedItem: TablarItem,
+			): void;
+		};
+		const indicator = t.getDomRef("dropIndicator") as HTMLElement;
+		api._updateDropIndicator("move", 2, 2, [], item);
+		assert.strictEqual(indicator.textContent, "A", "indicator text from the first bundle");
+		assert.strictEqual(announced.at(-1), "A", "announcement from the first bundle");
+
+		// A locale change makes Lib return the bundle for the new locale.
+		bundleFor.returns({ getText: () => "B" } as unknown as ResourceBundle);
+		api._updateDropIndicator("move", 3, 2, [], item);
+		assert.strictEqual(indicator.textContent, "B", "indicator text from the current bundle");
+		assert.strictEqual(announced.at(-1), "B", "announcement from the current bundle");
+
+		t.destroy();
+	},
+);
+
+QUnit.test(
 	"dropFilter is invoked with (draggedItem, column, row, occupyingItems)",
 	async (assert: Assert) => {
 		const a = new TablarItem({ key: "A", column: 1, row: 1 });
@@ -703,15 +965,7 @@ QUnit.test(
 			}
 		)._readGridGeometry();
 
-		const fakeSession = {
-			_data: {} as Record<string, unknown>,
-			getComplexData(k: string) {
-				return this._data[k] ?? null;
-			},
-			setComplexData(k: string, v: unknown) {
-				this._data[k] = v;
-			},
-		};
+		const fakeSession = makeFakeSession();
 		fakeSession.setComplexData("tablarDragged", a);
 		fakeSession.setComplexData("tablarGeometry", fakeGeom);
 		fakeSession.setComplexData("tablarStartPos", { column: 1, row: 1 });
@@ -778,15 +1032,7 @@ QUnit.test("dropFilter returning false forces action='blocked'", async (assert: 
 		}
 	)._readGridGeometry();
 
-	const fakeSession = {
-		_data: {} as Record<string, unknown>,
-		getComplexData(k: string) {
-			return this._data[k] ?? null;
-		},
-		setComplexData(k: string, v: unknown) {
-			this._data[k] = v;
-		},
-	};
+	const fakeSession = makeFakeSession();
 	fakeSession.setComplexData("tablarDragged", item);
 	fakeSession.setComplexData("tablarGeometry", fakeGeom);
 	fakeSession.setComplexData("tablarStartPos", { column: 1, row: 1 });
@@ -867,19 +1113,6 @@ function simulateDrop(
 		targetRow: targetRow,
 		occupyingItems,
 	};
-
-	// Also create the indicator DOM so _clearDropIndicator works
-	(
-		t as unknown as {
-			_updateDropIndicator(
-				a: "move" | "swap" | "blocked",
-				c: number,
-				r: number,
-				occ: TablarItem[],
-				draggedItem: TablarItem,
-			): void;
-		}
-	)._updateDropIndicator(action, targetCol, targetRow, occupyingItems, draggedItem);
 
 	const session = makeFakeSession();
 	session.setComplexData("tablarDragged", draggedItem);
@@ -963,7 +1196,6 @@ QUnit.test(
 			rows: 3,
 			dragDropEnabled: true,
 			items: [item],
-			dropFilter: () => false,
 		});
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
@@ -980,6 +1212,11 @@ QUnit.test(
 			(dropPayload!.result as { success: boolean }).success,
 			false,
 			"result.success is false",
+		);
+		assert.strictEqual(
+			(dropPayload!.result as { reason: string }).reason,
+			"Blocked",
+			"result.reason is Blocked",
 		);
 
 		t.destroy();
@@ -1102,22 +1339,11 @@ QUnit.test("same-span swap: literal anchor-swap returns source as swapPos", (ass
 });
 
 QUnit.test(
-	"swap blocked when occupant cannot fit any anchor containing source",
+	"swap 1x1 onto right cell of 2x1 occupant (occupant shifts to row above)",
 	(assert: Assert) => {
-		// A 1x3 occupant spans the full column. Swap target cannot fit the
-		// occupant anywhere because its footprint must cover 3 cells in col 2
-		// and there's no room for an alternative anchor.
-		const tall = new TablarItem({ key: "T", column: 2, row: 1, rowSpan: 3 });
-		const small = new TablarItem({ key: "S", column: 2, row: 2 });
-		const blocker = new TablarItem({ key: "B", column: 1, row: 1, rowSpan: 3 });
-		// Grid is 2 cols x 3 rows, col 1 fully blocked, col 2 has tall + small.
-		// This is contrived: the only valid "swap" anchor for tall occupant
-		// containing (2, 2) is (2, 1) itself; which is tall's own position,
-		// so swap IS possible. To truly block, use a 2x1 occupant that has
-		// no alternate horizontal anchor.
 		const wide = new TablarItem({ key: "W2", column: 1, row: 2, columnSpan: 2 });
 		const mid = new TablarItem({ key: "M", column: 1, row: 1 });
-		const t2 = new Tablar({
+		const t = new Tablar({
 			columns: 2,
 			rows: 2,
 			dropSwapEnabled: true,
@@ -1126,11 +1352,16 @@ QUnit.test(
 		// Drag mid (1x1) onto wide's right cell (2, 2). Wide must relocate to
 		// an anchor such that its 2x1 footprint contains (1, 1) (source).
 		// Only (1, 1) qualifies; fits (2x1 in row 1 is fine). SHOULD swap.
-		const resolved2 = (t2 as unknown as ResolveApi)._resolveDropAction(mid, 2, 2);
-		assert.strictEqual(resolved2.action, "swap", "2x1 occupant swaps via row-1 anchor");
-		assert.deepEqual(resolved2.swapPos, { column: 1, row: 1 });
-		t2.destroy();
+		const resolved = (t as unknown as ResolveApi)._resolveDropAction(mid, 2, 2);
+		assert.strictEqual(resolved.action, "swap", "2x1 occupant swaps via row-1 anchor");
+		assert.deepEqual(resolved.swapPos, { column: 1, row: 1 });
+		t.destroy();
+	},
+);
 
+QUnit.test(
+	"swap blocked when occupant cannot fit any anchor containing source",
+	(assert: Assert) => {
 		// True block: occupant has no valid anchor because moving it to any
 		// anchor containing the source cell would collide with OTHER items.
 		const a = new TablarItem({ key: "A", column: 1, row: 1 });
@@ -1139,23 +1370,19 @@ QUnit.test(
 		// 4-col grid. c is 2x1 at cols 3-4. a at col 1. Drag a onto col 4 (c's
 		// right cell). c must relocate such that its 2x1 footprint contains (1, 1).
 		// Candidate anchors: col 1 (footprint 1-2). b blocks col 2. So no fit.
-		const t3 = new Tablar({
+		const t = new Tablar({
 			columns: 4,
 			rows: 1,
 			dropSwapEnabled: true,
 			items: [a, b, c],
 		});
-		const resolved3 = (t3 as unknown as ResolveApi)._resolveDropAction(a, 4, 1);
+		const resolved = (t as unknown as ResolveApi)._resolveDropAction(a, 4, 1);
 		assert.strictEqual(
-			resolved3.action,
+			resolved.action,
 			"blocked",
 			"occupant cannot fit; collision with other item",
 		);
-		t3.destroy();
-
-		tall.destroy();
-		small.destroy();
-		blocker.destroy();
+		t.destroy();
 	},
 );
 
@@ -1174,7 +1401,7 @@ QUnit.test(
 			onsapspace(e: KeyboardEvent): void;
 			_keyboardDragState?: unknown;
 		};
-		api.onsapspace(new KeyboardEvent("keydown", { key: " ", code: "Space" }));
+		api.onsapspace(keydownOn(a, " "));
 
 		assert.ok(api._keyboardDragState, "state set");
 		assert.ok(
@@ -1197,9 +1424,7 @@ QUnit.test("Space pickup fires dragStart (preventable)", async (assert: Assert) 
 	t.attachDragStart(() => {
 		startFired = true;
 	});
-	(t as unknown as { onsapspace(e: KeyboardEvent): void }).onsapspace(
-		new KeyboardEvent("keydown", { key: " ", code: "Space" }),
-	);
+	(t as unknown as { onsapspace(e: KeyboardEvent): void }).onsapspace(keydownOn(a, " "));
 	assert.ok(startFired, "dragStart fired");
 	t.destroy();
 
@@ -1212,7 +1437,7 @@ QUnit.test("Space pickup fires dragStart (preventable)", async (assert: Assert) 
 	t2.attachDragStart((e) => e.preventDefault());
 	(
 		t2 as unknown as { onsapspace(e: KeyboardEvent): void; _keyboardDragState?: unknown }
-	).onsapspace(new KeyboardEvent("keydown", { key: " ", code: "Space" }));
+	).onsapspace(keydownOn(b, " "));
 	assert.notOk(
 		(t2 as unknown as { _keyboardDragState?: unknown })._keyboardDragState,
 		"state NOT set when prevented",
@@ -1232,9 +1457,9 @@ QUnit.test("Arrow during keyboard drag moves indicator, not focus", async (asser
 		onsapright(e: KeyboardEvent): void;
 		_keyboardDragState: { indicatorColumn: number; indicatorRow: number } | undefined;
 	};
-	api.onsapspace(new KeyboardEvent("keydown", { key: " ", code: "Space" }));
+	api.onsapspace(keydownOn(a, " "));
 	const initial = api._keyboardDragState!.indicatorColumn;
-	api.onsapright(new KeyboardEvent("keydown", { key: "ArrowRight", code: "ArrowRight" }));
+	api.onsapright(keydownOn(a, "ArrowRight"));
 	assert.strictEqual(
 		api._keyboardDragState!.indicatorColumn,
 		initial + 1,
@@ -1256,9 +1481,9 @@ QUnit.test("Space commits keyboard drag → item position updates", async (asser
 		onsapright(e: KeyboardEvent): void;
 		_keyboardDragState: unknown;
 	};
-	api.onsapspace(new KeyboardEvent("keydown", { key: " ", code: "Space" }));
-	api.onsapright(new KeyboardEvent("keydown", { key: "ArrowRight", code: "ArrowRight" }));
-	api.onsapspace(new KeyboardEvent("keydown", { key: " ", code: "Space" }));
+	api.onsapspace(keydownOn(a, " "));
+	api.onsapright(keydownOn(a, "ArrowRight"));
+	api.onsapspace(keydownOn(a, " "));
 
 	assert.strictEqual(a.getColumn(), 2, "column updated to 2");
 	assert.strictEqual(api._keyboardDragState, undefined, "state cleared after drop");
@@ -1284,8 +1509,8 @@ QUnit.test(
 			onsapescape(e: KeyboardEvent): void;
 			_keyboardDragState: unknown;
 		};
-		api.onsapspace(new KeyboardEvent("keydown", { key: " ", code: "Space" }));
-		api.onsapright(new KeyboardEvent("keydown", { key: "ArrowRight", code: "ArrowRight" }));
+		api.onsapspace(keydownOn(a, " "));
+		api.onsapright(keydownOn(a, "ArrowRight"));
 
 		let dropFired = false;
 		let endFired = false;
@@ -1317,7 +1542,7 @@ QUnit.test("focusout beyond root cancels active keyboard drag", async (assert: A
 		onsapspace(e: KeyboardEvent): void;
 		_keyboardDragState: unknown;
 	};
-	api.onsapspace(new KeyboardEvent("keydown", { key: " ", code: "Space" }));
+	api.onsapspace(keydownOn(a, " "));
 	assert.ok(api._keyboardDragState, "state set after pickup");
 
 	// Simulate focusout to a target outside the root:
@@ -1352,7 +1577,7 @@ QUnit.test(
 			_keyboardDragState: unknown;
 			_lastAnnouncedIndicator: unknown;
 		};
-		api.onsapspace(new KeyboardEvent("keydown", { key: " ", code: "Space" }));
+		api.onsapspace(keydownOn(a, " "));
 
 		const indicatorBefore = document.getElementById(indicatorId);
 		assert.ok(indicatorBefore, "indicator element present after pickup");
@@ -1455,14 +1680,17 @@ QUnit.test(
 		});
 		const dropKey = new KeyboardEvent("keydown", { key: " ", code: "Space" });
 		apiHandlers.onsapspace({
+			target: a.getDomRef(),
 			originalEvent: pickupKey,
 			preventDefault: () => {},
 		} as unknown as jQuery.Event);
 		apiHandlers.onsapright({
+			target: a.getDomRef(),
 			originalEvent: arrowKey,
 			preventDefault: () => {},
 		} as unknown as jQuery.Event);
 		apiHandlers.onsapspace({
+			target: a.getDomRef(),
 			originalEvent: dropKey,
 			preventDefault: () => {},
 		} as unknown as jQuery.Event);
@@ -1475,10 +1703,6 @@ QUnit.test(
 		);
 		assert.strictEqual(captured.drop, dropKey, "drop browserEvent === drop key");
 		assert.strictEqual(captured.dragEnd, dropKey, "dragEnd browserEvent === drop key");
-		assert.ok(
-			captured.dragStart instanceof KeyboardEvent,
-			"browserEvent is a KeyboardEvent on keyboard paths (instanceof check)",
-		);
 		t.destroy();
 	},
 );
@@ -1499,6 +1723,7 @@ QUnit.test(
 		};
 		// Pickup, then ESC to cancel.
 		apiHandlers.onsapspace({
+			target: a.getDomRef(),
 			originalEvent: new KeyboardEvent("keydown", { key: " ", code: "Space" }),
 			preventDefault: () => {},
 		} as unknown as jQuery.Event);
@@ -1523,6 +1748,126 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"keyboard drop after a re-render mid-drag still places the swap occupant",
+	async (assert: Assert) => {
+		// T (col 3, rows 1-2) and S (col 3, row 3). Dropping S on (3, 1)
+		// swaps with T shifted to rows 2-3, so T still covers S's source cell.
+		const tall = new TablarItem({ key: "T", column: 3, row: 1, rowSpan: 2 });
+		const small = new TablarItem({ key: "S", column: 3, row: 3 });
+		const t = new Tablar({
+			columns: 3,
+			rows: 3,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			items: [tall, small],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		(small.getDomRef() as HTMLElement).focus();
+		const api = t as unknown as {
+			onsapspace(e: KeyboardEvent): void;
+			onsapup(e: KeyboardEvent): void;
+			_keyboardDragState: unknown;
+		};
+		api.onsapspace(keydownOn(small, " "));
+		api.onsapup(keydownOn(small, "ArrowUp"));
+		api.onsapup(keydownOn(small, "ArrowUp"));
+
+		// An item property change re-renders the Tablar while the drag is active.
+		tall.setTitle("x");
+		await nextUIUpdate();
+		assert.ok(api._keyboardDragState, "keyboard drag survives the re-render");
+
+		api.onsapspace(keydownOn(small, " "));
+		assert.strictEqual(small.getRow(), 1, "S dropped on row 1");
+		assert.strictEqual(tall.getRow(), 2, "T moved to rows 2-3, inside the 3-row grid");
+
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"dropFilter applies to the pickup cell: Space, Space on a filtered cell does not drop",
+	async (assert: Assert) => {
+		const a = new TablarItem({ key: "A", column: 1, row: 1 });
+		const t = new Tablar({
+			columns: 3,
+			rows: 3,
+			dragDropEnabled: true,
+			items: [a],
+			dropFilter: () => false,
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let dropFired = false;
+		t.attachDrop(() => {
+			dropFired = true;
+		});
+
+		(a.getDomRef() as HTMLElement).focus();
+		const api = t as unknown as {
+			onsapspace(e: KeyboardEvent): void;
+			_keyboardDragState: unknown;
+		};
+		api.onsapspace(keydownOn(a, " "));
+		assert.ok(
+			(t.getDomRef("dropIndicator") as HTMLElement).classList.contains(
+				"ui5MiscUtilTablarDropIndicator--blocked",
+			),
+			"indicator at the pickup cell shows blocked",
+		);
+
+		api.onsapspace(keydownOn(a, " "));
+		assert.notOk(dropFired, "no drop committed");
+		assert.ok(api._keyboardDragState, "keyboard drag stays active");
+
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"auto-repeated Space keydown neither drops nor fires press again",
+	async (assert: Assert) => {
+		const a = new TablarItem({ key: "A", column: 1, row: 1 });
+		const t = new Tablar({ columns: 3, rows: 3, dragDropEnabled: true, items: [a] });
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let dropFired = false;
+		t.attachDrop(() => {
+			dropFired = true;
+		});
+
+		const aDom = a.getDomRef() as HTMLElement;
+		aDom.focus();
+		aDom.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+		const api = t as unknown as { _keyboardDragState: unknown };
+		assert.ok(api._keyboardDragState, "first Space picks the item up");
+
+		aDom.dispatchEvent(new KeyboardEvent("keydown", { key: " ", repeat: true, bubbles: true }));
+		assert.ok(api._keyboardDragState, "held Space keeps the item picked up");
+		assert.notOk(dropFired, "held Space does not drop");
+		t.destroy();
+
+		const b = new TablarItem({ key: "B", column: 1, row: 1 });
+		const t2 = new Tablar({ columns: 3, rows: 3, items: [b] });
+		t2.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let presses = 0;
+		t2.attachPress(() => presses++);
+		const bDom = b.getDomRef() as HTMLElement;
+		bDom.focus();
+		bDom.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+		bDom.dispatchEvent(new KeyboardEvent("keydown", { key: " ", repeat: true, bubbles: true }));
+		assert.strictEqual(presses, 1, "without DnD, only the first Space fires press");
+		t2.destroy();
+	},
+);
+
 QUnit.module("Tablar locked keyboard drag");
 
 QUnit.test("locked item: keyboard Space does not start a drag", async (assert: Assert) => {
@@ -1537,9 +1882,7 @@ QUnit.test("locked item: keyboard Space does not start a drag", async (assert: A
 	await nextUIUpdate();
 
 	(item.getDomRef() as HTMLElement).focus();
-	(tablar as unknown as { onsapspace(e: KeyboardEvent): void }).onsapspace(
-		new KeyboardEvent("keydown", { key: " ", code: "Space" }),
-	);
+	(tablar as unknown as { onsapspace(e: KeyboardEvent): void }).onsapspace(keydownOn(item, " "));
 
 	assert.strictEqual(
 		(tablar as unknown as { _keyboardDragState: unknown })._keyboardDragState,
@@ -1705,6 +2048,27 @@ QUnit.test("design=None sets border: 0 on the shell", async (assert: Assert) => 
 	t.destroy();
 });
 
+QUnit.test(
+	"a colour in --ui5MiscUtilTablar-background replaces the Grey gradient and keeps the weave",
+	async (assert: Assert) => {
+		const t = new Tablar({ design: "Grey" });
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		(t.getDomRef() as HTMLElement).style.setProperty(
+			"--ui5MiscUtilTablar-background",
+			"rgb(196, 177, 138)",
+		);
+		const shell = t.getDomRef("shell") as HTMLElement;
+		const style = window.getComputedStyle(shell);
+		assert.strictEqual(style.backgroundColor, "rgb(196, 177, 138)", "override colour applied");
+		assert.ok(
+			style.backgroundImage.includes("repeating-linear-gradient"),
+			"weave overlay still painted",
+		);
+		t.destroy();
+	},
+);
+
 QUnit.module("Tablar - corner shape");
 
 QUnit.test("default cornerShape is Rounded - no --sharp class on shell", async (assert: Assert) => {
@@ -1715,6 +2079,11 @@ QUnit.test("default cornerShape is Rounded - no --sharp class on shell", async (
 	const dom = t.getDomRef() as HTMLElement;
 	assert.notOk(
 		dom.classList.contains("ui5MiscUtilTablar--sharp"),
+		"root has no --sharp class by default",
+	);
+	const shell = dom.querySelector(".ui5MiscUtilTablar__shell") as HTMLElement;
+	assert.notOk(
+		shell.classList.contains("ui5MiscUtilTablar__shell--sharp"),
 		"shell has no --sharp class by default",
 	);
 	const cell = dom.querySelector('[data-tablar-key="A"]') as HTMLElement;
@@ -1739,7 +2108,12 @@ QUnit.test(
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
 		const dom = t.getDomRef() as HTMLElement;
-		assert.ok(dom.classList.contains("ui5MiscUtilTablar--sharp"), "shell carries --sharp");
+		assert.ok(dom.classList.contains("ui5MiscUtilTablar--sharp"), "root carries --sharp");
+		const shell = dom.querySelector(".ui5MiscUtilTablar__shell") as HTMLElement;
+		assert.ok(
+			shell.classList.contains("ui5MiscUtilTablar__shell--sharp"),
+			"shell carries --sharp",
+		);
 		const cells = dom.querySelectorAll("[data-tablar-key]");
 		assert.strictEqual(cells.length, 2);
 		cells.forEach((c) =>
@@ -1766,53 +2140,9 @@ QUnit.test(
 			dropSwapEnabled: true,
 		});
 
-		const result = (
-			tablar as unknown as {
-				_resolveDropAction(
-					draggedItem: TablarItem,
-					targetCol: number,
-					targetRow: number,
-				): {
-					action: "move" | "swap" | "blocked";
-					swapPos?: { column: number; row: number };
-				};
-			}
-		)._resolveDropAction(a, 2, 1);
+		const result = (tablar as unknown as ResolveApi)._resolveDropAction(a, 2, 1);
 
 		assert.strictEqual(result.action, "blocked", "swap onto locked target is blocked");
-
-		tablar.destroy();
-	},
-);
-
-QUnit.test(
-	"swap onto locked item fires drop event with success=false reason=Blocked",
-	async (assert: Assert) => {
-		const a = new TablarItem({ key: "a", column: 1, row: 1 });
-		const b = new TablarItem({ key: "b", column: 2, row: 1, locked: true });
-		const tablar = new Tablar({
-			columns: 4,
-			rows: 3,
-			items: [a, b],
-			dragDropEnabled: true,
-			dropSwapEnabled: true,
-		});
-		tablar.placeAt("qunit-fixture");
-		await nextUIUpdate();
-
-		let dropResult: { success: boolean; reason: string } | undefined;
-		tablar.attachDrop((e) => {
-			dropResult = e.getParameter("result") as typeof dropResult;
-		});
-
-		// _resolveDropAction returns action="blocked" for locked swap target.
-		// simulateDrop with action="blocked" drives _onDrop and causes the
-		// drop event to fire with result.success=false and reason="Blocked".
-		simulateDrop(tablar, a, 2, 1, [b], "blocked");
-
-		assert.ok(dropResult, "drop event fired");
-		assert.strictEqual(dropResult!.success, false, "drop success=false");
-		assert.strictEqual(dropResult!.reason, "Blocked", "reason=Blocked");
 
 		tablar.destroy();
 	},
@@ -1965,48 +2295,6 @@ QUnit.test("renders ui5MiscUtilTablarCell--locked when locked=true", async (asse
 QUnit.module("Tablar - locked mouse drag");
 
 QUnit.test(
-	"locked item: _onDragStart calls preventDefault and skips fireDragStart",
-	async (assert: Assert) => {
-		const item = new TablarItem({ key: "a", column: 1, row: 1, locked: true });
-		const tablar = new Tablar({
-			columns: 3,
-			rows: 3,
-			items: [item],
-			dragDropEnabled: true,
-		});
-		tablar.placeAt("qunit-fixture");
-		await nextUIUpdate();
-
-		let dragStartFired = false;
-		tablar.attachDragStart(() => {
-			dragStartFired = true;
-		});
-
-		let prevented = false;
-		const fakeEvent = {
-			getParameter(name: string): unknown {
-				if (name === "target") return item;
-				if (name === "browserEvent")
-					return { clientX: 0, clientY: 0 } as Pick<MouseEvent, "clientX" | "clientY">;
-				if (name === "dragSession") return { setComplexData() {} };
-				return undefined;
-			},
-			preventDefault() {
-				prevented = true;
-			},
-		};
-
-		type Internals = { _onDragStart(event: typeof fakeEvent): void };
-		(tablar as unknown as Internals)._onDragStart(fakeEvent);
-
-		assert.ok(prevented, "preventDefault called");
-		assert.notOk(dragStartFired, "Tablar.dragStart event did not fire");
-
-		tablar.destroy();
-	},
-);
-
-QUnit.test(
 	"setLocked(true) on the keyboard-drag source cancels the drag (Tablar)",
 	async (assert: Assert) => {
 		const item = new TablarItem({ key: "a", column: 1, row: 1 });
@@ -2026,7 +2314,7 @@ QUnit.test(
 		const internals = tablar as unknown as Internals;
 
 		(item.getDomRef() as HTMLElement).focus();
-		internals.onsapspace(new KeyboardEvent("keydown", { key: " ", code: "Space" }));
+		internals.onsapspace(keydownOn(item, " "));
 
 		assert.ok(internals._keyboardDragState, "keyboard drag active before");
 
@@ -2060,8 +2348,6 @@ QUnit.test("setLocked(false) restores mouse drag (Tablar)", async (assert: Asser
 	tablar.placeAt("qunit-fixture");
 	await nextUIUpdate();
 
-	// Build the fake event in the same shape used by the existing
-	// "locked item: _onDragStart calls preventDefault and skips fireDragStart" test.
 	const buildFakeEvent = (targetItem: TablarItem) => {
 		let prevented = false;
 		const event = {
@@ -2235,14 +2521,9 @@ QUnit.test("header aggregation overrides property-based header", async (assert: 
 	t.destroy();
 });
 
-QUnit.test("design variant class moved from root to shell", async (assert: Assert) => {
+QUnit.test("design variant class is on the shell, not the root wrapper", async (assert: Assert) => {
 	const t = new Tablar({ design: "Blue" });
 	const dom = await renderTablar(t);
-	const shell = dom.querySelector(".ui5MiscUtilTablar__shell") as HTMLElement;
-	assert.ok(
-		shell.classList.contains("ui5MiscUtilTablar__shell--design-blue"),
-		"shell carries design variant class",
-	);
 	assert.notOk(
 		dom.classList.contains("ui5MiscUtilTablar--design-blue"),
 		"root wrapper does not carry design variant class",
@@ -2309,7 +2590,6 @@ QUnit.test("Home/End on empty aggregation are no-ops", async (assert: Assert) =>
 	const t = new Tablar({ columns: 3, rows: 2 });
 	await renderTablar(t);
 	const tablarInternal = t as unknown as { onsaphome(e: Event): void; onsapend(e: Event): void };
-	assert.strictEqual(typeof tablarInternal.onsaphome, "function", "onsaphome defined");
 	tablarInternal.onsaphome(new Event("keydown"));
 	tablarInternal.onsapend(new Event("keydown"));
 	assert.ok(true, "Home/End did not throw on an empty Tablar");
@@ -2354,6 +2634,34 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"item anchored past the right edge renders in the last explicit column and warns",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warning = this.stub(Log, "warning");
+		const item = new TablarItem({ key: "A", column: 5, row: 1 });
+		const t = new Tablar({ columns: 3, rows: 2, items: [item] });
+		const dom = await renderTablar(t);
+		const cell = dom.querySelector(".ui5MiscUtilTablarCell") as HTMLElement;
+		assert.strictEqual(cell.style.gridColumn, "3 / span 1", "anchor clamped from 5 to 3");
+		assert.strictEqual(item.getColumn(), 5, "logical column preserved on the item");
+		assert.ok(warning.calledWithMatch(sinon.match("item 'A'")), "clamp warning logged");
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"item anchored past the bottom edge renders in the last explicit row",
+	async (assert: Assert) => {
+		const item = new TablarItem({ key: "A", column: 1, row: 4 });
+		const t = new Tablar({ columns: 3, rows: 2, items: [item] });
+		const dom = await renderTablar(t);
+		const cell = dom.querySelector(".ui5MiscUtilTablarCell") as HTMLElement;
+		assert.strictEqual(cell.style.gridRow, "2 / span 1", "anchor clamped from 4 to 2");
+		assert.strictEqual(item.getRow(), 4, "logical row preserved on the item");
+		t.destroy();
+	},
+);
+
 // ============================================================
 // Module: Tablar - dimension setters cancel keyboard drag
 // ============================================================
@@ -2372,7 +2680,7 @@ QUnit.test("setColumns cancels active keyboard drag", async (assert: Assert) => 
 
 	(a.getDomRef() as HTMLElement).focus();
 	const api = t as unknown as TablarKeyboardDragInternals;
-	api.onsapspace(new KeyboardEvent("keydown", { key: " ", code: "Space" }));
+	api.onsapspace(keydownOn(a, " "));
 	assert.ok(api._keyboardDragState, "drag picked up");
 
 	t.setColumns(4);
@@ -2392,7 +2700,7 @@ QUnit.test("setRows cancels active keyboard drag", async (assert: Assert) => {
 
 	(a.getDomRef() as HTMLElement).focus();
 	const api = t as unknown as TablarKeyboardDragInternals;
-	api.onsapspace(new KeyboardEvent("keydown", { key: " ", code: "Space" }));
+	api.onsapspace(keydownOn(a, " "));
 	assert.ok(api._keyboardDragState, "drag picked up");
 
 	t.setRows(4);
@@ -2412,9 +2720,111 @@ QUnit.test("setColumns to the same value does not cancel keyboard drag", async (
 
 	(a.getDomRef() as HTMLElement).focus();
 	const api = t as unknown as TablarKeyboardDragInternals;
-	api.onsapspace(new KeyboardEvent("keydown", { key: " ", code: "Space" }));
+	api.onsapspace(keydownOn(a, " "));
 
 	t.setColumns(3);
 	assert.ok(api._keyboardDragState, "no-op setter call leaves drag intact");
 	t.destroy();
 });
+
+// ============================================================
+// Module: Tablar - pixel mapping under RTL
+// ============================================================
+// In RTL, CSS Grid places column 1 at the physical right edge.
+QUnit.module("Tablar - pixel mapping under RTL", {
+	beforeEach() {
+		Localization.setRTL(true);
+	},
+	afterEach() {
+		Localization.setRTL(false);
+	},
+});
+
+QUnit.test("RTL: empty-cell press maps the rightmost cell to column 1", async (assert: Assert) => {
+	const t = new Tablar({
+		columns: 3,
+		rows: 2,
+		cellWidth: "100px",
+		cellHeight: "100px",
+		gap: "0px",
+	});
+	await renderTablar(t);
+
+	let payload: { column: number; row: number } | undefined;
+	t.attachPress((e) => {
+		payload = e.getParameters() as typeof payload;
+	});
+
+	const grid = t.getDomRef("grid") as HTMLElement;
+	const rect = grid.getBoundingClientRect();
+	const style = window.getComputedStyle(grid);
+	triggerTap("tap", grid, {
+		clientX: rect.right - parseFloat(style.paddingRight) - 50,
+		clientY: rect.top + parseFloat(style.paddingTop) + 50,
+	});
+
+	assert.ok(payload, "press fired");
+	assert.strictEqual(payload!.column, 1, "physically rightmost cell is column 1");
+	assert.strictEqual(payload!.row, 1);
+	t.destroy();
+});
+
+QUnit.test(
+	"RTL: mouse drag maps grab and drop positions to mirrored columns",
+	async (assert: Assert) => {
+		const item = new TablarItem({ key: "A", column: 1, row: 1 });
+		const t = new Tablar({
+			columns: 3,
+			rows: 1,
+			cellWidth: "100px",
+			cellHeight: "100px",
+			gap: "0px",
+			dragDropEnabled: true,
+			items: [item],
+		});
+		await renderTablar(t);
+
+		const grid = t.getDomRef("grid") as HTMLElement;
+		const rect = grid.getBoundingClientRect();
+		const style = window.getComputedStyle(grid);
+		const pointAtColumn = (column: number) => ({
+			clientX: rect.right - parseFloat(style.paddingRight) - (column - 0.5) * 100,
+			clientY: rect.top + parseFloat(style.paddingTop) + 50,
+		});
+		const session = makeFakeSession();
+		const api = t as unknown as {
+			_onDragStart(e: unknown): void;
+			_onDragOver(e: unknown): void;
+			_dropIndicatorState: { targetColumn: number } | undefined;
+		};
+
+		api._onDragStart({
+			getParameter(name: string) {
+				if (name === "target") return item;
+				if (name === "dragSession") return session;
+				if (name === "browserEvent") return pointAtColumn(1);
+				return undefined;
+			},
+			preventDefault() {},
+		});
+		assert.deepEqual(
+			session.getComplexData("tablarStartPos"),
+			{ column: 1, row: 1 },
+			"grab on the rightmost cell maps to column 1",
+		);
+
+		api._onDragOver({
+			getParameter(name: string) {
+				if (name === "dragSession") return session;
+				if (name === "browserEvent") return pointAtColumn(3);
+				return undefined;
+			},
+		});
+		assert.strictEqual(
+			api._dropIndicatorState?.targetColumn,
+			3,
+			"drag over the leftmost cell targets column 3",
+		);
+		t.destroy();
+	},
+);

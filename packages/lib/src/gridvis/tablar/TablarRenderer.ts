@@ -199,27 +199,32 @@ const TablarRenderer = {
 		const { _getFocusedItemIndex } = control._getRendererApi();
 		const focusedIdx = _getFocusedItemIndex();
 		items.forEach((item, idx) => {
-			// Clamp the visual span to the grid bounds so a misconfigured item
-			// never paints past the explicit tracks (which would let CSS Grid
-			// auto-create implicit tracks and let the cell visually overflow).
-			// Item data is left unchanged; only the rendered span is reduced.
+			// Clamp the visual anchor and span to the grid bounds so a
+			// misconfigured item never paints past the explicit tracks (which
+			// would let CSS Grid auto-create implicit tracks and let the cell
+			// visually overflow). Item data is left unchanged; only the rendered
+			// position and span are reduced.
+			const renderColumn = Math.min(item.getColumn(), columns);
+			const renderRow = Math.min(item.getRow(), rows);
 			let clampedColumnSpan = item.getColumnSpan();
 			let clampedRowSpan = item.getRowSpan();
-			if (item.getColumn() + clampedColumnSpan - 1 > columns) {
-				clampedColumnSpan = Math.max(1, columns - item.getColumn() + 1);
+			if (renderColumn + clampedColumnSpan - 1 > columns) {
+				clampedColumnSpan = Math.max(1, columns - renderColumn + 1);
 			}
-			if (item.getRow() + clampedRowSpan - 1 > rows) {
-				clampedRowSpan = Math.max(1, rows - item.getRow() + 1);
+			if (renderRow + clampedRowSpan - 1 > rows) {
+				clampedRowSpan = Math.max(1, rows - renderRow + 1);
 			}
 			if (
+				renderColumn !== item.getColumn() ||
+				renderRow !== item.getRow() ||
 				clampedColumnSpan !== item.getColumnSpan() ||
 				clampedRowSpan !== item.getRowSpan()
 			) {
 				Log.warning(
-					`Tablar: rendered span clamped for item '${item.getKey()}'. ` +
+					`Tablar: rendered position clamped for item '${item.getKey()}'. ` +
 						`The item is anchored at (column ${item.getColumn()}, row ${item.getRow()}) with spans ${item.getColumnSpan()}x${item.getRowSpan()}, which does not fit inside the ${columns}x${rows} grid. ` +
-						`To keep the layout within the explicit tracks, the cell is rendered at the largest fitting span ${clampedColumnSpan}x${clampedRowSpan}. ` +
-						`The item's columnSpan/rowSpan values are preserved unchanged, so this is not a data write. ` +
+						`To keep the layout within the explicit tracks, the cell is rendered at (column ${renderColumn}, row ${renderRow}) with the largest fitting span ${clampedColumnSpan}x${clampedRowSpan}. ` +
+						`The item's column/row/columnSpan/rowSpan values are preserved unchanged, so this is not a data write. ` +
 						`To resolve: shrink the item's columnSpan/rowSpan, grow the host's columns/rows, or move the item to a position where its full span fits.`,
 					undefined,
 					LOG_COMPONENT,
@@ -247,8 +252,8 @@ const TablarRenderer = {
 			}
 			if (isSharp) rm.class("ui5MiscUtilTablarCell--sharp");
 			if (item.getLocked()) rm.class("ui5MiscUtilTablarCell--locked");
-			rm.style("grid-column", `${item.getColumn()} / span ${clampedColumnSpan}`)
-				.style("grid-row", `${item.getRow()} / span ${clampedRowSpan}`)
+			rm.style("grid-column", `${renderColumn} / span ${clampedColumnSpan}`)
+				.style("grid-row", `${renderRow} / span ${clampedRowSpan}`)
 				.openEnd();
 
 			// Render content: custom content or default title/subtitle
@@ -306,10 +311,6 @@ const TablarRenderer = {
 	 * with the real cells before the first drag; `_updateDropIndicator`
 	 * re-syncs them from the grid's computed values (resolving `fr` / `%`
 	 * tracks to pixel widths) when a drag begins.
-	 *
-	 * Exposed as a separate renderer method so subclasses can extend the
-	 * overlay (e.g. add screen-reader affordances, structural wrappers) by
-	 * overriding only this piece rather than the full `render` method.
 	 *
 	 * @param rm - the active render manager
 	 * @param control - the `Tablar` instance being rendered
