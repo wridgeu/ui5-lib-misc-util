@@ -4446,6 +4446,103 @@ QUnit.test(
 );
 
 // ============================================================
+// Module: AdvancedTablar - press on nested item content
+// ============================================================
+
+QUnit.module("AdvancedTablar - press on nested item content");
+
+QUnit.test(
+	"press on a control nested in an item's content reports that item",
+	async (assert: Assert) => {
+		const text = new Text({ text: "x" });
+		const item = createItem({ key: "A", column: 2, row: 1, columnSpan: 2, content: [text] });
+		const advancedtablar = createAdvancedTablar({ columns: 3, rows: 2, items: [item] });
+		advancedtablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let payload:
+			| { column: number; row: number; item: AdvancedTablarItem | undefined }
+			| undefined;
+		advancedtablar.attachPress((e) => {
+			payload = e.getParameters() as typeof payload;
+		});
+
+		const textDom = text.getDomRef() as HTMLElement;
+		const rect = textDom.getBoundingClientRect();
+		(advancedtablar as unknown as { ontap(event: unknown): void }).ontap({
+			target: textDom,
+			clientX: rect.left + 5,
+			clientY: rect.top + 5,
+		});
+		assert.ok(payload, "press fired");
+		assert.strictEqual(
+			payload!.item,
+			item,
+			"item is the AdvancedTablarItem holding the content",
+		);
+		assert.strictEqual(payload!.column, 2, "column is the item's anchor");
+		assert.strictEqual(payload!.row, 1, "row is the item's anchor");
+
+		advancedtablar.destroy();
+	},
+);
+
+QUnit.test(
+	"a handled tap is marked, so an enclosing AdvancedTablar does not fire a second press",
+	async (assert: Assert) => {
+		const innerItem = createItem({ key: "in", column: 1, row: 1 });
+		const inner = createAdvancedTablar({ columns: 2, rows: 1, items: [innerItem] });
+		const outer = createAdvancedTablar({
+			columns: 1,
+			rows: 1,
+			items: [createItem({ key: "out", column: 1, row: 1, content: [inner] })],
+		});
+		outer.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let innerPresses = 0;
+		let outerPresses = 0;
+		inner.attachPress(() => innerPresses++);
+		outer.attachPress(() => outerPresses++);
+
+		// UIArea hands the same event object to the inner AdvancedTablar and
+		// then to each ancestor control; the mark set by the inner one travels
+		// with it. First tap an item, then the empty column 2.
+		const itemRect = (innerItem.getDomRef() as HTMLElement).getBoundingClientRect();
+		const innerGrid = inner
+			.getDomRef()!
+			.querySelector(".ui5MiscUtilAdvancedTablar__grid") as HTMLElement;
+		const gridRect = innerGrid.getBoundingClientRect();
+		for (const [target, clientX, clientY] of [
+			[innerItem.getDomRef() as HTMLElement, itemRect.left + 5, itemRect.top + 5],
+			[innerGrid, gridRect.right - 5, gridRect.top + 5],
+		] as const) {
+			let marked = false;
+			const event = {
+				target,
+				clientX,
+				clientY,
+				setMarked: () => {
+					marked = true;
+				},
+				isMarked: () => marked,
+			};
+			(inner as unknown as { ontap(event: unknown): void }).ontap(event);
+			(outer as unknown as { ontap(event: unknown): void }).ontap(event);
+		}
+
+		assert.strictEqual(
+			innerPresses,
+			2,
+			"inner AdvancedTablar fired press for the item and the empty cell",
+		);
+		assert.strictEqual(outerPresses, 0, "outer AdvancedTablar did not fire a second press");
+
+		outer.destroy();
+	},
+);
+
+// ============================================================
 // Module: AdvancedTablar - press dispatch across cell sizes / designs
 // ============================================================
 

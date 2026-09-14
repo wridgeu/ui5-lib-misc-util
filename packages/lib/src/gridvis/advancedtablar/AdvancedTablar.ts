@@ -2,7 +2,7 @@ import Localization from "sap/base/i18n/Localization";
 import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import Control from "sap/ui/core/Control";
 import ControlBehavior from "sap/ui/core/ControlBehavior";
-import UI5Element, { type MetadataOptions } from "sap/ui/core/Element";
+import { type MetadataOptions } from "sap/ui/core/Element";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import ItemNavigation from "sap/ui/core/delegate/ItemNavigation";
 import Lib from "sap/ui/core/Lib";
@@ -1541,8 +1541,10 @@ export default class AdvancedTablar extends Control {
 	/**
 	 * Handle tap/click. Dispatch shape mirrors `sap.f.GridContainer` and
 	 * `sap.m.ListBase`: the rendered DOM is the source of truth (`__grid` is
-	 * the cell surface; the optional header block above it is not), and the
-	 * hit item is resolved via {@link UI5Element.closestTo}.
+	 * the cell surface; the optional header block above it is not), the hit
+	 * item is the one whose DOM contains the target (so a tap on a control
+	 * nested in the item's content counts), and pixel math runs only when the
+	 * click missed every item.
 	 *
 	 * Press payload (matches `gridvis/tablar/Tablar`):
 	 * - When an item is hit, `column` / `row` report the item's logical anchor
@@ -1556,7 +1558,9 @@ export default class AdvancedTablar extends Control {
 	 * - `isMarked` lets nested interactive controls inside a cell suppress the
 	 *   parent press by calling `setMarked()` first, the same protocol
 	 *   `sap.m/ListItemBase.js:1021,1103,1122,…` and
-	 *   `sap.ui.table/extensions/Pointer.js:597` (1.132) follow.
+	 *   `sap.ui.table/extensions/Pointer.js:597` (1.132) follow. A tap that
+	 *   fires `press` is marked in turn, so an enclosing interactive control
+	 *   does not fire a second press.
 	 * - the text-selection guard prevents drag-to-select inside a cell from
 	 *   firing a cell activation on mouseup, matching the
 	 *   `window.getSelection().toString()` check in
@@ -1580,14 +1584,11 @@ export default class AdvancedTablar extends Control {
 
 		const nativeEvent = event.originalEvent ?? event;
 
-		const nearest = UI5Element.closestTo(target);
-		const hitItem =
-			nearest instanceof AdvancedTablarItem && nearest.getParent() === this
-				? nearest
-				: undefined;
+		const hitItem = this.getItems().find((it) => it.getDomRef()?.contains(target));
 
 		// Item hit: report the item's logical anchor. No pixel math needed.
 		if (hitItem) {
+			event.setMarked?.();
 			this.firePress({
 				column: hitItem.getColumn(),
 				row: hitItem.getRow(),
@@ -1606,6 +1607,7 @@ export default class AdvancedTablar extends Control {
 		if (clientX === undefined || clientY === undefined) return;
 		const pos = this._pixelToLogical(gridRef, clientX, clientY);
 
+		event.setMarked?.();
 		this.firePress({
 			column: pos.column,
 			row: pos.row,
