@@ -5,6 +5,7 @@ import Localization from "sap/base/i18n/Localization";
 import Log from "sap/base/Log";
 import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import Input from "sap/m/Input";
+import Label from "sap/m/Label";
 import Text from "sap/m/Text";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import Lib from "sap/ui/core/Lib";
@@ -2500,6 +2501,24 @@ QUnit.test(
 			shell.hasAttribute("aria-labelledby"),
 			"no aria-labelledby when no label source",
 		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"shell carries role=region when the only label source is a Label labelFor",
+	async (assert: Assert) => {
+		const t = new Tablar();
+		const label = new Label({ text: "Tray", labelFor: t });
+		label.placeAt("qunit-fixture");
+		const dom = await renderTablar(t);
+		const shell = dom.querySelector(".ui5MiscUtilTablar__shell") as HTMLElement;
+		assert.strictEqual(shell.getAttribute("role"), "region", "labelled shell is a region");
+		assert.ok(
+			shell.getAttribute("aria-labelledby")?.split(" ").includes(label.getId()),
+			"aria-labelledby references the Label",
+		);
+		label.destroy();
 		t.destroy();
 	},
 );

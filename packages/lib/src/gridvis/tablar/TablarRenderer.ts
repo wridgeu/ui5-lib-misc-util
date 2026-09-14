@@ -1,5 +1,6 @@
 import type RenderManager from "sap/ui/core/RenderManager";
 import type Control from "sap/ui/core/Control";
+import LabelEnablement from "sap/ui/core/LabelEnablement";
 import Renderer from "sap/ui/core/Renderer";
 import { TextDirection } from "sap/ui/core/library";
 import Log from "sap/base/Log";
@@ -120,17 +121,20 @@ const TablarRenderer = {
 	 * Shell: bordered container body. Carries the design variant class and
 	 * becomes `role=region` when at least one accessible-name source is
 	 * present: the internal header id (from `title` or the `header`
-	 * aggregation) or the `ariaLabelledBy` association. Without a label
-	 * source the shell renders as a plain div, because an unnamed region
-	 * landmark is an ARIA 1.2 / APG violation. The association ids are
-	 * merged in automatically via `rm.accessibilityState(control, …)` when
-	 * the role is set. Delegates list layout to `renderGrid`.
+	 * aggregation), the `ariaLabelledBy` association, or a Label whose
+	 * `labelFor` targets the control. Without a label source the shell
+	 * renders as a plain div, because an unnamed region landmark is an
+	 * ARIA 1.2 / APG violation. The association and Label ids are merged in
+	 * automatically via `rm.accessibilityState(control, …)`. Delegates list
+	 * layout to `renderGrid`.
 	 */
 	renderShell(rm: RenderManager, control: Tablar): void {
 		const design = control.getDesign();
 		const isSharp = control.getCornerShape() === "Sharp";
 		const headerId = TablarRenderer._headerIdIfPresent(control);
-		const hasExternalLabel = control.getAriaLabelledBy().length > 0;
+		const hasExternalLabel =
+			control.getAriaLabelledBy().length > 0 ||
+			LabelEnablement.getReferencingLabels(control).length > 0;
 
 		rm.openStart("div", `${control.getId()}-shell`)
 			.class("ui5MiscUtilTablar__shell")

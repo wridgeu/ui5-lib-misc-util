@@ -1446,7 +1446,7 @@ Simplified sibling of `gridvis/advancedtablar` for consumers who want CSS-Grid +
 
 #### Outer shell header
 
-`Tablar` renders as three nested layers; the responsibilities and accessibility contract are identical to `AdvancedTablar` (see the [outer shell header section](#outer-shell-header) under `gridvis/advancedtablar`), except that a `sap.m.Label` `labelFor` alone does not promote the `Tablar` shell to `role=region`. Otherwise only the CSS-class prefix differs:
+`Tablar` renders as three nested layers; the responsibilities and accessibility contract are identical to `AdvancedTablar` (see the [outer shell header section](#outer-shell-header) under `gridvis/advancedtablar`); only the CSS-class prefix differs:
 
 ```text
 .ui5MiscUtilTablar              outer layout wrapper (flex column)
