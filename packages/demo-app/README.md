@@ -210,7 +210,7 @@ See: [`DialogProgrammatic.controller.ts` `onReuseOpen`](webapp/controller/Dialog
 
 #### Recipe: anchored popover via `dockingControl`
 
-`overlayType: "Popover"` swaps the shell from `sap.m.Dialog` to `sap.m.Popover`. Pair it with `dockingControl` (the anchor control, typically the trigger button); when `dockingControl` is set on a popover, `dependentTarget` defaults to `"control"` so the popover inherits the anchor's models instead of the root view's.
+`overlayType: "Popover"` swaps the shell from `sap.m.Dialog` to `sap.m.Popover`. It requires `dockingControl` (the anchor control, typically the trigger button), and `dependentTarget` then defaults to `"control"` so the popover inherits the anchor's models instead of the root view's.
 
 ```typescript
 public onPopoverOpen(event: Button$PressEvent): void {

@@ -855,6 +855,29 @@ QUnit.test("builds the overlay shell inside the owner component", async (assert:
 	component.destroy();
 });
 
+QUnit.test("Popover without dockingControl rejects open()", async (assert: Assert) => {
+	const view = createOwnerView();
+	const provider = openProvider(view, {
+		overlayType: "Popover",
+	} as Partial<DialogOpenProperties>);
+
+	let caught: Error | undefined;
+	try {
+		await provider.open();
+	} catch (e) {
+		caught = e as Error;
+	}
+
+	assert.strictEqual(
+		caught?.message,
+		'Overlay "testView--testDialog" requires openBy(); pass a dockingControl.',
+		"open() names the overlay instead of an empty fragment name",
+	);
+
+	provider.destroy();
+	view.destroy();
+});
+
 // Type-level check: mixing fragment-mode `fragmentName` and content-mode
 // `content` at the top level must be a compile error. The
 // `@ts-expect-error` will turn into a typecheck failure if the union ever
@@ -883,5 +906,14 @@ function _typeCheckDiscriminatedUnion(): void {
 		content: new Text({ text: "z" }),
 	};
 	void invalid;
+
+	// @ts-expect-error - popovers open via openBy() and need a dockingControl
+	const undockedPopover: DialogOpenProperties = {
+		id: "x",
+		owner: {} as DialogOwner,
+		content: "z",
+		overlayType: "Popover",
+	};
+	void undockedPopover;
 }
 void _typeCheckDiscriminatedUnion;

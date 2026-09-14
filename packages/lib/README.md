@@ -397,7 +397,7 @@ this.dialogManager.open({
 });
 ```
 
-`dependentTarget` defaults to `"control"` when `overlayType` is `"Popover"` or `"ResponsivePopover"` and `dockingControl` is set, so the docking control's models propagate without an explicit setting.
+`"Popover"` and `"ResponsivePopover"` require `dockingControl`: the type rejects a popover without one, and `open()` rejects at runtime. `dependentTarget` defaults to `"control"` for them, so the docking control's models propagate without an explicit setting.
 
 `content` also accepts a `Promise<Control | Control[] | string>`. When a Promise is passed, the dialog opens immediately in `busy` state (`busyIndicatorDelay` is set to `0` so the indicator shows without delay), then populates when the Promise resolves. If the Promise rejects, the busy indicator clears and the content area remains empty; consumers attach their own `.catch()` to handle errors before passing the Promise.
 

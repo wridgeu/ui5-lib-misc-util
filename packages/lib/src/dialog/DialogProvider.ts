@@ -239,12 +239,16 @@ interface ContentDialogOpenPropertiesDialog extends ContentDialogOpenPropertiesB
 /** Content mode for `sap.m.Popover`. No footer buttons or value state. */
 interface ContentDialogOpenPropertiesPopover extends ContentDialogOpenPropertiesBase {
 	overlayType: "Popover";
+	/** Control the popover opens by (`openBy()`). */
+	dockingControl: Control;
 	placement?: PlacementType;
 }
 
 /** Content mode for `sap.m.ResponsivePopover`. Footer buttons, no value state. */
 interface ContentDialogOpenPropertiesResponsivePopover extends ContentDialogOpenPropertiesBase {
 	overlayType: "ResponsivePopover";
+	/** Control the popover opens by (`openBy()`). */
+	dockingControl: Control;
 	placement?: PlacementType;
 	beginButton?: ContentButtonConfig;
 	endButton?: ContentButtonConfig;
@@ -948,7 +952,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			// control they would silently never show.
 			if (!this._dockingControl) {
 				throw new Error(
-					`Fragment "${this._dialogModuleId}" root requires openBy(); pass a dockingControl.`,
+					`Overlay "${this._dialogId}" requires openBy(); pass a dockingControl.`,
 				);
 			}
 			this._dialog.openBy(this._dockingControl);
