@@ -523,14 +523,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					// CLOSE on its own.
 					this._cancelPending = false;
 					this._closeOverlay();
-					return;
-				}
-
-				if (isContentProps(props) && props.onAfterOpen) {
-					this._dialog.attachEventOnce("afterOpen", () => {
-						if (this._destroyed) return;
-						(props.onAfterOpen as (overlay: OverlayControl) => void)(this._dialog!);
-					});
 				}
 				return;
 			}
@@ -551,6 +543,16 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 						: [this._buildOverlay(props, this._normalizeContentValue(content))];
 				}) as [OverlayControl, Promise<ContentValue>?];
 				this._dialog = overlay;
+
+				// One listener per shell: a re-open while OPENING or OPEN fires no afterOpen.
+				const onAfterOpen = props.onAfterOpen as
+					| ((overlay: OverlayControl) => void)
+					| undefined;
+				if (onAfterOpen) {
+					this._dialog.attachEvent("afterOpen", (event: Event) =>
+						onAfterOpen(event.getSource() as OverlayControl),
+					);
+				}
 
 				if (this._destroyed) {
 					this._dialog.destroy();
@@ -618,13 +620,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					this._cancelPending = false;
 					this._closeOverlay();
 					return;
-				}
-
-				if (props.onAfterOpen) {
-					this._dialog.attachEventOnce("afterOpen", () => {
-						if (this._destroyed) return;
-						(props.onAfterOpen as (overlay: OverlayControl) => void)(this._dialog!);
-					});
 				}
 
 				this._isOpened = true;

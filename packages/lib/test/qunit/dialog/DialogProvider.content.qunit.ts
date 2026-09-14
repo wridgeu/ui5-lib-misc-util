@@ -498,6 +498,45 @@ QUnit.test("onAfterOpen fires on every reuse-mode reopen", async (assert: Assert
 	view.destroy();
 });
 
+QUnit.test(
+	"onAfterOpen fires once per real open when a reuse overlay is re-opened while opening or open",
+	async (assert: Assert) => {
+		const view = createOwnerView();
+		let openCount = 0;
+		const provider = new DialogProvider(createOwnerComponent(), {
+			id: "rao2",
+			owner: view as unknown as View,
+			content: () => new Text({ text: "x" }),
+			cacheMode: "reuse",
+			onAfterOpen: () => {
+				openCount += 1;
+			},
+		} as DialogOpenProperties);
+
+		await provider.open();
+		const dialog = internals(provider)._dialog as Dialog;
+		const waitFor = (event: "afterOpen" | "afterClose") =>
+			new Promise<void>((r) => dialog.attachEventOnce(event, () => r()));
+		const opened = waitFor("afterOpen");
+		// sap.m.Dialog.open() is a no-op while OPENING or OPEN.
+		await provider.open();
+		await opened;
+		await provider.open();
+		assert.strictEqual(openCount, 1, "Re-opens while opening or open add no calls");
+
+		const closed = waitFor("afterClose");
+		provider.close();
+		await closed;
+		const reopened = waitFor("afterOpen");
+		await provider.open();
+		await reopened;
+		assert.strictEqual(openCount, 2, "The next real open fires it once");
+
+		provider.destroy();
+		view.destroy();
+	},
+);
+
 QUnit.test("Popover defaults dependentTarget to 'owner'", async (assert: Assert) => {
 	const view = createOwnerView();
 	const anchor = new Button({ text: "anchor" });
