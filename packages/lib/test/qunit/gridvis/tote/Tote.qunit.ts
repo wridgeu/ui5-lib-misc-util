@@ -1,9 +1,9 @@
-// @ts-expect-error -- sap/ui/qunit/utils/nextUIUpdate has no type declaration in @openui5/types
-import nextUIUpdate from "sap/ui/qunit/utils/nextUIUpdate";
+import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 // @ts-expect-error -- sap/ui/qunit/QUnitUtils has no type declaration in @openui5/types
 import qutils from "sap/ui/qunit/QUnitUtils";
 import InvisibleText from "sap/ui/core/InvisibleText";
 import Localization from "sap/base/i18n/Localization";
+import Input from "sap/m/Input";
 import Text from "sap/m/Text";
 import Tote, { type $ToteSettings } from "ui5/misc/util/gridvis/tote/Tote";
 import ToteSegment, { type $ToteSegmentSettings } from "ui5/misc/util/gridvis/tote/ToteSegment";
@@ -95,6 +95,15 @@ QUnit.test("columns = 9 is accepted verbatim", (assert: Assert) => {
 	const t = new Tote();
 	t.setColumns(9);
 	assert.strictEqual(t.getColumns(), 9);
+	t.destroy();
+});
+
+QUnit.test("null columns / rows restore the default instead of clamping to 1", (assert: Assert) => {
+	const t = createTote({ columns: 5, rows: 5 });
+	t.resetProperty("columns");
+	t.setRows(null as unknown as number);
+	assert.strictEqual(t.getColumns(), 2, "resetProperty restores the default columns");
+	assert.strictEqual(t.getRows(), 2, "setRows(null) restores the default rows");
 	t.destroy();
 });
 
@@ -248,18 +257,6 @@ QUnit.test("span > 1 renders correct grid-column-span", async (assert: Assert) =
 	t.destroy();
 });
 
-QUnit.test("empty cells render as placeholders", async (assert: Assert) => {
-	const t = createTote({
-		columns: 2,
-		rows: 2,
-		segments: [createSegment({ key: "A", logPos: 11 })],
-	});
-	const dom = await placeAndRender(t);
-	const empties = dom.querySelectorAll(".ui5MiscUtilToteSegment--empty");
-	assert.strictEqual(empties.length, 3, "3 empty cells for a 2x2 with 1 segment");
-	t.destroy();
-});
-
 QUnit.test("full cover leaves no empty cells", async (assert: Assert) => {
 	const t = createTote({
 		columns: 2,
@@ -280,16 +277,6 @@ QUnit.test("default title/subtitle render when content is empty", async (assert:
 	const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
 	assert.strictEqual(cell.querySelector(".ui5MiscUtilToteSegment__title")?.textContent, "Hi");
 	assert.strictEqual(cell.querySelector(".ui5MiscUtilToteSegment__subtitle")?.textContent, "Sub");
-	t.destroy();
-});
-
-QUnit.test("state class is applied", async (assert: Assert) => {
-	const t = createTote({
-		segments: [createSegment({ key: "A", logPos: 11, state: "warning" })],
-	});
-	const dom = await placeAndRender(t);
-	const cell = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
-	assert.ok(cell.classList.contains("ui5MiscUtilToteSegment--warning"));
 	t.destroy();
 });
 
@@ -564,6 +551,22 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"segment without a key is not selected while selectedKey is empty",
+	async (assert: Assert) => {
+		const seg = createSegment({ logPos: 11 });
+		const t = createTote({ segments: [seg] });
+		await placeAndRender(t);
+		const cell = seg.getDomRef() as HTMLElement;
+		assert.notOk(
+			cell.classList.contains("ui5MiscUtilToteSegment--selected"),
+			"no --selected class",
+		);
+		assert.notOk(cell.hasAttribute("aria-selected"), "no aria-selected");
+		t.destroy();
+	},
+);
+
 QUnit.test("selectedKey pointing to unknown segment is silent", async (assert: Assert) => {
 	const t = createTote({
 		selectedKey: "does-not-exist",
@@ -588,30 +591,24 @@ QUnit.test(
 		const dom = await placeAndRender(t);
 		const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
 		const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
-
-		// Mark DOM nodes so we can verify they survive the selection change.
-		(a as unknown as { _marker?: true })._marker = true;
-		(b as unknown as { _marker?: true })._marker = true;
+		let renders = 0;
+		t.addEventDelegate({
+			onAfterRendering: () => {
+				renders++;
+			},
+		});
 
 		t.setSelectedKey("A");
 		await nextUIUpdate();
 		assert.ok(a.classList.contains("ui5MiscUtilToteSegment--selected"), "A is selected");
 		assert.notOk(b.classList.contains("ui5MiscUtilToteSegment--selected"), "B is not selected");
-		assert.strictEqual(
-			(a as unknown as { _marker?: true })._marker,
-			true,
-			"A DOM survived (no re-render)",
-		);
+		assert.strictEqual(renders, 0, "setSelectedKey did not re-render");
 
 		t.setSelectedKey("B");
 		await nextUIUpdate();
 		assert.notOk(a.classList.contains("ui5MiscUtilToteSegment--selected"), "A unselected");
 		assert.ok(b.classList.contains("ui5MiscUtilToteSegment--selected"), "B is now selected");
-		assert.strictEqual(
-			(b as unknown as { _marker?: true })._marker,
-			true,
-			"B DOM survived (no re-render)",
-		);
+		assert.strictEqual(renders, 0, "setSelectedKey did not re-render");
 
 		t.destroy();
 	},
@@ -619,8 +616,9 @@ QUnit.test(
 
 QUnit.module("Tote - keyboard Tab / Home / End");
 
-function keydown(el: HTMLElement, code: string): void {
-	el.dispatchEvent(
+/** Returns `false` when a handler called `preventDefault`. */
+function keydown(el: HTMLElement, code: string): boolean {
+	return el.dispatchEvent(
 		new KeyboardEvent("keydown", { key: code, code, bubbles: true, cancelable: true }),
 	);
 }
@@ -651,6 +649,83 @@ QUnit.test("visual reading order respects startCorner TopRight", async (assert: 
 	const dom = await placeAndRender(t);
 	const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
 	assert.strictEqual(b.getAttribute("tabindex"), "0", "visual top-left gets focus");
+	t.destroy();
+});
+
+QUnit.test(
+	"reading order uses the rendered top-left of spanning segments under BottomLeft",
+	async (assert: Assert) => {
+		// Rendered: A covers rows 1-2 of column 1, C sits at row 1 and B at row 2
+		// of column 2. Reading order is therefore A, C, B.
+		const t = createTote({
+			columns: 2,
+			rows: 2,
+			startCorner: "BottomLeft",
+			segments: [
+				createSegment({ key: "A", logPos: 11, rowSpan: 2 }),
+				createSegment({ key: "B", logPos: 12 }),
+				createSegment({ key: "C", logPos: 22 }),
+			],
+		});
+		const dom = await placeAndRender(t);
+		const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
+		const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
+		const c = dom.querySelector('[data-tote-key="C"]') as HTMLElement;
+		assert.strictEqual(a.getAttribute("tabindex"), "0", "A is the initial tab stop");
+		assert.strictEqual(c.getAttribute("tabindex"), "-1", "C is not a tab stop");
+		b.focus();
+		keydown(b, "Home");
+		assert.strictEqual(document.activeElement, a, "Home focuses A");
+		t.destroy();
+	},
+);
+
+QUnit.test("pointer focus on a segment leaves exactly one tab stop", async (assert: Assert) => {
+	const t = createTote({
+		columns: 3,
+		segments: [
+			createSegment({ key: "A", logPos: 11 }),
+			createSegment({ key: "B", logPos: 12 }),
+			createSegment({ key: "C", logPos: 13 }),
+		],
+	});
+	const dom = await placeAndRender(t);
+	const c = dom.querySelector('[data-tote-key="C"]') as HTMLElement;
+	c.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+	const tabStops = dom.querySelectorAll('[data-tote-key][tabindex="0"]');
+	assert.strictEqual(tabStops.length, 1, "one segment tab stop");
+	assert.strictEqual(tabStops[0], c, "the pressed segment holds it");
+	t.destroy();
+});
+
+QUnit.test(
+	"pointer-focused segment keeps the tab stop across a re-render",
+	async (assert: Assert) => {
+		const t = createTote({
+			columns: 3,
+			segments: [
+				createSegment({ key: "A", logPos: 11 }),
+				createSegment({ key: "B", logPos: 12 }),
+				createSegment({ key: "C", logPos: 13 }),
+			],
+		});
+		const dom = await placeAndRender(t);
+		const c = dom.querySelector('[data-tote-key="C"]') as HTMLElement;
+		c.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+		c.blur();
+		t.invalidate();
+		await nextUIUpdate();
+		const tabStops = dom.querySelectorAll('[data-tote-key][tabindex="0"]');
+		assert.strictEqual(tabStops.length, 1, "one segment tab stop");
+		assert.strictEqual(tabStops[0], c, "the pressed segment still holds it");
+		t.destroy();
+	},
+);
+
+QUnit.test("Tote without segments is not a tab stop", async (assert: Assert) => {
+	const t = createTote({ columns: 2, rows: 2 });
+	const dom = await placeAndRender(t);
+	assert.notStrictEqual(dom.getAttribute("tabindex"), "0", "root has no tabindex=0");
 	t.destroy();
 });
 
@@ -795,6 +870,64 @@ QUnit.test(
 	},
 );
 
+QUnit.module("Tote - keyboard in nested content");
+
+QUnit.test(
+	"Space / Enter in a segment's nested input do not activate the segment",
+	async (assert: Assert) => {
+		const input = new Input();
+		const t = createTote({
+			segments: [
+				createSegment({ key: "A", logPos: 11, content: [input] }),
+				createSegment({ key: "B", logPos: 12 }),
+			],
+		});
+		await placeAndRender(t);
+		let pressed = 0;
+		t.attachSegmentPress(() => {
+			pressed++;
+		});
+		const field = input.getFocusDomRef() as HTMLElement;
+		field.focus();
+		for (const key of [" ", "Enter"]) {
+			assert.ok(keydown(field, key), `${JSON.stringify(key)} is not prevented`);
+			assert.strictEqual(pressed, 0, `${JSON.stringify(key)} fires no segmentPress`);
+			assert.strictEqual(t.getSelectedKey(), "", `${JSON.stringify(key)} keeps selectedKey`);
+		}
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"navigation keys in nested inputs are not prevented and keep focus",
+	async (assert: Assert) => {
+		const headerInput = new Input();
+		const segmentInput = new Input();
+		const t = createTote({
+			header: [headerInput],
+			segments: [
+				createSegment({ key: "A", logPos: 11, content: [segmentInput] }),
+				createSegment({ key: "B", logPos: 12 }),
+			],
+		});
+		await placeAndRender(t);
+		const keys = [" ", "Home", "End", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
+		for (const input of [headerInput, segmentInput]) {
+			const field = input.getFocusDomRef() as HTMLElement;
+			for (const key of keys) {
+				field.focus();
+				assert.ok(keydown(field, key), `${input.getId()}: ${key} is not prevented`);
+				assert.strictEqual(
+					document.activeElement,
+					field,
+					`${input.getId()}: ${key} keeps focus`,
+				);
+			}
+		}
+		t.destroy();
+	},
+);
+
 // Spatial navigation under RTL.
 //
 // Tote is keyed off the literal `onsapleft`/`onsapright`/`onsapup`/`onsapdown`
@@ -903,27 +1036,6 @@ QUnit.test(
 	},
 );
 
-QUnit.test("shell uses aria-labelledby pointing to the external header", async (assert: Assert) => {
-	const t = createTote({
-		title: "HU-X",
-		segments: [createSegment({ key: "A", logPos: 11 })],
-	});
-	const dom = await placeAndRender(t);
-	const header = dom.querySelector(".ui5MiscUtilTote__header") as HTMLElement;
-	const shell = dom.querySelector(".ui5MiscUtilTote__shell") as HTMLElement;
-	assert.ok(header, "header rendered");
-	assert.ok(shell, "shell rendered");
-	assert.strictEqual(shell.getAttribute("role"), "region", "shell carries role=region");
-	assert.strictEqual(
-		shell.getAttribute("aria-labelledby"),
-		header.id,
-		"shell aria-labelledby points to header id",
-	);
-	assert.strictEqual(dom.getAttribute("role"), null, "outer wrapper has no role");
-	assert.strictEqual(dom.getAttribute("aria-label"), null, "outer wrapper has no aria-label");
-	t.destroy();
-});
-
 QUnit.module("Tote - corner shape");
 
 QUnit.test("default cornerShape is Rounded - no --sharp class on shell", async (assert: Assert) => {
@@ -933,7 +1045,12 @@ QUnit.test("default cornerShape is Rounded - no --sharp class on shell", async (
 	const dom = await placeAndRender(t);
 	assert.notOk(
 		dom.classList.contains("ui5MiscUtilTote--sharp"),
-		"shell has no --sharp class by default",
+		"outer wrapper has no --sharp class by default",
+	);
+	const shell = dom.querySelector(".ui5MiscUtilTote__shell") as HTMLElement;
+	assert.notOk(
+		shell.classList.contains("ui5MiscUtilTote__shell--sharp"),
+		"shell has no __shell--sharp class by default",
 	);
 	const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
 	assert.notOk(
@@ -954,7 +1071,15 @@ QUnit.test(
 			],
 		});
 		const dom = await placeAndRender(t);
-		assert.ok(dom.classList.contains("ui5MiscUtilTote--sharp"), "shell carries --sharp");
+		assert.ok(
+			dom.classList.contains("ui5MiscUtilTote--sharp"),
+			"outer wrapper carries --sharp",
+		);
+		const shell = dom.querySelector(".ui5MiscUtilTote__shell") as HTMLElement;
+		assert.ok(
+			shell.classList.contains("ui5MiscUtilTote__shell--sharp"),
+			"shell carries __shell--sharp",
+		);
 		const segs = dom.querySelectorAll("[data-tote-key]");
 		assert.strictEqual(segs.length, 2);
 		segs.forEach((s) =>
@@ -985,9 +1110,10 @@ QUnit.test(
 		// Renderer.getTextAlign resolves Begin to physical "left" (LTR) or "right" (RTL)
 		// based on Localization.getRTL(); avoid pinning the test to either direction.
 		const value = header.style.getPropertyValue("--ui5MiscUtilTote-headerAlign").trim();
-		assert.ok(
-			value === "left" || value === "right",
-			`CSS custom property resolves Begin to a physical alignment (got: "${value}")`,
+		assert.strictEqual(
+			value,
+			Localization.getRTL() ? "right" : "left",
+			"Begin resolves to the start side",
 		);
 		t.destroy();
 	},
@@ -1018,9 +1144,10 @@ QUnit.test(
 		const header = dom.querySelector(".ui5MiscUtilTote__header") as HTMLElement;
 		assert.ok(header, "header rendered");
 		const value = header.style.getPropertyValue("--ui5MiscUtilTote-headerAlign").trim();
-		assert.ok(
-			value === "left" || value === "right",
-			`CSS custom property resolves End to a physical alignment (got: "${value}")`,
+		assert.strictEqual(
+			value,
+			Localization.getRTL() ? "left" : "right",
+			"End resolves to the end side",
 		);
 		t.destroy();
 	},

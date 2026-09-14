@@ -1,4 +1,6 @@
+import Log from "sap/base/Log";
 import DataType from "sap/ui/base/DataType";
+import Lib from "sap/ui/core/Lib";
 import "ui5/misc/util/library";
 
 // Library-level cross-cutting tests: every gridvis enum the library claims
@@ -55,9 +57,7 @@ const stringEnums: StringEnumCase[] = [
 
 for (const e of stringEnums) {
 	QUnit.test(`${e.name}: registered and validates known values`, (assert: Assert) => {
-		const t = DataType.getType(e.name) as
-			| { isValid(v: unknown): boolean; getName(): string }
-			| undefined;
+		const t = DataType.getType(e.name);
 		assert.ok(t, `${e.name} resolves via DataType.getType`);
 		assert.strictEqual(t!.getName(), e.name, "Type name round-trips");
 		for (const v of e.values) {
@@ -72,9 +72,7 @@ for (const e of stringEnums) {
 QUnit.test(
 	"ui5.misc.util.gridvis.advancedtablar.Rotation: registered numeric type",
 	(assert: Assert) => {
-		const t = DataType.getType("ui5.misc.util.gridvis.advancedtablar.Rotation") as
-			| { isValid(v: unknown): boolean }
-			| undefined;
+		const t = DataType.getType("ui5.misc.util.gridvis.advancedtablar.Rotation");
 		assert.ok(t, "Rotation resolves");
 		for (const v of [0, 90, 180, 270]) {
 			assert.ok(t!.isValid(v), `Rotation accepts ${v}`);
@@ -82,5 +80,40 @@ QUnit.test(
 		for (const v of [45, -90, 1, 360]) {
 			assert.notOk(t!.isValid(v), `Rotation rejects ${v}`);
 		}
+	},
+);
+
+// ThemeManager does not fall back to `base` for `sap_*` themes, so a missing
+// theme folder leaves every gridvis control unstyled under that theme.
+QUnit.module("gridvis library: theme CSS");
+
+for (const theme of ["sap_horizon", "sap_horizon_dark", "sap_horizon_hcb", "sap_horizon_hcw"]) {
+	QUnit.test(`${theme}: library.css is served`, async (assert: Assert) => {
+		const url = sap.ui.require.toUrl(`ui5/misc/util/themes/${theme}/library.css`);
+		const response = await fetch(url);
+		assert.ok(response.ok, `${url} responds ${response.status}`);
+	});
+}
+
+// UI5 Tooling fills in `supportedLocales` for the library bundle from the
+// .properties files it finds. Without a `fallbackLocale` from that list, the
+// runtime logs an error the first time a gridvis control reads the bundle.
+QUnit.module("gridvis library: messagebundle");
+
+QUnit.test(
+	"library bundle loads without a locale error",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const errorSpy = this.spy(Log, "error");
+		const bundle = Lib.getResourceBundleFor("ui5.misc.util");
+		assert.strictEqual(
+			bundle?.getText("ADVANCEDTABLAR_DROP_MOVE"),
+			"Move",
+			"base bundle text resolves",
+		);
+		assert.deepEqual(
+			errorSpy.getCalls().map((call) => call.args[0]),
+			[],
+			"no error logged while loading the bundle",
+		);
 	},
 );

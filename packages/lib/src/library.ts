@@ -1,5 +1,8 @@
 import Lib from "sap/ui/core/Lib";
 import DataType from "sap/ui/base/DataType";
+import "sap/ui/core/library"; // library dependency
+import "sap/m/library"; // library dependency
+import "sap/ui/layout/library"; // library dependency
 
 const thisLib = Lib.init({
 	apiVersion: 2,

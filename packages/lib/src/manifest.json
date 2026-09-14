@@ -1,4 +1,5 @@
 {
+	"_version": "1.21.0",
 	"sap.app": {
 		"id": "ui5.misc.util",
 		"type": "library",
@@ -18,6 +19,13 @@
 				"sap.ui.core": {},
 				"sap.m": {},
 				"sap.ui.layout": {}
+			}
+		},
+		"library": {
+			"i18n": {
+				"bundleUrl": "messagebundle.properties",
+				"supportedLocales": [""],
+				"fallbackLocale": ""
 			}
 		}
 	}

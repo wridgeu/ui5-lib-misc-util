@@ -155,11 +155,9 @@ export default class Tote extends Control {
 	static readonly renderer = ToteRenderer;
 
 	private _itemNavigation!: NoNavigationItemDelegate | undefined;
-	private _focusedItemIndex!: number;
 
 	init(): void {
 		super.init();
-		this._focusedItemIndex = 0;
 		// @ts-expect-error: DOM refs are set in onAfterRendering.
 		this._itemNavigation = new NoNavigationItemDelegate(null, []);
 		this._itemNavigation.setCycling(false);
@@ -234,6 +232,9 @@ export default class Tote extends Control {
 	}
 
 	private _clampDimension(name: "columns" | "rows", value: number): number {
+		// null (resetProperty, a binding yielding null) passes through so
+		// setProperty applies the metadata default.
+		if (value == null) return value;
 		if (value > 9) {
 			Log.warning(
 				`Tote: '${name}' value ${value} exceeds the maximum of 9 (LogPos encoding envelope). Clamping to 9.`,
@@ -256,14 +257,6 @@ export default class Tote extends Control {
 	// ------------------------------------------------------------------
 	// Selection and events
 	// ------------------------------------------------------------------
-
-	// Property and aggregation getters (`getCornerShape`, `getColumns`,
-	// `getHeader`, `getHeaderTextAlign`, `getHeight`, `getRows`,
-	// `getSelectedKey`, `getSegments`, `getStartCorner`, `getSubtitle`,
-	// `getTitle`, `getWidth`) are emitted by `@ui5/ts-interface-generator`
-	// into `Tote.gen.d.ts` with their proper UI5-typed return types and
-	// implemented at runtime by `ManagedObject`'s metadata-driven property
-	// accessors. No hand-written overrides needed.
 
 	/**
 	 * Shared handler for click/tap/Enter/Space. Finds the segment under the
@@ -314,12 +307,23 @@ export default class Tote extends Control {
 		this._activateSegmentFromEvent(event);
 	}
 
+	/**
+	 * Whether a key event targets a segment root. Keys pressed in a control
+	 * nested in the `header` or a segment's `content` bubble up to the Tote
+	 * too; those belong to that control.
+	 */
+	private _isSegmentEvent(event: jQuery.Event): boolean {
+		return (event.target as HTMLElement | null)?.hasAttribute("data-tote-key") ?? false;
+	}
+
 	onsapenter(event: jQuery.Event & MarkedEvent): void {
+		if (!this._isSegmentEvent(event)) return;
 		if (event.isMarked?.()) return;
 		this._activateSegmentFromEvent(event);
 	}
 
 	onsapspace(event: jQuery.Event & MarkedEvent): void {
+		if (!this._isSegmentEvent(event)) return;
 		if (event.isMarked?.()) return;
 		event.preventDefault();
 		this._activateSegmentFromEvent(event);
@@ -331,21 +335,20 @@ export default class Tote extends Control {
 
 	/**
 	 * Returns segments ordered by visual reading position (left-to-right,
-	 * top-to-bottom after `startCorner` is applied). Used for Tab / Home /
-	 * End focus targeting.
+	 * top-to-bottom by each segment's rendered top-left cell, after
+	 * `startCorner` is applied). Used for Tab / Home / End focus targeting.
 	 */
 	private _segmentsInReadingOrder(): ToteSegment[] {
 		const columns = this.getColumns();
 		const rows = this.getRows();
-		const startCorner = this.getStartCorner();
 
 		const withVisual = this.getSegments()
 			.map((segment) => {
 				const coords = parseLogPos(segment.getLogPos());
 				if (!coords) return null;
 				if (coords.row > rows || coords.col > columns) return null;
-				const visual = applyStartCorner(coords.row, coords.col, columns, rows, startCorner);
-				return { segment, visualRow: visual.row, visualCol: visual.col };
+				const rect = this._visualRect(segment)!;
+				return { segment, visualRow: rect.row, visualCol: rect.col };
 			})
 			.filter(
 				(v): v is { segment: ToteSegment; visualRow: number; visualCol: number } =>
@@ -363,17 +366,18 @@ export default class Tote extends Control {
 	private _focusItem(index: number): void {
 		const ordered = this._segmentsInReadingOrder();
 		if (index < 0 || index >= ordered.length) return;
-		this._focusedItemIndex = index;
 		const dom = ordered[index].getDomRef() as HTMLElement | null;
 		if (dom) dom.focus();
 	}
 
 	onsaphome(event: jQuery.Event): void {
+		if (!this._isSegmentEvent(event)) return;
 		event.preventDefault();
 		this._focusItem(0);
 	}
 
 	onsapend(event: jQuery.Event): void {
+		if (!this._isSegmentEvent(event)) return;
 		event.preventDefault();
 		this._focusItem(this._segmentsInReadingOrder().length - 1);
 	}
@@ -386,18 +390,15 @@ export default class Tote extends Control {
 		const itemDomRefs = ordered
 			.map((s) => s.getDomRef() as HTMLElement | null)
 			.filter((x): x is HTMLElement => x !== null);
-		// Zero tabindex before setItemDomRefs so its own tabindex rewrite becomes
-		// a no-op; we promote exactly one item below to drive roving focus.
-		itemDomRefs.forEach((el) => el.setAttribute("tabindex", "-1"));
+		// Seed iFocusedIndex (the last focused item, else the first): setRootDomRef
+		// then takes the root out of the tab sequence, setItemDomRefs promotes
+		// exactly this item (clamped, -1 when there are no items), and
+		// setFocusedIndex on mousedown / focusin demotes it again.
+		const navigation = this._itemNavigation as unknown as { iFocusedIndex: number };
+		navigation.iFocusedIndex = Math.max(navigation.iFocusedIndex, 0);
 		this._itemNavigation.setRootDomRef(domRef);
 		this._itemNavigation.setItemDomRefs(itemDomRefs);
 		this._itemNavigation.setColumns(this.getColumns(), false);
-		if (itemDomRefs.length > 0) {
-			itemDomRefs[Math.min(this._focusedItemIndex, itemDomRefs.length - 1)].setAttribute(
-				"tabindex",
-				"0",
-			);
-		}
 	}
 
 	// ------------------------------------------------------------------
@@ -530,6 +531,7 @@ export default class Tote extends Control {
 	}
 
 	onsapright(event: jQuery.Event): void {
+		if (!this._isSegmentEvent(event)) return;
 		event.preventDefault();
 		// Physical ArrowRight should move focus visually right regardless of
 		// page direction. In RTL, column 1 is on the right, so "visually
@@ -539,6 +541,7 @@ export default class Tote extends Control {
 	}
 
 	onsapleft(event: jQuery.Event): void {
+		if (!this._isSegmentEvent(event)) return;
 		event.preventDefault();
 		// Physical ArrowLeft should move focus visually left regardless of
 		// page direction. In RTL that means a higher column index.
@@ -547,11 +550,13 @@ export default class Tote extends Control {
 	}
 
 	onsapdown(event: jQuery.Event): void {
+		if (!this._isSegmentEvent(event)) return;
 		event.preventDefault();
 		this._navigateSpatial("down");
 	}
 
 	onsapup(event: jQuery.Event): void {
+		if (!this._isSegmentEvent(event)) return;
 		event.preventDefault();
 		this._navigateSpatial("up");
 	}

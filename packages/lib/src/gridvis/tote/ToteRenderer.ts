@@ -150,12 +150,6 @@ const ToteRenderer = {
 			.openEnd();
 
 		const placed: PlacedRect[] = [];
-		const priorRects: Array<{
-			col: number;
-			row: number;
-			columnSpan: number;
-			rowSpan: number;
-		}> = [];
 
 		for (const segment of control.getSegments()) {
 			const coords = parseLogPos(segment.getLogPos());
@@ -187,13 +181,7 @@ const ToteRenderer = {
 				);
 			}
 
-			const collision = checkCollision(
-				col,
-				row,
-				clamped.columnSpan,
-				clamped.rowSpan,
-				priorRects,
-			);
+			const collision = checkCollision(col, row, clamped.columnSpan, clamped.rowSpan, placed);
 			if (!collision.fits) {
 				Log.warning(
 					`Tote: segment '${segment.getKey()}' at logPos=${segment.getLogPos()} overlaps ${collision.overlapping.length} prior segment(s). Later segment wins (renders on top per DOM order).`,
@@ -211,12 +199,6 @@ const ToteRenderer = {
 				startCorner,
 			);
 
-			priorRects.push({
-				col,
-				row,
-				columnSpan: clamped.columnSpan,
-				rowSpan: clamped.rowSpan,
-			});
 			placed.push({
 				col,
 				row,
@@ -247,7 +229,7 @@ const ToteRenderer = {
 			ToteRenderer.renderSegmentCell(
 				rm,
 				p,
-				selectedKey === p.segment.getKey(),
+				selectedKey !== "" && selectedKey === p.segment.getKey(),
 				isSharp,
 				index + 1,
 				totalSegments,
