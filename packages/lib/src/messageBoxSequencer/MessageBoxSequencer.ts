@@ -111,11 +111,6 @@ export default class MessageBoxSequencer extends BaseObject {
 		);
 	}
 
-	/**
-	 * Dequeues the next message via {@link _showAndAttach} directly rather
-	 * than through {@link handleMessage}, so dequeue does not depend on
-	 * `sap.m` close-listener ordering.
-	 */
 	private _afterCloseHandler(): void {
 		if (this._destroyed) return;
 		this._currentDialog = null;
@@ -128,7 +123,7 @@ export default class MessageBoxSequencer extends BaseObject {
 	/**
 	 * Detaches the active dialog's close listener, closes the in-flight
 	 * dialog so an FLP app-close does not strand it on screen, clears the
-	 * queue, and tears down the EventProvider. The active dialog vanishes
+	 * queue, and destroys the base object. The active dialog vanishes
 	 * immediately; there is intentionally no `flush()` variant because
 	 * `Component.exit` is synchronous and a Promise-returning flush cannot
 	 * actually delay teardown.

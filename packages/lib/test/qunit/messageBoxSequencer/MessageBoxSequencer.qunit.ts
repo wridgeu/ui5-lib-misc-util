@@ -195,7 +195,7 @@ QUnit.test(
 );
 
 QUnit.test(
-	"afterCloseHandler dequeues next message without re-querying InstanceManager",
+	"afterCloseHandler dequeues next message while InstanceManager still reports the closing dialog",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		// Locks in the listener-order-independent dequeue invariant:
 		// _afterCloseHandler must show msg 2 even if InstanceManager
@@ -230,10 +230,10 @@ QUnit.test(
 		assert.ok(attachedHandler, "afterClose handler attached to the cached dialog");
 
 		// Simulate sap.m running our listener while InstanceManager is
-		// still reporting the (about to be destroyed) dialog as open. The
-		// refactored _afterCloseHandler must dequeue msg 2 and show it
-		// regardless, because it consults only _currentDialog (which it
-		// just cleared) and never queries the registry itself.
+		// still reporting the (about to be destroyed) dialog as open.
+		// _afterCloseHandler must dequeue msg 2 and show it regardless,
+		// because it consults only _currentDialog (which it just cleared)
+		// and never queries the registry itself.
 		attachedHandler?.call(attachedListener);
 
 		assert.ok(
@@ -258,7 +258,7 @@ QUnit.test(
 QUnit.test(
 	"handleMessage after destroy is a no-op and does not call MessageBox.show",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		// Locks in the lens 4 invariant: a late caller (resolved promise,
+		// Locks in the invariant: a late caller (resolved promise,
 		// delayed timer, cross-app intent firing after Component.exit) must
 		// not be able to pop a stray dialog from a torn-down sequencer.
 		const showStub = this.stub(MessageBox, "show");
@@ -297,7 +297,7 @@ QUnit.test(
 QUnit.test(
 	"destroy closes the in-flight dialog and detaches the afterClose listener",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		// Locks in the lens 4 invariant: an FLP app close (Component.exit
+		// Locks in the invariant: an FLP app close (Component.exit
 		// calling destroy) must not strand the active sequencer dialog on
 		// screen for the next app to inherit. The detach must happen before
 		// close so MessageBox's own onclose still destroys the dialog while
@@ -418,7 +418,7 @@ QUnit.test(
 // This module intentionally does NOT stub sap.m.MessageBox or
 // sap.m.InstanceManager. It exercises the full runtime path: real
 // dialog creation, real popup animation, real afterClose sequencing.
-// The purpose is to lock in the contract with sap.m 1.120 so a future
+// The purpose is to lock in the contract with sap.m 1.127 so a future
 // sap.m change that alters listener order, destroy timing, or the
 // synchronous-registration invariant would fail here loudly instead
 // of silently breaking the sequencer in production.

@@ -166,6 +166,11 @@ export interface IAttachOptions {
 	 * after `filter`. Use cases: reclassify severity, rewrite text for the
 	 * end user, strip target information, merge related messages.
 	 *
+	 * With `displayMode: POPOVER`, a single transformed message is not
+	 * written back to the MessageModel; the popover keeps showing the
+	 * original. Use BOX/TOAST or a `dispatcher` when the rewrite must be
+	 * visible.
+	 *
 	 * Default: pass-through.
 	 */
 	transform?: (message: Message) => Message | null;
@@ -181,8 +186,11 @@ export interface IAttachOptions {
 
 	/**
 	 * Skip messages whose `{type, text, target}` tuple has already been
-	 * displayed through this attachment. Prevents re-showing the same
-	 * validation error when a backend replays it on the next request.
+	 * displayed through this attachment while an identical message is still
+	 * in the global MessageModel. Prevents re-showing the same validation
+	 * error when a backend replays it on the next request. Once every copy
+	 * has left the model (including via `Messaging.removeMessages` /
+	 * `removeAllMessages`), the next identical message displays again.
 	 *
 	 * Default: `true`.
 	 */
@@ -236,9 +244,9 @@ export interface IMessageViewOptions {
 	closeLabel?: string;
 
 	/**
-	 * Group name for the MessageView items. All messages in the batch
-	 * share the same group so they render together. Default is the
-	 * resolved dialog title.
+	 * Group name for the MessageView items. When set, the MessageView
+	 * groups the batch under a header with this name. When omitted, the
+	 * items render ungrouped.
 	 */
 	groupName?: string;
 
@@ -263,7 +271,10 @@ export interface IMessageViewOptions {
 export interface IConfirmOptions {
 	/** Plain confirmation message text (already translated by the caller) */
 	text: string;
-	/** Dialog title (plain text, already translated by the caller) */
+	/**
+	 * Dialog title (plain text, already translated by the caller). Defaults
+	 * to the localized `sap.m` confirmation title (`MSGBOX_TITLE_CONFIRM`).
+	 */
 	title?: string;
 	/** Action button labels (plain text, already translated by the caller) */
 	actions: string[];
@@ -296,14 +307,14 @@ const SEVERITY_ORDER: MessageType[] = [
 interface IModelSubscription {
 	handler: (event: MessageProcessor$MessageChangeEvent) => void;
 	options: IAttachOptions;
-	dedupeKeys: Set<string>;
 	/**
-	 * Maps an `oldMessages` entry back to the dedupe key it produced when it
-	 * first passed through the pipeline. Lets `_onMessageChange` release keys
-	 * on removal without re-invoking `transform`, so the dedupe cleanup is
-	 * correct regardless of `transform`'s purity.
+	 * Maps every original message that reached the dedupe check (duplicates
+	 * included) to the dedupe key it produced. A key is held while any of
+	 * its messages is still live, so `_onMessageChange` never re-invokes
+	 * `transform` to decide, and the dedupe is correct regardless of
+	 * `transform`'s purity.
 	 */
-	keyByOriginal: WeakMap<Message, string>;
+	keyByOriginal: Map<Message, string>;
 }
 
 /**
@@ -753,7 +764,7 @@ export default class MessageHandler extends MessageProcessor {
 		else if (status === 404) category = ErrorCategory.NOT_FOUND;
 		else if (status === 422) category = ErrorCategory.VALIDATION;
 		else if (status >= 400 && status < 500) category = ErrorCategory.BUSINESS_LOGIC;
-		else if (status >= 500) category = ErrorCategory.TECHNICAL;
+		else if (status >= 500 && status < 600) category = ErrorCategory.TECHNICAL;
 		else category = ErrorCategory.UNKNOWN;
 
 		return {
@@ -776,14 +787,13 @@ export default class MessageHandler extends MessageProcessor {
 				? options.actions[options.emphasizedAction]
 				: undefined;
 
-		MessageBox.show(options.text, {
-			icon: MessageBox.Icon.QUESTION,
+		MessageBox.confirm(options.text, {
 			title: options.title,
 			actions: options.actions,
 			emphasizedAction,
-			onClose: (selectedAction: string | undefined) => {
+			onClose: (selectedAction: string | null) => {
 				const index =
-					selectedAction === undefined ? -1 : options.actions.indexOf(selectedAction);
+					selectedAction === null ? -1 : options.actions.indexOf(selectedAction);
 				const result = options.onClose(index);
 				if (result instanceof Promise) {
 					result.catch((error: unknown) =>
@@ -832,8 +842,7 @@ export default class MessageHandler extends MessageProcessor {
 			handler: (event: MessageProcessor$MessageChangeEvent) =>
 				this._onMessageChange(event, resolvedOptions, subscription),
 			options: resolvedOptions,
-			dedupeKeys: new Set(),
-			keyByOriginal: new WeakMap(),
+			keyByOriginal: new Map(),
 		};
 		model.attachMessageChange(subscription.handler);
 		this._modelSubscriptions.set(model, subscription);
@@ -868,28 +877,33 @@ export default class MessageHandler extends MessageProcessor {
 		const dedupeEnabled = options.dedupe !== false;
 		const normalizePunctuation = options.normalizePunctuation ?? false;
 
-		// Drop dedupe keys for messages that left the model so a re-trigger of
-		// the same {type, text, target} dispatches again. Without this the set
-		// grows monotonically and silently suppresses legitimate re-errors
-		// (e.g. user fixes a field, re-breaks it with the same value). The key
-		// is looked up by the original `Message` instance via `keyByOriginal`
-		// rather than re-derived through `transform`, so a non-deterministic
-		// or side-effecting `transform` cannot desynchronize the cleanup. A
-		// missing entry (filtered, transformed-to-null, or duplicate-skipped
-		// on insertion) leaves the lookup undefined and `Set.delete(undefined)`
-		// is a safe no-op.
-		if (dedupeEnabled && oldMessages && oldMessages.length > 0) {
-			for (const gone of oldMessages) {
-				const key = subscription.keyByOriginal.get(gone);
-				if (key === undefined) continue;
-				subscription.dedupeKeys.delete(key);
-				subscription.keyByOriginal.delete(gone);
+		if (!newMessages || newMessages.length === 0) return;
+
+		// A dedupe key is held while a message that produced it is still in
+		// the global MessageModel, so a re-trigger of the same {type, text,
+		// target} dispatches again once the original is gone (e.g. user fixes
+		// a field, re-breaks it with the same value). Liveness is read from
+		// the model rather than from `oldMessages`: transition messages never
+		// appear in `oldMessages`, and `Messaging.removeMessages` /
+		// `removeAllMessages` fire no event. This event's `oldMessages` count
+		// as live so a backend replay (`oldMessages=[A]`, `newMessages=[A']`)
+		// stays suppressed. Keys come from `keyByOriginal`, never from
+		// re-running `transform`, so a non-deterministic or side-effecting
+		// `transform` cannot desynchronize the release.
+		const heldKeys = new Set<string>();
+		if (dedupeEnabled) {
+			const live = new Set<Message>([
+				...((Messaging.getMessageModel().getProperty("/") as Message[] | null) ?? []),
+				...(oldMessages ?? []),
+			]);
+			for (const [tracked, key] of subscription.keyByOriginal) {
+				if (live.has(tracked)) heldKeys.add(key);
+				else subscription.keyByOriginal.delete(tracked);
 			}
 		}
 
-		if (!newMessages || newMessages.length === 0) return;
-
 		const displayable: Message[] = [];
+		const dropped: Message[] = [];
 
 		for (const original of newMessages) {
 			if (options.filter && !options.filter(original)) continue;
@@ -901,7 +915,7 @@ export default class MessageHandler extends MessageProcessor {
 					// transform=null drops the message entirely, including
 					// from the global MessageModel so bindings (e.g. a
 					// MessagePopover) also see it gone.
-					Messaging.removeMessages(original);
+					dropped.push(original);
 					continue;
 				}
 				message = transformed;
@@ -909,17 +923,18 @@ export default class MessageHandler extends MessageProcessor {
 
 			if (dedupeEnabled) {
 				const key = this._dedupeKey(message, normalizePunctuation);
-				if (subscription.dedupeKeys.has(key)) continue;
-				subscription.dedupeKeys.add(key);
-				// Key the entry against the ORIGINAL message instance so the
-				// `oldMessages` cleanup branch can release it on removal
-				// without invoking `transform` a second time.
+				// Key the entry against the ORIGINAL message instance, the one
+				// that lives in the MessageModel. Duplicates are tracked too so
+				// the key stays held while any copy is live.
 				subscription.keyByOriginal.set(original, key);
+				if (heldKeys.has(key)) continue;
+				heldKeys.add(key);
 			}
 
 			displayable.push(message);
 		}
 
+		if (dropped.length > 0) Messaging.removeMessages(dropped);
 		if (displayable.length === 0) return;
 		if (options.dispatcher) {
 			const result = options.dispatcher(displayable);
@@ -947,8 +962,8 @@ export default class MessageHandler extends MessageProcessor {
 				MessageToast.show(text);
 				break;
 			case MessageDisplayMode.POPOVER:
-				// Message already lives in the MessageModel; bindings will
-				// surface it without any extra action from the handler.
+				// The original message lives in the MessageModel; a transform
+				// result is not written back, so bindings surface the original.
 				break;
 			case MessageDisplayMode.BOX:
 			default:
@@ -965,8 +980,7 @@ export default class MessageHandler extends MessageProcessor {
 		// Join all targets with a separator UI5 binding paths cannot contain,
 		// so two messages with the same type+text but different targets (e.g.
 		// /Orders('1')/Amount vs /Orders('1')/Quantity) keep distinct keys.
-		const targets = message.getTargets();
-		const target = targets && targets.length > 0 ? targets.join("\u0001") : "";
+		const target = message.getTargets().join("\u0001");
 		return `${message.getType()}\u0000${text}\u0000${target}`;
 	}
 
@@ -981,12 +995,13 @@ export default class MessageHandler extends MessageProcessor {
 	 * Success > None`). The dialog is destroyed on close.
 	 *
 	 * Calling `showMessageView` again while a previous batch is still on
-	 * screen replaces it (replace-the-latest; not a queue). The previous
-	 * dialog's `onClose` callback fires first with
-	 * `closedByUser=false, replaced=true` so consumer-side cleanup runs
-	 * before the dialog is destroyed. UI5's `Dialog.exit()` does not fire
-	 * `afterClose`, so the destroy path on its own would swallow the
-	 * signal.
+	 * screen and not already closing replaces it (replace-the-latest; not a
+	 * queue). A dialog the user is closing finishes its close and reports
+	 * `closedByUser` as usual. The previous dialog's `onClose` callback
+	 * fires first with `closedByUser=false, replaced=true` so consumer-side
+	 * cleanup runs before the dialog is destroyed. UI5's `Dialog.exit()`
+	 * does not fire `afterClose`, so the destroy path on its own would
+	 * swallow the signal.
 	 *
 	 * Safe to call with an empty array (no-op).
 	 *
@@ -1013,7 +1028,6 @@ export default class MessageHandler extends MessageProcessor {
 
 		const hardest = this._getHardestSeverity(messages);
 		const title = options?.title ?? this._severityLabel(hardest);
-		const groupName = options?.groupName ?? title;
 		const closeText =
 			options?.closeLabel ??
 			Lib.getResourceBundleFor("sap.m")?.getText("MSGBOX_CLOSE") ??
@@ -1025,11 +1039,15 @@ export default class MessageHandler extends MessageProcessor {
 					title: message.getMessage(),
 					type: message.getType() as MessageType,
 					description: message.getDescription(),
-					groupName,
+					groupName: options?.groupName,
 				}),
 		);
 
-		const messageView = new MessageView({ items });
+		// MessageView reads item group names only when groupItems is on.
+		const messageView = new MessageView({
+			items,
+			groupItems: options?.groupName !== undefined,
+		});
 
 		let closedByUser = false;
 		const dialog = new Dialog({
@@ -1051,6 +1069,16 @@ export default class MessageHandler extends MessageProcessor {
 			contentHeight: "400px",
 			contentWidth: "480px",
 			verticalScrolling: false,
+			// Release the active slot as soon as closing starts. afterClose
+			// fires only after the close animation, and a showMessageView
+			// call in that window must not report the user's close as a
+			// replace or destroy the dialog before afterClose delivers it.
+			beforeClose: () => {
+				if (this._activeMessageViewDialog === dialog) {
+					this._activeMessageViewDialog = null;
+					this._activeMessageViewOnClose = null;
+				}
+			},
 			afterClose: () => {
 				// Only null the pointers if they still refer to this dialog.
 				// If destroy() already ran, the dialog pointer is already

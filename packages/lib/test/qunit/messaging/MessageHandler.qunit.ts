@@ -1,7 +1,6 @@
 import Log from "sap/base/Log";
 import Dialog from "sap/m/Dialog";
 import MessageBox from "sap/m/MessageBox";
-import type MessageItem from "sap/m/MessageItem";
 import MessageToast from "sap/m/MessageToast";
 import type MessageView from "sap/m/MessageView";
 import Lib from "sap/ui/core/Lib";
@@ -9,6 +8,7 @@ import Messaging from "sap/ui/core/Messaging";
 import Message from "sap/ui/core/message/Message";
 import MessageProcessor from "sap/ui/core/message/MessageProcessor";
 import MessageType from "sap/ui/core/message/MessageType";
+import JSONModel from "sap/ui/model/json/JSONModel";
 import MessageHandler, {
 	ErrorCategory,
 	MessageDisplayMode,
@@ -18,8 +18,6 @@ import MessageHandler, {
 	type IHttpErrorCategory,
 } from "ui5/misc/util/messaging/MessageHandler";
 
-import type ResourceBundle from "sap/base/i18n/ResourceBundle";
-
 // ---------------------------------------------------------------------------
 // Typed mock shapes and accessors for MessageHandler tests.
 // ---------------------------------------------------------------------------
@@ -27,8 +25,7 @@ import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 interface ModelSubscriptionShape {
 	handler: (...args: unknown[]) => void;
 	options: IAttachOptions;
-	dedupeKeys: Set<string>;
-	keyByOriginal: WeakMap<Message, string>;
+	keyByOriginal: Map<Message, string>;
 }
 
 interface MessageHandlerInternals {
@@ -123,18 +120,11 @@ QUnit.test("maps HTTP status codes to ErrorCategory buckets", (assert: Assert) =
 		[409, ErrorCategory.BUSINESS_LOGIC, "409 -> BUSINESS_LOGIC"],
 		[500, ErrorCategory.TECHNICAL, "500 -> TECHNICAL"],
 		[503, ErrorCategory.TECHNICAL, "503 -> TECHNICAL"],
+		[600, ErrorCategory.UNKNOWN, "600 -> UNKNOWN"],
 	];
 	for (const [status, expected, msg] of cases) {
 		assert.strictEqual(categorize(status), expected, msg);
 	}
-});
-
-QUnit.test("statusCode property is also checked", (assert: Assert) => {
-	const handler = new MessageHandler();
-	const error = { statusCode: 404, message: "test" };
-	const result = internals(handler)._defaultCategorize(error, error.statusCode).category;
-	handler.destroy();
-	assert.strictEqual(result, ErrorCategory.NOT_FOUND, "statusCode fallback works");
 });
 
 // ============================================================
@@ -328,13 +318,12 @@ QUnit.test(
 // ============================================================
 QUnit.module("MessageHandler - getMessageModel");
 
-QUnit.test("returns a MessageModel instance", (assert: Assert) => {
+QUnit.test("returns the global Messaging MessageModel", (assert: Assert) => {
 	const handler = new MessageHandler();
-	const model = handler.getMessageModel();
-	assert.ok(model, "getMessageModel returns a value");
-	assert.ok(
-		typeof model.getObject === "function",
-		"Returned model has getObject method (is a Model)",
+	assert.strictEqual(
+		handler.getMessageModel(),
+		Messaging.getMessageModel(),
+		"returns the global Messaging MessageModel",
 	);
 	handler.destroy();
 });
@@ -357,12 +346,6 @@ QUnit.test("two instances are independent (not singleton)", (assert: Assert) => 
 
 	handler1.destroy();
 	handler2.destroy();
-});
-
-QUnit.test("destroy completes without error", (assert: Assert) => {
-	const handler = new MessageHandler();
-	handler.destroy();
-	assert.ok(true, "destroy completes");
 });
 
 // ============================================================
@@ -762,7 +745,7 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const { messages, removeStub } = stubMessagingScope(this);
 		const handler = new MessageHandler();
-		const otherProcessor = new (MessageProcessor as unknown as new () => MessageProcessor)();
+		const otherProcessor = new MessageProcessorCtor();
 
 		handler.addMessage({ type: MessageType.Information, text: "mine 1" });
 		handler.addMessage({ type: MessageType.Warning, text: "mine 2" });
@@ -850,12 +833,14 @@ function makeMessage(opts: {
 	text?: string;
 	target?: string;
 	description?: string;
+	processor?: MessageProcessor;
 }): Message {
 	return new Message({
 		message: opts.text ?? "m",
 		type: opts.type ?? MessageType.Error,
 		target: opts.target,
 		description: opts.description,
+		processor: opts.processor,
 	});
 }
 
@@ -1034,9 +1019,9 @@ QUnit.test(
 
 		assert.ok(boxStub.notCalled, "No MessageBox shown for a dropped transform");
 		assert.ok(removeStub.calledOnce, "Messaging.removeMessages called for transform=null");
-		assert.strictEqual(
+		assert.deepEqual(
 			removeStub.firstCall.args[0],
-			msg,
+			[msg],
 			"The original message instance is removed",
 		);
 
@@ -1120,120 +1105,123 @@ QUnit.test(
 );
 
 QUnit.test(
-	"dedupe drops duplicate {type, text, target} across separate events",
-	function (this: sinon.SinonSandbox, assert: Assert) {
-		const boxStub = this.stub(MessageBox, "error");
-		const handler = new MessageHandler();
-		const model = new MessageProcessorCtor();
-
-		handler.attachToModel(model);
-		fireMessageChange(model, [makeMessage({ text: "same", target: "/x" })]);
-		fireMessageChange(model, [makeMessage({ text: "same", target: "/x" })]);
-
-		assert.strictEqual(
-			boxStub.callCount,
-			1,
-			"Second event's duplicate is suppressed by dedupe memory",
-		);
-
-		handler.destroy();
-	},
-);
-
-QUnit.test(
 	"dedupe permits re-trigger after the original message clears",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const boxStub = this.stub(MessageBox, "error");
 		const handler = new MessageHandler();
-		const model = new MessageProcessorCtor();
+		const model = new JSONModel();
+		const opts = {
+			type: MessageType.Error,
+			text: "Required",
+			target: "/Foo",
+			processor: model,
+		};
 
 		handler.attachToModel(model);
 
-		const first = makeMessage({ type: MessageType.Error, text: "Required", target: "/Foo" });
-		fireMessageChange(model, [first]);
+		const first = makeMessage(opts);
+		Messaging.updateMessages([], [first]);
 		assert.strictEqual(boxStub.callCount, 1, "first trigger dispatches");
 
 		// Same-key re-fire within the dedupe window is still suppressed.
-		fireMessageChange(model, [
-			makeMessage({ type: MessageType.Error, text: "Required", target: "/Foo" }),
-		]);
+		const duplicate = makeMessage(opts);
+		Messaging.updateMessages([], [duplicate]);
 		assert.strictEqual(boxStub.callCount, 1, "in-window duplicate stays suppressed");
 
-		// Message leaves the model; the dedupe key for it must be released.
-		fireMessageChange(model, [], [first]);
+		// Both copies leave the model; the dedupe key must be released.
+		Messaging.updateMessages([first, duplicate], []);
 
 		// Same-key re-fire after the clear must dispatch again.
-		fireMessageChange(model, [
-			makeMessage({ type: MessageType.Error, text: "Required", target: "/Foo" }),
-		]);
+		Messaging.updateMessages([], [makeMessage(opts)]);
 		assert.strictEqual(boxStub.callCount, 2, "re-trigger after clear dispatches");
 
 		handler.destroy();
+		model.destroy();
 	},
 );
 
 QUnit.test(
-	"oldMessages shrinks subscription.dedupeKeys",
+	"dedupe releases a key when its message leaves the MessageModel without a messageChange",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		this.stub(MessageBox, "error");
+		const boxStub = this.stub(MessageBox, "error");
 		const handler = new MessageHandler();
-		const model = new MessageProcessorCtor();
+		const model = new JSONModel();
+		const opts = { text: "Not found", target: "/x", processor: model };
 
 		handler.attachToModel(model);
-		const msg = makeMessage({ type: MessageType.Error, text: "x", target: "/y" });
-		fireMessageChange(model, [msg]);
+		const first = makeMessage(opts);
+		Messaging.updateMessages([], [first]);
+		assert.strictEqual(boxStub.callCount, 1, "first error dispatches");
 
-		const subs = internals(handler)._modelSubscriptions.get(model);
-		assert.strictEqual(subs?.dedupeKeys.size, 1, "key tracked after add");
+		// Transition messages (V4 reportError) never appear in a later event's
+		// oldMessages; the app clears them with removeMessages /
+		// removeAllMessages, which fire no messageChange.
+		Messaging.removeMessages(first);
+		Messaging.updateMessages([], [makeMessage(opts)]);
+		assert.strictEqual(boxStub.callCount, 2, "identical error after the removal dispatches");
 
-		fireMessageChange(model, [], [msg]);
-		assert.strictEqual(subs?.dedupeKeys.size, 0, "key released after clear");
+		Messaging.updateMessages([], [makeMessage(opts)]);
+		assert.strictEqual(boxStub.callCount, 2, "duplicate of a live message stays suppressed");
 
 		handler.destroy();
+		model.destroy();
 	},
 );
 
 QUnit.test(
-	"oldMessages cleanup releases dedupe keys without re-invoking transform",
+	"dedupe suppresses a backend replay that swaps old and new messages in one event",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		this.stub(MessageBox, "error");
+		const boxStub = this.stub(MessageBox, "error");
 		const handler = new MessageHandler();
-		const model = new MessageProcessorCtor();
+		const model = new JSONModel();
+		const opts = { text: "Required", target: "/Foo", processor: model };
 
-		// Non-deterministic transform: returns a different replacement Message
-		// every call. If the cleanup branch ran transform a second time on
-		// `oldMessages` it would derive a different key from the second
-		// replacement, leak the original key, and silently suppress the
-		// next genuine re-error of the same {type, text, target}.
+		handler.attachToModel(model);
+		const first = makeMessage(opts);
+		Messaging.updateMessages([], [first]);
+
+		// V2 ODataMessageParser and V4 reportStateMessages replace the state
+		// messages under a path with a single updateMessages(old, new) call.
+		const replay = makeMessage(opts);
+		Messaging.updateMessages([first], [replay]);
+		assert.strictEqual(boxStub.callCount, 1, "replay is suppressed");
+
+		Messaging.updateMessages([replay], [makeMessage(opts)]);
+		assert.strictEqual(boxStub.callCount, 1, "second replay is suppressed");
+
+		handler.destroy();
+		model.destroy();
+	},
+);
+
+QUnit.test(
+	"dedupe release does not re-invoke transform for messages leaving the model",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const boxStub = this.stub(MessageBox, "error");
+		const handler = new MessageHandler();
+		const model = new JSONModel();
+		const opts = { text: "Boom", target: "/x", processor: model };
+
+		// Side-effecting transform: counts every call. Releasing a key must not
+		// run it again for removed messages.
 		let counter = 0;
 		const transform = (m: Message): Message => {
 			counter += 1;
-			return new Message({
-				type: m.getType() as MessageType,
-				message: `${m.getMessage()}#${String(counter)}`,
-				target: m.getTargets()[0],
-			});
+			return m;
 		};
 
 		handler.attachToModel(model, { transform });
 
-		const first = makeMessage({ type: MessageType.Error, text: "Boom", target: "/x" });
-		fireMessageChange(model, [first]);
-		const subs = internals(handler)._modelSubscriptions.get(model);
-		assert.strictEqual(subs?.dedupeKeys.size, 1, "key tracked after first add");
-		const callsAfterAdd = counter;
+		const first = makeMessage(opts);
+		Messaging.updateMessages([], [first]);
+		Messaging.updateMessages([first], []);
+		Messaging.updateMessages([], [makeMessage(opts)]);
 
-		// Message leaves the model. Cleanup must release the key WITHOUT
-		// running transform again.
-		fireMessageChange(model, [], [first]);
-		assert.strictEqual(
-			counter,
-			callsAfterAdd,
-			"transform not re-invoked during oldMessages cleanup",
-		);
-		assert.strictEqual(subs?.dedupeKeys.size, 0, "dedupe key released on removal");
+		assert.strictEqual(counter, 2, "transform ran once per incoming message only");
+		assert.strictEqual(boxStub.callCount, 2, "key released after the removal");
 
 		handler.destroy();
+		model.destroy();
 	},
 );
 
@@ -1242,15 +1230,22 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const boxStub = this.stub(MessageBox, "error");
 		const handler = new MessageHandler();
-		const model = new MessageProcessorCtor();
+		const model = new JSONModel();
 
 		handler.attachToModel(model, { normalizePunctuation: true });
-		fireMessageChange(model, [makeMessage({ text: "Foo", target: "/x" })]);
-		fireMessageChange(model, [makeMessage({ text: "Foo.", target: "/x" })]);
+		Messaging.updateMessages(
+			[],
+			[makeMessage({ text: "Foo", target: "/x", processor: model })],
+		);
+		Messaging.updateMessages(
+			[],
+			[makeMessage({ text: "Foo.", target: "/x", processor: model })],
+		);
 
 		assert.strictEqual(boxStub.callCount, 1, "Trailing-punctuation variant is deduped");
 
 		handler.destroy();
+		model.destroy();
 	},
 );
 
@@ -1259,15 +1254,22 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const boxStub = this.stub(MessageBox, "error");
 		const handler = new MessageHandler();
-		const model = new MessageProcessorCtor();
+		const model = new JSONModel();
 
 		handler.attachToModel(model, { dedupe: false });
-		fireMessageChange(model, [makeMessage({ text: "same", target: "/x" })]);
-		fireMessageChange(model, [makeMessage({ text: "same", target: "/x" })]);
+		Messaging.updateMessages(
+			[],
+			[makeMessage({ text: "same", target: "/x", processor: model })],
+		);
+		Messaging.updateMessages(
+			[],
+			[makeMessage({ text: "same", target: "/x", processor: model })],
+		);
 
 		assert.strictEqual(boxStub.callCount, 2, "Both duplicates dispatch when dedupe is off");
 
 		handler.destroy();
+		model.destroy();
 	},
 );
 
@@ -1475,7 +1477,7 @@ QUnit.test(
 		// Whether UI5's EventProvider propagates or swallows the sync throw is
 		// not part of this library's contract. Wrap defensively so the test
 		// passes regardless of framework behavior; the only invariant we own
-		// is that the new .catch path does not log a sync throw as an async
+		// is that the .catch path does not log a sync throw as an async
 		// dispatcher rejection.
 		try {
 			fireMessageChange(model, [makeMessage({ text: "m" })]);
@@ -1588,7 +1590,7 @@ QUnit.test(
 		// handler resolves both against that bundle rather than hardcoded
 		// English. The exact text depends on the test locale, but it must
 		// equal whatever sap.m returns for these keys.
-		const sapmBundle = Lib.getResourceBundleFor("sap.m") as ResourceBundle | undefined;
+		const sapmBundle = Lib.getResourceBundleFor("sap.m");
 		assert.ok(sapmBundle, "sap.m bundle is loaded in the test environment");
 		assert.strictEqual(
 			dialog?.getTitle(),
@@ -1668,6 +1670,68 @@ QUnit.test(
 );
 
 QUnit.test(
+	"showMessageView during the previous dialog's close animation keeps closedByUser=true",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Dialog.prototype, "open");
+		const handler = new MessageHandler();
+
+		const onCloseA = this.spy();
+		handler.showMessageView([makeMessage({ text: "one" })], { onClose: onCloseA });
+		const first = internals(handler)._activeMessageViewDialog!;
+		first.getButtons()[0].firePress();
+		// open() is stubbed, so close() skips beforeClose; fire it to start the close.
+		first.fireEvent("beforeClose", {});
+
+		// A batch arrives before sap.m.Dialog fires afterClose (300ms animation).
+		handler.showMessageView([makeMessage({ text: "two" })]);
+		const second = internals(handler)._activeMessageViewDialog;
+		first.fireEvent("afterClose", {});
+
+		assert.ok(onCloseA.calledOnce, "Previous onClose fired once");
+		assert.strictEqual(onCloseA.firstCall.args[0], true, "closedByUser=true");
+		assert.strictEqual(onCloseA.firstCall.args[1], undefined, "Not reported as replaced");
+		assert.ok(second && second !== first, "Second dialog is active");
+		assert.strictEqual(
+			internals(handler)._activeMessageViewDialog,
+			second,
+			"Closing dialog's afterClose leaves the successor pointer intact",
+		);
+
+		second?.destroy();
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"showMessageView groups items under groupName only when one is passed",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Dialog.prototype, "open");
+		const handler = new MessageHandler();
+
+		handler.showMessageView([makeMessage({ text: "one" }), makeMessage({ text: "two" })], {
+			groupName: "Batch",
+		});
+		const grouped = (
+			internals(handler)._activeMessageViewDialog!.getContent() as MessageView[]
+		)[0];
+		assert.strictEqual(grouped.getGroupItems(), true, "groupName turns on grouping");
+		assert.ok(
+			grouped.getItems().every((item) => item.getGroupName() === "Batch"),
+			"Every item carries the group name",
+		);
+
+		handler.showMessageView([makeMessage({ text: "three" })]);
+		const plain = (
+			internals(handler)._activeMessageViewDialog!.getContent() as MessageView[]
+		)[0];
+		assert.strictEqual(plain.getGroupItems(), false, "No grouping without groupName");
+
+		internals(handler)._activeMessageViewDialog?.destroy();
+		handler.destroy();
+	},
+);
+
+QUnit.test(
 	"replace path does not invoke the second call's onClose",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		this.stub(Dialog.prototype, "open");
@@ -1697,7 +1761,9 @@ QUnit.test(
 		handler.showMessageView([makeMessage({ text: "m" })], { onClose });
 
 		const dialog = internals(handler)._activeMessageViewDialog;
-		dialog!.getButtons()[0]!.firePress();
+		dialog!.getButtons()[0].firePress();
+		// Synthesize afterClose to drive the handler's close lifecycle
+		// without depending on UI5's close animation or DOM attachment.
 		dialog!.fireEvent("afterClose", {});
 
 		assert.strictEqual(onClose.firstCall.args[0], true, "closedByUser=true on user dismissal");
@@ -1764,7 +1830,7 @@ QUnit.test(
 		const dialog = internals(handler)._activeMessageViewDialog;
 		assert.ok(dialog, "Dialog tracked for a single-message direct call");
 		const view = (dialog!.getContent() as MessageView[])[0];
-		const items = view?.getItems() as MessageItem[];
+		const items = view?.getItems();
 		assert.strictEqual(items?.length, 1, "MessageView carries one MessageItem");
 		assert.strictEqual(items?.[0]?.getTitle(), "solo", "MessageItem title is the message text");
 		assert.ok(
@@ -1773,34 +1839,6 @@ QUnit.test(
 		);
 
 		dialog?.destroy();
-		handler.destroy();
-	},
-);
-
-QUnit.test(
-	"onClose receives true when the close button is pressed",
-	function (this: sinon.SinonSandbox, assert: Assert) {
-		this.stub(Dialog.prototype, "open");
-		const onClose = this.spy();
-		const handler = new MessageHandler();
-
-		handler.showMessageView([makeMessage({ text: "m" })], { onClose });
-
-		const dialog = internals(handler)._activeMessageViewDialog;
-		assert.ok(dialog, "Dialog tracked");
-		dialog!.getButtons()[0]!.firePress();
-		// Synthesize afterClose to drive the handler's close lifecycle
-		// without depending on UI5's close animation or DOM attachment.
-		dialog!.fireEvent("afterClose", {});
-
-		assert.ok(onClose.calledOnce, "onClose invoked exactly once");
-		assert.strictEqual(onClose.firstCall.args[0], true, "onClose received closedByUser=true");
-		assert.strictEqual(
-			internals(handler)._activeMessageViewDialog,
-			null,
-			"Active dialog pointer cleared after close",
-		);
-
 		handler.destroy();
 	},
 );
@@ -1827,7 +1865,7 @@ QUnit.test(
 		const view = (dialog!.getContent() as MessageView[])[0];
 		assert.strictEqual(view?.getItems().length, 3, "MessageView carries three MessageItems");
 
-		dialog!.getButtons()[0]!.firePress();
+		dialog!.getButtons()[0].firePress();
 		dialog!.fireEvent("afterClose", {});
 
 		assert.ok(destroySpy.calledOnce, "Dialog destroyed on close");
@@ -1855,7 +1893,7 @@ QUnit.test(
 
 		const dialog = internals(handler)._activeMessageViewDialog;
 		assert.ok(dialog, "Dialog tracked");
-		dialog!.getButtons()[0]!.firePress();
+		dialog!.getButtons()[0].firePress();
 		dialog!.fireEvent("afterClose", {});
 
 		// One microtask tick is enough: result.catch(fn) on an already-
@@ -1923,6 +1961,27 @@ QUnit.test(
 );
 
 QUnit.test(
+	"confirm without a title falls back to the localized sap.m confirmation title",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const showStub = this.stub(MessageBox, "show");
+		const handler = new MessageHandler();
+
+		handler.confirm({
+			text: "Proceed?",
+			actions: ["OK", "Cancel"],
+			onClose: () => undefined,
+		});
+
+		const expected = Lib.getResourceBundleFor("sap.m")?.getText("MSGBOX_TITLE_CONFIRM");
+		assert.ok(expected, "sap.m bundle provides MSGBOX_TITLE_CONFIRM");
+		const opts = showStub.firstCall.args[1] as { title?: string };
+		assert.strictEqual(opts.title, expected, "Default title comes from MSGBOX_TITLE_CONFIRM");
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
 	"confirm onClose callback receives the index of the selected action",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const showStub = this.stub(MessageBox, "show");
@@ -1962,14 +2021,12 @@ QUnit.test(
 		});
 
 		const opts = showStub.firstCall.args[1] as {
-			onClose: (selectedAction: string) => void;
+			onClose: (selectedAction: string | null) => void;
 		};
 
-		// MessageBox.show invokes onClose with whatever string the user picked.
-		// Dismissing the dialog (Esc, backdrop click) yields a value that does
-		// not match any action; indexOf returns -1 and the consumer callback
-		// receives -1, the documented "no action selected" sentinel.
-		opts.onClose("CLOSE");
+		// MessageBox passes null when the dialog closes without a button
+		// press (ESC, closeAllDialogs).
+		opts.onClose(null);
 
 		assert.strictEqual(onClose.callCount, 1, "onClose invoked exactly once on dismiss");
 		assert.strictEqual(
