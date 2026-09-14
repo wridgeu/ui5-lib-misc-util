@@ -125,7 +125,8 @@ export default class DynamicGrid extends Control {
 	 * The cached engine output for the current render, in input (aggregation)
 	 * order. Each entry's `item` is reference-equal to the corresponding
 	 * `DynamicGridItem.toEngineItem()` value; `layout` is `null` for
-	 * Phase-0-rejected items and for absent items that were not redistributed.
+	 * Phase-0-rejected items, for every absent item (see `redistributed`), and
+	 * for present items that could not be placed.
 	 *
 	 * Stable read surface for renderers (default and consumer subclasses).
 	 *
@@ -138,7 +139,8 @@ export default class DynamicGrid extends Control {
 	/**
 	 * Set of `"<gridX>-<gridY>"` keys for grid positions that should NOT
 	 * receive a placeholder, because either:
-	 *   - a present item is anchored there with a positioned layout, or
+	 *   - a present item's positioned layout overlaps it (including space
+	 *     the item absorbed from absent or undeclared neighbours), or
 	 *   - an absent item declared redistribution at that position (the
 	 *     surrounding cells absorb the space).
 	 *
@@ -155,10 +157,28 @@ export default class DynamicGrid extends Control {
 	getOccupiedMap(): ReadonlySet<string> {
 		if (this._occupiedCache) return this._occupiedCache;
 		const covered = new Set<string>();
+		const maxCols = this.getMaxCols();
+		const maxRows = this.getMaxRows();
+		const colW = 100 / maxCols;
+		const rowH = 100 / maxRows;
+		const eps = 1e-9;
 		for (const r of this._lastLayoutCache) {
-			const isPresentWithLayout = r.item.present !== false && r.layout !== null;
-			const isAbsentRedistributed = r.item.present === false && r.redistributed;
-			if (!isPresentWithLayout && !isAbsentRedistributed) continue;
+			const l = r.layout;
+			if (l) {
+				// Only present items carry a layout. Snap the rect onto tracks
+				// the way GridEngine's column coverage does.
+				const x0 = Math.max(1, Math.floor(l.left / colW + eps) + 1);
+				const x1 = Math.min(maxCols, Math.ceil((l.left + l.width) / colW - eps));
+				const y0 = Math.max(1, Math.floor(l.top / rowH + eps) + 1);
+				const y1 = Math.min(maxRows, Math.ceil((l.top + l.height) / rowH - eps));
+				for (let x = x0; x <= x1; x++) {
+					for (let y = y0; y <= y1; y++) {
+						covered.add(`${x}-${y}`);
+					}
+				}
+				continue;
+			}
+			if (r.item.present !== false || !r.redistributed) continue;
 			const x = r.item.gridX;
 			const y = r.item.gridY;
 			const sx = r.item.spanX ?? 1;
@@ -185,18 +205,22 @@ export default class DynamicGrid extends Control {
 			this._itemNavigation.setCycling(false);
 			this.addEventDelegate(this._itemNavigation);
 		}
-		// Zero tabindex on every cell first so the delegate's own tabindex
-		// rewrite becomes a no-op; we promote exactly one cell below to
-		// drive roving focus.
+		// Zero tabindex on every cell first; exactly one cell is promoted
+		// below to drive roving focus.
 		cells.forEach((el) => el.setAttribute("tabindex", "-1"));
-		this._itemNavigation.setRootDomRef(root);
-		this._itemNavigation.setItemDomRefs(cells);
-
-		if (cells.length === 0) return;
 		const stillPresent = this._focusedCellKey
 			? cells.find((el) => this._cellKey(el) === this._focusedCellKey)
 			: null;
 		const target = stillPresent ?? cells[0];
+		// Pre-seed iFocusedIndex with the promoted cell: at -1 the delegate
+		// never demotes the previous tab stop when focus moves by click,
+		// Tab or `focus()`, leaving two cells with tabindex=0.
+		(this._itemNavigation as unknown as { iFocusedIndex: number }).iFocusedIndex =
+			cells.indexOf(target);
+		this._itemNavigation.setRootDomRef(root);
+		this._itemNavigation.setItemDomRefs(cells);
+
+		if (cells.length === 0) return;
 		target.setAttribute("tabindex", "0");
 		this._focusedCellKey = this._cellKey(target);
 	}
@@ -210,56 +234,51 @@ export default class DynamicGrid extends Control {
 		super.exit();
 	}
 
+	/**
+	 * Records the cell that receives focus by any route (click, Tab,
+	 * `focus()`, nested content) so the next render keeps it as the tab stop.
+	 */
+	onfocusin(oEvent: jQuery.Event): void {
+		const cell = (oEvent.target as HTMLElement).closest<HTMLElement>(
+			"[data-grid-key], [data-grid-placeholder-key]",
+		);
+		if (cell) this._focusedCellKey = this._cellKey(cell);
+	}
+
 	/** Returns the keyboard-nav delegate instance (exposed for testing). */
 	getItemNavigation(): NoNavigationItemDelegate | undefined {
 		return this._itemNavigation;
 	}
 
 	/**
-	 * UI5 focus-persistence hook. Snapshots which cell key has the browser
-	 * focus so `applyFocusInfo` can restore it after a re-render triggered by
-	 * this control or the framework (e.g. a parent's destroy/rebuild).
+	 * UI5 focus-persistence hook. Snapshots which placeholder has focus so
+	 * `applyFocusInfo` can restore it after a re-render. Item cells carry the
+	 * DynamicGridItem's id and restore through its default Element focus info.
 	 */
-	getFocusInfo(): Record<string, unknown> {
-		const base = (Control.prototype.getFocusInfo as () => Record<string, unknown>).call(this);
-		const active = typeof document !== "undefined" ? document.activeElement : null;
+	getFocusInfo(): object {
+		const base = super.getFocusInfo();
+		const active = document.activeElement;
 		const root = this.getDomRef();
 		if (!active || !root || !root.contains(active)) return base;
-		const cell = (active as Element).closest<HTMLElement>("[data-grid-key]");
-		if (cell) return { ...base, gridKey: cell.getAttribute("data-grid-key") };
-		const ph = (active as Element).closest<HTMLElement>("[data-grid-placeholder-key]");
+		const ph = active.closest<HTMLElement>("[data-grid-placeholder-key]");
 		if (ph) return { ...base, placeholderKey: ph.getAttribute("data-grid-placeholder-key") };
 		return base;
 	}
 
-	applyFocusInfo(info: Record<string, unknown>): this {
+	applyFocusInfo(info: { preventScroll?: boolean; placeholderKey?: unknown }): this {
 		const root = this.getDomRef();
-		const preventScroll = info?.preventScroll === true;
-		if (root) {
-			const gridKey = info?.gridKey;
-			if (typeof gridKey === "string") {
-				const target = root.querySelector<HTMLElement>(`[data-grid-key="${gridKey}"]`);
-				if (target) {
-					this._focusedCellKey = gridKey;
-					target.focus({ preventScroll });
-					return this;
-				}
-			}
-			const placeholderKey = info?.placeholderKey;
-			if (typeof placeholderKey === "string") {
-				const target = root.querySelector<HTMLElement>(
-					`[data-grid-placeholder-key="${placeholderKey}"]`,
-				);
-				if (target) {
-					this._focusedCellKey = placeholderKey;
-					target.focus({ preventScroll });
-					return this;
-				}
+		const placeholderKey = info.placeholderKey;
+		if (root && typeof placeholderKey === "string") {
+			const target = root.querySelector<HTMLElement>(
+				`[data-grid-placeholder-key="${placeholderKey}"]`,
+			);
+			if (target) {
+				this._focusedCellKey = placeholderKey;
+				target.focus({ preventScroll: info.preventScroll === true });
+				return this;
 			}
 		}
-		return (
-			Control.prototype.applyFocusInfo as (info: Record<string, unknown>) => unknown
-		).call(this, info) as this;
+		return super.applyFocusInfo(info);
 	}
 
 	/**
@@ -280,19 +299,44 @@ export default class DynamicGrid extends Control {
 	}
 
 	onsapspace(oEvent: jQuery.Event & MarkedEvent): void {
-		if (oEvent.isMarked?.()) return;
+		if (oEvent.isMarked?.() || this._isFromNestedContent(oEvent)) return;
 		// Suppress page-scroll default before firing activation.
 		oEvent.preventDefault();
 		this._dispatchActivation(oEvent);
+	}
+
+	// Shift/Ctrl/Alt+Enter and +Space activate too, so consumers can read the
+	// modifier from `browserEvent` (e.g. Shift for multi-select), as with tap.
+	onsapentermodifiers(oEvent: jQuery.Event & MarkedEvent): void {
+		this.onsapenter(oEvent);
+	}
+
+	onsapspacemodifiers(oEvent: jQuery.Event & MarkedEvent): void {
+		this.onsapspace(oEvent);
+	}
+
+	/**
+	 * Whether a keyboard event comes from a control nested inside a cell
+	 * rather than from the cell itself. Such keys (typing a space, moving
+	 * the caret) belong to the nested control.
+	 */
+	private _isFromNestedContent(oEvent: jQuery.Event): boolean {
+		const target = oEvent.target as HTMLElement;
+		const cell = target.closest("[data-grid-key], [data-grid-placeholder-key]");
+		return !!cell && cell !== target;
 	}
 
 	private _dispatchActivation(oEvent: jQuery.Event | Event): void {
 		const target = oEvent.target as Element | null;
 		if (!target) return;
 
-		// Item activation: resolve via UI5 Element lookup on the nearest
-		// DynamicGridItem DOM ancestor.
-		const nearest = UI5Element.closestTo(target as HTMLElement);
+		// Item activation: resolve the DynamicGridItem from its cell DOM, so a
+		// tap on non-focusable content (label spans, sap.m.Text) activates the
+		// cell. Nested focusable controls (inputs, buttons, links) keep the
+		// event to themselves.
+		const cell = target.closest<HTMLElement>("[data-grid-key]");
+		const focusable = target.closest("input, textarea, select, button, a[href], [tabindex]");
+		const nearest = cell && focusable === cell ? UI5Element.closestTo(cell) : undefined;
 		if (nearest instanceof DynamicGridItem && nearest.getParent() === this) {
 			this.fireItemPress({
 				item: nearest,
@@ -381,21 +425,19 @@ export default class DynamicGrid extends Control {
 		return null;
 	}
 
-	private _focusCell(el: HTMLElement, cells?: HTMLElement[]): void {
-		const root = this.getDomRef() as HTMLElement | null;
-		if (!root) return;
-		const list = cells ?? this._collectFocusableCells(root);
-		list.forEach((c) => c.setAttribute("tabindex", "-1"));
+	private _focusCell(el: HTMLElement, cells: HTMLElement[]): void {
+		cells.forEach((c) => c.setAttribute("tabindex", "-1"));
 		el.setAttribute("tabindex", "0");
 		this._focusedCellKey = this._cellKey(el);
 		el.focus();
 	}
 
-	private _navigateSpatial(direction: "up" | "down" | "left" | "right"): void {
+	private _navigateSpatial(
+		current: HTMLElement,
+		direction: "up" | "down" | "left" | "right",
+	): void {
 		const root = this.getDomRef() as HTMLElement | null;
 		if (!root) return;
-		const current = this._findFocusedCell();
-		if (!current) return;
 		const currentRect = this._cellRect(current);
 		if (!currentRect) return;
 
@@ -481,13 +523,15 @@ export default class DynamicGrid extends Control {
 		event: jQuery.Event,
 		direction: "up" | "down" | "left" | "right",
 	): void {
+		if (this._isFromNestedContent(event)) return;
 		const current = this._findFocusedCell();
 		if (!current) return;
 		event.preventDefault();
-		this._navigateSpatial(direction);
+		this._navigateSpatial(current, direction);
 	}
 
 	onsaphome(event: jQuery.Event): void {
+		if (this._isFromNestedContent(event)) return;
 		const root = this.getDomRef() as HTMLElement | null;
 		if (!root) return;
 		const current = this._findFocusedCell();
@@ -515,6 +559,7 @@ export default class DynamicGrid extends Control {
 	}
 
 	onsapend(event: jQuery.Event): void {
+		if (this._isFromNestedContent(event)) return;
 		const root = this.getDomRef() as HTMLElement | null;
 		if (!root) return;
 		const current = this._findFocusedCell();

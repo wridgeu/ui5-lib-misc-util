@@ -122,8 +122,7 @@ export function generateInput(rng: () => number): FuzzInput {
 			const rogueSpanX = rng() < 0.01 ? randInt(rng, maxCols + 1, maxCols * 3) : spanX;
 			const rogueSpanY = rng() < 0.01 ? randInt(rng, maxRows + 1, maxRows * 3) : spanY;
 			// 10% of items omit `spanX` / `spanY` entirely so the engine's
-			// default-to-1 branches get exercised. With `EngineItem`'s
-			// optional span fields, this needs no cast.
+			// default-to-1 branches get exercised.
 			const pushSpanX = rng() >= 0.1;
 			const pushSpanY = rng() >= 0.1;
 			const declaredSpanX = pushSpanX ? rogueSpanX : 1;

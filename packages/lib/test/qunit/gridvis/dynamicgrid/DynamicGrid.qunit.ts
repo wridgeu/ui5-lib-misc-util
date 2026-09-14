@@ -1,7 +1,8 @@
-// @ts-expect-error -- sap/ui/qunit/utils/nextUIUpdate has no type declaration in @openui5/types
-import nextUIUpdate from "sap/ui/qunit/utils/nextUIUpdate";
+import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 // @ts-expect-error -- sap/ui/qunit/QUnitUtils has no type declaration in @openui5/types
 import qutils from "sap/ui/qunit/QUnitUtils";
+import Input from "sap/m/Input";
+import Text from "sap/m/Text";
 import DynamicGrid from "ui5/misc/util/gridvis/dynamicgrid/DynamicGrid";
 import DynamicGridItem from "ui5/misc/util/gridvis/dynamicgrid/DynamicGridItem";
 
@@ -160,12 +161,13 @@ QUnit.test("addItem / getItems / removeItem / destroyItems", (assert: Assert) =>
 // ============================================================
 QUnit.module("DynamicGrid - root DOM");
 
-QUnit.test("renders with role=grid and aria-col/rowcount", async (assert: Assert) => {
+QUnit.test("renders with role=list and no grid counts", async (assert: Assert) => {
 	const grid = makeGrid({ maxCols: 4, maxRows: 3, tooltip: "Playground" });
 	const root = await placeInDom(grid);
-	assert.strictEqual(root.getAttribute("role"), "grid", "role=grid on root");
-	assert.strictEqual(root.getAttribute("aria-colcount"), "4", "aria-colcount matches maxCols");
-	assert.strictEqual(root.getAttribute("aria-rowcount"), "3", "aria-rowcount matches maxRows");
+	assert.strictEqual(root.getAttribute("role"), "list", "role=list on root");
+	assert.strictEqual(root.getAttribute("aria-colcount"), null, "no aria-colcount");
+	assert.strictEqual(root.getAttribute("aria-rowcount"), null, "no aria-rowcount");
+	assert.strictEqual(root.querySelector("[role='gridcell']"), null, "no gridcell descendants");
 	// `tooltip` emits the standard HTML `title` attribute (hover text).
 	// Accessible naming is the consumer's responsibility via `ariaLabelledBy`,
 	// matching the convention used by AdvancedTablar and other UI5 grid-style controls.
@@ -186,7 +188,7 @@ QUnit.test("ariaLabelledBy association emitted when set", async (assert: Assert)
 // ============================================================
 QUnit.module("DynamicGrid - items + cells");
 
-QUnit.test("cell has data-grid-key + role=gridcell + aria indexes", async (assert: Assert) => {
+QUnit.test("cell and placeholder have data keys + role=listitem", async (assert: Assert) => {
 	const grid = makeGrid({
 		maxCols: 3,
 		maxRows: 3,
@@ -195,23 +197,17 @@ QUnit.test("cell has data-grid-key + role=gridcell + aria indexes", async (asser
 	const root = await placeInDom(grid);
 	const cell = root.querySelector<HTMLElement>("[data-grid-key='2-1']");
 	assert.ok(cell, "Cell found by data-grid-key");
-	assert.strictEqual(cell?.getAttribute("role"), "gridcell", "role=gridcell");
-	assert.strictEqual(cell?.getAttribute("aria-colindex"), "2", "aria-colindex matches gridX");
-	assert.strictEqual(cell?.getAttribute("aria-rowindex"), "1", "aria-rowindex matches gridY");
-	assert.strictEqual(
-		cell?.getAttribute("aria-colspan"),
-		null,
-		"aria-colspan omitted when span=1",
-	);
-	assert.strictEqual(
-		cell?.getAttribute("aria-rowspan"),
-		null,
-		"aria-rowspan omitted when span=1",
-	);
+	assert.strictEqual(cell?.getAttribute("role"), "listitem", "cell role=listitem");
+	assert.strictEqual(cell?.getAttribute("aria-colindex"), null, "no aria-colindex on cell");
+	assert.strictEqual(cell?.getAttribute("aria-rowindex"), null, "no aria-rowindex on cell");
+	const ph = root.querySelector<HTMLElement>("[data-grid-placeholder-key='1-2']");
+	assert.strictEqual(ph?.getAttribute("role"), "listitem", "placeholder role=listitem");
+	assert.strictEqual(ph?.getAttribute("aria-colindex"), null, "no aria-colindex on placeholder");
+	assert.strictEqual(ph?.getAttribute("aria-rowindex"), null, "no aria-rowindex on placeholder");
 	grid.destroy();
 });
 
-QUnit.test("aria-colspan / aria-rowspan when span > 1", async (assert: Assert) => {
+QUnit.test("no aria-colspan / aria-rowspan when span > 1", async (assert: Assert) => {
 	const grid = makeGrid({
 		maxCols: 3,
 		maxRows: 3,
@@ -220,8 +216,42 @@ QUnit.test("aria-colspan / aria-rowspan when span > 1", async (assert: Assert) =
 	const root = await placeInDom(grid);
 	const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']");
 	assert.ok(cell, "Cell found");
-	assert.strictEqual(cell?.getAttribute("aria-colspan"), "2", "aria-colspan=2");
-	assert.strictEqual(cell?.getAttribute("aria-rowspan"), "2", "aria-rowspan=2");
+	assert.strictEqual(cell?.getAttribute("aria-colspan"), null, "no aria-colspan");
+	assert.strictEqual(cell?.getAttribute("aria-rowspan"), null, "no aria-rowspan");
+	assert.strictEqual(cell?.getAttribute("data-grid-span-x"), "2", "span kept for navigation");
+	grid.destroy();
+});
+
+QUnit.test("status is announced on the label path via aria-label", async (assert: Assert) => {
+	const grid = makeGrid({
+		maxCols: 2,
+		maxRows: 2,
+		items: [makeItem({ gridX: 1, gridY: 1, label: "A", sublabel: "a", status: "error" })],
+	});
+	const root = await placeInDom(grid);
+	const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']");
+	assert.strictEqual(cell?.getAttribute("aria-label"), "A, a, error", "status appended");
+	grid.destroy();
+});
+
+QUnit.test("status is announced on the content path via hidden text", async (assert: Assert) => {
+	const withStatus = makeItem({ gridX: 1, gridY: 1, status: "error" });
+	withStatus.addContent(new Text({ text: "T" }));
+	const without = makeItem({ gridX: 2, gridY: 1 });
+	without.addContent(new Text({ text: "U" }));
+	const grid = makeGrid({ maxCols: 2, maxRows: 1, items: [withStatus, without] });
+	await placeInDom(grid);
+	const state = document.getElementById(`${withStatus.getId()}-a11yState`);
+	assert.strictEqual(state?.textContent, "error", "hidden state text rendered");
+	assert.ok(
+		state?.classList.contains("ui5MiscUtilDynamicGridCell__a11yText"),
+		"hidden state text uses the sr-only class",
+	);
+	assert.strictEqual(
+		document.getElementById(`${without.getId()}-a11yState`),
+		null,
+		"no hidden state text without status",
+	);
 	grid.destroy();
 });
 
@@ -248,9 +278,47 @@ QUnit.test("placeholder count = maxCols*maxRows - covered", async (assert: Asser
 	});
 	const root = await placeInDom(grid);
 	const placeholders = root.querySelectorAll("[data-grid-placeholder-key]");
-	assert.strictEqual(placeholders.length, 5, "3x2 - 1 covered = 5 placeholders");
+	// A absorbs the undeclared (2,1) and (3,1) under the default Row rule.
+	assert.strictEqual(placeholders.length, 3, "3x2 - 3 covered by A's layout = 3 placeholders");
+	assert.notOk(root.querySelector("[data-grid-placeholder-key='2-1']"), "no placeholder under A");
+	assert.notOk(root.querySelector("[data-grid-placeholder-key='3-1']"), "no placeholder under A");
 	grid.destroy();
 });
+
+QUnit.test(
+	"absorbed undeclared position gets no placeholder or tab stop",
+	async (assert: Assert) => {
+		const grid = makeGrid({
+			maxCols: 3,
+			maxRows: 2,
+			items: [
+				makeItem({ gridX: 1, gridY: 1, label: "A" }),
+				makeItem({ gridX: 3, gridY: 1, label: "C" }),
+			],
+		});
+		const root = await placeInDom(grid);
+		assert.notOk(
+			root.querySelector("[data-grid-placeholder-key='2-1']"),
+			"no placeholder at 2-1",
+		);
+		const a = root.querySelector<HTMLElement>("[data-grid-key='1-1']")!;
+		a.focus();
+		a.dispatchEvent(
+			new KeyboardEvent("keydown", {
+				key: "ArrowRight",
+				keyCode: 39,
+				bubbles: true,
+				cancelable: true,
+			}),
+		);
+		assert.strictEqual(
+			document.activeElement,
+			root.querySelector("[data-grid-key='3-1']"),
+			"ArrowRight from A lands on C",
+		);
+		grid.destroy();
+	},
+);
 
 QUnit.test("no placeholders when showPlaceholders=false", async (assert: Assert) => {
 	const grid = makeGrid({
@@ -332,6 +400,63 @@ QUnit.test("itemPress fires on Enter keydown", async (assert: Assert) => {
 	grid.destroy();
 });
 
+QUnit.test("itemPress fires on tap on non-interactive cell content", async (assert: Assert) => {
+	const text = new Text({ text: "T" });
+	const item = makeItem({ gridX: 1, gridY: 1 });
+	item.addContent(text);
+	const input = new Input();
+	const other = makeItem({ gridX: 2, gridY: 1 });
+	other.addContent(input);
+	const grid = makeGrid({ maxCols: 2, maxRows: 1, items: [item, other] });
+	const pressed: DynamicGridItem[] = [];
+	grid.attachItemPress((oEvent: unknown) => {
+		pressed.push((oEvent as { getParameter(n: "item"): DynamicGridItem }).getParameter("item"));
+	});
+	await placeInDom(grid);
+
+	tapOnGrid(grid, text.getDomRef() as HTMLElement);
+	assert.deepEqual(pressed, [item], "tap on sap.m.Text fires itemPress for its cell");
+
+	tapOnGrid(grid, input.getFocusDomRef() as HTMLElement);
+	assert.deepEqual(pressed, [item], "tap on a nested focusable control does not fire itemPress");
+	grid.destroy();
+});
+
+for (const [name, key, keyCode] of [
+	["Enter", "Enter", 13],
+	["Space", " ", 32],
+] as const) {
+	QUnit.test(
+		`itemPress fires on Shift+${name} with shiftKey in browserEvent`,
+		async (assert: Assert) => {
+			const item = makeItem({ gridX: 1, gridY: 1, label: "A" });
+			const grid = makeGrid({ maxCols: 2, maxRows: 2, items: [item] });
+			const shiftKeys: boolean[] = [];
+			grid.attachItemPress((oEvent: unknown) => {
+				const params = (
+					oEvent as { getParameters(): { browserEvent: { shiftKey: boolean } } }
+				).getParameters();
+				shiftKeys.push(params.browserEvent.shiftKey);
+			});
+			const root = await placeInDom(grid);
+			const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']")!;
+			cell.focus();
+			const evt = new KeyboardEvent("keydown", {
+				key,
+				keyCode,
+				which: keyCode,
+				shiftKey: true,
+				bubbles: true,
+				cancelable: true,
+			});
+			cell.dispatchEvent(evt);
+			assert.deepEqual(shiftKeys, [true], "itemPress fired once with shiftKey");
+			if (key === " ") assert.ok(evt.defaultPrevented, "page scroll suppressed");
+			grid.destroy();
+		},
+	);
+}
+
 QUnit.test("placeholderPress fires with correct gridX/gridY", async (assert: Assert) => {
 	const grid = makeGrid({ maxCols: 2, maxRows: 2 });
 
@@ -398,10 +523,9 @@ QUnit.test("focus restored across invalidation", async (assert: Assert) => {
 // ============================================================
 // `_itemNavigation` holds a `NoNavigationItemDelegate` (an `ItemNavigation`
 // subclass that no-ops the framework arrow-key handler so DynamicGrid's
-// own coord-driven `_navigateSpatial` stays authoritative). The lifecycle
-// contract assertions below are unchanged from the original
-// `ItemNavigation`-based wiring: lazy creation on first render, single
-// instance across re-renders, cleared on exit.
+// own coord-driven `_navigateSpatial` stays authoritative).
+// Lifecycle contract: lazy creation on first render, single instance across
+// re-renders, cleared on exit.
 QUnit.module("DynamicGrid - focus delegate lifecycle");
 
 QUnit.test(
@@ -412,13 +536,12 @@ QUnit.test(
 			maxRows: 2,
 			items: [makeItem({ gridX: 1, gridY: 1, label: "A" })],
 		});
-		const internals = grid as unknown as { _itemNavigation: object | null | undefined };
-		assert.notOk(internals._itemNavigation, "_itemNavigation is absent before first render");
+		assert.notOk(grid.getItemNavigation(), "_itemNavigation is absent before first render");
 		await placeInDom(grid);
-		assert.ok(internals._itemNavigation, "_itemNavigation instantiated after first render");
+		assert.ok(grid.getItemNavigation(), "_itemNavigation instantiated after first render");
 
 		grid.destroy();
-		assert.notOk(internals._itemNavigation, "_itemNavigation cleared on exit");
+		assert.notOk(grid.getItemNavigation(), "_itemNavigation cleared on exit");
 	},
 );
 
@@ -430,14 +553,13 @@ QUnit.test("delegate reused across re-renders (not recreated)", async (assert: A
 	});
 	await placeInDom(grid);
 
-	const internals = grid as unknown as { _itemNavigation: object | null | undefined };
-	const firstNav = internals._itemNavigation;
+	const firstNav = grid.getItemNavigation();
 	assert.ok(firstNav, "_itemNavigation created on first render");
 
 	grid.invalidate();
 	await nextUIUpdate();
 
-	const secondNav = internals._itemNavigation;
+	const secondNav = grid.getItemNavigation();
 	assert.strictEqual(secondNav, firstNav, "Same delegate instance reused after re-render");
 	grid.destroy();
 });
@@ -445,7 +567,7 @@ QUnit.test("delegate reused across re-renders (not recreated)", async (assert: A
 // ============================================================
 // Module: DynamicGrid - coord-driven spatial navigation
 // ============================================================
-// The canonical 3×2 + spanX:2 layout from the audit:
+// 3×2 layout with a spanX:2 cell:
 //
 //     +-----------+-----------+-----------+
 //     |       A (spanX=2)      |     B    |   row 1
@@ -453,8 +575,7 @@ QUnit.test("delegate reused across re-renders (not recreated)", async (assert: A
 //     |     C     |     D     |     E     |   row 2
 //     +-----------+-----------+-----------+
 //
-// Asserts the contract documented on `_navigateSpatial`,
-// `_handleDirectionalKey`, `onsaphome`, and `onsapend`:
+// Asserts:
 // - Right/Left/Up/Down respect span occupancy (skip cells already
 //   covered by a span; cross spans on Left/Up).
 // - Home/End walk to the visual row endpoints within the focused
@@ -691,6 +812,60 @@ QUnit.test(
 	},
 );
 
+QUnit.test("keys pressed inside a nested input are left to the input", async (assert: Assert) => {
+	const input = new Input();
+	const item = makeItem({ gridX: 1, gridY: 1 });
+	item.addContent(input);
+	const grid = makeGrid({
+		maxCols: 2,
+		maxRows: 1,
+		items: [item, makeItem({ gridX: 2, gridY: 1, label: "B" })],
+	});
+	await placeInDom(grid);
+	const inner = input.getFocusDomRef() as HTMLElement;
+	for (const [key, keyCode] of [
+		[" ", 32],
+		["ArrowRight", 39],
+		["Home", 36],
+		["End", 35],
+	] as const) {
+		inner.focus();
+		const evt = new KeyboardEvent("keydown", {
+			key,
+			keyCode,
+			which: keyCode,
+			bubbles: true,
+			cancelable: true,
+		});
+		inner.dispatchEvent(evt);
+		assert.notOk(evt.defaultPrevented, `${key}: default not prevented`);
+		assert.strictEqual(document.activeElement, inner, `${key}: focus stays in the input`);
+	}
+	grid.destroy();
+});
+
+QUnit.test(
+	"mouse/programmatic focus and re-render keep a single tab stop",
+	async (assert: Assert) => {
+		const { grid, root, cellAt } = await makeSpanGrid();
+		const E = cellAt("3-2");
+		E.focus();
+		let stops = root.querySelectorAll("[tabindex='0']");
+		assert.deepEqual(Array.from(stops), [E], "only the focused cell is a tab stop");
+
+		grid.invalidate();
+		await nextUIUpdate();
+		const rootAfter = grid.getDomRef() as HTMLElement;
+		stops = rootAfter.querySelectorAll("[tabindex='0']");
+		assert.deepEqual(
+			Array.from(stops),
+			[rootAfter.querySelector("[data-grid-key='3-2']")],
+			"after re-render the focused cell is still the only tab stop",
+		);
+		grid.destroy();
+	},
+);
+
 QUnit.test(
 	"arrow keypress walks focusable cells exactly once (no duplicate collect)",
 	async (assert: Assert) => {
@@ -752,6 +927,37 @@ QUnit.test(
 		grid.destroy();
 	},
 );
+
+QUnit.test("built-in status rules use the ValueState family tokens", async (assert: Assert) => {
+	const statuses = ["error", "warning", "success", "information"];
+	const tokens = ["Error", "Warning", "Success", "Information"];
+	const grid = makeGrid({
+		maxCols: 4,
+		maxRows: 1,
+		items: statuses.map((status, i) =>
+			makeItem({ gridX: i + 1, gridY: 1, label: "A", status }),
+		),
+	});
+	const root = await placeInDom(grid);
+	statuses.forEach((status, i) => {
+		const cell = root.querySelector<HTMLElement>(`[data-grid-key='${i + 1}-1']`)!;
+		const probe = document.createElement("div");
+		probe.style.cssText = `background: var(--sap${tokens[i]}Background); border: 1px solid var(--sap${tokens[i]}BorderColor); color: var(--sapTextColor)`;
+		root.appendChild(probe);
+		const want = getComputedStyle(probe);
+		const got = getComputedStyle(cell);
+		assert.notStrictEqual(
+			want.backgroundColor,
+			"rgba(0, 0, 0, 0)",
+			`${status}: theme token resolved`,
+		);
+		assert.strictEqual(got.backgroundColor, want.backgroundColor, `${status}: background`);
+		assert.strictEqual(got.borderTopColor, want.borderTopColor, `${status}: border color`);
+		assert.strictEqual(got.color, want.color, `${status}: text color`);
+		probe.remove();
+	});
+	grid.destroy();
+});
 
 QUnit.test("custom status string emits as suffix verbatim", async (assert: Assert) => {
 	const grid = makeGrid({
@@ -857,7 +1063,7 @@ QUnit.test("absent item with fillDirection=Row redistributes neighbors", async (
 	const absent = layout.find((r) => r.item.present === false);
 	assert.ok(a?.layout && c?.layout, "Both present items have layout");
 	assert.ok(absent?.redistributed, "Absent gap was redistributed");
-	const sumWidth = (a!.layout!.width ?? 0) + (c!.layout!.width ?? 0);
+	const sumWidth = a!.layout!.width + c!.layout!.width;
 	assert.ok(
 		Math.abs(sumWidth - 100) < 0.01,
 		`Two present items absorb the gap (sum width ≈ 100, got ${sumWidth})`,
@@ -868,28 +1074,34 @@ QUnit.test("absent item with fillDirection=Row redistributes neighbors", async (
 QUnit.test(
 	"fillScope=Neighbors only redistributes to immediate adjacent items",
 	async (assert: Assert) => {
-		// 3-column row with absent at col 2, scope=Neighbors. Both neighbors
-		// (col 1 and col 3) are direct neighbors so this is equivalent to All
-		// in this trivial case; verify they both expand.
+		// Gap at col 3 splits between its neighbours B and D; A keeps its
+		// natural width (All scope would give each item ≈33.33).
 		const grid = makeGrid({
-			maxCols: 3,
+			maxCols: 4,
 			maxRows: 1,
 			items: [
 				makeItem({ gridX: 1, gridY: 1, label: "A" }),
+				makeItem({ gridX: 2, gridY: 1, label: "B" }),
 				makeItem({
-					gridX: 2,
+					gridX: 3,
 					gridY: 1,
 					present: false,
 					fillDirection: "Row",
 					fillScope: "Neighbors",
 				}),
-				makeItem({ gridX: 3, gridY: 1, label: "C" }),
+				makeItem({ gridX: 4, gridY: 1, label: "D" }),
 			],
 		});
 		await placeInDom(grid);
 		const layout = grid.getCalculatedLayout();
 		const absent = layout.find((r) => r.item.present === false);
 		assert.ok(absent?.redistributed, "Neighbor scope redistributes");
+		const width = (gridX: number) =>
+			layout.find((r) => r.item.gridX === gridX && r.item.present !== false)?.layout?.width ??
+			NaN;
+		assert.ok(Math.abs(width(1) - 25) < 0.01, `A keeps natural width (got ${width(1)})`);
+		assert.ok(Math.abs(width(2) - 37.5) < 0.01, `B absorbs half the gap (got ${width(2)})`);
+		assert.ok(Math.abs(width(4) - 37.5) < 0.01, `D absorbs half the gap (got ${width(4)})`);
 		grid.destroy();
 	},
 );

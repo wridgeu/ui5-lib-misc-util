@@ -333,12 +333,7 @@ interface MergedSpacer {
 
 type MergedRowEntry = MergedFlex | MergedAnchor | MergedSpacer;
 
-interface NeighborsMerged {
-	type: "flex" | "spacer";
-	bin?: EngineItem;
-	gridX: number;
-	width?: number;
-}
+type NeighborsMerged = { type: "flex"; bin: EngineItem; gridX: number } | RowSpacer;
 
 interface RowSegment {
 	items: MergedFlex[];
@@ -357,7 +352,7 @@ interface Context {
 	presentItems: EngineItem[];
 	presentByCol: Record<number, EngineItem[]>;
 	presentByRow: Record<number, EngineItem[]>;
-	spanningItems: EngineItem[] | null;
+	spanningItems: EngineItem[];
 
 	occupied: Record<string, boolean>;
 	gapRules: Record<string, GapRule>;
@@ -369,6 +364,9 @@ interface Context {
 	// allowing absent items to redundantly overlap a present footprint
 	// (the latter pattern is used by fixtures that enumerate every cell).
 	absentClaimed: Record<string, boolean>;
+	// Input indices dropped by Phase 0 (invalid position or clash); their
+	// result carries `layout: null, redistributed: false`.
+	rejected: Set<number>;
 
 	customY: Record<string, RectPos>;
 	colFilledCols: Record<number, boolean>;
@@ -420,7 +418,6 @@ function _splitBySpacers(entries: ColumnEntry[], maxIdx: number): Segment[] {
 			cur.bins.push(e);
 		}
 	}
-	cur.endIdx = maxIdx + 1;
 	if (cur.bins.length > 0) segments.push(cur);
 	return segments;
 }
@@ -467,7 +464,7 @@ function _createContext(maxCols: number, maxRows: number): Context {
 		presentItems: [],
 		presentByCol: {},
 		presentByRow: {},
-		spanningItems: null,
+		spanningItems: [],
 
 		occupied: {},
 		gapRules: {},
@@ -475,6 +472,7 @@ function _createContext(maxCols: number, maxRows: number): Context {
 		noneFilledSet: {},
 		rowFilledSet: {},
 		absentClaimed: {},
+		rejected: new Set(),
 
 		customY: {},
 		colFilledCols: {},
@@ -498,7 +496,6 @@ function _indexItems(ctx: Context, items: readonly EngineItem[]): void {
 
 	for (let i = 0; i < items.length; i++) {
 		const item = items[i];
-		if (!item) continue;
 		const gx = item.gridX,
 			gy = item.gridY;
 		if (
@@ -514,6 +511,7 @@ function _indexItems(ctx: Context, items: readonly EngineItem[]): void {
 				(item as { label?: string }).label || "",
 				COMPONENT,
 			);
+			ctx.rejected.add(i);
 			continue;
 		}
 
@@ -550,8 +548,7 @@ function _indexItems(ctx: Context, items: readonly EngineItem[]): void {
 		const cEnd = gx + sx;
 
 		// Phase 0 input validation:
-		//  - Present items must not overlap any previously-claimed cell
-		//    (existing behavior).
+		//  - Present items must not overlap any previously-claimed cell.
 		//  - Absent items must not overlap any *prior absent item*, but may
 		//    redundantly overlap a present footprint (some consumers
 		//    enumerate every grid cell as an explicit `present | absent`
@@ -574,6 +571,7 @@ function _indexItems(ctx: Context, items: readonly EngineItem[]): void {
 					(item as { label?: string }).label || "",
 					COMPONENT,
 				);
+				ctx.rejected.add(i);
 				continue;
 			}
 		} else {
@@ -592,6 +590,7 @@ function _indexItems(ctx: Context, items: readonly EngineItem[]): void {
 					(item as { label?: string }).label || "",
 					COMPONENT,
 				);
+				ctx.rejected.add(i);
 				continue;
 			}
 		}
@@ -909,7 +908,6 @@ function _buildColumnCoverage(ctx: Context): void {
 		};
 	}
 
-	ctx.spanningItems = [];
 	for (let i = 0; i < ctx.presentItems.length; i++) {
 		const pi = ctx.presentItems[i];
 		if ((pi.spanY || 1) > 1 && !ctx.customY[_key(pi.gridX, pi.gridY)]) {
@@ -978,7 +976,7 @@ function _resolveRowFill(ctx: Context): void {
 			if (useNeighbors) {
 				_distributeRowNeighbors(ctx, row, flex, spacerInfo);
 			} else {
-				_distributeRowAllScope(ctx, row, flex, spanAbove, spacerInfo);
+				_distributeRowAllScope(ctx, flex, spanAbove, spacerInfo);
 			}
 
 			let allPositioned: EngineItem[] = flex;
@@ -1012,7 +1010,7 @@ function _buildFlexList(ctx: Context, rowBins: EngineItem[]): EngineItem[] {
 
 function _findSpanAbove(ctx: Context, row: number): SpanAbove[] {
 	const spanAbove: SpanAbove[] = [];
-	const spanningItems = ctx.spanningItems || [];
+	const spanningItems = ctx.spanningItems;
 	for (let i = 0; i < spanningItems.length; i++) {
 		const sb = spanningItems[i];
 		const k = _key(sb.gridX, sb.gridY);
@@ -1152,9 +1150,9 @@ function _distributeRowNeighbors(
 	for (let i = 0; i < merged.length; i++) {
 		const m = merged[i];
 		if (m.type === "spacer") {
-			cx = (m.gridX - 1) * colW + (m.width || 0);
+			cx = (m.gridX - 1) * colW + m.width;
 		} else {
-			const bin = m.bin as EngineItem;
+			const bin = m.bin;
 			ctx.positions[_key(bin.gridX, bin.gridY)] = {
 				left: cx,
 				width: widths[bin.gridX],
@@ -1170,7 +1168,6 @@ function _distributeRowNeighbors(
 
 function _distributeRowAllScope(
 	ctx: Context,
-	_row: number,
 	flex: EngineItem[],
 	spanAbove: SpanAbove[],
 	spacerInfo: SpacerInfo,
@@ -1232,7 +1229,6 @@ function _distributeRowAllScope(
 			cur.items.push(m);
 		}
 	}
-	cur.endX = ctx.maxCols * colW;
 	if (cur.items.length > 0) segments.push(cur);
 
 	for (let i = 0; i < segments.length; i++) {
@@ -1328,6 +1324,10 @@ function _buildResult(ctx: Context, items: readonly EngineItem[]): EngineRect[] 
 	const result: EngineRect[] = [];
 	for (let i = 0; i < items.length; i++) {
 		const item = items[i];
+		if (ctx.rejected.has(i)) {
+			result.push({ item: item, layout: null, redistributed: false });
+			continue;
+		}
 		const k = _key(item.gridX, item.gridY);
 		const layout: EngineLayout | null =
 			item.present !== false ? ctx.positions[k] || null : null;

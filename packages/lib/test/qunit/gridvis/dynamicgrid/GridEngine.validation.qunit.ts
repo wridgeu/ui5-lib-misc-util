@@ -70,13 +70,65 @@ QUnit.test(
 		assert.strictEqual(rects.length, 2, "Two rects returned");
 		assert.ok(rects[0].layout, "Present item placed");
 		assert.strictEqual(rects[1].layout, null, "Absent item has null layout");
+		// Rejected items report `redistributed: false`; an accepted absent item
+		// whose cell sits inside the present span is absorbed.
+		assert.strictEqual(rects[1].redistributed, true, "Absent item accepted (gap absorbed)");
 	},
 );
 
+QUnit.test(
+	"present item sharing an anchor with an accepted present item is rejected (null layout)",
+	(assert: Assert) => {
+		const rects = calculateLayout(
+			[
+				{ gridX: 1, gridY: 1 },
+				{ gridX: 1, gridY: 1, spanX: 2 },
+			],
+			3,
+			1,
+		);
+		assert.ok(rects[0].layout, "First item placed");
+		assert.strictEqual(
+			rects[1].layout,
+			null,
+			"Rejected item does not inherit the anchor's rect",
+		);
+	},
+);
+
+QUnit.test("rejected absent items report redistributed: false", (assert: Assert) => {
+	const clashing = calculateLayout(
+		[
+			{ gridX: 1, gridY: 1 },
+			{ gridX: 2, gridY: 1, present: false, fillDirection: "None" },
+			{ gridX: 2, gridY: 1, present: false, fillDirection: "Row" },
+			{ gridX: 3, gridY: 1 },
+		],
+		3,
+		1,
+	);
+	assert.strictEqual(clashing[1].redistributed, false, "Accepted None item keeps its gap");
+	assert.strictEqual(
+		clashing[2].redistributed,
+		false,
+		"Clashing absent item is not redistributed",
+	);
+
+	const outOfRange = calculateLayout(
+		[{ gridX: 9, gridY: 1, present: false, fillDirection: "Row" }],
+		3,
+		1,
+	);
+	assert.strictEqual(
+		outOfRange[0].redistributed,
+		false,
+		"Out-of-range absent item is not redistributed",
+	);
+});
+
 QUnit.test("present item overlapping an absent item is rejected", (assert: Assert) => {
 	// Reverse order: absent item lands first, present item collides with the
-	// gap rule. The present clash check has always existed; this test pins
-	// down the contract so a future refactor cannot regress it.
+	// gap rule.
 	const absent: EngineItem = {
 		gridX: 1,
 		gridY: 1,
@@ -95,9 +147,7 @@ QUnit.module("GridEngine - mutation contract");
 
 QUnit.test("Phase 0 may clamp spanX/spanY on input items, including absent", (assert: Assert) => {
 	// The contract documented on `calculateLayout` says Phase 0 may write
-	// back clamped spans to the input item objects. This test pins that
-	// behavior down explicitly so the documented contract survives any
-	// refactor.
+	// back clamped spans to the input item objects.
 	const oversized: EngineItem = { gridX: 2, gridY: 2, spanX: 99, spanY: 99 };
 	const oversizedAbsent: EngineItem = {
 		gridX: 4,

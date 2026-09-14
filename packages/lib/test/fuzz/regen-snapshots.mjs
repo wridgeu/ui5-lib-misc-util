@@ -48,10 +48,10 @@ function formatExpectedEntry(entry, depth) {
 	const inner = TAB.repeat(depth + 1);
 	const innerLayout = TAB.repeat(depth + 2);
 	const lines = [`${pad}{`];
-	lines.push(`${inner}gridX: ${entry.gridX === null ? "null" : entry.gridX},`);
-	lines.push(`${inner}gridY: ${entry.gridY === null ? "null" : entry.gridY},`);
-	lines.push(`${inner}spanX: ${entry.spanX === null ? "null" : entry.spanX},`);
-	lines.push(`${inner}spanY: ${entry.spanY === null ? "null" : entry.spanY},`);
+	lines.push(`${inner}gridX: ${entry.gridX},`);
+	lines.push(`${inner}gridY: ${entry.gridY},`);
+	lines.push(`${inner}spanX: ${entry.spanX},`);
+	lines.push(`${inner}spanY: ${entry.spanY},`);
 	if (entry.layout === null) {
 		lines.push(`${inner}layout: null,`);
 	} else {
@@ -134,8 +134,8 @@ for (const [name, fixture] of Object.entries(fixtures)) {
 	const expected = rects.map((r) => {
 		const it = r.item;
 		return {
-			gridX: it.gridX ?? null,
-			gridY: it.gridY ?? null,
+			gridX: it.gridX,
+			gridY: it.gridY,
 			spanX: it.spanX ?? null,
 			spanY: it.spanY ?? null,
 			layout: r.layout,

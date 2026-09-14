@@ -1,4 +1,4 @@
-// Node ESM loader hook (option B: resolve-hook interception).
+// Node ESM loader hook (resolve-hook interception).
 //
 // Rewrites two classes of specifiers so engine-fuzz-core.ts and GridEngine.ts
 // can be imported under plain Node without the UI5 AMD runtime:

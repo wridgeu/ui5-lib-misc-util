@@ -13,10 +13,9 @@ const PLACEHOLDER_CLASS = "ui5MiscUtilDynamicGridPlaceholder";
 /**
  * Renderer for the {@link ui5.misc.util.gridvis.dynamicgrid.DynamicGrid DynamicGrid} control.
  *
- * `apiVersion: 4`: each extension-point method (`renderGridOpen`,
- * `renderPlaceholders`, `renderPlaceholder`, `renderItems`, `renderItem`,
- * `renderItemContent`) is individually overridable by consumers subclassing
- * the renderer.
+ * Each extension-point method (`renderGridOpen`, `renderPlaceholders`,
+ * `renderPlaceholder`, `renderItems`, `renderItem`, `renderItemContent`) is
+ * individually overridable by consumers subclassing the renderer.
  *
  * @namespace ui5.misc.util.gridvis.dynamicgrid
  * @since 0.1.0
@@ -34,16 +33,14 @@ const DynamicGridRenderer = {
 
 	renderGridOpen(rm: RenderManager, control: DynamicGrid): void {
 		// `accessibilityState` writes `aria-labelledby` from the standard
-		// association; the additional info object adds the grid-specific
-		// role + counts. Accessible naming is the consumer's job via
+		// association. Accessible naming is the consumer's job via
 		// `ariaLabelledBy`, matching the convention used by AdvancedTablar.
+		// ARIA choice: `role=list` / `role=listitem`, like the sibling gridvis
+		// renderers. The grid pattern requires `grid > row > gridcell`, which
+		// does not model spanning cells positioned absolutely.
 		rm.openStart("div", control)
 			.class(ROOT_CLASS)
-			.accessibilityState(control, {
-				role: "grid",
-				colcount: String(control.getMaxCols()),
-				rowcount: String(control.getMaxRows()),
-			});
+			.accessibilityState(control, { role: "list" });
 		// Emit the standard HTML `title` attribute from the control's
 		// tooltip so consumers get hover-text without needing custom CSS.
 		const tooltip = control.getTooltip_AsString();
@@ -87,9 +84,7 @@ const DynamicGridRenderer = {
 		rm.openStart("div", `${control.getId()}--ph-${gridX}-${gridY}`).class(PLACEHOLDER_CLASS);
 		const extra = control.getPlaceholderClass();
 		if (extra) rm.class(extra);
-		rm.attr("role", "gridcell")
-			.attr("aria-colindex", String(gridX))
-			.attr("aria-rowindex", String(gridY))
+		rm.attr("role", "listitem")
 			.attr("data-grid-placeholder-key", `${gridX}-${gridY}`)
 			.attr("tabindex", "-1")
 			.attr(
@@ -133,11 +128,7 @@ const DynamicGridRenderer = {
 		if (status) rm.class(`${CELL_CLASS}--${status}`);
 		const extra = item.getCustomClass();
 		if (extra) rm.class(extra);
-		rm.attr("role", "gridcell");
-		rm.attr("aria-colindex", String(item.getGridX()));
-		rm.attr("aria-rowindex", String(item.getGridY()));
-		if (item.getSpanX() > 1) rm.attr("aria-colspan", String(item.getSpanX()));
-		if (item.getSpanY() > 1) rm.attr("aria-rowspan", String(item.getSpanY()));
+		rm.attr("role", "listitem");
 		rm.attr("data-grid-key", `${item.getGridX()}-${item.getGridY()}`);
 		// Span attrs are read by the control's coord-driven keyboard
 		// navigation to compute spatial neighbors of `spanX>1`/`spanY>1`
@@ -148,7 +139,7 @@ const DynamicGridRenderer = {
 		if (item.getContent().length === 0) {
 			const label = item.getLabel();
 			const sublabel = item.getSublabel();
-			const parts = [label, sublabel].filter(Boolean);
+			const parts = [label, sublabel, status].filter(Boolean);
 			if (parts.length) rm.attr("aria-label", parts.join(", "));
 		}
 		rm.style("position", "absolute");
@@ -161,6 +152,16 @@ const DynamicGridRenderer = {
 		rm.style("height", `calc(${height}% - ${gap * 2}px)`);
 		rm.openEnd();
 		this.renderItemContent(rm, item);
+		// Visually-hidden status text. `status` is otherwise only a color, and
+		// custom content has no `aria-label`; appended last so AT reads
+		// "<content>, status".
+		if (status) {
+			rm.openStart("span", `${item.getId()}-a11yState`)
+				.class(`${CELL_CLASS}__a11yText`)
+				.openEnd();
+			rm.text(status);
+			rm.close("span");
+		}
 		rm.close("div");
 	},
 

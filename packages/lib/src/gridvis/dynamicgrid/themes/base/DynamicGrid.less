@@ -21,9 +21,9 @@
 .ui5MiscUtilDynamicGrid {
 	position: relative;
 	box-sizing: border-box;
-	// `overflow: clip` confines the absolute-positioned cells to the grid
-	// container without truncating outline-offset focus rings (which
-	// `overflow: hidden` would clip).
+	// `overflow: clip` confines the absolute-positioned cells to the grid box
+	// without making it a scroll container. Focus rings stay visible because
+	// they are inset via `outline-offset: -2px`.
 	overflow: clip;
 	--ui5MiscUtilDynamicGridCell-background: var(--sapTile_Background);
 	--ui5MiscUtilDynamicGridCell-color: var(--sapTextColor);
@@ -95,29 +95,41 @@
 }
 
 .ui5MiscUtilDynamicGridCell--error {
-	background: var(--sapNegativeColor);
-	color: var(--sapButton_Negative_TextColor);
+	border-color: var(--sapErrorBorderColor);
+	background: var(--sapErrorBackground);
 }
 
 .ui5MiscUtilDynamicGridCell--warning {
-	background: var(--sapCriticalColor);
-	color: var(--sapButton_Critical_TextColor);
+	border-color: var(--sapWarningBorderColor);
+	background: var(--sapWarningBackground);
 }
 
 .ui5MiscUtilDynamicGridCell--success {
-	background: var(--sapPositiveColor);
-	color: var(--sapButton_Positive_TextColor);
+	border-color: var(--sapSuccessBorderColor);
+	background: var(--sapSuccessBackground);
 }
 
 .ui5MiscUtilDynamicGridCell--information {
-	background: var(--sapInformativeColor);
-	color: var(--sapButton_Information_TextColor);
+	border-color: var(--sapInformationBorderColor);
+	background: var(--sapInformationBackground);
 }
 
 .ui5MiscUtilDynamicGridCell__label {
 	font-weight: 600;
 	font-size: 0.78rem;
 	line-height: 1.2;
+}
+
+.ui5MiscUtilDynamicGridCell__a11yText {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
 }
 
 .ui5MiscUtilDynamicGridCell__sublabel {
