@@ -8,12 +8,11 @@ import VBox from "sap/m/VBox";
 import Log from "sap/base/Log";
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 
-import DialogProvider, {
-	type DialogOpenProperties,
-	type DialogOwner,
-} from "ui5/misc/util/dialog/DialogProvider";
+import DialogManager from "ui5/misc/util/dialog/DialogManager";
+import DialogProvider, { type DialogOpenProperties } from "ui5/misc/util/dialog/DialogProvider";
 import Component from "sap/ui/core/Component";
 import type Control from "sap/ui/core/Control";
+import type View from "sap/ui/core/mvc/View";
 
 // Minimal mock owner component for provider construction.
 function createOwnerComponent(): Component {
@@ -27,8 +26,8 @@ function createOwnerComponent(): Component {
 // `sap.ui.core.mvc.View` is abstract; use a VBox as a concrete owner.
 // VBox extends Control and provides `addDependent` / `getDependents` /
 // `getId` natively. `createId` exists only on `View.prototype` in
-// OpenUI5, so patch it onto the instance to complete the DialogOwner
-// contract that `DialogProvider.createDialogId` invokes.
+// OpenUI5, so patch it onto the instance for
+// `DialogProvider.createDialogId`.
 function createOwnerView(): VBox {
 	const view = new VBox({ id: "testView" });
 	(view as unknown as { createId(sId: string): string }).createId = (sId: string) =>
@@ -40,8 +39,8 @@ function openProvider(owner: VBox, props: Partial<DialogOpenProperties> = {}): D
 	const ownerComponent = createOwnerComponent();
 	const provider = new DialogProvider(ownerComponent, {
 		id: "testDialog",
-		owner: owner as unknown as DialogOwner,
-		content: new Text({ text: "hello" }),
+		owner: owner as unknown as View,
+		content: () => new Text({ text: "hello" }),
 		...props,
 	} as DialogOpenProperties);
 	return provider;
@@ -84,7 +83,7 @@ QUnit.test("accepts content: Control[]", async (assert: Assert) => {
 	const a = new Text({ text: "a" });
 	const b = new Text({ text: "b" });
 	const provider = openProvider(view, {
-		content: [a, b],
+		content: () => [a, b],
 		title: "Two",
 	});
 
@@ -107,11 +106,11 @@ QUnit.test("configure(overlay) runs after build, before open", async (assert: As
 	let callCount = 0;
 	let observedAtCall: Dialog | undefined;
 	const provider = openProvider(view, {
-		content: new Text({ text: "x" }),
-		configure: (overlay) => {
+		content: () => new Text({ text: "x" }),
+		configure: (overlay: Dialog) => {
 			callCount += 1;
-			observedAtCall = overlay as Dialog;
-			(overlay as Dialog).setDraggable(true);
+			observedAtCall = overlay;
+			overlay.setDraggable(true);
 		},
 	});
 
@@ -130,7 +129,7 @@ QUnit.test("configure(overlay) runs after build, before open", async (assert: As
 QUnit.test("beginButton.press receives close helper that fires CLOSE", async (assert: Assert) => {
 	const view = createOwnerView();
 	const provider = openProvider(view, {
-		content: new Text({ text: "x" }),
+		content: () => new Text({ text: "x" }),
 		beginButton: {
 			text: "OK",
 			press: (_event, close) => close(),
@@ -160,7 +159,7 @@ QUnit.test("endButton accepts press with no close call", async (assert: Assert) 
 	const view = createOwnerView();
 	let calls = 0;
 	const provider = openProvider(view, {
-		content: new Text({ text: "x" }),
+		content: () => new Text({ text: "x" }),
 		endButton: {
 			text: "Cancel",
 			press: () => {
@@ -205,11 +204,12 @@ QUnit.test(
 
 		const provider = new DialogProvider(createOwnerComponent(), {
 			id: "p1",
-			owner: view as unknown as DialogOwner,
+			owner: view as unknown as View,
 			dockingControl: anchor,
-			content: new Text({ text: "info" }),
+			content: () => new Text({ text: "info" }),
 			overlayType: "Popover",
 			placement: "Bottom",
+			dependentTarget: "control",
 		} as DialogOpenProperties);
 
 		await provider.open();
@@ -239,9 +239,9 @@ QUnit.test(
 
 		const provider = new DialogProvider(createOwnerComponent(), {
 			id: "rp1",
-			owner: view as unknown as DialogOwner,
+			owner: view as unknown as View,
 			dockingControl: anchor,
-			content: new Text({ text: "info" }),
+			content: () => new Text({ text: "info" }),
 			overlayType: "ResponsivePopover",
 			placement: "Top",
 			dependentTarget: "control",
@@ -267,9 +267,9 @@ QUnit.test("onData receives data on first open", async (assert: Assert) => {
 	let observed: object | null = null;
 	const provider = new DialogProvider(createOwnerComponent(), {
 		id: "d1",
-		owner: view as unknown as DialogOwner,
+		owner: view as unknown as View,
 		data: { orderId: "4711" },
-		content: new Text({ text: "x" }),
+		content: () => new Text({ text: "x" }),
 		onData: (data) => {
 			observed = data;
 		},
@@ -290,11 +290,11 @@ QUnit.test("onAfterOpen fires after open animation", async (assert: Assert) => {
 	let observedOverlay: Dialog | undefined;
 	const provider = new DialogProvider(createOwnerComponent(), {
 		id: "ao1",
-		owner: view as unknown as DialogOwner,
-		content: new Text({ text: "x" }),
+		owner: view as unknown as View,
+		content: () => new Text({ text: "x" }),
 		onAfterOpen: (overlay) => {
 			fired = true;
-			observedOverlay = overlay as Dialog;
+			observedOverlay = overlay;
 		},
 	} as DialogOpenProperties);
 
@@ -317,8 +317,8 @@ QUnit.test("onDestroy fires once on provider.destroy()", async (assert: Assert) 
 	let exitCalls = 0;
 	const provider = new DialogProvider(createOwnerComponent(), {
 		id: "ex1",
-		owner: view as unknown as DialogOwner,
-		content: new Text({ text: "x" }),
+		owner: view as unknown as View,
+		content: () => new Text({ text: "x" }),
 		onDestroy: () => {
 			exitCalls += 1;
 		},
@@ -342,8 +342,8 @@ QUnit.test("onData awaited before open in content mode", async (assert: Assert) 
 	});
 	const provider = new DialogProvider(createOwnerComponent(), {
 		id: "d2",
-		owner: view as unknown as DialogOwner,
-		content: new Text({ text: "x" }),
+		owner: view as unknown as View,
+		content: () => new Text({ text: "x" }),
 		onData: () => onDataPromise,
 	} as DialogOpenProperties);
 
@@ -367,9 +367,9 @@ QUnit.test("reuse mode reopens content overlay and re-runs onData", async (asser
 	const dataCalls: object[] = [];
 	const provider = new DialogProvider(createOwnerComponent(), {
 		id: "rc1",
-		owner: view as unknown as DialogOwner,
+		owner: view as unknown as View,
 		data: { v: 1 },
-		content: new Text({ text: "x" }),
+		content: () => new Text({ text: "x" }),
 		cacheMode: "reuse",
 		onData: (data) => {
 			dataCalls.push({ ...(data as object) });
@@ -404,8 +404,8 @@ QUnit.test(
 		});
 		const provider = new DialogProvider(createOwnerComponent(), {
 			id: "race1",
-			owner: view as unknown as DialogOwner,
-			content: new Text({ text: "x" }),
+			owner: view as unknown as View,
+			content: () => new Text({ text: "x" }),
 			onData: () => onDataPromise,
 		} as DialogOpenProperties);
 
@@ -438,8 +438,8 @@ QUnit.test("reuse mode without onData logs a one-time warning", async (assert: A
 	try {
 		const provider = new DialogProvider(createOwnerComponent(), {
 			id: "rcw1",
-			owner: view as unknown as DialogOwner,
-			content: new Text({ text: "x" }),
+			owner: view as unknown as View,
+			content: () => new Text({ text: "x" }),
 			cacheMode: "reuse",
 		} as DialogOpenProperties);
 
@@ -469,8 +469,8 @@ QUnit.test("onAfterOpen fires on every reuse-mode reopen", async (assert: Assert
 	let openCount = 0;
 	const provider = new DialogProvider(createOwnerComponent(), {
 		id: "rao1",
-		owner: view as unknown as DialogOwner,
-		content: new Text({ text: "x" }),
+		owner: view as unknown as View,
+		content: () => new Text({ text: "x" }),
 		cacheMode: "reuse",
 		onAfterOpen: () => {
 			openCount += 1;
@@ -498,39 +498,102 @@ QUnit.test("onAfterOpen fires on every reuse-mode reopen", async (assert: Assert
 	view.destroy();
 });
 
+QUnit.test("Popover defaults dependentTarget to 'owner'", async (assert: Assert) => {
+	const view = createOwnerView();
+	const anchor = new Button({ text: "anchor" });
+	anchor.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	const provider = new DialogProvider(createOwnerComponent(), {
+		id: "pdef1",
+		owner: view as unknown as View,
+		dockingControl: anchor,
+		content: "info",
+		overlayType: "Popover",
+	} as DialogOpenProperties);
+
+	await provider.open();
+	await nextUIUpdate();
+
+	const popover = internals(provider)._dialog as Popover;
+	assert.deepEqual(
+		view.getDependents().map((d) => d.getId()),
+		[popover.getId()],
+		"Popover attached to owner as dependent by default",
+	);
+	assert.strictEqual(anchor.getDependents().length, 0, "Docking control has no dependent");
+
+	provider.destroy();
+	anchor.destroy();
+	view.destroy();
+});
+
 QUnit.test(
-	"Popover defaults dependentTarget to 'control' when dockingControl is set",
+	"DialogManager evicts a default-target Popover whose docking control is destroyed while open",
 	async (assert: Assert) => {
 		const view = createOwnerView();
 		const anchor = new Button({ text: "anchor" });
 		anchor.placeAt("qunit-fixture");
 		await nextUIUpdate();
+		const manager = new DialogManager(createOwnerComponent());
 
-		const provider = new DialogProvider(createOwnerComponent(), {
-			id: "pdef1",
-			owner: view as unknown as DialogOwner,
+		const provider = manager.open({
+			id: "anchored",
+			owner: view as unknown as View,
 			dockingControl: anchor,
 			content: "info",
 			overlayType: "Popover",
-		} as DialogOpenProperties);
+		}) as DialogProvider;
+		await new Promise<void>((resolve) => provider.on("afterOpen", () => resolve()));
+		const closed = new Promise<void>((resolve) =>
+			provider.attachEventOnce("CLOSE", () => resolve()),
+		);
 
-		await provider.open();
+		// Popup.checkDocking closes the popover once the anchor DOM is gone.
+		anchor.destroy();
+		await closed;
+
+		const managerInternals = manager as unknown as {
+			_dialogs: Map<string, unknown>;
+			_openOrder: string[];
+		};
+		assert.strictEqual(managerInternals._dialogs.size, 0, "Provider evicted");
+		assert.strictEqual(managerInternals._openOrder.length, 0, "Open-order stack empty");
+		assert.strictEqual(manager.closeLatest(), false, "closeLatest() finds nothing to close");
+
+		manager.destroy();
+		view.destroy();
+	},
+);
+
+QUnit.test(
+	"DialogManager cached hit does not call the content factory again",
+	async (assert: Assert) => {
+		const view = createOwnerView();
+		const manager = new DialogManager(createOwnerComponent());
+		const calls = { destroy: 0, reuse: 0 };
+		const open = (cacheMode: "destroy" | "reuse") =>
+			manager.open({
+				id: cacheMode,
+				owner: view as unknown as View,
+				cacheMode,
+				content: () => {
+					calls[cacheMode] += 1;
+					return new Text({ text: cacheMode });
+				},
+			});
+
+		open("destroy");
+		open("reuse");
+		// Both still open: the manager returns the cached providers.
+		open("destroy");
+		open("reuse");
 		await nextUIUpdate();
 
-		const popover = internals(provider)._dialog as Popover;
-		assert.deepEqual(
-			anchor.getDependents().map((d) => d.getId()),
-			[popover.getId()],
-			"Popover attached to dockingControl as dependent by default",
-		);
-		assert.deepEqual(
-			view.getDependents().map((d) => d.getId()),
-			[],
-			"Owner has no dependent (default routed to control)",
-		);
+		assert.strictEqual(calls.destroy, 1, "Destroy mode: factory ran once");
+		assert.strictEqual(calls.reuse, 1, "Reuse mode: factory ran once");
 
-		provider.destroy();
-		anchor.destroy();
+		manager.destroy();
 		view.destroy();
 	},
 );
@@ -574,8 +637,8 @@ QUnit.test(
 		});
 		const provider = new DialogProvider(createOwnerComponent(), {
 			id: "pc1",
-			owner: view as unknown as DialogOwner,
-			content: contentPromise,
+			owner: view as unknown as View,
+			content: () => contentPromise,
 			title: "Loading",
 		} as DialogOpenProperties);
 
@@ -608,8 +671,8 @@ QUnit.test(
 		const contentPromise = Promise.resolve("Hello async.");
 		const provider = new DialogProvider(createOwnerComponent(), {
 			id: "pc2",
-			owner: view as unknown as DialogOwner,
-			content: contentPromise,
+			owner: view as unknown as View,
+			content: () => contentPromise,
 		} as DialogOpenProperties);
 
 		await provider.open();
@@ -638,8 +701,8 @@ QUnit.test("Promise content: rejection clears busy without crashing", async (ass
 	});
 	const provider = new DialogProvider(createOwnerComponent(), {
 		id: "pc3",
-		owner: view as unknown as DialogOwner,
-		content: contentPromise,
+		owner: view as unknown as View,
+		content: () => contentPromise,
 	} as DialogOpenProperties);
 
 	await provider.open();
@@ -670,8 +733,8 @@ QUnit.test(
 		});
 		const provider = new DialogProvider(createOwnerComponent(), {
 			id: "pc4",
-			owner: view as unknown as DialogOwner,
-			content: contentPromise,
+			owner: view as unknown as View,
+			content: () => contentPromise,
 		} as DialogOpenProperties);
 
 		await provider.open();
@@ -730,12 +793,16 @@ QUnit.test("dialog is removed from the DOM after destroy-mode close", async (ass
 });
 
 QUnit.test(
-	"destroy mode: re-open after close starts a fresh close cycle",
+	"destroy mode: re-open after close starts a fresh close cycle with fresh content",
 	async (assert: Assert) => {
 		const view = createOwnerView();
-		// String content builds a fresh Text per open; a Control instance would be
-		// destroyed with the first overlay.
-		const provider = openProvider(view, { content: "hello" });
+		let factoryCalls = 0;
+		const provider = openProvider(view, {
+			content: () => {
+				factoryCalls += 1;
+				return new Text({ text: "hello" });
+			},
+		});
 		let closeCount = 0;
 		provider.attachEvent("CLOSE", () => {
 			closeCount += 1;
@@ -745,6 +812,12 @@ QUnit.test(
 			await provider.open();
 			await nextUIUpdate();
 			const dialog = internals(provider)._dialog as Dialog;
+			assert.strictEqual(factoryCalls, cycle + 1, `Factory ran for open #${cycle + 1}`);
+			assert.strictEqual(
+				dialog.getContent()[0].isDestroyed(),
+				false,
+				`Open #${cycle + 1} shows live content`,
+			);
 			const afterClose = new Promise<void>((r) =>
 				dialog.attachEventOnce("afterClose", () => r()),
 			);
@@ -771,8 +844,8 @@ QUnit.test(
 		});
 		const provider = new DialogProvider(createOwnerComponent(), {
 			id: "busydom1",
-			owner: view as unknown as DialogOwner,
-			content: contentPromise,
+			owner: view as unknown as View,
+			content: () => contentPromise,
 		} as DialogOpenProperties);
 
 		await provider.open();
@@ -799,10 +872,10 @@ QUnit.test(
 		const contentPromise = Promise.resolve(new Text({ text: "later" }));
 		const provider = new DialogProvider(createOwnerComponent(), {
 			id: "cfgprom1",
-			owner: view as unknown as DialogOwner,
-			content: contentPromise,
+			owner: view as unknown as View,
+			content: () => contentPromise,
 			configure: (overlay) => {
-				observedContent = (overlay as Dialog).getContent().length;
+				observedContent = overlay.getContent().length;
 			},
 		} as DialogOpenProperties);
 
@@ -830,7 +903,7 @@ QUnit.test("builds the overlay shell inside the owner component", async (assert:
 	const view = createOwnerView();
 	const provider = new DialogProvider(component, {
 		id: "owned",
-		owner: view as unknown as DialogOwner,
+		owner: view as unknown as View,
 		content: "Owned text",
 		beginButton: { text: "OK" },
 	} as DialogOpenProperties);
@@ -885,7 +958,7 @@ QUnit.test("Popover without dockingControl rejects open()", async (assert: Asser
 function _typeCheckDiscriminatedUnion(): void {
 	const validFragment: DialogOpenProperties = {
 		id: "x",
-		owner: {} as DialogOwner,
+		owner: {} as View,
 		fragmentName: "F",
 		controllerName: "C",
 	};
@@ -893,27 +966,40 @@ function _typeCheckDiscriminatedUnion(): void {
 
 	const validContent: DialogOpenProperties = {
 		id: "x",
-		owner: {} as DialogOwner,
-		content: new Text({ text: "y" }),
+		owner: {} as View,
+		content: () => new Text({ text: "y" }),
 	};
 	void validContent;
 
 	// @ts-expect-error - cannot mix fragmentName and content at top level
 	const invalid: DialogOpenProperties = {
 		id: "x",
-		owner: {} as DialogOwner,
+		owner: {} as View,
 		fragmentName: "F",
-		content: new Text({ text: "z" }),
+		content: () => new Text({ text: "z" }),
 	};
 	void invalid;
 
 	// @ts-expect-error - popovers open via openBy() and need a dockingControl
 	const undockedPopover: DialogOpenProperties = {
 		id: "x",
-		owner: {} as DialogOwner,
+		owner: {} as View,
 		content: "z",
 		overlayType: "Popover",
 	};
 	void undockedPopover;
+
+	// configure receives the overlay type the variant builds; enum fields take string literals.
+	const popover: DialogOpenProperties = {
+		id: "x",
+		owner: {} as View,
+		content: "z",
+		overlayType: "Popover",
+		dockingControl: {} as Control,
+		placement: "Bottom",
+		// @ts-expect-error - sap.m.Popover has no draggable property
+		configure: (overlay) => overlay.setDraggable(true),
+	};
+	void popover;
 }
 void _typeCheckDiscriminatedUnion;

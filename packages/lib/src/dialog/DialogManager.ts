@@ -1,7 +1,11 @@
 import Log from "sap/base/Log";
 import BaseObject from "sap/ui/base/Object";
 import type Component from "sap/ui/core/Component";
-import DialogProvider, { type DialogOpenProperties, type IDialogProvider } from "./DialogProvider";
+import DialogProvider, {
+	isContentProps,
+	type DialogOpenProperties,
+	type IDialogProvider,
+} from "./DialogProvider";
 
 /** Optional overrides for DialogManager path resolution. */
 export interface DialogManagerOptions {
@@ -118,7 +122,6 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 		}
 		const dialogId = DialogProvider.createDialogId(props);
 
-		const isFragment = !("content" in props && props.content !== undefined);
 		const cacheMode = props.cacheMode;
 
 		const cached = this._dialogs.get(dialogId);
@@ -141,21 +144,18 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 			return cached;
 		}
 
-		let dialogProvider: DialogProvider;
-		// Content-mode props carry inline controls, not fragment module IDs.
-		// Pass them through untouched; only fragment-mode props need
-		// module-path resolution against the component's base paths.
-		if (isFragment) {
-			dialogProvider = new DialogProvider(this._ownerComponent, {
-				...props,
-				fragmentName: this._resolveModuleId(props.fragmentName, this._fragmentBasePath),
-				controllerName: props.controllerName
-					? this._resolveModuleId(props.controllerName, this._controllerBasePath)
-					: undefined,
-			});
-		} else {
-			dialogProvider = new DialogProvider(this._ownerComponent, props);
-		}
+		// Content-mode props carry no fragment module IDs. Pass them through
+		// untouched; only fragment-mode props need module-path resolution
+		// against the component's base paths.
+		const dialogProvider = isContentProps(props)
+			? new DialogProvider(this._ownerComponent, props)
+			: new DialogProvider(this._ownerComponent, {
+					...props,
+					fragmentName: this._resolveModuleId(props.fragmentName, this._fragmentBasePath),
+					controllerName: props.controllerName
+						? this._resolveModuleId(props.controllerName, this._controllerBasePath)
+						: undefined,
+				});
 
 		this._dialogs.set(dialogId, dialogProvider);
 		dialogProvider.open().catch((error: unknown) => {
@@ -244,7 +244,6 @@ export type {
 	ContentButtonConfig,
 	ContentDialogOpenProperties,
 	DialogOpenProperties,
-	DialogOwner,
 	FragmentDialogOpenProperties,
 	IDialogProvider,
 } from "./DialogProvider";

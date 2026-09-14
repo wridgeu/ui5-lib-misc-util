@@ -7,39 +7,21 @@ import ResponsivePopover from "sap/m/ResponsivePopover";
 import Text from "sap/m/Text";
 import type Event from "sap/ui/base/Event";
 import EventProvider from "sap/ui/base/EventProvider";
-import type ManagedObject from "sap/ui/base/ManagedObject";
 import type Component from "sap/ui/core/Component";
 import type Control from "sap/ui/core/Control";
 import Fragment from "sap/ui/core/Fragment";
 import Lib from "sap/ui/core/Lib";
 import type { ValueState } from "sap/ui/core/library";
 import Controller from "sap/ui/core/mvc/Controller";
+import type View from "sap/ui/core/mvc/View";
 import type AbstractDialogController from "./AbstractDialogController";
-
-/**
- * Anything that can own a dialog in the UI5 dependent chain. UI5's runtime
- * exposes `addDependent`/`removeDependent` on every `Element` (View, Control)
- * and on `UIComponent`, and `createId` on `View`, `Controller`, and
- * `UIComponent`. The OpenUI5 TypeScript bundle does not surface those
- * methods on `ManagedObject`, so the structural shape is restated here to
- * keep the field assignable from any concrete donor without forcing a cast
- * at every call site. `getController` is optional: a View has one, and
- * fragments loaded without a `controllerName` resolve handlers against it.
- */
-export type DialogOwner = ManagedObject & {
-	addDependent(dependent: Control): unknown;
-	removeDependent(dependent: Control): unknown;
-	createId(id: string): string;
-	getId(): string;
-	getController?(): Controller;
-};
 
 /** Button shorthand for content-mode dialog shells. */
 export interface ContentButtonConfig {
 	/** Button label. */
 	text: string;
 	/** UI5 ButtonType. */
-	type?: ButtonType;
+	type?: ButtonType | keyof typeof ButtonType;
 	/**
 	 * Press handler. Receives the original `press` event and a `close` helper
 	 * that calls `provider.close()` on the owning provider.
@@ -51,12 +33,10 @@ interface BaseDialogOpenProperties {
 	/** Unique ID for this dialog instance */
 	id: string;
 	/**
-	 * Owner of the dialog. Donates model context via the dependent chain and
-	 * scopes the dialog ID. Typically `this.getView()`; a UIComponent or any
-	 * other ManagedObject that exposes `addDependent` and `createId` is also
-	 * accepted.
+	 * Owner of the dialog, typically `this.getView()`. Donates model context
+	 * via the dependent chain and scopes the dialog ID.
 	 */
-	owner: DialogOwner;
+	owner: View;
 	/** Data to pass to the dialog controller's onData() */
 	data?: object | null;
 	/** Control to dock a Popover/ResponsivePopover to (required for those; `open()` rejects without it) */
@@ -86,17 +66,16 @@ interface BaseDialogOpenProperties {
 	 * UI5's control hierarchy, which in turn determines which models
 	 * propagate into the dialog via inheritance.
 	 *
-	 * - `"rootView"`: the dialog inherits the root view's models
+	 * - `"owner"` (default): the dialog inherits the owner view's models
 	 *   (typically `i18n`, the named OData/JSON models bound at component
-	 *   level, and any view-level overrides). Default for fragment mode
-	 *   and for content-mode Dialog overlays.
+	 *   level, and any view-level overrides).
 	 * - `"control"`: the dialog inherits the docking control's models.
 	 *   Useful when a popover docks to a control whose binding context
-	 *   already carries the data the popover should bind to. Requires
+	 *   already carries the data the popover should bind to. The overlay
+	 *   then shares the docking control's lifetime: destroying the control
+	 *   destroys the overlay without a close event. Requires
 	 *   `dockingControl` to be passed; if it is omitted, `addDependent()`
-	 *   is not called and the result is the same as `"none"`. Default in
-	 *   content mode for `overlayType` `"Popover"` / `"ResponsivePopover"`
-	 *   when `dockingControl` is set.
+	 *   is not called and the result is the same as `"none"`.
 	 * - `"none"`: `addDependent()` is not called at all. The dialog has no
 	 *   parent in the control hierarchy, so view-level models do not
 	 *   propagate. The consumer must call `setModel()` explicitly on the
@@ -106,7 +85,7 @@ interface BaseDialogOpenProperties {
 	 *   destroys the dialog directly on close/destroy regardless of this
 	 *   setting.
 	 */
-	dependentTarget?: "rootView" | "control" | "none";
+	dependentTarget?: "owner" | "control" | "none";
 	/**
 	 * Specialist escape hatch: UI5 libraries to fully load (via `Lib.load()`)
 	 * **before** the fragment or overlay shell is constructed. In most cases
@@ -156,36 +135,36 @@ export interface FragmentDialogOpenProperties extends BaseDialogOpenProperties {
 	onDestroy?: never;
 }
 
-/** Synchronous content value passed to a content-mode dialog. */
+/** Content value a content-mode factory returns. */
 type ContentValue = Control | Control[] | string;
 
-/** Shared content-mode fields independent of overlayType. */
-interface ContentDialogOpenPropertiesBase extends BaseDialogOpenProperties {
+/** Shared content-mode fields; `Overlay` is the shell `overlayType` selects. */
+interface ContentDialogOpenPropertiesBase<
+	Overlay extends OverlayControl,
+> extends BaseDialogOpenProperties {
 	// Discriminator pins: content mode has no fragment module fields.
 	fragmentName?: never;
 	controllerName?: never;
 	/**
-	 * Overlay content. UI5 controls go into the overlay's content aggregation;
-	 * the provider takes ownership and destroys them with the overlay. Callers
-	 * that hold external references to these controls and reuse them across
-	 * `open()` calls must use `cacheMode: "reuse"` or rebuild the controls per
-	 * call.
+	 * Overlay content: a string, or a factory returning controls, a string, or
+	 * a Promise of either. The factory runs inside the owner component each
+	 * time the provider builds the overlay (every open in destroy mode, the
+	 * first open in reuse mode), and the provider destroys the returned
+	 * controls with the overlay.
 	 *
 	 * Strings are wrapped in a `sap.m.Text` automatically. Binding expressions
 	 * in string content (e.g. `{i18n>foo}`) resolve through UI5's standard
 	 * property-binding parser via the dialog's inherited model context. Escape
 	 * literal braces with `\{`.
 	 *
-	 * Also accepts a `Promise<Control | Control[] | string>`. When a Promise
-	 * is passed, the overlay opens immediately in `busy` state with
-	 * `busyIndicatorDelay` set to `0` and populates the content area when the
-	 * Promise resolves. On rejection the busy indicator clears and the
-	 * content area stays empty so consumers can attach their own `.catch()`
-	 * upstream to surface errors. In `cacheMode: "reuse"` the Promise is
-	 * awaited once on the first open; subsequent reopens show the cached
-	 * content. Use `onData` for per-open async refresh in reuse mode.
+	 * When the factory returns a Promise, the overlay opens immediately in
+	 * `busy` state with `busyIndicatorDelay` set to `0` and populates the
+	 * content area when the Promise resolves. On rejection the busy indicator
+	 * clears and the content area stays empty so consumers can attach their
+	 * own `.catch()` upstream to surface errors. Use `onData` for per-open
+	 * async refresh in reuse mode.
 	 */
-	content: ContentValue | Promise<ContentValue>;
+	content: string | (() => ContentValue | Promise<ContentValue>);
 
 	/** Overlay title. Plain string; binding expressions are not parsed. */
 	title?: string;
@@ -202,7 +181,7 @@ interface ContentDialogOpenPropertiesBase extends BaseDialogOpenProperties {
 	 * (e.g. `draggable`, `resizable`) not exposed in the core shell config.
 	 * Do not call `open` or `close` from inside `configure`.
 	 */
-	configure?: (overlay: Dialog | Popover | ResponsivePopover) => void;
+	configure?: (overlay: Overlay) => void;
 
 	/**
 	 * Async data load / per-open reset. Replaces `AbstractDialogController.onData`
@@ -216,7 +195,7 @@ interface ContentDialogOpenPropertiesBase extends BaseDialogOpenProperties {
 	 * management or post-open instrumentation. Prefer the declarative
 	 * `initialFocus` association via `configure` for static focus targets.
 	 */
-	onAfterOpen?: (overlay: Dialog | Popover | ResponsivePopover) => void;
+	onAfterOpen?: (overlay: Overlay) => void;
 
 	/**
 	 * Runs once on `provider.destroy()`. Cleanup hook for caller-owned state.
@@ -229,27 +208,27 @@ interface ContentDialogOpenPropertiesBase extends BaseDialogOpenProperties {
 }
 
 /** Content mode for `sap.m.Dialog`. */
-interface ContentDialogOpenPropertiesDialog extends ContentDialogOpenPropertiesBase {
+interface ContentDialogOpenPropertiesDialog extends ContentDialogOpenPropertiesBase<Dialog> {
 	overlayType?: "Dialog";
-	state?: ValueState;
+	state?: ValueState | keyof typeof ValueState;
 	beginButton?: ContentButtonConfig;
 	endButton?: ContentButtonConfig;
 }
 
 /** Content mode for `sap.m.Popover`. No footer buttons or value state. */
-interface ContentDialogOpenPropertiesPopover extends ContentDialogOpenPropertiesBase {
+interface ContentDialogOpenPropertiesPopover extends ContentDialogOpenPropertiesBase<Popover> {
 	overlayType: "Popover";
 	/** Control the popover opens by (`openBy()`). */
 	dockingControl: Control;
-	placement?: PlacementType;
+	placement?: PlacementType | keyof typeof PlacementType;
 }
 
 /** Content mode for `sap.m.ResponsivePopover`. Footer buttons, no value state. */
-interface ContentDialogOpenPropertiesResponsivePopover extends ContentDialogOpenPropertiesBase {
+interface ContentDialogOpenPropertiesResponsivePopover extends ContentDialogOpenPropertiesBase<ResponsivePopover> {
 	overlayType: "ResponsivePopover";
 	/** Control the popover opens by (`openBy()`). */
 	dockingControl: Control;
-	placement?: PlacementType;
+	placement?: PlacementType | keyof typeof PlacementType;
 	beginButton?: ContentButtonConfig;
 	endButton?: ContentButtonConfig;
 }
@@ -264,7 +243,7 @@ export type ContentDialogOpenProperties =
 export type DialogOpenProperties = FragmentDialogOpenProperties | ContentDialogOpenProperties;
 
 /** Narrows open properties to the content-mode variant. */
-function isContentProps(props: DialogOpenProperties): props is ContentDialogOpenProperties {
+export function isContentProps(props: DialogOpenProperties): props is ContentDialogOpenProperties {
 	return "content" in props && props.content !== undefined;
 }
 
@@ -379,12 +358,12 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	private _controller?: AbstractDialogController;
 	private readonly _ownerComponent: Component;
 	private _dialog: OverlayControl | null = null;
-	private readonly _owner: DialogOwner;
+	private readonly _owner: View;
 	private readonly _dockingControl: Control | undefined;
 	private _closeEvents: string[];
 	private readonly _dialogId: string;
 	private _data: object | null;
-	private readonly _dependentTarget: "rootView" | "control" | "none";
+	private readonly _dependentTarget: "owner" | "control" | "none";
 	private readonly _cacheMode: "destroy" | "reuse";
 	private readonly _lazyLibraries: readonly string[];
 	private _deferredEventHandlers: DeferredEventHandler[] = [];
@@ -444,18 +423,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		this._data = props.data ?? null;
 		this._closeEvents = [...(props.closeEvents ?? ["afterClose"])];
 		this._ownerComponent = ownerComponent;
-		const explicitTarget = props.dependentTarget;
-		if (explicitTarget !== undefined) {
-			this._dependentTarget = explicitTarget;
-		} else if (
-			isContentProps(props) &&
-			(props.overlayType === "Popover" || props.overlayType === "ResponsivePopover") &&
-			props.dockingControl !== undefined
-		) {
-			this._dependentTarget = "control";
-		} else {
-			this._dependentTarget = "rootView";
-		}
+		this._dependentTarget = props.dependentTarget ?? "owner";
 		this._cacheMode = props.cacheMode ?? "destroy";
 		this._lazyLibraries = props.lazyLibraries ?? [];
 	}
@@ -561,7 +529,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				if (isContentProps(props) && props.onAfterOpen) {
 					this._dialog.attachEventOnce("afterOpen", () => {
 						if (this._destroyed) return;
-						props.onAfterOpen!(this._dialog as Dialog | Popover | ResponsivePopover);
+						(props.onAfterOpen as (overlay: OverlayControl) => void)(this._dialog!);
 					});
 				}
 				return;
@@ -573,14 +541,16 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 
 			const props = this._props;
 			if (isContentProps(props)) {
-				// Like the fragment path, build as the owner component so the shell
-				// and the controls it creates get an owner.
-				this._dialog = this._ownerComponent.runAsOwner(() =>
-					this._buildOverlay(props),
-				) as OverlayControl;
-				const contentIsPromise =
-					typeof (props.content as { then?: unknown } | null | undefined)?.then ===
-					"function";
+				// Like the fragment path, build as the owner component so the
+				// content, the shell, and the controls they create get an owner.
+				const [overlay, pendingContent] = this._ownerComponent.runAsOwner(() => {
+					const content =
+						typeof props.content === "function" ? props.content() : props.content;
+					return content instanceof Promise
+						? [this._buildOverlay(props, []), content]
+						: [this._buildOverlay(props, this._normalizeContentValue(content))];
+				}) as [OverlayControl, Promise<ContentValue>?];
+				this._dialog = overlay;
 
 				if (this._destroyed) {
 					this._dialog.destroy();
@@ -588,7 +558,9 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					return;
 				}
 
-				props.configure?.(this._dialog);
+				(props.configure as ((overlay: OverlayControl) => void) | undefined)?.(
+					this._dialog,
+				);
 				if (this._destroyed) {
 					this._dialog.destroy();
 					this._dialog = null;
@@ -604,7 +576,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					}
 				}
 
-				if (this._dependentTarget === "rootView") {
+				if (this._dependentTarget === "owner") {
 					this._owner.addDependent(this._dialog);
 				} else if (this._dependentTarget === "control" && this._dockingControl) {
 					this._dockingControl.addDependent(this._dialog);
@@ -617,12 +589,12 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				}
 				this._deferredEventHandlers = [];
 
-				if (contentIsPromise) {
+				if (pendingContent) {
 					// Zero the indicator delay so the busy state is visible from
 					// the first paint instead of after UI5's default 1000 ms.
 					this._dialog.setBusyIndicatorDelay(0);
 					this._dialog.setBusy(true);
-					(props.content as Promise<ContentValue>).then(
+					pendingContent.then(
 						(value) => {
 							if (this._destroyed || !this._dialog) return;
 							const controls = this._normalizeContentValue(value);
@@ -651,7 +623,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				if (props.onAfterOpen) {
 					this._dialog.attachEventOnce("afterOpen", () => {
 						if (this._destroyed) return;
-						props.onAfterOpen!(this._dialog as Dialog | Popover | ResponsivePopover);
+						(props.onAfterOpen as (overlay: OverlayControl) => void)(this._dialog!);
 					});
 				}
 
@@ -676,7 +648,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					id: this._dialogId,
 					name: this._dialogModuleId,
 					// Without a dialog controller, handlers resolve against the owner's.
-					controller: controller ?? this._owner.getController?.(),
+					controller: controller ?? this._owner.getController(),
 				}),
 			)) as Control | Control[];
 
@@ -704,7 +676,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			this._dialog = loadedFragment as OverlayControl;
 			this._controller = controller;
 
-			if (this._dependentTarget === "rootView") {
+			if (this._dependentTarget === "owner") {
 				this._owner.addDependent(this._dialog);
 			} else if (this._dependentTarget === "control" && this._dockingControl) {
 				this._dockingControl.addDependent(this._dialog);
@@ -825,20 +797,11 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	}
 
 	/**
-	 * Builds the overlay control instance from content-mode open properties.
-	 * When `props.content` is a Promise the overlay is built with an empty
-	 * content array; the caller is responsible for populating it once the
-	 * Promise resolves.
+	 * Builds the overlay control instance from content-mode open properties
+	 * around the given content controls.
 	 */
-	private _buildOverlay(
-		props: ContentDialogOpenProperties,
-	): Dialog | Popover | ResponsivePopover {
+	private _buildOverlay(props: ContentDialogOpenProperties, content: Control[]): OverlayControl {
 		const overlayType = props.overlayType ?? "Dialog";
-		const isPromise =
-			typeof (props.content as { then?: unknown } | null | undefined)?.then === "function";
-		const contentArray: Control[] = isPromise
-			? []
-			: this._normalizeContentValue(props.content as ContentValue);
 
 		if (overlayType === "Dialog") {
 			const dialogProps = props as ContentDialogOpenPropertiesDialog;
@@ -848,7 +811,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				state: dialogProps.state,
 				contentWidth: dialogProps.contentWidth,
 				contentHeight: dialogProps.contentHeight,
-				content: contentArray,
+				content,
 				beginButton: dialogProps.beginButton
 					? this._buildButton(dialogProps.beginButton)
 					: undefined,
@@ -866,7 +829,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				placement: popoverProps.placement,
 				contentWidth: popoverProps.contentWidth,
 				contentHeight: popoverProps.contentHeight,
-				content: contentArray,
+				content,
 			});
 		}
 
@@ -878,7 +841,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				placement: rpProps.placement,
 				contentWidth: rpProps.contentWidth,
 				contentHeight: rpProps.contentHeight,
-				content: contentArray,
+				content,
 				beginButton: rpProps.beginButton
 					? this._buildButton(rpProps.beginButton)
 					: undefined,
@@ -1013,7 +976,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		}
 
 		if (this._cacheMode === "destroy" && this._dialog) {
-			if (this._dependentTarget === "rootView") {
+			if (this._dependentTarget === "owner") {
 				this._owner.removeDependent(this._dialog);
 			} else if (this._dependentTarget === "control" && this._dockingControl) {
 				this._dockingControl.removeDependent(this._dialog);
@@ -1228,7 +1191,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			this._controller.onExit();
 		}
 		if (this._dialog) {
-			if (this._dependentTarget === "rootView") {
+			if (this._dependentTarget === "owner") {
 				this._owner.removeDependent(this._dialog);
 			} else if (this._dependentTarget === "control" && this._dockingControl) {
 				this._dockingControl.removeDependent(this._dialog);
