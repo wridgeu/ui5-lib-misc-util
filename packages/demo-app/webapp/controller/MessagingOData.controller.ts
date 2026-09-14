@@ -424,11 +424,7 @@ export default class MessagingOData extends BaseController {
 	 */
 	public onV2Dispatcher(): void {
 		const v2d = this.getView()!.getModel("v2dispatch") as V2ODataModel;
-		v2d.update(
-			BATCH_TASK_KEY_V2,
-			{ WarehouseOrder: "1000091", WarehouseTaskStatus: "CONF" },
-			{},
-		);
+		v2d.update(BATCH_TASK_KEY_V2, { WarehouseOrder: "1000091", WarehouseTaskStatus: "CONF" });
 	}
 
 	/**

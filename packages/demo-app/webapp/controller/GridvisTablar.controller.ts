@@ -350,7 +350,6 @@ export default class GridvisTablar extends BaseController {
 		const key = selectedItem.getKey();
 		const tablarModel = this.getView()!.getModel("tablar") as JSONModel;
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
-		playgroundModel.setProperty("/activePreset", key);
 
 		const layouts: Record<string, { columns: number; rows: number; items: object[] }> = {
 			default: {

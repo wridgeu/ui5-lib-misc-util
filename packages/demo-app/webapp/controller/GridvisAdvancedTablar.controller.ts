@@ -123,17 +123,22 @@ export default class GridvisAdvancedTablar extends BaseController {
 		}
 	}
 
+	private _activeTablar(): AdvancedTablar {
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		return this.byId(
+			playgroundModel.getProperty("/activePreset") === "content"
+				? "demoAdvancedTablarCustom"
+				: "demoAdvancedTablar",
+		) as AdvancedTablar;
+	}
+
 	public onSelectedItemSpanChange(): void {
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
 		const key = playgroundModel.getProperty("/selectedItemKey") as string;
 		if (!key) return;
 		const newColSpan = playgroundModel.getProperty("/selectedItemColumnSpan") as number;
 		const newRowSpan = playgroundModel.getProperty("/selectedItemRowSpan") as number;
-		const advancedtablar = this.byId(
-			playgroundModel.getProperty("/activePreset") === "content"
-				? "demoAdvancedTablarCustom"
-				: "demoAdvancedTablar",
-		) as AdvancedTablar;
+		const advancedtablar = this._activeTablar();
 		const item = advancedtablar.getItems().find((it) => it.getKey() === key);
 		if (!item) return;
 		item.setColumnSpan(newColSpan);
@@ -165,11 +170,7 @@ export default class GridvisAdvancedTablar extends BaseController {
 		const key = playgroundModel.getProperty("/selectedItemKey") as string;
 		if (!key) return;
 		const newLocked = playgroundModel.getProperty("/selectedItemLocked") as boolean;
-		const advancedtablar = this.byId(
-			playgroundModel.getProperty("/activePreset") === "content"
-				? "demoAdvancedTablarCustom"
-				: "demoAdvancedTablar",
-		) as AdvancedTablar;
+		const advancedtablar = this._activeTablar();
 		const item = advancedtablar.getItems().find((it) => it.getKey() === key);
 		if (!item) return;
 		item.setLocked(newLocked);
@@ -181,11 +182,7 @@ export default class GridvisAdvancedTablar extends BaseController {
 		const key = playgroundModel.getProperty("/selectedItemKey") as string;
 		if (!key) return;
 		const newResizable = playgroundModel.getProperty("/selectedItemResizable") as boolean;
-		const advancedtablar = this.byId(
-			playgroundModel.getProperty("/activePreset") === "content"
-				? "demoAdvancedTablarCustom"
-				: "demoAdvancedTablar",
-		) as AdvancedTablar;
+		const advancedtablar = this._activeTablar();
 		const item = advancedtablar.getItems().find((it) => it.getKey() === key);
 		if (item) {
 			item.setResizable(newResizable);
@@ -464,7 +461,6 @@ export default class GridvisAdvancedTablar extends BaseController {
 		const key = selectedItem.getKey();
 		const advancedtablarModel = this.getView()!.getModel("advancedtablar") as JSONModel;
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
-		playgroundModel.setProperty("/activePreset", key);
 
 		const layoutsModel = this.getView()!.getModel("advancedtablarLayouts") as JSONModel;
 		const layouts = layoutsModel.getData() as Record<
