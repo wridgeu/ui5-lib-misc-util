@@ -339,7 +339,8 @@ type OverlayControl = Dialog | Popover | ResponsivePopover;
  *
  * Handles fragment loading, controller instantiation, deferred event handlers,
  * open/close orchestration, dependent management, and optional instance caching.
- * Typically created and managed by {@link DialogManager} rather than used directly.
+ * Created and managed by {@link DialogManager}; consumers type against
+ * {@link IDialogProvider} and never instantiate this class themselves.
  *
  * @namespace ui5.misc.util.dialog
  * @since 0.1.0
@@ -398,11 +399,16 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 
 	/**
 	 * Creates a provider bound to the owning component, driven by the given
-	 * open properties. Typically instantiated by {@link DialogManager.open}
-	 * rather than directly by consumers.
+	 * open properties.
 	 *
 	 * @param ownerComponent - The owning UI5 component
 	 * @param props - Fragment or content-mode open properties plus per-open data
+	 *
+	 * @internal Instantiated by {@link DialogManager.open}; not part of the
+	 *   consumer API. The manager owns the lifecycle, including destroying a
+	 *   provider whose `open()` rejects. A directly constructed provider is
+	 *   left half built by a rejected open: the overlay exists without its
+	 *   close listener, so a retry collides on the dialog ID.
 	 */
 	constructor(ownerComponent: Component, props: DialogOpenProperties) {
 		super();
