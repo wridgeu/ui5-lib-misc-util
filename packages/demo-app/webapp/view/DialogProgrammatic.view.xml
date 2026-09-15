@@ -4,7 +4,7 @@
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<Title text="DialogManager content mode" level="H3" />
-				<Text text="Content-mode flows exercised programmatically: a trivial confirm Dialog, a reuse-mode Dialog rehydrated on every open via onData, a Popover anchored to its trigger button via dockingControl, Promise content shown behind a busy indicator in the content area, a configure hook making a Dialog draggable and resizable, a warning-state Dialog, and a multi-field form with required-field validation." class="sapUiSmallMarginBottom" />
+				<Text text="Opens dialogs and popovers from content built in the controller instead of a fragment file. Each button exercises one content-mode option." class="sapUiSmallMarginBottom" />
 
 				<HBox class="sapUiSmallMarginTop" wrap="Wrap">
 					<Button id="confirmBtn" text="Trivial confirm" press=".onConfirm" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />

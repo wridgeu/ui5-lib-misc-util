@@ -7,7 +7,7 @@
 		},
 		{
 			"title": "Dialog (programmatic)",
-			"description": "DialogManager content mode: confirm, reuse, popover, Promise content, configure, state, form",
+			"description": "DialogManager content mode without fragment files",
 			"target": "dialogProgrammatic"
 		},
 		{

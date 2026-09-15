@@ -157,21 +157,14 @@ this.getOwnerComponent()
 	.open({
 		id: "confirmDelete",
 		owner: this.getView() as View,
-		content: () => new Text({ text: "Delete this row?" }),
+		content: "Delete this row?",
 		title: "Confirm",
 		beginButton: {
 			text: "Delete",
 			type: ButtonType.Reject,
-			press: (_event, close) => {
-				close();
-			},
+			press: (_event, close) => close(),
 		},
-		endButton: {
-			text: "Cancel",
-			press: (_event, close) => {
-				close();
-			},
-		},
+		endButton: { text: "Cancel", press: (_event, close) => close() },
 	});
 ```
 
@@ -179,7 +172,7 @@ See: [`DialogProgrammatic.controller.ts` `onConfirm`](webapp/controller/DialogPr
 
 #### Recipe: reuse-mode form with `onData` reset
 
-With `cacheMode: "reuse"` the provider calls the `content` factory on the first open only and keeps the overlay alive across opens. The factory stores the `Input` on the controller so `onData`, which runs on every open, can reset its model: that is the explicit reset point for state the consumer wants refreshed between cycles.
+With `cacheMode: "reuse"` the provider calls the `content` factory on the first open only and keeps the overlay alive across opens. The factory binds the `Input` to a JSON model held on the controller so `onData`, which runs on every open, can reset it: that is the explicit reset point for state the consumer wants refreshed between cycles.
 
 ```typescript
 this.getOwnerComponent()
@@ -191,30 +184,17 @@ this.getOwnerComponent()
 		// Runs on the first open only: reuse mode keeps the overlay, and
 		// with it this Input, alive between cycles.
 		content: () => {
-			this._orderForm = new Input({ placeholder: "Order id", value: "{/orderId}" });
-			this._orderForm.setModel(new JSONModel({ orderId: "" }));
-			return this._orderForm;
+			const input = new Input({ placeholder: "Order id", value: "{/orderId}" });
+			input.setModel(this._orderModel);
+			return input;
 		},
 		title: "Edit order",
 		cacheMode: "reuse",
 		onData: (data) => {
-			(this._orderForm!.getModel() as JSONModel).setProperty(
-				"/orderId",
-				(data as { orderId: string }).orderId,
-			);
+			this._orderModel.setProperty("/orderId", (data as { orderId: string }).orderId);
 		},
-		beginButton: {
-			text: "Save",
-			press: (_event, close) => {
-				close();
-			},
-		},
-		endButton: {
-			text: "Cancel",
-			press: (_event, close) => {
-				close();
-			},
-		},
+		beginButton: { text: "Save", press: (_event, close) => close() },
+		endButton: { text: "Cancel", press: (_event, close) => close() },
 	});
 ```
 
@@ -226,14 +206,13 @@ See: [`DialogProgrammatic.controller.ts` `onReuseOpen`](webapp/controller/Dialog
 
 ```typescript
 public onPopoverOpen(event: Button$PressEvent): void {
-	const anchor = event.getSource();
 	this.getOwnerComponent()
 		.getDialogManager()
 		.open({
 			id: "rowDetails",
 			owner: this.getView() as View,
-			dockingControl: anchor,
-			content: () => new Text({ text: "Quick info." }),
+			dockingControl: event.getSource(),
+			content: "Quick info.",
 			title: "Row details",
 			overlayType: "Popover",
 			placement: PlacementType.Bottom,
@@ -286,7 +265,6 @@ this.getOwnerComponent()
 		title: "Resizable + draggable",
 		content:
 			"Use `configure(overlay)` to reach properties the core shell config does not expose.",
-		// configure runs after the lib instantiates the shell, before open().
 		configure: (overlay) => {
 			overlay.setDraggable(true);
 			overlay.setResizable(true);
@@ -324,7 +302,7 @@ See: [`DialogProgrammatic.controller.ts` `onStateOpen`](webapp/controller/Dialog
 
 #### Recipe: complex form (multi-field) with required-field validation
 
-A `sap.ui.layout.form.SimpleForm` holding five controls (two `Input`, a `Select`, a `DatePicker`, a `CheckBox`) bound to a single JSON model demonstrates that content mode handles realistic form-shaped dialogs. The `content` factory builds the form on the first open and stores it on the controller, and `cacheMode: "reuse"` keeps it across opens; `onData` writes the per-open defaults into the form's model and resets `valueState` from any previous open; the Submit press handler sets `ValueState.Error` on empty required fields and only calls `close()` when both are filled. No focus or ID wiring is needed: `sap.m.Dialog` focuses the first focusable content element (the Name input) on every open, and the form links each `Label` to the field after it without `labelFor`.
+A `sap.ui.layout.form.SimpleForm` holding five controls (two `Input`, a `Select`, a `DatePicker`, a `CheckBox`) bound to a single JSON model demonstrates that content mode handles realistic form-shaped dialogs. The `content` factory builds the form on the first open and binds it to a JSON model held on the controller, and `cacheMode: "reuse"` keeps it across opens; `onData` writes the per-open defaults into the form's model and resets `valueState` from any previous open; the Submit press handler sets `ValueState.Error` on empty required fields and only calls `close()` when both are filled. No focus or ID wiring is needed: `sap.m.Dialog` focuses the first focusable content element (the Name input) on every open, and the form links each `Label` to the field after it without `labelFor`.
 
 ```typescript
 this.getOwnerComponent()
@@ -340,13 +318,9 @@ this.getOwnerComponent()
 			notify: true,
 		},
 		title: "Onboard new hire",
-		// Built on the first open and reused across opens; onData resets values per open.
 		content: () => {
-			this._complexForm = new SimpleForm({
+			const form = new SimpleForm({
 				editable: true,
-				layout: "ResponsiveGridLayout",
-				labelSpanXL: 4,
-				labelSpanL: 4,
 				labelSpanM: 4,
 				content: [
 					new Label({ text: "Name", required: true }),
@@ -375,16 +349,14 @@ this.getOwnerComponent()
 					}),
 				],
 			});
-			this._complexForm.setModel(new JSONModel({}));
-			return this._complexForm;
+			form.setModel(this._complexFormModel);
+			return form;
 		},
 		cacheMode: "reuse",
 		contentWidth: "30rem",
 		onData: (data) => {
-			// Per-open reset: write supplied defaults into the form's JSON model and
-			// clear leftover validation state from a previous open.
-			(this._complexForm!.getModel() as JSONModel).setData({
-				...(data as object),
+			this._complexFormModel.setData({
+				...data,
 				nameState: ValueState.None,
 				emailState: ValueState.None,
 			});
@@ -393,24 +365,20 @@ this.getOwnerComponent()
 			text: "Submit",
 			type: ButtonType.Emphasized,
 			press: (_event, close) => {
-				const model = this._complexForm!.getModel() as JSONModel;
-				const name = ((model.getProperty("/name") as string) ?? "").trim();
-				const email = ((model.getProperty("/email") as string) ?? "").trim();
-				const nameState = name.length === 0 ? ValueState.Error : ValueState.None;
-				const emailState = email.length === 0 ? ValueState.Error : ValueState.None;
+				const model = this._complexFormModel;
+				const name = (model.getProperty("/name") as string).trim();
+				const email = (model.getProperty("/email") as string).trim();
+				const nameState = name ? ValueState.None : ValueState.Error;
+				const emailState = email ? ValueState.None : ValueState.Error;
 				model.setProperty("/nameState", nameState);
 				model.setProperty("/emailState", emailState);
 
-				if (nameState === ValueState.None && emailState === ValueState.None) {
+				if (name && email) {
 					close();
 				}
-				// Otherwise leave dialog open with red-bordered fields.
 			},
 		},
-		endButton: {
-			text: "Cancel",
-			press: (_event, close) => close(),
-		},
+		endButton: { text: "Cancel", press: (_event, close) => close() },
 	});
 ```
 
