@@ -572,11 +572,18 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 								return;
 							}
 							const index = overlay.indexOfContent(placeholder);
+							// Removing the focused placeholder DOM would autoclose a popover.
+							if (placeholder.getDomRef()?.contains(document.activeElement)) {
+								overlay.focus();
+							}
 							placeholder.destroy();
 							controls.forEach((c, i) => overlay.insertContent(c, index + i));
 						})
 						// Also catches a throw while wrapping or inserting the resolved value.
 						.catch((error: unknown) => {
+							if (placeholder.getDomRef()?.contains(document.activeElement)) {
+								overlay.focus();
+							}
 							placeholder.destroy();
 							Log.getLogger("ui5.misc.util.dialog.DialogProvider").error(
 								`Content for dialog "${this._dialogId}" failed to load`,

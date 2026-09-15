@@ -1133,6 +1133,63 @@ QUnit.test(
 	},
 );
 
+for (const overlayType of ["Popover", "ResponsivePopover"] as const) {
+	for (const settle of ["resolves", "rejects"] as const) {
+		QUnit.test(
+			`Promise content: ${overlayType} stays open when focused pending content ${settle}`,
+			async (assert: Assert) => {
+				const view = createOwnerView();
+				const anchor = new Button({ text: "anchor" });
+				anchor.placeAt("qunit-fixture");
+				await nextUIUpdate();
+				anchor.focus();
+				const {
+					promise: contentPromise,
+					resolve: resolveContent,
+					reject: rejectContent,
+				} = Promise.withResolvers<Control>();
+				const provider = openProvider(view, {
+					overlayType,
+					dockingControl: anchor,
+					content: () => contentPromise,
+				} as Partial<DialogOpenProperties>);
+				let closeCount = 0;
+				provider.attachEvent("CLOSE", () => {
+					closeCount += 1;
+				});
+				const opened = new Promise<void>((r) => provider.on("afterOpen", () => r()));
+				await provider.open();
+				await opened;
+
+				const overlay = internals(provider)._dialog as Popover | ResponsivePopover;
+				const placeholderDom = overlay.getContent()[0].getDomRef()!;
+				placeholderDom.querySelector<HTMLElement>(".sapUiBlockLayer")?.focus();
+				assert.strictEqual(
+					placeholderDom.contains(document.activeElement),
+					true,
+					"precondition: focus is in the placeholder",
+				);
+
+				if (settle === "resolves") {
+					resolveContent(new Text({ text: "loaded" }));
+				} else {
+					rejectContent(new Error("boom"));
+				}
+				await contentPromise.catch(() => undefined);
+				// Past the autoclose timer and the close animation.
+				await new Promise((r) => setTimeout(r, 500));
+
+				assert.strictEqual(overlay.isOpen(), true, "Overlay still open");
+				assert.strictEqual(closeCount, 0, "No CLOSE fired");
+
+				provider.destroy();
+				anchor.destroy();
+				view.destroy();
+			},
+		);
+	}
+}
+
 for (const teardown of ["close", "destroy", "destroy during onData"] as const) {
 	QUnit.test(
 		`Promise content resolving after ${teardown} destroys the resolved controls`,
