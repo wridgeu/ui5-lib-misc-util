@@ -143,13 +143,13 @@ See: [`controller/dialogs/DispatchedMessagesDialogController.controller.ts`](web
 
 ### Content mode
 
-For trivial popups or dynamic overlay content where a fragment file plus an `AbstractDialogController` is overkill, `DialogManager.open()` accepts a `content` field at the top level instead of `fragmentName` for content mode. `content` is a string or a factory returning the controls; the library wraps them in a shell (`sap.m.Dialog` by default; `sap.m.Popover` or `sap.m.ResponsivePopover` via `overlayType`) and reuses the same cache, dependent-target, focus-restoration, and close-event machinery as the fragment path. API reference: [`packages/lib/README.md` § Content mode](../lib/README.md#content-mode).
+When a fragment file plus an `AbstractDialogController` is overkill, pass `content` to `DialogManager.open()` instead of `fragmentName`: a string or a factory returning the controls, which the library wraps in a `sap.m.Dialog` shell (`sap.m.Popover` or `sap.m.ResponsivePopover` via `overlayType`). API reference: [`packages/lib/README.md` § Content mode](../lib/README.md#content-mode).
 
 **Demo view:** [`view/DialogProgrammatic.view.xml`](webapp/view/DialogProgrammatic.view.xml) · [`controller/DialogProgrammatic.controller.ts`](webapp/controller/DialogProgrammatic.controller.ts)
 
 #### Recipe: trivial confirm with shell buttons
 
-`beginButton` and `endButton` accept a shorthand object; the press handler receives the original press event and a `close` helper that calls `provider.close()` on the owning provider, so the caller never needs to capture the provider reference.
+`beginButton` and `endButton` accept a shorthand object; the press handler receives the press event and a `close` helper that calls `provider.close()`, so the caller never needs to capture the provider reference.
 
 ```typescript
 this.getOwnerComponent()
@@ -172,7 +172,7 @@ See: [`DialogProgrammatic.controller.ts` `onConfirm`](webapp/controller/DialogPr
 
 #### Recipe: reuse-mode form with `onData` reset
 
-With `cacheMode: "reuse"` the provider calls the `content` factory on the first open only and keeps the overlay alive across opens. The factory binds the `Input` to a JSON model held on the controller so `onData`, which runs on every open, can reset it: that is the explicit reset point for state the consumer wants refreshed between cycles.
+The factory binds the `Input` to a JSON model held on the controller, so `onData`, which runs on every open, can reset it.
 
 ```typescript
 this.getOwnerComponent()
@@ -202,7 +202,7 @@ See: [`DialogProgrammatic.controller.ts` `onReuseOpen`](webapp/controller/Dialog
 
 #### Recipe: anchored popover via `dockingControl`
 
-`overlayType: "Popover"` swaps the shell from `sap.m.Dialog` to `sap.m.Popover`. It requires `dockingControl` (the anchor control, typically the trigger button). Like every overlay, the popover is a dependent of `owner` by default, so it inherits the view's models. Give it a `title`: the popover's `role="dialog"` takes its accessible name from the header title, and without one screen readers announce an unnamed dialog above an empty header bar.
+`overlayType: "Popover"` swaps the shell to `sap.m.Popover` and requires `dockingControl`, typically the trigger button. Give it a `title`: the popover's `role="dialog"` takes its accessible name from the header title, and without one screen readers announce an unnamed dialog above an empty header bar.
 
 ```typescript
 public onPopoverOpen(event: Button$PressEvent): void {
@@ -224,7 +224,7 @@ See: [`DialogProgrammatic.controller.ts` `onPopoverOpen`](webapp/controller/Dial
 
 #### Recipe: async (Promise) content with a busy indicator
 
-A `content` factory may return a `Promise<Control | Control[] | string>`. The provider opens the overlay immediately with a `sap.m.BusyIndicator` in the content area, so the title, the Close button and Escape stay usable while the Promise is pending, then swaps the indicator for the resolved control. A rejection removes the indicator and logs the error; catch inside the factory to render a fallback instead.
+The dialog opens immediately with a `sap.m.BusyIndicator` in the content area, and the Close button and Escape stay usable until the resolved control replaces the indicator. A rejection leaves the content area empty and logs the error; catch inside the factory to render a fallback instead.
 
 ```typescript
 this.getOwnerComponent()
@@ -254,7 +254,7 @@ See: [`DialogProgrammatic.controller.ts` `onPromiseOpen`](webapp/controller/Dial
 
 #### Recipe: `configure(overlay)` plus `onAfterOpen` / `onDestroy`
 
-`configure(overlay)` runs after the lib instantiates the shell and before `open()`, so it can reach properties not exposed by the top-level option set (here, `draggable` and `resizable` on `sap.m.Dialog`). `overlay` is typed for the chosen `overlayType`, so no cast is needed. `onAfterOpen` fires after the open animation completes, once per open; `onDestroy` fires when the provider destroys the overlay, which for this destroy-mode dialog happens after every close. The example also exercises the `content: string` shorthand.
+`configure(overlay)` reaches shell properties the option set does not expose, here `draggable` and `resizable`. `onDestroy` runs after every close because this dialog uses the default destroy mode.
 
 ```typescript
 this.getOwnerComponent()
@@ -283,7 +283,7 @@ See: [`DialogProgrammatic.controller.ts` `onConfigureOpen`](webapp/controller/Di
 
 #### Recipe: severity-styled Dialog via `state`
 
-`overlayType: "Dialog"` accepts `state: sap.ui.core.ValueState` (`None`, `Information`, `Success`, `Warning`, `Error`). UI5 renders the dialog header with the matching semantic color band. The discriminated union rejects `state` on `Popover` / `ResponsivePopover` at compile time.
+`state` colors the dialog header by severity. It is Dialog-only: the type rejects it on `Popover` and `ResponsivePopover`.
 
 ```typescript
 this.getOwnerComponent()
@@ -302,7 +302,7 @@ See: [`DialogProgrammatic.controller.ts` `onStateOpen`](webapp/controller/Dialog
 
 #### Recipe: complex form (multi-field) with required-field validation
 
-A `sap.ui.layout.form.SimpleForm` holding five controls (two `Input`, a `Select`, a `DatePicker`, a `CheckBox`) bound to a single JSON model demonstrates that content mode handles realistic form-shaped dialogs. The `content` factory builds the form on the first open and binds it to a JSON model held on the controller, and `cacheMode: "reuse"` keeps it across opens; `onData` writes the per-open defaults into the form's model and resets `valueState` from any previous open; the Submit press handler sets `ValueState.Error` on empty required fields and only calls `close()` when both are filled. No focus or ID wiring is needed: `sap.m.Dialog` focuses the first focusable content element (the Name input) on every open, and the form links each `Label` to the field after it without `labelFor`.
+The factory builds the `SimpleForm` on the first open and reuse mode keeps it; `onData` resets the values and `valueState` on every open; Submit calls `close()` only when both required fields are filled. No focus or ID wiring is needed: `sap.m.Dialog` focuses the first focusable content element (the Name input) on every open, and the form links each `Label` to the field after it without `labelFor`.
 
 ```typescript
 this.getOwnerComponent()
@@ -395,7 +395,7 @@ See: [`DialogProgrammatic.controller.ts` `onComplexFormOpen`](webapp/controller/
 - `onClose` on the demo's `AbstractDialogController` subclasses is a UI5-conventional button-press handler bound in the fragment XML, not a lifecycle hook. The manager invokes exactly five hooks: `onData`, `onInit`, `onBeforeRendering`, `onAfterRendering`, `onExit`. Close-path teardown belongs in `onExit`.
 - For initial focus, prefer the `initialFocus` association (on `<Dialog>` in a fragment, or `setInitialFocus` in `configure` in content mode) or the auto-fallback to the first focusable element. Do not use `onAfterRendering` for focus calls: it runs synchronously after `dialog.open()` and before UI5's own focus assignment, so the focus you set there gets overwritten. When the target depends on data, wire `provider.on("afterOpen", ...)` instead.
 - `DialogManager.open()` after the manager is destroyed throws an `Error`. This protects against late-arriving callbacks (delayed promise resolutions, queued events) that try to open a dialog after `Component.exit()` has already torn the manager down. Guard with an `_destroyed` flag on the controller if your code path can race the exit hook.
-- `dependentTarget` controls the dialog's parent in the control hierarchy and therefore which models propagate. The default `"owner"` inherits the owner view's models (`i18n`, OData/JSON, etc.), for popovers too. `"control"` requires `dockingControl` to be passed and inherits its models; the overlay then shares the control's lifetime, so destroying the control (for example a list row rebuilt by a binding refresh) destroys the overlay without `afterClose`. The provider is not notified: `onDestroy` does not run, pending `once()` promises do not settle, and `DialogManager` keeps the id registered until the manager is destroyed. In destroy mode, later `open()` calls with that id return the dead provider and show nothing, and `closeLatest()` throws when it reaches that id; in reuse mode, the next `open()` fails and evicts the provider. Close the overlay before the docking control can be destroyed (for example, before a refresh rebuilds the row), or keep the default `"owner"`. If `dockingControl` is omitted the option silently behaves like `"none"`. `"none"` skips `addDependent()` entirely, so view-level models do not propagate and the consumer must `setModel()` explicitly on the dialog for every model the bindings reach for, including `i18n`.
+- `dependentTarget` controls the dialog's parent in the control hierarchy and therefore which models propagate. The default `"owner"` inherits the owner view's models (`i18n`, OData/JSON, etc.). `"control"` requires `dockingControl` to be passed and inherits its models, but the overlay then shares the control's lifetime: destroying the control (for example a list row rebuilt by a binding refresh) destroys the overlay without notifying the provider and leaves a dead provider registered under that `id` (consequences: [lib README § Content mode](../lib/README.md#content-mode)). Close the overlay before a refresh can rebuild the row, or keep the default `"owner"`. If `dockingControl` is omitted the option silently behaves like `"none"`. `"none"` skips `addDependent()` entirely, so view-level models do not propagate and the consumer must `setModel()` explicitly on the dialog for every model the bindings reach for, including `i18n`.
 
 ---
 
