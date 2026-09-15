@@ -1,4 +1,3 @@
-/* global QUnit */
 import Button from "sap/m/Button";
 import Dialog from "sap/m/Dialog";
 import Input from "sap/m/Input";
@@ -19,7 +18,6 @@ import Component from "sap/ui/core/Component";
 import type Control from "sap/ui/core/Control";
 import type View from "sap/ui/core/mvc/View";
 
-// Minimal mock owner component for provider construction.
 function createOwnerComponent(): Component {
 	return {
 		getManifestEntry: () => "test.app",
@@ -28,12 +26,9 @@ function createOwnerComponent(): Component {
 	} as unknown as Component;
 }
 
-// `sap.ui.core.mvc.View` is abstract; use a VBox as a concrete owner.
-// VBox extends Control and provides `addDependent` / `getDependents` /
-// `getId` natively. `createId` exists only on `View.prototype` in
-// OpenUI5, so patch it onto the instance for
-// `DialogProvider.createDialogId`. The generated id keeps a test that
-// throws before its cleanup from colliding with later tests.
+// `View` is abstract: a VBox owner provides the dependent API, and `createId`
+// (View-only) is patched on. The generated id keeps a test that throws before
+// its cleanup from colliding with later tests.
 function createOwnerView(): VBox {
 	const view = new VBox();
 	(view as unknown as { createId(sId: string): string }).createId = (sId: string) =>
@@ -41,38 +36,39 @@ function createOwnerView(): VBox {
 	return view;
 }
 
-function openProvider(owner: VBox, props: Partial<DialogOpenProperties> = {}): DialogProvider {
-	const ownerComponent = createOwnerComponent();
-	const provider = new DialogProvider(ownerComponent, {
+function createProvider(owner: VBox, props: Partial<DialogOpenProperties> = {}): DialogProvider {
+	return new DialogProvider(createOwnerComponent(), {
 		id: "testDialog",
 		owner: owner as unknown as View,
 		content: () => new Text({ text: "hello" }),
 		...props,
 	} as DialogOpenProperties);
-	return provider;
 }
 
-// DialogProvider's overlay is private; expose it via a typed accessor
-// rather than scattering raw casts across the test file (matches the
-// `internals()` pattern in DialogProvider.qunit.ts).
 interface DialogProviderContentInternals {
 	_dialog: Dialog | Popover | ResponsivePopover | null;
+	_isOpened: boolean;
 }
 
 const internals = (p: InstanceType<typeof DialogProvider>) =>
 	p as unknown as DialogProviderContentInternals;
 
-QUnit.module("DialogProvider content mode - Dialog basic");
+// Logger instances delegate to the static Log methods.
+const stubProviderLog = (sandbox: sinon.SinonSandbox, level: "warning" | "error") =>
+	sandbox
+		.stub(Log, level)
+		.withArgs(sinon.match.any, sinon.match.any, "ui5.misc.util.dialog.DialogProvider");
 
-QUnit.test("opens a sap.m.Dialog from content + title", async (assert: Assert) => {
+QUnit.module("DialogProvider content mode");
+
+QUnit.test("opens a sap.m.Dialog from content", async (assert: Assert) => {
 	const view = createOwnerView();
-	const provider = openProvider(view);
+	const provider = createProvider(view);
 
 	await provider.open();
 	await nextUIUpdate();
 
 	const dialog = internals(provider)._dialog as Dialog;
-	assert.ok(dialog, "Dialog instance constructed");
 	assert.ok(dialog instanceof Dialog, "Dialog is a sap.m.Dialog");
 	assert.deepEqual(
 		view.getDependents().map((d) => d.getId()),
@@ -88,10 +84,7 @@ QUnit.test("accepts content: Control[]", async (assert: Assert) => {
 	const view = createOwnerView();
 	const a = new Text({ text: "a" });
 	const b = new Text({ text: "b" });
-	const provider = openProvider(view, {
-		content: () => [a, b],
-		title: "Two",
-	});
+	const provider = createProvider(view, { content: () => [a, b] });
 
 	await provider.open();
 	await nextUIUpdate();
@@ -111,8 +104,7 @@ QUnit.test("configure(overlay) runs after build, before open", async (assert: As
 	const view = createOwnerView();
 	let callCount = 0;
 	let observedAtCall: Dialog | undefined;
-	const provider = openProvider(view, {
-		content: () => new Text({ text: "x" }),
+	const provider = createProvider(view, {
 		configure: (overlay: Dialog) => {
 			callCount += 1;
 			observedAtCall = overlay;
@@ -134,8 +126,7 @@ QUnit.test("configure(overlay) runs after build, before open", async (assert: As
 
 QUnit.test("beginButton.press close helper closes the dialog", async (assert: Assert) => {
 	const view = createOwnerView();
-	const provider = openProvider(view, {
-		content: () => new Text({ text: "x" }),
+	const provider = createProvider(view, {
 		beginButton: {
 			text: "OK",
 			press: (_event, close) => close(),
@@ -164,8 +155,7 @@ QUnit.test("beginButton.press close helper closes the dialog", async (assert: As
 QUnit.test("endButton accepts press with no close call", async (assert: Assert) => {
 	const view = createOwnerView();
 	let calls = 0;
-	const provider = openProvider(view, {
-		content: () => new Text({ text: "x" }),
+	const provider = createProvider(view, {
 		endButton: {
 			text: "Cancel",
 			press: () => {
@@ -188,7 +178,7 @@ QUnit.test("endButton accepts press with no close call", async (assert: Assert) 
 
 QUnit.test("footer button without press builds and opens", async (assert: Assert) => {
 	const view = createOwnerView();
-	const provider = openProvider(view, { endButton: { text: "Close" } });
+	const provider = createProvider(view, { endButton: { text: "Close" } });
 
 	await provider.open();
 
@@ -207,15 +197,12 @@ QUnit.test(
 		anchor.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
-		const provider = new DialogProvider(createOwnerComponent(), {
-			id: "p1",
-			owner: view as unknown as View,
+		const provider = createProvider(view, {
 			dockingControl: anchor,
-			content: () => new Text({ text: "info" }),
 			overlayType: "Popover",
 			placement: "Bottom",
 			dependentTarget: "control",
-		} as DialogOpenProperties);
+		});
 
 		await provider.open();
 		await nextUIUpdate();
@@ -243,16 +230,13 @@ QUnit.test(
 		anchor.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
-		const provider = new DialogProvider(createOwnerComponent(), {
-			id: "rp1",
-			owner: view as unknown as View,
+		const provider = createProvider(view, {
 			dockingControl: anchor,
-			content: () => new Text({ text: "info" }),
 			overlayType: "ResponsivePopover",
 			placement: "Top",
 			dependentTarget: "control",
-			beginButton: { text: "OK", press: (_, close) => close() },
-		} as DialogOpenProperties);
+			beginButton: { text: "OK" },
+		});
 
 		await provider.open();
 		await nextUIUpdate();
@@ -271,15 +255,12 @@ QUnit.test(
 QUnit.test("onData receives data on first open", async (assert: Assert) => {
 	const view = createOwnerView();
 	let observed: object | null = null;
-	const provider = new DialogProvider(createOwnerComponent(), {
-		id: "d1",
-		owner: view as unknown as View,
+	const provider = createProvider(view, {
 		data: { orderId: "4711" },
-		content: () => new Text({ text: "x" }),
 		onData: (data) => {
 			observed = data;
 		},
-	} as DialogOpenProperties);
+	});
 
 	await provider.open();
 	await nextUIUpdate();
@@ -298,7 +279,7 @@ QUnit.test(
 		const text = new Text({ text: "{m>/greeting}" });
 		let boundInConfigure: boolean | undefined;
 		let boundInOnData: boolean | undefined;
-		const provider = openProvider(view, {
+		const provider = createProvider(view, {
 			content: () => text,
 			configure: () => {
 				boundInConfigure = text.getBinding("text") !== undefined;
@@ -320,17 +301,12 @@ QUnit.test(
 
 QUnit.test("onAfterOpen fires after open animation", async (assert: Assert) => {
 	const view = createOwnerView();
-	let fired = false;
 	let observedOverlay: Dialog | undefined;
-	const provider = new DialogProvider(createOwnerComponent(), {
-		id: "ao1",
-		owner: view as unknown as View,
-		content: () => new Text({ text: "x" }),
-		onAfterOpen: (overlay) => {
-			fired = true;
+	const provider = createProvider(view, {
+		onAfterOpen: (overlay: Dialog) => {
 			observedOverlay = overlay;
 		},
-	} as DialogOpenProperties);
+	});
 
 	await provider.open();
 	const dialog = internals(provider)._dialog as Dialog;
@@ -339,8 +315,7 @@ QUnit.test("onAfterOpen fires after open animation", async (assert: Assert) => {
 	});
 	await nextUIUpdate();
 	await afterOpen;
-	assert.ok(fired, "onAfterOpen fired");
-	assert.ok(observedOverlay === dialog, "Received the overlay reference");
+	assert.ok(observedOverlay === dialog, "onAfterOpen received the overlay");
 
 	provider.destroy();
 	view.destroy();
@@ -348,49 +323,36 @@ QUnit.test("onAfterOpen fires after open animation", async (assert: Assert) => {
 
 QUnit.test("onDestroy fires once on provider.destroy()", async (assert: Assert) => {
 	const view = createOwnerView();
-	let exitCalls = 0;
-	const provider = new DialogProvider(createOwnerComponent(), {
-		id: "ex1",
-		owner: view as unknown as View,
-		content: () => new Text({ text: "x" }),
+	let destroyCalls = 0;
+	const provider = createProvider(view, {
 		onDestroy: () => {
-			exitCalls += 1;
+			destroyCalls += 1;
 		},
-	} as DialogOpenProperties);
+	});
 
 	await provider.open();
 	await nextUIUpdate();
 	provider.destroy();
 	provider.destroy();
-	assert.strictEqual(exitCalls, 1, "onDestroy called exactly once");
+	assert.strictEqual(destroyCalls, 1, "onDestroy called exactly once");
 
 	view.destroy();
 });
 
 QUnit.test("onData awaited before open in content mode", async (assert: Assert) => {
 	const view = createOwnerView();
-	let openedBeforeOnDataResolved = false;
-	let resolveOnData: (() => void) | undefined;
-	const onDataPromise = new Promise<void>((r) => {
-		resolveOnData = r;
-	});
-	const provider = new DialogProvider(createOwnerComponent(), {
-		id: "d2",
-		owner: view as unknown as View,
-		content: () => new Text({ text: "x" }),
-		onData: () => onDataPromise,
-	} as DialogOpenProperties);
+	const { promise: onDataGate, resolve: releaseOnData } = Promise.withResolvers<void>();
+	const provider = createProvider(view, { onData: () => onDataGate });
 
-	const openP = provider.open();
-	// At this point onData is awaited; the dialog should not be open yet.
+	const opening = provider.open();
 	await Promise.resolve();
-	const dialog = internals(provider)._dialog as Dialog | null;
-	if (dialog?.isOpen?.()) openedBeforeOnDataResolved = true;
-	resolveOnData!();
-	await openP;
+	assert.notOk(
+		internals(provider)._dialog?.isOpen(),
+		"open() awaits onData before showing the overlay",
+	);
+	releaseOnData();
+	await opening;
 	await nextUIUpdate();
-
-	assert.notOk(openedBeforeOnDataResolved, "open() awaits onData before showing the overlay");
 
 	provider.destroy();
 	view.destroy();
@@ -398,17 +360,14 @@ QUnit.test("onData awaited before open in content mode", async (assert: Assert) 
 
 QUnit.test("reuse mode reopens content overlay and re-runs onData", async (assert: Assert) => {
 	const view = createOwnerView();
-	const dataCalls: object[] = [];
-	const provider = new DialogProvider(createOwnerComponent(), {
-		id: "rc1",
-		owner: view as unknown as View,
+	const dataCalls: (object | null)[] = [];
+	const provider = createProvider(view, {
 		data: { v: 1 },
-		content: () => new Text({ text: "x" }),
 		cacheMode: "reuse",
 		onData: (data) => {
-			dataCalls.push({ ...(data as object) });
+			dataCalls.push(data);
 		},
-	} as DialogOpenProperties);
+	});
 
 	await provider.open();
 	await nextUIUpdate();
@@ -432,22 +391,14 @@ QUnit.test(
 	"destroy during onData await leaves no overlay attached to owner",
 	async (assert: Assert) => {
 		const view = createOwnerView();
-		let resolveOnData: (() => void) | undefined;
-		const onDataPromise = new Promise<void>((r) => {
-			resolveOnData = r;
-		});
-		const provider = new DialogProvider(createOwnerComponent(), {
-			id: "race1",
-			owner: view as unknown as View,
-			content: () => new Text({ text: "x" }),
-			onData: () => onDataPromise,
-		} as DialogOpenProperties);
+		const { promise: onDataGate, resolve: releaseOnData } = Promise.withResolvers<void>();
+		const provider = createProvider(view, { onData: () => onDataGate });
 
-		const openP = provider.open();
+		const opening = provider.open();
 		await Promise.resolve();
 		provider.destroy();
-		resolveOnData!();
-		await openP;
+		releaseOnData();
+		await opening;
 		await nextUIUpdate();
 
 		assert.deepEqual(
@@ -469,16 +420,14 @@ for (const cacheMode of ["destroy", "reuse"] as const) {
 				const anchor = new Button({ text: "anchor" });
 				anchor.placeAt("qunit-fixture");
 				await nextUIUpdate();
-				let releaseOnData!: () => void;
-				const onDataGate = new Promise<void>((r) => {
-					releaseOnData = r;
-				});
-				const provider = openProvider(view, {
+				const { promise: onDataGate, resolve: releaseOnData } =
+					Promise.withResolvers<void>();
+				const provider = createProvider(view, {
 					overlayType,
 					dockingControl: anchor,
 					cacheMode,
 					onData: () => onDataGate,
-				} as Partial<DialogOpenProperties>);
+				});
 				let beforeOpenCount = 0;
 				let closeCount = 0;
 				provider.onPersistent("beforeOpen", () => {
@@ -524,7 +473,7 @@ QUnit.test(
 	"close() from beforeOpen on a first open: on() during the close animation joins that cycle",
 	async (assert: Assert) => {
 		const view = createOwnerView();
-		const provider = openProvider(view, { cacheMode: "reuse", onData: () => undefined });
+		const provider = createProvider(view, { cacheMode: "reuse", onData: () => undefined });
 		provider.on("beforeOpen", () => provider.close());
 		await provider.open();
 
@@ -546,7 +495,7 @@ QUnit.test(
 	"reuse Dialog re-opened during its close animation ends only the old cycle",
 	async (assert: Assert) => {
 		const view = createOwnerView();
-		const provider = openProvider(view, { cacheMode: "reuse", onData: () => undefined });
+		const provider = createProvider(view, { cacheMode: "reuse", onData: () => undefined });
 		let closeCount = 0;
 		provider.attachEvent("CLOSE", () => {
 			closeCount += 1;
@@ -569,11 +518,7 @@ QUnit.test(
 		await reopened;
 
 		assert.strictEqual(closeCount, 1, "The old cycle fired CLOSE once");
-		assert.strictEqual(
-			(provider as unknown as { _isOpened: boolean })._isOpened,
-			true,
-			"The new cycle is open",
-		);
+		assert.strictEqual(internals(provider)._isOpened, true, "The new cycle is open");
 		assert.strictEqual(rejected, false, "once() made after open() belongs to the new cycle");
 
 		dialog.fireEvent("SAVE");
@@ -595,14 +540,14 @@ QUnit.test(
 	async (assert: Assert) => {
 		const view = createOwnerView();
 		const manager = new DialogManager(createOwnerComponent());
-		const props = {
+		const props: DialogOpenProperties = {
 			id: "lazyReuse",
 			owner: view as unknown as View,
 			cacheMode: "reuse",
 			content: "x",
 			lazyLibraries: ["sap.m"],
 			onData: () => undefined,
-		} as DialogOpenProperties;
+		};
 		const provider = manager.open(props) as DialogProvider;
 		let closeCount = 0;
 		provider.attachEvent("CLOSE", () => {
@@ -628,26 +573,12 @@ QUnit.test(
 	},
 );
 
-QUnit.test("reuse mode without onData logs a one-time warning", async (assert: Assert) => {
-	const view = createOwnerView();
-	// `Log.getLogger(name)` returns a fresh Logger instance per call (not
-	// cached), so patching the Logger we hold here would not intercept the
-	// implementation's call. Logger#warning delegates to the static
-	// `Log.warning`, so patch that instead.
-	const calls: { msg: string; component?: string }[] = [];
-	const originalWarning = Log.warning.bind(Log);
-	Log.warning = ((msg: string, _details?: unknown, component?: string) => {
-		if (component === "ui5.misc.util.dialog.DialogProvider") {
-			calls.push({ msg, component });
-		}
-	}) as typeof Log.warning;
-	try {
-		const provider = new DialogProvider(createOwnerComponent(), {
-			id: "rcw1",
-			owner: view as unknown as View,
-			content: () => new Text({ text: "x" }),
-			cacheMode: "reuse",
-		} as DialogOpenProperties);
+QUnit.test(
+	"reuse mode without onData logs a one-time warning",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const view = createOwnerView();
+		const warnings = stubProviderLog(this, "warning");
+		const provider = createProvider(view, { cacheMode: "reuse" });
 
 		await provider.open();
 		await nextUIUpdate();
@@ -660,30 +591,33 @@ QUnit.test("reuse mode without onData logs a one-time warning", async (assert: A
 		await provider.open();
 		await nextUIUpdate();
 
-		assert.strictEqual(calls.length, 1, "Warning emitted exactly once across multiple reopens");
-		assert.ok(calls[0].msg.includes("rcw1"), "Warning mentions the dialog id");
+		assert.strictEqual(
+			warnings.callCount,
+			1,
+			"Warning emitted exactly once across multiple reopens",
+		);
+		assert.strictEqual(
+			warnings.calledWithMatch(provider.getId()),
+			true,
+			"Warning mentions the dialog id",
+		);
 
 		provider.destroy();
-	} finally {
-		Log.warning = originalWarning;
-	}
-	view.destroy();
-});
+		view.destroy();
+	},
+);
 
 QUnit.test(
 	"onAfterOpen fires once per real open when a reuse overlay is re-opened while opening or open",
 	async (assert: Assert) => {
 		const view = createOwnerView();
 		let openCount = 0;
-		const provider = new DialogProvider(createOwnerComponent(), {
-			id: "rao2",
-			owner: view as unknown as View,
-			content: () => new Text({ text: "x" }),
+		const provider = createProvider(view, {
 			cacheMode: "reuse",
 			onAfterOpen: () => {
 				openCount += 1;
 			},
-		} as DialogOpenProperties);
+		});
 
 		await provider.open();
 		const dialog = internals(provider)._dialog as Dialog;
@@ -715,13 +649,7 @@ QUnit.test("Popover defaults dependentTarget to 'owner'", async (assert: Assert)
 	anchor.placeAt("qunit-fixture");
 	await nextUIUpdate();
 
-	const provider = new DialogProvider(createOwnerComponent(), {
-		id: "pdef1",
-		owner: view as unknown as View,
-		dockingControl: anchor,
-		content: "info",
-		overlayType: "Popover",
-	} as DialogOpenProperties);
+	const provider = createProvider(view, { dockingControl: anchor, overlayType: "Popover" });
 
 	await provider.open();
 	await nextUIUpdate();
@@ -851,10 +779,10 @@ QUnit.test(
 
 QUnit.test(
 	"DialogManager evicts a destroy-mode content dialog whose onDestroy throws",
-	async (assert: Assert) => {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const view = createOwnerView();
 		const manager = new DialogManager(createOwnerComponent());
-		const props = {
+		const props: DialogOpenProperties = {
 			id: "boom",
 			owner: view as unknown as View,
 			cacheMode: "destroy",
@@ -862,45 +790,36 @@ QUnit.test(
 			onDestroy: () => {
 				throw new Error("boom");
 			},
-		} as DialogOpenProperties;
-		// Logger#error delegates to the static Log.error; see the warning test above.
-		const errors: string[] = [];
-		const originalError = Log.error.bind(Log);
-		Log.error = ((msg: string, _details?: string, component?: string) => {
-			if (component === "ui5.misc.util.dialog.DialogProvider") errors.push(msg);
-		}) as typeof Log.error;
-		try {
-			const provider = manager.open(props);
-			const opened = new Promise<void>((r) => provider.on("afterOpen", () => r()));
-			const closed = new Promise<void>((r) => provider.on("afterClose", () => r()));
-			await opened;
-			provider.close();
-			await closed;
+		};
+		const errors = stubProviderLog(this, "error");
+		const provider = manager.open(props);
+		const opened = new Promise<void>((r) => provider.on("afterOpen", () => r()));
+		const closed = new Promise<void>((r) => provider.on("afterClose", () => r()));
+		await opened;
+		provider.close();
+		await closed;
 
-			const managerInternals = manager as unknown as {
-				_dialogs: Map<string, unknown>;
-				_openOrder: string[];
-			};
-			assert.strictEqual(managerInternals._dialogs.size, 0, "Provider evicted");
-			assert.strictEqual(managerInternals._openOrder.length, 0, "Open-order stack empty");
-			assert.strictEqual(errors.length, 1, "The throw is logged");
-			assert.strictEqual(
-				manager.open(props) !== provider,
-				true,
-				"A later open() builds a fresh provider",
-			);
+		const managerInternals = manager as unknown as {
+			_dialogs: Map<string, unknown>;
+			_openOrder: string[];
+		};
+		assert.strictEqual(managerInternals._dialogs.size, 0, "Provider evicted");
+		assert.strictEqual(managerInternals._openOrder.length, 0, "Open-order stack empty");
+		assert.strictEqual(errors.callCount, 1, "The throw is logged");
+		assert.strictEqual(
+			manager.open(props) !== provider,
+			true,
+			"A later open() builds a fresh provider",
+		);
 
-			manager.destroy();
-		} finally {
-			Log.error = originalError;
-		}
+		manager.destroy();
 		view.destroy();
 	},
 );
 
 QUnit.test("accepts content: string and wraps it in sap.m.Text", async (assert: Assert) => {
 	const view = createOwnerView();
-	const provider = openProvider(view, {
+	const provider = createProvider(view, {
 		content: "Hello.",
 	});
 
@@ -929,7 +848,7 @@ QUnit.test(
 		];
 
 		for (const [value, expected] of cases) {
-			const provider = openProvider(view, { title: value, content: value });
+			const provider = createProvider(view, { title: value, content: value });
 			await provider.open();
 
 			const dialog = internals(provider)._dialog as Dialog;
@@ -948,7 +867,7 @@ QUnit.test(
 
 QUnit.test("getController() returns undefined in content mode", async (assert: Assert) => {
 	const view = createOwnerView();
-	const provider = openProvider(view);
+	const provider = createProvider(view);
 	await provider.open();
 	await nextUIUpdate();
 	assert.strictEqual(provider.getController(), undefined, "No controller in content mode");
@@ -962,12 +881,7 @@ QUnit.test(
 		const view = createOwnerView();
 		const { promise: contentPromise, resolve: resolveContent } =
 			Promise.withResolvers<Control>();
-		const provider = new DialogProvider(createOwnerComponent(), {
-			id: "pc1",
-			owner: view as unknown as View,
-			content: () => contentPromise,
-			title: "Loading",
-		} as DialogOpenProperties);
+		const provider = createProvider(view, { content: () => contentPromise });
 
 		await provider.open();
 		await nextUIUpdate();
@@ -994,7 +908,7 @@ QUnit.test(
 
 QUnit.test("Promise content: Escape closes the dialog while pending", async (assert: Assert) => {
 	const view = createOwnerView();
-	const provider = openProvider(view, {
+	const provider = createProvider(view, {
 		content: () => new Promise<Control>(() => undefined),
 		endButton: { text: "Close" },
 	});
@@ -1028,15 +942,10 @@ QUnit.test(
 	async (assert: Assert) => {
 		const view = createOwnerView();
 		const contentPromise = Promise.resolve("Hello async.");
-		const provider = new DialogProvider(createOwnerComponent(), {
-			id: "pc2",
-			owner: view as unknown as View,
-			content: () => contentPromise,
-		} as DialogOpenProperties);
+		const provider = createProvider(view, { content: () => contentPromise });
 
 		await provider.open();
 		await nextUIUpdate();
-		// Drain the .then chain attached to contentPromise.
 		await contentPromise;
 		await nextUIUpdate();
 
@@ -1053,45 +962,35 @@ QUnit.test(
 
 QUnit.test(
 	"Promise content: rejection removes the placeholder and logs the error",
-	async (assert: Assert) => {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const view = createOwnerView();
 		const { promise: contentPromise, reject: rejectContent } = Promise.withResolvers<Control>();
-		const provider = new DialogProvider(createOwnerComponent(), {
-			id: "pc3",
-			owner: view as unknown as View,
-			content: () => contentPromise,
-		} as DialogOpenProperties);
-		// Logger#error delegates to the static Log.error; see the warning test above.
-		const calls: { msg: string; details: string }[] = [];
-		const originalError = Log.error.bind(Log);
-		Log.error = ((msg: string, details?: string, component?: string) => {
-			if (component === "ui5.misc.util.dialog.DialogProvider") {
-				calls.push({ msg, details: String(details) });
-			}
-		}) as typeof Log.error;
-		try {
-			await provider.open();
-			await nextUIUpdate();
-			const dialog = internals(provider)._dialog as Dialog;
-			const placeholder = dialog.getContent()[0];
+		const provider = createProvider(view, { content: () => contentPromise });
+		const errors = stubProviderLog(this, "error");
 
-			rejectContent(new Error("boom"));
-			// The macrotask flush below also runs the provider's catch handler.
-			await contentPromise.catch(() => undefined);
-			await nextUIUpdate();
+		await provider.open();
+		await nextUIUpdate();
+		const dialog = internals(provider)._dialog as Dialog;
+		const placeholder = dialog.getContent()[0];
 
-			assert.strictEqual(placeholder?.isDestroyed(), true, "Placeholder destroyed");
-			assert.strictEqual(dialog.getContent().length, 0, "Content area left empty");
-			assert.strictEqual(calls.length, 1, "One error logged");
-			assert.strictEqual(calls[0]?.msg.includes("pc3"), true, "Message names the dialog");
-			assert.strictEqual(
-				calls[0]?.details.includes("boom"),
-				true,
-				"Details carry the reason",
-			);
-		} finally {
-			Log.error = originalError;
-		}
+		rejectContent(new Error("boom"));
+		// The macrotask flush below also runs the provider's catch handler.
+		await contentPromise.catch(() => undefined);
+		await nextUIUpdate();
+
+		assert.strictEqual(placeholder?.isDestroyed(), true, "Placeholder destroyed");
+		assert.strictEqual(dialog.getContent().length, 0, "Content area left empty");
+		assert.strictEqual(errors.callCount, 1, "One error logged");
+		assert.strictEqual(
+			errors.calledWithMatch(provider.getId()),
+			true,
+			"Message names the dialog",
+		);
+		assert.strictEqual(
+			errors.calledWithMatch(sinon.match.any, "boom"),
+			true,
+			"Details carry the reason",
+		);
 
 		provider.destroy();
 		view.destroy();
@@ -1100,39 +999,30 @@ QUnit.test(
 
 QUnit.test(
 	"Promise content: a resolved string that fails binding parsing removes the placeholder and logs the error",
-	async (assert: Assert) => {
+	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const view = createOwnerView();
 		const { promise: contentPromise, resolve: resolveContent } =
 			Promise.withResolvers<string>();
-		const provider = openProvider(view, { content: () => contentPromise });
-		const calls: string[] = [];
-		const originalError = Log.error.bind(Log);
-		Log.error = ((_msg: string, details?: string, component?: string) => {
-			if (component === "ui5.misc.util.dialog.DialogProvider") {
-				calls.push(String(details));
-			}
-		}) as typeof Log.error;
-		try {
-			await provider.open();
-			await nextUIUpdate();
-			const dialog = internals(provider)._dialog as Dialog;
-			const placeholder = dialog.getContent()[0];
+		const provider = createProvider(view, { content: () => contentPromise });
+		const errors = stubProviderLog(this, "error");
 
-			resolveContent("a {");
-			await contentPromise;
-			await nextUIUpdate();
+		await provider.open();
+		await nextUIUpdate();
+		const dialog = internals(provider)._dialog as Dialog;
+		const placeholder = dialog.getContent()[0];
 
-			assert.strictEqual(placeholder?.isDestroyed(), true, "Placeholder destroyed");
-			assert.strictEqual(dialog.getContent().length, 0, "Content area left empty");
-			assert.strictEqual(calls.length, 1, "One error logged");
-			assert.strictEqual(
-				calls[0]?.includes("no closing braces"),
-				true,
-				"Details carry the parser error",
-			);
-		} finally {
-			Log.error = originalError;
-		}
+		resolveContent("a {");
+		await contentPromise;
+		await nextUIUpdate();
+
+		assert.strictEqual(placeholder?.isDestroyed(), true, "Placeholder destroyed");
+		assert.strictEqual(dialog.getContent().length, 0, "Content area left empty");
+		assert.strictEqual(errors.callCount, 1, "One error logged");
+		assert.strictEqual(
+			errors.calledWithMatch(sinon.match.any, "no closing braces"),
+			true,
+			"Details carry the parser error",
+		);
 
 		provider.destroy();
 		view.destroy();
@@ -1154,11 +1044,11 @@ for (const overlayType of ["Popover", "ResponsivePopover"] as const) {
 					resolve: resolveContent,
 					reject: rejectContent,
 				} = Promise.withResolvers<Control>();
-				const provider = openProvider(view, {
+				const provider = createProvider(view, {
 					overlayType,
 					dockingControl: anchor,
 					content: () => contentPromise,
-				} as Partial<DialogOpenProperties>);
+				});
 				let closeCount = 0;
 				provider.attachEvent("CLOSE", () => {
 					closeCount += 1;
@@ -1204,7 +1094,7 @@ for (const teardown of ["close", "destroy", "destroy during onData"] as const) {
 			const { promise: contentPromise, resolve: resolveContent } =
 				Promise.withResolvers<Control>();
 			const { promise: onDataGate, resolve: releaseOnData } = Promise.withResolvers<void>();
-			const provider = openProvider(view, {
+			const provider = createProvider(view, {
 				content: () => contentPromise,
 				onData: teardown === "destroy during onData" ? () => onDataGate : undefined,
 			});
@@ -1245,7 +1135,7 @@ QUnit.test(
 		const view = createOwnerView();
 		const { promise: contentPromise, resolve: resolveContent } =
 			Promise.withResolvers<Control>();
-		const provider = openProvider(view, {
+		const provider = createProvider(view, {
 			content: () => contentPromise,
 			beginButton: { text: "Submit" },
 		});
@@ -1272,16 +1162,14 @@ QUnit.test(
 
 QUnit.test("dialog is visible in the DOM after open in destroy mode", async (assert: Assert) => {
 	const view = createOwnerView();
-	const provider = openProvider(view);
+	const provider = createProvider(view);
 	await provider.open();
 	await nextUIUpdate();
 	const dialog = internals(provider)._dialog as Dialog;
 	assert.ok(dialog.isOpen(), "Dialog.isOpen() reports true");
-	const domRef = dialog.getDomRef();
-	assert.ok(domRef, "Dialog has a DOM ref");
 	assert.ok(
-		domRef && document.body.contains(domRef),
-		"Dialog DOM is attached to document.body (via UIArea static area)",
+		document.body.contains(dialog.getDomRef()),
+		"Dialog DOM is attached to document.body",
 	);
 	provider.destroy();
 	view.destroy();
@@ -1289,7 +1177,7 @@ QUnit.test("dialog is visible in the DOM after open in destroy mode", async (ass
 
 QUnit.test("dialog is removed from the DOM after destroy-mode close", async (assert: Assert) => {
 	const view = createOwnerView();
-	const provider = openProvider(view);
+	const provider = createProvider(view);
 	await provider.open();
 	await nextUIUpdate();
 	const dialog = internals(provider)._dialog as Dialog;
@@ -1318,7 +1206,7 @@ QUnit.test(
 	async (assert: Assert) => {
 		const view = createOwnerView();
 		let factoryCalls = 0;
-		const provider = openProvider(view, {
+		const provider = createProvider(view, {
 			content: () => {
 				factoryCalls += 1;
 				return new Text({ text: "hello" });
@@ -1364,16 +1252,14 @@ QUnit.test(
 		const after = new Text({ text: "after" });
 		let placeholderInConfigure: boolean | undefined;
 		const contentPromise = Promise.resolve(resolved);
-		const provider = new DialogProvider(createOwnerComponent(), {
-			id: "cfgprom1",
-			owner: view as unknown as View,
+		const provider = createProvider(view, {
 			content: () => contentPromise,
 			configure: (overlay: Dialog) => {
 				placeholderInConfigure = overlay.getContent()[0]?.isA("sap.m.BusyIndicator");
 				overlay.insertContent(before, 0);
 				overlay.addContent(after);
 			},
-		} as DialogOpenProperties);
+		});
 
 		await provider.open();
 		await contentPromise;
@@ -1429,9 +1315,7 @@ QUnit.test("builds the overlay shell inside the owner component", async (assert:
 
 QUnit.test("Popover without dockingControl rejects open()", async (assert: Assert) => {
 	const view = createOwnerView();
-	const provider = openProvider(view, {
-		overlayType: "Popover",
-	} as Partial<DialogOpenProperties>);
+	const provider = createProvider(view, { overlayType: "Popover" });
 
 	let caught: Error | undefined;
 	try {
@@ -1450,10 +1334,7 @@ QUnit.test("Popover without dockingControl rejects open()", async (assert: Asser
 	view.destroy();
 });
 
-// Type-level check: mixing fragment-mode `fragmentName` and content-mode
-// `content` at the top level must be a compile error. The
-// `@ts-expect-error` will turn into a typecheck failure if the union ever
-// stops enforcing the discrimination.
+// Compile-time checks on DialogOpenProperties; never called.
 function _typeCheckDiscriminatedUnion(): void {
 	const validFragment: DialogOpenProperties = {
 		id: "x",

@@ -440,7 +440,7 @@ QUnit.test(
 		assert.strictEqual(openStub.callCount, 2, "The cached provider is re-opened");
 		assert.strictEqual(updateDataSpy.callCount, 1, "updateData is invoked once");
 		assert.deepEqual(
-			updateDataSpy.firstCall?.args[0],
+			updateDataSpy.firstCall.args[0],
 			{ filter: "B" },
 			"updateData receives the new data payload",
 		);

@@ -686,7 +686,11 @@ QUnit.test(
 
 // The mock tests above assume how a real sap.m.Popover orders focus and
 // afterClose. These use the real control so a framework timing change fails here.
-const openRealPopover = async (sandbox: sinon.SinonSandbox, assert: Assert) => {
+const openRealPopover = async (
+	sandbox: sinon.SinonSandbox,
+	assert: Assert,
+	cacheMode?: "destroy" | "reuse",
+) => {
 	const opener = new Button({ text: "Open" });
 	const outside = new Input();
 	opener.placeAt("qunit-fixture");
@@ -700,6 +704,7 @@ const openRealPopover = async (sandbox: sinon.SinonSandbox, assert: Assert) => {
 		owner: createMockView(),
 		dockingControl: opener,
 		fragmentName: "RealPopover",
+		cacheMode,
 	});
 
 	opener.focus();
@@ -753,31 +758,7 @@ QUnit.test(
 QUnit.test(
 	"reuse re-open while a real Popover is open keeps the original focus-restore target",
 	async function (this: sinon.SinonSandbox, assert: Assert) {
-		const opener = new Button({ text: "Open" });
-		opener.placeAt("qunit-fixture");
-		await nextUIUpdate();
-
-		const inside = new Button({ text: "Inside" });
-		const popover = new Popover({ content: inside });
-		this.stub(Fragment, "load").resolves(popover);
-		const provider = new DialogProvider(asComponent(), {
-			id: "reuseRealPopover",
-			owner: createMockView(),
-			dockingControl: opener,
-			fragmentName: "RealPopover",
-			cacheMode: "reuse",
-		});
-
-		opener.focus();
-		const opened = new Promise((resolve) => popover.attachEventOnce("afterOpen", resolve));
-		await provider.open();
-		await opened;
-		inside.focus();
-		assert.strictEqual(
-			document.activeElement === inside.getFocusDomRef(),
-			true,
-			"precondition: focus is on the button inside",
-		);
+		const { opener, provider, cleanup } = await openRealPopover(this, assert, "reuse");
 
 		await provider.open();
 
@@ -786,9 +767,7 @@ QUnit.test(
 			true,
 			"focus-restore target is still the opener",
 		);
-
-		provider.destroy();
-		opener.destroy();
+		cleanup();
 	},
 );
 
