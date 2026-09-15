@@ -388,7 +388,7 @@ Popover anchored to a control:
 this.dialogManager.open({
 	id: "rowDetails",
 	owner: this.getView(),
-	dockingControl: oButton,
+	dockingControl: button,
 	content: () => new Text({ text: "Quick info." }),
 	title: "Row details",
 	overlayType: "Popover",
@@ -400,8 +400,6 @@ this.dialogManager.open({
 
 When the factory returns a Promise, the overlay opens immediately with a `sap.m.BusyIndicator` in its content area; the title, footer buttons and Escape stay usable while it loads. The resolved controls replace the indicator, or are destroyed if the overlay is gone by then (closed in destroy mode, or destroyed). A rejection removes the indicator, leaves the content area empty, and logs the error via `sap/base/Log`; catch inside the factory to render a fallback instead.
 
-For per-open async refresh in `cacheMode: "reuse"`, use `onData`: the factory, and with it the Promise, runs on the first open only.
-
 ```ts
 this.dialogManager.open({
 	id: "deepDive",
@@ -411,6 +409,8 @@ this.dialogManager.open({
 	endButton: { text: "Close", press: (_, close) => close() },
 });
 ```
+
+For per-open async refresh in `cacheMode: "reuse"`, use `onData`: the factory, and with it the Promise, runs on the first open only.
 
 Constraints:
 

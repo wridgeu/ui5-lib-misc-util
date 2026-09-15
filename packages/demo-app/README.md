@@ -263,8 +263,7 @@ this.getOwnerComponent()
 		id: "configurable",
 		owner: this.getView() as View,
 		title: "Resizable + draggable",
-		content:
-			"Use `configure(overlay)` to reach properties the core shell config does not expose.",
+		content: "configure(overlay) made this dialog draggable and resizable.",
 		configure: (overlay) => {
 			overlay.setDraggable(true);
 			overlay.setResizable(true);

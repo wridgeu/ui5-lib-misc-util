@@ -41,10 +41,7 @@ interface BaseDialogOpenProperties {
 	data?: object | null;
 	/** Control to dock a Popover/ResponsivePopover to (required for those; `open()` rejects without it) */
 	dockingControl?: Control;
-	/**
-	 * Additional overlay events that close the dialog. The provider always
-	 * treats `afterClose` as a close trigger; entries here are appended.
-	 */
+	/** Overlay events that close the dialog, in addition to `afterClose`. */
 	closeEvents?: readonly string[];
 	/**
 	 * Cache mode: "destroy" recreates the overlay (and, in fragment mode,
