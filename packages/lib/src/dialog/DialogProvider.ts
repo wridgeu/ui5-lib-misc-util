@@ -563,8 +563,8 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				if (pendingContent) {
 					const placeholder = overlay.getContent()[0];
 					// Attached before any early return so late content is always handled.
-					pendingContent.then(
-						(value) => {
+					pendingContent
+						.then((value) => {
 							const controls = this._normalizeContentValue(value);
 							// The placeholder dies with the overlay; nothing else owns these then.
 							if (placeholder.isDestroyed()) {
@@ -574,8 +574,9 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 							const index = overlay.indexOfContent(placeholder);
 							placeholder.destroy();
 							controls.forEach((c, i) => overlay.insertContent(c, index + i));
-						},
-						(error: unknown) => {
+						})
+						// Also catches a throw while wrapping or inserting the resolved value.
+						.catch((error: unknown) => {
 							placeholder.destroy();
 							Log.getLogger("ui5.misc.util.dialog.DialogProvider").error(
 								`Content for dialog "${this._dialogId}" failed to load`,
@@ -583,8 +584,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 									? error.stack || error.message
 									: String(error),
 							);
-						},
-					);
+						});
 				}
 
 				// One listener per shell: a re-open while OPENING or OPEN fires no afterOpen.

@@ -1070,7 +1070,7 @@ QUnit.test(
 			const placeholder = dialog.getContent()[0];
 
 			rejectContent(new Error("boom"));
-			// The provider's rejection handler was attached first, so it has run.
+			// The macrotask flush below also runs the provider's catch handler.
 			await contentPromise.catch(() => undefined);
 			await nextUIUpdate();
 
@@ -1082,6 +1082,47 @@ QUnit.test(
 				calls[0]?.details.includes("boom"),
 				true,
 				"Details carry the reason",
+			);
+		} finally {
+			Log.error = originalError;
+		}
+
+		provider.destroy();
+		view.destroy();
+	},
+);
+
+QUnit.test(
+	"Promise content: a resolved string that fails binding parsing removes the placeholder and logs the error",
+	async (assert: Assert) => {
+		const view = createOwnerView();
+		const { promise: contentPromise, resolve: resolveContent } =
+			Promise.withResolvers<string>();
+		const provider = openProvider(view, { content: () => contentPromise });
+		const calls: string[] = [];
+		const originalError = Log.error.bind(Log);
+		Log.error = ((_msg: string, details?: string, component?: string) => {
+			if (component === "ui5.misc.util.dialog.DialogProvider") {
+				calls.push(String(details));
+			}
+		}) as typeof Log.error;
+		try {
+			await provider.open();
+			await nextUIUpdate();
+			const dialog = internals(provider)._dialog as Dialog;
+			const placeholder = dialog.getContent()[0];
+
+			resolveContent("a {");
+			await contentPromise;
+			await nextUIUpdate();
+
+			assert.strictEqual(placeholder?.isDestroyed(), true, "Placeholder destroyed");
+			assert.strictEqual(dialog.getContent().length, 0, "Content area left empty");
+			assert.strictEqual(calls.length, 1, "One error logged");
+			assert.strictEqual(
+				calls[0]?.includes("no closing braces"),
+				true,
+				"Details carry the parser error",
 			);
 		} finally {
 			Log.error = originalError;
