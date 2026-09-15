@@ -1121,7 +1121,8 @@ QUnit.test(
 	async (assert: Assert) => {
 		const view = createOwnerView();
 		const resolved = new Text({ text: "later" });
-		const extra = new Text({ text: "extra" });
+		const before = new Text({ text: "before" });
+		const after = new Text({ text: "after" });
 		let placeholderInConfigure: boolean | undefined;
 		const contentPromise = Promise.resolve(resolved);
 		const provider = new DialogProvider(createOwnerComponent(), {
@@ -1130,7 +1131,8 @@ QUnit.test(
 			content: () => contentPromise,
 			configure: (overlay: Dialog) => {
 				placeholderInConfigure = overlay.getContent()[0]?.isA("sap.m.BusyIndicator");
-				overlay.addContent(extra);
+				overlay.insertContent(before, 0);
+				overlay.addContent(after);
 			},
 		} as DialogOpenProperties);
 
@@ -1142,10 +1144,11 @@ QUnit.test(
 		assert.strictEqual(placeholderInConfigure, true, "configure sees the placeholder");
 		assert.deepEqual(
 			dialog.getContent().map((c) => c.getId()),
-			[resolved.getId(), extra.getId()],
+			[before.getId(), resolved.getId(), after.getId()],
 			"Resolved content took the placeholder's slot",
 		);
-		assert.strictEqual(extra.isDestroyed(), false, "configure's control is alive");
+		assert.strictEqual(before.isDestroyed(), false, "configure's prepended control is alive");
+		assert.strictEqual(after.isDestroyed(), false, "configure's appended control is alive");
 
 		provider.destroy();
 		view.destroy();
@@ -1246,7 +1249,8 @@ function _typeCheckDiscriminatedUnion(): void {
 	};
 	void undockedPopover;
 
-	// configure receives the overlay type the variant builds; enum fields take string literals.
+	// configure and onAfterOpen receive the overlay type the variant builds (sap.m.Dialog has no
+	// showArrow); enum fields take string literals.
 	const popover: DialogOpenProperties = {
 		id: "x",
 		owner: {} as View,
@@ -1254,9 +1258,18 @@ function _typeCheckDiscriminatedUnion(): void {
 		overlayType: "Popover",
 		dockingControl: {} as Control,
 		placement: "Bottom",
-		// @ts-expect-error - sap.m.Popover has no draggable property
-		configure: (overlay) => overlay.setDraggable(true),
+		configure: (overlay) => overlay.setShowArrow(false),
 	};
 	void popover;
+
+	const responsivePopover: DialogOpenProperties = {
+		id: "x",
+		owner: {} as View,
+		content: "z",
+		overlayType: "ResponsivePopover",
+		dockingControl: {} as Control,
+		onAfterOpen: (overlay) => overlay.setShowArrow(false),
+	};
+	void responsivePopover;
 }
 void _typeCheckDiscriminatedUnion;
