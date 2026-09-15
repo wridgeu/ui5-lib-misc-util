@@ -207,11 +207,6 @@ export default class DialogProgrammatic extends BaseController {
 						model.setProperty("/emailState", emailState);
 
 						if (name && email) {
-							Log.info(
-								`Submit: name=${name} email=${email}`,
-								undefined,
-								"DialogProgrammatic",
-							);
 							close();
 						}
 					},
