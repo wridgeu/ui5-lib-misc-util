@@ -943,7 +943,14 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		if (!this._dialog) return;
 		this._dialog.destroy();
 		this._dialog = null;
-		this._props.onDestroy?.();
+		try {
+			this._props.onDestroy?.();
+		} catch (error) {
+			Log.getLogger("ui5.misc.util.dialog.DialogProvider").error(
+				`onDestroy for dialog "${this._dialogId}" threw`,
+				error instanceof Error ? error.stack || error.message : String(error),
+			);
+		}
 	}
 
 	private _hasCloseMethod(): boolean {

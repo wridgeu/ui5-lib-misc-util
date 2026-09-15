@@ -849,6 +849,55 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"DialogManager evicts a destroy-mode content dialog whose onDestroy throws",
+	async (assert: Assert) => {
+		const view = createOwnerView();
+		const manager = new DialogManager(createOwnerComponent());
+		const props = {
+			id: "boom",
+			owner: view as unknown as View,
+			cacheMode: "destroy",
+			content: "x",
+			onDestroy: () => {
+				throw new Error("boom");
+			},
+		} as DialogOpenProperties;
+		// Logger#error delegates to the static Log.error; see the warning test above.
+		const errors: string[] = [];
+		const originalError = Log.error.bind(Log);
+		Log.error = ((msg: string, _details?: string, component?: string) => {
+			if (component === "ui5.misc.util.dialog.DialogProvider") errors.push(msg);
+		}) as typeof Log.error;
+		try {
+			const provider = manager.open(props);
+			const opened = new Promise<void>((r) => provider.on("afterOpen", () => r()));
+			const closed = new Promise<void>((r) => provider.on("afterClose", () => r()));
+			await opened;
+			provider.close();
+			await closed;
+
+			const managerInternals = manager as unknown as {
+				_dialogs: Map<string, unknown>;
+				_openOrder: string[];
+			};
+			assert.strictEqual(managerInternals._dialogs.size, 0, "Provider evicted");
+			assert.strictEqual(managerInternals._openOrder.length, 0, "Open-order stack empty");
+			assert.strictEqual(errors.length, 1, "The throw is logged");
+			assert.strictEqual(
+				manager.open(props) !== provider,
+				true,
+				"A later open() builds a fresh provider",
+			);
+
+			manager.destroy();
+		} finally {
+			Log.error = originalError;
+		}
+		view.destroy();
+	},
+);
+
 QUnit.test("accepts content: string and wraps it in sap.m.Text", async (assert: Assert) => {
 	const view = createOwnerView();
 	const provider = openProvider(view, {
