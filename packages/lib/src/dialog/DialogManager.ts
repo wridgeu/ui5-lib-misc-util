@@ -125,11 +125,9 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 		}
 		const dialogId = DialogProvider.createDialogId(props);
 
-		const cacheMode = props.cacheMode;
-
 		const cached = this._dialogs.get(dialogId);
 		if (cached) {
-			if (cacheMode === "reuse") {
+			if (cached.getCacheMode() === "reuse") {
 				cached.updateData(props.data ?? null);
 				cached.open().catch((error: unknown) => {
 					Log.getLogger("ui5.misc.util.dialog.DialogManager").error(
@@ -172,7 +170,7 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 		});
 		this._trackOpen(dialogId);
 
-		if (cacheMode === "reuse") {
+		if (dialogProvider.getCacheMode() === "reuse") {
 			dialogProvider.attachEvent("CLOSE", () => this._onDialogClose(dialogId));
 		} else {
 			dialogProvider.attachEventOnce("CLOSE", () => this._onDialogClose(dialogId));

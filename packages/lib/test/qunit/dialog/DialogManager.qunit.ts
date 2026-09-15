@@ -413,6 +413,75 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"a repeat open without cacheMode re-opens a cached reuse provider with the new data",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const openStub = DialogProvider.prototype.open as sinon.SinonStub;
+		const updateDataSpy = this.spy(DialogProvider.prototype, "updateData");
+		const owner = makeMockOwner();
+
+		const first = reuseManager.open({
+			id: "filterDialog",
+			owner,
+			data: { filter: "A" },
+			fragmentName: "Filter",
+			cacheMode: "reuse",
+		});
+		providerInternals(first).fireEvent("CLOSE");
+
+		const second = reuseManager.open({
+			id: "filterDialog",
+			owner,
+			data: { filter: "B" },
+			fragmentName: "Filter",
+		});
+
+		assert.ok(second === first, "Second open() returns the cached provider");
+		assert.strictEqual(openStub.callCount, 2, "The cached provider is re-opened");
+		assert.strictEqual(updateDataSpy.callCount, 1, "updateData is invoked once");
+		assert.deepEqual(
+			updateDataSpy.firstCall?.args[0],
+			{ filter: "B" },
+			"updateData receives the new data payload",
+		);
+	},
+);
+
+QUnit.test(
+	"a repeat open with cacheMode reuse does not re-open a cached destroy provider",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const openStub = DialogProvider.prototype.open as sinon.SinonStub;
+		const updateDataSpy = this.spy(DialogProvider.prototype, "updateData");
+		const owner = makeMockOwner();
+
+		const first = reuseManager.open({
+			id: "orderDetails",
+			owner,
+			fragmentName: "Order",
+			cacheMode: "destroy",
+		});
+		const second = reuseManager.open({
+			id: "orderDetails",
+			owner,
+			fragmentName: "Order",
+			cacheMode: "reuse",
+		});
+
+		assert.ok(second === first, "Second open() returns the cached provider");
+		assert.strictEqual(
+			openStub.callCount,
+			1,
+			"The open destroy-mode provider is not re-opened",
+		);
+		assert.strictEqual(updateDataSpy.callCount, 0, "updateData is not invoked");
+		assert.strictEqual(
+			internals(reuseManager)._dialogs.size,
+			1,
+			"Only one provider is tracked",
+		);
+	},
+);
+
 // ============================================================
 // Module: DialogManager - open() creates new provider in destroy mode initial call
 // ============================================================
