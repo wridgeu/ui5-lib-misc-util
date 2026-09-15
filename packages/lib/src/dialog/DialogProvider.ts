@@ -69,16 +69,11 @@ interface BaseDialogOpenProperties {
 	 *   Useful when a popover docks to a control whose binding context
 	 *   already carries the data the popover should bind to. The overlay
 	 *   then shares the docking control's lifetime: destroying the control
-	 *   destroys the overlay without `afterClose`, and the provider is not
-	 *   notified. `onDestroy` does not run, pending `once()` promises do not
-	 *   settle, and `DialogManager` keeps the id registered until the manager
-	 *   is destroyed. In destroy mode, later `open()` calls with that id
-	 *   return the dead provider and show nothing, and `closeLatest()` throws
-	 *   when it reaches that id; in reuse mode, the next `open()` fails and
-	 *   evicts the provider. Close the overlay before the docking control can
-	 *   be destroyed, or keep the default `"owner"`. Requires
-	 *   `dockingControl` to be passed; if it is omitted, `addDependent()`
-	 *   is not called and the result is the same as `"none"`.
+	 *   destroys the overlay without `afterClose`, so the provider never
+	 *   closes and `DialogManager` keeps a dead entry for that id. Close the
+	 *   overlay before the docking control can be destroyed, or keep the
+	 *   default `"owner"`. Requires `dockingControl`; without it the result
+	 *   is the same as `"none"`.
 	 * - `"none"`: `addDependent()` is not called at all. The dialog has no
 	 *   parent in the control hierarchy, so view-level models do not
 	 *   propagate. The consumer must call `setModel()` explicitly on the
@@ -513,10 +508,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					this._detachPendingOnceHandlers();
 				}
 
-				for (const handler of this._deferredEventHandlers) {
-					this._attachDeferredHandler(handler);
-				}
-				this._deferredEventHandlers = [];
+				this._attachDeferredHandlers();
 
 				this._openOverlay();
 				this._isOpened = true;
@@ -619,10 +611,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 
 				this._attachUnifiedCloseListener(overlay);
 
-				for (const handler of this._deferredEventHandlers) {
-					this._attachDeferredHandler(handler);
-				}
-				this._deferredEventHandlers = [];
+				this._attachDeferredHandlers();
 
 				if (this._cancelPending) {
 					// close() arrived during an await above: end the cycle unshown.
@@ -704,10 +693,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 
 			this._attachUnifiedCloseListener(this._dialog);
 
-			for (const handler of this._deferredEventHandlers) {
-				this._attachDeferredHandler(handler);
-			}
-			this._deferredEventHandlers = [];
+			this._attachDeferredHandlers();
 
 			this._openOverlay();
 
@@ -732,6 +718,13 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		} finally {
 			this._isOpening = false;
 		}
+	}
+
+	private _attachDeferredHandlers(): void {
+		for (const handler of this._deferredEventHandlers) {
+			this._attachDeferredHandler(handler);
+		}
+		this._deferredEventHandlers = [];
 	}
 
 	/**
