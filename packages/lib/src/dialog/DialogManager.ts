@@ -85,18 +85,21 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	}
 
 	/**
-	 * Opens a dialog/popover from a fragment or inline content. If a cached provider
-	 * exists for the same ID and `cacheMode` is "reuse", the existing instance
-	 * is re-opened with updated data. Otherwise, a new provider is created.
+	 * Opens a dialog/popover from a fragment or inline content. If a provider is
+	 * already cached for the same ID, that provider is returned; when its
+	 * `cacheMode` is "reuse" it is first re-opened with updated data. A new
+	 * provider is created only when none is cached for the ID.
 	 * A call that hits a cached provider applies at most its `data`; every other
 	 * property (fragment, content factory, callbacks, buttons) comes from the
 	 * call that created the provider.
 	 *
 	 * Calling `open()` again with the same `id` while the first call is still
 	 * opening returns the in-flight provider rather than starting a second
-	 * load. In `cacheMode: "destroy"` the second call's `data` is
-	 * therefore dropped on the floor; in `cacheMode: "reuse"` `updateData()`
-	 * is applied to the in-flight provider before the load completes. This
+	 * open. In `cacheMode: "destroy"` the second call's `data` is therefore
+	 * dropped on the floor. In `cacheMode: "reuse"` it reaches `onData` only if
+	 * that open has not called `onData` yet, i.e. while it waits on
+	 * `lazyLibraries`, a running close animation, or a fragment's first
+	 * controller and fragment load; otherwise it is dropped too. This
 	 * shape is the safer default for FLP back-button and double-tap patterns;
 	 * consumers that need a guaranteed-fresh open should wait for the previous
 	 * cycle to close first, e.g. `await provider.once("CLOSE").catch(() => undefined)`

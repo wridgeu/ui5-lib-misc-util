@@ -335,7 +335,7 @@ The fragment gives its root a local id (`<Dialog id="dialog">`) and binds its bu
 
 Use UI5's native paths first; the provider does not add a layer for this:
 
-1. **Declarative `initialFocus`.** Set the association on the overlay control in the XML fragment, e.g. `<Dialog initialFocus="scannerInput"> ... </Dialog>`. UI5 runs `_setInitialFocus()` after the open animation completes, so timing is correct without any controller code.
+1. **Declarative `initialFocus`.** Set the association on the overlay control in the XML fragment, e.g. `<Dialog initialFocus="scannerInput"> ... </Dialog>`. UI5 runs `_setInitialFocus()` after the open animation completes, so timing is correct without any controller code. In content mode there is no fragment: set it in `configure`, e.g. `configure: (dialog) => dialog.setInitialFocus(nameInput)`, where `nameInput` is created by a synchronous `content` factory (the factory runs before `configure`).
 2. **Auto-fallback.** If `initialFocus` is omitted, the dialog focuses the first focusable element in its content area, then `beginButton`, then `endButton`. Sufficient for most form dialogs with a single primary input.
 3. **Dynamic target.** When the focus target depends on data (e.g. focus the scanner input only when the order has zero items, otherwise focus the first list row), wire `provider.on("afterOpen", ...)` after the `open()` call. `afterOpen` fires after the open animation completes and after UI5's own focus assignment, so a `focus()` call there sticks.
 4. **Do not use `onAfterRendering`.** It runs synchronously after `dialog.open()` is called, _before_ the animation completes and _before_ UI5's `_setInitialFocus()`. Anything you focus there gets overwritten by UI5 moments later.
@@ -346,9 +346,9 @@ For trivial popups and dynamic content where authoring a fragment file plus an `
 
 `content` is a string or a factory returning a control, an array of controls, a string, or a Promise of any of those. The provider calls the factory as the owner component each time it builds the overlay: on every open in `cacheMode: "destroy"`, on the first open only in `cacheMode: "reuse"`.
 
-Trivial confirm:
-
 Enum-typed fields (`type`, `placement`, `state`) accept the enum value or its string literal: `ButtonType.Reject` and `"Reject"` are equivalent. The enums are named exports of `sap/m/library` and `sap/ui/core/library` (`import { ButtonType, PlacementType } from "sap/m/library";`).
+
+Trivial confirm:
 
 ```ts
 const provider = this.dialogManager.open({
@@ -400,7 +400,7 @@ this.dialogManager.open({
 });
 ```
 
-`"Popover"` and `"ResponsivePopover"` require `dockingControl`: the type rejects a popover without one, and `open()` rejects at runtime. Like every overlay, a popover becomes a dependent of `owner` by default (`dependentTarget: "owner"`). Pass `dependentTarget: "control"` to inherit the docking control's models and binding context instead; the overlay then shares that control's lifetime, so destroying the control destroys the overlay without a close event.
+`"Popover"` and `"ResponsivePopover"` require `dockingControl`: the type rejects a popover without one, and `open()` rejects at runtime. Like every overlay, a popover becomes a dependent of `owner` by default (`dependentTarget: "owner"`). Pass `dependentTarget: "control"` to inherit the docking control's models and binding context instead; the overlay then shares that control's lifetime, so destroying the control destroys the overlay without `afterClose`. The provider is not notified: `onDestroy` does not run, pending `once()` promises do not settle, and `DialogManager` keeps the id registered until the manager is destroyed. In destroy mode, later `open()` calls with that id return the dead provider and show nothing, and `closeLatest()` throws when it reaches that id; in reuse mode, the next `open()` fails and evicts the provider. Close the overlay before the docking control can be destroyed, or keep the default `"owner"`.
 
 A factory may return a Promise. The overlay then opens immediately with a `sap.m.BusyIndicator` in its content area; the title, footer buttons and Escape stay usable while it loads. The resolved controls replace the indicator, or are destroyed if the overlay is gone by then (closed in destroy mode, or destroyed). A rejection removes the indicator, leaves the content area empty, and logs the error via `sap/base/Log`; catch inside the factory to render a fallback instead.
 
@@ -421,7 +421,7 @@ Constraints:
 - A string, passed as `content` or produced by the factory, is wrapped in `new Text({ text })`. Return a control when you need something else (e.g. `FormattedText` for HTML, `Label` for a label role).
 - `title`, button `text`, and string content are constructor settings, so UI5's binding parser processes them like any other: `{i18n>foo}` resolves against the dialog's inherited model context, and a literal `{` starts a binding (an unbalanced one makes `open()` fail). Wrap literal or user-supplied text in `ManagedObject.escapeSettingsValue()` (`sap/ui/base/ManagedObject`), e.g. `title: ManagedObject.escapeSettingsValue(order.name)`.
 - The provider owns the controls the factory returns and destroys them with the overlay. Build fresh controls in the factory instead of handing back instances cached from an earlier call.
-- The provider does not prefix content control IDs. Fixed IDs collide as soon as two overlays built with them are alive at once (two dialog `id`s sharing a content builder, or two instances of the owner view); rely on generated IDs or `owner.createId(...)`.
+- The provider does not prefix content control IDs. Fixed IDs collide as soon as two overlays built with them are alive at once (two dialog `id`s sharing a content builder, or two instances of the owner view); rely on generated IDs. If you need fixed IDs, make them unique per dialog and per owner, e.g. ``owner.createId(`${id}-nameInput`)`` with the dialog `id` passed into the builder. `owner.createId("nameInput")` alone only separates owner-view instances, not two dialogs opened from the same view.
 - `open()` with an `id` the manager still has cached (a destroy-mode dialog until it closes, a reuse-mode dialog until the manager is destroyed) applies at most the new `data`; `content`, `title`, callbacks and every other property come from the call that created the provider.
 - `sap.m.Popover` renders `beginButton` / `endButton` in its header, not a footer, so content mode does not accept them for `overlayType: "Popover"`. For header buttons call `setBeginButton` / `setEndButton` in `configure(overlay)`; for footer buttons set a `footer` there, or switch to `overlayType: "ResponsivePopover"`, which renders them in a footer.
 - Reuse mode without `onData` is legal (for example for a static help dialog). The provider logs a one-time warning so the responsibility for inter-cycle state reset is visible.
@@ -430,7 +430,7 @@ Constraints:
 
 In addition to `onData` (per-open data load / reset, awaited before the overlay opens), content mode exposes two more callbacks:
 
-- `onAfterOpen(overlay)`: fires after the open animation completes, once per real open. A reuse-mode reopen after a close fires it again; calling `open()` while the overlay is already open or opening does not. Use for post-open instrumentation or to focus a control dynamically when the declarative `initialFocus` association on the shell is not enough.
+- `onAfterOpen(overlay)`: fires after the open animation completes, once per real open. A reuse-mode reopen after a close fires it again; calling `open()` while the overlay is already open or opening does not. Use for post-open instrumentation or to focus a control dynamically when `initialFocus` set in `configure` is not enough.
 - `onDestroy()`: runs whenever the provider destroys the overlay: after every close in `cacheMode: "destroy"`, and on `provider.destroy()` while an overlay is alive, which in `cacheMode: "reuse"` is the only time (through `DialogManager`, at manager teardown). Cleanup hook for caller-owned state tied to the overlay (held references, timers, listeners). For per-close cleanup in either cache mode, listen to the overlay's native `afterClose`: `provider.on("afterClose", ...)` for the current cycle, `provider.onPersistent("afterClose", ...)` for every cycle. `provider.on("CLOSE", ...)` does not work here: `on()` attaches to the overlay, and the overlay never fires `CLOSE`.
 
 #### Severity styling

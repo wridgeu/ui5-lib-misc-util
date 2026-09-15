@@ -74,7 +74,14 @@ interface BaseDialogOpenProperties {
 	 *   Useful when a popover docks to a control whose binding context
 	 *   already carries the data the popover should bind to. The overlay
 	 *   then shares the docking control's lifetime: destroying the control
-	 *   destroys the overlay without a close event. Requires
+	 *   destroys the overlay without `afterClose`, and the provider is not
+	 *   notified. `onDestroy` does not run, pending `once()` promises do not
+	 *   settle, and `DialogManager` keeps the id registered until the manager
+	 *   is destroyed. In destroy mode, later `open()` calls with that id
+	 *   return the dead provider and show nothing, and `closeLatest()` throws
+	 *   when it reaches that id; in reuse mode, the next `open()` fails and
+	 *   evicts the provider. Close the overlay before the docking control can
+	 *   be destroyed, or keep the default `"owner"`. Requires
 	 *   `dockingControl` to be passed; if it is omitted, `addDependent()`
 	 *   is not called and the result is the same as `"none"`.
 	 * - `"none"`: `addDependent()` is not called at all. The dialog has no
@@ -197,8 +204,8 @@ interface ContentDialogOpenPropertiesBase<
 
 	/**
 	 * Fires after the overlay's open animation completes. Use this for focus
-	 * management or post-open instrumentation. Prefer the declarative
-	 * `initialFocus` association via `configure` for static focus targets.
+	 * management or post-open instrumentation. Prefer setting `initialFocus`
+	 * in `configure` for static focus targets.
 	 */
 	onAfterOpen?: (overlay: Overlay) => void;
 
@@ -249,7 +256,12 @@ export type ContentDialogOpenProperties =
 /** Properties passed to DialogManager.open() to configure and open a dialog. */
 export type DialogOpenProperties = FragmentDialogOpenProperties | ContentDialogOpenProperties;
 
-/** Narrows open properties to the content-mode variant. */
+/**
+ * Narrows open properties to the content-mode variant.
+ *
+ * @internal Exported so DialogManager can share the discriminator; not part of
+ *   the consumer API and may change without a semver major bump.
+ */
 export function isContentProps(props: DialogOpenProperties): props is ContentDialogOpenProperties {
 	return "content" in props && props.content !== undefined;
 }
