@@ -21,7 +21,6 @@ import type AbstractDialogController from "./AbstractDialogController";
 export interface ContentButtonConfig {
 	/** Button label. Binding-parsed like `title`. */
 	text: string;
-	/** UI5 ButtonType. */
 	type?: ButtonType | keyof typeof ButtonType;
 	/**
 	 * Press handler. Receives the original `press` event and a `close` helper
@@ -38,7 +37,7 @@ interface BaseDialogOpenProperties {
 	 * via the dependent chain and scopes the dialog ID.
 	 */
 	owner: View;
-	/** Data to pass to the dialog controller's onData() */
+	/** Data passed to `onData()` */
 	data?: object | null;
 	/** Control to dock a Popover/ResponsivePopover to (required for those; `open()` rejects without it) */
 	dockingControl?: Control;
@@ -50,14 +49,13 @@ interface BaseDialogOpenProperties {
 	/**
 	 * Cache mode: "destroy" recreates the overlay (and, in fragment mode,
 	 * the fragment and controller) on each open; "reuse" caches the
-	 * instance and only re-invokes the per-open reset hook between opens.
+	 * instance and only re-invokes `onData()` between opens.
 	 *
 	 * Reuse mode preserves form state by design: two-way bound model values,
 	 * input contents, scroll positions, and any DOM-only state (validation
 	 * markers, expanded sections, selected items) survive a close/reopen
-	 * cycle. In fragment mode `onInit()` runs only on the first open and
-	 * `onData(data)` runs on every open as the explicit reset point; in
-	 * content mode `onData` (top-level callback) plays the same role. Pick
+	 * cycle. A fragment controller's `onInit()` runs only on the first open;
+	 * `onData()` runs on every open and is the explicit reset point. Pick
 	 * "destroy" when recreate-everything semantics fit; pick "reuse" when
 	 * carrying state across opens is the goal.
 	 */
@@ -126,8 +124,7 @@ export interface FragmentDialogOpenProperties extends BaseDialogOpenProperties {
 	fragmentName: string;
 	/** Controller name relative to component namespace + controllerBasePath (omit to use parent controller) */
 	controllerName?: string;
-	// Discriminator pins: fragment mode forbids the content-mode fields at
-	// the top level so the union narrows correctly on `"content" in props`.
+	// Discriminator pins: fragment mode has no content-mode fields.
 	content?: never;
 	overlayType?: never;
 	title?: never;
@@ -160,17 +157,14 @@ interface ContentDialogOpenPropertiesBase<
 	 * first open in reuse mode), and the provider destroys the returned
 	 * controls with the overlay.
 	 *
-	 * Strings are wrapped in a `sap.m.Text` automatically. Binding expressions
-	 * in string content (e.g. `{i18n>foo}`) resolve through UI5's standard
-	 * property-binding parser via the dialog's inherited model context. Wrap
-	 * literal or user-supplied text in `ManagedObject.escapeSettingsValue()`.
+	 * Strings are wrapped in a `sap.m.Text` and binding-parsed like `title`;
+	 * wrap literal or user-supplied text in `ManagedObject.escapeSettingsValue()`.
 	 *
-	 * When the factory returns a Promise, the overlay opens immediately with a
-	 * `sap.m.BusyIndicator` in the content area; title, footer buttons and
-	 * Escape stay usable. The resolved controls take the indicator's place, or
-	 * are destroyed if the overlay is gone by then. On rejection the indicator
-	 * is removed and the error is logged. Use `onData` for per-open async
-	 * refresh in reuse mode.
+	 * A returned Promise does not delay the open: the overlay shows a
+	 * `sap.m.BusyIndicator` in the content area, with title, footer buttons and
+	 * Escape usable. The resolved controls replace the indicator, or are
+	 * destroyed if the overlay is gone by then. On rejection the indicator is
+	 * removed and the error is logged.
 	 */
 	content: string | (() => ContentValue | Promise<ContentValue>);
 
@@ -188,24 +182,21 @@ interface ContentDialogOpenPropertiesBase<
 	contentHeight?: string;
 
 	/**
-	 * Escape hatch invoked after the lib instantiates the overlay shell,
-	 * before `open()` is called. Use for arbitrary property assignments
-	 * (e.g. `draggable`, `resizable`) not exposed in the core shell config.
-	 * Do not call `open` or `close` from inside `configure`.
+	 * Called with the built overlay before it opens, for settings the shorthand
+	 * does not cover (e.g. `draggable`, `resizable`). Do not call `open` or
+	 * `close` from it.
 	 */
 	configure?: (overlay: Overlay) => void;
 
 	/**
-	 * Async data load / per-open reset. Replaces `AbstractDialogController.onData`
-	 * in content mode. In `cacheMode: "reuse"` this runs on every open and is
-	 * the explicit reset point.
+	 * Content-mode counterpart of `AbstractDialogController.onData`: awaited
+	 * before every open, and the reset point in `cacheMode: "reuse"`.
 	 */
 	onData?: (data: object | null) => void | Promise<void>;
 
 	/**
-	 * Fires after the overlay's open animation completes. Use this for focus
-	 * management or post-open instrumentation. Prefer setting `initialFocus`
-	 * in `configure` for static focus targets.
+	 * Fires after the overlay's open animation completes. For a static focus
+	 * target, set `initialFocus` in `configure` instead.
 	 */
 	onAfterOpen?: (overlay: Overlay) => void;
 
@@ -263,7 +254,7 @@ export type DialogOpenProperties = FragmentDialogOpenProperties | ContentDialogO
  *   the consumer API and may change without a semver major bump.
  */
 export function isContentProps(props: DialogOpenProperties): props is ContentDialogOpenProperties {
-	return "content" in props && props.content !== undefined;
+	return props.content !== undefined;
 }
 
 /**
@@ -428,14 +419,8 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			owner: props.owner,
 		});
 		this._props = props;
-		if (isContentProps(props)) {
-			// Content mode: no fragment / controller modules to resolve.
-			this._dialogModuleId = "";
-			this._controllerModuleId = undefined;
-		} else {
-			this._dialogModuleId = props.fragmentName;
-			this._controllerModuleId = props.controllerName;
-		}
+		this._dialogModuleId = props.fragmentName ?? "";
+		this._controllerModuleId = props.controllerName;
 		this._owner = props.owner;
 		this._dockingControl = props.dockingControl;
 		this._data = props.data ?? null;
@@ -472,6 +457,8 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		this._isOpening = true;
 
 		try {
+			const props = this._props;
+
 			if (this._closing && this._cacheMode === "reuse" && this._dialog) {
 				// Close animation still running: sap.m would re-open after the old
 				// cycle's afterClose, which would then end the new cycle. End the old
@@ -492,15 +479,10 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				if (this._destroyed) return;
 			}
 
-			// Reuse mode is keyed off the cached dialog only. Content mode and
-			// fragments without `controllerName` have no controller, and must
-			// short-circuit just like the controllerful path; otherwise the
-			// overlay is rebuilt on each reopen next to the cached one.
 			if (this._cacheMode === "reuse" && this._dialog) {
 				this._closeFired = false;
 				this._exitCalled = false;
 
-				const props = this._props;
 				if (isContentProps(props)) {
 					if (props.onData) {
 						await props.onData(this._data);
@@ -559,7 +541,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			this._closeFired = false;
 			this._exitCalled = false;
 
-			const props = this._props;
 			if (isContentProps(props)) {
 				// Like the fragment path, build as the owner component so the
 				// content, the shell, and the controls they create get an owner.
@@ -575,6 +556,16 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				let focusShellWhilePending = false;
 				if (pendingContent) {
 					const placeholder = overlay.getContent()[0];
+					const removePlaceholder = () => {
+						if (focusShellWhilePending && !overlay.isDestroyed()) {
+							overlay.setInitialFocus("");
+						}
+						// Removing the focused placeholder DOM would autoclose a popover.
+						if (placeholder.getDomRef()?.contains(document.activeElement)) {
+							overlay.focus();
+						}
+						placeholder.destroy();
+					};
 					// Attached before any early return so late content is always handled.
 					pendingContent
 						.then((value) => {
@@ -584,24 +575,13 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 								for (const c of controls) c.destroy();
 								return;
 							}
-							if (focusShellWhilePending) overlay.setInitialFocus("");
 							const index = overlay.indexOfContent(placeholder);
-							// Removing the focused placeholder DOM would autoclose a popover.
-							if (placeholder.getDomRef()?.contains(document.activeElement)) {
-								overlay.focus();
-							}
-							placeholder.destroy();
+							removePlaceholder();
 							controls.forEach((c, i) => overlay.insertContent(c, index + i));
 						})
 						// Also catches a throw while wrapping or inserting the resolved value.
 						.catch((error: unknown) => {
-							if (focusShellWhilePending && !overlay.isDestroyed()) {
-								overlay.setInitialFocus("");
-							}
-							if (placeholder.getDomRef()?.contains(document.activeElement)) {
-								overlay.focus();
-							}
-							placeholder.destroy();
+							removePlaceholder();
 							Log.getLogger("ui5.misc.util.dialog.DialogProvider").error(
 								`Content for dialog "${this._dialogId}" failed to load`,
 								error instanceof Error
@@ -616,27 +596,23 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					| ((overlay: OverlayControl) => void)
 					| undefined;
 				if (onAfterOpen) {
-					this._dialog.attachEvent("afterOpen", (event: Event) =>
-						onAfterOpen(event.getSource() as OverlayControl),
-					);
+					overlay.attachEvent("afterOpen", () => onAfterOpen(overlay));
 				}
 
 				// Before configure/onData so the content's bindings see the inherited models.
 				if (this._dependentTarget === "owner") {
-					this._owner.addDependent(this._dialog);
+					this._owner.addDependent(overlay);
 				} else if (this._dependentTarget === "control" && this._dockingControl) {
-					this._dockingControl.addDependent(this._dialog);
+					this._dockingControl.addDependent(overlay);
 				}
 
-				(props.configure as ((overlay: OverlayControl) => void) | undefined)?.(
-					this._dialog,
-				);
+				(props.configure as ((overlay: OverlayControl) => void) | undefined)?.(overlay);
 				if (this._destroyed) return;
 
-				if (pendingContent && !this._dialog.getInitialFocus()) {
+				if (pendingContent && !overlay.getInitialFocus()) {
 					// UI5 would focus the placeholder's block layer, which swallows Escape.
 					focusShellWhilePending = true;
-					this._dialog.setInitialFocus(this._dialog);
+					overlay.setInitialFocus(overlay);
 				}
 
 				if (props.onData) {
@@ -644,7 +620,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					if (this._destroyed) return;
 				}
 
-				this._attachUnifiedCloseListener();
+				this._attachUnifiedCloseListener(overlay);
 
 				for (const handler of this._deferredEventHandlers) {
 					this._attachDeferredHandler(handler);
@@ -729,7 +705,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				this._controller.onBeforeRendering();
 			}
 
-			this._attachUnifiedCloseListener();
+			this._attachUnifiedCloseListener(this._dialog);
 
 			for (const handler of this._deferredEventHandlers) {
 				this._attachDeferredHandler(handler);
@@ -820,78 +796,40 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		this._pendingOnceRegistrations = [];
 	}
 
-	/**
-	 * Normalises a synchronous content value into the array shape UI5 expects
-	 * on the overlay's content aggregation. Strings are wrapped in a
-	 * `sap.m.Text`; everything else is passed through (single control wrapped
-	 * in a one-element array).
-	 */
 	private _normalizeContentValue(value: ContentValue): Control[] {
 		if (typeof value === "string") return [new Text({ text: value })];
 		return Array.isArray(value) ? value : [value];
 	}
 
-	/**
-	 * Builds the overlay control instance from content-mode open properties
-	 * around the given content controls.
-	 */
 	private _buildOverlay(props: ContentDialogOpenProperties, content: Control[]): OverlayControl {
-		const overlayType = props.overlayType ?? "Dialog";
+		const { title, contentWidth, contentHeight } = props;
+		const shell = { id: this._dialogId, title, contentWidth, contentHeight, content };
 
-		if (overlayType === "Dialog") {
-			const dialogProps = props as ContentDialogOpenPropertiesDialog;
-			return new Dialog({
-				id: this._dialogId,
-				title: dialogProps.title,
-				state: dialogProps.state,
-				contentWidth: dialogProps.contentWidth,
-				contentHeight: dialogProps.contentHeight,
-				content,
-				beginButton: dialogProps.beginButton
-					? this._buildButton(dialogProps.beginButton)
-					: undefined,
-				endButton: dialogProps.endButton
-					? this._buildButton(dialogProps.endButton)
-					: undefined,
-			});
+		if (props.overlayType === "Popover") {
+			return new Popover({ ...shell, placement: props.placement });
 		}
 
-		if (overlayType === "Popover") {
-			const popoverProps = props as ContentDialogOpenPropertiesPopover;
-			return new Popover({
-				id: this._dialogId,
-				title: popoverProps.title,
-				placement: popoverProps.placement,
-				contentWidth: popoverProps.contentWidth,
-				contentHeight: popoverProps.contentHeight,
-				content,
-			});
-		}
-
-		if (overlayType === "ResponsivePopover") {
-			const rpProps = props as ContentDialogOpenPropertiesResponsivePopover;
+		if (props.overlayType === "ResponsivePopover") {
 			return new ResponsivePopover({
-				id: this._dialogId,
-				title: rpProps.title,
-				placement: rpProps.placement,
-				contentWidth: rpProps.contentWidth,
-				contentHeight: rpProps.contentHeight,
-				content,
-				beginButton: rpProps.beginButton
-					? this._buildButton(rpProps.beginButton)
-					: undefined,
-				endButton: rpProps.endButton ? this._buildButton(rpProps.endButton) : undefined,
+				...shell,
+				placement: props.placement,
+				beginButton: props.beginButton ? this._buildButton(props.beginButton) : undefined,
+				endButton: props.endButton ? this._buildButton(props.endButton) : undefined,
 			});
 		}
 
-		throw new Error(`DialogProvider: unknown overlayType "${overlayType as string}"`);
+		const overlayType: string = props.overlayType ?? "Dialog";
+		if (overlayType !== "Dialog") {
+			throw new Error(`DialogProvider: unknown overlayType "${overlayType}"`);
+		}
+		return new Dialog({
+			...shell,
+			state: props.state,
+			beginButton: props.beginButton ? this._buildButton(props.beginButton) : undefined,
+			endButton: props.endButton ? this._buildButton(props.endButton) : undefined,
+		});
 	}
 
-	/**
-	 * Builds a sap.m.Button from a content-mode button shorthand. The press
-	 * handler receives the original press event and a close helper bound to
-	 * this provider's close().
-	 */
 	private _buildButton(config: ContentButtonConfig): Button {
 		const { press } = config;
 		return new Button({
@@ -904,12 +842,9 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 
 	/**
 	 * Attaches the unified close-event listeners that translate overlay
-	 * close events into the provider's `onClose()` + `CLOSE` event. Shared
-	 * by fragment-mode and content-mode open paths.
+	 * close events into the provider's `onClose()` + `CLOSE` event.
 	 */
-	private _attachUnifiedCloseListener(): void {
-		// Callers only reach here after `_dialog` is assigned.
-		const dialog = this._dialog!;
+	private _attachUnifiedCloseListener(dialog: OverlayControl): void {
 		if (this._hasCloseMethod()) {
 			dialog.attachEvent("beforeClose", () => {
 				this._closing = true;

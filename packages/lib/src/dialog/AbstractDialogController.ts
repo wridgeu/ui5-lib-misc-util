@@ -75,8 +75,6 @@ export default abstract class AbstractDialogController extends Controller {
 	public abstract onData(data: object | Context | BaseObject | null): void | Promise<void>;
 
 	/**
-	 * Internal: called by `DialogProvider`; do not call directly.
-	 *
 	 * Stores the owner component reference for model and service access.
 	 *
 	 * @param component - The owning UI5 component
@@ -96,8 +94,6 @@ export default abstract class AbstractDialogController extends Controller {
 	}
 
 	/**
-	 * Internal: called by `DialogProvider`; do not call directly.
-	 *
 	 * Stores the fragment ID prefix used for scoped control lookups.
 	 *
 	 * @param id - The fragment-scoped ID prefix
@@ -108,10 +104,10 @@ export default abstract class AbstractDialogController extends Controller {
 	}
 
 	/**
-	 * Internal: called by `DialogProvider`; do not call directly.
+	 * Stores the root control of the loaded fragment.
 	 *
-	 * Stores the root control of the loaded fragment after `Fragment.load()`
-	 * resolves.
+	 * Called by {@link DialogProvider} after `Fragment.load()` resolves. Not
+	 * intended for direct use by subclasses.
 	 *
 	 * @param control - The fragment's root control, or `undefined` to clear
 	 * @internal

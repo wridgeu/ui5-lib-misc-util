@@ -87,8 +87,7 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	/**
 	 * Opens a dialog/popover from a fragment or inline content. If a provider is
 	 * already cached for the same ID, that provider is returned; when its
-	 * `cacheMode` is "reuse" it is first re-opened with updated data. A new
-	 * provider is created only when none is cached for the ID.
+	 * `cacheMode` is "reuse" it is first re-opened with updated data.
 	 * A call that hits a cached provider applies at most its `data`; every other
 	 * property (fragment, content factory, callbacks, buttons) comes from the
 	 * call that created the provider.
@@ -148,9 +147,6 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 			return cached;
 		}
 
-		// Content-mode props carry no fragment module IDs. Pass them through
-		// untouched; only fragment-mode props need module-path resolution
-		// against the component's base paths.
 		const dialogProvider = isContentProps(props)
 			? new DialogProvider(this._ownerComponent, props)
 			: new DialogProvider(this._ownerComponent, {
