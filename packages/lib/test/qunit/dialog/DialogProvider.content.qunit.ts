@@ -542,6 +542,92 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"reuse Dialog re-opened during its close animation ends only the old cycle",
+	async (assert: Assert) => {
+		const view = createOwnerView();
+		const provider = openProvider(view, { cacheMode: "reuse", onData: () => undefined });
+		let closeCount = 0;
+		provider.attachEvent("CLOSE", () => {
+			closeCount += 1;
+		});
+		await provider.open();
+		const dialog = internals(provider)._dialog as Dialog;
+		const waitForOpen = () =>
+			new Promise<void>((r) => dialog.attachEventOnce("afterOpen", () => r()));
+		await waitForOpen();
+
+		let saved = false;
+		let rejected = false;
+		const reopened = waitForOpen();
+		provider.close();
+		void provider.open();
+		provider.once("SAVE").then(
+			() => (saved = true),
+			() => (rejected = true),
+		);
+		await reopened;
+
+		assert.strictEqual(closeCount, 1, "The old cycle fired CLOSE once");
+		assert.strictEqual(
+			(provider as unknown as { _isOpened: boolean })._isOpened,
+			true,
+			"The new cycle is open",
+		);
+		assert.strictEqual(rejected, false, "once() made after open() belongs to the new cycle");
+
+		dialog.fireEvent("SAVE");
+		await Promise.resolve();
+		assert.strictEqual(saved, true, "SAVE reaches the new cycle's once()");
+
+		const closed = new Promise<void>((r) => provider.attachEventOnce("CLOSE", () => r()));
+		provider.close();
+		await closed;
+		assert.strictEqual(closeCount, 2, "Closing the new cycle fires CLOSE");
+
+		provider.destroy();
+		view.destroy();
+	},
+);
+
+QUnit.test(
+	"DialogManager keeps a lazyLibraries reuse dialog re-opened during its close animation tracked",
+	async (assert: Assert) => {
+		const view = createOwnerView();
+		const manager = new DialogManager(createOwnerComponent());
+		const props = {
+			id: "lazyReuse",
+			owner: view as unknown as View,
+			cacheMode: "reuse",
+			content: "x",
+			lazyLibraries: ["sap.m"],
+			onData: () => undefined,
+		} as DialogOpenProperties;
+		const provider = manager.open(props) as DialogProvider;
+		let closeCount = 0;
+		provider.attachEvent("CLOSE", () => {
+			closeCount += 1;
+		});
+		await new Promise<void>((r) => provider.on("afterOpen", () => r()));
+		const dialog = internals(provider)._dialog as Dialog;
+
+		const reopened = new Promise<void>((r) => dialog.attachEventOnce("afterOpen", () => r()));
+		provider.close();
+		manager.open(props);
+		await reopened;
+		assert.strictEqual(closeCount, 1, "The old cycle fired CLOSE once");
+
+		const closed = new Promise<void>((r) => provider.attachEventOnce("CLOSE", () => r()));
+		const closedLatest = manager.closeLatest();
+		assert.strictEqual(closedLatest, true, "closeLatest() finds the re-opened dialog");
+		if (closedLatest) await closed;
+		assert.strictEqual(closeCount, 2, "Closing the re-opened dialog fires CLOSE");
+
+		manager.destroy();
+		view.destroy();
+	},
+);
+
 QUnit.test("reuse mode without onData logs a one-time warning", async (assert: Assert) => {
 	const view = createOwnerView();
 	// `Log.getLogger(name)` returns a fresh Logger instance per call (not

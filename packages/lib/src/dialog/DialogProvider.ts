@@ -353,6 +353,8 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	private _isOpened = false;
 	private _isOpening = false;
 	private _closeFired = false;
+	// From the overlay's beforeClose until the cycle ends.
+	private _closing = false;
 	private _cancelPending = false;
 	private _exitCalled = false;
 	// Set in `destroy()`; checked after every `await` in `open()` so an
@@ -458,6 +460,18 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		this._isOpening = true;
 
 		try {
+			if (this._closing && this._cacheMode === "reuse" && this._dialog) {
+				// Close animation still running: sap.m would re-open after the old
+				// cycle's afterClose, which would then end the new cycle. End the old
+				// cycle now and re-open once the overlay is closed.
+				const overlay = this._dialog;
+				this._endCycle();
+				await new Promise<void>((resolve) =>
+					overlay.attachEventOnce("afterClose", () => resolve()),
+				);
+				if (this._destroyed) return;
+			}
+
 			// Specialist escape hatch: await explicit library loads before the
 			// fragment parser runs. Needed only for libraries with non-trivial
 			// async init (e.g. sap.ui.richtexteditor bundling TinyMCE).
@@ -867,6 +881,9 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		// Callers only reach here after `_dialog` is assigned.
 		const dialog = this._dialog!;
 		if (this._hasCloseMethod()) {
+			dialog.attachEvent("beforeClose", () => {
+				this._closing = true;
+			});
 			if (!this._closeEvents.includes("afterClose")) {
 				this._closeEvents.push("afterClose");
 			}
@@ -888,6 +905,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 
 	/** Ends the current cycle once: runs `onClose()`, then fires the provider's `CLOSE`. */
 	private _endCycle(): void {
+		this._closing = false;
 		if (this._closeFired) return;
 		this._closeFired = true;
 		this.onClose();
