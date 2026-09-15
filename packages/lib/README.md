@@ -367,35 +367,6 @@ this.dialogManager.open({
 });
 ```
 
-Reuse mode with per-open reset:
-
-```ts
-this.dialogManager.open({
-	id: "editOrder",
-	owner: this.getView(),
-	data: { orderId: "4711" },
-	content: () => this._buildOrderForm(),
-	title: "Edit order",
-	cacheMode: "reuse",
-	onData: (data) => this._loadOrder(data),
-	onDestroy: () => this._clearOrderForm(),
-});
-```
-
-Popover anchored to a control:
-
-```ts
-this.dialogManager.open({
-	id: "rowDetails",
-	owner: this.getView(),
-	dockingControl: button,
-	content: () => new Text({ text: "Quick info." }),
-	title: "Row details",
-	overlayType: "Popover",
-	placement: "Bottom",
-});
-```
-
 `"Popover"` and `"ResponsivePopover"` require `dockingControl`: the type rejects a popover without one, and `open()` rejects at runtime. Pass `dependentTarget: "control"` to inherit the docking control's models and binding context instead of the owner's; the overlay then shares that control's lifetime, so destroying the control destroys the overlay without `afterClose`. The provider is not notified: `onDestroy` does not run, pending `once()` promises do not settle, and `DialogManager` keeps the id registered until the manager is destroyed. In destroy mode, later `open()` calls with that id return the dead provider and show nothing, and `closeLatest()` throws when it reaches that id; in reuse mode, the next `open()` fails and evicts the provider. Close the overlay before the docking control can be destroyed, or keep the default `"owner"`.
 
 When the factory returns a Promise, the overlay opens immediately with a `sap.m.BusyIndicator` in its content area; the title, footer buttons and Escape stay usable while it loads. The resolved controls replace the indicator, or are destroyed if the overlay is gone by then (closed in destroy mode, or destroyed). A rejection removes the indicator, leaves the content area empty, and logs the error via `sap/base/Log`; catch inside the factory to render a fallback instead.
@@ -420,6 +391,7 @@ Constraints:
 - The provider does not prefix content control IDs. Fixed IDs collide as soon as two overlays built with them are alive at once (two dialog `id`s sharing a content builder, or two instances of the owner view); rely on generated IDs. If you need fixed IDs, make them unique per dialog and per owner, e.g. ``owner.createId(`${id}-nameInput`)`` with the dialog `id` passed into the builder.
 - `open()` with an `id` the manager still has cached (a destroy-mode dialog until it closes, a reuse-mode dialog until the manager is destroyed) applies at most the new `data`; `content`, `title`, callbacks and every other property come from the call that created the provider.
 - `sap.m.Popover` renders `beginButton` / `endButton` in its header, not a footer, so content mode does not accept them for `overlayType: "Popover"`. For header buttons call `setBeginButton` / `setEndButton` in `configure(overlay)`; for footer buttons set a `footer` there, or switch to `overlayType: "ResponsivePopover"`, which renders them in a footer.
+- `state` (`sap.ui.core.ValueState`), which `sap.m.Dialog` renders as a severity color band in the header, is Dialog-only: the type rejects it for `Popover` / `ResponsivePopover`.
 - Reuse mode without `onData` works (for example for a static help dialog) but logs a one-time warning, since nothing then resets the content between cycles.
 
 #### Lifecycle hooks beyond `onData`
@@ -428,10 +400,6 @@ In addition to `onData` (per-open data load / reset, awaited before the overlay 
 
 - `onAfterOpen(overlay)`: fires after the open animation completes, once per real open. A reuse-mode reopen after a close fires it again; calling `open()` while the overlay is already open or opening does not. Use for post-open instrumentation or to focus a control dynamically when `initialFocus` set in `configure` is not enough.
 - `onDestroy()`: runs whenever the provider destroys the overlay: after every close in `cacheMode: "destroy"`, and on `provider.destroy()` while an overlay is alive, which in `cacheMode: "reuse"` is the only time (through `DialogManager`, at manager teardown). Cleanup hook for caller-owned state tied to the overlay (held references, timers, listeners). For per-close cleanup in either cache mode, listen to the overlay's native `afterClose`: `provider.on("afterClose", ...)` for the current cycle, `provider.onPersistent("afterClose", ...)` for every cycle. `provider.on("CLOSE", ...)` does not work here: `on()` attaches to the overlay, and the overlay never fires `CLOSE`.
-
-#### Severity styling
-
-`overlayType: "Dialog"` accepts `state` (`sap.ui.core.ValueState`), which `sap.m.Dialog` renders as a severity color band in the header. The type rejects `state` for `Popover` / `ResponsivePopover`.
 
 #### `configure(overlay)` escape hatch
 

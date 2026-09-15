@@ -330,22 +330,8 @@ this.getOwnerComponent()
 						value: "{/email}",
 						valueState: "{/emailState}",
 					}),
-					new Label({ text: "Department" }),
-					new Select({
-						selectedKey: "{/department}",
-						items: [
-							new Item({ key: "eng", text: "Engineering" }),
-							new Item({ key: "sales", text: "Sales" }),
-							new Item({ key: "ops", text: "Operations" }),
-						],
-					}),
-					new Label({ text: "Start date" }),
-					new DatePicker({ value: "{/startDate}" }),
-					new Label({ text: "Notifications" }),
-					new CheckBox({
-						selected: "{/notify}",
-						text: "Email me updates",
-					}),
+					// Department (Select), Start date (DatePicker) and
+					// Notifications (CheckBox) follow the same pattern.
 				],
 			});
 			form.setModel(this._complexFormModel);
