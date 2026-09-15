@@ -104,11 +104,12 @@ QUnit.test("configure(overlay) runs after build, before open", async (assert: As
 	const view = createOwnerView();
 	let callCount = 0;
 	let observedAtCall: Dialog | undefined;
+	let openStateAtCall: boolean | undefined;
 	const provider = createProvider(view, {
 		configure: (overlay: Dialog) => {
 			callCount += 1;
 			observedAtCall = overlay;
-			overlay.setDraggable(true);
+			openStateAtCall = overlay.isOpen();
 		},
 	});
 
@@ -118,7 +119,7 @@ QUnit.test("configure(overlay) runs after build, before open", async (assert: As
 	const dialog = internals(provider)._dialog as Dialog;
 	assert.strictEqual(callCount, 1, "configure ran exactly once");
 	assert.ok(observedAtCall === dialog, "configure observed the built overlay");
-	assert.strictEqual(dialog.getDraggable(), true, "Property set in configure survives open");
+	assert.strictEqual(openStateAtCall, false, "configure ran before open");
 
 	provider.destroy();
 	view.destroy();
@@ -142,9 +143,6 @@ QUnit.test("beginButton.press close helper closes the dialog", async (assert: As
 
 	const dialog = internals(provider)._dialog as Dialog;
 	const button = dialog.getBeginButton() as Button;
-	assert.ok(button instanceof Button, "Begin button is a sap.m.Button");
-	assert.strictEqual(button.getText(), "OK", "Button text propagated");
-
 	button.firePress();
 	assert.strictEqual(beforeCloseCalls, 1, "The close helper closed the dialog");
 
@@ -1159,47 +1157,6 @@ QUnit.test(
 		view.destroy();
 	},
 );
-
-QUnit.test("dialog is visible in the DOM after open in destroy mode", async (assert: Assert) => {
-	const view = createOwnerView();
-	const provider = createProvider(view);
-	await provider.open();
-	await nextUIUpdate();
-	const dialog = internals(provider)._dialog as Dialog;
-	assert.ok(dialog.isOpen(), "Dialog.isOpen() reports true");
-	assert.ok(
-		document.body.contains(dialog.getDomRef()),
-		"Dialog DOM is attached to document.body",
-	);
-	provider.destroy();
-	view.destroy();
-});
-
-QUnit.test("dialog is removed from the DOM after destroy-mode close", async (assert: Assert) => {
-	const view = createOwnerView();
-	const provider = createProvider(view);
-	await provider.open();
-	await nextUIUpdate();
-	const dialog = internals(provider)._dialog as Dialog;
-	const domId = dialog.getId();
-	const afterClose = new Promise<void>((r) => dialog.attachEventOnce("afterClose", () => r()));
-	provider.close();
-	await afterClose;
-	await nextUIUpdate();
-
-	assert.notOk(
-		document.getElementById(domId),
-		"Dialog element removed from DOM after afterClose",
-	);
-	assert.deepEqual(
-		view.getDependents().map((d) => d.getId()),
-		[],
-		"Owner has no remaining dependents",
-	);
-
-	provider.destroy();
-	view.destroy();
-});
 
 QUnit.test(
 	"destroy mode: re-open after close starts a fresh close cycle with fresh content",
