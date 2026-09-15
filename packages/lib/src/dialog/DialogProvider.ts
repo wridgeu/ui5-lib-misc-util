@@ -560,6 +560,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				}) as [OverlayControl, Promise<ContentValue>?];
 				this._dialog = overlay;
 
+				let focusShellWhilePending = false;
 				if (pendingContent) {
 					const placeholder = overlay.getContent()[0];
 					// Attached before any early return so late content is always handled.
@@ -571,6 +572,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 								for (const c of controls) c.destroy();
 								return;
 							}
+							if (focusShellWhilePending) overlay.setInitialFocus("");
 							const index = overlay.indexOfContent(placeholder);
 							// Removing the focused placeholder DOM would autoclose a popover.
 							if (placeholder.getDomRef()?.contains(document.activeElement)) {
@@ -581,6 +583,9 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 						})
 						// Also catches a throw while wrapping or inserting the resolved value.
 						.catch((error: unknown) => {
+							if (focusShellWhilePending && !overlay.isDestroyed()) {
+								overlay.setInitialFocus("");
+							}
 							if (placeholder.getDomRef()?.contains(document.activeElement)) {
 								overlay.focus();
 							}
@@ -615,6 +620,12 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					this._dialog,
 				);
 				if (this._destroyed) return;
+
+				if (pendingContent && !this._dialog.getInitialFocus()) {
+					// UI5 would focus the placeholder's block layer, which swallows Escape.
+					focusShellWhilePending = true;
+					this._dialog.setInitialFocus(this._dialog);
+				}
 
 				if (props.onData) {
 					await props.onData(this._data);

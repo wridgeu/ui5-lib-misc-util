@@ -1006,12 +1006,18 @@ QUnit.test("Promise content: Escape closes the dialog while pending", async (ass
 	await provider.open();
 	await opened;
 
-	const endButton = (internals(provider)._dialog as Dialog).getEndButton() as Button;
-	endButton
-		.getDomRef()!
-		.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+	const dialog = internals(provider)._dialog as Dialog;
+	const placeholderDom = dialog.getContent()[0].getDomRef()!;
+	assert.strictEqual(
+		placeholderDom.contains(document.activeElement),
+		false,
+		"Initial focus is not in the placeholder, which swallows keys",
+	);
+	document.activeElement!.dispatchEvent(
+		new KeyboardEvent("keydown", { key: "Escape", keyCode: 27, bubbles: true }),
+	);
 
-	assert.strictEqual(beforeCloseCalls, 1, "Escape from the footer reached the dialog");
+	assert.strictEqual(beforeCloseCalls, 1, "Escape from the focused element reached the dialog");
 
 	provider.destroy();
 	view.destroy();
