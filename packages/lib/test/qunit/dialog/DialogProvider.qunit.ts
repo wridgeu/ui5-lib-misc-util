@@ -750,6 +750,48 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"reuse re-open while a real Popover is open keeps the original focus-restore target",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const opener = new Button({ text: "Open" });
+		opener.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const inside = new Button({ text: "Inside" });
+		const popover = new Popover({ content: inside });
+		this.stub(Fragment, "load").resolves(popover);
+		const provider = new DialogProvider(asComponent(), {
+			id: "reuseRealPopover",
+			owner: createMockView(),
+			dockingControl: opener,
+			fragmentName: "RealPopover",
+			cacheMode: "reuse",
+		});
+
+		opener.focus();
+		const opened = new Promise((resolve) => popover.attachEventOnce("afterOpen", resolve));
+		await provider.open();
+		await opened;
+		inside.focus();
+		assert.strictEqual(
+			document.activeElement === inside.getFocusDomRef(),
+			true,
+			"precondition: focus is on the button inside",
+		);
+
+		await provider.open();
+
+		assert.strictEqual(
+			internals(provider)._openerElement === opener.getFocusDomRef(),
+			true,
+			"focus-restore target is still the opener",
+		);
+
+		provider.destroy();
+		opener.destroy();
+	},
+);
+
 // ============================================================
 // Module: DialogProvider - open() in reuse mode with existing dialog
 // ============================================================

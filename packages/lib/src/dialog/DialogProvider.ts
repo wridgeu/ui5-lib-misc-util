@@ -914,10 +914,13 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 
 	private _openOverlay(): void {
 		if (!this._dialog) return;
-		this._openerElement = document.activeElement as HTMLElement | null;
-		// sap.m.Popover.close() restores focus itself, but a light dismiss or
-		// a destroy while open does not; see onClose().
-		this._needsFocusRestore = "openBy" in this._dialog;
+		// A re-open while open would capture focus inside the overlay.
+		if (!this._isOpened) {
+			this._openerElement = document.activeElement as HTMLElement | null;
+			// sap.m.Popover.close() restores focus itself, but a light dismiss or
+			// a destroy while open does not; see onClose().
+			this._needsFocusRestore = "openBy" in this._dialog;
+		}
 		if ("openBy" in this._dialog) {
 			// Popover/ResponsivePopover have no open(); without a docking
 			// control they would silently never show.
