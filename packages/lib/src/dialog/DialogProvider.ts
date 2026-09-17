@@ -267,8 +267,9 @@ export interface IDialogProvider {
 	open(): Promise<void>;
 
 	/**
-	 * Closes the overlay control. If the overlay is still opening, the close
-	 * is deferred until opening completes.
+	 * Closes the overlay control. A call while the provider is still opening
+	 * cancels that open: the overlay is never shown, and the cycle ends as
+	 * soon as the in-flight `open()` reaches its open step.
 	 */
 	close(): void;
 
@@ -614,113 +615,88 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					await props.onData(this._data);
 					if (this._destroyed) return;
 				}
+			} else {
+				// Kept local until the fragment loads: `destroy()` must not call
+				// `onExit()` on a controller whose `onInit()` never ran.
+				let controller: AbstractDialogController | undefined;
+				if (this._controllerModuleId) {
+					// Run the factories as the owner component so the controller
+					// gets its manifest extensions and fragment controls get an owner.
+					controller = (await this._ownerComponent.runAsOwner(() =>
+						Controller.create({ name: this._controllerModuleId as string }),
+					)) as AbstractDialogController;
+					if (this._destroyed) return;
+				}
 
-				this._attachUnifiedCloseListener(overlay);
+				const loadedFragment = (await this._ownerComponent.runAsOwner(() =>
+					Fragment.load({
+						id: this._dialogId,
+						name: this._dialogModuleId,
+						// Without a dialog controller, handlers resolve against the owner's.
+						controller: controller ?? this._owner.getController(),
+					}),
+				)) as Control | Control[];
 
-				this._attachDeferredHandlers();
-
-				if (this._cancelPending) {
-					// close() arrived during an await above: end the cycle unshown.
-					this._cancelPending = false;
-					this._endCycle();
+				// `destroy()` may have fired while `Fragment.load` was in flight
+				// (typical FLP `Component.exit` race). Tear down the freshly loaded
+				// fragment instead of attaching it to the (now-disposed) view.
+				if (this._destroyed) {
+					if (loadedFragment) {
+						if (Array.isArray(loadedFragment)) {
+							for (const root of loadedFragment) {
+								root?.destroy();
+							}
+						} else {
+							(loadedFragment as OverlayControl).destroy();
+						}
+					}
 					return;
 				}
 
-				this._openOverlay();
-				this._isOpened = true;
-
-				if (this._cancelPending) {
-					this._cancelPending = false;
-					this._closeOverlay();
+				if (Array.isArray(loadedFragment)) {
+					throw new Error(
+						`Fragment "${this._dialogModuleId}" must have a single root control, but returned an array.`,
+					);
 				}
-				return;
-			}
+				this._dialog = loadedFragment as OverlayControl;
+				this._controller = controller;
 
-			// Kept local until the fragment loads: `destroy()` must not call
-			// `onExit()` on a controller whose `onInit()` never ran.
-			let controller: AbstractDialogController | undefined;
-			if (this._controllerModuleId) {
-				// Run the factories as the owner component so the controller
-				// gets its manifest extensions and fragment controls get an owner.
-				controller = (await this._ownerComponent.runAsOwner(() =>
-					Controller.create({ name: this._controllerModuleId as string }),
-				)) as AbstractDialogController;
-				if (this._destroyed) return;
-			}
-
-			const loadedFragment = (await this._ownerComponent.runAsOwner(() =>
-				Fragment.load({
-					id: this._dialogId,
-					name: this._dialogModuleId,
-					// Without a dialog controller, handlers resolve against the owner's.
-					controller: controller ?? this._owner.getController(),
-				}),
-			)) as Control | Control[];
-
-			// `destroy()` may have fired while `Fragment.load` was in flight
-			// (typical FLP `Component.exit` race). Tear down the freshly loaded
-			// fragment instead of attaching it to the (now-disposed) view.
-			if (this._destroyed) {
-				if (loadedFragment) {
-					if (Array.isArray(loadedFragment)) {
-						for (const root of loadedFragment) {
-							root?.destroy();
-						}
-					} else {
-						(loadedFragment as OverlayControl).destroy();
-					}
+				if (this._dependentTarget === "owner") {
+					this._owner.addDependent(this._dialog);
+				} else if (this._dependentTarget === "control" && this._dockingControl) {
+					this._dockingControl.addDependent(this._dialog);
 				}
-				return;
-			}
 
-			if (Array.isArray(loadedFragment)) {
-				throw new Error(
-					`Fragment "${this._dialogModuleId}" must have a single root control, but returned an array.`,
-				);
-			}
-			this._dialog = loadedFragment as OverlayControl;
-			this._controller = controller;
-
-			if (this._dependentTarget === "owner") {
-				this._owner.addDependent(this._dialog);
-			} else if (this._dependentTarget === "control" && this._dockingControl) {
-				this._dockingControl.addDependent(this._dialog);
-			}
-
-			if (this._controller) {
-				this._controller.setOwnerComponent(this._ownerComponent);
-				this._controller.setFragmentId(this._dialogId);
-				this._controller.setRootControl(this._dialog);
-				this._controller.onInit();
-				await this._controller.onData(this._data);
-				if (this._destroyed) return;
-				this._controller.onBeforeRendering();
+				if (this._controller) {
+					this._controller.setOwnerComponent(this._ownerComponent);
+					this._controller.setFragmentId(this._dialogId);
+					this._controller.setRootControl(this._dialog);
+					this._controller.onInit();
+					await this._controller.onData(this._data);
+					if (this._destroyed) return;
+					this._controller.onBeforeRendering();
+				}
 			}
 
 			this._attachUnifiedCloseListener(this._dialog);
 
 			this._attachDeferredHandlers();
 
-			this._openOverlay();
-
-			if (this._controller) {
-				this._controller.onAfterRendering();
-			}
-
 			if (this._cancelPending) {
+				// close() arrived during an await above: end the cycle unshown.
 				this._cancelPending = false;
-				if (this._cacheMode === "reuse") {
-					// Same routing as the reuse re-open path: reuse-mode
-					// `onClose()` would leave the opened overlay on screen.
-					this._isOpened = true;
-					this._closeOverlay();
-				} else {
-					this._endCycle();
-				}
+				this._endCycle();
 				return;
 			}
 
+			this._openOverlay();
+			this._controller?.onAfterRendering();
 			this._isOpened = true;
+
+			if (this._cancelPending) {
+				this._cancelPending = false;
+				this._closeOverlay();
+			}
 		} finally {
 			this._isOpening = false;
 		}
@@ -919,8 +895,9 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	}
 
 	/**
-	 * Closes the overlay control. If the overlay is still opening, the close is
-	 * deferred until opening completes.
+	 * Closes the overlay control. A call while the provider is still opening
+	 * cancels that open: the overlay is never shown, and the cycle ends as soon
+	 * as the in-flight `open()` reaches its open step.
 	 */
 	public close(): void {
 		if (this._isOpening) {

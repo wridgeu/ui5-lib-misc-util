@@ -830,12 +830,12 @@ QUnit.test(
 );
 
 // ============================================================
-// Module: DialogProvider - close() deferred when still opening (cancelPending path)
+// Module: DialogProvider - close() while still opening (cancelPending path)
 // ============================================================
-QUnit.module("DialogProvider - close() deferred when still opening (cancelPending path)");
+QUnit.module("DialogProvider - close() while still opening (cancelPending path)");
 
 QUnit.test(
-	"close() during open sets cancelPending and CLOSE fires after open completes",
+	"close() during open cancels the open and fires CLOSE without showing the overlay",
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const dialog = createMockDialog();
 		let resolveLoad!: (value: unknown) => void;
@@ -878,13 +878,15 @@ QUnit.test(
 			false,
 			"cancelPending is reset after CLOSE fires",
 		);
+		assert.strictEqual(dialog.open.callCount, 0, "The overlay was never shown");
+		assert.ok(dialog.destroy.calledOnce, "Destroy-mode teardown still ran");
 
 		provider.destroy();
 	},
 );
 
 QUnit.test(
-	"reuse mode: close() during the first load closes the overlay through dialog.close()",
+	"reuse mode: close() during the first load ends the cycle without opening the cached overlay",
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const dialog = createEventBusDialog();
 		let resolveLoad!: (value: unknown) => void;
@@ -910,13 +912,97 @@ QUnit.test(
 		resolveLoad(dialog);
 		await openPromise;
 
-		assert.ok(dialog.close.calledOnce, "dialog.close() hides the opened overlay");
+		assert.strictEqual(dialog.open.callCount, 0, "The overlay was never shown");
+		assert.strictEqual(dialog.close.callCount, 0, "Nothing to close, so close() is not called");
+		assert.strictEqual(closeFired, 1, "CLOSE fires as the cancelled cycle ends");
+		assert.notOk(dialog.destroy.called, "Reuse mode keeps the built overlay");
+		assert.strictEqual(internals(provider)._isOpened, false, "isOpened stays false");
+
+		// The kept overlay is still wired: it opens on the next open(), and the
+		// cancelled cycle does not leak a second CLOSE into it.
+		await provider.open();
+
+		assert.strictEqual(dialog.open.callCount, 1, "The cached overlay opens on the next open()");
+		assert.strictEqual(closeFired, 1, "No extra CLOSE from the re-open");
+
+		provider.destroy();
+	},
+);
+
+QUnit.test(
+	"close() during a controller's onData skips onAfterRendering and still runs onExit",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const dialog = createEventBusDialog();
+		let resolveOnData!: () => void;
+		const pendingOnData = new Promise<void>((resolve) => {
+			resolveOnData = resolve;
+		});
+		const controller = createMockController();
+		controller.onData.returns(pendingOnData);
+		this.stub(Fragment, "load").resolves(asDialog(dialog));
+		this.stub(Controller, "create").resolves(asController(controller));
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "cancelDuringOnData",
+			owner: createMockView(),
+			fragmentName: "TestDialog",
+			controllerName: "TestController",
+		});
+
+		const openPromise = provider.open();
+		provider.close();
+		resolveOnData();
+		await openPromise;
+
+		assert.ok(
+			controller.onBeforeRendering.calledOnce,
+			"onBeforeRendering ran before the cancel",
+		);
+		assert.notOk(
+			controller.onAfterRendering.called,
+			"onAfterRendering skipped: nothing rendered",
+		);
+		assert.ok(controller.onExit.calledOnce, "onExit ran through onClose()");
+		assert.strictEqual(dialog.open.callCount, 0, "The overlay was never shown");
+
+		provider.destroy();
+	},
+);
+
+QUnit.test(
+	"close() from inside the overlay's own open() closes it instead of tearing it down mid-open",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		// sap.m ignores close() while the popup is still CLOSED (during
+		// beforeOpen), so this cancel can only be honoured after open() returns:
+		// the post-_openOverlay branch routes it through the dialog's own close.
+		let providerRef: InstanceType<typeof DialogProvider> | undefined;
+		const dialog = createEventBusDialog({
+			open: sinon.spy(() => providerRef?.close()),
+		});
+		this.stub(Fragment, "load").resolves(asDialog(dialog));
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "cancelFromInsideOpen",
+			owner: createMockView(),
+			fragmentName: "TestDialog",
+		});
+		providerRef = provider;
+
+		let closeFired = 0;
+		provider.attachEvent("CLOSE", () => {
+			closeFired += 1;
+		});
+
+		await provider.open();
+
+		assert.ok(dialog.close.calledOnce, "The overlay closes through its own close()");
+		assert.notOk(dialog.destroy.called, "Not destroyed before afterClose");
 		assert.strictEqual(closeFired, 0, "CLOSE waits for the dialog's afterClose");
 
 		dialog.dispatch("afterClose");
 
 		assert.strictEqual(closeFired, 1, "CLOSE fires once via the unified close listener");
-		assert.strictEqual(internals(provider)._isOpened, false, "isOpened reset by onClose()");
+		assert.ok(dialog.destroy.calledOnce, "Destroy-mode teardown runs on afterClose");
 
 		provider.destroy();
 	},
