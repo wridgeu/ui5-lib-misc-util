@@ -176,6 +176,11 @@ interface ContentDialogOpenPropertiesBase<
 	 * Called with the built overlay before it opens, for settings the shorthand
 	 * does not cover (e.g. `draggable`, `resizable`). Do not call `open` or
 	 * `close` from it.
+	 *
+	 * Also the place to change the content padding the provider applies
+	 * (`sapUiContentPadding`, 1rem): swap it for `sapUiResponsiveContentPadding`,
+	 * or add `sapUiNoContentPadding` for full-bleed content such as a
+	 * `sap.m.List` whose items should reach the overlay edges.
 	 */
 	configure?: (overlay: Overlay) => void;
 
@@ -558,6 +563,12 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				const overlay = this._ownerComponent.runAsOwner(() =>
 					this._buildOverlay(props, this._normalizeContentValue(resolved)),
 				) as OverlayControl;
+				// A shell built from scratch has no content padding, so the content
+				// would sit flush against its edges. Fragments get this from the
+				// class on their root control; content mode has no such markup, so
+				// the provider applies UI5's own class. `configure` can trade it for
+				// "sapUiResponsiveContentPadding", or drop it for full-bleed content.
+				overlay.addStyleClass("sapUiContentPadding");
 				this._dialog = overlay;
 
 				// One listener per shell: a re-open while OPENING or OPEN fires no afterOpen.

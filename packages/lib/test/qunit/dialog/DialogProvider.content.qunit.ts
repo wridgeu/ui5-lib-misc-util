@@ -249,6 +249,72 @@ QUnit.test(
 	},
 );
 
+for (const overlayType of ["Dialog", "Popover", "ResponsivePopover"] as const) {
+	QUnit.test(
+		`${overlayType} content is padded, not flush against the overlay edges`,
+		async (assert: Assert) => {
+			const view = createOwnerView();
+			const anchor = new Button({ text: "anchor" });
+			anchor.placeAt("qunit-fixture");
+			await nextUIUpdate();
+			const provider = createProvider(view, {
+				overlayType,
+				dockingControl: anchor,
+			});
+
+			await provider.open();
+			await nextUIUpdate();
+
+			const overlay = internals(provider)._dialog as Dialog | Popover | ResponsivePopover;
+			// Only the class is asserted: whether it renders as padding is UI5's
+			// CSS, and this page runs with Dialog._bPaddingByDefault true (legacy
+			// compat default), where even a bare shell is padded. Asserting
+			// computed padding here would pass with or without the class.
+			assert.strictEqual(
+				overlay.hasStyleClass("sapUiContentPadding"),
+				true,
+				"UI5's content-padding class is applied to the built shell",
+			);
+
+			provider.destroy();
+			anchor.destroy();
+			view.destroy();
+		},
+	);
+}
+
+QUnit.test(
+	"configure can drop the content padding for full-bleed content",
+	async (assert: Assert) => {
+		const view = createOwnerView();
+		let paddedInConfigure: boolean | undefined;
+		const provider = createProvider(view, {
+			configure: (overlay: Dialog) => {
+				paddedInConfigure = overlay.hasStyleClass("sapUiContentPadding");
+				overlay.removeStyleClass("sapUiContentPadding");
+			},
+		});
+
+		await provider.open();
+		await nextUIUpdate();
+
+		const dialog = internals(provider)._dialog as Dialog;
+		assert.strictEqual(
+			paddedInConfigure,
+			true,
+			"The provider applies the class before configure runs",
+		);
+		assert.strictEqual(
+			dialog.hasStyleClass("sapUiContentPadding"),
+			false,
+			"So configure can remove it again",
+		);
+
+		provider.destroy();
+		view.destroy();
+	},
+);
+
 QUnit.test("onData receives data on first open", async (assert: Assert) => {
 	const view = createOwnerView();
 	let observed: object | null = null;
