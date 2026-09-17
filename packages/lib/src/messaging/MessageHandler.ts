@@ -748,14 +748,25 @@ export default class MessageHandler extends MessageProcessor {
 			);
 		}
 
-		this.show({
+		this.show({ text, ...this._resolveHttpDisplay(result, options) });
+	}
+
+	/**
+	 * Folds the categorizer's result together with the per-call overrides:
+	 * `IHttpErrorOptions` wins over the category, which wins over the
+	 * `MessageDisplayMode.BOX` fallback.
+	 */
+	private _resolveHttpDisplay(
+		result: IHttpErrorCategory,
+		options: IHttpErrorOptions | undefined,
+	): Omit<IShowOptions, "text"> {
+		return {
 			type: options?.type ?? result.type,
-			text,
 			displayMode: options?.displayMode ?? result.displayMode ?? MessageDisplayMode.BOX,
 			title: options?.title ?? result.displayTitle,
 			persist: options?.persist,
 			description: options?.description,
-		});
+		};
 	}
 
 	/**
@@ -921,37 +932,73 @@ export default class MessageHandler extends MessageProcessor {
 		const newMessages = event.getParameter("newMessages") as Message[] | undefined;
 		const oldMessages = event.getParameter("oldMessages") as Message[] | undefined;
 
-		const dedupeEnabled = options.dedupe !== false;
-		const normalizePunctuation = options.normalizePunctuation ?? false;
-
 		if (!newMessages || newMessages.length === 0) return;
 
-		// A dedupe key is held while a message that produced it is live, so a
-		// re-trigger of the same {type, text, target} dispatches again once
-		// the original is gone (e.g. user fixes a field, re-breaks it with the
-		// same value). Liveness comes from the global MessageModel:
-		// transition messages never appear in `oldMessages`, and
-		// `Messaging.removeMessages` / `removeAllMessages` fire no event. A
-		// message this update replaced (`oldMessages`) also counts when it
-		// was live before the update, so a backend replay (`oldMessages=[A]`,
-		// `newMessages=[A']`) stays suppressed. `oldMessages` alone is not
-		// proof: V2's `ODataMessageParser` keeps listing messages that were
-		// removed through `Messaging` in the meantime. Keys come from
-		// `keyByOriginal`, never from re-running `transform`, so a
-		// non-deterministic or side-effecting `transform` cannot desynchronize
-		// the release.
-		const heldKeys = new Set<string>();
-		if (dedupeEnabled) {
-			const live = new Set(this._liveMessages());
-			for (const replaced of oldMessages ?? []) {
-				if (this._recentlyLive.has(replaced)) live.add(replaced);
-			}
-			for (const [tracked, key] of subscription.keyByOriginal) {
-				if (live.has(tracked)) heldKeys.add(key);
-				else subscription.keyByOriginal.delete(tracked);
-			}
-		}
+		const heldKeys =
+			options.dedupe === false
+				? new Set<string>()
+				: this._collectHeldKeys(oldMessages, subscription);
 
+		const { displayable, dropped } = this._partitionMessages(
+			newMessages,
+			options,
+			subscription,
+			heldKeys,
+		);
+
+		if (dropped.length > 0) Messaging.removeMessages(dropped);
+		if (displayable.length === 0) return;
+		this._dispatchMessages(displayable, options);
+	}
+
+	/**
+	 * Collects the dedupe keys that are still held by a live message.
+	 *
+	 * A dedupe key is held while a message that produced it is live, so a
+	 * re-trigger of the same {type, text, target} dispatches again once
+	 * the original is gone (e.g. user fixes a field, re-breaks it with the
+	 * same value). Liveness comes from the global MessageModel:
+	 * transition messages never appear in `oldMessages`, and
+	 * `Messaging.removeMessages` / `removeAllMessages` fire no event. A
+	 * message this update replaced (`oldMessages`) also counts when it
+	 * was live before the update, so a backend replay (`oldMessages=[A]`,
+	 * `newMessages=[A']`) stays suppressed. `oldMessages` alone is not
+	 * proof: V2's `ODataMessageParser` keeps listing messages that were
+	 * removed through `Messaging` in the meantime. Keys come from
+	 * `keyByOriginal`, never from re-running `transform`, so a
+	 * non-deterministic or side-effecting `transform` cannot desynchronize
+	 * the release.
+	 */
+	private _collectHeldKeys(
+		oldMessages: Message[] | undefined,
+		subscription: IModelSubscription,
+	): Set<string> {
+		const heldKeys = new Set<string>();
+		const live = new Set(this._liveMessages());
+		for (const replaced of oldMessages ?? []) {
+			if (this._recentlyLive.has(replaced)) live.add(replaced);
+		}
+		for (const [tracked, key] of subscription.keyByOriginal) {
+			if (live.has(tracked)) heldKeys.add(key);
+			else subscription.keyByOriginal.delete(tracked);
+		}
+		return heldKeys;
+	}
+
+	/**
+	 * Runs `filter`, `transform` and dedupe over the incoming batch.
+	 *
+	 * @returns The messages to display, and the ones `transform` dropped and
+	 *   that must therefore also leave the global MessageModel
+	 */
+	private _partitionMessages(
+		newMessages: Message[],
+		options: IAttachOptions,
+		subscription: IModelSubscription,
+		heldKeys: Set<string>,
+	): { displayable: Message[]; dropped: Message[] } {
+		const dedupeEnabled = options.dedupe !== false;
+		const normalizePunctuation = options.normalizePunctuation ?? false;
 		const displayable: Message[] = [];
 		const dropped: Message[] = [];
 
@@ -984,8 +1031,11 @@ export default class MessageHandler extends MessageProcessor {
 			displayable.push(message);
 		}
 
-		if (dropped.length > 0) Messaging.removeMessages(dropped);
-		if (displayable.length === 0) return;
+		return { displayable, dropped };
+	}
+
+	/** Hands the surviving messages to the dispatcher, or displays them. */
+	private _dispatchMessages(displayable: Message[], options: IAttachOptions): void {
 		if (options.dispatcher) {
 			const result = options.dispatcher(displayable);
 			if (result instanceof Promise) {

@@ -70,95 +70,149 @@ export function generateInput(rng: () => number): FuzzInput {
 	const used: Record<string, true> = {};
 
 	for (let i = 0; i < target; i++) {
-		// Pick a free anchor cell; give up on this slot if none found.
-		let gx = -1;
-		let gy = -1;
-		for (let attempt = 0; attempt < 10; attempt++) {
-			const x = randInt(rng, 1, maxCols);
-			const y = randInt(rng, 1, maxRows);
-			if (!used[`${x}-${y}`]) {
-				gx = x;
-				gy = y;
-				break;
-			}
-		}
-		if (gx < 0) continue;
+		const anchor = pickFreeAnchor(rng, maxCols, maxRows, used);
+		if (!anchor) continue;
+		const { gx, gy } = anchor;
 
 		const isPresent = rng() >= 0.2;
 
 		// Max rectangular free span anchored at (gx, gy), shrunk later.
-		const capX = Math.min(3, maxCols - gx + 1);
-		const capY = Math.min(3, maxRows - gy + 1);
-		let maxFreeX = 1;
-		while (maxFreeX < capX && !used[`${gx + maxFreeX}-${gy}`]) maxFreeX++;
-		let maxFreeY = 1;
-		while (maxFreeY < capY) {
-			let rowFree = true;
-			for (let dc = 0; dc < maxFreeX; dc++) {
-				if (used[`${gx + dc}-${gy + maxFreeY}`]) {
-					rowFree = false;
-					break;
-				}
-			}
-			if (!rowFree) break;
-			maxFreeY++;
-		}
+		const free = maxFreeSpan(
+			used,
+			gx,
+			gy,
+			Math.min(3, maxCols - gx + 1),
+			Math.min(3, maxRows - gy + 1),
+		);
 
 		let spanX = 1;
 		let spanY = 1;
 		const spanChance = isPresent ? 0.2 : 0.1;
-		if (maxFreeX >= 2 && rng() < spanChance) spanX = randInt(rng, 2, maxFreeX);
-		if (maxFreeY >= 2 && rng() < spanChance) spanY = randInt(rng, 2, maxFreeY);
+		if (free.x >= 2 && rng() < spanChance) spanX = randInt(rng, 2, free.x);
+		if (free.y >= 2 && rng() < spanChance) spanY = randInt(rng, 2, free.y);
 
 		if (isPresent) {
-			// 1% of present items rogue-overspan to exercise Phase 0's clamp
-			// path. The engine clamps these to the grid remainder, so the
-			// `used` reservation is keyed off the post-clamp extent (not the
-			// raw declared span); otherwise later iterations could place an
-			// anchor on a cell the rogue item visually occupies, producing an
-			// input that already declares overlap. This is a deliberate
-			// deviation from the prototype generator (which reserved the
-			// pre-rogue span and accepted the rare collision).
-			const rogueSpanX = rng() < 0.01 ? randInt(rng, maxCols + 1, maxCols * 3) : spanX;
-			const rogueSpanY = rng() < 0.01 ? randInt(rng, maxRows + 1, maxRows * 3) : spanY;
-			// 10% of items omit `spanX` / `spanY` entirely so the engine's
-			// default-to-1 branches get exercised.
-			const pushSpanX = rng() >= 0.1;
-			const pushSpanY = rng() >= 0.1;
-			const declaredSpanX = pushSpanX ? rogueSpanX : 1;
-			const declaredSpanY = pushSpanY ? rogueSpanY : 1;
-			const effectiveSpanX = Math.min(declaredSpanX, maxCols - gx + 1);
-			const effectiveSpanY = Math.min(declaredSpanY, maxRows - gy + 1);
-
-			for (let dr = 0; dr < effectiveSpanY; dr++) {
-				for (let dc = 0; dc < effectiveSpanX; dc++) {
-					used[`${gx + dc}-${gy + dr}`] = true;
-				}
-			}
-
-			const item: EngineItem = { gridX: gx, gridY: gy, present: true };
-			if (pushSpanX) item.spanX = rogueSpanX;
-			if (pushSpanY) item.spanY = rogueSpanY;
-			items.push(item);
+			addPresentItem(rng, { items, used, gx, gy, spanX, spanY, maxCols, maxRows });
 		} else {
-			for (let dr = 0; dr < spanY; dr++) {
-				for (let dc = 0; dc < spanX; dc++) {
-					used[`${gx + dc}-${gy + dr}`] = true;
-				}
-			}
-			items.push({
-				gridX: gx,
-				gridY: gy,
-				spanX,
-				spanY,
-				present: false,
-				fillDirection: randChoice(rng, FILL_DIRECTIONS),
-				fillScope: randChoice(rng, FILL_SCOPES),
-			});
+			addAbsentItem(rng, { items, used, gx, gy, spanX, spanY });
 		}
 	}
 
 	return { items, maxCols, maxRows };
+}
+
+/** Picks a free anchor cell; gives up on this slot after 10 tries. */
+function pickFreeAnchor(
+	rng: () => number,
+	maxCols: number,
+	maxRows: number,
+	used: Record<string, true>,
+): { gx: number; gy: number } | null {
+	for (let attempt = 0; attempt < 10; attempt++) {
+		const x = randInt(rng, 1, maxCols);
+		const y = randInt(rng, 1, maxRows);
+		if (!used[`${x}-${y}`]) return { gx: x, gy: y };
+	}
+	return null;
+}
+
+/** The largest free rectangle anchored at (gx, gy), capped at capX by capY. */
+function maxFreeSpan(
+	used: Record<string, true>,
+	gx: number,
+	gy: number,
+	capX: number,
+	capY: number,
+): { x: number; y: number } {
+	let maxFreeX = 1;
+	while (maxFreeX < capX && !used[`${gx + maxFreeX}-${gy}`]) maxFreeX++;
+	let maxFreeY = 1;
+	while (maxFreeY < capY) {
+		let rowFree = true;
+		for (let dc = 0; dc < maxFreeX; dc++) {
+			if (used[`${gx + dc}-${gy + maxFreeY}`]) {
+				rowFree = false;
+				break;
+			}
+		}
+		if (!rowFree) break;
+		maxFreeY++;
+	}
+	return { x: maxFreeX, y: maxFreeY };
+}
+
+interface ItemSlot {
+	items: EngineItem[];
+	used: Record<string, true>;
+	gx: number;
+	gy: number;
+	spanX: number;
+	spanY: number;
+}
+
+/**
+ * 1% of present items rogue-overspan to exercise Phase 0's clamp path. The
+ * engine clamps these to the grid remainder, so the `used` reservation is
+ * keyed off the post-clamp extent (not the raw declared span); otherwise
+ * later iterations could place an anchor on a cell the rogue item visually
+ * occupies, producing an input that already declares overlap. This is a
+ * deliberate deviation from the prototype generator (which reserved the
+ * pre-rogue span and accepted the rare collision).
+ *
+ * 10% of items omit `spanX` / `spanY` entirely so the engine's
+ * default-to-1 branches get exercised.
+ */
+function addPresentItem(
+	rng: () => number,
+	slot: ItemSlot & { maxCols: number; maxRows: number },
+): void {
+	const { items, used, gx, gy, spanX, spanY, maxCols, maxRows } = slot;
+	const rogueSpanX = rng() < 0.01 ? randInt(rng, maxCols + 1, maxCols * 3) : spanX;
+	const rogueSpanY = rng() < 0.01 ? randInt(rng, maxRows + 1, maxRows * 3) : spanY;
+	const pushSpanX = rng() >= 0.1;
+	const pushSpanY = rng() >= 0.1;
+	const declaredSpanX = pushSpanX ? rogueSpanX : 1;
+	const declaredSpanY = pushSpanY ? rogueSpanY : 1;
+	reserve(
+		used,
+		gx,
+		gy,
+		Math.min(declaredSpanX, maxCols - gx + 1),
+		Math.min(declaredSpanY, maxRows - gy + 1),
+	);
+
+	const item: EngineItem = { gridX: gx, gridY: gy, present: true };
+	if (pushSpanX) item.spanX = rogueSpanX;
+	if (pushSpanY) item.spanY = rogueSpanY;
+	items.push(item);
+}
+
+function addAbsentItem(rng: () => number, slot: ItemSlot): void {
+	const { items, used, gx, gy, spanX, spanY } = slot;
+	reserve(used, gx, gy, spanX, spanY);
+	items.push({
+		gridX: gx,
+		gridY: gy,
+		spanX,
+		spanY,
+		present: false,
+		fillDirection: randChoice(rng, FILL_DIRECTIONS),
+		fillScope: randChoice(rng, FILL_SCOPES),
+	});
+}
+
+function reserve(
+	used: Record<string, true>,
+	gx: number,
+	gy: number,
+	spanX: number,
+	spanY: number,
+): void {
+	for (let dr = 0; dr < spanY; dr++) {
+		for (let dc = 0; dc < spanX; dc++) {
+			used[`${gx + dc}-${gy + dr}`] = true;
+		}
+	}
 }
 
 const TOL = 1e-3;
@@ -170,7 +224,19 @@ const OUTER_TOL = 1e-4;
  * first violation.
  */
 export function checkInvariants(result: EngineRect[], input: FuzzInput): string | null {
-	// Invariant 5: length + reference identity
+	const layouts = result.map((r) => r.layout).filter((l): l is EngineLayout => !!l);
+	return (
+		checkIdentity(result, input) ??
+		checkBounds(result) ??
+		checkNoOverlap(layouts) ??
+		checkTotalArea(layouts) ??
+		checkDeterminism(result, input) ??
+		checkAbsentCoverage(result, input, layouts)
+	);
+}
+
+/** Invariant 5: length + reference identity. */
+function checkIdentity(result: EngineRect[], input: FuzzInput): string | null {
 	if (result.length !== input.items.length) {
 		return `length mismatch: ${result.length} vs ${input.items.length}`;
 	}
@@ -179,8 +245,11 @@ export function checkInvariants(result: EngineRect[], input: FuzzInput): string 
 			return `item reference broken at index ${i}`;
 		}
 	}
+	return null;
+}
 
-	// Invariant 1: bounds
+/** Invariant 1: bounds. */
+function checkBounds(result: EngineRect[]): string | null {
 	for (let i = 0; i < result.length; i++) {
 		const l = result[i]!.layout;
 		if (!l) continue;
@@ -194,9 +263,11 @@ export function checkInvariants(result: EngineRect[], input: FuzzInput): string 
 			return `layout out of bounds (exceeds 100) at ${i}`;
 		}
 	}
+	return null;
+}
 
-	// Invariant 2: no overlap (touching edges OK)
-	const layouts = result.map((r) => r.layout).filter((l): l is EngineLayout => !!l);
+/** Invariant 2: no overlap (touching edges OK). */
+function checkNoOverlap(layouts: EngineLayout[]): string | null {
 	for (let i = 0; i < layouts.length; i++) {
 		for (let j = i + 1; j < layouts.length; j++) {
 			const a = layouts[i]!;
@@ -209,14 +280,17 @@ export function checkInvariants(result: EngineRect[], input: FuzzInput): string 
 			}
 		}
 	}
+	return null;
+}
 
-	// Invariant 3: total area <= 10000
+/** Invariant 3: total area <= 10000. */
+function checkTotalArea(layouts: EngineLayout[]): string | null {
 	const area = layouts.reduce((s, l) => s + l.width * l.height, 0);
-	if (area > 10000 + 1e-2) {
-		return `total area exceeds 10000: ${area}`;
-	}
+	return area > 10000 + 1e-2 ? `total area exceeds 10000: ${area}` : null;
+}
 
-	// Invariant 4: determinism
+/** Invariant 4: determinism. */
+function checkDeterminism(result: EngineRect[], input: FuzzInput): string | null {
 	const result2 = calculateLayout(input.items, input.maxCols, input.maxRows);
 	for (let i = 0; i < result.length; i++) {
 		if (JSON.stringify(result[i]!.layout) !== JSON.stringify(result2[i]!.layout)) {
@@ -226,31 +300,37 @@ export function checkInvariants(result: EngineRect[], input: FuzzInput): string 
 			return `determinism violated on redistributed at index ${i}`;
 		}
 	}
+	return null;
+}
 
-	// Invariants 6 & 7: absent item coverage
+/** Invariants 6 & 7: absent item coverage. */
+function checkAbsentCoverage(
+	result: EngineRect[],
+	input: FuzzInput,
+	layouts: EngineLayout[],
+): string | null {
 	for (let i = 0; i < result.length; i++) {
 		const r = result[i]!;
 		if (r.item.present) continue;
-		if (r.redistributed) {
-			const naturalLeft = ((r.item.gridX - 1) / input.maxCols) * 100;
-			const naturalTop = ((r.item.gridY - 1) / input.maxRows) * 100;
-			const covered = layouts.some(
-				(l) =>
-					l.left - OUTER_TOL <= naturalLeft &&
-					naturalLeft + OUTER_TOL < l.left + l.width &&
-					l.top - OUTER_TOL <= naturalTop &&
-					naturalTop + OUTER_TOL < l.top + l.height,
-			);
-			if (!covered) {
-				return `redistributed absent at index ${i} not covered at natural position (${naturalLeft}, ${naturalTop})`;
-			}
-		} else {
+		if (!r.redistributed) {
 			if (r.layout !== null) {
 				return `non-redistributed absent at index ${i} has non-null layout`;
 			}
+			continue;
+		}
+		const naturalLeft = ((r.item.gridX - 1) / input.maxCols) * 100;
+		const naturalTop = ((r.item.gridY - 1) / input.maxRows) * 100;
+		const covered = layouts.some(
+			(l) =>
+				l.left - OUTER_TOL <= naturalLeft &&
+				naturalLeft + OUTER_TOL < l.left + l.width &&
+				l.top - OUTER_TOL <= naturalTop &&
+				naturalTop + OUTER_TOL < l.top + l.height,
+		);
+		if (!covered) {
+			return `redistributed absent at index ${i} not covered at natural position (${naturalLeft}, ${naturalTop})`;
 		}
 	}
-
 	return null;
 }
 

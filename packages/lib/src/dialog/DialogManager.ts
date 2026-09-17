@@ -147,15 +147,21 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 			return cached;
 		}
 
-		const dialogProvider = isContentProps(props)
-			? new DialogProvider(this._ownerComponent, props)
-			: new DialogProvider(this._ownerComponent, {
-					...props,
-					fragmentName: this._resolveModuleId(props.fragmentName, this._fragmentBasePath),
-					controllerName: props.controllerName
-						? this._resolveModuleId(props.controllerName, this._controllerBasePath)
-						: undefined,
-				});
+		const dialogProvider = new DialogProvider(
+			this._ownerComponent,
+			isContentProps(props)
+				? props
+				: {
+						...props,
+						fragmentName: this._resolveModuleId(
+							props.fragmentName,
+							this._fragmentBasePath,
+						),
+						controllerName: props.controllerName
+							? this._resolveModuleId(props.controllerName, this._controllerBasePath)
+							: undefined,
+					},
+		);
 
 		this._dialogs.set(dialogId, dialogProvider);
 		dialogProvider.open().catch((error: unknown) => {

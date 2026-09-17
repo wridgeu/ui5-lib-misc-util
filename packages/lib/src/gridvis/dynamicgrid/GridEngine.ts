@@ -491,114 +491,9 @@ function _createContext(maxCols: number, maxRows: number): Context {
 // ----------------------------------------------------------
 
 function _indexItems(ctx: Context, items: readonly EngineItem[]): void {
-	const maxCols = ctx.maxCols,
-		maxRows = ctx.maxRows;
-
 	for (let i = 0; i < items.length; i++) {
-		const item = items[i];
-		const gx = item.gridX,
-			gy = item.gridY;
-		if (
-			!Number.isInteger(gx) ||
-			!Number.isInteger(gy) ||
-			gx < 1 ||
-			gx > maxCols ||
-			gy < 1 ||
-			gy > maxRows
-		) {
-			Log.warning(
-				"Phase 0: rejecting item with invalid position (" + gx + "," + gy + ")",
-				(item as { label?: string }).label || "",
-				COMPONENT,
-			);
+		if (!_indexItem(ctx, items[i])) {
 			ctx.rejected.add(i);
-			continue;
-		}
-
-		const rawSX = item.spanX || 1;
-		const rawSY = item.spanY || 1;
-		const sx = _clamp(rawSX, 1, maxCols - gx + 1);
-		const sy = _clamp(rawSY, 1, maxRows - gy + 1);
-		if (sx !== rawSX || sy !== rawSY) {
-			Log.warning(
-				"Phase 0: clamping span at (" +
-					gx +
-					"," +
-					gy +
-					") from " +
-					rawSX +
-					"x" +
-					rawSY +
-					" to " +
-					sx +
-					"x" +
-					sy +
-					" (grid " +
-					maxCols +
-					"x" +
-					maxRows +
-					")",
-				(item as { label?: string }).label || "",
-				COMPONENT,
-			);
-		}
-		item.spanX = sx;
-		item.spanY = sy;
-		const rEnd = gy + sy;
-		const cEnd = gx + sx;
-
-		// Phase 0 input validation:
-		//  - Present items must not overlap any previously-claimed cell.
-		//  - Absent items must not overlap any *prior absent item*, but may
-		//    redundantly overlap a present footprint (some consumers
-		//    enumerate every grid cell as an explicit `present | absent`
-		//    declaration; an absent declaration that lands inside a
-		//    present span is a no-op for placement and a meaningful hint
-		//    for downstream redistribution).
-		if (item.present !== false) {
-			const clash = _findClaimedCell(ctx, gx, gy, cEnd, rEnd);
-			if (clash) {
-				Log.warning(
-					"Phase 0: skipping present item at (" +
-						gx +
-						"," +
-						gy +
-						") -- cell (" +
-						clash.col +
-						"," +
-						clash.row +
-						") already claimed by a prior item",
-					(item as { label?: string }).label || "",
-					COMPONENT,
-				);
-				ctx.rejected.add(i);
-				continue;
-			}
-		} else {
-			const absentClash = _findAbsentClaimedCell(ctx, gx, gy, cEnd, rEnd);
-			if (absentClash) {
-				Log.warning(
-					"Phase 0: skipping absent item at (" +
-						gx +
-						"," +
-						gy +
-						") -- cell (" +
-						absentClash.col +
-						"," +
-						absentClash.row +
-						") already declared by a prior absent item",
-					(item as { label?: string }).label || "",
-					COMPONENT,
-				);
-				ctx.rejected.add(i);
-				continue;
-			}
-		}
-
-		if (item.present === false) {
-			_classifyAbsent(ctx, item, gx, gy, cEnd, rEnd);
-		} else {
-			_indexPresent(ctx, item, gx, gy, cEnd, rEnd);
 		}
 	}
 
@@ -609,14 +504,7 @@ function _indexItems(ctx: Context, items: readonly EngineItem[]): void {
 		ctx.presentByRow[k].sort(_sortByGridX);
 	}
 
-	for (let r = 1; r <= maxRows; r++) {
-		for (let c = 1; c <= maxCols; c++) {
-			const k2 = _key(c, r);
-			if (!ctx.occupied[k2] && !ctx.gapRules[k2]) {
-				ctx.gapRules[k2] = DEFAULT_GAP_RULE;
-			}
-		}
-	}
+	_fillDefaultGapRules(ctx);
 
 	if (ctx.trace) {
 		const nCol = Object.keys(ctx.colFilledSet).length;
@@ -627,6 +515,132 @@ function _indexItems(ctx: Context, items: readonly EngineItem[]): void {
 			`${ctx.maxCols}x${ctx.maxRows} grid`,
 			COMPONENT,
 		);
+	}
+}
+
+/**
+ * Validates one item's position and span, clamps the span to the grid, and
+ * indexes it as present or absent.
+ *
+ * @returns False when the item is rejected and must not be placed
+ */
+function _indexItem(ctx: Context, item: EngineItem): boolean {
+	const maxCols = ctx.maxCols,
+		maxRows = ctx.maxRows;
+	const gx = item.gridX,
+		gy = item.gridY;
+	if (
+		!Number.isInteger(gx) ||
+		!Number.isInteger(gy) ||
+		gx < 1 ||
+		gx > maxCols ||
+		gy < 1 ||
+		gy > maxRows
+	) {
+		Log.warning(
+			"Phase 0: rejecting item with invalid position (" + gx + "," + gy + ")",
+			_itemLabel(item),
+			COMPONENT,
+		);
+		return false;
+	}
+
+	const rawSX = item.spanX || 1;
+	const rawSY = item.spanY || 1;
+	const sx = _clamp(rawSX, 1, maxCols - gx + 1);
+	const sy = _clamp(rawSY, 1, maxRows - gy + 1);
+	if (sx !== rawSX || sy !== rawSY) {
+		Log.warning(
+			"Phase 0: clamping span at (" +
+				gx +
+				"," +
+				gy +
+				") from " +
+				rawSX +
+				"x" +
+				rawSY +
+				" to " +
+				sx +
+				"x" +
+				sy +
+				" (grid " +
+				maxCols +
+				"x" +
+				maxRows +
+				")",
+			_itemLabel(item),
+			COMPONENT,
+		);
+	}
+	item.spanX = sx;
+	item.spanY = sy;
+	const rEnd = gy + sy;
+	const cEnd = gx + sx;
+
+	// Phase 0 input validation:
+	//  - Present items must not overlap any previously-claimed cell.
+	//  - Absent items must not overlap any *prior absent item*, but may
+	//    redundantly overlap a present footprint (some consumers
+	//    enumerate every grid cell as an explicit `present | absent`
+	//    declaration; an absent declaration that lands inside a
+	//    present span is a no-op for placement and a meaningful hint
+	//    for downstream redistribution).
+	if (item.present !== false) {
+		const clash = _findClaimedCell(ctx, gx, gy, cEnd, rEnd);
+		if (clash) {
+			Log.warning(
+				"Phase 0: skipping present item at (" +
+					gx +
+					"," +
+					gy +
+					") -- cell (" +
+					clash.col +
+					"," +
+					clash.row +
+					") already claimed by a prior item",
+				_itemLabel(item),
+				COMPONENT,
+			);
+			return false;
+		}
+		_indexPresent(ctx, item, gx, gy, cEnd, rEnd);
+		return true;
+	}
+
+	const absentClash = _findAbsentClaimedCell(ctx, gx, gy, cEnd, rEnd);
+	if (absentClash) {
+		Log.warning(
+			"Phase 0: skipping absent item at (" +
+				gx +
+				"," +
+				gy +
+				") -- cell (" +
+				absentClash.col +
+				"," +
+				absentClash.row +
+				") already declared by a prior absent item",
+			_itemLabel(item),
+			COMPONENT,
+		);
+		return false;
+	}
+	_classifyAbsent(ctx, item, gx, gy, cEnd, rEnd);
+	return true;
+}
+
+function _itemLabel(item: EngineItem): string {
+	return (item as { label?: string }).label || "";
+}
+
+/** Every cell left unclaimed after indexing gets the default gap rule. */
+function _fillDefaultGapRules(ctx: Context): void {
+	for (let r = 1; r <= ctx.maxRows; r++) {
+		for (let c = 1; c <= ctx.maxCols; c++) {
+			const k = _key(c, r);
+			if (!ctx.occupied[k] && !ctx.gapRules[k]) {
+				ctx.gapRules[k] = DEFAULT_GAP_RULE;
+			}
+		}
 	}
 }
 
@@ -731,13 +745,7 @@ function _resolveColumnFill(ctx: Context): void {
 
 		const colBins = ctx.presentByCol[col];
 		if (!colBins || colBins.length === 0) {
-			for (const rStr in gapRowSet) {
-				const r = parseInt(rStr, 10);
-				const k = _key(col, r);
-				if (!ctx.occupied[k]) {
-					ctx.unabsorbedColGaps[k] = true;
-				}
-			}
+			_markUnabsorbedColGaps(ctx, col, gapRowSet);
 			continue;
 		}
 
@@ -747,61 +755,8 @@ function _resolveColumnFill(ctx: Context): void {
 		const entries = _buildColumnEntries(ctx, col, colBins, gapRowSet);
 
 		const segments = _splitBySpacers(entries, maxRows);
-		const placements: Placement[] = [];
-		for (let si = 0; si < segments.length; si++) {
-			const seg = segments[si];
-			const subSegments: Segment[] = [];
-			const anchorPlacements: Placement[] = [];
-			let curBins: ColumnBinEntry[] = [];
-			let curStartIdx = seg.startIdx;
-			for (let bi = 0; bi < seg.bins.length; bi++) {
-				const bin = seg.bins[bi];
-				if ((bin.item.spanX || 1) > 1) {
-					if (curBins.length > 0) {
-						subSegments.push({
-							bins: curBins,
-							startIdx: curStartIdx,
-							endIdx: bin.item.gridY,
-						});
-					}
-					anchorPlacements.push({
-						entry: bin,
-						pos: (bin.item.gridY - 1) * rowH,
-						size: (bin.item.spanY || 1) * rowH,
-					});
-					curBins = [];
-					curStartIdx = bin.item.gridY + (bin.item.spanY || 1);
-				} else {
-					curBins.push(bin);
-				}
-			}
-			if (curBins.length > 0) {
-				subSegments.push({
-					bins: curBins,
-					startIdx: curStartIdx,
-					endIdx: seg.endIdx,
-				});
-			}
-			const subPlacements = _distributeProportional(
-				subSegments,
-				rowH,
-				(e) => e.item.spanY || 1,
-			);
-			for (let p = 0; p < subPlacements.length; p++) placements.push(subPlacements[p]);
-			for (let p = 0; p < anchorPlacements.length; p++) placements.push(anchorPlacements[p]);
-		}
-
-		let movedCount = 0;
-		for (let i = 0; i < placements.length; i++) {
-			const p = placements[i];
-			const item = p.entry.item;
-			const natTop = (item.gridY - 1) * rowH;
-			const natHeight = (item.spanY || 1) * rowH;
-			if (Math.abs(p.pos - natTop) > THRESHOLD || Math.abs(p.size - natHeight) > THRESHOLD) {
-				ctx.customY[_key(item.gridX, item.gridY)] = { top: p.pos, height: p.size };
-				movedCount++;
-			}
-		}
+		const placements = _placeColumnSegments(segments, rowH);
+		const movedCount = _applyColumnPlacements(ctx, placements, rowH);
 
 		if (ctx.trace) {
 			Log.trace(
@@ -811,6 +766,95 @@ function _resolveColumnFill(ctx: Context): void {
 			);
 		}
 	}
+}
+
+/** A column with no bins absorbs nothing: its gap cells stay unabsorbed. */
+function _markUnabsorbedColGaps(
+	ctx: Context,
+	col: number,
+	gapRowSet: Record<number, boolean>,
+): void {
+	for (const rStr in gapRowSet) {
+		const r = parseInt(rStr, 10);
+		const k = _key(col, r);
+		if (!ctx.occupied[k]) {
+			ctx.unabsorbedColGaps[k] = true;
+		}
+	}
+}
+
+/**
+ * Distributes each segment's bins over the segment's height. A bin spanning
+ * more than one column is an anchor: it keeps its natural position and splits
+ * the segment around itself, so the proportional pass only sees single-column
+ * runs.
+ */
+function _placeColumnSegments(segments: readonly Segment[], rowH: number): Placement[] {
+	const placements: Placement[] = [];
+	for (let si = 0; si < segments.length; si++) {
+		const seg = segments[si];
+		const subSegments: Segment[] = [];
+		const anchorPlacements: Placement[] = [];
+		let curBins: ColumnBinEntry[] = [];
+		let curStartIdx = seg.startIdx;
+		for (let bi = 0; bi < seg.bins.length; bi++) {
+			const bin = seg.bins[bi];
+			if ((bin.item.spanX || 1) > 1) {
+				if (curBins.length > 0) {
+					subSegments.push({
+						bins: curBins,
+						startIdx: curStartIdx,
+						endIdx: bin.item.gridY,
+					});
+				}
+				anchorPlacements.push({
+					entry: bin,
+					pos: (bin.item.gridY - 1) * rowH,
+					size: (bin.item.spanY || 1) * rowH,
+				});
+				curBins = [];
+				curStartIdx = bin.item.gridY + (bin.item.spanY || 1);
+			} else {
+				curBins.push(bin);
+			}
+		}
+		if (curBins.length > 0) {
+			subSegments.push({
+				bins: curBins,
+				startIdx: curStartIdx,
+				endIdx: seg.endIdx,
+			});
+		}
+		const subPlacements = _distributeProportional(subSegments, rowH, (e) => e.item.spanY || 1);
+		for (let p = 0; p < subPlacements.length; p++) placements.push(subPlacements[p]);
+		for (let p = 0; p < anchorPlacements.length; p++) placements.push(anchorPlacements[p]);
+	}
+	return placements;
+}
+
+/**
+ * Writes the placements that moved far enough from their natural geometry to
+ * need an explicit override.
+ *
+ * @returns How many cells were repositioned
+ */
+function _applyColumnPlacements(
+	ctx: Context,
+	placements: readonly Placement[],
+	rowH: number,
+): number {
+	let movedCount = 0;
+	for (let i = 0; i < placements.length; i++) {
+		const p = placements[i];
+		const item = p.entry.item;
+		const natTop = (item.gridY - 1) * rowH;
+		const natHeight = (item.spanY || 1) * rowH;
+		if (Math.abs(p.pos - natTop) > THRESHOLD || Math.abs(p.size - natHeight) > THRESHOLD) {
+			ctx.customY[_key(item.gridX, item.gridY)] = { top: p.pos, height: p.size };
+			movedCount++;
+		}
+	}
+	return movedCount;
 }
 
 function _buildGapRowSet(ctx: Context, col: number): Record<number, boolean> | null {
@@ -860,41 +904,51 @@ function _isColumnBarrier(ctx: Context, col: number, row: number): boolean {
 // ----------------------------------------------------------
 
 function _buildColumnCoverage(ctx: Context): void {
-	const rowH = ctx.rowH,
-		maxRows = ctx.maxRows;
-
 	for (let i = 0; i < ctx.colFilledColsList.length; i++) {
 		const col = ctx.colFilledColsList[i];
 		const bins = ctx.presentByCol[col];
+		if (bins) _coverColumnBins(ctx, col, bins);
+		_markBlockedColGaps(ctx, col);
+	}
 
-		if (bins) {
-			for (let bi = 0; bi < bins.length; bi++) {
-				const yInfo = ctx.customY[_key(bins[bi].gridX, bins[bi].gridY)];
-				if (!yInfo) continue;
-				const rStart = Math.max(1, Math.floor(yInfo.top / rowH + TRACK_SNAP_EPSILON) + 1);
-				const rEnd = Math.min(
-					maxRows,
-					Math.ceil((yInfo.top + yInfo.height) / rowH - TRACK_SNAP_EPSILON),
+	_writeColumnPositions(ctx);
+	_collectSpanningItems(ctx);
+}
+
+/** Marks every row track a repositioned bin now covers. */
+function _coverColumnBins(ctx: Context, col: number, bins: readonly EngineItem[]): void {
+	const rowH = ctx.rowH;
+	for (let bi = 0; bi < bins.length; bi++) {
+		const yInfo = ctx.customY[_key(bins[bi].gridX, bins[bi].gridY)];
+		if (!yInfo) continue;
+		const rStart = Math.max(1, Math.floor(yInfo.top / rowH + TRACK_SNAP_EPSILON) + 1);
+		const rEnd = Math.min(
+			ctx.maxRows,
+			Math.ceil((yInfo.top + yInfo.height) / rowH - TRACK_SNAP_EPSILON),
+		);
+		for (let r = rStart; r <= rEnd; r++) ctx.colCoverage[_key(col, r)] = true;
+	}
+}
+
+/** A column-fill gap no bin grew into stays unabsorbed (a barrier blocked it). */
+function _markBlockedColGaps(ctx: Context, col: number): void {
+	for (let r = 1; r <= ctx.maxRows; r++) {
+		const k = _key(col, r);
+		if (ctx.colFilledSet[k] && !ctx.colCoverage[k] && !ctx.occupied[k]) {
+			ctx.unabsorbedColGaps[k] = true;
+			if (ctx.trace) {
+				Log.trace(
+					`ATR col ${col} row ${r}: gap unabsorbed (blocked by barriers)`,
+					"",
+					COMPONENT,
 				);
-				for (let r = rStart; r <= rEnd; r++) ctx.colCoverage[_key(col, r)] = true;
-			}
-		}
-
-		for (let r = 1; r <= maxRows; r++) {
-			const k = _key(col, r);
-			if (ctx.colFilledSet[k] && !ctx.colCoverage[k] && !ctx.occupied[k]) {
-				ctx.unabsorbedColGaps[k] = true;
-				if (ctx.trace) {
-					Log.trace(
-						`ATR col ${col} row ${r}: gap unabsorbed (blocked by barriers)`,
-						"",
-						COMPONENT,
-					);
-				}
 			}
 		}
 	}
+}
 
+/** Turns each vertical override into a full rect, keeping natural x geometry. */
+function _writeColumnPositions(ctx: Context): void {
 	for (let i = 0; i < ctx.presentItems.length; i++) {
 		const item = ctx.presentItems[i];
 		const yk = _key(item.gridX, item.gridY);
@@ -907,7 +961,10 @@ function _buildColumnCoverage(ctx: Context): void {
 			height: yv.height,
 		};
 	}
+}
 
+/** Multi-row items that phase 1 left at their natural position span into later rows. */
+function _collectSpanningItems(ctx: Context): void {
 	for (let i = 0; i < ctx.presentItems.length; i++) {
 		const pi = ctx.presentItems[i];
 		if ((pi.spanY || 1) > 1 && !ctx.customY[_key(pi.gridX, pi.gridY)]) {
@@ -940,53 +997,71 @@ function _resolveRowFill(ctx: Context): void {
 		const counts = _countRowOccupancy(ctx, row, flex, spanAbove);
 
 		if (!counts.hasMissing && spanAbove.length === 0) {
-			for (let i = 0; i < flex.length; i++) {
-				const b = flex[i];
-				ctx.positions[_key(b.gridX, b.gridY)] = _naturalRect(b, ctx.colW, ctx.rowH);
-			}
-			_markUnabsorbedRowGaps(ctx, row, flex);
-			if (ctx.trace) {
-				Log.trace(
-					`ATR row ${row}: ${flex.length} flex, no gaps -> natural positions`,
-					"",
-					COMPONENT,
-				);
-			}
+			_placeRowNaturally(ctx, row, flex);
 		} else {
-			const spacerInfo = _buildRowSpacers(ctx, row);
-
-			let hasSpanYFlex = false;
-			for (let i = 0; i < flex.length; i++) {
-				if ((flex[i].spanY || 1) > 1) {
-					hasSpanYFlex = true;
-					break;
-				}
-			}
-			const useNeighbors =
-				_hasNeighborsScope(ctx, row) && spanAbove.length === 0 && !hasSpanYFlex;
-
-			if (ctx.trace) {
-				Log.trace(
-					`ATR row ${row}: ${flex.length} flex, ${spanAbove.length} span-above, ${spacerInfo.spacers.length} spacer(s) -> ${useNeighbors ? "neighbors" : "all-scope"} strategy`,
-					"",
-					COMPONENT,
-				);
-			}
-
-			if (useNeighbors) {
-				_distributeRowNeighbors(ctx, row, flex, spacerInfo);
-			} else {
-				_distributeRowAllScope(ctx, flex, spanAbove, spacerInfo);
-			}
-
-			let allPositioned: EngineItem[] = flex;
-			if (spanAbove.length > 0) {
-				allPositioned = flex.slice();
-				for (let i = 0; i < spanAbove.length; i++) allPositioned.push(spanAbove[i].bin);
-			}
-			_markUnabsorbedRowGaps(ctx, row, allPositioned);
+			_redistributeRow(ctx, row, flex, spanAbove);
 		}
 	}
+}
+
+/** Nothing to absorb: every bin keeps the rect its grid coordinates imply. */
+function _placeRowNaturally(ctx: Context, row: number, flex: EngineItem[]): void {
+	for (let i = 0; i < flex.length; i++) {
+		const b = flex[i];
+		ctx.positions[_key(b.gridX, b.gridY)] = _naturalRect(b, ctx.colW, ctx.rowH);
+	}
+	_markUnabsorbedRowGaps(ctx, row, flex);
+	if (ctx.trace) {
+		Log.trace(
+			`ATR row ${row}: ${flex.length} flex, no gaps -> natural positions`,
+			"",
+			COMPONENT,
+		);
+	}
+}
+
+/**
+ * Grows the row's bins into its gaps. The neighbors strategy only applies to
+ * a plain single-row run; anything spanning into or out of the row falls back
+ * to the all-scope distribution.
+ */
+function _redistributeRow(
+	ctx: Context,
+	row: number,
+	flex: EngineItem[],
+	spanAbove: SpanAbove[],
+): void {
+	const spacerInfo = _buildRowSpacers(ctx, row);
+
+	let hasSpanYFlex = false;
+	for (let i = 0; i < flex.length; i++) {
+		if ((flex[i].spanY || 1) > 1) {
+			hasSpanYFlex = true;
+			break;
+		}
+	}
+	const useNeighbors = _hasNeighborsScope(ctx, row) && spanAbove.length === 0 && !hasSpanYFlex;
+
+	if (ctx.trace) {
+		Log.trace(
+			`ATR row ${row}: ${flex.length} flex, ${spanAbove.length} span-above, ${spacerInfo.spacers.length} spacer(s) -> ${useNeighbors ? "neighbors" : "all-scope"} strategy`,
+			"",
+			COMPONENT,
+		);
+	}
+
+	if (useNeighbors) {
+		_distributeRowNeighbors(ctx, row, flex, spacerInfo);
+	} else {
+		_distributeRowAllScope(ctx, flex, spanAbove, spacerInfo);
+	}
+
+	let allPositioned: EngineItem[] = flex;
+	if (spanAbove.length > 0) {
+		allPositioned = flex.slice();
+		for (let i = 0; i < spanAbove.length; i++) allPositioned.push(spanAbove[i].bin);
+	}
+	_markUnabsorbedRowGaps(ctx, row, allPositioned);
 }
 
 function _markEmptyRowUnabsorbed(ctx: Context, row: number): void {
@@ -1091,10 +1166,19 @@ function _distributeRowNeighbors(
 	flex: EngineItem[],
 	spacerInfo: SpacerInfo,
 ): void {
-	const colW = ctx.colW,
-		rowH = ctx.rowH;
-	const spacerCols = spacerInfo.spacerCols;
+	const { flexCoverage, widths } = _buildFlexCoverage(flex, ctx.colW);
+	_growNeighborWidths(ctx, row, spacerInfo.spacerCols, flexCoverage, widths);
+	_layoutMergedRow(ctx, flex, spacerInfo, widths);
+}
 
+/**
+ * Indexes the row's flex bins by the columns they cover and seeds each one's
+ * width with its natural span.
+ */
+function _buildFlexCoverage(
+	flex: readonly EngineItem[],
+	colW: number,
+): { flexCoverage: Record<number, EngineItem>; widths: Record<number, number> } {
 	const flexCoverage: Record<number, EngineItem> = {};
 	const widths: Record<number, number> = {};
 	for (let i = 0; i < flex.length; i++) {
@@ -1104,27 +1188,29 @@ function _distributeRowNeighbors(
 			flexCoverage[fc] = fb;
 		}
 	}
+	return { flexCoverage, widths };
+}
 
+/**
+ * Hands every row-direction gap column to its nearest flex bin on each side,
+ * splitting the width when the gap has a neighbor on both.
+ */
+function _growNeighborWidths(
+	ctx: Context,
+	row: number,
+	spacerCols: Record<number, boolean>,
+	flexCoverage: Record<number, EngineItem>,
+	widths: Record<number, number>,
+): void {
+	const colW = ctx.colW;
 	for (let c = 1; c <= ctx.maxCols; c++) {
 		if (spacerCols[c] || ctx.colCoverage[_key(c, row)]) continue;
 		if (flexCoverage[c]) continue;
 		const rule = ctx.gapRules[_key(c, row)];
 		if (!rule || rule.direction !== "Row") continue;
 
-		let leftN: EngineItem | null = null,
-			rightN: EngineItem | null = null;
-		for (let li = c - 1; li >= 1 && !spacerCols[li]; li--) {
-			if (flexCoverage[li]) {
-				leftN = flexCoverage[li];
-				break;
-			}
-		}
-		for (let ri = c + 1; ri <= ctx.maxCols && !spacerCols[ri]; ri++) {
-			if (flexCoverage[ri]) {
-				rightN = flexCoverage[ri];
-				break;
-			}
-		}
+		const leftN = _scanRowNeighbor(flexCoverage, spacerCols, c - 1, -1, 1);
+		const rightN = _scanRowNeighbor(flexCoverage, spacerCols, c + 1, 1, ctx.maxCols);
 
 		if (leftN && rightN) {
 			widths[leftN.gridX] += colW / 2;
@@ -1135,7 +1221,35 @@ function _distributeRowNeighbors(
 			widths[rightN.gridX] += colW;
 		}
 	}
+}
 
+/**
+ * Walks outwards from a gap column until it finds a flex bin, stopping at the
+ * first spacer because a gap never grows across one.
+ */
+function _scanRowNeighbor(
+	flexCoverage: Record<number, EngineItem>,
+	spacerCols: Record<number, boolean>,
+	from: number,
+	step: -1 | 1,
+	limit: number,
+): EngineItem | null {
+	for (let i = from; step < 0 ? i >= limit : i <= limit; i += step) {
+		if (spacerCols[i]) return null;
+		if (flexCoverage[i]) return flexCoverage[i];
+	}
+	return null;
+}
+
+/** Lays the grown bins and the spacers out left to right, in grid order. */
+function _layoutMergedRow(
+	ctx: Context,
+	flex: readonly EngineItem[],
+	spacerInfo: SpacerInfo,
+	widths: Record<number, number>,
+): void {
+	const colW = ctx.colW,
+		rowH = ctx.rowH;
 	const merged: NeighborsMerged[] = [];
 	for (let i = 0; i < flex.length; i++) {
 		merged.push({ type: "flex", bin: flex[i], gridX: flex[i].gridX });
@@ -1172,9 +1286,28 @@ function _distributeRowAllScope(
 	spanAbove: SpanAbove[],
 	spacerInfo: SpacerInfo,
 ): void {
-	const colW = ctx.colW,
-		rowH = ctx.rowH;
+	const merged = _buildAllScopeEntries(ctx, flex, spanAbove, spacerInfo);
+	const segments = _splitRowByBarriers(ctx, merged);
 
+	for (let i = 0; i < segments.length; i++) {
+		_spreadRowSegment(ctx, segments[i]);
+	}
+
+	_placeRowAnchors(ctx, merged);
+}
+
+/**
+ * Merges the row's own bins, the items spanning down into it, and the spacers
+ * into one grid-ordered list. A multi-row bin becomes an anchor: it keeps its
+ * natural geometry and acts as a barrier for the proportional spread.
+ */
+function _buildAllScopeEntries(
+	ctx: Context,
+	flex: readonly EngineItem[],
+	spanAbove: readonly SpanAbove[],
+	spacerInfo: SpacerInfo,
+): MergedRowEntry[] {
+	const colW = ctx.colW;
 	const merged: MergedRowEntry[] = [];
 	for (let i = 0; i < flex.length; i++) {
 		const b = flex[i];
@@ -1212,55 +1345,69 @@ function _distributeRowAllScope(
 		});
 	}
 	merged.sort(_sortByGridX);
+	return merged;
+}
 
+/** Cuts the row into the flex runs between spacers and anchors. */
+function _splitRowByBarriers(ctx: Context, merged: readonly MergedRowEntry[]): RowSegment[] {
+	const fullWidth = ctx.maxCols * ctx.colW;
 	const segments: RowSegment[] = [];
-	let cur: RowSegment = { items: [], startX: 0, endX: ctx.maxCols * colW };
+	let cur: RowSegment = { items: [], startX: 0, endX: fullWidth };
 	for (let i = 0; i < merged.length; i++) {
 		const m = merged[i];
 		if (m.kind === "spacer") {
 			cur.endX = m.spacerLeft;
 			if (cur.items.length > 0) segments.push(cur);
-			cur = { items: [], startX: m.spacerLeft + m.spacerWidth, endX: ctx.maxCols * colW };
+			cur = { items: [], startX: m.spacerLeft + m.spacerWidth, endX: fullWidth };
 		} else if (m.kind === "anchor") {
 			cur.endX = m.anchorLeft;
 			if (cur.items.length > 0) segments.push(cur);
-			cur = { items: [], startX: m.anchorLeft + m.anchorWidth, endX: ctx.maxCols * colW };
+			cur = { items: [], startX: m.anchorLeft + m.anchorWidth, endX: fullWidth };
 		} else {
 			cur.items.push(m);
 		}
 	}
 	if (cur.items.length > 0) segments.push(cur);
+	return segments;
+}
 
-	for (let i = 0; i < segments.length; i++) {
-		const seg = segments[i];
-		const segAvail = Math.max(0, seg.endX - seg.startX);
-		if (segAvail <= TRACK_SNAP_EPSILON) continue;
-		let segFlexSpans = 0;
-		for (let j = 0; j < seg.items.length; j++) {
-			segFlexSpans += seg.items[j].bin.spanX || 1;
-		}
-		let cx = seg.startX;
-		for (let j = 0; j < seg.items.length; j++) {
-			const it = seg.items[j];
-			const w = segFlexSpans > 0 ? ((it.bin.spanX || 1) / segFlexSpans) * segAvail : 0;
-			ctx.positions[_key(it.bin.gridX, it.bin.gridY)] = {
-				left: cx,
-				width: w,
-				top: (it.bin.gridY - 1) * rowH,
-				height: (it.bin.spanY || 1) * rowH,
-			};
-			cx += w;
-		}
+/** Spreads one segment's bins over its width, proportional to their spans. */
+function _spreadRowSegment(ctx: Context, seg: RowSegment): void {
+	const segAvail = Math.max(0, seg.endX - seg.startX);
+	if (segAvail <= TRACK_SNAP_EPSILON) return;
+
+	let segFlexSpans = 0;
+	for (let j = 0; j < seg.items.length; j++) {
+		segFlexSpans += seg.items[j].bin.spanX || 1;
 	}
 
+	let cx = seg.startX;
+	for (let j = 0; j < seg.items.length; j++) {
+		const it = seg.items[j];
+		const w = segFlexSpans > 0 ? ((it.bin.spanX || 1) / segFlexSpans) * segAvail : 0;
+		ctx.positions[_key(it.bin.gridX, it.bin.gridY)] = {
+			left: cx,
+			width: w,
+			top: (it.bin.gridY - 1) * ctx.rowH,
+			height: (it.bin.spanY || 1) * ctx.rowH,
+		};
+		cx += w;
+	}
+}
+
+/**
+ * Writes the anchors that belong to this row. Span-above anchors already have
+ * their position from the row that owns them.
+ */
+function _placeRowAnchors(ctx: Context, merged: readonly MergedRowEntry[]): void {
 	for (let i = 0; i < merged.length; i++) {
 		const m = merged[i];
 		if (m.kind !== "anchor" || m.isSpanAbove) continue;
 		ctx.positions[_key(m.bin.gridX, m.bin.gridY)] = {
 			left: m.anchorLeft,
 			width: m.anchorWidth,
-			top: (m.bin.gridY - 1) * rowH,
-			height: (m.bin.spanY || 1) * rowH,
+			top: (m.bin.gridY - 1) * ctx.rowH,
+			height: (m.bin.spanY || 1) * ctx.rowH,
 		};
 	}
 }

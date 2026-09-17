@@ -1228,32 +1228,20 @@ export default class Tablar extends Control {
 		const colSpan = focused.getColumnSpan();
 		const rowSpan = focused.getRowSpan();
 
-		let primary: number;
-		let primaryLimit: number;
-		let primaryStep: number;
-		let scanStart: number;
-		let scanEnd: number;
-
-		if (isVertical) {
-			primary = deltaRow > 0 ? row + rowSpan : row - 1;
-			primaryLimit = deltaRow > 0 ? rows : 1;
-			primaryStep = deltaRow;
-			scanStart = col;
-			scanEnd = col + colSpan - 1;
-		} else {
-			primary = deltaCol > 0 ? col + colSpan : col - 1;
-			primaryLimit = deltaCol > 0 ? cols : 1;
-			primaryStep = deltaCol;
-			scanStart = row;
-			scanEnd = row + rowSpan - 1;
-		}
+		const plan = Tablar._navigationPlan(
+			{ column: col, row, columnSpan: colSpan, rowSpan },
+			{ cols, rows },
+			deltaCol,
+			deltaRow,
+		);
 
 		const maxIterations = Math.max(rows, cols);
+		let primary = plan.primary;
 		for (let i = 0; i < maxIterations; i++) {
-			if (primaryStep > 0 && primary > primaryLimit) return;
-			if (primaryStep < 0 && primary < primaryLimit) return;
+			if (plan.step > 0 && primary > plan.limit) return;
+			if (plan.step < 0 && primary < plan.limit) return;
 
-			for (let scan = scanStart; scan <= scanEnd; scan++) {
+			for (let scan = plan.scanStart; scan <= plan.scanEnd; scan++) {
 				const targetCol = isVertical ? scan : primary;
 				const targetRow = isVertical ? primary : scan;
 				const found = findItemAtPhysicalCell(targetCol, targetRow, items);
@@ -1262,8 +1250,36 @@ export default class Tablar extends Control {
 					return;
 				}
 			}
-			primary += primaryStep;
+			primary += plan.step;
 		}
+	}
+
+	/**
+	 * The primary walk (away from the focused item, along the pressed axis)
+	 * and the cross-axis band to scan at each step.
+	 */
+	private static _navigationPlan(
+		anchor: { column: number; row: number; columnSpan: number; rowSpan: number },
+		dims: { cols: number; rows: number },
+		deltaCol: number,
+		deltaRow: number,
+	): { primary: number; limit: number; step: number; scanStart: number; scanEnd: number } {
+		if (deltaRow !== 0) {
+			return {
+				primary: deltaRow > 0 ? anchor.row + anchor.rowSpan : anchor.row - 1,
+				limit: deltaRow > 0 ? dims.rows : 1,
+				step: deltaRow,
+				scanStart: anchor.column,
+				scanEnd: anchor.column + anchor.columnSpan - 1,
+			};
+		}
+		return {
+			primary: deltaCol > 0 ? anchor.column + anchor.columnSpan : anchor.column - 1,
+			limit: deltaCol > 0 ? dims.cols : 1,
+			step: deltaCol,
+			scanStart: anchor.row,
+			scanEnd: anchor.row + anchor.rowSpan - 1,
+		};
 	}
 
 	/**

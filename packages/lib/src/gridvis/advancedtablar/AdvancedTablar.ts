@@ -1166,6 +1166,28 @@ export default class AdvancedTablar extends Control {
 	 * deltas, applies the optional Shift axis-lock, validates against the
 	 * grid, and previews the proposed footprint via the drop indicator.
 	 */
+	/**
+	 * Axis-lock follows the user's visual movement. The dominant visual axis
+	 * grows; the other span stays. With axes swapped the visually-locked
+	 * dimension maps to the opposite logical span.
+	 */
+	private static _lockResizeAxis(
+		spans: { colSpan: number; rowSpan: number },
+		start: { colSpan: number; rowSpan: number },
+		axesSwapped: boolean,
+		visualColDelta: number,
+		visualRowDelta: number,
+	): { colSpan: number; rowSpan: number } {
+		if (Math.abs(visualColDelta) >= Math.abs(visualRowDelta)) {
+			return axesSwapped
+				? { colSpan: start.colSpan, rowSpan: spans.rowSpan }
+				: { colSpan: spans.colSpan, rowSpan: start.rowSpan };
+		}
+		return axesSwapped
+			? { colSpan: spans.colSpan, rowSpan: start.rowSpan }
+			: { colSpan: start.colSpan, rowSpan: spans.rowSpan };
+	}
+
 	private _onResizePointerMove(event: PointerEvent, item: AdvancedTablarItem): void {
 		const state = this._pointerResizeState;
 		if (!state || state.item !== item) return;
@@ -1188,22 +1210,15 @@ export default class AdvancedTablar extends Control {
 		let newRowSpan = Math.max(1, state.startRowSpan + rowDelta);
 
 		if (event.shiftKey) {
-			// Axis-lock follows the user's visual movement. The dominant
-			// visual axis grows; the other span stays. With axes swapped the
-			// visually-locked dimension maps to the opposite logical span.
-			if (Math.abs(visualColDelta) >= Math.abs(visualRowDelta)) {
-				if (axesSwapped) {
-					newColSpan = state.startColSpan;
-				} else {
-					newRowSpan = state.startRowSpan;
-				}
-			} else {
-				if (axesSwapped) {
-					newRowSpan = state.startRowSpan;
-				} else {
-					newColSpan = state.startColSpan;
-				}
-			}
+			const locked = AdvancedTablar._lockResizeAxis(
+				{ colSpan: newColSpan, rowSpan: newRowSpan },
+				{ colSpan: state.startColSpan, rowSpan: state.startRowSpan },
+				axesSwapped,
+				visualColDelta,
+				visualRowDelta,
+			);
+			newColSpan = locked.colSpan;
+			newRowSpan = locked.rowSpan;
 		}
 
 		const result = this._validateResize(item, newColSpan, newRowSpan);
@@ -1588,13 +1603,7 @@ export default class AdvancedTablar extends Control {
 
 		// Item hit: report the item's logical anchor. No pixel math needed.
 		if (hitItem) {
-			event.setMarked?.();
-			this.firePress({
-				column: hitItem.getColumn(),
-				row: hitItem.getRow(),
-				item: hitItem,
-				browserEvent: nativeEvent,
-			});
+			this._firePressAt(hitItem.getColumn(), hitItem.getRow(), hitItem, event, nativeEvent);
 			return;
 		}
 
@@ -1606,14 +1615,19 @@ export default class AdvancedTablar extends Control {
 		const { clientX, clientY } = event;
 		if (clientX === undefined || clientY === undefined) return;
 		const pos = this._pixelToLogical(gridRef, clientX, clientY);
+		this._firePressAt(pos.column, pos.row, undefined, event, nativeEvent);
+	}
 
+	/** Marks the tap as handled and reports the pressed cell. */
+	private _firePressAt(
+		column: number,
+		row: number,
+		item: AdvancedTablarItem | undefined,
+		event: jQuery.Event & MarkedEvent,
+		nativeEvent: Event | jQuery.Event,
+	): void {
 		event.setMarked?.();
-		this.firePress({
-			column: pos.column,
-			row: pos.row,
-			item: undefined,
-			browserEvent: nativeEvent,
-		});
+		this.firePress({ column, row, item, browserEvent: nativeEvent });
 	}
 
 	/**
@@ -2265,6 +2279,34 @@ export default class AdvancedTablar extends Control {
 	 * @param deltaCol - -1, 0, or +1
 	 * @param deltaRow - -1, 0, or +1
 	 */
+	/**
+	 * The primary walk (away from the focused item, along the pressed axis)
+	 * and the cross-axis band to scan at each step, in physical coordinates.
+	 */
+	private static _navigationPlan(
+		phys: { column: number; row: number; columnSpan: number; rowSpan: number },
+		dims: { cols: number; rows: number },
+		deltaCol: number,
+		deltaRow: number,
+	): { primary: number; limit: number; step: number; scanStart: number; scanEnd: number } {
+		if (deltaRow !== 0) {
+			return {
+				primary: deltaRow > 0 ? phys.row + phys.rowSpan : phys.row - 1,
+				limit: deltaRow > 0 ? dims.rows : 1,
+				step: deltaRow,
+				scanStart: phys.column,
+				scanEnd: phys.column + phys.columnSpan - 1,
+			};
+		}
+		return {
+			primary: deltaCol > 0 ? phys.column + phys.columnSpan : phys.column - 1,
+			limit: deltaCol > 0 ? dims.cols : 1,
+			step: deltaCol,
+			scanStart: phys.row,
+			scanEnd: phys.row + phys.rowSpan - 1,
+		};
+	}
+
 	private _navigateDirection(deltaCol: number, deltaRow: number): void {
 		const isVertical = deltaRow !== 0;
 		const isHorizontal = deltaCol !== 0;
@@ -2281,33 +2323,16 @@ export default class AdvancedTablar extends Control {
 		const phys = this._getPhysicalPosition(focused);
 		const dims = this._getPhysicalDimensions();
 
-		let primary: number;
-		let primaryLimit: number;
-		let primaryStep: number;
-		let scanStart: number;
-		let scanEnd: number;
-
-		if (isVertical) {
-			primary = deltaRow > 0 ? phys.row + phys.rowSpan : phys.row - 1;
-			primaryLimit = deltaRow > 0 ? dims.rows : 1;
-			primaryStep = deltaRow;
-			scanStart = phys.column;
-			scanEnd = phys.column + phys.columnSpan - 1;
-		} else {
-			primary = deltaCol > 0 ? phys.column + phys.columnSpan : phys.column - 1;
-			primaryLimit = deltaCol > 0 ? dims.cols : 1;
-			primaryStep = deltaCol;
-			scanStart = phys.row;
-			scanEnd = phys.row + phys.rowSpan - 1;
-		}
+		const plan = AdvancedTablar._navigationPlan(phys, dims, deltaCol, deltaRow);
 
 		// Iteration cap as an infinite-loop backstop on top of the range check.
 		const maxIterations = Math.max(dims.rows, dims.cols);
+		let primary = plan.primary;
 		for (let i = 0; i < maxIterations; i++) {
-			if (primaryStep > 0 && primary > primaryLimit) return;
-			if (primaryStep < 0 && primary < primaryLimit) return;
+			if (plan.step > 0 && primary > plan.limit) return;
+			if (plan.step < 0 && primary < plan.limit) return;
 
-			for (let scan = scanStart; scan <= scanEnd; scan++) {
+			for (let scan = plan.scanStart; scan <= plan.scanEnd; scan++) {
 				const col = isVertical ? scan : primary;
 				const row = isVertical ? primary : scan;
 				const found = findItemAtPhysicalCell(col, row, items, columns, rows, rotation);
@@ -2316,7 +2341,7 @@ export default class AdvancedTablar extends Control {
 					return;
 				}
 			}
-			primary += primaryStep;
+			primary += plan.step;
 		}
 	}
 
@@ -2411,9 +2436,7 @@ export default class AdvancedTablar extends Control {
 	onsapspacemodifiers(event: jQuery.Event & MarkedEvent): void {
 		if (event.isMarked?.() || !this._isCellEvent(event)) return;
 		const original = event.originalEvent as KeyboardEvent | undefined;
-		if (!original?.shiftKey || original.ctrlKey || original.altKey || original.metaKey) {
-			return;
-		}
+		if (!AdvancedTablar._isPlainShiftSpace(original)) return;
 		if (!this.getResizeEnabled()) return;
 		event.preventDefault();
 
@@ -2421,10 +2444,19 @@ export default class AdvancedTablar extends Control {
 			this._executeKeyboardResizeCommit(original);
 			return;
 		}
-		const items = this.getItems();
-		const item = items[this._focusedItemIndex];
+		const item = this.getItems()[this._focusedItemIndex];
 		if (!item) return;
 		if (item.getLocked() || !item.getResizable()) return;
+		this._enterKeyboardResize(item);
+	}
+
+	/** Shift+Space with no other modifier; anything else is someone else's shortcut. */
+	private static _isPlainShiftSpace(original: KeyboardEvent | undefined): boolean {
+		return !!original?.shiftKey && !original.ctrlKey && !original.altKey && !original.metaKey;
+	}
+
+	/** Opens keyboard resize mode on the focused item and announces it. */
+	private _enterKeyboardResize(item: AdvancedTablarItem): void {
 		// Mutual exclusion with any other in-flight gesture. Keyboard events
 		// are not subject to pointer capture, so a user holding a pointer
 		// drag and pressing Shift+Space could otherwise stack a keyboard

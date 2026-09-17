@@ -463,78 +463,25 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		try {
 			const props = this._props;
 
+			// Both preludes stay inline and conditional: `await` on an async
+			// helper costs a microtask even when it has nothing to do, and an
+			// open with synchronous content must still reach its content
+			// factory before `open()` yields.
 			if (this._closing && this._cacheMode === "reuse" && this._dialog) {
-				// Close animation still running: sap.m would re-open after the old
-				// cycle's afterClose, which would then end the new cycle. End the old
-				// cycle now and re-open once the overlay is closed.
-				const overlay = this._dialog;
-				this._endCycle();
-				await new Promise<void>((resolve) =>
-					overlay.attachEventOnce("afterClose", () => resolve()),
-				);
+				await this._settleCloseAnimation(this._dialog);
 				if (this._destroyed) return;
 			}
-
-			// Specialist escape hatch: await explicit library loads before the
-			// fragment parser runs. Needed only for libraries with non-trivial
-			// async init (e.g. sap.ui.richtexteditor bundling TinyMCE).
 			if (this._lazyLibraries.length > 0) {
+				// Specialist escape hatch: explicit library loads before the
+				// fragment parser or the overlay shell runs. Needed only for
+				// libraries with non-trivial async init (e.g.
+				// sap.ui.richtexteditor bundling TinyMCE).
 				await Promise.all(this._lazyLibraries.map((name) => Lib.load({ name })));
 				if (this._destroyed) return;
 			}
 
 			if (this._cacheMode === "reuse" && this._dialog) {
-				this._closeFired = false;
-				this._exitCalled = false;
-
-				if (isContentProps(props)) {
-					if (props.onData) {
-						await props.onData(this._data);
-					} else if (!this._reuseWarningEmitted) {
-						this._reuseWarningEmitted = true;
-						Log.getLogger("ui5.misc.util.dialog.DialogProvider").warning(
-							`reuse-mode dialog "${this._dialogId}" opened without onData; caller is responsible for re-populating content between cycles`,
-						);
-					}
-				} else {
-					await this._controller?.onData(this._data);
-				}
-				if (this._destroyed) return;
-
-				if (this._cancelPending) {
-					this._cancelPending = false;
-					if (this._isOpened) {
-						// Re-open of a still-open overlay: close it for real, see below.
-						this._closeOverlay();
-					} else {
-						this._endCycle();
-					}
-					return;
-				}
-
-				// Defensive: if close-path cleanup did not run (e.g. the previous
-				// cycle ended via an unusual path), remove any lingering
-				// non-persistent handlers before re-attaching deferred ones. Skip
-				// while still open: those handlers belong to the live cycle.
-				if (!this._isOpened) {
-					this._detachPendingOnceHandlers();
-				}
-
-				this._attachDeferredHandlers();
-
-				this._openOverlay();
-				this._isOpened = true;
-
-				if (this._cancelPending) {
-					// Route through the dialog's own close machinery so the
-					// overlay actually disappears: reuse-mode `onClose()` does
-					// not call `_dialog.close()`, so a synthetic CLOSE here
-					// would leave the visible overlay behind. The unified close
-					// listener attached during open then handles `onClose()` +
-					// CLOSE on its own.
-					this._cancelPending = false;
-					this._closeOverlay();
-				}
+				await this._reopenCached(props);
 				return;
 			}
 
@@ -542,141 +489,245 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			this._closeFired = false;
 			this._exitCalled = false;
 
-			if (isContentProps(props)) {
-				// Like the fragment path, run the factory as the owner component so
-				// the controls it creates get an owner.
-				const content = this._ownerComponent.runAsOwner(() =>
-					typeof props.content === "function" ? props.content() : props.content,
-				) as ContentValue | Promise<ContentValue>;
-				const resolved = content instanceof Promise ? await content : content;
-				// `destroy()` may have fired while the content was in flight, the same
-				// FLP `Component.exit` race the fragment path handles below. Nothing
-				// else would own these controls, so tear them down here.
-				if (this._destroyed) {
-					if (typeof resolved !== "string") {
-						for (const control of [resolved].flat()) control.destroy();
-					}
-					return;
-				}
-
-				// Same owner rationale; a string becomes its `sap.m.Text` in here too.
-				const overlay = this._ownerComponent.runAsOwner(() =>
-					this._buildOverlay(props, this._normalizeContentValue(resolved)),
-				) as OverlayControl;
-				// A shell built from scratch has no content padding, so the content
-				// would sit flush against its edges. Fragments get this from the
-				// class on their root control; content mode has no such markup, so
-				// the provider applies UI5's own class. `configure` can trade it for
-				// "sapUiResponsiveContentPadding", or drop it for full-bleed content.
-				overlay.addStyleClass("sapUiContentPadding");
-				this._dialog = overlay;
-
-				// One listener per shell: a re-open while OPENING or OPEN fires no afterOpen.
-				const onAfterOpen = props.onAfterOpen as
-					| ((overlay: OverlayControl) => void)
-					| undefined;
-				if (onAfterOpen) {
-					overlay.attachEvent("afterOpen", () => onAfterOpen(overlay));
-				}
-
-				// Before configure/onData so the content's bindings see the inherited models.
-				if (this._dependentTarget === "owner") {
-					this._owner.addDependent(overlay);
-				} else if (this._dependentTarget === "control" && this._dockingControl) {
-					this._dockingControl.addDependent(overlay);
-				}
-
-				(props.configure as ((overlay: OverlayControl) => void) | undefined)?.(overlay);
-				if (this._destroyed) return;
-
-				if (props.onData) {
-					await props.onData(this._data);
-					if (this._destroyed) return;
-				}
-			} else {
-				// Kept local until the fragment loads: `destroy()` must not call
-				// `onExit()` on a controller whose `onInit()` never ran.
-				let controller: AbstractDialogController | undefined;
-				if (this._controllerModuleId) {
-					// Run the factories as the owner component so the controller
-					// gets its manifest extensions and fragment controls get an owner.
-					controller = (await this._ownerComponent.runAsOwner(() =>
-						Controller.create({ name: this._controllerModuleId as string }),
-					)) as AbstractDialogController;
-					if (this._destroyed) return;
-				}
-
-				const loadedFragment = (await this._ownerComponent.runAsOwner(() =>
-					Fragment.load({
-						id: this._dialogId,
-						name: this._dialogModuleId,
-						// Without a dialog controller, handlers resolve against the owner's.
-						controller: controller ?? this._owner.getController(),
-					}),
-				)) as Control | Control[];
-
-				// `destroy()` may have fired while `Fragment.load` was in flight
-				// (typical FLP `Component.exit` race). Tear down the freshly loaded
-				// fragment instead of attaching it to the (now-disposed) view.
-				if (this._destroyed) {
-					if (loadedFragment) {
-						if (Array.isArray(loadedFragment)) {
-							for (const root of loadedFragment) {
-								root?.destroy();
-							}
-						} else {
-							(loadedFragment as OverlayControl).destroy();
-						}
-					}
-					return;
-				}
-
-				if (Array.isArray(loadedFragment)) {
-					throw new Error(
-						`Fragment "${this._dialogModuleId}" must have a single root control, but returned an array.`,
-					);
-				}
-				this._dialog = loadedFragment as OverlayControl;
-				this._controller = controller;
-
-				if (this._dependentTarget === "owner") {
-					this._owner.addDependent(this._dialog);
-				} else if (this._dependentTarget === "control" && this._dockingControl) {
-					this._dockingControl.addDependent(this._dialog);
-				}
-
-				if (this._controller) {
-					this._controller.setOwnerComponent(this._ownerComponent);
-					this._controller.setFragmentId(this._dialogId);
-					this._controller.setRootControl(this._dialog);
-					this._controller.onInit();
-					await this._controller.onData(this._data);
-					if (this._destroyed) return;
-					this._controller.onBeforeRendering();
-				}
-			}
-
-			this._attachUnifiedCloseListener(this._dialog);
-
-			this._attachDeferredHandlers();
-
-			if (this._cancelPending) {
-				// close() arrived during an await above: end the cycle unshown.
-				this._cancelPending = false;
-				this._endCycle();
-				return;
-			}
-
-			this._openOverlay();
-			this._controller?.onAfterRendering();
-			this._isOpened = true;
-
-			if (this._cancelPending) {
-				this._cancelPending = false;
-				this._closeOverlay();
-			}
+			const built = isContentProps(props)
+				? await this._buildContentCycle(props)
+				: await this._loadFragmentCycle();
+			if (built) this._showFreshCycle();
 		} finally {
 			this._isOpening = false;
+		}
+	}
+
+	/**
+	 * Wires the freshly built overlay up and shows it, honouring a `close()`
+	 * that arrived while it was still being built.
+	 */
+	private _showFreshCycle(): void {
+		this._attachUnifiedCloseListener();
+		this._attachDeferredHandlers();
+
+		if (this._takeCancel()) {
+			// close() arrived during an await in the build: end the cycle unshown.
+			this._endCycle();
+			return;
+		}
+
+		this._openOverlay();
+		this._controller?.onAfterRendering();
+		this._isOpened = true;
+
+		if (this._takeCancel()) {
+			this._closeOverlay();
+		}
+	}
+
+	/**
+	 * Consumes a `close()` that arrived while the provider was opening.
+	 *
+	 * @returns True when a cancel was queued, which the caller must act on
+	 */
+	private _takeCancel(): boolean {
+		if (!this._cancelPending) return false;
+		this._cancelPending = false;
+		return true;
+	}
+
+	/**
+	 * Ends the cycle whose close animation is still running and waits for the
+	 * overlay to finish closing. sap.m would otherwise re-open first and let
+	 * the old cycle's `afterClose` end the new cycle.
+	 */
+	private async _settleCloseAnimation(overlay: OverlayControl): Promise<void> {
+		this._endCycle();
+		await new Promise<void>((resolve) =>
+			overlay.attachEventOnce("afterClose", () => resolve()),
+		);
+	}
+
+	/**
+	 * Re-opens the cached overlay of a reuse-mode provider. `onData()` runs
+	 * again; the overlay, its content, and its controller are not rebuilt.
+	 */
+	private async _reopenCached(props: DialogOpenProperties): Promise<void> {
+		this._closeFired = false;
+		this._exitCalled = false;
+
+		await this._runReopenData(props);
+		if (this._destroyed) return;
+
+		if (this._takeCancel()) {
+			if (this._isOpened) {
+				// Re-open of a still-open overlay: close it for real, see below.
+				this._closeOverlay();
+			} else {
+				this._endCycle();
+			}
+			return;
+		}
+
+		// Defensive: if close-path cleanup did not run (e.g. the previous
+		// cycle ended via an unusual path), remove any lingering
+		// non-persistent handlers before re-attaching deferred ones. Skip
+		// while still open: those handlers belong to the live cycle.
+		if (!this._isOpened) {
+			this._detachPendingOnceHandlers();
+		}
+
+		this._attachDeferredHandlers();
+
+		this._openOverlay();
+		this._isOpened = true;
+
+		if (this._takeCancel()) {
+			// Route through the dialog's own close machinery so the overlay
+			// actually disappears: reuse-mode `onClose()` does not call
+			// `_dialog.close()`, so a synthetic CLOSE here would leave the
+			// visible overlay behind. The unified close listener attached
+			// during the first open then handles `onClose()` + CLOSE itself.
+			this._closeOverlay();
+		}
+	}
+
+	/** The reuse-cycle reset point: `onData()` from whichever mode is in play. */
+	private async _runReopenData(props: DialogOpenProperties): Promise<void> {
+		if (!isContentProps(props)) {
+			await this._controller?.onData(this._data);
+			return;
+		}
+		if (props.onData) {
+			await props.onData(this._data);
+			return;
+		}
+		if (this._reuseWarningEmitted) return;
+		this._reuseWarningEmitted = true;
+		Log.getLogger("ui5.misc.util.dialog.DialogProvider").warning(
+			`reuse-mode dialog "${this._dialogId}" opened without onData; caller is responsible for re-populating content between cycles`,
+		);
+	}
+
+	/**
+	 * Content mode: resolves the consumer's content, builds the shell around
+	 * it, parents it, and runs `configure` and `onData`.
+	 *
+	 * @returns False when `destroy()` won a race with an await and `open()`
+	 *   should bail
+	 */
+	private async _buildContentCycle(props: ContentDialogOpenProperties): Promise<boolean> {
+		// Like the fragment path, run the factory as the owner component so
+		// the controls it creates get an owner.
+		const content = this._ownerComponent.runAsOwner(() =>
+			typeof props.content === "function" ? props.content() : props.content,
+		) as ContentValue | Promise<ContentValue>;
+		const resolved = content instanceof Promise ? await content : content;
+		// `destroy()` may have fired while the content was in flight, the same
+		// FLP `Component.exit` race the fragment path handles. Nothing else
+		// would own these controls, so tear them down here.
+		if (this._destroyed) {
+			if (typeof resolved !== "string") {
+				for (const control of [resolved].flat()) control.destroy();
+			}
+			return false;
+		}
+
+		// Same owner rationale; a string becomes its `sap.m.Text` in here too.
+		const overlay = this._ownerComponent.runAsOwner(() =>
+			this._buildOverlay(props, this._normalizeContentValue(resolved)),
+		) as OverlayControl;
+		// A shell built from scratch has no content padding, so the content
+		// would sit flush against its edges. Fragments get this from the
+		// class on their root control; content mode has no such markup, so
+		// the provider applies UI5's own class. `configure` can trade it for
+		// "sapUiResponsiveContentPadding", or drop it for full-bleed content.
+		overlay.addStyleClass("sapUiContentPadding");
+		this._dialog = overlay;
+
+		// One listener per shell: a re-open while OPENING or OPEN fires no afterOpen.
+		const onAfterOpen = props.onAfterOpen as ((overlay: OverlayControl) => void) | undefined;
+		if (onAfterOpen) {
+			overlay.attachEvent("afterOpen", () => onAfterOpen(overlay));
+		}
+
+		// Before configure/onData so the content's bindings see the inherited models.
+		this._addAsDependent(overlay);
+
+		(props.configure as ((overlay: OverlayControl) => void) | undefined)?.(overlay);
+		if (this._destroyed) return false;
+
+		if (props.onData) {
+			await props.onData(this._data);
+			if (this._destroyed) return false;
+		}
+		return true;
+	}
+
+	/**
+	 * Fragment mode: loads the optional controller and the fragment, parents
+	 * the root control, and runs the controller's init and data hooks.
+	 *
+	 * @returns False when `destroy()` won a race with an await and `open()`
+	 *   should bail
+	 */
+	private async _loadFragmentCycle(): Promise<boolean> {
+		// Kept local until the fragment loads: `destroy()` must not call
+		// `onExit()` on a controller whose `onInit()` never ran.
+		let controller: AbstractDialogController | undefined;
+		if (this._controllerModuleId) {
+			// Run the factories as the owner component so the controller
+			// gets its manifest extensions and fragment controls get an owner.
+			controller = (await this._ownerComponent.runAsOwner(() =>
+				Controller.create({ name: this._controllerModuleId as string }),
+			)) as AbstractDialogController;
+			if (this._destroyed) return false;
+		}
+
+		const loadedFragment = (await this._ownerComponent.runAsOwner(() =>
+			Fragment.load({
+				id: this._dialogId,
+				name: this._dialogModuleId,
+				// Without a dialog controller, handlers resolve against the owner's.
+				controller: controller ?? this._owner.getController(),
+			}),
+		)) as Control | Control[];
+
+		// `destroy()` may have fired while `Fragment.load` was in flight
+		// (typical FLP `Component.exit` race). Tear down the freshly loaded
+		// fragment instead of attaching it to the (now-disposed) view.
+		if (this._destroyed) {
+			for (const root of [loadedFragment].flat()) root?.destroy();
+			return false;
+		}
+
+		if (Array.isArray(loadedFragment)) {
+			throw new Error(
+				`Fragment "${this._dialogModuleId}" must have a single root control, but returned an array.`,
+			);
+		}
+		this._dialog = loadedFragment as OverlayControl;
+		this._controller = controller;
+
+		this._addAsDependent(this._dialog);
+
+		if (!this._controller) return true;
+		this._controller.setOwnerComponent(this._ownerComponent);
+		this._controller.setFragmentId(this._dialogId);
+		this._controller.setRootControl(this._dialog);
+		this._controller.onInit();
+		await this._controller.onData(this._data);
+		if (this._destroyed) return false;
+		this._controller.onBeforeRendering();
+		return true;
+	}
+
+	/**
+	 * Parents the overlay per `dependentTarget`, which decides which models
+	 * the overlay inherits. `"none"`, or `"control"` without a docking
+	 * control, leaves it unparented.
+	 */
+	private _addAsDependent(overlay: OverlayControl): void {
+		if (this._dependentTarget === "owner") {
+			this._owner.addDependent(overlay);
+		} else if (this._dependentTarget === "control" && this._dockingControl) {
+			this._dockingControl.addDependent(overlay);
 		}
 	}
 
@@ -768,10 +819,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			});
 		}
 
-		const overlayType: string = props.overlayType ?? "Dialog";
-		if (overlayType !== "Dialog") {
-			throw new Error(`DialogProvider: unknown overlayType "${overlayType}"`);
-		}
 		return new Dialog({
 			...shell,
 			state: props.state,
@@ -794,7 +841,9 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * Attaches the unified close-event listeners that translate overlay
 	 * close events into the provider's `onClose()` + `CLOSE` event.
 	 */
-	private _attachUnifiedCloseListener(dialog: OverlayControl): void {
+	private _attachUnifiedCloseListener(): void {
+		const dialog = this._dialog;
+		if (!dialog) return;
 		if (this._hasCloseMethod()) {
 			dialog.attachEvent("beforeClose", () => {
 				this._closing = true;

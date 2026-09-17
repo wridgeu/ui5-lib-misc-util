@@ -287,68 +287,97 @@ export function findNearestFreePositions(
 	options: FindNearestFreePositionOptions,
 	limit: number,
 ): { column: number; row: number }[] {
-	const {
-		columnSpan,
-		rowSpan,
-		sourceCol,
-		sourceRow,
-		maxColumns,
-		maxRows,
-		existingItems,
-		excludeIds,
-		extraBlockers = [],
-		axisHint,
-	} = options;
+	const { columnSpan, rowSpan, maxColumns, maxRows } = options;
 	if (columnSpan < 1 || rowSpan < 1 || limit < 1) return [];
 	const maxCol = maxColumns - columnSpan + 1;
 	const maxRow = maxRows - rowSpan + 1;
 	if (maxCol < 1 || maxRow < 1) return [];
 
-	// Two-tier scoring under an axis hint:
-	//   tier 0: along the dominant drag axis, toward the vacated source
-	//   tier 1: anything else, sorted purely by Manhattan distance
-	//
-	// No "same-axis, same-direction" middle tier: a far same-axis slot in the
-	// drag direction (past where the dragged item went) should not beat a close
-	// off-axis slot. Users want the displaced item to fill the vacancy when
-	// possible; if it can't, the nearest free cell wins regardless of axis.
-	//
-	// Exactly-diagonal drags (|dx| === |dy|) have no dominant axis, so the hint
-	// is suppressed and the algorithm falls back to pure Manhattan. This avoids
-	// an arbitrary tie-break and makes the rule principled: "claim an axis only
-	// when the drag clearly has one."
+	const candidates = _rankCandidates(options, maxCol, maxRow);
+	const stride = maxColumns + 1;
+	const occupied = _buildOccupancyBitmap(options, stride);
+	return _collectFreeCandidates(candidates, occupied, stride, columnSpan, rowSpan, limit);
+}
+
+interface NearestCandidate {
+	column: number;
+	row: number;
+	tier: number;
+	dist: number;
+}
+
+/**
+ * Every landing position, ordered by how good a home it is for the displaced
+ * item: tier first, then Manhattan distance from the vacated source.
+ *
+ * Two-tier scoring under an axis hint:
+ *   tier 0: along the dominant drag axis, toward the vacated source
+ *   tier 1: anything else, sorted purely by Manhattan distance
+ *
+ * No "same-axis, same-direction" middle tier: a far same-axis slot in the
+ * drag direction (past where the dragged item went) should not beat a close
+ * off-axis slot. Users want the displaced item to fill the vacancy when
+ * possible; if it can't, the nearest free cell wins regardless of axis.
+ *
+ * Exactly-diagonal drags (|dx| === |dy|) have no dominant axis, so the hint
+ * is suppressed and the algorithm falls back to pure Manhattan. This avoids
+ * an arbitrary tie-break and makes the rule principled: "claim an axis only
+ * when the drag clearly has one."
+ */
+function _rankCandidates(
+	options: FindNearestFreePositionOptions,
+	maxCol: number,
+	maxRow: number,
+): NearestCandidate[] {
+	const { sourceCol, sourceRow, axisHint } = options;
 	const hintCol = axisHint?.deltaCol ?? 0;
 	const hintRow = axisHint?.deltaRow ?? 0;
 	const axisDominant = Math.abs(hintRow) !== Math.abs(hintCol);
 	const verticalDrag = Math.abs(hintRow) > Math.abs(hintCol);
 
-	const candidates: Array<{ column: number; row: number; tier: number; dist: number }> = [];
+	const tierOf = (dc: number, dr: number): number => {
+		if (verticalDrag) {
+			return dc === 0 && Math.sign(dr) !== Math.sign(hintRow) ? 0 : 1;
+		}
+		if (axisDominant) {
+			return dr === 0 && Math.sign(dc) !== Math.sign(hintCol) ? 0 : 1;
+		}
+		return 0;
+	};
+
+	const candidates: NearestCandidate[] = [];
 	for (let r = 1; r <= maxRow; r++) {
 		for (let c = 1; c <= maxCol; c++) {
 			const dc = c - sourceCol;
 			const dr = r - sourceRow;
-			const dist = Math.abs(dc) + Math.abs(dr);
-			let tier = axisDominant ? 1 : 0;
-			if (verticalDrag) {
-				if (dc === 0 && Math.sign(dr) !== Math.sign(hintRow)) tier = 0;
-			} else if (axisDominant) {
-				if (dr === 0 && Math.sign(dc) !== Math.sign(hintCol)) tier = 0;
-			}
-			candidates.push({ column: c, row: r, tier, dist });
+			candidates.push({
+				column: c,
+				row: r,
+				tier: tierOf(dc, dr),
+				dist: Math.abs(dc) + Math.abs(dr),
+			});
 		}
 	}
 	candidates.sort((a, b) => a.tier - b.tier || a.dist - b.dist);
+	return candidates;
+}
 
-	// Build a single occupancy bitmap covering every cell blocked by an
-	// existing item (minus excludeIds) or an extraBlockers rect. Each
-	// candidate then scans its own footprint against this bitmap in
-	// O(columnSpan * rowSpan), instead of replaying the full O(items)
-	// rect-overlap loop per candidate. For typical grids (10x10, 50 items)
-	// this collapses worst-case displacement search from ~5 million
-	// rectangle comparisons to ~20 thousand bit reads.
+/**
+ * A single occupancy bitmap covering every cell blocked by an existing item
+ * (minus excludeIds) or an extraBlockers rect. Each candidate then scans its
+ * own footprint against this bitmap in O(columnSpan * rowSpan), instead of
+ * replaying the full O(items) rect-overlap loop per candidate. For typical
+ * grids (10x10, 50 items) this collapses worst-case displacement search from
+ * ~5 million rectangle comparisons to ~20 thousand bit reads.
+ */
+function _buildOccupancyBitmap(
+	options: FindNearestFreePositionOptions,
+	stride: number,
+): Uint8Array {
+	const { maxColumns, maxRows, existingItems, excludeIds, extraBlockers = [] } = options;
 	const excludeSet = new Set(excludeIds);
-	const stride = maxColumns + 1;
 	const occupied = new Uint8Array(stride * (maxRows + 1));
+
 	for (const item of existingItems) {
 		if (excludeSet.has(item.getId())) continue;
 		const spans = item.getEffectiveSpans();
@@ -363,6 +392,7 @@ export function findNearestFreePositions(
 			}
 		}
 	}
+
 	for (const rect of extraBlockers) {
 		const cMax = Math.min(rect.column + rect.columnSpan - 1, maxColumns);
 		const rMax = Math.min(rect.row + rect.rowSpan - 1, maxRows);
@@ -373,7 +403,18 @@ export function findNearestFreePositions(
 			}
 		}
 	}
+	return occupied;
+}
 
+/** Takes candidates in rank order until `limit` of them fit the footprint. */
+function _collectFreeCandidates(
+	candidates: readonly NearestCandidate[],
+	occupied: Uint8Array,
+	stride: number,
+	columnSpan: number,
+	rowSpan: number,
+	limit: number,
+): { column: number; row: number }[] {
 	const results: { column: number; row: number }[] = [];
 	candidate: for (const pos of candidates) {
 		const cEnd = pos.column + columnSpan - 1;
@@ -545,7 +586,7 @@ export function findMultiItemDisplacement(
 			);
 			return { item, spans, area, distToSource, originalIndex };
 		})
-		.sort(
+		.toSorted(
 			(a, b) =>
 				b.area - a.area ||
 				a.distToSource - b.distToSource ||

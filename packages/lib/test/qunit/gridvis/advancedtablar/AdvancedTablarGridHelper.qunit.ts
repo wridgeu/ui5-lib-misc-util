@@ -801,7 +801,7 @@ QUnit.test("multiple collisions returned in occupyingItems", (assert: Assert) =>
 	const r = AdvancedTablarGridHelper.checkCollision(1, 1, 2, 1, 4, 3, items);
 	assert.notOk(r.fits, "Collides");
 	assert.strictEqual(r.occupyingItems.length, 2, "Both items returned");
-	const keys = r.occupyingItems.map((i) => i.getKey()).sort();
+	const keys = r.occupyingItems.map((i) => i.getKey()).toSorted();
 	assert.deepEqual(keys, ["a", "b"], "Correct items");
 	items.forEach((i) => i.destroy());
 });
@@ -1962,7 +1962,7 @@ QUnit.test(
 		assert.strictEqual(result!.length, 2, "Two placements");
 		const cells = new Set(result!.map((p) => `${p.column},${p.row}`));
 		assert.deepEqual(
-			Array.from(cells).sort(),
+			Array.from(cells).toSorted(),
 			["2,1", "3,1"],
 			"Both occupants tile into the source cells (2,1) and (3,1); never into (1,1)",
 		);
@@ -2010,7 +2010,7 @@ QUnit.test("NearestFit: greedy places two items in free cells", (assert: Assert)
 	});
 	assert.ok(result, "Placement found");
 	assert.strictEqual(result!.length, 2, "Two placements");
-	const positions = result!.map((p) => `${p.column},${p.row}`).sort();
+	const positions = result!.map((p) => `${p.column},${p.row}`).toSorted();
 	assert.deepEqual(positions, ["1,1", "2,1"], "Both fall into vacated source");
 });
 

@@ -6,6 +6,7 @@ import { TextDirection } from "sap/ui/core/library";
 import Log from "sap/base/Log";
 import { rotateCoordinates } from "./AdvancedTablarGridHelper";
 import type AdvancedTablar from "./AdvancedTablar";
+import type AdvancedTablarItem from "./AdvancedTablarItem";
 
 const LOG_COMPONENT = "ui5.misc.util.gridvis.advancedtablar.AdvancedTablar";
 
@@ -33,6 +34,182 @@ function isFlexibleTrack(value: string): boolean {
  */
 function safeTrack(value: string): string {
 	return /minmax|fit-content/.test(value) ? value : `minmax(0, ${value})`;
+}
+
+/**
+ * Debug grid overlay, in a separate stacking layer. Uses the same `safeTrack`
+ * wrap as the main grid so the overlay mirrors the real track layout
+ * (shrinking with the container instead of overflowing past it).
+ */
+function renderDebugGrid(
+	rm: RenderManager,
+	controlId: string,
+	tracks: { cols: number; rows: number; cellWidth: string; cellHeight: string; gap: string },
+): void {
+	rm.openStart("div", `${controlId}-debugGrid`)
+		.class("ui5MiscUtilAdvancedTablarDebugGrid")
+		.style("grid-template-columns", `repeat(${tracks.cols}, ${safeTrack(tracks.cellWidth)})`)
+		.style("grid-template-rows", `repeat(${tracks.rows}, ${safeTrack(tracks.cellHeight)})`)
+		.style("gap", tracks.gap)
+		.openEnd();
+	for (let r = 1; r <= tracks.rows; r++) {
+		for (let c = 1; c <= tracks.cols; c++) {
+			rm.openStart("div", `${controlId}-debugCell-${c}-${r}`)
+				.class("ui5MiscUtilAdvancedTablarDebugGrid__cell")
+				.style("grid-column", String(c))
+				.style("grid-row", String(r))
+				.openEnd();
+			rm.close("div");
+		}
+	}
+	rm.close("div");
+}
+
+/**
+ * Clamps an item's visual footprint to the grid bounds so a misconfigured
+ * item never paints past the explicit tracks (which would let CSS Grid
+ * auto-create implicit tracks and let the cell visually overflow). Clamping
+ * keeps the canvas tidy; the warning makes the misconfiguration
+ * discoverable. The clamp runs on logical spans before rotating: under
+ * control rotation an overflow past the logical end maps to a physical start
+ * <= 0, which a physical-space check would miss.
+ */
+function clampItemSpans(
+	item: AdvancedTablarItem,
+	columns: number,
+	rows: number,
+	rotation: number,
+): { columnSpan: number; rowSpan: number } {
+	const spans = item.getEffectiveSpans();
+	let clampedColumnSpan = spans.columnSpan;
+	let clampedRowSpan = spans.rowSpan;
+	if (item.getColumn() + clampedColumnSpan - 1 > columns) {
+		clampedColumnSpan = Math.max(1, columns - item.getColumn() + 1);
+	}
+	if (item.getRow() + clampedRowSpan - 1 > rows) {
+		clampedRowSpan = Math.max(1, rows - item.getRow() + 1);
+	}
+	if (clampedColumnSpan !== spans.columnSpan || clampedRowSpan !== spans.rowSpan) {
+		const itemRotationNote = item.getRotation() ? `, item rotation ${item.getRotation()}°` : "";
+		const controlRotationNote = rotation ? `, control rotation ${rotation}°` : "";
+		Log.warning(
+			`AdvancedTablar: rendered span clamped for item '${item.getKey()}'. ` +
+				`The item is anchored at (column ${item.getColumn()}, row ${item.getRow()}) with spans ${item.getColumnSpan()}x${item.getRowSpan()}${itemRotationNote}${controlRotationNote}, which does not fit inside the ${columns}x${rows} grid. ` +
+				`To keep the layout within the explicit tracks, the cell is rendered at the largest fitting span ${clampedColumnSpan}x${clampedRowSpan}. ` +
+				`The item's columnSpan/rowSpan values are preserved unchanged, so this is not a data write. ` +
+				`To resolve: shrink the item's columnSpan/rowSpan, grow the host's columns/rows, move the item to a position where its full span fits, or rotate it so the visual footprint fits.`,
+			undefined,
+			LOG_COMPONENT,
+		);
+	}
+	return { columnSpan: clampedColumnSpan, rowSpan: clampedRowSpan };
+}
+
+/**
+ * One cell.
+ *
+ * role=listitem with posinset/setsize. aria-label is not reliably read on
+ * listitem across AT (see NVDA #10324), so state is announced via a
+ * visually-hidden span inside the cell body and title is the visible cell
+ * content. This keeps the accessible name content-based, which is
+ * consistently honoured by AT.
+ */
+function renderItemCell(
+	rm: RenderManager,
+	control: AdvancedTablar,
+	itemIndex: number,
+	focusedItemIndex: number,
+): void {
+	const items = control.getItems();
+	const item = items[itemIndex];
+	const columns = control.getColumns();
+	const rows = control.getRows();
+	const rotation = control.getRotation();
+	const clamped = clampItemSpans(item, columns, rows, rotation);
+	const rotated = rotateCoordinates(
+		item.getColumn(),
+		item.getRow(),
+		clamped.columnSpan,
+		clamped.rowSpan,
+		columns,
+		rows,
+		rotation,
+	);
+
+	rm.openStart("div", item)
+		.attr("data-advancedtablar-key", item.getKey())
+		.attr("data-advancedtablar-col", String(item.getColumn()))
+		.attr("data-advancedtablar-row", String(item.getRow()))
+		.attr("tabindex", itemIndex === focusedItemIndex ? "0" : "-1")
+		.accessibilityState(item, {
+			role: "listitem",
+			posinset: itemIndex + 1,
+			setsize: items.length,
+		});
+	// WCAG 2.1.4 exception "active only on focus" applies: the
+	// `R` rotation only fires when a cell has focus, so the
+	// single-letter shortcut is conformant.
+	rm.attr("aria-keyshortcuts", "r");
+	rm.class("ui5MiscUtilAdvancedTablarCell");
+	if (item.getState()) rm.class(`ui5MiscUtilAdvancedTablarCell--${item.getState()}`);
+	if (control.getCornerShape() === "Sharp") rm.class("ui5MiscUtilAdvancedTablarCell--sharp");
+	if (item.getLocked()) rm.class("ui5MiscUtilAdvancedTablarCell--locked");
+	rm.style("grid-column", `${rotated.column} / span ${rotated.columnSpan}`)
+		.style("grid-row", `${rotated.row} / span ${rotated.rowSpan}`)
+		.openEnd();
+
+	renderItemBody(rm, item);
+
+	// Visually-hidden state text. Appended last so AT reads
+	// "title, subtitle, state" (or "<custom content>, state").
+	const state = item.getState();
+	if (state) {
+		rm.openStart("span", `${item.getId()}-a11yState`)
+			.class("ui5MiscUtilAdvancedTablarCell__a11yText")
+			.openEnd();
+		rm.text(state);
+		rm.close("span");
+	}
+
+	if (control.getResizeEnabled() && item.getResizable() && !item.getLocked()) {
+		// data-attribute is what the AdvancedTablar pointer handler looks
+		// for to disambiguate grip pointer-down from cell pointer-down.
+		rm.openStart("span", `${item.getId()}-resizeGrip`)
+			.class("ui5MiscUtilAdvancedTablarCell__resizeGrip")
+			.attr("aria-hidden", "true")
+			.attr("data-advancedtablar-resize-grip", "")
+			.openEnd();
+		rm.close("span");
+	}
+
+	rm.close("div");
+}
+
+/** Custom content when the item has any, otherwise the default title/subtitle. */
+function renderItemBody(rm: RenderManager, item: AdvancedTablarItem): void {
+	const content = item.getContent();
+	if (content.length > 0) {
+		for (const child of content) {
+			rm.renderControl(child);
+		}
+		return;
+	}
+	const title = item.getTitle();
+	const subtitle = item.getSubtitle();
+	if (title) {
+		rm.openStart("span", `${item.getId()}-title`)
+			.class("ui5MiscUtilAdvancedTablarCell__title")
+			.openEnd();
+		rm.text(title);
+		rm.close("span");
+	}
+	if (subtitle) {
+		rm.openStart("span", `${item.getId()}-subtitle`)
+			.class("ui5MiscUtilAdvancedTablarCell__subtitle")
+			.openEnd();
+		rm.text(subtitle);
+		rm.close("span");
+	}
 }
 
 /**
@@ -175,7 +352,6 @@ const AdvancedTablarRenderer = {
 		const cellHeight = control.getCellHeight();
 		const gap = control.getGap();
 		const rotation = control.getRotation();
-		const isSharp = control.getCornerShape() === "Sharp";
 		const controlId = control.getId();
 
 		// For 90/270 rotation, swap physical rows and columns
@@ -192,28 +368,14 @@ const AdvancedTablarRenderer = {
 			.style("gap", gap)
 			.openEnd();
 
-		// Render debug grid overlay in a separate stacking layer. Uses
-		// the same `safeTrack` wrap as the main grid so the overlay mirrors
-		// the real track layout (shrinking with the container instead of
-		// overflowing past it).
 		if (control.getShowGrid()) {
-			rm.openStart("div", `${controlId}-debugGrid`)
-				.class("ui5MiscUtilAdvancedTablarDebugGrid")
-				.style("grid-template-columns", `repeat(${physicalCols}, ${safeTrack(cellWidth)})`)
-				.style("grid-template-rows", `repeat(${physicalRows}, ${safeTrack(cellHeight)})`)
-				.style("gap", gap)
-				.openEnd();
-			for (let r = 1; r <= physicalRows; r++) {
-				for (let c = 1; c <= physicalCols; c++) {
-					rm.openStart("div", `${controlId}-debugCell-${c}-${r}`)
-						.class("ui5MiscUtilAdvancedTablarDebugGrid__cell")
-						.style("grid-column", String(c))
-						.style("grid-row", String(r))
-						.openEnd();
-					rm.close("div");
-				}
-			}
-			rm.close("div");
+			renderDebugGrid(rm, controlId, {
+				cols: physicalCols,
+				rows: physicalRows,
+				cellWidth,
+				cellHeight,
+				gap,
+			});
 		}
 
 		// Render each item as a grid cell. Uses an index-based loop so the
@@ -222,126 +384,7 @@ const AdvancedTablarRenderer = {
 		const { _getFocusedItemIndex } = control._getRendererApi();
 		const focusedItemIndex = _getFocusedItemIndex();
 		for (let itemIndex = 0; itemIndex < items.length; itemIndex++) {
-			const item = items[itemIndex];
-			const spans = item.getEffectiveSpans();
-			// Clamp the visual footprint to the grid bounds so a misconfigured
-			// item never paints past the explicit tracks (which would let CSS
-			// Grid auto-create implicit tracks and let the cell visually
-			// overflow). Clamping keeps the canvas tidy; the warning makes
-			// the misconfiguration discoverable. The clamp runs on logical
-			// spans before rotating: under control rotation an overflow past
-			// the logical end maps to a physical start <= 0, which a
-			// physical-space check would miss.
-			let clampedColumnSpan = spans.columnSpan;
-			let clampedRowSpan = spans.rowSpan;
-			if (item.getColumn() + clampedColumnSpan - 1 > columns) {
-				clampedColumnSpan = Math.max(1, columns - item.getColumn() + 1);
-			}
-			if (item.getRow() + clampedRowSpan - 1 > rows) {
-				clampedRowSpan = Math.max(1, rows - item.getRow() + 1);
-			}
-			const rotated = rotateCoordinates(
-				item.getColumn(),
-				item.getRow(),
-				clampedColumnSpan,
-				clampedRowSpan,
-				columns,
-				rows,
-				rotation,
-			);
-			if (clampedColumnSpan !== spans.columnSpan || clampedRowSpan !== spans.rowSpan) {
-				const itemRotationNote = item.getRotation()
-					? `, item rotation ${item.getRotation()}°`
-					: "";
-				const controlRotationNote = rotation ? `, control rotation ${rotation}°` : "";
-				Log.warning(
-					`AdvancedTablar: rendered span clamped for item '${item.getKey()}'. ` +
-						`The item is anchored at (column ${item.getColumn()}, row ${item.getRow()}) with spans ${item.getColumnSpan()}x${item.getRowSpan()}${itemRotationNote}${controlRotationNote}, which does not fit inside the ${columns}x${rows} grid. ` +
-						`To keep the layout within the explicit tracks, the cell is rendered at the largest fitting span ${clampedColumnSpan}x${clampedRowSpan}. ` +
-						`The item's columnSpan/rowSpan values are preserved unchanged, so this is not a data write. ` +
-						`To resolve: shrink the item's columnSpan/rowSpan, grow the host's columns/rows, move the item to a position where its full span fits, or rotate it so the visual footprint fits.`,
-					undefined,
-					LOG_COMPONENT,
-				);
-			}
-
-			// role=listitem with posinset/setsize. aria-label is not reliably
-			// read on listitem across AT (see NVDA #10324), so state is
-			// announced via a visually-hidden span inside the cell body and
-			// title is the visible cell content. This keeps the accessible
-			// name content-based, which is consistently honoured by AT.
-			rm.openStart("div", item)
-				.attr("data-advancedtablar-key", item.getKey())
-				.attr("data-advancedtablar-col", String(item.getColumn()))
-				.attr("data-advancedtablar-row", String(item.getRow()))
-				.attr("tabindex", itemIndex === focusedItemIndex ? "0" : "-1")
-				.accessibilityState(item, {
-					role: "listitem",
-					posinset: itemIndex + 1,
-					setsize: items.length,
-				});
-			// WCAG 2.1.4 exception "active only on focus" applies: the
-			// `R` rotation only fires when a cell has focus, so the
-			// single-letter shortcut is conformant.
-			rm.attr("aria-keyshortcuts", "r");
-			rm.class("ui5MiscUtilAdvancedTablarCell");
-			if (item.getState()) rm.class(`ui5MiscUtilAdvancedTablarCell--${item.getState()}`);
-			if (isSharp) rm.class("ui5MiscUtilAdvancedTablarCell--sharp");
-			if (item.getLocked()) rm.class("ui5MiscUtilAdvancedTablarCell--locked");
-			rm.style("grid-column", `${rotated.column} / span ${rotated.columnSpan}`)
-				.style("grid-row", `${rotated.row} / span ${rotated.rowSpan}`)
-				.openEnd();
-
-			// Render content: custom content or default title/subtitle
-			const content = item.getContent();
-			if (content.length > 0) {
-				for (const child of content) {
-					rm.renderControl(child);
-				}
-			} else {
-				const title = item.getTitle();
-				const subtitle = item.getSubtitle();
-				if (title) {
-					rm.openStart("span", `${item.getId()}-title`)
-						.class("ui5MiscUtilAdvancedTablarCell__title")
-						.openEnd();
-					rm.text(title);
-					rm.close("span");
-				}
-				if (subtitle) {
-					rm.openStart("span", `${item.getId()}-subtitle`)
-						.class("ui5MiscUtilAdvancedTablarCell__subtitle")
-						.openEnd();
-					rm.text(subtitle);
-					rm.close("span");
-				}
-			}
-
-			// Visually-hidden state text. Appended last so AT reads
-			// "title, subtitle, state" (or "<custom content>, state").
-			const state = item.getState();
-			if (state) {
-				rm.openStart("span", `${item.getId()}-a11yState`)
-					.class("ui5MiscUtilAdvancedTablarCell__a11yText")
-					.openEnd();
-				rm.text(state);
-				rm.close("span");
-			}
-
-			const showResizeGrip =
-				control.getResizeEnabled() && item.getResizable() && !item.getLocked();
-			if (showResizeGrip) {
-				// data-attribute is what the AdvancedTablar pointer handler looks
-				// for to disambiguate grip pointer-down from cell pointer-down.
-				rm.openStart("span", `${item.getId()}-resizeGrip`)
-					.class("ui5MiscUtilAdvancedTablarCell__resizeGrip")
-					.attr("aria-hidden", "true")
-					.attr("data-advancedtablar-resize-grip", "")
-					.openEnd();
-				rm.close("span");
-			}
-
-			rm.close("div");
+			renderItemCell(rm, control, itemIndex, focusedItemIndex);
 		}
 
 		this.renderIndicatorOverlay(rm, control);

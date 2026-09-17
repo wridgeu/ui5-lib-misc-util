@@ -202,50 +202,60 @@ export default class GridvisTablar extends BaseController {
 		}
 
 		if (mode === "placeholder") {
-			const cols = playgroundModel.getProperty("/columns") as number;
-			const rows = playgroundModel.getProperty("/rows") as number;
-			const occupied = new Set<string>();
-			for (const it of stripped) {
-				for (let c = it.column; c < it.column + (it.columnSpan || 1); c++) {
-					for (let r = it.row; r < it.row + (it.rowSpan || 1); r++) {
-						occupied.add(`${c},${r}`);
-					}
-				}
-			}
-			const inserted: TablarItemSpec[] = [];
-			const skipped: string[] = [];
-			for (const { col, row } of GridvisTablar.NO_DROP_CELLS) {
-				if (col > cols || row > rows) {
-					skipped.push(`(${col},${row}) out of bounds`);
-					continue;
-				}
-				if (occupied.has(`${col},${row}`)) {
-					skipped.push(`(${col},${row}) occupied`);
-					continue;
-				}
-				inserted.push({
-					key: `${GridvisTablar.NO_DROP_KEY_PREFIX}${col}-${row}`,
-					column: col,
-					row,
-					columnSpan: 1,
-					rowSpan: 1,
-					title: "No drop",
-					subtitle: "reserved",
-					state: "noDropZone",
-					locked: true,
-				});
-			}
-			tablarModel.setProperty("/items", [...stripped, ...inserted]);
-			if (verbose) {
-				const skipNote = skipped.length ? `; skipped ${skipped.join(", ")}` : "";
-				this.logEvent(
-					`No-drop: ${inserted.length} locked placeholder(s) inserted (visual)${skipNote}`,
-				);
-			}
+			this.insertNoDropPlaceholders(stripped, verbose);
 			return;
 		}
 
 		if (verbose) this.logEvent("No-drop: cleared");
+	}
+
+	/**
+	 * Visual no-drop mode: a locked placeholder item per reserved cell. Cells
+	 * outside the current grid or already taken are skipped and reported.
+	 */
+	private insertNoDropPlaceholders(stripped: TablarItemSpec[], verbose: boolean): void {
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		const tablarModel = this.getView()!.getModel("tablar") as JSONModel;
+		const cols = playgroundModel.getProperty("/columns") as number;
+		const rows = playgroundModel.getProperty("/rows") as number;
+		const occupied = new Set<string>();
+		for (const it of stripped) {
+			for (let c = it.column; c < it.column + (it.columnSpan || 1); c++) {
+				for (let r = it.row; r < it.row + (it.rowSpan || 1); r++) {
+					occupied.add(`${c},${r}`);
+				}
+			}
+		}
+		const inserted: TablarItemSpec[] = [];
+		const skipped: string[] = [];
+		for (const { col, row } of GridvisTablar.NO_DROP_CELLS) {
+			if (col > cols || row > rows) {
+				skipped.push(`(${col},${row}) out of bounds`);
+				continue;
+			}
+			if (occupied.has(`${col},${row}`)) {
+				skipped.push(`(${col},${row}) occupied`);
+				continue;
+			}
+			inserted.push({
+				key: `${GridvisTablar.NO_DROP_KEY_PREFIX}${col}-${row}`,
+				column: col,
+				row,
+				columnSpan: 1,
+				rowSpan: 1,
+				title: "No drop",
+				subtitle: "reserved",
+				state: "noDropZone",
+				locked: true,
+			});
+		}
+		tablarModel.setProperty("/items", [...stripped, ...inserted]);
+		if (verbose) {
+			const skipNote = skipped.length ? `; skipped ${skipped.join(", ")}` : "";
+			this.logEvent(
+				`No-drop: ${inserted.length} locked placeholder(s) inserted (visual)${skipNote}`,
+			);
+		}
 	}
 
 	public onNoDropInfoPress(): void {

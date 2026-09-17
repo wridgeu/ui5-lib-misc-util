@@ -2813,7 +2813,7 @@ QUnit.test(
 			`${b.getColumn()},${b.getRow()}`,
 		]);
 		assert.deepEqual(
-			Array.from(newCells).sort(),
+			Array.from(newCells).toSorted(),
 			["1,1", "2,1"],
 			"Displaced items relocated into the vacated source area",
 		);
@@ -2881,7 +2881,7 @@ QUnit.test(
 		assert.strictEqual(payload!.action, "swap", "Action is swap");
 		const placements = payload!.displacedPlacements as DisplacementPlacement[];
 		assert.strictEqual(placements.length, 2, "Two placements reported");
-		const keys = placements.map((p) => p.item.getKey()).sort();
+		const keys = placements.map((p) => p.item.getKey()).toSorted();
 		assert.deepEqual(keys, ["a", "b"], "Placements reference both displaced items by key");
 		for (const p of placements) {
 			assert.ok(p.column >= 1 && p.column <= 2, `${p.item.getKey()} column in source area`);
@@ -2929,7 +2929,7 @@ QUnit.test(
 		const displacedCells = [
 			`${a.getColumn()},${a.getRow()}`,
 			`${b.getColumn()},${b.getRow()}`,
-		].sort();
+		].toSorted();
 		assert.deepEqual(
 			displacedCells,
 			["2,2", "2,3"],
@@ -2980,7 +2980,10 @@ QUnit.test(
 
 		assert.strictEqual(d.getColumn(), 1, "Dragged column unchanged");
 		assert.strictEqual(d.getRow(), 1, "Dragged row unchanged");
-		const cells = [`${a.getColumn()},${a.getRow()}`, `${b.getColumn()},${b.getRow()}`].sort();
+		const cells = [
+			`${a.getColumn()},${a.getRow()}`,
+			`${b.getColumn()},${b.getRow()}`,
+		].toSorted();
 		assert.deepEqual(
 			cells,
 			["2,1", "3,1"],
@@ -3292,7 +3295,7 @@ QUnit.test(
 			"displacedPlacements cleared when action is not swap",
 		);
 		assert.deepEqual(
-			resolved.occupyingItems.map((it) => it.getKey()).sort(),
+			resolved.occupyingItems.map((it) => it.getKey()).toSorted(),
 			["a", "b"],
 			"occupyingItems still reports the items that would have been displaced",
 		);

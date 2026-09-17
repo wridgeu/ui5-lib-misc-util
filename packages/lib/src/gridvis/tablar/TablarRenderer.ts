@@ -5,6 +5,7 @@ import Renderer from "sap/ui/core/Renderer";
 import { TextDirection } from "sap/ui/core/library";
 import Log from "sap/base/Log";
 import type Tablar from "./Tablar";
+import type TablarItem from "./TablarItem";
 
 const LOG_COMPONENT = "ui5.misc.util.gridvis.tablar.Tablar";
 
@@ -28,6 +29,73 @@ function isFlexibleTrack(value: string): boolean {
  */
 function safeTrack(value: string): string {
 	return value.includes("minmax") ? value : `minmax(0, ${value})`;
+}
+
+/**
+ * Clamps the visual anchor and span to the grid bounds so a misconfigured
+ * item never paints past the explicit tracks (which would let CSS Grid
+ * auto-create implicit tracks and let the cell visually overflow). Item data
+ * is left unchanged; only the rendered position and span are reduced.
+ */
+function clampItemRect(
+	item: TablarItem,
+	columns: number,
+	rows: number,
+): { renderColumn: number; renderRow: number; clampedColumnSpan: number; clampedRowSpan: number } {
+	const renderColumn = Math.min(item.getColumn(), columns);
+	const renderRow = Math.min(item.getRow(), rows);
+	let clampedColumnSpan = item.getColumnSpan();
+	let clampedRowSpan = item.getRowSpan();
+	if (renderColumn + clampedColumnSpan - 1 > columns) {
+		clampedColumnSpan = Math.max(1, columns - renderColumn + 1);
+	}
+	if (renderRow + clampedRowSpan - 1 > rows) {
+		clampedRowSpan = Math.max(1, rows - renderRow + 1);
+	}
+	if (
+		renderColumn !== item.getColumn() ||
+		renderRow !== item.getRow() ||
+		clampedColumnSpan !== item.getColumnSpan() ||
+		clampedRowSpan !== item.getRowSpan()
+	) {
+		Log.warning(
+			`Tablar: rendered position clamped for item '${item.getKey()}'. ` +
+				`The item is anchored at (column ${item.getColumn()}, row ${item.getRow()}) with spans ${item.getColumnSpan()}x${item.getRowSpan()}, which does not fit inside the ${columns}x${rows} grid. ` +
+				`To keep the layout within the explicit tracks, the cell is rendered at (column ${renderColumn}, row ${renderRow}) with the largest fitting span ${clampedColumnSpan}x${clampedRowSpan}. ` +
+				`The item's column/row/columnSpan/rowSpan values are preserved unchanged, so this is not a data write. ` +
+				`To resolve: shrink the item's columnSpan/rowSpan, grow the host's columns/rows, or move the item to a position where its full span fits.`,
+			undefined,
+			LOG_COMPONENT,
+		);
+	}
+	return { renderColumn, renderRow, clampedColumnSpan, clampedRowSpan };
+}
+
+/** Custom content when the item has any, otherwise the default title/subtitle. */
+function renderItemBody(rm: RenderManager, item: TablarItem): void {
+	const content = item.getContent();
+	if (content.length > 0) {
+		for (const child of content) {
+			rm.renderControl(child);
+		}
+		return;
+	}
+	const title = item.getTitle();
+	const subtitle = item.getSubtitle();
+	if (title) {
+		rm.openStart("span", `${item.getId()}-title`)
+			.class("ui5MiscUtilTablarCell__title")
+			.openEnd();
+		rm.text(title);
+		rm.close("span");
+	}
+	if (subtitle) {
+		rm.openStart("span", `${item.getId()}-subtitle`)
+			.class("ui5MiscUtilTablarCell__subtitle")
+			.openEnd();
+		rm.text(subtitle);
+		rm.close("span");
+	}
 }
 
 /**
@@ -203,37 +271,11 @@ const TablarRenderer = {
 		const { _getFocusedItemIndex } = control._getRendererApi();
 		const focusedIdx = _getFocusedItemIndex();
 		items.forEach((item, idx) => {
-			// Clamp the visual anchor and span to the grid bounds so a
-			// misconfigured item never paints past the explicit tracks (which
-			// would let CSS Grid auto-create implicit tracks and let the cell
-			// visually overflow). Item data is left unchanged; only the rendered
-			// position and span are reduced.
-			const renderColumn = Math.min(item.getColumn(), columns);
-			const renderRow = Math.min(item.getRow(), rows);
-			let clampedColumnSpan = item.getColumnSpan();
-			let clampedRowSpan = item.getRowSpan();
-			if (renderColumn + clampedColumnSpan - 1 > columns) {
-				clampedColumnSpan = Math.max(1, columns - renderColumn + 1);
-			}
-			if (renderRow + clampedRowSpan - 1 > rows) {
-				clampedRowSpan = Math.max(1, rows - renderRow + 1);
-			}
-			if (
-				renderColumn !== item.getColumn() ||
-				renderRow !== item.getRow() ||
-				clampedColumnSpan !== item.getColumnSpan() ||
-				clampedRowSpan !== item.getRowSpan()
-			) {
-				Log.warning(
-					`Tablar: rendered position clamped for item '${item.getKey()}'. ` +
-						`The item is anchored at (column ${item.getColumn()}, row ${item.getRow()}) with spans ${item.getColumnSpan()}x${item.getRowSpan()}, which does not fit inside the ${columns}x${rows} grid. ` +
-						`To keep the layout within the explicit tracks, the cell is rendered at (column ${renderColumn}, row ${renderRow}) with the largest fitting span ${clampedColumnSpan}x${clampedRowSpan}. ` +
-						`The item's column/row/columnSpan/rowSpan values are preserved unchanged, so this is not a data write. ` +
-						`To resolve: shrink the item's columnSpan/rowSpan, grow the host's columns/rows, or move the item to a position where its full span fits.`,
-					undefined,
-					LOG_COMPONENT,
-				);
-			}
+			const { renderColumn, renderRow, clampedColumnSpan, clampedRowSpan } = clampItemRect(
+				item,
+				columns,
+				rows,
+			);
 
 			// role=listitem with posinset/setsize. aria-label is not reliably
 			// read on listitem across AT (see NVDA #10324), so state is
@@ -260,30 +302,7 @@ const TablarRenderer = {
 				.style("grid-row", `${renderRow} / span ${clampedRowSpan}`)
 				.openEnd();
 
-			// Render content: custom content or default title/subtitle
-			const content = item.getContent();
-			if (content.length > 0) {
-				for (const child of content) {
-					rm.renderControl(child);
-				}
-			} else {
-				const title = item.getTitle();
-				const subtitle = item.getSubtitle();
-				if (title) {
-					rm.openStart("span", `${item.getId()}-title`)
-						.class("ui5MiscUtilTablarCell__title")
-						.openEnd();
-					rm.text(title);
-					rm.close("span");
-				}
-				if (subtitle) {
-					rm.openStart("span", `${item.getId()}-subtitle`)
-						.class("ui5MiscUtilTablarCell__subtitle")
-						.openEnd();
-					rm.text(subtitle);
-					rm.close("span");
-				}
-			}
+			renderItemBody(rm, item);
 
 			// Visually-hidden state text. Appended last so AT reads
 			// "title, subtitle, state" (or "<custom content>, state").
