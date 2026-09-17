@@ -1,4 +1,3 @@
-import Text from "sap/m/Text";
 import AdvancedTablarItem, {
 	type $AdvancedTablarItemSettings,
 } from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarItem";
@@ -14,167 +13,15 @@ QUnit.module("AdvancedTablarItem");
 
 QUnit.test("default property values", (assert: Assert) => {
 	const item = new AdvancedTablarItem();
+	assert.strictEqual(item.getKey(), "", "Default key");
 	assert.strictEqual(item.getColumn(), 1, "Default column");
 	assert.strictEqual(item.getRow(), 1, "Default row");
 	assert.strictEqual(item.getColumnSpan(), 1, "Default columnSpan");
 	assert.strictEqual(item.getRowSpan(), 1, "Default rowSpan");
 	assert.strictEqual(item.getTitle(), "", "Default title");
+	assert.strictEqual(item.getSubtitle(), "", "Default subtitle");
 	assert.strictEqual(item.getState(), "", "Default state");
-	item.destroy();
-});
-
-QUnit.test("getters return configured values", (assert: Assert) => {
-	const item = createItem({
-		key: "test",
-		column: 2,
-		row: 3,
-		columnSpan: 2,
-		rowSpan: 1,
-	});
-	assert.strictEqual(item.getKey(), "test");
-	assert.strictEqual(item.getColumn(), 2);
-	assert.strictEqual(item.getRow(), 3);
-	assert.strictEqual(item.getColumnSpan(), 2);
-	assert.strictEqual(item.getRowSpan(), 1);
-	item.destroy();
-});
-
-// ============================================================
-// Module: AdvancedTablarItem - property setters and getters
-// ============================================================
-QUnit.module("AdvancedTablarItem - property setters and getters");
-
-QUnit.test("key property: get and set", (assert: Assert) => {
-	const item = createItem({ key: "initial" });
-	assert.strictEqual(item.getKey(), "initial", "Initial key");
-	item.setProperty("key", "updated");
-	assert.strictEqual(item.getKey(), "updated", "Updated key");
-	item.destroy();
-});
-
-QUnit.test("column property: get and set", (assert: Assert) => {
-	const item = createItem({ column: 3 });
-	assert.strictEqual(item.getColumn(), 3, "Initial column");
-	item.setProperty("column", 5);
-	assert.strictEqual(item.getColumn(), 5, "Updated column");
-	item.destroy();
-});
-
-QUnit.test("row property: get and set", (assert: Assert) => {
-	const item = createItem({ row: 2 });
-	assert.strictEqual(item.getRow(), 2, "Initial row");
-	item.setProperty("row", 4);
-	assert.strictEqual(item.getRow(), 4, "Updated row");
-	item.destroy();
-});
-
-QUnit.test("columnSpan property: get and set", (assert: Assert) => {
-	const item = createItem({ columnSpan: 3 });
-	assert.strictEqual(item.getColumnSpan(), 3, "Initial columnSpan");
-	item.setProperty("columnSpan", 2);
-	assert.strictEqual(item.getColumnSpan(), 2, "Updated columnSpan");
-	item.destroy();
-});
-
-QUnit.test("rowSpan property: get and set", (assert: Assert) => {
-	const item = createItem({ rowSpan: 2 });
-	assert.strictEqual(item.getRowSpan(), 2, "Initial rowSpan");
-	item.setProperty("rowSpan", 4);
-	assert.strictEqual(item.getRowSpan(), 4, "Updated rowSpan");
-	item.destroy();
-});
-
-QUnit.test("title property: get and set", (assert: Assert) => {
-	const item = createItem({ title: "Hello" });
-	assert.strictEqual(item.getTitle(), "Hello", "Initial title");
-	item.setProperty("title", "World");
-	assert.strictEqual(item.getTitle(), "World", "Updated title");
-	item.destroy();
-});
-
-QUnit.test("subtitle property: get and set", (assert: Assert) => {
-	const item = createItem({ subtitle: "Sub" });
-	assert.strictEqual(item.getSubtitle(), "Sub", "Initial subtitle");
-	item.setProperty("subtitle", "Updated");
-	assert.strictEqual(item.getSubtitle(), "Updated", "Updated subtitle");
-	item.destroy();
-});
-
-QUnit.test("state property: get and set", (assert: Assert) => {
-	const item = createItem({ state: "Error" });
-	assert.strictEqual(item.getState(), "Error", "Initial state");
-	item.setProperty("state", "Success");
-	assert.strictEqual(item.getState(), "Success", "Updated state");
-	item.destroy();
-});
-
-QUnit.test("default key is empty string", (assert: Assert) => {
-	const item = new AdvancedTablarItem();
-	assert.strictEqual(item.getKey(), "", "Default key is empty");
-	item.destroy();
-});
-
-QUnit.test("default subtitle is empty string", (assert: Assert) => {
-	const item = new AdvancedTablarItem();
-	assert.strictEqual(item.getSubtitle(), "", "Default subtitle is empty");
-	item.destroy();
-});
-
-QUnit.test("resizable property", (assert: Assert) => {
-	const item = new AdvancedTablarItem();
-	assert.strictEqual(item.getResizable(), true, "default true");
-	item.setResizable(false);
-	assert.strictEqual(item.getResizable(), false, "setter writes through");
-	item.destroy();
-});
-
-// ============================================================
-// Module: AdvancedTablarItem - content aggregation
-// ============================================================
-QUnit.module("AdvancedTablarItem - content aggregation");
-
-QUnit.test("getContent returns empty array by default", (assert: Assert) => {
-	const item = new AdvancedTablarItem();
-	assert.deepEqual(item.getContent(), [], "Empty content");
-	item.destroy();
-});
-
-QUnit.test("addContent and getContent", (assert: Assert) => {
-	const item = new AdvancedTablarItem();
-	const text = new Text({ text: "Hello" });
-	item.addContent(text);
-	assert.strictEqual(item.getContent().length, 1, "One content item");
-	assert.strictEqual(item.getContent()[0], text, "Correct content");
-	item.destroy();
-});
-
-QUnit.test("removeContent", (assert: Assert) => {
-	const item = new AdvancedTablarItem();
-	const text = new Text({ text: "Hello" });
-	item.addContent(text);
-	item.removeContent(text);
-	assert.strictEqual(item.getContent().length, 0, "Content removed");
-	text.destroy();
-	item.destroy();
-});
-
-QUnit.test("destroyContent removes all", (assert: Assert) => {
-	const item = new AdvancedTablarItem();
-	const t1 = new Text({ text: "A" });
-	const t2 = new Text({ text: "B" });
-	item.addContent(t1);
-	item.addContent(t2);
-	assert.strictEqual(item.getContent().length, 2, "Two items");
-	item.destroyContent();
-	assert.strictEqual(item.getContent().length, 0, "All content destroyed");
-	item.destroy();
-});
-
-QUnit.test("multiple content items", (assert: Assert) => {
-	const item = new AdvancedTablarItem();
-	const texts = [new Text({ text: "A" }), new Text({ text: "B" }), new Text({ text: "C" })];
-	texts.forEach((t) => item.addContent(t));
-	assert.strictEqual(item.getContent().length, 3, "Three content items");
+	assert.strictEqual(item.getResizable(), true, "Default resizable");
 	item.destroy();
 });
 

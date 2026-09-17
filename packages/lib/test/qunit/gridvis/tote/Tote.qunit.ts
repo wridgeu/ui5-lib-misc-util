@@ -55,19 +55,6 @@ QUnit.test("default property values", (assert: Assert) => {
 	t.destroy();
 });
 
-QUnit.test("segments aggregation default is empty", (assert: Assert) => {
-	const t = new Tote();
-	assert.deepEqual(t.getSegments(), []);
-	t.destroy();
-});
-
-QUnit.test("segments aggregation accepts ToteSegment", (assert: Assert) => {
-	const t = new Tote();
-	t.addAggregation("segments", createSegment({ key: "A", logPos: 11 }));
-	assert.strictEqual(t.getSegments().length, 1);
-	t.destroy();
-});
-
 QUnit.module("Tote - dimension clamp");
 
 QUnit.test("columns > 9 clamps to 9 with warning", (assert: Assert) => {

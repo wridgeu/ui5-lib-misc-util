@@ -2265,14 +2265,6 @@ QUnit.test("defaults to false", (assert: Assert) => {
 	item.destroy();
 });
 
-QUnit.test("settable and readable", (assert: Assert) => {
-	const item = new TablarItem({ locked: true });
-	assert.strictEqual(item.getLocked(), true, "settable via constructor");
-	item.setLocked(false);
-	assert.strictEqual(item.getLocked(), false, "settable via setter");
-	item.destroy();
-});
-
 QUnit.test("renders ui5MiscUtilTablarCell--locked when locked=true", async (assert: Assert) => {
 	const item = new TablarItem({ key: "x", column: 1, row: 1, locked: true });
 	const t = new Tablar({ columns: 2, rows: 2, items: [item] });

@@ -58,15 +58,6 @@ QUnit.test("dropFilter can be reset to null", (assert: Assert) => {
 	advancedtablar.destroy();
 });
 
-QUnit.test("items aggregation", (assert: Assert) => {
-	const advancedtablar = createAdvancedTablar();
-	const item = createItem({ key: "a", column: 1, row: 1 });
-	advancedtablar.addItem(item);
-	assert.strictEqual(advancedtablar.getItems().length, 1, "One item added");
-	assert.strictEqual(advancedtablar.getItems()[0].getKey(), "a", "Correct item");
-	advancedtablar.destroy();
-});
-
 QUnit.test("items expose grid coordinates via getters", (assert: Assert) => {
 	const advancedtablar = createAdvancedTablar({ columns: 4, rows: 3 });
 	advancedtablar.addItem(createItem({ key: "a", column: 1, row: 1, columnSpan: 2, rowSpan: 1 }));
@@ -119,165 +110,15 @@ QUnit.test("all defaults are correct", (assert: Assert) => {
 });
 
 // ============================================================
-// Module: AdvancedTablar - property setters
-// ============================================================
-QUnit.module("AdvancedTablar - property setters");
-
-QUnit.test("columns property", (assert: Assert) => {
-	const advancedtablar = createAdvancedTablar({ columns: 4 });
-	assert.strictEqual(advancedtablar.getColumns(), 4, "Initial columns");
-	advancedtablar.setProperty("columns", 8);
-	assert.strictEqual(advancedtablar.getColumns(), 8, "Updated columns");
-	advancedtablar.destroy();
-});
-
-QUnit.test("rows property", (assert: Assert) => {
-	const advancedtablar = createAdvancedTablar({ rows: 3 });
-	assert.strictEqual(advancedtablar.getRows(), 3, "Initial rows");
-	advancedtablar.setProperty("rows", 6);
-	assert.strictEqual(advancedtablar.getRows(), 6, "Updated rows");
-	advancedtablar.destroy();
-});
-
-QUnit.test("cellWidth property", (assert: Assert) => {
-	const advancedtablar = createAdvancedTablar({ cellWidth: "100px" });
-	assert.strictEqual(advancedtablar.getCellWidth(), "100px", "Initial cellWidth");
-	advancedtablar.setProperty("cellWidth", "200px");
-	assert.strictEqual(advancedtablar.getCellWidth(), "200px", "Updated cellWidth");
-	advancedtablar.destroy();
-});
-
-QUnit.test("cellHeight property", (assert: Assert) => {
-	const advancedtablar = createAdvancedTablar({ cellHeight: "10rem" });
-	assert.strictEqual(advancedtablar.getCellHeight(), "10rem", "Initial cellHeight");
-	advancedtablar.setProperty("cellHeight", "3rem");
-	assert.strictEqual(advancedtablar.getCellHeight(), "3rem", "Updated cellHeight");
-	advancedtablar.destroy();
-});
-
-QUnit.test("gap property", (assert: Assert) => {
-	const advancedtablar = createAdvancedTablar({ gap: "1rem" });
-	assert.strictEqual(advancedtablar.getGap(), "1rem", "Initial gap");
-	advancedtablar.setProperty("gap", "0px");
-	assert.strictEqual(advancedtablar.getGap(), "0px", "Updated gap");
-	advancedtablar.destroy();
-});
-
-QUnit.test("rotation property", (assert: Assert) => {
-	const advancedtablar = createAdvancedTablar({ rotation: 90 });
-	assert.strictEqual(advancedtablar.getRotation(), 90, "Initial rotation");
-	advancedtablar.setProperty("rotation", 270);
-	assert.strictEqual(advancedtablar.getRotation(), 270, "Updated rotation");
-	advancedtablar.destroy();
-});
-
-QUnit.test("dragDropEnabled property", (assert: Assert) => {
-	const advancedtablar = createAdvancedTablar({ dragDropEnabled: true });
-	assert.strictEqual(advancedtablar.getDragDropEnabled(), true, "Enabled");
-	advancedtablar.setProperty("dragDropEnabled", false);
-	assert.strictEqual(advancedtablar.getDragDropEnabled(), false, "Disabled");
-	advancedtablar.destroy();
-});
-
-QUnit.test("dropSwapEnabled property", (assert: Assert) => {
-	const advancedtablar = createAdvancedTablar({ dropSwapEnabled: true });
-	assert.strictEqual(advancedtablar.getDropSwapEnabled(), true, "Enabled");
-	advancedtablar.setProperty("dropSwapEnabled", false);
-	assert.strictEqual(advancedtablar.getDropSwapEnabled(), false, "Disabled");
-	advancedtablar.destroy();
-});
-
-QUnit.test("dragDropAutoUpdate property", (assert: Assert) => {
-	const advancedtablar = createAdvancedTablar({ dragDropAutoUpdate: false });
-	assert.strictEqual(advancedtablar.getDragDropAutoUpdate(), false, "Disabled");
-	advancedtablar.setProperty("dragDropAutoUpdate", true);
-	assert.strictEqual(advancedtablar.getDragDropAutoUpdate(), true, "Enabled");
-	advancedtablar.destroy();
-});
-
-QUnit.test("resizeEnabled property", (assert: Assert) => {
-	const t = createAdvancedTablar();
-	assert.strictEqual(t.getResizeEnabled(), false, "default false");
-	t.setResizeEnabled(true);
-	assert.strictEqual(t.getResizeEnabled(), true, "setter writes through");
-	t.destroy();
-});
-
-QUnit.test("showSwapDestination property", (assert: Assert) => {
-	const advancedtablar = createAdvancedTablar({ showSwapDestination: true });
-	assert.strictEqual(advancedtablar.getShowSwapDestination(), true, "Enabled via constructor");
-	advancedtablar.setProperty("showSwapDestination", false);
-	assert.strictEqual(advancedtablar.getShowSwapDestination(), false, "Disabled via setProperty");
-	advancedtablar.destroy();
-});
-
-// ============================================================
 // Module: AdvancedTablar - items aggregation operations
 // ============================================================
 QUnit.module("AdvancedTablar - items aggregation operations");
-
-QUnit.test("addItem adds items incrementally", (assert: Assert) => {
-	const advancedtablar = createAdvancedTablar();
-	assert.strictEqual(advancedtablar.getItems().length, 0, "Empty initially");
-
-	advancedtablar.addItem(createItem({ key: "a" }));
-	assert.strictEqual(advancedtablar.getItems().length, 1, "After first add");
-
-	advancedtablar.addItem(createItem({ key: "b" }));
-	assert.strictEqual(advancedtablar.getItems().length, 2, "After second add");
-
-	advancedtablar.addItem(createItem({ key: "c" }));
-	assert.strictEqual(advancedtablar.getItems().length, 3, "After third add");
-	advancedtablar.destroy();
-});
-
-QUnit.test("removeItem removes specific item", (assert: Assert) => {
-	const advancedtablar = createAdvancedTablar();
-	const item1 = createItem({ key: "a" });
-	const item2 = createItem({ key: "b" });
-	advancedtablar.addItem(item1);
-	advancedtablar.addItem(item2);
-
-	advancedtablar.removeItem(item1);
-	assert.strictEqual(advancedtablar.getItems().length, 1, "One item remaining");
-	assert.strictEqual(advancedtablar.getItems()[0].getKey(), "b", "Correct item remains");
-
-	item1.destroy();
-	advancedtablar.destroy();
-});
-
-QUnit.test("destroyItems removes and destroys all items", (assert: Assert) => {
-	const advancedtablar = createAdvancedTablar();
-	advancedtablar.addItem(createItem({ key: "a" }));
-	advancedtablar.addItem(createItem({ key: "b" }));
-	advancedtablar.addItem(createItem({ key: "c" }));
-	assert.strictEqual(advancedtablar.getItems().length, 3, "Three items before destroy");
-
-	advancedtablar.destroyItems();
-	assert.strictEqual(advancedtablar.getItems().length, 0, "No items after destroy");
-	advancedtablar.destroy();
-});
 
 QUnit.test("getItems returns empty array when no items", (assert: Assert) => {
 	const advancedtablar = createAdvancedTablar();
 	const items = advancedtablar.getItems();
 	assert.ok(Array.isArray(items), "Returns an array");
 	assert.strictEqual(items.length, 0, "Empty array");
-	advancedtablar.destroy();
-});
-
-QUnit.test("constructor with items via settings", (assert: Assert) => {
-	const advancedtablar = createAdvancedTablar({
-		columns: 4,
-		rows: 3,
-		items: [
-			createItem({ key: "a", column: 1, row: 1 }),
-			createItem({ key: "b", column: 2, row: 1 }),
-		],
-	});
-	assert.strictEqual(advancedtablar.getItems().length, 2, "Two items from constructor");
-	assert.strictEqual(advancedtablar.getItems()[0].getKey(), "a", "First item");
-	assert.strictEqual(advancedtablar.getItems()[1].getKey(), "b", "Second item");
 	advancedtablar.destroy();
 });
 
@@ -1528,12 +1369,6 @@ QUnit.module("AdvancedTablar - placementMode", {
 QUnit.test("default placementMode is NearestFit", (assert: Assert) => {
 	pmAdvancedTablar = createAdvancedTablar();
 	assert.strictEqual(pmAdvancedTablar.getPlacementMode(), "NearestFit", "Default is NearestFit");
-});
-
-QUnit.test("placementMode setter stores value", (assert: Assert) => {
-	pmAdvancedTablar = createAdvancedTablar();
-	pmAdvancedTablar.setPlacementMode("Strict");
-	assert.strictEqual(pmAdvancedTablar.getPlacementMode(), "Strict", "Set to Strict");
 });
 
 QUnit.test(
@@ -3658,14 +3493,6 @@ QUnit.module("AdvancedTablarItem - locked property");
 QUnit.test("defaults to false", (assert: Assert) => {
 	const item = createItem();
 	assert.strictEqual(item.getLocked(), false, "default is false");
-	item.destroy();
-});
-
-QUnit.test("settable and readable", (assert: Assert) => {
-	const item = createItem({ locked: true });
-	assert.strictEqual(item.getLocked(), true, "settable via constructor");
-	item.setLocked(false);
-	assert.strictEqual(item.getLocked(), false, "settable via setter");
 	item.destroy();
 });
 

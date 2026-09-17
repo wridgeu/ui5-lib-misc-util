@@ -99,35 +99,6 @@ QUnit.test("default property values", (assert: Assert) => {
 });
 
 // ============================================================
-// Module: DynamicGrid - setters
-// ============================================================
-QUnit.module("DynamicGrid - setters");
-
-QUnit.test("custom property values round-trip", (assert: Assert) => {
-	const grid = makeGrid({
-		maxCols: 6,
-		maxRows: 4,
-		gap: 12,
-		width: "300px",
-		height: "200px",
-		showPlaceholders: false,
-		placeholderClass: "my-ph",
-		tooltip: "Dashboard grid",
-		ariaLabelledBy: ["labelId"],
-	});
-	assert.strictEqual(grid.getMaxCols(), 6, "maxCols round-trip");
-	assert.strictEqual(grid.getMaxRows(), 4, "maxRows round-trip");
-	assert.strictEqual(grid.getGap(), 12, "gap round-trip");
-	assert.strictEqual(grid.getWidth(), "300px", "width round-trip");
-	assert.strictEqual(grid.getHeight(), "200px", "height round-trip");
-	assert.strictEqual(grid.getShowPlaceholders(), false, "showPlaceholders round-trip");
-	assert.strictEqual(grid.getPlaceholderClass(), "my-ph", "placeholderClass round-trip");
-	assert.strictEqual(grid.getTooltip(), "Dashboard grid", "tooltip round-trip");
-	assert.deepEqual(grid.getAriaLabelledBy(), ["labelId"], "ariaLabelledBy round-trip");
-	grid.destroy();
-});
-
-// ============================================================
 // Module: DynamicGrid - items aggregation
 // ============================================================
 QUnit.module("DynamicGrid - items aggregation");

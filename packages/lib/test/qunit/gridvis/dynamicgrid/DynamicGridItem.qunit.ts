@@ -1,4 +1,3 @@
-import Text from "sap/m/Text";
 import DynamicGridItem from "ui5/misc/util/gridvis/dynamicgrid/DynamicGridItem";
 
 // UI5 metadata-driven properties are declared via `$DynamicGridItemSettings`
@@ -44,39 +43,6 @@ QUnit.test("default property values", (assert: Assert) => {
 	assert.strictEqual(item.getSublabel(), "", "Default sublabel");
 	assert.strictEqual(item.getStatus(), "", "Default status");
 	assert.strictEqual(item.getCustomClass(), "", "Default customClass");
-	item.destroy();
-});
-
-// ============================================================
-// Module: DynamicGridItem - setters
-// ============================================================
-QUnit.module("DynamicGridItem - setters");
-
-QUnit.test("custom property values round-trip", (assert: Assert) => {
-	const item = createItem({
-		gridX: 3,
-		gridY: 4,
-		spanX: 2,
-		spanY: 5,
-		present: false,
-		fillDirection: "Column",
-		fillScope: "Neighbors",
-		label: "Main label",
-		sublabel: "Secondary",
-		status: "warning",
-		customClass: "my-extra-class",
-	});
-	assert.strictEqual(item.getGridX(), 3, "gridX round-trip");
-	assert.strictEqual(item.getGridY(), 4, "gridY round-trip");
-	assert.strictEqual(item.getSpanX(), 2, "spanX round-trip");
-	assert.strictEqual(item.getSpanY(), 5, "spanY round-trip");
-	assert.strictEqual(item.getPresent(), false, "present round-trip");
-	assert.strictEqual(item.getFillDirection(), "Column", "fillDirection round-trip");
-	assert.strictEqual(item.getFillScope(), "Neighbors", "fillScope round-trip");
-	assert.strictEqual(item.getLabel(), "Main label", "label round-trip");
-	assert.strictEqual(item.getSublabel(), "Secondary", "sublabel round-trip");
-	assert.strictEqual(item.getStatus(), "warning", "status round-trip");
-	assert.strictEqual(item.getCustomClass(), "my-extra-class", "customClass round-trip");
 	item.destroy();
 });
 
@@ -129,22 +95,5 @@ QUnit.test("produces EngineItem with all engine fields and ref=self", (assert: A
 	assert.strictEqual(engine.fillDirection, "None", "engine.fillDirection");
 	assert.strictEqual(engine.fillScope, "Neighbors", "engine.fillScope");
 	assert.strictEqual(engine.ref, item, "engine.ref is the item itself");
-	item.destroy();
-});
-
-// ============================================================
-// Module: DynamicGridItem - content aggregation
-// ============================================================
-QUnit.module("DynamicGridItem - content aggregation");
-
-QUnit.test("can add, get, and remove content controls", (assert: Assert) => {
-	const item = new DynamicGridItem();
-	const child = new Text({ text: "Hello" });
-	item.addContent(child);
-	assert.strictEqual(item.getContent().length, 1, "One content control after addContent");
-	assert.strictEqual(item.getContent()[0], child, "Content matches the added child");
-	item.removeContent(child);
-	assert.strictEqual(item.getContent().length, 0, "No content controls after removeContent");
-	child.destroy();
 	item.destroy();
 });

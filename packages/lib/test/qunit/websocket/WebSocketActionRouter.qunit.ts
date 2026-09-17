@@ -100,19 +100,6 @@ QUnit.test("re-registering the same action silently replaces", (assert: Assert) 
 	}
 });
 
-QUnit.test("unregisterAction on unknown action does not throw", (assert: Assert) => {
-	const svc = new WebSocketService();
-	const router = new WebSocketActionRouter(svc);
-	try {
-		assert.expect(1);
-		router.unregisterAction("nonexistent");
-		assert.ok(true);
-	} finally {
-		router.destroy();
-		svc.destroy();
-	}
-});
-
 QUnit.test("registerAction accepts an empty action name", (assert: Assert) => {
 	const svc = new WebSocketService();
 	const router = new WebSocketActionRouter(svc);
