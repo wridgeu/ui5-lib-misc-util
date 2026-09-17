@@ -1,5 +1,4 @@
 import Log from "sap/base/Log";
-import BusyIndicator from "sap/m/BusyIndicator";
 import Button from "sap/m/Button";
 import Dialog from "sap/m/Dialog";
 import type { ButtonType, PlacementType } from "sap/m/library";
@@ -152,11 +151,11 @@ interface ContentDialogOpenPropertiesBase<
 	 * Strings are wrapped in a `sap.m.Text` and binding-parsed like `title`;
 	 * wrap literal or user-supplied text in `ManagedObject.escapeSettingsValue()`.
 	 *
-	 * A returned Promise does not delay the open: the overlay shows a
-	 * `sap.m.BusyIndicator` in the content area, with title, footer buttons and
-	 * Escape usable. The resolved controls replace the indicator, or are
-	 * destroyed if the overlay is gone by then. On rejection the indicator is
-	 * removed and the error is logged.
+	 * A returned Promise is awaited before the shell is built, so nothing is on
+	 * screen until the content resolves, exactly like a fragment load. A
+	 * rejection rejects `open()` and no overlay is built; catch inside the
+	 * factory to render a fallback instead, and put progress on the caller's
+	 * own trigger while the open is in flight.
 	 */
 	content: string | (() => ContentValue | Promise<ContentValue>);
 
@@ -444,7 +443,8 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * subsequent calls re-invoke `onData()` without rebuilding the overlay.
 	 *
 	 * The returned promise rejects if any step throws (typically a rejection
-	 * from the consumer's `onData()` or a fragment/library load failure).
+	 * from the consumer's content Promise or `onData()`, or a fragment/library
+	 * load failure).
 	 * `DialogManager` catches the rejection, logs it, and destroys the
 	 * half-built provider so a retry produces a fresh instance.
 	 *
@@ -538,54 +538,27 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			this._exitCalled = false;
 
 			if (isContentProps(props)) {
-				// Like the fragment path, build as the owner component so the
-				// content, the shell, and the controls they create get an owner.
-				const [overlay, pendingContent] = this._ownerComponent.runAsOwner(() => {
-					const content =
-						typeof props.content === "function" ? props.content() : props.content;
-					return content instanceof Promise
-						? [this._buildOverlay(props, [new BusyIndicator()]), content]
-						: [this._buildOverlay(props, this._normalizeContentValue(content))];
-				}) as [OverlayControl, Promise<ContentValue>?];
-				this._dialog = overlay;
-
-				let focusShellWhilePending = false;
-				if (pendingContent) {
-					const placeholder = overlay.getContent()[0];
-					const removePlaceholder = () => {
-						if (focusShellWhilePending && !overlay.isDestroyed()) {
-							overlay.setInitialFocus("");
-						}
-						// Removing the focused placeholder DOM would autoclose a popover.
-						if (placeholder.getDomRef()?.contains(document.activeElement)) {
-							overlay.focus();
-						}
-						placeholder.destroy();
-					};
-					// Attached before any early return so late content is always handled.
-					pendingContent
-						.then((value) => {
-							const controls = this._normalizeContentValue(value);
-							// The placeholder dies with the overlay; nothing else owns these then.
-							if (placeholder.isDestroyed()) {
-								for (const c of controls) c.destroy();
-								return;
-							}
-							const index = overlay.indexOfContent(placeholder);
-							removePlaceholder();
-							controls.forEach((c, i) => overlay.insertContent(c, index + i));
-						})
-						// Also catches a throw while wrapping or inserting the resolved value.
-						.catch((error: unknown) => {
-							removePlaceholder();
-							Log.getLogger("ui5.misc.util.dialog.DialogProvider").error(
-								`Content for dialog "${this._dialogId}" failed to load`,
-								error instanceof Error
-									? error.stack || error.message
-									: String(error),
-							);
-						});
+				// Like the fragment path, run the factory as the owner component so
+				// the controls it creates get an owner.
+				const content = this._ownerComponent.runAsOwner(() =>
+					typeof props.content === "function" ? props.content() : props.content,
+				) as ContentValue | Promise<ContentValue>;
+				const resolved = content instanceof Promise ? await content : content;
+				// `destroy()` may have fired while the content was in flight, the same
+				// FLP `Component.exit` race the fragment path handles below. Nothing
+				// else would own these controls, so tear them down here.
+				if (this._destroyed) {
+					if (typeof resolved !== "string") {
+						for (const control of [resolved].flat()) control.destroy();
+					}
+					return;
 				}
+
+				// Same owner rationale; a string becomes its `sap.m.Text` in here too.
+				const overlay = this._ownerComponent.runAsOwner(() =>
+					this._buildOverlay(props, this._normalizeContentValue(resolved)),
+				) as OverlayControl;
+				this._dialog = overlay;
 
 				// One listener per shell: a re-open while OPENING or OPEN fires no afterOpen.
 				const onAfterOpen = props.onAfterOpen as
@@ -604,12 +577,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 
 				(props.configure as ((overlay: OverlayControl) => void) | undefined)?.(overlay);
 				if (this._destroyed) return;
-
-				if (pendingContent && !overlay.getInitialFocus()) {
-					// UI5 would focus the placeholder's block layer, which swallows Escape.
-					focusShellWhilePending = true;
-					overlay.setInitialFocus(overlay);
-				}
 
 				if (props.onData) {
 					await props.onData(this._data);

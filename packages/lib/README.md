@@ -335,7 +335,7 @@ The fragment gives its root a local id (`<Dialog id="dialog">`) and binds its bu
 
 Use UI5's native paths first; the provider does not add a layer for this:
 
-1. **Declarative `initialFocus`.** Set the association on the overlay control in the XML fragment, e.g. `<Dialog initialFocus="scannerInput"> ... </Dialog>`. UI5 runs `_setInitialFocus()` after the open animation completes, so timing is correct without any controller code. In content mode, set it in `configure`, e.g. `configure: (dialog) => dialog.setInitialFocus(nameInput)`, where `nameInput` is created by a synchronous `content` factory (the factory runs before `configure`).
+1. **Declarative `initialFocus`.** Set the association on the overlay control in the XML fragment, e.g. `<Dialog initialFocus="scannerInput"> ... </Dialog>`. UI5 runs `_setInitialFocus()` after the open animation completes, so timing is correct without any controller code. In content mode, set it in `configure`, e.g. `configure: (dialog) => dialog.setInitialFocus(nameInput)`, where `nameInput` is created by the `content` factory (which runs, and is awaited, before `configure`).
 2. **Auto-fallback.** If `initialFocus` is omitted, the dialog focuses the first focusable element in its content area, then `beginButton`, then `endButton`. Sufficient for most form dialogs with a single primary input.
 3. **Dynamic target.** When the focus target depends on data (e.g. focus the scanner input only when the order has zero items, otherwise focus the first list row), wire `provider.on("afterOpen", ...)` after the `open()` call. `afterOpen` fires after the open animation completes and after UI5's own focus assignment, so a `focus()` call there sticks.
 4. **Do not use `onAfterRendering`.** It runs synchronously after `dialog.open()` is called, _before_ the animation completes and _before_ UI5's `_setInitialFocus()`. Anything you focus there gets overwritten by UI5 moments later.
@@ -369,7 +369,7 @@ this.dialogManager.open({
 
 `"Popover"` and `"ResponsivePopover"` require `dockingControl`: the type rejects a popover without one, and `open()` rejects at runtime. Pass `dependentTarget: "control"` to inherit the docking control's models and binding context instead of the owner's; the overlay then shares that control's lifetime, so destroying the control destroys the overlay without `afterClose`. The provider is not notified: `onDestroy` does not run, pending `once()` promises do not settle, and `DialogManager` keeps the id registered until the manager is destroyed. In destroy mode, later `open()` calls with that id return the dead provider and show nothing, and `closeLatest()` throws when it reaches that id; in reuse mode, the next `open()` fails and evicts the provider. Close the overlay before the docking control can be destroyed, or keep the default `"owner"`.
 
-When the factory returns a Promise, the overlay opens immediately with a `sap.m.BusyIndicator` in its content area; the title, footer buttons and Escape stay usable while it loads. The resolved controls replace the indicator, or are destroyed if the overlay is gone by then (closed in destroy mode, or destroyed). A rejection removes the indicator, leaves the content area empty, and logs the error via `sap/base/Log`; catch inside the factory to render a fallback instead.
+When the factory returns a Promise, `open()` awaits it before building the shell, exactly as it awaits a fragment load: nothing is on screen until the content resolves, and the resolved controls are the overlay's content from the first frame, so `configure`, `initialFocus` and UI5's auto-focus fallback all see them. A rejection rejects `open()` and no overlay is built; through `DialogManager` that means a logged error, the id evicted, the provider destroyed, and pending `once()` promises rejected. Catch inside the factory to render a fallback instead of failing the open.
 
 ```ts
 this.dialogManager.open({
@@ -382,6 +382,10 @@ this.dialogManager.open({
 ```
 
 For per-open async refresh in `cacheMode: "reuse"`, use `onData`: the factory, and with it the Promise, runs on the first open only.
+
+Because the dialog does not exist while the content loads, it cannot show progress for you: put that on the call site's own trigger, e.g. `button.setBusy(true)` before `open()` and clear it from `await provider.once("afterOpen")`, which settles either way (it rejects when a failed open destroys the provider). Give the trigger `busyIndicatorDelay="0"`, or `sap.ui.core.Control`'s 1s default outlives a shorter load and nothing ever shows.
+
+If you need the shell on screen first instead, do not return a Promise. Return a container synchronously — a `VBox`, or a `FormattedText` you later re-`setHtmlText` — and fill it from `onAfterOpen(overlay)`, guarding the late write with `isDestroyed()` since the provider destroys the container with the overlay; set `contentHeight` so the dialog does not resize when the content lands. Do not reach for `overlay.setBusy(true)` on the shell as a shortcut: its block layer covers the footer buttons too, it is focusable (`tabindex="0"`) and swallows every keydown except Tab, Escape included, so the dialog becomes undismissable while busy. Busy belongs on an inner container whose subtree focus never lands in, not on the shell.
 
 Constraints:
 

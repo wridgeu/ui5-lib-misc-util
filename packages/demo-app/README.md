@@ -222,12 +222,16 @@ public onPopoverOpen(event: Button$PressEvent): void {
 
 See: [`DialogProgrammatic.controller.ts` `onPopoverOpen`](webapp/controller/DialogProgrammatic.controller.ts).
 
-#### Recipe: async (Promise) content with a busy indicator
+#### Recipe: async (Promise) content awaited before the dialog opens
 
-The dialog opens immediately with a `sap.m.BusyIndicator` in the content area, and the Close button and Escape stay usable until the resolved control replaces the indicator. A rejection leaves the content area empty and logs the error; catch inside the factory to render a fallback instead.
+`open()` awaits the content Promise, so nothing appears until it resolves and the dialog arrives complete — no placeholder swap, no busy state inside the overlay to dismiss. The dead time between click and dialog is the caller's to cover: this demo makes the trigger busy and clears it from `once("afterOpen")`, which settles either way (it rejects when a failed open destroys the provider). The button carries `busyIndicatorDelay="0"` in the view; with `sap.ui.core.Control`'s 1s default, the 800 ms load would finish before the busy state ever rendered.
+
+A rejection shows no dialog at all: `open()` rejects, `DialogManager` logs it and destroys the provider. Catch inside the factory to render a fallback instead.
 
 ```typescript
-this.getOwnerComponent()
+const button = event.getSource();
+button.setBusy(true);
+const provider = this.getOwnerComponent()
 	.getDialogManager()
 	.open({
 		id: "asyncDeepDive",
@@ -240,14 +244,17 @@ this.getOwnerComponent()
 						new FormattedText({
 							htmlText:
 								"<h4>Summary</h4><p>Loaded after a simulated delay. " +
-								"The dialog opened immediately with a busy indicator " +
-								"that this text replaced on resolve.</p>",
+								"The dialog stayed closed until this text was ready.</p>",
 						}),
 					);
 				}, 800);
 			}),
 		endButton: { text: "Close", press: (_event, close) => close() },
 	});
+void provider
+	.once("afterOpen")
+	.catch(() => undefined)
+	.finally(() => button.setBusy(false));
 ```
 
 See: [`DialogProgrammatic.controller.ts` `onPromiseOpen`](webapp/controller/DialogProgrammatic.controller.ts).

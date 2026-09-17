@@ -78,8 +78,13 @@ export default class DialogProgrammatic extends BaseController {
 			});
 	}
 
-	public onPromiseOpen(): void {
-		this.getOwnerComponent()
+	public onPromiseOpen(event: Button$PressEvent): void {
+		// open() awaits the content Promise, so nothing is on screen for the
+		// first 800ms: the trigger carries the progress. The button needs
+		// busyIndicatorDelay="0" in the view, or its 1s default outlives the load.
+		const button = event.getSource();
+		button.setBusy(true);
+		const provider = this.getOwnerComponent()
 			.getDialogManager()
 			.open({
 				id: "asyncDeepDive",
@@ -92,14 +97,19 @@ export default class DialogProgrammatic extends BaseController {
 								new FormattedText({
 									htmlText:
 										"<h4>Summary</h4><p>Loaded after a simulated delay. " +
-										"The dialog opened immediately with a busy indicator " +
-										"that this text replaced on resolve.</p>",
+										"The dialog stayed closed until this text was ready.</p>",
 								}),
 							);
 						}, 800);
 					}),
 				endButton: { text: "Close", press: (_event, close) => close() },
 			});
+		// once("afterOpen") settles either way: it rejects when a failed open
+		// destroys the provider, so the button never stays busy.
+		void provider
+			.once("afterOpen")
+			.catch(() => undefined)
+			.finally(() => button.setBusy(false));
 	}
 
 	public onConfigureOpen(): void {

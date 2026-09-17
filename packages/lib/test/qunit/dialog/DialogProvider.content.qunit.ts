@@ -1,6 +1,5 @@
 import Button from "sap/m/Button";
 import Dialog from "sap/m/Dialog";
-import Input from "sap/m/Input";
 import Popover from "sap/m/Popover";
 import ResponsivePopover from "sap/m/ResponsivePopover";
 import Text from "sap/m/Text";
@@ -874,66 +873,38 @@ QUnit.test("getController() returns undefined in content mode", async (assert: A
 });
 
 QUnit.test(
-	"Promise content: a BusyIndicator holds the content area until the Promise resolves",
+	"Promise content: open() waits for the Promise, then opens with the resolved control",
 	async (assert: Assert) => {
 		const view = createOwnerView();
 		const { promise: contentPromise, resolve: resolveContent } =
 			Promise.withResolvers<Control>();
-		const provider = createProvider(view, { content: () => contentPromise });
+		let contentInConfigure = -1;
+		const provider = createProvider(view, {
+			content: () => contentPromise,
+			configure: (overlay: Dialog) => {
+				contentInConfigure = overlay.getContent().length;
+			},
+		});
 
-		await provider.open();
-		await nextUIUpdate();
-
-		const dialog = internals(provider)._dialog as Dialog;
-		const placeholder = dialog.getContent()[0];
-		assert.strictEqual(dialog.getBusy(), false, "The shell itself is not busy");
-		assert.strictEqual(dialog.getContent().length, 1, "One control while pending");
-		assert.strictEqual(placeholder?.isA("sap.m.BusyIndicator"), true, "It is a BusyIndicator");
+		const opening = provider.open();
+		await Promise.resolve();
+		assert.strictEqual(internals(provider)._dialog, null, "No overlay while the content loads");
 
 		const resolvedControl = new Text({ text: "loaded" });
 		resolveContent(resolvedControl);
-		await contentPromise;
+		await opening;
 		await nextUIUpdate();
 
-		assert.strictEqual(placeholder?.isDestroyed(), true, "Placeholder destroyed");
+		const dialog = internals(provider)._dialog as Dialog;
+		assert.strictEqual(contentInConfigure, 1, "configure sees the resolved content");
 		assert.strictEqual(dialog.getContent().length, 1, "Content populated");
 		assert.ok(dialog.getContent()[0] === resolvedControl, "Resolved control attached");
+		assert.strictEqual(dialog.isOpen(), true, "Open once open() resolves");
 
 		provider.destroy();
 		view.destroy();
 	},
 );
-
-QUnit.test("Promise content: Escape closes the dialog while pending", async (assert: Assert) => {
-	const view = createOwnerView();
-	const provider = createProvider(view, {
-		content: () => new Promise<Control>(() => undefined),
-		endButton: { text: "Close" },
-	});
-	const opened = new Promise<void>((r) => provider.on("afterOpen", () => r()));
-	let beforeCloseCalls = 0;
-	provider.on("beforeClose", () => {
-		beforeCloseCalls += 1;
-	});
-	await provider.open();
-	await opened;
-
-	const dialog = internals(provider)._dialog as Dialog;
-	const placeholderDom = dialog.getContent()[0].getDomRef()!;
-	assert.strictEqual(
-		placeholderDom.contains(document.activeElement),
-		false,
-		"Initial focus is not in the placeholder, which swallows keys",
-	);
-	document.activeElement!.dispatchEvent(
-		new KeyboardEvent("keydown", { key: "Escape", keyCode: 27, bubbles: true }),
-	);
-
-	assert.strictEqual(beforeCloseCalls, 1, "Escape from the focused element reached the dialog");
-
-	provider.destroy();
-	view.destroy();
-});
 
 QUnit.test(
 	"Promise content: string value is wrapped in Text on resolve",
@@ -943,8 +914,6 @@ QUnit.test(
 		const provider = createProvider(view, { content: () => contentPromise });
 
 		await provider.open();
-		await nextUIUpdate();
-		await contentPromise;
 		await nextUIUpdate();
 
 		const dialog = internals(provider)._dialog as Dialog;
@@ -959,36 +928,28 @@ QUnit.test(
 );
 
 QUnit.test(
-	"Promise content: rejection removes the placeholder and logs the error",
+	"Promise content: a rejected Promise rejects open() and builds no overlay",
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const view = createOwnerView();
 		const { promise: contentPromise, reject: rejectContent } = Promise.withResolvers<Control>();
 		const provider = createProvider(view, { content: () => contentPromise });
 		const errors = stubProviderLog(this, "error");
 
-		await provider.open();
-		await nextUIUpdate();
-		const dialog = internals(provider)._dialog as Dialog;
-		const placeholder = dialog.getContent()[0];
-
+		// open() awaits the Promise before anything else, so rejecting it here
+		// is already handled; nothing reaches the unhandled-rejection tracker.
+		const opening = provider.open();
 		rejectContent(new Error("boom"));
-		// The macrotask flush below also runs the provider's catch handler.
-		await contentPromise.catch(() => undefined);
-		await nextUIUpdate();
+		let caught: Error | undefined;
+		try {
+			await opening;
+		} catch (error) {
+			caught = error as Error;
+		}
 
-		assert.strictEqual(placeholder?.isDestroyed(), true, "Placeholder destroyed");
-		assert.strictEqual(dialog.getContent().length, 0, "Content area left empty");
-		assert.strictEqual(errors.callCount, 1, "One error logged");
-		assert.strictEqual(
-			errors.calledWithMatch(provider.getId()),
-			true,
-			"Message names the dialog",
-		);
-		assert.strictEqual(
-			errors.calledWithMatch(sinon.match.any, "boom"),
-			true,
-			"Details carry the reason",
-		);
+		assert.strictEqual(caught?.message, "boom", "open() rejects with the factory's reason");
+		assert.strictEqual(internals(provider)._dialog, null, "No overlay built");
+		assert.strictEqual(view.getDependents().length, 0, "Nothing attached to the owner");
+		assert.strictEqual(errors.callCount, 0, "The provider no longer swallows and logs it");
 
 		provider.destroy();
 		view.destroy();
@@ -996,167 +957,62 @@ QUnit.test(
 );
 
 QUnit.test(
-	"Promise content: a resolved string that fails binding parsing removes the placeholder and logs the error",
-	async function (this: sinon.SinonSandbox, assert: Assert) {
+	"Promise content: a resolved string that fails binding parsing rejects open()",
+	async (assert: Assert) => {
 		const view = createOwnerView();
-		const { promise: contentPromise, resolve: resolveContent } =
-			Promise.withResolvers<string>();
-		const provider = createProvider(view, { content: () => contentPromise });
-		const errors = stubProviderLog(this, "error");
+		const provider = createProvider(view, { content: () => Promise.resolve("a {") });
 
-		await provider.open();
-		await nextUIUpdate();
-		const dialog = internals(provider)._dialog as Dialog;
-		const placeholder = dialog.getContent()[0];
+		let caught: Error | undefined;
+		try {
+			await provider.open();
+		} catch (error) {
+			caught = error as Error;
+		}
 
-		resolveContent("a {");
-		await contentPromise;
-		await nextUIUpdate();
-
-		assert.strictEqual(placeholder?.isDestroyed(), true, "Placeholder destroyed");
-		assert.strictEqual(dialog.getContent().length, 0, "Content area left empty");
-		assert.strictEqual(errors.callCount, 1, "One error logged");
 		assert.strictEqual(
-			errors.calledWithMatch(sinon.match.any, "no closing braces"),
+			caught?.message.includes("no closing braces"),
 			true,
-			"Details carry the parser error",
+			"open() rejects with the binding parser error",
 		);
+		assert.strictEqual(internals(provider)._dialog, null, "No overlay built");
+		assert.strictEqual(view.getDependents().length, 0, "Nothing attached to the owner");
 
 		provider.destroy();
 		view.destroy();
 	},
 );
 
-for (const overlayType of ["Popover", "ResponsivePopover"] as const) {
-	for (const settle of ["resolves", "rejects"] as const) {
-		QUnit.test(
-			`Promise content: ${overlayType} stays open when focused pending content ${settle}`,
-			async (assert: Assert) => {
-				const view = createOwnerView();
-				const anchor = new Button({ text: "anchor" });
-				anchor.placeAt("qunit-fixture");
-				await nextUIUpdate();
-				anchor.focus();
-				const {
-					promise: contentPromise,
-					resolve: resolveContent,
-					reject: rejectContent,
-				} = Promise.withResolvers<Control>();
-				const provider = createProvider(view, {
-					overlayType,
-					dockingControl: anchor,
-					content: () => contentPromise,
-				});
-				let closeCount = 0;
-				provider.attachEvent("CLOSE", () => {
-					closeCount += 1;
-				});
-				const opened = new Promise<void>((r) => provider.on("afterOpen", () => r()));
-				await provider.open();
-				await opened;
-
-				const overlay = internals(provider)._dialog as Popover | ResponsivePopover;
-				const placeholderDom = overlay.getContent()[0].getDomRef()!;
-				placeholderDom.querySelector<HTMLElement>(".sapUiBlockLayer")?.focus();
-				assert.strictEqual(
-					placeholderDom.contains(document.activeElement),
-					true,
-					"precondition: focus is in the placeholder",
-				);
-
-				if (settle === "resolves") {
-					resolveContent(new Text({ text: "loaded" }));
-				} else {
-					rejectContent(new Error("boom"));
-				}
-				await contentPromise.catch(() => undefined);
-				// Past the autoclose timer and the close animation.
-				await new Promise((r) => setTimeout(r, 500));
-
-				assert.strictEqual(overlay.isOpen(), true, "Overlay still open");
-				assert.strictEqual(closeCount, 0, "No CLOSE fired");
-
-				provider.destroy();
-				anchor.destroy();
-				view.destroy();
-			},
-		);
-	}
-}
-
-for (const teardown of ["close", "destroy", "destroy during onData"] as const) {
+for (const teardown of ["close", "destroy"] as const) {
 	QUnit.test(
 		`Promise content resolving after ${teardown} destroys the resolved controls`,
 		async (assert: Assert) => {
 			const view = createOwnerView();
 			const { promise: contentPromise, resolve: resolveContent } =
 				Promise.withResolvers<Control>();
-			const { promise: onDataGate, resolve: releaseOnData } = Promise.withResolvers<void>();
-			const provider = createProvider(view, {
-				content: () => contentPromise,
-				onData: teardown === "destroy during onData" ? () => onDataGate : undefined,
-			});
+			const provider = createProvider(view, { content: () => contentPromise });
 
-			if (teardown === "destroy during onData") {
-				const opening = provider.open();
-				provider.destroy();
-				releaseOnData();
-				await opening;
+			const opening = provider.open();
+			if (teardown === "close") {
+				provider.close();
 			} else {
-				await provider.open();
-				if (teardown === "close") {
-					const closed = new Promise<void>((r) =>
-						provider.attachEventOnce("CLOSE", () => r()),
-					);
-					provider.close();
-					await closed;
-				} else {
-					provider.destroy();
-				}
+				provider.destroy();
 			}
 
 			const late = new Text({ text: "late" });
 			resolveContent(late);
-			await contentPromise;
+			await opening;
 
+			// close() lets the overlay build and destroys it with its content;
+			// destroy() bails out after the await and destroys the content itself.
 			assert.strictEqual(late.isDestroyed(), true, "Late content destroyed");
+			assert.strictEqual(internals(provider)._dialog, null, "No overlay left behind");
+			assert.strictEqual(view.getDependents().length, 0, "Nothing attached to the owner");
 
 			provider.destroy();
 			view.destroy();
 		},
 	);
 }
-
-QUnit.test(
-	"Promise content: initial focus goes to the resolved content, not the footer button",
-	async (assert: Assert) => {
-		const view = createOwnerView();
-		const { promise: contentPromise, resolve: resolveContent } =
-			Promise.withResolvers<Control>();
-		const provider = createProvider(view, {
-			content: () => contentPromise,
-			beginButton: { text: "Submit" },
-		});
-		const opened = new Promise<void>((r) => provider.on("afterOpen", () => r()));
-		await provider.open();
-		await opened;
-
-		const input = new Input();
-		resolveContent(input);
-		await contentPromise;
-		await nextUIUpdate();
-
-		const dialog = internals(provider)._dialog as Dialog;
-		assert.strictEqual(
-			dialog.getInitialFocus()?.startsWith(input.getId()),
-			true,
-			"initialFocus points into the resolved Input",
-		);
-
-		provider.destroy();
-		view.destroy();
-	},
-);
 
 QUnit.test(
 	"destroy mode: re-open after close starts a fresh close cycle with fresh content",
@@ -1194,43 +1050,6 @@ QUnit.test(
 		assert.strictEqual(closeCount, 2, "CLOSE fired for both cycles");
 		assert.ok(internals(provider)._dialog === null, "Second overlay destroyed on close");
 		assert.strictEqual(view.getDependents().length, 0, "Owner has no remaining dependents");
-
-		provider.destroy();
-		view.destroy();
-	},
-);
-
-QUnit.test(
-	"Promise content: content added in configure survives the resolve",
-	async (assert: Assert) => {
-		const view = createOwnerView();
-		const resolved = new Text({ text: "later" });
-		const before = new Text({ text: "before" });
-		const after = new Text({ text: "after" });
-		let placeholderInConfigure: boolean | undefined;
-		const contentPromise = Promise.resolve(resolved);
-		const provider = createProvider(view, {
-			content: () => contentPromise,
-			configure: (overlay: Dialog) => {
-				placeholderInConfigure = overlay.getContent()[0]?.isA("sap.m.BusyIndicator");
-				overlay.insertContent(before, 0);
-				overlay.addContent(after);
-			},
-		});
-
-		await provider.open();
-		await contentPromise;
-		await nextUIUpdate();
-
-		const dialog = internals(provider)._dialog as Dialog;
-		assert.strictEqual(placeholderInConfigure, true, "configure sees the placeholder");
-		assert.deepEqual(
-			dialog.getContent().map((c) => c.getId()),
-			[before.getId(), resolved.getId(), after.getId()],
-			"Resolved content took the placeholder's slot",
-		);
-		assert.strictEqual(before.isDestroyed(), false, "configure's prepended control is alive");
-		assert.strictEqual(after.isDestroyed(), false, "configure's appended control is alive");
 
 		provider.destroy();
 		view.destroy();

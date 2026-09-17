@@ -10,7 +10,7 @@
 					<Button id="confirmBtn" text="Trivial confirm" press=".onConfirm" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
 					<Button id="reuseBtn" text="Reuse-mode form" press=".onReuseOpen" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
 					<Button id="popoverBtn" text="Anchored popover" press=".onPopoverOpen" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
-					<Button id="promiseBtn" text="Async (Promise) content" press=".onPromiseOpen" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
+					<Button id="promiseBtn" text="Async (Promise) content" press=".onPromiseOpen" busyIndicatorDelay="0" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
 					<Button id="configureBtn" text="Configure (draggable Dialog)" press=".onConfigureOpen" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
 					<Button id="stateBtn" text="Warning state Dialog" press=".onStateOpen" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
 					<Button id="formBtn" text="Complex form (multi-field)" press=".onComplexFormOpen" class="sapUiTinyMarginBottom" />
