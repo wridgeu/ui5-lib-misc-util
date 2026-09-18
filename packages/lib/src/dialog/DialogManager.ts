@@ -6,10 +6,12 @@ import BaseObject from "sap/ui/base/Object";
 import type Component from "sap/ui/core/Component";
 import type Control from "sap/ui/core/Control";
 import type View from "sap/ui/core/mvc/View";
+import type Context from "sap/ui/model/Context";
 import DialogProvider, {
 	isContentProps,
 	type CacheMode,
 	type ContentDialogOpenProperties,
+	type DependentTarget,
 	type DialogOpenProperties,
 	type IDialogProvider,
 } from "./DialogProvider";
@@ -62,6 +64,8 @@ export interface IDialogManager {
 		options?: {
 			id?: string;
 			owner?: View;
+			data?: object | Context | BaseObject | null;
+			dependentTarget?: DependentTarget;
 			placement?: PlacementType | keyof typeof PlacementType;
 			title?: string;
 			contentWidth?: string;
@@ -255,6 +259,8 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 		options?: {
 			id?: string;
 			owner?: View;
+			data?: object | Context | BaseObject | null;
+			dependentTarget?: DependentTarget;
 			placement?: PlacementType | keyof typeof PlacementType;
 			title?: string;
 			contentWidth?: string;
@@ -287,14 +293,10 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	}
 
 	private static _findOwnerView(control: Control): View | undefined {
-		let node: ManagedObject | null = control.getParent() as ManagedObject | null;
-		while (true) {
-			if (!node) return undefined;
-			// Read next before the isA guard so TS does not narrow node to never.
-			const next = node.getParent() as ManagedObject | null;
-			if (node.isA("sap.ui.core.mvc.View")) return node as unknown as View;
-			node = next;
+		for (let node: ManagedObject | null = control.getParent(); node; node = node.getParent()) {
+			if (node.isA<View>("sap.ui.core.mvc.View")) return node;
 		}
+		return undefined;
 	}
 
 	private static _popoverId(dockingControl: Control, owner: View): string {

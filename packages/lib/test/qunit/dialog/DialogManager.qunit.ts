@@ -933,6 +933,7 @@ interface MockNode {
 	getParent(): MockNode | null;
 	isA(type: string): boolean;
 	createId?(localId: string): string;
+	getLocalId?(sId: string): string | null;
 }
 
 const asControl = (n: MockNode) => n as unknown as Control;
@@ -948,6 +949,7 @@ const makeMockViewNode = (id: string, parent: MockNode | null): MockNode => ({
 	getParent: () => parent,
 	isA: (type: string) => type === "sap.ui.core.mvc.View",
 	createId: (localId: string) => `${id}--${localId}`,
+	getLocalId: (sId: string) => (sId.startsWith(`${id}--`) ? sId.slice(id.length + 2) : null),
 });
 
 let openPopoverManager: InstanceType<typeof DialogManager>;
@@ -992,6 +994,12 @@ QUnit.test("derives owner from the control's parent chain", (assert: Assert) => 
 	assert.ok(
 		provider instanceof DialogProvider,
 		"returns a provider when owner is found via parent chain",
+	);
+	// The derived owner must also drive the derived id: asserting only the
+	// return type let a crash inside _popoverId go unnoticed.
+	assert.ok(
+		internals(openPopoverManager)._dialogs.has("viewId--btn--popover"),
+		"the parent-chain owner scopes the auto-generated id",
 	);
 });
 
