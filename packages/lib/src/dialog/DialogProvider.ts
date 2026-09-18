@@ -16,6 +16,12 @@ import Controller from "sap/ui/core/mvc/Controller";
 import type View from "sap/ui/core/mvc/View";
 import type AbstractDialogController from "./AbstractDialogController";
 
+/** Cache lifecycle for a dialog provider. */
+export type CacheMode = "destroy" | "reuse";
+
+/** Where `addDependent()` is called to root the overlay in the control hierarchy. */
+export type DependentTarget = "owner" | "control" | "none";
+
 /** Button shorthand for content-mode dialog shells. */
 export interface ContentButtonConfig {
 	/** Button label. Binding-parsed like `title`. */
@@ -55,7 +61,7 @@ interface BaseDialogOpenProperties {
 	 * "destroy" when recreate-everything semantics fit; pick "reuse" when
 	 * carrying state across opens is the goal.
 	 */
-	cacheMode?: "destroy" | "reuse";
+	cacheMode?: CacheMode;
 	/**
 	 * Where to call `addDependent()`. Determines the dialog's parent in
 	 * UI5's control hierarchy, which in turn determines which models
@@ -82,7 +88,7 @@ interface BaseDialogOpenProperties {
 	 *   destroys the dialog directly on close/destroy regardless of this
 	 *   setting.
 	 */
-	dependentTarget?: "owner" | "control" | "none";
+	dependentTarget?: DependentTarget;
 	/**
 	 * Specialist escape hatch: UI5 libraries to fully load (via `Lib.load()`)
 	 * **before** the fragment or overlay shell is constructed. In most cases
@@ -325,7 +331,7 @@ export interface IDialogProvider {
 	getController(): AbstractDialogController | undefined;
 
 	/** Returns the configured cache mode. */
-	getCacheMode(): "destroy" | "reuse";
+	getCacheMode(): CacheMode;
 
 	/**
 	 * Replaces the data passed to `onData()` on the next open. Primarily
@@ -379,8 +385,8 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	private _closeEvents: string[];
 	private readonly _dialogId: string;
 	private _data: object | null;
-	private readonly _dependentTarget: "owner" | "control" | "none";
-	private readonly _cacheMode: "destroy" | "reuse";
+	private readonly _dependentTarget: DependentTarget;
+	private readonly _cacheMode: CacheMode;
 	private readonly _lazyLibraries: readonly string[];
 	private _deferredEventHandlers: DeferredEventHandler[] = [];
 	private _openerElement: HTMLElement | null = null;
@@ -1145,7 +1151,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 *
 	 * @returns "destroy" or "reuse"
 	 */
-	public getCacheMode(): "destroy" | "reuse" {
+	public getCacheMode(): CacheMode {
 		return this._cacheMode;
 	}
 

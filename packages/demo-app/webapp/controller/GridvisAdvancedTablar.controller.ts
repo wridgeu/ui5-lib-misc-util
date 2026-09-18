@@ -21,6 +21,8 @@ import type {
 } from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarItem";
 import BaseController from "./BaseController";
 
+type NoDropZoneMode = "" | "filter" | "placeholder";
+
 /**
  * @namespace demo.util.app.controller
  */
@@ -280,7 +282,7 @@ export default class GridvisAdvancedTablar extends BaseController {
 	private applyNoDropMode(verbose: boolean): void {
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
 		const advancedtablarModel = this.getView()!.getModel("advancedtablar") as JSONModel;
-		const mode = (playgroundModel.getProperty("/noDropZoneMode") as string) || "";
+		const mode = (playgroundModel.getProperty("/noDropZoneMode") as NoDropZoneMode) || "";
 
 		(this.byId("demoAdvancedTablar") as AdvancedTablar).setDropFilter(null);
 		(this.byId("demoAdvancedTablarCustom") as AdvancedTablar).setDropFilter(null);

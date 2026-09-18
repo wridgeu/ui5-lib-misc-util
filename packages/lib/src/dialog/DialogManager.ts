@@ -8,6 +8,7 @@ import type Control from "sap/ui/core/Control";
 import type View from "sap/ui/core/mvc/View";
 import DialogProvider, {
 	isContentProps,
+	type CacheMode,
 	type ContentDialogOpenProperties,
 	type DialogOpenProperties,
 	type IDialogProvider,
@@ -65,7 +66,7 @@ export interface IDialogManager {
 			title?: string;
 			contentWidth?: string;
 			contentHeight?: string;
-			cacheMode?: "destroy" | "reuse";
+			cacheMode?: CacheMode;
 			configure?: (overlay: Popover) => void;
 			onAfterOpen?: (overlay: Popover) => void;
 			onData?: (data: object | null) => void | Promise<void>;
@@ -258,7 +259,7 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 			title?: string;
 			contentWidth?: string;
 			contentHeight?: string;
-			cacheMode?: "destroy" | "reuse";
+			cacheMode?: CacheMode;
 			configure?: (overlay: Popover) => void;
 			onAfterOpen?: (overlay: Popover) => void;
 			onData?: (data: object | null) => void | Promise<void>;

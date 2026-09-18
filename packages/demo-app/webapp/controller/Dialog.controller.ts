@@ -1,5 +1,6 @@
 import type View from "sap/ui/core/mvc/View";
 import JSONModel from "sap/ui/model/json/JSONModel";
+import type { CacheMode } from "ui5/misc/util/dialog/DialogProvider";
 import BaseController from "./BaseController";
 
 const DIALOGS = {
@@ -35,7 +36,7 @@ export default class Dialog extends BaseController {
 	public onOpenDialog(): void {
 		const model = this.getView()!.getModel("playground") as JSONModel;
 		const dataToPass = model.getProperty("/dataToPass") as string;
-		const cacheMode = model.getProperty("/cacheMode") as "destroy" | "reuse";
+		const cacheMode = model.getProperty("/cacheMode") as CacheMode;
 		const id = `sampleDlg-${cacheMode}`;
 
 		this.getOwnerComponent()

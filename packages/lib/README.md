@@ -348,6 +348,8 @@ For trivial popups and dynamic content where a fragment file plus an `AbstractDi
 
 Enum-typed fields (`type`, `placement`, `state`) accept the enum value or its string literal: `ButtonType.Reject` and `"Reject"` are equivalent. The enums are named exports of `sap/m/library` and `sap/ui/core/library` (`import { ButtonType, PlacementType } from "sap/m/library";`).
 
+`CacheMode` (`"destroy" | "reuse"`) and `DependentTarget` (`"owner" | "control" | "none"`) are exported string-literal types from `ui5/misc/util/dialog/DialogProvider`. String literals are assignable directly; import the types only when you need to type a local variable or function parameter explicitly.
+
 Trivial confirm:
 
 ```ts
