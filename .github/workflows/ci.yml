@@ -10,6 +10,14 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Declared explicitly rather than inherited. A called workflow without its own
+# `permissions` block runs with the caller's token, and release.yml grants
+# contents/pull-requests write plus id-token write for release-please and the
+# OIDC publish. Without this, every `npm ci` lifecycle script in the release
+# run's CI job would hold a repo-write token and OIDC minting rights.
+permissions:
+  contents: read
+
 jobs:
   ci:
     runs-on: ubuntu-latest

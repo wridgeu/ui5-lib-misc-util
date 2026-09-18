@@ -26,6 +26,7 @@ jobs:
   release-please:
     needs: ci
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       release_created: ${{ steps.release.outputs['packages/lib--release_created'] }}
     steps:
@@ -37,7 +38,7 @@ jobs:
 
   publish:
     needs: [release-please, ci]
-    if: needs.release-please.outputs.release_created == 'true' || inputs.force-publish == 'true'
+    if: needs.release-please.outputs.release_created == 'true' || inputs.force-publish
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -53,6 +54,12 @@ jobs:
           registry-url: https://registry.npmjs.org
 
       - run: npm ci
+
+      # Trusted publishing (OIDC) requires npm >= 11.5.1; the npm bundled with
+      # Node 22 is 10.9.x, which has no OIDC exchange and would fall back to
+      # token auth and fail. Installed after `npm ci` so the dependency install
+      # still runs on the npm the lockfile was resolved with.
+      - run: npm install -g npm@^11.5.1
 
       # `npm publish` triggers `prepublishOnly` -> `npm run build` (with
       # `prebuild: rimraf dist .ui5`), so an explicit build step here would
