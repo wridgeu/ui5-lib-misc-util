@@ -6,6 +6,7 @@ import Popover from "sap/m/Popover";
 import ResponsivePopover from "sap/m/ResponsivePopover";
 import Text from "sap/m/Text";
 import type Event from "sap/ui/base/Event";
+import type BaseObject from "sap/ui/base/Object";
 import EventProvider from "sap/ui/base/EventProvider";
 import type Component from "sap/ui/core/Component";
 import type Control from "sap/ui/core/Control";
@@ -14,6 +15,7 @@ import Lib from "sap/ui/core/Lib";
 import type { ValueState } from "sap/ui/core/library";
 import Controller from "sap/ui/core/mvc/Controller";
 import type View from "sap/ui/core/mvc/View";
+import type Context from "sap/ui/model/Context";
 import type AbstractDialogController from "./AbstractDialogController";
 
 /** Cache lifecycle for a dialog provider. */
@@ -42,8 +44,8 @@ interface BaseDialogOpenProperties {
 	 * via the dependent chain and scopes the dialog ID.
 	 */
 	owner: View;
-	/** Data passed to `onData()` */
-	data?: object | null;
+	/** Data passed to `onData()`. A `sap.ui.model.Context` or `sap.ui.base.Object` may be passed directly. */
+	data?: object | Context | BaseObject | null;
 	/** Control to dock a Popover/ResponsivePopover to (required for those; `open()` rejects without it) */
 	dockingControl?: Control;
 	/** Overlay events that close the dialog, in addition to `afterClose`. */
@@ -163,13 +165,20 @@ interface ContentDialogOpenPropertiesBase<
 	 * factory to render a fallback instead, and put progress on the caller's
 	 * own trigger while the open is in flight.
 	 *
-	 * The factory receives a `scope` argument; `scope.createId(localId)` returns
-	 * the owner-view-scoped equivalent of `localId`, matching the ID prefix
-	 * `Fragment.load` applies.
+	 * The factory receives a `scope` argument:
+	 * - `scope.createId(localId)` returns the owner-view-scoped equivalent of
+	 *   `localId`, matching the ID prefix `Fragment.load` applies.
+	 * - `scope.controller` is the owner view's controller. Pass it to
+	 *   `Fragment.load`'s `controller` argument when loading an XML fragment as
+	 *   content, so that XML event-handler expressions (e.g. `press=".onSave"`)
+	 *   resolve against the correct controller.
 	 */
 	content:
 		| string
-		| ((scope: { createId: (id: string) => string }) => ContentValue | Promise<ContentValue>);
+		| ((scope: {
+				createId: (id: string) => string;
+				controller: Controller;
+		  }) => ContentValue | Promise<ContentValue>);
 
 	/**
 	 * Overlay title. Like any constructor setting, UI5's binding parser
@@ -193,18 +202,30 @@ interface ContentDialogOpenPropertiesBase<
 	 * (`sapUiContentPadding`, 1rem): swap it for `sapUiResponsiveContentPadding`,
 	 * or add `sapUiNoContentPadding` for full-bleed content such as a
 	 * `sap.m.List` whose items should reach the overlay edges.
+	 *
+	 * @param overlay - The `Dialog`, `Popover`, or `ResponsivePopover` shell
+	 *   built by the provider. Its type matches `overlayType`.
 	 */
 	configure?: (overlay: Overlay) => void;
 
 	/**
 	 * Content-mode counterpart of `AbstractDialogController.onData`: awaited
 	 * before every open, and the reset point in `cacheMode: "reuse"`.
+	 *
+	 * @param data - Value passed as `data` to `DialogManager.open()`.
+	 * @param overlay - The live `Dialog`, `Popover`, or `ResponsivePopover`
+	 *   shell. Use it to set a binding context
+	 *   (`overlay.setBindingContext(ctx, "model")`) in reuse mode, where
+	 *   `configure` runs only on the first open. In destroy mode, `configure`
+	 *   runs on every open and is sufficient.
 	 */
-	onData?: (data: object | null) => void | Promise<void>;
+	onData?: (data: object | Context | BaseObject | null, overlay: Overlay) => void | Promise<void>;
 
 	/**
 	 * Fires after the overlay's open animation completes. For a static focus
 	 * target, set `initialFocus` in `configure` instead.
+	 *
+	 * @param overlay - The `Dialog`, `Popover`, or `ResponsivePopover` that just opened.
 	 */
 	onAfterOpen?: (overlay: Overlay) => void;
 
@@ -222,6 +243,7 @@ interface ContentDialogOpenPropertiesBase<
 
 /** Content mode for `sap.m.Dialog`. */
 interface ContentDialogOpenPropertiesDialog extends ContentDialogOpenPropertiesBase<Dialog> {
+	/** Selects the overlay shell type. Omit or pass `"Dialog"` for a modal dialog. */
 	overlayType?: "Dialog";
 	state?: ValueState | keyof typeof ValueState;
 	beginButton?: ContentButtonConfig;
@@ -230,6 +252,7 @@ interface ContentDialogOpenPropertiesDialog extends ContentDialogOpenPropertiesB
 
 /** Content mode for `sap.m.Popover`. No footer buttons or value state. */
 interface ContentDialogOpenPropertiesPopover extends ContentDialogOpenPropertiesBase<Popover> {
+	/** Selects the overlay shell type. Pass `"Popover"` to build an anchored, non-modal popover. */
 	overlayType: "Popover";
 	/** Control the popover opens by (`openBy()`). */
 	dockingControl: Control;
@@ -238,6 +261,7 @@ interface ContentDialogOpenPropertiesPopover extends ContentDialogOpenProperties
 
 /** Content mode for `sap.m.ResponsivePopover`. Footer buttons, no value state. */
 interface ContentDialogOpenPropertiesResponsivePopover extends ContentDialogOpenPropertiesBase<ResponsivePopover> {
+	/** Selects the overlay shell type. Pass `"ResponsivePopover"` to build an anchored popover with footer buttons. */
 	overlayType: "ResponsivePopover";
 	/** Control the popover opens by (`openBy()`). */
 	dockingControl: Control;
@@ -337,7 +361,7 @@ export interface IDialogProvider {
 	 * Replaces the data passed to `onData()` on the next open. Primarily
 	 * used in reuse mode to update context between opens.
 	 */
-	updateData(data: object | null): void;
+	updateData(data: object | Context | BaseObject | null): void;
 
 	/** Destroys the overlay control, its controller, and all handlers. */
 	destroy(): void;
@@ -349,6 +373,11 @@ type DeferredEventHandler = {
 	persistent?: boolean;
 };
 
+/**
+ * The floating shell control the provider builds. Throughout this module,
+ * "overlay" is the generic term for whichever of these three controls
+ * `overlayType` selects: `Dialog`, `Popover`, or `ResponsivePopover`.
+ */
 type OverlayControl = Dialog | Popover | ResponsivePopover;
 
 /**
@@ -384,7 +413,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	private readonly _dockingControl: Control | undefined;
 	private _closeEvents: string[];
 	private readonly _dialogId: string;
-	private _data: object | null;
+	private _data: object | Context | BaseObject | null;
 	private readonly _dependentTarget: DependentTarget;
 	private readonly _cacheMode: CacheMode;
 	private readonly _lazyLibraries: readonly string[];
@@ -607,7 +636,11 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			return;
 		}
 		if (props.onData) {
-			await props.onData(this._data);
+			type OnData = (
+				data: object | Context | BaseObject | null,
+				overlay: OverlayControl,
+			) => void | Promise<void>;
+			await (props.onData as OnData)(this._data, this._dialog!);
 			return;
 		}
 		if (this._reuseWarningEmitted) return;
@@ -629,7 +662,10 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		// the controls it creates get an owner.
 		const content = this._ownerComponent.runAsOwner(() =>
 			typeof props.content === "function"
-				? props.content({ createId: (id) => this._owner.createId(id) })
+				? props.content({
+						createId: (id) => this._owner.createId(id),
+						controller: this._owner.getController(),
+					})
 				: props.content,
 		) as ContentValue | Promise<ContentValue>;
 		const resolved = content instanceof Promise ? await content : content;
@@ -667,7 +703,11 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		if (this._destroyed) return false;
 
 		if (props.onData) {
-			await props.onData(this._data);
+			type OnData = (
+				data: object | Context | BaseObject | null,
+				overlay: OverlayControl,
+			) => void | Promise<void>;
+			await (props.onData as OnData)(this._data, overlay);
 			if (this._destroyed) return false;
 		}
 		return true;
@@ -1160,7 +1200,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 *
 	 * @param data - New data payload
 	 */
-	public updateData(data: object | null): void {
+	public updateData(data: object | Context | BaseObject | null): void {
 		this._data = data;
 	}
 

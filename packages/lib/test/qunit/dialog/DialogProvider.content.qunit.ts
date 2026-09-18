@@ -30,8 +30,9 @@ function createOwnerComponent(): Component {
 // its cleanup from colliding with later tests.
 function createOwnerView(): VBox {
 	const view = new VBox();
-	(view as unknown as { createId(sId: string): string }).createId = (sId: string) =>
-		`${view.getId()}--${sId}`;
+	const vw = view as unknown as { createId(sId: string): string; getController(): undefined };
+	vw.createId = (sId: string) => `${view.getId()}--${sId}`;
+	vw.getController = () => undefined;
 	return view;
 }
 
@@ -320,7 +321,7 @@ QUnit.test("onData receives data on first open", async (assert: Assert) => {
 	let observed: object | null = null;
 	const provider = createProvider(view, {
 		data: { orderId: "4711" },
-		onData: (data) => {
+		onData: (data: object | null) => {
 			observed = data;
 		},
 	});
@@ -427,7 +428,7 @@ QUnit.test("reuse mode reopens content overlay and re-runs onData", async (asser
 	const provider = createProvider(view, {
 		data: { v: 1 },
 		cacheMode: "reuse",
-		onData: (data) => {
+		onData: (data: object | null) => {
 			dataCalls.push(data);
 		},
 	});
@@ -1199,6 +1200,34 @@ QUnit.test(
 			capturedId,
 			viewWithCreateId.createId("label"),
 			"scope.createId returns owner-view-scoped id",
+		);
+
+		provider.destroy();
+		view.destroy();
+	},
+);
+
+QUnit.test(
+	"content factory receives scope.controller matching the owner view's controller",
+	async (assert: Assert) => {
+		const view = createOwnerView();
+		const mockController = {};
+		(view as unknown as { getController(): object }).getController = () => mockController;
+		let capturedController: unknown;
+		const provider = createProvider(view, {
+			content: ({ controller }) => {
+				capturedController = controller;
+				return new Text({ text: "hi" });
+			},
+		});
+
+		await provider.open();
+		await nextUIUpdate();
+
+		assert.strictEqual(
+			capturedController,
+			mockController,
+			"scope.controller is the owner view's controller",
 		);
 
 		provider.destroy();

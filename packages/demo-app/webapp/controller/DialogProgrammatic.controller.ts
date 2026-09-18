@@ -1,5 +1,7 @@
 import Log from "sap/base/Log";
 import type { Button$PressEvent } from "sap/m/Button";
+import type { Input$LiveChangeEvent } from "sap/m/Input";
+import Text from "sap/m/Text";
 import CheckBox from "sap/m/CheckBox";
 import DatePicker from "sap/m/DatePicker";
 import FormattedText from "sap/m/FormattedText";
@@ -7,6 +9,8 @@ import Input from "sap/m/Input";
 import Label from "sap/m/Label";
 import Select from "sap/m/Select";
 import { ButtonType, PlacementType } from "sap/m/library";
+import type Control from "sap/ui/core/Control";
+import Fragment from "sap/ui/core/Fragment";
 import Item from "sap/ui/core/Item";
 import { ValueState } from "sap/ui/core/library";
 import type View from "sap/ui/core/mvc/View";
@@ -22,6 +26,7 @@ import BaseController from "./BaseController";
 export default class DialogProgrammatic extends BaseController {
 	private readonly _orderModel = new JSONModel();
 	private readonly _complexFormModel = new JSONModel();
+	private readonly _xmlFormModel = new JSONModel({ name: "" });
 
 	public onConfirm(): void {
 		this.getOwnerComponent()
@@ -145,6 +150,81 @@ export default class DialogProgrammatic extends BaseController {
 				state: ValueState.Warning,
 				endButton: { text: "Acknowledge", press: (_event, close) => close() },
 			});
+	}
+
+	public onInheritedModelOpen(): void {
+		// Shows that configure runs after addDependent: a model set in configure
+		// propagates immediately to content controls whose bindings are already
+		// pending resolution. No setModel call inside the content factory needed.
+		const model = new JSONModel({ label: "Widget A", stock: 42 });
+		this.getOwnerComponent()
+			.getDialogManager()
+			.open({
+				id: "inheritedModel",
+				owner: this.getView() as View,
+				title: "Inherited model via configure",
+				content: () =>
+					new Text({
+						text: "{product>label} — stock: {product>stock}",
+					}),
+				configure: (overlay) => {
+					overlay.setModel(model, "product");
+				},
+				endButton: { text: "Close", press: (_e, close) => close() },
+			});
+	}
+
+	public onXmlFragmentOpen(): void {
+		this.getOwnerComponent()
+			.getDialogManager()
+			.open({
+				id: "xmlFragmentContent",
+				owner: this.getView() as View,
+				title: "XML fragment as content",
+				cacheMode: "reuse",
+				data: { name: "Ada Lovelace" },
+				// Fragment.load returns a Promise<Control>; the provider awaits it
+				// before building the shell, exactly like a top-level fragment load.
+				// scope.createId scopes the fragment's control IDs to the owner view;
+				// scope.controller wires XML event-handler expressions (liveChange
+				// below) to this controller without a closure.
+				content: ({ createId, controller }) =>
+					(
+						Fragment.load({
+							id: createId("xmlForm"),
+							name: "demo.util.app.view.dialogs.XmlContentForm",
+							controller,
+						}) as Promise<Control>
+					).then((root) => {
+						root.setModel(this._xmlFormModel);
+						return root;
+					}),
+				onData: (data) => {
+					this._xmlFormModel.setData({ name: (data as { name: string }).name });
+				},
+				beginButton: {
+					text: "Submit",
+					type: ButtonType.Emphasized,
+					press: (_e, close) => {
+						Log.info(
+							`Submitted: ${String(this._xmlFormModel.getProperty("/name"))}`,
+							undefined,
+							"DialogProgrammatic",
+						);
+						close();
+					},
+				},
+				endButton: { text: "Cancel", press: (_e, close) => close() },
+			});
+	}
+
+	/** Demonstrates that XML liveChange resolves against scope.controller. */
+	public onXmlContentLiveChange(event: Input$LiveChangeEvent): void {
+		Log.info(
+			`name liveChange: ${event.getParameter("value")}`,
+			undefined,
+			"DialogProgrammatic",
+		);
 	}
 
 	public onComplexFormOpen(): void {
