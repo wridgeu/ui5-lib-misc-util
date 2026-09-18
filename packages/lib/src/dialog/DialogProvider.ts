@@ -637,7 +637,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			return false;
 		}
 
-		// Same owner rationale; a string becomes its `sap.m.Text` in here too.
 		const overlay = this._ownerComponent.runAsOwner(() =>
 			this._buildOverlay(props, this._normalizeContentValue(resolved)),
 		) as OverlayControl;
@@ -894,8 +893,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			this._needsFocusRestore = "openBy" in this._dialog;
 		}
 		if ("openBy" in this._dialog) {
-			// Popover/ResponsivePopover have no open(); without a docking
-			// control they would silently never show.
 			if (!this._dockingControl) {
 				throw new Error(
 					`Overlay "${this._dialogId}" requires openBy(); pass a dockingControl.`,

@@ -1207,7 +1207,7 @@ QUnit.test(
 );
 
 QUnit.test(
-	"zero-parameter content factory is called and produces content (backward-compatible)",
+	"zero-parameter content factory is called and produces content",
 	async (assert: Assert) => {
 		const view = createOwnerView();
 		let called = false;

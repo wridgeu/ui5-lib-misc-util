@@ -305,10 +305,10 @@ export default class CreateItemController extends AbstractDialogController {
 
 UI5 names button-press handlers with the same `on…` prefix as the lifecycle hooks, so a button handler like `onSave` and a hook like `onInit` look superficially alike. Only the five names enumerated above are hooks the manager invokes; everything else is a regular method wired by name from the fragment XML (`<Button press=".onSave"/>`).
 
-Fragments that do not declare a `controllerName` run against the root view's controller. In that case, do not extend `AbstractDialogController`: the manager will not call its lifecycle hooks, and the owning controller already has access to the dialog via `this.byId("<id>--<dialogLocalId>")` (fragment controls are prefixed with the fragment id).
+Fragments that do not declare a `controllerName` run against the owner view's controller. In that case, do not extend `AbstractDialogController`: the manager will not call its lifecycle hooks, and the owning controller already has access to the dialog via `this.byId("<id>--<dialogLocalId>")` (fragment controls are prefixed with the fragment id).
 
 ```typescript
-// In the root view's controller (e.g. Main.controller.ts):
+// In the owner view's controller (e.g. Main.controller.ts):
 public openSimpleConfirmDialog(): void {
 	this.getOwnerComponent()
 		.getDialogManager()
@@ -385,7 +385,7 @@ For per-open async refresh in `cacheMode: "reuse"`, use `onData`: the factory, a
 
 Because the dialog does not exist while the content loads, it cannot show progress for you: put that on the call site's own trigger, e.g. `button.setBusy(true)` before `open()` and clear it from `await provider.once("afterOpen")`, which settles either way (it rejects when a failed open destroys the provider). Give the trigger `busyIndicatorDelay="0"`, or `sap.ui.core.Control`'s 1s default outlives a shorter load and nothing ever shows.
 
-If you need the shell on screen first instead, do not return a Promise. Return a container synchronously — a `VBox`, or a `FormattedText` you later re-`setHtmlText` — and fill it from `onAfterOpen(overlay)`, guarding the late write with `isDestroyed()` since the provider destroys the container with the overlay; set `contentHeight` so the dialog does not resize when the content lands. Do not reach for `overlay.setBusy(true)` on the shell as a shortcut: its block layer covers the footer buttons too, it is focusable (`tabindex="0"`) and swallows every keydown except Tab, Escape included, so the dialog becomes undismissable while busy. Busy belongs on an inner container whose subtree focus never lands in, not on the shell.
+If you need the shell on screen first instead, do not return a Promise. Return a container synchronously (a `VBox`, or a `FormattedText` you later re-`setHtmlText`) and fill it from `onAfterOpen(overlay)`, guarding the late write with `isDestroyed()` since the provider destroys the container with the overlay; set `contentHeight` so the dialog does not resize when the content lands. Do not reach for `overlay.setBusy(true)` on the shell as a shortcut: its block layer covers the footer buttons too, it is focusable (`tabindex="0"`) and swallows every keydown except Tab, Escape included, so the dialog becomes undismissable while busy. Busy belongs on an inner container whose subtree focus never lands in, not on the shell.
 
 Constraints:
 
@@ -396,7 +396,7 @@ Constraints:
 - `open()` with an `id` the manager still has cached (a destroy-mode dialog until it closes, a reuse-mode dialog until the manager is destroyed) applies at most the new `data`; `content`, `title`, callbacks and every other property come from the call that created the provider.
 - `sap.m.Popover` renders `beginButton` / `endButton` in its header, not a footer, so content mode does not accept them for `overlayType: "Popover"`. For header buttons call `setBeginButton` / `setEndButton` in `configure(overlay)`; for footer buttons set a `footer` there, or switch to `overlayType: "ResponsivePopover"`, which renders them in a footer.
 - `state` (`sap.ui.core.ValueState`), which `sap.m.Dialog` renders as a severity color band in the header, is Dialog-only: the type rejects it for `Popover` / `ResponsivePopover`.
-- The provider applies UI5's `sapUiContentPadding` (1rem) to every shell it builds. A bare `sap.m.Dialog` / `Popover` has no content padding by design, so programmatic content would otherwise sit flush against the overlay edges; in a fragment the author supplies the same thing by hand, either on the root control or with a margin class on the content. Change it in `configure`: `addStyleClass("sapUiNoContentPadding")` (or `removeStyleClass("sapUiContentPadding")`) for full-bleed content such as a `sap.m.List` whose items should reach the edges, or `sapUiResponsiveContentPadding` for screen-width-dependent padding — that one drops to 0 below 600px, which is why it is not the default for an overlay. The class sets `box-sizing: border-box`, so `contentWidth` / `contentHeight` still describe the whole content area.
+- The provider applies UI5's `sapUiContentPadding` (1rem) to every shell it builds. A bare `sap.m.Dialog` / `Popover` has no content padding by design, so programmatic content would otherwise sit flush against the overlay edges; in a fragment the author supplies the same thing by hand, either on the root control or with a margin class on the content. Change it in `configure`: `addStyleClass("sapUiNoContentPadding")` (or `removeStyleClass("sapUiContentPadding")`) for full-bleed content such as a `sap.m.List` whose items should reach the edges, or `sapUiResponsiveContentPadding` for screen-width-dependent padding; that one drops to 0 below 600px, which is why it is not the default for an overlay. The class sets `box-sizing: border-box`, so `contentWidth` / `contentHeight` still describe the whole content area.
 - Reuse mode without `onData` works (for example for a static help dialog) but logs a one-time warning, since nothing then resets the content between cycles.
 
 #### Lifecycle hooks beyond `onData`
@@ -421,7 +421,7 @@ this.dialogManager.open({
 });
 ```
 
-`scope.createId(localId)` returns `owner.createId(localId)`, so the resulting ID is prefixed the same way `Fragment.load` would prefix it. This ensures the control is findable via `view.byId("nameInput")` and avoids collisions when the same factory runs for different owner views. Existing `() => ...` factories continue to work unchanged.
+`scope.createId(localId)` returns `owner.createId(localId)`, so the resulting ID is prefixed the same way `Fragment.load` would prefix it. This ensures the control is findable via `view.byId("nameInput")` and avoids collisions when the same factory runs for different owner views. The `scope` argument is optional; zero-parameter factories work as-is.
 
 #### `configure(overlay)` escape hatch
 

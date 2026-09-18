@@ -267,21 +267,7 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 			lazyLibraries?: readonly string[];
 		},
 	): IDialogProvider {
-		const {
-			id: optId,
-			owner: optOwner,
-			placement,
-			title,
-			contentWidth,
-			contentHeight,
-			cacheMode,
-			configure,
-			onAfterOpen,
-			onData,
-			onDestroy,
-			closeEvents,
-			lazyLibraries,
-		} = options ?? {};
+		const { id: optId, owner: optOwner, ...rest } = options ?? {};
 		const owner = optOwner ?? DialogManager._findOwnerView(dockingControl);
 		if (!owner) {
 			throw new Error(
@@ -295,18 +281,8 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 			owner,
 			dockingControl,
 			content,
-			placement,
-			title,
-			contentWidth,
-			contentHeight,
-			cacheMode,
-			configure,
-			onAfterOpen,
-			onData,
-			onDestroy,
-			closeEvents,
-			lazyLibraries,
-		});
+			...rest,
+		} as ContentDialogOpenProperties);
 	}
 
 	private static _findOwnerView(control: Control): View | undefined {

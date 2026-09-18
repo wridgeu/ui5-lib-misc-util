@@ -121,7 +121,7 @@ See: [`Dialog.controller.ts` lines 63-80](webapp/controller/Dialog.controller.ts
 
 ### Recipe: fragment-owned controller subclassing `AbstractDialogController`
 
-When a fragment declares its own `controllerName`, that controller must subclass `AbstractDialogController` from the library. The base enforces the lifecycle hooks DialogManager invokes (`onData`, `onInit`, `onBeforeRendering`, `onAfterRendering`, `onExit`) and provides `getRootControl()` / `fragmentById()` / `fireDialogEvent()` helpers. Fragments without a declared controller run against the root view's controller.
+When a fragment declares its own `controllerName`, that controller must subclass `AbstractDialogController` from the library. The base enforces the lifecycle hooks DialogManager invokes (`onData`, `onInit`, `onBeforeRendering`, `onAfterRendering`, `onExit`) and provides `getRootControl()` / `fragmentById()` / `fireDialogEvent()` helpers. Fragments without a declared controller run against the owner view's controller.
 
 The [dispatcher recipe in odata](#odata) opens a fragment whose controller looks like this:
 
@@ -224,7 +224,7 @@ See: [`DialogProgrammatic.controller.ts` `onPopoverOpen`](webapp/controller/Dial
 
 #### Recipe: async (Promise) content awaited before the dialog opens
 
-`open()` awaits the content Promise, so nothing appears until it resolves and the dialog arrives complete — no placeholder swap, no busy state inside the overlay to dismiss. The dead time between click and dialog is the caller's to cover: this demo makes the trigger busy and clears it from `once("afterOpen")`, which settles either way (it rejects when a failed open destroys the provider). The button carries `busyIndicatorDelay="0"` in the view; with `sap.ui.core.Control`'s 1s default, the 800 ms load would finish before the busy state ever rendered.
+`open()` awaits the content Promise, so nothing appears until it resolves and the dialog arrives complete: no placeholder swap, no busy state inside the overlay to dismiss. The dead time between click and dialog is the caller's to cover: this demo makes the trigger busy and clears it from `once("afterOpen")`, which settles either way (it rejects when a failed open destroys the provider). The button carries `busyIndicatorDelay="0"` in the view; with `sap.ui.core.Control`'s 1s default, the 800 ms load would finish before the busy state ever rendered.
 
 A rejection shows no dialog at all: `open()` rejects, `DialogManager` logs it and destroys the provider. Catch inside the factory to render a fallback instead.
 
@@ -378,7 +378,7 @@ See: [`DialogProgrammatic.controller.ts` `onComplexFormOpen`](webapp/controller/
 
 ### Known gotchas
 
-- **Spacing is nobody's default.** A bare `sap.m.Dialog` or `Popover` has zero content padding, so content built in a controller renders flush against the overlay edges and the header/footer separators. Fragments in this demo solve it the usual XML way, by wrapping content in `<VBox class="sapUiSmallMargin">` (see `SampleDialog.fragment.xml`); content mode has no such wrapper, so the library applies `sapUiContentPadding` to the shell instead. Consequences: do not add a margin class to the content on top of it, or the spacing doubles, and for content that should reach the edges (a `List`, a `Table`, an `IconTabBar`) drop the padding in `configure` — `overlay.addStyleClass("sapUiNoContentPadding")`. The `sapUiResponsivePadding--content` class is not an alternative here: `sap.m.Dialog` wires it up but `sap.m.Popover` does not, so it would behave differently per `overlayType`.
+- **Spacing is nobody's default.** A bare `sap.m.Dialog` or `Popover` has zero content padding, so content built in a controller renders flush against the overlay edges and the header/footer separators. Fragments in this demo solve it the usual XML way, by wrapping content in `<VBox class="sapUiSmallMargin">` (see `SampleDialog.fragment.xml`); content mode has no such wrapper, so the library applies `sapUiContentPadding` to the shell instead. Consequences: do not add a margin class to the content on top of it, or the spacing doubles, and for content that should reach the edges (a `List`, a `Table`, an `IconTabBar`) drop the padding in `configure`: `overlay.addStyleClass("sapUiNoContentPadding")`. The `sapUiResponsivePadding--content` class is not an alternative here: `sap.m.Dialog` wires it up but `sap.m.Popover` does not, so it would behave differently per `overlayType`.
 - Fragment path is configured via `fragmentBasePath` on the Component's `DialogManager` constructor (`view/dialogs` in this demo). The `fragmentName` on the per-open props is relative to that base, not to the view.
 - `cacheMode: "reuse"` keeps state across opens (inputs, scroll, validation markers) by design. `onInit()` runs only on the first open; `onData(data)` runs on every open and is the explicit reset point. Switch to `"destroy"` when recreate-everything semantics fit better than per-field reset discipline.
 - Three handler methods cover three lifetimes: `.on()` is single-fire, detached on close. `.once()` is single-fire, returns `Promise<Event>` and rejects on close-without-fire (terminates chaining). `.onPersistent()` survives reuse-mode close cycles and also keeps firing within a single open when an event fires more than once (the stacked-dialog demo's `OPEN_INNER`); in destroy mode the close ends it.
