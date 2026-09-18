@@ -586,7 +586,12 @@ export function findMultiItemDisplacement(
 			);
 			return { item, spans, area, distToSource, originalIndex };
 		})
-		.toSorted(
+		// The map above just allocated this array and nothing else aliases it,
+		// so there is no shared state for the rule to protect here, while
+		// toSorted would copy it again on every displacement search, which
+		// runs per drag-move frame.
+		// oxlint-disable-next-line unicorn/no-array-sort
+		.sort(
 			(a, b) =>
 				b.area - a.area ||
 				a.distToSource - b.distToSource ||

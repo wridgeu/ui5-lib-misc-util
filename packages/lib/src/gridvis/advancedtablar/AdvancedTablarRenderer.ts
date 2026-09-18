@@ -106,6 +106,20 @@ function clampItemSpans(
 }
 
 /**
+ * Control-level values that cannot change inside a single render pass,
+ * read once in `renderGrid` instead of per item.
+ */
+interface CellRenderContext {
+	items: AdvancedTablarItem[];
+	columns: number;
+	rows: number;
+	rotation: number;
+	isSharp: boolean;
+	resizeEnabled: boolean;
+	focusedItemIndex: number;
+}
+
+/**
  * One cell.
  *
  * role=listitem with posinset/setsize. aria-label is not reliably read on
@@ -114,17 +128,9 @@ function clampItemSpans(
  * content. This keeps the accessible name content-based, which is
  * consistently honoured by AT.
  */
-function renderItemCell(
-	rm: RenderManager,
-	control: AdvancedTablar,
-	itemIndex: number,
-	focusedItemIndex: number,
-): void {
-	const items = control.getItems();
+function renderItemCell(rm: RenderManager, ctx: CellRenderContext, itemIndex: number): void {
+	const { items, columns, rows, rotation } = ctx;
 	const item = items[itemIndex];
-	const columns = control.getColumns();
-	const rows = control.getRows();
-	const rotation = control.getRotation();
 	const clamped = clampItemSpans(item, columns, rows, rotation);
 	const rotated = rotateCoordinates(
 		item.getColumn(),
@@ -140,7 +146,7 @@ function renderItemCell(
 		.attr("data-advancedtablar-key", item.getKey())
 		.attr("data-advancedtablar-col", String(item.getColumn()))
 		.attr("data-advancedtablar-row", String(item.getRow()))
-		.attr("tabindex", itemIndex === focusedItemIndex ? "0" : "-1")
+		.attr("tabindex", itemIndex === ctx.focusedItemIndex ? "0" : "-1")
 		.accessibilityState(item, {
 			role: "listitem",
 			posinset: itemIndex + 1,
@@ -152,7 +158,7 @@ function renderItemCell(
 	rm.attr("aria-keyshortcuts", "r");
 	rm.class("ui5MiscUtilAdvancedTablarCell");
 	if (item.getState()) rm.class(`ui5MiscUtilAdvancedTablarCell--${item.getState()}`);
-	if (control.getCornerShape() === "Sharp") rm.class("ui5MiscUtilAdvancedTablarCell--sharp");
+	if (ctx.isSharp) rm.class("ui5MiscUtilAdvancedTablarCell--sharp");
 	if (item.getLocked()) rm.class("ui5MiscUtilAdvancedTablarCell--locked");
 	rm.style("grid-column", `${rotated.column} / span ${rotated.columnSpan}`)
 		.style("grid-row", `${rotated.row} / span ${rotated.rowSpan}`)
@@ -171,7 +177,7 @@ function renderItemCell(
 		rm.close("span");
 	}
 
-	if (control.getResizeEnabled() && item.getResizable() && !item.getLocked()) {
+	if (ctx.resizeEnabled && item.getResizable() && !item.getLocked()) {
 		// data-attribute is what the AdvancedTablar pointer handler looks
 		// for to disambiguate grip pointer-down from cell pointer-down.
 		rm.openStart("span", `${item.getId()}-resizeGrip`)
@@ -382,9 +388,17 @@ const AdvancedTablarRenderer = {
 		// roving-tabindex check is O(1) per item rather than `items.indexOf`
 		// making the loop O(n²) overall.
 		const { _getFocusedItemIndex } = control._getRendererApi();
-		const focusedItemIndex = _getFocusedItemIndex();
+		const cellContext: CellRenderContext = {
+			items,
+			columns,
+			rows,
+			rotation,
+			isSharp: control.getCornerShape() === "Sharp",
+			resizeEnabled: control.getResizeEnabled(),
+			focusedItemIndex: _getFocusedItemIndex(),
+		};
 		for (let itemIndex = 0; itemIndex < items.length; itemIndex++) {
-			renderItemCell(rm, control, itemIndex, focusedItemIndex);
+			renderItemCell(rm, cellContext, itemIndex);
 		}
 
 		this.renderIndicatorOverlay(rm, control);
