@@ -321,10 +321,8 @@ export default class GridvisDynamicGrid extends BaseController {
 			// when fillDirection is "None". The default "Row" redistributes
 			// the vacated space into row neighbors, so toggling Present off
 			// would silently absorb the cell instead of placeholdering it.
-			// Users who want fill behavior can pick it explicitly afterwards.
 			if (!state) it.fillDirection = "None";
 		});
-		// Keep the editor dropdown in sync with the data we just wrote.
 		if (!state) {
 			this._model().setProperty("/editor/fillDirection", "None");
 		}
@@ -349,13 +347,10 @@ export default class GridvisDynamicGrid extends BaseController {
 	}
 
 	/**
-	 * Pure validation predicate used by onMerge. Returns the first present
-	 * item that lies inside the bounding rect but is not in selectedKeys, or
-	 * undefined when the selection forms a filled rectangle. Static so the
-	 * regression test can pin both branches without instantiating the
-	 * controller.
+	 * Returns the first present item inside the bounding rect that is not in
+	 * `selectedKeys`, or undefined when the selection forms a filled rectangle.
 	 */
-	public static _findUnselectedPresentInRect(
+	private static _findUnselectedPresentInRect(
 		items: PlaygroundItem[],
 		selectedKeys: ReadonlySet<string>,
 		minX: number,
@@ -365,7 +360,7 @@ export default class GridvisDynamicGrid extends BaseController {
 	): PlaygroundItem | undefined {
 		return items.find(
 			(it) =>
-				it.present === true &&
+				it.present &&
 				!selectedKeys.has(GridvisDynamicGrid._keyOf(it)) &&
 				it.gridX >= minX &&
 				it.gridX <= maxX &&
@@ -398,8 +393,6 @@ export default class GridvisDynamicGrid extends BaseController {
 		// Reject non-rectangular selections: every present cell inside the
 		// bounding rect must be in the selection, otherwise the merge would
 		// silently absorb unselected present items into the anchor's footprint.
-		// The Merge button stays enabled (the check is cheap), but the press
-		// surfaces an inline error and bails before mutating /items.
 		const selectedKeys = new Set(selected);
 		const offending = GridvisDynamicGrid._findUnselectedPresentInRect(
 			items,

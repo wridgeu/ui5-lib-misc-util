@@ -1322,9 +1322,11 @@ Toggling the **Present** switch off resets the cell's `fillDirection` to `"None"
 
 See: [`GridvisDynamicGrid.controller.ts`](webapp/controller/GridvisDynamicGrid.controller.ts) (`onMerge`) and [`GridvisDynamicGrid.view.xml`](webapp/view/GridvisDynamicGrid.view.xml) for the `MessageStrip` binding.
 
+The rejection has no automated coverage: the playground controller lives in demo-app, which is a manual harness with no QUnit loader path. Manual repro, on the **Gridvis / DynamicGrid** page: select `a1`, `b1` and `b2` (leaving `a2` unselected) and press **Merge**. Expect the `MessageStrip` naming `1-2` as the offending cell and the grid unchanged. Then select `a2` as well and press **Merge** again: the four cells collapse into the `a1` anchor.
+
 ### Recipe: custom CSS for domain states
 
-`status` is written as a CSS class suffix on every cell. The library ships defaults only for the four standard `sap.ui.core.ValueState` values. For domain states (`occupied`, `reserved`, `picked`, etc.) provide CSS via `manifest.json > sap.ui5.resources.css`.
+`state` is written as a CSS class suffix on every cell. The library ships defaults only for the four standard `sap.ui.core.ValueState` values. For domain states (`occupied`, `reserved`, `picked`, etc.) provide CSS via `manifest.json > sap.ui5.resources.css`.
 
 The demo's state stylesheet lives at [`webapp/css/gridvis-dynamicgrid-states.css`](webapp/css/gridvis-dynamicgrid-states.css) and demonstrates the rule pattern (`.ui5MiscUtilDynamicGridCell--occupied { ... }`).
 

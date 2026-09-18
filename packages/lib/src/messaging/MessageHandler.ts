@@ -391,16 +391,13 @@ export default class MessageHandler extends MessageProcessor {
 	private _activeMessageViewOnClose:
 		| ((closedByUser: boolean, replaced?: boolean) => void | Promise<void>)
 		| null = null;
-	// confirm() opens a MessageBox via `MessageBox.show`, which does not
-	// return a handle to the underlying dialog. We track the consumer
-	// onClose here so destroy() can settle a still-on-screen confirm with
-	// the documented `-1` dismissal sentinel instead of leaving the
-	// awaited Promise hanging.
+	// `MessageBox.confirm` returns no handle to the dialog it creates, so the
+	// consumer onClose is tracked here for destroy() to settle with the
+	// documented `-1` sentinel instead of leaving the awaited Promise hanging.
 	private _activeConfirmOnClose: ((selectedIndex: number) => void | Promise<void>) | null = null;
 	// MessageBox stacks dialogs, so a second confirm() can land before the
-	// first is dismissed. We settle the displaced callback with `-1`
-	// immediately and record it here so the eventual UI5-driven onClose
-	// from the still-open prior box does not double-fire the consumer.
+	// first is dismissed. The displaced callback is settled with `-1` and
+	// recorded here so the prior box's eventual onClose does not double-fire.
 	private _displacedConfirms = new WeakSet<(selectedIndex: number) => void | Promise<void>>();
 	private _categorize: HttpErrorCategorizer;
 
