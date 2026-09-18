@@ -18,6 +18,7 @@ interface MockComponent {
 interface MockOwner {
 	getId(): string;
 	createId(id: string): string;
+	getLocalId(sId: string): string | null;
 }
 
 interface DialogManagerInternals {
@@ -51,7 +52,9 @@ const makeMockOwner = (): View =>
 	asView({
 		getId: () => "viewId",
 		createId: (id: string) => `viewId--${id}`,
-	});
+		getLocalId: (sId: string) =>
+			sId.startsWith("viewId--") ? sId.slice("viewId--".length) : null,
+	} satisfies MockOwner);
 
 // ============================================================
 // Module: DialogManager

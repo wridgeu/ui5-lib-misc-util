@@ -1207,17 +1207,21 @@ QUnit.test(
 );
 
 QUnit.test(
-	"zero-parameter content factory still compiles and runs (backward-compatible)",
+	"zero-parameter content factory is called and produces content (backward-compatible)",
 	async (assert: Assert) => {
 		const view = createOwnerView();
+		let called = false;
 		const provider = createProvider(view, {
-			content: () => new Text({ text: "compat" }),
+			content: () => {
+				called = true;
+				return new Text({ text: "compat" });
+			},
 		});
 
 		await provider.open();
 		await nextUIUpdate();
 
-		assert.ok(true, "zero-parameter factory accepted by TypeScript and ran without error");
+		assert.ok(called, "zero-parameter factory was invoked");
 
 		provider.destroy();
 		view.destroy();

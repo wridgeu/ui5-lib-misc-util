@@ -321,10 +321,8 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	}
 
 	private static _popoverId(dockingControl: Control, owner: View): string {
-		const viewPrefix = owner.getId() + "--";
 		const ctrlId = dockingControl.getId();
-		const localId = ctrlId.startsWith(viewPrefix) ? ctrlId.slice(viewPrefix.length) : ctrlId;
-		return localId + "--popover";
+		return (owner.getLocalId(ctrlId) ?? ctrlId) + "--popover";
 	}
 
 	private _trackOpen(dialogId: string): void {
