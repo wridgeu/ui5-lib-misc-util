@@ -1162,11 +1162,6 @@ export default class AdvancedTablar extends Control {
 	}
 
 	/**
-	 * Pointer-move during a resize drag. Translates pointer delta into span
-	 * deltas, applies the optional Shift axis-lock, validates against the
-	 * grid, and previews the proposed footprint via the drop indicator.
-	 */
-	/**
 	 * Axis-lock follows the user's visual movement. The dominant visual axis
 	 * grows; the other span stays. With axes swapped the visually-locked
 	 * dimension maps to the opposite logical span.
@@ -1188,6 +1183,11 @@ export default class AdvancedTablar extends Control {
 			: { colSpan: start.colSpan, rowSpan: spans.rowSpan };
 	}
 
+	/**
+	 * Pointer-move during a resize drag. Translates pointer delta into span
+	 * deltas, applies the optional Shift axis-lock, validates against the
+	 * grid, and previews the proposed footprint via the drop indicator.
+	 */
 	private _onResizePointerMove(event: PointerEvent, item: AdvancedTablarItem): void {
 		const state = this._pointerResizeState;
 		if (!state || state.item !== item) return;
@@ -2259,27 +2259,6 @@ export default class AdvancedTablar extends Control {
 	}
 
 	/**
-	 * Navigate to the next item in a physical direction.
-	 *
-	 * Splits the move into a primary axis (the pressed direction) and a
-	 * perpendicular scan axis (the focused item's footprint on the other
-	 * axis). For each step along the primary axis, scans every physical
-	 * cell inside the focused item's perpendicular span and returns the
-	 * first item found. This makes every item adjacent to any cell of a
-	 * wide or tall focused item reachable, not only items below or beside
-	 * its top-left cell.
-	 *
-	 * Example: focused item at `col=1, row=1, columnSpan=2`. Arrow Down
-	 * scans `(1, 2)` then `(2, 2)` before advancing to row 3, so an item
-	 * at `(2, 2)` wins over an item at `(1, 3)`.
-	 *
-	 * Only orthogonal unit steps are supported; zero-delta and diagonal
-	 * calls are rejected.
-	 *
-	 * @param deltaCol - -1, 0, or +1
-	 * @param deltaRow - -1, 0, or +1
-	 */
-	/**
 	 * The primary walk (away from the focused item, along the pressed axis)
 	 * and the cross-axis band to scan at each step, in physical coordinates.
 	 */
@@ -2307,6 +2286,27 @@ export default class AdvancedTablar extends Control {
 		};
 	}
 
+	/**
+	 * Navigate to the next item in a physical direction.
+	 *
+	 * Splits the move into a primary axis (the pressed direction) and a
+	 * perpendicular scan axis (the focused item's footprint on the other
+	 * axis). For each step along the primary axis, scans every physical
+	 * cell inside the focused item's perpendicular span and returns the
+	 * first item found. This makes every item adjacent to any cell of a
+	 * wide or tall focused item reachable, not only items below or beside
+	 * its top-left cell.
+	 *
+	 * Example: focused item at `col=1, row=1, columnSpan=2`. Arrow Down
+	 * scans `(1, 2)` then `(2, 2)` before advancing to row 3, so an item
+	 * at `(2, 2)` wins over an item at `(1, 3)`.
+	 *
+	 * Only orthogonal unit steps are supported; zero-delta and diagonal
+	 * calls are rejected.
+	 *
+	 * @param deltaCol - -1, 0, or +1
+	 * @param deltaRow - -1, 0, or +1
+	 */
 	private _navigateDirection(deltaCol: number, deltaRow: number): void {
 		const isVertical = deltaRow !== 0;
 		const isHorizontal = deltaCol !== 0;
