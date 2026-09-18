@@ -504,10 +504,8 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		try {
 			const props = this._props;
 
-			// Both preludes stay inline and conditional: `await` on an async
-			// helper costs a microtask even when it has nothing to do, and an
-			// open with synchronous content must still reach its content
-			// factory before `open()` yields.
+			// Both preludes inline: an idle async helper costs a microtask even when empty,
+			// and synchronous content must reach its factory before open() yields.
 			if (this._closing && this._cacheMode === "reuse" && this._dialog) {
 				await this._settleCloseAnimation(this._dialog);
 				if (this._destroyed) return;
@@ -682,11 +680,8 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		const overlay = this._ownerComponent.runAsOwner(() =>
 			this._buildOverlay(props, this._normalizeContentValue(resolved)),
 		) as OverlayControl;
-		// A shell built from scratch has no content padding, so the content
-		// would sit flush against its edges. Fragments get this from the
-		// class on their root control; content mode has no such markup, so
-		// the provider applies UI5's own class. `configure` can trade it for
-		// "sapUiResponsiveContentPadding", or drop it for full-bleed content.
+		// Fragment roots carry sapUiContentPadding in their markup; this shell doesn't.
+		// configure() can swap it for sapUiResponsiveContentPadding or add sapUiNoContentPadding.
 		overlay.addStyleClass("sapUiContentPadding");
 		this._dialog = overlay;
 
@@ -1027,10 +1022,8 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 
 		this._isOpened = false;
 
-		// Restore focus to the element that triggered the open, but only when
-		// focus fell to body (overlay destroyed while focused). sap.m.Dialog
-		// and Popover.close() restore focus themselves, and after a light
-		// dismiss the user has already moved focus elsewhere.
+		// Only restore focus when it fell to body: Dialog and Popover.close() handle it
+		// themselves; after a light dismiss the user has already moved it.
 		if (
 			this._needsFocusRestore &&
 			this._openerElement &&
