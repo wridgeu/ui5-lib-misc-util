@@ -283,8 +283,11 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 */
 	public override destroy(): void {
 		this._destroyed = true;
-		// Snapshot before iterating: each settle.reject removes its own entry
-		// from _pendingHandles, which would invalidate the iterator otherwise.
+		// Snapshot, then clear up front. Each settle.reject removes its own
+		// entry, so clearing first makes those removals no-ops and leaves the
+		// set empty even if one of the rejections throws. The snapshot is what
+		// lets the loop still see the entries after the clear (iterating a Set
+		// while deleting from it would have been safe on its own).
 		const inFlight = [...this._pendingHandles];
 		this._pendingHandles.clear();
 		for (const entry of inFlight) {

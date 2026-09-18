@@ -452,6 +452,14 @@ export default class MessageHandler extends MessageProcessor {
 	 * destroy-time callback invocations the consumer Promise would never
 	 * resolve. The `_destroyed` guard inside the existing afterClose / MessageBox
 	 * onClose closures prevents a double-fire if the framework ever changes.
+	 *
+	 * Caveat on `confirm`: it opens through `MessageBox.confirm`, which returns
+	 * no handle to the dialog it creates, so destroy can settle the callback but
+	 * cannot close the box. A confirm that is still on screen stays visible (in a
+	 * launchpad, over whatever renders next) until the user presses one of its
+	 * buttons; MessageBox closes itself on that press and the consumer callback
+	 * is suppressed, having already been settled with `-1`. `showMessageView`
+	 * has no such gap: its dialog is tracked and destroyed here.
 	 */
 	public override destroy(): void {
 		this._destroyed = true;
