@@ -453,9 +453,11 @@ this.dialogManager.openPopover(
 );
 ```
 
-`openPopover` walks the docking control's parent chain to find the owner view automatically. Pass `options.owner` to override when the control is not yet attached to a view. The `id` is derived from the docking control's local ID (`localId--popover`) and owner-scoped via `createId`; pass `options.id` to override. All other `open()` content-mode properties (`title`, `contentWidth`, `cacheMode`, `configure`, `onAfterOpen`, `onData`, `onDestroy`, `closeEvents`, `lazyLibraries`) are forwarded unchanged.
+`openPopover` walks the docking control's parent chain to find the owner view automatically. Pass `options.owner` to override when the control is not yet attached to a view. The `id` is derived from the docking control's local ID (`localId--popover`) and owner-scoped via `createId`; pass `options.id` to override. All other `open()` content-mode properties (`data`, `dependentTarget`, `title`, `contentWidth`, `contentHeight`, `cacheMode`, `configure`, `onAfterOpen`, `onData`, `onDestroy`, `closeEvents`, `lazyLibraries`) are forwarded unchanged.
 
 Throws if `owner` cannot be derived and is not provided.
+
+> For the demo-app walkthrough see [demo-app README § Recipe: `openPopover` sugar for an anchored popover](../demo-app/README.md#recipe-openpopover-sugar-for-an-anchored-popover).
 
 ### messaging
 

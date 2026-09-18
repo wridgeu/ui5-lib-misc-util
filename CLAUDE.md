@@ -125,7 +125,7 @@ Snippets in demo-app README must trace to a real file in `packages/demo-app/weba
 
 - Node ≥ 22, npm ≥ 10. TypeScript `~6.0.0` (strict, ES2024, Bundler resolution).
 - Linter/formatter is **oxlint + oxfmt**, not ESLint/Prettier. lint-staged runs both via husky on commit; commitlint enforces conventional commits.
-- Lint rules live in `.oxlintrc.json` (JSONC; every rule that is off or relaxed carries the reason inline). `complexity` caps new code at 15; the `overrides` at the bottom grandfather the functions already above it. Ratchet those maxes down as the functions get split, never up, and prefer fixing a finding over adding an exemption.
+- Lint rules live in `.oxlintrc.json` (JSONC; every rule that is off or relaxed carries the reason inline). `complexity` caps every function at 15 and is enforced everywhere with no exemptions; the whole repo was brought under the cap when the rule went in. The `overrides` at the bottom relax other rules for `packages/lib/test/**` and `scripts/**` only. Split the function rather than adding a `complexity` entry there, and prefer fixing a finding over adding an exemption.
 - `patch-package` runs on `postinstall`; patches in `patches/`. Investigate before regenerating.
 - `docs/superpowers/` and `.superpowers/` are gitignored: local-only, never commit.
 - Developed on Windows; `scripts/run-with-server.mjs` is platform-aware. Use Unix shell syntax in Bash commands (forward slashes, `/dev/null`).

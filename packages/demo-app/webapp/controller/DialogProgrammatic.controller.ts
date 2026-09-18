@@ -83,6 +83,17 @@ export default class DialogProgrammatic extends BaseController {
 			});
 	}
 
+	public onSugarPopoverOpen(event: Button$PressEvent): void {
+		// openPopover derives both the owner view (parent chain) and the id
+		// (the button's local id + "--popover"), so neither is passed here.
+		this.getOwnerComponent()
+			.getDialogManager()
+			.openPopover(event.getSource(), "Stock is replenished every Monday.", {
+				title: "Availability",
+				placement: PlacementType.Bottom,
+			});
+	}
+
 	public onPromiseOpen(event: Button$PressEvent): void {
 		// open() awaits the content Promise, so nothing is on screen for the
 		// first 800ms: the trigger carries the progress. The button needs

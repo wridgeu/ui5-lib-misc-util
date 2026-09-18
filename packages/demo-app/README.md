@@ -376,6 +376,81 @@ this.getOwnerComponent()
 
 See: [`DialogProgrammatic.controller.ts` `onComplexFormOpen`](webapp/controller/DialogProgrammatic.controller.ts).
 
+#### Recipe: supply a model through `configure` instead of the content factory
+
+`configure(overlay)` runs after the overlay is added as a dependent but before it opens, so a model set there propagates to content controls whose bindings are still pending. The content factory itself does not need a `setModel` call.
+
+```typescript
+const model = new JSONModel({ label: "Widget A", stock: 42 });
+this.getOwnerComponent()
+	.getDialogManager()
+	.open({
+		id: "inheritedModel",
+		owner: this.getView() as View,
+		title: "Inherited model via configure",
+		content: () =>
+			new Text({
+				text: "{product>label} — stock: {product>stock}",
+			}),
+		configure: (overlay) => {
+			overlay.setModel(model, "product");
+		},
+		endButton: { text: "Close", press: (_e, close) => close() },
+	});
+```
+
+See: [`DialogProgrammatic.controller.ts` `onInheritedModelOpen`](webapp/controller/DialogProgrammatic.controller.ts).
+
+#### Recipe: an XML fragment as content-mode content
+
+The content factory receives a `scope`. `scope.createId` scopes the fragment's control IDs to the owner view, and `scope.controller` wires the fragment's XML handler expressions (`liveChange=".onXmlContentLiveChange"`) back to the view's controller without a closure. `Fragment.load` returns a Promise, which the provider awaits before building the shell, exactly like a top-level fragment load.
+
+```typescript
+this.getOwnerComponent()
+	.getDialogManager()
+	.open({
+		id: "xmlFragmentContent",
+		owner: this.getView() as View,
+		title: "XML fragment as content",
+		cacheMode: "reuse",
+		data: { name: "Ada Lovelace" },
+		content: ({ createId, controller }) =>
+			(
+				Fragment.load({
+					id: createId("xmlForm"),
+					name: "demo.util.app.view.dialogs.XmlContentForm",
+					controller,
+				}) as Promise<Control>
+			).then((root) => {
+				root.setModel(this._xmlFormModel);
+				return root;
+			}),
+		onData: (data) => {
+			this._xmlFormModel.setData({ name: (data as { name: string }).name });
+		},
+		endButton: { text: "Cancel", press: (_e, close) => close() },
+	});
+```
+
+Note that `scope.controller` is `undefined` when the owner view has no controller; pass an explicit controller to `Fragment.load` if the fragment's handlers must resolve in that case.
+
+See: [`DialogProgrammatic.controller.ts` `onXmlFragmentOpen`](webapp/controller/DialogProgrammatic.controller.ts) and [`XmlContentForm.fragment.xml`](webapp/view/dialogs/XmlContentForm.fragment.xml).
+
+#### Recipe: `openPopover` sugar for an anchored popover
+
+`openPopover(dockingControl, content, options?)` is shorthand for `open({ overlayType: "Popover", dockingControl, ... })`. It walks the docking control's parent chain for the owner view and derives the id from the control's local id (`localId--popover`), so neither has to be passed.
+
+```typescript
+this.getOwnerComponent()
+	.getDialogManager()
+	.openPopover(event.getSource(), "Stock is replenished every Monday.", {
+		title: "Availability",
+		placement: PlacementType.Bottom,
+	});
+```
+
+Pass `options.owner` when the control is not yet attached to a view, and `options.id` to override the derived key. See the lib README's [`openPopover`](../lib/README.md#openpopoverdockingcontrol-content-options) for the full option list.
+
 ### Known gotchas
 
 - **Spacing is nobody's default.** A bare `sap.m.Dialog` or `Popover` has zero content padding, so content built in a controller renders flush against the overlay edges and the header/footer separators. Fragments in this demo solve it the usual XML way, by wrapping content in `<VBox class="sapUiSmallMargin">` (see `SampleDialog.fragment.xml`); content mode has no such wrapper, so the library applies `sapUiContentPadding` to the shell instead. Consequences: do not add a margin class to the content on top of it, or the spacing doubles, and for content that should reach the edges (a `List`, a `Table`, an `IconTabBar`) drop the padding in `configure`: `overlay.addStyleClass("sapUiNoContentPadding")`. The `sapUiResponsivePadding--content` class is not an alternative here: `sap.m.Dialog` wires it up but `sap.m.Popover` does not, so it would behave differently per `overlayType`.
