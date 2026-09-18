@@ -344,7 +344,7 @@ Use UI5's native paths first; the provider does not add a layer for this:
 
 For trivial popups and dynamic content where a fragment file plus an `AbstractDialogController` is disproportionate, pass `content` to `DialogManager.open()` instead of `fragmentName`. The lib builds the overlay shell (`sap.m.Dialog` by default; `sap.m.Popover` or `sap.m.ResponsivePopover` via `overlayType`) and reuses the same cache, dependent-target, focus-restoration, and close-event machinery as the fragment path. Demo recipes: [demo-app README § Content mode](../demo-app/README.md#content-mode).
 
-`content` is a string or a factory returning a control, an array of controls, a string, or a Promise of any of those. The provider calls the factory as the owner component each time it builds the overlay: on every open in `cacheMode: "destroy"`, on the first open only in `cacheMode: "reuse"`.
+`content` is a string or a factory returning a control, an array of controls, a string, or a Promise of any of those. The provider calls the factory as the owner component each time it builds the overlay: on every open in `cacheMode: "destroy"`, on the first open only in `cacheMode: "reuse"`. The factory optionally receives a `scope` argument; `scope.createId(localId)` returns the owner-view-scoped equivalent of `localId`, matching the ID prefix `Fragment.load` applies (see [_Content factory scope_](#content-factory-scope) below).
 
 Enum-typed fields (`type`, `placement`, `state`) accept the enum value or its string literal: `ButtonType.Reject` and `"Reject"` are equivalent. The enums are named exports of `sap/m/library` and `sap/ui/core/library` (`import { ButtonType, PlacementType } from "sap/m/library";`).
 
@@ -392,7 +392,7 @@ Constraints:
 - A string, passed as `content` or produced by the factory, is wrapped in `new Text({ text })`. Return a control when you need something else (e.g. `FormattedText` for HTML, `Label` for a label role).
 - `title`, button `text`, and string content are constructor settings, so UI5's binding parser processes them like any other: `{i18n>foo}` resolves against the dialog's inherited model context, and a literal `{` starts a binding (an unbalanced one makes `open()` fail). Wrap literal or user-supplied text in `ManagedObject.escapeSettingsValue()` (`sap/ui/base/ManagedObject`), e.g. `title: ManagedObject.escapeSettingsValue(order.name)`.
 - The provider owns the controls the factory returns and destroys them with the overlay. Build fresh controls in the factory instead of handing back instances cached from an earlier call.
-- The provider does not prefix content control IDs. Fixed IDs collide as soon as two overlays built with them are alive at once (two dialog `id`s sharing a content builder, or two instances of the owner view); rely on generated IDs. If you need fixed IDs, make them unique per dialog and per owner, e.g. ``owner.createId(`${id}-nameInput`)`` with the dialog `id` passed into the builder.
+- The provider does not prefix content control IDs. Fixed IDs collide as soon as two overlays built with them are alive at once (two dialog `id`s sharing a content builder, or two instances of the owner view); rely on generated IDs. If you need owner-scoped fixed IDs, use `scope.createId(localId)` inside the content factory (see [_Content factory scope_](#content-factory-scope) below).
 - `open()` with an `id` the manager still has cached (a destroy-mode dialog until it closes, a reuse-mode dialog until the manager is destroyed) applies at most the new `data`; `content`, `title`, callbacks and every other property come from the call that created the provider.
 - `sap.m.Popover` renders `beginButton` / `endButton` in its header, not a footer, so content mode does not accept them for `overlayType: "Popover"`. For header buttons call `setBeginButton` / `setEndButton` in `configure(overlay)`; for footer buttons set a `footer` there, or switch to `overlayType: "ResponsivePopover"`, which renders them in a footer.
 - `state` (`sap.ui.core.ValueState`), which `sap.m.Dialog` renders as a severity color band in the header, is Dialog-only: the type rejects it for `Popover` / `ResponsivePopover`.
@@ -405,6 +405,23 @@ In addition to `onData` (per-open data load / reset, awaited before the overlay 
 
 - `onAfterOpen(overlay)`: fires after the open animation completes, once per real open. A reuse-mode reopen after a close fires it again; calling `open()` while the overlay is already open or opening does not. Use for post-open instrumentation or to focus a control dynamically when `initialFocus` set in `configure` is not enough.
 - `onDestroy()`: runs whenever the provider destroys the overlay: after every close in `cacheMode: "destroy"`, and on `provider.destroy()` while an overlay is alive, which in `cacheMode: "reuse"` is the only time (through `DialogManager`, at manager teardown). Cleanup hook for caller-owned state tied to the overlay (held references, timers, listeners). For per-close cleanup in either cache mode, listen to the overlay's native `afterClose`: `provider.on("afterClose", ...)` for the current cycle, `provider.onPersistent("afterClose", ...)` for every cycle. `provider.on("CLOSE", ...)` does not work here: `on()` attaches to the overlay, and the overlay never fires `CLOSE`.
+
+#### Content factory scope
+
+The content factory receives an optional `scope` argument:
+
+```ts
+this.dialogManager.open({
+	id: "details",
+	owner: this.getView(),
+	content: ({ createId }) => {
+		const nameInput = new Input({ id: createId("nameInput") });
+		return new VBox({ items: [nameInput] });
+	},
+});
+```
+
+`scope.createId(localId)` returns `owner.createId(localId)`, so the resulting ID is prefixed the same way `Fragment.load` would prefix it. This ensures the control is findable via `view.byId("nameInput")` and avoids collisions when the same factory runs for different owner views. Existing `() => ...` factories continue to work unchanged.
 
 #### `configure(overlay)` escape hatch
 
@@ -421,6 +438,22 @@ this.dialogManager.open({
 ```
 
 `overlay` is typed for the selected `overlayType` (`Dialog`, `Popover` or `ResponsivePopover`), so no cast is needed. Runs once per built overlay, after it is attached to its dependent target and before `open()`. Do not call `open` / `close` from inside `configure`.
+
+#### `openPopover(dockingControl, content, options?)`
+
+Sugar for opening a `sap.m.Popover` in content mode without spelling out `overlayType`, `id`, and `owner` every time:
+
+```ts
+this.dialogManager.openPopover(
+	this.byId("infoBtn") as Control,
+	({ createId }) => new VBox({ id: createId("body"), items: [new Text({ text: "Info" })] }),
+	{ placement: PlacementType.Bottom },
+);
+```
+
+`openPopover` walks the docking control's parent chain to find the owner view automatically. Pass `options.owner` to override when the control is not yet attached to a view. The `id` is derived from the docking control's local ID (`localId--popover`) and owner-scoped via `createId`; pass `options.id` to override. All other `open()` content-mode properties (`title`, `contentWidth`, `cacheMode`, `configure`, `onAfterOpen`, `onData`, `onDestroy`, `closeEvents`, `lazyLibraries`) are forwarded unchanged.
+
+Throws if `owner` cannot be derived and is not provided.
 
 ### messaging
 

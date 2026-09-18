@@ -2,6 +2,7 @@ import DialogManager from "ui5/misc/util/dialog/DialogManager";
 import DialogProvider, { type IDialogProvider } from "ui5/misc/util/dialog/DialogProvider";
 
 import type Component from "sap/ui/core/Component";
+import type Control from "sap/ui/core/Control";
 import type View from "sap/ui/core/mvc/View";
 
 // ---------------------------------------------------------------------
@@ -919,3 +920,98 @@ QUnit.test(
 		);
 	},
 );
+
+// ============================================================
+// Module: DialogManager - openPopover()
+// ============================================================
+
+interface MockNode {
+	getId(): string;
+	getParent(): MockNode | null;
+	isA(type: string): boolean;
+	createId?(localId: string): string;
+}
+
+const asControl = (n: MockNode) => n as unknown as Control;
+
+const makeMockControl = (id: string, parent: MockNode | null): MockNode => ({
+	getId: () => id,
+	getParent: () => parent,
+	isA: () => false,
+});
+
+const makeMockViewNode = (id: string, parent: MockNode | null): MockNode => ({
+	getId: () => id,
+	getParent: () => parent,
+	isA: (type: string) => type === "sap.ui.core.mvc.View",
+	createId: (localId: string) => `${id}--${localId}`,
+});
+
+let openPopoverManager: InstanceType<typeof DialogManager>;
+
+QUnit.module("DialogManager - openPopover()", {
+	beforeEach: function (this: sinon.SinonSandbox) {
+		this.stub(DialogProvider.prototype, "open").resolves();
+		openPopoverManager = new DialogManager(makeMockComponent());
+	},
+	afterEach: () => {
+		openPopoverManager.destroy();
+	},
+});
+
+QUnit.test("returns IDialogProvider when owner is provided explicitly", (assert: Assert) => {
+	const ctrl = asControl(makeMockControl("btn", null));
+	const provider = openPopoverManager.openPopover(ctrl, "popover content", {
+		owner: makeMockOwner(),
+		id: "myPopover",
+	});
+	assert.ok(provider instanceof DialogProvider, "returns a DialogProvider");
+});
+
+QUnit.test(
+	"throws when no view is found in parent chain and owner is not provided",
+	(assert: Assert) => {
+		const ctrl = asControl(makeMockControl("btn", null));
+		assert.throws(
+			() => openPopoverManager.openPopover(ctrl, "content"),
+			/openPopover: cannot derive owner view/,
+			"throws with descriptive message",
+		);
+	},
+);
+
+QUnit.test("derives owner from the control's parent chain", (assert: Assert) => {
+	const viewNode = makeMockViewNode("viewId", null);
+	const containerNode = makeMockControl("viewId--panel", viewNode);
+	const ctrl = asControl(makeMockControl("viewId--btn", containerNode));
+
+	const provider = openPopoverManager.openPopover(ctrl, "content");
+	assert.ok(
+		provider instanceof DialogProvider,
+		"returns a provider when owner is found via parent chain",
+	);
+});
+
+QUnit.test(
+	"auto-generates a stable scoped id from the docking control's local id",
+	(assert: Assert) => {
+		const ctrl = asControl(makeMockControl("viewId--btn", null));
+		openPopoverManager.openPopover(ctrl, "content", { owner: makeMockOwner() });
+
+		assert.ok(
+			internals(openPopoverManager)._dialogs.has("viewId--btn--popover"),
+			"dialog is keyed as owner-scoped local-id--popover",
+		);
+	},
+);
+
+QUnit.test("throws when manager has been destroyed", (assert: Assert) => {
+	const ctrl = asControl(makeMockControl("viewId--btn", null));
+	openPopoverManager.destroy();
+
+	assert.throws(
+		() => openPopoverManager.openPopover(ctrl, "content", { owner: makeMockOwner() }),
+		/destroyed/,
+		"throws after manager.destroy()",
+	);
+});

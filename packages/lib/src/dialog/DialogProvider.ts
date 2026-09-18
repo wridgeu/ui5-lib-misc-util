@@ -156,8 +156,14 @@ interface ContentDialogOpenPropertiesBase<
 	 * rejection rejects `open()` and no overlay is built; catch inside the
 	 * factory to render a fallback instead, and put progress on the caller's
 	 * own trigger while the open is in flight.
+	 *
+	 * The factory receives a `scope` argument; `scope.createId(localId)` returns
+	 * the owner-view-scoped equivalent of `localId`, matching the ID prefix
+	 * `Fragment.load` applies.
 	 */
-	content: string | (() => ContentValue | Promise<ContentValue>);
+	content:
+		| string
+		| ((scope: { createId: (id: string) => string }) => ContentValue | Promise<ContentValue>);
 
 	/**
 	 * Overlay title. Like any constructor setting, UI5's binding parser
@@ -616,7 +622,9 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		// Like the fragment path, run the factory as the owner component so
 		// the controls it creates get an owner.
 		const content = this._ownerComponent.runAsOwner(() =>
-			typeof props.content === "function" ? props.content() : props.content,
+			typeof props.content === "function"
+				? props.content({ createId: (id) => this._owner.createId(id) })
+				: props.content,
 		) as ContentValue | Promise<ContentValue>;
 		const resolved = content instanceof Promise ? await content : content;
 		// `destroy()` may have fired while the content was in flight, the same

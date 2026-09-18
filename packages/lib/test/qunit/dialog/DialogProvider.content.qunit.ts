@@ -1176,6 +1176,54 @@ QUnit.test("Popover without dockingControl rejects open()", async (assert: Asser
 	view.destroy();
 });
 
+QUnit.module("DialogProvider content mode - scope.createId");
+
+QUnit.test(
+	"content factory receives scope.createId that returns owner-scoped id",
+	async (assert: Assert) => {
+		const view = createOwnerView();
+		let capturedId: string | undefined;
+		const provider = createProvider(view, {
+			content: ({ createId }) => {
+				const t = new Text({ id: createId("label"), text: "hi" });
+				capturedId = t.getId();
+				return t;
+			},
+		});
+
+		await provider.open();
+		await nextUIUpdate();
+
+		const viewWithCreateId = view as unknown as { createId(id: string): string };
+		assert.strictEqual(
+			capturedId,
+			viewWithCreateId.createId("label"),
+			"scope.createId returns owner-view-scoped id",
+		);
+
+		provider.destroy();
+		view.destroy();
+	},
+);
+
+QUnit.test(
+	"zero-parameter content factory still compiles and runs (backward-compatible)",
+	async (assert: Assert) => {
+		const view = createOwnerView();
+		const provider = createProvider(view, {
+			content: () => new Text({ text: "compat" }),
+		});
+
+		await provider.open();
+		await nextUIUpdate();
+
+		assert.ok(true, "zero-parameter factory accepted by TypeScript and ran without error");
+
+		provider.destroy();
+		view.destroy();
+	},
+);
+
 // Compile-time checks on DialogOpenProperties; never called.
 function _typeCheckDiscriminatedUnion(): void {
 	const validFragment: DialogOpenProperties = {

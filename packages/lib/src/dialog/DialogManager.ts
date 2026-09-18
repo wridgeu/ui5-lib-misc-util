@@ -1,8 +1,14 @@
 import Log from "sap/base/Log";
+import type Popover from "sap/m/Popover";
+import type { PlacementType } from "sap/m/library";
+import type ManagedObject from "sap/ui/base/ManagedObject";
 import BaseObject from "sap/ui/base/Object";
 import type Component from "sap/ui/core/Component";
+import type Control from "sap/ui/core/Control";
+import type View from "sap/ui/core/mvc/View";
 import DialogProvider, {
 	isContentProps,
+	type ContentDialogOpenProperties,
 	type DialogOpenProperties,
 	type IDialogProvider,
 } from "./DialogProvider";
@@ -38,6 +44,36 @@ export interface IDialogManager {
 	 * @returns `true` if a dialog was closed, `false` if no dialog was open
 	 */
 	closeLatest(): boolean;
+
+	/**
+	 * Sugar for opening a `sap.m.Popover` in content mode. Derives the owner
+	 * view by walking `dockingControl`'s parent chain; pass `options.owner` to
+	 * override. Auto-generates a stable `id` from the docking control when
+	 * `options.id` is omitted.
+	 *
+	 * @throws {Error} When `owner` cannot be derived and is not provided.
+	 * @throws {Error} When the manager has been destroyed.
+	 * @since 0.1.0
+	 */
+	openPopover(
+		dockingControl: Control,
+		content: ContentDialogOpenProperties["content"],
+		options?: {
+			id?: string;
+			owner?: View;
+			placement?: PlacementType | keyof typeof PlacementType;
+			title?: string;
+			contentWidth?: string;
+			contentHeight?: string;
+			cacheMode?: "destroy" | "reuse";
+			configure?: (overlay: Popover) => void;
+			onAfterOpen?: (overlay: Popover) => void;
+			onData?: (data: object | null) => void | Promise<void>;
+			onDestroy?: () => void;
+			closeEvents?: readonly string[];
+			lazyLibraries?: readonly string[];
+		},
+	): IDialogProvider;
 
 	/** Destroys all managed providers and clears the registry. */
 	destroy(): void;
@@ -200,6 +236,95 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 		}
 		provider.close();
 		return true;
+	}
+
+	/**
+	 * Sugar for opening a `sap.m.Popover` in content mode. Derives the owner
+	 * view by walking `dockingControl`'s parent chain; pass `options.owner` to
+	 * override. Auto-generates a stable `id` from the docking control when
+	 * `options.id` is omitted.
+	 *
+	 * @throws {Error} When `owner` cannot be derived and is not provided.
+	 * @throws {Error} When the manager has been destroyed.
+	 * @since 0.1.0
+	 */
+	public openPopover(
+		dockingControl: Control,
+		content: ContentDialogOpenProperties["content"],
+		options?: {
+			id?: string;
+			owner?: View;
+			placement?: PlacementType | keyof typeof PlacementType;
+			title?: string;
+			contentWidth?: string;
+			contentHeight?: string;
+			cacheMode?: "destroy" | "reuse";
+			configure?: (overlay: Popover) => void;
+			onAfterOpen?: (overlay: Popover) => void;
+			onData?: (data: object | null) => void | Promise<void>;
+			onDestroy?: () => void;
+			closeEvents?: readonly string[];
+			lazyLibraries?: readonly string[];
+		},
+	): IDialogProvider {
+		const {
+			id: optId,
+			owner: optOwner,
+			placement,
+			title,
+			contentWidth,
+			contentHeight,
+			cacheMode,
+			configure,
+			onAfterOpen,
+			onData,
+			onDestroy,
+			closeEvents,
+			lazyLibraries,
+		} = options ?? {};
+		const owner = optOwner ?? DialogManager._findOwnerView(dockingControl);
+		if (!owner) {
+			throw new Error(
+				"openPopover: cannot derive owner view from dockingControl; pass options.owner explicitly",
+			);
+		}
+		const id = optId ?? DialogManager._popoverId(dockingControl, owner);
+		return this.open({
+			overlayType: "Popover",
+			id,
+			owner,
+			dockingControl,
+			content,
+			placement,
+			title,
+			contentWidth,
+			contentHeight,
+			cacheMode,
+			configure,
+			onAfterOpen,
+			onData,
+			onDestroy,
+			closeEvents,
+			lazyLibraries,
+		});
+	}
+
+	private static _findOwnerView(control: Control): View | undefined {
+		let node: ManagedObject | null = control.getParent() as ManagedObject | null;
+		while (true) {
+			if (!node) return undefined;
+			// Read next before the isA guard so TS does not narrow node to never.
+			const next = node.getParent() as ManagedObject | null;
+			if (node.isA("sap.ui.core.mvc.View")) return node as unknown as View;
+			node = next;
+		}
+	}
+
+	private static _popoverId(dockingControl: Control, owner: View): string {
+		const viewPrefix = owner.getId() + "--";
+		const ctrlId = dockingControl.getId();
+		const localId = ctrlId.startsWith(viewPrefix) ? ctrlId.slice(viewPrefix.length) : ctrlId;
+		return localId + "--popover";
 	}
 
 	private _trackOpen(dialogId: string): void {
