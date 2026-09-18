@@ -34,6 +34,7 @@ interface MockDialog {
 	attachEvent: sinon.SinonSpy;
 	detachEvent?: sinon.SinonSpy;
 	destroy: sinon.SinonSpy;
+	isDestroyed: () => boolean;
 	openBy?: sinon.SinonSpy;
 	fireEvent?: sinon.SinonSpy;
 }
@@ -67,6 +68,7 @@ const createEventBusDialog = (extras?: Partial<MockDialog>): EventBusDialog => {
 		attachEvent,
 		detachEvent,
 		destroy: sinon.spy(),
+		isDestroyed: () => false,
 		fireEvent: sinon.spy(),
 		dispatch(eventName: string, event?: FakeEvent) {
 			// Copy the handler list so self-detach during dispatch does not
@@ -137,6 +139,7 @@ const createMockDialog = (extras?: Partial<MockDialog>): MockDialog => ({
 	attachEvent: sinon.spy(),
 	detachEvent: sinon.spy(),
 	destroy: sinon.spy(),
+	isDestroyed: () => false,
 	fireEvent: sinon.spy(),
 	...extras,
 });
@@ -1409,6 +1412,7 @@ QUnit.test(
 			attachEvent: sinon.spy(),
 			detachEvent: sinon.spy(),
 			destroy: sinon.spy(),
+			isDestroyed: () => false,
 			fireEvent: sinon.spy(),
 		};
 		this.stub(Fragment, "load").resolves(noCloseOverlay as unknown as Dialog);
@@ -1455,6 +1459,7 @@ QUnit.test(
 			}),
 			detachEvent: sinon.spy(),
 			destroy: sinon.spy(),
+			isDestroyed: () => false,
 			fireEvent: sinon.spy((eventName: string) => {
 				// Mirror real UI5 EventProvider semantics: firing dispatches to
 				// attached listeners. For this test we only care about the

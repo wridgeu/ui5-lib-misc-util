@@ -171,13 +171,15 @@ interface ContentDialogOpenPropertiesBase<
 	 * - `scope.controller` is the owner view's controller. Pass it to
 	 *   `Fragment.load`'s `controller` argument when loading an XML fragment as
 	 *   content, so that XML event-handler expressions (e.g. `press=".onSave"`)
-	 *   resolve against the correct controller.
+	 *   resolve against the correct controller. It is `undefined` for an owner
+	 *   view declared without a `controllerName`; a fragment whose handlers
+	 *   must still resolve needs an explicit controller passed by the caller.
 	 */
 	content:
 		| string
 		| ((scope: {
 				createId: (id: string) => string;
-				controller: Controller;
+				controller: Controller | undefined;
 		  }) => ContentValue | Promise<ContentValue>);
 
 	/**
@@ -504,11 +506,27 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		try {
 			const props = this._props;
 
+			// An overlay destroyed from outside (its dependent parent torn down
+			// mid-animation) can neither be reopened nor deliver the afterClose
+			// the settle below waits for. Drop it and build a fresh cycle.
+			if (this._dialog?.isDestroyed()) {
+				this._dialog = null;
+				this._closing = false;
+			}
+
 			// Both preludes inline: an idle async helper costs a microtask even when empty,
 			// and synchronous content must reach its factory before open() yields.
-			if (this._closing && this._cacheMode === "reuse" && this._dialog) {
-				await this._settleCloseAnimation(this._dialog);
-				if (this._destroyed) return;
+			if (this._closing && this._dialog) {
+				if (this._cacheMode === "reuse") {
+					await this._settleCloseAnimation(this._dialog);
+					if (this._destroyed) return;
+				} else {
+					// Destroy mode builds a new overlay, so sap.m's popup state is
+					// not shared with the closing one. Ending the old cycle here
+					// destroys that overlay, which keeps its stale afterClose from
+					// ending the cycle built below.
+					this._endCycle();
+				}
 			}
 			if (this._lazyLibraries.length > 0) {
 				// Specialist escape hatch: explicit library loads before the

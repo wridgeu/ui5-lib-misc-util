@@ -48,6 +48,8 @@ function createProvider(owner: VBox, props: Partial<DialogOpenProperties> = {}):
 interface DialogProviderContentInternals {
 	_dialog: Dialog | Popover | ResponsivePopover | null;
 	_isOpened: boolean;
+	_isOpening: boolean;
+	_closeFired: boolean;
 }
 
 const internals = (p: InstanceType<typeof DialogProvider>) =>
@@ -593,6 +595,79 @@ QUnit.test(
 		provider.close();
 		await closed;
 		assert.strictEqual(closeCount, 2, "Closing the new cycle fires CLOSE");
+
+		provider.destroy();
+		view.destroy();
+	},
+);
+
+QUnit.test(
+	"destroy-mode re-open during the close animation leaves the new cycle closable",
+	async (assert: Assert) => {
+		const view = createOwnerView();
+		let closeCount = 0;
+		const provider = createProvider(view, { cacheMode: "destroy" });
+		provider.attachEvent("CLOSE", () => {
+			closeCount += 1;
+		});
+		await provider.open();
+		const first = internals(provider)._dialog as Dialog;
+		await new Promise<void>((r) => first.attachEventOnce("afterOpen", () => r()));
+
+		// Re-open while the first overlay is still animating out. The old
+		// cycle must end here, not land on the freshly built one.
+		provider.close();
+		await provider.open();
+
+		assert.strictEqual(closeCount, 1, "The old cycle fired CLOSE exactly once");
+		assert.strictEqual(
+			internals(provider)._closeFired,
+			false,
+			"The new cycle starts with its close bookkeeping clear",
+		);
+		assert.notStrictEqual(
+			internals(provider)._dialog,
+			first,
+			"Destroy mode built a fresh overlay",
+		);
+		assert.strictEqual(internals(provider)._isOpened, true, "The new cycle is open");
+
+		const closed = new Promise<void>((r) => provider.attachEventOnce("CLOSE", () => r()));
+		provider.close();
+		await closed;
+		assert.strictEqual(closeCount, 2, "Closing the new cycle fires CLOSE");
+
+		provider.destroy();
+		view.destroy();
+	},
+);
+
+QUnit.test(
+	"reuse-mode open() rebuilds when the cached overlay was destroyed mid-close-animation",
+	async (assert: Assert) => {
+		const view = createOwnerView();
+		const provider = createProvider(view, { cacheMode: "reuse" });
+		await provider.open();
+		const first = internals(provider)._dialog as Dialog;
+		await new Promise<void>((r) => first.attachEventOnce("afterOpen", () => r()));
+
+		// A dependent parent torn down mid-animation takes the overlay with
+		// it, so `afterClose` never arrives and the cached instance is dead.
+		provider.close();
+		first.destroy();
+		await provider.open();
+
+		assert.strictEqual(
+			internals(provider)._isOpening,
+			false,
+			"open() settled instead of waiting for an afterClose that cannot arrive",
+		);
+		assert.notStrictEqual(
+			internals(provider)._dialog,
+			first,
+			"A destroyed cached overlay is replaced rather than reopened",
+		);
+		assert.strictEqual(internals(provider)._isOpened, true, "The rebuilt overlay is open");
 
 		provider.destroy();
 		view.destroy();
