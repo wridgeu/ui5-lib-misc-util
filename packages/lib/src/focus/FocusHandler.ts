@@ -1,7 +1,7 @@
 import Log from "sap/base/Log";
 import BaseObject from "sap/ui/base/Object";
 import Element from "sap/ui/core/Element";
-import { FocusInfo } from "sap/ui/core/library";
+import type { FocusInfo } from "sap/ui/core/library";
 import type View from "sap/ui/core/mvc/View";
 
 const logger = Log.getLogger("ui5.misc.util.focus.FocusHandler");
