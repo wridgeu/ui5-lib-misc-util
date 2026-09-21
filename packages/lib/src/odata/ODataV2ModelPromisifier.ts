@@ -5,16 +5,14 @@ import type Sorter from "sap/ui/model/Sorter";
 import type ODataModel from "sap/ui/model/odata/v2/ODataModel";
 
 /**
- * Tracker for an in-flight V2 request. `settle.resolve` / `settle.reject` are
- * idempotent and self-removing: the first call sets `done`, drops the entry
- * from `_pendingHandles`, and forwards to the wrapper Promise; subsequent
- * calls are no-ops. `abort` is set once `runRequest` returns the V2 handle;
- * before that, `destroy()` can only reject. `label` identifies the call site
- * (e.g. `read /Products`) in destroy rejection messages.
+ * Tracker for an in-flight V2 request. `reject` is the entry's idempotent,
+ * self-removing settle hook. `abort` is set once `runRequest` returns the V2
+ * handle; before that, `destroy()` can only reject. `label` identifies the
+ * call site (e.g. `read /Products`) in destroy rejection messages.
  */
-type PendingHandle<T = unknown> = {
+type PendingHandle = {
 	abort?: () => void;
-	settle: Settle<T>;
+	reject(reason: unknown): void;
 	label: string;
 };
 
@@ -149,7 +147,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 
 	private readonly _model: ODataModel;
 
-	private _pendingHandles: Set<PendingHandle<unknown>> = new Set();
+	private _pendingHandles: Set<PendingHandle> = new Set();
 
 	private _destroyed = false;
 
@@ -208,30 +206,25 @@ class ODataV2ModelPromisifier extends BaseObject {
 	private _gatedExec<T>(label: string, runRequest: (settle: Settle<T>) => unknown): Promise<T> {
 		return new Promise<T>((resolveOuter, rejectOuter) => {
 			let done = false;
-			const pending: PendingHandle<T> = {
-				label,
-				settle: {
-					resolve: (value) => {
-						if (done) return;
-						done = true;
-						this._pendingHandles.delete(pending as PendingHandle<unknown>);
-						resolveOuter(value);
-					},
-					reject: (reason) => {
-						if (done) return;
-						done = true;
-						this._pendingHandles.delete(pending as PendingHandle<unknown>);
-						rejectOuter(reason);
-					},
-				},
+			const settleOnce =
+				<R>(forward: (value: R) => void) =>
+				(value: R): void => {
+					if (done) return;
+					done = true;
+					this._pendingHandles.delete(pending);
+					forward(value);
+				};
+			const settle: Settle<T> = {
+				resolve: settleOnce(resolveOuter),
+				reject: settleOnce(rejectOuter),
 			};
-			this._pendingHandles.add(pending as PendingHandle<unknown>);
+			const pending: PendingHandle = { label, reject: settle.reject };
+			this._pendingHandles.add(pending);
 			this._metadataGate().then(() => {
-				if (done) return;
-				if (this._destroyed) return;
-				const handle = runRequest(pending.settle) as { abort?: () => void } | undefined;
+				if (done || this._destroyed) return;
+				const handle = runRequest(settle) as { abort?: () => void } | undefined;
 				if (!done && handle?.abort) pending.abort = handle.abort.bind(handle);
-			}, pending.settle.reject);
+			}, settle.reject);
 		});
 	}
 
@@ -283,15 +276,12 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 */
 	public override destroy(): void {
 		this._destroyed = true;
-		// Snapshot, then clear up front. Each settle.reject removes its own
-		// entry, so clearing first makes those removals no-ops and leaves the
-		// set empty even if one of the rejections throws. The snapshot is what
-		// lets the loop still see the entries after the clear (iterating a Set
-		// while deleting from it would have been safe on its own).
+		// Snapshot and clear up front so the set ends empty even if one of the
+		// rejections throws; each entry's own self-removal then no-ops.
 		const inFlight = [...this._pendingHandles];
 		this._pendingHandles.clear();
 		for (const entry of inFlight) {
-			entry.settle.reject(
+			entry.reject(
 				new Error(`ODataV2ModelPromisifier destroyed; aborted in-flight ${entry.label}`),
 			);
 			entry.abort?.();

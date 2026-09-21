@@ -128,12 +128,8 @@ export default class DynamicGrid extends Control {
 	 * Phase-0-rejected items, for every absent item (see `redistributed`), and
 	 * for present items that could not be placed.
 	 *
-	 * Note: `EngineRect.item.spanX` and `EngineRect.item.spanY` reflect the
-	 * Phase-0 clamped span (clipped to the grid remainder), not the value the
-	 * owning `DynamicGridItem` was authored with. To recover the declared
-	 * span, read `(rect.item.ref as DynamicGridItem).getSpanX()` /
-	 * `.getSpanY()`. The mutation is intentional and documented on
-	 * `calculateLayout`.
+	 * `EngineRect.item.spanX` / `spanY` carry the Phase-0 clamped span, not the
+	 * authored one; read `(rect.item.ref as DynamicGridItem).getSpanX()` for that.
 	 *
 	 * Stable read surface for renderers (default and consumer subclasses).
 	 *

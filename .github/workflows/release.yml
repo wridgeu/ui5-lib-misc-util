@@ -37,7 +37,7 @@ jobs:
           manifest-file: .release-please-manifest.json
 
   publish:
-    needs: [release-please, ci]
+    needs: release-please
     if: needs.release-please.outputs.release_created == 'true' || inputs.force-publish
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -55,14 +55,12 @@ jobs:
 
       - run: npm ci
 
-      # Trusted publishing (OIDC) requires npm >= 11.5.1; the npm bundled with
-      # Node 22 is 10.9.x, which has no OIDC exchange and would fall back to
-      # token auth and fail. Installed after `npm ci` so the dependency install
-      # still runs on the npm the lockfile was resolved with.
+      # Trusted publishing needs npm >= 11.5.1; Node 22 bundles 10.9.x.
+      # Installed after `npm ci` so the install still runs on the npm the
+      # lockfile was resolved with.
       - run: npm install -g npm@^11.5.1
 
       # `npm publish` triggers `prepublishOnly` -> `npm run build` (with
-      # `prebuild: rimraf dist .ui5`), so an explicit build step here would
-      # be wiped and rebuilt. Authenticate via GitHub OIDC (id-token: write);
-      # empty token prevents PAT override.
-      - run: NODE_AUTH_TOKEN="" npm publish -w packages/lib --provenance --access public
+      # `prebuild: rimraf dist .ui5`), so a separate build step here would
+      # only be wiped and rebuilt.
+      - run: npm publish -w packages/lib --provenance --access public

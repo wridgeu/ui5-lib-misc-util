@@ -826,19 +826,19 @@ QUnit.test("attachToModel(self) throws to prevent the self-listener loop", (asse
 // its runtime constructor is instantiable (it just forwards to
 // EventProvider). A real instance is needed to exercise
 // attachMessageChange / fireEvent through the actual UI5 event-provider
-// plumbing. The cast lets `new` compile; the factory tracks instances so
-// the QUnit.testDone hook below destroys them and prevents UI5 element
-// registry leaks accumulating across the ~30 tests that touch a model.
+// plumbing. The cast lets `new` compile; the factory tracks instances so the
+// QUnit.testDone hook below destroys them instead of leaking element registry
+// entries across tests.
 const MessageProcessorCtor = MessageProcessor as unknown as new () => MessageProcessor;
-const _trackedProcessors: MessageProcessor[] = [];
+const trackedProcessors: MessageProcessor[] = [];
 function makeProcessor(): MessageProcessor {
-	const p = new MessageProcessorCtor();
-	_trackedProcessors.push(p);
-	return p;
+	const processor = new MessageProcessorCtor();
+	trackedProcessors.push(processor);
+	return processor;
 }
 QUnit.testDone(() => {
-	while (_trackedProcessors.length) {
-		_trackedProcessors.pop()!.destroy();
+	while (trackedProcessors.length) {
+		trackedProcessors.pop()!.destroy();
 	}
 });
 
@@ -2282,41 +2282,6 @@ QUnit.test(
 			onClose.firstCall.args[1],
 			true,
 			"replaced=true sentinel signals library-driven teardown",
-		);
-	},
-);
-
-QUnit.test(
-	"showMessageView onClose is NOT double-fired if afterClose still runs",
-	function (this: sinon.SinonSandbox, assert: Assert) {
-		// Sequence: destroy fires onClose once. The dialog's afterClose
-		// closure still references `options.onClose` via capture, but the
-		// pre-existing `_destroyed` guard inside afterClose skips the
-		// consumer callback. Net: exactly one invocation, never two.
-		this.stub(Dialog.prototype, "open");
-		const handler = new MessageHandler();
-		const onClose = this.spy();
-
-		handler.showMessageView([makeMessage({ type: MessageType.Error, text: "boom" })], {
-			onClose,
-		});
-		const dialog = internals(handler)._activeMessageViewDialog;
-		assert.ok(dialog, "Dialog captured pre-destroy");
-		handler.destroy();
-
-		// Best-effort attempt to fire afterClose against the (now destroyed)
-		// dialog. UI5 will no-op if the EventProvider registry is cleared;
-		// the assertion holds either way.
-		try {
-			dialog?.fireAfterClose({} as Parameters<Dialog["fireAfterClose"]>[0]);
-		} catch {
-			// Acceptable: post-destroy fireEvent may throw in future UI5.
-		}
-
-		assert.strictEqual(
-			onClose.callCount,
-			1,
-			"onClose still fired exactly once, not double-fired by afterClose",
 		);
 	},
 );

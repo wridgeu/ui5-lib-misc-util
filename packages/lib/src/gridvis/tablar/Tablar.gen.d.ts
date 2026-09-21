@@ -58,11 +58,9 @@ declare module "./Tablar" {
         design?: Design | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Whether drag-and-drop is enabled. Toggling this to `false` while
-        a mouse drag is in flight silently aborts the drag without
-        firing `dragEnd`; consumers that must observe drag termination
-        should not flip this property mid-drag. Keyboard drags are
-        cancelled gracefully (their `dragEnd` fires).
+         * Whether drag-and-drop is enabled. Flipping this to `false`
+        mid-drag aborts a running mouse drag without firing `dragEnd`;
+        keyboard drags are cancelled and do fire it.
          */
         dragDropEnabled?: boolean | PropertyBindingInfo | `{${string}}`;
 
@@ -446,11 +444,9 @@ declare module "./Tablar" {
         /**
          * Gets current value of property "dragDropEnabled".
          *
-         * Whether drag-and-drop is enabled. Toggling this to `false` while
-        a mouse drag is in flight silently aborts the drag without
-        firing `dragEnd`; consumers that must observe drag termination
-        should not flip this property mid-drag. Keyboard drags are
-        cancelled gracefully (their `dragEnd` fires).
+         * Whether drag-and-drop is enabled. Flipping this to `false`
+        mid-drag aborts a running mouse drag without firing `dragEnd`;
+        keyboard drags are cancelled and do fire it.
          *
          * Default value is: false
          * @returns Value of property "dragDropEnabled"
@@ -460,11 +456,9 @@ declare module "./Tablar" {
         /**
          * Sets a new value for property "dragDropEnabled".
          *
-         * Whether drag-and-drop is enabled. Toggling this to `false` while
-        a mouse drag is in flight silently aborts the drag without
-        firing `dragEnd`; consumers that must observe drag termination
-        should not flip this property mid-drag. Keyboard drags are
-        cancelled gracefully (their `dragEnd` fires).
+         * Whether drag-and-drop is enabled. Flipping this to `false`
+        mid-drag aborts a running mouse drag without firing `dragEnd`;
+        keyboard drags are cancelled and do fire it.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

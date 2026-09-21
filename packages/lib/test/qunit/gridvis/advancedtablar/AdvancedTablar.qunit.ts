@@ -35,10 +35,10 @@ function createItem(settings?: $AdvancedTablarItemSettings) {
 // subclass) created in `init`. Reached via the project's internals-cast
 // pattern instead of a public test-only accessor.
 type ItemNavigationInternals = {
-	setItemDomRefs?: unknown;
-	getRootDomRef?: () => Element | null;
-	getItemDomRefs?: () => Element[];
-	destroy?: () => void;
+	setItemDomRefs: unknown;
+	getRootDomRef(): Element | null;
+	getItemDomRefs(): Element[];
+	destroy(): void;
 };
 const itemNavOf = (t: InstanceType<typeof AdvancedTablar>): ItemNavigationInternals | undefined =>
 	(t as unknown as { _itemNavigation: ItemNavigationInternals | undefined })._itemNavigation;
@@ -680,11 +680,11 @@ QUnit.test(
 		const nav = itemNavOf(itemNavAdvancedTablar);
 		assert.ok(nav, "Delegate exists after rendering");
 		assert.strictEqual(
-			nav?.getRootDomRef?.(),
+			nav?.getRootDomRef(),
 			itemNavAdvancedTablar.getDomRef(),
 			"Root DOM ref is the control root",
 		);
-		const itemRefs = (nav?.getItemDomRefs?.() ?? []) as HTMLElement[];
+		const itemRefs = (nav?.getItemDomRefs() ?? []) as HTMLElement[];
 		assert.strictEqual(
 			itemRefs.length,
 			3,
@@ -705,7 +705,7 @@ QUnit.test(
 		itemNavAdvancedTablar = createAdvancedTablar();
 		const nav = itemNavOf(itemNavAdvancedTablar);
 		assert.ok(nav, "Delegate exists before destroy");
-		const destroySpy = this.spy(nav as { destroy: () => void }, "destroy");
+		const destroySpy = this.spy(nav!, "destroy");
 
 		itemNavAdvancedTablar.destroy();
 
@@ -761,15 +761,9 @@ QUnit.test(
 QUnit.test(
 	"roving tabindex survives re-render with non-zero focused index (iFocusedIndex pre-seed)",
 	async (assert: Assert) => {
-		// Regression pin for the `iFocusedIndex` cast in onAfterRendering:
-		// `(this._itemNavigation as unknown as { iFocusedIndex: number }).iFocusedIndex`
-		// reaches into UI5's `ItemNavigation` internal field to pre-seed the
-		// focused index before `setItemDomRefs`. Without it, setItemDomRefs
-		// resets every tabindex="0" item to -1 (because iFocusedIndex starts
-		// at -1), so after any re-render the rendered tabindex shape collapses
-		// to "all -1" and keyboard navigation breaks. A future UI5 internal
-		// rename of `iFocusedIndex` would silently regress this; the test
-		// catches it.
+		// Pins the `iFocusedIndex` pre-seed in onAfterRendering: without it
+		// setItemDomRefs resets every tabindex to -1 on re-render and the
+		// roving stop is lost. A UI5 rename of the field regresses this.
 		const a = createItem({ key: "A", column: 1, row: 1 });
 		const b = createItem({ key: "B", column: 2, row: 1 });
 		const c = createItem({ key: "C", column: 3, row: 1 });
@@ -777,17 +771,14 @@ QUnit.test(
 		itemNavAdvancedTablar.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
-		// Move focus to B via DOM .focus(); the focusin listener installed in
-		// onAfterRendering updates _focusedItemIndex.
+		// The focusin listener installed in onAfterRendering picks this up.
 		(b.getDomRef() as HTMLElement).focus();
 		await nextUIUpdate();
 		const internals = itemNavAdvancedTablar as unknown as { _focusedItemIndex: number };
 		assert.strictEqual(internals._focusedItemIndex, 1, "focused index moved to B");
 
-		// Trigger a re-render by mutating columns; setColumns invalidates,
-		// renderer re-emits tabindex from _focusedItemIndex, then
-		// onAfterRendering's setItemDomRefs runs against the pre-seeded
-		// iFocusedIndex.
+		// setColumns invalidates: the renderer re-emits tabindex from
+		// _focusedItemIndex, then setItemDomRefs runs against the pre-seed.
 		itemNavAdvancedTablar.setColumns(4);
 		await nextUIUpdate();
 

@@ -317,10 +317,8 @@ export default class GridvisDynamicGrid extends BaseController {
 		const state = event.getParameter("state") === true;
 		this._updateSelected((it) => {
 			it.present = state;
-			// A present:false cell shows the grey-hatched placeholder only
-			// when fillDirection is "None". The default "Row" redistributes
-			// the vacated space into row neighbors, so toggling Present off
-			// would silently absorb the cell instead of placeholdering it.
+			// An absent cell only shows the grey-hatched placeholder with
+			// fillDirection "None"; the default "Row" would absorb it instead.
 			if (!state) it.fillDirection = "None";
 		});
 		if (!state) {
@@ -346,29 +344,6 @@ export default class GridvisDynamicGrid extends BaseController {
 		});
 	}
 
-	/**
-	 * Returns the first present item inside the bounding rect that is not in
-	 * `selectedKeys`, or undefined when the selection forms a filled rectangle.
-	 */
-	private static _findUnselectedPresentInRect(
-		items: PlaygroundItem[],
-		selectedKeys: ReadonlySet<string>,
-		minX: number,
-		minY: number,
-		maxX: number,
-		maxY: number,
-	): PlaygroundItem | undefined {
-		return items.find(
-			(it) =>
-				it.present &&
-				!selectedKeys.has(GridvisDynamicGrid._keyOf(it)) &&
-				it.gridX >= minX &&
-				it.gridX <= maxX &&
-				it.gridY >= minY &&
-				it.gridY <= maxY,
-		);
-	}
-
 	public onMerge(_event: Event): void {
 		const model = this._model();
 		const selected = (model.getProperty("/selectedKeys") as string[]) ?? [];
@@ -392,15 +367,16 @@ export default class GridvisDynamicGrid extends BaseController {
 
 		// Reject non-rectangular selections: every present cell inside the
 		// bounding rect must be in the selection, otherwise the merge would
-		// silently absorb unselected present items into the anchor's footprint.
+		// absorb unselected present items into the anchor's footprint.
 		const selectedKeys = new Set(selected);
-		const offending = GridvisDynamicGrid._findUnselectedPresentInRect(
-			items,
-			selectedKeys,
-			minX,
-			minY,
-			maxX,
-			maxY,
+		const offending = items.find(
+			(it) =>
+				it.present &&
+				!selectedKeys.has(GridvisDynamicGrid._keyOf(it)) &&
+				it.gridX >= minX &&
+				it.gridX <= maxX &&
+				it.gridY >= minY &&
+				it.gridY <= maxY,
 		);
 		if (offending) {
 			const offendingKey = GridvisDynamicGrid._keyOf(offending);
@@ -427,8 +403,8 @@ export default class GridvisDynamicGrid extends BaseController {
 				};
 			}
 			if (it.gridX >= minX && it.gridX <= maxX && it.gridY >= minY && it.gridY <= maxY) {
-				// Reset fillDirection to "None" so the absorbed cell does not
-				// redistribute its row space against the anchor's footprint.
+				// "None" so the absorbed cell does not redistribute its row
+				// space against the anchor's footprint.
 				return { ...it, present: false, spanX: 1, spanY: 1, fillDirection: "None" };
 			}
 			return it;

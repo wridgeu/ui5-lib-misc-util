@@ -2,7 +2,7 @@
 status: completed
 date: 2026-04-29
 shipped_in: PR#86
-note: F3/F4 dispositions later overridden pre-0.1.0; DynamicGridItem renamed status→state, label→title, sublabel→subtitle to align with sibling controls. Body left intact as historical record per CLAUDE.md §6.
+note: F3/F4 dispositions were overridden before 0.1.0; DynamicGridItem now uses state, title and subtitle.
 ---
 
 # Audit: `gridvis/dynamicgrid`

@@ -1279,7 +1279,7 @@ See: [`GridvisDynamicGrid.view.xml` lines 71-85](webapp/view/GridvisDynamicGrid.
 
 ### Recipe: merge selected cells into one anchor
 
-A merge requires the selection to form a **filled rectangle**: every present cell inside the selection's bounding rectangle must itself be in the selection. Selecting an L-shape (for example `a1`, `b1`, `b2` with `a2` unselected) would otherwise silently absorb `a2` into the anchor's footprint. The controller rejects such selections with an inline `MessageStrip` bound to `/mergeError` and leaves `/items` untouched. On a valid rectangular selection the top-left anchor grows to cover the rectangle and every other item inside the rectangle is marked `present=false`. Absorbed items are reset to 1x1, so a previously merged anchor does not leave overlapping absent spans. The redistribution pass takes over and reclaims the vacated rows and columns into the anchor.
+A merge requires the selection to form a **filled rectangle**: every present cell inside the selection's bounding rectangle must itself be in the selection. An L-shape (for example `a1`, `b1`, `b2` with `a2` unselected) would otherwise absorb `a2` into the anchor's footprint, so the controller rejects it through an inline `MessageStrip` bound to `/mergeError` and leaves `/items` untouched. On a valid selection the top-left anchor grows to cover the rectangle and every other item inside it is marked `present=false`. Absorbed items are reset to 1x1, so a previously merged anchor does not leave overlapping absent spans. The redistribution pass takes over and reclaims the vacated rows and columns into the anchor.
 
 ```typescript
 public onMerge(_event: Event): void {
@@ -1316,13 +1316,11 @@ public onMerge(_event: Event): void {
 }
 ```
 
-The view renders a `MessageStrip` bound to `/mergeError` with `visible="{= !!${/mergeError} }"` so the rejection surfaces inline next to the Merge button. `onItemPress`, `onUnmerge`, and `onReset` clear `/mergeError` so the message disappears as soon as the user adjusts the selection.
+The `MessageStrip` is bound with `visible="{= !!${/mergeError} }"` so the rejection surfaces next to the Merge button. `onItemPress`, `onUnmerge`, and `onReset` clear `/mergeError` again as soon as the user adjusts the selection.
 
-Toggling the **Present** switch off resets the cell's `fillDirection` to `"None"` so the grey-hatched placeholder appears at that position. Users who want a cleared cell to participate in row or column fill (redistributing its space into the neighbors) can set the Fill Direction dropdown to `"Row"` or `"Column"` after toggling off. The same rule applies to cells inside a merge: inner cells take `fillDirection: "None"` automatically so the anchor's footprint is not distorted by leftover row fill.
+Toggling the **Present** switch off resets the cell's `fillDirection` to `"None"` so the grey-hatched placeholder appears at that position; set the Fill Direction dropdown back to `"Row"` or `"Column"` afterwards to have the cleared cell redistribute its space into the neighbors instead. Cells absorbed by a merge take `fillDirection: "None"` for the same reason: leftover row fill would distort the anchor's footprint.
 
 See: [`GridvisDynamicGrid.controller.ts`](webapp/controller/GridvisDynamicGrid.controller.ts) (`onMerge`) and [`GridvisDynamicGrid.view.xml`](webapp/view/GridvisDynamicGrid.view.xml) for the `MessageStrip` binding.
-
-The rejection has no automated coverage: the playground controller lives in demo-app, which is a manual harness with no QUnit loader path. Manual repro, on the **Gridvis / DynamicGrid** page: select `a1`, `b1` and `b2` (leaving `a2` unselected) and press **Merge**. Expect the `MessageStrip` naming `1-2` as the offending cell and the grid unchanged. Then select `a2` as well and press **Merge** again: the four cells collapse into the `a1` anchor.
 
 ### Recipe: custom CSS for domain states
 

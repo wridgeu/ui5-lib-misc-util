@@ -1102,13 +1102,11 @@ QUnit.test("custom stabilityThreshold honored", (assert: Assert) => {
 });
 
 QUnit.test(
-	"_onOpen does NOT schedule a stability timer if open handler calls close() synchronously",
-	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
-		// Regression: _onOpen used to schedule setTimeout for stability AFTER
-		// fireOpen returned, with no _closed re-check. A consumer that called
-		// service.close() synchronously inside the open handler would leak
-		// the timer handle until it fired (then call reset() on an
-		// already-idle strategy). Defensive guard at the schedule site.
+	"_onOpen schedules no stability timer when the open handler closes synchronously",
+	(assert: Assert) => {
+		// _onOpen schedules the stability timer after fireOpen returns, so a
+		// consumer closing inside the open handler used to leak the handle
+		// until it fired against an already-idle strategy.
 		const clock = sinon.useFakeTimers();
 		try {
 			const service = new WebSocketService();

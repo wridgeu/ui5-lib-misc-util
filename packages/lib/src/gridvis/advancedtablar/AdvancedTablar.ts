@@ -275,11 +275,9 @@ export default class AdvancedTablar extends Control {
 				defaultValue: 0,
 			},
 			/**
-			 * Whether drag-and-drop is enabled. Toggling this to `false` while
-			 * a mouse drag is in flight silently aborts the drag without
-			 * firing `dragEnd`; consumers that must observe drag termination
-			 * should not flip this property mid-drag. Keyboard drags are
-			 * cancelled gracefully (their `dragEnd` fires).
+			 * Whether drag-and-drop is enabled. Flipping this to `false`
+			 * mid-drag aborts a running mouse drag without firing `dragEnd`;
+			 * keyboard drags are cancelled and do fire it.
 			 */
 			dragDropEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
 			/** Whether dropping on occupied cells triggers a position swap */
@@ -1384,15 +1382,10 @@ export default class AdvancedTablar extends Control {
 			this._cancelKeyboardResize();
 		}
 
-		// Only recreate DnD config when the enabled state changes. Note:
-		// `destroyDragDropConfig` mid-drag wipes the DragInfo's EventProvider
-		// registry, so the eventual browser `dragend` finds no listener and
-		// the public `dragEnd` event silently does not fire for an in-flight
-		// mouse drag. Matches OpenUI5's own behavior in
-		// sap.m.IconTabHeader / IconTabBarSelectList; consumers that must
-		// observe drag termination should not toggle `dragDropEnabled`
-		// while a mouse drag is in flight. Keyboard drags are cancelled
-		// gracefully below before the configs are torn down.
+		// Only recreate DnD config when the enabled state changes.
+		// `destroyDragDropConfig` wipes the DragInfo's EventProvider registry,
+		// so an in-flight mouse drag never reaches its `dragEnd`; keyboard
+		// drags are cancelled below while their config still exists.
 		const shouldEnable = this.getDragDropEnabled();
 		if (shouldEnable !== this._dndConfigured) {
 			if (!shouldEnable && this._keyboardDragState) {
@@ -1454,11 +1447,8 @@ export default class AdvancedTablar extends Control {
 			const itemDomRefs = items
 				.map((it) => it.getDomRef() as HTMLElement | null)
 				.filter((el): el is HTMLElement => el !== null);
-			// Pre-seed iFocusedIndex so setItemDomRefs preserves the roving
-			// tabindex emitted by the renderer (when iFocusedIndex is -1,
-			// setItemDomRefs resets all tabindex="0" cells to -1, leaving
-			// the grid momentarily unfocusable until setSelectedIndex below
-			// repairs it).
+			// Pre-seed iFocusedIndex: at its -1 default, setItemDomRefs resets
+			// every tabindex="0" cell to -1 and drops the renderer's roving stop.
 			(this._itemNavigation as unknown as { iFocusedIndex: number }).iFocusedIndex =
 				this._focusedItemIndex;
 			this._itemNavigation.setRootDomRef(domRef);

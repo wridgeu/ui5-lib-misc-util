@@ -445,10 +445,8 @@ export default class MessageHandler extends MessageProcessor {
 	 * auto-removes every message scoped to this processor from the global
 	 * `MessageModel`. No explicit `clearMessages()` call needed.
 	 *
-	 * UI5 `Dialog.destroy()` does not fire `afterClose`, so without these
-	 * destroy-time callback invocations the consumer Promise would never
-	 * resolve. The `_destroyed` guard inside the existing afterClose / MessageBox
-	 * onClose closures prevents a double-fire if the framework ever changes.
+	 * The settling is needed because UI5 `Dialog.destroy()` does not fire
+	 * `afterClose`.
 	 *
 	 * Caveat on `confirm`: it opens through `MessageBox.confirm`, which returns
 	 * no handle to the dialog it creates, so destroy can settle the callback but
@@ -466,10 +464,9 @@ export default class MessageHandler extends MessageProcessor {
 		this._modelSubscriptions.clear();
 		this._releaseMessageModelObserver();
 
-		// Settle pending consumer callbacks BEFORE destroying the backing
-		// dialogs. Order matters: setting `_destroyed = true` above ensures
-		// any concurrent in-flight callbacks see the destroyed flag and
-		// short-circuit through `_onCallbackRejection`.
+		// Settle pending consumer callbacks before destroying the backing
+		// dialogs; `_destroyed` is already set, so their afterClose / onClose
+		// closures short-circuit instead of firing a second time.
 		if (this._activeMessageViewOnClose) {
 			const onClose = this._activeMessageViewOnClose;
 			this._activeMessageViewOnClose = null;
@@ -503,14 +500,11 @@ export default class MessageHandler extends MessageProcessor {
 	 * `showMessageView`'s `onClose`, `confirm`'s `onClose`) to the UI5 logger
 	 * so it does not escape as `unhandledrejection`. Short-circuits when the
 	 * handler is destroyed, mirroring the `oDialog.isDestroyed()` guard
-	 * pattern used by `sap.m.MessageBox`'s async `details` loader. This
-	 * covers two cases: (a) the callback fired before destroy and its
-	 * Promise rejects afterwards, and (b) the callback was invoked by
-	 * `destroy()` itself to settle a pending consumer Promise (`replaced=true`
-	 * for showMessageView, `-1` for confirm). In both cases the consumer
-	 * cannot react meaningfully to the rejection, so it is suppressed.
-	 * Prefers `error.stack` for richer debugging context, falling back to
-	 * `error.message` for non-`Error` rejections.
+	 * pattern used by `sap.m.MessageBox`'s async `details` loader. That covers
+	 * both a callback whose Promise rejects after destroy and one `destroy()`
+	 * itself invoked to settle a pending consumer Promise; in neither case can
+	 * the consumer still react. Prefers `error.stack` for richer debugging
+	 * context, falling back to `error.message` for non-`Error` rejections.
 	 */
 	private _onCallbackRejection(callbackName: string, error: unknown): void {
 		if (this._destroyed) return;
@@ -894,12 +888,10 @@ export default class MessageHandler extends MessageProcessor {
 			actions: options.actions,
 			emphasizedAction,
 			onClose: (selectedAction: string | null) => {
-				// If destroy() already invoked the callback with the `-1`
-				// sentinel, suppress this post-destroy click so the consumer
-				// callback does not run against a torn-down owner component
-				// and the callback is not double-fired.
+				// destroy() and the displacement path below both settle the
+				// callback with `-1` up front; suppress the eventual click so
+				// the consumer is not invoked twice.
 				if (this._destroyed) return;
-				// Same suppression for the displaced-by-overlap case.
 				if (this._displacedConfirms.has(options.onClose)) {
 					this._displacedConfirms.delete(options.onClose);
 					return;

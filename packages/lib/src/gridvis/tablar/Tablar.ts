@@ -141,11 +141,9 @@ export default class Tablar extends Control {
 				defaultValue: "Grey",
 			},
 			/**
-			 * Whether drag-and-drop is enabled. Toggling this to `false` while
-			 * a mouse drag is in flight silently aborts the drag without
-			 * firing `dragEnd`; consumers that must observe drag termination
-			 * should not flip this property mid-drag. Keyboard drags are
-			 * cancelled gracefully (their `dragEnd` fires).
+			 * Whether drag-and-drop is enabled. Flipping this to `false`
+			 * mid-drag aborts a running mouse drag without firing `dragEnd`;
+			 * keyboard drags are cancelled and do fire it.
 			 */
 			dragDropEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
 			/**
@@ -506,14 +504,9 @@ export default class Tablar extends Control {
 		} else if (!enabled && this._dndConfig) {
 			// Cancel any in-flight keyboard drag so consumers see dragEnd and
 			// the item's --keyboardDragging class + indicator DOM are cleared
-			// before the DnD configs disappear. Mouse sessions can NOT be
-			// gracefully ended from here: destroying DragInfo wipes its
-			// EventProvider registry, so the eventual browser `dragend` finds
-			// no listener and the public `dragEnd` event silently does not
-			// fire for that drag. Matches OpenUI5's own behavior in
-			// sap.m.IconTabHeader / IconTabBarSelectList; consumers that
-			// must observe drag termination should not toggle
-			// `dragDropEnabled` while a mouse drag is in flight.
+			// before the DnD configs disappear. A mouse drag cannot be ended
+			// gracefully here: destroying DragInfo wipes its EventProvider
+			// registry, so that drag never reaches its `dragEnd`.
 			if (this._keyboardDragState) this._cancelKeyboardDrag();
 
 			const { drag, drop } = this._dndConfig;
