@@ -1850,10 +1850,8 @@ export default class AdvancedTablar extends Control {
 	/**
 	 * Updates the visual drop indicator overlay during drag.
 	 *
-	 * The indicator uses three visual states:
-	 * - **valid** (green): The target position is empty and the item fits.
-	 * - **swap** (orange): The target is occupied but a swap is feasible.
-	 * - **blocked** (red): The item cannot be placed at this position.
+	 * Paints one class per action: `"move"` green through `--valid`, `"swap"`
+	 * orange, `"blocked"` red.
 	 */
 	private _updateDropIndicator(
 		column: number,
@@ -2676,22 +2674,18 @@ export default class AdvancedTablar extends Control {
 	}
 
 	/**
-	 * Applies the consumer's dropFilter to an already-computed state.
-	 * If the filter returns false, overrides the state to "blocked".
-	 *
-	 * Generic over the non-blocked state so both indicator states
-	 * (`"valid"` / `"swap"`) from `_onDragOver` and action states
-	 * (`"move"` / `"swap"`) from `_onDrop` can share the same predicate.
+	 * Applies the consumer's dropFilter to an already-resolved action,
+	 * downgrading it to `"blocked"` when the filter returns false.
 	 */
-	private _applyDropFilter<T extends string>(
+	private _applyDropFilter(
 		col: number,
 		row: number,
 		draggedItem: AdvancedTablarItem,
-		state: T | "blocked",
+		action: DropAction,
 		occupyingItems: AdvancedTablarItem[],
 		displacedPlacements: DisplacementPlacement[],
-	): T | "blocked" {
-		if (state === "blocked") return "blocked";
+	): DropAction {
+		if (action === "blocked") return "blocked";
 		// The metadata declares `dropFilter` as `type: "function"`, so the
 		// generated `getDropFilter()` returns `Function | null` and cannot
 		// express the concrete signature. Narrow it here against the
@@ -2711,7 +2705,7 @@ export default class AdvancedTablar extends Control {
 		) {
 			return "blocked";
 		}
-		return state;
+		return action;
 	}
 
 	/**

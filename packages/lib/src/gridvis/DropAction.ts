@@ -1,16 +1,11 @@
 /**
- * The outcome a drag-and-drop gesture resolves to on AdvancedTablar/Tablar.
+ * The outcome a drag gesture resolves to on AdvancedTablar/Tablar, surfaced
+ * as the `action` parameter of `dropRequested` and `drop`.
  *
- * `Move` places the dragged item on a free target. `Swap` exchanges it with
- * the occupying item(s), which is only reachable when `dropSwapEnabled` is
- * set. `Blocked` means the target rejected the item, either because it is
- * occupied and swapping is off, because an occupant is locked, or because
- * the consumer's `dropFilter` vetoed the position.
- *
- * Surfaced as the `action` parameter of `dropRequested` and `drop`, and used
- * internally to pick the drop indicator's visual state: the indicator paints
- * `Move` with its `--valid` class, so the CSS suffix and this value
- * deliberately differ.
+ * `"swap"` is only reachable with `dropSwapEnabled` set; `"blocked"` covers an
+ * occupied target, a locked occupant and a `dropFilter` veto alike. The drop
+ * indicator paints `"move"` through its `--valid` class, so the CSS suffix and
+ * the value deliberately differ.
  *
  * Registered as a UI5 enum in library.ts via DataType.registerEnum(). Access
  * the runtime enum object via the library namespace on `ui5/misc/util/library`.
