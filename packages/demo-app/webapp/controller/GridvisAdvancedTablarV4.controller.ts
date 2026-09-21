@@ -1,4 +1,5 @@
 import TypedJSONModel from "sap/ui/model/json/TypedJSONModel";
+import MessageType from "sap/ui/core/message/MessageType";
 import type {
 	AdvancedTablar$DropEvent,
 	AdvancedTablar$DropRequestedEvent,
@@ -21,13 +22,13 @@ interface RoundTripState {
 interface ViewState {
 	strip: {
 		text: string;
-		type: "Information" | "Warning" | "Error" | "Success" | "None";
+		type: MessageType;
 	};
 }
 
 const STRIP_DEFAULT: ViewState["strip"] = {
 	text: "Live binding against a SAP-shaped V4 handling-unit service. Drag any non-locked sub-HU or material line to a free slot inside HU-T-1710-001 to PATCH the per-item _LayoutPosition entity back through the OData V4 model. The locked sub-HU (HU-1000003, EWMHUMovementChangeIsBlocked) cannot be picked up; dropping over its slot is also blocked. Property names on HandlingUnit and HandlingUnitItem mirror SAP S/4HANA OP_HANDLINGUNIT_0001; HandlingUnitItemLayoutPosition is a side-store entity carrying coordinates, one of many shapes a real consumer might use.",
-	type: "Information",
+	type: MessageType.Information,
 };
 
 /**
@@ -73,7 +74,7 @@ export default class GridvisAdvancedTablarV4 extends BaseController {
 			event.preventDefault();
 			this._setStrip(
 				`Drop blocked: HU-T-1710-001 item ${blockingItem.getKey()} carries EWMHUMovementChangeIsBlocked. Pick a free slot.`,
-				"Warning",
+				MessageType.Warning,
 			);
 			this._log({
 				label: `Drop ${draggedItem?.getKey() ?? "?"} → (${targetColumn},${targetRow})`,
@@ -109,7 +110,7 @@ export default class GridvisAdvancedTablarV4 extends BaseController {
 				: "Plain move";
 		this._setStrip(
 			`PATCH committed for ${draggedItem?.getKey() ?? "?"} → _LayoutPosition Column=${targetColumn}, Row=${targetRow}.`,
-			"Success",
+			MessageType.Success,
 		);
 		this._log({
 			label: `PATCH ${draggedItem?.getKey() ?? "?"} → _LayoutPosition Column=${targetColumn}, Row=${targetRow}`,
@@ -118,7 +119,7 @@ export default class GridvisAdvancedTablarV4 extends BaseController {
 		});
 	}
 
-	private _setStrip(text: string, type: ViewState["strip"]["type"]): void {
+	private _setStrip(text: string, type: MessageType): void {
 		const model = this.getView()!.getModel("viewState") as TypedJSONModel<ViewState>;
 		model.setProperty("/strip/text", text);
 		model.setProperty("/strip/type", type);

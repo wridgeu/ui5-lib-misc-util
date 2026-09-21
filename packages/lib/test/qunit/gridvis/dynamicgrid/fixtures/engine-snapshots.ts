@@ -13,6 +13,9 @@
  * start signal and surface as "No spec found / Timeout" at CI time.
  */
 
+import type FillDirection from "ui5/misc/util/gridvis/dynamicgrid/FillDirection";
+import type FillScope from "ui5/misc/util/gridvis/dynamicgrid/FillScope";
+
 // SnapshotFixtureItem is structurally a superset of EngineItem (adds the
 // passthrough `label` field). Invalid-input fixtures (Rogue_positions) use
 // `Number.NaN`, `0`, or out-of-range numbers; all rejected by Phase 0 the
@@ -25,8 +28,8 @@ export interface SnapshotFixtureItem {
 	spanX?: number;
 	spanY?: number;
 	present?: boolean;
-	fillDirection?: "Row" | "Column" | "None";
-	fillScope?: "All" | "Neighbors";
+	fillDirection?: FillDirection;
+	fillScope?: FillScope;
 	label?: string;
 }
 

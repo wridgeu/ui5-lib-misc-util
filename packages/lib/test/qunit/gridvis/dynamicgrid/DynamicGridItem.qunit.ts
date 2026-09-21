@@ -1,3 +1,5 @@
+import type FillDirection from "ui5/misc/util/gridvis/dynamicgrid/FillDirection";
+import type FillScope from "ui5/misc/util/gridvis/dynamicgrid/FillScope";
 import DynamicGridItem from "ui5/misc/util/gridvis/dynamicgrid/DynamicGridItem";
 
 // UI5 metadata-driven properties are declared via `$DynamicGridItemSettings`
@@ -11,8 +13,8 @@ interface MockDynamicGridItemSettings {
 	spanX?: number;
 	spanY?: number;
 	present?: boolean;
-	fillDirection?: "Row" | "Column" | "None";
-	fillScope?: "All" | "Neighbors";
+	fillDirection?: FillDirection;
+	fillScope?: FillScope;
 	title?: string;
 	subtitle?: string;
 	state?: string;

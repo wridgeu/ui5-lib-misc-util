@@ -3,6 +3,8 @@ import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 import qutils from "sap/ui/qunit/QUnitUtils";
 import Input from "sap/m/Input";
 import Text from "sap/m/Text";
+import type FillDirection from "ui5/misc/util/gridvis/dynamicgrid/FillDirection";
+import type FillScope from "ui5/misc/util/gridvis/dynamicgrid/FillScope";
 import DynamicGrid from "ui5/misc/util/gridvis/dynamicgrid/DynamicGrid";
 import DynamicGridItem from "ui5/misc/util/gridvis/dynamicgrid/DynamicGridItem";
 
@@ -53,8 +55,8 @@ interface ItemSettings {
 	spanX?: number;
 	spanY?: number;
 	present?: boolean;
-	fillDirection?: "Row" | "Column" | "None";
-	fillScope?: "All" | "Neighbors";
+	fillDirection?: FillDirection;
+	fillScope?: FillScope;
 	title?: string;
 	subtitle?: string;
 	state?: string;

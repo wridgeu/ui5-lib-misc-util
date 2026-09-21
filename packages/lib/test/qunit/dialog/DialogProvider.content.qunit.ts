@@ -12,7 +12,10 @@ import ResourceModel from "sap/ui/model/resource/ResourceModel";
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 
 import DialogManager from "ui5/misc/util/dialog/DialogManager";
-import DialogProvider, { type DialogOpenProperties } from "ui5/misc/util/dialog/DialogProvider";
+import DialogProvider, {
+	type CacheMode,
+	type DialogOpenProperties,
+} from "ui5/misc/util/dialog/DialogProvider";
 import Component from "sap/ui/core/Component";
 import type Control from "sap/ui/core/Control";
 import type View from "sap/ui/core/mvc/View";
@@ -850,7 +853,7 @@ QUnit.test(
 		const view = createOwnerView();
 		const manager = new DialogManager(createOwnerComponent());
 		const calls = { destroy: 0, reuse: 0 };
-		const open = (cacheMode: "destroy" | "reuse") =>
+		const open = (cacheMode: CacheMode) =>
 			manager.open({
 				id: cacheMode,
 				owner: view as unknown as View,
@@ -882,7 +885,7 @@ QUnit.test(
 		const view = createOwnerView();
 		const manager = new DialogManager(createOwnerComponent());
 		const calls = { destroy: 0, reuse: 0 };
-		const openAndClose = async (cacheMode: "destroy" | "reuse") => {
+		const openAndClose = async (cacheMode: CacheMode) => {
 			const provider = manager.open({
 				id: cacheMode,
 				owner: view as unknown as View,

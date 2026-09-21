@@ -22,6 +22,7 @@ import AdvancedTablarItem, {
 	type $AdvancedTablarItemSettings,
 } from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarItem";
 import type Rotation from "ui5/misc/util/gridvis/advancedtablar/Rotation";
+import type Design from "ui5/misc/util/gridvis/Design";
 
 function createAdvancedTablar(settings?: $AdvancedTablarSettings) {
 	return new AdvancedTablar(settings);
@@ -4474,13 +4475,7 @@ for (const sizing of cellSizeScenarios) {
 	});
 }
 
-const designScenarios: Array<"Grey" | "Blue" | "Red" | "White" | "None"> = [
-	"Grey",
-	"Blue",
-	"Red",
-	"White",
-	"None",
-];
+const designScenarios: Design[] = ["Grey", "Blue", "Red", "White", "None"];
 
 for (const design of designScenarios) {
 	QUnit.test(`header click suppressed under design ${design}`, async (assert: Assert) => {

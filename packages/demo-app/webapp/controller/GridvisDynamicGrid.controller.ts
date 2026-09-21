@@ -5,6 +5,8 @@ import type { Select$ChangeEvent } from "sap/m/Select";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import UI5Element from "sap/ui/core/Element";
 import type Control from "sap/ui/core/Control";
+import type FillDirection from "ui5/misc/util/gridvis/dynamicgrid/FillDirection";
+import type FillScope from "ui5/misc/util/gridvis/dynamicgrid/FillScope";
 import type {
 	DynamicGrid$ItemPressEvent,
 	DynamicGrid$PlaceholderPressEvent,
@@ -17,8 +19,8 @@ interface PlaygroundItem {
 	spanX: number;
 	spanY: number;
 	present: boolean;
-	fillDirection: "Row" | "Column" | "None";
-	fillScope: "All" | "Neighbors";
+	fillDirection: FillDirection;
+	fillScope: FillScope;
 	title: string;
 	subtitle: string;
 	state: string;
@@ -47,8 +49,8 @@ interface PlaygroundState {
 	mergeError: string;
 	editor: {
 		present: boolean;
-		fillDirection: "Row" | "Column" | "None";
-		fillScope: "All" | "Neighbors";
+		fillDirection: FillDirection;
+		fillScope: FillScope;
 	};
 }
 
@@ -329,7 +331,7 @@ export default class GridvisDynamicGrid extends BaseController {
 	public onFillDirectionChange(event: Select$ChangeEvent): void {
 		const selectedItem = event.getParameter("selectedItem");
 		if (!selectedItem) return;
-		const key = selectedItem.getKey() as PlaygroundItem["fillDirection"];
+		const key = selectedItem.getKey() as FillDirection;
 		this._updateSelected((it) => {
 			it.fillDirection = key;
 		});
@@ -338,7 +340,7 @@ export default class GridvisDynamicGrid extends BaseController {
 	public onFillScopeChange(event: Select$ChangeEvent): void {
 		const selectedItem = event.getParameter("selectedItem");
 		if (!selectedItem) return;
-		const key = selectedItem.getKey() as PlaygroundItem["fillScope"];
+		const key = selectedItem.getKey() as FillScope;
 		this._updateSelected((it) => {
 			it.fillScope = key;
 		});
