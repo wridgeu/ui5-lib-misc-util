@@ -1,4 +1,5 @@
 import AdvancedTablarItem from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarItem";
+import DropAction from "ui5/misc/util/gridvis/DropAction";
 import Rotation from "ui5/misc/util/gridvis/advancedtablar/Rotation";
 import Event from "sap/ui/base/Event";
 import { CSSSize } from "sap/ui/core/library";
@@ -1678,7 +1679,7 @@ declare module "./AdvancedTablar" {
          * @param [mParameters.targetColumn] Target 1-based column
          * @param [mParameters.targetRow] Target 1-based row
          * @param [mParameters.occupyingItems] Items occupying the target area
-         * @param [mParameters.action] The intended action: "move", "swap", or "blocked"
+         * @param [mParameters.action] The intended action
          * @param [mParameters.displacedPlacements] Planned destinations for each displaced item when `action` is
         `"swap"`. Order matches `occupyingItems`. Empty for `"move"`
         and `"blocked"`. Populated for both single- and multi-item
@@ -2163,9 +2164,9 @@ declare module "./AdvancedTablar" {
         occupyingItems?: AdvancedTablarItem[];
 
         /**
-         * The intended action: "move", "swap", or "blocked"
+         * The intended action
          */
-        action?: string;
+        action?: DropAction;
 
         /**
          * Planned destinations for each displaced item when `action` is

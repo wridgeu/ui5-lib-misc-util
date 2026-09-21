@@ -10,6 +10,7 @@ import Text from "sap/m/Text";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import Lib from "sap/ui/core/Lib";
 import Tablar from "ui5/misc/util/gridvis/tablar/Tablar";
+import type DropAction from "ui5/misc/util/gridvis/DropAction";
 import TablarItem from "ui5/misc/util/gridvis/tablar/TablarItem";
 
 // Tablar listens on UI5's `tap` pseudo-event (the unified mouse + touch
@@ -792,7 +793,7 @@ QUnit.test(
 		(
 			t as unknown as {
 				_updateDropIndicator(
-					a: "move" | "swap" | "blocked",
+					a: DropAction,
 					c: number,
 					r: number,
 					occ: TablarItem[],
@@ -821,7 +822,7 @@ QUnit.test("_updateDropIndicator repositioning swaps modifier class", async (ass
 
 	const api = t as unknown as {
 		_updateDropIndicator(
-			a: "move" | "swap" | "blocked",
+			a: DropAction,
 			c: number,
 			r: number,
 			occ: TablarItem[],
@@ -849,7 +850,7 @@ QUnit.test("_clearDropIndicator hides the renderer-emitted indicator", async (as
 
 	const api = t as unknown as {
 		_updateDropIndicator(
-			a: "move" | "swap" | "blocked",
+			a: DropAction,
 			c: number,
 			r: number,
 			occ: TablarItem[],
@@ -898,7 +899,7 @@ QUnit.test(
 
 		const api = t as unknown as {
 			_updateDropIndicator(
-				a: "move" | "swap" | "blocked",
+				a: DropAction,
 				c: number,
 				r: number,
 				occ: TablarItem[],
@@ -1096,13 +1097,13 @@ function simulateDrop(
 	targetCol: number,
 	targetRow: number,
 	occupyingItems: TablarItem[] = [],
-	action: "move" | "swap" | "blocked" = "move",
+	action: DropAction = "move",
 ): void {
 	// Prime the drop indicator state (normally set by _onDragOver)
 	(
 		t as unknown as {
 			_dropIndicatorState: {
-				action: "move" | "swap" | "blocked";
+				action: DropAction;
 				targetColumn: number;
 				targetRow: number;
 				occupyingItems: TablarItem[];
@@ -1264,7 +1265,7 @@ QUnit.module("Tablar swap admissibility (multi-span)");
 // CONTAINS the dragged's source cell and stays within grid bounds.
 
 type ResolveResult = {
-	action: "move" | "swap" | "blocked";
+	action: DropAction;
 	swapPos?: { column: number; row: number };
 };
 type ResolveApi = {

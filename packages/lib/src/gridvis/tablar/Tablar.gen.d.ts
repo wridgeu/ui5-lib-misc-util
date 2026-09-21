@@ -1,4 +1,5 @@
 import TablarItem from "ui5/misc/util/gridvis/tablar/TablarItem";
+import DropAction from "ui5/misc/util/gridvis/DropAction";
 import Event from "sap/ui/base/Event";
 import { CSSSize } from "sap/ui/core/library";
 import CornerShape from "ui5/misc/util/gridvis/CornerShape";
@@ -1323,7 +1324,7 @@ declare module "./Tablar" {
         targetColumn?: number;
         targetRow?: number;
         occupyingItems?: TablarItem[];
-        action?: string;
+        action?: DropAction;
 
         /**
          * The native event that originated this action. `DragEvent` for

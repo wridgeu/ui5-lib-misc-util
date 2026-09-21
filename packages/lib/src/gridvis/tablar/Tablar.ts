@@ -12,6 +12,7 @@ import DropInfo, {
 	type DropInfo$DropEvent,
 } from "sap/ui/core/dnd/DropInfo";
 import Lib from "sap/ui/core/Lib";
+import type DropAction from "../DropAction";
 import NoNavigationItemDelegate from "../NoNavigationItemDelegate";
 import {
 	calculateDragOffset,
@@ -283,7 +284,7 @@ export default class Tablar extends Control {
 					targetColumn: { type: "int" },
 					targetRow: { type: "int" },
 					occupyingItems: { type: "ui5.misc.util.gridvis.tablar.TablarItem[]" },
-					action: { type: "string" },
+					action: { type: "ui5.misc.util.gridvis.DropAction" },
 					/**
 					 * The native event that originated this action. `DragEvent` for
 					 * mouse drop, `KeyboardEvent` for keyboard drop (Space).
@@ -332,7 +333,7 @@ export default class Tablar extends Control {
 		| undefined;
 	private _dropIndicatorState:
 		| {
-				action: "move" | "swap" | "blocked";
+				action: DropAction;
 				targetColumn: number;
 				targetRow: number;
 				occupyingItems: TablarItem[];
@@ -824,7 +825,7 @@ export default class Tablar extends Control {
 		targetCol: number,
 		targetRow: number,
 	): {
-		action: "move" | "swap" | "blocked";
+		action: DropAction;
 		occupyingItems: TablarItem[];
 		swapPos?: { column: number; row: number };
 	} {
@@ -855,7 +856,7 @@ export default class Tablar extends Control {
 		draggedItem: TablarItem,
 		targetCol: number,
 		targetRow: number,
-	): { action: "move" | "swap" | "blocked"; swapPos?: { column: number; row: number } } {
+	): { action: DropAction; swapPos?: { column: number; row: number } } {
 		const colSpan = draggedItem.getColumnSpan();
 		const rowSpan = draggedItem.getRowSpan();
 		const items = this.getItems();
@@ -1018,7 +1019,7 @@ export default class Tablar extends Control {
 		targetColumn: number,
 		targetRow: number,
 		occupying: TablarItem[],
-		action: "move" | "swap",
+		action: Exclude<DropAction, "blocked">,
 		swapPos?: { column: number; row: number },
 	): void {
 		if (action === "swap" && occupying[0]) {
@@ -1032,7 +1033,7 @@ export default class Tablar extends Control {
 	}
 
 	private _updateDropIndicator(
-		action: "move" | "swap" | "blocked",
+		action: DropAction,
 		targetColumn: number,
 		targetRow: number,
 		occupyingItems: TablarItem[],
@@ -1088,7 +1089,7 @@ export default class Tablar extends Control {
 	 * (action change, cell change, or swap partner change) speak up.
 	 */
 	private _announceIndicator(
-		action: "move" | "swap" | "blocked",
+		action: DropAction,
 		column: number,
 		row: number,
 		occupyingItems: TablarItem[],

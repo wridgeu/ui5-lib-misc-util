@@ -27,6 +27,7 @@ import {
 	findItemAtPhysicalCell,
 	mapPhysicalToLogical,
 } from "./AdvancedTablarGridHelper";
+import type DropAction from "../DropAction";
 import type Rotation from "./Rotation";
 
 /**
@@ -127,11 +128,6 @@ const REDUCED_MOTION_MEDIA =
  */
 function rotationNearestFitCap(columnSpan: number, rowSpan: number): number {
 	return Math.max(2, Math.ceil(Math.max(columnSpan, rowSpan) / 2));
-}
-
-/** `"move"` is future-tense; `"valid"` is how the overlay paints for it. */
-function actionToIndicatorState(action: "move" | "swap" | "blocked"): "valid" | "swap" | "blocked" {
-	return action === "move" ? "valid" : action;
 }
 
 /**
@@ -501,8 +497,8 @@ export default class AdvancedTablar extends Control {
 					occupyingItems: {
 						type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem[]",
 					},
-					/** The intended action: "move", "swap", or "blocked" */
-					action: { type: "string" },
+					/** The intended action */
+					action: { type: "ui5.misc.util.gridvis.DropAction" },
 					/**
 					 * Planned destinations for each displaced item when `action` is
 					 * `"swap"`. Order matches `occupyingItems`. Empty for `"move"`
@@ -667,7 +663,7 @@ export default class AdvancedTablar extends Control {
 				draggedItem: AdvancedTablarItem;
 				indicatorCol: number;
 				indicatorRow: number;
-				indicatorState: "valid" | "swap" | "blocked";
+				indicatorAction: DropAction;
 				tentativeRotation: Rotation;
 		  }
 		| undefined;
@@ -1234,7 +1230,7 @@ export default class AdvancedTablar extends Control {
 			state.startRow,
 			previewVisual.columnSpan,
 			previewVisual.rowSpan,
-			result.fits ? "valid" : "blocked",
+			result.fits ? "move" : "blocked",
 			[],
 		);
 
@@ -1535,13 +1531,13 @@ export default class AdvancedTablar extends Control {
 				dragState.indicatorRow,
 				spans,
 			);
-			dragState.indicatorState = actionToIndicatorState(resolved.action);
+			dragState.indicatorAction = resolved.action;
 			this._updateDropIndicator(
 				dragState.indicatorCol,
 				dragState.indicatorRow,
 				spans.columnSpan,
 				spans.rowSpan,
-				dragState.indicatorState,
+				dragState.indicatorAction,
 				resolved.displacedPlacements,
 			);
 		}
@@ -1557,7 +1553,7 @@ export default class AdvancedTablar extends Control {
 				resizeState.item.getRow(),
 				visual.columnSpan,
 				visual.rowSpan,
-				"valid",
+				"move",
 				[],
 			);
 		}
@@ -1846,7 +1842,7 @@ export default class AdvancedTablar extends Control {
 			targetRow,
 			draggedSpans.columnSpan,
 			draggedSpans.rowSpan,
-			actionToIndicatorState(resolved.action),
+			resolved.action,
 			resolved.displacedPlacements,
 		);
 	}
@@ -1864,7 +1860,7 @@ export default class AdvancedTablar extends Control {
 		row: number,
 		columnSpan: number,
 		rowSpan: number,
-		state: "valid" | "swap" | "blocked",
+		action: DropAction,
 		displacedPlacements: DisplacementPlacement[],
 	): void {
 		const indicator = this._resolveDropIndicatorEl();
@@ -1899,26 +1895,26 @@ export default class AdvancedTablar extends Control {
 
 		indicator.classList.toggle(
 			"ui5MiscUtilAdvancedTablarDropIndicator--valid",
-			state === "valid",
+			action === "move",
 		);
 		indicator.classList.toggle(
 			"ui5MiscUtilAdvancedTablarDropIndicator--swap",
-			state === "swap",
+			action === "swap",
 		);
 		indicator.classList.toggle(
 			"ui5MiscUtilAdvancedTablarDropIndicator--blocked",
-			state === "blocked",
+			action === "blocked",
 		);
 
 		const rb = this._getResourceBundle();
-		const textKeys: Record<string, string> = {
-			valid: "ADVANCEDTABLAR_DROP_MOVE",
+		const textKeys: Record<DropAction, string> = {
+			move: "ADVANCEDTABLAR_DROP_MOVE",
 			swap: "ADVANCEDTABLAR_DROP_SWAP",
 			blocked: "ADVANCEDTABLAR_DROP_BLOCKED",
 		};
-		indicator.textContent = rb?.getText(textKeys[state]) ?? state;
+		indicator.textContent = rb?.getText(textKeys[action]) ?? action;
 
-		this._syncSwapDestinationOverlays(state, displacedPlacements);
+		this._syncSwapDestinationOverlays(action, displacedPlacements);
 	}
 
 	/**
@@ -1928,7 +1924,7 @@ export default class AdvancedTablar extends Control {
 	 * the indicator is not in the swap state or `showSwapDestination` is off.
 	 */
 	private _syncSwapDestinationOverlays(
-		state: "valid" | "swap" | "blocked",
+		action: DropAction,
 		displacedPlacements: DisplacementPlacement[],
 	): void {
 		const overlay = this.getDomRef("indicatorOverlay") as HTMLElement | null;
@@ -1936,7 +1932,7 @@ export default class AdvancedTablar extends Control {
 		this._swapDestinationIndicators ??= new Map();
 		const overlays = this._swapDestinationIndicators;
 
-		const showDestinations = state === "swap" && this.getShowSwapDestination();
+		const showDestinations = action === "swap" && this.getShowSwapDestination();
 		const wanted = showDestinations ? displacedPlacements : [];
 
 		const wantedIds = new Set(wanted.map((p) => p.item.getId()));
@@ -2408,7 +2404,7 @@ export default class AdvancedTablar extends Control {
 			draggedItem: item,
 			indicatorCol: item.getColumn(),
 			indicatorRow: item.getRow(),
-			indicatorState: "valid",
+			indicatorAction: "move",
 			tentativeRotation: item.getRotation(),
 		};
 
@@ -2418,7 +2414,7 @@ export default class AdvancedTablar extends Control {
 			item.getRow(),
 			spans.columnSpan,
 			spans.rowSpan,
-			"valid",
+			"move",
 			[],
 		);
 
@@ -2489,7 +2485,7 @@ export default class AdvancedTablar extends Control {
 			item.getRow(),
 			visual.columnSpan,
 			visual.rowSpan,
-			"valid",
+			"move",
 			[],
 		);
 		this._announce(
@@ -2736,7 +2732,7 @@ export default class AdvancedTablar extends Control {
 		targetRow: number,
 		draggedSpans: { columnSpan: number; rowSpan: number },
 	): {
-		action: "move" | "swap" | "blocked";
+		action: DropAction;
 		occupyingItems: AdvancedTablarItem[];
 		displacedPlacements: DisplacementPlacement[];
 	} {
@@ -2752,7 +2748,7 @@ export default class AdvancedTablar extends Control {
 			draggedItem.getId(),
 		);
 
-		let action: "move" | "swap" | "blocked" = "blocked";
+		let action: DropAction = "blocked";
 		let displacedPlacements: DisplacementPlacement[] = [];
 
 		if (collision.fits) {
@@ -2874,19 +2870,18 @@ export default class AdvancedTablar extends Control {
 			logical.row,
 			draggedSpans,
 		);
-		const indicatorState = actionToIndicatorState(resolved.action);
-		state.indicatorState = indicatorState;
+		state.indicatorAction = resolved.action;
 
 		this._updateDropIndicator(
 			logical.column,
 			logical.row,
 			draggedSpans.columnSpan,
 			draggedSpans.rowSpan,
-			indicatorState,
+			state.indicatorAction,
 			resolved.displacedPlacements,
 		);
 
-		if (indicatorState === "swap") {
+		if (state.indicatorAction === "swap") {
 			const swapItem = resolved.occupyingItems[0];
 			this._announce(
 				"ADVANCEDTABLAR_A11Y_INDICATOR_SWAP",
@@ -2896,7 +2891,7 @@ export default class AdvancedTablar extends Control {
 			);
 		} else {
 			const announceKey =
-				indicatorState === "valid"
+				state.indicatorAction === "move"
 					? "ADVANCEDTABLAR_A11Y_INDICATOR_MOVE"
 					: "ADVANCEDTABLAR_A11Y_INDICATOR_BLOCKED";
 			this._announce(announceKey, logical.column, logical.row);
@@ -2935,7 +2930,7 @@ export default class AdvancedTablar extends Control {
 		const state = this._keyboardDragState;
 		if (!state) return;
 
-		if (state.indicatorState === "blocked") {
+		if (state.indicatorAction === "blocked") {
 			this._announce(
 				"ADVANCEDTABLAR_A11Y_INDICATOR_BLOCKED",
 				state.indicatorCol,
@@ -3131,7 +3126,7 @@ export default class AdvancedTablar extends Control {
 			state.item.getRow(),
 			visual.columnSpan,
 			visual.rowSpan,
-			"valid",
+			"move",
 			[],
 		);
 		this._announce("ADVANCEDTABLAR_A11Y_RESIZE_CHANGED", newCol, newRow);
@@ -3221,15 +3216,14 @@ export default class AdvancedTablar extends Control {
 			}
 		}
 
-		const indicatorState = actionToIndicatorState(resolved.action);
-		state.indicatorState = indicatorState;
+		state.indicatorAction = resolved.action;
 
 		this._updateDropIndicator(
 			state.indicatorCol,
 			state.indicatorRow,
 			newSpans.columnSpan,
 			newSpans.rowSpan,
-			indicatorState,
+			state.indicatorAction,
 			resolved.displacedPlacements,
 		);
 

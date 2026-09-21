@@ -23,6 +23,7 @@ import AdvancedTablarItem, {
 } from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarItem";
 import type Rotation from "ui5/misc/util/gridvis/advancedtablar/Rotation";
 import type Design from "ui5/misc/util/gridvis/Design";
+import type DropAction from "ui5/misc/util/gridvis/DropAction";
 
 function createAdvancedTablar(settings?: $AdvancedTablarSettings) {
 	return new AdvancedTablar(settings);
@@ -1039,7 +1040,7 @@ interface AdvancedTablarDragInternals {
 				draggedItem: InstanceType<typeof AdvancedTablarItem>;
 				indicatorCol: number;
 				indicatorRow: number;
-				indicatorState: "valid" | "swap" | "blocked";
+				indicatorAction: DropAction;
 				tentativeRotation: number;
 		  }
 		| undefined;
@@ -1076,7 +1077,7 @@ const setupKeyboardDragState = async (): Promise<InstanceType<typeof AdvancedTab
 		draggedItem: t.getItems()[0],
 		indicatorCol: 1,
 		indicatorRow: 1,
-		indicatorState: "valid",
+		indicatorAction: "move",
 		tentativeRotation: 0,
 	};
 	return t;
@@ -3112,7 +3113,7 @@ interface AdvancedTablarResolveDropInternals {
 		targetRow: number,
 		draggedSpans: { columnSpan: number; rowSpan: number },
 	): {
-		action: "move" | "swap" | "blocked";
+		action: DropAction;
 		occupyingItems: AdvancedTablarItem[];
 		displacedPlacements: DisplacementPlacement[];
 	};

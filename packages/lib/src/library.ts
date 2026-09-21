@@ -18,6 +18,7 @@ const thisLib = Lib.init({
 		"ui5.misc.util.gridvis.tote.StartCorner",
 		"ui5.misc.util.gridvis.Design",
 		"ui5.misc.util.gridvis.CornerShape",
+		"ui5.misc.util.gridvis.DropAction",
 	],
 	interfaces: [],
 	controls: [
@@ -91,5 +92,9 @@ DataType.registerEnum("ui5.misc.util.gridvis.Design", Design);
 const CornerShape = { Rounded: "Rounded", Sharp: "Sharp" };
 thisLib.CornerShape = CornerShape;
 DataType.registerEnum("ui5.misc.util.gridvis.CornerShape", CornerShape);
+
+const DropAction = { Move: "move", Swap: "swap", Blocked: "blocked" };
+thisLib.DropAction = DropAction;
+DataType.registerEnum("ui5.misc.util.gridvis.DropAction", DropAction);
 
 export default thisLib;

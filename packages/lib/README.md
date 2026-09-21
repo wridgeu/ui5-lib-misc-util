@@ -1585,7 +1585,7 @@ Header paths: property-driven via `title` / `subtitle` / `headerTextAlign`, or a
 | `dropRequested` | yes        | `draggedItem`, `targetColumn`, `targetRow`, `occupyingItems`, `action`, `browserEvent`                              |
 | `drop`          | no         | `draggedItem`, `sourceColumn`, `sourceRow`, `targetColumn`, `targetRow`, `occupyingItems`, `result`, `browserEvent` |
 
-`dragStart` and `dropRequested` are cancelable: call `preventDefault()` to block the drag from starting or to veto a specific drop target, respectively. `action` on `dropRequested` is `"move"`, `"swap"`, or `"blocked"`. `result` on `drop` is a `{ success: boolean; reason: string }` object (`TablarDragResult`). `DragInfo` and `DropInfo` use the control id as `groupName`, so items cannot be dropped onto another `Tablar`; a consumer `DropInfo` without a `groupName` still accepts them.
+`dragStart` and `dropRequested` are cancelable: call `preventDefault()` to block the drag from starting or to veto a specific drop target, respectively. `action` on `dropRequested` is a [`DropAction`](#dropaction). `result` on `drop` is a `{ success: boolean; reason: string }` object (`TablarDragResult`). `DragInfo` and `DropInfo` use the control id as `groupName`, so items cannot be dropped onto another `Tablar`; a consumer `DropInfo` without a `groupName` still accepts them.
 
 **`press` payload contract.** When the click lands on an item, including on a control nested in its `content`, `column` and `row` report the item's logical anchor (`item.getColumn()` / `item.getRow()`) regardless of where inside a spanning footprint the click occurred. This matches `sap.m.List#itemPress` semantics: consumers think in terms of which item was activated, not which sub-cell of it was struck. For empty-cell hits, `item` is `undefined` and `column` / `row` are the pixel-mapped logical coordinates of the clicked cell. A tap that fires `press` is marked (`setMarked`), so an enclosing interactive container (e.g. a `ListItem` or an outer `Tablar`) does not fire its own press. `AdvancedTablar` exposes the same contract.
 
@@ -1757,6 +1757,25 @@ or segments.
 | `"Sharp"`   | Zero border-radius on shell and cells/segments.       |
 
 Used by `AdvancedTablar`, `Tablar`, and `Tote` via the `cornerShape` property.
+
+<a id="dropaction"></a>
+
+#### `DropAction`
+
+Fully qualified name: `ui5.misc.util.gridvis.DropAction`.
+
+The outcome a drag gesture resolves to. Surfaced as the `action` parameter of
+`dropRequested` and `drop` on `AdvancedTablar` and `Tablar`; it is not a
+property, so there is nothing to set from XML.
+
+| Value       | Meaning                                                                                             |
+| ----------- | --------------------------------------------------------------------------------------------------- |
+| `"move"`    | The target is free; the item is placed there.                                                       |
+| `"swap"`    | The target is occupied and `dropSwapEnabled` is set; the items exchange positions.                  |
+| `"blocked"` | The target rejected the item: occupied without swapping, a locked occupant, or a `dropFilter` veto. |
+
+The drop indicator paints `"move"` through its `--valid` CSS class, so the class
+suffix and the value deliberately differ.
 
 #### Using gridvis enums in XML views
 
