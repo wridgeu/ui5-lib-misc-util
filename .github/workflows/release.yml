@@ -47,20 +47,16 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
 
+      # Node 24 for the npm it bundles: trusted publishing needs npm >= 11.5.1.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           registry-url: https://registry.npmjs.org
 
       - run: npm ci
 
-      # Trusted publishing needs npm >= 11.5.1; Node 22 bundles 10.9.x.
-      # Installed after `npm ci` so the install still runs on the npm the
-      # lockfile was resolved with.
-      - run: npm install -g npm@^11.5.1
-
       # `npm publish` triggers `prepublishOnly` -> `npm run build` (with
       # `prebuild: rimraf dist .ui5`), so a separate build step here would
-      # only be wiped and rebuilt.
-      - run: npm publish -w packages/lib --provenance --access public
+      # only be wiped and rebuilt. Empty token prevents a PAT override.
+      - run: NODE_AUTH_TOKEN="" npm publish -w packages/lib --provenance --access public
