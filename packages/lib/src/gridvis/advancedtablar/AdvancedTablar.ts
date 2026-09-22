@@ -2081,6 +2081,10 @@ export default class AdvancedTablar extends Control {
 		rowTracks: number[];
 		columnGap: number;
 		rowGap: number;
+		/** Distance from the border-box edge to the content box, where track 0 starts. */
+		insetLeft: number;
+		insetRight: number;
+		insetTop: number;
 	} {
 		const cs = getComputedStyle(domRef);
 		const parseTracks = (s: string): number[] =>
@@ -2098,6 +2102,12 @@ export default class AdvancedTablar extends Control {
 			rowTracks: parseTracks(cs.gridTemplateRows),
 			columnGap: parseGap(cs.columnGap),
 			rowGap: parseGap(cs.rowGap),
+			// `getBoundingClientRect` is the border box; `gridTemplate*` sizes
+			// are content box. Inner frames carry padding, so without this the
+			// whole mapping shifts and the far edge falls outside the tracks.
+			insetLeft: parseGap(cs.borderLeftWidth) + parseGap(cs.paddingLeft),
+			insetRight: parseGap(cs.borderRightWidth) + parseGap(cs.paddingRight),
+			insetTop: parseGap(cs.borderTopWidth) + parseGap(cs.paddingTop),
 		};
 	}
 
@@ -2133,8 +2143,10 @@ export default class AdvancedTablar extends Control {
 		const rotation = frame ? frame.rotation : this.getRotation();
 		const rect = domRef.getBoundingClientRect();
 		const t = tracks ?? this._readGridTracks(domRef);
-		const x = Localization.getRTL() ? rect.right - clientX : clientX - rect.left;
-		const y = clientY - rect.top;
+		const x =
+			(Localization.getRTL() ? rect.right - clientX : clientX - rect.left) -
+			(Localization.getRTL() ? t.insetRight : t.insetLeft);
+		const y = clientY - rect.top - t.insetTop;
 		const colCount = t.columnTracks.length;
 		const rowCount = t.rowTracks.length;
 		let totalColsPx = t.columnGap * Math.max(0, colCount - 1);

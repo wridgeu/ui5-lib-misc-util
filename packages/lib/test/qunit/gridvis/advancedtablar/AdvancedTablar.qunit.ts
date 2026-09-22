@@ -6626,6 +6626,60 @@ QUnit.module("AdvancedTablar - frame keys and commit policy", {
 
 type DropInternals = { _onDrop(event: { getParameter(name: string): unknown }): void };
 
+// Regression: `_pixelToLogical` measured the pointer from the grid's
+// border-box edge but walked content-box track sizes. The root grid has no
+// padding so it never showed, but this PR gives every inner grid 2px, which
+// shifts every boundary and leaves a dead band at the far edge where
+// `inTracks` reads false and the drop is silently discarded.
+QUnit.test("the far edge of an inner frame is still inside its tracks", async (assert: Assert) => {
+	const container = createItem({
+		key: "container",
+		column: 1,
+		row: 1,
+		columnSpan: 3,
+		rowSpan: 2,
+		innerColumns: 2,
+		innerRows: 1,
+	});
+	const child = createItem({ key: "child", column: 1, row: 1 });
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		width: "800px",
+		height: "600px",
+		items: [container, child],
+	});
+	child.setStackParentKey(container.getKey());
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	const innerGrid = (t.getDomRef() as HTMLElement).querySelector(
+		'[data-advancedtablar-grid="inner"]',
+	) as HTMLElement;
+	const cs = window.getComputedStyle(innerGrid);
+	const rect = innerGrid.getBoundingClientRect();
+	const padRight = Number.parseFloat(cs.paddingRight) + Number.parseFloat(cs.borderRightWidth);
+	// One pixel inside the last track's true right edge.
+	const x = rect.right - padRight - 1;
+	const y = rect.top + rect.height / 2;
+
+	const mapped = (
+		t as unknown as {
+			_pixelToLogical(
+				el: HTMLElement,
+				x: number,
+				y: number,
+				tracks?: unknown,
+				frame?: { columns: number; rows: number; rotation: number },
+			): { column: number; row: number; inTracks: boolean };
+		}
+	)._pixelToLogical(innerGrid, x, y, undefined, { columns: 2, rows: 1, rotation: 0 });
+
+	assert.ok(mapped.inTracks, "Far edge of the inner frame is inside its tracks");
+	assert.strictEqual(mapped.column, 2, "It maps to the last inner column");
+	t.destroy();
+});
+
 // Regression: the grab cell was always mapped against the ROOT grid, but
 // a nested item's own column/row are inner-frame coordinates. The drag
 // offset subtracted one from the other, so dragging a nested child inside
