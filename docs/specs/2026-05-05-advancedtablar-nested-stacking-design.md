@@ -1,8 +1,10 @@
 ---
-status: draft
+status: implemented
 date: 2026-05-05
+shipped_in: PR#88
 issue: 1
 supersedes: ./2026-05-01-advancedtablar-stacking-design.md
+note: Shipped with two API deltas from the body. `getStackDepth()` shipped as `getStackChildCount()` (it returns the direct-child count, not a nesting level, and sat next to `getStackAncestors()`); the DOM hook is `data-stack-child-count`. The "UI5 does not bind associations" note holds for binding only: a 0..1 association is settable declaratively in an XML view from an id attribute, which is how the demo wires its HU tree, and cycle detection resolves ids through the element registry so it covers that path too. Cross-frame swap and keyboard drag/resize from a nested cell remain out of scope. A locked container still accepts stack drops; the locked contract does not yet say whether it should.
 ---
 
 # gridvis: AdvancedTablarItem nested stacking (HU-in-HU) with recursive coordinate frames

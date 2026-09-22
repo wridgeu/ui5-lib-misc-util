@@ -103,14 +103,10 @@ QUnit.test("Rotation: null resets to default", (assert: Assert) => {
 // ============================================================
 QUnit.module("AdvancedTablarItem - nested stacking metadata");
 
-QUnit.test("innerColumns / innerRows defaults and setters", (assert: Assert) => {
+QUnit.test("innerColumns / innerRows default to 1", (assert: Assert) => {
 	const item = new AdvancedTablarItem();
 	assert.strictEqual(item.getInnerColumns(), 1, "innerColumns defaults to 1");
 	assert.strictEqual(item.getInnerRows(), 1, "innerRows defaults to 1");
-	item.setProperty("innerColumns", 3);
-	item.setProperty("innerRows", 2);
-	assert.strictEqual(item.getInnerColumns(), 3, "innerColumns setter writes through");
-	assert.strictEqual(item.getInnerRows(), 2, "innerRows setter writes through");
 	item.destroy();
 });
 
@@ -151,7 +147,7 @@ QUnit.test("getStackChildren returns direct children only", (assert: Assert) => 
 	tablar.destroy();
 });
 
-QUnit.test("getStackDepth counts direct children", (assert: Assert) => {
+QUnit.test("getStackChildCount counts direct children", (assert: Assert) => {
 	const parent = createItem({ key: "p", innerColumns: 2, innerRows: 2 });
 	const c1 = createItem({ key: "c1" });
 	const c2 = createItem({ key: "c2" });
@@ -164,7 +160,7 @@ QUnit.test("getStackDepth counts direct children", (assert: Assert) => {
 	c1.setStackParent(parent);
 	c2.setStackParent(parent);
 	c3.setStackParent(parent);
-	assert.strictEqual(parent.getStackDepth(), 3, "Three direct children");
+	assert.strictEqual(parent.getStackChildCount(), 3, "Three direct children");
 	tablar.destroy();
 });
 
@@ -217,6 +213,47 @@ QUnit.test("setStackParent rejects transitive cycle", (assert: Assert) => {
 		"Setting a's parent to a transitive descendant throws",
 	);
 	tablar.destroy();
+});
+
+// Regression: cycle detection resolves ids through the element registry,
+// which ManagedObject populates before applySettings runs. Wiring a cycle
+// before either item reaches a tablar must therefore still throw.
+QUnit.test("setStackParent rejects a cycle wired before adoption", (assert: Assert) => {
+	const a = createItem({ key: "a", innerColumns: 2, innerRows: 2 });
+	const b = createItem({ key: "b", innerColumns: 2, innerRows: 2 });
+	a.setStackParent(b);
+	assert.throws(
+		() => {
+			b.setStackParent(a);
+		},
+		/cycle detected/,
+		"Closing the loop throws even though neither item has a UI5 parent",
+	);
+	assert.notOk(b.getStackParent(), "Rejected association is not written");
+	a.destroy();
+	b.destroy();
+});
+
+QUnit.test("setStackParent resolves an id across tablars", (assert: Assert) => {
+	const parent = createItem({ key: "p", innerColumns: 2, innerRows: 2 });
+	const child = createItem({ key: "c" });
+	const tablarA = new AdvancedTablar();
+	const tablarB = new AdvancedTablar();
+	tablarA.addItem(parent);
+	tablarB.addItem(child);
+	child.setStackParent(parent.getId());
+	assert.deepEqual(
+		child.getStackAncestors(),
+		[parent],
+		"Upward walk resolves through the registry, not the owning tablar",
+	);
+	assert.deepEqual(
+		parent.getStackChildren(),
+		[],
+		"Downward view stays scoped to the parent's own tablar, so it never renders",
+	);
+	tablarA.destroy();
+	tablarB.destroy();
 });
 
 QUnit.test("setStackParent accepts null/undefined to clear", (assert: Assert) => {

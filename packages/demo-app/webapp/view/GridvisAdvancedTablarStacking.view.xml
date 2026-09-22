@@ -1,6 +1,5 @@
 <mvc:View controllerName="demo.util.app.controller.GridvisAdvancedTablarStacking"
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
-	xmlns:core="sap.ui.core"
 	xmlns:advancedtablar="ui5.misc.util.gridvis.advancedtablar">
 	<Page id="advancedtablarStackingPage" title="AdvancedTablar - Nested Stacking" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
@@ -11,7 +10,7 @@
 							<VBox class="sapUiTinyMargin">
 								<Text text="Each handling unit (HU) is an AdvancedTablarItem. Items with innerColumns/innerRows greater than one expose an inner CSS Grid that holds children whose stackParent association points at them. Atomic items have no inner grid and reject stack drops." />
 								<Text class="sapUiTinyMarginTop" text="Try it: drag the free tote (HU-3003) into HU-1001's inner grid to pack it. Drag a tote out of HU-2001 into HU-2002 or HU-2003 to repack across cartons. Drag a carton out of HU-1001 onto an empty root cell to unpack. HU-X is sealed: any drop targeting it is vetoed in dropRequested." />
-								<Text class="sapUiTinyMarginTop" text="The drop event payload now carries sourceParent and targetParent (the AdvancedTablarItem owning the source / destination frame, or undefined for the root frame); action is one of move, swap, stack, unstack, blocked." />
+								<Text class="sapUiTinyMarginTop" text="The drop event payload carries sourceParent and targetParent (the AdvancedTablarItem owning the source / destination frame, or undefined for the root frame); action is one of move, swap, stack, unstack, blocked." />
 							</VBox>
 						</Panel>
 
@@ -49,6 +48,7 @@
 							dropRequested=".onDropRequested"
 							drop=".onDrop">
 							<advancedtablar:AdvancedTablarItem
+								id="hu1001"
 								key="HU-1001"
 								column="1" row="1"
 								columnSpan="2" rowSpan="2"
@@ -56,46 +56,59 @@
 								state="success"
 								innerColumns="3" innerRows="2" />
 							<advancedtablar:AdvancedTablarItem
+								id="hu1002"
 								key="HU-1002"
 								column="3" row="1"
 								columnSpan="1" rowSpan="1"
 								title="HU-1002" subtitle="Pallet"
 								state="success" />
 							<advancedtablar:AdvancedTablarItem
+								id="huX"
 								key="HU-X"
 								column="5" row="1"
 								columnSpan="1" rowSpan="1"
 								title="HU-X" subtitle="Sealed"
 								state="warning" />
 							<advancedtablar:AdvancedTablarItem
+								id="hu2001"
 								key="HU-2001"
+								stackParent="hu1001"
 								column="1" row="1"
 								columnSpan="1" rowSpan="1"
 								title="HU-2001" subtitle="Carton"
 								innerColumns="2" innerRows="2" />
 							<advancedtablar:AdvancedTablarItem
+								id="hu2002"
 								key="HU-2002"
+								stackParent="hu1001"
 								column="2" row="1"
 								columnSpan="1" rowSpan="1"
 								title="HU-2002" subtitle="Carton"
 								innerColumns="2" innerRows="2" />
 							<advancedtablar:AdvancedTablarItem
+								id="hu2003"
 								key="HU-2003"
+								stackParent="hu1001"
 								column="3" row="1"
 								columnSpan="1" rowSpan="2"
 								title="HU-2003" subtitle="Carton"
 								innerColumns="2" innerRows="2" />
 							<advancedtablar:AdvancedTablarItem
+								id="hu3001"
 								key="HU-3001"
+								stackParent="hu2001"
 								column="1" row="1"
 								columnSpan="1" rowSpan="1"
 								title="HU-3001" subtitle="Tote" />
 							<advancedtablar:AdvancedTablarItem
+								id="hu3002"
 								key="HU-3002"
+								stackParent="hu2001"
 								column="2" row="1"
 								columnSpan="1" rowSpan="1"
 								title="HU-3002" subtitle="Tote" />
 							<advancedtablar:AdvancedTablarItem
+								id="hu3003"
 								key="HU-3003"
 								column="1" row="3"
 								columnSpan="1" rowSpan="1"

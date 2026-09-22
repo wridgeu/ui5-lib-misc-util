@@ -1,7 +1,5 @@
 import Element, { type MetadataOptions } from "sap/ui/core/Element";
 
-type ItemHost = { getItems?: () => AdvancedTablarItem[] };
-
 /**
  * A grid cell element for the AdvancedTablar control.
  * Does not render its own DOM -- the parent AdvancedTablar's renderer handles all rendering.
@@ -122,14 +120,16 @@ export default class AdvancedTablarItem extends Element {
 			 *
 			 * The library prevents cycles in {@link #setStackParent}: a
 			 * candidate parent that is a transitive descendant of this item
-			 * is rejected with an `Error`. The check is O(depth) at write
-			 * time so cycles can never reach render or hit-test code.
+			 * is rejected with an `Error`. The check resolves ids through
+			 * the element registry, so it also covers a cycle wired before
+			 * the items reach a tablar, which is what an XML view does.
 			 *
-			 * UI5 does not bind associations natively. Set the reference by
-			 * control instance (or UI5 element ID) from consumer code,
-			 * typically in a post-create pass that translates a domain
-			 * identifier from the bound model into the sibling control
-			 * reference.
+			 * Settable declaratively in an XML view as the container's
+			 * view-local id (`stackParent="pallet"`), or at runtime by
+			 * control instance or UI5 element ID. UI5 does not *bind*
+			 * associations, so a nesting driven by model data is wired in
+			 * a post-create pass that translates a domain identifier from
+			 * the bound model into the sibling control reference.
 			 */
 			stackParent: {
 				type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
@@ -187,21 +187,34 @@ export default class AdvancedTablarItem extends Element {
 
 	/**
 	 * Items of the tablar that owns this one, empty while the item has no
-	 * UI5 parent or sits in an aggregation that holds no items. Every
-	 * `stackParent` reference resolves against this list, which scopes a
-	 * stack relation to a single tablar.
+	 * UI5 parent. Only `getStackChildren` needs this: finding who points at
+	 * this item requires enumerating candidates, which scopes the downward
+	 * view to a single tablar. The upward walk resolves ids through the
+	 * element registry instead and needs no enumeration.
 	 */
 	private _siblingItems(): AdvancedTablarItem[] {
-		const parent = this.getParent();
-		const getItems = (parent as ItemHost | null)?.getItems;
-		return typeof getItems === "function" ? getItems.call(parent) : [];
+		return (this.getParent()?.getAggregation("items") as AdvancedTablarItem[] | null) ?? [];
+	}
+
+	/**
+	 * Resolves a UI5 element id to an item through the framework's element
+	 * registry, the canonical lookup for an association's id (associations
+	 * hold global ids, not tablar-local ones). Independent of aggregation
+	 * membership, so it resolves during XML construction, when
+	 * `ManagedObject` has registered the element but not yet added it to a
+	 * parent. Returns `null` for an unknown id or a non-item element.
+	 */
+	private static _byId(id: string): AdvancedTablarItem | null {
+		const element = Element.getElementById(id);
+		return element instanceof AdvancedTablarItem ? element : null;
 	}
 
 	/**
 	 * Number of direct children of this item. Equivalent to
-	 * `getStackChildren().length`.
+	 * `getStackChildren().length`. Not a nesting level: use
+	 * {@link #getStackAncestors} for that.
 	 */
-	getStackDepth(): number {
+	getStackChildCount(): number {
 		return this.getStackChildren().length;
 	}
 
@@ -210,9 +223,14 @@ export default class AdvancedTablarItem extends Element {
 	 * ancestors root-first (excluding self). Returns `[]` for a root-level
 	 * item. Useful for consumer-side depth caps in `dropFilter` and for
 	 * the cycle check in {@link #setStackParent}.
+	 *
+	 * Resolves each link through the element registry, so the walk works
+	 * before the item is added to a tablar and reports an ancestor that
+	 * lives in a different tablar rather than silently ending the chain.
+	 * Such a cross-tablar link never renders, because
+	 * {@link #getStackChildren} only sees one tablar's items.
 	 */
 	getStackAncestors(): AdvancedTablarItem[] {
-		const byId = new Map(this._siblingItems().map((it) => [it.getId(), it]));
 		const chain: AdvancedTablarItem[] = [];
 		// `seen` stops a pre-existing cycle from spinning forever. setStackParent
 		// rejects cycles, but an association written directly still reaches here.
@@ -220,7 +238,7 @@ export default class AdvancedTablarItem extends Element {
 		let parentId = this.getStackParent();
 		while (parentId && !seen.has(parentId)) {
 			seen.add(parentId);
-			const next = byId.get(parentId);
+			const next = AdvancedTablarItem._byId(parentId);
 			if (!next) break;
 			chain.unshift(next);
 			parentId = next.getStackParent();
@@ -235,12 +253,13 @@ export default class AdvancedTablarItem extends Element {
 	 * association is not written. `null` / `undefined` clear the
 	 * association without checking. Same return contract as the generated
 	 * setter (`this`, for chaining).
+	 *
+	 * An id is resolved through the element registry, so the check also
+	 * runs while an XML view is being built, before either item has been
+	 * added to the tablar.
 	 */
 	setStackParent(parent?: AdvancedTablarItem | string | null): this {
-		const candidate =
-			typeof parent === "string"
-				? this._siblingItems().find((it) => it.getId() === parent)
-				: parent;
+		const candidate = typeof parent === "string" ? AdvancedTablarItem._byId(parent) : parent;
 		if (candidate && (candidate === this || candidate.getStackAncestors().includes(this))) {
 			throw new Error(
 				`AdvancedTablarItem.setStackParent: cycle detected (cannot make ${this.getId()} a descendant of itself)`,

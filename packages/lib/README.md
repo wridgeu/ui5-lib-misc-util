@@ -1391,16 +1391,16 @@ The `swapMode` property controls how many items may be displaced by a single swa
 
 An `AdvancedTablarItem` is either **atomic** or a **container**. Atomic is the default: `innerColumns: 1, innerRows: 1`. Atomic items render their own `title` / `subtitle` / `content` and reject incoming children. Setting either `innerColumns > 1` or `innerRows > 1` makes the item a container: the renderer emits a CSS Grid inside the item's outer footprint, and any items whose `stackParent` association points at this item are placed in that inner frame. A child's `column` / `row` / `columnSpan` / `rowSpan` are interpreted in the parent's `innerColumns` x `innerRows` coordinate space; root-level items are interpreted in the root tablar's `columns` x `rows` frame. Nesting depth is unbounded; a container child can itself be a container. The library enforces acyclicity in `setStackParent` (a candidate parent that is a transitive descendant of the item is rejected with an `Error`).
 
-| Member                | On                   | Type                                       | Default | Description                                                                                                                                                 |
-| --------------------- | -------------------- | ------------------------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `innerColumns`        | `AdvancedTablarItem` | `int` property                             | `1`     | Inner-grid column count. Greater than `1` (with `innerRows`) marks the item as a container.                                                                 |
-| `innerRows`           | `AdvancedTablarItem` | `int` property                             | `1`     | Inner-grid row count. Greater than `1` (with `innerColumns`) marks the item as a container.                                                                 |
-| `stackParent`         | `AdvancedTablarItem` | `0..1` association to `AdvancedTablarItem` | unset   | The container that holds this item. Unset means the item is at root level.                                                                                  |
-| `isContainer()`       | `AdvancedTablarItem` | `() => boolean`                            |         | `true` when the item has an inner grid (`innerColumns > 1` or `innerRows > 1`).                                                                             |
-| `getStackChildren()`  | `AdvancedTablarItem` | `() => AdvancedTablarItem[]`               |         | Direct children: items whose `stackParent` association points at this item. Order follows the tablar's `items` order.                                       |
-| `getStackDepth()`     | `AdvancedTablarItem` | `() => number`                             |         | Convenience for `getStackChildren().length`.                                                                                                                |
-| `getStackAncestors()` | `AdvancedTablarItem` | `() => AdvancedTablarItem[]`               |         | Walks `stackParent` from this item to the root. Used internally for cycle detection; exposed for consumer ancestor walks (e.g. depth caps in `dropFilter`). |
-| `setStackParent(...)` | `AdvancedTablarItem` | `(parent) => this`                         |         | Override of UI5's generated setter. Throws if `parent` is a transitive descendant of this item.                                                             |
+| Member                 | On                   | Type                                       | Default | Description                                                                                                                                                 |
+| ---------------------- | -------------------- | ------------------------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `innerColumns`         | `AdvancedTablarItem` | `int` property                             | `1`     | Inner-grid column count. Greater than `1` (with `innerRows`) marks the item as a container.                                                                 |
+| `innerRows`            | `AdvancedTablarItem` | `int` property                             | `1`     | Inner-grid row count. Greater than `1` (with `innerColumns`) marks the item as a container.                                                                 |
+| `stackParent`          | `AdvancedTablarItem` | `0..1` association to `AdvancedTablarItem` | unset   | The container that holds this item. Unset means the item is at root level.                                                                                  |
+| `isContainer()`        | `AdvancedTablarItem` | `() => boolean`                            |         | `true` when the item has an inner grid (`innerColumns > 1` or `innerRows > 1`).                                                                             |
+| `getStackChildren()`   | `AdvancedTablarItem` | `() => AdvancedTablarItem[]`               |         | Direct children: items whose `stackParent` association points at this item. Order follows the tablar's `items` order.                                       |
+| `getStackChildCount()` | `AdvancedTablarItem` | `() => number`                             |         | Number of direct children. Not a nesting level; use `getStackAncestors()` for that.                                                                         |
+| `getStackAncestors()`  | `AdvancedTablarItem` | `() => AdvancedTablarItem[]`               |         | Walks `stackParent` from this item to the root. Used internally for cycle detection; exposed for consumer ancestor walks (e.g. depth caps in `dropFilter`). |
+| `setStackParent(...)`  | `AdvancedTablarItem` | `(parent) => this`                         |         | Override of UI5's generated setter. Throws if `parent` is a transitive descendant of this item.                                                             |
 
 **Drag-and-drop across frames.** `dropRequested` and `drop` carry `sourceParent: AdvancedTablarItem | undefined` and `targetParent: AdvancedTablarItem | undefined`, where `undefined` denotes the root tablar's frame. `targetColumn` / `targetRow` are interpreted in the destination frame: the root grid when `targetParent` is `undefined`, or `targetParent`'s inner grid otherwise. Within-frame drops resolve to `"move"`, `"swap"`, or `"blocked"`. Cross-frame drops resolve to `"stack"` when the destination is any container item and to `"unstack"` when the destination is the root frame. Atomic items reject incoming children (resolved as `"blocked"`). A drop that would make a container its own ancestor is rejected with `"blocked"` before any commit.
 
@@ -1412,44 +1412,39 @@ An `AdvancedTablarItem` is either **atomic** or a **container**. Atomic is the d
 | `"unstack"` | Cross-frame drop onto the root frame. The dragged item's `stackParent` becomes unset.                                 |
 | `"blocked"` | The drop is rejected. No commit. Reasons include atomic-target rejection, cycle, locked target, or `dropFilter` veto. |
 
-**Wiring `stackParent` from a model.** UI5 does not bind associations, so the consumer wires `stackParent` imperatively. With items declared statically in XML, the tablar's first `modelContextChange` arrives when the tablar's own context propagates and the items already exist; build a key index over the items and walk every binding context to resolve its parent reference:
+**Declaring `stackParent` in XML.** `stackParent` is a `0..1` association, and XML views resolve single associations from an ID attribute. Give each item an `id` and point the child at its container; no controller code is involved:
+
+```xml
+<advancedtablar:AdvancedTablar id="tablar" columns="6" rows="4">
+	<advancedtablar:AdvancedTablarItem id="pallet" key="HU-1001"
+		column="1" row="1" columnSpan="2" rowSpan="2"
+		innerColumns="3" innerRows="2" />
+	<advancedtablar:AdvancedTablarItem id="carton" key="HU-2001"
+		stackParent="pallet" column="1" row="1"
+		innerColumns="2" innerRows="2" />
+	<advancedtablar:AdvancedTablarItem id="tote" key="HU-3001"
+		stackParent="carton" column="1" row="1" />
+</advancedtablar:AdvancedTablar>
+```
+
+The value is a view-local ID, which UI5 prefixes with the view ID before writing the association. Children stay in the tablar's flat `items` aggregation regardless of nesting depth; `stackParent` is what places them in a frame.
+
+**Wiring `stackParent` from a model.** UI5 does not _bind_ associations, so a nesting that comes from data is wired imperatively after the items exist. For an aggregation-bound tablar (`<advancedtablar:AdvancedTablar items="{path: '...'}">`), attach to the items binding's `change` event: the tablar's own `modelContextChange` can arrive before the binding has produced any items, leaving the seed loop iterating an empty `getItems()`.
 
 ```typescript
 const tablar = this.byId("tablar") as AdvancedTablar;
-tablar.attachEventOnce("modelContextChange", () => {
+tablar.getBinding("items")?.attachEventOnce("change", () => {
 	const items = tablar.getItems();
 	const byKey = new Map(items.map((it) => [it.getKey(), it]));
 	for (const item of items) {
-		const ctx = item.getBindingContext();
-		const parentKey = ctx?.getProperty("parentKey") as string | null | undefined;
-		if (parentKey) {
-			const parent = byKey.get(parentKey);
-			if (parent) item.setStackParent(parent);
-		}
+		const parentKey = item.getBindingContext()?.getProperty("parentKey") as string | undefined;
+		const parent = parentKey ? byKey.get(parentKey) : undefined;
+		if (parent) item.setStackParent(parent);
 	}
 });
 ```
 
-`modelContextChange` fires when the tablar's own context propagates, not when the items aggregation has materialised. For aggregation-bound items (`<advancedtablar:AdvancedTablar items="{path: '...'}">`), the tablar's first `modelContextChange` can arrive before the binding has produced any child items, so the seed loop iterates an empty `getItems()` and silently does nothing. Attach to the items binding's `change` event instead, with the same wiring body:
-
-```typescript
-const tablar = this.byId("tablar") as AdvancedTablar;
-const itemsBinding = tablar.getBinding("items");
-itemsBinding?.attachEventOnce("change", () => {
-	const items = tablar.getItems();
-	const byKey = new Map(items.map((it) => [it.getKey(), it]));
-	for (const item of items) {
-		const ctx = item.getBindingContext();
-		const parentKey = ctx?.getProperty("parentKey") as string | null | undefined;
-		if (parentKey) {
-			const parent = byKey.get(parentKey);
-			if (parent) item.setStackParent(parent);
-		}
-	}
-});
-```
-
-`attachEventOnce("change", ...)` covers the typical first-resolution case. Consumers needing dynamic re-wiring on later refreshes (re-binding, model reset) can use `attachChange` and re-run the seed every time.
+`attachEventOnce` covers the first resolution. Consumers that need re-wiring on later refreshes (re-binding, model reset) use `attachChange` and re-run the seed each time.
 
 Items whose `parentKey` resolves to a known sibling are reparented; everything else stays at root level. `setStackParent` rejects cycles, so a malformed model (a parent reference forming a loop) throws at wiring time rather than corrupting the render tree.
 
@@ -1458,19 +1453,15 @@ Items whose `parentKey` resolves to a known sibling are reparented; everything e
 ```typescript
 tablar.attachDrop((event) => {
 	const dragged = event.getParameter("draggedItem") as AdvancedTablarItem;
-	const targetParent = event.getParameter("targetParent") as AdvancedTablarItem | undefined;
-	const action = event.getParameter("action") as string;
-	if (action === "blocked") return;
+	const targetParent = event.getParameter("targetParent");
+	if (event.getParameter("action") === "blocked") return;
 	void backend.commitMove(dragged, targetParent).then((ok) => {
 		if (!ok) return;
 		dragged.setStackParent(targetParent ?? null);
-		dragged.setColumn(event.getParameter("targetColumn") as number);
-		dragged.setRow(event.getParameter("targetRow") as number);
-		for (const dp of event.getParameter("displacedPlacements") as {
-			item: AdvancedTablarItem;
-			column: number;
-			row: number;
-		}[]) {
+		dragged.setColumn(event.getParameter("targetColumn")!);
+		dragged.setRow(event.getParameter("targetRow")!);
+		for (const dp of (event.getParameter("displacedPlacements") ??
+			[]) as DisplacementPlacement[]) {
 			dp.item.setColumn(dp.column);
 			dp.item.setRow(dp.row);
 		}

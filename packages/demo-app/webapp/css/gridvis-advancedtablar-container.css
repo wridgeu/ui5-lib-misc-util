@@ -1,15 +1,10 @@
 /*
  * Container styling for the AdvancedTablar nested-stacking demo.
  *
- * The renderer emits three classes for container items:
- *   .ui5MiscUtilAdvancedTablarCell--container   on the outer cell
- *   .ui5MiscUtilAdvancedTablarCell__containerHeader  on the header strip
- *   .ui5MiscUtilAdvancedTablarCell__inner        on the inner CSS Grid
- *
- * The library does not paint the header / inner border by default; the
- * cell's existing border, focus ring, and state styling are unchanged.
- * The rules below add only a tinted strip and a small inner padding so
- * the recursive structure is visible to the user.
+ * The library paints the inner grid (.ui5MiscUtilAdvancedTablarCell__inner)
+ * and lays out the header strip, but leaves the header untinted so consumers
+ * can theme it. This adds only the tint, so the recursive structure reads at
+ * a glance.
  */
 
 .ui5MiscUtilAdvancedTablarCell__containerHeader {
@@ -17,10 +12,5 @@
 	padding: 0.125rem 0.25rem;
 	font-size: var(--sapFontSmallSize);
 	min-height: 1.25rem;
-	box-sizing: border-box;
-}
-
-.ui5MiscUtilAdvancedTablarCell__inner {
-	padding: 0.25rem;
 	box-sizing: border-box;
 }

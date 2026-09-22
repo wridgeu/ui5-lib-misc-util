@@ -158,7 +158,7 @@
 				},
 				{
 					"name": "gridvisAdvancedTablarStacking",
-					"pattern": "gridvis/advancedtablar/stacking",
+					"pattern": "gridvis-advancedtablar-stacking",
 					"target": "gridvisAdvancedTablarStacking"
 				},
 				{
@@ -238,8 +238,8 @@
 					"level": 2
 				},
 				"gridvisAdvancedTablarStacking": {
-					"viewName": "GridvisAdvancedTablarStacking",
-					"viewLevel": 2
+					"name": "GridvisAdvancedTablarStacking",
+					"level": 2
 				},
 				"gridvisAdvancedTablarV4": {
 					"name": "GridvisAdvancedTablarV4",

@@ -10,9 +10,6 @@ import type AdvancedTablarItem from "./AdvancedTablarItem";
 
 const LOG_COMPONENT = "ui5.misc.util.gridvis.advancedtablar.AdvancedTablar";
 
-/** Container items already warned about a populated `content`, warned once each. */
-const WARNED_CONTAINER_ITEMS = new WeakSet<AdvancedTablarItem>();
-
 /**
  * A grid track is flexible (needs parent-supplied width to flex into) when it
  * contains an `fr` unit or a `%` value, directly or inside a `minmax()`.
@@ -114,7 +111,7 @@ function clampItemSpans(
  * read once in `renderGrid` instead of per item. Shared by every frame.
  */
 interface CellRenderContext {
-	control: AdvancedTablar;
+	gap: string;
 	isSharp: boolean;
 	resizeEnabled: boolean;
 	/**
@@ -187,7 +184,7 @@ function renderItemCell(
 	if (item.getLocked()) rm.class("ui5MiscUtilAdvancedTablarCell--locked");
 	if (isContainer) {
 		rm.class("ui5MiscUtilAdvancedTablarCell--container");
-		rm.attr("data-stack-depth", String(item.getStackDepth()));
+		rm.attr("data-stack-child-count", String(item.getStackChildCount()));
 	}
 	rm.style("grid-column", `${rotated.column} / span ${rotated.columnSpan}`)
 		.style("grid-row", `${rotated.row} / span ${rotated.rowSpan}`)
@@ -227,43 +224,26 @@ function renderItemCell(
 /**
  * A container item's body: an optional header strip carrying title /
  * subtitle, then the inner CSS Grid holding its stacked children. The
- * `content` aggregation is ignored on containers, and a populated one
- * warns once per misconfigured item.
+ * `content` aggregation is ignored on containers and warns when populated.
  */
 function renderContainerBody(
 	rm: RenderManager,
 	ctx: CellRenderContext,
 	item: AdvancedTablarItem,
 ): void {
-	if (item.getContent().length > 0 && !WARNED_CONTAINER_ITEMS.has(item)) {
+	if (item.getContent().length > 0) {
 		Log.warning(
 			`AdvancedTablar: item '${item.getKey()}' is a container (innerColumns=${item.getInnerColumns()}, innerRows=${item.getInnerRows()}) but has 'content' aggregation set. The content is ignored on containers; use innerColumns=1, innerRows=1 for atomic items with custom content.`,
 			undefined,
 			LOG_COMPONENT,
 		);
-		WARNED_CONTAINER_ITEMS.add(item);
 	}
 
-	const title = item.getTitle();
-	const subtitle = item.getSubtitle();
-	if (title || subtitle) {
+	if (item.getTitle() || item.getSubtitle()) {
 		rm.openStart("div", `${item.getId()}-containerHeader`)
 			.class("ui5MiscUtilAdvancedTablarCell__containerHeader")
 			.openEnd();
-		if (title) {
-			rm.openStart("span", `${item.getId()}-title`)
-				.class("ui5MiscUtilAdvancedTablarCell__title")
-				.openEnd();
-			rm.text(title);
-			rm.close("span");
-		}
-		if (subtitle) {
-			rm.openStart("span", `${item.getId()}-subtitle`)
-				.class("ui5MiscUtilAdvancedTablarCell__subtitle")
-				.openEnd();
-			rm.text(subtitle);
-			rm.close("span");
-		}
+		renderTitleSubtitle(rm, item);
 		rm.close("div");
 	}
 
@@ -294,7 +274,7 @@ function renderInnerFrame(
 		.style("display", "grid")
 		.style("grid-template-columns", `repeat(${innerCols}, minmax(0, 1fr))`)
 		.style("grid-template-rows", `repeat(${innerRows}, minmax(0, 1fr))`)
-		.style("gap", ctx.control.getGap())
+		.style("gap", ctx.gap)
 		.openEnd();
 
 	const frameCtx: FrameRenderContext = {
@@ -320,6 +300,11 @@ function renderItemBody(rm: RenderManager, item: AdvancedTablarItem): void {
 		}
 		return;
 	}
+	renderTitleSubtitle(rm, item);
+}
+
+/** The item's `title` / `subtitle` spans, each emitted only when set. */
+function renderTitleSubtitle(rm: RenderManager, item: AdvancedTablarItem): void {
 	const title = item.getTitle();
 	const subtitle = item.getSubtitle();
 	if (title) {
@@ -508,7 +493,7 @@ const AdvancedTablarRenderer = {
 		// Only root-frame items render here; a stacked child renders inside
 		// its parent's inner frame, reached through `renderContainerBody`.
 		const cellContext: CellRenderContext = {
-			control,
+			gap: control.getGap(),
 			isSharp: control.getCornerShape() === "Sharp",
 			resizeEnabled: control.getResizeEnabled(),
 			tabStop: control._getRendererApi()._getFocusedItem() ?? rootItems[0] ?? null,

@@ -160,14 +160,16 @@ declare module "./AdvancedTablarItem" {
         {@link #setStackParent}
         : a
                      * candidate parent that is a transitive descendant of this item
-                     * is rejected with an `Error`. The check is O(depth) at write
-                     * time so cycles can never reach render or hit-test code.
+                     * is rejected with an `Error`. The check resolves ids through
+                     * the element registry, so it also covers a cycle wired before
+                     * the items reach a tablar, which is what an XML view does.
                      *
-                     * UI5 does not bind associations natively. Set the reference by
-                     * control instance (or UI5 element ID) from consumer code,
-                     * typically in a post-create pass that translates a domain
-                     * identifier from the bound model into the sibling control
-                     * reference.
+                     * Settable declaratively in an XML view as the container's
+                     * view-local id (`stackParent="pallet"`), or at runtime by
+                     * control instance or UI5 element ID. UI5 does not *bind*
+                     * associations, so a nesting driven by model data is wired in
+                     * a post-create pass that translates a domain identifier from
+                     * the bound model into the sibling control reference.
          */
         stackParent?: AdvancedTablarItem | string;
     }
@@ -774,14 +776,16 @@ declare module "./AdvancedTablarItem" {
         {@link #setStackParent}
         : a
                      * candidate parent that is a transitive descendant of this item
-                     * is rejected with an `Error`. The check is O(depth) at write
-                     * time so cycles can never reach render or hit-test code.
+                     * is rejected with an `Error`. The check resolves ids through
+                     * the element registry, so it also covers a cycle wired before
+                     * the items reach a tablar, which is what an XML view does.
                      *
-                     * UI5 does not bind associations natively. Set the reference by
-                     * control instance (or UI5 element ID) from consumer code,
-                     * typically in a post-create pass that translates a domain
-                     * identifier from the bound model into the sibling control
-                     * reference.
+                     * Settable declaratively in an XML view as the container's
+                     * view-local id (`stackParent="pallet"`), or at runtime by
+                     * control instance or UI5 element ID. UI5 does not *bind*
+                     * associations, so a nesting driven by model data is wired in
+                     * a post-create pass that translates a domain identifier from
+                     * the bound model into the sibling control reference.
          */
         getStackParent(): string;
 
@@ -800,14 +804,16 @@ declare module "./AdvancedTablarItem" {
         {@link #setStackParent}
         : a
                      * candidate parent that is a transitive descendant of this item
-                     * is rejected with an `Error`. The check is O(depth) at write
-                     * time so cycles can never reach render or hit-test code.
+                     * is rejected with an `Error`. The check resolves ids through
+                     * the element registry, so it also covers a cycle wired before
+                     * the items reach a tablar, which is what an XML view does.
                      *
-                     * UI5 does not bind associations natively. Set the reference by
-                     * control instance (or UI5 element ID) from consumer code,
-                     * typically in a post-create pass that translates a domain
-                     * identifier from the bound model into the sibling control
-                     * reference.
+                     * Settable declaratively in an XML view as the container's
+                     * view-local id (`stackParent="pallet"`), or at runtime by
+                     * control instance or UI5 element ID. UI5 does not *bind*
+                     * associations, so a nesting driven by model data is wired in
+                     * a post-create pass that translates a domain identifier from
+                     * the bound model into the sibling control reference.
          *
          * @param stackParent ID of an element which becomes the new target of this "stackParent" association; alternatively, an element instance may be given
          * @returns Reference to "this" in order to allow method chaining

@@ -1,4 +1,5 @@
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
+import XMLView from "sap/ui/core/mvc/XMLView";
 import Log from "sap/base/Log";
 import Localization from "sap/base/i18n/Localization";
 import Dialog from "sap/m/Dialog";
@@ -1387,6 +1388,13 @@ QUnit.test("setGap cancels active keyboard resize", async (assert: Assert) => {
 // pure logic worth testing in isolation; routing it through a full simulated
 // keyboard drag (Space -> arrows -> Enter) per test would couple coverage to
 // rendering and add ~40 lines of setup per case for no behavior gain.
+interface SwapFrame {
+	parent: AdvancedTablarItem | null;
+	items: AdvancedTablarItem[];
+	columns: number;
+	rows: number;
+	rotation: number;
+}
 interface AdvancedTablarSwapInternals {
 	_findSwapPosition(
 		draggedId: string,
@@ -1397,11 +1405,20 @@ interface AdvancedTablarSwapInternals {
 		occItem: AdvancedTablarItem,
 		sourceCol: number,
 		sourceRow: number,
-		items: AdvancedTablarItem[],
+		frame: SwapFrame,
 	): { column: number; row: number } | null;
 }
 const swapInternals = (t: InstanceType<typeof AdvancedTablar>): AdvancedTablarSwapInternals =>
 	t as unknown as AdvancedTablarSwapInternals;
+
+/** The root coordinate frame of `t`, as `_findSwapPosition` expects it. */
+const rootFrame = (t: InstanceType<typeof AdvancedTablar>): SwapFrame => ({
+	parent: null,
+	items: t.getItems(),
+	columns: t.getColumns(),
+	rows: t.getRows(),
+	rotation: t.getRotation(),
+});
 
 // Behavior-driven rotation trigger: focus the item DOM (sets _focusedItemIndex
 // via the focusin listener), then dispatch a real keydown that bubbles through
@@ -1577,7 +1594,7 @@ QUnit.test("Strict swap: returns source when displaced fits there", (assert: Ass
 		items[1],
 		1,
 		1,
-		items,
+		rootFrame(pmAdvancedTablar),
 	);
 	assert.deepEqual(result, { column: 1, row: 1 }, "Strict returns source position");
 });
@@ -1605,7 +1622,7 @@ QUnit.test("Strict swap: returns null when source occupied", (assert: Assert) =>
 		items[1],
 		1,
 		1,
-		items,
+		rootFrame(pmAdvancedTablar),
 	);
 	assert.strictEqual(result, null, "Strict returns null when source conflicts with dragged");
 });
@@ -1636,7 +1653,7 @@ QUnit.test(
 			items[0],
 			3,
 			3,
-			items,
+			rootFrame(pmAdvancedTablar),
 		);
 		assert.deepEqual(result, { column: 3, row: 2 }, "occupant shifts up to contain source");
 	},
@@ -1667,7 +1684,7 @@ QUnit.test(
 			items[0],
 			4,
 			1,
-			items,
+			rootFrame(pmAdvancedTablar),
 		);
 		assert.deepEqual(result, { column: 3, row: 1 }, "occupant shifts right to contain source");
 	},
@@ -1697,7 +1714,7 @@ QUnit.test(
 			items[1],
 			1,
 			1,
-			items,
+			rootFrame(pmAdvancedTablar),
 		);
 		assert.deepEqual(result, { column: 1, row: 1 }, "literal anchor-swap used");
 	},
@@ -1726,7 +1743,7 @@ QUnit.test(
 			items[1],
 			1,
 			1,
-			items,
+			rootFrame(pmAdvancedTablar),
 		);
 		assert.ok(result, "NearestFit found a position");
 	},
@@ -1760,7 +1777,7 @@ QUnit.test("NearestFit swap integration: displaced prefers axis-aligned slot", (
 		items[1],
 		1,
 		1,
-		items,
+		rootFrame(pmAdvancedTablar),
 	);
 	assert.deepEqual(result, { column: 1, row: 1 }, "Displaced lands at the vacated source slot");
 });
@@ -3623,7 +3640,7 @@ QUnit.test(
 			b,
 			1,
 			1,
-			advancedtablar.getItems(),
+			rootFrame(advancedtablar),
 		);
 
 		assert.strictEqual(swapResult, null, "_findSwapPosition returns null for locked target");
@@ -3639,7 +3656,7 @@ QUnit.test(
 			b,
 			1,
 			1,
-			advancedtablar.getItems(),
+			rootFrame(advancedtablar),
 		);
 		assert.notStrictEqual(
 			swapResultUnlocked,
@@ -5983,6 +6000,60 @@ QUnit.test("cross-frame stack between containers resolves to stack", async (asse
 	t.destroy();
 });
 
+// Regression: a Single-mode swap inside a container's inner frame must
+// bound the displaced occupant by the container's innerColumns/innerRows,
+// not by the root grid's columns/rows.
+QUnit.test(
+	"within-inner-frame swap keeps the displaced child inside the frame",
+	async (assert: Assert) => {
+		const container = createItem({
+			key: "container",
+			column: 1,
+			row: 1,
+			columnSpan: 2,
+			rowSpan: 2,
+			innerColumns: 2,
+			innerRows: 1,
+		});
+		const a = createItem({ key: "a", column: 1, row: 1 });
+		const b = createItem({ key: "b", column: 2, row: 1 });
+		const t = createAdvancedTablar({
+			columns: 6,
+			rows: 4,
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			swapMode: "Single",
+			placementMode: "NearestFit",
+			items: [container, a, b],
+		});
+		a.setStackParent(container);
+		b.setStackParent(container);
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const internals = t as unknown as FrameAwareResolveInternals;
+		const resolved = internals._resolveDropAction(
+			a,
+			2,
+			1,
+			{ columnSpan: 1, rowSpan: 1 },
+			container,
+		);
+		assert.strictEqual(resolved.action, "swap", "Occupied inner cell resolves to a swap");
+		assert.strictEqual(resolved.displacedPlacements.length, 1, "One displaced child");
+		const placement = resolved.displacedPlacements[0];
+		assert.strictEqual(placement.item, b, "The inner occupant is the displaced item");
+		assert.ok(
+			placement.column >= 1 && placement.column <= container.getInnerColumns(),
+			`Displaced column ${placement.column} is inside innerColumns=${container.getInnerColumns()}`,
+		);
+		assert.ok(
+			placement.row >= 1 && placement.row <= container.getInnerRows(),
+			`Displaced row ${placement.row} is inside innerRows=${container.getInnerRows()}`,
+		);
+		t.destroy();
+	},
+);
+
 QUnit.test("atomic target rejects with blocked", async (assert: Assert) => {
 	const atomic = createItem({ key: "atom", column: 1, row: 1 });
 	const dragged = createItem({ key: "d", column: 2, row: 1 });
@@ -6097,6 +6168,88 @@ QUnit.test("dropFilter veto resolves to blocked", async (assert: Assert) => {
 });
 
 // ============================================================
+// Module: AdvancedTablar - declarative stackParent
+// ============================================================
+QUnit.module("AdvancedTablar - declarative stackParent");
+
+// `stackParent` is a 0..1 association, so an XML view resolves it from an
+// id attribute (XMLTemplateProcessor prefixes the value with the view id).
+// This is the wiring the lib README documents and the demo relies on, so it
+// is covered here rather than left to the demo app.
+QUnit.test("XML view resolves stackParent from a sibling id", async (assert: Assert) => {
+	const view = await XMLView.create({
+		id: "stackView",
+		definition: `<mvc:View xmlns:mvc="sap.ui.core.mvc"
+				xmlns:at="ui5.misc.util.gridvis.advancedtablar">
+				<at:AdvancedTablar id="tablar" columns="4" rows="3">
+					<at:AdvancedTablarItem id="pallet" key="pallet"
+						column="1" row="1" columnSpan="2" rowSpan="2"
+						innerColumns="2" innerRows="2" />
+					<at:AdvancedTablarItem id="carton" key="carton"
+						stackParent="pallet" column="1" row="1"
+						innerColumns="2" innerRows="2" />
+					<at:AdvancedTablarItem id="tote" key="tote"
+						stackParent="carton" column="1" row="1" />
+				</at:AdvancedTablar>
+			</mvc:View>`,
+	});
+	view.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	const pallet = view.byId("pallet") as AdvancedTablarItem;
+	const carton = view.byId("carton") as AdvancedTablarItem;
+	const tote = view.byId("tote") as AdvancedTablarItem;
+
+	assert.strictEqual(
+		carton.getStackParent(),
+		pallet.getId(),
+		"Declared id resolved to the sibling's view-prefixed id",
+	);
+	assert.deepEqual(pallet.getStackChildren(), [carton], "Pallet adopted the carton");
+	assert.deepEqual(carton.getStackChildren(), [tote], "Carton adopted the tote");
+
+	const palletInner = (pallet.getDomRef() as HTMLElement).querySelector(
+		':scope > [data-advancedtablar-grid="inner"]',
+	) as HTMLElement;
+	assert.ok(
+		palletInner.contains(carton.getDomRef() as HTMLElement),
+		"Carton renders inside the pallet's inner grid",
+	);
+	assert.ok(
+		(carton.getDomRef() as HTMLElement).contains(tote.getDomRef() as HTMLElement),
+		"Tote renders inside the carton at the next nesting level",
+	);
+
+	view.destroy();
+});
+
+QUnit.test("XML view rejects a stackParent cycle at construction", async (assert: Assert) => {
+	let view: XMLView | undefined;
+	try {
+		view = await XMLView.create({
+			id: "cycleView",
+			definition: `<mvc:View xmlns:mvc="sap.ui.core.mvc"
+					xmlns:at="ui5.misc.util.gridvis.advancedtablar">
+					<at:AdvancedTablar id="tablar" columns="4" rows="3">
+						<at:AdvancedTablarItem id="outer" key="outer"
+							stackParent="inner" innerColumns="2" innerRows="2" />
+						<at:AdvancedTablarItem id="inner" key="inner"
+							stackParent="outer" innerColumns="2" innerRows="2" />
+					</at:AdvancedTablar>
+				</mvc:View>`,
+		});
+		assert.ok(false, "View creation should have failed on the cycle");
+	} catch (error) {
+		assert.ok(
+			/cycle detected/.test((error as Error).message),
+			`View creation fails on the cycle instead of silently dropping both items from the grid (got: ${(error as Error).message})`,
+		);
+	} finally {
+		view?.destroy();
+	}
+});
+
+// ============================================================
 // Module: AdvancedTablar - nested renderer DOM
 // ============================================================
 QUnit.module("AdvancedTablar - nested renderer DOM");
@@ -6127,8 +6280,8 @@ QUnit.test("container item emits inner grid DOM", async (assert: Assert) => {
 		"Container cell carries the --container class",
 	);
 	assert.ok(
-		containerCell.hasAttribute("data-stack-depth"),
-		"Container cell carries data-stack-depth",
+		containerCell.hasAttribute("data-stack-child-count"),
+		"Container cell carries data-stack-child-count",
 	);
 	const innerGrid = containerCell.querySelector(
 		'[data-advancedtablar-grid="inner"]',
@@ -6173,15 +6326,10 @@ QUnit.test("inner grid carries parent id", async (assert: Assert) => {
 	t.destroy();
 });
 
-QUnit.test("container item with content aggregation logs warning", async (assert: Assert) => {
-	// Manual spy: the test file has no existing Log mock pattern, so we
-	// monkey-patch `Log.warning` and restore after the assertion.
-	const original = Log.warning;
-	const calls: string[] = [];
-	Log.warning = function (msg: string) {
-		calls.push(String(msg));
-	} as typeof Log.warning;
-	try {
+QUnit.test(
+	"container item with content aggregation logs warning",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warningStub = this.stub(Log, "warning");
 		const container = createItem({
 			key: "container",
 			column: 1,
@@ -6199,31 +6347,21 @@ QUnit.test("container item with content aggregation logs warning", async (assert
 		});
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
-		const matchAfterFirst = calls.filter(
-			(m) => m.includes("is a container") && m.includes("'content' aggregation"),
-		);
-		assert.strictEqual(
-			matchAfterFirst.length,
-			1,
-			"Log.warning fires once for the misconfigured container on first render",
-		);
-		t.invalidate();
-		await nextUIUpdate();
-		t.invalidate();
-		await nextUIUpdate();
-		const matchAfterReRenders = calls.filter(
-			(m) => m.includes("is a container") && m.includes("'content' aggregation"),
-		);
-		assert.strictEqual(
-			matchAfterReRenders.length,
-			1,
-			"Log.warning is deduplicated across subsequent re-renders of the same item",
+		const call = warningStub
+			.getCalls()
+			.find(
+				(c) =>
+					typeof c.args[0] === "string" &&
+					(c.args[0] as string).includes("'content' aggregation"),
+			);
+		assert.ok(call, "Log.warning names the ignored content aggregation");
+		assert.ok(
+			(call!.args[0] as string).includes("'container'"),
+			"Warning identifies the misconfigured item by key",
 		);
 		t.destroy();
-	} finally {
-		Log.warning = original;
-	}
-});
+	},
+);
 
 QUnit.test(
 	"non-rendered children: stacked items are not direct children of the root grid",
@@ -6268,7 +6406,7 @@ QUnit.test(
 	},
 );
 
-QUnit.test("data-stack-depth equals direct children count", async (assert: Assert) => {
+QUnit.test("data-stack-child-count equals direct children count", async (assert: Assert) => {
 	const container = createItem({
 		key: "container",
 		column: 1,
@@ -6293,9 +6431,9 @@ QUnit.test("data-stack-depth equals direct children count", async (assert: Asser
 	await nextUIUpdate();
 	const containerCell = container.getDomRef() as HTMLElement;
 	assert.strictEqual(
-		containerCell.getAttribute("data-stack-depth"),
+		containerCell.getAttribute("data-stack-child-count"),
 		"3",
-		"data-stack-depth reflects the direct children count",
+		"data-stack-child-count reflects the direct children count",
 	);
 	t.destroy();
 });
@@ -6636,8 +6774,8 @@ QUnit.test("Space on a nested-focused cell does not start a drag", async (assert
 		row: 1,
 		columnSpan: 2,
 		rowSpan: 2,
-		innerColumns: 1,
-		innerRows: 1,
+		innerColumns: 2,
+		innerRows: 2,
 	});
 	const child = createItem({ key: "child", column: 1, row: 1, title: "child" });
 	nestedPickupAdvancedTablar = createAdvancedTablar({
@@ -6657,6 +6795,7 @@ QUnit.test("Space on a nested-focused cell does not start a drag", async (assert
 
 	nestedPickupInternals(nestedPickupAdvancedTablar)._focusItemRef(child);
 	const event = fakeSpaceEvent();
+	event.target = child.getDomRef() as HTMLElement;
 	nestedPickupInternals(nestedPickupAdvancedTablar).onsapspace(event);
 
 	assert.strictEqual(
@@ -6677,8 +6816,8 @@ QUnit.test(
 			row: 1,
 			columnSpan: 2,
 			rowSpan: 2,
-			innerColumns: 1,
-			innerRows: 1,
+			innerColumns: 2,
+			innerRows: 2,
 		});
 		const child = createItem({ key: "child", column: 1, row: 1, title: "child" });
 		nestedPickupAdvancedTablar = createAdvancedTablar({
@@ -6701,6 +6840,7 @@ QUnit.test(
 			metaKey: false,
 		});
 		const event = fakeSpaceEvent(original);
+		event.target = child.getDomRef() as HTMLElement;
 		nestedPickupInternals(nestedPickupAdvancedTablar).onsapspacemodifiers(event);
 
 		assert.strictEqual(

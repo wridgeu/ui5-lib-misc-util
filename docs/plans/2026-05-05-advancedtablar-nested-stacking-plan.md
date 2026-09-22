@@ -1,9 +1,11 @@
 ---
-status: draft
+status: completed
 date: 2026-05-05
+shipped_in: PR#88
 related_spec: ../specs/2026-05-05-advancedtablar-nested-stacking-design.md
 issue: 1
 supersedes: ./2026-05-01-advancedtablar-stacking-plan.md
+note: Task checkboxes are left as written; see the related spec's note for the API deltas. Step 3.2 / 3.12's seed-via-`modelContextChange` recipe was dropped for the demo, which declares `stackParent` in the XML view instead; the model-driven recipe survives in the lib README for aggregation-bound items.
 ---
 
 # AdvancedTablar nested stacking implementation plan

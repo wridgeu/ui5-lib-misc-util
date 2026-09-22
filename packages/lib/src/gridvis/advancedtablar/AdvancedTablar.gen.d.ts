@@ -1792,9 +1792,8 @@ declare module "./AdvancedTablar" {
          * @param [mParameters.displacedPlacements] Destinations applied to each displaced item when the drop
         produced a swap. Order matches `occupyingItems`. Empty
         for every other action.
-         * @param [mParameters.action] The outcome of the resolution: `"move"`, `"swap"`,
-        `"stack"`, `"unstack"`, or `"blocked"`. Mirrors the
-        value passed in `dropRequested`.
+         * @param [mParameters.action] The outcome of the resolution. Mirrors the value passed
+        in `dropRequested`.
          * @param [mParameters.result] The outcome of the drop
          * @param [mParameters.browserEvent] The native event that originated this action. `DragEvent`
         for mouse drop, `KeyboardEvent` for keyboard drop (Space).
@@ -2301,11 +2300,10 @@ declare module "./AdvancedTablar" {
         displacedPlacements?: object[];
 
         /**
-         * The outcome of the resolution: `"move"`, `"swap"`,
-        `"stack"`, `"unstack"`, or `"blocked"`. Mirrors the
-        value passed in `dropRequested`.
+         * The outcome of the resolution. Mirrors the value passed
+        in `dropRequested`.
          */
-        action?: string;
+        action?: DropAction;
 
         /**
          * The outcome of the drop

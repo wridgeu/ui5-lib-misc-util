@@ -1744,44 +1744,39 @@ EWM-shaped pack and unpack with nested coordinate frames. A pallet declares an i
 
 **Demo view:** [`view/GridvisAdvancedTablarStacking.view.xml`](webapp/view/GridvisAdvancedTablarStacking.view.xml) · [`controller/GridvisAdvancedTablarStacking.controller.ts`](webapp/controller/GridvisAdvancedTablarStacking.controller.ts)
 
-### Recipe: post-create-pass to wire `stackParent`
+### Recipe: declare the nesting in XML
 
-UI5 does not bind associations, so `stackParent` is set imperatively after the items aggregation has materialised. The demo's items are declared statically in XML and the parent-child mapping is a static table; `attachEventOnce("modelContextChange", ...)` runs the seed pass exactly once, after the binding context is in place. Build a `Map<key, item>` index over the tablar's items, then walk the table and resolve each pair against the index:
+`stackParent` is a `0..1` association, so an XML view can set it from an ID attribute. The demo's HU tree is static, so it is declared entirely in the view and the controller wires nothing:
+
+```xml
+<advancedtablar:AdvancedTablarItem id="hu1001" key="HU-1001"
+	column="1" row="1" columnSpan="2" rowSpan="2"
+	title="HU-1001" subtitle="Pallet" state="success"
+	innerColumns="3" innerRows="2" />
+<advancedtablar:AdvancedTablarItem id="hu2001" key="HU-2001"
+	stackParent="hu1001" column="1" row="1"
+	title="HU-2001" subtitle="Carton"
+	innerColumns="2" innerRows="2" />
+<advancedtablar:AdvancedTablarItem id="hu3001" key="HU-3001"
+	stackParent="hu2001" column="1" row="1"
+	title="HU-3001" subtitle="Tote" />
+```
+
+Every item stays a direct child of the tablar's `items` aggregation; `stackParent` decides which frame it renders in. `column` / `row` are read in the frame the item lands in, so `hu2001` at `(1,1)` means the first cell of `hu1001`'s inner grid, not of the root grid.
+
+The Reset button restores this layout, so the controller snapshots each item's declared placement once in `onInit` rather than keeping a second copy of the nesting table:
 
 ```typescript
-private static readonly INITIAL_NESTING: ReadonlyArray<{ childKey: string; parentKey: string }> = [
-	{ childKey: "HU-2001", parentKey: "HU-1001" },
-	{ childKey: "HU-2002", parentKey: "HU-1001" },
-	{ childKey: "HU-2003", parentKey: "HU-1001" },
-	{ childKey: "HU-3001", parentKey: "HU-2001" },
-	{ childKey: "HU-3002", parentKey: "HU-2001" },
-];
-
-public onInit(): void {
-	const tablar = this.byId("stackingTablar") as AdvancedTablar;
-	tablar.attachEventOnce("modelContextChange", () => this._seedInitialStack());
-}
-
-private _seedInitialStack(): void {
-	const tablar = this.byId("stackingTablar") as AdvancedTablar;
-	const items = tablar.getItems();
-	const byKey = new Map<string, AdvancedTablarItem>();
-	for (const item of items) {
-		const key = item.getKey();
-		if (key) byKey.set(key, item);
-	}
-	for (const { childKey, parentKey } of GridvisAdvancedTablarStacking.INITIAL_NESTING) {
-		const child = byKey.get(childKey);
-		const parent = byKey.get(parentKey);
-		if (child && parent) child.setStackParent(parent);
-	}
-	tablar.invalidate();
+for (const item of this._getTablar().getItems()) {
+	this._initialPlacements.set(item, {
+		stackParent: item.getStackParent(),
+		column: item.getColumn(),
+		row: item.getRow(),
+	});
 }
 ```
 
-For a backend-driven scenario where parent references come from the model rather than a static table, see [lib README § Stacking (nested HU-in-HU)](../lib/README.md#stacking-nested-hu-in-hu) for the alternative wiring against `getBindingContext()` and the items binding's `change` event.
-
-Items pointing at an unknown key are left at root level rather than thrown. `setStackParent` itself rejects cycles, so a malformed seed surfaces as an `Error` at wiring time.
+For a backend-driven scenario where parent references come from the model rather than the view, see [lib README § Stacking (nested HU-in-HU)](../lib/README.md#stacking-nested-hu-in-hu) for the wiring against `getBindingContext()` and the items binding's `change` event.
 
 ### Recipe: backend-gated commit
 
@@ -1791,29 +1786,26 @@ For a real EWM workflow the library should not auto-commit pack and unpack: the 
 const tablar = this.byId("stackingTablar") as AdvancedTablar;
 
 tablar.attachDropRequested((event) => {
-	const targetParent = event.getParameter("targetParent") as AdvancedTablarItem | undefined;
+	const targetParent = event.getParameter("targetParent");
 	if (targetParent?.data("sealed") === true) {
 		event.preventDefault();
 	}
 });
 
 tablar.attachDrop((event) => {
-	const action = event.getParameter("action") as string;
+	const action = event.getParameter("action");
 	if (action === "blocked") return;
-	const dragged = event.getParameter("draggedItem") as AdvancedTablarItem;
-	const targetParent = event.getParameter("targetParent") as AdvancedTablarItem | undefined;
-	const targetColumn = event.getParameter("targetColumn") as number;
-	const targetRow = event.getParameter("targetRow") as number;
+	const dragged = event.getParameter("draggedItem")!;
+	const targetParent = event.getParameter("targetParent");
+	const targetColumn = event.getParameter("targetColumn")!;
+	const targetRow = event.getParameter("targetRow")!;
 	void this._commitToBackend(dragged, targetParent, action).then((ok) => {
 		if (!ok) return;
 		dragged.setStackParent(targetParent ?? null);
 		dragged.setColumn(targetColumn);
 		dragged.setRow(targetRow);
-		for (const dp of event.getParameter("displacedPlacements") as {
-			item: AdvancedTablarItem;
-			column: number;
-			row: number;
-		}[]) {
+		for (const dp of (event.getParameter("displacedPlacements") ??
+			[]) as DisplacementPlacement[]) {
 			dp.item.setColumn(dp.column);
 			dp.item.setRow(dp.row);
 		}
