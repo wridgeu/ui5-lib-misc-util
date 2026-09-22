@@ -7,9 +7,18 @@ import type {
 	AdvancedTablar$DropRequestedEvent,
 	AdvancedTablar$DropEvent,
 	AdvancedTablarDragResult,
+	DisplacementPlacement,
 } from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablar";
 import BaseController from "./BaseController";
 import * as formatter from "../model/formatter";
+
+/** One unit's destination, captured before any await. */
+interface PackMove {
+	key: string;
+	parentKey: string;
+	column: number;
+	row: number;
+}
 
 interface EventLogEntry {
 	time: string;
@@ -88,7 +97,31 @@ export default class GridvisAdvancedTablarStacking extends BaseController {
 		);
 
 		if (!result?.success || !draggedItem) return;
-		void this._packOnTray(draggedItem.getKey(), targetParentKey, targetColumn, targetRow);
+
+		// A swap moves its occupants too, and the service writes one unit per
+		// call, so every displaced unit needs its own. Keys and destinations
+		// are read now, before the first await: the refresh at the end
+		// recreates every item clone, so the control references in
+		// `displacedPlacements` do not survive it. Displacement only ever
+		// happens within one frame, so each displaced unit keeps its own
+		// parent.
+		const moves: PackMove[] = [
+			{
+				key: draggedItem.getKey(),
+				parentKey: targetParentKey,
+				column: targetColumn,
+				row: targetRow,
+			},
+			...((event.getParameter("displacedPlacements") ?? []) as DisplacementPlacement[]).map(
+				(placement) => ({
+					key: placement.item.getKey(),
+					parentKey: placement.item.getStackParentKey(),
+					column: placement.column,
+					row: placement.row,
+				}),
+			),
+		];
+		void this._packOnTray(moves);
 	}
 
 	public onRefresh(): void {
@@ -97,32 +130,45 @@ export default class GridvisAdvancedTablarStacking extends BaseController {
 	}
 
 	/**
-	 * The service's only write. On success the binding is refreshed so the
-	 * grid shows what the service stored, not what the gesture intended;
-	 * on failure nothing was written locally either, so the grid already
-	 * shows the pre-drop state and only the log needs the reason.
+	 * The service's only write, issued once per moved unit. On success the
+	 * binding is refreshed so the grid shows what the service stored, not
+	 * what the gesture intended; on failure nothing was written locally
+	 * either, so the grid already shows the pre-drop state and only the log
+	 * needs the reason.
+	 *
+	 * The refresh runs once at the end rather than per call, so a swap does
+	 * not repaint the grid in a half-moved state between its two writes.
 	 */
-	private async _packOnTray(
-		handlingUnitUuid: string,
-		destinationUuid: string,
-		column: number,
-		row: number,
-	): Promise<void> {
+	private async _packOnTray(moves: PackMove[]): Promise<void> {
 		try {
-			await this._getService().callFunction("/PackOnTray", {
-				httpMethod: HTTPMethod.POST,
-				urlParameters: {
-					HandlingUnitUUID: handlingUnitUuid,
-					EWMWarehouse: "1710",
-					Workstation: "WS-01",
-					TrayUUID: destinationUuid,
-					StartPositionX: String(column),
-					StartPositionY: String(row),
-				},
-			});
+			// Each call writes one unit's own position, so they are independent
+			// and go out together. A real service enforcing occupancy would need
+			// a bulk operation instead: a swap is not expressible as two
+			// single-unit writes, in either order, without a transaction.
+			await Promise.all(
+				moves.map((move) =>
+					this._getService().callFunction("/PackOnTray", {
+						httpMethod: HTTPMethod.POST,
+						urlParameters: {
+							HandlingUnitUUID: move.key,
+							EWMWarehouse: "1710",
+							Workstation: "WS-01",
+							TrayUUID: move.parentKey,
+							StartPositionX: String(move.column),
+							StartPositionY: String(move.row),
+						},
+					}),
+				),
+			);
 			this._getModel().refresh(true);
-			this._log("PackOnTray", `Committed at (${column},${row}); binding refreshed`);
+			this._log(
+				"PackOnTray",
+				`Committed ${moves.map((m) => `(${m.column},${m.row})`).join(" + ")}; binding refreshed`,
+			);
 		} catch (error) {
+			// A later call failing leaves the earlier ones written. The refresh
+			// still runs so the grid shows what the service actually holds.
+			this._getModel().refresh(true);
 			this._log("PackOnTray failed", (error as Error).message);
 		}
 	}
