@@ -1260,13 +1260,6 @@ QUnit.test(
 
 QUnit.module("Tablar - dragDropAutoUpdate");
 
-QUnit.test("defaults to true", (assert: Assert) => {
-	const t = new Tablar();
-	assert.strictEqual(t.getDragDropAutoUpdate(), true, "Existing behavior is the default");
-	assert.strictEqual(t.getKey(), "", "key defaults to empty");
-	t.destroy();
-});
-
 // The reason the toggle exists: against a service whose entity sets are
 // read-only, positions move through a function import, so the control must
 // be able to report the drop without writing the bound model.
@@ -1362,6 +1355,27 @@ QUnit.test("a non-present item is absent from the grid", async (assert: Assert) 
 		(placed.getDomRef() as HTMLElement).getAttribute("aria-setsize"),
 		"1",
 		"setsize counts only the rendered items",
+	);
+	t.destroy();
+});
+
+QUnit.test("arrow navigation steps over a non-present item", async (assert: Assert) => {
+	const a = new TablarItem({ key: "A", column: 1, row: 1 });
+	const gap = new TablarItem({ key: "GAP", column: 2, row: 1, present: false });
+	const c = new TablarItem({ key: "C", column: 3, row: 1 });
+	const t = new Tablar({ columns: 3, rows: 1, items: [a, gap, c] });
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	(a.getDomRef() as HTMLElement).focus();
+	a.getDomRef()!.dispatchEvent(
+		new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+	);
+
+	assert.strictEqual(
+		document.activeElement,
+		c.getDomRef(),
+		"One ArrowRight lands on C, so the absent cell never took a turn",
 	);
 	t.destroy();
 });

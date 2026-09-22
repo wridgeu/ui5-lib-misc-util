@@ -988,15 +988,11 @@ export default class AdvancedTablar extends Control {
 	 * Only bound aggregations reach this hook, which is exactly the case a
 	 * refresh can land in the middle of a gesture.
 	 */
-	updateItems(changeReason: ChangeReason, eventInfo: object): void {
+	updateItems(changeReason: ChangeReason, eventInfo: { detailedReason?: string }): void {
 		this._cancelDragSession();
 		this._focusedItem = null;
 		this._focusedItemIndex = 0;
-		this.updateAggregation(
-			"items",
-			changeReason,
-			eventInfo as Parameters<AdvancedTablar["updateAggregation"]>[2],
-		);
+		this.updateAggregation("items", changeReason, eventInfo);
 	}
 
 	/**
@@ -1800,10 +1796,16 @@ export default class AdvancedTablar extends Control {
 			// the new array.
 			this._focusedItemIndex = 0;
 		}
-		// Drop the focus reference when its item is gone (item destroyed
-		// or stack-parented under a now-removed container). Renderer
-		// then falls back to the first root item as the entry point.
-		if (this._focusedItem && this.getItems().indexOf(this._focusedItem) < 0) {
+		// Drop the focus reference when its item can no longer carry the
+		// roving tabindex: destroyed, removed from the aggregation, or no
+		// longer present. A reference to an unrendered item would leave the
+		// grid with no tab stop at all, because the renderer hands the
+		// tabindex to this item and falls back to the first root item only
+		// when the reference is null.
+		if (
+			this._focusedItem &&
+			(!this._focusedItem.getPresent() || this.getItems().indexOf(this._focusedItem) < 0)
+		) {
 			this._focusedItem = null;
 		}
 

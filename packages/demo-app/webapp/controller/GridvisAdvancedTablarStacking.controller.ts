@@ -1,6 +1,7 @@
 import JSONModel from "sap/ui/model/json/JSONModel";
 import type V2ODataModel from "sap/ui/model/odata/v2/ODataModel";
 import type ODataV2ModelPromisifier from "ui5/misc/util/odata/ODataV2ModelPromisifier";
+import type AdvancedTablarItem from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarItem";
 import { HTTPMethod } from "ui5/misc/util/odata/ODataV2ModelPromisifier";
 import type {
 	AdvancedTablar$DropRequestedEvent,
@@ -139,7 +140,7 @@ export default class GridvisAdvancedTablarStacking extends BaseController {
 	}
 
 	/** An item's external id, which is what the cell shows. */
-	private _label(item?: { getTitle(): string } | null): string {
+	private _label(item?: AdvancedTablarItem | null): string {
 		return item?.getTitle() ?? "";
 	}
 

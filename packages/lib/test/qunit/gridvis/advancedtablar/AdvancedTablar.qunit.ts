@@ -6633,6 +6633,57 @@ QUnit.test("a non-present item is absent from the grid", async (assert: Assert) 
 	tablar.destroy();
 });
 
+QUnit.test("arrow navigation skips a non-present item", async (assert: Assert) => {
+	const a = createItem({ key: "a", column: 1, row: 1, title: "a" });
+	const gap = createItem({ key: "gap", column: 2, row: 1, title: "gap", present: false });
+	const c = createItem({ key: "c", column: 3, row: 1, title: "c" });
+	const tablar = createAdvancedTablar({ columns: 4, rows: 3, items: [a, gap, c] });
+	tablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	const internals = tablar as unknown as {
+		_focusItemRef(item: AdvancedTablarItem): void;
+		_focusedItem: AdvancedTablarItem | null;
+		onsapright(event: ArrowEvent): void;
+	};
+	internals._focusItemRef(a);
+	internals.onsapright(fakeArrowEvent());
+
+	assert.strictEqual(
+		internals._focusedItem?.getTitle(),
+		"c",
+		"Focus lands past the absent cell rather than on it",
+	);
+	tablar.destroy();
+});
+
+// Without this the grid loses its only tab stop: the renderer hands the
+// roving tabindex to the focused item, and an item that stopped being
+// present never renders a cell to carry it.
+QUnit.test("a focused item going absent releases the tab stop", async (assert: Assert) => {
+	const a = createItem({ key: "a", column: 1, row: 1, title: "a" });
+	const b = createItem({ key: "b", column: 2, row: 1, title: "b" });
+	const tablar = createAdvancedTablar({ columns: 4, rows: 3, items: [a, b] });
+	tablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	(tablar as unknown as { _focusItemRef(item: AdvancedTablarItem): void })._focusItemRef(b);
+	await nextUIUpdate();
+
+	b.setProperty("present", false);
+	await nextUIUpdate();
+
+	const tabStops = (tablar.getDomRef() as HTMLElement).querySelectorAll(
+		'.ui5MiscUtilAdvancedTablarCell[tabindex="0"]',
+	);
+	assert.strictEqual(tabStops.length, 1, "Exactly one cell still carries the tab stop");
+	assert.strictEqual(
+		tabStops[0].id,
+		a.getId(),
+		"And it fell back to the first remaining root item",
+	);
+	tablar.destroy();
+});
+
 QUnit.test("a non-present container hides its children", async (assert: Assert) => {
 	const pallet = createItem({
 		key: "pallet",
