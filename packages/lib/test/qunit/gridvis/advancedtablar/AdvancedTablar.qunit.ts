@@ -7022,6 +7022,82 @@ const nestedNavInternals = (t: InstanceType<typeof AdvancedTablar>): NestedNavIn
 const focusedTitle = (t: InstanceType<typeof AdvancedTablar>): string =>
 	nestedNavInternals(t)._focusedItem?.getTitle() ?? "";
 
+// Regression: same root cause as the focusin case below - Enter on a
+// nested cell reported the enclosing container as the pressed item.
+QUnit.test(
+	"Enter on a nested cell presses that cell, not its container",
+	async (assert: Assert) => {
+		const container = createItem({
+			key: "container",
+			column: 1,
+			row: 1,
+			columnSpan: 2,
+			rowSpan: 2,
+			innerColumns: 2,
+			innerRows: 2,
+			title: "container",
+		});
+		const child = createItem({ key: "child", column: 1, row: 1, title: "child" });
+		navAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			items: [container, child],
+		});
+		child.setStackParentKey(container.getKey());
+		navAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		let pressedKey = "";
+		navAdvancedTablar.attachPress((e) => {
+			pressedKey = (e.getParameter("item") as AdvancedTablarItem | undefined)?.getKey() ?? "";
+		});
+		await pressKey(child, "Enter");
+
+		assert.strictEqual(pressedKey, "child", "press reports the nested cell");
+	},
+);
+
+// Regression: a container's DOM contains its nested children's DOM, so a
+// `find` over the flat aggregation returned whichever came first - the
+// container - whenever it was declared before its child. The demo's own
+// data is ordered that way. Focusing a nested cell then recorded the
+// container as the focused item, which is what the keyboard-drag and
+// rotation guards read.
+QUnit.test(
+	"focusing a nested cell records that cell, not its container",
+	async (assert: Assert) => {
+		// Container declared BEFORE its child, as the bound HU service orders them.
+		const container = createItem({
+			key: "container",
+			column: 1,
+			row: 1,
+			columnSpan: 2,
+			rowSpan: 2,
+			innerColumns: 2,
+			innerRows: 2,
+			title: "container",
+		});
+		const child = createItem({ key: "child", column: 1, row: 1, title: "child" });
+		navAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			items: [container, child],
+		});
+		child.setStackParentKey(container.getKey());
+		navAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		(child.getDomRef() as HTMLElement).focus();
+		await nextUIUpdate();
+
+		assert.strictEqual(
+			focusedTitle(navAdvancedTablar),
+			"child",
+			"Nested cell is the focused item",
+		);
+	},
+);
+
 // Regression: an item carrying its own `rotation` renders with swapped
 // spans (the renderer uses `getEffectiveSpans`), so navigation has to
 // hit-test the same footprint. The unrotated-frame path used to read the

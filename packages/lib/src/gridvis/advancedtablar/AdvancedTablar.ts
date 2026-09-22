@@ -948,6 +948,18 @@ export default class AdvancedTablar extends Control {
 	 * Walks the resolved parent chain to the root-frame item. Returns
 	 * the input item unchanged when it is already at the root.
 	 */
+	/**
+	 * The item whose cell the event landed in, or `undefined` outside any
+	 * cell. Resolves through `closest`, which walks up from the target and
+	 * so lands on the innermost cell: a container's DOM contains its nested
+	 * children's, and matching with `contains` over the flat aggregation
+	 * would instead return whichever of the two was declared first.
+	 */
+	private _itemFromEventTarget(target: HTMLElement | null): AdvancedTablarItem | undefined {
+		const cellEl = target?.closest(".ui5MiscUtilAdvancedTablarCell");
+		return cellEl ? this.getItems().find((it) => it.getDomRef() === cellEl) : undefined;
+	}
+
 	private _getRootAncestor(item: AdvancedTablarItem): AdvancedTablarItem {
 		let cur: AdvancedTablarItem = item;
 		let parent = this._getStackParentItem(cur);
@@ -1821,22 +1833,17 @@ export default class AdvancedTablar extends Control {
 		const { signal } = this._domListenerController;
 
 		if (domRef) {
-			// Closure captures the items snapshots so handlers stay
-			// consistent even if the aggregation mutates before the
-			// next render replaces this listener. `rootItems` is the
-			// root-frame slice that drives `ItemNavigation`'s
-			// `iFocusedIndex`; `allItems` is every item (root + nested)
-			// so a click on a nested cell still updates the focus
-			// reference used by frame-aware navigation.
+			// Closure captures the root-frame slice so the handlers stay
+			// consistent even if the aggregation mutates before the next
+			// render replaces this listener. It is what drives
+			// `ItemNavigation`'s `iFocusedIndex`; the focused item itself is
+			// resolved from the DOM, so nested cells need no second snapshot.
 			const itemsSnapshot = items;
-			const allItemsSnapshot = this.getItems();
 			domRef.addEventListener(
 				"focusin",
 				(e: FocusEvent) => {
 					const target = e.target as HTMLElement;
-					const focusedItem = allItemsSnapshot.find((it) =>
-						it.getDomRef()?.contains(target),
-					);
+					const focusedItem = this._itemFromEventTarget(target);
 					if (focusedItem) {
 						this._focusedItem = focusedItem;
 						const rootAncestor = this._getRootAncestor(focusedItem);
@@ -2017,7 +2024,7 @@ export default class AdvancedTablar extends Control {
 
 		const nativeEvent = event.originalEvent ?? event;
 
-		const hitItem = this.getItems().find((it) => it.getDomRef()?.contains(target));
+		const hitItem = this._itemFromEventTarget(target);
 
 		// Item hit: report the item's logical anchor. No pixel math needed.
 		if (hitItem) {
@@ -3738,7 +3745,7 @@ export default class AdvancedTablar extends Control {
 		if (event.isMarked?.()) return;
 		const target = event.target as HTMLElement | undefined;
 		if (!target) return;
-		const item = this.getItems().find((it) => it.getDomRef()?.contains(target));
+		const item = this._itemFromEventTarget(target ?? null);
 		if (!item) return;
 
 		this.firePress({
