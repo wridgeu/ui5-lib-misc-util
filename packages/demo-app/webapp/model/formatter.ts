@@ -144,5 +144,9 @@ const TRAY_ORIENTATIONS: Record<string, number> = {
  * setup and a bad orientation should not cost the whole grid.
  */
 export function trayRotation(orientation: string | null | undefined): number {
-	return TRAY_ORIENTATIONS[orientation ?? ""] ?? 0;
+	// Own keys only. The field is backend-supplied `Edm.String(40)`, so a
+	// value like "toString" would otherwise resolve to the inherited
+	// prototype member, which is not nullish and so survives `?? 0`.
+	const key = orientation ?? "";
+	return Object.hasOwn(TRAY_ORIENTATIONS, key) ? TRAY_ORIENTATIONS[key] : 0;
 }

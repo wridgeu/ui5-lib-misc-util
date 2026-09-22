@@ -96,10 +96,6 @@ export default class GridvisAdvancedTablarStacking extends BaseController {
 		this._log("refresh", "Re-read TraySet and BoxSet");
 	}
 
-	public onNavBack(): void {
-		this.getOwnerComponent().getRouter().navTo("overview");
-	}
-
 	/**
 	 * The service's only write. On success the binding is refreshed so the
 	 * grid shows what the service stored, not what the gesture intended;
