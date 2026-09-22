@@ -6988,6 +6988,44 @@ const nestedNavInternals = (t: InstanceType<typeof AdvancedTablar>): NestedNavIn
 const focusedTitle = (t: InstanceType<typeof AdvancedTablar>): string =>
 	nestedNavInternals(t)._focusedItem?.getTitle() ?? "";
 
+// Regression: an item carrying its own `rotation` renders with swapped
+// spans (the renderer uses `getEffectiveSpans`), so navigation has to
+// hit-test the same footprint. The unrotated-frame path used to read the
+// raw `getColumnSpan()` / `getRowSpan()`, which made a rotated item's
+// footprint the transpose of what was on screen: ArrowDown started below
+// a footprint that was never there and skipped the row underneath.
+QUnit.test(
+	"ArrowDown clears a rotated item using its rendered footprint",
+	async (assert: Assert) => {
+		// rotation 90 swaps the spans: 1x3 logical renders as 3 wide, 1 tall.
+		const rotated = createItem({
+			key: "rotated",
+			column: 1,
+			row: 1,
+			columnSpan: 1,
+			rowSpan: 3,
+			rotation: 90,
+			title: "rotated",
+		});
+		// Directly beneath the rendered footprint, inside the raw one.
+		const below = createItem({ key: "below", column: 1, row: 2, title: "below" });
+		navAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 4,
+			items: [rotated, below],
+		});
+		navAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		nestedNavInternals(navAdvancedTablar)._focusItemRef(rotated);
+		nestedNavInternals(navAdvancedTablar).onsapdown(fakeArrowEvent());
+		assert.strictEqual(
+			focusedTitle(navAdvancedTablar),
+			"below",
+			"ArrowDown reaches the item under the rendered footprint",
+		);
+	},
+);
+
 QUnit.test(
 	"ArrowDown on a root container drills into the first inner cell",
 	async (assert: Assert) => {

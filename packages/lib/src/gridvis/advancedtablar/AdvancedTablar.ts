@@ -3021,16 +3021,14 @@ export default class AdvancedTablar extends Control {
 			for (let scan = plan.scanStart; scan <= plan.scanEnd; scan++) {
 				const col = isVertical ? scan : primary;
 				const row = isVertical ? primary : scan;
-				const found = frame.rotation
-					? findItemAtPhysicalCell(
-							col,
-							row,
-							frame.items,
-							frame.columns,
-							frame.rows,
-							frame.rotation,
-						)
-					: this._findItemAtLogicalCell(col, row, frame.items);
+				const found = findItemAtPhysicalCell(
+					col,
+					row,
+					frame.items,
+					frame.columns,
+					frame.rows,
+					frame.rotation,
+				);
 				if (found && found.getId() !== fromId) return found;
 			}
 			primary += plan.step;
@@ -3040,9 +3038,10 @@ export default class AdvancedTablar extends Control {
 
 	/**
 	 * An item's footprint and its frame's extent, both in the frame's own
-	 * coordinate system. The root frame reports rotated coordinates so they
-	 * match the rendered layout; an inner frame never rotates, so its
-	 * logical coordinates are already the physical ones.
+	 * coordinate system, matching what the renderer drew. Spans are the
+	 * item's effective ones, so a rotated item is hit-tested at the size it
+	 * occupies on screen. An inner frame's rotation is always 0, which
+	 * `rotateCoordinates` maps as the identity.
 	 */
 	private _frameFootprint(
 		item: AdvancedTablarItem,
@@ -3052,22 +3051,15 @@ export default class AdvancedTablar extends Control {
 		dims: { cols: number; rows: number };
 	} {
 		const spans = item.getEffectiveSpans();
-		const phys = frame.rotation
-			? rotateCoordinates(
-					item.getColumn(),
-					item.getRow(),
-					spans.columnSpan,
-					spans.rowSpan,
-					frame.columns,
-					frame.rows,
-					frame.rotation,
-				)
-			: {
-					column: item.getColumn(),
-					row: item.getRow(),
-					columnSpan: item.getColumnSpan(),
-					rowSpan: item.getRowSpan(),
-				};
+		const phys = rotateCoordinates(
+			item.getColumn(),
+			item.getRow(),
+			spans.columnSpan,
+			spans.rowSpan,
+			frame.columns,
+			frame.rows,
+			frame.rotation,
+		);
 		const isFrameRotated = frame.rotation === 90 || frame.rotation === 270;
 		return {
 			phys,
@@ -3076,27 +3068,6 @@ export default class AdvancedTablar extends Control {
 				rows: isFrameRotated ? frame.columns : frame.rows,
 			},
 		};
-	}
-
-	/**
-	 * Logical-coord lookup used by inner-frame scanning. Inner frames
-	 * never rotate, so a cell hit is just a footprint containment
-	 * check. Mirrors `findItemAtPhysicalCell` but skips the rotation
-	 * mapping that doesn't apply.
-	 */
-	private _findItemAtLogicalCell(
-		col: number,
-		row: number,
-		items: readonly AdvancedTablarItem[],
-	): AdvancedTablarItem | null {
-		for (const it of items) {
-			const c = it.getColumn();
-			const r = it.getRow();
-			const cs = it.getColumnSpan();
-			const rs = it.getRowSpan();
-			if (col >= c && col < c + cs && row >= r && row < r + rs) return it;
-		}
-		return null;
 	}
 
 	/**
