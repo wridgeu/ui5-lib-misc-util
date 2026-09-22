@@ -37,6 +37,26 @@ function safeTrack(value: string): string {
  * auto-create implicit tracks and let the cell visually overflow). Item data
  * is left unchanged; only the rendered position and span are reduced.
  */
+/**
+ * Warns when a rendered item sits at or below the first grid line.
+ * `grid-column: 0` is not valid CSS grammar and a negative line counts
+ * from the far edge, so either silently renders somewhere the data did
+ * not ask for.
+ *
+ * A bound `null` position never reaches here: `validateProperty` already
+ * turned it into the property default. Keeping an unplaced item off the
+ * grid is what `present` is for, and a non-present item does not reach
+ * this renderer at all.
+ */
+function warnOnOutOfRangePosition(item: TablarItem): void {
+	if (item.getColumn() > 0 && item.getRow() > 0) return;
+	Log.warning(
+		`Tablar: item '${item.getKey()}' has an out-of-range position (column=${item.getColumn()}, row=${item.getRow()}). Positions are 1-based CSS grid lines; use the 'present' property for an item that is not placed.`,
+		undefined,
+		LOG_COMPONENT,
+	);
+}
+
 function clampItemRect(
 	item: TablarItem,
 	columns: number,
@@ -228,7 +248,7 @@ const TablarRenderer = {
 	 * navigation.
 	 */
 	renderGrid(rm: RenderManager, control: Tablar): void {
-		const items = control.getItems();
+		const items = control._getRendererApi()._getVisibleItems();
 		const columns = control.getColumns();
 		const rows = control.getRows();
 		const cellWidth = control.getCellWidth();
@@ -271,6 +291,7 @@ const TablarRenderer = {
 		const { _getFocusedItemIndex } = control._getRendererApi();
 		const focusedIdx = _getFocusedItemIndex();
 		items.forEach((item, idx) => {
+			warnOnOutOfRangePosition(item);
 			const { renderColumn, renderRow, clampedColumnSpan, clampedRowSpan } = clampItemRect(
 				item,
 				columns,

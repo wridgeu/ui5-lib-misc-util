@@ -17,6 +17,15 @@ declare module "./Tablar" {
      * Interface defining the settings object used in constructor calls
      */
     interface $TablarSettings extends $ControlSettings {
+
+        /**
+         * Domain key of the grid, which is this control's own identity
+        in the consumer's model. The library does not interpret it;
+        it exists so a drop handler committing against a service can
+        name the destination grid without plumbing the key out of
+        band.
+         */
+        key?: string | PropertyBindingInfo;
         width?: CSSSize | PropertyBindingInfo | `{${string}}`;
         height?: CSSSize | PropertyBindingInfo | `{${string}}`;
         columns?: number | PropertyBindingInfo | `{${string}}`;
@@ -80,6 +89,21 @@ declare module "./Tablar" {
          */
         dropFilter?: (Function | null) | PropertyBindingInfo | `{${string}}`;
         dropSwapEnabled?: boolean | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * Whether a committed drop writes the new positions onto the
+        items. Default `true`, the behavior this control has always
+        had: the dragged item and any displaced occupant get
+        `setColumn` / `setRow` as soon as the drop resolves.
+        
+        Set `false` when the bound entity is not updatable. The
+        `dropRequested` and `drop` events still fire with the
+        resolved destination, and the consumer commits through
+        whatever write the service does offer, then refreshes the
+        binding. Without it, a read-only service forces the consumer
+        to revert the control's own write on every drop.
+         */
+        dragDropAutoUpdate?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Whether to show a debug grid overlay visualizing all cell positions
@@ -151,6 +175,39 @@ declare module "./Tablar" {
     }
 
     export default interface Tablar {
+
+        // property: key
+
+        /**
+         * Gets current value of property "key".
+         *
+         * Domain key of the grid, which is this control's own identity
+        in the consumer's model. The library does not interpret it;
+        it exists so a drop handler committing against a service can
+        name the destination grid without plumbing the key out of
+        band.
+         *
+         * Default value is: ""
+         * @returns Value of property "key"
+         */
+        getKey(): string;
+
+        /**
+         * Sets a new value for property "key".
+         *
+         * Domain key of the grid, which is this control's own identity
+        in the consumer's model. The library does not interpret it;
+        it exists so a drop handler committing against a service can
+        name the destination grid without plumbing the key out of
+        band.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: ""
+         * @param [key=""] New value for property "key"
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        setKey(key: string): this;
 
         // property: width
 
@@ -532,6 +589,51 @@ declare module "./Tablar" {
          * @returns Reference to "this" in order to allow method chaining
          */
         setDropSwapEnabled(dropSwapEnabled: boolean): this;
+
+        // property: dragDropAutoUpdate
+
+        /**
+         * Gets current value of property "dragDropAutoUpdate".
+         *
+         * Whether a committed drop writes the new positions onto the
+        items. Default `true`, the behavior this control has always
+        had: the dragged item and any displaced occupant get
+        `setColumn` / `setRow` as soon as the drop resolves.
+        
+        Set `false` when the bound entity is not updatable. The
+        `dropRequested` and `drop` events still fire with the
+        resolved destination, and the consumer commits through
+        whatever write the service does offer, then refreshes the
+        binding. Without it, a read-only service forces the consumer
+        to revert the control's own write on every drop.
+         *
+         * Default value is: true
+         * @returns Value of property "dragDropAutoUpdate"
+         */
+        getDragDropAutoUpdate(): boolean;
+
+        /**
+         * Sets a new value for property "dragDropAutoUpdate".
+         *
+         * Whether a committed drop writes the new positions onto the
+        items. Default `true`, the behavior this control has always
+        had: the dragged item and any displaced occupant get
+        `setColumn` / `setRow` as soon as the drop resolves.
+        
+        Set `false` when the bound entity is not updatable. The
+        `dropRequested` and `drop` events still fire with the
+        resolved destination, and the consumer commits through
+        whatever write the service does offer, then refreshes the
+        binding. Without it, a read-only service forces the consumer
+        to revert the control's own write on every drop.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: true
+         * @param [dragDropAutoUpdate=true] New value for property "dragDropAutoUpdate"
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        setDragDropAutoUpdate(dragDropAutoUpdate: boolean): this;
 
         // property: showGrid
 

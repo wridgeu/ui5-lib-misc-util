@@ -6300,6 +6300,47 @@ QUnit.test("aggregation-bound items nest from a parent key", async (assert: Asse
 });
 
 // ============================================================
+// Module: AdvancedTablar - renderer warns on an out-of-range position
+// ============================================================
+QUnit.module("AdvancedTablar - renderer warns on an out-of-range position");
+
+QUnit.test(
+	"a position at or below zero is named in the log",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warningStub = this.stub(Log, "warning");
+		const item = createItem({ key: "A", column: 0, row: -1 });
+		const t = createAdvancedTablar({ columns: 3, rows: 3, items: [item] });
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const call = warningStub
+			.getCalls()
+			.find((c) => String(c.args[0]).includes("out-of-range position"));
+		assert.ok(call, "Log.warning reports the position");
+		assert.ok(String(call!.args[0]).includes("'A'"), "Warning names the item by key");
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"a valid position stays quiet, and so does an absent item",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warningStub = this.stub(Log, "warning");
+		const ok = createItem({ key: "A", column: 1, row: 1 });
+		const absent = createItem({ key: "B", column: 0, row: 0, present: false });
+		const t = createAdvancedTablar({ columns: 3, rows: 3, items: [ok, absent] });
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const call = warningStub
+			.getCalls()
+			.find((c) => String(c.args[0]).includes("out-of-range position"));
+		assert.notOk(call, "No position warning");
+		t.destroy();
+	},
+);
+
+// ============================================================
 // Module: AdvancedTablar - frame keys and commit policy
 // ============================================================
 // The real drop path resolves the destination frame with

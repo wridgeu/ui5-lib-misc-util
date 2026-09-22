@@ -1258,6 +1258,133 @@ QUnit.test(
 	},
 );
 
+QUnit.module("Tablar - dragDropAutoUpdate");
+
+QUnit.test("defaults to true", (assert: Assert) => {
+	const t = new Tablar();
+	assert.strictEqual(t.getDragDropAutoUpdate(), true, "Existing behavior is the default");
+	assert.strictEqual(t.getKey(), "", "key defaults to empty");
+	t.destroy();
+});
+
+// The reason the toggle exists: against a service whose entity sets are
+// read-only, positions move through a function import, so the control must
+// be able to report the drop without writing the bound model.
+QUnit.test("false leaves a move uncommitted", async (assert: Assert) => {
+	const item = new TablarItem({ key: "A", column: 1, row: 1 });
+	const t = new Tablar({
+		columns: 3,
+		rows: 3,
+		dragDropEnabled: true,
+		dragDropAutoUpdate: false,
+		items: [item],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	let dropped: Record<string, unknown> | null = null;
+	t.attachDrop((event) => {
+		dropped = event.getParameters() as unknown as Record<string, unknown>;
+	});
+
+	simulateDrop(t, item, 2, 3);
+
+	assert.ok(dropped, "drop still fires");
+	assert.strictEqual(dropped!.targetColumn, 2, "and still reports the destination");
+	assert.strictEqual(item.getColumn(), 1, "column untouched");
+	assert.strictEqual(item.getRow(), 1, "row untouched");
+	t.destroy();
+});
+
+QUnit.test("false leaves a swap uncommitted on both items", async (assert: Assert) => {
+	const a = new TablarItem({ key: "A", column: 1, row: 1 });
+	const b = new TablarItem({ key: "B", column: 2, row: 1 });
+	const t = new Tablar({
+		columns: 3,
+		rows: 3,
+		dragDropEnabled: true,
+		dropSwapEnabled: true,
+		dragDropAutoUpdate: false,
+		items: [a, b],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	simulateDrop(t, a, 2, 1, [b], "swap");
+
+	assert.strictEqual(a.getColumn(), 1, "Dragged item untouched");
+	assert.strictEqual(b.getColumn(), 2, "Displaced occupant untouched");
+	t.destroy();
+});
+
+QUnit.test("true preserves the committing behavior", async (assert: Assert) => {
+	const a = new TablarItem({ key: "A", column: 1, row: 1 });
+	const b = new TablarItem({ key: "B", column: 2, row: 1 });
+	const t = new Tablar({
+		columns: 3,
+		rows: 3,
+		dragDropEnabled: true,
+		dropSwapEnabled: true,
+		dragDropAutoUpdate: true,
+		items: [a, b],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	simulateDrop(t, a, 2, 1, [b], "swap");
+
+	assert.strictEqual(a.getColumn(), 2, "Dragged item moved");
+	assert.strictEqual(b.getColumn(), 1, "Occupant displaced");
+	t.destroy();
+});
+
+QUnit.module("Tablar - present");
+
+QUnit.test("a non-present item is absent from the grid", async (assert: Assert) => {
+	const placed = new TablarItem({ key: "A", column: 1, row: 1 });
+	// Binds the same cell as `placed`, because validateProperty turned its
+	// null position into the property default.
+	const unplaced = new TablarItem({ key: "B", column: 1, row: 1, present: false });
+	const t = new Tablar({
+		columns: 3,
+		rows: 3,
+		dragDropEnabled: true,
+		dropSwapEnabled: true,
+		items: [placed, unplaced],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	assert.strictEqual(unplaced.getDomRef(), null, "Not rendered");
+	assert.ok(placed.getDomRef(), "The present item sharing its cell still renders");
+	const cells = (t.getDomRef() as HTMLElement).querySelectorAll(".ui5MiscUtilTablarCell");
+	assert.strictEqual(cells.length, 1, "Only the present item takes a cell");
+	assert.strictEqual(
+		(placed.getDomRef() as HTMLElement).getAttribute("aria-setsize"),
+		"1",
+		"setsize counts only the rendered items",
+	);
+	t.destroy();
+});
+
+QUnit.test("a non-present item is not a drop occupant", async (assert: Assert) => {
+	const dragged = new TablarItem({ key: "A", column: 3, row: 3 });
+	const unplaced = new TablarItem({ key: "B", column: 1, row: 1, present: false });
+	const t = new Tablar({
+		columns: 3,
+		rows: 3,
+		dragDropEnabled: true,
+		items: [dragged, unplaced],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	simulateDrop(t, dragged, 1, 1);
+
+	assert.strictEqual(dragged.getColumn(), 1, "Drop onto the absent item's cell commits");
+	assert.strictEqual(dragged.getRow(), 1, "Row committed too");
+	t.destroy();
+});
+
 QUnit.module("Tablar swap admissibility (multi-span)");
 
 // The occupant of a swap need NOT be anchored at the dragged's source cell.
@@ -2677,6 +2804,44 @@ QUnit.test(
 // ============================================================
 // Module: Tablar - dimension setters cancel keyboard drag
 // ============================================================
+QUnit.module("Tablar - renderer warns on an out-of-range position");
+
+QUnit.test(
+	"a position at or below zero is named in the log",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warningStub = this.stub(Log, "warning");
+		const item = new TablarItem({ key: "A", column: 0, row: -1 });
+		const t = new Tablar({ columns: 3, rows: 3, items: [item] });
+		await renderTablar(t);
+
+		const call = warningStub
+			.getCalls()
+			.find((c) => String(c.args[0]).includes("out-of-range position"));
+		assert.ok(call, "Log.warning reports the position");
+		assert.ok(String(call!.args[0]).includes("'A'"), "Warning names the item by key");
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"a valid position stays quiet, and so does an absent item",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warningStub = this.stub(Log, "warning");
+		const ok = new TablarItem({ key: "A", column: 1, row: 1 });
+		// A null position binds to the property default, so `present` is how
+		// an unplaced item stays off the grid. It must not warn on the way.
+		const absent = new TablarItem({ key: "B", column: 0, row: 0, present: false });
+		const t = new Tablar({ columns: 3, rows: 3, items: [ok, absent] });
+		await renderTablar(t);
+
+		const call = warningStub
+			.getCalls()
+			.find((c) => String(c.args[0]).includes("out-of-range position"));
+		assert.notOk(call, "No position warning");
+		t.destroy();
+	},
+);
+
 QUnit.module("Tablar - dimension setters cancel keyboard drag");
 
 interface TablarKeyboardDragInternals {

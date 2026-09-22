@@ -144,6 +144,26 @@ interface FrameRenderContext {
  * content. This keeps the accessible name content-based, which is
  * consistently honoured by AT.
  */
+/**
+ * Warns when a rendered item sits at or below the first grid line of its
+ * frame. `grid-column: 0` is not valid CSS grammar and a negative line
+ * counts from the far edge, so either silently renders somewhere the data
+ * did not ask for.
+ *
+ * A bound `null` position never reaches here: `validateProperty` already
+ * turned it into the property default. Keeping an unplaced item off the
+ * grid is what `present` is for, and a non-present item does not reach
+ * this renderer at all.
+ */
+function warnOnOutOfRangePosition(item: AdvancedTablarItem): void {
+	if (item.getColumn() > 0 && item.getRow() > 0) return;
+	Log.warning(
+		`AdvancedTablar: item '${item.getKey()}' has an out-of-range position (column=${item.getColumn()}, row=${item.getRow()}). Positions are 1-based CSS grid lines; use the 'present' property for an item that is not placed.`,
+		undefined,
+		LOG_COMPONENT,
+	);
+}
+
 function renderItemCell(
 	rm: RenderManager,
 	ctx: CellRenderContext,
@@ -152,6 +172,7 @@ function renderItemCell(
 ): void {
 	const { items, columns, rows, rotation } = frameCtx;
 	const item = items[itemIndex];
+	warnOnOutOfRangePosition(item);
 	const isContainer = item.isContainer();
 	const clamped = clampItemSpans(item, columns, rows, rotation, frameCtx.frame);
 	const rotated = rotateCoordinates(

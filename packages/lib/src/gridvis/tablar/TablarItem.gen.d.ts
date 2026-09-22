@@ -65,6 +65,21 @@ declare module "./TablarItem" {
         locked?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
+         * Whether this item takes part in the grid at all. A
+        non-present item is not rendered, is not a collision
+        occupant, is not a drop target, and is not reachable by
+        keyboard navigation.
+        
+        Expresses an existence condition that position alone cannot:
+        `ManagedObject#validateProperty` maps a bound `null` to the
+        property default, so an unplaced item binds to column 1,
+        row 1 along with every other unplaced item. Bind
+        `present="{= ${somePosition} !== null }"` to keep those off
+        the grid instead. Default `true`. Bindable.
+         */
+        present?: boolean | PropertyBindingInfo | `{${string}}`;
+
+        /**
          * Optional custom content rendered inside the cell. When the aggregation
         is non-empty, the parent renderer renders these controls in place of
         the default `title` / `subtitle` `<span>`s; when empty, the renderer
@@ -322,6 +337,51 @@ declare module "./TablarItem" {
          * @returns Reference to "this" in order to allow method chaining
          */
         setLocked(locked: boolean): this;
+
+        // property: present
+
+        /**
+         * Gets current value of property "present".
+         *
+         * Whether this item takes part in the grid at all. A
+        non-present item is not rendered, is not a collision
+        occupant, is not a drop target, and is not reachable by
+        keyboard navigation.
+        
+        Expresses an existence condition that position alone cannot:
+        `ManagedObject#validateProperty` maps a bound `null` to the
+        property default, so an unplaced item binds to column 1,
+        row 1 along with every other unplaced item. Bind
+        `present="{= ${somePosition} !== null }"` to keep those off
+        the grid instead. Default `true`. Bindable.
+         *
+         * Default value is: true
+         * @returns Value of property "present"
+         */
+        getPresent(): boolean;
+
+        /**
+         * Sets a new value for property "present".
+         *
+         * Whether this item takes part in the grid at all. A
+        non-present item is not rendered, is not a collision
+        occupant, is not a drop target, and is not reachable by
+        keyboard navigation.
+        
+        Expresses an existence condition that position alone cannot:
+        `ManagedObject#validateProperty` maps a bound `null` to the
+        property default, so an unplaced item binds to column 1,
+        row 1 along with every other unplaced item. Bind
+        `present="{= ${somePosition} !== null }"` to keep those off
+        the grid instead. Default `true`. Bindable.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: true
+         * @param [present=true] New value for property "present"
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        setPresent(present: boolean): this;
 
         // aggregation: content
 

@@ -51,6 +51,8 @@ export interface TablarDragResult {
  */
 type TablarRendererApi = {
 	_getFocusedItemIndex(): number;
+	/** Items that take part in the grid: everything but the absent ones. */
+	_getVisibleItems(): TablarItem[];
 };
 
 /**
@@ -92,6 +94,14 @@ export default class Tablar extends Control {
 		library: "ui5.misc.util",
 		dnd: { draggable: false, droppable: true },
 		properties: {
+			/**
+			 * Domain key of the grid, which is this control's own identity
+			 * in the consumer's model. The library does not interpret it;
+			 * it exists so a drop handler committing against a service can
+			 * name the destination grid without plumbing the key out of
+			 * band.
+			 */
+			key: { type: "string", group: "Data", defaultValue: "" },
 			width: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "" },
 			height: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "" },
 			columns: { type: "int", group: "Dimension", defaultValue: 1 },
@@ -162,6 +172,20 @@ export default class Tablar extends Control {
 			 */
 			dropFilter: { type: "function", group: "Behavior", defaultValue: null },
 			dropSwapEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
+			/**
+			 * Whether a committed drop writes the new positions onto the
+			 * items. Default `true`, the behavior this control has always
+			 * had: the dragged item and any displaced occupant get
+			 * `setColumn` / `setRow` as soon as the drop resolves.
+			 *
+			 * Set `false` when the bound entity is not updatable. The
+			 * `dropRequested` and `drop` events still fire with the
+			 * resolved destination, and the consumer commits through
+			 * whatever write the service does offer, then refreshes the
+			 * binding. Without it, a read-only service forces the consumer
+			 * to revert the control's own write on every drop.
+			 */
+			dragDropAutoUpdate: { type: "boolean", group: "Behavior", defaultValue: true },
 			/** Whether to show a debug grid overlay visualizing all cell positions */
 			showGrid: { type: "boolean", group: "Behavior", defaultValue: false },
 		},
@@ -392,6 +416,16 @@ export default class Tablar extends Control {
 	}
 
 	/**
+	 * Items that take part in the grid. A non-present item is excluded
+	 * everywhere at once: rendering, collision occupancy, drop targeting
+	 * and keyboard navigation all read this list, so its index is also the
+	 * index the renderer's roving tabindex uses.
+	 */
+	private _getVisibleItems(): TablarItem[] {
+		return this.getItems().filter((item) => item.getPresent());
+	}
+
+	/**
 	 * Bridge accessor used by the renderer only. Underscore-prefixed to
 	 * signal private-by-convention; the `TablarRendererApi` structural
 	 * type lets the renderer call it without an unsafe cast.
@@ -402,6 +436,7 @@ export default class Tablar extends Control {
 		if (!this._rendererApi) {
 			this._rendererApi = {
 				_getFocusedItemIndex: () => this._focusedItemIndex,
+				_getVisibleItems: () => this._getVisibleItems(),
 			};
 		}
 		return this._rendererApi;
@@ -479,7 +514,7 @@ export default class Tablar extends Control {
 			rowSpan,
 			this.getColumns(),
 			this.getRows(),
-			this.getItems(),
+			this._getVisibleItems(),
 			excludeId,
 		);
 		return { fits, collidingItems: occupyingItems };
@@ -531,7 +566,7 @@ export default class Tablar extends Control {
 		this._dropIndicatorState = undefined;
 		this._lastAnnouncedIndicator = undefined;
 
-		const items = this.getItems();
+		const items = this._getVisibleItems();
 		if (items.length > 0) {
 			this._focusedItemIndex = Math.min(this._focusedItemIndex, items.length - 1);
 		} else {
@@ -630,7 +665,7 @@ export default class Tablar extends Control {
 
 		const nativeEvent = (event.originalEvent ?? event) as Event;
 
-		const hitItem = this.getItems().find((it) => it.getDomRef()?.contains(target));
+		const hitItem = this._getVisibleItems().find((it) => it.getDomRef()?.contains(target));
 
 		if (hitItem) {
 			event.setMarked?.();
@@ -836,7 +871,7 @@ export default class Tablar extends Control {
 			draggedItem.getRowSpan(),
 			this.getColumns(),
 			this.getRows(),
-			this.getItems(),
+			this._getVisibleItems(),
 			draggedItem.getId(),
 		);
 		const { action, swapPos } = this._resolveDropAction(draggedItem, targetCol, targetRow);
@@ -859,7 +894,7 @@ export default class Tablar extends Control {
 	): { action: DropAction; swapPos?: { column: number; row: number } } {
 		const colSpan = draggedItem.getColumnSpan();
 		const rowSpan = draggedItem.getRowSpan();
-		const items = this.getItems();
+		const items = this._getVisibleItems();
 		const cols = this.getColumns();
 		const rows = this.getRows();
 
@@ -1022,6 +1057,7 @@ export default class Tablar extends Control {
 		action: Exclude<DropAction, "blocked">,
 		swapPos?: { column: number; row: number },
 	): void {
+		if (!this.getDragDropAutoUpdate()) return;
 		if (action === "swap" && occupying[0]) {
 			const occTargetCol = swapPos?.column ?? draggedItem.getColumn();
 			const occTargetRow = swapPos?.row ?? draggedItem.getRow();
@@ -1199,7 +1235,7 @@ export default class Tablar extends Control {
 
 	/** Moves focus to the item at `index`. Roving tabindex is handled by {@link NoNavigationItemDelegate}. */
 	private _focusItem(index: number): void {
-		const items = this.getItems();
+		const items = this._getVisibleItems();
 		if (index < 0 || index >= items.length) return;
 
 		const nextDom = items[index].getDomRef();
@@ -1224,7 +1260,7 @@ export default class Tablar extends Control {
 	private _navigateDirection(deltaCol: number, deltaRow: number): void {
 		const isVertical = deltaRow !== 0;
 
-		const items = this.getItems();
+		const items = this._getVisibleItems();
 		const focused = items[this._focusedItemIndex];
 		if (!focused) return;
 
@@ -1297,7 +1333,7 @@ export default class Tablar extends Control {
 	 * the Tablar too; those belong to that control.
 	 */
 	private _isCellEvent(event: jQuery.Event): boolean {
-		return this.getItems().some((it) => it.getDomRef() === event.target);
+		return this._getVisibleItems().some((it) => it.getDomRef() === event.target);
 	}
 
 	onsapright(event: jQuery.Event): void {
@@ -1354,7 +1390,7 @@ export default class Tablar extends Control {
 	onsapend(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
-		this._focusItem(this.getItems().length - 1);
+		this._focusItem(this._getVisibleItems().length - 1);
 	}
 
 	onsapspace(event: jQuery.Event & MarkedEvent): void {
@@ -1375,7 +1411,7 @@ export default class Tablar extends Control {
 			return;
 		}
 
-		const items = this.getItems();
+		const items = this._getVisibleItems();
 		const focused = items[this._focusedItemIndex];
 		if (!focused) return;
 		if (focused.getLocked()) return;
@@ -1424,7 +1460,7 @@ export default class Tablar extends Control {
 		if (event.isMarked?.()) return;
 		const target = event.target as HTMLElement | undefined;
 		if (!target) return;
-		const item = this.getItems().find((it) => it.getDomRef() === target);
+		const item = this._getVisibleItems().find((it) => it.getDomRef() === target);
 		if (!item) return;
 
 		this.firePress({
@@ -1534,7 +1570,7 @@ export default class Tablar extends Control {
 		});
 
 		// Restore focus on the (possibly moved) dragged item
-		this._focusItem(this.getItems().indexOf(draggedItem));
+		this._focusItem(this._getVisibleItems().indexOf(draggedItem));
 
 		if (result.success) {
 			this._announce(
@@ -1558,7 +1594,7 @@ export default class Tablar extends Control {
 		this.fireDragEnd({ draggedItem, browserEvent: keyboardEvent });
 
 		// Restore focus to the source item
-		this._focusItem(this.getItems().indexOf(draggedItem));
+		this._focusItem(this._getVisibleItems().indexOf(draggedItem));
 	}
 
 	exit(): void {
