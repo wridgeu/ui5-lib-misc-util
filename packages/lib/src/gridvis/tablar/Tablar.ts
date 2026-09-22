@@ -69,9 +69,10 @@ type TablarRendererApi = {
  *
  * ## Drag-drop binding hazards
  *
- * Tablar always commits a successful drop by calling `setColumn` / `setRow`
- * imperatively; there is no `dragDropAutoUpdate` toggle. With a TwoWay
- * OData binding that triggers a PATCH before any server confirmation. See
+ * With `dragDropAutoUpdate` left at its default `true`, Tablar commits a
+ * successful drop by calling `setColumn` / `setRow` imperatively. With a
+ * TwoWay OData binding that triggers a PATCH before any server
+ * confirmation; set the property to `false` to suppress the write. See
  * [Data binding hazards](../../../README.md#data-binding-hazards) for the
  * `dropRequested.preventDefault()` pattern that suppresses the imperative
  * write so the consumer can commit only after the server confirms.

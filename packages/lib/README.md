@@ -1421,7 +1421,7 @@ Nesting is named by domain key, not by control reference, which is what makes it
 
 A duplicate `key` is logged and the first item declaring it wins. Every member of a cycle resolves to a descendant of itself, so a cycle disbands entirely rather than one arbitrary link breaking, which keeps the outcome independent of aggregation order. Cycles and self-references are logged, never thrown: a bound property receives values in whatever order the model applies them, so a cycle existing only between two binding updates must not tear down the view.
 
-**Drag-and-drop across frames.** `dropRequested` and `drop` carry `sourceParent: AdvancedTablarItem | undefined` and `targetParent: AdvancedTablarItem | undefined`, where `undefined` denotes the root tablar's frame, plus `targetParentKey` (and `sourceParentKey` on `drop`) carrying the same frames as domain keys. `targetColumn` / `targetRow` are interpreted in the destination frame: the root grid when `targetParent` is `undefined`, or `targetParent`'s inner grid otherwise. Within-frame drops resolve to `"move"`, `"swap"`, or `"blocked"`. Cross-frame drops resolve to `"stack"` when the destination is any container item and to `"unstack"` when the destination is the root frame. Atomic items reject incoming children (resolved as `"blocked"`). A drop that would make a container its own ancestor is rejected with `"blocked"` before any commit.
+**Drag-and-drop across frames.** Both `dropRequested` and `drop` carry `targetParent: AdvancedTablarItem | undefined` and `targetParentKey`, where `undefined` denotes the root tablar's frame. `drop` additionally carries `sourceParent` and `sourceParentKey`, naming the frame the item came from. `targetColumn` / `targetRow` are interpreted in the destination frame: the root grid when `targetParent` is `undefined`, or `targetParent`'s inner grid otherwise. Within-frame drops resolve to `"move"`, `"swap"`, or `"blocked"`. Cross-frame drops resolve to `"stack"` when the destination is any container item and to `"unstack"` when the destination is the root frame. Atomic items reject incoming children (resolved as `"blocked"`). A drop that would make a container its own ancestor is rejected with `"blocked"` before any commit.
 
 Prefer the keys over the control references for anything that outlives the handler. A model refresh destroys and recreates every item clone, so a captured `AdvancedTablarItem` can be pointing at a destroyed element by the time an asynchronous commit resolves; a string key cannot.
 
@@ -1488,7 +1488,9 @@ Both renderers also log an item whose `column` or `row` sits at or below the fir
 
 ```typescript
 tablar.attachDrop((event) => {
-	if (event.getParameter("action") === "blocked") return;
+	// A vetoed drop still fires `drop` carrying the *resolved* action, so
+	// `result.success` is the commit gate - `action` alone is not.
+	if (!(event.getParameter("result") as AdvancedTablarDragResult)?.success) return;
 	const dragged = event.getParameter("draggedItem") as AdvancedTablarItem;
 	const targetParentKey = event.getParameter("targetParentKey")!;
 	void backend.commitMove(dragged.getKey(), targetParentKey).then((ok) => {
@@ -1509,7 +1511,7 @@ The keys are read before the asynchronous call rather than inside the callback, 
 
 `dropRequested` is the synchronous veto channel: call `event.preventDefault()` to block the gesture before any backend call.
 
-For a runnable demo with a multi-level HU tree (pallet, carton, tote) and a backend-delay simulator, see [demo-app README § advancedtablar > nested stacking](../demo-app/README.md#advancedtablar--nested-stacking).
+For a runnable demo with a multi-level HU tree (pallet, carton, tote) bound to a read-only service, see [demo-app README § advancedtablar > nested stacking](../demo-app/README.md#advancedtablar--nested-stacking).
 
 #### State styling
 
@@ -1731,7 +1733,7 @@ Header paths: property-driven via `title` / `subtitle` / `headerTextAlign`, or a
 
 `TablarItem` has no `rotation` property. Use `AdvancedTablar` / `AdvancedTablarItem` if rotation is required.
 
-> **Note:** `Tablar` always auto-commits position changes on drop. There is no `dragDropAutoUpdate` toggle. Consumers observe the committed position via the `drop` event or two-way binding propagation.
+> **Note:** `Tablar` auto-commits position changes on drop while `dragDropAutoUpdate` is `true` (the default). Consumers observe the committed position via the `drop` event or two-way binding propagation.
 
 #### State styling
 
@@ -1833,7 +1835,7 @@ Set `--ui5MiscUtilTablarCell-focusOutline` to `none` from consumer CSS to disabl
 `Tablar` binds against the same `OP_HANDLINGUNIT_0001`-shaped V4 service as `AdvancedTablar` (see [§ AdvancedTablar / Binding against OData V4 (EWM)](#binding-against-odata-v4-ewm-1)). The mapping carries over with two deltas:
 
 - `TablarItem` has no `rotation` property; rotation fields are not bound.
-- `Tablar` always auto-commits position changes on drop. There is no `dragDropAutoUpdate` toggle; TwoWay bindings on `column` / `row` always propagate. Server-confirmed flows still gate via `dropRequested` `preventDefault`.
+- `Tablar` auto-commits position changes on drop while `dragDropAutoUpdate` is `true` (the default), and TwoWay bindings on `column` / `row` propagate that write. Set it to `false`, or gate via `dropRequested` `preventDefault`, for server-confirmed flows.
 
 <a id="gridvis-chooser"></a>
 
@@ -2639,7 +2641,7 @@ public async onCellDrop(event: AdvancedTablar$DropEvent): Promise<void> {
 }
 ```
 
-`Tablar` exposes no `dragDropAutoUpdate` knob: a successful `dropRequested` always writes the new position via `setColumn` / `setRow` (and the displaced item's positions on swap). To keep the model out of sync until the server confirms, call `event.preventDefault()` synchronously inside `dropRequested`, run the mutator, and then commit the position from your own code on success:
+With `dragDropAutoUpdate` at its default `true`, a successful `dropRequested` writes the new position via `setColumn` / `setRow` (and the displaced item's positions on swap). To hold the model until the server confirms, either set `dragDropAutoUpdate="false"`, or call `event.preventDefault()` synchronously inside `dropRequested`, run the mutator, and commit from your own code on success:
 
 ```typescript
 public onTablarDropRequested(event: Tablar$DropRequestedEvent): void {

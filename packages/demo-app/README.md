@@ -1971,7 +1971,7 @@ If any of the above are needed, reach for `AdvancedTablar`. If you also need com
 
 ### Known gotchas
 
-- `Tablar` auto-commits position changes on drop. There is no `dragDropAutoUpdate` toggle. Observe via the `drop` event or two-way binding propagation.
+- `Tablar` auto-commits position changes on drop while `dragDropAutoUpdate` is `true` (the default). Observe via the `drop` event or two-way binding propagation.
 - `dropFilter` signature differs from `AdvancedTablar`: `(draggedItem, col, row, occupyingItems) => boolean`. Tablar has no cascade, so no `displacedPlacements` parameter.
 - CSS variable namespace is `--ui5MiscUtilTablar-*` / `--ui5MiscUtilTablarCell-*`, distinct from AdvancedTablar's `--ui5MiscUtilAdvancedTablar-*`.
 

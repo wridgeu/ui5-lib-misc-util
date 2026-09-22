@@ -136,15 +136,6 @@ interface FrameRenderContext {
 }
 
 /**
- * One cell.
- *
- * role=listitem with posinset/setsize. aria-label is not reliably read on
- * listitem across AT (see NVDA #10324), so state is announced via a
- * visually-hidden span inside the cell body and title is the visible cell
- * content. This keeps the accessible name content-based, which is
- * consistently honoured by AT.
- */
-/**
  * Warns when a rendered item sits at or below the first grid line of its
  * frame. `grid-column: 0` is not valid CSS grammar and a negative line
  * counts from the far edge, so either silently renders somewhere the data
@@ -164,6 +155,15 @@ function warnOnOutOfRangePosition(item: AdvancedTablarItem): void {
 	);
 }
 
+/**
+ * One cell.
+ *
+ * role=listitem with posinset/setsize. aria-label is not reliably read on
+ * listitem across AT (see NVDA #10324), so state is announced via a
+ * visually-hidden span inside the cell body and title is the visible cell
+ * content. This keeps the accessible name content-based, which is
+ * consistently honoured by AT.
+ */
 function renderItemCell(
 	rm: RenderManager,
 	ctx: CellRenderContext,

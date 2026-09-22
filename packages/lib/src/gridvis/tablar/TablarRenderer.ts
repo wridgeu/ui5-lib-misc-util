@@ -32,12 +32,6 @@ function safeTrack(value: string): string {
 }
 
 /**
- * Clamps the visual anchor and span to the grid bounds so a misconfigured
- * item never paints past the explicit tracks (which would let CSS Grid
- * auto-create implicit tracks and let the cell visually overflow). Item data
- * is left unchanged; only the rendered position and span are reduced.
- */
-/**
  * Warns when a rendered item sits at or below the first grid line.
  * `grid-column: 0` is not valid CSS grammar and a negative line counts
  * from the far edge, so either silently renders somewhere the data did
@@ -57,6 +51,12 @@ function warnOnOutOfRangePosition(item: TablarItem): void {
 	);
 }
 
+/**
+ * Clamps the visual anchor and span to the grid bounds so a misconfigured
+ * item never paints past the explicit tracks (which would let CSS Grid
+ * auto-create implicit tracks and let the cell visually overflow). Item data
+ * is left unchanged; only the rendered position and span are reduced.
+ */
 function clampItemRect(
 	item: TablarItem,
 	columns: number,
