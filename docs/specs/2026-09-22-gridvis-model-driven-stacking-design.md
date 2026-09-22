@@ -3,6 +3,7 @@ status: approved
 date: 2026-09-22
 issue: 105
 supersedes: ./2026-05-05-advancedtablar-nested-stacking-design.md
+note: The carried-over locked semantics (line 54) are now settled. `locked` is positional only; a locked container still admits `stack` drops and its children can still leave. Sealing is a consumer rule vetoed in `dropRequested`. The predecessor spec's note left this open.
 ---
 
 # gridvis: model-driven stacking and binding against a read-only service

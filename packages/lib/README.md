@@ -1435,13 +1435,7 @@ Prefer the keys over the control references for anything that outlives the handl
 
 **Sealing a container.** `locked` is positional: it governs whether the item itself can be picked up, chosen as a swap target, or displaced. It does not freeze membership. A locked container still admits `"stack"` drops and its children can still be dragged out.
 
-That split is deliberate, for two reasons.
-
-The domain carries a _set_ of independently-set statuses rather than one flag — EWM blocks an HU's movement and its content changes under separate statuses, so "movable but sealed" and "pinned but fillable" are both real states. Any single boolean collapses them.
-
-More to the point, this control models the nesting, not the warehouse. It has no notion of stock: a container's stock shows up as text properties on the cell, and the items it nests are HUs. So the control has no basis on which to decide that a given container is sealed, and it should not pretend otherwise by encoding one domain status as a property. The consumer holds the model, so the consumer decides — which is also where membership rules want to live, since in practice they are rarely a boolean (depth caps and HU-type compatibility are the common cases). This matches `sap.ui.core.dnd.DropInfo`, which puts admission in the `dragEnter` event rather than in a flag.
-
-Veto in `dropRequested`, which carries the destination frame as both a control reference and a domain key:
+The control models the nesting, not the warehouse, so it has no basis for deciding a container is sealed — and membership rules are rarely a boolean anyway: depth caps and type compatibility are the common cases, and a rule needing the backend's opinion cannot be a property at all. Seal in `dropRequested`, which carries the destination frame as both a control reference and a domain key:
 
 ```js
 onDropRequested(event) {
@@ -1453,11 +1447,14 @@ onDropRequested(event) {
 }
 ```
 
-Cap nesting depth the same way — `getStackAncestors().length` on the destination is the depth it would land at:
+Cap nesting depth the same way. `getStackAncestors().length` is the destination container's own depth, so the dropped item lands one level below it:
 
 ```js
+// Refuse anything deeper than two levels of nesting.
 if (event.getParameter("targetParent")?.getStackAncestors().length >= 2) event.preventDefault();
 ```
+
+The veto is synchronous. When the rule needs a server round-trip, gate the commit instead — see **Backend-gated commits** below.
 
 **Binding nesting from a model.** The whole tree comes from one flat collection plus its parent column. Nothing is wired after the fact:
 
