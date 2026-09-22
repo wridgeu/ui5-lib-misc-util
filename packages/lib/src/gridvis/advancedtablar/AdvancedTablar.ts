@@ -2176,14 +2176,13 @@ export default class AdvancedTablar extends Control {
 		}
 
 		const tracks = this._readGridTracks(gridRef);
-		const pos = this._pixelToLogical(
-			gridRef,
-			browserEvent.clientX,
-			browserEvent.clientY,
-			tracks,
-		);
+		const grab = this._pointToFrameCell(browserEvent.clientX, browserEvent.clientY, tracks);
+		if (!grab) return;
 
-		dragSession.setComplexData("advancedtablarStartPos", pos);
+		dragSession.setComplexData("advancedtablarStartPos", {
+			column: grab.column,
+			row: grab.row,
+		});
 		dragSession.setComplexData("advancedtablarDraggedControl", draggedControl);
 		// Cache the parsed tracks so _onDragOver / _onDrop can skip the
 		// forced-sync-layout caused by getComputedStyle on every mouse event.
@@ -2603,40 +2602,63 @@ export default class AdvancedTablar extends Control {
 	 * source rect lives in a different coordinate space, so the offset is
 	 * dropped and the item lands where the cursor is.
 	 */
+	/**
+	 * Maps a viewport point to a cell in whichever frame lies under it,
+	 * together with that frame's container (`null` for the root frame).
+	 * Falls back to the root grid when the point misses every frame, which
+	 * keeps the "drop near the grid" affordance working.
+	 *
+	 * Both ends of a drag go through here so the grab cell and the drop cell
+	 * are always expressed in the same coordinate space. A nested item's
+	 * `column` / `row` are inner-frame values, so mapping the grab point
+	 * against the root grid would make the drag offset a subtraction across
+	 * two different spaces.
+	 */
+	private _pointToFrameCell(
+		clientX: number,
+		clientY: number,
+		cachedTracks?: ReturnType<AdvancedTablar["_readGridTracks"]>,
+	): {
+		parent: AdvancedTablarItem | null;
+		column: number;
+		row: number;
+		inTracks: boolean;
+	} | null {
+		const hit = this._findFrameAt(clientX, clientY);
+		const parent = hit?.parent ?? null;
+		const gridEl = (hit?.gridEl ?? this._getGridDomRef() ?? null) as HTMLElement | null;
+		if (!gridEl) return null;
+		// The cached tracks describe the root grid only; an inner frame
+		// relayouts as its children resize, so re-read it on the spot.
+		const pos = parent
+			? this._pixelToLogical(gridEl, clientX, clientY, undefined, {
+					columns: parent.getInnerColumns(),
+					rows: parent.getInnerRows(),
+					rotation: 0,
+				})
+			: this._pixelToLogical(gridEl, clientX, clientY, cachedTracks);
+		return { parent, column: pos.column, row: pos.row, inTracks: pos.inTracks };
+	}
+
 	private _resolveDropCell(
 		dragSession: DragSession,
 		browserEvent: MouseEvent,
 		draggedControl: AdvancedTablarItem,
 	): { targetParent: AdvancedTablarItem | null; targetCol: number; targetRow: number } | null {
-		// Falls back to the root grid when the point lands outside any frame
-		// (gutter, header), keeping the "drop near grid" affordance working.
-		const hit = this._findFrameAt(browserEvent.clientX, browserEvent.clientY);
-		const targetParent = hit?.parent ?? null;
-		const gridRef = (hit?.gridEl ?? this._getGridDomRef() ?? null) as HTMLElement | null;
-		if (!gridRef) return null;
-
 		const startPos = dragSession.getComplexData("advancedtablarStartPos") as
 			| { column: number; row: number }
 			| undefined;
 		if (!startPos) return null;
 
-		// The cached tracks describe the root grid only; an inner frame
-		// relayouts as its children resize, so re-read it on the spot.
-		const dropPos = targetParent
-			? this._pixelToLogical(gridRef, browserEvent.clientX, browserEvent.clientY, undefined, {
-					columns: targetParent.getInnerColumns(),
-					rows: targetParent.getInnerRows(),
-					rotation: 0,
-				})
-			: this._pixelToLogical(
-					gridRef,
-					browserEvent.clientX,
-					browserEvent.clientY,
-					dragSession.getComplexData("advancedtablarGridTracks") as
-						| ReturnType<AdvancedTablar["_readGridTracks"]>
-						| undefined,
-				);
-		if (!dropPos.inTracks) return null;
+		const dropPos = this._pointToFrameCell(
+			browserEvent.clientX,
+			browserEvent.clientY,
+			dragSession.getComplexData("advancedtablarGridTracks") as
+				| ReturnType<AdvancedTablar["_readGridTracks"]>
+				| undefined,
+		);
+		if (!dropPos?.inTracks) return null;
+		const targetParent = dropPos.parent;
 
 		const isCrossFrame = this._getStackParentItem(draggedControl) !== targetParent;
 		const offset = isCrossFrame

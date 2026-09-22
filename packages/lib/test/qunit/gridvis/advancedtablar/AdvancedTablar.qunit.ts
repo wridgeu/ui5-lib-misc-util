@@ -6572,6 +6572,67 @@ QUnit.module("AdvancedTablar - frame keys and commit policy", {
 
 type DropInternals = { _onDrop(event: { getParameter(name: string): unknown }): void };
 
+// Regression: the grab cell was always mapped against the ROOT grid, but
+// a nested item's own column/row are inner-frame coordinates. The drag
+// offset subtracted one from the other, so dragging a nested child inside
+// its own container resolved to the wrong cell - blocked, or committed
+// somewhere the user did not aim.
+QUnit.test(
+	"dragstart records the grab cell in the dragged item's own frame",
+	async (assert: Assert) => {
+		// Root column 3 so the container's inner (1,1) and the root cell under
+		// it are different coordinates; at root (1,1) the bug is invisible.
+		const container = createItem({
+			key: "container",
+			column: 3,
+			row: 1,
+			columnSpan: 2,
+			rowSpan: 2,
+			innerColumns: 2,
+			innerRows: 2,
+		});
+		const child = createItem({ key: "child", column: 1, row: 1 });
+		const t = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			dragDropEnabled: true,
+			width: "800px",
+			height: "600px",
+			items: [container, child],
+		});
+		child.setStackParentKey(container.getKey());
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const rect = (child.getDomRef() as HTMLElement).getBoundingClientRect();
+		let startPos: { column: number; row: number } | undefined;
+		const event = {
+			getParameter(name: string): unknown {
+				if (name === "target") return child;
+				if (name === "browserEvent")
+					return {
+						clientX: rect.left + rect.width / 2,
+						clientY: rect.top + rect.height / 2,
+					};
+				if (name === "dragSession")
+					return {
+						setComplexData(key: string, value: unknown): void {
+							if (key === "advancedtablarStartPos")
+								startPos = value as { column: number; row: number };
+						},
+					};
+				return undefined;
+			},
+			preventDefault() {},
+		};
+		(t as unknown as { _onDragStart(e: typeof event): void })._onDragStart(event);
+
+		assert.strictEqual(startPos?.column, 1, "Grab column is the inner-frame column");
+		assert.strictEqual(startPos?.row, 1, "Grab row is the inner-frame row");
+		t.destroy();
+	},
+);
+
 /** Centre of the frame grid's cell at 1-based (column, row). */
 function cellCentre(grid: HTMLElement, column: number, row: number, columns: number, rows: number) {
 	const rect = grid.getBoundingClientRect();
