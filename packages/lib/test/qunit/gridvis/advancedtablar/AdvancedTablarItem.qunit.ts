@@ -4,6 +4,12 @@ import AdvancedTablarItem, {
 	type $AdvancedTablarItemSettings,
 } from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarItem";
 
+// Assert on keys, never on control references: wdio-qunit-service
+// serialises the actual value on failure, and a control's object graph is
+// cyclic - the whole suite then reports no per-test detail. Mirrors the
+// helper in AdvancedTablar.qunit.ts.
+const keysOf = (items: AdvancedTablarItem[]): string[] => items.map((it) => it.getKey());
+
 function createItem(settings?: $AdvancedTablarItemSettings) {
 	return new AdvancedTablarItem(settings);
 }
@@ -126,7 +132,7 @@ QUnit.test("isContainer reflects innerColumns/innerRows", (assert: Assert) => {
 
 QUnit.test("getStackChildren returns empty when no UI5 parent", (assert: Assert) => {
 	const item = createItem({ key: "orphan" });
-	assert.deepEqual(item.getStackChildren(), [], "Empty without a UI5 parent");
+	assert.deepEqual(keysOf(item.getStackChildren()), [], "Empty without a UI5 parent");
 	item.destroy();
 });
 
@@ -192,8 +198,12 @@ QUnit.test(
 
 		a.setStackParentKey("a");
 
-		assert.deepEqual(a.getStackAncestors(), [], "Self-reference leaves the item at root level");
-		assert.deepEqual(a.getStackChildren(), [], "The item is not its own child");
+		assert.deepEqual(
+			keysOf(a.getStackAncestors()),
+			[],
+			"Self-reference leaves the item at root level",
+		);
+		assert.deepEqual(keysOf(a.getStackChildren()), [], "The item is not its own child");
 		const call = warningStub.getCalls().find((c) => String(c.args[0]).includes("names itself"));
 		assert.ok(call, "Log.warning reports the self-reference");
 		assert.ok(String(call!.args[0]).includes("'a'"), "Warning names the offending key");
@@ -223,9 +233,9 @@ QUnit.test(
 		// whole cycle disbands rather than one arbitrary link breaking. That
 		// makes the outcome independent of aggregation order, which matters
 		// when the values arrive from a binding.
-		assert.deepEqual(a.getStackAncestors(), [], "a drops to root");
-		assert.deepEqual(b.getStackAncestors(), [], "b drops to root");
-		assert.deepEqual(c.getStackAncestors(), [], "c drops to root");
+		assert.deepEqual(keysOf(a.getStackAncestors()), [], "a drops to root");
+		assert.deepEqual(keysOf(b.getStackAncestors()), [], "b drops to root");
+		assert.deepEqual(keysOf(c.getStackAncestors()), [], "c drops to root");
 		const call = warningStub.getCalls().find((x) => String(x.args[0]).includes("cycle"));
 		assert.ok(call, "Log.warning reports the cycle");
 		assert.ok(
@@ -245,7 +255,11 @@ QUnit.test("a key naming nothing resolves to the root frame", (assert: Assert) =
 	// service whose parent column is always populated names its frame.
 	child.setStackParentKey("no-such-item");
 
-	assert.deepEqual(child.getStackAncestors(), [], "Unmatched key leaves the item at root");
+	assert.deepEqual(
+		keysOf(child.getStackAncestors()),
+		[],
+		"Unmatched key leaves the item at root",
+	);
 	tablar.destroy();
 });
 
@@ -257,7 +271,7 @@ QUnit.test("a key naming the owning tablar resolves to the root frame", (assert:
 
 	child.setStackParentKey("TRAY-1");
 
-	assert.deepEqual(child.getStackAncestors(), [], "The tablar's own key means root");
+	assert.deepEqual(keysOf(child.getStackAncestors()), [], "The tablar's own key means root");
 	tablar.destroy();
 });
 
@@ -269,10 +283,10 @@ QUnit.test("an empty key places the item at root level", (assert: Assert) => {
 	tablar.addItem(child);
 
 	child.setStackParentKey("p");
-	assert.deepEqual(parent.getStackChildren(), [child], "Child adopted");
+	assert.deepEqual(keysOf(parent.getStackChildren()), [child.getKey()], "Child adopted");
 	child.setStackParentKey("");
-	assert.deepEqual(parent.getStackChildren(), [], "Emptying the key releases the child");
-	assert.deepEqual(child.getStackAncestors(), [], "Child is back at root level");
+	assert.deepEqual(keysOf(parent.getStackChildren()), [], "Emptying the key releases the child");
+	assert.deepEqual(keysOf(child.getStackAncestors()), [], "Child is back at root level");
 	tablar.destroy();
 });
 
@@ -287,11 +301,15 @@ QUnit.test("resolution is scoped to the owning tablar", (assert: Assert) => {
 	child.setStackParentKey("p");
 
 	assert.deepEqual(
-		child.getStackAncestors(),
+		keysOf(child.getStackAncestors()),
 		[],
 		"A key index only covers its own tablar's items, so a foreign parent never resolves",
 	);
-	assert.deepEqual(parent.getStackChildren(), [], "And the foreign child is never adopted");
+	assert.deepEqual(
+		keysOf(parent.getStackChildren()),
+		[],
+		"And the foreign child is never adopted",
+	);
 	tablarA.destroy();
 	tablarB.destroy();
 });
@@ -310,8 +328,16 @@ QUnit.test(
 
 		child.setStackParentKey("dup");
 
-		assert.deepEqual(first.getStackChildren(), [child], "The first item with the key wins");
-		assert.deepEqual(second.getStackChildren(), [], "The later duplicate adopts nothing");
+		assert.deepEqual(
+			keysOf(first.getStackChildren()),
+			[child.getKey()],
+			"The first item with the key wins",
+		);
+		assert.deepEqual(
+			keysOf(second.getStackChildren()),
+			[],
+			"The later duplicate adopts nothing",
+		);
 		const call = warningStub
 			.getCalls()
 			.find((c) => String(c.args[0]).includes("duplicate item key"));
@@ -330,7 +356,7 @@ QUnit.test("a non-present item takes no part in stack relations", (assert: Asser
 	child.setStackParentKey("p");
 
 	child.setProperty("present", false);
-	assert.deepEqual(parent.getStackChildren(), [], "An absent child is not reported");
+	assert.deepEqual(keysOf(parent.getStackChildren()), [], "An absent child is not reported");
 	assert.deepEqual(
 		child.getStackAncestors().map((it) => it.getKey()),
 		["p"],
@@ -338,6 +364,10 @@ QUnit.test("a non-present item takes no part in stack relations", (assert: Asser
 	);
 
 	child.setProperty("present", true);
-	assert.deepEqual(parent.getStackChildren(), [child], "Present again, adopted again");
+	assert.deepEqual(
+		keysOf(parent.getStackChildren()),
+		[child.getKey()],
+		"Present again, adopted again",
+	);
 	tablar.destroy();
 });
