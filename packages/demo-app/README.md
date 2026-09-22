@@ -1740,80 +1740,157 @@ For responsive layouts where the grid must fit a variable-width container, set `
 
 ## advancedtablar > nested stacking
 
-EWM-shaped pack and unpack with nested coordinate frames. A pallet declares an inner grid that holds cartons; a carton declares its own inner grid that holds totes. Each frame is the same control recursing: `AdvancedTablarItem` with `innerColumns > 1` or `innerRows > 1` becomes a container, and items whose `stackParent` association points at it land in its inner frame. Drag-and-drop crosses frames: dragging a tote from one carton into a sibling carton fires `drop` with `action: "stack"`, dragging it back out to the pallet fires `action: "unstack"`. The library enforces acyclicity (a container cannot be packed into one of its own descendants) and rejects atomic items as stack targets. See [lib README § Stacking (nested HU-in-HU)](../lib/README.md#stacking-nested-hu-in-hu) for the API contract.
+EWM-shaped pack and unpack with nested coordinate frames, bound against a read-only handling-unit service. A pallet declares an inner grid that holds cartons; a carton declares its own inner grid that holds totes. Each frame is the same control recursing: `AdvancedTablarItem` with `innerColumns > 1` or `innerRows > 1` becomes a container, and items whose `stackParentKey` names its `key` land in its inner frame. Drag-and-drop crosses frames: dragging a tote from one carton into a sibling carton fires `drop` with `action: "stack"`, dragging it back out to the pallet fires `action: "unstack"`. Atomic items are rejected as stack targets, and a drop that would pack a container into one of its own descendants is blocked. See [lib README § Stacking (nested HU-in-HU)](../lib/README.md#stacking-nested-hu-in-hu) for the API contract.
 
 **Demo view:** [`view/GridvisAdvancedTablarStacking.view.xml`](webapp/view/GridvisAdvancedTablarStacking.view.xml) · [`controller/GridvisAdvancedTablarStacking.controller.ts`](webapp/controller/GridvisAdvancedTablarStacking.controller.ts)
 
-### Recipe: declare the nesting in XML
+**Mock service:** [`mockdata/v2-hu/`](webapp/mockdata/v2-hu/) (`TraySet`, `BoxSet`, `PackOnTray`)
 
-`stackParent` is a `0..1` association, so an XML view can set it from an ID attribute. The demo's HU tree is static, so it is declared entirely in the view and the controller wires nothing:
+### Recipe: nesting from a flat collection
+
+The whole tree comes from one `BoxSet` read. Nesting is a self-referential foreign key on that flat collection, which is how the reviewed service models it, and `stackParentKey` consumes it directly. No post-create pass walks or seeds anything:
 
 ```xml
-<advancedtablar:AdvancedTablarItem id="hu1001" key="HU-1001"
-	column="1" row="1" columnSpan="2" rowSpan="2"
-	title="HU-1001" subtitle="Pallet" state="success"
-	innerColumns="3" innerRows="2" />
-<advancedtablar:AdvancedTablarItem id="hu2001" key="HU-2001"
-	stackParent="hu1001" column="1" row="1"
-	title="HU-2001" subtitle="Carton"
-	innerColumns="2" innerRows="2" />
-<advancedtablar:AdvancedTablarItem id="hu3001" key="HU-3001"
-	stackParent="hu2001" column="1" row="1"
-	title="HU-3001" subtitle="Tote" />
+<advancedtablar:AdvancedTablar id="stackingTablar"
+	key="{v2hu>HandlingUnitUUID}"
+	columns="{v2hu>SizeX}"
+	rows="{v2hu>SizeY}"
+	rotation="{ path: 'v2hu>HandlingUnitOrientation', formatter: '.formatter.trayRotation' }"
+	dragDropEnabled="true"
+	dropSwapEnabled="true"
+	dragDropAutoUpdate="false"
+	dropRequested=".onDropRequested"
+	drop=".onDrop"
+	items="{v2hu>/BoxSet}">
+	<advancedtablar:AdvancedTablarItem
+		key="{v2hu>HandlingUnitUUID}"
+		stackParentKey="{v2hu>EWMHghstLvlHandlingUnitUUID}"
+		column="{v2hu>StartPositionX}"
+		row="{v2hu>StartPositionY}"
+		columnSpan="{v2hu>SizeX}"
+		rowSpan="{v2hu>SizeY}"
+		innerColumns="{v2hu>InnerSizeX}"
+		innerRows="{v2hu>InnerSizeY}"
+		present="{= ${v2hu>StartPositionX} !== null }"
+		title="{v2hu>HandlingUnitExternalID}"
+		subtitle="{v2hu>Product}" />
+</advancedtablar:AdvancedTablar>
 ```
 
-Every item stays a direct child of the tablar's `items` aggregation; `stackParent` decides which frame it renders in. `column` / `row` are read in the frame the item lands in, so `hu2001` at `(1,1)` means the first cell of `hu1001`'s inner grid, not of the root grid.
+The surrounding `VBox` binds the tray element (`{v2hu>/TraySet(guid'...')}`), which is where `key`, `columns`, `rows` and the orientation come from. The items bind the flat `/BoxSet` rather than the tray's `to_Box` navigation on purpose: that navigation only returns boxes whose foreign key is the tray, so nested boxes would be missing and nothing would nest.
 
-The Reset button restores this layout, so the controller snapshots each item's declared placement once in `onInit` rather than keeping a second copy of the nesting table:
+Root-level boxes carry the tray's UUID in `EWMHghstLvlHandlingUnitUUID`, not an empty value. That resolves to the root frame because an unmatched key means root, and because the tablar's own `key` is that same tray UUID. Both routes land in the same place, which is why a service that always populates its parent column needs no client-side normalization.
+
+### Recipe: keep unplaced units off the grid
+
+`HU-4001` exists in `BoxSet` with `StartPositionX` and `StartPositionY` null. Binding `column="{v2hu>StartPositionX}"` alone would silently place it at column 1, row 1, because `ManagedObject#validateProperty` turns a bound null into the property default. Every unplaced unit would pile onto that one cell and the collision engine would then reason about a layout that does not match the data.
+
+```xml
+present="{= ${v2hu>StartPositionX} !== null }"
+```
+
+A non-present item is not rendered, is not a collision occupant, is not a drop target, and is not reachable by keyboard navigation.
+
+### Recipe: commit through a function import
+
+Every entity set on this service is `sap:updatable="false"`, so the documented `TwoWay` + `dragDropAutoUpdate="true"` write-back is unavailable: the PATCH it queues would be rejected. Positions move only through the `PackOnTray` function import.
+
+With `dragDropAutoUpdate="false"` the control writes nothing. The handler reads the destination as a domain key, calls the function import, and refreshes the binding:
 
 ```typescript
-for (const item of this._getTablar().getItems()) {
-	this._initialPlacements.set(item, {
-		stackParent: item.getStackParent(),
-		column: item.getColumn(),
-		row: item.getRow(),
-	});
+public onDrop(event: AdvancedTablar$DropEvent): void {
+	const result = event.getParameter("result") as AdvancedTablarDragResult | undefined;
+	const draggedItem = event.getParameter("draggedItem");
+	const targetColumn = event.getParameter("targetColumn")!;
+	const targetRow = event.getParameter("targetRow")!;
+	const targetParentKey = event.getParameter("targetParentKey")!;
+
+	if (!result?.success || !draggedItem) return;
+	void this._packOnTray(draggedItem.getKey(), targetParentKey, targetColumn, targetRow);
+}
+
+private async _packOnTray(
+	handlingUnitUuid: string,
+	destinationUuid: string,
+	column: number,
+	row: number,
+): Promise<void> {
+	try {
+		await this._getService().callFunction("/PackOnTray", {
+			httpMethod: HTTPMethod.POST,
+			urlParameters: {
+				HandlingUnitUUID: handlingUnitUuid,
+				EWMWarehouse: "1710",
+				Workstation: "WS-01",
+				TrayUUID: destinationUuid,
+				StartPositionX: String(column),
+				StartPositionY: String(row),
+			},
+		});
+		this._getModel().refresh(true);
+	} catch (error) {
+		this._log("PackOnTray failed", (error as Error).message);
+	}
 }
 ```
 
-For a backend-driven scenario where parent references come from the model rather than the view, see [lib README § Stacking (nested HU-in-HU)](../lib/README.md#stacking-nested-hu-in-hu) for the wiring against `getBindingContext()` and the items binding's `change` event.
+`targetParentKey` is what makes this work asynchronously. It is the container HU's UUID for a nested frame and the tray's own for the root frame, and unlike the `targetParent` control reference it survives the refresh, which destroys and recreates every item clone. Reading the keys before the call rather than inside the callback keeps the commit independent of whether those instances are still alive when the response lands.
 
-### Recipe: backend-gated commit
+Because nothing is written client-side, the grid between the drop and the refresh still shows the pre-drop state, and whatever it shows afterwards came back from the service. A failed call needs no rollback for the same reason.
 
-For a real EWM workflow the library should not auto-commit pack and unpack: the backend call may fail, and the UI must reflect the post-call truth. Set `dragDropAutoUpdate="false"`, veto on `dropRequested` for synchronous business rules (e.g. block all drops onto a sealed HU), and commit on `drop` after the backend call resolves:
+### Recipe: veto synchronously on `dropRequested`
+
+`dropRequested` is the synchronous channel: `preventDefault()` blocks the gesture before any resolution is reported. The demo refuses the sealed unit as both an occupant and a destination:
 
 ```typescript
-const tablar = this.byId("stackingTablar") as AdvancedTablar;
-
-tablar.attachDropRequested((event) => {
+public onDropRequested(event: AdvancedTablar$DropRequestedEvent): void {
+	const occupyingItems = event.getParameter("occupyingItems") ?? [];
 	const targetParent = event.getParameter("targetParent");
-	if (targetParent?.data("sealed") === true) {
+
+	const sealed =
+		occupyingItems.some((it) => this._label(it) === SEALED_EXTERNAL_ID) ||
+		this._label(targetParent) === SEALED_EXTERNAL_ID;
+	if (sealed) {
 		event.preventDefault();
+		this._log("veto", `${SEALED_EXTERNAL_ID} is sealed; drop rejected`);
 	}
-});
-
-tablar.attachDrop((event) => {
-	const action = event.getParameter("action");
-	if (action === "blocked") return;
-	const dragged = event.getParameter("draggedItem")!;
-	const targetParent = event.getParameter("targetParent");
-	const targetColumn = event.getParameter("targetColumn")!;
-	const targetRow = event.getParameter("targetRow")!;
-	void this._commitToBackend(dragged, targetParent, action).then((ok) => {
-		if (!ok) return;
-		dragged.setStackParent(targetParent ?? null);
-		dragged.setColumn(targetColumn);
-		dragged.setRow(targetRow);
-		for (const dp of (event.getParameter("displacedPlacements") ??
-			[]) as DisplacementPlacement[]) {
-			dp.item.setColumn(dp.column);
-			dp.item.setRow(dp.row);
-		}
-	});
-});
+}
 ```
 
-`dropRequested` is the synchronous channel: `preventDefault()` blocks the gesture before any visual commit. `drop` is the post-resolution hook: the library has already chosen the action and computed the displacements, but with `dragDropAutoUpdate="false"` no item properties have been written. Branching on `action` lets the backend log pack and unpack as separate audit events even though they share the event family.
+`preventDefault()` must be called synchronously. UI5 evaluates the flag the moment the handler returns, so an `await` before it commits the drop regardless. Asynchronous permission checks belong in the `drop` handler's commit instead.
+
+### What the mock reproduces and what it invents
+
+The mock is shaped after the reviewed service, including the parts that are inconvenient:
+
+- Every entity set is `sap:creatable="false" sap:updatable="false" sap:deletable="false"`, so the read-only constraint is reproduced rather than papered over.
+- Nesting is a foreign key on a flat collection, with `Box/to_Tray` backed by a `ReferentialConstraint` whose dependent is `EWMHghstLvlHandlingUnitUUID`.
+- `PackOnTray` is the only write, and it rejects packing a unit into itself or into one of its own contents.
+
+Two deliberate departures, both because the real service returns no boxes packed inside other boxes:
+
+- **Boxes nested under boxes.** The reviewed service has none. The route models what an HU-in-HU service would look like given this service's own conventions.
+- **`InnerSizeX` / `InnerSizeY`.** Not in the real service. A box's `SizeX` / `SizeY` is the footprint it occupies on its parent, and footprint and inner capacity are independent: a box covering two cells may hold a four by four grid of vials. An HU-in-HU service has to project capacity separately, so the mock does.
+
+Two values are assumptions pending confirmation against live data:
+
+- **Coordinate origin.** `StartPositionX` / `StartPositionY` carry no `sap:label` and no annotation saying whether they are 0-based or 1-based. The mock is built 1-based, consistent with the domain's own `LogPos`, and the view binds with no offset. A 0-based service would bind `column="{= ${StartPositionX} + 1 }"` instead.
+- **Orientation domain.** `HandlingUnitOrientation` is `Edm.String(40)` whose `sap:label` and `sap:quickinfo` both describe an HU identifier rather than an orientation, so the field looks overloaded and its values are unknown. The mock uses an explicit set (`ROT000` / `ROT090` / `ROT180` / `ROT270`) and the formatter is a single lookup table, so pointing it at the real domain is a one-line change:
+
+```typescript
+const TRAY_ORIENTATIONS: Record<string, number> = {
+	ROT000: 0,
+	ROT090: 90,
+	ROT180: 180,
+	ROT270: 270,
+};
+
+export function trayRotation(orientation: string | null | undefined): number {
+	return TRAY_ORIENTATIONS[orientation ?? ""] ?? 0;
+}
+```
+
+An unknown value reads as unrotated rather than throwing, because a formatter runs with undefined inputs during binding setup and a bad orientation should not cost the whole grid.
 
 For the API contract, the `action` value table, and the rationale behind nested frames over set-semantic stacking, see [lib README § Stacking (nested HU-in-HU)](../lib/README.md#stacking-nested-hu-in-hu).
 

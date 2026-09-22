@@ -1,72 +1,69 @@
 import JSONModel from "sap/ui/model/json/JSONModel";
+import type V2ODataModel from "sap/ui/model/odata/v2/ODataModel";
+import type ODataV2ModelPromisifier from "ui5/misc/util/odata/ODataV2ModelPromisifier";
+import { HTTPMethod } from "ui5/misc/util/odata/ODataV2ModelPromisifier";
 import type {
-	default as AdvancedTablar,
 	AdvancedTablar$DropRequestedEvent,
 	AdvancedTablar$DropEvent,
 	AdvancedTablarDragResult,
-	DisplacementPlacement,
 } from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablar";
-import type AdvancedTablarItem from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarItem";
 import BaseController from "./BaseController";
+import * as formatter from "../model/formatter";
 
-/**
- * @namespace demo.util.app.controller
- */
 interface EventLogEntry {
 	time: string;
 	type: string;
 	detail: string;
 }
 
-/** Placement of one item as the view declared it, for the Reset button. */
-interface InitialPlacement {
-	stackParentKey: string;
-	column: number;
-	row: number;
-}
+/** External id of the sealed unit the demo refuses to pack into. */
+const SEALED_EXTERNAL_ID = "HU-X";
 
+/**
+ * Nested stacking driven entirely by a model.
+ *
+ * The bound collection is flat: one `BoxSet` read returns every handling
+ * unit on the tray, at every nesting level, and the tree comes from each
+ * box's `EWMHghstLvlHandlingUnitUUID` foreign key bound to
+ * `stackParentKey`. Nothing here walks or seeds the nesting.
+ *
+ * Every entity set on the service is read-only, so the control commits
+ * nothing (`dragDropAutoUpdate="false"`). This controller calls the
+ * `PackOnTray` function import from the `drop` event and refreshes the
+ * binding, which is the supported flow whenever positions move through a
+ * function import rather than a PATCH.
+ *
+ * @namespace demo.util.app.controller
+ */
 export default class GridvisAdvancedTablarStacking extends BaseController {
 	private static readonly MAX_LOG_ENTRIES = 50;
 
-	private _initialPlacements = new Map<AdvancedTablarItem, InitialPlacement>();
-
-	private _pendingCommitTimeouts = new Set<ReturnType<typeof setTimeout>>();
+	public formatter = formatter;
 
 	public onInit(): void {
-		const playgroundModel = new JSONModel({
-			dragDropAutoUpdate: true,
-			simulateBackendDelay: false,
-			eventLog: [] as EventLogEntry[],
-		});
-		this.getView()!.setModel(playgroundModel, "playground");
-
-		// The nesting itself is declared in the view (`stackParentKey="HU-1001"`);
-		// snapshot it here only so Reset can restore it after drags.
-		for (const item of this._getTablar().getItems()) {
-			this._initialPlacements.set(item, {
-				stackParentKey: item.getStackParentKey(),
-				column: item.getColumn(),
-				row: item.getRow(),
-			});
-		}
+		this.getView()!.setModel(new JSONModel({ eventLog: [] as EventLogEntry[] }), "playground");
 	}
 
 	public onDropRequested(event: AdvancedTablar$DropRequestedEvent): void {
-		const targetParent = event.getParameter("targetParent");
 		const occupyingItems = event.getParameter("occupyingItems") ?? [];
+		const targetParent = event.getParameter("targetParent");
 
 		this._log(
 			"dropRequested",
-			`action=${event.getParameter("action")} dragged=${event.getParameter("draggedItem")?.getKey()} ` +
-				`target=${targetParent?.getKey() ?? "(root)"}@(${event.getParameter("targetColumn")},${event.getParameter("targetRow")}) ` +
-				`occupants=${occupyingItems.map((it) => it.getKey()).join(",") || "-"}`,
+			`action=${event.getParameter("action")} dragged=${this._label(event.getParameter("draggedItem"))} ` +
+				`target=${this._label(targetParent) || "(tray)"}@(${event.getParameter("targetColumn")},${event.getParameter("targetRow")}) ` +
+				`occupants=${occupyingItems.map((it) => this._label(it)).join(",") || "-"}`,
 		);
 
-		// HU-X is sealed: a drop landing on its cell reports it as an
-		// occupant, so vetoing on occupancy covers every route to it.
-		if (occupyingItems.some((it) => it.getKey() === "HU-X")) {
+		// The sealed unit is refused as both an occupant and a destination.
+		// Occupancy alone would miss a drop into its inner frame if it ever
+		// gained capacity.
+		const sealed =
+			occupyingItems.some((it) => this._label(it) === SEALED_EXTERNAL_ID) ||
+			this._label(targetParent) === SEALED_EXTERNAL_ID;
+		if (sealed) {
 			event.preventDefault();
-			this._log("veto", "HU-X is sealed; drop rejected");
+			this._log("veto", `${SEALED_EXTERNAL_ID} is sealed; drop rejected`);
 		}
 	}
 
@@ -74,80 +71,76 @@ export default class GridvisAdvancedTablarStacking extends BaseController {
 		const action = event.getParameter("action");
 		const result = event.getParameter("result") as AdvancedTablarDragResult | undefined;
 		const draggedItem = event.getParameter("draggedItem");
-		const sourceParent = event.getParameter("sourceParent");
-		const targetParent = event.getParameter("targetParent");
 		const targetColumn = event.getParameter("targetColumn")!;
 		const targetRow = event.getParameter("targetRow")!;
-		const targetLabel = targetParent?.getKey() ?? "(root)";
+		// The destination frame's domain key: the container HU's UUID for a
+		// nested frame, the tray's own for the root. A control reference
+		// would not survive the refresh below, which destroys and recreates
+		// every item clone.
+		const targetParentKey = event.getParameter("targetParentKey")!;
 
 		this._log(
 			"drop",
-			`action=${action} ${draggedItem?.getKey()} ${sourceParent?.getKey() ?? "(root)"} -> ` +
-				`${targetLabel}@(${targetColumn},${targetRow}) ` +
-				`${result?.success ? "OK" : `FAIL (${result?.reason})`}`,
+			`action=${action} ${this._label(draggedItem)} ${this._label(event.getParameter("sourceParent")) || "(tray)"} -> ` +
+				`${this._label(event.getParameter("targetParent")) || "(tray)"}@(${targetColumn},${targetRow}) ` +
+				`${result?.success ? "resolved" : `not committed (${result?.reason})`}`,
 		);
 
-		const playgroundModel = this._getPlaygroundModel();
-		const autoUpdate = playgroundModel.getProperty("/dragDropAutoUpdate") as boolean;
-		const simulateDelay = playgroundModel.getProperty("/simulateBackendDelay") as boolean;
-
-		// Consumer-side commit: only when the library is NOT writing the
-		// model itself (autoUpdate off) AND the resolution succeeded. The
-		// 500ms delay simulates an EWM round-trip.
-		if (autoUpdate || !simulateDelay || !result?.success || !draggedItem) return;
-
-		const displacedPlacements = (event.getParameter("displacedPlacements") ??
-			[]) as DisplacementPlacement[];
-		const handle = setTimeout(() => {
-			this._pendingCommitTimeouts.delete(handle);
-			draggedItem.setStackParentKey(event.getParameter("targetParentKey") ?? "");
-			draggedItem.setColumn(targetColumn);
-			draggedItem.setRow(targetRow);
-			for (const dp of displacedPlacements) {
-				dp.item.setColumn(dp.column);
-				dp.item.setRow(dp.row);
-			}
-			this._log(
-				"commit applied",
-				`${draggedItem.getKey()} -> ${targetLabel}@(${targetColumn},${targetRow})`,
-			);
-		}, 500);
-		this._pendingCommitTimeouts.add(handle);
+		if (!result?.success || !draggedItem) return;
+		void this._packOnTray(draggedItem.getKey(), targetParentKey, targetColumn, targetRow);
 	}
 
-	public onExit(): void {
-		for (const handle of this._pendingCommitTimeouts) clearTimeout(handle);
-		this._pendingCommitTimeouts.clear();
-	}
-
-	public onResetLayout(): void {
-		// Re-seed parents first so each item lands directly in its original
-		// frame, then restore the original column/row. Reversing the order
-		// (clear the parent key, then restore positions) lets items collide
-		// in the root frame, which the control resolves by mutating
-		// column/row before the parent re-seed can move them away.
-		for (const [item, initial] of this._initialPlacements) {
-			item.setStackParentKey(initial.stackParentKey);
-		}
-		for (const [item, initial] of this._initialPlacements) {
-			item.setColumn(initial.column);
-			item.setRow(initial.row);
-		}
-
-		this._getPlaygroundModel().setProperty("/eventLog", [] as EventLogEntry[]);
-		this._log("reset", "Layout restored to initial nesting");
+	public onRefresh(): void {
+		this._getModel().refresh(true);
+		this._log("refresh", "Re-read TraySet and BoxSet");
 	}
 
 	public onNavBack(): void {
 		this.getOwnerComponent().getRouter().navTo("overview");
 	}
 
-	private _getTablar(): AdvancedTablar {
-		return this.byId("stackingTablar") as AdvancedTablar;
+	/**
+	 * The service's only write. On success the binding is refreshed so the
+	 * grid shows what the service stored, not what the gesture intended;
+	 * on failure nothing was written locally either, so the grid already
+	 * shows the pre-drop state and only the log needs the reason.
+	 */
+	private async _packOnTray(
+		handlingUnitUuid: string,
+		destinationUuid: string,
+		column: number,
+		row: number,
+	): Promise<void> {
+		try {
+			await this._getService().callFunction("/PackOnTray", {
+				httpMethod: HTTPMethod.POST,
+				urlParameters: {
+					HandlingUnitUUID: handlingUnitUuid,
+					EWMWarehouse: "1710",
+					Workstation: "WS-01",
+					TrayUUID: destinationUuid,
+					StartPositionX: String(column),
+					StartPositionY: String(row),
+				},
+			});
+			this._getModel().refresh(true);
+			this._log("PackOnTray", `Committed at (${column},${row}); binding refreshed`);
+		} catch (error) {
+			this._log("PackOnTray failed", (error as Error).message);
+		}
 	}
 
-	private _getPlaygroundModel(): JSONModel {
-		return this.getView()!.getModel("playground") as JSONModel;
+	private _getService(): ODataV2ModelPromisifier {
+		return this.getOwnerComponent().getHuTrayService();
+	}
+
+	private _getModel(): V2ODataModel {
+		return this.getOwnerComponent().getModel("v2hu") as V2ODataModel;
+	}
+
+	/** An item's external id, which is what the cell shows. */
+	private _label(item?: { getTitle(): string } | null): string {
+		return item?.getTitle() ?? "";
 	}
 
 	/**
@@ -156,7 +149,7 @@ export default class GridvisAdvancedTablarStacking extends BaseController {
 	 * existing array (project memory: setdata-merge).
 	 */
 	private _log(type: string, detail: string): void {
-		const playgroundModel = this._getPlaygroundModel();
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
 		const current = (playgroundModel.getProperty("/eventLog") as EventLogEntry[]) ?? [];
 		const entry: EventLogEntry = {
 			time: new Date().toLocaleTimeString(),

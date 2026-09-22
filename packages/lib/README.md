@@ -1389,75 +1389,88 @@ The `swapMode` property controls how many items may be displaced by a single swa
 
 #### Stacking (nested HU-in-HU)
 
-An `AdvancedTablarItem` is either **atomic** or a **container**. Atomic is the default: `innerColumns: 1, innerRows: 1`. Atomic items render their own `title` / `subtitle` / `content` and reject incoming children. Setting either `innerColumns > 1` or `innerRows > 1` makes the item a container: the renderer emits a CSS Grid inside the item's outer footprint, and any items whose `stackParent` association points at this item are placed in that inner frame. A child's `column` / `row` / `columnSpan` / `rowSpan` are interpreted in the parent's `innerColumns` x `innerRows` coordinate space; root-level items are interpreted in the root tablar's `columns` x `rows` frame. Nesting depth is unbounded; a container child can itself be a container. The library enforces acyclicity in `setStackParent` (a candidate parent that is a transitive descendant of the item is rejected with an `Error`).
+An `AdvancedTablarItem` is either **atomic** or a **container**. Atomic is the default: `innerColumns: 1, innerRows: 1`. Atomic items render their own `title` / `subtitle` / `content` and reject incoming children. Setting either `innerColumns > 1` or `innerRows > 1` makes the item a container: the renderer emits a CSS Grid inside the item's outer footprint, and any items whose `stackParentKey` names this item's `key` are placed in that inner frame. A child's `column` / `row` / `columnSpan` / `rowSpan` are interpreted in the parent's `innerColumns` x `innerRows` coordinate space; root-level items are interpreted in the root tablar's `columns` x `rows` frame. Nesting depth is unbounded; a container child can itself be a container.
 
-| Member                 | On                   | Type                                       | Default | Description                                                                                                                                                 |
-| ---------------------- | -------------------- | ------------------------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `innerColumns`         | `AdvancedTablarItem` | `int` property                             | `1`     | Inner-grid column count. Greater than `1` (with `innerRows`) marks the item as a container.                                                                 |
-| `innerRows`            | `AdvancedTablarItem` | `int` property                             | `1`     | Inner-grid row count. Greater than `1` (with `innerColumns`) marks the item as a container.                                                                 |
-| `stackParent`          | `AdvancedTablarItem` | `0..1` association to `AdvancedTablarItem` | unset   | The container that holds this item. Unset means the item is at root level.                                                                                  |
-| `isContainer()`        | `AdvancedTablarItem` | `() => boolean`                            |         | `true` when the item has an inner grid (`innerColumns > 1` or `innerRows > 1`).                                                                             |
-| `getStackChildren()`   | `AdvancedTablarItem` | `() => AdvancedTablarItem[]`               |         | Direct children: items whose `stackParent` association points at this item. Order follows the tablar's `items` order.                                       |
-| `getStackChildCount()` | `AdvancedTablarItem` | `() => number`                             |         | Number of direct children. Not a nesting level; use `getStackAncestors()` for that.                                                                         |
-| `getStackAncestors()`  | `AdvancedTablarItem` | `() => AdvancedTablarItem[]`               |         | Walks `stackParent` from this item to the root. Used internally for cycle detection; exposed for consumer ancestor walks (e.g. depth caps in `dropFilter`). |
-| `setStackParent(...)`  | `AdvancedTablarItem` | `(parent) => this`                         |         | Override of UI5's generated setter. Throws if `parent` is a transitive descendant of this item.                                                             |
+Nesting is named by domain key, not by control reference, which is what makes it bindable. A self-referential parent column on a flat collection binds straight onto `stackParentKey`, so an aggregation-bound `items` binding produces real nesting with no post-create pass.
 
-**Drag-and-drop across frames.** `dropRequested` and `drop` carry `sourceParent: AdvancedTablarItem | undefined` and `targetParent: AdvancedTablarItem | undefined`, where `undefined` denotes the root tablar's frame. `targetColumn` / `targetRow` are interpreted in the destination frame: the root grid when `targetParent` is `undefined`, or `targetParent`'s inner grid otherwise. Within-frame drops resolve to `"move"`, `"swap"`, or `"blocked"`. Cross-frame drops resolve to `"stack"` when the destination is any container item and to `"unstack"` when the destination is the root frame. Atomic items reject incoming children (resolved as `"blocked"`). A drop that would make a container its own ancestor is rejected with `"blocked"` before any commit.
+| Member                 | On                   | Type                         | Default | Description                                                                                                             |
+| ---------------------- | -------------------- | ---------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `key`                  | `AdvancedTablar`     | `string` property            | `""`    | Domain key of the root frame. Reported as `targetParentKey` / `sourceParentKey` for root-frame drops.                   |
+| `key`                  | `AdvancedTablarItem` | `string` property            | `""`    | Domain key of the item. A container needs a non-empty key that is unique within its tablar, or children cannot name it. |
+| `stackParentKey`       | `AdvancedTablarItem` | `string` property            | `""`    | `key` of the container holding this item. Bindable.                                                                     |
+| `present`              | `AdvancedTablarItem` | `boolean` property           | `true`  | Whether the item takes part in the grid at all. See [Items with no position](#items-with-no-position).                  |
+| `innerColumns`         | `AdvancedTablarItem` | `int` property               | `1`     | Inner-grid column count. Greater than `1` (with `innerRows`) marks the item as a container.                             |
+| `innerRows`            | `AdvancedTablarItem` | `int` property               | `1`     | Inner-grid row count. Greater than `1` (with `innerColumns`) marks the item as a container.                             |
+| `isContainer()`        | `AdvancedTablarItem` | `() => boolean`              |         | `true` when the item has an inner grid (`innerColumns > 1` or `innerRows > 1`).                                         |
+| `getStackChildren()`   | `AdvancedTablarItem` | `() => AdvancedTablarItem[]` |         | Direct children: present items whose `stackParentKey` resolves to this item. Order follows the tablar's `items` order.  |
+| `getStackChildCount()` | `AdvancedTablarItem` | `() => number`               |         | Number of direct children. Not a nesting level; use `getStackAncestors()` for that.                                     |
+| `getStackAncestors()`  | `AdvancedTablarItem` | `() => AdvancedTablarItem[]` |         | Walks the resolved parent chain root-first. Scoped to one tablar. Useful for consumer depth caps in `dropFilter`.       |
+
+**How a parent key resolves.** The owning `AdvancedTablar` indexes its items by `key` and resolves every `stackParentKey` against that index:
+
+| `stackParentKey`                     | Frame                   | Diagnostic               |
+| ------------------------------------ | ----------------------- | ------------------------ |
+| empty                                | root                    | none                     |
+| matches a sibling item's `key`       | that item's inner frame | none                     |
+| matches nothing                      | root                    | none                     |
+| equals the owning tablar's `key`     | root                    | none                     |
+| resolves to the item itself          | root                    | warning naming the key   |
+| resolves to a descendant of the item | root                    | warning naming both keys |
+
+"Matches nothing means root" is the primary path against a real service, not a fallback: a root-level row in a service whose parent column is always populated names the frame it sits on rather than a sibling. Treating that as an error would reject every correctly modelled root item.
+
+A duplicate `key` is logged and the first item declaring it wins. Every member of a cycle resolves to a descendant of itself, so a cycle disbands entirely rather than one arbitrary link breaking, which keeps the outcome independent of aggregation order. Cycles and self-references are logged, never thrown: a bound property receives values in whatever order the model applies them, so a cycle existing only between two binding updates must not tear down the view.
+
+**Drag-and-drop across frames.** `dropRequested` and `drop` carry `sourceParent: AdvancedTablarItem | undefined` and `targetParent: AdvancedTablarItem | undefined`, where `undefined` denotes the root tablar's frame, plus `targetParentKey` (and `sourceParentKey` on `drop`) carrying the same frames as domain keys. `targetColumn` / `targetRow` are interpreted in the destination frame: the root grid when `targetParent` is `undefined`, or `targetParent`'s inner grid otherwise. Within-frame drops resolve to `"move"`, `"swap"`, or `"blocked"`. Cross-frame drops resolve to `"stack"` when the destination is any container item and to `"unstack"` when the destination is the root frame. Atomic items reject incoming children (resolved as `"blocked"`). A drop that would make a container its own ancestor is rejected with `"blocked"` before any commit.
+
+Prefer the keys over the control references for anything that outlives the handler. A model refresh destroys and recreates every item clone, so a captured `AdvancedTablarItem` can be pointing at a destroyed element by the time an asynchronous commit resolves; a string key cannot.
 
 | `action`    | Meaning                                                                                                               |
 | ----------- | --------------------------------------------------------------------------------------------------------------------- |
 | `"move"`    | Within-frame relocation. No occupant displaced.                                                                       |
 | `"swap"`    | Within-frame swap. One or more occupants displaced; `displacedPlacements` carries the post-swap coordinates.          |
-| `"stack"`   | Cross-frame drop into a container. The dragged item's `stackParent` becomes `targetParent`.                           |
-| `"unstack"` | Cross-frame drop onto the root frame. The dragged item's `stackParent` becomes unset.                                 |
+| `"stack"`   | Cross-frame drop into a container. The dragged item's `stackParentKey` becomes the destination frame's key.           |
+| `"unstack"` | Cross-frame drop onto the root frame. The dragged item's `stackParentKey` becomes the tablar's own `key`.             |
 | `"blocked"` | The drop is rejected. No commit. Reasons include atomic-target rejection, cycle, locked target, or `dropFilter` veto. |
 
-**Declaring `stackParent` in XML.** `stackParent` is a `0..1` association, and XML views resolve single associations from an ID attribute. Give each item an `id` and point the child at its container; no controller code is involved:
+**Binding nesting from a model.** The whole tree comes from one flat collection plus its parent column. Nothing is wired after the fact:
 
 ```xml
-<advancedtablar:AdvancedTablar id="tablar" columns="6" rows="4">
-	<advancedtablar:AdvancedTablarItem id="pallet" key="HU-1001"
-		column="1" row="1" columnSpan="2" rowSpan="2"
-		innerColumns="3" innerRows="2" />
-	<advancedtablar:AdvancedTablarItem id="carton" key="HU-2001"
-		stackParent="pallet" column="1" row="1"
-		innerColumns="2" innerRows="2" />
-	<advancedtablar:AdvancedTablarItem id="tote" key="HU-3001"
-		stackParent="carton" column="1" row="1" />
+<advancedtablar:AdvancedTablar key="{TrayId}" columns="{SizeX}" rows="{SizeY}"
+	items="{/BoxSet}">
+	<advancedtablar:AdvancedTablarItem
+		key="{HandlingUnitUUID}"
+		stackParentKey="{ParentHandlingUnitUUID}"
+		column="{StartPositionX}" row="{StartPositionY}"
+		columnSpan="{SizeX}" rowSpan="{SizeY}"
+		innerColumns="{InnerSizeX}" innerRows="{InnerSizeY}" />
 </advancedtablar:AdvancedTablar>
 ```
 
-The value is a view-local ID, which UI5 prefixes with the view ID before writing the association. Children stay in the tablar's flat `items` aggregation regardless of nesting depth; `stackParent` is what places them in a frame.
+Children stay in the tablar's flat `items` aggregation regardless of nesting depth; `stackParentKey` is what places them in a frame. Setting it imperatively works the same way: `item.setStackParentKey(parent.getKey())`.
 
-**Wiring `stackParent` from a model.** UI5 does not _bind_ associations, so a nesting that comes from data is wired imperatively after the items exist. For an aggregation-bound tablar (`<advancedtablar:AdvancedTablar items="{path: '...'}">`), attach to the items binding's `change` event: the tablar's own `modelContextChange` can arrive before the binding has produced any items, leaving the seed loop iterating an empty `getItems()`.
+##### Items with no position
 
-```typescript
-const tablar = this.byId("tablar") as AdvancedTablar;
-tablar.getBinding("items")?.attachEventOnce("change", () => {
-	const items = tablar.getItems();
-	const byKey = new Map(items.map((it) => [it.getKey(), it]));
-	for (const item of items) {
-		const parentKey = item.getBindingContext()?.getProperty("parentKey") as string | undefined;
-		const parent = parentKey ? byKey.get(parentKey) : undefined;
-		if (parent) item.setStackParent(parent);
-	}
-});
+`ManagedObject#validateProperty` maps a bound `null` or `undefined` to the property's default value, and `column` / `row` default to `1`. An item that exists in the collection but carries no position therefore binds to column 1, row 1, silently, along with every other such item: they pile onto one cell and the collision engine reasons about a layout that does not match the data.
+
+`present` is how that is expressed instead. A non-present item is not rendered, is not a collision occupant, is not a drop target, and is not reachable by keyboard navigation; a non-present container takes its inner frame and its children with it. `TablarItem` carries the same property with the same contract.
+
+```xml
+present="{= ${StartPositionX} !== null }"
 ```
 
-`attachEventOnce` covers the first resolution. Consumers that need re-wiring on later refreshes (re-binding, model reset) use `attachChange` and re-run the seed each time.
+Both renderers also log an item whose `column` or `row` sits at or below the first grid line, naming it by `key`. `grid-column: 0` is not valid CSS grammar and a negative line counts from the far edge, so either would render somewhere the data did not ask for. The warning covers the range only: a bound `null` has already become `1` before the renderer runs, which is what `present` is for.
 
-Items whose `parentKey` resolves to a known sibling are reparented; everything else stays at root level. `setStackParent` rejects cycles, so a malformed model (a parent reference forming a loop) throws at wiring time rather than corrupting the render tree.
-
-**Backend-gated commits.** With `dragDropAutoUpdate="false"`, the library fires `dropRequested` and `drop` but does not write `stackParent`, `column`, or `row`. The consumer reads `action`, `targetParent`, `targetColumn`, `targetRow`, and `displacedPlacements` from the event, performs the backend call, and on success writes the new placement:
+**Backend-gated commits.** With `dragDropAutoUpdate="false"`, the library fires `dropRequested` and `drop` but does not write `stackParentKey`, `column`, or `row`. The consumer reads `action`, `targetParentKey`, `targetColumn`, `targetRow`, and `displacedPlacements` from the event, performs the backend call, and on success either writes the new placement or refreshes the binding:
 
 ```typescript
 tablar.attachDrop((event) => {
-	const dragged = event.getParameter("draggedItem") as AdvancedTablarItem;
-	const targetParent = event.getParameter("targetParent");
 	if (event.getParameter("action") === "blocked") return;
-	void backend.commitMove(dragged, targetParent).then((ok) => {
+	const dragged = event.getParameter("draggedItem") as AdvancedTablarItem;
+	const targetParentKey = event.getParameter("targetParentKey")!;
+	void backend.commitMove(dragged.getKey(), targetParentKey).then((ok) => {
 		if (!ok) return;
-		dragged.setStackParent(targetParent ?? null);
+		dragged.setStackParentKey(targetParentKey);
 		dragged.setColumn(event.getParameter("targetColumn")!);
 		dragged.setRow(event.getParameter("targetRow")!);
 		for (const dp of (event.getParameter("displacedPlacements") ??
@@ -1468,6 +1481,8 @@ tablar.attachDrop((event) => {
 	});
 });
 ```
+
+The keys are read before the asynchronous call rather than inside the callback, so the commit does not depend on the item instances still being alive when the response lands.
 
 `dropRequested` is the synchronous veto channel: call `event.preventDefault()` to block the gesture before any backend call.
 
@@ -1822,7 +1837,72 @@ The `gridvis` family ships four sibling controls that answer related-but-distinc
 | Container-level identity | Yes (`title`, `subtitle`)   | Yes (`title`, `subtitle`)        | Yes (`title`, `subtitle`)                  | No (`ariaLabelledBy` association / `tooltip`) |
 | Typical use case         | Shelf / freezer layout view | Baseline shelf / freezer         | Pick-to-tote, put-to-tote                  | Backend-topological grids                     |
 
+A model-supplied frame orientation decides between the two drag-and-drop siblings on its own: `Tablar` has no `rotation`, so a service that carries an orientation per container requires `AdvancedTablar`. Handling it in a formatter and ignoring it is not equivalent, because the rotation changes which physical cell a logical coordinate lands in.
+
 For an introduction to handling units, logical positions, and the warehouse flows in which these controls appear, see [`gridvis/tote` § Domain context](#tote-domain-context).
+
+### Binding to a production OData service
+
+The `gridvis` controls were checked against a production EWM handling-unit service. What follows is what that exposed; none of it is specific to that service, but all of it is easier to get wrong than it looks.
+
+#### Field mapping across the four controls
+
+The family carries three position vocabularies. A consumer binding one service to more than one control needs the mapping:
+
+| Service concept               | AdvancedTablar               | Tablar                   | Tote                  | DynamicGrid       |
+| ----------------------------- | ---------------------------- | ------------------------ | --------------------- | ----------------- |
+| Container identity            | `key`                        | `key`                    | n/a                   | n/a               |
+| Container grid width / height | `columns` / `rows`           | `columns` / `rows`       | derived from segments | engine-emitted    |
+| Container orientation         | `rotation` (via a formatter) | not supported            | `startCorner`         | not supported     |
+| Item identity                 | `key`                        | `key`                    | `key`                 | `key`             |
+| Item position                 | `column` / `row`             | `column` / `row`         | `logPos`              | `gridX` / `gridY` |
+| Item footprint                | `columnSpan` / `rowSpan`     | `columnSpan` / `rowSpan` | spans                 | `spanX` / `spanY` |
+| Item parent (nesting)         | `stackParentKey`             | not supported            | not supported         | not supported     |
+| Item inner capacity           | `innerColumns` / `innerRows` | not supported            | not supported         | not supported     |
+| Item exists but is not placed | `present`                    | `present`                | n/a                   | `present`         |
+
+#### Coordinates are 1-based
+
+`column` and `row` are CSS grid line numbers, passed into `grid-column: <column> / span <n>` as authored. CSS grid lines start at `1`; `0` is not valid grammar and a negative line counts from the far edge.
+
+UI5 is 0-based for collection indices and 1-based for layout: `sap.ui.layout.cssgrid.GridItemLayoutData#gridColumn` is a documented CSS passthrough. The EWM domain is 1-based as well, with `LogPos` rows and columns running 1 through 9.
+
+A 0-based service is absorbed by the consumer with no API surface:
+
+```xml
+column="{= ${StartPositionX} + 1 }"
+```
+
+That expression is one-way, which would conflict with a `TwoWay` write-back. It is only a problem for a service that is both 0-based and updatable.
+
+#### Read-only entity sets
+
+The documented server-backed pattern is a `TwoWay` binding on `column` / `row` plus `dragDropAutoUpdate="true"`, which works against an updatable layout entity.
+
+A service that marks its entity sets `sap:updatable="false"` (or carries `Capabilities.UpdateRestrictions/Updatable=false`) rejects the PATCH that pattern queues. Positions there move through a function import instead, and the supported flow is:
+
+1. `dragDropAutoUpdate="false"` on the root control, so nothing is written locally.
+2. Commit from the `drop` event, reading `targetParentKey` / `targetColumn` / `targetRow`.
+3. Refresh the binding on success.
+
+Between the drop and the refresh the grid shows the pre-drop state, because nothing was written. A consumer wanting optimistic feedback paints it themselves.
+
+`Tablar` supports this through the same `dragDropAutoUpdate` property; without it a read-only service would force the consumer to revert the control's own write on every drop.
+
+#### A refresh during a gesture
+
+A list-binding refresh destroys and recreates every item clone. `AdvancedTablar` ends any keyboard drag or resize in flight and drops its captured rectangles when the bound `items` aggregation updates, so a refresh landing mid-gesture cannot leave the control holding a destroyed element.
+
+This is also why the drop payload carries frame keys alongside the control references: a captured `AdvancedTablarItem` can be pointing at a destroyed element by the time an asynchronous commit resolves.
+
+#### `dropFilter` is settable declaratively
+
+`dropFilter` is declared `type: "function"`, which reads as JavaScript-only. It is not. `DataType`'s `function` type implements `parseValue` with `context` and `locals` options, and `XMLTemplateProcessor.parseScalarType` passes the containing view's controller and its `core:require` modules in. Both of these work:
+
+```xml
+dropFilter=".onDropFilter"
+dropFilter="mod.myFilter"
+```
 
 ### Shared types
 

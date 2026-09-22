@@ -37,6 +37,14 @@
 					"odataVersion": "4.0",
 					"localUri": "mockdata/v4-hu/metadata.xml"
 				}
+			},
+			"ewmV2HuTray": {
+				"uri": "/sap/opu/odata/sap/API_HANDLINGUNIT_TRAY/",
+				"type": "OData",
+				"settings": {
+					"odataVersion": "2.0",
+					"localUri": "mockdata/v2-hu/metadata.xml"
+				}
 			}
 		}
 	},
@@ -105,6 +113,13 @@
 				"settings": {
 					"operationMode": "Server",
 					"autoExpandSelect": true
+				}
+			},
+			"v2hu": {
+				"dataSource": "ewmV2HuTray",
+				"type": "sap.ui.model.odata.v2.ODataModel",
+				"settings": {
+					"useBatch": true
 				}
 			},
 			"advancedtablarLayouts": {

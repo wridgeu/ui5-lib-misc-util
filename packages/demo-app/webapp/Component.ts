@@ -16,6 +16,7 @@ export default class Component extends UIComponent {
 	private messageHandler!: MessageHandler;
 	private messageBoxSequencer!: MessageBoxSequencer;
 	private odataService!: ODataV2ModelPromisifier;
+	private huTrayService!: ODataV2ModelPromisifier;
 	private webSocketService!: WebSocketService;
 	private webSocketActionRouter!: WebSocketActionRouter;
 
@@ -45,6 +46,7 @@ export default class Component extends UIComponent {
 		});
 		this.webSocketActionRouter = new WebSocketActionRouter(this.webSocketService);
 		this.odataService = new ODataV2ModelPromisifier(this.getModel("v2") as V2ODataModel);
+		this.huTrayService = new ODataV2ModelPromisifier(this.getModel("v2hu") as V2ODataModel);
 		this.setModel(this.messageHandler.getMessageModel(), "message");
 		this.messageHandler.attachToModel(this.getModel("v2") as MessageProcessor);
 		this.messageHandler.attachToModel(this.getModel("v4") as MessageProcessor);
@@ -75,11 +77,20 @@ export default class Component extends UIComponent {
 		return this.odataService;
 	}
 
+	/**
+	 * Promisifier over the read-only handling-unit tray service, whose only
+	 * write is the `PackOnTray` function import.
+	 */
+	public getHuTrayService(): ODataV2ModelPromisifier {
+		return this.huTrayService;
+	}
+
 	public exit(): void {
 		this.dialogManager.destroy();
 		this.messageHandler.destroy();
 		this.messageBoxSequencer.destroy();
 		this.odataService.destroy();
+		this.huTrayService.destroy();
 		// Destroy the router before the service so its message listener
 		// detaches cleanly; otherwise the service's destroy would tear down
 		// the EventProvider while the listener is still subscribed.

@@ -1,0 +1,100 @@
+<edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx">
+  <edmx:DataServices m:DataServiceVersion="2.0"
+    xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata">
+    <Schema Namespace="EWM.HandlingUnitTray"
+      xmlns="http://schemas.microsoft.com/ado/2008/09/edm"
+      xmlns:sap="http://www.sap.com/Protocols/SAPData">
+      <!--
+        Shaped after a production EWM handling-unit service. Two things are
+        reproduced deliberately rather than smoothed over, because they are
+        what the gridvis binding contract has to survive:
+
+        1. Nesting is a self-referential foreign key on a flat collection
+           (Box.EWMHghstLvlHandlingUnitUUID), not a navigation the consumer
+           can traverse per item.
+        2. Every entity set is read-only. Positions move only through the
+           PackOnTray function import.
+      -->
+      <EntityType Name="Tray">
+        <Key>
+          <PropertyRef Name="HandlingUnitUUID"/>
+        </Key>
+        <Property Name="HandlingUnitUUID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="HandlingUnitExternalID" Type="Edm.String" MaxLength="20"/>
+        <Property Name="SizeX" Type="Edm.Int16"/>
+        <Property Name="SizeY" Type="Edm.Int16"/>
+        <Property Name="HandlingUnitOrientation" Type="Edm.String" MaxLength="40"
+          sap:label="HU Identification" sap:quickinfo="Alternative Handling Unit Identification"/>
+        <NavigationProperty Name="to_Box"
+          Relationship="EWM.HandlingUnitTray.Assoc_Tray_Box"
+          FromRole="From_Tray" ToRole="To_Box"/>
+      </EntityType>
+      <EntityType Name="Box">
+        <Key>
+          <PropertyRef Name="HandlingUnitUUID"/>
+        </Key>
+        <Property Name="HandlingUnitUUID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="HandlingUnitExternalID" Type="Edm.String" MaxLength="20"/>
+        <Property Name="EWMHghstLvlHandlingUnitUUID" Type="Edm.Guid"/>
+        <Property Name="StartPositionX" Type="Edm.Int16"/>
+        <Property Name="StartPositionY" Type="Edm.Int16"/>
+        <Property Name="SizeX" Type="Edm.Int16"/>
+        <Property Name="SizeY" Type="Edm.Int16"/>
+        <!--
+          Not in the reviewed service, which returns no boxes packed inside
+          other boxes and therefore never needs it. A box's SizeX / SizeY is
+          the footprint it occupies on its parent, and footprint and inner
+          capacity are independent: a box covering two cells may hold a four
+          by four grid of vials. An HU-in-HU service has to project capacity
+          separately, so the mock does, and the demo binds it to
+          innerColumns / innerRows. 1 x 1 means an atomic box.
+        -->
+        <Property Name="InnerSizeX" Type="Edm.Int16"/>
+        <Property Name="InnerSizeY" Type="Edm.Int16"/>
+        <Property Name="Product" Type="Edm.String" MaxLength="40"/>
+        <Property Name="Batch" Type="Edm.String" MaxLength="10"/>
+        <Property Name="HandlingUnitQuantity" Type="Edm.Decimal" Precision="13" Scale="3"/>
+        <Property Name="HandlingUnitQuantityUnit" Type="Edm.String" MaxLength="3"/>
+        <NavigationProperty Name="to_Tray"
+          Relationship="EWM.HandlingUnitTray.Assoc_Tray_Box"
+          FromRole="To_Box" ToRole="From_Tray"/>
+      </EntityType>
+      <Association Name="Assoc_Tray_Box">
+        <End Role="From_Tray" Type="EWM.HandlingUnitTray.Tray" Multiplicity="1"/>
+        <End Role="To_Box" Type="EWM.HandlingUnitTray.Box" Multiplicity="*"/>
+        <ReferentialConstraint>
+          <Principal Role="From_Tray">
+            <PropertyRef Name="HandlingUnitUUID"/>
+          </Principal>
+          <Dependent Role="To_Box">
+            <PropertyRef Name="EWMHghstLvlHandlingUnitUUID"/>
+          </Dependent>
+        </ReferentialConstraint>
+      </Association>
+      <EntityContainer Name="API_HANDLINGUNIT_TRAY" m:IsDefaultEntityContainer="true">
+        <EntitySet Name="TraySet" EntityType="EWM.HandlingUnitTray.Tray"
+          sap:creatable="false" sap:updatable="false" sap:deletable="false"/>
+        <EntitySet Name="BoxSet" EntityType="EWM.HandlingUnitTray.Box"
+          sap:creatable="false" sap:updatable="false" sap:deletable="false"/>
+        <AssociationSet Name="Assoc_Tray_Box_Set" Association="EWM.HandlingUnitTray.Assoc_Tray_Box">
+          <End Role="From_Tray" EntitySet="TraySet"/>
+          <End Role="To_Box" EntitySet="BoxSet"/>
+        </AssociationSet>
+        <!--
+          The only write the service offers. Parameters mirror the real
+          signature; the mock ignores EWMWarehouse and Workstation beyond
+          echoing them back, because nothing in the demo branches on them.
+        -->
+        <FunctionImport Name="PackOnTray"
+          ReturnType="EWM.HandlingUnitTray.Box" m:HttpMethod="POST">
+          <Parameter Name="HandlingUnitUUID" Type="Edm.Guid"/>
+          <Parameter Name="EWMWarehouse" Type="Edm.String"/>
+          <Parameter Name="Workstation" Type="Edm.String"/>
+          <Parameter Name="TrayUUID" Type="Edm.Guid"/>
+          <Parameter Name="StartPositionX" Type="Edm.Int16"/>
+          <Parameter Name="StartPositionY" Type="Edm.Int16"/>
+        </FunctionImport>
+      </EntityContainer>
+    </Schema>
+  </edmx:DataServices>
+</edmx:Edmx>

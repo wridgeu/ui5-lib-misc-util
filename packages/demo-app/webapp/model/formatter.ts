@@ -119,3 +119,30 @@ export const huItem = {
 		return typeOfContent === "2" && Boolean(nestedMovementBlocked);
 	},
 };
+
+/**
+ * The handling-unit tray service's `HandlingUnitOrientation` values, mapped
+ * onto `AdvancedTablar.rotation`.
+ *
+ * The field is `Edm.String(40)` whose `sap:label` reads "HU Identification"
+ * and whose `sap:quickinfo` reads "Alternative Handling Unit
+ * Identification", neither of which describes an orientation, so the field
+ * looks overloaded and its real value domain is unconfirmed. The mock uses
+ * the explicit set below; pointing it at the real one is a one-line change.
+ */
+const TRAY_ORIENTATIONS: Record<string, number> = {
+	ROT000: 0,
+	ROT090: 90,
+	ROT180: 180,
+	ROT270: 270,
+};
+
+/**
+ * Maps a tray orientation string to the degrees `AdvancedTablar.rotation`
+ * expects. An unknown or absent value reads as unrotated rather than
+ * throwing, because a formatter runs with undefined inputs during binding
+ * setup and a bad orientation should not cost the whole grid.
+ */
+export function trayRotation(orientation: string | null | undefined): number {
+	return TRAY_ORIENTATIONS[orientation ?? ""] ?? 0;
+}

@@ -3,6 +3,7 @@ import Log from "sap/base/Log";
 import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import Control from "sap/ui/core/Control";
 import type ManagedObject from "sap/ui/base/ManagedObject";
+import type ChangeReason from "sap/ui/model/ChangeReason";
 import ControlBehavior from "sap/ui/core/ControlBehavior";
 import UI5Element, { type MetadataOptions } from "sap/ui/core/Element";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
@@ -976,6 +977,27 @@ export default class AdvancedTablar extends Control {
 	 * invalidation and rebuilt on the next read.
 	 */
 	private _stackIndex: StackIndex | null = null;
+
+	/**
+	 * A list-binding refresh destroys every item clone and builds new ones,
+	 * so anything holding an item reference across the update would be
+	 * holding a destroyed element: a keyboard drag or resize in flight, a
+	 * FLIP capture keyed on items, and the focus reference. End those
+	 * first, then let `ManagedObject` rebuild the aggregation.
+	 *
+	 * Only bound aggregations reach this hook, which is exactly the case a
+	 * refresh can land in the middle of a gesture.
+	 */
+	updateItems(changeReason: ChangeReason, eventInfo: object): void {
+		this._cancelDragSession();
+		this._focusedItem = null;
+		this._focusedItemIndex = 0;
+		this.updateAggregation(
+			"items",
+			changeReason,
+			eventInfo as Parameters<AdvancedTablar["updateAggregation"]>[2],
+		);
+	}
 
 	/**
 	 * Invalidating is how this control learns that something feeding stack

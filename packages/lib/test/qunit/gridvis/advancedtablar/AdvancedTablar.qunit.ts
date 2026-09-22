@@ -6300,6 +6300,109 @@ QUnit.test("aggregation-bound items nest from a parent key", async (assert: Asse
 });
 
 // ============================================================
+// Module: AdvancedTablar - binding refresh during a gesture
+// ============================================================
+// The view is torn down in afterEach rather than at the end of each test:
+// a failed assertion leaves the rest of the test running, and a view left
+// in the shared fixture both clashes on its id and sits under the pixel
+// hit test of any later module that drives a real drop.
+let refreshView: XMLView | undefined;
+QUnit.module("AdvancedTablar - binding refresh during a gesture", {
+	afterEach: () => {
+		refreshView?.destroy();
+		refreshView = undefined;
+	},
+});
+
+type GestureInternals = {
+	_keyboardDragState: { draggedItem: AdvancedTablarItem } | undefined;
+	_keyboardResizeState: { item: AdvancedTablarItem } | undefined;
+	_pendingFlip: Map<AdvancedTablarItem, DOMRect> | undefined;
+	_focusedItem: AdvancedTablarItem | null;
+};
+
+/** A tablar whose items come from a list binding, as a real route's do. */
+async function createBoundTablar() {
+	const view = await XMLView.create({
+		definition: `<mvc:View xmlns:mvc="sap.ui.core.mvc"
+				xmlns:at="ui5.misc.util.gridvis.advancedtablar">
+				<at:AdvancedTablar id="tablar" columns="4" rows="3" dragDropEnabled="true"
+					items="{/hus}">
+					<at:AdvancedTablarItem key="{key}" column="{column}" row="{row}" />
+				</at:AdvancedTablar>
+			</mvc:View>`,
+	});
+	const model = new JSONModel({
+		hus: [
+			{ key: "a", column: 1, row: 1 },
+			{ key: "b", column: 2, row: 1 },
+		],
+	});
+	view.setModel(model);
+	view.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	refreshView = view;
+	return { model, tablar: view.byId("tablar") as AdvancedTablar };
+}
+
+/**
+ * Forces the list binding to rebuild its contexts and recreate every item
+ * clone, which is what an OData refresh does to the aggregation and what
+ * the demo route calls after committing a drop.
+ */
+async function refreshBinding(model: JSONModel) {
+	model.refresh(true);
+	await nextUIUpdate();
+}
+
+QUnit.test("a refresh mid keyboard drag does not strand the gesture", async (assert: Assert) => {
+	const { model, tablar } = await createBoundTablar();
+	const internals = tablar as unknown as GestureInternals;
+	const [a] = tablar.getItems();
+	const cell = a.getDomRef() as HTMLElement;
+	cell.focus();
+	dispatchKey(cell, " ", "Space");
+	// Assert on primitives only: a failing assertion makes QUnit dump both
+	// operands, and the gesture state holds a control whose object graph
+	// reaches the whole core, which overflows the reporter's stack.
+	assert.strictEqual(!!internals._keyboardDragState, true, "Keyboard drag picked the item up");
+
+	await refreshBinding(model);
+
+	assert.strictEqual(
+		!!internals._keyboardDragState,
+		false,
+		"The gesture is ended rather than left holding a destroyed item",
+	);
+	assert.strictEqual(!!internals._pendingFlip, false, "No captured rectangles survive either");
+	assert.strictEqual(
+		internals._focusedItem?.isDestroyed() ?? false,
+		false,
+		"The focus reference does not point at a destroyed element",
+	);
+});
+
+QUnit.test("a refresh mid keyboard resize does not strand the gesture", async (assert: Assert) => {
+	const { model, tablar } = await createBoundTablar();
+	tablar.setResizeEnabled(true);
+	await nextUIUpdate();
+	const internals = tablar as unknown as GestureInternals;
+	const [a] = tablar.getItems();
+	const cell = a.getDomRef() as HTMLElement;
+	cell.focus();
+	dispatchKey(cell, " ", "Space", true);
+	assert.strictEqual(!!internals._keyboardResizeState, true, "Keyboard resize mode entered");
+
+	await refreshBinding(model);
+
+	assert.strictEqual(
+		!!internals._keyboardResizeState,
+		false,
+		"The resize session is ended rather than left holding a destroyed item",
+	);
+});
+
+// ============================================================
 // Module: AdvancedTablar - renderer warns on an out-of-range position
 // ============================================================
 QUnit.module("AdvancedTablar - renderer warns on an out-of-range position");

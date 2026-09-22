@@ -8,103 +8,52 @@
 					<VBox width="40%" minWidth="22rem">
 						<Panel headerText="Scenario" class="sapUiSmallMarginBottom">
 							<VBox class="sapUiTinyMargin">
-								<Text text="Each handling unit (HU) is an AdvancedTablarItem. Items with innerColumns/innerRows greater than one expose an inner CSS Grid that holds children whose stackParentKey names their key. Atomic items have no inner grid and reject stack drops." />
+								<Text text="Bound against a read-only EWM-shaped handling-unit service. Nesting comes from one flat BoxSet collection plus a self-referential foreign key: each box's EWMHghstLvlHandlingUnitUUID binds to stackParentKey and the control resolves it against the sibling boxes' keys. A box whose foreign key names the tray rather than a sibling sits at root level." />
 								<Text class="sapUiTinyMarginTop" text="Try it: drag the free tote (HU-3003) into HU-1001's inner grid to pack it. Drag a tote out of HU-2001 into HU-2002 or HU-2003 to repack across cartons. Drag a carton out of HU-1001 onto an empty root cell to unpack. HU-X is sealed: any drop targeting it is vetoed in dropRequested." />
-								<Text class="sapUiTinyMarginTop" text="The drop event payload carries sourceParent and targetParent (the AdvancedTablarItem owning the source / destination frame, or undefined for the root frame); action is one of move, swap, stack, unstack, blocked." />
+								<Text class="sapUiTinyMarginTop" text="Every entity set is read-only, so dragDropAutoUpdate is off and the drop handler commits through the PackOnTray function import, then refreshes the binding. The drop payload's targetParentKey carries the destination HU's UUID, which is what PackOnTray consumes and what survives the refresh that recreates the item clones." />
+								<Text class="sapUiTinyMarginTop" text="HU-4001 exists in the collection with no position. It binds present=false, so it stays off the grid instead of colliding on cell (1,1) with every other unplaced unit." />
 							</VBox>
 						</Panel>
 
 						<Panel headerText="Controls">
 							<VBox class="sapUiTinyMargin">
-								<HBox alignItems="Center" wrap="Wrap">
-									<HBox alignItems="Center" class="sapUiTinyMarginEnd">
-										<Label text="Auto-update on drop" labelFor="autoUpdateSwitch" class="sapUiTinyMarginEnd" />
-										<Switch id="autoUpdateSwitch" state="{playground>/dragDropAutoUpdate}" />
-									</HBox>
-									<HBox alignItems="Center" class="sapUiTinyMarginEnd">
-										<Label text="Simulate backend delay (500ms)" labelFor="backendDelaySwitch" class="sapUiTinyMarginEnd" />
-										<Switch id="backendDelaySwitch" state="{playground>/simulateBackendDelay}" />
-									</HBox>
-									<Button text="Reset" press=".onResetLayout" type="Emphasized" icon="sap-icon://reset" class="sapUiTinyMarginEnd" />
-								</HBox>
+								<Button text="Refresh" press=".onRefresh" icon="sap-icon://refresh" class="sapUiTinyMarginEnd" />
 								<Text class="sapUiTinyMarginTop"
-									text="With auto-update off and backend-delay on, the drop event reports the intended action; the consumer applies the writes (stackParent + column/row) after a 500ms delay, simulating an EWM round-trip." />
+									text="Refresh re-reads the service. Nothing is written client-side, so whatever the grid shows after a drop came back from PackOnTray." />
 							</VBox>
 						</Panel>
 					</VBox>
 
-					<VBox alignItems="Center" justifyContent="Center" width="60%" minWidth="40rem">
+					<VBox alignItems="Center" justifyContent="Center" width="60%" minWidth="40rem"
+						binding="{v2hu>/TraySet(guid'67ad5142-7848-415e-9855-28e03cbe8755')}">
 						<advancedtablar:AdvancedTablar id="stackingTablar"
-							key="TRAY-1"
-							columns="6"
-							rows="4"
+							key="{v2hu>HandlingUnitUUID}"
+							columns="{v2hu>SizeX}"
+							rows="{v2hu>SizeY}"
+							rotation="{ path: 'v2hu>HandlingUnitOrientation', formatter: '.formatter.trayRotation' }"
 							cellWidth="6rem"
 							cellHeight="5rem"
 							width="38rem"
 							gap="0.25rem"
 							dragDropEnabled="true"
 							dropSwapEnabled="true"
-							dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"
+							dragDropAutoUpdate="false"
 							placementMode="NearestFit"
 							dropRequested=".onDropRequested"
-							drop=".onDrop">
+							drop=".onDrop"
+							items="{v2hu>/BoxSet}">
 							<advancedtablar:AdvancedTablarItem
-								key="HU-1001"
-								column="1" row="1"
-								columnSpan="2" rowSpan="2"
-								title="HU-1001" subtitle="Pallet"
-								state="success"
-								innerColumns="3" innerRows="2" />
-							<advancedtablar:AdvancedTablarItem
-								key="HU-1002"
-								column="3" row="1"
-								columnSpan="1" rowSpan="1"
-								title="HU-1002" subtitle="Pallet"
-								state="success" />
-							<advancedtablar:AdvancedTablarItem
-								key="HU-X"
-								column="5" row="1"
-								columnSpan="1" rowSpan="1"
-								title="HU-X" subtitle="Sealed"
-								state="warning" />
-							<advancedtablar:AdvancedTablarItem
-								key="HU-2001"
-								stackParentKey="HU-1001"
-								column="1" row="1"
-								columnSpan="1" rowSpan="1"
-								title="HU-2001" subtitle="Carton"
-								innerColumns="2" innerRows="2" />
-							<advancedtablar:AdvancedTablarItem
-								key="HU-2002"
-								stackParentKey="HU-1001"
-								column="2" row="1"
-								columnSpan="1" rowSpan="1"
-								title="HU-2002" subtitle="Carton"
-								innerColumns="2" innerRows="2" />
-							<advancedtablar:AdvancedTablarItem
-								key="HU-2003"
-								stackParentKey="HU-1001"
-								column="3" row="1"
-								columnSpan="1" rowSpan="2"
-								title="HU-2003" subtitle="Carton"
-								innerColumns="2" innerRows="2" />
-							<advancedtablar:AdvancedTablarItem
-								key="HU-3001"
-								stackParentKey="HU-2001"
-								column="1" row="1"
-								columnSpan="1" rowSpan="1"
-								title="HU-3001" subtitle="Tote" />
-							<advancedtablar:AdvancedTablarItem
-								key="HU-3002"
-								stackParentKey="HU-2001"
-								column="2" row="1"
-								columnSpan="1" rowSpan="1"
-								title="HU-3002" subtitle="Tote" />
-							<advancedtablar:AdvancedTablarItem
-								key="HU-3003"
-								column="1" row="3"
-								columnSpan="1" rowSpan="1"
-								title="HU-3003" subtitle="Free Tote" />
+								key="{v2hu>HandlingUnitUUID}"
+								stackParentKey="{v2hu>EWMHghstLvlHandlingUnitUUID}"
+								column="{v2hu>StartPositionX}"
+								row="{v2hu>StartPositionY}"
+								columnSpan="{v2hu>SizeX}"
+								rowSpan="{v2hu>SizeY}"
+								innerColumns="{v2hu>InnerSizeX}"
+								innerRows="{v2hu>InnerSizeY}"
+								present="{= ${v2hu>StartPositionX} !== null }"
+								title="{v2hu>HandlingUnitExternalID}"
+								subtitle="{v2hu>Product}" />
 						</advancedtablar:AdvancedTablar>
 					</VBox>
 				</HBox>
