@@ -2209,74 +2209,18 @@ export default class AdvancedTablar extends Control {
 			| undefined;
 		if (!draggedControl) return;
 
-		const gridRef = this._getGridDomRef();
-		if (!gridRef) return;
-
-		const startPos = dragSession.getComplexData("advancedtablarStartPos") as
-			| { column: number; row: number }
-			| undefined;
-		if (!startPos) return;
-
-		const cachedTracks = dragSession.getComplexData("advancedtablarGridTracks") as
-			| ReturnType<AdvancedTablar["_readGridTracks"]>
-			| undefined;
-
-		// If the cursor is outside the pixel extent of the explicit grid
-		// tracks (e.g. the AdvancedTablar stretches to fill its flex parent and
-		// the cursor is over the empty decorative background around the
-		// cells), hide the drop indicator. Without this, `findTrackIndex`
-		// clamps out-of-range positions to the last track, pinning the
-		// indicator at the last column / row regardless of how far the
-		// cursor moves, which feels like the drag is stuck.
-		const rootPos = this._pixelToLogical(
-			gridRef,
-			browserEvent.clientX,
-			browserEvent.clientY,
-			cachedTracks,
-		);
-		if (!rootPos.inTracks) {
+		// Same resolution the commit uses, so the indicator can never point at
+		// a cell `_onDrop` would resolve differently. A null result means the
+		// cursor is outside the hit frame's tracks - over the decorative
+		// background around the cells, say - where `findTrackIndex` would
+		// otherwise clamp to the last track and pin the indicator there,
+		// making the drag feel stuck.
+		const cell = this._resolveDropCell(dragSession, browserEvent, draggedControl);
+		if (!cell) {
 			this._removeDropIndicator();
 			return;
 		}
-
-		// Hit-test the frame under the cursor so cross-frame hovers (over an
-		// inner container's grid) resolve as `stack` instead of falling
-		// through as a root-frame `blocked`. Mirrors the hit-test in
-		// `_onDrop`. Falls back to the root grid when the cursor lands in a
-		// header strip / gutter.
-		const hit = this._findFrameAt(browserEvent.clientX, browserEvent.clientY);
-		const targetParent = hit?.parent ?? null;
-
-		// Inner-frame track sizes change as the user resizes children, so the
-		// per-drag cache only describes the root grid; inner frames never
-		// rotate, so they map pixels in their own logical space.
-		const dropPos = hit?.parent
-			? this._pixelToLogical(
-					hit.gridEl,
-					browserEvent.clientX,
-					browserEvent.clientY,
-					undefined,
-					{
-						columns: hit.parent.getInnerColumns(),
-						rows: hit.parent.getInnerRows(),
-						rotation: 0,
-					},
-				)
-			: rootPos;
-
-		// Drag offset compensation only applies when source and target are
-		// in the same frame. Cross-frame hovers drop the offset.
-		const isCrossFrame = this._getStackParentItem(draggedControl) !== targetParent;
-		const offset = isCrossFrame
-			? { offsetColumn: 0, offsetRow: 0 }
-			: calculateDragOffset(
-					draggedControl.getColumn(),
-					draggedControl.getRow(),
-					startPos.column,
-					startPos.row,
-				);
-		const targetCol = dropPos.column + offset.offsetColumn;
-		const targetRow = dropPos.row + offset.offsetRow;
+		const { targetParent, targetCol, targetRow } = cell;
 
 		const draggedSpans = draggedControl.getEffectiveSpans();
 		const resolved = this._resolveDropAction(
