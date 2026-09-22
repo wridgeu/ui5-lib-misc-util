@@ -1,5 +1,6 @@
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 import XMLView from "sap/ui/core/mvc/XMLView";
+import JSONModel from "sap/ui/model/json/JSONModel";
 import Log from "sap/base/Log";
 import Localization from "sap/base/i18n/Localization";
 import Dialog from "sap/m/Dialog";
@@ -5948,7 +5949,7 @@ QUnit.test("cross-frame unstack to root resolves to unstack", async (assert: Ass
 		dragDropEnabled: true,
 		items: [container, child],
 	});
-	child.setStackParent(container);
+	child.setStackParentKey(container.getKey());
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	const internals = t as unknown as FrameAwareResolveInternals;
@@ -5984,7 +5985,7 @@ QUnit.test("cross-frame stack between containers resolves to stack", async (asse
 		dragDropEnabled: true,
 		items: [containerA, containerB, child],
 	});
-	child.setStackParent(containerA);
+	child.setStackParentKey(containerA.getKey());
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	const internals = t as unknown as FrameAwareResolveInternals;
@@ -6026,8 +6027,8 @@ QUnit.test(
 			placementMode: "NearestFit",
 			items: [container, a, b],
 		});
-		a.setStackParent(container);
-		b.setStackParent(container);
+		a.setStackParentKey(container.getKey());
+		b.setStackParentKey(container.getKey());
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
 		const internals = t as unknown as FrameAwareResolveInternals;
@@ -6100,7 +6101,7 @@ QUnit.test("cycle prevention in resolve blocks parent → descendant", async (as
 		dragDropEnabled: true,
 		items: [root, inner],
 	});
-	inner.setStackParent(root);
+	inner.setStackParentKey(root.getKey());
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	const internals = t as unknown as FrameAwareResolveInternals;
@@ -6168,45 +6169,111 @@ QUnit.test("dropFilter veto resolves to blocked", async (assert: Assert) => {
 });
 
 // ============================================================
-// Module: AdvancedTablar - declarative stackParent
+// Module: AdvancedTablar - model-driven stacking
 // ============================================================
-QUnit.module("AdvancedTablar - declarative stackParent");
+QUnit.module("AdvancedTablar - model-driven stacking");
 
-// `stackParent` is a 0..1 association, so an XML view resolves it from an
-// id attribute (XMLTemplateProcessor prefixes the value with the view id).
-// This is the wiring the lib README documents and the demo relies on, so it
-// is covered here rather than left to the demo app.
-QUnit.test("XML view resolves stackParent from a sibling id", async (assert: Assert) => {
+/** The bound clone carrying `key`, or `undefined`. */
+function byKey(tablar: AdvancedTablar, key: string): AdvancedTablarItem | undefined {
+	return tablar.getItems().find((it) => it.getKey() === key);
+}
+
+// Compare stack relations by key, never by control reference: QUnit dumps
+// both operands when a deepEqual fails, and an AdvancedTablarItem's object
+// graph reaches the whole core, which overflows the stack before the
+// reporter prints anything.
+const keysOf = (items: AdvancedTablarItem[]) => items.map((it) => it.getKey());
+
+// The regression the key-based API exists for. An association could never
+// express this: `ManagedObject#clone` remaps an association id only when it
+// is inside the template's own subtree (`aLocalIds`, ManagedObject.js:4510
+// to 4514 in 1.127), so a pointer at a sibling item was copied verbatim
+// into every clone and every clone resolved to the template element.
+QUnit.test("aggregation-bound items nest from a parent key", async (assert: Assert) => {
 	const view = await XMLView.create({
-		id: "stackView",
+		id: "boundStackView",
 		definition: `<mvc:View xmlns:mvc="sap.ui.core.mvc"
 				xmlns:at="ui5.misc.util.gridvis.advancedtablar">
-				<at:AdvancedTablar id="tablar" columns="4" rows="3">
-					<at:AdvancedTablarItem id="pallet" key="pallet"
-						column="1" row="1" columnSpan="2" rowSpan="2"
-						innerColumns="2" innerRows="2" />
-					<at:AdvancedTablarItem id="carton" key="carton"
-						stackParent="pallet" column="1" row="1"
-						innerColumns="2" innerRows="2" />
-					<at:AdvancedTablarItem id="tote" key="tote"
-						stackParent="carton" column="1" row="1" />
+				<at:AdvancedTablar id="tablar" key="TRAY-1" columns="4" rows="3"
+					items="{/hus}">
+					<at:AdvancedTablarItem
+						key="{key}"
+						stackParentKey="{parentKey}"
+						column="{column}" row="{row}"
+						columnSpan="{columnSpan}" rowSpan="{rowSpan}"
+						innerColumns="{innerColumns}" innerRows="{innerRows}" />
 				</at:AdvancedTablar>
 			</mvc:View>`,
 	});
+	view.setModel(
+		new JSONModel({
+			hus: [
+				{
+					key: "pallet",
+					parentKey: "",
+					column: 1,
+					row: 1,
+					columnSpan: 2,
+					rowSpan: 2,
+					innerColumns: 2,
+					innerRows: 2,
+				},
+				{
+					key: "carton",
+					parentKey: "pallet",
+					column: 1,
+					row: 1,
+					columnSpan: 1,
+					rowSpan: 1,
+					innerColumns: 2,
+					innerRows: 2,
+				},
+				{
+					key: "tote",
+					parentKey: "carton",
+					column: 1,
+					row: 1,
+					columnSpan: 1,
+					rowSpan: 1,
+					innerColumns: 1,
+					innerRows: 1,
+				},
+				// Names the tray, not a sibling: a root-level item in a
+				// service whose parent column is always populated.
+				{
+					key: "loose",
+					parentKey: "TRAY-1",
+					column: 3,
+					row: 1,
+					columnSpan: 1,
+					rowSpan: 1,
+					innerColumns: 1,
+					innerRows: 1,
+				},
+			],
+		}),
+	);
 	view.placeAt("qunit-fixture");
 	await nextUIUpdate();
 
-	const pallet = view.byId("pallet") as AdvancedTablarItem;
-	const carton = view.byId("carton") as AdvancedTablarItem;
-	const tote = view.byId("tote") as AdvancedTablarItem;
+	const tablar = view.byId("tablar") as AdvancedTablar;
+	const pallet = byKey(tablar, "pallet") as AdvancedTablarItem;
+	const carton = byKey(tablar, "carton") as AdvancedTablarItem;
+	const tote = byKey(tablar, "tote") as AdvancedTablarItem;
+	const loose = byKey(tablar, "loose") as AdvancedTablarItem;
 
-	assert.strictEqual(
-		carton.getStackParent(),
-		pallet.getId(),
-		"Declared id resolved to the sibling's view-prefixed id",
+	assert.deepEqual(keysOf(pallet.getStackChildren()), ["carton"], "Pallet adopted the carton");
+	assert.deepEqual(keysOf(carton.getStackChildren()), ["tote"], "Carton adopted the tote");
+	assert.deepEqual(
+		keysOf(tote.getStackAncestors()),
+		["pallet", "carton"],
+		"Ancestors resolve root-first across two levels",
 	);
-	assert.deepEqual(pallet.getStackChildren(), [carton], "Pallet adopted the carton");
-	assert.deepEqual(carton.getStackChildren(), [tote], "Carton adopted the tote");
+	assert.deepEqual(
+		keysOf(loose.getStackAncestors()),
+		[],
+		"A parent key naming the tablar itself leaves the item at root level",
+	);
 
 	const palletInner = (pallet.getDomRef() as HTMLElement).querySelector(
 		':scope > [data-advancedtablar-grid="inner"]',
@@ -6220,33 +6287,234 @@ QUnit.test("XML view resolves stackParent from a sibling id", async (assert: Ass
 		"Tote renders inside the carton at the next nesting level",
 	);
 
+	const rootGrid = (tablar.getDomRef() as HTMLElement).querySelector(
+		'[data-advancedtablar-grid="root"]',
+	) as HTMLElement;
+	assert.strictEqual(
+		(loose.getDomRef() as HTMLElement).parentElement,
+		rootGrid,
+		"The tray-keyed item renders in the root grid",
+	);
+
 	view.destroy();
 });
 
-QUnit.test("XML view rejects a stackParent cycle at construction", async (assert: Assert) => {
-	let view: XMLView | undefined;
-	try {
-		view = await XMLView.create({
-			id: "cycleView",
-			definition: `<mvc:View xmlns:mvc="sap.ui.core.mvc"
-					xmlns:at="ui5.misc.util.gridvis.advancedtablar">
-					<at:AdvancedTablar id="tablar" columns="4" rows="3">
-						<at:AdvancedTablarItem id="outer" key="outer"
-							stackParent="inner" innerColumns="2" innerRows="2" />
-						<at:AdvancedTablarItem id="inner" key="inner"
-							stackParent="outer" innerColumns="2" innerRows="2" />
-					</at:AdvancedTablar>
-				</mvc:View>`,
-		});
-		assert.ok(false, "View creation should have failed on the cycle");
-	} catch (error) {
-		assert.ok(
-			/cycle detected/.test((error as Error).message),
-			`View creation fails on the cycle instead of silently dropping both items from the grid (got: ${(error as Error).message})`,
-		);
-	} finally {
-		view?.destroy();
-	}
+// ============================================================
+// Module: AdvancedTablar - frame keys and commit policy
+// ============================================================
+// The real drop path resolves the destination frame with
+// `document.elementsFromPoint`, which returns nothing for the negative
+// coordinates qunit-fixture normally sits at. These tests move the fixture
+// on-screen so a cross-frame drop can be driven through the same code a
+// user's pointer goes through, and put it back afterwards.
+QUnit.module("AdvancedTablar - frame keys and commit policy", {
+	beforeEach: () => {
+		const fixture = document.getElementById("qunit-fixture") as HTMLElement;
+		fixture.style.position = "absolute";
+		fixture.style.top = "0";
+		fixture.style.left = "0";
+		fixture.style.zIndex = "10000";
+	},
+	afterEach: () => {
+		const fixture = document.getElementById("qunit-fixture") as HTMLElement;
+		for (const prop of ["position", "top", "left", "z-index"]) {
+			fixture.style.removeProperty(prop);
+		}
+	},
+});
+
+type DropInternals = { _onDrop(event: { getParameter(name: string): unknown }): void };
+
+/** Centre of the frame grid's cell at 1-based (column, row). */
+function cellCentre(grid: HTMLElement, column: number, row: number, columns: number, rows: number) {
+	const rect = grid.getBoundingClientRect();
+	return {
+		clientX: rect.left + (rect.width / columns) * (column - 0.5),
+		clientY: rect.top + (rect.height / rows) * (row - 0.5),
+	};
+}
+
+/** Releases `item` over a point, driving the control's real drop path. */
+function dropAt(
+	tablar: AdvancedTablar,
+	item: AdvancedTablarItem,
+	point: { clientX: number; clientY: number },
+) {
+	(tablar as unknown as DropInternals)._onDrop({
+		getParameter(name: string): unknown {
+			if (name === "dragSession") {
+				return {
+					getComplexData: (key: string) =>
+						key === "advancedtablarStartPos"
+							? { column: item.getColumn(), row: item.getRow() }
+							: undefined,
+				};
+			}
+			if (name === "browserEvent") return point;
+			if (name === "draggedControl") return item;
+			return undefined;
+		},
+	});
+}
+
+/**
+ * A tray holding one container and one loose item, sized so every cell is
+ * a known 60px box. The container carries no title, so its inner grid
+ * fills the cell with no header strip to offset.
+ */
+async function createTray() {
+	const pallet = createItem({
+		key: "pallet",
+		column: 1,
+		row: 1,
+		columnSpan: 2,
+		rowSpan: 2,
+		innerColumns: 2,
+		innerRows: 2,
+	});
+	const carton = createItem({ key: "carton", column: 1, row: 1, stackParentKey: "pallet" });
+	const loose = createItem({ key: "loose", column: 4, row: 1 });
+	const tablar = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		cellWidth: "60px",
+		cellHeight: "60px",
+		gap: "0px",
+		dragDropEnabled: true,
+		items: [pallet, carton, loose],
+	});
+	tablar.setKey("TRAY-1");
+	tablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const innerGrid = (pallet.getDomRef() as HTMLElement).querySelector(
+		':scope > [data-advancedtablar-grid="inner"]',
+	) as HTMLElement;
+	return { tablar, pallet, carton, loose, innerGrid };
+}
+
+QUnit.test("a stack drop reports both frame keys", async (assert: Assert) => {
+	const { tablar, pallet, loose, innerGrid } = await createTray();
+	let payload: Record<string, unknown> | null = null;
+	tablar.attachDrop((event) => {
+		payload = event.getParameters() as unknown as Record<string, unknown>;
+	});
+
+	dropAt(tablar, loose, cellCentre(innerGrid, 2, 1, 2, 2));
+
+	assert.ok(payload, "drop fired");
+	assert.strictEqual(payload!.action, "stack", "Cross-frame drop into a container is a stack");
+	assert.strictEqual(payload!.targetParentKey, "pallet", "Destination frame reported by key");
+	assert.strictEqual(
+		payload!.sourceParentKey,
+		"TRAY-1",
+		"Root source frame reported as the tablar's own key",
+	);
+	assert.strictEqual(payload!.targetParent, pallet, "Control reference still carried alongside");
+	assert.strictEqual(loose.getStackParentKey(), "pallet", "Commit wrote the parent key");
+	tablar.destroy();
+});
+
+QUnit.test("an unstack drop reports the tablar key as the destination", async (assert: Assert) => {
+	const { tablar, carton } = await createTray();
+	const rootGrid = tablar.getDomRef("grid") as HTMLElement;
+	let payload: Record<string, unknown> | null = null;
+	tablar.attachDrop((event) => {
+		payload = event.getParameters() as unknown as Record<string, unknown>;
+	});
+
+	dropAt(tablar, carton, cellCentre(rootGrid, 4, 3, 4, 3));
+
+	assert.ok(payload, "drop fired");
+	assert.strictEqual(payload!.action, "unstack", "Drop back onto the root grid is an unstack");
+	assert.strictEqual(payload!.targetParentKey, "TRAY-1", "Root destination reported by tray key");
+	assert.strictEqual(
+		payload!.sourceParentKey,
+		"pallet",
+		"Source frame reported by container key",
+	);
+	assert.strictEqual(
+		carton.getStackParentKey(),
+		"TRAY-1",
+		"Commit writes the tray key, matching what the payload reported",
+	);
+	tablar.destroy();
+});
+
+QUnit.test("dragDropAutoUpdate false writes nothing on a stack drop", async (assert: Assert) => {
+	const { tablar, loose, innerGrid } = await createTray();
+	tablar.setDragDropAutoUpdate(false);
+	await nextUIUpdate();
+	let payload: Record<string, unknown> | null = null;
+	tablar.attachDrop((event) => {
+		payload = event.getParameters() as unknown as Record<string, unknown>;
+	});
+
+	dropAt(tablar, loose, cellCentre(innerGrid, 2, 1, 2, 2));
+
+	assert.strictEqual(payload!.action, "stack", "The event still reports the resolved action");
+	assert.strictEqual(payload!.targetParentKey, "pallet", "And still names the destination frame");
+	assert.strictEqual(loose.getStackParentKey(), "", "Parent key untouched");
+	assert.strictEqual(loose.getColumn(), 4, "Column untouched");
+	assert.strictEqual(loose.getRow(), 1, "Row untouched");
+	tablar.destroy();
+});
+
+QUnit.test("a non-present item is absent from the grid", async (assert: Assert) => {
+	const placed = createItem({ key: "placed", column: 1, row: 1 });
+	const unplaced = createItem({ key: "unplaced", column: 1, row: 1, present: false });
+	const tablar = createAdvancedTablar({
+		columns: 3,
+		rows: 2,
+		dragDropEnabled: true,
+		items: [placed, unplaced],
+	});
+	tablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	assert.strictEqual(unplaced.getDomRef(), null, "Not rendered");
+	assert.ok(placed.getDomRef(), "The present item sharing its cell still renders");
+
+	// The point of the property: both items bind column 1 / row 1 because
+	// validateProperty turned the unplaced one's null into the default, and
+	// the collision engine must not see them as sharing a cell.
+	const internals = tablar as unknown as FrameAwareResolveInternals;
+	const resolved = internals._resolveDropAction(
+		placed,
+		1,
+		1,
+		{ columnSpan: 1, rowSpan: 1 },
+		null,
+	);
+	assert.deepEqual(resolved.occupyingItems, [], "Absent item is not a collision occupant");
+	tablar.destroy();
+});
+
+QUnit.test("a non-present container hides its children", async (assert: Assert) => {
+	const pallet = createItem({
+		key: "pallet",
+		column: 1,
+		row: 1,
+		columnSpan: 2,
+		rowSpan: 2,
+		innerColumns: 2,
+		innerRows: 2,
+	});
+	const carton = createItem({ key: "carton", column: 1, row: 1, stackParentKey: "pallet" });
+	const tablar = createAdvancedTablar({ columns: 4, rows: 3, items: [pallet, carton] });
+	tablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	assert.ok(carton.getDomRef(), "Child renders while the container is present");
+
+	pallet.setProperty("present", false);
+	await nextUIUpdate();
+
+	assert.strictEqual(pallet.getDomRef(), null, "Container gone");
+	assert.strictEqual(
+		carton.getDomRef(),
+		null,
+		"Child goes with it rather than falling back to the root frame",
+	);
+	tablar.destroy();
 });
 
 // ============================================================
@@ -6271,7 +6539,7 @@ QUnit.test("container item emits inner grid DOM", async (assert: Assert) => {
 		rows: 3,
 		items: [container, child],
 	});
-	child.setStackParent(container);
+	child.setStackParentKey(container.getKey());
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	const containerCell = container.getDomRef() as HTMLElement;
@@ -6311,7 +6579,7 @@ QUnit.test("inner grid carries parent id", async (assert: Assert) => {
 		rows: 3,
 		items: [container, child],
 	});
-	child.setStackParent(container);
+	child.setStackParentKey(container.getKey());
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	const innerGrid = (container.getDomRef() as HTMLElement).querySelector(
@@ -6381,7 +6649,7 @@ QUnit.test(
 			rows: 3,
 			items: [container, child],
 		});
-		child.setStackParent(container);
+		child.setStackParentKey(container.getKey());
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
 		const rootGrid = (t.getDomRef() as HTMLElement).querySelector(
@@ -6424,9 +6692,9 @@ QUnit.test("data-stack-child-count equals direct children count", async (assert:
 		rows: 3,
 		items: [container, c1, c2, c3],
 	});
-	c1.setStackParent(container);
-	c2.setStackParent(container);
-	c3.setStackParent(container);
+	c1.setStackParentKey(container.getKey());
+	c2.setStackParentKey(container.getKey());
+	c3.setStackParentKey(container.getKey());
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	const containerCell = container.getDomRef() as HTMLElement;
@@ -6476,8 +6744,8 @@ QUnit.test(
 			rows: 3,
 			items: [root, child, sibling],
 		});
-		child.setStackParent(root);
-		sibling.setStackParent(root);
+		child.setStackParentKey(root.getKey());
+		sibling.setStackParentKey(root.getKey());
 		navAdvancedTablar.placeAt("qunit-fixture");
 		await nextUIUpdate();
 		nestedNavInternals(navAdvancedTablar)._focusItemRef(root);
@@ -6510,8 +6778,8 @@ QUnit.test(
 			rows: 3,
 			items: [root, left, right],
 		});
-		left.setStackParent(root);
-		right.setStackParent(root);
+		left.setStackParentKey(root.getKey());
+		right.setStackParentKey(root.getKey());
 		navAdvancedTablar.placeAt("qunit-fixture");
 		await nextUIUpdate();
 		nestedNavInternals(navAdvancedTablar)._focusItemRef(left);
@@ -6539,7 +6807,7 @@ QUnit.test(
 			rows: 3,
 			items: [root, child],
 		});
-		child.setStackParent(root);
+		child.setStackParentKey(root.getKey());
 		navAdvancedTablar.placeAt("qunit-fixture");
 		await nextUIUpdate();
 		nestedNavInternals(navAdvancedTablar)._focusItemRef(child);
@@ -6568,7 +6836,7 @@ QUnit.test(
 			rows: 3,
 			items: [root, inner, sibling],
 		});
-		inner.setStackParent(root);
+		inner.setStackParentKey(root.getKey());
 		navAdvancedTablar.placeAt("qunit-fixture");
 		await nextUIUpdate();
 		nestedNavInternals(navAdvancedTablar)._focusItemRef(inner);
@@ -6614,7 +6882,7 @@ QUnit.test("Nested cell renders with tabindex=-1 by default", async (assert: Ass
 	});
 	const inner = createItem({ key: "inner", column: 1, row: 1, title: "inner" });
 	navAdvancedTablar = createAdvancedTablar({ columns: 3, rows: 2, items: [root, inner] });
-	inner.setStackParent(root);
+	inner.setStackParentKey(root.getKey());
 	navAdvancedTablar.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	const innerDom = inner.getDomRef() as HTMLElement;
@@ -6634,7 +6902,7 @@ QUnit.test("Focusing a nested cell flips its tabindex on next render", async (as
 	});
 	const inner = createItem({ key: "inner", column: 1, row: 1, title: "inner" });
 	navAdvancedTablar = createAdvancedTablar({ columns: 3, rows: 2, items: [root, inner] });
-	inner.setStackParent(root);
+	inner.setStackParentKey(root.getKey());
 	navAdvancedTablar.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	nestedNavInternals(navAdvancedTablar)._focusItemRef(inner);
@@ -6690,10 +6958,10 @@ QUnit.test("nested container inner grid stays within its cell", async (assert: A
 		cellHeight: "5rem",
 		items: [root, mid, leaf1, leaf2, sibling],
 	});
-	mid.setStackParent(root);
-	leaf1.setStackParent(mid);
-	leaf2.setStackParent(mid);
-	sibling.setStackParent(root);
+	mid.setStackParentKey(root.getKey());
+	leaf1.setStackParentKey(mid.getKey());
+	leaf2.setStackParentKey(mid.getKey());
+	sibling.setStackParentKey(root.getKey());
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 
@@ -6784,7 +7052,7 @@ QUnit.test("Space on a nested-focused cell does not start a drag", async (assert
 		dragDropEnabled: true,
 		items: [root, child],
 	});
-	child.setStackParent(root);
+	child.setStackParentKey(root.getKey());
 	nestedPickupAdvancedTablar.placeAt("qunit-fixture");
 	await nextUIUpdate();
 
@@ -6827,7 +7095,7 @@ QUnit.test(
 			resizeEnabled: true,
 			items: [root, child],
 		});
-		child.setStackParent(root);
+		child.setStackParentKey(root.getKey());
 		nestedPickupAdvancedTablar.placeAt("qunit-fixture");
 		await nextUIUpdate();
 

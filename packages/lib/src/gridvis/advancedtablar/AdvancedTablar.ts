@@ -1,6 +1,8 @@
 import Localization from "sap/base/i18n/Localization";
+import Log from "sap/base/Log";
 import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import Control from "sap/ui/core/Control";
+import type ManagedObject from "sap/ui/base/ManagedObject";
 import ControlBehavior from "sap/ui/core/ControlBehavior";
 import UI5Element, { type MetadataOptions } from "sap/ui/core/Element";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
@@ -17,7 +19,7 @@ import DropInfo, {
 import type { DragSession } from "sap/ui/core/dnd/DragAndDrop";
 import NoNavigationItemDelegate from "../NoNavigationItemDelegate";
 import AdvancedTablarRenderer from "./AdvancedTablarRenderer";
-import AdvancedTablarItem from "./AdvancedTablarItem";
+import AdvancedTablarItem, { type StackIndex } from "./AdvancedTablarItem";
 import {
 	calculatePosition,
 	checkCollision,
@@ -83,8 +85,8 @@ type AdvancedTablarRendererApi = {
 	_getFocusedItem(): AdvancedTablarItem | null;
 	/**
 	 * Items eligible for the root-level grid: items with no
-	 * `stackParent` association set. Adopted nested children are
-	 * filtered out and surface elsewhere in the renderer.
+	 * `stackParentKey` resolving to a container. Adopted nested children
+	 * are filtered out and surface elsewhere in the renderer.
 	 */
 	_getVisibleItems(): AdvancedTablarItem[];
 };
@@ -140,6 +142,9 @@ const REDUCED_MOTION_MEDIA =
  * implicit rule in Tetris SRS wall kicks: the allowed shift is roughly half
  * the piece's own bounding box, never less than 2.
  */
+/** Log component for this control's diagnostics, shared with its renderer. */
+const LOG_COMPONENT = "ui5.misc.util.gridvis.advancedtablar.AdvancedTablar";
+
 function rotationNearestFitCap(columnSpan: number, rowSpan: number): number {
 	return Math.max(2, Math.ceil(Math.max(columnSpan, rowSpan) / 2));
 }
@@ -214,6 +219,15 @@ export default class AdvancedTablar extends Control {
 	static readonly metadata: MetadataOptions = {
 		library: "ui5.misc.util",
 		properties: {
+			/**
+			 * Domain key of the root frame, which is this tablar's own
+			 * identity in the consumer's model. Reported as
+			 * `targetParentKey` / `sourceParentKey` for root-frame drops,
+			 * so a commit can name its destination without the key being
+			 * plumbed out of band. An item whose `stackParentKey` names
+			 * this value resolves to the root frame.
+			 */
+			key: { type: "string", group: "Data", defaultValue: "" },
 			/**
 			 * Width of the AdvancedTablar container itself. Empty by default: the container
 			 * auto-sizes to its grid content when `cellWidth` is a fixed unit
@@ -534,6 +548,15 @@ export default class AdvancedTablar extends Control {
 					targetParent: {
 						type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
 					},
+					/**
+					 * Domain key of the destination frame: the container
+					 * item's `key` for an inner frame, the tablar's own
+					 * `key` for the root frame. Unlike `targetParent` this
+					 * survives a model refresh that recreated the item
+					 * instances, so it is what an asynchronous commit
+					 * should carry.
+					 */
+					targetParentKey: { type: "string" },
 					/** Target 1-based column in the destination frame. */
 					targetColumn: { type: "int" },
 					/** Target 1-based row in the destination frame. */
@@ -587,6 +610,11 @@ export default class AdvancedTablar extends Control {
 					sourceParent: {
 						type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
 					},
+					/**
+					 * Domain key of the frame the item came from, under the
+					 * same contract as `targetParentKey`.
+					 */
+					sourceParentKey: { type: "string" },
 					/** Original 1-based column in `sourceParent`'s frame (or root). */
 					sourceColumn: { type: "int" },
 					/** Original 1-based row in `sourceParent`'s frame (or root). */
@@ -598,6 +626,15 @@ export default class AdvancedTablar extends Control {
 					targetParent: {
 						type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
 					},
+					/**
+					 * Domain key of the destination frame: the container
+					 * item's `key` for an inner frame, the tablar's own
+					 * `key` for the root frame. Unlike `targetParent` this
+					 * survives a model refresh that recreated the item
+					 * instances, so it is what an asynchronous commit
+					 * should carry.
+					 */
+					targetParentKey: { type: "string" },
 					/** Target 1-based column in the destination frame. */
 					targetColumn: { type: "int" },
 					/** Target 1-based row in the destination frame. */
@@ -907,13 +944,8 @@ export default class AdvancedTablar extends Control {
 	}
 
 	/**
-	 * Walks the `stackParent` chain to the root-frame item. Returns
+	 * Walks the resolved parent chain to the root-frame item. Returns
 	 * the input item unchanged when it is already at the root.
-	 *
-	 * `getStackParent()` returns the parent's UI5 id (string) per the
-	 * generator-emitted accessor; resolution to the item reference is
-	 * an O(items) lookup against the flat aggregation, matching the
-	 * pattern used by drop resolution and ancestor walks elsewhere.
 	 */
 	private _getRootAncestor(item: AdvancedTablarItem): AdvancedTablarItem {
 		let cur: AdvancedTablarItem = item;
@@ -926,8 +958,158 @@ export default class AdvancedTablar extends Control {
 	}
 
 	private _getStackParentItem(item: AdvancedTablarItem): AdvancedTablarItem | null {
-		const id = item.getStackParent();
-		return id ? this._getItemById(id) : null;
+		return this._getStackIndex().parentOf.get(item) ?? null;
+	}
+
+	/**
+	 * Domain key of a frame: the container item's `key` for an inner
+	 * frame, this tablar's own `key` for the root frame. What a commit
+	 * needs to name its destination, and unlike the item reference it
+	 * survives a model refresh that recreated the item instances.
+	 */
+	private _frameKey(parent: AdvancedTablarItem | null): string {
+		return parent ? parent.getKey() : this.getKey();
+	}
+
+	/**
+	 * Resolved stack relations for this tablar's items. Dropped on
+	 * invalidation and rebuilt on the next read.
+	 */
+	private _stackIndex: StackIndex | null = null;
+
+	/**
+	 * Invalidating is how this control learns that something feeding stack
+	 * resolution changed: a `key` or `stackParentKey` write invalidates the
+	 * item and propagates here, and so does an `items` mutation. Dropping
+	 * the index here is therefore enough to keep it from being read stale,
+	 * with no per-property hooks to keep in sync.
+	 */
+	invalidate(origin?: ManagedObject): void {
+		this._stackIndex = null;
+		super.invalidate(origin);
+	}
+
+	/**
+	 * The resolved stack index, rebuilt if an invalidation dropped it.
+	 * Read by items delegating `getStackChildren` / `getStackAncestors`.
+	 *
+	 * @internal
+	 */
+	_getStackIndex(): StackIndex {
+		this._stackIndex ??= this._buildStackIndex();
+		return this._stackIndex;
+	}
+
+	/**
+	 * Resolves every item's `stackParentKey` against the tablar's own key
+	 * index, then buckets the present items into root-frame items and
+	 * per-container child lists. One pass per invalidation, so resolution
+	 * is a map lookup at every call site instead of a scan.
+	 */
+	private _buildStackIndex(): StackIndex {
+		const items = this.getItems();
+		const byKey = this._indexItemsByKey(items);
+		const parentOf = new Map<AdvancedTablarItem, AdvancedTablarItem | null>();
+		for (const item of items) parentOf.set(item, this._resolveStackParent(item, byKey));
+
+		const childrenOf = new Map<AdvancedTablarItem, AdvancedTablarItem[]>();
+		const roots: AdvancedTablarItem[] = [];
+		for (const item of items) {
+			if (!item.getPresent()) continue;
+			const parent = parentOf.get(item) ?? null;
+			if (!parent) {
+				roots.push(item);
+				continue;
+			}
+			const siblings = childrenOf.get(parent);
+			if (siblings) siblings.push(item);
+			else childrenOf.set(parent, [item]);
+		}
+		return { parentOf, childrenOf, roots };
+	}
+
+	/**
+	 * Maps `key` to item for the items that declare one. A duplicate key
+	 * makes a data bug look like a layout bug, so it is logged and the
+	 * first item wins.
+	 */
+	private _indexItemsByKey(items: AdvancedTablarItem[]): Map<string, AdvancedTablarItem> {
+		const byKey = new Map<string, AdvancedTablarItem>();
+		for (const item of items) {
+			const key = item.getKey();
+			if (!key) continue;
+			if (byKey.has(key)) {
+				Log.warning(
+					`AdvancedTablar: duplicate item key '${key}'. The first item declaring it wins for stackParentKey resolution; the later one cannot be named as a stack parent.`,
+					undefined,
+					LOG_COMPONENT,
+				);
+				continue;
+			}
+			byKey.set(key, item);
+		}
+		return byKey;
+	}
+
+	/**
+	 * The container an item resolves to, or `null` for the root frame.
+	 *
+	 * Empty, this tablar's own key, and a key naming no sibling all mean
+	 * root. The last is the common case against a real service, where a
+	 * root-level row still carries its frame's id, so it is not a warning.
+	 * A key resolving to the item itself or below it is, because it is
+	 * always a data error, and it is logged rather than thrown: a bound
+	 * property receives values in whatever order the model applies them,
+	 * so a cycle that exists only between two binding updates must not
+	 * tear down the view.
+	 */
+	private _resolveStackParent(
+		item: AdvancedTablarItem,
+		byKey: Map<string, AdvancedTablarItem>,
+	): AdvancedTablarItem | null {
+		const parentKey = item.getStackParentKey();
+		if (!parentKey || parentKey === this.getKey()) return null;
+		const parent = byKey.get(parentKey) ?? null;
+		if (!parent) return null;
+		if (parent === item) {
+			Log.warning(
+				`AdvancedTablar: item '${item.getKey()}' names itself as stackParentKey. Placed in the root frame.`,
+				undefined,
+				LOG_COMPONENT,
+			);
+			return null;
+		}
+		if (this._isStackDescendant(parent, item, byKey)) {
+			Log.warning(
+				`AdvancedTablar: stackParentKey cycle between '${item.getKey()}' and '${parent.getKey()}'. '${item.getKey()}' is placed in the root frame.`,
+				undefined,
+				LOG_COMPONENT,
+			);
+			return null;
+		}
+		return parent;
+	}
+
+	/**
+	 * Whether `candidate` already sits below `item`, which would make
+	 * `item` its own ancestor. Walks the raw keys rather than the resolved
+	 * index, because the index is what this call decides. `seen` stops a
+	 * cycle further up the chain, whose own members are broken when they
+	 * are resolved in turn.
+	 */
+	private _isStackDescendant(
+		candidate: AdvancedTablarItem,
+		item: AdvancedTablarItem,
+		byKey: Map<string, AdvancedTablarItem>,
+	): boolean {
+		const seen = new Set<AdvancedTablarItem>();
+		let current: AdvancedTablarItem | null = candidate;
+		while (current && !seen.has(current)) {
+			if (current === item) return true;
+			seen.add(current);
+			current = byKey.get(current.getStackParentKey()) ?? null;
+		}
+		return false;
 	}
 
 	/**
@@ -944,14 +1126,13 @@ export default class AdvancedTablar extends Control {
 	}
 
 	/**
-	 * Returns the items eligible for the root-level grid: items with no
-	 * `stackParent` association set. Items adopted as nested children are
-	 * filtered out; they render inside their container's inner frame.
-	 * Engine call sites that decide collision, swap, and indicator
-	 * placement against the root grid use this helper.
+	 * Present items eligible for the root-level grid. Items adopted as
+	 * nested children are filtered out; they render inside their
+	 * container's inner frame. Engine call sites that decide collision,
+	 * swap, and indicator placement against the root grid use this helper.
 	 */
 	private _getVisibleItems(): AdvancedTablarItem[] {
-		return this.getItems().filter((item) => !item.getStackParent());
+		return this._getStackIndex().roots;
 	}
 
 	/** Frame descriptor for the frame that contains `item`. */
@@ -2379,6 +2560,7 @@ export default class AdvancedTablar extends Control {
 		const allowed = this.fireDropRequested({
 			draggedItem: draggedControl,
 			targetParent: resolved.targetParent ?? undefined,
+			targetParentKey: this._frameKey(resolved.targetParent),
 			targetColumn: targetCol,
 			targetRow: targetRow,
 			occupyingItems: resolved.occupyingItems,
@@ -2391,9 +2573,11 @@ export default class AdvancedTablar extends Control {
 			this.fireDrop({
 				draggedItem: draggedControl,
 				sourceParent: sourceParent ?? undefined,
+				sourceParentKey: this._frameKey(sourceParent),
 				sourceColumn: sourceCol,
 				sourceRow: sourceRow,
 				targetParent: resolved.targetParent ?? undefined,
+				targetParentKey: this._frameKey(resolved.targetParent),
 				targetColumn: targetCol,
 				targetRow: targetRow,
 				occupyingItems: resolved.occupyingItems,
@@ -2418,9 +2602,11 @@ export default class AdvancedTablar extends Control {
 		this.fireDrop({
 			draggedItem: draggedControl,
 			sourceParent: sourceParent ?? undefined,
+			sourceParentKey: this._frameKey(sourceParent),
 			sourceColumn: sourceCol,
 			sourceRow: sourceRow,
 			targetParent: resolved.targetParent ?? undefined,
+			targetParentKey: this._frameKey(resolved.targetParent),
 			targetColumn: targetCol,
 			targetRow: targetRow,
 			occupyingItems: resolved.occupyingItems,
@@ -2535,7 +2721,7 @@ export default class AdvancedTablar extends Control {
 			if (autoUpdate) {
 				// The three writes batch into one render through UI5
 				// invalidation merging, as on the move/swap commit path.
-				draggedControl.setStackParent(resolved.targetParent);
+				draggedControl.setStackParentKey(this._frameKey(resolved.targetParent));
 				draggedControl.setProperty("column", targetCol);
 				draggedControl.setProperty("row", targetRow);
 			}
@@ -2927,7 +3113,7 @@ export default class AdvancedTablar extends Control {
 
 		// Keyboard drag operates on the root frame only: refuse pickup from a
 		// nested cell rather than silently picking up its root ancestor.
-		if (this._focusedItem?.getStackParent()) {
+		if (this._focusedItem && this._getStackParentItem(this._focusedItem)) {
 			this._announce("ADVANCEDTABLAR_A11Y_NESTED_PICKUP_UNSUPPORTED");
 			return;
 		}
@@ -3004,7 +3190,7 @@ export default class AdvancedTablar extends Control {
 		}
 		// Keyboard resize operates on the root frame only: refuse entry from a
 		// nested cell rather than silently resizing its root ancestor.
-		if (this._focusedItem?.getStackParent()) {
+		if (this._focusedItem && this._getStackParentItem(this._focusedItem)) {
 			this._announce("ADVANCEDTABLAR_A11Y_NESTED_PICKUP_UNSUPPORTED");
 			return;
 		}
@@ -3308,8 +3494,8 @@ export default class AdvancedTablar extends Control {
 	 * - `targetParent` non-null means a drop into that container's inner
 	 *   frame; coordinates are inner-frame.
 	 *
-	 * Cross-frame drops (where `targetParent` differs from
-	 * `draggedItem.getStackParent()`) become `"stack"` (into a different
+	 * Cross-frame drops (where `targetParent` differs from the dragged
+	 * item's resolved container) become `"stack"` (into a different
 	 * container) or `"unstack"` (back to root). Within-frame drops resolve
 	 * to `"move"` / `"swap"` / `"blocked"` per the existing rules.
 	 *
@@ -3408,8 +3594,8 @@ export default class AdvancedTablar extends Control {
 	 * Whether a cross-frame drop is structurally impossible, independent of
 	 * occupancy: an atomic target cannot hold children, and a container
 	 * cannot be dropped into itself or one of its own descendants. The
-	 * cycle check shares `getStackAncestors` with `setStackParent` so the
-	 * two cannot drift apart.
+	 * cycle check shares `getStackAncestors` with the index build, so a
+	 * drop and a bound value cannot disagree about what a cycle is.
 	 */
 	private static _rejectsStack(
 		draggedItem: AdvancedTablarItem,
@@ -3651,8 +3837,10 @@ export default class AdvancedTablar extends Control {
 			this._cancelKeyboardDrag(keyboardEvent);
 			this.fireDrop({
 				draggedItem,
+				sourceParentKey: this._frameKey(null),
 				sourceColumn: sourceCol,
 				sourceRow: sourceRow,
+				targetParentKey: this._frameKey(null),
 				targetColumn: targetCol,
 				targetRow: targetRow,
 				occupyingItems: resolved.occupyingItems,
@@ -3669,6 +3857,7 @@ export default class AdvancedTablar extends Control {
 
 		const allowed = this.fireDropRequested({
 			draggedItem,
+			targetParentKey: this._frameKey(null),
 			targetColumn: targetCol,
 			targetRow: targetRow,
 			occupyingItems: resolved.occupyingItems,
@@ -3708,8 +3897,10 @@ export default class AdvancedTablar extends Control {
 
 		this.fireDrop({
 			draggedItem,
+			sourceParentKey: this._frameKey(null),
 			sourceColumn: sourceCol,
 			sourceRow: sourceRow,
+			targetParentKey: this._frameKey(null),
 			targetColumn: targetCol,
 			targetRow: targetRow,
 			occupyingItems: resolved.occupyingItems,

@@ -1,3 +1,4 @@
+import Log from "sap/base/Log";
 import AdvancedTablar from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablar";
 import AdvancedTablarItem, {
 	type $AdvancedTablarItemSettings,
@@ -137,8 +138,8 @@ QUnit.test("getStackChildren returns direct children only", (assert: Assert) => 
 	tablar.addItem(parent);
 	tablar.addItem(child1);
 	tablar.addItem(child2);
-	child1.setStackParent(parent);
-	child2.setStackParent(parent);
+	child1.setStackParentKey(parent.getKey());
+	child2.setStackParentKey(parent.getKey());
 	const children = parent.getStackChildren();
 	assert.strictEqual(children.length, 2, "Two direct children");
 	assert.ok(children.includes(child1), "child1 is a direct child");
@@ -157,9 +158,9 @@ QUnit.test("getStackChildCount counts direct children", (assert: Assert) => {
 	tablar.addItem(c1);
 	tablar.addItem(c2);
 	tablar.addItem(c3);
-	c1.setStackParent(parent);
-	c2.setStackParent(parent);
-	c3.setStackParent(parent);
+	c1.setStackParentKey(parent.getKey());
+	c2.setStackParentKey(parent.getKey());
+	c3.setStackParentKey(parent.getKey());
 	assert.strictEqual(parent.getStackChildCount(), 3, "Three direct children");
 	tablar.destroy();
 });
@@ -172,8 +173,8 @@ QUnit.test("getStackAncestors walks the chain root-first", (assert: Assert) => {
 	tablar.addItem(root);
 	tablar.addItem(mid);
 	tablar.addItem(leaf);
-	mid.setStackParent(root);
-	leaf.setStackParent(mid);
+	mid.setStackParentKey(root.getKey());
+	leaf.setStackParentKey(mid.getKey());
 	const ancestors = leaf.getStackAncestors();
 	assert.strictEqual(ancestors.length, 2, "Two ancestors");
 	assert.strictEqual(ancestors[0], root, "First entry is the root ancestor");
@@ -181,109 +182,162 @@ QUnit.test("getStackAncestors walks the chain root-first", (assert: Assert) => {
 	tablar.destroy();
 });
 
-QUnit.test("setStackParent rejects direct cycle", (assert: Assert) => {
-	const a = createItem({ key: "a", innerColumns: 2, innerRows: 2 });
+QUnit.test(
+	"a key naming the item itself resolves to the root frame",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const warningStub = this.stub(Log, "warning");
+		const a = createItem({ key: "a", innerColumns: 2, innerRows: 2 });
+		const tablar = new AdvancedTablar();
+		tablar.addItem(a);
+
+		a.setStackParentKey("a");
+
+		assert.deepEqual(a.getStackAncestors(), [], "Self-reference leaves the item at root level");
+		assert.deepEqual(a.getStackChildren(), [], "The item is not its own child");
+		const call = warningStub.getCalls().find((c) => String(c.args[0]).includes("names itself"));
+		assert.ok(call, "Log.warning reports the self-reference");
+		assert.ok(String(call!.args[0]).includes("'a'"), "Warning names the offending key");
+		tablar.destroy();
+	},
+);
+
+QUnit.test(
+	"a cycle resolves its members to the root frame",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const warningStub = this.stub(Log, "warning");
+		const a = createItem({ key: "a", innerColumns: 2, innerRows: 2 });
+		const b = createItem({ key: "b", innerColumns: 2, innerRows: 2 });
+		const c = createItem({ key: "c", innerColumns: 2, innerRows: 2 });
+		const tablar = new AdvancedTablar();
+		tablar.addItem(a);
+		tablar.addItem(b);
+		tablar.addItem(c);
+
+		b.setStackParentKey("a");
+		c.setStackParentKey("b");
+		// Closes the loop a -> c -> b -> a. A bound property receives values in
+		// whatever order the model applies them, so this must not throw.
+		a.setStackParentKey("c");
+
+		// Every member of a cycle resolves to a descendant of itself, so the
+		// whole cycle disbands rather than one arbitrary link breaking. That
+		// makes the outcome independent of aggregation order, which matters
+		// when the values arrive from a binding.
+		assert.deepEqual(a.getStackAncestors(), [], "a drops to root");
+		assert.deepEqual(b.getStackAncestors(), [], "b drops to root");
+		assert.deepEqual(c.getStackAncestors(), [], "c drops to root");
+		const call = warningStub.getCalls().find((x) => String(x.args[0]).includes("cycle"));
+		assert.ok(call, "Log.warning reports the cycle");
+		assert.ok(
+			String(call!.args[0]).includes("'a'") && String(call!.args[0]).includes("'c'"),
+			"Warning names both ends of the cycle",
+		);
+		tablar.destroy();
+	},
+);
+
+QUnit.test("a key naming nothing resolves to the root frame", (assert: Assert) => {
+	const child = createItem({ key: "c" });
 	const tablar = new AdvancedTablar();
-	tablar.addItem(a);
-	assert.throws(
-		() => {
-			a.setStackParent(a);
-		},
-		/cycle detected/,
-		"Direct self-parenting throws",
-	);
+	tablar.addItem(child);
+
+	// The primary real-data path, not a fallback: a root-level row of a
+	// service whose parent column is always populated names its frame.
+	child.setStackParentKey("no-such-item");
+
+	assert.deepEqual(child.getStackAncestors(), [], "Unmatched key leaves the item at root");
 	tablar.destroy();
 });
 
-QUnit.test("setStackParent rejects transitive cycle", (assert: Assert) => {
-	const a = createItem({ key: "a", innerColumns: 2, innerRows: 2 });
-	const b = createItem({ key: "b", innerColumns: 2, innerRows: 2 });
-	const c = createItem({ key: "c", innerColumns: 2, innerRows: 2 });
+QUnit.test("a key naming the owning tablar resolves to the root frame", (assert: Assert) => {
+	const child = createItem({ key: "c" });
 	const tablar = new AdvancedTablar();
-	tablar.addItem(a);
-	tablar.addItem(b);
-	tablar.addItem(c);
-	b.setStackParent(a);
-	c.setStackParent(b);
-	assert.throws(
-		() => {
-			a.setStackParent(c);
-		},
-		/cycle detected/,
-		"Setting a's parent to a transitive descendant throws",
-	);
+	tablar.setKey("TRAY-1");
+	tablar.addItem(child);
+
+	child.setStackParentKey("TRAY-1");
+
+	assert.deepEqual(child.getStackAncestors(), [], "The tablar's own key means root");
 	tablar.destroy();
 });
 
-// Regression: cycle detection resolves ids through the element registry,
-// which ManagedObject populates before applySettings runs. Wiring a cycle
-// before either item reaches a tablar must therefore still throw.
-QUnit.test("setStackParent rejects a cycle wired before adoption", (assert: Assert) => {
-	const a = createItem({ key: "a", innerColumns: 2, innerRows: 2 });
-	const b = createItem({ key: "b", innerColumns: 2, innerRows: 2 });
-	a.setStackParent(b);
-	assert.throws(
-		() => {
-			b.setStackParent(a);
-		},
-		/cycle detected/,
-		"Closing the loop throws even though neither item has a UI5 parent",
-	);
-	assert.notOk(b.getStackParent(), "Rejected association is not written");
-	a.destroy();
-	b.destroy();
+QUnit.test("an empty key places the item at root level", (assert: Assert) => {
+	const parent = createItem({ key: "p", innerColumns: 2, innerRows: 2 });
+	const child = createItem({ key: "c" });
+	const tablar = new AdvancedTablar();
+	tablar.addItem(parent);
+	tablar.addItem(child);
+
+	child.setStackParentKey("p");
+	assert.deepEqual(parent.getStackChildren(), [child], "Child adopted");
+	child.setStackParentKey("");
+	assert.deepEqual(parent.getStackChildren(), [], "Emptying the key releases the child");
+	assert.deepEqual(child.getStackAncestors(), [], "Child is back at root level");
+	tablar.destroy();
 });
 
-QUnit.test("setStackParent resolves an id across tablars", (assert: Assert) => {
+QUnit.test("resolution is scoped to the owning tablar", (assert: Assert) => {
 	const parent = createItem({ key: "p", innerColumns: 2, innerRows: 2 });
 	const child = createItem({ key: "c" });
 	const tablarA = new AdvancedTablar();
 	const tablarB = new AdvancedTablar();
 	tablarA.addItem(parent);
 	tablarB.addItem(child);
-	child.setStackParent(parent.getId());
+
+	child.setStackParentKey("p");
+
 	assert.deepEqual(
 		child.getStackAncestors(),
-		[parent],
-		"Upward walk resolves through the registry, not the owning tablar",
-	);
-	assert.deepEqual(
-		parent.getStackChildren(),
 		[],
-		"Downward view stays scoped to the parent's own tablar, so it never renders",
+		"A key index only covers its own tablar's items, so a foreign parent never resolves",
 	);
+	assert.deepEqual(parent.getStackChildren(), [], "And the foreign child is never adopted");
 	tablarA.destroy();
 	tablarB.destroy();
 });
 
-QUnit.test("setStackParent accepts null/undefined to clear", (assert: Assert) => {
-	const parent = createItem({ key: "p", innerColumns: 2, innerRows: 2 });
-	const child = createItem({ key: "c" });
-	const tablar = new AdvancedTablar();
-	tablar.addItem(parent);
-	tablar.addItem(child);
-	child.setStackParent(parent);
-	assert.strictEqual(child.getStackParent(), parent.getId(), "Parent association set");
-	child.setStackParent(null);
-	assert.strictEqual(child.getStackParent(), null, "null clears the association");
-	child.setStackParent(parent);
-	assert.strictEqual(child.getStackParent(), parent.getId(), "re-set succeeds");
-	child.setStackParent(undefined);
-	assert.strictEqual(child.getStackParent(), null, "undefined clears the association");
-	tablar.destroy();
-});
+QUnit.test(
+	"a duplicate key resolves to the first item declaring it",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const warningStub = this.stub(Log, "warning");
+		const first = createItem({ key: "dup", innerColumns: 2, innerRows: 2 });
+		const second = createItem({ key: "dup", innerColumns: 2, innerRows: 2 });
+		const child = createItem({ key: "c" });
+		const tablar = new AdvancedTablar();
+		tablar.addItem(first);
+		tablar.addItem(second);
+		tablar.addItem(child);
 
-QUnit.test("setStackParent accepts string id", (assert: Assert) => {
+		child.setStackParentKey("dup");
+
+		assert.deepEqual(first.getStackChildren(), [child], "The first item with the key wins");
+		assert.deepEqual(second.getStackChildren(), [], "The later duplicate adopts nothing");
+		const call = warningStub
+			.getCalls()
+			.find((c) => String(c.args[0]).includes("duplicate item key"));
+		assert.ok(call, "Log.warning reports the duplicate");
+		assert.ok(String(call!.args[0]).includes("'dup'"), "Warning names the duplicated key");
+		tablar.destroy();
+	},
+);
+
+QUnit.test("a non-present item takes no part in stack relations", (assert: Assert) => {
 	const parent = createItem({ key: "p", innerColumns: 2, innerRows: 2 });
 	const child = createItem({ key: "c" });
 	const tablar = new AdvancedTablar();
 	tablar.addItem(parent);
 	tablar.addItem(child);
-	child.setStackParent(parent.getId());
-	assert.strictEqual(
-		child.getStackParent(),
-		parent.getId(),
-		"Passing the parent's id is honoured",
+	child.setStackParentKey("p");
+
+	child.setProperty("present", false);
+	assert.deepEqual(parent.getStackChildren(), [], "An absent child is not reported");
+	assert.deepEqual(
+		child.getStackAncestors().map((it) => it.getKey()),
+		["p"],
+		"Its structural parent is still resolvable for consumer queries",
 	);
+
+	child.setProperty("present", true);
+	assert.deepEqual(parent.getStackChildren(), [child], "Present again, adopted again");
 	tablar.destroy();
 });

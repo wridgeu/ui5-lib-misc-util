@@ -22,6 +22,16 @@ declare module "./AdvancedTablar" {
     interface $AdvancedTablarSettings extends $ControlSettings {
 
         /**
+         * Domain key of the root frame, which is this tablar's own
+        identity in the consumer's model. Reported as
+        `targetParentKey` / `sourceParentKey` for root-frame drops,
+        so a commit can name its destination without the key being
+        plumbed out of band. An item whose `stackParentKey` names
+        this value resolves to the root frame.
+         */
+        key?: string | PropertyBindingInfo;
+
+        /**
          * Width of the AdvancedTablar container itself. Empty by default: the container
         auto-sizes to its grid content when `cellWidth` is a fixed unit
         (`fit-content`) or stretches to its parent when `cellWidth` is
@@ -329,6 +339,41 @@ declare module "./AdvancedTablar" {
     }
 
     export default interface AdvancedTablar {
+
+        // property: key
+
+        /**
+         * Gets current value of property "key".
+         *
+         * Domain key of the root frame, which is this tablar's own
+        identity in the consumer's model. Reported as
+        `targetParentKey` / `sourceParentKey` for root-frame drops,
+        so a commit can name its destination without the key being
+        plumbed out of band. An item whose `stackParentKey` names
+        this value resolves to the root frame.
+         *
+         * Default value is: ""
+         * @returns Value of property "key"
+         */
+        getKey(): string;
+
+        /**
+         * Sets a new value for property "key".
+         *
+         * Domain key of the root frame, which is this tablar's own
+        identity in the consumer's model. Reported as
+        `targetParentKey` / `sourceParentKey` for root-frame drops,
+        so a commit can name its destination without the key being
+        plumbed out of band. An item whose `stackParentKey` names
+        this value resolves to the root frame.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: ""
+         * @param [key=""] New value for property "key"
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        setKey(key: string): this;
 
         // property: width
 
@@ -1686,6 +1731,12 @@ declare module "./AdvancedTablar" {
         nullability; consumer code reads `null` for root drops.
         `targetColumn` / `targetRow` are interpreted in this
         frame's coordinate space.
+         * @param [mParameters.targetParentKey] Domain key of the destination frame: the container
+        item's `key` for an inner frame, the tablar's own
+        `key` for the root frame. Unlike `targetParent` this
+        survives a model refresh that recreated the item
+        instances, so it is what an asynchronous commit
+        should carry.
          * @param [mParameters.targetColumn] Target 1-based column in the destination frame.
          * @param [mParameters.targetRow] Target 1-based row in the destination frame.
          * @param [mParameters.occupyingItems] Items occupying the target area within the destination frame.
@@ -1782,10 +1833,18 @@ declare module "./AdvancedTablar" {
          * @param [mParameters.sourceParent] The frame the dragged item came from. `null` if it was
         at root level before the drop. UI5 metadata cannot
         express nullability.
+         * @param [mParameters.sourceParentKey] Domain key of the frame the item came from, under the
+        same contract as `targetParentKey`.
          * @param [mParameters.sourceColumn] Original 1-based column in `sourceParent`'s frame (or root).
          * @param [mParameters.sourceRow] Original 1-based row in `sourceParent`'s frame (or root).
          * @param [mParameters.targetParent] The destination frame's container item, or `null` for
         the root tablar's frame.
+         * @param [mParameters.targetParentKey] Domain key of the destination frame: the container
+        item's `key` for an inner frame, the tablar's own
+        `key` for the root frame. Unlike `targetParent` this
+        survives a model refresh that recreated the item
+        instances, so it is what an asynchronous commit
+        should carry.
          * @param [mParameters.targetColumn] Target 1-based column in the destination frame.
          * @param [mParameters.targetRow] Target 1-based row in the destination frame.
          * @param [mParameters.occupyingItems] Items that occupied the target area within the destination frame.
@@ -2199,6 +2258,16 @@ declare module "./AdvancedTablar" {
         targetParent?: AdvancedTablarItem;
 
         /**
+         * Domain key of the destination frame: the container
+        item's `key` for an inner frame, the tablar's own
+        `key` for the root frame. Unlike `targetParent` this
+        survives a model refresh that recreated the item
+        instances, so it is what an asynchronous commit
+        should carry.
+         */
+        targetParentKey?: string;
+
+        /**
          * Target 1-based column in the destination frame.
          */
         targetColumn?: number;
@@ -2262,6 +2331,12 @@ declare module "./AdvancedTablar" {
         sourceParent?: AdvancedTablarItem;
 
         /**
+         * Domain key of the frame the item came from, under the
+        same contract as `targetParentKey`.
+         */
+        sourceParentKey?: string;
+
+        /**
          * Original 1-based column in `sourceParent`'s frame (or root).
          */
         sourceColumn?: number;
@@ -2276,6 +2351,16 @@ declare module "./AdvancedTablar" {
         the root tablar's frame.
          */
         targetParent?: AdvancedTablarItem;
+
+        /**
+         * Domain key of the destination frame: the container
+        item's `key` for an inner frame, the tablar's own
+        `key` for the root frame. Unlike `targetParent` this
+        survives a model refresh that recreated the item
+        instances, so it is what an asynchronous commit
+        should carry.
+         */
+        targetParentKey?: string;
 
         /**
          * Target 1-based column in the destination frame.

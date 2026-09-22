@@ -1,6 +1,5 @@
 import Rotation from "ui5/misc/util/gridvis/advancedtablar/Rotation";
 import Control from "sap/ui/core/Control";
-import AdvancedTablarItem from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarItem";
 import { PropertyBindingInfo } from "sap/ui/base/ManagedObject";
 import { AggregationBindingInfo } from "sap/ui/base/ManagedObject";
 import { $ElementSettings } from "sap/ui/core/Element";
@@ -13,7 +12,17 @@ declare module "./AdvancedTablarItem" {
     interface $AdvancedTablarItemSettings extends $ElementSettings {
 
         /**
-         * Unique key identifying this item
+         * /**
+                     * Domain key identifying this item within its tablar. Rendered
+                     * as `data-advancedtablar-key`, used as the announcement and
+                     * swap-indicator label fallback, and matched by other items'
+                     *
+        {@link #getStackParentKey stackParentKey}
+        .
+                     *
+                     * A container must carry a non-empty key that is unique within
+                     * its tablar, or children cannot name it. Duplicates are
+                     * logged and the first item wins.
          */
         key?: string | PropertyBindingInfo;
 
@@ -108,7 +117,7 @@ declare module "./AdvancedTablarItem" {
         either is greater than `1` the item is a "container": it
         renders its own CSS Grid inside its outer footprint with
         `innerColumns` x `innerRows` cells, and accepts children whose
-        `stackParent` association points at it. Children's `column` /
+        `stackParentKey` names its `key`. Children's `column` /
         `row` / `columnSpan` / `rowSpan` are interpreted in the
         container's inner coordinate space.
         
@@ -135,6 +144,42 @@ declare module "./AdvancedTablarItem" {
         innerRows?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
+         * /**
+                     *
+        {@link #getKey key}
+         of the container item that holds this
+                     * one. Empty (the default) places the item in the root frame,
+                     * and so does a key that names no sibling or that names the
+                     * owning tablar itself. A key resolving to this item or to one
+                     * of its own descendants is logged and treated as root.
+                     *
+                     * Bindable, which is the point. A self-referential parent
+                     * column on a flat collection binds straight onto this
+                     * property, so an aggregation-bound `items` binding produces
+                     * real nesting. Against a service whose rows always carry a
+                     * parent id, root-level rows name the tablar's frame rather
+                     * than a sibling, which is why an unmatched key is root and
+                     * not an error.
+         */
+        stackParentKey?: string | PropertyBindingInfo;
+
+        /**
+         * Whether this item takes part in the grid at all. A
+        non-present item is not rendered, is not an occupant for
+        collision resolution, is not a drop target, and is not
+        reachable by keyboard navigation. A non-present container
+        takes its inner frame and its children with it.
+        
+        Expresses an existence condition that position alone cannot:
+        `ManagedObject#validateProperty` maps a bound `null` to the
+        property default, so an unplaced item binds to column 1,
+        row 1 along with every other unplaced item. Bind
+        `present="{= ${somePosition} !== null }"` to keep those off
+        the grid instead. Default `true`. Bindable.
+         */
+        present?: boolean | PropertyBindingInfo | `{${string}}`;
+
+        /**
          * Optional custom content rendered inside the cell. When the aggregation
         is non-empty, the parent renderer renders these controls in place of
         the default `title` / `subtitle` `<span>`s; when empty, the renderer
@@ -146,32 +191,6 @@ declare module "./AdvancedTablarItem" {
         height, or by styling the content in a consumer stylesheet).
          */
         content?: Control[] | Control | AggregationBindingInfo | `{${string}}`;
-
-        /**
-         * /**
-                     * Reference to the container `AdvancedTablarItem` that holds this
-                     * item. 0..1 cardinality: an item has at most one parent at any
-                     * time. When set, this item renders inside the parent's inner
-                     * grid (using its own `column` / `row` / spans, scoped to the
-                     * parent's `innerColumns` x `innerRows` frame) instead of the
-                     * root tablar's grid.
-                     *
-                     * The library prevents cycles in
-        {@link #setStackParent}
-        : a
-                     * candidate parent that is a transitive descendant of this item
-                     * is rejected with an `Error`. The check resolves ids through
-                     * the element registry, so it also covers a cycle wired before
-                     * the items reach a tablar, which is what an XML view does.
-                     *
-                     * Settable declaratively in an XML view as the container's
-                     * view-local id (`stackParent="pallet"`), or at runtime by
-                     * control instance or UI5 element ID. UI5 does not *bind*
-                     * associations, so a nesting driven by model data is wired in
-                     * a post-create pass that translates a domain identifier from
-                     * the bound model into the sibling control reference.
-         */
-        stackParent?: AdvancedTablarItem | string;
     }
 
     export default interface AdvancedTablarItem {
@@ -181,7 +200,17 @@ declare module "./AdvancedTablarItem" {
         /**
          * Gets current value of property "key".
          *
-         * Unique key identifying this item
+         * /**
+                     * Domain key identifying this item within its tablar. Rendered
+                     * as `data-advancedtablar-key`, used as the announcement and
+                     * swap-indicator label fallback, and matched by other items'
+                     *
+        {@link #getStackParentKey stackParentKey}
+        .
+                     *
+                     * A container must carry a non-empty key that is unique within
+                     * its tablar, or children cannot name it. Duplicates are
+                     * logged and the first item wins.
          *
          * Default value is: ""
          * @returns Value of property "key"
@@ -191,7 +220,17 @@ declare module "./AdvancedTablarItem" {
         /**
          * Sets a new value for property "key".
          *
-         * Unique key identifying this item
+         * /**
+                     * Domain key identifying this item within its tablar. Rendered
+                     * as `data-advancedtablar-key`, used as the announcement and
+                     * swap-indicator label fallback, and matched by other items'
+                     *
+        {@link #getStackParentKey stackParentKey}
+        .
+                     *
+                     * A container must carry a non-empty key that is unique within
+                     * its tablar, or children cannot name it. Duplicates are
+                     * logged and the first item wins.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -544,7 +583,7 @@ declare module "./AdvancedTablarItem" {
         either is greater than `1` the item is a "container": it
         renders its own CSS Grid inside its outer footprint with
         `innerColumns` x `innerRows` cells, and accepts children whose
-        `stackParent` association points at it. Children's `column` /
+        `stackParentKey` names its `key`. Children's `column` /
         `row` / `columnSpan` / `rowSpan` are interpreted in the
         container's inner coordinate space.
         
@@ -574,7 +613,7 @@ declare module "./AdvancedTablarItem" {
         either is greater than `1` the item is a "container": it
         renders its own CSS Grid inside its outer footprint with
         `innerColumns` x `innerRows` cells, and accepts children whose
-        `stackParent` association points at it. Children's `column` /
+        `stackParentKey` names its `key`. Children's `column` /
         `row` / `columnSpan` / `rowSpan` are interpreted in the
         container's inner coordinate space.
         
@@ -629,6 +668,108 @@ declare module "./AdvancedTablarItem" {
          * @returns Reference to "this" in order to allow method chaining
          */
         setInnerRows(innerRows: number): this;
+
+        // property: stackParentKey
+
+        /**
+         * Gets current value of property "stackParentKey".
+         *
+         * /**
+                     *
+        {@link #getKey key}
+         of the container item that holds this
+                     * one. Empty (the default) places the item in the root frame,
+                     * and so does a key that names no sibling or that names the
+                     * owning tablar itself. A key resolving to this item or to one
+                     * of its own descendants is logged and treated as root.
+                     *
+                     * Bindable, which is the point. A self-referential parent
+                     * column on a flat collection binds straight onto this
+                     * property, so an aggregation-bound `items` binding produces
+                     * real nesting. Against a service whose rows always carry a
+                     * parent id, root-level rows name the tablar's frame rather
+                     * than a sibling, which is why an unmatched key is root and
+                     * not an error.
+         *
+         * Default value is: ""
+         * @returns Value of property "stackParentKey"
+         */
+        getStackParentKey(): string;
+
+        /**
+         * Sets a new value for property "stackParentKey".
+         *
+         * /**
+                     *
+        {@link #getKey key}
+         of the container item that holds this
+                     * one. Empty (the default) places the item in the root frame,
+                     * and so does a key that names no sibling or that names the
+                     * owning tablar itself. A key resolving to this item or to one
+                     * of its own descendants is logged and treated as root.
+                     *
+                     * Bindable, which is the point. A self-referential parent
+                     * column on a flat collection binds straight onto this
+                     * property, so an aggregation-bound `items` binding produces
+                     * real nesting. Against a service whose rows always carry a
+                     * parent id, root-level rows name the tablar's frame rather
+                     * than a sibling, which is why an unmatched key is root and
+                     * not an error.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: ""
+         * @param [stackParentKey=""] New value for property "stackParentKey"
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        setStackParentKey(stackParentKey: string): this;
+
+        // property: present
+
+        /**
+         * Gets current value of property "present".
+         *
+         * Whether this item takes part in the grid at all. A
+        non-present item is not rendered, is not an occupant for
+        collision resolution, is not a drop target, and is not
+        reachable by keyboard navigation. A non-present container
+        takes its inner frame and its children with it.
+        
+        Expresses an existence condition that position alone cannot:
+        `ManagedObject#validateProperty` maps a bound `null` to the
+        property default, so an unplaced item binds to column 1,
+        row 1 along with every other unplaced item. Bind
+        `present="{= ${somePosition} !== null }"` to keep those off
+        the grid instead. Default `true`. Bindable.
+         *
+         * Default value is: true
+         * @returns Value of property "present"
+         */
+        getPresent(): boolean;
+
+        /**
+         * Sets a new value for property "present".
+         *
+         * Whether this item takes part in the grid at all. A
+        non-present item is not rendered, is not an occupant for
+        collision resolution, is not a drop target, and is not
+        reachable by keyboard navigation. A non-present container
+        takes its inner frame and its children with it.
+        
+        Expresses an existence condition that position alone cannot:
+        `ManagedObject#validateProperty` maps a bound `null` to the
+        property default, so an unplaced item binds to column 1,
+        row 1 along with every other unplaced item. Bind
+        `present="{= ${somePosition} !== null }"` to keep those off
+        the grid instead. Default `true`. Bindable.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: true
+         * @param [present=true] New value for property "present"
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        setPresent(present: boolean): this;
 
         // aggregation: content
 
@@ -758,66 +899,5 @@ declare module "./AdvancedTablarItem" {
          * @returns Reference to "this" in order to allow method chaining
          */
         destroyContent(): this;
-
-        // association: stackParent
-
-        /**
-         * ID of the element which is the current target of the association "stackParent", or "null".
-         *
-         * /**
-                     * Reference to the container `AdvancedTablarItem` that holds this
-                     * item. 0..1 cardinality: an item has at most one parent at any
-                     * time. When set, this item renders inside the parent's inner
-                     * grid (using its own `column` / `row` / spans, scoped to the
-                     * parent's `innerColumns` x `innerRows` frame) instead of the
-                     * root tablar's grid.
-                     *
-                     * The library prevents cycles in
-        {@link #setStackParent}
-        : a
-                     * candidate parent that is a transitive descendant of this item
-                     * is rejected with an `Error`. The check resolves ids through
-                     * the element registry, so it also covers a cycle wired before
-                     * the items reach a tablar, which is what an XML view does.
-                     *
-                     * Settable declaratively in an XML view as the container's
-                     * view-local id (`stackParent="pallet"`), or at runtime by
-                     * control instance or UI5 element ID. UI5 does not *bind*
-                     * associations, so a nesting driven by model data is wired in
-                     * a post-create pass that translates a domain identifier from
-                     * the bound model into the sibling control reference.
-         */
-        getStackParent(): string;
-
-        /**
-         * Sets the associated stackParent.
-         *
-         * /**
-                     * Reference to the container `AdvancedTablarItem` that holds this
-                     * item. 0..1 cardinality: an item has at most one parent at any
-                     * time. When set, this item renders inside the parent's inner
-                     * grid (using its own `column` / `row` / spans, scoped to the
-                     * parent's `innerColumns` x `innerRows` frame) instead of the
-                     * root tablar's grid.
-                     *
-                     * The library prevents cycles in
-        {@link #setStackParent}
-        : a
-                     * candidate parent that is a transitive descendant of this item
-                     * is rejected with an `Error`. The check resolves ids through
-                     * the element registry, so it also covers a cycle wired before
-                     * the items reach a tablar, which is what an XML view does.
-                     *
-                     * Settable declaratively in an XML view as the container's
-                     * view-local id (`stackParent="pallet"`), or at runtime by
-                     * control instance or UI5 element ID. UI5 does not *bind*
-                     * associations, so a nesting driven by model data is wired in
-                     * a post-create pass that translates a domain identifier from
-                     * the bound model into the sibling control reference.
-         *
-         * @param stackParent ID of an element which becomes the new target of this "stackParent" association; alternatively, an element instance may be given
-         * @returns Reference to "this" in order to allow method chaining
-         */
-        setStackParent(stackParent?: string | AdvancedTablarItem): this;
     }
 }

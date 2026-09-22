@@ -1,6 +1,29 @@
 import Element, { type MetadataOptions } from "sap/ui/core/Element";
 
 /**
+ * Resolved stack relations for one `AdvancedTablar`, rebuilt by that
+ * control whenever an invalidation says something feeding resolution
+ * changed. Cycles and self-references are already broken here, so the
+ * upward walk below needs no guard of its own.
+ *
+ * @internal
+ */
+export interface StackIndex {
+	/** Resolved container per item, `null` for a root-frame item. */
+	parentOf: Map<AdvancedTablarItem, AdvancedTablarItem | null>;
+	/** Present direct children per container, in aggregation order. */
+	childrenOf: Map<AdvancedTablarItem, AdvancedTablarItem[]>;
+	/** Present items that resolve to the root frame, in aggregation order. */
+	roots: AdvancedTablarItem[];
+}
+
+/**
+ * The owning tablar's index accessor, reached structurally so an item
+ * never imports the control that aggregates it.
+ */
+type StackIndexHost = { _getStackIndex?: () => StackIndex };
+
+/**
  * A grid cell element for the AdvancedTablar control.
  * Does not render its own DOM -- the parent AdvancedTablar's renderer handles all rendering.
  *
@@ -21,7 +44,16 @@ export default class AdvancedTablarItem extends Element {
 	static readonly metadata: MetadataOptions = {
 		library: "ui5.misc.util",
 		properties: {
-			/** Unique key identifying this item */
+			/**
+			 * Domain key identifying this item within its tablar. Rendered
+			 * as `data-advancedtablar-key`, used as the announcement and
+			 * swap-indicator label fallback, and matched by other items'
+			 * {@link #getStackParentKey stackParentKey}.
+			 *
+			 * A container must carry a non-empty key that is unique within
+			 * its tablar, or children cannot name it. Duplicates are
+			 * logged and the first item wins.
+			 */
 			key: { type: "string", group: "Data", defaultValue: "" },
 			/** 1-based column position in the grid */
 			column: { type: "int", group: "Data", defaultValue: 1 },
@@ -87,7 +119,7 @@ export default class AdvancedTablarItem extends Element {
 			 * either is greater than `1` the item is a "container": it
 			 * renders its own CSS Grid inside its outer footprint with
 			 * `innerColumns` x `innerRows` cells, and accepts children whose
-			 * `stackParent` association points at it. Children's `column` /
+			 * `stackParentKey` names its `key`. Children's `column` /
 			 * `row` / `columnSpan` / `rowSpan` are interpreted in the
 			 * container's inner coordinate space.
 			 *
@@ -108,33 +140,37 @@ export default class AdvancedTablarItem extends Element {
 			 * for the full container semantics. Default `1`. Bindable.
 			 */
 			innerRows: { type: "int", group: "Behavior", defaultValue: 1 },
-		},
-		associations: {
 			/**
-			 * Reference to the container `AdvancedTablarItem` that holds this
-			 * item. 0..1 cardinality: an item has at most one parent at any
-			 * time. When set, this item renders inside the parent's inner
-			 * grid (using its own `column` / `row` / spans, scoped to the
-			 * parent's `innerColumns` x `innerRows` frame) instead of the
-			 * root tablar's grid.
+			 * {@link #getKey key} of the container item that holds this
+			 * one. Empty (the default) places the item in the root frame,
+			 * and so does a key that names no sibling or that names the
+			 * owning tablar itself. A key resolving to this item or to one
+			 * of its own descendants is logged and treated as root.
 			 *
-			 * The library prevents cycles in {@link #setStackParent}: a
-			 * candidate parent that is a transitive descendant of this item
-			 * is rejected with an `Error`. The check resolves ids through
-			 * the element registry, so it also covers a cycle wired before
-			 * the items reach a tablar, which is what an XML view does.
-			 *
-			 * Settable declaratively in an XML view as the container's
-			 * view-local id (`stackParent="pallet"`), or at runtime by
-			 * control instance or UI5 element ID. UI5 does not *bind*
-			 * associations, so a nesting driven by model data is wired in
-			 * a post-create pass that translates a domain identifier from
-			 * the bound model into the sibling control reference.
+			 * Bindable, which is the point. A self-referential parent
+			 * column on a flat collection binds straight onto this
+			 * property, so an aggregation-bound `items` binding produces
+			 * real nesting. Against a service whose rows always carry a
+			 * parent id, root-level rows name the tablar's frame rather
+			 * than a sibling, which is why an unmatched key is root and
+			 * not an error.
 			 */
-			stackParent: {
-				type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
-				multiple: false,
-			},
+			stackParentKey: { type: "string", group: "Data", defaultValue: "" },
+			/**
+			 * Whether this item takes part in the grid at all. A
+			 * non-present item is not rendered, is not an occupant for
+			 * collision resolution, is not a drop target, and is not
+			 * reachable by keyboard navigation. A non-present container
+			 * takes its inner frame and its children with it.
+			 *
+			 * Expresses an existence condition that position alone cannot:
+			 * `ManagedObject#validateProperty` maps a bound `null` to the
+			 * property default, so an unplaced item binds to column 1,
+			 * row 1 along with every other unplaced item. Bind
+			 * `present="{= ${somePosition} !== null }"` to keep those off
+			 * the grid instead. Default `true`. Bindable.
+			 */
+			present: { type: "boolean", group: "Data", defaultValue: true },
 		},
 		aggregations: {
 			/**
@@ -174,39 +210,20 @@ export default class AdvancedTablarItem extends Element {
 	}
 
 	/**
-	 * Returns the items adopted as direct children of this item: items
-	 * whose `stackParent` association resolves to this item's id. Walks
-	 * the root tablar's `items` aggregation through this item's UI5 parent.
-	 * Returns `[]` when the item has no UI5 parent (newly constructed,
-	 * not yet adopted by a tablar).
+	 * Direct children of this item: present items of the same tablar whose
+	 * `stackParentKey` resolves to this item's `key`, in aggregation
+	 * order. Empty while the item has no tablar.
 	 */
 	getStackChildren(): AdvancedTablarItem[] {
-		const myId = this.getId();
-		return this._siblingItems().filter((it) => it.getStackParent() === myId);
+		return this._stackIndex()?.childrenOf.get(this) ?? [];
 	}
 
 	/**
-	 * Items of the tablar that owns this one, empty while the item has no
-	 * UI5 parent. Only `getStackChildren` needs this: finding who points at
-	 * this item requires enumerating candidates, which scopes the downward
-	 * view to a single tablar. The upward walk resolves ids through the
-	 * element registry instead and needs no enumeration.
+	 * The owning tablar's resolved stack index, or `null` while the item
+	 * has no tablar (newly constructed, or aggregated elsewhere).
 	 */
-	private _siblingItems(): AdvancedTablarItem[] {
-		return (this.getParent()?.getAggregation("items") as AdvancedTablarItem[] | null) ?? [];
-	}
-
-	/**
-	 * Resolves a UI5 element id to an item through the framework's element
-	 * registry, the canonical lookup for an association's id (associations
-	 * hold global ids, not tablar-local ones). Independent of aggregation
-	 * membership, so it resolves during XML construction, when
-	 * `ManagedObject` has registered the element but not yet added it to a
-	 * parent. Returns `null` for an unknown id or a non-item element.
-	 */
-	private static _byId(id: string): AdvancedTablarItem | null {
-		const element = Element.getElementById(id);
-		return element instanceof AdvancedTablarItem ? element : null;
+	private _stackIndex(): StackIndex | null {
+		return (this.getParent() as StackIndexHost | null)?._getStackIndex?.() ?? null;
 	}
 
 	/**
@@ -219,56 +236,23 @@ export default class AdvancedTablarItem extends Element {
 	}
 
 	/**
-	 * Walks the `stackParent` chain from this item upward, returning
-	 * ancestors root-first (excluding self). Returns `[]` for a root-level
-	 * item. Useful for consumer-side depth caps in `dropFilter` and for
-	 * the cycle check in {@link #setStackParent}.
+	 * Walks the resolved parent chain upward, returning ancestors
+	 * root-first and excluding this item. Returns `[]` for a root-level
+	 * item and for an item with no tablar. Useful for consumer-side depth
+	 * caps in `dropFilter`.
 	 *
-	 * Resolves each link through the element registry, so the walk works
-	 * before the item is added to a tablar and reports an ancestor that
-	 * lives in a different tablar rather than silently ending the chain.
-	 * Such a cross-tablar link never renders, because
-	 * {@link #getStackChildren} only sees one tablar's items.
+	 * Scoped to one tablar by construction, since a key index only covers
+	 * the items of the tablar that built it.
 	 */
 	getStackAncestors(): AdvancedTablarItem[] {
+		const index = this._stackIndex();
+		if (!index) return [];
 		const chain: AdvancedTablarItem[] = [];
-		// `seen` stops a pre-existing cycle from spinning forever. setStackParent
-		// rejects cycles, but an association written directly still reaches here.
-		const seen = new Set<string>();
-		let parentId = this.getStackParent();
-		while (parentId && !seen.has(parentId)) {
-			seen.add(parentId);
-			const next = AdvancedTablarItem._byId(parentId);
-			if (!next) break;
-			chain.unshift(next);
-			parentId = next.getStackParent();
+		let parent = index.parentOf.get(this) ?? null;
+		while (parent) {
+			chain.unshift(parent);
+			parent = index.parentOf.get(parent) ?? null;
 		}
 		return chain;
-	}
-
-	/**
-	 * Sets the stack parent association with cycle prevention. A candidate
-	 * parent that is a transitive descendant of this item is rejected with
-	 * `Error` ("AdvancedTablarItem.setStackParent: cycle detected"); the
-	 * association is not written. `null` / `undefined` clear the
-	 * association without checking. Same return contract as the generated
-	 * setter (`this`, for chaining).
-	 *
-	 * An id is resolved through the element registry, so the check also
-	 * runs while an XML view is being built, before either item has been
-	 * added to the tablar.
-	 */
-	setStackParent(parent?: AdvancedTablarItem | string | null): this {
-		const candidate = typeof parent === "string" ? AdvancedTablarItem._byId(parent) : parent;
-		if (candidate && (candidate === this || candidate.getStackAncestors().includes(this))) {
-			throw new Error(
-				`AdvancedTablarItem.setStackParent: cycle detected (cannot make ${this.getId()} a descendant of itself)`,
-			);
-		}
-		// ManagedObject#setAssociation takes null at runtime to clear the
-		// association; the 1.127 typing omits it from the parameter.
-		// @ts-expect-error -- null clears the association
-		this.setAssociation("stackParent", parent ?? null);
-		return this;
 	}
 }

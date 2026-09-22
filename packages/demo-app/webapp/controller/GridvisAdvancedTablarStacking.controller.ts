@@ -20,7 +20,7 @@ interface EventLogEntry {
 
 /** Placement of one item as the view declared it, for the Reset button. */
 interface InitialPlacement {
-	stackParent: string | null;
+	stackParentKey: string;
 	column: number;
 	row: number;
 }
@@ -40,11 +40,11 @@ export default class GridvisAdvancedTablarStacking extends BaseController {
 		});
 		this.getView()!.setModel(playgroundModel, "playground");
 
-		// The nesting itself is declared in the view (`stackParent="hu1001"`);
+		// The nesting itself is declared in the view (`stackParentKey="HU-1001"`);
 		// snapshot it here only so Reset can restore it after drags.
 		for (const item of this._getTablar().getItems()) {
 			this._initialPlacements.set(item, {
-				stackParent: item.getStackParent(),
+				stackParentKey: item.getStackParentKey(),
 				column: item.getColumn(),
 				row: item.getRow(),
 			});
@@ -100,7 +100,7 @@ export default class GridvisAdvancedTablarStacking extends BaseController {
 			[]) as DisplacementPlacement[];
 		const handle = setTimeout(() => {
 			this._pendingCommitTimeouts.delete(handle);
-			draggedItem.setStackParent(targetParent ?? null);
+			draggedItem.setStackParentKey(event.getParameter("targetParentKey") ?? "");
 			draggedItem.setColumn(targetColumn);
 			draggedItem.setRow(targetRow);
 			for (const dp of displacedPlacements) {
@@ -123,11 +123,11 @@ export default class GridvisAdvancedTablarStacking extends BaseController {
 	public onResetLayout(): void {
 		// Re-seed parents first so each item lands directly in its original
 		// frame, then restore the original column/row. Reversing the order
-		// (clear stackParent, then restore positions) lets items collide in
-		// the root frame, which the control resolves by mutating column/row
-		// before the parent re-seed can move them away.
+		// (clear the parent key, then restore positions) lets items collide
+		// in the root frame, which the control resolves by mutating
+		// column/row before the parent re-seed can move them away.
 		for (const [item, initial] of this._initialPlacements) {
-			item.setStackParent(initial.stackParent);
+			item.setStackParentKey(initial.stackParentKey);
 		}
 		for (const [item, initial] of this._initialPlacements) {
 			item.setColumn(initial.column);
