@@ -287,7 +287,12 @@ declare module "./AdvancedTablar" {
         dropRequested?: (event: AdvancedTablar$DropRequestedEvent) => void;
 
         /**
-         * Fired after a drop action has been processed (or denied).
+         * Fired after a drop action has been processed (or denied). The
+        `result` payload reports `success: true` for committed move,
+        swap, stack, and unstack actions; `success: false` for blocked
+        actions and consumer denials. The drop's intended action mirrors
+        the preceding `dropRequested` payload: `"move"`, `"swap"`,
+        `"stack"`, `"unstack"`, or `"blocked"`.
          */
         drop?: (event: AdvancedTablar$DropEvent) => void;
 
@@ -1676,14 +1681,24 @@ declare module "./AdvancedTablar" {
          *
          * @param parameters Parameters to pass along with the event
          * @param [mParameters.draggedItem] The item being dragged
-         * @param [mParameters.targetColumn] Target 1-based column
-         * @param [mParameters.targetRow] Target 1-based row
-         * @param [mParameters.occupyingItems] Items occupying the target area
-         * @param [mParameters.action] The intended action
-         * @param [mParameters.displacedPlacements] Planned destinations for each displaced item when `action` is
-        `"swap"`. Order matches `occupyingItems`. Empty for `"move"`
-        and `"blocked"`. Populated for both single- and multi-item
-        swaps; single-swap yields a length-1 array.
+         * @param [mParameters.targetParent] The destination frame's container item, or `null` for the
+        root tablar's frame. UI5 metadata cannot express
+        nullability; consumer code reads `null` for root drops.
+        `targetColumn` / `targetRow` are interpreted in this
+        frame's coordinate space.
+         * @param [mParameters.targetColumn] Target 1-based column in the destination frame.
+         * @param [mParameters.targetRow] Target 1-based row in the destination frame.
+         * @param [mParameters.occupyingItems] Items occupying the target area within the destination frame.
+         * @param [mParameters.action] The action the drop resolved to.
+        
+        - `"move"`: within-frame move, no occupancy collision.
+        - `"swap"`: within-frame swap with an occupant.
+        - `"stack"`: cross-frame drop into a different container's inner grid.
+        - `"unstack"`: cross-frame drop back into the root frame.
+        - `"blocked"`: no commit (atomic target, cycle, dropFilter veto, or unresolved swap).
+         * @param [mParameters.displacedPlacements] Planned destinations for each displaced item when `action`
+        is `"swap"`. Order matches `occupyingItems`. Empty for
+        every other action.
          * @param [mParameters.browserEvent] The native event that originated this action. `DragEvent`
         for mouse drop, `KeyboardEvent` for keyboard drop (Space).
          *
@@ -1696,7 +1711,12 @@ declare module "./AdvancedTablar" {
         /**
          * Attaches event handler "fn" to the "drop" event of this "AdvancedTablar".
          *
-         * Fired after a drop action has been processed (or denied).
+         * Fired after a drop action has been processed (or denied). The
+        `result` payload reports `success: true` for committed move,
+        swap, stack, and unstack actions; `success: false` for blocked
+        actions and consumer denials. The drop's intended action mirrors
+        the preceding `dropRequested` payload: `"move"`, `"swap"`,
+        `"stack"`, `"unstack"`, or `"blocked"`.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "AdvancedTablar" itself.
@@ -1711,7 +1731,12 @@ declare module "./AdvancedTablar" {
         /**
          * Attaches event handler "fn" to the "drop" event of this "AdvancedTablar".
          *
-         * Fired after a drop action has been processed (or denied).
+         * Fired after a drop action has been processed (or denied). The
+        `result` payload reports `success: true` for committed move,
+        swap, stack, and unstack actions; `success: false` for blocked
+        actions and consumer denials. The drop's intended action mirrors
+        the preceding `dropRequested` payload: `"move"`, `"swap"`,
+        `"stack"`, `"unstack"`, or `"blocked"`.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "AdvancedTablar" itself.
@@ -1727,7 +1752,12 @@ declare module "./AdvancedTablar" {
         /**
          * Detaches event handler "fn" from the "drop" event of this "AdvancedTablar".
          *
-         * Fired after a drop action has been processed (or denied).
+         * Fired after a drop action has been processed (or denied). The
+        `result` payload reports `success: true` for committed move,
+        swap, stack, and unstack actions; `success: false` for blocked
+        actions and consumer denials. The drop's intended action mirrors
+        the preceding `dropRequested` payload: `"move"`, `"swap"`,
+        `"stack"`, `"unstack"`, or `"blocked"`.
          *
          * The passed function and listener object must match the ones used for event registration.
          *
@@ -1740,19 +1770,31 @@ declare module "./AdvancedTablar" {
         /**
          * Fires event "drop" to attached listeners.
          *
-         * Fired after a drop action has been processed (or denied).
+         * Fired after a drop action has been processed (or denied). The
+        `result` payload reports `success: true` for committed move,
+        swap, stack, and unstack actions; `success: false` for blocked
+        actions and consumer denials. The drop's intended action mirrors
+        the preceding `dropRequested` payload: `"move"`, `"swap"`,
+        `"stack"`, `"unstack"`, or `"blocked"`.
          *
          * @param parameters Parameters to pass along with the event
          * @param [mParameters.draggedItem] The item that was dragged
-         * @param [mParameters.sourceColumn] Original 1-based column before the drop
-         * @param [mParameters.sourceRow] Original 1-based row before the drop
-         * @param [mParameters.targetColumn] Target 1-based column
-         * @param [mParameters.targetRow] Target 1-based row
-         * @param [mParameters.occupyingItems] Items that occupied the target area
+         * @param [mParameters.sourceParent] The frame the dragged item came from. `null` if it was
+        at root level before the drop. UI5 metadata cannot
+        express nullability.
+         * @param [mParameters.sourceColumn] Original 1-based column in `sourceParent`'s frame (or root).
+         * @param [mParameters.sourceRow] Original 1-based row in `sourceParent`'s frame (or root).
+         * @param [mParameters.targetParent] The destination frame's container item, or `null` for
+        the root tablar's frame.
+         * @param [mParameters.targetColumn] Target 1-based column in the destination frame.
+         * @param [mParameters.targetRow] Target 1-based row in the destination frame.
+         * @param [mParameters.occupyingItems] Items that occupied the target area within the destination frame.
          * @param [mParameters.displacedPlacements] Destinations applied to each displaced item when the drop
-        produced a swap. Order matches `occupyingItems`. Empty when
-        the drop was a move, was blocked, or was denied by the
-        consumer. Includes the single-swap case as a length-1 array.
+        produced a swap. Order matches `occupyingItems`. Empty
+        for every other action.
+         * @param [mParameters.action] The outcome of the resolution: `"move"`, `"swap"`,
+        `"stack"`, `"unstack"`, or `"blocked"`. Mirrors the
+        value passed in `dropRequested`.
          * @param [mParameters.result] The outcome of the drop
          * @param [mParameters.browserEvent] The native event that originated this action. `DragEvent`
         for mouse drop, `KeyboardEvent` for keyboard drop (Space).
@@ -2149,30 +2191,44 @@ declare module "./AdvancedTablar" {
         draggedItem?: AdvancedTablarItem;
 
         /**
-         * Target 1-based column
+         * The destination frame's container item, or `null` for the
+        root tablar's frame. UI5 metadata cannot express
+        nullability; consumer code reads `null` for root drops.
+        `targetColumn` / `targetRow` are interpreted in this
+        frame's coordinate space.
+         */
+        targetParent?: AdvancedTablarItem;
+
+        /**
+         * Target 1-based column in the destination frame.
          */
         targetColumn?: number;
 
         /**
-         * Target 1-based row
+         * Target 1-based row in the destination frame.
          */
         targetRow?: number;
 
         /**
-         * Items occupying the target area
+         * Items occupying the target area within the destination frame.
          */
         occupyingItems?: AdvancedTablarItem[];
 
         /**
-         * The intended action
+         * The action the drop resolved to.
+        
+        - `"move"`: within-frame move, no occupancy collision.
+        - `"swap"`: within-frame swap with an occupant.
+        - `"stack"`: cross-frame drop into a different container's inner grid.
+        - `"unstack"`: cross-frame drop back into the root frame.
+        - `"blocked"`: no commit (atomic target, cycle, dropFilter veto, or unresolved swap).
          */
         action?: DropAction;
 
         /**
-         * Planned destinations for each displaced item when `action` is
-        `"swap"`. Order matches `occupyingItems`. Empty for `"move"`
-        and `"blocked"`. Populated for both single- and multi-item
-        swaps; single-swap yields a length-1 array.
+         * Planned destinations for each displaced item when `action`
+        is `"swap"`. Order matches `occupyingItems`. Empty for
+        every other action.
          */
         displacedPlacements?: object[];
 
@@ -2185,7 +2241,12 @@ declare module "./AdvancedTablar" {
 
     /**
      * Interface describing the parameters of AdvancedTablar's 'drop' event.
-     * Fired after a drop action has been processed (or denied).
+     * Fired after a drop action has been processed (or denied). The
+    `result` payload reports `success: true` for committed move,
+    swap, stack, and unstack actions; `success: false` for blocked
+    actions and consumer denials. The drop's intended action mirrors
+    the preceding `dropRequested` payload: `"move"`, `"swap"`,
+    `"stack"`, `"unstack"`, or `"blocked"`.
      */
     export interface AdvancedTablar$DropEventParameters {
 
@@ -2195,37 +2256,56 @@ declare module "./AdvancedTablar" {
         draggedItem?: AdvancedTablarItem;
 
         /**
-         * Original 1-based column before the drop
+         * The frame the dragged item came from. `null` if it was
+        at root level before the drop. UI5 metadata cannot
+        express nullability.
+         */
+        sourceParent?: AdvancedTablarItem;
+
+        /**
+         * Original 1-based column in `sourceParent`'s frame (or root).
          */
         sourceColumn?: number;
 
         /**
-         * Original 1-based row before the drop
+         * Original 1-based row in `sourceParent`'s frame (or root).
          */
         sourceRow?: number;
 
         /**
-         * Target 1-based column
+         * The destination frame's container item, or `null` for
+        the root tablar's frame.
+         */
+        targetParent?: AdvancedTablarItem;
+
+        /**
+         * Target 1-based column in the destination frame.
          */
         targetColumn?: number;
 
         /**
-         * Target 1-based row
+         * Target 1-based row in the destination frame.
          */
         targetRow?: number;
 
         /**
-         * Items that occupied the target area
+         * Items that occupied the target area within the destination frame.
          */
         occupyingItems?: AdvancedTablarItem[];
 
         /**
          * Destinations applied to each displaced item when the drop
-        produced a swap. Order matches `occupyingItems`. Empty when
-        the drop was a move, was blocked, or was denied by the
-        consumer. Includes the single-swap case as a length-1 array.
+        produced a swap. Order matches `occupyingItems`. Empty
+        for every other action.
          */
         displacedPlacements?: object[];
+
+        /**
+         * The outcome of the resolution: `"move"`, `"swap"`,
+        `"stack"`, `"unstack"`, or `"blocked"`. Mirrors the
+        value passed in `dropRequested`.
+         */
+        action?: string;
 
         /**
          * The outcome of the drop
@@ -2431,7 +2511,12 @@ declare module "./AdvancedTablar" {
 
     /**
      * Type describing the AdvancedTablar's 'drop' event.
-     * Fired after a drop action has been processed (or denied).
+     * Fired after a drop action has been processed (or denied). The
+    `result` payload reports `success: true` for committed move,
+    swap, stack, and unstack actions; `success: false` for blocked
+    actions and consumer denials. The drop's intended action mirrors
+    the preceding `dropRequested` payload: `"move"`, `"swap"`,
+    `"stack"`, `"unstack"`, or `"blocked"`.
      */
     export type AdvancedTablar$DropEvent = Event<AdvancedTablar$DropEventParameters>;
 

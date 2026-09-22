@@ -1,3 +1,4 @@
+import AdvancedTablar from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablar";
 import AdvancedTablarItem, {
 	type $AdvancedTablarItemSettings,
 } from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarItem";
@@ -95,4 +96,157 @@ QUnit.test("Rotation: null resets to default", (assert: Assert) => {
 	item.setProperty("rotation", null);
 	assert.strictEqual(item.getRotation(), 0, "null resets to default");
 	item.destroy();
+});
+
+// ============================================================
+// Module: AdvancedTablarItem - nested stacking metadata
+// ============================================================
+QUnit.module("AdvancedTablarItem - nested stacking metadata");
+
+QUnit.test("innerColumns / innerRows defaults and setters", (assert: Assert) => {
+	const item = new AdvancedTablarItem();
+	assert.strictEqual(item.getInnerColumns(), 1, "innerColumns defaults to 1");
+	assert.strictEqual(item.getInnerRows(), 1, "innerRows defaults to 1");
+	item.setProperty("innerColumns", 3);
+	item.setProperty("innerRows", 2);
+	assert.strictEqual(item.getInnerColumns(), 3, "innerColumns setter writes through");
+	assert.strictEqual(item.getInnerRows(), 2, "innerRows setter writes through");
+	item.destroy();
+});
+
+QUnit.test("isContainer reflects innerColumns/innerRows", (assert: Assert) => {
+	const item = new AdvancedTablarItem();
+	assert.strictEqual(item.isContainer(), false, "atomic by default (1x1)");
+	item.setProperty("innerColumns", 2);
+	assert.strictEqual(item.isContainer(), true, "innerColumns > 1 makes it a container");
+	item.setProperty("innerColumns", 1);
+	item.setProperty("innerRows", 2);
+	assert.strictEqual(item.isContainer(), true, "innerRows > 1 makes it a container");
+	item.setProperty("innerRows", 1);
+	assert.strictEqual(item.isContainer(), false, "back to atomic when both are 1");
+	item.destroy();
+});
+
+QUnit.test("getStackChildren returns empty when no UI5 parent", (assert: Assert) => {
+	const item = createItem({ key: "orphan" });
+	assert.deepEqual(item.getStackChildren(), [], "Empty without a UI5 parent");
+	item.destroy();
+});
+
+QUnit.test("getStackChildren returns direct children only", (assert: Assert) => {
+	const parent = createItem({ key: "p", innerColumns: 2, innerRows: 2 });
+	const child1 = createItem({ key: "c1" });
+	const child2 = createItem({ key: "c2" });
+	const tablar = new AdvancedTablar();
+	tablar.addItem(parent);
+	tablar.addItem(child1);
+	tablar.addItem(child2);
+	child1.setStackParent(parent);
+	child2.setStackParent(parent);
+	const children = parent.getStackChildren();
+	assert.strictEqual(children.length, 2, "Two direct children");
+	assert.ok(children.includes(child1), "child1 is a direct child");
+	assert.ok(children.includes(child2), "child2 is a direct child");
+	assert.notOk(children.includes(parent), "parent is not a child of itself");
+	tablar.destroy();
+});
+
+QUnit.test("getStackDepth counts direct children", (assert: Assert) => {
+	const parent = createItem({ key: "p", innerColumns: 2, innerRows: 2 });
+	const c1 = createItem({ key: "c1" });
+	const c2 = createItem({ key: "c2" });
+	const c3 = createItem({ key: "c3" });
+	const tablar = new AdvancedTablar();
+	tablar.addItem(parent);
+	tablar.addItem(c1);
+	tablar.addItem(c2);
+	tablar.addItem(c3);
+	c1.setStackParent(parent);
+	c2.setStackParent(parent);
+	c3.setStackParent(parent);
+	assert.strictEqual(parent.getStackDepth(), 3, "Three direct children");
+	tablar.destroy();
+});
+
+QUnit.test("getStackAncestors walks the chain root-first", (assert: Assert) => {
+	const root = createItem({ key: "root", innerColumns: 2, innerRows: 2 });
+	const mid = createItem({ key: "mid", innerColumns: 2, innerRows: 2 });
+	const leaf = createItem({ key: "leaf" });
+	const tablar = new AdvancedTablar();
+	tablar.addItem(root);
+	tablar.addItem(mid);
+	tablar.addItem(leaf);
+	mid.setStackParent(root);
+	leaf.setStackParent(mid);
+	const ancestors = leaf.getStackAncestors();
+	assert.strictEqual(ancestors.length, 2, "Two ancestors");
+	assert.strictEqual(ancestors[0], root, "First entry is the root ancestor");
+	assert.strictEqual(ancestors[1], mid, "Second entry is the immediate parent");
+	tablar.destroy();
+});
+
+QUnit.test("setStackParent rejects direct cycle", (assert: Assert) => {
+	const a = createItem({ key: "a", innerColumns: 2, innerRows: 2 });
+	const tablar = new AdvancedTablar();
+	tablar.addItem(a);
+	assert.throws(
+		() => {
+			a.setStackParent(a);
+		},
+		/cycle detected/,
+		"Direct self-parenting throws",
+	);
+	tablar.destroy();
+});
+
+QUnit.test("setStackParent rejects transitive cycle", (assert: Assert) => {
+	const a = createItem({ key: "a", innerColumns: 2, innerRows: 2 });
+	const b = createItem({ key: "b", innerColumns: 2, innerRows: 2 });
+	const c = createItem({ key: "c", innerColumns: 2, innerRows: 2 });
+	const tablar = new AdvancedTablar();
+	tablar.addItem(a);
+	tablar.addItem(b);
+	tablar.addItem(c);
+	b.setStackParent(a);
+	c.setStackParent(b);
+	assert.throws(
+		() => {
+			a.setStackParent(c);
+		},
+		/cycle detected/,
+		"Setting a's parent to a transitive descendant throws",
+	);
+	tablar.destroy();
+});
+
+QUnit.test("setStackParent accepts null/undefined to clear", (assert: Assert) => {
+	const parent = createItem({ key: "p", innerColumns: 2, innerRows: 2 });
+	const child = createItem({ key: "c" });
+	const tablar = new AdvancedTablar();
+	tablar.addItem(parent);
+	tablar.addItem(child);
+	child.setStackParent(parent);
+	assert.strictEqual(child.getStackParent(), parent.getId(), "Parent association set");
+	child.setStackParent(null);
+	assert.strictEqual(child.getStackParent(), null, "null clears the association");
+	child.setStackParent(parent);
+	assert.strictEqual(child.getStackParent(), parent.getId(), "re-set succeeds");
+	child.setStackParent(undefined);
+	assert.strictEqual(child.getStackParent(), null, "undefined clears the association");
+	tablar.destroy();
+});
+
+QUnit.test("setStackParent accepts string id", (assert: Assert) => {
+	const parent = createItem({ key: "p", innerColumns: 2, innerRows: 2 });
+	const child = createItem({ key: "c" });
+	const tablar = new AdvancedTablar();
+	tablar.addItem(parent);
+	tablar.addItem(child);
+	child.setStackParent(parent.getId());
+	assert.strictEqual(
+		child.getStackParent(),
+		parent.getId(),
+		"Passing the parent's id is honoured",
+	);
+	tablar.destroy();
 });

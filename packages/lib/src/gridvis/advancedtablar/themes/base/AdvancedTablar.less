@@ -300,11 +300,73 @@
 	padding: var(--ui5MiscUtilAdvancedTablarCell-padding, 0.5rem);
 	box-sizing: border-box;
 	min-width: 0;
+	// Required so a container cell whose nested grid contains taller-than-
+	// allotted content (cascading container > container chains) can shrink
+	// to its CSS-Grid track size instead of inflating to its descendants'
+	// min-content. Without this, every container item expands to its
+	// recursive intrinsic height and the inner grid's `minmax(0, 1fr)`
+	// rows never get to redistribute.
+	min-height: 0;
 	overflow: hidden;
 	cursor: pointer;
 	display: flex;
 	flex-direction: column;
 	transition: box-shadow 0.15s ease;
+}
+
+// Container cell layout: a fixed-height header strip above an inner grid
+// that fills the remaining content box. Both rules are required for nested
+// containers to lay out correctly: without `flex: 1 1 0` + `min-*: 0` on
+// the inner grid, the grid sizes to its descendants' min-content and
+// overflows the parent cell (clipped by `overflow: hidden`, but still
+// breaking the visible row alignment of sibling root cells).
+.ui5MiscUtilAdvancedTablarCell__containerHeader {
+	flex: 0 0 auto;
+	display: flex;
+	align-items: baseline;
+	gap: 0.25rem;
+	min-width: 0;
+}
+
+.ui5MiscUtilAdvancedTablarCell__inner {
+	flex: 1 1 0;
+	min-width: 0;
+	min-height: 0;
+	// Subtle inset so the inner grid reads as a distinct region from the
+	// parent cell's content area. Important at small sizes where children
+	// have barely any room and the cell-vs-parent boundary would otherwise
+	// disappear into the parent's background.
+	background: var(
+		--ui5MiscUtilAdvancedTablarCell-innerBackground,
+		color-mix(in srgb, var(--sapContent_ShadowColor) 5%, transparent)
+	);
+	border-radius: ~"calc(var(--sapElement_BorderCornerRadius) * 0.5)";
+	padding: 2px;
+}
+
+// Nested cells: the resting shadow on root cells is intentionally faint
+// (8% / 12% alpha) for an unobtrusive look on a flat pegboard. Nested
+// cells are typically much smaller than root cells and live inside a
+// tinted "well" background, so the same faint shadow no longer registers.
+// Bump the alpha for nested cells to keep them visibly separated from
+// each other and from the inner-grid background, and tighten the padding
+// so the shrunken cells reserve more space for content.
+.ui5MiscUtilAdvancedTablarCell__inner .ui5MiscUtilAdvancedTablarCell {
+	border-color: var(--sapList_BorderColor);
+	box-shadow: var(
+		--ui5MiscUtilAdvancedTablarCell-nestedRestingShadow,
+		0 0 0 1px color-mix(in srgb, var(--sapContent_ShadowColor) 25%, transparent),
+		0 1px 2px color-mix(in srgb, var(--sapContent_ShadowColor) 20%, transparent)
+	);
+	padding: var(--ui5MiscUtilAdvancedTablarCell-nestedPadding, 0.25rem);
+}
+
+.ui5MiscUtilAdvancedTablarCell__inner .ui5MiscUtilAdvancedTablarCell:hover {
+	box-shadow: var(
+		--ui5MiscUtilAdvancedTablarCell-nestedHoverShadow,
+		0 0 0 1px color-mix(in srgb, var(--sapContent_ShadowColor) 35%, transparent),
+		0 2px 4px color-mix(in srgb, var(--sapContent_ShadowColor) 28%, transparent)
+	);
 }
 
 .ui5MiscUtilAdvancedTablarCell:hover {
@@ -446,6 +508,21 @@
 	border-color: var(--sapCriticalColor);
 	background: color-mix(in srgb, var(--sapCriticalColor) 10%, transparent);
 	color: var(--sapCriticalTextColor);
+}
+
+// Cross-frame drop into a container's inner grid (pack into HU)
+.ui5MiscUtilAdvancedTablarDropIndicator--stack {
+	border-color: var(--sapInformativeColor);
+	background: color-mix(in srgb, var(--sapInformativeColor) 12%, transparent);
+	color: var(--sapInformativeTextColor);
+	border-style: dashed;
+}
+
+// Cross-frame drop out of a container back to the root frame (unpack)
+.ui5MiscUtilAdvancedTablarDropIndicator--unstack {
+	border-color: var(--sapInformativeColor);
+	background: color-mix(in srgb, var(--sapInformativeColor) 12%, transparent);
+	color: var(--sapInformativeTextColor);
 }
 
 // Item cannot be placed at this position

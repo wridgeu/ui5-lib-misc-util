@@ -1,5 +1,7 @@
 import Element, { type MetadataOptions } from "sap/ui/core/Element";
 
+type ItemHost = { getItems?: () => AdvancedTablarItem[] };
+
 /**
  * A grid cell element for the AdvancedTablar control.
  * Does not render its own DOM -- the parent AdvancedTablar's renderer handles all rendering.
@@ -79,6 +81,60 @@ export default class AdvancedTablarItem extends Element {
 			 * Bindable.
 			 */
 			resizable: { type: "boolean", group: "Behavior", defaultValue: true },
+			/**
+			 * Inner-grid column count for items that contain other items.
+			 * Default `1`. When `innerColumns === 1 && innerRows === 1` the
+			 * item is "atomic": it has no inner grid, rejects stack drops, and
+			 * renders only its own `title` / `subtitle` / `content`. When
+			 * either is greater than `1` the item is a "container": it
+			 * renders its own CSS Grid inside its outer footprint with
+			 * `innerColumns` x `innerRows` cells, and accepts children whose
+			 * `stackParent` association points at it. Children's `column` /
+			 * `row` / `columnSpan` / `rowSpan` are interpreted in the
+			 * container's inner coordinate space.
+			 *
+			 * The container's outer footprint is governed by `columnSpan` /
+			 * `rowSpan` in its own parent frame; `innerColumns` / `innerRows`
+			 * subdivide that footprint, they do not enlarge it.
+			 *
+			 * Setting either value while the item already has stacked
+			 * children whose coordinates fall outside the new inner frame is
+			 * undefined-behaviour for the consumer to resolve (the renderer
+			 * clamps; no automatic re-layout).
+			 *
+			 * Bindable.
+			 */
+			innerColumns: { type: "int", group: "Behavior", defaultValue: 1 },
+			/**
+			 * Inner-grid row count. See {@link #getInnerColumns innerColumns}
+			 * for the full container semantics. Default `1`. Bindable.
+			 */
+			innerRows: { type: "int", group: "Behavior", defaultValue: 1 },
+		},
+		associations: {
+			/**
+			 * Reference to the container `AdvancedTablarItem` that holds this
+			 * item. 0..1 cardinality: an item has at most one parent at any
+			 * time. When set, this item renders inside the parent's inner
+			 * grid (using its own `column` / `row` / spans, scoped to the
+			 * parent's `innerColumns` x `innerRows` frame) instead of the
+			 * root tablar's grid.
+			 *
+			 * The library prevents cycles in {@link #setStackParent}: a
+			 * candidate parent that is a transitive descendant of this item
+			 * is rejected with an `Error`. The check is O(depth) at write
+			 * time so cycles can never reach render or hit-test code.
+			 *
+			 * UI5 does not bind associations natively. Set the reference by
+			 * control instance (or UI5 element ID) from consumer code,
+			 * typically in a post-create pass that translates a domain
+			 * identifier from the bound model into the sibling control
+			 * reference.
+			 */
+			stackParent: {
+				type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
+				multiple: false,
+			},
 		},
 		aggregations: {
 			/**
@@ -107,5 +163,93 @@ export default class AdvancedTablarItem extends Element {
 			return { columnSpan: this.getRowSpan(), rowSpan: this.getColumnSpan() };
 		}
 		return { columnSpan: this.getColumnSpan(), rowSpan: this.getRowSpan() };
+	}
+
+	/**
+	 * Whether this item is a container (has an inner grid that holds
+	 * stacked children). Equivalent to `innerColumns > 1 || innerRows > 1`.
+	 */
+	isContainer(): boolean {
+		return this.getInnerColumns() > 1 || this.getInnerRows() > 1;
+	}
+
+	/**
+	 * Returns the items adopted as direct children of this item: items
+	 * whose `stackParent` association resolves to this item's id. Walks
+	 * the root tablar's `items` aggregation through this item's UI5 parent.
+	 * Returns `[]` when the item has no UI5 parent (newly constructed,
+	 * not yet adopted by a tablar).
+	 */
+	getStackChildren(): AdvancedTablarItem[] {
+		const myId = this.getId();
+		return this._siblingItems().filter((it) => it.getStackParent() === myId);
+	}
+
+	/**
+	 * Items of the tablar that owns this one, empty while the item has no
+	 * UI5 parent or sits in an aggregation that holds no items. Every
+	 * `stackParent` reference resolves against this list, which scopes a
+	 * stack relation to a single tablar.
+	 */
+	private _siblingItems(): AdvancedTablarItem[] {
+		const parent = this.getParent();
+		const getItems = (parent as ItemHost | null)?.getItems;
+		return typeof getItems === "function" ? getItems.call(parent) : [];
+	}
+
+	/**
+	 * Number of direct children of this item. Equivalent to
+	 * `getStackChildren().length`.
+	 */
+	getStackDepth(): number {
+		return this.getStackChildren().length;
+	}
+
+	/**
+	 * Walks the `stackParent` chain from this item upward, returning
+	 * ancestors root-first (excluding self). Returns `[]` for a root-level
+	 * item. Useful for consumer-side depth caps in `dropFilter` and for
+	 * the cycle check in {@link #setStackParent}.
+	 */
+	getStackAncestors(): AdvancedTablarItem[] {
+		const byId = new Map(this._siblingItems().map((it) => [it.getId(), it]));
+		const chain: AdvancedTablarItem[] = [];
+		// `seen` stops a pre-existing cycle from spinning forever. setStackParent
+		// rejects cycles, but an association written directly still reaches here.
+		const seen = new Set<string>();
+		let parentId = this.getStackParent();
+		while (parentId && !seen.has(parentId)) {
+			seen.add(parentId);
+			const next = byId.get(parentId);
+			if (!next) break;
+			chain.unshift(next);
+			parentId = next.getStackParent();
+		}
+		return chain;
+	}
+
+	/**
+	 * Sets the stack parent association with cycle prevention. A candidate
+	 * parent that is a transitive descendant of this item is rejected with
+	 * `Error` ("AdvancedTablarItem.setStackParent: cycle detected"); the
+	 * association is not written. `null` / `undefined` clear the
+	 * association without checking. Same return contract as the generated
+	 * setter (`this`, for chaining).
+	 */
+	setStackParent(parent?: AdvancedTablarItem | string | null): this {
+		const candidate =
+			typeof parent === "string"
+				? this._siblingItems().find((it) => it.getId() === parent)
+				: parent;
+		if (candidate && (candidate === this || candidate.getStackAncestors().includes(this))) {
+			throw new Error(
+				`AdvancedTablarItem.setStackParent: cycle detected (cannot make ${this.getId()} a descendant of itself)`,
+			);
+		}
+		// ManagedObject#setAssociation takes null at runtime to clear the
+		// association; the 1.127 typing omits it from the parameter.
+		// @ts-expect-error -- null clears the association
+		this.setAssociation("stackParent", parent ?? null);
+		return this;
 	}
 }

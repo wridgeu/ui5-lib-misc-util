@@ -10,6 +10,9 @@ import type AdvancedTablarItem from "./AdvancedTablarItem";
 
 const LOG_COMPONENT = "ui5.misc.util.gridvis.advancedtablar.AdvancedTablar";
 
+/** Container items already warned about a populated `content`, warned once each. */
+const WARNED_CONTAINER_ITEMS = new WeakSet<AdvancedTablarItem>();
+
 /**
  * A grid track is flexible (needs parent-supplied width to flex into) when it
  * contains an `fr` unit or a `%` value, directly or inside a `minmax()`.
@@ -79,6 +82,7 @@ function clampItemSpans(
 	columns: number,
 	rows: number,
 	rotation: number,
+	frame: "root" | "inner",
 ): { columnSpan: number; rowSpan: number } {
 	const spans = item.getEffectiveSpans();
 	let clampedColumnSpan = spans.columnSpan;
@@ -94,10 +98,10 @@ function clampItemSpans(
 		const controlRotationNote = rotation ? `, control rotation ${rotation}°` : "";
 		Log.warning(
 			`AdvancedTablar: rendered span clamped for item '${item.getKey()}'. ` +
-				`The item is anchored at (column ${item.getColumn()}, row ${item.getRow()}) with spans ${item.getColumnSpan()}x${item.getRowSpan()}${itemRotationNote}${controlRotationNote}, which does not fit inside the ${columns}x${rows} grid. ` +
+				`The item is anchored at (column ${item.getColumn()}, row ${item.getRow()}) with spans ${item.getColumnSpan()}x${item.getRowSpan()}${itemRotationNote}${controlRotationNote}, which does not fit inside the ${columns}x${rows} ${frame} frame. ` +
 				`To keep the layout within the explicit tracks, the cell is rendered at the largest fitting span ${clampedColumnSpan}x${clampedRowSpan}. ` +
 				`The item's columnSpan/rowSpan values are preserved unchanged, so this is not a data write. ` +
-				`To resolve: shrink the item's columnSpan/rowSpan, grow the host's columns/rows, move the item to a position where its full span fits, or rotate it so the visual footprint fits.`,
+				`To resolve: shrink the item's columnSpan/rowSpan, grow the host's columns/rows or innerColumns/innerRows, move the item to a position where its full span fits, or rotate it so the visual footprint fits.`,
 			undefined,
 			LOG_COMPONENT,
 		);
@@ -107,16 +111,31 @@ function clampItemSpans(
 
 /**
  * Control-level values that cannot change inside a single render pass,
- * read once in `renderGrid` instead of per item.
+ * read once in `renderGrid` instead of per item. Shared by every frame.
  */
 interface CellRenderContext {
+	control: AdvancedTablar;
+	isSharp: boolean;
+	resizeEnabled: boolean;
+	/**
+	 * The single cell carrying the roving tabindex: the focused item in any
+	 * frame, or the first root item while nothing has been focused yet, so
+	 * a freshly mounted grid stays reachable by Tab.
+	 */
+	tabStop: AdvancedTablarItem | null;
+}
+
+/**
+ * Layout values for one coordinate frame. The root frame is the control's
+ * own grid and applies `rotation`; an inner frame is a container item's
+ * grid, sized by its `innerColumns` / `innerRows`, and never rotates.
+ */
+interface FrameRenderContext {
+	frame: "root" | "inner";
 	items: AdvancedTablarItem[];
 	columns: number;
 	rows: number;
 	rotation: number;
-	isSharp: boolean;
-	resizeEnabled: boolean;
-	focusedItemIndex: number;
 }
 
 /**
@@ -128,10 +147,16 @@ interface CellRenderContext {
  * content. This keeps the accessible name content-based, which is
  * consistently honoured by AT.
  */
-function renderItemCell(rm: RenderManager, ctx: CellRenderContext, itemIndex: number): void {
-	const { items, columns, rows, rotation } = ctx;
+function renderItemCell(
+	rm: RenderManager,
+	ctx: CellRenderContext,
+	frameCtx: FrameRenderContext,
+	itemIndex: number,
+): void {
+	const { items, columns, rows, rotation } = frameCtx;
 	const item = items[itemIndex];
-	const clamped = clampItemSpans(item, columns, rows, rotation);
+	const isContainer = item.isContainer();
+	const clamped = clampItemSpans(item, columns, rows, rotation, frameCtx.frame);
 	const rotated = rotateCoordinates(
 		item.getColumn(),
 		item.getRow(),
@@ -146,7 +171,7 @@ function renderItemCell(rm: RenderManager, ctx: CellRenderContext, itemIndex: nu
 		.attr("data-advancedtablar-key", item.getKey())
 		.attr("data-advancedtablar-col", String(item.getColumn()))
 		.attr("data-advancedtablar-row", String(item.getRow()))
-		.attr("tabindex", itemIndex === ctx.focusedItemIndex ? "0" : "-1")
+		.attr("tabindex", item === ctx.tabStop ? "0" : "-1")
 		.accessibilityState(item, {
 			role: "listitem",
 			posinset: itemIndex + 1,
@@ -160,11 +185,19 @@ function renderItemCell(rm: RenderManager, ctx: CellRenderContext, itemIndex: nu
 	if (item.getState()) rm.class(`ui5MiscUtilAdvancedTablarCell--${item.getState()}`);
 	if (ctx.isSharp) rm.class("ui5MiscUtilAdvancedTablarCell--sharp");
 	if (item.getLocked()) rm.class("ui5MiscUtilAdvancedTablarCell--locked");
+	if (isContainer) {
+		rm.class("ui5MiscUtilAdvancedTablarCell--container");
+		rm.attr("data-stack-depth", String(item.getStackDepth()));
+	}
 	rm.style("grid-column", `${rotated.column} / span ${rotated.columnSpan}`)
 		.style("grid-row", `${rotated.row} / span ${rotated.rowSpan}`)
 		.openEnd();
 
-	renderItemBody(rm, item);
+	if (isContainer) {
+		renderContainerBody(rm, ctx, item);
+	} else {
+		renderItemBody(rm, item);
+	}
 
 	// Visually-hidden state text. Appended last so AT reads
 	// "title, subtitle, state" (or "<custom content>, state").
@@ -186,6 +219,93 @@ function renderItemCell(rm: RenderManager, ctx: CellRenderContext, itemIndex: nu
 			.attr("data-advancedtablar-resize-grip", "")
 			.openEnd();
 		rm.close("span");
+	}
+
+	rm.close("div");
+}
+
+/**
+ * A container item's body: an optional header strip carrying title /
+ * subtitle, then the inner CSS Grid holding its stacked children. The
+ * `content` aggregation is ignored on containers, and a populated one
+ * warns once per misconfigured item.
+ */
+function renderContainerBody(
+	rm: RenderManager,
+	ctx: CellRenderContext,
+	item: AdvancedTablarItem,
+): void {
+	if (item.getContent().length > 0 && !WARNED_CONTAINER_ITEMS.has(item)) {
+		Log.warning(
+			`AdvancedTablar: item '${item.getKey()}' is a container (innerColumns=${item.getInnerColumns()}, innerRows=${item.getInnerRows()}) but has 'content' aggregation set. The content is ignored on containers; use innerColumns=1, innerRows=1 for atomic items with custom content.`,
+			undefined,
+			LOG_COMPONENT,
+		);
+		WARNED_CONTAINER_ITEMS.add(item);
+	}
+
+	const title = item.getTitle();
+	const subtitle = item.getSubtitle();
+	if (title || subtitle) {
+		rm.openStart("div", `${item.getId()}-containerHeader`)
+			.class("ui5MiscUtilAdvancedTablarCell__containerHeader")
+			.openEnd();
+		if (title) {
+			rm.openStart("span", `${item.getId()}-title`)
+				.class("ui5MiscUtilAdvancedTablarCell__title")
+				.openEnd();
+			rm.text(title);
+			rm.close("span");
+		}
+		if (subtitle) {
+			rm.openStart("span", `${item.getId()}-subtitle`)
+				.class("ui5MiscUtilAdvancedTablarCell__subtitle")
+				.openEnd();
+			rm.text(subtitle);
+			rm.close("span");
+		}
+		rm.close("div");
+	}
+
+	renderInnerFrame(rm, ctx, item);
+}
+
+/**
+ * The inner CSS-Grid frame of a container item: a `role=list` grid of the
+ * parent's `innerColumns` x `innerRows` cells inside the container's
+ * content box, one nested cell per stacked child. Inner frames use `1fr`
+ * tracks rather than the control's `cellWidth` / `cellHeight` so they fill
+ * the space the parent cell already occupies.
+ */
+function renderInnerFrame(
+	rm: RenderManager,
+	ctx: CellRenderContext,
+	parent: AdvancedTablarItem,
+): void {
+	const innerCols = parent.getInnerColumns();
+	const innerRows = parent.getInnerRows();
+	const children = parent.getStackChildren();
+
+	rm.openStart("div", `${parent.getId()}-inner`)
+		.class("ui5MiscUtilAdvancedTablarCell__inner")
+		.attr("data-advancedtablar-grid", "inner")
+		.attr("data-advancedtablar-parent-id", parent.getId())
+		.accessibilityState({ role: "list" })
+		.style("display", "grid")
+		.style("grid-template-columns", `repeat(${innerCols}, minmax(0, 1fr))`)
+		.style("grid-template-rows", `repeat(${innerRows}, minmax(0, 1fr))`)
+		.style("gap", ctx.control.getGap())
+		.openEnd();
+
+	const frameCtx: FrameRenderContext = {
+		frame: "inner",
+		items: children,
+		columns: innerCols,
+		rows: innerRows,
+		rotation: 0,
+	};
+	for (let i = 0; i < children.length; i++) {
+		renderItemCell(rm, ctx, frameCtx, i);
 	}
 
 	rm.close("div");
@@ -351,7 +471,7 @@ const AdvancedTablarRenderer = {
 	 * navigation.
 	 */
 	renderGrid(rm: RenderManager, control: AdvancedTablar): void {
-		const items = control.getItems();
+		const rootItems = control._getRendererApi()._getVisibleItems();
 		const columns = control.getColumns();
 		const rows = control.getRows();
 		const cellWidth = control.getCellWidth();
@@ -367,6 +487,7 @@ const AdvancedTablarRenderer = {
 
 		rm.openStart("div", `${controlId}-grid`)
 			.class("ui5MiscUtilAdvancedTablar__grid")
+			.attr("data-advancedtablar-grid", "root")
 			.accessibilityState({ role: "list" })
 			.style("display", "grid")
 			.style("grid-template-columns", `repeat(${physicalCols}, ${safeTrack(cellWidth)})`)
@@ -384,21 +505,23 @@ const AdvancedTablarRenderer = {
 			});
 		}
 
-		// Render each item as a grid cell. Uses an index-based loop so the
-		// roving-tabindex check is O(1) per item rather than `items.indexOf`
-		// making the loop O(n²) overall.
-		const { _getFocusedItemIndex } = control._getRendererApi();
+		// Only root-frame items render here; a stacked child renders inside
+		// its parent's inner frame, reached through `renderContainerBody`.
 		const cellContext: CellRenderContext = {
-			items,
+			control,
+			isSharp: control.getCornerShape() === "Sharp",
+			resizeEnabled: control.getResizeEnabled(),
+			tabStop: control._getRendererApi()._getFocusedItem() ?? rootItems[0] ?? null,
+		};
+		const rootFrame: FrameRenderContext = {
+			frame: "root",
+			items: rootItems,
 			columns,
 			rows,
 			rotation,
-			isSharp: control.getCornerShape() === "Sharp",
-			resizeEnabled: control.getResizeEnabled(),
-			focusedItemIndex: _getFocusedItemIndex(),
 		};
-		for (let itemIndex = 0; itemIndex < items.length; itemIndex++) {
-			renderItemCell(rm, cellContext, itemIndex);
+		for (let itemIndex = 0; itemIndex < rootItems.length; itemIndex++) {
+			renderItemCell(rm, cellContext, rootFrame, itemIndex);
 		}
 
 		this.renderIndicatorOverlay(rm, control);

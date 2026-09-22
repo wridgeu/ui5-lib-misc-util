@@ -14,6 +14,7 @@ import DropInfo, {
 	type DropInfo$DragOverEvent,
 	type DropInfo$DropEvent,
 } from "sap/ui/core/dnd/DropInfo";
+import type { DragSession } from "sap/ui/core/dnd/DragAndDrop";
 import NoNavigationItemDelegate from "../NoNavigationItemDelegate";
 import AdvancedTablarRenderer from "./AdvancedTablarRenderer";
 import AdvancedTablarItem from "./AdvancedTablarItem";
@@ -72,7 +73,20 @@ export interface DisplacementPlacement {
  * @internal
  */
 type AdvancedTablarRendererApi = {
-	_getFocusedItemIndex(): number;
+	/**
+	 * Reference to the focused item (root or nested) or `null` when no
+	 * cell has yet received focus. Renderer compares each cell against
+	 * this reference for the `tabindex="0"` decision; when `null`, the
+	 * first root-frame item gets the entry-point tabindex so keyboard
+	 * users can Tab into the grid on initial render.
+	 */
+	_getFocusedItem(): AdvancedTablarItem | null;
+	/**
+	 * Items eligible for the root-level grid: items with no
+	 * `stackParent` association set. Adopted nested children are
+	 * filtered out and surface elsewhere in the renderer.
+	 */
+	_getVisibleItems(): AdvancedTablarItem[];
 };
 
 /**
@@ -128,6 +142,27 @@ const REDUCED_MOTION_MEDIA =
  */
 function rotationNearestFitCap(columnSpan: number, rowSpan: number): number {
 	return Math.max(2, Math.ceil(Math.max(columnSpan, rowSpan) / 2));
+}
+
+/**
+ * Coordinate frame for layout / collision / DnD. The root frame is the
+ * `AdvancedTablar`'s own grid (governed by its `columns` / `rows` and
+ * `rotation`); inner frames are container items' inner grids (governed
+ * by `innerColumns` / `innerRows`, no rotation). Engine-level operations
+ * (collision, swap, dropFilter) take a Frame to scope their work to a
+ * single coordinate space.
+ */
+interface Frame {
+	/** Container item, or `null` for the root tablar frame. */
+	parent: AdvancedTablarItem | null;
+	/** Items eligible for layout in this frame. */
+	items: AdvancedTablarItem[];
+	/** Logical column count. */
+	columns: number;
+	/** Logical row count. */
+	rows: number;
+	/** Rotation in degrees. Always `0` for inner frames. */
+	rotation: number;
 }
 
 /**
@@ -489,21 +524,38 @@ export default class AdvancedTablar extends Control {
 					draggedItem: {
 						type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
 					},
-					/** Target 1-based column */
+					/**
+					 * The destination frame's container item, or `null` for the
+					 * root tablar's frame. UI5 metadata cannot express
+					 * nullability; consumer code reads `null` for root drops.
+					 * `targetColumn` / `targetRow` are interpreted in this
+					 * frame's coordinate space.
+					 */
+					targetParent: {
+						type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
+					},
+					/** Target 1-based column in the destination frame. */
 					targetColumn: { type: "int" },
-					/** Target 1-based row */
+					/** Target 1-based row in the destination frame. */
 					targetRow: { type: "int" },
-					/** Items occupying the target area */
+					/** Items occupying the target area within the destination frame. */
 					occupyingItems: {
 						type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem[]",
 					},
-					/** The intended action */
+					/**
+					 * The action the drop resolved to.
+					 *
+					 * - `"move"`: within-frame move, no occupancy collision.
+					 * - `"swap"`: within-frame swap with an occupant.
+					 * - `"stack"`: cross-frame drop into a different container's inner grid.
+					 * - `"unstack"`: cross-frame drop back into the root frame.
+					 * - `"blocked"`: no commit (atomic target, cycle, dropFilter veto, or unresolved swap).
+					 */
 					action: { type: "ui5.misc.util.gridvis.DropAction" },
 					/**
-					 * Planned destinations for each displaced item when `action` is
-					 * `"swap"`. Order matches `occupyingItems`. Empty for `"move"`
-					 * and `"blocked"`. Populated for both single- and multi-item
-					 * swaps; single-swap yields a length-1 array.
+					 * Planned destinations for each displaced item when `action`
+					 * is `"swap"`. Order matches `occupyingItems`. Empty for
+					 * every other action.
 					 */
 					displacedPlacements: { type: "object[]" },
 					/**
@@ -514,7 +566,12 @@ export default class AdvancedTablar extends Control {
 				},
 			},
 			/**
-			 * Fired after a drop action has been processed (or denied).
+			 * Fired after a drop action has been processed (or denied). The
+			 * `result` payload reports `success: true` for committed move,
+			 * swap, stack, and unstack actions; `success: false` for blocked
+			 * actions and consumer denials. The drop's intended action mirrors
+			 * the preceding `dropRequested` payload: `"move"`, `"swap"`,
+			 * `"stack"`, `"unstack"`, or `"blocked"`.
 			 */
 			drop: {
 				parameters: {
@@ -522,25 +579,45 @@ export default class AdvancedTablar extends Control {
 					draggedItem: {
 						type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
 					},
-					/** Original 1-based column before the drop */
+					/**
+					 * The frame the dragged item came from. `null` if it was
+					 * at root level before the drop. UI5 metadata cannot
+					 * express nullability.
+					 */
+					sourceParent: {
+						type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
+					},
+					/** Original 1-based column in `sourceParent`'s frame (or root). */
 					sourceColumn: { type: "int" },
-					/** Original 1-based row before the drop */
+					/** Original 1-based row in `sourceParent`'s frame (or root). */
 					sourceRow: { type: "int" },
-					/** Target 1-based column */
+					/**
+					 * The destination frame's container item, or `null` for
+					 * the root tablar's frame.
+					 */
+					targetParent: {
+						type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
+					},
+					/** Target 1-based column in the destination frame. */
 					targetColumn: { type: "int" },
-					/** Target 1-based row */
+					/** Target 1-based row in the destination frame. */
 					targetRow: { type: "int" },
-					/** Items that occupied the target area */
+					/** Items that occupied the target area within the destination frame. */
 					occupyingItems: {
 						type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem[]",
 					},
 					/**
 					 * Destinations applied to each displaced item when the drop
-					 * produced a swap. Order matches `occupyingItems`. Empty when
-					 * the drop was a move, was blocked, or was denied by the
-					 * consumer. Includes the single-swap case as a length-1 array.
+					 * produced a swap. Order matches `occupyingItems`. Empty
+					 * for every other action.
 					 */
 					displacedPlacements: { type: "object[]" },
+					/**
+					 * The outcome of the resolution: `"move"`, `"swap"`,
+					 * `"stack"`, `"unstack"`, or `"blocked"`. Mirrors the
+					 * value passed in `dropRequested`.
+					 */
+					action: { type: "string" },
 					/** The outcome of the drop */
 					result: { type: "object" },
 					/**
@@ -655,6 +732,19 @@ export default class AdvancedTablar extends Control {
 	private _resourceBundle!: ResourceBundle | undefined;
 	private _dndConfigured!: boolean;
 	private _focusedItemIndex!: number;
+	/**
+	 * Reference to the item that currently owns the roving tabindex.
+	 * `null` before any cell has been focused (initial render) - the
+	 * renderer treats null as "first root item is the entry point".
+	 *
+	 * Source of truth for nested-frame focus. `_focusedItemIndex` is
+	 * kept in sync for root items only (callers that need a root-frame
+	 * index, e.g. the legacy `setSelectedIndex` on `ItemNavigation`);
+	 * when focus is on a nested cell, `_focusedItemIndex` is clamped to
+	 * the focus's root ancestor so `ItemNavigation` keeps a sane
+	 * tab-stop on the way back out.
+	 */
+	private _focusedItem!: AdvancedTablarItem | null;
 	private _rendererApi: AdvancedTablarRendererApi | null = null;
 	private _domListenerController!: AbortController | undefined;
 	private _itemNavigation!: NoNavigationItemDelegate | undefined;
@@ -717,6 +807,7 @@ export default class AdvancedTablar extends Control {
 		this._resourceBundle = undefined;
 		this._dndConfigured = false;
 		this._focusedItemIndex = 0;
+		this._focusedItem = null;
 		this._domListenerController = undefined;
 		this._keyboardDragState = undefined;
 		this._keyboardResizeState = undefined;
@@ -739,7 +830,8 @@ export default class AdvancedTablar extends Control {
 	_getRendererApi(): AdvancedTablarRendererApi {
 		if (!this._rendererApi) {
 			this._rendererApi = {
-				_getFocusedItemIndex: () => this._focusedItemIndex,
+				_getFocusedItem: () => this._focusedItem,
+				_getVisibleItems: () => this._getVisibleItems(),
 			};
 		}
 		return this._rendererApi;
@@ -785,17 +877,105 @@ export default class AdvancedTablar extends Control {
 		return (shell ?? root)!.getBoundingClientRect();
 	}
 
-	/** Moves focus to the item at `index`. Roving tabindex is handled by {@link NoNavigationItemDelegate}. */
+	/**
+	 * Moves focus to the root-frame item at `index`. Wraps
+	 * `_focusItemRef` for callers (existing arrow-nav tests, drag/resize
+	 * paths) that already have a root-frame index; new frame-aware code
+	 * should call `_focusItemRef` directly.
+	 *
+	 * Roving tabindex is handled by {@link NoNavigationItemDelegate}.
+	 */
 	private _focusItem(index: number): void {
-		const items = this.getItems();
+		const items = this._getVisibleItems();
 		if (index < 0 || index >= items.length) return;
+		this._focusItemRef(items[index]);
+	}
 
-		const nextDom = items[index]?.getDomRef();
-		if (nextDom) {
-			(nextDom as HTMLElement).focus();
+	/**
+	 * Frame-aware focus assignment. Moves DOM focus onto the item's
+	 * cell, updates `_focusedItem`, and keeps `_focusedItemIndex` in
+	 * sync with the focus's root ancestor so `ItemNavigation` retains a
+	 * valid tab-stop in the root frame.
+	 */
+	private _focusItemRef(item: AdvancedTablarItem): void {
+		const dom = item.getDomRef();
+		if (dom) {
+			(dom as HTMLElement).focus();
 		}
+		this._focusedItem = item;
+		const rootAncestor = this._getRootAncestor(item);
+		const rootIdx = this._getVisibleItems().indexOf(rootAncestor);
+		if (rootIdx >= 0) this._focusedItemIndex = rootIdx;
+	}
 
-		this._focusedItemIndex = index;
+	/**
+	 * Walks the `stackParent` chain to the root-frame item. Returns
+	 * the input item unchanged when it is already at the root.
+	 *
+	 * `getStackParent()` returns the parent's UI5 id (string) per the
+	 * generator-emitted accessor; resolution to the item reference is
+	 * an O(items) lookup against the flat aggregation, matching the
+	 * pattern used by drop resolution and ancestor walks elsewhere.
+	 */
+	private _getRootAncestor(item: AdvancedTablarItem): AdvancedTablarItem {
+		let cur: AdvancedTablarItem = item;
+		let parent = this._getStackParentItem(cur);
+		while (parent) {
+			cur = parent;
+			parent = this._getStackParentItem(cur);
+		}
+		return cur;
+	}
+
+	private _getStackParentItem(item: AdvancedTablarItem): AdvancedTablarItem | null {
+		const id = item.getStackParent();
+		if (!id) return null;
+		return this.getItems().find((it) => it.getId() === id) ?? null;
+	}
+
+	/**
+	 * Returns the items eligible for the root-level grid: items with no
+	 * `stackParent` association set. Items adopted as nested children are
+	 * filtered out and surface elsewhere in the renderer (Phase 2 nested
+	 * frame model). Engine call sites that decide collision, swap, and
+	 * indicator placement against the root grid use this helper.
+	 */
+	private _getVisibleItems(): AdvancedTablarItem[] {
+		return this.getItems().filter((item) => !item.getStackParent());
+	}
+
+	/**
+	 * Frame descriptor for the frame that contains `item`. The root
+	 * frame inherits the control's `columns` / `rows` / `rotation`;
+	 * inner frames use the parent container's `innerColumns` /
+	 * `innerRows` and never rotate (per the recursive renderer
+	 * contract). Used by frame-aware keyboard navigation to scan and
+	 * cross frame boundaries.
+	 */
+	private _getFrameOf(item: AdvancedTablarItem): {
+		items: AdvancedTablarItem[];
+		columns: number;
+		rows: number;
+		rotation: number;
+		parent: AdvancedTablarItem | null;
+	} {
+		const parent = this._getStackParentItem(item);
+		if (parent) {
+			return {
+				items: parent.getStackChildren(),
+				columns: parent.getInnerColumns(),
+				rows: parent.getInnerRows(),
+				rotation: 0,
+				parent,
+			};
+		}
+		return {
+			items: this._getVisibleItems(),
+			columns: this.getColumns(),
+			rows: this.getRows(),
+			rotation: this.getRotation(),
+			parent: null,
+		};
 	}
 
 	private _getResourceBundle(): ResourceBundle | undefined {
@@ -977,7 +1157,7 @@ export default class AdvancedTablar extends Control {
 			rowSpan,
 			this.getColumns(),
 			this.getRows(),
-			this.getItems(),
+			this._getVisibleItems(),
 			excludeId,
 		);
 		return { fits, collidingItems: occupyingItems };
@@ -1356,7 +1536,7 @@ export default class AdvancedTablar extends Control {
 			sourceRow: row,
 			maxColumns: this.getColumns(),
 			maxRows: this.getRows(),
-			existingItems: this.getItems(),
+			existingItems: this._getVisibleItems(),
 			excludeIds: excludeId !== undefined ? [excludeId] : [],
 		});
 	}
@@ -1427,7 +1607,7 @@ export default class AdvancedTablar extends Control {
 		this._swapDestinationIndicators?.clear();
 
 		// Clamp focused index to valid range
-		const items = this.getItems();
+		const items = this._getVisibleItems();
 		if (items.length > 0) {
 			this._focusedItemIndex = Math.min(this._focusedItemIndex, items.length - 1);
 		} else {
@@ -1437,20 +1617,15 @@ export default class AdvancedTablar extends Control {
 			// the new array.
 			this._focusedItemIndex = 0;
 		}
+		// Drop the focus reference when its item is gone (item destroyed
+		// or stack-parented under a now-removed container). Renderer
+		// then falls back to the first root item as the entry point.
+		if (this._focusedItem && this.getItems().indexOf(this._focusedItem) < 0) {
+			this._focusedItem = null;
+		}
 
 		const domRef = this.getDomRef() as HTMLElement | null;
-		if (this._itemNavigation && domRef) {
-			const itemDomRefs = items
-				.map((it) => it.getDomRef() as HTMLElement | null)
-				.filter((el): el is HTMLElement => el !== null);
-			// Pre-seed iFocusedIndex: at its -1 default, setItemDomRefs resets
-			// every tabindex="0" cell to -1 and drops the renderer's roving stop.
-			(this._itemNavigation as unknown as { iFocusedIndex: number }).iFocusedIndex =
-				this._focusedItemIndex;
-			this._itemNavigation.setRootDomRef(domRef);
-			this._itemNavigation.setItemDomRefs(itemDomRefs);
-			this._itemNavigation.setSelectedIndex(this._focusedItemIndex);
-		}
+		this._syncItemNavigation(items, domRef);
 
 		// apiVersion 4 patches DOM in place; abort prior listeners to avoid accumulation.
 		// The abort also drops an in-flight pointer resize's listeners, so end
@@ -1461,17 +1636,27 @@ export default class AdvancedTablar extends Control {
 		const { signal } = this._domListenerController;
 
 		if (domRef) {
-			// Closure captures the same `items` snapshot that was passed to
-			// `setItemDomRefs`, so the index we store stays consistent with
-			// `ItemNavigation.iFocusedIndex` even if the aggregation mutates
-			// before the next render replaces this listener.
+			// Closure captures the items snapshots so handlers stay
+			// consistent even if the aggregation mutates before the
+			// next render replaces this listener. `rootItems` is the
+			// root-frame slice that drives `ItemNavigation`'s
+			// `iFocusedIndex`; `allItems` is every item (root + nested)
+			// so a click on a nested cell still updates the focus
+			// reference used by frame-aware navigation.
+			const itemsSnapshot = items;
+			const allItemsSnapshot = this.getItems();
 			domRef.addEventListener(
 				"focusin",
 				(e: FocusEvent) => {
 					const target = e.target as HTMLElement;
-					const idx = items.findIndex((it) => it.getDomRef()?.contains(target));
-					if (idx >= 0) {
-						this._focusedItemIndex = idx;
+					const focusedItem = allItemsSnapshot.find((it) =>
+						it.getDomRef()?.contains(target),
+					);
+					if (focusedItem) {
+						this._focusedItem = focusedItem;
+						const rootAncestor = this._getRootAncestor(focusedItem);
+						const rootIdx = itemsSnapshot.indexOf(rootAncestor);
+						if (rootIdx >= 0) this._focusedItemIndex = rootIdx;
 					}
 				},
 				{ signal },
@@ -1512,10 +1697,51 @@ export default class AdvancedTablar extends Control {
 				});
 		}
 
-		// The renderer emits the cells and the drop indicator without any
-		// keyboard-gesture feedback, so a render during a keyboard drag or
-		// resize (e.g. a bound property update) would hide it while the gesture
-		// stays active. Paint it again from the gesture state.
+		this._repaintKeyboardGesture();
+	}
+
+	/**
+	 * Re-points `ItemNavigation` at the freshly rendered root cells and pins
+	 * the roving tab-stop.
+	 *
+	 * `setItemDomRefs` resets every cell's tabindex to -1 and offers no public
+	 * way to pin one until something is actually focused, so without an
+	 * explicit entry point the grid is keyboard-unreachable on first render.
+	 * `ItemNavigation` also only knows root cells, so it parks the stop on the
+	 * root ancestor when focus sits on a nested one. Both are corrected here,
+	 * mirroring the renderer's own fallback so DOM and renderer agree on which
+	 * single cell carries `tabindex="0"`.
+	 */
+	private _syncItemNavigation(items: AdvancedTablarItem[], domRef: HTMLElement | null): void {
+		if (this._itemNavigation && domRef) {
+			const itemDomRefs = items
+				.map((it) => it.getDomRef() as HTMLElement | null)
+				.filter((el): el is HTMLElement => el !== null);
+			// Pre-seed iFocusedIndex: at its -1 default, setItemDomRefs resets
+			// every tabindex="0" cell to -1 and drops the renderer's roving stop.
+			(this._itemNavigation as unknown as { iFocusedIndex: number }).iFocusedIndex =
+				this._focusedItemIndex;
+			this._itemNavigation.setRootDomRef(domRef);
+			this._itemNavigation.setItemDomRefs(itemDomRefs);
+			this._itemNavigation.setSelectedIndex(this._focusedItemIndex);
+		}
+
+		const tabStop: AdvancedTablarItem | null = this._focusedItem ?? items[0] ?? null;
+		if (!tabStop) return;
+		for (const rootItem of items) {
+			if (rootItem === tabStop) continue;
+			(rootItem.getDomRef() as HTMLElement | null)?.setAttribute("tabindex", "-1");
+		}
+		(tabStop.getDomRef() as HTMLElement | null)?.setAttribute("tabindex", "0");
+	}
+
+	/**
+	 * Repaints the indicator for an active keyboard drag or resize. The
+	 * renderer emits cells and the indicator with no gesture feedback, so a
+	 * render mid-gesture (a bound property update, say) would otherwise hide
+	 * it while the gesture is still running.
+	 */
+	private _repaintKeyboardGesture(): void {
 		const dragState = this._keyboardDragState;
 		if (dragState) {
 			dragState.draggedItem
@@ -1541,6 +1767,7 @@ export default class AdvancedTablar extends Control {
 				resolved.displacedPlacements,
 			);
 		}
+
 		const resizeState = this._keyboardResizeState;
 		if (resizeState) {
 			const visual = this._visualSpansFor(
@@ -1688,13 +1915,20 @@ export default class AdvancedTablar extends Control {
 	 * when the pointer lies outside the pixel extent of the tracks (e.g. over
 	 * the header, or over the empty background around fixed-size tracks); the
 	 * cell is then clamped to the nearest edge track.
+	 *
+	 * `frame` scopes the mapping to a container item's inner grid; omitted,
+	 * the control's own `columns` / `rows` / `rotation` apply.
 	 */
 	private _pixelToLogical(
 		domRef: HTMLElement,
 		clientX: number,
 		clientY: number,
 		tracks?: ReturnType<AdvancedTablar["_readGridTracks"]>,
+		frame?: { columns: number; rows: number; rotation: number },
 	): { column: number; row: number; inTracks: boolean } {
+		const columns = frame ? frame.columns : this.getColumns();
+		const rows = frame ? frame.rows : this.getRows();
+		const rotation = frame ? frame.rotation : this.getRotation();
 		const rect = domRef.getBoundingClientRect();
 		const t = tracks ?? this._readGridTracks(domRef);
 		const x = Localization.getRTL() ? rect.right - clientX : clientX - rect.left;
@@ -1706,15 +1940,15 @@ export default class AdvancedTablar extends Control {
 		let totalRowsPx = t.rowGap * Math.max(0, rowCount - 1);
 		for (let i = 0; i < rowCount; i++) totalRowsPx += t.rowTracks[i];
 		const pos = calculatePosition(
-			this.getRotation(),
+			rotation,
 			t.columnTracks,
 			t.rowTracks,
 			t.columnGap,
 			t.rowGap,
 			x,
 			y,
-			this.getRows(),
-			this.getColumns(),
+			rows,
+			columns,
 		);
 		return {
 			...pos,
@@ -1809,23 +2043,56 @@ export default class AdvancedTablar extends Control {
 		// clamps out-of-range positions to the last track, pinning the
 		// indicator at the last column / row regardless of how far the
 		// cursor moves, which feels like the drag is stuck.
-		const dropPos = this._pixelToLogical(
+		const rootPos = this._pixelToLogical(
 			gridRef,
 			browserEvent.clientX,
 			browserEvent.clientY,
 			cachedTracks,
 		);
-		if (!dropPos.inTracks) {
+		if (!rootPos.inTracks) {
 			this._removeDropIndicator();
 			return;
 		}
 
-		const offset = calculateDragOffset(
-			draggedControl.getColumn(),
-			draggedControl.getRow(),
-			startPos.column,
-			startPos.row,
-		);
+		// Hit-test the frame under the cursor so cross-frame hovers (over an
+		// inner container's grid) resolve as `stack` instead of falling
+		// through as a root-frame `blocked`. Mirrors the hit-test in
+		// `_onDrop`. Falls back to the root grid when the cursor lands in a
+		// header strip / gutter.
+		const hit = this._findFrameAt(browserEvent.clientX, browserEvent.clientY);
+		const targetParent = hit?.parent ?? null;
+
+		// Inner-frame track sizes change as the user resizes children, so the
+		// per-drag cache only describes the root grid; inner frames never
+		// rotate, so they map pixels in their own logical space.
+		const dropPos = hit?.parent
+			? this._pixelToLogical(
+					hit.gridEl,
+					browserEvent.clientX,
+					browserEvent.clientY,
+					undefined,
+					{
+						columns: hit.parent.getInnerColumns(),
+						rows: hit.parent.getInnerRows(),
+						rotation: 0,
+					},
+				)
+			: rootPos;
+
+		// Drag offset compensation only applies when source and target are
+		// in the same frame. Cross-frame hovers drop the offset.
+		const sourceParentId = draggedControl.getStackParent();
+		const isCrossFrame =
+			(sourceParentId ? sourceParentId : null) !==
+			(targetParent ? targetParent.getId() : null);
+		const offset = isCrossFrame
+			? { offsetColumn: 0, offsetRow: 0 }
+			: calculateDragOffset(
+					draggedControl.getColumn(),
+					draggedControl.getRow(),
+					startPos.column,
+					startPos.row,
+				);
 		const targetCol = dropPos.column + offset.offsetColumn;
 		const targetRow = dropPos.row + offset.offsetRow;
 
@@ -1835,23 +2102,42 @@ export default class AdvancedTablar extends Control {
 			targetCol,
 			targetRow,
 			draggedSpans,
+			targetParent,
 		);
 
-		this._updateDropIndicator(
-			targetCol,
-			targetRow,
-			draggedSpans.columnSpan,
-			draggedSpans.rowSpan,
-			resolved.action,
-			resolved.displacedPlacements,
-		);
+		// Indicator placement strategy:
+		//   - Root-frame drop (targetParent === null): grid-column /
+		//     grid-row in the indicator's root-mirroring grid.
+		//   - Cross-frame drop (targetParent set): overlay the parent
+		//     cell's actual DOM rect. The parent's `getColumn()` /
+		//     `getRow()` are in *its parent frame's* coord space, so
+		//     they only line up with the root grid when the parent is
+		//     itself a root-level item; for any nesting deeper than one
+		//     they would land on an arbitrary root track. The DOM-rect
+		//     path works at any depth and matches what the user sees.
+		if (targetParent) {
+			this._updateDropIndicatorAtRect(
+				targetParent,
+				resolved.action,
+				resolved.displacedPlacements,
+			);
+		} else {
+			this._updateDropIndicator(
+				targetCol,
+				targetRow,
+				draggedSpans.columnSpan,
+				draggedSpans.rowSpan,
+				resolved.action,
+				resolved.displacedPlacements,
+			);
+		}
 	}
 
 	/**
 	 * Updates the visual drop indicator overlay during drag.
 	 *
 	 * Paints one class per action: `"move"` green through `--valid`, `"swap"`
-	 * orange, `"blocked"` red.
+	 * orange, `"stack"` / `"unstack"` for cross-frame drops, `"blocked"` red.
 	 */
 	private _updateDropIndicator(
 		column: number,
@@ -1888,9 +2174,30 @@ export default class AdvancedTablar extends Control {
 		// invisible on the overflow, without freezing the indicator at
 		// the last valid placement (which felt like the drag was stuck).
 		indicator.classList.remove("ui5MiscUtilAdvancedTablarDropIndicator--hidden");
+		// Reset any rect-positioning fields from a prior cross-frame
+		// hover so the grid placement below takes effect cleanly.
+		indicator.style.position = "";
+		indicator.style.left = "";
+		indicator.style.top = "";
+		indicator.style.width = "";
+		indicator.style.height = "";
 		indicator.style.gridColumn = `${rotated.column} / span ${rotated.columnSpan}`;
 		indicator.style.gridRow = `${rotated.row} / span ${rotated.rowSpan}`;
 
+		this._paintDropIndicator(indicator, action, displacedPlacements);
+	}
+
+	/**
+	 * Paints an indicator's action: one class per action (`"move"` through
+	 * `--valid`), the localized label, and the swap-destination overlays.
+	 * Shared by the grid-placement and rect-placement variants, which
+	 * differ only in how they position the element, not in how it reads.
+	 */
+	private _paintDropIndicator(
+		indicator: HTMLElement,
+		action: DropAction,
+		displacedPlacements: DisplacementPlacement[],
+	): void {
 		indicator.classList.toggle(
 			"ui5MiscUtilAdvancedTablarDropIndicator--valid",
 			action === "move",
@@ -1898,6 +2205,14 @@ export default class AdvancedTablar extends Control {
 		indicator.classList.toggle(
 			"ui5MiscUtilAdvancedTablarDropIndicator--swap",
 			action === "swap",
+		);
+		indicator.classList.toggle(
+			"ui5MiscUtilAdvancedTablarDropIndicator--stack",
+			action === "stack",
+		);
+		indicator.classList.toggle(
+			"ui5MiscUtilAdvancedTablarDropIndicator--unstack",
+			action === "unstack",
 		);
 		indicator.classList.toggle(
 			"ui5MiscUtilAdvancedTablarDropIndicator--blocked",
@@ -1908,11 +2223,50 @@ export default class AdvancedTablar extends Control {
 		const textKeys: Record<DropAction, string> = {
 			move: "ADVANCEDTABLAR_DROP_MOVE",
 			swap: "ADVANCEDTABLAR_DROP_SWAP",
+			stack: "ADVANCEDTABLAR_DROP_STACK",
+			unstack: "ADVANCEDTABLAR_DROP_UNSTACK",
 			blocked: "ADVANCEDTABLAR_DROP_BLOCKED",
 		};
 		indicator.textContent = rb?.getText(textKeys[action]) ?? action;
 
 		this._syncSwapDestinationOverlays(action, displacedPlacements);
+	}
+
+	/**
+	 * Cross-frame variant of `_updateDropIndicator`: positions the
+	 * indicator over `targetParent`'s actual DOM rect instead of using
+	 * the root grid's track placement. Works at any nesting depth
+	 * because the rect comes from the live layout, not from logical
+	 * coords interpreted in the wrong frame.
+	 *
+	 * Lazy-binds the indicator overlay the same way the grid-placement
+	 * variant does, so the first cross-frame hover after page load
+	 * still finds an indicator element to paint.
+	 */
+	private _updateDropIndicatorAtRect(
+		targetParent: AdvancedTablarItem,
+		action: DropAction,
+		displacedPlacements: DisplacementPlacement[],
+	): void {
+		const targetEl = targetParent.getDomRef() as HTMLElement | null;
+		if (!targetEl) return;
+		const overlay = this.getDomRef("indicatorOverlay") as HTMLElement | null;
+		const indicator = this.getDomRef("dropIndicator") as HTMLElement | null;
+		if (!overlay || !indicator) return;
+		const overlayRect = overlay.getBoundingClientRect();
+		const targetRect = targetEl.getBoundingClientRect();
+		indicator.classList.remove("ui5MiscUtilAdvancedTablarDropIndicator--hidden");
+		// Clear any prior grid placement so the absolute positioning
+		// below is the only thing the browser has to honour.
+		indicator.style.gridColumn = "";
+		indicator.style.gridRow = "";
+		indicator.style.position = "absolute";
+		indicator.style.left = `${targetRect.left - overlayRect.left}px`;
+		indicator.style.top = `${targetRect.top - overlayRect.top}px`;
+		indicator.style.width = `${targetRect.width}px`;
+		indicator.style.height = `${targetRect.height}px`;
+
+		this._paintDropIndicator(indicator, action, displacedPlacements);
 	}
 
 	/**
@@ -2009,6 +2363,8 @@ export default class AdvancedTablar extends Control {
 			indicator.classList.remove(
 				"ui5MiscUtilAdvancedTablarDropIndicator--valid",
 				"ui5MiscUtilAdvancedTablarDropIndicator--swap",
+				"ui5MiscUtilAdvancedTablarDropIndicator--stack",
+				"ui5MiscUtilAdvancedTablarDropIndicator--unstack",
 				"ui5MiscUtilAdvancedTablarDropIndicator--blocked",
 			);
 			indicator.style.gridColumn = "";
@@ -2027,38 +2383,14 @@ export default class AdvancedTablar extends Control {
 			| undefined;
 		if (!dragSession || !browserEvent || !draggedControl) return;
 
-		const gridRef = this._getGridDomRef();
-		if (!gridRef) return;
+		const cell = this._resolveDropCell(dragSession, browserEvent, draggedControl);
+		if (!cell) return;
+		const { targetParent, targetCol, targetRow } = cell;
 
-		const startPos = dragSession.getComplexData("advancedtablarStartPos") as
-			| { column: number; row: number }
-			| undefined;
-		if (!startPos) return;
-
-		const cachedTracks = dragSession.getComplexData("advancedtablarGridTracks") as
-			| ReturnType<AdvancedTablar["_readGridTracks"]>
-			| undefined;
-		const dropPos = this._pixelToLogical(
-			gridRef,
-			browserEvent.clientX,
-			browserEvent.clientY,
-			cachedTracks,
-		);
-		// Matches `_onDragOver`, which shows no indicator outside the tracks:
-		// a release there is not a drop on a cell.
-		if (!dropPos.inTracks) return;
-
-		const offset = calculateDragOffset(
-			draggedControl.getColumn(),
-			draggedControl.getRow(),
-			startPos.column,
-			startPos.row,
-		);
-		const targetCol = dropPos.column + offset.offsetColumn;
-		const targetRow = dropPos.row + offset.offsetRow;
-
-		const draggedSpans = draggedControl.getEffectiveSpans();
-
+		const sourceParentId = draggedControl.getStackParent();
+		const sourceParent = sourceParentId
+			? (this.getItems().find((it) => it.getId() === sourceParentId) ?? null)
+			: null;
 		const sourceCol = draggedControl.getColumn();
 		const sourceRow = draggedControl.getRow();
 
@@ -2066,11 +2398,13 @@ export default class AdvancedTablar extends Control {
 			draggedControl,
 			targetCol,
 			targetRow,
-			draggedSpans,
+			draggedControl.getEffectiveSpans(),
+			targetParent,
 		);
 
 		const allowed = this.fireDropRequested({
 			draggedItem: draggedControl,
+			targetParent: resolved.targetParent ?? undefined,
 			targetColumn: targetCol,
 			targetRow: targetRow,
 			occupyingItems: resolved.occupyingItems,
@@ -2082,12 +2416,15 @@ export default class AdvancedTablar extends Control {
 		if (!allowed) {
 			this.fireDrop({
 				draggedItem: draggedControl,
+				sourceParent: sourceParent ?? undefined,
 				sourceColumn: sourceCol,
 				sourceRow: sourceRow,
+				targetParent: resolved.targetParent ?? undefined,
 				targetColumn: targetCol,
 				targetRow: targetRow,
 				occupyingItems: resolved.occupyingItems,
 				displacedPlacements: [],
+				action: resolved.action,
 				result: {
 					success: false,
 					reason: "Denied by consumer",
@@ -2097,17 +2434,119 @@ export default class AdvancedTablar extends Control {
 			return;
 		}
 
-		let result: AdvancedTablarDragResult;
-		let committedPlacements: DisplacementPlacement[] = [];
+		const { result, committedPlacements } = this._commitDrop(
+			draggedControl,
+			resolved,
+			targetCol,
+			targetRow,
+		);
+
+		this.fireDrop({
+			draggedItem: draggedControl,
+			sourceParent: sourceParent ?? undefined,
+			sourceColumn: sourceCol,
+			sourceRow: sourceRow,
+			targetParent: resolved.targetParent ?? undefined,
+			targetColumn: targetCol,
+			targetRow: targetRow,
+			occupyingItems: resolved.occupyingItems,
+			displacedPlacements: committedPlacements,
+			action: resolved.action,
+			result,
+			browserEvent,
+		});
+	}
+
+	/**
+	 * Resolves the drop point to a destination cell and frame, or `null`
+	 * when the release is not a drop on a cell (no start position, no grid,
+	 * or outside the frame's tracks, matching `_onDragOver`, which paints no
+	 * indicator there).
+	 *
+	 * Offset compensation keeps a multi-cell item anchored where the user
+	 * grabbed it, and only applies within one frame: across frames the
+	 * source rect lives in a different coordinate space, so the offset is
+	 * dropped and the item lands where the cursor is.
+	 */
+	private _resolveDropCell(
+		dragSession: DragSession,
+		browserEvent: MouseEvent,
+		draggedControl: AdvancedTablarItem,
+	): { targetParent: AdvancedTablarItem | null; targetCol: number; targetRow: number } | null {
+		// Falls back to the root grid when the point lands outside any frame
+		// (gutter, header), keeping the "drop near grid" affordance working.
+		const hit = this._findFrameAt(browserEvent.clientX, browserEvent.clientY);
+		const targetParent = hit?.parent ?? null;
+		const gridRef = (hit?.gridEl ?? this._getGridDomRef() ?? null) as HTMLElement | null;
+		if (!gridRef) return null;
+
+		const startPos = dragSession.getComplexData("advancedtablarStartPos") as
+			| { column: number; row: number }
+			| undefined;
+		if (!startPos) return null;
+
+		// The cached tracks describe the root grid only; an inner frame
+		// relayouts as its children resize, so re-read it on the spot.
+		const dropPos = targetParent
+			? this._pixelToLogical(gridRef, browserEvent.clientX, browserEvent.clientY, undefined, {
+					columns: targetParent.getInnerColumns(),
+					rows: targetParent.getInnerRows(),
+					rotation: 0,
+				})
+			: this._pixelToLogical(
+					gridRef,
+					browserEvent.clientX,
+					browserEvent.clientY,
+					dragSession.getComplexData("advancedtablarGridTracks") as
+						| ReturnType<AdvancedTablar["_readGridTracks"]>
+						| undefined,
+				);
+		if (!dropPos.inTracks) return null;
+
+		const sourceParentId = draggedControl.getStackParent();
+		const isCrossFrame =
+			(sourceParentId ? sourceParentId : null) !==
+			(targetParent ? targetParent.getId() : null);
+		const offset = isCrossFrame
+			? { offsetColumn: 0, offsetRow: 0 }
+			: calculateDragOffset(
+					draggedControl.getColumn(),
+					draggedControl.getRow(),
+					startPos.column,
+					startPos.row,
+				);
+
+		return {
+			targetParent,
+			targetCol: dropPos.column + offset.offsetColumn,
+			targetRow: dropPos.row + offset.offsetRow,
+		};
+	}
+
+	/**
+	 * Applies a resolved drop, honouring `dragDropAutoUpdate`: with it off
+	 * the control writes nothing and the consumer commits from the `drop`
+	 * event. Returns the outcome to report and the placements actually
+	 * committed (empty for everything but a swap).
+	 */
+	private _commitDrop(
+		draggedControl: AdvancedTablarItem,
+		resolved: ReturnType<AdvancedTablar["_resolveDropAction"]>,
+		targetCol: number,
+		targetRow: number,
+	): { result: AdvancedTablarDragResult; committedPlacements: DisplacementPlacement[] } {
+		const autoUpdate = this.getDragDropAutoUpdate();
 
 		if (resolved.action === "move") {
-			if (this.getDragDropAutoUpdate()) {
-				this._updateItemPositions(draggedControl, targetCol, targetRow, []);
-			}
-			result = { success: true, reason: "Moved to target position" };
-		} else if (resolved.action === "swap") {
-			committedPlacements = resolved.displacedPlacements;
-			if (this.getDragDropAutoUpdate()) {
+			if (autoUpdate) this._updateItemPositions(draggedControl, targetCol, targetRow, []);
+			return {
+				result: { success: true, reason: "Moved to target position" },
+				committedPlacements: [],
+			};
+		}
+
+		if (resolved.action === "swap") {
+			if (autoUpdate) {
 				this._updateItemPositions(
 					draggedControl,
 					targetCol,
@@ -2115,22 +2554,36 @@ export default class AdvancedTablar extends Control {
 					resolved.displacedPlacements,
 				);
 			}
-			result = { success: true, reason: "Swapped with existing items" };
-		} else {
-			result = { success: false, reason: "Target position is occupied" };
+			return {
+				result: { success: true, reason: "Swapped with existing items" },
+				committedPlacements: resolved.displacedPlacements,
+			};
 		}
 
-		this.fireDrop({
-			draggedItem: draggedControl,
-			sourceColumn: sourceCol,
-			sourceRow: sourceRow,
-			targetColumn: targetCol,
-			targetRow: targetRow,
-			occupyingItems: resolved.occupyingItems,
-			displacedPlacements: committedPlacements,
-			result,
-			browserEvent,
-		});
+		if (resolved.action === "stack" || resolved.action === "unstack") {
+			if (autoUpdate) {
+				// The three writes batch into one render through UI5
+				// invalidation merging, as on the move/swap commit path.
+				draggedControl.setStackParent(resolved.targetParent);
+				draggedControl.setProperty("column", targetCol);
+				draggedControl.setProperty("row", targetRow);
+			}
+			return {
+				result: {
+					success: true,
+					reason:
+						resolved.action === "stack"
+							? "Stacked into target frame"
+							: "Unstacked to root frame",
+				},
+				committedPlacements: [],
+			};
+		}
+
+		return {
+			result: { success: false, reason: "Target position is occupied" },
+			committedPlacements: [],
+		};
 	}
 
 	/**
@@ -2236,24 +2689,6 @@ export default class AdvancedTablar extends Control {
 		}
 	}
 
-	private _getPhysicalPosition(item: AdvancedTablarItem): {
-		column: number;
-		row: number;
-		columnSpan: number;
-		rowSpan: number;
-	} {
-		const spans = item.getEffectiveSpans();
-		return rotateCoordinates(
-			item.getColumn(),
-			item.getRow(),
-			spans.columnSpan,
-			spans.rowSpan,
-			this.getColumns(),
-			this.getRows(),
-			this.getRotation(),
-		);
-	}
-
 	private _getPhysicalDimensions(): { cols: number; rows: number } {
 		const isRotated = this.getRotation() === 90 || this.getRotation() === 270;
 		return {
@@ -2316,16 +2751,82 @@ export default class AdvancedTablar extends Control {
 		const isHorizontal = deltaCol !== 0;
 		if (isVertical === isHorizontal) return;
 
-		const items = this.getItems();
-		const focused = items[this._focusedItemIndex];
-		if (!focused) return;
+		// Resolve the focused item: prefer the explicit reference; fall
+		// back to the first root item so initial keyboard input from a
+		// freshly-mounted grid (no prior focus) doesn't no-op.
+		let focused = this._focusedItem;
+		if (!focused) {
+			focused = this._getVisibleItems()[0];
+			if (!focused) return;
+		}
 
-		const columns = this.getColumns();
-		const rows = this.getRows();
-		const rotation = this.getRotation();
-		const focusedId = focused.getId();
-		const phys = this._getPhysicalPosition(focused);
-		const dims = this._getPhysicalDimensions();
+		// Down-arrow on a non-empty container drills into its inner
+		// frame regardless of position within the parent frame. Per the
+		// nested-stacking spec: "down-arrow from a container cell enters
+		// the first cell of its inner frame". Drilling is intentionally
+		// asymmetric - Up/Left/Right exit an inner frame, Down only
+		// enters one.
+		if (deltaRow > 0 && focused.isContainer()) {
+			const children = focused.getStackChildren();
+			if (children.length > 0) {
+				const first = children.toSorted(
+					(a, b) => a.getRow() - b.getRow() || a.getColumn() - b.getColumn(),
+				)[0];
+				this._focusItemRef(first);
+				return;
+			}
+		}
+
+		// Within the focused item's own frame: scan in the requested
+		// direction across its perpendicular footprint, returning the
+		// first item that lies fully outside the focused item itself.
+		const frame = this._getFrameOf(focused);
+		const within = this._scanInFrame(focused, frame, deltaCol, deltaRow);
+		if (within) {
+			this._focusItemRef(within);
+			return;
+		}
+
+		// At the edge of an inner frame, Up/Left/Right cross out into
+		// the parent frame. Down does not cross; the gesture is for
+		// drilling in, not climbing out.
+		if (frame.parent && (deltaRow < 0 || isHorizontal)) {
+			const parent = frame.parent;
+			if (deltaRow < 0) {
+				// Up at the top edge of an inner frame: focus the parent cell.
+				this._focusItemRef(parent);
+				return;
+			}
+			// Left/Right at the side edge of an inner frame: try the
+			// parent cell's neighbour in the same direction within the
+			// parent's own frame. If the parent is itself nested and at
+			// the edge of its frame, this re-scan returns null and the
+			// caller falls through to no-op.
+			const parentFrame = this._getFrameOf(parent);
+			const acrossParent = this._scanInFrame(parent, parentFrame, deltaCol, deltaRow);
+			if (acrossParent) {
+				this._focusItemRef(acrossParent);
+			}
+		}
+	}
+
+	/**
+	 * Single-frame neighbour scan. Returns the first item in `frame`
+	 * whose footprint intersects the next track in `(deltaCol,
+	 * deltaRow)` from `from`'s perpendicular footprint, or `null` if
+	 * the scan walks out of the frame without finding one. The root
+	 * frame applies rotation; inner frames work in logical coords.
+	 */
+	private _scanInFrame(
+		from: AdvancedTablarItem,
+		frame: { items: AdvancedTablarItem[]; columns: number; rows: number; rotation: number },
+		deltaCol: number,
+		deltaRow: number,
+	): AdvancedTablarItem | null {
+		const isVertical = deltaRow !== 0;
+		const fromId = from.getId();
+
+		const { phys, dims } = this._frameFootprint(from, frame);
 
 		const plan = AdvancedTablar._navigationPlan(phys, dims, deltaCol, deltaRow);
 
@@ -2333,20 +2834,104 @@ export default class AdvancedTablar extends Control {
 		const maxIterations = Math.max(dims.rows, dims.cols);
 		let primary = plan.primary;
 		for (let i = 0; i < maxIterations; i++) {
-			if (plan.step > 0 && primary > plan.limit) return;
-			if (plan.step < 0 && primary < plan.limit) return;
+			if (plan.step > 0 && primary > plan.limit) return null;
+			if (plan.step < 0 && primary < plan.limit) return null;
 
 			for (let scan = plan.scanStart; scan <= plan.scanEnd; scan++) {
 				const col = isVertical ? scan : primary;
 				const row = isVertical ? primary : scan;
-				const found = findItemAtPhysicalCell(col, row, items, columns, rows, rotation);
-				if (found && found.getId() !== focusedId) {
-					this._focusItem(items.indexOf(found));
-					return;
-				}
+				const found = frame.rotation
+					? findItemAtPhysicalCell(
+							col,
+							row,
+							frame.items,
+							frame.columns,
+							frame.rows,
+							frame.rotation,
+						)
+					: this._findItemAtLogicalCell(col, row, frame.items);
+				if (found && found.getId() !== fromId) return found;
 			}
 			primary += plan.step;
 		}
+		return null;
+	}
+
+	/**
+	 * An item's footprint and its frame's extent, both in the frame's own
+	 * coordinate system. The root frame reports rotated coordinates so they
+	 * match the rendered layout; an inner frame never rotates, so its
+	 * logical coordinates are already the physical ones.
+	 */
+	private _frameFootprint(
+		item: AdvancedTablarItem,
+		frame: { columns: number; rows: number; rotation: number },
+	): {
+		phys: { column: number; row: number; columnSpan: number; rowSpan: number };
+		dims: { cols: number; rows: number };
+	} {
+		const phys = frame.rotation
+			? this._getPhysicalPositionInFrame(item, frame.columns, frame.rows, frame.rotation)
+			: {
+					column: item.getColumn(),
+					row: item.getRow(),
+					columnSpan: item.getColumnSpan(),
+					rowSpan: item.getRowSpan(),
+				};
+		const isFrameRotated = frame.rotation === 90 || frame.rotation === 270;
+		return {
+			phys,
+			dims: {
+				cols: isFrameRotated ? frame.rows : frame.columns,
+				rows: isFrameRotated ? frame.columns : frame.rows,
+			},
+		};
+	}
+
+	/**
+	 * Logical-coord lookup used by inner-frame scanning. Inner frames
+	 * never rotate, so a cell hit is just a footprint containment
+	 * check. Mirrors `findItemAtPhysicalCell` but skips the rotation
+	 * mapping that doesn't apply.
+	 */
+	private _findItemAtLogicalCell(
+		col: number,
+		row: number,
+		items: readonly AdvancedTablarItem[],
+	): AdvancedTablarItem | null {
+		for (const it of items) {
+			const c = it.getColumn();
+			const r = it.getRow();
+			const cs = it.getColumnSpan();
+			const rs = it.getRowSpan();
+			if (col >= c && col < c + cs && row >= r && row < r + rs) return it;
+		}
+		return null;
+	}
+
+	/**
+	 * Frame-aware variant of `_getPhysicalPosition` that runs the
+	 * rotation transform against an arbitrary frame's dimensions
+	 * instead of the control's. Used by `_scanInFrame` so the root
+	 * frame still gets its rotated coordinates while inner frames
+	 * (which call into the logical branch) skip rotation entirely.
+	 */
+	private _getPhysicalPositionInFrame(
+		item: AdvancedTablarItem,
+		frameColumns: number,
+		frameRows: number,
+		rotation: number,
+	): { column: number; row: number; columnSpan: number; rowSpan: number } {
+		const spans = item.getEffectiveSpans();
+		return rotateCoordinates(
+			item.getColumn(),
+			item.getRow(),
+			spans.columnSpan,
+			spans.rowSpan,
+			frameColumns,
+			frameRows,
+			rotation,
+		);
 	}
 
 	/**
@@ -2385,11 +2970,27 @@ export default class AdvancedTablar extends Control {
 			return;
 		}
 
-		const items = this.getItems();
-		const item = items[this._focusedItemIndex];
-		if (!item) return;
-		if (item.getLocked()) return;
+		// Keyboard drag operates on the root frame only: refuse pickup from a
+		// nested cell rather than silently picking up its root ancestor.
+		if (this._focusedItem?.getStackParent()) {
+			this._announce("ADVANCEDTABLAR_A11Y_NESTED_PICKUP_UNSUPPORTED");
+			return;
+		}
 
+		const item = this._getVisibleItems()[this._focusedItemIndex];
+		if (!item || item.getLocked()) return;
+		this._beginKeyboardDrag(item, keyboardEvent);
+	}
+
+	/**
+	 * Picks `item` up for a keyboard drag: opens the drag session at the
+	 * item's own cell, paints the indicator there, and announces the pickup.
+	 * No-op when the consumer vetoes `dragStart`.
+	 */
+	private _beginKeyboardDrag(
+		item: AdvancedTablarItem,
+		keyboardEvent: KeyboardEvent | undefined,
+	): void {
 		const allowed = this.fireDragStart({
 			draggedItem: item,
 			sourceColumn: item.getColumn(),
@@ -2416,11 +3017,9 @@ export default class AdvancedTablar extends Control {
 			[],
 		);
 
-		const domRef = item.getDomRef();
-		if (domRef)
-			(domRef as HTMLElement).classList.add(
-				"ui5MiscUtilAdvancedTablarCell--keyboardDragging",
-			);
+		(item.getDomRef() as HTMLElement | null)?.classList.add(
+			"ui5MiscUtilAdvancedTablarCell--keyboardDragging",
+		);
 
 		this._announce(
 			"ADVANCEDTABLAR_A11Y_PICKED_UP",
@@ -2448,7 +3047,14 @@ export default class AdvancedTablar extends Control {
 			this._executeKeyboardResizeCommit(original);
 			return;
 		}
-		const item = this.getItems()[this._focusedItemIndex];
+		// Keyboard resize operates on the root frame only: refuse entry from a
+		// nested cell rather than silently resizing its root ancestor.
+		if (this._focusedItem?.getStackParent()) {
+			this._announce("ADVANCEDTABLAR_A11Y_NESTED_PICKUP_UNSUPPORTED");
+			return;
+		}
+		const items = this._getVisibleItems();
+		const item = items[this._focusedItemIndex];
 		if (!item) return;
 		if (item.getLocked() || !item.getResizable()) return;
 		this._enterKeyboardResize(item);
@@ -2709,105 +3315,118 @@ export default class AdvancedTablar extends Control {
 	}
 
 	/**
-	 * Single source of truth for turning a candidate drop position into an
-	 * action. Runs the collision check, applies the swap-mode gate (including
-	 * single- vs multi-item displacement), and folds the consumer `dropFilter`
-	 * into the result. Used by every drag-over / drop / rotation path so that
-	 * indicator rendering and commit logic can never drift apart.
+	 * Returns the layout frame for the given parent. `null` returns the
+	 * root tablar's frame; an `AdvancedTablarItem` returns its inner frame.
+	 * Inner frames have rotation `0` and use the parent's `innerColumns` /
+	 * `innerRows` as dimensions.
+	 */
+	private _getFrame(parent: AdvancedTablarItem | null): Frame {
+		if (parent === null) {
+			return {
+				parent: null,
+				items: this._getVisibleItems(),
+				columns: this.getColumns(),
+				rows: this.getRows(),
+				rotation: this.getRotation(),
+			};
+		}
+		return {
+			parent,
+			items: parent.getStackChildren(),
+			columns: parent.getInnerColumns(),
+			rows: parent.getInnerRows(),
+			rotation: 0,
+		};
+	}
+
+	/**
+	 * Single source of truth for turning a candidate drop into a resolved
+	 * action across the nested-frame model.
 	 *
-	 * `displacedPlacements` is populated only when `action === "swap"`. For a
-	 * single-item swap it is a length-1 array (the displaced occupant plus its
-	 * new position); for a multi-item swap it contains one entry per displaced
-	 * occupant. Ordering matches `occupyingItems`.
+	 * - `targetParent === null` means a drop into the root tablar's frame.
+	 *   `targetCol` / `targetRow` are root-frame coordinates.
+	 * - `targetParent` non-null means a drop into that container's inner
+	 *   frame; coordinates are inner-frame.
+	 *
+	 * Cross-frame drops (where `targetParent` differs from
+	 * `draggedItem.getStackParent()`) become `"stack"` (into a different
+	 * container) or `"unstack"` (back to root). Within-frame drops resolve
+	 * to `"move"` / `"swap"` / `"blocked"` per the existing rules.
+	 *
+	 * Cycle prevention: dropping a container into one of its own
+	 * descendants is `"blocked"`. Atomic targets cannot receive children:
+	 * a non-null `targetParent` whose `isContainer()` returns `false` is
+	 * also `"blocked"`.
 	 */
 	private _resolveDropAction(
 		draggedItem: AdvancedTablarItem,
 		targetCol: number,
 		targetRow: number,
 		draggedSpans: { columnSpan: number; rowSpan: number },
+		targetParent: AdvancedTablarItem | null = null,
 	): {
 		action: DropAction;
 		occupyingItems: AdvancedTablarItem[];
 		displacedPlacements: DisplacementPlacement[];
+		targetParent: AdvancedTablarItem | null;
 	} {
-		const items = this.getItems();
+		if (AdvancedTablar._rejectsStack(draggedItem, targetParent)) {
+			return {
+				action: "blocked",
+				occupyingItems: [],
+				displacedPlacements: [],
+				targetParent,
+			};
+		}
+
+		const frame = this._getFrame(targetParent);
+		const sourceParentId = draggedItem.getStackParent();
+		const sourceParent = sourceParentId
+			? (this.getItems().find((it) => it.getId() === sourceParentId) ?? null)
+			: null;
+		const isCrossFrame = sourceParent !== targetParent;
+
+		// Cross-frame drops: the dragged item is moving from one frame to
+		// another. The collision check excludes the dragged item from the
+		// target frame's occupants, but the dragged item is not in the
+		// target frame's items list at all in the cross-frame case, so we
+		// pass an empty exclude id.
+		const excludeId = isCrossFrame ? undefined : draggedItem.getId();
 		const collision = checkCollision(
 			targetCol,
 			targetRow,
 			draggedSpans.columnSpan,
 			draggedSpans.rowSpan,
-			this.getColumns(),
-			this.getRows(),
-			items,
-			draggedItem.getId(),
+			frame.columns,
+			frame.rows,
+			frame.items,
+			excludeId,
 		);
 
 		let action: DropAction = "blocked";
 		let displacedPlacements: DisplacementPlacement[] = [];
 
 		if (collision.fits) {
-			action = "move";
-		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length >= 1) {
-			// `checkCollision` returns `occupyingItems: []` on out-of-bounds targets.
-			// Gating on `length >= 1` keeps those cases in "blocked" and prevents the
-			// swap branches from treating an empty displacement list as a successful
-			// no-op commit that would otherwise land the dragged item at the invalid
-			// target coordinates.
-			const swapMode = this.getSwapMode();
-			const sourceCol = draggedItem.getColumn();
-			const sourceRow = draggedItem.getRow();
-			if (swapMode === "Single") {
-				if (collision.occupyingItems.length === 1) {
-					const occItem = collision.occupyingItems[0];
-					const swapPos = this._findSwapPosition(
-						draggedItem.getId(),
-						draggedSpans.columnSpan,
-						draggedSpans.rowSpan,
-						targetCol,
-						targetRow,
-						occItem,
-						sourceCol,
-						sourceRow,
-						items,
-					);
-					if (swapPos !== null) {
-						action = "swap";
-						displacedPlacements = [
-							{ item: occItem, column: swapPos.column, row: swapPos.row },
-						];
-					}
-				}
-			} else {
-				// Multi swap: handles any occupying-item count (including 1).
-				// Source rect uses the dragged item's CURRENT effective spans.
-				// For in-place rotation these differ from `draggedSpans` (the
-				// post-rotation indicator footprint), and the cells the item
-				// is actually vacating are bounded by the original spans.
-				const sourceSpans = draggedItem.getEffectiveSpans();
-				const placements = findMultiItemDisplacement({
-					draggedNewRect: {
-						column: targetCol,
-						row: targetRow,
-						columnSpan: draggedSpans.columnSpan,
-						rowSpan: draggedSpans.rowSpan,
-					},
-					draggedSourceRect: {
-						column: sourceCol,
-						row: sourceRow,
-						columnSpan: sourceSpans.columnSpan,
-						rowSpan: sourceSpans.rowSpan,
-					},
-					occupyingItems: collision.occupyingItems,
-					maxColumns: this.getColumns(),
-					maxRows: this.getRows(),
-					allItems: items,
-					draggedItemId: draggedItem.getId(),
-					placementMode: this.getPlacementMode(),
-				});
-				if (placements !== null) {
-					action = "swap";
-					displacedPlacements = placements;
-				}
+			action = isCrossFrame ? (targetParent === null ? "unstack" : "stack") : "move";
+		} else if (
+			!isCrossFrame &&
+			this.getDropSwapEnabled() &&
+			collision.occupyingItems.length >= 1
+		) {
+			// Within-frame swap. Cross-frame swaps are not supported: a
+			// stack drop onto a fully-occupied inner frame is "blocked",
+			// not a swap with the displaced child.
+			const placements = this._findDisplacement(
+				draggedItem,
+				targetCol,
+				targetRow,
+				draggedSpans,
+				collision.occupyingItems,
+				frame,
+			);
+			if (placements !== null) {
+				action = "swap";
+				displacedPlacements = placements;
 			}
 		}
 
@@ -2821,7 +3440,129 @@ export default class AdvancedTablar extends Control {
 		);
 		if (action !== "swap") displacedPlacements = [];
 
-		return { action, occupyingItems: collision.occupyingItems, displacedPlacements };
+		return {
+			action,
+			occupyingItems: collision.occupyingItems,
+			displacedPlacements,
+			targetParent,
+		};
+	}
+
+	/**
+	 * Whether a cross-frame drop is structurally impossible, independent of
+	 * occupancy: an atomic target cannot hold children, and a container
+	 * cannot be dropped into itself or one of its own descendants. The
+	 * cycle check shares `getStackAncestors` with `setStackParent` so the
+	 * two cannot drift apart.
+	 */
+	private static _rejectsStack(
+		draggedItem: AdvancedTablarItem,
+		targetParent: AdvancedTablarItem | null,
+	): boolean {
+		if (targetParent === null) return false;
+		if (!targetParent.isContainer()) return true;
+		if (!draggedItem.isContainer()) return false;
+		return (
+			targetParent === draggedItem || targetParent.getStackAncestors().includes(draggedItem)
+		);
+	}
+
+	/**
+	 * Where the occupants of a contested target would go if the drop were
+	 * committed as a swap, or `null` when no arrangement works and the drop
+	 * stays blocked. `Single` mode swaps one occupant into the dragged
+	 * item's vacated slot; every other mode defers to the multi-item
+	 * displacement search.
+	 */
+	private _findDisplacement(
+		draggedItem: AdvancedTablarItem,
+		targetCol: number,
+		targetRow: number,
+		draggedSpans: { columnSpan: number; rowSpan: number },
+		occupyingItems: AdvancedTablarItem[],
+		frame: Frame,
+	): DisplacementPlacement[] | null {
+		const sourceCol = draggedItem.getColumn();
+		const sourceRow = draggedItem.getRow();
+
+		if (this.getSwapMode() === "Single") {
+			if (occupyingItems.length !== 1) return null;
+			const occItem = occupyingItems[0];
+			const swapPos = this._findSwapPosition(
+				draggedItem.getId(),
+				draggedSpans.columnSpan,
+				draggedSpans.rowSpan,
+				targetCol,
+				targetRow,
+				occItem,
+				sourceCol,
+				sourceRow,
+				frame.items,
+			);
+			if (swapPos === null) return null;
+			return [{ item: occItem, column: swapPos.column, row: swapPos.row }];
+		}
+
+		const sourceSpans = draggedItem.getEffectiveSpans();
+		return findMultiItemDisplacement({
+			draggedNewRect: {
+				column: targetCol,
+				row: targetRow,
+				columnSpan: draggedSpans.columnSpan,
+				rowSpan: draggedSpans.rowSpan,
+			},
+			draggedSourceRect: {
+				column: sourceCol,
+				row: sourceRow,
+				columnSpan: sourceSpans.columnSpan,
+				rowSpan: sourceSpans.rowSpan,
+			},
+			occupyingItems,
+			maxColumns: frame.columns,
+			maxRows: frame.rows,
+			allItems: frame.items,
+			draggedItemId: draggedItem.getId(),
+			placementMode: this.getPlacementMode(),
+		});
+	}
+
+	/**
+	 * Pixel-space hit test that resolves a (clientX, clientY) point to a
+	 * destination frame inside the tablar. Walks the DOM at the point
+	 * looking for the deepest `[data-advancedtablar-frame]` element. The
+	 * inner-frame branch reads the parent container's id from
+	 * `data-advancedtablar-parent-id`. Returns `null` if the point is
+	 * outside the tablar entirely.
+	 */
+	private _findFrameAt(
+		clientX: number,
+		clientY: number,
+	): { parent: AdvancedTablarItem | null; gridEl: HTMLElement } | null {
+		const root = this.getDomRef() as HTMLElement | null;
+		if (!root) return null;
+		const elements = document.elementsFromPoint(clientX, clientY);
+		// Deepest match wins: the child grid is rendered inside the
+		// parent grid. `elementsFromPoint` returns elements in topmost-
+		// first order, so the inner grid (deeper in DOM) comes before the
+		// root grid. Take the first hit that is a grid descendant of this
+		// tablar.
+		for (const el of elements) {
+			if (!root.contains(el)) continue;
+			const gridEl = el.closest("[data-advancedtablar-grid]") as HTMLElement | null;
+			if (!gridEl || !root.contains(gridEl)) continue;
+			const gridKind = gridEl.getAttribute("data-advancedtablar-grid");
+			if (gridKind === "root") {
+				return { parent: null, gridEl };
+			}
+			if (gridKind === "inner") {
+				const parentId = gridEl.getAttribute("data-advancedtablar-parent-id");
+				if (!parentId) continue;
+				const parent = this.getItems().find((it) => it.getId() === parentId) ?? null;
+				if (!parent) continue;
+				return { parent, gridEl };
+			}
+		}
+		return null;
 	}
 
 	private _moveKeyboardIndicator(physDeltaCol: number, physDeltaRow: number): void {
@@ -2892,16 +3633,24 @@ export default class AdvancedTablar extends Control {
 		}
 	}
 
+	/**
+	 * Home / End operate on the root frame regardless of which frame the
+	 * focus is in. From a nested cell, Home moves focus to the first
+	 * root-level item, not the first cell of the current inner frame.
+	 * Arrow keys are frame-aware (see `_navigateDirection`); the contrast
+	 * is deliberate so screen-reader users always have a stable jump-back
+	 * to the top of the grid.
+	 */
 	onsaphome(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
-		if (this.getItems().length > 0) this._focusItem(0);
+		if (this._getVisibleItems().length > 0) this._focusItem(0);
 	}
 
 	onsapend(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
-		const items = this.getItems();
+		const items = this._getVisibleItems();
 		if (items.length > 0) this._focusItem(items.length - 1);
 	}
 
@@ -2953,6 +3702,7 @@ export default class AdvancedTablar extends Control {
 				targetRow: targetRow,
 				occupyingItems: resolved.occupyingItems,
 				displacedPlacements: [],
+				action: "blocked",
 				result: {
 					success: false,
 					reason: "Target position is occupied",
@@ -3009,12 +3759,14 @@ export default class AdvancedTablar extends Control {
 			targetRow: targetRow,
 			occupyingItems: resolved.occupyingItems,
 			displacedPlacements: committedPlacements,
+			action: resolved.action,
 			result,
 			browserEvent: keyboardEvent,
 		});
 
 		if (result.success) {
-			const idx = this.getItems().indexOf(draggedItem);
+			const visible = this._getVisibleItems();
+			const idx = visible.indexOf(draggedItem);
 			if (idx >= 0) this._focusItem(idx);
 			this._announce(
 				"ADVANCEDTABLAR_A11Y_DROPPED",
@@ -3167,7 +3919,7 @@ export default class AdvancedTablar extends Control {
 		// within `rotationNearestFitCap`. NearestFit-only by design;
 		// Strict forbids silent repositioning.
 		if (resolved.action === "blocked" && this.getPlacementMode() === "NearestFit") {
-			const items = this.getItems();
+			const items = this._getVisibleItems();
 			const shifted = findNearestFreePosition({
 				columnSpan: newSpans.columnSpan,
 				rowSpan: newSpans.rowSpan,
@@ -3248,7 +4000,7 @@ export default class AdvancedTablar extends Control {
 		event.stopPropagation();
 		const item = this._keyboardDragState.draggedItem;
 		this._cancelKeyboardDrag((event.originalEvent as KeyboardEvent | undefined) ?? undefined);
-		const idx = this.getItems().indexOf(item);
+		const idx = this._getVisibleItems().indexOf(item);
 		if (idx >= 0) this._focusItem(idx);
 		this._announce("ADVANCEDTABLAR_A11Y_DROP_CANCELLED");
 	}
@@ -3277,7 +4029,7 @@ export default class AdvancedTablar extends Control {
 	}
 
 	private _rotateItemInPlace(event: jQuery.Event): void {
-		const items = this.getItems();
+		const items = this._getVisibleItems();
 		const item = items[this._focusedItemIndex];
 		if (!item) return;
 

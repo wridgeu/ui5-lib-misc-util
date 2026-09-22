@@ -1,4 +1,5 @@
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
+import Log from "sap/base/Log";
 import Localization from "sap/base/i18n/Localization";
 import Dialog from "sap/m/Dialog";
 import Input from "sap/m/Input";
@@ -5820,3 +5821,893 @@ QUnit.test("span overflow is clamped under control rotation 90 and 180", async (
 		t.destroy();
 	}
 });
+
+// ============================================================
+// Module: AdvancedTablar - frame-aware drop resolution
+// ============================================================
+QUnit.module("AdvancedTablar - frame-aware drop resolution");
+
+interface FrameAwareResolveInternals {
+	_resolveDropAction(
+		draggedItem: AdvancedTablarItem,
+		targetCol: number,
+		targetRow: number,
+		draggedSpans: { columnSpan: number; rowSpan: number },
+		targetParent?: AdvancedTablarItem | null,
+	): {
+		action: DropAction;
+		occupyingItems: AdvancedTablarItem[];
+		displacedPlacements: { item: AdvancedTablarItem; column: number; row: number }[];
+		targetParent: AdvancedTablarItem | null;
+	};
+}
+
+QUnit.test("within-frame move resolves to move", async (assert: Assert) => {
+	const a = createItem({ key: "a", column: 1, row: 1 });
+	const b = createItem({ key: "b", column: 2, row: 1 });
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		dragDropEnabled: true,
+		items: [a, b],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const internals = t as unknown as FrameAwareResolveInternals;
+	const resolved = internals._resolveDropAction(a, 4, 3, { columnSpan: 1, rowSpan: 1 }, null);
+	assert.strictEqual(resolved.action, "move", "Empty cell in same frame → move");
+	assert.strictEqual(resolved.targetParent, null, "Target parent is the root frame");
+	assert.deepEqual(resolved.displacedPlacements, [], "No displacements for a plain move");
+	t.destroy();
+});
+
+QUnit.test("within-frame swap resolves to swap with one displacement", async (assert: Assert) => {
+	const a = createItem({ key: "a", column: 1, row: 1 });
+	const b = createItem({ key: "b", column: 2, row: 1 });
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		dragDropEnabled: true,
+		dropSwapEnabled: true,
+		swapMode: "Single",
+		items: [a, b],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const internals = t as unknown as FrameAwareResolveInternals;
+	const resolved = internals._resolveDropAction(a, 2, 1, { columnSpan: 1, rowSpan: 1 }, null);
+	assert.strictEqual(resolved.action, "swap", "Occupied cell → swap");
+	assert.strictEqual(resolved.displacedPlacements.length, 1, "Exactly one displaced item");
+	assert.strictEqual(resolved.displacedPlacements[0].item, b, "B is the displaced item");
+	t.destroy();
+});
+
+QUnit.test("cross-frame stack into container resolves to stack", async (assert: Assert) => {
+	const root = createItem({ key: "root", column: 1, row: 1 });
+	const container = createItem({
+		key: "container",
+		column: 2,
+		row: 1,
+		columnSpan: 2,
+		rowSpan: 2,
+		innerColumns: 2,
+		innerRows: 2,
+	});
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		dragDropEnabled: true,
+		items: [root, container],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const internals = t as unknown as FrameAwareResolveInternals;
+	const resolved = internals._resolveDropAction(
+		root,
+		1,
+		1,
+		{ columnSpan: 1, rowSpan: 1 },
+		container,
+	);
+	assert.strictEqual(resolved.action, "stack", "Root item → container's empty cell is stack");
+	assert.strictEqual(resolved.targetParent, container, "Target parent is the container");
+	t.destroy();
+});
+
+QUnit.test("cross-frame unstack to root resolves to unstack", async (assert: Assert) => {
+	const container = createItem({
+		key: "container",
+		column: 2,
+		row: 1,
+		columnSpan: 2,
+		rowSpan: 2,
+		innerColumns: 2,
+		innerRows: 2,
+	});
+	const child = createItem({ key: "child", column: 1, row: 1 });
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		dragDropEnabled: true,
+		items: [container, child],
+	});
+	child.setStackParent(container);
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const internals = t as unknown as FrameAwareResolveInternals;
+	const resolved = internals._resolveDropAction(child, 1, 3, { columnSpan: 1, rowSpan: 1 }, null);
+	assert.strictEqual(resolved.action, "unstack", "Child → root empty cell is unstack");
+	assert.strictEqual(resolved.targetParent, null, "Target parent is root");
+	t.destroy();
+});
+
+QUnit.test("cross-frame stack between containers resolves to stack", async (assert: Assert) => {
+	const containerA = createItem({
+		key: "A",
+		column: 1,
+		row: 1,
+		columnSpan: 2,
+		rowSpan: 2,
+		innerColumns: 2,
+		innerRows: 2,
+	});
+	const containerB = createItem({
+		key: "B",
+		column: 3,
+		row: 1,
+		columnSpan: 2,
+		rowSpan: 2,
+		innerColumns: 2,
+		innerRows: 2,
+	});
+	const child = createItem({ key: "child", column: 1, row: 1 });
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		dragDropEnabled: true,
+		items: [containerA, containerB, child],
+	});
+	child.setStackParent(containerA);
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const internals = t as unknown as FrameAwareResolveInternals;
+	const resolved = internals._resolveDropAction(
+		child,
+		2,
+		2,
+		{ columnSpan: 1, rowSpan: 1 },
+		containerB,
+	);
+	assert.strictEqual(resolved.action, "stack", "Container A's child → container B is stack");
+	assert.strictEqual(resolved.targetParent, containerB, "Target parent is container B");
+	t.destroy();
+});
+
+QUnit.test("atomic target rejects with blocked", async (assert: Assert) => {
+	const atomic = createItem({ key: "atom", column: 1, row: 1 });
+	const dragged = createItem({ key: "d", column: 2, row: 1 });
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		dragDropEnabled: true,
+		items: [atomic, dragged],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const internals = t as unknown as FrameAwareResolveInternals;
+	const resolved = internals._resolveDropAction(
+		dragged,
+		1,
+		1,
+		{ columnSpan: 1, rowSpan: 1 },
+		atomic,
+	);
+	assert.strictEqual(resolved.action, "blocked", "Atomic targetParent rejects stack drops");
+	t.destroy();
+});
+
+QUnit.test("cycle prevention in resolve blocks parent → descendant", async (assert: Assert) => {
+	const root = createItem({
+		key: "root",
+		column: 1,
+		row: 1,
+		columnSpan: 2,
+		rowSpan: 2,
+		innerColumns: 2,
+		innerRows: 2,
+	});
+	const inner = createItem({
+		key: "inner",
+		column: 1,
+		row: 1,
+		innerColumns: 2,
+		innerRows: 2,
+	});
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		dragDropEnabled: true,
+		items: [root, inner],
+	});
+	inner.setStackParent(root);
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const internals = t as unknown as FrameAwareResolveInternals;
+	const resolved = internals._resolveDropAction(root, 1, 1, { columnSpan: 1, rowSpan: 1 }, inner);
+	assert.strictEqual(
+		resolved.action,
+		"blocked",
+		"Dropping a container into its own descendant is blocked",
+	);
+	t.destroy();
+});
+
+QUnit.test(
+	"cycle prevention in resolve blocks item dropped into itself",
+	async (assert: Assert) => {
+		const root = createItem({
+			key: "root",
+			column: 1,
+			row: 1,
+			columnSpan: 2,
+			rowSpan: 2,
+			innerColumns: 2,
+			innerRows: 2,
+		});
+		const t = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			dragDropEnabled: true,
+			items: [root],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const internals = t as unknown as FrameAwareResolveInternals;
+		const resolved = internals._resolveDropAction(
+			root,
+			1,
+			1,
+			{ columnSpan: 1, rowSpan: 1 },
+			root,
+		);
+		assert.strictEqual(
+			resolved.action,
+			"blocked",
+			"Dropping a container into itself is blocked",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test("dropFilter veto resolves to blocked", async (assert: Assert) => {
+	const a = createItem({ key: "a", column: 1, row: 1 });
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		dragDropEnabled: true,
+		dropFilter: () => false,
+		items: [a],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const internals = t as unknown as FrameAwareResolveInternals;
+	const resolved = internals._resolveDropAction(a, 4, 3, { columnSpan: 1, rowSpan: 1 }, null);
+	assert.strictEqual(resolved.action, "blocked", "dropFilter returning false → blocked");
+	t.destroy();
+});
+
+// ============================================================
+// Module: AdvancedTablar - nested renderer DOM
+// ============================================================
+QUnit.module("AdvancedTablar - nested renderer DOM");
+
+QUnit.test("container item emits inner grid DOM", async (assert: Assert) => {
+	const container = createItem({
+		key: "container",
+		column: 1,
+		row: 1,
+		columnSpan: 2,
+		rowSpan: 2,
+		innerColumns: 2,
+		innerRows: 2,
+		title: "Container",
+	});
+	const child = createItem({ key: "child", column: 1, row: 1, title: "Child" });
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		items: [container, child],
+	});
+	child.setStackParent(container);
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const containerCell = container.getDomRef() as HTMLElement;
+	assert.ok(
+		containerCell.classList.contains("ui5MiscUtilAdvancedTablarCell--container"),
+		"Container cell carries the --container class",
+	);
+	assert.ok(
+		containerCell.hasAttribute("data-stack-depth"),
+		"Container cell carries data-stack-depth",
+	);
+	const innerGrid = containerCell.querySelector(
+		'[data-advancedtablar-grid="inner"]',
+	) as HTMLElement | null;
+	assert.ok(innerGrid !== null, "Inner grid is rendered inside the container cell");
+	const childCell = child.getDomRef() as HTMLElement;
+	assert.ok(
+		innerGrid !== null && innerGrid.contains(childCell),
+		"Child cell renders as a descendant of the inner grid",
+	);
+	t.destroy();
+});
+
+QUnit.test("inner grid carries parent id", async (assert: Assert) => {
+	const container = createItem({
+		key: "container",
+		column: 1,
+		row: 1,
+		columnSpan: 2,
+		rowSpan: 2,
+		innerColumns: 2,
+		innerRows: 2,
+	});
+	const child = createItem({ key: "child", column: 1, row: 1 });
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		items: [container, child],
+	});
+	child.setStackParent(container);
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const innerGrid = (container.getDomRef() as HTMLElement).querySelector(
+		'[data-advancedtablar-grid="inner"]',
+	) as HTMLElement | null;
+	assert.ok(innerGrid !== null, "Inner grid exists");
+	assert.strictEqual(
+		innerGrid!.getAttribute("data-advancedtablar-parent-id"),
+		container.getId(),
+		"data-advancedtablar-parent-id matches the container's UI5 id",
+	);
+	t.destroy();
+});
+
+QUnit.test("container item with content aggregation logs warning", async (assert: Assert) => {
+	// Manual spy: the test file has no existing Log mock pattern, so we
+	// monkey-patch `Log.warning` and restore after the assertion.
+	const original = Log.warning;
+	const calls: string[] = [];
+	Log.warning = function (msg: string) {
+		calls.push(String(msg));
+	} as typeof Log.warning;
+	try {
+		const container = createItem({
+			key: "container",
+			column: 1,
+			row: 1,
+			columnSpan: 2,
+			rowSpan: 2,
+			innerColumns: 2,
+			innerRows: 2,
+		});
+		container.addContent(new Text({ text: "ignored" }));
+		const t = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			items: [container],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const matchAfterFirst = calls.filter(
+			(m) => m.includes("is a container") && m.includes("'content' aggregation"),
+		);
+		assert.strictEqual(
+			matchAfterFirst.length,
+			1,
+			"Log.warning fires once for the misconfigured container on first render",
+		);
+		t.invalidate();
+		await nextUIUpdate();
+		t.invalidate();
+		await nextUIUpdate();
+		const matchAfterReRenders = calls.filter(
+			(m) => m.includes("is a container") && m.includes("'content' aggregation"),
+		);
+		assert.strictEqual(
+			matchAfterReRenders.length,
+			1,
+			"Log.warning is deduplicated across subsequent re-renders of the same item",
+		);
+		t.destroy();
+	} finally {
+		Log.warning = original;
+	}
+});
+
+QUnit.test(
+	"non-rendered children: stacked items are not direct children of the root grid",
+	async (assert: Assert) => {
+		const container = createItem({
+			key: "container",
+			column: 1,
+			row: 1,
+			columnSpan: 2,
+			rowSpan: 2,
+			innerColumns: 2,
+			innerRows: 2,
+		});
+		const child = createItem({ key: "child", column: 1, row: 1 });
+		const t = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			items: [container, child],
+		});
+		child.setStackParent(container);
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const rootGrid = (t.getDomRef() as HTMLElement).querySelector(
+			'[data-advancedtablar-grid="root"]',
+		) as HTMLElement;
+		assert.ok(rootGrid !== null, "Root grid present");
+		const childCell = child.getDomRef() as HTMLElement;
+		assert.notStrictEqual(
+			childCell.parentElement,
+			rootGrid,
+			"Stacked child is not a direct child of the root grid",
+		);
+		const innerGrid = (container.getDomRef() as HTMLElement).querySelector(
+			'[data-advancedtablar-grid="inner"]',
+		) as HTMLElement;
+		assert.strictEqual(
+			childCell.parentElement,
+			innerGrid,
+			"Stacked child is rendered under the inner grid",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test("data-stack-depth equals direct children count", async (assert: Assert) => {
+	const container = createItem({
+		key: "container",
+		column: 1,
+		row: 1,
+		columnSpan: 3,
+		rowSpan: 2,
+		innerColumns: 3,
+		innerRows: 2,
+	});
+	const c1 = createItem({ key: "c1", column: 1, row: 1 });
+	const c2 = createItem({ key: "c2", column: 2, row: 1 });
+	const c3 = createItem({ key: "c3", column: 3, row: 1 });
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		items: [container, c1, c2, c3],
+	});
+	c1.setStackParent(container);
+	c2.setStackParent(container);
+	c3.setStackParent(container);
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const containerCell = container.getDomRef() as HTMLElement;
+	assert.strictEqual(
+		containerCell.getAttribute("data-stack-depth"),
+		"3",
+		"data-stack-depth reflects the direct children count",
+	);
+	t.destroy();
+});
+
+// Frame-aware keyboard navigation: drill-in on container Down,
+// edge-cross on inner Up/Left/Right, within-frame nav otherwise.
+QUnit.module("AdvancedTablar - nested keyboard navigation", navHooks);
+
+interface NestedNavInternals {
+	_focusItemRef(item: AdvancedTablarItem): void;
+	_focusedItem: AdvancedTablarItem | null;
+	onsapdown(event: ArrowEvent): void;
+	onsapup(event: ArrowEvent): void;
+	onsapleft(event: ArrowEvent): void;
+	onsapright(event: ArrowEvent): void;
+}
+const nestedNavInternals = (t: InstanceType<typeof AdvancedTablar>): NestedNavInternals =>
+	t as unknown as NestedNavInternals;
+
+const focusedTitle = (t: InstanceType<typeof AdvancedTablar>): string =>
+	nestedNavInternals(t)._focusedItem?.getTitle() ?? "";
+
+QUnit.test(
+	"ArrowDown on a root container drills into the first inner cell",
+	async (assert: Assert) => {
+		const root = createItem({
+			key: "root",
+			column: 1,
+			row: 1,
+			columnSpan: 2,
+			rowSpan: 2,
+			innerColumns: 2,
+			innerRows: 1,
+			title: "root",
+		});
+		const child = createItem({ key: "child", column: 1, row: 1, title: "child" });
+		const sibling = createItem({ key: "sibling", column: 2, row: 1, title: "sibling" });
+		navAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			items: [root, child, sibling],
+		});
+		child.setStackParent(root);
+		sibling.setStackParent(root);
+		navAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		nestedNavInternals(navAdvancedTablar)._focusItemRef(root);
+		nestedNavInternals(navAdvancedTablar).onsapdown(fakeArrowEvent());
+		assert.strictEqual(
+			focusedTitle(navAdvancedTablar),
+			"child",
+			"Drilled into first inner cell",
+		);
+	},
+);
+
+QUnit.test(
+	"Within an inner frame, ArrowRight moves to the next inner cell",
+	async (assert: Assert) => {
+		const root = createItem({
+			key: "root",
+			column: 1,
+			row: 1,
+			columnSpan: 2,
+			rowSpan: 2,
+			innerColumns: 2,
+			innerRows: 1,
+			title: "root",
+		});
+		const left = createItem({ key: "left", column: 1, row: 1, title: "left" });
+		const right = createItem({ key: "right", column: 2, row: 1, title: "right" });
+		navAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			items: [root, left, right],
+		});
+		left.setStackParent(root);
+		right.setStackParent(root);
+		navAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		nestedNavInternals(navAdvancedTablar)._focusItemRef(left);
+		nestedNavInternals(navAdvancedTablar).onsapright(fakeArrowEvent());
+		assert.strictEqual(focusedTitle(navAdvancedTablar), "right", "Moved within inner frame");
+	},
+);
+
+QUnit.test(
+	"ArrowUp from the top row of an inner frame focuses the parent cell",
+	async (assert: Assert) => {
+		const root = createItem({
+			key: "root",
+			column: 1,
+			row: 1,
+			columnSpan: 2,
+			rowSpan: 2,
+			innerColumns: 2,
+			innerRows: 1,
+			title: "root",
+		});
+		const child = createItem({ key: "child", column: 1, row: 1, title: "child" });
+		navAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			items: [root, child],
+		});
+		child.setStackParent(root);
+		navAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		nestedNavInternals(navAdvancedTablar)._focusItemRef(child);
+		nestedNavInternals(navAdvancedTablar).onsapup(fakeArrowEvent());
+		assert.strictEqual(focusedTitle(navAdvancedTablar), "root", "Up exited inner to parent");
+	},
+);
+
+QUnit.test(
+	"ArrowRight from the rightmost column of an inner frame exits to parent's neighbour",
+	async (assert: Assert) => {
+		const root = createItem({
+			key: "root",
+			column: 1,
+			row: 1,
+			columnSpan: 2,
+			rowSpan: 2,
+			innerColumns: 2,
+			innerRows: 1,
+			title: "root",
+		});
+		const inner = createItem({ key: "inner", column: 2, row: 1, title: "inner" });
+		const sibling = createItem({ key: "sibling", column: 3, row: 1, title: "sibling" });
+		navAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			items: [root, inner, sibling],
+		});
+		inner.setStackParent(root);
+		navAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		nestedNavInternals(navAdvancedTablar)._focusItemRef(inner);
+		nestedNavInternals(navAdvancedTablar).onsapright(fakeArrowEvent());
+		assert.strictEqual(
+			focusedTitle(navAdvancedTablar),
+			"sibling",
+			"Right at inner edge crossed to parent's right-neighbour in root",
+		);
+	},
+);
+
+QUnit.test("First root cell carries tabindex=0 on initial render", async (assert: Assert) => {
+	const a = createItem({ key: "a", column: 1, row: 1, title: "A" });
+	const b = createItem({ key: "b", column: 2, row: 1, title: "B" });
+	navAdvancedTablar = createAdvancedTablar({ columns: 3, rows: 1, items: [a, b] });
+	navAdvancedTablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const aDom = a.getDomRef() as HTMLElement;
+	const bDom = b.getDomRef() as HTMLElement;
+	assert.strictEqual(
+		aDom.getAttribute("tabindex"),
+		"0",
+		"First root cell is the keyboard entry point",
+	);
+	assert.strictEqual(
+		bDom.getAttribute("tabindex"),
+		"-1",
+		"Second root cell is not the entry point",
+	);
+});
+
+QUnit.test("Nested cell renders with tabindex=-1 by default", async (assert: Assert) => {
+	const root = createItem({
+		key: "root",
+		column: 1,
+		row: 1,
+		columnSpan: 2,
+		rowSpan: 2,
+		innerColumns: 2,
+		innerRows: 1,
+		title: "root",
+	});
+	const inner = createItem({ key: "inner", column: 1, row: 1, title: "inner" });
+	navAdvancedTablar = createAdvancedTablar({ columns: 3, rows: 2, items: [root, inner] });
+	inner.setStackParent(root);
+	navAdvancedTablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const innerDom = inner.getDomRef() as HTMLElement;
+	assert.strictEqual(innerDom.getAttribute("tabindex"), "-1", "Nested cell starts non-tab-stop");
+});
+
+QUnit.test("Focusing a nested cell flips its tabindex on next render", async (assert: Assert) => {
+	const root = createItem({
+		key: "root",
+		column: 1,
+		row: 1,
+		columnSpan: 2,
+		rowSpan: 2,
+		innerColumns: 2,
+		innerRows: 1,
+		title: "root",
+	});
+	const inner = createItem({ key: "inner", column: 1, row: 1, title: "inner" });
+	navAdvancedTablar = createAdvancedTablar({ columns: 3, rows: 2, items: [root, inner] });
+	inner.setStackParent(root);
+	navAdvancedTablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	nestedNavInternals(navAdvancedTablar)._focusItemRef(inner);
+	navAdvancedTablar.invalidate();
+	await nextUIUpdate();
+	const innerDom = inner.getDomRef() as HTMLElement;
+	const rootDom = root.getDomRef() as HTMLElement;
+	assert.strictEqual(
+		innerDom.getAttribute("tabindex"),
+		"0",
+		"Focused nested cell is the tab-stop",
+	);
+	assert.strictEqual(
+		rootDom.getAttribute("tabindex"),
+		"-1",
+		"Container cell yields tab-stop to its focused child",
+	);
+});
+
+// Regression: a deeply nested container chain (root container holding
+// container children that themselves hold containers) must not let the
+// inner grids inflate past their parent cell. Without `min-height: 0` on
+// the cell and `flex: 1 1 0; min-height: 0` on the inner grid wrapper,
+// CSS Grid + flex defaults cascade min-content sizing all the way up the
+// stack and the outer cell's inner grid renders 2-3x taller than its
+// allotted track. The visual effect is that sibling root cells appear to
+// be at different vertical positions because the over-tall container
+// pushes its content past the row gap.
+QUnit.test("nested container inner grid stays within its cell", async (assert: Assert) => {
+	const root = createItem({
+		key: "root",
+		column: 1,
+		row: 1,
+		columnSpan: 2,
+		rowSpan: 2,
+		innerColumns: 3,
+		innerRows: 2,
+	});
+	const mid = createItem({
+		key: "mid",
+		column: 1,
+		row: 1,
+		innerColumns: 2,
+		innerRows: 2,
+	});
+	const leaf1 = createItem({ key: "leaf1", column: 1, row: 1 });
+	const leaf2 = createItem({ key: "leaf2", column: 2, row: 1 });
+	const sibling = createItem({ key: "sibling", column: 3, row: 1 });
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		cellWidth: "6rem",
+		cellHeight: "5rem",
+		items: [root, mid, leaf1, leaf2, sibling],
+	});
+	mid.setStackParent(root);
+	leaf1.setStackParent(mid);
+	leaf2.setStackParent(mid);
+	sibling.setStackParent(root);
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	const cells: HTMLElement[] = [root.getDomRef() as HTMLElement, mid.getDomRef() as HTMLElement];
+	for (const cell of cells) {
+		const inner = cell.querySelector(
+			':scope > [data-advancedtablar-grid="inner"]',
+		) as HTMLElement | null;
+		if (!inner) continue;
+		const cellRect = cell.getBoundingClientRect();
+		const innerRect = inner.getBoundingClientRect();
+		// 0.5px tolerance for sub-pixel rounding by the layout engine.
+		assert.ok(
+			innerRect.bottom <= cellRect.bottom + 0.5,
+			`inner grid bottom (${innerRect.bottom}) within cell bottom (${cellRect.bottom}) for ${cell.id}`,
+		);
+		assert.ok(
+			innerRect.right <= cellRect.right + 0.5,
+			`inner grid right (${innerRect.right}) within cell right (${cellRect.right}) for ${cell.id}`,
+		);
+	}
+	t.destroy();
+});
+
+// ============================================================
+// Module: AdvancedTablar - keyboard pickup on nested focus
+// ============================================================
+// Space and Shift+Space must not silently pick up the root ancestor when
+// focus is on a nested cell; nested keyboard drag/resize is out of scope
+// in this version, so the handler must announce and bail.
+
+interface NestedPickupInternals {
+	_focusItemRef(item: AdvancedTablarItem): void;
+	_keyboardDragState: object | undefined;
+	_keyboardResizeState: object | undefined;
+	onsapspace(event: SpaceEvent): void;
+	onsapspacemodifiers(event: SpaceEvent): void;
+}
+const nestedPickupInternals = (t: InstanceType<typeof AdvancedTablar>): NestedPickupInternals =>
+	t as unknown as NestedPickupInternals;
+
+type SpaceEvent = {
+	isMarked?: () => boolean;
+	preventDefault: () => void;
+	originalEvent?: KeyboardEvent;
+	target?: HTMLElement | null;
+};
+
+interface FakeSpaceEvent extends SpaceEvent {
+	preventDefaultCalls: number;
+}
+
+const fakeSpaceEvent = (originalEvent?: KeyboardEvent): FakeSpaceEvent => {
+	const e: FakeSpaceEvent = {
+		preventDefaultCalls: 0,
+		preventDefault() {
+			e.preventDefaultCalls += 1;
+		},
+		originalEvent,
+		target: null,
+	};
+	return e;
+};
+
+let nestedPickupAdvancedTablar: InstanceType<typeof AdvancedTablar> | undefined;
+QUnit.module("AdvancedTablar - keyboard pickup on nested focus", {
+	afterEach: () => {
+		if (nestedPickupAdvancedTablar && !nestedPickupAdvancedTablar.isDestroyed())
+			nestedPickupAdvancedTablar.destroy();
+		nestedPickupAdvancedTablar = undefined;
+	},
+});
+
+QUnit.test("Space on a nested-focused cell does not start a drag", async (assert: Assert) => {
+	const root = createItem({
+		key: "root",
+		column: 1,
+		row: 1,
+		columnSpan: 2,
+		rowSpan: 2,
+		innerColumns: 1,
+		innerRows: 1,
+	});
+	const child = createItem({ key: "child", column: 1, row: 1, title: "child" });
+	nestedPickupAdvancedTablar = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		dragDropEnabled: true,
+		items: [root, child],
+	});
+	child.setStackParent(root);
+	nestedPickupAdvancedTablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	let dragStartCount = 0;
+	nestedPickupAdvancedTablar.attachDragStart(() => {
+		dragStartCount += 1;
+	});
+
+	nestedPickupInternals(nestedPickupAdvancedTablar)._focusItemRef(child);
+	const event = fakeSpaceEvent();
+	nestedPickupInternals(nestedPickupAdvancedTablar).onsapspace(event);
+
+	assert.strictEqual(
+		nestedPickupInternals(nestedPickupAdvancedTablar)._keyboardDragState,
+		undefined,
+		"No keyboard drag state established",
+	);
+	assert.ok(event.preventDefaultCalls >= 1, "event.preventDefault was invoked");
+	assert.strictEqual(dragStartCount, 0, "dragStart did not fire");
+});
+
+QUnit.test(
+	"Shift+Space on a nested-focused cell does not enter resize mode",
+	async (assert: Assert) => {
+		const root = createItem({
+			key: "root",
+			column: 1,
+			row: 1,
+			columnSpan: 2,
+			rowSpan: 2,
+			innerColumns: 1,
+			innerRows: 1,
+		});
+		const child = createItem({ key: "child", column: 1, row: 1, title: "child" });
+		nestedPickupAdvancedTablar = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			dragDropEnabled: true,
+			resizeEnabled: true,
+			items: [root, child],
+		});
+		child.setStackParent(root);
+		nestedPickupAdvancedTablar.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		nestedPickupInternals(nestedPickupAdvancedTablar)._focusItemRef(child);
+		const original = new KeyboardEvent("keydown", {
+			key: " ",
+			shiftKey: true,
+			ctrlKey: false,
+			altKey: false,
+			metaKey: false,
+		});
+		const event = fakeSpaceEvent(original);
+		nestedPickupInternals(nestedPickupAdvancedTablar).onsapspacemodifiers(event);
+
+		assert.strictEqual(
+			nestedPickupInternals(nestedPickupAdvancedTablar)._keyboardResizeState,
+			undefined,
+			"No keyboard resize state established",
+		);
+		assert.ok(event.preventDefaultCalls >= 1, "event.preventDefault was invoked");
+	},
+);

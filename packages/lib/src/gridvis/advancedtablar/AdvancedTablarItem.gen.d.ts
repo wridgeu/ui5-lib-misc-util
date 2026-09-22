@@ -1,5 +1,6 @@
 import Rotation from "ui5/misc/util/gridvis/advancedtablar/Rotation";
 import Control from "sap/ui/core/Control";
+import AdvancedTablarItem from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarItem";
 import { PropertyBindingInfo } from "sap/ui/base/ManagedObject";
 import { AggregationBindingInfo } from "sap/ui/base/ManagedObject";
 import { $ElementSettings } from "sap/ui/core/Element";
@@ -100,6 +101,40 @@ declare module "./AdvancedTablarItem" {
         resizable?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
+         * Inner-grid column count for items that contain other items.
+        Default `1`. When `innerColumns === 1 && innerRows === 1` the
+        item is "atomic": it has no inner grid, rejects stack drops, and
+        renders only its own `title` / `subtitle` / `content`. When
+        either is greater than `1` the item is a "container": it
+        renders its own CSS Grid inside its outer footprint with
+        `innerColumns` x `innerRows` cells, and accepts children whose
+        `stackParent` association points at it. Children's `column` /
+        `row` / `columnSpan` / `rowSpan` are interpreted in the
+        container's inner coordinate space.
+        
+        The container's outer footprint is governed by `columnSpan` /
+        `rowSpan` in its own parent frame; `innerColumns` / `innerRows`
+        subdivide that footprint, they do not enlarge it.
+        
+        Setting either value while the item already has stacked
+        children whose coordinates fall outside the new inner frame is
+        undefined-behaviour for the consumer to resolve (the renderer
+        clamps; no automatic re-layout).
+        
+        Bindable.
+         */
+        innerColumns?: number | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * /**
+                     * Inner-grid row count. See
+        {@link #getInnerColumns innerColumns}
+        
+                     * for the full container semantics. Default `1`. Bindable.
+         */
+        innerRows?: number | PropertyBindingInfo | `{${string}}`;
+
+        /**
          * Optional custom content rendered inside the cell. When the aggregation
         is non-empty, the parent renderer renders these controls in place of
         the default `title` / `subtitle` `<span>`s; when empty, the renderer
@@ -111,6 +146,30 @@ declare module "./AdvancedTablarItem" {
         height, or by styling the content in a consumer stylesheet).
          */
         content?: Control[] | Control | AggregationBindingInfo | `{${string}}`;
+
+        /**
+         * /**
+                     * Reference to the container `AdvancedTablarItem` that holds this
+                     * item. 0..1 cardinality: an item has at most one parent at any
+                     * time. When set, this item renders inside the parent's inner
+                     * grid (using its own `column` / `row` / spans, scoped to the
+                     * parent's `innerColumns` x `innerRows` frame) instead of the
+                     * root tablar's grid.
+                     *
+                     * The library prevents cycles in
+        {@link #setStackParent}
+        : a
+                     * candidate parent that is a transitive descendant of this item
+                     * is rejected with an `Error`. The check is O(depth) at write
+                     * time so cycles can never reach render or hit-test code.
+                     *
+                     * UI5 does not bind associations natively. Set the reference by
+                     * control instance (or UI5 element ID) from consumer code,
+                     * typically in a post-create pass that translates a domain
+                     * identifier from the bound model into the sibling control
+                     * reference.
+         */
+        stackParent?: AdvancedTablarItem | string;
     }
 
     export default interface AdvancedTablarItem {
@@ -471,6 +530,104 @@ declare module "./AdvancedTablarItem" {
          */
         setResizable(resizable: boolean): this;
 
+        // property: innerColumns
+
+        /**
+         * Gets current value of property "innerColumns".
+         *
+         * Inner-grid column count for items that contain other items.
+        Default `1`. When `innerColumns === 1 && innerRows === 1` the
+        item is "atomic": it has no inner grid, rejects stack drops, and
+        renders only its own `title` / `subtitle` / `content`. When
+        either is greater than `1` the item is a "container": it
+        renders its own CSS Grid inside its outer footprint with
+        `innerColumns` x `innerRows` cells, and accepts children whose
+        `stackParent` association points at it. Children's `column` /
+        `row` / `columnSpan` / `rowSpan` are interpreted in the
+        container's inner coordinate space.
+        
+        The container's outer footprint is governed by `columnSpan` /
+        `rowSpan` in its own parent frame; `innerColumns` / `innerRows`
+        subdivide that footprint, they do not enlarge it.
+        
+        Setting either value while the item already has stacked
+        children whose coordinates fall outside the new inner frame is
+        undefined-behaviour for the consumer to resolve (the renderer
+        clamps; no automatic re-layout).
+        
+        Bindable.
+         *
+         * Default value is: 1
+         * @returns Value of property "innerColumns"
+         */
+        getInnerColumns(): number;
+
+        /**
+         * Sets a new value for property "innerColumns".
+         *
+         * Inner-grid column count for items that contain other items.
+        Default `1`. When `innerColumns === 1 && innerRows === 1` the
+        item is "atomic": it has no inner grid, rejects stack drops, and
+        renders only its own `title` / `subtitle` / `content`. When
+        either is greater than `1` the item is a "container": it
+        renders its own CSS Grid inside its outer footprint with
+        `innerColumns` x `innerRows` cells, and accepts children whose
+        `stackParent` association points at it. Children's `column` /
+        `row` / `columnSpan` / `rowSpan` are interpreted in the
+        container's inner coordinate space.
+        
+        The container's outer footprint is governed by `columnSpan` /
+        `rowSpan` in its own parent frame; `innerColumns` / `innerRows`
+        subdivide that footprint, they do not enlarge it.
+        
+        Setting either value while the item already has stacked
+        children whose coordinates fall outside the new inner frame is
+        undefined-behaviour for the consumer to resolve (the renderer
+        clamps; no automatic re-layout).
+        
+        Bindable.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: 1
+         * @param [innerColumns=1] New value for property "innerColumns"
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        setInnerColumns(innerColumns: number): this;
+
+        // property: innerRows
+
+        /**
+         * Gets current value of property "innerRows".
+         *
+         * /**
+                     * Inner-grid row count. See
+        {@link #getInnerColumns innerColumns}
+        
+                     * for the full container semantics. Default `1`. Bindable.
+         *
+         * Default value is: 1
+         * @returns Value of property "innerRows"
+         */
+        getInnerRows(): number;
+
+        /**
+         * Sets a new value for property "innerRows".
+         *
+         * /**
+                     * Inner-grid row count. See
+        {@link #getInnerColumns innerColumns}
+        
+                     * for the full container semantics. Default `1`. Bindable.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: 1
+         * @param [innerRows=1] New value for property "innerRows"
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        setInnerRows(innerRows: number): this;
+
         // aggregation: content
 
         /**
@@ -599,5 +756,62 @@ declare module "./AdvancedTablarItem" {
          * @returns Reference to "this" in order to allow method chaining
          */
         destroyContent(): this;
+
+        // association: stackParent
+
+        /**
+         * ID of the element which is the current target of the association "stackParent", or "null".
+         *
+         * /**
+                     * Reference to the container `AdvancedTablarItem` that holds this
+                     * item. 0..1 cardinality: an item has at most one parent at any
+                     * time. When set, this item renders inside the parent's inner
+                     * grid (using its own `column` / `row` / spans, scoped to the
+                     * parent's `innerColumns` x `innerRows` frame) instead of the
+                     * root tablar's grid.
+                     *
+                     * The library prevents cycles in
+        {@link #setStackParent}
+        : a
+                     * candidate parent that is a transitive descendant of this item
+                     * is rejected with an `Error`. The check is O(depth) at write
+                     * time so cycles can never reach render or hit-test code.
+                     *
+                     * UI5 does not bind associations natively. Set the reference by
+                     * control instance (or UI5 element ID) from consumer code,
+                     * typically in a post-create pass that translates a domain
+                     * identifier from the bound model into the sibling control
+                     * reference.
+         */
+        getStackParent(): string;
+
+        /**
+         * Sets the associated stackParent.
+         *
+         * /**
+                     * Reference to the container `AdvancedTablarItem` that holds this
+                     * item. 0..1 cardinality: an item has at most one parent at any
+                     * time. When set, this item renders inside the parent's inner
+                     * grid (using its own `column` / `row` / spans, scoped to the
+                     * parent's `innerColumns` x `innerRows` frame) instead of the
+                     * root tablar's grid.
+                     *
+                     * The library prevents cycles in
+        {@link #setStackParent}
+        : a
+                     * candidate parent that is a transitive descendant of this item
+                     * is rejected with an `Error`. The check is O(depth) at write
+                     * time so cycles can never reach render or hit-test code.
+                     *
+                     * UI5 does not bind associations natively. Set the reference by
+                     * control instance (or UI5 element ID) from consumer code,
+                     * typically in a post-create pass that translates a domain
+                     * identifier from the bound model into the sibling control
+                     * reference.
+         *
+         * @param stackParent ID of an element which becomes the new target of this "stackParent" association; alternatively, an element instance may be given
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        setStackParent(stackParent?: string | AdvancedTablarItem): this;
     }
 }
