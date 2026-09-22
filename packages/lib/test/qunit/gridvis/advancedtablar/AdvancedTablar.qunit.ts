@@ -6168,6 +6168,75 @@ QUnit.test("dropFilter veto resolves to blocked", async (assert: Assert) => {
 	t.destroy();
 });
 
+// `locked` is positional: it governs whether the item itself can move,
+// not whether its inner frame can gain or lose children. The control
+// models the nesting, not the warehouse, so it has no basis for deciding
+// that a container is sealed - a locked container still admits children
+// and still lets them leave. Consumers that need a sealed container hold
+// the domain model and veto in `dropRequested` on `action === "stack"`.
+QUnit.test("a locked container still admits a stack", async (assert: Assert) => {
+	const root = createItem({ key: "root", column: 1, row: 1 });
+	const container = createItem({
+		key: "container",
+		column: 2,
+		row: 1,
+		columnSpan: 2,
+		rowSpan: 2,
+		innerColumns: 2,
+		innerRows: 2,
+		locked: true,
+	});
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		dragDropEnabled: true,
+		items: [root, container],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const internals = t as unknown as FrameAwareResolveInternals;
+	const resolved = internals._resolveDropAction(
+		root,
+		1,
+		1,
+		{ columnSpan: 1, rowSpan: 1 },
+		container,
+	);
+	assert.strictEqual(resolved.action, "stack", "locked target does not block membership");
+	t.destroy();
+});
+
+QUnit.test("a child of a locked container still unstacks", async (assert: Assert) => {
+	const container = createItem({
+		key: "container",
+		column: 2,
+		row: 1,
+		columnSpan: 2,
+		rowSpan: 2,
+		innerColumns: 2,
+		innerRows: 2,
+		locked: true,
+	});
+	const child = createItem({
+		key: "child",
+		column: 1,
+		row: 1,
+		stackParentKey: "container",
+	});
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		dragDropEnabled: true,
+		items: [container, child],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const internals = t as unknown as FrameAwareResolveInternals;
+	const resolved = internals._resolveDropAction(child, 1, 3, { columnSpan: 1, rowSpan: 1 }, null);
+	assert.strictEqual(resolved.action, "unstack", "locked parent does not trap its children");
+	t.destroy();
+});
+
 // ============================================================
 // Module: AdvancedTablar - model-driven stacking
 // ============================================================

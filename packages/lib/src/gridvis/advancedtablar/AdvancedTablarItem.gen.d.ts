@@ -90,6 +90,11 @@ declare module "./AdvancedTablarItem" {
         this class, allowing consumers to theme it via their own stylesheet
         (e.g. `cursor: not-allowed`, a padlock pseudo-element).
         
+        Positional only. On a container it does not freeze membership: a
+        locked container still admits `"stack"` drops and its children can
+        still be dragged out. Seal a container's contents by vetoing the
+        parent AdvancedTablar's `dropRequested` event instead.
+        
         Default `false`. Bindable.
          */
         locked?: boolean | PropertyBindingInfo | `{${string}}`;
@@ -498,6 +503,11 @@ declare module "./AdvancedTablarItem" {
         this class, allowing consumers to theme it via their own stylesheet
         (e.g. `cursor: not-allowed`, a padlock pseudo-element).
         
+        Positional only. On a container it does not freeze membership: a
+        locked container still admits `"stack"` drops and its children can
+        still be dragged out. Seal a container's contents by vetoing the
+        parent AdvancedTablar's `dropRequested` event instead.
+        
         Default `false`. Bindable.
          *
          * Default value is: false
@@ -515,6 +525,11 @@ declare module "./AdvancedTablarItem" {
         `ui5MiscUtilAdvancedTablarCell--locked`; the library ships no default style for
         this class, allowing consumers to theme it via their own stylesheet
         (e.g. `cursor: not-allowed`, a padlock pseudo-element).
+        
+        Positional only. On a container it does not freeze membership: a
+        locked container still admits `"stack"` drops and its children can
+        still be dragged out. Seal a container's contents by vetoing the
+        parent AdvancedTablar's `dropRequested` event instead.
         
         Default `false`. Bindable.
          *

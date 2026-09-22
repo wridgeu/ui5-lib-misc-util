@@ -1425,13 +1425,39 @@ A duplicate `key` is logged and the first item declaring it wins. Every member o
 
 Prefer the keys over the control references for anything that outlives the handler. A model refresh destroys and recreates every item clone, so a captured `AdvancedTablarItem` can be pointing at a destroyed element by the time an asynchronous commit resolves; a string key cannot.
 
-| `action`    | Meaning                                                                                                               |
-| ----------- | --------------------------------------------------------------------------------------------------------------------- |
-| `"move"`    | Within-frame relocation. No occupant displaced.                                                                       |
-| `"swap"`    | Within-frame swap. One or more occupants displaced; `displacedPlacements` carries the post-swap coordinates.          |
-| `"stack"`   | Cross-frame drop into a container. The dragged item's `stackParentKey` becomes the destination frame's key.           |
-| `"unstack"` | Cross-frame drop onto the root frame. The dragged item's `stackParentKey` becomes the tablar's own `key`.             |
-| `"blocked"` | The drop is rejected. No commit. Reasons include atomic-target rejection, cycle, locked target, or `dropFilter` veto. |
+| `action`    | Meaning                                                                                                      |
+| ----------- | ------------------------------------------------------------------------------------------------------------ |
+| `"move"`    | Within-frame relocation. No occupant displaced.                                                              |
+| `"swap"`    | Within-frame swap. One or more occupants displaced; `displacedPlacements` carries the post-swap coordinates. |
+| `"stack"`   | Cross-frame drop into a container. The dragged item's `stackParentKey` becomes the destination frame's key.  |
+| `"unstack"` | Cross-frame drop onto the root frame. The dragged item's `stackParentKey` becomes the tablar's own `key`.    |
+| `"blocked"` | The drop is rejected. No commit. Reasons include atomic-target rejection, cycle, or `dropFilter` veto.       |
+
+**Sealing a container.** `locked` is positional: it governs whether the item itself can be picked up, chosen as a swap target, or displaced. It does not freeze membership. A locked container still admits `"stack"` drops and its children can still be dragged out.
+
+That split is deliberate, for two reasons.
+
+The domain carries a _set_ of independently-set statuses rather than one flag — EWM blocks an HU's movement and its content changes under separate statuses, so "movable but sealed" and "pinned but fillable" are both real states. Any single boolean collapses them.
+
+More to the point, this control models the nesting, not the warehouse. It has no notion of stock: a container's stock shows up as text properties on the cell, and the items it nests are HUs. So the control has no basis on which to decide that a given container is sealed, and it should not pretend otherwise by encoding one domain status as a property. The consumer holds the model, so the consumer decides — which is also where membership rules want to live, since in practice they are rarely a boolean (depth caps and HU-type compatibility are the common cases). This matches `sap.ui.core.dnd.DropInfo`, which puts admission in the `dragEnter` event rather than in a flag.
+
+Veto in `dropRequested`, which carries the destination frame as both a control reference and a domain key:
+
+```js
+onDropRequested(event) {
+	if (event.getParameter("action") !== "stack") return;
+	// `targetParentKey` is the destination container's own `key`, so the
+	// check reads straight from the model without touching control instances.
+	const target = this.getView().getModel().getProperty(`/HU/${event.getParameter("targetParentKey")}`);
+	if (target?.EWMHUContentChangeIsBlocked) event.preventDefault();
+}
+```
+
+Cap nesting depth the same way — `getStackAncestors().length` on the destination is the depth it would land at:
+
+```js
+if (event.getParameter("targetParent")?.getStackAncestors().length >= 2) event.preventDefault();
+```
 
 **Binding nesting from a model.** The whole tree comes from one flat collection plus its parent column. Nothing is wired after the fact:
 
