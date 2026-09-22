@@ -1,0 +1,118 @@
+<mvc:View controllerName="demo.util.app.controller.GridvisAdvancedTablarStacking"
+	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
+	xmlns:core="sap.ui.core"
+	xmlns:advancedtablar="ui5.misc.util.gridvis.advancedtablar">
+	<Page id="advancedtablarStackingPage" title="AdvancedTablar - Nested Stacking" showNavButton="true" navButtonPress=".onNavBack">
+		<content>
+			<VBox class="sapUiSmallMargin">
+				<HBox wrap="Wrap" alignItems="Stretch">
+					<VBox width="40%" minWidth="22rem">
+						<Panel headerText="Scenario" class="sapUiSmallMarginBottom">
+							<VBox class="sapUiTinyMargin">
+								<Text text="Each handling unit (HU) is an AdvancedTablarItem. Items with innerColumns/innerRows greater than one expose an inner CSS Grid that holds children whose stackParent association points at them. Atomic items have no inner grid and reject stack drops." />
+								<Text class="sapUiTinyMarginTop" text="Try it: drag the free tote (HU-3003) into HU-1001's inner grid to pack it. Drag a tote out of HU-2001 into HU-2002 or HU-2003 to repack across cartons. Drag a carton out of HU-1001 onto an empty root cell to unpack. HU-X is sealed: any drop targeting it is vetoed in dropRequested." />
+								<Text class="sapUiTinyMarginTop" text="The drop event payload now carries sourceParent and targetParent (the AdvancedTablarItem owning the source / destination frame, or undefined for the root frame); action is one of move, swap, stack, unstack, blocked." />
+							</VBox>
+						</Panel>
+
+						<Panel headerText="Controls">
+							<VBox class="sapUiTinyMargin">
+								<HBox alignItems="Center" wrap="Wrap">
+									<HBox alignItems="Center" class="sapUiTinyMarginEnd">
+										<Label text="Auto-update on drop" labelFor="autoUpdateSwitch" class="sapUiTinyMarginEnd" />
+										<Switch id="autoUpdateSwitch" state="{playground>/dragDropAutoUpdate}" />
+									</HBox>
+									<HBox alignItems="Center" class="sapUiTinyMarginEnd">
+										<Label text="Simulate backend delay (500ms)" labelFor="backendDelaySwitch" class="sapUiTinyMarginEnd" />
+										<Switch id="backendDelaySwitch" state="{playground>/simulateBackendDelay}" />
+									</HBox>
+									<Button text="Reset" press=".onResetLayout" type="Emphasized" icon="sap-icon://reset" class="sapUiTinyMarginEnd" />
+								</HBox>
+								<Text class="sapUiTinyMarginTop"
+									text="With auto-update off and backend-delay on, the drop event reports the intended action; the consumer applies the writes (stackParent + column/row) after a 500ms delay, simulating an EWM round-trip." />
+							</VBox>
+						</Panel>
+					</VBox>
+
+					<VBox alignItems="Center" justifyContent="Center" width="60%" minWidth="40rem">
+						<advancedtablar:AdvancedTablar id="stackingTablar"
+							columns="6"
+							rows="4"
+							cellWidth="6rem"
+							cellHeight="5rem"
+							width="38rem"
+							gap="0.25rem"
+							dragDropEnabled="true"
+							dropSwapEnabled="true"
+							dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"
+							placementMode="NearestFit"
+							dropRequested=".onDropRequested"
+							drop=".onDrop">
+							<advancedtablar:AdvancedTablarItem
+								key="HU-1001"
+								column="1" row="1"
+								columnSpan="2" rowSpan="2"
+								title="HU-1001" subtitle="Pallet"
+								state="success"
+								innerColumns="3" innerRows="2" />
+							<advancedtablar:AdvancedTablarItem
+								key="HU-1002"
+								column="3" row="1"
+								columnSpan="1" rowSpan="1"
+								title="HU-1002" subtitle="Pallet"
+								state="success" />
+							<advancedtablar:AdvancedTablarItem
+								key="HU-X"
+								column="5" row="1"
+								columnSpan="1" rowSpan="1"
+								title="HU-X" subtitle="Sealed"
+								state="warning" />
+							<advancedtablar:AdvancedTablarItem
+								key="HU-2001"
+								column="1" row="1"
+								columnSpan="1" rowSpan="1"
+								title="HU-2001" subtitle="Carton"
+								innerColumns="2" innerRows="2" />
+							<advancedtablar:AdvancedTablarItem
+								key="HU-2002"
+								column="2" row="1"
+								columnSpan="1" rowSpan="1"
+								title="HU-2002" subtitle="Carton"
+								innerColumns="2" innerRows="2" />
+							<advancedtablar:AdvancedTablarItem
+								key="HU-2003"
+								column="3" row="1"
+								columnSpan="1" rowSpan="2"
+								title="HU-2003" subtitle="Carton"
+								innerColumns="2" innerRows="2" />
+							<advancedtablar:AdvancedTablarItem
+								key="HU-3001"
+								column="1" row="1"
+								columnSpan="1" rowSpan="1"
+								title="HU-3001" subtitle="Tote" />
+							<advancedtablar:AdvancedTablarItem
+								key="HU-3002"
+								column="2" row="1"
+								columnSpan="1" rowSpan="1"
+								title="HU-3002" subtitle="Tote" />
+							<advancedtablar:AdvancedTablarItem
+								key="HU-3003"
+								column="1" row="3"
+								columnSpan="1" rowSpan="1"
+								title="HU-3003" subtitle="Free Tote" />
+						</advancedtablar:AdvancedTablar>
+					</VBox>
+				</HBox>
+
+				<Panel headerText="Event log" class="sapUiSmallMarginTop">
+					<List items="{playground>/eventLog}" noDataText="No drop events yet">
+						<StandardListItem
+							title="{playground>type}"
+							description="{playground>detail}"
+							info="{playground>time}" />
+					</List>
+				</Panel>
+			</VBox>
+		</content>
+	</Page>
+</mvc:View>

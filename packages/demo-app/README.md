@@ -15,6 +15,7 @@ Consumer-notes hub for `ui5.misc.util`. Each section pairs with a module in [`pa
 - [gridvis/dynamicgrid](#gridvisdynamicgrid)
 - [gridvis/advancedtablar](#gridvisadvancedtablar)
 - [gridvis/advancedtablar (EWM V4)](#gridvisadvancedtablar-ewm-v4)
+- [advancedtablar > nested stacking](#advancedtablar--nested-stacking)
 - [gridvis/tablar](#gridvistablar)
 - [gridvis/tote](#gridvistote)
 
@@ -1734,6 +1735,95 @@ The remaining mapping (`HandlingUnitTypeOfContent`, `HandlingUnitNestedExternalI
 `cellHeight="6.5rem"` fits two lines of text (HU ID or material number, weight or quantity). Shorter cells clip the subtitle; taller cells add whitespace.
 
 For responsive layouts where the grid must fit a variable-width container, set `width="100%"` and use a `columns`-relative `cellWidth` such as `1fr` or `minmax(7rem, 1fr)`. The fixed width in the demo is intentional: physical-grid representations of warehouse layouts are typically rendered at a fixed scale so operators can map screen positions to real rack positions.
+
+---
+
+## advancedtablar > nested stacking
+
+EWM-shaped pack and unpack with nested coordinate frames. A pallet declares an inner grid that holds cartons; a carton declares its own inner grid that holds totes. Each frame is the same control recursing: `AdvancedTablarItem` with `innerColumns > 1` or `innerRows > 1` becomes a container, and items whose `stackParent` association points at it land in its inner frame. Drag-and-drop crosses frames: dragging a tote from one carton into a sibling carton fires `drop` with `action: "stack"`, dragging it back out to the pallet fires `action: "unstack"`. The library enforces acyclicity (a container cannot be packed into one of its own descendants) and rejects atomic items as stack targets. See [lib README § Stacking (nested HU-in-HU)](../lib/README.md#stacking-nested-hu-in-hu) for the API contract.
+
+**Demo view:** [`view/GridvisAdvancedTablarStacking.view.xml`](webapp/view/GridvisAdvancedTablarStacking.view.xml) · [`controller/GridvisAdvancedTablarStacking.controller.ts`](webapp/controller/GridvisAdvancedTablarStacking.controller.ts)
+
+### Recipe: post-create-pass to wire `stackParent`
+
+UI5 does not bind associations, so `stackParent` is set imperatively after the items aggregation has materialised. The demo's items are declared statically in XML and the parent-child mapping is a static table; `attachEventOnce("modelContextChange", ...)` runs the seed pass exactly once, after the binding context is in place. Build a `Map<key, item>` index over the tablar's items, then walk the table and resolve each pair against the index:
+
+```typescript
+private static readonly INITIAL_NESTING: ReadonlyArray<{ childKey: string; parentKey: string }> = [
+	{ childKey: "HU-2001", parentKey: "HU-1001" },
+	{ childKey: "HU-2002", parentKey: "HU-1001" },
+	{ childKey: "HU-2003", parentKey: "HU-1001" },
+	{ childKey: "HU-3001", parentKey: "HU-2001" },
+	{ childKey: "HU-3002", parentKey: "HU-2001" },
+];
+
+public onInit(): void {
+	const tablar = this.byId("stackingTablar") as AdvancedTablar;
+	tablar.attachEventOnce("modelContextChange", () => this._seedInitialStack());
+}
+
+private _seedInitialStack(): void {
+	const tablar = this.byId("stackingTablar") as AdvancedTablar;
+	const items = tablar.getItems();
+	const byKey = new Map<string, AdvancedTablarItem>();
+	for (const item of items) {
+		const key = item.getKey();
+		if (key) byKey.set(key, item);
+	}
+	for (const { childKey, parentKey } of GridvisAdvancedTablarStacking.INITIAL_NESTING) {
+		const child = byKey.get(childKey);
+		const parent = byKey.get(parentKey);
+		if (child && parent) child.setStackParent(parent);
+	}
+	tablar.invalidate();
+}
+```
+
+For a backend-driven scenario where parent references come from the model rather than a static table, see [lib README § Stacking (nested HU-in-HU)](../lib/README.md#stacking-nested-hu-in-hu) for the alternative wiring against `getBindingContext()` and the items binding's `change` event.
+
+Items pointing at an unknown key are left at root level rather than thrown. `setStackParent` itself rejects cycles, so a malformed seed surfaces as an `Error` at wiring time.
+
+### Recipe: backend-gated commit
+
+For a real EWM workflow the library should not auto-commit pack and unpack: the backend call may fail, and the UI must reflect the post-call truth. Set `dragDropAutoUpdate="false"`, veto on `dropRequested` for synchronous business rules (e.g. block all drops onto a sealed HU), and commit on `drop` after the backend call resolves:
+
+```typescript
+const tablar = this.byId("stackingTablar") as AdvancedTablar;
+
+tablar.attachDropRequested((event) => {
+	const targetParent = event.getParameter("targetParent") as AdvancedTablarItem | undefined;
+	if (targetParent?.data("sealed") === true) {
+		event.preventDefault();
+	}
+});
+
+tablar.attachDrop((event) => {
+	const action = event.getParameter("action") as string;
+	if (action === "blocked") return;
+	const dragged = event.getParameter("draggedItem") as AdvancedTablarItem;
+	const targetParent = event.getParameter("targetParent") as AdvancedTablarItem | undefined;
+	const targetColumn = event.getParameter("targetColumn") as number;
+	const targetRow = event.getParameter("targetRow") as number;
+	void this._commitToBackend(dragged, targetParent, action).then((ok) => {
+		if (!ok) return;
+		dragged.setStackParent(targetParent ?? null);
+		dragged.setColumn(targetColumn);
+		dragged.setRow(targetRow);
+		for (const dp of event.getParameter("displacedPlacements") as {
+			item: AdvancedTablarItem;
+			column: number;
+			row: number;
+		}[]) {
+			dp.item.setColumn(dp.column);
+			dp.item.setRow(dp.row);
+		}
+	});
+});
+```
+
+`dropRequested` is the synchronous channel: `preventDefault()` blocks the gesture before any visual commit. `drop` is the post-resolution hook: the library has already chosen the action and computed the displacements, but with `dragDropAutoUpdate="false"` no item properties have been written. Branching on `action` lets the backend log pack and unpack as separate audit events even though they share the event family.
+
+For the API contract, the `action` value table, and the rationale behind nested frames over set-semantic stacking, see [lib README § Stacking (nested HU-in-HU)](../lib/README.md#stacking-nested-hu-in-hu).
 
 ---
 

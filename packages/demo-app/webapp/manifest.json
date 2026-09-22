@@ -64,6 +64,9 @@
 				},
 				{
 					"uri": "css/gridvis-ewm-status.css"
+				},
+				{
+					"uri": "css/gridvis-advancedtablar-container.css"
 				}
 			]
 		},
@@ -154,6 +157,11 @@
 					"target": "gridvisAdvancedTablar"
 				},
 				{
+					"name": "gridvisAdvancedTablarStacking",
+					"pattern": "gridvis/advancedtablar/stacking",
+					"target": "gridvisAdvancedTablarStacking"
+				},
+				{
 					"name": "gridvisAdvancedTablarV4",
 					"pattern": "gridvis-advancedtablar-v4",
 					"target": "gridvisAdvancedTablarV4"
@@ -228,6 +236,10 @@
 				"gridvisAdvancedTablar": {
 					"name": "GridvisAdvancedTablar",
 					"level": 2
+				},
+				"gridvisAdvancedTablarStacking": {
+					"viewName": "GridvisAdvancedTablarStacking",
+					"viewLevel": 2
 				},
 				"gridvisAdvancedTablarV4": {
 					"name": "GridvisAdvancedTablarV4",

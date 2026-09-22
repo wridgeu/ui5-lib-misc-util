@@ -41,6 +41,11 @@
 			"target": "gridvisAdvancedTablar"
 		},
 		{
+			"title": "AdvancedTablar (nested stacking)",
+			"description": "Pack and unpack handling units across nested inner grids, with backend gating",
+			"target": "gridvisAdvancedTablarStacking"
+		},
+		{
 			"title": "AdvancedTablar (OData V4 / EWM)",
 			"description": "V4-bound top HU with nested sub-HU and material lines, two-way drag-drop write-back",
 			"target": "gridvisAdvancedTablarV4"
