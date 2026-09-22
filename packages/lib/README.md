@@ -1606,25 +1606,26 @@ rule at the same specificity wins by source order:
 }
 ```
 
-| Custom property                                 | Default                                                                                   |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `--ui5MiscUtilAdvancedTablar-background`        | Variant-dependent (see Design above)                                                      |
-| `--ui5MiscUtilAdvancedTablar-borderColor`       | Variant-dependent (see Design above)                                                      |
-| `--ui5MiscUtilAdvancedTablar-borderWidth`       | `2px`                                                                                     |
-| `--ui5MiscUtilAdvancedTablar-borderRadius`      | `var(--sapElement_BorderCornerRadius)`                                                    |
-| `--ui5MiscUtilAdvancedTablar-padding`           | `0.25rem`                                                                                 |
-| `--ui5MiscUtilAdvancedTablar-width`             | `auto` (or `fit-content` for fixed tracks)                                                |
-| `--ui5MiscUtilAdvancedTablar-height`            | `auto` (or `fit-content` for fixed tracks)                                                |
-| `--ui5MiscUtilAdvancedTablar-headerAlign`       | `start` (flow-relative)                                                                   |
-| `--ui5MiscUtilAdvancedTablar-headerGap`         | `0.5rem` (between header and shell)                                                       |
-| `--ui5MiscUtilAdvancedTablar-headerPadding`     | `0` (inside the header block)                                                             |
-| `--ui5MiscUtilAdvancedTablar-titleFontSize`     | `var(--sapFontHeader6Size)`                                                               |
-| `--ui5MiscUtilAdvancedTablar-subtitleFontSize`  | `var(--sapFontSmallSize)`                                                                 |
-| `--ui5MiscUtilAdvancedTablarCell-borderRadius`  | Concentric inner radius: `max(0, shell borderRadius - shell borderWidth - shell padding)` |
-| `--ui5MiscUtilAdvancedTablarCell-padding`       | `0.5rem`                                                                                  |
-| `--ui5MiscUtilAdvancedTablarCell-focusOutline`  | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)`  |
-| `--ui5MiscUtilAdvancedTablarCell-restingShadow` | Always-on two-layer `color-mix` drop-shadow stack (see source)                            |
-| `--ui5MiscUtilAdvancedTablarCell-hoverShadow`   | Two-layer `color-mix` drop-shadow stack on hover (see source)                             |
+| Custom property                                 | Default                                                                                                                                       |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--ui5MiscUtilAdvancedTablar-background`        | Variant-dependent (see Design above)                                                                                                          |
+| `--ui5MiscUtilAdvancedTablar-borderColor`       | Variant-dependent (see Design above)                                                                                                          |
+| `--ui5MiscUtilAdvancedTablar-borderWidth`       | `2px`                                                                                                                                         |
+| `--ui5MiscUtilAdvancedTablar-borderRadius`      | `var(--sapElement_BorderCornerRadius)`                                                                                                        |
+| `--ui5MiscUtilAdvancedTablar-padding`           | `0.25rem`                                                                                                                                     |
+| `--ui5MiscUtilAdvancedTablar-width`             | `auto` (or `fit-content` for fixed tracks)                                                                                                    |
+| `--ui5MiscUtilAdvancedTablar-height`            | `auto` (or `fit-content` for fixed tracks)                                                                                                    |
+| `--ui5MiscUtilAdvancedTablar-headerAlign`       | `start` (flow-relative)                                                                                                                       |
+| `--ui5MiscUtilAdvancedTablar-headerGap`         | `0.5rem` (between header and shell)                                                                                                           |
+| `--ui5MiscUtilAdvancedTablar-headerPadding`     | `0` (inside the header block)                                                                                                                 |
+| `--ui5MiscUtilAdvancedTablar-titleFontSize`     | `var(--sapFontHeader6Size)`                                                                                                                   |
+| `--ui5MiscUtilAdvancedTablar-subtitleFontSize`  | `var(--sapFontSmallSize)`                                                                                                                     |
+| `--ui5MiscUtilAdvancedTablarCell-borderColor`   | `var(--sapTile_BorderColor)`; `var(--sapList_BorderColor)` for cells inside a container's inner grid. Overridden by the four state modifiers. |
+| `--ui5MiscUtilAdvancedTablarCell-borderRadius`  | Concentric inner radius: `max(0, shell borderRadius - shell borderWidth - shell padding)`                                                     |
+| `--ui5MiscUtilAdvancedTablarCell-padding`       | `0.5rem`                                                                                                                                      |
+| `--ui5MiscUtilAdvancedTablarCell-focusOutline`  | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)`                                                      |
+| `--ui5MiscUtilAdvancedTablarCell-restingShadow` | Always-on two-layer `color-mix` drop-shadow stack (see source)                                                                                |
+| `--ui5MiscUtilAdvancedTablarCell-hoverShadow`   | Two-layer `color-mix` drop-shadow stack on hover (see source)                                                                                 |
 
 Set `--ui5MiscUtilAdvancedTablarCell-focusOutline` to `none` from consumer CSS to disable the focus indicator. Mute the cell drop-shadow by setting **both** `-restingShadow` and `-hoverShadow` to `none` (the resting and hover rules each define `box-shadow` outright, so muting only one of the two leaves an asymmetric "shadow appears or disappears on hover" artifact). Library CSS loads first, so consumer overrides win on cascade order without `!important`. For the override recipe and a runnable demo, see [demo-app README § Recipe: mute focus and hover](../demo-app/README.md#recipe-mute-focus-and-hover).
 

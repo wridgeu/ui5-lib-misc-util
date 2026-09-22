@@ -3391,6 +3391,40 @@ QUnit.test("design=None sets border: 0 on the shell", async (assert: Assert) => 
 	t.destroy();
 });
 
+// Regression: the nested-cell rule is a descendant selector, so it
+// outranks the single-class state modifiers. It used to set `border-color`
+// directly, which meant a nested cell painted its state background with a
+// neutral border - the state styling contract silently stopped applying
+// one level down.
+QUnit.test("state border survives inside a container's inner grid", async (assert: Assert) => {
+	const container = createItem({
+		key: "container",
+		column: 1,
+		row: 1,
+		columnSpan: 2,
+		rowSpan: 2,
+		innerColumns: 2,
+		innerRows: 2,
+	});
+	const nested = createItem({ key: "nested", column: 1, row: 1, state: "error" });
+	const root = createItem({ key: "root", column: 3, row: 1, state: "error" });
+	const t = createAdvancedTablar({ columns: 4, rows: 3, items: [container, nested, root] });
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	nested.setStackParentKey(container.getKey());
+	await nextUIUpdate();
+
+	const borderOf = (item: AdvancedTablarItem): string =>
+		window.getComputedStyle(item.getDomRef() as HTMLElement).borderTopColor;
+
+	assert.strictEqual(
+		borderOf(nested),
+		borderOf(root),
+		"A nested error cell borders the same as a root error cell",
+	);
+	t.destroy();
+});
+
 QUnit.module("AdvancedTablar - corner shape");
 
 QUnit.test("default cornerShape is Rounded - no --sharp class on shell", async (assert: Assert) => {

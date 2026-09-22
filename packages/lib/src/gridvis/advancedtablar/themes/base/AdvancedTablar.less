@@ -282,7 +282,7 @@
 .ui5MiscUtilAdvancedTablarCell {
 	position: relative;
 	background: var(--sapTile_Background);
-	border: 1px solid var(--sapTile_BorderColor);
+	border: 1px solid var(--ui5MiscUtilAdvancedTablarCell-borderColor, var(--sapTile_BorderColor));
 	border-radius: var(
 		--ui5MiscUtilAdvancedTablarCell-borderRadius,
 		var(--ui5MiscUtilAdvancedTablar-cellRadiusDefault)
@@ -352,7 +352,11 @@
 // each other and from the inner-grid background, and tighten the padding
 // so the shrunken cells reserve more space for content.
 .ui5MiscUtilAdvancedTablarCell__inner .ui5MiscUtilAdvancedTablarCell {
-	border-color: var(--sapList_BorderColor);
+	// Set the variable the base cell rule resolves, not `border-color`
+	// itself: this selector is a descendant pair and would otherwise
+	// outrank the single-class state modifiers, dropping a nested
+	// cell's state border.
+	--ui5MiscUtilAdvancedTablarCell-borderColor: var(--sapList_BorderColor);
 	box-shadow: var(
 		--ui5MiscUtilAdvancedTablarCell-nestedRestingShadow,
 		0 0 0 1px color-mix(in srgb, var(--sapContent_ShadowColor) 25%, transparent),
