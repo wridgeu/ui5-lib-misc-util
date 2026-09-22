@@ -1117,6 +1117,16 @@ export default class AdvancedTablar extends Control {
 			);
 			return null;
 		}
+		if (!parent.isContainer()) {
+			// An atomic item draws no inner grid, so adopting the child here
+			// would drop it out of the root slice and render it nowhere.
+			Log.warning(
+				`AdvancedTablar: item '${item.getKey()}' names atomic item '${parent.getKey()}' as stackParentKey. Placed in the root frame.`,
+				undefined,
+				LOG_COMPONENT,
+			);
+			return null;
+		}
 		return parent;
 	}
 
@@ -3571,6 +3581,9 @@ export default class AdvancedTablar extends Control {
 	): boolean {
 		if (targetParent === null) return false;
 		if (!targetParent.isContainer()) return true;
+		// The commit writes the container's key; an empty one resolves back to
+		// the root frame, so the drop would report `stack` and not nest.
+		if (!targetParent.getKey()) return true;
 		return (
 			targetParent === draggedItem || targetParent.getStackAncestors().includes(draggedItem)
 		);
@@ -4143,6 +4156,14 @@ export default class AdvancedTablar extends Control {
 	}
 
 	private _rotateItemInPlace(event: jQuery.Event): void {
+		// Rotation operates on the root frame only, like keyboard drag and
+		// resize. `_focusedItemIndex` names the root ancestor, so without this
+		// the shortcut would rotate the container a nested cell sits in.
+		if (this._focusedItem && this._getStackParentItem(this._focusedItem)) {
+			this._announce("ADVANCEDTABLAR_A11Y_NESTED_PICKUP_UNSUPPORTED");
+			return;
+		}
+
 		const items = this._getVisibleItems();
 		const item = items[this._focusedItemIndex];
 		if (!item) return;

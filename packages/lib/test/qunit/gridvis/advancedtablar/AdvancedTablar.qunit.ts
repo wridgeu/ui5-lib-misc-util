@@ -6276,6 +6276,60 @@ QUnit.test("a child of a locked container still unstacks", async (assert: Assert
 // ============================================================
 QUnit.module("AdvancedTablar - model-driven stacking");
 
+// A container whose `key` is empty cannot be named by a child: the commit
+// writes `stackParentKey = ""`, which resolution maps straight back to the
+// root frame. The drop used to report `stack` + success while the item
+// landed in the root grid at inner-frame coordinates.
+QUnit.test("a keyless container is not a stack target", async (assert: Assert) => {
+	const container = createItem({
+		column: 1,
+		row: 1,
+		columnSpan: 2,
+		rowSpan: 2,
+		innerColumns: 2,
+		innerRows: 2,
+	});
+	const loose = createItem({ key: "loose", column: 4, row: 1 });
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		dragDropEnabled: true,
+		items: [container, loose],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const internals = t as unknown as FrameAwareResolveInternals;
+	const resolved = internals._resolveDropAction(
+		loose,
+		2,
+		1,
+		{ columnSpan: 1, rowSpan: 1 },
+		container,
+	);
+	assert.strictEqual(resolved.action, "blocked", "Unnameable container refuses the stack");
+	t.destroy();
+});
+
+// The approved spec says a child naming an atomic parent "renders in the
+// root frame because an atomic item has no inner frame to render into".
+// Without a container check the child was adopted anyway: dropped from the
+// root slice, and never rendered because its parent draws no inner grid.
+QUnit.test("a child naming an atomic parent renders in the root frame", async (assert: Assert) => {
+	const atomic = createItem({ key: "tray", column: 1, row: 1 });
+	const orphan = createItem({ key: "box", column: 2, row: 1, stackParentKey: "tray" });
+	const t = createAdvancedTablar({ columns: 4, rows: 3, items: [atomic, orphan] });
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	assert.ok(orphan.getDomRef(), "Child still renders");
+	assert.deepEqual(
+		atomic.getStackChildren().map((i) => i.getKey()),
+		[],
+		"Atomic item adopts nobody",
+	);
+	t.destroy();
+});
+
 /** The bound clone carrying `key`, or `undefined`. */
 function byKey(tablar: AdvancedTablar, key: string): AdvancedTablarItem | undefined {
 	return tablar.getItems().find((it) => it.getKey() === key);
@@ -7082,6 +7136,74 @@ const nestedNavInternals = (t: InstanceType<typeof AdvancedTablar>): NestedNavIn
 
 const focusedTitle = (t: InstanceType<typeof AdvancedTablar>): string =>
 	nestedNavInternals(t)._focusedItem?.getTitle() ?? "";
+
+// Regression: the grip rendered on every cell, but resize is root-frame
+// only - the keyboard path refuses from a nested cell and the pointer path
+// validates the proposal against the root grid. A nested grip was therefore
+// an affordance that could not work.
+QUnit.test("no resize grip on a nested cell", async (assert: Assert) => {
+	const container = createItem({
+		key: "container",
+		column: 1,
+		row: 1,
+		columnSpan: 2,
+		rowSpan: 2,
+		innerColumns: 2,
+		innerRows: 2,
+	});
+	const child = createItem({ key: "child", column: 1, row: 1 });
+	const root = createItem({ key: "root", column: 4, row: 1 });
+	navAdvancedTablar = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		resizeEnabled: true,
+		items: [container, child, root],
+	});
+	child.setStackParentKey(container.getKey());
+	navAdvancedTablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	const grip = (i: AdvancedTablarItem): boolean =>
+		!!(i.getDomRef() as HTMLElement)?.querySelector("[data-advancedtablar-resize-grip]");
+	assert.ok(grip(root), "Root cell keeps its grip");
+	assert.notOk(grip(child), "Nested cell has no grip");
+});
+
+// Regression: `R` resolved its operand through `_focusedItemIndex`, which
+// is pinned to the root ancestor, so pressing it on a nested cell rotated
+// the container. Space and Shift+Space already refuse from a nested cell;
+// `R` did not, and every nested cell advertised aria-keyshortcuts="r".
+QUnit.test("R on a nested cell rotates nothing", async (assert: Assert) => {
+	const container = createItem({
+		key: "container",
+		column: 1,
+		row: 1,
+		columnSpan: 2,
+		rowSpan: 2,
+		innerColumns: 2,
+		innerRows: 2,
+		title: "container",
+	});
+	const child = createItem({ key: "child", column: 1, row: 1, title: "child" });
+	navAdvancedTablar = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		items: [container, child],
+	});
+	child.setStackParentKey(container.getKey());
+	navAdvancedTablar.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	await pressKey(child, "r");
+
+	assert.strictEqual(container.getRotation(), 0, "Container was not rotated");
+	assert.strictEqual(child.getRotation(), 0, "Nested cell was not rotated either");
+	assert.strictEqual(
+		(child.getDomRef() as HTMLElement).getAttribute("aria-keyshortcuts"),
+		null,
+		"Nested cell does not advertise a shortcut it cannot perform",
+	);
+});
 
 // Regression: same root cause as the focusin case below - Enter on a
 // nested cell reported the enclosing container as the pressed item.

@@ -197,8 +197,9 @@ function renderItemCell(
 		});
 	// WCAG 2.1.4 exception "active only on focus" applies: the
 	// `R` rotation only fires when a cell has focus, so the
-	// single-letter shortcut is conformant.
-	rm.attr("aria-keyshortcuts", "r");
+	// single-letter shortcut is conformant. Rotation is root-frame
+	// only, so a nested cell must not advertise it.
+	if (frameCtx.frame === "root") rm.attr("aria-keyshortcuts", "r");
 	rm.class("ui5MiscUtilAdvancedTablarCell");
 	if (item.getState()) rm.class(`ui5MiscUtilAdvancedTablarCell--${item.getState()}`);
 	if (ctx.isSharp) rm.class("ui5MiscUtilAdvancedTablarCell--sharp");
@@ -228,7 +229,15 @@ function renderItemCell(
 		rm.close("span");
 	}
 
-	if (ctx.resizeEnabled && item.getResizable() && !item.getLocked()) {
+	// Root frame only, matching the keyboard path: `onsapspacemodifiers`
+	// refuses resize from a nested cell, and the pointer path validates the
+	// proposal against the root grid's dimensions and occupants.
+	if (
+		frameCtx.frame === "root" &&
+		ctx.resizeEnabled &&
+		item.getResizable() &&
+		!item.getLocked()
+	) {
 		// data-attribute is what the AdvancedTablar pointer handler looks
 		// for to disambiguate grip pointer-down from cell pointer-down.
 		rm.openStart("span", `${item.getId()}-resizeGrip`)
