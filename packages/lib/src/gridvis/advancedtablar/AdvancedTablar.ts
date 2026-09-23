@@ -2320,7 +2320,7 @@ export default class AdvancedTablar extends Control {
 		indicator.style.gridColumn = `${rotated.column} / span ${rotated.columnSpan}`;
 		indicator.style.gridRow = `${rotated.row} / span ${rotated.rowSpan}`;
 
-		this._paintDropIndicator(indicator, action, displacedPlacements);
+		this._paintDropIndicator(indicator, action, displacedPlacements, null);
 	}
 
 	/**
@@ -2328,11 +2328,15 @@ export default class AdvancedTablar extends Control {
 	 * `--valid`), the localized label, and the swap-destination overlays.
 	 * Shared by the grid-placement and rect-placement variants, which
 	 * differ only in how they position the element, not in how it reads.
+	 *
+	 * `frameParent` is the frame the placements are expressed in: `null`
+	 * for the root grid, the container item for an inner one.
 	 */
 	private _paintDropIndicator(
 		indicator: HTMLElement,
 		action: DropAction,
 		displacedPlacements: DisplacementPlacement[],
+		frameParent: AdvancedTablarItem | null,
 	): void {
 		indicator.classList.toggle(
 			"ui5MiscUtilAdvancedTablarDropIndicator--valid",
@@ -2365,19 +2369,16 @@ export default class AdvancedTablar extends Control {
 		};
 		indicator.textContent = rb?.getText(textKeys[action]) ?? action;
 
-		this._syncSwapDestinationOverlays(action, displacedPlacements);
+		this._syncSwapDestinationOverlays(action, displacedPlacements, frameParent);
 	}
 
 	/**
-	 * Cross-frame variant of `_updateDropIndicator`: positions the
-	 * indicator over `targetParent`'s actual DOM rect instead of using
-	 * the root grid's track placement. Works at any nesting depth
-	 * because the rect comes from the live layout, not from logical
-	 * coords interpreted in the wrong frame.
-	 *
-	 * Lazy-binds the indicator overlay the same way the grid-placement
-	 * variant does, so the first cross-frame hover after page load
-	 * still finds an indicator element to paint.
+	 * Variant of `_updateDropIndicator` for a hover that resolved into a
+	 * container's inner frame: positions the indicator over
+	 * `targetParent`'s actual DOM rect instead of using the root grid's
+	 * track placement. Works at any nesting depth because the rect comes
+	 * from the live layout, not from logical coords interpreted in the
+	 * wrong frame.
 	 */
 	private _updateDropIndicatorAtRect(
 		targetParent: AdvancedTablarItem,
@@ -2402,7 +2403,7 @@ export default class AdvancedTablar extends Control {
 		indicator.style.width = `${targetRect.width}px`;
 		indicator.style.height = `${targetRect.height}px`;
 
-		this._paintDropIndicator(indicator, action, displacedPlacements);
+		this._paintDropIndicator(indicator, action, displacedPlacements, targetParent);
 	}
 
 	/**
@@ -2410,13 +2411,21 @@ export default class AdvancedTablar extends Control {
 	 * displaced placements. Overlays for items already present are repositioned
 	 * and re-labeled; new ones are created; stale ones are removed. No-op when
 	 * the indicator is not in the swap state or `showSwapDestination` is off.
+	 *
+	 * A placement is expressed in its own frame, so the badge is hosted by
+	 * the grid that frame belongs to: the root-mirroring indicator overlay,
+	 * or the container's own inner grid. Hosting every badge on the root
+	 * grid would paint an inner-frame destination on whichever unrelated
+	 * root track carries the same coordinates.
 	 */
 	private _syncSwapDestinationOverlays(
 		action: DropAction,
 		displacedPlacements: DisplacementPlacement[],
+		frameParent: AdvancedTablarItem | null,
 	): void {
-		const overlay = this.getDomRef("indicatorOverlay") as HTMLElement | null;
-		if (!overlay) return;
+		const host = (frameParent?.getDomRef("inner") ??
+			this.getDomRef("indicatorOverlay")) as HTMLElement | null;
+		if (!host) return;
 		this._swapDestinationIndicators ??= new Map();
 		const overlays = this._swapDestinationIndicators;
 
@@ -2431,24 +2440,26 @@ export default class AdvancedTablar extends Control {
 			}
 		}
 
+		const frame = this._getFrame(frameParent);
 		for (const p of wanted) {
 			const id = p.item.getId();
 			let node = overlays.get(id);
 			if (!node) {
 				node = document.createElement("div");
 				node.classList.add("ui5MiscUtilAdvancedTablarSwapDestination");
-				overlay.appendChild(node);
 				overlays.set(id, node);
 			}
+			// Also re-homes a node kept from a hover over a different frame.
+			if (node.parentElement !== host) host.appendChild(node);
 			const destSpans = p.item.getEffectiveSpans();
 			const destRotated = rotateCoordinates(
 				p.column,
 				p.row,
 				destSpans.columnSpan,
 				destSpans.rowSpan,
-				this.getColumns(),
-				this.getRows(),
-				this.getRotation(),
+				frame.columns,
+				frame.rows,
+				frame.rotation,
 			);
 			node.style.gridColumn = `${destRotated.column} / span ${destRotated.columnSpan}`;
 			node.style.gridRow = `${destRotated.row} / span ${destRotated.rowSpan}`;

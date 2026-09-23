@@ -7823,3 +7823,83 @@ QUnit.test(
 		t.destroy();
 	},
 );
+
+/** Hovers `item` over a point, driving the control's real drag-over path. */
+type DragOverInternals = { _onDragOver(event: { getParameter(name: string): unknown }): void };
+function dragOverAt(
+	tablar: AdvancedTablar,
+	item: AdvancedTablarItem,
+	point: { clientX: number; clientY: number },
+) {
+	(tablar as unknown as DragOverInternals)._onDragOver({
+		getParameter(name: string): unknown {
+			if (name === "dragSession") {
+				return {
+					getComplexData: (key: string) =>
+						key === "advancedtablarStartPos"
+							? { column: item.getColumn(), row: item.getRow() }
+							: key === "advancedtablarDraggedControl"
+								? item
+								: undefined,
+				};
+			}
+			if (name === "browserEvent") return point;
+			return undefined;
+		},
+	});
+}
+
+QUnit.test(
+	"a swap inside a container paints its destination badge in that container's frame",
+	async (assert: Assert) => {
+		// Regression: the badge was always placed on the root grid's tracks.
+		// A within-inner-frame swap reports its displaced placement in the
+		// container's coordinate space, so the badge landed on whichever
+		// unrelated root cell happened to carry the same numbers.
+		const pallet = createItem({
+			key: "pallet",
+			column: 3,
+			row: 1,
+			columnSpan: 2,
+			rowSpan: 2,
+			innerColumns: 2,
+			innerRows: 1,
+		});
+		const left = createItem({ key: "left", column: 1, row: 1, stackParentKey: "pallet" });
+		const right = createItem({ key: "right", column: 2, row: 1, stackParentKey: "pallet" });
+		const t = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			cellWidth: "60px",
+			cellHeight: "60px",
+			gap: "0px",
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+			showSwapDestination: true,
+			items: [pallet, left, right],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const innerGrid = (pallet.getDomRef() as HTMLElement).querySelector(
+			':scope > [data-advancedtablar-grid="inner"]',
+		) as HTMLElement;
+
+		dragOverAt(t, left, cellCentre(innerGrid, 2, 1, 2, 1));
+
+		const badge = (t.getDomRef() as HTMLElement).querySelector(
+			".ui5MiscUtilAdvancedTablarSwapDestination",
+		) as HTMLElement | null;
+		assert.ok(badge, "A swap-destination badge was painted");
+		assert.strictEqual(
+			badge!.parentElement,
+			innerGrid,
+			"The badge is hosted by the frame its placement is expressed in",
+		);
+		assert.strictEqual(
+			badge!.style.gridColumn,
+			"1 / span 1",
+			"and names the inner cell the displaced child moves to",
+		);
+		t.destroy();
+	},
+);
