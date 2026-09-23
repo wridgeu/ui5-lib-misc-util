@@ -993,18 +993,25 @@ export default class AdvancedTablar extends Control {
 	}
 
 	/**
-	 * A list-binding refresh destroys every item clone and builds new ones,
-	 * so anything holding an item reference across the update would be
-	 * holding a destroyed element: a keyboard drag or resize in flight, a
-	 * FLIP capture keyed on items, and the focus reference. End those
-	 * first, then let `ManagedObject` rebuild the aggregation.
+	 * A refresh re-runs the binding underneath an in-flight gesture, so a
+	 * keyboard drag or resize left running would go on to commit against
+	 * positions the model has since moved, and a FLIP capture would animate
+	 * from rectangles that no longer describe anything. End those first,
+	 * then let `ManagedObject` rebuild the aggregation.
+	 *
+	 * The focus reference is deliberately left alone. `updateAggregation`
+	 * reuses the existing item clones and only re-sets their binding
+	 * contexts, so the focused cell is normally still rendered afterwards;
+	 * dropping the reference here handed the tab stop to the first root
+	 * item and made the next arrow key navigate from there.
+	 * `onAfterRendering` drops it if this particular item did go away,
+	 * which is the case that actually needs handling.
 	 *
 	 * Only bound aggregations reach this hook, which is exactly the case a
 	 * refresh can land in the middle of a gesture.
 	 */
 	updateItems(changeReason: ChangeReason, eventInfo: { detailedReason?: string }): void {
 		this._cancelDragSession();
-		this._focusedItem = null;
 		this.updateAggregation("items", changeReason, eventInfo);
 	}
 

@@ -6575,9 +6575,10 @@ async function createBoundTablar() {
 }
 
 /**
- * Forces the list binding to rebuild its contexts and recreate every item
- * clone, which is what an OData refresh does to the aggregation and what
- * the demo route calls after committing a drop.
+ * Forces the list binding to rebuild its contexts, which is what an OData
+ * refresh does to the aggregation and what the demo route calls after
+ * committing a drop. `updateAggregation` reuses the item clones across it
+ * and only re-sets their binding contexts.
  */
 async function refreshBinding(model: JSONModel) {
 	model.refresh(true);
@@ -6628,6 +6629,34 @@ QUnit.test("a refresh mid keyboard resize does not strand the gesture", async (a
 		!!internals._keyboardResizeState,
 		false,
 		"The resize session is ended rather than left holding a destroyed item",
+	);
+});
+
+// Regression: `updateItems` nulled the focus reference on every binding
+// update, on the premise that a refresh destroys every item clone. It does
+// not - `ManagedObjectBindingSupport`'s `update` reuses the existing
+// children and only re-sets their binding contexts - so the reference was
+// dropped for a cell that was still rendered. The renderer then handed the
+// tab stop to the first root item, and the next arrow key navigated from
+// there instead of from the cell the user was on.
+QUnit.test("a refresh keeps the focus reference on a surviving cell", async (assert: Assert) => {
+	const { model, tablar } = await createBoundTablar();
+	const internals = tablar as unknown as GestureInternals;
+	const [, b] = tablar.getItems();
+	(b.getDomRef() as HTMLElement).focus();
+	assert.strictEqual(internals._focusedItem?.getKey(), "b", "The focused cell is recorded");
+
+	await refreshBinding(model);
+
+	assert.strictEqual(
+		internals._focusedItem?.getKey(),
+		"b",
+		"The refresh leaves the reference on the same cell",
+	);
+	assert.strictEqual(
+		(tablar.getItems()[1].getDomRef() as HTMLElement).getAttribute("tabindex"),
+		"0",
+		"So the tab stop stays there rather than jumping to the first root cell",
 	);
 });
 
