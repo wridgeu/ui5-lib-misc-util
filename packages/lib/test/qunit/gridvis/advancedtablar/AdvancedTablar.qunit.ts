@@ -812,6 +812,7 @@ type ArrowEvent = { preventDefault(): void; target: Element | null };
 
 interface AdvancedTablarNavInternals {
 	_focusItem(index: number): void;
+	_focusItemRef(item: AdvancedTablarItem): void;
 	_focusedItem: AdvancedTablarItem | null;
 	_getFocusedItemIndex(): number;
 	onsapdown(event: ArrowEvent): void;
@@ -822,19 +823,8 @@ interface AdvancedTablarNavInternals {
 const navInternals = (t: InstanceType<typeof AdvancedTablar>): AdvancedTablarNavInternals =>
 	t as unknown as AdvancedTablarNavInternals;
 
-interface NestedNavInternals {
-	_focusItemRef(item: AdvancedTablarItem): void;
-	_focusedItem: AdvancedTablarItem | null;
-	onsapdown(event: ArrowEvent): void;
-	onsapup(event: ArrowEvent): void;
-	onsapleft(event: ArrowEvent): void;
-	onsapright(event: ArrowEvent): void;
-}
-const nestedNavInternals = (t: InstanceType<typeof AdvancedTablar>): NestedNavInternals =>
-	t as unknown as NestedNavInternals;
-
 const focusedTitle = (t: InstanceType<typeof AdvancedTablar>): string =>
-	nestedNavInternals(t)._focusedItem?.getTitle() ?? "";
+	navInternals(t)._focusedItem?.getTitle() ?? "";
 
 let navAdvancedTablar: InstanceType<typeof AdvancedTablar> | undefined;
 const navHooks = {
@@ -3142,10 +3132,12 @@ interface AdvancedTablarResolveDropInternals {
 		targetCol: number,
 		targetRow: number,
 		draggedSpans: { columnSpan: number; rowSpan: number },
+		targetParent?: AdvancedTablarItem | null,
 	): {
 		action: DropAction;
 		occupyingItems: AdvancedTablarItem[];
 		displacedPlacements: DisplacementPlacement[];
+		targetParent: AdvancedTablarItem | null;
 	};
 }
 const resolveDropInternals = (
@@ -5951,21 +5943,6 @@ QUnit.test("span overflow is clamped under control rotation 90 and 180", async (
 // ============================================================
 QUnit.module("AdvancedTablar - frame-aware drop resolution");
 
-interface FrameAwareResolveInternals {
-	_resolveDropAction(
-		draggedItem: AdvancedTablarItem,
-		targetCol: number,
-		targetRow: number,
-		draggedSpans: { columnSpan: number; rowSpan: number },
-		targetParent?: AdvancedTablarItem | null,
-	): {
-		action: DropAction;
-		occupyingItems: AdvancedTablarItem[];
-		displacedPlacements: { item: AdvancedTablarItem; column: number; row: number }[];
-		targetParent: AdvancedTablarItem | null;
-	};
-}
-
 QUnit.test("within-frame move resolves to move", async (assert: Assert) => {
 	const a = createItem({ key: "a", column: 1, row: 1 });
 	const b = createItem({ key: "b", column: 2, row: 1 });
@@ -5977,7 +5954,7 @@ QUnit.test("within-frame move resolves to move", async (assert: Assert) => {
 	});
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
-	const internals = t as unknown as FrameAwareResolveInternals;
+	const internals = t as unknown as AdvancedTablarResolveDropInternals;
 	const resolved = internals._resolveDropAction(a, 4, 3, { columnSpan: 1, rowSpan: 1 }, null);
 	assert.strictEqual(resolved.action, "move", "Empty cell in same frame → move");
 	assert.strictEqual(resolved.targetParent, null, "Target parent is the root frame");
@@ -5998,7 +5975,7 @@ QUnit.test("within-frame swap resolves to swap with one displacement", async (as
 	});
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
-	const internals = t as unknown as FrameAwareResolveInternals;
+	const internals = t as unknown as AdvancedTablarResolveDropInternals;
 	const resolved = internals._resolveDropAction(a, 2, 1, { columnSpan: 1, rowSpan: 1 }, null);
 	assert.strictEqual(resolved.action, "swap", "Occupied cell → swap");
 	assert.strictEqual(resolved.displacedPlacements.length, 1, "Exactly one displaced item");
@@ -6025,7 +6002,7 @@ QUnit.test("cross-frame stack into container resolves to stack", async (assert: 
 	});
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
-	const internals = t as unknown as FrameAwareResolveInternals;
+	const internals = t as unknown as AdvancedTablarResolveDropInternals;
 	const resolved = internals._resolveDropAction(
 		root,
 		1,
@@ -6058,7 +6035,7 @@ QUnit.test("cross-frame unstack to root resolves to unstack", async (assert: Ass
 	child.setStackParentKey(container.getKey());
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
-	const internals = t as unknown as FrameAwareResolveInternals;
+	const internals = t as unknown as AdvancedTablarResolveDropInternals;
 	const resolved = internals._resolveDropAction(child, 1, 3, { columnSpan: 1, rowSpan: 1 }, null);
 	assert.strictEqual(resolved.action, "unstack", "Child → root empty cell is unstack");
 	assert.strictEqual(resolved.targetParent, null, "Target parent is root");
@@ -6094,7 +6071,7 @@ QUnit.test("cross-frame stack between containers resolves to stack", async (asse
 	child.setStackParentKey(containerA.getKey());
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
-	const internals = t as unknown as FrameAwareResolveInternals;
+	const internals = t as unknown as AdvancedTablarResolveDropInternals;
 	const resolved = internals._resolveDropAction(
 		child,
 		2,
@@ -6137,7 +6114,7 @@ QUnit.test(
 		b.setStackParentKey(container.getKey());
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
-		const internals = t as unknown as FrameAwareResolveInternals;
+		const internals = t as unknown as AdvancedTablarResolveDropInternals;
 		const resolved = internals._resolveDropAction(
 			a,
 			2,
@@ -6172,7 +6149,7 @@ QUnit.test("atomic target rejects with blocked", async (assert: Assert) => {
 	});
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
-	const internals = t as unknown as FrameAwareResolveInternals;
+	const internals = t as unknown as AdvancedTablarResolveDropInternals;
 	const resolved = internals._resolveDropAction(
 		dragged,
 		1,
@@ -6210,7 +6187,7 @@ QUnit.test("cycle prevention in resolve blocks parent → descendant", async (as
 	inner.setStackParentKey(root.getKey());
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
-	const internals = t as unknown as FrameAwareResolveInternals;
+	const internals = t as unknown as AdvancedTablarResolveDropInternals;
 	const resolved = internals._resolveDropAction(root, 1, 1, { columnSpan: 1, rowSpan: 1 }, inner);
 	assert.strictEqual(
 		resolved.action,
@@ -6240,7 +6217,7 @@ QUnit.test(
 		});
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
-		const internals = t as unknown as FrameAwareResolveInternals;
+		const internals = t as unknown as AdvancedTablarResolveDropInternals;
 		const resolved = internals._resolveDropAction(
 			root,
 			1,
@@ -6268,7 +6245,7 @@ QUnit.test("dropFilter veto resolves to blocked", async (assert: Assert) => {
 	});
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
-	const internals = t as unknown as FrameAwareResolveInternals;
+	const internals = t as unknown as AdvancedTablarResolveDropInternals;
 	const resolved = internals._resolveDropAction(a, 4, 3, { columnSpan: 1, rowSpan: 1 }, null);
 	assert.strictEqual(resolved.action, "blocked", "dropFilter returning false → blocked");
 	t.destroy();
@@ -6300,7 +6277,7 @@ QUnit.test("a locked container still admits a stack", async (assert: Assert) => 
 	});
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
-	const internals = t as unknown as FrameAwareResolveInternals;
+	const internals = t as unknown as AdvancedTablarResolveDropInternals;
 	const resolved = internals._resolveDropAction(
 		root,
 		1,
@@ -6337,7 +6314,7 @@ QUnit.test("a child of a locked container still unstacks", async (assert: Assert
 	});
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
-	const internals = t as unknown as FrameAwareResolveInternals;
+	const internals = t as unknown as AdvancedTablarResolveDropInternals;
 	const resolved = internals._resolveDropAction(child, 1, 3, { columnSpan: 1, rowSpan: 1 }, null);
 	assert.strictEqual(resolved.action, "unstack", "locked parent does not trap its children");
 	t.destroy();
@@ -6370,7 +6347,7 @@ QUnit.test("a keyless container is not a stack target", async (assert: Assert) =
 	});
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
-	const internals = t as unknown as FrameAwareResolveInternals;
+	const internals = t as unknown as AdvancedTablarResolveDropInternals;
 	const resolved = internals._resolveDropAction(
 		loose,
 		2,
@@ -7078,7 +7055,7 @@ QUnit.test("a non-present item is absent from the grid", async (assert: Assert) 
 	// The point of the property: both items bind column 1 / row 1 because
 	// validateProperty turned the unplaced one's null into the default, and
 	// the collision engine must not see them as sharing a cell.
-	const internals = tablar as unknown as FrameAwareResolveInternals;
+	const internals = tablar as unknown as AdvancedTablarResolveDropInternals;
 	const resolved = internals._resolveDropAction(
 		placed,
 		1,
@@ -7098,8 +7075,8 @@ QUnit.test("arrow navigation skips a non-present item", async (assert: Assert) =
 	tablar.placeAt("qunit-fixture");
 	await nextUIUpdate();
 
-	nestedNavInternals(tablar)._focusItemRef(a);
-	nestedNavInternals(tablar).onsapright(fakeArrowEvent());
+	navInternals(tablar)._focusItemRef(a);
+	navInternals(tablar).onsapright(fakeArrowEvent());
 
 	assert.strictEqual(
 		focusedTitle(tablar),
@@ -7118,7 +7095,7 @@ QUnit.test("a focused item going absent releases the tab stop", async (assert: A
 	const tablar = createAdvancedTablar({ columns: 4, rows: 3, items: [a, b] });
 	tablar.placeAt("qunit-fixture");
 	await nextUIUpdate();
-	nestedNavInternals(tablar)._focusItemRef(b);
+	navInternals(tablar)._focusItemRef(b);
 	await nextUIUpdate();
 
 	b.setProperty("present", false);
@@ -7529,8 +7506,8 @@ QUnit.test(
 		});
 		navAdvancedTablar.placeAt("qunit-fixture");
 		await nextUIUpdate();
-		nestedNavInternals(navAdvancedTablar)._focusItemRef(rotated);
-		nestedNavInternals(navAdvancedTablar).onsapdown(fakeArrowEvent());
+		navInternals(navAdvancedTablar)._focusItemRef(rotated);
+		navInternals(navAdvancedTablar).onsapdown(fakeArrowEvent());
 		assert.strictEqual(
 			focusedTitle(navAdvancedTablar),
 			"below",
@@ -7563,8 +7540,8 @@ QUnit.test(
 		sibling.setStackParentKey(root.getKey());
 		navAdvancedTablar.placeAt("qunit-fixture");
 		await nextUIUpdate();
-		nestedNavInternals(navAdvancedTablar)._focusItemRef(root);
-		nestedNavInternals(navAdvancedTablar).onsapdown(fakeArrowEvent());
+		navInternals(navAdvancedTablar)._focusItemRef(root);
+		navInternals(navAdvancedTablar).onsapdown(fakeArrowEvent());
 		assert.strictEqual(
 			focusedTitle(navAdvancedTablar),
 			"child",
@@ -7597,8 +7574,8 @@ QUnit.test(
 		right.setStackParentKey(root.getKey());
 		navAdvancedTablar.placeAt("qunit-fixture");
 		await nextUIUpdate();
-		nestedNavInternals(navAdvancedTablar)._focusItemRef(left);
-		nestedNavInternals(navAdvancedTablar).onsapright(fakeArrowEvent());
+		navInternals(navAdvancedTablar)._focusItemRef(left);
+		navInternals(navAdvancedTablar).onsapright(fakeArrowEvent());
 		assert.strictEqual(focusedTitle(navAdvancedTablar), "right", "Moved within inner frame");
 	},
 );
@@ -7625,8 +7602,8 @@ QUnit.test(
 		child.setStackParentKey(root.getKey());
 		navAdvancedTablar.placeAt("qunit-fixture");
 		await nextUIUpdate();
-		nestedNavInternals(navAdvancedTablar)._focusItemRef(child);
-		nestedNavInternals(navAdvancedTablar).onsapup(fakeArrowEvent());
+		navInternals(navAdvancedTablar)._focusItemRef(child);
+		navInternals(navAdvancedTablar).onsapup(fakeArrowEvent());
 		assert.strictEqual(focusedTitle(navAdvancedTablar), "root", "Up exited inner to parent");
 	},
 );
@@ -7654,8 +7631,8 @@ QUnit.test(
 		inner.setStackParentKey(root.getKey());
 		navAdvancedTablar.placeAt("qunit-fixture");
 		await nextUIUpdate();
-		nestedNavInternals(navAdvancedTablar)._focusItemRef(inner);
-		nestedNavInternals(navAdvancedTablar).onsapright(fakeArrowEvent());
+		navInternals(navAdvancedTablar)._focusItemRef(inner);
+		navInternals(navAdvancedTablar).onsapright(fakeArrowEvent());
 		assert.strictEqual(
 			focusedTitle(navAdvancedTablar),
 			"sibling",
@@ -7720,7 +7697,7 @@ QUnit.test("Focusing a nested cell flips its tabindex on next render", async (as
 	inner.setStackParentKey(root.getKey());
 	navAdvancedTablar.placeAt("qunit-fixture");
 	await nextUIUpdate();
-	nestedNavInternals(navAdvancedTablar)._focusItemRef(inner);
+	navInternals(navAdvancedTablar)._focusItemRef(inner);
 	navAdvancedTablar.invalidate();
 	await nextUIUpdate();
 	const innerDom = inner.getDomRef() as HTMLElement;
@@ -7969,7 +7946,7 @@ QUnit.test(
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
-		nestedNavInternals(t)._focusItemRef(carton);
+		navInternals(t)._focusItemRef(carton);
 		pallet.setPresent(false);
 		await nextUIUpdate();
 
