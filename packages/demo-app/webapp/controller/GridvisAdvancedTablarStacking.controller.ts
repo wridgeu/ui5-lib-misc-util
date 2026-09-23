@@ -1,5 +1,4 @@
 import JSONModel from "sap/ui/model/json/JSONModel";
-import type V2ODataModel from "sap/ui/model/odata/v2/ODataModel";
 import type ODataV2ModelPromisifier from "ui5/misc/util/odata/ODataV2ModelPromisifier";
 import type AdvancedTablarItem from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarItem";
 import { HTTPMethod } from "ui5/misc/util/odata/ODataV2ModelPromisifier";
@@ -125,7 +124,7 @@ export default class GridvisAdvancedTablarStacking extends BaseController {
 	}
 
 	public onRefresh(): void {
-		this._getModel().refresh(true);
+		this._getService().getModel().refresh(true);
 		this._log("refresh", "Re-read TraySet and BoxSet");
 	}
 
@@ -160,7 +159,7 @@ export default class GridvisAdvancedTablarStacking extends BaseController {
 					}),
 				),
 			);
-			this._getModel().refresh(true);
+			this._getService().getModel().refresh(true);
 			this._log(
 				"PackOnTray",
 				`Committed ${moves.map((m) => `(${m.column},${m.row})`).join(" + ")}; binding refreshed`,
@@ -168,17 +167,13 @@ export default class GridvisAdvancedTablarStacking extends BaseController {
 		} catch (error) {
 			// A later call failing leaves the earlier ones written. The refresh
 			// still runs so the grid shows what the service actually holds.
-			this._getModel().refresh(true);
+			this._getService().getModel().refresh(true);
 			this._log("PackOnTray failed", (error as Error).message);
 		}
 	}
 
 	private _getService(): ODataV2ModelPromisifier {
 		return this.getOwnerComponent().getHuTrayService();
-	}
-
-	private _getModel(): V2ODataModel {
-		return this.getOwnerComponent().getModel("v2hu") as V2ODataModel;
 	}
 
 	/** An item's external id, which is what the cell shows. */
