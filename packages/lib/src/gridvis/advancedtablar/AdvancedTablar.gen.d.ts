@@ -206,6 +206,15 @@ declare module "./AdvancedTablar" {
         the table. `displacedPlacements` mirrors the `dropRequested`
         event payload: planned destinations for each displaced item
         when the resolved action is a swap, empty otherwise.
+        
+        `column` and `row` are relative to the *destination frame*,
+        which with stacking enabled is not always the root grid: a
+        drop into a container's inner grid reports that container's
+        inner coordinates, so an inner `(2,1)` and a root `(2,1)` are
+        indistinguishable here. The filter is not told which frame it
+        is looking at, so a rule that depends on one (an edge-column
+        ban, a depth cap) belongs in `dropRequested`, whose payload
+        carries `targetParent` and `targetParentKey`.
          */
         dropFilter?: (Function | null) | PropertyBindingInfo | `{${string}}`;
 
@@ -1013,6 +1022,15 @@ declare module "./AdvancedTablar" {
         the table. `displacedPlacements` mirrors the `dropRequested`
         event payload: planned destinations for each displaced item
         when the resolved action is a swap, empty otherwise.
+        
+        `column` and `row` are relative to the *destination frame*,
+        which with stacking enabled is not always the root grid: a
+        drop into a container's inner grid reports that container's
+        inner coordinates, so an inner `(2,1)` and a root `(2,1)` are
+        indistinguishable here. The filter is not told which frame it
+        is looking at, so a rule that depends on one (an edge-column
+        ban, a depth cap) belongs in `dropRequested`, whose payload
+        carries `targetParent` and `targetParentKey`.
          *
          * @returns Value of property "dropFilter"
          */
@@ -1036,6 +1054,15 @@ declare module "./AdvancedTablar" {
         the table. `displacedPlacements` mirrors the `dropRequested`
         event payload: planned destinations for each displaced item
         when the resolved action is a swap, empty otherwise.
+        
+        `column` and `row` are relative to the *destination frame*,
+        which with stacking enabled is not always the root grid: a
+        drop into a container's inner grid reports that container's
+        inner coordinates, so an inner `(2,1)` and a root `(2,1)` are
+        indistinguishable here. The filter is not told which frame it
+        is looking at, so a rule that depends on one (an edge-column
+        ban, a depth cap) belongs in `dropRequested`, whose payload
+        carries `targetParent` and `targetParentKey`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

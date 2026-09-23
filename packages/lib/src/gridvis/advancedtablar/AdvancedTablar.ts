@@ -389,6 +389,15 @@ export default class AdvancedTablar extends Control {
 			 * the table. `displacedPlacements` mirrors the `dropRequested`
 			 * event payload: planned destinations for each displaced item
 			 * when the resolved action is a swap, empty otherwise.
+			 *
+			 * `column` and `row` are relative to the *destination frame*,
+			 * which with stacking enabled is not always the root grid: a
+			 * drop into a container's inner grid reports that container's
+			 * inner coordinates, so an inner `(2,1)` and a root `(2,1)` are
+			 * indistinguishable here. The filter is not told which frame it
+			 * is looking at, so a rule that depends on one (an edge-column
+			 * ban, a depth cap) belongs in `dropRequested`, whose payload
+			 * carries `targetParent` and `targetParentKey`.
 			 */
 			dropFilter: { type: "function", group: "Behavior", defaultValue: null },
 			/**
@@ -2270,13 +2279,16 @@ export default class AdvancedTablar extends Control {
 		// Indicator placement strategy:
 		//   - Root-frame drop (targetParent === null): grid-column /
 		//     grid-row in the indicator's root-mirroring grid.
-		//   - Cross-frame drop (targetParent set): overlay the parent
+		//   - Inner-frame drop (targetParent set): overlay the parent
 		//     cell's actual DOM rect. The parent's `getColumn()` /
 		//     `getRow()` are in *its parent frame's* coord space, so
 		//     they only line up with the root grid when the parent is
 		//     itself a root-level item; for any nesting deeper than one
 		//     they would land on an arbitrary root track. The DOM-rect
 		//     path works at any depth and matches what the user sees.
+		//     A move inside a container takes this path too, so the
+		//     whole cell highlights rather than the inner cell aimed at.
+		//     The commit still writes the specific inner column/row.
 		if (targetParent) {
 			this._updateDropIndicatorAtRect(
 				targetParent,
