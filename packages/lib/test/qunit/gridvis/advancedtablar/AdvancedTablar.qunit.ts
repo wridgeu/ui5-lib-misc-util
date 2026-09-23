@@ -6701,6 +6701,24 @@ QUnit.test(
 	},
 );
 
+// Regression: the warning above shipped without the clamp that belongs
+// with it. `clampItemRect` only clamped the high end, so a 0 or negative
+// anchor reached CSS untouched - `grid-column: 0 / span 1` is invalid
+// grammar and the browser auto-places the cell, and a negative line counts
+// from the far edge. Either way the cell rendered somewhere arbitrary
+// instead of inside the explicit tracks.
+QUnit.test("a position at or below zero renders inside the tracks", async (assert: Assert) => {
+	const item = createItem({ key: "A", column: 0, row: -1 });
+	const t = createAdvancedTablar({ columns: 3, rows: 3, items: [item] });
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	const style = (item.getDomRef() as HTMLElement).style;
+	assert.strictEqual(style.gridColumnStart, "1", "Column is clamped to the first track");
+	assert.strictEqual(style.gridRowStart, "1", "Row is clamped to the first track");
+	t.destroy();
+});
+
 // ============================================================
 // Module: AdvancedTablar - frame keys and commit policy
 // ============================================================

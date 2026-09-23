@@ -85,8 +85,10 @@ function clampItemRect(
 	frame: "root" | "inner",
 ): { column: number; row: number; columnSpan: number; rowSpan: number } {
 	const spans = item.getEffectiveSpans();
-	const clampedColumn = Math.min(item.getColumn(), columns);
-	const clampedRow = Math.min(item.getRow(), rows);
+	// Clamped at both ends: the low end is the grammar break
+	// `warnOnOutOfRangePosition` reports, not merely a small number.
+	const clampedColumn = Math.max(1, Math.min(item.getColumn(), columns));
+	const clampedRow = Math.max(1, Math.min(item.getRow(), rows));
 	let clampedColumnSpan = spans.columnSpan;
 	let clampedRowSpan = spans.rowSpan;
 	if (clampedColumn + clampedColumnSpan - 1 > columns) {
