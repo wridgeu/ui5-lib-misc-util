@@ -1847,6 +1847,21 @@ Set `--ui5MiscUtilTablarCell-focusOutline` to `none` from consumer CSS to disabl
 
 The `gridvis` family ships four sibling controls that answer related-but-distinct questions. `AdvancedTablar`, `Tablar` and `Tote` share a CSS-Grid foundation; `DynamicGrid` positions cells absolutely from its engine layout. All four follow the same state-class contract, but differ in their interaction model, data-model anchor, and domain fit.
 
+### Vocabulary
+
+Consumers arrive with warehouse words rather than control names. A rough mapping, so the right section is easier to find:
+
+| You may call it                                        | Control                             |
+| ------------------------------------------------------ | ----------------------------------- |
+| Tray, shelf, rack level, storage surface, top-level HU | `Tablar` / `AdvancedTablar`         |
+| Box, KLT (small load carrier), carton, case, sub-HU    | `TablarItem` / `AdvancedTablarItem` |
+| Bin, divided container, compartmentalized HU           | `Tote`                              |
+| Compartment, divider slot                              | `ToteSegment`                       |
+
+Two terms are ambiguous in the field and worth pinning down. **Tote** is a control name here for a handling unit whose dividers are fixed and not rearranged; in warehouse speech the same word often means the box placed onto a tray, which is an `AdvancedTablarItem`. **Handling unit** spans both sides of the family: a tray is an HU, and so is every box sitting on it. Which control fits follows from whether the contents are rearranged by the user, not from the word used for them.
+
+With [Stacking](#stacking-nested-hu-in-hu), an `AdvancedTablarItem` is itself a container, so a box holding KLTs is the same control nested rather than a separate one.
+
 `AdvancedTablar` and `Tablar` answer "what is arranged inside this container?" at the item level. Items are individually addressable and the user can rearrange them via drag-and-drop. Item spans and positions are set by the consumer; `AdvancedTablar` additionally supports rotation (0, 90, 180, 270 degrees), a NearestFit placement mode, and swap-displacement animation.
 
 `Tote` answers "how is this container segmented and what occupies each compartment?" The compartment structure is inherent to the physical handling unit and is not rearranged by the user. Segments are addressed by logical position (`logPos`). The interaction model is click-to-highlight and programmatic highlight, not drag.
