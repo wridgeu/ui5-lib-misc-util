@@ -1863,29 +1863,31 @@ The `gridvis` family ships four sibling controls that answer related-but-distinc
 | Container-level identity | Yes (`title`, `subtitle`)   | Yes (`title`, `subtitle`)        | Yes (`title`, `subtitle`)                  | No (`ariaLabelledBy` association / `tooltip`) |
 | Typical use case         | Shelf / freezer layout view | Baseline shelf / freezer         | Pick-to-tote, put-to-tote                  | Backend-topological grids                     |
 
-A model-supplied frame orientation decides between the two drag-and-drop siblings on its own: `Tablar` has no `rotation`, so a service that carries an orientation per container requires `AdvancedTablar`. Handling it in a formatter and ignoring it is not equivalent, because the rotation changes which physical cell a logical coordinate lands in.
+Rotation is what forces the choice between the two drag-and-drop siblings. A service carrying an orientation per container cannot be read in a formatter and then ignored, because the rotation changes which physical cell a logical coordinate lands in.
 
 For an introduction to handling units, logical positions, and the warehouse flows in which these controls appear, see [`gridvis/tote` § Domain context](#tote-domain-context).
 
 ### Binding to a production OData service
 
-The `gridvis` controls were checked against a production EWM handling-unit service. What follows is what that exposed; none of it is specific to that service, but all of it is easier to get wrong than it looks.
+What a production EWM handling-unit service exposed when the `gridvis` controls were checked against it. None of it is specific to that service; all of it is easier to get wrong than it looks.
 
 #### Field mapping across the four controls
 
 The family carries three position vocabularies. A consumer binding one service to more than one control needs the mapping:
 
-| Service concept               | AdvancedTablar               | Tablar                   | Tote                  | DynamicGrid       |
-| ----------------------------- | ---------------------------- | ------------------------ | --------------------- | ----------------- |
-| Container identity            | `key`                        | `key`                    | n/a                   | n/a               |
-| Container grid width / height | `columns` / `rows`           | `columns` / `rows`       | derived from segments | engine-emitted    |
-| Container orientation         | `rotation` (via a formatter) | not supported            | `startCorner`         | not supported     |
-| Item identity                 | `key`                        | `key`                    | `key`                 | `key`             |
-| Item position                 | `column` / `row`             | `column` / `row`         | `logPos`              | `gridX` / `gridY` |
-| Item footprint                | `columnSpan` / `rowSpan`     | `columnSpan` / `rowSpan` | spans                 | `spanX` / `spanY` |
-| Item parent (nesting)         | `stackParentKey`             | not supported            | not supported         | not supported     |
-| Item inner capacity           | `innerColumns` / `innerRows` | not supported            | not supported         | not supported     |
-| Item exists but is not placed | `present`                    | `present`                | n/a                   | `present`         |
+| Service concept               | AdvancedTablar               | Tablar                   | Tote                     | DynamicGrid           |
+| ----------------------------- | ---------------------------- | ------------------------ | ------------------------ | --------------------- |
+| Container identity            | `key`                        | `key`                    | n/a                      | n/a                   |
+| Container grid width / height | `columns` / `rows`           | `columns` / `rows`       | `columns` / `rows`       | `maxCols` / `maxRows` |
+| Container orientation         | `rotation` (via a formatter) | not supported            | `startCorner`            | not supported         |
+| Item identity                 | `key`                        | `key`                    | `key`                    | n/a                   |
+| Item position                 | `column` / `row`             | `column` / `row`         | `logPos`                 | `gridX` / `gridY`     |
+| Item footprint                | `columnSpan` / `rowSpan`     | `columnSpan` / `rowSpan` | `columnSpan` / `rowSpan` | `spanX` / `spanY`     |
+| Item parent (nesting)         | `stackParentKey`             | not supported            | not supported            | not supported         |
+| Item inner capacity           | `innerColumns` / `innerRows` | not supported            | not supported            | not supported         |
+| Item exists but is not placed | `present`                    | `present`                | n/a                      | `present`             |
+
+`DynamicGridItem` carries no identity property. Its slot is named by `gridX` / `gridY`, and the binding context is what ties a rendered item back to its model row.
 
 #### Coordinates are 1-based
 
@@ -1903,23 +1905,15 @@ That expression is one-way, which would conflict with a `TwoWay` write-back. It 
 
 #### Read-only entity sets
 
-The documented server-backed pattern is a `TwoWay` binding on `column` / `row` plus `dragDropAutoUpdate="true"`, which works against an updatable layout entity.
+The documented server-backed pattern is a `TwoWay` binding on `column` / `row` plus `dragDropAutoUpdate="true"`. It assumes an updatable layout entity. A service marking its entity sets `sap:updatable="false"` (or carrying `Capabilities.UpdateRestrictions/Updatable=false`) rejects the PATCH that pattern queues, so positions there move through a function import instead.
 
-A service that marks its entity sets `sap:updatable="false"` (or carries `Capabilities.UpdateRestrictions/Updatable=false`) rejects the PATCH that pattern queues. Positions there move through a function import instead, and the supported flow is:
-
-1. `dragDropAutoUpdate="false"` on the root control, so nothing is written locally.
-2. Commit from the `drop` event, reading `targetParentKey` / `targetColumn` / `targetRow`.
-3. Refresh the binding on success.
-
-Between the drop and the refresh the grid shows the pre-drop state, because nothing was written. A consumer wanting optimistic feedback paints it themselves.
+That is the same `dragDropAutoUpdate="false"` shape as any server-confirmed flow, described in [Data binding hazards](#data-binding-hazards), with the mutator being a function import rather than a PATCH. The one difference worth stating: there is nothing to roll back on failure, because nothing was written locally, and nothing to show on success until the refresh lands. A consumer wanting optimistic feedback paints it themselves.
 
 `Tablar` supports this through the same `dragDropAutoUpdate` property; without it a read-only service would force the consumer to revert the control's own write on every drop.
 
 #### A refresh during a gesture
 
-A list-binding refresh destroys and recreates every item clone. `AdvancedTablar` ends any keyboard drag or resize in flight and drops its captured rectangles when the bound `items` aggregation updates, so a refresh landing mid-gesture cannot leave the control holding a destroyed element.
-
-This is also why the drop payload carries frame keys alongside the control references: a captured `AdvancedTablarItem` can be pointing at a destroyed element by the time an asynchronous commit resolves.
+A list-binding refresh destroys and recreates every item clone. `AdvancedTablar` ends any keyboard drag or resize in flight and drops its captured rectangles when the bound `items` aggregation updates, so a refresh landing mid-gesture cannot leave the control holding a destroyed element. It is also why the drop payload carries frame keys alongside the control references.
 
 #### `dropFilter` is settable declaratively
 

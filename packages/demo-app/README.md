@@ -1806,33 +1806,58 @@ public onDrop(event: AdvancedTablar$DropEvent): void {
 	const targetParentKey = event.getParameter("targetParentKey")!;
 
 	if (!result?.success || !draggedItem) return;
-	void this._packOnTray(draggedItem.getKey(), targetParentKey, targetColumn, targetRow);
+
+	// A swap moves its occupants too, and the service writes one unit per
+	// call. Keys and destinations are read now, before the first await: the
+	// refresh at the end recreates every item clone, so the control
+	// references in `displacedPlacements` do not survive it.
+	const moves: PackMove[] = [
+		{
+			key: draggedItem.getKey(),
+			parentKey: targetParentKey,
+			column: targetColumn,
+			row: targetRow,
+		},
+		...((event.getParameter("displacedPlacements") ?? []) as DisplacementPlacement[]).map(
+			(placement) => ({
+				key: placement.item.getKey(),
+				parentKey: placement.item.getStackParentKey(),
+				column: placement.column,
+				row: placement.row,
+			}),
+		),
+	];
+	void this._packOnTray(moves);
 }
 
-private async _packOnTray(
-	handlingUnitUuid: string,
-	destinationUuid: string,
-	column: number,
-	row: number,
-): Promise<void> {
+private async _packOnTray(moves: PackMove[]): Promise<void> {
 	try {
-		await this._getService().callFunction("/PackOnTray", {
-			httpMethod: HTTPMethod.POST,
-			urlParameters: {
-				HandlingUnitUUID: handlingUnitUuid,
-				EWMWarehouse: "1710",
-				Workstation: "WS-01",
-				TrayUUID: destinationUuid,
-				StartPositionX: String(column),
-				StartPositionY: String(row),
-			},
-		});
-		this._getModel().refresh(true);
+		await Promise.all(
+			moves.map((move) =>
+				this._getService().callFunction("/PackOnTray", {
+					httpMethod: HTTPMethod.POST,
+					urlParameters: {
+						HandlingUnitUUID: move.key,
+						EWMWarehouse: "1710",
+						Workstation: "WS-01",
+						TrayUUID: move.parentKey,
+						StartPositionX: String(move.column),
+						StartPositionY: String(move.row),
+					},
+				}),
+			),
+		);
+		this._getService().getModel().refresh(true);
 	} catch (error) {
+		// A later call failing leaves the earlier ones written. The refresh
+		// still runs so the grid shows what the service actually holds.
+		this._getService().getModel().refresh(true);
 		this._log("PackOnTray failed", (error as Error).message);
 	}
 }
 ```
+
+One `PackOnTray` call per moved unit: a swap is not expressible as two single-unit writes in either order without a transaction, so a real service enforcing occupancy would need a bulk operation here. The refresh runs once at the end rather than per call, so a swap does not repaint the grid in a half-moved state between its two writes.
 
 `targetParentKey` is what makes this work asynchronously. It is the container HU's UUID for a nested frame and the tray's own for the root frame, and unlike the `targetParent` control reference it survives the refresh, which destroys and recreates every item clone. Reading the keys before the call rather than inside the callback keeps the commit independent of whether those instances are still alive when the response lands.
 
