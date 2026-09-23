@@ -9,5 +9,5 @@
 		"types": ["@openui5/types"]
 	},
 	"include": ["webapp/**/*.ts", "../lib/src/**/*.ts", "wsmock/wsdata/**/*.ts"],
-	"exclude": ["webapp/mockdata/**"]
+	"exclude": ["webapp/mockdata/**", "webapp/test-resources/**"]
 }

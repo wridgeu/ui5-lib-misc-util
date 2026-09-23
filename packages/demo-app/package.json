@@ -9,6 +9,7 @@
 		"clean": "rimraf dist .ui5",
 		"start": "ui5 serve --port 8080 --open /index.html",
 		"start:flp": "ui5 serve --config ui5-flp.yaml --port 8081 --open /test/flp.html#app-preview",
+		"start:test": "ui5 serve --port 8082",
 		"prebuild": "npm run clean",
 		"build": "ui5 build",
 		"typecheck": "tsc --noEmit",

@@ -72,8 +72,10 @@ npm install                # both workspaces; runs patch-package + husky
 npm start                  # demo app dev server
 npm run start:lib          # library dev server (also QUnit test runner)
 npm run build              # @ui5/cli build of packages/lib
-npm test                   # spins up start:lib, waits on :8080, runs WDIO/QUnit
-npm run typecheck          # tsc --noEmit across lib, lib test, demo-app
+npm test                   # both suites: test:qunit then test:demo
+npm run test:qunit         # spins up start:lib, waits on :8080, runs WDIO/QUnit for the library
+npm run test:demo          # spins up the demo app on :8082, runs its controller/formatter QUnit
+npm run typecheck          # tsc --noEmit across lib, lib test, demo-app, demo-app test
 npm run lint               # oxlint
 npm run lint:ui5           # ui5lint per-workspace
 npm run fmt / fmt:check    # oxfmt
@@ -81,6 +83,8 @@ npm run check              # fmt:check + lint + lint:ui5 + typecheck + verify:ge
 ```
 
 **Single QUnit test:** edit the `tests` array in `packages/lib/test/wdio-qunit.conf.ts` (and mirror in `packages/lib/test/qunit/testsuite.qunit.ts`), or open `http://localhost:8080/test-resources/ui5/misc/util/qunit/testsuite.qunit.html` after `npm run start:lib`. No CLI filter flag exists. The `npm test` server lifecycle is managed by `scripts/run-with-server.mjs`; don't start it separately.
+
+**Demo-app tests.** `packages/demo-app/webapp/test-resources/demo/util/app/` holds a Test Starter suite; its runner is `packages/demo-app/test/wdio-qunit.conf.ts` and its server is `start:test` on :8082 (the library runner owns :8080). Browse it at `http://localhost:8082/test-resources/demo/util/app/testsuite.qunit.html`. The path is not cosmetic: the Test Starter rejects any suite whose resource name does not begin with `test-resources/`, and an application project serves `webapp/` at the root, so the folder has to spell the namespace out. Scope is controller and formatter logic only - no OPA5, no component launch. Anything needing a rendered `gridvis` control belongs in the library suite, which owns those controls. A demo-app bug fix ships with a test here; browser-only verification is the exception, and the commit says so.
 
 ## Architectural conventions
 

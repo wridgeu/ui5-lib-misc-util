@@ -5,6 +5,7 @@ Consumer-notes hub for `ui5.misc.util`. Each section pairs with a module in [`pa
 ## Table of contents
 
 - [Running the demo](#running-the-demo)
+- [Tests](#tests)
 - [dialog](#dialog)
 - [messaging](#messaging)
 - [messageBoxSequencer](#messageboxsequencer)
@@ -36,6 +37,22 @@ The mockserver-backed scenarios (OData V2 and V4 EWM handling-unit services), we
 **FLP sandbox** (`npm run start:flp --workspace=packages/demo-app`) uses a sibling [`ui5-flp.yaml`](ui5-flp.yaml) on SAPUI5 1.140 (because OpenUI5 does not ship `sap.ushell`, the Fiori Launchpad runtime) and routes through [`@sap-ux/preview-middleware`](https://www.npmjs.com/package/@sap-ux/preview-middleware), which generates the FLP HTML on the fly. The demo Component runs as a sandbox app under the intent `#app-preview`. This mode validates that the npm-consumed third-party dependencies (`gs1-barcode-parser-mod2`), the OData mock services, and the controls all compose correctly under the FLP routing model that ABAP-deployed apps run in.
 
 Navigation: the `Overview` landing page tiles route to each demo view. The three OData views (`MessagingOData`, `ODataPromisifier`, `GridvisAdvancedTablarV4`) are backed by the fe-mockserver services under `webapp/mockdata/{v2,v4,v4-hu}/`.
+
+---
+
+## Tests
+
+```bash
+npm run test:demo             # from the repo root; serves the app on :8082 and runs its QUnit suite
+```
+
+The suite lives in [`webapp/test-resources/demo/util/app/`](webapp/test-resources/demo/util/app) and runs through the UI5 Test Starter, the same runner the library uses. It is browsable at `http://localhost:8082/test-resources/demo/util/app/testsuite.qunit.html` once `npm run start:test --workspace=packages/demo-app` is up. The `test-resources/` prefix is required: the Test Starter refuses any suite whose resource name does not start with it, and an application project serves `webapp/` at the server root, so the namespace is spelled out in the folder path.
+
+Scope is deliberately narrow. Controller handlers and formatters are covered here; the `gridvis` controls themselves are covered by the library's own suite, which can render them. There is no OPA5 layer and no component launch, so a test needing a rendered grid belongs in `packages/lib` instead.
+
+A demo-app bug fix ships with a test here. Where a behaviour genuinely cannot be reached without a browser (pointer drag-and-drop against a live mock server, say), the commit message says so explicitly rather than leaving it implied.
+
+Adding a test: drop `<name>.qunit.ts` in `unit/`, register it in `testsuite.qunit.ts`, and mirror the name into the `tests` array in [`test/wdio-qunit.conf.ts`](test/wdio-qunit.conf.ts). Both lists are manual; there is no CLI filter flag.
 
 ---
 
