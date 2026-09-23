@@ -5760,8 +5760,12 @@ QUnit.test(
 );
 
 QUnit.test(
-	"ArrowRight on rotation=90 item grows logical columnSpan but visual rowSpan",
+	"ArrowRight on a rotation=90 item widens the footprint the user sees",
 	async (assert: Assert) => {
+		// Regression: the arrow delta was applied straight to the logical
+		// spans, so on a rotated item ArrowRight grew the cell downwards.
+		// The pointer path has always translated through the same axis
+		// swap; "Right grows" is the documented contract for both.
 		const t = createAdvancedTablar({
 			columns: 4,
 			rows: 4,
@@ -5786,11 +5790,43 @@ QUnit.test(
 		dispatchKey(cell, "ArrowRight", "ArrowRight");
 		await nextUIUpdate();
 		const indicator = indicatorEl(t)!;
-		// proposedColSpan went from 1 to 2 (logical). With rotation 90, the
-		// visual rowSpan is the logical columnSpan, so the indicator paints
-		// 2 rows tall and 2 columns wide (visual columnSpan = logical rowSpan).
-		assert.strictEqual(indicator.style.gridColumn, "1 / span 2", "visual columnSpan = 2");
-		assert.strictEqual(indicator.style.gridRow, "1 / span 2", "visual rowSpan = 2");
+		// Logical 1x2 + item rotation 90 paints 2 wide, 1 tall. ArrowRight
+		// grows the logical rowSpan to 3, which is the visual width.
+		assert.strictEqual(indicator.style.gridColumn, "1 / span 3", "visual columnSpan grew to 3");
+		assert.strictEqual(indicator.style.gridRow, "1 / span 1", "visual rowSpan is untouched");
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"ArrowRight under control rotation 90 grows the horizontal axis",
+	async (assert: Assert) => {
+		// Control rotation swaps the axes the same way item rotation does,
+		// so the arrow has to be translated here too. Rotation also maps the
+		// logical origin onto the physical top-right, so the cell extends
+		// leftward from a fixed right edge - the axis is what the arrow
+		// names, the direction is what the rotation dictates.
+		const t = createAdvancedTablar({
+			columns: 4,
+			rows: 4,
+			rotation: 90,
+			resizeEnabled: true,
+			items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const cell = t.getItems()[0].getDomRef() as HTMLElement;
+		cell.focus();
+		dispatchKey(cell, " ", "Space", true);
+		dispatchKey(cell, "ArrowRight", "ArrowRight");
+		await nextUIUpdate();
+		const indicator = indicatorEl(t)!;
+		assert.strictEqual(
+			indicator.style.gridColumn,
+			"3 / span 2",
+			"the painted footprint is two tracks wide",
+		);
+		assert.strictEqual(indicator.style.gridRow, "1 / span 1", "and one track tall");
 		t.destroy();
 	},
 );

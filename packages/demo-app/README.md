@@ -1499,7 +1499,7 @@ The selected-item toolbar exposes a `Resizable` checkbox so any item can be flip
 
 Resize never displaces neighbours. An attempt to grow into a locked cell, another item, or off the grid paints the indicator red and no event fires.
 
-Pointer gestures are physical (visually-right grows the rightmost-visible span); keyboard arrows are logical (Right always grows `columnSpan`). Item rotation 90 / 270 is supported transparently.
+Pointer gestures and keyboard arrows both name the visual axis: visually-right grows the rightmost-visible span, whichever logical span that happens to be. Item rotation 90 / 270 is supported transparently, so on a rotated item Right grows `rowSpan`, because that is the span the cell renders as its width.
 
 Keyboard cheat sheet:
 

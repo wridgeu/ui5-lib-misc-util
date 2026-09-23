@@ -1369,6 +1369,20 @@ export default class AdvancedTablar extends Control {
 	}
 
 	/**
+	 * Whether the visual axes are flipped relative to the logical ones:
+	 * the renderer composes item rotation (`getEffectiveSpans`) with
+	 * control rotation (`rotateCoordinates`) and each contributes one
+	 * axis swap, so they cancel when both or neither apply. Every path
+	 * that turns a gesture the user made in visual space into a logical
+	 * span reads it from here.
+	 */
+	private _axesSwapped(item: AdvancedTablarItem): boolean {
+		const itemR = item.getRotation();
+		const controlR = this.getRotation();
+		return (itemR === 90 || itemR === 270) !== (controlR === 90 || controlR === 270);
+	}
+
+	/**
 	 * Translates an arbitrary pair of _logical_ spans into _visual_ spans
 	 * for the given item, applying only the item's own rotation (90/270
 	 * swap axes; 0/180 leave them alone). Generalisation of
@@ -1503,11 +1517,7 @@ export default class AdvancedTablar extends Control {
 		// Compute the visual columnSpan / rowSpan directly so `cellSize`
 		// always carries the per-cell width and height the user actually
 		// sees, regardless of which rotation paths are active.
-		const itemR = item.getRotation();
-		const controlR = this.getRotation();
-		const itemRotated = itemR === 90 || itemR === 270;
-		const controlRotated = controlR === 90 || controlR === 270;
-		const axesSwapped = itemRotated !== controlRotated;
+		const axesSwapped = this._axesSwapped(item);
 		const visualColSpan = axesSwapped ? item.getRowSpan() : item.getColumnSpan();
 		const visualRowSpan = axesSwapped ? item.getColumnSpan() : item.getRowSpan();
 		this._pointerResizeState = {
@@ -3966,9 +3976,19 @@ export default class AdvancedTablar extends Control {
 		this._commitResize(item, proposedColSpan, proposedRowSpan, keyboardEvent);
 	}
 
-	private _adjustKeyboardResize(dCol: number, dRow: number): void {
+	/**
+	 * Arrow-key step during a keyboard resize. The deltas arrive in visual
+	 * space (ArrowRight is "grow along the horizontal axis", already
+	 * RTL-folded by the caller); spans are logical. Translating here is
+	 * what the pointer path does with the same `_axesSwapped`, and without
+	 * it a rotated item grows the axis the arrow does not point at.
+	 */
+	private _adjustKeyboardResize(visualDeltaCol: number, visualDeltaRow: number): void {
 		const state = this._keyboardResizeState;
 		if (!state) return;
+		const axesSwapped = this._axesSwapped(state.item);
+		const dCol = axesSwapped ? visualDeltaRow : visualDeltaCol;
+		const dRow = axesSwapped ? visualDeltaCol : visualDeltaRow;
 		const newCol = Math.max(1, state.proposedColSpan + dCol);
 		const newRow = Math.max(1, state.proposedRowSpan + dRow);
 		const result = this._validateResize(state.item, newCol, newRow);
