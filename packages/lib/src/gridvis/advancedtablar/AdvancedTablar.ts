@@ -163,9 +163,7 @@ interface Frame {
 	parent: AdvancedTablarItem | null;
 	/** Items eligible for layout in this frame. */
 	items: AdvancedTablarItem[];
-	/** Logical column count. */
 	columns: number;
-	/** Logical row count. */
 	rows: number;
 	/** Rotation in degrees. Always `0` for inner frames. */
 	rotation: number;
@@ -971,14 +969,13 @@ export default class AdvancedTablar extends Control {
 		return cellEl ? this.getItems().find((it) => it.getDomRef() === cellEl) : undefined;
 	}
 
+	/**
+	 * The root-frame item an item sits under, or the item itself when it
+	 * is already at the root. `getStackAncestors` returns the chain
+	 * root-first over the same index, so the first entry is the answer.
+	 */
 	private _getRootAncestor(item: AdvancedTablarItem): AdvancedTablarItem {
-		let cur: AdvancedTablarItem = item;
-		let parent = this._getStackParentItem(cur);
-		while (parent) {
-			cur = parent;
-			parent = this._getStackParentItem(cur);
-		}
-		return cur;
+		return item.getStackAncestors()[0] ?? item;
 	}
 
 	private _getStackParentItem(item: AdvancedTablarItem): AdvancedTablarItem | null {
@@ -2121,19 +2118,20 @@ export default class AdvancedTablar extends Control {
 	 * the header, or over the empty background around fixed-size tracks); the
 	 * cell is then clamped to the nearest edge track.
 	 *
-	 * `frame` scopes the mapping to a container item's inner grid; omitted,
-	 * the control's own `columns` / `rows` / `rotation` apply.
+	 * `frame` scopes the mapping to a container item's inner grid, which
+	 * never rotates; omitted, the control's own `columns` / `rows` /
+	 * `rotation` apply.
 	 */
 	private _pixelToLogical(
 		domRef: HTMLElement,
 		clientX: number,
 		clientY: number,
 		tracks?: ReturnType<AdvancedTablar["_readGridTracks"]>,
-		frame?: { columns: number; rows: number; rotation: number },
+		frame?: { columns: number; rows: number },
 	): { column: number; row: number; inTracks: boolean } {
 		const columns = frame ? frame.columns : this.getColumns();
 		const rows = frame ? frame.rows : this.getRows();
-		const rotation = frame ? frame.rotation : this.getRotation();
+		const rotation = frame ? 0 : this.getRotation();
 		const rect = domRef.getBoundingClientRect();
 		const t = tracks ?? this._readGridTracks(domRef);
 		const x =
@@ -2660,7 +2658,6 @@ export default class AdvancedTablar extends Control {
 			? this._pixelToLogical(gridEl, clientX, clientY, undefined, {
 					columns: parent.getInnerColumns(),
 					rows: parent.getInnerRows(),
-					rotation: 0,
 				})
 			: this._pixelToLogical(gridEl, clientX, clientY, cachedTracks);
 		return { parent, column: pos.column, row: pos.row, inTracks: pos.inTracks };

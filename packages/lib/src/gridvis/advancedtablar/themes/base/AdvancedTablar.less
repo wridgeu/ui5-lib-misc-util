@@ -300,13 +300,12 @@
 	padding: var(--ui5MiscUtilAdvancedTablarCell-padding, 0.5rem);
 	box-sizing: border-box;
 	min-width: 0;
-	// Required so a container cell whose nested grid contains taller-than-
-	// allotted content (cascading container > container chains) can shrink
-	// to its CSS-Grid track size instead of inflating to its descendants'
-	// min-content. Without this, every container item expands to its
-	// recursive intrinsic height and the inner grid's `minmax(0, 1fr)`
-	// rows never get to redistribute.
-	min-height: 0;
+	// Also carries the layout: a grid item's automatic minimum size only
+	// applies while `overflow` is `visible`, so clipping here is what lets
+	// a container cell whose nested grid holds taller-than-allotted content
+	// (cascading container > container chains) shrink to its CSS-Grid track
+	// instead of inflating to its descendants' min-content and starving the
+	// inner grid's `minmax(0, 1fr)` rows.
 	overflow: hidden;
 	cursor: pointer;
 	display: flex;
