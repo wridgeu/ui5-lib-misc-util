@@ -540,11 +540,11 @@ export default class AdvancedTablar extends Control {
 						type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
 					},
 					/**
-					 * The destination frame's container item, or `null` for the
-					 * root tablar's frame. UI5 metadata cannot express
-					 * nullability; consumer code reads `null` for root drops.
-					 * `targetColumn` / `targetRow` are interpreted in this
-					 * frame's coordinate space.
+					 * The destination frame's container item, or `undefined`
+					 * for the root tablar's frame. UI5 metadata cannot express
+					 * the absent case, so it is reported as `undefined` rather
+					 * than `null`. `targetColumn` / `targetRow` are interpreted
+					 * in this frame's coordinate space.
 					 */
 					targetParent: {
 						type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
@@ -604,9 +604,10 @@ export default class AdvancedTablar extends Control {
 						type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
 					},
 					/**
-					 * The frame the dragged item came from. `null` if it was
-					 * at root level before the drop. UI5 metadata cannot
-					 * express nullability.
+					 * The frame the dragged item came from, or `undefined` if
+					 * it was at root level before the drop. UI5 metadata cannot
+					 * express the absent case, so it is reported as `undefined`
+					 * rather than `null`.
 					 */
 					sourceParent: {
 						type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
@@ -621,8 +622,8 @@ export default class AdvancedTablar extends Control {
 					/** Original 1-based row in `sourceParent`'s frame (or root). */
 					sourceRow: { type: "int" },
 					/**
-					 * The destination frame's container item, or `null` for
-					 * the root tablar's frame.
+					 * The destination frame's container item, or `undefined`
+					 * for the root tablar's frame.
 					 */
 					targetParent: {
 						type: "ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",

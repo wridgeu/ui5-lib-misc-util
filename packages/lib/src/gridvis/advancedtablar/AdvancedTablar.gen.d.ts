@@ -1726,11 +1726,11 @@ declare module "./AdvancedTablar" {
          *
          * @param parameters Parameters to pass along with the event
          * @param [mParameters.draggedItem] The item being dragged
-         * @param [mParameters.targetParent] The destination frame's container item, or `null` for the
-        root tablar's frame. UI5 metadata cannot express
-        nullability; consumer code reads `null` for root drops.
-        `targetColumn` / `targetRow` are interpreted in this
-        frame's coordinate space.
+         * @param [mParameters.targetParent] The destination frame's container item, or `undefined`
+        for the root tablar's frame. UI5 metadata cannot express
+        the absent case, so it is reported as `undefined` rather
+        than `null`. `targetColumn` / `targetRow` are interpreted
+        in this frame's coordinate space.
          * @param [mParameters.targetParentKey] Domain key of the destination frame: the container
         item's `key` for an inner frame, the tablar's own
         `key` for the root frame. Unlike `targetParent` this
@@ -1830,15 +1830,16 @@ declare module "./AdvancedTablar" {
          *
          * @param parameters Parameters to pass along with the event
          * @param [mParameters.draggedItem] The item that was dragged
-         * @param [mParameters.sourceParent] The frame the dragged item came from. `null` if it was
-        at root level before the drop. UI5 metadata cannot
-        express nullability.
+         * @param [mParameters.sourceParent] The frame the dragged item came from, or `undefined` if
+        it was at root level before the drop. UI5 metadata cannot
+        express the absent case, so it is reported as `undefined`
+        rather than `null`.
          * @param [mParameters.sourceParentKey] Domain key of the frame the item came from, under the
         same contract as `targetParentKey`.
          * @param [mParameters.sourceColumn] Original 1-based column in `sourceParent`'s frame (or root).
          * @param [mParameters.sourceRow] Original 1-based row in `sourceParent`'s frame (or root).
-         * @param [mParameters.targetParent] The destination frame's container item, or `null` for
-        the root tablar's frame.
+         * @param [mParameters.targetParent] The destination frame's container item, or `undefined`
+        for the root tablar's frame.
          * @param [mParameters.targetParentKey] Domain key of the destination frame: the container
         item's `key` for an inner frame, the tablar's own
         `key` for the root frame. Unlike `targetParent` this
@@ -2249,11 +2250,11 @@ declare module "./AdvancedTablar" {
         draggedItem?: AdvancedTablarItem;
 
         /**
-         * The destination frame's container item, or `null` for the
-        root tablar's frame. UI5 metadata cannot express
-        nullability; consumer code reads `null` for root drops.
-        `targetColumn` / `targetRow` are interpreted in this
-        frame's coordinate space.
+         * The destination frame's container item, or `undefined`
+        for the root tablar's frame. UI5 metadata cannot express
+        the absent case, so it is reported as `undefined` rather
+        than `null`. `targetColumn` / `targetRow` are interpreted
+        in this frame's coordinate space.
          */
         targetParent?: AdvancedTablarItem;
 
@@ -2324,9 +2325,10 @@ declare module "./AdvancedTablar" {
         draggedItem?: AdvancedTablarItem;
 
         /**
-         * The frame the dragged item came from. `null` if it was
-        at root level before the drop. UI5 metadata cannot
-        express nullability.
+         * The frame the dragged item came from, or `undefined` if
+        it was at root level before the drop. UI5 metadata cannot
+        express the absent case, so it is reported as `undefined`
+        rather than `null`.
          */
         sourceParent?: AdvancedTablarItem;
 
@@ -2347,8 +2349,8 @@ declare module "./AdvancedTablar" {
         sourceRow?: number;
 
         /**
-         * The destination frame's container item, or `null` for
-        the root tablar's frame.
+         * The destination frame's container item, or `undefined`
+        for the root tablar's frame.
          */
         targetParent?: AdvancedTablarItem;
 
