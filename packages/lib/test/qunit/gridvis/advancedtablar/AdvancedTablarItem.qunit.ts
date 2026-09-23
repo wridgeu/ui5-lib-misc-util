@@ -148,26 +148,10 @@ QUnit.test("getStackChildren returns direct children only", (assert: Assert) => 
 	child2.setStackParentKey(parent.getKey());
 	const children = parent.getStackChildren();
 	assert.strictEqual(children.length, 2, "Two direct children");
+	assert.strictEqual(parent.getStackChildCount(), 2, "getStackChildCount reports the same");
 	assert.ok(children.includes(child1), "child1 is a direct child");
 	assert.ok(children.includes(child2), "child2 is a direct child");
 	assert.notOk(children.includes(parent), "parent is not a child of itself");
-	tablar.destroy();
-});
-
-QUnit.test("getStackChildCount counts direct children", (assert: Assert) => {
-	const parent = createItem({ key: "p", innerColumns: 2, innerRows: 2 });
-	const c1 = createItem({ key: "c1" });
-	const c2 = createItem({ key: "c2" });
-	const c3 = createItem({ key: "c3" });
-	const tablar = new AdvancedTablar();
-	tablar.addItem(parent);
-	tablar.addItem(c1);
-	tablar.addItem(c2);
-	tablar.addItem(c3);
-	c1.setStackParentKey(parent.getKey());
-	c2.setStackParentKey(parent.getKey());
-	c3.setStackParentKey(parent.getKey());
-	assert.strictEqual(parent.getStackChildCount(), 3, "Three direct children");
 	tablar.destroy();
 });
 

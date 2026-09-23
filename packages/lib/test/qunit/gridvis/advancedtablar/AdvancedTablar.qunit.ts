@@ -822,6 +822,20 @@ interface AdvancedTablarNavInternals {
 const navInternals = (t: InstanceType<typeof AdvancedTablar>): AdvancedTablarNavInternals =>
 	t as unknown as AdvancedTablarNavInternals;
 
+interface NestedNavInternals {
+	_focusItemRef(item: AdvancedTablarItem): void;
+	_focusedItem: AdvancedTablarItem | null;
+	onsapdown(event: ArrowEvent): void;
+	onsapup(event: ArrowEvent): void;
+	onsapleft(event: ArrowEvent): void;
+	onsapright(event: ArrowEvent): void;
+}
+const nestedNavInternals = (t: InstanceType<typeof AdvancedTablar>): NestedNavInternals =>
+	t as unknown as NestedNavInternals;
+
+const focusedTitle = (t: InstanceType<typeof AdvancedTablar>): string =>
+	nestedNavInternals(t)._focusedItem?.getTitle() ?? "";
+
 let navAdvancedTablar: InstanceType<typeof AdvancedTablar> | undefined;
 const navHooks = {
 	afterEach: () => {
@@ -6971,16 +6985,11 @@ QUnit.test("arrow navigation skips a non-present item", async (assert: Assert) =
 	tablar.placeAt("qunit-fixture");
 	await nextUIUpdate();
 
-	const internals = tablar as unknown as {
-		_focusItemRef(item: AdvancedTablarItem): void;
-		_focusedItem: AdvancedTablarItem | null;
-		onsapright(event: ArrowEvent): void;
-	};
-	internals._focusItemRef(a);
-	internals.onsapright(fakeArrowEvent());
+	nestedNavInternals(tablar)._focusItemRef(a);
+	nestedNavInternals(tablar).onsapright(fakeArrowEvent());
 
 	assert.strictEqual(
-		internals._focusedItem?.getTitle(),
+		focusedTitle(tablar),
 		"c",
 		"Focus lands past the absent cell rather than on it",
 	);
@@ -6996,7 +7005,7 @@ QUnit.test("a focused item going absent releases the tab stop", async (assert: A
 	const tablar = createAdvancedTablar({ columns: 4, rows: 3, items: [a, b] });
 	tablar.placeAt("qunit-fixture");
 	await nextUIUpdate();
-	(tablar as unknown as { _focusItemRef(item: AdvancedTablarItem): void })._focusItemRef(b);
+	nestedNavInternals(tablar)._focusItemRef(b);
 	await nextUIUpdate();
 
 	b.setProperty("present", false);
@@ -7234,20 +7243,6 @@ QUnit.test("data-stack-child-count equals direct children count", async (assert:
 // Frame-aware keyboard navigation: drill-in on container Down,
 // edge-cross on inner Up/Left/Right, within-frame nav otherwise.
 QUnit.module("AdvancedTablar - nested keyboard navigation", navHooks);
-
-interface NestedNavInternals {
-	_focusItemRef(item: AdvancedTablarItem): void;
-	_focusedItem: AdvancedTablarItem | null;
-	onsapdown(event: ArrowEvent): void;
-	onsapup(event: ArrowEvent): void;
-	onsapleft(event: ArrowEvent): void;
-	onsapright(event: ArrowEvent): void;
-}
-const nestedNavInternals = (t: InstanceType<typeof AdvancedTablar>): NestedNavInternals =>
-	t as unknown as NestedNavInternals;
-
-const focusedTitle = (t: InstanceType<typeof AdvancedTablar>): string =>
-	nestedNavInternals(t)._focusedItem?.getTitle() ?? "";
 
 // Regression: the grip rendered on every cell, but resize is root-frame
 // only - the keyboard path refuses from a nested cell and the pointer path
@@ -7742,7 +7737,10 @@ QUnit.module("AdvancedTablar - keyboard pickup on nested focus", {
 	},
 });
 
-QUnit.test("Space on a nested-focused cell does not start a drag", async (assert: Assert) => {
+/** A root container holding one nested child, with the child focused. */
+async function createNestedPickupFixture(
+	settings: { resizeEnabled?: boolean } = {},
+): Promise<{ tablar: AdvancedTablar; child: AdvancedTablarItem }> {
 	const root = createItem({
 		key: "root",
 		column: 1,
@@ -7757,24 +7755,30 @@ QUnit.test("Space on a nested-focused cell does not start a drag", async (assert
 		columns: 4,
 		rows: 3,
 		dragDropEnabled: true,
+		...settings,
 		items: [root, child],
 	});
 	child.setStackParentKey(root.getKey());
 	nestedPickupAdvancedTablar.placeAt("qunit-fixture");
 	await nextUIUpdate();
+	nestedPickupInternals(nestedPickupAdvancedTablar)._focusItemRef(child);
+	return { tablar: nestedPickupAdvancedTablar, child };
+}
+
+QUnit.test("Space on a nested-focused cell does not start a drag", async (assert: Assert) => {
+	const { tablar, child } = await createNestedPickupFixture();
 
 	let dragStartCount = 0;
-	nestedPickupAdvancedTablar.attachDragStart(() => {
+	tablar.attachDragStart(() => {
 		dragStartCount += 1;
 	});
 
-	nestedPickupInternals(nestedPickupAdvancedTablar)._focusItemRef(child);
 	const event = fakeSpaceEvent();
 	event.target = child.getDomRef() as HTMLElement;
-	nestedPickupInternals(nestedPickupAdvancedTablar).onsapspace(event);
+	nestedPickupInternals(tablar).onsapspace(event);
 
 	assert.strictEqual(
-		nestedPickupInternals(nestedPickupAdvancedTablar)._keyboardDragState,
+		nestedPickupInternals(tablar)._keyboardDragState,
 		undefined,
 		"No keyboard drag state established",
 	);
@@ -7785,28 +7789,8 @@ QUnit.test("Space on a nested-focused cell does not start a drag", async (assert
 QUnit.test(
 	"Shift+Space on a nested-focused cell does not enter resize mode",
 	async (assert: Assert) => {
-		const root = createItem({
-			key: "root",
-			column: 1,
-			row: 1,
-			columnSpan: 2,
-			rowSpan: 2,
-			innerColumns: 2,
-			innerRows: 2,
-		});
-		const child = createItem({ key: "child", column: 1, row: 1, title: "child" });
-		nestedPickupAdvancedTablar = createAdvancedTablar({
-			columns: 4,
-			rows: 3,
-			dragDropEnabled: true,
-			resizeEnabled: true,
-			items: [root, child],
-		});
-		child.setStackParentKey(root.getKey());
-		nestedPickupAdvancedTablar.placeAt("qunit-fixture");
-		await nextUIUpdate();
+		const { tablar, child } = await createNestedPickupFixture({ resizeEnabled: true });
 
-		nestedPickupInternals(nestedPickupAdvancedTablar)._focusItemRef(child);
 		const original = new KeyboardEvent("keydown", {
 			key: " ",
 			shiftKey: true,

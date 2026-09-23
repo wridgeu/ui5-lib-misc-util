@@ -2816,7 +2816,7 @@ QUnit.test(
 );
 
 // ============================================================
-// Module: Tablar - dimension setters cancel keyboard drag
+// Module: Tablar - renderer warns on an out-of-range position
 // ============================================================
 QUnit.module("Tablar - renderer warns on an out-of-range position");
 
@@ -2856,6 +2856,9 @@ QUnit.test(
 	},
 );
 
+// ============================================================
+// Module: Tablar - dimension setters cancel keyboard drag
+// ============================================================
 QUnit.module("Tablar - dimension setters cancel keyboard drag");
 
 interface TablarKeyboardDragInternals {
