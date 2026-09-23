@@ -2189,7 +2189,17 @@ export default class AdvancedTablar extends Control {
 		}
 
 		const tracks = this._readGridTracks(gridRef);
-		const grab = this._pointToFrameCell(browserEvent.clientX, browserEvent.clientY, tracks);
+		// The grab cell has to be read in the dragged item's OWN frame, not
+		// the frame under the cursor. A container's inner grid fills its
+		// cell, so hit-testing would hand back inner coordinates for an item
+		// whose column/row are root coordinates, and the offset below would
+		// subtract one frame from the other.
+		const grab = this._pointInFrame(
+			this._getStackParentItem(draggedControl),
+			browserEvent.clientX,
+			browserEvent.clientY,
+			tracks,
+		);
 		if (!grab) return;
 
 		dragSession.setComplexData("advancedtablarStartPos", {
@@ -2649,17 +2659,55 @@ export default class AdvancedTablar extends Control {
 		inTracks: boolean;
 	} | null {
 		const hit = this._findFrameAt(clientX, clientY);
-		const parent = hit?.parent ?? null;
-		const gridEl = (hit?.gridEl ?? this._getGridDomRef() ?? null) as HTMLElement | null;
-		if (!gridEl) return null;
+		return this._pointInFrame(
+			hit?.parent ?? null,
+			clientX,
+			clientY,
+			cachedTracks,
+			hit?.gridEl ?? null,
+		);
+	}
+
+	/** The element a frame renders into: the root grid, or a container's inner grid. */
+	private _frameGridEl(parent: AdvancedTablarItem | null): HTMLElement | null {
+		if (!parent) return (this._getGridDomRef() ?? null) as HTMLElement | null;
+		return (
+			((parent.getDomRef() as HTMLElement | null)?.querySelector(
+				':scope > [data-advancedtablar-grid="inner"]',
+			) as HTMLElement | null) ?? null
+		);
+	}
+
+	/**
+	 * Maps a client point into `parent`'s coordinate frame, falling back to
+	 * the root grid when the frame has no element. `gridEl` short-circuits
+	 * the lookup for a caller that already resolved it.
+	 */
+	private _pointInFrame(
+		parent: AdvancedTablarItem | null,
+		clientX: number,
+		clientY: number,
+		cachedTracks?: ReturnType<AdvancedTablar["_readGridTracks"]>,
+		gridEl?: HTMLElement | null,
+	): {
+		parent: AdvancedTablarItem | null;
+		column: number;
+		row: number;
+		inTracks: boolean;
+	} | null {
+		const el =
+			gridEl ??
+			this._frameGridEl(parent) ??
+			((this._getGridDomRef() ?? null) as HTMLElement | null);
+		if (!el) return null;
 		// The cached tracks describe the root grid only; an inner frame
 		// relayouts as its children resize, so re-read it on the spot.
 		const pos = parent
-			? this._pixelToLogical(gridEl, clientX, clientY, undefined, {
+			? this._pixelToLogical(el, clientX, clientY, undefined, {
 					columns: parent.getInnerColumns(),
 					rows: parent.getInnerRows(),
 				})
-			: this._pixelToLogical(gridEl, clientX, clientY, cachedTracks);
+			: this._pixelToLogical(el, clientX, clientY, cachedTracks);
 		return { parent, column: pos.column, row: pos.row, inTracks: pos.inTracks };
 	}
 

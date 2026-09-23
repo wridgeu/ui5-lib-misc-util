@@ -6813,6 +6813,72 @@ QUnit.test(
 	},
 );
 
+// Regression: the mirror image of the case above. `_pointToFrameCell`
+// hit-tests the frame *under the cursor*, and a container's inner grid
+// fills its cell, so grabbing a container anywhere over its own inner
+// well recorded a grab cell in INNER coordinates while the container's
+// own column/row are ROOT coordinates. The offset subtracted one frame
+// from the other and the container became undraggable except by its
+// header strip.
+QUnit.test(
+	"dragstart records a container's grab cell in the root frame",
+	async (assert: Assert) => {
+		// No title, so the inner grid fills the cell with no header strip
+		// to offset. Root (3,1) span 2x2 at 60px cells puts the container
+		// over root columns 3-4 and rows 1-2.
+		const container = createItem({
+			key: "container",
+			column: 3,
+			row: 1,
+			columnSpan: 2,
+			rowSpan: 2,
+			innerColumns: 2,
+			innerRows: 2,
+		});
+		const child = createItem({ key: "child", column: 1, row: 1 });
+		const t = createAdvancedTablar({
+			columns: 4,
+			rows: 3,
+			cellWidth: "60px",
+			cellHeight: "60px",
+			gap: "0px",
+			dragDropEnabled: true,
+			items: [container, child],
+		});
+		child.setStackParentKey(container.getKey());
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const innerGrid = (container.getDomRef() as HTMLElement).querySelector(
+			':scope > [data-advancedtablar-grid="inner"]',
+		) as HTMLElement;
+		// Over inner cell (2,2), which lies in root cell (4,2).
+		const point = cellCentre(innerGrid, 2, 2, 2, 2);
+
+		let startPos: { column: number; row: number } | undefined;
+		const event = {
+			getParameter(name: string): unknown {
+				if (name === "target") return container;
+				if (name === "browserEvent") return point;
+				if (name === "dragSession")
+					return {
+						setComplexData(key: string, value: unknown): void {
+							if (key === "advancedtablarStartPos")
+								startPos = value as { column: number; row: number };
+						},
+					};
+				return undefined;
+			},
+			preventDefault() {},
+		};
+		(t as unknown as { _onDragStart(e: typeof event): void })._onDragStart(event);
+
+		assert.strictEqual(startPos?.column, 4, "Grab column is the root cell under the cursor");
+		assert.strictEqual(startPos?.row, 2, "Grab row is the root cell under the cursor");
+		t.destroy();
+	},
+);
+
 /** Centre of the frame grid's cell at 1-based (column, row). */
 function cellCentre(grid: HTMLElement, column: number, row: number, columns: number, rows: number) {
 	const rect = grid.getBoundingClientRect();
