@@ -1435,7 +1435,7 @@ Prefer the keys over the control references for anything that outlives the handl
 
 **Sealing a container.** `locked` is positional: it governs whether the item itself can be picked up, chosen as a swap target, or displaced. It does not freeze membership. A locked container still admits `"stack"` drops and its children can still be dragged out.
 
-The control models the nesting, not the warehouse, so it has no basis for deciding a container is sealed — and membership rules are rarely a boolean anyway: depth caps and type compatibility are the common cases, and a rule needing the backend's opinion cannot be a property at all. Seal in `dropRequested`, which carries the destination frame as both a control reference and a domain key:
+The control models the nesting, not the warehouse, so it has no basis for deciding a container is sealed. Membership rules are rarely a boolean anyway: depth caps and type compatibility are the common cases, and a rule needing the backend's opinion cannot be a property at all. Seal in `dropRequested`, which carries the destination frame as both a control reference and a domain key:
 
 ```js
 onDropRequested(event) {
@@ -1454,7 +1454,7 @@ Cap nesting depth the same way. `getStackAncestors().length` is the destination 
 if (event.getParameter("targetParent")?.getStackAncestors().length >= 2) event.preventDefault();
 ```
 
-The veto is synchronous. When the rule needs a server round-trip, gate the commit instead — see **Backend-gated commits** below.
+The veto is synchronous. When the rule needs a server round-trip, gate the commit instead; see **Backend-gated commits** below.
 
 **Binding nesting from a model.** The whole tree comes from one flat collection plus its parent column. Nothing is wired after the fact:
 
