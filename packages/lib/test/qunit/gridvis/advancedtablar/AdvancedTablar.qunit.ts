@@ -5879,6 +5879,31 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"an item anchored past the last track renders inside the grid",
+	async (assert: Assert) => {
+		// Regression: only the span was clamped, so an anchor past the last
+		// track kept its value and CSS Grid opened an implicit track for it -
+		// exactly the overflow the clamp exists to prevent.
+		const t = createAdvancedTablar({
+			columns: 2,
+			rows: 2,
+			items: [createItem({ key: "a", column: 4, row: 3, title: "A" })],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const cell = t.getItems()[0].getDomRef() as HTMLElement;
+		assert.strictEqual(
+			cell.style.gridColumn,
+			"2 / span 1",
+			"anchor clamped to the last column",
+		);
+		assert.strictEqual(cell.style.gridRow, "2 / span 1", "anchor clamped to the last row");
+		assert.strictEqual(t.getItems()[0].getColumn(), 4, "item data is left unchanged");
+		t.destroy();
+	},
+);
+
 QUnit.test("span overflow is clamped under control rotation 90 and 180", async (assert: Assert) => {
 	// Rotation maps a logical overflow to a physical start <= 0, so the
 	// clamp has to run on logical spans before rotating.

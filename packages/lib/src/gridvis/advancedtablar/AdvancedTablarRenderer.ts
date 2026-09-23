@@ -66,44 +66,59 @@ function renderDebugGrid(
 }
 
 /**
- * Clamps an item's visual footprint to the grid bounds so a misconfigured
- * item never paints past the explicit tracks (which would let CSS Grid
- * auto-create implicit tracks and let the cell visually overflow). Clamping
- * keeps the canvas tidy; the warning makes the misconfiguration
- * discoverable. The clamp runs on logical spans before rotating: under
- * control rotation an overflow past the logical end maps to a physical start
- * <= 0, which a physical-space check would miss.
+ * Clamps an item's visual anchor and footprint to the grid bounds so a
+ * misconfigured item never paints past the explicit tracks (which would let
+ * CSS Grid auto-create implicit tracks and let the cell visually overflow).
+ * The anchor needs clamping in its own right: an item whose `column` / `row`
+ * already sits past the frame's track count lands in an implicit track with
+ * its span untouched. Clamping keeps the canvas tidy; the warning makes the
+ * misconfiguration discoverable. It runs on logical values before rotating:
+ * under control rotation an overflow past the logical end maps to a physical
+ * start <= 0, which a physical-space check would miss. Item data is left
+ * unchanged; only the rendered rectangle is reduced.
  */
-function clampItemSpans(
+function clampItemRect(
 	item: AdvancedTablarItem,
 	columns: number,
 	rows: number,
 	rotation: number,
 	frame: "root" | "inner",
-): { columnSpan: number; rowSpan: number } {
+): { column: number; row: number; columnSpan: number; rowSpan: number } {
 	const spans = item.getEffectiveSpans();
+	const clampedColumn = Math.min(item.getColumn(), columns);
+	const clampedRow = Math.min(item.getRow(), rows);
 	let clampedColumnSpan = spans.columnSpan;
 	let clampedRowSpan = spans.rowSpan;
-	if (item.getColumn() + clampedColumnSpan - 1 > columns) {
-		clampedColumnSpan = Math.max(1, columns - item.getColumn() + 1);
+	if (clampedColumn + clampedColumnSpan - 1 > columns) {
+		clampedColumnSpan = Math.max(1, columns - clampedColumn + 1);
 	}
-	if (item.getRow() + clampedRowSpan - 1 > rows) {
-		clampedRowSpan = Math.max(1, rows - item.getRow() + 1);
+	if (clampedRow + clampedRowSpan - 1 > rows) {
+		clampedRowSpan = Math.max(1, rows - clampedRow + 1);
 	}
-	if (clampedColumnSpan !== spans.columnSpan || clampedRowSpan !== spans.rowSpan) {
+	if (
+		clampedColumn !== item.getColumn() ||
+		clampedRow !== item.getRow() ||
+		clampedColumnSpan !== spans.columnSpan ||
+		clampedRowSpan !== spans.rowSpan
+	) {
 		const itemRotationNote = item.getRotation() ? `, item rotation ${item.getRotation()}°` : "";
 		const controlRotationNote = rotation ? `, control rotation ${rotation}°` : "";
 		Log.warning(
-			`AdvancedTablar: rendered span clamped for item '${item.getKey()}'. ` +
+			`AdvancedTablar: rendered position clamped for item '${item.getKey()}'. ` +
 				`The item is anchored at (column ${item.getColumn()}, row ${item.getRow()}) with spans ${item.getColumnSpan()}x${item.getRowSpan()}${itemRotationNote}${controlRotationNote}, which does not fit inside the ${columns}x${rows} ${frame} frame. ` +
-				`To keep the layout within the explicit tracks, the cell is rendered at the largest fitting span ${clampedColumnSpan}x${clampedRowSpan}. ` +
-				`The item's columnSpan/rowSpan values are preserved unchanged, so this is not a data write. ` +
+				`To keep the layout within the explicit tracks, the cell is rendered at (column ${clampedColumn}, row ${clampedRow}) with the largest fitting span ${clampedColumnSpan}x${clampedRowSpan}. ` +
+				`The item's column/row/columnSpan/rowSpan values are preserved unchanged, so this is not a data write. ` +
 				`To resolve: shrink the item's columnSpan/rowSpan, grow the host's columns/rows or innerColumns/innerRows, move the item to a position where its full span fits, or rotate it so the visual footprint fits.`,
 			undefined,
 			LOG_COMPONENT,
 		);
 	}
-	return { columnSpan: clampedColumnSpan, rowSpan: clampedRowSpan };
+	return {
+		column: clampedColumn,
+		row: clampedRow,
+		columnSpan: clampedColumnSpan,
+		rowSpan: clampedRowSpan,
+	};
 }
 
 /**
@@ -174,10 +189,10 @@ function renderItemCell(
 	const item = items[itemIndex];
 	warnOnOutOfRangePosition(item);
 	const isContainer = item.isContainer();
-	const clamped = clampItemSpans(item, columns, rows, rotation, frameCtx.frame);
+	const clamped = clampItemRect(item, columns, rows, rotation, frameCtx.frame);
 	const rotated = rotateCoordinates(
-		item.getColumn(),
-		item.getRow(),
+		clamped.column,
+		clamped.row,
 		clamped.columnSpan,
 		clamped.rowSpan,
 		columns,
