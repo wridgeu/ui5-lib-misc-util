@@ -158,13 +158,20 @@ declare module "./AdvancedTablarItem" {
                      * owning tablar itself. A key resolving to this item or to one
                      * of its own descendants is logged and treated as root.
                      *
-                     * Bindable, which is the point. A self-referential parent
-                     * column on a flat collection binds straight onto this
-                     * property, so an aggregation-bound `items` binding produces
-                     * real nesting. Against a service whose rows always carry a
-                     * parent id, root-level rows name the tablar's frame rather
-                     * than a sibling, which is why an unmatched key is root and
-                     * not an error.
+                     * This and
+        {@link #getKey key}
+         are plain identifiers scoped
+                     * to the owning tablar. Literal values written in a view are a
+                     * first-class use: nesting needs no service, no foreign key
+                     * and no model at all.
+                     *
+                     * The property is also bindable, which is what lets nesting
+                     * come from data. A self-referential parent column on a flat
+                     * collection binds straight onto it, so an aggregation-bound
+                     * `items` binding produces real nesting. Against a service
+                     * whose rows always carry a parent id, root-level rows name
+                     * the tablar's frame rather than a sibling, which is why an
+                     * unmatched key is root and not an error.
          */
         stackParentKey?: string | PropertyBindingInfo;
 
@@ -698,13 +705,20 @@ declare module "./AdvancedTablarItem" {
                      * owning tablar itself. A key resolving to this item or to one
                      * of its own descendants is logged and treated as root.
                      *
-                     * Bindable, which is the point. A self-referential parent
-                     * column on a flat collection binds straight onto this
-                     * property, so an aggregation-bound `items` binding produces
-                     * real nesting. Against a service whose rows always carry a
-                     * parent id, root-level rows name the tablar's frame rather
-                     * than a sibling, which is why an unmatched key is root and
-                     * not an error.
+                     * This and
+        {@link #getKey key}
+         are plain identifiers scoped
+                     * to the owning tablar. Literal values written in a view are a
+                     * first-class use: nesting needs no service, no foreign key
+                     * and no model at all.
+                     *
+                     * The property is also bindable, which is what lets nesting
+                     * come from data. A self-referential parent column on a flat
+                     * collection binds straight onto it, so an aggregation-bound
+                     * `items` binding produces real nesting. Against a service
+                     * whose rows always carry a parent id, root-level rows name
+                     * the tablar's frame rather than a sibling, which is why an
+                     * unmatched key is root and not an error.
          *
          * Default value is: ""
          * @returns Value of property "stackParentKey"
@@ -723,13 +737,20 @@ declare module "./AdvancedTablarItem" {
                      * owning tablar itself. A key resolving to this item or to one
                      * of its own descendants is logged and treated as root.
                      *
-                     * Bindable, which is the point. A self-referential parent
-                     * column on a flat collection binds straight onto this
-                     * property, so an aggregation-bound `items` binding produces
-                     * real nesting. Against a service whose rows always carry a
-                     * parent id, root-level rows name the tablar's frame rather
-                     * than a sibling, which is why an unmatched key is root and
-                     * not an error.
+                     * This and
+        {@link #getKey key}
+         are plain identifiers scoped
+                     * to the owning tablar. Literal values written in a view are a
+                     * first-class use: nesting needs no service, no foreign key
+                     * and no model at all.
+                     *
+                     * The property is also bindable, which is what lets nesting
+                     * come from data. A self-referential parent column on a flat
+                     * collection binds straight onto it, so an aggregation-bound
+                     * `items` binding produces real nesting. Against a service
+                     * whose rows always carry a parent id, root-level rows name
+                     * the tablar's frame rather than a sibling, which is why an
+                     * unmatched key is root and not an error.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
