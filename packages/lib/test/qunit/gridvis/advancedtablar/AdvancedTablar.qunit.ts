@@ -779,11 +779,11 @@ QUnit.test(
 		// The focusin listener installed in onAfterRendering picks this up.
 		(b.getDomRef() as HTMLElement).focus();
 		await nextUIUpdate();
-		const internals = itemNavAdvancedTablar as unknown as { _focusedItemIndex: number };
-		assert.strictEqual(internals._focusedItemIndex, 1, "focused index moved to B");
+		const internals = itemNavAdvancedTablar as unknown as { _getFocusedItemIndex(): number };
+		assert.strictEqual(internals._getFocusedItemIndex(), 1, "focused index moved to B");
 
-		// setColumns invalidates: the renderer re-emits tabindex from
-		// _focusedItemIndex, then setItemDomRefs runs against the pre-seed.
+		// setColumns invalidates: the renderer re-emits tabindex from the
+		// focused item, then setItemDomRefs runs against the pre-seed.
 		itemNavAdvancedTablar.setColumns(4);
 		await nextUIUpdate();
 
@@ -812,7 +812,8 @@ type ArrowEvent = { preventDefault(): void; target: Element | null };
 
 interface AdvancedTablarNavInternals {
 	_focusItem(index: number): void;
-	_focusedItemIndex: number;
+	_focusedItem: AdvancedTablarItem | null;
+	_getFocusedItemIndex(): number;
 	onsapdown(event: ArrowEvent): void;
 	onsapup(event: ArrowEvent): void;
 	onsapleft(event: ArrowEvent): void;
@@ -889,7 +890,7 @@ const focusItemByKey = (t: InstanceType<typeof AdvancedTablar>, key: string): vo
 };
 
 const focusedKey = (t: InstanceType<typeof AdvancedTablar>): string =>
-	t.getItems()[navInternals(t)._focusedItemIndex]?.getKey() ?? "";
+	navInternals(t)._focusedItem?.getKey() ?? "";
 
 QUnit.test(
 	"Arrow Down from a wide item lands on an item below any cell of its footprint",
@@ -980,18 +981,18 @@ QUnit.test(
 QUnit.module("AdvancedTablar - regression: focus index hygiene", navHooks);
 
 QUnit.test(
-	"_focusedItemIndex resets to 0 when items aggregation empties",
+	"the focus index resets to 0 when the items aggregation empties",
 	async (assert: Assert) => {
 		navAdvancedTablar = await renderNavLayout();
 		focusItemByKey(navAdvancedTablar, "item5");
-		const before = navInternals(navAdvancedTablar)._focusedItemIndex;
+		const before = navInternals(navAdvancedTablar)._getFocusedItemIndex();
 		assert.ok(before > 0, "Focused index moved past 0 by focusItem");
 
 		navAdvancedTablar.removeAllItems();
 		await nextUIUpdate();
 
 		assert.strictEqual(
-			navInternals(navAdvancedTablar)._focusedItemIndex,
+			navInternals(navAdvancedTablar)._getFocusedItemIndex(),
 			0,
 			"Focused index reset to 0 after removeAllItems",
 		);
@@ -999,36 +1000,32 @@ QUnit.test(
 );
 
 QUnit.test(
-	"focusin records _focusedItemIndex against the render-time snapshot, not the live aggregation",
+	"the focus index follows the focused item through an aggregation reorder",
 	async (assert: Assert) => {
-		// The render-time `items` snapshot is the single source of truth for
-		// focus indexing, because that is also the array `setItemDomRefs`
-		// hands to ItemNavigation. If focusin re-derived the index from a
-		// freshly-fetched `getItems()`, an aggregation mutation between
-		// render and the next focusin (e.g. a binding refresh that defers
-		// re-render) would produce indices that no longer match what
-		// ItemNavigation believes its position is.
+		// Regression: the index used to be stored and only clamped on
+		// re-render, so inserting in front of the focused item left it
+		// naming whichever item had taken that slot. The renderer is
+		// apiVersion 4 and patches cells in place, so no focusin re-fires
+		// to correct it.
 		navAdvancedTablar = await renderNavLayout();
-		const snapshot = navAdvancedTablar.getItems().slice();
-		const target = snapshot[2];
-		const targetDom = target.getDomRef() as HTMLElement | null;
-		assert.ok(targetDom, "Target item has a DOM ref");
+		focusItemByKey(navAdvancedTablar, "item5");
+		const before = navInternals(navAdvancedTablar)._getFocusedItemIndex();
 
-		// Mutate aggregation order without re-rendering: live getItems() now
-		// has the previously-last item at position 0, shifting every other
-		// item by one. The DOM still reflects the snapshot.
-		const last = snapshot[snapshot.length - 1];
-		navAdvancedTablar.removeItem(last);
-		navAdvancedTablar.insertItem(last, 0);
-
-		const focusEvent = new FocusEvent("focusin", { bubbles: true });
-		Object.defineProperty(focusEvent, "target", { value: targetDom });
-		navAdvancedTablar.getDomRef()?.dispatchEvent(focusEvent);
+		navAdvancedTablar.insertItem(
+			createItem({ key: "item0", column: 4, row: 3, title: "Item 0" }),
+			0,
+		);
+		await nextUIUpdate();
 
 		assert.strictEqual(
-			navInternals(navAdvancedTablar)._focusedItemIndex,
-			2,
-			"Snapshot index (2), not live-aggregation index (3), is recorded",
+			navInternals(navAdvancedTablar)._getFocusedItemIndex(),
+			before + 1,
+			"The index shifted with the item the insert displaced it by",
+		);
+		assert.strictEqual(
+			navAdvancedTablar.getItems()[navInternals(navAdvancedTablar)._getFocusedItemIndex()],
+			navInternals(navAdvancedTablar)._focusedItem,
+			"and still names the item that holds focus",
 		);
 	},
 );
@@ -7758,13 +7755,71 @@ QUnit.test(
 		});
 		const event = fakeSpaceEvent(original);
 		event.target = child.getDomRef() as HTMLElement;
-		nestedPickupInternals(nestedPickupAdvancedTablar).onsapspacemodifiers(event);
+		nestedPickupInternals(tablar).onsapspacemodifiers(event);
 
 		assert.strictEqual(
-			nestedPickupInternals(nestedPickupAdvancedTablar)._keyboardResizeState,
+			nestedPickupInternals(tablar)._keyboardResizeState,
 			undefined,
 			"No keyboard resize state established",
 		);
 		assert.ok(event.preventDefaultCalls >= 1, "event.preventDefault was invoked");
+	},
+);
+
+// ============================================================
+// Module: AdvancedTablar - regression: nested frames own their focus and overlays
+// ============================================================
+// The drag-over path resolves its frame with `document.elementsFromPoint`,
+// which returns nothing at the negative coordinates qunit-fixture normally
+// sits at, so the fixture moves on-screen for the duration of the module.
+QUnit.module("AdvancedTablar - regression: nested frames own their focus and overlays", {
+	beforeEach: () => {
+		const fixture = document.getElementById("qunit-fixture") as HTMLElement;
+		fixture.style.position = "absolute";
+		fixture.style.top = "0";
+		fixture.style.left = "0";
+		fixture.style.zIndex = "10000";
+	},
+	afterEach: () => {
+		const fixture = document.getElementById("qunit-fixture") as HTMLElement;
+		for (const prop of ["position", "top", "left", "z-index"]) {
+			fixture.style.removeProperty(prop);
+		}
+	},
+});
+
+QUnit.test(
+	"a container that stops rendering releases the tab stop its child held",
+	async (assert: Assert) => {
+		// Regression: the guard only cleared the focus reference when the
+		// item itself went away. A nested child stays present and stays in
+		// the aggregation when its container stops rendering, so the grid
+		// handed the roving tabindex to a cell with no DOM and ended up
+		// with no tab stop at all.
+		const pallet = createItem({
+			key: "pallet",
+			column: 1,
+			row: 1,
+			columnSpan: 2,
+			rowSpan: 2,
+			innerColumns: 2,
+			innerRows: 2,
+		});
+		const carton = createItem({ key: "carton", column: 1, row: 1, stackParentKey: "pallet" });
+		const loose = createItem({ key: "loose", column: 4, row: 1 });
+		const t = createAdvancedTablar({ columns: 4, rows: 3, items: [pallet, carton, loose] });
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		nestedNavInternals(t)._focusItemRef(carton);
+		pallet.setPresent(false);
+		await nextUIUpdate();
+
+		const tabStops = (t.getDomRef() as HTMLElement).querySelectorAll(
+			'.ui5MiscUtilAdvancedTablarCell[tabindex="0"]',
+		);
+		assert.strictEqual(tabStops.length, 1, "Exactly one cell carries the roving tab stop");
+		assert.strictEqual(tabStops[0], loose.getDomRef(), "The remaining root cell took it over");
+		t.destroy();
 	},
 );

@@ -768,18 +768,14 @@ export default class AdvancedTablar extends Control {
 	private _swapDestinationIndicators!: Map<string, HTMLElement> | undefined;
 	private _resourceBundle!: ResourceBundle | undefined;
 	private _dndConfigured!: boolean;
-	private _focusedItemIndex!: number;
 	/**
 	 * Reference to the item that currently owns the roving tabindex.
 	 * `null` before any cell has been focused (initial render) - the
 	 * renderer treats null as "first root item is the entry point".
 	 *
-	 * Source of truth for nested-frame focus. `_focusedItemIndex` is
-	 * kept in sync for root items only (callers that need a root-frame
-	 * index, e.g. the legacy `setSelectedIndex` on `ItemNavigation`);
-	 * when focus is on a nested cell, `_focusedItemIndex` is clamped to
-	 * the focus's root ancestor so `ItemNavigation` keeps a sane
-	 * tab-stop on the way back out.
+	 * Single source of truth for focus across frames. Callers that need a
+	 * root-frame index derive it from here through
+	 * {@link #_getFocusedItemIndex}.
 	 */
 	private _focusedItem!: AdvancedTablarItem | null;
 	private _rendererApi: AdvancedTablarRendererApi | null = null;
@@ -838,12 +834,17 @@ export default class AdvancedTablar extends Control {
 	 */
 	private _pendingFlip!: Map<AdvancedTablarItem, DOMRect> | undefined;
 
+	/**
+	 * Resolved stack relations for this tablar's items. Dropped on
+	 * invalidation and rebuilt on the next read.
+	 */
+	private _stackIndex: StackIndex | null = null;
+
 	init(): void {
 		super.init();
 		this._swapDestinationIndicators = undefined;
 		this._resourceBundle = undefined;
 		this._dndConfigured = false;
-		this._focusedItemIndex = 0;
 		this._focusedItem = null;
 		this._domListenerController = undefined;
 		this._keyboardDragState = undefined;
@@ -928,10 +929,9 @@ export default class AdvancedTablar extends Control {
 	}
 
 	/**
-	 * Frame-aware focus assignment. Moves DOM focus onto the item's
-	 * cell, updates `_focusedItem`, and keeps `_focusedItemIndex` in
-	 * sync with the focus's root ancestor so `ItemNavigation` retains a
-	 * valid tab-stop in the root frame.
+	 * Frame-aware focus assignment. Moves DOM focus onto the item's cell
+	 * and records it as the focused item; the root-frame index every
+	 * root-only gesture needs follows from that reference.
 	 */
 	private _focusItemRef(item: AdvancedTablarItem): void {
 		const dom = item.getDomRef();
@@ -939,15 +939,25 @@ export default class AdvancedTablar extends Control {
 			(dom as HTMLElement).focus();
 		}
 		this._focusedItem = item;
-		const rootAncestor = this._getRootAncestor(item);
-		const rootIdx = this._getVisibleItems().indexOf(rootAncestor);
-		if (rootIdx >= 0) this._focusedItemIndex = rootIdx;
 	}
 
 	/**
-	 * Walks the resolved parent chain to the root-frame item. Returns
-	 * the input item unchanged when it is already at the root.
+	 * Root-frame index of the focused item: its position in the current
+	 * root slice, or its root ancestor's when focus sits on a nested cell,
+	 * so `ItemNavigation` keeps a valid tab-stop on the way back out.
+	 * `0` when nothing is focused, matching the renderer's "first root
+	 * item is the entry point" fallback.
+	 *
+	 * Derived on read rather than stored: an aggregation reorder shifts
+	 * every index, and the renderer patches cells in place, so a stored
+	 * copy would keep naming whichever item has since taken that slot.
 	 */
+	private _getFocusedItemIndex(): number {
+		if (!this._focusedItem) return 0;
+		const idx = this._getVisibleItems().indexOf(this._getRootAncestor(this._focusedItem));
+		return idx < 0 ? 0 : idx;
+	}
+
 	/**
 	 * The item whose cell the event landed in, or `undefined` outside any
 	 * cell. Resolves through `closest`, which walks up from the target and
@@ -985,12 +995,6 @@ export default class AdvancedTablar extends Control {
 	}
 
 	/**
-	 * Resolved stack relations for this tablar's items. Dropped on
-	 * invalidation and rebuilt on the next read.
-	 */
-	private _stackIndex: StackIndex | null = null;
-
-	/**
 	 * A list-binding refresh destroys every item clone and builds new ones,
 	 * so anything holding an item reference across the update would be
 	 * holding a destroyed element: a keyboard drag or resize in flight, a
@@ -1003,7 +1007,6 @@ export default class AdvancedTablar extends Control {
 	updateItems(changeReason: ChangeReason, eventInfo: { detailedReason?: string }): void {
 		this._cancelDragSession();
 		this._focusedItem = null;
-		this._focusedItemIndex = 0;
 		this.updateAggregation("items", changeReason, eventInfo);
 	}
 
@@ -1807,27 +1810,16 @@ export default class AdvancedTablar extends Control {
 		// `_cancelDragSession()`.
 		this._swapDestinationIndicators?.clear();
 
-		// Clamp focused index to valid range
 		const items = this._getVisibleItems();
-		if (items.length > 0) {
-			this._focusedItemIndex = Math.min(this._focusedItemIndex, items.length - 1);
-		} else {
-			// When the aggregation empties, leaving _focusedItemIndex at its
-			// old value would point past the end after the next setItems(),
-			// and the focusin listener would mis-record indices relative to
-			// the new array.
-			this._focusedItemIndex = 0;
-		}
-		// Drop the focus reference when its item can no longer carry the
-		// roving tabindex: destroyed, removed from the aggregation, or no
-		// longer present. A reference to an unrendered item would leave the
-		// grid with no tab stop at all, because the renderer hands the
-		// tabindex to this item and falls back to the first root item only
-		// when the reference is null.
-		if (
-			this._focusedItem &&
-			(!this._focusedItem.getPresent() || this.getItems().indexOf(this._focusedItem) < 0)
-		) {
+		// Drop the focus reference when its item is not in the rendered DOM:
+		// destroyed, removed from the aggregation, no longer present, or a
+		// still-present nested child whose container stopped rendering. A
+		// reference to an unrendered item would leave the grid with no tab
+		// stop at all, because the renderer hands the tabindex to this item
+		// and falls back to the first root item only when the reference is
+		// null. The DOM is already patched here, so its own verdict is the
+		// one that matters.
+		if (this._focusedItem && !this._focusedItem.getDomRef()) {
 			this._focusedItem = null;
 		}
 
@@ -1843,23 +1835,12 @@ export default class AdvancedTablar extends Control {
 		const { signal } = this._domListenerController;
 
 		if (domRef) {
-			// Closure captures the root-frame slice so the handlers stay
-			// consistent even if the aggregation mutates before the next
-			// render replaces this listener. It is what drives
-			// `ItemNavigation`'s `iFocusedIndex`; the focused item itself is
-			// resolved from the DOM, so nested cells need no second snapshot.
-			const itemsSnapshot = items;
 			domRef.addEventListener(
 				"focusin",
 				(e: FocusEvent) => {
 					const target = e.target as HTMLElement;
 					const focusedItem = this._itemFromEventTarget(target);
-					if (focusedItem) {
-						this._focusedItem = focusedItem;
-						const rootAncestor = this._getRootAncestor(focusedItem);
-						const rootIdx = itemsSnapshot.indexOf(rootAncestor);
-						if (rootIdx >= 0) this._focusedItemIndex = rootIdx;
-					}
+					if (focusedItem) this._focusedItem = focusedItem;
 				},
 				{ signal },
 			);
@@ -1921,11 +1902,12 @@ export default class AdvancedTablar extends Control {
 				.filter((el): el is HTMLElement => el !== null);
 			// Pre-seed iFocusedIndex: at its -1 default, setItemDomRefs resets
 			// every tabindex="0" cell to -1 and drops the renderer's roving stop.
+			const focusedIndex = this._getFocusedItemIndex();
 			(this._itemNavigation as unknown as { iFocusedIndex: number }).iFocusedIndex =
-				this._focusedItemIndex;
+				focusedIndex;
 			this._itemNavigation.setRootDomRef(domRef);
 			this._itemNavigation.setItemDomRefs(itemDomRefs);
-			this._itemNavigation.setSelectedIndex(this._focusedItemIndex);
+			this._itemNavigation.setSelectedIndex(focusedIndex);
 		}
 
 		const tabStop: AdvancedTablarItem | null = this._focusedItem ?? items[0] ?? null;
@@ -3108,7 +3090,7 @@ export default class AdvancedTablar extends Control {
 			return;
 		}
 
-		const item = this._getVisibleItems()[this._focusedItemIndex];
+		const item = this._getVisibleItems()[this._getFocusedItemIndex()];
 		if (!item || item.getLocked()) return;
 		this._beginKeyboardDrag(item, keyboardEvent);
 	}
@@ -3185,7 +3167,7 @@ export default class AdvancedTablar extends Control {
 			return;
 		}
 		const items = this._getVisibleItems();
-		const item = items[this._focusedItemIndex];
+		const item = items[this._getFocusedItemIndex()];
 		if (!item) return;
 		if (item.getLocked() || !item.getResizable()) return;
 		this._enterKeyboardResize(item);
@@ -3904,9 +3886,7 @@ export default class AdvancedTablar extends Control {
 		});
 
 		if (result.success) {
-			const visible = this._getVisibleItems();
-			const idx = visible.indexOf(draggedItem);
-			if (idx >= 0) this._focusItem(idx);
+			this._focusItemRef(draggedItem);
 			this._announce(
 				"ADVANCEDTABLAR_A11Y_DROPPED",
 				draggedItem.getTitle() || draggedItem.getKey(),
@@ -4139,8 +4119,7 @@ export default class AdvancedTablar extends Control {
 		event.stopPropagation();
 		const item = this._keyboardDragState.draggedItem;
 		this._cancelKeyboardDrag((event.originalEvent as KeyboardEvent | undefined) ?? undefined);
-		const idx = this._getVisibleItems().indexOf(item);
-		if (idx >= 0) this._focusItem(idx);
+		this._focusItemRef(item);
 		this._announce("ADVANCEDTABLAR_A11Y_DROP_CANCELLED");
 	}
 
@@ -4169,7 +4148,7 @@ export default class AdvancedTablar extends Control {
 
 	private _rotateItemInPlace(event: jQuery.Event): void {
 		// Rotation operates on the root frame only, like keyboard drag and
-		// resize. `_focusedItemIndex` names the root ancestor, so without this
+		// resize. The focus index names the root ancestor, so without this
 		// the shortcut would rotate the container a nested cell sits in.
 		if (this._focusedItem && this._getStackParentItem(this._focusedItem)) {
 			this._announce("ADVANCEDTABLAR_A11Y_NESTED_PICKUP_UNSUPPORTED");
@@ -4177,7 +4156,7 @@ export default class AdvancedTablar extends Control {
 		}
 
 		const items = this._getVisibleItems();
-		const item = items[this._focusedItemIndex];
+		const item = items[this._getFocusedItemIndex()];
 		if (!item) return;
 
 		const oldRotation = item.getRotation();
