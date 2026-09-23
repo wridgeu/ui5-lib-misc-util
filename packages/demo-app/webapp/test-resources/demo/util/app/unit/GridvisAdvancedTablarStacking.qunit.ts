@@ -1,7 +1,10 @@
 import History from "sap/ui/core/routing/History";
 import type Router from "sap/ui/core/routing/Router";
 import AdvancedTablarItem from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarItem";
-import type { AdvancedTablar$DropEvent } from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablar";
+import type {
+	AdvancedTablar$DropEvent,
+	AdvancedTablar$DropRequestedEvent,
+} from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablar";
 import GridvisAdvancedTablarStacking from "demo/util/app/controller/GridvisAdvancedTablarStacking.controller";
 
 const CONTROLLER_NAME = "demo.util.app.controller.GridvisAdvancedTablarStacking";
@@ -46,6 +49,22 @@ function dropEvent(parameters: Record<string, unknown>): AdvancedTablar$DropEven
 	return {
 		getParameter: (name: string) => parameters[name],
 	} as unknown as AdvancedTablar$DropEvent;
+}
+
+/**
+ * A `dropRequested` event plus the `preventDefault` stub the veto lands on,
+ * so a test can tell a refused drop from an admitted one.
+ */
+function dropRequestedEvent(
+	sandbox: sinon.SinonSandbox,
+	parameters: Record<string, unknown>,
+): { event: AdvancedTablar$DropRequestedEvent; preventDefault: sinon.SinonStub } {
+	const preventDefault = sandbox.stub();
+	const event = {
+		getParameter: (name: string) => parameters[name],
+		preventDefault,
+	} as unknown as AdvancedTablar$DropRequestedEvent;
+	return { event, preventDefault };
 }
 
 QUnit.module("GridvisAdvancedTablarStacking - committing a drop");
@@ -117,6 +136,159 @@ QUnit.test(
 		assert.strictEqual(callFunction.callCount, 0, "No PackOnTray call for a blocked drop");
 
 		dragged.destroy();
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"a stack commits the dragged unit into the container's frame",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		// `onDrop` keys the write off `result.success`, not off `action`, so
+		// what makes this a stack is the destination frame the control
+		// reports: the container's key rather than the tray's.
+		const { controller, callFunction } = stubController(this);
+		const dragged = new AdvancedTablarItem({ key: "HU-A", title: "HU-A" });
+
+		controller.onDrop(
+			dropEvent({
+				action: "stack",
+				result: { success: true },
+				draggedItem: dragged,
+				targetColumn: 2,
+				targetRow: 1,
+				targetParentKey: "HU-PALLET",
+				displacedPlacements: [],
+			}),
+		);
+
+		assert.strictEqual(callFunction.callCount, 1, "One PackOnTray call for the dragged unit");
+		const written = (callFunction.firstCall.args[1] as FunctionImportCall).urlParameters;
+		assert.strictEqual(written.HandlingUnitUUID, "HU-A", "The dragged unit is the subject");
+		assert.strictEqual(
+			written.TrayUUID,
+			"HU-PALLET",
+			"The container is the destination frame, not the tray",
+		);
+		assert.strictEqual(written.StartPositionX, "2", "Column is the inner-frame column");
+		assert.strictEqual(written.StartPositionY, "1", "Row is the inner-frame row");
+
+		dragged.destroy();
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"an unstack commits the dragged unit back to the tray frame",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, callFunction } = stubController(this);
+		const dragged = new AdvancedTablarItem({
+			key: "HU-A",
+			title: "HU-A",
+			stackParentKey: "HU-PALLET",
+		});
+
+		controller.onDrop(
+			dropEvent({
+				action: "unstack",
+				result: { success: true },
+				draggedItem: dragged,
+				targetColumn: 4,
+				targetRow: 2,
+				targetParentKey: "TRAY-1",
+				displacedPlacements: [],
+			}),
+		);
+
+		assert.strictEqual(callFunction.callCount, 1, "One PackOnTray call");
+		const written = (callFunction.firstCall.args[1] as FunctionImportCall).urlParameters;
+		assert.strictEqual(
+			written.TrayUUID,
+			"TRAY-1",
+			"The tray is the destination frame; the stale stackParentKey is not read",
+		);
+		assert.strictEqual(written.StartPositionX, "4", "Column is the root-frame column");
+		assert.strictEqual(written.StartPositionY, "2", "Row is the root-frame row");
+
+		dragged.destroy();
+		controller.destroy();
+	},
+);
+
+QUnit.module("GridvisAdvancedTablarStacking - vetoing a drop");
+
+QUnit.test(
+	"the sealed unit is refused as a destination container",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller } = stubController(this);
+		const dragged = new AdvancedTablarItem({ key: "HU-A", title: "HU-A" });
+		const sealed = new AdvancedTablarItem({ key: "HU-X-UUID", title: "HU-X" });
+		const { event, preventDefault } = dropRequestedEvent(this, {
+			action: "stack",
+			draggedItem: dragged,
+			targetParent: sealed,
+			targetColumn: 1,
+			targetRow: 1,
+			occupyingItems: [],
+		});
+
+		controller.onDropRequested(event);
+
+		assert.ok(preventDefault.calledOnce, "A stack into the sealed unit is vetoed");
+
+		dragged.destroy();
+		sealed.destroy();
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"the sealed unit is refused as an occupant of the target cell",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller } = stubController(this);
+		const dragged = new AdvancedTablarItem({ key: "HU-A", title: "HU-A" });
+		const sealed = new AdvancedTablarItem({ key: "HU-X-UUID", title: "HU-X" });
+		const { event, preventDefault } = dropRequestedEvent(this, {
+			action: "swap",
+			draggedItem: dragged,
+			targetParent: null,
+			targetColumn: 2,
+			targetRow: 1,
+			occupyingItems: [sealed],
+		});
+
+		controller.onDropRequested(event);
+
+		assert.ok(preventDefault.calledOnce, "A drop displacing the sealed unit is vetoed");
+
+		dragged.destroy();
+		sealed.destroy();
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"a drop touching neither the sealed unit nor its frame is admitted",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller } = stubController(this);
+		const dragged = new AdvancedTablarItem({ key: "HU-A", title: "HU-A" });
+		const pallet = new AdvancedTablarItem({ key: "HU-PALLET-UUID", title: "HU-PALLET" });
+		const occupant = new AdvancedTablarItem({ key: "HU-B-UUID", title: "HU-B" });
+		const { event, preventDefault } = dropRequestedEvent(this, {
+			action: "stack",
+			draggedItem: dragged,
+			targetParent: pallet,
+			targetColumn: 1,
+			targetRow: 1,
+			occupyingItems: [occupant],
+		});
+
+		controller.onDropRequested(event);
+
+		assert.strictEqual(preventDefault.callCount, 0, "The drop is left to the control");
+
+		dragged.destroy();
+		pallet.destroy();
+		occupant.destroy();
 		controller.destroy();
 	},
 );
