@@ -146,6 +146,16 @@ npm run check       # fmt:check + lint + lint:ui5 + typecheck + verify:gen-inter
 npm run build       # build the library
 ```
 
+### Dependency audit
+
+`npm audit` reports findings; `npm audit --omit=dev` reports none. The published library declares no runtime dependencies at all, so nothing in that report reaches a consumer: every finding sits in build and test tooling.
+
+`npm audit fix` does not close them, and its suggestions are worth reading before acting on. For each direct dependency that carries a finding, the "fix" npm proposes is a **downgrade across a major**: `@sap-ux/preview-middleware` back to `0.23.9`, `@ui5/cli` to `2.14.20`, `@wdio/local-runner` to `8.14.6`. Taking any of those trades a dev-only advisory for years of missing fixes, and the preview-middleware one reintroduces the `ETARGET` resolution failure that the `1.x` bump was made to escape. npm marks them `isSemVerMajor`, so a plain `npm audit fix` correctly leaves them alone.
+
+The rest are pinned out of reach rather than unfixed: `@ui5/cli` bundles its own `pacote` / `sigstore` / `@ui5/project` copies, which npm reports as "cannot be fixed automatically, check for updates to the @ui5/cli package", and `@wdio/utils` pins the `@puppeteer/browsers` that pulls `extract-zip`. Both clear when the upstream package ships, not from here.
+
+Running `npm update` to refresh everything inside the declared ranges was measured and rejected: it rewrites roughly 3,400 lines of `package-lock.json` and closes one low-severity finding. Revisit when a direct dependency publishes a release that actually moves the count.
+
 ## Contributing
 
 Issues and pull requests are welcome. Anything goes: bug reports, feature ideas, questions about the design, notes from extracting a module into another project, or "is this the right way to use X" kinds of questions. If it's on your mind, open an issue. For larger changes, a quick issue first to sketch the approach avoids wasted work.
