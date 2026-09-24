@@ -67,6 +67,8 @@ Everything in the superseded spec except the naming mechanism:
 - **`getStackAncestors()` is scoped to one tablar.** Resolution through a key index cannot reach another tablar's items by construction. The association-based version could report a cross-tablar ancestor, which never rendered anyway, so the reach is dropped rather than reproduced.
 - **`present` means absent from the grid, not absent from the layout maths.** `DynamicGridItem.present` participates in redistribution because that control reflows. `Tablar` and `AdvancedTablar` have fixed grids with authored positions, so a non-present item simply does not take part: not rendered, not a collision occupant, not a drop target, not reachable by keyboard.
 - **A non-present container hides its subtree.** Its inner frame is not rendered, so its children have nowhere to render. They do not fall back to the root frame, because their `stackParentKey` still names a parent and root-level placement is not what the data says.
+- **A cross-frame drop onto a taken cell is an exchange, not a refusal.** The superseded spec left this `blocked`, which made a container look full when the gesture had an obvious meaning: the two items trade places. The dragged item takes the contested cell, the occupant takes the slot being vacated, and both `stackParentKey` values are rewritten. The action stays `stack` / `unstack` rather than gaining a member, because it names where the dragged item ends up and the occupant destination already has a carrier in `displacedPlacements`.
+- **The exchange is narrower than a within-frame swap, deliberately.** Exactly one occupant, and it has to fit the vacated slot as-is. Within a frame the displacement search may relocate an occupant, because the user is looking at that frame and can see where things went. The vacated slot is in a frame the gesture never pointed at, so a search there would move an item the user is not watching; a failed fit stays `blocked` instead.
 - **The renderer position warning covers the range, not the nullness.** By the time the renderer runs, a `null` bound into `column` has already become `1` through `validateProperty`. The renderer can only detect a value at or below zero, and that is what it warns on. `present` is the mechanism for the null case, and the two are documented together so the pairing is not left for a consumer to discover.
 
 ## Public API
@@ -265,6 +267,5 @@ Refresh during a gesture, per the open question: a list-binding refresh landing 
 - `rotation` on `Tablar`. Still a deliberate exclusion. The chooser heuristic gains the consequence instead: a model-supplied frame orientation requires `AdvancedTablar`.
 - A `columnOffset` / `rowOffset` property or a `positionOrigin` enum.
 - Deriving `innerColumns` / `innerRows` from the outer spans. It would make every multi-cell item a container, which collapses the atomic-versus-container distinction the whole frame model rests on.
-- Cross-frame swap. Unchanged from the superseded spec.
 - Clamping or repositioning an out-of-range item. The renderer warns; correcting the data is the consumer's.
 - Keeping `stackParent` as a deprecated alias.

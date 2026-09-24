@@ -166,7 +166,9 @@ QUnit.test(
 		const [dragged, displaced] = advancedtablar.getItems();
 
 		const internals = advancedtablar as unknown as UpdatePositionsInternals;
-		internals._updateItemPositions(dragged, 2, 1, [{ item: displaced, column: 1, row: 1 }]);
+		internals._updateItemPositions(dragged, 2, 1, [
+			{ item: displaced, column: 1, row: 1, parent: null },
+		]);
 
 		const rows = model.getProperty("/HandlingUnitItem") as HuItemFixture[];
 		assert.strictEqual(

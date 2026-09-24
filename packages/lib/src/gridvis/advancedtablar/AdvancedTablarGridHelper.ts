@@ -4,6 +4,13 @@ import type PlacementMode from "./PlacementMode";
 import type { DisplacementPlacement } from "./AdvancedTablar";
 
 /**
+ * Where one displaced item lands inside a frame. Frame-relative geometry
+ * only: which frame that is belongs to the control, which stamps `parent`
+ * onto the result before it reaches a consumer.
+ */
+export type PlacementGeometry = Omit<DisplacementPlacement, "parent">;
+
+/**
  * Map pixel coordinates to a grid cell position, accounting for rotation
  * and the actual computed track sizes of the rendered CSS Grid.
  *
@@ -578,7 +585,7 @@ const MULTI_DISPLACEMENT_STATE_CAP = 50;
  */
 export function findMultiItemDisplacement(
 	options: FindMultiItemDisplacementOptions,
-): DisplacementPlacement[] | null {
+): PlacementGeometry[] | null {
 	const {
 		draggedNewRect,
 		draggedSourceRect,
@@ -684,8 +691,8 @@ function tileIntoSourceRect(
 	ordered: OrderedItem[],
 	source: GridRect,
 	draggedNewRect: GridRect,
-): DisplacementPlacement[] | null {
-	const placed: DisplacementPlacement[] = [];
+): PlacementGeometry[] | null {
+	const placed: PlacementGeometry[] = [];
 	for (const o of ordered) {
 		const { item, spans } = o;
 		let chosen: { column: number; row: number } | null = null;
@@ -721,7 +728,7 @@ function overlapsPlaced(
 	r: number,
 	cs: number,
 	rs: number,
-	placed: DisplacementPlacement[],
+	placed: PlacementGeometry[],
 ): boolean {
 	for (const p of placed) {
 		const pSpans = p.item.getEffectiveSpans();
@@ -742,8 +749,8 @@ function tryGreedy(
 	maxColumns: number,
 	maxRows: number,
 	otherItems: AdvancedTablarItem[],
-): DisplacementPlacement[] | null {
-	const placed: DisplacementPlacement[] = [];
+): PlacementGeometry[] | null {
+	const placed: PlacementGeometry[] = [];
 	for (const o of ordered) {
 		const candidates = candidatesForItem(
 			o,
@@ -764,14 +771,14 @@ function tryGreedy(
 function tryBacktrack(
 	ordered: OrderedItem[],
 	index: number,
-	placed: DisplacementPlacement[],
+	placed: PlacementGeometry[],
 	draggedNewRect: GridRect,
 	draggedSourceRect: GridRect,
 	maxColumns: number,
 	maxRows: number,
 	otherItems: AdvancedTablarItem[],
 	visited: { count: number },
-): DisplacementPlacement[] | null {
+): PlacementGeometry[] | null {
 	if (index >= ordered.length) return placed.slice();
 	if (visited.count >= MULTI_DISPLACEMENT_STATE_CAP) return null;
 	const o = ordered[index];
@@ -808,7 +815,7 @@ function tryBacktrack(
 
 function candidatesForItem(
 	o: OrderedItem,
-	placed: DisplacementPlacement[],
+	placed: PlacementGeometry[],
 	draggedNewRect: GridRect,
 	draggedSourceRect: GridRect,
 	maxColumns: number,
@@ -847,12 +854,12 @@ function candidatesForItem(
 }
 
 function restoreOriginalOrder(
-	placements: DisplacementPlacement[],
+	placements: PlacementGeometry[],
 	originalItems: AdvancedTablarItem[],
-): DisplacementPlacement[] {
-	const byId = new Map<string, DisplacementPlacement>();
+): PlacementGeometry[] {
+	const byId = new Map<string, PlacementGeometry>();
 	for (const p of placements) byId.set(p.item.getId(), p);
-	const result: DisplacementPlacement[] = [];
+	const result: PlacementGeometry[] = [];
 	for (const it of originalItems) {
 		const p = byId.get(it.getId());
 		if (p) result.push(p);

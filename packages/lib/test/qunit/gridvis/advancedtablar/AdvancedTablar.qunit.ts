@@ -6322,6 +6322,149 @@ QUnit.test(
 	},
 );
 
+// A cross-frame drop onto a taken cell is an exchange: the dragged item
+// takes the cell, the occupant takes the slot being vacated, frame
+// included. The action still names where the dragged item ends up.
+const exchangeFixture = (settings?: Partial<$AdvancedTablarSettings>) => {
+	const container = createItem({
+		key: "c",
+		column: 2,
+		row: 1,
+		columnSpan: 2,
+		rowSpan: 2,
+		innerColumns: 2,
+		innerRows: 2,
+	});
+	const child = createItem({ key: "child", column: 1, row: 1 });
+	const dragged = createItem({ key: "d", column: 1, row: 1 });
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		dragDropEnabled: true,
+		dropSwapEnabled: true,
+		swapMode: "Single",
+		items: [container, child, dragged],
+		...settings,
+	});
+	child.setStackParentKey(container.getKey());
+	return { t, container, child, dragged };
+};
+
+QUnit.test("stack onto an occupied inner cell exchanges with the child", async (assert: Assert) => {
+	const { t, container, child, dragged } = exchangeFixture();
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const resolved = resolveDropInternals(t)._resolveDropAction(
+		dragged,
+		1,
+		1,
+		{ columnSpan: 1, rowSpan: 1 },
+		container,
+	);
+	assert.strictEqual(resolved.action, "stack", "the action still names where the drag lands");
+	assert.strictEqual(resolved.displacedPlacements.length, 1, "one displaced item");
+	const placement = resolved.displacedPlacements[0];
+	assert.strictEqual(placement.item, child, "the inner occupant is displaced");
+	assert.strictEqual(placement.parent, null, "it takes the root frame the drag came from");
+	assert.strictEqual(placement.column, 1, "at the vacated column");
+	assert.strictEqual(placement.row, 1, "at the vacated row");
+	t.destroy();
+});
+
+QUnit.test("unstack onto an occupied root cell exchanges", async (assert: Assert) => {
+	const { t, container, child, dragged } = exchangeFixture();
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const resolved = resolveDropInternals(t)._resolveDropAction(
+		child,
+		1,
+		1,
+		{ columnSpan: 1, rowSpan: 1 },
+		null,
+	);
+	assert.strictEqual(resolved.action, "unstack", "the child leaves the container");
+	assert.strictEqual(resolved.displacedPlacements.length, 1, "one displaced item");
+	assert.strictEqual(resolved.displacedPlacements[0].item, dragged, "the root occupant moves");
+	assert.strictEqual(
+		resolved.displacedPlacements[0].parent,
+		container,
+		"into the container the child vacated",
+	);
+	t.destroy();
+});
+
+QUnit.test("the exchange is refused when the occupant cannot fit", async (assert: Assert) => {
+	// The dragged item sits in the last root column, so the two-wide child
+	// has nowhere to land once it swaps out.
+	const { t, container, dragged } = exchangeFixture();
+	dragged.setColumn(4);
+	dragged.setRow(3);
+	container.getStackChildren()[0].setColumnSpan(2);
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const resolved = resolveDropInternals(t)._resolveDropAction(
+		dragged,
+		1,
+		1,
+		{ columnSpan: 1, rowSpan: 1 },
+		container,
+	);
+	assert.strictEqual(resolved.action, "blocked", "no room for the counter-move, no exchange");
+	t.destroy();
+});
+
+QUnit.test("the exchange is refused with more than one occupant", async (assert: Assert) => {
+	const { t, container, dragged } = exchangeFixture();
+	const second = createItem({ key: "child2", column: 2, row: 1 });
+	t.addItem(second);
+	second.setStackParentKey(container.getKey());
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const resolved = resolveDropInternals(t)._resolveDropAction(
+		dragged,
+		1,
+		1,
+		{ columnSpan: 2, rowSpan: 1 },
+		container,
+	);
+	assert.strictEqual(resolved.action, "blocked", "two occupants have no single vacated slot");
+	t.destroy();
+});
+
+QUnit.test("a locked occupant refuses the exchange", async (assert: Assert) => {
+	const { t, container, child, dragged } = exchangeFixture();
+	child.setLocked(true);
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const resolved = resolveDropInternals(t)._resolveDropAction(
+		dragged,
+		1,
+		1,
+		{ columnSpan: 1, rowSpan: 1 },
+		container,
+	);
+	assert.strictEqual(resolved.action, "blocked", "a locked item is not displaced");
+	t.destroy();
+});
+
+QUnit.test(
+	"dropSwapEnabled=false keeps the occupied cross-frame cell blocked",
+	async (assert: Assert) => {
+		const { t, container, dragged } = exchangeFixture({ dropSwapEnabled: false });
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const resolved = resolveDropInternals(t)._resolveDropAction(
+			dragged,
+			1,
+			1,
+			{ columnSpan: 1, rowSpan: 1 },
+			container,
+		);
+		assert.strictEqual(resolved.action, "blocked", "the exchange is gated by dropSwapEnabled");
+		t.destroy();
+	},
+);
+
 QUnit.test("atomic target rejects with blocked", async (assert: Assert) => {
 	const atomic = createItem({ key: "atom", column: 1, row: 1 });
 	const dragged = createItem({ key: "d", column: 2, row: 1 });
@@ -7173,6 +7316,29 @@ QUnit.test("a stack drop reports both frame keys", async (assert: Assert) => {
 	);
 	assert.strictEqual(payload!.targetParent, pallet, "Control reference still carried alongside");
 	assert.strictEqual(loose.getStackParentKey(), "pallet", "Commit wrote the parent key");
+	tablar.destroy();
+});
+
+QUnit.test("a stack drop onto a taken cell trades the two items", async (assert: Assert) => {
+	const { tablar, carton, loose, innerGrid } = await createTray();
+	tablar.setDropSwapEnabled(true);
+	await nextUIUpdate();
+	let payload: Record<string, unknown> | null = null;
+	tablar.attachDrop((event) => {
+		payload = event.getParameters() as unknown as Record<string, unknown>;
+	});
+
+	// Inner (1,1) is the carton's cell, so the drop is cross-frame onto an
+	// occupied target: the loose item takes it, the carton takes the root
+	// cell the loose item is leaving.
+	dropAt(tablar, loose, cellCentre(innerGrid, 1, 1, 2, 2));
+
+	assert.strictEqual(payload!.action, "stack", "still named for where the drag landed");
+	assert.strictEqual(loose.getStackParentKey(), "pallet", "the dragged item joined the pallet");
+	assert.strictEqual(loose.getColumn(), 1, "at the contested inner column");
+	assert.strictEqual(carton.getStackParentKey(), "TRAY-1", "the carton left the pallet");
+	assert.strictEqual(carton.getColumn(), 4, "into the vacated root column");
+	assert.strictEqual(carton.getRow(), 1, "and the vacated root row");
 	tablar.destroy();
 });
 

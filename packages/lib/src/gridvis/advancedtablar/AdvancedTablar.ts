@@ -67,6 +67,13 @@ export interface DisplacementPlacement {
 	column: number;
 	/** 1-based destination row. */
 	row: number;
+	/**
+	 * The frame `column` / `row` are stated in: the container item that
+	 * hosts the destination, or `null` for the root grid. Same frame the
+	 * item was already in for a within-frame swap; the frame the dragged
+	 * item vacated when a cross-frame drop resolved as an exchange.
+	 */
+	parent: AdvancedTablarItem | null;
 }
 
 /**
@@ -2816,11 +2823,15 @@ export default class AdvancedTablar extends Control {
 
 		if (resolved.action === "stack" || resolved.action === "unstack") {
 			if (autoUpdate) {
-				// The three writes batch into one render through UI5
-				// invalidation merging, as on the move/swap commit path.
+				// The writes batch into one render through UI5 invalidation
+				// merging, as on the move/swap commit path.
 				draggedControl.setStackParentKey(this._frameKey(resolved.targetParent));
-				draggedControl.setProperty("column", targetCol);
-				draggedControl.setProperty("row", targetRow);
+				this._updateItemPositions(
+					draggedControl,
+					targetCol,
+					targetRow,
+					resolved.displacedPlacements,
+				);
 			}
 			return {
 				result: {
@@ -2830,7 +2841,7 @@ export default class AdvancedTablar extends Control {
 							? "Stacked into target frame"
 							: "Unstacked to root frame",
 				},
-				committedPlacements: [],
+				committedPlacements: resolved.displacedPlacements,
 			};
 		}
 
@@ -2869,6 +2880,10 @@ export default class AdvancedTablar extends Control {
 		}
 
 		for (const p of displacedPlacements) {
+			// A within-frame swap re-writes the frame it already had, which
+			// UI5 drops as an unchanged property. A cross-frame exchange is
+			// where this actually moves the item.
+			p.item.setStackParentKey(this._frameKey(p.parent));
 			p.item.setProperty("column", p.column);
 			p.item.setProperty("row", p.row);
 		}
@@ -3615,27 +3630,25 @@ export default class AdvancedTablar extends Control {
 
 		let action: DropAction = "blocked";
 		let displacedPlacements: DisplacementPlacement[] = [];
+		// A cross-frame drop is named for where the dragged item lands,
+		// whether or not the cell was free: an exchange still stacks.
+		const crossFrameAction: DropAction = targetParent === null ? "unstack" : "stack";
 
 		if (collision.fits) {
-			action = isCrossFrame ? (targetParent === null ? "unstack" : "stack") : "move";
-		} else if (
-			!isCrossFrame &&
-			this.getDropSwapEnabled() &&
-			collision.occupyingItems.length >= 1
-		) {
-			// Within-frame swap. Cross-frame swaps are not supported: a
-			// stack drop onto a fully-occupied inner frame is "blocked",
-			// not a swap with the displaced child.
-			const placements = this._findDisplacement(
-				draggedItem,
-				targetCol,
-				targetRow,
-				draggedSpans,
-				collision.occupyingItems,
-				frame,
-			);
+			action = isCrossFrame ? crossFrameAction : "move";
+		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length >= 1) {
+			const placements = isCrossFrame
+				? this._findCrossFrameExchange(draggedItem, collision.occupyingItems)
+				: this._findDisplacement(
+						draggedItem,
+						targetCol,
+						targetRow,
+						draggedSpans,
+						collision.occupyingItems,
+						frame,
+					);
 			if (placements !== null) {
-				action = "swap";
+				action = isCrossFrame ? crossFrameAction : "swap";
 				displacedPlacements = placements;
 			}
 		}
@@ -3648,7 +3661,7 @@ export default class AdvancedTablar extends Control {
 			collision.occupyingItems,
 			displacedPlacements,
 		);
-		if (action !== "swap") displacedPlacements = [];
+		if (action === "blocked") displacedPlacements = [];
 
 		return {
 			action,
@@ -3677,6 +3690,51 @@ export default class AdvancedTablar extends Control {
 		return (
 			targetParent === draggedItem || targetParent.getStackAncestors().includes(draggedItem)
 		);
+	}
+
+	/**
+	 * The counter-move that turns a cross-frame drop onto a taken cell into
+	 * an exchange instead of a refusal: the occupant takes the slot the
+	 * dragged item is vacating, frame included, so the two items trade
+	 * places across the frame boundary.
+	 *
+	 * Deliberately narrower than the within-frame search. Exactly one
+	 * occupant can be exchanged, because the dragged item vacates exactly
+	 * one slot and a multi-occupant target has no second place to put the
+	 * rest; and the occupant has to fit that slot as-is, with no relocation
+	 * search, because the slot is in a frame the gesture never pointed at.
+	 * Anything else stays `"blocked"`.
+	 */
+	private _findCrossFrameExchange(
+		draggedItem: AdvancedTablarItem,
+		occupyingItems: AdvancedTablarItem[],
+	): DisplacementPlacement[] | null {
+		if (occupyingItems.length !== 1) return null;
+		const occupant = occupyingItems[0];
+		if (occupant.getLocked()) return null;
+
+		const sourceFrame = this._getFrameOf(draggedItem);
+		const occSpans = occupant.getEffectiveSpans();
+		const { fits } = checkCollision(
+			draggedItem.getColumn(),
+			draggedItem.getRow(),
+			occSpans.columnSpan,
+			occSpans.rowSpan,
+			sourceFrame.columns,
+			sourceFrame.rows,
+			sourceFrame.items,
+			draggedItem.getId(),
+		);
+		if (!fits) return null;
+
+		return [
+			{
+				item: occupant,
+				column: draggedItem.getColumn(),
+				row: draggedItem.getRow(),
+				parent: sourceFrame.parent,
+			},
+		];
 	}
 
 	/**
@@ -3712,11 +3770,13 @@ export default class AdvancedTablar extends Control {
 				frame,
 			);
 			if (swapPos === null) return null;
-			return [{ item: occItem, column: swapPos.column, row: swapPos.row }];
+			return [
+				{ item: occItem, column: swapPos.column, row: swapPos.row, parent: frame.parent },
+			];
 		}
 
 		const sourceSpans = draggedItem.getEffectiveSpans();
-		return findMultiItemDisplacement({
+		const placements = findMultiItemDisplacement({
 			draggedNewRect: {
 				column: targetCol,
 				row: targetRow,
@@ -3736,6 +3796,9 @@ export default class AdvancedTablar extends Control {
 			draggedItemId: draggedItem.getId(),
 			placementMode: this.getPlacementMode(),
 		});
+		// The search works in frame-relative geometry; naming the frame is
+		// this side's job. A within-frame swap never leaves `frame`.
+		return placements?.map((p) => ({ ...p, parent: frame.parent })) ?? null;
 	}
 
 	/**
