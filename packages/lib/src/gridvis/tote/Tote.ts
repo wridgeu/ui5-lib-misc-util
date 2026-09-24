@@ -403,7 +403,7 @@ export default class Tote extends Control {
 	private _findFocusedSegment(): ToteSegment | null {
 		const active = document.activeElement as HTMLElement | null;
 		if (!active) return null;
-		const segmentEl = active.closest?.("[data-tote-key]") as HTMLElement | null;
+		const segmentEl = active.closest("[data-tote-key]") as HTMLElement | null;
 		if (!segmentEl) return null;
 		const key = segmentEl.getAttribute("data-tote-key") ?? "";
 		return this.getSegments().find((s) => s.getKey() === key) ?? null;

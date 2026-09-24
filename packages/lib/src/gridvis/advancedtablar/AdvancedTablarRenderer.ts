@@ -525,7 +525,6 @@ const AdvancedTablarRenderer = {
 		const rotation = control.getRotation();
 		const controlId = control.getId();
 
-		// For 90/270 rotation, swap physical rows and columns
 		const isRotated = rotation === 90 || rotation === 270;
 		const physicalCols = isRotated ? rows : columns;
 		const physicalRows = isRotated ? columns : rows;
@@ -553,7 +552,7 @@ const AdvancedTablarRenderer = {
 		// Only root-frame items render here; a stacked child renders inside
 		// its parent's inner frame, reached through `renderContainerBody`.
 		const cellContext: CellRenderContext = {
-			gap: control.getGap(),
+			gap,
 			isSharp: control.getCornerShape() === "Sharp",
 			resizeEnabled: control.getResizeEnabled(),
 			tabStop: control._getRendererApi()._getFocusedItem() ?? rootItems[0] ?? null,

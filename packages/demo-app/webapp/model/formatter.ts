@@ -146,7 +146,7 @@ const TRAY_ORIENTATIONS: Record<string, number> = {
 export function trayRotation(orientation: string | null | undefined): number {
 	// Own keys only. The field is backend-supplied `Edm.String(40)`, so a
 	// value like "toString" would otherwise resolve to the inherited
-	// prototype member, which is not nullish and so survives `?? 0`.
+	// prototype member and reach a numeric property as a function.
 	const key = orientation ?? "";
 	return Object.hasOwn(TRAY_ORIENTATIONS, key) ? TRAY_ORIENTATIONS[key] : 0;
 }

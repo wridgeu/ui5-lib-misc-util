@@ -9,7 +9,7 @@ import type FillScope from "./FillScope";
  * can map rects back to UI5 elements after `calculateLayout`.
  *
  * Only `gridX` and `gridY` are required; they identify the cell. Every
- * other field is honestly optional because the engine defaults them at
+ * other field is optional because the engine defaults them at
  * Phase 0:
  *
  * - `spanX` / `spanY` default to `1` (single-cell footprint)

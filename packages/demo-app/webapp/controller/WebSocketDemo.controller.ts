@@ -371,7 +371,7 @@ export default class WebSocketDemo extends BaseController {
 
 	/**
 	 * Parses a comma-separated `key:value, key:value` string into a record.
-	 * Empty input or malformed entries return undefined.
+	 * Malformed entries are skipped; returns undefined when none remain.
 	 */
 	private _parsePcpFields(input: string): Record<string, string> | undefined {
 		const trimmed = input.trim();

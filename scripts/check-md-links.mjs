@@ -129,7 +129,6 @@ for (const file of files) {
 		}
 		// File (+ optional anchor)
 		const [relPath, anchor] = target.split("#");
-		// Strip query string if present
 		const cleanPath = relPath.split("?")[0];
 		if (!cleanPath) {
 			// Empty path but had #; treat as malformed

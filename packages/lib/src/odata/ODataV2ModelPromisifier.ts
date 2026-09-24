@@ -238,7 +238,6 @@ class ODataV2ModelPromisifier extends BaseObject {
 		super();
 		this._model = model;
 
-		// Register deferred group if not already present
 		const deferredGroups = this._model.getDeferredGroups();
 		if (!deferredGroups.includes(ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING)) {
 			this._model.setDeferredGroups([

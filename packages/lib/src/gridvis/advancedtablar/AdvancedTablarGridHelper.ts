@@ -212,13 +212,11 @@ export function checkCollision(
 		return { fits: false, occupyingItems: [] };
 	}
 
-	// Find overlapping items
 	const occupyingItems: AdvancedTablarItem[] = [];
 	for (const item of existingItems) {
 		if (excludeId && item.getId() === excludeId) continue;
 
 		const spans = item.getEffectiveSpans();
-		// Check if rectangles overlap
 		const noOverlap =
 			item.getColumn() >= column + columnSpan ||
 			column >= item.getColumn() + spans.columnSpan ||

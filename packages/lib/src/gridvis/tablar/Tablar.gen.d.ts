@@ -92,9 +92,9 @@ declare module "./Tablar" {
 
         /**
          * Whether a committed drop writes the new positions onto the
-        items. Default `true`, the behavior this control has always
-        had: the dragged item and any displaced occupant get
-        `setColumn` / `setRow` as soon as the drop resolves.
+        items. Default `true`: the dragged item and any displaced
+        occupant get `setColumn` / `setRow` as soon as the drop
+        resolves.
         
         Set `false` when the bound entity is not updatable. The
         `dropRequested` and `drop` events still fire with the
@@ -596,9 +596,9 @@ declare module "./Tablar" {
          * Gets current value of property "dragDropAutoUpdate".
          *
          * Whether a committed drop writes the new positions onto the
-        items. Default `true`, the behavior this control has always
-        had: the dragged item and any displaced occupant get
-        `setColumn` / `setRow` as soon as the drop resolves.
+        items. Default `true`: the dragged item and any displaced
+        occupant get `setColumn` / `setRow` as soon as the drop
+        resolves.
         
         Set `false` when the bound entity is not updatable. The
         `dropRequested` and `drop` events still fire with the
@@ -616,9 +616,9 @@ declare module "./Tablar" {
          * Sets a new value for property "dragDropAutoUpdate".
          *
          * Whether a committed drop writes the new positions onto the
-        items. Default `true`, the behavior this control has always
-        had: the dragged item and any displaced occupant get
-        `setColumn` / `setRow` as soon as the drop resolves.
+        items. Default `true`: the dragged item and any displaced
+        occupant get `setColumn` / `setRow` as soon as the drop
+        resolves.
         
         Set `false` when the bound entity is not updatable. The
         `dropRequested` and `drop` events still fire with the

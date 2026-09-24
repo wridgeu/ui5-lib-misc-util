@@ -1134,8 +1134,6 @@ export default class MessageHandler extends MessageProcessor {
 	}
 
 	private _displaySingle(message: Message, displayMode: MessageDisplayMode): void {
-		// Messages sourced from messageChange already carry backend-resolved
-		// text; no extra resolution step needed.
 		const text = message.getMessage();
 		// getType() widens to `MessageType | keyof typeof MessageType`; the
 		// string values are identical so a direct cast is runtime-safe.

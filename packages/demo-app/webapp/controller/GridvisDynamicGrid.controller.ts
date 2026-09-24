@@ -187,7 +187,7 @@ export default class GridvisDynamicGrid extends BaseController {
 
 	private _loadPreset(preset: Preset): void {
 		const model = this._model();
-		// Arrays must be set via setProperty (see note at line ~84).
+		// Arrays must be set via setProperty (see onInit).
 		model.setProperty(
 			"/items",
 			preset.items.map((it) => ({ ...it })),

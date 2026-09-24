@@ -2,7 +2,7 @@
  * How many items may be displaced by a single swap-drop.
  *
  * - `Single`: only swaps where the dragged item collides with exactly one
- *   other item are allowed. This is the historical behavior.
+ *   other item are allowed.
  * - `Multi`: any collision count is eligible; all displaced items are
  *   relocated together. Paired with {@link PlacementMode}:
  *   - `Strict` + `Multi` requires all displaced items to tile exactly within

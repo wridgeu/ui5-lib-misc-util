@@ -23,7 +23,7 @@ export interface WebSocketServiceSettings extends RetryStrategySettings {
 	 * that close before this threshold are treated as failed reconnect attempts
 	 * (counter accumulates toward `maxAttempts`). Default: 1000.
 	 *
-	 * Set to `0` to restore the legacy "reset on every open" behavior; this is
+	 * Set to `0` to reset on every open instead; this is
 	 * almost never what you want for production use, but can be useful for
 	 * test scenarios that don't tolerate the deferred reset.
 	 */
@@ -599,8 +599,7 @@ export default class WebSocketService extends EventProvider {
 		// toward maxAttempts. Without this guard, peers that accept the
 		// WebSocket handshake but immediately terminate would loop forever,
 		// because every retry's open event would reset the counter back to
-		// zero. Set stabilityThreshold to 0 to restore the legacy
-		// immediate-reset behavior.
+		// zero. stabilityThreshold 0 resets immediately.
 		if (this._stabilityThreshold === 0) {
 			this._retryStrategy.reset();
 			return;

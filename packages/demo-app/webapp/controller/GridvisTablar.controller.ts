@@ -17,9 +17,6 @@ import BaseController from "./BaseController";
 
 type NoDropZoneMode = "" | "filter" | "placeholder";
 
-/**
- * @namespace demo.util.app.controller
- */
 interface TablarItemSpec {
 	key: string;
 	column: number;
@@ -32,6 +29,9 @@ interface TablarItemSpec {
 	locked?: boolean;
 }
 
+/**
+ * @namespace demo.util.app.controller
+ */
 export default class GridvisTablar extends BaseController {
 	private static readonly NO_DROP_CELLS: ReadonlyArray<{ col: number; row: number }> = [
 		{ col: 3, row: 3 },

@@ -23,9 +23,6 @@ import BaseController from "./BaseController";
 
 type NoDropZoneMode = "" | "filter" | "placeholder";
 
-/**
- * @namespace demo.util.app.controller
- */
 interface AdvancedTablarItemSpec {
 	key: string;
 	column: number;
@@ -38,6 +35,9 @@ interface AdvancedTablarItemSpec {
 	locked?: boolean;
 }
 
+/**
+ * @namespace demo.util.app.controller
+ */
 export default class GridvisAdvancedTablar extends BaseController {
 	private static readonly NO_DROP_CELLS: ReadonlyArray<{ col: number; row: number }> = [
 		{ col: 3, row: 3 },
@@ -224,10 +224,9 @@ export default class GridvisAdvancedTablar extends BaseController {
 		const newResizable = playgroundModel.getProperty("/selectedItemResizable") as boolean;
 		const advancedtablar = this._activeTablar();
 		const item = advancedtablar.getItems().find((it) => it.getKey() === key);
-		if (item) {
-			item.setResizable(newResizable);
-			this.logEvent(`Resizable ${newResizable ? "on" : "off"} for ${key}`);
-		}
+		if (!item) return;
+		item.setResizable(newResizable);
+		this.logEvent(`Resizable ${newResizable ? "on" : "off"} for ${key}`);
 	}
 
 	public onInfoPress(event: Button$PressEvent, popoverId: string): void {
@@ -375,10 +374,8 @@ export default class GridvisAdvancedTablar extends BaseController {
 	private _syncMuteFocusHover(): void {
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
 		const enabled = playgroundModel.getProperty("/muteFocusHover") === true;
-		const main = this.byId("demoAdvancedTablar") as Control | undefined;
-		const custom = this.byId("demoAdvancedTablarCustom") as Control | undefined;
-		for (const target of [main, custom]) {
-			if (!target) continue;
+		for (const id of ["demoAdvancedTablar", "demoAdvancedTablarCustom"]) {
+			const target = this.byId(id) as Control;
 			if (enabled) {
 				target.addStyleClass("demoMuteFocusHover");
 			} else {

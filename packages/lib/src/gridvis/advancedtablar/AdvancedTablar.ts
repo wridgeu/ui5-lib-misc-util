@@ -138,6 +138,9 @@ const REDUCED_MOTION_MEDIA =
 		? window.matchMedia("(prefers-reduced-motion: reduce)")
 		: null;
 
+/** Log component for this control's diagnostics, shared with its renderer. */
+const LOG_COMPONENT = "ui5.misc.util.gridvis.advancedtablar.AdvancedTablar";
+
 /**
  * Max Manhattan distance a rotation operation may shift the rotating item
  * under `placementMode = "NearestFit"`. Rotation changes orientation and
@@ -151,9 +154,6 @@ const REDUCED_MOTION_MEDIA =
  * implicit rule in Tetris SRS wall kicks: the allowed shift is roughly half
  * the piece's own bounding box, never less than 2.
  */
-/** Log component for this control's diagnostics, shared with its renderer. */
-const LOG_COMPONENT = "ui5.misc.util.gridvis.advancedtablar.AdvancedTablar";
-
 function rotationNearestFitCap(columnSpan: number, rowSpan: number): number {
 	return Math.max(2, Math.ceil(Math.max(columnSpan, rowSpan) / 2));
 }
@@ -1020,8 +1020,8 @@ export default class AdvancedTablar extends Control {
 	 * The focus reference is deliberately left alone. `updateAggregation`
 	 * reuses the existing item clones and only re-sets their binding
 	 * contexts, so the focused cell is normally still rendered afterwards;
-	 * dropping the reference here handed the tab stop to the first root
-	 * item and made the next arrow key navigate from there.
+	 * dropping the reference here would hand the tab stop to the first root
+	 * item and make the next arrow key navigate from there.
 	 * `onAfterRendering` drops it if this particular item did go away,
 	 * which is the case that actually needs handling.
 	 *
@@ -2706,17 +2706,6 @@ export default class AdvancedTablar extends Control {
 	}
 
 	/**
-	 * Resolves the drop point to a destination cell and frame, or `null`
-	 * when the release is not a drop on a cell (no start position, no grid,
-	 * or outside the frame's tracks, matching `_onDragOver`, which paints no
-	 * indicator there).
-	 *
-	 * Offset compensation keeps a multi-cell item anchored where the user
-	 * grabbed it, and only applies within one frame: across frames the
-	 * source rect lives in a different coordinate space, so the offset is
-	 * dropped and the item lands where the cursor is.
-	 */
-	/**
 	 * Maps a viewport point to a cell in whichever frame lies under it,
 	 * together with that frame's container (`null` for the root frame).
 	 * Falls back to the root grid when the point misses every frame, which
@@ -2751,11 +2740,11 @@ export default class AdvancedTablar extends Control {
 
 	/** The element a frame renders into: the root grid, or a container's inner grid. */
 	private _frameGridEl(parent: AdvancedTablarItem | null): HTMLElement | null {
-		if (!parent) return (this._getGridDomRef() ?? null) as HTMLElement | null;
+		if (!parent) return this._getGridDomRef();
 		return (
-			((parent.getDomRef() as HTMLElement | null)?.querySelector(
-				':scope > [data-advancedtablar-grid="inner"]',
-			) as HTMLElement | null) ?? null
+			parent
+				.getDomRef()
+				?.querySelector<HTMLElement>(':scope > [data-advancedtablar-grid="inner"]') ?? null
 		);
 	}
 
@@ -2776,10 +2765,7 @@ export default class AdvancedTablar extends Control {
 		row: number;
 		inTracks: boolean;
 	} | null {
-		const el =
-			gridEl ??
-			this._frameGridEl(parent) ??
-			((this._getGridDomRef() ?? null) as HTMLElement | null);
+		const el = gridEl ?? this._frameGridEl(parent) ?? this._getGridDomRef();
 		if (!el) return null;
 		// The cached tracks describe the root grid only; an inner frame
 		// relayouts as its children resize, so re-read it on the spot.
@@ -2792,6 +2778,17 @@ export default class AdvancedTablar extends Control {
 		return { parent, column: pos.column, row: pos.row, inTracks: pos.inTracks };
 	}
 
+	/**
+	 * Resolves the drop point to a destination cell and frame, or `null`
+	 * when the release is not a drop on a cell (no start position, no grid,
+	 * or outside the frame's tracks, matching `_onDragOver`, which paints no
+	 * indicator there).
+	 *
+	 * Offset compensation keeps a multi-cell item anchored where the user
+	 * grabbed it, and only applies within one frame: across frames the
+	 * source rect lives in a different coordinate space, so the offset is
+	 * dropped and the item lands where the cursor is.
+	 */
 	private _resolveDropCell(
 		dragSession: DragSession,
 		browserEvent: MouseEvent,
@@ -3071,14 +3068,10 @@ export default class AdvancedTablar extends Control {
 		const isHorizontal = deltaCol !== 0;
 		if (isVertical === isHorizontal) return;
 
-		// Resolve the focused item: prefer the explicit reference; fall
-		// back to the first root item so initial keyboard input from a
+		// Fall back to the first root item so initial keyboard input from a
 		// freshly-mounted grid (no prior focus) doesn't no-op.
-		let focused = this._focusedItem;
-		if (!focused) {
-			focused = this._getVisibleItems()[0];
-			if (!focused) return;
-		}
+		const focused = this._focusedItem ?? this._getVisibleItems()[0];
+		if (!focused) return;
 
 		// Down-arrow on a non-empty container drills into its inner
 		// frame regardless of position within the parent frame. Per the
@@ -3110,23 +3103,22 @@ export default class AdvancedTablar extends Control {
 		// At the edge of an inner frame, Up/Left/Right cross out into
 		// the parent frame. Down does not cross; the gesture is for
 		// drilling in, not climbing out.
-		if (frame.parent && (deltaRow < 0 || isHorizontal)) {
-			const parent = frame.parent;
-			if (deltaRow < 0) {
-				// Up at the top edge of an inner frame: focus the parent cell.
-				this._focusItemRef(parent);
-				return;
-			}
-			// Left/Right at the side edge of an inner frame: try the
-			// parent cell's neighbour in the same direction within the
-			// parent's own frame. If the parent is itself nested and at
-			// the edge of its frame, this re-scan returns null and the
-			// caller falls through to no-op.
-			const parentFrame = this._getFrameOf(parent);
-			const acrossParent = this._scanInFrame(parent, parentFrame, deltaCol, deltaRow);
-			if (acrossParent) {
-				this._focusItemRef(acrossParent);
-			}
+		const parent = frame.parent;
+		if (!parent || deltaRow > 0) return;
+		if (deltaRow < 0) {
+			// Up at the top edge of an inner frame: focus the parent cell.
+			this._focusItemRef(parent);
+			return;
+		}
+		// Left/Right at the side edge of an inner frame: try the
+		// parent cell's neighbour in the same direction within the
+		// parent's own frame. If the parent is itself nested and at
+		// the edge of its frame, this re-scan returns null and the
+		// caller falls through to no-op.
+		const parentFrame = this._getFrameOf(parent);
+		const acrossParent = this._scanInFrame(parent, parentFrame, deltaCol, deltaRow);
+		if (acrossParent) {
+			this._focusItemRef(acrossParent);
 		}
 	}
 
@@ -3215,14 +3207,13 @@ export default class AdvancedTablar extends Control {
 	onsapspace(event: jQuery.Event & MarkedEvent): void {
 		if (event.isMarked?.() || !this._isCellEvent(event)) return;
 		event.preventDefault();
+		const keyboardEvent = event.originalEvent as KeyboardEvent | undefined;
 
 		// Plain Space inside resize mode commits the proposed spans. Shift+Space
 		// is routed to `onsapspacemodifiers` and handles the toggle / commit
 		// itself; this branch covers the no-modifier commit path.
 		if (this._keyboardResizeState) {
-			this._executeKeyboardResizeCommit(
-				(event.originalEvent as KeyboardEvent | undefined) ?? undefined,
-			);
+			this._executeKeyboardResizeCommit(keyboardEvent);
 			return;
 		}
 
@@ -3231,7 +3222,6 @@ export default class AdvancedTablar extends Control {
 			return;
 		}
 
-		const keyboardEvent = (event.originalEvent as KeyboardEvent | undefined) ?? undefined;
 		// Space toggles: pick up if idle, drop if dragging
 		if (this._keyboardDragState) {
 			this._executeKeyboardDrop(keyboardEvent);
@@ -3988,7 +3978,7 @@ export default class AdvancedTablar extends Control {
 		if (event.isMarked?.()) return;
 		const target = event.target as HTMLElement | undefined;
 		if (!target) return;
-		const item = this._itemFromEventTarget(target ?? null);
+		const item = this._itemFromEventTarget(target);
 		if (!item) return;
 
 		this.firePress({
@@ -4143,11 +4133,7 @@ export default class AdvancedTablar extends Control {
 		if (!this._keyboardDragState) return;
 
 		const item = this._keyboardDragState.draggedItem;
-		const domRef = item.getDomRef();
-		if (domRef)
-			(domRef as HTMLElement).classList.remove(
-				"ui5MiscUtilAdvancedTablarCell--keyboardDragging",
-			);
+		item.getDomRef()?.classList.remove("ui5MiscUtilAdvancedTablarCell--keyboardDragging");
 
 		this._keyboardDragState = undefined;
 		this._removeDropIndicator();
@@ -4371,7 +4357,7 @@ export default class AdvancedTablar extends Control {
 		event.preventDefault();
 		event.stopPropagation();
 		const item = this._keyboardDragState.draggedItem;
-		this._cancelKeyboardDrag((event.originalEvent as KeyboardEvent | undefined) ?? undefined);
+		this._cancelKeyboardDrag(event.originalEvent as KeyboardEvent | undefined);
 		this._focusItemRef(item);
 		this._announce("ADVANCEDTABLAR_A11Y_DROP_CANCELLED");
 	}
@@ -4460,7 +4446,7 @@ export default class AdvancedTablar extends Control {
 			newRotation,
 			newColumn: newCol,
 			newRow: newRow,
-			browserEvent: (event.originalEvent as KeyboardEvent | undefined) ?? undefined,
+			browserEvent: event.originalEvent as KeyboardEvent | undefined,
 		});
 
 		if (!allowed) return;

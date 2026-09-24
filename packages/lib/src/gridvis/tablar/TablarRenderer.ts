@@ -266,7 +266,6 @@ const TablarRenderer = {
 			.style("gap", gap)
 			.openEnd();
 
-		// Render debug grid overlay when showGrid is enabled
 		if (control.getShowGrid()) {
 			rm.openStart("div", `${controlId}-debugGrid`)
 				.class("ui5MiscUtilTablarDebugGrid")
@@ -287,7 +286,6 @@ const TablarRenderer = {
 			rm.close("div");
 		}
 
-		// Render each item as a grid cell
 		const { _getFocusedItemIndex } = control._getRendererApi();
 		const focusedIdx = _getFocusedItemIndex();
 		items.forEach((item, idx) => {

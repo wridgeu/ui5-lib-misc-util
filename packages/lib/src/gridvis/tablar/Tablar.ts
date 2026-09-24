@@ -175,9 +175,9 @@ export default class Tablar extends Control {
 			dropSwapEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
 			/**
 			 * Whether a committed drop writes the new positions onto the
-			 * items. Default `true`, the behavior this control has always
-			 * had: the dragged item and any displaced occupant get
-			 * `setColumn` / `setRow` as soon as the drop resolves.
+			 * items. Default `true`: the dragged item and any displaced
+			 * occupant get `setColumn` / `setRow` as soon as the drop
+			 * resolves.
 			 *
 			 * Set `false` when the bound entity is not updatable. The
 			 * `dropRequested` and `drop` events still fire with the
@@ -791,7 +791,6 @@ export default class Tablar extends Control {
 		const x = this._toGridX(browserEvent.clientX, rect, geom);
 		const y = browserEvent.clientY - rect.top - geom.padTop;
 
-		// Compute grab position from cached start (stored in dragSession at dragstart)
 		const startPos = dragSession.getComplexData("tablarStartPos") as
 			| { column: number; row: number }
 			| undefined;
@@ -926,63 +925,54 @@ export default class Tablar extends Control {
 			return { action: "move" };
 		}
 
-		if (this.getDropSwapEnabled() && collision.occupyingItems.length === 1) {
-			const occItem = collision.occupyingItems[0];
-			if (occItem.getLocked()) {
-				return { action: "blocked" };
-			}
-			const otherItems = items.filter(
-				(it) => it.getId() !== draggedItem.getId() && it.getId() !== occItem.getId(),
-			);
-			const occCS = occItem.getColumnSpan();
-			const occRS = occItem.getRowSpan();
-			const srcCol = draggedItem.getColumn();
-			const srcRow = draggedItem.getRow();
-
-			// Find an anchor for the occupant such that its footprint
-			// contains the dragged's source cell. For a 1×1 occupant this
-			// is exactly the source; for multi-span occupants it's any
-			// anchor in the range (src - span + 1 … src). Prefer the
-			// literal anchor-swap (anchor = source) first, then shift.
-			const minAc = Math.max(1, srcCol - occCS + 1);
-			const maxAc = Math.min(srcCol, cols - occCS + 1);
-			const minAr = Math.max(1, srcRow - occRS + 1);
-			const maxAr = Math.min(srcRow, rows - occRS + 1);
-
-			const overlapsDraggedAt = (ac: number, ar: number): boolean => {
-				const overlapsCol = !(targetCol >= ac + occCS || ac >= targetCol + colSpan);
-				const overlapsRow = !(targetRow >= ar + occRS || ar >= targetRow + rowSpan);
-				return overlapsCol && overlapsRow;
-			};
-
-			// Search anchors, preferring ones closest to the literal swap.
-			const candidates: Array<{ col: number; row: number; dist: number }> = [];
-			for (let ar = minAr; ar <= maxAr; ar++) {
-				for (let ac = minAc; ac <= maxAc; ac++) {
-					const dist = Math.abs(srcCol - ac) + Math.abs(srcRow - ar);
-					candidates.push({ col: ac, row: ar, dist });
-				}
-			}
-			candidates.sort((a, b) => a.dist - b.dist);
-
-			for (const cand of candidates) {
-				if (overlapsDraggedAt(cand.col, cand.row)) continue;
-				const fit = checkCollision(
-					cand.col,
-					cand.row,
-					occCS,
-					occRS,
-					cols,
-					rows,
-					otherItems,
-				);
-				if (fit.fits) {
-					return { action: "swap", swapPos: { column: cand.col, row: cand.row } };
-				}
-			}
+		if (!this.getDropSwapEnabled() || collision.occupyingItems.length !== 1) {
 			return { action: "blocked" };
 		}
+		const occItem = collision.occupyingItems[0];
+		if (occItem.getLocked()) {
+			return { action: "blocked" };
+		}
+		const otherItems = items.filter(
+			(it) => it.getId() !== draggedItem.getId() && it.getId() !== occItem.getId(),
+		);
+		const occCS = occItem.getColumnSpan();
+		const occRS = occItem.getRowSpan();
+		const srcCol = draggedItem.getColumn();
+		const srcRow = draggedItem.getRow();
 
+		// Find an anchor for the occupant such that its footprint
+		// contains the dragged's source cell. For a 1×1 occupant this
+		// is exactly the source; for multi-span occupants it's any
+		// anchor in the range (src - span + 1 … src). Prefer the
+		// literal anchor-swap (anchor = source) first, then shift.
+		const minAc = Math.max(1, srcCol - occCS + 1);
+		const maxAc = Math.min(srcCol, cols - occCS + 1);
+		const minAr = Math.max(1, srcRow - occRS + 1);
+		const maxAr = Math.min(srcRow, rows - occRS + 1);
+
+		const overlapsDraggedAt = (ac: number, ar: number): boolean => {
+			const overlapsCol = !(targetCol >= ac + occCS || ac >= targetCol + colSpan);
+			const overlapsRow = !(targetRow >= ar + occRS || ar >= targetRow + rowSpan);
+			return overlapsCol && overlapsRow;
+		};
+
+		// Search anchors, preferring ones closest to the literal swap.
+		const candidates: Array<{ col: number; row: number; dist: number }> = [];
+		for (let ar = minAr; ar <= maxAr; ar++) {
+			for (let ac = minAc; ac <= maxAc; ac++) {
+				const dist = Math.abs(srcCol - ac) + Math.abs(srcRow - ar);
+				candidates.push({ col: ac, row: ar, dist });
+			}
+		}
+		candidates.sort((a, b) => a.dist - b.dist);
+
+		for (const cand of candidates) {
+			if (overlapsDraggedAt(cand.col, cand.row)) continue;
+			const fit = checkCollision(cand.col, cand.row, occCS, occRS, cols, rows, otherItems);
+			if (fit.fits) {
+				return { action: "swap", swapPos: { column: cand.col, row: cand.row } };
+			}
+		}
 		return { action: "blocked" };
 	}
 
@@ -1485,7 +1475,7 @@ export default class Tablar extends Control {
 		const colSpan = draggedItem.getColumnSpan();
 		const rowSpan = draggedItem.getRowSpan();
 
-		// Clamp to grid bounds
+		// The indicator stays put at the grid edge.
 		if (newCol < 1 || newCol + colSpan - 1 > cols) return;
 		if (newRow < 1 || newRow + rowSpan - 1 > rows) return;
 

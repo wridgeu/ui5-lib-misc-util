@@ -217,7 +217,7 @@ const ToteRenderer = {
 			});
 		}
 
-		// Occupancy map for empty-placeholder detection (1-based, size cols*rows).
+		// Occupancy map for empty-placeholder detection (1-based; index 0 unused).
 		const occupancy: boolean[][] = Array.from({ length: rows + 1 }, () =>
 			Array.from({ length: columns + 1 }, () => false),
 		);

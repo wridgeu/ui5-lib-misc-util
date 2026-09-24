@@ -92,8 +92,7 @@ const DynamicGridRenderer = {
 				bundle.getText("DYNAMICGRID_A11Y_EMPTY_POSITION", [String(gridX), String(gridY)]),
 			)
 			// Apply gap as a pixel inset on each side so adjacent cells don't
-			// visually butt up against each other. Matches the prototype's
-			// `gap` contract.
+			// visually butt up against each other.
 			.style("position", "absolute")
 			.style("left", `calc(${left}% + ${gap}px)`)
 			.style("top", `calc(${top}% + ${gap}px)`)
@@ -144,8 +143,7 @@ const DynamicGridRenderer = {
 		}
 		rm.style("position", "absolute");
 		// Apply gap as pixel inset on each side so adjacent cells don't
-		// visually butt up against each other. Matches the prototype's
-		// `gap` contract.
+		// visually butt up against each other.
 		rm.style("left", `calc(${left}% + ${gap}px)`);
 		rm.style("top", `calc(${top}% + ${gap}px)`);
 		rm.style("width", `calc(${width}% - ${gap * 2}px)`);

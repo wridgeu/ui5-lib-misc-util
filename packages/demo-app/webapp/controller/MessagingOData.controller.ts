@@ -94,8 +94,7 @@ interface IDispatchedEntry {
  * listens on that event, so the lifted header entries flow through the
  * standard display pipeline.
  *
- * Declared inside the controller module so the demo reads top-to-bottom;
- * if another scenario needs it we can promote to `model/` later.
+ * Declared inside the controller module so the demo reads top-to-bottom.
  */
 class DemoMessageParser extends ODataMessageParser {
 	public parse(

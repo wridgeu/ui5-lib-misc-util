@@ -4,7 +4,6 @@
 	// oxlint's own default is `correctness` only. The categories below plus the
 	// cherry-picked rules are what `npm run lint` enforces; `--deny-warnings`
 	// in the npm script turns anything left at warn level into a failure.
-	// `plugins` replaces the `--import-plugin` CLI flag the scripts used to pass.
 	"plugins": ["typescript", "unicorn", "oxc", "import", "promise"],
 	"categories": {
 		"correctness": "error",

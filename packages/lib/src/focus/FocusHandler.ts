@@ -152,24 +152,18 @@ export default class FocusHandler extends BaseObject {
 			logger.warning(`FocusHandler.force: could not resolve element "${String(element)}"`);
 			return;
 		}
-		if (!control.isFocusable()) {
-			logger.warning(
-				`FocusHandler.force: element "${control.getId()}" is not focusable (no DOM ref, blocked, or off-screen)`,
-			);
-			if (this._timeoutId !== null) {
-				clearTimeout(this._timeoutId);
-				this._timeoutId = null;
-			}
-			this._cancelPendingRender();
-			this._stack = [];
-			return;
-		}
 		if (this._timeoutId !== null) {
 			clearTimeout(this._timeoutId);
 			this._timeoutId = null;
 		}
 		this._cancelPendingRender();
 		this._stack = [];
+		if (!control.isFocusable()) {
+			logger.warning(
+				`FocusHandler.force: element "${control.getId()}" is not focusable (no DOM ref, blocked, or off-screen)`,
+			);
+			return;
+		}
 		this._applyFocus(control);
 	}
 
@@ -280,7 +274,6 @@ export default class FocusHandler extends BaseObject {
 			return element;
 		}
 
-		// Try view-scoped lookup first
 		const viewControl = this._view.byId(element);
 		if (viewControl) {
 			return viewControl;

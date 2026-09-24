@@ -737,11 +737,12 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		// Kept local until the fragment loads: `destroy()` must not call
 		// `onExit()` on a controller whose `onInit()` never ran.
 		let controller: AbstractDialogController | undefined;
-		if (this._controllerModuleId) {
+		const controllerName = this._controllerModuleId;
+		if (controllerName) {
 			// Run the factories as the owner component so the controller
 			// gets its manifest extensions and fragment controls get an owner.
 			controller = (await this._ownerComponent.runAsOwner(() =>
-				Controller.create({ name: this._controllerModuleId as string }),
+				Controller.create({ name: controllerName }),
 			)) as AbstractDialogController;
 			if (this._destroyed) return false;
 		}

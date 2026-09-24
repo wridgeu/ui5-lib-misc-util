@@ -185,7 +185,7 @@ export default class GridvisAdvancedTablarStacking extends BaseController {
 	/**
 	 * Prepends an entry to `playground>/eventLog` and clamps to MAX_LOG_ENTRIES.
 	 * `setProperty` is required for arrays; `setData(merge)` cannot shrink an
-	 * existing array (project memory: setdata-merge).
+	 * existing array.
 	 */
 	private _log(type: string, detail: string): void {
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;

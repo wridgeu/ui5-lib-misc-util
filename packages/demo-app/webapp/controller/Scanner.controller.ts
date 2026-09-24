@@ -52,8 +52,7 @@ export default class Scanner extends BaseController {
 		};
 		const model = this.getView()!.getModel("scannerLog") as JSONModel;
 		const current = (model.getProperty("/entries") as SubmitLogEntry[]) ?? [];
-		// Project convention: arrays must go through setProperty rather than
-		// setData merge (setData(..., true) cannot shrink arrays).
+		// Arrays go through setProperty: setData(..., true) cannot shrink them.
 		model.setProperty("/entries", [entry, ...current]);
 	}
 
