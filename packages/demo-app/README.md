@@ -1932,11 +1932,17 @@ const TRAY_ORIENTATIONS: Record<string, number> = {
 };
 
 export function trayRotation(orientation: string | null | undefined): number {
-	return TRAY_ORIENTATIONS[orientation ?? ""] ?? 0;
+	// Own keys only. The field is backend-supplied `Edm.String(40)`, so a
+	// value like "toString" would otherwise resolve to the inherited
+	// prototype member, which is not nullish and so survives `?? 0`.
+	const key = orientation ?? "";
+	return Object.hasOwn(TRAY_ORIENTATIONS, key) ? TRAY_ORIENTATIONS[key] : 0;
 }
 ```
 
-An unknown value reads as unrotated rather than throwing, because a formatter runs with undefined inputs during binding setup and a bad orientation should not cost the whole grid.
+An unknown value reads as unrotated rather than throwing, because a formatter runs with undefined inputs during binding setup and a bad orientation should not cost the whole grid. The own-key check is not decoration: a plain-object lookup indexed by a backend string resolves `"toString"` and `"constructor"` to inherited members, and those are not nullish, so a `?? 0` fallback never fires for them.
+
+`TRAY-1` ships as `ROT090` so the binding is visible rather than notional. The root frame renders a quarter turn, while the pallets' inner frames stay upright, which is the contract: control rotation transforms the root grid's positions, not the grids nested inside its cells. The control carries no `width`, so its fixed `cellWidth` / `cellHeight` tracks size it to whichever extent the orientation produces.
 
 For the API contract, the `action` value table, and the rationale behind nested frames over set-semantic stacking, see [lib README § Stacking (nested HU-in-HU)](../lib/README.md#stacking-nested-hu-in-hu).
 
