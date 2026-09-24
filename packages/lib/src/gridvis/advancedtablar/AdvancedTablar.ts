@@ -946,8 +946,8 @@ export default class AdvancedTablar extends Control {
 
 	/**
 	 * Frame-aware focus assignment. Moves DOM focus onto the item's cell
-	 * and records it as the focused item; the root-frame index every
-	 * root-only gesture needs follows from that reference.
+	 * and records it as the focused item; the root-frame index
+	 * `ItemNavigation` needs follows from that reference.
 	 */
 	private _focusItemRef(item: AdvancedTablarItem): void {
 		const dom = item.getDomRef();

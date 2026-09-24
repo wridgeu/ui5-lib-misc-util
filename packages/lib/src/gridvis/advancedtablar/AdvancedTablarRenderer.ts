@@ -228,8 +228,7 @@ function renderItemCell(
 		});
 	// WCAG 2.1.4 exception "active only on focus" applies: the
 	// `R` rotation only fires when a cell has focus, so the
-	// single-letter shortcut is conformant. Rotation is root-frame
-	// only, so a nested cell must not advertise it.
+	// single-letter shortcut is conformant. Every frame can perform it.
 	rm.attr("aria-keyshortcuts", "r");
 	rm.class("ui5MiscUtilAdvancedTablarCell");
 	if (item.getState()) rm.class(`ui5MiscUtilAdvancedTablarCell--${item.getState()}`);
