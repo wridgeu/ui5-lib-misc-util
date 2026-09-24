@@ -1518,16 +1518,18 @@ Resize never displaces neighbours. An attempt to grow into a locked cell, anothe
 
 Pointer gestures and keyboard arrows both name the visual axis: visually-right grows the rightmost-visible span, whichever logical span that happens to be. Item rotation 90 / 270 is supported transparently, so on a rotated item Right grows `rowSpan`, because that is the span the cell renders as its width.
 
+Control rotation additionally moves the corner a cell grows away from. The grip follows it, and so do the arrow keys: at `rotation="90"` the grip sits bottom-left and Left is the key that grows. Step the toolbar's **Rot.** dropdown through 90 / 180 / 270 to watch the grip jump corners.
+
 Keyboard cheat sheet:
 
-| Key              | Action                             |
-| ---------------- | ---------------------------------- |
-| `Shift+Space`    | Toggle resize mode on focused cell |
-| `Right` / `Down` | Grow span at bottom-right anchor   |
-| `Left` / `Up`    | Shrink span (clamped to 1)         |
-| `Space`          | Commit and exit resize mode        |
-| `Escape`         | Cancel without committing          |
-| `R`              | Ignored in resize mode             |
+| Key                  | Action                              |
+| -------------------- | ----------------------------------- |
+| `Shift+Space`        | Toggle resize mode on focused cell  |
+| Arrow toward grip    | Grow span (the grip's edges travel) |
+| Arrow away from grip | Shrink span (clamped to 1)          |
+| `Space`              | Commit and exit resize mode         |
+| `Escape`             | Cancel without committing           |
+| `R`                  | Ignored in resize mode              |
 
 Outside resize mode `R` rotates only without Ctrl/Cmd/Alt, so Ctrl/Cmd+R still reloads the page. Keys typed into controls placed in the `header` aggregation or in item `content` (Space, arrows, Home/End, `R`, Shift+Space) stay with those controls; the grid does not handle them.
 

@@ -2198,3 +2198,77 @@ QUnit.test(
 		occupant.destroy();
 	},
 );
+
+// ============================================================
+// Module: AdvancedTablarGridHelper - resizeGrowthSigns
+// ============================================================
+QUnit.module("AdvancedTablarGridHelper - resizeGrowthSigns");
+
+QUnit.test("rotation 0 grows toward the inline end and downward", (assert: Assert) => {
+	assert.deepEqual(AdvancedTablarGridHelper.resizeGrowthSigns(0, false), { x: 1, y: 1 }, "LTR");
+	assert.deepEqual(
+		AdvancedTablarGridHelper.resizeGrowthSigns(0, true),
+		{ x: -1, y: 1 },
+		"RTL mirrors the horizontal axis",
+	);
+});
+
+QUnit.test("rotation 90 pins the right edge and grows leftward", (assert: Assert) => {
+	// `rotateCoordinates` maps the logical origin onto the physical
+	// top-right: growing rowSpan lowers the physical column while widening
+	// the span, so the right edge is what stays put.
+	assert.deepEqual(AdvancedTablarGridHelper.resizeGrowthSigns(90, false), { x: -1, y: 1 }, "LTR");
+	assert.deepEqual(AdvancedTablarGridHelper.resizeGrowthSigns(90, true), { x: 1, y: 1 }, "RTL");
+});
+
+QUnit.test("rotation 180 pins the bottom-right corner", (assert: Assert) => {
+	assert.deepEqual(
+		AdvancedTablarGridHelper.resizeGrowthSigns(180, false),
+		{ x: -1, y: -1 },
+		"LTR",
+	);
+	assert.deepEqual(AdvancedTablarGridHelper.resizeGrowthSigns(180, true), { x: 1, y: -1 }, "RTL");
+});
+
+QUnit.test("rotation 270 pins the bottom-left corner", (assert: Assert) => {
+	assert.deepEqual(
+		AdvancedTablarGridHelper.resizeGrowthSigns(270, false),
+		{ x: 1, y: -1 },
+		"LTR",
+	);
+	assert.deepEqual(
+		AdvancedTablarGridHelper.resizeGrowthSigns(270, true),
+		{ x: -1, y: -1 },
+		"RTL",
+	);
+});
+
+QUnit.test(
+	"the signed direction matches where rotateCoordinates puts the span",
+	(assert: Assert) => {
+		// Ties the sign table back to the transform it describes: grow the span
+		// that drives the horizontal axis by one and check which physical edge
+		// moved. Guards against the table and the transform drifting apart.
+		const rotations = [0, 90, 180, 270] as const;
+		for (const rotation of rotations) {
+			const axesSwapped = rotation === 90 || rotation === 270;
+			const before = AdvancedTablarGridHelper.rotateCoordinates(2, 2, 1, 1, 6, 6, rotation);
+			const after = AdvancedTablarGridHelper.rotateCoordinates(
+				2,
+				2,
+				axesSwapped ? 1 : 2,
+				axesSwapped ? 2 : 1,
+				6,
+				6,
+				rotation,
+			);
+			const grewRightward =
+				after.column + after.columnSpan > before.column + before.columnSpan;
+			assert.strictEqual(
+				grewRightward,
+				AdvancedTablarGridHelper.resizeGrowthSigns(rotation, false).x > 0,
+				`rotation ${rotation}: horizontal growth direction matches the sign table`,
+			);
+		}
+	},
+);

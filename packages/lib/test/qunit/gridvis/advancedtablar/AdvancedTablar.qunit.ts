@@ -5805,13 +5805,12 @@ QUnit.test(
 );
 
 QUnit.test(
-	"ArrowRight under control rotation 90 grows the horizontal axis",
+	"ArrowLeft under control rotation 90 grows the edge the arrow points at",
 	async (assert: Assert) => {
 		// Control rotation swaps the axes the same way item rotation does,
-		// so the arrow has to be translated here too. Rotation also maps the
-		// logical origin onto the physical top-right, so the cell extends
-		// leftward from a fixed right edge - the axis is what the arrow
-		// names, the direction is what the rotation dictates.
+		// and it also maps the logical origin onto the physical top-right, so
+		// the cell extends leftward from a fixed right edge. The arrow names
+		// the edge that moves: ArrowLeft grows here, ArrowRight shrinks.
 		const t = createAdvancedTablar({
 			columns: 4,
 			rows: 4,
@@ -5824,7 +5823,7 @@ QUnit.test(
 		const cell = t.getItems()[0].getDomRef() as HTMLElement;
 		cell.focus();
 		dispatchKey(cell, " ", "Space", true);
-		dispatchKey(cell, "ArrowRight", "ArrowRight");
+		dispatchKey(cell, "ArrowLeft", "ArrowLeft");
 		await nextUIUpdate();
 		const indicator = indicatorEl(t)!;
 		assert.strictEqual(
@@ -5833,9 +5832,194 @@ QUnit.test(
 			"the painted footprint is two tracks wide",
 		);
 		assert.strictEqual(indicator.style.gridRow, "1 / span 1", "and one track tall");
+
+		dispatchKey(cell, "ArrowRight", "ArrowRight");
+		await nextUIUpdate();
+		assert.strictEqual(
+			indicator.style.gridColumn,
+			"4 / span 1",
+			"ArrowRight pulls the same edge back",
+		);
 		t.destroy();
 	},
 );
+
+// ============================================================
+// Module: AdvancedTablar - resize direction under control rotation
+// ============================================================
+
+QUnit.module("AdvancedTablar - resize direction under control rotation");
+
+/** The cell corner a resize grows away from, per control rotation in LTR. */
+const GRIP_CORNER: Record<number, { x: "left" | "right"; y: "top" | "bottom" }> = {
+	0: { x: "right", y: "bottom" },
+	90: { x: "left", y: "bottom" },
+	180: { x: "left", y: "top" },
+	270: { x: "right", y: "top" },
+};
+
+// Which half of the cell the grip's centre falls in. Comparing centres rather
+// than edges keeps the assertion independent of the cell's border width.
+const horizontalHalf = (cell: HTMLElement, grip: HTMLElement): "left" | "right" => {
+	const c = cell.getBoundingClientRect();
+	const g = grip.getBoundingClientRect();
+	return (g.left + g.right) / 2 > (c.left + c.right) / 2 ? "right" : "left";
+};
+
+const verticalHalf = (cell: HTMLElement, grip: HTMLElement): "top" | "bottom" => {
+	const c = cell.getBoundingClientRect();
+	const g = grip.getBoundingClientRect();
+	return (g.top + g.bottom) / 2 > (c.top + c.bottom) / 2 ? "bottom" : "top";
+};
+
+for (const rotation of [0, 90, 180, 270] as const) {
+	QUnit.test(
+		`rotation ${rotation}: the grip sits on the corner that moves`,
+		async (assert: Assert) => {
+			const t = createAdvancedTablar({
+				columns: 4,
+				rows: 3,
+				cellWidth: "5rem",
+				cellHeight: "5rem",
+				rotation,
+				resizeEnabled: true,
+				items: [createItem({ key: "a", column: 2, row: 2, title: "A" })],
+			});
+			t.placeAt("qunit-fixture");
+			await nextUIUpdate();
+			const cell = t.getItems()[0].getDomRef() as HTMLElement;
+			const grip = cell.querySelector(
+				".ui5MiscUtilAdvancedTablarCell__resizeGrip",
+			) as HTMLElement;
+			const corner = GRIP_CORNER[rotation];
+			assert.strictEqual(
+				horizontalHalf(cell, grip),
+				corner.x,
+				`grip sits in the cell's ${corner.x} half`,
+			);
+			assert.strictEqual(
+				verticalHalf(cell, grip),
+				corner.y,
+				`grip sits in the cell's ${corner.y} half`,
+			);
+			t.destroy();
+		},
+	);
+}
+
+QUnit.test("rotation 180: pointer drag up-left grows the cell", async (assert: Assert) => {
+	// At 180 the logical origin renders at the physical bottom-right, so a
+	// growing span extends up and to the left. Dragging the grip the way the
+	// cell actually expands has to be what commits the resize.
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		cellWidth: "5rem",
+		cellHeight: "5rem",
+		rotation: 180,
+		resizeEnabled: true,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const item = t.getItems()[0];
+	const cell = item.getDomRef() as HTMLElement;
+	const grip = cell.querySelector(".ui5MiscUtilAdvancedTablarCell__resizeGrip") as HTMLElement;
+	const cellRect = cell.getBoundingClientRect();
+	const stepX = cellRect.width / item.getColumnSpan();
+	const stepY = cellRect.height / item.getRowSpan();
+	dispatchPointer(grip, "pointerdown", cellRect.left + 1, cellRect.top + 1);
+	dispatchPointer(grip, "pointermove", cellRect.left - 1.2 * stepX, cellRect.top - 1.2 * stepY);
+	dispatchPointer(grip, "pointerup", cellRect.left - 1.2 * stepX, cellRect.top - 1.2 * stepY);
+	await nextUIUpdate();
+	assert.strictEqual(item.getColumnSpan(), 2, "columnSpan grown to 2");
+	assert.strictEqual(item.getRowSpan(), 2, "rowSpan grown to 2");
+	t.destroy();
+});
+
+QUnit.test("rotation 180: ArrowUp grows the vertical axis", async (assert: Assert) => {
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		rotation: 180,
+		resizeEnabled: true,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const cell = t.getItems()[0].getDomRef() as HTMLElement;
+	cell.focus();
+	dispatchKey(cell, " ", "Space", true);
+	dispatchKey(cell, "ArrowUp", "ArrowUp");
+	await nextUIUpdate();
+	const indicator = indicatorEl(t)!;
+	assert.strictEqual(indicator.style.gridRow, "2 / span 2", "the footprint grew upward");
+	assert.strictEqual(indicator.style.gridColumn, "4 / span 1", "horizontal axis untouched");
+	t.destroy();
+});
+
+QUnit.test("rotation 270: ArrowRight grows the horizontal axis", async (assert: Assert) => {
+	// 270 pins the bottom-left corner: horizontal growth runs rightward
+	// again, but the vertical axis is the inverted one.
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		rotation: 270,
+		resizeEnabled: true,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const cell = t.getItems()[0].getDomRef() as HTMLElement;
+	cell.focus();
+	dispatchKey(cell, " ", "Space", true);
+	dispatchKey(cell, "ArrowRight", "ArrowRight");
+	await nextUIUpdate();
+	const indicator = indicatorEl(t)!;
+	assert.strictEqual(indicator.style.gridColumn, "1 / span 2", "the footprint grew rightward");
+	assert.strictEqual(indicator.style.gridRow, "4 / span 1", "vertical axis untouched");
+	t.destroy();
+});
+
+QUnit.module("AdvancedTablar - resize direction under rotation and RTL", {
+	beforeEach() {
+		Localization.setRTL(true);
+	},
+	afterEach() {
+		Localization.setRTL(false);
+	},
+});
+
+QUnit.test("RTL rotation 90: the two horizontal flips cancel", async (assert: Assert) => {
+	// Rotation 90 grows leftward in the physical grid; RTL mirrors the grid
+	// onto the screen. Composed, the grip is back on the visual right and
+	// ArrowRight grows again.
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		cellWidth: "5rem",
+		cellHeight: "5rem",
+		rotation: 90,
+		resizeEnabled: true,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const cell = t.getItems()[0].getDomRef() as HTMLElement;
+	const grip = cell.querySelector(".ui5MiscUtilAdvancedTablarCell__resizeGrip") as HTMLElement;
+	assert.strictEqual(horizontalHalf(cell, grip), "right", "grip is back on the visual right");
+
+	cell.focus();
+	dispatchKey(cell, " ", "Space", true);
+	dispatchKey(cell, "ArrowRight", "ArrowRight");
+	await nextUIUpdate();
+	assert.strictEqual(
+		indicatorEl(t)!.style.gridColumn,
+		"2 / span 2",
+		"ArrowRight grows the horizontal axis again",
+	);
+	t.destroy();
+});
 
 // ============================================================
 // Module: AdvancedTablar - renderer clamps misconfigured spans

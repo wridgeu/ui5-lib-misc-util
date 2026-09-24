@@ -143,6 +143,30 @@ export function rotateCoordinates(
 }
 
 /**
+ * Which way a resize grows on screen, as a sign per axis.
+ *
+ * A resize only ever extends an item's far edge: `column` / `row` stay put
+ * while the spans grow. {@link rotateCoordinates} maps that far edge onto a
+ * different physical corner per rotation - at 90 and 180 a wider span lowers
+ * the physical column, at 180 and 270 a taller one lowers the physical row -
+ * so the corner that stays put is not always the top-left. RTL mirrors the
+ * horizontal axis once more between the grid and the screen.
+ *
+ * The grip is rendered on the corner the two moving edges meet, and both the
+ * pointer and keyboard paths fold these signs in before touching a span, so
+ * the edge always travels the way the gesture points.
+ *
+ * @param rotation - Control rotation in degrees (0, 90, 180, 270)
+ * @param rtl - Whether the page runs right-to-left
+ * @returns `1` when growth runs right / down, `-1` when it runs left / up
+ */
+export function resizeGrowthSigns(rotation: Rotation, rtl: boolean): { x: number; y: number } {
+	const physicalX = rotation === 90 || rotation === 180 ? -1 : 1;
+	const physicalY = rotation === 180 || rotation === 270 ? -1 : 1;
+	return { x: rtl ? -physicalX : physicalX, y: physicalY };
+}
+
+/**
  * Check if a cell of given dimensions fits at a position without overlapping existing items.
  * Also checks grid boundary constraints.
  *

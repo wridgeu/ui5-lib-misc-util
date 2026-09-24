@@ -4,11 +4,25 @@ import LabelEnablement from "sap/ui/core/LabelEnablement";
 import Renderer from "sap/ui/core/Renderer";
 import { TextDirection } from "sap/ui/core/library";
 import Log from "sap/base/Log";
-import { rotateCoordinates } from "./AdvancedTablarGridHelper";
+import { resizeGrowthSigns, rotateCoordinates } from "./AdvancedTablarGridHelper";
 import type AdvancedTablar from "./AdvancedTablar";
 import type AdvancedTablarItem from "./AdvancedTablarItem";
 
 const LOG_COMPONENT = "ui5.misc.util.gridvis.advancedtablar.AdvancedTablar";
+
+/**
+ * The cell corner a resize grip belongs on, as a class-name suffix.
+ *
+ * The inline half is flow-relative (`start` / `end`) rather than physical, so
+ * the stylesheet resolves it against the page direction and the grip follows
+ * the grid's own mirroring under RTL. {@link resizeGrowthSigns} is therefore
+ * asked for the unmirrored signs: folding RTL in here as well would flip the
+ * grip twice.
+ */
+function gripCorner(rotation: number): string {
+	const signs = resizeGrowthSigns(rotation, false);
+	return `${signs.x > 0 ? "end" : "start"}${signs.y > 0 ? "Bottom" : "Top"}`;
+}
 
 /**
  * A grid track is flexible (needs parent-supplied width to flex into) when it
@@ -257,8 +271,11 @@ function renderItemCell(
 	) {
 		// data-attribute is what the AdvancedTablar pointer handler looks
 		// for to disambiguate grip pointer-down from cell pointer-down.
+		// The corner modifier keeps the grip on the edges a resize actually
+		// moves; the inline half is flow-relative, so RTL flips it in CSS.
 		rm.openStart("span", `${item.getId()}-resizeGrip`)
 			.class("ui5MiscUtilAdvancedTablarCell__resizeGrip")
+			.class(`ui5MiscUtilAdvancedTablarCell__resizeGrip--${gripCorner(rotation)}`)
 			.attr("aria-hidden", "true")
 			.attr("data-advancedtablar-resize-grip", "")
 			.openEnd();

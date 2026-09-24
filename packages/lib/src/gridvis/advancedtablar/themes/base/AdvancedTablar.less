@@ -576,8 +576,6 @@
 // against the default cell background.
 .ui5MiscUtilAdvancedTablarCell__resizeGrip {
 	position: absolute;
-	right: 0;
-	bottom: 0;
 	width: 1rem;
 	height: 1rem;
 	display: flex;
@@ -594,6 +592,36 @@
 	font-family: "SAP-icons";
 	font-size: 0.75rem;
 	line-height: 1;
+}
+
+// Corner the grip is anchored to. A resize extends the item's far edge, and
+// control rotation decides which physical corner that lands on, so the grip
+// has to follow it or the user drags away from the direction the cell grows.
+// The inline half is flow-relative, which lets RTL mirror the grip along with
+// the grid it sits in.
+.ui5MiscUtilAdvancedTablarCell__resizeGrip--endBottom {
+	inset-inline-end: 0;
+	bottom: 0;
+}
+
+.ui5MiscUtilAdvancedTablarCell__resizeGrip--startBottom {
+	inset-inline-start: 0;
+	bottom: 0;
+}
+
+.ui5MiscUtilAdvancedTablarCell__resizeGrip--startTop {
+	inset-inline-start: 0;
+	top: 0;
+}
+
+.ui5MiscUtilAdvancedTablarCell__resizeGrip--endTop {
+	inset-inline-end: 0;
+	top: 0;
+}
+
+.ui5MiscUtilAdvancedTablarCell__resizeGrip--startBottom,
+.ui5MiscUtilAdvancedTablarCell__resizeGrip--endTop {
+	cursor: nesw-resize;
 }
 
 .ui5MiscUtilAdvancedTablarCell__resizeGrip::before {

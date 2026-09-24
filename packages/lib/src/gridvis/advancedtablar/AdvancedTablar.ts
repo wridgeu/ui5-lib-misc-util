@@ -30,6 +30,7 @@ import {
 	rotateCoordinates,
 	findItemAtPhysicalCell,
 	mapPhysicalToLogical,
+	resizeGrowthSigns,
 } from "./AdvancedTablarGridHelper";
 import type DropAction from "../DropAction";
 import type Rotation from "./Rotation";
@@ -1596,11 +1597,20 @@ export default class AdvancedTablar extends Control {
 		const state = this._pointerResizeState;
 		if (!state || state.item !== item) return;
 		const { axesSwapped } = state;
-		// Under RTL the grip sits on the left edge and spans grow leftward.
-		const dx = Localization.getRTL()
-			? state.anchorRect.left - event.clientX
-			: event.clientX - state.anchorRect.right;
-		const dy = event.clientY - state.anchorRect.bottom;
+		// Measure from the edges that actually travel. Control rotation moves
+		// the fixed corner off the top-left and RTL mirrors the horizontal
+		// axis; `resizeGrowthSigns` composes both, and the grip is rendered on
+		// the corner it names, so the pointer delta reads positive exactly
+		// when the user drags the way the cell grows.
+		const growth = resizeGrowthSigns(this.getRotation(), Localization.getRTL());
+		const dx =
+			growth.x > 0
+				? event.clientX - state.anchorRect.right
+				: state.anchorRect.left - event.clientX;
+		const dy =
+			growth.y > 0
+				? event.clientY - state.anchorRect.bottom
+				: state.anchorRect.top - event.clientY;
 		const visualColDelta = Math.round(dx / state.cellSize.width);
 		const visualRowDelta = Math.round(dy / state.cellSize.height);
 
@@ -3302,14 +3312,14 @@ export default class AdvancedTablar extends Control {
 	onsapright(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
-		// Physical ArrowRight is "visually right" in both directions. The
-		// horizontal axis flips under RTL, so a single delta drives focus,
-		// drag, and resize alike.
-		const deltaCol = Localization.getRTL() ? -1 : 1;
+		// Resize takes the arrow unfolded: it composes RTL with the control
+		// rotation itself, and folding here would apply RTL twice. Focus and
+		// drag move in grid space, where the horizontal axis flips under RTL.
 		if (this._keyboardResizeState) {
-			this._adjustKeyboardResize(deltaCol, 0);
+			this._adjustKeyboardResize(1, 0);
 			return;
 		}
+		const deltaCol = Localization.getRTL() ? -1 : 1;
 		if (this._keyboardDragState) {
 			this._moveKeyboardIndicator(deltaCol, 0);
 		} else {
@@ -3320,11 +3330,11 @@ export default class AdvancedTablar extends Control {
 	onsapleft(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
-		const deltaCol = Localization.getRTL() ? 1 : -1;
 		if (this._keyboardResizeState) {
-			this._adjustKeyboardResize(deltaCol, 0);
+			this._adjustKeyboardResize(-1, 0);
 			return;
 		}
+		const deltaCol = Localization.getRTL() ? 1 : -1;
 		if (this._keyboardDragState) {
 			this._moveKeyboardIndicator(deltaCol, 0);
 		} else {
@@ -4042,18 +4052,24 @@ export default class AdvancedTablar extends Control {
 	}
 
 	/**
-	 * Arrow-key step during a keyboard resize. The deltas arrive in visual
-	 * space (ArrowRight is "grow along the horizontal axis", already
-	 * RTL-folded by the caller); spans are logical. Translating here is
-	 * what the pointer path does with the same `_axesSwapped`, and without
-	 * it a rotated item grows the axis the arrow does not point at.
+	 * Arrow-key step during a keyboard resize. The deltas arrive in screen
+	 * space, unfolded: `(1, 0)` is ArrowRight on any page in any rotation.
+	 * Spans are logical, so two translations happen here, the same pair the
+	 * pointer path applies. `resizeGrowthSigns` says which way the moving
+	 * edge travels on screen, so the arrow the user pressed grows or shrinks
+	 * accordingly; `_axesSwapped` says which logical span that screen axis
+	 * drives. Without the first a rotated grid grows away from the arrow;
+	 * without the second it grows the axis the arrow does not name.
 	 */
-	private _adjustKeyboardResize(visualDeltaCol: number, visualDeltaRow: number): void {
+	private _adjustKeyboardResize(screenDeltaCol: number, screenDeltaRow: number): void {
 		const state = this._keyboardResizeState;
 		if (!state) return;
+		const growth = resizeGrowthSigns(this.getRotation(), Localization.getRTL());
+		const growDeltaX = screenDeltaCol * growth.x;
+		const growDeltaY = screenDeltaRow * growth.y;
 		const axesSwapped = this._axesSwapped(state.item);
-		const dCol = axesSwapped ? visualDeltaRow : visualDeltaCol;
-		const dRow = axesSwapped ? visualDeltaCol : visualDeltaRow;
+		const dCol = axesSwapped ? growDeltaY : growDeltaX;
+		const dRow = axesSwapped ? growDeltaX : growDeltaY;
 		const newCol = Math.max(1, state.proposedColSpan + dCol);
 		const newRow = Math.max(1, state.proposedRowSpan + dRow);
 		const result = this._validateResize(state.item, newCol, newRow);
