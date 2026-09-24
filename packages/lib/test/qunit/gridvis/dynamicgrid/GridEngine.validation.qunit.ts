@@ -23,11 +23,8 @@ QUnit.test("two overlapping absent items: second is rejected, first wins", (asse
 
 	const rects = calculateLayout([a, b, c], 4, 1);
 
-	// All three input items get an EngineRect entry (engine returns one per
-	// input item, in order).
 	assert.strictEqual(rects.length, 3, "Three rects returned for three inputs");
 
-	// The first absent item is processed normally.
 	assert.strictEqual(rects[0].item, a, "rects[0] is item a (input order preserved)");
 	assert.strictEqual(rects[0].layout, null, "Absent items always have null layout");
 

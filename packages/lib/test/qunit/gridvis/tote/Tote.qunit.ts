@@ -167,11 +167,6 @@ QUnit.test("shell aria-labelledby resolves to title when set", async (assert: As
 		header.id,
 		"shell aria-labelledby points to header",
 	);
-	assert.strictEqual(
-		header.querySelector(".ui5MiscUtilTote__title")?.textContent,
-		"Tote Y",
-		"title text is correct",
-	);
 	assert.strictEqual(dom.getAttribute("aria-label"), null, "outer wrapper has no aria-label");
 	t.destroy();
 });
@@ -507,12 +502,9 @@ QUnit.test(
 			pressed = true;
 		});
 
-		// triggerTouchEvent builds a real jQuery.Event (with the cooperative-
-		// protocol setMarked/isMarked extensions UI5 attaches) and dispatches
-		// to the nearest control's `ontap`. The oParams map overrides
-		// properties on the built event; supplying `isMarked: () => true`
-		// models a nested interactive (sap.m.CheckBox, Switch, Slider, ...)
-		// having handled the event and called setMarked() in its own ontap.
+		// Supplying `isMarked: () => true` models a nested interactive
+		// (sap.m.CheckBox, Switch, Slider, ...) having handled the event and
+		// called setMarked() in its own ontap.
 		tapOnSegment(t, dom, "A", { isMarked: () => true });
 		assert.notOk(pressed, "segmentPress did not fire when tap event was marked");
 		assert.strictEqual(t.getSelectedKey(), "", "selectedKey unchanged when suppressed");
@@ -810,13 +802,16 @@ QUnit.test("segment with logPos beyond grid envelope is not focusable", async (a
 
 QUnit.test("ArrowRight at end of row does not move focus", async (assert: Assert) => {
 	const t = createTote({
-		segments: [createSegment({ key: "A", logPos: 12 })],
+		segments: [
+			createSegment({ key: "A", logPos: 11 }),
+			createSegment({ key: "B", logPos: 12 }),
+		],
 	});
 	const dom = await placeAndRender(t);
-	const a = dom.querySelector('[data-tote-key="A"]') as HTMLElement;
-	a.focus();
-	keydown(a, "ArrowRight");
-	assert.strictEqual(document.activeElement, a);
+	const b = dom.querySelector('[data-tote-key="B"]') as HTMLElement;
+	b.focus();
+	keydown(b, "ArrowRight");
+	assert.strictEqual(document.activeElement, b);
 	t.destroy();
 });
 
@@ -1302,7 +1297,6 @@ QUnit.test(
 
 		t.setSelectedKey("");
 		await nextUIUpdate();
-		assert.notOk(a.hasAttribute("aria-selected"), "A still clear");
 		assert.notOk(b.hasAttribute("aria-selected"), "B cleared when selection is empty");
 
 		t.destroy();

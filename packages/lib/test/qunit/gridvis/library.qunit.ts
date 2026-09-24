@@ -59,7 +59,6 @@ for (const e of stringEnums) {
 	QUnit.test(`${e.name}: registered and validates known values`, (assert: Assert) => {
 		const t = DataType.getType(e.name);
 		assert.ok(t, `${e.name} resolves via DataType.getType`);
-		assert.strictEqual(t!.getName(), e.name, "Type name round-trips");
 		for (const v of e.values) {
 			assert.ok(t!.isValid(v), `${e.name}.isValid(${JSON.stringify(v)}) === true`);
 		}

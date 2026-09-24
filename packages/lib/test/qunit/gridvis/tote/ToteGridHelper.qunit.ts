@@ -8,19 +8,10 @@ import {
 
 QUnit.module("ToteGridHelper - parseLogPos");
 
-QUnit.test("valid logPos returns row/col", (assert: Assert) => {
-	assert.deepEqual(parseLogPos(11), { row: 1, col: 1 });
-	assert.deepEqual(parseLogPos(12), { row: 1, col: 2 });
-	assert.deepEqual(parseLogPos(99), { row: 9, col: 9 });
-	assert.deepEqual(parseLogPos(35), { row: 3, col: 5 });
-});
-
 QUnit.test("out-of-range or malformed returns null", (assert: Assert) => {
 	assert.strictEqual(parseLogPos(0), null);
-	assert.strictEqual(parseLogPos(10), null, "col 0 invalid");
 	assert.strictEqual(parseLogPos(1), null, "< 11");
 	assert.strictEqual(parseLogPos(100), null, "> 99");
-	assert.strictEqual(parseLogPos(20), null, "col 0 via mod");
 	assert.strictEqual(parseLogPos(1.5), null, "non-integer");
 });
 

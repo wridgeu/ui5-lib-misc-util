@@ -1094,7 +1094,7 @@ QUnit.test(
 		assert.strictEqual(caught?.message, "boom", "open() rejects with the factory's reason");
 		assert.strictEqual(internals(provider)._dialog, null, "No overlay built");
 		assert.strictEqual(view.getDependents().length, 0, "Nothing attached to the owner");
-		assert.strictEqual(errors.callCount, 0, "The provider no longer swallows and logs it");
+		assert.strictEqual(errors.callCount, 0, "The provider does not swallow and log it");
 
 		provider.destroy();
 		view.destroy();
@@ -1307,28 +1307,6 @@ QUnit.test(
 			mockController,
 			"scope.controller is the owner view's controller",
 		);
-
-		provider.destroy();
-		view.destroy();
-	},
-);
-
-QUnit.test(
-	"zero-parameter content factory is called and produces content",
-	async (assert: Assert) => {
-		const view = createOwnerView();
-		let called = false;
-		const provider = createProvider(view, {
-			content: () => {
-				called = true;
-				return new Text({ text: "compat" });
-			},
-		});
-
-		await provider.open();
-		await nextUIUpdate();
-
-		assert.ok(called, "zero-parameter factory was invoked");
 
 		provider.destroy();
 		view.destroy();

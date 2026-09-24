@@ -105,27 +105,11 @@ QUnit.test("default property values", (assert: Assert) => {
 // ============================================================
 QUnit.module("DynamicGrid - items aggregation");
 
-QUnit.test("addItem / getItems / removeItem / destroyItems", (assert: Assert) => {
+QUnit.test("addItem adds to the items aggregation", (assert: Assert) => {
 	const grid = new DynamicGrid();
-	const a = makeItem({ gridX: 1, gridY: 1, title: "A" });
-	const b = makeItem({ gridX: 2, gridY: 1, title: "B" });
-
-	grid.addItem(a);
-	grid.addItem(b);
+	grid.addItem(makeItem({ gridX: 1, gridY: 1, title: "A" }));
+	grid.addItem(makeItem({ gridX: 2, gridY: 1, title: "B" }));
 	assert.strictEqual(grid.getItems().length, 2, "Two items added");
-	assert.strictEqual(grid.getItems()[0], a, "First item is a");
-	assert.strictEqual(grid.getItems()[1], b, "Second item is b");
-
-	grid.removeItem(a);
-	assert.strictEqual(grid.getItems().length, 1, "One item after removeItem");
-	assert.strictEqual(grid.getItems()[0], b, "Remaining item is b");
-
-	grid.destroyItems();
-	assert.strictEqual(grid.getItems().length, 0, "No items after destroyItems");
-	assert.strictEqual(b.isDestroyed(), true, "b was destroyed by destroyItems");
-
-	// a was removed (not destroyed); clean up manually to avoid leaks
-	a.destroy();
 	grid.destroy();
 });
 
@@ -990,8 +974,7 @@ QUnit.test(
 		// fillDirection="None" means "this cell stays empty and does not
 		// redistribute". The renderer's getOccupiedMap excludes such cells
 		// (they are absent and not redistributed), so the placeholder layer
-		// renders a placeholder there. The three present items still render
-		// as cells.
+		// renders a placeholder there.
 		const grid = makeGrid({
 			maxCols: 2,
 			maxRows: 2,

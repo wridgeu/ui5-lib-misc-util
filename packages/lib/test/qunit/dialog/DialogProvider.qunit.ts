@@ -236,7 +236,6 @@ QUnit.test(
 			"isOpening flag is reset after error",
 		);
 
-		// A subsequent call to open() should attempt to run again (not be blocked).
 		let secondCaught: unknown;
 		try {
 			await provider.open();
@@ -859,7 +858,6 @@ QUnit.test(
 			closeEventFired = true;
 		});
 
-		// Fire-and-forget open()
 		const openPromise = provider.open();
 
 		// Immediately call close while still opening
@@ -1508,9 +1506,9 @@ QUnit.test(
 // ============================================================
 // When a consumer registers `.on("CANCEL", cb)` and the provider is
 // configured with `closeEvents: ["CANCEL"]`, the unified close listener
-// (which nulls `_dialog` via onClose) was previously attached before
-// the wrapped user listener. FIFO dispatch meant `wrapped` ran with
-// `_dialog === null` and threw `Cannot read properties of null (reading
+// (which nulls `_dialog` via onClose) is attached before the wrapped user
+// listener, so FIFO dispatch runs `wrapped` with `_dialog === null`; without
+// a guard it throws `Cannot read properties of null (reading
 // 'detachEvent')`. The guard inside `wrapped` skips the detach when
 // `_dialog` is already gone and still invokes the user callback.
 QUnit.module("DialogProvider - regression: on() + closeEvents collision");
@@ -1653,8 +1651,7 @@ QUnit.test(
 		};
 
 		const promise = provider.once("SAVE");
-		// Now simulate the dialog firing SAVE
-		capturedHandlers.SAVE?.(fakeEvent);
+		capturedHandlers.SAVE(fakeEvent);
 
 		const event = (await promise) as unknown as FakeEvent;
 		assert.deepEqual(
@@ -1692,7 +1689,7 @@ QUnit.test(
 		const fakeEvent: FakeEvent = {
 			getParameter: (key: string) => (key === "reason" ? "user-confirmed" : undefined),
 		};
-		capturedHandlers.CONFIRM?.(fakeEvent);
+		capturedHandlers.CONFIRM(fakeEvent);
 
 		const event = (await promise) as unknown as FakeEvent;
 		assert.strictEqual(
@@ -1727,7 +1724,7 @@ QUnit.test(
 		const promise = provider.once("SAVE");
 		// Simulate the dialog closing; triggers the closeEvents listener
 		// which fires CLOSE on the provider.
-		capturedHandlers.afterClose?.();
+		capturedHandlers.afterClose();
 
 		try {
 			await promise;
@@ -1843,8 +1840,8 @@ QUnit.test(
 
 // ============================================================
 // Module: DialogProvider - destroy() settles pending once() promises
-// Regression: destroy() used to tear down the EventProvider bus without
-// firing CLOSE, leaving any `await provider.once(...)` hanging forever.
+// Regression: destroy() must fire CLOSE before tearing down the
+// EventProvider bus, or any `await provider.once(...)` hangs forever.
 // ============================================================
 QUnit.module("DialogProvider - destroy() settles pending once() promises");
 
@@ -1864,9 +1861,8 @@ QUnit.test(
 
 		const pending = provider.once("SAVE");
 
-		// Destroy WITHOUT firing SAVE. Before the fix, this left the
-		// returned promise hanging forever. After the fix, destroy() fires
-		// CLOSE before tearing down, so the once() promise rejects.
+		// Destroy WITHOUT firing SAVE. destroy() fires CLOSE before tearing
+		// down, so the once() promise rejects instead of hanging forever.
 		provider.destroy();
 
 		let rejected = false;
@@ -2020,9 +2016,9 @@ QUnit.test(
 // ============================================================
 // Module: DialogProvider - on() handler leak across reuse cycles
 // Regression: in reuse mode, a non-persistent on() handler attached in
-// cycle N but never fired stayed bound to the reused dialog instance. On
-// cycle N+1 the stale handler could fire alongside new handlers with a
-// frozen closure from the previous cycle.
+// cycle N but never fired must not stay bound to the reused dialog
+// instance, or on cycle N+1 the stale handler fires alongside new handlers
+// with a frozen closure from the previous cycle.
 // ============================================================
 QUnit.module("DialogProvider - on() handler leak across reuse cycles");
 
@@ -2050,7 +2046,7 @@ QUnit.test(
 		};
 
 		// Attach the first-cycle handler BEFORE open so it goes through the
-		// deferred path, which is the path that previously leaked.
+		// deferred path.
 		provider.on("SAVE", firstHandler);
 
 		await provider.open();
@@ -2065,9 +2061,9 @@ QUnit.test(
 		);
 
 		// Close the dialog WITHOUT firing SAVE. In reuse mode the dialog
-		// survives, so before the fix the stale handler would too. The
-		// afterClose dispatch runs DialogProvider's real `onClose()`
-		// listener, which resets the internal open state naturally.
+		// survives, so a stale handler would too. The afterClose dispatch
+		// runs DialogProvider's real `onClose()` listener, which resets the
+		// internal open state naturally.
 		dialog.dispatch("afterClose");
 
 		assert.strictEqual(
@@ -2120,10 +2116,9 @@ QUnit.test(
 	"on() handler attached AFTER open is detached on close (reuse cycle)",
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		// Same leak as the test above, but on the post-open registration path
-		// rather than the deferred (pre-open) one. Before the fix, on() called
-		// after open() bypassed `_attachDeferredHandler` and routed straight to
-		// `_dialog.attachEventOnce`, leaving the wrapper in the dialog's event
-		// bus across reuse cycles when the event never fired.
+		// rather than the deferred (pre-open) one: an on() call after open()
+		// must not leave its wrapper in the dialog's event bus across reuse
+		// cycles when the event never fires.
 		const dialog = createEventBusDialog();
 		const controller = createMockController();
 		this.stub(Fragment, "load").resolves(dialog as unknown as Dialog);
@@ -2180,9 +2175,9 @@ QUnit.test(
 QUnit.test(
 	"once() handler attached AFTER open is detached on close (reuse cycle)",
 	async function (this: sinon.SinonSandbox, assert: Assert) {
-		// `once()` mirrors `on()`'s post-open registration path. Before the
-		// fix, the once-wrapper stayed on the reused dialog after a close
-		// route that did not fire the awaited event.
+		// `once()` mirrors `on()`'s post-open registration path: the
+		// once-wrapper must not stay on the reused dialog after a close route
+		// that did not fire the awaited event.
 		const dialog = createEventBusDialog();
 		const controller = createMockController();
 		this.stub(Fragment, "load").resolves(dialog as unknown as Dialog);

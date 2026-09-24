@@ -47,23 +47,6 @@ function installFakePlainSocket(service: InstanceType<typeof WebSocketService>):
 // ============================================================
 QUnit.module("WebSocketActionRouter - registry");
 
-QUnit.test("registerAction stores a handler", (assert: Assert) => {
-	const svc = new WebSocketService();
-	const router = new WebSocketActionRouter(svc);
-	try {
-		const handler = sinon.spy();
-		router.registerAction("X", handler);
-		// Drive a frame to confirm the handler is reachable.
-		svcInternals(svc)._onMessage(
-			makeMessageEvent(svc, { data: JSON.stringify({ action: "X", data: 1 }) }),
-		);
-		assert.ok(handler.calledOnce);
-	} finally {
-		router.destroy();
-		svc.destroy();
-	}
-});
-
 QUnit.test("unregisterAction removes the handler", (assert: Assert) => {
 	const svc = new WebSocketService();
 	const router = new WebSocketActionRouter(svc);

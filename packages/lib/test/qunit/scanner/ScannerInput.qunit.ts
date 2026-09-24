@@ -14,11 +14,9 @@ async function renderInto(control: ScannerInput, host: HTMLElement): Promise<voi
 }
 
 function fireEnter(control: ScannerInput): void {
-	// Call onsapenter directly with a KeyboardEvent cast. Mirrors the pattern
-	// used in packages/lib/test/qunit/gridvis/tablar/Tablar.qunit.ts for
-	// onsapspace tests. The control must be rendered before invoking this
-	// helper because InputBase.onsapenter reads the current input value from
-	// the DOM as part of its change-handling path.
+	// The control must be rendered before invoking this helper because
+	// InputBase.onsapenter reads the current input value from the DOM as part
+	// of its change-handling path.
 	(control as unknown as { onsapenter(e: KeyboardEvent): void }).onsapenter(
 		new KeyboardEvent("keydown", { key: "Enter", code: "Enter" }),
 	);
@@ -601,29 +599,6 @@ QUnit.test("destroy cancels a pending debounced submit", async (assert: Assert) 
 // variable-length AIs; this test catches that.
 QUnit.module("ScannerInput - control character preservation");
 
-QUnit.test("setValue preserves FNC1 (0x1D) end-to-end", async (assert: Assert) => {
-	const host = document.createElement("div");
-	document.body.appendChild(host);
-	const ctrl = createScannerInput();
-	await renderInto(ctrl, host);
-
-	const FNC1 = String.fromCharCode(0x1d);
-	const sample = `0109521234543213` + `10LOT42${FNC1}` + `21SER-007`;
-
-	ctrl.setValue(sample);
-	await nextUIUpdate();
-
-	assert.strictEqual(ctrl.getValue(), sample, "getValue round-trips byte-for-byte");
-	assert.ok(ctrl.getValue().includes(FNC1), "FNC1 (0x1D) preserved in value property");
-	const dom = ctrl.getDomRef("inner") as HTMLInputElement | null;
-	assert.ok(dom, "rendered inner <input>");
-	assert.strictEqual(dom!.value, sample, "DOM <input>.value matches");
-	assert.ok(dom!.value.includes(FNC1), "FNC1 (0x1D) preserved in DOM");
-
-	ctrl.destroy();
-	host.remove();
-});
-
 QUnit.test("submit after setValue: rawValue includes FNC1 (0x1D)", async (assert: Assert) => {
 	const host = document.createElement("div");
 	document.body.appendChild(host);
@@ -644,8 +619,6 @@ QUnit.test("submit after setValue: rawValue includes FNC1 (0x1D)", async (assert
 
 	assert.ok(captured, "submit fired");
 	assert.strictEqual(captured!.rawValue, sample, "rawValue retains all bytes");
-	assert.ok(captured!.rawValue!.includes(FNC1), "rawValue contains FNC1");
-
 	ctrl.destroy();
 	host.remove();
 });

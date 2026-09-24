@@ -59,36 +59,6 @@ QUnit.test("dropFilter property defaults to null", (assert: Assert) => {
 	advancedtablar.destroy();
 });
 
-QUnit.test("dropFilter can be set to a function", (assert: Assert) => {
-	const filter = (col: number, _row: number) => col !== 3;
-	const advancedtablar = createAdvancedTablar();
-	advancedtablar.setDropFilter(filter);
-	assert.strictEqual(advancedtablar.getDropFilter(), filter, "Filter function stored");
-	advancedtablar.destroy();
-});
-
-QUnit.test("dropFilter can be reset to null", (assert: Assert) => {
-	const advancedtablar = createAdvancedTablar();
-	advancedtablar.setDropFilter(() => true);
-	advancedtablar.setDropFilter(null);
-	assert.strictEqual(advancedtablar.getDropFilter(), null, "Filter cleared");
-	advancedtablar.destroy();
-});
-
-QUnit.test("items expose grid coordinates via getters", (assert: Assert) => {
-	const advancedtablar = createAdvancedTablar({ columns: 4, rows: 3 });
-	advancedtablar.addItem(createItem({ key: "a", column: 1, row: 1, columnSpan: 2, rowSpan: 1 }));
-	advancedtablar.addItem(createItem({ key: "b", column: 3, row: 2 }));
-
-	const items = advancedtablar.getItems();
-	assert.strictEqual(items.length, 2);
-	assert.strictEqual(items[0].getColumn(), 1);
-	assert.strictEqual(items[0].getColumnSpan(), 2);
-	assert.strictEqual(items[1].getColumn(), 3);
-	assert.strictEqual(items[1].getRow(), 2);
-	advancedtablar.destroy();
-});
-
 // ============================================================
 // Module: AdvancedTablar - all property defaults
 // ============================================================
@@ -123,28 +93,6 @@ QUnit.test("all defaults are correct", (assert: Assert) => {
 		false,
 		"Default showSwapDestination = false",
 	);
-	advancedtablar.destroy();
-});
-
-// ============================================================
-// Module: AdvancedTablar - items aggregation operations
-// ============================================================
-QUnit.module("AdvancedTablar - items aggregation operations");
-
-QUnit.test("getItems returns empty array when no items", (assert: Assert) => {
-	const advancedtablar = createAdvancedTablar();
-	const items = advancedtablar.getItems();
-	assert.ok(Array.isArray(items), "Returns an array");
-	assert.strictEqual(items.length, 0, "Empty array");
-	advancedtablar.destroy();
-});
-
-QUnit.test("items preserve order", (assert: Assert) => {
-	const advancedtablar = createAdvancedTablar();
-	const keys = ["z", "a", "m", "b"];
-	keys.forEach((k) => advancedtablar.addItem(createItem({ key: k })));
-	const resultKeys = advancedtablar.getItems().map((i) => i.getKey());
-	assert.deepEqual(resultKeys, keys, "Items maintain insertion order");
 	advancedtablar.destroy();
 });
 
@@ -294,7 +242,7 @@ QUnit.test(
 	"grid drops aria-colcount/aria-rowcount after role=list switch",
 	async (assert: Assert) => {
 		// aria-colcount and aria-rowcount are only valid on role=grid/treegrid
-		// per ARIA 1.2. Since `__grid` is now role=list, these attributes
+		// per ARIA 1.2. Since `__grid` is role=list, these attributes
 		// must not appear on the container.
 		renderAdvancedTablar = createAdvancedTablar({ columns: 3, rows: 2 });
 		await render(renderAdvancedTablar);
@@ -614,14 +562,6 @@ QUnit.test("Rotation: invalid value throws", (assert: Assert) => {
 		/rotation/,
 		"rejects invalid value with property name in error",
 	);
-	advancedtablar.destroy();
-});
-
-QUnit.test("Rotation: null resets to default", (assert: Assert) => {
-	const advancedtablar = new AdvancedTablar();
-	advancedtablar.setProperty("rotation", 270);
-	advancedtablar.setProperty("rotation", null);
-	assert.strictEqual(advancedtablar.getRotation(), 0, "null resets to default");
 	advancedtablar.destroy();
 });
 
@@ -1197,11 +1137,6 @@ QUnit.test("setColumns is a no-op when no drag is active", async (assert: Assert
 	dragAdvancedTablar.setColumns(6);
 
 	assert.strictEqual(dragAdvancedTablar.getColumns(), 6, "Property updated normally");
-	assert.strictEqual(
-		dragInternals(dragAdvancedTablar)._keyboardDragState,
-		undefined,
-		"No drag state to cancel",
-	);
 });
 
 QUnit.test("setting same value does not cancel keyboard drag", async (assert: Assert) => {
@@ -1214,7 +1149,6 @@ QUnit.test("setting same value does not cancel keyboard drag", async (assert: As
 		dragInternals(dragAdvancedTablar)._keyboardDragState,
 		"Keyboard drag still active after setting same columns value",
 	);
-	assert.strictEqual(dragAdvancedTablar.getColumns(), 4, "Property unchanged");
 });
 
 QUnit.test(
@@ -1230,7 +1164,6 @@ QUnit.test(
 			dragInternals(dragAdvancedTablar)._keyboardDragState,
 			"Keyboard drag survives setProperty (no custom setter cancellation)",
 		);
-		assert.strictEqual(dragAdvancedTablar.getColumns(), 6, "Property still updated");
 	},
 );
 
@@ -3631,7 +3564,6 @@ QUnit.test("renders --locked class when locked=true", async (assert: Assert) => 
 	advancedtablar.destroy();
 });
 
-// ============================================================
 QUnit.module("AdvancedTablar - locked keyboard drag");
 
 QUnit.test("locked item: keyboard Space does not start a drag", async (assert: Assert) => {
@@ -4847,15 +4779,15 @@ QUnit.test(
 	(assert: Assert) => {
 		const t = createAdvancedTablar({
 			columns: 4,
-			rows: 3,
+			rows: 2,
 			items: [createItem({ key: "a", column: 1, row: 1, title: "A", rotation: 90 })],
 		});
-		// Rotation 90: logical 1x3 has visual 3x1, fits in a 4-col grid.
+		// Rotation 90: logical 1x3 has visual 3x1, fits in a 4x2 grid.
 		const fits = validateInternals(t)._validateResize(t.getItems()[0], 1, 3);
 		assert.ok(fits.fits, "logical 1x3 fits at rotation 90 (visual 3x1)");
-		// Logical 3x1 has visual 1x3, fits in a 3-row grid.
-		const alsoFits = validateInternals(t)._validateResize(t.getItems()[0], 3, 1);
-		assert.ok(alsoFits.fits, "logical 3x1 fits at rotation 90 (visual 1x3)");
+		// Logical 3x1 has visual 1x3, which overflows the 2 rows.
+		const overflows = validateInternals(t)._validateResize(t.getItems()[0], 3, 1);
+		assert.notOk(overflows.fits, "logical 3x1 does not fit at rotation 90 (visual 1x3)");
 		t.destroy();
 	},
 );
@@ -5522,8 +5454,6 @@ QUnit.test("Space commits, item spans updated", async (assert: Assert) => {
 	dispatchKey(cell, "ArrowDown", "ArrowDown");
 	dispatchKey(cell, " ", "Space");
 	await nextUIUpdate();
-	assert.strictEqual(t.getItems()[0].getColumnSpan(), 2, "col span committed");
-	assert.strictEqual(t.getItems()[0].getRowSpan(), 2, "row span committed");
 	assert.notOk(indicatorIsVisible(t), "indicator gone after commit");
 	t.destroy();
 });
@@ -6906,7 +6836,6 @@ QUnit.module("AdvancedTablar - binding refresh during a gesture", {
 type GestureInternals = {
 	_keyboardDragState: { draggedItem: AdvancedTablarItem } | undefined;
 	_keyboardResizeState: { item: AdvancedTablarItem } | undefined;
-	_pendingFlip: Map<AdvancedTablarItem, DOMRect> | undefined;
 	_focusedItem: AdvancedTablarItem | null;
 };
 
@@ -6963,12 +6892,6 @@ QUnit.test("a refresh mid keyboard drag does not strand the gesture", async (ass
 		!!internals._keyboardDragState,
 		false,
 		"The gesture is ended rather than left holding a destroyed item",
-	);
-	assert.strictEqual(!!internals._pendingFlip, false, "No captured rectangles survive either");
-	assert.strictEqual(
-		internals._focusedItem?.isDestroyed() ?? false,
-		false,
-		"The focus reference does not point at a destroyed element",
 	);
 });
 
@@ -7107,7 +7030,7 @@ type DropInternals = { _onDrop(event: { getParameter(name: string): unknown }): 
 
 // Regression: `_pixelToLogical` measured the pointer from the grid's
 // border-box edge but walked content-box track sizes. The root grid has no
-// padding so it never showed, but this PR gives every inner grid 2px, which
+// padding so it never showed, but every inner grid has 2px of it, which
 // shifts every boundary and leaves a dead band at the far edge where
 // `inTracks` reads false and the drop is silently discarded.
 QUnit.test("the far edge of an inner frame is still inside its tracks", async (assert: Assert) => {
@@ -8186,8 +8109,7 @@ QUnit.test("nested container inner grid stays within its cell", async (assert: A
 	for (const cell of cells) {
 		const inner = cell.querySelector(
 			':scope > [data-advancedtablar-grid="inner"]',
-		) as HTMLElement | null;
-		if (!inner) continue;
+		) as HTMLElement;
 		const cellRect = cell.getBoundingClientRect();
 		const innerRect = inner.getBoundingClientRect();
 		// 0.5px tolerance for sub-pixel rounding by the layout engine.

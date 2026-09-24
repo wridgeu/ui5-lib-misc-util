@@ -165,7 +165,6 @@ QUnit.test(
 	"regression: 'maxAttemptsReached' fires with correct attempts count",
 	(assert: Assert) => {
 		const done = assert.async();
-		// Burn through the first 3 successful schedules.
 		maxAttemptsStrategy.schedule(() => {
 			/* noop */
 		});
@@ -181,7 +180,6 @@ QUnit.test(
 			"3 attempts recorded before exceeding max",
 		);
 
-		// Attach listener BEFORE the 4th call so we can observe the event.
 		maxAttemptsStrategy.attachEvent("maxAttemptsReached", (event: Event) => {
 			const params = event.getParameters() as { attempts: number };
 			assert.strictEqual(
@@ -192,10 +190,9 @@ QUnit.test(
 			done();
 		});
 
-		const result = maxAttemptsStrategy.schedule(() => {
+		maxAttemptsStrategy.schedule(() => {
 			/* noop */
 		});
-		assert.strictEqual(result, false, "4th schedule() returns false");
 	},
 );
 

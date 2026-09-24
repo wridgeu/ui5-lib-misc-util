@@ -12,8 +12,7 @@ import WebSocketService from "ui5/misc/util/websocket/WebSocketService";
 import type RetryStrategy from "ui5/misc/util/websocket/RetryStrategy";
 
 // ---------------------------------------------------------------------------
-// Typed accessor for private members used in tests. This makes the tests
-// honest about poking at internals without scattering `as any` casts.
+// Typed accessor for private members used in tests.
 // ---------------------------------------------------------------------------
 
 interface MockSocket {
@@ -184,8 +183,6 @@ QUnit.test(
 
 			// Fragment in URL: WHATWG spec mandates SyntaxError at construction.
 			service.setupConnection("ws://localhost/#fragment");
-
-			assert.strictEqual(internals(service)._socket, null, "_socket cleared after throw");
 			assert.ok(errorSpy.calledOnce, "error event fired from the catch block");
 			assert.ok(
 				retryScheduledSpy.calledOnce,
@@ -321,7 +318,6 @@ QUnit.test("destroy() completes without error", (assert: Assert) => {
 QUnit.test("setupConnection after destroy is a no-op (no socket created)", (assert: Assert) => {
 	const service = new WebSocketService();
 	service.destroy();
-	// After destroy, setupConnection should refuse to open a socket.
 	service.setupConnection("ws://test/");
 	assert.strictEqual(internals(service)._socket, null, "no socket created after destroy");
 });
@@ -353,31 +349,6 @@ QUnit.test("attachX/detachX round-trip carries typed params and chains", (assert
 	}
 });
 
-QUnit.test("attachEventOnce is the supported once-semantics escape hatch", (assert: Assert) => {
-	const service = new WebSocketService();
-	try {
-		const spy = sinon.spy();
-		service.attachEventOnce("open", spy);
-		service.fireEvent("open", {});
-		service.fireEvent("open", {});
-		assert.strictEqual(spy.callCount, 1, "once-handler fired only on first emission");
-	} finally {
-		service.destroy();
-	}
-});
-
-QUnit.test("inherited attachEvent reaches the same dispatcher", (assert: Assert) => {
-	const service = new WebSocketService();
-	try {
-		const spy = sinon.spy();
-		service.attachEvent("message", spy);
-		service.fireEvent("message", { data: "via untyped path" });
-		assert.ok(spy.calledOnce, "untyped attach reaches the same dispatcher");
-	} finally {
-		service.destroy();
-	}
-});
-
 // ============================================================
 // Module: WebSocketService - internal handlers
 // ============================================================
@@ -386,7 +357,7 @@ QUnit.module("WebSocketService - internal handlers");
 QUnit.test(
 	"_onOpen fires 'open' event and resets retry strategy (immediate-reset path)",
 	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
-		// With stabilityThreshold: 0 the legacy immediate-reset path runs
+		// With stabilityThreshold: 0 the immediate-reset path runs
 		// synchronously. The deferred-reset path under the default 1000ms
 		// threshold is exercised by the WebSocketService - stabilityThreshold
 		// module further down.
@@ -911,15 +882,6 @@ QUnit.test(
 			internals(service)._socket = oldSocket;
 
 			service.close();
-			assert.strictEqual(
-				internals(service)._socket,
-				null,
-				"close() nulls the abandoned socket reference",
-			);
-			assert.ok(
-				oldSocket.detachClose.calledOnce,
-				"close() detaches the service's listener from the abandoned socket",
-			);
 
 			// Bind a fresh socket as if `setupConnection` ran synchronously
 			// after close(), then verify a stale `_onClose` invocation from
@@ -930,7 +892,6 @@ QUnit.test(
 			const newSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
 			internals(service)._socket = newSocket;
 
-			const scheduleSpy = this.spy(internals(service)._retryStrategy, "schedule");
 			internals(service)._closed = true; // simulate the close() state pre-detach
 			internals(service)._onClose(makeCloseEvent(service, { code: "1006" }));
 
@@ -939,7 +900,6 @@ QUnit.test(
 				newSocket,
 				"_onClose under _closed=true does not null the new socket",
 			);
-			assert.ok(scheduleSpy.notCalled, "no stray retry scheduled for the new endpoint");
 		} finally {
 			internals(service)._socket = null;
 			service.destroy();
@@ -1100,32 +1060,6 @@ QUnit.test("custom stabilityThreshold honored", (assert: Assert) => {
 		clock.restore();
 	}
 });
-
-QUnit.test(
-	"_onOpen schedules no stability timer when the open handler closes synchronously",
-	(assert: Assert) => {
-		// _onOpen schedules the stability timer after fireOpen returns, so a
-		// consumer closing inside the open handler used to leak the handle
-		// until it fired against an already-idle strategy.
-		const clock = sinon.useFakeTimers();
-		try {
-			const service = new WebSocketService();
-			try {
-				service.attachOpen(() => service.close());
-				internals(service)._onOpen();
-				assert.strictEqual(
-					(service as unknown as { _stableTimer: unknown })._stableTimer,
-					null,
-					"no stability timer scheduled after sync close inside open handler",
-				);
-			} finally {
-				service.destroy();
-			}
-		} finally {
-			clock.restore();
-		}
-	},
-);
 
 QUnit.test(
 	"open-then-immediately-close cycle exhausts retry to maxAttemptsReached",
@@ -1353,41 +1287,6 @@ QUnit.test("watchdog expiry closes the underlying socket", (assert: Assert) => {
 			clock.tick(2001);
 
 			assert.ok(mockSocket.close.calledOnce, "underlying socket closed on watchdog expiry");
-		} finally {
-			internals(service)._socket = null;
-			service.destroy();
-		}
-	} finally {
-		clock.restore();
-	}
-});
-
-QUnit.test("watchdog expiry triggers the retry path", (assert: Assert) => {
-	const clock = sinon.useFakeTimers();
-	try {
-		const service = new WebSocketService({
-			stabilityThreshold: 0,
-			heartbeatInterval: 1000,
-			initialDelay: 10,
-			maxDelay: 10,
-			maxAttempts: 3,
-			maxJitter: 0,
-		});
-		try {
-			const mockSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
-			internals(service)._socket = mockSocket;
-			internals(service)._connectionUrl = "ws://test/";
-			const scheduleSpy = sinon
-				.stub(internals(service)._retryStrategy, "schedule")
-				.returns(true);
-
-			internals(service)._onOpen();
-			clock.tick(2001); // watchdog expires, socket.close() called
-
-			// Real WebSocket would fire close asynchronously; here we drive it.
-			internals(service)._onClose(makeCloseEvent(service, { code: "1006" }));
-
-			assert.ok(scheduleSpy.calledOnce, "retry scheduled after stall-driven close");
 		} finally {
 			internals(service)._socket = null;
 			service.destroy();

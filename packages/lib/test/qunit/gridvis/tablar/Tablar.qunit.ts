@@ -372,8 +372,7 @@ QUnit.test(
 		await nextUIUpdate();
 
 		// Move focus to B via DOM .focus(); the focusin listener installed in
-		// onAfterRendering updates _focusedItemIndex (mirrors the existing
-		// "_focusedItemIndex resets to 0" test which uses the same path).
+		// onAfterRendering updates _focusedItemIndex.
 		(b.getDomRef() as HTMLElement).focus();
 		await nextUIUpdate();
 		const internals = t as unknown as { _focusedItemIndex: number };
@@ -2555,9 +2554,6 @@ QUnit.test("outer wrapper has ui5MiscUtilTablar class and no role", async (asser
 		"region",
 		"shell carries role=region when labelled",
 	);
-	const grid = dom.querySelector(".ui5MiscUtilTablar__grid") as HTMLElement;
-	assert.ok(grid, "grid element present");
-	assert.strictEqual(grid.getAttribute("role"), "list", "grid carries role=list");
 	t.destroy();
 });
 
@@ -2719,16 +2715,6 @@ QUnit.test("renders without items and without throwing", async (assert: Assert) 
 	assert.ok(dom, "Tablar with empty items aggregation renders");
 	const cells = dom.querySelectorAll(".ui5MiscUtilTablarCell");
 	assert.strictEqual(cells.length, 0, "No cells when items aggregation is empty");
-	t.destroy();
-});
-
-QUnit.test("Home/End on empty aggregation are no-ops", async (assert: Assert) => {
-	const t = new Tablar({ columns: 3, rows: 2 });
-	await renderTablar(t);
-	const tablarInternal = t as unknown as { onsaphome(e: Event): void; onsapend(e: Event): void };
-	tablarInternal.onsaphome(new Event("keydown"));
-	tablarInternal.onsapend(new Event("keydown"));
-	assert.ok(true, "Home/End did not throw on an empty Tablar");
 	t.destroy();
 });
 

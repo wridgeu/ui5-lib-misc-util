@@ -1341,8 +1341,8 @@ QUnit.test(
 
 		handler.attachToModel(model, { normalizePunctuation: true });
 
-		// A long punctuation run followed by a non-punctuation char made the
-		// old `/[.!?;:,]+$/` regex backtrack quadratically (seconds at 100k).
+		// A long punctuation run followed by a non-punctuation char makes a
+		// naive `/[.!?;:,]+$/` regex backtrack quadratically (seconds at 100k).
 		const text = ".".repeat(100_000) + "a";
 		const start = performance.now();
 		Messaging.updateMessages([], [makeMessage({ text, target: "/x", processor: model })]);
@@ -2252,7 +2252,7 @@ QUnit.test(
 // `UI5 Dialog.destroy()` does not fire `afterClose`, so a `showMessageView`
 // or `confirm` whose dialog is still on screen at destroy time would silently
 // drop the consumer's onClose callback. That hangs awaited Promises and
-// leaves consumer-side cleanup unrun. destroy() now invokes any pending
+// leaves consumer-side cleanup unrun. destroy() invokes any pending
 // callback with the documented "library-driven close" sentinel before
 // tearing the dialog down.
 QUnit.module("MessageHandler - destroy fires pending consumer callbacks");

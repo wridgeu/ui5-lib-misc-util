@@ -45,7 +45,7 @@ const FILL_SCOPES: readonly FillScope[] = ["All", "Neighbors"];
 /**
  * Generate a pseudo-random engine input.
  *
- * Algorithm mirrors the prototype's `engine-fuzz.js`:
+ * Algorithm:
  *   - Grid dims in `[1, 8]`; target item count in `[0, maxCols * maxRows]`.
  *   - Each item anchors on a free cell (up to 10 attempts); give up on a slot
  *     if no free cell is found (so final item count may be less than target).
@@ -155,9 +155,7 @@ interface ItemSlot {
  * engine clamps these to the grid remainder, so the `used` reservation is
  * keyed off the post-clamp extent (not the raw declared span); otherwise
  * later iterations could place an anchor on a cell the rogue item visually
- * occupies, producing an input that already declares overlap. This is a
- * deliberate deviation from the prototype generator (which reserved the
- * pre-rogue span and accepted the rare collision).
+ * occupies, producing an input that already declares overlap.
  *
  * 10% of items omit `spanX` / `spanY` entirely so the engine's
  * default-to-1 branches get exercised.

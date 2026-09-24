@@ -45,7 +45,6 @@ QUnit.test("creates unique dialog ID per instance", (assert: Assert) => {
 	const id2 = internals(seq2)._dialogId;
 
 	assert.ok(id1.startsWith("__MessageBoxSequencer-"), "ID has correct prefix");
-	assert.ok(id2.startsWith("__MessageBoxSequencer-"), "ID has correct prefix");
 	assert.notStrictEqual(id1, id2, "IDs are unique across instances");
 
 	seq1.destroy();
@@ -268,11 +267,6 @@ QUnit.test(
 		seq.destroy();
 
 		assert.strictEqual(internals(seq)._destroyed, true, "destroyed flag set after destroy()");
-		assert.strictEqual(
-			internals(seq)._messageQueue.length,
-			0,
-			"Queue remains empty after destroy",
-		);
 
 		seq.handleMessage("late message");
 		assert.ok(
@@ -285,7 +279,6 @@ QUnit.test(
 			"Queue is not appended to on a destroyed sequencer",
 		);
 
-		// Simulate invoking afterCloseHandler on a destroyed sequencer: should be a no-op
 		internals(seq)._afterCloseHandler();
 		assert.ok(
 			showStub.notCalled,

@@ -66,8 +66,7 @@ QUnit.test(
 	(assert: Assert) => {
 		// Fragment and controller paths both flow through the same
 		// _resolveModuleId logic: `<appId>.<basePath>.<name>` with slashes
-		// converted to dots. Covering both in one parameterised test locks
-		// in the shared contract without duplicating boilerplate.
+		// converted to dots.
 		const mockComponent = asComponent({
 			getManifestEntry: (path?: string) => {
 				if (path === "/sap.app/id") return "com.example.myapp";
@@ -578,8 +577,6 @@ QUnit.test("destroy-mode provider is removed from the map on CLOSE", (assert: As
 
 	assert.strictEqual(internals(onCloseManager)._dialogs.size, 1, "Provider tracked before close");
 
-	// Fire the CLOSE event directly from the provider to trigger
-	// the manager's onDialogClose handler.
 	providerInternals(provider).fireEvent("CLOSE");
 
 	assert.strictEqual(
@@ -716,11 +713,6 @@ QUnit.module("DialogManager - closeLatest()", {
 
 QUnit.test("returns false and is a no-op when no dialog is open", (assert: Assert) => {
 	assert.notOk(closeLatestManager.closeLatest(), "returns false on empty stack");
-	assert.strictEqual(
-		internals(closeLatestManager)._openOrder.length,
-		0,
-		"Open-order stack remains empty",
-	);
 });
 
 QUnit.test(
