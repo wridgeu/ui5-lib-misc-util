@@ -87,6 +87,9 @@ export default class GridvisAdvancedTablarStacking extends BaseController {
 		// would not survive the refresh below, which destroys and recreates
 		// every item clone.
 		const targetParentKey = event.getParameter("targetParentKey")!;
+		// Every displaced unit lands in the frame the dragged one left: the
+		// same frame for a swap, the vacated one for a cross-frame exchange.
+		const sourceParentKey = event.getParameter("sourceParentKey")!;
 
 		this._log(
 			"drop",
@@ -101,9 +104,7 @@ export default class GridvisAdvancedTablarStacking extends BaseController {
 		// call, so every displaced unit needs its own. Keys and destinations
 		// are read now, before the first await: the refresh at the end
 		// recreates every item clone, so the control references in
-		// `displacedPlacements` do not survive it. Displacement only ever
-		// happens within one frame, so each displaced unit keeps its own
-		// parent.
+		// `displacedPlacements` do not survive it.
 		const moves: PackMove[] = [
 			{
 				key: draggedItem.getKey(),
@@ -114,7 +115,7 @@ export default class GridvisAdvancedTablarStacking extends BaseController {
 			...((event.getParameter("displacedPlacements") ?? []) as DisplacementPlacement[]).map(
 				(placement) => ({
 					key: placement.item.getKey(),
-					parentKey: placement.item.getStackParentKey(),
+					parentKey: sourceParentKey,
 					column: placement.column,
 					row: placement.row,
 				}),

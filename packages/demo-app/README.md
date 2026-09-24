@@ -1759,7 +1759,7 @@ For responsive layouts where the grid must fit a variable-width container, set `
 
 ## advancedtablar > nested stacking
 
-EWM-shaped pack and unpack with nested coordinate frames, bound against a read-only handling-unit service. A pallet declares an inner grid that holds cartons; a carton declares its own inner grid that holds totes. Each frame is the same control recursing: `AdvancedTablarItem` with `innerColumns > 1` or `innerRows > 1` becomes a container, and items whose `stackParentKey` names its `key` land in its inner frame. Drag-and-drop crosses frames: dragging a tote from one carton into a sibling carton fires `drop` with `action: "stack"`, dragging it back out to the pallet fires `action: "unstack"`. Atomic items are rejected as stack targets, and a drop that would pack a container into one of its own descendants is blocked. See [lib README § Stacking (nested HU-in-HU)](../lib/README.md#stacking-nested-hu-in-hu) for the API contract.
+EWM-shaped pack and unpack with nested coordinate frames, bound against a read-only handling-unit service. A pallet declares an inner grid that holds cartons; a carton declares its own inner grid that holds totes. Each frame is the same control recursing: `AdvancedTablarItem` with `innerColumns > 1` or `innerRows > 1` becomes a container, and items whose `stackParentKey` names its `key` land in its inner frame. Drag-and-drop crosses frames: dragging a tote from one carton into a sibling carton, or out onto the pallet itself, fires `drop` with `action: "stack"`; only a drop onto the tray's root grid fires `action: "unstack"`. Atomic items are rejected as stack targets, and a drop that would pack a container into one of its own descendants is blocked. See [lib README § Stacking (nested HU-in-HU)](../lib/README.md#stacking-nested-hu-in-hu) for the API contract.
 
 **Demo view:** [`view/GridvisAdvancedTablarStacking.view.xml`](webapp/view/GridvisAdvancedTablarStacking.view.xml) · [`controller/GridvisAdvancedTablarStacking.controller.ts`](webapp/controller/GridvisAdvancedTablarStacking.controller.ts)
 
@@ -1825,6 +1825,9 @@ public onDrop(event: AdvancedTablar$DropEvent): void {
 	const targetColumn = event.getParameter("targetColumn")!;
 	const targetRow = event.getParameter("targetRow")!;
 	const targetParentKey = event.getParameter("targetParentKey")!;
+	// Every displaced unit lands in the frame the dragged one left: the
+	// same frame for a swap, the vacated one for a cross-frame exchange.
+	const sourceParentKey = event.getParameter("sourceParentKey")!;
 
 	if (!result?.success || !draggedItem) return;
 
@@ -1842,7 +1845,7 @@ public onDrop(event: AdvancedTablar$DropEvent): void {
 		...((event.getParameter("displacedPlacements") ?? []) as DisplacementPlacement[]).map(
 			(placement) => ({
 				key: placement.item.getKey(),
-				parentKey: placement.item.getStackParentKey(),
+				parentKey: sourceParentKey,
 				column: placement.column,
 				row: placement.row,
 			}),

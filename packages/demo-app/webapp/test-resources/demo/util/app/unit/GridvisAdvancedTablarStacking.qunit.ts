@@ -90,8 +90,9 @@ QUnit.test(
 				draggedItem: dragged,
 				targetColumn: 3,
 				targetRow: 1,
+				sourceParentKey: "TRAY-1",
 				targetParentKey: "TRAY-1",
-				displacedPlacements: [{ item: displaced, column: 1, row: 2 }],
+				displacedPlacements: [{ item: displaced, column: 1, row: 2, parent: null }],
 			}),
 		);
 
@@ -111,6 +112,59 @@ QUnit.test(
 
 		dragged.destroy();
 		displaced.destroy();
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"a cross-frame exchange commits the displaced unit into the vacated frame",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		// Regression: the displaced unit was written back under its own old
+		// parent. An unstack onto a taken root cell moves the occupant into
+		// the container the dragged unit left, so after the refresh the
+		// occupant sat on a root cell overlapping that container.
+		const { controller, callFunction } = stubController(this);
+		const carton = new AdvancedTablarItem({ key: "CARTON", title: "CARTON" });
+		const tote = new AdvancedTablarItem({
+			key: "TOTE",
+			title: "TOTE",
+			stackParentKey: "CARTON",
+		});
+		const pallet = new AdvancedTablarItem({
+			key: "PALLET",
+			title: "PALLET",
+			stackParentKey: "TRAY-1",
+		});
+
+		controller.onDrop(
+			dropEvent({
+				action: "unstack",
+				result: { success: true },
+				draggedItem: tote,
+				targetColumn: 3,
+				targetRow: 1,
+				sourceParentKey: "CARTON",
+				targetParentKey: "TRAY-1",
+				displacedPlacements: [{ item: pallet, column: 2, row: 1, parent: carton }],
+			}),
+		);
+
+		const written = callFunction
+			.getCalls()
+			.map((call) => (call.args[1] as FunctionImportCall).urlParameters)
+			.map(
+				(p) =>
+					`${p.HandlingUnitUUID}@${p.TrayUUID}(${p.StartPositionX},${p.StartPositionY})`,
+			);
+		assert.deepEqual(
+			written.toSorted(),
+			["PALLET@CARTON(2,1)", "TOTE@TRAY-1(3,1)"],
+			"The occupant is written into the carton the tote left",
+		);
+
+		carton.destroy();
+		tote.destroy();
+		pallet.destroy();
 		controller.destroy();
 	},
 );
