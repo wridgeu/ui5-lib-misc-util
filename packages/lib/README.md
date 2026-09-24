@@ -1437,6 +1437,10 @@ Prefer the keys over the control references for anything that outlives the handl
 | `"unstack"` | Cross-frame drop onto the root frame. The dragged item's `stackParentKey` becomes the tablar's own `key`.    |
 | `"blocked"` | The drop is rejected. No commit. Reasons include atomic-target rejection, cycle, or `dropFilter` veto.       |
 
+**Keyboard gestures in a nested frame.** Space (drag), Shift+Space (resize) and `R` (rotate) act on the focused cell wherever it sits, and every one of them is bounded by that cell's own frame: a nested item walks, grows and turns inside its container's `innerColumns` x `innerRows` grid and stops at its edges. The resize grip renders on nested cells for the same reason. While the gesture runs, an inner frame highlights the whole container cell rather than the inner cell aimed at, the same way the pointer path indicates an inner-frame hover; the commit still writes the specific inner column and row.
+
+Moving an item _between_ frames is a pointer gesture. Arrow keys during a keyboard drag never leave the frame the item was picked up in, so `stack` and `unstack` are not reachable from the keyboard; use `dropRequested` / `drop` with your own controls if a keyboard path matters for your app.
+
 **Sealing a container.** `locked` is positional: it governs whether the item itself can be picked up, chosen as a swap target, or displaced. It does not freeze membership. A locked container still admits `"stack"` drops and its children can still be dragged out.
 
 The control models the nesting, not the warehouse, so it has no basis for deciding a container is sealed. Membership rules are rarely a boolean anyway: depth caps and type compatibility are the common cases, and a rule needing the backend's opinion cannot be a property at all. Seal in `dropRequested`, which carries the destination frame as both a control reference and a domain key:

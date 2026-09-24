@@ -1400,8 +1400,8 @@ export default class AdvancedTablar extends Control {
 	 */
 	private _axesSwapped(item: AdvancedTablarItem): boolean {
 		const itemR = item.getRotation();
-		const controlR = this.getRotation();
-		return (itemR === 90 || itemR === 270) !== (controlR === 90 || controlR === 270);
+		const frameR = this._getFrameOf(item).rotation;
+		return (itemR === 90 || itemR === 270) !== (frameR === 90 || frameR === 270);
 	}
 
 	/**
@@ -1449,13 +1449,20 @@ export default class AdvancedTablar extends Control {
 			return { fits: false, collidingItems: [] };
 		}
 		const visual = this._visualSpansFor(item, newColSpan, newRowSpan);
-		return this.checkPlacement(
+		// Scoped to the item's own frame, not the root grid: a nested cell
+		// grows into its container's inner tracks and stops there.
+		const frame = this._getFrameOf(item);
+		const { fits, occupyingItems } = checkCollision(
 			item.getColumn(),
 			item.getRow(),
 			visual.columnSpan,
 			visual.rowSpan,
+			frame.columns,
+			frame.rows,
+			frame.items,
 			item.getId(),
 		);
+		return { fits, collidingItems: occupyingItems };
 	}
 
 	/**
@@ -1609,7 +1616,7 @@ export default class AdvancedTablar extends Control {
 		// axis; `resizeGrowthSigns` composes both, and the grip is rendered on
 		// the corner it names, so the pointer delta reads positive exactly
 		// when the user drags the way the cell grows.
-		const growth = resizeGrowthSigns(this.getRotation(), Localization.getRTL());
+		const growth = resizeGrowthSigns(this._getFrameOf(item).rotation, Localization.getRTL());
 		const dx =
 			growth.x > 0
 				? event.clientX - state.anchorRect.right
@@ -1976,14 +1983,17 @@ export default class AdvancedTablar extends Control {
 				dragState.draggedItem,
 				dragState.tentativeRotation,
 			);
+			const dragFrameParent = this._getStackParentItem(dragState.draggedItem);
 			const resolved = this._resolveDropAction(
 				dragState.draggedItem,
 				dragState.indicatorCol,
 				dragState.indicatorRow,
 				spans,
+				dragFrameParent,
 			);
 			dragState.indicatorAction = resolved.action;
-			this._updateDropIndicator(
+			this._showDropIndicatorIn(
+				dragFrameParent,
 				dragState.indicatorCol,
 				dragState.indicatorRow,
 				spans.columnSpan,
@@ -2000,7 +2010,8 @@ export default class AdvancedTablar extends Control {
 				resizeState.proposedColSpan,
 				resizeState.proposedRowSpan,
 			);
-			this._updateDropIndicator(
+			this._showDropIndicatorIn(
+				this._getStackParentItem(resizeState.item),
 				resizeState.item.getColumn(),
 				resizeState.item.getRow(),
 				visual.columnSpan,
@@ -2293,35 +2304,47 @@ export default class AdvancedTablar extends Control {
 			targetParent,
 		);
 
-		// Indicator placement strategy:
-		//   - Root-frame drop (targetParent === null): grid-column /
-		//     grid-row in the indicator's root-mirroring grid.
-		//   - Inner-frame drop (targetParent set): overlay the parent
-		//     cell's actual DOM rect. The parent's `getColumn()` /
-		//     `getRow()` are in *its parent frame's* coord space, so
-		//     they only line up with the root grid when the parent is
-		//     itself a root-level item; for any nesting deeper than one
-		//     they would land on an arbitrary root track. The DOM-rect
-		//     path works at any depth and matches what the user sees.
-		//     A move inside a container takes this path too, so the
-		//     whole cell highlights rather than the inner cell aimed at.
-		//     The commit still writes the specific inner column/row.
-		if (targetParent) {
-			this._updateDropIndicatorAtRect(
-				targetParent,
-				resolved.action,
-				resolved.displacedPlacements,
-			);
-		} else {
-			this._updateDropIndicator(
-				targetCol,
-				targetRow,
-				draggedSpans.columnSpan,
-				draggedSpans.rowSpan,
-				resolved.action,
-				resolved.displacedPlacements,
-			);
+		this._showDropIndicatorIn(
+			targetParent,
+			targetCol,
+			targetRow,
+			draggedSpans.columnSpan,
+			draggedSpans.rowSpan,
+			resolved.action,
+			resolved.displacedPlacements,
+		);
+	}
+
+	/**
+	 * Places the drop indicator for a gesture happening in `frameParent`'s
+	 * frame. Every path that paints it during a drag or resize, pointer or
+	 * keyboard, goes through here, so the two placement strategies cannot
+	 * drift apart:
+	 *
+	 *   - Root frame (`null`): grid-column / grid-row in the indicator's
+	 *     root-mirroring grid.
+	 *   - Inner frame: overlay the container cell's actual DOM rect. The
+	 *     container's own `getColumn()` / `getRow()` are stated in *its*
+	 *     parent frame, so they only line up with the root grid one level
+	 *     deep; any deeper and they would land on an arbitrary root track.
+	 *     The rect comes from the live layout, so it works at any depth.
+	 *     The whole container cell highlights rather than the inner cell
+	 *     aimed at; the commit still writes the specific inner column/row.
+	 */
+	private _showDropIndicatorIn(
+		frameParent: AdvancedTablarItem | null,
+		column: number,
+		row: number,
+		columnSpan: number,
+		rowSpan: number,
+		action: DropAction,
+		displacedPlacements: DisplacementPlacement[],
+	): void {
+		if (frameParent) {
+			this._updateDropIndicatorAtRect(frameParent, action, displacedPlacements);
+			return;
 		}
+		this._updateDropIndicator(column, row, columnSpan, rowSpan, action, displacedPlacements);
 	}
 
 	/**
@@ -2958,11 +2981,16 @@ export default class AdvancedTablar extends Control {
 		}
 	}
 
-	private _getPhysicalDimensions(): { cols: number; rows: number } {
-		const isRotated = this.getRotation() === 90 || this.getRotation() === 270;
+	/**
+	 * A frame's extent as rendered: its own columns and rows, transposed
+	 * when the frame rotates a quarter turn. Inner frames never rotate, so
+	 * for them this is the identity.
+	 */
+	private static _framePhysicalDimensions(frame: Frame): { cols: number; rows: number } {
+		const isRotated = frame.rotation === 90 || frame.rotation === 270;
 		return {
-			cols: isRotated ? this.getRows() : this.getColumns(),
-			rows: isRotated ? this.getColumns() : this.getRows(),
+			cols: isRotated ? frame.rows : frame.columns,
+			rows: isRotated ? frame.columns : frame.rows,
 		};
 	}
 
@@ -3148,14 +3176,7 @@ export default class AdvancedTablar extends Control {
 			frame.rows,
 			frame.rotation,
 		);
-		const isFrameRotated = frame.rotation === 90 || frame.rotation === 270;
-		return {
-			phys,
-			dims: {
-				cols: isFrameRotated ? frame.rows : frame.columns,
-				rows: isFrameRotated ? frame.columns : frame.rows,
-			},
-		};
+		return { phys, dims: AdvancedTablar._framePhysicalDimensions(frame) };
 	}
 
 	/**
@@ -3194,14 +3215,10 @@ export default class AdvancedTablar extends Control {
 			return;
 		}
 
-		// Keyboard drag operates on the root frame only: refuse pickup from a
-		// nested cell rather than silently picking up its root ancestor.
-		if (this._focusedItem && this._getStackParentItem(this._focusedItem)) {
-			this._announce("ADVANCEDTABLAR_A11Y_NESTED_PICKUP_UNSUPPORTED");
-			return;
-		}
-
-		const item = this._getVisibleItems()[this._getFocusedItemIndex()];
+		// The focus reference names the cell in whatever frame it sits in;
+		// the index lookup is the root-frame fallback for a grid nothing has
+		// been focused in yet.
+		const item = this._focusedItem ?? this._getVisibleItems()[this._getFocusedItemIndex()];
 		if (!item || item.getLocked()) return;
 		this._beginKeyboardDrag(item, keyboardEvent);
 	}
@@ -3232,7 +3249,8 @@ export default class AdvancedTablar extends Control {
 		};
 
 		const spans = item.getEffectiveSpans();
-		this._updateDropIndicator(
+		this._showDropIndicatorIn(
+			this._getStackParentItem(item),
 			item.getColumn(),
 			item.getRow(),
 			spans.columnSpan,
@@ -3271,14 +3289,7 @@ export default class AdvancedTablar extends Control {
 			this._executeKeyboardResizeCommit(original);
 			return;
 		}
-		// Keyboard resize operates on the root frame only: refuse entry from a
-		// nested cell rather than silently resizing its root ancestor.
-		if (this._focusedItem && this._getStackParentItem(this._focusedItem)) {
-			this._announce("ADVANCEDTABLAR_A11Y_NESTED_PICKUP_UNSUPPORTED");
-			return;
-		}
-		const items = this._getVisibleItems();
-		const item = items[this._getFocusedItemIndex()];
+		const item = this._focusedItem ?? this._getVisibleItems()[this._getFocusedItemIndex()];
 		if (!item) return;
 		if (item.getLocked() || !item.getResizable()) return;
 		this._enterKeyboardResize(item);
@@ -3308,7 +3319,8 @@ export default class AdvancedTablar extends Control {
 			proposedRowSpan: item.getRowSpan(),
 		};
 		const visual = this._visualSpansFor(item, item.getColumnSpan(), item.getRowSpan());
-		this._updateDropIndicator(
+		this._showDropIndicatorIn(
+			this._getStackParentItem(item),
 			item.getColumn(),
 			item.getRow(),
 			visual.columnSpan,
@@ -3845,20 +3857,24 @@ export default class AdvancedTablar extends Control {
 		if (!state) return;
 
 		const draggedItem = state.draggedItem;
+		// The walk stays inside the frame the item was picked up in, so a
+		// nested drag is bounded by its container's inner grid instead of
+		// the root one. Crossing frames is the pointer path's job.
+		const frame = this._getFrameOf(draggedItem);
 		const draggedSpans = this._getSpansForRotation(draggedItem, state.tentativeRotation);
 		const currentPhys = rotateCoordinates(
 			state.indicatorCol,
 			state.indicatorRow,
 			draggedSpans.columnSpan,
 			draggedSpans.rowSpan,
-			this.getColumns(),
-			this.getRows(),
-			this.getRotation(),
+			frame.columns,
+			frame.rows,
+			frame.rotation,
 		);
 
 		const newPhysCol = currentPhys.column + physDeltaCol;
 		const newPhysRow = currentPhys.row + physDeltaRow;
-		const dims = this._getPhysicalDimensions();
+		const dims = AdvancedTablar._framePhysicalDimensions(frame);
 
 		if (newPhysCol < 1 || newPhysCol + currentPhys.columnSpan - 1 > dims.cols) return;
 		if (newPhysRow < 1 || newPhysRow + currentPhys.rowSpan - 1 > dims.rows) return;
@@ -3866,9 +3882,9 @@ export default class AdvancedTablar extends Control {
 		const logical = mapPhysicalToLogical(
 			newPhysCol,
 			newPhysRow,
-			this.getColumns(),
-			this.getRows(),
-			this.getRotation(),
+			frame.columns,
+			frame.rows,
+			frame.rotation,
 		);
 
 		state.indicatorCol = logical.column;
@@ -3879,10 +3895,12 @@ export default class AdvancedTablar extends Control {
 			logical.column,
 			logical.row,
 			draggedSpans,
+			frame.parent,
 		);
 		state.indicatorAction = resolved.action;
 
-		this._updateDropIndicator(
+		this._showDropIndicatorIn(
+			frame.parent,
 			logical.column,
 			logical.row,
 			draggedSpans.columnSpan,
@@ -3965,16 +3983,26 @@ export default class AdvancedTablar extends Control {
 		const tentativeRotation = state.tentativeRotation;
 
 		const draggedSpans = this._getSpansForRotation(draggedItem, tentativeRotation);
-		const resolved = this._resolveDropAction(draggedItem, targetCol, targetRow, draggedSpans);
+		// Source and destination are the same frame: a keyboard drag walks
+		// inside the frame it was picked up in.
+		const frameParent = this._getStackParentItem(draggedItem);
+		const frameKey = this._frameKey(frameParent);
+		const resolved = this._resolveDropAction(
+			draggedItem,
+			targetCol,
+			targetRow,
+			draggedSpans,
+			frameParent,
+		);
 
 		if (resolved.action === "blocked") {
 			this._cancelKeyboardDrag(keyboardEvent);
 			this.fireDrop({
 				draggedItem,
-				sourceParentKey: this._frameKey(null),
+				sourceParentKey: frameKey,
 				sourceColumn: sourceCol,
 				sourceRow: sourceRow,
-				targetParentKey: this._frameKey(null),
+				targetParentKey: frameKey,
 				targetColumn: targetCol,
 				targetRow: targetRow,
 				occupyingItems: resolved.occupyingItems,
@@ -3991,7 +4019,7 @@ export default class AdvancedTablar extends Control {
 
 		const allowed = this.fireDropRequested({
 			draggedItem,
-			targetParentKey: this._frameKey(null),
+			targetParentKey: frameKey,
 			targetColumn: targetCol,
 			targetRow: targetRow,
 			occupyingItems: resolved.occupyingItems,
@@ -4031,10 +4059,10 @@ export default class AdvancedTablar extends Control {
 
 		this.fireDrop({
 			draggedItem,
-			sourceParentKey: this._frameKey(null),
+			sourceParentKey: frameKey,
 			sourceColumn: sourceCol,
 			sourceRow: sourceRow,
-			targetParentKey: this._frameKey(null),
+			targetParentKey: frameKey,
 			targetColumn: targetCol,
 			targetRow: targetRow,
 			occupyingItems: resolved.occupyingItems,
@@ -4127,7 +4155,10 @@ export default class AdvancedTablar extends Control {
 	private _adjustKeyboardResize(screenDeltaCol: number, screenDeltaRow: number): void {
 		const state = this._keyboardResizeState;
 		if (!state) return;
-		const growth = resizeGrowthSigns(this.getRotation(), Localization.getRTL());
+		const growth = resizeGrowthSigns(
+			this._getFrameOf(state.item).rotation,
+			Localization.getRTL(),
+		);
 		const growDeltaX = screenDeltaCol * growth.x;
 		const growDeltaY = screenDeltaRow * growth.y;
 		const axesSwapped = this._axesSwapped(state.item);
@@ -4147,7 +4178,8 @@ export default class AdvancedTablar extends Control {
 				state.proposedColSpan,
 				state.proposedRowSpan,
 			);
-			this._updateDropIndicator(
+			this._showDropIndicatorIn(
+				this._getStackParentItem(state.item),
 				state.item.getColumn(),
 				state.item.getRow(),
 				blockedVisual.columnSpan,
@@ -4161,7 +4193,8 @@ export default class AdvancedTablar extends Control {
 		state.proposedColSpan = newCol;
 		state.proposedRowSpan = newRow;
 		const visual = this._visualSpansFor(state.item, newCol, newRow);
-		this._updateDropIndicator(
+		this._showDropIndicatorIn(
+			this._getStackParentItem(state.item),
 			state.item.getColumn(),
 			state.item.getRow(),
 			visual.columnSpan,
@@ -4182,6 +4215,7 @@ export default class AdvancedTablar extends Control {
 
 		const newRotation = ((state.tentativeRotation + 90) % 360) as Rotation;
 		const newSpans = this._getSpansForRotation(state.draggedItem, newRotation);
+		const frame = this._getFrameOf(state.draggedItem);
 
 		// OOB check on the rotated logical footprint. Refuses rotation
 		// entirely (no tentativeRotation advance, no indicator update) so the
@@ -4189,8 +4223,8 @@ export default class AdvancedTablar extends Control {
 		// under control rotation a logical overflow maps to a physical start
 		// <= 0, which a check on the far physical edges would miss.
 		if (
-			state.indicatorCol + newSpans.columnSpan - 1 > this.getColumns() ||
-			state.indicatorRow + newSpans.rowSpan - 1 > this.getRows()
+			state.indicatorCol + newSpans.columnSpan - 1 > frame.columns ||
+			state.indicatorRow + newSpans.rowSpan - 1 > frame.rows
 		) {
 			this._announce("ADVANCEDTABLAR_A11Y_ROTATE_BLOCKED");
 			return;
@@ -4205,6 +4239,7 @@ export default class AdvancedTablar extends Control {
 			state.indicatorCol,
 			state.indicatorRow,
 			newSpans,
+			frame.parent,
 		);
 
 		// Rotation-specific NearestFit shift as a post-blocked fallback:
@@ -4213,15 +4248,14 @@ export default class AdvancedTablar extends Control {
 		// within `rotationNearestFitCap`. NearestFit-only by design;
 		// Strict forbids silent repositioning.
 		if (resolved.action === "blocked" && this.getPlacementMode() === "NearestFit") {
-			const items = this._getVisibleItems();
 			const shifted = findNearestFreePosition({
 				columnSpan: newSpans.columnSpan,
 				rowSpan: newSpans.rowSpan,
 				sourceCol: state.indicatorCol,
 				sourceRow: state.indicatorRow,
-				maxColumns: this.getColumns(),
-				maxRows: this.getRows(),
-				existingItems: items,
+				maxColumns: frame.columns,
+				maxRows: frame.rows,
+				existingItems: frame.items,
 				excludeIds: [state.draggedItem.getId()],
 				// Cumulative axis hint (indicator position relative to item
 				// origin). For multi-step drags with a direction change before
@@ -4252,13 +4286,15 @@ export default class AdvancedTablar extends Control {
 					shifted.column,
 					shifted.row,
 					newSpans,
+					frame.parent,
 				);
 			}
 		}
 
 		state.indicatorAction = resolved.action;
 
-		this._updateDropIndicator(
+		this._showDropIndicatorIn(
+			frame.parent,
 			state.indicatorCol,
 			state.indicatorRow,
 			newSpans.columnSpan,
@@ -4322,17 +4358,11 @@ export default class AdvancedTablar extends Control {
 	}
 
 	private _rotateItemInPlace(event: jQuery.Event): void {
-		// Rotation operates on the root frame only, like keyboard drag and
-		// resize. The focus index names the root ancestor, so without this
-		// the shortcut would rotate the container a nested cell sits in.
-		if (this._focusedItem && this._getStackParentItem(this._focusedItem)) {
-			this._announce("ADVANCEDTABLAR_A11Y_NESTED_PICKUP_UNSUPPORTED");
-			return;
-		}
-
-		const items = this._getVisibleItems();
-		const item = items[this._getFocusedItemIndex()];
+		const item = this._focusedItem ?? this._getVisibleItems()[this._getFocusedItemIndex()];
 		if (!item) return;
+		// The rotated footprint is checked against the frame the item lives
+		// in, so a nested cell turns inside its container's inner grid.
+		const frame = this._getFrameOf(item);
 
 		const oldRotation = item.getRotation();
 		const newRotation = ((oldRotation + 90) % 360) as Rotation;
@@ -4346,9 +4376,9 @@ export default class AdvancedTablar extends Control {
 			currentRow,
 			newSpans.columnSpan,
 			newSpans.rowSpan,
-			this.getColumns(),
-			this.getRows(),
-			items,
+			frame.columns,
+			frame.rows,
+			frame.items,
 			item.getId(),
 		);
 
@@ -4365,9 +4395,9 @@ export default class AdvancedTablar extends Control {
 				rowSpan: newSpans.rowSpan,
 				sourceCol: currentCol,
 				sourceRow: currentRow,
-				maxColumns: this.getColumns(),
-				maxRows: this.getRows(),
-				existingItems: items,
+				maxColumns: frame.columns,
+				maxRows: frame.rows,
+				existingItems: frame.items,
 				excludeIds: [item.getId()],
 			});
 			if (

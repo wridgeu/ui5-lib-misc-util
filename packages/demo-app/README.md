@@ -1765,6 +1765,8 @@ EWM-shaped pack and unpack with nested coordinate frames, bound against a read-o
 
 **Mock service:** [`mockdata/v2-hu/`](webapp/mockdata/v2-hu/) (`TraySet`, `BoxSet`, `PackOnTray`)
 
+Keyboard gestures work inside a container: Tab to the pallet, ArrowDown to enter its inner frame, then Space to pick a carton up and arrows to walk it around inside the pallet. Shift+Space resizes it there and `R` turns it, both bounded by the inner grid. The frame highlight covers the whole pallet cell while the gesture runs; the carton still lands on the inner cell you aimed at. Moving a carton out of its pallet is a pointer drag, since arrow keys stay in the frame the item was picked up in.
+
 ### Recipe: nesting from a flat collection
 
 The whole tree comes from one `BoxSet` read. Nesting is a self-referential foreign key on that flat collection, which is how the reviewed service models it, and `stackParentKey` consumes it directly. No post-create pass walks or seeds anything:

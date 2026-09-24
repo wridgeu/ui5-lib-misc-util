@@ -7684,11 +7684,10 @@ QUnit.test("data-stack-child-count equals direct children count", async (assert:
 // edge-cross on inner Up/Left/Right, within-frame nav otherwise.
 QUnit.module("AdvancedTablar - nested keyboard navigation", navHooks);
 
-// Regression: the grip rendered on every cell, but resize is root-frame
-// only - the keyboard path refuses from a nested cell and the pointer path
-// validates the proposal against the root grid. A nested grip was therefore
-// an affordance that could not work.
-QUnit.test("no resize grip on a nested cell", async (assert: Assert) => {
+// The grip is an affordance for a gesture both paths can perform in any
+// frame: the keyboard path enters resize mode on the focused cell and the
+// pointer path validates the proposal against that cell's own frame.
+QUnit.test("a nested cell gets a resize grip too", async (assert: Assert) => {
 	const container = createItem({
 		key: "container",
 		column: 1,
@@ -7711,16 +7710,17 @@ QUnit.test("no resize grip on a nested cell", async (assert: Assert) => {
 	await nextUIUpdate();
 
 	const grip = (i: AdvancedTablarItem): boolean =>
-		!!(i.getDomRef() as HTMLElement)?.querySelector("[data-advancedtablar-resize-grip]");
+		!!(i.getDomRef() as HTMLElement)?.querySelector(
+			":scope > [data-advancedtablar-resize-grip]",
+		);
 	assert.ok(grip(root), "Root cell keeps its grip");
-	assert.notOk(grip(child), "Nested cell has no grip");
+	assert.ok(grip(child), "Nested cell gets one as well");
 });
 
 // Regression: `R` resolved its operand through `_focusedItemIndex`, which
 // is pinned to the root ancestor, so pressing it on a nested cell rotated
-// the container. Space and Shift+Space already refuse from a nested cell;
-// `R` did not, and every nested cell advertised aria-keyshortcuts="r".
-QUnit.test("R on a nested cell rotates nothing", async (assert: Assert) => {
+// the container instead of the cell the user was on.
+QUnit.test("R on a nested cell rotates that cell", async (assert: Assert) => {
 	const container = createItem({
 		key: "container",
 		column: 1,
@@ -7743,12 +7743,12 @@ QUnit.test("R on a nested cell rotates nothing", async (assert: Assert) => {
 
 	await pressKey(child, "r");
 
-	assert.strictEqual(container.getRotation(), 0, "Container was not rotated");
-	assert.strictEqual(child.getRotation(), 0, "Nested cell was not rotated either");
+	assert.strictEqual(child.getRotation(), 90, "The focused nested cell turned");
+	assert.strictEqual(container.getRotation(), 0, "Its container was left alone");
 	assert.strictEqual(
 		(child.getDomRef() as HTMLElement).getAttribute("aria-keyshortcuts"),
-		null,
-		"Nested cell does not advertise a shortcut it cannot perform",
+		"r",
+		"Nested cell advertises the shortcut it can perform",
 	);
 });
 
@@ -8131,16 +8131,21 @@ QUnit.test("nested container inner grid stays within its cell", async (assert: A
 // ============================================================
 // Module: AdvancedTablar - keyboard pickup on nested focus
 // ============================================================
-// Space and Shift+Space must not silently pick up the root ancestor when
-// focus is on a nested cell; nested keyboard drag/resize is out of scope
-// in this version, so the handler must announce and bail.
+// Space and Shift+Space act on the focused cell, nested or not, and the
+// gesture is bounded by that cell's own frame rather than the root grid.
 
 interface NestedPickupInternals {
 	_focusItemRef(item: AdvancedTablarItem): void;
-	_keyboardDragState: object | undefined;
-	_keyboardResizeState: object | undefined;
+	_keyboardDragState:
+		| { draggedItem: AdvancedTablarItem; indicatorCol: number; indicatorRow: number }
+		| undefined;
+	_keyboardResizeState:
+		| { item: AdvancedTablarItem; proposedColSpan: number; proposedRowSpan: number }
+		| undefined;
 	onsapspace(event: SpaceEvent): void;
 	onsapspacemodifiers(event: SpaceEvent): void;
+	onsapright(event: SpaceEvent): void;
+	onsapdown(event: SpaceEvent): void;
 }
 const nestedPickupInternals = (t: InstanceType<typeof AdvancedTablar>): NestedPickupInternals =>
 	t as unknown as NestedPickupInternals;
@@ -8205,51 +8210,114 @@ async function createNestedPickupFixture(
 	return { tablar: nestedPickupAdvancedTablar, child };
 }
 
-QUnit.test("Space on a nested-focused cell does not start a drag", async (assert: Assert) => {
+QUnit.test("Space on a nested-focused cell picks that cell up", async (assert: Assert) => {
 	const { tablar, child } = await createNestedPickupFixture();
 
-	let dragStartCount = 0;
-	tablar.attachDragStart(() => {
-		dragStartCount += 1;
+	let dragged: AdvancedTablarItem | undefined;
+	tablar.attachDragStart((event) => {
+		dragged = event.getParameter("draggedItem") as AdvancedTablarItem;
 	});
 
 	const event = fakeSpaceEvent();
 	event.target = child.getDomRef() as HTMLElement;
 	nestedPickupInternals(tablar).onsapspace(event);
 
+	assert.strictEqual(dragged, child, "dragStart names the nested cell, not its container");
 	assert.strictEqual(
-		nestedPickupInternals(tablar)._keyboardDragState,
-		undefined,
-		"No keyboard drag state established",
+		nestedPickupInternals(tablar)._keyboardDragState?.draggedItem,
+		child,
+		"the drag session holds the nested item",
 	);
 	assert.ok(event.preventDefaultCalls >= 1, "event.preventDefault was invoked");
-	assert.strictEqual(dragStartCount, 0, "dragStart did not fire");
 });
 
-QUnit.test(
-	"Shift+Space on a nested-focused cell does not enter resize mode",
-	async (assert: Assert) => {
-		const { tablar, child } = await createNestedPickupFixture({ resizeEnabled: true });
+QUnit.test("a nested keyboard drag is bounded by its own frame", async (assert: Assert) => {
+	const { tablar, child } = await createNestedPickupFixture();
+	const internals = nestedPickupInternals(tablar);
+	const event = fakeSpaceEvent();
+	event.target = child.getDomRef() as HTMLElement;
+	internals.onsapspace(event);
 
-		const original = new KeyboardEvent("keydown", {
-			key: " ",
-			shiftKey: true,
-			ctrlKey: false,
-			altKey: false,
-			metaKey: false,
-		});
-		const event = fakeSpaceEvent(original);
-		event.target = child.getDomRef() as HTMLElement;
-		nestedPickupInternals(tablar).onsapspacemodifiers(event);
+	internals.onsapright(event);
+	assert.strictEqual(
+		internals._keyboardDragState?.indicatorCol,
+		2,
+		"ArrowRight steps to the second inner column",
+	);
 
-		assert.strictEqual(
-			nestedPickupInternals(tablar)._keyboardResizeState,
-			undefined,
-			"No keyboard resize state established",
-		);
-		assert.ok(event.preventDefaultCalls >= 1, "event.preventDefault was invoked");
-	},
-);
+	// The inner frame is 2x2, so a second step would leave it. The root
+	// grid is 4 wide; without frame scoping the indicator would keep going.
+	internals.onsapright(event);
+	assert.strictEqual(
+		internals._keyboardDragState?.indicatorCol,
+		2,
+		"the far edge of the inner frame stops the walk",
+	);
+});
+
+QUnit.test("committing a nested drag keeps the item in its container", async (assert: Assert) => {
+	const { tablar, child } = await createNestedPickupFixture();
+	const internals = nestedPickupInternals(tablar);
+	const event = fakeSpaceEvent();
+	event.target = child.getDomRef() as HTMLElement;
+	internals.onsapspace(event);
+	internals.onsapdown(event);
+	internals.onsapspace(event);
+	await nextUIUpdate();
+
+	assert.strictEqual(child.getRow(), 2, "the child moved down inside the inner grid");
+	assert.strictEqual(child.getColumn(), 1, "and stayed in its column");
+	assert.strictEqual(child.getStackParentKey(), "root", "still a child of the container");
+	assert.strictEqual(internals._keyboardDragState, undefined, "the drag session ended");
+});
+
+QUnit.test("Shift+Space on a nested-focused cell enters resize mode", async (assert: Assert) => {
+	const { tablar, child } = await createNestedPickupFixture({ resizeEnabled: true });
+	const internals = nestedPickupInternals(tablar);
+
+	const original = new KeyboardEvent("keydown", {
+		key: " ",
+		shiftKey: true,
+		ctrlKey: false,
+		altKey: false,
+		metaKey: false,
+	});
+	const event = fakeSpaceEvent(original);
+	event.target = child.getDomRef() as HTMLElement;
+	internals.onsapspacemodifiers(event);
+
+	assert.strictEqual(
+		internals._keyboardResizeState?.item,
+		child,
+		"resize mode opened on the nested cell",
+	);
+	assert.ok(event.preventDefaultCalls >= 1, "event.preventDefault was invoked");
+});
+
+QUnit.test("a nested resize is bounded by innerColumns", async (assert: Assert) => {
+	const { tablar, child } = await createNestedPickupFixture({ resizeEnabled: true });
+	const internals = nestedPickupInternals(tablar);
+	const original = new KeyboardEvent("keydown", { key: " ", shiftKey: true });
+	const event = fakeSpaceEvent(original);
+	event.target = child.getDomRef() as HTMLElement;
+	internals.onsapspacemodifiers(event);
+
+	internals.onsapright(event);
+	assert.strictEqual(
+		internals._keyboardResizeState?.proposedColSpan,
+		2,
+		"grows to the inner frame's width",
+	);
+
+	// innerColumns is 2. The root grid is 4 wide; a root-scoped validator
+	// would happily accept a third column here.
+	internals.onsapright(event);
+	assert.strictEqual(
+		internals._keyboardResizeState?.proposedColSpan,
+		2,
+		"and refuses to grow past it",
+	);
+});
 
 // ============================================================
 // Module: AdvancedTablar - regression: nested frames own their focus and overlays
