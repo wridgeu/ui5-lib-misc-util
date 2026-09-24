@@ -1775,8 +1775,9 @@ declare module "./AdvancedTablar" {
         - `"unstack"`: cross-frame drop back into the root frame.
         - `"blocked"`: no commit (atomic target, cycle, dropFilter veto, or unresolved swap).
          * @param [mParameters.displacedPlacements] Planned destinations for each displaced item when `action`
-        is `"swap"`. Order matches `occupyingItems`. Empty for
-        every other action.
+        is `"swap"`, or a `"stack"` / `"unstack"` onto a taken cell
+        that resolved as an exchange. Order matches
+        `occupyingItems`. Empty otherwise.
          * @param [mParameters.browserEvent] The native event that originated this action. `DragEvent`
         for mouse drop, `KeyboardEvent` for keyboard drop (Space).
          *
@@ -1877,8 +1878,8 @@ declare module "./AdvancedTablar" {
          * @param [mParameters.targetRow] Target 1-based row in the destination frame.
          * @param [mParameters.occupyingItems] Items that occupied the target area within the destination frame.
          * @param [mParameters.displacedPlacements] Destinations applied to each displaced item when the drop
-        produced a swap. Order matches `occupyingItems`. Empty
-        for every other action.
+        produced a swap or a cross-frame exchange. Order matches
+        `occupyingItems`. Empty otherwise.
          * @param [mParameters.action] The outcome of the resolution. Mirrors the value passed
         in `dropRequested`.
          * @param [mParameters.result] The outcome of the drop
@@ -2323,8 +2324,9 @@ declare module "./AdvancedTablar" {
 
         /**
          * Planned destinations for each displaced item when `action`
-        is `"swap"`. Order matches `occupyingItems`. Empty for
-        every other action.
+        is `"swap"`, or a `"stack"` / `"unstack"` onto a taken cell
+        that resolved as an exchange. Order matches
+        `occupyingItems`. Empty otherwise.
          */
         displacedPlacements?: object[];
 
@@ -2408,8 +2410,8 @@ declare module "./AdvancedTablar" {
 
         /**
          * Destinations applied to each displaced item when the drop
-        produced a swap. Order matches `occupyingItems`. Empty
-        for every other action.
+        produced a swap or a cross-frame exchange. Order matches
+        `occupyingItems`. Empty otherwise.
          */
         displacedPlacements?: object[];
 

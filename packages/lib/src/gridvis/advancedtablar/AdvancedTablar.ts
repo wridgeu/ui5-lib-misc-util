@@ -593,8 +593,9 @@ export default class AdvancedTablar extends Control {
 					action: { type: "ui5.misc.util.gridvis.DropAction" },
 					/**
 					 * Planned destinations for each displaced item when `action`
-					 * is `"swap"`. Order matches `occupyingItems`. Empty for
-					 * every other action.
+					 * is `"swap"`, or a `"stack"` / `"unstack"` onto a taken cell
+					 * that resolved as an exchange. Order matches
+					 * `occupyingItems`. Empty otherwise.
 					 */
 					displacedPlacements: { type: "object[]" },
 					/**
@@ -662,8 +663,8 @@ export default class AdvancedTablar extends Control {
 					},
 					/**
 					 * Destinations applied to each displaced item when the drop
-					 * produced a swap. Order matches `occupyingItems`. Empty
-					 * for every other action.
+					 * produced a swap or a cross-frame exchange. Order matches
+					 * `occupyingItems`. Empty otherwise.
 					 */
 					displacedPlacements: { type: "object[]" },
 					/**
@@ -1657,7 +1658,8 @@ export default class AdvancedTablar extends Control {
 		const previewLogicalCol = result.fits ? newColSpan : state.startColSpan;
 		const previewLogicalRow = result.fits ? newRowSpan : state.startRowSpan;
 		const previewVisual = this._visualSpansFor(item, previewLogicalCol, previewLogicalRow);
-		this._updateDropIndicator(
+		this._showDropIndicatorIn(
+			this._getStackParentItem(item),
 			state.startCol,
 			state.startRow,
 			previewVisual.columnSpan,
@@ -1889,6 +1891,7 @@ export default class AdvancedTablar extends Control {
 					const target = e.target as HTMLElement;
 					const focusedItem = this._itemFromEventTarget(target);
 					if (focusedItem) this._focusedItem = focusedItem;
+					this._releaseNestedTabStops(focusedItem?.getDomRef() ?? null);
 				},
 				{ signal },
 			);
@@ -1899,6 +1902,8 @@ export default class AdvancedTablar extends Control {
 					const related = e.relatedTarget as HTMLElement | null;
 					const focusLeftControl = !related || !domRef.contains(related);
 					if (!focusLeftControl) return;
+					// ItemNavigation parks the stop on the root ancestor on the way out.
+					this._releaseNestedTabStops(null);
 					if (this._keyboardDragState) {
 						this._cancelKeyboardDrag();
 					}
@@ -1965,6 +1970,22 @@ export default class AdvancedTablar extends Control {
 			(rootItem.getDomRef() as HTMLElement | null)?.setAttribute("tabindex", "-1");
 		}
 		(tabStop.getDomRef() as HTMLElement | null)?.setAttribute("tabindex", "0");
+	}
+
+	/**
+	 * Drops the tab stop from every nested cell except `keep`. The renderer
+	 * hands the stop to a focused nested cell, which `ItemNavigation` never
+	 * sees: it only resets root cells, so without this a nested stop outlives
+	 * the focus that earned it and the grid ends up with two.
+	 */
+	private _releaseNestedTabStops(keep: Element | null): void {
+		this._getGridDomRef()
+			?.querySelectorAll<HTMLElement>(
+				'[data-advancedtablar-grid="inner"] .ui5MiscUtilAdvancedTablarCell[tabindex="0"]',
+			)
+			.forEach((cell) => {
+				if (cell !== keep) cell.setAttribute("tabindex", "-1");
+			});
 	}
 
 	/**
@@ -2710,14 +2731,15 @@ export default class AdvancedTablar extends Control {
 	private _pointToFrameCell(
 		clientX: number,
 		clientY: number,
-		cachedTracks?: ReturnType<AdvancedTablar["_readGridTracks"]>,
+		cachedTracks: ReturnType<AdvancedTablar["_readGridTracks"]> | undefined,
+		draggedItem: AdvancedTablarItem,
 	): {
 		parent: AdvancedTablarItem | null;
 		column: number;
 		row: number;
 		inTracks: boolean;
 	} | null {
-		const hit = this._findFrameAt(clientX, clientY);
+		const hit = this._findFrameAt(clientX, clientY, draggedItem);
 		return this._pointInFrame(
 			hit?.parent ?? null,
 			clientX,
@@ -2786,6 +2808,7 @@ export default class AdvancedTablar extends Control {
 			dragSession.getComplexData("advancedtablarGridTracks") as
 				| ReturnType<AdvancedTablar["_readGridTracks"]>
 				| undefined,
+			draggedControl,
 		);
 		if (!dropPos?.inTracks) return null;
 		const targetParent = dropPos.parent;
@@ -3726,6 +3749,13 @@ export default class AdvancedTablar extends Control {
 		if (occupant.getLocked()) return null;
 
 		const sourceFrame = this._getFrameOf(draggedItem);
+		// The occupant can be the container the dragged item is leaving, or
+		// one of its ancestors: trading it into that frame would nest it
+		// inside itself.
+		const vacated = sourceFrame.parent;
+		if (vacated && (vacated === occupant || vacated.getStackAncestors().includes(occupant))) {
+			return null;
+		}
 		const occSpans = occupant.getEffectiveSpans();
 		const { fits } = checkCollision(
 			draggedItem.getColumn(),
@@ -3820,10 +3850,15 @@ export default class AdvancedTablar extends Control {
 	 * inner-frame branch reads the parent container's id from
 	 * `data-advancedtablar-parent-id`. Returns `null` if the point is
 	 * outside the tablar entirely.
+	 *
+	 * The dragged item's own inner grids are skipped: they stay in the DOM
+	 * under the cursor for the whole drag, and a container nudged by less
+	 * than its own size would otherwise resolve into itself.
 	 */
 	private _findFrameAt(
 		clientX: number,
 		clientY: number,
+		draggedItem: AdvancedTablarItem,
 	): { parent: AdvancedTablarItem | null; gridEl: HTMLElement } | null {
 		const root = this.getDomRef() as HTMLElement | null;
 		if (!root) return null;
@@ -3846,6 +3881,8 @@ export default class AdvancedTablar extends Control {
 				if (!parentId) continue;
 				const parent = this._getItemById(parentId);
 				if (!parent) continue;
+				if (parent === draggedItem || parent.getStackAncestors().includes(draggedItem))
+					continue;
 				return { parent, gridEl };
 			}
 		}
@@ -3999,9 +4036,11 @@ export default class AdvancedTablar extends Control {
 			this._cancelKeyboardDrag(keyboardEvent);
 			this.fireDrop({
 				draggedItem,
+				sourceParent: frameParent ?? undefined,
 				sourceParentKey: frameKey,
 				sourceColumn: sourceCol,
 				sourceRow: sourceRow,
+				targetParent: frameParent ?? undefined,
 				targetParentKey: frameKey,
 				targetColumn: targetCol,
 				targetRow: targetRow,
@@ -4019,6 +4058,7 @@ export default class AdvancedTablar extends Control {
 
 		const allowed = this.fireDropRequested({
 			draggedItem,
+			targetParent: frameParent ?? undefined,
 			targetParentKey: frameKey,
 			targetColumn: targetCol,
 			targetRow: targetRow,
@@ -4059,9 +4099,11 @@ export default class AdvancedTablar extends Control {
 
 		this.fireDrop({
 			draggedItem,
+			sourceParent: frameParent ?? undefined,
 			sourceParentKey: frameKey,
 			sourceColumn: sourceCol,
 			sourceRow: sourceRow,
+			targetParent: frameParent ?? undefined,
 			targetParentKey: frameKey,
 			targetColumn: targetCol,
 			targetRow: targetRow,

@@ -6465,6 +6465,25 @@ QUnit.test(
 	},
 );
 
+// Regression: releasing a child over its own container's root cell made
+// the container the occupant, and the exchange traded it into the slot
+// the child vacated, which is inside the container itself.
+QUnit.test("the exchange never trades a container into itself", async (assert: Assert) => {
+	const { t, child } = exchangeFixture();
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const resolved = resolveDropInternals(t)._resolveDropAction(
+		child,
+		2,
+		1,
+		{ columnSpan: 1, rowSpan: 1 },
+		null,
+	);
+	assert.strictEqual(resolved.action, "blocked", "the container cannot host itself");
+	assert.strictEqual(resolved.displacedPlacements.length, 0, "no counter-move is planned");
+	t.destroy();
+});
+
 QUnit.test("atomic target rejects with blocked", async (assert: Assert) => {
 	const atomic = createItem({ key: "atom", column: 1, row: 1 });
 	const dragged = createItem({ key: "d", column: 2, row: 1 });
@@ -7365,6 +7384,25 @@ QUnit.test("an unstack drop reports the tablar key as the destination", async (a
 		"TRAY-1",
 		"Commit writes the tray key, matching what the payload reported",
 	);
+	tablar.destroy();
+});
+
+// Regression: a container's inner grid fills its cell and stays hit-testable
+// while it is dragged, so a cursor still over the old footprint resolved to
+// the container's own frame and the nudge was blocked as a self-stack.
+QUnit.test("a container moves onto a cell under its own footprint", async (assert: Assert) => {
+	const { tablar, pallet, innerGrid } = await createTray();
+	let payload: Record<string, unknown> | null = null;
+	tablar.attachDrop((event) => {
+		payload = event.getParameters() as unknown as Record<string, unknown>;
+	});
+
+	// Inner (2,1) is empty and lies over root (2,1), one column right.
+	dropAt(tablar, pallet, cellCentre(innerGrid, 2, 1, 2, 2));
+
+	assert.strictEqual(payload!.action, "move", "resolved in the frame the container lives in");
+	assert.strictEqual(pallet.getColumn(), 2, "the container moved one column right");
+	assert.strictEqual(pallet.getStackParentKey(), "", "and stayed at the root");
 	tablar.destroy();
 });
 
@@ -8271,6 +8309,30 @@ QUnit.test("committing a nested drag keeps the item in its container", async (as
 	assert.strictEqual(internals._keyboardDragState, undefined, "the drag session ended");
 });
 
+// Regression: the keyboard path reported only the frame keys, so a consumer
+// reading `targetParent` took a move inside a container for a root move.
+QUnit.test("a nested keyboard drop names its frame on both events", async (assert: Assert) => {
+	const { tablar, child } = await createNestedPickupFixture();
+	const internals = nestedPickupInternals(tablar);
+	const seen: Record<string, string | undefined> = {};
+	tablar.attachDropRequested((event) => {
+		seen.requestedTarget = event.getParameter("targetParent")?.getKey();
+	});
+	tablar.attachDrop((event) => {
+		seen.dropSource = event.getParameter("sourceParent")?.getKey();
+		seen.dropTarget = event.getParameter("targetParent")?.getKey();
+	});
+	const event = fakeSpaceEvent();
+	event.target = child.getDomRef() as HTMLElement;
+	internals.onsapspace(event);
+	internals.onsapdown(event);
+	internals.onsapspace(event);
+
+	assert.strictEqual(seen.requestedTarget, "root", "dropRequested carries targetParent");
+	assert.strictEqual(seen.dropSource, "root", "drop carries sourceParent");
+	assert.strictEqual(seen.dropTarget, "root", "drop carries targetParent");
+});
+
 QUnit.test("Shift+Space on a nested-focused cell enters resize mode", async (assert: Assert) => {
 	const { tablar, child } = await createNestedPickupFixture({ resizeEnabled: true });
 	const internals = nestedPickupInternals(tablar);
@@ -8456,3 +8518,76 @@ QUnit.test(
 		t.destroy();
 	},
 );
+
+// Regression: the pointer resize painted its preview with the root grid's
+// placement, so a nested cell's inner-frame span landed on whichever root
+// track carried the same numbers. The keyboard resize already went through
+// the frame-aware painter.
+QUnit.test("a nested pointer resize previews in the container's frame", async (assert: Assert) => {
+	const pallet = createItem({
+		key: "pallet",
+		column: 3,
+		row: 1,
+		columnSpan: 2,
+		rowSpan: 2,
+		innerColumns: 2,
+		innerRows: 2,
+	});
+	const carton = createItem({ key: "carton", column: 1, row: 1, stackParentKey: "pallet" });
+	const t = createAdvancedTablar({
+		columns: 4,
+		rows: 3,
+		cellWidth: "60px",
+		cellHeight: "60px",
+		gap: "0px",
+		resizeEnabled: true,
+		items: [pallet, carton],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const grip = (carton.getDomRef() as HTMLElement).querySelector(
+		".ui5MiscUtilAdvancedTablarCell__resizeGrip",
+	) as HTMLElement;
+	const rect = (carton.getDomRef() as HTMLElement).getBoundingClientRect();
+
+	dispatchPointer(grip, "pointerdown", rect.right - 1, rect.bottom - 1);
+	dispatchPointer(grip, "pointermove", rect.right + rect.width * 1.2, rect.bottom - 1);
+
+	const indicator = t.getDomRef("dropIndicator") as HTMLElement;
+	assert.strictEqual(indicator.style.gridColumn, "", "not placed on the root grid's tracks");
+	assert.strictEqual(indicator.style.position, "absolute", "placed over the container instead");
+	dispatchPointer(grip, "pointerup", rect.right + rect.width * 1.2, rect.bottom - 1);
+	t.destroy();
+});
+
+// Regression: after a render with a nested cell focused, the renderer gave
+// that cell the tab stop, and on leaving the grid ItemNavigation parked a
+// second one on its root ancestor. Nothing cleared the nested one.
+QUnit.test("leaving the grid from a nested cell leaves one tab stop", async (assert: Assert) => {
+	const pallet = createItem({
+		key: "pallet",
+		column: 1,
+		row: 1,
+		columnSpan: 2,
+		rowSpan: 2,
+		innerColumns: 2,
+		innerRows: 2,
+	});
+	const carton = createItem({ key: "carton", column: 1, row: 1, stackParentKey: "pallet" });
+	const loose = createItem({ key: "loose", column: 4, row: 1 });
+	const t = createAdvancedTablar({ columns: 4, rows: 3, items: [pallet, carton, loose] });
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	navInternals(t)._focusItemRef(carton);
+	t.invalidate();
+	await nextUIUpdate();
+
+	(carton.getDomRef() as HTMLElement).blur();
+	await new Promise((resolve) => setTimeout(resolve, 50));
+
+	const tabStops = (t.getDomRef() as HTMLElement).querySelectorAll(
+		'.ui5MiscUtilAdvancedTablarCell[tabindex="0"]',
+	);
+	assert.strictEqual(tabStops.length, 1, "Exactly one cell carries the roving tab stop");
+	t.destroy();
+});
