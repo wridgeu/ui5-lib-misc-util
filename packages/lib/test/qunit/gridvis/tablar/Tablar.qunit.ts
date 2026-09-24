@@ -1309,26 +1309,9 @@ QUnit.test("false leaves a swap uncommitted on both items", async (assert: Asser
 	t.destroy();
 });
 
-QUnit.test("true preserves the committing behavior", async (assert: Assert) => {
-	const a = new TablarItem({ key: "A", column: 1, row: 1 });
-	const b = new TablarItem({ key: "B", column: 2, row: 1 });
-	const t = new Tablar({
-		columns: 3,
-		rows: 3,
-		dragDropEnabled: true,
-		dropSwapEnabled: true,
-		dragDropAutoUpdate: true,
-		items: [a, b],
-	});
-	t.placeAt("qunit-fixture");
-	await nextUIUpdate();
-
-	simulateDrop(t, a, 2, 1, [b], "swap");
-
-	assert.strictEqual(a.getColumn(), 2, "Dragged item moved");
-	assert.strictEqual(b.getColumn(), 1, "Occupant displaced");
-	t.destroy();
-});
+// The `true` side needs no case of its own: it is the property default, so
+// "drop 'swap' exchanges positions of dragged and occupant" above already
+// runs this exact geometry through the committing path.
 
 QUnit.module("Tablar - present");
 

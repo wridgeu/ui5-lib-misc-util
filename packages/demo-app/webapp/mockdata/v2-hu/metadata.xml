@@ -52,9 +52,6 @@
         <Property Name="InnerSizeX" Type="Edm.Int16"/>
         <Property Name="InnerSizeY" Type="Edm.Int16"/>
         <Property Name="Product" Type="Edm.String" MaxLength="40"/>
-        <Property Name="Batch" Type="Edm.String" MaxLength="10"/>
-        <Property Name="HandlingUnitQuantity" Type="Edm.Decimal" Precision="13" Scale="3"/>
-        <Property Name="HandlingUnitQuantityUnit" Type="Edm.String" MaxLength="3"/>
         <NavigationProperty Name="to_Tray"
           Relationship="EWM.HandlingUnitTray.Assoc_Tray_Box"
           FromRole="To_Box" ToRole="From_Tray"/>

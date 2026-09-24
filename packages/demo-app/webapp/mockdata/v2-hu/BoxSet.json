@@ -9,10 +9,7 @@
 		"SizeY": 2,
 		"InnerSizeX": 3,
 		"InnerSizeY": 2,
-		"Product": "PALLET-EUR",
-		"Batch": "B-2026-01",
-		"HandlingUnitQuantity": "1.000",
-		"HandlingUnitQuantityUnit": "PAL"
+		"Product": "PALLET-EUR"
 	},
 	{
 		"HandlingUnitUUID": "553d2068-9224-48c5-8f98-386531491221",
@@ -24,10 +21,7 @@
 		"SizeY": 1,
 		"InnerSizeX": 1,
 		"InnerSizeY": 1,
-		"Product": "PALLET-EUR",
-		"Batch": "B-2026-01",
-		"HandlingUnitQuantity": "1.000",
-		"HandlingUnitQuantityUnit": "PAL"
+		"Product": "PALLET-EUR"
 	},
 	{
 		"HandlingUnitUUID": "14196db2-f553-4846-8d55-0d66767e2988",
@@ -39,10 +33,7 @@
 		"SizeY": 1,
 		"InnerSizeX": 1,
 		"InnerSizeY": 1,
-		"Product": "SEALED-UNIT",
-		"Batch": "B-2026-09",
-		"HandlingUnitQuantity": "1.000",
-		"HandlingUnitQuantityUnit": "EA"
+		"Product": "SEALED-UNIT"
 	},
 	{
 		"HandlingUnitUUID": "c93264ec-5e8f-483e-a18c-7b4cfdf4e322",
@@ -54,10 +45,7 @@
 		"SizeY": 1,
 		"InnerSizeX": 2,
 		"InnerSizeY": 2,
-		"Product": "CARTON-M",
-		"Batch": "B-2026-02",
-		"HandlingUnitQuantity": "1.000",
-		"HandlingUnitQuantityUnit": "CAR"
+		"Product": "CARTON-M"
 	},
 	{
 		"HandlingUnitUUID": "1d3b127a-9612-4324-b961-c334cded3b70",
@@ -69,10 +57,7 @@
 		"SizeY": 1,
 		"InnerSizeX": 2,
 		"InnerSizeY": 2,
-		"Product": "CARTON-M",
-		"Batch": "B-2026-02",
-		"HandlingUnitQuantity": "1.000",
-		"HandlingUnitQuantityUnit": "CAR"
+		"Product": "CARTON-M"
 	},
 	{
 		"HandlingUnitUUID": "51843264-cbd4-4994-b56f-ad226183d5a4",
@@ -84,10 +69,7 @@
 		"SizeY": 2,
 		"InnerSizeX": 2,
 		"InnerSizeY": 2,
-		"Product": "CARTON-L",
-		"Batch": "B-2026-03",
-		"HandlingUnitQuantity": "1.000",
-		"HandlingUnitQuantityUnit": "CAR"
+		"Product": "CARTON-L"
 	},
 	{
 		"HandlingUnitUUID": "88429c15-c491-4de9-9dc8-8bb9d07b2408",
@@ -99,10 +81,7 @@
 		"SizeY": 1,
 		"InnerSizeX": 1,
 		"InnerSizeY": 1,
-		"Product": "TOTE-S",
-		"Batch": "B-2026-04",
-		"HandlingUnitQuantity": "12.000",
-		"HandlingUnitQuantityUnit": "EA"
+		"Product": "TOTE-S"
 	},
 	{
 		"HandlingUnitUUID": "9353eca5-7655-458d-b463-eacd174c7bab",
@@ -114,10 +93,7 @@
 		"SizeY": 1,
 		"InnerSizeX": 1,
 		"InnerSizeY": 1,
-		"Product": "TOTE-S",
-		"Batch": "B-2026-04",
-		"HandlingUnitQuantity": "8.000",
-		"HandlingUnitQuantityUnit": "EA"
+		"Product": "TOTE-S"
 	},
 	{
 		"HandlingUnitUUID": "a9c321b5-4c37-4a68-a092-d296cb7bf58a",
@@ -129,10 +105,7 @@
 		"SizeY": 1,
 		"InnerSizeX": 1,
 		"InnerSizeY": 1,
-		"Product": "TOTE-S",
-		"Batch": "B-2026-05",
-		"HandlingUnitQuantity": "4.000",
-		"HandlingUnitQuantityUnit": "EA"
+		"Product": "TOTE-S"
 	},
 	{
 		"HandlingUnitUUID": "d1af1de4-5227-4ac9-b00c-bf1b0f37d1a2",
@@ -144,9 +117,6 @@
 		"SizeY": 1,
 		"InnerSizeX": 1,
 		"InnerSizeY": 1,
-		"Product": "TOTE-S",
-		"Batch": "B-2026-06",
-		"HandlingUnitQuantity": "6.000",
-		"HandlingUnitQuantityUnit": "EA"
+		"Product": "TOTE-S"
 	}
 ]
