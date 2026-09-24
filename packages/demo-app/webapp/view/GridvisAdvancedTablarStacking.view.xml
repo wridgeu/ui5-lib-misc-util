@@ -52,7 +52,8 @@
 								innerRows="{v2hu>InnerSizeY}"
 								present="{= ${v2hu>StartPositionX} !== null }"
 								title="{v2hu>HandlingUnitExternalID}"
-								subtitle="{v2hu>Product}" />
+								subtitle="{v2hu>Product}"
+								tooltip="{v2hu>HandlingUnitExternalID} {v2hu>Product}" />
 						</advancedtablar:AdvancedTablar>
 					</VBox>
 				</HBox>

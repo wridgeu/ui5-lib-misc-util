@@ -230,6 +230,11 @@ function renderItemCell(
 	// `R` rotation only fires when a cell has focus, so the
 	// single-letter shortcut is conformant. Every frame can perform it.
 	rm.attr("aria-keyshortcuts", "r");
+	// Hover text for a label cut off by the ellipsis, or a nested cell too
+	// small to show one. A listitem takes no name from its content, so this
+	// also becomes the cell's accessible name.
+	const tooltip = item.getTooltip_AsString();
+	if (tooltip) rm.attr("title", tooltip);
 	rm.class("ui5MiscUtilAdvancedTablarCell");
 	if (item.getState()) rm.class(`ui5MiscUtilAdvancedTablarCell--${item.getState()}`);
 	if (ctx.isSharp) rm.class("ui5MiscUtilAdvancedTablarCell--sharp");

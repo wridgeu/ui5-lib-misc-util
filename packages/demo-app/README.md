@@ -1794,9 +1794,12 @@ The whole tree comes from one `BoxSet` read. Nesting is a self-referential forei
 		innerRows="{v2hu>InnerSizeY}"
 		present="{= ${v2hu>StartPositionX} !== null }"
 		title="{v2hu>HandlingUnitExternalID}"
-		subtitle="{v2hu>Product}" />
+		subtitle="{v2hu>Product}"
+		tooltip="{v2hu>HandlingUnitExternalID} {v2hu>Product}" />
 </advancedtablar:AdvancedTablar>
 ```
+
+Nested frames split their parent's footprint, so a carton or tote gets a fraction of a cell and its labels hit the ellipsis quickly, or show no text at all. The `tooltip` binding gives every cell the full label on hover at any depth. It doubles as the cell's accessible name, which a `listitem` does not take from its content.
 
 The surrounding `VBox` binds the tray element (`{v2hu>/TraySet(guid'...')}`), which is where `key`, `columns`, `rows` and the orientation come from. The items bind the flat `/BoxSet` rather than the tray's `to_Box` navigation on purpose: that navigation only returns boxes whose foreign key is the tray, so nested boxes would be missing and nothing would nest.
 

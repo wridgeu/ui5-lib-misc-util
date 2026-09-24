@@ -4666,6 +4666,43 @@ QUnit.test(
 // ============================================================
 // Module: AdvancedTablar - state class suffix contract
 // ============================================================
+QUnit.module("AdvancedTablar - cell tooltip");
+
+// Regression: an item's `tooltip` never reached its cell, so a label cut
+// off by the ellipsis, or a nested cell too small to show any text, had no
+// hover fallback.
+QUnit.test("an item's tooltip is its cell's hover text at any depth", async (assert: Assert) => {
+	const pallet = createItem({
+		key: "pallet",
+		column: 1,
+		row: 1,
+		columnSpan: 2,
+		rowSpan: 2,
+		innerColumns: 2,
+		innerRows: 2,
+	});
+	const carton = createItem({ key: "carton", column: 1, row: 1, stackParentKey: "pallet" });
+	const plain = createItem({ key: "plain", column: 3, row: 1 });
+	pallet.setTooltip("HU-1001 PALLET-EUR");
+	carton.setTooltip("HU-2001 CARTON-M");
+	const at = createAdvancedTablar({ columns: 4, rows: 2, items: [pallet, carton, plain] });
+	at.placeAt("qunit-fixture");
+	await nextUIUpdate();
+
+	assert.strictEqual(
+		(pallet.getDomRef() as HTMLElement).getAttribute("title"),
+		"HU-1001 PALLET-EUR",
+		"root cell",
+	);
+	assert.strictEqual(
+		(carton.getDomRef() as HTMLElement).getAttribute("title"),
+		"HU-2001 CARTON-M",
+		"nested cell",
+	);
+	assert.notOk((plain.getDomRef() as HTMLElement).hasAttribute("title"), "none when unset");
+	at.destroy();
+});
+
 QUnit.module("AdvancedTablar - state class suffix contract");
 
 QUnit.test('default state ("") emits no --{state} class', async (assert: Assert) => {
