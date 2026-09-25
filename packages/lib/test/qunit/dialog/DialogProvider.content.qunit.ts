@@ -390,6 +390,27 @@ QUnit.test("onAfterOpen fires after open animation", async (assert: Assert) => {
 	view.destroy();
 });
 
+QUnit.test(
+	"a throwing onAfterOpen does not stop later afterOpen listeners",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const view = createOwnerView();
+		const errors = stubProviderLog(this, "error");
+		const provider = createProvider(view, {
+			onAfterOpen: () => {
+				throw new Error("afterOpen boom");
+			},
+		});
+		const opened = new Promise<void>((r) => provider.on("afterOpen", () => r()));
+
+		await provider.open();
+		await opened;
+
+		assert.strictEqual(errors.callCount, 1, "the throw is logged");
+		provider.destroy();
+		view.destroy();
+	},
+);
+
 QUnit.test("onDestroy fires once on provider.destroy()", async (assert: Assert) => {
 	const view = createOwnerView();
 	let destroyCalls = 0;

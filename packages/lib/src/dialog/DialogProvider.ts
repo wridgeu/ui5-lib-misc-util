@@ -420,6 +420,9 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	private readonly _cacheMode: CacheMode;
 	private readonly _lazyLibraries: readonly string[];
 	private _deferredEventHandlers: DeferredEventHandler[] = [];
+	// Persistent handlers already attached to `_dialog`, re-attached when a
+	// fresh cycle builds a new overlay (destroy-mode re-open).
+	private _persistentHandlers: DeferredEventHandler[] = [];
 	private _openerElement: HTMLElement | null = null;
 	private _needsFocusRestore = false;
 	// Non-persistent handlers that are currently attached to `this._dialog` and
@@ -561,6 +564,8 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 */
 	private _showFreshCycle(): void {
 		this._attachUnifiedCloseListener();
+		this._deferredEventHandlers.unshift(...this._persistentHandlers);
+		this._persistentHandlers = [];
 		this._attachDeferredHandlers();
 
 		if (this._takeCancel()) {
@@ -706,7 +711,9 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		// One listener per shell: a re-open while OPENING or OPEN fires no afterOpen.
 		const onAfterOpen = props.onAfterOpen as ((overlay: OverlayControl) => void) | undefined;
 		if (onAfterOpen) {
-			overlay.attachEvent("afterOpen", () => onAfterOpen(overlay));
+			overlay.attachEvent("afterOpen", () =>
+				this._runHook("onAfterOpen", () => onAfterOpen(overlay)),
+			);
 		}
 
 		// Before configure/onData so the content's bindings see the inherited models.
@@ -765,6 +772,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		}
 
 		if (Array.isArray(loadedFragment)) {
+			for (const root of loadedFragment) root.destroy();
 			throw new Error(
 				`Fragment "${this._dialogModuleId}" must have a single root control, but returned an array.`,
 			);
@@ -817,6 +825,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		if (!this._dialog) return;
 		if (handler.persistent) {
 			this._dialog.attachEvent(handler.eventType, handler.callback);
+			this._persistentHandlers.push(handler);
 			return;
 		}
 		const userCallback = handler.callback;
@@ -972,11 +981,20 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		if (!this._dialog) return;
 		this._dialog.destroy();
 		this._dialog = null;
+		const onDestroy = this._props.onDestroy;
+		if (onDestroy) this._runHook("onDestroy", onDestroy);
+	}
+
+	/**
+	 * Runs a consumer hook, logging a throw instead of propagating it so the
+	 * provider's own open/close/teardown bookkeeping still completes.
+	 */
+	private _runHook(name: string, hook: () => void): void {
 		try {
-			this._props.onDestroy?.();
+			hook();
 		} catch (error) {
 			Log.getLogger("ui5.misc.util.dialog.DialogProvider").error(
-				`onDestroy for dialog "${this._dialogId}" threw`,
+				`${name} for dialog "${this._dialogId}" threw`,
 				error instanceof Error ? error.stack || error.message : String(error),
 			);
 		}
@@ -1018,9 +1036,10 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * Override to perform additional teardown; call `super.onClose()` first.
 	 */
 	protected onClose(): void {
-		if (this._controller && !this._exitCalled) {
+		const controller = this._controller;
+		if (controller && !this._exitCalled) {
 			this._exitCalled = true;
-			this._controller.onExit();
+			this._runHook("onExit", () => controller.onExit());
 		}
 
 		// In reuse mode the dialog stays alive across cycles, so any
@@ -1040,9 +1059,15 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		}
 
 		this._isOpened = false;
+		this._restoreFocus();
+	}
 
-		// Only restore focus when it fell to body: Dialog and Popover.close() handle it
-		// themselves; after a light dismiss the user has already moved it.
+	/**
+	 * Returns focus to the opener of a Popover-like overlay. Only when focus
+	 * fell to body: Dialog and Popover.close() handle it themselves; after a
+	 * light dismiss the user has already moved it.
+	 */
+	private _restoreFocus(): void {
 		if (
 			this._needsFocusRestore &&
 			this._openerElement &&
@@ -1098,7 +1123,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 */
 	public onPersistent(eventType: string, callback: (event: Event) => void): this {
 		if (this._isOpened && this._dialog) {
-			this._dialog.attachEvent(eventType, callback);
+			this._attachDeferredHandler({ eventType, callback, persistent: true });
 		} else {
 			this._deferredEventHandlers.push({ eventType, callback, persistent: true });
 		}
@@ -1238,9 +1263,10 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		}
 		this._detachPendingOnceHandlers();
 		// Same order as onClose(): onExit() runs while the fragment is alive.
-		if (this._controller && !this._exitCalled) {
+		const controller = this._controller;
+		if (controller && !this._exitCalled) {
 			this._exitCalled = true;
-			this._controller.onExit();
+			this._runHook("onExit", () => controller.onExit());
 		}
 		this._destroyOverlay();
 		if (this._controller) {
@@ -1248,8 +1274,8 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			this._controller = undefined;
 		}
 		this._deferredEventHandlers = [];
-		this._openerElement = null;
-		this._needsFocusRestore = false;
+		this._persistentHandlers = [];
+		this._restoreFocus();
 		this._isOpened = false;
 		this._isOpening = false;
 		super.destroy();

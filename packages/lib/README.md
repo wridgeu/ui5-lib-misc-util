@@ -265,7 +265,7 @@ const event = await Promise.race([
 ]);
 ```
 
-- **`.onPersistent(eventType, callback)`**: survives reuse-mode close cycles. In `cacheMode: "destroy"` its lifetime is a single open cycle (the dialog is destroyed on close), but it still fires on every occurrence within that cycle; in `cacheMode: "reuse"` it stays attached across cycles until the provider itself is destroyed. Use for cycle-spanning concerns like audit logging or telemetry.
+- **`.onPersistent(eventType, callback)`**: survives reuse-mode close cycles. In `cacheMode: "destroy"` its lifetime is a single open cycle (`DialogManager.open()` builds a new provider each time), but it still fires on every occurrence within that cycle, and a direct `provider.open()` re-open re-attaches it to the rebuilt overlay; in `cacheMode: "reuse"` it stays attached across cycles until the provider itself is destroyed. Use for cycle-spanning concerns like audit logging or telemetry.
 
 These methods compose on one dialog: `.on("AUDIT", ...).on("WARN", ...).once("CONFIRM")` is a normal pattern.
 

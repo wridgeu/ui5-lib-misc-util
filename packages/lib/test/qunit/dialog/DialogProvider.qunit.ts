@@ -1,6 +1,7 @@
 import Button from "sap/m/Button";
 import Input from "sap/m/Input";
 import Popover from "sap/m/Popover";
+import Log from "sap/base/Log";
 import Controller from "sap/ui/core/mvc/Controller";
 import Fragment from "sap/ui/core/Fragment";
 import Lib from "sap/ui/core/Lib";
@@ -768,6 +769,22 @@ QUnit.test(
 			internals(provider)._openerElement === opener.getFocusDomRef(),
 			true,
 			"focus-restore target is still the opener",
+		);
+		cleanup();
+	},
+);
+
+QUnit.test(
+	"real Popover: destroy() while open returns focus to the opener",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const { opener, provider, cleanup } = await openRealPopover(this, assert);
+
+		provider.destroy();
+
+		assert.strictEqual(
+			document.activeElement,
+			opener.getFocusDomRef(),
+			"focus is on the opener",
 		);
 		cleanup();
 	},
@@ -2436,5 +2453,124 @@ QUnit.test(
 		);
 
 		provider.destroy();
+	},
+);
+
+// ============================================================
+// Module: DialogProvider - regression: persistent handlers across destroy-mode rebuilds
+// ============================================================
+QUnit.module("DialogProvider - regression: persistent handlers across destroy-mode rebuilds");
+
+QUnit.test(
+	"onPersistent handlers are re-attached to the overlay a destroy-mode re-open builds",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const first = createEventBusDialog();
+		const second = createEventBusDialog();
+		this.stub(Fragment, "load")
+			.onFirstCall()
+			.resolves(asDialog(first))
+			.onSecondCall()
+			.resolves(asDialog(second));
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "destroyPersistent",
+			owner: createMockView(),
+			fragmentName: "DestroyDialog",
+			closeEvents: ["afterClose"],
+		});
+
+		const calls: string[] = [];
+		provider.onPersistent("UPDATE", () => calls.push("before open"));
+		await provider.open();
+		provider.onPersistent("UPDATE", () => calls.push("while open"));
+		first.dispatch("afterClose");
+
+		await provider.open();
+		second.dispatch("UPDATE");
+
+		assert.deepEqual(
+			calls,
+			["before open", "while open"],
+			"both persistent handlers fire once on the rebuilt overlay",
+		);
+
+		provider.destroy();
+	},
+);
+
+// ============================================================
+// Module: DialogProvider - regression: multi-root fragment
+// ============================================================
+QUnit.module("DialogProvider - regression: multi-root fragment");
+
+QUnit.test(
+	"the roots of a multi-root fragment are destroyed before open() rejects",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const roots = [{ destroy: sinon.spy() }, { destroy: sinon.spy() }];
+		this.stub(Fragment, "load").resolves(roots as unknown as Dialog);
+
+		const provider = new DialogProvider(asComponent(), {
+			id: "multiRoot",
+			owner: createMockView(),
+			fragmentName: "MultiRoot",
+		});
+
+		await provider.open().catch(() => provider.destroy());
+
+		assert.ok(roots[0].destroy.calledOnce, "first root destroyed");
+		assert.ok(roots[1].destroy.calledOnce, "second root destroyed");
+	},
+);
+
+// ============================================================
+// Module: DialogProvider - regression: throwing controller onExit
+// ============================================================
+QUnit.module("DialogProvider - regression: throwing controller onExit");
+
+const openWithThrowingExit = async (sandbox: sinon.SinonSandbox) => {
+	const dialog = createEventBusDialog();
+	const controller = createMockController();
+	controller.onExit = sinon.stub().throws(new Error("exit boom"));
+	sandbox.stub(Controller, "create").resolves(asController(controller));
+	sandbox.stub(Fragment, "load").resolves(asDialog(dialog));
+	const logError = sandbox.stub(Log, "error");
+
+	const provider = new DialogProvider(asComponent(), {
+		id: "throwingExit",
+		owner: createMockView(),
+		fragmentName: "ThrowingExit",
+		controllerName: "ThrowingExit",
+		closeEvents: ["afterClose"],
+	});
+	const closeSpy = sinon.spy();
+	provider.attachEvent("CLOSE", closeSpy);
+	await provider.open();
+	return { dialog, provider, closeSpy, logError };
+};
+
+QUnit.test(
+	"a close still destroys the overlay and fires CLOSE",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const { dialog, provider, closeSpy, logError } = await openWithThrowingExit(this);
+
+		dialog.dispatch("afterClose");
+
+		assert.ok(dialog.destroy.calledOnce, "overlay destroyed");
+		assert.ok(closeSpy.calledOnce, "CLOSE fired");
+		assert.ok(logError.calledOnce, "the throw is logged");
+
+		provider.destroy();
+	},
+);
+
+QUnit.test(
+	"destroy() still destroys the overlay",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const { dialog, provider, logError } = await openWithThrowingExit(this);
+
+		provider.destroy();
+
+		assert.ok(dialog.destroy.calledOnce, "overlay destroyed");
+		assert.ok(logError.calledOnce, "the throw is logged");
 	},
 );
