@@ -1,17 +1,12 @@
 import Log from "sap/base/Log";
-import type Popover from "sap/m/Popover";
-import type { PlacementType } from "sap/m/library";
 import type ManagedObject from "sap/ui/base/ManagedObject";
 import BaseObject from "sap/ui/base/Object";
 import type Component from "sap/ui/core/Component";
 import type Control from "sap/ui/core/Control";
 import type View from "sap/ui/core/mvc/View";
-import type Context from "sap/ui/model/Context";
 import DialogProvider, {
 	isContentProps,
-	type CacheMode,
 	type ContentDialogOpenProperties,
-	type DependentTarget,
 	type DialogOpenProperties,
 	type IDialogProvider,
 } from "./DialogProvider";
@@ -24,23 +19,21 @@ export interface DialogManagerOptions {
 	controllerBasePath?: string;
 }
 
-/** Options for {@link IDialogManager.openPopover}. */
-export type OpenPopoverOptions = {
+/**
+ * Options for {@link IDialogManager.openPopover}.
+ *
+ * Derived from the popover content-mode properties so the two cannot drift:
+ * `overlayType`, `dockingControl` and `content` are supplied by `openPopover`
+ * itself, and `id`/`owner` become optional because it derives them from the
+ * docking control when they are omitted. Every other field, and its
+ * documentation, is the one `open()` accepts.
+ */
+export type OpenPopoverOptions = Omit<
+	Extract<ContentDialogOpenProperties, { overlayType: "Popover" }>,
+	"overlayType" | "dockingControl" | "content" | "id" | "owner"
+> & {
 	id?: string;
 	owner?: View;
-	data?: object | Context | BaseObject | null;
-	dependentTarget?: DependentTarget;
-	placement?: PlacementType | keyof typeof PlacementType;
-	title?: string;
-	contentWidth?: string;
-	contentHeight?: string;
-	cacheMode?: CacheMode;
-	configure?: (overlay: Popover) => void;
-	onAfterOpen?: (overlay: Popover) => void;
-	onData?: (data: object | null) => void | Promise<void>;
-	onDestroy?: () => void;
-	closeEvents?: readonly string[];
-	lazyLibraries?: readonly string[];
 };
 
 /**
