@@ -24,6 +24,25 @@ export interface DialogManagerOptions {
 	controllerBasePath?: string;
 }
 
+/** Options for {@link IDialogManager.openPopover}. */
+export type OpenPopoverOptions = {
+	id?: string;
+	owner?: View;
+	data?: object | Context | BaseObject | null;
+	dependentTarget?: DependentTarget;
+	placement?: PlacementType | keyof typeof PlacementType;
+	title?: string;
+	contentWidth?: string;
+	contentHeight?: string;
+	cacheMode?: CacheMode;
+	configure?: (overlay: Popover) => void;
+	onAfterOpen?: (overlay: Popover) => void;
+	onData?: (data: object | null) => void | Promise<void>;
+	onDestroy?: () => void;
+	closeEvents?: readonly string[];
+	lazyLibraries?: readonly string[];
+};
+
 /**
  * Public contract for the dialog manager. Consumers should type their
  * component/field declarations against this interface rather than the
@@ -61,23 +80,7 @@ export interface IDialogManager {
 	openPopover(
 		dockingControl: Control,
 		content: ContentDialogOpenProperties["content"],
-		options?: {
-			id?: string;
-			owner?: View;
-			data?: object | Context | BaseObject | null;
-			dependentTarget?: DependentTarget;
-			placement?: PlacementType | keyof typeof PlacementType;
-			title?: string;
-			contentWidth?: string;
-			contentHeight?: string;
-			cacheMode?: CacheMode;
-			configure?: (overlay: Popover) => void;
-			onAfterOpen?: (overlay: Popover) => void;
-			onData?: (data: object | null) => void | Promise<void>;
-			onDestroy?: () => void;
-			closeEvents?: readonly string[];
-			lazyLibraries?: readonly string[];
-		},
+		options?: OpenPopoverOptions,
 	): IDialogProvider;
 
 	/** Destroys all managed providers and clears the registry. */
@@ -256,23 +259,7 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	public openPopover(
 		dockingControl: Control,
 		content: ContentDialogOpenProperties["content"],
-		options?: {
-			id?: string;
-			owner?: View;
-			data?: object | Context | BaseObject | null;
-			dependentTarget?: DependentTarget;
-			placement?: PlacementType | keyof typeof PlacementType;
-			title?: string;
-			contentWidth?: string;
-			contentHeight?: string;
-			cacheMode?: CacheMode;
-			configure?: (overlay: Popover) => void;
-			onAfterOpen?: (overlay: Popover) => void;
-			onData?: (data: object | null) => void | Promise<void>;
-			onDestroy?: () => void;
-			closeEvents?: readonly string[];
-			lazyLibraries?: readonly string[];
-		},
+		options?: OpenPopoverOptions,
 	): IDialogProvider {
 		const { id: optId, owner: optOwner, ...rest } = options ?? {};
 		const owner = optOwner ?? DialogManager._findOwnerView(dockingControl);
