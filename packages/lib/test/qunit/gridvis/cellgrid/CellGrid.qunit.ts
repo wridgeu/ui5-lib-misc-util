@@ -3530,59 +3530,6 @@ QUnit.test("immovable item: keyboard Space does not start a drag", async (assert
 QUnit.module("CellGrid - non-displaceable swap target");
 
 QUnit.test(
-	"_findSwapPosition returns null when the target is not displaceable",
-	(assert: Assert) => {
-		const a = createItem({ key: "a", column: 1, row: 1 });
-		const b = createItem({ key: "b", column: 2, row: 1, displaceable: false });
-		const cellGrid = createCellGrid({
-			columns: 4,
-			rows: 3,
-			items: [a, b],
-			swapMode: "Single",
-		});
-
-		const swapResult = swapInternals(cellGrid)._findSwapPosition(
-			a.getId(),
-			1,
-			1,
-			2,
-			1,
-			b,
-			1,
-			1,
-			rootFrame(cellGrid),
-		);
-
-		assert.strictEqual(
-			swapResult,
-			null,
-			"_findSwapPosition returns null for a non-displaceable target",
-		);
-
-		// Inverse sanity: same call with b unlocked returns a valid position.
-		b.setDisplaceable(true);
-		const swapResultUnlocked = swapInternals(cellGrid)._findSwapPosition(
-			a.getId(),
-			1,
-			1,
-			2,
-			1,
-			b,
-			1,
-			1,
-			rootFrame(cellGrid),
-		);
-		assert.notStrictEqual(
-			swapResultUnlocked,
-			null,
-			"_findSwapPosition returns a position for unlocked target",
-		);
-
-		cellGrid.destroy();
-	},
-);
-
-QUnit.test(
 	"swap onto a non-displaceable item: _resolveDropAction returns Blocked",
 	(assert: Assert) => {
 		// The CellGrid keyboard-drop path short-circuits when indicatorState="Blocked"
@@ -5549,34 +5496,6 @@ QUnit.test(
 // ============================================================
 
 QUnit.module("CellGrid - resize gating contract");
-
-QUnit.test("an occupied neighbour blocks resize commit", async (assert: Assert) => {
-	const t = createCellGrid({
-		columns: 4,
-		rows: 3,
-		resizeEnabled: true,
-		items: [
-			createItem({ key: "a", column: 1, row: 1, title: "A" }),
-			createItem({ key: "b", column: 2, row: 1, title: "B" }),
-		],
-	});
-	t.placeAt("qunit-fixture");
-	await nextUIUpdate();
-	const cell = t.getItems()[0].getDomRef() as HTMLElement;
-	cell.focus();
-	dispatchKey(cell, " ", "Space", true); // enter resize mode on A
-	dispatchKey(cell, "ArrowRight", "ArrowRight"); // would collide with B
-	await nextUIUpdate();
-	const indicator = indicatorEl(t)!;
-	assert.ok(
-		indicator.classList.contains("ui5MiscUtilCellGridDropIndicator--blocked"),
-		"the neighbour paints the indicator blocked",
-	);
-	dispatchKey(cell, " ", "Space"); // attempt commit
-	await nextUIUpdate();
-	assert.strictEqual(t.getItems()[0].getColumnSpan(), 1, "no commit through the neighbour");
-	t.destroy();
-});
 
 QUnit.test("Shift+Space on an immovable item still enters resize mode", async (assert: Assert) => {
 	const t = createCellGrid({

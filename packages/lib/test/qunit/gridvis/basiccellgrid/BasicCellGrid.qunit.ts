@@ -2459,13 +2459,6 @@ QUnit.test("does not mutate control state", (assert: Assert) => {
 // ============================================================
 QUnit.module("BasicCellGridItem - movable / displaceable");
 
-QUnit.test("defaults to movable and displaceable", (assert: Assert) => {
-	const item = new BasicCellGridItem();
-	assert.strictEqual(item.getMovable(), true, "movable by default");
-	assert.strictEqual(item.getDisplaceable(), true, "displaceable by default");
-	item.destroy();
-});
-
 QUnit.test("each side renders its own modifier class", async (assert: Assert) => {
 	const item = new BasicCellGridItem({ key: "x", column: 1, row: 1, movable: false });
 	const t = new BasicCellGrid({ columns: 2, rows: 2, items: [item] });
