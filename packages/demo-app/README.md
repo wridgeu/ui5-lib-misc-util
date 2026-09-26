@@ -1461,7 +1461,7 @@ const filter = (_draggedItem: CellGridItem, col: number, row: number) =>
 (this.byId("demoCellGridCustom") as CellGrid).setDropFilter(filter);
 ```
 
-See: [`GridvisCellGrid.controller.ts` lines 320-323](webapp/controller/GridvisCellGrid.controller.ts#L320-L323). The enclosing `applyNoDropMode` method at line 303 strips prior placeholders and handles the alternative "pinned placeholder" mode.
+See: [`GridvisCellGrid.controller.ts` lines 312-315](webapp/controller/GridvisCellGrid.controller.ts#L312-L315). The enclosing `applyNoDropMode` method at line 295 strips prior placeholders and handles the alternative "pinned placeholder" mode.
 
 ### Recipe: mute focus and hover
 

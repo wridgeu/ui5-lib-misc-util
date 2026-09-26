@@ -5550,14 +5550,14 @@ QUnit.test(
 
 QUnit.module("CellGrid - resize gating contract");
 
-QUnit.test("a non-displaceable neighbour blocks resize commit", async (assert: Assert) => {
+QUnit.test("an occupied neighbour blocks resize commit", async (assert: Assert) => {
 	const t = createCellGrid({
 		columns: 4,
 		rows: 3,
 		resizeEnabled: true,
 		items: [
 			createItem({ key: "a", column: 1, row: 1, title: "A" }),
-			createItem({ key: "b", column: 2, row: 1, title: "B", displaceable: false }),
+			createItem({ key: "b", column: 2, row: 1, title: "B" }),
 		],
 	});
 	t.placeAt("qunit-fixture");

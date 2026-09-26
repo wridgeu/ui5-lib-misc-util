@@ -1276,7 +1276,7 @@ Grid configuration must be stable during an active drag. Changing `columns`, `ro
 
 All six setters (`columns`, `rows`, `rotation`, `cellWidth`, `cellHeight`, `gap`) cancel an active keyboard drag or keyboard resize and clear any pending FLIP capture before applying the change. An active mouse drag is not cancelled; release it before changing grid geometry.
 
-Some other mid-gesture changes end the gesture at the next render. Setting `dragDropEnabled` to `false`, or locking the dragged item, cancels an active keyboard drag (`dragEnd` fires). Setting `resizeEnabled` or the item's `resizable` to `false`, or locking the item, cancels an active keyboard resize without committing. Any re-render during a mouse grip resize ends that gesture without a commit. Any other re-render during a keyboard drag or resize leaves the gesture active and keeps its indicator and dragging feedback.
+Some other mid-gesture changes end the gesture at the next render. Setting `dragDropEnabled` or the dragged item's `movable` to `false` cancels an active keyboard drag (`dragEnd` fires). Setting `resizeEnabled` or the item's `resizable` to `false` cancels an active keyboard resize without committing. Any re-render during a mouse grip resize ends that gesture without a commit. Any other re-render during a keyboard drag or resize leaves the gesture active and keeps its indicator and dragging feedback.
 
 #### Drag lifecycle events
 
