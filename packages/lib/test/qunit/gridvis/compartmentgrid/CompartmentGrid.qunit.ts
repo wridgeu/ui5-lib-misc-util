@@ -680,7 +680,7 @@ QUnit.test(
 	},
 );
 
-QUnit.test("pointer focus on a item leaves exactly one tab stop", async (assert: Assert) => {
+QUnit.test("pointer focus on an item leaves exactly one tab stop", async (assert: Assert) => {
 	const t = createCompartmentGrid({
 		columns: 3,
 		items: [
@@ -858,7 +858,7 @@ QUnit.test("LTR: ArrowRight on B moves focus to visually-right item C", async (a
 QUnit.module("CompartmentGrid - keyboard in nested content");
 
 QUnit.test(
-	"Space / Enter in a item's nested input do not activate the item",
+	"Space / Enter in an item's nested input do not activate the item",
 	async (assert: Assert) => {
 		const input = new Input();
 		const t = createCompartmentGrid({

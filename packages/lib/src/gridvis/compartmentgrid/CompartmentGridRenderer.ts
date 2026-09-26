@@ -41,11 +41,11 @@ const LOG_COMPONENT = "ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid";
  * (item cells as `role=listitem` plus `aria-hidden` empty placeholders).
  *
  * DOM structure (every element carries a control-relative id):
- *   #{id}                                .ui5MiscUtilCompartmentGrid                layout wrapper, no border/background
- *     #{id}-header (optional)            .ui5MiscUtilCompartmentGrid__header        title + subtitle above shell
- *     #{id}-shell                        .ui5MiscUtilCompartmentGrid__shell         bordered container (role=region when labelled)
- *       #{id}-grid                       .ui5MiscUtilCompartmentGrid__grid          CSS grid, role=list
- *         #{itemId}                   .ui5MiscUtilCompartmentGridItem         item cells (role=listitem)
+ *   #{id}                                .ui5MiscUtilCompartmentGrid             layout wrapper, no border/background
+ *     #{id}-header (optional)            .ui5MiscUtilCompartmentGrid__header     title + subtitle above shell
+ *     #{id}-shell                        .ui5MiscUtilCompartmentGrid__shell      bordered container (role=region when labelled)
+ *       #{id}-grid                       .ui5MiscUtilCompartmentGrid__grid       CSS grid, role=list
+ *         #{itemId}                      .ui5MiscUtilCompartmentGridItem         item cells (role=listitem)
  *         #{id}-emptyCell-{c}-{r}        .ui5MiscUtilCompartmentGridItem--empty  empty placeholder cells
  *
  * ARIA choice: `role=list` / `role=listitem` matches `sap.f.GridContainer`

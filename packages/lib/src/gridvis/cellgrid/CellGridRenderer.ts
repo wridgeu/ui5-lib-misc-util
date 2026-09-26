@@ -51,7 +51,7 @@ function safeTrack(value: string): string {
 }
 
 /**
- * Debug grid overlay, in a separate nesting layer. Uses the same `safeTrack`
+ * Debug grid overlay, in a separate stacking layer. Uses the same `safeTrack`
  * wrap as the main grid so the overlay mirrors the real track layout
  * (shrinking with the container instead of overflowing past it).
  */

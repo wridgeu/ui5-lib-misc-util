@@ -312,9 +312,9 @@ export default class CompartmentGrid extends Control {
 	}
 
 	/**
-	 * Whether a key event targets a item root. Keys pressed in a control
-	 * nested in the `header` or a item's `content` bubble up to the CompartmentGrid
-	 * too; those belong to that control.
+	 * Whether a key event targets an item root. Keys pressed in a control
+	 * nested in the `header` or an item's `content` bubble up to the
+	 * CompartmentGrid too; those belong to that control.
 	 */
 	private _isItemEvent(event: jQuery.Event): boolean {
 		return (
