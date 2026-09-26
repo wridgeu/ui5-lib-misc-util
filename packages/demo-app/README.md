@@ -1365,7 +1365,7 @@ The demo's state stylesheet lives at [`webapp/css/gridvis-dynamicgrid-states.css
 
 ### Recipe: standard bound `CellGrid`
 
-Items bind column/row coordinates, spans, state, and `locked`. Container props (`columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, `rotation`, `cornerShape`, `accent`, and the DnD toggles) all bind to a playground model so the demo's scenario presets can mutate them at runtime; a production app typically hard-codes most of these.
+Items bind column/row coordinates, spans, state, `movable`, and `displaceable`. Container props (`columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, `rotation`, `cornerShape`, `accent`, and the DnD toggles) all bind to a playground model so the demo's scenario presets can mutate them at runtime; a production app typically hard-codes most of these.
 
 ```xml
 <cellgrid:CellGrid id="demoCellGrid"
@@ -1394,11 +1394,12 @@ Items bind column/row coordinates, spans, state, and `locked`. Container props (
         columnSpan="{cellgrid>columnSpan}" rowSpan="{cellgrid>rowSpan}"
         title="{cellgrid>title}" subtitle="{cellgrid>subtitle}"
         state="{cellgrid>state}"
-        locked="{cellgrid>locked}" />
+        movable="{cellgrid>movable}"
+        displaceable="{cellgrid>displaceable}" />
 </cellgrid:CellGrid>
 ```
 
-See: [`GridvisCellGrid.view.xml` lines 249-283](webapp/view/GridvisCellGrid.view.xml#L249-L283).
+See: [`GridvisCellGrid.view.xml` lines 254-289](webapp/view/GridvisCellGrid.view.xml#L254-L289).
 
 ### Recipe: outer shell header via properties or aggregation
 
@@ -1445,7 +1446,7 @@ When custom content via the `content` aggregation needs to react to the item's r
 </cellgrid:CellGridItem>
 ```
 
-See: [`GridvisCellGrid.view.xml` lines 319-329](webapp/view/GridvisCellGrid.view.xml#L319-L329).
+See: [`GridvisCellGrid.view.xml` lines 325-335](webapp/view/GridvisCellGrid.view.xml#L325-L335).
 
 ### Recipe: `dropFilter` for position-based drop rules
 
@@ -1460,7 +1461,7 @@ const filter = (_draggedItem: CellGridItem, col: number, row: number) =>
 (this.byId("demoCellGridCustom") as CellGrid).setDropFilter(filter);
 ```
 
-See: [`GridvisCellGrid.controller.ts` lines 295-298](webapp/controller/GridvisCellGrid.controller.ts#L295-L298). The enclosing `applyNoDropMode` method at line 278 strips prior placeholders and handles the alternative "locked placeholder" mode.
+See: [`GridvisCellGrid.controller.ts` lines 320-323](webapp/controller/GridvisCellGrid.controller.ts#L320-L323). The enclosing `applyNoDropMode` method at line 303 strips prior placeholders and handles the alternative "pinned placeholder" mode.
 
 ### Recipe: mute focus and hover
 
@@ -1486,11 +1487,11 @@ Demo view: [`GridvisCellGrid.view.xml`](webapp/view/GridvisCellGrid.view.xml) (t
 
 ### Resize
 
-Demo view: [`view/GridvisCellGrid.view.xml`](webapp/view/GridvisCellGrid.view.xml). Toggle the toolbar's "Resize" checkbox to enable corner-grip dragging on every cell, or pick the **Resize** entry in the **Item layout** dropdown to load a layout that exercises the corner cases (locked-neighbour blocking, item rotation, per-item opt-out).
+Demo view: [`view/GridvisCellGrid.view.xml`](webapp/view/GridvisCellGrid.view.xml). Toggle the toolbar's "Resize" checkbox to enable corner-grip dragging on every cell, or pick the **Resize** entry in the **Item layout** dropdown to load a layout that exercises the corner cases (pinned-neighbour blocking, item rotation, per-item opt-out).
 
 Cross-reference: [Lib README § gridvis/cellgrid > Resize](../lib/README.md#resize).
 
-The control-level toggle is a single boolean property, `resizeEnabled`. The per-item opt-out lives on `CellGridItem.resizable` (default `true`); locked items never resize regardless. The Resize layout preset combines all three: a primary drag target, a locked neighbour that blocks growth, an item rotated 90, and an opt-out item.
+The control-level toggle is a single boolean property, `resizeEnabled`. The per-item opt-out lives on `CellGridItem.resizable` (default `true`) and is independent of `movable`: an item that cannot be picked up can still be resized. The Resize layout preset combines all three: a primary drag target, a pinned neighbour that blocks growth, an item rotated 90, and an opt-out item.
 
 ```xml
 <cellgrid:CellGrid id="demoCellGrid"
@@ -1504,7 +1505,8 @@ The control-level toggle is a single boolean property, `resizeEnabled`. The per-
         columnSpan="{cellgrid>columnSpan}" rowSpan="{cellgrid>rowSpan}"
         title="{cellgrid>title}" subtitle="{cellgrid>subtitle}"
         state="{cellgrid>state}"
-        locked="{cellgrid>locked}"
+        movable="{cellgrid>movable}"
+        displaceable="{cellgrid>displaceable}"
         resizable="{cellgrid>resizable}"
         rotation="{cellgrid>rotation}" />
 </cellgrid:CellGrid>
@@ -1512,9 +1514,9 @@ The control-level toggle is a single boolean property, `resizeEnabled`. The per-
 
 Plain TwoWay bindings map an undefined model value to the property defaults (`true` / `0`). Expression bindings are one-way, so toolbar or `R`-key writes would stick on reused item clones when the layout preset changes.
 
-The selected-item toolbar exposes a `Resizable` checkbox so any item can be flipped between resizable and not-resizable at runtime to confirm the gating cascade. Locked + Resizable=true still produces no grip.
+The selected-item toolbar exposes a `Resizable` checkbox so any item can be flipped between resizable and not-resizable at runtime to confirm the gating cascade. Movable=false + Resizable=true still produces a grip.
 
-Resize never displaces neighbours. An attempt to grow into a locked cell, another item, or off the grid paints the indicator red and no event fires.
+Resize never displaces neighbours. An attempt to grow into another item, pinned or not, or off the grid paints the indicator red and no event fires.
 
 Pointer gestures and keyboard arrows both name the visual axis: visually-right grows the rightmost-visible span, whichever logical span that happens to be. Item rotation 90 / 270 is supported transparently, so on a rotated item Right grows `rowSpan`, because that is the span the cell renders as its width.
 
@@ -1573,7 +1575,7 @@ The parent HU is bound as the Panel's context. The CellGrid's `items` binding fo
         accent="Grey"
         dragDropEnabled="true"
         dragDropAutoUpdate="true"
-        title="BasicCellGrid layout"
+        title="Tray layout"
         subtitle="Sub-HUs and material lines packed in HU-T-1710-001"
         items="{
             path: 'v4hu>_HandlingUnitItem',
@@ -1609,12 +1611,19 @@ The parent HU is bound as the Panel's context. The CellGrid's `items` binding fo
                     ],
                     formatter: '.formatter.huState'
                 }"
-                locked="{
+                movable="{
                     parts: [
                         { path: 'v4hu>HandlingUnitTypeOfContent', targetType: 'any' },
                         { path: 'v4hu>_NestedHandlingUnit/EWMHUMovementChangeIsBlocked', targetType: 'any' }
                     ],
-                    formatter: '.formatter.huItem.locked'
+                    formatter: '.formatter.huItem.movable'
+                }"
+                displaceable="{
+                    parts: [
+                        { path: 'v4hu>HandlingUnitTypeOfContent', targetType: 'any' },
+                        { path: 'v4hu>_NestedHandlingUnit/EWMHUMovementChangeIsBlocked', targetType: 'any' }
+                    ],
+                    formatter: '.formatter.huItem.movable'
                 }" />
         </cellgrid:items>
     </cellgrid:CellGrid>
@@ -1644,12 +1653,12 @@ public onHuDropRequested(event: CellGrid$DropRequestedEvent): void {
     const targetColumn = event.getParameter("targetColumn");
     const targetRow = event.getParameter("targetRow");
 
-    const blockingItem = occupyingItems.find((item) => item.getLocked());
+    const blockingItem = occupyingItems.find((item) => !item.getDisplaceable());
     if (blockingItem) {
         event.preventDefault();
         this._log({
             label: `Drop ${draggedItem?.getKey() ?? "?"} -> (${targetColumn},${targetRow})`,
-            detail: `Blocked by locked sub-HU ${blockingItem.getKey()}`,
+            detail: `Blocked by movement-blocked sub-HU ${blockingItem.getKey()}`,
             status: "BLOCKED",
         });
     }
@@ -1733,7 +1742,7 @@ export const huItem = {
 		if (typeOfContent === "1") return material ?? "";
 		return "";
 	},
-	// subtitle(...) and locked(...) follow the same branching
+	// subtitle(...) and movable(...) follow the same branching
 };
 ```
 
@@ -1772,7 +1781,7 @@ Keyboard gestures work inside a container: Tab to the pallet, ArrowDown to enter
 The whole tree comes from one `BoxSet` read. Nesting is a self-referential foreign key on that flat collection, which is how the reviewed service models it, and `parentKey` consumes it directly. No post-create pass walks or seeds anything:
 
 ```xml
-<cellgrid:CellGrid id="nestingBasicCellGrid"
+<cellgrid:CellGrid id="nestingCellGrid"
 	key="{v2hu>HandlingUnitUUID}"
 	columns="{v2hu>SizeX}"
 	rows="{v2hu>SizeY}"
@@ -1987,11 +1996,12 @@ Bind `state` to a model path and let the library's four default states (`success
         columnSpan="{basiccellgrid>columnSpan}" rowSpan="{basiccellgrid>rowSpan}"
         title="{basiccellgrid>title}" subtitle="{basiccellgrid>subtitle}"
         state="{basiccellgrid>state}"
-        locked="{basiccellgrid>locked}" />
+        movable="{basiccellgrid>movable}"
+        displaceable="{basiccellgrid>displaceable}" />
 </basiccellgrid:BasicCellGrid>
 ```
 
-See: [`GridvisBasicCellGrid.view.xml` lines 190-213](webapp/view/GridvisBasicCellGrid.view.xml#L190-L213).
+See: [`GridvisBasicCellGrid.view.xml` lines 195-219](webapp/view/GridvisBasicCellGrid.view.xml#L195-L219).
 
 ### Recipe: outer shell header via properties or aggregation
 
@@ -2016,7 +2026,7 @@ See: [`GridvisBasicCellGrid.view.xml` lines 190-213](webapp/view/GridvisBasicCel
 </basiccellgrid:BasicCellGridItem>
 ```
 
-See: [`GridvisBasicCellGrid.view.xml` lines 240-262](webapp/view/GridvisBasicCellGrid.view.xml#L240-L262).
+See: [`GridvisBasicCellGrid.view.xml` lines 246-268](webapp/view/GridvisBasicCellGrid.view.xml#L246-L268).
 
 ### When to prefer BasicCellGrid over CellGrid
 

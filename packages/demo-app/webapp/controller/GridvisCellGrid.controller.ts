@@ -32,7 +32,8 @@ interface CellGridItemSpec {
 	title: string;
 	subtitle: string;
 	state: string;
-	locked?: boolean;
+	movable?: boolean;
+	displaceable?: boolean;
 }
 
 /**
@@ -75,7 +76,8 @@ export default class GridvisCellGrid extends BaseController {
 		selectedItemRow: 0,
 		selectedItemColumnSpan: 1,
 		selectedItemRowSpan: 1,
-		selectedItemLocked: false,
+		selectedItemMovable: true,
+		selectedItemDisplaceable: true,
 		selectedItemResizable: true,
 		eventLog: "",
 	};
@@ -99,7 +101,8 @@ export default class GridvisCellGrid extends BaseController {
 				row: item.getRow(),
 				columnSpan: item.getColumnSpan(),
 				rowSpan: item.getRowSpan(),
-				locked: item.getLocked(),
+				movable: item.getMovable(),
+				displaceable: item.getDisplaceable(),
 				resizable: item.getResizable(),
 				rotation: item.getRotation(),
 			});
@@ -137,14 +140,15 @@ export default class GridvisCellGrid extends BaseController {
 			playgroundModel.setProperty("/selectedItemRow", item.getRow());
 			playgroundModel.setProperty("/selectedItemColumnSpan", item.getColumnSpan());
 			playgroundModel.setProperty("/selectedItemRowSpan", item.getRowSpan());
-			playgroundModel.setProperty("/selectedItemLocked", item.getLocked());
+			playgroundModel.setProperty("/selectedItemMovable", item.getMovable());
+			playgroundModel.setProperty("/selectedItemDisplaceable", item.getDisplaceable());
 			playgroundModel.setProperty("/selectedItemResizable", item.getResizable());
 		} else {
 			playgroundModel.setProperty("/selectedItemKey", "");
 		}
 	}
 
-	private _activeBasicCellGrid(): CellGrid {
+	private _activeCellGrid(): CellGrid {
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
 		return this.byId(
 			playgroundModel.getProperty("/activePreset") === "content"
@@ -159,7 +163,7 @@ export default class GridvisCellGrid extends BaseController {
 		if (!key) return;
 		const newColSpan = playgroundModel.getProperty("/selectedItemColumnSpan") as number;
 		const newRowSpan = playgroundModel.getProperty("/selectedItemRowSpan") as number;
-		const cellGrid = this._activeBasicCellGrid();
+		const cellGrid = this._activeCellGrid();
 		const item = cellGrid.getItems().find((it) => it.getKey() === key);
 		if (!item) return;
 		item.setColumnSpan(newColSpan);
@@ -202,16 +206,37 @@ export default class GridvisCellGrid extends BaseController {
 		}
 	}
 
-	public onSelectedItemLockedChange(): void {
+	public onSelectedItemMovableChange(): void {
+		this._setSelectedItemFlag(
+			"/selectedItemMovable",
+			(item, value) => item.setMovable(value),
+			"Movable",
+		);
+	}
+
+	public onSelectedItemDisplaceableChange(): void {
+		this._setSelectedItemFlag(
+			"/selectedItemDisplaceable",
+			(item, value) => item.setDisplaceable(value),
+			"Displaceable",
+		);
+	}
+
+	private _setSelectedItemFlag(
+		path: string,
+		apply: (item: CellGridItem, value: boolean) => void,
+		label: string,
+	): void {
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
 		const key = playgroundModel.getProperty("/selectedItemKey") as string;
 		if (!key) return;
-		const newLocked = playgroundModel.getProperty("/selectedItemLocked") as boolean;
-		const cellGrid = this._activeBasicCellGrid();
-		const item = cellGrid.getItems().find((it) => it.getKey() === key);
+		const value = playgroundModel.getProperty(path) as boolean;
+		const item = this._activeCellGrid()
+			.getItems()
+			.find((it) => it.getKey() === key);
 		if (!item) return;
-		item.setLocked(newLocked);
-		this.logEvent(`Locked changed: ${key} -> ${newLocked}`);
+		apply(item, value);
+		this.logEvent(`${label} changed: ${key} -> ${value}`);
 	}
 
 	public onSelectedItemResizableChange(): void {
@@ -219,7 +244,7 @@ export default class GridvisCellGrid extends BaseController {
 		const key = playgroundModel.getProperty("/selectedItemKey") as string;
 		if (!key) return;
 		const newResizable = playgroundModel.getProperty("/selectedItemResizable") as boolean;
-		const cellGrid = this._activeBasicCellGrid();
+		const cellGrid = this._activeCellGrid();
 		const item = cellGrid.getItems().find((it) => it.getKey() === key);
 		if (!item) return;
 		item.setResizable(newResizable);
@@ -270,7 +295,7 @@ export default class GridvisCellGrid extends BaseController {
 	 * CellGrids and the items model to match. Modes:
 	 * - `""`            → off: clear dropFilter, strip placeholder items.
 	 * - `"filter"`      → set a dropFilter that vetoes NO_DROP_CELLS.
-	 * - `"placeholder"` → insert a locked CellGridItem at each free NO_DROP_CELL.
+	 * - `"placeholder"` → insert a pinned CellGridItem at each free NO_DROP_CELL.
 	 *
 	 * Always strips prior placeholders first so re-entry from layout switches
 	 * does not duplicate them. `verbose` controls whether the change is logged.
@@ -309,7 +334,7 @@ export default class GridvisCellGrid extends BaseController {
 	}
 
 	/**
-	 * Visual no-drop mode: a locked placeholder item per reserved cell. Cells
+	 * Visual no-drop mode: a pinned (immovable, non-displaceable) placeholder item per reserved cell. Cells
 	 * outside the current grid or already taken are skipped and reported.
 	 */
 	private insertNoDropPlaceholders(stripped: CellGridItemSpec[], verbose: boolean): void {
@@ -345,14 +370,15 @@ export default class GridvisCellGrid extends BaseController {
 				title: "No drop",
 				subtitle: "reserved",
 				state: "noDropZone",
-				locked: true,
+				movable: false,
+				displaceable: false,
 			});
 		}
 		cellGridModel.setProperty("/items", [...stripped, ...inserted]);
 		if (verbose) {
 			const skipNote = skipped.length ? `; skipped ${skipped.join(", ")}` : "";
 			this.logEvent(
-				`No-drop: ${inserted.length} locked placeholder(s) inserted (visual)${skipNote}`,
+				`No-drop: ${inserted.length} pinned placeholder(s) inserted (visual)${skipNote}`,
 			);
 		}
 	}

@@ -26,7 +26,7 @@
 
 					<VBox alignItems="Center" justifyContent="Center" width="60%" minWidth="40rem"
 						binding="{v2hu>/TraySet(guid'67ad5142-7848-415e-9855-28e03cbe8755')}">
-						<cellgrid:CellGrid id="nestingBasicCellGrid"
+						<cellgrid:CellGrid id="nestingCellGrid"
 							key="{v2hu>HandlingUnitUUID}"
 							columns="{v2hu>SizeX}"
 							rows="{v2hu>SizeY}"

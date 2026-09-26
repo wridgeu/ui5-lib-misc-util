@@ -238,7 +238,8 @@ function renderItemCell(
 	rm.class("ui5MiscUtilCellGridCell");
 	if (item.getState()) rm.class(`ui5MiscUtilCellGridCell--${item.getState()}`);
 	if (ctx.isSharp) rm.class("ui5MiscUtilCellGridCell--sharp");
-	if (item.getLocked()) rm.class("ui5MiscUtilCellGridCell--locked");
+	if (!item.getMovable()) rm.class("ui5MiscUtilCellGridCell--immovable");
+	if (!item.getDisplaceable()) rm.class("ui5MiscUtilCellGridCell--nonDisplaceable");
 	if (isContainer) {
 		rm.class("ui5MiscUtilCellGridCell--container");
 		rm.attr("data-cellgrid-child-count", String(item.getChildItemCount()));
@@ -264,7 +265,7 @@ function renderItemCell(
 		rm.close("span");
 	}
 
-	if (ctx.resizeEnabled && item.getResizable() && !item.getLocked()) {
+	if (ctx.resizeEnabled && item.getResizable()) {
 		// data-attribute is what the CellGrid pointer handler looks
 		// for to disambiguate grip pointer-down from cell pointer-down.
 		// The corner modifier keeps the grip on the edges a resize actually

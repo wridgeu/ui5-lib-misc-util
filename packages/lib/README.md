@@ -1310,11 +1310,11 @@ Drags stay within one control: `DragInfo` and `DropInfo` use the control id as `
 
 #### Resize
 
-User-driven resize is gated by the `resizeEnabled` property on the control (default `false`). When on, every cell whose `resizable` property is `true` (the `CellGridItem` default) and whose `locked` property is `false` shows a corner grip on hover or focus-visible. Pointer drag from the grip grows or shrinks `columnSpan` and `rowSpan`; hold Shift to lock to the dominant axis. Keyboard users press Shift+Space on a focused cell to enter resize mode, then arrow keys move the cell's free edges (down to the 1x1 floor). Space commits, Escape cancels.
+User-driven resize is gated by the `resizeEnabled` property on the control (default `false`). When on, every cell whose `resizable` property is `true` (the `CellGridItem` default) shows a corner grip on hover or focus-visible. Pointer drag from the grip grows or shrinks `columnSpan` and `rowSpan`; hold Shift to lock to the dominant axis. Keyboard users press Shift+Space on a focused cell to enter resize mode, then arrow keys move the cell's free edges (down to the 1x1 floor). Space commits, Escape cancels.
 
 Both gestures are stated in what the user sees rather than in logical spans, and two independent transforms sit between the two. Item `rotation` 90 / 270 swaps which logical span renders horizontally, so on a rotated item the horizontal gesture drives `rowSpan`. Control-level `rotation` swaps the axes the same way and also moves the cell's fixed corner: at `rotation="90"` it is the top-right, at `180` the bottom-right, at `270` the bottom-left. The grip is rendered on the opposite corner, the one whose edges travel, and an arrow key moves those same edges. So at `rotation="90"` the grip sits bottom-left and Left grows the cell while Right shrinks it. Under RTL the grid mirrors horizontally and the grip and arrows mirror with it.
 
-Resize never displaces neighbours. Any collision with an existing item, a locked item, or the grid edge blocks the gesture: the indicator turns blocked and the user releases without a commit.
+Resize never displaces neighbours. Any collision with an existing item or the grid edge blocks the gesture: the indicator turns blocked and the user releases without a commit.
 
 | Event             | Cancelable | Fires when                                                                              |
 | ----------------- | ---------- | --------------------------------------------------------------------------------------- |
@@ -1429,7 +1429,7 @@ A duplicate `key` is logged and the first item declaring it wins. Every member o
 
 **Drag-and-drop across frames.** Both `dropRequested` and `drop` carry `targetParent: CellGridItem | undefined` and `targetParentKey`, where `undefined` denotes the root grid's frame. `drop` additionally carries `sourceParent` and `sourceParentKey`, naming the frame the item came from. `targetColumn` / `targetRow` are interpreted in the destination frame: the root grid when `targetParent` is `undefined`, or `targetParent`'s inner grid otherwise. Within-frame drops resolve to `"Move"`, `"Swap"`, or `"Blocked"`. Cross-frame drops resolve to `"Nest"` when the destination is any container item and to `"Unnest"` when the destination is the root frame. Atomic items reject incoming children (resolved as `"Blocked"`). A drop that would make a container its own ancestor is rejected with `"Blocked"` before any commit.
 
-**Cross-frame exchange.** With `dropSwapEnabled`, a cross-frame drop onto a taken cell trades the two items: the dragged item takes the cell, the occupant takes the slot the dragged item vacated, frame included. The action stays `"Nest"` / `"Unnest"`, since it names where the dragged item ends up; the occupant's destination rides in `displacedPlacements`, whose `parent` field names the frame each item lands in. The rule is narrower than a within-frame swap on purpose: exactly one occupant, and it has to fit the vacated slot as-is, with no relocation search, because that slot is in a frame the gesture never pointed at. A locked occupant, more than one occupant, or one that does not fit leaves the drop `"Blocked"`.
+**Cross-frame exchange.** With `dropSwapEnabled`, a cross-frame drop onto a taken cell trades the two items: the dragged item takes the cell, the occupant takes the slot the dragged item vacated, frame included. The action stays `"Nest"` / `"Unnest"`, since it names where the dragged item ends up; the occupant's destination rides in `displacedPlacements`, whose `parent` field names the frame each item lands in. The rule is narrower than a within-frame swap on purpose: exactly one occupant, and it has to fit the vacated slot as-is, with no relocation search, because that slot is in a frame the gesture never pointed at. A non-displaceable occupant, more than one occupant, or one that does not fit leaves the drop `"Blocked"`.
 
 Prefer the keys over the control references for anything that outlives the handler. A model refresh destroys and recreates every item clone, so a captured `CellGridItem` can be pointing at a destroyed element by the time an asynchronous commit resolves; a string key cannot.
 
@@ -1445,7 +1445,7 @@ Prefer the keys over the control references for anything that outlives the handl
 
 Moving an item _between_ frames is a pointer gesture. Arrow keys during a keyboard drag never leave the frame the item was picked up in, so `Nest` and `Unnest` are not reachable from the keyboard; use `dropRequested` / `drop` with your own controls if a keyboard path matters for your app.
 
-**Sealing a container.** `locked` is positional: it governs whether the item itself can be picked up, chosen as a swap target, or displaced. It does not freeze membership. A locked container still admits `"Nest"` drops and its children can still be dragged out.
+**Sealing a container.** `movable` and `displaceable` are positional: they govern whether the item itself can be picked up, chosen as a swap target, or displaced. They do not freeze membership. A container with both set to `false` still admits `"Nest"` drops and its children can still be dragged out.
 
 The control models the nesting, not the warehouse, so it has no basis for deciding a container is sealed. Membership rules are rarely a boolean anyway: depth caps and type compatibility are the common cases, and a rule needing the backend's opinion cannot be a property at all. Seal in `dropRequested`, which carries the destination frame as both a control reference and a domain key:
 
@@ -1647,15 +1647,15 @@ Set `--ui5MiscUtilCellGridCell-focusOutline` to `none` from consumer CSS to disa
 
 **Shape.** The control (or its enclosing panel) binds to a single `HandlingUnit` key `(HandlingUnitExternalID, Warehouse)`. The `items` aggregation binds to the `_HandlingUnitItem` navigation with `_NestedHandlingUnit` expanded so lock flags and weight fields are inline on each item context.
 
-| `CellGridItem` property | EWM source                                                                                                                                                                                            |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `key`                   | `HandlingUnitItem/StockItemUUID`.                                                                                                                                                                     |
-| `column`, `row`         | `HandlingUnitItem/_LayoutPosition/Column`, `HandlingUnitItem/_LayoutPosition/Row`. Two-way; PATCH on drop.                                                                                            |
-| `columnSpan`, `rowSpan` | `HandlingUnitItem/_LayoutPosition/ColumnSpan`, `HandlingUnitItem/_LayoutPosition/RowSpan`. Two-way; PATCH on resize.                                                                                  |
-| `title`                 | Formatter on `HandlingUnitTypeOfContent` + `HandlingUnitNestedExternalID` (type "2") or `Material` (type "1").                                                                                        |
-| `subtitle`              | Formatter on `_NestedHandlingUnit/GrossWeight`+`WeightUnit` (type "2") or `HandlingUnitQuantity`+`HandlingUnitQuantityUnit` (type "1"). Locale-aware via `NumberFormat`.                              |
-| `state`                 | Formatter on the four lock flags from `_NestedHandlingUnit`. Priority: `EWMHUMovementChangeIsBlocked` over `EWMHUContentChangeIsBlocked` over `HandlingUnitIsClosed` over `EWMHandlingUnitIsInStock`. |
-| `locked`                | `_NestedHandlingUnit/EWMHUMovementChangeIsBlocked` for type "2" rows; `false` for type "1".                                                                                                           |
+| `CellGridItem` property   | EWM source                                                                                                                                                                                            |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `key`                     | `HandlingUnitItem/StockItemUUID`.                                                                                                                                                                     |
+| `column`, `row`           | `HandlingUnitItem/_LayoutPosition/Column`, `HandlingUnitItem/_LayoutPosition/Row`. Two-way; PATCH on drop.                                                                                            |
+| `columnSpan`, `rowSpan`   | `HandlingUnitItem/_LayoutPosition/ColumnSpan`, `HandlingUnitItem/_LayoutPosition/RowSpan`. Two-way; PATCH on resize.                                                                                  |
+| `title`                   | Formatter on `HandlingUnitTypeOfContent` + `HandlingUnitNestedExternalID` (type "2") or `Material` (type "1").                                                                                        |
+| `subtitle`                | Formatter on `_NestedHandlingUnit/GrossWeight`+`WeightUnit` (type "2") or `HandlingUnitQuantity`+`HandlingUnitQuantityUnit` (type "1"). Locale-aware via `NumberFormat`.                              |
+| `state`                   | Formatter on the four lock flags from `_NestedHandlingUnit`. Priority: `EWMHUMovementChangeIsBlocked` over `EWMHUContentChangeIsBlocked` over `HandlingUnitIsClosed` over `EWMHandlingUnitIsInStock`. |
+| `movable`, `displaceable` | `false` when `_NestedHandlingUnit/EWMHUMovementChangeIsBlocked` is set on a type "2" row; `true` for type "1".                                                                                        |
 
 `HandlingUnitItemLayoutPosition` is a side-store entity, not part of real `OP_HANDLINGUNIT_0001`. Real EWM does not expose a layout extension; consumers wanting a spatial UI choose their own model. The demo wires one shape (a 1:1 sibling entity reached through `_LayoutPosition`). The control's `column` / `row` / `columnSpan` / `rowSpan` accept any source.
 
@@ -1675,24 +1675,24 @@ Previously named `Tablar`. It models the same trays, shelves and rack levels as 
 
 #### Properties
 
-| Property          | Type                                 | Default     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| ----------------- | ------------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `width`           | `sap.ui.core.CSSSize`                | `""`        | Container width. Empty = auto (see sizing contract below).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `height`          | `sap.ui.core.CSSSize`                | `""`        | Container height.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `columns`         | `int`                                | `1`         | Number of grid columns.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `cornerShape`     | [`CornerShape`](#cornershape)        | `"Rounded"` | Corner style. `Rounded` uses `var(--sapElement_BorderCornerRadius)`; `Sharp` zeros it. Cell corners follow the shell.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `rows`            | `int`                                | `1`         | Number of grid rows.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `cellWidth`       | `sap.ui.layout.cssgrid.CSSGridTrack` | `"1fr"`     | Per-column track size. Wrapped in `minmax(0, …)` unless value already contains `minmax`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `cellHeight`      | `sap.ui.layout.cssgrid.CSSGridTrack` | `"5rem"`    | Per-row track size.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `gap`             | `sap.ui.core.CSSSize`                | `"0.25rem"` | Gap between cells.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `accent`          | `Accent`                             | `"Grey"`    | Shell visual variant: `"Grey"`, `"Blue"`, `"Red"`, `"White"`, `"None"`. See below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `title`           | `string`                             | `""`        | Primary label rendered in the header block above the shell. Typically the handling-unit identifier in EWM scenarios. Empty value suppresses the header element entirely.                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `subtitle`        | `string`                             | `""`        | Optional secondary label rendered below the title.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `headerTextAlign` | `sap.ui.core.TextAlign`              | `"Begin"`   | Alignment of property-driven header text. Ignored when the `header` aggregation is filled.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `dragDropEnabled` | `boolean`                            | `false`     | Enables drag-and-drop.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `dropSwapEnabled` | `boolean`                            | `false`     | Enables swap on drop (requires `dragDropEnabled`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `dropFilter`      | `function \| null`                   | `null`      | `(draggedItem, column, row, occupyingItems, displacedPlacements) => boolean`; return `false` to veto a drop target. `occupyingItems` lists items already inside the drop footprint (empty for a plain move, populated on swap). `column` and `row` are relative to the destination frame, so with nesting enabled an inner-grid `(2,1)` is indistinguishable from a root `(2,1)`; a rule that depends on the frame belongs in `dropRequested`, which carries `targetParent`. See [Restricting drops](#restricting-drops-dropfilter-vs-the-locked-placeholder-pattern) for when a `locked` placeholder is the better fit. |
-| `showDebugGrid`   | `boolean`                            | `false`     | Renders a debug-grid overlay that visualizes every cell position.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Property          | Type                                 | Default     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ----------------- | ------------------------------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `width`           | `sap.ui.core.CSSSize`                | `""`        | Container width. Empty = auto (see sizing contract below).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `height`          | `sap.ui.core.CSSSize`                | `""`        | Container height.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `columns`         | `int`                                | `1`         | Number of grid columns.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `cornerShape`     | [`CornerShape`](#cornershape)        | `"Rounded"` | Corner style. `Rounded` uses `var(--sapElement_BorderCornerRadius)`; `Sharp` zeros it. Cell corners follow the shell.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `rows`            | `int`                                | `1`         | Number of grid rows.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `cellWidth`       | `sap.ui.layout.cssgrid.CSSGridTrack` | `"1fr"`     | Per-column track size. Wrapped in `minmax(0, …)` unless value already contains `minmax`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `cellHeight`      | `sap.ui.layout.cssgrid.CSSGridTrack` | `"5rem"`    | Per-row track size.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `gap`             | `sap.ui.core.CSSSize`                | `"0.25rem"` | Gap between cells.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `accent`          | `Accent`                             | `"Grey"`    | Shell visual variant: `"Grey"`, `"Blue"`, `"Red"`, `"White"`, `"None"`. See below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `title`           | `string`                             | `""`        | Primary label rendered in the header block above the shell. Typically the handling-unit identifier in EWM scenarios. Empty value suppresses the header element entirely.                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `subtitle`        | `string`                             | `""`        | Optional secondary label rendered below the title.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `headerTextAlign` | `sap.ui.core.TextAlign`              | `"Begin"`   | Alignment of property-driven header text. Ignored when the `header` aggregation is filled.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `dragDropEnabled` | `boolean`                            | `false`     | Enables drag-and-drop.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `dropSwapEnabled` | `boolean`                            | `false`     | Enables swap on drop (requires `dragDropEnabled`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `dropFilter`      | `function \| null`                   | `null`      | `(draggedItem, column, row, occupyingItems, displacedPlacements) => boolean`; return `false` to veto a drop target. `occupyingItems` lists items already inside the drop footprint (empty for a plain move, populated on swap). `column` and `row` are relative to the destination frame, so with nesting enabled an inner-grid `(2,1)` is indistinguishable from a root `(2,1)`; a rule that depends on the frame belongs in `dropRequested`, which carries `targetParent`. See [Restricting drops](#restricting-drops-dropfilter-vs-the-pinned-placeholder-pattern) for when a pinned placeholder is the better fit. |
+| `showDebugGrid`   | `boolean`                            | `false`     | Renders a debug-grid overlay that visualizes every cell position.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 #### Aggregations
 
@@ -1732,17 +1732,18 @@ Header paths: property-driven via `title` / `subtitle` / `headerTextAlign`, or a
 
 #### `BasicCellGridItem` properties
 
-| Property     | Type      | Default | Description                                                                                            |
-| ------------ | --------- | ------- | ------------------------------------------------------------------------------------------------------ |
-| `key`        | `string`  | `""`    | Unique item key.                                                                                       |
-| `column`     | `int`     | `1`     | Grid column (1-based).                                                                                 |
-| `row`        | `int`     | `1`     | Grid row (1-based).                                                                                    |
-| `columnSpan` | `int`     | `1`     | Number of columns the item spans.                                                                      |
-| `rowSpan`    | `int`     | `1`     | Number of rows the item spans.                                                                         |
-| `title`      | `string`  | `""`    | Primary label rendered in the cell.                                                                    |
-| `subtitle`   | `string`  | `""`    | Secondary label rendered below the title.                                                              |
-| `state`      | `string`  | `""`    | State string written as CSS class suffix (see State styling below).                                    |
-| `locked`     | `boolean` | `false` | When `true`, the item is exempt from drag-and-drop. See [The `locked` property](#the-locked-property). |
+| Property       | Type      | Default | Description                                                                                                                                         |
+| -------------- | --------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `key`          | `string`  | `""`    | Unique item key.                                                                                                                                    |
+| `column`       | `int`     | `1`     | Grid column (1-based).                                                                                                                              |
+| `row`          | `int`     | `1`     | Grid row (1-based).                                                                                                                                 |
+| `columnSpan`   | `int`     | `1`     | Number of columns the item spans.                                                                                                                   |
+| `rowSpan`      | `int`     | `1`     | Number of rows the item spans.                                                                                                                      |
+| `title`        | `string`  | `""`    | Primary label rendered in the cell.                                                                                                                 |
+| `subtitle`     | `string`  | `""`    | Secondary label rendered below the title.                                                                                                           |
+| `state`        | `string`  | `""`    | State string written as CSS class suffix (see State styling below).                                                                                 |
+| `movable`      | `boolean` | `true`  | Drag side: when `false`, the item cannot be picked up. See [The `movable` and `displaceable` properties](#the-movable-and-displaceable-properties). |
+| `displaceable` | `boolean` | `true`  | Drop side: when `false`, no other item's drop can move it. See the same section.                                                                    |
 
 `BasicCellGridItem` also exposes a default aggregation `content: sap.ui.core.Control[]`; when provided, the rendered children replace the built-in `title` / `subtitle` template.
 
@@ -1877,17 +1878,18 @@ The control names describe the grid, not the fixture a grid happens to model. Co
 
 The members and values that carried the same fixture framing moved with the controls:
 
-| Term here                                                        | Previous term                                                         | Warehouse term                                   |
-| ---------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------ |
-| Nesting                                                          | Stacking                                                              | HU-in-HU, packing an HU into a higher-level HU   |
-| `parentKey`                                                      | `stackParentKey`                                                      | Higher-level HU, parent HU                       |
-| `getChildItems()` / `getAncestorItems()` / `getChildItemCount()` | `getStackChildren()` / `getStackAncestors()` / `getStackChildCount()` | Packed HUs / HU hierarchy / number of packed HUs |
-| `DropAction` `"Nest"` / `"Unnest"`                               | `"stack"` / `"unstack"`                                               | Pack / unpack, repack across containers          |
-| `DropAction` `"Move"` / `"Swap"` / `"Blocked"`                   | `"move"` / `"swap"` / `"blocked"`                                     | Relocate / exchange positions / no-drop          |
-| `visible` (item)                                                 | `present`                                                             | Placed, has a position on the fixture            |
-| `accent` / `Accent`                                              | `design` / `Design`                                                   | Fixture colour (grey steel, blue, red)           |
-| `showDebugGrid`                                                  | `showGrid`                                                            | none                                             |
-| `items` / `itemPress` / `item` (on `CompartmentGrid`)            | `segments` / `segmentPress` / `segment`                               | Compartments / compartment pressed               |
+| Term here                                                        | Previous term                                                         | Warehouse term                                                |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Nesting                                                          | Stacking                                                              | HU-in-HU, packing an HU into a higher-level HU                |
+| `parentKey`                                                      | `stackParentKey`                                                      | Higher-level HU, parent HU                                    |
+| `getChildItems()` / `getAncestorItems()` / `getChildItemCount()` | `getStackChildren()` / `getStackAncestors()` / `getStackChildCount()` | Packed HUs / HU hierarchy / number of packed HUs              |
+| `DropAction` `"Nest"` / `"Unnest"`                               | `"stack"` / `"unstack"`                                               | Pack / unpack, repack across containers                       |
+| `DropAction` `"Move"` / `"Swap"` / `"Blocked"`                   | `"move"` / `"swap"` / `"blocked"`                                     | Relocate / exchange positions / no-drop                       |
+| `movable` + `displaceable` (item)                                | `locked`                                                              | Pinned, blocked for movement (EWM movement block), fixed slot |
+| `visible` (item)                                                 | `present`                                                             | Placed, has a position on the fixture                         |
+| `accent` / `Accent`                                              | `design` / `Design`                                                   | Fixture colour (grey steel, blue, red)                        |
+| `showDebugGrid`                                                  | `showGrid`                                                            | none                                                          |
+| `items` / `itemPress` / `item` (on `CompartmentGrid`)            | `segments` / `segmentPress` / `segment`                               | Compartments / compartment pressed                            |
 
 CSS class roots, CSS custom properties, `data-*` attributes and message bundle keys follow the control names (`ui5MiscUtilCellGrid*`, `--ui5MiscUtilCellGrid-*`, `data-cellgrid-*`, `CELLGRID_*`, and the same pattern for `BasicCellGrid` and `CompartmentGrid`), as do the module paths `gridvis/cellgrid`, `gridvis/basiccellgrid` and `gridvis/compartmentgrid`.
 
@@ -1936,6 +1938,23 @@ The family carries three position vocabularies. A consumer binding one service t
 | Item exists but is not placed | `visible`                    | `visible`                | n/a                      | `present`             |
 
 `DynamicGridItem` carries no identity property. Its slot is named by `gridX` / `gridY`, and the binding context is what ties a rendered item back to its model row.
+
+#### What `key` does
+
+Every gridvis item carries a `key`, and it does more than name the item. The jobs differ per control, which matters when a key is empty, duplicated or not human-readable:
+
+| Job                           | CellGridItem                                                           | BasicCellGridItem                      | CompartmentGridItem                                    |
+| ----------------------------- | ---------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------ |
+| Identity the control resolves | Yes: `parentKey` names it; a container needs a unique, non-empty key   | No                                     | Yes: `selectedKey` matches it; press and focus find it |
+| Reported in events            | As `targetParentKey` / `sourceParentKey` for a container's inner frame | No                                     | `itemPress` `key` / `previousSelectedKey`              |
+| Screen-reader label           | Fallback: `title \|\| key`                                             | Always: pick-up and drop announcements | No                                                     |
+| Swap destination indicator    | Fallback: `indicatorLabel \|\| key \|\| title`                         | No indicator label                     | n/a                                                    |
+| DOM attribute                 | `data-cellgrid-key`                                                    | `data-basiccellgrid-key`               | `data-compartmentgrid-key`                             |
+| Duplicates                    | Logged; the first item wins as a parent                                | Harmless to the control                | Pressing any duplicate selects the first               |
+
+`CellGrid` and `BasicCellGrid` also carry a `key` of their own, the domain key of the grid. `CellGrid` reports it as the frame key of root-level drops; `BasicCellGrid` only holds it for the consumer. `DynamicGridItem` has no key; its slot is named by `gridX` / `gridY`.
+
+A service identifier such as a UUID satisfies the identity jobs but reads badly aloud. Where it is the key, set `title` (and on `CellGridItem`, `indicatorLabel`) so the label jobs fall through to something readable.
 
 #### Coordinates are 1-based
 
@@ -2002,13 +2021,13 @@ The outcome a drag gesture resolves to. Surfaced as the `action` parameter of
 `dropRequested` and `drop` on `CellGrid` and `BasicCellGrid`; it is not a
 property, so there is nothing to set from XML.
 
-| Value       | Meaning                                                                                             |
-| ----------- | --------------------------------------------------------------------------------------------------- |
-| `"Move"`    | The target is free; the item is placed there.                                                       |
-| `"Swap"`    | The target is occupied and `dropSwapEnabled` is set; the items exchange positions.                  |
-| `"Nest"`    | The item is dropped into a container item's inner grid. `CellGrid` only.                            |
-| `"Unnest"`  | The item is dropped back out of an inner grid into the root grid. `CellGrid` only.                  |
-| `"Blocked"` | The target rejected the item: occupied without swapping, a locked occupant, or a `dropFilter` veto. |
+| Value       | Meaning                                                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------------------------- |
+| `"Move"`    | The target is free; the item is placed there.                                                                 |
+| `"Swap"`    | The target is occupied and `dropSwapEnabled` is set; the items exchange positions.                            |
+| `"Nest"`    | The item is dropped into a container item's inner grid. `CellGrid` only.                                      |
+| `"Unnest"`  | The item is dropped back out of an inner grid into the root grid. `CellGrid` only.                            |
+| `"Blocked"` | The target rejected the item: occupied without swapping, a non-displaceable occupant, or a `dropFilter` veto. |
 
 `"Nest"` and `"Unnest"` cross coordinate frames and are only reachable on
 `CellGrid` with container items (see
@@ -2433,39 +2452,45 @@ if (spot) {
 }
 ```
 
-### The `locked` property
+### The `movable` and `displaceable` properties
 
-`CellGridItem.locked` and `BasicCellGridItem.locked` mark an item as exempt
-from drag-and-drop:
+Drag-and-drop has two sides, and each item opts out of each side
+separately. Both properties exist on `CellGridItem` and
+`BasicCellGridItem`, default to `true`, are bindable, and are fully
+reversible at runtime.
 
-- The item cannot be picked up (neither mouse nor keyboard). The
-  `dragStart` event does not fire for locked items.
-- The item cannot be chosen as a swap-mode drop target; attempts resolve
-  to the "Blocked" action.
-- (CellGrid only) The item cannot be displaced by a multi-item drop
-  cascade. If the only viable relay path would move a locked item, the
-  drop resolves to "Blocked".
-- The `press` event fires. Locked means locked from DnD, not
-  "disabled".
+| Property       | Side | When `false`                                                                                                                                                                                                                                            |
+| -------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `movable`      | Drag | The item cannot be picked up, neither by mouse nor by keyboard, and `dragStart` does not fire for it. Setting it on the source of an active keyboard drag cancels that drag; `dragEnd` fires during the next rendering cycle.                           |
+| `displaceable` | Drop | Another item's drop can never move this one. It is not chosen as a swap target, and (CellGrid only) it is not pushed aside by a multi-item swap cascade or traded in a cross-frame exchange. A drop that would need to move it resolves to `"Blocked"`. |
 
-The property is bindable, defaults to `false`, and is fully reversible
-at runtime. Setting `locked = true` on an item with an active keyboard
-drag cancels that drag; `dragEnd` fires during the next rendering cycle.
+The two are independent. An item with `movable="false"` can still be
+swapped out of its cell by someone else's drop; an item with
+`displaceable="false"` can still be picked up and moved by the user.
+Set both to `false` to pin an item completely. Neither affects resize,
+which `resizable` governs on its own, and neither affects `press`, which
+still fires: these are drag-and-drop opt-outs, not "disabled".
 
-The rendered item DOM carries `ui5MiscUtilCellGridCell--locked` or
-`ui5MiscUtilBasicCellGridCell--locked` when the property is true. The
-library ships no default styles for these classes; consumers theme the
-lock as fits their UX. A typical minimal stylesheet:
+Both are positional. On a container they do not freeze membership: a
+container with both set to `false` still admits `"Nest"` drops, and its
+children can still be dragged out. See
+[Nesting § Sealing a container](#nesting-hu-in-hu).
+
+The rendered cell carries `--immovable` and `--nonDisplaceable` modifier
+classes (`ui5MiscUtilCellGridCell--immovable`,
+`ui5MiscUtilBasicCellGridCell--nonDisplaceable`, and so on). The library
+ships no default styles for them; consumers theme them as fits their UX.
+A typical minimal stylesheet:
 
 ```css
-.ui5MiscUtilCellGridCell--locked,
-.ui5MiscUtilBasicCellGridCell--locked {
+.ui5MiscUtilCellGridCell--immovable,
+.ui5MiscUtilBasicCellGridCell--immovable {
 	cursor: not-allowed;
 	opacity: 0.6;
 	position: relative;
 }
-.ui5MiscUtilCellGridCell--locked::after,
-.ui5MiscUtilBasicCellGridCell--locked::after {
+.ui5MiscUtilCellGridCell--immovable::after,
+.ui5MiscUtilBasicCellGridCell--immovable::after {
 	content: "🔒";
 	position: absolute;
 	top: 0.25rem;
@@ -2479,54 +2504,51 @@ For theme-aware styling, reference the `--sap*` CSS tokens (e.g.
 `border-color: var(--sapCriticalBorderColor)`) to stay consistent with
 the OpenUI5 design system.
 
-### Restricting drops: `dropFilter` vs the `locked` placeholder pattern
+Before [#106](https://github.com/wridgeu/ui5-lib-misc-util/issues/106)
+both sides, plus resize, sat behind a single `locked` property.
+`locked="true"` translates to `movable="false" displaceable="false"`, and
+on `CellGridItem` also `resizable="false"`.
+
+### Restricting drops: `dropFilter` vs the pinned placeholder pattern
 
 Two complementary mechanisms keep cells from accepting drops. They are
 not mutually exclusive; pick the one whose semantics match the rule.
 
-| Aspect                        | `dropFilter` (container property)                                                                                                                                                                                                 | `locked` placeholder item (composition pattern)                                                             |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| What it is                    | Predicate set on the CellGrid / BasicCellGrid via `setDropFilter`. Receives `(draggedItem, column, row, occupyingItems, displacedPlacements?)` and returns `false` to veto a drop target. `displacedPlacements` is CellGrid-only. | A regular `CellGridItem` / `BasicCellGridItem` placed at the restricted cell with `locked = true`.          |
-| Cell appearance               | Empty. Only the red drop indicator signals the rule, and only while a drag is in progress.                                                                                                                                        | The placeholder is a visible item. Consumers theme it via a custom `state` (e.g. `"noDropZone"`) and CSS.   |
-| Works on occupied cells       | Yes. The cell stays hidden behind whatever item already lives there; the filter just blocks new drops.                                                                                                                            | No. The placeholder needs the cell free at construction time; otherwise it overlaps with the existing item. |
-| Protects against displacement | The filter only checks targets, so a multi-item swap cascade can pass through the cell.                                                                                                                                           | Yes. Locked items are also exempt from cascade displacement (`CellGrid` only).                              |
-| Removable                     | Pass `null` to `setDropFilter`.                                                                                                                                                                                                   | Remove the item from the aggregation.                                                                       |
-| Best for                      | Position rules (e.g. "rows 5 and 6 are reserved batch slots"); keeping cells truly empty.                                                                                                                                         | Visible reserved zones, labelled placeholders, "out of service" cells the user should see and understand.   |
+| Aspect                        | `dropFilter` (container property)                                                                                                                                                                                                 | Pinned placeholder item (composition pattern)                                                                                   |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| What it is                    | Predicate set on the CellGrid / BasicCellGrid via `setDropFilter`. Receives `(draggedItem, column, row, occupyingItems, displacedPlacements?)` and returns `false` to veto a drop target. `displacedPlacements` is CellGrid-only. | A regular `CellGridItem` / `BasicCellGridItem` placed at the restricted cell with `movable = false` and `displaceable = false`. |
+| Cell appearance               | Empty. Only the red drop indicator signals the rule, and only while a drag is in progress.                                                                                                                                        | The placeholder is a visible item. Consumers theme it via a custom `state` (e.g. `"noDropZone"`) and CSS.                       |
+| Works on occupied cells       | Yes. The cell stays hidden behind whatever item already lives there; the filter just blocks new drops.                                                                                                                            | No. The placeholder needs the cell free at construction time; otherwise it overlaps with the existing item.                     |
+| Protects against displacement | The filter only checks targets, so a multi-item swap cascade can pass through the cell.                                                                                                                                           | Yes. A non-displaceable item is also exempt from cascade displacement (`CellGrid` only).                                        |
+| Removable                     | Pass `null` to `setDropFilter`.                                                                                                                                                                                                   | Remove the item from the aggregation.                                                                                           |
+| Best for                      | Position rules (e.g. "rows 5 and 6 are reserved batch slots"); keeping cells truly empty.                                                                                                                                         | Visible reserved zones, labelled placeholders, "out of service" cells the user should see and understand.                       |
 
 Both can also be combined: set a `dropFilter` for the strict guarantee
-and place locked placeholders at the same coordinates for the visual
+and place pinned placeholders at the same coordinates for the visual
 marker. The library's drag/drop pipeline calls the filter independently
 of item presence, so the placeholder cannot accidentally become a
 target.
 
 The CellGrid and BasicCellGrid pages in the demo app expose a "No-drop"
 selector with three modes (`Off`, `dropFilter (non-visual)`,
-`Locked placeholder (visual)`) so both approaches can be compared
+`Pinned placeholder (visual)`) so both approaches can be compared
 side-by-side at cells `(3,3)` and `(4,3)`.
 
 #### Recipe: draggable but not displaceable
 
-`locked` blocks both drag pickup and swap-target selection. To model the
-narrower case **"users can pick this item up, but it must never be
-displaced by someone else's swap"**, keep the item unlocked and inspect
-`occupyingItems` in `dropRequested`:
+**"Users can pick this item up, but it must never be displaced by someone
+else's swap"** is `displaceable="false"` on its own:
 
-```typescript
-cellgrid.attachDropRequested((event) => {
-	const occ = event.getParameter("occupyingItems") as CellGridItem[];
-	if (
-		event.getParameter("action") === "Swap" &&
-		occ.some((it) => it.getBindingContext()?.getProperty("pinned"))
-	) {
-		event.preventDefault();
-	}
-});
+```xml
+<cellgrid:CellGridItem key="{key}" column="{column}" row="{row}" displaceable="{= !${pinned} }" />
 ```
 
-The same check can live inside `dropFilter`, which also receives
-`occupyingItems`. Filtering there additionally paints the indicator
-`Blocked` during the drag, whereas `dropRequested` lets the user see a
-valid-swap highlight and only rejects at commit time.
+A drop onto the item then resolves to `"Blocked"` and paints the
+indicator accordingly during the drag, while the item itself stays
+draggable. When the rule depends on more than the occupant (who is
+dragging, or where to), keep the item displaceable and veto in
+`dropFilter` or `dropRequested` instead, both of which receive
+`occupyingItems`.
 
 <a id="validation-and-typing-at-boundaries"></a>
 
@@ -2737,7 +2759,7 @@ try {
 
 Each `gridvis` control writes its `state` property onto the DOM as a CSS class suffix. The library ships default styling only for the four lowercase ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`); pass the lowercase form to hit the built-in defaults. Any other string is a consumer-defined state with no library CSS; the control emits the class on the cell, consumer CSS provides the rule.
 
-Reserved suffixes (modifiers the library emits itself; do not use as `state`): `CompartmentGridItem`: `selected`, `empty`, `sharp`. `CellGridItem`: `sharp`, `locked`, `keyboardDragging`, `resizeAxisX`, `resizeAxisY`. `BasicCellGridItem`: `sharp`, `locked`, `keyboardDragging`.
+Reserved suffixes (modifiers the library emits itself; do not use as `state`): `CompartmentGridItem`: `selected`, `empty`, `sharp`. `CellGridItem`: `sharp`, `immovable`, `nonDisplaceable`, `keyboardDragging`, `resizeAxisX`, `resizeAxisY`. `BasicCellGridItem`: `sharp`, `immovable`, `nonDisplaceable`, `keyboardDragging`.
 
 | Control / item                            | Property | Class suffix                              | Built-in default styling                                        |
 | ----------------------------------------- | -------- | ----------------------------------------- | --------------------------------------------------------------- |

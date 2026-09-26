@@ -26,7 +26,8 @@ interface BasicCellGridItemSpec {
 	title: string;
 	subtitle: string;
 	state: string;
-	locked?: boolean;
+	movable?: boolean;
+	displaceable?: boolean;
 }
 
 /**
@@ -61,7 +62,8 @@ export default class GridvisBasicCellGrid extends BaseController {
 		selectedItemRow: 0,
 		selectedItemColumnSpan: 1,
 		selectedItemRowSpan: 1,
-		selectedItemLocked: false,
+		selectedItemMovable: true,
+		selectedItemDisplaceable: true,
 		eventLog: "",
 	};
 	// XML-declared state of the Content preset's hardcoded items. They have no
@@ -84,7 +86,8 @@ export default class GridvisBasicCellGrid extends BaseController {
 				row: item.getRow(),
 				columnSpan: item.getColumnSpan(),
 				rowSpan: item.getRowSpan(),
-				locked: item.getLocked(),
+				movable: item.getMovable(),
+				displaceable: item.getDisplaceable(),
 			});
 		}
 
@@ -115,7 +118,8 @@ export default class GridvisBasicCellGrid extends BaseController {
 			playgroundModel.setProperty("/selectedItemRow", item.getRow());
 			playgroundModel.setProperty("/selectedItemColumnSpan", item.getColumnSpan());
 			playgroundModel.setProperty("/selectedItemRowSpan", item.getRowSpan());
-			playgroundModel.setProperty("/selectedItemLocked", item.getLocked());
+			playgroundModel.setProperty("/selectedItemMovable", item.getMovable());
+			playgroundModel.setProperty("/selectedItemDisplaceable", item.getDisplaceable());
 		} else {
 			playgroundModel.setProperty("/selectedItemKey", "");
 		}
@@ -138,11 +142,31 @@ export default class GridvisBasicCellGrid extends BaseController {
 		item.setRowSpan(newRowSpan);
 	}
 
-	public onSelectedItemLockedChange(): void {
+	public onSelectedItemMovableChange(): void {
+		this._setSelectedItemFlag(
+			"/selectedItemMovable",
+			(item, value) => item.setMovable(value),
+			"Movable",
+		);
+	}
+
+	public onSelectedItemDisplaceableChange(): void {
+		this._setSelectedItemFlag(
+			"/selectedItemDisplaceable",
+			(item, value) => item.setDisplaceable(value),
+			"Displaceable",
+		);
+	}
+
+	private _setSelectedItemFlag(
+		path: string,
+		apply: (item: BasicCellGridItem, value: boolean) => void,
+		label: string,
+	): void {
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
 		const key = playgroundModel.getProperty("/selectedItemKey") as string;
 		if (!key) return;
-		const newLocked = playgroundModel.getProperty("/selectedItemLocked") as boolean;
+		const value = playgroundModel.getProperty(path) as boolean;
 		const basicCellGrid = this.byId(
 			playgroundModel.getProperty("/activePreset") === "content"
 				? "demoBasicCellGridCustom"
@@ -150,8 +174,8 @@ export default class GridvisBasicCellGrid extends BaseController {
 		) as BasicCellGrid;
 		const item = basicCellGrid.getItems().find((it) => it.getKey() === key);
 		if (!item) return;
-		item.setLocked(newLocked);
-		this.logEvent(`Locked changed: ${key} -> ${newLocked}`);
+		apply(item, value);
+		this.logEvent(`${label} changed: ${key} -> ${value}`);
 	}
 
 	public onDeselectItem(): void {
@@ -175,7 +199,7 @@ export default class GridvisBasicCellGrid extends BaseController {
 	 * BasicCellGrid and items model to match. Modes:
 	 * - `""`            → off: clear dropFilter, strip placeholder items.
 	 * - `"filter"`      → set a dropFilter that vetoes NO_DROP_CELLS.
-	 * - `"placeholder"` → insert a locked BasicCellGridItem at each free cell.
+	 * - `"placeholder"` → insert a pinned BasicCellGridItem at each free cell.
 	 *
 	 * Always strips prior placeholders first so re-entry from layout switches
 	 * does not duplicate them. `verbose` controls whether the change is logged.
@@ -213,7 +237,7 @@ export default class GridvisBasicCellGrid extends BaseController {
 	}
 
 	/**
-	 * Visual no-drop mode: a locked placeholder item per reserved cell. Cells
+	 * Visual no-drop mode: a pinned (immovable, non-displaceable) placeholder item per reserved cell. Cells
 	 * outside the current grid or already taken are skipped and reported.
 	 */
 	private insertNoDropPlaceholders(stripped: BasicCellGridItemSpec[], verbose: boolean): void {
@@ -249,14 +273,15 @@ export default class GridvisBasicCellGrid extends BaseController {
 				title: "No drop",
 				subtitle: "reserved",
 				state: "noDropZone",
-				locked: true,
+				movable: false,
+				displaceable: false,
 			});
 		}
 		basicCellGridModel.setProperty("/items", [...stripped, ...inserted]);
 		if (verbose) {
 			const skipNote = skipped.length ? `; skipped ${skipped.join(", ")}` : "";
 			this.logEvent(
-				`No-drop: ${inserted.length} locked placeholder(s) inserted (visual)${skipNote}`,
+				`No-drop: ${inserted.length} pinned placeholder(s) inserted (visual)${skipNote}`,
 			);
 		}
 	}

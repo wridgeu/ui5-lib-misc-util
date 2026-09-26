@@ -4,7 +4,7 @@ import UI5Element, { type MetadataOptions } from "sap/ui/core/Element";
  * A grid cell element for the {@link ui5.misc.util.gridvis.basiccellgrid.BasicCellGrid BasicCellGrid}
  * control. Carries its 1-based grid position (`column`, `row`), span
  * (`columnSpan`, `rowSpan`), display fields (`title`, `subtitle`, `state`),
- * the `locked` drag-and-drop opt-out, and an optional `content` aggregation
+ * the `movable` / `displaceable` drag-and-drop opt-outs, and an optional `content` aggregation
  * for arbitrary nested controls. Does not render its own DOM; the parent
  * BasicCellGrid's renderer handles all rendering.
  *
@@ -25,7 +25,14 @@ export default class BasicCellGridItem extends UI5Element {
 	static readonly metadata: MetadataOptions = {
 		library: "ui5.misc.util",
 		properties: {
-			/** Unique key identifying this item. Consumer-defined; the library does not interpret it. */
+			/**
+			 * Consumer-defined key identifying this item. The library never
+			 * resolves items by it, but it is the label keyboard drag
+			 * announcements read out (pick-up and drop), it is rendered as
+			 * `data-basiccellgrid-key`, and console warnings name the item
+			 * by it. Keep it non-empty and human-readable for screen-reader
+			 * users.
+			 */
 			key: { type: "string", defaultValue: "" },
 			/** 1-based column position in the grid. */
 			column: { type: "int", defaultValue: 1 },
@@ -46,16 +53,24 @@ export default class BasicCellGridItem extends UI5Element {
 			 */
 			state: { type: "string", defaultValue: "" },
 			/**
-			 * `locked: boolean` - when `true`, the item is exempt from drag-and-drop:
-			 * it cannot be picked up (mouse or keyboard) and cannot be chosen as a
-			 * swap-mode drop target. The `press` event still fires. The rendered DOM
-			 * carries `ui5MiscUtilBasicCellGridCell--locked`; the library ships no
-			 * default style for this class, allowing consumers to theme it via their
-			 * own stylesheet (e.g. `cursor: not-allowed`, a padlock pseudo-element).
-			 *
-			 * Default `false`. Bindable.
+			 * Drag side of drag-and-drop. When `false`, the item cannot be picked
+			 * up by mouse or keyboard and `dragStart` never fires for it. It can
+			 * still be swapped out of its cell by another item's drop unless
+			 * {@link #getDisplaceable displaceable} is `false` too. The `press`
+			 * event still fires. The rendered cell carries
+			 * `ui5MiscUtilBasicCellGridCell--immovable`; the library ships no
+			 * default style for it. Default `true`. Bindable.
 			 */
-			locked: { type: "boolean", defaultValue: false },
+			movable: { type: "boolean", defaultValue: true },
+			/**
+			 * Drop side of drag-and-drop. When `false`, the item is never chosen
+			 * as a swap target: a drop onto it resolves to `"Blocked"`. It can
+			 * still be picked up itself unless {@link #getMovable movable} is
+			 * `false` too. The rendered cell carries
+			 * `ui5MiscUtilBasicCellGridCell--nonDisplaceable`; the library ships no
+			 * default style for it. Default `true`. Bindable.
+			 */
+			displaceable: { type: "boolean", defaultValue: true },
 			/**
 			 * Whether this item takes part in the grid at all. An
 			 * invisible item is not rendered, is not a collision

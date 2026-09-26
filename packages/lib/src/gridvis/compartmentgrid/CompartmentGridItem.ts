@@ -17,7 +17,15 @@ export default class CompartmentGridItem extends Element {
 	static readonly metadata: MetadataOptions = {
 		library: "ui5.misc.util",
 		properties: {
-			/** Unique identifier of the sub-HU (typically its Huident). */
+			/**
+			 * Identifier of the compartment (typically its sub-HU's Huident).
+			 * The control resolves items by it: `selectedKey` matches it, a
+			 * press or focus is traced back from the rendered
+			 * `data-compartmentgrid-key` attribute to the first item with that
+			 * key, and `itemPress` reports it. Keys must therefore be unique
+			 * within one grid; with duplicates, pressing any of them selects
+			 * the first.
+			 */
 			key: { type: "string", group: "Data", defaultValue: "" },
 			/**
 			 * Required two-digit decimal 11..99. Tens digit (1..9) = row,

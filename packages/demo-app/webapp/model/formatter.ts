@@ -64,7 +64,7 @@ export function huState(
 }
 
 /**
- * HU-item tile formatters. Title, subtitle, and the locked-flag map all
+ * HU-item tile formatters. Title, subtitle, and the movable-flag map all
  * branch on `HandlingUnitTypeOfContent` ("1" = material item, "2" = nested
  * HU) and the subtitle flows through `quantityWithUnit` for locale-aware
  * numbers. Grouped so a view can bind through a single `.formatter.huItem.*`
@@ -106,17 +106,19 @@ export const huItem = {
 	},
 
 	/**
-	 * Tile-level locked flag. Only nested-HU items are lockable in this
-	 * demo, mirroring real EWM where movement-block / content-block are
-	 * header-level flags on the contained HU. Material items default to
-	 * unlocked: the parent's content-block flag, if any, governs the
-	 * collection's mutability at a higher level than the per-item drag.
+	 * Tile-level movability, bound to both `movable` and `displaceable`:
+	 * an EWM movement block pins the HU, so it neither moves nor is moved.
+	 * Only nested-HU items can be blocked in this demo, mirroring real EWM
+	 * where movement-block / content-block are header-level flags on the
+	 * contained HU. Material items stay movable: the parent's content-block
+	 * flag, if any, governs the collection's mutability at a higher level
+	 * than the per-item drag.
 	 */
-	locked(
+	movable(
 		typeOfContent: string | null | undefined,
 		nestedMovementBlocked: boolean | null | undefined,
 	): boolean {
-		return typeOfContent === "2" && Boolean(nestedMovementBlocked);
+		return !(typeOfContent === "2" && Boolean(nestedMovementBlocked));
 	},
 };
 

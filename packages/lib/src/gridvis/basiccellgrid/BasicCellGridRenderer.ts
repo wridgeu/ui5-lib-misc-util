@@ -316,7 +316,8 @@ const BasicCellGridRenderer = {
 				rm.class(`ui5MiscUtilBasicCellGridCell--${item.getState()}`);
 			}
 			if (isSharp) rm.class("ui5MiscUtilBasicCellGridCell--sharp");
-			if (item.getLocked()) rm.class("ui5MiscUtilBasicCellGridCell--locked");
+			if (!item.getMovable()) rm.class("ui5MiscUtilBasicCellGridCell--immovable");
+			if (!item.getDisplaceable()) rm.class("ui5MiscUtilBasicCellGridCell--nonDisplaceable");
 			rm.style("grid-column", `${renderColumn} / span ${clampedColumnSpan}`)
 				.style("grid-row", `${renderRow} / span ${clampedRowSpan}`)
 				.openEnd();

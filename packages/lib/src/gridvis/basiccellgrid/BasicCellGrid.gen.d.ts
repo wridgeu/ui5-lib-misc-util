@@ -150,10 +150,9 @@ declare module "./BasicCellGrid" {
         (e.g. read-only items, locked model state) where letting the user
         begin a drag and then rejecting at drop time would feel late.
         
-        Not fired for items whose `locked` property is `true`. Use the `locked`
-        property (bindable on `BasicCellGridItem`) for per-item lock semantics
-        rather than filtering in this handler; `locked` also covers swap-target
-        blocking.
+        Not fired for items whose `movable` property is `false`. Prefer that
+        bindable property for per-item gating over filtering in this handler;
+        its drop-side counterpart `displaceable` covers swap-target blocking.
          */
         dragStart?: (event: BasicCellGrid$DragStartEvent) => void;
         dragEnd?: (event: BasicCellGrid$DragEndEvent) => void;
@@ -1026,10 +1025,9 @@ declare module "./BasicCellGrid" {
         (e.g. read-only items, locked model state) where letting the user
         begin a drag and then rejecting at drop time would feel late.
         
-        Not fired for items whose `locked` property is `true`. Use the `locked`
-        property (bindable on `BasicCellGridItem`) for per-item lock semantics
-        rather than filtering in this handler; `locked` also covers swap-target
-        blocking.
+        Not fired for items whose `movable` property is `false`. Prefer that
+        bindable property for per-item gating over filtering in this handler;
+        its drop-side counterpart `displaceable` covers swap-target blocking.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "BasicCellGrid" itself.
@@ -1050,10 +1048,9 @@ declare module "./BasicCellGrid" {
         (e.g. read-only items, locked model state) where letting the user
         begin a drag and then rejecting at drop time would feel late.
         
-        Not fired for items whose `locked` property is `true`. Use the `locked`
-        property (bindable on `BasicCellGridItem`) for per-item lock semantics
-        rather than filtering in this handler; `locked` also covers swap-target
-        blocking.
+        Not fired for items whose `movable` property is `false`. Prefer that
+        bindable property for per-item gating over filtering in this handler;
+        its drop-side counterpart `displaceable` covers swap-target blocking.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "BasicCellGrid" itself.
@@ -1075,10 +1072,9 @@ declare module "./BasicCellGrid" {
         (e.g. read-only items, locked model state) where letting the user
         begin a drag and then rejecting at drop time would feel late.
         
-        Not fired for items whose `locked` property is `true`. Use the `locked`
-        property (bindable on `BasicCellGridItem`) for per-item lock semantics
-        rather than filtering in this handler; `locked` also covers swap-target
-        blocking.
+        Not fired for items whose `movable` property is `false`. Prefer that
+        bindable property for per-item gating over filtering in this handler;
+        its drop-side counterpart `displaceable` covers swap-target blocking.
          *
          * The passed function and listener object must match the ones used for event registration.
          *
@@ -1097,10 +1093,9 @@ declare module "./BasicCellGrid" {
         (e.g. read-only items, locked model state) where letting the user
         begin a drag and then rejecting at drop time would feel late.
         
-        Not fired for items whose `locked` property is `true`. Use the `locked`
-        property (bindable on `BasicCellGridItem`) for per-item lock semantics
-        rather than filtering in this handler; `locked` also covers swap-target
-        blocking.
+        Not fired for items whose `movable` property is `false`. Prefer that
+        bindable property for per-item gating over filtering in this handler;
+        its drop-side counterpart `displaceable` covers swap-target blocking.
          *
          * Listeners may prevent the default action of this event by calling the "preventDefault" method on the event object.
          * The return value of this method indicates whether the default action should be executed.
@@ -1374,10 +1369,9 @@ declare module "./BasicCellGrid" {
     (e.g. read-only items, locked model state) where letting the user
     begin a drag and then rejecting at drop time would feel late.
     
-    Not fired for items whose `locked` property is `true`. Use the `locked`
-    property (bindable on `BasicCellGridItem`) for per-item lock semantics
-    rather than filtering in this handler; `locked` also covers swap-target
-    blocking.
+    Not fired for items whose `movable` property is `false`. Prefer that
+    bindable property for per-item gating over filtering in this handler;
+    its drop-side counterpart `displaceable` covers swap-target blocking.
      */
     export interface BasicCellGrid$DragStartEventParameters {
         draggedItem?: BasicCellGridItem;
@@ -1473,10 +1467,9 @@ declare module "./BasicCellGrid" {
     (e.g. read-only items, locked model state) where letting the user
     begin a drag and then rejecting at drop time would feel late.
     
-    Not fired for items whose `locked` property is `true`. Use the `locked`
-    property (bindable on `BasicCellGridItem`) for per-item lock semantics
-    rather than filtering in this handler; `locked` also covers swap-target
-    blocking.
+    Not fired for items whose `movable` property is `false`. Prefer that
+    bindable property for per-item gating over filtering in this handler;
+    its drop-side counterpart `displaceable` covers swap-target blocking.
      */
     export type BasicCellGrid$DragStartEvent = Event<BasicCellGrid$DragStartEventParameters>;
 

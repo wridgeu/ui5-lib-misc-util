@@ -229,8 +229,7 @@ declare module "./CellGrid" {
         {@link #getDragDropEnabled dragDropEnabled}
         .
                      *
-                     * Effective resize requires this flag, the per-item `resizable` flag, and
-                     * the absence of the per-item `locked` flag. Locked beats resizable.
+                     * Effective resize requires this flag and the per-item `resizable` flag.
          */
         resizeEnabled?: boolean | PropertyBindingInfo | `{${string}}`;
 
@@ -276,9 +275,9 @@ declare module "./CellGrid" {
         (e.g. read-only items, locked model state) where letting the user
         begin a drag and then rejecting at drop time would feel late.
         
-        Not fired for items whose `locked` property is `true`. Use the `locked`
-        property (bindable on `CellGridItem`) for per-item lock semantics rather
-        than filtering in this handler; `locked` also covers swap-target and
+        Not fired for items whose `movable` property is `false`. Prefer that
+        bindable property for per-item gating over filtering in this handler;
+        its drop-side counterpart `displaceable` covers swap-target and
         multi-item displacement cases that event-level filtering cannot express.
          */
         dragStart?: (event: CellGrid$DragStartEvent) => void;
@@ -324,14 +323,14 @@ declare module "./CellGrid" {
          * Fired before a resize is committed. Call `preventDefault()` to deny.
         
         Only fires for valid commits: blocked footprints (collisions with
-        existing items, locked items, or the grid edge) abort at the indicator
+        existing items or the grid edge) abort at the indicator
         stage and never reach this event.
         
         `preventDefault()` must be called synchronously inside the handler.
         UI5 evaluates the prevent-default flag the moment the handler returns;
         calling `preventDefault()` after `await` (or from a `setTimeout`)
         commits the resize regardless. Resolve any async permission check
-        before the gesture commits, or gate via `resizable` / `locked`.
+        before the gesture commits, or gate via `resizable`.
          */
         resizeRequested?: (event: CellGrid$ResizeRequestedEvent) => void;
 
@@ -1086,8 +1085,7 @@ declare module "./CellGrid" {
         {@link #getDragDropEnabled dragDropEnabled}
         .
                      *
-                     * Effective resize requires this flag, the per-item `resizable` flag, and
-                     * the absence of the per-item `locked` flag. Locked beats resizable.
+                     * Effective resize requires this flag and the per-item `resizable` flag.
          *
          * Default value is: false
          * @returns Value of property "resizeEnabled"
@@ -1107,8 +1105,7 @@ declare module "./CellGrid" {
         {@link #getDragDropEnabled dragDropEnabled}
         .
                      *
-                     * Effective resize requires this flag, the per-item `resizable` flag, and
-                     * the absence of the per-item `locked` flag. Locked beats resizable.
+                     * Effective resize requires this flag and the per-item `resizable` flag.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -1495,9 +1492,9 @@ declare module "./CellGrid" {
         (e.g. read-only items, locked model state) where letting the user
         begin a drag and then rejecting at drop time would feel late.
         
-        Not fired for items whose `locked` property is `true`. Use the `locked`
-        property (bindable on `CellGridItem`) for per-item lock semantics rather
-        than filtering in this handler; `locked` also covers swap-target and
+        Not fired for items whose `movable` property is `false`. Prefer that
+        bindable property for per-item gating over filtering in this handler;
+        its drop-side counterpart `displaceable` covers swap-target and
         multi-item displacement cases that event-level filtering cannot express.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
@@ -1519,9 +1516,9 @@ declare module "./CellGrid" {
         (e.g. read-only items, locked model state) where letting the user
         begin a drag and then rejecting at drop time would feel late.
         
-        Not fired for items whose `locked` property is `true`. Use the `locked`
-        property (bindable on `CellGridItem`) for per-item lock semantics rather
-        than filtering in this handler; `locked` also covers swap-target and
+        Not fired for items whose `movable` property is `false`. Prefer that
+        bindable property for per-item gating over filtering in this handler;
+        its drop-side counterpart `displaceable` covers swap-target and
         multi-item displacement cases that event-level filtering cannot express.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
@@ -1544,9 +1541,9 @@ declare module "./CellGrid" {
         (e.g. read-only items, locked model state) where letting the user
         begin a drag and then rejecting at drop time would feel late.
         
-        Not fired for items whose `locked` property is `true`. Use the `locked`
-        property (bindable on `CellGridItem`) for per-item lock semantics rather
-        than filtering in this handler; `locked` also covers swap-target and
+        Not fired for items whose `movable` property is `false`. Prefer that
+        bindable property for per-item gating over filtering in this handler;
+        its drop-side counterpart `displaceable` covers swap-target and
         multi-item displacement cases that event-level filtering cannot express.
          *
          * The passed function and listener object must match the ones used for event registration.
@@ -1566,9 +1563,9 @@ declare module "./CellGrid" {
         (e.g. read-only items, locked model state) where letting the user
         begin a drag and then rejecting at drop time would feel late.
         
-        Not fired for items whose `locked` property is `true`. Use the `locked`
-        property (bindable on `CellGridItem`) for per-item lock semantics rather
-        than filtering in this handler; `locked` also covers swap-target and
+        Not fired for items whose `movable` property is `false`. Prefer that
+        bindable property for per-item gating over filtering in this handler;
+        its drop-side counterpart `displaceable` covers swap-target and
         multi-item displacement cases that event-level filtering cannot express.
          *
          * Listeners may prevent the default action of this event by calling the "preventDefault" method on the event object.
@@ -1970,14 +1967,14 @@ declare module "./CellGrid" {
          * Fired before a resize is committed. Call `preventDefault()` to deny.
         
         Only fires for valid commits: blocked footprints (collisions with
-        existing items, locked items, or the grid edge) abort at the indicator
+        existing items or the grid edge) abort at the indicator
         stage and never reach this event.
         
         `preventDefault()` must be called synchronously inside the handler.
         UI5 evaluates the prevent-default flag the moment the handler returns;
         calling `preventDefault()` after `await` (or from a `setTimeout`)
         commits the resize regardless. Resolve any async permission check
-        before the gesture commits, or gate via `resizable` / `locked`.
+        before the gesture commits, or gate via `resizable`.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "CellGrid" itself.
@@ -1995,14 +1992,14 @@ declare module "./CellGrid" {
          * Fired before a resize is committed. Call `preventDefault()` to deny.
         
         Only fires for valid commits: blocked footprints (collisions with
-        existing items, locked items, or the grid edge) abort at the indicator
+        existing items or the grid edge) abort at the indicator
         stage and never reach this event.
         
         `preventDefault()` must be called synchronously inside the handler.
         UI5 evaluates the prevent-default flag the moment the handler returns;
         calling `preventDefault()` after `await` (or from a `setTimeout`)
         commits the resize regardless. Resolve any async permission check
-        before the gesture commits, or gate via `resizable` / `locked`.
+        before the gesture commits, or gate via `resizable`.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "CellGrid" itself.
@@ -2021,14 +2018,14 @@ declare module "./CellGrid" {
          * Fired before a resize is committed. Call `preventDefault()` to deny.
         
         Only fires for valid commits: blocked footprints (collisions with
-        existing items, locked items, or the grid edge) abort at the indicator
+        existing items or the grid edge) abort at the indicator
         stage and never reach this event.
         
         `preventDefault()` must be called synchronously inside the handler.
         UI5 evaluates the prevent-default flag the moment the handler returns;
         calling `preventDefault()` after `await` (or from a `setTimeout`)
         commits the resize regardless. Resolve any async permission check
-        before the gesture commits, or gate via `resizable` / `locked`.
+        before the gesture commits, or gate via `resizable`.
          *
          * The passed function and listener object must match the ones used for event registration.
          *
@@ -2044,14 +2041,14 @@ declare module "./CellGrid" {
          * Fired before a resize is committed. Call `preventDefault()` to deny.
         
         Only fires for valid commits: blocked footprints (collisions with
-        existing items, locked items, or the grid edge) abort at the indicator
+        existing items or the grid edge) abort at the indicator
         stage and never reach this event.
         
         `preventDefault()` must be called synchronously inside the handler.
         UI5 evaluates the prevent-default flag the moment the handler returns;
         calling `preventDefault()` after `await` (or from a `setTimeout`)
         commits the resize regardless. Resolve any async permission check
-        before the gesture commits, or gate via `resizable` / `locked`.
+        before the gesture commits, or gate via `resizable`.
          *
          * Listeners may prevent the default action of this event by calling the "preventDefault" method on the event object.
          * The return value of this method indicates whether the default action should be executed.
@@ -2203,9 +2200,9 @@ declare module "./CellGrid" {
     (e.g. read-only items, locked model state) where letting the user
     begin a drag and then rejecting at drop time would feel late.
     
-    Not fired for items whose `locked` property is `true`. Use the `locked`
-    property (bindable on `CellGridItem`) for per-item lock semantics rather
-    than filtering in this handler; `locked` also covers swap-target and
+    Not fired for items whose `movable` property is `false`. Prefer that
+    bindable property for per-item gating over filtering in this handler;
+    its drop-side counterpart `displaceable` covers swap-target and
     multi-item displacement cases that event-level filtering cannot express.
      */
     export interface CellGrid$DragStartEventParameters {
@@ -2481,14 +2478,14 @@ declare module "./CellGrid" {
      * Fired before a resize is committed. Call `preventDefault()` to deny.
     
     Only fires for valid commits: blocked footprints (collisions with
-    existing items, locked items, or the grid edge) abort at the indicator
+    existing items or the grid edge) abort at the indicator
     stage and never reach this event.
     
     `preventDefault()` must be called synchronously inside the handler.
     UI5 evaluates the prevent-default flag the moment the handler returns;
     calling `preventDefault()` after `await` (or from a `setTimeout`)
     commits the resize regardless. Resolve any async permission check
-    before the gesture commits, or gate via `resizable` / `locked`.
+    before the gesture commits, or gate via `resizable`.
      */
     export interface CellGrid$ResizeRequestedEventParameters {
 
@@ -2592,9 +2589,9 @@ declare module "./CellGrid" {
     (e.g. read-only items, locked model state) where letting the user
     begin a drag and then rejecting at drop time would feel late.
     
-    Not fired for items whose `locked` property is `true`. Use the `locked`
-    property (bindable on `CellGridItem`) for per-item lock semantics rather
-    than filtering in this handler; `locked` also covers swap-target and
+    Not fired for items whose `movable` property is `false`. Prefer that
+    bindable property for per-item gating over filtering in this handler;
+    its drop-side counterpart `displaceable` covers swap-target and
     multi-item displacement cases that event-level filtering cannot express.
      */
     export type CellGrid$DragStartEvent = Event<CellGrid$DragStartEventParameters>;
@@ -2645,14 +2642,14 @@ declare module "./CellGrid" {
      * Fired before a resize is committed. Call `preventDefault()` to deny.
     
     Only fires for valid commits: blocked footprints (collisions with
-    existing items, locked items, or the grid edge) abort at the indicator
+    existing items or the grid edge) abort at the indicator
     stage and never reach this event.
     
     `preventDefault()` must be called synchronously inside the handler.
     UI5 evaluates the prevent-default flag the moment the handler returns;
     calling `preventDefault()` after `await` (or from a `setTimeout`)
     commits the resize regardless. Resolve any async permission check
-    before the gesture commits, or gate via `resizable` / `locked`.
+    before the gesture commits, or gate via `resizable`.
      */
     export type CellGrid$ResizeRequestedEvent = Event<CellGrid$ResizeRequestedEventParameters>;
 

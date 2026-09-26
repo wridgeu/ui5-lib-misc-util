@@ -32,7 +32,7 @@
 						accent="Grey"
 						dragDropEnabled="true"
 						dragDropAutoUpdate="true"
-						title="BasicCellGrid layout"
+						title="Tray layout"
 						subtitle="Sub-HUs and material lines packed in HU-T-1710-001"
 						items="{
 							path: 'v4hu>_HandlingUnitItem',
@@ -78,12 +78,19 @@
 									],
 									formatter: '.formatter.huState'
 								}"
-								locked="{
+								movable="{
 									parts: [
 										{ path: 'v4hu>HandlingUnitTypeOfContent', targetType: 'any' },
 										{ path: 'v4hu>_NestedHandlingUnit/EWMHUMovementChangeIsBlocked', targetType: 'any' }
 									],
-									formatter: '.formatter.huItem.locked'
+									formatter: '.formatter.huItem.movable'
+								}"
+								displaceable="{
+									parts: [
+										{ path: 'v4hu>HandlingUnitTypeOfContent', targetType: 'any' },
+										{ path: 'v4hu>_NestedHandlingUnit/EWMHUMovementChangeIsBlocked', targetType: 'any' }
+									],
+									formatter: '.formatter.huItem.movable'
 								}" />
 						</cellgrid:items>
 					</cellgrid:CellGrid>

@@ -2029,10 +2029,10 @@ QUnit.test(
 	},
 );
 
-QUnit.module("BasicCellGrid locked keyboard drag");
+QUnit.module("BasicCellGrid immovable keyboard drag");
 
-QUnit.test("locked item: keyboard Space does not start a drag", async (assert: Assert) => {
-	const item = new BasicCellGridItem({ key: "a", column: 1, row: 1, locked: true });
+QUnit.test("immovable item: keyboard Space does not start a drag", async (assert: Assert) => {
+	const item = new BasicCellGridItem({ key: "a", column: 1, row: 1, movable: false });
 	const basicCellGrid = new BasicCellGrid({
 		columns: 3,
 		rows: 3,
@@ -2299,13 +2299,13 @@ QUnit.test(
 	},
 );
 
-QUnit.module("BasicCellGrid locked swap");
+QUnit.module("BasicCellGrid non-displaceable swap target");
 
 QUnit.test(
-	"locked item: _resolveDropAction returns blocked when swap target is locked",
+	"_resolveDropAction returns Blocked when the swap target is not displaceable",
 	(assert: Assert) => {
 		const a = new BasicCellGridItem({ key: "a", column: 1, row: 1 });
-		const b = new BasicCellGridItem({ key: "b", column: 2, row: 1, locked: true });
+		const b = new BasicCellGridItem({ key: "b", column: 2, row: 1, displaceable: false });
 		const basicCellGrid = new BasicCellGrid({
 			columns: 3,
 			rows: 3,
@@ -2315,7 +2315,11 @@ QUnit.test(
 
 		const result = (basicCellGrid as unknown as ResolveApi)._resolveDropAction(a, 2, 1);
 
-		assert.strictEqual(result.action, "Blocked", "swap onto locked target is blocked");
+		assert.strictEqual(
+			result.action,
+			"Blocked",
+			"swap onto a non-displaceable target is blocked",
+		);
 
 		basicCellGrid.destroy();
 	},
@@ -2427,46 +2431,51 @@ QUnit.test("does not mutate control state", (assert: Assert) => {
 });
 
 // ============================================================
-// Module: BasicCellGridItem - locked property
+// Module: BasicCellGridItem - movable / displaceable
 // ============================================================
-QUnit.module("BasicCellGridItem - locked property");
+QUnit.module("BasicCellGridItem - movable / displaceable");
 
-QUnit.test("defaults to false", (assert: Assert) => {
+QUnit.test("defaults to movable and displaceable", (assert: Assert) => {
 	const item = new BasicCellGridItem();
-	assert.strictEqual(item.getLocked(), false, "default is false");
+	assert.strictEqual(item.getMovable(), true, "movable by default");
+	assert.strictEqual(item.getDisplaceable(), true, "displaceable by default");
 	item.destroy();
 });
 
+QUnit.test("each side renders its own modifier class", async (assert: Assert) => {
+	const item = new BasicCellGridItem({ key: "x", column: 1, row: 1, movable: false });
+	const t = new BasicCellGrid({ columns: 2, rows: 2, items: [item] });
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const classes = () => (item.getDomRef() as HTMLElement).classList;
+	assert.ok(
+		classes().contains("ui5MiscUtilBasicCellGridCell--immovable"),
+		"immovable class for movable=false",
+	);
+	assert.notOk(
+		classes().contains("ui5MiscUtilBasicCellGridCell--nonDisplaceable"),
+		"drop side untouched",
+	);
+
+	item.setMovable(true);
+	item.setDisplaceable(false);
+	await nextUIUpdate();
+	assert.notOk(
+		classes().contains("ui5MiscUtilBasicCellGridCell--immovable"),
+		"immovable class removed",
+	);
+	assert.ok(
+		classes().contains("ui5MiscUtilBasicCellGridCell--nonDisplaceable"),
+		"nonDisplaceable class for displaceable=false",
+	);
+
+	t.destroy();
+});
+
+QUnit.module("BasicCellGrid - immovable mouse drag");
+
 QUnit.test(
-	"renders ui5MiscUtilBasicCellGridCell--locked when locked=true",
-	async (assert: Assert) => {
-		const item = new BasicCellGridItem({ key: "x", column: 1, row: 1, locked: true });
-		const t = new BasicCellGrid({ columns: 2, rows: 2, items: [item] });
-		t.placeAt("qunit-fixture");
-		await nextUIUpdate();
-
-		const dom = item.getDomRef() as HTMLElement | null;
-		assert.ok(dom, "item is rendered");
-		assert.ok(
-			dom!.classList.contains("ui5MiscUtilBasicCellGridCell--locked"),
-			"locked class present",
-		);
-
-		item.setLocked(false);
-		await nextUIUpdate();
-		assert.notOk(
-			item.getDomRef()!.classList.contains("ui5MiscUtilBasicCellGridCell--locked"),
-			"class removed when unlocked",
-		);
-
-		t.destroy();
-	},
-);
-
-QUnit.module("BasicCellGrid - locked mouse drag");
-
-QUnit.test(
-	"setLocked(true) on the keyboard-drag source cancels the drag (BasicCellGrid)",
+	"setMovable(false) on the keyboard-drag source cancels the drag (BasicCellGrid)",
 	async (assert: Assert) => {
 		const item = new BasicCellGridItem({ key: "a", column: 1, row: 1 });
 		const basicCellGrid = new BasicCellGrid({
@@ -2494,13 +2503,13 @@ QUnit.test(
 			dragEndFired = true;
 		});
 
-		item.setLocked(true);
+		item.setMovable(false);
 		await nextUIUpdate();
 
 		assert.strictEqual(
 			internals._keyboardDragState,
 			undefined,
-			"drag cancelled after setLocked",
+			"drag cancelled after setMovable(false)",
 		);
 		assert.ok(dragEndFired, "dragEnd fired");
 
@@ -2508,8 +2517,8 @@ QUnit.test(
 	},
 );
 
-QUnit.test("setLocked(false) restores mouse drag (BasicCellGrid)", async (assert: Assert) => {
-	const item = new BasicCellGridItem({ key: "a", column: 1, row: 1, locked: true });
+QUnit.test("setMovable(true) restores mouse drag (BasicCellGrid)", async (assert: Assert) => {
+	const item = new BasicCellGridItem({ key: "a", column: 1, row: 1, movable: false });
 	const basicCellGrid = new BasicCellGrid({
 		columns: 3,
 		rows: 3,
@@ -2542,7 +2551,7 @@ QUnit.test("setLocked(false) restores mouse drag (BasicCellGrid)", async (assert
 	type DragStartInternals = { _onDragStart(event: ReturnType<typeof buildFakeEvent>): void };
 	const internals = basicCellGrid as unknown as DragStartInternals;
 
-	// With locked=true: preventDefault must be called, dragStart must not fire.
+	// With movable=false: preventDefault must be called, dragStart must not fire.
 	let dragStartFired = false;
 	const lockedHandler = () => {
 		dragStartFired = true;
@@ -2550,12 +2559,12 @@ QUnit.test("setLocked(false) restores mouse drag (BasicCellGrid)", async (assert
 	basicCellGrid.attachDragStart(lockedHandler);
 	const ev1 = buildFakeEvent(item);
 	internals._onDragStart(ev1);
-	assert.ok(ev1.wasPrevented(), "preventDefault called when locked");
-	assert.notOk(dragStartFired, "dragStart did not fire when locked");
+	assert.ok(ev1.wasPrevented(), "preventDefault called when immovable");
+	assert.notOk(dragStartFired, "dragStart did not fire when immovable");
 	basicCellGrid.detachDragStart(lockedHandler);
 
-	// Unlock: with locked=false, preventDefault must NOT be called, dragStart fires.
-	item.setLocked(false);
+	// With movable=true, preventDefault must NOT be called, dragStart fires.
+	item.setMovable(true);
 	let dragStartFiredAfterUnlock = false;
 	basicCellGrid.attachDragStart(() => {
 		dragStartFiredAfterUnlock = true;
@@ -2568,10 +2577,10 @@ QUnit.test("setLocked(false) restores mouse drag (BasicCellGrid)", async (assert
 	basicCellGrid.destroy();
 });
 
-QUnit.module("BasicCellGrid - locked press regression");
+QUnit.module("BasicCellGrid - immovable press regression");
 
-QUnit.test("press event still fires on a locked item", async (assert: Assert) => {
-	const item = new BasicCellGridItem({ key: "a", column: 1, row: 1, locked: true });
+QUnit.test("press event still fires on an immovable item", async (assert: Assert) => {
+	const item = new BasicCellGridItem({ key: "a", column: 1, row: 1, movable: false });
 	const basicCellGrid = new BasicCellGrid({ columns: 2, rows: 2, items: [item] });
 	basicCellGrid.placeAt("qunit-fixture");
 	await nextUIUpdate();
@@ -2583,7 +2592,7 @@ QUnit.test("press event still fires on a locked item", async (assert: Assert) =>
 
 	tapOnBasicCellGrid(basicCellGrid, item.getDomRef() as HTMLElement);
 
-	assert.ok(pressed, "press fired on locked item");
+	assert.ok(pressed, "press fired on immovable item");
 
 	basicCellGrid.destroy();
 });
@@ -2737,7 +2746,7 @@ QUnit.test('default state ("") emits no --{state} class', async (assert: Assert)
 	const dom = await renderBasicCellGrid(t);
 	const cell = dom.querySelector(`#${item.getId()}`) as HTMLElement;
 	const offending = Array.from(cell.classList).filter(
-		(c) => c.startsWith("ui5MiscUtilBasicCellGridCell--") && !c.endsWith("--locked"),
+		(c) => c.startsWith("ui5MiscUtilBasicCellGridCell--") && !c.endsWith("--immovable"),
 	);
 	assert.deepEqual(offending, [], "No state-suffix class for default state");
 	t.destroy();

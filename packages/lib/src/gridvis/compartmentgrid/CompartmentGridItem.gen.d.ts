@@ -11,7 +11,13 @@ declare module "./CompartmentGridItem" {
     interface $CompartmentGridItemSettings extends $ElementSettings {
 
         /**
-         * Unique identifier of the sub-HU (typically its Huident).
+         * Identifier of the compartment (typically its sub-HU's Huident).
+        The control resolves items by it: `selectedKey` matches it, a
+        press or focus is traced back from the rendered
+        `data-compartmentgrid-key` attribute to the first item with that
+        key, and `itemPress` reports it. Keys must therefore be unique
+        within one grid; with duplicates, pressing any of them selects
+        the first.
          */
         key?: string | PropertyBindingInfo;
 
@@ -67,7 +73,13 @@ declare module "./CompartmentGridItem" {
         /**
          * Gets current value of property "key".
          *
-         * Unique identifier of the sub-HU (typically its Huident).
+         * Identifier of the compartment (typically its sub-HU's Huident).
+        The control resolves items by it: `selectedKey` matches it, a
+        press or focus is traced back from the rendered
+        `data-compartmentgrid-key` attribute to the first item with that
+        key, and `itemPress` reports it. Keys must therefore be unique
+        within one grid; with duplicates, pressing any of them selects
+        the first.
          *
          * Default value is: ""
          * @returns Value of property "key"
@@ -77,7 +89,13 @@ declare module "./CompartmentGridItem" {
         /**
          * Sets a new value for property "key".
          *
-         * Unique identifier of the sub-HU (typically its Huident).
+         * Identifier of the compartment (typically its sub-HU's Huident).
+        The control resolves items by it: `selectedKey` matches it, a
+        press or focus is traced back from the rendered
+        `data-compartmentgrid-key` attribute to the first item with that
+        key, and `itemPress` reports it. Keys must therefore be unique
+        within one grid; with duplicates, pressing any of them selects
+        the first.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

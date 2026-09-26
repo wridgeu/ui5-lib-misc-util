@@ -27,7 +27,7 @@ interface ViewState {
 }
 
 const STRIP_DEFAULT: ViewState["strip"] = {
-	text: "Live binding against a SAP-shaped V4 handling-unit service. Drag any non-locked sub-HU or material line to a free slot inside HU-T-1710-001 to PATCH the per-item _LayoutPosition entity back through the OData V4 model. The locked sub-HU (HU-1000003, EWMHUMovementChangeIsBlocked) cannot be picked up; dropping over its slot is also blocked. Property names on HandlingUnit and HandlingUnitItem mirror SAP S/4HANA OP_HANDLINGUNIT_0001; HandlingUnitItemLayoutPosition is a side-store entity carrying coordinates, one of many shapes a real consumer might use.",
+	text: "Live binding against a SAP-shaped V4 handling-unit service. Drag any movable sub-HU or material line to a free slot inside HU-T-1710-001 to PATCH the per-item _LayoutPosition entity back through the OData V4 model. The movement-blocked sub-HU (HU-1000003, EWMHUMovementChangeIsBlocked) is neither movable nor displaceable: it cannot be picked up, and dropping over its slot is blocked. Property names on HandlingUnit and HandlingUnitItem mirror SAP S/4HANA OP_HANDLINGUNIT_0001; HandlingUnitItemLayoutPosition is a side-store entity carrying coordinates, one of many shapes a real consumer might use.",
 	type: MessageType.Information,
 };
 
@@ -57,11 +57,11 @@ export default class GridvisCellGridV4 extends BaseController {
 	}
 
 	/**
-	 * Veto drops onto cells occupied by a locked sub-HU. The locked flag
-	 * on the CellGridItem (sourced from the nested HU's
-	 * EWMHUMovementChangeIsBlocked) already prevents the locked item
-	 * itself from being dragged; this handler covers the complementary
-	 * case where a movable item is dropped onto a locked occupant.
+	 * Explain drops onto cells occupied by a movement-blocked sub-HU. The
+	 * item's `movable` / `displaceable` flags (both sourced from the nested
+	 * HU's EWMHUMovementChangeIsBlocked) already keep it from being dragged
+	 * or displaced, so such a drop resolves to "Blocked"; this handler only
+	 * tells the user why.
 	 */
 	public onHuDropRequested(event: CellGrid$DropRequestedEvent): void {
 		const draggedItem = event.getParameter("draggedItem");
@@ -69,7 +69,7 @@ export default class GridvisCellGridV4 extends BaseController {
 		const targetColumn = event.getParameter("targetColumn");
 		const targetRow = event.getParameter("targetRow");
 
-		const blockingItem = occupyingItems.find((item) => item.getLocked());
+		const blockingItem = occupyingItems.find((item) => !item.getDisplaceable());
 		if (blockingItem) {
 			event.preventDefault();
 			this._setStrip(
@@ -78,7 +78,7 @@ export default class GridvisCellGridV4 extends BaseController {
 			);
 			this._log({
 				label: `Drop ${draggedItem?.getKey() ?? "?"} → (${targetColumn},${targetRow})`,
-				detail: `Blocked by locked sub-HU ${blockingItem.getKey()}`,
+				detail: `Blocked by movement-blocked sub-HU ${blockingItem.getKey()}`,
 				status: "BLOCKED",
 			});
 		}

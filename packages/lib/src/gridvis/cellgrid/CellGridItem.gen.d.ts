@@ -13,12 +13,19 @@ declare module "./CellGridItem" {
 
         /**
          * /**
-                     * Domain key identifying this item within its grid. Rendered
-                     * as `data-cellgrid-key`, used as the announcement and
-                     * swap-indicator label fallback, and matched by other items'
+                     * Domain key identifying this item within its grid. One value,
+                     * several jobs:
                      *
+                     * - Nesting anchor: other items'
         {@link #getParentKey parentKey}
-        .
+        
+                     *   names it, and drop events report it as `targetParentKey` /
+                     *   `sourceParentKey` for this item's inner frame.
+                     * - Label fallback: screen-reader announcements use
+                     *   `title || key`, the swap destination indicator
+                     *   `indicatorLabel || key || title`.
+                     * - DOM hook: rendered as `data-cellgrid-key`.
+                     * - Diagnostics: console warnings name the item by key.
                      *
                      * A container must carry a non-empty key that is unique within
                      * its grid, or children cannot name it. Duplicates are
@@ -82,22 +89,47 @@ declare module "./CellGridItem" {
         rotation?: Rotation | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * `locked: boolean` - when `true`, the item is exempt from drag-and-drop:
-        it cannot be picked up (mouse or keyboard), cannot be chosen as a
-        swap-mode drop target, and cannot be displaced by multi-item drop
-        cascades. The `press` event still fires. The rendered DOM carries
-        `ui5MiscUtilCellGridCell--locked`; the library ships no default style for
-        this class, allowing consumers to theme it via their own stylesheet
-        (e.g. `cursor: not-allowed`, a padlock pseudo-element).
-        
-        Positional only. On a container it does not freeze membership: a
-        locked container still admits `"Nest"` drops and its children can
-        still be dragged out. Seal a container's contents by vetoing the
-        parent CellGrid's `dropRequested` event instead.
-        
-        Default `false`. Bindable.
+         * /**
+                     * Drag side of drag-and-drop. When `false`, the item cannot be picked
+                     * up by mouse or keyboard and `dragStart` never fires for it. It can
+                     * still be displaced by another item's drop unless
+                     *
+        {@link #getDisplaceable displaceable}
+         is `false` too, and it can
+                     * still be resized unless
+        {@link #getResizable resizable}
+         is `false`.
+                     * The `press` event still fires.
+                     *
+                     * The rendered cell carries `ui5MiscUtilCellGridCell--immovable`; the
+                     * library ships no default style for it (theme it with, for example,
+                     * `cursor: not-allowed`).
+                     *
+                     * Positional only. On a container it does not freeze membership: its
+                     * children can still be dragged out. Default `true`. Bindable.
          */
-        locked?: boolean | PropertyBindingInfo | `{${string}}`;
+        movable?: boolean | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * /**
+                     * Drop side of drag-and-drop. When `false`, another item's drop can
+                     * never move this one: it is not a swap target, not pushed aside by a
+                     * multi-item swap cascade, and not traded in a cross-frame exchange. A
+                     * drop that would need to move it resolves to `"Blocked"`. The item
+                     * can still be picked up itself unless
+        {@link #getMovable movable}
+         is
+                     * `false` too.
+                     *
+                     * The rendered cell carries `ui5MiscUtilCellGridCell--nonDisplaceable`;
+                     * the library ships no default style for it.
+                     *
+                     * Positional only. On a container it does not freeze membership: a
+                     * non-displaceable container still admits `"Nest"` drops. Seal a
+                     * container's contents by vetoing the parent CellGrid's
+                     * `dropRequested` event instead. Default `true`. Bindable.
+         */
+        displaceable?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
          * /**
@@ -108,9 +140,11 @@ declare module "./CellGridItem" {
         {@link ui5.misc.util.gridvis.cellgrid.CellGrid#getResizeEnabled resizeEnabled}
         .
                      *
-                     * Has no effect when `locked` is `true`: locked items never resize. Has
-                     * no effect when the parent's `resizeEnabled` is `false`. Default `true`.
-                     * Bindable.
+                     * Independent of
+        {@link #getMovable movable}
+        : an item that cannot be
+                     * picked up can still be resized. Has no effect when the parent's
+                     * `resizeEnabled` is `false`. Default `true`. Bindable.
          */
         resizable?: boolean | PropertyBindingInfo | `{${string}}`;
 
@@ -213,12 +247,19 @@ declare module "./CellGridItem" {
          * Gets current value of property "key".
          *
          * /**
-                     * Domain key identifying this item within its grid. Rendered
-                     * as `data-cellgrid-key`, used as the announcement and
-                     * swap-indicator label fallback, and matched by other items'
+                     * Domain key identifying this item within its grid. One value,
+                     * several jobs:
                      *
+                     * - Nesting anchor: other items'
         {@link #getParentKey parentKey}
-        .
+        
+                     *   names it, and drop events report it as `targetParentKey` /
+                     *   `sourceParentKey` for this item's inner frame.
+                     * - Label fallback: screen-reader announcements use
+                     *   `title || key`, the swap destination indicator
+                     *   `indicatorLabel || key || title`.
+                     * - DOM hook: rendered as `data-cellgrid-key`.
+                     * - Diagnostics: console warnings name the item by key.
                      *
                      * A container must carry a non-empty key that is unique within
                      * its grid, or children cannot name it. Duplicates are
@@ -233,12 +274,19 @@ declare module "./CellGridItem" {
          * Sets a new value for property "key".
          *
          * /**
-                     * Domain key identifying this item within its grid. Rendered
-                     * as `data-cellgrid-key`, used as the announcement and
-                     * swap-indicator label fallback, and matched by other items'
+                     * Domain key identifying this item within its grid. One value,
+                     * several jobs:
                      *
+                     * - Nesting anchor: other items'
         {@link #getParentKey parentKey}
-        .
+        
+                     *   names it, and drop events report it as `targetParentKey` /
+                     *   `sourceParentKey` for this item's inner frame.
+                     * - Label fallback: screen-reader announcements use
+                     *   `title || key`, the swap destination indicator
+                     *   `indicatorLabel || key || title`.
+                     * - DOM hook: rendered as `data-cellgrid-key`.
+                     * - Diagnostics: console warnings name the item by key.
                      *
                      * A container must carry a non-empty key that is unique within
                      * its grid, or children cannot name it. Duplicates are
@@ -497,56 +545,121 @@ declare module "./CellGridItem" {
          */
         setRotation(rotation: Rotation): this;
 
-        // property: locked
+        // property: movable
 
         /**
-         * Gets current value of property "locked".
+         * Gets current value of property "movable".
          *
-         * `locked: boolean` - when `true`, the item is exempt from drag-and-drop:
-        it cannot be picked up (mouse or keyboard), cannot be chosen as a
-        swap-mode drop target, and cannot be displaced by multi-item drop
-        cascades. The `press` event still fires. The rendered DOM carries
-        `ui5MiscUtilCellGridCell--locked`; the library ships no default style for
-        this class, allowing consumers to theme it via their own stylesheet
-        (e.g. `cursor: not-allowed`, a padlock pseudo-element).
-        
-        Positional only. On a container it does not freeze membership: a
-        locked container still admits `"Nest"` drops and its children can
-        still be dragged out. Seal a container's contents by vetoing the
-        parent CellGrid's `dropRequested` event instead.
-        
-        Default `false`. Bindable.
+         * /**
+                     * Drag side of drag-and-drop. When `false`, the item cannot be picked
+                     * up by mouse or keyboard and `dragStart` never fires for it. It can
+                     * still be displaced by another item's drop unless
+                     *
+        {@link #getDisplaceable displaceable}
+         is `false` too, and it can
+                     * still be resized unless
+        {@link #getResizable resizable}
+         is `false`.
+                     * The `press` event still fires.
+                     *
+                     * The rendered cell carries `ui5MiscUtilCellGridCell--immovable`; the
+                     * library ships no default style for it (theme it with, for example,
+                     * `cursor: not-allowed`).
+                     *
+                     * Positional only. On a container it does not freeze membership: its
+                     * children can still be dragged out. Default `true`. Bindable.
          *
-         * Default value is: false
-         * @returns Value of property "locked"
+         * Default value is: true
+         * @returns Value of property "movable"
          */
-        getLocked(): boolean;
+        getMovable(): boolean;
 
         /**
-         * Sets a new value for property "locked".
+         * Sets a new value for property "movable".
          *
-         * `locked: boolean` - when `true`, the item is exempt from drag-and-drop:
-        it cannot be picked up (mouse or keyboard), cannot be chosen as a
-        swap-mode drop target, and cannot be displaced by multi-item drop
-        cascades. The `press` event still fires. The rendered DOM carries
-        `ui5MiscUtilCellGridCell--locked`; the library ships no default style for
-        this class, allowing consumers to theme it via their own stylesheet
-        (e.g. `cursor: not-allowed`, a padlock pseudo-element).
-        
-        Positional only. On a container it does not freeze membership: a
-        locked container still admits `"Nest"` drops and its children can
-        still be dragged out. Seal a container's contents by vetoing the
-        parent CellGrid's `dropRequested` event instead.
-        
-        Default `false`. Bindable.
+         * /**
+                     * Drag side of drag-and-drop. When `false`, the item cannot be picked
+                     * up by mouse or keyboard and `dragStart` never fires for it. It can
+                     * still be displaced by another item's drop unless
+                     *
+        {@link #getDisplaceable displaceable}
+         is `false` too, and it can
+                     * still be resized unless
+        {@link #getResizable resizable}
+         is `false`.
+                     * The `press` event still fires.
+                     *
+                     * The rendered cell carries `ui5MiscUtilCellGridCell--immovable`; the
+                     * library ships no default style for it (theme it with, for example,
+                     * `cursor: not-allowed`).
+                     *
+                     * Positional only. On a container it does not freeze membership: its
+                     * children can still be dragged out. Default `true`. Bindable.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
-         * Default value is: false
-         * @param [locked=false] New value for property "locked"
+         * Default value is: true
+         * @param [movable=true] New value for property "movable"
          * @returns Reference to "this" in order to allow method chaining
          */
-        setLocked(locked: boolean): this;
+        setMovable(movable: boolean): this;
+
+        // property: displaceable
+
+        /**
+         * Gets current value of property "displaceable".
+         *
+         * /**
+                     * Drop side of drag-and-drop. When `false`, another item's drop can
+                     * never move this one: it is not a swap target, not pushed aside by a
+                     * multi-item swap cascade, and not traded in a cross-frame exchange. A
+                     * drop that would need to move it resolves to `"Blocked"`. The item
+                     * can still be picked up itself unless
+        {@link #getMovable movable}
+         is
+                     * `false` too.
+                     *
+                     * The rendered cell carries `ui5MiscUtilCellGridCell--nonDisplaceable`;
+                     * the library ships no default style for it.
+                     *
+                     * Positional only. On a container it does not freeze membership: a
+                     * non-displaceable container still admits `"Nest"` drops. Seal a
+                     * container's contents by vetoing the parent CellGrid's
+                     * `dropRequested` event instead. Default `true`. Bindable.
+         *
+         * Default value is: true
+         * @returns Value of property "displaceable"
+         */
+        getDisplaceable(): boolean;
+
+        /**
+         * Sets a new value for property "displaceable".
+         *
+         * /**
+                     * Drop side of drag-and-drop. When `false`, another item's drop can
+                     * never move this one: it is not a swap target, not pushed aside by a
+                     * multi-item swap cascade, and not traded in a cross-frame exchange. A
+                     * drop that would need to move it resolves to `"Blocked"`. The item
+                     * can still be picked up itself unless
+        {@link #getMovable movable}
+         is
+                     * `false` too.
+                     *
+                     * The rendered cell carries `ui5MiscUtilCellGridCell--nonDisplaceable`;
+                     * the library ships no default style for it.
+                     *
+                     * Positional only. On a container it does not freeze membership: a
+                     * non-displaceable container still admits `"Nest"` drops. Seal a
+                     * container's contents by vetoing the parent CellGrid's
+                     * `dropRequested` event instead. Default `true`. Bindable.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: true
+         * @param [displaceable=true] New value for property "displaceable"
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        setDisplaceable(displaceable: boolean): this;
 
         // property: resizable
 
@@ -561,9 +674,11 @@ declare module "./CellGridItem" {
         {@link ui5.misc.util.gridvis.cellgrid.CellGrid#getResizeEnabled resizeEnabled}
         .
                      *
-                     * Has no effect when `locked` is `true`: locked items never resize. Has
-                     * no effect when the parent's `resizeEnabled` is `false`. Default `true`.
-                     * Bindable.
+                     * Independent of
+        {@link #getMovable movable}
+        : an item that cannot be
+                     * picked up can still be resized. Has no effect when the parent's
+                     * `resizeEnabled` is `false`. Default `true`. Bindable.
          *
          * Default value is: true
          * @returns Value of property "resizable"
@@ -581,9 +696,11 @@ declare module "./CellGridItem" {
         {@link ui5.misc.util.gridvis.cellgrid.CellGrid#getResizeEnabled resizeEnabled}
         .
                      *
-                     * Has no effect when `locked` is `true`: locked items never resize. Has
-                     * no effect when the parent's `resizeEnabled` is `false`. Default `true`.
-                     * Bindable.
+                     * Independent of
+        {@link #getMovable movable}
+        : an item that cannot be
+                     * picked up can still be resized. Has no effect when the parent's
+                     * `resizeEnabled` is `false`. Default `true`. Bindable.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

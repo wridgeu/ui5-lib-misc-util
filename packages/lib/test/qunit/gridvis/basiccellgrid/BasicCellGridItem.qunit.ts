@@ -12,7 +12,8 @@ QUnit.test("default property values", (assert: Assert) => {
 	assert.strictEqual(item.getTitle(), "", "default title");
 	assert.strictEqual(item.getSubtitle(), "", "default subtitle");
 	assert.strictEqual(item.getState(), "", "default state");
-	assert.strictEqual(item.getLocked(), false, "default locked");
+	assert.strictEqual(item.getMovable(), true, "default movable");
+	assert.strictEqual(item.getDisplaceable(), true, "default displaceable");
 
 	item.destroy();
 });

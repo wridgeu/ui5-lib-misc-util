@@ -596,7 +596,7 @@ export function findMultiItemDisplacement(
 	} = options;
 
 	if (occupyingItems.length === 0) return [];
-	if (occupyingItems.some((it) => it.getLocked())) return null;
+	if (occupyingItems.some((it) => !it.getDisplaceable())) return null;
 
 	const excludeIds = new Set<string>([draggedItemId]);
 	for (const it of occupyingItems) excludeIds.add(it.getId());

@@ -26,10 +26,11 @@
 
 /*
  * No-drop zone styling -consumer-side visual marker for restricted cells.
- * Used by the "Locked placeholder (visual)" no-drop scenario in both demos:
- * a CellGridItem / BasicCellGridItem with locked=true and state="noDropZone" is
- * placed at the restricted cell. The hatched background and red border
- * communicate the restriction; the locked flag prevents drag/swap/displace.
+ * Used by the "Pinned placeholder (visual)" no-drop scenario in both demos:
+ * a CellGridItem / BasicCellGridItem with movable=false, displaceable=false
+ * and state="noDropZone" is placed at the restricted cell. The hatched
+ * background and red border communicate the restriction; the two flags keep
+ * it from being dragged, swapped or displaced.
  */
 .ui5MiscUtilCellGridCell--noDropZone,
 .ui5MiscUtilBasicCellGridCell--noDropZone {
@@ -43,11 +44,16 @@
 	border-color: var(--sapErrorBorderColor);
 }
 
-/* When a cell is both locked AND noDropZone (the placeholder pattern), swap
- * the lock icon for a no-drop icon so the visual signal matches the intent. */
-.ui5MiscUtilCellGridCell--locked.ui5MiscUtilCellGridCell--noDropZone::after,
-.ui5MiscUtilBasicCellGridCell--locked.ui5MiscUtilBasicCellGridCell--noDropZone::after {
+/* When a cell is both immovable AND noDropZone (the placeholder pattern), swap
+ * the lock icon for a no-drop icon and drop the pin so the visual signal
+ * matches the intent. */
+.ui5MiscUtilCellGridCell--immovable.ui5MiscUtilCellGridCell--noDropZone::after,
+.ui5MiscUtilBasicCellGridCell--immovable.ui5MiscUtilBasicCellGridCell--noDropZone::after {
 	content: "🚫";
+}
+.ui5MiscUtilCellGridCell--nonDisplaceable.ui5MiscUtilCellGridCell--noDropZone::before,
+.ui5MiscUtilBasicCellGridCell--nonDisplaceable.ui5MiscUtilBasicCellGridCell--noDropZone::before {
+	content: none;
 }
 
 /*
@@ -73,84 +79,38 @@
 }
 
 /*
- * Demo-only styling for the locked item class. The library itself ships
- * no default styles for --locked; consumers are free to theme it.
+ * Demo-only styling for the two drag-and-drop opt-outs. The library ships no
+ * default styles for --immovable or --nonDisplaceable; consumers theme them.
+ * A lock marks an item that cannot be picked up, a pin one that another
+ * item's drop cannot move.
  */
-.ui5MiscUtilCellGridCell--locked {
+.ui5MiscUtilCellGridCell--immovable,
+.ui5MiscUtilBasicCellGridCell--immovable {
 	cursor: not-allowed;
 	opacity: 0.6;
+}
+.ui5MiscUtilCellGridCell--immovable,
+.ui5MiscUtilBasicCellGridCell--immovable,
+.ui5MiscUtilCellGridCell--nonDisplaceable,
+.ui5MiscUtilBasicCellGridCell--nonDisplaceable {
 	position: relative;
 }
-.ui5MiscUtilCellGridCell--locked::after {
-	content: "🔒";
+.ui5MiscUtilCellGridCell--immovable::after,
+.ui5MiscUtilBasicCellGridCell--immovable::after,
+.ui5MiscUtilCellGridCell--nonDisplaceable::before,
+.ui5MiscUtilBasicCellGridCell--nonDisplaceable::before {
 	position: absolute;
 	top: 0.25rem;
-	right: 0.25rem;
 	font-size: 0.75rem;
 	pointer-events: none;
 }
-
-/*
- * Demo-only styling for the locked BasicCellGridItem class. The library itself
- * ships no default styles for --locked.
- */
-.ui5MiscUtilBasicCellGridCell--locked {
-	cursor: not-allowed;
-	opacity: 0.6;
-	position: relative;
-}
-.ui5MiscUtilBasicCellGridCell--locked::after {
+.ui5MiscUtilCellGridCell--immovable::after,
+.ui5MiscUtilBasicCellGridCell--immovable::after {
 	content: "🔒";
-	position: absolute;
-	top: 0.25rem;
 	right: 0.25rem;
-	font-size: 0.75rem;
-	pointer-events: none;
 }
-
-/*
- * Rotation-aware content. When active, the element fills its cell
- * via absolute positioning (cells have position:relative) and clips
- * overflow so CSS transforms stay within bounds. Without rotation
- * (data-rotation-aware="none"), content flows normally.
- */
-[data-rotation-aware="90"],
-[data-rotation-aware="180"],
-[data-rotation-aware="270"] {
-	position: absolute;
-	inset: 0;
-	padding: 0.5rem;
-	box-sizing: border-box;
-	overflow: hidden;
-}
-[data-rotation-aware="90"] {
-	transform: rotate(90deg);
-	transform-origin: center center;
-}
-[data-rotation-aware="180"] {
-	transform: rotate(180deg);
-	transform-origin: center center;
-}
-[data-rotation-aware="270"] {
-	transform: rotate(270deg);
-	transform-origin: center center;
-}
-
-/*
- * Demo-only mute toggle: applied to CellGrid instances when the
- * "Mute focus / hover" CheckBox is selected. Demonstrates the consumer-side
- * override pattern documented on the gridvis controls. The mute is
- * input-source-agnostic: keyboard focus is also hidden while the class is
- * applied. Real-app consumers usually scope this on a top-level container
- * (route, app shell) rather than per control.
- *
- * Both `-restingShadow` and `-hoverShadow` are set to `none` because the
- * `:hover` rule replaces `box-shadow` rather than adding to it; muting only
- * the hover variable would leave the resting shadow visible at rest but make
- * it disappear on hover, producing the inverse of the intended effect.
- */
-.demoMuteFocusHover {
-	--ui5MiscUtilCellGridCell-focusOutline: none;
-	--ui5MiscUtilCellGridCell-restingShadow: none;
-	--ui5MiscUtilCellGridCell-hoverShadow: none;
+.ui5MiscUtilCellGridCell--nonDisplaceable::before,
+.ui5MiscUtilBasicCellGridCell--nonDisplaceable::before {
+	content: "📌";
+	right: 1.25rem;
 }

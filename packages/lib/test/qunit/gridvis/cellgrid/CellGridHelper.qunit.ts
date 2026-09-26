@@ -1897,50 +1897,50 @@ QUnit.test(
 );
 
 // ============================================================
-// Module: CellGridHelper.findMultiItemDisplacement - locked
+// Module: CellGridHelper.findMultiItemDisplacement - non-displaceable
 // ============================================================
 
-QUnit.module("CellGridHelper.findMultiItemDisplacement - locked");
+QUnit.module("CellGridHelper.findMultiItemDisplacement - non-displaceable");
 
-QUnit.test("returns null when any occupying item is locked", (assert: Assert) => {
-	const locked = createItem({ key: "L", column: 2, row: 1, locked: true });
+QUnit.test("returns null when any occupying item is not displaceable", (assert: Assert) => {
+	const pinned = createItem({ key: "L", column: 2, row: 1, displaceable: false });
 	const draggedItem = createItem({ key: "D", column: 1, row: 1 });
 
 	const result = CellGridHelper.findMultiItemDisplacement({
 		draggedNewRect: { column: 2, row: 1, columnSpan: 1, rowSpan: 1 },
 		draggedSourceRect: { column: 1, row: 1, columnSpan: 1, rowSpan: 1 },
-		occupyingItems: [locked],
+		occupyingItems: [pinned],
 		maxColumns: 4,
 		maxRows: 3,
-		allItems: [draggedItem, locked],
+		allItems: [draggedItem, pinned],
 		draggedItemId: draggedItem.getId(),
 		placementMode: "NearestFit",
 	});
 
-	assert.strictEqual(result, null, "locked occupying item blocks the displacement");
+	assert.strictEqual(result, null, "a non-displaceable occupant blocks the displacement");
 
-	locked.destroy();
+	pinned.destroy();
 	draggedItem.destroy();
 });
 
 QUnit.test(
-	"returns null when the only viable relay cell is blocked by a locked item",
+	"returns null when the only viable relay cell is blocked by a pinned item",
 	(assert: Assert) => {
 		// 2-col x 1-row grid.
-		//   locked  at (1, 1) - blocks the only alternative landing cell.
+		//   pinned  at (1, 1) - blocks the only alternative landing cell.
 		//   occupant at (2, 1) - must vacate because the dragged targets (2, 1).
 		//   dragged  (source outside grid bounds: col 3) targets (2, 1).
 		//
-		// otherItems = [locked]. The occupant needs a cell:
-		//   (1, 1): blocked by locked in otherItems.
+		// otherItems = [pinned]. The occupant needs a cell:
+		//   (1, 1): blocked by pinned in otherItems.
 		//   (2, 1): blocked by draggedNewRect.
 		// No cell is available -> result must be null.
 		//
-		// Verifies that the locked item in allItems acts as a natural blocker.
-		// If the locked item were NOT in allItems / otherItems, (1,1) would be
+		// Verifies that the pinned item in allItems acts as a natural blocker.
+		// If the pinned item were NOT in allItems / otherItems, (1,1) would be
 		// available and the occupant could land there - result would be non-null.
 		const draggedItem = createItem({ key: "D", column: 3, row: 1 });
-		const locked = createItem({ key: "L", column: 1, row: 1, locked: true });
+		const pinned = createItem({ key: "L", column: 1, row: 1, displaceable: false });
 		const occupant = createItem({ key: "O", column: 2, row: 1 });
 
 		const result = CellGridHelper.findMultiItemDisplacement({
@@ -1949,7 +1949,7 @@ QUnit.test(
 			occupyingItems: [occupant],
 			maxColumns: 2,
 			maxRows: 1,
-			allItems: [draggedItem, locked, occupant],
+			allItems: [draggedItem, pinned, occupant],
 			draggedItemId: draggedItem.getId(),
 			placementMode: "NearestFit",
 		});
@@ -1957,11 +1957,11 @@ QUnit.test(
 		assert.strictEqual(
 			result,
 			null,
-			"no landing cell for occupant because locked blocks the only free alternative",
+			"no landing cell for occupant because pinned blocks the only free alternative",
 		);
 
 		draggedItem.destroy();
-		locked.destroy();
+		pinned.destroy();
 		occupant.destroy();
 	},
 );

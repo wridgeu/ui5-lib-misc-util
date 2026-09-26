@@ -258,10 +258,9 @@ export default class BasicCellGrid extends Control {
 			 * (e.g. read-only items, locked model state) where letting the user
 			 * begin a drag and then rejecting at drop time would feel late.
 			 *
-			 * Not fired for items whose `locked` property is `true`. Use the `locked`
-			 * property (bindable on `BasicCellGridItem`) for per-item lock semantics
-			 * rather than filtering in this handler; `locked` also covers swap-target
-			 * blocking.
+			 * Not fired for items whose `movable` property is `false`. Prefer that
+			 * bindable property for per-item gating over filtering in this handler;
+			 * its drop-side counterpart `displaceable` covers swap-target blocking.
 			 */
 			dragStart: {
 				allowPreventDefault: true,
@@ -526,7 +525,7 @@ export default class BasicCellGrid extends Control {
 	}
 
 	onBeforeRendering(): void {
-		if (this._keyboardDragState && this._keyboardDragState.draggedItem.getLocked()) {
+		if (this._keyboardDragState && !this._keyboardDragState.draggedItem.getMovable()) {
 			this._cancelKeyboardDrag();
 		}
 		const enabled = this.getDragDropEnabled();
@@ -716,7 +715,7 @@ export default class BasicCellGrid extends Control {
 		const draggedItem = event.getParameter("target") as BasicCellGridItem | undefined;
 		if (!draggedItem) return;
 
-		if (draggedItem.getLocked()) {
+		if (!draggedItem.getMovable()) {
 			event.preventDefault();
 			return;
 		}
@@ -937,7 +936,7 @@ export default class BasicCellGrid extends Control {
 			return { action: "Blocked" };
 		}
 		const occItem = collision.occupyingItems[0];
-		if (occItem.getLocked()) {
+		if (!occItem.getDisplaceable()) {
 			return { action: "Blocked" };
 		}
 		const otherItems = items.filter(
@@ -1424,7 +1423,7 @@ export default class BasicCellGrid extends Control {
 		const items = this._getVisibleItems();
 		const focused = items[this._focusedItemIndex];
 		if (!focused) return;
-		if (focused.getLocked()) return;
+		if (!focused.getMovable()) return;
 
 		const allowed = this.fireDragStart({
 			draggedItem: focused,

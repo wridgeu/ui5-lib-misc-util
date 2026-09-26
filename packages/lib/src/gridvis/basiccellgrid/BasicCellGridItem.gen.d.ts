@@ -11,7 +11,12 @@ declare module "./BasicCellGridItem" {
     interface $BasicCellGridItemSettings extends $ElementSettings {
 
         /**
-         * Unique key identifying this item. Consumer-defined; the library does not interpret it.
+         * Consumer-defined key identifying this item. The library never
+        resolves items by it, but it is the label keyboard drag
+        announcements read out (pick-up and drop), it is rendered as
+        `data-basiccellgrid-key`, and console warnings name the item
+        by it. Keep it non-empty and human-readable for screen-reader
+        users.
          */
         key?: string | PropertyBindingInfo;
 
@@ -53,16 +58,31 @@ declare module "./BasicCellGridItem" {
         state?: string | PropertyBindingInfo;
 
         /**
-         * `locked: boolean` - when `true`, the item is exempt from drag-and-drop:
-        it cannot be picked up (mouse or keyboard) and cannot be chosen as a
-        swap-mode drop target. The `press` event still fires. The rendered DOM
-        carries `ui5MiscUtilBasicCellGridCell--locked`; the library ships no
-        default style for this class, allowing consumers to theme it via their
-        own stylesheet (e.g. `cursor: not-allowed`, a padlock pseudo-element).
-        
-        Default `false`. Bindable.
+         * /**
+                     * Drag side of drag-and-drop. When `false`, the item cannot be picked
+                     * up by mouse or keyboard and `dragStart` never fires for it. It can
+                     * still be swapped out of its cell by another item's drop unless
+                     *
+        {@link #getDisplaceable displaceable}
+         is `false` too. The `press`
+                     * event still fires. The rendered cell carries
+                     * `ui5MiscUtilBasicCellGridCell--immovable`; the library ships no
+                     * default style for it. Default `true`. Bindable.
          */
-        locked?: boolean | PropertyBindingInfo | `{${string}}`;
+        movable?: boolean | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * /**
+                     * Drop side of drag-and-drop. When `false`, the item is never chosen
+                     * as a swap target: a drop onto it resolves to `"Blocked"`. It can
+                     * still be picked up itself unless
+        {@link #getMovable movable}
+         is
+                     * `false` too. The rendered cell carries
+                     * `ui5MiscUtilBasicCellGridCell--nonDisplaceable`; the library ships no
+                     * default style for it. Default `true`. Bindable.
+         */
+        displaceable?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Whether this item takes part in the grid at all. An
@@ -100,7 +120,12 @@ declare module "./BasicCellGridItem" {
         /**
          * Gets current value of property "key".
          *
-         * Unique key identifying this item. Consumer-defined; the library does not interpret it.
+         * Consumer-defined key identifying this item. The library never
+        resolves items by it, but it is the label keyboard drag
+        announcements read out (pick-up and drop), it is rendered as
+        `data-basiccellgrid-key`, and console warnings name the item
+        by it. Keep it non-empty and human-readable for screen-reader
+        users.
          *
          * Default value is: ""
          * @returns Value of property "key"
@@ -110,7 +135,12 @@ declare module "./BasicCellGridItem" {
         /**
          * Sets a new value for property "key".
          *
-         * Unique key identifying this item. Consumer-defined; the library does not interpret it.
+         * Consumer-defined key identifying this item. The library never
+        resolves items by it, but it is the label keyboard drag
+        announcements read out (pick-up and drop), it is rendered as
+        `data-basiccellgrid-key`, and console warnings name the item
+        by it. Keep it non-empty and human-readable for screen-reader
+        users.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -299,44 +329,89 @@ declare module "./BasicCellGridItem" {
          */
         setState(state: string): this;
 
-        // property: locked
+        // property: movable
 
         /**
-         * Gets current value of property "locked".
+         * Gets current value of property "movable".
          *
-         * `locked: boolean` - when `true`, the item is exempt from drag-and-drop:
-        it cannot be picked up (mouse or keyboard) and cannot be chosen as a
-        swap-mode drop target. The `press` event still fires. The rendered DOM
-        carries `ui5MiscUtilBasicCellGridCell--locked`; the library ships no
-        default style for this class, allowing consumers to theme it via their
-        own stylesheet (e.g. `cursor: not-allowed`, a padlock pseudo-element).
-        
-        Default `false`. Bindable.
+         * /**
+                     * Drag side of drag-and-drop. When `false`, the item cannot be picked
+                     * up by mouse or keyboard and `dragStart` never fires for it. It can
+                     * still be swapped out of its cell by another item's drop unless
+                     *
+        {@link #getDisplaceable displaceable}
+         is `false` too. The `press`
+                     * event still fires. The rendered cell carries
+                     * `ui5MiscUtilBasicCellGridCell--immovable`; the library ships no
+                     * default style for it. Default `true`. Bindable.
          *
-         * Default value is: false
-         * @returns Value of property "locked"
+         * Default value is: true
+         * @returns Value of property "movable"
          */
-        getLocked(): boolean;
+        getMovable(): boolean;
 
         /**
-         * Sets a new value for property "locked".
+         * Sets a new value for property "movable".
          *
-         * `locked: boolean` - when `true`, the item is exempt from drag-and-drop:
-        it cannot be picked up (mouse or keyboard) and cannot be chosen as a
-        swap-mode drop target. The `press` event still fires. The rendered DOM
-        carries `ui5MiscUtilBasicCellGridCell--locked`; the library ships no
-        default style for this class, allowing consumers to theme it via their
-        own stylesheet (e.g. `cursor: not-allowed`, a padlock pseudo-element).
-        
-        Default `false`. Bindable.
+         * /**
+                     * Drag side of drag-and-drop. When `false`, the item cannot be picked
+                     * up by mouse or keyboard and `dragStart` never fires for it. It can
+                     * still be swapped out of its cell by another item's drop unless
+                     *
+        {@link #getDisplaceable displaceable}
+         is `false` too. The `press`
+                     * event still fires. The rendered cell carries
+                     * `ui5MiscUtilBasicCellGridCell--immovable`; the library ships no
+                     * default style for it. Default `true`. Bindable.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
-         * Default value is: false
-         * @param [locked=false] New value for property "locked"
+         * Default value is: true
+         * @param [movable=true] New value for property "movable"
          * @returns Reference to "this" in order to allow method chaining
          */
-        setLocked(locked: boolean): this;
+        setMovable(movable: boolean): this;
+
+        // property: displaceable
+
+        /**
+         * Gets current value of property "displaceable".
+         *
+         * /**
+                     * Drop side of drag-and-drop. When `false`, the item is never chosen
+                     * as a swap target: a drop onto it resolves to `"Blocked"`. It can
+                     * still be picked up itself unless
+        {@link #getMovable movable}
+         is
+                     * `false` too. The rendered cell carries
+                     * `ui5MiscUtilBasicCellGridCell--nonDisplaceable`; the library ships no
+                     * default style for it. Default `true`. Bindable.
+         *
+         * Default value is: true
+         * @returns Value of property "displaceable"
+         */
+        getDisplaceable(): boolean;
+
+        /**
+         * Sets a new value for property "displaceable".
+         *
+         * /**
+                     * Drop side of drag-and-drop. When `false`, the item is never chosen
+                     * as a swap target: a drop onto it resolves to `"Blocked"`. It can
+                     * still be picked up itself unless
+        {@link #getMovable movable}
+         is
+                     * `false` too. The rendered cell carries
+                     * `ui5MiscUtilBasicCellGridCell--nonDisplaceable`; the library ships no
+                     * default style for it. Default `true`. Bindable.
+         *
+         * When called with a value of "null" or "undefined", the default value of the property will be restored.
+         *
+         * Default value is: true
+         * @param [displaceable=true] New value for property "displaceable"
+         * @returns Reference to "this" in order to allow method chaining
+         */
+        setDisplaceable(displaceable: boolean): this;
 
         // property: visible
 

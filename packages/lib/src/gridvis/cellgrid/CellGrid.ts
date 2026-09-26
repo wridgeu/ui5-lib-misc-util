@@ -414,8 +414,7 @@ export default class CellGrid extends Control {
 			 * and the per-item {@link ui5.misc.util.gridvis.cellgrid.CellGridItem#getResizable resizable}
 			 * flag has no effect. Symmetric with {@link #getDragDropEnabled dragDropEnabled}.
 			 *
-			 * Effective resize requires this flag, the per-item `resizable` flag, and
-			 * the absence of the per-item `locked` flag. Locked beats resizable.
+			 * Effective resize requires this flag and the per-item `resizable` flag.
 			 */
 			resizeEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
 		},
@@ -489,9 +488,9 @@ export default class CellGrid extends Control {
 			 * (e.g. read-only items, locked model state) where letting the user
 			 * begin a drag and then rejecting at drop time would feel late.
 			 *
-			 * Not fired for items whose `locked` property is `true`. Use the `locked`
-			 * property (bindable on `CellGridItem`) for per-item lock semantics rather
-			 * than filtering in this handler; `locked` also covers swap-target and
+			 * Not fired for items whose `movable` property is `false`. Prefer that
+			 * bindable property for per-item gating over filtering in this handler;
+			 * its drop-side counterpart `displaceable` covers swap-target and
 			 * multi-item displacement cases that event-level filtering cannot express.
 			 */
 			dragStart: {
@@ -717,14 +716,14 @@ export default class CellGrid extends Control {
 			 * Fired before a resize is committed. Call `preventDefault()` to deny.
 			 *
 			 * Only fires for valid commits: blocked footprints (collisions with
-			 * existing items, locked items, or the grid edge) abort at the indicator
+			 * existing items or the grid edge) abort at the indicator
 			 * stage and never reach this event.
 			 *
 			 * `preventDefault()` must be called synchronously inside the handler.
 			 * UI5 evaluates the prevent-default flag the moment the handler returns;
 			 * calling `preventDefault()` after `await` (or from a `setTimeout`)
 			 * commits the resize regardless. Resolve any async permission check
-			 * before the gesture commits, or gate via `resizable` / `locked`.
+			 * before the gesture commits, or gate via `resizable`.
 			 */
 			resizeRequested: {
 				allowPreventDefault: true,
@@ -1532,7 +1531,7 @@ export default class CellGrid extends Control {
 		const cell = grip.closest(".ui5MiscUtilCellGridCell") as HTMLElement | null;
 		if (!cell) return;
 		const item = this._getItemById(cell.id);
-		if (!item || !item.getResizable() || item.getLocked()) return;
+		if (!item || !item.getResizable()) return;
 
 		event.preventDefault();
 		event.stopPropagation();
@@ -1797,16 +1796,11 @@ export default class CellGrid extends Control {
 		// A keyboard gesture whose enabling flags were switched off mid-gesture
 		// cannot commit any more; end it instead of leaving it to a later Space.
 		const dragState = this._keyboardDragState;
-		if (dragState && (dragState.draggedItem.getLocked() || !this.getDragDropEnabled())) {
+		if (dragState && (!dragState.draggedItem.getMovable() || !this.getDragDropEnabled())) {
 			this._cancelKeyboardDrag();
 		}
 		const resizeState = this._keyboardResizeState;
-		if (
-			resizeState &&
-			(resizeState.item.getLocked() ||
-				!resizeState.item.getResizable() ||
-				!this.getResizeEnabled())
-		) {
+		if (resizeState && (!resizeState.item.getResizable() || !this.getResizeEnabled())) {
 			this._cancelKeyboardResize();
 		}
 
@@ -2233,7 +2227,7 @@ export default class CellGrid extends Control {
 		const draggedControl = event.getParameter("target") as CellGridItem | undefined;
 		if (!draggedControl) return;
 
-		if (draggedControl.getLocked()) {
+		if (!draggedControl.getMovable()) {
 			event.preventDefault();
 			return;
 		}
@@ -3214,7 +3208,7 @@ export default class CellGrid extends Control {
 		// the index lookup is the root-frame fallback for a grid nothing has
 		// been focused in yet.
 		const item = this._focusedItem ?? this._getVisibleItems()[this._getFocusedItemIndex()];
-		if (!item || item.getLocked()) return;
+		if (!item || !item.getMovable()) return;
 		this._beginKeyboardDrag(item, keyboardEvent);
 	}
 
@@ -3283,7 +3277,7 @@ export default class CellGrid extends Control {
 		}
 		const item = this._focusedItem ?? this._getVisibleItems()[this._getFocusedItemIndex()];
 		if (!item) return;
-		if (item.getLocked() || !item.getResizable()) return;
+		if (!item.getResizable()) return;
 		this._enterKeyboardResize(item);
 	}
 
@@ -3425,7 +3419,7 @@ export default class CellGrid extends Control {
 			return null;
 		}
 
-		if (occItem.getLocked()) {
+		if (!occItem.getDisplaceable()) {
 			return null;
 		}
 
@@ -3715,7 +3709,7 @@ export default class CellGrid extends Control {
 	): DisplacementPlacement[] | null {
 		if (occupyingItems.length !== 1) return null;
 		const occupant = occupyingItems[0];
-		if (occupant.getLocked()) return null;
+		if (!occupant.getDisplaceable()) return null;
 
 		const sourceFrame = this._getFrameOf(draggedItem);
 		// The occupant can be the container the dragged item is leaving, or

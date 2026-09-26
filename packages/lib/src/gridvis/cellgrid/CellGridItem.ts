@@ -45,10 +45,17 @@ export default class CellGridItem extends Element {
 		library: "ui5.misc.util",
 		properties: {
 			/**
-			 * Domain key identifying this item within its grid. Rendered
-			 * as `data-cellgrid-key`, used as the announcement and
-			 * swap-indicator label fallback, and matched by other items'
-			 * {@link #getParentKey parentKey}.
+			 * Domain key identifying this item within its grid. One value,
+			 * several jobs:
+			 *
+			 * - Nesting anchor: other items' {@link #getParentKey parentKey}
+			 *   names it, and drop events report it as `targetParentKey` /
+			 *   `sourceParentKey` for this item's inner frame.
+			 * - Label fallback: screen-reader announcements use
+			 *   `title || key`, the swap destination indicator
+			 *   `indicatorLabel || key || title`.
+			 * - DOM hook: rendered as `data-cellgrid-key`.
+			 * - Diagnostics: console warnings name the item by key.
 			 *
 			 * A container must carry a non-empty key that is unique within
 			 * its grid, or children cannot name it. Duplicates are
@@ -89,31 +96,47 @@ export default class CellGridItem extends Element {
 				defaultValue: 0,
 			},
 			/**
-			 * `locked: boolean` - when `true`, the item is exempt from drag-and-drop:
-			 * it cannot be picked up (mouse or keyboard), cannot be chosen as a
-			 * swap-mode drop target, and cannot be displaced by multi-item drop
-			 * cascades. The `press` event still fires. The rendered DOM carries
-			 * `ui5MiscUtilCellGridCell--locked`; the library ships no default style for
-			 * this class, allowing consumers to theme it via their own stylesheet
-			 * (e.g. `cursor: not-allowed`, a padlock pseudo-element).
+			 * Drag side of drag-and-drop. When `false`, the item cannot be picked
+			 * up by mouse or keyboard and `dragStart` never fires for it. It can
+			 * still be displaced by another item's drop unless
+			 * {@link #getDisplaceable displaceable} is `false` too, and it can
+			 * still be resized unless {@link #getResizable resizable} is `false`.
+			 * The `press` event still fires.
+			 *
+			 * The rendered cell carries `ui5MiscUtilCellGridCell--immovable`; the
+			 * library ships no default style for it (theme it with, for example,
+			 * `cursor: not-allowed`).
+			 *
+			 * Positional only. On a container it does not freeze membership: its
+			 * children can still be dragged out. Default `true`. Bindable.
+			 */
+			movable: { type: "boolean", group: "Behavior", defaultValue: true },
+			/**
+			 * Drop side of drag-and-drop. When `false`, another item's drop can
+			 * never move this one: it is not a swap target, not pushed aside by a
+			 * multi-item swap cascade, and not traded in a cross-frame exchange. A
+			 * drop that would need to move it resolves to `"Blocked"`. The item
+			 * can still be picked up itself unless {@link #getMovable movable} is
+			 * `false` too.
+			 *
+			 * The rendered cell carries `ui5MiscUtilCellGridCell--nonDisplaceable`;
+			 * the library ships no default style for it.
 			 *
 			 * Positional only. On a container it does not freeze membership: a
-			 * locked container still admits `"Nest"` drops and its children can
-			 * still be dragged out. Seal a container's contents by vetoing the
-			 * parent CellGrid's `dropRequested` event instead.
-			 *
-			 * Default `false`. Bindable.
+			 * non-displaceable container still admits `"Nest"` drops. Seal a
+			 * container's contents by vetoing the parent CellGrid's
+			 * `dropRequested` event instead. Default `true`. Bindable.
 			 */
-			locked: { type: "boolean", group: "Behavior", defaultValue: false },
+			displaceable: { type: "boolean", group: "Behavior", defaultValue: true },
 			/**
 			 * Per-item opt-out for user-driven resize. When `false`, this cell shows
 			 * no corner grip and the keyboard resize toggle does nothing for it,
 			 * regardless of the parent CellGrid's
 			 * {@link ui5.misc.util.gridvis.cellgrid.CellGrid#getResizeEnabled resizeEnabled}.
 			 *
-			 * Has no effect when `locked` is `true`: locked items never resize. Has
-			 * no effect when the parent's `resizeEnabled` is `false`. Default `true`.
-			 * Bindable.
+			 * Independent of {@link #getMovable movable}: an item that cannot be
+			 * picked up can still be resized. Has no effect when the parent's
+			 * `resizeEnabled` is `false`. Default `true`. Bindable.
 			 */
 			resizable: { type: "boolean", group: "Behavior", defaultValue: true },
 			/**

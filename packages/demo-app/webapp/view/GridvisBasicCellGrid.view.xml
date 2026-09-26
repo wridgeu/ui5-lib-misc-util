@@ -44,7 +44,7 @@
 										<items>
 											<core:Item key="" text="Off" />
 											<core:Item key="filter" text="dropFilter (non-visual)" />
-											<core:Item key="placeholder" text="Locked placeholder (visual)" />
+											<core:Item key="placeholder" text="Pinned placeholder (visual)" />
 										</items>
 									</Select>
 								</VBox>
@@ -173,10 +173,15 @@
 					</HBox>
 					<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 						<CheckBox
-							text="Locked"
-							selected="{playground>/selectedItemLocked}"
-							select=".onSelectedItemLockedChange"
-							tooltip="Toggle the locked flag on the selected item" />
+							text="Movable"
+							selected="{playground>/selectedItemMovable}"
+							select=".onSelectedItemMovableChange"
+							tooltip="Drag side: whether the selected item can be picked up" />
+						<CheckBox
+							text="Displaceable"
+							selected="{playground>/selectedItemDisplaceable}"
+							select=".onSelectedItemDisplaceableChange"
+							tooltip="Drop side: whether another item's drop can move the selected item" />
 					</VBox>
 					<Button
 						icon="sap-icon://decline"
@@ -209,7 +214,8 @@
 							columnSpan="{basiccellgrid>columnSpan}" rowSpan="{basiccellgrid>rowSpan}"
 							title="{basiccellgrid>title}" subtitle="{basiccellgrid>subtitle}"
 							state="{basiccellgrid>state}"
-							locked="{basiccellgrid>locked}" />
+							movable="{basiccellgrid>movable}"
+							displaceable="{basiccellgrid>displaceable}" />
 					</basiccellgrid:BasicCellGrid>
 
 					<basiccellgrid:BasicCellGrid id="demoBasicCellGridCustom"
@@ -278,7 +284,7 @@
 				<VBox class="sapUiSmallMargin" width="24rem">
 					<Text text="Why a picker, not a checkbox? &quot;No-drop&quot; is not a single library feature; there is no noDrop property. It is a UX outcome that consumers achieve through two independent mechanisms with different trade-offs. This selector lets you compare them on the same cells (3,3) and (4,3)." />
 					<Text class="sapUiSmallMarginTop" text="dropFilter (non-visual): a predicate set on the BasicCellGrid via setDropFilter((draggedItem, column, row, occupyingItems) => boolean). Returning false vetoes the drop; the indicator turns red and dropRequested still fires. occupyingItems lets the filter inspect what the drop would land on. The cell stays empty regardless of layout, so this works on every preset." />
-					<Text class="sapUiSmallMarginTop" text="Locked placeholder (visual): a regular BasicCellGridItem with locked=true and a custom state (here noDropZone) is inserted into the items model at each restricted cell. The library prevents drag, swap, and displacement; consumer CSS targeting .ui5MiscUtilBasicCellGridCell--noDropZone supplies the hatched red look. Placeholders are skipped where the layout already occupies the cell, so the States preset shows both, while presets that cover (3,3)/(4,3) show fewer or none." />
+					<Text class="sapUiSmallMarginTop" text="Pinned placeholder (visual): a regular BasicCellGridItem with movable=false and displaceable=false and a custom state (here noDropZone) is inserted into the items model at each restricted cell. The library prevents drag, swap, and displacement; consumer CSS targeting .ui5MiscUtilBasicCellGridCell--noDropZone supplies the hatched red look. Placeholders are skipped where the layout already occupies the cell, so the States preset shows both, while presets that cover (3,3)/(4,3) show fewer or none." />
 					<Text class="sapUiSmallMarginTop" text="The two are not mutually exclusive in real apps; a consumer can combine them (filter for the strict guarantee, placeholder for the visible marker). The picker keeps them separate here only so the difference is visible." />
 				</VBox>
 			</Popover>

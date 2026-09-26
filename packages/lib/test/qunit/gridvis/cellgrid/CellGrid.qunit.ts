@@ -298,7 +298,7 @@ QUnit.test("fit-content() cell tracks are not wrapped in minmax()", async (asser
 QUnit.test(
 	"subclass renderer override of renderIndicatorOverlay is used",
 	async (assert: Assert) => {
-		const OverlayBasicCellGrid = CellGrid.extend("test.cellgrid.OverlayBasicCellGrid", {
+		const OverlayCellGrid = CellGrid.extend("test.cellgrid.OverlayCellGrid", {
 			renderer: {
 				apiVersion: 4,
 				renderIndicatorOverlay(rm: RenderManager, control: CellGrid) {
@@ -307,7 +307,7 @@ QUnit.test(
 				},
 			},
 		}) as unknown as typeof CellGrid;
-		renderCellGrid = new OverlayBasicCellGrid();
+		renderCellGrid = new OverlayCellGrid();
 		await render(renderCellGrid);
 		const id = renderCellGrid.getId();
 		assert.ok(document.getElementById(`${id}-customOverlay`), "overridden hook rendered");
@@ -3463,40 +3463,51 @@ QUnit.test("does not mutate control state", (assert: Assert) => {
 });
 
 // ============================================================
-// Module: CellGridItem - locked property
+// Module: CellGridItem - movable / displaceable
 // ============================================================
-QUnit.module("CellGridItem - locked property");
+QUnit.module("CellGridItem - movable / displaceable");
 
-QUnit.test("defaults to false", (assert: Assert) => {
+QUnit.test("defaults to movable and displaceable", (assert: Assert) => {
 	const item = createItem();
-	assert.strictEqual(item.getLocked(), false, "default is false");
+	assert.strictEqual(item.getMovable(), true, "movable by default");
+	assert.strictEqual(item.getDisplaceable(), true, "displaceable by default");
 	item.destroy();
 });
 
-QUnit.test("renders --locked class when locked=true", async (assert: Assert) => {
-	const item = createItem({ key: "x", column: 1, row: 1, locked: true });
+QUnit.test("each side renders its own modifier class", async (assert: Assert) => {
+	const item = createItem({ key: "x", column: 1, row: 1, movable: false });
 	const cellGrid = createCellGrid({ columns: 2, rows: 2, items: [item] });
 	cellGrid.placeAt("qunit-fixture");
 	await nextUIUpdate();
+	const classes = () => (item.getDomRef() as HTMLElement).classList;
+	assert.ok(
+		classes().contains("ui5MiscUtilCellGridCell--immovable"),
+		"immovable class for movable=false",
+	);
+	assert.notOk(
+		classes().contains("ui5MiscUtilCellGridCell--nonDisplaceable"),
+		"drop side untouched",
+	);
 
-	const dom = item.getDomRef() as HTMLElement | null;
-	assert.ok(dom, "item is rendered");
-	assert.ok(dom!.classList.contains("ui5MiscUtilCellGridCell--locked"), "locked class present");
-
-	item.setLocked(false);
+	item.setMovable(true);
+	item.setDisplaceable(false);
 	await nextUIUpdate();
 	assert.notOk(
-		item.getDomRef()!.classList.contains("ui5MiscUtilCellGridCell--locked"),
-		"class removed when unlocked",
+		classes().contains("ui5MiscUtilCellGridCell--immovable"),
+		"immovable class removed",
+	);
+	assert.ok(
+		classes().contains("ui5MiscUtilCellGridCell--nonDisplaceable"),
+		"nonDisplaceable class for displaceable=false",
 	);
 
 	cellGrid.destroy();
 });
 
-QUnit.module("CellGrid - locked keyboard drag");
+QUnit.module("CellGrid - immovable keyboard drag");
 
-QUnit.test("locked item: keyboard Space does not start a drag", async (assert: Assert) => {
-	const item = createItem({ key: "a", column: 1, row: 1, locked: true });
+QUnit.test("immovable item: keyboard Space does not start a drag", async (assert: Assert) => {
+	const item = createItem({ key: "a", column: 1, row: 1, movable: false });
 	const cellGrid = createCellGrid({
 		columns: 3,
 		rows: 3,
@@ -3514,15 +3525,15 @@ QUnit.test("locked item: keyboard Space does not start a drag", async (assert: A
 });
 
 // ============================================================
-// Module: CellGrid - locked swap target
+// Module: CellGrid - non-displaceable swap target
 // ============================================================
-QUnit.module("CellGrid - locked swap target");
+QUnit.module("CellGrid - non-displaceable swap target");
 
 QUnit.test(
-	"locked item: _findSwapPosition returns null when target is locked",
+	"_findSwapPosition returns null when the target is not displaceable",
 	(assert: Assert) => {
 		const a = createItem({ key: "a", column: 1, row: 1 });
-		const b = createItem({ key: "b", column: 2, row: 1, locked: true });
+		const b = createItem({ key: "b", column: 2, row: 1, displaceable: false });
 		const cellGrid = createCellGrid({
 			columns: 4,
 			rows: 3,
@@ -3542,10 +3553,14 @@ QUnit.test(
 			rootFrame(cellGrid),
 		);
 
-		assert.strictEqual(swapResult, null, "_findSwapPosition returns null for locked target");
+		assert.strictEqual(
+			swapResult,
+			null,
+			"_findSwapPosition returns null for a non-displaceable target",
+		);
 
 		// Inverse sanity: same call with b unlocked returns a valid position.
-		b.setLocked(false);
+		b.setDisplaceable(true);
 		const swapResultUnlocked = swapInternals(cellGrid)._findSwapPosition(
 			a.getId(),
 			1,
@@ -3567,14 +3582,44 @@ QUnit.test(
 	},
 );
 
-QUnit.test("swap onto locked item: _resolveDropAction returns blocked", (assert: Assert) => {
-	// The CellGrid keyboard-drop path short-circuits when indicatorState="Blocked"
-	// and does NOT fire the drop event in that case (it only announces via a11y).
-	// The closest accessible entry point that verifies the locked-target gate is
-	// _resolveDropAction, which both keyboard and mouse drop paths call to determine
-	// whether a swap is legal before committing.
+QUnit.test(
+	"swap onto a non-displaceable item: _resolveDropAction returns Blocked",
+	(assert: Assert) => {
+		// The CellGrid keyboard-drop path short-circuits when indicatorState="Blocked"
+		// and does NOT fire the drop event in that case (it only announces via a11y).
+		// The closest accessible entry point that verifies the non-displaceable-target gate is
+		// _resolveDropAction, which both keyboard and mouse drop paths call to determine
+		// whether a swap is legal before committing.
+		const a = createItem({ key: "a", column: 1, row: 1 });
+		const b = createItem({ key: "b", column: 2, row: 1, displaceable: false });
+		const cellGrid = createCellGrid({
+			columns: 4,
+			rows: 3,
+			items: [a, b],
+			swapMode: "Single",
+			dragDropEnabled: true,
+			dropSwapEnabled: true,
+		});
+
+		const resolved = resolveDropInternals(cellGrid)._resolveDropAction(a, 2, 1, {
+			columnSpan: 1,
+			rowSpan: 1,
+		});
+
+		assert.strictEqual(
+			resolved.action,
+			"Blocked",
+			"swap onto a non-displaceable target resolves to Blocked",
+		);
+
+		cellGrid.destroy();
+	},
+);
+
+// The two sides are independent: each flag gates only its own half.
+QUnit.test("an immovable item can still be swapped out", (assert: Assert) => {
 	const a = createItem({ key: "a", column: 1, row: 1 });
-	const b = createItem({ key: "b", column: 2, row: 1, locked: true });
+	const b = createItem({ key: "b", column: 2, row: 1, movable: false });
 	const cellGrid = createCellGrid({
 		columns: 4,
 		rows: 3,
@@ -3589,15 +3634,37 @@ QUnit.test("swap onto locked item: _resolveDropAction returns blocked", (assert:
 		rowSpan: 1,
 	});
 
-	assert.strictEqual(resolved.action, "Blocked", "swap onto locked target resolves to blocked");
+	assert.strictEqual(
+		resolved.action,
+		"Swap",
+		"movable=false does not protect the item from a swap",
+	);
 
 	cellGrid.destroy();
 });
 
-QUnit.module("CellGrid - locked mouse drag");
+QUnit.test("a non-displaceable item can still be picked up", async (assert: Assert) => {
+	const item = createItem({ key: "a", column: 1, row: 1, displaceable: false });
+	const cellGrid = createCellGrid({
+		columns: 3,
+		rows: 3,
+		items: [item],
+		dragDropEnabled: true,
+	});
+	cellGrid.placeAt("qunit-fixture");
+	await nextUIUpdate();
 
-QUnit.test("setLocked(false) restores mouse drag", async (assert: Assert) => {
-	const item = createItem({ key: "a", column: 1, row: 1, locked: true });
+	await pressKey(item, " ");
+
+	assert.notStrictEqual(dragStateOf(cellGrid), undefined, "keyboard drag entered");
+
+	cellGrid.destroy();
+});
+
+QUnit.module("CellGrid - immovable mouse drag");
+
+QUnit.test("setMovable(true) restores mouse drag", async (assert: Assert) => {
+	const item = createItem({ key: "a", column: 1, row: 1, movable: false });
 	const cellGrid = createCellGrid({
 		columns: 3,
 		rows: 3,
@@ -3630,7 +3697,7 @@ QUnit.test("setLocked(false) restores mouse drag", async (assert: Assert) => {
 	type DragStartInternals = { _onDragStart(event: ReturnType<typeof buildFakeEvent>): void };
 	const internals = cellGrid as unknown as DragStartInternals;
 
-	// With locked=true: preventDefault must be called, dragStart must not fire.
+	// With movable=false: preventDefault must be called, dragStart must not fire.
 	let dragStartFired = false;
 	const lockedHandler = () => {
 		dragStartFired = true;
@@ -3638,12 +3705,12 @@ QUnit.test("setLocked(false) restores mouse drag", async (assert: Assert) => {
 	cellGrid.attachDragStart(lockedHandler);
 	const ev1 = buildFakeEvent(item);
 	internals._onDragStart(ev1);
-	assert.ok(ev1.wasPrevented(), "preventDefault called when locked");
-	assert.notOk(dragStartFired, "dragStart did not fire when locked");
+	assert.ok(ev1.wasPrevented(), "preventDefault called when immovable");
+	assert.notOk(dragStartFired, "dragStart did not fire when immovable");
 	cellGrid.detachDragStart(lockedHandler);
 
-	// Unlock: with locked=false, preventDefault must NOT be called, dragStart fires.
-	item.setLocked(false);
+	// With movable=true, preventDefault must NOT be called, dragStart fires.
+	item.setMovable(true);
 	let dragStartFiredAfterUnlock = false;
 	cellGrid.attachDragStart(() => {
 		dragStartFiredAfterUnlock = true;
@@ -3657,11 +3724,11 @@ QUnit.test("setLocked(false) restores mouse drag", async (assert: Assert) => {
 });
 
 // ============================================================
-// Module: CellGrid - locked cancels pending keyboard drag
+// Module: CellGrid - immovable cancels pending keyboard drag
 // ============================================================
 
 let lockedDragCellGrid: InstanceType<typeof CellGrid> | undefined;
-QUnit.module("CellGrid - locked cancels pending keyboard drag", {
+QUnit.module("CellGrid - immovable cancels pending keyboard drag", {
 	afterEach: () => {
 		if (lockedDragCellGrid && !lockedDragCellGrid.isDestroyed()) lockedDragCellGrid.destroy();
 		lockedDragCellGrid = undefined;
@@ -3669,7 +3736,7 @@ QUnit.module("CellGrid - locked cancels pending keyboard drag", {
 });
 
 QUnit.test(
-	"setLocked(true) on the keyboard-drag source cancels the drag",
+	"setMovable(false) on the keyboard-drag source cancels the drag",
 	async (assert: Assert) => {
 		lockedDragCellGrid = await setupKeyboardDragState();
 		const draggedItem = dragInternals(lockedDragCellGrid)._keyboardDragState!.draggedItem;
@@ -3680,7 +3747,7 @@ QUnit.test(
 			dragEndFired = true;
 		});
 
-		draggedItem.setLocked(true);
+		draggedItem.setMovable(false);
 		await nextUIUpdate();
 
 		assert.strictEqual(
@@ -3693,14 +3760,14 @@ QUnit.test(
 );
 
 QUnit.test(
-	"setLocked(true) on a non-source item leaves drag state intact",
+	"setMovable(false) on a non-source item leaves drag state intact",
 	async (assert: Assert) => {
 		lockedDragCellGrid = await setupKeyboardDragState();
 		assert.ok(dragInternals(lockedDragCellGrid)._keyboardDragState, "drag active before");
 
 		// The second item (index 1) is not the drag source; locking it must not cancel the drag.
 		const nonSource = lockedDragCellGrid.getItems()[1];
-		nonSource.setLocked(true);
+		nonSource.setMovable(false);
 		await nextUIUpdate();
 
 		assert.ok(
@@ -3741,10 +3808,9 @@ QUnit.test("setDragDropEnabled(false) cancels an active keyboard drag", async (a
 });
 
 QUnit.test(
-	"locking, opting out or disabling resize cancels an active keyboard resize",
+	"opting out or disabling resize cancels an active keyboard resize",
 	async (assert: Assert) => {
 		const disablers: [string, (t: InstanceType<typeof CellGrid>) => void][] = [
-			["setLocked(true)", (t) => t.getItems()[0].setLocked(true)],
 			["setResizable(false)", (t) => t.getItems()[0].setResizable(false)],
 			["setResizeEnabled(false)", (t) => t.setResizeEnabled(false)],
 		];
@@ -3817,13 +3883,13 @@ QUnit.test("a re-render during a keyboard resize keeps the indicator", async (as
 });
 
 // ============================================================
-// Module: CellGrid - locked press regression
+// Module: CellGrid - immovable press regression
 // ============================================================
 
-QUnit.module("CellGrid - locked press regression");
+QUnit.module("CellGrid - immovable press regression");
 
-QUnit.test("press event still fires on a locked item", async (assert: Assert) => {
-	const item = createItem({ key: "a", column: 1, row: 1, locked: true });
+QUnit.test("press event still fires on an immovable item", async (assert: Assert) => {
+	const item = createItem({ key: "a", column: 1, row: 1, movable: false });
 	const cellGrid = createCellGrid({ columns: 2, rows: 2, items: [item] });
 	cellGrid.placeAt("qunit-fixture");
 	await nextUIUpdate();
@@ -3833,7 +3899,7 @@ QUnit.test("press event still fires on a locked item", async (assert: Assert) =>
 		pressed = true;
 	});
 
-	// Synthetic ontap with the locked item as target. Matches what the
+	// Synthetic ontap with the immovable item as target. Matches what the
 	// browser sets event.target to when a user clicks the rendered cell. The
 	// dispatch resolves the item whose DOM contains the target.
 	const cellGridInternal = cellGrid as unknown as {
@@ -3848,7 +3914,7 @@ QUnit.test("press event still fires on a locked item", async (assert: Assert) =>
 		clientY: rect.top + 5,
 	});
 
-	assert.ok(pressed, "press fired on locked item");
+	assert.ok(pressed, "press fired on immovable item");
 
 	cellGrid.destroy();
 });
@@ -4565,7 +4631,7 @@ QUnit.test('default state ("") emits no --{state} class', async (assert: Assert)
 	const offending = Array.from(cell.classList).filter(
 		(c) =>
 			c.startsWith("ui5MiscUtilCellGridCell--") &&
-			!["sharp", "locked"].includes(c.replace("ui5MiscUtilCellGridCell--", "")),
+			!["sharp", "immovable"].includes(c.replace("ui5MiscUtilCellGridCell--", "")),
 	);
 	assert.deepEqual(offending, [], "No state-suffix class for default state");
 	at.destroy();
@@ -4612,7 +4678,7 @@ QUnit.test("grip not rendered when resizeEnabled is false", async (assert: Asser
 });
 
 QUnit.test(
-	"grip rendered on resizable, non-locked cell when resizeEnabled is true",
+	"grip rendered on a resizable cell when resizeEnabled is true",
 	async (assert: Assert) => {
 		const t = createCellGrid({
 			resizeEnabled: true,
@@ -4640,15 +4706,17 @@ QUnit.test("grip opts out of browser touch panning", async (assert: Assert) => {
 	t.destroy();
 });
 
-QUnit.test("grip suppressed when item is locked", async (assert: Assert) => {
+// Resize is governed by `resizable` alone; the drag-side `movable` flag
+// must not take the grip away.
+QUnit.test("grip still rendered on an immovable item", async (assert: Assert) => {
 	const t = createCellGrid({
 		resizeEnabled: true,
-		items: [createItem({ key: "a", column: 1, row: 1, title: "A", locked: true })],
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A", movable: false })],
 	});
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	const cell = t.getDomRef()!.querySelector(".ui5MiscUtilCellGridCell")!;
-	assert.notOk(cell.querySelector(".ui5MiscUtilCellGridCell__resizeGrip"), "no grip on locked");
+	assert.ok(cell.querySelector(".ui5MiscUtilCellGridCell__resizeGrip"), "grip on immovable");
 	t.destroy();
 });
 
@@ -5482,14 +5550,14 @@ QUnit.test(
 
 QUnit.module("CellGrid - resize gating contract");
 
-QUnit.test("locked neighbour blocks resize commit", async (assert: Assert) => {
+QUnit.test("a non-displaceable neighbour blocks resize commit", async (assert: Assert) => {
 	const t = createCellGrid({
 		columns: 4,
 		rows: 3,
 		resizeEnabled: true,
 		items: [
 			createItem({ key: "a", column: 1, row: 1, title: "A" }),
-			createItem({ key: "b", column: 2, row: 1, title: "B", locked: true }),
+			createItem({ key: "b", column: 2, row: 1, title: "B", displaceable: false }),
 		],
 	});
 	t.placeAt("qunit-fixture");
@@ -5497,32 +5565,32 @@ QUnit.test("locked neighbour blocks resize commit", async (assert: Assert) => {
 	const cell = t.getItems()[0].getDomRef() as HTMLElement;
 	cell.focus();
 	dispatchKey(cell, " ", "Space", true); // enter resize mode on A
-	dispatchKey(cell, "ArrowRight", "ArrowRight"); // would collide with locked B
+	dispatchKey(cell, "ArrowRight", "ArrowRight"); // would collide with B
 	await nextUIUpdate();
 	const indicator = indicatorEl(t)!;
 	assert.ok(
 		indicator.classList.contains("ui5MiscUtilCellGridDropIndicator--blocked"),
-		"locked neighbour paints indicator blocked",
+		"the neighbour paints the indicator blocked",
 	);
 	dispatchKey(cell, " ", "Space"); // attempt commit
 	await nextUIUpdate();
-	assert.strictEqual(t.getItems()[0].getColumnSpan(), 1, "no commit through locked neighbour");
+	assert.strictEqual(t.getItems()[0].getColumnSpan(), 1, "no commit through the neighbour");
 	t.destroy();
 });
 
-QUnit.test("Shift+Space on locked item does not enter resize mode", async (assert: Assert) => {
+QUnit.test("Shift+Space on an immovable item still enters resize mode", async (assert: Assert) => {
 	const t = createCellGrid({
 		columns: 4,
 		rows: 3,
 		resizeEnabled: true,
-		items: [createItem({ key: "a", column: 1, row: 1, title: "A", locked: true })],
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A", movable: false })],
 	});
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	const cell = t.getItems()[0].getDomRef() as HTMLElement;
 	cell.focus();
 	dispatchKey(cell, " ", "Space", true);
-	assert.notOk(indicatorIsVisible(t), "no entry: indicator never painted");
+	assert.ok(indicatorIsVisible(t), "resize mode entered: indicator painted");
 	t.destroy();
 });
 
@@ -6304,9 +6372,9 @@ QUnit.test("the exchange is refused with more than one occupant", async (assert:
 	t.destroy();
 });
 
-QUnit.test("a locked occupant refuses the exchange", async (assert: Assert) => {
+QUnit.test("a non-displaceable occupant refuses the exchange", async (assert: Assert) => {
 	const { t, container, child, dragged } = exchangeFixture();
-	child.setLocked(true);
+	child.setDisplaceable(false);
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	const resolved = resolveDropInternals(t)._resolveDropAction(
@@ -6316,7 +6384,7 @@ QUnit.test("a locked occupant refuses the exchange", async (assert: Assert) => {
 		{ columnSpan: 1, rowSpan: 1 },
 		container,
 	);
-	assert.strictEqual(resolved.action, "Blocked", "a locked item is not displaced");
+	assert.strictEqual(resolved.action, "Blocked", "a non-displaceable item is not displaced");
 	t.destroy();
 });
 
@@ -6470,13 +6538,13 @@ QUnit.test("dropFilter veto resolves to blocked", async (assert: Assert) => {
 	t.destroy();
 });
 
-// `locked` is positional: it governs whether the item itself can move,
+// `movable` and `displaceable` are positional: they govern whether the item itself can move,
 // not whether its inner frame can gain or lose children. The control
 // models the nesting, not the warehouse, so it has no basis for deciding
-// that a container is sealed - a locked container still admits children
+// that a container is sealed - a pinned container still admits children
 // and still lets them leave. Consumers that need a sealed container hold
 // the domain model and veto in `dropRequested` on `action === "Nest"`.
-QUnit.test("a locked container still admits a nest", async (assert: Assert) => {
+QUnit.test("a pinned container still admits a nest", async (assert: Assert) => {
 	const root = createItem({ key: "root", column: 1, row: 1 });
 	const container = createItem({
 		key: "container",
@@ -6486,7 +6554,8 @@ QUnit.test("a locked container still admits a nest", async (assert: Assert) => {
 		rowSpan: 2,
 		innerColumns: 2,
 		innerRows: 2,
-		locked: true,
+		movable: false,
+		displaceable: false,
 	});
 	const t = createCellGrid({
 		columns: 4,
@@ -6504,11 +6573,11 @@ QUnit.test("a locked container still admits a nest", async (assert: Assert) => {
 		{ columnSpan: 1, rowSpan: 1 },
 		container,
 	);
-	assert.strictEqual(resolved.action, "Nest", "locked target does not block membership");
+	assert.strictEqual(resolved.action, "Nest", "pinned target does not block membership");
 	t.destroy();
 });
 
-QUnit.test("a child of a locked container still unnests", async (assert: Assert) => {
+QUnit.test("a child of a pinned container still unnests", async (assert: Assert) => {
 	const container = createItem({
 		key: "container",
 		column: 2,
@@ -6517,7 +6586,8 @@ QUnit.test("a child of a locked container still unnests", async (assert: Assert)
 		rowSpan: 2,
 		innerColumns: 2,
 		innerRows: 2,
-		locked: true,
+		movable: false,
+		displaceable: false,
 	});
 	const child = createItem({
 		key: "child",
@@ -6535,7 +6605,7 @@ QUnit.test("a child of a locked container still unnests", async (assert: Assert)
 	await nextUIUpdate();
 	const internals = t as unknown as CellGridResolveDropInternals;
 	const resolved = internals._resolveDropAction(child, 1, 3, { columnSpan: 1, rowSpan: 1 }, null);
-	assert.strictEqual(resolved.action, "Unnest", "locked parent does not trap its children");
+	assert.strictEqual(resolved.action, "Unnest", "pinned parent does not trap its children");
 	t.destroy();
 });
 
@@ -6746,7 +6816,7 @@ type GestureInternals = {
 };
 
 /** A grid whose items come from a list binding, as a real route's do. */
-async function createBoundBasicCellGrid() {
+async function createBoundCellGrid() {
 	const view = await XMLView.create({
 		definition: `<mvc:View xmlns:mvc="sap.ui.core.mvc"
 				xmlns:at="ui5.misc.util.gridvis.cellgrid">
@@ -6781,7 +6851,7 @@ async function refreshBinding(model: JSONModel) {
 }
 
 QUnit.test("a refresh mid keyboard drag does not strand the gesture", async (assert: Assert) => {
-	const { model, cellGrid } = await createBoundBasicCellGrid();
+	const { model, cellGrid } = await createBoundCellGrid();
 	const internals = cellGrid as unknown as GestureInternals;
 	const [a] = cellGrid.getItems();
 	const cell = a.getDomRef() as HTMLElement;
@@ -6802,7 +6872,7 @@ QUnit.test("a refresh mid keyboard drag does not strand the gesture", async (ass
 });
 
 QUnit.test("a refresh mid keyboard resize does not strand the gesture", async (assert: Assert) => {
-	const { model, cellGrid } = await createBoundBasicCellGrid();
+	const { model, cellGrid } = await createBoundCellGrid();
 	cellGrid.setResizeEnabled(true);
 	await nextUIUpdate();
 	const internals = cellGrid as unknown as GestureInternals;
@@ -6829,7 +6899,7 @@ QUnit.test("a refresh mid keyboard resize does not strand the gesture", async (a
 // tab stop to the first root item, and the next arrow key navigated from
 // there instead of from the cell the user was on.
 QUnit.test("a refresh keeps the focus reference on a surviving cell", async (assert: Assert) => {
-	const { model, cellGrid } = await createBoundBasicCellGrid();
+	const { model, cellGrid } = await createBoundCellGrid();
 	const internals = cellGrid as unknown as GestureInternals;
 	const [, b] = cellGrid.getItems();
 	(b.getDomRef() as HTMLElement).focus();
