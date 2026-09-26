@@ -1573,6 +1573,30 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"Space pickup does not announce INDICATOR_MOVE at the pickup cell",
+	async (assert: Assert) => {
+		const a = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
+		const t = new BasicCellGrid({ columns: 3, rows: 3, dragDropEnabled: true, items: [a] });
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		(a.getDomRef() as HTMLElement).focus();
+		const announced: string[] = [];
+		const api = t as unknown as {
+			onsapspace(e: KeyboardEvent): void;
+			_announce(key: string, ...args: unknown[]): void;
+		};
+		api._announce = (key: string) => {
+			announced.push(key);
+		};
+		api.onsapspace(keydownOn(a, " "));
+
+		assert.deepEqual(announced, ["BASICCELLGRID_A11Y_PICKED_UP"], "only PICKED_UP announced");
+		t.destroy();
+	},
+);
+
 QUnit.test("Space pickup fires dragStart (preventable)", async (assert: Assert) => {
 	const a = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
 	const t = new BasicCellGrid({ columns: 3, rows: 3, dragDropEnabled: true, items: [a] });

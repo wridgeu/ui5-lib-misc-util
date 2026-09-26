@@ -1446,7 +1446,7 @@ export default class BasicCellGrid extends Control {
 		// indicator update stays silent. PICKED_UP already tells the SR
 		// user where the item is, and INDICATOR_MOVE at the same cell would
 		// be redundant chatter.
-		this._lastAnnouncedIndicator = `move:${focused.getColumn()}:${focused.getRow()}:`;
+		this._lastAnnouncedIndicator = `Move:${focused.getColumn()}:${focused.getRow()}:`;
 		// Paint the pickup cell through the same resolve + dropFilter path as
 		// every later indicator move.
 		this._moveKeyboardIndicator(0, 0);
