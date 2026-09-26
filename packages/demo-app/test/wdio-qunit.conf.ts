@@ -5,7 +5,7 @@ const testStarter = "resources/sap/ui/test/starter/Test.qunit.html";
 
 // Mirror in webapp/test-resources/demo/util/app/testsuite.qunit.ts;
 // there is no CLI filter flag.
-const tests = ["formatter", "GridvisCellGridStacking"];
+const tests = ["formatter", "GridvisCellGridNesting"];
 
 export const config: WebdriverIO.Config = {
 	runner: "local",

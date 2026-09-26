@@ -106,9 +106,9 @@ QUnit.test("Rotation: null resets to default", (assert: Assert) => {
 });
 
 // ============================================================
-// Module: CellGridItem - nested stacking metadata
+// Module: CellGridItem - nesting metadata
 // ============================================================
-QUnit.module("CellGridItem - nested stacking metadata");
+QUnit.module("CellGridItem - nesting metadata");
 
 QUnit.test("innerColumns / innerRows default to 1", (assert: Assert) => {
 	const item = new CellGridItem();
@@ -130,13 +130,13 @@ QUnit.test("isContainer reflects innerColumns/innerRows", (assert: Assert) => {
 	item.destroy();
 });
 
-QUnit.test("getStackChildren returns empty when no UI5 parent", (assert: Assert) => {
+QUnit.test("getChildItems returns empty when no UI5 parent", (assert: Assert) => {
 	const item = createItem({ key: "orphan" });
-	assert.deepEqual(keysOf(item.getStackChildren()), [], "Empty without a UI5 parent");
+	assert.deepEqual(keysOf(item.getChildItems()), [], "Empty without a UI5 parent");
 	item.destroy();
 });
 
-QUnit.test("getStackChildren returns direct children only", (assert: Assert) => {
+QUnit.test("getChildItems returns direct children only", (assert: Assert) => {
 	const parent = createItem({ key: "p", innerColumns: 2, innerRows: 2 });
 	const child1 = createItem({ key: "c1" });
 	const child2 = createItem({ key: "c2" });
@@ -144,18 +144,18 @@ QUnit.test("getStackChildren returns direct children only", (assert: Assert) => 
 	cellGrid.addItem(parent);
 	cellGrid.addItem(child1);
 	cellGrid.addItem(child2);
-	child1.setStackParentKey(parent.getKey());
-	child2.setStackParentKey(parent.getKey());
-	const children = parent.getStackChildren();
+	child1.setParentKey(parent.getKey());
+	child2.setParentKey(parent.getKey());
+	const children = parent.getChildItems();
 	assert.strictEqual(children.length, 2, "Two direct children");
-	assert.strictEqual(parent.getStackChildCount(), 2, "getStackChildCount reports the same");
+	assert.strictEqual(parent.getChildItemCount(), 2, "getChildItemCount reports the same");
 	assert.ok(children.includes(child1), "child1 is a direct child");
 	assert.ok(children.includes(child2), "child2 is a direct child");
 	assert.notOk(children.includes(parent), "parent is not a child of itself");
 	cellGrid.destroy();
 });
 
-QUnit.test("getStackAncestors walks the chain root-first", (assert: Assert) => {
+QUnit.test("getAncestorItems walks the chain root-first", (assert: Assert) => {
 	const root = createItem({ key: "root", innerColumns: 2, innerRows: 2 });
 	const mid = createItem({ key: "mid", innerColumns: 2, innerRows: 2 });
 	const leaf = createItem({ key: "leaf" });
@@ -163,9 +163,9 @@ QUnit.test("getStackAncestors walks the chain root-first", (assert: Assert) => {
 	cellGrid.addItem(root);
 	cellGrid.addItem(mid);
 	cellGrid.addItem(leaf);
-	mid.setStackParentKey(root.getKey());
-	leaf.setStackParentKey(mid.getKey());
-	const ancestors = leaf.getStackAncestors();
+	mid.setParentKey(root.getKey());
+	leaf.setParentKey(mid.getKey());
+	const ancestors = leaf.getAncestorItems();
 	assert.strictEqual(ancestors.length, 2, "Two ancestors");
 	assert.strictEqual(ancestors[0], root, "First entry is the root ancestor");
 	assert.strictEqual(ancestors[1], mid, "Second entry is the immediate parent");
@@ -180,14 +180,14 @@ QUnit.test(
 		const cellGrid = new CellGrid();
 		cellGrid.addItem(a);
 
-		a.setStackParentKey("a");
+		a.setParentKey("a");
 
 		assert.deepEqual(
-			keysOf(a.getStackAncestors()),
+			keysOf(a.getAncestorItems()),
 			[],
 			"Self-reference leaves the item at root level",
 		);
-		assert.deepEqual(keysOf(a.getStackChildren()), [], "The item is not its own child");
+		assert.deepEqual(keysOf(a.getChildItems()), [], "The item is not its own child");
 		const call = warningStub.getCalls().find((c) => String(c.args[0]).includes("names itself"));
 		assert.ok(call, "Log.warning reports the self-reference");
 		assert.ok(String(call!.args[0]).includes("'a'"), "Warning names the offending key");
@@ -207,19 +207,19 @@ QUnit.test(
 		cellGrid.addItem(b);
 		cellGrid.addItem(c);
 
-		b.setStackParentKey("a");
-		c.setStackParentKey("b");
+		b.setParentKey("a");
+		c.setParentKey("b");
 		// Closes the loop a -> c -> b -> a. A bound property receives values in
 		// whatever order the model applies them, so this must not throw.
-		a.setStackParentKey("c");
+		a.setParentKey("c");
 
 		// Every member of a cycle resolves to a descendant of itself, so the
 		// whole cycle disbands rather than one arbitrary link breaking. That
 		// makes the outcome independent of aggregation order, which matters
 		// when the values arrive from a binding.
-		assert.deepEqual(keysOf(a.getStackAncestors()), [], "a drops to root");
-		assert.deepEqual(keysOf(b.getStackAncestors()), [], "b drops to root");
-		assert.deepEqual(keysOf(c.getStackAncestors()), [], "c drops to root");
+		assert.deepEqual(keysOf(a.getAncestorItems()), [], "a drops to root");
+		assert.deepEqual(keysOf(b.getAncestorItems()), [], "b drops to root");
+		assert.deepEqual(keysOf(c.getAncestorItems()), [], "c drops to root");
 		const call = warningStub.getCalls().find((x) => String(x.args[0]).includes("cycle"));
 		assert.ok(call, "Log.warning reports the cycle");
 		assert.ok(
@@ -237,13 +237,9 @@ QUnit.test("a key naming nothing resolves to the root frame", (assert: Assert) =
 
 	// The primary real-data path, not a fallback: a root-level row of a
 	// service whose parent column is always populated names its frame.
-	child.setStackParentKey("no-such-item");
+	child.setParentKey("no-such-item");
 
-	assert.deepEqual(
-		keysOf(child.getStackAncestors()),
-		[],
-		"Unmatched key leaves the item at root",
-	);
+	assert.deepEqual(keysOf(child.getAncestorItems()), [], "Unmatched key leaves the item at root");
 	cellGrid.destroy();
 });
 
@@ -253,9 +249,9 @@ QUnit.test("a key naming the owning grid resolves to the root frame", (assert: A
 	cellGrid.setKey("TRAY-1");
 	cellGrid.addItem(child);
 
-	child.setStackParentKey("TRAY-1");
+	child.setParentKey("TRAY-1");
 
-	assert.deepEqual(keysOf(child.getStackAncestors()), [], "The grid's own key means root");
+	assert.deepEqual(keysOf(child.getAncestorItems()), [], "The grid's own key means root");
 	cellGrid.destroy();
 });
 
@@ -266,11 +262,11 @@ QUnit.test("an empty key places the item at root level", (assert: Assert) => {
 	cellGrid.addItem(parent);
 	cellGrid.addItem(child);
 
-	child.setStackParentKey("p");
-	assert.deepEqual(keysOf(parent.getStackChildren()), [child.getKey()], "Child adopted");
-	child.setStackParentKey("");
-	assert.deepEqual(keysOf(parent.getStackChildren()), [], "Emptying the key releases the child");
-	assert.deepEqual(keysOf(child.getStackAncestors()), [], "Child is back at root level");
+	child.setParentKey("p");
+	assert.deepEqual(keysOf(parent.getChildItems()), [child.getKey()], "Child adopted");
+	child.setParentKey("");
+	assert.deepEqual(keysOf(parent.getChildItems()), [], "Emptying the key releases the child");
+	assert.deepEqual(keysOf(child.getAncestorItems()), [], "Child is back at root level");
 	cellGrid.destroy();
 });
 
@@ -282,18 +278,14 @@ QUnit.test("resolution is scoped to the owning grid", (assert: Assert) => {
 	basicCellGridA.addItem(parent);
 	basicCellGridB.addItem(child);
 
-	child.setStackParentKey("p");
+	child.setParentKey("p");
 
 	assert.deepEqual(
-		keysOf(child.getStackAncestors()),
+		keysOf(child.getAncestorItems()),
 		[],
 		"A key index only covers its own grid's items, so a foreign parent never resolves",
 	);
-	assert.deepEqual(
-		keysOf(parent.getStackChildren()),
-		[],
-		"And the foreign child is never adopted",
-	);
+	assert.deepEqual(keysOf(parent.getChildItems()), [], "And the foreign child is never adopted");
 	basicCellGridA.destroy();
 	basicCellGridB.destroy();
 });
@@ -310,18 +302,14 @@ QUnit.test(
 		cellGrid.addItem(second);
 		cellGrid.addItem(child);
 
-		child.setStackParentKey("dup");
+		child.setParentKey("dup");
 
 		assert.deepEqual(
-			keysOf(first.getStackChildren()),
+			keysOf(first.getChildItems()),
 			[child.getKey()],
 			"The first item with the key wins",
 		);
-		assert.deepEqual(
-			keysOf(second.getStackChildren()),
-			[],
-			"The later duplicate adopts nothing",
-		);
+		assert.deepEqual(keysOf(second.getChildItems()), [], "The later duplicate adopts nothing");
 		const call = warningStub
 			.getCalls()
 			.find((c) => String(c.args[0]).includes("duplicate item key"));
@@ -331,27 +319,27 @@ QUnit.test(
 	},
 );
 
-QUnit.test("a non-present item takes no part in stack relations", (assert: Assert) => {
+QUnit.test("an invisible item takes no part in nesting relations", (assert: Assert) => {
 	const parent = createItem({ key: "p", innerColumns: 2, innerRows: 2 });
 	const child = createItem({ key: "c" });
 	const cellGrid = new CellGrid();
 	cellGrid.addItem(parent);
 	cellGrid.addItem(child);
-	child.setStackParentKey("p");
+	child.setParentKey("p");
 
-	child.setProperty("present", false);
-	assert.deepEqual(keysOf(parent.getStackChildren()), [], "An absent child is not reported");
+	child.setProperty("visible", false);
+	assert.deepEqual(keysOf(parent.getChildItems()), [], "An absent child is not reported");
 	assert.deepEqual(
-		child.getStackAncestors().map((it) => it.getKey()),
+		child.getAncestorItems().map((it) => it.getKey()),
 		["p"],
 		"Its structural parent is still resolvable for consumer queries",
 	);
 
-	child.setProperty("present", true);
+	child.setProperty("visible", true);
 	assert.deepEqual(
-		keysOf(parent.getStackChildren()),
+		keysOf(parent.getChildItems()),
 		[child.getKey()],
-		"Present again, adopted again",
+		"Visible again, adopted again",
 	);
 	cellGrid.destroy();
 });

@@ -16,7 +16,7 @@ const thisLib = Lib.init({
 		"ui5.misc.util.gridvis.dynamicgrid.FillDirection",
 		"ui5.misc.util.gridvis.dynamicgrid.FillScope",
 		"ui5.misc.util.gridvis.compartmentgrid.StartCorner",
-		"ui5.misc.util.gridvis.Design",
+		"ui5.misc.util.gridvis.Accent",
 		"ui5.misc.util.gridvis.CornerShape",
 		"ui5.misc.util.gridvis.DropAction",
 	],
@@ -85,20 +85,20 @@ const FillScope = {
 thisLib.FillScope = FillScope;
 DataType.registerEnum("ui5.misc.util.gridvis.dynamicgrid.FillScope", FillScope);
 
-const Design = { Grey: "Grey", Blue: "Blue", Red: "Red", White: "White", None: "None" };
-thisLib.Design = Design;
-DataType.registerEnum("ui5.misc.util.gridvis.Design", Design);
+const Accent = { Grey: "Grey", Blue: "Blue", Red: "Red", White: "White", None: "None" };
+thisLib.Accent = Accent;
+DataType.registerEnum("ui5.misc.util.gridvis.Accent", Accent);
 
 const CornerShape = { Rounded: "Rounded", Sharp: "Sharp" };
 thisLib.CornerShape = CornerShape;
 DataType.registerEnum("ui5.misc.util.gridvis.CornerShape", CornerShape);
 
 const DropAction = {
-	Move: "move",
-	Swap: "swap",
-	Stack: "stack",
-	Unstack: "unstack",
-	Blocked: "blocked",
+	Move: "Move",
+	Swap: "Swap",
+	Nest: "Nest",
+	Unnest: "Unnest",
+	Blocked: "Blocked",
 };
 thisLib.DropAction = DropAction;
 DataType.registerEnum("ui5.misc.util.gridvis.DropAction", DropAction);

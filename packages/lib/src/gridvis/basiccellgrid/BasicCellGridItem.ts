@@ -57,8 +57,8 @@ export default class BasicCellGridItem extends UI5Element {
 			 */
 			locked: { type: "boolean", defaultValue: false },
 			/**
-			 * Whether this item takes part in the grid at all. A
-			 * non-present item is not rendered, is not a collision
+			 * Whether this item takes part in the grid at all. An
+			 * invisible item is not rendered, is not a collision
 			 * occupant, is not a drop target, and is not reachable by
 			 * keyboard navigation.
 			 *
@@ -66,10 +66,10 @@ export default class BasicCellGridItem extends UI5Element {
 			 * `ManagedObject#validateProperty` maps a bound `null` to the
 			 * property default, so an unplaced item binds to column 1,
 			 * row 1 along with every other unplaced item. Bind
-			 * `present="{= ${somePosition} !== null }"` to keep those off
+			 * `visible="{= ${somePosition} !== null }"` to keep those off
 			 * the grid instead. Default `true`. Bindable.
 			 */
-			present: { type: "boolean", defaultValue: true },
+			visible: { type: "boolean", defaultValue: true },
 		},
 		defaultAggregation: "content",
 		aggregations: {

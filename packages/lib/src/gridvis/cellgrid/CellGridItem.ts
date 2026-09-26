@@ -1,19 +1,19 @@
 import Element, { type MetadataOptions } from "sap/ui/core/Element";
 
 /**
- * Resolved stack relations for one `CellGrid`, rebuilt by that
+ * Resolved nesting relations for one `CellGrid`, rebuilt by that
  * control whenever an invalidation says something feeding resolution
  * changed. Cycles and self-references are already broken here, so the
  * upward walk below needs no guard of its own.
  *
  * @internal
  */
-export interface StackIndex {
+export interface NestIndex {
 	/** Resolved container per item, `null` for a root-frame item. */
 	parentOf: Map<CellGridItem, CellGridItem | null>;
-	/** Present direct children per container, in aggregation order. */
+	/** Visible direct children per container, in aggregation order. */
 	childrenOf: Map<CellGridItem, CellGridItem[]>;
-	/** Present items that resolve to the root frame, in aggregation order. */
+	/** Visible items that resolve to the root frame, in aggregation order. */
 	roots: CellGridItem[];
 }
 
@@ -21,7 +21,7 @@ export interface StackIndex {
  * The owning grid's index accessor, reached structurally so an item
  * never imports the control that aggregates it.
  */
-type StackIndexHost = { _getStackIndex?: () => StackIndex };
+type NestIndexHost = { _getNestIndex?: () => NestIndex };
 
 /**
  * A grid cell element for the CellGrid control.
@@ -48,7 +48,7 @@ export default class CellGridItem extends Element {
 			 * Domain key identifying this item within its grid. Rendered
 			 * as `data-cellgrid-key`, used as the announcement and
 			 * swap-indicator label fallback, and matched by other items'
-			 * {@link #getStackParentKey stackParentKey}.
+			 * {@link #getParentKey parentKey}.
 			 *
 			 * A container must carry a non-empty key that is unique within
 			 * its grid, or children cannot name it. Duplicates are
@@ -98,7 +98,7 @@ export default class CellGridItem extends Element {
 			 * (e.g. `cursor: not-allowed`, a padlock pseudo-element).
 			 *
 			 * Positional only. On a container it does not freeze membership: a
-			 * locked container still admits `"stack"` drops and its children can
+			 * locked container still admits `"Nest"` drops and its children can
 			 * still be dragged out. Seal a container's contents by vetoing the
 			 * parent CellGrid's `dropRequested` event instead.
 			 *
@@ -119,12 +119,12 @@ export default class CellGridItem extends Element {
 			/**
 			 * Inner-grid column count for items that contain other items.
 			 * Default `1`. When `innerColumns === 1 && innerRows === 1` the
-			 * item is "atomic": it has no inner grid, rejects stack drops, and
+			 * item is "atomic": it has no inner grid, rejects `"Nest"` drops, and
 			 * renders only its own `title` / `subtitle` / `content`. When
 			 * either is greater than `1` the item is a "container": it
 			 * renders its own CSS Grid inside its outer footprint with
 			 * `innerColumns` x `innerRows` cells, and accepts children whose
-			 * `stackParentKey` names its `key`. Children's `column` /
+			 * `parentKey` names its `key`. Children's `column` /
 			 * `row` / `columnSpan` / `rowSpan` are interpreted in the
 			 * container's inner coordinate space.
 			 *
@@ -132,7 +132,7 @@ export default class CellGridItem extends Element {
 			 * `rowSpan` in its own parent frame; `innerColumns` / `innerRows`
 			 * subdivide that footprint, they do not enlarge it.
 			 *
-			 * Setting either value while the item already has stacked
+			 * Setting either value while the item already has nested
 			 * children whose coordinates fall outside the new inner frame is
 			 * undefined-behaviour for the consumer to resolve (the renderer
 			 * clamps; no automatic re-layout).
@@ -165,22 +165,22 @@ export default class CellGridItem extends Element {
 			 * the grid's frame rather than a sibling, which is why an
 			 * unmatched key is root and not an error.
 			 */
-			stackParentKey: { type: "string", group: "Data", defaultValue: "" },
+			parentKey: { type: "string", group: "Data", defaultValue: "" },
 			/**
-			 * Whether this item takes part in the grid at all. A
-			 * non-present item is not rendered, is not an occupant for
+			 * Whether this item takes part in the grid at all. An
+			 * invisible item is not rendered, is not an occupant for
 			 * collision resolution, is not a drop target, and is not
-			 * reachable by keyboard navigation. A non-present container
+			 * reachable by keyboard navigation. An invisible container
 			 * takes its inner frame and its children with it.
 			 *
 			 * Expresses an existence condition that position alone cannot:
 			 * `ManagedObject#validateProperty` maps a bound `null` to the
 			 * property default, so an unplaced item binds to column 1,
 			 * row 1 along with every other unplaced item. Bind
-			 * `present="{= ${somePosition} !== null }"` to keep those off
+			 * `visible="{= ${somePosition} !== null }"` to keep those off
 			 * the grid instead. Default `true`. Bindable.
 			 */
-			present: { type: "boolean", group: "Data", defaultValue: true },
+			visible: { type: "boolean", group: "Data", defaultValue: true },
 		},
 		aggregations: {
 			/**
@@ -213,36 +213,36 @@ export default class CellGridItem extends Element {
 
 	/**
 	 * Whether this item is a container (has an inner grid that holds
-	 * stacked children). Equivalent to `innerColumns > 1 || innerRows > 1`.
+	 * nested children). Equivalent to `innerColumns > 1 || innerRows > 1`.
 	 */
 	isContainer(): boolean {
 		return this.getInnerColumns() > 1 || this.getInnerRows() > 1;
 	}
 
 	/**
-	 * Direct children of this item: present items of the same grid whose
-	 * `stackParentKey` resolves to this item's `key`, in aggregation
+	 * Direct children of this item: visible items of the same grid whose
+	 * `parentKey` resolves to this item's `key`, in aggregation
 	 * order. Empty while the item has no grid.
 	 */
-	getStackChildren(): CellGridItem[] {
-		return this._stackIndex()?.childrenOf.get(this) ?? [];
+	getChildItems(): CellGridItem[] {
+		return this._nestIndex()?.childrenOf.get(this) ?? [];
 	}
 
 	/**
-	 * The owning grid's resolved stack index, or `null` while the item
+	 * The owning grid's resolved nesting index, or `null` while the item
 	 * has no grid (newly constructed, or aggregated elsewhere).
 	 */
-	private _stackIndex(): StackIndex | null {
-		return (this.getParent() as StackIndexHost | null)?._getStackIndex?.() ?? null;
+	private _nestIndex(): NestIndex | null {
+		return (this.getParent() as NestIndexHost | null)?._getNestIndex?.() ?? null;
 	}
 
 	/**
 	 * Number of direct children of this item. Equivalent to
-	 * `getStackChildren().length`. Not a nesting level: use
-	 * {@link #getStackAncestors} for that.
+	 * `getChildItems().length`. Not a nesting level: use
+	 * {@link #getAncestorItems} for that.
 	 */
-	getStackChildCount(): number {
-		return this.getStackChildren().length;
+	getChildItemCount(): number {
+		return this.getChildItems().length;
 	}
 
 	/**
@@ -254,8 +254,8 @@ export default class CellGridItem extends Element {
 	 * Scoped to one grid by construction, since a key index only covers
 	 * the items of the grid that built it.
 	 */
-	getStackAncestors(): CellGridItem[] {
-		const index = this._stackIndex();
+	getAncestorItems(): CellGridItem[] {
+		const index = this._nestIndex();
 		if (!index) return [];
 		const chain: CellGridItem[] = [];
 		let parent = index.parentOf.get(this) ?? null;

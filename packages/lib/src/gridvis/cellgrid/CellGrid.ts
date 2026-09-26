@@ -20,7 +20,7 @@ import DropInfo, {
 import type { DragSession } from "sap/ui/core/dnd/DragAndDrop";
 import NoNavigationItemDelegate from "../NoNavigationItemDelegate";
 import CellGridRenderer from "./CellGridRenderer";
-import CellGridItem, { type StackIndex } from "./CellGridItem";
+import CellGridItem, { type NestIndex } from "./CellGridItem";
 import {
 	calculatePosition,
 	checkCollision,
@@ -94,7 +94,7 @@ type CellGridRendererApi = {
 	_getFocusedItem(): CellGridItem | null;
 	/**
 	 * Items eligible for the root-level grid: items with no
-	 * `stackParentKey` resolving to a container. Adopted nested children
+	 * `parentKey` resolving to a container. Adopted nested children
 	 * are filtered out and surface elsewhere in the renderer.
 	 */
 	_getVisibleItems(): CellGridItem[];
@@ -231,7 +231,7 @@ export default class CellGrid extends Control {
 			 * identity in the consumer's model. Reported as
 			 * `targetParentKey` / `sourceParentKey` for root-frame drops,
 			 * so a commit can name its destination without the key being
-			 * plumbed out of band. An item whose `stackParentKey` names
+			 * plumbed out of band. An item whose `parentKey` names
 			 * this value resolves to the root frame.
 			 */
 			key: { type: "string", group: "Data", defaultValue: "" },
@@ -314,9 +314,9 @@ export default class CellGrid extends Control {
 			},
 			/** Gap between grid cells (CSS size) */
 			gap: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "0.25rem" },
-			/** Visual-design variant for the container surface. */
-			design: {
-				type: "ui5.misc.util.gridvis.Design",
+			/** Accent variant for the container surface. */
+			accent: {
+				type: "ui5.misc.util.gridvis.Accent",
 				group: "Appearance",
 				defaultValue: "Grey",
 			},
@@ -367,7 +367,7 @@ export default class CellGrid extends Control {
 			 */
 			showSwapDestination: { type: "boolean", group: "Behavior", defaultValue: false },
 			/** Whether to show a debug grid overlay visualizing all cell positions */
-			showGrid: { type: "boolean", group: "Behavior", defaultValue: false },
+			showDebugGrid: { type: "boolean", group: "Behavior", defaultValue: false },
 			/**
 			 * Whether the control writes item state automatically after a successful
 			 * gesture commit. When `true` (default), drop commits update `column` /
@@ -388,8 +388,8 @@ export default class CellGrid extends Control {
 			 * Signature:
 			 * `(draggedItem, column, row, occupyingItems, displacedPlacements) => boolean`.
 			 * Returns true to allow or false to block. When blocked, the
-			 * indicator shows "blocked". For mouse drops the dropRequested
-			 * event still fires with `action: "blocked"`; a blocked keyboard
+			 * indicator shows "Blocked". For mouse drops the dropRequested
+			 * event still fires with `action: "Blocked"`; a blocked keyboard
 			 * drop only announces and keeps the drag active.
 			 *
 			 * `occupyingItems` lists the items already inside the drop
@@ -399,7 +399,7 @@ export default class CellGrid extends Control {
 			 * when the resolved action is a swap, empty otherwise.
 			 *
 			 * `column` and `row` are relative to the *destination frame*,
-			 * which with stacking enabled is not always the root grid: a
+			 * which with nesting enabled is not always the root grid: a
 			 * drop into a container's inner grid reports that container's
 			 * inner coordinates, so an inner `(2,1)` and a root `(2,1)` are
 			 * indistinguishable here. The filter is not told which frame it
@@ -584,16 +584,16 @@ export default class CellGrid extends Control {
 					/**
 					 * The action the drop resolved to.
 					 *
-					 * - `"move"`: within-frame move, no occupancy collision.
-					 * - `"swap"`: within-frame swap with an occupant.
-					 * - `"stack"`: cross-frame drop into a different container's inner grid.
-					 * - `"unstack"`: cross-frame drop back into the root frame.
-					 * - `"blocked"`: no commit (atomic target, cycle, dropFilter veto, or unresolved swap).
+					 * - `"Move"`: within-frame move, no occupancy collision.
+					 * - `"Swap"`: within-frame swap with an occupant.
+					 * - `"Nest"`: cross-frame drop into a different container's inner grid.
+					 * - `"Unnest"`: cross-frame drop back into the root frame.
+					 * - `"Blocked"`: no commit (atomic target, cycle, dropFilter veto, or unresolved swap).
 					 */
 					action: { type: "ui5.misc.util.gridvis.DropAction" },
 					/**
 					 * Planned destinations for each displaced item when `action`
-					 * is `"swap"`, or a `"stack"` / `"unstack"` onto a taken cell
+					 * is `"Swap"`, or a `"Nest"` / `"Unnest"` onto a taken cell
 					 * that resolved as an exchange. Order matches
 					 * `occupyingItems`. Empty otherwise.
 					 */
@@ -608,10 +608,10 @@ export default class CellGrid extends Control {
 			/**
 			 * Fired after a drop action has been processed (or denied). The
 			 * `result` payload reports `success: true` for committed move,
-			 * swap, stack, and unstack actions; `success: false` for blocked
+			 * swap, nest, and unnest actions; `success: false` for blocked
 			 * actions and consumer denials. The drop's intended action mirrors
-			 * the preceding `dropRequested` payload: `"move"`, `"swap"`,
-			 * `"stack"`, `"unstack"`, or `"blocked"`.
+			 * the preceding `dropRequested` payload: `"Move"`, `"Swap"`,
+			 * `"Nest"`, `"Unnest"`, or `"Blocked"`.
 			 */
 			drop: {
 				parameters: {
@@ -852,10 +852,10 @@ export default class CellGrid extends Control {
 	private _pendingFlip!: Map<CellGridItem, DOMRect> | undefined;
 
 	/**
-	 * Resolved stack relations for this grid's items. Dropped on
+	 * Resolved nesting relations for this grid's items. Dropped on
 	 * invalidation and rebuilt on the next read.
 	 */
-	private _stackIndex: StackIndex | null = null;
+	private _nestIndex: NestIndex | null = null;
 
 	init(): void {
 		super.init();
@@ -989,15 +989,15 @@ export default class CellGrid extends Control {
 
 	/**
 	 * The root-frame item an item sits under, or the item itself when it
-	 * is already at the root. `getStackAncestors` returns the chain
+	 * is already at the root. `getAncestorItems` returns the chain
 	 * root-first over the same index, so the first entry is the answer.
 	 */
 	private _getRootAncestor(item: CellGridItem): CellGridItem {
-		return item.getStackAncestors()[0] ?? item;
+		return item.getAncestorItems()[0] ?? item;
 	}
 
-	private _getStackParentItem(item: CellGridItem): CellGridItem | null {
-		return this._getStackIndex().parentOf.get(item) ?? null;
+	private _getNestParentItem(item: CellGridItem): CellGridItem | null {
+		return this._getNestIndex().parentOf.get(item) ?? null;
 	}
 
 	/**
@@ -1034,44 +1034,44 @@ export default class CellGrid extends Control {
 	}
 
 	/**
-	 * Invalidating is how this control learns that something feeding stack
-	 * resolution changed: a `key` or `stackParentKey` write invalidates the
+	 * Invalidating is how this control learns that something feeding nesting
+	 * resolution changed: a `key` or `parentKey` write invalidates the
 	 * item and propagates here, and so does an `items` mutation. Dropping
 	 * the index here is therefore enough to keep it from being read stale,
 	 * with no per-property hooks to keep in sync.
 	 */
 	invalidate(origin?: ManagedObject): void {
-		this._stackIndex = null;
+		this._nestIndex = null;
 		super.invalidate(origin);
 	}
 
 	/**
-	 * The resolved stack index, rebuilt if an invalidation dropped it.
-	 * Read by items delegating `getStackChildren` / `getStackAncestors`.
+	 * The resolved nesting index, rebuilt if an invalidation dropped it.
+	 * Read by items delegating `getChildItems` / `getAncestorItems`.
 	 *
 	 * @internal
 	 */
-	_getStackIndex(): StackIndex {
-		this._stackIndex ??= this._buildStackIndex();
-		return this._stackIndex;
+	_getNestIndex(): NestIndex {
+		this._nestIndex ??= this._buildNestIndex();
+		return this._nestIndex;
 	}
 
 	/**
-	 * Resolves every item's `stackParentKey` against the grid's own key
-	 * index, then buckets the present items into root-frame items and
+	 * Resolves every item's `parentKey` against the grid's own key
+	 * index, then buckets the visible items into root-frame items and
 	 * per-container child lists. One pass per invalidation, so resolution
 	 * is a map lookup at every call site instead of a scan.
 	 */
-	private _buildStackIndex(): StackIndex {
+	private _buildNestIndex(): NestIndex {
 		const items = this.getItems();
 		const byKey = this._indexItemsByKey(items);
 		const parentOf = new Map<CellGridItem, CellGridItem | null>();
-		for (const item of items) parentOf.set(item, this._resolveStackParent(item, byKey));
+		for (const item of items) parentOf.set(item, this._resolveNestParent(item, byKey));
 
 		const childrenOf = new Map<CellGridItem, CellGridItem[]>();
 		const roots: CellGridItem[] = [];
 		for (const item of items) {
-			if (!item.getPresent()) continue;
+			if (!item.getVisible()) continue;
 			const parent = parentOf.get(item) ?? null;
 			if (!parent) {
 				roots.push(item);
@@ -1096,7 +1096,7 @@ export default class CellGrid extends Control {
 			if (!key) continue;
 			if (byKey.has(key)) {
 				Log.warning(
-					`CellGrid: duplicate item key '${key}'. The first item declaring it wins for stackParentKey resolution; the later one cannot be named as a stack parent.`,
+					`CellGrid: duplicate item key '${key}'. The first item declaring it wins for parentKey resolution; the later one cannot be named as a parent.`,
 					undefined,
 					LOG_COMPONENT,
 				);
@@ -1119,25 +1119,25 @@ export default class CellGrid extends Control {
 	 * so a cycle that exists only between two binding updates must not
 	 * tear down the view.
 	 */
-	private _resolveStackParent(
+	private _resolveNestParent(
 		item: CellGridItem,
 		byKey: Map<string, CellGridItem>,
 	): CellGridItem | null {
-		const parentKey = item.getStackParentKey();
+		const parentKey = item.getParentKey();
 		if (!parentKey || parentKey === this.getKey()) return null;
 		const parent = byKey.get(parentKey) ?? null;
 		if (!parent) return null;
 		if (parent === item) {
 			Log.warning(
-				`CellGrid: item '${item.getKey()}' names itself as stackParentKey. Placed in the root frame.`,
+				`CellGrid: item '${item.getKey()}' names itself as parentKey. Placed in the root frame.`,
 				undefined,
 				LOG_COMPONENT,
 			);
 			return null;
 		}
-		if (this._isStackDescendant(parent, item, byKey)) {
+		if (this._isNestDescendant(parent, item, byKey)) {
 			Log.warning(
-				`CellGrid: stackParentKey cycle between '${item.getKey()}' and '${parent.getKey()}'. '${item.getKey()}' is placed in the root frame.`,
+				`CellGrid: parentKey cycle between '${item.getKey()}' and '${parent.getKey()}'. '${item.getKey()}' is placed in the root frame.`,
 				undefined,
 				LOG_COMPONENT,
 			);
@@ -1147,7 +1147,7 @@ export default class CellGrid extends Control {
 			// An atomic item draws no inner grid, so adopting the child here
 			// would drop it out of the root slice and render it nowhere.
 			Log.warning(
-				`CellGrid: item '${item.getKey()}' names atomic item '${parent.getKey()}' as stackParentKey. Placed in the root frame.`,
+				`CellGrid: item '${item.getKey()}' names atomic item '${parent.getKey()}' as parentKey. Placed in the root frame.`,
 				undefined,
 				LOG_COMPONENT,
 			);
@@ -1163,7 +1163,7 @@ export default class CellGrid extends Control {
 	 * cycle further up the chain, whose own members are broken when they
 	 * are resolved in turn.
 	 */
-	private _isStackDescendant(
+	private _isNestDescendant(
 		candidate: CellGridItem,
 		item: CellGridItem,
 		byKey: Map<string, CellGridItem>,
@@ -1173,7 +1173,7 @@ export default class CellGrid extends Control {
 		while (current && !seen.has(current)) {
 			if (current === item) return true;
 			seen.add(current);
-			current = byKey.get(current.getStackParentKey()) ?? null;
+			current = byKey.get(current.getParentKey()) ?? null;
 		}
 		return false;
 	}
@@ -1190,18 +1190,18 @@ export default class CellGrid extends Control {
 	}
 
 	/**
-	 * Present items eligible for the root-level grid. Items adopted as
+	 * Visible items eligible for the root-level grid. Items adopted as
 	 * nested children are filtered out; they render inside their
 	 * container's inner frame. Engine call sites that decide collision,
 	 * swap, and indicator placement against the root grid use this helper.
 	 */
 	private _getVisibleItems(): CellGridItem[] {
-		return this._getStackIndex().roots;
+		return this._getNestIndex().roots;
 	}
 
 	/** Frame descriptor for the frame that contains `item`. */
 	private _getFrameOf(item: CellGridItem): Frame {
-		return this._getFrame(this._getStackParentItem(item));
+		return this._getFrame(this._getNestParentItem(item));
 	}
 
 	private _getResourceBundle(): ResourceBundle | undefined {
@@ -1657,12 +1657,12 @@ export default class CellGrid extends Control {
 		const previewLogicalRow = result.fits ? newRowSpan : state.startRowSpan;
 		const previewVisual = this._visualSpansFor(item, previewLogicalCol, previewLogicalRow);
 		this._showDropIndicatorIn(
-			this._getStackParentItem(item),
+			this._getNestParentItem(item),
 			state.startCol,
 			state.startRow,
 			previewVisual.columnSpan,
 			previewVisual.rowSpan,
-			result.fits ? "move" : "blocked",
+			result.fits ? "Move" : "Blocked",
 			[],
 		);
 
@@ -1860,8 +1860,8 @@ export default class CellGrid extends Control {
 
 		const items = this._getVisibleItems();
 		// Drop the focus reference when its item is not in the rendered DOM:
-		// destroyed, removed from the aggregation, no longer present, or a
-		// still-present nested child whose container stopped rendering. A
+		// destroyed, removed from the aggregation, no longer visible, or a
+		// still-visible nested child whose container stopped rendering. A
 		// reference to an unrendered item would leave the grid with no tab
 		// stop at all, because the renderer hands the tabindex to this item
 		// and falls back to the first root item only when the reference is
@@ -2000,7 +2000,7 @@ export default class CellGrid extends Control {
 				dragState.draggedItem,
 				dragState.tentativeRotation,
 			);
-			const dragFrameParent = this._getStackParentItem(dragState.draggedItem);
+			const dragFrameParent = this._getNestParentItem(dragState.draggedItem);
 			const resolved = this._resolveDropAction(
 				dragState.draggedItem,
 				dragState.indicatorCol,
@@ -2028,12 +2028,12 @@ export default class CellGrid extends Control {
 				resizeState.proposedRowSpan,
 			);
 			this._showDropIndicatorIn(
-				this._getStackParentItem(resizeState.item),
+				this._getNestParentItem(resizeState.item),
 				resizeState.item.getColumn(),
 				resizeState.item.getRow(),
 				visual.columnSpan,
 				visual.rowSpan,
-				"move",
+				"Move",
 				[],
 			);
 		}
@@ -2256,7 +2256,7 @@ export default class CellGrid extends Control {
 		// whose column/row are root coordinates, and the offset below would
 		// subtract one frame from the other.
 		const grab = this._pointInFrame(
-			this._getStackParentItem(draggedControl),
+			this._getNestParentItem(draggedControl),
 			browserEvent.clientX,
 			browserEvent.clientY,
 			tracks,
@@ -2367,8 +2367,8 @@ export default class CellGrid extends Control {
 	/**
 	 * Updates the visual drop indicator overlay during drag.
 	 *
-	 * Paints one class per action: `"move"` green through `--valid`, `"swap"`
-	 * orange, `"stack"` / `"unstack"` for cross-frame drops, `"blocked"` red.
+	 * Paints one class per action: `"Move"` green through `--valid`, `"Swap"`
+	 * orange, `"Nest"` / `"Unnest"` for cross-frame drops, `"Blocked"` red.
 	 */
 	private _updateDropIndicator(
 		column: number,
@@ -2395,7 +2395,7 @@ export default class CellGrid extends Control {
 		);
 
 		// Placement is left raw: the indicator follows the cursor even when
-		// the target position would overflow the grid (a "blocked" state).
+		// the target position would overflow the grid (a "Blocked" state).
 		// Implicit-track ballooning (where CSS Grid would auto-create a
 		// track absorbing the container's remaining horizontal space when
 		// the child is placed outside the explicit tracks) is prevented
@@ -2419,7 +2419,7 @@ export default class CellGrid extends Control {
 	}
 
 	/**
-	 * Paints an indicator's action: one class per action (`"move"` through
+	 * Paints an indicator's action: one class per action (`"Move"` through
 	 * `--valid`), the localized label, and the swap-destination overlays.
 	 * Shared by the grid-placement and rect-placement variants, which
 	 * differ only in how they position the element, not in how it reads.
@@ -2433,25 +2433,22 @@ export default class CellGrid extends Control {
 		displacedPlacements: DisplacementPlacement[],
 		frameParent: CellGridItem | null,
 	): void {
-		indicator.classList.toggle("ui5MiscUtilCellGridDropIndicator--valid", action === "move");
-		indicator.classList.toggle("ui5MiscUtilCellGridDropIndicator--swap", action === "swap");
-		indicator.classList.toggle("ui5MiscUtilCellGridDropIndicator--stack", action === "stack");
-		indicator.classList.toggle(
-			"ui5MiscUtilCellGridDropIndicator--unstack",
-			action === "unstack",
-		);
+		indicator.classList.toggle("ui5MiscUtilCellGridDropIndicator--valid", action === "Move");
+		indicator.classList.toggle("ui5MiscUtilCellGridDropIndicator--swap", action === "Swap");
+		indicator.classList.toggle("ui5MiscUtilCellGridDropIndicator--nest", action === "Nest");
+		indicator.classList.toggle("ui5MiscUtilCellGridDropIndicator--unnest", action === "Unnest");
 		indicator.classList.toggle(
 			"ui5MiscUtilCellGridDropIndicator--blocked",
-			action === "blocked",
+			action === "Blocked",
 		);
 
 		const rb = this._getResourceBundle();
 		const textKeys: Record<DropAction, string> = {
-			move: "CELLGRID_DROP_MOVE",
-			swap: "CELLGRID_DROP_SWAP",
-			stack: "CELLGRID_DROP_STACK",
-			unstack: "CELLGRID_DROP_UNSTACK",
-			blocked: "CELLGRID_DROP_BLOCKED",
+			Move: "CELLGRID_DROP_MOVE",
+			Swap: "CELLGRID_DROP_SWAP",
+			Nest: "CELLGRID_DROP_NEST",
+			Unnest: "CELLGRID_DROP_UNNEST",
+			Blocked: "CELLGRID_DROP_BLOCKED",
 		};
 		indicator.textContent = rb?.getText(textKeys[action]) ?? action;
 
@@ -2515,7 +2512,7 @@ export default class CellGrid extends Control {
 		this._swapDestinationIndicators ??= new Map();
 		const overlays = this._swapDestinationIndicators;
 
-		const showDestinations = action === "swap" && this.getShowSwapDestination();
+		const showDestinations = action === "Swap" && this.getShowSwapDestination();
 		const wanted = showDestinations ? displacedPlacements : [];
 
 		const wantedIds = new Set(wanted.map((p) => p.item.getId()));
@@ -2596,8 +2593,8 @@ export default class CellGrid extends Control {
 			indicator.classList.remove(
 				"ui5MiscUtilCellGridDropIndicator--valid",
 				"ui5MiscUtilCellGridDropIndicator--swap",
-				"ui5MiscUtilCellGridDropIndicator--stack",
-				"ui5MiscUtilCellGridDropIndicator--unstack",
+				"ui5MiscUtilCellGridDropIndicator--nest",
+				"ui5MiscUtilCellGridDropIndicator--unnest",
 				"ui5MiscUtilCellGridDropIndicator--blocked",
 			);
 			indicator.style.gridColumn = "";
@@ -2618,7 +2615,7 @@ export default class CellGrid extends Control {
 		if (!cell) return;
 		const { targetParent, targetCol, targetRow } = cell;
 
-		const sourceParent = this._getStackParentItem(draggedControl);
+		const sourceParent = this._getNestParentItem(draggedControl);
 		const sourceCol = draggedControl.getColumn();
 		const sourceRow = draggedControl.getRow();
 
@@ -2795,7 +2792,7 @@ export default class CellGrid extends Control {
 		if (!dropPos?.inTracks) return null;
 		const targetParent = dropPos.parent;
 
-		const isCrossFrame = this._getStackParentItem(draggedControl) !== targetParent;
+		const isCrossFrame = this._getNestParentItem(draggedControl) !== targetParent;
 		const offset = isCrossFrame
 			? { offsetColumn: 0, offsetRow: 0 }
 			: calculateDragOffset(
@@ -2826,7 +2823,7 @@ export default class CellGrid extends Control {
 	): { result: CellGridDragResult; committedPlacements: DisplacementPlacement[] } {
 		const autoUpdate = this.getDragDropAutoUpdate();
 
-		if (resolved.action === "move") {
+		if (resolved.action === "Move") {
 			if (autoUpdate) this._updateItemPositions(draggedControl, targetCol, targetRow, []);
 			return {
 				result: { success: true, reason: "Moved to target position" },
@@ -2834,7 +2831,7 @@ export default class CellGrid extends Control {
 			};
 		}
 
-		if (resolved.action === "swap") {
+		if (resolved.action === "Swap") {
 			if (autoUpdate) {
 				this._updateItemPositions(
 					draggedControl,
@@ -2849,11 +2846,11 @@ export default class CellGrid extends Control {
 			};
 		}
 
-		if (resolved.action === "stack" || resolved.action === "unstack") {
+		if (resolved.action === "Nest" || resolved.action === "Unnest") {
 			if (autoUpdate) {
 				// The writes batch into one render through UI5 invalidation
 				// merging, as on the move/swap commit path.
-				draggedControl.setStackParentKey(this._frameKey(resolved.targetParent));
+				draggedControl.setParentKey(this._frameKey(resolved.targetParent));
 				this._updateItemPositions(
 					draggedControl,
 					targetCol,
@@ -2865,9 +2862,9 @@ export default class CellGrid extends Control {
 				result: {
 					success: true,
 					reason:
-						resolved.action === "stack"
-							? "Stacked into target frame"
-							: "Unstacked to root frame",
+						resolved.action === "Nest"
+							? "Nested into target frame"
+							: "Unnested to root frame",
 				},
 				committedPlacements: resolved.displacedPlacements,
 			};
@@ -2911,7 +2908,7 @@ export default class CellGrid extends Control {
 			// A within-frame swap re-writes the frame it already had, which
 			// UI5 drops as an unchanged property. A cross-frame exchange is
 			// where this actually moves the item.
-			p.item.setStackParentKey(this._frameKey(p.parent));
+			p.item.setParentKey(this._frameKey(p.parent));
 			p.item.setProperty("column", p.column);
 			p.item.setProperty("row", p.row);
 		}
@@ -3060,12 +3057,12 @@ export default class CellGrid extends Control {
 
 		// Down-arrow on a non-empty container drills into its inner
 		// frame regardless of position within the parent frame. Per the
-		// nested-stacking spec: "down-arrow from a container cell enters
+		// nesting spec: "down-arrow from a container cell enters
 		// the first cell of its inner frame". Drilling is intentionally
 		// asymmetric - Up/Left/Right exit an inner frame, Down only
 		// enters one.
 		if (deltaRow > 0 && focused.isContainer()) {
-			const children = focused.getStackChildren();
+			const children = focused.getChildItems();
 			if (children.length > 0) {
 				const first = children.toSorted(
 					(a, b) => a.getRow() - b.getRow() || a.getColumn() - b.getColumn(),
@@ -3239,18 +3236,18 @@ export default class CellGrid extends Control {
 			draggedItem: item,
 			indicatorCol: item.getColumn(),
 			indicatorRow: item.getRow(),
-			indicatorAction: "move",
+			indicatorAction: "Move",
 			tentativeRotation: item.getRotation(),
 		};
 
 		const spans = item.getEffectiveSpans();
 		this._showDropIndicatorIn(
-			this._getStackParentItem(item),
+			this._getNestParentItem(item),
 			item.getColumn(),
 			item.getRow(),
 			spans.columnSpan,
 			spans.rowSpan,
-			"move",
+			"Move",
 			[],
 		);
 
@@ -3315,12 +3312,12 @@ export default class CellGrid extends Control {
 		};
 		const visual = this._visualSpansFor(item, item.getColumnSpan(), item.getRowSpan());
 		this._showDropIndicatorIn(
-			this._getStackParentItem(item),
+			this._getNestParentItem(item),
 			item.getColumn(),
 			item.getRow(),
 			visual.columnSpan,
 			visual.rowSpan,
-			"move",
+			"Move",
 			[],
 		);
 		this._announce(
@@ -3517,7 +3514,7 @@ export default class CellGrid extends Control {
 
 	/**
 	 * Applies the consumer's dropFilter to an already-resolved action,
-	 * downgrading it to `"blocked"` when the filter returns false.
+	 * downgrading it to `"Blocked"` when the filter returns false.
 	 */
 	private _applyDropFilter(
 		col: number,
@@ -3527,7 +3524,7 @@ export default class CellGrid extends Control {
 		occupyingItems: CellGridItem[],
 		displacedPlacements: DisplacementPlacement[],
 	): DropAction {
-		if (action === "blocked") return "blocked";
+		if (action === "Blocked") return "Blocked";
 		// The metadata declares `dropFilter` as `type: "function"`, so the
 		// generated `getDropFilter()` returns `Function | null` and cannot
 		// express the concrete signature. Narrow it here against the
@@ -3545,7 +3542,7 @@ export default class CellGrid extends Control {
 			typeof filter === "function" &&
 			!filter(draggedItem, col, row, occupyingItems, displacedPlacements)
 		) {
-			return "blocked";
+			return "Blocked";
 		}
 		return action;
 	}
@@ -3568,7 +3565,7 @@ export default class CellGrid extends Control {
 		}
 		return {
 			parent,
-			items: parent.getStackChildren(),
+			items: parent.getChildItems(),
 			columns: parent.getInnerColumns(),
 			rows: parent.getInnerRows(),
 			rotation: 0,
@@ -3585,14 +3582,14 @@ export default class CellGrid extends Control {
 	 *   frame; coordinates are inner-frame.
 	 *
 	 * Cross-frame drops (where `targetParent` differs from the dragged
-	 * item's resolved container) become `"stack"` (into a different
-	 * container) or `"unstack"` (back to root). Within-frame drops resolve
-	 * to `"move"` / `"swap"` / `"blocked"` per the existing rules.
+	 * item's resolved container) become `"Nest"` (into a different
+	 * container) or `"Unnest"` (back to root). Within-frame drops resolve
+	 * to `"Move"` / `"Swap"` / `"Blocked"` per the existing rules.
 	 *
 	 * Cycle prevention: dropping a container into one of its own
-	 * descendants is `"blocked"`. Atomic targets cannot receive children:
+	 * descendants is `"Blocked"`. Atomic targets cannot receive children:
 	 * a non-null `targetParent` whose `isContainer()` returns `false` is
-	 * also `"blocked"`.
+	 * also `"Blocked"`.
 	 */
 	private _resolveDropAction(
 		draggedItem: CellGridItem,
@@ -3606,9 +3603,9 @@ export default class CellGrid extends Control {
 		displacedPlacements: DisplacementPlacement[];
 		targetParent: CellGridItem | null;
 	} {
-		if (CellGrid._rejectsStack(draggedItem, targetParent)) {
+		if (CellGrid._rejectsNest(draggedItem, targetParent)) {
 			return {
-				action: "blocked",
+				action: "Blocked",
 				occupyingItems: [],
 				displacedPlacements: [],
 				targetParent,
@@ -3616,7 +3613,7 @@ export default class CellGrid extends Control {
 		}
 
 		const frame = this._getFrame(targetParent);
-		const isCrossFrame = this._getStackParentItem(draggedItem) !== targetParent;
+		const isCrossFrame = this._getNestParentItem(draggedItem) !== targetParent;
 
 		// Cross-frame drops: the dragged item is moving from one frame to
 		// another. The collision check excludes the dragged item from the
@@ -3635,14 +3632,14 @@ export default class CellGrid extends Control {
 			excludeId,
 		);
 
-		let action: DropAction = "blocked";
+		let action: DropAction = "Blocked";
 		let displacedPlacements: DisplacementPlacement[] = [];
 		// A cross-frame drop is named for where the dragged item lands,
-		// whether or not the cell was free: an exchange still stacks.
-		const crossFrameAction: DropAction = targetParent === null ? "unstack" : "stack";
+		// whether or not the cell was free: an exchange still nests.
+		const crossFrameAction: DropAction = targetParent === null ? "Unnest" : "Nest";
 
 		if (collision.fits) {
-			action = isCrossFrame ? crossFrameAction : "move";
+			action = isCrossFrame ? crossFrameAction : "Move";
 		} else if (this.getDropSwapEnabled() && collision.occupyingItems.length >= 1) {
 			const placements = isCrossFrame
 				? this._findCrossFrameExchange(draggedItem, collision.occupyingItems)
@@ -3655,7 +3652,7 @@ export default class CellGrid extends Control {
 						frame,
 					);
 			if (placements !== null) {
-				action = isCrossFrame ? crossFrameAction : "swap";
+				action = isCrossFrame ? crossFrameAction : "Swap";
 				displacedPlacements = placements;
 			}
 		}
@@ -3668,7 +3665,7 @@ export default class CellGrid extends Control {
 			collision.occupyingItems,
 			displacedPlacements,
 		);
-		if (action === "blocked") displacedPlacements = [];
+		if (action === "Blocked") displacedPlacements = [];
 
 		return {
 			action,
@@ -3682,20 +3679,20 @@ export default class CellGrid extends Control {
 	 * Whether a cross-frame drop is structurally impossible, independent of
 	 * occupancy: an atomic target cannot hold children, and a container
 	 * cannot be dropped into itself or one of its own descendants. The
-	 * cycle check shares `getStackAncestors` with the index build, so a
+	 * cycle check shares `getAncestorItems` with the index build, so a
 	 * drop and a bound value cannot disagree about what a cycle is.
 	 */
-	private static _rejectsStack(
+	private static _rejectsNest(
 		draggedItem: CellGridItem,
 		targetParent: CellGridItem | null,
 	): boolean {
 		if (targetParent === null) return false;
 		if (!targetParent.isContainer()) return true;
 		// The commit writes the container's key; an empty one resolves back to
-		// the root frame, so the drop would report `stack` and not nest.
+		// the root frame, so the drop would report `Nest` and not nest.
 		if (!targetParent.getKey()) return true;
 		return (
-			targetParent === draggedItem || targetParent.getStackAncestors().includes(draggedItem)
+			targetParent === draggedItem || targetParent.getAncestorItems().includes(draggedItem)
 		);
 	}
 
@@ -3710,7 +3707,7 @@ export default class CellGrid extends Control {
 	 * one slot and a multi-occupant target has no second place to put the
 	 * rest; and the occupant has to fit that slot as-is, with no relocation
 	 * search, because the slot is in a frame the gesture never pointed at.
-	 * Anything else stays `"blocked"`.
+	 * Anything else stays `"Blocked"`.
 	 */
 	private _findCrossFrameExchange(
 		draggedItem: CellGridItem,
@@ -3725,7 +3722,7 @@ export default class CellGrid extends Control {
 		// one of its ancestors: trading it into that frame would nest it
 		// inside itself.
 		const vacated = sourceFrame.parent;
-		if (vacated && (vacated === occupant || vacated.getStackAncestors().includes(occupant))) {
+		if (vacated && (vacated === occupant || vacated.getAncestorItems().includes(occupant))) {
 			return null;
 		}
 		const occSpans = occupant.getEffectiveSpans();
@@ -3853,7 +3850,7 @@ export default class CellGrid extends Control {
 				if (!parentId) continue;
 				const parent = this._getItemById(parentId);
 				if (!parent) continue;
-				if (parent === draggedItem || parent.getStackAncestors().includes(draggedItem))
+				if (parent === draggedItem || parent.getAncestorItems().includes(draggedItem))
 					continue;
 				return { parent, gridEl };
 			}
@@ -3918,7 +3915,7 @@ export default class CellGrid extends Control {
 			resolved.displacedPlacements,
 		);
 
-		if (state.indicatorAction === "swap") {
+		if (state.indicatorAction === "Swap") {
 			const swapItem = resolved.occupyingItems[0];
 			this._announce(
 				"CELLGRID_A11Y_INDICATOR_SWAP",
@@ -3928,7 +3925,7 @@ export default class CellGrid extends Control {
 			);
 		} else {
 			const announceKey =
-				state.indicatorAction === "move"
+				state.indicatorAction === "Move"
 					? "CELLGRID_A11Y_INDICATOR_MOVE"
 					: "CELLGRID_A11Y_INDICATOR_BLOCKED";
 			this._announce(announceKey, logical.column, logical.row);
@@ -3975,7 +3972,7 @@ export default class CellGrid extends Control {
 		const state = this._keyboardDragState;
 		if (!state) return;
 
-		if (state.indicatorAction === "blocked") {
+		if (state.indicatorAction === "Blocked") {
 			this._announce(
 				"CELLGRID_A11Y_INDICATOR_BLOCKED",
 				state.indicatorCol,
@@ -3994,7 +3991,7 @@ export default class CellGrid extends Control {
 		const draggedSpans = this._getSpansForRotation(draggedItem, tentativeRotation);
 		// Source and destination are the same frame: a keyboard drag walks
 		// inside the frame it was picked up in.
-		const frameParent = this._getStackParentItem(draggedItem);
+		const frameParent = this._getNestParentItem(draggedItem);
 		const frameKey = this._frameKey(frameParent);
 		const resolved = this._resolveDropAction(
 			draggedItem,
@@ -4004,7 +4001,7 @@ export default class CellGrid extends Control {
 			frameParent,
 		);
 
-		if (resolved.action === "blocked") {
+		if (resolved.action === "Blocked") {
 			this._cancelKeyboardDrag(keyboardEvent);
 			this.fireDrop({
 				draggedItem,
@@ -4018,7 +4015,7 @@ export default class CellGrid extends Control {
 				targetRow: targetRow,
 				occupyingItems: resolved.occupyingItems,
 				displacedPlacements: [],
-				action: "blocked",
+				action: "Blocked",
 				result: {
 					success: false,
 					reason: "Target position is occupied",
@@ -4047,7 +4044,7 @@ export default class CellGrid extends Control {
 
 		if (!allowed) {
 			result = { success: false, reason: "Denied by consumer" };
-		} else if (resolved.action === "move") {
+		} else if (resolved.action === "Move") {
 			if (this.getDragDropAutoUpdate()) {
 				// Not invalidate-suppressed: a rotation dropped at its own anchor
 				// changes no column/row, so this write is the only invalidation.
@@ -4178,7 +4175,7 @@ export default class CellGrid extends Control {
 		const newRow = Math.max(1, state.proposedRowSpan + dRow);
 		const result = this._validateResize(state.item, newCol, newRow);
 		if (!result.fits) {
-			// Mirror pointer-drag behaviour: paint the indicator in "blocked"
+			// Mirror pointer-drag behaviour: paint the indicator in "Blocked"
 			// state at the current valid footprint so keyboard users get the
 			// same visual feedback the mouse path provides while the cursor
 			// sits on a blocked target. State is not advanced; Space commits
@@ -4189,12 +4186,12 @@ export default class CellGrid extends Control {
 				state.proposedRowSpan,
 			);
 			this._showDropIndicatorIn(
-				this._getStackParentItem(state.item),
+				this._getNestParentItem(state.item),
 				state.item.getColumn(),
 				state.item.getRow(),
 				blockedVisual.columnSpan,
 				blockedVisual.rowSpan,
-				"blocked",
+				"Blocked",
 				[],
 			);
 			this._announce("CELLGRID_A11Y_RESIZE_BLOCKED");
@@ -4204,12 +4201,12 @@ export default class CellGrid extends Control {
 		state.proposedRowSpan = newRow;
 		const visual = this._visualSpansFor(state.item, newCol, newRow);
 		this._showDropIndicatorIn(
-			this._getStackParentItem(state.item),
+			this._getNestParentItem(state.item),
 			state.item.getColumn(),
 			state.item.getRow(),
 			visual.columnSpan,
 			visual.rowSpan,
-			"move",
+			"Move",
 			[],
 		);
 		this._announce("CELLGRID_A11Y_RESIZE_CHANGED", newCol, newRow);
@@ -4257,7 +4254,7 @@ export default class CellGrid extends Control {
 		// tentative position, nudge the indicator to a nearby empty cell
 		// within `rotationNearestFitCap`. NearestFit-only by design;
 		// Strict forbids silent repositioning.
-		if (resolved.action === "blocked" && this.getPlacementMode() === "NearestFit") {
+		if (resolved.action === "Blocked" && this.getPlacementMode() === "NearestFit") {
 			const shifted = findNearestFreePosition({
 				columnSpan: newSpans.columnSpan,
 				rowSpan: newSpans.rowSpan,

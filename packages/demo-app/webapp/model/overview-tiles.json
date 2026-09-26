@@ -41,9 +41,9 @@
 			"target": "gridvisCellGrid"
 		},
 		{
-			"title": "CellGrid (nested stacking)",
+			"title": "CellGrid (nesting)",
 			"description": "Pack and unpack handling units across nested inner grids, with backend gating",
-			"target": "gridvisCellGridStacking"
+			"target": "gridvisCellGridNesting"
 		},
 		{
 			"title": "CellGrid (OData V4 / EWM)",
@@ -57,7 +57,7 @@
 		},
 		{
 			"title": "CompartmentGrid",
-			"description": "Logical-position segment grid with spans, start corner, and two-way key selection",
+			"description": "Logical-position compartment grid with spans, start corner, and two-way key selection",
 			"target": "gridvisCompartmentGrid"
 		},
 		{

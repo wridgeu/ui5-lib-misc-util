@@ -5,7 +5,7 @@ import { CSSSize } from "sap/ui/core/library";
 import CornerShape from "ui5/misc/util/gridvis/CornerShape";
 import { TextAlign } from "sap/ui/core/library";
 import { cssgrid } from "sap/ui/layout/library";
-import Design from "ui5/misc/util/gridvis/Design";
+import Accent from "ui5/misc/util/gridvis/Accent";
 import Control from "sap/ui/core/Control";
 import { PropertyBindingInfo } from "sap/ui/base/ManagedObject";
 import { AggregationBindingInfo } from "sap/ui/base/ManagedObject";
@@ -63,9 +63,9 @@ declare module "./BasicCellGrid" {
         gap?: CSSSize | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Visual-design variant for the container surface.
+         * Accent variant for the container surface.
          */
-        design?: Design | PropertyBindingInfo | `{${string}}`;
+        accent?: Accent | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Whether drag-and-drop is enabled. Flipping this to `false`
@@ -80,7 +80,7 @@ declare module "./BasicCellGrid" {
         
         Signature: `(draggedItem, column, row, occupyingItems) => boolean`.
         Returns true to allow or false to block. When blocked, the
-        indicator shows "blocked". The dropRequested event still fires
+        indicator shows "Blocked". The dropRequested event still fires
         for event-based handling.
         
         `occupyingItems` lists the items already inside the drop
@@ -108,7 +108,7 @@ declare module "./BasicCellGrid" {
         /**
          * Whether to show a debug grid overlay visualizing all cell positions
          */
-        showGrid?: boolean | PropertyBindingInfo | `{${string}}`;
+        showDebugGrid?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Custom header content. When non-empty, overrides the default
@@ -472,30 +472,30 @@ declare module "./BasicCellGrid" {
          */
         setGap(gap: CSSSize): this;
 
-        // property: design
+        // property: accent
 
         /**
-         * Gets current value of property "design".
+         * Gets current value of property "accent".
          *
-         * Visual-design variant for the container surface.
+         * Accent variant for the container surface.
          *
          * Default value is: "Grey"
-         * @returns Value of property "design"
+         * @returns Value of property "accent"
          */
-        getDesign(): Design;
+        getAccent(): Accent;
 
         /**
-         * Sets a new value for property "design".
+         * Sets a new value for property "accent".
          *
-         * Visual-design variant for the container surface.
+         * Accent variant for the container surface.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
          * Default value is: "Grey"
-         * @param [design="Grey"] New value for property "design"
+         * @param [accent="Grey"] New value for property "accent"
          * @returns Reference to "this" in order to allow method chaining
          */
-        setDesign(design: Design): this;
+        setAccent(accent: Accent): this;
 
         // property: dragDropEnabled
 
@@ -536,7 +536,7 @@ declare module "./BasicCellGrid" {
         
         Signature: `(draggedItem, column, row, occupyingItems) => boolean`.
         Returns true to allow or false to block. When blocked, the
-        indicator shows "blocked". The dropRequested event still fires
+        indicator shows "Blocked". The dropRequested event still fires
         for event-based handling.
         
         `occupyingItems` lists the items already inside the drop
@@ -555,7 +555,7 @@ declare module "./BasicCellGrid" {
         
         Signature: `(draggedItem, column, row, occupyingItems) => boolean`.
         Returns true to allow or false to block. When blocked, the
-        indicator shows "blocked". The dropRequested event still fires
+        indicator shows "Blocked". The dropRequested event still fires
         for event-based handling.
         
         `occupyingItems` lists the items already inside the drop
@@ -635,30 +635,30 @@ declare module "./BasicCellGrid" {
          */
         setDragDropAutoUpdate(dragDropAutoUpdate: boolean): this;
 
-        // property: showGrid
+        // property: showDebugGrid
 
         /**
-         * Gets current value of property "showGrid".
+         * Gets current value of property "showDebugGrid".
          *
          * Whether to show a debug grid overlay visualizing all cell positions
          *
          * Default value is: false
-         * @returns Value of property "showGrid"
+         * @returns Value of property "showDebugGrid"
          */
-        getShowGrid(): boolean;
+        getShowDebugGrid(): boolean;
 
         /**
-         * Sets a new value for property "showGrid".
+         * Sets a new value for property "showDebugGrid".
          *
          * Whether to show a debug grid overlay visualizing all cell positions
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
          * Default value is: false
-         * @param [showGrid=false] New value for property "showGrid"
+         * @param [showDebugGrid=false] New value for property "showDebugGrid"
          * @returns Reference to "this" in order to allow method chaining
          */
-        setShowGrid(showGrid: boolean): this;
+        setShowDebugGrid(showDebugGrid: boolean): this;
 
         // aggregation: header
 

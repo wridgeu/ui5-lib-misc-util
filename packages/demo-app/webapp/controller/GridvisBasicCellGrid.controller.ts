@@ -48,10 +48,10 @@ export default class GridvisBasicCellGrid extends BaseController {
 		gap: "0.25rem",
 		dragDropEnabled: true,
 		dropSwapEnabled: true,
-		showGrid: false,
+		showDebugGrid: false,
 		noDropZoneMode: "",
 		cornerShape: "Rounded",
-		design: "Grey",
+		accent: "Grey",
 		title: "",
 		subtitle: "",
 		scenario: "",
@@ -296,10 +296,10 @@ export default class GridvisBasicCellGrid extends BaseController {
 		}
 	}
 
-	public onDesignChange(event: Select$ChangeEvent): void {
+	public onAccentChange(event: Select$ChangeEvent): void {
 		const selectedItem = event.getParameter("selectedItem");
 		if (!selectedItem) return;
-		this.logEvent(`Design changed to: ${selectedItem.getKey()}`);
+		this.logEvent(`Accent changed to: ${selectedItem.getKey()}`);
 	}
 
 	public onScenarioPresetChange(event: Select$ChangeEvent): void {

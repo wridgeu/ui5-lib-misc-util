@@ -6,7 +6,7 @@ import { CSSSize } from "sap/ui/core/library";
 import CornerShape from "ui5/misc/util/gridvis/CornerShape";
 import { TextAlign } from "sap/ui/core/library";
 import { cssgrid } from "sap/ui/layout/library";
-import Design from "ui5/misc/util/gridvis/Design";
+import Accent from "ui5/misc/util/gridvis/Accent";
 import SwapMode from "ui5/misc/util/gridvis/cellgrid/SwapMode";
 import PlacementMode from "ui5/misc/util/gridvis/cellgrid/PlacementMode";
 import Control from "sap/ui/core/Control";
@@ -26,7 +26,7 @@ declare module "./CellGrid" {
         identity in the consumer's model. Reported as
         `targetParentKey` / `sourceParentKey` for root-frame drops,
         so a commit can name its destination without the key being
-        plumbed out of band. An item whose `stackParentKey` names
+        plumbed out of band. An item whose `parentKey` names
         this value resolves to the root frame.
          */
         key?: string | PropertyBindingInfo;
@@ -116,9 +116,9 @@ declare module "./CellGrid" {
         gap?: CSSSize | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Visual-design variant for the container surface.
+         * Accent variant for the container surface.
          */
-        design?: Design | PropertyBindingInfo | `{${string}}`;
+        accent?: Accent | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Rotation in degrees (Rotation.None=0, Rotation.Quarter=90, Rotation.Half=180, Rotation.ThreeQuarter=270)
@@ -174,7 +174,7 @@ declare module "./CellGrid" {
         /**
          * Whether to show a debug grid overlay visualizing all cell positions
          */
-        showGrid?: boolean | PropertyBindingInfo | `{${string}}`;
+        showDebugGrid?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Whether the control writes item state automatically after a successful
@@ -197,8 +197,8 @@ declare module "./CellGrid" {
         Signature:
         `(draggedItem, column, row, occupyingItems, displacedPlacements) => boolean`.
         Returns true to allow or false to block. When blocked, the
-        indicator shows "blocked". For mouse drops the dropRequested
-        event still fires with `action: "blocked"`; a blocked keyboard
+        indicator shows "Blocked". For mouse drops the dropRequested
+        event still fires with `action: "Blocked"`; a blocked keyboard
         drop only announces and keeps the drag active.
         
         `occupyingItems` lists the items already inside the drop
@@ -208,7 +208,7 @@ declare module "./CellGrid" {
         when the resolved action is a swap, empty otherwise.
         
         `column` and `row` are relative to the *destination frame*,
-        which with stacking enabled is not always the root grid: a
+        which with nesting enabled is not always the root grid: a
         drop into a container's inner grid reports that container's
         inner coordinates, so an inner `(2,1)` and a root `(2,1)` are
         indistinguishable here. The filter is not told which frame it
@@ -308,10 +308,10 @@ declare module "./CellGrid" {
         /**
          * Fired after a drop action has been processed (or denied). The
         `result` payload reports `success: true` for committed move,
-        swap, stack, and unstack actions; `success: false` for blocked
+        swap, nest, and unnest actions; `success: false` for blocked
         actions and consumer denials. The drop's intended action mirrors
-        the preceding `dropRequested` payload: `"move"`, `"swap"`,
-        `"stack"`, `"unstack"`, or `"blocked"`.
+        the preceding `dropRequested` payload: `"Move"`, `"Swap"`,
+        `"Nest"`, `"Unnest"`, or `"Blocked"`.
          */
         drop?: (event: CellGrid$DropEvent) => void;
 
@@ -358,7 +358,7 @@ declare module "./CellGrid" {
         identity in the consumer's model. Reported as
         `targetParentKey` / `sourceParentKey` for root-frame drops,
         so a commit can name its destination without the key being
-        plumbed out of band. An item whose `stackParentKey` names
+        plumbed out of band. An item whose `parentKey` names
         this value resolves to the root frame.
          *
          * Default value is: ""
@@ -373,7 +373,7 @@ declare module "./CellGrid" {
         identity in the consumer's model. Reported as
         `targetParentKey` / `sourceParentKey` for root-frame drops,
         so a commit can name its destination without the key being
-        plumbed out of band. An item whose `stackParentKey` names
+        plumbed out of band. An item whose `parentKey` names
         this value resolves to the root frame.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
@@ -717,30 +717,30 @@ declare module "./CellGrid" {
          */
         setGap(gap: CSSSize): this;
 
-        // property: design
+        // property: accent
 
         /**
-         * Gets current value of property "design".
+         * Gets current value of property "accent".
          *
-         * Visual-design variant for the container surface.
+         * Accent variant for the container surface.
          *
          * Default value is: "Grey"
-         * @returns Value of property "design"
+         * @returns Value of property "accent"
          */
-        getDesign(): Design;
+        getAccent(): Accent;
 
         /**
-         * Sets a new value for property "design".
+         * Sets a new value for property "accent".
          *
-         * Visual-design variant for the container surface.
+         * Accent variant for the container surface.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
          * Default value is: "Grey"
-         * @param [design="Grey"] New value for property "design"
+         * @param [accent="Grey"] New value for property "accent"
          * @returns Reference to "this" in order to allow method chaining
          */
-        setDesign(design: Design): this;
+        setAccent(accent: Accent): this;
 
         // property: rotation
 
@@ -934,30 +934,30 @@ declare module "./CellGrid" {
          */
         setShowSwapDestination(showSwapDestination: boolean): this;
 
-        // property: showGrid
+        // property: showDebugGrid
 
         /**
-         * Gets current value of property "showGrid".
+         * Gets current value of property "showDebugGrid".
          *
          * Whether to show a debug grid overlay visualizing all cell positions
          *
          * Default value is: false
-         * @returns Value of property "showGrid"
+         * @returns Value of property "showDebugGrid"
          */
-        getShowGrid(): boolean;
+        getShowDebugGrid(): boolean;
 
         /**
-         * Sets a new value for property "showGrid".
+         * Sets a new value for property "showDebugGrid".
          *
          * Whether to show a debug grid overlay visualizing all cell positions
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
          * Default value is: false
-         * @param [showGrid=false] New value for property "showGrid"
+         * @param [showDebugGrid=false] New value for property "showDebugGrid"
          * @returns Reference to "this" in order to allow method chaining
          */
-        setShowGrid(showGrid: boolean): this;
+        setShowDebugGrid(showDebugGrid: boolean): this;
 
         // property: dragDropAutoUpdate
 
@@ -1013,8 +1013,8 @@ declare module "./CellGrid" {
         Signature:
         `(draggedItem, column, row, occupyingItems, displacedPlacements) => boolean`.
         Returns true to allow or false to block. When blocked, the
-        indicator shows "blocked". For mouse drops the dropRequested
-        event still fires with `action: "blocked"`; a blocked keyboard
+        indicator shows "Blocked". For mouse drops the dropRequested
+        event still fires with `action: "Blocked"`; a blocked keyboard
         drop only announces and keeps the drag active.
         
         `occupyingItems` lists the items already inside the drop
@@ -1024,7 +1024,7 @@ declare module "./CellGrid" {
         when the resolved action is a swap, empty otherwise.
         
         `column` and `row` are relative to the *destination frame*,
-        which with stacking enabled is not always the root grid: a
+        which with nesting enabled is not always the root grid: a
         drop into a container's inner grid reports that container's
         inner coordinates, so an inner `(2,1)` and a root `(2,1)` are
         indistinguishable here. The filter is not told which frame it
@@ -1045,8 +1045,8 @@ declare module "./CellGrid" {
         Signature:
         `(draggedItem, column, row, occupyingItems, displacedPlacements) => boolean`.
         Returns true to allow or false to block. When blocked, the
-        indicator shows "blocked". For mouse drops the dropRequested
-        event still fires with `action: "blocked"`; a blocked keyboard
+        indicator shows "Blocked". For mouse drops the dropRequested
+        event still fires with `action: "Blocked"`; a blocked keyboard
         drop only announces and keeps the drag active.
         
         `occupyingItems` lists the items already inside the drop
@@ -1056,7 +1056,7 @@ declare module "./CellGrid" {
         when the resolved action is a swap, empty otherwise.
         
         `column` and `row` are relative to the *destination frame*,
-        which with stacking enabled is not always the root grid: a
+        which with nesting enabled is not always the root grid: a
         drop into a container's inner grid reports that container's
         inner coordinates, so an inner `(2,1)` and a root `(2,1)` are
         indistinguishable here. The filter is not told which frame it
@@ -1769,13 +1769,13 @@ declare module "./CellGrid" {
          * @param [mParameters.occupyingItems] Items occupying the target area within the destination frame.
          * @param [mParameters.action] The action the drop resolved to.
         
-        - `"move"`: within-frame move, no occupancy collision.
-        - `"swap"`: within-frame swap with an occupant.
-        - `"stack"`: cross-frame drop into a different container's inner grid.
-        - `"unstack"`: cross-frame drop back into the root frame.
-        - `"blocked"`: no commit (atomic target, cycle, dropFilter veto, or unresolved swap).
+        - `"Move"`: within-frame move, no occupancy collision.
+        - `"Swap"`: within-frame swap with an occupant.
+        - `"Nest"`: cross-frame drop into a different container's inner grid.
+        - `"Unnest"`: cross-frame drop back into the root frame.
+        - `"Blocked"`: no commit (atomic target, cycle, dropFilter veto, or unresolved swap).
          * @param [mParameters.displacedPlacements] Planned destinations for each displaced item when `action`
-        is `"swap"`, or a `"stack"` / `"unstack"` onto a taken cell
+        is `"Swap"`, or a `"Nest"` / `"Unnest"` onto a taken cell
         that resolved as an exchange. Order matches
         `occupyingItems`. Empty otherwise.
          * @param [mParameters.browserEvent] The native event that originated this action. `DragEvent`
@@ -1792,10 +1792,10 @@ declare module "./CellGrid" {
          *
          * Fired after a drop action has been processed (or denied). The
         `result` payload reports `success: true` for committed move,
-        swap, stack, and unstack actions; `success: false` for blocked
+        swap, nest, and unnest actions; `success: false` for blocked
         actions and consumer denials. The drop's intended action mirrors
-        the preceding `dropRequested` payload: `"move"`, `"swap"`,
-        `"stack"`, `"unstack"`, or `"blocked"`.
+        the preceding `dropRequested` payload: `"Move"`, `"Swap"`,
+        `"Nest"`, `"Unnest"`, or `"Blocked"`.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "CellGrid" itself.
@@ -1812,10 +1812,10 @@ declare module "./CellGrid" {
          *
          * Fired after a drop action has been processed (or denied). The
         `result` payload reports `success: true` for committed move,
-        swap, stack, and unstack actions; `success: false` for blocked
+        swap, nest, and unnest actions; `success: false` for blocked
         actions and consumer denials. The drop's intended action mirrors
-        the preceding `dropRequested` payload: `"move"`, `"swap"`,
-        `"stack"`, `"unstack"`, or `"blocked"`.
+        the preceding `dropRequested` payload: `"Move"`, `"Swap"`,
+        `"Nest"`, `"Unnest"`, or `"Blocked"`.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "CellGrid" itself.
@@ -1833,10 +1833,10 @@ declare module "./CellGrid" {
          *
          * Fired after a drop action has been processed (or denied). The
         `result` payload reports `success: true` for committed move,
-        swap, stack, and unstack actions; `success: false` for blocked
+        swap, nest, and unnest actions; `success: false` for blocked
         actions and consumer denials. The drop's intended action mirrors
-        the preceding `dropRequested` payload: `"move"`, `"swap"`,
-        `"stack"`, `"unstack"`, or `"blocked"`.
+        the preceding `dropRequested` payload: `"Move"`, `"Swap"`,
+        `"Nest"`, `"Unnest"`, or `"Blocked"`.
          *
          * The passed function and listener object must match the ones used for event registration.
          *
@@ -1851,10 +1851,10 @@ declare module "./CellGrid" {
          *
          * Fired after a drop action has been processed (or denied). The
         `result` payload reports `success: true` for committed move,
-        swap, stack, and unstack actions; `success: false` for blocked
+        swap, nest, and unnest actions; `success: false` for blocked
         actions and consumer denials. The drop's intended action mirrors
-        the preceding `dropRequested` payload: `"move"`, `"swap"`,
-        `"stack"`, `"unstack"`, or `"blocked"`.
+        the preceding `dropRequested` payload: `"Move"`, `"Swap"`,
+        `"Nest"`, `"Unnest"`, or `"Blocked"`.
          *
          * @param parameters Parameters to pass along with the event
          * @param [mParameters.draggedItem] The item that was dragged
@@ -2314,17 +2314,17 @@ declare module "./CellGrid" {
         /**
          * The action the drop resolved to.
         
-        - `"move"`: within-frame move, no occupancy collision.
-        - `"swap"`: within-frame swap with an occupant.
-        - `"stack"`: cross-frame drop into a different container's inner grid.
-        - `"unstack"`: cross-frame drop back into the root frame.
-        - `"blocked"`: no commit (atomic target, cycle, dropFilter veto, or unresolved swap).
+        - `"Move"`: within-frame move, no occupancy collision.
+        - `"Swap"`: within-frame swap with an occupant.
+        - `"Nest"`: cross-frame drop into a different container's inner grid.
+        - `"Unnest"`: cross-frame drop back into the root frame.
+        - `"Blocked"`: no commit (atomic target, cycle, dropFilter veto, or unresolved swap).
          */
         action?: DropAction;
 
         /**
          * Planned destinations for each displaced item when `action`
-        is `"swap"`, or a `"stack"` / `"unstack"` onto a taken cell
+        is `"Swap"`, or a `"Nest"` / `"Unnest"` onto a taken cell
         that resolved as an exchange. Order matches
         `occupyingItems`. Empty otherwise.
          */
@@ -2341,10 +2341,10 @@ declare module "./CellGrid" {
      * Interface describing the parameters of CellGrid's 'drop' event.
      * Fired after a drop action has been processed (or denied). The
     `result` payload reports `success: true` for committed move,
-    swap, stack, and unstack actions; `success: false` for blocked
+    swap, nest, and unnest actions; `success: false` for blocked
     actions and consumer denials. The drop's intended action mirrors
-    the preceding `dropRequested` payload: `"move"`, `"swap"`,
-    `"stack"`, `"unstack"`, or `"blocked"`.
+    the preceding `dropRequested` payload: `"Move"`, `"Swap"`,
+    `"Nest"`, `"Unnest"`, or `"Blocked"`.
      */
     export interface CellGrid$DropEventParameters {
 
@@ -2627,10 +2627,10 @@ declare module "./CellGrid" {
      * Type describing the CellGrid's 'drop' event.
      * Fired after a drop action has been processed (or denied). The
     `result` payload reports `success: true` for committed move,
-    swap, stack, and unstack actions; `success: false` for blocked
+    swap, nest, and unnest actions; `success: false` for blocked
     actions and consumer denials. The drop's intended action mirrors
-    the preceding `dropRequested` payload: `"move"`, `"swap"`,
-    `"stack"`, `"unstack"`, or `"blocked"`.
+    the preceding `dropRequested` payload: `"Move"`, `"Swap"`,
+    `"Nest"`, `"Unnest"`, or `"Blocked"`.
      */
     export type CellGrid$DropEvent = Event<CellGrid$DropEventParameters>;
 

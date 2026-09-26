@@ -801,7 +801,7 @@ QUnit.test(
 QUnit.module("BasicCellGrid drop indicator");
 
 QUnit.test(
-	"_updateDropIndicator with 'move' paints --valid modifier on the indicator DOM",
+	"_updateDropIndicator with 'Move' paints --valid modifier on the indicator DOM",
 	async (assert: Assert) => {
 		const item = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
 		const t = new BasicCellGrid({ columns: 3, rows: 3, dragDropEnabled: true, items: [item] });
@@ -818,7 +818,7 @@ QUnit.test(
 					draggedItem: BasicCellGridItem,
 				): void;
 			}
-		)._updateDropIndicator("move", 2, 2, [], item);
+		)._updateDropIndicator("Move", 2, 2, [], item);
 
 		const root = t.getDomRef()!;
 		const indicator = root.querySelector(
@@ -850,8 +850,8 @@ QUnit.test("_updateDropIndicator repositioning swaps modifier class", async (ass
 		): void;
 	};
 
-	api._updateDropIndicator("move", 2, 2, [], item);
-	api._updateDropIndicator("swap", 3, 2, [], item);
+	api._updateDropIndicator("Move", 2, 2, [], item);
+	api._updateDropIndicator("Swap", 3, 2, [], item);
 
 	const indicator = t
 		.getDomRef()!
@@ -885,7 +885,7 @@ QUnit.test("_clearDropIndicator hides the renderer-emitted indicator", async (as
 		"indicator starts hidden via --hidden class",
 	);
 
-	api._updateDropIndicator("move", 2, 2, [], item);
+	api._updateDropIndicator("Move", 2, 2, [], item);
 	assert.notOk(
 		indicator.classList.contains("ui5MiscUtilBasicCellGridDropIndicator--hidden"),
 		"--hidden cleared after _updateDropIndicator",
@@ -927,13 +927,13 @@ QUnit.test(
 			): void;
 		};
 		const indicator = t.getDomRef("dropIndicator") as HTMLElement;
-		api._updateDropIndicator("move", 2, 2, [], item);
+		api._updateDropIndicator("Move", 2, 2, [], item);
 		assert.strictEqual(indicator.textContent, "A", "indicator text from the first bundle");
 		assert.strictEqual(announced.at(-1), "A", "announcement from the first bundle");
 
 		// A locale change makes Lib return the bundle for the new locale.
 		bundleFor.returns({ getText: () => "B" } as unknown as ResourceBundle);
-		api._updateDropIndicator("move", 3, 2, [], item);
+		api._updateDropIndicator("Move", 3, 2, [], item);
 		assert.strictEqual(indicator.textContent, "B", "indicator text from the current bundle");
 		assert.strictEqual(announced.at(-1), "B", "announcement from the current bundle");
 
@@ -1023,7 +1023,7 @@ QUnit.test(
 	},
 );
 
-QUnit.test("dropFilter returning false forces action='blocked'", async (assert: Assert) => {
+QUnit.test("dropFilter returning false forces action='Blocked'", async (assert: Assert) => {
 	const item = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
 	const t = new BasicCellGrid({
 		columns: 3,
@@ -1077,7 +1077,7 @@ QUnit.test("dropFilter returning false forces action='blocked'", async (assert: 
 
 	const state = (t as unknown as { _dropIndicatorState: { action: string } | undefined })
 		._dropIndicatorState;
-	assert.strictEqual(state?.action, "blocked", "filter vetoes col=2 via _onDragOver");
+	assert.strictEqual(state?.action, "Blocked", "filter vetoes col=2 via _onDragOver");
 
 	t.destroy();
 });
@@ -1117,7 +1117,7 @@ function simulateDrop(
 	targetCol: number,
 	targetRow: number,
 	occupyingItems: BasicCellGridItem[] = [],
-	action: DropAction = "move",
+	action: DropAction = "Move",
 ): void {
 	// Prime the drop indicator state (normally set by _onDragOver)
 	(
@@ -1154,7 +1154,7 @@ function simulateDrop(
 // Tests
 // ---------------------------------------------------------------------------
 
-QUnit.test("drop 'move' mutates item position (auto-commit)", async (assert: Assert) => {
+QUnit.test("drop 'Move' mutates item position (auto-commit)", async (assert: Assert) => {
 	const item = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
 	const t = new BasicCellGrid({ columns: 3, rows: 3, dragDropEnabled: true, items: [item] });
 	t.placeAt("qunit-fixture");
@@ -1168,7 +1168,7 @@ QUnit.test("drop 'move' mutates item position (auto-commit)", async (assert: Ass
 	t.destroy();
 });
 
-QUnit.test("drop 'swap' exchanges positions of dragged and occupant", async (assert: Assert) => {
+QUnit.test("drop 'Swap' exchanges positions of dragged and occupant", async (assert: Assert) => {
 	const a = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
 	const b = new BasicCellGridItem({ key: "B", column: 2, row: 1 });
 	const t = new BasicCellGrid({
@@ -1181,7 +1181,7 @@ QUnit.test("drop 'swap' exchanges positions of dragged and occupant", async (ass
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 
-	simulateDrop(t, a, 2, 1, [b], "swap");
+	simulateDrop(t, a, 2, 1, [b], "Swap");
 
 	assert.strictEqual(a.getColumn(), 2, "A moved to col 2");
 	assert.strictEqual(a.getRow(), 1, "A stayed at row 1");
@@ -1210,7 +1210,7 @@ QUnit.test("dropRequested preventDefault skips the commit", async (assert: Asser
 });
 
 QUnit.test(
-	"drop event fires with result.success=false when action='blocked'",
+	"drop event fires with result.success=false when action='Blocked'",
 	async (assert: Assert) => {
 		const item = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
 		const t = new BasicCellGrid({
@@ -1227,7 +1227,7 @@ QUnit.test(
 			dropPayload = e.getParameters() as unknown as Record<string, unknown>;
 		});
 
-		simulateDrop(t, item, 2, 2, [], "blocked");
+		simulateDrop(t, item, 2, 2, [], "Blocked");
 
 		assert.ok(dropPayload, "drop fired");
 		assert.strictEqual(
@@ -1265,7 +1265,7 @@ QUnit.test(
 			dropPayload = e.getParameters() as unknown as Record<string, unknown>;
 		});
 
-		simulateDrop(t, a, 2, 1, [b], "swap");
+		simulateDrop(t, a, 2, 1, [b], "Swap");
 
 		assert.ok(dropPayload, "drop fired");
 		assert.strictEqual(dropPayload!.sourceColumn, 1, "sourceColumn");
@@ -1322,7 +1322,7 @@ QUnit.test("false leaves a swap uncommitted on both items", async (assert: Asser
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 
-	simulateDrop(t, a, 2, 1, [b], "swap");
+	simulateDrop(t, a, 2, 1, [b], "Swap");
 
 	assert.strictEqual(a.getColumn(), 1, "Dragged item untouched");
 	assert.strictEqual(b.getColumn(), 2, "Displaced occupant untouched");
@@ -1330,16 +1330,16 @@ QUnit.test("false leaves a swap uncommitted on both items", async (assert: Asser
 });
 
 // The `true` side needs no case of its own: it is the property default, so
-// "drop 'swap' exchanges positions of dragged and occupant" above already
+// "drop 'Swap' exchanges positions of dragged and occupant" above already
 // runs this exact geometry through the committing path.
 
-QUnit.module("BasicCellGrid - present");
+QUnit.module("BasicCellGrid - visible");
 
-QUnit.test("a non-present item is absent from the grid", async (assert: Assert) => {
+QUnit.test("an invisible item is absent from the grid", async (assert: Assert) => {
 	const placed = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
 	// Binds the same cell as `placed`, because validateProperty turned its
 	// null position into the property default.
-	const unplaced = new BasicCellGridItem({ key: "B", column: 1, row: 1, present: false });
+	const unplaced = new BasicCellGridItem({ key: "B", column: 1, row: 1, visible: false });
 	const t = new BasicCellGrid({
 		columns: 3,
 		rows: 3,
@@ -1351,9 +1351,9 @@ QUnit.test("a non-present item is absent from the grid", async (assert: Assert) 
 	await nextUIUpdate();
 
 	assert.strictEqual(unplaced.getDomRef(), null, "Not rendered");
-	assert.ok(placed.getDomRef(), "The present item sharing its cell still renders");
+	assert.ok(placed.getDomRef(), "The visible item sharing its cell still renders");
 	const cells = (t.getDomRef() as HTMLElement).querySelectorAll(".ui5MiscUtilBasicCellGridCell");
-	assert.strictEqual(cells.length, 1, "Only the present item takes a cell");
+	assert.strictEqual(cells.length, 1, "Only the visible item takes a cell");
 	assert.strictEqual(
 		(placed.getDomRef() as HTMLElement).getAttribute("aria-setsize"),
 		"1",
@@ -1362,9 +1362,9 @@ QUnit.test("a non-present item is absent from the grid", async (assert: Assert) 
 	t.destroy();
 });
 
-QUnit.test("arrow navigation steps over a non-present item", async (assert: Assert) => {
+QUnit.test("arrow navigation steps over an invisible item", async (assert: Assert) => {
 	const a = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
-	const gap = new BasicCellGridItem({ key: "GAP", column: 2, row: 1, present: false });
+	const gap = new BasicCellGridItem({ key: "GAP", column: 2, row: 1, visible: false });
 	const c = new BasicCellGridItem({ key: "C", column: 3, row: 1 });
 	const t = new BasicCellGrid({ columns: 3, rows: 1, items: [a, gap, c] });
 	t.placeAt("qunit-fixture");
@@ -1383,9 +1383,9 @@ QUnit.test("arrow navigation steps over a non-present item", async (assert: Asse
 	t.destroy();
 });
 
-QUnit.test("a non-present item is not a drop occupant", async (assert: Assert) => {
+QUnit.test("an invisible item is not a drop occupant", async (assert: Assert) => {
 	const dragged = new BasicCellGridItem({ key: "A", column: 3, row: 3 });
-	const unplaced = new BasicCellGridItem({ key: "B", column: 1, row: 1, present: false });
+	const unplaced = new BasicCellGridItem({ key: "B", column: 1, row: 1, visible: false });
 	const t = new BasicCellGrid({
 		columns: 3,
 		rows: 3,
@@ -1434,7 +1434,7 @@ QUnit.test("swap 1x1 onto TOP of 1x2 occupant (shifted anchor required)", (asser
 	});
 
 	const resolved = (t as unknown as ResolveApi)._resolveDropAction(small, 3, 1);
-	assert.strictEqual(resolved.action, "swap", "resolves to swap");
+	assert.strictEqual(resolved.action, "Swap", "resolves to swap");
 	assert.deepEqual(
 		resolved.swapPos,
 		{ column: 3, row: 2 },
@@ -1457,7 +1457,7 @@ QUnit.test("swap 1x1 onto BOTTOM of 1x2 occupant (literal anchor-swap)", (assert
 	});
 
 	const resolved = (t as unknown as ResolveApi)._resolveDropAction(small, 3, 3);
-	assert.strictEqual(resolved.action, "swap");
+	assert.strictEqual(resolved.action, "Swap");
 	assert.deepEqual(resolved.swapPos, { column: 3, row: 1 }, "occupant takes source anchor");
 
 	t.destroy();
@@ -1477,7 +1477,7 @@ QUnit.test("swap 1x1 onto LEFT of 2x1 occupant (horizontal shifted anchor)", (as
 	});
 
 	const resolved = (t as unknown as ResolveApi)._resolveDropAction(small, 2, 1);
-	assert.strictEqual(resolved.action, "swap");
+	assert.strictEqual(resolved.action, "Swap");
 	assert.deepEqual(
 		resolved.swapPos,
 		{ column: 3, row: 1 },
@@ -1493,7 +1493,7 @@ QUnit.test("same-span swap: literal anchor-swap returns source as swapPos", (ass
 	const t = new BasicCellGrid({ columns: 3, rows: 1, dropSwapEnabled: true, items: [a, b] });
 
 	const resolved = (t as unknown as ResolveApi)._resolveDropAction(a, 2, 1);
-	assert.strictEqual(resolved.action, "swap");
+	assert.strictEqual(resolved.action, "Swap");
 	assert.deepEqual(resolved.swapPos, { column: 1, row: 1 }, "1x1↔1x1 uses literal anchor");
 
 	t.destroy();
@@ -1514,7 +1514,7 @@ QUnit.test(
 		// an anchor such that its 2x1 footprint contains (1, 1) (source).
 		// Only (1, 1) qualifies; fits (2x1 in row 1 is fine). SHOULD swap.
 		const resolved = (t as unknown as ResolveApi)._resolveDropAction(mid, 2, 2);
-		assert.strictEqual(resolved.action, "swap", "2x1 occupant swaps via row-1 anchor");
+		assert.strictEqual(resolved.action, "Swap", "2x1 occupant swaps via row-1 anchor");
 		assert.deepEqual(resolved.swapPos, { column: 1, row: 1 });
 		t.destroy();
 	},
@@ -1540,7 +1540,7 @@ QUnit.test(
 		const resolved = (t as unknown as ResolveApi)._resolveDropAction(a, 4, 1);
 		assert.strictEqual(
 			resolved.action,
-			"blocked",
+			"Blocked",
 			"occupant cannot fit; collision with other item",
 		);
 		t.destroy();
@@ -1783,7 +1783,7 @@ QUnit.test(
 			title: "MyBasicCellGrid",
 			columns: 3,
 			rows: 3,
-			showGrid: true,
+			showDebugGrid: true,
 			dragDropEnabled: true,
 			items: [a],
 		});
@@ -2151,24 +2151,24 @@ QUnit.test(
 	},
 );
 
-QUnit.module("BasicCellGrid showGrid");
+QUnit.module("BasicCellGrid showDebugGrid");
 
-QUnit.test("showGrid=false does not render debug overlay", async (assert: Assert) => {
+QUnit.test("showDebugGrid=false does not render debug overlay", async (assert: Assert) => {
 	const t = new BasicCellGrid({ columns: 2, rows: 2 });
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 
 	assert.notOk(
 		t.getDomRef()!.querySelector(".ui5MiscUtilBasicCellGridDebugGrid"),
-		"no debug overlay when showGrid is default (false)",
+		"no debug overlay when showDebugGrid is default (false)",
 	);
 	t.destroy();
 });
 
 QUnit.test(
-	"showGrid=true renders debug overlay with one cell per logical position",
+	"showDebugGrid=true renders debug overlay with one cell per logical position",
 	async (assert: Assert) => {
-		const t = new BasicCellGrid({ columns: 3, rows: 2, showGrid: true });
+		const t = new BasicCellGrid({ columns: 3, rows: 2, showDebugGrid: true });
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
@@ -2180,33 +2180,33 @@ QUnit.test(
 	},
 );
 
-QUnit.module("BasicCellGrid design");
+QUnit.module("BasicCellGrid accent");
 
-QUnit.test("design property emits the expected modifier class", async (assert: Assert) => {
-	const t = new BasicCellGrid({ design: "Blue" });
+QUnit.test("accent property emits the expected modifier class", async (assert: Assert) => {
+	const t = new BasicCellGrid({ accent: "Blue" });
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	const shell = () =>
 		t.getDomRef()!.querySelector(".ui5MiscUtilBasicCellGrid__shell") as HTMLElement;
 	assert.ok(
-		shell().classList.contains("ui5MiscUtilBasicCellGrid__shell--design-blue"),
+		shell().classList.contains("ui5MiscUtilBasicCellGrid__shell--accent-blue"),
 		"Blue variant class present on shell",
 	);
-	t.setDesign("Red");
+	t.setAccent("Red");
 	await nextUIUpdate();
 	assert.ok(
-		shell().classList.contains("ui5MiscUtilBasicCellGrid__shell--design-red"),
-		"Red variant class present on shell after setDesign",
+		shell().classList.contains("ui5MiscUtilBasicCellGrid__shell--accent-red"),
+		"Red variant class present on shell after setAccent",
 	);
 	assert.notOk(
-		shell().classList.contains("ui5MiscUtilBasicCellGrid__shell--design-blue"),
+		shell().classList.contains("ui5MiscUtilBasicCellGrid__shell--accent-blue"),
 		"Blue variant class removed after switching to Red",
 	);
 	t.destroy();
 });
 
-QUnit.test("design=None sets border: 0 on the shell", async (assert: Assert) => {
-	const t = new BasicCellGrid({ design: "None" });
+QUnit.test("accent=None sets border: 0 on the shell", async (assert: Assert) => {
+	const t = new BasicCellGrid({ accent: "None" });
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	const shell = t.getDomRef()!.querySelector(".ui5MiscUtilBasicCellGrid__shell") as HTMLElement;
@@ -2221,7 +2221,7 @@ QUnit.test("design=None sets border: 0 on the shell", async (assert: Assert) => 
 QUnit.test(
 	"a colour in --ui5MiscUtilBasicCellGrid-background replaces the Grey gradient and keeps the weave",
 	async (assert: Assert) => {
-		const t = new BasicCellGrid({ design: "Grey" });
+		const t = new BasicCellGrid({ accent: "Grey" });
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
 		(t.getDomRef() as HTMLElement).style.setProperty(
@@ -2315,7 +2315,7 @@ QUnit.test(
 
 		const result = (basicCellGrid as unknown as ResolveApi)._resolveDropAction(a, 2, 1);
 
-		assert.strictEqual(result.action, "blocked", "swap onto locked target is blocked");
+		assert.strictEqual(result.action, "Blocked", "swap onto locked target is blocked");
 
 		basicCellGrid.destroy();
 	},
@@ -2716,12 +2716,12 @@ QUnit.test("header aggregation overrides property-based header", async (assert: 
 	t.destroy();
 });
 
-QUnit.test("design variant class is not on the root wrapper", async (assert: Assert) => {
-	const t = new BasicCellGrid({ design: "Blue" });
+QUnit.test("accent variant class is not on the root wrapper", async (assert: Assert) => {
+	const t = new BasicCellGrid({ accent: "Blue" });
 	const dom = await renderBasicCellGrid(t);
 	assert.notOk(
-		dom.classList.contains("ui5MiscUtilBasicCellGrid--design-blue"),
-		"root wrapper does not carry design variant class",
+		dom.classList.contains("ui5MiscUtilBasicCellGrid--accent-blue"),
+		"root wrapper does not carry accent variant class",
 	);
 	t.destroy();
 });
@@ -2877,9 +2877,9 @@ QUnit.test(
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const warningStub = this.stub(Log, "warning");
 		const ok = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
-		// A null position binds to the property default, so `present` is how
+		// A null position binds to the property default, so `visible` is how
 		// an unplaced item stays off the grid. It must not warn on the way.
-		const absent = new BasicCellGridItem({ key: "B", column: 0, row: 0, present: false });
+		const absent = new BasicCellGridItem({ key: "B", column: 0, row: 0, visible: false });
 		const t = new BasicCellGrid({ columns: 3, rows: 3, items: [ok, absent] });
 		await renderBasicCellGrid(t);
 

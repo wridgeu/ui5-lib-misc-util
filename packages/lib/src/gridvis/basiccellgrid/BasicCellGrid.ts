@@ -146,9 +146,9 @@ export default class BasicCellGrid extends Control {
 				defaultValue: "5rem",
 			},
 			gap: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "0.25rem" },
-			/** Visual-design variant for the container surface. */
-			design: {
-				type: "ui5.misc.util.gridvis.Design",
+			/** Accent variant for the container surface. */
+			accent: {
+				type: "ui5.misc.util.gridvis.Accent",
 				group: "Appearance",
 				defaultValue: "Grey",
 			},
@@ -164,7 +164,7 @@ export default class BasicCellGrid extends Control {
 			 *
 			 * Signature: `(draggedItem, column, row, occupyingItems) => boolean`.
 			 * Returns true to allow or false to block. When blocked, the
-			 * indicator shows "blocked". The dropRequested event still fires
+			 * indicator shows "Blocked". The dropRequested event still fires
 			 * for event-based handling.
 			 *
 			 * `occupyingItems` lists the items already inside the drop
@@ -188,7 +188,7 @@ export default class BasicCellGrid extends Control {
 			 */
 			dragDropAutoUpdate: { type: "boolean", group: "Behavior", defaultValue: true },
 			/** Whether to show a debug grid overlay visualizing all cell positions */
-			showGrid: { type: "boolean", group: "Behavior", defaultValue: false },
+			showDebugGrid: { type: "boolean", group: "Behavior", defaultValue: false },
 		},
 		defaultAggregation: "items",
 		aggregations: {
@@ -421,13 +421,13 @@ export default class BasicCellGrid extends Control {
 	}
 
 	/**
-	 * Items that take part in the grid. A non-present item is excluded
+	 * Items that take part in the grid. An invisible item is excluded
 	 * everywhere at once: rendering, collision occupancy, drop targeting
 	 * and keyboard navigation all read this list, so its index is also the
 	 * index the renderer's roving tabindex uses.
 	 */
 	private _getVisibleItems(): BasicCellGridItem[] {
-		return this.getItems().filter((item) => item.getPresent());
+		return this.getItems().filter((item) => item.getVisible());
 	}
 
 	/**
@@ -885,15 +885,15 @@ export default class BasicCellGrid extends Control {
 		const { action, swapPos } = this._resolveDropAction(draggedItem, targetCol, targetRow);
 		const filter = this.getDropFilter();
 		const filtered =
-			action !== "blocked" &&
+			action !== "Blocked" &&
 			typeof filter === "function" &&
 			!filter(draggedItem, targetCol, targetRow, occupyingItems);
-		return { action: filtered ? "blocked" : action, occupyingItems, swapPos };
+		return { action: filtered ? "Blocked" : action, occupyingItems, swapPos };
 	}
 
 	/**
 	 * Resolves the drop action for a given target cell, independent of dropFilter.
-	 * Returns "move", "swap", or "blocked".
+	 * Returns "Move", "Swap", or "Blocked".
 	 */
 	private _resolveDropAction(
 		draggedItem: BasicCellGridItem,
@@ -915,7 +915,7 @@ export default class BasicCellGrid extends Control {
 			targetCol + colSpan - 1 > cols ||
 			targetRow + rowSpan - 1 > rows
 		) {
-			return { action: "blocked" };
+			return { action: "Blocked" };
 		}
 
 		const collision = checkCollision(
@@ -930,15 +930,15 @@ export default class BasicCellGrid extends Control {
 		);
 
 		if (collision.fits) {
-			return { action: "move" };
+			return { action: "Move" };
 		}
 
 		if (!this.getDropSwapEnabled() || collision.occupyingItems.length !== 1) {
-			return { action: "blocked" };
+			return { action: "Blocked" };
 		}
 		const occItem = collision.occupyingItems[0];
 		if (occItem.getLocked()) {
-			return { action: "blocked" };
+			return { action: "Blocked" };
 		}
 		const otherItems = items.filter(
 			(it) => it.getId() !== draggedItem.getId() && it.getId() !== occItem.getId(),
@@ -978,10 +978,10 @@ export default class BasicCellGrid extends Control {
 			if (overlapsDraggedAt(cand.col, cand.row)) continue;
 			const fit = checkCollision(cand.col, cand.row, occCS, occRS, cols, rows, otherItems);
 			if (fit.fits) {
-				return { action: "swap", swapPos: { column: cand.col, row: cand.row } };
+				return { action: "Swap", swapPos: { column: cand.col, row: cand.row } };
 			}
 		}
-		return { action: "blocked" };
+		return { action: "Blocked" };
 	}
 
 	private _onDrop(event: DropInfo$DropEvent): void {
@@ -1013,7 +1013,7 @@ export default class BasicCellGrid extends Control {
 		let result: BasicCellGridDragResult;
 		if (!allowed) {
 			result = { success: false, reason: "Denied by consumer" };
-		} else if (state.action === "blocked") {
+		} else if (state.action === "Blocked") {
 			result = { success: false, reason: "Blocked" };
 		} else {
 			this._applyMoveOrSwap(
@@ -1024,7 +1024,7 @@ export default class BasicCellGrid extends Control {
 				state.action,
 				state.swapPos,
 			);
-			result = { success: true, reason: state.action === "move" ? "Moved" : "Swapped" };
+			result = { success: true, reason: state.action === "Move" ? "Moved" : "Swapped" };
 		}
 
 		this.fireDrop({
@@ -1055,11 +1055,11 @@ export default class BasicCellGrid extends Control {
 		targetColumn: number,
 		targetRow: number,
 		occupying: BasicCellGridItem[],
-		action: Exclude<DropAction, "blocked">,
+		action: Exclude<DropAction, "Blocked">,
 		swapPos?: { column: number; row: number },
 	): void {
 		if (!this.getDragDropAutoUpdate()) return;
-		if (action === "swap" && occupying[0]) {
+		if (action === "Swap" && occupying[0]) {
 			const occTargetCol = swapPos?.column ?? draggedItem.getColumn();
 			const occTargetRow = swapPos?.row ?? draggedItem.getRow();
 			occupying[0].setColumn(occTargetCol);
@@ -1095,21 +1095,21 @@ export default class BasicCellGrid extends Control {
 		indicator.style.gridRow = `${targetRow} / span ${draggedItem.getRowSpan()}`;
 		indicator.classList.toggle(
 			"ui5MiscUtilBasicCellGridDropIndicator--valid",
-			action === "move",
+			action === "Move",
 		);
 		indicator.classList.toggle(
 			"ui5MiscUtilBasicCellGridDropIndicator--swap",
-			action === "swap",
+			action === "Swap",
 		);
 		indicator.classList.toggle(
 			"ui5MiscUtilBasicCellGridDropIndicator--blocked",
-			action === "blocked",
+			action === "Blocked",
 		);
 
 		const textKeys: Record<string, string> = {
-			move: "BASICCELLGRID_DROP_MOVE",
-			swap: "BASICCELLGRID_DROP_SWAP",
-			blocked: "BASICCELLGRID_DROP_BLOCKED",
+			Move: "BASICCELLGRID_DROP_MOVE",
+			Swap: "BASICCELLGRID_DROP_SWAP",
+			Blocked: "BASICCELLGRID_DROP_BLOCKED",
 		};
 		indicator.textContent =
 			Lib.getResourceBundleFor("ui5.misc.util")?.getText(textKeys[action]) ?? action;
@@ -1141,14 +1141,14 @@ export default class BasicCellGrid extends Control {
 		occupyingItems: BasicCellGridItem[],
 	): void {
 		const partnerKey =
-			action === "swap" && occupyingItems.length > 0 ? occupyingItems[0].getKey() : "";
+			action === "Swap" && occupyingItems.length > 0 ? occupyingItems[0].getKey() : "";
 		const token = `${action}:${column}:${row}:${partnerKey}`;
 		if (this._lastAnnouncedIndicator === token) return;
 		this._lastAnnouncedIndicator = token;
 
-		if (action === "swap" && occupyingItems.length > 0) {
+		if (action === "Swap" && occupyingItems.length > 0) {
 			this._announce("BASICCELLGRID_A11Y_INDICATOR_SWAP", column, row, partnerKey);
-		} else if (action === "move") {
+		} else if (action === "Move") {
 			this._announce("BASICCELLGRID_A11Y_INDICATOR_MOVE", column, row);
 		} else {
 			this._announce("BASICCELLGRID_A11Y_INDICATOR_BLOCKED", column, row);
@@ -1527,7 +1527,7 @@ export default class BasicCellGrid extends Control {
 			indicatorRow,
 		);
 
-		if (action === "blocked") {
+		if (action === "Blocked") {
 			this._announce("BASICCELLGRID_A11Y_INDICATOR_BLOCKED", indicatorColumn, indicatorRow);
 			return;
 		}
@@ -1555,7 +1555,7 @@ export default class BasicCellGrid extends Control {
 			);
 			result = {
 				success: true,
-				reason: action === "move" ? "Moved" : "Swapped",
+				reason: action === "Move" ? "Moved" : "Swapped",
 			};
 		}
 

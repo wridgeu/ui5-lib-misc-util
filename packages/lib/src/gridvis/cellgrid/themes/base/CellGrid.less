@@ -5,7 +5,7 @@
  * Example: .ui5MiscUtilCellGrid { --ui5MiscUtilCellGrid-background: #c4b18a; }
  *
  *   --ui5MiscUtilCellGrid-background       Shell background. Defaults depend on
- *                                        the `design` property (see Customization
+ *                                        the `accent` property (see Customization
  *                                        paths below). This custom property always
  *                                        wins over the variant default regardless of
  *                                        which enum value is active.
@@ -55,15 +55,15 @@
  * theme rather than literal rem values.
  *
  * Customization paths:
- *  1. Pick a built-in variant via the `design` property:
- *     `design="Grey" | "Blue" | "Red" | "White" | "None"` (default: "Grey").
+ *  1. Pick a built-in variant via the `accent` property:
+ *     `accent="Grey" | "Blue" | "Red" | "White" | "None"` (default: "Grey").
  *     - Grey, Blue, Red: brand-coded gradients (not theme-tracked).
  *     - White: theme-responsive neutral (uses UI5 semantic tokens).
  *     - None: no backboard; fully transparent, no border.
  *  2. Override the variant defaults via the
  *     `--ui5MiscUtilCellGrid-background` and `--ui5MiscUtilCellGrid-borderColor`
  *     custom properties. These always win over any built-in variant.
- *  3. For full control, set `design="None"` and write any CSS you want
+ *  3. For full control, set `accent="None"` and write any CSS you want
  *     targeting `.ui5MiscUtilCellGrid__shell`.
  *
  * For a flat/industrial look with sharp edges, use `cornerShape="Sharp"`
@@ -157,7 +157,7 @@
 	color: var(--sapContent_LabelColor);
 }
 
-// Shell: the bordered frame that carries the design variant, padding, and
+// Shell: the bordered frame that carries the accent variant, padding, and
 // role=region for assistive tech. `display: flex` + `flex: 1 1 auto` on
 // the inner grid so the grid fills the shell vertically when the root
 // has a fixed height. Without this, the grid sizes only to its tracks'
@@ -174,19 +174,19 @@
 	min-width: 0;
 }
 
-// Design variant classes target the shell. Each sets the background and
+// Accent variant classes target the shell. Each sets the background and
 // border-color; the --ui5MiscUtilCellGrid-background and
 // --ui5MiscUtilCellGrid-borderColor custom properties always win over
 // the variant defaults, giving consumers a one-line override escape hatch
 // regardless of which enum value is active.
 
 // A shared subtle diagonal-weave overlay that sits on top of the coloured
-// design variants' base gradient. It reads as an industrial panel without
+// accent variants' base gradient. It reads as an industrial panel without
 // being visually noisy. The shadow-token makes the overlay blend through
 // any base colour.
-.ui5MiscUtilCellGrid__shell--design-grey,
-.ui5MiscUtilCellGrid__shell--design-blue,
-.ui5MiscUtilCellGrid__shell--design-red {
+.ui5MiscUtilCellGrid__shell--accent-grey,
+.ui5MiscUtilCellGrid__shell--accent-blue,
+.ui5MiscUtilCellGrid__shell--accent-red {
 	background-image:
 		repeating-linear-gradient(
 			45deg,
@@ -195,40 +195,40 @@
 			color-mix(in srgb, var(--sapContent_ShadowColor) 5%, transparent) 3px,
 			color-mix(in srgb, var(--sapContent_ShadowColor) 5%, transparent) 4px
 		),
-		var(--ui5MiscUtilCellGrid-background, var(--ui5MiscUtilCellGrid-design-gradient));
+		var(--ui5MiscUtilCellGrid-background, var(--ui5MiscUtilCellGrid-accent-gradient));
 }
 
-// Per-variant colour defaults. `--ui5MiscUtilCellGrid-design-gradient` is an
+// Per-variant colour defaults. `--ui5MiscUtilCellGrid-accent-gradient` is an
 // internal custom property; the layered `background-image` above reads it
 // as the base colour layer. `--ui5MiscUtilCellGrid-background` (consumer-
 // facing) still wins because it is checked FIRST in the var() fallback
 // chain on the line above.
-.ui5MiscUtilCellGrid__shell--design-grey {
-	--ui5MiscUtilCellGrid-design-gradient: linear-gradient(180deg, #c8c8c8, #a0a0a0);
+.ui5MiscUtilCellGrid__shell--accent-grey {
+	--ui5MiscUtilCellGrid-accent-gradient: linear-gradient(180deg, #c8c8c8, #a0a0a0);
 	border-color: var(--ui5MiscUtilCellGrid-borderColor, #808080);
 }
 
-.ui5MiscUtilCellGrid__shell--design-blue {
-	--ui5MiscUtilCellGrid-design-gradient: linear-gradient(180deg, #5a8fcc, #3c70ad);
+.ui5MiscUtilCellGrid__shell--accent-blue {
+	--ui5MiscUtilCellGrid-accent-gradient: linear-gradient(180deg, #5a8fcc, #3c70ad);
 	border-color: var(--ui5MiscUtilCellGrid-borderColor, #2d5c8e);
 }
 
-.ui5MiscUtilCellGrid__shell--design-red {
-	--ui5MiscUtilCellGrid-design-gradient: linear-gradient(180deg, #b33838, #8a2626);
+.ui5MiscUtilCellGrid__shell--accent-red {
+	--ui5MiscUtilCellGrid-accent-gradient: linear-gradient(180deg, #b33838, #8a2626);
 	border-color: var(--ui5MiscUtilCellGrid-borderColor, #6a1a1a);
 }
 
 // Theme-responsive neutral: uses UI5 semantic tokens so it adapts to
 // Horizon / Horizon-Dark / Quartz out of the box. Visible border to
 // keep the grid outline clear.
-.ui5MiscUtilCellGrid__shell--design-white {
+.ui5MiscUtilCellGrid__shell--accent-white {
 	background: var(--ui5MiscUtilCellGrid-background, var(--sapGroup_ContentBackground));
 	border-color: var(--ui5MiscUtilCellGrid-borderColor, var(--sapGroup_ContentBorderColor));
 }
 
 // Truly nothing. No background, no border. Consumers handle outlining
 // themselves if they want any.
-.ui5MiscUtilCellGrid__shell--design-none {
+.ui5MiscUtilCellGrid__shell--accent-none {
 	background: var(--ui5MiscUtilCellGrid-background, transparent);
 	border: 0;
 }
@@ -247,7 +247,7 @@
 }
 
 // The .ui5MiscUtilCellGridDebugGrid__cell overlay is only rendered
-// when a consumer sets showGrid="true" on the control, which is a developer-
+// when a consumer sets showDebugGrid="true" on the control, which is a developer-
 // facing debug aid. The border deliberately uses the negative/error semantic
 // token so the grid guide stays conspicuous in every theme, including high-
 // contrast variants. The parent rule's opacity: 0.4 already softens the look
@@ -508,7 +508,7 @@
 }
 
 // Cross-frame drop into a container's inner grid (pack into HU)
-.ui5MiscUtilCellGridDropIndicator--stack {
+.ui5MiscUtilCellGridDropIndicator--nest {
 	border-color: var(--sapInformativeColor);
 	background: color-mix(in srgb, var(--sapInformativeColor) 12%, transparent);
 	color: var(--sapInformativeTextColor);
@@ -516,7 +516,7 @@
 }
 
 // Cross-frame drop out of a container back to the root frame (unpack)
-.ui5MiscUtilCellGridDropIndicator--unstack {
+.ui5MiscUtilCellGridDropIndicator--unnest {
 	border-color: var(--sapInformativeColor);
 	background: color-mix(in srgb, var(--sapInformativeColor) 12%, transparent);
 	color: var(--sapInformativeTextColor);

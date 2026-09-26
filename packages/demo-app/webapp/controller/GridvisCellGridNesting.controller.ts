@@ -29,12 +29,12 @@ interface EventLogEntry {
 const SEALED_EXTERNAL_ID = "HU-X";
 
 /**
- * Nested stacking driven entirely by a model.
+ * Nesting driven entirely by a model.
  *
  * The bound collection is flat: one `BoxSet` read returns every handling
  * unit on the tray, at every nesting level, and the tree comes from each
  * box's `EWMHghstLvlHandlingUnitUUID` foreign key bound to
- * `stackParentKey`. Nothing here walks or seeds the nesting.
+ * `parentKey`. Nothing here walks or seeds the nesting.
  *
  * Every entity set on the service is read-only, so the control commits
  * nothing (`dragDropAutoUpdate="false"`). This controller calls the
@@ -44,7 +44,7 @@ const SEALED_EXTERNAL_ID = "HU-X";
  *
  * @namespace demo.util.app.controller
  */
-export default class GridvisCellGridStacking extends BaseController {
+export default class GridvisCellGridNesting extends BaseController {
 	private static readonly MAX_LOG_ENTRIES = 50;
 
 	public formatter = formatter;
@@ -195,7 +195,7 @@ export default class GridvisCellGridStacking extends BaseController {
 			type,
 			detail,
 		};
-		const next = [entry, ...current].slice(0, GridvisCellGridStacking.MAX_LOG_ENTRIES);
+		const next = [entry, ...current].slice(0, GridvisCellGridNesting.MAX_LOG_ENTRIES);
 		playgroundModel.setProperty("/eventLog", next);
 	}
 }

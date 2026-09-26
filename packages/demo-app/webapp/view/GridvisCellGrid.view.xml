@@ -108,8 +108,8 @@
 								</Select>
 							</VBox>
 							<VBox class="sapUiTinyMarginEnd">
-								<Label text="Design" labelFor="designSelect" />
-								<Select id="designSelect" selectedKey="{playground>/design}" change=".onDesignChange" width="8rem">
+								<Label text="Accent" labelFor="accentSelect" />
+								<Select id="accentSelect" selectedKey="{playground>/accent}" change=".onAccentChange" width="8rem">
 									<items>
 										<core:Item key="Grey" text="Grey" />
 										<core:Item key="Blue" text="Blue" />
@@ -161,7 +161,7 @@
 								<Button id="rotAwareInfoBtn" icon="sap-icon://hint" type="Transparent" tooltip="About rotation-aware content" press=".onInfoPress($event, 'rotAwareInfoPopover')" class="sapUiNoMarginBegin" />
 							</HBox>
 							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
-								<CheckBox text="Debug grid" selected="{playground>/showGrid}" />
+								<CheckBox text="Debug grid" selected="{playground>/showDebugGrid}" />
 							</VBox>
 							<HBox alignItems="Center" class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
 								<CheckBox text="Mute focus / hover" selected="{playground>/muteFocusHover}" select=".onMuteFocusHoverChange" />
@@ -254,13 +254,13 @@
 						gap="{playground>/gap}"
 						rotation="{= parseInt(${playground>/rotation}) }"
 						cornerShape="{playground>/cornerShape}"
-						design="{playground>/design}"
+						accent="{playground>/accent}"
 						title="{playground>/title}"
 						subtitle="{playground>/subtitle}"
 						dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
 						swapMode="{playground>/swapMode}"
 						dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"
-						showGrid="{playground>/showGrid}"
+						showDebugGrid="{playground>/showDebugGrid}"
 						showSwapDestination="{playground>/showSwapDestination}"
 						placementMode="{playground>/placementMode}"
 						resizeEnabled="{playground>/resizeEnabled}"
@@ -290,13 +290,13 @@
 						gap="{playground>/gap}"
 						rotation="{= parseInt(${playground>/rotation}) }"
 						cornerShape="{playground>/cornerShape}"
-						design="{playground>/design}"
+						accent="{playground>/accent}"
 						title="{playground>/title}"
 						subtitle="{playground>/subtitle}"
 						dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
 						swapMode="{playground>/swapMode}"
 						dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"
-						showGrid="{playground>/showGrid}"
+						showDebugGrid="{playground>/showDebugGrid}"
 						showSwapDestination="{playground>/showSwapDestination}"
 						placementMode="{playground>/placementMode}"
 						resizeEnabled="{playground>/resizeEnabled}"

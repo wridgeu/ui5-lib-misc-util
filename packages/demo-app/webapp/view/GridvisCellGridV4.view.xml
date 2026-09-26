@@ -29,7 +29,7 @@
 						cellWidth="9rem"
 						cellHeight="6.5rem"
 						gap="0.4rem"
-						design="Grey"
+						accent="Grey"
 						dragDropEnabled="true"
 						dragDropAutoUpdate="true"
 						title="BasicCellGrid layout"

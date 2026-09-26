@@ -998,7 +998,7 @@ The library deliberately ships no domain-specific parsers (material numbers, han
 
 Row/column-positioned grid of cells with adaptive space redistribution when cells are absent. Unlike CSS Grid, which sizes tracks globally for all rows and all columns at once, `DynamicGrid` redistributes vertical track space per-column and horizontal track space per-row. A missing cell in one column grows the remaining cells of that column only, leaving neighbouring columns unchanged. Each item carries `fillDirection` (`None` / `Row` / `Column`) and `fillScope` (`All` / `Neighbors`) hints that act as barriers and scoping rules for the redistribution passes.
 
-> For containers with inherent segmentation (totes, dividers), see [`gridvis/compartmentgrid`](#gridviscompartmentgrid).
+> For containers with inherent subdivision (totes, dividers), see [`gridvis/compartmentgrid`](#gridviscompartmentgrid).
 
 #### When to use it
 
@@ -1157,6 +1157,8 @@ The demo-app does not ship a V4 storage-bin mockserver: V4 demo coverage at the 
 
 CSS Grid-based control for visualizing items positioned on a grid. Supports arbitrary dimensions, cell spanning, rotation (0/90/180/270), drag-and-drop with position swapping, and click-to-cell mapping. Pointer paths honor RTL: empty-cell press, mouse drag-and-drop and grip resize map column 1 to the right edge, and a grip resize grows toward the left.
 
+Previously named `AdvancedTablar`. In warehouse terms it models a tray, shelf board (German _Tablar_), rack level or pallet footprint; see [Vocabulary](#vocabulary) for the full mapping.
+
 > For compartmentalized-container visualization with no item rearrangement, see [`gridvis/compartmentgrid`](#gridviscompartmentgrid).
 
 ```xml
@@ -1190,7 +1192,7 @@ The default `cellWidth` is `"1fr"`, which distributes available space equally ac
 ```text
 .ui5MiscUtilCellGrid              outer layout wrapper (flex column)
   .ui5MiscUtilCellGrid__header    (optional) title + subtitle above the shell
-  .ui5MiscUtilCellGrid__shell     bordered chrome (border, background, padding, border-radius, design variant)
+  .ui5MiscUtilCellGrid__shell     bordered chrome (border, background, padding, border-radius, accent variant)
     .ui5MiscUtilCellGrid__grid    CSS Grid with cells, debug overlay, indicator overlay
 ```
 
@@ -1205,7 +1207,7 @@ Accessibility: the `__shell` is promoted to `role=region` only when at least one
 
 The `__grid` inside the shell is a `role=list`; each item cell is a `role=listitem` with `aria-posinset` / `aria-setsize`. This matches `sap.f.GridContainer` and the APG list pattern; the APG grid pattern does not model spanning items in a free-form CSS Grid layout.
 
-The design variants (`design="Grey" | "Blue" | "Red" | "White" | "None"`) live on the shell: the class is `.ui5MiscUtilCellGrid__shell--design-{variant}` with the variant lowercased (e.g. `--design-grey`).
+The accent variants (`accent="Grey" | "Blue" | "Red" | "White" | "None"`) live on the shell: the class is `.ui5MiscUtilCellGrid__shell--accent-{variant}` with the variant lowercased (e.g. `--accent-grey`).
 
 #### Item rotation
 
@@ -1216,9 +1218,9 @@ Keyboard: press `R` on a focused item to rotate it 90° clockwise. During keyboa
 The drag-time rotation indicator goes through the same drop-resolution path as a non-rotating move, so it observes both `swapMode` and `placementMode`:
 
 - **Fits at the current position** → indicator is `valid`, drop commits as a move + rotation.
-- **Collides with occupants** → resolved via `swapMode` (see [Swap mode](#swap-mode-single-vs-multi-item)). Single allows a 1-occupant swap; Multi allows N-occupant displacement. Successful resolution → indicator is `swap`, drop commits the rotation plus the displaced placements.
+- **Collides with occupants** → resolved via `swapMode` (see [Swap mode](#swap-mode-single-vs-multi-item)). Single allows a 1-occupant swap; Multi allows N-occupant displacement. Successful resolution → indicator is `Swap`, drop commits the rotation plus the displaced placements.
 - **Collides and no swap is possible** → with `placementMode="NearestFit"`, the indicator may shift the rotated item to a nearby empty cell (capped, see [Rotation repositioning cap](#placement-mode)). Strict mode skips this fallback.
-- **None of the above** → indicator is `blocked`; Space does not commit.
+- **None of the above** → indicator is `Blocked`; Space does not commit.
 
 > [!NOTE]
 > Rotation during an active mouse drag does not trigger. Use keyboard DnD (Space → arrows → `R` → Space) for rotation while dragging.
@@ -1385,39 +1387,39 @@ The `swapMode` property controls how many items may be displaced by a single swa
 - `"Multi"` + `"Strict"`: all displaced items must tile exactly within the dragged item's source rectangle. Deterministic, no nearest-fit search. If they don't fit, the drop is blocked.
 - `"Multi"` + `"NearestFit"`: displaced items are placed via ordered-greedy placement (largest-span-first, Manhattan tiebreak) biased toward the vacated source. On failure, a bounded backtracking fallback tries alternate candidates per item, hard-capped so worst-case search stays fast.
 
-**Failure is atomic.** If the algorithm cannot place every displaced item, the drop is blocked entirely with no partial commits. For a mouse drop, `dropRequested` fires with `action: "blocked"` so consumers can react; a blocked keyboard drop only announces the blocked target and keeps the drag active.
+**Failure is atomic.** If the algorithm cannot place every displaced item, the drop is blocked entirely with no partial commits. For a mouse drop, `dropRequested` fires with `action: "Blocked"` so consumers can react; a blocked keyboard drop only announces the blocked target and keeps the drag active.
 
-**Event payload: `displacedPlacements`.** Both `dropRequested` and `drop` carry a `displacedPlacements: { item, column, row }[]` array whenever `action === "swap"`, populated in the same order as `occupyingItems`. The single-swap path (`swapMode: "Single"`) populates it too, as a length-1 array, so consumer code can treat single and multi uniformly without branching.
+**Event payload: `displacedPlacements`.** Both `dropRequested` and `drop` carry a `displacedPlacements: { item, column, row }[]` array whenever `action === "Swap"`, populated in the same order as `occupyingItems`. The single-swap path (`swapMode: "Single"`) populates it too, as a length-1 array, so consumer code can treat single and multi uniformly without branching.
 
-#### Stacking (nested HU-in-HU)
+#### Nesting (HU-in-HU)
 
-A `CellGridItem` is either **atomic** or a **container**. Atomic is the default: `innerColumns: 1, innerRows: 1`. Atomic items render their own `title` / `subtitle` / `content` and reject incoming children. Setting either `innerColumns > 1` or `innerRows > 1` makes the item a container: the renderer emits a CSS Grid inside the item's outer footprint, and any items whose `stackParentKey` names this item's `key` are placed in that inner frame. A child's `column` / `row` / `columnSpan` / `rowSpan` are interpreted in the parent's `innerColumns` x `innerRows` coordinate space; root-level items are interpreted in the root tablar's `columns` x `rows` frame. Nesting depth is unbounded; a container child can itself be a container.
+A `CellGridItem` is either **atomic** or a **container**. Atomic is the default: `innerColumns: 1, innerRows: 1`. Atomic items render their own `title` / `subtitle` / `content` and reject incoming children. Setting either `innerColumns > 1` or `innerRows > 1` makes the item a container: the renderer emits a CSS Grid inside the item's outer footprint, and any items whose `parentKey` names this item's `key` are placed in that inner frame. A child's `column` / `row` / `columnSpan` / `rowSpan` are interpreted in the parent's `innerColumns` x `innerRows` coordinate space; root-level items are interpreted in the root grid's `columns` x `rows` frame. Nesting depth is unbounded; a container child can itself be a container.
 
 Each cell renders its item's standard `tooltip` as the `title` attribute, at every depth. Inner frames split a single footprint, so nested labels truncate early; bind `tooltip` to the full label to keep them readable on hover. A `listitem` takes no name from its content, so `tooltip` is also the cell's accessible name; keep it to the label, since `state` text is not part of it.
 
-Nesting is named by key, not by control reference. `key` and `stackParentKey` are plain identifiers scoped to the tablar, so literal values written in a view nest just as well as bound ones: stacking needs no service and no model. Naming by key is also what makes it bindable, which is the case a control reference cannot serve. A self-referential parent column on a flat collection binds straight onto `stackParentKey`, so an aggregation-bound `items` binding produces real nesting with no post-create pass.
+Nesting is named by key, not by control reference. `key` and `parentKey` are plain identifiers scoped to the grid, so literal values written in a view nest just as well as bound ones: nesting needs no service and no model. Naming by key is also what makes it bindable, which is the case a control reference cannot serve. A self-referential parent column on a flat collection binds straight onto `parentKey`, so an aggregation-bound `items` binding produces real nesting with no post-create pass.
 
-| Member                 | On             | Type                   | Default | Description                                                                                                             |
-| ---------------------- | -------------- | ---------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `key`                  | `CellGrid`     | `string` property      | `""`    | Domain key of the root frame. Reported as `targetParentKey` / `sourceParentKey` for root-frame drops.                   |
-| `key`                  | `CellGridItem` | `string` property      | `""`    | Domain key of the item. A container needs a non-empty key that is unique within its tablar, or children cannot name it. |
-| `stackParentKey`       | `CellGridItem` | `string` property      | `""`    | `key` of the container holding this item. Bindable.                                                                     |
-| `present`              | `CellGridItem` | `boolean` property     | `true`  | Whether the item takes part in the grid at all. See [Items with no position](#items-with-no-position).                  |
-| `innerColumns`         | `CellGridItem` | `int` property         | `1`     | Inner-grid column count. Greater than `1` (with `innerRows`) marks the item as a container.                             |
-| `innerRows`            | `CellGridItem` | `int` property         | `1`     | Inner-grid row count. Greater than `1` (with `innerColumns`) marks the item as a container.                             |
-| `isContainer()`        | `CellGridItem` | `() => boolean`        |         | `true` when the item has an inner grid (`innerColumns > 1` or `innerRows > 1`).                                         |
-| `getStackChildren()`   | `CellGridItem` | `() => CellGridItem[]` |         | Direct children: present items whose `stackParentKey` resolves to this item. Order follows the tablar's `items` order.  |
-| `getStackChildCount()` | `CellGridItem` | `() => number`         |         | Number of direct children. Not a nesting level; use `getStackAncestors()` for that.                                     |
-| `getStackAncestors()`  | `CellGridItem` | `() => CellGridItem[]` |         | Walks the resolved parent chain root-first. Scoped to one tablar. Useful for consumer depth caps in `dropFilter`.       |
+| Member                | On             | Type                   | Default | Description                                                                                                           |
+| --------------------- | -------------- | ---------------------- | ------- | --------------------------------------------------------------------------------------------------------------------- |
+| `key`                 | `CellGrid`     | `string` property      | `""`    | Domain key of the root frame. Reported as `targetParentKey` / `sourceParentKey` for root-frame drops.                 |
+| `key`                 | `CellGridItem` | `string` property      | `""`    | Domain key of the item. A container needs a non-empty key that is unique within its grid, or children cannot name it. |
+| `parentKey`           | `CellGridItem` | `string` property      | `""`    | `key` of the container holding this item. Bindable.                                                                   |
+| `visible`             | `CellGridItem` | `boolean` property     | `true`  | Whether the item takes part in the grid at all. See [Items with no position](#items-with-no-position).                |
+| `innerColumns`        | `CellGridItem` | `int` property         | `1`     | Inner-grid column count. Greater than `1` (with `innerRows`) marks the item as a container.                           |
+| `innerRows`           | `CellGridItem` | `int` property         | `1`     | Inner-grid row count. Greater than `1` (with `innerColumns`) marks the item as a container.                           |
+| `isContainer()`       | `CellGridItem` | `() => boolean`        |         | `true` when the item has an inner grid (`innerColumns > 1` or `innerRows > 1`).                                       |
+| `getChildItems()`     | `CellGridItem` | `() => CellGridItem[]` |         | Direct children: visible items whose `parentKey` resolves to this item. Order follows the grid's `items` order.       |
+| `getChildItemCount()` | `CellGridItem` | `() => number`         |         | Number of direct children. Not a nesting level; use `getAncestorItems()` for that.                                    |
+| `getAncestorItems()`  | `CellGridItem` | `() => CellGridItem[]` |         | Walks the resolved parent chain root-first. Scoped to one grid. Useful for consumer depth caps in `dropFilter`.       |
 
-**How a parent key resolves.** The owning `CellGrid` indexes its items by `key` and resolves every `stackParentKey` against that index:
+**How a parent key resolves.** The owning `CellGrid` indexes its items by `key` and resolves every `parentKey` against that index:
 
-| `stackParentKey`                     | Frame                   | Diagnostic               |
+| `parentKey`                          | Frame                   | Diagnostic               |
 | ------------------------------------ | ----------------------- | ------------------------ |
 | empty                                | root                    | none                     |
 | matches a sibling item's `key`       | that item's inner frame | none                     |
 | matches nothing                      | root                    | none                     |
-| equals the owning tablar's `key`     | root                    | none                     |
+| equals the owning grid's `key`       | root                    | none                     |
 | resolves to the item itself          | root                    | warning naming the key   |
 | resolves to a descendant of the item | root                    | warning naming both keys |
 
@@ -1425,31 +1427,31 @@ Nesting is named by key, not by control reference. `key` and `stackParentKey` ar
 
 A duplicate `key` is logged and the first item declaring it wins. Every member of a cycle resolves to a descendant of itself, so a cycle disbands entirely rather than one arbitrary link breaking, which keeps the outcome independent of aggregation order. Cycles and self-references are logged, never thrown: a bound property receives values in whatever order the model applies them, so a cycle existing only between two binding updates must not tear down the view.
 
-**Drag-and-drop across frames.** Both `dropRequested` and `drop` carry `targetParent: CellGridItem | undefined` and `targetParentKey`, where `undefined` denotes the root tablar's frame. `drop` additionally carries `sourceParent` and `sourceParentKey`, naming the frame the item came from. `targetColumn` / `targetRow` are interpreted in the destination frame: the root grid when `targetParent` is `undefined`, or `targetParent`'s inner grid otherwise. Within-frame drops resolve to `"move"`, `"swap"`, or `"blocked"`. Cross-frame drops resolve to `"stack"` when the destination is any container item and to `"unstack"` when the destination is the root frame. Atomic items reject incoming children (resolved as `"blocked"`). A drop that would make a container its own ancestor is rejected with `"blocked"` before any commit.
+**Drag-and-drop across frames.** Both `dropRequested` and `drop` carry `targetParent: CellGridItem | undefined` and `targetParentKey`, where `undefined` denotes the root grid's frame. `drop` additionally carries `sourceParent` and `sourceParentKey`, naming the frame the item came from. `targetColumn` / `targetRow` are interpreted in the destination frame: the root grid when `targetParent` is `undefined`, or `targetParent`'s inner grid otherwise. Within-frame drops resolve to `"Move"`, `"Swap"`, or `"Blocked"`. Cross-frame drops resolve to `"Nest"` when the destination is any container item and to `"Unnest"` when the destination is the root frame. Atomic items reject incoming children (resolved as `"Blocked"`). A drop that would make a container its own ancestor is rejected with `"Blocked"` before any commit.
 
-**Cross-frame exchange.** With `dropSwapEnabled`, a cross-frame drop onto a taken cell trades the two items: the dragged item takes the cell, the occupant takes the slot the dragged item vacated, frame included. The action stays `"stack"` / `"unstack"`, since it names where the dragged item ends up; the occupant's destination rides in `displacedPlacements`, whose `parent` field names the frame each item lands in. The rule is narrower than a within-frame swap on purpose: exactly one occupant, and it has to fit the vacated slot as-is, with no relocation search, because that slot is in a frame the gesture never pointed at. A locked occupant, more than one occupant, or one that does not fit leaves the drop `"blocked"`.
+**Cross-frame exchange.** With `dropSwapEnabled`, a cross-frame drop onto a taken cell trades the two items: the dragged item takes the cell, the occupant takes the slot the dragged item vacated, frame included. The action stays `"Nest"` / `"Unnest"`, since it names where the dragged item ends up; the occupant's destination rides in `displacedPlacements`, whose `parent` field names the frame each item lands in. The rule is narrower than a within-frame swap on purpose: exactly one occupant, and it has to fit the vacated slot as-is, with no relocation search, because that slot is in a frame the gesture never pointed at. A locked occupant, more than one occupant, or one that does not fit leaves the drop `"Blocked"`.
 
 Prefer the keys over the control references for anything that outlives the handler. A model refresh destroys and recreates every item clone, so a captured `CellGridItem` can be pointing at a destroyed element by the time an asynchronous commit resolves; a string key cannot.
 
 | `action`    | Meaning                                                                                                      |
 | ----------- | ------------------------------------------------------------------------------------------------------------ |
-| `"move"`    | Within-frame relocation. No occupant displaced.                                                              |
-| `"swap"`    | Within-frame swap. One or more occupants displaced; `displacedPlacements` carries the post-swap coordinates. |
-| `"stack"`   | Cross-frame drop into a container. The dragged item's `stackParentKey` becomes the destination frame's key.  |
-| `"unstack"` | Cross-frame drop onto the root frame. The dragged item's `stackParentKey` becomes the tablar's own `key`.    |
-| `"blocked"` | The drop is rejected. No commit. Reasons include atomic-target rejection, cycle, or `dropFilter` veto.       |
+| `"Move"`    | Within-frame relocation. No occupant displaced.                                                              |
+| `"Swap"`    | Within-frame swap. One or more occupants displaced; `displacedPlacements` carries the post-swap coordinates. |
+| `"Nest"`    | Cross-frame drop into a container. The dragged item's `parentKey` becomes the destination frame's key.       |
+| `"Unnest"`  | Cross-frame drop onto the root frame. The dragged item's `parentKey` becomes the grid's own `key`.           |
+| `"Blocked"` | The drop is rejected. No commit. Reasons include atomic-target rejection, cycle, or `dropFilter` veto.       |
 
 **Keyboard gestures in a nested frame.** Space (drag), Shift+Space (resize) and `R` (rotate) act on the focused cell wherever it sits, and every one of them is bounded by that cell's own frame: a nested item walks, grows and turns inside its container's `innerColumns` x `innerRows` grid and stops at its edges. The resize grip renders on nested cells for the same reason. While the gesture runs, an inner frame highlights the whole container cell rather than the inner cell aimed at, the same way the pointer path indicates an inner-frame hover; the commit still writes the specific inner column and row.
 
-Moving an item _between_ frames is a pointer gesture. Arrow keys during a keyboard drag never leave the frame the item was picked up in, so `stack` and `unstack` are not reachable from the keyboard; use `dropRequested` / `drop` with your own controls if a keyboard path matters for your app.
+Moving an item _between_ frames is a pointer gesture. Arrow keys during a keyboard drag never leave the frame the item was picked up in, so `Nest` and `Unnest` are not reachable from the keyboard; use `dropRequested` / `drop` with your own controls if a keyboard path matters for your app.
 
-**Sealing a container.** `locked` is positional: it governs whether the item itself can be picked up, chosen as a swap target, or displaced. It does not freeze membership. A locked container still admits `"stack"` drops and its children can still be dragged out.
+**Sealing a container.** `locked` is positional: it governs whether the item itself can be picked up, chosen as a swap target, or displaced. It does not freeze membership. A locked container still admits `"Nest"` drops and its children can still be dragged out.
 
 The control models the nesting, not the warehouse, so it has no basis for deciding a container is sealed. Membership rules are rarely a boolean anyway: depth caps and type compatibility are the common cases, and a rule needing the backend's opinion cannot be a property at all. Seal in `dropRequested`, which carries the destination frame as both a control reference and a domain key:
 
 ```js
 onDropRequested(event) {
-	if (event.getParameter("action") !== "stack") return;
+	if (event.getParameter("action") !== "Nest") return;
 	// `targetParentKey` is the destination container's own `key`, so the
 	// check reads straight from the model without touching control instances.
 	const target = this.getView().getModel().getProperty(`/HU/${event.getParameter("targetParentKey")}`);
@@ -1457,11 +1459,11 @@ onDropRequested(event) {
 }
 ```
 
-Cap nesting depth the same way. `getStackAncestors().length` is the destination container's own depth, so the dropped item lands one level below it:
+Cap nesting depth the same way. `getAncestorItems().length` is the destination container's own depth, so the dropped item lands one level below it:
 
 ```js
 // Refuse anything deeper than two levels of nesting.
-if (event.getParameter("targetParent")?.getStackAncestors().length >= 2) event.preventDefault();
+if (event.getParameter("targetParent")?.getAncestorItems().length >= 2) event.preventDefault();
 ```
 
 The veto is synchronous. When the rule needs a server round-trip, gate the commit instead; see **Backend-gated commits** below.
@@ -1473,28 +1475,28 @@ The veto is synchronous. When the rule needs a server round-trip, gate the commi
 	items="{/BoxSet}">
 	<cellgrid:CellGridItem
 		key="{HandlingUnitUUID}"
-		stackParentKey="{ParentHandlingUnitUUID}"
+		parentKey="{ParentHandlingUnitUUID}"
 		column="{StartPositionX}" row="{StartPositionY}"
 		columnSpan="{SizeX}" rowSpan="{SizeY}"
 		innerColumns="{InnerSizeX}" innerRows="{InnerSizeY}" />
 </cellgrid:CellGrid>
 ```
 
-Children stay in the tablar's flat `items` aggregation regardless of nesting depth; `stackParentKey` is what places them in a frame. Setting it imperatively works the same way: `item.setStackParentKey(parent.getKey())`.
+Children stay in the grid's flat `items` aggregation regardless of nesting depth; `parentKey` is what places them in a frame. Setting it imperatively works the same way: `item.setParentKey(parent.getKey())`.
 
 ##### Items with no position
 
 `ManagedObject#validateProperty` maps a bound `null` or `undefined` to the property's default value, and `column` / `row` default to `1`. An item that exists in the collection but carries no position therefore binds to column 1, row 1, silently, along with every other such item: they pile onto one cell and the collision engine reasons about a layout that does not match the data.
 
-`present` is how that is expressed instead. A non-present item is not rendered, is not a collision occupant, is not a drop target, and is not reachable by keyboard navigation; a non-present container takes its inner frame and its children with it. `BasicCellGridItem` carries the same property with the same contract.
+`visible` is how that is expressed instead. An invisible item is not rendered, is not a collision occupant, is not a drop target, and is not reachable by keyboard navigation; an invisible container takes its inner frame and its children with it. `BasicCellGridItem` carries the same property with the same contract.
 
 ```xml
-present="{= ${StartPositionX} !== null }"
+visible="{= ${StartPositionX} !== null }"
 ```
 
-Both renderers also log an item whose `column` or `row` sits at or below the first grid line, naming it by `key`. `grid-column: 0` is not valid CSS grammar and a negative line counts from the far edge, so either would render somewhere the data did not ask for. The warning covers the range only: a bound `null` has already become `1` before the renderer runs, which is what `present` is for.
+Both renderers also log an item whose `column` or `row` sits at or below the first grid line, naming it by `key`. `grid-column: 0` is not valid CSS grammar and a negative line counts from the far edge, so either would render somewhere the data did not ask for. The warning covers the range only: a bound `null` has already become `1` before the renderer runs, which is what `visible` is for.
 
-**Backend-gated commits.** With `dragDropAutoUpdate="false"`, the library fires `dropRequested` and `drop` but does not write `stackParentKey`, `column`, or `row`. The consumer reads `action`, `targetParentKey`, `targetColumn`, `targetRow`, and `displacedPlacements` from the event, performs the backend call, and on success either writes the new placement or refreshes the binding:
+**Backend-gated commits.** With `dragDropAutoUpdate="false"`, the library fires `dropRequested` and `drop` but does not write `parentKey`, `column`, or `row`. The consumer reads `action`, `targetParentKey`, `targetColumn`, `targetRow`, and `displacedPlacements` from the event, performs the backend call, and on success either writes the new placement or refreshes the binding:
 
 ```typescript
 basiccellgrid.attachDrop((event) => {
@@ -1505,7 +1507,7 @@ basiccellgrid.attachDrop((event) => {
 	const targetParentKey = event.getParameter("targetParentKey")!;
 	void backend.commitMove(dragged.getKey(), targetParentKey).then((ok) => {
 		if (!ok) return;
-		dragged.setStackParentKey(targetParentKey);
+		dragged.setParentKey(targetParentKey);
 		dragged.setColumn(event.getParameter("targetColumn")!);
 		dragged.setRow(event.getParameter("targetRow")!);
 		for (const dp of (event.getParameter("displacedPlacements") ??
@@ -1521,7 +1523,7 @@ The keys are read before the asynchronous call rather than inside the callback, 
 
 `dropRequested` is the synchronous veto channel: call `event.preventDefault()` to block the gesture before any backend call.
 
-For a runnable demo with a multi-level HU tree (pallet, carton, tote) bound to a read-only service, see [demo-app README § cellgrid > nested stacking](../demo-app/README.md#cellgrid--nested-stacking).
+For a runnable demo with a multi-level HU tree (pallet, carton, tote) bound to a read-only service, see [demo-app README § cellgrid > nesting](../demo-app/README.md#cellgrid--nesting).
 
 #### State styling
 
@@ -1540,9 +1542,9 @@ Custom cell content via aggregation:
 </cellgrid:CellGridItem>
 ```
 
-#### Design (container visual style)
+#### Accent (container visual style)
 
-The `design` property switches the container between five visual styles. The three coloured variants are brand-coded gradients evoking industrial warehouse fixtures and do not track the active UI5 theme. `White` is fully theme-responsive. `None` is completely invisible.
+The `accent` property switches the container between five visual styles. The three coloured variants are brand-coded gradients evoking industrial warehouse fixtures and do not track the active UI5 theme. `White` is fully theme-responsive. `None` is completely invisible.
 
 | Value     | Appearance                                                                    |
 | --------- | ----------------------------------------------------------------------------- |
@@ -1554,20 +1556,20 @@ The `design` property switches the container between five visual styles. The thr
 
 Three customization paths, from lightest to heaviest:
 
-1. **Pick a variant** via `design="Grey" | "Blue" | "Red" | "White" | "None"` (default: `"Grey"`).
+1. **Pick a variant** via `accent="Grey" | "Blue" | "Red" | "White" | "None"` (default: `"Grey"`).
 2. **Override the variant defaults** via the `--ui5MiscUtilCellGrid-background` and `--ui5MiscUtilCellGrid-borderColor` CSS custom properties. These always win over any built-in variant, regardless of which value is active.
-3. **Full custom skin**: set `design="None"` and write CSS targeting `.ui5MiscUtilCellGrid__shell`, where border, background, padding, and border-radius live. The outer wrapper only owns layout.
+3. **Full custom skin**: set `accent="None"` and write CSS targeting `.ui5MiscUtilCellGrid__shell`, where border, background, padding, and border-radius live. The outer wrapper only owns layout.
 
 ```xml
 <!-- Pick a built-in variant -->
-<cellgrid:CellGrid design="Blue" ... />
+<cellgrid:CellGrid accent="Blue" ... />
 
 <!-- Override the variant's border via CSS custom prop (inherits into the shell) -->
-<cellgrid:CellGrid design="Grey" class="myCellGrid" ... />
+<cellgrid:CellGrid accent="Grey" class="myCellGrid" ... />
 <!-- .myCellGrid { --ui5MiscUtilCellGrid-borderColor: var(--sapHighlightColor); } -->
 
 <!-- Fully custom look -->
-<cellgrid:CellGrid design="None" class="myCellGrid" ... />
+<cellgrid:CellGrid accent="None" class="myCellGrid" ... />
 <!-- .myCellGrid .ui5MiscUtilCellGrid__shell { background: var(--sapGroup_ContentBackground); border: 1px solid var(--sapGroup_ContentBorderColor); } -->
 ```
 
@@ -1618,8 +1620,8 @@ rule at the same specificity wins by source order:
 
 | Custom property                           | Default                                                                                                                                       |
 | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--ui5MiscUtilCellGrid-background`        | Variant-dependent (see Design above)                                                                                                          |
-| `--ui5MiscUtilCellGrid-borderColor`       | Variant-dependent (see Design above)                                                                                                          |
+| `--ui5MiscUtilCellGrid-background`        | Variant-dependent (see Accent above)                                                                                                          |
+| `--ui5MiscUtilCellGrid-borderColor`       | Variant-dependent (see Accent above)                                                                                                          |
 | `--ui5MiscUtilCellGrid-borderWidth`       | `2px`                                                                                                                                         |
 | `--ui5MiscUtilCellGrid-borderRadius`      | `var(--sapElement_BorderCornerRadius)`                                                                                                        |
 | `--ui5MiscUtilCellGrid-padding`           | `0.25rem`                                                                                                                                     |
@@ -1667,28 +1669,30 @@ For the working V4 demo (view XML, controller, formatters, drop log) see [demo-a
 
 Simplified sibling of `gridvis/cellgrid` for consumers who want CSS-Grid + drag-and-drop without rotation, animation, resize, or NearestFit placement.
 
+Previously named `Tablar`. It models the same trays, shelves and rack levels as `CellGrid`; see [Vocabulary](#vocabulary).
+
 > For compartmentalized-container visualization with no item rearrangement, see [`gridvis/compartmentgrid`](#gridviscompartmentgrid).
 
 #### Properties
 
-| Property          | Type                                 | Default     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| ----------------- | ------------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `width`           | `sap.ui.core.CSSSize`                | `""`        | Container width. Empty = auto (see sizing contract below).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `height`          | `sap.ui.core.CSSSize`                | `""`        | Container height.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `columns`         | `int`                                | `1`         | Number of grid columns.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `cornerShape`     | [`CornerShape`](#cornershape)        | `"Rounded"` | Corner style. `Rounded` uses `var(--sapElement_BorderCornerRadius)`; `Sharp` zeros it. Cell corners follow the shell.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `rows`            | `int`                                | `1`         | Number of grid rows.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `cellWidth`       | `sap.ui.layout.cssgrid.CSSGridTrack` | `"1fr"`     | Per-column track size. Wrapped in `minmax(0, …)` unless value already contains `minmax`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `cellHeight`      | `sap.ui.layout.cssgrid.CSSGridTrack` | `"5rem"`    | Per-row track size.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `gap`             | `sap.ui.core.CSSSize`                | `"0.25rem"` | Gap between cells.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `design`          | `Design`                             | `"Grey"`    | Shell visual variant: `"Grey"`, `"Blue"`, `"Red"`, `"White"`, `"None"`. See below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `title`           | `string`                             | `""`        | Primary label rendered in the header block above the shell. Typically the handling-unit identifier in EWM scenarios. Empty value suppresses the header element entirely.                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `subtitle`        | `string`                             | `""`        | Optional secondary label rendered below the title.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `headerTextAlign` | `sap.ui.core.TextAlign`              | `"Begin"`   | Alignment of property-driven header text. Ignored when the `header` aggregation is filled.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `dragDropEnabled` | `boolean`                            | `false`     | Enables drag-and-drop.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `dropSwapEnabled` | `boolean`                            | `false`     | Enables swap on drop (requires `dragDropEnabled`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `dropFilter`      | `function \| null`                   | `null`      | `(draggedItem, column, row, occupyingItems, displacedPlacements) => boolean`; return `false` to veto a drop target. `occupyingItems` lists items already inside the drop footprint (empty for a plain move, populated on swap). `column` and `row` are relative to the destination frame, so with stacking enabled an inner-grid `(2,1)` is indistinguishable from a root `(2,1)`; a rule that depends on the frame belongs in `dropRequested`, which carries `targetParent`. See [Restricting drops](#restricting-drops-dropfilter-vs-the-locked-placeholder-pattern) for when a `locked` placeholder is the better fit. |
-| `showGrid`        | `boolean`                            | `false`     | Renders a debug-grid overlay that visualizes every cell position.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Property          | Type                                 | Default     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ----------------- | ------------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `width`           | `sap.ui.core.CSSSize`                | `""`        | Container width. Empty = auto (see sizing contract below).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `height`          | `sap.ui.core.CSSSize`                | `""`        | Container height.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `columns`         | `int`                                | `1`         | Number of grid columns.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `cornerShape`     | [`CornerShape`](#cornershape)        | `"Rounded"` | Corner style. `Rounded` uses `var(--sapElement_BorderCornerRadius)`; `Sharp` zeros it. Cell corners follow the shell.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `rows`            | `int`                                | `1`         | Number of grid rows.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `cellWidth`       | `sap.ui.layout.cssgrid.CSSGridTrack` | `"1fr"`     | Per-column track size. Wrapped in `minmax(0, …)` unless value already contains `minmax`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `cellHeight`      | `sap.ui.layout.cssgrid.CSSGridTrack` | `"5rem"`    | Per-row track size.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `gap`             | `sap.ui.core.CSSSize`                | `"0.25rem"` | Gap between cells.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `accent`          | `Accent`                             | `"Grey"`    | Shell visual variant: `"Grey"`, `"Blue"`, `"Red"`, `"White"`, `"None"`. See below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `title`           | `string`                             | `""`        | Primary label rendered in the header block above the shell. Typically the handling-unit identifier in EWM scenarios. Empty value suppresses the header element entirely.                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `subtitle`        | `string`                             | `""`        | Optional secondary label rendered below the title.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `headerTextAlign` | `sap.ui.core.TextAlign`              | `"Begin"`   | Alignment of property-driven header text. Ignored when the `header` aggregation is filled.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `dragDropEnabled` | `boolean`                            | `false`     | Enables drag-and-drop.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `dropSwapEnabled` | `boolean`                            | `false`     | Enables swap on drop (requires `dragDropEnabled`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `dropFilter`      | `function \| null`                   | `null`      | `(draggedItem, column, row, occupyingItems, displacedPlacements) => boolean`; return `false` to veto a drop target. `occupyingItems` lists items already inside the drop footprint (empty for a plain move, populated on swap). `column` and `row` are relative to the destination frame, so with nesting enabled an inner-grid `(2,1)` is indistinguishable from a root `(2,1)`; a rule that depends on the frame belongs in `dropRequested`, which carries `targetParent`. See [Restricting drops](#restricting-drops-dropfilter-vs-the-locked-placeholder-pattern) for when a `locked` placeholder is the better fit. |
+| `showDebugGrid`   | `boolean`                            | `false`     | Renders a debug-grid overlay that visualizes every cell position.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 #### Aggregations
 
@@ -1706,11 +1710,11 @@ Simplified sibling of `gridvis/cellgrid` for consumers who want CSS-Grid + drag-
 ```text
 .ui5MiscUtilBasicCellGrid              outer layout wrapper (flex column)
   .ui5MiscUtilBasicCellGrid__header    (optional) title + subtitle above the shell
-  .ui5MiscUtilBasicCellGrid__shell     bordered chrome, design variant (role=region when labelled)
+  .ui5MiscUtilBasicCellGrid__shell     bordered chrome, accent variant (role=region when labelled)
     .ui5MiscUtilBasicCellGrid__grid    CSS Grid with cells, role=list
 ```
 
-Header paths: property-driven via `title` / `subtitle` / `headerTextAlign`, or aggregation-driven via `header`. Design variants live on the shell (`.ui5MiscUtilBasicCellGrid__shell--design-{variant}`, variant lowercased, e.g. `--design-blue`). For HU-level status indicators, drop an `sap.m.ObjectStatus` into the `header` aggregation rather than reaching for a dedicated property. The same aggregation-child accessibility contract applies: at least one child must contribute to the accessible name or the `role=region` landmark ends up unnamed.
+Header paths: property-driven via `title` / `subtitle` / `headerTextAlign`, or aggregation-driven via `header`. Accent variants live on the shell (`.ui5MiscUtilBasicCellGrid__shell--accent-{variant}`, variant lowercased, e.g. `--accent-blue`). For HU-level status indicators, drop an `sap.m.ObjectStatus` into the `header` aggregation rather than reaching for a dedicated property. The same aggregation-child accessibility contract applies: at least one child must contribute to the accessible name or the `role=region` landmark ends up unnamed.
 
 #### Events
 
@@ -1752,9 +1756,9 @@ Header paths: property-driven via `title` / `subtitle` / `headerTextAlign`, or a
 
 CSS custom property namespaces: `--ui5MiscUtilBasicCellGrid-*` (container) and `--ui5MiscUtilBasicCellGridCell-*` (cells). These are separate from `CellGrid`'s `--ui5MiscUtilCellGrid-*` namespace.
 
-#### Design (container visual style)
+#### Accent (container visual style)
 
-The `design` property switches the container between five visual styles, identical in semantics to `CellGrid` for visual consistency:
+The `accent` property switches the container between five visual styles, identical in semantics to `CellGrid` for visual consistency:
 
 | Value     | Appearance                                                                    |
 | --------- | ----------------------------------------------------------------------------- |
@@ -1768,9 +1772,9 @@ Same brand-coded vs. theme-responsive distinction as `CellGrid`: the three colou
 
 Three customization paths:
 
-1. **Pick a variant** via `design="Grey" | "Blue" | "Red" | "White" | "None"` (default: `"Grey"`).
+1. **Pick a variant** via `accent="Grey" | "Blue" | "Red" | "White" | "None"` (default: `"Grey"`).
 2. **Override the variant defaults** via the `--ui5MiscUtilBasicCellGrid-background` and `--ui5MiscUtilBasicCellGrid-borderColor` CSS custom properties. These always win over any built-in variant.
-3. **Full custom skin**: set `design="None"` and write CSS targeting `.ui5MiscUtilBasicCellGrid__shell`, where border, background, padding, and border-radius live.
+3. **Full custom skin**: set `accent="None"` and write CSS targeting `.ui5MiscUtilBasicCellGrid__shell`, where border, background, padding, and border-radius live.
 
 #### Corner shape
 
@@ -1795,8 +1799,8 @@ contract is identical.
 
 | Custom property                                | Default                                                                                   |
 | ---------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `--ui5MiscUtilBasicCellGrid-background`        | Variant-dependent (see Design above)                                                      |
-| `--ui5MiscUtilBasicCellGrid-borderColor`       | Variant-dependent (see Design above)                                                      |
+| `--ui5MiscUtilBasicCellGrid-background`        | Variant-dependent (see Accent above)                                                      |
+| `--ui5MiscUtilBasicCellGrid-borderColor`       | Variant-dependent (see Accent above)                                                      |
 | `--ui5MiscUtilBasicCellGrid-borderWidth`       | `2px`                                                                                     |
 | `--ui5MiscUtilBasicCellGrid-borderRadius`      | `var(--sapElement_BorderCornerRadius)`                                                    |
 | `--ui5MiscUtilBasicCellGrid-padding`           | `0.25rem`                                                                                 |
@@ -1859,22 +1863,41 @@ The `gridvis` family ships four sibling controls that answer related-but-distinc
 
 ### Vocabulary
 
-Consumers arrive with warehouse words rather than control names. A rough mapping, so the right section is easier to find:
+The control names describe the grid, not the fixture a grid happens to model. Consumers still arrive with warehouse words, and code written before the rename in [#106](https://github.com/wridgeu/ui5-lib-misc-util/issues/106) uses the old names. Both map back here, so the right section is easier to find:
 
-| You may call it                                        | Control                              |
-| ------------------------------------------------------ | ------------------------------------ |
-| Tray, shelf, rack level, storage surface, top-level HU | `BasicCellGrid` / `CellGrid`         |
-| Box, KLT (small load carrier), carton, case, sub-HU    | `BasicCellGridItem` / `CellGridItem` |
-| Bin, divided container, compartmentalized HU           | `CompartmentGrid`                    |
-| Compartment, divider slot                              | `CompartmentGridItem`                |
+| Control               | Previous name        | Also known as (warehouse and other use cases)                                                                                                                                    |
+| --------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CellGrid`            | `AdvancedTablar`     | Tablar (German for shelf board or tray), tray, shelf, shelf board, rack level, storage surface, pallet footprint, freezer or cold-room layout, top-level HU, load carrier layout |
+| `CellGridItem`        | `AdvancedTablarItem` | Box, KLT (small load carrier), carton, case, crate, sub-HU, nested HU, placed good                                                                                               |
+| `BasicCellGrid`       | `Tablar`             | The same fixtures as `CellGrid` where rotation, nesting, resize and placement modes are not needed                                                                               |
+| `BasicCellGridItem`   | `TablarItem`         | The same goods as `CellGridItem`                                                                                                                                                 |
+| `CompartmentGrid`     | `Tote`               | Tote, divided bin, compartment box, divided crate, multi-compartment HU, put-wall cubby, sorting tray, pick-to-tote or put-to-tote container                                     |
+| `CompartmentGridItem` | `ToteSegment`        | Compartment, segment, divider slot, cubby, sub-HU at a logical position (`LogPos`)                                                                                               |
+| `DynamicGrid`         | unchanged            | Storage-bin layout, rack face, server rack, parking map, seating plan, lab tray, any grid whose shape the backend emits                                                          |
 
-Two terms are ambiguous in the field and worth pinning down. **CompartmentGrid** is a control name here for a handling unit whose dividers are fixed and not rearranged; in warehouse speech the same word often means the box placed onto a tray, which is a `CellGridItem`. **Handling unit** spans both sides of the family: a tray is an HU, and so is every box sitting on it. Which control fits follows from whether the contents are rearranged by the user, not from the word used for them.
+The members and values that carried the same fixture framing moved with the controls:
 
-With [Stacking](#stacking-nested-hu-in-hu), a `CellGridItem` is itself a container, so a box holding KLTs is the same control nested rather than a separate one.
+| Term here                                                        | Previous term                                                         | Warehouse term                                   |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------ |
+| Nesting                                                          | Stacking                                                              | HU-in-HU, packing an HU into a higher-level HU   |
+| `parentKey`                                                      | `stackParentKey`                                                      | Higher-level HU, parent HU                       |
+| `getChildItems()` / `getAncestorItems()` / `getChildItemCount()` | `getStackChildren()` / `getStackAncestors()` / `getStackChildCount()` | Packed HUs / HU hierarchy / number of packed HUs |
+| `DropAction` `"Nest"` / `"Unnest"`                               | `"stack"` / `"unstack"`                                               | Pack / unpack, repack across containers          |
+| `DropAction` `"Move"` / `"Swap"` / `"Blocked"`                   | `"move"` / `"swap"` / `"blocked"`                                     | Relocate / exchange positions / no-drop          |
+| `visible` (item)                                                 | `present`                                                             | Placed, has a position on the fixture            |
+| `accent` / `Accent`                                              | `design` / `Design`                                                   | Fixture colour (grey steel, blue, red)           |
+| `showDebugGrid`                                                  | `showGrid`                                                            | none                                             |
+| `items` / `itemPress` / `item` (on `CompartmentGrid`)            | `segments` / `segmentPress` / `segment`                               | Compartments / compartment pressed               |
+
+CSS class roots, CSS custom properties, `data-*` attributes and message bundle keys follow the control names (`ui5MiscUtilCellGrid*`, `--ui5MiscUtilCellGrid-*`, `data-cellgrid-*`, `CELLGRID_*`, and the same pattern for `BasicCellGrid` and `CompartmentGrid`), as do the module paths `gridvis/cellgrid`, `gridvis/basiccellgrid` and `gridvis/compartmentgrid`.
+
+Two terms are ambiguous in the field and worth pinning down. **Tote** usually means a container with fixed dividers, which is what `CompartmentGrid` renders; in some warehouse speech the same word means a loose box sitting on a tray, which is a `CellGridItem`. **Handling unit** spans both sides of the family: a tray is an HU, and so is every box sitting on it. Which control fits follows from whether the contents are rearranged by the user, not from the word used for them.
+
+With [Nesting](#nesting-hu-in-hu), a `CellGridItem` is itself a container, so a box holding KLTs is the same control nested rather than a separate one.
 
 `CellGrid` and `BasicCellGrid` answer "what is arranged inside this container?" at the item level. Items are individually addressable and the user can rearrange them via drag-and-drop. Item spans and positions are set by the consumer; `CellGrid` additionally supports rotation (0, 90, 180, 270 degrees), a NearestFit placement mode, and swap-displacement animation.
 
-`CompartmentGrid` answers "how is this container segmented and what occupies each compartment?" The compartment structure is inherent to the physical handling unit and is not rearranged by the user. Segments are addressed by logical position (`logPos`). The interaction model is click-to-highlight and programmatic highlight, not drag.
+`CompartmentGrid` answers "how is this container divided and what occupies each compartment?" The compartment structure is inherent to the physical handling unit and is not rearranged by the user. Compartments are addressed by logical position (`logPos`). The interaction model is click-to-highlight and programmatic highlight, not drag.
 
 `DynamicGrid` answers "the backend emits the grid shape; render it with gap redistribution." It is spatially equivalent to a CellGrid at render time but the interaction model is presence flags plus per-row and per-column redistribution, not item placement or drag.
 
@@ -1908,9 +1931,9 @@ The family carries three position vocabularies. A consumer binding one service t
 | Item identity                 | `key`                        | `key`                    | `key`                    | n/a                   |
 | Item position                 | `column` / `row`             | `column` / `row`         | `logPos`                 | `gridX` / `gridY`     |
 | Item footprint                | `columnSpan` / `rowSpan`     | `columnSpan` / `rowSpan` | `columnSpan` / `rowSpan` | `spanX` / `spanY`     |
-| Item parent (nesting)         | `stackParentKey`             | not supported            | not supported            | not supported         |
+| Item parent (nesting)         | `parentKey`                  | not supported            | not supported            | not supported         |
 | Item inner capacity           | `innerColumns` / `innerRows` | not supported            | not supported            | not supported         |
-| Item exists but is not placed | `present`                    | `present`                | n/a                      | `present`             |
+| Item exists but is not placed | `visible`                    | `visible`                | n/a                      | `present`             |
 
 `DynamicGridItem` carries no identity property. Its slot is named by `gridX` / `gridY`, and the binding context is what ties a rendered item back to its model row.
 
@@ -1960,12 +1983,12 @@ The `gridvis/*` controls share these enum types.
 Fully qualified name: `ui5.misc.util.gridvis.CornerShape`.
 
 Visual corner style applied to a control's outer shell and to each of its cells
-or segments.
+or compartments.
 
 | Value       | Meaning                                               |
 | ----------- | ----------------------------------------------------- |
 | `"Rounded"` | Default. Uses `var(--sapElement_BorderCornerRadius)`. |
-| `"Sharp"`   | Zero border-radius on shell and cells/segments.       |
+| `"Sharp"`   | Zero border-radius on shell and cells/compartments.   |
 
 Used by `CellGrid`, `BasicCellGrid`, and `CompartmentGrid` via the `cornerShape` property.
 
@@ -1981,17 +2004,17 @@ property, so there is nothing to set from XML.
 
 | Value       | Meaning                                                                                             |
 | ----------- | --------------------------------------------------------------------------------------------------- |
-| `"move"`    | The target is free; the item is placed there.                                                       |
-| `"swap"`    | The target is occupied and `dropSwapEnabled` is set; the items exchange positions.                  |
-| `"stack"`   | The item is dropped into a container item's inner grid. `CellGrid` only.                            |
-| `"unstack"` | The item is dropped back out of an inner grid into the root grid. `CellGrid` only.                  |
-| `"blocked"` | The target rejected the item: occupied without swapping, a locked occupant, or a `dropFilter` veto. |
+| `"Move"`    | The target is free; the item is placed there.                                                       |
+| `"Swap"`    | The target is occupied and `dropSwapEnabled` is set; the items exchange positions.                  |
+| `"Nest"`    | The item is dropped into a container item's inner grid. `CellGrid` only.                            |
+| `"Unnest"`  | The item is dropped back out of an inner grid into the root grid. `CellGrid` only.                  |
+| `"Blocked"` | The target rejected the item: occupied without swapping, a locked occupant, or a `dropFilter` veto. |
 
-`"stack"` and `"unstack"` cross coordinate frames and are only reachable on
+`"Nest"` and `"Unnest"` cross coordinate frames and are only reachable on
 `CellGrid` with container items (see
-[Stacking (nested HU-in-HU)](#stacking-nested-hu-in-hu)). `BasicCellGrid` resolves neither.
+[Nesting (HU-in-HU)](#nesting-hu-in-hu)). `BasicCellGrid` resolves neither.
 
-The drop indicator paints `"move"` through its `--valid` CSS class, so the class
+The drop indicator paints `"Move"` through its `--valid` CSS class, so the class
 suffix and the value deliberately differ.
 
 #### Using gridvis enums in XML views
@@ -2012,13 +2035,15 @@ Form (a) is shortest. Form (b) reaches the registered enum object through the
 library namespace. Do not `core:require` the per-enum module (e.g.
 `ui5/misc/util/gridvis/CornerShape`): it is type-only and resolves to
 `undefined` at runtime. The same pattern applies to all other registered
-gridvis enums (`Design`, `StartCorner`, etc.).
+gridvis enums (`Accent`, `StartCorner`, etc.).
 
 ### gridvis/compartmentgrid
 
 > API reference below. For consumer recipes (four-corner fragment layout with `FlexBox justifyContent="SpaceBetween" + height="100%" + renderType="Bare"`, `header` aggregation override, toggle-off selection feedback, responsive-sizing gotcha with `.sapMFlexItem`) see [demo-app README § gridvis/compartmentgrid](../demo-app/README.md#gridviscompartmentgrid).
 
-`CompartmentGrid` visualizes a handling unit as a segmented grid of compartments, each compartment representing a sub-HU. The control renders the top-level HU identity in a native header, places segments by their logical position (`logPos`), and tracks a single selected segment with two-way binding support. For sibling-control comparison, see [the gridvis control chooser](#gridvis-chooser).
+`CompartmentGrid` visualizes a handling unit as a divided grid of compartments, each compartment representing a sub-HU. The control renders the top-level HU identity in a native header, places compartments by their logical position (`logPos`), and tracks a single selected compartment with two-way binding support. For sibling-control comparison, see [the gridvis control chooser](#gridvis-chooser).
+
+Previously named `Tote`, with `CompartmentGridItem` previously `ToteSegment`. In warehouse terms it models a tote, divided bin or put-wall cubby; see [Vocabulary](#vocabulary).
 
 > For item-level arrangement with drag-and-drop, see [`gridvis/cellgrid`](#gridviscellgrid) or [`gridvis/basiccellgrid`](#gridvisbasiccellgrid). For backend-emitted grid shapes with gap redistribution, see [`gridvis/dynamicgrid`](#gridvisdynamicgrid).
 
@@ -2036,21 +2061,21 @@ Use `CellGrid` or `BasicCellGrid` instead when items are individually addressabl
 
 A **handling unit** (HU) is a logical container for goods that can nest: a pallet HU contains carton HUs, which contain item HUs. Each HU carries an identifier (`huident`) and a physical type (`hutyp`). A **tote** is a compartmentalized HU, often a plastic bin with plastic dividers. Common configurations are 1, 2, 3, or 4 compartments; larger subdivisions are valid when the physical bin supports them.
 
-**Logical position** (`LogPos` in SAP EWM) is a 2-digit coordinate identifying where a sub-HU sits inside its parent HU. The tens digit is the row and the ones digit is the column, both in the range 1 to 9. For example, `LogPos = 23` means row 2, column 3. `CompartmentGrid` accepts `logPos` per segment and derives the grid position from it.
+**Logical position** (`LogPos` in SAP EWM) is a 2-digit coordinate identifying where a sub-HU sits inside its parent HU. The tens digit is the row and the ones digit is the column, both in the range 1 to 9. For example, `LogPos = 23` means row 2, column 3. `CompartmentGrid` accepts `logPos` per compartment and derives the grid position from it.
 
-**Warehouse flows.** Picking reads from storage to consolidate outbound orders. Putaway places received HUs into storage. Packing consolidates picked items into shipping containers. All three can involve segmented totes. The control is flow-agnostic; consumers model the operational state via `state` on each segment and `selectedKey` on the tote.
+**Warehouse flows.** Picking reads from storage to consolidate outbound orders. Putaway places received HUs into storage. Packing consolidates picked items into shipping containers. All three can involve divided totes. The control is flow-agnostic; consumers model the operational state via `state` on each compartment and `selectedKey` on the tote.
 
 **EWM term to property mapping:**
 
-| EWM term                            | Control property                                                                                  |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `Huident` (top HU)                  | Typically bound to `title` on `CompartmentGrid` (e.g. `title="{hu>/Huident}"`)                    |
-| `Huident` (sub-HU)                  | `key` on `CompartmentGridItem`                                                                    |
-| `LogPos`                            | `logPos` on `CompartmentGridItem`                                                                 |
-| `HUTYP`                             | Consumer-resolved into `columns`, `rows`, and per-segment `columnSpan` / `rowSpan` before binding |
-| `Matnr`                             | Typically bound to `title` or inside custom `content`                                             |
-| `Batch`                             | Typically bound to `subtitle` or inside custom `content`                                          |
-| `SLED` (Shelf Life Expiration Date) | Inside custom `content` aggregation                                                               |
+| EWM term                            | Control property                                                                                      |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `Huident` (top HU)                  | Typically bound to `title` on `CompartmentGrid` (e.g. `title="{hu>/Huident}"`)                        |
+| `Huident` (sub-HU)                  | `key` on `CompartmentGridItem`                                                                        |
+| `LogPos`                            | `logPos` on `CompartmentGridItem`                                                                     |
+| `HUTYP`                             | Consumer-resolved into `columns`, `rows`, and per-compartment `columnSpan` / `rowSpan` before binding |
+| `Matnr`                             | Typically bound to `title` or inside custom `content`                                                 |
+| `Batch`                             | Typically bound to `subtitle` or inside custom `content`                                              |
+| `SLED` (Shelf Life Expiration Date) | Inside custom `content` aggregation                                                                   |
 
 #### Data flow
 
@@ -2063,7 +2088,7 @@ The library accepts resolved layout inputs. The `hutyp` to layout resolution hap
     title="{hu>/Huident}"
     columns="{path: 'hu>/Hutyp', formatter: '.hutypToColumns'}"
     rows="{path: 'hu>/Hutyp', formatter: '.hutypToRows'}"
-    segments="{hu>/ToHandlingUnitItem/results}">
+    items="{hu>/ToHandlingUnitItem/results}">
   <compartmentgrid:CompartmentGridItem
       key="{hu>Huident}"
       logPos="{hu>LogPos}"
@@ -2083,7 +2108,7 @@ Viable when the backend only sends `Hutyp` and `LogPos`. Consumer owns the `huty
     title="{compartmentgrid>/huident}"
     columns="{compartmentgrid>/columns}"
     rows="{compartmentgrid>/rows}"
-    segments="{compartmentgrid>/segments}">
+    items="{compartmentgrid>/items}">
   <compartmentgrid:CompartmentGridItem
       key="{compartmentgrid>huident}"
       logPos="{compartmentgrid>logPos}"
@@ -2096,11 +2121,11 @@ Viable when the backend only sends `Hutyp` and `LogPos`. Consumer owns the `huty
 
 Every property binds directly. This is the shape the demo app exercises.
 
-**Shape 3: custom segment content via fragment**
+**Shape 3: custom compartment content via fragment**
 
 ```xml
 <compartmentgrid:CompartmentGrid title="{compartmentgrid>/huident}" columns="{compartmentgrid>/columns}" rows="{compartmentgrid>/rows}"
-           segments="{compartmentgrid>/segments}">
+           items="{compartmentgrid>/items}">
   <compartmentgrid:CompartmentGridItem key="{compartmentgrid>huident}" logPos="{compartmentgrid>logPos}"
                     columnSpan="{compartmentgrid>columnSpan}" rowSpan="{compartmentgrid>rowSpan}">
     <core:Fragment fragmentName="my.app.fragment.CompartmentGridItemMaterialContent" type="XML" />
@@ -2112,7 +2137,7 @@ The fragment owns the EWM-flavoured rendering (matnr, batch, SLED, stock quantit
 
 #### Quick-start
 
-Minimal 2x2 tote with 4 segments, bound to a plain JSON model:
+Minimal 2x2 tote with 4 compartments, bound to a plain JSON model:
 
 ```xml
 <mvc:View
@@ -2126,7 +2151,7 @@ Minimal 2x2 tote with 4 segments, bound to a plain JSON model:
     startCorner="TopLeft"
     selectedKey="{compartmentgrid>/selectedKey}"
     itemPress=".onItemPress"
-    segments="{compartmentgrid>/segments}">
+    items="{compartmentgrid>/items}">
     <compartmentgrid:CompartmentGridItem
       key="{compartmentgrid>key}"
       logPos="{compartmentgrid>logPos}"
@@ -2145,7 +2170,7 @@ this.setModel(
 	new JSONModel({
 		huident: "TT-0042",
 		selectedKey: "",
-		segments: [
+		items: [
 			{ key: "S11", logPos: 11, title: "MAT-001", subtitle: "Batch A", state: "success" },
 			{ key: "S12", logPos: 12, title: "MAT-002", subtitle: "Batch B", state: "" },
 			{ key: "S21", logPos: 21, title: "MAT-003", subtitle: "Batch C", state: "warning" },
@@ -2167,7 +2192,7 @@ The CompartmentGrid header has three customization layers:
 3. **`header` aggregation (full content override).** When one or more controls are added to the `header` aggregation, the renderer skips the property-based path entirely and renders those controls inside the `__header` div. Use this for richer header content: a status badge alongside the title, an icon, a custom layout, and so on. The consumer's controls manage their own alignment.
 
 ```xml
-<compartmentgrid:CompartmentGrid title="HU-TOP-001" columns="2" rows="2" segments="{compartmentgrid>/segments}">
+<compartmentgrid:CompartmentGrid title="HU-TOP-001" columns="2" rows="2" items="{compartmentgrid>/items}">
     <compartmentgrid:header>
         <Title text="HU-TOP-001" level="H4" />
         <ObjectStatus state="Success" text="Ready" />
@@ -2184,11 +2209,11 @@ This three-layer pattern matches the precedent used by `CompartmentGridItem` (st
 | ----------------- | --------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `width`           | `sap.ui.core.CSSSize`                               | `""`        | Width of the outer wrapper. Any CSS size; empty means the container sizes to its flex context.                                                                     |
 | `height`          | `sap.ui.core.CSSSize`                               | `""`        | Height of the outer wrapper. Any CSS size; empty means the container sizes to its flex context.                                                                    |
-| `cornerShape`     | [`CornerShape`](#cornershape)                       | `"Rounded"` | Corner style. `Rounded` uses `var(--sapElement_BorderCornerRadius)`; `Sharp` zeros it. Segment corners follow the shell.                                           |
+| `cornerShape`     | [`CornerShape`](#cornershape)                       | `"Rounded"` | Corner style. `Rounded` uses `var(--sapElement_BorderCornerRadius)`; `Sharp` zeros it. Compartment corners follow the shell.                                       |
 | `columns`         | `int`                                               | `2`         | Grid columns. Hard-capped at 9; values above 9 are clamped with a console warning.                                                                                 |
 | `headerTextAlign` | `sap.ui.core.TextAlign`                             | `"Begin"`   | Alignment of the header text (property-based path only). Has no effect when `header` aggregation is filled.                                                        |
 | `rows`            | `int`                                               | `2`         | Grid rows. Hard-capped at 9; values above 9 are clamped with a console warning.                                                                                    |
-| `selectedKey`     | `string`                                            | `""`        | Key of the currently selected segment. Two-way bindable.                                                                                                           |
+| `selectedKey`     | `string`                                            | `""`        | Key of the currently selected compartment. Two-way bindable.                                                                                                       |
 | `startCorner`     | `ui5.misc.util.gridvis.compartmentgrid.StartCorner` | `"TopLeft"` | Which visual corner of the rendered grid maps to LogPos 11.                                                                                                        |
 | `subtitle`        | `string`                                            | `""`        | Optional secondary label rendered below the title.                                                                                                                 |
 | `title`           | `string`                                            | `""`        | Primary label rendered in the header above the shell. Typically the handling-unit identifier in EWM scenarios. Empty value suppresses the header element entirely. |
@@ -2196,31 +2221,31 @@ This three-layer pattern matches the precedent used by `CompartmentGridItem` (st
 | Aggregation | Cardinality | Type                                                                                                     |
 | ----------- | ----------- | -------------------------------------------------------------------------------------------------------- |
 | `header`    | `0..n`      | `sap.ui.core.Control` - Custom header content. When non-empty, overrides the property-based header path. |
-| `segments`  | `0..n`      | `ui5.misc.util.gridvis.compartmentgrid.CompartmentGridItem` (default aggregation)                        |
+| `items`     | `0..n`      | `ui5.misc.util.gridvis.compartmentgrid.CompartmentGridItem` (default aggregation)                        |
 
 | Association      | Type                             | Description                 |
 | ---------------- | -------------------------------- | --------------------------- |
 | `ariaLabelledBy` | `sap.ui.core.Control` (multiple) | ARIA labelling passthrough. |
 
-| Event       | Cancelable | Payload                                                     | Fires when                                               |
-| ----------- | ---------- | ----------------------------------------------------------- | -------------------------------------------------------- |
-| `itemPress` | yes        | `segment`, `key`, `previousSelectedKey`, `selectionChanged` | Click, tap, Enter, or Space on a focusable segment cell. |
+| Event       | Cancelable | Payload                                                  | Fires when                                                   |
+| ----------- | ---------- | -------------------------------------------------------- | ------------------------------------------------------------ |
+| `itemPress` | yes        | `item`, `key`, `previousSelectedKey`, `selectionChanged` | Click, tap, Enter, or Space on a focusable compartment cell. |
 
-#### Segment API: `CompartmentGridItem`
+#### Item API: `CompartmentGridItem`
 
-| Property     | Type     | Default | Description                                                                                             |
-| ------------ | -------- | ------- | ------------------------------------------------------------------------------------------------------- |
-| `key`        | `string` | `""`    | Unique identifier, typically the sub-HU's `huident`.                                                    |
-| `logPos`     | `int`    | `0`     | Two-digit decimal in the range 11..99: tens digit is the row, ones digit is the column.                 |
-| `columnSpan` | `int`    | `1`     | Number of columns the segment covers.                                                                   |
-| `rowSpan`    | `int`    | `1`     | Number of rows the segment covers.                                                                      |
-| `title`      | `string` | `""`    | Optional display title, rendered inside the segment when `content` is empty.                            |
-| `subtitle`   | `string` | `""`    | Optional display subtitle, rendered below the title when `content` is empty.                            |
-| `state`      | `string` | `""`    | CSS class suffix for segment-level visual state. See [State styling contract](#state-styling-contract). |
+| Property     | Type     | Default | Description                                                                                                 |
+| ------------ | -------- | ------- | ----------------------------------------------------------------------------------------------------------- |
+| `key`        | `string` | `""`    | Unique identifier, typically the sub-HU's `huident`.                                                        |
+| `logPos`     | `int`    | `0`     | Two-digit decimal in the range 11..99: tens digit is the row, ones digit is the column.                     |
+| `columnSpan` | `int`    | `1`     | Number of columns the compartment covers.                                                                   |
+| `rowSpan`    | `int`    | `1`     | Number of rows the compartment covers.                                                                      |
+| `title`      | `string` | `""`    | Optional display title, rendered inside the compartment when `content` is empty.                            |
+| `subtitle`   | `string` | `""`    | Optional display subtitle, rendered below the title when `content` is empty.                                |
+| `state`      | `string` | `""`    | CSS class suffix for compartment-level visual state. See [State styling contract](#state-styling-contract). |
 
-| Aggregation | Cardinality | Type                  | Description                                                                                       |
-| ----------- | ----------- | --------------------- | ------------------------------------------------------------------------------------------------- |
-| `content`   | `0..n`      | `sap.ui.core.Control` | Custom per-segment content. When non-empty, the renderer skips the default title/subtitle output. |
+| Aggregation | Cardinality | Type                  | Description                                                                                           |
+| ----------- | ----------- | --------------------- | ----------------------------------------------------------------------------------------------------- |
+| `content`   | `0..n`      | `sap.ui.core.Control` | Custom per-compartment content. When non-empty, the renderer skips the default title/subtitle output. |
 
 #### Enum: `StartCorner`
 
@@ -2233,35 +2258,35 @@ Fully qualified name: `ui5.misc.util.gridvis.compartmentgrid.StartCorner`.
 | `"BottomLeft"`  | LogPos 11 is placed at the bottom-left corner; rows are mirrored vertically.    |
 | `"BottomRight"` | LogPos 11 is placed at the bottom-right corner; both axes are mirrored.         |
 
-`startCorner` controls only the visual ordering of segments in the rendered grid. Logical `(row, col)` coordinates decoded from `logPos` stay stable regardless of which corner is active; only the CSS `grid-column` / `grid-row` placement values are remapped. This means bindings and event payloads always operate in logical space.
+`startCorner` controls only the visual ordering of compartments in the rendered grid. Logical `(row, col)` coordinates decoded from `logPos` stay stable regardless of which corner is active; only the CSS `grid-column` / `grid-row` placement values are remapped. This means bindings and event payloads always operate in logical space.
 
 #### Selection and events
 
 `selectedKey` is the single source of truth for the selection state.
 
-- Two-way bindable. Setting it programmatically (for example when EWM publishes a pick-target HU identifier) rerenders the matching segment with the `ui5MiscUtilCompartmentGridItem--selected` class and `aria-selected="true"`.
-- Clicking, tapping, or activating a segment via keyboard fires `itemPress` with payload `{ segment: CompartmentGridItem, key: string, previousSelectedKey: string, selectionChanged: boolean }`.
-- The default action of `itemPress` assigns the pressed segment's `key` to `selectedKey`. Consumers can call `event.preventDefault()` inside the handler to veto the assignment, which keeps `selectedKey` at its previous value.
-- Pressing the already-selected segment toggles the selection off: `selectedKey` returns to the empty string. The event fires with `selectionChanged: true` and `key === previousSelectedKey`; the cleared state is what `selectedKey` holds after the default action runs.
-- Setting `selectedKey` to a value that no current segment matches is silent: the stored value is kept and no segment receives the selected class or `aria-selected`. This supports late-binding scenarios where the target key is known before the segment data arrives.
+- Two-way bindable. Setting it programmatically (for example when EWM publishes a pick-target HU identifier) rerenders the matching compartment with the `ui5MiscUtilCompartmentGridItem--selected` class and `aria-selected="true"`.
+- Clicking, tapping, or activating a compartment via keyboard fires `itemPress` with payload `{ item: CompartmentGridItem, key: string, previousSelectedKey: string, selectionChanged: boolean }`.
+- The default action of `itemPress` assigns the pressed compartment's `key` to `selectedKey`. Consumers can call `event.preventDefault()` inside the handler to veto the assignment, which keeps `selectedKey` at its previous value.
+- Pressing the already-selected compartment toggles the selection off: `selectedKey` returns to the empty string. The event fires with `selectionChanged: true` and `key === previousSelectedKey`; the cleared state is what `selectedKey` holds after the default action runs.
+- Setting `selectedKey` to a value that no current compartment matches is silent: the stored value is kept and no compartment receives the selected class or `aria-selected`. This supports late-binding scenarios where the target key is known before the compartment data arrives.
 - Empty placeholder cells are not focusable and do not fire `itemPress`.
 
 #### Keyboard and ARIA
 
 Key behaviour:
 
-| Key           | Action                                                                                                 |
-| ------------- | ------------------------------------------------------------------------------------------------------ |
-| Tab           | Enters focus onto the first segment in visual reading order.                                           |
-| ArrowRight    | Moves focus to the spatially adjacent segment to the right.                                            |
-| ArrowLeft     | Moves focus to the spatially adjacent segment to the left.                                             |
-| ArrowDown     | Moves focus to the spatially adjacent segment below.                                                   |
-| ArrowUp       | Moves focus to the spatially adjacent segment above.                                                   |
-| Home          | Moves focus to the first segment in visual reading order.                                              |
-| End           | Moves focus to the last segment in visual reading order.                                               |
-| Enter / Space | Activates the focused segment: fires `itemPress` and, if not default-prevented, updates `selectedKey`. |
+| Key           | Action                                                                                                     |
+| ------------- | ---------------------------------------------------------------------------------------------------------- |
+| Tab           | Enters focus onto the first compartment in visual reading order.                                           |
+| ArrowRight    | Moves focus to the spatially adjacent compartment to the right.                                            |
+| ArrowLeft     | Moves focus to the spatially adjacent compartment to the left.                                             |
+| ArrowDown     | Moves focus to the spatially adjacent compartment below.                                                   |
+| ArrowUp       | Moves focus to the spatially adjacent compartment above.                                                   |
+| Home          | Moves focus to the first compartment in visual reading order.                                              |
+| End           | Moves focus to the last compartment in visual reading order.                                               |
+| Enter / Space | Activates the focused compartment: fires `itemPress` and, if not default-prevented, updates `selectedKey`. |
 
-Arrow navigation is span-aware: from a spanning segment, ArrowRight targets the segment whose leftmost visual column exceeds the current segment's rightmost visual column and whose row range overlaps. When no neighbour exists in a direction, focus does not move.
+Arrow navigation is span-aware: from a spanning compartment, ArrowRight targets the compartment whose leftmost visual column exceeds the current compartment's rightmost visual column and whose row range overlaps. When no neighbour exists in a direction, focus does not move.
 
 ARIA roles:
 
@@ -2269,13 +2294,13 @@ ARIA roles:
 | ----------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Outer wrapper     | none       | Pure layout box for header + shell. No role, no ARIA attributes.                                                                                                                                                                  |
 | Shell             | `region`   | Only when a label source is present (internal header via `title` or the `header` aggregation, or the `ariaLabelledBy` association). `aria-labelledby` points at the internal header id and appends `ariaLabelledBy` consumer ids. |
-| Grid container    | `list`     | Matches the `sap.f.GridContainer` precedent; the APG grid pattern does not model spanning segments in a free-form CSS Grid layout.                                                                                                |
-| Segment cell      | `listitem` | `aria-posinset` and `aria-setsize`; `aria-selected="true"` on the currently selected segment.                                                                                                                                     |
+| Grid container    | `list`     | Matches the `sap.f.GridContainer` precedent; the APG grid pattern does not model spanning compartments in a free-form CSS Grid layout.                                                                                            |
+| Compartment cell  | `listitem` | `aria-posinset` and `aria-setsize`; `aria-selected="true"` on the currently selected compartment.                                                                                                                                 |
 | Empty placeholder | none       | `aria-hidden="true"`; skipped by screen readers and not counted toward `posinset` / `setsize`.                                                                                                                                    |
 
 Aggregation-content contract for the `header` slot: at least one child must contribute to the accessible name (visible text, `tooltip`, `alt`) so the region's `aria-labelledby` resolves to a non-empty string. A header filled with decorative-only icons produces an unnamed region landmark, which screen readers typically drop from the landmarks list.
 
-Screen-reader announcement of `state`: the segment's state string is emitted as a visually-hidden span appended to the cell body (`.ui5MiscUtilCompartmentGridItem__a11yText`). This works because screen readers read `listitem` content; `aria-label` on `listitem` is not reliably announced across NVDA / JAWS.
+Screen-reader announcement of `state`: the compartment's state string is emitted as a visually-hidden span appended to the cell body (`.ui5MiscUtilCompartmentGridItem__a11yText`). This works because screen readers read `listitem` content; `aria-label` on `listitem` is not reliably announced across NVDA / JAWS.
 
 Implementation note: `CompartmentGrid` uses the shared `NoNavigationItemDelegate` that subclasses `sap/ui/core/delegate/ItemNavigation` with the `onsap*` handlers no-oped. This retains the inherited `onfocusin` roving-tabindex mechanics. Arrow-key, Home, End, Enter, and Space handlers are implemented directly on the `CompartmentGrid` control, consistent with the `CellGrid` and `BasicCellGrid` patterns.
 
@@ -2283,11 +2308,11 @@ Implementation note: `CompartmentGrid` uses the shared `NoNavigationItemDelegate
 
 #### State styling
 
-`CompartmentGridItem.state` writes `ui5MiscUtilCompartmentGridItem--{state}` on the segment cell. Defaults ship for the four lowercase ValueState names; any other string is consumer-defined and requires consumer CSS. See the [State styling contract](#state-styling-contract) for the full contract, override recipe, and the pre-1.127 fallback options.
+`CompartmentGridItem.state` writes `ui5MiscUtilCompartmentGridItem--{state}` on the compartment cell. Defaults ship for the four lowercase ValueState names; any other string is consumer-defined and requires consumer CSS. See the [State styling contract](#state-styling-contract) for the full contract, override recipe, and the pre-1.127 fallback options.
 
 #### Theming overrides
 
-The shell and segments use SAP theme tokens by default and expose CSS custom
+The shell and compartments use SAP theme tokens by default and expose CSS custom
 properties so consumers can tune spacing or radius without overriding individual
 rules. Declare overrides via `manifest.json > sap.ui5.resources.css` as
 described in the [CellGrid theming overrides](#theming-overrides) section.
@@ -2308,13 +2333,13 @@ described in the [CellGrid theming overrides](#theming-overrides) section.
 | `--ui5MiscUtilCompartmentGridItem-minHeight`    | `3rem`                                                                                    |
 | `--ui5MiscUtilCompartmentGridItem-focusOutline` | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)`  |
 
-Names follow `--ui5MiscUtilCompartmentGrid-*` for shell-level rules and `--ui5MiscUtilCompartmentGridItem-*` for per-segment rules. Set `--ui5MiscUtilCompartmentGridItem-focusOutline` to `none` from consumer CSS to disable the focus indicator; focus behavior is unchanged.
+Names follow `--ui5MiscUtilCompartmentGrid-*` for shell-level rules and `--ui5MiscUtilCompartmentGridItem-*` for per-compartment rules. Set `--ui5MiscUtilCompartmentGridItem-focusOutline` to `none` from consumer CSS to disable the focus indicator; focus behavior is unchanged.
 
 Library CSS loads first, so consumer overrides win on cascade order without `!important`. For the override recipe and a runnable demo, see [demo-app README § Recipe: mute focus and hover](../demo-app/README.md#recipe-mute-focus-and-hover).
 
 #### Binding against OData V4 (EWM)
 
-`CompartmentGrid` maps to `OP_HANDLINGUNIT_0001` differently from the other gridvis controls: the container represents the top-level `HandlingUnit`, and each `CompartmentGridItem` represents one nested-HU row from `_HandlingUnitItem` (rows where `HandlingUnitTypeOfContent` is "2"). Material rows ("1") belong inside the nested HU's own representation and are not rendered as segments.
+`CompartmentGrid` maps to `OP_HANDLINGUNIT_0001` differently from the other gridvis controls: the container represents the top-level `HandlingUnit`, and each `CompartmentGridItem` represents one nested-HU row from `_HandlingUnitItem` (rows where `HandlingUnitTypeOfContent` is "2"). Material rows ("1") belong inside the nested HU's own representation and are not rendered as compartments.
 
 `CompartmentGrid` is read-only. All bindings are one-way except `selectedKey`, which is two-way and tracks client-side selection state only; no OData write occurs on any user gesture.
 
@@ -2416,10 +2441,10 @@ from drag-and-drop:
 - The item cannot be picked up (neither mouse nor keyboard). The
   `dragStart` event does not fire for locked items.
 - The item cannot be chosen as a swap-mode drop target; attempts resolve
-  to the "blocked" action.
+  to the "Blocked" action.
 - (CellGrid only) The item cannot be displaced by a multi-item drop
   cascade. If the only viable relay path would move a locked item, the
-  drop resolves to "blocked".
+  drop resolves to "Blocked".
 - The `press` event fires. Locked means locked from DnD, not
   "disabled".
 
@@ -2490,7 +2515,7 @@ displaced by someone else's swap"**, keep the item unlocked and inspect
 cellgrid.attachDropRequested((event) => {
 	const occ = event.getParameter("occupyingItems") as CellGridItem[];
 	if (
-		event.getParameter("action") === "swap" &&
+		event.getParameter("action") === "Swap" &&
 		occ.some((it) => it.getBindingContext()?.getProperty("pinned"))
 	) {
 		event.preventDefault();
@@ -2500,7 +2525,7 @@ cellgrid.attachDropRequested((event) => {
 
 The same check can live inside `dropFilter`, which also receives
 `occupyingItems`. Filtering there additionally paints the indicator
-`blocked` during the drag, whereas `dropRequested` lets the user see a
+`Blocked` during the drag, whereas `dropRequested` lets the user see a
 valid-swap highlight and only rejects at commit time.
 
 <a id="validation-and-typing-at-boundaries"></a>
@@ -2599,7 +2624,7 @@ Notes on combining odata2ts with this library:
 
 ## Data validation policy
 
-The `gridvis` controls accept inputs that can violate their own structural rules: spans that overflow the grid, `logPos` outside the 11..99 envelope, segments that overlap, items beyond `maxCols` / `maxRows`. The library degrades these rather than raising. The signal is a runtime warning under the namespaced logger; no event, no aggregated callback, no `dropRequested`-style cancel hook fires for validation drift.
+The `gridvis` controls accept inputs that can violate their own structural rules: spans that overflow the grid, `logPos` outside the 11..99 envelope, compartments that overlap, items beyond `maxCols` / `maxRows`. The library degrades these rather than raising. The signal is a runtime warning under the namespaced logger; no event, no aggregated callback, no `dropRequested`-style cancel hook fires for validation drift.
 
 Sites that surface drift through `Log.warning`:
 
@@ -2607,9 +2632,9 @@ Sites that surface drift through `Log.warning`:
 | --------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `CellGrid`                                    | `ui5.misc.util.gridvis.cellgrid.CellGrid`               | Item span overflow, or an item anchor (`column` / `row`) past the explicit tracks of its frame, at render time.                                                      | Anchor clamped to the last track and span clamped to the largest fitting size; item data preserved. |
 | `BasicCellGrid`                               | `ui5.misc.util.gridvis.basiccellgrid.BasicCellGrid`     | Item span overflow, or an item anchor (`column` / `row`) past the explicit tracks, at render time.                                                                   | Anchor clamped to the last track and span clamped to the largest fitting size; item data preserved. |
-| `CompartmentGrid` (`CompartmentGridRenderer`) | `ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid` | Segment `logPos` outside 11..99 or with column 0 (multiples of 10).                                                                                                  | Segment dropped from rendering.                                                                     |
-| `CompartmentGrid` (`CompartmentGridRenderer`) | `ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid` | Segment `logPos` resolves to a row/column past `columns` / `rows`.                                                                                                   | Segment dropped from rendering.                                                                     |
-| `CompartmentGrid` (`CompartmentGridRenderer`) | `ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid` | Segment overlaps any prior segment.                                                                                                                                  | Both render; later in DOM order wins.                                                               |
+| `CompartmentGrid` (`CompartmentGridRenderer`) | `ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid` | Item `logPos` outside 11..99 or with column 0 (multiples of 10).                                                                                                     | Compartment dropped from rendering.                                                                 |
+| `CompartmentGrid` (`CompartmentGridRenderer`) | `ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid` | Item `logPos` resolves to a row/column past `columns` / `rows`.                                                                                                      | Compartment dropped from rendering.                                                                 |
+| `CompartmentGrid` (`CompartmentGridRenderer`) | `ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid` | Item overlaps any prior item.                                                                                                                                        | Both render; later in DOM order wins.                                                               |
 | `DynamicGrid` (`GridEngine`)                  | `ui5.misc.util.gridvis.dynamicgrid.GridEngine`          | Item position outside `[1, maxCols]` / `[1, maxRows]`, or an item overlapping an earlier claim (present item on a claimed cell, absent item on a prior absent item). | Item rejected from layout.                                                                          |
 
 Consumer responsibility is to validate at the data layer before assigning to the control's aggregations. The patterns the library already documents apply directly:

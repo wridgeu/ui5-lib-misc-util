@@ -16,7 +16,7 @@ Consumer-notes hub for `ui5.misc.util`. Each section pairs with a module in [`pa
 - [gridvis/dynamicgrid](#gridvisdynamicgrid)
 - [gridvis/cellgrid](#gridviscellgrid)
 - [gridvis/cellgrid (EWM V4)](#gridviscellgrid-ewm-v4)
-- [cellgrid > nested stacking](#cellgrid--nested-stacking)
+- [cellgrid > nesting](#cellgrid--nesting)
 - [gridvis/basiccellgrid](#gridvisbasiccellgrid)
 - [gridvis/compartmentgrid](#gridviscompartmentgrid)
 
@@ -1357,7 +1357,7 @@ The demo's state stylesheet lives at [`webapp/css/gridvis-dynamicgrid-states.css
 
 ## gridvis/cellgrid
 
-`CellGrid` is the feature-rich CSS-Grid control: rotation, placement modes (Strict / NearestFit), swap modes (Single / Multi), indicator overlays, `dropFilter` for position-based drop rules. The demo is a playground: scenario presets toggle the full property surface side by side, and a content-preset mode showcases rotation-aware custom content.
+`CellGrid` is the feature-rich CSS-Grid control: rotation, placement modes (Strict / NearestFit), swap modes (Single / Multi), indicator overlays, `dropFilter` for position-based drop rules. The demo is a playground: scenario presets toggle the full property surface side by side, and a content-preset mode showcases rotation-aware custom content. Previously named `AdvancedTablar`; for the warehouse names it goes by (tray, shelf board, rack level) see [lib README § Vocabulary](../lib/README.md#vocabulary).
 
 **Demo view:** [`view/GridvisCellGrid.view.xml`](webapp/view/GridvisCellGrid.view.xml) · [`controller/GridvisCellGrid.controller.ts`](webapp/controller/GridvisCellGrid.controller.ts)
 
@@ -1365,7 +1365,7 @@ The demo's state stylesheet lives at [`webapp/css/gridvis-dynamicgrid-states.css
 
 ### Recipe: standard bound `CellGrid`
 
-Items bind column/row coordinates, spans, state, and `locked`. Container props (`columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, `rotation`, `cornerShape`, `design`, and the DnD toggles) all bind to a playground model so the demo's scenario presets can mutate them at runtime; a production app typically hard-codes most of these.
+Items bind column/row coordinates, spans, state, and `locked`. Container props (`columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, `rotation`, `cornerShape`, `accent`, and the DnD toggles) all bind to a playground model so the demo's scenario presets can mutate them at runtime; a production app typically hard-codes most of these.
 
 ```xml
 <cellgrid:CellGrid id="demoCellGrid"
@@ -1375,7 +1375,7 @@ Items bind column/row coordinates, spans, state, and `locked`. Container props (
     gap="{playground>/gap}"
     rotation="{= parseInt(${playground>/rotation}) }"
     cornerShape="{playground>/cornerShape}"
-    design="{playground>/design}"
+    accent="{playground>/accent}"
     title="{playground>/title}"
     subtitle="{playground>/subtitle}"
     dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
@@ -1449,7 +1449,7 @@ See: [`GridvisCellGrid.view.xml` lines 319-329](webapp/view/GridvisCellGrid.view
 
 ### Recipe: `dropFilter` for position-based drop rules
 
-`dropFilter` is a function-typed property: set it in XML (`dropFilter=".isDropAllowed"`) or at runtime via `setDropFilter(fn)`, and pass `null` to clear it. The demo uses the setter because it switches modes at runtime. Returning `false` paints the drop indicator `blocked` during the drag and prevents the drop. For finer control that lets the user see a full swap preview before rejection, use `dropRequested.preventDefault()` instead.
+`dropFilter` is a function-typed property: set it in XML (`dropFilter=".isDropAllowed"`) or at runtime via `setDropFilter(fn)`, and pass `null` to clear it. The demo uses the setter because it switches modes at runtime. Returning `false` paints the drop indicator `Blocked` during the drag and prevents the drop. For finer control that lets the user see a full swap preview before rejection, use `dropRequested.preventDefault()` instead.
 
 The demo's "No-drop zones: dropFilter" mode installs a filter that vetoes any target inside a static set of cells:
 
@@ -1460,11 +1460,11 @@ const filter = (_draggedItem: CellGridItem, col: number, row: number) =>
 (this.byId("demoCellGridCustom") as CellGrid).setDropFilter(filter);
 ```
 
-See: [`GridvisCellGrid.controller.ts` lines 299-302](webapp/controller/GridvisCellGrid.controller.ts#L299-L302). The enclosing `applyNoDropMode` method at line 280 strips prior placeholders and handles the alternative "locked placeholder" mode.
+See: [`GridvisCellGrid.controller.ts` lines 295-298](webapp/controller/GridvisCellGrid.controller.ts#L295-L298). The enclosing `applyNoDropMode` method at line 278 strips prior placeholders and handles the alternative "locked placeholder" mode.
 
 ### Recipe: mute focus and hover
 
-Warehouse and handheld scenarios often want the segment / cell selection state to be the only "active" signal, with no browser focus ring or sticky `:hover` shadow competing for attention. Each gridvis control exposes per-state CSS variables; setting them to `none` from consumer CSS stops the indicator from painting. Library CSS loads first, so consumer rules win on cascade order alone, no `!important` needed. Behavior (focus moves, selection updates) is unchanged; only the visual is suppressed.
+Warehouse and handheld scenarios often want the compartment / cell selection state to be the only "active" signal, with no browser focus ring or sticky `:hover` shadow competing for attention. Each gridvis control exposes per-state CSS variables; setting them to `none` from consumer CSS stops the indicator from painting. Library CSS loads first, so consumer rules win on cascade order alone, no `!important` needed. Behavior (focus moves, selection updates) is unchanged; only the visual is suppressed.
 
 `packages/demo-app/webapp/css/gridvis-states.css` (rule applied via `addStyleClass("demoMuteFocusHover")` on the CellGrid instances when the toggle is selected):
 
@@ -1570,7 +1570,7 @@ The parent HU is bound as the Panel's context. The CellGrid's `items` binding fo
         cellWidth="9rem"
         cellHeight="6.5rem"
         gap="0.4rem"
-        design="Grey"
+        accent="Grey"
         dragDropEnabled="true"
         dragDropAutoUpdate="true"
         title="BasicCellGrid layout"
@@ -1757,11 +1757,11 @@ For responsive layouts where the grid must fit a variable-width container, set `
 
 ---
 
-## cellgrid > nested stacking
+## cellgrid > nesting
 
-EWM-shaped pack and unpack with nested coordinate frames, bound against a read-only handling-unit service. A pallet declares an inner grid that holds cartons; a carton declares its own inner grid that holds totes. Each frame is the same control recursing: `CellGridItem` with `innerColumns > 1` or `innerRows > 1` becomes a container, and items whose `stackParentKey` names its `key` land in its inner frame. Drag-and-drop crosses frames: dragging a tote from one carton into a sibling carton, or out onto the pallet itself, fires `drop` with `action: "stack"`; only a drop onto the tray's root grid fires `action: "unstack"`. Atomic items are rejected as stack targets, and a drop that would pack a container into one of its own descendants is blocked. See [lib README § Stacking (nested HU-in-HU)](../lib/README.md#stacking-nested-hu-in-hu) for the API contract.
+EWM-shaped pack and unpack with nested coordinate frames, bound against a read-only handling-unit service. A pallet declares an inner grid that holds cartons; a carton declares its own inner grid that holds totes. Each frame is the same control recursing: `CellGridItem` with `innerColumns > 1` or `innerRows > 1` becomes a container, and items whose `parentKey` names its `key` land in its inner frame. Drag-and-drop crosses frames: dragging a tote from one carton into a sibling carton, or out onto the pallet itself, fires `drop` with `action: "Nest"`; only a drop onto the tray's root grid fires `action: "Unnest"`. Atomic items are rejected as nest targets, and a drop that would pack a container into one of its own descendants is blocked. See [lib README § Nesting (HU-in-HU)](../lib/README.md#nesting-hu-in-hu) for the API contract.
 
-**Demo view:** [`view/GridvisCellGridStacking.view.xml`](webapp/view/GridvisCellGridStacking.view.xml) · [`controller/GridvisCellGridStacking.controller.ts`](webapp/controller/GridvisCellGridStacking.controller.ts)
+**Demo view:** [`view/GridvisCellGridNesting.view.xml`](webapp/view/GridvisCellGridNesting.view.xml) · [`controller/GridvisCellGridNesting.controller.ts`](webapp/controller/GridvisCellGridNesting.controller.ts)
 
 **Mock service:** [`mockdata/v2-hu/`](webapp/mockdata/v2-hu/) (`TraySet`, `BoxSet`, `PackOnTray`)
 
@@ -1769,10 +1769,10 @@ Keyboard gestures work inside a container: Tab to the pallet, ArrowDown to enter
 
 ### Recipe: nesting from a flat collection
 
-The whole tree comes from one `BoxSet` read. Nesting is a self-referential foreign key on that flat collection, which is how the reviewed service models it, and `stackParentKey` consumes it directly. No post-create pass walks or seeds anything:
+The whole tree comes from one `BoxSet` read. Nesting is a self-referential foreign key on that flat collection, which is how the reviewed service models it, and `parentKey` consumes it directly. No post-create pass walks or seeds anything:
 
 ```xml
-<cellgrid:CellGrid id="stackingBasicCellGrid"
+<cellgrid:CellGrid id="nestingBasicCellGrid"
 	key="{v2hu>HandlingUnitUUID}"
 	columns="{v2hu>SizeX}"
 	rows="{v2hu>SizeY}"
@@ -1785,14 +1785,14 @@ The whole tree comes from one `BoxSet` read. Nesting is a self-referential forei
 	items="{v2hu>/BoxSet}">
 	<cellgrid:CellGridItem
 		key="{v2hu>HandlingUnitUUID}"
-		stackParentKey="{v2hu>EWMHghstLvlHandlingUnitUUID}"
+		parentKey="{v2hu>EWMHghstLvlHandlingUnitUUID}"
 		column="{v2hu>StartPositionX}"
 		row="{v2hu>StartPositionY}"
 		columnSpan="{v2hu>SizeX}"
 		rowSpan="{v2hu>SizeY}"
 		innerColumns="{v2hu>InnerSizeX}"
 		innerRows="{v2hu>InnerSizeY}"
-		present="{= ${v2hu>StartPositionX} !== null }"
+		visible="{= ${v2hu>StartPositionX} !== null }"
 		title="{v2hu>HandlingUnitExternalID}"
 		subtitle="{v2hu>Product}"
 		tooltip="{v2hu>HandlingUnitExternalID} {v2hu>Product}" />
@@ -1803,17 +1803,17 @@ Nested frames split their parent's footprint, so a carton or tote gets a fractio
 
 The surrounding `VBox` binds the tray element (`{v2hu>/TraySet(guid'...')}`), which is where `key`, `columns`, `rows` and the orientation come from. The items bind the flat `/BoxSet` rather than the tray's `to_Box` navigation on purpose: that navigation only returns boxes whose foreign key is the tray, so nested boxes would be missing and nothing would nest.
 
-Root-level boxes carry the tray's UUID in `EWMHghstLvlHandlingUnitUUID`, not an empty value. That resolves to the root frame because an unmatched key means root, and because the tablar's own `key` is that same tray UUID. Both routes land in the same place, which is why a service that always populates its parent column needs no client-side normalization.
+Root-level boxes carry the tray's UUID in `EWMHghstLvlHandlingUnitUUID`, not an empty value. That resolves to the root frame because an unmatched key means root, and because the grid's own `key` is that same tray UUID. Both routes land in the same place, which is why a service that always populates its parent column needs no client-side normalization.
 
 ### Recipe: keep unplaced units off the grid
 
 `HU-4001` exists in `BoxSet` with `StartPositionX` and `StartPositionY` null. Binding `column="{v2hu>StartPositionX}"` alone would silently place it at column 1, row 1, because `ManagedObject#validateProperty` turns a bound null into the property default. Every unplaced unit would pile onto that one cell and the collision engine would then reason about a layout that does not match the data.
 
 ```xml
-present="{= ${v2hu>StartPositionX} !== null }"
+visible="{= ${v2hu>StartPositionX} !== null }"
 ```
 
-A non-present item is not rendered, is not a collision occupant, is not a drop target, and is not reachable by keyboard navigation.
+An invisible item is not rendered, is not a collision occupant, is not a drop target, and is not reachable by keyboard navigation.
 
 ### Recipe: commit through a function import
 
@@ -1950,13 +1950,13 @@ An unknown value reads as unrotated rather than throwing, because a formatter ru
 
 `TRAY-1` ships as `ROT090` so the binding is visible rather than notional. The root frame renders a quarter turn, while the pallets' inner frames stay upright, which is the contract: control rotation transforms the root grid's positions, not the grids nested inside its cells. The control carries no `width`, so its fixed `cellWidth` / `cellHeight` tracks size it to whichever extent the orientation produces.
 
-For the API contract, the `action` value table, and the rationale behind nested frames over set-semantic stacking, see [lib README § Stacking (nested HU-in-HU)](../lib/README.md#stacking-nested-hu-in-hu).
+For the API contract, the `action` value table, and the rationale behind nested frames over set-semantic nesting, see [lib README § Nesting (HU-in-HU)](../lib/README.md#nesting-hu-in-hu).
 
 ---
 
 ## gridvis/basiccellgrid
 
-`BasicCellGrid` is the simpler sibling of `CellGrid`: no rotation, no `NearestFit` placement, no multi-item swap, no rotation-aware content. Drag-and-drop is available but single-item only. Reach for BasicCellGrid when you want CSS Grid + optional DnD without the feature surface (and cost) of CellGrid.
+`BasicCellGrid` is the simpler sibling of `CellGrid`: no rotation, no `NearestFit` placement, no multi-item swap, no rotation-aware content. Drag-and-drop is available but single-item only. Reach for BasicCellGrid when you want CSS Grid + optional DnD without the feature surface (and cost) of CellGrid. Previously named `Tablar`; see [lib README § Vocabulary](../lib/README.md#vocabulary).
 
 **Demo view:** [`view/GridvisBasicCellGrid.view.xml`](webapp/view/GridvisBasicCellGrid.view.xml) · [`controller/GridvisBasicCellGrid.controller.ts`](webapp/controller/GridvisBasicCellGrid.controller.ts)
 
@@ -1973,7 +1973,7 @@ Bind `state` to a model path and let the library's four default states (`success
     width="{playground>/width}" height="{playground>/height}"
     gap="{playground>/gap}"
     cornerShape="{playground>/cornerShape}"
-    design="{playground>/design}"
+    accent="{playground>/accent}"
     title="{playground>/title}"
     subtitle="{playground>/subtitle}"
     dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
@@ -2037,13 +2037,13 @@ If any of the above are needed, reach for `CellGrid`. If you also need compartme
 
 ## gridvis/compartmentgrid
 
-`CompartmentGrid` visualizes a handling unit as a segmented grid of compartments. Each compartment renders as a `CompartmentGridItem` placed by its `logPos` (2-digit SAP EWM coordinate; tens digit is the row, ones digit is the column). Selection is tracked in `selectedKey`; pressing an already-selected segment toggles it off. The demo has two playgrounds side by side: a generic one driven by property bindings and an EWM-flavoured one with a custom header and a four-corner fragment for segment content.
+`CompartmentGrid` visualizes a handling unit as a divided grid of compartments. Each compartment renders as a `CompartmentGridItem` placed by its `logPos` (2-digit SAP EWM coordinate; tens digit is the row, ones digit is the column). Selection is tracked in `selectedKey`; pressing an already-selected compartment toggles it off. The demo has two playgrounds side by side: a generic one driven by property bindings and an EWM-flavoured one with a custom header and a four-corner fragment for compartment content. Previously named `Tote` (items: `ToteSegment`); see [lib README § Vocabulary](../lib/README.md#vocabulary) for the warehouse names it goes by.
 
 **Demo view:** [`view/GridvisCompartmentGrid.view.xml`](webapp/view/GridvisCompartmentGrid.view.xml) · [`controller/GridvisCompartmentGrid.controller.ts`](webapp/controller/GridvisCompartmentGrid.controller.ts) · [`fragment/CompartmentGridItemMaterialContent.fragment.xml`](webapp/fragment/CompartmentGridItemMaterialContent.fragment.xml)
 
 **Lib reference:** [gridvis/compartmentgrid](../lib/README.md#gridviscompartmentgrid)
 
-### Recipe: four-corner fragment layout inside a segment
+### Recipe: four-corner fragment layout inside a compartment
 
 Use a column `FlexBox` with `justifyContent="SpaceBetween"` and `height="100%"` to pin the identity group (material + description) to the top of the cell and the meta group (batch, SLED, quantity) to the bottom. The meta row is an `HBox` with `alignItems="End"` so the `ObjectNumber` sits on the baseline of the last line in the left meta stack. `renderType="Bare"` on both flex containers prevents UI5 from inserting the `.sapMFlexItem` wrappers that otherwise break the percentage-height chain.
 
@@ -2073,7 +2073,7 @@ Setting `title` / `subtitle` on `CompartmentGrid` gets you the default property-
 <compartmentgrid:CompartmentGrid id="demo-compartmentgrid-ewm"
     columns="{ewm>/columns}"
     rows="{ewm>/rows}"
-    segments="{ewm>/segments}">
+    items="{ewm>/items}">
     <compartmentgrid:header>
         <Title text="{ewm>/huident}" level="H4" />
         <ObjectStatus state="Success" text="Ready to ship" />
@@ -2093,9 +2093,9 @@ See: [`GridvisCompartmentGrid.view.xml` lines 138-163](webapp/view/GridvisCompar
 ```typescript
 public onItemPress(event: CompartmentGrid$ItemPressEvent): void {
     const key = event.getParameter("key");
-    const segment = event.getParameter("segment");
+    const item = event.getParameter("item");
     const previousSelectedKey = event.getParameter("previousSelectedKey");
-    const label = segment?.getTitle() || key;
+    const label = item?.getTitle() || key;
     const isToggleOff = key === previousSelectedKey;
     MessageToast.show(isToggleOff ? `Deselected ${label}` : `Selected ${label}`);
 }
@@ -2106,7 +2106,7 @@ See: [`GridvisCompartmentGrid.controller.ts` lines 293-304](webapp/controller/Gr
 ### Known gotchas
 
 - **Responsive sizing prefers `renderType="Bare"` on wrapping FlexBoxes.** A default-renderType FlexBox wrapper around a `CompartmentGrid` injects a `.sapMFlexItem` div sized to content, which breaks the `max-width: 100%` chain and the CompartmentGrid stops shrinking with the viewport. `Bare` skips the wrapper and the chain holds.
-- Pressing an already-selected segment toggles the selection off: `selectedKey` returns to the empty string. `selectionChanged` is `true`; the handler sees `key === previousSelectedKey`.
-- Setting `selectedKey` to a value that no current segment matches is silent: the stored value is kept and no segment receives the selected class. This supports late-binding scenarios where the target key is known before the segment data arrives.
+- Pressing an already-selected compartment toggles the selection off: `selectedKey` returns to the empty string. `selectionChanged` is `true`; the handler sees `key === previousSelectedKey`.
+- Setting `selectedKey` to a value that no current compartment matches is silent: the stored value is kept and no compartment receives the selected class. This supports late-binding scenarios where the target key is known before the compartment data arrives.
 - `CompartmentGrid`'s `header` aggregation is sized for identity content (titles, status badges, icons). For toolbars (action buttons, search inputs, multi-control layouts), wrap the CompartmentGrid in `sap.m.Panel` and use its `headerToolbar` aggregation.
-- `columns` and `rows` hard-cap at 9: values above 9 are clamped with a console warning. `logPos` outside the 11..99 range (or with a 0 in the ones place) is rejected, not clamped: the segment is not placed.
+- `columns` and `rows` hard-cap at 9: values above 9 are clamped with a console warning. `logPos` outside the 11..99 range (or with a 0 in the ones place) is rejected, not clamped: the compartment is not placed.

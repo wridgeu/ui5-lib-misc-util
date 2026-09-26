@@ -5,15 +5,15 @@ import type {
 	CellGrid$DropEvent,
 	CellGrid$DropRequestedEvent,
 } from "ui5/misc/util/gridvis/cellgrid/CellGrid";
-import GridvisCellGridStacking from "demo/util/app/controller/GridvisCellGridStacking.controller";
+import GridvisCellGridNesting from "demo/util/app/controller/GridvisCellGridNesting.controller";
 
-const CONTROLLER_NAME = "demo.util.app.controller.GridvisCellGridStacking";
+const CONTROLLER_NAME = "demo.util.app.controller.GridvisCellGridNesting";
 
 /**
  * The controller's collaborators, reached through the project's
  * internals-cast pattern rather than a test-only accessor.
  */
-type StackingInternals = {
+type NestingInternals = {
 	_getService(): { callFunction: sinon.SinonStub; getModel(): { refresh: sinon.SinonStub } };
 	_log(type: string, detail: string): void;
 };
@@ -33,14 +33,14 @@ type FunctionImportCall = {
  * Returns the `callFunction` stub every `PackOnTray` write lands on.
  */
 function stubController(sandbox: sinon.SinonSandbox): {
-	controller: GridvisCellGridStacking;
+	controller: GridvisCellGridNesting;
 	callFunction: sinon.SinonStub;
 } {
-	const controller = new GridvisCellGridStacking(CONTROLLER_NAME);
+	const controller = new GridvisCellGridNesting(CONTROLLER_NAME);
 	const callFunction = sandbox.stub().resolves({});
 	const service = { callFunction, getModel: () => ({ refresh: sandbox.stub() }) };
-	sandbox.stub(controller as unknown as StackingInternals, "_getService").returns(service);
-	sandbox.stub(controller as unknown as StackingInternals, "_log");
+	sandbox.stub(controller as unknown as NestingInternals, "_getService").returns(service);
+	sandbox.stub(controller as unknown as NestingInternals, "_log");
 	return { controller, callFunction };
 }
 
@@ -67,7 +67,7 @@ function dropRequestedEvent(
 	return { event, preventDefault };
 }
 
-QUnit.module("GridvisCellGridStacking - committing a drop");
+QUnit.module("GridvisCellGridNesting - committing a drop");
 
 QUnit.test(
 	"a swap commits the displaced unit as well as the dragged one",
@@ -80,12 +80,12 @@ QUnit.test(
 		const displaced = new CellGridItem({
 			key: "HU-B",
 			title: "HU-B",
-			stackParentKey: "TRAY-1",
+			parentKey: "TRAY-1",
 		});
 
 		controller.onDrop(
 			dropEvent({
-				action: "swap",
+				action: "Swap",
 				result: { success: true },
 				draggedItem: dragged,
 				targetColumn: 3,
@@ -120,7 +120,7 @@ QUnit.test(
 	"a cross-frame exchange commits the displaced unit into the vacated frame",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		// Regression: the displaced unit was written back under its own old
-		// parent. An unstack onto a taken root cell moves the occupant into
+		// parent. An unnest onto a taken root cell moves the occupant into
 		// the container the dragged unit left, so after the refresh the
 		// occupant sat on a root cell overlapping that container.
 		const { controller, callFunction } = stubController(this);
@@ -128,17 +128,17 @@ QUnit.test(
 		const tote = new CellGridItem({
 			key: "TOTE",
 			title: "TOTE",
-			stackParentKey: "CARTON",
+			parentKey: "CARTON",
 		});
 		const pallet = new CellGridItem({
 			key: "PALLET",
 			title: "PALLET",
-			stackParentKey: "TRAY-1",
+			parentKey: "TRAY-1",
 		});
 
 		controller.onDrop(
 			dropEvent({
-				action: "unstack",
+				action: "Unnest",
 				result: { success: true },
 				draggedItem: tote,
 				targetColumn: 3,
@@ -177,7 +177,7 @@ QUnit.test(
 
 		controller.onDrop(
 			dropEvent({
-				action: "blocked",
+				action: "Blocked",
 				result: { success: false, reason: "vetoed" },
 				draggedItem: dragged,
 				targetColumn: 3,
@@ -195,17 +195,17 @@ QUnit.test(
 );
 
 QUnit.test(
-	"a stack commits the dragged unit into the container's frame",
+	"a nest commits the dragged unit into the container's frame",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		// `onDrop` keys the write off `result.success`, not off `action`, so
-		// what makes this a stack is the destination frame the control
+		// what makes this a nest is the destination frame the control
 		// reports: the container's key rather than the tray's.
 		const { controller, callFunction } = stubController(this);
 		const dragged = new CellGridItem({ key: "HU-A", title: "HU-A" });
 
 		controller.onDrop(
 			dropEvent({
-				action: "stack",
+				action: "Nest",
 				result: { success: true },
 				draggedItem: dragged,
 				targetColumn: 2,
@@ -232,18 +232,18 @@ QUnit.test(
 );
 
 QUnit.test(
-	"an unstack commits the dragged unit back to the tray frame",
+	"an unnest commits the dragged unit back to the tray frame",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const { controller, callFunction } = stubController(this);
 		const dragged = new CellGridItem({
 			key: "HU-A",
 			title: "HU-A",
-			stackParentKey: "HU-PALLET",
+			parentKey: "HU-PALLET",
 		});
 
 		controller.onDrop(
 			dropEvent({
-				action: "unstack",
+				action: "Unnest",
 				result: { success: true },
 				draggedItem: dragged,
 				targetColumn: 4,
@@ -258,7 +258,7 @@ QUnit.test(
 		assert.strictEqual(
 			written.TrayUUID,
 			"TRAY-1",
-			"The tray is the destination frame; the stale stackParentKey is not read",
+			"The tray is the destination frame; the stale parentKey is not read",
 		);
 		assert.strictEqual(written.StartPositionX, "4", "Column is the root-frame column");
 		assert.strictEqual(written.StartPositionY, "2", "Row is the root-frame row");
@@ -268,7 +268,7 @@ QUnit.test(
 	},
 );
 
-QUnit.module("GridvisCellGridStacking - vetoing a drop");
+QUnit.module("GridvisCellGridNesting - vetoing a drop");
 
 QUnit.test(
 	"the sealed unit is refused as a destination container",
@@ -277,7 +277,7 @@ QUnit.test(
 		const dragged = new CellGridItem({ key: "HU-A", title: "HU-A" });
 		const sealed = new CellGridItem({ key: "HU-X-UUID", title: "HU-X" });
 		const { event, preventDefault } = dropRequestedEvent(this, {
-			action: "stack",
+			action: "Nest",
 			draggedItem: dragged,
 			targetParent: sealed,
 			targetColumn: 1,
@@ -287,7 +287,7 @@ QUnit.test(
 
 		controller.onDropRequested(event);
 
-		assert.ok(preventDefault.calledOnce, "A stack into the sealed unit is vetoed");
+		assert.ok(preventDefault.calledOnce, "A nest into the sealed unit is vetoed");
 
 		dragged.destroy();
 		sealed.destroy();
@@ -302,7 +302,7 @@ QUnit.test(
 		const dragged = new CellGridItem({ key: "HU-A", title: "HU-A" });
 		const sealed = new CellGridItem({ key: "HU-X-UUID", title: "HU-X" });
 		const { event, preventDefault } = dropRequestedEvent(this, {
-			action: "swap",
+			action: "Swap",
 			draggedItem: dragged,
 			targetParent: null,
 			targetColumn: 2,
@@ -328,7 +328,7 @@ QUnit.test(
 		const pallet = new CellGridItem({ key: "HU-PALLET-UUID", title: "HU-PALLET" });
 		const occupant = new CellGridItem({ key: "HU-B-UUID", title: "HU-B" });
 		const { event, preventDefault } = dropRequestedEvent(this, {
-			action: "stack",
+			action: "Nest",
 			draggedItem: dragged,
 			targetParent: pallet,
 			targetColumn: 1,
@@ -347,7 +347,7 @@ QUnit.test(
 	},
 );
 
-QUnit.module("GridvisCellGridStacking - back navigation");
+QUnit.module("GridvisCellGridNesting - back navigation");
 
 QUnit.test(
 	"a deep-linked page leaves the back stack without a new entry",
@@ -356,7 +356,7 @@ QUnit.test(
 		// `navTo("overview")`. Without the replace flag that pushes a new
 		// hash entry, so arriving by deep link and pressing back re-entered
 		// the page - the loop BaseController's version exists to prevent.
-		const controller = new GridvisCellGridStacking(CONTROLLER_NAME);
+		const controller = new GridvisCellGridNesting(CONTROLLER_NAME);
 		this.stub(History.getInstance(), "getPreviousHash").returns(undefined);
 		const navTo = this.stub();
 		this.stub(controller, "getRouter").returns({ navTo } as unknown as Router);
@@ -377,7 +377,7 @@ QUnit.test(
 QUnit.test(
 	"in-app navigation goes back through browser history",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		const controller = new GridvisCellGridStacking(CONTROLLER_NAME);
+		const controller = new GridvisCellGridNesting(CONTROLLER_NAME);
 		this.stub(History.getInstance(), "getPreviousHash").returns("overview");
 		const navTo = this.stub();
 		this.stub(controller, "getRouter").returns({ navTo } as unknown as Router);

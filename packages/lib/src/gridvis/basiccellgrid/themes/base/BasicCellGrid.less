@@ -5,7 +5,7 @@
  * Example: .ui5MiscUtilBasicCellGrid { --ui5MiscUtilBasicCellGrid-background: #c4b18a; }
  *
  *   --ui5MiscUtilBasicCellGrid-background       Shell background. Defaults depend on
- *                                             the `design` property (see Customization
+ *                                             the `accent` property (see Customization
  *                                             paths below). This custom property always
  *                                             wins over the variant default regardless of
  *                                             which enum value is active.
@@ -51,15 +51,15 @@
  * theme rather than literal rem values.
  *
  * Customization paths:
- *  1. Pick a built-in variant via the `design` property:
- *     `design="Grey" | "Blue" | "Red" | "White" | "None"` (default: "Grey").
+ *  1. Pick a built-in variant via the `accent` property:
+ *     `accent="Grey" | "Blue" | "Red" | "White" | "None"` (default: "Grey").
  *     - Grey, Blue, Red: brand-coded gradients (not theme-tracked).
  *     - White: theme-responsive neutral (uses UI5 semantic tokens).
  *     - None: no backboard; fully transparent, no border.
  *  2. Override the variant defaults via the
  *     `--ui5MiscUtilBasicCellGrid-background` and `--ui5MiscUtilBasicCellGrid-borderColor`
  *     custom properties. These always win over any built-in variant.
- *  3. For full control, set `design="None"` and write any CSS you want
+ *  3. For full control, set `accent="None"` and write any CSS you want
  *     targeting `.ui5MiscUtilBasicCellGrid__shell`.
  *
  * The header (title / subtitle, or a consumer-filled `header`
@@ -138,7 +138,7 @@
 	color: var(--sapContent_LabelColor);
 }
 
-// Shell: the bordered frame that carries the design variant, padding, and
+// Shell: the bordered frame that carries the accent variant, padding, and
 // role=region for assistive tech. `display: flex` + `flex: 1 1 auto` on
 // the inner grid so the grid fills the shell vertically when the root
 // has a fixed height. Without this, the grid sizes only to its tracks'
@@ -158,17 +158,17 @@
 	min-width: 0;
 }
 
-// Design variant classes target the shell. The --ui5MiscUtilBasicCellGrid-background
+// Accent variant classes target the shell. The --ui5MiscUtilBasicCellGrid-background
 // and --ui5MiscUtilBasicCellGrid-borderColor custom properties always win over the
 // variant defaults, giving consumers a one-line override escape hatch.
 
 // A shared subtle diagonal-weave overlay that sits on top of the coloured
-// design variants' base gradient. It reads as an industrial panel without
+// accent variants' base gradient. It reads as an industrial panel without
 // being visually noisy. The shadow-token makes the overlay blend through
 // any base colour.
-.ui5MiscUtilBasicCellGrid__shell--design-grey,
-.ui5MiscUtilBasicCellGrid__shell--design-blue,
-.ui5MiscUtilBasicCellGrid__shell--design-red {
+.ui5MiscUtilBasicCellGrid__shell--accent-grey,
+.ui5MiscUtilBasicCellGrid__shell--accent-blue,
+.ui5MiscUtilBasicCellGrid__shell--accent-red {
 	// `background` (not `background-image`): its final layer also accepts a
 	// plain colour, so a colour in --ui5MiscUtilBasicCellGrid-background stays valid.
 	background:
@@ -179,40 +179,40 @@
 			color-mix(in srgb, var(--sapContent_ShadowColor) 5%, transparent) 3px,
 			color-mix(in srgb, var(--sapContent_ShadowColor) 5%, transparent) 4px
 		),
-		var(--ui5MiscUtilBasicCellGrid-background, var(--ui5MiscUtilBasicCellGrid-design-gradient));
+		var(--ui5MiscUtilBasicCellGrid-background, var(--ui5MiscUtilBasicCellGrid-accent-gradient));
 }
 
-// Per-variant colour defaults. `--ui5MiscUtilBasicCellGrid-design-gradient` is an
+// Per-variant colour defaults. `--ui5MiscUtilBasicCellGrid-accent-gradient` is an
 // internal custom property; the layered `background` above reads it
 // as the base colour layer. `--ui5MiscUtilBasicCellGrid-background` (consumer-
 // facing) still wins because it is checked FIRST in the var() fallback
 // chain on the line above.
-.ui5MiscUtilBasicCellGrid__shell--design-grey {
-	--ui5MiscUtilBasicCellGrid-design-gradient: linear-gradient(180deg, #c8c8c8, #a0a0a0);
+.ui5MiscUtilBasicCellGrid__shell--accent-grey {
+	--ui5MiscUtilBasicCellGrid-accent-gradient: linear-gradient(180deg, #c8c8c8, #a0a0a0);
 	border-color: var(--ui5MiscUtilBasicCellGrid-borderColor, #808080);
 }
 
-.ui5MiscUtilBasicCellGrid__shell--design-blue {
-	--ui5MiscUtilBasicCellGrid-design-gradient: linear-gradient(180deg, #5a8fcc, #3c70ad);
+.ui5MiscUtilBasicCellGrid__shell--accent-blue {
+	--ui5MiscUtilBasicCellGrid-accent-gradient: linear-gradient(180deg, #5a8fcc, #3c70ad);
 	border-color: var(--ui5MiscUtilBasicCellGrid-borderColor, #2d5c8e);
 }
 
-.ui5MiscUtilBasicCellGrid__shell--design-red {
-	--ui5MiscUtilBasicCellGrid-design-gradient: linear-gradient(180deg, #b33838, #8a2626);
+.ui5MiscUtilBasicCellGrid__shell--accent-red {
+	--ui5MiscUtilBasicCellGrid-accent-gradient: linear-gradient(180deg, #b33838, #8a2626);
 	border-color: var(--ui5MiscUtilBasicCellGrid-borderColor, #6a1a1a);
 }
 
 // Theme-responsive neutral: uses UI5 semantic tokens so it adapts to
 // Horizon / Horizon-Dark / Quartz out of the box. Visible border to
 // keep the grid outline clear.
-.ui5MiscUtilBasicCellGrid__shell--design-white {
+.ui5MiscUtilBasicCellGrid__shell--accent-white {
 	background: var(--ui5MiscUtilBasicCellGrid-background, var(--sapGroup_ContentBackground));
 	border-color: var(--ui5MiscUtilBasicCellGrid-borderColor, var(--sapGroup_ContentBorderColor));
 }
 
 // Truly nothing. No background, no border. Consumers handle outlining
 // themselves if they want any.
-.ui5MiscUtilBasicCellGrid__shell--design-none {
+.ui5MiscUtilBasicCellGrid__shell--accent-none {
 	background: var(--ui5MiscUtilBasicCellGrid-background, transparent);
 	border: 0;
 }
@@ -231,7 +231,7 @@
 }
 
 // The .ui5MiscUtilBasicCellGridDebugGrid__cell overlay is only rendered when a
-// consumer sets showGrid="true" on the control, which is a developer-facing
+// consumer sets showDebugGrid="true" on the control, which is a developer-facing
 // debug aid. The border deliberately uses the negative/error semantic token
 // so the grid guide stays conspicuous in every theme, including high-contrast
 // variants. The parent rule's opacity: 0.4 already softens the look into

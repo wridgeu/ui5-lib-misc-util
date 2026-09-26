@@ -1,17 +1,17 @@
-<mvc:View controllerName="demo.util.app.controller.GridvisCellGridStacking"
+<mvc:View controllerName="demo.util.app.controller.GridvisCellGridNesting"
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:cellgrid="ui5.misc.util.gridvis.cellgrid">
-	<Page id="cellGridStackingPage" title="CellGrid - Nested Stacking" showNavButton="true" navButtonPress=".onNavBack">
+	<Page id="cellGridNestingPage" title="CellGrid - Nesting" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<HBox wrap="Wrap" alignItems="Stretch">
 					<VBox width="40%" minWidth="22rem">
 						<Panel headerText="Scenario" class="sapUiSmallMarginBottom">
 							<VBox class="sapUiTinyMargin">
-								<Text text="Bound against a read-only EWM-shaped handling-unit service. Nesting comes from one flat BoxSet collection plus a self-referential foreign key: each box's EWMHghstLvlHandlingUnitUUID binds to stackParentKey and the control resolves it against the sibling boxes' keys. A box whose foreign key names the tray rather than a sibling sits at root level." />
+								<Text text="Bound against a read-only EWM-shaped handling-unit service. Nesting comes from one flat BoxSet collection plus a self-referential foreign key: each box's EWMHghstLvlHandlingUnitUUID binds to parentKey and the control resolves it against the sibling boxes' keys. A box whose foreign key names the tray rather than a sibling sits at root level." />
 								<Text class="sapUiTinyMarginTop" text="Try it: drag the free tote (HU-3003) into HU-1001's inner grid to pack it. Drop it onto HU-1002 instead and the two swap root cells. Drag a tote out of HU-2001 into HU-2002 or HU-2003 to repack across cartons. Drag a carton out of HU-1001 onto an empty root cell to unpack. HU-X is sealed: any drop targeting it is vetoed in dropRequested." />
 								<Text class="sapUiTinyMarginTop" text="Every entity set is read-only, so dragDropAutoUpdate is off and the drop handler commits through the PackOnTray function import, then refreshes the binding. The drop payload's targetParentKey carries the destination HU's UUID, which is what PackOnTray consumes and what survives the refresh that recreates the item clones." />
-								<Text class="sapUiTinyMarginTop" text="HU-4001 exists in the collection with no position. It binds present=false, so it stays off the grid instead of colliding on cell (1,1) with every other unplaced unit." />
+								<Text class="sapUiTinyMarginTop" text="HU-4001 exists in the collection with no position. It binds visible=false, so it stays off the grid instead of colliding on cell (1,1) with every other unplaced unit." />
 							</VBox>
 						</Panel>
 
@@ -26,7 +26,7 @@
 
 					<VBox alignItems="Center" justifyContent="Center" width="60%" minWidth="40rem"
 						binding="{v2hu>/TraySet(guid'67ad5142-7848-415e-9855-28e03cbe8755')}">
-						<cellgrid:CellGrid id="stackingBasicCellGrid"
+						<cellgrid:CellGrid id="nestingBasicCellGrid"
 							key="{v2hu>HandlingUnitUUID}"
 							columns="{v2hu>SizeX}"
 							rows="{v2hu>SizeY}"
@@ -43,14 +43,14 @@
 							items="{v2hu>/BoxSet}">
 							<cellgrid:CellGridItem
 								key="{v2hu>HandlingUnitUUID}"
-								stackParentKey="{v2hu>EWMHghstLvlHandlingUnitUUID}"
+								parentKey="{v2hu>EWMHghstLvlHandlingUnitUUID}"
 								column="{v2hu>StartPositionX}"
 								row="{v2hu>StartPositionY}"
 								columnSpan="{v2hu>SizeX}"
 								rowSpan="{v2hu>SizeY}"
 								innerColumns="{v2hu>InnerSizeX}"
 								innerRows="{v2hu>InnerSizeY}"
-								present="{= ${v2hu>StartPositionX} !== null }"
+								visible="{= ${v2hu>StartPositionX} !== null }"
 								title="{v2hu>HandlingUnitExternalID}"
 								subtitle="{v2hu>Product}"
 								tooltip="{v2hu>HandlingUnitExternalID} {v2hu>Product}" />

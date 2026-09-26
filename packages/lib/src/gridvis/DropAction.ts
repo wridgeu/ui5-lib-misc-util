@@ -2,14 +2,14 @@
  * The outcome a drag gesture resolves to on CellGrid/BasicCellGrid, surfaced
  * as the `action` parameter of `dropRequested` and `drop`.
  *
- * `"swap"` is only reachable with `dropSwapEnabled` set; `"blocked"` covers an
+ * `"Swap"` is only reachable with `dropSwapEnabled` set; `"Blocked"` covers an
  * occupied target, a locked occupant and a `dropFilter` veto alike. The drop
- * indicator paints `"move"` through its `--valid` class, so the CSS suffix and
+ * indicator paints `"Move"` through its `--valid` class, so the CSS suffix and
  * the value deliberately differ.
  *
- * `"stack"` and `"unstack"` cross coordinate frames and are only reachable on
- * CellGrid with stacking enabled: `"stack"` drops into a container
- * item's inner grid, `"unstack"` drops back out into the root grid. BasicCellGrid
+ * `"Nest"` and `"Unnest"` cross coordinate frames and are only reachable on
+ * CellGrid with nesting enabled: `"Nest"` drops into a container
+ * item's inner grid, `"Unnest"` drops back out into the root grid. BasicCellGrid
  * resolves neither.
  *
  * Registered as a UI5 enum in library.ts via DataType.registerEnum(). Access
@@ -21,6 +21,6 @@
  * @namespace ui5.misc.util.gridvis
  * @since 0.1.0
  */
-type DropAction = "move" | "swap" | "stack" | "unstack" | "blocked";
+type DropAction = "Move" | "Swap" | "Nest" | "Unnest" | "Blocked";
 
 export default DropAction;

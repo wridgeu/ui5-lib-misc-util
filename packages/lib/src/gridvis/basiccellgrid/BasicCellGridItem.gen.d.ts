@@ -65,8 +65,8 @@ declare module "./BasicCellGridItem" {
         locked?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
-         * Whether this item takes part in the grid at all. A
-        non-present item is not rendered, is not a collision
+         * Whether this item takes part in the grid at all. An
+        invisible item is not rendered, is not a collision
         occupant, is not a drop target, and is not reachable by
         keyboard navigation.
         
@@ -74,10 +74,10 @@ declare module "./BasicCellGridItem" {
         `ManagedObject#validateProperty` maps a bound `null` to the
         property default, so an unplaced item binds to column 1,
         row 1 along with every other unplaced item. Bind
-        `present="{= ${somePosition} !== null }"` to keep those off
+        `visible="{= ${somePosition} !== null }"` to keep those off
         the grid instead. Default `true`. Bindable.
          */
-        present?: boolean | PropertyBindingInfo | `{${string}}`;
+        visible?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Optional custom content rendered inside the cell. When the aggregation
@@ -338,13 +338,13 @@ declare module "./BasicCellGridItem" {
          */
         setLocked(locked: boolean): this;
 
-        // property: present
+        // property: visible
 
         /**
-         * Gets current value of property "present".
+         * Gets current value of property "visible".
          *
-         * Whether this item takes part in the grid at all. A
-        non-present item is not rendered, is not a collision
+         * Whether this item takes part in the grid at all. An
+        invisible item is not rendered, is not a collision
         occupant, is not a drop target, and is not reachable by
         keyboard navigation.
         
@@ -352,19 +352,19 @@ declare module "./BasicCellGridItem" {
         `ManagedObject#validateProperty` maps a bound `null` to the
         property default, so an unplaced item binds to column 1,
         row 1 along with every other unplaced item. Bind
-        `present="{= ${somePosition} !== null }"` to keep those off
+        `visible="{= ${somePosition} !== null }"` to keep those off
         the grid instead. Default `true`. Bindable.
          *
          * Default value is: true
-         * @returns Value of property "present"
+         * @returns Value of property "visible"
          */
-        getPresent(): boolean;
+        getVisible(): boolean;
 
         /**
-         * Sets a new value for property "present".
+         * Sets a new value for property "visible".
          *
-         * Whether this item takes part in the grid at all. A
-        non-present item is not rendered, is not a collision
+         * Whether this item takes part in the grid at all. An
+        invisible item is not rendered, is not a collision
         occupant, is not a drop target, and is not reachable by
         keyboard navigation.
         
@@ -372,16 +372,16 @@ declare module "./BasicCellGridItem" {
         `ManagedObject#validateProperty` maps a bound `null` to the
         property default, so an unplaced item binds to column 1,
         row 1 along with every other unplaced item. Bind
-        `present="{= ${somePosition} !== null }"` to keep those off
+        `visible="{= ${somePosition} !== null }"` to keep those off
         the grid instead. Default `true`. Bindable.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
          * Default value is: true
-         * @param [present=true] New value for property "present"
+         * @param [visible=true] New value for property "visible"
          * @returns Reference to "this" in order to allow method chaining
          */
-        setPresent(present: boolean): this;
+        setVisible(visible: boolean): this;
 
         // aggregation: content
 

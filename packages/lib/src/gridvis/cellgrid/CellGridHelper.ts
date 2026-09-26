@@ -290,7 +290,7 @@ export interface FindNearestFreePositionOptions {
  *    larger than `maxColumns`);
  *  - either span is non-positive (zero or negative).
  * Callers planning placement (e.g. swap, rotation) must handle the `null`
- * return as a "blocked" outcome.
+ * return as a "Blocked" outcome.
  *
  * @internal Exported so the CellGrid control and its QUnit tests can share
  *   the implementation. Not part of the public API of the `gridvis/cellgrid`

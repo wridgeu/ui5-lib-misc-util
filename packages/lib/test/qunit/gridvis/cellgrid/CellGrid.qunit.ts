@@ -25,7 +25,7 @@ import CellGridItem, {
 	type $CellGridItemSettings,
 } from "ui5/misc/util/gridvis/cellgrid/CellGridItem";
 import type Rotation from "ui5/misc/util/gridvis/cellgrid/Rotation";
-import type Design from "ui5/misc/util/gridvis/Design";
+import type Accent from "ui5/misc/util/gridvis/Accent";
 import type DropAction from "ui5/misc/util/gridvis/DropAction";
 
 function createCellGrid(settings?: $CellGridSettings) {
@@ -282,7 +282,7 @@ QUnit.test("fit-content() cell tracks are not wrapped in minmax()", async (asser
 		columns: 2,
 		rows: 2,
 		cellWidth: "fit-content(8rem)",
-		showGrid: true,
+		showDebugGrid: true,
 	});
 	await render(renderCellGrid);
 	const id = renderCellGrid.getId();
@@ -438,18 +438,18 @@ QUnit.test("header aggregation overrides property-based header", async (assert: 
 	assert.ok(header.textContent?.includes("Custom header"), "consumer control text is present");
 });
 
-QUnit.test("design variant class moved from root to shell", async (assert: Assert) => {
-	renderCellGrid = createCellGrid({ design: "Blue" });
+QUnit.test("accent variant class moved from root to shell", async (assert: Assert) => {
+	renderCellGrid = createCellGrid({ accent: "Blue" });
 	await render(renderCellGrid);
 	const dom = renderCellGrid.getDomRef() as HTMLElement;
 	const shell = dom.querySelector(".ui5MiscUtilCellGrid__shell") as HTMLElement;
 	assert.ok(
-		shell.classList.contains("ui5MiscUtilCellGrid__shell--design-blue"),
-		"shell carries design variant class",
+		shell.classList.contains("ui5MiscUtilCellGrid__shell--accent-blue"),
+		"shell carries accent variant class",
 	);
 	assert.notOk(
-		dom.classList.contains("ui5MiscUtilCellGrid--design-blue"),
-		"root wrapper does not carry design variant class",
+		dom.classList.contains("ui5MiscUtilCellGrid--accent-blue"),
+		"root wrapper does not carry accent variant class",
 	);
 });
 
@@ -987,7 +987,7 @@ const setupKeyboardDragState = async (): Promise<InstanceType<typeof CellGrid>> 
 		draggedItem: t.getItems()[0],
 		indicatorCol: 1,
 		indicatorRow: 1,
-		indicatorAction: "move",
+		indicatorAction: "Move",
 		tentativeRotation: 0,
 	};
 	return t;
@@ -2659,7 +2659,7 @@ QUnit.test(
 		await performKeyboardSwap(d, ["ArrowRight", "ArrowRight"]);
 
 		assert.ok(payload, "dropRequested fired");
-		assert.strictEqual(payload!.action, "swap", "Action is swap");
+		assert.strictEqual(payload!.action, "Swap", "Action is swap");
 		const placements = payload!.displacedPlacements as DisplacementPlacement[];
 		assert.strictEqual(placements.length, 2, "Two placements reported");
 		const keys = placements.map((p) => p.item.getKey()).toSorted();
@@ -3038,7 +3038,7 @@ QUnit.test(
 			rowSpan: 1,
 		});
 
-		assert.strictEqual(resolved.action, "blocked", "Out-of-bounds target is blocked");
+		assert.strictEqual(resolved.action, "Blocked", "Out-of-bounds target is blocked");
 		assert.deepEqual(resolved.occupyingItems, [], "No occupying items (out of bounds)");
 		assert.deepEqual(resolved.displacedPlacements, [], "No placements");
 	},
@@ -3070,7 +3070,7 @@ QUnit.test(
 			rowSpan: 1,
 		});
 
-		assert.strictEqual(resolved.action, "blocked", "Filter demoted swap → blocked");
+		assert.strictEqual(resolved.action, "Blocked", "Filter demoted swap → blocked");
 		assert.deepEqual(
 			resolved.displacedPlacements,
 			[],
@@ -3225,32 +3225,32 @@ QUnit.test("returns null when no cell in the grid fits the rectangle", (assert: 
 	const spot = cellGrid.findNearestFreePosition(1, 1, 2, 2);
 	assert.strictEqual(spot, null, "No 2x2 fit on a 2x2 grid with an item present");
 });
-QUnit.module("CellGrid design");
+QUnit.module("CellGrid accent");
 
-QUnit.test("design property emits the expected modifier class", async (assert: Assert) => {
-	const t = createCellGrid({ design: "Blue" });
+QUnit.test("accent property emits the expected modifier class", async (assert: Assert) => {
+	const t = createCellGrid({ accent: "Blue" });
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	const shell = () => t.getDomRef()!.querySelector(".ui5MiscUtilCellGrid__shell") as HTMLElement;
 	assert.ok(
-		shell().classList.contains("ui5MiscUtilCellGrid__shell--design-blue"),
+		shell().classList.contains("ui5MiscUtilCellGrid__shell--accent-blue"),
 		"Blue variant class present on shell",
 	);
-	t.setDesign("Red");
+	t.setAccent("Red");
 	await nextUIUpdate();
 	assert.ok(
-		shell().classList.contains("ui5MiscUtilCellGrid__shell--design-red"),
-		"Red variant class present on shell after setDesign",
+		shell().classList.contains("ui5MiscUtilCellGrid__shell--accent-red"),
+		"Red variant class present on shell after setAccent",
 	);
 	assert.notOk(
-		shell().classList.contains("ui5MiscUtilCellGrid__shell--design-blue"),
+		shell().classList.contains("ui5MiscUtilCellGrid__shell--accent-blue"),
 		"Blue variant class removed after switching to Red",
 	);
 	t.destroy();
 });
 
-QUnit.test("design=None sets border: 0 on the shell", async (assert: Assert) => {
-	const t = createCellGrid({ design: "None" });
+QUnit.test("accent=None sets border: 0 on the shell", async (assert: Assert) => {
+	const t = createCellGrid({ accent: "None" });
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	const shell = t.getDomRef()!.querySelector(".ui5MiscUtilCellGrid__shell") as HTMLElement;
@@ -3282,7 +3282,7 @@ QUnit.test("state border survives inside a container's inner grid", async (asser
 	const t = createCellGrid({ columns: 4, rows: 3, items: [container, nested, root] });
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
-	nested.setStackParentKey(container.getKey());
+	nested.setParentKey(container.getKey());
 	await nextUIUpdate();
 
 	const borderOf = (item: CellGridItem): string =>
@@ -3568,7 +3568,7 @@ QUnit.test(
 );
 
 QUnit.test("swap onto locked item: _resolveDropAction returns blocked", (assert: Assert) => {
-	// The CellGrid keyboard-drop path short-circuits when indicatorState="blocked"
+	// The CellGrid keyboard-drop path short-circuits when indicatorState="Blocked"
 	// and does NOT fire the drop event in that case (it only announces via a11y).
 	// The closest accessible entry point that verifies the locked-target gate is
 	// _resolveDropAction, which both keyboard and mouse drop paths call to determine
@@ -3589,7 +3589,7 @@ QUnit.test("swap onto locked item: _resolveDropAction returns blocked", (assert:
 		rowSpan: 1,
 	});
 
-	assert.strictEqual(resolved.action, "blocked", "swap onto locked target resolves to blocked");
+	assert.strictEqual(resolved.action, "Blocked", "swap onto locked target resolves to blocked");
 
 	cellGrid.destroy();
 });
@@ -4332,7 +4332,7 @@ QUnit.test(
 );
 
 // ============================================================
-// Module: CellGrid - press dispatch across cell sizes / designs
+// Module: CellGrid - press dispatch across cell sizes / accents
 // ============================================================
 
 QUnit.module("CellGrid - press dispatch across configurations");
@@ -4383,17 +4383,17 @@ for (const sizing of cellSizeScenarios) {
 	});
 }
 
-const designScenarios: Design[] = ["Grey", "Blue", "Red", "White", "None"];
+const accentScenarios: Accent[] = ["Grey", "Blue", "Red", "White", "None"];
 
-for (const design of designScenarios) {
-	QUnit.test(`header click suppressed under design ${design}`, async (assert: Assert) => {
+for (const accent of accentScenarios) {
+	QUnit.test(`header click suppressed under accent ${accent}`, async (assert: Assert) => {
 		const cellGrid = createCellGrid({
 			columns: 3,
 			rows: 2,
 			cellWidth: "60px",
 			cellHeight: "60px",
 			gap: "0px",
-			design,
+			accent,
 			title: "HU-001",
 		});
 		cellGrid.placeAt("qunit-fixture");
@@ -4418,7 +4418,7 @@ for (const design of designScenarios) {
 			clientY: rect.top + 5,
 		});
 
-		assert.notOk(pressed, `header click suppressed for design=${design}`);
+		assert.notOk(pressed, `header click suppressed for accent=${accent}`);
 		cellGrid.destroy();
 	});
 }
@@ -4532,7 +4532,7 @@ QUnit.test("an item's tooltip is its cell's hover text at any depth", async (ass
 		innerColumns: 2,
 		innerRows: 2,
 	});
-	const carton = createItem({ key: "carton", column: 1, row: 1, stackParentKey: "pallet" });
+	const carton = createItem({ key: "carton", column: 1, row: 1, parentKey: "pallet" });
 	const plain = createItem({ key: "plain", column: 3, row: 1 });
 	pallet.setTooltip("HU-1001 PALLET-EUR");
 	carton.setTooltip("HU-2001 CARTON-M");
@@ -6013,7 +6013,7 @@ QUnit.test("within-frame move resolves to move", async (assert: Assert) => {
 	await nextUIUpdate();
 	const internals = t as unknown as CellGridResolveDropInternals;
 	const resolved = internals._resolveDropAction(a, 4, 3, { columnSpan: 1, rowSpan: 1 }, null);
-	assert.strictEqual(resolved.action, "move", "Empty cell in same frame → move");
+	assert.strictEqual(resolved.action, "Move", "Empty cell in same frame → move");
 	assert.strictEqual(resolved.targetParent, null, "Target parent is the root frame");
 	assert.deepEqual(resolved.displacedPlacements, [], "No displacements for a plain move");
 	t.destroy();
@@ -6034,13 +6034,13 @@ QUnit.test("within-frame swap resolves to swap with one displacement", async (as
 	await nextUIUpdate();
 	const internals = t as unknown as CellGridResolveDropInternals;
 	const resolved = internals._resolveDropAction(a, 2, 1, { columnSpan: 1, rowSpan: 1 }, null);
-	assert.strictEqual(resolved.action, "swap", "Occupied cell → swap");
+	assert.strictEqual(resolved.action, "Swap", "Occupied cell → swap");
 	assert.strictEqual(resolved.displacedPlacements.length, 1, "Exactly one displaced item");
 	assert.strictEqual(resolved.displacedPlacements[0].item, b, "B is the displaced item");
 	t.destroy();
 });
 
-QUnit.test("cross-frame stack into container resolves to stack", async (assert: Assert) => {
+QUnit.test("cross-frame nest into container resolves to nest", async (assert: Assert) => {
 	const root = createItem({ key: "root", column: 1, row: 1 });
 	const container = createItem({
 		key: "container",
@@ -6067,12 +6067,12 @@ QUnit.test("cross-frame stack into container resolves to stack", async (assert: 
 		{ columnSpan: 1, rowSpan: 1 },
 		container,
 	);
-	assert.strictEqual(resolved.action, "stack", "Root item → container's empty cell is stack");
+	assert.strictEqual(resolved.action, "Nest", "Root item → container's empty cell is nest");
 	assert.strictEqual(resolved.targetParent, container, "Target parent is the container");
 	t.destroy();
 });
 
-QUnit.test("cross-frame unstack to root resolves to unstack", async (assert: Assert) => {
+QUnit.test("cross-frame unnest to root resolves to unnest", async (assert: Assert) => {
 	const container = createItem({
 		key: "container",
 		column: 2,
@@ -6089,17 +6089,17 @@ QUnit.test("cross-frame unstack to root resolves to unstack", async (assert: Ass
 		dragDropEnabled: true,
 		items: [container, child],
 	});
-	child.setStackParentKey(container.getKey());
+	child.setParentKey(container.getKey());
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	const internals = t as unknown as CellGridResolveDropInternals;
 	const resolved = internals._resolveDropAction(child, 1, 3, { columnSpan: 1, rowSpan: 1 }, null);
-	assert.strictEqual(resolved.action, "unstack", "Child → root empty cell is unstack");
+	assert.strictEqual(resolved.action, "Unnest", "Child → root empty cell is unnest");
 	assert.strictEqual(resolved.targetParent, null, "Target parent is root");
 	t.destroy();
 });
 
-QUnit.test("cross-frame stack between containers resolves to stack", async (assert: Assert) => {
+QUnit.test("cross-frame nest between containers resolves to nest", async (assert: Assert) => {
 	const containerA = createItem({
 		key: "A",
 		column: 1,
@@ -6125,7 +6125,7 @@ QUnit.test("cross-frame stack between containers resolves to stack", async (asse
 		dragDropEnabled: true,
 		items: [containerA, containerB, child],
 	});
-	child.setStackParentKey(containerA.getKey());
+	child.setParentKey(containerA.getKey());
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	const internals = t as unknown as CellGridResolveDropInternals;
@@ -6136,7 +6136,7 @@ QUnit.test("cross-frame stack between containers resolves to stack", async (asse
 		{ columnSpan: 1, rowSpan: 1 },
 		containerB,
 	);
-	assert.strictEqual(resolved.action, "stack", "Container A's child → container B is stack");
+	assert.strictEqual(resolved.action, "Nest", "Container A's child → container B is nest");
 	assert.strictEqual(resolved.targetParent, containerB, "Target parent is container B");
 	t.destroy();
 });
@@ -6167,8 +6167,8 @@ QUnit.test(
 			placementMode: "NearestFit",
 			items: [container, a, b],
 		});
-		a.setStackParentKey(container.getKey());
-		b.setStackParentKey(container.getKey());
+		a.setParentKey(container.getKey());
+		b.setParentKey(container.getKey());
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
 		const internals = t as unknown as CellGridResolveDropInternals;
@@ -6179,7 +6179,7 @@ QUnit.test(
 			{ columnSpan: 1, rowSpan: 1 },
 			container,
 		);
-		assert.strictEqual(resolved.action, "swap", "Occupied inner cell resolves to a swap");
+		assert.strictEqual(resolved.action, "Swap", "Occupied inner cell resolves to a swap");
 		assert.strictEqual(resolved.displacedPlacements.length, 1, "One displaced child");
 		const placement = resolved.displacedPlacements[0];
 		assert.strictEqual(placement.item, b, "The inner occupant is the displaced item");
@@ -6219,11 +6219,11 @@ const exchangeFixture = (settings?: Partial<$CellGridSettings>) => {
 		items: [container, child, dragged],
 		...settings,
 	});
-	child.setStackParentKey(container.getKey());
+	child.setParentKey(container.getKey());
 	return { t, container, child, dragged };
 };
 
-QUnit.test("stack onto an occupied inner cell exchanges with the child", async (assert: Assert) => {
+QUnit.test("nest onto an occupied inner cell exchanges with the child", async (assert: Assert) => {
 	const { t, container, child, dragged } = exchangeFixture();
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
@@ -6234,7 +6234,7 @@ QUnit.test("stack onto an occupied inner cell exchanges with the child", async (
 		{ columnSpan: 1, rowSpan: 1 },
 		container,
 	);
-	assert.strictEqual(resolved.action, "stack", "the action still names where the drag lands");
+	assert.strictEqual(resolved.action, "Nest", "the action still names where the drag lands");
 	assert.strictEqual(resolved.displacedPlacements.length, 1, "one displaced item");
 	const placement = resolved.displacedPlacements[0];
 	assert.strictEqual(placement.item, child, "the inner occupant is displaced");
@@ -6244,7 +6244,7 @@ QUnit.test("stack onto an occupied inner cell exchanges with the child", async (
 	t.destroy();
 });
 
-QUnit.test("unstack onto an occupied root cell exchanges", async (assert: Assert) => {
+QUnit.test("unnest onto an occupied root cell exchanges", async (assert: Assert) => {
 	const { t, container, child, dragged } = exchangeFixture();
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
@@ -6255,7 +6255,7 @@ QUnit.test("unstack onto an occupied root cell exchanges", async (assert: Assert
 		{ columnSpan: 1, rowSpan: 1 },
 		null,
 	);
-	assert.strictEqual(resolved.action, "unstack", "the child leaves the container");
+	assert.strictEqual(resolved.action, "Unnest", "the child leaves the container");
 	assert.strictEqual(resolved.displacedPlacements.length, 1, "one displaced item");
 	assert.strictEqual(resolved.displacedPlacements[0].item, dragged, "the root occupant moves");
 	assert.strictEqual(
@@ -6272,7 +6272,7 @@ QUnit.test("the exchange is refused when the occupant cannot fit", async (assert
 	const { t, container, dragged } = exchangeFixture();
 	dragged.setColumn(4);
 	dragged.setRow(3);
-	container.getStackChildren()[0].setColumnSpan(2);
+	container.getChildItems()[0].setColumnSpan(2);
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	const resolved = resolveDropInternals(t)._resolveDropAction(
@@ -6282,7 +6282,7 @@ QUnit.test("the exchange is refused when the occupant cannot fit", async (assert
 		{ columnSpan: 1, rowSpan: 1 },
 		container,
 	);
-	assert.strictEqual(resolved.action, "blocked", "no room for the counter-move, no exchange");
+	assert.strictEqual(resolved.action, "Blocked", "no room for the counter-move, no exchange");
 	t.destroy();
 });
 
@@ -6290,7 +6290,7 @@ QUnit.test("the exchange is refused with more than one occupant", async (assert:
 	const { t, container, dragged } = exchangeFixture();
 	const second = createItem({ key: "child2", column: 2, row: 1 });
 	t.addItem(second);
-	second.setStackParentKey(container.getKey());
+	second.setParentKey(container.getKey());
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	const resolved = resolveDropInternals(t)._resolveDropAction(
@@ -6300,7 +6300,7 @@ QUnit.test("the exchange is refused with more than one occupant", async (assert:
 		{ columnSpan: 2, rowSpan: 1 },
 		container,
 	);
-	assert.strictEqual(resolved.action, "blocked", "two occupants have no single vacated slot");
+	assert.strictEqual(resolved.action, "Blocked", "two occupants have no single vacated slot");
 	t.destroy();
 });
 
@@ -6316,7 +6316,7 @@ QUnit.test("a locked occupant refuses the exchange", async (assert: Assert) => {
 		{ columnSpan: 1, rowSpan: 1 },
 		container,
 	);
-	assert.strictEqual(resolved.action, "blocked", "a locked item is not displaced");
+	assert.strictEqual(resolved.action, "Blocked", "a locked item is not displaced");
 	t.destroy();
 });
 
@@ -6333,7 +6333,7 @@ QUnit.test(
 			{ columnSpan: 1, rowSpan: 1 },
 			container,
 		);
-		assert.strictEqual(resolved.action, "blocked", "the exchange is gated by dropSwapEnabled");
+		assert.strictEqual(resolved.action, "Blocked", "the exchange is gated by dropSwapEnabled");
 		t.destroy();
 	},
 );
@@ -6352,7 +6352,7 @@ QUnit.test("the exchange never trades a container into itself", async (assert: A
 		{ columnSpan: 1, rowSpan: 1 },
 		null,
 	);
-	assert.strictEqual(resolved.action, "blocked", "the container cannot host itself");
+	assert.strictEqual(resolved.action, "Blocked", "the container cannot host itself");
 	assert.strictEqual(resolved.displacedPlacements.length, 0, "no counter-move is planned");
 	t.destroy();
 });
@@ -6376,7 +6376,7 @@ QUnit.test("atomic target rejects with blocked", async (assert: Assert) => {
 		{ columnSpan: 1, rowSpan: 1 },
 		atomic,
 	);
-	assert.strictEqual(resolved.action, "blocked", "Atomic targetParent rejects stack drops");
+	assert.strictEqual(resolved.action, "Blocked", "Atomic targetParent rejects Nest drops");
 	t.destroy();
 });
 
@@ -6403,14 +6403,14 @@ QUnit.test("cycle prevention in resolve blocks parent → descendant", async (as
 		dragDropEnabled: true,
 		items: [root, inner],
 	});
-	inner.setStackParentKey(root.getKey());
+	inner.setParentKey(root.getKey());
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	const internals = t as unknown as CellGridResolveDropInternals;
 	const resolved = internals._resolveDropAction(root, 1, 1, { columnSpan: 1, rowSpan: 1 }, inner);
 	assert.strictEqual(
 		resolved.action,
-		"blocked",
+		"Blocked",
 		"Dropping a container into its own descendant is blocked",
 	);
 	t.destroy();
@@ -6446,7 +6446,7 @@ QUnit.test(
 		);
 		assert.strictEqual(
 			resolved.action,
-			"blocked",
+			"Blocked",
 			"Dropping a container into itself is blocked",
 		);
 		t.destroy();
@@ -6466,7 +6466,7 @@ QUnit.test("dropFilter veto resolves to blocked", async (assert: Assert) => {
 	await nextUIUpdate();
 	const internals = t as unknown as CellGridResolveDropInternals;
 	const resolved = internals._resolveDropAction(a, 4, 3, { columnSpan: 1, rowSpan: 1 }, null);
-	assert.strictEqual(resolved.action, "blocked", "dropFilter returning false → blocked");
+	assert.strictEqual(resolved.action, "Blocked", "dropFilter returning false → blocked");
 	t.destroy();
 });
 
@@ -6475,8 +6475,8 @@ QUnit.test("dropFilter veto resolves to blocked", async (assert: Assert) => {
 // models the nesting, not the warehouse, so it has no basis for deciding
 // that a container is sealed - a locked container still admits children
 // and still lets them leave. Consumers that need a sealed container hold
-// the domain model and veto in `dropRequested` on `action === "stack"`.
-QUnit.test("a locked container still admits a stack", async (assert: Assert) => {
+// the domain model and veto in `dropRequested` on `action === "Nest"`.
+QUnit.test("a locked container still admits a nest", async (assert: Assert) => {
 	const root = createItem({ key: "root", column: 1, row: 1 });
 	const container = createItem({
 		key: "container",
@@ -6504,11 +6504,11 @@ QUnit.test("a locked container still admits a stack", async (assert: Assert) => 
 		{ columnSpan: 1, rowSpan: 1 },
 		container,
 	);
-	assert.strictEqual(resolved.action, "stack", "locked target does not block membership");
+	assert.strictEqual(resolved.action, "Nest", "locked target does not block membership");
 	t.destroy();
 });
 
-QUnit.test("a child of a locked container still unstacks", async (assert: Assert) => {
+QUnit.test("a child of a locked container still unnests", async (assert: Assert) => {
 	const container = createItem({
 		key: "container",
 		column: 2,
@@ -6523,7 +6523,7 @@ QUnit.test("a child of a locked container still unstacks", async (assert: Assert
 		key: "child",
 		column: 1,
 		row: 1,
-		stackParentKey: "container",
+		parentKey: "container",
 	});
 	const t = createCellGrid({
 		columns: 4,
@@ -6535,20 +6535,20 @@ QUnit.test("a child of a locked container still unstacks", async (assert: Assert
 	await nextUIUpdate();
 	const internals = t as unknown as CellGridResolveDropInternals;
 	const resolved = internals._resolveDropAction(child, 1, 3, { columnSpan: 1, rowSpan: 1 }, null);
-	assert.strictEqual(resolved.action, "unstack", "locked parent does not trap its children");
+	assert.strictEqual(resolved.action, "Unnest", "locked parent does not trap its children");
 	t.destroy();
 });
 
 // ============================================================
-// Module: CellGrid - model-driven stacking
+// Module: CellGrid - model-driven nesting
 // ============================================================
-QUnit.module("CellGrid - model-driven stacking");
+QUnit.module("CellGrid - model-driven nesting");
 
 // A container whose `key` is empty cannot be named by a child: the commit
-// writes `stackParentKey = ""`, which resolution maps straight back to the
-// root frame. The drop used to report `stack` + success while the item
+// writes `parentKey = ""`, which resolution maps straight back to the
+// root frame. The drop used to report `Nest` + success while the item
 // landed in the root grid at inner-frame coordinates.
-QUnit.test("a keyless container is not a stack target", async (assert: Assert) => {
+QUnit.test("a keyless container is not a nesting target", async (assert: Assert) => {
 	const container = createItem({
 		column: 1,
 		row: 1,
@@ -6574,7 +6574,7 @@ QUnit.test("a keyless container is not a stack target", async (assert: Assert) =
 		{ columnSpan: 1, rowSpan: 1 },
 		container,
 	);
-	assert.strictEqual(resolved.action, "blocked", "Unnameable container refuses the stack");
+	assert.strictEqual(resolved.action, "Blocked", "Unnameable container refuses the nest");
 	t.destroy();
 });
 
@@ -6584,14 +6584,14 @@ QUnit.test("a keyless container is not a stack target", async (assert: Assert) =
 // root slice, and never rendered because its parent draws no inner grid.
 QUnit.test("a child naming an atomic parent renders in the root frame", async (assert: Assert) => {
 	const atomic = createItem({ key: "tray", column: 1, row: 1 });
-	const orphan = createItem({ key: "box", column: 2, row: 1, stackParentKey: "tray" });
+	const orphan = createItem({ key: "box", column: 2, row: 1, parentKey: "tray" });
 	const t = createCellGrid({ columns: 4, rows: 3, items: [atomic, orphan] });
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 
 	assert.ok(orphan.getDomRef(), "Child still renders");
 	assert.deepEqual(
-		atomic.getStackChildren().map((i) => i.getKey()),
+		atomic.getChildItems().map((i) => i.getKey()),
 		[],
 		"Atomic item adopts nobody",
 	);
@@ -6603,7 +6603,7 @@ function byKey(cellGrid: CellGrid, key: string): CellGridItem | undefined {
 	return cellGrid.getItems().find((it) => it.getKey() === key);
 }
 
-// Compare stack relations by key, never by control reference: QUnit dumps
+// Compare nesting relations by key, never by control reference: QUnit dumps
 // both operands when a deepEqual fails, and a CellGridItem's object
 // graph reaches the whole core, which overflows the stack before the
 // reporter prints anything.
@@ -6616,14 +6616,14 @@ const keysOf = (items: CellGridItem[]) => items.map((it) => it.getKey());
 // into every clone and every clone resolved to the template element.
 QUnit.test("aggregation-bound items nest from a parent key", async (assert: Assert) => {
 	const view = await XMLView.create({
-		id: "boundStackView",
+		id: "boundNestView",
 		definition: `<mvc:View xmlns:mvc="sap.ui.core.mvc"
 				xmlns:at="ui5.misc.util.gridvis.cellgrid">
 				<at:CellGrid id="grid" key="TRAY-1" columns="4" rows="3"
 					items="{/hus}">
 					<at:CellGridItem
 						key="{key}"
-						stackParentKey="{parentKey}"
+						parentKey="{parentKey}"
 						column="{column}" row="{row}"
 						columnSpan="{columnSpan}" rowSpan="{rowSpan}"
 						innerColumns="{innerColumns}" innerRows="{innerRows}" />
@@ -6687,15 +6687,15 @@ QUnit.test("aggregation-bound items nest from a parent key", async (assert: Asse
 	const tote = byKey(cellGrid, "tote") as CellGridItem;
 	const loose = byKey(cellGrid, "loose") as CellGridItem;
 
-	assert.deepEqual(keysOf(pallet.getStackChildren()), ["carton"], "Pallet adopted the carton");
-	assert.deepEqual(keysOf(carton.getStackChildren()), ["tote"], "Carton adopted the tote");
+	assert.deepEqual(keysOf(pallet.getChildItems()), ["carton"], "Pallet adopted the carton");
+	assert.deepEqual(keysOf(carton.getChildItems()), ["tote"], "Carton adopted the tote");
 	assert.deepEqual(
-		keysOf(tote.getStackAncestors()),
+		keysOf(tote.getAncestorItems()),
 		["pallet", "carton"],
 		"Ancestors resolve root-first across two levels",
 	);
 	assert.deepEqual(
-		keysOf(loose.getStackAncestors()),
+		keysOf(loose.getAncestorItems()),
 		[],
 		"A parent key naming the grid itself leaves the item at root level",
 	);
@@ -6877,7 +6877,7 @@ QUnit.test(
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const warningStub = this.stub(Log, "warning");
 		const ok = createItem({ key: "A", column: 1, row: 1 });
-		const absent = createItem({ key: "B", column: 0, row: 0, present: false });
+		const absent = createItem({ key: "B", column: 0, row: 0, visible: false });
 		const t = createCellGrid({ columns: 3, rows: 3, items: [ok, absent] });
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
@@ -6957,7 +6957,7 @@ QUnit.test("the far edge of an inner frame is still inside its tracks", async (a
 		height: "600px",
 		items: [container, child],
 	});
-	child.setStackParentKey(container.getKey());
+	child.setParentKey(container.getKey());
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 
@@ -7016,7 +7016,7 @@ QUnit.test(
 			height: "600px",
 			items: [container, child],
 		});
-		child.setStackParentKey(container.getKey());
+		child.setParentKey(container.getKey());
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
@@ -7081,7 +7081,7 @@ QUnit.test(
 			dragDropEnabled: true,
 			items: [container, child],
 		});
-		child.setStackParentKey(container.getKey());
+		child.setParentKey(container.getKey());
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
@@ -7162,7 +7162,7 @@ async function createTray() {
 		innerColumns: 2,
 		innerRows: 2,
 	});
-	const carton = createItem({ key: "carton", column: 1, row: 1, stackParentKey: "pallet" });
+	const carton = createItem({ key: "carton", column: 1, row: 1, parentKey: "pallet" });
 	const loose = createItem({ key: "loose", column: 4, row: 1 });
 	const cellGrid = createCellGrid({
 		columns: 4,
@@ -7182,7 +7182,7 @@ async function createTray() {
 	return { cellGrid, pallet, carton, loose, innerGrid };
 }
 
-QUnit.test("a stack drop reports both frame keys", async (assert: Assert) => {
+QUnit.test("a nest drop reports both frame keys", async (assert: Assert) => {
 	const { cellGrid, pallet, loose, innerGrid } = await createTray();
 	let payload: Record<string, unknown> | null = null;
 	cellGrid.attachDrop((event) => {
@@ -7192,7 +7192,7 @@ QUnit.test("a stack drop reports both frame keys", async (assert: Assert) => {
 	dropAt(cellGrid, loose, cellCentre(innerGrid, 2, 1, 2, 2));
 
 	assert.ok(payload, "drop fired");
-	assert.strictEqual(payload!.action, "stack", "Cross-frame drop into a container is a stack");
+	assert.strictEqual(payload!.action, "Nest", "Cross-frame drop into a container is a nest");
 	assert.strictEqual(payload!.targetParentKey, "pallet", "Destination frame reported by key");
 	assert.strictEqual(
 		payload!.sourceParentKey,
@@ -7200,11 +7200,11 @@ QUnit.test("a stack drop reports both frame keys", async (assert: Assert) => {
 		"Root source frame reported as the grid's own key",
 	);
 	assert.strictEqual(payload!.targetParent, pallet, "Control reference still carried alongside");
-	assert.strictEqual(loose.getStackParentKey(), "pallet", "Commit wrote the parent key");
+	assert.strictEqual(loose.getParentKey(), "pallet", "Commit wrote the parent key");
 	cellGrid.destroy();
 });
 
-QUnit.test("a stack drop onto a taken cell trades the two items", async (assert: Assert) => {
+QUnit.test("a nest drop onto a taken cell trades the two items", async (assert: Assert) => {
 	const { cellGrid, carton, loose, innerGrid } = await createTray();
 	cellGrid.setDropSwapEnabled(true);
 	await nextUIUpdate();
@@ -7218,16 +7218,16 @@ QUnit.test("a stack drop onto a taken cell trades the two items", async (assert:
 	// cell the loose item is leaving.
 	dropAt(cellGrid, loose, cellCentre(innerGrid, 1, 1, 2, 2));
 
-	assert.strictEqual(payload!.action, "stack", "still named for where the drag landed");
-	assert.strictEqual(loose.getStackParentKey(), "pallet", "the dragged item joined the pallet");
+	assert.strictEqual(payload!.action, "Nest", "still named for where the drag landed");
+	assert.strictEqual(loose.getParentKey(), "pallet", "the dragged item joined the pallet");
 	assert.strictEqual(loose.getColumn(), 1, "at the contested inner column");
-	assert.strictEqual(carton.getStackParentKey(), "TRAY-1", "the carton left the pallet");
+	assert.strictEqual(carton.getParentKey(), "TRAY-1", "the carton left the pallet");
 	assert.strictEqual(carton.getColumn(), 4, "into the vacated root column");
 	assert.strictEqual(carton.getRow(), 1, "and the vacated root row");
 	cellGrid.destroy();
 });
 
-QUnit.test("an unstack drop reports the grid key as the destination", async (assert: Assert) => {
+QUnit.test("an unnest drop reports the grid key as the destination", async (assert: Assert) => {
 	const { cellGrid, carton } = await createTray();
 	const rootGrid = cellGrid.getDomRef("grid") as HTMLElement;
 	let payload: Record<string, unknown> | null = null;
@@ -7238,7 +7238,7 @@ QUnit.test("an unstack drop reports the grid key as the destination", async (ass
 	dropAt(cellGrid, carton, cellCentre(rootGrid, 4, 3, 4, 3));
 
 	assert.ok(payload, "drop fired");
-	assert.strictEqual(payload!.action, "unstack", "Drop back onto the root grid is an unstack");
+	assert.strictEqual(payload!.action, "Unnest", "Drop back onto the root grid is an unnest");
 	assert.strictEqual(payload!.targetParentKey, "TRAY-1", "Root destination reported by tray key");
 	assert.strictEqual(
 		payload!.sourceParentKey,
@@ -7246,7 +7246,7 @@ QUnit.test("an unstack drop reports the grid key as the destination", async (ass
 		"Source frame reported by container key",
 	);
 	assert.strictEqual(
-		carton.getStackParentKey(),
+		carton.getParentKey(),
 		"TRAY-1",
 		"Commit writes the tray key, matching what the payload reported",
 	);
@@ -7255,7 +7255,7 @@ QUnit.test("an unstack drop reports the grid key as the destination", async (ass
 
 // Regression: a container's inner grid fills its cell and stays hit-testable
 // while it is dragged, so a cursor still over the old footprint resolved to
-// the container's own frame and the nudge was blocked as a self-stack.
+// the container's own frame and the nudge was blocked as a self-nest.
 QUnit.test("a container moves onto a cell under its own footprint", async (assert: Assert) => {
 	const { cellGrid, pallet, innerGrid } = await createTray();
 	let payload: Record<string, unknown> | null = null;
@@ -7266,13 +7266,13 @@ QUnit.test("a container moves onto a cell under its own footprint", async (asser
 	// Inner (2,1) is empty and lies over root (2,1), one column right.
 	dropAt(cellGrid, pallet, cellCentre(innerGrid, 2, 1, 2, 2));
 
-	assert.strictEqual(payload!.action, "move", "resolved in the frame the container lives in");
+	assert.strictEqual(payload!.action, "Move", "resolved in the frame the container lives in");
 	assert.strictEqual(pallet.getColumn(), 2, "the container moved one column right");
-	assert.strictEqual(pallet.getStackParentKey(), "", "and stayed at the root");
+	assert.strictEqual(pallet.getParentKey(), "", "and stayed at the root");
 	cellGrid.destroy();
 });
 
-QUnit.test("dragDropAutoUpdate false writes nothing on a stack drop", async (assert: Assert) => {
+QUnit.test("dragDropAutoUpdate false writes nothing on a nest drop", async (assert: Assert) => {
 	const { cellGrid, loose, innerGrid } = await createTray();
 	cellGrid.setDragDropAutoUpdate(false);
 	await nextUIUpdate();
@@ -7283,17 +7283,17 @@ QUnit.test("dragDropAutoUpdate false writes nothing on a stack drop", async (ass
 
 	dropAt(cellGrid, loose, cellCentre(innerGrid, 2, 1, 2, 2));
 
-	assert.strictEqual(payload!.action, "stack", "The event still reports the resolved action");
+	assert.strictEqual(payload!.action, "Nest", "The event still reports the resolved action");
 	assert.strictEqual(payload!.targetParentKey, "pallet", "And still names the destination frame");
-	assert.strictEqual(loose.getStackParentKey(), "", "Parent key untouched");
+	assert.strictEqual(loose.getParentKey(), "", "Parent key untouched");
 	assert.strictEqual(loose.getColumn(), 4, "Column untouched");
 	assert.strictEqual(loose.getRow(), 1, "Row untouched");
 	cellGrid.destroy();
 });
 
-QUnit.test("a non-present item is absent from the grid", async (assert: Assert) => {
+QUnit.test("an invisible item is absent from the grid", async (assert: Assert) => {
 	const placed = createItem({ key: "placed", column: 1, row: 1 });
-	const unplaced = createItem({ key: "unplaced", column: 1, row: 1, present: false });
+	const unplaced = createItem({ key: "unplaced", column: 1, row: 1, visible: false });
 	const cellGrid = createCellGrid({
 		columns: 3,
 		rows: 2,
@@ -7304,7 +7304,7 @@ QUnit.test("a non-present item is absent from the grid", async (assert: Assert) 
 	await nextUIUpdate();
 
 	assert.strictEqual(unplaced.getDomRef(), null, "Not rendered");
-	assert.ok(placed.getDomRef(), "The present item sharing its cell still renders");
+	assert.ok(placed.getDomRef(), "The visible item sharing its cell still renders");
 
 	// The point of the property: both items bind column 1 / row 1 because
 	// validateProperty turned the unplaced one's null into the default, and
@@ -7321,9 +7321,9 @@ QUnit.test("a non-present item is absent from the grid", async (assert: Assert) 
 	cellGrid.destroy();
 });
 
-QUnit.test("arrow navigation skips a non-present item", async (assert: Assert) => {
+QUnit.test("arrow navigation skips an invisible item", async (assert: Assert) => {
 	const a = createItem({ key: "a", column: 1, row: 1, title: "a" });
-	const gap = createItem({ key: "gap", column: 2, row: 1, title: "gap", present: false });
+	const gap = createItem({ key: "gap", column: 2, row: 1, title: "gap", visible: false });
 	const c = createItem({ key: "c", column: 3, row: 1, title: "c" });
 	const cellGrid = createCellGrid({ columns: 4, rows: 3, items: [a, gap, c] });
 	cellGrid.placeAt("qunit-fixture");
@@ -7342,7 +7342,7 @@ QUnit.test("arrow navigation skips a non-present item", async (assert: Assert) =
 
 // Without this the grid loses its only tab stop: the renderer hands the
 // roving tabindex to the focused item, and an item that stopped being
-// present never renders a cell to carry it.
+// visible never renders a cell to carry it.
 QUnit.test("a focused item going absent releases the tab stop", async (assert: Assert) => {
 	const a = createItem({ key: "a", column: 1, row: 1, title: "a" });
 	const b = createItem({ key: "b", column: 2, row: 1, title: "b" });
@@ -7352,7 +7352,7 @@ QUnit.test("a focused item going absent releases the tab stop", async (assert: A
 	navInternals(cellGrid)._focusItemRef(b);
 	await nextUIUpdate();
 
-	b.setProperty("present", false);
+	b.setProperty("visible", false);
 	await nextUIUpdate();
 
 	const tabStops = (cellGrid.getDomRef() as HTMLElement).querySelectorAll(
@@ -7367,7 +7367,7 @@ QUnit.test("a focused item going absent releases the tab stop", async (assert: A
 	cellGrid.destroy();
 });
 
-QUnit.test("a non-present container hides its children", async (assert: Assert) => {
+QUnit.test("an invisible container hides its children", async (assert: Assert) => {
 	const pallet = createItem({
 		key: "pallet",
 		column: 1,
@@ -7377,13 +7377,13 @@ QUnit.test("a non-present container hides its children", async (assert: Assert) 
 		innerColumns: 2,
 		innerRows: 2,
 	});
-	const carton = createItem({ key: "carton", column: 1, row: 1, stackParentKey: "pallet" });
+	const carton = createItem({ key: "carton", column: 1, row: 1, parentKey: "pallet" });
 	const cellGrid = createCellGrid({ columns: 4, rows: 3, items: [pallet, carton] });
 	cellGrid.placeAt("qunit-fixture");
 	await nextUIUpdate();
-	assert.ok(carton.getDomRef(), "Child renders while the container is present");
+	assert.ok(carton.getDomRef(), "Child renders while the container is visible");
 
-	pallet.setProperty("present", false);
+	pallet.setProperty("visible", false);
 	await nextUIUpdate();
 
 	assert.strictEqual(pallet.getDomRef(), null, "Container gone");
@@ -7417,7 +7417,7 @@ QUnit.test("container item emits inner grid DOM", async (assert: Assert) => {
 		rows: 3,
 		items: [container, child],
 	});
-	child.setStackParentKey(container.getKey());
+	child.setParentKey(container.getKey());
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	const containerCell = container.getDomRef() as HTMLElement;
@@ -7426,8 +7426,8 @@ QUnit.test("container item emits inner grid DOM", async (assert: Assert) => {
 		"Container cell carries the --container class",
 	);
 	assert.ok(
-		containerCell.hasAttribute("data-stack-child-count"),
-		"Container cell carries data-stack-child-count",
+		containerCell.hasAttribute("data-cellgrid-child-count"),
+		"Container cell carries data-cellgrid-child-count",
 	);
 	const innerGrid = containerCell.querySelector(
 		'[data-cellgrid-grid="inner"]',
@@ -7457,7 +7457,7 @@ QUnit.test("inner grid carries parent id", async (assert: Assert) => {
 		rows: 3,
 		items: [container, child],
 	});
-	child.setStackParentKey(container.getKey());
+	child.setParentKey(container.getKey());
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	const innerGrid = (container.getDomRef() as HTMLElement).querySelector(
@@ -7510,7 +7510,7 @@ QUnit.test(
 );
 
 QUnit.test(
-	"non-rendered children: stacked items are not direct children of the root grid",
+	"non-rendered children: nested items are not direct children of the root grid",
 	async (assert: Assert) => {
 		const container = createItem({
 			key: "container",
@@ -7527,7 +7527,7 @@ QUnit.test(
 			rows: 3,
 			items: [container, child],
 		});
-		child.setStackParentKey(container.getKey());
+		child.setParentKey(container.getKey());
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
 		const rootGrid = (t.getDomRef() as HTMLElement).querySelector(
@@ -7538,7 +7538,7 @@ QUnit.test(
 		assert.notStrictEqual(
 			childCell.parentElement,
 			rootGrid,
-			"Stacked child is not a direct child of the root grid",
+			"Nested child is not a direct child of the root grid",
 		);
 		const innerGrid = (container.getDomRef() as HTMLElement).querySelector(
 			'[data-cellgrid-grid="inner"]',
@@ -7546,13 +7546,13 @@ QUnit.test(
 		assert.strictEqual(
 			childCell.parentElement,
 			innerGrid,
-			"Stacked child is rendered under the inner grid",
+			"Nested child is rendered under the inner grid",
 		);
 		t.destroy();
 	},
 );
 
-QUnit.test("data-stack-child-count equals direct children count", async (assert: Assert) => {
+QUnit.test("data-cellgrid-child-count equals direct children count", async (assert: Assert) => {
 	const container = createItem({
 		key: "container",
 		column: 1,
@@ -7570,16 +7570,16 @@ QUnit.test("data-stack-child-count equals direct children count", async (assert:
 		rows: 3,
 		items: [container, c1, c2, c3],
 	});
-	c1.setStackParentKey(container.getKey());
-	c2.setStackParentKey(container.getKey());
-	c3.setStackParentKey(container.getKey());
+	c1.setParentKey(container.getKey());
+	c2.setParentKey(container.getKey());
+	c3.setParentKey(container.getKey());
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	const containerCell = container.getDomRef() as HTMLElement;
 	assert.strictEqual(
-		containerCell.getAttribute("data-stack-child-count"),
+		containerCell.getAttribute("data-cellgrid-child-count"),
 		"3",
-		"data-stack-child-count reflects the direct children count",
+		"data-cellgrid-child-count reflects the direct children count",
 	);
 	t.destroy();
 });
@@ -7609,7 +7609,7 @@ QUnit.test("a nested cell gets a resize grip too", async (assert: Assert) => {
 		resizeEnabled: true,
 		items: [container, child, root],
 	});
-	child.setStackParentKey(container.getKey());
+	child.setParentKey(container.getKey());
 	navCellGrid.placeAt("qunit-fixture");
 	await nextUIUpdate();
 
@@ -7639,7 +7639,7 @@ QUnit.test("R on a nested cell rotates that cell", async (assert: Assert) => {
 		rows: 3,
 		items: [container, child],
 	});
-	child.setStackParentKey(container.getKey());
+	child.setParentKey(container.getKey());
 	navCellGrid.placeAt("qunit-fixture");
 	await nextUIUpdate();
 
@@ -7675,7 +7675,7 @@ QUnit.test(
 			rows: 3,
 			items: [container, child],
 		});
-		child.setStackParentKey(container.getKey());
+		child.setParentKey(container.getKey());
 		navCellGrid.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
@@ -7715,7 +7715,7 @@ QUnit.test(
 			rows: 3,
 			items: [container, child],
 		});
-		child.setStackParentKey(container.getKey());
+		child.setParentKey(container.getKey());
 		navCellGrid.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
@@ -7784,8 +7784,8 @@ QUnit.test(
 			rows: 3,
 			items: [root, child, sibling],
 		});
-		child.setStackParentKey(root.getKey());
-		sibling.setStackParentKey(root.getKey());
+		child.setParentKey(root.getKey());
+		sibling.setParentKey(root.getKey());
 		navCellGrid.placeAt("qunit-fixture");
 		await nextUIUpdate();
 		navInternals(navCellGrid)._focusItemRef(root);
@@ -7814,8 +7814,8 @@ QUnit.test(
 			rows: 3,
 			items: [root, left, right],
 		});
-		left.setStackParentKey(root.getKey());
-		right.setStackParentKey(root.getKey());
+		left.setParentKey(root.getKey());
+		right.setParentKey(root.getKey());
 		navCellGrid.placeAt("qunit-fixture");
 		await nextUIUpdate();
 		navInternals(navCellGrid)._focusItemRef(left);
@@ -7843,7 +7843,7 @@ QUnit.test(
 			rows: 3,
 			items: [root, child],
 		});
-		child.setStackParentKey(root.getKey());
+		child.setParentKey(root.getKey());
 		navCellGrid.placeAt("qunit-fixture");
 		await nextUIUpdate();
 		navInternals(navCellGrid)._focusItemRef(child);
@@ -7872,7 +7872,7 @@ QUnit.test(
 			rows: 3,
 			items: [root, inner, sibling],
 		});
-		inner.setStackParentKey(root.getKey());
+		inner.setParentKey(root.getKey());
 		navCellGrid.placeAt("qunit-fixture");
 		await nextUIUpdate();
 		navInternals(navCellGrid)._focusItemRef(inner);
@@ -7918,7 +7918,7 @@ QUnit.test("Nested cell renders with tabindex=-1 by default", async (assert: Ass
 	});
 	const inner = createItem({ key: "inner", column: 1, row: 1, title: "inner" });
 	navCellGrid = createCellGrid({ columns: 3, rows: 2, items: [root, inner] });
-	inner.setStackParentKey(root.getKey());
+	inner.setParentKey(root.getKey());
 	navCellGrid.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	const innerDom = inner.getDomRef() as HTMLElement;
@@ -7938,7 +7938,7 @@ QUnit.test("Focusing a nested cell flips its tabindex on next render", async (as
 	});
 	const inner = createItem({ key: "inner", column: 1, row: 1, title: "inner" });
 	navCellGrid = createCellGrid({ columns: 3, rows: 2, items: [root, inner] });
-	inner.setStackParentKey(root.getKey());
+	inner.setParentKey(root.getKey());
 	navCellGrid.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	navInternals(navCellGrid)._focusItemRef(inner);
@@ -7963,7 +7963,7 @@ QUnit.test("Focusing a nested cell flips its tabindex on next render", async (as
 // inner grids inflate past their parent cell. Without `min-height: 0` on
 // the cell and `flex: 1 1 0; min-height: 0` on the inner grid wrapper,
 // CSS Grid + flex defaults cascade min-content sizing all the way up the
-// stack and the outer cell's inner grid renders 2-3x taller than its
+// nesting and the outer cell's inner grid renders 2-3x taller than its
 // allotted track. The visual effect is that sibling root cells appear to
 // be at different vertical positions because the over-tall container
 // pushes its content past the row gap.
@@ -7994,10 +7994,10 @@ QUnit.test("nested container inner grid stays within its cell", async (assert: A
 		cellHeight: "5rem",
 		items: [root, mid, leaf1, leaf2, sibling],
 	});
-	mid.setStackParentKey(root.getKey());
-	leaf1.setStackParentKey(mid.getKey());
-	leaf2.setStackParentKey(mid.getKey());
-	sibling.setStackParentKey(root.getKey());
+	mid.setParentKey(root.getKey());
+	leaf1.setParentKey(mid.getKey());
+	leaf2.setParentKey(mid.getKey());
+	sibling.setParentKey(root.getKey());
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 
@@ -8094,7 +8094,7 @@ async function createNestedPickupFixture(
 		...settings,
 		items: [root, child],
 	});
-	child.setStackParentKey(root.getKey());
+	child.setParentKey(root.getKey());
 	nestedPickupCellGrid.placeAt("qunit-fixture");
 	await nextUIUpdate();
 	nestedPickupInternals(nestedPickupCellGrid)._focusItemRef(child);
@@ -8158,7 +8158,7 @@ QUnit.test("committing a nested drag keeps the item in its container", async (as
 
 	assert.strictEqual(child.getRow(), 2, "the child moved down inside the inner grid");
 	assert.strictEqual(child.getColumn(), 1, "and stayed in its column");
-	assert.strictEqual(child.getStackParentKey(), "root", "still a child of the container");
+	assert.strictEqual(child.getParentKey(), "root", "still a child of the container");
 	assert.strictEqual(internals._keyboardDragState, undefined, "the drag session ended");
 });
 
@@ -8260,7 +8260,7 @@ QUnit.test(
 	"a container that stops rendering releases the tab stop its child held",
 	async (assert: Assert) => {
 		// Regression: the guard only cleared the focus reference when the
-		// item itself went away. A nested child stays present and stays in
+		// item itself went away. A nested child stays visible and stays in
 		// the aggregation when its container stops rendering, so the grid
 		// handed the roving tabindex to a cell with no DOM and ended up
 		// with no tab stop at all.
@@ -8273,14 +8273,14 @@ QUnit.test(
 			innerColumns: 2,
 			innerRows: 2,
 		});
-		const carton = createItem({ key: "carton", column: 1, row: 1, stackParentKey: "pallet" });
+		const carton = createItem({ key: "carton", column: 1, row: 1, parentKey: "pallet" });
 		const loose = createItem({ key: "loose", column: 4, row: 1 });
 		const t = createCellGrid({ columns: 4, rows: 3, items: [pallet, carton, loose] });
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
 		navInternals(t)._focusItemRef(carton);
-		pallet.setPresent(false);
+		pallet.setVisible(false);
 		await nextUIUpdate();
 
 		const tabStops = (t.getDomRef() as HTMLElement).querySelectorAll(
@@ -8333,8 +8333,8 @@ QUnit.test(
 			innerColumns: 2,
 			innerRows: 1,
 		});
-		const left = createItem({ key: "left", column: 1, row: 1, stackParentKey: "pallet" });
-		const right = createItem({ key: "right", column: 2, row: 1, stackParentKey: "pallet" });
+		const left = createItem({ key: "left", column: 1, row: 1, parentKey: "pallet" });
+		const right = createItem({ key: "right", column: 2, row: 1, parentKey: "pallet" });
 		const t = createCellGrid({
 			columns: 4,
 			rows: 3,
@@ -8386,7 +8386,7 @@ QUnit.test("a nested pointer resize previews in the container's frame", async (a
 		innerColumns: 2,
 		innerRows: 2,
 	});
-	const carton = createItem({ key: "carton", column: 1, row: 1, stackParentKey: "pallet" });
+	const carton = createItem({ key: "carton", column: 1, row: 1, parentKey: "pallet" });
 	const t = createCellGrid({
 		columns: 4,
 		rows: 3,
@@ -8426,7 +8426,7 @@ QUnit.test("leaving the grid from a nested cell leaves one tab stop", async (ass
 		innerColumns: 2,
 		innerRows: 2,
 	});
-	const carton = createItem({ key: "carton", column: 1, row: 1, stackParentKey: "pallet" });
+	const carton = createItem({ key: "carton", column: 1, row: 1, parentKey: "pallet" });
 	const loose = createItem({ key: "loose", column: 4, row: 1 });
 	const t = createCellGrid({ columns: 4, rows: 3, items: [pallet, carton, loose] });
 	t.placeAt("qunit-fixture");

@@ -1,5 +1,5 @@
 /**
- * Visual-design variants for the CellGrid/BasicCellGrid container surface.
+ * Accent variants for the CellGrid/BasicCellGrid container surface.
  *
  * The coloured variants (`Grey`, `Blue`, `Red`) are deliberately
  * brand-coded industrial hues, chosen to evoke warehouse fixtures,
@@ -16,5 +16,5 @@
  * @namespace ui5.misc.util.gridvis
  * @since 0.1.0
  */
-type Design = "Grey" | "Blue" | "Red" | "White" | "None";
-export default Design;
+type Accent = "Grey" | "Blue" | "Red" | "White" | "None";
+export default Accent;

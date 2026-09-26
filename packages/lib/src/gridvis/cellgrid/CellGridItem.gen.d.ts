@@ -17,7 +17,7 @@ declare module "./CellGridItem" {
                      * as `data-cellgrid-key`, used as the announcement and
                      * swap-indicator label fallback, and matched by other items'
                      *
-        {@link #getStackParentKey stackParentKey}
+        {@link #getParentKey parentKey}
         .
                      *
                      * A container must carry a non-empty key that is unique within
@@ -91,7 +91,7 @@ declare module "./CellGridItem" {
         (e.g. `cursor: not-allowed`, a padlock pseudo-element).
         
         Positional only. On a container it does not freeze membership: a
-        locked container still admits `"stack"` drops and its children can
+        locked container still admits `"Nest"` drops and its children can
         still be dragged out. Seal a container's contents by vetoing the
         parent CellGrid's `dropRequested` event instead.
         
@@ -117,12 +117,12 @@ declare module "./CellGridItem" {
         /**
          * Inner-grid column count for items that contain other items.
         Default `1`. When `innerColumns === 1 && innerRows === 1` the
-        item is "atomic": it has no inner grid, rejects stack drops, and
+        item is "atomic": it has no inner grid, rejects `"Nest"` drops, and
         renders only its own `title` / `subtitle` / `content`. When
         either is greater than `1` the item is a "container": it
         renders its own CSS Grid inside its outer footprint with
         `innerColumns` x `innerRows` cells, and accepts children whose
-        `stackParentKey` names its `key`. Children's `column` /
+        `parentKey` names its `key`. Children's `column` /
         `row` / `columnSpan` / `rowSpan` are interpreted in the
         container's inner coordinate space.
         
@@ -130,7 +130,7 @@ declare module "./CellGridItem" {
         `rowSpan` in its own parent frame; `innerColumns` / `innerRows`
         subdivide that footprint, they do not enlarge it.
         
-        Setting either value while the item already has stacked
+        Setting either value while the item already has nested
         children whose coordinates fall outside the new inner frame is
         undefined-behaviour for the consumer to resolve (the renderer
         clamps; no automatic re-layout).
@@ -173,23 +173,23 @@ declare module "./CellGridItem" {
                      * the grid's frame rather than a sibling, which is why an
                      * unmatched key is root and not an error.
          */
-        stackParentKey?: string | PropertyBindingInfo;
+        parentKey?: string | PropertyBindingInfo;
 
         /**
-         * Whether this item takes part in the grid at all. A
-        non-present item is not rendered, is not an occupant for
+         * Whether this item takes part in the grid at all. An
+        invisible item is not rendered, is not an occupant for
         collision resolution, is not a drop target, and is not
-        reachable by keyboard navigation. A non-present container
+        reachable by keyboard navigation. An invisible container
         takes its inner frame and its children with it.
         
         Expresses an existence condition that position alone cannot:
         `ManagedObject#validateProperty` maps a bound `null` to the
         property default, so an unplaced item binds to column 1,
         row 1 along with every other unplaced item. Bind
-        `present="{= ${somePosition} !== null }"` to keep those off
+        `visible="{= ${somePosition} !== null }"` to keep those off
         the grid instead. Default `true`. Bindable.
          */
-        present?: boolean | PropertyBindingInfo | `{${string}}`;
+        visible?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
          * Optional custom content rendered inside the cell. When the aggregation
@@ -217,7 +217,7 @@ declare module "./CellGridItem" {
                      * as `data-cellgrid-key`, used as the announcement and
                      * swap-indicator label fallback, and matched by other items'
                      *
-        {@link #getStackParentKey stackParentKey}
+        {@link #getParentKey parentKey}
         .
                      *
                      * A container must carry a non-empty key that is unique within
@@ -237,7 +237,7 @@ declare module "./CellGridItem" {
                      * as `data-cellgrid-key`, used as the announcement and
                      * swap-indicator label fallback, and matched by other items'
                      *
-        {@link #getStackParentKey stackParentKey}
+        {@link #getParentKey parentKey}
         .
                      *
                      * A container must carry a non-empty key that is unique within
@@ -511,7 +511,7 @@ declare module "./CellGridItem" {
         (e.g. `cursor: not-allowed`, a padlock pseudo-element).
         
         Positional only. On a container it does not freeze membership: a
-        locked container still admits `"stack"` drops and its children can
+        locked container still admits `"Nest"` drops and its children can
         still be dragged out. Seal a container's contents by vetoing the
         parent CellGrid's `dropRequested` event instead.
         
@@ -534,7 +534,7 @@ declare module "./CellGridItem" {
         (e.g. `cursor: not-allowed`, a padlock pseudo-element).
         
         Positional only. On a container it does not freeze membership: a
-        locked container still admits `"stack"` drops and its children can
+        locked container still admits `"Nest"` drops and its children can
         still be dragged out. Seal a container's contents by vetoing the
         parent CellGrid's `dropRequested` event instead.
         
@@ -600,12 +600,12 @@ declare module "./CellGridItem" {
          *
          * Inner-grid column count for items that contain other items.
         Default `1`. When `innerColumns === 1 && innerRows === 1` the
-        item is "atomic": it has no inner grid, rejects stack drops, and
+        item is "atomic": it has no inner grid, rejects `"Nest"` drops, and
         renders only its own `title` / `subtitle` / `content`. When
         either is greater than `1` the item is a "container": it
         renders its own CSS Grid inside its outer footprint with
         `innerColumns` x `innerRows` cells, and accepts children whose
-        `stackParentKey` names its `key`. Children's `column` /
+        `parentKey` names its `key`. Children's `column` /
         `row` / `columnSpan` / `rowSpan` are interpreted in the
         container's inner coordinate space.
         
@@ -613,7 +613,7 @@ declare module "./CellGridItem" {
         `rowSpan` in its own parent frame; `innerColumns` / `innerRows`
         subdivide that footprint, they do not enlarge it.
         
-        Setting either value while the item already has stacked
+        Setting either value while the item already has nested
         children whose coordinates fall outside the new inner frame is
         undefined-behaviour for the consumer to resolve (the renderer
         clamps; no automatic re-layout).
@@ -630,12 +630,12 @@ declare module "./CellGridItem" {
          *
          * Inner-grid column count for items that contain other items.
         Default `1`. When `innerColumns === 1 && innerRows === 1` the
-        item is "atomic": it has no inner grid, rejects stack drops, and
+        item is "atomic": it has no inner grid, rejects `"Nest"` drops, and
         renders only its own `title` / `subtitle` / `content`. When
         either is greater than `1` the item is a "container": it
         renders its own CSS Grid inside its outer footprint with
         `innerColumns` x `innerRows` cells, and accepts children whose
-        `stackParentKey` names its `key`. Children's `column` /
+        `parentKey` names its `key`. Children's `column` /
         `row` / `columnSpan` / `rowSpan` are interpreted in the
         container's inner coordinate space.
         
@@ -643,7 +643,7 @@ declare module "./CellGridItem" {
         `rowSpan` in its own parent frame; `innerColumns` / `innerRows`
         subdivide that footprint, they do not enlarge it.
         
-        Setting either value while the item already has stacked
+        Setting either value while the item already has nested
         children whose coordinates fall outside the new inner frame is
         undefined-behaviour for the consumer to resolve (the renderer
         clamps; no automatic re-layout).
@@ -691,10 +691,10 @@ declare module "./CellGridItem" {
          */
         setInnerRows(innerRows: number): this;
 
-        // property: stackParentKey
+        // property: parentKey
 
         /**
-         * Gets current value of property "stackParentKey".
+         * Gets current value of property "parentKey".
          *
          * /**
                      *
@@ -721,12 +721,12 @@ declare module "./CellGridItem" {
                      * unmatched key is root and not an error.
          *
          * Default value is: ""
-         * @returns Value of property "stackParentKey"
+         * @returns Value of property "parentKey"
          */
-        getStackParentKey(): string;
+        getParentKey(): string;
 
         /**
-         * Sets a new value for property "stackParentKey".
+         * Sets a new value for property "parentKey".
          *
          * /**
                      *
@@ -755,57 +755,57 @@ declare module "./CellGridItem" {
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
          * Default value is: ""
-         * @param [stackParentKey=""] New value for property "stackParentKey"
+         * @param [parentKey=""] New value for property "parentKey"
          * @returns Reference to "this" in order to allow method chaining
          */
-        setStackParentKey(stackParentKey: string): this;
+        setParentKey(parentKey: string): this;
 
-        // property: present
+        // property: visible
 
         /**
-         * Gets current value of property "present".
+         * Gets current value of property "visible".
          *
-         * Whether this item takes part in the grid at all. A
-        non-present item is not rendered, is not an occupant for
+         * Whether this item takes part in the grid at all. An
+        invisible item is not rendered, is not an occupant for
         collision resolution, is not a drop target, and is not
-        reachable by keyboard navigation. A non-present container
+        reachable by keyboard navigation. An invisible container
         takes its inner frame and its children with it.
         
         Expresses an existence condition that position alone cannot:
         `ManagedObject#validateProperty` maps a bound `null` to the
         property default, so an unplaced item binds to column 1,
         row 1 along with every other unplaced item. Bind
-        `present="{= ${somePosition} !== null }"` to keep those off
+        `visible="{= ${somePosition} !== null }"` to keep those off
         the grid instead. Default `true`. Bindable.
          *
          * Default value is: true
-         * @returns Value of property "present"
+         * @returns Value of property "visible"
          */
-        getPresent(): boolean;
+        getVisible(): boolean;
 
         /**
-         * Sets a new value for property "present".
+         * Sets a new value for property "visible".
          *
-         * Whether this item takes part in the grid at all. A
-        non-present item is not rendered, is not an occupant for
+         * Whether this item takes part in the grid at all. An
+        invisible item is not rendered, is not an occupant for
         collision resolution, is not a drop target, and is not
-        reachable by keyboard navigation. A non-present container
+        reachable by keyboard navigation. An invisible container
         takes its inner frame and its children with it.
         
         Expresses an existence condition that position alone cannot:
         `ManagedObject#validateProperty` maps a bound `null` to the
         property default, so an unplaced item binds to column 1,
         row 1 along with every other unplaced item. Bind
-        `present="{= ${somePosition} !== null }"` to keep those off
+        `visible="{= ${somePosition} !== null }"` to keep those off
         the grid instead. Default `true`. Bindable.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
          * Default value is: true
-         * @param [present=true] New value for property "present"
+         * @param [visible=true] New value for property "visible"
          * @returns Reference to "this" in order to allow method chaining
          */
-        setPresent(present: boolean): this;
+        setVisible(visible: boolean): this;
 
         // aggregation: content
 

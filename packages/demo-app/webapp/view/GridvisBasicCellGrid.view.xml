@@ -95,8 +95,8 @@
 								</Select>
 							</VBox>
 							<VBox class="sapUiTinyMarginEnd">
-								<Label text="Design" labelFor="designSelect" />
-								<Select id="designSelect" selectedKey="{playground>/design}" change=".onDesignChange" width="8rem">
+								<Label text="Accent" labelFor="accentSelect" />
+								<Select id="accentSelect" selectedKey="{playground>/accent}" change=".onAccentChange" width="8rem">
 									<items>
 										<core:Item key="Grey" text="Grey" />
 										<core:Item key="Blue" text="Blue" />
@@ -117,7 +117,7 @@
 								<CheckBox text="Swap" selected="{playground>/dropSwapEnabled}" />
 							</VBox>
 							<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
-								<CheckBox text="Debug grid" selected="{playground>/showGrid}" />
+								<CheckBox text="Debug grid" selected="{playground>/showDebugGrid}" />
 							</VBox>
 						</HBox>
 
@@ -194,11 +194,11 @@
 						width="{playground>/width}" height="{playground>/height}"
 						gap="{playground>/gap}"
 						cornerShape="{playground>/cornerShape}"
-						design="{playground>/design}"
+						accent="{playground>/accent}"
 						title="{playground>/title}"
 						subtitle="{playground>/subtitle}"
 						dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
-						showGrid="{playground>/showGrid}"
+						showDebugGrid="{playground>/showDebugGrid}"
 						press=".onCellPress"
 						dropRequested=".onDropRequested"
 						drop=".onCellDrop"
@@ -219,11 +219,11 @@
 						width="{playground>/width}" height="{playground>/height}"
 						gap="{playground>/gap}"
 						cornerShape="{playground>/cornerShape}"
-						design="{playground>/design}"
+						accent="{playground>/accent}"
 						title="{playground>/title}"
 						subtitle="{playground>/subtitle}"
 						dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
-						showGrid="{playground>/showGrid}"
+						showDebugGrid="{playground>/showDebugGrid}"
 						press=".onCellPress"
 						dropRequested=".onDropRequested"
 						drop=".onCellDrop">

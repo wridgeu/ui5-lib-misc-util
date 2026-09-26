@@ -26,8 +26,8 @@ export default {
 		formatter: {
 			title: "QUnit Tests for demo.util.app.model.formatter",
 		},
-		GridvisCellGridStacking: {
-			title: "QUnit Tests for demo.util.app.controller.GridvisCellGridStacking",
+		GridvisCellGridNesting: {
+			title: "QUnit Tests for demo.util.app.controller.GridvisCellGridNesting",
 		},
 	},
 };

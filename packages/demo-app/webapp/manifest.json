@@ -172,9 +172,9 @@
 					"target": "gridvisCellGrid"
 				},
 				{
-					"name": "gridvisCellGridStacking",
-					"pattern": "gridvis-cellgrid-stacking",
-					"target": "gridvisCellGridStacking"
+					"name": "gridvisCellGridNesting",
+					"pattern": "gridvis-cellgrid-nesting",
+					"target": "gridvisCellGridNesting"
 				},
 				{
 					"name": "gridvisCellGridV4",
@@ -252,8 +252,8 @@
 					"name": "GridvisCellGrid",
 					"level": 2
 				},
-				"gridvisCellGridStacking": {
-					"name": "GridvisCellGridStacking",
+				"gridvisCellGridNesting": {
+					"name": "GridvisCellGridNesting",
 					"level": 2
 				},
 				"gridvisCellGridV4": {

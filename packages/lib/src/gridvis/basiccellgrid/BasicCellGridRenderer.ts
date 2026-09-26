@@ -39,13 +39,13 @@ function safeTrack(value: string): string {
  *
  * A bound `null` position never reaches here: `validateProperty` already
  * turned it into the property default. Keeping an unplaced item off the
- * grid is what `present` is for, and a non-present item does not reach
+ * grid is what `visible` is for, and an invisible item does not reach
  * this renderer at all.
  */
 function warnOnOutOfRangePosition(item: BasicCellGridItem): void {
 	if (item.getColumn() > 0 && item.getRow() > 0) return;
 	Log.warning(
-		`BasicCellGrid: item '${item.getKey()}' has an out-of-range position (column=${item.getColumn()}, row=${item.getRow()}). Positions are 1-based CSS grid lines; use the 'present' property for an item that is not placed.`,
+		`BasicCellGrid: item '${item.getKey()}' has an out-of-range position (column=${item.getColumn()}, row=${item.getRow()}). Positions are 1-based CSS grid lines; use the 'visible' property for an item that is not placed.`,
 		undefined,
 		LOG_COMPONENT,
 	);
@@ -122,14 +122,14 @@ function renderItemBody(rm: RenderManager, item: BasicCellGridItem): void {
  * Renderer for the BasicCellGrid control.
  *
  * Emits a layout wrapper, an optional header block above the shell, the
- * bordered shell (carries the design variant, and `role=region` when a
+ * bordered shell (carries the accent variant, and `role=region` when a
  * labelling source is present), and the list container (`role=list`)
  * holding cells and the indicator overlay.
  *
  * DOM structure (every element carries a control-relative id):
  *   #{id}                                .ui5MiscUtilBasicCellGrid              layout wrapper, flex column
  *     #{id}-header (optional)            .ui5MiscUtilBasicCellGrid__header      title + subtitle above shell
- *     #{id}-shell                        .ui5MiscUtilBasicCellGrid__shell       bordered, design variant (role=region when labelled)
+ *     #{id}-shell                        .ui5MiscUtilBasicCellGrid__shell       bordered, accent variant (role=region when labelled)
  *       #{id}-grid                       .ui5MiscUtilBasicCellGrid__grid        CSS grid, role=list
  *         #{id}-debugGrid (optional)     .ui5MiscUtilBasicCellGridDebugGrid     debug grid overlay
  *         #{itemId}                      .ui5MiscUtilBasicCellGridCell          item cells (role=listitem)
@@ -206,7 +206,7 @@ const BasicCellGridRenderer = {
 	},
 
 	/**
-	 * Shell: bordered container body. Carries the design variant class and
+	 * Shell: bordered container body. Carries the accent variant class and
 	 * becomes `role=region` when at least one accessible-name source is
 	 * present: the internal header id (from `title` or the `header`
 	 * aggregation), the `ariaLabelledBy` association, or a Label whose
@@ -217,7 +217,7 @@ const BasicCellGridRenderer = {
 	 * layout to `renderGrid`.
 	 */
 	renderShell(rm: RenderManager, control: BasicCellGrid): void {
-		const design = control.getDesign();
+		const accent = control.getAccent();
 		const isSharp = control.getCornerShape() === "Sharp";
 		const headerId = BasicCellGridRenderer._headerIdIfPresent(control);
 		const hasExternalLabel =
@@ -226,7 +226,7 @@ const BasicCellGridRenderer = {
 
 		rm.openStart("div", `${control.getId()}-shell`)
 			.class("ui5MiscUtilBasicCellGrid__shell")
-			.class(`ui5MiscUtilBasicCellGrid__shell--design-${design.toLowerCase()}`);
+			.class(`ui5MiscUtilBasicCellGrid__shell--accent-${accent.toLowerCase()}`);
 		if (isSharp) rm.class("ui5MiscUtilBasicCellGrid__shell--sharp");
 		const shellA11y: Record<string, unknown> = {};
 		if (headerId || hasExternalLabel) {
@@ -266,7 +266,7 @@ const BasicCellGridRenderer = {
 			.style("gap", gap)
 			.openEnd();
 
-		if (control.getShowGrid()) {
+		if (control.getShowDebugGrid()) {
 			rm.openStart("div", `${controlId}-debugGrid`)
 				.class("ui5MiscUtilBasicCellGridDebugGrid")
 				.style("grid-template-columns", `repeat(${columns}, ${safeTrack(cellWidth)})`)

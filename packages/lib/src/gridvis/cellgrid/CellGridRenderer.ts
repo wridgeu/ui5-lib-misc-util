@@ -51,7 +51,7 @@ function safeTrack(value: string): string {
 }
 
 /**
- * Debug grid overlay, in a separate stacking layer. Uses the same `safeTrack`
+ * Debug grid overlay, in a separate nesting layer. Uses the same `safeTrack`
  * wrap as the main grid so the overlay mirrors the real track layout
  * (shrinking with the container instead of overflowing past it).
  */
@@ -174,13 +174,13 @@ interface FrameRenderContext {
  *
  * A bound `null` position never reaches here: `validateProperty` already
  * turned it into the property default. Keeping an unplaced item off the
- * grid is what `present` is for, and a non-present item does not reach
+ * grid is what `visible` is for, and an invisible item does not reach
  * this renderer at all.
  */
 function warnOnOutOfRangePosition(item: CellGridItem): void {
 	if (item.getColumn() > 0 && item.getRow() > 0) return;
 	Log.warning(
-		`CellGrid: item '${item.getKey()}' has an out-of-range position (column=${item.getColumn()}, row=${item.getRow()}). Positions are 1-based CSS grid lines; use the 'present' property for an item that is not placed.`,
+		`CellGrid: item '${item.getKey()}' has an out-of-range position (column=${item.getColumn()}, row=${item.getRow()}). Positions are 1-based CSS grid lines; use the 'visible' property for an item that is not placed.`,
 		undefined,
 		LOG_COMPONENT,
 	);
@@ -241,7 +241,7 @@ function renderItemCell(
 	if (item.getLocked()) rm.class("ui5MiscUtilCellGridCell--locked");
 	if (isContainer) {
 		rm.class("ui5MiscUtilCellGridCell--container");
-		rm.attr("data-stack-child-count", String(item.getStackChildCount()));
+		rm.attr("data-cellgrid-child-count", String(item.getChildItemCount()));
 	}
 	rm.style("grid-column", `${rotated.column} / span ${rotated.columnSpan}`)
 		.style("grid-row", `${rotated.row} / span ${rotated.rowSpan}`)
@@ -283,7 +283,7 @@ function renderItemCell(
 
 /**
  * A container item's body: an optional header strip carrying title /
- * subtitle, then the inner CSS Grid holding its stacked children. The
+ * subtitle, then the inner CSS Grid holding its nested children. The
  * `content` aggregation is ignored on containers and warns when populated.
  */
 function renderContainerBody(rm: RenderManager, ctx: CellRenderContext, item: CellGridItem): void {
@@ -309,14 +309,14 @@ function renderContainerBody(rm: RenderManager, ctx: CellRenderContext, item: Ce
 /**
  * The inner CSS-Grid frame of a container item: a `role=list` grid of the
  * parent's `innerColumns` x `innerRows` cells inside the container's
- * content box, one nested cell per stacked child. Inner frames use `1fr`
+ * content box, one nested cell per nested child. Inner frames use `1fr`
  * tracks rather than the control's `cellWidth` / `cellHeight` so they fill
  * the space the parent cell already occupies.
  */
 function renderInnerFrame(rm: RenderManager, ctx: CellRenderContext, parent: CellGridItem): void {
 	const innerCols = parent.getInnerColumns();
 	const innerRows = parent.getInnerRows();
-	const children = parent.getStackChildren();
+	const children = parent.getChildItems();
 
 	rm.openStart("div", `${parent.getId()}-inner`)
 		.class("ui5MiscUtilCellGridCell__inner")
@@ -379,14 +379,14 @@ function renderTitleSubtitle(rm: RenderManager, item: CellGridItem): void {
  * Renderer for the CellGrid control.
  *
  * Emits a layout wrapper, an optional header block above the shell, the
- * bordered shell (carries the design variant, and `role=region` when a
+ * bordered shell (carries the accent variant, and `role=region` when a
  * labelling source is present), and the list container (`role=list`)
  * holding cells, debug overlay, and indicator overlay.
  *
  * DOM structure (every element carries a control-relative id):
  *   #{id}                                .ui5MiscUtilCellGrid              layout wrapper, flex column
  *     #{id}-header (optional)            .ui5MiscUtilCellGrid__header      title + subtitle above shell
- *     #{id}-shell                        .ui5MiscUtilCellGrid__shell       bordered, design variant (role=region when labelled)
+ *     #{id}-shell                        .ui5MiscUtilCellGrid__shell       bordered, accent variant (role=region when labelled)
  *       #{id}-grid                       .ui5MiscUtilCellGrid__grid        CSS grid, role=list
  *         #{id}-debugGrid (optional)     .ui5MiscUtilCellGridDebugGrid     debug overlay
  *         #{itemId}                      .ui5MiscUtilCellGridCell          item cells (role=listitem)
@@ -464,7 +464,7 @@ const CellGridRenderer = {
 	},
 
 	/**
-	 * Shell: bordered container body. Carries the design variant class and
+	 * Shell: bordered container body. Carries the accent variant class and
 	 * becomes `role=region` when at least one accessible-name source is
 	 * present: the internal header id (from `title` or the `header`
 	 * aggregation), the `ariaLabelledBy` association, or a Label whose
@@ -475,7 +475,7 @@ const CellGridRenderer = {
 	 * layout to `renderGrid`.
 	 */
 	renderShell(rm: RenderManager, control: CellGrid): void {
-		const design = control.getDesign();
+		const accent = control.getAccent();
 		const isSharp = control.getCornerShape() === "Sharp";
 		const headerId = this._headerIdIfPresent(control);
 		const hasExternalLabel =
@@ -484,7 +484,7 @@ const CellGridRenderer = {
 
 		rm.openStart("div", `${control.getId()}-shell`)
 			.class("ui5MiscUtilCellGrid__shell")
-			.class(`ui5MiscUtilCellGrid__shell--design-${design.toLowerCase()}`);
+			.class(`ui5MiscUtilCellGrid__shell--accent-${accent.toLowerCase()}`);
 		if (isSharp) rm.class("ui5MiscUtilCellGrid__shell--sharp");
 		const shellA11y: Record<string, unknown> = {};
 		if (headerId || hasExternalLabel) {
@@ -531,7 +531,7 @@ const CellGridRenderer = {
 			.style("gap", gap)
 			.openEnd();
 
-		if (control.getShowGrid()) {
+		if (control.getShowDebugGrid()) {
 			renderDebugGrid(rm, controlId, {
 				cols: physicalCols,
 				rows: physicalRows,
@@ -541,7 +541,7 @@ const CellGridRenderer = {
 			});
 		}
 
-		// Only root-frame items render here; a stacked child renders inside
+		// Only root-frame items render here; a nested child renders inside
 		// its parent's inner frame, reached through `renderContainerBody`.
 		const cellContext: CellRenderContext = {
 			gap,

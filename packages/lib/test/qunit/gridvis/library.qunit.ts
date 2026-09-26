@@ -44,7 +44,7 @@ const stringEnums: StringEnumCase[] = [
 		rejects: ["Top", "Centered"],
 	},
 	{
-		name: "ui5.misc.util.gridvis.Design",
+		name: "ui5.misc.util.gridvis.Accent",
 		values: ["Grey", "Blue", "Red", "White", "None"],
 		rejects: ["grey", "Pink"],
 	},
