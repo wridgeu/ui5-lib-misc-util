@@ -207,48 +207,40 @@ export default class GridvisCellGrid extends BaseController {
 	}
 
 	public onSelectedItemMovableChange(): void {
-		this._setSelectedItemFlag(
-			"/selectedItemMovable",
-			(item, value) => item.setMovable(value),
-			"Movable",
-		);
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		const item = this._selectedItem();
+		if (!item) return;
+		const newMovable = playgroundModel.getProperty("/selectedItemMovable") as boolean;
+		item.setMovable(newMovable);
+		this.logEvent(`Movable ${newMovable ? "on" : "off"} for ${item.getKey()}`);
 	}
 
 	public onSelectedItemDisplaceableChange(): void {
-		this._setSelectedItemFlag(
-			"/selectedItemDisplaceable",
-			(item, value) => item.setDisplaceable(value),
-			"Displaceable",
-		);
-	}
-
-	private _setSelectedItemFlag(
-		path: string,
-		apply: (item: CellGridItem, value: boolean) => void,
-		label: string,
-	): void {
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
-		const key = playgroundModel.getProperty("/selectedItemKey") as string;
-		if (!key) return;
-		const value = playgroundModel.getProperty(path) as boolean;
-		const item = this._activeCellGrid()
-			.getItems()
-			.find((it) => it.getKey() === key);
+		const item = this._selectedItem();
 		if (!item) return;
-		apply(item, value);
-		this.logEvent(`${label} changed: ${key} -> ${value}`);
+		const newDisplaceable = playgroundModel.getProperty("/selectedItemDisplaceable") as boolean;
+		item.setDisplaceable(newDisplaceable);
+		this.logEvent(`Displaceable ${newDisplaceable ? "on" : "off"} for ${item.getKey()}`);
 	}
 
 	public onSelectedItemResizableChange(): void {
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
-		const key = playgroundModel.getProperty("/selectedItemKey") as string;
-		if (!key) return;
-		const newResizable = playgroundModel.getProperty("/selectedItemResizable") as boolean;
-		const cellGrid = this._activeCellGrid();
-		const item = cellGrid.getItems().find((it) => it.getKey() === key);
+		const item = this._selectedItem();
 		if (!item) return;
+		const newResizable = playgroundModel.getProperty("/selectedItemResizable") as boolean;
 		item.setResizable(newResizable);
-		this.logEvent(`Resizable ${newResizable ? "on" : "off"} for ${key}`);
+		this.logEvent(`Resizable ${newResizable ? "on" : "off"} for ${item.getKey()}`);
+	}
+
+	/** The item the selected-item toolbar acts on, in whichever grid is active. */
+	private _selectedItem(): CellGridItem | undefined {
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		const key = playgroundModel.getProperty("/selectedItemKey") as string;
+		if (!key) return undefined;
+		return this._activeCellGrid()
+			.getItems()
+			.find((it) => it.getKey() === key);
 	}
 
 	public onInfoPress(event: Button$PressEvent, popoverId: string): void {
@@ -334,7 +326,7 @@ export default class GridvisCellGrid extends BaseController {
 	}
 
 	/**
-	 * Visual no-drop mode: a pinned (immovable, non-displaceable) placeholder item per reserved cell. Cells
+	 * Visual no-drop mode: a pinned placeholder item per reserved cell. Cells
 	 * outside the current grid or already taken are skipped and reported.
 	 */
 	private insertNoDropPlaceholders(stripped: CellGridItemSpec[], verbose: boolean): void {

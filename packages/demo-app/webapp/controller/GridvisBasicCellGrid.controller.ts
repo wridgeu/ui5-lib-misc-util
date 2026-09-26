@@ -143,30 +143,10 @@ export default class GridvisBasicCellGrid extends BaseController {
 	}
 
 	public onSelectedItemMovableChange(): void {
-		this._setSelectedItemFlag(
-			"/selectedItemMovable",
-			(item, value) => item.setMovable(value),
-			"Movable",
-		);
-	}
-
-	public onSelectedItemDisplaceableChange(): void {
-		this._setSelectedItemFlag(
-			"/selectedItemDisplaceable",
-			(item, value) => item.setDisplaceable(value),
-			"Displaceable",
-		);
-	}
-
-	private _setSelectedItemFlag(
-		path: string,
-		apply: (item: BasicCellGridItem, value: boolean) => void,
-		label: string,
-	): void {
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
 		const key = playgroundModel.getProperty("/selectedItemKey") as string;
 		if (!key) return;
-		const value = playgroundModel.getProperty(path) as boolean;
+		const newMovable = playgroundModel.getProperty("/selectedItemMovable") as boolean;
 		const basicCellGrid = this.byId(
 			playgroundModel.getProperty("/activePreset") === "content"
 				? "demoBasicCellGridCustom"
@@ -174,8 +154,24 @@ export default class GridvisBasicCellGrid extends BaseController {
 		) as BasicCellGrid;
 		const item = basicCellGrid.getItems().find((it) => it.getKey() === key);
 		if (!item) return;
-		apply(item, value);
-		this.logEvent(`${label} changed: ${key} -> ${value}`);
+		item.setMovable(newMovable);
+		this.logEvent(`Movable changed: ${key} -> ${newMovable}`);
+	}
+
+	public onSelectedItemDisplaceableChange(): void {
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		const key = playgroundModel.getProperty("/selectedItemKey") as string;
+		if (!key) return;
+		const newDisplaceable = playgroundModel.getProperty("/selectedItemDisplaceable") as boolean;
+		const basicCellGrid = this.byId(
+			playgroundModel.getProperty("/activePreset") === "content"
+				? "demoBasicCellGridCustom"
+				: "demoBasicCellGrid",
+		) as BasicCellGrid;
+		const item = basicCellGrid.getItems().find((it) => it.getKey() === key);
+		if (!item) return;
+		item.setDisplaceable(newDisplaceable);
+		this.logEvent(`Displaceable changed: ${key} -> ${newDisplaceable}`);
 	}
 
 	public onDeselectItem(): void {
@@ -237,7 +233,7 @@ export default class GridvisBasicCellGrid extends BaseController {
 	}
 
 	/**
-	 * Visual no-drop mode: a pinned (immovable, non-displaceable) placeholder item per reserved cell. Cells
+	 * Visual no-drop mode: a pinned placeholder item per reserved cell. Cells
 	 * outside the current grid or already taken are skipped and reported.
 	 */
 	private insertNoDropPlaceholders(stripped: BasicCellGridItemSpec[], verbose: boolean): void {
