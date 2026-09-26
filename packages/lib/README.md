@@ -998,7 +998,7 @@ The library deliberately ships no domain-specific parsers (material numbers, han
 
 Row/column-positioned grid of cells with adaptive space redistribution when cells are absent. Unlike CSS Grid, which sizes tracks globally for all rows and all columns at once, `DynamicGrid` redistributes vertical track space per-column and horizontal track space per-row. A missing cell in one column grows the remaining cells of that column only, leaving neighbouring columns unchanged. Each item carries `fillDirection` (`None` / `Row` / `Column`) and `fillScope` (`All` / `Neighbors`) hints that act as barriers and scoping rules for the redistribution passes.
 
-> For containers with inherent segmentation (totes, dividers), see [`gridvis/tote`](#gridvistote).
+> For containers with inherent segmentation (totes, dividers), see [`gridvis/compartmentgrid`](#gridviscompartmentgrid).
 
 #### When to use it
 
@@ -1149,18 +1149,18 @@ Not yet scheduled:
 | `subtitle`                 | `BinAccessType`, occupancy counts, or any short scalar via expression binding.                                                                                                                                                                                        |
 | `state`                    | A consumer-defined string mapped to a CSS-class suffix (e.g. `StorageBinIsBlocked` resolved to one of the four ValueState lowercase names plus consumer states).                                                                                                      |
 
-The demo-app does not ship a V4 storage-bin mockserver: V4 demo coverage at the gridvis-family level is provided by the `AdvancedTablar` HU demo. `DynamicGrid`'s binding contract is one-way only, so a V4 demo would re-test shared UI5 binding plumbing.
+The demo-app does not ship a V4 storage-bin mockserver: V4 demo coverage at the gridvis-family level is provided by the `CellGrid` HU demo. `DynamicGrid`'s binding contract is one-way only, so a V4 demo would re-test shared UI5 binding plumbing.
 
-### gridvis/advancedtablar
+### gridvis/cellgrid
 
-> API reference below. For consumer recipes (standard bound grid, rotation-aware custom content via `CustomData`, `dropFilter` for position rules, the `cellWidth="auto"` + DnD gotcha) see [demo-app README § gridvis/advancedtablar](../demo-app/README.md#gridvisadvancedtablar).
+> API reference below. For consumer recipes (standard bound grid, rotation-aware custom content via `CustomData`, `dropFilter` for position rules, the `cellWidth="auto"` + DnD gotcha) see [demo-app README § gridvis/cellgrid](../demo-app/README.md#gridviscellgrid).
 
 CSS Grid-based control for visualizing items positioned on a grid. Supports arbitrary dimensions, cell spanning, rotation (0/90/180/270), drag-and-drop with position swapping, and click-to-cell mapping. Pointer paths honor RTL: empty-cell press, mouse drag-and-drop and grip resize map column 1 to the right edge, and a grip resize grows toward the left.
 
-> For compartmentalized-container visualization with no item rearrangement, see [`gridvis/tote`](#gridvistote).
+> For compartmentalized-container visualization with no item rearrangement, see [`gridvis/compartmentgrid`](#gridviscompartmentgrid).
 
 ```xml
-<advancedtablar:AdvancedTablar
+<cellgrid:CellGrid
   columns="4" rows="3"
   cellHeight="5rem" gap="0.25rem"
   rotation="0"
@@ -1170,13 +1170,13 @@ CSS Grid-based control for visualizing items positioned on a grid. Supports arbi
   press=".onCellPress"
   drop=".onCellDrop"
   items="{/items}">
-  <advancedtablar:AdvancedTablarItem
+  <cellgrid:CellGridItem
     key="{key}"
     column="{column}" row="{row}"
     columnSpan="{columnSpan}" rowSpan="{rowSpan}"
     title="{title}" subtitle="{subtitle}"
     state="{state}" />
-</advancedtablar:AdvancedTablar>
+</cellgrid:CellGrid>
 ```
 
 #### Cell sizing
@@ -1185,13 +1185,13 @@ The default `cellWidth` is `"1fr"`, which distributes available space equally ac
 
 #### Outer shell header
 
-`AdvancedTablar` renders as three nested layers, each with a single responsibility. Pick the layer that matches the style you want to change:
+`CellGrid` renders as three nested layers, each with a single responsibility. Pick the layer that matches the style you want to change:
 
 ```text
-.ui5MiscUtilAdvancedTablar              outer layout wrapper (flex column)
-  .ui5MiscUtilAdvancedTablar__header    (optional) title + subtitle above the shell
-  .ui5MiscUtilAdvancedTablar__shell     bordered chrome (border, background, padding, border-radius, design variant)
-    .ui5MiscUtilAdvancedTablar__grid    CSS Grid with cells, debug overlay, indicator overlay
+.ui5MiscUtilCellGrid              outer layout wrapper (flex column)
+  .ui5MiscUtilCellGrid__header    (optional) title + subtitle above the shell
+  .ui5MiscUtilCellGrid__shell     bordered chrome (border, background, padding, border-radius, design variant)
+    .ui5MiscUtilCellGrid__grid    CSS Grid with cells, debug overlay, indicator overlay
 ```
 
 `getDomRef()` returns the outer wrapper. Layout / sizing concerns (width, height, outer `class`, flex context) attach there. Visual chrome concerns (background, border, padding, border-radius) attach to `__shell`. Grid mechanics (track sizes, gap, computed layout) attach to `__grid`; internal code reaches it via the private helper `_getGridDomRef()`.
@@ -1205,11 +1205,11 @@ Accessibility: the `__shell` is promoted to `role=region` only when at least one
 
 The `__grid` inside the shell is a `role=list`; each item cell is a `role=listitem` with `aria-posinset` / `aria-setsize`. This matches `sap.f.GridContainer` and the APG list pattern; the APG grid pattern does not model spanning items in a free-form CSS Grid layout.
 
-The design variants (`design="Grey" | "Blue" | "Red" | "White" | "None"`) live on the shell: the class is `.ui5MiscUtilAdvancedTablar__shell--design-{variant}` with the variant lowercased (e.g. `--design-grey`).
+The design variants (`design="Grey" | "Blue" | "Red" | "White" | "None"`) live on the shell: the class is `.ui5MiscUtilCellGrid__shell--design-{variant}` with the variant lowercased (e.g. `--design-grey`).
 
 #### Item rotation
 
-Each `AdvancedTablarItem` has a `rotation` property (0, 90, 180, 270) that swaps its `columnSpan` and `rowSpan` at 90/270 degrees. The item content stays upright; only the grid footprint changes.
+Each `CellGridItem` has a `rotation` property (0, 90, 180, 270) that swaps its `columnSpan` and `rowSpan` at 90/270 degrees. The item content stays upright; only the grid footprint changes.
 
 Keyboard: press `R` on a focused item to rotate it 90° clockwise. During keyboard drag-and-drop (Space → arrows → Space), `R` rotates the item tentatively before dropping; the indicator updates to preview the new orientation and the rotation is committed at drop time as part of the drop action.
 
@@ -1233,7 +1233,7 @@ The `rotateRequested` event (cancelable) fires before a **standalone** rotation 
 
 When a drop triggers a swap, the displaced item animates from its source cell to its destination cell using a FLIP technique (`First-Last-Invert-Play`): the destination grid position is committed instantly, then a Web Animations API animation transitions the item from its source visual position back to identity. Default is 200ms ease-out.
 
-The animation respects UI5's global animation mode (`ControlBehavior.getAnimationMode()`) and the user's `prefers-reduced-motion` OS preference. When either signals reduced motion, the swap commits without an animation. No per-AdvancedTablar property: global mode is the right knob, matching how `MessageToast` and other UI5 controls handle animation suppression.
+The animation respects UI5's global animation mode (`ControlBehavior.getAnimationMode()`) and the user's `prefers-reduced-motion` OS preference. When either signals reduced motion, the swap commits without an animation. No per-CellGrid property: global mode is the right knob, matching how `MessageToast` and other UI5 controls handle animation suppression.
 
 The Web Animations API is feature-detected at load. Evergreen browsers (Chrome 79+, Firefox 75+, Safari 14+) support it, well below the OpenUI5 1.127 baseline. On runtimes without the API, the swap commits without a transition.
 
@@ -1243,7 +1243,7 @@ Back-to-back swaps cancel the prior animation cleanly via the Web Animations API
 
 #### Container sizing contract
 
-The AdvancedTablar is a CSS Grid container. Its size is driven by four properties working together:
+The CellGrid is a CSS Grid container. Its size is driven by four properties working together:
 
 | Property                   | Role                                    | Default            |
 | -------------------------- | --------------------------------------- | ------------------ |
@@ -1260,13 +1260,13 @@ Two escape hatches for strict cell sizes:
 2. **Override `grid-template-columns` on the inner `__grid` via consumer CSS** (the outer wrapper is `display: flex`; the CSS Grid lives on `__grid`). Higher-specificity selector wins; `!important` works as a last resort:
 
 ```less
-.myAppOverflowAdvancedTablar .ui5MiscUtilAdvancedTablar__grid {
+.myAppOverflowCellGrid .ui5MiscUtilCellGrid__grid {
 	grid-template-columns: repeat(6, 10rem); /* raw, no minmax wrap */
 	overflow: auto; /* allow horizontal scroll on the grid itself */
 }
 ```
 
-**Smart-default container size.** When `width` / `height` are left empty, the renderer detects whether `cellWidth` / `cellHeight` contain `fr` or `%`. Flexible tracks need a parent-supplied width to flex into, so the container stays block-level (`width: auto`, stretches to parent). Fixed-unit tracks have an intrinsic size, so the container uses `fit-content` and hugs its grid. Override either default with the CSS custom properties `--ui5MiscUtilAdvancedTablar-width` / `--ui5MiscUtilAdvancedTablar-height` or by setting the `width` / `height` properties explicitly.
+**Smart-default container size.** When `width` / `height` are left empty, the renderer detects whether `cellWidth` / `cellHeight` contain `fr` or `%`. Flexible tracks need a parent-supplied width to flex into, so the container stays block-level (`width: auto`, stretches to parent). Fixed-unit tracks have an intrinsic size, so the container uses `fit-content` and hugs its grid. Override either default with the CSS custom properties `--ui5MiscUtilCellGrid-width` / `--ui5MiscUtilCellGrid-height` or by setting the `width` / `height` properties explicitly.
 
 #### Drag stability contract
 
@@ -1278,7 +1278,7 @@ Some other mid-gesture changes end the gesture at the next render. Setting `drag
 
 #### Drag lifecycle events
 
-`AdvancedTablar` exposes two cancelable/observational events for the drag lifecycle, so consumers can react when a drag begins and ends without having to listen only at drop time.
+`CellGrid` exposes two cancelable/observational events for the drag lifecycle, so consumers can react when a drag begins and ends without having to listen only at drop time.
 
 | Event       | Cancelable | Fires when                                                                                                  |
 | ----------- | ---------- | ----------------------------------------------------------------------------------------------------------- |
@@ -1290,7 +1290,7 @@ Some other mid-gesture changes end the gesture at the next render. Setting `drag
 `dragEnd` payload: `draggedItem`, `browserEvent` (`DragEvent` for mouse, `KeyboardEvent` for keyboard drop or cancel; `undefined` only on implicit-cancel paths). Symmetric counterpart to `dragStart`. Useful for cleaning up visual state (highlights, dimmed zones) the consumer set up on `dragStart`.
 
 ```ts
-onDragStart(event: AdvancedTablar$DragStartEvent): void {
+onDragStart(event: CellGrid$DragStartEvent): void {
     const item = event.getParameter("draggedItem");
     if (this.isLocked(item)) {
         event.preventDefault(); // never enters drag mode
@@ -1304,11 +1304,11 @@ onDragEnd(): void {
 }
 ```
 
-Drags stay within one control: `DragInfo` and `DropInfo` use the control id as `groupName`, so an item cannot be dropped into another `AdvancedTablar`. A mouse drop released outside the grid tracks (over the header, or the empty background around fixed-size tracks) fires neither `dropRequested` nor `drop`.
+Drags stay within one control: `DragInfo` and `DropInfo` use the control id as `groupName`, so an item cannot be dropped into another `CellGrid`. A mouse drop released outside the grid tracks (over the header, or the empty background around fixed-size tracks) fires neither `dropRequested` nor `drop`.
 
 #### Resize
 
-User-driven resize is gated by the `resizeEnabled` property on the control (default `false`). When on, every cell whose `resizable` property is `true` (the `AdvancedTablarItem` default) and whose `locked` property is `false` shows a corner grip on hover or focus-visible. Pointer drag from the grip grows or shrinks `columnSpan` and `rowSpan`; hold Shift to lock to the dominant axis. Keyboard users press Shift+Space on a focused cell to enter resize mode, then arrow keys move the cell's free edges (down to the 1x1 floor). Space commits, Escape cancels.
+User-driven resize is gated by the `resizeEnabled` property on the control (default `false`). When on, every cell whose `resizable` property is `true` (the `CellGridItem` default) and whose `locked` property is `false` shows a corner grip on hover or focus-visible. Pointer drag from the grip grows or shrinks `columnSpan` and `rowSpan`; hold Shift to lock to the dominant axis. Keyboard users press Shift+Space on a focused cell to enter resize mode, then arrow keys move the cell's free edges (down to the 1x1 floor). Space commits, Escape cancels.
 
 Both gestures are stated in what the user sees rather than in logical spans, and two independent transforms sit between the two. Item `rotation` 90 / 270 swaps which logical span renders horizontally, so on a rotated item the horizontal gesture drives `rowSpan`. Control-level `rotation` swaps the axes the same way and also moves the cell's fixed corner: at `rotation="90"` it is the top-right, at `180` the bottom-right, at `270` the bottom-left. The grip is rendered on the opposite corner, the one whose edges travel, and an arrow key moves those same edges. So at `rotation="90"` the grip sits bottom-left and Left grows the cell while Right shrinks it. Under RTL the grid mirrors horizontally and the grip and arrows mirror with it.
 
@@ -1339,10 +1339,10 @@ The default is `NearestFit`, which shifts items to a nearby valid slot when the 
 | `"NearestFit"` (default) | Displaced item lands at the nearest valid position, biased along the drag axis (see below).                                                                                                                                                                   | Same swap-resolution path as Strict, with one extra step: when nothing fits and no swap is possible, the rotated item may shift to a nearby empty cell within a capped radius before being declared blocked. |
 
 ```xml
-<advancedtablar:AdvancedTablar placementMode="NearestFit"> ... </advancedtablar:AdvancedTablar>
+<cellgrid:CellGrid placementMode="NearestFit"> ... </cellgrid:CellGrid>
 ```
 
-The runtime enum is registered on the library namespace. TypeScript consumers can `import type PlacementMode from "ui5/misc/util/gridvis/advancedtablar/PlacementMode"` for type checking; string literals `"Strict"` / `"NearestFit"` are assignable directly.
+The runtime enum is registered on the library namespace. TypeScript consumers can `import type PlacementMode from "ui5/misc/util/gridvis/cellgrid/PlacementMode"` for type checking; string literals `"Strict"` / `"NearestFit"` are assignable directly.
 
 **Axis-biased swap displacement.** Under `NearestFit`, the displaced item prefers the slot along the dominant drag axis toward the vacated source. A drag down pushes the displaced item up within the same column; a drag right pushes it left within the same row. If that slot is blocked, the algorithm falls back to the nearest slot by Manhattan distance (no axis preference). Exactly-diagonal drags (`|deltaCol| === |deltaRow|`) have no dominant axis; the bias is suppressed and the fallback applies directly.
 
@@ -1377,7 +1377,7 @@ The `swapMode` property controls how many items may be displaced by a single swa
 | `"Multi"`            | Any collision count is eligible. Displaced items are relocated together; behavior depends on `placementMode` (see below). |
 
 ```xml
-<advancedtablar:AdvancedTablar dropSwapEnabled="true" swapMode="Multi" placementMode="NearestFit"> ... </advancedtablar:AdvancedTablar>
+<cellgrid:CellGrid dropSwapEnabled="true" swapMode="Multi" placementMode="NearestFit"> ... </cellgrid:CellGrid>
 ```
 
 **Interaction with `placementMode`.**
@@ -1391,26 +1391,26 @@ The `swapMode` property controls how many items may be displaced by a single swa
 
 #### Stacking (nested HU-in-HU)
 
-An `AdvancedTablarItem` is either **atomic** or a **container**. Atomic is the default: `innerColumns: 1, innerRows: 1`. Atomic items render their own `title` / `subtitle` / `content` and reject incoming children. Setting either `innerColumns > 1` or `innerRows > 1` makes the item a container: the renderer emits a CSS Grid inside the item's outer footprint, and any items whose `stackParentKey` names this item's `key` are placed in that inner frame. A child's `column` / `row` / `columnSpan` / `rowSpan` are interpreted in the parent's `innerColumns` x `innerRows` coordinate space; root-level items are interpreted in the root tablar's `columns` x `rows` frame. Nesting depth is unbounded; a container child can itself be a container.
+A `CellGridItem` is either **atomic** or a **container**. Atomic is the default: `innerColumns: 1, innerRows: 1`. Atomic items render their own `title` / `subtitle` / `content` and reject incoming children. Setting either `innerColumns > 1` or `innerRows > 1` makes the item a container: the renderer emits a CSS Grid inside the item's outer footprint, and any items whose `stackParentKey` names this item's `key` are placed in that inner frame. A child's `column` / `row` / `columnSpan` / `rowSpan` are interpreted in the parent's `innerColumns` x `innerRows` coordinate space; root-level items are interpreted in the root tablar's `columns` x `rows` frame. Nesting depth is unbounded; a container child can itself be a container.
 
 Each cell renders its item's standard `tooltip` as the `title` attribute, at every depth. Inner frames split a single footprint, so nested labels truncate early; bind `tooltip` to the full label to keep them readable on hover. A `listitem` takes no name from its content, so `tooltip` is also the cell's accessible name; keep it to the label, since `state` text is not part of it.
 
 Nesting is named by key, not by control reference. `key` and `stackParentKey` are plain identifiers scoped to the tablar, so literal values written in a view nest just as well as bound ones: stacking needs no service and no model. Naming by key is also what makes it bindable, which is the case a control reference cannot serve. A self-referential parent column on a flat collection binds straight onto `stackParentKey`, so an aggregation-bound `items` binding produces real nesting with no post-create pass.
 
-| Member                 | On                   | Type                         | Default | Description                                                                                                             |
-| ---------------------- | -------------------- | ---------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `key`                  | `AdvancedTablar`     | `string` property            | `""`    | Domain key of the root frame. Reported as `targetParentKey` / `sourceParentKey` for root-frame drops.                   |
-| `key`                  | `AdvancedTablarItem` | `string` property            | `""`    | Domain key of the item. A container needs a non-empty key that is unique within its tablar, or children cannot name it. |
-| `stackParentKey`       | `AdvancedTablarItem` | `string` property            | `""`    | `key` of the container holding this item. Bindable.                                                                     |
-| `present`              | `AdvancedTablarItem` | `boolean` property           | `true`  | Whether the item takes part in the grid at all. See [Items with no position](#items-with-no-position).                  |
-| `innerColumns`         | `AdvancedTablarItem` | `int` property               | `1`     | Inner-grid column count. Greater than `1` (with `innerRows`) marks the item as a container.                             |
-| `innerRows`            | `AdvancedTablarItem` | `int` property               | `1`     | Inner-grid row count. Greater than `1` (with `innerColumns`) marks the item as a container.                             |
-| `isContainer()`        | `AdvancedTablarItem` | `() => boolean`              |         | `true` when the item has an inner grid (`innerColumns > 1` or `innerRows > 1`).                                         |
-| `getStackChildren()`   | `AdvancedTablarItem` | `() => AdvancedTablarItem[]` |         | Direct children: present items whose `stackParentKey` resolves to this item. Order follows the tablar's `items` order.  |
-| `getStackChildCount()` | `AdvancedTablarItem` | `() => number`               |         | Number of direct children. Not a nesting level; use `getStackAncestors()` for that.                                     |
-| `getStackAncestors()`  | `AdvancedTablarItem` | `() => AdvancedTablarItem[]` |         | Walks the resolved parent chain root-first. Scoped to one tablar. Useful for consumer depth caps in `dropFilter`.       |
+| Member                 | On             | Type                   | Default | Description                                                                                                             |
+| ---------------------- | -------------- | ---------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `key`                  | `CellGrid`     | `string` property      | `""`    | Domain key of the root frame. Reported as `targetParentKey` / `sourceParentKey` for root-frame drops.                   |
+| `key`                  | `CellGridItem` | `string` property      | `""`    | Domain key of the item. A container needs a non-empty key that is unique within its tablar, or children cannot name it. |
+| `stackParentKey`       | `CellGridItem` | `string` property      | `""`    | `key` of the container holding this item. Bindable.                                                                     |
+| `present`              | `CellGridItem` | `boolean` property     | `true`  | Whether the item takes part in the grid at all. See [Items with no position](#items-with-no-position).                  |
+| `innerColumns`         | `CellGridItem` | `int` property         | `1`     | Inner-grid column count. Greater than `1` (with `innerRows`) marks the item as a container.                             |
+| `innerRows`            | `CellGridItem` | `int` property         | `1`     | Inner-grid row count. Greater than `1` (with `innerColumns`) marks the item as a container.                             |
+| `isContainer()`        | `CellGridItem` | `() => boolean`        |         | `true` when the item has an inner grid (`innerColumns > 1` or `innerRows > 1`).                                         |
+| `getStackChildren()`   | `CellGridItem` | `() => CellGridItem[]` |         | Direct children: present items whose `stackParentKey` resolves to this item. Order follows the tablar's `items` order.  |
+| `getStackChildCount()` | `CellGridItem` | `() => number`         |         | Number of direct children. Not a nesting level; use `getStackAncestors()` for that.                                     |
+| `getStackAncestors()`  | `CellGridItem` | `() => CellGridItem[]` |         | Walks the resolved parent chain root-first. Scoped to one tablar. Useful for consumer depth caps in `dropFilter`.       |
 
-**How a parent key resolves.** The owning `AdvancedTablar` indexes its items by `key` and resolves every `stackParentKey` against that index:
+**How a parent key resolves.** The owning `CellGrid` indexes its items by `key` and resolves every `stackParentKey` against that index:
 
 | `stackParentKey`                     | Frame                   | Diagnostic               |
 | ------------------------------------ | ----------------------- | ------------------------ |
@@ -1425,11 +1425,11 @@ Nesting is named by key, not by control reference. `key` and `stackParentKey` ar
 
 A duplicate `key` is logged and the first item declaring it wins. Every member of a cycle resolves to a descendant of itself, so a cycle disbands entirely rather than one arbitrary link breaking, which keeps the outcome independent of aggregation order. Cycles and self-references are logged, never thrown: a bound property receives values in whatever order the model applies them, so a cycle existing only between two binding updates must not tear down the view.
 
-**Drag-and-drop across frames.** Both `dropRequested` and `drop` carry `targetParent: AdvancedTablarItem | undefined` and `targetParentKey`, where `undefined` denotes the root tablar's frame. `drop` additionally carries `sourceParent` and `sourceParentKey`, naming the frame the item came from. `targetColumn` / `targetRow` are interpreted in the destination frame: the root grid when `targetParent` is `undefined`, or `targetParent`'s inner grid otherwise. Within-frame drops resolve to `"move"`, `"swap"`, or `"blocked"`. Cross-frame drops resolve to `"stack"` when the destination is any container item and to `"unstack"` when the destination is the root frame. Atomic items reject incoming children (resolved as `"blocked"`). A drop that would make a container its own ancestor is rejected with `"blocked"` before any commit.
+**Drag-and-drop across frames.** Both `dropRequested` and `drop` carry `targetParent: CellGridItem | undefined` and `targetParentKey`, where `undefined` denotes the root tablar's frame. `drop` additionally carries `sourceParent` and `sourceParentKey`, naming the frame the item came from. `targetColumn` / `targetRow` are interpreted in the destination frame: the root grid when `targetParent` is `undefined`, or `targetParent`'s inner grid otherwise. Within-frame drops resolve to `"move"`, `"swap"`, or `"blocked"`. Cross-frame drops resolve to `"stack"` when the destination is any container item and to `"unstack"` when the destination is the root frame. Atomic items reject incoming children (resolved as `"blocked"`). A drop that would make a container its own ancestor is rejected with `"blocked"` before any commit.
 
 **Cross-frame exchange.** With `dropSwapEnabled`, a cross-frame drop onto a taken cell trades the two items: the dragged item takes the cell, the occupant takes the slot the dragged item vacated, frame included. The action stays `"stack"` / `"unstack"`, since it names where the dragged item ends up; the occupant's destination rides in `displacedPlacements`, whose `parent` field names the frame each item lands in. The rule is narrower than a within-frame swap on purpose: exactly one occupant, and it has to fit the vacated slot as-is, with no relocation search, because that slot is in a frame the gesture never pointed at. A locked occupant, more than one occupant, or one that does not fit leaves the drop `"blocked"`.
 
-Prefer the keys over the control references for anything that outlives the handler. A model refresh destroys and recreates every item clone, so a captured `AdvancedTablarItem` can be pointing at a destroyed element by the time an asynchronous commit resolves; a string key cannot.
+Prefer the keys over the control references for anything that outlives the handler. A model refresh destroys and recreates every item clone, so a captured `CellGridItem` can be pointing at a destroyed element by the time an asynchronous commit resolves; a string key cannot.
 
 | `action`    | Meaning                                                                                                      |
 | ----------- | ------------------------------------------------------------------------------------------------------------ |
@@ -1469,15 +1469,15 @@ The veto is synchronous. When the rule needs a server round-trip, gate the commi
 **Binding nesting from a model.** The whole tree comes from one flat collection plus its parent column. Nothing is wired after the fact:
 
 ```xml
-<advancedtablar:AdvancedTablar key="{TrayId}" columns="{SizeX}" rows="{SizeY}"
+<cellgrid:CellGrid key="{TrayId}" columns="{SizeX}" rows="{SizeY}"
 	items="{/BoxSet}">
-	<advancedtablar:AdvancedTablarItem
+	<cellgrid:CellGridItem
 		key="{HandlingUnitUUID}"
 		stackParentKey="{ParentHandlingUnitUUID}"
 		column="{StartPositionX}" row="{StartPositionY}"
 		columnSpan="{SizeX}" rowSpan="{SizeY}"
 		innerColumns="{InnerSizeX}" innerRows="{InnerSizeY}" />
-</advancedtablar:AdvancedTablar>
+</cellgrid:CellGrid>
 ```
 
 Children stay in the tablar's flat `items` aggregation regardless of nesting depth; `stackParentKey` is what places them in a frame. Setting it imperatively works the same way: `item.setStackParentKey(parent.getKey())`.
@@ -1486,7 +1486,7 @@ Children stay in the tablar's flat `items` aggregation regardless of nesting dep
 
 `ManagedObject#validateProperty` maps a bound `null` or `undefined` to the property's default value, and `column` / `row` default to `1`. An item that exists in the collection but carries no position therefore binds to column 1, row 1, silently, along with every other such item: they pile onto one cell and the collision engine reasons about a layout that does not match the data.
 
-`present` is how that is expressed instead. A non-present item is not rendered, is not a collision occupant, is not a drop target, and is not reachable by keyboard navigation; a non-present container takes its inner frame and its children with it. `TablarItem` carries the same property with the same contract.
+`present` is how that is expressed instead. A non-present item is not rendered, is not a collision occupant, is not a drop target, and is not reachable by keyboard navigation; a non-present container takes its inner frame and its children with it. `BasicCellGridItem` carries the same property with the same contract.
 
 ```xml
 present="{= ${StartPositionX} !== null }"
@@ -1497,11 +1497,11 @@ Both renderers also log an item whose `column` or `row` sits at or below the fir
 **Backend-gated commits.** With `dragDropAutoUpdate="false"`, the library fires `dropRequested` and `drop` but does not write `stackParentKey`, `column`, or `row`. The consumer reads `action`, `targetParentKey`, `targetColumn`, `targetRow`, and `displacedPlacements` from the event, performs the backend call, and on success either writes the new placement or refreshes the binding:
 
 ```typescript
-tablar.attachDrop((event) => {
+basiccellgrid.attachDrop((event) => {
 	// A vetoed drop still fires `drop` carrying the *resolved* action, so
 	// `result.success` is the commit gate - `action` alone is not.
-	if (!(event.getParameter("result") as AdvancedTablarDragResult)?.success) return;
-	const dragged = event.getParameter("draggedItem") as AdvancedTablarItem;
+	if (!(event.getParameter("result") as CellGridDragResult)?.success) return;
+	const dragged = event.getParameter("draggedItem") as CellGridItem;
 	const targetParentKey = event.getParameter("targetParentKey")!;
 	void backend.commitMove(dragged.getKey(), targetParentKey).then((ok) => {
 		if (!ok) return;
@@ -1521,23 +1521,23 @@ The keys are read before the asynchronous call rather than inside the callback, 
 
 `dropRequested` is the synchronous veto channel: call `event.preventDefault()` to block the gesture before any backend call.
 
-For a runnable demo with a multi-level HU tree (pallet, carton, tote) bound to a read-only service, see [demo-app README § advancedtablar > nested stacking](../demo-app/README.md#advancedtablar--nested-stacking).
+For a runnable demo with a multi-level HU tree (pallet, carton, tote) bound to a read-only service, see [demo-app README § cellgrid > nested stacking](../demo-app/README.md#cellgrid--nested-stacking).
 
 #### State styling
 
-`AdvancedTablarItem.state` writes `ui5MiscUtilAdvancedTablarCell--{state}` on the cell. Defaults ship for the four lowercase ValueState names; any other string is consumer-defined and requires consumer CSS. See the [State styling contract](#state-styling-contract) for the full table, override recipe, and the pre-1.127 fallback options.
+`CellGridItem.state` writes `ui5MiscUtilCellGridCell--{state}` on the cell. Defaults ship for the four lowercase ValueState names; any other string is consumer-defined and requires consumer CSS. See the [State styling contract](#state-styling-contract) for the full table, override recipe, and the pre-1.127 fallback options.
 
 Custom cell content via aggregation:
 
 ```xml
-<advancedtablar:AdvancedTablarItem key="hu1" column="1" row="1" columnSpan="2" rowSpan="1">
-  <advancedtablar:content>
+<cellgrid:CellGridItem key="hu1" column="1" row="1" columnSpan="2" rowSpan="1">
+  <cellgrid:content>
     <m:VBox>
       <m:Text text="Custom content" />
       <m:ProgressIndicator percentValue="75" />
     </m:VBox>
-  </advancedtablar:content>
-</advancedtablar:AdvancedTablarItem>
+  </cellgrid:content>
+</cellgrid:CellGridItem>
 ```
 
 #### Design (container visual style)
@@ -1555,25 +1555,25 @@ The `design` property switches the container between five visual styles. The thr
 Three customization paths, from lightest to heaviest:
 
 1. **Pick a variant** via `design="Grey" | "Blue" | "Red" | "White" | "None"` (default: `"Grey"`).
-2. **Override the variant defaults** via the `--ui5MiscUtilAdvancedTablar-background` and `--ui5MiscUtilAdvancedTablar-borderColor` CSS custom properties. These always win over any built-in variant, regardless of which value is active.
-3. **Full custom skin**: set `design="None"` and write CSS targeting `.ui5MiscUtilAdvancedTablar__shell`, where border, background, padding, and border-radius live. The outer wrapper only owns layout.
+2. **Override the variant defaults** via the `--ui5MiscUtilCellGrid-background` and `--ui5MiscUtilCellGrid-borderColor` CSS custom properties. These always win over any built-in variant, regardless of which value is active.
+3. **Full custom skin**: set `design="None"` and write CSS targeting `.ui5MiscUtilCellGrid__shell`, where border, background, padding, and border-radius live. The outer wrapper only owns layout.
 
 ```xml
 <!-- Pick a built-in variant -->
-<advancedtablar:AdvancedTablar design="Blue" ... />
+<cellgrid:CellGrid design="Blue" ... />
 
 <!-- Override the variant's border via CSS custom prop (inherits into the shell) -->
-<advancedtablar:AdvancedTablar design="Grey" class="myAdvancedTablar" ... />
-<!-- .myAdvancedTablar { --ui5MiscUtilAdvancedTablar-borderColor: var(--sapHighlightColor); } -->
+<cellgrid:CellGrid design="Grey" class="myCellGrid" ... />
+<!-- .myCellGrid { --ui5MiscUtilCellGrid-borderColor: var(--sapHighlightColor); } -->
 
 <!-- Fully custom look -->
-<advancedtablar:AdvancedTablar design="None" class="myAdvancedTablar" ... />
-<!-- .myAdvancedTablar .ui5MiscUtilAdvancedTablar__shell { background: var(--sapGroup_ContentBackground); border: 1px solid var(--sapGroup_ContentBorderColor); } -->
+<cellgrid:CellGrid design="None" class="myCellGrid" ... />
+<!-- .myCellGrid .ui5MiscUtilCellGrid__shell { background: var(--sapGroup_ContentBackground); border: 1px solid var(--sapGroup_ContentBorderColor); } -->
 ```
 
 #### Corner shape
 
-The `cornerShape` property controls the border-radius of the AdvancedTablar shell and
+The `cornerShape` property controls the border-radius of the CellGrid shell and
 all of its cells.
 
 | Value       | Default | Description                                                       |
@@ -1582,7 +1582,7 @@ all of its cells.
 | `"Sharp"`   | no      | Forces zero border-radius on the shell and every cell.            |
 
 ```xml
-<advancedtablar:AdvancedTablar cornerShape="Sharp" ... />
+<cellgrid:CellGrid cornerShape="Sharp" ... />
 ```
 
 See [Shared types: CornerShape](#cornershape) for the full enum reference and
@@ -1610,64 +1610,64 @@ rule at the same specificity wins by source order:
 
 ```css
 /* webapp/css/app.css */
-.ui5MiscUtilAdvancedTablar {
-	--ui5MiscUtilAdvancedTablar-borderRadius: 0;
-	--ui5MiscUtilAdvancedTablarCell-borderRadius: 0;
+.ui5MiscUtilCellGrid {
+	--ui5MiscUtilCellGrid-borderRadius: 0;
+	--ui5MiscUtilCellGridCell-borderRadius: 0;
 }
 ```
 
-| Custom property                                 | Default                                                                                                                                       |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--ui5MiscUtilAdvancedTablar-background`        | Variant-dependent (see Design above)                                                                                                          |
-| `--ui5MiscUtilAdvancedTablar-borderColor`       | Variant-dependent (see Design above)                                                                                                          |
-| `--ui5MiscUtilAdvancedTablar-borderWidth`       | `2px`                                                                                                                                         |
-| `--ui5MiscUtilAdvancedTablar-borderRadius`      | `var(--sapElement_BorderCornerRadius)`                                                                                                        |
-| `--ui5MiscUtilAdvancedTablar-padding`           | `0.25rem`                                                                                                                                     |
-| `--ui5MiscUtilAdvancedTablar-width`             | `auto` (or `fit-content` for fixed tracks)                                                                                                    |
-| `--ui5MiscUtilAdvancedTablar-height`            | `auto` (or `fit-content` for fixed tracks)                                                                                                    |
-| `--ui5MiscUtilAdvancedTablar-headerAlign`       | `start` (flow-relative)                                                                                                                       |
-| `--ui5MiscUtilAdvancedTablar-headerGap`         | `0.5rem` (between header and shell)                                                                                                           |
-| `--ui5MiscUtilAdvancedTablar-headerPadding`     | `0` (inside the header block)                                                                                                                 |
-| `--ui5MiscUtilAdvancedTablar-titleFontSize`     | `var(--sapFontHeader6Size)`                                                                                                                   |
-| `--ui5MiscUtilAdvancedTablar-subtitleFontSize`  | `var(--sapFontSmallSize)`                                                                                                                     |
-| `--ui5MiscUtilAdvancedTablarCell-borderColor`   | `var(--sapTile_BorderColor)`; `var(--sapList_BorderColor)` for cells inside a container's inner grid. Overridden by the four state modifiers. |
-| `--ui5MiscUtilAdvancedTablarCell-borderRadius`  | Concentric inner radius: `max(0, shell borderRadius - shell borderWidth - shell padding)`                                                     |
-| `--ui5MiscUtilAdvancedTablarCell-padding`       | `0.5rem`                                                                                                                                      |
-| `--ui5MiscUtilAdvancedTablarCell-focusOutline`  | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)`                                                      |
-| `--ui5MiscUtilAdvancedTablarCell-restingShadow` | Always-on two-layer `color-mix` drop-shadow stack (see source)                                                                                |
-| `--ui5MiscUtilAdvancedTablarCell-hoverShadow`   | Two-layer `color-mix` drop-shadow stack on hover (see source)                                                                                 |
+| Custom property                           | Default                                                                                                                                       |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--ui5MiscUtilCellGrid-background`        | Variant-dependent (see Design above)                                                                                                          |
+| `--ui5MiscUtilCellGrid-borderColor`       | Variant-dependent (see Design above)                                                                                                          |
+| `--ui5MiscUtilCellGrid-borderWidth`       | `2px`                                                                                                                                         |
+| `--ui5MiscUtilCellGrid-borderRadius`      | `var(--sapElement_BorderCornerRadius)`                                                                                                        |
+| `--ui5MiscUtilCellGrid-padding`           | `0.25rem`                                                                                                                                     |
+| `--ui5MiscUtilCellGrid-width`             | `auto` (or `fit-content` for fixed tracks)                                                                                                    |
+| `--ui5MiscUtilCellGrid-height`            | `auto` (or `fit-content` for fixed tracks)                                                                                                    |
+| `--ui5MiscUtilCellGrid-headerAlign`       | `start` (flow-relative)                                                                                                                       |
+| `--ui5MiscUtilCellGrid-headerGap`         | `0.5rem` (between header and shell)                                                                                                           |
+| `--ui5MiscUtilCellGrid-headerPadding`     | `0` (inside the header block)                                                                                                                 |
+| `--ui5MiscUtilCellGrid-titleFontSize`     | `var(--sapFontHeader6Size)`                                                                                                                   |
+| `--ui5MiscUtilCellGrid-subtitleFontSize`  | `var(--sapFontSmallSize)`                                                                                                                     |
+| `--ui5MiscUtilCellGridCell-borderColor`   | `var(--sapTile_BorderColor)`; `var(--sapList_BorderColor)` for cells inside a container's inner grid. Overridden by the four state modifiers. |
+| `--ui5MiscUtilCellGridCell-borderRadius`  | Concentric inner radius: `max(0, shell borderRadius - shell borderWidth - shell padding)`                                                     |
+| `--ui5MiscUtilCellGridCell-padding`       | `0.5rem`                                                                                                                                      |
+| `--ui5MiscUtilCellGridCell-focusOutline`  | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)`                                                      |
+| `--ui5MiscUtilCellGridCell-restingShadow` | Always-on two-layer `color-mix` drop-shadow stack (see source)                                                                                |
+| `--ui5MiscUtilCellGridCell-hoverShadow`   | Two-layer `color-mix` drop-shadow stack on hover (see source)                                                                                 |
 
-Set `--ui5MiscUtilAdvancedTablarCell-focusOutline` to `none` from consumer CSS to disable the focus indicator. Mute the cell drop-shadow by setting **both** `-restingShadow` and `-hoverShadow` to `none` (the resting and hover rules each define `box-shadow` outright, so muting only one of the two leaves an asymmetric "shadow appears or disappears on hover" artifact). Library CSS loads first, so consumer overrides win on cascade order without `!important`. For the override recipe and a runnable demo, see [demo-app README § Recipe: mute focus and hover](../demo-app/README.md#recipe-mute-focus-and-hover).
+Set `--ui5MiscUtilCellGridCell-focusOutline` to `none` from consumer CSS to disable the focus indicator. Mute the cell drop-shadow by setting **both** `-restingShadow` and `-hoverShadow` to `none` (the resting and hover rules each define `box-shadow` outright, so muting only one of the two leaves an asymmetric "shadow appears or disappears on hover" artifact). Library CSS loads first, so consumer overrides win on cascade order without `!important`. For the override recipe and a runnable demo, see [demo-app README § Recipe: mute focus and hover](../demo-app/README.md#recipe-mute-focus-and-hover).
 
 #### Binding against OData V4 (EWM)
 
-`AdvancedTablar` is the canonical V4 binding target in the gridvis family. The demo binds against an `OP_HANDLINGUNIT_0001`-shaped mockserver so property names match the real SAP S/4HANA Cloud EWM service and the binding can be repointed at a live endpoint without renaming.
+`CellGrid` is the canonical V4 binding target in the gridvis family. The demo binds against an `OP_HANDLINGUNIT_0001`-shaped mockserver so property names match the real SAP S/4HANA Cloud EWM service and the binding can be repointed at a live endpoint without renaming.
 
 **Shape.** The control (or its enclosing panel) binds to a single `HandlingUnit` key `(HandlingUnitExternalID, Warehouse)`. The `items` aggregation binds to the `_HandlingUnitItem` navigation with `_NestedHandlingUnit` expanded so lock flags and weight fields are inline on each item context.
 
-| `AdvancedTablarItem` property | EWM source                                                                                                                                                                                            |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `key`                         | `HandlingUnitItem/StockItemUUID`.                                                                                                                                                                     |
-| `column`, `row`               | `HandlingUnitItem/_LayoutPosition/Column`, `HandlingUnitItem/_LayoutPosition/Row`. Two-way; PATCH on drop.                                                                                            |
-| `columnSpan`, `rowSpan`       | `HandlingUnitItem/_LayoutPosition/ColumnSpan`, `HandlingUnitItem/_LayoutPosition/RowSpan`. Two-way; PATCH on resize.                                                                                  |
-| `title`                       | Formatter on `HandlingUnitTypeOfContent` + `HandlingUnitNestedExternalID` (type "2") or `Material` (type "1").                                                                                        |
-| `subtitle`                    | Formatter on `_NestedHandlingUnit/GrossWeight`+`WeightUnit` (type "2") or `HandlingUnitQuantity`+`HandlingUnitQuantityUnit` (type "1"). Locale-aware via `NumberFormat`.                              |
-| `state`                       | Formatter on the four lock flags from `_NestedHandlingUnit`. Priority: `EWMHUMovementChangeIsBlocked` over `EWMHUContentChangeIsBlocked` over `HandlingUnitIsClosed` over `EWMHandlingUnitIsInStock`. |
-| `locked`                      | `_NestedHandlingUnit/EWMHUMovementChangeIsBlocked` for type "2" rows; `false` for type "1".                                                                                                           |
+| `CellGridItem` property | EWM source                                                                                                                                                                                            |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `key`                   | `HandlingUnitItem/StockItemUUID`.                                                                                                                                                                     |
+| `column`, `row`         | `HandlingUnitItem/_LayoutPosition/Column`, `HandlingUnitItem/_LayoutPosition/Row`. Two-way; PATCH on drop.                                                                                            |
+| `columnSpan`, `rowSpan` | `HandlingUnitItem/_LayoutPosition/ColumnSpan`, `HandlingUnitItem/_LayoutPosition/RowSpan`. Two-way; PATCH on resize.                                                                                  |
+| `title`                 | Formatter on `HandlingUnitTypeOfContent` + `HandlingUnitNestedExternalID` (type "2") or `Material` (type "1").                                                                                        |
+| `subtitle`              | Formatter on `_NestedHandlingUnit/GrossWeight`+`WeightUnit` (type "2") or `HandlingUnitQuantity`+`HandlingUnitQuantityUnit` (type "1"). Locale-aware via `NumberFormat`.                              |
+| `state`                 | Formatter on the four lock flags from `_NestedHandlingUnit`. Priority: `EWMHUMovementChangeIsBlocked` over `EWMHUContentChangeIsBlocked` over `HandlingUnitIsClosed` over `EWMHandlingUnitIsInStock`. |
+| `locked`                | `_NestedHandlingUnit/EWMHUMovementChangeIsBlocked` for type "2" rows; `false` for type "1".                                                                                                           |
 
 `HandlingUnitItemLayoutPosition` is a side-store entity, not part of real `OP_HANDLINGUNIT_0001`. Real EWM does not expose a layout extension; consumers wanting a spatial UI choose their own model. The demo wires one shape (a 1:1 sibling entity reached through `_LayoutPosition`). The control's `column` / `row` / `columnSpan` / `rowSpan` accept any source.
 
 **Write-back.** With `dragDropAutoUpdate="true"` (default), drop and resize commits invoke `setColumn` / `setRow` / `setColumnSpan` / `setRowSpan` on the item, and TwoWay binding propagates the value to the V4 model as a queued PATCH. Submit through an `updateGroupId` aligned with your transaction boundaries. For server-confirmed flows, set `dragDropAutoUpdate="false"` and write through `dropRequested` / `resizeRequested` after a `requestSideEffects` round-trip.
 
-For the working V4 demo (view XML, controller, formatters, drop log) see [demo-app README § gridvis/advancedtablar (EWM V4)](../demo-app/README.md#gridvisadvancedtablar-ewm-v4).
+For the working V4 demo (view XML, controller, formatters, drop log) see [demo-app README § gridvis/cellgrid (EWM V4)](../demo-app/README.md#gridviscellgrid-ewm-v4).
 
-### gridvis/tablar
+### gridvis/basiccellgrid
 
-> API reference below. For consumer recipes (state-styled cells, arbitrary SAPUI5 content via `TablarItem.content`, when to prefer Tablar over AdvancedTablar or Tote) see [demo-app README § gridvis/tablar](../demo-app/README.md#gridvistablar).
+> API reference below. For consumer recipes (state-styled cells, arbitrary SAPUI5 content via `BasicCellGridItem.content`, when to prefer BasicCellGrid over CellGrid or CompartmentGrid) see [demo-app README § gridvis/basiccellgrid](../demo-app/README.md#gridvisbasiccellgrid).
 
-Simplified sibling of `gridvis/advancedtablar` for consumers who want CSS-Grid + drag-and-drop without rotation, animation, resize, or NearestFit placement.
+Simplified sibling of `gridvis/cellgrid` for consumers who want CSS-Grid + drag-and-drop without rotation, animation, resize, or NearestFit placement.
 
-> For compartmentalized-container visualization with no item rearrangement, see [`gridvis/tote`](#gridvistote).
+> For compartmentalized-container visualization with no item rearrangement, see [`gridvis/compartmentgrid`](#gridviscompartmentgrid).
 
 #### Properties
 
@@ -1692,7 +1692,7 @@ Simplified sibling of `gridvis/advancedtablar` for consumers who want CSS-Grid +
 
 #### Aggregations
 
-- `items: TablarItem[]` (default aggregation)
+- `items: BasicCellGridItem[]` (default aggregation)
 - `header: sap.ui.core.Control[]` -- custom header content. When non-empty, overrides the property-driven header (`title` / `subtitle` / `headerTextAlign`).
 
 #### Associations
@@ -1701,16 +1701,16 @@ Simplified sibling of `gridvis/advancedtablar` for consumers who want CSS-Grid +
 
 #### Outer shell header
 
-`Tablar` renders as three nested layers; the responsibilities and accessibility contract are identical to `AdvancedTablar` (see the [outer shell header section](#outer-shell-header) under `gridvis/advancedtablar`); only the CSS-class prefix differs:
+`BasicCellGrid` renders as three nested layers; the responsibilities and accessibility contract are identical to `CellGrid` (see the [outer shell header section](#outer-shell-header) under `gridvis/cellgrid`); only the CSS-class prefix differs:
 
 ```text
-.ui5MiscUtilTablar              outer layout wrapper (flex column)
-  .ui5MiscUtilTablar__header    (optional) title + subtitle above the shell
-  .ui5MiscUtilTablar__shell     bordered chrome, design variant (role=region when labelled)
-    .ui5MiscUtilTablar__grid    CSS Grid with cells, role=list
+.ui5MiscUtilBasicCellGrid              outer layout wrapper (flex column)
+  .ui5MiscUtilBasicCellGrid__header    (optional) title + subtitle above the shell
+  .ui5MiscUtilBasicCellGrid__shell     bordered chrome, design variant (role=region when labelled)
+    .ui5MiscUtilBasicCellGrid__grid    CSS Grid with cells, role=list
 ```
 
-Header paths: property-driven via `title` / `subtitle` / `headerTextAlign`, or aggregation-driven via `header`. Design variants live on the shell (`.ui5MiscUtilTablar__shell--design-{variant}`, variant lowercased, e.g. `--design-blue`). For HU-level status indicators, drop an `sap.m.ObjectStatus` into the `header` aggregation rather than reaching for a dedicated property. The same aggregation-child accessibility contract applies: at least one child must contribute to the accessible name or the `role=region` landmark ends up unnamed.
+Header paths: property-driven via `title` / `subtitle` / `headerTextAlign`, or aggregation-driven via `header`. Design variants live on the shell (`.ui5MiscUtilBasicCellGrid__shell--design-{variant}`, variant lowercased, e.g. `--design-blue`). For HU-level status indicators, drop an `sap.m.ObjectStatus` into the `header` aggregation rather than reaching for a dedicated property. The same aggregation-child accessibility contract applies: at least one child must contribute to the accessible name or the `role=region` landmark ends up unnamed.
 
 #### Events
 
@@ -1722,11 +1722,11 @@ Header paths: property-driven via `title` / `subtitle` / `headerTextAlign`, or a
 | `dropRequested` | yes        | `draggedItem`, `targetColumn`, `targetRow`, `occupyingItems`, `action`, `browserEvent`                              |
 | `drop`          | no         | `draggedItem`, `sourceColumn`, `sourceRow`, `targetColumn`, `targetRow`, `occupyingItems`, `result`, `browserEvent` |
 
-`dragStart` and `dropRequested` are cancelable: call `preventDefault()` to block the drag from starting or to veto a specific drop target, respectively. `action` on `dropRequested` is a [`DropAction`](#dropaction). `result` on `drop` is a `{ success: boolean; reason: string }` object (`TablarDragResult`). `DragInfo` and `DropInfo` use the control id as `groupName`, so items cannot be dropped onto another `Tablar`; a consumer `DropInfo` without a `groupName` still accepts them.
+`dragStart` and `dropRequested` are cancelable: call `preventDefault()` to block the drag from starting or to veto a specific drop target, respectively. `action` on `dropRequested` is a [`DropAction`](#dropaction). `result` on `drop` is a `{ success: boolean; reason: string }` object (`BasicCellGridDragResult`). `DragInfo` and `DropInfo` use the control id as `groupName`, so items cannot be dropped onto another `BasicCellGrid`; a consumer `DropInfo` without a `groupName` still accepts them.
 
-**`press` payload contract.** When the click lands on an item, including on a control nested in its `content`, `column` and `row` report the item's logical anchor (`item.getColumn()` / `item.getRow()`) regardless of where inside a spanning footprint the click occurred. This matches `sap.m.List#itemPress` semantics: consumers think in terms of which item was activated, not which sub-cell of it was struck. For empty-cell hits, `item` is `undefined` and `column` / `row` are the pixel-mapped logical coordinates of the clicked cell. A tap that fires `press` is marked (`setMarked`), so an enclosing interactive container (e.g. a `ListItem` or an outer `Tablar`) does not fire its own press. `AdvancedTablar` exposes the same contract.
+**`press` payload contract.** When the click lands on an item, including on a control nested in its `content`, `column` and `row` report the item's logical anchor (`item.getColumn()` / `item.getRow()`) regardless of where inside a spanning footprint the click occurred. This matches `sap.m.List#itemPress` semantics: consumers think in terms of which item was activated, not which sub-cell of it was struck. For empty-cell hits, `item` is `undefined` and `column` / `row` are the pixel-mapped logical coordinates of the clicked cell. A tap that fires `press` is marked (`setMarked`), so an enclosing interactive container (e.g. a `ListItem` or an outer `BasicCellGrid`) does not fire its own press. `CellGrid` exposes the same contract.
 
-#### `TablarItem` properties
+#### `BasicCellGridItem` properties
 
 | Property     | Type      | Default | Description                                                                                            |
 | ------------ | --------- | ------- | ------------------------------------------------------------------------------------------------------ |
@@ -1740,21 +1740,21 @@ Header paths: property-driven via `title` / `subtitle` / `headerTextAlign`, or a
 | `state`      | `string`  | `""`    | State string written as CSS class suffix (see State styling below).                                    |
 | `locked`     | `boolean` | `false` | When `true`, the item is exempt from drag-and-drop. See [The `locked` property](#the-locked-property). |
 
-`TablarItem` also exposes a default aggregation `content: sap.ui.core.Control[]`; when provided, the rendered children replace the built-in `title` / `subtitle` template.
+`BasicCellGridItem` also exposes a default aggregation `content: sap.ui.core.Control[]`; when provided, the rendered children replace the built-in `title` / `subtitle` template.
 
-`TablarItem` has no `rotation` property. Use `AdvancedTablar` / `AdvancedTablarItem` if rotation is required.
+`BasicCellGridItem` has no `rotation` property. Use `CellGrid` / `CellGridItem` if rotation is required.
 
-> **Note:** `Tablar` auto-commits position changes on drop while `dragDropAutoUpdate` is `true` (the default). Consumers observe the committed position via the `drop` event or two-way binding propagation.
+> **Note:** `BasicCellGrid` auto-commits position changes on drop while `dragDropAutoUpdate` is `true` (the default). Consumers observe the committed position via the `drop` event or two-way binding propagation.
 
 #### State styling
 
-`TablarItem.state` writes `ui5MiscUtilTablarCell--{state}` on the cell. Defaults ship for the four lowercase ValueState names; any other string is consumer-defined and requires consumer CSS. See the [State styling contract](#state-styling-contract) for the full contract.
+`BasicCellGridItem.state` writes `ui5MiscUtilBasicCellGridCell--{state}` on the cell. Defaults ship for the four lowercase ValueState names; any other string is consumer-defined and requires consumer CSS. See the [State styling contract](#state-styling-contract) for the full contract.
 
-CSS custom property namespaces: `--ui5MiscUtilTablar-*` (container) and `--ui5MiscUtilTablarCell-*` (cells). These are separate from `AdvancedTablar`'s `--ui5MiscUtilAdvancedTablar-*` namespace.
+CSS custom property namespaces: `--ui5MiscUtilBasicCellGrid-*` (container) and `--ui5MiscUtilBasicCellGridCell-*` (cells). These are separate from `CellGrid`'s `--ui5MiscUtilCellGrid-*` namespace.
 
 #### Design (container visual style)
 
-The `design` property switches the container between five visual styles, identical in semantics to `AdvancedTablar` for visual consistency:
+The `design` property switches the container between five visual styles, identical in semantics to `CellGrid` for visual consistency:
 
 | Value     | Appearance                                                                    |
 | --------- | ----------------------------------------------------------------------------- |
@@ -1764,17 +1764,17 @@ The `design` property switches the container between five visual styles, identic
 | `"White"` | Theme-responsive neutral surface (`var(--sapGroup_ContentBackground)`).       |
 | `"None"`  | Truly invisible: no background, no border. Consumers add their own if needed. |
 
-Same brand-coded vs. theme-responsive distinction as `AdvancedTablar`: the three coloured variants are fixed industrial hues; `White` tracks the active UI5 theme.
+Same brand-coded vs. theme-responsive distinction as `CellGrid`: the three coloured variants are fixed industrial hues; `White` tracks the active UI5 theme.
 
 Three customization paths:
 
 1. **Pick a variant** via `design="Grey" | "Blue" | "Red" | "White" | "None"` (default: `"Grey"`).
-2. **Override the variant defaults** via the `--ui5MiscUtilTablar-background` and `--ui5MiscUtilTablar-borderColor` CSS custom properties. These always win over any built-in variant.
-3. **Full custom skin**: set `design="None"` and write CSS targeting `.ui5MiscUtilTablar__shell`, where border, background, padding, and border-radius live.
+2. **Override the variant defaults** via the `--ui5MiscUtilBasicCellGrid-background` and `--ui5MiscUtilBasicCellGrid-borderColor` CSS custom properties. These always win over any built-in variant.
+3. **Full custom skin**: set `design="None"` and write CSS targeting `.ui5MiscUtilBasicCellGrid__shell`, where border, background, padding, and border-radius live.
 
 #### Corner shape
 
-The `cornerShape` property controls the border-radius of the Tablar shell
+The `cornerShape` property controls the border-radius of the BasicCellGrid shell
 and all of its cells.
 
 | Value       | Default | Description                                                       |
@@ -1790,39 +1790,39 @@ XML usage forms.
 The shell and cells use SAP theme tokens by default and expose CSS custom
 properties for spacing and radius adjustments. Declare overrides via
 `manifest.json > sap.ui5.resources.css` as described in the
-[AdvancedTablar theming overrides](#theming-overrides) section; the injection
+[CellGrid theming overrides](#theming-overrides) section; the injection
 contract is identical.
 
-| Custom property                         | Default                                                                                   |
-| --------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `--ui5MiscUtilTablar-background`        | Variant-dependent (see Design above)                                                      |
-| `--ui5MiscUtilTablar-borderColor`       | Variant-dependent (see Design above)                                                      |
-| `--ui5MiscUtilTablar-borderWidth`       | `2px`                                                                                     |
-| `--ui5MiscUtilTablar-borderRadius`      | `var(--sapElement_BorderCornerRadius)`                                                    |
-| `--ui5MiscUtilTablar-padding`           | `0.25rem`                                                                                 |
-| `--ui5MiscUtilTablar-width`             | `auto` (or `fit-content` for fixed tracks)                                                |
-| `--ui5MiscUtilTablar-height`            | `auto` (or `fit-content` for fixed tracks)                                                |
-| `--ui5MiscUtilTablar-headerAlign`       | `start` (flow-relative)                                                                   |
-| `--ui5MiscUtilTablar-headerGap`         | `0.5rem` (between header and shell)                                                       |
-| `--ui5MiscUtilTablar-headerPadding`     | `0` (inside the header block)                                                             |
-| `--ui5MiscUtilTablar-titleFontSize`     | `var(--sapFontHeader6Size)`                                                               |
-| `--ui5MiscUtilTablar-subtitleFontSize`  | `var(--sapFontSmallSize)`                                                                 |
-| `--ui5MiscUtilTablarCell-borderRadius`  | Concentric inner radius: `max(0, shell borderRadius - shell borderWidth - shell padding)` |
-| `--ui5MiscUtilTablarCell-padding`       | `0.5rem`                                                                                  |
-| `--ui5MiscUtilTablarCell-focusOutline`  | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)`  |
-| `--ui5MiscUtilTablarCell-restingShadow` | Always-on two-layer `color-mix` drop-shadow stack (see source)                            |
-| `--ui5MiscUtilTablarCell-hoverShadow`   | Two-layer `color-mix` drop-shadow stack on hover (see source)                             |
+| Custom property                                | Default                                                                                   |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `--ui5MiscUtilBasicCellGrid-background`        | Variant-dependent (see Design above)                                                      |
+| `--ui5MiscUtilBasicCellGrid-borderColor`       | Variant-dependent (see Design above)                                                      |
+| `--ui5MiscUtilBasicCellGrid-borderWidth`       | `2px`                                                                                     |
+| `--ui5MiscUtilBasicCellGrid-borderRadius`      | `var(--sapElement_BorderCornerRadius)`                                                    |
+| `--ui5MiscUtilBasicCellGrid-padding`           | `0.25rem`                                                                                 |
+| `--ui5MiscUtilBasicCellGrid-width`             | `auto` (or `fit-content` for fixed tracks)                                                |
+| `--ui5MiscUtilBasicCellGrid-height`            | `auto` (or `fit-content` for fixed tracks)                                                |
+| `--ui5MiscUtilBasicCellGrid-headerAlign`       | `start` (flow-relative)                                                                   |
+| `--ui5MiscUtilBasicCellGrid-headerGap`         | `0.5rem` (between header and shell)                                                       |
+| `--ui5MiscUtilBasicCellGrid-headerPadding`     | `0` (inside the header block)                                                             |
+| `--ui5MiscUtilBasicCellGrid-titleFontSize`     | `var(--sapFontHeader6Size)`                                                               |
+| `--ui5MiscUtilBasicCellGrid-subtitleFontSize`  | `var(--sapFontSmallSize)`                                                                 |
+| `--ui5MiscUtilBasicCellGridCell-borderRadius`  | Concentric inner radius: `max(0, shell borderRadius - shell borderWidth - shell padding)` |
+| `--ui5MiscUtilBasicCellGridCell-padding`       | `0.5rem`                                                                                  |
+| `--ui5MiscUtilBasicCellGridCell-focusOutline`  | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)`  |
+| `--ui5MiscUtilBasicCellGridCell-restingShadow` | Always-on two-layer `color-mix` drop-shadow stack (see source)                            |
+| `--ui5MiscUtilBasicCellGridCell-hoverShadow`   | Two-layer `color-mix` drop-shadow stack on hover (see source)                             |
 
-Set `--ui5MiscUtilTablarCell-focusOutline` to `none` from consumer CSS to disable the focus indicator. Mute the cell drop-shadow by setting **both** `-restingShadow` and `-hoverShadow` to `none` (the resting and hover rules each define `box-shadow` outright, so muting only one of the two leaves an asymmetric "shadow appears or disappears on hover" artifact). Library CSS loads first, so consumer overrides win on cascade order without `!important`. For the override recipe and a runnable demo, see [demo-app README § Recipe: mute focus and hover](../demo-app/README.md#recipe-mute-focus-and-hover).
+Set `--ui5MiscUtilBasicCellGridCell-focusOutline` to `none` from consumer CSS to disable the focus indicator. Mute the cell drop-shadow by setting **both** `-restingShadow` and `-hoverShadow` to `none` (the resting and hover rules each define `box-shadow` outright, so muting only one of the two leaves an asymmetric "shadow appears or disappears on hover" artifact). Library CSS loads first, so consumer overrides win on cascade order without `!important`. For the override recipe and a runnable demo, see [demo-app README § Recipe: mute focus and hover](../demo-app/README.md#recipe-mute-focus-and-hover).
 
 #### Usage example
 
 ```xml
 <mvc:View
   xmlns:mvc="sap.ui.core.mvc"
-  xmlns:tablar="ui5.misc.util.gridvis.tablar">
+  xmlns:basiccellgrid="ui5.misc.util.gridvis.basiccellgrid">
 
-  <tablar:Tablar
+  <basiccellgrid:BasicCellGrid
     columns="4" rows="3"
     cellHeight="5rem" gap="0.25rem"
     dragDropEnabled="true"
@@ -1830,23 +1830,23 @@ Set `--ui5MiscUtilTablarCell-focusOutline` to `none` from consumer CSS to disabl
     press=".onCellPress"
     drop=".onCellDrop"
     items="{/items}">
-    <tablar:TablarItem
+    <basiccellgrid:BasicCellGridItem
       key="{key}"
       column="{column}" row="{row}"
       columnSpan="{columnSpan}" rowSpan="{rowSpan}"
       title="{title}" subtitle="{subtitle}"
       state="{state}" />
-  </tablar:Tablar>
+  </basiccellgrid:BasicCellGrid>
 
 </mvc:View>
 ```
 
 #### Binding against OData V4 (EWM)
 
-`Tablar` binds against the same `OP_HANDLINGUNIT_0001`-shaped V4 service as `AdvancedTablar` (see [§ AdvancedTablar / Binding against OData V4 (EWM)](#binding-against-odata-v4-ewm-1)). The mapping carries over with two deltas:
+`BasicCellGrid` binds against the same `OP_HANDLINGUNIT_0001`-shaped V4 service as `CellGrid` (see [§ CellGrid / Binding against OData V4 (EWM)](#binding-against-odata-v4-ewm-1)). The mapping carries over with two deltas:
 
-- `TablarItem` has no `rotation` property; rotation fields are not bound.
-- `Tablar` auto-commits position changes on drop while `dragDropAutoUpdate` is `true` (the default), and TwoWay bindings on `column` / `row` propagate that write. Set it to `false`, or gate via `dropRequested` `preventDefault`, for server-confirmed flows.
+- `BasicCellGridItem` has no `rotation` property; rotation fields are not bound.
+- `BasicCellGrid` auto-commits position changes on drop while `dragDropAutoUpdate` is `true` (the default), and TwoWay bindings on `column` / `row` propagate that write. Set it to `false`, or gate via `dropRequested` `preventDefault`, for server-confirmed flows.
 
 <a id="gridvis-chooser"></a>
 
@@ -1855,42 +1855,42 @@ Set `--ui5MiscUtilTablarCell-focusOutline` to `none` from consumer CSS to disabl
 > [!NOTE]
 > **Before going freestyle.** If your use case fits CDS views with SQL Hierarchy, Fiori Elements covers tree and hierarchical reports without freestyle UI5. See [Fiori Elements: complex tree / hierarchical reports](https://community.sap.com/t5/technology-blog-posts-by-members/fiori-elements-complex-tree-hierarchical-reports-challenges-solution-design/ba-p/13484187) for the modern non-freestyle pattern. The blog uses a parametrized CDS table function backed by AMDP to invoke the SQL `HIERARCHY` function, with the parent node passed as a parameter so each fetch returns only the requested subtree. Whether to go freestyle is a separate decision; the `gridvis` family is one freestyle option among many.
 
-The `gridvis` family ships four sibling controls that answer related-but-distinct questions. `AdvancedTablar`, `Tablar` and `Tote` share a CSS-Grid foundation; `DynamicGrid` positions cells absolutely from its engine layout. All four follow the same state-class contract, but differ in their interaction model, data-model anchor, and domain fit.
+The `gridvis` family ships four sibling controls that answer related-but-distinct questions. `CellGrid`, `BasicCellGrid` and `CompartmentGrid` share a CSS-Grid foundation; `DynamicGrid` positions cells absolutely from its engine layout. All four follow the same state-class contract, but differ in their interaction model, data-model anchor, and domain fit.
 
 ### Vocabulary
 
 Consumers arrive with warehouse words rather than control names. A rough mapping, so the right section is easier to find:
 
-| You may call it                                        | Control                             |
-| ------------------------------------------------------ | ----------------------------------- |
-| Tray, shelf, rack level, storage surface, top-level HU | `Tablar` / `AdvancedTablar`         |
-| Box, KLT (small load carrier), carton, case, sub-HU    | `TablarItem` / `AdvancedTablarItem` |
-| Bin, divided container, compartmentalized HU           | `Tote`                              |
-| Compartment, divider slot                              | `ToteSegment`                       |
+| You may call it                                        | Control                              |
+| ------------------------------------------------------ | ------------------------------------ |
+| Tray, shelf, rack level, storage surface, top-level HU | `BasicCellGrid` / `CellGrid`         |
+| Box, KLT (small load carrier), carton, case, sub-HU    | `BasicCellGridItem` / `CellGridItem` |
+| Bin, divided container, compartmentalized HU           | `CompartmentGrid`                    |
+| Compartment, divider slot                              | `CompartmentGridItem`                |
 
-Two terms are ambiguous in the field and worth pinning down. **Tote** is a control name here for a handling unit whose dividers are fixed and not rearranged; in warehouse speech the same word often means the box placed onto a tray, which is an `AdvancedTablarItem`. **Handling unit** spans both sides of the family: a tray is an HU, and so is every box sitting on it. Which control fits follows from whether the contents are rearranged by the user, not from the word used for them.
+Two terms are ambiguous in the field and worth pinning down. **CompartmentGrid** is a control name here for a handling unit whose dividers are fixed and not rearranged; in warehouse speech the same word often means the box placed onto a tray, which is a `CellGridItem`. **Handling unit** spans both sides of the family: a tray is an HU, and so is every box sitting on it. Which control fits follows from whether the contents are rearranged by the user, not from the word used for them.
 
-With [Stacking](#stacking-nested-hu-in-hu), an `AdvancedTablarItem` is itself a container, so a box holding KLTs is the same control nested rather than a separate one.
+With [Stacking](#stacking-nested-hu-in-hu), a `CellGridItem` is itself a container, so a box holding KLTs is the same control nested rather than a separate one.
 
-`AdvancedTablar` and `Tablar` answer "what is arranged inside this container?" at the item level. Items are individually addressable and the user can rearrange them via drag-and-drop. Item spans and positions are set by the consumer; `AdvancedTablar` additionally supports rotation (0, 90, 180, 270 degrees), a NearestFit placement mode, and swap-displacement animation.
+`CellGrid` and `BasicCellGrid` answer "what is arranged inside this container?" at the item level. Items are individually addressable and the user can rearrange them via drag-and-drop. Item spans and positions are set by the consumer; `CellGrid` additionally supports rotation (0, 90, 180, 270 degrees), a NearestFit placement mode, and swap-displacement animation.
 
-`Tote` answers "how is this container segmented and what occupies each compartment?" The compartment structure is inherent to the physical handling unit and is not rearranged by the user. Segments are addressed by logical position (`logPos`). The interaction model is click-to-highlight and programmatic highlight, not drag.
+`CompartmentGrid` answers "how is this container segmented and what occupies each compartment?" The compartment structure is inherent to the physical handling unit and is not rearranged by the user. Segments are addressed by logical position (`logPos`). The interaction model is click-to-highlight and programmatic highlight, not drag.
 
-`DynamicGrid` answers "the backend emits the grid shape; render it with gap redistribution." It is spatially equivalent to an AdvancedTablar at render time but the interaction model is presence flags plus per-row and per-column redistribution, not item placement or drag.
+`DynamicGrid` answers "the backend emits the grid shape; render it with gap redistribution." It is spatially equivalent to a CellGrid at render time but the interaction model is presence flags plus per-row and per-column redistribution, not item placement or drag.
 
-| Concern                  | AdvancedTablar              | Tablar                           | Tote                                       | DynamicGrid                                   |
-| ------------------------ | --------------------------- | -------------------------------- | ------------------------------------------ | --------------------------------------------- |
-| Question it answers      | Arrange items in a grid     | Same as AdvancedTablar, baseline | Visualize a container and its compartments | Render backend-emitted grid shape             |
-| Primary interaction      | Drag-and-drop + click       | Drag-and-drop + click            | Click + programmatic highlight             | Click + placeholder click                     |
-| Data-model anchor        | `column` / `row` / spans    | `column` / `row` / spans         | `logPos` + spans                           | `gridX` / `gridY` / spans + presence          |
-| Rotation                 | 0 / 90 / 180 / 270          | None                             | None (binary flip via `startCorner`)       | None                                          |
-| Rearranged by user       | Yes                         | Yes                              | No                                         | No                                            |
-| Container-level identity | Yes (`title`, `subtitle`)   | Yes (`title`, `subtitle`)        | Yes (`title`, `subtitle`)                  | No (`ariaLabelledBy` association / `tooltip`) |
-| Typical use case         | Shelf / freezer layout view | Baseline shelf / freezer         | Pick-to-tote, put-to-tote                  | Backend-topological grids                     |
+| Concern                  | CellGrid                    | BasicCellGrid              | CompartmentGrid                            | DynamicGrid                                   |
+| ------------------------ | --------------------------- | -------------------------- | ------------------------------------------ | --------------------------------------------- |
+| Question it answers      | Arrange items in a grid     | Same as CellGrid, baseline | Visualize a container and its compartments | Render backend-emitted grid shape             |
+| Primary interaction      | Drag-and-drop + click       | Drag-and-drop + click      | Click + programmatic highlight             | Click + placeholder click                     |
+| Data-model anchor        | `column` / `row` / spans    | `column` / `row` / spans   | `logPos` + spans                           | `gridX` / `gridY` / spans + presence          |
+| Rotation                 | 0 / 90 / 180 / 270          | None                       | None (binary flip via `startCorner`)       | None                                          |
+| Rearranged by user       | Yes                         | Yes                        | No                                         | No                                            |
+| Container-level identity | Yes (`title`, `subtitle`)   | Yes (`title`, `subtitle`)  | Yes (`title`, `subtitle`)                  | No (`ariaLabelledBy` association / `tooltip`) |
+| Typical use case         | Shelf / freezer layout view | Baseline shelf / freezer   | Pick-to-tote, put-to-tote                  | Backend-topological grids                     |
 
 Rotation is what forces the choice between the two drag-and-drop siblings. A service carrying an orientation per container cannot be read in a formatter and then ignored, because the rotation changes which physical cell a logical coordinate lands in.
 
-For an introduction to handling units, logical positions, and the warehouse flows in which these controls appear, see [`gridvis/tote` § Domain context](#tote-domain-context).
+For an introduction to handling units, logical positions, and the warehouse flows in which these controls appear, see [`gridvis/compartmentgrid` § Domain context](#compartmentgrid-domain-context).
 
 ### Binding to a production OData service
 
@@ -1900,7 +1900,7 @@ What a production EWM handling-unit service exposed when the `gridvis` controls 
 
 The family carries three position vocabularies. A consumer binding one service to more than one control needs the mapping:
 
-| Service concept               | AdvancedTablar               | Tablar                   | Tote                     | DynamicGrid           |
+| Service concept               | CellGrid                     | BasicCellGrid            | CompartmentGrid          | DynamicGrid           |
 | ----------------------------- | ---------------------------- | ------------------------ | ------------------------ | --------------------- |
 | Container identity            | `key`                        | `key`                    | n/a                      | n/a                   |
 | Container grid width / height | `columns` / `rows`           | `columns` / `rows`       | `columns` / `rows`       | `maxCols` / `maxRows` |
@@ -1934,11 +1934,11 @@ The documented server-backed pattern is a `TwoWay` binding on `column` / `row` p
 
 That is the same `dragDropAutoUpdate="false"` shape as any server-confirmed flow, described in [Data binding hazards](#data-binding-hazards), with the mutator being a function import rather than a PATCH. The one difference worth stating: there is nothing to roll back on failure, because nothing was written locally, and nothing to show on success until the refresh lands. A consumer wanting optimistic feedback paints it themselves.
 
-`Tablar` supports this through the same `dragDropAutoUpdate` property; without it a read-only service would force the consumer to revert the control's own write on every drop.
+`BasicCellGrid` supports this through the same `dragDropAutoUpdate` property; without it a read-only service would force the consumer to revert the control's own write on every drop.
 
 #### A refresh during a gesture
 
-A list-binding refresh destroys and recreates every item clone. `AdvancedTablar` ends any keyboard drag or resize in flight and drops its captured rectangles when the bound `items` aggregation updates, so a refresh landing mid-gesture cannot leave the control holding a destroyed element. It is also why the drop payload carries frame keys alongside the control references.
+A list-binding refresh destroys and recreates every item clone. `CellGrid` ends any keyboard drag or resize in flight and drops its captured rectangles when the bound `items` aggregation updates, so a refresh landing mid-gesture cannot leave the control holding a destroyed element. It is also why the drop payload carries frame keys alongside the control references.
 
 #### `dropFilter` is settable declaratively
 
@@ -1967,7 +1967,7 @@ or segments.
 | `"Rounded"` | Default. Uses `var(--sapElement_BorderCornerRadius)`. |
 | `"Sharp"`   | Zero border-radius on shell and cells/segments.       |
 
-Used by `AdvancedTablar`, `Tablar`, and `Tote` via the `cornerShape` property.
+Used by `CellGrid`, `BasicCellGrid`, and `CompartmentGrid` via the `cornerShape` property.
 
 <a id="dropaction"></a>
 
@@ -1976,20 +1976,20 @@ Used by `AdvancedTablar`, `Tablar`, and `Tote` via the `cornerShape` property.
 Fully qualified name: `ui5.misc.util.gridvis.DropAction`.
 
 The outcome a drag gesture resolves to. Surfaced as the `action` parameter of
-`dropRequested` and `drop` on `AdvancedTablar` and `Tablar`; it is not a
+`dropRequested` and `drop` on `CellGrid` and `BasicCellGrid`; it is not a
 property, so there is nothing to set from XML.
 
 | Value       | Meaning                                                                                             |
 | ----------- | --------------------------------------------------------------------------------------------------- |
 | `"move"`    | The target is free; the item is placed there.                                                       |
 | `"swap"`    | The target is occupied and `dropSwapEnabled` is set; the items exchange positions.                  |
-| `"stack"`   | The item is dropped into a container item's inner grid. `AdvancedTablar` only.                      |
-| `"unstack"` | The item is dropped back out of an inner grid into the root grid. `AdvancedTablar` only.            |
+| `"stack"`   | The item is dropped into a container item's inner grid. `CellGrid` only.                            |
+| `"unstack"` | The item is dropped back out of an inner grid into the root grid. `CellGrid` only.                  |
 | `"blocked"` | The target rejected the item: occupied without swapping, a locked occupant, or a `dropFilter` veto. |
 
 `"stack"` and `"unstack"` cross coordinate frames and are only reachable on
-`AdvancedTablar` with container items (see
-[Stacking (nested HU-in-HU)](#stacking-nested-hu-in-hu)). `Tablar` resolves neither.
+`CellGrid` with container items (see
+[Stacking (nested HU-in-HU)](#stacking-nested-hu-in-hu)). `BasicCellGrid` resolves neither.
 
 The drop indicator paints `"move"` through its `--valid` CSS class, so the class
 suffix and the value deliberately differ.
@@ -2000,11 +2000,11 @@ A registered enum value can be set two ways from XML:
 
 ```xml
 <!-- a) Literal string. UI5 maps it to the registered enum. -->
-<tote:Tote cornerShape="Sharp" />
+<compartmentgrid:CompartmentGrid cornerShape="Sharp" />
 
 <!-- b) Library namespace (handy when the view already imports the lib). -->
 <mvc:View core:require="{ lib: 'ui5/misc/util/library' }">
-    <tote:Tote cornerShape="{:= lib.CornerShape.Sharp}" />
+    <compartmentgrid:CompartmentGrid cornerShape="{:= lib.CornerShape.Sharp}" />
 </mvc:View>
 ```
 
@@ -2014,13 +2014,13 @@ library namespace. Do not `core:require` the per-enum module (e.g.
 `undefined` at runtime. The same pattern applies to all other registered
 gridvis enums (`Design`, `StartCorner`, etc.).
 
-### gridvis/tote
+### gridvis/compartmentgrid
 
-> API reference below. For consumer recipes (four-corner fragment layout with `FlexBox justifyContent="SpaceBetween" + height="100%" + renderType="Bare"`, `header` aggregation override, toggle-off selection feedback, responsive-sizing gotcha with `.sapMFlexItem`) see [demo-app README § gridvis/tote](../demo-app/README.md#gridvistote).
+> API reference below. For consumer recipes (four-corner fragment layout with `FlexBox justifyContent="SpaceBetween" + height="100%" + renderType="Bare"`, `header` aggregation override, toggle-off selection feedback, responsive-sizing gotcha with `.sapMFlexItem`) see [demo-app README § gridvis/compartmentgrid](../demo-app/README.md#gridviscompartmentgrid).
 
-`Tote` visualizes a handling unit as a segmented grid of compartments, each compartment representing a sub-HU. The control renders the top-level HU identity in a native header, places segments by their logical position (`logPos`), and tracks a single selected segment with two-way binding support. For sibling-control comparison, see [the gridvis control chooser](#gridvis-chooser).
+`CompartmentGrid` visualizes a handling unit as a segmented grid of compartments, each compartment representing a sub-HU. The control renders the top-level HU identity in a native header, places segments by their logical position (`logPos`), and tracks a single selected segment with two-way binding support. For sibling-control comparison, see [the gridvis control chooser](#gridvis-chooser).
 
-> For item-level arrangement with drag-and-drop, see [`gridvis/advancedtablar`](#gridvisadvancedtablar) or [`gridvis/tablar`](#gridvistablar). For backend-emitted grid shapes with gap redistribution, see [`gridvis/dynamicgrid`](#gridvisdynamicgrid).
+> For item-level arrangement with drag-and-drop, see [`gridvis/cellgrid`](#gridviscellgrid) or [`gridvis/basiccellgrid`](#gridvisbasiccellgrid). For backend-emitted grid shapes with gap redistribution, see [`gridvis/dynamicgrid`](#gridvisdynamicgrid).
 
 #### When to use it
 
@@ -2028,15 +2028,15 @@ gridvis enums (`Design`, `StartCorner`, etc.).
 - **Supervisor dashboards.** Static occupancy overviews for compartmentalized containers (dividers, tote trays) showing fill state across multiple HUs at a glance.
 - **Packing screens.** Consolidation flows where picked items are placed into shipping containers and each compartment tracks a quantity or material.
 
-Use `AdvancedTablar` or `Tablar` instead when items are individually addressable and the user rearranges them via drag-and-drop. Use `DynamicGrid` when the backend emits the full grid shape and redistribution on absent cells is needed.
+Use `CellGrid` or `BasicCellGrid` instead when items are individually addressable and the user rearranges them via drag-and-drop. Use `DynamicGrid` when the backend emits the full grid shape and redistribution on absent cells is needed.
 
-<a id="tote-domain-context"></a>
+<a id="compartmentgrid-domain-context"></a>
 
 #### Domain context
 
 A **handling unit** (HU) is a logical container for goods that can nest: a pallet HU contains carton HUs, which contain item HUs. Each HU carries an identifier (`huident`) and a physical type (`hutyp`). A **tote** is a compartmentalized HU, often a plastic bin with plastic dividers. Common configurations are 1, 2, 3, or 4 compartments; larger subdivisions are valid when the physical bin supports them.
 
-**Logical position** (`LogPos` in SAP EWM) is a 2-digit coordinate identifying where a sub-HU sits inside its parent HU. The tens digit is the row and the ones digit is the column, both in the range 1 to 9. For example, `LogPos = 23` means row 2, column 3. `Tote` accepts `logPos` per segment and derives the grid position from it.
+**Logical position** (`LogPos` in SAP EWM) is a 2-digit coordinate identifying where a sub-HU sits inside its parent HU. The tens digit is the row and the ones digit is the column, both in the range 1 to 9. For example, `LogPos = 23` means row 2, column 3. `CompartmentGrid` accepts `logPos` per segment and derives the grid position from it.
 
 **Warehouse flows.** Picking reads from storage to consolidate outbound orders. Putaway places received HUs into storage. Packing consolidates picked items into shipping containers. All three can involve segmented totes. The control is flow-agnostic; consumers model the operational state via `state` on each segment and `selectedKey` on the tote.
 
@@ -2044,9 +2044,9 @@ A **handling unit** (HU) is a logical container for goods that can nest: a palle
 
 | EWM term                            | Control property                                                                                  |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `Huident` (top HU)                  | Typically bound to `title` on `Tote` (e.g. `title="{hu>/Huident}"`)                               |
-| `Huident` (sub-HU)                  | `key` on `ToteSegment`                                                                            |
-| `LogPos`                            | `logPos` on `ToteSegment`                                                                         |
+| `Huident` (top HU)                  | Typically bound to `title` on `CompartmentGrid` (e.g. `title="{hu>/Huident}"`)                    |
+| `Huident` (sub-HU)                  | `key` on `CompartmentGridItem`                                                                    |
+| `LogPos`                            | `logPos` on `CompartmentGridItem`                                                                 |
 | `HUTYP`                             | Consumer-resolved into `columns`, `rows`, and per-segment `columnSpan` / `rowSpan` before binding |
 | `Matnr`                             | Typically bound to `title` or inside custom `content`                                             |
 | `Batch`                             | Typically bound to `subtitle` or inside custom `content`                                          |
@@ -2059,19 +2059,19 @@ The library accepts resolved layout inputs. The `hutyp` to layout resolution hap
 **Shape 1: raw OData response, resolution in an XML formatter**
 
 ```xml
-<tote:Tote
+<compartmentgrid:CompartmentGrid
     title="{hu>/Huident}"
     columns="{path: 'hu>/Hutyp', formatter: '.hutypToColumns'}"
     rows="{path: 'hu>/Hutyp', formatter: '.hutypToRows'}"
     segments="{hu>/ToHandlingUnitItem/results}">
-  <tote:ToteSegment
+  <compartmentgrid:CompartmentGridItem
       key="{hu>Huident}"
       logPos="{hu>LogPos}"
       columnSpan="{path: 'hu>', formatter: '.spanCol'}"
       rowSpan="{path: 'hu>', formatter: '.spanRow'}"
       title="{hu>Matnr}"
       subtitle="{hu>Batch}" />
-</tote:Tote>
+</compartmentgrid:CompartmentGrid>
 ```
 
 Viable when the backend only sends `Hutyp` and `LogPos`. Consumer owns the `hutyp` to layout mapping.
@@ -2079,19 +2079,19 @@ Viable when the backend only sends `Hutyp` and `LogPos`. Consumer owns the `huty
 **Shape 2: pre-resolved layout from a BFF or controller preprocessor**
 
 ```xml
-<tote:Tote
-    title="{tote>/huident}"
-    columns="{tote>/columns}"
-    rows="{tote>/rows}"
-    segments="{tote>/segments}">
-  <tote:ToteSegment
-      key="{tote>huident}"
-      logPos="{tote>logPos}"
-      columnSpan="{tote>columnSpan}"
-      rowSpan="{tote>rowSpan}"
-      title="{tote>matnr}"
-      subtitle="{tote>batch}" />
-</tote:Tote>
+<compartmentgrid:CompartmentGrid
+    title="{compartmentgrid>/huident}"
+    columns="{compartmentgrid>/columns}"
+    rows="{compartmentgrid>/rows}"
+    segments="{compartmentgrid>/segments}">
+  <compartmentgrid:CompartmentGridItem
+      key="{compartmentgrid>huident}"
+      logPos="{compartmentgrid>logPos}"
+      columnSpan="{compartmentgrid>columnSpan}"
+      rowSpan="{compartmentgrid>rowSpan}"
+      title="{compartmentgrid>matnr}"
+      subtitle="{compartmentgrid>batch}" />
+</compartmentgrid:CompartmentGrid>
 ```
 
 Every property binds directly. This is the shape the demo app exercises.
@@ -2099,13 +2099,13 @@ Every property binds directly. This is the shape the demo app exercises.
 **Shape 3: custom segment content via fragment**
 
 ```xml
-<tote:Tote title="{tote>/huident}" columns="{tote>/columns}" rows="{tote>/rows}"
-           segments="{tote>/segments}">
-  <tote:ToteSegment key="{tote>huident}" logPos="{tote>logPos}"
-                    columnSpan="{tote>columnSpan}" rowSpan="{tote>rowSpan}">
-    <core:Fragment fragmentName="my.app.fragment.ToteSegmentMaterialContent" type="XML" />
-  </tote:ToteSegment>
-</tote:Tote>
+<compartmentgrid:CompartmentGrid title="{compartmentgrid>/huident}" columns="{compartmentgrid>/columns}" rows="{compartmentgrid>/rows}"
+           segments="{compartmentgrid>/segments}">
+  <compartmentgrid:CompartmentGridItem key="{compartmentgrid>huident}" logPos="{compartmentgrid>logPos}"
+                    columnSpan="{compartmentgrid>columnSpan}" rowSpan="{compartmentgrid>rowSpan}">
+    <core:Fragment fragmentName="my.app.fragment.CompartmentGridItemMaterialContent" type="XML" />
+  </compartmentgrid:CompartmentGridItem>
+</compartmentgrid:CompartmentGrid>
 ```
 
 The fragment owns the EWM-flavoured rendering (matnr, batch, SLED, stock quantity). Consumers copy the fragment and style it to match their application's typography.
@@ -2118,22 +2118,22 @@ Minimal 2x2 tote with 4 segments, bound to a plain JSON model:
 <mvc:View
   xmlns="sap.m"
   xmlns:mvc="sap.ui.core.mvc"
-  xmlns:tote="ui5.misc.util.gridvis.tote">
+  xmlns:compartmentgrid="ui5.misc.util.gridvis.compartmentgrid">
 
-  <tote:Tote
-    title="{tote>/huident}"
+  <compartmentgrid:CompartmentGrid
+    title="{compartmentgrid>/huident}"
     columns="2" rows="2"
     startCorner="TopLeft"
-    selectedKey="{tote>/selectedKey}"
-    segmentPress=".onSegmentPress"
-    segments="{tote>/segments}">
-    <tote:ToteSegment
-      key="{tote>key}"
-      logPos="{tote>logPos}"
-      title="{tote>title}"
-      subtitle="{tote>subtitle}"
-      state="{tote>state}" />
-  </tote:Tote>
+    selectedKey="{compartmentgrid>/selectedKey}"
+    itemPress=".onItemPress"
+    segments="{compartmentgrid>/segments}">
+    <compartmentgrid:CompartmentGridItem
+      key="{compartmentgrid>key}"
+      logPos="{compartmentgrid>logPos}"
+      title="{compartmentgrid>title}"
+      subtitle="{compartmentgrid>subtitle}"
+      state="{compartmentgrid>state}" />
+  </compartmentgrid:CompartmentGrid>
 
 </mvc:View>
 ```
@@ -2152,61 +2152,61 @@ this.setModel(
 			{ key: "S22", logPos: 22, title: "", subtitle: "", state: "" },
 		],
 	}),
-	"tote",
+	"compartmentgrid",
 );
 ```
 
 #### Header customization
 
-The Tote header has three customization layers:
+The CompartmentGrid header has three customization layers:
 
 1. **String properties (default).** Set `title` (typically bound to the HU identifier) to get a rendered header with the default layout. `subtitle` adds a second line below. The renderer emits a `__header` div with a `__title` span and, when set, a `__subtitle` span. An empty `title` suppresses the header element entirely.
 
-2. **`headerTextAlign` property (alignment-only tweak).** When the property-based path is active, set `headerTextAlign` (a `sap.ui.core.TextAlign` value: `"Begin"`, `"Center"`, `"End"`, `"Left"`, `"Right"`, `"Initial"`) to control the text alignment. The value is applied inline as a `--ui5MiscUtilTote-headerAlign` CSS custom property. The default is `"Begin"` (RTL-safe start alignment). This property has no effect when the `header` aggregation is filled.
+2. **`headerTextAlign` property (alignment-only tweak).** When the property-based path is active, set `headerTextAlign` (a `sap.ui.core.TextAlign` value: `"Begin"`, `"Center"`, `"End"`, `"Left"`, `"Right"`, `"Initial"`) to control the text alignment. The value is applied inline as a `--ui5MiscUtilCompartmentGrid-headerAlign` CSS custom property. The default is `"Begin"` (RTL-safe start alignment). This property has no effect when the `header` aggregation is filled.
 
 3. **`header` aggregation (full content override).** When one or more controls are added to the `header` aggregation, the renderer skips the property-based path entirely and renders those controls inside the `__header` div. Use this for richer header content: a status badge alongside the title, an icon, a custom layout, and so on. The consumer's controls manage their own alignment.
 
 ```xml
-<tote:Tote title="HU-TOP-001" columns="2" rows="2" segments="{tote>/segments}">
-    <tote:header>
+<compartmentgrid:CompartmentGrid title="HU-TOP-001" columns="2" rows="2" segments="{compartmentgrid>/segments}">
+    <compartmentgrid:header>
         <Title text="HU-TOP-001" level="H4" />
         <ObjectStatus state="Success" text="Ready" />
-    </tote:header>
-    <tote:ToteSegment key="{tote>key}" logPos="{tote>logPos}" title="{tote>title}" />
-</tote:Tote>
+    </compartmentgrid:header>
+    <compartmentgrid:CompartmentGridItem key="{compartmentgrid>key}" logPos="{compartmentgrid>logPos}" title="{compartmentgrid>title}" />
+</compartmentgrid:CompartmentGrid>
 ```
 
-This three-layer pattern matches the precedent used by `ToteSegment` (string `title`/`subtitle` + `content` aggregation override) and by `AdvancedTablar` / `Tablar`.
+This three-layer pattern matches the precedent used by `CompartmentGridItem` (string `title`/`subtitle` + `content` aggregation override) and by `CellGrid` / `BasicCellGrid`.
 
-#### Control API: `Tote`
+#### Control API: `CompartmentGrid`
 
-| Property          | Type                                     | Default     | Description                                                                                                                                                        |
-| ----------------- | ---------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `width`           | `sap.ui.core.CSSSize`                    | `""`        | Width of the outer wrapper. Any CSS size; empty means the container sizes to its flex context.                                                                     |
-| `height`          | `sap.ui.core.CSSSize`                    | `""`        | Height of the outer wrapper. Any CSS size; empty means the container sizes to its flex context.                                                                    |
-| `cornerShape`     | [`CornerShape`](#cornershape)            | `"Rounded"` | Corner style. `Rounded` uses `var(--sapElement_BorderCornerRadius)`; `Sharp` zeros it. Segment corners follow the shell.                                           |
-| `columns`         | `int`                                    | `2`         | Grid columns. Hard-capped at 9; values above 9 are clamped with a console warning.                                                                                 |
-| `headerTextAlign` | `sap.ui.core.TextAlign`                  | `"Begin"`   | Alignment of the header text (property-based path only). Has no effect when `header` aggregation is filled.                                                        |
-| `rows`            | `int`                                    | `2`         | Grid rows. Hard-capped at 9; values above 9 are clamped with a console warning.                                                                                    |
-| `selectedKey`     | `string`                                 | `""`        | Key of the currently selected segment. Two-way bindable.                                                                                                           |
-| `startCorner`     | `ui5.misc.util.gridvis.tote.StartCorner` | `"TopLeft"` | Which visual corner of the rendered grid maps to LogPos 11.                                                                                                        |
-| `subtitle`        | `string`                                 | `""`        | Optional secondary label rendered below the title.                                                                                                                 |
-| `title`           | `string`                                 | `""`        | Primary label rendered in the header above the shell. Typically the handling-unit identifier in EWM scenarios. Empty value suppresses the header element entirely. |
+| Property          | Type                                                | Default     | Description                                                                                                                                                        |
+| ----------------- | --------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `width`           | `sap.ui.core.CSSSize`                               | `""`        | Width of the outer wrapper. Any CSS size; empty means the container sizes to its flex context.                                                                     |
+| `height`          | `sap.ui.core.CSSSize`                               | `""`        | Height of the outer wrapper. Any CSS size; empty means the container sizes to its flex context.                                                                    |
+| `cornerShape`     | [`CornerShape`](#cornershape)                       | `"Rounded"` | Corner style. `Rounded` uses `var(--sapElement_BorderCornerRadius)`; `Sharp` zeros it. Segment corners follow the shell.                                           |
+| `columns`         | `int`                                               | `2`         | Grid columns. Hard-capped at 9; values above 9 are clamped with a console warning.                                                                                 |
+| `headerTextAlign` | `sap.ui.core.TextAlign`                             | `"Begin"`   | Alignment of the header text (property-based path only). Has no effect when `header` aggregation is filled.                                                        |
+| `rows`            | `int`                                               | `2`         | Grid rows. Hard-capped at 9; values above 9 are clamped with a console warning.                                                                                    |
+| `selectedKey`     | `string`                                            | `""`        | Key of the currently selected segment. Two-way bindable.                                                                                                           |
+| `startCorner`     | `ui5.misc.util.gridvis.compartmentgrid.StartCorner` | `"TopLeft"` | Which visual corner of the rendered grid maps to LogPos 11.                                                                                                        |
+| `subtitle`        | `string`                                            | `""`        | Optional secondary label rendered below the title.                                                                                                                 |
+| `title`           | `string`                                            | `""`        | Primary label rendered in the header above the shell. Typically the handling-unit identifier in EWM scenarios. Empty value suppresses the header element entirely. |
 
 | Aggregation | Cardinality | Type                                                                                                     |
 | ----------- | ----------- | -------------------------------------------------------------------------------------------------------- |
 | `header`    | `0..n`      | `sap.ui.core.Control` - Custom header content. When non-empty, overrides the property-based header path. |
-| `segments`  | `0..n`      | `ui5.misc.util.gridvis.tote.ToteSegment` (default aggregation)                                           |
+| `segments`  | `0..n`      | `ui5.misc.util.gridvis.compartmentgrid.CompartmentGridItem` (default aggregation)                        |
 
 | Association      | Type                             | Description                 |
 | ---------------- | -------------------------------- | --------------------------- |
 | `ariaLabelledBy` | `sap.ui.core.Control` (multiple) | ARIA labelling passthrough. |
 
-| Event          | Cancelable | Payload                                                     | Fires when                                               |
-| -------------- | ---------- | ----------------------------------------------------------- | -------------------------------------------------------- |
-| `segmentPress` | yes        | `segment`, `key`, `previousSelectedKey`, `selectionChanged` | Click, tap, Enter, or Space on a focusable segment cell. |
+| Event       | Cancelable | Payload                                                     | Fires when                                               |
+| ----------- | ---------- | ----------------------------------------------------------- | -------------------------------------------------------- |
+| `itemPress` | yes        | `segment`, `key`, `previousSelectedKey`, `selectionChanged` | Click, tap, Enter, or Space on a focusable segment cell. |
 
-#### Segment API: `ToteSegment`
+#### Segment API: `CompartmentGridItem`
 
 | Property     | Type     | Default | Description                                                                                             |
 | ------------ | -------- | ------- | ------------------------------------------------------------------------------------------------------- |
@@ -2224,7 +2224,7 @@ This three-layer pattern matches the precedent used by `ToteSegment` (string `ti
 
 #### Enum: `StartCorner`
 
-Fully qualified name: `ui5.misc.util.gridvis.tote.StartCorner`.
+Fully qualified name: `ui5.misc.util.gridvis.compartmentgrid.StartCorner`.
 
 | Value           | Meaning                                                                         |
 | --------------- | ------------------------------------------------------------------------------- |
@@ -2239,27 +2239,27 @@ Fully qualified name: `ui5.misc.util.gridvis.tote.StartCorner`.
 
 `selectedKey` is the single source of truth for the selection state.
 
-- Two-way bindable. Setting it programmatically (for example when EWM publishes a pick-target HU identifier) rerenders the matching segment with the `ui5MiscUtilToteSegment--selected` class and `aria-selected="true"`.
-- Clicking, tapping, or activating a segment via keyboard fires `segmentPress` with payload `{ segment: ToteSegment, key: string, previousSelectedKey: string, selectionChanged: boolean }`.
-- The default action of `segmentPress` assigns the pressed segment's `key` to `selectedKey`. Consumers can call `event.preventDefault()` inside the handler to veto the assignment, which keeps `selectedKey` at its previous value.
+- Two-way bindable. Setting it programmatically (for example when EWM publishes a pick-target HU identifier) rerenders the matching segment with the `ui5MiscUtilCompartmentGridItem--selected` class and `aria-selected="true"`.
+- Clicking, tapping, or activating a segment via keyboard fires `itemPress` with payload `{ segment: CompartmentGridItem, key: string, previousSelectedKey: string, selectionChanged: boolean }`.
+- The default action of `itemPress` assigns the pressed segment's `key` to `selectedKey`. Consumers can call `event.preventDefault()` inside the handler to veto the assignment, which keeps `selectedKey` at its previous value.
 - Pressing the already-selected segment toggles the selection off: `selectedKey` returns to the empty string. The event fires with `selectionChanged: true` and `key === previousSelectedKey`; the cleared state is what `selectedKey` holds after the default action runs.
 - Setting `selectedKey` to a value that no current segment matches is silent: the stored value is kept and no segment receives the selected class or `aria-selected`. This supports late-binding scenarios where the target key is known before the segment data arrives.
-- Empty placeholder cells are not focusable and do not fire `segmentPress`.
+- Empty placeholder cells are not focusable and do not fire `itemPress`.
 
 #### Keyboard and ARIA
 
 Key behaviour:
 
-| Key           | Action                                                                                                    |
-| ------------- | --------------------------------------------------------------------------------------------------------- |
-| Tab           | Enters focus onto the first segment in visual reading order.                                              |
-| ArrowRight    | Moves focus to the spatially adjacent segment to the right.                                               |
-| ArrowLeft     | Moves focus to the spatially adjacent segment to the left.                                                |
-| ArrowDown     | Moves focus to the spatially adjacent segment below.                                                      |
-| ArrowUp       | Moves focus to the spatially adjacent segment above.                                                      |
-| Home          | Moves focus to the first segment in visual reading order.                                                 |
-| End           | Moves focus to the last segment in visual reading order.                                                  |
-| Enter / Space | Activates the focused segment: fires `segmentPress` and, if not default-prevented, updates `selectedKey`. |
+| Key           | Action                                                                                                 |
+| ------------- | ------------------------------------------------------------------------------------------------------ |
+| Tab           | Enters focus onto the first segment in visual reading order.                                           |
+| ArrowRight    | Moves focus to the spatially adjacent segment to the right.                                            |
+| ArrowLeft     | Moves focus to the spatially adjacent segment to the left.                                             |
+| ArrowDown     | Moves focus to the spatially adjacent segment below.                                                   |
+| ArrowUp       | Moves focus to the spatially adjacent segment above.                                                   |
+| Home          | Moves focus to the first segment in visual reading order.                                              |
+| End           | Moves focus to the last segment in visual reading order.                                               |
+| Enter / Space | Activates the focused segment: fires `itemPress` and, if not default-prevented, updates `selectedKey`. |
 
 Arrow navigation is span-aware: from a spanning segment, ArrowRight targets the segment whose leftmost visual column exceeds the current segment's rightmost visual column and whose row range overlaps. When no neighbour exists in a direction, focus does not move.
 
@@ -2275,64 +2275,64 @@ ARIA roles:
 
 Aggregation-content contract for the `header` slot: at least one child must contribute to the accessible name (visible text, `tooltip`, `alt`) so the region's `aria-labelledby` resolves to a non-empty string. A header filled with decorative-only icons produces an unnamed region landmark, which screen readers typically drop from the landmarks list.
 
-Screen-reader announcement of `state`: the segment's state string is emitted as a visually-hidden span appended to the cell body (`.ui5MiscUtilToteSegment__a11yText`). This works because screen readers read `listitem` content; `aria-label` on `listitem` is not reliably announced across NVDA / JAWS.
+Screen-reader announcement of `state`: the segment's state string is emitted as a visually-hidden span appended to the cell body (`.ui5MiscUtilCompartmentGridItem__a11yText`). This works because screen readers read `listitem` content; `aria-label` on `listitem` is not reliably announced across NVDA / JAWS.
 
-Implementation note: `Tote` uses the shared `NoNavigationItemDelegate` that subclasses `sap/ui/core/delegate/ItemNavigation` with the `onsap*` handlers no-oped. This retains the inherited `onfocusin` roving-tabindex mechanics. Arrow-key, Home, End, Enter, and Space handlers are implemented directly on the `Tote` control, consistent with the `AdvancedTablar` and `Tablar` patterns.
+Implementation note: `CompartmentGrid` uses the shared `NoNavigationItemDelegate` that subclasses `sap/ui/core/delegate/ItemNavigation` with the `onsap*` handlers no-oped. This retains the inherited `onfocusin` roving-tabindex mechanics. Arrow-key, Home, End, Enter, and Space handlers are implemented directly on the `CompartmentGrid` control, consistent with the `CellGrid` and `BasicCellGrid` patterns.
 
-<a id="tote-state-styling"></a>
+<a id="compartmentgrid-state-styling"></a>
 
 #### State styling
 
-`ToteSegment.state` writes `ui5MiscUtilToteSegment--{state}` on the segment cell. Defaults ship for the four lowercase ValueState names; any other string is consumer-defined and requires consumer CSS. See the [State styling contract](#state-styling-contract) for the full contract, override recipe, and the pre-1.127 fallback options.
+`CompartmentGridItem.state` writes `ui5MiscUtilCompartmentGridItem--{state}` on the segment cell. Defaults ship for the four lowercase ValueState names; any other string is consumer-defined and requires consumer CSS. See the [State styling contract](#state-styling-contract) for the full contract, override recipe, and the pre-1.127 fallback options.
 
 #### Theming overrides
 
 The shell and segments use SAP theme tokens by default and expose CSS custom
 properties so consumers can tune spacing or radius without overriding individual
 rules. Declare overrides via `manifest.json > sap.ui5.resources.css` as
-described in the [AdvancedTablar theming overrides](#theming-overrides) section.
+described in the [CellGrid theming overrides](#theming-overrides) section.
 
-| Custom property                         | Default                                                                                   |
-| --------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `--ui5MiscUtilTote-padding`             | `0.25rem`                                                                                 |
-| `--ui5MiscUtilTote-borderWidth`         | `1px`                                                                                     |
-| `--ui5MiscUtilTote-gap`                 | `0.5rem`                                                                                  |
-| `--ui5MiscUtilTote-headerGap`           | `0.5rem`                                                                                  |
-| `--ui5MiscUtilTote-headerPadding`       | `0`                                                                                       |
-| `--ui5MiscUtilTote-headerAlign`         | `start` (RTL-safe; also accepts `center`, `end`, `left`, `right`)                         |
-| `--ui5MiscUtilTote-borderRadius`        | `var(--sapElement_BorderCornerRadius)`                                                    |
-| `--ui5MiscUtilTote-titleFontSize`       | `var(--sapFontHeader6Size)`                                                               |
-| `--ui5MiscUtilTote-subtitleFontSize`    | `var(--sapFontSmallSize)`                                                                 |
-| `--ui5MiscUtilToteSegment-padding`      | `0.25rem`                                                                                 |
-| `--ui5MiscUtilToteSegment-borderRadius` | Concentric inner radius: `max(0, shell borderRadius - shell borderWidth - shell padding)` |
-| `--ui5MiscUtilToteSegment-minHeight`    | `3rem`                                                                                    |
-| `--ui5MiscUtilToteSegment-focusOutline` | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)`  |
+| Custom property                                 | Default                                                                                   |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `--ui5MiscUtilCompartmentGrid-padding`          | `0.25rem`                                                                                 |
+| `--ui5MiscUtilCompartmentGrid-borderWidth`      | `1px`                                                                                     |
+| `--ui5MiscUtilCompartmentGrid-gap`              | `0.5rem`                                                                                  |
+| `--ui5MiscUtilCompartmentGrid-headerGap`        | `0.5rem`                                                                                  |
+| `--ui5MiscUtilCompartmentGrid-headerPadding`    | `0`                                                                                       |
+| `--ui5MiscUtilCompartmentGrid-headerAlign`      | `start` (RTL-safe; also accepts `center`, `end`, `left`, `right`)                         |
+| `--ui5MiscUtilCompartmentGrid-borderRadius`     | `var(--sapElement_BorderCornerRadius)`                                                    |
+| `--ui5MiscUtilCompartmentGrid-titleFontSize`    | `var(--sapFontHeader6Size)`                                                               |
+| `--ui5MiscUtilCompartmentGrid-subtitleFontSize` | `var(--sapFontSmallSize)`                                                                 |
+| `--ui5MiscUtilCompartmentGridItem-padding`      | `0.25rem`                                                                                 |
+| `--ui5MiscUtilCompartmentGridItem-borderRadius` | Concentric inner radius: `max(0, shell borderRadius - shell borderWidth - shell padding)` |
+| `--ui5MiscUtilCompartmentGridItem-minHeight`    | `3rem`                                                                                    |
+| `--ui5MiscUtilCompartmentGridItem-focusOutline` | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)`  |
 
-Names follow `--ui5MiscUtilTote-*` for shell-level rules and `--ui5MiscUtilToteSegment-*` for per-segment rules. Set `--ui5MiscUtilToteSegment-focusOutline` to `none` from consumer CSS to disable the focus indicator; focus behavior is unchanged.
+Names follow `--ui5MiscUtilCompartmentGrid-*` for shell-level rules and `--ui5MiscUtilCompartmentGridItem-*` for per-segment rules. Set `--ui5MiscUtilCompartmentGridItem-focusOutline` to `none` from consumer CSS to disable the focus indicator; focus behavior is unchanged.
 
 Library CSS loads first, so consumer overrides win on cascade order without `!important`. For the override recipe and a runnable demo, see [demo-app README § Recipe: mute focus and hover](../demo-app/README.md#recipe-mute-focus-and-hover).
 
 #### Binding against OData V4 (EWM)
 
-`Tote` maps to `OP_HANDLINGUNIT_0001` differently from the other gridvis controls: the container represents the top-level `HandlingUnit`, and each `ToteSegment` represents one nested-HU row from `_HandlingUnitItem` (rows where `HandlingUnitTypeOfContent` is "2"). Material rows ("1") belong inside the nested HU's own representation and are not rendered as segments.
+`CompartmentGrid` maps to `OP_HANDLINGUNIT_0001` differently from the other gridvis controls: the container represents the top-level `HandlingUnit`, and each `CompartmentGridItem` represents one nested-HU row from `_HandlingUnitItem` (rows where `HandlingUnitTypeOfContent` is "2"). Material rows ("1") belong inside the nested HU's own representation and are not rendered as segments.
 
-`Tote` is read-only. All bindings are one-way except `selectedKey`, which is two-way and tracks client-side selection state only; no OData write occurs on any user gesture.
+`CompartmentGrid` is read-only. All bindings are one-way except `selectedKey`, which is two-way and tracks client-side selection state only; no OData write occurs on any user gesture.
 
-| `Tote` / `ToteSegment` property     | EWM source                                                                                                                                   |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Tote.title`                        | `HandlingUnit/HandlingUnitExternalID` (top-level HU identifier).                                                                             |
-| `Tote.columns`, `Tote.rows`         | Resolved from `HandlingUnit/PackagingMaterialType` (consumer-side). `OP_HANDLINGUNIT_0001` exposes the type, not explicit row/column counts. |
-| `Tote.selectedKey`                  | Client-side state (e.g. a `JSONModel` field). Not derived from any EWM field.                                                                |
-| `ToteSegment.key`                   | `HandlingUnitItem/HandlingUnitNestedExternalID`. Matches `Tote.selectedKey` for selection tracking.                                          |
-| `ToteSegment.logPos`                | Consumer-resolved 2-digit position (tens=row, ones=column). Not in `OP_HANDLINGUNIT_0001`; supply via CDS extension or BFF.                  |
-| `ToteSegment.columnSpan`, `rowSpan` | Consumer-resolved from packaging type or a synthetic span field. Same caveat as `logPos`.                                                    |
-| `ToteSegment.title`                 | `HandlingUnitItem/HandlingUnitNestedExternalID` or a description fetched via `_NestedHandlingUnit`.                                          |
-| `ToteSegment.subtitle`              | `_NestedHandlingUnit/GrossWeight` + `WeightUnit` via formatter.                                                                              |
-| `ToteSegment.state`                 | Same lock-flag priority as `AdvancedTablarItem.state` (see § AdvancedTablar / Binding against OData V4).                                     |
+| `CompartmentGrid` / `CompartmentGridItem` property | EWM source                                                                                                                                   |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CompartmentGrid.title`                            | `HandlingUnit/HandlingUnitExternalID` (top-level HU identifier).                                                                             |
+| `CompartmentGrid.columns`, `CompartmentGrid.rows`  | Resolved from `HandlingUnit/PackagingMaterialType` (consumer-side). `OP_HANDLINGUNIT_0001` exposes the type, not explicit row/column counts. |
+| `CompartmentGrid.selectedKey`                      | Client-side state (e.g. a `JSONModel` field). Not derived from any EWM field.                                                                |
+| `CompartmentGridItem.key`                          | `HandlingUnitItem/HandlingUnitNestedExternalID`. Matches `CompartmentGrid.selectedKey` for selection tracking.                               |
+| `CompartmentGridItem.logPos`                       | Consumer-resolved 2-digit position (tens=row, ones=column). Not in `OP_HANDLINGUNIT_0001`; supply via CDS extension or BFF.                  |
+| `CompartmentGridItem.columnSpan`, `rowSpan`        | Consumer-resolved from packaging type or a synthetic span field. Same caveat as `logPos`.                                                    |
+| `CompartmentGridItem.title`                        | `HandlingUnitItem/HandlingUnitNestedExternalID` or a description fetched via `_NestedHandlingUnit`.                                          |
+| `CompartmentGridItem.subtitle`                     | `_NestedHandlingUnit/GrossWeight` + `WeightUnit` via formatter.                                                                              |
+| `CompartmentGridItem.state`                        | Same lock-flag priority as `CellGridItem.state` (see § CellGrid / Binding against OData V4).                                                 |
 
-## Placement contract (AdvancedTablar and Tablar)
+## Placement contract (CellGrid and BasicCellGrid)
 
-Item positions in `AdvancedTablar` and `Tablar` are set explicitly by the
+Item positions in `CellGrid` and `BasicCellGrid` are set explicitly by the
 consumer through `column`, `row`, `columnSpan`, and `rowSpan`. When two
 items end up covering the same grid cells (for example because an initial
 binding delivers overlapping positions, or a programmatic `setColumn`
@@ -2360,7 +2360,7 @@ before committing:
 ```typescript
 const item = /* ... */;
 const wanted = item.getColumnSpan() + 1;
-const { fits, collidingItems } = advancedtablar.checkPlacement(
+const { fits, collidingItems } = cellgrid.checkPlacement(
     item.getColumn(),
     item.getRow(),
     wanted,
@@ -2375,9 +2375,9 @@ if (fits) {
 }
 ```
 
-#### Suggesting a nearby free cell: `findNearestFreePosition` (AdvancedTablar only)
+#### Suggesting a nearby free cell: `findNearestFreePosition` (CellGrid only)
 
-`AdvancedTablar` additionally exposes a read-only helper that suggests the nearest
+`CellGrid` additionally exposes a read-only helper that suggests the nearest
 free grid cell for an item of a given span:
 
 ```
@@ -2395,7 +2395,7 @@ argument verbatim. Consumers that want "place-at-X-or-nearby" semantics
 call this helper, inspect the result, and commit it themselves.
 
 ```typescript
-const spot = advancedtablar.findNearestFreePosition(
+const spot = cellgrid.findNearestFreePosition(
 	5,
 	4,
 	item.getColumnSpan(),
@@ -2410,14 +2410,14 @@ if (spot) {
 
 ### The `locked` property
 
-`AdvancedTablarItem.locked` and `TablarItem.locked` mark an item as exempt
+`CellGridItem.locked` and `BasicCellGridItem.locked` mark an item as exempt
 from drag-and-drop:
 
 - The item cannot be picked up (neither mouse nor keyboard). The
   `dragStart` event does not fire for locked items.
 - The item cannot be chosen as a swap-mode drop target; attempts resolve
   to the "blocked" action.
-- (AdvancedTablar only) The item cannot be displaced by a multi-item drop
+- (CellGrid only) The item cannot be displaced by a multi-item drop
   cascade. If the only viable relay path would move a locked item, the
   drop resolves to "blocked".
 - The `press` event fires. Locked means locked from DnD, not
@@ -2427,20 +2427,20 @@ The property is bindable, defaults to `false`, and is fully reversible
 at runtime. Setting `locked = true` on an item with an active keyboard
 drag cancels that drag; `dragEnd` fires during the next rendering cycle.
 
-The rendered item DOM carries `ui5MiscUtilAdvancedTablarCell--locked` or
-`ui5MiscUtilTablarCell--locked` when the property is true. The
+The rendered item DOM carries `ui5MiscUtilCellGridCell--locked` or
+`ui5MiscUtilBasicCellGridCell--locked` when the property is true. The
 library ships no default styles for these classes; consumers theme the
 lock as fits their UX. A typical minimal stylesheet:
 
 ```css
-.ui5MiscUtilAdvancedTablarCell--locked,
-.ui5MiscUtilTablarCell--locked {
+.ui5MiscUtilCellGridCell--locked,
+.ui5MiscUtilBasicCellGridCell--locked {
 	cursor: not-allowed;
 	opacity: 0.6;
 	position: relative;
 }
-.ui5MiscUtilAdvancedTablarCell--locked::after,
-.ui5MiscUtilTablarCell--locked::after {
+.ui5MiscUtilCellGridCell--locked::after,
+.ui5MiscUtilBasicCellGridCell--locked::after {
 	content: "🔒";
 	position: absolute;
 	top: 0.25rem;
@@ -2459,14 +2459,14 @@ the OpenUI5 design system.
 Two complementary mechanisms keep cells from accepting drops. They are
 not mutually exclusive; pick the one whose semantics match the rule.
 
-| Aspect                        | `dropFilter` (container property)                                                                                                                                                                                                      | `locked` placeholder item (composition pattern)                                                             |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| What it is                    | Predicate set on the AdvancedTablar / Tablar via `setDropFilter`. Receives `(draggedItem, column, row, occupyingItems, displacedPlacements?)` and returns `false` to veto a drop target. `displacedPlacements` is AdvancedTablar-only. | A regular `AdvancedTablarItem` / `TablarItem` placed at the restricted cell with `locked = true`.           |
-| Cell appearance               | Empty. Only the red drop indicator signals the rule, and only while a drag is in progress.                                                                                                                                             | The placeholder is a visible item. Consumers theme it via a custom `state` (e.g. `"noDropZone"`) and CSS.   |
-| Works on occupied cells       | Yes. The cell stays hidden behind whatever item already lives there; the filter just blocks new drops.                                                                                                                                 | No. The placeholder needs the cell free at construction time; otherwise it overlaps with the existing item. |
-| Protects against displacement | The filter only checks targets, so a multi-item swap cascade can pass through the cell.                                                                                                                                                | Yes. Locked items are also exempt from cascade displacement (`AdvancedTablar` only).                        |
-| Removable                     | Pass `null` to `setDropFilter`.                                                                                                                                                                                                        | Remove the item from the aggregation.                                                                       |
-| Best for                      | Position rules (e.g. "rows 5 and 6 are reserved batch slots"); keeping cells truly empty.                                                                                                                                              | Visible reserved zones, labelled placeholders, "out of service" cells the user should see and understand.   |
+| Aspect                        | `dropFilter` (container property)                                                                                                                                                                                                 | `locked` placeholder item (composition pattern)                                                             |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| What it is                    | Predicate set on the CellGrid / BasicCellGrid via `setDropFilter`. Receives `(draggedItem, column, row, occupyingItems, displacedPlacements?)` and returns `false` to veto a drop target. `displacedPlacements` is CellGrid-only. | A regular `CellGridItem` / `BasicCellGridItem` placed at the restricted cell with `locked = true`.          |
+| Cell appearance               | Empty. Only the red drop indicator signals the rule, and only while a drag is in progress.                                                                                                                                        | The placeholder is a visible item. Consumers theme it via a custom `state` (e.g. `"noDropZone"`) and CSS.   |
+| Works on occupied cells       | Yes. The cell stays hidden behind whatever item already lives there; the filter just blocks new drops.                                                                                                                            | No. The placeholder needs the cell free at construction time; otherwise it overlaps with the existing item. |
+| Protects against displacement | The filter only checks targets, so a multi-item swap cascade can pass through the cell.                                                                                                                                           | Yes. Locked items are also exempt from cascade displacement (`CellGrid` only).                              |
+| Removable                     | Pass `null` to `setDropFilter`.                                                                                                                                                                                                   | Remove the item from the aggregation.                                                                       |
+| Best for                      | Position rules (e.g. "rows 5 and 6 are reserved batch slots"); keeping cells truly empty.                                                                                                                                         | Visible reserved zones, labelled placeholders, "out of service" cells the user should see and understand.   |
 
 Both can also be combined: set a `dropFilter` for the strict guarantee
 and place locked placeholders at the same coordinates for the visual
@@ -2474,7 +2474,7 @@ marker. The library's drag/drop pipeline calls the filter independently
 of item presence, so the placeholder cannot accidentally become a
 target.
 
-The AdvancedTablar and Tablar pages in the demo app expose a "No-drop"
+The CellGrid and BasicCellGrid pages in the demo app expose a "No-drop"
 selector with three modes (`Off`, `dropFilter (non-visual)`,
 `Locked placeholder (visual)`) so both approaches can be compared
 side-by-side at cells `(3,3)` and `(4,3)`.
@@ -2487,8 +2487,8 @@ displaced by someone else's swap"**, keep the item unlocked and inspect
 `occupyingItems` in `dropRequested`:
 
 ```typescript
-advancedtablar.attachDropRequested((event) => {
-	const occ = event.getParameter("occupyingItems") as AdvancedTablarItem[];
+cellgrid.attachDropRequested((event) => {
+	const occ = event.getParameter("occupyingItems") as CellGridItem[];
 	if (
 		event.getParameter("action") === "swap" &&
 		occ.some((it) => it.getBindingContext()?.getProperty("pinned"))
@@ -2603,14 +2603,14 @@ The `gridvis` controls accept inputs that can violate their own structural rules
 
 Sites that surface drift through `Log.warning`:
 
-| Control                      | Component logger                                      | Trigger                                                                                                                                                              | Degradation                                                                                         |
-| ---------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `AdvancedTablar`             | `ui5.misc.util.gridvis.advancedtablar.AdvancedTablar` | Item span overflow, or an item anchor (`column` / `row`) past the explicit tracks of its frame, at render time.                                                      | Anchor clamped to the last track and span clamped to the largest fitting size; item data preserved. |
-| `Tablar`                     | `ui5.misc.util.gridvis.tablar.Tablar`                 | Item span overflow, or an item anchor (`column` / `row`) past the explicit tracks, at render time.                                                                   | Anchor clamped to the last track and span clamped to the largest fitting size; item data preserved. |
-| `Tote` (`ToteRenderer`)      | `ui5.misc.util.gridvis.tote.Tote`                     | Segment `logPos` outside 11..99 or with column 0 (multiples of 10).                                                                                                  | Segment dropped from rendering.                                                                     |
-| `Tote` (`ToteRenderer`)      | `ui5.misc.util.gridvis.tote.Tote`                     | Segment `logPos` resolves to a row/column past `columns` / `rows`.                                                                                                   | Segment dropped from rendering.                                                                     |
-| `Tote` (`ToteRenderer`)      | `ui5.misc.util.gridvis.tote.Tote`                     | Segment overlaps any prior segment.                                                                                                                                  | Both render; later in DOM order wins.                                                               |
-| `DynamicGrid` (`GridEngine`) | `ui5.misc.util.gridvis.dynamicgrid.GridEngine`        | Item position outside `[1, maxCols]` / `[1, maxRows]`, or an item overlapping an earlier claim (present item on a claimed cell, absent item on a prior absent item). | Item rejected from layout.                                                                          |
+| Control                                       | Component logger                                        | Trigger                                                                                                                                                              | Degradation                                                                                         |
+| --------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `CellGrid`                                    | `ui5.misc.util.gridvis.cellgrid.CellGrid`               | Item span overflow, or an item anchor (`column` / `row`) past the explicit tracks of its frame, at render time.                                                      | Anchor clamped to the last track and span clamped to the largest fitting size; item data preserved. |
+| `BasicCellGrid`                               | `ui5.misc.util.gridvis.basiccellgrid.BasicCellGrid`     | Item span overflow, or an item anchor (`column` / `row`) past the explicit tracks, at render time.                                                                   | Anchor clamped to the last track and span clamped to the largest fitting size; item data preserved. |
+| `CompartmentGrid` (`CompartmentGridRenderer`) | `ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid` | Segment `logPos` outside 11..99 or with column 0 (multiples of 10).                                                                                                  | Segment dropped from rendering.                                                                     |
+| `CompartmentGrid` (`CompartmentGridRenderer`) | `ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid` | Segment `logPos` resolves to a row/column past `columns` / `rows`.                                                                                                   | Segment dropped from rendering.                                                                     |
+| `CompartmentGrid` (`CompartmentGridRenderer`) | `ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid` | Segment overlaps any prior segment.                                                                                                                                  | Both render; later in DOM order wins.                                                               |
+| `DynamicGrid` (`GridEngine`)                  | `ui5.misc.util.gridvis.dynamicgrid.GridEngine`          | Item position outside `[1, maxCols]` / `[1, maxRows]`, or an item overlapping an earlier claim (present item on a claimed cell, absent item on a prior absent item). | Item rejected from layout.                                                                          |
 
 Consumer responsibility is to validate at the data layer before assigning to the control's aggregations. The patterns the library already documents apply directly:
 
@@ -2624,25 +2624,25 @@ The library does not promise an event-driven validation API. Drift is a backend 
 
 ## Data binding hazards
 
-`AdvancedTablar` (when `dragDropAutoUpdate="true"`, the default) and `Tablar` (always) commit a successful drop by calling `setColumn` / `setRow` (and `setColumnSpan` / `setRowSpan` for `AdvancedTablar` resize) imperatively on the affected items. With a `TwoWay` binding to an OData V2 or V4 model, those setters propagate to the model and queue a PATCH on the next `submitChanges` (or auto-submit) cycle. The PATCH fires before any server confirmation, so the model briefly diverges from the server: a refresh that lands while the request is in flight rolls the user's drop back; an outright server reject leaves the optimistic move stranded.
+`CellGrid` (when `dragDropAutoUpdate="true"`, the default) and `BasicCellGrid` (always) commit a successful drop by calling `setColumn` / `setRow` (and `setColumnSpan` / `setRowSpan` for `CellGrid` resize) imperatively on the affected items. With a `TwoWay` binding to an OData V2 or V4 model, those setters propagate to the model and queue a PATCH on the next `submitChanges` (or auto-submit) cycle. The PATCH fires before any server confirmation, so the model briefly diverges from the server: a refresh that lands while the request is in flight rolls the user's drop back; an outright server reject leaves the optimistic move stranded.
 
-The recommended pattern for server-confirmed flows on `AdvancedTablar`:
+The recommended pattern for server-confirmed flows on `CellGrid`:
 
 1. Set `dragDropAutoUpdate="false"`. Drop and resize commits stop calling the position setters; the control fires the `drop` / `resize` events without writing.
 2. In the `drop` handler, gate on `result.success` and call the OData mutator. Use `ODataV2ModelPromisifier` for V2; for V4, await the model's group-submit Promise.
 3. On success, write the new position back to the model. On failure, log/show the error and leave the model unchanged so the next render restores the original position.
 
 ```typescript
-import type AdvancedTablar from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablar";
-import type AdvancedTablarItem from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablarItem";
-import type { AdvancedTablar$DropEvent } from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablar";
-import type { AdvancedTablarDragResult } from "ui5/misc/util/gridvis/advancedtablar/AdvancedTablar";
+import type CellGrid from "ui5/misc/util/gridvis/cellgrid/CellGrid";
+import type CellGridItem from "ui5/misc/util/gridvis/cellgrid/CellGridItem";
+import type { CellGrid$DropEvent } from "ui5/misc/util/gridvis/cellgrid/CellGrid";
+import type { CellGridDragResult } from "ui5/misc/util/gridvis/cellgrid/CellGrid";
 
-public async onCellDrop(event: AdvancedTablar$DropEvent): Promise<void> {
-    const result = event.getParameter("result") as AdvancedTablarDragResult;
+public async onCellDrop(event: CellGrid$DropEvent): Promise<void> {
+    const result = event.getParameter("result") as CellGridDragResult;
     if (!result.success) return;
 
-    const item = event.getParameter("draggedItem") as AdvancedTablarItem;
+    const item = event.getParameter("draggedItem") as CellGridItem;
     const targetColumn = event.getParameter("targetColumn") as number;
     const targetRow = event.getParameter("targetRow") as number;
     const ctx = item.getBindingContext();
@@ -2664,18 +2664,18 @@ public async onCellDrop(event: AdvancedTablar$DropEvent): Promise<void> {
 With `dragDropAutoUpdate` at its default `true`, a successful `dropRequested` writes the new position via `setColumn` / `setRow` (and the displaced item's positions on swap). To hold the model until the server confirms, either set `dragDropAutoUpdate="false"`, or call `event.preventDefault()` synchronously inside `dropRequested`, run the mutator, and commit from your own code on success:
 
 ```typescript
-public onTablarDropRequested(event: Tablar$DropRequestedEvent): void {
+public onBasicCellGridDropRequested(event: BasicCellGrid$DropRequestedEvent): void {
     event.preventDefault(); // suppress the imperative write
-    const item = event.getParameter("draggedItem") as TablarItem;
+    const item = event.getParameter("draggedItem") as BasicCellGridItem;
     const targetColumn = event.getParameter("targetColumn") as number;
     const targetRow = event.getParameter("targetRow") as number;
-    void this._commitTablarMove(item, targetColumn, targetRow);
+    void this._commitBasicCellGridMove(item, targetColumn, targetRow);
 }
 ```
 
-`preventDefault()` must be synchronous: the cancel flag is read the moment the handler returns. Resolve any async permission check before firing the drop, or veto via `dropFilter` (which runs earlier in the drag-over loop). For `AdvancedTablar`, `dragDropAutoUpdate="false"` is the simpler shape because `drop` carries the full set of post-resolution coordinates including any `displacedPlacements`; for `Tablar`, the `dropRequested` `occupyingItems` payload exposes the displaced item so the mutator call has every value it needs.
+`preventDefault()` must be synchronous: the cancel flag is read the moment the handler returns. Resolve any async permission check before firing the drop, or veto via `dropFilter` (which runs earlier in the drag-over loop). For `CellGrid`, `dragDropAutoUpdate="false"` is the simpler shape because `drop` carries the full set of post-resolution coordinates including any `displacedPlacements`; for `BasicCellGrid`, the `dropRequested` `occupyingItems` payload exposes the displaced item so the mutator call has every value it needs.
 
-See [`AdvancedTablar`](#gridvisadvancedtablar) and [`Tablar`](#gridvistablar) for the rest of the drop / drag-end event surface.
+See [`CellGrid`](#gridviscellgrid) and [`BasicCellGrid`](#gridvisbasiccellgrid) for the rest of the drop / drag-end event surface.
 
 ## Out-of-scope features
 
@@ -2712,14 +2712,14 @@ try {
 
 Each `gridvis` control writes its `state` property onto the DOM as a CSS class suffix. The library ships default styling only for the four lowercase ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`); pass the lowercase form to hit the built-in defaults. Any other string is a consumer-defined state with no library CSS; the control emits the class on the cell, consumer CSS provides the rule.
 
-Reserved suffixes (modifiers the library emits itself; do not use as `state`): `ToteSegment`: `selected`, `empty`, `sharp`. `AdvancedTablarItem`: `sharp`, `locked`, `keyboardDragging`, `resizeAxisX`, `resizeAxisY`. `TablarItem`: `sharp`, `locked`, `keyboardDragging`.
+Reserved suffixes (modifiers the library emits itself; do not use as `state`): `CompartmentGridItem`: `selected`, `empty`, `sharp`. `CellGridItem`: `sharp`, `locked`, `keyboardDragging`, `resizeAxisX`, `resizeAxisY`. `BasicCellGridItem`: `sharp`, `locked`, `keyboardDragging`.
 
-| Control / item                          | Property | Class suffix                             | Built-in default styling                                              |
-| --------------------------------------- | -------- | ---------------------------------------- | --------------------------------------------------------------------- |
-| `AdvancedTablar` / `AdvancedTablarItem` | `state`  | `ui5MiscUtilAdvancedTablarCell--{state}` | Border + background per ValueState (see table below).                 |
-| `Tablar` / `TablarItem`                 | `state`  | `ui5MiscUtilTablarCell--{state}`         | Border + background per ValueState (same tokens as `AdvancedTablar`). |
-| `DynamicGrid` / `DynamicGridItem`       | `state`  | `ui5MiscUtilDynamicGridCell--{state}`    | Border + background per ValueState (same tokens).                     |
-| `Tote` / `ToteSegment`                  | `state`  | `ui5MiscUtilToteSegment--{state}`        | Border + background per ValueState (same tokens).                     |
+| Control / item                            | Property | Class suffix                              | Built-in default styling                                        |
+| ----------------------------------------- | -------- | ----------------------------------------- | --------------------------------------------------------------- |
+| `CellGrid` / `CellGridItem`               | `state`  | `ui5MiscUtilCellGridCell--{state}`        | Border + background per ValueState (see table below).           |
+| `BasicCellGrid` / `BasicCellGridItem`     | `state`  | `ui5MiscUtilBasicCellGridCell--{state}`   | Border + background per ValueState (same tokens as `CellGrid`). |
+| `DynamicGrid` / `DynamicGridItem`         | `state`  | `ui5MiscUtilDynamicGridCell--{state}`     | Border + background per ValueState (same tokens).               |
+| `CompartmentGrid` / `CompartmentGridItem` | `state`  | `ui5MiscUtilCompartmentGridItem--{state}` | Border + background per ValueState (same tokens).               |
 
 The four ValueState defaults reference SAP theme CSS custom properties:
 
@@ -2737,17 +2737,17 @@ The four ValueState defaults reference SAP theme CSS custom properties:
 
 ```css
 /* webapp/css/app.css: custom domain states */
-.ui5MiscUtilAdvancedTablarCell--occupied {
+.ui5MiscUtilCellGridCell--occupied {
 	border-color: var(--sapInformationBorderColor);
 	background: var(--sapInformationBackground);
 }
-.ui5MiscUtilToteSegment--picked {
+.ui5MiscUtilCompartmentGridItem--picked {
 	border-color: var(--sapErrorBorderColor);
 	background: var(--sapErrorBackground);
 }
 ```
 
-The same recipe overrides a library default: declare a rule for `ui5MiscUtilAdvancedTablarCell--warning` (or any of the four) and the library default is replaced.
+The same recipe overrides a library default: declare a rule for `ui5MiscUtilCellGridCell--warning` (or any of the four) and the library default is replaced.
 
 ### Using the library on OpenUI5 1.120-1.126
 

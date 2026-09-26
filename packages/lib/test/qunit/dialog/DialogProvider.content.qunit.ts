@@ -1006,7 +1006,7 @@ QUnit.test(
 		const bundle = Lib.getResourceBundleFor("ui5.misc.util")!;
 		view.setModel(new ResourceModel({ bundle }), "i18n");
 		const cases = [
-			["{i18n>TABLAR_DROP_MOVE}", bundle.getText("TABLAR_DROP_MOVE")],
+			["{i18n>BASICCELLGRID_DROP_MOVE}", bundle.getText("BASICCELLGRID_DROP_MOVE")],
 			[ManagedObject.escapeSettingsValue("Order {4711}") as string, "Order {4711}"],
 		];
 

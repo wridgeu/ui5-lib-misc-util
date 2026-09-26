@@ -102,7 +102,7 @@ export default class DynamicGrid extends Control {
 	// `NoNavigationItemDelegate` keeps `ItemNavigation`'s inherited
 	// `onfocusin` roving-tabindex contract while no-oping its arrow-key
 	// movement so this control's coord-driven `_navigateSpatial` stays
-	// authoritative. Mirrors the Tote pattern: ItemNavigation's grid-mode
+	// authoritative. Mirrors the CompartmentGrid pattern: ItemNavigation's grid-mode
 	// arrow logic ignores `spanX>1`/`spanY>1` items and miscounts steps,
 	// so it cannot be reused for non-uniform layouts.
 	private _itemNavigation: NoNavigationItemDelegate | undefined = undefined;
@@ -284,7 +284,7 @@ export default class DynamicGrid extends Control {
 	 * `tap` (not raw `click`) lets nested interactive controls suppress
 	 * activation by calling `oEvent.setMarked()` inside their own `ontap`,
 	 * matching the cooperative protocol used by `sap.m.ListItemBase` and the
-	 * sibling Tablar / Tote controls.
+	 * sibling BasicCellGrid / CompartmentGrid controls.
 	 */
 	ontap(oEvent: jQuery.Event & MarkedEvent): void {
 		if (oEvent.isMarked?.()) return;

@@ -122,7 +122,7 @@ export const huItem = {
 
 /**
  * The handling-unit tray service's `HandlingUnitOrientation` values, mapped
- * onto `AdvancedTablar.rotation`.
+ * onto `CellGrid.rotation`.
  *
  * The field is `Edm.String(40)` whose `sap:label` reads "HU Identification"
  * and whose `sap:quickinfo` reads "Alternative Handling Unit
@@ -138,7 +138,7 @@ const TRAY_ORIENTATIONS: Record<string, number> = {
 };
 
 /**
- * Maps a tray orientation string to the degrees `AdvancedTablar.rotation`
+ * Maps a tray orientation string to the degrees `CellGrid.rotation`
  * expects. An unknown or absent value reads as unrotated rather than
  * throwing, because a formatter runs with undefined inputs during binding
  * setup and a bad orientation should not cost the whole grid.

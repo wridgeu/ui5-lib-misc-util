@@ -22,7 +22,7 @@
 		"complexity": ["error", { "max": 15 }],
 
 		// `== null` / `!= null` is used deliberately as the "null or undefined"
-		// check (see Tote._clampDimension, Tablar._onDragStart). Every other
+		// check (see CompartmentGrid._clampDimension, BasicCellGrid._onDragStart). Every other
 		// comparison must be strict.
 		"eqeqeq": ["error", "always", { "null": "ignore" }],
 

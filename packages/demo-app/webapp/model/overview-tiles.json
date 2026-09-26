@@ -36,29 +36,29 @@
 			"target": "websocketDemo"
 		},
 		{
-			"title": "AdvancedTablar",
+			"title": "CellGrid",
 			"description": "CSS Grid with rotation, drag-and-drop, spanning",
-			"target": "gridvisAdvancedTablar"
+			"target": "gridvisCellGrid"
 		},
 		{
-			"title": "AdvancedTablar (nested stacking)",
+			"title": "CellGrid (nested stacking)",
 			"description": "Pack and unpack handling units across nested inner grids, with backend gating",
-			"target": "gridvisAdvancedTablarStacking"
+			"target": "gridvisCellGridStacking"
 		},
 		{
-			"title": "AdvancedTablar (OData V4 / EWM)",
+			"title": "CellGrid (OData V4 / EWM)",
 			"description": "V4-bound top HU with nested sub-HU and material lines, two-way drag-drop write-back",
-			"target": "gridvisAdvancedTablarV4"
+			"target": "gridvisCellGridV4"
 		},
 		{
-			"title": "Tablar",
+			"title": "BasicCellGrid",
 			"description": "CSS Grid drag-and-drop grid, no rotation or placement mode",
-			"target": "gridvisTablar"
+			"target": "gridvisBasicCellGrid"
 		},
 		{
-			"title": "Tote",
+			"title": "CompartmentGrid",
 			"description": "Logical-position segment grid with spans, start corner, and two-way key selection",
-			"target": "gridvisTote"
+			"target": "gridvisCompartmentGrid"
 		},
 		{
 			"title": "DynamicGrid",

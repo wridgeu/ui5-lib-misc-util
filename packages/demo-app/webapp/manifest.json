@@ -74,7 +74,7 @@
 					"uri": "css/gridvis-ewm-status.css"
 				},
 				{
-					"uri": "css/gridvis-advancedtablar-container.css"
+					"uri": "css/gridvis-cellgrid-container.css"
 				}
 			]
 		},
@@ -122,9 +122,9 @@
 					"useBatch": true
 				}
 			},
-			"advancedtablarLayouts": {
+			"cellGridLayouts": {
 				"type": "sap.ui.model.json.JSONModel",
-				"uri": "model/advancedtablar-layouts.json"
+				"uri": "model/cellgrid-layouts.json"
 			},
 			"tiles": {
 				"type": "sap.ui.model.json.TypedJSONModel",
@@ -167,29 +167,29 @@
 					"target": "messageBoxSequencer"
 				},
 				{
-					"name": "gridvisAdvancedTablar",
-					"pattern": "gridvis-advancedtablar",
-					"target": "gridvisAdvancedTablar"
+					"name": "gridvisCellGrid",
+					"pattern": "gridvis-cellgrid",
+					"target": "gridvisCellGrid"
 				},
 				{
-					"name": "gridvisAdvancedTablarStacking",
-					"pattern": "gridvis-advancedtablar-stacking",
-					"target": "gridvisAdvancedTablarStacking"
+					"name": "gridvisCellGridStacking",
+					"pattern": "gridvis-cellgrid-stacking",
+					"target": "gridvisCellGridStacking"
 				},
 				{
-					"name": "gridvisAdvancedTablarV4",
-					"pattern": "gridvis-advancedtablar-v4",
-					"target": "gridvisAdvancedTablarV4"
+					"name": "gridvisCellGridV4",
+					"pattern": "gridvis-cellgrid-v4",
+					"target": "gridvisCellGridV4"
 				},
 				{
-					"name": "gridvisTablar",
-					"pattern": "gridvis-tablar",
-					"target": "gridvisTablar"
+					"name": "gridvisBasicCellGrid",
+					"pattern": "gridvis-basiccellgrid",
+					"target": "gridvisBasicCellGrid"
 				},
 				{
-					"name": "gridvisTote",
-					"pattern": "gridvis-tote",
-					"target": "gridvisTote"
+					"name": "gridvisCompartmentGrid",
+					"pattern": "gridvis-compartmentgrid",
+					"target": "gridvisCompartmentGrid"
 				},
 				{
 					"name": "gridvisDynamicGrid",
@@ -248,24 +248,24 @@
 					"name": "MessageBoxSequencer",
 					"level": 2
 				},
-				"gridvisAdvancedTablar": {
-					"name": "GridvisAdvancedTablar",
+				"gridvisCellGrid": {
+					"name": "GridvisCellGrid",
 					"level": 2
 				},
-				"gridvisAdvancedTablarStacking": {
-					"name": "GridvisAdvancedTablarStacking",
+				"gridvisCellGridStacking": {
+					"name": "GridvisCellGridStacking",
 					"level": 2
 				},
-				"gridvisAdvancedTablarV4": {
-					"name": "GridvisAdvancedTablarV4",
+				"gridvisCellGridV4": {
+					"name": "GridvisCellGridV4",
 					"level": 2
 				},
-				"gridvisTablar": {
-					"name": "GridvisTablar",
+				"gridvisBasicCellGrid": {
+					"name": "GridvisBasicCellGrid",
 					"level": 2
 				},
-				"gridvisTote": {
-					"name": "GridvisTote",
+				"gridvisCompartmentGrid": {
+					"name": "GridvisCompartmentGrid",
 					"level": 2
 				},
 				"gridvisDynamicGrid": {

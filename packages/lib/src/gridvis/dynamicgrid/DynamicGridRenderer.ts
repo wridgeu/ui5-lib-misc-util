@@ -34,7 +34,7 @@ const DynamicGridRenderer = {
 	renderGridOpen(rm: RenderManager, control: DynamicGrid): void {
 		// `accessibilityState` writes `aria-labelledby` from the standard
 		// association. Accessible naming is the consumer's job via
-		// `ariaLabelledBy`, matching the convention used by AdvancedTablar.
+		// `ariaLabelledBy`, matching the convention used by CellGrid.
 		// ARIA choice: `role=list` / `role=listitem`, like the sibling gridvis
 		// renderers. The grid pattern requires `grid > row > gridcell`, which
 		// does not model spanning cells positioned absolutely.

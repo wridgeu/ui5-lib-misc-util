@@ -1,10 +1,10 @@
 /*
- * Consumer-defined AdvancedTablar state styles for EWM HU lock semantics.
+ * Consumer-defined CellGrid state styles for EWM HU lock semantics.
  *
  * The library ships defaults only for the four lowercase ValueState names
  * (success/error/warning/information). EWM lock flags are domain codes,
  * not ValueStates, so the demo defines its own --{state} modifier classes
- * that the AdvancedTablarItem state binding writes onto each cell.
+ * that the CellGridItem state binding writes onto each cell.
  *
  * The state name on each cell is computed by a formatter from the HU
  * header lock flags: EWMHUMovementChangeIsBlocked,
@@ -14,24 +14,24 @@
  * (light/dark/high-contrast) flow through automatically.
  */
 
-.ui5MiscUtilAdvancedTablarCell--MovementBlocked {
+.ui5MiscUtilCellGridCell--MovementBlocked {
 	border-color: var(--sapErrorBorderColor);
 	background: var(--sapErrorBackground);
 }
-.ui5MiscUtilAdvancedTablarCell--ContentBlocked {
+.ui5MiscUtilCellGridCell--ContentBlocked {
 	border-color: var(--sapWarningBorderColor);
 	background: var(--sapWarningBackground);
 }
-.ui5MiscUtilAdvancedTablarCell--Closed {
+.ui5MiscUtilCellGridCell--Closed {
 	border-color: var(--sapNeutralBorderColor);
 	background: var(--sapNeutralBackground);
 	opacity: 0.85;
 }
-.ui5MiscUtilAdvancedTablarCell--InStock {
+.ui5MiscUtilCellGridCell--InStock {
 	border-color: var(--sapSuccessBorderColor);
 	background: var(--sapSuccessBackground);
 }
-.ui5MiscUtilAdvancedTablarCell--Material {
+.ui5MiscUtilCellGridCell--Material {
 	border-color: var(--sapInformationBorderColor);
 	background: var(--sapInformationBackground);
 }

@@ -1,5 +1,5 @@
 /*
- * Consumer-defined AdvancedTablar / Tablar state styles.
+ * Consumer-defined CellGrid / BasicCellGrid state styles.
  *
  * The library ships defaults for the four standard sap.ui.core.ValueState
  * values (success/error/warning/information). Everything below is a
@@ -8,18 +8,18 @@
  * the rule. This file shows that pattern.
  */
 
-.ui5MiscUtilAdvancedTablarCell--occupied,
-.ui5MiscUtilTablarCell--occupied {
+.ui5MiscUtilCellGridCell--occupied,
+.ui5MiscUtilBasicCellGridCell--occupied {
 	border-color: var(--sapInformationBorderColor);
 	background: var(--sapInformationBackground);
 }
-.ui5MiscUtilAdvancedTablarCell--active,
-.ui5MiscUtilTablarCell--active {
+.ui5MiscUtilCellGridCell--active,
+.ui5MiscUtilBasicCellGridCell--active {
 	border-color: var(--sapSuccessBorderColor);
 	background: var(--sapSuccessBackground);
 }
-.ui5MiscUtilAdvancedTablarCell--blocked,
-.ui5MiscUtilTablarCell--blocked {
+.ui5MiscUtilCellGridCell--blocked,
+.ui5MiscUtilBasicCellGridCell--blocked {
 	border-color: var(--sapErrorBorderColor);
 	background: var(--sapErrorBackground);
 }
@@ -27,12 +27,12 @@
 /*
  * No-drop zone styling -consumer-side visual marker for restricted cells.
  * Used by the "Locked placeholder (visual)" no-drop scenario in both demos:
- * an AdvancedTablarItem / TablarItem with locked=true and state="noDropZone" is
+ * a CellGridItem / BasicCellGridItem with locked=true and state="noDropZone" is
  * placed at the restricted cell. The hatched background and red border
  * communicate the restriction; the locked flag prevents drag/swap/displace.
  */
-.ui5MiscUtilAdvancedTablarCell--noDropZone,
-.ui5MiscUtilTablarCell--noDropZone {
+.ui5MiscUtilCellGridCell--noDropZone,
+.ui5MiscUtilBasicCellGridCell--noDropZone {
 	background: repeating-linear-gradient(
 		45deg,
 		transparent,
@@ -45,8 +45,8 @@
 
 /* When a cell is both locked AND noDropZone (the placeholder pattern), swap
  * the lock icon for a no-drop icon so the visual signal matches the intent. */
-.ui5MiscUtilAdvancedTablarCell--locked.ui5MiscUtilAdvancedTablarCell--noDropZone::after,
-.ui5MiscUtilTablarCell--locked.ui5MiscUtilTablarCell--noDropZone::after {
+.ui5MiscUtilCellGridCell--locked.ui5MiscUtilCellGridCell--noDropZone::after,
+.ui5MiscUtilBasicCellGridCell--locked.ui5MiscUtilBasicCellGridCell--noDropZone::after {
 	content: "🚫";
 }
 
@@ -76,12 +76,12 @@
  * Demo-only styling for the locked item class. The library itself ships
  * no default styles for --locked; consumers are free to theme it.
  */
-.ui5MiscUtilAdvancedTablarCell--locked {
+.ui5MiscUtilCellGridCell--locked {
 	cursor: not-allowed;
 	opacity: 0.6;
 	position: relative;
 }
-.ui5MiscUtilAdvancedTablarCell--locked::after {
+.ui5MiscUtilCellGridCell--locked::after {
 	content: "🔒";
 	position: absolute;
 	top: 0.25rem;
@@ -91,15 +91,15 @@
 }
 
 /*
- * Demo-only styling for the locked TablarItem class. The library itself
+ * Demo-only styling for the locked BasicCellGridItem class. The library itself
  * ships no default styles for --locked.
  */
-.ui5MiscUtilTablarCell--locked {
+.ui5MiscUtilBasicCellGridCell--locked {
 	cursor: not-allowed;
 	opacity: 0.6;
 	position: relative;
 }
-.ui5MiscUtilTablarCell--locked::after {
+.ui5MiscUtilBasicCellGridCell--locked::after {
 	content: "🔒";
 	position: absolute;
 	top: 0.25rem;
@@ -137,7 +137,7 @@
 }
 
 /*
- * Demo-only mute toggle: applied to AdvancedTablar instances when the
+ * Demo-only mute toggle: applied to CellGrid instances when the
  * "Mute focus / hover" CheckBox is selected. Demonstrates the consumer-side
  * override pattern documented on the gridvis controls. The mute is
  * input-source-agnostic: keyboard focus is also hidden while the class is
@@ -150,7 +150,7 @@
  * it disappear on hover, producing the inverse of the intended effect.
  */
 .demoMuteFocusHover {
-	--ui5MiscUtilAdvancedTablarCell-focusOutline: none;
-	--ui5MiscUtilAdvancedTablarCell-restingShadow: none;
-	--ui5MiscUtilAdvancedTablarCell-hoverShadow: none;
+	--ui5MiscUtilCellGridCell-focusOutline: none;
+	--ui5MiscUtilCellGridCell-restingShadow: none;
+	--ui5MiscUtilCellGridCell-hoverShadow: none;
 }

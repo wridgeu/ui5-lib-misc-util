@@ -1,5 +1,5 @@
 /**
- * Corner-shape variants for the AdvancedTablar, Tablar, and Tote container
+ * Corner-shape variants for the CellGrid, BasicCellGrid, and CompartmentGrid container
  * surfaces and their child cells.
  *
  * `Rounded` (default) applies the active theme's element border-radius

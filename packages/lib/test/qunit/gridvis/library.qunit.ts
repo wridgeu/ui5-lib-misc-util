@@ -19,12 +19,12 @@ interface StringEnumCase {
 
 const stringEnums: StringEnumCase[] = [
 	{
-		name: "ui5.misc.util.gridvis.advancedtablar.PlacementMode",
+		name: "ui5.misc.util.gridvis.cellgrid.PlacementMode",
 		values: ["Strict", "NearestFit"],
 		rejects: ["strict", "Unknown", ""],
 	},
 	{
-		name: "ui5.misc.util.gridvis.advancedtablar.SwapMode",
+		name: "ui5.misc.util.gridvis.cellgrid.SwapMode",
 		values: ["Single", "Multi"],
 		rejects: ["single", "None"],
 	},
@@ -39,7 +39,7 @@ const stringEnums: StringEnumCase[] = [
 		rejects: ["all", "Some"],
 	},
 	{
-		name: "ui5.misc.util.gridvis.tote.StartCorner",
+		name: "ui5.misc.util.gridvis.compartmentgrid.StartCorner",
 		values: ["TopLeft", "TopRight", "BottomLeft", "BottomRight"],
 		rejects: ["Top", "Centered"],
 	},
@@ -68,19 +68,16 @@ for (const e of stringEnums) {
 	});
 }
 
-QUnit.test(
-	"ui5.misc.util.gridvis.advancedtablar.Rotation: registered numeric type",
-	(assert: Assert) => {
-		const t = DataType.getType("ui5.misc.util.gridvis.advancedtablar.Rotation");
-		assert.ok(t, "Rotation resolves");
-		for (const v of [0, 90, 180, 270]) {
-			assert.ok(t!.isValid(v), `Rotation accepts ${v}`);
-		}
-		for (const v of [45, -90, 1, 360]) {
-			assert.notOk(t!.isValid(v), `Rotation rejects ${v}`);
-		}
-	},
-);
+QUnit.test("ui5.misc.util.gridvis.cellgrid.Rotation: registered numeric type", (assert: Assert) => {
+	const t = DataType.getType("ui5.misc.util.gridvis.cellgrid.Rotation");
+	assert.ok(t, "Rotation resolves");
+	for (const v of [0, 90, 180, 270]) {
+		assert.ok(t!.isValid(v), `Rotation accepts ${v}`);
+	}
+	for (const v of [45, -90, 1, 360]) {
+		assert.notOk(t!.isValid(v), `Rotation rejects ${v}`);
+	}
+});
 
 // Lib.init falls back to a sync load, with a warning, for every dependency
 // whose library.js has not run yet, so library.ts must import them first.
@@ -120,7 +117,7 @@ QUnit.test(
 		const errorSpy = this.spy(Log, "error");
 		const bundle = Lib.getResourceBundleFor("ui5.misc.util");
 		assert.strictEqual(
-			bundle?.getText("ADVANCEDTABLAR_DROP_MOVE"),
+			bundle?.getText("CELLGRID_DROP_MOVE"),
 			"Move",
 			"base bundle text resolves",
 		);

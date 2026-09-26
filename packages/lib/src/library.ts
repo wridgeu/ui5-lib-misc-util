@@ -10,29 +10,29 @@ const thisLib = Lib.init({
 	version: "${version}",
 	dependencies: ["sap.ui.core", "sap.m", "sap.ui.layout"],
 	types: [
-		"ui5.misc.util.gridvis.advancedtablar.Rotation",
-		"ui5.misc.util.gridvis.advancedtablar.PlacementMode",
-		"ui5.misc.util.gridvis.advancedtablar.SwapMode",
+		"ui5.misc.util.gridvis.cellgrid.Rotation",
+		"ui5.misc.util.gridvis.cellgrid.PlacementMode",
+		"ui5.misc.util.gridvis.cellgrid.SwapMode",
 		"ui5.misc.util.gridvis.dynamicgrid.FillDirection",
 		"ui5.misc.util.gridvis.dynamicgrid.FillScope",
-		"ui5.misc.util.gridvis.tote.StartCorner",
+		"ui5.misc.util.gridvis.compartmentgrid.StartCorner",
 		"ui5.misc.util.gridvis.Design",
 		"ui5.misc.util.gridvis.CornerShape",
 		"ui5.misc.util.gridvis.DropAction",
 	],
 	interfaces: [],
 	controls: [
-		"ui5.misc.util.gridvis.advancedtablar.AdvancedTablar",
+		"ui5.misc.util.gridvis.cellgrid.CellGrid",
 		"ui5.misc.util.gridvis.dynamicgrid.DynamicGrid",
-		"ui5.misc.util.gridvis.tablar.Tablar",
-		"ui5.misc.util.gridvis.tote.Tote",
+		"ui5.misc.util.gridvis.basiccellgrid.BasicCellGrid",
+		"ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid",
 		"ui5.misc.util.scanner.ScannerInput",
 	],
 	elements: [
-		"ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
+		"ui5.misc.util.gridvis.cellgrid.CellGridItem",
 		"ui5.misc.util.gridvis.dynamicgrid.DynamicGridItem",
-		"ui5.misc.util.gridvis.tablar.TablarItem",
-		"ui5.misc.util.gridvis.tote.ToteSegment",
+		"ui5.misc.util.gridvis.basiccellgrid.BasicCellGridItem",
+		"ui5.misc.util.gridvis.compartmentgrid.CompartmentGridItem",
 	],
 	noLibraryCSS: false,
 }) as Record<string, unknown>;
@@ -44,10 +44,10 @@ const StartCorner = {
 	BottomRight: "BottomRight",
 };
 thisLib.StartCorner = StartCorner;
-DataType.registerEnum("ui5.misc.util.gridvis.tote.StartCorner", StartCorner);
+DataType.registerEnum("ui5.misc.util.gridvis.compartmentgrid.StartCorner", StartCorner);
 
 DataType.createType(
-	"ui5.misc.util.gridvis.advancedtablar.Rotation",
+	"ui5.misc.util.gridvis.cellgrid.Rotation",
 	{
 		isValid(v: number): boolean {
 			return v === 0 || v === 90 || v === 180 || v === 270;
@@ -61,14 +61,14 @@ const PlacementMode = {
 	NearestFit: "NearestFit",
 };
 thisLib.PlacementMode = PlacementMode;
-DataType.registerEnum("ui5.misc.util.gridvis.advancedtablar.PlacementMode", PlacementMode);
+DataType.registerEnum("ui5.misc.util.gridvis.cellgrid.PlacementMode", PlacementMode);
 
 const SwapMode = {
 	Single: "Single",
 	Multi: "Multi",
 };
 thisLib.SwapMode = SwapMode;
-DataType.registerEnum("ui5.misc.util.gridvis.advancedtablar.SwapMode", SwapMode);
+DataType.registerEnum("ui5.misc.util.gridvis.cellgrid.SwapMode", SwapMode);
 
 const FillDirection = {
 	Row: "Row",

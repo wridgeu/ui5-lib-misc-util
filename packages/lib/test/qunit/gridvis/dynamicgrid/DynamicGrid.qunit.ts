@@ -127,7 +127,7 @@ QUnit.test("renders with role=list and no grid counts", async (assert: Assert) =
 	assert.strictEqual(root.querySelector("[role='gridcell']"), null, "no gridcell descendants");
 	// `tooltip` emits the standard HTML `title` attribute (hover text).
 	// Accessible naming is the consumer's responsibility via `ariaLabelledBy`,
-	// matching the convention used by AdvancedTablar and other UI5 grid-style controls.
+	// matching the convention used by CellGrid and other UI5 grid-style controls.
 	assert.strictEqual(root.getAttribute("title"), "Playground", "title from tooltip");
 	assert.ok(root.classList.contains("ui5MiscUtilDynamicGrid"), "root class present");
 	grid.destroy();

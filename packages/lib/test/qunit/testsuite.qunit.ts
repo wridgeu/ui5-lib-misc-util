@@ -42,14 +42,14 @@ export default {
 		"focus/FocusHandler": {
 			title: "QUnit Tests for ui5.misc.util.focus.FocusHandler",
 		},
-		"gridvis/tablar/Tablar": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.tablar.Tablar",
+		"gridvis/basiccellgrid/BasicCellGrid": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.basiccellgrid.BasicCellGrid",
 		},
-		"gridvis/tablar/TablarGridHelper": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.tablar.TablarGridHelper",
+		"gridvis/basiccellgrid/BasicCellGridHelper": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.basiccellgrid.BasicCellGridHelper",
 		},
-		"gridvis/tablar/TablarItem": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.tablar.TablarItem",
+		"gridvis/basiccellgrid/BasicCellGridItem": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.basiccellgrid.BasicCellGridItem",
 		},
 		"gridvis/dynamicgrid/DynamicGrid": {
 			title: "QUnit Tests for ui5.misc.util.gridvis.dynamicgrid.DynamicGrid",
@@ -69,26 +69,26 @@ export default {
 		"gridvis/library": {
 			title: "QUnit Tests for ui5.misc.util.gridvis library registration",
 		},
-		"gridvis/advancedtablar/AdvancedTablar": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.advancedtablar.AdvancedTablar",
+		"gridvis/cellgrid/CellGrid": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.cellgrid.CellGrid",
 		},
-		"gridvis/advancedtablar/AdvancedTablarGridHelper": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.advancedtablar.AdvancedTablarGridHelper",
+		"gridvis/cellgrid/CellGridHelper": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.cellgrid.CellGridHelper",
 		},
-		"gridvis/advancedtablar/AdvancedTablarItem": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.advancedtablar.AdvancedTablarItem",
+		"gridvis/cellgrid/CellGridItem": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.cellgrid.CellGridItem",
 		},
-		"gridvis/advancedtablar/AdvancedTablarV4Binding": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.advancedtablar V4 binding round-trip",
+		"gridvis/cellgrid/CellGridV4Binding": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.cellgrid V4 binding round-trip",
 		},
-		"gridvis/tote/Tote": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.tote.Tote",
+		"gridvis/compartmentgrid/CompartmentGrid": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid",
 		},
-		"gridvis/tote/ToteGridHelper": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.tote.ToteGridHelper",
+		"gridvis/compartmentgrid/CompartmentGridHelper": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.compartmentgrid.CompartmentGridHelper",
 		},
-		"gridvis/tote/ToteSegment": {
-			title: "QUnit Tests for ui5.misc.util.gridvis.tote.ToteSegment",
+		"gridvis/compartmentgrid/CompartmentGridItem": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.compartmentgrid.CompartmentGridItem",
 		},
 		"messageBoxSequencer/MessageBoxSequencer": {
 			title: "QUnit Tests for ui5.misc.util.messageBoxSequencer.MessageBoxSequencer",

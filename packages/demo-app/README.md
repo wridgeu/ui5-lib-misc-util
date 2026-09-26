@@ -14,11 +14,11 @@ Consumer-notes hub for `ui5.misc.util`. Each section pairs with a module in [`pa
 - [focus](#focus)
 - [scanner](#scanner)
 - [gridvis/dynamicgrid](#gridvisdynamicgrid)
-- [gridvis/advancedtablar](#gridvisadvancedtablar)
-- [gridvis/advancedtablar (EWM V4)](#gridvisadvancedtablar-ewm-v4)
-- [advancedtablar > nested stacking](#advancedtablar--nested-stacking)
-- [gridvis/tablar](#gridvistablar)
-- [gridvis/tote](#gridvistote)
+- [gridvis/cellgrid](#gridviscellgrid)
+- [gridvis/cellgrid (EWM V4)](#gridviscellgrid-ewm-v4)
+- [cellgrid > nested stacking](#cellgrid--nested-stacking)
+- [gridvis/basiccellgrid](#gridvisbasiccellgrid)
+- [gridvis/compartmentgrid](#gridviscompartmentgrid)
 
 ## Running the demo
 
@@ -36,7 +36,7 @@ The mockserver-backed scenarios (OData V2 and V4 EWM handling-unit services), we
 
 **FLP sandbox** (`npm run start:flp --workspace=packages/demo-app`) uses a sibling [`ui5-flp.yaml`](ui5-flp.yaml) on SAPUI5 1.140 (because OpenUI5 does not ship `sap.ushell`, the Fiori Launchpad runtime) and routes through [`@sap-ux/preview-middleware`](https://www.npmjs.com/package/@sap-ux/preview-middleware), which generates the FLP HTML on the fly. The demo Component runs as a sandbox app under the intent `#app-preview`. This mode validates that the npm-consumed third-party dependencies (`gs1-barcode-parser-mod2`), the OData mock services, and the controls all compose correctly under the FLP routing model that ABAP-deployed apps run in.
 
-Navigation: the `Overview` landing page tiles route to each demo view. The three OData views (`MessagingOData`, `ODataPromisifier`, `GridvisAdvancedTablarV4`) are backed by the fe-mockserver services under `webapp/mockdata/{v2,v4,v4-hu}/`.
+Navigation: the `Overview` landing page tiles route to each demo view. The three OData views (`MessagingOData`, `ODataPromisifier`, `GridvisCellGridV4`) are backed by the fe-mockserver services under `webapp/mockdata/{v2,v4,v4-hu}/`.
 
 ---
 
@@ -1355,20 +1355,20 @@ The demo's state stylesheet lives at [`webapp/css/gridvis-dynamicgrid-states.css
 
 ---
 
-## gridvis/advancedtablar
+## gridvis/cellgrid
 
-`AdvancedTablar` is the feature-rich CSS-Grid control: rotation, placement modes (Strict / NearestFit), swap modes (Single / Multi), indicator overlays, `dropFilter` for position-based drop rules. The demo is a playground: scenario presets toggle the full property surface side by side, and a content-preset mode showcases rotation-aware custom content.
+`CellGrid` is the feature-rich CSS-Grid control: rotation, placement modes (Strict / NearestFit), swap modes (Single / Multi), indicator overlays, `dropFilter` for position-based drop rules. The demo is a playground: scenario presets toggle the full property surface side by side, and a content-preset mode showcases rotation-aware custom content.
 
-**Demo view:** [`view/GridvisAdvancedTablar.view.xml`](webapp/view/GridvisAdvancedTablar.view.xml) · [`controller/GridvisAdvancedTablar.controller.ts`](webapp/controller/GridvisAdvancedTablar.controller.ts)
+**Demo view:** [`view/GridvisCellGrid.view.xml`](webapp/view/GridvisCellGrid.view.xml) · [`controller/GridvisCellGrid.controller.ts`](webapp/controller/GridvisCellGrid.controller.ts)
 
-**Lib reference:** [gridvis/advancedtablar](../lib/README.md#gridvisadvancedtablar)
+**Lib reference:** [gridvis/cellgrid](../lib/README.md#gridviscellgrid)
 
-### Recipe: standard bound `AdvancedTablar`
+### Recipe: standard bound `CellGrid`
 
 Items bind column/row coordinates, spans, state, and `locked`. Container props (`columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, `rotation`, `cornerShape`, `design`, and the DnD toggles) all bind to a playground model so the demo's scenario presets can mutate them at runtime; a production app typically hard-codes most of these.
 
 ```xml
-<advancedtablar:AdvancedTablar id="demoAdvancedTablar"
+<cellgrid:CellGrid id="demoCellGrid"
     columns="{playground>/columns}" rows="{playground>/rows}"
     cellWidth="{playground>/cellWidth}" cellHeight="{playground>/cellHeight}"
     width="{playground>/width}" height="{playground>/height}"
@@ -1387,42 +1387,42 @@ Items bind column/row coordinates, spans, state, and `locked`. Container props (
     dropRequested=".onDropRequested"
     drop=".onCellDrop"
     rotateRequested=".onRotateRequested"
-    items="{advancedtablar>/items}">
-    <advancedtablar:AdvancedTablarItem
-        key="{advancedtablar>key}"
-        column="{advancedtablar>column}" row="{advancedtablar>row}"
-        columnSpan="{advancedtablar>columnSpan}" rowSpan="{advancedtablar>rowSpan}"
-        title="{advancedtablar>title}" subtitle="{advancedtablar>subtitle}"
-        state="{advancedtablar>state}"
-        locked="{advancedtablar>locked}" />
-</advancedtablar:AdvancedTablar>
+    items="{cellgrid>/items}">
+    <cellgrid:CellGridItem
+        key="{cellgrid>key}"
+        column="{cellgrid>column}" row="{cellgrid>row}"
+        columnSpan="{cellgrid>columnSpan}" rowSpan="{cellgrid>rowSpan}"
+        title="{cellgrid>title}" subtitle="{cellgrid>subtitle}"
+        state="{cellgrid>state}"
+        locked="{cellgrid>locked}" />
+</cellgrid:CellGrid>
 ```
 
-See: [`GridvisAdvancedTablar.view.xml` lines 249-283](webapp/view/GridvisAdvancedTablar.view.xml#L249-L283).
+See: [`GridvisCellGrid.view.xml` lines 249-283](webapp/view/GridvisCellGrid.view.xml#L249-L283).
 
 ### Recipe: outer shell header via properties or aggregation
 
 The playground's "Row 4" exposes `title` and `subtitle` as live inputs bound to the playground model, so you can watch the outer shell react without redrawing the grid. An empty `title` suppresses the header element entirely; any non-empty value surfaces the bold title line with the subtitle below it.
 
 ```xml
-<advancedtablar:AdvancedTablar
+<cellgrid:CellGrid
     title="{playground>/title}"
     subtitle="{playground>/subtitle}"
     ... >
   ...
-</advancedtablar:AdvancedTablar>
+</cellgrid:CellGrid>
 ```
 
-For richer header content (a status badge next to the title, icons, a custom layout), skip the properties and fill the `header` aggregation. This mirrors the pattern the `Tote` EWM panel uses: when the aggregation is non-empty, the renderer ignores the property-driven path entirely. An `ObjectStatus` in the header is the idiomatic way to communicate HU-level status; there is no shell-level `state` property because the aggregation path already covers it with proper text and a11y.
+For richer header content (a status badge next to the title, icons, a custom layout), skip the properties and fill the `header` aggregation. This mirrors the pattern the `CompartmentGrid` EWM panel uses: when the aggregation is non-empty, the renderer ignores the property-driven path entirely. An `ObjectStatus` in the header is the idiomatic way to communicate HU-level status; there is no shell-level `state` property because the aggregation path already covers it with proper text and a11y.
 
 ```xml
-<advancedtablar:AdvancedTablar ...>
-  <advancedtablar:header>
+<cellgrid:CellGrid ...>
+  <cellgrid:header>
     <Title text="HU-001" level="H4" />
     <ObjectStatus state="Success" text="Ready to ship" />
-  </advancedtablar:header>
+  </cellgrid:header>
   ...
-</advancedtablar:AdvancedTablar>
+</cellgrid:CellGrid>
 ```
 
 Accessibility contract: [lib README § Outer shell header](../lib/README.md#outer-shell-header).
@@ -1432,7 +1432,7 @@ Accessibility contract: [lib README § Outer shell header](../lib/README.md#oute
 When custom content via the `content` aggregation needs to react to the item's rotation (counter-rotate, swap layouts, adjust typography), bind `CustomData[key="rotation-aware"]` to the grid's rotation value and write a CSS rule against the resulting `data-rotation-aware` attribute. The library does not reflow content on rotation; this is the consumer-side pattern.
 
 ```xml
-<advancedtablar:AdvancedTablarItem key="dash-1" column="1" row="1" columnSpan="2" rowSpan="1" state="success">
+<cellgrid:CellGridItem key="dash-1" column="1" row="1" columnSpan="2" rowSpan="1" state="success">
     <VBox>
         <customData>
             <core:CustomData key="rotation-aware"
@@ -1442,10 +1442,10 @@ When custom content via the `content` aggregation needs to react to the item's r
         <Title text="Dashboard" level="H6" />
         <ProgressIndicator percentValue="72" displayValue="72%" state="Success" />
     </VBox>
-</advancedtablar:AdvancedTablarItem>
+</cellgrid:CellGridItem>
 ```
 
-See: [`GridvisAdvancedTablar.view.xml` lines 319-329](webapp/view/GridvisAdvancedTablar.view.xml#L319-L329).
+See: [`GridvisCellGrid.view.xml` lines 319-329](webapp/view/GridvisCellGrid.view.xml#L319-L329).
 
 ### Recipe: `dropFilter` for position-based drop rules
 
@@ -1454,60 +1454,60 @@ See: [`GridvisAdvancedTablar.view.xml` lines 319-329](webapp/view/GridvisAdvance
 The demo's "No-drop zones: dropFilter" mode installs a filter that vetoes any target inside a static set of cells:
 
 ```typescript
-const filter = (_draggedItem: AdvancedTablarItem, col: number, row: number) =>
-	!GridvisAdvancedTablar.NO_DROP_CELLS.some((c) => c.col === col && c.row === row);
-(this.byId("demoAdvancedTablar") as AdvancedTablar).setDropFilter(filter);
-(this.byId("demoAdvancedTablarCustom") as AdvancedTablar).setDropFilter(filter);
+const filter = (_draggedItem: CellGridItem, col: number, row: number) =>
+	!GridvisCellGrid.NO_DROP_CELLS.some((c) => c.col === col && c.row === row);
+(this.byId("demoCellGrid") as CellGrid).setDropFilter(filter);
+(this.byId("demoCellGridCustom") as CellGrid).setDropFilter(filter);
 ```
 
-See: [`GridvisAdvancedTablar.controller.ts` lines 299-302](webapp/controller/GridvisAdvancedTablar.controller.ts#L299-L302). The enclosing `applyNoDropMode` method at line 280 strips prior placeholders and handles the alternative "locked placeholder" mode.
+See: [`GridvisCellGrid.controller.ts` lines 299-302](webapp/controller/GridvisCellGrid.controller.ts#L299-L302). The enclosing `applyNoDropMode` method at line 280 strips prior placeholders and handles the alternative "locked placeholder" mode.
 
 ### Recipe: mute focus and hover
 
 Warehouse and handheld scenarios often want the segment / cell selection state to be the only "active" signal, with no browser focus ring or sticky `:hover` shadow competing for attention. Each gridvis control exposes per-state CSS variables; setting them to `none` from consumer CSS stops the indicator from painting. Library CSS loads first, so consumer rules win on cascade order alone, no `!important` needed. Behavior (focus moves, selection updates) is unchanged; only the visual is suppressed.
 
-`packages/demo-app/webapp/css/gridvis-states.css` (rule applied via `addStyleClass("demoMuteFocusHover")` on the AdvancedTablar instances when the toggle is selected):
+`packages/demo-app/webapp/css/gridvis-states.css` (rule applied via `addStyleClass("demoMuteFocusHover")` on the CellGrid instances when the toggle is selected):
 
 ```css
 .demoMuteFocusHover {
-	--ui5MiscUtilAdvancedTablarCell-focusOutline: none;
-	--ui5MiscUtilAdvancedTablarCell-restingShadow: none;
-	--ui5MiscUtilAdvancedTablarCell-hoverShadow: none;
+	--ui5MiscUtilCellGridCell-focusOutline: none;
+	--ui5MiscUtilCellGridCell-restingShadow: none;
+	--ui5MiscUtilCellGridCell-hoverShadow: none;
 }
 ```
 
-`AdvancedTablar` and `Tablar` cells carry an always-on baseline drop-shadow that the `:hover` rule replaces (CSS `box-shadow` is single-valued; `:hover` overrides rather than adds). Setting **only** `-hoverShadow: none` would leave the resting shadow visible at rest but make it disappear on hover, which is the inverse of "mute hover". Set `-restingShadow` and `-hoverShadow` together to flatten the cell at all times. To preserve the baseline lift but mask hover changes instead, set `-hoverShadow` to the same shadow stack as `-restingShadow`.
+`CellGrid` and `BasicCellGrid` cells carry an always-on baseline drop-shadow that the `:hover` rule replaces (CSS `box-shadow` is single-valued; `:hover` overrides rather than adds). Setting **only** `-hoverShadow: none` would leave the resting shadow visible at rest but make it disappear on hover, which is the inverse of "mute hover". Set `-restingShadow` and `-hoverShadow` together to flatten the cell at all times. To preserve the baseline lift but mask hover changes instead, set `-hoverShadow` to the same shadow stack as `-restingShadow`.
 
 The mute is input-source-agnostic. While the class is applied, keyboard Tab and arrow-key navigation also stop showing the focus ring; only use this when the deployment context (handheld, kiosk) justifies dropping the keyboard a11y indicator. Combi-device sticky-hover (where a touch tap leaves a stale mouse cursor on the cell and the `:hover` shadow keeps painting) is the canonical hover-side use case.
 
-The same per-control variable pattern applies to `Tote`, `Tablar`, and `DynamicGrid`. Each gridvis section in the lib README documents the relevant variable name(s). `Tote` and `DynamicGrid` only ship a focus variable (no hover styles).
+The same per-control variable pattern applies to `CompartmentGrid`, `BasicCellGrid`, and `DynamicGrid`. Each gridvis section in the lib README documents the relevant variable name(s). `CompartmentGrid` and `DynamicGrid` only ship a focus variable (no hover styles).
 
-Demo view: [`GridvisAdvancedTablar.view.xml`](webapp/view/GridvisAdvancedTablar.view.xml) (toolbar Row 3, "Mute focus / hover" CheckBox).
+Demo view: [`GridvisCellGrid.view.xml`](webapp/view/GridvisCellGrid.view.xml) (toolbar Row 3, "Mute focus / hover" CheckBox).
 
 ### Resize
 
-Demo view: [`view/GridvisAdvancedTablar.view.xml`](webapp/view/GridvisAdvancedTablar.view.xml). Toggle the toolbar's "Resize" checkbox to enable corner-grip dragging on every cell, or pick the **Resize** entry in the **Item layout** dropdown to load a layout that exercises the corner cases (locked-neighbour blocking, item rotation, per-item opt-out).
+Demo view: [`view/GridvisCellGrid.view.xml`](webapp/view/GridvisCellGrid.view.xml). Toggle the toolbar's "Resize" checkbox to enable corner-grip dragging on every cell, or pick the **Resize** entry in the **Item layout** dropdown to load a layout that exercises the corner cases (locked-neighbour blocking, item rotation, per-item opt-out).
 
-Cross-reference: [Lib README § gridvis/advancedtablar > Resize](../lib/README.md#resize).
+Cross-reference: [Lib README § gridvis/cellgrid > Resize](../lib/README.md#resize).
 
-The control-level toggle is a single boolean property, `resizeEnabled`. The per-item opt-out lives on `AdvancedTablarItem.resizable` (default `true`); locked items never resize regardless. The Resize layout preset combines all three: a primary drag target, a locked neighbour that blocks growth, an item rotated 90, and an opt-out item.
+The control-level toggle is a single boolean property, `resizeEnabled`. The per-item opt-out lives on `CellGridItem.resizable` (default `true`); locked items never resize regardless. The Resize layout preset combines all three: a primary drag target, a locked neighbour that blocks growth, an item rotated 90, and an opt-out item.
 
 ```xml
-<advancedtablar:AdvancedTablar id="demoAdvancedTablar"
+<cellgrid:CellGrid id="demoCellGrid"
     resizeEnabled="{playground>/resizeEnabled}"
     resizeRequested=".onResizeRequestedLog"
     resize=".onResizeLog"
-    items="{advancedtablar>/items}">
-    <advancedtablar:AdvancedTablarItem
-        key="{advancedtablar>key}"
-        column="{advancedtablar>column}" row="{advancedtablar>row}"
-        columnSpan="{advancedtablar>columnSpan}" rowSpan="{advancedtablar>rowSpan}"
-        title="{advancedtablar>title}" subtitle="{advancedtablar>subtitle}"
-        state="{advancedtablar>state}"
-        locked="{advancedtablar>locked}"
-        resizable="{advancedtablar>resizable}"
-        rotation="{advancedtablar>rotation}" />
-</advancedtablar:AdvancedTablar>
+    items="{cellgrid>/items}">
+    <cellgrid:CellGridItem
+        key="{cellgrid>key}"
+        column="{cellgrid>column}" row="{cellgrid>row}"
+        columnSpan="{cellgrid>columnSpan}" rowSpan="{cellgrid>rowSpan}"
+        title="{cellgrid>title}" subtitle="{cellgrid>subtitle}"
+        state="{cellgrid>state}"
+        locked="{cellgrid>locked}"
+        resizable="{cellgrid>resizable}"
+        rotation="{cellgrid>rotation}" />
+</cellgrid:CellGrid>
 ```
 
 Plain TwoWay bindings map an undefined model value to the property defaults (`true` / `0`). Expression bindings are one-way, so toolbar or `R`-key writes would stick on reused item clones when the layout preset changes.
@@ -1539,21 +1539,21 @@ Outside resize mode `R` rotates only without Ctrl/Cmd/Alt, so Ctrl/Cmd+R still r
 - Grid geometry (`columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, `rotation`) must be **stable during an active drag**. All six setters are guarded: changing any of them cancels an active keyboard drag or resize and discards any pending FLIP capture before applying the change. For mouse drags, release before mutating geometry.
 - Rotation swaps the item's `columnSpan`/`rowSpan` footprint but does not transform content. For rotation-aware UI use the `core:CustomData[key="rotation-aware"]` pattern above.
 - `dragDropAutoUpdate="false"` puts you in charge of committing moves. Without it `drop` fires but items do not move until your handler updates the model.
-- `AdvancedTablar` ships a swap-destination indicator overlay (enable via `showSwapDestination`) that labels displaced items' projected landing cells. Most useful under `swapMode="Multi"`.
+- `CellGrid` ships a swap-destination indicator overlay (enable via `showSwapDestination`) that labels displaced items' projected landing cells. Most useful under `swapMode="Multi"`.
 
 ---
 
-## gridvis/advancedtablar (EWM V4)
+## gridvis/cellgrid (EWM V4)
 
-AdvancedTablar bound to an OData V4 EWM handling-unit service. The demo models the pattern where one parent HU is the grid container and its `_HandlingUnitItem` navigation provides the cell items. Items are a heterogeneous mix: nested-HU lines (`HandlingUnitTypeOfContent="2"`) that expand a `_NestedHandlingUnit` sub-entity, and material lines (`HandlingUnitTypeOfContent="1"`) that carry stock data directly. A single `AdvancedTablarItem` template handles both shapes through composite bindings and formatters; no second item template is needed.
+CellGrid bound to an OData V4 EWM handling-unit service. The demo models the pattern where one parent HU is the grid container and its `_HandlingUnitItem` navigation provides the cell items. Items are a heterogeneous mix: nested-HU lines (`HandlingUnitTypeOfContent="2"`) that expand a `_NestedHandlingUnit` sub-entity, and material lines (`HandlingUnitTypeOfContent="1"`) that carry stock data directly. A single `CellGridItem` template handles both shapes through composite bindings and formatters; no second item template is needed.
 
-**Demo view:** [`view/GridvisAdvancedTablarV4.view.xml`](webapp/view/GridvisAdvancedTablarV4.view.xml) · [`controller/GridvisAdvancedTablarV4.controller.ts`](webapp/controller/GridvisAdvancedTablarV4.controller.ts)
+**Demo view:** [`view/GridvisCellGridV4.view.xml`](webapp/view/GridvisCellGridV4.view.xml) · [`controller/GridvisCellGridV4.controller.ts`](webapp/controller/GridvisCellGridV4.controller.ts)
 
-**Lib reference:** [gridvis/advancedtablar](../lib/README.md#gridvisadvancedtablar)
+**Lib reference:** [gridvis/cellgrid](../lib/README.md#gridviscellgrid)
 
 ### Recipe: panel context binding and item aggregation
 
-The parent HU is bound as the Panel's context. The AdvancedTablar's `items` binding follows `_HandlingUnitItem` from that context, keeping the HU key in one place and letting the Panel header and the grid items resolve against the same OData entity.
+The parent HU is bound as the Panel's context. The CellGrid's `items` binding follows `_HandlingUnitItem` from that context, keeping the HU key in one place and letting the Panel header and the grid items resolve against the same OData entity.
 
 ```xml
 <Panel
@@ -1562,7 +1562,7 @@ The parent HU is bound as the Panel's context. The AdvancedTablar's `items` bind
     binding="{
         path: 'v4hu>/HandlingUnit(HandlingUnitExternalID=\'HU-T-1710-001\',Warehouse=\'1710\')'
     }">
-    <advancedtablar:AdvancedTablar
+    <cellgrid:CellGrid
         id="huGrid"
         width="38rem"
         columns="4"
@@ -1573,7 +1573,7 @@ The parent HU is bound as the Panel's context. The AdvancedTablar's `items` bind
         design="Grey"
         dragDropEnabled="true"
         dragDropAutoUpdate="true"
-        title="Tablar layout"
+        title="BasicCellGrid layout"
         subtitle="Sub-HUs and material lines packed in HU-T-1710-001"
         items="{
             path: 'v4hu>_HandlingUnitItem',
@@ -1584,8 +1584,8 @@ The parent HU is bound as the Panel's context. The AdvancedTablar's `items` bind
         }"
         drop=".onHuDrop"
         dropRequested=".onHuDropRequested">
-        <advancedtablar:items>
-            <advancedtablar:AdvancedTablarItem
+        <cellgrid:items>
+            <cellgrid:CellGridItem
                 key="{v4hu>StockItemUUID}"
                 column="{ path: 'v4hu>_LayoutPosition/Column', mode: 'TwoWay' }"
                 row="{ path: 'v4hu>_LayoutPosition/Row', mode: 'TwoWay' }"
@@ -1616,12 +1616,12 @@ The parent HU is bound as the Panel's context. The AdvancedTablar's `items` bind
                     ],
                     formatter: '.formatter.huItem.locked'
                 }" />
-        </advancedtablar:items>
-    </advancedtablar:AdvancedTablar>
+        </cellgrid:items>
+    </cellgrid:CellGrid>
 </Panel>
 ```
 
-Lifted from [`view/GridvisAdvancedTablarV4.view.xml`](webapp/view/GridvisAdvancedTablarV4.view.xml) (subtitle binding omitted for brevity, see file).
+Lifted from [`view/GridvisCellGridV4.view.xml`](webapp/view/GridvisCellGridV4.view.xml) (subtitle binding omitted for brevity, see file).
 
 ### `targetType: 'any'` on composite binding parts over `Edm.Boolean` and `Edm.Decimal`
 
@@ -1633,12 +1633,12 @@ Fix: add `targetType: 'any'` to each boolean part. The V4 model then skips type 
 
 ### `dragDropAutoUpdate: true` for V4 TwoWay binding
 
-`dragDropAutoUpdate="true"` tells `AdvancedTablar` to call `setColumn` and `setRow` (and the span counterparts) on the `AdvancedTablarItem` immediately when a drop is committed. Because the coordinates are bound `TwoWay` through the `_LayoutPosition` navigation, each setter triggers a V4 PATCH against the sibling `HandlingUnitItemLayoutPosition` entity, sent through the model's default `$auto` update group, so the column/row setters of one drop go out in a single `$batch`. An application group such as `'huGroup'` has `SubmitMode.API` and needs an explicit `submitBatch`, which is why the demo does not declare one.
+`dragDropAutoUpdate="true"` tells `CellGrid` to call `setColumn` and `setRow` (and the span counterparts) on the `CellGridItem` immediately when a drop is committed. Because the coordinates are bound `TwoWay` through the `_LayoutPosition` navigation, each setter triggers a V4 PATCH against the sibling `HandlingUnitItemLayoutPosition` entity, sent through the model's default `$auto` update group, so the column/row setters of one drop go out in a single `$batch`. An application group such as `'huGroup'` has `SubmitMode.API` and needs an explicit `submitBatch`, which is why the demo does not declare one.
 
 The `result.success` guard in the `drop` handler is the complement: when a `dropRequested` handler calls `event.preventDefault()`, the control records the veto, fires `drop` with `result.success = false`, and skips the setter calls. The handler can return early without logging a misleading success entry.
 
 ```typescript
-public onHuDropRequested(event: AdvancedTablar$DropRequestedEvent): void {
+public onHuDropRequested(event: CellGrid$DropRequestedEvent): void {
     const draggedItem = event.getParameter("draggedItem");
     const occupyingItems = event.getParameter("occupyingItems") ?? [];
     const targetColumn = event.getParameter("targetColumn");
@@ -1655,11 +1655,11 @@ public onHuDropRequested(event: AdvancedTablar$DropRequestedEvent): void {
     }
 }
 
-public onHuDrop(event: AdvancedTablar$DropEvent): void {
+public onHuDrop(event: CellGrid$DropEvent): void {
     const draggedItem = event.getParameter("draggedItem");
     const targetColumn = event.getParameter("targetColumn");
     const targetRow = event.getParameter("targetRow");
-    const result = event.getParameter("result") as AdvancedTablarDragResult;
+    const result = event.getParameter("result") as CellGridDragResult;
 
     if (!result.success) return;
 
@@ -1671,31 +1671,31 @@ public onHuDrop(event: AdvancedTablar$DropEvent): void {
 }
 ```
 
-Lifted from [`controller/GridvisAdvancedTablarV4.controller.ts`](webapp/controller/GridvisAdvancedTablarV4.controller.ts) (MessageStrip wiring trimmed).
+Lifted from [`controller/GridvisCellGridV4.controller.ts`](webapp/controller/GridvisCellGridV4.controller.ts) (MessageStrip wiring trimmed).
 
 ### Recipe: EWM-status CSS for non-ValueState states
 
 The library ships default cell styles only for the four lowercase `ValueState` names (`success`, `error`, `warning`, `information`). EWM lock codes are domain states, not `ValueState` values, so the consumer defines the modifier classes the `state` binding writes onto each cell.
 
 ```css
-.ui5MiscUtilAdvancedTablarCell--MovementBlocked {
+.ui5MiscUtilCellGridCell--MovementBlocked {
 	border-color: var(--sapErrorBorderColor);
 	background: var(--sapErrorBackground);
 }
-.ui5MiscUtilAdvancedTablarCell--ContentBlocked {
+.ui5MiscUtilCellGridCell--ContentBlocked {
 	border-color: var(--sapWarningBorderColor);
 	background: var(--sapWarningBackground);
 }
-.ui5MiscUtilAdvancedTablarCell--Closed {
+.ui5MiscUtilCellGridCell--Closed {
 	border-color: var(--sapNeutralBorderColor);
 	background: var(--sapNeutralBackground);
 	opacity: 0.85;
 }
-.ui5MiscUtilAdvancedTablarCell--InStock {
+.ui5MiscUtilCellGridCell--InStock {
 	border-color: var(--sapSuccessBorderColor);
 	background: var(--sapSuccessBackground);
 }
-.ui5MiscUtilAdvancedTablarCell--Material {
+.ui5MiscUtilCellGridCell--Material {
 	border-color: var(--sapInformationBorderColor);
 	background: var(--sapInformationBackground);
 }
@@ -1705,7 +1705,7 @@ Lifted from [`webapp/css/gridvis-ewm-status.css`](webapp/css/gridvis-ewm-status.
 
 ### Recipe: single template for heterogeneous content
 
-`HandlingUnitTypeOfContent` distinguishes nested-HU lines (`"2"`) from material lines (`"1"`). Branching inside each formatter keeps the binding fully declarative without two `AdvancedTablarItem` templates or an `items` factory function.
+`HandlingUnitTypeOfContent` distinguishes nested-HU lines (`"2"`) from material lines (`"1"`). Branching inside each formatter keeps the binding fully declarative without two `CellGridItem` templates or an `items` factory function.
 
 ```typescript
 export function huState(
@@ -1757,11 +1757,11 @@ For responsive layouts where the grid must fit a variable-width container, set `
 
 ---
 
-## advancedtablar > nested stacking
+## cellgrid > nested stacking
 
-EWM-shaped pack and unpack with nested coordinate frames, bound against a read-only handling-unit service. A pallet declares an inner grid that holds cartons; a carton declares its own inner grid that holds totes. Each frame is the same control recursing: `AdvancedTablarItem` with `innerColumns > 1` or `innerRows > 1` becomes a container, and items whose `stackParentKey` names its `key` land in its inner frame. Drag-and-drop crosses frames: dragging a tote from one carton into a sibling carton, or out onto the pallet itself, fires `drop` with `action: "stack"`; only a drop onto the tray's root grid fires `action: "unstack"`. Atomic items are rejected as stack targets, and a drop that would pack a container into one of its own descendants is blocked. See [lib README § Stacking (nested HU-in-HU)](../lib/README.md#stacking-nested-hu-in-hu) for the API contract.
+EWM-shaped pack and unpack with nested coordinate frames, bound against a read-only handling-unit service. A pallet declares an inner grid that holds cartons; a carton declares its own inner grid that holds totes. Each frame is the same control recursing: `CellGridItem` with `innerColumns > 1` or `innerRows > 1` becomes a container, and items whose `stackParentKey` names its `key` land in its inner frame. Drag-and-drop crosses frames: dragging a tote from one carton into a sibling carton, or out onto the pallet itself, fires `drop` with `action: "stack"`; only a drop onto the tray's root grid fires `action: "unstack"`. Atomic items are rejected as stack targets, and a drop that would pack a container into one of its own descendants is blocked. See [lib README § Stacking (nested HU-in-HU)](../lib/README.md#stacking-nested-hu-in-hu) for the API contract.
 
-**Demo view:** [`view/GridvisAdvancedTablarStacking.view.xml`](webapp/view/GridvisAdvancedTablarStacking.view.xml) · [`controller/GridvisAdvancedTablarStacking.controller.ts`](webapp/controller/GridvisAdvancedTablarStacking.controller.ts)
+**Demo view:** [`view/GridvisCellGridStacking.view.xml`](webapp/view/GridvisCellGridStacking.view.xml) · [`controller/GridvisCellGridStacking.controller.ts`](webapp/controller/GridvisCellGridStacking.controller.ts)
 
 **Mock service:** [`mockdata/v2-hu/`](webapp/mockdata/v2-hu/) (`TraySet`, `BoxSet`, `PackOnTray`)
 
@@ -1772,7 +1772,7 @@ Keyboard gestures work inside a container: Tab to the pallet, ArrowDown to enter
 The whole tree comes from one `BoxSet` read. Nesting is a self-referential foreign key on that flat collection, which is how the reviewed service models it, and `stackParentKey` consumes it directly. No post-create pass walks or seeds anything:
 
 ```xml
-<advancedtablar:AdvancedTablar id="stackingTablar"
+<cellgrid:CellGrid id="stackingBasicCellGrid"
 	key="{v2hu>HandlingUnitUUID}"
 	columns="{v2hu>SizeX}"
 	rows="{v2hu>SizeY}"
@@ -1783,7 +1783,7 @@ The whole tree comes from one `BoxSet` read. Nesting is a self-referential forei
 	dropRequested=".onDropRequested"
 	drop=".onDrop"
 	items="{v2hu>/BoxSet}">
-	<advancedtablar:AdvancedTablarItem
+	<cellgrid:CellGridItem
 		key="{v2hu>HandlingUnitUUID}"
 		stackParentKey="{v2hu>EWMHghstLvlHandlingUnitUUID}"
 		column="{v2hu>StartPositionX}"
@@ -1796,7 +1796,7 @@ The whole tree comes from one `BoxSet` read. Nesting is a self-referential forei
 		title="{v2hu>HandlingUnitExternalID}"
 		subtitle="{v2hu>Product}"
 		tooltip="{v2hu>HandlingUnitExternalID} {v2hu>Product}" />
-</advancedtablar:AdvancedTablar>
+</cellgrid:CellGrid>
 ```
 
 Nested frames split their parent's footprint, so a carton or tote gets a fraction of a cell and its labels hit the ellipsis quickly, or show no text at all. The `tooltip` binding gives every cell the full label on hover at any depth. It doubles as the cell's accessible name, which a `listitem` does not take from its content.
@@ -1822,8 +1822,8 @@ Every entity set on this service is `sap:updatable="false"`, so the documented `
 With `dragDropAutoUpdate="false"` the control writes nothing. The handler reads the destination as a domain key, calls the function import, and refreshes the binding:
 
 ```typescript
-public onDrop(event: AdvancedTablar$DropEvent): void {
-	const result = event.getParameter("result") as AdvancedTablarDragResult | undefined;
+public onDrop(event: CellGrid$DropEvent): void {
+	const result = event.getParameter("result") as CellGridDragResult | undefined;
 	const draggedItem = event.getParameter("draggedItem");
 	const targetColumn = event.getParameter("targetColumn")!;
 	const targetRow = event.getParameter("targetRow")!;
@@ -1895,7 +1895,7 @@ Because nothing is written client-side, the grid between the drop and the refres
 `dropRequested` is the synchronous channel: `preventDefault()` blocks the gesture before any resolution is reported. The demo refuses the sealed unit as both an occupant and a destination:
 
 ```typescript
-public onDropRequested(event: AdvancedTablar$DropRequestedEvent): void {
+public onDropRequested(event: CellGrid$DropRequestedEvent): void {
 	const occupyingItems = event.getParameter("occupyingItems") ?? [];
 	const targetParent = event.getParameter("targetParent");
 
@@ -1954,20 +1954,20 @@ For the API contract, the `action` value table, and the rationale behind nested 
 
 ---
 
-## gridvis/tablar
+## gridvis/basiccellgrid
 
-`Tablar` is the simpler sibling of `AdvancedTablar`: no rotation, no `NearestFit` placement, no multi-item swap, no rotation-aware content. Drag-and-drop is available but single-item only. Reach for Tablar when you want CSS Grid + optional DnD without the feature surface (and cost) of AdvancedTablar.
+`BasicCellGrid` is the simpler sibling of `CellGrid`: no rotation, no `NearestFit` placement, no multi-item swap, no rotation-aware content. Drag-and-drop is available but single-item only. Reach for BasicCellGrid when you want CSS Grid + optional DnD without the feature surface (and cost) of CellGrid.
 
-**Demo view:** [`view/GridvisTablar.view.xml`](webapp/view/GridvisTablar.view.xml) · [`controller/GridvisTablar.controller.ts`](webapp/controller/GridvisTablar.controller.ts)
+**Demo view:** [`view/GridvisBasicCellGrid.view.xml`](webapp/view/GridvisBasicCellGrid.view.xml) · [`controller/GridvisBasicCellGrid.controller.ts`](webapp/controller/GridvisBasicCellGrid.controller.ts)
 
-**Lib reference:** [gridvis/tablar](../lib/README.md#gridvistablar)
+**Lib reference:** [gridvis/basiccellgrid](../lib/README.md#gridvisbasiccellgrid)
 
 ### Recipe: state-styled cells, property-driven
 
 Bind `state` to a model path and let the library's four default states (`success`, `error`, `warning`, `information`) handle the visuals; add CSS only for custom domain states.
 
 ```xml
-<tablar:Tablar id="demoTablar"
+<basiccellgrid:BasicCellGrid id="demoBasicCellGrid"
     columns="{playground>/columns}" rows="{playground>/rows}"
     cellWidth="{playground>/cellWidth}" cellHeight="{playground>/cellHeight}"
     width="{playground>/width}" height="{playground>/height}"
@@ -1980,68 +1980,68 @@ Bind `state` to a model path and let the library's four default states (`success
     press=".onCellPress"
     dropRequested=".onDropRequested"
     drop=".onCellDrop"
-    items="{tablar>/items}">
-    <tablar:TablarItem
-        key="{tablar>key}"
-        column="{tablar>column}" row="{tablar>row}"
-        columnSpan="{tablar>columnSpan}" rowSpan="{tablar>rowSpan}"
-        title="{tablar>title}" subtitle="{tablar>subtitle}"
-        state="{tablar>state}"
-        locked="{tablar>locked}" />
-</tablar:Tablar>
+    items="{basiccellgrid>/items}">
+    <basiccellgrid:BasicCellGridItem
+        key="{basiccellgrid>key}"
+        column="{basiccellgrid>column}" row="{basiccellgrid>row}"
+        columnSpan="{basiccellgrid>columnSpan}" rowSpan="{basiccellgrid>rowSpan}"
+        title="{basiccellgrid>title}" subtitle="{basiccellgrid>subtitle}"
+        state="{basiccellgrid>state}"
+        locked="{basiccellgrid>locked}" />
+</basiccellgrid:BasicCellGrid>
 ```
 
-See: [`GridvisTablar.view.xml` lines 190-213](webapp/view/GridvisTablar.view.xml#L190-L213).
+See: [`GridvisBasicCellGrid.view.xml` lines 190-213](webapp/view/GridvisBasicCellGrid.view.xml#L190-L213).
 
 ### Recipe: outer shell header via properties or aggregation
 
-`Tablar` exposes the same outer-shell contract as `AdvancedTablar`: property-driven (`title` / `subtitle` / `headerTextAlign`) or aggregation-driven via `header`. See [`gridvis/advancedtablar` § Recipe: outer shell header](#recipe-outer-shell-header-via-properties-or-aggregation) for the shape; the only difference is the CSS prefix (`ui5MiscUtilTablar__shell--...`).
+`BasicCellGrid` exposes the same outer-shell contract as `CellGrid`: property-driven (`title` / `subtitle` / `headerTextAlign`) or aggregation-driven via `header`. See [`gridvis/cellgrid` § Recipe: outer shell header](#recipe-outer-shell-header-via-properties-or-aggregation) for the shape; the only difference is the CSS prefix (`ui5MiscUtilBasicCellGrid__shell--...`).
 
-### Recipe: arbitrary SAPUI5 content inside `TablarItem`
+### Recipe: arbitrary SAPUI5 content inside `BasicCellGridItem`
 
-`TablarItem` has a default `content` aggregation. When non-empty, it replaces the built-in `title`/`subtitle` rendering. Useful for dashboard-style cells, progress indicators, or inline actions without needing AdvancedTablar's rotation machinery.
+`BasicCellGridItem` has a default `content` aggregation. When non-empty, it replaces the built-in `title`/`subtitle` rendering. Useful for dashboard-style cells, progress indicators, or inline actions without needing CellGrid's rotation machinery.
 
 ```xml
-<tablar:TablarItem key="dash-1" column="1" row="1" columnSpan="2" rowSpan="1" state="success">
+<basiccellgrid:BasicCellGridItem key="dash-1" column="1" row="1" columnSpan="2" rowSpan="1" state="success">
     <VBox>
         <Title text="Dashboard" level="H6" />
         <ProgressIndicator percentValue="72" displayValue="72%" state="Success" />
     </VBox>
-</tablar:TablarItem>
-<tablar:TablarItem key="action-1" column="3" row="1" columnSpan="1" rowSpan="1">
+</basiccellgrid:BasicCellGridItem>
+<basiccellgrid:BasicCellGridItem key="action-1" column="3" row="1" columnSpan="1" rowSpan="1">
     <VBox>
         <Title text="Zone A" level="H6" />
         <Button text="Inspect" press=".onItemAction('action-1')" type="Transparent" />
     </VBox>
-</tablar:TablarItem>
+</basiccellgrid:BasicCellGridItem>
 ```
 
-See: [`GridvisTablar.view.xml` lines 240-262](webapp/view/GridvisTablar.view.xml#L240-L262).
+See: [`GridvisBasicCellGrid.view.xml` lines 240-262](webapp/view/GridvisBasicCellGrid.view.xml#L240-L262).
 
-### When to prefer Tablar over AdvancedTablar
+### When to prefer BasicCellGrid over CellGrid
 
 - No rotation needed; items render in a fixed orientation.
 - Single-item swaps only (or no swaps at all).
 - No `NearestFit` placement needed; positions are always explicit.
-- You want a simpler event contract: Tablar has no `rotateRequested`, no `displacedPlacements` on `dropRequested` / `drop`, no swap destination indicator.
+- You want a simpler event contract: BasicCellGrid has no `rotateRequested`, no `displacedPlacements` on `dropRequested` / `drop`, no swap destination indicator.
 
-If any of the above are needed, reach for `AdvancedTablar`. If you also need compartmentalized-container semantics (no rearrangement, visible dividers), reach for `Tote`.
+If any of the above are needed, reach for `CellGrid`. If you also need compartmentalized-container semantics (no rearrangement, visible dividers), reach for `CompartmentGrid`.
 
 ### Known gotchas
 
-- `Tablar` auto-commits position changes on drop while `dragDropAutoUpdate` is `true` (the default). Observe via the `drop` event or two-way binding propagation.
-- `dropFilter` signature differs from `AdvancedTablar`: `(draggedItem, col, row, occupyingItems) => boolean`. Tablar has no cascade, so no `displacedPlacements` parameter.
-- CSS variable namespace is `--ui5MiscUtilTablar-*` / `--ui5MiscUtilTablarCell-*`, distinct from AdvancedTablar's `--ui5MiscUtilAdvancedTablar-*`.
+- `BasicCellGrid` auto-commits position changes on drop while `dragDropAutoUpdate` is `true` (the default). Observe via the `drop` event or two-way binding propagation.
+- `dropFilter` signature differs from `CellGrid`: `(draggedItem, col, row, occupyingItems) => boolean`. BasicCellGrid has no cascade, so no `displacedPlacements` parameter.
+- CSS variable namespace is `--ui5MiscUtilBasicCellGrid-*` / `--ui5MiscUtilBasicCellGridCell-*`, distinct from CellGrid's `--ui5MiscUtilCellGrid-*`.
 
 ---
 
-## gridvis/tote
+## gridvis/compartmentgrid
 
-`Tote` visualizes a handling unit as a segmented grid of compartments. Each compartment renders as a `ToteSegment` placed by its `logPos` (2-digit SAP EWM coordinate; tens digit is the row, ones digit is the column). Selection is tracked in `selectedKey`; pressing an already-selected segment toggles it off. The demo has two playgrounds side by side: a generic one driven by property bindings and an EWM-flavoured one with a custom header and a four-corner fragment for segment content.
+`CompartmentGrid` visualizes a handling unit as a segmented grid of compartments. Each compartment renders as a `CompartmentGridItem` placed by its `logPos` (2-digit SAP EWM coordinate; tens digit is the row, ones digit is the column). Selection is tracked in `selectedKey`; pressing an already-selected segment toggles it off. The demo has two playgrounds side by side: a generic one driven by property bindings and an EWM-flavoured one with a custom header and a four-corner fragment for segment content.
 
-**Demo view:** [`view/GridvisTote.view.xml`](webapp/view/GridvisTote.view.xml) · [`controller/GridvisTote.controller.ts`](webapp/controller/GridvisTote.controller.ts) · [`fragment/ToteSegmentMaterialContent.fragment.xml`](webapp/fragment/ToteSegmentMaterialContent.fragment.xml)
+**Demo view:** [`view/GridvisCompartmentGrid.view.xml`](webapp/view/GridvisCompartmentGrid.view.xml) · [`controller/GridvisCompartmentGrid.controller.ts`](webapp/controller/GridvisCompartmentGrid.controller.ts) · [`fragment/CompartmentGridItemMaterialContent.fragment.xml`](webapp/fragment/CompartmentGridItemMaterialContent.fragment.xml)
 
-**Lib reference:** [gridvis/tote](../lib/README.md#gridvistote)
+**Lib reference:** [gridvis/compartmentgrid](../lib/README.md#gridviscompartmentgrid)
 
 ### Recipe: four-corner fragment layout inside a segment
 
@@ -2063,35 +2063,35 @@ Use a column `FlexBox` with `justifyContent="SpaceBetween"` and `height="100%"` 
 </FlexBox>
 ```
 
-See: [`ToteSegmentMaterialContent.fragment.xml` lines 23-35](webapp/fragment/ToteSegmentMaterialContent.fragment.xml#L23-L35).
+See: [`CompartmentGridItemMaterialContent.fragment.xml` lines 23-35](webapp/fragment/CompartmentGridItemMaterialContent.fragment.xml#L23-L35).
 
 ### Recipe: header aggregation override
 
-Setting `title` / `subtitle` on `Tote` gets you the default property-based header. When you need richer header content (a status badge alongside the title, an icon, a custom layout), fill the `header` aggregation and the renderer skips the property-based path entirely. The consumer's controls manage their own alignment.
+Setting `title` / `subtitle` on `CompartmentGrid` gets you the default property-based header. When you need richer header content (a status badge alongside the title, an icon, a custom layout), fill the `header` aggregation and the renderer skips the property-based path entirely. The consumer's controls manage their own alignment.
 
 ```xml
-<tote:Tote id="demo-tote-ewm"
+<compartmentgrid:CompartmentGrid id="demo-compartmentgrid-ewm"
     columns="{ewm>/columns}"
     rows="{ewm>/rows}"
     segments="{ewm>/segments}">
-    <tote:header>
+    <compartmentgrid:header>
         <Title text="{ewm>/huident}" level="H4" />
         <ObjectStatus state="Success" text="Ready to ship" />
-    </tote:header>
-    <tote:ToteSegment
+    </compartmentgrid:header>
+    <compartmentgrid:CompartmentGridItem
         key="{ewm>huident}" logPos="{ewm>logPos}"
         columnSpan="{ewm>columnSpan}" rowSpan="{ewm>rowSpan}" />
-</tote:Tote>
+</compartmentgrid:CompartmentGrid>
 ```
 
-See: [`GridvisTote.view.xml` lines 138-163](webapp/view/GridvisTote.view.xml#L138-L163).
+See: [`GridvisCompartmentGrid.view.xml` lines 138-163](webapp/view/GridvisCompartmentGrid.view.xml#L138-L163).
 
 ### Recipe: toggle-off selection feedback
 
-`segmentPress` fires on both select and deselect. Compare `key` against `previousSelectedKey` to detect the toggle-off path and surface appropriate feedback.
+`itemPress` fires on both select and deselect. Compare `key` against `previousSelectedKey` to detect the toggle-off path and surface appropriate feedback.
 
 ```typescript
-public onSegmentPress(event: Tote$SegmentPressEvent): void {
+public onItemPress(event: CompartmentGrid$ItemPressEvent): void {
     const key = event.getParameter("key");
     const segment = event.getParameter("segment");
     const previousSelectedKey = event.getParameter("previousSelectedKey");
@@ -2101,12 +2101,12 @@ public onSegmentPress(event: Tote$SegmentPressEvent): void {
 }
 ```
 
-See: [`GridvisTote.controller.ts` lines 293-304](webapp/controller/GridvisTote.controller.ts#L293-L304).
+See: [`GridvisCompartmentGrid.controller.ts` lines 293-304](webapp/controller/GridvisCompartmentGrid.controller.ts#L293-L304).
 
 ### Known gotchas
 
-- **Responsive sizing prefers `renderType="Bare"` on wrapping FlexBoxes.** A default-renderType FlexBox wrapper around a `Tote` injects a `.sapMFlexItem` div sized to content, which breaks the `max-width: 100%` chain and the Tote stops shrinking with the viewport. `Bare` skips the wrapper and the chain holds.
+- **Responsive sizing prefers `renderType="Bare"` on wrapping FlexBoxes.** A default-renderType FlexBox wrapper around a `CompartmentGrid` injects a `.sapMFlexItem` div sized to content, which breaks the `max-width: 100%` chain and the CompartmentGrid stops shrinking with the viewport. `Bare` skips the wrapper and the chain holds.
 - Pressing an already-selected segment toggles the selection off: `selectedKey` returns to the empty string. `selectionChanged` is `true`; the handler sees `key === previousSelectedKey`.
 - Setting `selectedKey` to a value that no current segment matches is silent: the stored value is kept and no segment receives the selected class. This supports late-binding scenarios where the target key is known before the segment data arrives.
-- `Tote`'s `header` aggregation is sized for identity content (titles, status badges, icons). For toolbars (action buttons, search inputs, multi-control layouts), wrap the Tote in `sap.m.Panel` and use its `headerToolbar` aggregation.
+- `CompartmentGrid`'s `header` aggregation is sized for identity content (titles, status badges, icons). For toolbars (action buttons, search inputs, multi-control layouts), wrap the CompartmentGrid in `sap.m.Panel` and use its `headerToolbar` aggregation.
 - `columns` and `rows` hard-cap at 9: values above 9 are clamped with a console warning. `logPos` outside the 11..99 range (or with a 0 in the ones place) is rejected, not clamped: the segment is not placed.

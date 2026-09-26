@@ -1,5 +1,5 @@
 /**
- * The outcome a drag gesture resolves to on AdvancedTablar/Tablar, surfaced
+ * The outcome a drag gesture resolves to on CellGrid/BasicCellGrid, surfaced
  * as the `action` parameter of `dropRequested` and `drop`.
  *
  * `"swap"` is only reachable with `dropSwapEnabled` set; `"blocked"` covers an
@@ -8,8 +8,8 @@
  * the value deliberately differ.
  *
  * `"stack"` and `"unstack"` cross coordinate frames and are only reachable on
- * AdvancedTablar with stacking enabled: `"stack"` drops into a container
- * item's inner grid, `"unstack"` drops back out into the root grid. Tablar
+ * CellGrid with stacking enabled: `"stack"` drops into a container
+ * item's inner grid, `"unstack"` drops back out into the root grid. BasicCellGrid
  * resolves neither.
  *
  * Registered as a UI5 enum in library.ts via DataType.registerEnum(). Access

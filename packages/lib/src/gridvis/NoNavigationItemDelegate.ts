@@ -6,7 +6,7 @@ import ItemNavigation from "sap/ui/core/delegate/ItemNavigation";
  * handlers, so the host control's own span- and rotation-aware
  * `onsap*` handlers stay authoritative.
  *
- * Used by gridvis controls (`AdvancedTablar`, `Tablar`, `Tote`) which
+ * Used by gridvis controls (`CellGrid`, `BasicCellGrid`, `CompartmentGrid`) which
  * need ItemNavigation's tabindex management on the focusable cells but
  * implement their own movement semantics (span-aware skipping, rotation
  * remapping, segment ordering) on top of the same DOM.
