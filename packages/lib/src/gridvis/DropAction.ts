@@ -3,9 +3,9 @@
  * as the `action` parameter of `dropRequested` and `drop`.
  *
  * `"Swap"` is only reachable with `dropSwapEnabled` set; `"Blocked"` covers an
- * occupied target, a non-displaceable occupant and a `dropFilter` veto alike. The drop
- * indicator paints `"Move"` through its `--valid` class, so the CSS suffix and
- * the value deliberately differ.
+ * occupied target, a non-displaceable occupant and a `dropFilter` veto alike.
+ * The drop indicator paints `"Move"` through its `--valid` class, so the CSS
+ * suffix and the value deliberately differ.
  *
  * `"Nest"` and `"Unnest"` cross coordinate frames and are only reachable on
  * CellGrid with nesting enabled: `"Nest"` drops into a container

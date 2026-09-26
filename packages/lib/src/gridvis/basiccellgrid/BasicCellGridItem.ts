@@ -4,8 +4,8 @@ import UI5Element, { type MetadataOptions } from "sap/ui/core/Element";
  * A grid cell element for the {@link ui5.misc.util.gridvis.basiccellgrid.BasicCellGrid BasicCellGrid}
  * control. Carries its 1-based grid position (`column`, `row`), span
  * (`columnSpan`, `rowSpan`), display fields (`title`, `subtitle`, `state`),
- * the `movable` / `displaceable` drag-and-drop opt-outs, and an optional `content` aggregation
- * for arbitrary nested controls. Does not render its own DOM; the parent
+ * the `movable` / `displaceable` drag-and-drop opt-outs, and an optional
+ * `content` aggregation for arbitrary nested controls. Does not render its own DOM; the parent
  * BasicCellGrid's renderer handles all rendering.
  *
  * @namespace ui5.misc.util.gridvis.basiccellgrid
