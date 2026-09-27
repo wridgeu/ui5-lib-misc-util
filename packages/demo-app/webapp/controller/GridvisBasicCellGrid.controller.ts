@@ -793,9 +793,7 @@ export default class GridvisBasicCellGrid extends BaseController {
 
 	public onResetLayout(): void {
 		const basicCellGridModel = this.getView()!.getModel("basiccellgrid") as JSONModel;
-		basicCellGridModel.loadData(
-			sap.ui.require.toUrl("demo/util/app/model/basicCellGridData.json"),
-		);
+		basicCellGridModel.loadData(sap.ui.require.toUrl("demo/util/app/model/basicCellGridData.json"));
 
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
 		playgroundModel.setData({ ...GridvisBasicCellGrid.PLAYGROUND_DEFAULTS }, true);

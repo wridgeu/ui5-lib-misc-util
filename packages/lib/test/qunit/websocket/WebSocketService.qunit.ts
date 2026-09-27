@@ -407,9 +407,7 @@ QUnit.test(
 
 			assert.ok(closeSpy.calledOnce, "'close' event fired");
 			assert.strictEqual(
-				(
-					closeSpy.firstCall.args[0] as { getParameters(): { code: number } }
-				).getParameters().code,
+				(closeSpy.firstCall.args[0] as { getParameters(): { code: number } }).getParameters().code,
 				1000,
 			);
 			assert.ok(scheduleSpy.notCalled, "retry.schedule NOT called for normal close");
@@ -426,9 +424,7 @@ QUnit.test(
 		try {
 			const closeSpy = this.spy();
 			service.attachClose(closeSpy);
-			const scheduleSpy = this.stub(internals(service)._retryStrategy, "schedule").returns(
-				true,
-			);
+			const scheduleSpy = this.stub(internals(service)._retryStrategy, "schedule").returns(true);
 
 			internals(service)._onClose(makeCloseEvent(service, { code: "1006" }));
 
@@ -488,11 +484,7 @@ QUnit.test(
 
 			internals(service)._onOpen();
 
-			assert.strictEqual(
-				internals(service)._stableTimer,
-				null,
-				"no dangling stability timer",
-			);
+			assert.strictEqual(internals(service)._stableTimer, null, "no dangling stability timer");
 		} finally {
 			service.destroy();
 		}
@@ -628,11 +620,7 @@ QUnit.test(
 
 				assert.ok(openSpy.notCalled, "no synthetic open fired for orphan socket");
 				assert.ok(resetSpy.notCalled, "no stray retry reset after close");
-				assert.strictEqual(
-					internals(service)._stableTimer,
-					null,
-					"no dangling stability timer",
-				);
+				assert.strictEqual(internals(service)._stableTimer, null, "no dangling stability timer");
 			} finally {
 				service.destroy();
 			}
@@ -755,18 +743,12 @@ QUnit.test(
 
 			assert.strictEqual(internals(service)._closed, true);
 			assert.ok(resetSpy.calledOnce, "retry.reset called");
-			assert.ok(
-				retryResetSpy.calledOnce,
-				"retryReset fires on the active-to-idle transition",
-			);
+			assert.ok(retryResetSpy.calledOnce, "retryReset fires on the active-to-idle transition");
 			assert.ok(mockSocket.close.calledOnce);
 			assert.ok(mockSocket.detachOpen.calledOnce, "detachOpen called on abandoned socket");
 			assert.ok(mockSocket.detachError.calledOnce, "detachError called on abandoned socket");
 			assert.ok(mockSocket.detachClose.calledOnce, "detachClose called on abandoned socket");
-			assert.ok(
-				mockSocket.detachMessage.calledOnce,
-				"detachMessage called on abandoned socket",
-			);
+			assert.ok(mockSocket.detachMessage.calledOnce, "detachMessage called on abandoned socket");
 			assert.strictEqual(internals(service)._socket, null);
 		} finally {
 			service.destroy();
@@ -971,9 +953,7 @@ QUnit.test(
 			const maxAttemptsCalls = warningStub
 				.getCalls()
 				.filter(
-					(c) =>
-						typeof c.args[0] === "string" &&
-						c.args[0].includes("max reconnect attempts"),
+					(c) => typeof c.args[0] === "string" && c.args[0].includes("max reconnect attempts"),
 				);
 			assert.strictEqual(
 				maxAttemptsCalls.length,
@@ -1029,10 +1009,7 @@ QUnit.test(
 				sinon.stub(internals(service)._retryStrategy, "schedule").returns(true);
 				internals(service)._onClose(makeCloseEvent(service, { code: "1006" }));
 				clock.tick(2000);
-				assert.ok(
-					resetSpy.notCalled,
-					"stability timer cancelled by close; reset never fires",
-				);
+				assert.ok(resetSpy.notCalled, "stability timer cancelled by close; reset never fires");
 			} finally {
 				service.destroy();
 			}
@@ -1116,9 +1093,7 @@ QUnit.test(
 	function (this: { stub: sinon.SinonStubStatic }, assert: Assert) {
 		const service = new WebSocketService();
 		try {
-			const scheduleSpy = this.stub(internals(service)._retryStrategy, "schedule").returns(
-				true,
-			);
+			const scheduleSpy = this.stub(internals(service)._retryStrategy, "schedule").returns(true);
 			// Simulate the "consumer reconnects from inside the close handler"
 			// pattern: the listener re-binds _socket non-null, mimicking what a
 			// reactive setupConnection(otherUrl) would do.
@@ -1131,10 +1106,7 @@ QUnit.test(
 
 			internals(service)._onClose(makeCloseEvent(service, { code: "1006" }));
 
-			assert.ok(
-				scheduleSpy.notCalled,
-				"no retry scheduled when listener already re-bound socket",
-			);
+			assert.ok(scheduleSpy.notCalled, "no retry scheduled when listener already re-bound socket");
 		} finally {
 			internals(service)._socket = null;
 			service.destroy();
@@ -1307,9 +1279,7 @@ QUnit.test(
 			});
 			try {
 				internals(service)._socket = { send: sinon.spy(), close: sinon.spy() };
-				const scheduleSpy = sinon
-					.stub(internals(service)._retryStrategy, "schedule")
-					.returns(true);
+				const scheduleSpy = sinon.stub(internals(service)._retryStrategy, "schedule").returns(true);
 
 				internals(service)._onOpen();
 				clock.tick(2001); // watchdog expires, socket.close() sends 1000
@@ -1355,9 +1325,7 @@ QUnit.test(
 				// Consumer reconnects; the new socket closes normally.
 				internals(service)._socket = { send: sinon.spy(), close: sinon.spy() };
 				internals(service)._closed = false;
-				const scheduleSpy = sinon
-					.stub(internals(service)._retryStrategy, "schedule")
-					.returns(true);
+				const scheduleSpy = sinon.stub(internals(service)._retryStrategy, "schedule").returns(true);
 				internals(service)._onClose(makeCloseEvent(service, { code: "1000" }));
 
 				assert.ok(scheduleSpy.notCalled, "normal close of the new socket does not retry");
@@ -1393,10 +1361,7 @@ QUnit.test(
 				internals(service)._onOpen();
 				clock.tick(3500);
 
-				assert.ok(
-					mockSocket.close.notCalled,
-					"healthy idle socket not closed by the watchdog",
-				);
+				assert.ok(mockSocket.close.notCalled, "healthy idle socket not closed by the watchdog");
 			} finally {
 				internals(service)._socket = null;
 				service.destroy();

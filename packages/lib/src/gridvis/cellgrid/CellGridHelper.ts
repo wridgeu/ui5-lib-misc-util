@@ -610,11 +610,7 @@ export function findMultiItemDisplacement(
 		.map((item, originalIndex) => {
 			const spans = item.getEffectiveSpans();
 			const area = spans.columnSpan * spans.rowSpan;
-			const distToSource = manhattanToRect(
-				item.getColumn(),
-				item.getRow(),
-				draggedSourceRect,
-			);
+			const distToSource = manhattanToRect(item.getColumn(), item.getRow(), draggedSourceRect);
 			return { item, spans, area, distToSource, originalIndex };
 		})
 		// The map above just allocated this array and nothing else aliases it,
@@ -624,9 +620,7 @@ export function findMultiItemDisplacement(
 		// oxlint-disable-next-line unicorn/no-array-sort
 		.sort(
 			(a, b) =>
-				b.area - a.area ||
-				a.distToSource - b.distToSource ||
-				a.originalIndex - b.originalIndex,
+				b.area - a.area || a.distToSource - b.distToSource || a.originalIndex - b.originalIndex,
 		);
 
 	if (placementMode === "Strict") {
@@ -695,11 +689,7 @@ function tileIntoSourceRect(
 		const { item, spans } = o;
 		let chosen: { column: number; row: number } | null = null;
 		outer: for (let r = source.row; r <= source.row + source.rowSpan - spans.rowSpan; r++) {
-			for (
-				let c = source.column;
-				c <= source.column + source.columnSpan - spans.columnSpan;
-				c++
-			) {
+			for (let c = source.column; c <= source.column + source.columnSpan - spans.columnSpan; c++) {
 				if (overlapsPlaced(c, r, spans.columnSpan, spans.rowSpan, placed)) continue;
 				if (overlapsRect(c, r, spans.columnSpan, spans.rowSpan, draggedNewRect)) continue;
 				chosen = { column: c, row: r };

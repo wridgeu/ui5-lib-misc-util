@@ -600,11 +600,7 @@ QUnit.test(
 
 		// Simulate render: element still not focusable → re-attach.
 		attachedDelegates[0].onAfterRendering();
-		assert.strictEqual(
-			attachedDelegates.length,
-			2,
-			"second delegate attached after first render",
-		);
+		assert.strictEqual(attachedDelegates.length, 2, "second delegate attached after first render");
 		assert.strictEqual(
 			removedDelegates.length,
 			1,
@@ -624,11 +620,7 @@ QUnit.test(
 			2,
 			"second delegate was removed before the third was attached",
 		);
-		assert.strictEqual(
-			removedDelegates[1],
-			attachedDelegates[1],
-			"second-cycle removal is exact",
-		);
+		assert.strictEqual(removedDelegates[1], attachedDelegates[1], "second-cycle removal is exact");
 
 		// Now the element becomes focusable and the next render completes.
 		el.isFocusable = () => true;

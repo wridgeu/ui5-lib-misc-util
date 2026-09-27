@@ -388,20 +388,14 @@ export default class WebSocketService extends EventProvider {
 	/**
 	 * Attaches a handler to the `open` event.
 	 */
-	public attachOpen(
-		handler: (event: WebSocketService$OpenEvent) => void,
-		listener?: object,
-	): this {
+	public attachOpen(handler: (event: WebSocketService$OpenEvent) => void, listener?: object): this {
 		this.attachEvent("open", handler, listener);
 		return this;
 	}
 	/**
 	 * Detaches a handler from the `open` event.
 	 */
-	public detachOpen(
-		handler: (event: WebSocketService$OpenEvent) => void,
-		listener?: object,
-	): this {
+	public detachOpen(handler: (event: WebSocketService$OpenEvent) => void, listener?: object): this {
 		this.detachEvent("open", handler, listener);
 		return this;
 	}
@@ -735,9 +729,7 @@ export default class WebSocketService extends EventProvider {
 	private _onWatchdogExpire(): void {
 		const socket = this._socket;
 		if (socket === null) return;
-		logger.info(
-			"WebSocketService: heartbeat watchdog expired; closing socket to trigger retry",
-		);
+		logger.info("WebSocketService: heartbeat watchdog expired; closing socket to trigger retry");
 		this._disarmHeartbeat();
 		this._watchdogExpired = true;
 		socket.close();

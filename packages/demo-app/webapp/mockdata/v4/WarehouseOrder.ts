@@ -49,10 +49,7 @@ export = {
 		return this.base.fetchEntries(keyValues, odataRequest);
 	},
 
-	async onAfterRead(
-		data: Entry | Entry[],
-		_odataRequest: ODataRequest,
-	): Promise<Entry | Entry[]> {
+	async onAfterRead(data: Entry | Entry[], _odataRequest: ODataRequest): Promise<Entry | Entry[]> {
 		const stamp = (entry: Entry) => {
 			if (entry?.Warehouse === "1710" && entry.WarehouseOrder === "1000042") {
 				entry._customError = {

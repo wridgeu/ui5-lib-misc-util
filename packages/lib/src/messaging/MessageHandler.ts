@@ -482,9 +482,7 @@ export default class MessageHandler extends MessageProcessor {
 			this._activeConfirmOnClose = null;
 			const result = onClose(-1);
 			if (result instanceof Promise) {
-				result.catch((error: unknown) =>
-					this._onCallbackRejection("Confirm onClose", error),
-				);
+				result.catch((error: unknown) => this._onCallbackRejection("Confirm onClose", error));
 			}
 		}
 
@@ -875,9 +873,7 @@ export default class MessageHandler extends MessageProcessor {
 			this._displacedConfirms.add(displaced);
 			const result = displaced(-1);
 			if (result instanceof Promise) {
-				result.catch((error: unknown) =>
-					this._onCallbackRejection("Confirm onClose", error),
-				);
+				result.catch((error: unknown) => this._onCallbackRejection("Confirm onClose", error));
 			}
 		}
 
@@ -899,13 +895,10 @@ export default class MessageHandler extends MessageProcessor {
 				if (this._activeConfirmOnClose === options.onClose) {
 					this._activeConfirmOnClose = null;
 				}
-				const index =
-					selectedAction === null ? -1 : options.actions.indexOf(selectedAction);
+				const index = selectedAction === null ? -1 : options.actions.indexOf(selectedAction);
 				const result = options.onClose(index);
 				if (result instanceof Promise) {
-					result.catch((error: unknown) =>
-						this._onCallbackRejection("Confirm onClose", error),
-					);
+					result.catch((error: unknown) => this._onCallbackRejection("Confirm onClose", error));
 				}
 			},
 		});
@@ -1215,9 +1208,7 @@ export default class MessageHandler extends MessageProcessor {
 		const hardest = this._getHardestSeverity(messages);
 		const title = options?.title ?? this._severityLabel(hardest);
 		const closeText =
-			options?.closeLabel ??
-			Lib.getResourceBundleFor("sap.m")?.getText("MSGBOX_CLOSE") ??
-			"Close";
+			options?.closeLabel ?? Lib.getResourceBundleFor("sap.m")?.getText("MSGBOX_CLOSE") ?? "Close";
 
 		const items = messages.map(
 			(message) =>

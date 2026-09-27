@@ -190,10 +190,7 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 				? props
 				: {
 						...props,
-						fragmentName: this._resolveModuleId(
-							props.fragmentName,
-							this._fragmentBasePath,
-						),
+						fragmentName: this._resolveModuleId(props.fragmentName, this._fragmentBasePath),
 						controllerName: props.controllerName
 							? this._resolveModuleId(props.controllerName, this._controllerBasePath)
 							: undefined,

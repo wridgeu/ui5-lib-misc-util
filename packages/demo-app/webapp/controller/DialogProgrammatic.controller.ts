@@ -231,11 +231,7 @@ export default class DialogProgrammatic extends BaseController {
 
 	/** Demonstrates that XML liveChange resolves against scope.controller. */
 	public onXmlContentLiveChange(event: Input$LiveChangeEvent): void {
-		Log.info(
-			`name liveChange: ${event.getParameter("value")}`,
-			undefined,
-			"DialogProgrammatic",
-		);
+		Log.info(`name liveChange: ${event.getParameter("value")}`, undefined, "DialogProgrammatic");
 	}
 
 	public onComplexFormOpen(): void {

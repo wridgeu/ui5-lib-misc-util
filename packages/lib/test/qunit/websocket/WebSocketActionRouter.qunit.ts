@@ -544,9 +544,7 @@ QUnit.test("plain-mode dispatch tolerates leading whitespace per RFC 8259", (ass
 	try {
 		const handler = sinon.spy();
 		router.registerAction("X", handler);
-		svcInternals(svc)._onMessage(
-			makeMessageEvent(svc, { data: ' \n\t{"action":"X","data":1}' }),
-		);
+		svcInternals(svc)._onMessage(makeMessageEvent(svc, { data: ' \n\t{"action":"X","data":1}' }));
 		assert.strictEqual(handler.firstCall.args[0], 1);
 	} finally {
 		router.destroy();

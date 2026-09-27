@@ -100,10 +100,7 @@ QUnit.test(
 		const written = callFunction
 			.getCalls()
 			.map((call) => (call.args[1] as FunctionImportCall).urlParameters)
-			.map(
-				(p) =>
-					`${p.HandlingUnitUUID}@${p.TrayUUID}(${p.StartPositionX},${p.StartPositionY})`,
-			);
+			.map((p) => `${p.HandlingUnitUUID}@${p.TrayUUID}(${p.StartPositionX},${p.StartPositionY})`);
 		assert.deepEqual(
 			written.toSorted(),
 			["HU-A@TRAY-1(3,1)", "HU-B@TRAY-1(1,2)"],
@@ -152,10 +149,7 @@ QUnit.test(
 		const written = callFunction
 			.getCalls()
 			.map((call) => (call.args[1] as FunctionImportCall).urlParameters)
-			.map(
-				(p) =>
-					`${p.HandlingUnitUUID}@${p.TrayUUID}(${p.StartPositionX},${p.StartPositionY})`,
-			);
+			.map((p) => `${p.HandlingUnitUUID}@${p.TrayUUID}(${p.StartPositionX},${p.StartPositionY})`);
 		assert.deepEqual(
 			written.toSorted(),
 			["PALLET@CARTON(2,1)", "TOTE@TRAY-1(3,1)"],

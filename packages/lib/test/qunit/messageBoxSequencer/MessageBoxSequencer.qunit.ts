@@ -178,16 +178,8 @@ QUnit.test(
 
 		assert.ok(showStub.calledTwice, "MessageBox.show called again for next message");
 		assert.strictEqual(showStub.secondCall.args[0], "msg 2", "Second call used msg 2 (FIFO)");
-		assert.strictEqual(
-			internals(seq)._messageQueue.length,
-			1,
-			"One message still queued (msg 3)",
-		);
-		assert.strictEqual(
-			internals(seq)._messageQueue[0].message,
-			"msg 3",
-			"msg 3 remains queued",
-		);
+		assert.strictEqual(internals(seq)._messageQueue.length, 1, "One message still queued (msg 3)");
+		assert.strictEqual(internals(seq)._messageQueue[0].message, "msg 3", "msg 3 remains queued");
 
 		seq.destroy();
 	},

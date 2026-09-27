@@ -85,11 +85,7 @@ QUnit.test(
 			1,
 		);
 		assert.ok(rects[0].layout, "First item placed");
-		assert.strictEqual(
-			rects[1].layout,
-			null,
-			"Rejected item does not inherit the anchor's rect",
-		);
+		assert.strictEqual(rects[1].layout, null, "Rejected item does not inherit the anchor's rect");
 	},
 );
 
@@ -105,11 +101,7 @@ QUnit.test("rejected absent items report redistributed: false", (assert: Assert)
 		1,
 	);
 	assert.strictEqual(clashing[1].redistributed, false, "Accepted None item keeps its gap");
-	assert.strictEqual(
-		clashing[2].redistributed,
-		false,
-		"Clashing absent item is not redistributed",
-	);
+	assert.strictEqual(clashing[2].redistributed, false, "Clashing absent item is not redistributed");
 
 	const outOfRange = calculateLayout(
 		[{ gridX: 9, gridY: 1, present: false, fillDirection: "Row" }],
@@ -155,11 +147,7 @@ QUnit.test("Phase 0 may clamp spanX/spanY on input items, including absent", (as
 		fillDirection: "Row",
 	};
 	calculateLayout([oversized, oversizedAbsent], 4, 4);
-	assert.strictEqual(
-		oversized.spanX,
-		3,
-		"Present spanX clamped to grid remainder (4 - 2 + 1 = 3)",
-	);
+	assert.strictEqual(oversized.spanX, 3, "Present spanX clamped to grid remainder (4 - 2 + 1 = 3)");
 	assert.strictEqual(oversized.spanY, 3, "Present spanY clamped to grid remainder");
 	assert.strictEqual(oversizedAbsent.spanX, 1, "Absent spanX clamped to grid remainder");
 	assert.strictEqual(oversizedAbsent.spanY, 1, "Absent spanY clamped to grid remainder");

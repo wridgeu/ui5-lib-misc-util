@@ -117,9 +117,7 @@ QUnit.test(
 			selectedItemRowSpan: 1,
 		});
 
-		controller.onResizeLog(
-			event<CellGrid$ResizeEvent>({ item, newColumnSpan: 3, newRowSpan: 2 }),
-		);
+		controller.onResizeLog(event<CellGrid$ResizeEvent>({ item, newColumnSpan: 3, newRowSpan: 2 }));
 
 		assert.strictEqual(playground.getProperty("/selectedItemColumnSpan"), 3, "Column span");
 		assert.strictEqual(playground.getProperty("/selectedItemRowSpan"), 2, "Row span");

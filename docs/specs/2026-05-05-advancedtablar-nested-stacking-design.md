@@ -260,14 +260,14 @@ Cell tracks for inner grids: each parent's inner grid sizes its tracks to fill t
 2. Build the candidate-list for that frame: `frame.items = (targetParent ? targetParent.getStackChildren() : root.getItems().filter(i => !i.getStackParent()))`.
 3. Run `checkCollision` against `frame.items`, with frame dimensions (`targetParent ? innerColumns/innerRows : root.columns/rows`).
 4. Determine action:
-    - If `targetParent !== null` and `!isContainer(targetParent)`: `"blocked"` (atomic items don't receive children).
-    - If the dragged item's resulting frame differs from its current frame:
-        - If `targetParent === null` and `draggedItem.stackParent !== null`: `"unstack"` (back to root; or if collision.fits is false, fall through to swap or blocked per the inner-frame rules below).
-        - Else: `"stack"` (cross-frame into a different container).
-    - If the resulting frame is unchanged (within-frame move):
-        - `collision.fits`: `"move"`.
-        - `collision.occupyingItems.length === 1` and `dropSwapEnabled`: try `"swap"`.
-        - Else: `"blocked"`.
+   - If `targetParent !== null` and `!isContainer(targetParent)`: `"blocked"` (atomic items don't receive children).
+   - If the dragged item's resulting frame differs from its current frame:
+     - If `targetParent === null` and `draggedItem.stackParent !== null`: `"unstack"` (back to root; or if collision.fits is false, fall through to swap or blocked per the inner-frame rules below).
+     - Else: `"stack"` (cross-frame into a different container).
+   - If the resulting frame is unchanged (within-frame move):
+     - `collision.fits`: `"move"`.
+     - `collision.occupyingItems.length === 1` and `dropSwapEnabled`: try `"swap"`.
+     - Else: `"blocked"`.
 5. Apply `dropFilter`. The filter receives the same payload as the event (including `targetParent`).
 6. Cycle check: if a stack/unstack would make the dragged item its own ancestor (i.e. dropping a parent into one of its descendants), the action is `"blocked"` and the indicator shows blocked.
 
@@ -280,26 +280,26 @@ The `Alt` modifier is no longer used. Stack vs swap is determined by the frame.
 - Hit-testing and indicator overlay become per-frame. Each frame has its own `IndicatorGrid` overlay, anchored to the frame's container.
 - FLIP capture is per-frame: rectangles measured relative to the frame, not the root. Frame-cross moves capture both the source and destination frame rects and animate using viewport-absolute coordinates for the cross. Detail in implementation plan.
 - DOM structure (per item):
-    ```
-    .ui5MiscUtilAdvancedTablarCell                        leaf or container
-      .ui5MiscUtilAdvancedTablarCell__title                leaf only
-      .ui5MiscUtilAdvancedTablarCell__subtitle             leaf only
-      .ui5MiscUtilAdvancedTablarCell__containerHeader      container only
-      .ui5MiscUtilAdvancedTablarCell__inner                container only (CSS Grid)
-         .ui5MiscUtilAdvancedTablarCell                    nested cell
-         ...
-    ```
+  ```
+  .ui5MiscUtilAdvancedTablarCell                        leaf or container
+    .ui5MiscUtilAdvancedTablarCell__title                leaf only
+    .ui5MiscUtilAdvancedTablarCell__subtitle             leaf only
+    .ui5MiscUtilAdvancedTablarCell__containerHeader      container only
+    .ui5MiscUtilAdvancedTablarCell__inner                container only (CSS Grid)
+       .ui5MiscUtilAdvancedTablarCell                    nested cell
+       ...
+  ```
 
 ## CSS contract
 
 - The root tablar's `cellWidth` / `cellHeight` apply only to the root frame.
 - Inner frames use `1fr` tracks by default, sized by the parent's inner box. Consumers can override per-parent via CSS custom properties on the cell:
-    ```css
-    .ui5MiscUtilAdvancedTablarCell[data-stack-depth] {
-    	--ui5MiscUtilAdvancedTablarCell-innerCellWidth: 2rem;
-    }
-    ```
-    (Open question: is this needed in the initial scope? See Open questions.)
+  ```css
+  .ui5MiscUtilAdvancedTablarCell[data-stack-depth] {
+  	--ui5MiscUtilAdvancedTablarCell-innerCellWidth: 2rem;
+  }
+  ```
+  (Open question: is this needed in the initial scope? See Open questions.)
 - Container header height: `--ui5MiscUtilAdvancedTablar-containerHeaderHeight` default `1.5rem`.
 - `state` styling continues to apply per-cell, leaf or container.
 
@@ -326,10 +326,10 @@ Same shape as before:
 1. `dragDropAutoUpdate: false`.
 2. Listen on `dropRequested` for sync veto. The handler reads `action`, `targetParent`, `draggedItem` and decides.
 3. Listen on `drop` for the post-commit hook. On success, the consumer writes:
-    - `draggedItem.setStackParent(targetParent)` (or `null` for unstack-to-root),
-    - `draggedItem.setColumn(targetColumn)`,
-    - `draggedItem.setRow(targetRow)`,
-    - and any displaced items per `displacedPlacements`.
+   - `draggedItem.setStackParent(targetParent)` (or `null` for unstack-to-root),
+   - `draggedItem.setColumn(targetColumn)`,
+   - `draggedItem.setRow(targetRow)`,
+   - and any displaced items per `displacedPlacements`.
 4. On EWM failure, no writes.
 
 ## Initial wiring recipe

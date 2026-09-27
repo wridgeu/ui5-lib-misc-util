@@ -937,11 +937,7 @@ function _markBlockedColGaps(ctx: Context, col: number): void {
 		if (ctx.colFilledSet[k] && !ctx.colCoverage[k] && !ctx.occupied[k]) {
 			ctx.unabsorbedColGaps[k] = true;
 			if (ctx.trace) {
-				Log.trace(
-					`ATR col ${col} row ${r}: gap unabsorbed (blocked by barriers)`,
-					"",
-					COMPONENT,
-				);
+				Log.trace(`ATR col ${col} row ${r}: gap unabsorbed (blocked by barriers)`, "", COMPONENT);
 			}
 		}
 	}
@@ -1012,11 +1008,7 @@ function _placeRowNaturally(ctx: Context, row: number, flex: EngineItem[]): void
 	}
 	_markUnabsorbedRowGaps(ctx, row, flex);
 	if (ctx.trace) {
-		Log.trace(
-			`ATR row ${row}: ${flex.length} flex, no gaps -> natural positions`,
-			"",
-			COMPONENT,
-		);
+		Log.trace(`ATR row ${row}: ${flex.length} flex, no gaps -> natural positions`, "", COMPONENT);
 	}
 }
 
@@ -1440,11 +1432,7 @@ function _markUnabsorbedRowGaps(ctx: Context, row: number, positionedItems: Engi
 		if (!covered) {
 			ctx.unabsorbedRowGaps[k] = true;
 			if (ctx.trace) {
-				Log.trace(
-					`ATR row ${row} col ${c}: row-gap unabsorbed (no covering cell)`,
-					"",
-					COMPONENT,
-				);
+				Log.trace(`ATR row ${row} col ${c}: row-gap unabsorbed (no covering cell)`, "", COMPONENT);
 			}
 		}
 	}
@@ -1476,8 +1464,7 @@ function _buildResult(ctx: Context, items: readonly EngineItem[]): EngineRect[] 
 			continue;
 		}
 		const k = _key(item.gridX, item.gridY);
-		const layout: EngineLayout | null =
-			item.present !== false ? ctx.positions[k] || null : null;
+		const layout: EngineLayout | null = item.present !== false ? ctx.positions[k] || null : null;
 		result.push({
 			item: item,
 			layout: layout,

@@ -121,9 +121,7 @@ for (const file of files) {
 				okCount += 1;
 			} else {
 				brokenCount += 1;
-				console.error(
-					`BROKEN ${relative(ROOT, file)} -> ${target} (no matching heading/anchor)`,
-				);
+				console.error(`BROKEN ${relative(ROOT, file)} -> ${target} (no matching heading/anchor)`);
 			}
 			continue;
 		}

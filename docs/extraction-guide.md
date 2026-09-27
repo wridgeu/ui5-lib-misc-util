@@ -7,10 +7,10 @@ This guide covers how to lift one or more modules out of `ui5-lib-misc-util` for
 ## Table of Contents
 
 - [Extraction paths](#extraction-paths)
-    - [1. Native ES module](#1-native-es-module)
-    - [2. TypeScript consumption](#2-typescript-consumption)
-    - [3. UI5 library extraction](#3-ui5-library-extraction)
-    - [4. Manual integration](#4-manual-integration)
+  - [1. Native ES module](#1-native-es-module)
+  - [2. TypeScript consumption](#2-typescript-consumption)
+  - [3. UI5 library extraction](#3-ui5-library-extraction)
+  - [4. Manual integration](#4-manual-integration)
 - [API Compatibility Reference](#api-compatibility-reference)
 - [Internal API Dependencies](#internal-api-dependencies)
 
@@ -38,12 +38,12 @@ UI5 supports `type: module` in `ui5.yaml` for shipping plain ECMAScript modules 
 ```yaml
 specVersion: "4.0"
 metadata:
-    name: my.util.dialog
+  name: my.util.dialog
 type: module
 resources:
-    configuration:
-        paths:
-            /resources/my/util/dialog/: dist
+  configuration:
+    paths:
+      /resources/my/util/dialog/: dist
 ```
 
 `dist` is the folder holding the compiled `.js` files. Without the `paths` mapping, UI5 Tooling serves the project root at `/`, not under the namespace.
@@ -58,31 +58,31 @@ Import the module's TypeScript source files directly into a consumer project. Th
 
 1. **TS type resolution.** Point the consumer's `tsconfig.json` `paths` at the extracted source directory:
 
-    ```json
-    {
-    	"compilerOptions": {
-    		"paths": {
-    			"my/util/dialog/*": ["./src/my/util/dialog/*"]
-    		}
-    	}
-    }
-    ```
+   ```json
+   {
+   	"compilerOptions": {
+   		"paths": {
+   			"my/util/dialog/*": ["./src/my/util/dialog/*"]
+   		}
+   	}
+   }
+   ```
 
 2. **UI5 runtime resolution.** UI5 resolves modules by namespace, not by tsconfig paths, so add a matching `resourceRoots` entry in either the bootstrap or the consumer's `manifest.json`:
 
-    ```html
-    <script
-    	id="sap-ui-bootstrap"
-    	src="resources/sap-ui-core.js"
-    	data-sap-ui-resource-roots='{ "my.util.dialog": "./src/my/util/dialog/" }'
-    ></script>
-    ```
+   ```html
+   <script
+   	id="sap-ui-bootstrap"
+   	src="resources/sap-ui-core.js"
+   	data-sap-ui-resource-roots='{ "my.util.dialog": "./src/my/util/dialog/" }'
+   ></script>
+   ```
 
-    or equivalently in `manifest.json`:
+   or equivalently in `manifest.json`:
 
-    ```json
-    { "sap.ui5": { "resourceRoots": { "my.util.dialog": "./src/my/util/dialog/" } } }
-    ```
+   ```json
+   { "sap.ui5": { "resourceRoots": { "my.util.dialog": "./src/my/util/dialog/" } } }
+   ```
 
 3. **Transpilation.** Add `ui5-tooling-transpile-middleware` (dev server) and `ui5-tooling-transpile-task` (build) to the consumer's `ui5.yaml`, with `transpileDependencies: true` if the source sits in `node_modules`. See [Mode 2 of the library README](../packages/lib/README.md#2-source-package--ui5-tooling-transpilation) for a copy-pasteable snippet.
 

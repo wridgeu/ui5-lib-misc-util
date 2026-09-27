@@ -233,9 +233,7 @@ export default class WebSocketService extends EventProvider {
 		// untyped EventProvider events, so we cast the forwarded parameters to
 		// the typed shapes declared in WebSocketServiceEventMap at this boundary.
 		this._retryStrategy.attachEvent("scheduled", (event: Event) => {
-			this.fireRetryScheduled(
-				event.getParameters() as WebSocketRetryScheduledEventParameters,
-			);
+			this.fireRetryScheduled(event.getParameters() as WebSocketRetryScheduledEventParameters);
 		});
 		this._retryStrategy.attachEvent("maxAttemptsReached", (event: Event) => {
 			this.fireRetryMaxAttemptsReached(
@@ -955,9 +953,7 @@ QUnit.test(
 
 			assert.ok(closeSpy.calledOnce, "'close' event fired");
 			assert.strictEqual(
-				(
-					closeSpy.firstCall.args[0] as { getParameters(): { code: number } }
-				).getParameters().code,
+				(closeSpy.firstCall.args[0] as { getParameters(): { code: number } }).getParameters().code,
 				1000,
 			);
 			assert.ok(scheduleSpy.notCalled, "retry.schedule NOT called for normal close");
@@ -974,9 +970,7 @@ QUnit.test(
 		try {
 			const closeSpy = this.spy();
 			service.attachClose(closeSpy);
-			const scheduleSpy = this.stub(internals(service)._retryStrategy, "schedule").returns(
-				true,
-			);
+			const scheduleSpy = this.stub(internals(service)._retryStrategy, "schedule").returns(true);
 
 			internals(service)._onClose(makeCloseEvent(service, { code: "1006" }));
 
@@ -2368,11 +2362,11 @@ Modify `packages/demo-app/ui5.yaml`. Add the new entry to the `routes:` list of 
 - name: ui5-middleware-ws-mock
   afterMiddleware: sap-fe-mockserver
   configuration:
-      routes:
-          - mountPath: /ws/notifications
-            handler: ./wsmock/wsdata/notifications.ts
-          - mountPath: /ws/notifications-broken
-            handler: ./wsmock/wsdata/notifications-broken.ts
+    routes:
+      - mountPath: /ws/notifications
+        handler: ./wsmock/wsdata/notifications.ts
+      - mountPath: /ws/notifications-broken
+        handler: ./wsmock/wsdata/notifications-broken.ts
 ```
 
 - [ ] **Step 7.3: Smoke test the new route**

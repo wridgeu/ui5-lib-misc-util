@@ -116,11 +116,7 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const errorSpy = this.spy(Log, "error");
 		const bundle = Lib.getResourceBundleFor("ui5.misc.util");
-		assert.strictEqual(
-			bundle?.getText("CELLGRID_DROP_MOVE"),
-			"Move",
-			"base bundle text resolves",
-		);
+		assert.strictEqual(bundle?.getText("CELLGRID_DROP_MOVE"), "Move", "base bundle text resolves");
 		assert.deepEqual(
 			errorSpy.getCalls().map((call) => call.args[0]),
 			[],

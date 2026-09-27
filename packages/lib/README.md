@@ -72,9 +72,9 @@ If your app build should copy the library resources into the app `dist/`, add th
 
 ```yaml
 builder:
-    settings:
-        includeDependency:
-            - ui5.misc.util
+  settings:
+    includeDependency:
+      - ui5.misc.util
 ```
 
 Notes:
@@ -106,20 +106,20 @@ Enable dependency transpilation in the dev server middleware (the build task ign
 
 ```yaml
 builder:
-    customTasks:
-        - name: ui5-tooling-transpile-task
-          afterTask: replaceVersion
-          configuration:
-              transformTypeScript:
-                  allowDeclareFields: true
+  customTasks:
+    - name: ui5-tooling-transpile-task
+      afterTask: replaceVersion
+      configuration:
+        transformTypeScript:
+          allowDeclareFields: true
 server:
-    customMiddleware:
-        - name: ui5-tooling-transpile-middleware
-          afterMiddleware: compression
-          configuration:
-              transpileDependencies: true
-              transformTypeScript:
-                  allowDeclareFields: true
+  customMiddleware:
+    - name: ui5-tooling-transpile-middleware
+      afterMiddleware: compression
+      configuration:
+        transpileDependencies: true
+        transformTypeScript:
+          allowDeclareFields: true
 ```
 
 Notes:
@@ -138,12 +138,12 @@ npm install -D ui5-middleware-servestatic
 
 ```yaml
 server:
-    customMiddleware:
-        - name: ui5-middleware-servestatic
-          afterMiddleware: compression
-          mountPath: /resources/ui5/misc/util/
-          configuration:
-              npmPackagePath: ui5-lib-misc-util/dist/resources/ui5/misc/util
+  customMiddleware:
+    - name: ui5-middleware-servestatic
+      afterMiddleware: compression
+      mountPath: /resources/ui5/misc/util/
+      configuration:
+        npmPackagePath: ui5-lib-misc-util/dist/resources/ui5/misc/util
 ```
 
 Notes:
@@ -259,9 +259,7 @@ try {
 ```typescript
 const event = await Promise.race([
 	provider.once("CONFIRM"),
-	new Promise<never>((_, reject) =>
-		setTimeout(() => reject(new Error("dialog timeout")), 30_000),
-	),
+	new Promise<never>((_, reject) => setTimeout(() => reject(new Error("dialog timeout")), 30_000)),
 ]);
 ```
 
@@ -1514,8 +1512,7 @@ cellgrid.attachDrop((event) => {
 		dragged.setParentKey(targetParentKey);
 		dragged.setColumn(event.getParameter("targetColumn")!);
 		dragged.setRow(event.getParameter("targetRow")!);
-		for (const dp of (event.getParameter("displacedPlacements") ??
-			[]) as DisplacementPlacement[]) {
+		for (const dp of (event.getParameter("displacedPlacements") ?? []) as DisplacementPlacement[]) {
 			dp.item.setColumn(dp.column);
 			dp.item.setRow(dp.row);
 		}

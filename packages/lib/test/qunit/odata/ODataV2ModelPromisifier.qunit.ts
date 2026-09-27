@@ -420,10 +420,7 @@ QUnit.test(
 
 		try {
 			await pending;
-			assert.ok(
-				false,
-				"pending callFunctionWithContext() should have rejected after destroy",
-			);
+			assert.ok(false, "pending callFunctionWithContext() should have rejected after destroy");
 		} catch (error) {
 			assert.ok(
 				(error as Error).message.includes("destroyed"),
@@ -1061,10 +1058,7 @@ QUnit.test(
 	"rejects with a descriptive error when contextCreated rejects (no function import for the HTTP method)",
 	async (assert: Assert) => {
 		// V2 rejects contextCreated with undefined and never calls success/error.
-		const callFunctionImpl = (
-			_name: string,
-			_options: FunctionOptions,
-		): CallFunctionHandle => ({
+		const callFunctionImpl = (_name: string, _options: FunctionOptions): CallFunctionHandle => ({
 			abort: () => {},
 			contextCreated: () => Promise.reject(),
 		});

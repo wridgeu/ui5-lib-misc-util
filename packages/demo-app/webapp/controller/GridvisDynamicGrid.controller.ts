@@ -227,9 +227,7 @@ export default class GridvisDynamicGrid extends BaseController {
 		const item = event.getParameter("item");
 		if (!item) return;
 		const key = item.getKey();
-		const browserEvent = event.getParameter("browserEvent") as
-			| { shiftKey?: boolean }
-			| undefined;
+		const browserEvent = event.getParameter("browserEvent") as { shiftKey?: boolean } | undefined;
 		const shift = browserEvent?.shiftKey === true;
 
 		const model = this._model();
@@ -337,9 +335,7 @@ export default class GridvisDynamicGrid extends BaseController {
 		const selected = (model.getProperty("/selectedKeys") as string[]) ?? [];
 		if (selected.length < 2) return;
 		const items = this._items();
-		const selectedItems = items.filter((it) =>
-			selected.includes(GridvisDynamicGrid._keyOf(it)),
-		);
+		const selectedItems = items.filter((it) => selected.includes(GridvisDynamicGrid._keyOf(it)));
 		if (selectedItems.length < 2) return;
 
 		let minX = Infinity;

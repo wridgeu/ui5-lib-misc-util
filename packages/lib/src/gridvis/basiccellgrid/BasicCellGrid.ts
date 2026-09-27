@@ -694,14 +694,7 @@ export default class BasicCellGrid extends Control {
 		const geom = this._readGridGeometry();
 		const x = this._toGridX(clientX, rect, geom);
 		const y = clientY - rect.top - geom.padTop;
-		const pos = calculatePosition(
-			geom.colTracks,
-			geom.rowTracks,
-			geom.colGap,
-			geom.rowGap,
-			x,
-			y,
-		);
+		const pos = calculatePosition(geom.colTracks, geom.rowTracks, geom.colGap, geom.rowGap, x, y);
 
 		event.setMarked?.();
 		this.firePress({
@@ -847,14 +840,7 @@ export default class BasicCellGrid extends Control {
 			targetRow,
 		);
 
-		this._updateDropIndicator(
-			action,
-			targetCol,
-			targetRow,
-			occupyingItems,
-			draggedItem,
-			swapPos,
-		);
+		this._updateDropIndicator(action, targetCol, targetRow, occupyingItems, draggedItem, swapPos);
 	}
 
 	/**
@@ -1092,14 +1078,8 @@ export default class BasicCellGrid extends Control {
 		indicator.classList.remove("ui5MiscUtilBasicCellGridDropIndicator--hidden");
 		indicator.style.gridColumn = `${targetColumn} / span ${draggedItem.getColumnSpan()}`;
 		indicator.style.gridRow = `${targetRow} / span ${draggedItem.getRowSpan()}`;
-		indicator.classList.toggle(
-			"ui5MiscUtilBasicCellGridDropIndicator--valid",
-			action === "Move",
-		);
-		indicator.classList.toggle(
-			"ui5MiscUtilBasicCellGridDropIndicator--swap",
-			action === "Swap",
-		);
+		indicator.classList.toggle("ui5MiscUtilBasicCellGridDropIndicator--valid", action === "Move");
+		indicator.classList.toggle("ui5MiscUtilBasicCellGridDropIndicator--swap", action === "Swap");
 		indicator.classList.toggle(
 			"ui5MiscUtilBasicCellGridDropIndicator--blocked",
 			action === "Blocked",
@@ -1631,8 +1611,7 @@ export default class BasicCellGrid extends Control {
 	}
 
 	private _announce(key: string, ...args: (string | number)[]): void {
-		const text =
-			Lib.getResourceBundleFor("ui5.misc.util")?.getText(key, args.map(String)) ?? key;
+		const text = Lib.getResourceBundleFor("ui5.misc.util")?.getText(key, args.map(String)) ?? key;
 		InvisibleMessage.getInstance().announce(text, InvisibleMessageMode.Polite);
 	}
 }

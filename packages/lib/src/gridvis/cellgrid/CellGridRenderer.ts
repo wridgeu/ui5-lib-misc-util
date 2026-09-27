@@ -361,9 +361,7 @@ function renderTitleSubtitle(rm: RenderManager, item: CellGridItem): void {
 	const title = item.getTitle();
 	const subtitle = item.getSubtitle();
 	if (title) {
-		rm.openStart("span", `${item.getId()}-title`)
-			.class("ui5MiscUtilCellGridCell__title")
-			.openEnd();
+		rm.openStart("span", `${item.getId()}-title`).class("ui5MiscUtilCellGridCell__title").openEnd();
 		rm.text(title);
 		rm.close("span");
 	}
@@ -623,9 +621,7 @@ const CellGridRenderer = {
 		rm.close("span");
 		const subtitle = control.getSubtitle();
 		if (subtitle !== "") {
-			rm.openStart("span", `${headerId}-subtitle`)
-				.class("ui5MiscUtilCellGrid__subtitle")
-				.openEnd();
+			rm.openStart("span", `${headerId}-subtitle`).class("ui5MiscUtilCellGrid__subtitle").openEnd();
 			rm.text(subtitle);
 			rm.close("span");
 		}
@@ -637,9 +633,7 @@ const CellGridRenderer = {
 	 * No alignment style is applied; consumer controls manage their own alignment.
 	 */
 	_renderHeaderAggregation(rm: RenderManager, control: CellGrid, customHeader: Control[]): void {
-		rm.openStart("div", `${control.getId()}-header`)
-			.class("ui5MiscUtilCellGrid__header")
-			.openEnd();
+		rm.openStart("div", `${control.getId()}-header`).class("ui5MiscUtilCellGrid__header").openEnd();
 		for (const child of customHeader) {
 			rm.renderControl(child);
 		}

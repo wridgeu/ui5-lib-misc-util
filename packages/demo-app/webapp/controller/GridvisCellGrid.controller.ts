@@ -301,9 +301,7 @@ export default class GridvisCellGrid extends BaseController {
 		(this.byId("demoCellGridCustom") as CellGrid).setDropFilter(null);
 
 		const items = (cellGridModel.getProperty("/items") as CellGridItemSpec[] | undefined) ?? [];
-		const stripped = items.filter(
-			(it) => !it.key?.startsWith(GridvisCellGrid.NO_DROP_KEY_PREFIX),
-		);
+		const stripped = items.filter((it) => !it.key?.startsWith(GridvisCellGrid.NO_DROP_KEY_PREFIX));
 		if (stripped.length !== items.length) {
 			cellGridModel.setProperty("/items", stripped);
 		}

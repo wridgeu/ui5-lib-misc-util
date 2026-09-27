@@ -199,8 +199,8 @@ class WebSocketActionRouter extends BaseObject {
 
 - Constructor stores the service reference, header name, encode/decode functions (defaults for absent options), and a bound `_onMessage` reference. Calls `service.attachMessage(this._onMessage, this)`.
 - `_onMessage(event)` extracts `data` and `pcpFields` from the typed event. Routing key extraction:
-    - PCP mode (`pcpFields !== undefined` and `this._headerName` is a key in it): action = `pcpFields[this._headerName]`, payload = `tryParseJsonBody(data)`.
-    - Plain mode: `decoded = this._plainDecode(data)`. `null` means no dispatch.
+  - PCP mode (`pcpFields !== undefined` and `this._headerName` is a key in it): action = `pcpFields[this._headerName]`, payload = `tryParseJsonBody(data)`.
+  - Plain mode: `decoded = this._plainDecode(data)`. `null` means no dispatch.
 - Handler invocation wrapped in `try/catch`. Errors logged via `Log.getLogger("ui5.misc.util.websocket.WebSocketActionRouter")`; never propagated.
 - `destroy()` calls `service.detachMessage(this._onMessage, this)` and clears the registry.
 

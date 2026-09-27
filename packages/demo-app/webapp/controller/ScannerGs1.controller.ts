@@ -62,11 +62,7 @@ export default class ScannerGs1 extends BaseController {
 		// Check digits computed for SSCC `10614141123456789` and the canonical
 		// GTIN-14 example `09521234543213`.
 		this._runPreset(
-			`00106141411234567897` +
-				`0109521234543213` +
-				`11260101` +
-				`10LOT42${FNC1}` +
-				`17270101`,
+			`00106141411234567897` + `0109521234543213` + `11260101` + `10LOT42${FNC1}` + `17270101`,
 		);
 	}
 

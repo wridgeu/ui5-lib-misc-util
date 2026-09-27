@@ -38,9 +38,7 @@ const DynamicGridRenderer = {
 		// ARIA choice: `role=list` / `role=listitem`, like the sibling gridvis
 		// renderers. The grid pattern requires `grid > row > gridcell`, which
 		// does not model spanning cells positioned absolutely.
-		rm.openStart("div", control)
-			.class(ROOT_CLASS)
-			.accessibilityState(control, { role: "list" });
+		rm.openStart("div", control).class(ROOT_CLASS).accessibilityState(control, { role: "list" });
 		// Emit the standard HTML `title` attribute from the control's
 		// tooltip so consumers get hover-text without needing custom CSS.
 		const tooltip = control.getTooltip_AsString();
@@ -48,11 +46,7 @@ const DynamicGridRenderer = {
 		rm.style("width", control.getWidth()).style("height", control.getHeight()).openEnd();
 	},
 
-	renderPlaceholders(
-		rm: RenderManager,
-		control: DynamicGrid,
-		rects: readonly EngineRect[],
-	): void {
+	renderPlaceholders(rm: RenderManager, control: DynamicGrid, rects: readonly EngineRect[]): void {
 		if (!control.getShowPlaceholders()) return;
 		// `getOccupiedMap()` is cached on the control and shared with any
 		// other code that needs the same answer in the same render pass.
@@ -154,9 +148,7 @@ const DynamicGridRenderer = {
 		// custom content has no `aria-label`; appended last so AT reads
 		// "<content>, state".
 		if (state) {
-			rm.openStart("span", `${item.getId()}-a11yState`)
-				.class(`${CELL_CLASS}__a11yText`)
-				.openEnd();
+			rm.openStart("span", `${item.getId()}-a11yState`).class(`${CELL_CLASS}__a11yText`).openEnd();
 			rm.text(state);
 			rm.close("span");
 		}

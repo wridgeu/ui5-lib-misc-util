@@ -21,9 +21,7 @@ QUnit.test(
 		// component is never created here: exit only needs the services. The
 		// throw is the failure, so there is nothing further to assert.
 		assert.expect(0);
-		const services = Object.fromEntries(
-			SERVICES.map((name) => [name, { destroy: this.stub() }]),
-		);
+		const services = Object.fromEntries(SERVICES.map((name) => [name, { destroy: this.stub() }]));
 		const component = Object.assign(Object.create(Component.prototype), services);
 
 		(Component.prototype.exit as () => void).call(component);

@@ -124,9 +124,9 @@ Not ported: `rotateCoordinates`, `mapPhysicalToLogical`, `findNearestFreePositio
 1. `onBeforeRendering`: if `dragDropEnabled` changed, add/remove `DragInfo` (sourceAggregation `"items"`) and `DropInfo` (whole control droppable).
 2. `_onDragStart(event)`: resolve dragged `TablarItem`, fire `dragStart` (preventable). On preventDefault → `event.preventDefault()` on the drag session. Otherwise cache grid tracks (via `getComputedStyle` on root for `grid-template-columns` / `-rows` / `gap`) into `dragSession.getData()`.
 3. `_onDragEnter` / `_onDragOver`: read cached tracks, map cursor (`clientX/Y` - rect offset) to logical `(col, row)` via `calculatePosition`, apply `calculateDragOffset` for multi-span grabs, run `checkCollision`, consult `dropFilter`. Resolve `action`:
-    - empty target that fits → `"move"`
-    - exactly one non-self occupant, same span footprint, `dropSwapEnabled=true`, passes `dropFilter` → `"swap"`
-    - everything else → `"blocked"`
+   - empty target that fits → `"move"`
+   - exactly one non-self occupant, same span footprint, `dropSwapEnabled=true`, passes `dropFilter` → `"swap"`
+   - everything else → `"blocked"`
 4. Update/create the `.ui5MiscUtilTablarDropIndicator` overlay with matching modifier (`--valid`, `--swap`, `--blocked`) and i18n text (`TABLAR_DROP_MOVE/SWAP/BLOCKED`).
 5. `_onDrop(event)`: fire `dropRequested` (preventable) with the resolved payload. If not prevented **and** `action !== "blocked"`: commit via `_applyMoveOrSwap` (always auto: no gate). Fire `dragEnd`, then `drop` with `result`. If `action === "blocked"`, `drop` still fires with `result.success=false` (parity with current AdvancedTablar).
 6. Always clean up the drop indicator and any drag-scoped body classes.
@@ -192,13 +192,13 @@ FLIP capture, pending FLIP runner, `_shouldAnimateSwap`, `prefers-reduced-motion
 **Location:** `packages/lib/test/qunit/gridvis/tablar/`
 
 - **`Tablar.qunit.ts`**: control tests:
-    - Property round-trip for all 10 properties; aggregation round-trip; association merges into `aria-labelledby`.
-    - Renders `role="grid"` / `role="gridcell"` with correct `aria-*count`; inline `grid-column` / `grid-row` match `column/row/span`.
-    - `press` fires with `{column, row, item|undefined}` for both item and empty-cell clicks.
-    - **Mouse DnD paths:** `dragStart` preventable; indicator shows `--valid`/`--swap`/`--blocked` per state; `dropFilter` veto works; `dropRequested` preventable; `drop` payload correct; auto-update mutates `column/row` on success; swap exchanges positions; out-of-bounds drop = blocked; `drop` fires with `result.success=false` when blocked.
-    - **Keyboard DnD paths:** `Space` pickup sets state + announces; arrows move indicator and resolve action; `Space` commits; `Escape` cancels; `focusout` cancels.
-    - **Navigation (non-drag):** arrow keys move focus across items span-aware; `Home`/`End` jump first/last; focus survives re-render.
-    - **Lifecycle:** `AbortController` aborts listeners on re-render: simulate event after invalidate, assert handler does not double-fire.
+  - Property round-trip for all 10 properties; aggregation round-trip; association merges into `aria-labelledby`.
+  - Renders `role="grid"` / `role="gridcell"` with correct `aria-*count`; inline `grid-column` / `grid-row` match `column/row/span`.
+  - `press` fires with `{column, row, item|undefined}` for both item and empty-cell clicks.
+  - **Mouse DnD paths:** `dragStart` preventable; indicator shows `--valid`/`--swap`/`--blocked` per state; `dropFilter` veto works; `dropRequested` preventable; `drop` payload correct; auto-update mutates `column/row` on success; swap exchanges positions; out-of-bounds drop = blocked; `drop` fires with `result.success=false` when blocked.
+  - **Keyboard DnD paths:** `Space` pickup sets state + announces; arrows move indicator and resolve action; `Space` commits; `Escape` cancels; `focusout` cancels.
+  - **Navigation (non-drag):** arrow keys move focus across items span-aware; `Home`/`End` jump first/last; focus survives re-render.
+  - **Lifecycle:** `AbortController` aborts listeners on re-render: simulate event after invalidate, assert handler does not double-fire.
 - **`TablarItem.qunit.ts`**: property round-trip, default aggregation.
 - **`TablarGridHelper.qunit.ts`**: unit tests for the four exported helpers.
 

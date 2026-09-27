@@ -588,9 +588,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 					},
 				);
 
-				if (
-					parameters?.groupId === ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING
-				) {
+				if (parameters?.groupId === ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING) {
 					this._model.submitChanges({
 						groupId: ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
 						error: reject,

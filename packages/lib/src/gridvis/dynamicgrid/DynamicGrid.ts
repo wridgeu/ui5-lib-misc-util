@@ -367,8 +367,7 @@ export default class DynamicGrid extends Control {
 	private _cellRect(
 		el: HTMLElement,
 	): { x: number; y: number; spanX: number; spanY: number } | null {
-		const key =
-			el.getAttribute("data-grid-key") ?? el.getAttribute("data-grid-placeholder-key");
+		const key = el.getAttribute("data-grid-key") ?? el.getAttribute("data-grid-placeholder-key");
 		if (!key) return null;
 		const [xStr, yStr] = key.split("-");
 		const x = Number(xStr);
@@ -380,9 +379,7 @@ export default class DynamicGrid extends Control {
 	}
 
 	private _cellKey(el: HTMLElement): string {
-		return (
-			el.getAttribute("data-grid-key") ?? el.getAttribute("data-grid-placeholder-key") ?? ""
-		);
+		return el.getAttribute("data-grid-key") ?? el.getAttribute("data-grid-placeholder-key") ?? "";
 	}
 
 	/**
@@ -409,9 +406,7 @@ export default class DynamicGrid extends Control {
 		if (!root) return null;
 		const active = document.activeElement as HTMLElement | null;
 		if (active && root.contains(active)) {
-			const cell = active.closest<HTMLElement>(
-				"[data-grid-key], [data-grid-placeholder-key]",
-			);
+			const cell = active.closest<HTMLElement>("[data-grid-key], [data-grid-placeholder-key]");
 			if (cell && root.contains(cell)) return cell;
 		}
 		if (this._focusedCellKey) {
@@ -460,9 +455,7 @@ export default class DynamicGrid extends Control {
 		let filtered: typeof candidates;
 		if (direction === "right") {
 			filtered = candidates.filter(
-				(c) =>
-					c.rect.x >= currentRect.x + currentRect.spanX &&
-					rowOverlap(c.rect, currentRect),
+				(c) => c.rect.x >= currentRect.x + currentRect.spanX && rowOverlap(c.rect, currentRect),
 			);
 			filtered.sort((a, b) => a.rect.x - b.rect.x || a.rect.y - b.rect.y);
 		} else if (direction === "left") {
@@ -470,14 +463,11 @@ export default class DynamicGrid extends Control {
 				(c) => c.rect.x + c.rect.spanX <= currentRect.x && rowOverlap(c.rect, currentRect),
 			);
 			filtered.sort(
-				(a, b) =>
-					b.rect.x + b.rect.spanX - (a.rect.x + a.rect.spanX) || a.rect.y - b.rect.y,
+				(a, b) => b.rect.x + b.rect.spanX - (a.rect.x + a.rect.spanX) || a.rect.y - b.rect.y,
 			);
 		} else if (direction === "down") {
 			filtered = candidates.filter(
-				(c) =>
-					c.rect.y >= currentRect.y + currentRect.spanY &&
-					colOverlap(c.rect, currentRect),
+				(c) => c.rect.y >= currentRect.y + currentRect.spanY && colOverlap(c.rect, currentRect),
 			);
 			filtered.sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x);
 		} else {
@@ -485,8 +475,7 @@ export default class DynamicGrid extends Control {
 				(c) => c.rect.y + c.rect.spanY <= currentRect.y && colOverlap(c.rect, currentRect),
 			);
 			filtered.sort(
-				(a, b) =>
-					b.rect.y + b.rect.spanY - (a.rect.y + a.rect.spanY) || a.rect.x - b.rect.x,
+				(a, b) => b.rect.y + b.rect.spanY - (a.rect.y + a.rect.spanY) || a.rect.x - b.rect.x,
 			);
 		}
 

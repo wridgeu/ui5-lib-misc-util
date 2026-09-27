@@ -400,9 +400,7 @@ const BasicCellGridRenderer = {
 			.class("ui5MiscUtilBasicCellGrid__header")
 			.style("--ui5MiscUtilBasicCellGrid-headerAlign", cssAlign)
 			.openEnd();
-		rm.openStart("span", `${headerId}-title`)
-			.class("ui5MiscUtilBasicCellGrid__title")
-			.openEnd();
+		rm.openStart("span", `${headerId}-title`).class("ui5MiscUtilBasicCellGrid__title").openEnd();
 		rm.text(title);
 		rm.close("span");
 		const subtitle = control.getSubtitle();

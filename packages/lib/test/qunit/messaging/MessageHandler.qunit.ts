@@ -152,19 +152,11 @@ QUnit.test(
 
 		assert.ok(categorizer.calledOnce, "categorizer invoked once");
 		assert.strictEqual(categorizer.firstCall.args[0], error, "error forwarded");
-		assert.strictEqual(
-			categorizer.firstCall.args[1],
-			422,
-			"status extracted from error.status",
-		);
+		assert.strictEqual(categorizer.firstCall.args[1], 422, "status extracted from error.status");
 		assert.ok(warnStub.calledOnce, "Warning MessageBox used per categorizer.type");
 		assert.strictEqual(warnStub.firstCall.args[0], "Input invalid", "Text forwarded verbatim");
 		const boxOpts = warnStub.firstCall.args[1] as { title?: string };
-		assert.strictEqual(
-			boxOpts.title,
-			"Custom Title",
-			"displayTitle forwarded as MessageBox title",
-		);
+		assert.strictEqual(boxOpts.title, "Custom Title", "displayTitle forwarded as MessageBox title");
 
 		handler.destroy();
 	},
@@ -260,11 +252,7 @@ QUnit.test(
 			logToConsole: false,
 		});
 
-		assert.strictEqual(
-			categorizer.firstCall.args[1],
-			404,
-			"string '404' coerced to number 404",
-		);
+		assert.strictEqual(categorizer.firstCall.args[1], 404, "string '404' coerced to number 404");
 
 		handler.destroy();
 	},
@@ -529,10 +517,7 @@ QUnit.test(
 
 		const call = logErrorStub
 			.getCalls()
-			.find(
-				(c) =>
-					typeof c.args[0] === "string" && (c.args[0] as string).includes("Save failed"),
-			);
+			.find((c) => typeof c.args[0] === "string" && (c.args[0] as string).includes("Save failed"));
 		assert.ok(call, "Log.error called with the message text in the log message");
 		assert.strictEqual(
 			call?.args[1],
@@ -565,9 +550,7 @@ QUnit.test(
 		const call = logErrorStub
 			.getCalls()
 			.find(
-				(c) =>
-					typeof c.args[0] === "string" &&
-					(c.args[0] as string).includes("Confirm failed"),
+				(c) => typeof c.args[0] === "string" && (c.args[0] as string).includes("Confirm failed"),
 			);
 		assert.ok(call, "Log.error called with the message text");
 		assert.strictEqual(
@@ -633,11 +616,7 @@ QUnit.test(
 		assert.ok(showSpy.calledOnce, "show() called once");
 		const opts = showSpy.firstCall.args[0];
 		assert.strictEqual(opts.type, MessageType.Success, "type is Success");
-		assert.strictEqual(
-			opts.displayMode,
-			MessageDisplayMode.TOAST,
-			"default displayMode is TOAST",
-		);
+		assert.strictEqual(opts.displayMode, MessageDisplayMode.TOAST, "default displayMode is TOAST");
 
 		handler.destroy();
 	},
@@ -654,11 +633,7 @@ QUnit.test(
 		assert.ok(showSpy.calledOnce, "show() called once");
 		const opts = showSpy.firstCall.args[0];
 		assert.strictEqual(opts.type, MessageType.Information, "type is Information");
-		assert.strictEqual(
-			opts.displayMode,
-			MessageDisplayMode.TOAST,
-			"default displayMode is TOAST",
-		);
+		assert.strictEqual(opts.displayMode, MessageDisplayMode.TOAST, "default displayMode is TOAST");
 
 		handler.destroy();
 	},
@@ -1139,10 +1114,7 @@ QUnit.test(
 		handler.attachToModel(model);
 		fireMessageChange(model, [msgA, msgB]);
 
-		assert.ok(
-			viewSpy.calledOnce,
-			"Both messages survive dedupe and route through the batch path",
-		);
+		assert.ok(viewSpy.calledOnce, "Both messages survive dedupe and route through the batch path");
 		const batch = viewSpy.firstCall.args[0] as Message[];
 		assert.strictEqual(batch.length, 2, "Both distinct-target messages reach the view");
 		assert.ok(boxStub.notCalled, "Single-message path not taken for a genuine batch");
@@ -1316,14 +1288,8 @@ QUnit.test(
 		const model = new JSONModel();
 
 		handler.attachToModel(model, { normalizePunctuation: true });
-		Messaging.updateMessages(
-			[],
-			[makeMessage({ text: "Foo", target: "/x", processor: model })],
-		);
-		Messaging.updateMessages(
-			[],
-			[makeMessage({ text: "Foo.", target: "/x", processor: model })],
-		);
+		Messaging.updateMessages([], [makeMessage({ text: "Foo", target: "/x", processor: model })]);
+		Messaging.updateMessages([], [makeMessage({ text: "Foo.", target: "/x", processor: model })]);
 
 		assert.strictEqual(boxStub.callCount, 1, "Trailing-punctuation variant is deduped");
 
@@ -1363,14 +1329,8 @@ QUnit.test(
 		const model = new JSONModel();
 
 		handler.attachToModel(model, { dedupe: false });
-		Messaging.updateMessages(
-			[],
-			[makeMessage({ text: "same", target: "/x", processor: model })],
-		);
-		Messaging.updateMessages(
-			[],
-			[makeMessage({ text: "same", target: "/x", processor: model })],
-		);
+		Messaging.updateMessages([], [makeMessage({ text: "same", target: "/x", processor: model })]);
+		Messaging.updateMessages([], [makeMessage({ text: "same", target: "/x", processor: model })]);
 
 		assert.strictEqual(boxStub.callCount, 2, "Both duplicates dispatch when dedupe is off");
 
@@ -1670,11 +1630,7 @@ QUnit.test(
 
 		const dialog = internals(handler)._activeMessageViewDialog;
 		assert.ok(dialog, "Active dialog is tracked");
-		assert.strictEqual(
-			dialog?.getState(),
-			MessageType.Error,
-			"Dialog state = hardest severity",
-		);
+		assert.strictEqual(dialog?.getState(), MessageType.Error, "Dialog state = hardest severity");
 
 		handler.destroy();
 	},
@@ -1813,9 +1769,7 @@ QUnit.test(
 		handler.showMessageView([makeMessage({ text: "one" }), makeMessage({ text: "two" })], {
 			groupName: "Batch",
 		});
-		const grouped = (
-			internals(handler)._activeMessageViewDialog!.getContent() as MessageView[]
-		)[0];
+		const grouped = (internals(handler)._activeMessageViewDialog!.getContent() as MessageView[])[0];
 		assert.strictEqual(grouped.getGroupItems(), true, "groupName turns on grouping");
 		assert.ok(
 			grouped.getItems().every((item) => item.getGroupName() === "Batch"),
@@ -1823,9 +1777,7 @@ QUnit.test(
 		);
 
 		handler.showMessageView([makeMessage({ text: "three" })]);
-		const plain = (
-			internals(handler)._activeMessageViewDialog!.getContent() as MessageView[]
-		)[0];
+		const plain = (internals(handler)._activeMessageViewDialog!.getContent() as MessageView[])[0];
 		assert.strictEqual(plain.getGroupItems(), false, "No grouping without groupName");
 
 		internals(handler)._activeMessageViewDialog?.destroy();
@@ -2008,8 +1960,7 @@ QUnit.test(
 			"Log scoped to MessageHandler component",
 		);
 		assert.ok(
-			typeof rejectionCall?.args[1] === "string" &&
-				rejectionCall.args[1].includes("onClose boom"),
+			typeof rejectionCall?.args[1] === "string" && rejectionCall.args[1].includes("onClose boom"),
 			"Original error surfaced in the log details (Error.stack includes the message)",
 		);
 
@@ -2198,8 +2149,7 @@ QUnit.test(
 			"Log scoped to MessageHandler component",
 		);
 		assert.ok(
-			typeof rejectionCall?.args[1] === "string" &&
-				rejectionCall.args[1].includes("confirm boom"),
+			typeof rejectionCall?.args[1] === "string" && rejectionCall.args[1].includes("confirm boom"),
 			"Original error surfaced in the log details (Error.stack includes the message)",
 		);
 
@@ -2301,11 +2251,7 @@ QUnit.test(
 
 		handler.destroy();
 
-		assert.strictEqual(
-			onClose.callCount,
-			1,
-			"confirm onClose invoked exactly once from destroy",
-		);
+		assert.strictEqual(onClose.callCount, 1, "confirm onClose invoked exactly once from destroy");
 		assert.strictEqual(
 			onClose.firstCall.args[0],
 			-1,
@@ -2398,11 +2344,7 @@ QUnit.test(
 			onClose: (selectedAction: string) => void;
 		};
 		secondOpts.onClose("Cancel");
-		assert.strictEqual(
-			secondOnClose.callCount,
-			1,
-			"Second confirm resolves normally on dismissal",
-		);
+		assert.strictEqual(secondOnClose.callCount, 1, "Second confirm resolves normally on dismissal");
 		assert.strictEqual(
 			secondOnClose.firstCall.args[0],
 			1,

@@ -170,9 +170,9 @@ For each segment in the `segments` aggregation:
 1. Parse `logPos`: `row = Math.floor(logPos / 10)`, `col = logPos % 10`.
 2. Apply `startCorner` to map logical (row, col) to visual (visualRow, visualCol). `TopLeft` is the identity; the other three mirror one or both axes.
 3. Validate:
-    - `logPos` out of 11..99 range with row and col each in 1..9: console warning, skip placement.
-    - `(col + columnSpan - 1) > columns` or `(row + rowSpan - 1) > rows`: console warning, clamp via `effectiveColumnSpan = Math.min(columnSpan, columns - col + 1)` and `effectiveRowSpan = Math.min(rowSpan, rows - row + 1)`. Render at the clamped size.
-    - Overlap detection uses a `checkCollision` helper in `tote/ToteGridHelper.ts` that mirrors `advancedtablar/AdvancedTablarGridHelper.ts#checkCollision` (rectangle-vs-rectangle overlap using the `noOverlap = aEnd <= bStart || bEnd <= aStart` short-circuit). When overlap is detected, console warning, later segment wins (renders on top per DOM order). Helper is duplicated rather than imported across modules to preserve each `gridvis/*` submodule's independent extractability per `CLAUDE.md`.
+   - `logPos` out of 11..99 range with row and col each in 1..9: console warning, skip placement.
+   - `(col + columnSpan - 1) > columns` or `(row + rowSpan - 1) > rows`: console warning, clamp via `effectiveColumnSpan = Math.min(columnSpan, columns - col + 1)` and `effectiveRowSpan = Math.min(rowSpan, rows - row + 1)`. Render at the clamped size.
+   - Overlap detection uses a `checkCollision` helper in `tote/ToteGridHelper.ts` that mirrors `advancedtablar/AdvancedTablarGridHelper.ts#checkCollision` (rectangle-vs-rectangle overlap using the `noOverlap = aEnd <= bStart || bEnd <= aStart` short-circuit). When overlap is detected, console warning, later segment wins (renders on top per DOM order). Helper is duplicated rather than imported across modules to preserve each `gridvis/*` submodule's independent extractability per `CLAUDE.md`.
 4. Emit `<div class="ui5MiscUtilToteSegment ...">` with `grid-column: {visualCol} / span {columnSpan}` and `grid-row: {visualRow} / span {rowSpan}`.
 
 After placing all segments, any grid cell not covered by a segment renders an empty placeholder:
@@ -351,12 +351,12 @@ Replaces the current `### gridvis/binvis` section in `packages/lib/README.md`. S
 
 - **When to use it.** Concrete scenarios: pick-to-tote and put-to-tote screens where the worker sees the tote, its compartments, the material occupying each compartment, and a highlight indicating the current pick or put target. Also, static occupancy visualizations for compartmentalized containers (dividers, tote trays) on supervisor dashboards.
 - **Domain context.** Compact backgrounder on handling units, logical positions, and how compartment layouts flow from the physical HU type. Written for a consumer who has never touched SAP EWM. Covers:
-    - Handling Unit (HU): a logical container for goods that can nest (a pallet HU contains carton HUs contains item HUs). An HU carries an identifier (`huident`) and a type (`hutyp`).
-    - Tote: a compartmentalized HU, often a plastic bin with plastic dividers. Common configurations are 1 / 2 / 3 / 4 compartments; larger subdivisions are valid when the physical bin supports them.
-    - Logical position (`LogPos` in EWM): a 2-digit row / column coordinate identifying where a sub-HU sits inside its parent HU. The first digit is the row, the second is the column, both in 1..9.
-    - Storage bin vs. Tote: EWM distinguishes "storage bin" (the physical shelf location) from the container that visits that shelf. `Tote` visualizes the container, not the shelf. The old `BinVis` name blurred this because "bin" in the control name referred to the container; the rename removes the collision.
-    - Picking, putaway, packing: the three warehouse flows where these visualizations most commonly appear. Picking reads from storage to consolidate outbound orders. Putaway places received HUs into storage. Packing consolidates picked items into shipping containers. All three can involve segmented totes.
-    - EWM term to control property mapping, one paragraph: `Huident` maps to `huident` on `Tote`; `LogPos` maps to `logPos` on `ToteSegment`; `HUTYP` is consumer-resolved into `columns`, `rows`, and per-segment spans before binding.
+  - Handling Unit (HU): a logical container for goods that can nest (a pallet HU contains carton HUs contains item HUs). An HU carries an identifier (`huident`) and a type (`hutyp`).
+  - Tote: a compartmentalized HU, often a plastic bin with plastic dividers. Common configurations are 1 / 2 / 3 / 4 compartments; larger subdivisions are valid when the physical bin supports them.
+  - Logical position (`LogPos` in EWM): a 2-digit row / column coordinate identifying where a sub-HU sits inside its parent HU. The first digit is the row, the second is the column, both in 1..9.
+  - Storage bin vs. Tote: EWM distinguishes "storage bin" (the physical shelf location) from the container that visits that shelf. `Tote` visualizes the container, not the shelf. The old `BinVis` name blurred this because "bin" in the control name referred to the container; the rename removes the collision.
+  - Picking, putaway, packing: the three warehouse flows where these visualizations most commonly appear. Picking reads from storage to consolidate outbound orders. Putaway places received HUs into storage. Packing consolidates picked items into shipping containers. All three can involve segmented totes.
+  - EWM term to control property mapping, one paragraph: `Huident` maps to `huident` on `Tote`; `LogPos` maps to `logPos` on `ToteSegment`; `HUTYP` is consumer-resolved into `columns`, `rows`, and per-segment spans before binding.
 - **Data flow.** The three binding shapes from this spec (raw OData + formatter, pre-resolved layout, custom content fragment), reproduced verbatim so the README is self-contained.
 - **Quick-start.** Minimal XML example covering the default-variant path (simple JSON model, 2x2, title / subtitle / state segments).
 - **Control API: `Tote`.** Property, aggregation, association, event tables (matching the tables in this spec).
@@ -371,9 +371,9 @@ Replaces the current `### gridvis/binvis` section in `packages/lib/README.md`. S
 Replaces the existing `## Choosing between AdvancedTablar and Tablar` section. Broader scope covering all four gridvis controls. Contents:
 
 - **Conceptual orientation.** Each control answers a different question.
-    - `AdvancedTablar` / `Tablar` answer "what is arranged inside this container?" at the item level. Items are individually addressable and (in `AdvancedTablar`) draggable. Items can be materials, sub-HUs, or any consumer-modelled entity. Item spans and positions are set by the consumer; the user can rearrange via drag-and-drop.
-    - `Tote` answers "how is this container segmented and what occupies each compartment?" The compartment structure is inherent to the physical HU and is not rearranged by the user. Segments are addressed by logical position. Interaction is click-to-highlight and programmatic highlight, not drag.
-    - `DynamicGrid` answers "the backend emits the grid shape, render it with gap redistribution." Spatially equivalent to an AdvancedTablar at render time, but the interaction model is presence flags plus per-row / per-column redistribution, not item placement plus drag.
+  - `AdvancedTablar` / `Tablar` answer "what is arranged inside this container?" at the item level. Items are individually addressable and (in `AdvancedTablar`) draggable. Items can be materials, sub-HUs, or any consumer-modelled entity. Item spans and positions are set by the consumer; the user can rearrange via drag-and-drop.
+  - `Tote` answers "how is this container segmented and what occupies each compartment?" The compartment structure is inherent to the physical HU and is not rearranged by the user. Segments are addressed by logical position. Interaction is click-to-highlight and programmatic highlight, not drag.
+  - `DynamicGrid` answers "the backend emits the grid shape, render it with gap redistribution." Spatially equivalent to an AdvancedTablar at render time, but the interaction model is presence flags plus per-row / per-column redistribution, not item placement plus drag.
 - **Decision table.** Columns for each control; rows for purpose, primary interaction, data-model anchor, typical use case, drag-and-drop, rotation, spans, identity at the container level.
 - **Cross-links.** Each section's opening paragraph points back to this chooser and sideways to its siblings ("if your scenario is A, see X; if it is B, see Y").
 

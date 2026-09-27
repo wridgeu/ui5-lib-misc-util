@@ -52,8 +52,7 @@ const makeMockOwner = (): View =>
 	asView({
 		getId: () => "viewId",
 		createId: (id: string) => `viewId--${id}`,
-		getLocalId: (sId: string) =>
-			sId.startsWith("viewId--") ? sId.slice("viewId--".length) : null,
+		getLocalId: (sId: string) => (sId.startsWith("viewId--") ? sId.slice("viewId--".length) : null),
 	} satisfies MockOwner);
 
 // ============================================================
@@ -346,11 +345,7 @@ QUnit.test(
 		await Promise.resolve();
 
 		assert.strictEqual(second, first, "Same cached provider returned synchronously");
-		assert.strictEqual(
-			internals(manager)._dialogs.size,
-			0,
-			"Cache evicted after re-open failure",
-		);
+		assert.strictEqual(internals(manager)._dialogs.size, 0, "Cache evicted after re-open failure");
 
 		const rejected = await onceRejection;
 		assert.ok(rejected instanceof Error, "Pending once() promise rejected, did not hang");
@@ -399,11 +394,7 @@ QUnit.test(
 		});
 
 		assert.strictEqual(second, first, "Second open() returns the cached provider");
-		assert.strictEqual(
-			internals(reuseManager)._dialogs.size,
-			1,
-			"Only one provider is tracked",
-		);
+		assert.strictEqual(internals(reuseManager)._dialogs.size, 1, "Only one provider is tracked");
 		assert.ok(
 			updateDataSpy.calledOnce,
 			"updateData is invoked exactly once on the cached provider",
@@ -471,17 +462,9 @@ QUnit.test(
 		});
 
 		assert.ok(second === first, "Second open() returns the cached provider");
-		assert.strictEqual(
-			openStub.callCount,
-			1,
-			"The open destroy-mode provider is not re-opened",
-		);
+		assert.strictEqual(openStub.callCount, 1, "The open destroy-mode provider is not re-opened");
 		assert.strictEqual(updateDataSpy.callCount, 0, "updateData is not invoked");
-		assert.strictEqual(
-			internals(reuseManager)._dialogs.size,
-			1,
-			"Only one provider is tracked",
-		);
+		assert.strictEqual(internals(reuseManager)._dialogs.size, 1, "Only one provider is tracked");
 	},
 );
 
@@ -649,11 +632,7 @@ QUnit.test(
 			cacheMode: "reuse",
 		});
 
-		assert.strictEqual(
-			internals(manager)._dialogs.size,
-			2,
-			"Two providers tracked before destroy",
-		);
+		assert.strictEqual(internals(manager)._dialogs.size, 2, "Two providers tracked before destroy");
 
 		manager.destroy();
 

@@ -925,9 +925,7 @@ export default class CellGrid extends Control {
 	 */
 	public getDropAreaRect(): DOMRect {
 		const root = this.getDomRef() as HTMLElement | null;
-		const shell = root?.querySelector(
-			":scope > .ui5MiscUtilCellGrid__shell",
-		) as HTMLElement | null;
+		const shell = root?.querySelector(":scope > .ui5MiscUtilCellGrid__shell") as HTMLElement | null;
 		return (shell ?? root)!.getBoundingClientRect();
 	}
 
@@ -1616,13 +1614,9 @@ export default class CellGrid extends Control {
 		// when the user drags the way the cell grows.
 		const growth = resizeGrowthSigns(this._getFrameOf(item).rotation, Localization.getRTL());
 		const dx =
-			growth.x > 0
-				? event.clientX - state.anchorRect.right
-				: state.anchorRect.left - event.clientX;
+			growth.x > 0 ? event.clientX - state.anchorRect.right : state.anchorRect.left - event.clientX;
 		const dy =
-			growth.y > 0
-				? event.clientY - state.anchorRect.bottom
-				: state.anchorRect.top - event.clientY;
+			growth.y > 0 ? event.clientY - state.anchorRect.bottom : state.anchorRect.top - event.clientY;
 		const visualColDelta = Math.round(dx / state.cellSize.width);
 		const visualRowDelta = Math.round(dy / state.cellSize.height);
 
@@ -1821,9 +1815,7 @@ export default class CellGrid extends Control {
 					sourceAggregation: "items",
 					groupName: this.getId(),
 				});
-				dragInfo.attachDragStart((event: DragInfo$DragStartEvent) =>
-					this._onDragStart(event),
-				);
+				dragInfo.attachDragStart((event: DragInfo$DragStartEvent) => this._onDragStart(event));
 				dragInfo.attachDragEnd((event) => this._onDragEnd(event));
 				this.addDragDropConfig(dragInfo);
 
@@ -1915,11 +1907,9 @@ export default class CellGrid extends Control {
 		const gridRef = this._getGridDomRef();
 		if (gridRef) {
 			gridRef.querySelectorAll<HTMLElement>("[data-cellgrid-resize-grip]").forEach((grip) => {
-				grip.addEventListener(
-					"pointerdown",
-					(event) => this._onResizePointerDown(event, grip),
-					{ signal },
-				);
+				grip.addEventListener("pointerdown", (event) => this._onResizePointerDown(event, grip), {
+					signal,
+				});
 			});
 		}
 
@@ -1946,8 +1936,7 @@ export default class CellGrid extends Control {
 			// Pre-seed iFocusedIndex: at its -1 default, setItemDomRefs resets
 			// every tabindex="0" cell to -1 and drops the renderer's roving stop.
 			const focusedIndex = this._getFocusedItemIndex();
-			(this._itemNavigation as unknown as { iFocusedIndex: number }).iFocusedIndex =
-				focusedIndex;
+			(this._itemNavigation as unknown as { iFocusedIndex: number }).iFocusedIndex = focusedIndex;
 			this._itemNavigation.setRootDomRef(domRef);
 			this._itemNavigation.setItemDomRefs(itemDomRefs);
 			this._itemNavigation.setSelectedIndex(focusedIndex);
@@ -1987,13 +1976,8 @@ export default class CellGrid extends Control {
 	private _repaintKeyboardGesture(): void {
 		const dragState = this._keyboardDragState;
 		if (dragState) {
-			dragState.draggedItem
-				.getDomRef()
-				?.classList.add("ui5MiscUtilCellGridCell--keyboardDragging");
-			const spans = this._getSpansForRotation(
-				dragState.draggedItem,
-				dragState.tentativeRotation,
-			);
+			dragState.draggedItem.getDomRef()?.classList.add("ui5MiscUtilCellGridCell--keyboardDragging");
+			const spans = this._getSpansForRotation(dragState.draggedItem, dragState.tentativeRotation);
 			const dragFrameParent = this._getNestParentItem(dragState.draggedItem);
 			const resolved = this._resolveDropAction(
 				dragState.draggedItem,
@@ -2272,9 +2256,7 @@ export default class CellGrid extends Control {
 	private _onDragEnd(event: DragInfo$DragEndEvent): void {
 		this._removeDropIndicator();
 		const dragSession = event.getParameter("dragSession");
-		const item = dragSession?.getComplexData("cellGridDraggedControl") as
-			| CellGridItem
-			| undefined;
+		const item = dragSession?.getComplexData("cellGridDraggedControl") as CellGridItem | undefined;
 		if (item) {
 			this.fireDragEnd({
 				draggedItem: item,
@@ -2431,10 +2413,7 @@ export default class CellGrid extends Control {
 		indicator.classList.toggle("ui5MiscUtilCellGridDropIndicator--swap", action === "Swap");
 		indicator.classList.toggle("ui5MiscUtilCellGridDropIndicator--nest", action === "Nest");
 		indicator.classList.toggle("ui5MiscUtilCellGridDropIndicator--unnest", action === "Unnest");
-		indicator.classList.toggle(
-			"ui5MiscUtilCellGridDropIndicator--blocked",
-			action === "Blocked",
-		);
+		indicator.classList.toggle("ui5MiscUtilCellGridDropIndicator--blocked", action === "Blocked");
 
 		const rb = this._getResourceBundle();
 		const textKeys: Record<DropAction, string> = {
@@ -2718,9 +2697,8 @@ export default class CellGrid extends Control {
 	private _frameGridEl(parent: CellGridItem | null): HTMLElement | null {
 		if (!parent) return this._getGridDomRef();
 		return (
-			parent
-				.getDomRef()
-				?.querySelector<HTMLElement>(':scope > [data-cellgrid-grid="inner"]') ?? null
+			parent.getDomRef()?.querySelector<HTMLElement>(':scope > [data-cellgrid-grid="inner"]') ??
+			null
 		);
 	}
 
@@ -2856,9 +2834,7 @@ export default class CellGrid extends Control {
 				result: {
 					success: true,
 					reason:
-						resolved.action === "Nest"
-							? "Nested into target frame"
-							: "Unnested to root frame",
+						resolved.action === "Nest" ? "Nested into target frame" : "Unnested to root frame",
 				},
 				committedPlacements: resolved.displacedPlacements,
 			};
@@ -3456,8 +3432,7 @@ export default class CellGrid extends Control {
 					ac >= draggedAtTarget.column + draggedAtTarget.columnSpan
 				);
 				const overlapsRow = !(
-					draggedAtTarget.row >= ar + occRS ||
-					ar >= draggedAtTarget.row + draggedAtTarget.rowSpan
+					draggedAtTarget.row >= ar + occRS || ar >= draggedAtTarget.row + draggedAtTarget.rowSpan
 				);
 				return overlapsCol && overlapsRow;
 			};
@@ -3473,15 +3448,7 @@ export default class CellGrid extends Control {
 
 			for (const cand of candidates) {
 				if (overlapsDraggedAt(cand.col, cand.row)) continue;
-				const fit = checkCollision(
-					cand.col,
-					cand.row,
-					occCS,
-					occRS,
-					cols,
-					rows,
-					otherItems,
-				);
+				const fit = checkCollision(cand.col, cand.row, occCS, occRS, cols, rows, otherItems);
 				if (fit.fits) {
 					return { column: cand.col, row: cand.row };
 				}
@@ -3685,9 +3652,7 @@ export default class CellGrid extends Control {
 		// The commit writes the container's key; an empty one resolves back to
 		// the root frame, so the drop would report `Nest` and not nest.
 		if (!targetParent.getKey()) return true;
-		return (
-			targetParent === draggedItem || targetParent.getAncestorItems().includes(draggedItem)
-		);
+		return targetParent === draggedItem || targetParent.getAncestorItems().includes(draggedItem);
 	}
 
 	/**
@@ -3775,9 +3740,7 @@ export default class CellGrid extends Control {
 				frame,
 			);
 			if (swapPos === null) return null;
-			return [
-				{ item: occItem, column: swapPos.column, row: swapPos.row, parent: frame.parent },
-			];
+			return [{ item: occItem, column: swapPos.column, row: swapPos.row, parent: frame.parent }];
 		}
 
 		const sourceSpans = draggedItem.getEffectiveSpans();
@@ -3844,8 +3807,7 @@ export default class CellGrid extends Control {
 				if (!parentId) continue;
 				const parent = this._getItemById(parentId);
 				if (!parent) continue;
-				if (parent === draggedItem || parent.getAncestorItems().includes(draggedItem))
-					continue;
+				if (parent === draggedItem || parent.getAncestorItems().includes(draggedItem)) continue;
 				return { parent, gridEl };
 			}
 		}
@@ -3967,11 +3929,7 @@ export default class CellGrid extends Control {
 		if (!state) return;
 
 		if (state.indicatorAction === "Blocked") {
-			this._announce(
-				"CELLGRID_A11Y_INDICATOR_BLOCKED",
-				state.indicatorCol,
-				state.indicatorRow,
-			);
+			this._announce("CELLGRID_A11Y_INDICATOR_BLOCKED", state.indicatorCol, state.indicatorRow);
 			return;
 		}
 
@@ -4050,12 +4008,7 @@ export default class CellGrid extends Control {
 			committedPlacements = resolved.displacedPlacements;
 			if (this.getDragDropAutoUpdate()) {
 				draggedItem.setProperty("rotation", tentativeRotation);
-				this._updateItemPositions(
-					draggedItem,
-					targetCol,
-					targetRow,
-					resolved.displacedPlacements,
-				);
+				this._updateItemPositions(draggedItem, targetCol, targetRow, resolved.displacedPlacements);
 			}
 			result = { success: true, reason: "Swapped with existing items" };
 		}
@@ -4156,10 +4109,7 @@ export default class CellGrid extends Control {
 	private _adjustKeyboardResize(screenDeltaCol: number, screenDeltaRow: number): void {
 		const state = this._keyboardResizeState;
 		if (!state) return;
-		const growth = resizeGrowthSigns(
-			this._getFrameOf(state.item).rotation,
-			Localization.getRTL(),
-		);
+		const growth = resizeGrowthSigns(this._getFrameOf(state.item).rotation, Localization.getRTL());
 		const growDeltaX = screenDeltaCol * growth.x;
 		const growDeltaY = screenDeltaRow * growth.y;
 		const axesSwapped = this._axesSwapped(state.item);

@@ -224,9 +224,7 @@ export default class CompartmentGrid extends Control {
 			}
 		}
 		if (selectedKey) {
-			const nextEl = dom.querySelector(
-				`[data-compartmentgrid-key="${CSS.escape(selectedKey)}"]`,
-			);
+			const nextEl = dom.querySelector(`[data-compartmentgrid-key="${CSS.escape(selectedKey)}"]`);
 			if (nextEl) {
 				nextEl.classList.add(SELECTED_CLASS);
 				nextEl.setAttribute("aria-selected", "true");
@@ -317,9 +315,7 @@ export default class CompartmentGrid extends Control {
 	 * CompartmentGrid too; those belong to that control.
 	 */
 	private _isItemEvent(event: jQuery.Event): boolean {
-		return (
-			(event.target as HTMLElement | null)?.hasAttribute("data-compartmentgrid-key") ?? false
-		);
+		return (event.target as HTMLElement | null)?.hasAttribute("data-compartmentgrid-key") ?? false;
 	}
 
 	onsapenter(event: jQuery.Event & MarkedEvent): void {
@@ -357,8 +353,7 @@ export default class CompartmentGrid extends Control {
 				return { item, visualRow: rect.row, visualCol: rect.col };
 			})
 			.filter(
-				(v): v is { item: CompartmentGridItem; visualRow: number; visualCol: number } =>
-					v !== null,
+				(v): v is { item: CompartmentGridItem; visualRow: number; visualCol: number } => v !== null,
 			);
 
 		withVisual.sort((a, b) => {
@@ -468,10 +463,8 @@ export default class CompartmentGrid extends Control {
 				} => c.rect !== null,
 			);
 
-		const rowOverlap = (
-			a: { row: number; rowSpan: number },
-			b: { row: number; rowSpan: number },
-		) => a.row < b.row + b.rowSpan && b.row < a.row + a.rowSpan;
+		const rowOverlap = (a: { row: number; rowSpan: number }, b: { row: number; rowSpan: number }) =>
+			a.row < b.row + b.rowSpan && b.row < a.row + a.rowSpan;
 		const colOverlap = (
 			a: { col: number; columnSpan: number },
 			b: { col: number; columnSpan: number },
@@ -481,8 +474,7 @@ export default class CompartmentGrid extends Control {
 		if (direction === "right") {
 			filtered = candidates.filter(
 				(c) =>
-					c.rect.col >= currentRect.col + currentRect.columnSpan &&
-					rowOverlap(c.rect, currentRect),
+					c.rect.col >= currentRect.col + currentRect.columnSpan && rowOverlap(c.rect, currentRect),
 			);
 			filtered.sort(
 				(a, b) =>
@@ -492,9 +484,7 @@ export default class CompartmentGrid extends Control {
 			);
 		} else if (direction === "left") {
 			filtered = candidates.filter(
-				(c) =>
-					c.rect.col + c.rect.columnSpan <= currentRect.col &&
-					rowOverlap(c.rect, currentRect),
+				(c) => c.rect.col + c.rect.columnSpan <= currentRect.col && rowOverlap(c.rect, currentRect),
 			);
 			filtered.sort(
 				(a, b) =>
@@ -505,8 +495,7 @@ export default class CompartmentGrid extends Control {
 		} else if (direction === "down") {
 			filtered = candidates.filter(
 				(c) =>
-					c.rect.row >= currentRect.row + currentRect.rowSpan &&
-					colOverlap(c.rect, currentRect),
+					c.rect.row >= currentRect.row + currentRect.rowSpan && colOverlap(c.rect, currentRect),
 			);
 			filtered.sort(
 				(a, b) =>
@@ -517,9 +506,7 @@ export default class CompartmentGrid extends Control {
 		} else {
 			// up
 			filtered = candidates.filter(
-				(c) =>
-					c.rect.row + c.rect.rowSpan <= currentRect.row &&
-					colOverlap(c.rect, currentRect),
+				(c) => c.rect.row + c.rect.rowSpan <= currentRect.row && colOverlap(c.rect, currentRect),
 			);
 			filtered.sort(
 				(a, b) =>

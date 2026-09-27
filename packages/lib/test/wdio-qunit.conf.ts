@@ -47,12 +47,7 @@ export const config: WebdriverIO.Config = {
 			// or chromedriver bundle without a deliberate bump here.
 			browserVersion: "147.0.7727.56",
 			"goog:chromeOptions": {
-				args: [
-					"--headless=new",
-					"--no-sandbox",
-					"--disable-gpu",
-					"--disable-dev-shm-usage",
-				],
+				args: ["--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"],
 			},
 			acceptInsecureCerts: true,
 		},

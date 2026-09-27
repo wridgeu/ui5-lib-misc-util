@@ -254,10 +254,7 @@ QUnit.test(
 			],
 		});
 		const root = await placeInDom(grid);
-		assert.notOk(
-			root.querySelector("[data-grid-placeholder-key='2-1']"),
-			"no placeholder at 2-1",
-		);
+		assert.notOk(root.querySelector("[data-grid-placeholder-key='2-1']"), "no placeholder at 2-1");
 		const a = root.querySelector<HTMLElement>("[data-grid-key='1-1']")!;
 		a.focus();
 		a.dispatchEvent(
@@ -729,11 +726,7 @@ QUnit.test(
 
 		dispatchArrow(A, "Home", 36);
 
-		assert.strictEqual(
-			document.activeElement,
-			A,
-			"Home from the leftmost row-1 cell stays put",
-		);
+		assert.strictEqual(document.activeElement, A, "Home from the leftmost row-1 cell stays put");
 		grid.destroy();
 	},
 );
@@ -762,11 +755,7 @@ QUnit.test(
 		dispatchArrow(A, "ArrowRight", 39);
 
 		assert.strictEqual(B.getAttribute("tabindex"), "0", "Target cell has tabindex=0");
-		assert.strictEqual(
-			A.getAttribute("tabindex"),
-			"-1",
-			"Previously focused cell has tabindex=-1",
-		);
+		assert.strictEqual(A.getAttribute("tabindex"), "-1", "Previously focused cell has tabindex=-1");
 		grid.destroy();
 	},
 );
@@ -839,11 +828,7 @@ QUnit.test(
 
 		dispatchArrow(A, "ArrowRight", 39);
 
-		assert.strictEqual(
-			spy.callCount,
-			1,
-			"_collectFocusableCells called once per arrow keypress",
-		);
+		assert.strictEqual(spy.callCount, 1, "_collectFocusableCells called once per arrow keypress");
 		spy.restore();
 		grid.destroy();
 	},
@@ -1047,8 +1032,7 @@ QUnit.test(
 		const absent = layout.find((r) => r.item.present === false);
 		assert.ok(absent?.redistributed, "Neighbor scope redistributes");
 		const width = (gridX: number) =>
-			layout.find((r) => r.item.gridX === gridX && r.item.present !== false)?.layout?.width ??
-			NaN;
+			layout.find((r) => r.item.gridX === gridX && r.item.present !== false)?.layout?.width ?? NaN;
 		assert.ok(Math.abs(width(1) - 25) < 0.01, `A keeps natural width (got ${width(1)})`);
 		assert.ok(Math.abs(width(2) - 37.5) < 0.01, `B absorbs half the gap (got ${width(2)})`);
 		assert.ok(Math.abs(width(4) - 37.5) < 0.01, `D absorbs half the gap (got ${width(4)})`);

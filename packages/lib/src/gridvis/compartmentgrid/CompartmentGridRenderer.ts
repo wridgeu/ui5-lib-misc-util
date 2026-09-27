@@ -121,8 +121,7 @@ const CompartmentGridRenderer = {
 		const headerId = CompartmentGridRenderer._headerIdIfPresent(control);
 		const hasExternalLabel = control.getAriaLabelledBy().length > 0;
 		rm.openStart("div", `${control.getId()}-shell`).class("ui5MiscUtilCompartmentGrid__shell");
-		if (control.getCornerShape() === "Sharp")
-			rm.class("ui5MiscUtilCompartmentGrid__shell--sharp");
+		if (control.getCornerShape() === "Sharp") rm.class("ui5MiscUtilCompartmentGrid__shell--sharp");
 		const shellA11y: Record<string, unknown> = {};
 		if (headerId || hasExternalLabel) {
 			shellA11y.role = "region";
@@ -248,14 +247,7 @@ const CompartmentGridRenderer = {
 			for (let c = 1; c <= columns; c++) {
 				if (occupancy[r][c]) continue;
 				const visual = applyStartCorner(r, c, columns, rows, startCorner);
-				CompartmentGridRenderer.renderEmptyCell(
-					rm,
-					controlId,
-					c,
-					r,
-					visual.col,
-					visual.row,
-				);
+				CompartmentGridRenderer.renderEmptyCell(rm, controlId, c, r, visual.col, visual.row);
 			}
 		}
 
@@ -381,9 +373,7 @@ const CompartmentGridRenderer = {
 			.class("ui5MiscUtilCompartmentGrid__header")
 			.style("--ui5MiscUtilCompartmentGrid-headerAlign", cssAlign)
 			.openEnd();
-		rm.openStart("span", `${headerId}-title`)
-			.class("ui5MiscUtilCompartmentGrid__title")
-			.openEnd();
+		rm.openStart("span", `${headerId}-title`).class("ui5MiscUtilCompartmentGrid__title").openEnd();
 		rm.text(title);
 		rm.close("span");
 		const subtitle = control.getSubtitle();

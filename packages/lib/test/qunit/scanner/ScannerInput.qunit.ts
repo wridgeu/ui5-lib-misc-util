@@ -270,8 +270,7 @@ QUnit.test(
 			parser: (raw: string) => raw.replace(/\D/g, ""),
 		});
 		await renderInto(ctrl, host);
-		let captured: { value?: string; rawValue?: string; duringHandlerValue?: string } | null =
-			null;
+		let captured: { value?: string; rawValue?: string; duringHandlerValue?: string } | null = null;
 		ctrl.attachSubmit((e) => {
 			captured = {
 				value: e.getParameter("value"),
@@ -518,11 +517,7 @@ QUnit.test(
 				"field still populated immediately after Enter (clear deferred to trailing submit)",
 			);
 			clock.tick(150);
-			assert.strictEqual(
-				valueAtSubmit,
-				"PKG-005",
-				"trailing submit carried the parsed value",
-			);
+			assert.strictEqual(valueAtSubmit, "PKG-005", "trailing submit carried the parsed value");
 			assert.strictEqual(ctrl.getValue(), "", "field cleared together with trailing submit");
 		} finally {
 			clock.restore();

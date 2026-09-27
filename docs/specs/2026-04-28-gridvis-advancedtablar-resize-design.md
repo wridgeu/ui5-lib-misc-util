@@ -114,26 +114,26 @@ control.getResizeEnabled() === true
 - The grip is rendered at the visual bottom-right of every cell that satisfies the gating condition above. The grip is visible on hover and on `:focus-visible`; it is hidden otherwise so untouched grids do not pick up additional visual chrome.
 - Pointer-down on the grip starts a resize gesture and stops the event from propagating to the cell-press path. Pointer-down anywhere else on the cell continues to start a drag (when `dragDropEnabled`) or fire `press` (otherwise), unchanged.
 - During the drag the control updates the existing drop-indicator overlay each pointer-move:
-    - Compute the proposed `(columnSpan, rowSpan)` from the pointer's current cell mapped against the item's anchor cell. The anchor cell is the item's logical `(column, row)` translated to physical coordinates by the control's `rotation` if needed.
-    - If Shift is held, snap the proposed spans to the dominant axis: whichever of `dCol = newColSpan - oldColSpan` and `dRow = newRowSpan - oldRowSpan` has the greater absolute value wins; the other axis stays at the old span.
-    - Clamp to `>= 1` on each axis.
-    - Call `checkPlacement(column, row, proposedColSpan, proposedRowSpan, item.getId())`. If `fits`, the indicator paints valid; otherwise blocked.
+  - Compute the proposed `(columnSpan, rowSpan)` from the pointer's current cell mapped against the item's anchor cell. The anchor cell is the item's logical `(column, row)` translated to physical coordinates by the control's `rotation` if needed.
+  - If Shift is held, snap the proposed spans to the dominant axis: whichever of `dCol = newColSpan - oldColSpan` and `dRow = newRowSpan - oldRowSpan` has the greater absolute value wins; the other axis stays at the old span.
+  - Clamp to `>= 1` on each axis.
+  - Call `checkPlacement(column, row, proposedColSpan, proposedRowSpan, item.getId())`. If `fits`, the indicator paints valid; otherwise blocked.
 - Pointer-up:
-    - If the latest indicator state is valid and `(newColSpan, newRowSpan) !== (oldColSpan, oldRowSpan)`, fire `resizeRequested`. If not prevented, write spans (when `dragDropAutoUpdate`), fire `resize`.
-    - If blocked, or unchanged, no event fires.
+  - If the latest indicator state is valid and `(newColSpan, newRowSpan) !== (oldColSpan, oldRowSpan)`, fire `resizeRequested`. If not prevented, write spans (when `dragDropAutoUpdate`), fire `resize`.
+  - If blocked, or unchanged, no event fires.
 - Pointer cancel (Escape, page hidden, drag interrupted): no commit, no event. The indicator is cleared, the cell returns to its rendered spans.
 
 ### Keyboard mode
 
 - A focused cell that satisfies the gating condition can enter resize mode with Shift+Space.
 - In resize mode:
-    - Right arrow grows `columnSpan` by 1 (logical, not physical, matching the existing `onsapright` behaviour during drag).
-    - Left arrow shrinks `columnSpan` by 1, clamped to 1.
-    - Down arrow grows `rowSpan` by 1.
-    - Up arrow shrinks `rowSpan` by 1, clamped to 1.
-    - Each arrow press calls `checkPlacement`. If the result is blocked, the proposed change is rejected and the indicator state flashes blocked for one tick (the announcer announces "Resize blocked"); the previous valid state is preserved.
-    - `R` is ignored in resize mode (rotation and resize are separate gestures).
-    - Space commits, Escape cancels. Both follow the same commit / no-commit logic as pointer-up.
+  - Right arrow grows `columnSpan` by 1 (logical, not physical, matching the existing `onsapright` behaviour during drag).
+  - Left arrow shrinks `columnSpan` by 1, clamped to 1.
+  - Down arrow grows `rowSpan` by 1.
+  - Up arrow shrinks `rowSpan` by 1, clamped to 1.
+  - Each arrow press calls `checkPlacement`. If the result is blocked, the proposed change is rejected and the indicator state flashes blocked for one tick (the announcer announces "Resize blocked"); the previous valid state is preserved.
+  - `R` is ignored in resize mode (rotation and resize are separate gestures).
+  - Space commits, Escape cancels. Both follow the same commit / no-commit logic as pointer-up.
 - Resize mode and the existing keyboard drag mode are mutually exclusive: entering resize cancels any active drag, and vice versa. Setters that already cancel keyboard drag (`setColumns`, `setRows`, `setRotation`) cancel keyboard resize as well.
 
 ### Rotation interaction
@@ -163,11 +163,11 @@ There is no `swap` state during resize because resize never displaces. The exist
 
 - The corner grip is a presentational element; the gesture is initiated and announced through the same focused cell. The cell continues to carry `role=listitem` and the existing `aria-keyshortcuts="r"` attribute when `dragDropEnabled` is on.
 - Resize mode entry, axis changes, blocked attempts, and commit are announced via the existing `InvisibleMessage` plumbing. Resource-bundle keys:
-    - `ADVANCEDTABLAR_A11Y_RESIZE_ENTERED` ("Resizing {0}, {1} columns by {2} rows. Use arrows to resize, Space to confirm, Escape to cancel.")
-    - `ADVANCEDTABLAR_A11Y_RESIZE_CHANGED` ("{0} columns by {1} rows.")
-    - `ADVANCEDTABLAR_A11Y_RESIZE_BLOCKED` ("Resize blocked.")
-    - `ADVANCEDTABLAR_A11Y_RESIZE_COMMITTED` ("Resized {0} to {1} columns by {2} rows.")
-    - `ADVANCEDTABLAR_A11Y_RESIZE_CANCELLED` ("Resize cancelled.")
+  - `ADVANCEDTABLAR_A11Y_RESIZE_ENTERED` ("Resizing {0}, {1} columns by {2} rows. Use arrows to resize, Space to confirm, Escape to cancel.")
+  - `ADVANCEDTABLAR_A11Y_RESIZE_CHANGED` ("{0} columns by {1} rows.")
+  - `ADVANCEDTABLAR_A11Y_RESIZE_BLOCKED` ("Resize blocked.")
+  - `ADVANCEDTABLAR_A11Y_RESIZE_COMMITTED` ("Resized {0} to {1} columns by {2} rows.")
+  - `ADVANCEDTABLAR_A11Y_RESIZE_CANCELLED` ("Resize cancelled.")
 - The grip's hit target is at least 16x16 CSS pixels (matches the SAP Horizon hit-target target for affordances on touch). Hover and focus-visible visibility avoids cluttering keyboards-only users.
 
 ### Interaction with existing surface

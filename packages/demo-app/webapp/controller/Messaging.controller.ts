@@ -48,9 +48,7 @@ export default class Messaging extends BaseController {
 	}
 
 	public onShowSuccess(): void {
-		this.getOwnerComponent()
-			.getMessageHandler()
-			.showSuccess("Operation completed successfully");
+		this.getOwnerComponent().getMessageHandler().showSuccess("Operation completed successfully");
 		this.logEvent("showSuccess: Operation completed successfully");
 	}
 

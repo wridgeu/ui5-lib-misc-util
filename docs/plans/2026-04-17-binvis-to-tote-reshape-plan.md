@@ -2906,16 +2906,16 @@ Performed a fresh-eyes pass against the spec after completing the plan:
 - Summary (four bullets) → Task 1-15.
 - Motivation / Prior art → no tasks needed (context).
 - Scope decisions → all covered:
-    - Single control → Tasks 1-8.
-    - columns/rows cap → Task 3 Step 1 + Step 4 tests.
-    - LogPos explicit, no fillOrder → Tasks 2 + 5 (renderer uses parseLogPos, no fillOrder code path).
-    - Asymmetric spans → Task 2 (properties) + Task 5 (renderer + tests).
-    - hutyp-agnostic → Tasks 10-11 (demo showcases consumer-side resolution).
-    - Outer shell → Task 4.
-    - No `state` at Tote level → Task 3 (property table excludes state).
-    - StartCorner 4 values → Task 1.
-    - No rotation → no task (implicit by absence).
-    - Single-select → Task 6.
+  - Single control → Tasks 1-8.
+  - columns/rows cap → Task 3 Step 1 + Step 4 tests.
+  - LogPos explicit, no fillOrder → Tasks 2 + 5 (renderer uses parseLogPos, no fillOrder code path).
+  - Asymmetric spans → Task 2 (properties) + Task 5 (renderer + tests).
+  - hutyp-agnostic → Tasks 10-11 (demo showcases consumer-side resolution).
+  - Outer shell → Task 4.
+  - No `state` at Tote level → Task 3 (property table excludes state).
+  - StartCorner 4 values → Task 1.
+  - No rotation → no task (implicit by absence).
+  - Single-select → Task 6.
 - Public API → Tasks 2 (ToteSegment), 3 (Tote), 1 (StartCorner), 6 (events).
 - Rendering → Tasks 4 (shell) + 5 (placement, empty cells, validation). Invalidation note covered by UI5 metadata defaults; no extra task.
 - Selection and events → Task 6.

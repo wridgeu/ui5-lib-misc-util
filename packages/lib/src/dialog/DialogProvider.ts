@@ -441,10 +441,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * @param props - Object containing `id` and `owner`
 	 * @returns The scoped dialog ID
 	 */
-	public static createDialogId({
-		id,
-		owner,
-	}: Pick<DialogOpenProperties, "id" | "owner">): string {
+	public static createDialogId({ id, owner }: Pick<DialogOpenProperties, "id" | "owner">): string {
 		return id ? owner.createId(id) : owner.getId();
 	}
 
@@ -601,9 +598,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 */
 	private async _settleCloseAnimation(overlay: OverlayControl): Promise<void> {
 		this._endCycle();
-		await new Promise<void>((resolve) =>
-			overlay.attachEventOnce("afterClose", () => resolve()),
-		);
+		await new Promise<void>((resolve) => overlay.attachEventOnce("afterClose", () => resolve()));
 	}
 
 	/**
@@ -963,9 +958,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		}
 		if ("openBy" in this._dialog) {
 			if (!this._dockingControl) {
-				throw new Error(
-					`Overlay "${this._dialogId}" requires openBy(); pass a dockingControl.`,
-				);
+				throw new Error(`Overlay "${this._dialogId}" requires openBy(); pass a dockingControl.`);
 			}
 			this._dialog.openBy(this._dockingControl);
 		} else if ("open" in this._dialog) {
@@ -1180,9 +1173,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	public once(eventType: string): Promise<Event> {
 		if (this._destroyed) {
 			return Promise.reject(
-				new Error(
-					`DialogProvider.once("${eventType}"): dialog closed before event was fired`,
-				),
+				new Error(`DialogProvider.once("${eventType}"): dialog closed before event was fired`),
 			);
 		}
 		const { promise, resolve, reject } = Promise.withResolvers<Event>();
@@ -1204,9 +1195,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		this.attachEventOnce("CLOSE", () => {
 			queueMicrotask(() => {
 				reject(
-					new Error(
-						`DialogProvider.once("${eventType}"): dialog closed before event was fired`,
-					),
+					new Error(`DialogProvider.once("${eventType}"): dialog closed before event was fired`),
 				);
 			});
 		});

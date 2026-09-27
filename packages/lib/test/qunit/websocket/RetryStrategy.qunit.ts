@@ -389,9 +389,5 @@ QUnit.test("reset() after destroy is a no-op", (assert: Assert) => {
 
 	strategy.reset();
 
-	assert.strictEqual(
-		strategy.getAttempts(),
-		1,
-		"reset() after destroy leaves counters untouched",
-	);
+	assert.strictEqual(strategy.getAttempts(), 1, "reset() after destroy leaves counters untouched");
 });

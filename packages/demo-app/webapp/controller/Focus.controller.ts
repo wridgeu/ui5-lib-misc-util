@@ -82,9 +82,7 @@ export default class Focus extends BaseController {
 		this.focusHandler.set("input1", { delay: 1000 });
 		this.focusHandler.force("input2");
 		MessageToast.show("Queued 1 s delayed focus to Input 1, then forced Input 2 (force wins)");
-		this.logEvent(
-			"set(input1, { delay: 1000 }) then force(input2) - force preempts pending timer",
-		);
+		this.logEvent("set(input1, { delay: 1000 }) then force(input2) - force preempts pending timer");
 	}
 
 	public onQueueFocusInfoPress(): void {
