@@ -86,7 +86,7 @@ const DIALOGS = {
 };
 ```
 
-See: [`Dialog.controller.ts` lines 5-19](webapp/controller/Dialog.controller.ts#L5-L19).
+See: [`Dialog.controller.ts` lines 6-20](webapp/controller/Dialog.controller.ts#L6-L20).
 
 ### Recipe: open a dialog with data and fluent event handlers
 
@@ -110,7 +110,7 @@ this.getOwnerComponent()
 	});
 ```
 
-See: [`Dialog.controller.ts` lines 41-57](webapp/controller/Dialog.controller.ts#L41-L57).
+See: [`Dialog.controller.ts` lines 42-58](webapp/controller/Dialog.controller.ts#L42-L58).
 
 ### Recipe: stack dialogs and close LIFO on Escape
 
@@ -135,7 +135,7 @@ this.getOwnerComponent()
 	});
 ```
 
-See: [`Dialog.controller.ts` lines 63-80](webapp/controller/Dialog.controller.ts#L63-L80).
+See: [`Dialog.controller.ts` lines 64-81](webapp/controller/Dialog.controller.ts#L64-L81).
 
 ### Recipe: fragment-owned controller subclassing `AbstractDialogController`
 
@@ -446,6 +446,18 @@ this.getOwnerComponent()
 		onData: (data) => {
 			this._xmlFormModel.setData({ name: (data as { name: string }).name });
 		},
+		beginButton: {
+			text: "Submit",
+			type: ButtonType.Emphasized,
+			press: (_e, close) => {
+				Log.info(
+					`Submitted: ${String(this._xmlFormModel.getProperty("/name"))}`,
+					undefined,
+					"DialogProgrammatic",
+				);
+				close();
+			},
+		},
 		endButton: { text: "Cancel", press: (_e, close) => close() },
 	});
 ```
@@ -599,7 +611,9 @@ Same API, one call. Useful when the queue is driven by events arriving over time
 const template = model.getProperty("/messageTemplate") as string;
 const message = template.replaceAll("#index", "1");
 const seq = this.getOwnerComponent().getMessageBoxSequencer();
+
 seq.handleMessage(message, this._refreshDepthOnClose);
+this.refreshQueueDepth();
 ```
 
 See: [`MessageBoxSequencer.controller.ts` lines 43-52](webapp/controller/MessageBoxSequencer.controller.ts#L43-L52).
@@ -818,7 +832,7 @@ class DemoMessageParser extends ODataMessageParser {
 }
 ```
 
-See: [`MessagingOData.controller.ts` lines 100-132](webapp/controller/MessagingOData.controller.ts#L100-L132).
+See: [`MessagingOData.controller.ts` lines 99-131](webapp/controller/MessagingOData.controller.ts#L99-L131).
 
 Register the parser in `onInit`. The component-scoped `v2` model is already attached in `Component.init`, so the `messageChange` events `super.parse()` fires have a subscriber from the first response on.
 
@@ -856,14 +870,15 @@ public onV2LayerC(): void {
                     ],
                 );
             } catch {
-                // Non-JSON body or shape mismatch: leave the successful read alone.
+                // Ignore JSON parse failures; only Layer C responses carry
+                // the synthesized sibling and the mock wire format is stable.
             }
         },
     });
 }
 ```
 
-See: [`MessagingOData.controller.ts` lines 310-336](webapp/controller/MessagingOData.controller.ts#L310-L336).
+See: [`MessagingOData.controller.ts` lines 309-335](webapp/controller/MessagingOData.controller.ts#L309-L335).
 
 ### Recipe: Layer C synthesis for V4 (side-channel fetch)
 
@@ -898,7 +913,7 @@ public async onV4LayerC(): Promise<void> {
 }
 ```
 
-See: [`MessagingOData.controller.ts` lines 396-421](webapp/controller/MessagingOData.controller.ts#L396-L421).
+See: [`MessagingOData.controller.ts` lines 395-420](webapp/controller/MessagingOData.controller.ts#L395-L420).
 
 ### Recipe: dispatcher into a `DialogManager`-owned fragment
 
@@ -936,7 +951,7 @@ private _openDispatchedDialog(): void {
 }
 ```
 
-See: [`MessagingOData.controller.ts` lines 460-488](webapp/controller/MessagingOData.controller.ts#L460-L488). Fragment: [`view/dialogs/DispatchedMessagesDialog.fragment.xml`](webapp/view/dialogs/DispatchedMessagesDialog.fragment.xml).
+See: [`MessagingOData.controller.ts` lines 459-487](webapp/controller/MessagingOData.controller.ts#L459-L487). Fragment: [`view/dialogs/DispatchedMessagesDialog.fragment.xml`](webapp/view/dialogs/DispatchedMessagesDialog.fragment.xml).
 
 ### Recipe: promisified V2 CRUD
 
@@ -1202,17 +1217,37 @@ The demo uses [`gs1-barcode-parser-mod2`](https://www.npmjs.com/package/gs1-barc
 import { parseBarcode } from "gs1-barcode-parser-mod2";
 
 public onSubmit(event: ScannerInput$SubmitEvent): void {
-    const rawValue = event.getParameter("rawValue") ?? "";
+    this._decode(event.getParameter("rawValue") ?? "");
+}
+
+private _decode(rawValue: string): void {
+    const model = this.getView()!.getModel("result") as TypedJSONModel<ResultState>;
+    if (rawValue === "") {
+        model.setData({ ...EMPTY_RESULT });
+        return;
+    }
+    const state: ResultState = {
+        ...EMPTY_RESULT,
+        rawValue,
+        rawValueDisplay: rawValue.replaceAll(FNC1, "<GS>"),
+    };
     try {
         const parsed = parseBarcode(rawValue);
-        // parsed.codeName: symbology identifier (e.g. "GS1-128")
-        // parsed.parsedCodeItems: [{ ai, dataTitle, data }, ...]
-        //   data is string | number | Date depending on the AI's type spec.
+        state.isValid = true;
+        state.codeName = parsed.codeName ?? "";
+        state.fields = parsed.parsedCodeItems as ParsedItem[];
     } catch (err: unknown) {
-        // Throws short string codes ("invalid year in date", etc.) on malformed input.
+        // mod2 throws short string codes ("invalid year in date", ...).
+        state.isValid = false;
+        state.errorMessage = err instanceof Error ? err.message : String(err);
     }
+    model.setData(state);
 }
 ```
+
+`parsed.codeName` is the symbology identifier (e.g. `"GS1-128"`); `parsed.parsedCodeItems` is `[{ ai, dataTitle, data }, ...]`, where `data` is `string | number | Date` depending on the AI's type spec.
+
+See: [`ScannerGs1.controller.ts`](webapp/controller/ScannerGs1.controller.ts).
 
 End users see only the structured fields rendered from `parsedCodeItems`. The raw FNC1 bytes are shown separately in a collapsible "Technical view" panel (expanded in the demo for inspection).
 
@@ -1297,7 +1332,7 @@ Items are bound with `gridX`/`gridY` (1-based coordinates), `spanX`/`spanY`, and
 </gridvis:DynamicGrid>
 ```
 
-See: [`GridvisDynamicGrid.view.xml` lines 71-85](webapp/view/GridvisDynamicGrid.view.xml#L71-L85).
+See: [`GridvisDynamicGrid.view.xml` lines 75-89](webapp/view/GridvisDynamicGrid.view.xml#L75-L89).
 
 ### Recipe: merge selected cells into one anchor
 
@@ -1305,36 +1340,57 @@ A merge requires the selection to form a **filled rectangle**: every present cel
 
 ```typescript
 public onMerge(_event: Event): void {
-    const selectedItems = items.filter((it) => selected.includes(GridvisDynamicGrid._keyOf(it)));
+    const selectedItems = items.filter((it) =>
+        selected.includes(GridvisDynamicGrid._keyOf(it)),
+    );
     // Compute minX, minY, maxX, maxY from selectedItems
 
     // Reject non-rectangular selections before mutating /items.
     const selectedKeys = new Set(selected);
     const offending = items.find(
         (it) =>
-            it.present === true &&
+            it.present &&
             !selectedKeys.has(GridvisDynamicGrid._keyOf(it)) &&
-            it.gridX >= minX && it.gridX <= maxX &&
-            it.gridY >= minY && it.gridY <= maxY,
+            it.gridX >= minX &&
+            it.gridX <= maxX &&
+            it.gridY >= minY &&
+            it.gridY <= maxY,
     );
     if (offending) {
-        model.setProperty("/mergeError", `Merge requires a rectangular selection. Cell "${GridvisDynamicGrid._keyOf(offending)}" sits inside the bounding rectangle but was not selected.`);
+        const offendingKey = GridvisDynamicGrid._keyOf(offending);
+        model.setProperty(
+            "/mergeError",
+            `Merge requires a rectangular selection. Cell "${offendingKey}" sits inside the bounding rectangle but was not selected.`,
+        );
         return;
     }
     model.setProperty("/mergeError", "");
 
     const anchor = items.find((it) => it.gridX === minX && it.gridY === minY);
+    if (!anchor) return;
+    const anchorKey = GridvisDynamicGrid._keyOf(anchor);
+
     const next = items.map((it) => {
         const key = GridvisDynamicGrid._keyOf(it);
         if (key === anchorKey) {
-            return { ...it, spanX: maxX - minX + 1, spanY: maxY - minY + 1, present: true };
+            return {
+                ...it,
+                spanX: maxX - minX + 1,
+                spanY: maxY - minY + 1,
+                present: true,
+            };
         }
         if (it.gridX >= minX && it.gridX <= maxX && it.gridY >= minY && it.gridY <= maxY) {
-            return { ...it, present: false, spanX: 1, spanY: 1 };
+            // "None" so the absorbed cell does not redistribute its row
+            // space against the anchor's footprint.
+            return { ...it, present: false, spanX: 1, spanY: 1, fillDirection: "None" };
         }
         return it;
     });
+
     model.setProperty("/items", next);
+    model.setProperty("/selectedKeys", [anchorKey]);
+    // ...then syncs /selectedKeysDisplay and /editor to the anchor
 }
 ```
 
@@ -1403,7 +1459,7 @@ Items bind column/row coordinates, spans, state, `movable`, and `displaceable`. 
 </cellgrid:CellGrid>
 ```
 
-See: [`GridvisCellGrid.view.xml` lines 254-289](webapp/view/GridvisCellGrid.view.xml#L254-L289).
+See: [`GridvisCellGrid.view.xml` lines 258-293](webapp/view/GridvisCellGrid.view.xml#L258-L293).
 
 ### Recipe: outer shell header via properties or aggregation
 
@@ -1450,13 +1506,13 @@ When custom content via the `content` aggregation needs to react to the item's r
 </cellgrid:CellGridItem>
 ```
 
-See: [`GridvisCellGrid.view.xml` lines 325-335](webapp/view/GridvisCellGrid.view.xml#L325-L335).
+See: [`GridvisCellGrid.view.xml` lines 329-339](webapp/view/GridvisCellGrid.view.xml#L329-L339).
 
 ### Recipe: `dropFilter` for position-based drop rules
 
 `dropFilter` is a function-typed property: set it in XML (`dropFilter=".isDropAllowed"`) or at runtime via `setDropFilter(fn)`, and pass `null` to clear it. The demo uses the setter because it switches modes at runtime. Returning `false` paints the drop indicator `Blocked` during the drag and prevents the drop. For finer control that lets the user see a full swap preview before rejection, use `dropRequested.preventDefault()` instead.
 
-The demo's "No-drop zones: dropFilter" mode installs a filter that vetoes any target inside a static set of cells:
+The demo's "No-drop: dropFilter (non-visual)" mode installs a filter that vetoes any target inside a static set of cells:
 
 ```typescript
 const filter = (_draggedItem: CellGridItem, col: number, row: number) =>
@@ -1465,7 +1521,7 @@ const filter = (_draggedItem: CellGridItem, col: number, row: number) =>
 (this.byId("demoCellGridCustom") as CellGrid).setDropFilter(filter);
 ```
 
-See: [`GridvisCellGrid.controller.ts` lines 312-315](webapp/controller/GridvisCellGrid.controller.ts#L312-L315). The enclosing `applyNoDropMode` method at line 295 strips prior placeholders and handles the alternative "pinned placeholder" mode.
+See: [`GridvisCellGrid.controller.ts` lines 311-314](webapp/controller/GridvisCellGrid.controller.ts#L311-L314). The enclosing `applyNoDropMode` method at line 295 strips prior placeholders and handles the alternative "pinned placeholder" mode.
 
 ### Recipe: mute focus and hover
 
@@ -1661,7 +1717,7 @@ public onHuDropRequested(event: CellGrid$DropRequestedEvent): void {
     if (blockingItem) {
         event.preventDefault();
         this._log({
-            label: `Drop ${draggedItem?.getKey() ?? "?"} -> (${targetColumn},${targetRow})`,
+            label: `Drop ${draggedItem?.getKey() ?? "?"} → (${targetColumn},${targetRow})`,
             detail: `Blocked by movement-blocked sub-HU ${blockingItem.getKey()}`,
             status: "BLOCKED",
         });
@@ -1672,13 +1728,19 @@ public onHuDrop(event: CellGrid$DropEvent): void {
     const draggedItem = event.getParameter("draggedItem");
     const targetColumn = event.getParameter("targetColumn");
     const targetRow = event.getParameter("targetRow");
+    const displacedPlacements = (event.getParameter("displacedPlacements") ??
+        []) as DisplacementPlacement[];
     const result = event.getParameter("result") as CellGridDragResult;
 
     if (!result.success) return;
 
+    const detail =
+        displacedPlacements.length > 0
+            ? `Swap with ${displacedPlacements.map((p) => p.item.getKey()).join(", ")}`
+            : "Plain move";
     this._log({
-        label: `PATCH ${draggedItem?.getKey() ?? "?"} -> _LayoutPosition Column=${targetColumn}, Row=${targetRow}`,
-        detail: "Plain move",
+        label: `PATCH ${draggedItem?.getKey() ?? "?"} → _LayoutPosition Column=${targetColumn}, Row=${targetRow}`,
+        detail,
         status: "OK",
     });
 }
@@ -1790,9 +1852,13 @@ The whole tree comes from one `BoxSet` read. Nesting is a self-referential forei
 	columns="{v2hu>SizeX}"
 	rows="{v2hu>SizeY}"
 	rotation="{ path: 'v2hu>HandlingUnitOrientation', formatter: '.formatter.trayRotation' }"
+	cellWidth="6rem"
+	cellHeight="5rem"
+	gap="0.25rem"
 	dragDropEnabled="true"
 	dropSwapEnabled="true"
 	dragDropAutoUpdate="false"
+	placementMode="NearestFit"
 	dropRequested=".onDropRequested"
 	drop=".onDrop"
 	items="{v2hu>/BoxSet}">
@@ -2005,7 +2071,7 @@ Bind `state` to a model path and let the library's four default states (`success
 </basiccellgrid:BasicCellGrid>
 ```
 
-See: [`GridvisBasicCellGrid.view.xml` lines 195-219](webapp/view/GridvisBasicCellGrid.view.xml#L195-L219).
+See: [`GridvisBasicCellGrid.view.xml` lines 201-225](webapp/view/GridvisBasicCellGrid.view.xml#L201-L225).
 
 ### Recipe: outer shell header via properties or aggregation
 
@@ -2030,7 +2096,7 @@ See: [`GridvisBasicCellGrid.view.xml` lines 195-219](webapp/view/GridvisBasicCel
 </basiccellgrid:BasicCellGridItem>
 ```
 
-See: [`GridvisBasicCellGrid.view.xml` lines 246-268](webapp/view/GridvisBasicCellGrid.view.xml#L246-L268).
+See: [`GridvisBasicCellGrid.view.xml` lines 252-263](webapp/view/GridvisBasicCellGrid.view.xml#L252-L263).
 
 ### When to prefer BasicCellGrid over CellGrid
 
