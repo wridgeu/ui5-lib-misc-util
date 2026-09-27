@@ -136,7 +136,6 @@
 				</Panel>
 
 				<Toolbar
-					class="sapUiTinyMarginBottom"
 					visible="{= !!${playground>/selectedItemKey} }"
 					design="Info">
 					<Title text="Selected" level="H6" class="sapUiTinyMarginEnd" />
@@ -149,7 +148,20 @@
 						<Button id="coordInfoBtn" icon="sap-icon://hint" type="Transparent" tooltip="About grid coordinates" press=".onCoordInfoPress" class="sapUiNoMarginBegin" />
 					</HBox>
 					<ToolbarSpacer />
-					<HBox alignItems="Center" class="sapUiTinyMarginEnd">
+					<Button
+						icon="sap-icon://decline"
+						type="Transparent"
+						tooltip="Deselect"
+						press=".onDeselectItem"
+						class="sapUiTinyMarginBegin" />
+				</Toolbar>
+
+				<HBox
+					wrap="Wrap"
+					alignItems="Center"
+					visible="{= !!${playground>/selectedItemKey} }"
+					class="sapUiSmallMarginBeginEnd sapUiTinyMarginBottom">
+					<HBox alignItems="Center" class="sapUiSmallMarginEnd">
 						<Label text="Col span" labelFor="selectedColSpanInput" class="sapUiTinyMarginEnd" />
 						<StepInput
 							id="selectedColSpanInput"
@@ -160,7 +172,7 @@
 							width="7rem"
 							change=".onSelectedItemSpanChange" />
 					</HBox>
-					<HBox alignItems="Center" class="sapUiTinyMarginEnd">
+					<HBox alignItems="Center" class="sapUiSmallMarginEnd">
 						<Label text="Row span" labelFor="selectedRowSpanInput" class="sapUiTinyMarginEnd" />
 						<StepInput
 							id="selectedRowSpanInput"
@@ -171,7 +183,7 @@
 							width="7rem"
 							change=".onSelectedItemSpanChange" />
 					</HBox>
-					<HBox alignItems="Center" class="sapUiTinyMarginEnd">
+					<HBox alignItems="Center" class="sapUiSmallMarginEnd">
 						<CheckBox
 							text="Movable"
 							selected="{playground>/selectedItemMovable}"
@@ -183,13 +195,7 @@
 							select=".onSelectedItemDisplaceableChange"
 							tooltip="Drop side: whether another item's drop can move the selected item" />
 					</HBox>
-					<Button
-						icon="sap-icon://decline"
-						type="Transparent"
-						tooltip="Deselect"
-						press=".onDeselectItem"
-						class="sapUiTinyMarginBegin" />
-				</Toolbar>
+				</HBox>
 
 				<HBox justifyContent="Center" width="100%">
 					<basiccellgrid:BasicCellGrid id="demoBasicCellGrid"
