@@ -2876,6 +2876,28 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"item anchored at or below zero renders from line 1 and warns",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const warning = this.stub(Log, "warning");
+		const item = new BasicCellGridItem({ key: "A", column: 0, row: -1 });
+		const t = new BasicCellGrid({ columns: 3, rows: 2, items: [item] });
+		const dom = await renderBasicCellGrid(t);
+		const cell = dom.querySelector(".ui5MiscUtilBasicCellGridCell") as HTMLElement;
+		assert.strictEqual(
+			cell.style.gridColumn,
+			"1 / span 1",
+			"column anchor clamped from 0 to 1",
+		);
+		assert.strictEqual(cell.style.gridRow, "1 / span 1", "row anchor clamped from -1 to 1");
+		assert.ok(
+			warning.calledWithMatch(sinon.match("rendered position clamped for item 'A'")),
+			"clamp warning logged",
+		);
+		t.destroy();
+	},
+);
+
 // ============================================================
 // Module: BasicCellGrid - renderer warns on an out-of-range position
 // ============================================================

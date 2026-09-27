@@ -62,8 +62,10 @@ function clampItemRect(
 	columns: number,
 	rows: number,
 ): { renderColumn: number; renderRow: number; clampedColumnSpan: number; clampedRowSpan: number } {
-	const renderColumn = Math.min(item.getColumn(), columns);
-	const renderRow = Math.min(item.getRow(), rows);
+	// Clamped at both ends: line 0 is invalid CSS (the cell gets auto-placed)
+	// and a negative line counts back from the end of the grid.
+	const renderColumn = Math.max(1, Math.min(item.getColumn(), columns));
+	const renderRow = Math.max(1, Math.min(item.getRow(), rows));
 	let clampedColumnSpan = item.getColumnSpan();
 	let clampedRowSpan = item.getRowSpan();
 	if (renderColumn + clampedColumnSpan - 1 > columns) {
