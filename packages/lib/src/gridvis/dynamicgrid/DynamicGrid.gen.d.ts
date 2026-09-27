@@ -507,7 +507,7 @@ declare module "./DynamicGrid" {
      */
     export interface DynamicGrid$ItemPressEventParameters {
         item?: DynamicGridItem;
-        browserEvent?: object;
+        browserEvent?: object | null;
     }
 
     /**
@@ -517,7 +517,7 @@ declare module "./DynamicGrid" {
     export interface DynamicGrid$PlaceholderPressEventParameters {
         gridX?: number;
         gridY?: number;
-        browserEvent?: object;
+        browserEvent?: object | null;
     }
 
     /**

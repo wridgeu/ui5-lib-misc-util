@@ -26,11 +26,38 @@ export default {
 		formatter: {
 			title: "QUnit Tests for demo.util.app.model.formatter",
 		},
+		Component: {
+			title: "QUnit Tests for demo.util.app.Component",
+		},
+		Dialog: {
+			title: "QUnit Tests for demo.util.app.controller.Dialog",
+		},
+		GridvisBasicCellGrid: {
+			title: "QUnit Tests for demo.util.app.controller.GridvisBasicCellGrid",
+		},
+		GridvisCellGrid: {
+			title: "QUnit Tests for demo.util.app.controller.GridvisCellGrid",
+		},
 		GridvisCellGridNesting: {
 			title: "QUnit Tests for demo.util.app.controller.GridvisCellGridNesting",
 		},
+		GridvisDynamicGrid: {
+			title: "QUnit Tests for demo.util.app.controller.GridvisDynamicGrid",
+		},
+		MessageBoxSequencer: {
+			title: "QUnit Tests for demo.util.app.controller.MessageBoxSequencer",
+		},
 		MessagingOData: {
 			title: "QUnit Tests for demo.util.app.controller.MessagingOData",
+		},
+		ODataPromisifier: {
+			title: "QUnit Tests for demo.util.app.controller.ODataPromisifier",
+		},
+		ScannerGs1: {
+			title: "QUnit Tests for demo.util.app.controller.ScannerGs1",
+		},
+		WebSocketDemo: {
+			title: "QUnit Tests for demo.util.app.controller.WebSocketDemo",
 		},
 	},
 };

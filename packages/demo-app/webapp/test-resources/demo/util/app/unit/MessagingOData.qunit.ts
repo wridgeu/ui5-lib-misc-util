@@ -19,6 +19,8 @@ type MessagingODataInternals = {
  * batch lands on.
  */
 function initController(sandbox: sinon.SinonSandbox): {
+	controller: MessagingOData;
+	handler: MessageHandler;
 	internals: MessagingODataInternals;
 	dispatch: sinon.SinonStub;
 	teardown(): void;
@@ -34,6 +36,8 @@ function initController(sandbox: sinon.SinonSandbox): {
 	const dispatch = sandbox.stub(internals, "_dispatchToDialog");
 	controller.onInit();
 	return {
+		controller,
+		handler,
 		internals,
 		dispatch,
 		teardown() {
@@ -73,6 +77,98 @@ for (const model of ["_v2Dispatch", "_v4Dispatch"] as const) {
 
 			assert.strictEqual(dispatch.callCount, 2, "Each failed PATCH reaches the dispatcher");
 			teardown();
+		},
+	);
+}
+
+QUnit.test(
+	"onExit detaches and destroys both dispatch models",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, handler, internals } = initController(this);
+		const subscriptions = (handler as unknown as { _modelSubscriptions: Map<unknown, unknown> })
+			._modelSubscriptions;
+
+		controller.onExit();
+
+		for (const model of ["_v2Dispatch", "_v4Dispatch"] as const) {
+			const processor = internals[model] as unknown as { bDestroyed?: boolean };
+			assert.strictEqual(processor.bDestroyed, true, `${model} is destroyed`);
+			assert.strictEqual(subscriptions.has(processor), false, `${model} is detached`);
+		}
+		handler.destroy();
+		controller.destroy();
+	},
+);
+
+QUnit.module("MessagingOData - dispatched messages dialog");
+
+QUnit.test(
+	"the dialog reopens after it closes, showing only the new messages",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		// Regression: the reset listened to the provider's CLOSE event, which
+		// the dialog's own close button and ESC never fire. The dialog stayed
+		// flagged open, so later dispatches only piled up rows.
+		const controller = new MessagingOData(CONTROLLER_NAME);
+		const internals = controller as unknown as {
+			_dispatchToDialog(messages: Message[]): void;
+			_dispatchedModel: { getProperty(path: string): { message: string }[] };
+		};
+		const provider = { on: this.stub().returnsThis() };
+		const open = this.stub().returns(provider);
+		this.stub(controller, "getView").returns({} as never);
+		this.stub(controller, "getOwnerComponent").returns({
+			getDialogManager: () => ({ open }),
+		} as never);
+		const first = new Message({ type: "Error", message: "first" });
+		const second = new Message({ type: "Error", message: "second" });
+
+		internals._dispatchToDialog([first]);
+		const afterClose = provider.on.getCalls().find((c) => c.args[0] === "afterClose")!;
+		(afterClose.args[1] as () => void)();
+		internals._dispatchToDialog([second]);
+
+		assert.strictEqual(open.callCount, 2, "The dialog opened again");
+		assert.deepEqual(
+			internals._dispatchedModel.getProperty("/messages").map((m) => m.message),
+			["second"],
+			"Only the new message is listed",
+		);
+		first.destroy();
+		second.destroy();
+		controller.destroy();
+	},
+);
+
+QUnit.module("MessagingOData - V4 PATCH buttons");
+
+for (const handlerName of ["onV4BatchErrors", "onV4Dispatcher"] as const) {
+	QUnit.test(
+		`${handlerName} awaits the PATCH before releasing the binding`,
+		async function (this: sinon.SinonSandbox, assert: Assert) {
+			// Regression: `setProperty` was not awaited, so its rejection
+			// escaped as 'Uncaught (in promise)' and the binding was destroyed
+			// while the PATCH was still in flight.
+			const controller = new MessagingOData(CONTROLLER_NAME);
+			let rejectPatch!: (reason: Error) => void;
+			const patch = new Promise<void>((_resolve, reject) => (rejectPatch = reject));
+			const destroy = this.stub();
+			const binding = {
+				requestObject: () => Promise.resolve({}),
+				getBoundContext: () => ({ setProperty: () => patch }),
+				destroy,
+			};
+			const model = { bindContext: () => binding };
+			this.stub(controller, "getView").returns({ getModel: () => model } as never);
+
+			const pending = controller[handlerName]();
+			await new Promise((resolve) => setTimeout(resolve));
+			const destroyedEarly = destroy.called;
+			rejectPatch(new Error("Failed to update path"));
+			await pending;
+
+			assert.strictEqual(destroyedEarly, false, "The binding outlives the PATCH");
+			assert.strictEqual(destroy.callCount, 1, "The binding is released afterwards");
+			controller.destroy();
 		},
 	);
 }

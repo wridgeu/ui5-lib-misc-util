@@ -1,20 +1,8 @@
 diff --git a/node_modules/@ui5/ts-interface-generator/dist/astGenerationHelper.js b/node_modules/@ui5/ts-interface-generator/dist/astGenerationHelper.js
-index 73ccfa0..61277c4 100644
+index dbdef95..15c0e86 100644
 --- a/node_modules/@ui5/ts-interface-generator/dist/astGenerationHelper.js
 +++ b/node_modules/@ui5/ts-interface-generator/dist/astGenerationHelper.js
-@@ -438,7 +438,10 @@ function createTSTypeNode(typeName, requiredImports, knownGlobals, currentClassN
-         case "object[]":
-             return factory.createArrayTypeNode(factory.createKeywordTypeNode(typescript_1.default.SyntaxKind.ObjectKeyword));
-         case "function":
--            return factory.createTypeReferenceNode(factory.createIdentifier("Function"));
-+            return factory.createUnionTypeNode([
-+                factory.createTypeReferenceNode(factory.createIdentifier("Function")),
-+                factory.createLiteralTypeNode(factory.createNull()),
-+            ]);
-         case "function[]":
-             return factory.createArrayTypeNode(factory.createTypeReferenceNode(factory.createIdentifier("Function")));
-         case "any":
-@@ -449,14 +452,25 @@ function createTSTypeNode(typeName, requiredImports, knownGlobals, currentClassN
+@@ -432,14 +432,25 @@ function createTSTypeNode(typeName, requiredImports, knownGlobals, currentClassN
              // UI5 type
              if (typeName.endsWith("[]")) {
                  // rare case: an array thereof, something like "sap.ui.core.CSSSize[]"
@@ -42,7 +30,7 @@ index 73ccfa0..61277c4 100644
  function uniqueImport(typeName, requiredImports, knownGlobals, currentClassName) {
      if (typeName === currentClassName) {
          // this is the class we are currently dealing with; no import and no name uniqueness check required
-@@ -466,13 +480,28 @@ function uniqueImport(typeName, requiredImports, knownGlobals, currentClassName)
+@@ -449,13 +460,28 @@ function uniqueImport(typeName, requiredImports, knownGlobals, currentClassName)
      if (requiredImports[typeName]) {
          return requiredImports[typeName].localName;
      }
@@ -72,7 +60,7 @@ index 73ccfa0..61277c4 100644
      if (!moduleInfo) {
          // FIXME  e.g. a local module within the app
          const match = typeName.match(/"([^"]+)"\.(.*)/);
-@@ -605,14 +634,7 @@ function generateEventParameterInterfaces(events, className, requiredImports, kn
+@@ -573,14 +599,7 @@ function generateEventParameterInterfaces(events, className, requiredImports, kn
              for (const parameterName in event.parameters) {
                  const parameter = event.parameters[parameterName];
                  const property = factory.createPropertySignature(undefined, factory.createIdentifier(parameter.name), factory.createToken(typescript_1.default.SyntaxKind.QuestionToken), createTSTypeNode(parameter.type, requiredImports, knownGlobals, className));
@@ -87,7 +75,7 @@ index 73ccfa0..61277c4 100644
 +                addJSDocCommentToNode(property, (0, jsdocGenerator_1.buildJSDocStringFromLines)((0, jsdocGenerator_1.createJSDocCenterPart)(parameter, [])));
                  properties.push(property);
              }
-             const interfc = parseFloat(typescript_1.default.version) >= 4.8
+             const interfc = factory.createInterfaceDeclaration([factory.createToken(typescript_1.default.SyntaxKind.ExportKeyword)], factory.createIdentifier(makeEventParametersName(className, eventName).eventParametersName), undefined, undefined, properties);
 diff --git a/node_modules/@ui5/ts-interface-generator/dist/collectClassInfo.js b/node_modules/@ui5/ts-interface-generator/dist/collectClassInfo.js
 index 8424978..a023bb0 100644
 --- a/node_modules/@ui5/ts-interface-generator/dist/collectClassInfo.js
@@ -108,10 +96,10 @@ index 8424978..a023bb0 100644
                  };
              });
 diff --git a/node_modules/@ui5/ts-interface-generator/dist/interfaceGenerationHelper.js b/node_modules/@ui5/ts-interface-generator/dist/interfaceGenerationHelper.js
-index 2b60fd2..39083c7 100644
+index 8ed5f5f..d24d70c 100644
 --- a/node_modules/@ui5/ts-interface-generator/dist/interfaceGenerationHelper.js
 +++ b/node_modules/@ui5/ts-interface-generator/dist/interfaceGenerationHelper.js
-@@ -501,6 +501,32 @@ function extractJSDoc(jsDocs) {
+@@ -502,6 +502,32 @@ function extractJSDoc(jsDocs) {
          deprecation: handleTag(jsDocs, "deprecated"),
      };
  }
@@ -144,7 +132,7 @@ index 2b60fd2..39083c7 100644
  // for a single definition in the metadata (a single property, a single aggregation, ...), this method extracts all needed info into the returned APIMember instance
  function getMemberFromPropertyAssignment(propertyAssignment, memberKind) {
      // the name
-@@ -524,6 +550,10 @@ function getMemberFromPropertyAssignment(propertyAssignment, memberKind) {
+@@ -525,6 +551,10 @@ function getMemberFromPropertyAssignment(propertyAssignment, memberKind) {
          // @ts-ignore this method already exists in 5.0.4, but was only made public two weeks ago, maybe for 5.1 (https://github.com/microsoft/TypeScript/commit/a1df8f774fd81c389a10d2e44a3568d7f0647c67)
          typescript_1.default.getJSDocCommentsAndTags(propertyAssignment);
          Object.assign(member, extractJSDoc(commentsAndTags));

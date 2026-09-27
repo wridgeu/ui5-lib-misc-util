@@ -1358,7 +1358,7 @@ declare module "./BasicCellGrid" {
         /**
          * The native browser event.
          */
-        browserEvent?: object;
+        browserEvent?: object | null;
     }
 
     /**
@@ -1384,7 +1384,7 @@ declare module "./BasicCellGrid" {
         `undefined` for implicit-cancel paths (focusout, dimension
         setters). Consumers narrowing on type should use `instanceof`.
          */
-        browserEvent?: object;
+        browserEvent?: object | null;
     }
 
     /**
@@ -1399,7 +1399,7 @@ declare module "./BasicCellGrid" {
         `undefined` for implicit-cancel paths (focusout, dimension
         setters).
          */
-        browserEvent?: object;
+        browserEvent?: object | null;
     }
 
     /**
@@ -1426,7 +1426,7 @@ declare module "./BasicCellGrid" {
          * The native event that originated this action. `DragEvent` for
         mouse drop, `KeyboardEvent` for keyboard drop (Space).
          */
-        browserEvent?: object;
+        browserEvent?: object | null;
     }
 
     /**
@@ -1439,13 +1439,13 @@ declare module "./BasicCellGrid" {
         targetColumn?: number;
         targetRow?: number;
         occupyingItems?: BasicCellGridItem[];
-        result?: object;
+        result?: object | null;
 
         /**
          * The native event that originated this action. `DragEvent` for
         mouse drop, `KeyboardEvent` for keyboard drop (Space).
          */
-        browserEvent?: object;
+        browserEvent?: object | null;
     }
 
     /**

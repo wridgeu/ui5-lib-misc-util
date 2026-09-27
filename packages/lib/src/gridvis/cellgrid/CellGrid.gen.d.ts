@@ -2189,7 +2189,7 @@ declare module "./CellGrid" {
         /**
          * The native browser event
          */
-        browserEvent?: object;
+        browserEvent?: object | null;
     }
 
     /**
@@ -2229,7 +2229,7 @@ declare module "./CellGrid" {
         dimension setters). Consumers narrowing on type should use
         `instanceof`.
          */
-        browserEvent?: object;
+        browserEvent?: object | null;
     }
 
     /**
@@ -2251,7 +2251,7 @@ declare module "./CellGrid" {
         `KeyboardEvent` for keyboard drop (Space) or cancel (Escape),
         `undefined` for implicit-cancel paths.
          */
-        browserEvent?: object;
+        browserEvent?: object | null;
     }
 
     /**
@@ -2331,7 +2331,7 @@ declare module "./CellGrid" {
          * The native event that originated this action. `DragEvent`
         for mouse drop, `KeyboardEvent` for keyboard drop (Space).
          */
-        browserEvent?: object;
+        browserEvent?: object | null;
     }
 
     /**
@@ -2421,13 +2421,13 @@ declare module "./CellGrid" {
         /**
          * The outcome of the drop
          */
-        result?: object;
+        result?: object | null;
 
         /**
          * The native event that originated this action. `DragEvent`
         for mouse drop, `KeyboardEvent` for keyboard drop (Space).
          */
-        browserEvent?: object;
+        browserEvent?: object | null;
     }
 
     /**
@@ -2470,7 +2470,7 @@ declare module "./CellGrid" {
         for keyboard rotation (R); pointer event for mouse-driven
         rotations.
          */
-        browserEvent?: object;
+        browserEvent?: object | null;
     }
 
     /**
@@ -2518,7 +2518,7 @@ declare module "./CellGrid" {
          * The native event that originated this commit. Pointer event
         for mouse commits, `KeyboardEvent` for keyboard commits.
          */
-        browserEvent?: object;
+        browserEvent?: object | null;
     }
 
     /**
@@ -2566,7 +2566,7 @@ declare module "./CellGrid" {
          * The native event that originated this commit. Pointer event
         for mouse commits, `KeyboardEvent` for keyboard commits.
          */
-        browserEvent?: object;
+        browserEvent?: object | null;
     }
 
     /**

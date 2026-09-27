@@ -55,7 +55,7 @@
 			"oxlint --fix --tsconfig tsconfig.base.json --deny-warnings",
 			"oxfmt --ignore-path=.oxfmtignore"
 		],
-		"!(manifest|package-lock).{json,md,yaml,yml,css,less,html}": "oxfmt --ignore-path=.oxfmtignore",
+		"!(manifest|package-lock).{json,md,yaml,yml,css,less,html}": "oxfmt --ignore-path=.oxfmtignore --no-error-on-unmatched-pattern",
 		"commitlint.config.mjs": "oxfmt --ignore-path=.oxfmtignore"
 	},
 	"engines": {

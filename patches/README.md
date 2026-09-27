@@ -2,7 +2,7 @@
 
 Applied automatically via [`patch-package`](https://github.com/ds300/patch-package) on `npm install` (see `postinstall` in root `package.json`).
 
-## @ui5/ts-interface-generator+0.10.5
+## @ui5/ts-interface-generator+0.11.2
 
 ### Problem
 
@@ -75,19 +75,3 @@ Two independent bugs:
 ### When to remove
 
 Remove this part of the patch when `@ui5/ts-interface-generator` ships a fix for event parameter JSDoc. Track upstream at https://github.com/SAP/ui5-typescript.
-
----
-
-### Problem: `type: "function"` generates non-nullable TypeScript type
-
-Properties declared with `type: "function"` generate `Function` as the TypeScript type. The getter and setter signatures do not include `null`, even though UI5's `function` DataType explicitly accepts `null` (`vValue == null || typeof vValue === 'function'`) and every UI5 control using this type sets `defaultValue: null` (e.g. `sap.m.Dialog.escapeHandler`, `sap.m.Input.textFormatter`).
-
-This means `getDropFilter()` returns `Function` but actually returns `null` when no filter is set, and `setDropFilter(null)` to clear the filter does not compile.
-
-### What the patch does
-
-**`astGenerationHelper.js`**: The `createTSTypeNode()` switch case for `"function"` now emits `Function | null` instead of `Function`. This matches the runtime behavior of UI5's function DataType.
-
-### When to remove
-
-Remove when `@ui5/ts-interface-generator` generates nullable types for function properties. Track upstream at https://github.com/SAP/ui5-typescript.
