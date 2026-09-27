@@ -193,11 +193,15 @@ export default class MessagingOData extends BaseController {
 		// ControlMessageProcessor and registers this component's views with
 		// the Messaging service, so no manual register calls are needed.
 
+		// dedupe off: a repeated failed PATCH returns the same messages, and each
+		// press must reopen the dialog.
 		const handler = this.getOwnerComponent().getMessageHandler();
 		handler.attachToModel(this._v2Dispatch, {
+			dedupe: false,
 			dispatcher: (messages: Message[]) => this._dispatchToDialog(messages),
 		});
 		handler.attachToModel(this._v4Dispatch, {
+			dedupe: false,
 			dispatcher: (messages: Message[]) => this._dispatchToDialog(messages),
 		});
 

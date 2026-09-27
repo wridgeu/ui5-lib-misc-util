@@ -29,5 +29,8 @@ export default {
 		GridvisCellGridNesting: {
 			title: "QUnit Tests for demo.util.app.controller.GridvisCellGridNesting",
 		},
+		MessagingOData: {
+			title: "QUnit Tests for demo.util.app.controller.MessagingOData",
+		},
 	},
 };

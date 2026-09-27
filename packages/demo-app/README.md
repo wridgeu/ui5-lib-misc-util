@@ -762,12 +762,16 @@ Two demo views cover the OData surface. `MessagingOData` exercises `MessageHandl
 
 Both V2 and V4 `ODataModel` inherit `MessageProcessor`, so a single `attachToModel` call covers either. The `dispatcher` option replaces the handler's default display path and receives the filtered / deduped `Message[]` for the caller to route freely.
 
+The demo sets `dedupe: false`: a repeated failed PATCH returns the same messages, and with dedupe on they would be suppressed while the previous press's copies are still in the `MessageModel`.
+
 ```typescript
 const handler = this.getOwnerComponent().getMessageHandler();
 handler.attachToModel(this._v2Dispatch, {
+	dedupe: false,
 	dispatcher: (messages: Message[]) => this._dispatchToDialog(messages),
 });
 handler.attachToModel(this._v4Dispatch, {
+	dedupe: false,
 	dispatcher: (messages: Message[]) => this._dispatchToDialog(messages),
 });
 
@@ -778,7 +782,7 @@ this._v4Dispatch.destroy();
 this._v2Dispatch.destroy();
 ```
 
-See: [`MessagingOData.controller.ts` lines 197-203, 221-227](webapp/controller/MessagingOData.controller.ts#L197-L203).
+See: [`MessagingOData.controller.ts` lines 196-206, 224-230](webapp/controller/MessagingOData.controller.ts#L196-L206).
 
 ### Recipe: custom `ODataMessageParser` lifting a non-standard response header
 
@@ -824,7 +828,7 @@ const parser = new DemoMessageParser(v2.getServiceUrl(), oMetadata, false);
 (v2 as unknown as { setMessageParser(p: ODataMessageParser): unknown }).setMessageParser(parser);
 ```
 
-See: [`MessagingOData.controller.ts` lines 205-218](webapp/controller/MessagingOData.controller.ts#L205-L218).
+See: [`MessagingOData.controller.ts` lines 209-222](webapp/controller/MessagingOData.controller.ts#L209-L222).
 
 ### Recipe: Layer C synthesis for V2 (200 with embedded error)
 
@@ -859,7 +863,7 @@ public onV2LayerC(): void {
 }
 ```
 
-See: [`MessagingOData.controller.ts` lines 306-332](webapp/controller/MessagingOData.controller.ts#L306-L332).
+See: [`MessagingOData.controller.ts` lines 310-336](webapp/controller/MessagingOData.controller.ts#L310-L336).
 
 ### Recipe: Layer C synthesis for V4 (side-channel fetch)
 
@@ -894,7 +898,7 @@ public async onV4LayerC(): Promise<void> {
 }
 ```
 
-See: [`MessagingOData.controller.ts` lines 392-417](webapp/controller/MessagingOData.controller.ts#L392-L417).
+See: [`MessagingOData.controller.ts` lines 396-421](webapp/controller/MessagingOData.controller.ts#L396-L421).
 
 ### Recipe: dispatcher into a `DialogManager`-owned fragment
 
@@ -932,7 +936,7 @@ private _openDispatchedDialog(): void {
 }
 ```
 
-See: [`MessagingOData.controller.ts` lines 456-484](webapp/controller/MessagingOData.controller.ts#L456-L484). Fragment: [`view/dialogs/DispatchedMessagesDialog.fragment.xml`](webapp/view/dialogs/DispatchedMessagesDialog.fragment.xml).
+See: [`MessagingOData.controller.ts` lines 460-488](webapp/controller/MessagingOData.controller.ts#L460-L488). Fragment: [`view/dialogs/DispatchedMessagesDialog.fragment.xml`](webapp/view/dialogs/DispatchedMessagesDialog.fragment.xml).
 
 ### Recipe: promisified V2 CRUD
 
