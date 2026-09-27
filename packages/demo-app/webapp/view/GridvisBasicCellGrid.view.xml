@@ -171,7 +171,7 @@
 							width="7rem"
 							change=".onSelectedItemSpanChange" />
 					</HBox>
-					<VBox class="sapUiTinyMarginEnd sapUiTinyMarginTopBottom">
+					<HBox alignItems="Center" class="sapUiTinyMarginEnd">
 						<CheckBox
 							text="Movable"
 							selected="{playground>/selectedItemMovable}"
@@ -182,7 +182,7 @@
 							selected="{playground>/selectedItemDisplaceable}"
 							select=".onSelectedItemDisplaceableChange"
 							tooltip="Drop side: whether another item's drop can move the selected item" />
-					</VBox>
+					</HBox>
 					<Button
 						icon="sap-icon://decline"
 						type="Transparent"
