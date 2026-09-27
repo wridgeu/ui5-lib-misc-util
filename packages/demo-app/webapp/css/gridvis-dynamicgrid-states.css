@@ -46,56 +46,27 @@
 
 .demoPresetCard {
 	padding: 0.25rem 0.375rem;
-	margin: 0.125rem;
-	border: 1px solid rgba(0, 0, 0, 0.08);
-	border-radius: 0.375rem;
 	text-align: center;
-	/* Fixed card width: no grow, no shrink, explicit basis.
-	 * `min-width: 0` overrides the flex-item default of `auto` (which
-	 * would refuse to shrink below content's min-content size). Without
-	 * it the long hint text inflates each card to the row width and
-	 * only one card per row fits.
-	 */
-	flex: 0 0 7.5rem;
+	/* Without min-width: 0 the long hint text keeps the card from shrinking
+	 * to its grid box and the one-line ellipsis never kicks in. */
 	min-width: 0;
 	overflow: hidden;
-	box-sizing: border-box;
 	user-select: none;
-	transition:
-		border-color 0.15s,
-		background-color 0.15s,
-		box-shadow 0.15s;
-}
-
-/* The whole tile is a single click target; let the pointer cursor
- * cascade through inner Text and the HTML thumbnail so the user
- * sees an interactive affordance everywhere on the card. */
-.demoPresetCard,
-.demoPresetCard * {
-	cursor: pointer;
-}
-
-.demoPresetCard:hover {
-	background-color: rgba(0, 0, 0, 0.04);
-	border-color: rgba(0, 0, 0, 0.2);
-	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
 }
 
 /* Critical-pattern accent: surfaced from the XML view via CustomData
  * (data-critical="true") because UI5 XML `class` attributes are static
- * only, so conditional class names can't be expressed with binding. */
+ * only, so conditional class names can't be expressed with binding.
+ * GridList items draw no border, and the focus ring is a pseudo-element,
+ * so an inset outline carries the accent without clashing with either. */
 .demoPresetCard[data-critical="true"] {
-	border-color: #ef6c00;
+	outline: 1px solid #ef6c00;
+	outline-offset: -1px;
 	background-color: rgba(239, 108, 0, 0.04);
 }
 
-.demoPresetCard[data-critical="true"]:hover {
-	border-color: #e65100;
-	background-color: rgba(239, 108, 0, 0.08);
-}
-
-/* Preset name is a Text (not a Button); the whole tile handles
- * the click via an event delegate so we keep the inner element flat. */
+/* Preset name is a Text (not a Button): the whole list item is the
+ * press target, so the inner element stays flat. */
 .demoPresetCard__name.sapMText {
 	font-size: 0.7rem;
 	font-weight: 600;

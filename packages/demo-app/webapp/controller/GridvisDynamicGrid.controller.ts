@@ -3,8 +3,7 @@ import type { StepInput$ChangeEvent } from "sap/m/StepInput";
 import type { Switch$ChangeEvent } from "sap/m/Switch";
 import type { Select$ChangeEvent } from "sap/m/Select";
 import JSONModel from "sap/ui/model/json/JSONModel";
-import UI5Element from "sap/ui/core/Element";
-import type Control from "sap/ui/core/Control";
+import type { ListBase$ItemPressEvent } from "sap/m/ListBase";
 import type FillDirection from "ui5/misc/util/gridvis/dynamicgrid/FillDirection";
 import type FillScope from "ui5/misc/util/gridvis/dynamicgrid/FillScope";
 import type {
@@ -97,14 +96,6 @@ export default class GridvisDynamicGrid extends BaseController {
 					true,
 				);
 			});
-
-		// Click delegate on the preset bar so the WHOLE card area is the click
-		// target (VBox has no press event): walk up to the nearest
-		// .demoPresetCard via Element.closestTo and load its bound preset.
-		// attachBrowserEvent re-binds the handler after every rendering.
-		(this.byId("presetBar") as Control).attachBrowserEvent("click", (e: jQuery.Event) =>
-			this._handlePresetClick(e),
-		);
 	}
 
 	/**
@@ -174,13 +165,8 @@ export default class GridvisDynamicGrid extends BaseController {
 		return `${item.gridX}-${item.gridY}`;
 	}
 
-	private _handlePresetClick(event: jQuery.Event): void {
-		const target = event.target;
-		if (!(target instanceof HTMLElement)) return;
-		const cardEl = target.closest<HTMLElement>(".demoPresetCard");
-		if (!cardEl) return;
-		const cardControl = UI5Element.closestTo(cardEl);
-		const ctx = cardControl?.getBindingContext();
+	public onPresetPress(event: ListBase$ItemPressEvent): void {
+		const ctx = event.getParameter("listItem")?.getBindingContext();
 		if (!ctx) return;
 		this._loadPreset(ctx.getObject() as Preset);
 	}

@@ -3,6 +3,8 @@
 	xmlns="sap.m"
 	xmlns:core="sap.ui.core"
 	xmlns:l="sap.ui.layout"
+	xmlns:f="sap.f"
+	xmlns:grid="sap.ui.layout.cssgrid"
 	xmlns:gridvis="ui5.misc.util.gridvis.dynamicgrid">
 	<Page title="Dynamic Grid Playground" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
@@ -21,17 +23,16 @@
 					<Button text="Reset" press=".onReset" class="sapUiSmallMarginBegin" />
 				</HBox>
 
-				<!-- Preset bar (wraps to as many rows as the width demands).
-				     The whole tile is clickable; the controller wires a single
-				     click delegate to this container in onInit and
-				     resolves the clicked card via UI5's Element.closestTo.
-				     Each card carries a `data-critical` attribute (CustomData)
-				     so CSS can highlight the critical-pattern presets. -->
-				<HBox id="presetBar" items="{/presets}" wrap="Wrap"
-					class="sapUiTinyMarginBottom">
-					<!-- tooltip="{hint}" surfaces the full explainer text on hover
-					     since the visible hint is ellipsis-truncated to one line. -->
-					<VBox class="demoPresetCard" tooltip="{hint}">
+				<!-- Preset bar: one tab stop, arrow keys between cards, Enter
+				     loads the focused preset. Each card carries a
+				     `data-critical` attribute (CustomData) so CSS can highlight
+				     the critical-pattern presets. -->
+				<f:GridList id="presetBar" items="{/presets}" ariaLabelledBy="presetBarLabel"
+					itemPress=".onPresetPress" class="sapUiTinyMarginBottom">
+					<f:customLayout>
+						<grid:GridBoxLayout boxWidth="7.5rem" />
+					</f:customLayout>
+					<CustomListItem type="Active" class="demoPresetCard">
 						<customData>
 							<!-- writeToDom requires a string value (non-strings
 							     are rejected with a logged error), so coerce explicitly. -->
@@ -41,9 +42,12 @@
 						</customData>
 						<core:HTML content="{thumbnailHtml}" />
 						<Text text="{name}" class="demoPresetCard__name" />
-						<Text text="{hint}" class="demoPresetCard__hint" maxLines="1" />
-					</VBox>
-				</HBox>
+						<!-- tooltip surfaces the full hint on hover; the visible
+						     one is ellipsis-truncated to one line. -->
+						<Text text="{hint}" tooltip="{hint}" class="demoPresetCard__hint" maxLines="1" />
+					</CustomListItem>
+				</f:GridList>
+				<core:InvisibleText id="presetBarLabel" text="Layout presets" />
 
 				<!-- Legend: explains the thumbnail color coding -->
 				<HBox alignItems="Center" class="sapUiSmallMarginBottom demoPresetLegend"
