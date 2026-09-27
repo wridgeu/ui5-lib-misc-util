@@ -1,5 +1,6 @@
 import JSONModel from "sap/ui/model/json/JSONModel";
 import type Event from "sap/ui/base/Event";
+import type { ListBase$ItemPressEvent } from "sap/m/ListBase";
 import type { DynamicGrid$PlaceholderPressEvent } from "ui5/misc/util/gridvis/dynamicgrid/DynamicGrid";
 import GridvisDynamicGrid from "demo/util/app/controller/GridvisDynamicGrid.controller";
 
@@ -58,6 +59,32 @@ QUnit.test(
 		const items = model.getProperty("/items") as Item[];
 		assert.strictEqual(items.length, 1, "One item");
 		assert.strictEqual(items[0]!.present, true, "It is present");
+		controller.destroy();
+	},
+);
+
+QUnit.module("GridvisDynamicGrid - presets");
+
+QUnit.test(
+	"pressing a preset card loads that preset",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, model } = stubController(this, [item(1, 1)]);
+		model.setProperty("/selectedKeys", ["1-1"]);
+		const preset = { cols: 3, rows: 2, items: [item(1, 1), item(2, 1)] };
+		const listItem = { getBindingContext: () => ({ getObject: () => preset }) };
+		const press = {
+			getParameter: (name: string) => (name === "listItem" ? listItem : undefined),
+		} as unknown as ListBase$ItemPressEvent;
+
+		controller.onPresetPress(press);
+
+		assert.strictEqual(model.getProperty("/columns"), 3, "Columns come from the preset");
+		assert.deepEqual(
+			(model.getProperty("/items") as Item[]).map((it) => `${it.gridX}-${it.gridY}`),
+			["1-1", "2-1"],
+			"Items come from the preset",
+		);
+		assert.deepEqual(model.getProperty("/selectedKeys"), [], "The selection is cleared");
 		controller.destroy();
 	},
 );
