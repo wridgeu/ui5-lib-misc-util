@@ -4653,6 +4653,28 @@ QUnit.test("grip opts out of browser touch panning", async (assert: Assert) => {
 	t.destroy();
 });
 
+QUnit.test("grip is shown at rest on devices without hover", async (assert: Assert) => {
+	// A touch-primary device matches neither :hover nor :focus-visible on a
+	// tap, so without this rule the grip stays at opacity 0. The test browser
+	// has hover, so check that a (hover: none) rule targets the rendered grip.
+	const t = createCellGrid({
+		resizeEnabled: true,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const grip = t.getDomRef()!.querySelector("[data-cellgrid-resize-grip]") as HTMLElement;
+	const opacities = [...document.styleSheets]
+		.flatMap((sheet) => [...sheet.cssRules])
+		.filter((rule): rule is CSSMediaRule => rule instanceof CSSMediaRule)
+		.filter((rule) => rule.conditionText === "(hover: none)")
+		.flatMap((rule) => [...rule.cssRules] as CSSStyleRule[])
+		.filter((rule) => grip.matches(rule.selectorText))
+		.map((rule) => rule.style.opacity);
+	assert.deepEqual(opacities, ["0.9"], "one (hover: none) rule shows the grip");
+	t.destroy();
+});
+
 // Resize is governed by `resizable` alone; the drag-side `movable` flag
 // must not take the grip away.
 QUnit.test("grip still rendered on an immovable item", async (assert: Assert) => {

@@ -559,7 +559,8 @@
 // Anchored at the visual bottom-right corner of the cell. Renders the
 // SAP icon font's `resize-corner` glyph (codepoint U+E24F) so the
 // affordance reuses Fiori's icon set instead of inventing one. Visible
-// on cell hover and on `:focus-visible` only, hidden otherwise.
+// on cell hover and on `:focus-visible`, hidden otherwise; always shown on
+// devices without hover (see the media rule below).
 // Cursor is `nwse-resize` for free 2D resize; the `--resizeAxisX` /
 // `--resizeAxisY` modifier classes are added by the control's pointer
 // handler when Shift is held to switch the cursor to one-axis.
@@ -629,6 +630,17 @@
 
 .ui5MiscUtilCellGridCell__resizeGrip:hover {
 	opacity: 1;
+}
+
+// A touch-primary device has no hover, and a tap does not match
+// :focus-visible, so the grip would stay invisible. Show it at rest and
+// grow it to the 24px minimum target size (WCAG 2.5.8).
+@media (hover: none) {
+	.ui5MiscUtilCellGridCell__resizeGrip {
+		width: 1.5rem;
+		height: 1.5rem;
+		opacity: 0.9;
+	}
 }
 
 .ui5MiscUtilCellGridCell--resizeAxisX > .ui5MiscUtilCellGridCell__resizeGrip {
