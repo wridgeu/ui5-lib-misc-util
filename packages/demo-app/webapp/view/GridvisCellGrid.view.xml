@@ -246,14 +246,12 @@
 							selected="{playground>/selectedItemDisplaceable}"
 							select=".onSelectedItemDisplaceableChange"
 							tooltip="Drop side: whether another item's drop can move the selected item" />
-					</HBox>
-					<VBox class="sapUiSmallMarginEnd sapUiTinyMarginTopBottom">
 						<CheckBox
 							text="Resizable"
 							selected="{playground>/selectedItemResizable}"
 							select=".onSelectedItemResizableChange"
 							tooltip="Toggle the resizable flag on the selected item" />
-					</VBox>
+					</HBox>
 				</HBox>
 
 				<HBox justifyContent="Center" width="100%">

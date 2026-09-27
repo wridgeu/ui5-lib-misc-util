@@ -57,8 +57,7 @@
 /* Critical-pattern accent: surfaced from the XML view via CustomData
  * (data-critical="true") because UI5 XML `class` attributes are static
  * only, so conditional class names can't be expressed with binding.
- * GridList items draw no border, and the focus ring is a pseudo-element,
- * so an inset outline carries the accent without clashing with either. */
+ * Outline, not border: GridList items draw no border. */
 .demoPresetCard[data-critical="true"] {
 	outline: 1px solid #ef6c00;
 	outline-offset: -1px;
