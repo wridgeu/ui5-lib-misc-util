@@ -700,6 +700,10 @@ See: [`WebSocketDemo.controller.ts` lines 76-93, 221-227, 270-273](webapp/contro
 
 `registerAction` stores one callback per action name in a Map (re-registering overwrites). `sendAction(action, data?)` writes the same call site whether the underlying socket is PCP or plain; the router translates per mode.
 
+### Recipe: bridging push events to OData bindings
+
+In EWM, the state changes that should refresh the screen (an HU locked, a bin status changed, a putaway task assigned) arrive as PCP push frames. The demo view does not wire this yet; the recipe is in [lib README § Bridging push events to OData bindings](../lib/README.md#bridging-push-events-to-odata-bindings).
+
 ### Recipe: raw transport (no router)
 
 ```ts

@@ -1,6 +1,7 @@
 ---
-status: draft
+status: implemented
 date: 2026-04-30
+note: Shipped as the lib README recipe. The sketch's requestSideEffects(["*"]) only re-reads loaded rows; the recipe uses [""] when rows can be added or removed.
 ---
 
 # WebSocket-to-OData bridge: library module or consumer concern?

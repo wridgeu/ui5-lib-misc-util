@@ -835,11 +835,44 @@ Action names are matched verbatim. Empty string is legal (PCP v1.0 spec permits 
 
 Lifecycle: destroy the router before destroying the service so the message listener detaches cleanly.
 
+#### Bridging push events to OData bindings
+
+Register the handler in the controller that owns the binding, and unregister it in `onExit` because the router outlives the view:
+
+```ts
+public onInit(): void {
+	this.wsRouter = this.getOwnerComponent().getWebSocketActionRouter();
+	this.wsRouter.registerAction("HU_LOCK", this._onHuLock);
+}
+
+public onExit(): void {
+	this.wsRouter.unregisterAction("HU_LOCK");
+}
+
+// V4: refresh one list binding. Look the binding up when the action fires;
+// it can be recreated on navigation or not be resolved yet.
+private _onHuLock = (): void => {
+	const binding = this.byId("huList")?.getBinding("items") as ODataListBinding | undefined;
+	// The model logs failures; catch only to avoid an unhandled rejection.
+	binding?.getHeaderContext()?.requestSideEffects([""]).catch(() => {});
+};
+```
+
+Pick the V4 path by what the event changes:
+
+- `requestSideEffects([""])` on the header context reloads the whole list, including rows the server added or removed. Use it for "the set changed" events, such as a new putaway task.
+- `requestSideEffects(["*"])` on the header context re-reads the properties of the rows currently loaded, by key. It is cheaper, but it never adds or drops a row. Use it for "these rows' fields changed" events, such as a lock flag.
+- `model.refresh()` refreshes every binding on the model. Use it when the event does not say which binding it touches.
+
+`requestSideEffects` throws synchronously if the root binding is suspended, the metadata is not loaded, or the binding is unresolved. OData V2 has no `requestSideEffects`; call `refresh()` on the model or the list binding.
+
+Without the router, put the same body in a `service.attachMessage` listener and read the routing key from `pcpFields` or the payload. Why this is not a library class: [spec](../../docs/specs/2026-04-30-websocket-to-odata-bridge.md).
+
 ### odata
 
 > API reference below. For consumer recipes (promisified V2 CRUD against a mockserver, `callFunction` with a parent-LOCK rejection path, dispatcher-into-DialogManager, custom `ODataMessageParser` for non-standard headers, V2/V4 Layer C synthesis, `ControlMessageProcessor` client-side validation) see [demo-app README § odata](../demo-app/README.md#odata).
 
-Promise-based wrapper for the OData V2 model's callback-based API. V2-specific. OData V4 consumers do not need a wrapper: V4's `ODataModel` API is Promise-native and exposes `requestSideEffects`, `$apply`, and draft handling through dedicated methods.
+Promise-based wrapper for the OData V2 model's callback-based API. V2-specific. OData V4 consumers do not need a wrapper: V4's `ODataModel` API is Promise-native and exposes `requestSideEffects`, `$apply`, and draft handling through dedicated methods. To refresh bindings from WebSocket push events, see [websocket § Bridging push events to OData bindings](#bridging-push-events-to-odata-bindings).
 
 ```typescript
 import ODataV2ModelPromisifier from "ui5/misc/util/odata/ODataV2ModelPromisifier";
