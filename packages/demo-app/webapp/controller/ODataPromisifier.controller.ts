@@ -254,12 +254,15 @@ export default class ODataPromisifier extends BaseController {
 }
 
 /**
- * A V4 backend failure carries an HTTP `status` and is already in Messaging,
- * where the component's MessageHandler shows it; a second dialog would repeat
- * it. A batch counts when every failed call is one.
+ * A backend failure is already in Messaging, where the component's
+ * MessageHandler shows it; a second dialog would repeat it. V4 errors carry an
+ * HTTP `status`; V2 errors carry `statusCode`, which is 0 for an aborted
+ * request that never reached Messaging. A batch counts when every failed call
+ * is one.
  */
 function reportedToMessaging(error: unknown): boolean {
 	if (error instanceof AggregateError) return error.errors.every(reportedToMessaging);
-	const e = error as { status?: unknown; canceled?: unknown } | null;
-	return typeof e?.status === "number" && !e.canceled;
+	const e = error as { status?: unknown; statusCode?: unknown; canceled?: unknown } | null;
+	if (typeof e?.status === "number") return !e.canceled;
+	return e?.statusCode !== undefined && Number(e.statusCode) !== 0;
 }

@@ -280,6 +280,9 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * ones are no-ops (native Promise idempotence covers ordering races).
 	 */
 	private _gatedExec<T>(label: string, runRequest: (settle: Settle<T>) => unknown): Promise<T> {
+		if (this._destroyed) {
+			return Promise.reject(new Error(`ODataV2ModelPromisifier destroyed; rejected ${label}`));
+		}
 		return new Promise<T>((resolveOuter, rejectOuter) => {
 			let done = false;
 			const settleOnce =

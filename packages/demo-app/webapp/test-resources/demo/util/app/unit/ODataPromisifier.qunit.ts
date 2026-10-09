@@ -56,6 +56,28 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"a V2 backend error is left to Messaging; an aborted call shows a dialog",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		// Regression: _run showed its own dialog for every rejection, so a V2
+		// backend failure, which the V2 model already reports to Messaging, opened two.
+		const { controller, internals, showError } = setUp(this);
+		internals._odata = {
+			callFunction: this.stub().rejects({ message: "Order locked", statusCode: "400" }),
+		};
+
+		await controller.onV2ConfirmLocked();
+		assert.strictEqual(showError.callCount, 0, "backend error: no second dialog");
+
+		internals._odata = {
+			callFunction: this.stub().rejects({ message: "Request aborted", statusCode: 0 }),
+		};
+		await controller.onV2ConfirmLocked();
+		assert.strictEqual(showError.callCount, 1, "an aborted request is not in Messaging: dialog");
+		controller.destroy();
+	},
+);
+
 QUnit.module("ODataPromisifier - V4 helper");
 
 QUnit.test(

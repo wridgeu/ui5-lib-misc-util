@@ -238,6 +238,26 @@ QUnit.test(
 	},
 );
 
+QUnit.test("calls made after destroy reject instead of hanging", async (assert: Assert) => {
+	// Regression: _gatedExec registered the call and waited on the metadata gate,
+	// whose continuation returns early once destroyed, so the Promise never settled.
+	const readSpy = sinon.spy();
+	const promisifier = new ODataV2ModelPromisifier(makeMockModel({ read: readSpy }));
+	promisifier.destroy();
+
+	const timeout = new Promise<string>((resolve) => setTimeout(() => resolve("pending"), 200));
+	const outcome = await Promise.race([
+		promisifier.read("/EntitySet").then(
+			() => "resolved",
+			(error: Error) => error.message,
+		),
+		timeout,
+	]);
+
+	assert.ok(outcome.includes("destroyed"), `rejects naming destruction (got: "${outcome}")`);
+	assert.ok(readSpy.notCalled, "no V2 read issued");
+});
+
 QUnit.test(
 	"destroy rejects pending read() promise with the destroy Error, not V2's abort error",
 	async (assert: Assert) => {
