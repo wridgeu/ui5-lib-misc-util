@@ -1,10 +1,12 @@
 import type MessageProcessor from "sap/ui/core/message/MessageProcessor";
 import UIComponent from "sap/ui/core/UIComponent";
 import type V2ODataModel from "sap/ui/model/odata/v2/ODataModel";
+import type V4ODataModel from "sap/ui/model/odata/v4/ODataModel";
 import DialogManager from "ui5/misc/util/dialog/DialogManager";
 import MessageHandler from "ui5/misc/util/messaging/MessageHandler";
 import MessageBoxSequencer from "ui5/misc/util/messageBoxSequencer/MessageBoxSequencer";
 import ODataV2ModelPromisifier from "ui5/misc/util/odata/ODataV2ModelPromisifier";
+import ODataV4ModelHelper from "ui5/misc/util/odata/ODataV4ModelHelper";
 import WebSocketService from "ui5/misc/util/websocket/WebSocketService";
 import WebSocketActionRouter from "ui5/misc/util/websocket/WebSocketActionRouter";
 
@@ -17,6 +19,7 @@ export default class Component extends UIComponent {
 	private messageBoxSequencer!: MessageBoxSequencer;
 	private odataService!: ODataV2ModelPromisifier;
 	private huTrayService!: ODataV2ModelPromisifier;
+	private odataV4Helper!: ODataV4ModelHelper;
 	private webSocketService!: WebSocketService;
 	private webSocketActionRouter!: WebSocketActionRouter;
 
@@ -47,6 +50,7 @@ export default class Component extends UIComponent {
 		this.webSocketActionRouter = new WebSocketActionRouter(this.webSocketService);
 		this.odataService = new ODataV2ModelPromisifier(this.getModel("v2") as V2ODataModel);
 		this.huTrayService = new ODataV2ModelPromisifier(this.getModel("v2hu") as V2ODataModel);
+		this.odataV4Helper = new ODataV4ModelHelper(this.getModel("v4") as V4ODataModel);
 		this.setModel(this.messageHandler.getMessageModel(), "message");
 		this.messageHandler.attachToModel(this.getModel("v2") as MessageProcessor);
 		this.messageHandler.attachToModel(this.getModel("v4") as MessageProcessor);
@@ -77,6 +81,10 @@ export default class Component extends UIComponent {
 		return this.odataService;
 	}
 
+	public getODataV4Helper(): ODataV4ModelHelper {
+		return this.odataV4Helper;
+	}
+
 	/**
 	 * Promisifier over the read-only handling-unit tray service, whose only
 	 * write is the `PackOnTray` function import.
@@ -91,6 +99,7 @@ export default class Component extends UIComponent {
 		this.messageBoxSequencer.destroy();
 		this.odataService.destroy();
 		this.huTrayService.destroy();
+		this.odataV4Helper.destroy();
 		// Destroy the router before the service so its message listener
 		// detaches cleanly; otherwise the service's destroy would tear down
 		// the EventProvider while the listener is still subscribed.

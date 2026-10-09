@@ -22,7 +22,7 @@
 		},
 		{
 			"title": "OData Promisifier",
-			"description": "ODataV2ModelPromisifier exercised end-to-end",
+			"description": "ODataV2ModelPromisifier and ODataV4ModelHelper exercised end-to-end",
 			"target": "odataPromisifier"
 		},
 		{

@@ -16,7 +16,7 @@ This guide covers how to lift one or more modules out of `ui5-lib-misc-util` for
 
 ## Extraction paths
 
-Each non-`gridvis` module (`dialog`, `messaging`, `messageBoxSequencer`, `websocket`, `odata`, `focus`, `scanner`) is fully self-contained. Its source tree has zero imports of other modules in this library, so extracting it means copying one directory. `scanner` ships a UI5 control (`ScannerInput`); the others ship helper classes and orchestration code only.
+Each non-`gridvis` module (`dialog`, `messaging`, `messageBoxSequencer`, `websocket`, `odata`, `focus`, `scanner`) is fully self-contained. Its source tree has zero imports of other modules in this library, so extracting it means copying one directory. Inside `odata`, `ODataV4ModelHelper` imports the Standard Schema types and `SchemaValidationError` from `ODataV2ModelPromisifier`; to extract only the V4 helper, copy that Standard Schema block and `SchemaValidationError` along with it. `scanner` ships a UI5 control (`ScannerInput`); the others ship helper classes and orchestration code only.
 
 The `gridvis/*` sub-modules are a **family**, not independent units. Four files at the family level are shared:
 
@@ -142,6 +142,13 @@ When extracting modules for a UI5 version older than an API's **Since** value, r
 | `Log.getLogger()`                        | `jQuery.sap.log.getLogger()` (deprecated 1.58)                              | 1.58  |
 | `Fragment.load()`                        | `sap.ui.xmlfragment()` (deprecated 1.58)                                    | 1.58  |
 | `Controller.create()`                    | `sap.ui.controller()` (deprecated 1.56)                                     | 1.56  |
+| `ODataContextBinding#invoke`             | `execute` (deprecated since 1.123)                                          | 1.123 |
+| `ODataModel#requestKeyPredicate`         | hand-built predicate via `ODataUtils.formatLiteral` + `encodeURIComponent`  | 1.107 |
+| `ODataListBinding#requestContexts`       | none                                                                        | 1.70  |
+| `ODataContextBinding#requestObject`      | `getBoundContext().requestObject()`                                         | 1.69  |
+| `Context#getGroupId`                     | `context.getBinding().getGroupId()`                                         | 1.81  |
+| `ODataMetaModel#getMetaPath`             | none (strip key predicates from the path by hand)                           | 1.63  |
+| `ODataMetaModel#requestData`             | none                                                                        | 1.59  |
 
 ## Internal API Dependencies
 

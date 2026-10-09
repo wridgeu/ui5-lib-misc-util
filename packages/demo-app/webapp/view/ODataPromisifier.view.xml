@@ -33,7 +33,19 @@
 				</Panel>
 				<Panel headerText="{i18n>odataPromisifier.v4Header}" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiSmallMargin">
-						<Text text="{i18n>odataPromisifier.v4Explainer}" wrapping="true" />
+						<Text text="{i18n>odataPromisifier.v4Explainer}" wrapping="true" class="sapUiSmallMarginBottom" />
+						<HBox wrap="Wrap">
+							<Button text="{i18n>odataPromisifier.v4Read}" press=".onV4Read" type="Emphasized" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button text="{i18n>odataPromisifier.v4ReadMissing}" press=".onV4ReadMissing" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button text="{i18n>odataPromisifier.v4ParseFailure}" press=".onV4ParseFailure" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button text="{i18n>odataPromisifier.v4ListTasks}" press=".onV4ListTasks" class="sapUiTinyMarginBottom" />
+						</HBox>
+						<HBox class="sapUiSmallMarginTop" wrap="Wrap">
+							<Button text="{i18n>odataPromisifier.v4Lock}" press=".onV4Lock" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button text="{i18n>odataPromisifier.v4Unlock}" press=".onV4Unlock" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button text="{i18n>odataPromisifier.v4Confirm}" press=".onV4Confirm" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button text="{i18n>odataPromisifier.v4ConfirmBatch}" press=".onV4ConfirmBatch" type="Reject" class="sapUiTinyMarginBottom" />
+						</HBox>
 					</VBox>
 				</Panel>
 			</VBox>

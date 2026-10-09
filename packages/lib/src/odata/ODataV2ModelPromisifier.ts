@@ -211,9 +211,8 @@ export interface V2ODataError {
  *
  * Also registers a deferred batch group for out-of-order function import calls.
  *
- * V2-specific helper. OData V4 consumers do not need this wrapper: the V4
- * `ODataModel` API is Promise-native and exposes `requestSideEffects`, `$apply`,
- * and draft handling through dedicated methods.
+ * V2-specific helper. For OData V4 models use `ODataV4ModelHelper` from the
+ * same module.
  *
  * @namespace ui5.misc.util.odata
  * @since 0.1.0
