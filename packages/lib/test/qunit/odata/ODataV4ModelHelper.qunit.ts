@@ -1,7 +1,7 @@
+import type { StandardSchemaV1 } from "@standard-schema/spec";
 import ODataV4ModelHelper, {
 	SchemaValidationError,
 	type EntityTarget,
-	type StandardSchemaV1,
 } from "ui5/misc/util/odata/ODataV4ModelHelper";
 import { SchemaValidationError as V2SchemaValidationError } from "ui5/misc/util/odata/ODataV2ModelPromisifier";
 
@@ -867,6 +867,7 @@ const isFoo = (value: unknown): value is Foo =>
 const fooSchema = (mode: "sync" | "async" = "sync"): StandardSchemaV1<Foo & { checked: true }> => ({
 	"~standard": {
 		version: 1,
+		vendor: "test",
 		validate: (value) => {
 			const result = isFoo(value)
 				? { value: { id: value.id, checked: true as const } }
@@ -949,6 +950,7 @@ QUnit.test("destroy during async validation rejects with destroyed", async (asse
 	const pendingSchema: StandardSchemaV1<Foo> = {
 		"~standard": {
 			version: 1,
+			vendor: "test",
 			validate: (value) =>
 				new Promise((resolve) => {
 					finish = () => resolve({ value: value as Foo });

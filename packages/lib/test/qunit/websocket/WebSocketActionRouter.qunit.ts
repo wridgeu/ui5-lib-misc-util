@@ -1,13 +1,11 @@
+import type { StandardSchemaV1 } from "@standard-schema/spec";
 import Log from "sap/base/Log";
 import Event from "sap/ui/base/Event";
 import type { WebSocket$MessageEvent } from "sap/ui/core/ws/WebSocket";
 import SapPcpWebSocket from "sap/ui/core/ws/SapPcpWebSocket";
 
 import WebSocketService from "ui5/misc/util/websocket/WebSocketService";
-import WebSocketActionRouter, {
-	type StandardSchemaV1,
-	type StandardSchemaV1Result,
-} from "ui5/misc/util/websocket/WebSocketActionRouter";
+import WebSocketActionRouter from "ui5/misc/util/websocket/WebSocketActionRouter";
 
 interface MockSocket {
 	send: sinon.SinonSpy;
@@ -135,9 +133,10 @@ const orderSchema = (
 ): StandardSchemaV1<OrderPayload & { checked: true }> => ({
 	"~standard": {
 		version: 1,
+		vendor: "test",
 		validate: (value) => {
 			const order = value as Partial<OrderPayload> | null;
-			const result: StandardSchemaV1Result<OrderPayload & { checked: true }> =
+			const result: StandardSchemaV1.Result<OrderPayload & { checked: true }> =
 				typeof order?.orderId === "string" && typeof order.qty === "number"
 					? { value: { orderId: order.orderId, qty: order.qty, checked: true } }
 					: { issues: [{ message: "orderId must be a string", path: ["orderId"] }] };
@@ -171,6 +170,35 @@ QUnit.test("a Standard Schema hands the handler its validated value", (assert: A
 		svc.destroy();
 	}
 });
+
+QUnit.test(
+	"a schema without `types` types the handler from its validate result",
+	(assert: Assert) => {
+		const svc = new WebSocketService();
+		const router = new WebSocketActionRouter(svc);
+		try {
+			let orderId: string | undefined;
+			router.registerAction(
+				"ORDER_UPDATE",
+				{
+					"~standard": {
+						version: 1,
+						vendor: "test",
+						validate: () => ({ value: { orderId: "42" } }),
+					},
+				},
+				(order) => {
+					orderId = order.orderId; // compile-time check: `unknown` here would not typecheck
+				},
+			);
+			dispatchOrder(svc, { orderId: "42", qty: 7 });
+			assert.strictEqual(orderId, "42");
+		} finally {
+			router.destroy();
+			svc.destroy();
+		}
+	},
+);
 
 QUnit.test("a parser function's return value reaches the handler", (assert: Assert) => {
 	const svc = new WebSocketService();

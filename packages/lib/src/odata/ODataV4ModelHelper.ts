@@ -7,7 +7,7 @@ import type ODataModel from "sap/ui/model/odata/v4/ODataModel";
 import { SchemaValidationError, type Parser, type ParserOutput } from "./ODataV2ModelPromisifier";
 
 export { SchemaValidationError };
-export type { Parser, ParserOutput, StandardSchemaV1 } from "./ODataV2ModelPromisifier";
+export type { Parser, ParserOutput } from "./ODataV2ModelPromisifier";
 
 /** Key property values in OData JSON format (Edm.Int64 / Decimal / Guid as strings). */
 export type EntityKey = Record<string, string | number | boolean>;

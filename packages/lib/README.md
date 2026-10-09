@@ -926,7 +926,7 @@ const orderResult = await this.getOwnerComponent()
 	});
 ```
 
-`read`, `create`, `update`, `callFunction`, and `callFunctionWithContext` take an optional `parse` in their parameter bag, and their result type is inferred from it. A [Standard Schema](#schema-validation-at-boundaries) is validated (asynchronous ones are awaited) and rejects with `SchemaValidationError`, whose `issues` array carries the validator's findings. A function's return value is used as is, and whatever it throws becomes the rejection. The library takes no validator dependency: it copies the small Standard Schema interface it calls, so any conformant validator works.
+`read`, `create`, `update`, `callFunction`, and `callFunctionWithContext` take an optional `parse` in their parameter bag, and their result type is inferred from it. A [Standard Schema](#schema-validation-at-boundaries) is validated (asynchronous ones are awaited) and rejects with `SchemaValidationError`, whose `issues` array carries the validator's findings. A function's return value is used as is, and whatever it throws becomes the rejection. The library takes no validator dependency. It types `parse` against [`@standard-schema/spec`](https://www.npmjs.com/package/@standard-schema/spec), a types-only package that loads nothing at runtime, so any conformant validator works.
 
 #### `ODataV4ModelHelper`
 
@@ -955,7 +955,7 @@ this.odataV4Helper.destroy();
 | `submitBatch(groupId)`                                                            | `void` once every helper `invoke` pending in that group succeeded. Rejects with an `AggregateError` otherwise.                                                            |
 | `destroy()`                                                                       | Idempotent. Rejects in-flight helper calls. Never destroys the model.                                                                                                     |
 
-`parameters` on the reads are the binding parameters (`$select`, `$expand`, `$orderby`, `$filter`, `$$operationMode`, custom query options); `$$groupId` is not supported. On `invoke`, `parameters` are the operation parameters. The module also exports `EntityTarget` (`{ entitySet, key }`, with `entitySet` written without a leading `/`), `EntityKey`, `SchemaValidationError`, `Parser`, `ParserOutput` and `StandardSchemaV1`.
+`parameters` on the reads are the binding parameters (`$select`, `$expand`, `$orderby`, `$filter`, `$$operationMode`, custom query options); `$$groupId` is not supported. On `invoke`, `parameters` are the operation parameters. The module also exports `EntityTarget` (`{ entitySet, key }`, with `entitySet` written without a leading `/`), `EntityKey`, `SchemaValidationError`, `Parser` and `ParserOutput`. Import `StandardSchemaV1` from `@standard-schema/spec`.
 
 An `EntityTarget` gives the entity set and its complete key, in OData JSON format (`Edm.Int64`, `Edm.Decimal` and `Edm.Guid` as strings). The helper builds the key predicate with `ODataModel#requestKeyPredicate`, which reads the key types from `$metadata` and formats and encodes each value, so keys are never quoted by hand. An incomplete key rejects with `ODataV4ModelHelper.<method>: incomplete key for <entitySet>`.
 

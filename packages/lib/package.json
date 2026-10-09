@@ -48,6 +48,9 @@
 		"test:fuzz": "node --import ./test/fuzz/register.mjs --experimental-strip-types ./test/fuzz/engine-fuzz.mjs",
 		"test:regen-snapshots": "node --import ./test/fuzz/register.mjs --experimental-strip-types ./test/fuzz/regen-snapshots.mjs"
 	},
+	"dependencies": {
+		"@standard-schema/spec": "^1.1.0"
+	},
 	"devDependencies": {
 		"@openui5/types": "1.127.5",
 		"@types/qunit": "^2.19.13",

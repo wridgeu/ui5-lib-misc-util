@@ -1,3 +1,4 @@
+import type { StandardSchemaV1 } from "@standard-schema/spec";
 import Log from "sap/base/Log";
 import BaseObject from "sap/ui/base/Object";
 import type {
@@ -18,32 +19,6 @@ const logger = Log.getLogger("ui5.misc.util.websocket.WebSocketActionRouter");
  */
 const DEFAULT_ACTION_HEADER = "action";
 
-/** One problem reported by a {@link StandardSchemaV1} validator. */
-export interface StandardSchemaV1Issue {
-	readonly message: string;
-	readonly path?: ReadonlyArray<PropertyKey | { readonly key: PropertyKey }> | undefined;
-}
-
-/** Result of {@link StandardSchemaV1}'s `validate`: the parsed value, or the issues. */
-export type StandardSchemaV1Result<Output> =
-	| { readonly value: Output; readonly issues?: undefined }
-	| { readonly issues: ReadonlyArray<StandardSchemaV1Issue> };
-
-/**
- * The subset of the Standard Schema V1 interface (https://standardschema.dev)
- * this module calls. Copied rather than imported, as the spec intends, so the
- * library takes no dependency; Zod, Valibot, ArkType and every other
- * conformant validator satisfy it structurally.
- */
-export interface StandardSchemaV1<Output = unknown> {
-	readonly "~standard": {
-		readonly version: 1;
-		readonly validate: (
-			value: unknown,
-		) => StandardSchemaV1Result<Output> | Promise<StandardSchemaV1Result<Output>>;
-	};
-}
-
 /**
  * Turns an untyped payload into a typed value. Either a synchronous Standard
  * Schema, or a function that returns the value or throws. A function can also
@@ -57,13 +32,17 @@ export type Parser = StandardSchemaV1 | ((data: unknown) => unknown);
  * first because some schemas (ArkType) are also callable.
  */
 export type ParserOutput<P> =
-	P extends StandardSchemaV1<infer O> ? O : P extends (data: unknown) => infer O ? O : never;
+	P extends StandardSchemaV1<unknown, infer O>
+		? O
+		: P extends (data: unknown) => infer O
+			? O
+			: never;
 
 /** Thrown, and logged by the router, when a Standard Schema reports issues. */
 export class SchemaValidationError extends Error {
-	public readonly issues: ReadonlyArray<StandardSchemaV1Issue>;
+	public readonly issues: ReadonlyArray<StandardSchemaV1.Issue>;
 
-	constructor(label: string, issues: ReadonlyArray<StandardSchemaV1Issue>) {
+	constructor(label: string, issues: ReadonlyArray<StandardSchemaV1.Issue>) {
 		super(`${label}: payload failed schema validation: ${issues.map((i) => i.message).join("; ")}`);
 		this.name = "SchemaValidationError";
 		this.issues = issues;

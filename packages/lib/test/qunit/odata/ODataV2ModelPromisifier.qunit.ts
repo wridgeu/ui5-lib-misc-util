@@ -1,8 +1,7 @@
+import type { StandardSchemaV1 } from "@standard-schema/spec";
 import ODataV2ModelPromisifier, {
 	HTTPMethod,
 	SchemaValidationError,
-	type StandardSchemaV1,
-	type StandardSchemaV1Result,
 } from "ui5/misc/util/odata/ODataV2ModelPromisifier";
 
 import type ODataModel from "sap/ui/model/odata/v2/ODataModel";
@@ -1248,8 +1247,9 @@ const productSchema = (
 ): StandardSchemaV1<Product & { checked: true }> => ({
 	"~standard": {
 		version: 1,
+		vendor: "test",
 		validate: (value) => {
-			const result: StandardSchemaV1Result<Product & { checked: true }> = isProduct(value)
+			const result: StandardSchemaV1.Result<Product & { checked: true }> = isProduct(value)
 				? { value: { id: value.id, checked: true } }
 				: { issues: [{ message: "id must be a string", path: ["id"] }] };
 			return mode === "async" ? Promise.resolve(result) : result;
@@ -1285,6 +1285,19 @@ QUnit.test("read resolves with a Standard Schema's validated value", async (asse
 	const result = await promisifier.read("/Products('P-1')", { parse: productSchema() });
 
 	assert.deepEqual(result, { id: "P-1", checked: true }, "resolves with the schema output");
+});
+
+QUnit.test("a schema without `types` is typed from its validate result", async (assert: Assert) => {
+	const promisifier = new ODataV2ModelPromisifier(readResolving({ id: "P-1" }));
+
+	const result = await promisifier.read("/Products('P-1')", {
+		parse: {
+			"~standard": { version: 1, vendor: "test", validate: () => ({ value: { id: "P-1" } }) },
+		},
+	});
+	const id: string = result.id; // compile-time check: `unknown` here would not typecheck
+
+	assert.strictEqual(id, "P-1", "resolves with the schema output");
 });
 
 QUnit.test("read awaits an asynchronous Standard Schema", async (assert: Assert) => {
@@ -1344,6 +1357,7 @@ QUnit.test(
 		const pendingSchema: StandardSchemaV1<Product> = {
 			"~standard": {
 				version: 1,
+				vendor: "test",
 				validate: (value) =>
 					new Promise((resolve) => {
 						finishValidation = () => resolve({ value: value as Product });

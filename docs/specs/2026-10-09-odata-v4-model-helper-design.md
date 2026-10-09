@@ -106,7 +106,7 @@ import type ODataModel from "sap/ui/model/odata/v4/ODataModel";
 import { SchemaValidationError, type Parser, type ParserOutput } from "./ODataV2ModelPromisifier";
 
 export { SchemaValidationError };
-export type { Parser, ParserOutput, StandardSchemaV1 } from "./ODataV2ModelPromisifier";
+export type { Parser, ParserOutput } from "./ODataV2ModelPromisifier";
 
 /** Key property values in OData JSON format (Edm.Int64 / Decimal / Guid as strings). */
 export type EntityKey = Record<string, string | number | boolean>;
@@ -627,12 +627,12 @@ Final gate: `npm run check` and `npm test`.
 | `AggregateError`                    | custom error class                                                         | ES2021 runtime |
 
 - The `odata` module stays self-contained: the V4 helper imports only from `./ODataV2ModelPromisifier`.
-- When extracting only the V4 helper, copy the Standard Schema block and `SchemaValidationError` along with it.
+- When extracting only the V4 helper, copy `Parser`, `ParserOutput` and `SchemaValidationError` along with it; the Standard Schema types come from `@standard-schema/spec`.
 
 **CLAUDE.md:**
 
 - "Component-scoped lifecycle": add `ODataV4ModelHelper` to the list.
-- "No return-only generics": state that the files of one module share a single copy of the Standard Schema types. The V4 helper imports them from the V2 file, so there is one `SchemaValidationError` per module.
+- "No return-only generics": the Standard Schema types come from `@standard-schema/spec`, and the files of one module share `Parser`, `ParserOutput` and `SchemaValidationError`. The V4 helper imports them from the V2 file, so there is one `SchemaValidationError` per module.
 
 ## Files
 
