@@ -50,6 +50,11 @@
 		"typescript": "~6.0.0",
 		"wdio-qunit-service": "^2.0.0"
 	},
+	"overrides": {
+		"@wdio/utils": {
+			"@puppeteer/browsers": "^3.2.4"
+		}
+	},
 	"lint-staged": {
 		"{packages,scripts}/**/!(*.gen.d).{ts,js,mjs}": [
 			"oxlint --fix --tsconfig tsconfig.base.json --deny-warnings",
