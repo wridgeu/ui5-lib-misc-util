@@ -1,4 +1,7 @@
 <p align="center">
+  <a href="https://www.npmjs.com/package/ui5-lib-misc-util"><img src="https://img.shields.io/npm/v/ui5-lib-misc-util.svg" alt="npm"></a>
+  <a href="packages/lib/README.md"><img src="https://img.shields.io/badge/docs-API%20reference-informational.svg" alt="API reference"></a>
+  <a href="packages/demo-app/README.md"><img src="https://img.shields.io/badge/docs-recipes-informational.svg" alt="Recipes"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License"></a>
   <a href="https://openui5.org/"><img src="https://img.shields.io/badge/OpenUI5-1.127.0-green.svg" alt="UI5"></a>
   <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-strict-blue.svg" alt="TypeScript"></a>
@@ -23,21 +26,33 @@ These are solutions to problems commonly encountered in UI5 **freestyle** applic
 > Supported package baseline: OpenUI5 1.127.0. The baseline was chosen so that SAP theme CSS custom properties (`var(--sap*)`) ship natively in the Horizon themes without any bootstrap flag; the experimental `data-sap-ui-xx-css-variables` option was removed in 1.127.
 > See [packages/lib/README.md](packages/lib/README.md#using-the-library-on-openui5-1120-1126) for how to consume the library on older OpenUI5 versions (1.120-1.126).
 
+## Documentation
+
+| Document                                     | What it covers                                                                                       |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| **[API reference](packages/lib/README.md)**  | Installation modes, every module's API, the `gridvis` controls and their contracts, design rationale |
+| [Recipes](packages/demo-app/README.md)       | Working snippets from the demo app, one section per module, plus consumer gotchas                    |
+| [Extraction Guide](docs/extraction-guide.md) | Lifting a single module into your own app or library, and the API compatibility table                |
+
+This page is the project overview: what the modules are, a quick start, and how to develop on the repository.
+
 ## Modules
 
-| Module                    | Description                                                                                                                                                                                                                                                                                                                                                                                               |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dialog`                  | Component-scoped lifecycle manager for fragment-loaded `sap.m.Dialog` / `Popover` / `ResponsivePopover` with deferred event wiring, reuse vs destroy caching, and an optional abstract base for fragment-owned controllers.                                                                                                                                                                               |
-| `messaging`               | Component-scoped message handler with `Toast` / `Box` / `Popover` display modes, HTTP status-to-category mapping, and routing of V2 and V4 `MessageProcessor` events into the global `MessageModel`. Strings only; the consumer owns i18n resolution.                                                                                                                                                     |
-| `messageBoxSequencer`     | FIFO queue around `sap.m.MessageBox` so only one box is visible at a time. Companion repo [`ui5-msg-box-sequencer`](https://github.com/wridgeu/ui5-msg-box-sequencer) is the standalone origin sketch of the pattern.                                                                                                                                                                                     |
-| `websocket`               | WebSocket transport with typed lifecycle events, exponential-backoff reconnection, optional PCP custom-header sends, and an opt-in action router for name-based dispatch. Companion repo [`ui5-websocket-demo`](https://github.com/wridgeu/ui5-websocket-demo) is a minimal getting-started sample (a rudimentary client with retry and PCP plus a tiny Node backend), not a mirror of the library's API. |
-| `odata`                   | Promise-based wrapper around the OData V2 model's callback-based API (`read`, `create`, `update`, `remove`, `callFunction`) with deferred-group support, and a V4 helper for one-shot reads, bound and unbound operations, and `$batch` submission with per-call failure aggregation. Both take an optional `parse` step that validates and types the result.                                             |
-| `focus`                   | Controller-scoped focus helper for timing gaps UI5's built-in `FocusHandler` does not cover: last-call-wins queueing per tick, automatic deferral to the next render when the target is not yet focusable, and an optional explicit delay for environment timing (virtual keyboard, scanner HID, CSS transitions).                                                                                        |
-| `scanner`                 | `sap.m.InputBase` subclass for barcode-scanner input. Turns the trailing Enter keystroke into a `submit` event, runs values through an optional parser, disables browser autocomplete by default, and optionally clears the field on submit.                                                                                                                                                              |
-| `gridvis/cellgrid`        | CSS-Grid control for items placed by `column` / `row` with spans, rotation (0 / 90 / 180 / 270), drag-and-drop with position swap, `NearestFit` placement, nesting, resize, and click-to-cell mapping. Models trays, shelf boards and rack levels. Formerly `AdvancedTablar`.                                                                                                                             |
-| `gridvis/basiccellgrid`   | Baseline sibling of `cellgrid` covering the CSS-Grid + drag-and-drop subset without rotation, swap-displacement animation, or `NearestFit` placement. Shares the sizing, DnD, and state-class contracts with `cellgrid`. Formerly `Tablar`.                                                                                                                                                               |
-| `gridvis/compartmentgrid` | Compartment grid for visualizing multi-compartment handling units such as totes and divided bins. Configurable `startCorner`, single-select via `selectedKey`, consumer-defined state styling. Click-to-highlight plus programmatic selection; compartments are not rearranged by the user. Formerly `Tote`.                                                                                              |
-| `gridvis/dynamicgrid`     | Row/column-positioned grid where the backend emits the topology verbatim and the engine adaptively redistributes per-row and per-column track space around absent cells, scoped by `fillDirection` / `fillScope` hints. Read-only at the control level; suits warehouse bins, server racks, parking bays, seating plans, lab trays.                                                                       |
+Each name links to its section in the API reference. The four `gridvis` controls start with a guide to [choosing between them](packages/lib/README.md#gridvis-chooser).
+
+| Module                                                                     | Description                                                                                                                                                                                                                                                                                                                                                                                               |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`dialog`](packages/lib/README.md#dialog)                                  | Component-scoped lifecycle manager for fragment-loaded `sap.m.Dialog` / `Popover` / `ResponsivePopover` with deferred event wiring, reuse vs destroy caching, and an optional abstract base for fragment-owned controllers.                                                                                                                                                                               |
+| [`messaging`](packages/lib/README.md#messaging)                            | Component-scoped message handler with `Toast` / `Box` / `Popover` display modes, HTTP status-to-category mapping, and routing of V2 and V4 `MessageProcessor` events into the global `MessageModel`. Strings only; the consumer owns i18n resolution.                                                                                                                                                     |
+| [`messageBoxSequencer`](packages/lib/README.md#messageboxsequencer)        | FIFO queue around `sap.m.MessageBox` so only one box is visible at a time. Companion repo [`ui5-msg-box-sequencer`](https://github.com/wridgeu/ui5-msg-box-sequencer) is the standalone origin sketch of the pattern.                                                                                                                                                                                     |
+| [`websocket`](packages/lib/README.md#websocket)                            | WebSocket transport with typed lifecycle events, exponential-backoff reconnection, optional PCP custom-header sends, and an opt-in action router for name-based dispatch. Companion repo [`ui5-websocket-demo`](https://github.com/wridgeu/ui5-websocket-demo) is a minimal getting-started sample (a rudimentary client with retry and PCP plus a tiny Node backend), not a mirror of the library's API. |
+| [`odata`](packages/lib/README.md#odata)                                    | Promise-based wrapper around the OData V2 model's callback-based API (`read`, `create`, `update`, `remove`, `callFunction`) with deferred-group support, and a V4 helper for one-shot reads, bound and unbound operations, and `$batch` submission with per-call failure aggregation. Both take an optional `parse` step that validates and types the result.                                             |
+| [`focus`](packages/lib/README.md#focus)                                    | Controller-scoped focus helper for timing gaps UI5's built-in `FocusHandler` does not cover: last-call-wins queueing per tick, automatic deferral to the next render when the target is not yet focusable, and an optional explicit delay for environment timing (virtual keyboard, scanner HID, CSS transitions).                                                                                        |
+| [`scanner`](packages/lib/README.md#scanner)                                | `sap.m.InputBase` subclass for barcode-scanner input. Turns the trailing Enter keystroke into a `submit` event, runs values through an optional parser, disables browser autocomplete by default, and optionally clears the field on submit.                                                                                                                                                              |
+| [`gridvis/cellgrid`](packages/lib/README.md#gridviscellgrid)               | CSS-Grid control for items placed by `column` / `row` with spans, rotation (0 / 90 / 180 / 270), drag-and-drop with position swap, `NearestFit` placement, nesting, resize, and click-to-cell mapping. Models trays, shelf boards and rack levels. Formerly `AdvancedTablar`.                                                                                                                             |
+| [`gridvis/basiccellgrid`](packages/lib/README.md#gridvisbasiccellgrid)     | Baseline sibling of `cellgrid` covering the CSS-Grid + drag-and-drop subset without rotation, swap-displacement animation, or `NearestFit` placement. Shares the sizing, DnD, and state-class contracts with `cellgrid`. Formerly `Tablar`.                                                                                                                                                               |
+| [`gridvis/compartmentgrid`](packages/lib/README.md#gridviscompartmentgrid) | Compartment grid for visualizing multi-compartment handling units such as totes and divided bins. Configurable `startCorner`, single-select via `selectedKey`, consumer-defined state styling. Click-to-highlight plus programmatic selection; compartments are not rearranged by the user. Formerly `Tote`.                                                                                              |
+| [`gridvis/dynamicgrid`](packages/lib/README.md#gridvisdynamicgrid)         | Row/column-positioned grid where the backend emits the topology verbatim and the engine adaptively redistributes per-row and per-column track space around absent cells, scoped by `fillDirection` / `fillScope` hints. Read-only at the control level; suits warehouse bins, server racks, parking bays, seating plans, lab trays.                                                                       |
 
 ## Quick Start
 
@@ -87,6 +102,10 @@ export default class Component extends UIComponent {
 
 See [packages/lib/README.md](packages/lib/README.md) for full installation options, API documentation, and usage examples.
 
+## Library Preload
+
+The built library-preload ships all modules. This is a deliberate choice: these utilities are often used together, and a single dependency is simpler than one per module. For consumers who want only a subset, see the [Extraction Guide](docs/extraction-guide.md).
+
 ## Versioning and releases
 
 Releases are produced by [release-please](https://github.com/googleapis/release-please) on every merge to `main`. The version stays in the `0.x.y` range until the API stabilizes:
@@ -95,11 +114,9 @@ Releases are produced by [release-please](https://github.com/googleapis/release-
 - `fix:` commits bump the patch (`0.1.0` → `0.1.1`). `refactor:`, `perf:`, and `docs:` commits show up in the changelog when another commit triggers a release, but do not bump the version on their own.
 - Breaking changes flagged with `feat!:` / `fix!:` or a `BREAKING CHANGE:` footer surface as the `## ⚠ BREAKING CHANGES` block in `packages/lib/CHANGELOG.md`.
 
-## Library Preload
+## Development
 
-The built library-preload ships all modules. This is a deliberate choice: these utilities are often used together, and a single dependency is simpler than one per module. For consumers who want only a subset, see the [Extraction Guide](docs/extraction-guide.md).
-
-## Repository Structure
+### Repository structure
 
 ```text
 ui5-lib-misc-util/
@@ -107,8 +124,6 @@ ui5-lib-misc-util/
     lib/          UI5 library (ui5.misc.util)
     demo-app/     Demo application consuming the library
 ```
-
-## Development
 
 ### Prerequisites
 
@@ -148,7 +163,7 @@ npm run build       # build the library
 
 ### Dependency audit
 
-`npm audit --omit=dev` is clean: the published library declares no runtime dependencies. Everything plain `npm audit` reports sits in build and test tooling, and `npm audit fix` would only clear it by downgrading `@ui5/cli`, `@wdio/*` or `@sap-ux/preview-middleware` across a major version, so those findings wait for upstream releases.
+`npm audit --omit=dev` is clean: the published library's only dependency is the types-only `@standard-schema/spec`, which loads nothing at runtime. Everything plain `npm audit` reports sits in build and test tooling, and `npm audit fix` would only clear it by downgrading `@ui5/cli`, `@wdio/*` or `@sap-ux/preview-middleware` across a major version, so those findings wait for upstream releases.
 
 ## Contributing
 

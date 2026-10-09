@@ -11,6 +11,14 @@
 
 Reusable UI5 utility patterns for OpenUI5 1.127+ applications, packaged as a single library (`ui5.misc.util`).
 
+This README is the **API reference**: installation, module APIs, contracts and design rationale. Two companion documents cover the rest:
+
+| You want to…                                 | Read                                                                    |
+| -------------------------------------------- | ----------------------------------------------------------------------- |
+| Install the library and look up an API       | This README                                                             |
+| Copy a working recipe from a demo view       | [demo-app README](../demo-app/README.md) (each module section links it) |
+| Lift one module into your own app or library | [Extraction Guide](../../docs/extraction-guide.md)                      |
+
 > [!IMPORTANT]
 > **UI5 compatibility**
 > Supported package baseline: OpenUI5 1.127.0.
@@ -20,15 +28,15 @@ Reusable UI5 utility patterns for OpenUI5 1.127+ applications, packaged as a sin
 
 ## Table of Contents
 
-- [Installation](#installation)
+- [Installation](#installation): [installed package](#1-installed-package--ui5-tooling-default) · [source package](#2-source-package--ui5-tooling-transpilation) · [static middleware](#3-static-middleware-escape-hatch) · [OpenUI5 1.120-1.126](#using-the-library-on-openui5-1120-1126)
 - [TypeScript](#typescript)
-- [Modules](#modules)
-- [Choosing a gridvis control](#gridvis-chooser)
+- [Modules](#modules): [dialog](#dialog) · [messaging](#messaging) · [messageBoxSequencer](#messageboxsequencer) · [websocket](#websocket) · [odata](#odata) · [focus](#focus) · [scanner](#scanner)
+- [gridvis controls](#gridvis-controls)
+  - [Choosing a gridvis control](#gridvis-chooser)
+  - Controls: [cellgrid](#gridviscellgrid) · [basiccellgrid](#gridvisbasiccellgrid) · [compartmentgrid](#gridviscompartmentgrid) · [dynamicgrid](#gridvisdynamicgrid)
+  - Shared: [types](#shared-types) · [placement contract](#placement-contract-cellgrid-and-basiccellgrid) · [state styling contract](#state-styling-contract) · [data validation policy](#data-validation-policy) · [data binding hazards](#data-binding-hazards) · [binding to a production OData service](#binding-to-a-production-odata-service)
 - [Validation and typing at boundaries](#validation-and-typing-at-boundaries)
-- [Data validation policy](#data-validation-policy)
-- [Data binding hazards](#data-binding-hazards)
 - [Out-of-scope features](#out-of-scope-features)
-- [State styling contract](#state-styling-contract)
 - [Extraction and compatibility](#extraction-and-compatibility)
 - [License](#license)
 
@@ -151,6 +159,14 @@ Notes:
 - This is mainly a dev-server/runtime option.
 - If you need the library resources inside the app build output as well, prefer mode 1 with `includeDependency`, or copy the resources explicitly as part of your deployment process.
 
+### Using the library on OpenUI5 1.120-1.126
+
+Pre-1.127, the SAP theme tokens are not declared on `:root` by default, so the `var(--sap*)` references in the library defaults fall back to `initial` (transparent backgrounds, missing borders). Three options:
+
+1. **Upgrade to OpenUI5/SAPUI5 1.127+.** Cleanest path; nothing else to configure.
+2. **Opt into CSS variables via the bootstrap flag.** Add `data-sap-ui-xx-css-variables="true"` to the `<script id="sap-ui-bootstrap">` tag in `index.html`. The flag instructs the theme loader to additionally load `css_variables.css`, which declares the `--sap*` properties. There is no `manifest.json` equivalent: the flag is consumed before any component is instantiated. The flag was removed in 1.127; it only exists on 1.120-1.126.
+3. **Ship literal-color override CSS for the state classes** (not `var(--sap*)`). Declare via `manifest.json > sap.ui5.resources.css`. Because the defaults fall back to transparent on pre-1.127, the override replaces them entirely.
+
 ## TypeScript
 
 Add the package to your `tsconfig.json` types:
@@ -166,6 +182,8 @@ Add the package to your `tsconfig.json` types:
 `@sapui5/types` works as well.
 
 ## Modules
+
+Each module is independent: no module imports another, so any one can be [extracted](#extraction-and-compatibility) on its own. Every section opens with a link to the matching recipes in the demo-app README. The `gridvis` controls have [their own section](#gridvis-controls).
 
 ### dialog
 
@@ -1217,164 +1235,73 @@ parser: compose((v) => v.replace(/\D/g, ""), stripLeadingZeros);
 
 The library deliberately ships no domain-specific parsers (material numbers, handling units, EAN validators, etc.). Consumers encode their own policy in `parser` / `parse()` and compose the shipped primitives as needed.
 
-### gridvis/dynamicgrid
+## gridvis controls
 
-> API reference below. For consumer recipes (minimal JSONModel binding, merge / unmerge through anchor items, custom CSS for domain states, `setProperty` vs. `setData` merge for topology changes) see [demo-app README § gridvis/dynamicgrid](../demo-app/README.md#gridvisdynamicgrid).
+Four controls for warehouse visualization: `CellGrid`, `BasicCellGrid`, `CompartmentGrid` and `DynamicGrid`. Start with [Choosing a gridvis control](#gridvis-chooser). The control references follow, then the contracts the controls share: placement, state styling, input validation and data binding.
 
-Row/column-positioned grid of cells with adaptive space redistribution when cells are absent. Unlike CSS Grid, which sizes tracks globally for all rows and all columns at once, `DynamicGrid` redistributes vertical track space per-column and horizontal track space per-row. A missing cell in one column grows the remaining cells of that column only, leaving neighbouring columns unchanged. Each item carries `fillDirection` (`None` / `Row` / `Column`) and `fillScope` (`All` / `Neighbors`) hints that act as barriers and scoping rules for the redistribution passes.
+<a id="gridvis-chooser"></a>
 
-> For containers with inherent subdivision (totes, dividers), see [`gridvis/compartmentgrid`](#gridviscompartmentgrid).
+### Choosing a gridvis control
 
-#### When to use it
+> [!NOTE]
+> **Before going freestyle.** If your use case fits CDS views with SQL Hierarchy, Fiori Elements covers tree and hierarchical reports without freestyle UI5. See [Fiori Elements: complex tree / hierarchical reports](https://community.sap.com/t5/technology-blog-posts-by-members/fiori-elements-complex-tree-hierarchical-reports-challenges-solution-design/ba-p/13484187) for the modern non-freestyle pattern. The blog uses a parametrized CDS table function backed by AMDP to invoke the SQL `HIERARCHY` function, with the parent node passed as a parameter so each fetch returns only the requested subtree. Whether to go freestyle is a separate decision; the `gridvis` family is one freestyle option among many.
 
-Physical-layout scenarios where the grid shape is backend-derived and each slot carries structured identifiers:
+The `gridvis` family ships four sibling controls that answer related-but-distinct questions. `CellGrid`, `BasicCellGrid` and `CompartmentGrid` share a CSS-Grid foundation; `DynamicGrid` positions cells absolutely from its engine layout. All four follow the same state-class contract, but differ in their interaction model, data-model anchor, and domain fit.
 
-- Warehouse handling unit bins, cold-storage compartments, shelving lanes.
-- Server rack unit layouts, patch panels.
-- Parking bay maps, seating plans.
-- Lab sample trays, archive drawer grids.
+#### Vocabulary
 
-The pattern is: the backend emits the grid shape (`maxCols`, `maxRows`, a list of items with grid coordinates, spans, and presence flags) alongside per-slot payload data. A single `DynamicGrid` renders any shape without per-scenario control subclassing.
+The control names describe the grid, not the fixture a grid happens to model. Consumers still arrive with warehouse words, and code written before the rename in [#106](https://github.com/wridgeu/ui5-lib-misc-util/issues/106) uses the old names. Both map back here, so the right section is easier to find:
 
-#### Data flow
+| Control               | Previous name        | Also known as (warehouse and other use cases)                                                                                                                                    |
+| --------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CellGrid`            | `AdvancedTablar`     | Tablar (German for shelf board or tray), tray, shelf, shelf board, rack level, storage surface, pallet footprint, freezer or cold-room layout, top-level HU, load carrier layout |
+| `CellGridItem`        | `AdvancedTablarItem` | Box, KLT (small load carrier), carton, case, crate, sub-HU, nested HU, placed good                                                                                               |
+| `BasicCellGrid`       | `Tablar`             | The same fixtures as `CellGrid` where rotation, nesting, resize and placement modes are not needed                                                                               |
+| `BasicCellGridItem`   | `TablarItem`         | The same goods as `CellGridItem`                                                                                                                                                 |
+| `CompartmentGrid`     | `Tote`               | Tote, divided bin, compartment box, divided crate, multi-compartment HU, put-wall cubby, sorting tray, pick-to-tote or put-to-tote container                                     |
+| `CompartmentGridItem` | `ToteSegment`        | Compartment, segment, divider slot, cubby, sub-HU at a logical position (`LogPos`)                                                                                               |
+| `DynamicGrid`         | unchanged            | Storage-bin layout, rack face, server rack, parking map, seating plan, lab tray, any grid whose shape the backend emits                                                          |
 
-The structured identifiers on each slot (`gridX`, `gridY`, `spanX`, `spanY`, `present`) are the source of truth, not the rendered DOM position. Backends that own the layout topology emit it verbatim, and consumers bind the `items` aggregation to a `JSONModel`. Cell redistribution is computed in-memory by the engine before rendering; the DOM never drives layout.
+The members and values that carried the same fixture framing moved with the controls:
 
-#### Quick-start
+| Term here                                                        | Previous term                                                         | Warehouse term                                                |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Nesting                                                          | Stacking                                                              | HU-in-HU, packing an HU into a higher-level HU                |
+| `parentKey`                                                      | `stackParentKey`                                                      | Higher-level HU, parent HU                                    |
+| `getChildItems()` / `getAncestorItems()` / `getChildItemCount()` | `getStackChildren()` / `getStackAncestors()` / `getStackChildCount()` | Packed HUs / HU hierarchy / number of packed HUs              |
+| `DropAction` `"Nest"` / `"Unnest"`                               | `"stack"` / `"unstack"`                                               | Pack / unpack, repack across containers                       |
+| `DropAction` `"Move"` / `"Swap"` / `"Blocked"`                   | `"move"` / `"swap"` / `"blocked"`                                     | Relocate / exchange positions / no-drop                       |
+| `movable` + `displaceable` (item)                                | `locked`                                                              | Pinned, blocked for movement (EWM movement block), fixed slot |
+| `visible` (item)                                                 | `present`                                                             | Placed, has a position on the fixture                         |
+| `accent` / `Accent`                                              | `design` / `Design`                                                   | Fixture colour (grey steel, blue, red)                        |
+| `showDebugGrid`                                                  | `showGrid`                                                            | none                                                          |
+| `items` / `itemPress` / `item` (on `CompartmentGrid`)            | `segments` / `segmentPress` / `segment`                               | Compartments / compartment pressed                            |
 
-```xml
-<mvc:View
-  xmlns="sap.m"
-  xmlns:mvc="sap.ui.core.mvc"
-  xmlns:gridvis="ui5.misc.util.gridvis.dynamicgrid">
-  <gridvis:DynamicGrid
-    maxCols="3" maxRows="2"
-    itemPress=".onItemPress"
-    items="{/items}">
-    <gridvis:DynamicGridItem
-      gridX="{gridX}" gridY="{gridY}"
-      spanX="{spanX}" spanY="{spanY}"
-      present="{present}"
-      title="{title}" subtitle="{subtitle}"
-      state="{state}" />
-  </gridvis:DynamicGrid>
-</mvc:View>
-```
+CSS class roots, CSS custom properties, `data-*` attributes and message bundle keys follow the control names (`ui5MiscUtilCellGrid*`, `--ui5MiscUtilCellGrid-*`, `data-cellgrid-*`, `CELLGRID_*`, and the same pattern for `BasicCellGrid` and `CompartmentGrid`), as do the module paths `gridvis/cellgrid`, `gridvis/basiccellgrid` and `gridvis/compartmentgrid`.
 
-#### Control API: `DynamicGrid`
+Two terms are ambiguous in the field and worth pinning down. **Tote** usually means a container with fixed dividers, which is what `CompartmentGrid` renders; in some warehouse speech the same word means a loose box sitting on a tray, which is a `CellGridItem`. **Handling unit** spans both sides of the family: a tray is an HU, and so is every box sitting on it. Which control fits follows from whether the contents are rearranged by the user, not from the word used for them.
 
-| Property           | Type                  | Default  | Description                                                                                                                    |
-| ------------------ | --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `maxCols`          | `int`                 | `5`      | Maximum number of columns in the grid coordinate space.                                                                        |
-| `maxRows`          | `int`                 | `5`      | Maximum number of rows in the grid coordinate space.                                                                           |
-| `gap`              | `int`                 | `3`      | Gap between cells in pixels (baked into per-cell `calc()` insets by the renderer).                                             |
-| `width`            | `sap.ui.core.CSSSize` | `"100%"` | Overall control width.                                                                                                         |
-| `height`           | `sap.ui.core.CSSSize` | `"100%"` | Overall control height.                                                                                                        |
-| `showPlaceholders` | `boolean`             | `true`   | Render interactive placeholders for positions no present item's laid-out rect covers. Positions a neighbour absorbed get none. |
-| `placeholderClass` | `string`              | `""`     | Additional CSS class appended to each placeholder.                                                                             |
+With [Nesting](#nesting-hu-in-hu), a `CellGridItem` is itself a container, so a box holding KLTs is the same control nested rather than a separate one.
 
-| Event              | Parameters                       | Fires when                                                                                                                                                                                                                                                                                                           |
-| ------------------ | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `itemPress`        | `item`, `browserEvent`           | A `DynamicGridItem` cell is activated by a tap (also on non-focusable content such as label spans or `sap.m.Text`) or by Enter / Space, with or without Shift, Ctrl or Alt (read the modifier from `browserEvent`). Taps and keys inside nested focusable content (inputs, buttons, links) are left to that content. |
-| `placeholderPress` | `gridX`, `gridY`, `browserEvent` | A placeholder cell is activated via click or keyboard.                                                                                                                                                                                                                                                               |
+`CellGrid` and `BasicCellGrid` answer "what is arranged inside this container?" at the item level. Items are individually addressable and the user can rearrange them via drag-and-drop. Item spans and positions are set by the consumer; `CellGrid` additionally supports rotation (0, 90, 180, 270 degrees), a NearestFit placement mode, and swap-displacement animation.
 
-| Aggregation | Cardinality | Type                                                |
-| ----------- | ----------- | --------------------------------------------------- |
-| `items`     | `0..n`      | `ui5.misc.util.gridvis.dynamicgrid.DynamicGridItem` |
+`CompartmentGrid` answers "how is this container divided and what occupies each compartment?" The compartment structure is inherent to the physical handling unit and is not rearranged by the user. Compartments are addressed by logical position (`logPos`). The interaction model is click-to-highlight and programmatic highlight, not drag.
 
-| Association      | Type                             | Description                                                                                                                                                                  |
-| ---------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ariaLabelledBy` | `sap.ui.core.Control` (multiple) | Controls whose text is used as the accessible name for the grid root (emitted as `aria-labelledby`). The base hover-text surface comes from the standard `tooltip` property. |
+`DynamicGrid` answers "the backend emits the grid shape; render it with gap redistribution." It is spatially equivalent to a CellGrid at render time but the interaction model is presence flags plus per-row and per-column redistribution, not item placement or drag.
 
-#### Item API: `DynamicGridItem`
+| Concern                  | CellGrid                    | BasicCellGrid              | CompartmentGrid                            | DynamicGrid                                   |
+| ------------------------ | --------------------------- | -------------------------- | ------------------------------------------ | --------------------------------------------- |
+| Question it answers      | Arrange items in a grid     | Same as CellGrid, baseline | Visualize a container and its compartments | Render backend-emitted grid shape             |
+| Primary interaction      | Drag-and-drop + click       | Drag-and-drop + click      | Click + programmatic highlight             | Click + placeholder click                     |
+| Data-model anchor        | `column` / `row` / spans    | `column` / `row` / spans   | `logPos` + spans                           | `gridX` / `gridY` / spans + presence          |
+| Rotation                 | 0 / 90 / 180 / 270          | None                       | None (binary flip via `startCorner`)       | None                                          |
+| Rearranged by user       | Yes                         | Yes                        | No                                         | No                                            |
+| Container-level identity | Yes (`title`, `subtitle`)   | Yes (`title`, `subtitle`)  | Yes (`title`, `subtitle`)                  | No (`ariaLabelledBy` association / `tooltip`) |
+| Typical use case         | Shelf / freezer layout view | Baseline shelf / freezer   | Pick-to-tote, put-to-tote                  | Backend-topological grids                     |
 
-| Property        | Type                                              | Default | Description                                                                                                                     |
-| --------------- | ------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `gridX`         | `int`                                             | `1`     | 1-based column origin of the cell.                                                                                              |
-| `gridY`         | `int`                                             | `1`     | 1-based row origin of the cell.                                                                                                 |
-| `spanX`         | `int`                                             | `1`     | Column span.                                                                                                                    |
-| `spanY`         | `int`                                             | `1`     | Row span.                                                                                                                       |
-| `present`       | `boolean`                                         | `true`  | Whether the cell occupies its slot. When `false`, the item's space is redistributed according to `fillDirection` / `fillScope`. |
-| `fillDirection` | `ui5.misc.util.gridvis.dynamicgrid.FillDirection` | `"Row"` | Redistribution hint: `"None"`, `"Row"`, `"Column"`.                                                                             |
-| `fillScope`     | `ui5.misc.util.gridvis.dynamicgrid.FillScope`     | `"All"` | Redistribution scope: `"All"` or `"Neighbors"`.                                                                                 |
-| `title`         | `string`                                          | `""`    | Primary label text.                                                                                                             |
-| `subtitle`      | `string`                                          | `""`    | Secondary label text.                                                                                                           |
-| `state`         | `string`                                          | `""`    | State class suffix (see [State styling contract](#state-styling-contract)).                                                     |
-| `customClass`   | `string`                                          | `""`    | Additional CSS class appended to the cell root.                                                                                 |
+Rotation is what forces the choice between the two drag-and-drop siblings. A service carrying an orientation per container cannot be read in a formatter and then ignored, because the rotation changes which physical cell a logical coordinate lands in.
 
-| Aggregation | Cardinality | Type                                        |
-| ----------- | ----------- | ------------------------------------------- |
-| `content`   | `0..n`      | `sap.ui.core.Control` (default aggregation) |
-
-Methods:
-
-- `getKey()`: returns the `"{gridX}-{gridY}"` cell key.
-- `static keyOfXY(x, y)`: returns the `"{x}-{y}"` cell key for raw coordinates (when no item is in hand).
-- `toEngineItem()`: snapshot of the element as a plain `EngineItem` consumed by `GridEngine`.
-
-#### Engine overview: Adaptive Track Redistribution (ATR)
-
-Layout runs in three phases before rendering:
-
-- **Phase 0: Validation.** Items whose `gridX` / `gridY` are not integers in `[1, maxCols]` / `[1, maxRows]` are rejected, as are present items overlapping an already-claimed cell and absent items overlapping a prior absent item. Each rejection logs a `Log.warning`, and the rejected item gets `layout: null` and `redistributed: false`. Only spans overflowing the grid are clamped, to the remaining tracks.
-- **Phase 1: Vertical redistribution, per-column.** For each column, absent cells yield their row height to remaining cells of the same column. Items with `fillDirection` `"None"` or `"Row"` act as barriers that stop vertical propagation.
-- **Phase 2: Horizontal redistribution, per-row.** For each row, absent cells yield their column width to remaining cells of the same row. Items with `fillDirection` `"None"` or `"Column"` act as barriers. `fillScope` decides the reach: `"All"` redistributes across the entire row, `"Neighbors"` only to immediate neighbours.
-
-The canonical behavioural reference is the snapshot fixture at [`test/qunit/gridvis/dynamicgrid/fixtures/engine-snapshots.ts`](./test/qunit/gridvis/dynamicgrid/fixtures/engine-snapshots.ts); every supported shape of input has a recorded expected layout.
-
-#### Styling contract
-
-`DynamicGridItem.state` writes `ui5MiscUtilDynamicGridCell--{state}` on the cell. Defaults ship for the four lowercase ValueState names; any other string is consumer-defined and requires consumer CSS. See the [State styling contract](#state-styling-contract) for the full contract and override recipe.
-
-For an example of consumer-defined states (`occupied`, `empty`, `reserved`, `picked`, etc.), see [`packages/demo-app/webapp/css/gridvis-dynamicgrid-states.css`](../demo-app/webapp/css/gridvis-dynamicgrid-states.css).
-
-#### CSS custom properties
-
-Set any of these on the `DynamicGrid` root (or a parent) to theme the control without overriding individual selectors:
-
-| Variable                                          | Default                                                                                  |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `--ui5MiscUtilDynamicGrid-focusOutline`           | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)` |
-| `--ui5MiscUtilDynamicGridCell-background`         | `var(--sapTile_Background)`                                                              |
-| `--ui5MiscUtilDynamicGridCell-color`              | `var(--sapTextColor)`                                                                    |
-| `--ui5MiscUtilDynamicGridCell-borderColor`        | `var(--sapTile_BorderColor)`                                                             |
-| `--ui5MiscUtilDynamicGridCell-borderRadius`       | `var(--sapElement_BorderCornerRadius)` (placeholders inherit)                            |
-| `--ui5MiscUtilDynamicGridPlaceholder-background`  | hatched gradient (see source)                                                            |
-| `--ui5MiscUtilDynamicGridPlaceholder-borderColor` | `var(--sapField_BorderColor)`                                                            |
-
-`-focusOutline` is shared by `.ui5MiscUtilDynamicGridCell` and `.ui5MiscUtilDynamicGridPlaceholder`. Set it to `none` to disable the visual ring on both at once; focus behavior is unchanged. For per-rule overrides, write a more specific consumer selector. Inter-cell spacing comes from the control's `gap` property (no CSS variable; the renderer bakes `gap` into the per-cell `calc()` insets).
-
-Library CSS loads first, so consumer overrides win on cascade order without `!important`. For the override recipe and a runnable demo, see [demo-app README § Recipe: mute focus and hover](../demo-app/README.md#recipe-mute-focus-and-hover).
-
-#### Accessibility
-
-- The root element carries `role="list"`; the `ariaLabelledBy` association is emitted as `aria-labelledby`, and the standard `tooltip` property emits the hover-text `title` attribute.
-- Item cells and placeholders are `role="listitem"` with no positional ARIA attributes (`aria-colindex` etc.). Keyboard navigation reads positions from `data-grid-key` / `data-grid-placeholder-key` and `data-grid-span-x` / `data-grid-span-y`. Placeholders are labelled "Empty position, column {x}, row {y}".
-- Placeholders are keyboard-reachable: the control's own arrow-key handlers traverse cells **and** placeholders spatially; a `NoNavigationItemDelegate` (an `ItemNavigation` subclass with its key handlers disabled) manages the roving tabindex.
-- When `content` is empty, a cell's `aria-label` is composed from `title` + `subtitle` + `state`; consumers supplying custom content own its labelling. A non-empty `state` also renders as visually hidden text (`<itemId>-a11yState`), so custom-content cells still announce it.
-- The focused cell's key is recorded on `focusin` (click, Tab, `focus()` or arrow keys), and `onAfterRendering` keeps that cell as the only `tabindex="0"` stop; the grid root is `tabindex="-1"` whenever cells exist. Focus itself is restored across re-rendering by UI5's `getFocusInfo` / `applyFocusInfo` hooks (placeholders via their `data-grid-placeholder-key`).
-
-#### Future improvements
-
-Not yet scheduled:
-
-- Layout cache across content-only renders: diff the item topology and skip engine re-runs when only per-cell display fields changed.
-- Extended Change Detection on the `items` aggregation: preserve cell DOM (and its internal state) across model updates that do not mutate topology.
-
-#### Possible mapping if you wire your own V4 source
-
-`DynamicGrid` is read-only at the control level: no drag, no resize, no write-back path. All `DynamicGridItem` properties bind one-way. The control is layout-only and storage-agnostic; the table below sketches one mapping (storage-bin scenarios, e.g. via `OP_WAREHOUSESTORAGEBIN_0001`) for orientation. Other shapes work equally well.
-
-| `DynamicGridItem` property | Possible source                                                                                                                                                                                                                                                       |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `gridX`, `gridY`           | Bin coordinates. `OP_WAREHOUSESTORAGEBIN_0001` exposes `StorageBin` and the `StorageType`/`StorageSection` parents, but not direct row/column scalars; consumers parse the bin coordinate out of `StorageBin` (typical EWM convention) or supply via a CDS extension. |
-| `spanX`, `spanY`           | Default `1`. Bins that occupy multiple physical compartments override; otherwise omit.                                                                                                                                                                                |
-| `present`                  | Derived from bin existence, or `StorageBinIsBlocked` for the inverse. Absent bins yield space according to `fillDirection`.                                                                                                                                           |
-| `title`                    | `StorageBin` (bin number) or any short scalar.                                                                                                                                                                                                                        |
-| `subtitle`                 | `BinAccessType`, occupancy counts, or any short scalar via expression binding.                                                                                                                                                                                        |
-| `state`                    | A consumer-defined string mapped to a CSS-class suffix (e.g. `StorageBinIsBlocked` resolved to one of the four ValueState lowercase names plus consumer states).                                                                                                      |
-
-The demo-app does not ship a V4 storage-bin mockserver: V4 demo coverage at the gridvis-family level is provided by the `CellGrid` HU demo. `DynamicGrid`'s binding contract is one-way only, so a V4 demo would re-test shared UI5 binding plumbing.
+For an introduction to handling units, logical positions, and the warehouse flows in which these controls appear, see [`gridvis/compartmentgrid` § Domain context](#compartmentgrid-domain-context).
 
 ### gridvis/cellgrid
 
@@ -2084,209 +2011,6 @@ Set `--ui5MiscUtilBasicCellGridCell-focusOutline` to `none` from consumer CSS to
 - `BasicCellGridItem` has no `rotation` property; rotation fields are not bound.
 - `BasicCellGrid` auto-commits position changes on drop while `dragDropAutoUpdate` is `true` (the default), and TwoWay bindings on `column` / `row` propagate that write. Set it to `false`, or gate via `dropRequested` `preventDefault`, for server-confirmed flows.
 
-<a id="gridvis-chooser"></a>
-
-## Choosing a gridvis control
-
-> [!NOTE]
-> **Before going freestyle.** If your use case fits CDS views with SQL Hierarchy, Fiori Elements covers tree and hierarchical reports without freestyle UI5. See [Fiori Elements: complex tree / hierarchical reports](https://community.sap.com/t5/technology-blog-posts-by-members/fiori-elements-complex-tree-hierarchical-reports-challenges-solution-design/ba-p/13484187) for the modern non-freestyle pattern. The blog uses a parametrized CDS table function backed by AMDP to invoke the SQL `HIERARCHY` function, with the parent node passed as a parameter so each fetch returns only the requested subtree. Whether to go freestyle is a separate decision; the `gridvis` family is one freestyle option among many.
-
-The `gridvis` family ships four sibling controls that answer related-but-distinct questions. `CellGrid`, `BasicCellGrid` and `CompartmentGrid` share a CSS-Grid foundation; `DynamicGrid` positions cells absolutely from its engine layout. All four follow the same state-class contract, but differ in their interaction model, data-model anchor, and domain fit.
-
-### Vocabulary
-
-The control names describe the grid, not the fixture a grid happens to model. Consumers still arrive with warehouse words, and code written before the rename in [#106](https://github.com/wridgeu/ui5-lib-misc-util/issues/106) uses the old names. Both map back here, so the right section is easier to find:
-
-| Control               | Previous name        | Also known as (warehouse and other use cases)                                                                                                                                    |
-| --------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CellGrid`            | `AdvancedTablar`     | Tablar (German for shelf board or tray), tray, shelf, shelf board, rack level, storage surface, pallet footprint, freezer or cold-room layout, top-level HU, load carrier layout |
-| `CellGridItem`        | `AdvancedTablarItem` | Box, KLT (small load carrier), carton, case, crate, sub-HU, nested HU, placed good                                                                                               |
-| `BasicCellGrid`       | `Tablar`             | The same fixtures as `CellGrid` where rotation, nesting, resize and placement modes are not needed                                                                               |
-| `BasicCellGridItem`   | `TablarItem`         | The same goods as `CellGridItem`                                                                                                                                                 |
-| `CompartmentGrid`     | `Tote`               | Tote, divided bin, compartment box, divided crate, multi-compartment HU, put-wall cubby, sorting tray, pick-to-tote or put-to-tote container                                     |
-| `CompartmentGridItem` | `ToteSegment`        | Compartment, segment, divider slot, cubby, sub-HU at a logical position (`LogPos`)                                                                                               |
-| `DynamicGrid`         | unchanged            | Storage-bin layout, rack face, server rack, parking map, seating plan, lab tray, any grid whose shape the backend emits                                                          |
-
-The members and values that carried the same fixture framing moved with the controls:
-
-| Term here                                                        | Previous term                                                         | Warehouse term                                                |
-| ---------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Nesting                                                          | Stacking                                                              | HU-in-HU, packing an HU into a higher-level HU                |
-| `parentKey`                                                      | `stackParentKey`                                                      | Higher-level HU, parent HU                                    |
-| `getChildItems()` / `getAncestorItems()` / `getChildItemCount()` | `getStackChildren()` / `getStackAncestors()` / `getStackChildCount()` | Packed HUs / HU hierarchy / number of packed HUs              |
-| `DropAction` `"Nest"` / `"Unnest"`                               | `"stack"` / `"unstack"`                                               | Pack / unpack, repack across containers                       |
-| `DropAction` `"Move"` / `"Swap"` / `"Blocked"`                   | `"move"` / `"swap"` / `"blocked"`                                     | Relocate / exchange positions / no-drop                       |
-| `movable` + `displaceable` (item)                                | `locked`                                                              | Pinned, blocked for movement (EWM movement block), fixed slot |
-| `visible` (item)                                                 | `present`                                                             | Placed, has a position on the fixture                         |
-| `accent` / `Accent`                                              | `design` / `Design`                                                   | Fixture colour (grey steel, blue, red)                        |
-| `showDebugGrid`                                                  | `showGrid`                                                            | none                                                          |
-| `items` / `itemPress` / `item` (on `CompartmentGrid`)            | `segments` / `segmentPress` / `segment`                               | Compartments / compartment pressed                            |
-
-CSS class roots, CSS custom properties, `data-*` attributes and message bundle keys follow the control names (`ui5MiscUtilCellGrid*`, `--ui5MiscUtilCellGrid-*`, `data-cellgrid-*`, `CELLGRID_*`, and the same pattern for `BasicCellGrid` and `CompartmentGrid`), as do the module paths `gridvis/cellgrid`, `gridvis/basiccellgrid` and `gridvis/compartmentgrid`.
-
-Two terms are ambiguous in the field and worth pinning down. **Tote** usually means a container with fixed dividers, which is what `CompartmentGrid` renders; in some warehouse speech the same word means a loose box sitting on a tray, which is a `CellGridItem`. **Handling unit** spans both sides of the family: a tray is an HU, and so is every box sitting on it. Which control fits follows from whether the contents are rearranged by the user, not from the word used for them.
-
-With [Nesting](#nesting-hu-in-hu), a `CellGridItem` is itself a container, so a box holding KLTs is the same control nested rather than a separate one.
-
-`CellGrid` and `BasicCellGrid` answer "what is arranged inside this container?" at the item level. Items are individually addressable and the user can rearrange them via drag-and-drop. Item spans and positions are set by the consumer; `CellGrid` additionally supports rotation (0, 90, 180, 270 degrees), a NearestFit placement mode, and swap-displacement animation.
-
-`CompartmentGrid` answers "how is this container divided and what occupies each compartment?" The compartment structure is inherent to the physical handling unit and is not rearranged by the user. Compartments are addressed by logical position (`logPos`). The interaction model is click-to-highlight and programmatic highlight, not drag.
-
-`DynamicGrid` answers "the backend emits the grid shape; render it with gap redistribution." It is spatially equivalent to a CellGrid at render time but the interaction model is presence flags plus per-row and per-column redistribution, not item placement or drag.
-
-| Concern                  | CellGrid                    | BasicCellGrid              | CompartmentGrid                            | DynamicGrid                                   |
-| ------------------------ | --------------------------- | -------------------------- | ------------------------------------------ | --------------------------------------------- |
-| Question it answers      | Arrange items in a grid     | Same as CellGrid, baseline | Visualize a container and its compartments | Render backend-emitted grid shape             |
-| Primary interaction      | Drag-and-drop + click       | Drag-and-drop + click      | Click + programmatic highlight             | Click + placeholder click                     |
-| Data-model anchor        | `column` / `row` / spans    | `column` / `row` / spans   | `logPos` + spans                           | `gridX` / `gridY` / spans + presence          |
-| Rotation                 | 0 / 90 / 180 / 270          | None                       | None (binary flip via `startCorner`)       | None                                          |
-| Rearranged by user       | Yes                         | Yes                        | No                                         | No                                            |
-| Container-level identity | Yes (`title`, `subtitle`)   | Yes (`title`, `subtitle`)  | Yes (`title`, `subtitle`)                  | No (`ariaLabelledBy` association / `tooltip`) |
-| Typical use case         | Shelf / freezer layout view | Baseline shelf / freezer   | Pick-to-tote, put-to-tote                  | Backend-topological grids                     |
-
-Rotation is what forces the choice between the two drag-and-drop siblings. A service carrying an orientation per container cannot be read in a formatter and then ignored, because the rotation changes which physical cell a logical coordinate lands in.
-
-For an introduction to handling units, logical positions, and the warehouse flows in which these controls appear, see [`gridvis/compartmentgrid` § Domain context](#compartmentgrid-domain-context).
-
-### Binding to a production OData service
-
-What a production EWM handling-unit service exposed when the `gridvis` controls were checked against it. None of it is specific to that service; all of it is easier to get wrong than it looks.
-
-#### Field mapping across the four controls
-
-The family carries three position vocabularies. A consumer binding one service to more than one control needs the mapping:
-
-| Service concept               | CellGrid                     | BasicCellGrid            | CompartmentGrid          | DynamicGrid           |
-| ----------------------------- | ---------------------------- | ------------------------ | ------------------------ | --------------------- |
-| Container identity            | `key`                        | `key`                    | n/a                      | n/a                   |
-| Container grid width / height | `columns` / `rows`           | `columns` / `rows`       | `columns` / `rows`       | `maxCols` / `maxRows` |
-| Container orientation         | `rotation` (via a formatter) | not supported            | `startCorner`            | not supported         |
-| Item identity                 | `key`                        | `key`                    | `key`                    | n/a                   |
-| Item position                 | `column` / `row`             | `column` / `row`         | `logPos`                 | `gridX` / `gridY`     |
-| Item footprint                | `columnSpan` / `rowSpan`     | `columnSpan` / `rowSpan` | `columnSpan` / `rowSpan` | `spanX` / `spanY`     |
-| Item parent (nesting)         | `parentKey`                  | not supported            | not supported            | not supported         |
-| Item inner capacity           | `innerColumns` / `innerRows` | not supported            | not supported            | not supported         |
-| Item exists but is not placed | `visible`                    | `visible`                | n/a                      | `present`             |
-
-`DynamicGridItem` carries no identity property. Its slot is named by `gridX` / `gridY`, and the binding context is what ties a rendered item back to its model row.
-
-#### What `key` does
-
-Every gridvis item carries a `key`, and it does more than name the item. The jobs differ per control, which matters when a key is empty, duplicated or not human-readable:
-
-| Job                           | CellGridItem                                                           | BasicCellGridItem                      | CompartmentGridItem                                    |
-| ----------------------------- | ---------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------ |
-| Identity the control resolves | Yes: `parentKey` names it; a container needs a unique, non-empty key   | No                                     | Yes: `selectedKey` matches it; press and focus find it |
-| Reported in events            | As `targetParentKey` / `sourceParentKey` for a container's inner frame | No                                     | `itemPress` `key` / `previousSelectedKey`              |
-| Screen-reader label           | Fallback: `title \|\| key`                                             | Always: pick-up and drop announcements | No                                                     |
-| Swap destination indicator    | Fallback: `indicatorLabel \|\| key \|\| title`                         | No indicator label                     | n/a                                                    |
-| DOM attribute                 | `data-cellgrid-key`                                                    | `data-basiccellgrid-key`               | `data-compartmentgrid-key`                             |
-| Duplicates                    | Logged; the first item wins as a parent                                | Harmless to the control                | Pressing any duplicate selects the first               |
-
-`CellGrid` and `BasicCellGrid` also carry a `key` of their own, the domain key of the grid. `CellGrid` reports it as the frame key of root-level drops; `BasicCellGrid` only holds it for the consumer. `DynamicGridItem` has no key; its slot is named by `gridX` / `gridY`.
-
-A service identifier such as a UUID satisfies the identity jobs but reads badly aloud. Where it is the key, set `title` (and on `CellGridItem`, `indicatorLabel`) so the label jobs fall through to something readable.
-
-#### Coordinates are 1-based
-
-`column` and `row` are CSS grid line numbers, passed into `grid-column: <column> / span <n>` as authored. CSS grid lines start at `1`; `0` is not valid grammar and a negative line counts from the far edge.
-
-UI5 is 0-based for collection indices and 1-based for layout: `sap.ui.layout.cssgrid.GridItemLayoutData#gridColumn` is a documented CSS passthrough. The EWM domain is 1-based as well, with `LogPos` rows and columns running 1 through 9.
-
-A 0-based service is absorbed by the consumer with no API surface:
-
-```xml
-column="{= ${StartPositionX} + 1 }"
-```
-
-That expression is one-way, which would conflict with a `TwoWay` write-back. It is only a problem for a service that is both 0-based and updatable.
-
-#### Read-only entity sets
-
-The documented server-backed pattern is a `TwoWay` binding on `column` / `row` plus `dragDropAutoUpdate="true"`. It assumes an updatable layout entity. A service marking its entity sets `sap:updatable="false"` (or carrying `Capabilities.UpdateRestrictions/Updatable=false`) rejects the PATCH that pattern queues, so positions there move through a function import instead.
-
-That is the same `dragDropAutoUpdate="false"` shape as any server-confirmed flow, described in [Data binding hazards](#data-binding-hazards), with the mutator being a function import rather than a PATCH. The one difference worth stating: there is nothing to roll back on failure, because nothing was written locally, and nothing to show on success until the refresh lands. A consumer wanting optimistic feedback paints it themselves.
-
-`BasicCellGrid` supports this through the same `dragDropAutoUpdate` property; without it a read-only service would force the consumer to revert the control's own write on every drop.
-
-#### A refresh during a gesture
-
-A list-binding refresh destroys and recreates every item clone. `CellGrid` ends any keyboard drag or resize in flight and drops its captured rectangles when the bound `items` aggregation updates, so a refresh landing mid-gesture cannot leave the control holding a destroyed element. It is also why the drop payload carries frame keys alongside the control references.
-
-#### `dropFilter` is settable declaratively
-
-`dropFilter` is declared `type: "function"`, which reads as JavaScript-only. It is not. `DataType`'s `function` type implements `parseValue` with `context` and `locals` options, and `XMLTemplateProcessor.parseScalarType` passes the containing view's controller and its `core:require` modules in. Both of these work:
-
-```xml
-dropFilter=".onDropFilter"
-dropFilter="mod.myFilter"
-```
-
-### Shared types
-
-The `gridvis/*` controls share these enum types.
-
-<a id="cornershape"></a>
-
-#### `CornerShape`
-
-Fully qualified name: `ui5.misc.util.gridvis.CornerShape`.
-
-Visual corner style applied to a control's outer shell and to each of its cells
-or compartments.
-
-| Value       | Meaning                                               |
-| ----------- | ----------------------------------------------------- |
-| `"Rounded"` | Default. Uses `var(--sapElement_BorderCornerRadius)`. |
-| `"Sharp"`   | Zero border-radius on shell and cells/compartments.   |
-
-Used by `CellGrid`, `BasicCellGrid`, and `CompartmentGrid` via the `cornerShape` property.
-
-<a id="dropaction"></a>
-
-#### `DropAction`
-
-Fully qualified name: `ui5.misc.util.gridvis.DropAction`.
-
-The outcome a drag gesture resolves to. Surfaced as the `action` parameter of
-`dropRequested` and `drop` on `CellGrid` and `BasicCellGrid`; it is not a
-property, so there is nothing to set from XML.
-
-| Value       | Meaning                                                                                                       |
-| ----------- | ------------------------------------------------------------------------------------------------------------- |
-| `"Move"`    | The target is free; the item is placed there.                                                                 |
-| `"Swap"`    | The target is occupied and `dropSwapEnabled` is set; the items exchange positions.                            |
-| `"Nest"`    | The item is dropped into a container item's inner grid. `CellGrid` only.                                      |
-| `"Unnest"`  | The item is dropped back out of an inner grid into the root grid. `CellGrid` only.                            |
-| `"Blocked"` | The target rejected the item: occupied without swapping, a non-displaceable occupant, or a `dropFilter` veto. |
-
-`"Nest"` and `"Unnest"` cross coordinate frames and are only reachable on
-`CellGrid` with container items (see
-[Nesting (HU-in-HU)](#nesting-hu-in-hu)). `BasicCellGrid` resolves neither.
-
-The drop indicator paints `"Move"` through its `--valid` CSS class, so the class
-suffix and the value deliberately differ.
-
-#### Using gridvis enums in XML views
-
-A registered enum value can be set two ways from XML:
-
-```xml
-<!-- a) Literal string. UI5 maps it to the registered enum. -->
-<compartmentgrid:CompartmentGrid cornerShape="Sharp" />
-
-<!-- b) Library namespace (handy when the view already imports the lib). -->
-<mvc:View core:require="{ lib: 'ui5/misc/util/library' }">
-    <compartmentgrid:CompartmentGrid cornerShape="{:= lib.CornerShape.Sharp}" />
-</mvc:View>
-```
-
-Form (a) is shortest. Form (b) reaches the registered enum object through the
-library namespace. Do not `core:require` the per-enum module (e.g.
-`ui5/misc/util/gridvis/CornerShape`): it is type-only and resolves to
-`undefined` at runtime. The same pattern applies to all other registered
-gridvis enums (`Accent`, `StartCorner`, etc.).
-
 ### gridvis/compartmentgrid
 
 > API reference below. For consumer recipes (four-corner fragment layout with `FlexBox justifyContent="SpaceBetween" + height="100%" + renderType="Bare"`, `header` aggregation override, toggle-off selection feedback, responsive-sizing gotcha with `.sapMFlexItem`) see [demo-app README § gridvis/compartmentgrid](../demo-app/README.md#gridviscompartmentgrid).
@@ -2607,7 +2331,231 @@ Library CSS loads first, so consumer overrides win on cascade order without `!im
 | `CompartmentGridItem.subtitle`                     | `_NestedHandlingUnit/GrossWeight` + `WeightUnit` via formatter.                                                                              |
 | `CompartmentGridItem.state`                        | Same lock-flag priority as `CellGridItem.state` (see § CellGrid / Binding against OData V4).                                                 |
 
-## Placement contract (CellGrid and BasicCellGrid)
+### gridvis/dynamicgrid
+
+> API reference below. For consumer recipes (minimal JSONModel binding, merge / unmerge through anchor items, custom CSS for domain states, `setProperty` vs. `setData` merge for topology changes) see [demo-app README § gridvis/dynamicgrid](../demo-app/README.md#gridvisdynamicgrid).
+
+Row/column-positioned grid of cells with adaptive space redistribution when cells are absent. Unlike CSS Grid, which sizes tracks globally for all rows and all columns at once, `DynamicGrid` redistributes vertical track space per-column and horizontal track space per-row. A missing cell in one column grows the remaining cells of that column only, leaving neighbouring columns unchanged. Each item carries `fillDirection` (`None` / `Row` / `Column`) and `fillScope` (`All` / `Neighbors`) hints that act as barriers and scoping rules for the redistribution passes.
+
+> For containers with inherent subdivision (totes, dividers), see [`gridvis/compartmentgrid`](#gridviscompartmentgrid).
+
+#### When to use it
+
+Physical-layout scenarios where the grid shape is backend-derived and each slot carries structured identifiers:
+
+- Warehouse handling unit bins, cold-storage compartments, shelving lanes.
+- Server rack unit layouts, patch panels.
+- Parking bay maps, seating plans.
+- Lab sample trays, archive drawer grids.
+
+The pattern is: the backend emits the grid shape (`maxCols`, `maxRows`, a list of items with grid coordinates, spans, and presence flags) alongside per-slot payload data. A single `DynamicGrid` renders any shape without per-scenario control subclassing.
+
+#### Data flow
+
+The structured identifiers on each slot (`gridX`, `gridY`, `spanX`, `spanY`, `present`) are the source of truth, not the rendered DOM position. Backends that own the layout topology emit it verbatim, and consumers bind the `items` aggregation to a `JSONModel`. Cell redistribution is computed in-memory by the engine before rendering; the DOM never drives layout.
+
+#### Quick-start
+
+```xml
+<mvc:View
+  xmlns="sap.m"
+  xmlns:mvc="sap.ui.core.mvc"
+  xmlns:gridvis="ui5.misc.util.gridvis.dynamicgrid">
+  <gridvis:DynamicGrid
+    maxCols="3" maxRows="2"
+    itemPress=".onItemPress"
+    items="{/items}">
+    <gridvis:DynamicGridItem
+      gridX="{gridX}" gridY="{gridY}"
+      spanX="{spanX}" spanY="{spanY}"
+      present="{present}"
+      title="{title}" subtitle="{subtitle}"
+      state="{state}" />
+  </gridvis:DynamicGrid>
+</mvc:View>
+```
+
+#### Control API: `DynamicGrid`
+
+| Property           | Type                  | Default  | Description                                                                                                                    |
+| ------------------ | --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `maxCols`          | `int`                 | `5`      | Maximum number of columns in the grid coordinate space.                                                                        |
+| `maxRows`          | `int`                 | `5`      | Maximum number of rows in the grid coordinate space.                                                                           |
+| `gap`              | `int`                 | `3`      | Gap between cells in pixels (baked into per-cell `calc()` insets by the renderer).                                             |
+| `width`            | `sap.ui.core.CSSSize` | `"100%"` | Overall control width.                                                                                                         |
+| `height`           | `sap.ui.core.CSSSize` | `"100%"` | Overall control height.                                                                                                        |
+| `showPlaceholders` | `boolean`             | `true`   | Render interactive placeholders for positions no present item's laid-out rect covers. Positions a neighbour absorbed get none. |
+| `placeholderClass` | `string`              | `""`     | Additional CSS class appended to each placeholder.                                                                             |
+
+| Event              | Parameters                       | Fires when                                                                                                                                                                                                                                                                                                           |
+| ------------------ | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `itemPress`        | `item`, `browserEvent`           | A `DynamicGridItem` cell is activated by a tap (also on non-focusable content such as label spans or `sap.m.Text`) or by Enter / Space, with or without Shift, Ctrl or Alt (read the modifier from `browserEvent`). Taps and keys inside nested focusable content (inputs, buttons, links) are left to that content. |
+| `placeholderPress` | `gridX`, `gridY`, `browserEvent` | A placeholder cell is activated via click or keyboard.                                                                                                                                                                                                                                                               |
+
+| Aggregation | Cardinality | Type                                                |
+| ----------- | ----------- | --------------------------------------------------- |
+| `items`     | `0..n`      | `ui5.misc.util.gridvis.dynamicgrid.DynamicGridItem` |
+
+| Association      | Type                             | Description                                                                                                                                                                  |
+| ---------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ariaLabelledBy` | `sap.ui.core.Control` (multiple) | Controls whose text is used as the accessible name for the grid root (emitted as `aria-labelledby`). The base hover-text surface comes from the standard `tooltip` property. |
+
+#### Item API: `DynamicGridItem`
+
+| Property        | Type                                              | Default | Description                                                                                                                     |
+| --------------- | ------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `gridX`         | `int`                                             | `1`     | 1-based column origin of the cell.                                                                                              |
+| `gridY`         | `int`                                             | `1`     | 1-based row origin of the cell.                                                                                                 |
+| `spanX`         | `int`                                             | `1`     | Column span.                                                                                                                    |
+| `spanY`         | `int`                                             | `1`     | Row span.                                                                                                                       |
+| `present`       | `boolean`                                         | `true`  | Whether the cell occupies its slot. When `false`, the item's space is redistributed according to `fillDirection` / `fillScope`. |
+| `fillDirection` | `ui5.misc.util.gridvis.dynamicgrid.FillDirection` | `"Row"` | Redistribution hint: `"None"`, `"Row"`, `"Column"`.                                                                             |
+| `fillScope`     | `ui5.misc.util.gridvis.dynamicgrid.FillScope`     | `"All"` | Redistribution scope: `"All"` or `"Neighbors"`.                                                                                 |
+| `title`         | `string`                                          | `""`    | Primary label text.                                                                                                             |
+| `subtitle`      | `string`                                          | `""`    | Secondary label text.                                                                                                           |
+| `state`         | `string`                                          | `""`    | State class suffix (see [State styling contract](#state-styling-contract)).                                                     |
+| `customClass`   | `string`                                          | `""`    | Additional CSS class appended to the cell root.                                                                                 |
+
+| Aggregation | Cardinality | Type                                        |
+| ----------- | ----------- | ------------------------------------------- |
+| `content`   | `0..n`      | `sap.ui.core.Control` (default aggregation) |
+
+Methods:
+
+- `getKey()`: returns the `"{gridX}-{gridY}"` cell key.
+- `static keyOfXY(x, y)`: returns the `"{x}-{y}"` cell key for raw coordinates (when no item is in hand).
+- `toEngineItem()`: snapshot of the element as a plain `EngineItem` consumed by `GridEngine`.
+
+#### Engine overview: Adaptive Track Redistribution (ATR)
+
+Layout runs in three phases before rendering:
+
+- **Phase 0: Validation.** Items whose `gridX` / `gridY` are not integers in `[1, maxCols]` / `[1, maxRows]` are rejected, as are present items overlapping an already-claimed cell and absent items overlapping a prior absent item. Each rejection logs a `Log.warning`, and the rejected item gets `layout: null` and `redistributed: false`. Only spans overflowing the grid are clamped, to the remaining tracks.
+- **Phase 1: Vertical redistribution, per-column.** For each column, absent cells yield their row height to remaining cells of the same column. Items with `fillDirection` `"None"` or `"Row"` act as barriers that stop vertical propagation.
+- **Phase 2: Horizontal redistribution, per-row.** For each row, absent cells yield their column width to remaining cells of the same row. Items with `fillDirection` `"None"` or `"Column"` act as barriers. `fillScope` decides the reach: `"All"` redistributes across the entire row, `"Neighbors"` only to immediate neighbours.
+
+The canonical behavioural reference is the snapshot fixture at [`test/qunit/gridvis/dynamicgrid/fixtures/engine-snapshots.ts`](./test/qunit/gridvis/dynamicgrid/fixtures/engine-snapshots.ts); every supported shape of input has a recorded expected layout.
+
+#### Styling contract
+
+`DynamicGridItem.state` writes `ui5MiscUtilDynamicGridCell--{state}` on the cell. Defaults ship for the four lowercase ValueState names; any other string is consumer-defined and requires consumer CSS. See the [State styling contract](#state-styling-contract) for the full contract and override recipe.
+
+For an example of consumer-defined states (`occupied`, `empty`, `reserved`, `picked`, etc.), see [`packages/demo-app/webapp/css/gridvis-dynamicgrid-states.css`](../demo-app/webapp/css/gridvis-dynamicgrid-states.css).
+
+#### CSS custom properties
+
+Set any of these on the `DynamicGrid` root (or a parent) to theme the control without overriding individual selectors:
+
+| Variable                                          | Default                                                                                  |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `--ui5MiscUtilDynamicGrid-focusOutline`           | `var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)` |
+| `--ui5MiscUtilDynamicGridCell-background`         | `var(--sapTile_Background)`                                                              |
+| `--ui5MiscUtilDynamicGridCell-color`              | `var(--sapTextColor)`                                                                    |
+| `--ui5MiscUtilDynamicGridCell-borderColor`        | `var(--sapTile_BorderColor)`                                                             |
+| `--ui5MiscUtilDynamicGridCell-borderRadius`       | `var(--sapElement_BorderCornerRadius)` (placeholders inherit)                            |
+| `--ui5MiscUtilDynamicGridPlaceholder-background`  | hatched gradient (see source)                                                            |
+| `--ui5MiscUtilDynamicGridPlaceholder-borderColor` | `var(--sapField_BorderColor)`                                                            |
+
+`-focusOutline` is shared by `.ui5MiscUtilDynamicGridCell` and `.ui5MiscUtilDynamicGridPlaceholder`. Set it to `none` to disable the visual ring on both at once; focus behavior is unchanged. For per-rule overrides, write a more specific consumer selector. Inter-cell spacing comes from the control's `gap` property (no CSS variable; the renderer bakes `gap` into the per-cell `calc()` insets).
+
+Library CSS loads first, so consumer overrides win on cascade order without `!important`. For the override recipe and a runnable demo, see [demo-app README § Recipe: mute focus and hover](../demo-app/README.md#recipe-mute-focus-and-hover).
+
+#### Accessibility
+
+- The root element carries `role="list"`; the `ariaLabelledBy` association is emitted as `aria-labelledby`, and the standard `tooltip` property emits the hover-text `title` attribute.
+- Item cells and placeholders are `role="listitem"` with no positional ARIA attributes (`aria-colindex` etc.). Keyboard navigation reads positions from `data-grid-key` / `data-grid-placeholder-key` and `data-grid-span-x` / `data-grid-span-y`. Placeholders are labelled "Empty position, column {x}, row {y}".
+- Placeholders are keyboard-reachable: the control's own arrow-key handlers traverse cells **and** placeholders spatially; a `NoNavigationItemDelegate` (an `ItemNavigation` subclass with its key handlers disabled) manages the roving tabindex.
+- When `content` is empty, a cell's `aria-label` is composed from `title` + `subtitle` + `state`; consumers supplying custom content own its labelling. A non-empty `state` also renders as visually hidden text (`<itemId>-a11yState`), so custom-content cells still announce it.
+- The focused cell's key is recorded on `focusin` (click, Tab, `focus()` or arrow keys), and `onAfterRendering` keeps that cell as the only `tabindex="0"` stop; the grid root is `tabindex="-1"` whenever cells exist. Focus itself is restored across re-rendering by UI5's `getFocusInfo` / `applyFocusInfo` hooks (placeholders via their `data-grid-placeholder-key`).
+
+#### Future improvements
+
+Not yet scheduled:
+
+- Layout cache across content-only renders: diff the item topology and skip engine re-runs when only per-cell display fields changed.
+- Extended Change Detection on the `items` aggregation: preserve cell DOM (and its internal state) across model updates that do not mutate topology.
+
+#### Possible mapping if you wire your own V4 source
+
+`DynamicGrid` is read-only at the control level: no drag, no resize, no write-back path. All `DynamicGridItem` properties bind one-way. The control is layout-only and storage-agnostic; the table below sketches one mapping (storage-bin scenarios, e.g. via `OP_WAREHOUSESTORAGEBIN_0001`) for orientation. Other shapes work equally well.
+
+| `DynamicGridItem` property | Possible source                                                                                                                                                                                                                                                       |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gridX`, `gridY`           | Bin coordinates. `OP_WAREHOUSESTORAGEBIN_0001` exposes `StorageBin` and the `StorageType`/`StorageSection` parents, but not direct row/column scalars; consumers parse the bin coordinate out of `StorageBin` (typical EWM convention) or supply via a CDS extension. |
+| `spanX`, `spanY`           | Default `1`. Bins that occupy multiple physical compartments override; otherwise omit.                                                                                                                                                                                |
+| `present`                  | Derived from bin existence, or `StorageBinIsBlocked` for the inverse. Absent bins yield space according to `fillDirection`.                                                                                                                                           |
+| `title`                    | `StorageBin` (bin number) or any short scalar.                                                                                                                                                                                                                        |
+| `subtitle`                 | `BinAccessType`, occupancy counts, or any short scalar via expression binding.                                                                                                                                                                                        |
+| `state`                    | A consumer-defined string mapped to a CSS-class suffix (e.g. `StorageBinIsBlocked` resolved to one of the four ValueState lowercase names plus consumer states).                                                                                                      |
+
+The demo-app does not ship a V4 storage-bin mockserver: V4 demo coverage at the gridvis-family level is provided by the `CellGrid` HU demo. `DynamicGrid`'s binding contract is one-way only, so a V4 demo would re-test shared UI5 binding plumbing.
+
+### Shared types
+
+The `gridvis/*` controls share these enum types.
+
+<a id="cornershape"></a>
+
+#### `CornerShape`
+
+Fully qualified name: `ui5.misc.util.gridvis.CornerShape`.
+
+Visual corner style applied to a control's outer shell and to each of its cells
+or compartments.
+
+| Value       | Meaning                                               |
+| ----------- | ----------------------------------------------------- |
+| `"Rounded"` | Default. Uses `var(--sapElement_BorderCornerRadius)`. |
+| `"Sharp"`   | Zero border-radius on shell and cells/compartments.   |
+
+Used by `CellGrid`, `BasicCellGrid`, and `CompartmentGrid` via the `cornerShape` property.
+
+<a id="dropaction"></a>
+
+#### `DropAction`
+
+Fully qualified name: `ui5.misc.util.gridvis.DropAction`.
+
+The outcome a drag gesture resolves to. Surfaced as the `action` parameter of
+`dropRequested` and `drop` on `CellGrid` and `BasicCellGrid`; it is not a
+property, so there is nothing to set from XML.
+
+| Value       | Meaning                                                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------------------------- |
+| `"Move"`    | The target is free; the item is placed there.                                                                 |
+| `"Swap"`    | The target is occupied and `dropSwapEnabled` is set; the items exchange positions.                            |
+| `"Nest"`    | The item is dropped into a container item's inner grid. `CellGrid` only.                                      |
+| `"Unnest"`  | The item is dropped back out of an inner grid into the root grid. `CellGrid` only.                            |
+| `"Blocked"` | The target rejected the item: occupied without swapping, a non-displaceable occupant, or a `dropFilter` veto. |
+
+`"Nest"` and `"Unnest"` cross coordinate frames and are only reachable on
+`CellGrid` with container items (see
+[Nesting (HU-in-HU)](#nesting-hu-in-hu)). `BasicCellGrid` resolves neither.
+
+The drop indicator paints `"Move"` through its `--valid` CSS class, so the class
+suffix and the value deliberately differ.
+
+#### Using gridvis enums in XML views
+
+A registered enum value can be set two ways from XML:
+
+```xml
+<!-- a) Literal string. UI5 maps it to the registered enum. -->
+<compartmentgrid:CompartmentGrid cornerShape="Sharp" />
+
+<!-- b) Library namespace (handy when the view already imports the lib). -->
+<mvc:View core:require="{ lib: 'ui5/misc/util/library' }">
+    <compartmentgrid:CompartmentGrid cornerShape="{:= lib.CornerShape.Sharp}" />
+</mvc:View>
+```
+
+Form (a) is shortest. Form (b) reaches the registered enum object through the
+library namespace. Do not `core:require` the per-enum module (e.g.
+`ui5/misc/util/gridvis/CornerShape`): it is type-only and resolves to
+`undefined` at runtime. The same pattern applies to all other registered
+gridvis enums (`Accent`, `StartCorner`, etc.).
+
+### Placement contract (CellGrid and BasicCellGrid)
 
 Item positions in `CellGrid` and `BasicCellGrid` are set explicitly by the
 consumer through `column`, `row`, `columnSpan`, and `rowSpan`. When two
@@ -2685,7 +2633,7 @@ if (spot) {
 }
 ```
 
-### The `movable` and `displaceable` properties
+#### The `movable` and `displaceable` properties
 
 Drag-and-drop has two sides, and each item opts out of each side
 separately. Both properties exist on `CellGridItem` and
@@ -2742,7 +2690,7 @@ both sides, plus resize, sat behind a single `locked` property.
 `locked="true"` translates to `movable="false" displaceable="false"`, and
 on `CellGridItem` also `resizable="false"`.
 
-### Restricting drops: `dropFilter` vs the pinned placeholder pattern
+#### Restricting drops: `dropFilter` vs the pinned placeholder pattern
 
 Two complementary mechanisms keep cells from accepting drops. They are
 not mutually exclusive; pick the one whose semantics match the rule.
@@ -2767,7 +2715,7 @@ selector with three modes (`Off`, `dropFilter (non-visual)`,
 `Pinned placeholder (visual)`) so both approaches can be compared
 side-by-side at cells `(3,3)` and `(4,3)`.
 
-#### Recipe: draggable but not displaceable
+##### Recipe: draggable but not displaceable
 
 **"Users can pick this item up, but it must never be displaced by someone
 else's swap"** is `displaceable="false"` on its own:
@@ -2782,6 +2730,201 @@ draggable. When the rule depends on more than the occupant (who is
 dragging, or where to), keep the item displaceable and veto in
 `dropFilter` or `dropRequested` instead, both of which receive
 `occupyingItems`.
+
+### State styling contract
+
+Each `gridvis` control writes its `state` property onto the DOM as a CSS class suffix. The library ships default styling only for the four lowercase ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`); pass the lowercase form to hit the built-in defaults. Any other string is a consumer-defined state with no library CSS; the control emits the class on the cell, consumer CSS provides the rule.
+
+Reserved suffixes (modifiers the library emits itself; do not use as `state`): `CompartmentGridItem`: `selected`, `empty`, `sharp`. `CellGridItem`: `sharp`, `container`, `immovable`, `nonDisplaceable`, `keyboardDragging`, `resizeAxisX`, `resizeAxisY`. `BasicCellGridItem`: `sharp`, `immovable`, `nonDisplaceable`, `keyboardDragging`.
+
+| Control / item                            | Property | Class suffix                              | Built-in default styling                                        |
+| ----------------------------------------- | -------- | ----------------------------------------- | --------------------------------------------------------------- |
+| `CellGrid` / `CellGridItem`               | `state`  | `ui5MiscUtilCellGridCell--{state}`        | Border + background per ValueState (see table below).           |
+| `BasicCellGrid` / `BasicCellGridItem`     | `state`  | `ui5MiscUtilBasicCellGridCell--{state}`   | Border + background per ValueState (same tokens as `CellGrid`). |
+| `DynamicGrid` / `DynamicGridItem`         | `state`  | `ui5MiscUtilDynamicGridCell--{state}`     | Border + background per ValueState (same tokens).               |
+| `CompartmentGrid` / `CompartmentGridItem` | `state`  | `ui5MiscUtilCompartmentGridItem--{state}` | Border + background per ValueState (same tokens).               |
+
+The four ValueState defaults reference SAP theme CSS custom properties:
+
+| Value           | Default styling                            |
+| --------------- | ------------------------------------------ |
+| `"success"`     | Green border + `--sapSuccessBackground`    |
+| `"error"`       | Red border + `--sapErrorBackground`        |
+| `"warning"`     | Amber border + `--sapWarningBackground`    |
+| `"information"` | Blue border + `--sapInformationBackground` |
+| `""` (default)  | Base styling only; no modifier class.      |
+
+**SAP theme CSS variables are the runtime contract.** From OpenUI5 1.127 onward, the SAP themes declare these custom properties natively on `:root`, so the defaults render without any bootstrap configuration. The library ships its theme CSS for the Horizon family only (`sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`); under Quartz (`sap_fiori_3*`) the `gridvis` controls render unstyled.
+
+**Consumer-defined states.** Any non-default string produces a class but no library rule. Provide CSS in `manifest.json > sap.ui5.resources.css`; UI5 injects manifest stylesheets after the library's own CSS, so a plain-class consumer rule wins by source order without `!important`:
+
+```css
+/* webapp/css/app.css: custom domain states */
+.ui5MiscUtilCellGridCell--occupied {
+	border-color: var(--sapInformationBorderColor);
+	background: var(--sapInformationBackground);
+}
+.ui5MiscUtilCompartmentGridItem--picked {
+	border-color: var(--sapErrorBorderColor);
+	background: var(--sapErrorBackground);
+}
+```
+
+The same recipe overrides a library default: declare a rule for `ui5MiscUtilCellGridCell--warning` (or any of the four) and the library default is replaced.
+
+### Data validation policy
+
+The `gridvis` controls accept inputs that can violate their own structural rules: spans that overflow the grid, `logPos` outside the 11..99 envelope, compartments that overlap, items beyond `maxCols` / `maxRows`. The library degrades these rather than raising. The signal is a runtime warning under the namespaced logger; no event, no aggregated callback, no `dropRequested`-style cancel hook fires for validation drift.
+
+Sites that surface drift through `Log.warning`:
+
+| Control                                       | Component logger                                        | Trigger                                                                                                                                                              | Degradation                                                                                         |
+| --------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `CellGrid`                                    | `ui5.misc.util.gridvis.cellgrid.CellGrid`               | Item span overflow, or an item anchor (`column` / `row`) past the explicit tracks of its frame, at render time.                                                      | Anchor clamped to the last track and span clamped to the largest fitting size; item data preserved. |
+| `BasicCellGrid`                               | `ui5.misc.util.gridvis.basiccellgrid.BasicCellGrid`     | Item span overflow, or an item anchor (`column` / `row`) past the explicit tracks, at render time.                                                                   | Anchor clamped to the last track and span clamped to the largest fitting size; item data preserved. |
+| `CompartmentGrid` (`CompartmentGridRenderer`) | `ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid` | Item `logPos` outside 11..99 or with column 0 (multiples of 10).                                                                                                     | Compartment dropped from rendering.                                                                 |
+| `CompartmentGrid` (`CompartmentGridRenderer`) | `ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid` | Item `logPos` resolves to a row/column past `columns` / `rows`.                                                                                                      | Compartment dropped from rendering.                                                                 |
+| `CompartmentGrid` (`CompartmentGridRenderer`) | `ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid` | Item overlaps any prior item.                                                                                                                                        | Both render; later in DOM order wins.                                                               |
+| `DynamicGrid` (`GridEngine`)                  | `ui5.misc.util.gridvis.dynamicgrid.GridEngine`          | Item position outside `[1, maxCols]` / `[1, maxRows]`, or an item overlapping an earlier claim (present item on a claimed cell, absent item on a prior absent item). | Item rejected from layout.                                                                          |
+
+Consumer responsibility is to validate at the data layer before assigning to the control's aggregations. The patterns the library already documents apply directly:
+
+- Bind through formatters or `sap.ui.model.SimpleType` subclasses that reject out-of-range values at parse time. The bound write never reaches the control.
+- For multi-field structural shapes (e.g. backend-emitted bin layouts, GS1 parses with multiple application identifiers), validate at the boundary using a Standard Schema-conformant validator. See [Validation and typing at boundaries](#validation-and-typing-at-boundaries) for the recommended approach.
+- For server-owned schemas, generate types from `$metadata` (see [OData typing](#odata-typing)) and let the V2/V4 model raise structural errors before they reach the control.
+
+To investigate drift in a running app, raise the SAP UI5 log level (`sap-ui-loglevel=DEBUG` URL parameter, or `Log.setLevel(Log.Level.WARNING)` from the console) and filter the console output by the component logger names above. Each warning carries the offending key, the input that triggered it, and the control's grid dimensions.
+
+The library does not promise an event-driven validation API. Drift is a backend or data-binding bug; the canonical fix is to eliminate it upstream rather than route it through a control event.
+
+### Data binding hazards
+
+`CellGrid` (when `dragDropAutoUpdate="true"`, the default) and `BasicCellGrid` (always) commit a successful drop by calling `setColumn` / `setRow` (and `setColumnSpan` / `setRowSpan` for `CellGrid` resize) imperatively on the affected items. With a `TwoWay` binding to an OData V2 or V4 model, those setters propagate to the model and queue a PATCH on the next `submitChanges` (or auto-submit) cycle. The PATCH fires before any server confirmation, so the model briefly diverges from the server: a refresh that lands while the request is in flight rolls the user's drop back; an outright server reject leaves the optimistic move stranded.
+
+The recommended pattern for server-confirmed flows on `CellGrid`:
+
+1. Set `dragDropAutoUpdate="false"`. Drop and resize commits stop calling the position setters; the control fires the `drop` / `resize` events without writing.
+2. In the `drop` handler, gate on `result.success` and call the OData mutator. Use `ODataV2ModelPromisifier` for V2; for V4, await the model's group-submit Promise.
+3. On success, write the new position back to the model. On failure, log/show the error and leave the model unchanged so the next render restores the original position.
+
+```typescript
+import type CellGrid from "ui5/misc/util/gridvis/cellgrid/CellGrid";
+import type CellGridItem from "ui5/misc/util/gridvis/cellgrid/CellGridItem";
+import type { CellGrid$DropEvent } from "ui5/misc/util/gridvis/cellgrid/CellGrid";
+import type { CellGridDragResult } from "ui5/misc/util/gridvis/cellgrid/CellGrid";
+
+public async onCellDrop(event: CellGrid$DropEvent): Promise<void> {
+    const result = event.getParameter("result") as CellGridDragResult;
+    if (!result.success) return;
+
+    const item = event.getParameter("draggedItem") as CellGridItem;
+    const targetColumn = event.getParameter("targetColumn") as number;
+    const targetRow = event.getParameter("targetRow") as number;
+    const ctx = item.getBindingContext();
+    if (!ctx) return;
+
+    try {
+        await this.getOwnerComponent().getODataService().update(ctx.getPath(), {
+            Column: targetColumn,
+            Row: targetRow,
+        });
+        ctx.getModel().setProperty(`${ctx.getPath()}/Column`, targetColumn);
+        ctx.getModel().setProperty(`${ctx.getPath()}/Row`, targetRow);
+    } catch (err) {
+        this.getOwnerComponent().getMessageHandler().handleHttpError(err, "Move rejected");
+    }
+}
+```
+
+With `dragDropAutoUpdate` at its default `true`, a successful `dropRequested` writes the new position via `setColumn` / `setRow` (and the displaced item's positions on swap). To hold the model until the server confirms, either set `dragDropAutoUpdate="false"`, or call `event.preventDefault()` synchronously inside `dropRequested`, run the mutator, and commit from your own code on success:
+
+```typescript
+public onBasicCellGridDropRequested(event: BasicCellGrid$DropRequestedEvent): void {
+    event.preventDefault(); // suppress the imperative write
+    const item = event.getParameter("draggedItem") as BasicCellGridItem;
+    const targetColumn = event.getParameter("targetColumn") as number;
+    const targetRow = event.getParameter("targetRow") as number;
+    void this._commitBasicCellGridMove(item, targetColumn, targetRow);
+}
+```
+
+`preventDefault()` must be synchronous: the cancel flag is read the moment the handler returns. Resolve any async permission check before firing the drop, or veto via `dropFilter` (which runs earlier in the drag-over loop). For `CellGrid`, `dragDropAutoUpdate="false"` is the simpler shape because `drop` carries the full set of post-resolution coordinates including any `displacedPlacements`; for `BasicCellGrid`, the `dropRequested` `occupyingItems` payload exposes the displaced item so the mutator call has every value it needs.
+
+See [`CellGrid`](#gridviscellgrid) and [`BasicCellGrid`](#gridvisbasiccellgrid) for the rest of the drop / drag-end event surface.
+
+### Binding to a production OData service
+
+What a production EWM handling-unit service exposed when the `gridvis` controls were checked against it. None of it is specific to that service; all of it is easier to get wrong than it looks.
+
+#### Field mapping across the four controls
+
+The family carries three position vocabularies. A consumer binding one service to more than one control needs the mapping:
+
+| Service concept               | CellGrid                     | BasicCellGrid            | CompartmentGrid          | DynamicGrid           |
+| ----------------------------- | ---------------------------- | ------------------------ | ------------------------ | --------------------- |
+| Container identity            | `key`                        | `key`                    | n/a                      | n/a                   |
+| Container grid width / height | `columns` / `rows`           | `columns` / `rows`       | `columns` / `rows`       | `maxCols` / `maxRows` |
+| Container orientation         | `rotation` (via a formatter) | not supported            | `startCorner`            | not supported         |
+| Item identity                 | `key`                        | `key`                    | `key`                    | n/a                   |
+| Item position                 | `column` / `row`             | `column` / `row`         | `logPos`                 | `gridX` / `gridY`     |
+| Item footprint                | `columnSpan` / `rowSpan`     | `columnSpan` / `rowSpan` | `columnSpan` / `rowSpan` | `spanX` / `spanY`     |
+| Item parent (nesting)         | `parentKey`                  | not supported            | not supported            | not supported         |
+| Item inner capacity           | `innerColumns` / `innerRows` | not supported            | not supported            | not supported         |
+| Item exists but is not placed | `visible`                    | `visible`                | n/a                      | `present`             |
+
+`DynamicGridItem` carries no identity property. Its slot is named by `gridX` / `gridY`, and the binding context is what ties a rendered item back to its model row.
+
+#### What `key` does
+
+Every gridvis item carries a `key`, and it does more than name the item. The jobs differ per control, which matters when a key is empty, duplicated or not human-readable:
+
+| Job                           | CellGridItem                                                           | BasicCellGridItem                      | CompartmentGridItem                                    |
+| ----------------------------- | ---------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------ |
+| Identity the control resolves | Yes: `parentKey` names it; a container needs a unique, non-empty key   | No                                     | Yes: `selectedKey` matches it; press and focus find it |
+| Reported in events            | As `targetParentKey` / `sourceParentKey` for a container's inner frame | No                                     | `itemPress` `key` / `previousSelectedKey`              |
+| Screen-reader label           | Fallback: `title \|\| key`                                             | Always: pick-up and drop announcements | No                                                     |
+| Swap destination indicator    | Fallback: `indicatorLabel \|\| key \|\| title`                         | No indicator label                     | n/a                                                    |
+| DOM attribute                 | `data-cellgrid-key`                                                    | `data-basiccellgrid-key`               | `data-compartmentgrid-key`                             |
+| Duplicates                    | Logged; the first item wins as a parent                                | Harmless to the control                | Pressing any duplicate selects the first               |
+
+`CellGrid` and `BasicCellGrid` also carry a `key` of their own, the domain key of the grid. `CellGrid` reports it as the frame key of root-level drops; `BasicCellGrid` only holds it for the consumer. `DynamicGridItem` has no key; its slot is named by `gridX` / `gridY`.
+
+A service identifier such as a UUID satisfies the identity jobs but reads badly aloud. Where it is the key, set `title` (and on `CellGridItem`, `indicatorLabel`) so the label jobs fall through to something readable.
+
+#### Coordinates are 1-based
+
+`column` and `row` are CSS grid line numbers, passed into `grid-column: <column> / span <n>` as authored. CSS grid lines start at `1`; `0` is not valid grammar and a negative line counts from the far edge.
+
+UI5 is 0-based for collection indices and 1-based for layout: `sap.ui.layout.cssgrid.GridItemLayoutData#gridColumn` is a documented CSS passthrough. The EWM domain is 1-based as well, with `LogPos` rows and columns running 1 through 9.
+
+A 0-based service is absorbed by the consumer with no API surface:
+
+```xml
+column="{= ${StartPositionX} + 1 }"
+```
+
+That expression is one-way, which would conflict with a `TwoWay` write-back. It is only a problem for a service that is both 0-based and updatable.
+
+#### Read-only entity sets
+
+The documented server-backed pattern is a `TwoWay` binding on `column` / `row` plus `dragDropAutoUpdate="true"`. It assumes an updatable layout entity. A service marking its entity sets `sap:updatable="false"` (or carrying `Capabilities.UpdateRestrictions/Updatable=false`) rejects the PATCH that pattern queues, so positions there move through a function import instead.
+
+That is the same `dragDropAutoUpdate="false"` shape as any server-confirmed flow, described in [Data binding hazards](#data-binding-hazards), with the mutator being a function import rather than a PATCH. The one difference worth stating: there is nothing to roll back on failure, because nothing was written locally, and nothing to show on success until the refresh lands. A consumer wanting optimistic feedback paints it themselves.
+
+`BasicCellGrid` supports this through the same `dragDropAutoUpdate` property; without it a read-only service would force the consumer to revert the control's own write on every drop.
+
+#### A refresh during a gesture
+
+A list-binding refresh destroys and recreates every item clone. `CellGrid` ends any keyboard drag or resize in flight and drops its captured rectangles when the bound `items` aggregation updates, so a refresh landing mid-gesture cannot leave the control holding a destroyed element. It is also why the drop payload carries frame keys alongside the control references.
+
+#### `dropFilter` is settable declaratively
+
+`dropFilter` is declared `type: "function"`, which reads as JavaScript-only. It is not. `DataType`'s `function` type implements `parseValue` with `context` and `locals` options, and `XMLTemplateProcessor.parseScalarType` passes the containing view's controller and its `core:require` modules in. Both of these work:
+
+```xml
+dropFilter=".onDropFilter"
+dropFilter="mod.myFilter"
+```
 
 <a id="validation-and-typing-at-boundaries"></a>
 
@@ -2877,86 +3020,6 @@ Notes on combining odata2ts with this library:
 - A practical split: use odata2ts-generated TypeScript interfaces as the target of an explicit `parse: (data) => data as T` cast on `ODataV2ModelPromisifier.read(...)`, while letting `sap.ui.model.odata.v2.ODataModel` drive UI bindings as usual. When pairing the two this way, enable the [`@odata2ts/converter-ui5-v2`](https://github.com/odata2ts/converter/tree/main/packages/converter-ui5-v2) converter at codegen time so the generated types match the runtime shapes the V2 model hands back (e.g. `Edm.DateTime` and `Edm.DateTimeOffset` as `Date`, `Edm.Time` as the V2 model's `{ ms }` object, `Edm.Int64` and `Edm.Decimal` kept as `string` for precision). The same split works with the `parse` step of `ODataV4ModelHelper` and the V4 model; the converter above applies to the V2 model only.
 - For runtime validation of OData responses (rather than only compile-time typing), combine an odata2ts-generated interface with a hand-written or codegen'd schema in one of the validators above.
 
-## Data validation policy
-
-The `gridvis` controls accept inputs that can violate their own structural rules: spans that overflow the grid, `logPos` outside the 11..99 envelope, compartments that overlap, items beyond `maxCols` / `maxRows`. The library degrades these rather than raising. The signal is a runtime warning under the namespaced logger; no event, no aggregated callback, no `dropRequested`-style cancel hook fires for validation drift.
-
-Sites that surface drift through `Log.warning`:
-
-| Control                                       | Component logger                                        | Trigger                                                                                                                                                              | Degradation                                                                                         |
-| --------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `CellGrid`                                    | `ui5.misc.util.gridvis.cellgrid.CellGrid`               | Item span overflow, or an item anchor (`column` / `row`) past the explicit tracks of its frame, at render time.                                                      | Anchor clamped to the last track and span clamped to the largest fitting size; item data preserved. |
-| `BasicCellGrid`                               | `ui5.misc.util.gridvis.basiccellgrid.BasicCellGrid`     | Item span overflow, or an item anchor (`column` / `row`) past the explicit tracks, at render time.                                                                   | Anchor clamped to the last track and span clamped to the largest fitting size; item data preserved. |
-| `CompartmentGrid` (`CompartmentGridRenderer`) | `ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid` | Item `logPos` outside 11..99 or with column 0 (multiples of 10).                                                                                                     | Compartment dropped from rendering.                                                                 |
-| `CompartmentGrid` (`CompartmentGridRenderer`) | `ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid` | Item `logPos` resolves to a row/column past `columns` / `rows`.                                                                                                      | Compartment dropped from rendering.                                                                 |
-| `CompartmentGrid` (`CompartmentGridRenderer`) | `ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid` | Item overlaps any prior item.                                                                                                                                        | Both render; later in DOM order wins.                                                               |
-| `DynamicGrid` (`GridEngine`)                  | `ui5.misc.util.gridvis.dynamicgrid.GridEngine`          | Item position outside `[1, maxCols]` / `[1, maxRows]`, or an item overlapping an earlier claim (present item on a claimed cell, absent item on a prior absent item). | Item rejected from layout.                                                                          |
-
-Consumer responsibility is to validate at the data layer before assigning to the control's aggregations. The patterns the library already documents apply directly:
-
-- Bind through formatters or `sap.ui.model.SimpleType` subclasses that reject out-of-range values at parse time. The bound write never reaches the control.
-- For multi-field structural shapes (e.g. backend-emitted bin layouts, GS1 parses with multiple application identifiers), validate at the boundary using a Standard Schema-conformant validator. See [Validation and typing at boundaries](#validation-and-typing-at-boundaries) for the recommended approach.
-- For server-owned schemas, generate types from `$metadata` (see [OData typing](#odata-typing)) and let the V2/V4 model raise structural errors before they reach the control.
-
-To investigate drift in a running app, raise the SAP UI5 log level (`sap-ui-loglevel=DEBUG` URL parameter, or `Log.setLevel(Log.Level.WARNING)` from the console) and filter the console output by the component logger names above. Each warning carries the offending key, the input that triggered it, and the control's grid dimensions.
-
-The library does not promise an event-driven validation API. Drift is a backend or data-binding bug; the canonical fix is to eliminate it upstream rather than route it through a control event.
-
-## Data binding hazards
-
-`CellGrid` (when `dragDropAutoUpdate="true"`, the default) and `BasicCellGrid` (always) commit a successful drop by calling `setColumn` / `setRow` (and `setColumnSpan` / `setRowSpan` for `CellGrid` resize) imperatively on the affected items. With a `TwoWay` binding to an OData V2 or V4 model, those setters propagate to the model and queue a PATCH on the next `submitChanges` (or auto-submit) cycle. The PATCH fires before any server confirmation, so the model briefly diverges from the server: a refresh that lands while the request is in flight rolls the user's drop back; an outright server reject leaves the optimistic move stranded.
-
-The recommended pattern for server-confirmed flows on `CellGrid`:
-
-1. Set `dragDropAutoUpdate="false"`. Drop and resize commits stop calling the position setters; the control fires the `drop` / `resize` events without writing.
-2. In the `drop` handler, gate on `result.success` and call the OData mutator. Use `ODataV2ModelPromisifier` for V2; for V4, await the model's group-submit Promise.
-3. On success, write the new position back to the model. On failure, log/show the error and leave the model unchanged so the next render restores the original position.
-
-```typescript
-import type CellGrid from "ui5/misc/util/gridvis/cellgrid/CellGrid";
-import type CellGridItem from "ui5/misc/util/gridvis/cellgrid/CellGridItem";
-import type { CellGrid$DropEvent } from "ui5/misc/util/gridvis/cellgrid/CellGrid";
-import type { CellGridDragResult } from "ui5/misc/util/gridvis/cellgrid/CellGrid";
-
-public async onCellDrop(event: CellGrid$DropEvent): Promise<void> {
-    const result = event.getParameter("result") as CellGridDragResult;
-    if (!result.success) return;
-
-    const item = event.getParameter("draggedItem") as CellGridItem;
-    const targetColumn = event.getParameter("targetColumn") as number;
-    const targetRow = event.getParameter("targetRow") as number;
-    const ctx = item.getBindingContext();
-    if (!ctx) return;
-
-    try {
-        await this.getOwnerComponent().getODataService().update(ctx.getPath(), {
-            Column: targetColumn,
-            Row: targetRow,
-        });
-        ctx.getModel().setProperty(`${ctx.getPath()}/Column`, targetColumn);
-        ctx.getModel().setProperty(`${ctx.getPath()}/Row`, targetRow);
-    } catch (err) {
-        this.getOwnerComponent().getMessageHandler().handleHttpError(err, "Move rejected");
-    }
-}
-```
-
-With `dragDropAutoUpdate` at its default `true`, a successful `dropRequested` writes the new position via `setColumn` / `setRow` (and the displaced item's positions on swap). To hold the model until the server confirms, either set `dragDropAutoUpdate="false"`, or call `event.preventDefault()` synchronously inside `dropRequested`, run the mutator, and commit from your own code on success:
-
-```typescript
-public onBasicCellGridDropRequested(event: BasicCellGrid$DropRequestedEvent): void {
-    event.preventDefault(); // suppress the imperative write
-    const item = event.getParameter("draggedItem") as BasicCellGridItem;
-    const targetColumn = event.getParameter("targetColumn") as number;
-    const targetRow = event.getParameter("targetRow") as number;
-    void this._commitBasicCellGridMove(item, targetColumn, targetRow);
-}
-```
-
-`preventDefault()` must be synchronous: the cancel flag is read the moment the handler returns. Resolve any async permission check before firing the drop, or veto via `dropFilter` (which runs earlier in the drag-over loop). For `CellGrid`, `dragDropAutoUpdate="false"` is the simpler shape because `drop` carries the full set of post-resolution coordinates including any `displacedPlacements`; for `BasicCellGrid`, the `dropRequested` `occupyingItems` payload exposes the displaced item so the mutator call has every value it needs.
-
-See [`CellGrid`](#gridviscellgrid) and [`BasicCellGrid`](#gridvisbasiccellgrid) for the rest of the drop / drag-end event surface.
-
 ## Out-of-scope features
 
 A short list of features the library does not ship, and the consumer-side patterns that cover them.
@@ -2987,55 +3050,6 @@ try {
 ```
 
 `Number(e.statusCode) === 409` covers both the string and number shapes V2 emits (batched responses arrive as a string; non-batched responses and aborts arrive as a number).
-
-## State styling contract
-
-Each `gridvis` control writes its `state` property onto the DOM as a CSS class suffix. The library ships default styling only for the four lowercase ValueState names (`"error"`, `"warning"`, `"success"`, `"information"`); pass the lowercase form to hit the built-in defaults. Any other string is a consumer-defined state with no library CSS; the control emits the class on the cell, consumer CSS provides the rule.
-
-Reserved suffixes (modifiers the library emits itself; do not use as `state`): `CompartmentGridItem`: `selected`, `empty`, `sharp`. `CellGridItem`: `sharp`, `container`, `immovable`, `nonDisplaceable`, `keyboardDragging`, `resizeAxisX`, `resizeAxisY`. `BasicCellGridItem`: `sharp`, `immovable`, `nonDisplaceable`, `keyboardDragging`.
-
-| Control / item                            | Property | Class suffix                              | Built-in default styling                                        |
-| ----------------------------------------- | -------- | ----------------------------------------- | --------------------------------------------------------------- |
-| `CellGrid` / `CellGridItem`               | `state`  | `ui5MiscUtilCellGridCell--{state}`        | Border + background per ValueState (see table below).           |
-| `BasicCellGrid` / `BasicCellGridItem`     | `state`  | `ui5MiscUtilBasicCellGridCell--{state}`   | Border + background per ValueState (same tokens as `CellGrid`). |
-| `DynamicGrid` / `DynamicGridItem`         | `state`  | `ui5MiscUtilDynamicGridCell--{state}`     | Border + background per ValueState (same tokens).               |
-| `CompartmentGrid` / `CompartmentGridItem` | `state`  | `ui5MiscUtilCompartmentGridItem--{state}` | Border + background per ValueState (same tokens).               |
-
-The four ValueState defaults reference SAP theme CSS custom properties:
-
-| Value           | Default styling                            |
-| --------------- | ------------------------------------------ |
-| `"success"`     | Green border + `--sapSuccessBackground`    |
-| `"error"`       | Red border + `--sapErrorBackground`        |
-| `"warning"`     | Amber border + `--sapWarningBackground`    |
-| `"information"` | Blue border + `--sapInformationBackground` |
-| `""` (default)  | Base styling only; no modifier class.      |
-
-**SAP theme CSS variables are the runtime contract.** From OpenUI5 1.127 onward, the SAP themes declare these custom properties natively on `:root`, so the defaults render without any bootstrap configuration. The library ships its theme CSS for the Horizon family only (`sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`); under Quartz (`sap_fiori_3*`) the `gridvis` controls render unstyled.
-
-**Consumer-defined states.** Any non-default string produces a class but no library rule. Provide CSS in `manifest.json > sap.ui5.resources.css`; UI5 injects manifest stylesheets after the library's own CSS, so a plain-class consumer rule wins by source order without `!important`:
-
-```css
-/* webapp/css/app.css: custom domain states */
-.ui5MiscUtilCellGridCell--occupied {
-	border-color: var(--sapInformationBorderColor);
-	background: var(--sapInformationBackground);
-}
-.ui5MiscUtilCompartmentGridItem--picked {
-	border-color: var(--sapErrorBorderColor);
-	background: var(--sapErrorBackground);
-}
-```
-
-The same recipe overrides a library default: declare a rule for `ui5MiscUtilCellGridCell--warning` (or any of the four) and the library default is replaced.
-
-### Using the library on OpenUI5 1.120-1.126
-
-Pre-1.127, the SAP theme tokens are not declared on `:root` by default, so the `var(--sap*)` references in the library defaults fall back to `initial` (transparent backgrounds, missing borders). Three options:
-
-1. **Upgrade to OpenUI5/SAPUI5 1.127+.** Cleanest path; nothing else to configure.
-2. **Opt into CSS variables via the bootstrap flag.** Add `data-sap-ui-xx-css-variables="true"` to the `<script id="sap-ui-bootstrap">` tag in `index.html`. The flag instructs the theme loader to additionally load `css_variables.css`, which declares the `--sap*` properties. There is no `manifest.json` equivalent: the flag is consumed before any component is instantiated. The flag was removed in 1.127; it only exists on 1.120-1.126.
-3. **Ship literal-color override CSS for the state classes** (not `var(--sap*)`). Declare via `manifest.json > sap.ui5.resources.css`. Because the defaults fall back to transparent on pre-1.127, the override replaces them entirely.
 
 ## Extraction and compatibility
 
