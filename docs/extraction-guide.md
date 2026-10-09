@@ -16,7 +16,7 @@ This guide covers how to lift one or more modules out of `ui5-lib-misc-util` for
 
 ## Extraction paths
 
-Each non-`gridvis` module (`dialog`, `messaging`, `messageBoxSequencer`, `websocket`, `odata`, `focus`, `scanner`) is fully self-contained. Its source tree has zero imports of other modules in this library, so extracting it means copying one directory. Inside `odata`, `ODataV4ModelHelper` imports `Parser`, `ParserOutput` and `SchemaValidationError` from `ODataV2ModelPromisifier`; to extract only the V4 helper, copy those along with it. `odata` and `websocket` import their Standard Schema types from the types-only npm package `@standard-schema/spec`, so the target project needs it as a dependency. `scanner` ships a UI5 control (`ScannerInput`); the others ship helper classes and orchestration code only.
+Each non-`gridvis` module (`dialog`, `messaging`, `messageBoxSequencer`, `websocket`, `odata`, `focus`, `scanner`) is fully self-contained. Its source tree has zero imports of other modules in this library, so extracting it means copying one directory. Inside `odata`, both helpers import `Parser`, `ParserOutput`, `SchemaValidationError` and `runParser` from `odata/Parse.ts`; to extract only one helper, copy `Parse.ts` along with it. `odata` and `websocket` import their Standard Schema types from the types-only npm package `@standard-schema/spec`, so the target project needs it as a dependency. `scanner` ships a UI5 control (`ScannerInput`); the others ship helper classes and orchestration code only.
 
 The `gridvis/*` sub-modules are a **family**, not independent units. Four files at the family level are shared:
 

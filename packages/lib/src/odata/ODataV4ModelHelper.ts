@@ -4,10 +4,10 @@ import type Sorter from "sap/ui/model/Sorter";
 import type Context from "sap/ui/model/odata/v4/Context";
 import type ODataMetaModel from "sap/ui/model/odata/v4/ODataMetaModel";
 import type ODataModel from "sap/ui/model/odata/v4/ODataModel";
-import { SchemaValidationError, type Parser, type ParserOutput } from "./ODataV2ModelPromisifier";
+import { SchemaValidationError, runParser, type Parser, type ParserOutput } from "./Parse";
 
 export { SchemaValidationError };
-export type { Parser, ParserOutput } from "./ODataV2ModelPromisifier";
+export type { Parser, ParserOutput } from "./Parse";
 
 /** Key property values in OData JSON format (Edm.Int64 / Decimal / Guid as strings). */
 export type EntityKey = Record<string, string | number | boolean>;
@@ -82,13 +82,6 @@ type Pending = {
 	reject(e: unknown): void;
 	markQueued(): void;
 };
-
-async function runParser(parse: Parser, data: unknown, label: string): Promise<unknown> {
-	if (!("~standard" in parse)) return parse(data);
-	const result = await parse["~standard"].validate(data);
-	if (result.issues) throw new SchemaValidationError(label, result.issues);
-	return result.value;
-}
 
 /** The rejection for a call in flight at destroy. The request may still go out, so it does not say "aborted". */
 function destroyedError(label: string): Error {

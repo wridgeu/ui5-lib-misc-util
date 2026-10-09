@@ -1028,7 +1028,7 @@ The helper rejects before any request: an unbound name with `.`, an empty name o
 
 ##### Parse contract
 
-`parse` works exactly as on `ODataV2ModelPromisifier` (see above and [Validation and typing at boundaries](#validation-and-typing-at-boundaries)): a Standard Schema is validated and rejects with `SchemaValidationError`, a function's return value is used and its throw becomes the rejection, and without `parse` the result is `unknown` (`unknown[]` for `requestList`). `SchemaValidationError` is the same class the V2 file exports, so one `instanceof` check covers both helpers.
+`parse` works exactly as on `ODataV2ModelPromisifier` (see above and [Validation and typing at boundaries](#validation-and-typing-at-boundaries)): a Standard Schema is validated and rejects with `SchemaValidationError`, a function's return value is used and its throw becomes the rejection, and without `parse` the result is `unknown` (`unknown[]` for `requestList`). Both helpers take `Parser`, `ParserOutput` and `SchemaValidationError` from the module's shared `odata/Parse` file and re-export them, so one `instanceof` check covers both, and a V4-only app never loads the V2 promisifier.
 
 ##### Batch pattern
 

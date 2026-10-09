@@ -1,6 +1,8 @@
 ---
-status: approved
+status: implemented
 date: 2026-10-09
+shipped_in: PR#125
+note: D2 (V4 imports the parse types from the V2 file) was replaced after shipping; both helpers now import them from odata/Parse.ts, so V4 no longer loads the V2 promisifier.
 issues: [121]
 ---
 
