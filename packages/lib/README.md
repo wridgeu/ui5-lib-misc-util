@@ -11,13 +11,7 @@
 
 Reusable UI5 utility patterns for OpenUI5 1.127+ applications, packaged as a single library (`ui5.misc.util`).
 
-This README is the **API reference**: installation, module APIs, contracts and design rationale. Two companion documents cover the rest:
-
-| You want to…                                 | Read                                                                    |
-| -------------------------------------------- | ----------------------------------------------------------------------- |
-| Install the library and look up an API       | This README                                                             |
-| Copy a working recipe from a demo view       | [demo-app README](../demo-app/README.md) (each module section links it) |
-| Lift one module into your own app or library | [Extraction Guide](../../docs/extraction-guide.md)                      |
+This README is the API reference. For working recipes see the [demo-app README](../demo-app/README.md); to lift one module into your own project, see the [Extraction Guide](../../docs/extraction-guide.md).
 
 > [!IMPORTANT]
 > **UI5 compatibility**
@@ -183,7 +177,7 @@ Add the package to your `tsconfig.json` types:
 
 ## Modules
 
-Each module is independent: no module imports another, so any one can be [extracted](#extraction-and-compatibility) on its own. Every section opens with a link to the matching recipes in the demo-app README. The `gridvis` controls have [their own section](#gridvis-controls).
+Each module is independent: no module imports another, so any one can be [extracted](#extraction-and-compatibility) on its own. The `gridvis` controls have [their own section](#gridvis-controls).
 
 ### dialog
 
@@ -1237,7 +1231,7 @@ The library deliberately ships no domain-specific parsers (material numbers, han
 
 ## gridvis controls
 
-Four controls for warehouse visualization: `CellGrid`, `BasicCellGrid`, `CompartmentGrid` and `DynamicGrid`. Start with [Choosing a gridvis control](#gridvis-chooser). The control references follow, then the contracts the controls share: placement, state styling, input validation and data binding.
+Four controls for warehouse visualization: `CellGrid`, `BasicCellGrid`, `CompartmentGrid` and `DynamicGrid`. Start with [Choosing a gridvis control](#gridvis-chooser).
 
 <a id="gridvis-chooser"></a>
 

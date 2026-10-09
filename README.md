@@ -34,11 +34,9 @@ These are solutions to problems commonly encountered in UI5 **freestyle** applic
 | [Recipes](packages/demo-app/README.md)       | Working snippets from the demo app, one section per module, plus consumer gotchas                    |
 | [Extraction Guide](docs/extraction-guide.md) | Lifting a single module into your own app or library, and the API compatibility table                |
 
-This page is the project overview: what the modules are, a quick start, and how to develop on the repository.
-
 ## Modules
 
-Each name links to its section in the API reference. The four `gridvis` controls start with a guide to [choosing between them](packages/lib/README.md#gridvis-chooser).
+For the four `gridvis` controls, start with [choosing between them](packages/lib/README.md#gridvis-chooser).
 
 | Module                                                                     | Description                                                                                                                                                                                                                                                                                                                                                                                               |
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
