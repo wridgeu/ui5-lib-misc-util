@@ -7,7 +7,11 @@ import type {
 	WebSocketService$RetryScheduledEvent,
 } from "ui5/misc/util/websocket/WebSocketService";
 import type WebSocketActionRouter from "ui5/misc/util/websocket/WebSocketActionRouter";
+import { z } from "zod";
 import BaseController from "./BaseController";
+
+/** The mock server's greeting frame (see wsmock/wsdata/notifications.ts). */
+const Hello = z.object({ greeting: z.string(), mode: z.string(), at: z.string() });
 
 interface ActionFeedEntry {
 	at: string;
@@ -74,7 +78,8 @@ export default class WebSocketDemo extends BaseController {
 	private _onRetryMaxAttemptsReached = this._handleRetryMaxAttemptsReached.bind(this);
 
 	// Bound action handlers for the router.
-	private _onHello = (data: unknown): void => this._recordAction("recv", "HELLO", data);
+	private _onHello = (hello: z.infer<typeof Hello>): void =>
+		this._recordAction("recv", "HELLO", hello);
 	private _onPong = (data: unknown): void => this._recordAction("recv", "PONG", data);
 	private _onOrderUpdateAck = (data: unknown): void =>
 		this._recordAction("recv", "ORDER_UPDATE_ACK", data);
@@ -88,7 +93,7 @@ export default class WebSocketDemo extends BaseController {
 
 		// Layer-2: action handlers register on the router. Each callback
 		// pushes an entry into the action feed.
-		this.wsRouter.registerAction("HELLO", this._onHello);
+		this.wsRouter.registerAction("HELLO", Hello, this._onHello);
 		this.wsRouter.registerAction("PONG", this._onPong);
 		this.wsRouter.registerAction("ORDER_UPDATE_ACK", this._onOrderUpdateAck);
 

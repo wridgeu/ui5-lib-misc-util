@@ -77,6 +77,7 @@ npm run test:qunit         # spins up start:lib, waits on :8080, runs WDIO/QUnit
 npm run test:demo          # spins up the demo app on :8082, runs its controller/formatter QUnit
 npm run typecheck          # tsc --noEmit across lib, lib test, demo-app, demo-app test
 npm run lint               # oxlint
+npm run lint:generics      # type-aware oxlint pass: typescript/no-unnecessary-type-parameters only
 npm run lint:ui5           # ui5lint per-workspace
 npm run fmt / fmt:check    # oxfmt
 npm run check              # fmt:check + lint + lint:ui5 + typecheck + verify:gen-interfaces + check:links (run before claiming done)
@@ -94,6 +95,7 @@ npm run check              # fmt:check + lint + lint:ui5 + typecheck + verify:ge
   - Diverges from SAP's official ui5-typescript-conversion skill, which puts `export enum X { ... }` directly in `library.ts`. We can't: the `@ui5/ts-interface-generator` derives module paths from each property's FQN, so `*.gen.d.ts` files emit `import X from "ui5/misc/util/.../X"`. Per-enum modules must exist for those imports to resolve. Keeping them as type-only files avoids the "pseudo-module resolves to `undefined`" runtime hazard while satisfying the generator.
   - SAP skill's namespace-attachment requirement (an XSS-tier risk if missed) is satisfied. `Lib.init()` returns the global library namespace (`Lib.js:1397, 1513` in 1.127: `oLibNamespace = ObjectPath.create(name); ... return oLibNamespace`); `library.ts` casts that as `Record<string, unknown>` and writes `thisLib.X = X`, which is byte-identical to the skill's `ObjectPath.get(...)` form.
 - **State styling contract.** `gridvis` controls write `state` as a CSS class suffix (`ui5MiscUtilCellGridCell--{state}`, `ui5MiscUtilCompartmentGridItem--{state}`). Built-in defaults exist only for the four lowercase ValueState names (`error`, `warning`, `success`, `information`); pass lowercase to hit them. Any other string is a consumer-defined state with no library CSS. Defaults reference `var(--sap*)` tokens, which themes ship natively starting in 1.127 (hence the baseline). Pre-1.127 consumption requires the bootstrap flag or override CSS (see `packages/lib/README.md`).
+- **No return-only generics.** A type parameter that appears once (only in a return type or a callback's parameter) is a hidden `as T` (#122). Infer the type from an argument instead: a `parse` step for untyped data (a Standard Schema, or a function that returns the value or throws), a UI5 class for control lookups (`getRootControl(Dialog)`). Without one, return `unknown` / the base type. `npm run lint:generics` enforces this, except a lone `T` inside `Promise<T>`, which the rule cannot see; reviewers catch that case. Each module that accepts a `parse` step (`odata`, `websocket`) carries its own copy of the Standard Schema types, so modules stay free of cross-module imports.
 - **API compatibility table.** `docs/extraction-guide.md` (linked from `packages/lib/README.md`) lists the post-1.118/1.119/1.120 APIs the library uses internally. Consult when extracting modules to older targets.
 
 ## UI5 framework notes (project-specific)

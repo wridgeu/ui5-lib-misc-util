@@ -18,6 +18,72 @@ const logger = Log.getLogger("ui5.misc.util.websocket.WebSocketActionRouter");
  */
 const DEFAULT_ACTION_HEADER = "action";
 
+/** One problem reported by a {@link StandardSchemaV1} validator. */
+export interface StandardSchemaV1Issue {
+	readonly message: string;
+	readonly path?: ReadonlyArray<PropertyKey | { readonly key: PropertyKey }> | undefined;
+}
+
+/** Result of {@link StandardSchemaV1}'s `validate`: the parsed value, or the issues. */
+export type StandardSchemaV1Result<Output> =
+	| { readonly value: Output; readonly issues?: undefined }
+	| { readonly issues: ReadonlyArray<StandardSchemaV1Issue> };
+
+/**
+ * The subset of the Standard Schema V1 interface (https://standardschema.dev)
+ * this module calls. Copied rather than imported, as the spec intends, so the
+ * library takes no dependency; Zod, Valibot, ArkType and every other
+ * conformant validator satisfy it structurally.
+ */
+export interface StandardSchemaV1<Output = unknown> {
+	readonly "~standard": {
+		readonly version: 1;
+		readonly validate: (
+			value: unknown,
+		) => StandardSchemaV1Result<Output> | Promise<StandardSchemaV1Result<Output>>;
+	};
+}
+
+/**
+ * Turns an untyped payload into a typed value. Either a synchronous Standard
+ * Schema, or a function that returns the value or throws. A function can also
+ * be an explicit unchecked cast, `(data) => data as Order`, which keeps the
+ * assertion visible at the call site.
+ */
+export type Parser = StandardSchemaV1 | ((data: unknown) => unknown);
+
+/**
+ * The type a {@link Parser} produces. The Standard Schema branch is checked
+ * first because some schemas (ArkType) are also callable.
+ */
+export type ParserOutput<P> =
+	P extends StandardSchemaV1<infer O> ? O : P extends (data: unknown) => infer O ? O : never;
+
+/** Thrown, and logged by the router, when a Standard Schema reports issues. */
+export class SchemaValidationError extends Error {
+	public readonly issues: ReadonlyArray<StandardSchemaV1Issue>;
+
+	constructor(label: string, issues: ReadonlyArray<StandardSchemaV1Issue>) {
+		super(`${label}: payload failed schema validation: ${issues.map((i) => i.message).join("; ")}`);
+		this.name = "SchemaValidationError";
+		this.issues = issues;
+	}
+}
+
+/**
+ * Applies a parser synchronously. Dispatch is synchronous and in frame order,
+ * so a schema that validates asynchronously is refused rather than awaited.
+ */
+function runParser(parse: Parser, data: unknown, label: string): unknown {
+	if (!("~standard" in parse)) return parse(data);
+	const result = parse["~standard"].validate(data);
+	if (result instanceof Promise) {
+		throw new TypeError(`${label}: asynchronous schema validation is not supported`);
+	}
+	if (result.issues) throw new SchemaValidationError(label, result.issues);
+	return result.value;
+}
+
 export interface WebSocketActionRouterOptions {
 	/**
 	 * PCP custom header field that carries the routing key in PCP mode.
@@ -78,23 +144,49 @@ export default class WebSocketActionRouter extends BaseObject {
 	}
 
 	/**
-	 * Registers a handler for the given action name. When an inbound frame's
-	 * decoded action matches, the handler is invoked with the decoded payload.
-	 * Re-registering the same name silently replaces the previous handler.
+	 * Registers a handler for the given action name, with `parse` checking
+	 * every payload before the handler sees it. The handler's parameter type
+	 * is inferred from `parse`. When `parse` rejects a payload (a Standard
+	 * Schema reports issues, or the function throws) the frame is logged as
+	 * an error and the handler is skipped. Standard Schemas must validate
+	 * synchronously; an asynchronous one is logged and skipped the same way.
 	 *
-	 * The optional type parameter `T` narrows the handler's `data` parameter
-	 * at the call site so callers do not have to cast the `unknown` payload
-	 * inside the handler. It is a compile-time convenience; at runtime the
-	 * data still comes straight from the wire, so callers are responsible for
-	 * the shape they assert.
+	 * Re-registering the same name silently replaces the previous handler.
 	 *
 	 * Async handlers must catch their own rejections. The router invokes the
 	 * handler synchronously and does not await its return value; a handler
 	 * that returns a rejected promise will surface as an unhandled rejection
 	 * in the browser console.
+	 *
+	 * @example
+	 * router.registerAction("ORDER_UPDATE", OrderUpdate, (update) => {
+	 *   // `update` is typed and validated by the OrderUpdate schema
+	 * });
 	 */
-	public registerAction<T = unknown>(actionName: string, handler: (data: T) => void): void {
-		this._registry.set(actionName, handler as (data: unknown) => void);
+	public registerAction<P extends Parser>(
+		actionName: string,
+		parse: P,
+		handler: (data: ParserOutput<P>) => void,
+	): void;
+	/**
+	 * Registers a handler for the given action name. When an inbound frame's
+	 * decoded action matches, the handler is invoked with the decoded payload
+	 * as `unknown`; narrow it inside the handler, or pass a `parse` step.
+	 * Re-registering the same name silently replaces the previous handler.
+	 */
+	public registerAction(actionName: string, handler: (data: unknown) => void): void;
+	public registerAction(
+		actionName: string,
+		parseOrHandler: Parser | ((data: unknown) => void),
+		handler?: (data: unknown) => void,
+	): void {
+		if (handler === undefined) {
+			this._registry.set(actionName, parseOrHandler as (data: unknown) => void);
+			return;
+		}
+		const parse = parseOrHandler as Parser;
+		const label = `WebSocketActionRouter: action "${actionName}"`;
+		this._registry.set(actionName, (data) => handler(runParser(parse, data, label)));
 	}
 
 	/**
@@ -175,13 +267,14 @@ export default class WebSocketActionRouter extends BaseObject {
 		const handler = this._registry.get(action);
 		if (handler === undefined) return;
 
-		// Isolate handler failures: an uncaught throw would abort the service's
-		// fireEvent loop and skip the remaining "message" listeners for this frame.
+		// Isolate handler and parse failures: an uncaught throw would abort the
+		// service's fireEvent loop and skip the remaining "message" listeners
+		// for this frame.
 		try {
 			handler(payload);
 		} catch (error) {
 			logger.error(
-				`WebSocketActionRouter: action handler for "${action}" threw`,
+				`WebSocketActionRouter: action "${action}" was not handled`,
 				error instanceof Error ? error.message : String(error),
 			);
 		}

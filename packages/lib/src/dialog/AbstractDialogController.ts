@@ -8,6 +8,29 @@ import Controller from "sap/ui/core/mvc/Controller";
 import type Context from "sap/ui/model/Context";
 import type ResourceModel from "sap/ui/model/resource/ResourceModel";
 
+/** A UI5 class, passed to the typed lookups as the expected type. */
+type UI5Class<T> = (abstract new (...args: never[]) => T) & {
+	getMetadata(): { getName(): string };
+};
+
+/**
+ * Returns `element` when it is absent or an instance of `type`, and throws
+ * otherwise: a lookup that finds the wrong class is a programming error.
+ */
+function checkType(
+	element: Element | undefined,
+	type: UI5Class<Element> | undefined,
+	method: string,
+): Element | undefined {
+	if (element === undefined || type === undefined) return element;
+	// Read the name first: once `instanceof` fails, TS narrows `element` to never.
+	const actual = element.getMetadata().getName();
+	if (element instanceof type) return element;
+	throw new TypeError(
+		`AbstractDialogController.${method}: expected ${type.getMetadata().getName()}, got ${actual}`,
+	);
+}
+
 /**
  * Abstract base class for dialog fragment controllers.
  *
@@ -117,28 +140,51 @@ export default abstract class AbstractDialogController extends Controller {
 	}
 
 	/**
-	 * Returns the root control of the loaded fragment.
+	 * Returns the root control of the loaded fragment, checked against
+	 * `type` (e.g. `Dialog`, `Popover`); the return type is inferred from
+	 * it. Returns `undefined` before the fragment has been loaded (i.e.
+	 * before `DialogProvider.open()` completes) and after the provider has
+	 * been destroyed.
 	 *
-	 * The return type is generic so callers can specify the expected control
-	 * type (e.g. `Dialog`, `Popover`) without an explicit cast. Returns
-	 * `undefined` before the fragment has been loaded (i.e. before
-	 * `DialogProvider.open()` completes) and after the provider has been
-	 * destroyed.
+	 * @param type - The class the root control is expected to be
+	 * @returns The root control or `undefined`
+	 * @throws {TypeError} When the root control is not an instance of `type`
+	 *
+	 * @example
+	 * this.getRootControl(Dialog)?.close();
+	 */
+	public getRootControl<T extends Control>(type: UI5Class<T>): T | undefined;
+	/**
+	 * Returns the root control of the loaded fragment as a `Control`, or
+	 * `undefined` before the fragment has been loaded and after the provider
+	 * has been destroyed.
 	 *
 	 * @returns The root control or `undefined`
 	 */
-	public getRootControl<T extends Control = Control>(): T | undefined {
-		return this._rootControl as T | undefined;
+	public getRootControl(): Control | undefined;
+	public getRootControl(type?: UI5Class<Control>): Control | undefined {
+		return checkType(this._rootControl, type, "getRootControl") as Control | undefined;
 	}
 
+	/**
+	 * Looks up a control inside the loaded fragment by its local ID, checked
+	 * against `type`; the return type is inferred from it.
+	 *
+	 * @param id - The local control ID (without fragment prefix)
+	 * @param type - The class the control is expected to be
+	 * @returns The control or undefined if not found
+	 * @throws {TypeError} When the control is not an instance of `type`
+	 */
+	public fragmentById<T extends Element>(id: string, type: UI5Class<T>): T | undefined;
 	/**
 	 * Looks up a control inside the loaded fragment by its local ID.
 	 *
 	 * @param id - The local control ID (without fragment prefix)
 	 * @returns The control or undefined if not found
 	 */
-	public fragmentById<T extends Element>(id: string): T | undefined {
-		return Fragment.byId(this.fragmentId, id) as T | undefined;
+	public fragmentById(id: string): Element | undefined;
+	public fragmentById(id: string, type?: UI5Class<Element>): Element | undefined {
+		return checkType(Fragment.byId(this.fragmentId, id), type, "fragmentById");
 	}
 
 	/**

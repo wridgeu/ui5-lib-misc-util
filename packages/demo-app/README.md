@@ -146,13 +146,13 @@ The [dispatcher recipe in odata](#odata) opens a fragment whose controller looks
 ```typescript
 export default class DispatchedMessagesDialogController extends AbstractDialogController {
 	public onData(data: object | Context | BaseObject | null): void {
-		const dialog = this.getRootControl<Dialog>();
+		const dialog = this.getRootControl(Dialog);
 		if (!dialog) return;
 		dialog.setModel(data as JSONModel, "dispatched");
 	}
 
 	public onClose(): void {
-		this.getRootControl<Dialog>()?.close();
+		this.getRootControl(Dialog)?.close();
 	}
 }
 ```
@@ -670,14 +670,18 @@ The library does not dictate this pattern. Alternative shapes that work just as 
 ### Recipe: action router (typical case)
 
 ```ts
-private _onHello = (data: unknown): void => this._recordAction("recv", "HELLO", data);
+/** The mock server's greeting frame (see wsmock/wsdata/notifications.ts). */
+const Hello = z.object({ greeting: z.string(), mode: z.string(), at: z.string() });
+
+private _onHello = (hello: z.infer<typeof Hello>): void =>
+	this._recordAction("recv", "HELLO", hello);
 private _onPong = (data: unknown): void => this._recordAction("recv", "PONG", data);
 private _onOrderUpdateAck = (data: unknown): void =>
 	this._recordAction("recv", "ORDER_UPDATE_ACK", data);
 
 public onInit(): void {
 	this.wsRouter = this.getOwnerComponent().getWebSocketActionRouter();
-	this.wsRouter.registerAction("HELLO", this._onHello);
+	this.wsRouter.registerAction("HELLO", Hello, this._onHello);
 	this.wsRouter.registerAction("PONG", this._onPong);
 	this.wsRouter.registerAction("ORDER_UPDATE_ACK", this._onOrderUpdateAck);
 }
@@ -696,7 +700,9 @@ private _sendAction(action: string, data?: unknown): void {
 }
 ```
 
-See: [`WebSocketDemo.controller.ts` lines 76-93, 221-227, 270-273](webapp/controller/WebSocketDemo.controller.ts#L76-L93).
+`HELLO` registers with a Zod schema between the name and the handler, so its frames are validated and the handler is typed from the schema. `PONG` and `ORDER_UPDATE_ACK` echo whatever the user sent, so they register without one and receive `unknown`. Loading Zod in the app is covered under [Recipe: validating responses with Zod](#recipe-validating-responses-with-zod).
+
+See: [`WebSocketDemo.controller.ts` lines 13-14, 80-98, 226-232, 275-278](webapp/controller/WebSocketDemo.controller.ts#L80-L98).
 
 `registerAction` stores one callback per action name in a Map (re-registering overwrites). `sendAction(action, data?)` writes the same call site whether the underlying socket is PCP or plain; the router translates per mode.
 
@@ -969,7 +975,7 @@ public onInit(): void {
 }
 
 public async onV2Read(): Promise<void> {
-    await this._run("read", () => this._odata.read(DEMO_ORDER_KEY, {}));
+    await this._run("read", () => this._odata.read(DEMO_ORDER_KEY, { parse: WarehouseOrder }));
 }
 public async onV2ReadExpand(): Promise<void> {
     await this._run("read+expand", () =>
@@ -987,6 +993,25 @@ public async onV2Remove(): Promise<void> {
 ```
 
 See: [`ODataPromisifier.controller.ts`](webapp/controller/ODataPromisifier.controller.ts).
+
+### Recipe: validating responses with Zod
+
+The plain read passes a Zod schema as `parse`. The promisifier validates the response before resolving and infers the result type from the schema; a mismatch rejects with `SchemaValidationError` and lands in the same `_run` error path as a backend failure. `z.looseObject` keeps the properties the schema does not name, so the result pane still shows the whole entity.
+
+```typescript
+import { z } from "zod";
+
+/** The `WarehouseOrderSet` fields the demo relies on; other properties pass through. */
+const WarehouseOrder = z.looseObject({
+	Warehouse: z.string(),
+	WarehouseOrder: z.string(),
+	WarehouseOrderStatus: z.string(),
+});
+```
+
+The library itself takes no validator dependency. Zod is the app's dependency (`packages/demo-app/package.json`), and UI5 can only load an npm package once it is turned into a UI5 module: [`ui5-tooling-modules`](https://www.npmjs.com/package/ui5-tooling-modules) does that, as middleware for `ui5 serve` and as a task for `ui5 build`. The demo's [`ui5.yaml`](ui5.yaml) already configures both for `gs1-barcode-parser-mod2`, so `import { z } from "zod"` works with no further setup. Valibot, ArkType, and any other Standard Schema validator load the same way.
+
+See: [`ODataPromisifier.controller.ts` lines 9-14, 41-43](webapp/controller/ODataPromisifier.controller.ts#L9-L14).
 
 ### Recipe: promisified V2 `callFunction` with a parent-LOCK rejection
 

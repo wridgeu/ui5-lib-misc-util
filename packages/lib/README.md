@@ -273,7 +273,7 @@ Fragments that ship their own dedicated controller (configured via `controllerNa
 
 ```typescript
 import AbstractDialogController from "ui5/misc/util/dialog/AbstractDialogController";
-import type Dialog from "sap/m/Dialog";
+import Dialog from "sap/m/Dialog";
 
 export default class CreateItemController extends AbstractDialogController {
 	private formData: { name: string } = { name: "" };
@@ -283,7 +283,7 @@ export default class CreateItemController extends AbstractDialogController {
 	}
 
 	public onSave(): void {
-		const dialog = this.fragmentById<Dialog>("dialog");
+		const dialog = this.fragmentById("dialog", Dialog);
 		if (dialog) {
 			this.fireDialogEvent(dialog, {
 				eventId: "CREATE",
@@ -293,7 +293,7 @@ export default class CreateItemController extends AbstractDialogController {
 	}
 
 	public onCancel(): void {
-		const dialog = this.fragmentById<Dialog>("dialog");
+		const dialog = this.fragmentById("dialog", Dialog);
 		if (dialog) {
 			this.fireDialogEvent(dialog, { eventId: "CANCEL" });
 		}
@@ -797,14 +797,16 @@ svc.send("payload", { action: "X" }); // raw send with optional PCP custom heade
 
 // Layer 2 (opt-in): action router built on top of the same service.
 const router = new WebSocketActionRouter(svc);
-router.registerAction("NOTIFICATION", (data) => showNotification(data));
-router.registerAction("STATUS_UPDATE", (data) => updateStatus(data));
+router.registerAction("NOTIFICATION", (data) => showNotification(data)); // data: unknown
+router.registerAction("ORDER_UPDATE", OrderUpdate, (update) => applyUpdate(update)); // validated, typed
 router.sendAction("ORDER_UPDATE", { orderId: "1000001" });
 
 // Both observers fire on every NOTIFICATION frame: the router invokes the
 // registered handler, and any service.attachMessage listener also
 // receives the raw frame. They are independent.
 ```
+
+A handler registered without a parser receives the payload as `unknown`. Pass a parser between the name and the handler to check every payload before the handler sees it; the handler's parameter type is inferred from the parser. The parser is either a [Standard Schema](#schema-validation-at-boundaries) (Zod, Valibot, ArkType, ...) or a function that returns the value or throws. A payload the parser rejects is logged as an error and the handler is skipped. Dispatch is synchronous and in frame order, so a schema that validates asynchronously is refused the same way rather than awaited.
 
 `WebSocketService` extends `EventProvider` and ships hand-written typed `attachX` / `detachX` wrappers per event in `WebSocketServiceEventMap` (`open`, `error`, `close`, `message`, `retryScheduled`, `retryReset`, `retryMaxAttemptsReached`, `heartbeatProbe`). The matching `fireX` wrappers exist as `protected` for subclasses; consumers should never fire transport events on a service they do not own. For once-semantics use the inherited `attachEventOnce("open", handler)`; the inherited `attachEvent` / `detachEvent` remain as untyped escape hatches.
 
@@ -875,33 +877,43 @@ Without the router, put the same body in a `service.attachMessage` listener and 
 Promise-based wrapper for the OData V2 model's callback-based API. V2-specific. OData V4 consumers do not need a wrapper: V4's `ODataModel` API is Promise-native and exposes `requestSideEffects`, `$apply`, and draft handling through dedicated methods. To refresh bindings from WebSocket push events, see [websocket § Bridging push events to OData bindings](#bridging-push-events-to-odata-bindings).
 
 ```typescript
-import ODataV2ModelPromisifier from "ui5/misc/util/odata/ODataV2ModelPromisifier";
+import ODataV2ModelPromisifier, { HTTPMethod } from "ui5/misc/util/odata/ODataV2ModelPromisifier";
+import { z } from "zod";
 
-// Declare your entity shape once (TypeScript-only; does not affect runtime).
-interface Product {
-	ProductId: string;
-	Name: string;
-	Status: "active" | "inactive";
-	Price: number;
-}
+// Declare the entity shape once, as a schema; the TypeScript type follows from it.
+const Product = z.object({
+	ProductId: z.string(),
+	Name: z.string(),
+	Status: z.enum(["active", "inactive"]),
+	Price: z.number(),
+});
 
 // In Component.init()
 this.odataService = new ODataV2ModelPromisifier(this.getModel() as ODataModel);
 
-// V2 entity-set reads resolve with `{ results: T[] }`; pick the generic accordingly.
-const productSet = await this.getOwnerComponent()
+// `parse` validates the response and types the result. V2 entity-set reads
+// resolve with `{ results: T[] }`; shape the schema accordingly.
+const { results: products } = await this.getOwnerComponent()
 	.getODataService()
-	.read<{ results: Product[] }>("/Products", {
+	.read("/Products", {
 		filters: [new Filter("Status", FilterOperator.EQ, "active")],
+		parse: z.object({ results: z.array(Product) }),
 	});
-const products = productSet.results;
 
 // Single-entity reads resolve with the entity directly.
 const product = await this.getOwnerComponent()
 	.getODataService()
-	.read<Product>("/Products('P-123')");
+	.read("/Products('P-123')", { parse: Product });
 
-await this.getOwnerComponent().getODataService().create<Product>("/Products", newProduct);
+// A function parser keeps an unchecked cast visible at the call site, e.g.
+// against an odata2ts-generated interface. Without `parse` the result is `unknown`.
+const unchecked = await this.getOwnerComponent()
+	.getODataService()
+	.read("/Products('P-123')", { parse: (data) => data as IProduct });
+
+await this.getOwnerComponent()
+	.getODataService()
+	.create("/Products", newProduct, { parse: Product });
 await this.getOwnerComponent().getODataService().update("/Products('P-123')", updatedProduct);
 await this.getOwnerComponent().getODataService().remove("/Products('P-123')");
 
@@ -913,6 +925,8 @@ const orderResult = await this.getOwnerComponent()
 		urlParameters: { OrderId: "456" },
 	});
 ```
+
+`read`, `create`, `update`, `callFunction`, and `callFunctionWithContext` take an optional `parse` in their parameter bag, and their result type is inferred from it. A [Standard Schema](#schema-validation-at-boundaries) is validated (asynchronous ones are awaited) and rejects with `SchemaValidationError`, whose `issues` array carries the validator's findings. A function's return value is used as is, and whatever it throws becomes the rejection. The library takes no validator dependency: it copies the small Standard Schema interface it calls, so any conformant validator works.
 
 ### focus
 
@@ -2613,7 +2627,7 @@ The recommended approach is to validate at that boundary using a schema-validato
 | Valibot   | [valibot.dev](https://valibot.dev/) | [`valibot`](https://www.npmjs.com/package/valibot) | [fabian-hiller/valibot](https://github.com/fabian-hiller/valibot) | Modular pipelines, lean bundle.                                |
 | ArkType   | [arktype.io](https://arktype.io/)   | [`arktype`](https://www.npmjs.com/package/arktype) | [arktypeio/arktype](https://github.com/arktypeio/arktype)         | Schema-as-TypeScript-syntax, optimised for editor and runtime. |
 
-Other Standard Schema-conformant validators exist (the spec's repository keeps a current list); pick whichever your project already uses, or that fits your bundle and ergonomic budget. The call-site shape is similar across them. This library does not depend on any of them and does not expose a wrapper around them.
+Other Standard Schema-conformant validators exist (the spec's repository keeps a current list); pick whichever your project already uses, or that fits your bundle and ergonomic budget. The call-site shape is similar across them. This library does not depend on any of them; `ODataV2ModelPromisifier` and `WebSocketActionRouter.registerAction` accept any conformant schema as their `parse` step (see [odata](#odata) and [websocket](#websocket)).
 
 #### Pattern: validate at the boundary
 
@@ -2651,7 +2665,7 @@ const update = v.parse(OrderUpdate, raw); // throws v.ValiError on invalid input
 Boundaries inside this library where the pattern fits naturally (each is a place where the SAP-side schema is the source of truth and the frontend's view of it can drift):
 
 - `WebSocketService` inbound frames. Validate the parsed JSON against the agreed payload shape before dispatching to application code; PCP channels do not carry a `$metadata` equivalent, so structural drift is silent until the frontend mis-binds it.
-- `ODataV2ModelPromisifier.read<unknown>(...)` results, when the consumer wants runtime confirmation of the response shape rather than only a TypeScript cast against a hand-maintained interface.
+- `ODataV2ModelPromisifier` responses, when the consumer wants runtime confirmation of the response shape rather than only a TypeScript cast against a hand-maintained interface. Pass the schema as `parse` (see [odata](#odata)).
 - `ScannerInput` `submit` handlers for structured scanner payloads. Per-field type validation on a single scanned string belongs on the `value` binding through a `SimpleType` (custom or built-in); a schema validator earns its place when one scan decomposes into multiple fields (e.g. GS1 application identifiers) and the structural contract lives in the backend.
 - JSONModel writes coming from external sources (other apps, deep links) where binding-level type validation cannot see the multi-field shape until it has already been written into the model.
 
@@ -2684,7 +2698,7 @@ The library wraps OData V2 model interactions as Promises (`ODataV2ModelPromisif
 Notes on combining odata2ts with this library:
 
 - odata2ts ships its own runtime client. It does not wrap `sap.ui.model.odata.v2.ODataModel`, so its client is not the one that drives UI5 control bindings.
-- A practical split: use odata2ts-generated TypeScript interfaces as the type parameter for `ODataV2ModelPromisifier.read<T>(...)`, while letting `sap.ui.model.odata.v2.ODataModel` drive UI bindings as usual. When pairing the two this way, enable the [`@odata2ts/converter-ui5-v2`](https://github.com/odata2ts/converter/tree/main/packages/converter-ui5-v2) converter at codegen time so the generated types match the runtime shapes the V2 model hands back (e.g. `Edm.DateTime` and `Edm.DateTimeOffset` as `Date`, `Edm.Time` as the V2 model's `{ ms }` object, `Edm.Int64` and `Edm.Decimal` kept as `string` for precision).
+- A practical split: use odata2ts-generated TypeScript interfaces as the target of an explicit `parse: (data) => data as T` cast on `ODataV2ModelPromisifier.read(...)`, while letting `sap.ui.model.odata.v2.ODataModel` drive UI bindings as usual. When pairing the two this way, enable the [`@odata2ts/converter-ui5-v2`](https://github.com/odata2ts/converter/tree/main/packages/converter-ui5-v2) converter at codegen time so the generated types match the runtime shapes the V2 model hands back (e.g. `Edm.DateTime` and `Edm.DateTimeOffset` as `Date`, `Edm.Time` as the V2 model's `{ ms }` object, `Edm.Int64` and `Edm.Decimal` kept as `string` for precision).
 - For runtime validation of OData responses (rather than only compile-time typing), combine an odata2ts-generated interface with a hand-written or codegen'd schema in one of the validators above.
 
 ## Data validation policy

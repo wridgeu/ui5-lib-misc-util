@@ -1,9 +1,13 @@
+import Log from "sap/base/Log";
 import Event from "sap/ui/base/Event";
 import type { WebSocket$MessageEvent } from "sap/ui/core/ws/WebSocket";
 import SapPcpWebSocket from "sap/ui/core/ws/SapPcpWebSocket";
 
 import WebSocketService from "ui5/misc/util/websocket/WebSocketService";
-import WebSocketActionRouter from "ui5/misc/util/websocket/WebSocketActionRouter";
+import WebSocketActionRouter, {
+	type StandardSchemaV1,
+	type StandardSchemaV1Result,
+} from "ui5/misc/util/websocket/WebSocketActionRouter";
 
 interface MockSocket {
 	send: sinon.SinonSpy;
@@ -112,25 +116,119 @@ QUnit.test("registerAction accepts an empty action name", (assert: Assert) => {
 	}
 });
 
-QUnit.test("registerAction<T> narrows the handler parameter at compile time", (assert: Assert) => {
+// ============================================================
+// Module: WebSocketActionRouter - parse argument (#122)
+// ============================================================
+
+interface OrderPayload {
+	orderId: string;
+	qty: number;
+}
+
+/**
+ * Standard Schema test double. On success it returns the order plus
+ * `checked: true`, so a test can tell the validated `value` apart from the
+ * raw payload.
+ */
+const orderSchema = (
+	mode: "sync" | "async" = "sync",
+): StandardSchemaV1<OrderPayload & { checked: true }> => ({
+	"~standard": {
+		version: 1,
+		validate: (value) => {
+			const order = value as Partial<OrderPayload> | null;
+			const result: StandardSchemaV1Result<OrderPayload & { checked: true }> =
+				typeof order?.orderId === "string" && typeof order.qty === "number"
+					? { value: { orderId: order.orderId, qty: order.qty, checked: true } }
+					: { issues: [{ message: "orderId must be a string", path: ["orderId"] }] };
+			return mode === "async" ? Promise.resolve(result) : result;
+		},
+	},
+});
+
+const dispatchOrder = (svc: WebSocketService, data: unknown): void =>
+	svcInternals(svc)._onMessage(
+		makeMessageEvent(svc, { data: JSON.stringify({ action: "ORDER_UPDATE", data }) }),
+	);
+
+QUnit.module("WebSocketActionRouter - parse argument");
+
+QUnit.test("a Standard Schema hands the handler its validated value", (assert: Assert) => {
 	const svc = new WebSocketService();
 	const router = new WebSocketActionRouter(svc);
 	try {
-		interface OrderPayload {
-			orderId: string;
-			qty: number;
-		}
-		let received: OrderPayload | undefined;
-		router.registerAction<OrderPayload>("ORDER_UPDATE", (data) => {
-			received = { orderId: data.orderId, qty: data.qty };
+		let received: (OrderPayload & { checked: true }) | undefined;
+		router.registerAction("ORDER_UPDATE", orderSchema(), (order) => {
+			received = order;
 		});
-		svcInternals(svc)._onMessage(
-			makeMessageEvent(svc, {
-				data: JSON.stringify({ action: "ORDER_UPDATE", data: { orderId: "42", qty: 7 } }),
-			}),
-		);
-		assert.deepEqual(received, { orderId: "42", qty: 7 });
+		dispatchOrder(svc, { orderId: "42", qty: 7 });
+		assert.deepEqual(received, { orderId: "42", qty: 7, checked: true });
+
+		// @ts-expect-error - a bare type argument is the unchecked generic #122 removed
+		router.registerAction<OrderPayload>("ORDER_UPDATE", (order: OrderPayload) => order);
 	} finally {
+		router.destroy();
+		svc.destroy();
+	}
+});
+
+QUnit.test("a parser function's return value reaches the handler", (assert: Assert) => {
+	const svc = new WebSocketService();
+	const router = new WebSocketActionRouter(svc);
+	try {
+		const handler = sinon.spy();
+		router.registerAction(
+			"ORDER_UPDATE",
+			(data) => ({ wrapped: data }),
+			(wrapped) => handler(wrapped.wrapped),
+		);
+		dispatchOrder(svc, { orderId: "42", qty: 7 });
+		assert.deepEqual(handler.firstCall?.args, [{ orderId: "42", qty: 7 }]);
+	} finally {
+		router.destroy();
+		svc.destroy();
+	}
+});
+
+QUnit.test("an invalid payload is logged and never reaches the handler", (assert: Assert) => {
+	const svc = new WebSocketService();
+	const router = new WebSocketActionRouter(svc);
+	const logError = sinon.stub(Log, "error");
+	try {
+		const handler = sinon.spy();
+		router.registerAction("ORDER_UPDATE", orderSchema(), handler);
+		dispatchOrder(svc, { orderId: 42, qty: 7 });
+		assert.ok(handler.notCalled, "handler is skipped");
+		const logged = logError.getCalls().map((call) => `${call.args[0]} ${call.args[1]}`);
+		assert.ok(
+			logged.some(
+				(line) => line.includes("ORDER_UPDATE") && line.includes("orderId must be a string"),
+			),
+			`error log names the action and the issue (got: ${JSON.stringify(logged)})`,
+		);
+	} finally {
+		logError.restore();
+		router.destroy();
+		svc.destroy();
+	}
+});
+
+QUnit.test("an asynchronous Standard Schema is rejected, not awaited", (assert: Assert) => {
+	const svc = new WebSocketService();
+	const router = new WebSocketActionRouter(svc);
+	const logError = sinon.stub(Log, "error");
+	try {
+		const handler = sinon.spy();
+		router.registerAction("ORDER_UPDATE", orderSchema("async"), handler);
+		dispatchOrder(svc, { orderId: "42", qty: 7 });
+		assert.ok(handler.notCalled, "handler is skipped");
+		const logged = logError.getCalls().map((call) => `${call.args[0]} ${call.args[1]}`);
+		assert.ok(
+			logged.some((line) => line.includes("ORDER_UPDATE") && line.includes("asynchronous")),
+			`error log names the action and the async schema (got: ${JSON.stringify(logged)})`,
+		);
+	} finally {
+		logError.restore();
 		router.destroy();
 		svc.destroy();
 	}

@@ -1,4 +1,9 @@
-import ODataV2ModelPromisifier, { HTTPMethod } from "ui5/misc/util/odata/ODataV2ModelPromisifier";
+import ODataV2ModelPromisifier, {
+	HTTPMethod,
+	SchemaValidationError,
+	type StandardSchemaV1,
+	type StandardSchemaV1Result,
+} from "ui5/misc/util/odata/ODataV2ModelPromisifier";
 
 import type ODataModel from "sap/ui/model/odata/v2/ODataModel";
 
@@ -940,10 +945,9 @@ QUnit.test(
 		});
 
 		const promisifier = new ODataV2ModelPromisifier(mockModel);
-		const { result, context } = await promisifier.callFunctionWithContext<{
-			Id: string;
-			Name: string;
-		}>("/CreateProduct", { urlParameters: { Name: "Widget" } });
+		const { result, context } = await promisifier.callFunctionWithContext("/CreateProduct", {
+			urlParameters: { Name: "Widget" },
+		});
 
 		assert.deepEqual(result, { Id: "P-1", Name: "Widget" }, "result is the success payload");
 		assert.strictEqual(context, paramContext, "context is the contextCreated context");
@@ -1200,5 +1204,197 @@ QUnit.test(
 		assert.strictEqual(args.refreshAfterChange, false, "refreshAfterChange forwarded");
 		assert.strictEqual(args.changeSetId, "cs1", "changeSetId forwarded");
 		assert.strictEqual(args.groupId, "gA", "groupId forwarded");
+	},
+);
+
+// ============================================================
+// Module: parse option (#122)
+// ============================================================
+
+interface Product {
+	id: string;
+}
+
+const isProduct = (value: unknown): value is Product =>
+	typeof value === "object" && value !== null && typeof (value as Product).id === "string";
+
+/**
+ * Standard Schema test double. On success it returns `{ id, checked: true }`
+ * rather than the input, so a test can tell the validated `value` apart from
+ * the raw response.
+ */
+const productSchema = (
+	mode: "sync" | "async" = "sync",
+): StandardSchemaV1<Product & { checked: true }> => ({
+	"~standard": {
+		version: 1,
+		validate: (value) => {
+			const result: StandardSchemaV1Result<Product & { checked: true }> = isProduct(value)
+				? { value: { id: value.id, checked: true } }
+				: { issues: [{ message: "id must be a string", path: ["id"] }] };
+			return mode === "async" ? Promise.resolve(result) : result;
+		},
+	},
+});
+
+const readResolving = (data: unknown): ODataModel =>
+	makeMockModel({
+		read: (_path, options) => {
+			options.success?.(data);
+		},
+	});
+
+QUnit.module("ODataV2ModelPromisifier - parse option");
+
+QUnit.test("read resolves with the parser function's return value", async (assert: Assert) => {
+	const promisifier = new ODataV2ModelPromisifier(readResolving({ id: "P-1" }));
+	const parse = sinon.spy((data: unknown) => ({ wrapped: data }));
+
+	const result = await promisifier.read("/Products('P-1')", { parse });
+
+	assert.deepEqual(parse.firstCall.args, [{ id: "P-1" }], "parser receives the raw response");
+	assert.deepEqual(result, { wrapped: { id: "P-1" } }, "resolves with the parser output");
+
+	// @ts-expect-error - a bare type argument is the unchecked generic #122 removed
+	await promisifier.read<Product>("/Products('P-1')");
+});
+
+QUnit.test("read resolves with a Standard Schema's validated value", async (assert: Assert) => {
+	const promisifier = new ODataV2ModelPromisifier(readResolving({ id: "P-1" }));
+
+	const result = await promisifier.read("/Products('P-1')", { parse: productSchema() });
+
+	assert.deepEqual(result, { id: "P-1", checked: true }, "resolves with the schema output");
+});
+
+QUnit.test("read awaits an asynchronous Standard Schema", async (assert: Assert) => {
+	const promisifier = new ODataV2ModelPromisifier(readResolving({ id: "P-1" }));
+
+	const result = await promisifier.read("/Products('P-1')", { parse: productSchema("async") });
+
+	assert.deepEqual(result, { id: "P-1", checked: true }, "resolves with the async schema output");
+});
+
+QUnit.test(
+	"read rejects with SchemaValidationError when a Standard Schema reports issues",
+	async (assert: Assert) => {
+		const promisifier = new ODataV2ModelPromisifier(readResolving({ id: 42 }));
+
+		try {
+			await promisifier.read("/Products('P-1')", { parse: productSchema() });
+			assert.ok(false, "Should have rejected");
+		} catch (error) {
+			assert.ok(error instanceof SchemaValidationError, "rejects with SchemaValidationError");
+			const validationError = error as SchemaValidationError;
+			assert.deepEqual(
+				validationError.issues,
+				[{ message: "id must be a string", path: ["id"] }],
+				"carries the schema's issues",
+			);
+			assert.ok(
+				validationError.message.includes("read /Products('P-1')") &&
+					validationError.message.includes("id must be a string"),
+				`message names the call and the issue (got: "${validationError.message}")`,
+			);
+		}
+	},
+);
+
+QUnit.test("read rejects with the error a parser function throws", async (assert: Assert) => {
+	const promisifier = new ODataV2ModelPromisifier(readResolving({ id: 42 }));
+	const thrown = new TypeError("not a product");
+
+	try {
+		await promisifier.read("/Products('P-1')", {
+			parse: (): Product => {
+				throw thrown;
+			},
+		});
+		assert.ok(false, "Should have rejected");
+	} catch (error) {
+		assert.strictEqual(error, thrown, "rejects with the parser's own error");
+	}
+});
+
+QUnit.test(
+	"destroy rejects a call whose async schema is still validating",
+	async (assert: Assert) => {
+		const promisifier = new ODataV2ModelPromisifier(readResolving({ id: "P-1" }));
+		let finishValidation: (() => void) | undefined;
+		const pendingSchema: StandardSchemaV1<Product> = {
+			"~standard": {
+				version: 1,
+				validate: (value) =>
+					new Promise((resolve) => {
+						finishValidation = () => resolve({ value: value as Product });
+					}),
+			},
+		};
+
+		const pending = promisifier.read("/Products('P-1')", { parse: pendingSchema });
+		await flushGate();
+		promisifier.destroy();
+		finishValidation?.();
+
+		try {
+			await pending;
+			assert.ok(false, "Should have rejected");
+		} catch (error) {
+			assert.ok(
+				(error as Error).message.includes("destroyed"),
+				`rejection names the destroy (got: "${(error as Error).message}")`,
+			);
+		}
+	},
+);
+
+QUnit.test("create, update and callFunction apply the parser", async (assert: Assert) => {
+	// Returns a request handle so callFunction does not take its no-handle path.
+	const respond = (_target: unknown, ...rest: unknown[]): { abort(): void } => {
+		const options = rest.at(-1) as { success?: (data: unknown) => void };
+		options.success?.({ id: "P-1" });
+		return { abort: () => {} };
+	};
+	const promisifier = new ODataV2ModelPromisifier(
+		makeMockModel({ create: respond, update: respond, callFunction: respond }),
+	);
+	const parse = productSchema();
+
+	assert.deepEqual(
+		await promisifier.create("/Products", {}, { parse }),
+		{ id: "P-1", checked: true },
+		"create resolves with the schema output",
+	);
+	assert.deepEqual(
+		await promisifier.update("/Products('P-1')", {}, { parse }),
+		{ id: "P-1", checked: true },
+		"update resolves with the schema output",
+	);
+	assert.deepEqual(
+		await promisifier.callFunction("/GetProduct", { parse }),
+		{ id: "P-1", checked: true },
+		"callFunction resolves with the schema output",
+	);
+});
+
+QUnit.test(
+	"callFunctionWithContext applies the parser to the result and keeps the context",
+	async (assert: Assert) => {
+		const paramContext: ContextLike = { getObject: () => ({}) };
+		const promisifier = new ODataV2ModelPromisifier(
+			makeMockModel({
+				callFunction: (_name: string, options: FunctionOptions): CallFunctionHandle => {
+					setTimeout(() => options.success?.({ id: "P-1" }), 0);
+					return { abort: () => {}, contextCreated: () => Promise.resolve(paramContext) };
+				},
+			}),
+		);
+
+		const { result, context } = await promisifier.callFunctionWithContext("/CreateProduct", {
+			parse: productSchema(),
+		});
+
+		assert.deepEqual(result, { id: "P-1", checked: true }, "result is the schema output");
+		assert.strictEqual(context, paramContext, "context is the contextCreated context");
 	},
 );

@@ -1,9 +1,17 @@
 import TypedJSONModel from "sap/ui/model/json/TypedJSONModel";
 import ODataV2ModelPromisifier, { HTTPMethod } from "ui5/misc/util/odata/ODataV2ModelPromisifier";
+import { z } from "zod";
 import BaseController from "./BaseController";
 
 const DEMO_ORDER_KEY = "/WarehouseOrderSet(Warehouse='1710',WarehouseOrder='1000001')";
 const DEMO_CREATED_ORDER_KEY = "/WarehouseOrderSet(Warehouse='1710',WarehouseOrder='9999999')";
+
+/** The `WarehouseOrderSet` fields the demo relies on; other properties pass through. */
+const WarehouseOrder = z.looseObject({
+	Warehouse: z.string(),
+	WarehouseOrder: z.string(),
+	WarehouseOrderStatus: z.string(),
+});
 
 interface IResultState {
 	operation: string;
@@ -31,7 +39,7 @@ export default class ODataPromisifier extends BaseController {
 	}
 
 	public async onV2Read(): Promise<void> {
-		await this._run("read", () => this._odata.read(DEMO_ORDER_KEY, {}));
+		await this._run("read", () => this._odata.read(DEMO_ORDER_KEY, { parse: WarehouseOrder }));
 	}
 
 	public async onV2ReadExpand(): Promise<void> {

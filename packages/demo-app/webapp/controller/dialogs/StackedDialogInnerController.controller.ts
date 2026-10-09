@@ -1,5 +1,5 @@
 import type BaseObject from "sap/ui/base/Object";
-import type Dialog from "sap/m/Dialog";
+import Dialog from "sap/m/Dialog";
 import type Context from "sap/ui/model/Context";
 import AbstractDialogController from "ui5/misc/util/dialog/AbstractDialogController";
 
@@ -12,6 +12,6 @@ export default class StackedDialogInnerController extends AbstractDialogControll
 	}
 
 	public onClose(): void {
-		this.getRootControl<Dialog>()?.close();
+		this.getRootControl(Dialog)?.close();
 	}
 }

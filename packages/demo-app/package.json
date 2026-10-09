@@ -17,7 +17,8 @@
 	},
 	"dependencies": {
 		"gs1-barcode-parser-mod2": "^1.0.6",
-		"ui5-lib-misc-util": "*"
+		"ui5-lib-misc-util": "*",
+		"zod": "^4.6.5"
 	},
 	"devDependencies": {
 		"@openui5/types": "1.140.0",

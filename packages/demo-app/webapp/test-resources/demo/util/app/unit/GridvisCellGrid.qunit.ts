@@ -35,11 +35,11 @@ function stubController(
 }
 
 /** An event whose `getParameter` reads from `parameters`. */
-function event<T>(parameters: Record<string, unknown>, source?: unknown): T {
+function event(parameters: Record<string, unknown>, source?: unknown): unknown {
 	return {
 		getParameter: (name: string) => parameters[name],
 		getSource: () => source,
-	} as unknown as T;
+	};
 }
 
 QUnit.module("GridvisCellGrid - selected-item toolbar");
@@ -117,7 +117,9 @@ QUnit.test(
 			selectedItemRowSpan: 1,
 		});
 
-		controller.onResizeLog(event<CellGrid$ResizeEvent>({ item, newColumnSpan: 3, newRowSpan: 2 }));
+		controller.onResizeLog(
+			event({ item, newColumnSpan: 3, newRowSpan: 2 }) as CellGrid$ResizeEvent,
+		);
 
 		assert.strictEqual(playground.getProperty("/selectedItemColumnSpan"), 3, "Column span");
 		assert.strictEqual(playground.getProperty("/selectedItemRowSpan"), 2, "Row span");
@@ -142,7 +144,7 @@ QUnit.test(
 		});
 
 		controller.onCellDrop(
-			event<CellGrid$DropEvent>({ result: { success: true }, draggedItem: dragged }, grid),
+			event({ result: { success: true }, draggedItem: dragged }, grid) as CellGrid$DropEvent,
 		);
 
 		assert.strictEqual(playground.getProperty("/selectedItemColumn"), 2, "Column");
@@ -167,7 +169,7 @@ QUnit.test(
 		this.stub(controller as unknown as { applyNoDropMode(): void }, "applyNoDropMode");
 
 		controller.onLayoutPresetChange(
-			event<Select$ChangeEvent>({ selectedItem: { getKey: () => "sparse" } }),
+			event({ selectedItem: { getKey: () => "sparse" } }) as Select$ChangeEvent,
 		);
 		cellgrid.setProperty("/items/0/column", 3);
 
