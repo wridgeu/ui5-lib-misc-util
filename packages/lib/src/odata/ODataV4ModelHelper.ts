@@ -136,14 +136,13 @@ const isBoundTo = (overload: Overload, type: string): boolean =>
 	overload.$IsBound === true && overload.$Parameter?.[0]?.$Type === type;
 
 /**
- * The operation's result from what UI5 read: primitive and collection results arrive as `{ value }`,
- * entity and complex results as they are, and an action without a return type as `{}`, because
- * UI5 turns the 204 of a non-GET request into an object to carry the ETag (`_Requestor`).
+ * Unwraps primitive and collection results from `{ value }`; everything else passes through
+ * unchanged, including the `{}` that UI5 makes of an action's 204 to carry the ETag.
  */
 function resultOf(overload: Overload | undefined, data: unknown): unknown {
 	const returnType = overload?.$ReturnType;
-	if (returnType === undefined) return undefined;
-	return returnType.$isCollection === true || returnType.$Type.startsWith("Edm.")
+	return returnType !== undefined &&
+		(returnType.$isCollection === true || returnType.$Type.startsWith("Edm."))
 		? (data as { value?: unknown } | undefined)?.value
 		: data;
 }
@@ -344,7 +343,7 @@ class ODataV4ModelHelper extends BaseObject {
 	/**
 	 * Invokes an action or function, looked up in $metadata first. An entity or complex result resolves
 	 * as the object, a primitive or collection result is unwrapped from UI5's `{ value }`, and an
-	 * operation without a return type (204) resolves `undefined`, which a parse step then sees.
+	 * action without a return type (204) resolves `{}`.
 	 *
 	 * @param operation - Import name (unbound), or plain or namespace-qualified name (bound)
 	 * @param options - Bound entity, operation parameters, group and the `parse` step

@@ -78,7 +78,7 @@ QUnit.test("bound action by plain name, no return value", async (assert) => {
 		assert.deepEqual(s.sent, [
 			`POST People('russellwhyte')/Trippin.ShareTrip {"userName":"scottketchum","tripId":0}`,
 		]);
-		assert.strictEqual(result, undefined, "204");
+		assert.deepEqual(result, {}, "204");
 	} finally {
 		teardown(s);
 	}
@@ -197,7 +197,7 @@ QUnit.test("unbound function and action imports", async (assert) => {
 			{ IcaoCode: "KLAX", Name: "Los Angeles International Airport" },
 			"entity",
 		);
-		assert.strictEqual(reset, undefined, "204");
+		assert.deepEqual(reset, {}, "204");
 	} finally {
 		teardown(s);
 	}

@@ -1038,12 +1038,12 @@ The lookup reads the JSON that UI5's metamodel builds from `$metadata`, so it do
 
 `requestObject` and `requestList` resolve with clones of the entity data. For `invoke`, UI5 wraps primitive and collection results in `{ value }`; the helper reads the operation's `<ReturnType>` from `$metadata` and unwraps them:
 
-| Operation return type          | Result                                                                                                             |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| Entity or complex type         | The object itself                                                                                                  |
-| Primitive                      | The value (`42`, not `{ value: 42 }`)                                                                              |
-| Collection                     | The array                                                                                                          |
-| None (the backend answers 204) | `undefined`; a `parse` step receives `undefined`. UI5 itself resolves `{}` here, which the helper does not pass on |
+| Operation return type          | Result                                |
+| ------------------------------ | ------------------------------------- |
+| Entity or complex type         | The object itself                     |
+| Primitive                      | The value (`42`, not `{ value: 42 }`) |
+| Collection                     | The array                             |
+| None (the backend answers 204) | `{}`                                  |
 
 `parse` receives the unwrapped result, for example `parse: z.number()` for a primitive.
 
