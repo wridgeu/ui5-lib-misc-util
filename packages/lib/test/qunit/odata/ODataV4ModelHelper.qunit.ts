@@ -670,6 +670,7 @@ QUnit.test("a return value context is read instead of the binding", async (asser
 	const h = makeMockModel({
 		invoke: () => Promise.resolve(rvc),
 		read: () => Promise.resolve({ from: "binding" }),
+		operations: { [NS_OP]: [boundTo("ns.Parent", { $Type: "ns.Parent" })] },
 	});
 
 	const result = await new ODataV4ModelHelper(h.model).invoke(NS_OP, {
@@ -748,6 +749,23 @@ QUnit.test(
 		);
 	},
 );
+
+QUnit.test("a resolved plain name is cached per entity type", async (assert) => {
+	const operations: Record<string, OperationOverload[]> = {
+		"a.Lock": [boundTo("ns.WarehouseOrder")],
+		"c.Lock": [boundTo("ns.Parent")],
+	};
+	const h = makeMockModel({ operations });
+	const helper = new ODataV4ModelHelper(h.model);
+
+	await helper.invoke("Lock", { entity: ORDER });
+	operations["b.Lock"] = [boundTo("ns.WarehouseOrder")]; // a fresh search would now be ambiguous
+	await helper.invoke("Lock", { entity: ORDER });
+	await helper.invoke("Lock", { entity: asContext(makeParentContext("$auto")) });
+
+	assert.strictEqual(h.contextBindings[1].path, `/WarehouseOrder${PRED}/a.Lock(...)`, "cached");
+	assert.strictEqual(h.contextBindings[2].path, "c.Lock(...)", "keyed by the entity type");
+});
 
 QUnit.test("an ambiguous or unknown plain name rejects before binding", async (assert) => {
 	const h = makeMockModel({
@@ -880,7 +898,10 @@ const fooSchema = (mode: "sync" | "async" = "sync"): StandardSchemaV1<Foo & { ch
 QUnit.module("ODataV4ModelHelper - parse");
 
 QUnit.test("sync and async schemas resolve the parsed value", async (assert) => {
-	const h = makeMockModel({ read: () => Promise.resolve({ id: "1" }) });
+	const h = makeMockModel({
+		read: () => Promise.resolve({ id: "1" }),
+		operations: { "ns.GetX": [{ $kind: "Function", $ReturnType: { $Type: "ns.Foo" } }] },
+	});
 	const helper = new ODataV4ModelHelper(h.model);
 
 	assert.deepEqual(

@@ -29,6 +29,7 @@ const tests = [
 	"messaging/MessageHandler",
 	"odata/ODataV2ModelPromisifier",
 	"odata/ODataV4ModelHelper",
+	"odata/ODataV4ModelHelper.realMetadata",
 	"scanner/ScannerInput",
 	"scanner/parsers",
 	"websocket/RetryStrategy",

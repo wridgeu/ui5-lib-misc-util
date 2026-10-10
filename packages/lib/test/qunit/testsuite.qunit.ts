@@ -102,6 +102,9 @@ export default {
 		"odata/ODataV4ModelHelper": {
 			title: "QUnit Tests for ui5.misc.util.odata.ODataV4ModelHelper",
 		},
+		"odata/ODataV4ModelHelper.realMetadata": {
+			title: "QUnit Tests for ui5.misc.util.odata.ODataV4ModelHelper against real $metadata",
+		},
 		"scanner/ScannerInput": {
 			title: "QUnit Tests for ui5.misc.util.scanner.ScannerInput",
 		},

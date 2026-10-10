@@ -50,7 +50,8 @@ export interface RequestListOptions {
 /**
  * Without `entity` the operation is unbound and `operation` is the ActionImport/FunctionImport name.
  * With `entity` it is bound and `operation` is its name, plain or namespace-qualified; a plain name
- * is looked up in the loaded $metadata among the operations bound to the entity's type.
+ * is looked up in the loaded $metadata among the operations bound to the entity's type; a qualified
+ * name skips that search.
  * A trailing "(...)" is optional; the helper adds it.
  * Deliberately not offered: bIgnoreETag, strict handling, bReplaceWithRVC, $$inheritExpandSelect,
  * binding parameters on the operation binding.
@@ -134,13 +135,17 @@ const isEntityTarget = (entity: EntityTarget | Context): entity is EntityTarget 
 const isBoundTo = (overload: Overload, type: string): boolean =>
 	overload.$IsBound === true && overload.$Parameter?.[0]?.$Type === type;
 
-/** UI5 delivers primitive and collection results as `{ value }`, entity and complex results as they are. */
-function wrapsValue(overload: Overload | undefined): boolean {
+/**
+ * The operation's result from what UI5 read: primitive and collection results arrive as `{ value }`,
+ * entity and complex results as they are, and an action without a return type as `{}`, because
+ * UI5 turns the 204 of a non-GET request into an object to carry the ETag (`_Requestor`).
+ */
+function resultOf(overload: Overload | undefined, data: unknown): unknown {
 	const returnType = overload?.$ReturnType;
-	return (
-		returnType !== undefined &&
-		(returnType.$isCollection === true || returnType.$Type.startsWith("Edm."))
-	);
+	if (returnType === undefined) return undefined;
+	return returnType.$isCollection === true || returnType.$Type.startsWith("Edm.")
+		? (data as { value?: unknown } | undefined)?.value
+		: data;
 }
 
 /** Finds the one loaded operation named `name`, in any schema, that is bound to `type`. */
@@ -185,6 +190,9 @@ class ODataV4ModelHelper extends BaseObject {
 	private _pending = new Set<Pending>();
 
 	private _destroyed = false;
+
+	/** Plain bound operation names resolved by `qualify`, keyed `<entity type>/<name>`; failed lookups are not stored. */
+	private readonly _qualified = new Map<string, string>();
 
 	/**
 	 * @param model - The OData V4 model to wrap
@@ -377,7 +385,7 @@ class ODataV4ModelHelper extends BaseObject {
 				const rvc = await invoked;
 				// Read before destroy: destroying the binding also destroys the RVC.
 				const data: unknown = await (rvc ?? binding).requestObject();
-				return resolved.wrapped ? (data as { value?: unknown } | undefined)?.value : data;
+				return resultOf(resolved.overload, data);
 			} finally {
 				// ponytail: an unsubmitted API-group invoke keeps its binding (and its queued request) until model destroy; track bindings per group if this matters.
 				binding.destroy();
@@ -387,12 +395,12 @@ class ODataV4ModelHelper extends BaseObject {
 
 	/**
 	 * Looks the operation up in $metadata: the name to bind (the import name when unbound, the
-	 * qualified name when bound) and whether UI5 wraps its result in `{ value }`.
+	 * qualified name when bound) and the overload whose return type shapes the result.
 	 */
 	private async _operation(
 		name: string,
 		entity: EntityTarget | Context | undefined,
-	): Promise<{ name: string; wrapped: boolean }> {
+	): Promise<{ name: string; overload: Overload | undefined }> {
 		const meta = this._model.getMetaModel();
 		if (entity === undefined) {
 			const imported = (await meta.requestObject("/" + name)) as
@@ -405,19 +413,24 @@ class ODataV4ModelHelper extends BaseObject {
 				);
 			}
 			const overloads = (await meta.requestObject("/" + qualified)) as Overload[] | undefined;
-			return { name, wrapped: wrapsValue(overloads?.find((overload) => !overload.$IsBound)) };
+			return { name, overload: overloads?.find((overload) => !overload.$IsBound) };
 		}
 		const metaPath = isEntityTarget(entity)
 			? "/" + entity.entitySet
 			: meta.getMetaPath(entity.getPath());
 		const type = (await meta.requestObject(metaPath + "/$Type")) as string;
-		const qualified = name.includes(".") ? name : await qualify(meta, name, type);
+		const key = `${type}/${name}`;
+		let qualified = name.includes(".") ? name : this._qualified.get(key);
+		if (qualified === undefined) {
+			qualified = await qualify(meta, name, type);
+			this._qualified.set(key, qualified);
+		}
 		const overloads = (await meta.requestObject("/" + qualified)) as Overload[] | undefined;
 		const overload = overloads?.find((candidate) => isBoundTo(candidate, type));
 		if (overload === undefined) {
 			throw new Error(`ODataV4ModelHelper.invoke: '${qualified}' has no overload bound to ${type}`);
 		}
-		return { name: qualified, wrapped: wrapsValue(overload) };
+		return { name: qualified, overload };
 	}
 
 	/**

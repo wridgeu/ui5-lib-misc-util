@@ -976,7 +976,9 @@ An `EntityTarget` gives the entity set and its complete key, in OData JSON forma
 Before every call the helper looks the operation up in the loaded `$metadata` (`ODataMetaModel#requestData` / `#requestObject`; the metadata is cached, so only the first call fetches it).
 
 - **Bound** operations (`IsBound="true"`) take the `Name` of the `<Action>` or `<Function>`, plain (`"ConfirmWarehouseTaskProduct"`) or namespace-qualified (the `Namespace` of the `<Schema>`, then `.`, then the `Name`). A plain name is matched against the operations whose binding parameter, the first `<Parameter>`, has the entity's type; exactly one must match, else the call rejects and names the candidates. The other `<Parameter>`s go into `parameters`.
-- Pass the qualified name when the plain name is ambiguous, or when the operation comes from a referenced service: `requestData` lists only the documents loaded so far, while a qualified name is loaded on demand.
+- **The qualified name is the escape hatch.** It skips the search by name entirely, so pass it when the plain name is ambiguous, when the search does not find the operation, or when the operation comes from a referenced service (`requestData` lists only the documents loaded so far, while a qualified name is loaded on demand).
+- Either way, the overload must be bound to exactly the entity's type. That is the rule UI5 applies itself (`ODataMetaModel`, unchanged from 1.71 to 1.152): an operation bound to a base type does not match a derived type, so relaxing the check would only defer the failure to UI5.
+- A plain name, once resolved, is cached per helper instance by entity type and name, so the search runs once. Failed lookups are not cached.
 - **Unbound** operations take the `Name` of the `<ActionImport>` or `<FunctionImport>` in the `<EntityContainer>`, not the qualified name of the action it points to.
 - A qualified name uses the full `Namespace`, not the schema's `Alias`.
 
@@ -1009,6 +1011,13 @@ const task = await helper.invoke(NS + ".ConfirmWarehouseTaskProduct", {
 
 The helper rejects before any request: an unbound name with `.`, an empty name or one containing `/` or `(`, a name with no match (or several) for the entity's type, a qualified name without an overload bound to that type, and an unknown import.
 
+##### OData versions and the reference services
+
+The lookup reads the JSON that UI5's metamodel builds from `$metadata`, so it does not depend on the protocol version. Its tests run a real V4 `ODataModel` against the published `$metadata` of the OData.org reference services [TripPin](https://services.odata.org/TripPinRESTierService/$metadata) and [Northwind](https://services.odata.org/V4/Northwind/Northwind.svc/$metadata), kept unchanged in [`test/qunit/odata/fixtures`](test/qunit/odata/fixtures). They cover bound and unbound actions and functions, primitive, entity, collection and missing return types, an operation reached through a navigation path, and typed and composite keys.
+
+- **OData 4.0:** supported on the 1.127 baseline.
+- **OData 4.01:** UI5 loads 4.01 `$metadata` only from 1.142 on, with `odataVersion: "4.01"` on the model; 1.127 rejects it ("Unsupported OData version"). The helper always sends qualified operation names. OData 4.01 lets a service _additionally_ accept unqualified names through `Core.DefaultNamespace` ([URL Conventions §4.5](https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part2-url-conventions.html)), so qualified names work against every 4.0 and 4.01 service.
+
 ##### Path rules
 
 - The helper appends `(...)`. Passing a trailing `(...)` yourself is tolerated.
@@ -1029,12 +1038,12 @@ The helper rejects before any request: an unbound name with `.`, an empty name o
 
 `requestObject` and `requestList` resolve with clones of the entity data. For `invoke`, UI5 wraps primitive and collection results in `{ value }`; the helper reads the operation's `<ReturnType>` from `$metadata` and unwraps them:
 
-| Operation return type          | Result                                           |
-| ------------------------------ | ------------------------------------------------ |
-| Entity or complex type         | The object itself                                |
-| Primitive                      | The value (`42`, not `{ value: 42 }`)            |
-| Collection                     | The array                                        |
-| None (the backend answers 204) | `undefined`; a `parse` step receives `undefined` |
+| Operation return type          | Result                                                                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| Entity or complex type         | The object itself                                                                                                  |
+| Primitive                      | The value (`42`, not `{ value: 42 }`)                                                                              |
+| Collection                     | The array                                                                                                          |
+| None (the backend answers 204) | `undefined`; a `parse` step receives `undefined`. UI5 itself resolves `{}` here, which the helper does not pass on |
 
 `parse` receives the unwrapped result, for example `parse: z.number()` for a primitive.
 

@@ -1,0 +1,241 @@
+import ODataModel from "sap/ui/model/odata/v4/ODataModel";
+import ODataV4ModelHelper from "ui5/misc/util/odata/ODataV4ModelHelper";
+
+// A real V4 ODataModel against the published $metadata of the OData.org reference services
+// (fixtures/*.metadata.xml, fetched unchanged), so operation lookup, key predicates and result
+// unwrapping run through UI5's own metamodel instead of a mock. Requests are answered by a sinon
+// fake server; `$direct` keeps every request a plain HTTP call instead of a $batch.
+
+/** The subset of sinon 4's fake server these tests use (not in @types/sinon). */
+interface FakeRequest {
+	method: string;
+	url: string;
+	requestBody: string | null;
+	respond(status: number, headers: Record<string, string>, body: string): void;
+}
+interface FakeServer {
+	respondImmediately: boolean;
+	respondWith(handler: (request: FakeRequest) => void): void;
+	restore(): void;
+}
+const { fakeServer } = sinon as unknown as { fakeServer: { create(): FakeServer } };
+
+const FIXTURES = "test-resources/ui5/misc/util/qunit/odata/fixtures/";
+const JSON_HEADERS = {
+	"Content-Type": "application/json;odata.metadata=minimal",
+	"OData-Version": "4.0",
+};
+
+interface Service {
+	helper: ODataV4ModelHelper;
+	model: ODataModel;
+	/** Every request after $metadata, as "METHOD url" plus the JSON body for POSTs. */
+	sent: string[];
+	server: FakeServer;
+}
+
+/** Answers `$metadata` with the fixture and every other request from `answer` (default 204). */
+async function service(
+	fixture: string,
+	answer: (request: FakeRequest) => [number, string] = () => [204, ""],
+): Promise<Service> {
+	const metadata = await (await fetch(sap.ui.require.toUrl(FIXTURES + fixture))).text();
+	const server = fakeServer.create();
+	server.respondImmediately = true;
+	const sent: string[] = [];
+	server.respondWith((request) => {
+		const url = request.url.replace(/^\/svc\//, "");
+		if (url.startsWith("$metadata")) {
+			request.respond(200, { "Content-Type": "application/xml", "OData-Version": "4.0" }, metadata);
+			return;
+		}
+		sent.push(`${request.method} ${url}${request.requestBody ? " " + request.requestBody : ""}`);
+		const [status, body] = answer(request);
+		request.respond(status, status === 204 ? { "OData-Version": "4.0" } : JSON_HEADERS, body);
+	});
+	const model = new ODataModel({ serviceUrl: "/svc/", groupId: "$direct" });
+	return { helper: new ODataV4ModelHelper(model), model, sent, server };
+}
+
+function teardown(s: Service): void {
+	s.helper.destroy();
+	s.model.destroy();
+	s.server.restore();
+}
+
+const RUSSELL = { entitySet: "People", key: { UserName: "russellwhyte" } };
+
+QUnit.module("ODataV4ModelHelper - real $metadata: TripPin");
+
+QUnit.test("bound action by plain name, no return value", async (assert) => {
+	const s = await service("trippin.metadata.xml");
+	try {
+		const result = await s.helper.invoke("ShareTrip", {
+			entity: RUSSELL,
+			parameters: { userName: "scottketchum", tripId: 0 },
+		});
+
+		assert.deepEqual(s.sent, [
+			`POST People('russellwhyte')/Trippin.ShareTrip {"userName":"scottketchum","tripId":0}`,
+		]);
+		assert.strictEqual(result, undefined, "204");
+	} finally {
+		teardown(s);
+	}
+});
+
+QUnit.test("bound action with a primitive return type is unwrapped", async (assert) => {
+	const s = await service("trippin.metadata.xml", () => [200, '{"value":true}']);
+	try {
+		const result = await s.helper.invoke("UpdateLastName", {
+			entity: RUSSELL,
+			parameters: { lastName: "White" },
+		});
+
+		assert.deepEqual(s.sent, [
+			`POST People('russellwhyte')/Trippin.UpdateLastName {"lastName":"White"}`,
+		]);
+		assert.strictEqual(result, true, "Edm.Boolean, not { value }");
+	} finally {
+		teardown(s);
+	}
+});
+
+QUnit.test("bound function returning an entity, by qualified name", async (assert) => {
+	const s = await service("trippin.metadata.xml", () => [
+		200,
+		'{"AirlineCode":"AA","Name":"American Airlines"}',
+	]);
+	try {
+		const result = await s.helper.invoke("Trippin.GetFavoriteAirline", { entity: RUSSELL });
+
+		assert.deepEqual(s.sent, ["GET People('russellwhyte')/Trippin.GetFavoriteAirline()"]);
+		assert.deepEqual(result, { AirlineCode: "AA", Name: "American Airlines" }, "entity as is");
+	} finally {
+		teardown(s);
+	}
+});
+
+QUnit.test("bound function returning a collection is unwrapped", async (assert) => {
+	const s = await service("trippin.metadata.xml", () => [
+		200,
+		'{"value":[{"TripId":1},{"TripId":2}]}',
+	]);
+	try {
+		const result = await s.helper.invoke("GetFriendsTrips", {
+			entity: RUSSELL,
+			parameters: { userName: "ronaldmundy" },
+		});
+
+		assert.deepEqual(s.sent, [
+			"GET People('russellwhyte')/Trippin.GetFriendsTrips(userName='ronaldmundy')",
+		]);
+		assert.deepEqual(result, [{ TripId: 1 }, { TripId: 2 }], "Collection(Trip) as the array");
+	} finally {
+		teardown(s);
+	}
+});
+
+QUnit.test("an operation bound to a navigation target, through a Context", async (assert) => {
+	const s = await service("trippin.metadata.xml", (request) =>
+		request.url.includes("GetInvolvedPeople")
+			? [200, '{"value":[{"UserName":"russellwhyte"}]}']
+			: [200, '{"TripId":0,"Name":"Trip in US"}'],
+	);
+	try {
+		const binding = s.model.bindContext("/People('russellwhyte')/Trips(0)");
+		const trip = binding.getBoundContext()!;
+		await trip.requestObject();
+
+		const result = await s.helper.invoke("GetInvolvedPeople", { entity: trip });
+
+		assert.deepEqual(s.sent, [
+			"GET People('russellwhyte')/Trips(0)",
+			"GET People('russellwhyte')/Trips(0)/Trippin.GetInvolvedPeople()",
+		]);
+		assert.deepEqual(
+			result,
+			[{ UserName: "russellwhyte" }],
+			"type Trip from the Context's meta path",
+		);
+		binding.destroy();
+	} finally {
+		teardown(s);
+	}
+});
+
+QUnit.test("an operation bound to another type rejects before any request", async (assert) => {
+	const s = await service("trippin.metadata.xml");
+	try {
+		const error = await s.helper.invoke("GetInvolvedPeople", { entity: RUSSELL }).then(
+			() => undefined,
+			(e: unknown) => (e as Error).message,
+		);
+
+		assert.ok(error?.includes("bound to Trippin.Person"), `rejects (got: ${error})`);
+		assert.deepEqual(s.sent, [], "nothing sent");
+	} finally {
+		teardown(s);
+	}
+});
+
+QUnit.test("unbound function and action imports", async (assert) => {
+	const s = await service("trippin.metadata.xml", (request) =>
+		request.method === "GET"
+			? [200, '{"IcaoCode":"KLAX","Name":"Los Angeles International Airport"}']
+			: [204, ""],
+	);
+	try {
+		const airport = await s.helper.invoke("GetNearestAirport", {
+			parameters: { lat: 33, lon: -118 },
+		});
+		const reset = await s.helper.invoke("ResetDataSource");
+
+		assert.deepEqual(s.sent, ["GET GetNearestAirport(lat=33,lon=-118)", "POST ResetDataSource {}"]);
+		assert.deepEqual(
+			airport,
+			{ IcaoCode: "KLAX", Name: "Los Angeles International Airport" },
+			"entity",
+		);
+		assert.strictEqual(reset, undefined, "204");
+	} finally {
+		teardown(s);
+	}
+});
+
+QUnit.module("ODataV4ModelHelper - real $metadata: Northwind");
+
+QUnit.test("typed and composite keys from $metadata", async (assert) => {
+	const s = await service("northwind.metadata.xml", () => [200, '{"ProductID":1}']);
+	try {
+		await s.helper.requestObject({ entitySet: "Products", key: { ProductID: 1 } });
+		await s.helper.requestObject({
+			entitySet: "Order_Details",
+			key: { OrderID: 10248, ProductID: 11 },
+		});
+
+		assert.deepEqual(s.sent, ["GET Products(1)", "GET Order_Details(OrderID=10248,ProductID=11)"]);
+	} finally {
+		teardown(s);
+	}
+});
+
+QUnit.test("a service without operations rejects a plain name", async (assert) => {
+	const s = await service("northwind.metadata.xml");
+	try {
+		const error = await s.helper
+			.invoke("Discontinue", { entity: { entitySet: "Products", key: { ProductID: 1 } } })
+			.then(
+				() => undefined,
+				(e: unknown) => (e as Error).message,
+			);
+
+		assert.ok(
+			error?.includes("no operation 'Discontinue' bound to NorthwindModel.Product"),
+			`got: ${error}`,
+		);
+		assert.deepEqual(s.sent, [], "nothing sent");
+	} finally {
+		teardown(s);
+	}
+});
