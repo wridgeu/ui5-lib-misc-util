@@ -531,6 +531,41 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"destroy completes when an abort throws (UI5 1.132+ during Retry-After)",
+	async (assert: Assert) => {
+		const retryAfter = new Error("abort() during HTTP 503 'Retry-after' processing not supported");
+		const secondAbort = sinon.spy();
+		const setDeferredGroups = sinon.spy();
+		const mockModel = makeMockModel({
+			getDeferredGroups: () => [ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING],
+			setDeferredGroups,
+			read: () => ({
+				abort: () => {
+					throw retryAfter;
+				},
+			}),
+			update: () => ({ abort: secondAbort }),
+		});
+
+		const promisifier = new ODataV2ModelPromisifier(mockModel);
+		const pendingRead = promisifier.read("/A");
+		const pendingUpdate = promisifier.update("/B", { x: 1 });
+		await flushGate();
+
+		promisifier.destroy();
+
+		const outcomes = await Promise.allSettled([pendingRead, pendingUpdate]);
+		assert.deepEqual(
+			outcomes.map((o) => o.status),
+			["rejected", "rejected"],
+			"every pending call rejected",
+		);
+		assert.ok(secondAbort.calledOnce, "the other handle is still aborted");
+		assert.ok(setDeferredGroups.calledWith([]), "the out-of-order group is still removed");
+	},
+);
+
 // ============================================================
 // Module: ODataV2ModelPromisifier - create()
 // ============================================================

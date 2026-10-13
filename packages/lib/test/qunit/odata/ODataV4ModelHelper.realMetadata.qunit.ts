@@ -239,3 +239,59 @@ QUnit.test("a service without operations rejects a plain name", async (assert) =
 		teardown(s);
 	}
 });
+
+QUnit.module("ODataV4ModelHelper - real $metadata: OData.svc");
+
+QUnit.test("an Edm.Int32 key and a paged list read", async (assert) => {
+	const s = await service("odata.metadata.xml", (request) =>
+		request.url.includes("Products(1)")
+			? [200, '{"ID":1,"Name":"Milk"}']
+			: [200, '{"value":[{"ID":0,"Name":"Bread"},{"ID":1,"Name":"Milk"}]}'],
+	);
+	try {
+		const product = await s.helper.requestObject({ entitySet: "Products", key: { ID: 1 } });
+		const rows = await s.helper.requestList("/Products", {
+			parameters: { $select: "ID,Name" },
+			start: 0,
+			length: 2,
+		});
+
+		assert.deepEqual(s.sent, ["GET Products(1)", "GET Products?$select=ID,Name&$skip=0&$top=2"]);
+		assert.deepEqual(product, { ID: 1, Name: "Milk" }, "entity");
+		assert.deepEqual(
+			rows,
+			[
+				{ ID: 0, Name: "Bread" },
+				{ ID: 1, Name: "Milk" },
+			],
+			"rows",
+		);
+	} finally {
+		teardown(s);
+	}
+});
+
+QUnit.test("an unknown entity set or import rejects before any request", async (assert) => {
+	const s = await service("odata.metadata.xml");
+	try {
+		const unknownSet = await s.helper
+			.invoke("Discontinue", { entity: { entitySet: "Nope", key: { ID: 1 } } })
+			.then(
+				() => undefined,
+				(e: unknown) => (e as Error).message,
+			);
+		const unknownImport = await s.helper.invoke("GetProductsByRating").then(
+			() => undefined,
+			(e: unknown) => (e as Error).message,
+		);
+
+		assert.ok(unknownSet?.includes("no entity type at /Nope"), `entity set (got: ${unknownSet})`);
+		assert.ok(
+			unknownImport?.includes("no ActionImport or FunctionImport 'GetProductsByRating'"),
+			`import (got: ${unknownImport})`,
+		);
+		assert.deepEqual(s.sent, [], "nothing sent");
+	} finally {
+		teardown(s);
+	}
+});

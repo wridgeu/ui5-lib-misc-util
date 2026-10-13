@@ -39,6 +39,9 @@ function successHandler(
 	};
 }
 
+/** What V2 `callFunction` returns when it accepted the call. */
+type FunctionHandle = { abort(): void; contextCreated?: () => Promise<Context> };
+
 /** HTTP methods supported by OData function imports. */
 export type HTTPMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export const HTTPMethod = {
@@ -67,16 +70,16 @@ export interface ReadParameters {
 	/** Batch group ID for deferred request grouping */
 	groupId?: string;
 	/** Binding context for relative path resolution */
-	context?: object;
+	context?: Context;
 	/** When true, aggregated messages are updated for the entity. */
 	updateAggregatedMessages?: boolean;
 }
 
 /**
- * Parameters for `create`. ETag is intentionally absent: V2 `ODataModel.create`
- * does not honor `mParameters.eTag` (POST has no `If-Match` semantics on a
- * resource that does not yet exist). For optimistic-concurrency writes use
- * {@link UpdateParameters} / {@link RemoveParameters}.
+ * Parameters for `create`. ETag is intentionally absent: POST has no
+ * `If-Match` semantics on a resource that does not yet exist. For
+ * optimistic-concurrency writes use {@link UpdateParameters} /
+ * {@link RemoveParameters}.
  */
 export interface CreateParameters {
 	/** URL query parameters appended to the request */
@@ -90,7 +93,7 @@ export interface CreateParameters {
 	/** Change set ID for grouping changes within a deferred group */
 	changeSetId?: string;
 	/** Binding context for relative path resolution */
-	context?: object;
+	context?: Context;
 }
 
 /**
@@ -147,6 +150,21 @@ export interface V2ODataError {
 	headers?: Record<string, string>;
 }
 
+/** The HTTP method a function import is called with. */
+const methodOf = (parameters: FunctionParameters | undefined): HTTPMethod =>
+	parameters?.httpMethod ?? HTTPMethod.GET;
+
+/** The rejection when `contextCreated` reports that no function import matches name and method. */
+function noFunctionImport(
+	caller: string,
+	functionName: string,
+	parameters: FunctionParameters | undefined,
+): V2ODataError {
+	return {
+		message: `${caller}("${functionName}"): no function import with HTTP method ${methodOf(parameters)} in metadata`,
+	};
+}
+
 /**
  * Promise-based wrapper around OData V2 model operations (read, create, update,
  * remove, callFunction). Converts the callback-style API into Promises for
@@ -188,39 +206,19 @@ class ODataV2ModelPromisifier extends BaseObject {
 	}
 
 	/**
-	 * Why this exists, not just `new Promise(...).then(this._model.read(...))`:
+	 * Shared lifecycle of every entry point: registers the call, waits on
+	 * the metadata gate, then runs `runRequest` and keeps its abort handle.
 	 *
-	 * - V2 reads issued before metadata is loaded behave inconsistently, so
-	 *   every entry point must wait on `metadataLoaded(true)` first.
-	 * - A call still waiting on the gate has no V2 handle to abort, so
-	 *   `destroy()` must reject the wrapper Promise itself. It rejects
-	 *   before calling `handle.abort()`, because V2's abort synchronously
-	 *   fires the `error` callback with a generic aborted error that would
-	 *   otherwise win over the named destroy Error.
-	 * - `success` / `error` / `submitChanges.error` / `contextCreated` can
-	 *   race; we need first-wins settle plus pending-set bookkeeping that
-	 *   doesn't grow unboundedly.
-	 *
-	 * Centralising those three concerns here keeps the six entry points
-	 * trivial.
-	 *
-	 * Per-call cost: V2 caches the metadata Promise on the model, so after
-	 * the first load `metadataLoaded(true)` returns the same already-resolved
-	 * Promise. Each call costs one microtask, no network.
-	 *
-	 * Wraps the metadata gate, pending-handle registration, and Promise
-	 * lifecycle that every entry point shares. The pending entry is
-	 * registered before the gate so `destroy()` can reject a consumer
-	 * Promise that is still waiting for metadata; the in-flight metadata
-	 * fetch on the V2 model itself is owned by the model and continues,
-	 * but the post-gate continuation short-circuits via the `_destroyed`
-	 * guard. Once metadata resolves, calls `runRequest`, which issues the
-	 * V2 model call and returns its abort handle; the handle's `abort` is
-	 * then attached to the pending entry so `destroy()` can cancel the
-	 * underlying request. The `settle` object handed to `runRequest`
-	 * exposes auto-releasing `resolve` / `reject` callbacks; the first
-	 * invocation removes the entry from `_pendingHandles`, subsequent
-	 * ones are no-ops (native Promise idempotence covers ordering races).
+	 * - V2 requests issued before metadata is loaded behave inconsistently,
+	 *   so every call waits on `metadataLoaded(true)` first.
+	 * - The call is registered before the gate, so `destroy()` can reject a
+	 *   Promise that is still waiting for metadata and has no V2 handle yet.
+	 *   After the gate, a destroyed helper issues no request.
+	 * - `destroy()` rejects before it calls `abort()`: V2's abort fires the
+	 *   `error` callback synchronously with a generic aborted error.
+	 * - `success`, `error`, `submitChanges.error` and `contextCreated` can
+	 *   race. `settle` is first-wins and removes the call from
+	 *   `_pendingHandles` on its first use.
 	 */
 	private _gatedExec<T>(label: string, runRequest: (settle: Settle<T>) => unknown): Promise<T> {
 		if (this._destroyed) {
@@ -305,7 +303,11 @@ class ODataV2ModelPromisifier extends BaseObject {
 			entry.reject(
 				new Error(`ODataV2ModelPromisifier destroyed; aborted in-flight ${entry.label}`),
 			);
-			entry.abort?.();
+			try {
+				entry.abort?.();
+			} catch {
+				// UI5 1.132+ throws while a 503 Retry-After is pending; the request then completes unobserved.
+			}
 		}
 
 		const deferredGroups = this._model.getDeferredGroups();
@@ -321,7 +323,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 	/**
 	 * Reads data from the OData service and checks the response with `parse`.
 	 *
-	 * The resolved type is inferred from `parse`. A {@link StandardSchemaV1}
+	 * The resolved type is inferred from `parse`. A Standard Schema
 	 * (Zod, Valibot, ArkType, ...) is validated and rejects with
 	 * {@link SchemaValidationError}; a function's return value is used as is,
 	 * and whatever it throws becomes the rejection.
@@ -538,25 +540,19 @@ class ODataV2ModelPromisifier extends BaseObject {
 		parameters?: FunctionParameters & { parse?: Parser },
 	): Promise<unknown> {
 		const label = `callFunction ${functionName}`;
-		return this._gatedExec<unknown>(label, ({ resolve, reject }) => {
-			const method = parameters?.httpMethod ?? HTTPMethod.GET;
-			const handle = this._model.callFunction(functionName, {
-				method,
-				urlParameters: parameters?.urlParameters,
-				groupId: parameters?.groupId,
-				headers: parameters?.headers,
-				eTag: parameters?.eTag,
-				refreshAfterChange: parameters?.refreshAfterChange,
-				changeSetId: parameters?.changeSetId,
-				success: successHandler({ resolve, reject }, label, parameters?.parse),
-				error: reject,
-			}) as { abort(): void; contextCreated?: () => Promise<Context> } | undefined;
+		return this._gatedExec<unknown>(label, (settle) => {
+			const handle = this._callFunction(
+				functionName,
+				parameters,
+				successHandler(settle, label, parameters?.parse),
+				settle.reject,
+			);
 
 			// V2 calls neither `success` nor `error` when the name lacks a
 			// leading slash (no handle returned) or when no function import
 			// matches name and method (only `contextCreated` rejects).
 			if (!handle) {
-				reject(
+				settle.reject(
 					new Error(
 						`ODataV2ModelPromisifier.callFunction: V2 callFunction returned no request handle for "${functionName}" (function name must start with "/").`,
 					),
@@ -564,23 +560,9 @@ class ODataV2ModelPromisifier extends BaseObject {
 				return handle;
 			}
 			handle.contextCreated?.().catch(() => {
-				const error: V2ODataError = {
-					message: `callFunction("${functionName}"): no function import with HTTP method ${method} in metadata`,
-				};
-				reject(error);
+				settle.reject(noFunctionImport("callFunction", functionName, parameters));
 			});
-
-			// Auto-submit if using the out-of-order batching group. Both this
-			// submit error and the callFunction.error above can settle the
-			// Promise; native Promise idempotence (via auto-releasing settle)
-			// guarantees first-wins, so a late submit error after callFunction
-			// success is a silent no-op.
-			if (parameters?.groupId === ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING) {
-				this._model.submitChanges({
-					groupId: ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
-					error: reject,
-				});
-			}
+			this._submitOutOfOrder(parameters, settle.reject);
 			return handle;
 		});
 	}
@@ -597,7 +579,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * is meaningless when there is no entity behind the result.
 	 *
 	 * Like {@link callFunction}, when `parameters.groupId` matches
-	 * {@link GROUP_ID_OUT_OF_ORDER_BATCHING} the deferred group is auto-submitted
+	 * {@link ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING} the deferred group is auto-submitted
 	 * so the call executes immediately.
 	 *
 	 * `result` is checked with `parse` and its type inferred from it; see
@@ -642,32 +624,22 @@ class ODataV2ModelPromisifier extends BaseObject {
 	): Promise<{ result: unknown; context: Context }> {
 		const label = `callFunctionWithContext ${functionName}`;
 		return this._gatedExec<{ result: unknown; context: Context }>(label, ({ resolve, reject }) => {
-			const method = parameters?.httpMethod ?? HTTPMethod.GET;
 			let context: Context | undefined;
-			const handle = this._model.callFunction(functionName, {
-				method,
-				urlParameters: parameters?.urlParameters,
-				groupId: parameters?.groupId,
-				headers: parameters?.headers,
-				eTag: parameters?.eTag,
-				refreshAfterChange: parameters?.refreshAfterChange,
-				changeSetId: parameters?.changeSetId,
-				success: (result: unknown) => {
-					if (result === undefined) {
-						const error: V2ODataError = {
-							message: `callFunctionWithContext("${functionName}"): backend returned no entity; use callFunction for void-returning functions`,
-						};
-						reject(error);
-						return;
-					}
-					// V2 resolves `contextCreated` before it queues the
-					// request, so `context` is set once a response arrives.
-					const withContext = (parsed: unknown) =>
-						resolve({ result: parsed, context: context as Context });
-					successHandler({ resolve: withContext, reject }, label, parameters?.parse)(result);
-				},
-				error: reject,
-			}) as { abort(): void; contextCreated?: () => Promise<Context> } | undefined;
+			const success = (result: unknown): void => {
+				if (result === undefined) {
+					const error: V2ODataError = {
+						message: `callFunctionWithContext("${functionName}"): backend returned no entity; use callFunction for void-returning functions`,
+					};
+					reject(error);
+					return;
+				}
+				// V2 resolves `contextCreated` before it queues the
+				// request, so `context` is set once a response arrives.
+				const withContext = (parsed: unknown) =>
+					resolve({ result: parsed, context: context as Context });
+				successHandler({ resolve: withContext, reject }, label, parameters?.parse)(result);
+			};
+			const handle = this._callFunction(functionName, parameters, success, reject);
 
 			const contextCreatedFn = handle?.contextCreated;
 			if (typeof contextCreatedFn !== "function") {
@@ -684,22 +656,47 @@ class ODataV2ModelPromisifier extends BaseObject {
 				(created) => {
 					context = created;
 				},
-				() => {
-					const error: V2ODataError = {
-						message: `callFunctionWithContext("${functionName}"): no function import with HTTP method ${method} in metadata`,
-					};
-					reject(error);
-				},
+				() => reject(noFunctionImport("callFunctionWithContext", functionName, parameters)),
 			);
-
-			if (parameters?.groupId === ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING) {
-				this._model.submitChanges({
-					groupId: ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
-					error: reject,
-				});
-			}
+			this._submitOutOfOrder(parameters, reject);
 			return handle;
 		});
+	}
+
+	/** Issues `model.callFunction` with the mapped parameters. */
+	private _callFunction(
+		functionName: string,
+		parameters: FunctionParameters | undefined,
+		success: (data: unknown) => void,
+		error: (reason: unknown) => void,
+	): FunctionHandle | undefined {
+		return this._model.callFunction(functionName, {
+			method: methodOf(parameters),
+			urlParameters: parameters?.urlParameters,
+			groupId: parameters?.groupId,
+			headers: parameters?.headers,
+			eTag: parameters?.eTag,
+			refreshAfterChange: parameters?.refreshAfterChange,
+			changeSetId: parameters?.changeSetId,
+			success,
+			error,
+		}) as FunctionHandle | undefined;
+	}
+
+	/**
+	 * Submits the out-of-order group right away when the call uses it. A submit
+	 * error and the call's own `error` can both settle; the first one wins.
+	 */
+	private _submitOutOfOrder(
+		parameters: FunctionParameters | undefined,
+		reject: (reason: unknown) => void,
+	): void {
+		if (parameters?.groupId === ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING) {
+			this._model.submitChanges({
+				groupId: ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
+				error: reject,
+			});
+		}
 	}
 }
 

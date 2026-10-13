@@ -13,3 +13,6 @@ docs/superpowers/
 .claude-scratch/
 .claude-review-screenshots/
 
+# Stryker mutation testing (packages/lib: npm run test:mutation)
+.stryker-tmp/
+packages/lib/reports/

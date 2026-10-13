@@ -60,6 +60,9 @@ export default {
 		"gridvis/dynamicgrid/GridEngine": {
 			title: "QUnit Tests for ui5.misc.util.gridvis.dynamicgrid.GridEngine",
 		},
+		"gridvis/dynamicgrid/GridEngine.behavior": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.dynamicgrid.GridEngine rule coverage",
+		},
 		"gridvis/dynamicgrid/GridEngine.fuzz": {
 			title: "QUnit Fuzz Tests for ui5.misc.util.gridvis.dynamicgrid.GridEngine",
 		},
@@ -98,6 +101,9 @@ export default {
 		},
 		"odata/ODataV2ModelPromisifier": {
 			title: "QUnit Tests for ui5.misc.util.odata.ODataV2ModelPromisifier",
+		},
+		"odata/ODataV2ModelPromisifier.realMetadata": {
+			title: "QUnit Tests for ui5.misc.util.odata.ODataV2ModelPromisifier against real $metadata",
 		},
 		"odata/ODataV4ModelHelper": {
 			title: "QUnit Tests for ui5.misc.util.odata.ODataV4ModelHelper",

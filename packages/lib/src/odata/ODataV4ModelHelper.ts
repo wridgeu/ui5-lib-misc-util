@@ -9,12 +9,17 @@ import { SchemaValidationError, runParser, type Parser, type ParserOutput } from
 export { SchemaValidationError };
 export type { Parser, ParserOutput } from "./Parse";
 
-/** Key property values in OData JSON format (Edm.Int64 / Decimal / Guid as strings). */
+/**
+ * Key property values of an entity, in OData JSON format: `Edm.Int64`,
+ * `Edm.Decimal` and `Edm.Guid` values are strings.
+ */
 export type EntityKey = Record<string, string | number | boolean>;
 
-/** An entity addressed by entity set name (no leading "/") and its complete key. */
+/** An entity addressed by its entity set and complete key. */
 export interface EntityTarget {
+	/** Entity set name as in $metadata, without a leading "/" (e.g. `"Products"`). */
 	entitySet: string;
+	/** Every key property of the entity type. A missing one rejects the call. */
 	key: EntityKey;
 }
 
@@ -24,52 +29,66 @@ type BindContextParameters = Omit<
 >;
 type BindListParameters = Omit<NonNullable<Parameters<ODataModel["bindList"]>[4]>, "$$groupId">;
 
-/** Reads use the model's default group. On an application (API) group they wait for a submit by someone else; use `$auto`/`$direct` models for helper reads. */
+/**
+ * Options for {@link ODataV4ModelHelper#requestObject}.
+ *
+ * Reads run on the model's default group. On an application (API) group they
+ * wait for someone else's `submitBatch`, so give the helper a model whose
+ * default group is `$auto` or `$direct`.
+ */
 export interface RequestObjectOptions {
-	/** Binding parameters ($select, $expand, custom query options). `$$groupId` is not supported. */
+	/** Binding parameters (`$select`, `$expand`, custom query options). `$$groupId` is not supported. */
 	parameters?: BindContextParameters;
 }
 
+/**
+ * Options for {@link ODataV4ModelHelper#requestList}. Reads run on the model's
+ * default group, as for {@link RequestObjectOptions}.
+ */
 export interface RequestListOptions {
-	/** Binding parameters ($select, $expand, $orderby, $filter, $$operationMode, custom query options). `$$groupId` is not supported. */
+	/**
+	 * Binding parameters (`$select`, `$expand`, `$orderby`, `$filter`,
+	 * `$$operationMode`, custom query options). `$$groupId` is not supported.
+	 */
 	parameters?: BindListParameters;
 	/** Needs `operationMode: Server` on the model or `$$operationMode` in `parameters`; UI5 throws otherwise. */
 	filters?: Filter | Filter[];
 	/** Same operation-mode requirement as `filters`. */
 	sorters?: Sorter | Sorter[];
-	/** First index. Default 0. */
+	/** Index of the first row. Default 0. */
 	start?: number;
 	/**
 	 * Number of rows, > 0. Default `Infinity` (not the model size limit of 100).
-	 * `@odata.nextLink` is not followed: a default (`Infinity`) read that the server pages rejects
-	 * instead of resolving a short result. Pass `start`/`length` to page explicitly.
+	 * `@odata.nextLink` is not followed: a default-length read that the server
+	 * pages rejects instead of resolving a short result. Pass `start`/`length`
+	 * to page explicitly.
 	 */
 	length?: number;
 }
 
 /**
- * Without `entity` the operation is unbound and `operation` is the ActionImport/FunctionImport name.
- * With `entity` it is bound and `operation` is its name, plain or namespace-qualified; a plain name
- * is looked up in the loaded $metadata among the operations bound to the entity's type; a qualified
- * name skips that search.
- * A trailing "(...)" is optional; the helper adds it.
- * Deliberately not offered: bIgnoreETag, strict handling, bReplaceWithRVC, $$inheritExpandSelect,
- * binding parameters on the operation binding.
+ * Options for {@link ODataV4ModelHelper#invoke}.
+ *
+ * Not supported: `bIgnoreETag`, strict handling, `bReplaceWithRVC`,
+ * `$$inheritExpandSelect` and binding parameters on the operation binding.
  */
 export interface InvokeOptions {
 	/**
-	 * Binding parameter of a bound operation.
-	 * EntityTarget: absolute path, no If-Match, no return value context.
-	 * V4 Context (already read): relative binding, sends its ETag, may yield a return value context.
-	 * Never destroyed by the helper; UI5 may patch it with the action result when the result is the same entity.
+	 * Binding parameter of a bound operation; omit for an unbound one.
+	 * - `EntityTarget`: absolute path, no `If-Match`, no return value context.
+	 * - V4 `Context` (already read): relative binding, sends its ETag, may yield
+	 *   a return value context. The helper never destroys it; UI5 may patch it
+	 *   with the result when the action returns the same entity.
 	 */
 	entity?: EntityTarget | Context;
-	/** Operation parameters, kept separate from the entity key. `undefined` values are skipped; `null` is sent. */
+	/** Operation parameters, kept apart from the entity key. `undefined` values are skipped; `null` is sent. */
 	parameters?: Record<string, unknown>;
 	/**
-	 * Passed to `invoke(groupId)`. When omitted, UI5 uses the Context's group for a Context `entity`,
-	 * otherwise the model's group; the helper records that effective group, so `submitBatch` covers the call either way.
-	 * On an API group the call settles only after `submitBatch(groupId)`.
+	 * Passed to UI5's `invoke(groupId)`. When omitted, UI5 uses the Context's
+	 * group for a Context `entity`, otherwise the model's group; the helper
+	 * records that effective group either way, so `submitBatch` covers the call.
+	 * On an application group the call settles only after `submitBatch(groupId)`.
+	 * `$stream` is not supported, passed or inherited.
 	 */
 	groupId?: string;
 }
@@ -79,10 +98,25 @@ type Pending = {
 	label: string;
 	groupId: string | undefined;
 	promise: Promise<unknown>;
+	/** Resolves once the call's UI5 request is enqueued, or the call failed before that. */
 	queued: Promise<void>;
 	reject(e: unknown): void;
 	markQueued(): void;
 };
+
+/** One overload of an action or function in the $metadata JSON (`ODataMetaModel#requestData`). */
+type Overload = {
+	$IsBound?: boolean;
+	$Parameter?: Array<{ $Type: string }>;
+	$ReturnType?: { $Type: string; $isCollection?: boolean };
+};
+
+/** The resolved operation: the name to put in the binding path and the overload that shapes the result. */
+type Operation = { name: string; overload: Overload | undefined };
+
+function fail(method: string, message: string): Error {
+	return new Error(`ODataV4ModelHelper.${method}: ${message}`);
+}
 
 /** The rejection for a call in flight at destroy. The request may still go out, so it does not say "aborted". */
 function destroyedError(label: string): Error {
@@ -94,17 +128,13 @@ function destroyedError(label: string): Error {
 }
 
 function checkAbsolute(path: string, method: string): void {
-	if (!path.startsWith("/")) {
-		throw new Error(`ODataV4ModelHelper.${method}: path must be absolute: ${path}`);
-	}
+	if (!path.startsWith("/")) throw fail(method, `path must be absolute: ${path}`);
 }
 
 /** Runtime guard for JavaScript callers; the parameter types already exclude `$$groupId`. */
 function rejectGroupId(parameters: object | undefined, method: string): void {
 	if ((parameters as { $$groupId?: unknown } | undefined)?.$$groupId !== undefined) {
-		throw new Error(
-			`ODataV4ModelHelper.${method}: $$groupId is not supported; reads use the model's default group`,
-		);
+		throw fail(method, "$$groupId is not supported; reads use the model's default group");
 	}
 }
 
@@ -112,22 +142,16 @@ function rejectGroupId(parameters: object | undefined, method: string): void {
 function operationName(operation: string, bound: boolean): string {
 	const name = operation.replace(/\(\.\.\.\)$/, "");
 	if (name === "" || name.includes("(") || name.includes("/")) {
-		throw new Error(`ODataV4ModelHelper.invoke: invalid operation name '${operation}'`);
+		throw fail("invoke", `invalid operation name '${operation}'`);
 	}
 	if (!bound && name.includes(".")) {
-		throw new Error(
-			`ODataV4ModelHelper.invoke: unbound operations are addressed by their ActionImport/FunctionImport name, not the qualified name, got '${operation}'`,
+		throw fail(
+			"invoke",
+			`unbound operations are addressed by their ActionImport/FunctionImport name, not the qualified name, got '${operation}'`,
 		);
 	}
 	return name;
 }
-
-/** One overload of an action or function in the $metadata JSON (`ODataMetaModel#requestData`). */
-type Overload = {
-	$IsBound?: boolean;
-	$Parameter?: Array<{ $Type: string }>;
-	$ReturnType?: { $Type: string; $isCollection?: boolean };
-};
 
 const isEntityTarget = (entity: EntityTarget | Context): entity is EntityTarget =>
 	"entitySet" in entity;
@@ -159,10 +183,11 @@ async function qualify(meta: ODataMetaModel, name: string, type: string): Promis
 		);
 	});
 	if (matches.length === 1) return matches[0];
-	throw new Error(
+	throw fail(
+		"invoke",
 		matches.length === 0
-			? `ODataV4ModelHelper.invoke: no operation '${name}' bound to ${type} in the loaded $metadata; check the name and the entity, or pass the namespace-qualified name for an operation from a referenced service`
-			: `ODataV4ModelHelper.invoke: '${name}' is ambiguous for ${type}: ${matches.join(", ")}; pass the namespace-qualified name`,
+			? `no operation '${name}' bound to ${type} in the loaded $metadata; check the name and the entity, or pass the namespace-qualified name for an operation from a referenced service`
+			: `'${name}' is ambiguous for ${type}: ${matches.join(", ")}; pass the namespace-qualified name`,
 	);
 }
 
@@ -177,8 +202,22 @@ async function qualify(meta: ODataMetaModel, name: string, type: string): Promis
  * `ODataV2ModelPromisifier`) types the result; without it the result is
  * `unknown`.
  *
+ * Reads always run on the model's default group and are never part of
+ * {@link #submitBatch}. Operations can be parked on an application group and
+ * sent together with `submitBatch`, which reports every failed call.
+ *
  * Wraps the model by composition and never destroys it. Component-scoped:
  * create in `Component.init()`, destroy in `Component.exit()`.
+ *
+ * @example
+ * const helper = new ODataV4ModelHelper(component.getModel() as ODataModel);
+ * const order = await helper.requestObject(
+ *   { entitySet: "Orders", key: { OrderID: 10248 } },
+ *   { parameters: { $select: "OrderID,ShipName" }, parse: Order },
+ * );
+ * void helper.invoke("Confirm", { entity: { entitySet: "Orders", key: { OrderID: 10248 } }, groupId: "save" });
+ * void helper.invoke("Confirm", { entity: { entitySet: "Orders", key: { OrderID: 10249 } }, groupId: "save" });
+ * await helper.submitBatch("save"); // rejects with an AggregateError of the failed calls' reasons
  *
  * @namespace ui5.misc.util.odata
  * @since 0.1.0
@@ -210,26 +249,18 @@ class ODataV4ModelHelper extends BaseObject {
 		label: string,
 		groupId: string | undefined,
 		parse: Parser | undefined,
-		work: (entry: Pending) => Promise<unknown>,
+		work: (markQueued: () => void) => Promise<unknown>,
 	): Promise<unknown> {
 		if (this._destroyed) {
 			return Promise.reject(new Error("ODataV4ModelHelper destroyed; rejected " + label));
 		}
-		let resolve!: (value: unknown) => void;
-		let reject!: (reason: unknown) => void;
-		const promise = new Promise<unknown>((res, rej) => {
-			resolve = res;
-			reject = rej;
-		});
-		let markQueued!: () => void;
-		const queued = new Promise<void>((res) => {
-			markQueued = res;
-		});
+		const { promise, resolve, reject } = Promise.withResolvers<unknown>();
+		const { promise: queued, resolve: markQueued } = Promise.withResolvers<void>();
 		const entry: Pending = { label, groupId, promise, queued, reject, markQueued };
 		this._pending.add(entry);
 		const settle = async (): Promise<void> => {
 			try {
-				const data = await work(entry);
+				const data = await work(markQueued);
 				markQueued();
 				if (this._destroyed) return;
 				resolve(parse === undefined ? data : await runParser(parse, data, label));
@@ -253,8 +284,9 @@ class ODataV4ModelHelper extends BaseObject {
 		const metaPath = "/" + target.entitySet;
 		const predicate = await this._model.requestKeyPredicate(metaPath, target.key);
 		if (predicate === undefined) {
-			throw new Error(
-				`ODataV4ModelHelper.${method}: incomplete key for ${target.entitySet}: got [${Object.keys(target.key).join(", ")}]`,
+			throw fail(
+				method,
+				`incomplete key for ${target.entitySet}: got [${Object.keys(target.key).join(", ")}]`,
 			);
 		}
 		return metaPath + predicate;
@@ -266,12 +298,24 @@ class ODataV4ModelHelper extends BaseObject {
 	 * @param target - An absolute entity path, or an entity set plus its key
 	 * @param options - Binding parameters and the `parse` step
 	 * @returns A promise resolving with the parsed entity
+	 *
+	 * @example
+	 * const product = await helper.requestObject(
+	 *   { entitySet: "Products", key: { ProductID: 1 } },
+	 *   { parameters: { $expand: "Category" }, parse: Product },
+	 * );
 	 */
 	public requestObject<P extends Parser>(
 		target: string | EntityTarget,
 		options: RequestObjectOptions & { parse: P },
 	): Promise<ParserOutput<P>>;
-	/** One-shot entity read. Without `parse` the result is `unknown`. */
+	/**
+	 * One-shot entity read. Without `parse` the result is `unknown`.
+	 *
+	 * @param target - An absolute entity path, or an entity set plus its key
+	 * @param options - Binding parameters
+	 * @returns A promise resolving with the cloned entity data
+	 */
 	public requestObject(
 		target: string | EntityTarget,
 		options?: RequestObjectOptions,
@@ -300,12 +344,26 @@ class ODataV4ModelHelper extends BaseObject {
 	 * @param path - An absolute collection path
 	 * @param options - Binding parameters, filters, sorters, paging and the `parse` step
 	 * @returns A promise resolving with the parsed rows
+	 *
+	 * @example
+	 * const products = await helper.requestList("/Products", {
+	 *   parameters: { $select: "ProductID,ProductName", $orderby: "ProductName" },
+	 *   start: 0,
+	 *   length: 20,
+	 *   parse: z.array(Product),
+	 * });
 	 */
 	public requestList<P extends Parser>(
 		path: string,
 		options: RequestListOptions & { parse: P },
 	): Promise<ParserOutput<P>>;
-	/** One-shot collection read. Without `parse` the result is `unknown[]`. */
+	/**
+	 * One-shot collection read. Without `parse` the result is `unknown[]`.
+	 *
+	 * @param path - An absolute collection path
+	 * @param options - Binding parameters, filters, sorters and paging
+	 * @returns A promise resolving with the plain row objects
+	 */
 	public requestList(path: string, options?: RequestListOptions): Promise<unknown[]>;
 	public requestList(
 		path: string,
@@ -316,7 +374,7 @@ class ODataV4ModelHelper extends BaseObject {
 			rejectGroupId(options?.parameters, "requestList");
 			const length = options?.length;
 			if (length !== undefined && !(length > 0)) {
-				throw new Error(`ODataV4ModelHelper.requestList: length must be > 0, got ${length}`);
+				throw fail("requestList", `length must be > 0, got ${length}`);
 			}
 			const binding = this._model.bindList(
 				path,
@@ -328,8 +386,9 @@ class ODataV4ModelHelper extends BaseObject {
 			try {
 				const contexts = await binding.requestContexts(options?.start ?? 0, length ?? Infinity);
 				if (length === undefined && !binding.isLengthFinal()) {
-					throw new Error(
-						`ODataV4ModelHelper.requestList: server-driven paging truncated the result of ${path} at ${contexts.length} rows; pass start/length to page`,
+					throw fail(
+						"requestList",
+						`server-driven paging truncated the result of ${path} at ${contexts.length} rows; pass start/length to page`,
 					);
 				}
 				// Unwrap before destroy: destroying the binding destroys its contexts.
@@ -341,19 +400,39 @@ class ODataV4ModelHelper extends BaseObject {
 	}
 
 	/**
-	 * Invokes an action or function, looked up in $metadata first. An entity or complex result resolves
-	 * as the object, a primitive or collection result is unwrapped from UI5's `{ value }`, and an
-	 * action without a return type (204) resolves `{}`.
+	 * Invokes an action or function after looking it up in $metadata.
+	 *
+	 * Without `entity` the operation is unbound and `operation` is its
+	 * ActionImport/FunctionImport name. With `entity` it is bound and
+	 * `operation` is its plain or namespace-qualified name; a plain name is
+	 * resolved among the loaded operations bound to the entity's type. A
+	 * trailing "(...)" is optional.
+	 *
+	 * An entity or complex result resolves as the object, a primitive or
+	 * collection result is unwrapped from UI5's `{ value }`, and an action
+	 * without a return type (204) resolves `{}`.
 	 *
 	 * @param operation - Import name (unbound), or plain or namespace-qualified name (bound)
 	 * @param options - Bound entity, operation parameters, group and the `parse` step
 	 * @returns A promise resolving with the parsed result
+	 *
+	 * @example
+	 * const total = await helper.invoke("GetOrderTotal", {
+	 *   entity: { entitySet: "Orders", key: { OrderID: 10248 } },
+	 *   parse: z.number(),
+	 * });
 	 */
 	public invoke<P extends Parser>(
 		operation: string,
 		options: InvokeOptions & { parse: P },
 	): Promise<ParserOutput<P>>;
-	/** Invokes an action or function. Without `parse` the result is `unknown`. */
+	/**
+	 * Invokes an action or function. Without `parse` the result is `unknown`.
+	 *
+	 * @param operation - Import name (unbound), or plain or namespace-qualified name (bound)
+	 * @param options - Bound entity, operation parameters and group
+	 * @returns A promise resolving with the result
+	 */
 	public invoke(operation: string, options?: InvokeOptions): Promise<unknown>;
 	public invoke(operation: string, options?: InvokeOptions & { parse?: Parser }): Promise<unknown> {
 		const entity = options?.entity;
@@ -361,26 +440,27 @@ class ODataV4ModelHelper extends BaseObject {
 		// The group UI5 will lock (ODataBinding#getGroupId): the Context's own group, else the
 		// model's. Taken before any await, so a submitBatch right after this call covers it.
 		const groupId = options?.groupId ?? parent?.getGroupId() ?? this._model.getGroupId();
-		return this._run(`invoke ${operation}`, groupId, options?.parse, async (entry) => {
-			const resolved = await this._operation(
-				operationName(operation, entity !== undefined),
-				entity,
-			);
-			if (this._destroyed) return undefined;
-			let path = `/${resolved.name}(...)`;
-			if (parent) {
-				path = `${resolved.name}(...)`;
-			} else if (entity !== undefined && isEntityTarget(entity)) {
-				path = `${await this._entityPath(entity, "invoke")}/${resolved.name}(...)`;
-				if (this._destroyed) return undefined;
+		return this._run(`invoke ${operation}`, groupId, options?.parse, async (markQueued) => {
+			if (groupId === "$stream") {
+				throw fail(
+					"invoke",
+					"the $stream group is not supported; pass another groupId (a Context entity's group is used when omitted)",
+				);
 			}
+			const name = operationName(operation, entity !== undefined);
+			const resolved =
+				entity === undefined
+					? await this._unboundOperation(name)
+					: await this._boundOperation(name, entity);
+			const path = await this._operationPath(resolved.name, entity);
+			if (this._destroyed) return undefined;
 			const binding = this._model.bindContext(path, parent);
 			try {
 				for (const [key, value] of Object.entries(options?.parameters ?? {})) {
 					if (value !== undefined) binding.setParameter(key, value);
 				}
 				const invoked = binding.invoke(options?.groupId);
-				entry.markQueued();
+				markQueued();
 				const rvc = await invoked;
 				// Read before destroy: destroying the binding also destroys the RVC.
 				const data: unknown = await (rvc ?? binding).requestObject();
@@ -392,32 +472,28 @@ class ODataV4ModelHelper extends BaseObject {
 		});
 	}
 
-	/**
-	 * Looks the operation up in $metadata: the name to bind (the import name when unbound, the
-	 * qualified name when bound) and the overload whose return type shapes the result.
-	 */
-	private async _operation(
-		name: string,
-		entity: EntityTarget | Context | undefined,
-	): Promise<{ name: string; overload: Overload | undefined }> {
+	/** Resolves an ActionImport/FunctionImport to its unbound overload. */
+	private async _unboundOperation(name: string): Promise<Operation> {
 		const meta = this._model.getMetaModel();
-		if (entity === undefined) {
-			const imported = (await meta.requestObject("/" + name)) as
-				| { $Action?: string; $Function?: string }
-				| undefined;
-			const qualified = imported?.$Action ?? imported?.$Function;
-			if (qualified === undefined) {
-				throw new Error(
-					`ODataV4ModelHelper.invoke: no ActionImport or FunctionImport '${name}' in $metadata`,
-				);
-			}
-			const overloads = (await meta.requestObject("/" + qualified)) as Overload[] | undefined;
-			return { name, overload: overloads?.find((overload) => !overload.$IsBound) };
+		const imported = (await meta.requestObject("/" + name)) as
+			| { $Action?: string; $Function?: string }
+			| undefined;
+		const qualified = imported?.$Action ?? imported?.$Function;
+		if (qualified === undefined) {
+			throw fail("invoke", `no ActionImport or FunctionImport '${name}' in $metadata`);
 		}
+		const overloads = (await meta.requestObject("/" + qualified)) as Overload[] | undefined;
+		return { name, overload: overloads?.find((overload) => !overload.$IsBound) };
+	}
+
+	/** Resolves a plain or qualified bound name to the qualified name and its overload for the entity's type. */
+	private async _boundOperation(name: string, entity: EntityTarget | Context): Promise<Operation> {
+		const meta = this._model.getMetaModel();
 		const metaPath = isEntityTarget(entity)
 			? "/" + entity.entitySet
 			: meta.getMetaPath(entity.getPath());
-		const type = (await meta.requestObject(metaPath + "/$Type")) as string;
+		const type = (await meta.requestObject(metaPath + "/$Type")) as string | undefined;
+		if (type === undefined) throw fail("invoke", `no entity type at ${metaPath} in $metadata`);
 		const key = `${type}/${name}`;
 		let qualified = name.includes(".") ? name : this._qualified.get(key);
 		if (qualified === undefined) {
@@ -427,29 +503,48 @@ class ODataV4ModelHelper extends BaseObject {
 		const overloads = (await meta.requestObject("/" + qualified)) as Overload[] | undefined;
 		const overload = overloads?.find((candidate) => isBoundTo(candidate, type));
 		if (overload === undefined) {
-			throw new Error(`ODataV4ModelHelper.invoke: '${qualified}' has no overload bound to ${type}`);
+			throw fail("invoke", `'${qualified}' has no overload bound to ${type}`);
 		}
 		return { name: qualified, overload };
 	}
 
+	/** Binding path: absolute for unbound and EntityTarget-bound calls, relative to a Context otherwise. */
+	private async _operationPath(
+		name: string,
+		entity: EntityTarget | Context | undefined,
+	): Promise<string> {
+		if (entity === undefined) return `/${name}(...)`;
+		if (!isEntityTarget(entity)) return `${name}(...)`;
+		return `${await this._entityPath(entity, "invoke")}/${name}(...)`;
+	}
+
 	/**
-	 * Submits an application group. Waits until every helper `invoke` still pending in that group at this
-	 * moment has enqueued its request, then calls `model.submitBatch`. Resolves when all those calls succeed.
-	 * Rejects with the UI5 error if the whole $batch fails, or with an AggregateError of the failed calls.
-	 * Not covered: helper calls that already settled before this call (they reject on their own promise),
-	 * helper reads, and other requests in the group (control PATCHes, create), which are submitted but not aggregated.
+	 * Submits an application group and reports every helper call in it.
+	 *
+	 * Waits until each helper `invoke` still pending in `groupId` at this moment
+	 * has enqueued its request, then calls `model.submitBatch(groupId)`.
 	 * A call that a previous submit left unsettled is aggregated again.
 	 *
+	 * Not covered: helper calls that already settled (they reject on their own
+	 * promise), helper reads, and other requests in the group (control PATCHes,
+	 * creates), which are submitted but not aggregated.
+	 *
 	 * @param groupId - The application group to submit
+	 * @returns A promise that resolves when every covered call succeeded. It
+	 *   rejects with UI5's error when the whole $batch fails, otherwise with an
+	 *   `AggregateError` of the failed calls' reasons, and with a "destroyed"
+	 *   error when `destroy()` runs before the batch settles.
 	 */
 	public async submitBatch(groupId: string): Promise<void> {
 		if (this._destroyed) throw destroyedError(`submitBatch ${groupId}`);
 		const calls = [...this._pending].filter((e) => e.groupId === groupId);
-		for (const e of calls) e.promise.catch(() => {}); // handled even if destroy() makes us throw before allSettled
-		await Promise.all(calls.map((e) => e.queued)); // each UI5 request is enqueued (or the call already failed)
+		// Handled up front: destroy() may make us throw before allSettled attaches.
+		for (const e of calls) e.promise.catch(() => {});
+		await Promise.all(calls.map((e) => e.queued));
 		if (this._destroyed) throw destroyedError(`submitBatch ${groupId}`);
 		const [batch, ...results] = await Promise.allSettled([
-			(async () => this._model.submitBatch(groupId))(), // sync throw ($direct, invalid id) becomes a rejection; handlers still attach to every call
+			// The async wrapper turns a sync throw ($direct, invalid id) into a rejection.
+			(async () => this._model.submitBatch(groupId))(),
 			...calls.map((e) => e.promise),
 		]);
 		if (this._destroyed) throw destroyedError(`submitBatch ${groupId}`);

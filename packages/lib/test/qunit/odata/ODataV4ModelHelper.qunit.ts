@@ -75,6 +75,8 @@ interface MockOptions {
 	imports?: Record<string, object | undefined>;
 	/** Holds every metamodel request open until it resolves. */
 	metaGate?: Promise<void>;
+	/** Entity sets the metamodel does not know: their `$Type` resolves `undefined`, as UI5's does. */
+	unknownSets?: string[];
 }
 
 interface OperationOverload {
@@ -99,7 +101,10 @@ const makeMetaModel = (options: MockOptions) => ({
 	getMetaPath: (path: string) => path.replace(/\([^)]*\)/g, ""),
 	requestObject: async (path: string): Promise<unknown> => {
 		await options.metaGate;
-		if (path.endsWith("/$Type")) return "ns." + path.split("/")[1];
+		if (path.endsWith("/$Type")) {
+			const set = path.split("/")[1];
+			return options.unknownSets?.includes(set) ? undefined : "ns." + set;
+		}
 		const name = path.slice(1);
 		if (name.includes(".")) return options.operations?.[name] ?? DEFAULT_OVERLOADS;
 		if (options.imports && name in options.imports) return options.imports[name];
@@ -665,6 +670,25 @@ QUnit.test("groupId is forwarded to invoke", async (assert) => {
 	assert.ok(h.log.includes("invoke g"), "invoke g");
 });
 
+QUnit.test("the $stream group rejects before binding, passed or inherited", async (assert) => {
+	const h = makeMockModel();
+	const helper = new ODataV4ModelHelper(h.model);
+
+	const passed = messageOf(
+		await rejectionOf(assert, helper.invoke("GetX", { groupId: "$stream" })),
+	);
+	const inherited = messageOf(
+		await rejectionOf(
+			assert,
+			helper.invoke(NS_OP, { entity: asContext(makeParentContext("$stream")) }),
+		),
+	);
+
+	assert.ok(passed.includes("$stream"), `passed (got: ${passed})`);
+	assert.ok(inherited.includes("$stream"), `inherited from the Context (got: ${inherited})`);
+	assert.strictEqual(h.contextBindings.length, 0, "no binding created");
+});
+
 QUnit.test("a return value context is read instead of the binding", async (assert) => {
 	const rvc = { requestObject: () => Promise.resolve({ from: "rvc" }) };
 	const h = makeMockModel({
@@ -802,6 +826,24 @@ QUnit.test("a qualified name without an overload for the entity's type rejects",
 	);
 	assert.strictEqual(h.contextBindings.length, 0, "no binding created");
 });
+
+QUnit.test(
+	"an unknown entity set rejects naming the set, not an undefined type",
+	async (assert) => {
+		const h = makeMockModel({ unknownSets: ["Nope"] });
+		const helper = new ODataV4ModelHelper(h.model);
+		const entity = { entitySet: "Nope", key: { ID: "1" } };
+
+		for (const operation of ["Lock", "a.Lock"]) {
+			const error = messageOf(await rejectionOf(assert, helper.invoke(operation, { entity })));
+			assert.ok(
+				error.includes("/Nope") && !error.includes("undefined"),
+				`${operation} (got: ${error})`,
+			);
+		}
+		assert.strictEqual(h.contextBindings.length, 0, "no binding created");
+	},
+);
 
 QUnit.test("an unknown import rejects before binding", async (assert) => {
 	const h = makeMockModel({ imports: { Missing: undefined } });

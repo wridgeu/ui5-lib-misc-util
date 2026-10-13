@@ -1,0 +1,12 @@
+{
+	"$schema": "../../node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+	"commandRunner": {
+		"command": "node --import ./test/fuzz/register.mjs --experimental-strip-types --no-warnings ./test/fuzz/run-engine-qunit.mjs"
+	},
+	"timeoutMS": 15000,
+	"coverageAnalysis": "off",
+	"plugins": ["@stryker-mutator/*", "./test/mutation/ignore-logging.mjs"],
+	"ignorers": ["logging"],
+	"mutate": ["src/gridvis/dynamicgrid/GridEngine.ts"],
+	"ignorePatterns": ["dist"]
+}

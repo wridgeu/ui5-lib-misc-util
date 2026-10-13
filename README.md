@@ -144,6 +144,16 @@ npm test           # run QUnit tests via WDIO
 
 The test runner pins a fixed Chrome-for-Testing version (`browserVersion` in `packages/lib/test/wdio-qunit.conf.ts`), so tests do not depend on the locally installed Chrome. On first run, WDIO downloads the matching browser + driver (~150 MB) into its cache; subsequent runs reuse it.
 
+The `DynamicGrid` layout engine (`GridEngine.ts`) also runs under plain Node, without a browser, which makes it cheap to mutation-test:
+
+```bash
+cd packages/lib
+npm run test:engine    # GridEngine QUnit files under Node (no browser)
+npm run test:mutation  # Stryker on GridEngine.ts; report in reports/mutation/mutation.html
+```
+
+`test:mutation` takes minutes, so it is a manual check, not part of `npm test` or `npm run check`.
+
 ### Quality checks
 
 ```bash

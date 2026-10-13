@@ -358,7 +358,6 @@ interface Context {
 	gapRules: Record<string, GapRule>;
 	colFilledSet: Record<string, boolean>;
 	noneFilledSet: Record<string, boolean>;
-	rowFilledSet: Record<string, boolean>;
 	// Tracks cells claimed by a prior absent item (any fillDirection).
 	// Used by Phase 0 to reject overlapping absent declarations while still
 	// allowing absent items to redundantly overlap a present footprint
@@ -369,7 +368,6 @@ interface Context {
 	rejected: Set<number>;
 
 	customY: Record<string, RectPos>;
-	colFilledCols: Record<number, boolean>;
 	colFilledColsList: number[];
 
 	colCoverage: Record<string, boolean>;
@@ -470,12 +468,10 @@ function _createContext(maxCols: number, maxRows: number): Context {
 		gapRules: {},
 		colFilledSet: {},
 		noneFilledSet: {},
-		rowFilledSet: {},
 		absentClaimed: {},
 		rejected: new Set(),
 
 		customY: {},
-		colFilledCols: {},
 		colFilledColsList: [],
 
 		colCoverage: {},
@@ -497,21 +493,13 @@ function _indexItems(ctx: Context, items: readonly EngineItem[]): void {
 		}
 	}
 
-	for (const k in ctx.presentByCol) {
-		ctx.presentByCol[k].sort((a, b) => a.gridY - b.gridY);
-	}
-	for (const k in ctx.presentByRow) {
-		ctx.presentByRow[k].sort(_sortByGridX);
-	}
-
 	_fillDefaultGapRules(ctx);
 
 	if (ctx.trace) {
 		const nCol = Object.keys(ctx.colFilledSet).length;
 		const nNone = Object.keys(ctx.noneFilledSet).length;
-		const nRow = Object.keys(ctx.rowFilledSet).length;
 		Log.trace(
-			`Phase 0: ${items.length} items -> ${ctx.presentItems.length} present, ${nCol} col-fill, ${nRow} row-fill, ${nNone} none`,
+			`Phase 0: ${items.length} items -> ${ctx.presentItems.length} present, ${nCol} col-fill, ${nNone} none`,
 			`${ctx.maxCols}x${ctx.maxRows} grid`,
 			COMPONENT,
 		);
@@ -708,7 +696,6 @@ function _classifyAbsent(
 			ctx.gapRules[k] = rule;
 			ctx.absentClaimed[k] = true;
 			if (dir === "Column") ctx.colFilledSet[k] = true;
-			if (dir === "Row") ctx.rowFilledSet[k] = true;
 		}
 }
 
@@ -744,12 +731,11 @@ function _resolveColumnFill(ctx: Context): void {
 		if (!gapRowSet) continue;
 
 		const colBins = ctx.presentByCol[col];
-		if (!colBins || colBins.length === 0) {
+		if (!colBins) {
 			_markUnabsorbedColGaps(ctx, col, gapRowSet);
 			continue;
 		}
 
-		ctx.colFilledCols[col] = true;
 		ctx.colFilledColsList.push(col);
 
 		const entries = _buildColumnEntries(ctx, col, colBins, gapRowSet);
@@ -785,16 +771,15 @@ function _markUnabsorbedColGaps(
 
 /**
  * Distributes each segment's bins over the segment's height. A bin spanning
- * more than one column is an anchor: it keeps its natural position and splits
- * the segment around itself, so the proportional pass only sees single-column
- * runs.
+ * more than one column is an anchor: it gets no placement (so it keeps its
+ * natural position) and splits the segment around itself, so the proportional
+ * pass only sees single-column runs.
  */
 function _placeColumnSegments(segments: readonly Segment[], rowH: number): Placement[] {
 	const placements: Placement[] = [];
 	for (let si = 0; si < segments.length; si++) {
 		const seg = segments[si];
 		const subSegments: Segment[] = [];
-		const anchorPlacements: Placement[] = [];
 		let curBins: ColumnBinEntry[] = [];
 		let curStartIdx = seg.startIdx;
 		for (let bi = 0; bi < seg.bins.length; bi++) {
@@ -807,11 +792,6 @@ function _placeColumnSegments(segments: readonly Segment[], rowH: number): Place
 						endIdx: bin.item.gridY,
 					});
 				}
-				anchorPlacements.push({
-					entry: bin,
-					pos: (bin.item.gridY - 1) * rowH,
-					size: (bin.item.spanY || 1) * rowH,
-				});
 				curBins = [];
 				curStartIdx = bin.item.gridY + (bin.item.spanY || 1);
 			} else {
@@ -827,7 +807,6 @@ function _placeColumnSegments(segments: readonly Segment[], rowH: number): Place
 		}
 		const subPlacements = _distributeProportional(subSegments, rowH, (e) => e.item.spanY || 1);
 		for (let p = 0; p < subPlacements.length; p++) placements.push(subPlacements[p]);
-		for (let p = 0; p < anchorPlacements.length; p++) placements.push(anchorPlacements[p]);
 	}
 	return placements;
 }
@@ -883,8 +862,6 @@ function _buildColumnEntries(
 		if (bin) {
 			entries.push({ kind: "bin", item: bin, idx: r });
 			r += (bin.spanY || 1) - 1;
-		} else if (_isColumnBarrier(ctx, col, r)) {
-			entries.push({ kind: "spacer", idx: r });
 		} else if (gapRowSet[r] && ctx.occupied[_key(col, r)]) {
 			entries.push({ kind: "spacer", idx: r });
 		} else if (!gapRowSet[r]) {
@@ -894,11 +871,6 @@ function _buildColumnEntries(
 	return entries;
 }
 
-function _isColumnBarrier(ctx: Context, col: number, row: number): boolean {
-	const k = _key(col, row);
-	return !!(ctx.noneFilledSet[k] || ctx.rowFilledSet[k]);
-}
-
 // ----------------------------------------------------------
 //  Coverage: which rows does each column-filled cell cover?
 // ----------------------------------------------------------
@@ -906,8 +878,7 @@ function _isColumnBarrier(ctx: Context, col: number, row: number): boolean {
 function _buildColumnCoverage(ctx: Context): void {
 	for (let i = 0; i < ctx.colFilledColsList.length; i++) {
 		const col = ctx.colFilledColsList[i];
-		const bins = ctx.presentByCol[col];
-		if (bins) _coverColumnBins(ctx, col, bins);
+		_coverColumnBins(ctx, col, ctx.presentByCol[col]);
 		_markBlockedColGaps(ctx, col);
 	}
 
@@ -990,7 +961,7 @@ function _resolveRowFill(ctx: Context): void {
 
 		const spanAbove = _findSpanAbove(ctx, row);
 
-		const counts = _countRowOccupancy(ctx, row, flex, spanAbove);
+		const counts = _countRowOccupancy(ctx, row, flex);
 
 		if (!counts.hasMissing && spanAbove.length === 0) {
 			_placeRowNaturally(ctx, row, flex);
@@ -1092,7 +1063,6 @@ function _countRowOccupancy(
 	ctx: Context,
 	row: number,
 	flex: EngineItem[],
-	spanAbove: SpanAbove[],
 ): { hasMissing: boolean } {
 	let numCoveredCols = 0;
 	for (let i = 0; i < ctx.colFilledColsList.length; i++) {
@@ -1102,9 +1072,6 @@ function _countRowOccupancy(
 	let occFlex = 0;
 	for (let i = 0; i < flex.length; i++) occFlex += flex[i].spanX || 1;
 
-	let occSpan = 0;
-	for (let i = 0; i < spanAbove.length; i++) occSpan += spanAbove[i].bin.spanX || 1;
-
 	let occNone = 0;
 	for (let c = 1; c <= ctx.maxCols; c++) {
 		const k = _key(c, row);
@@ -1112,7 +1079,7 @@ function _countRowOccupancy(
 	}
 
 	const flexCols = ctx.maxCols - numCoveredCols;
-	return { hasMissing: occFlex + occSpan + occNone < flexCols };
+	return { hasMissing: occFlex + occNone < flexCols };
 }
 
 function _buildRowSpacers(ctx: Context, row: number): SpacerInfo {
@@ -1196,8 +1163,7 @@ function _growNeighborWidths(
 ): void {
 	const colW = ctx.colW;
 	for (let c = 1; c <= ctx.maxCols; c++) {
-		if (spacerCols[c] || ctx.colCoverage[_key(c, row)]) continue;
-		if (flexCoverage[c]) continue;
+		if (spacerCols[c] || flexCoverage[c]) continue;
 		const rule = ctx.gapRules[_key(c, row)];
 		if (!rule || rule.direction !== "Row") continue;
 
@@ -1417,7 +1383,7 @@ function _markUnabsorbedRowGaps(ctx: Context, row: number, positionedItems: Engi
 		const k = _key(c, row);
 		const rule = ctx.gapRules[k];
 		if (!rule || rule.direction !== "Row") continue;
-		if (ctx.colCoverage[k] || ctx.noneFilledSet[k] || ctx.unabsorbedColGaps[k]) continue;
+		if (ctx.colCoverage[k]) continue;
 
 		const gapL = (c - 1) * ctx.colW;
 		const gapR = c * ctx.colW;

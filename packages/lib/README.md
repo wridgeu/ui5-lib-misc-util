@@ -1124,6 +1124,7 @@ With [`MessageHandler.attachToModel`](#attaching-to-a-messageprocessor) on the V
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `groupId` on reads (batched reads) | UI5 reads take their group lock only after an await, so `submitBatch` cannot wait for them: the batch could go out without the read, which would then wait for a submit that never comes. |
 | Loading the ETag internally        | It needs an extra read first, and on an application group that read waits for the very submit the caller is about to make. Pass an already-read V4 `Context` as `entity` instead.         |
+| `$stream` group on `invoke`        | UI5 resolves a raw response there, not an OData value. `invoke` rejects it whether passed as `groupId` or inherited from a Context `entity`.                                              |
 
 ### focus
 

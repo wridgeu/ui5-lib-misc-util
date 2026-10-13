@@ -146,9 +146,12 @@ When extracting modules for a UI5 version older than an API's **Since** value, r
 | `ODataModel#requestKeyPredicate`         | hand-built predicate via `ODataUtils.formatLiteral` + `encodeURIComponent`  | 1.107 |
 | `ODataListBinding#requestContexts`       | none                                                                        | 1.70  |
 | `ODataContextBinding#requestObject`      | `getBoundContext().requestObject()`                                         | 1.69  |
-| `Context#getGroupId`                     | `context.getBinding().getGroupId()`                                         | 1.81  |
-| `ODataMetaModel#getMetaPath`             | none (strip key predicates from the path by hand)                           | 1.63  |
+| `Context#getGroupId`                     | none (read the binding's `$$groupId`, else `model.getGroupId()`)            | 1.81  |
+| `ODataMetaModel#getMetaPath`             | none (strip key predicates from the path by hand)                           | 1.81  |
+| V2 `ODataModel#metadataLoaded(true)`     | `metadataLoaded()` plus `attachMetadataFailed` (no reject on failure)       | 1.79  |
 | `ODataMetaModel#requestData`             | none                                                                        | 1.59  |
+
+`ODataContextBinding#invoke` is the only API that keeps `ODataV4ModelHelper` off releases below 1.123: `requestObject`, `requestList` and `submitBatch` run there unchanged, `invoke` rejects until the call is switched to `execute`. `ODataV2ModelPromisifier` runs on 1.118 unchanged.
 
 ## Internal API Dependencies
 
