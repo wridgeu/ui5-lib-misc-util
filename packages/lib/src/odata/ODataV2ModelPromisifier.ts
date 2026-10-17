@@ -40,7 +40,7 @@ function successHandler(
 }
 
 /** What V2 `callFunction` returns when it accepted the call. */
-type FunctionHandle = { abort(): void; contextCreated?: () => Promise<Context> };
+type FunctionHandle = { abort(): void; contextCreated: () => Promise<Context> };
 
 /** HTTP methods supported by OData function imports. */
 export type HTTPMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -165,6 +165,13 @@ function noFunctionImport(
 	};
 }
 
+/** The rejection when V2 `callFunction` returns no handle, which it does only for a relative name. */
+function noHandle(caller: string, functionName: string): Error {
+	return new Error(
+		`ODataV2ModelPromisifier.${caller}: V2 callFunction returned no request handle for "${functionName}" (function name must start with "/").`,
+	);
+}
+
 /**
  * Promise-based wrapper around OData V2 model operations (read, create, update,
  * remove, callFunction). Converts the callback-style API into Promises for
@@ -197,10 +204,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 	private _metadataGate(): Promise<unknown> {
 		return this._model.metadataLoaded(true).catch((reason: unknown) => {
 			const detail = reason instanceof Error ? reason.message : String(reason);
-			const error: V2ODataError = {
-				message: `metadata load failed: ${detail}`,
-				statusCode: undefined,
-			};
+			const error: V2ODataError = { message: `metadata load failed: ${detail}` };
 			throw error;
 		});
 	}
@@ -240,11 +244,13 @@ class ODataV2ModelPromisifier extends BaseObject {
 			};
 			const pending: PendingHandle = { label, reject: settle.reject };
 			this._pendingHandles.add(pending);
-			this._metadataGate().then(() => {
-				if (done || this._destroyed) return;
-				const handle = runRequest(settle) as { abort?: () => void } | undefined;
-				if (!done && handle?.abort) pending.abort = handle.abort.bind(handle);
-			}, settle.reject);
+			this._metadataGate()
+				.then(() => {
+					if (done || this._destroyed) return;
+					const handle = runRequest(settle) as { abort?: () => void } | undefined;
+					if (!done && handle?.abort) pending.abort = handle.abort.bind(handle);
+				})
+				.catch(settle.reject);
 		});
 	}
 
@@ -295,11 +301,8 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 */
 	public override destroy(): void {
 		this._destroyed = true;
-		// Snapshot and clear up front so the set ends empty even if one of the
-		// rejections throws; each entry's own self-removal then no-ops.
-		const inFlight = [...this._pendingHandles];
-		this._pendingHandles.clear();
-		for (const entry of inFlight) {
+		// Each reject() removes its own entry, which Set iteration tolerates.
+		for (const entry of this._pendingHandles) {
 			entry.reject(
 				new Error(`ODataV2ModelPromisifier destroyed; aborted in-flight ${entry.label}`),
 			);
@@ -552,14 +555,10 @@ class ODataV2ModelPromisifier extends BaseObject {
 			// leading slash (no handle returned) or when no function import
 			// matches name and method (only `contextCreated` rejects).
 			if (!handle) {
-				settle.reject(
-					new Error(
-						`ODataV2ModelPromisifier.callFunction: V2 callFunction returned no request handle for "${functionName}" (function name must start with "/").`,
-					),
-				);
+				settle.reject(noHandle("callFunction", functionName));
 				return handle;
 			}
-			handle.contextCreated?.().catch(() => {
+			handle.contextCreated().catch(() => {
 				settle.reject(noFunctionImport("callFunction", functionName, parameters));
 			});
 			this._submitOutOfOrder(parameters, settle.reject);
@@ -641,18 +640,13 @@ class ODataV2ModelPromisifier extends BaseObject {
 			};
 			const handle = this._callFunction(functionName, parameters, success, reject);
 
-			const contextCreatedFn = handle?.contextCreated;
-			if (typeof contextCreatedFn !== "function") {
-				reject(
-					new Error(
-						`ODataV2ModelPromisifier.callFunctionWithContext: V2 callFunction did not return a contextCreated Promise for "${functionName}".`,
-					),
-				);
+			if (!handle) {
+				reject(noHandle("callFunctionWithContext", functionName));
 				return handle;
 			}
 			// V2 rejects `contextCreated` without calling `error` when no
 			// function import matches name and method.
-			contextCreatedFn().then(
+			handle.contextCreated().then(
 				(created) => {
 					context = created;
 				},

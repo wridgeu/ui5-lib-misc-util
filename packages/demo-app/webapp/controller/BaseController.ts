@@ -1,5 +1,7 @@
 import type ResourceBundle from "sap/base/i18n/ResourceBundle";
+import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import UIComponent from "sap/ui/core/UIComponent";
+import type { InvisibleMessageMode } from "sap/ui/core/library";
 import Controller from "sap/ui/core/mvc/Controller";
 import History from "sap/ui/core/routing/History";
 import type Router from "sap/ui/core/routing/Router";
@@ -55,5 +57,10 @@ export default abstract class BaseController extends Controller {
 		const current = (model.getProperty("/eventLog") as string) || "";
 		const timestamp = new Date().toLocaleTimeString();
 		model.setProperty("/eventLog", `[${timestamp}] ${entry}\n${current}`);
+	}
+
+	/** Announces `text` to screen readers via the shared InvisibleMessage live region. */
+	protected announce(text: string, mode: InvisibleMessageMode): void {
+		InvisibleMessage.getInstance().announce(text, mode);
 	}
 }

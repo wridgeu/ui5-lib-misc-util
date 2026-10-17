@@ -96,10 +96,7 @@ export interface IDialogManager {
  */
 export default class DialogManager extends BaseObject implements IDialogManager {
 	private readonly _dialogs: Map<string, DialogProvider> = new Map();
-	// LIFO stack of currently-open dialog ids. Push on every open() that
-	// transitions a dialog from closed to opening; remove the *matching* id
-	// (via splice, not pop) on every close so out-of-order dismissals stay
-	// in sync. Drives `closeLatest()`.
+	// Open dialog ids in open order, for closeLatest(); closes splice their own id so out-of-order closes stay in sync.
 	private readonly _openOrder: string[] = [];
 	private readonly _ownerComponent: Component;
 	private readonly _fragmentBasePath: string;
@@ -165,7 +162,8 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 		const dialogId = DialogProvider.createDialogId(props);
 
 		const cached = this._dialogs.get(dialogId);
-		if (cached) {
+		// A consumer may destroy() a cached provider directly; replace it below.
+		if (cached && !cached.isDestroyed()) {
 			if (cached.getCacheMode() === "reuse") {
 				cached.updateData(props.data ?? null);
 				cached.open().catch((error: unknown) => {
@@ -174,7 +172,7 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 						error instanceof Error ? error.stack || error.message : String(error),
 					);
 					// Evict and destroy: a half-built provider is not reusable, and destroy() fires CLOSE so pending once() promises reject.
-					this._dialogs.delete(dialogId);
+					if (this._dialogs.get(dialogId) === cached) this._dialogs.delete(dialogId);
 					cached.destroy();
 				});
 				this._trackOpen(dialogId);
@@ -204,7 +202,8 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 				error instanceof Error ? error.stack || error.message : String(error),
 			);
 			// Evict and destroy even in reuse mode: a never-opened provider is half-built. destroy() fires CLOSE -> _onDialogClose for open-order cleanup and rejects pending once() promises.
-			this._dialogs.delete(dialogId);
+			// A replacement may already own the slot if the consumer destroyed this provider.
+			if (this._dialogs.get(dialogId) === dialogProvider) this._dialogs.delete(dialogId);
 			dialogProvider.destroy();
 		});
 		this._trackOpen(dialogId);
@@ -282,10 +281,7 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	}
 
 	private _trackOpen(dialogId: string): void {
-		// Reuse-mode providers may receive a second open() call while still
-		// open; in that case the close handler has not run yet, so the id
-		// is still on the stack. Skip the duplicate push so the stack stays
-		// in sync with the actual open count (one entry per "is open" state).
+		// A reuse-mode re-open while still open finds its id already on the stack.
 		if (!this._openOrder.includes(dialogId)) {
 			this._openOrder.push(dialogId);
 		}

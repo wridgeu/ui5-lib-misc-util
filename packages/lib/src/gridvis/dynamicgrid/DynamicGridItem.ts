@@ -13,6 +13,16 @@ import type { EngineItem } from "./GridEngine";
  * @since 0.1.0
  */
 export default class DynamicGridItem extends Element {
+	/**
+	 * Constructs a new DynamicGridItem. Delegates to `sap.ui.core.Element`; use the
+	 * {@link $DynamicGridItemSettings} interface for the settings shape.
+	 */
+	constructor(idOrSettings?: string | $DynamicGridItemSettings);
+	constructor(id?: string, settings?: $DynamicGridItemSettings);
+	constructor(id?: string, settings?: $DynamicGridItemSettings) {
+		super(id, settings);
+	}
+
 	static readonly metadata: MetadataOptions = {
 		library: "ui5.misc.util",
 		properties: {

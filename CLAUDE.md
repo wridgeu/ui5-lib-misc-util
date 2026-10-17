@@ -41,7 +41,7 @@ Don't cite line numbers from a research summary you didn't personally read.
 
 ## 6. Spec / plan lifecycle
 
-Files in `docs/specs/` and `docs/plans/` open with YAML frontmatter:
+Files in `docs/specs/`, `docs/plans/` and `docs/audits/` open with YAML frontmatter:
 
 ```yaml
 status: draft | approved | implemented | superseded # plans use `completed` for `implemented`
@@ -49,6 +49,7 @@ date: YYYY-MM-DD
 shipped_in: <commit-sha or PR#> # optional; encouraged for implemented/completed
 supersedes: <relative-path> # for superseded
 related_spec: <relative-path> # plans only
+issue: <number> # optional; `issues: [n, m]` for several, `follow_ups: [n]` for spawned issues
 note: <one-line> # optional, including post-shipping retrospective
 ```
 
@@ -80,7 +81,9 @@ npm run lint               # oxlint
 npm run lint:generics      # type-aware oxlint pass: typescript/no-unnecessary-type-parameters only
 npm run lint:ui5           # ui5lint per-workspace
 npm run fmt / fmt:check    # oxfmt
-npm run check              # fmt:check + lint + lint:ui5 + typecheck + verify:gen-interfaces + check:links (run before claiming done)
+npm run test:engine -w packages/lib    # GridEngine QUnit under Node (no browser)
+npm run test:mutation -w packages/lib  # Stryker on GridEngine.ts; manual, outside npm test / check
+npm run check              # fmt:check + lint + lint:generics + lint:ui5 + typecheck + verify:gen-interfaces + check:links (run before claiming done)
 ```
 
 **Single QUnit test:** edit the `tests` array in `packages/lib/test/wdio-qunit.conf.ts` (and mirror in `packages/lib/test/qunit/testsuite.qunit.ts`), or open `http://localhost:8080/test-resources/ui5/misc/util/qunit/testsuite.qunit.html` after `npm run start:lib`. No CLI filter flag exists. The `npm test` server lifecycle is managed by `scripts/run-with-server.mjs`; don't start it separately.
@@ -89,9 +92,9 @@ npm run check              # fmt:check + lint + lint:ui5 + typecheck + verify:ge
 
 ## Architectural conventions
 
-- **Component-scoped lifecycle.** `DialogManager`, `MessageHandler`, `MessageBoxSequencer`, `WebSocketService`, `ODataV2ModelPromisifier`, `ODataV4ModelHelper` are instantiated in `Component.init()`, exposed via `getOwnerComponent().getX()`, torn down in `Component.exit()`. Exception: `FocusHandler` is controller-scoped (constructed with the view).
+- **Component-scoped lifecycle.** `DialogManager`, `MessageHandler`, `MessageBoxSequencer`, `WebSocketService`, `WebSocketActionRouter`, `ODataV2ModelPromisifier`, `ODataV4ModelHelper` are instantiated in `Component.init()`, exposed via `getOwnerComponent().getX()`, torn down in `Component.exit()`. Exception: `FocusHandler` is controller-scoped (constructed with the view).
 - **TypeScript-only control authoring.** `gridvis` controls (`CellGrid`/`CellGridItem`, `BasicCellGrid`/`BasicCellGridItem`, `DynamicGrid`/`DynamicGridItem`, `CompartmentGrid`/`CompartmentGridItem`) are written in TS with `.gen.d.ts` interfaces from `@ui5/ts-interface-generator` (`npm run generate-interfaces` in `packages/lib`). Do not hand-edit `*.gen.d.ts`.
-- **UI5 string enums = type alias + library-registered object.** For string enums registered as UI5 data types (`StartCorner`, `CornerShape`, `PlacementMode`), the per-enum `.ts` is a string-literal union (`type X = "A" | "B"`), not a TS `enum`. The runtime value is a plain object in `library.ts`, assigned to `thisLib.X` so XML `core:require` reaches it via the library namespace, registered via `DataType.registerEnum("fully.qualified.Name", X)` and listed in `Lib.init({ types: [...] })`. Compare with string literals (`=== "A"`); the generated getter returns the union. Never `import X from "./X"` at runtime: UI5 treats it as a pseudo-module and resolves it to `undefined`. Numeric enums (`Rotation`) are different: `DataType.createType` extending `int`, TS `enum`, type-only import.
+- **UI5 string enums = type alias + library-registered object.** For string enums registered as UI5 data types (e.g. `StartCorner`, `PlacementMode`, `FillScope`; all listed in `library.ts`), the per-enum `.ts` is a string-literal union (`type X = "A" | "B"`), not a TS `enum`. The runtime value is a plain object in `library.ts`, assigned to `thisLib.X` so XML `core:require` reaches it via the library namespace, registered via `DataType.registerEnum("fully.qualified.Name", X)` and listed in `Lib.init({ types: [...] })`. Compare with string literals (`=== "A"`); the generated getter returns the union. Never `import X from "./X"` at runtime: UI5 treats it as a pseudo-module and resolves it to `undefined`. Numeric enums (`Rotation`) are different: `DataType.createType` extending `int`, TS `enum`, type-only import.
   - Diverges from SAP's official ui5-typescript-conversion skill, which puts `export enum X { ... }` directly in `library.ts`. We can't: the `@ui5/ts-interface-generator` derives module paths from each property's FQN, so `*.gen.d.ts` files emit `import X from "ui5/misc/util/.../X"`. Per-enum modules must exist for those imports to resolve. Keeping them as type-only files avoids the "pseudo-module resolves to `undefined`" runtime hazard while satisfying the generator.
   - SAP skill's namespace-attachment requirement (an XSS-tier risk if missed) is satisfied. `Lib.init()` returns the global library namespace (`Lib.js:1397, 1513` in 1.127: `oLibNamespace = ObjectPath.create(name); ... return oLibNamespace`); `library.ts` casts that as `Record<string, unknown>` and writes `thisLib.X = X`, which is byte-identical to the skill's `ObjectPath.get(...)` form.
 - **State styling contract.** `gridvis` controls write `state` as a CSS class suffix (`ui5MiscUtilCellGridCell--{state}`, `ui5MiscUtilCompartmentGridItem--{state}`). Built-in defaults exist only for the four lowercase ValueState names (`error`, `warning`, `success`, `information`); pass lowercase to hit them. Any other string is a consumer-defined state with no library CSS. Defaults reference `var(--sap*)` tokens, which themes ship natively starting in 1.127 (hence the baseline). Pre-1.127 consumption requires the bootstrap flag or override CSS (see `packages/lib/README.md`).

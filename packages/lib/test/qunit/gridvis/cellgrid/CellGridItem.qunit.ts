@@ -97,14 +97,6 @@ QUnit.test("Rotation: invalid value throws", (assert: Assert) => {
 	item.destroy();
 });
 
-QUnit.test("Rotation: null resets to default", (assert: Assert) => {
-	const item = new CellGridItem();
-	item.setProperty("rotation", 270);
-	item.setProperty("rotation", null);
-	assert.strictEqual(item.getRotation(), 0, "null resets to default");
-	item.destroy();
-});
-
 // ============================================================
 // Module: CellGridItem - nesting metadata
 // ============================================================

@@ -80,8 +80,9 @@ declare module "./BasicCellGrid" {
         
         Signature: `(draggedItem, column, row, occupyingItems) => boolean`.
         Returns true to allow or false to block. When blocked, the
-        indicator shows "Blocked". The dropRequested event still fires
-        for event-based handling.
+        indicator shows "Blocked". For mouse drops the dropRequested
+        event still fires with `action: "Blocked"`; a blocked keyboard
+        drop only announces and keeps the drag active.
         
         `occupyingItems` lists the items already inside the drop
         footprint; empty for a plain move, populated when a swap is
@@ -535,8 +536,9 @@ declare module "./BasicCellGrid" {
         
         Signature: `(draggedItem, column, row, occupyingItems) => boolean`.
         Returns true to allow or false to block. When blocked, the
-        indicator shows "Blocked". The dropRequested event still fires
-        for event-based handling.
+        indicator shows "Blocked". For mouse drops the dropRequested
+        event still fires with `action: "Blocked"`; a blocked keyboard
+        drop only announces and keeps the drag active.
         
         `occupyingItems` lists the items already inside the drop
         footprint; empty for a plain move, populated when a swap is
@@ -554,8 +556,9 @@ declare module "./BasicCellGrid" {
         
         Signature: `(draggedItem, column, row, occupyingItems) => boolean`.
         Returns true to allow or false to block. When blocked, the
-        indicator shows "Blocked". The dropRequested event still fires
-        for event-based handling.
+        indicator shows "Blocked". For mouse drops the dropRequested
+        event still fires with `action: "Blocked"`; a blocked keyboard
+        drop only announces and keeps the drag active.
         
         `occupyingItems` lists the items already inside the drop
         footprint; empty for a plain move, populated when a swap is

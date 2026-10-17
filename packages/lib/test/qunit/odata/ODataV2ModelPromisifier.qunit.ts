@@ -49,9 +49,14 @@ interface MockODataModel {
 	create?(path: string, data: object, options: WriteOptions): void;
 	update?(path: string, data: object, options: WriteOptions): void;
 	remove?(path: string, options: WriteOptions): void;
-	callFunction?(name: string, options: FunctionOptions): void;
+	callFunction?(name: string, options: FunctionOptions): MockFunctionHandle | void;
 	submitChanges?(options: SubmitOptions): void;
 	createKey?(collection: string, keyProperties: object): string;
+}
+
+interface MockFunctionHandle {
+	abort(): void;
+	contextCreated?: () => Promise<unknown>;
 }
 
 const makeMockModel = (overrides: Partial<MockODataModel> = {}): ODataModel => {
@@ -61,6 +66,14 @@ const makeMockModel = (overrides: Partial<MockODataModel> = {}): ODataModel => {
 		metadataLoaded: () => Promise.resolve(),
 		...overrides,
 	};
+	const { callFunction } = base;
+	if (callFunction) {
+		// V2 attaches contextCreated to every handle; default it to never settling.
+		base.callFunction = (name, options) => {
+			const handle = callFunction(name, options);
+			return handle && { contextCreated: () => new Promise<never>(() => {}), ...handle };
+		};
+	}
 	return base as unknown as ODataModel;
 };
 
@@ -81,12 +94,25 @@ const flushGate = async (): Promise<void> => {
 // ============================================================
 QUnit.module("ODataV2ModelPromisifier");
 
-QUnit.test("GROUP_ID constant is defined", (assert: Assert) => {
-	assert.strictEqual(
-		ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING,
-		"OUT_OF_ORDER_BATCHING",
-		"Group ID constant matches",
+QUnit.test("a model method that throws rejects the call", async (assert: Assert) => {
+	const thrown = new Error("model destroyed");
+	const promisifier = new ODataV2ModelPromisifier(
+		makeMockModel({
+			read: () => {
+				throw thrown;
+			},
+		}),
 	);
+
+	const outcome = await Promise.race([
+		promisifier.read("/EntitySet").then(
+			() => "resolved",
+			(error: unknown) => error,
+		),
+		new Promise((resolve) => setTimeout(() => resolve("pending"), 100)),
+	]);
+
+	assert.strictEqual(outcome, thrown, "rejects with what the model threw");
 });
 
 QUnit.test("read returns a promise that resolves on success", async (assert: Assert) => {
@@ -190,13 +216,6 @@ QUnit.test("destroy is idempotent when group is already absent", (assert: Assert
 		callsAfterReset,
 		"destroy skips the model write when OOOB group is already absent",
 	);
-});
-
-QUnit.test("getModel returns the wrapped model", (assert: Assert) => {
-	const mockModel = makeMockModel();
-
-	const promisifier = new ODataV2ModelPromisifier(mockModel);
-	assert.strictEqual(promisifier.getModel(), mockModel, "Returns wrapped model");
 });
 
 QUnit.test(
@@ -1153,41 +1172,7 @@ QUnit.test(
 
 		const message = (rejection as Error | undefined)?.message ?? "";
 		assert.ok(message.includes("CreateProduct"), `names the function (got: "${message}")`);
-	},
-);
-
-QUnit.test(
-	"rejects with descriptive error when callFunction did not return contextCreated",
-	async (assert: Assert) => {
-		// Defends against models that look V2-shaped but were constructed
-		// without the contextCreated extension (mocks, older runtimes,
-		// non-V2 wrappers). The promisifier must surface a clear error
-		// rather than waiting forever or throwing a TypeError.
-		const callFunctionImpl = (_name: string, _options: FunctionOptions): CallFunctionHandle => {
-			return {
-				abort: () => {},
-				// no contextCreated property
-			};
-		};
-		const mockModel = makeMockModel({
-			callFunction: callFunctionImpl,
-		});
-
-		const promisifier = new ODataV2ModelPromisifier(mockModel);
-
-		try {
-			await promisifier.callFunctionWithContext("/CreateProduct");
-			assert.ok(false, "Should have rejected");
-		} catch (error) {
-			assert.ok(
-				(error as Error).message.includes("did not return a contextCreated Promise"),
-				`rejection message names the missing contextCreated extension (got: "${(error as Error).message}")`,
-			);
-			assert.ok(
-				(error as Error).message.includes("/CreateProduct"),
-				"rejection message includes the function name for diagnosability",
-			);
-		}
+		assert.ok(message.includes('must start with "/"'), `names the cause (got: "${message}")`);
 	},
 );
 

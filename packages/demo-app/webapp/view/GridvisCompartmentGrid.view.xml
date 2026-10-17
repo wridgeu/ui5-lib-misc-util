@@ -6,10 +6,17 @@
 	<Page id="compartmentgrid-page" title="{i18n>compartmentgrid.pageTitle}" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
+				<!-- Start here -->
+				<VBox class="sapUiSmallMarginBottom">
+					<Title id="compartmentgrid-intro-title" text="{i18n>compartmentgrid.intro.title}" level="H2" />
+					<Text text="{i18n>compartmentgrid.intro.text}" />
+				</VBox>
+
 				<!-- Section 1: Generic CompartmentGrid playground -->
 				<Panel headerText="{i18n>compartmentgrid.genericTitle}" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiTinyMargin">
-						<!-- Compact controls row -->
+						<!-- Group: Layout (generic grid only) -->
+						<Title text="{i18n>compartmentgrid.group.layout}" level="H3" titleStyle="H5" />
 						<HBox alignItems="End" wrap="Wrap" class="sapUiTinyMarginBottom">
 							<VBox class="sapUiTinyMarginEnd">
 								<Label text="{i18n>compartmentgrid.scenarioLabel}" labelFor="compartmentGridScenarioSelect" />
@@ -20,6 +27,9 @@
 										<core:Item key="2" text="{i18n>compartmentgrid.scenario.spanningTopRow}" />
 										<core:Item key="3" text="{i18n>compartmentgrid.scenario.mixedStates}" />
 										<core:Item key="4" text="{i18n>compartmentgrid.scenario.sparse}" />
+										<core:Item key="5" text="{i18n>compartmentgrid.scenario.customStates}" />
+										<core:Item key="6" text="{i18n>compartmentgrid.scenario.badData}" />
+										<core:Item key="7" text="{i18n>compartmentgrid.scenario.tallAndWide}" />
 									</items>
 								</Select>
 							</VBox>
@@ -31,14 +41,41 @@
 								<Label text="{i18n>compartmentgrid.rowsLabel}" labelFor="compartmentGridRowsInput" />
 								<StepInput id="compartmentGridRowsInput" value="{playground>/rows}" min="1" max="9" step="1" width="7rem" />
 							</VBox>
+							<VBox justifyContent="End">
+								<Button text="{i18n>compartmentgrid.resetButton}" press=".onResetToDefaults" type="Emphasized" icon="sap-icon://reset" />
+							</VBox>
+						</HBox>
+						<Text text="{i18n>compartmentgrid.clampHint}" class="sapUiTinyMarginBottom" />
+						<MessageStrip
+							text="{i18n>compartmentgrid.reservedStatesNote}"
+							type="Warning"
+							showIcon="true"
+							visible="{= ${playground>/scenario} === '5' }"
+							class="sapUiTinyMarginBottom" />
+						<MessageStrip
+							text="{i18n>compartmentgrid.badDataNote}"
+							type="Information"
+							showIcon="true"
+							visible="{= ${playground>/scenario} === '6' }"
+							class="sapUiTinyMarginBottom" />
+
+						<!--
+							Group: applies to BOTH CompartmentGrid instances on this page (the
+							generic playground below and the EWM-flavoured variant). Tweaking the
+							size lets you see how wider cells remove content wrapping in the EWM
+							items and how the concentric-corner radius reacts to the outer
+							dimensions.
+						-->
+						<Title text="{i18n>compartmentgrid.group.shared}" level="H3" titleStyle="H5" />
+						<HBox alignItems="End" wrap="Wrap" class="sapUiTinyMarginBottom">
 							<VBox class="sapUiTinyMarginEnd">
 								<Label text="{i18n>compartmentgrid.startCornerLabel}" labelFor="compartmentGridStartCornerSelect" />
 								<Select id="compartmentGridStartCornerSelect" selectedKey="{playground>/startCorner}" width="9rem">
 									<items>
-										<core:Item key="{:= lib.StartCorner.TopLeft}" text="Top Left" />
-										<core:Item key="{:= lib.StartCorner.TopRight}" text="Top Right" />
-										<core:Item key="{:= lib.StartCorner.BottomLeft}" text="Bottom Left" />
-										<core:Item key="{:= lib.StartCorner.BottomRight}" text="Bottom Right" />
+										<core:Item key="{:= lib.StartCorner.TopLeft}" text="{i18n>compartmentgrid.startCorner.topLeft}" />
+										<core:Item key="{:= lib.StartCorner.TopRight}" text="{i18n>compartmentgrid.startCorner.topRight}" />
+										<core:Item key="{:= lib.StartCorner.BottomLeft}" text="{i18n>compartmentgrid.startCorner.bottomLeft}" />
+										<core:Item key="{:= lib.StartCorner.BottomRight}" text="{i18n>compartmentgrid.startCorner.bottomRight}" />
 									</items>
 								</Select>
 							</VBox>
@@ -46,8 +83,8 @@
 								<Label text="{i18n>compartmentgrid.cornerShapeLabel}" labelFor="compartmentGridCornerShapeSelect" />
 								<Select id="compartmentGridCornerShapeSelect" selectedKey="{playground>/cornerShape}" change=".onCornerShapeChange" width="8rem">
 									<items>
-										<core:Item key="{:= lib.CornerShape.Rounded}" text="Rounded" />
-										<core:Item key="{:= lib.CornerShape.Sharp}" text="Sharp" />
+										<core:Item key="{:= lib.CornerShape.Rounded}" text="{i18n>compartmentgrid.cornerShape.rounded}" />
+										<core:Item key="{:= lib.CornerShape.Sharp}" text="{i18n>compartmentgrid.cornerShape.sharp}" />
 									</items>
 								</Select>
 							</VBox>
@@ -59,47 +96,68 @@
 								<Label text="{i18n>compartmentgrid.heightLabel}" labelFor="compartmentGridHeightInput" />
 								<Input id="compartmentGridHeightInput" value="{playground>/height}" placeholder="20rem" width="7rem" />
 							</VBox>
-							<VBox justifyContent="End">
-								<Button text="{i18n>compartmentgrid.resetButton}" press=".onResetToDefaults" type="Emphasized" icon="sap-icon://reset" />
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>compartmentgrid.widthPresetLabel}" labelFor="compartmentGridWidthPreset" />
+								<SegmentedButton id="compartmentGridWidthPreset" selectedKey="{playground>/width}">
+									<items>
+										<SegmentedButtonItem key="14rem" text="{i18n>compartmentgrid.widthPreset.narrow}" />
+										<SegmentedButtonItem key="30rem" text="{i18n>compartmentgrid.widthPreset.default}" />
+										<SegmentedButtonItem key="45rem" text="{i18n>compartmentgrid.widthPreset.wide}" />
+									</items>
+								</SegmentedButton>
 							</VBox>
+							<CheckBox wrapping="true" text="{i18n>compartmentgrid.themedLabel}" select=".onThemedToggle" />
 						</HBox>
 
-						<!--
-							Outer shell header inputs (title + subtitle). An empty title
-							suppresses the header element entirely; any non-empty value
-							surfaces the bold title line with the subtitle below it. Apply
-							only to the generic playground above; the EWM panel drives its
-							header via the `header` aggregation.
-						-->
-						<HBox alignItems="End" wrap="Wrap" class="sapUiTinyMarginBottom">
+						<!-- Group: Header (generic grid only; the EWM grid uses the header aggregation) -->
+						<Title text="{i18n>compartmentgrid.group.header}" level="H3" titleStyle="H5" />
+						<HBox alignItems="End" wrap="Wrap">
 							<VBox class="sapUiTinyMarginEnd">
-								<Label text="Title" labelFor="compartmentGridTitleInput" />
+								<Label text="{i18n>compartmentgrid.titleLabel}" labelFor="compartmentGridTitleInput" />
 								<Input id="compartmentGridTitleInput" value="{playground>/title}" width="13rem" valueLiveUpdate="true" placeholder="HU-001" />
 							</VBox>
 							<VBox class="sapUiTinyMarginEnd">
-								<Label text="Subtitle" labelFor="compartmentGridSubtitleInput" />
-								<Input id="compartmentGridSubtitleInput" value="{playground>/subtitle}" width="15rem" valueLiveUpdate="true" placeholder="Ready to ship" />
+								<Label text="{i18n>compartmentgrid.subtitleLabel}" labelFor="compartmentGridSubtitleInput" />
+								<Input id="compartmentGridSubtitleInput" value="{playground>/subtitle}" width="15rem" valueLiveUpdate="true" placeholder="{i18n>compartmentgrid.subtitlePlaceholder}" />
+							</VBox>
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>compartmentgrid.headerTextAlignLabel}" labelFor="compartmentGridHeaderTextAlignSelect" />
+								<Select id="compartmentGridHeaderTextAlignSelect" selectedKey="{playground>/headerTextAlign}" width="8rem">
+									<items>
+										<core:Item key="Begin" text="{i18n>compartmentgrid.textAlign.begin}" />
+										<core:Item key="Center" text="{i18n>compartmentgrid.textAlign.center}" />
+										<core:Item key="End" text="{i18n>compartmentgrid.textAlign.end}" />
+									</items>
+								</Select>
 							</VBox>
 						</HBox>
+						<Text text="{i18n>compartmentgrid.headerHint}" class="sapUiTinyMarginBottom" />
 
-						<!--
-							Note: width / height / startCorner / cornerShape at the top of this
-							panel apply to BOTH CompartmentGrid instances on this page (the generic playground
-							above and the EWM-flavoured variant below). Tweaking the size lets you
-							see how wider cells remove content wrapping in the EWM items and
-							how the concentric-corner radius reacts to the outer dimensions.
-						-->
+						<!-- Group: Selection (generic grid only) -->
+						<Title text="{i18n>compartmentgrid.group.selection}" level="H3" titleStyle="H5" />
+						<HBox alignItems="End" wrap="Wrap">
+							<VBox class="sapUiTinyMarginEnd">
+								<Label text="{i18n>compartmentgrid.selectedKeyLabel}" labelFor="compartmentGridSelectedKeyInput" />
+								<Input id="compartmentGridSelectedKeyInput" value="{playground>/selectedKey}" width="13rem" valueLiveUpdate="true" />
+							</VBox>
+							<CheckBox wrapping="true" text="{i18n>compartmentgrid.vetoLabel}" selected="{playground>/vetoSelection}" />
+						</HBox>
+						<Text text="{i18n>compartmentgrid.selectedKeyHint}" class="sapUiTinyMarginBottom" />
+
 						<MessageStrip
 							text="{i18n>compartmentgrid.sizingNote}"
 							type="Information"
 							showIcon="true"
 							class="sapUiTinyMarginBottom" />
 
-						<!-- Centered CompartmentGrid -->
-						<HBox justifyContent="Center" width="100%" class="sapUiSmallMarginTop sapUiSmallMarginBottom">
+						<!-- demoCenterSafe: auto margins centre the grid but, unlike justifyContent=Center, overflow only at the end -->
+						<HBox width="100%" class="sapUiSmallMarginTop sapUiSmallMarginBottom">
 							<compartmentgrid:CompartmentGrid id="demo-compartmentgrid-generic"
+								class="demoCenterSafe"
+								ariaLabelledBy="compartmentgrid-intro-title"
 								title="{playground>/title}"
 								subtitle="{playground>/subtitle}"
+								headerTextAlign="{playground>/headerTextAlign}"
 								columns="{playground>/columns}"
 								rows="{playground>/rows}"
 								startCorner="{playground>/startCorner}"
@@ -120,8 +178,9 @@
 							</compartmentgrid:CompartmentGrid>
 						</HBox>
 
-						<!-- Selected indicator -->
-						<Text text="{i18n>compartmentgrid.selectedLabel}: {playground>/selectedKey}" />
+						<!-- Selected indicator and newest event -->
+						<Text text="{i18n>compartmentgrid.selectedLabel}: {parts: ['playground>/selectedKey', 'i18n>compartmentgrid.selectedNone', 'compartmentgrid>/items'], formatter: '.formatSelected'}" />
+						<Text text="{path: 'playground>/eventLog', formatter: '.formatLastEvent'}" />
 					</VBox>
 				</Panel>
 
@@ -133,9 +192,9 @@
 							<Button text="{i18n>compartmentgrid.pickTargetButton}" press=".onSimulatePickTarget" type="Default" />
 						</HBox>
 
-						<!-- Centered CompartmentGrid -->
-						<HBox justifyContent="Center" width="100%" class="sapUiSmallMarginTop sapUiSmallMarginBottom">
+						<HBox width="100%" class="sapUiSmallMarginTop sapUiSmallMarginBottom">
 							<compartmentgrid:CompartmentGrid id="demo-compartmentgrid-ewm"
+								class="demoCenterSafe"
 								columns="{ewm>/columns}"
 								cornerShape="{playground>/cornerShape}"
 								height="{playground>/height}"
@@ -148,7 +207,7 @@
 								<!-- Header aggregation overrides the property-driven title/subtitle path -->
 								<compartmentgrid:header>
 									<Title text="{ewm>/huident}" level="H4" />
-									<ObjectStatus state="Success" text="Ready to ship" />
+									<ObjectStatus state="Success" text="{i18n>compartmentgrid.readyToShip}" />
 								</compartmentgrid:header>
 								<compartmentgrid:CompartmentGridItem
 									key="{ewm>huident}"
@@ -164,7 +223,7 @@
 						</HBox>
 
 						<!-- Selected indicator -->
-						<Text text="{i18n>compartmentgrid.selectedLabel}: {ewm>/selectedKey}" />
+						<Text text="{i18n>compartmentgrid.selectedLabel}: {parts: ['ewm>/selectedKey', 'i18n>compartmentgrid.selectedNone', 'ewm>/items'], formatter: '.formatSelected'}" />
 					</VBox>
 				</Panel>
 

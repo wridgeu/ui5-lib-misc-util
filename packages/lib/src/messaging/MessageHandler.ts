@@ -1,10 +1,12 @@
 import Log from "sap/base/Log";
+import uid from "sap/base/util/uid";
 import Button from "sap/m/Button";
 import Dialog from "sap/m/Dialog";
 import MessageBox from "sap/m/MessageBox";
 import MessageItem from "sap/m/MessageItem";
 import MessageToast from "sap/m/MessageToast";
 import MessageView from "sap/m/MessageView";
+import Element from "sap/ui/core/Element";
 import Lib from "sap/ui/core/Lib";
 import { ValueState } from "sap/ui/core/library";
 import Messaging from "sap/ui/core/Messaging";
@@ -228,6 +230,9 @@ export interface IAttachOptions {
 	dispatcher?: (messages: Message[]) => void | Promise<void>;
 }
 
+/** A `showMessageView` close callback; see {@link IMessageViewOptions.onClose}. */
+type MessageViewOnClose = (closedByUser: boolean, replaced?: boolean) => void | Promise<void>;
+
 /** Options for `MessageHandler.showMessageView()`. */
 export interface IMessageViewOptions {
 	/**
@@ -290,15 +295,39 @@ export interface IConfirmOptions {
 	 * when the dialog is dismissed without a deliberate action: user
 	 * pressed Esc / clicked the X / clicked outside, OR
 	 * {@link MessageHandler.destroy} was called while the confirm was
-	 * still on screen. A post-destroy click on the leftover MessageBox is
-	 * suppressed so the consumer callback never runs against a
-	 * torn-down owner component.
+	 * still on screen (destroy also closes the box; a click that lands
+	 * before it is gone is suppressed, so the consumer callback never runs
+	 * against a torn-down owner component).
 	 *
 	 * May return a Promise; rejections are logged via `Log.error` and
 	 * otherwise ignored. The library does not await.
 	 */
 	onClose: (selectedIndex: number) => void | Promise<void>;
 }
+
+function defaultCategorize(_error: IHttpError, status: number | undefined): IHttpErrorCategory {
+	let category: ErrorCategory;
+	if (status === undefined || status === 0) category = ErrorCategory.NETWORK;
+	else if (status === 401) category = ErrorCategory.AUTHENTICATION;
+	else if (status === 403) category = ErrorCategory.AUTHORIZATION;
+	else if (status === 404) category = ErrorCategory.NOT_FOUND;
+	else if (status === 422) category = ErrorCategory.VALIDATION;
+	else if (status >= 400 && status < 500) category = ErrorCategory.BUSINESS_LOGIC;
+	else if (status >= 500 && status < 600) category = ErrorCategory.TECHNICAL;
+	else category = ErrorCategory.UNKNOWN;
+
+	return {
+		category,
+		type: MessageType.Error,
+		displayMode: MessageDisplayMode.BOX,
+	};
+}
+
+/**
+ * One open confirm box; a fresh object per call so a shared onClose is still told apart.
+ * `pressed` is the action a user clicked while the box is still closing, for destroy() to report.
+ */
+type ConfirmEntry = Pick<IConfirmOptions, "onClose"> & { pressed?: number };
 
 export { MessageType };
 
@@ -372,10 +401,6 @@ export interface IMessageHandlerOptions {
  * @since 0.1.0
  */
 export default class MessageHandler extends MessageProcessor {
-	// `mMessages` is set by `MessageProcessor`'s runtime constructor but
-	// not declared in `@openui5/types`; we declare it here so the override
-	// of `setMessages` below can assign without a cast.
-	protected mMessages: Record<string, Message[]> | null = null;
 	private _destroyed = false;
 	private _modelSubscriptions: Map<MessageProcessor, IModelSubscription> = new Map();
 	/** Change binding on the global MessageModel, shared by every dedupe subscription. */
@@ -388,17 +413,13 @@ export default class MessageHandler extends MessageProcessor {
 	private _recentlyLive = new Set<Message>();
 	private _settlePending = false;
 	private _activeMessageViewDialog: Dialog | null = null;
-	private _activeMessageViewOnClose:
-		| ((closedByUser: boolean, replaced?: boolean) => void | Promise<void>)
-		| null = null;
-	// `MessageBox.confirm` returns no handle to the dialog it creates, so the
-	// consumer onClose is tracked here for destroy() to settle with the
-	// documented `-1` sentinel instead of leaving the awaited Promise hanging.
-	private _activeConfirmOnClose: ((selectedIndex: number) => void | Promise<void>) | null = null;
-	// MessageBox stacks dialogs, so a second confirm() can land before the
-	// first is dismissed. The displaced callback is settled with `-1` and
-	// recorded here so the prior box's eventual onClose does not double-fire.
-	private _displacedConfirms = new WeakSet<(selectedIndex: number) => void | Promise<void>>();
+	private _activeMessageViewOnClose: MessageViewOnClose | null = null;
+	// A showMessageView dialog the user is closing: off the slot, but its onClose is owed until afterClose.
+	private _closingMessageView: { dialog: Dialog; onClose: MessageViewOnClose | null } | null = null;
+	// MessageBox stacks boxes and returns no handle; destroy() settles every still-open entry with `-1`.
+	private _openConfirms = new Set<ConfirmEntry>();
+	// Ids of the MessageBoxes on screen, so destroy() can close them (MessageBox accepts a caller-chosen id).
+	private _openBoxIds = new Set<string>();
 	private _categorize: HttpErrorCategorizer;
 
 	/**
@@ -414,7 +435,7 @@ export default class MessageHandler extends MessageProcessor {
 	constructor(options?: IMessageHandlerOptions) {
 		super();
 		Messaging.registerMessageProcessor(this);
-		this._categorize = options?.categorize ?? this._defaultCategorize.bind(this);
+		this._categorize = options?.categorize ?? defaultCategorize;
 	}
 
 	/**
@@ -425,15 +446,9 @@ export default class MessageHandler extends MessageProcessor {
 	 *
 	 * The handler does not render messages on itself; consumers bind the
 	 * global `MessageModel` (returned by {@link getMessageModel}) into
-	 * their own surfaces. So we only store the latest map on the
-	 * inherited `mMessages` field for shape-completeness; no further work.
+	 * their own surfaces, so the pushed map needs no handling here.
 	 */
-	public override setMessages(mMessages: Record<string, Message[]>): void {
-		// UI5's `_pushMessages` may pass `null` when the per-processor map
-		// is empty, despite the public type. JS allows the assignment; we
-		// keep the override's signature aligned with the base.
-		this.mMessages = mMessages;
-	}
+	public override setMessages(_messages: Record<string, Message[]>): void {}
 
 	/**
 	 * Detaches every model subscription, settles any still-on-screen
@@ -448,13 +463,12 @@ export default class MessageHandler extends MessageProcessor {
 	 * The settling is needed because UI5 `Dialog.destroy()` does not fire
 	 * `afterClose`.
 	 *
-	 * Caveat on `confirm`: it opens through `MessageBox.confirm`, which returns
-	 * no handle to the dialog it creates, so destroy can settle the callback but
-	 * cannot close the box. A confirm that is still on screen stays visible (in a
-	 * launchpad, over whatever renders next) until the user presses one of its
-	 * buttons; MessageBox closes itself on that press and the consumer callback
-	 * is suppressed, having already been settled with `-1`. `showMessageView`
-	 * has no such gap: its dialog is tracked and destroyed here.
+	 * Message boxes (`confirm` and the BOX display mode) are opened with an id
+	 * this handler chose, because `MessageBox` returns no handle. destroy()
+	 * closes the ones still on screen by that id, so none stays visible over
+	 * whatever renders next in a launchpad. `close()` rather than `destroy()`
+	 * lets MessageBox run its own close handling; the consumer callback is
+	 * suppressed, having already been settled with `-1`.
 	 */
 	public override destroy(): void {
 		this._destroyed = true;
@@ -470,21 +484,22 @@ export default class MessageHandler extends MessageProcessor {
 		if (this._activeMessageViewOnClose) {
 			const onClose = this._activeMessageViewOnClose;
 			this._activeMessageViewOnClose = null;
-			const result = onClose(false, true);
-			if (result instanceof Promise) {
-				result.catch((error: unknown) =>
-					this._onCallbackRejection("ShowMessageView onClose", error),
-				);
-			}
+			this._settle("ShowMessageView onClose", () => onClose(false, true));
 		}
-		if (this._activeConfirmOnClose) {
-			const onClose = this._activeConfirmOnClose;
-			this._activeConfirmOnClose = null;
-			const result = onClose(-1);
-			if (result instanceof Promise) {
-				result.catch((error: unknown) => this._onCallbackRejection("Confirm onClose", error));
-			}
+		if (this._closingMessageView?.onClose) {
+			const { onClose } = this._closingMessageView;
+			this._settle("ShowMessageView onClose", () => onClose(false, true));
 		}
+		this._closingMessageView = null;
+		for (const { onClose, pressed } of this._openConfirms) {
+			this._settle("Confirm onClose", () => onClose(pressed ?? -1));
+		}
+		this._openConfirms.clear();
+
+		for (const id of this._openBoxIds) {
+			(Element.getElementById(id) as Dialog | undefined)?.close();
+		}
+		this._openBoxIds.clear();
 
 		if (this._activeMessageViewDialog) {
 			this._activeMessageViewDialog.destroy();
@@ -508,6 +523,26 @@ export default class MessageHandler extends MessageProcessor {
 		if (this._destroyed) return;
 		const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
 		Log.error(`${callbackName} callback rejected`, detail, LOG_COMPONENT);
+	}
+
+	/**
+	 * Settles a consumer callback during `destroy()`. A synchronous throw is logged
+	 * instead of propagating, so the teardown still reaches `super.destroy()`.
+	 */
+	private _settle(callbackName: string, call: () => void | Promise<void>): void {
+		try {
+			this._guard(callbackName, call());
+		} catch (error) {
+			const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
+			Log.error(`${callbackName} callback threw`, detail, LOG_COMPONENT);
+		}
+	}
+
+	/** Attaches {@link _onCallbackRejection} to a consumer callback's result when it is a Promise. */
+	private _guard(callbackName: string, result: void | Promise<void>): void {
+		if (result instanceof Promise) {
+			result.catch((error: unknown) => this._onCallbackRejection(callbackName, error));
+		}
 	}
 
 	// ---------------------------------------------------------------------------
@@ -555,21 +590,30 @@ export default class MessageHandler extends MessageProcessor {
 	}
 
 	private _showMessageBox(type: MessageType, message: string, title?: string): void {
+		const id = this._trackBox();
+		const options = { id, title, onClose: () => this._openBoxIds.delete(id) };
 		switch (type) {
 			case MessageType.Error:
-				MessageBox.error(message, { title });
+				MessageBox.error(message, options);
 				break;
 			case MessageType.Warning:
-				MessageBox.warning(message, { title });
+				MessageBox.warning(message, options);
 				break;
 			case MessageType.Success:
-				MessageBox.success(message, { title });
+				MessageBox.success(message, options);
 				break;
 			case MessageType.Information:
 			default:
-				MessageBox.information(message, { title });
+				MessageBox.information(message, options);
 				break;
 		}
+	}
+
+	/** Reserves the id a MessageBox is opened with and remembers it until the box closes. */
+	private _trackBox(): string {
+		const id = `__MessageHandler-${uid()}`;
+		this._openBoxIds.add(id);
+		return id;
 	}
 
 	/**
@@ -611,12 +655,10 @@ export default class MessageHandler extends MessageProcessor {
 			Log.error(`MessageHandler.showError: ${text}`, details, LOG_COMPONENT);
 		}
 		this.show({
+			...options,
 			type: MessageType.Error,
 			text,
 			displayMode: options?.displayMode ?? MessageDisplayMode.BOX,
-			title: options?.title,
-			persist: options?.persist,
-			description: options?.description,
 		});
 	}
 
@@ -631,12 +673,10 @@ export default class MessageHandler extends MessageProcessor {
 	 */
 	public showWarning(text: string, options?: IShowMethodOptions): void {
 		this.show({
+			...options,
 			type: MessageType.Warning,
 			text,
 			displayMode: options?.displayMode ?? MessageDisplayMode.BOX,
-			title: options?.title,
-			persist: options?.persist,
-			description: options?.description,
 		});
 	}
 
@@ -651,12 +691,10 @@ export default class MessageHandler extends MessageProcessor {
 	 */
 	public showSuccess(text: string, options?: IShowMethodOptions): void {
 		this.show({
+			...options,
 			type: MessageType.Success,
 			text,
 			displayMode: options?.displayMode ?? MessageDisplayMode.TOAST,
-			title: options?.title,
-			persist: options?.persist,
-			description: options?.description,
 		});
 	}
 
@@ -673,12 +711,10 @@ export default class MessageHandler extends MessageProcessor {
 	 */
 	public showInfo(text: string, options?: IShowMethodOptions): void {
 		this.show({
+			...options,
 			type: MessageType.Information,
 			text,
 			displayMode: options?.displayMode ?? MessageDisplayMode.TOAST,
-			title: options?.title,
-			persist: options?.persist,
-			description: options?.description,
 		});
 	}
 
@@ -830,25 +866,7 @@ export default class MessageHandler extends MessageProcessor {
 	 * @param fn - The replacement categorizer, or `undefined` to reset.
 	 */
 	public setCategorize(fn: HttpErrorCategorizer | undefined): void {
-		this._categorize = fn ?? this._defaultCategorize.bind(this);
-	}
-
-	private _defaultCategorize(_error: IHttpError, status: number | undefined): IHttpErrorCategory {
-		let category: ErrorCategory;
-		if (status === undefined || status === 0) category = ErrorCategory.NETWORK;
-		else if (status === 401) category = ErrorCategory.AUTHENTICATION;
-		else if (status === 403) category = ErrorCategory.AUTHORIZATION;
-		else if (status === 404) category = ErrorCategory.NOT_FOUND;
-		else if (status === 422) category = ErrorCategory.VALIDATION;
-		else if (status >= 400 && status < 500) category = ErrorCategory.BUSINESS_LOGIC;
-		else if (status >= 500 && status < 600) category = ErrorCategory.TECHNICAL;
-		else category = ErrorCategory.UNKNOWN;
-
-		return {
-			category,
-			type: MessageType.Error,
-			displayMode: MessageDisplayMode.BOX,
-		};
+		this._categorize = fn ?? defaultCategorize;
 	}
 
 	/**
@@ -864,44 +882,31 @@ export default class MessageHandler extends MessageProcessor {
 				? options.actions[options.emphasizedAction]
 				: undefined;
 
-		// A confirm() that arrives while a prior one is still on screen
-		// displaces the prior: settle it with `-1` now, and mark it so the
-		// eventual click on the older box does not double-fire the consumer.
-		if (this._activeConfirmOnClose && this._activeConfirmOnClose !== options.onClose) {
-			const displaced = this._activeConfirmOnClose;
-			this._activeConfirmOnClose = null;
-			this._displacedConfirms.add(displaced);
-			const result = displaced(-1);
-			if (result instanceof Promise) {
-				result.catch((error: unknown) => this._onCallbackRejection("Confirm onClose", error));
-			}
-		}
+		// Keyed per call, not per callback: consumers often pass one shared onClose to every confirm().
+		const entry: ConfirmEntry = { onClose: options.onClose };
+		this._openConfirms.add(entry);
 
-		this._activeConfirmOnClose = options.onClose;
-
+		const id = this._trackBox();
 		MessageBox.confirm(options.text, {
+			id,
 			title: options.title,
 			actions: options.actions,
 			emphasizedAction,
 			onClose: (selectedAction: string | null) => {
-				// destroy() and the displacement path below both settle the
-				// callback with `-1` up front; suppress the eventual click so
-				// the consumer is not invoked twice.
-				if (this._destroyed) return;
-				if (this._displacedConfirms.has(options.onClose)) {
-					this._displacedConfirms.delete(options.onClose);
-					return;
-				}
-				if (this._activeConfirmOnClose === options.onClose) {
-					this._activeConfirmOnClose = null;
-				}
+				this._openBoxIds.delete(id);
+				// destroy() already settled this box with `-1`.
+				if (this._destroyed || !this._openConfirms.delete(entry)) return;
 				const index = selectedAction === null ? -1 : options.actions.indexOf(selectedAction);
-				const result = options.onClose(index);
-				if (result instanceof Promise) {
-					result.catch((error: unknown) => this._onCallbackRejection("Confirm onClose", error));
-				}
+				this._guard("Confirm onClose", options.onClose(index));
 			},
 		});
+		// MessageBox reports the answer only after its close animation, so note the press as it happens.
+		for (const button of (Element.getElementById(id) as Dialog | undefined)?.getButtons() ?? []) {
+			button.attachPress(() => {
+				const index = options.actions.indexOf(button.getText());
+				if (index >= 0) entry.pressed = index;
+			});
+		}
 	}
 
 	// ---------------------------------------------------------------------------
@@ -1000,11 +1005,7 @@ export default class MessageHandler extends MessageProcessor {
 		options: IAttachOptions,
 		subscription: IModelSubscription,
 	): void {
-		// UI5 1.120 published TS types declare `newMessages` / `oldMessages`
-		// as a single `Message`, but at runtime both are always a `Message[]`.
-		// See `Messaging.updateMessages` which fires
-		// `processor.fireEvent("messageChange", { newMessages, oldMessages })`
-		// with arrays on both slots.
+		// Typed as a single Message, but Messaging.updateMessages always fires arrays on both slots.
 		const newMessages = event.getParameter("newMessages") as Message[] | undefined;
 		const oldMessages = event.getParameter("oldMessages") as Message[] | undefined;
 
@@ -1113,10 +1114,7 @@ export default class MessageHandler extends MessageProcessor {
 	/** Hands the surviving messages to the dispatcher, or displays them. */
 	private _dispatchMessages(displayable: Message[], options: IAttachOptions): void {
 		if (options.dispatcher) {
-			const result = options.dispatcher(displayable);
-			if (result instanceof Promise) {
-				result.catch((error: unknown) => this._onCallbackRejection("Dispatcher", error));
-			}
+			this._guard("Dispatcher", options.dispatcher(displayable));
 			return;
 		}
 		if (displayable.length === 1) {
@@ -1193,12 +1191,7 @@ export default class MessageHandler extends MessageProcessor {
 		if (this._activeMessageViewDialog) {
 			const previousOnClose = this._activeMessageViewOnClose;
 			if (previousOnClose) {
-				const result = previousOnClose(false, true);
-				if (result instanceof Promise) {
-					result.catch((error: unknown) =>
-						this._onCallbackRejection("ShowMessageView onClose", error),
-					);
-				}
+				this._guard("ShowMessageView onClose", previousOnClose(false, true));
 			}
 			this._activeMessageViewDialog.destroy();
 			this._activeMessageViewDialog = null;
@@ -1246,37 +1239,25 @@ export default class MessageHandler extends MessageProcessor {
 			contentHeight: "400px",
 			contentWidth: "480px",
 			verticalScrolling: false,
-			// Release the active slot as soon as closing starts. afterClose
-			// fires only after the close animation, and a showMessageView
-			// call in that window must not report the user's close as a
-			// replace or destroy the dialog before afterClose delivers it.
+			// Free the slot when closing starts, so a showMessageView during the animation does not report a replace.
 			beforeClose: () => {
 				if (this._activeMessageViewDialog === dialog) {
+					this._closingMessageView = { dialog, onClose: this._activeMessageViewOnClose };
 					this._activeMessageViewDialog = null;
 					this._activeMessageViewOnClose = null;
 				}
 			},
 			afterClose: () => {
-				// Only null the pointers if they still refer to this dialog.
-				// If destroy() already ran, the dialog pointer is already
-				// null and clobbering it could race with a concurrent
-				// showMessageView call that has set a successor.
+				// A successor showMessageView may already own the slot.
 				if (this._activeMessageViewDialog === dialog) {
 					this._activeMessageViewDialog = null;
 					this._activeMessageViewOnClose = null;
 				}
+				if (this._closingMessageView?.dialog === dialog) this._closingMessageView = null;
 				dialog.destroy();
-				// Skip the consumer callback if the handler was destroyed
-				// while the close animation was in flight: the owning
-				// component may already be torn down and calling back into
-				// it would run application code on invalid state.
+				// Destroyed mid-animation: destroy() already settled it.
 				if (!this._destroyed) {
-					const result = options?.onClose?.(closedByUser);
-					if (result instanceof Promise) {
-						result.catch((error: unknown) =>
-							this._onCallbackRejection("ShowMessageView onClose", error),
-						);
-					}
+					this._guard("ShowMessageView onClose", options?.onClose?.(closedByUser));
 				}
 			},
 		});
@@ -1301,12 +1282,7 @@ export default class MessageHandler extends MessageProcessor {
 	}
 
 	private _severityLabel(type: MessageType): string {
-		// Resolve against sap.m's resource bundle so the fallback is
-		// localized in every UI5-supported locale. sap.m is always loaded
-		// by the time this runs (the handler imports MessageBox, Dialog,
-		// MessageView from it), so getResourceBundleFor returns sync. The
-		// English string in each branch is a last-resort fallback for the
-		// unlikely case the bundle is unavailable.
+		// sap.m is already loaded (imported above), so its bundle resolves synchronously; English is the last resort.
 		const bundle = Lib.getResourceBundleFor("sap.m");
 		switch (type) {
 			case MessageType.Error:

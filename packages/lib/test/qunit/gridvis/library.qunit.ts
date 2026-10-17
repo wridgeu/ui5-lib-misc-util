@@ -53,6 +53,11 @@ const stringEnums: StringEnumCase[] = [
 		values: ["Rounded", "Sharp"],
 		rejects: ["rounded", "Pointed"],
 	},
+	{
+		name: "ui5.misc.util.gridvis.DropAction",
+		values: ["Move", "Swap", "Nest", "Unnest", "Blocked"],
+		rejects: ["move", "Drop"],
+	},
 ];
 
 for (const e of stringEnums) {

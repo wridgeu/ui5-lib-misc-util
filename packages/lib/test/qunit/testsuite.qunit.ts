@@ -42,6 +42,9 @@ export default {
 		"focus/FocusHandler": {
 			title: "QUnit Tests for ui5.misc.util.focus.FocusHandler",
 		},
+		"gridvis/StateText": {
+			title: "QUnit Tests for ui5.misc.util.gridvis.StateText and TextAlign",
+		},
 		"gridvis/basiccellgrid/BasicCellGrid": {
 			title: "QUnit Tests for ui5.misc.util.gridvis.basiccellgrid.BasicCellGrid",
 		},

@@ -1,3 +1,4 @@
+import { InvisibleMessageMode } from "sap/ui/core/library";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import WebSocketDemo from "demo/util/app/controller/WebSocketDemo.controller";
 
@@ -5,9 +6,21 @@ const CONTROLLER_NAME = "demo.util.app.controller.WebSocketDemo";
 
 /** The controller's collaborators, reached through the internals-cast pattern. */
 type WebSocketDemoInternals = {
-	wsService: { isPCP(): boolean };
+	wsService: {
+		isPCP(): boolean;
+		isConnected(): boolean;
+		close: sinon.SinonStub;
+		setupConnection: sinon.SinonStub;
+		send: sinon.SinonStub;
+	};
 	wsRouter: { sendAction: sinon.SinonStub };
 	_handleOpen(): void;
+	_handleRetryScheduled(event: { getParameter(name: string): unknown }): void;
+	_handleRetryMaxAttemptsReached(event: { getParameter(name: string): unknown }): void;
+	_handleClose(event: { getParameter(name: string): unknown }): void;
+	_handleError(): void;
+	_handleRetryReset(): void;
+	announce: sinon.SinonStub;
 };
 
 /**
@@ -23,7 +36,14 @@ function stubController(
 	const internals = controller as unknown as WebSocketDemoInternals;
 	const model = new JSONModel({ feed: [], eventLog: "", ...state });
 	sandbox.stub(controller, "getView").returns({ getModel: () => model } as never);
-	internals.wsService = { isPCP: () => false };
+	internals.wsService = {
+		isPCP: () => false,
+		isConnected: () => false,
+		close: sandbox.stub(),
+		setupConnection: sandbox.stub(),
+		send: sandbox.stub(),
+	};
+	internals.announce = sandbox.stub();
 	internals.wsRouter = { sendAction: sandbox.stub() };
 	return { controller, internals, model };
 }
@@ -45,6 +65,168 @@ QUnit.test(
 	},
 );
 
+QUnit.module("WebSocketDemo - connect");
+
+for (const [name, url] of [
+	["onConnect", "/ws/notifications"],
+	["onConnectFailing", "/ws/notifications-broken"],
+	["onReconnect", "/ws/notifications"],
+] as const) {
+	QUnit.test(
+		`${name} closes the service first so the retry budget starts fresh`,
+		function (this: sinon.SinonSandbox, assert: Assert) {
+			// Regression: setupConnection without close() left the retry strategy
+			// exhausted, so a reconnect made one attempt and never retried.
+			const { controller, internals, model } = stubController(this, {
+				retryExhausted: true,
+				retryState: "exhausted",
+			});
+			controller[name]();
+
+			assert.ok(internals.wsService.close.calledOnce, "close() called");
+			assert.ok(
+				internals.wsService.close.calledBefore(internals.wsService.setupConnection),
+				"close() precedes setupConnection",
+			);
+			assert.strictEqual(internals.wsService.setupConnection.lastCall.args[0], url, "URL");
+			assert.strictEqual(model.getProperty("/retryExhausted"), false, "exhausted flag reset");
+			assert.strictEqual(model.getProperty("/retryState"), "idle", "retry state reset");
+			controller.destroy();
+		},
+	);
+}
+
+QUnit.module("WebSocketDemo - status");
+
+QUnit.test(
+	"an abnormal close with no retry pending reports stopped; a manual close stays idle",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, internals, model } = stubController(this, { retryState: "idle" });
+		const closeEvent = (code?: number) => ({ getParameter: () => code });
+
+		internals._handleClose(closeEvent(1006));
+		assert.strictEqual(model.getProperty("/retryState"), "stopped", "abnormal close");
+		assert.ok(
+			String(model.getProperty("/lastEvent")).includes("1006"),
+			"last event names the code",
+		);
+
+		model.setProperty("/retryState", "idle");
+		internals._handleClose(closeEvent(undefined));
+		assert.strictEqual(model.getProperty("/retryState"), "idle", "manual close");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"a close after the retries gave up keeps exhausted and is announced politely",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, internals, model } = stubController(this, { retryState: "exhausted" });
+
+		internals._handleClose({ getParameter: () => 1006 });
+
+		assert.strictEqual(model.getProperty("/retryState"), "exhausted", "not overwritten");
+		assert.deepEqual(
+			internals.announce.firstCall.args,
+			["Disconnected (1006)", InvisibleMessageMode.Polite],
+			"announced politely",
+		);
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"a scheduled retry shows scheduled; giving up shows exhausted and interrupts the reader",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, internals, model } = stubController(this, { retryState: "idle" });
+		const params = (values: Record<string, unknown>) => ({
+			getParameter: (name: string) => values[name],
+		});
+
+		internals._handleRetryScheduled(params({ attempt: 1, delay: 300 }));
+		assert.strictEqual(model.getProperty("/retryState"), "scheduled");
+		assert.ok(internals.announce.notCalled, "a routine retry is not announced");
+
+		internals._handleRetryMaxAttemptsReached(params({ attempts: 3 }));
+		assert.strictEqual(model.getProperty("/retryState"), "exhausted");
+		assert.deepEqual(
+			internals.announce.firstCall.args,
+			["Retry gave up after 3 attempts", InvisibleMessageMode.Assertive],
+			"announced assertively",
+		);
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"open announces politely and records the reconnect",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, internals, model } = stubController(this, {});
+
+		internals._handleOpen();
+
+		assert.ok(internals.announce.calledOnce, "announced once");
+		assert.strictEqual(
+			internals.announce.firstCall.args[1],
+			InvisibleMessageMode.Polite,
+			"politely",
+		);
+		assert.ok(
+			String(model.getProperty("/lastEvent")).startsWith("Connected"),
+			"last event set on open",
+		);
+		assert.strictEqual(model.getProperty("/svcState"), "isConnected: false, isPCP: false");
+		controller.destroy();
+	},
+);
+
+QUnit.module("WebSocketDemo - feeds");
+
+QUnit.test(
+	"the clear handlers empty their own feed only",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, model } = stubController(this, {
+			rawFeed: [{ at: "t" }],
+			feed: [{ at: "t" }],
+			eventLog: "x",
+		});
+
+		controller.onClearRawFeed();
+		assert.deepEqual(model.getProperty("/rawFeed"), [], "raw cleared");
+		assert.strictEqual((model.getProperty("/feed") as unknown[]).length, 1, "action kept");
+
+		controller.onClearFeed();
+		assert.deepEqual(model.getProperty("/feed"), [], "action cleared");
+		assert.strictEqual(model.getProperty("/eventLog"), "x", "log kept");
+
+		controller.onClearEventLog();
+		assert.strictEqual(model.getProperty("/eventLog"), "", "log cleared");
+		controller.destroy();
+	},
+);
+
+QUnit.module("WebSocketDemo - raw send");
+
+QUnit.test(
+	"PCP fields are passed on a plain socket only when forced",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, internals, model } = stubController(this, {
+			usePcp: false,
+			forcePcpFields: false,
+			rawPayload: "p",
+			rawPcpFields: "action:HELLO",
+		});
+
+		controller.onSendRaw();
+		assert.strictEqual(internals.wsService.send.lastCall.args[1], undefined, "dropped by default");
+
+		model.setProperty("/forcePcpFields", true);
+		controller.onSendRaw();
+		assert.deepEqual(internals.wsService.send.lastCall.args[1], { action: "HELLO" }, "forced");
+		controller.destroy();
+	},
+);
+
 QUnit.module("WebSocketDemo - custom action");
 
 QUnit.test(
@@ -58,5 +240,168 @@ QUnit.test(
 
 		assert.strictEqual(internals.wsRouter.sendAction.firstCall.args[0], "", "Sent action");
 		controller.destroy();
+	},
+);
+
+QUnit.module("WebSocketDemo - formatActionWire");
+
+QUnit.test("unresolved bindings preview as empty, not as 'undefined'", (assert: Assert) => {
+	// Formatters run before every part resolves.
+	const controller = new WebSocketDemo(CONTROLLER_NAME);
+
+	const pcp = controller.formatActionWire("pcp", undefined, undefined);
+	const plain = controller.formatActionWire("plain", undefined, undefined);
+
+	assert.notOk(pcp.includes("undefined"), `PCP preview: ${pcp}`);
+	assert.notOk(plain.includes("undefined"), `Plain preview: ${plain}`);
+	controller.destroy();
+});
+
+QUnit.module("WebSocketDemo - retry and error state");
+
+const params = (values: Record<string, unknown>) => ({
+	getParameter: (name: string) => values[name],
+});
+const BUSY = {
+	retryExhausted: true,
+	retrying: true,
+	retryStatus: "attempt #2",
+	retryState: "scheduled",
+};
+
+QUnit.test(
+	"onInit starts with PCP fields not forced and no retry pending",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const controller = new WebSocketDemo(CONTROLLER_NAME);
+		let model: JSONModel | undefined;
+		this.stub(controller, "getView").returns({
+			setModel: (m: JSONModel) => (model = m),
+		} as never);
+		const service = new Proxy({}, { get: () => () => undefined });
+		this.stub(controller, "getOwnerComponent").returns({
+			getWebSocketService: () => service,
+			getWebSocketActionRouter: () => ({ registerAction: () => undefined }),
+		} as never);
+
+		controller.onInit();
+
+		assert.strictEqual(model?.getProperty("/forcePcpFields"), false);
+		assert.strictEqual(model?.getProperty("/retrying"), false);
+		controller.destroy();
+	},
+);
+
+QUnit.test("open clears every retry flag", function (this: sinon.SinonSandbox, assert: Assert) {
+	const { controller, internals, model } = stubController(this, BUSY);
+
+	internals._handleOpen();
+
+	assert.strictEqual(model.getProperty("/retryExhausted"), false);
+	assert.strictEqual(model.getProperty("/retrying"), false);
+	assert.strictEqual(model.getProperty("/retryStatus"), "idle");
+	assert.strictEqual(model.getProperty("/retryState"), "idle");
+	controller.destroy();
+});
+
+QUnit.test(
+	"a close with code 0 names the code, and refreshes the service state",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, internals, model } = stubController(this, {});
+
+		internals._handleClose(params({ code: 0 }));
+
+		assert.strictEqual(model.getProperty("/statusText"), "Disconnected (0)");
+		assert.strictEqual(model.getProperty("/lastEvent"), "Disconnected (0)");
+		assert.strictEqual(model.getProperty("/svcState"), "isConnected: false, isPCP: false");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"an error event sets the error state and last event",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, internals, model } = stubController(this, {});
+
+		internals._handleError();
+
+		assert.strictEqual(model.getProperty("/statusState"), "Error");
+		assert.strictEqual(model.getProperty("/lastEvent"), "Error event");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"a scheduled retry sets the retry flags and last event",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, internals, model } = stubController(this, {});
+
+		internals._handleRetryScheduled(params({ attempt: 2, delay: 300.4 }));
+
+		assert.strictEqual(model.getProperty("/retrying"), true);
+		assert.strictEqual(model.getProperty("/retryStatus"), "attempt #2 in 300 ms");
+		assert.strictEqual(model.getProperty("/lastEvent"), "Retry #2 scheduled in 300 ms");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"a retry reset clears every retry flag",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, internals, model } = stubController(this, BUSY);
+
+		internals._handleRetryReset();
+
+		assert.strictEqual(model.getProperty("/retryStatus"), "idle");
+		assert.strictEqual(model.getProperty("/retryExhausted"), false);
+		assert.strictEqual(model.getProperty("/retrying"), false);
+		assert.strictEqual(model.getProperty("/retryState"), "idle");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"giving up clears retrying and sets the last event",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, internals, model } = stubController(this, { retrying: true });
+
+		internals._handleRetryMaxAttemptsReached(params({ attempts: 3 }));
+
+		assert.strictEqual(model.getProperty("/retrying"), false);
+		assert.strictEqual(model.getProperty("/lastEvent"), "Retry gave up after 3 attempts");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"connecting clears retrying and the retry text; disconnect closes the service",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, internals, model } = stubController(this, BUSY);
+
+		controller.onConnect();
+
+		assert.strictEqual(model.getProperty("/retrying"), false);
+		assert.strictEqual(model.getProperty("/retryStatus"), "idle");
+
+		controller.onDisconnect();
+		assert.strictEqual(internals.wsService.close.callCount, 2, "connect and disconnect each close");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"the dropped-PCP-fields note is logged only for forced fields on a plain socket",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const base = { rawPayload: "p", rawPcpFields: "action:HELLO" };
+		const logged = (state: Record<string, unknown>): boolean => {
+			const { controller, model } = stubController(this, { ...base, ...state });
+			controller.onSendRaw();
+			controller.destroy();
+			return (model.getProperty("/eventLog") as string).includes("library warned and dropped");
+		};
+
+		assert.strictEqual(logged({ usePcp: false, forcePcpFields: true }), true, "forced, plain");
+		assert.strictEqual(logged({ usePcp: true, forcePcpFields: true }), false, "forced, PCP");
+		assert.strictEqual(logged({ usePcp: true, forcePcpFields: false }), false, "PCP, not forced");
+		assert.strictEqual(logged({ usePcp: false, forcePcpFields: false }), false, "plain");
 	},
 );

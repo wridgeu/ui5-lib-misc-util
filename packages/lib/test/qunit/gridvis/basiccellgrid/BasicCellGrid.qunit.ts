@@ -2,8 +2,10 @@ import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 // @ts-expect-error -- sap/ui/qunit/QUnitUtils has no type declaration in @openui5/types
 import qutils from "sap/ui/qunit/QUnitUtils";
 import Localization from "sap/base/i18n/Localization";
+import { TextAlign } from "sap/ui/core/library";
 import Log from "sap/base/Log";
 import type ResourceBundle from "sap/base/i18n/ResourceBundle";
+import Dialog from "sap/m/Dialog";
 import Input from "sap/m/Input";
 import Label from "sap/m/Label";
 import Text from "sap/m/Text";
@@ -16,8 +18,8 @@ import BasicCellGridItem from "ui5/misc/util/gridvis/basiccellgrid/BasicCellGrid
 // BasicCellGrid listens on UI5's `tap` pseudo-event (the unified mouse + touch
 // activation event), so QUnit dispatch via `dom.click()` does not trigger
 // it. Tests use UI5's canonical `qutils.triggerTouchEvent("tap", dom)`
-// helper, which builds a real `jQuery.Event` (with the cooperative-
-// protocol setMarked/isMarked extensions UI5 attaches) and invokes the
+// helper, which builds a real `jQuery.Event` (with the setMarked/isMarked
+// tap mark UI5 attaches) and invokes the
 // closest control's `ontap` handler.
 //
 // `triggerTap` is the raw helper: pass any DOM element; the helper finds
@@ -239,8 +241,8 @@ QUnit.test(
 			pressed = true;
 		});
 
-		// triggerTouchEvent builds a real jQuery.Event (with the cooperative-
-		// protocol setMarked/isMarked extensions UI5 attaches) and dispatches
+		// triggerTouchEvent builds a real jQuery.Event (with the setMarked /
+		// isMarked tap mark UI5 attaches) and dispatches
 		// to the closest control's `ontap`. The oParams map overrides
 		// properties on the built event; supplying `isMarked: () => true`
 		// models a nested interactive (sap.m.CheckBox, Switch, Slider, ...)
@@ -359,17 +361,8 @@ QUnit.test("roving tabindex; only focused index has tabindex=0", async (assert: 
 });
 
 QUnit.test(
-	"roving tabindex survives re-render with non-zero focused index (iFocusedIndex pre-seed)",
+	"roving tabindex survives re-render with non-zero focused index",
 	async (assert: Assert) => {
-		// Regression pin for the `iFocusedIndex` cast in onAfterRendering:
-		// `(this._itemNavigation as unknown as { iFocusedIndex: number }).iFocusedIndex`
-		// reaches into UI5's `ItemNavigation` internal field to pre-seed the
-		// focused index before `setItemDomRefs`. Without it, setItemDomRefs
-		// resets every tabindex="0" item to -1 (because iFocusedIndex starts
-		// at -1), so after any re-render the rendered tabindex shape collapses
-		// to "all -1" and keyboard navigation breaks. A future UI5 internal
-		// rename of `iFocusedIndex` would silently regress this; the test
-		// catches it.
 		const a = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
 		const b = new BasicCellGridItem({ key: "B", column: 2, row: 1 });
 		const c = new BasicCellGridItem({ key: "C", column: 3, row: 1 });
@@ -384,10 +377,7 @@ QUnit.test(
 		const internals = t as unknown as { _focusedItemIndex: number };
 		assert.strictEqual(internals._focusedItemIndex, 1, "focused index moved to B");
 
-		// Trigger a re-render by mutating columns; setColumns invalidates,
-		// renderer re-emits tabindex from _focusedItemIndex, then
-		// onAfterRendering's setItemDomRefs runs against the pre-seeded
-		// iFocusedIndex.
+		// setColumns invalidates; the renderer re-emits tabindex from _focusedItemIndex.
 		t.setColumns(4);
 		await nextUIUpdate();
 
@@ -458,7 +448,7 @@ QUnit.test(
 );
 
 QUnit.test(
-	"focusin listener uses snapshot indexing consistent with ItemNavigation",
+	"focusin listener indexes the rendered cells, not the mutated aggregation",
 	async (assert: Assert) => {
 		const a = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
 		const b = new BasicCellGridItem({ key: "B", column: 2, row: 1 });
@@ -482,6 +472,8 @@ QUnit.test(
 			2,
 			"Stored index reflects the rendered snapshot, not the mutated live aggregation",
 		);
+		assert.strictEqual(c.getDomRef()!.getAttribute("tabindex"), "0", "C's cell took the tab stop");
+		assert.strictEqual(a.getDomRef()!.getAttribute("tabindex"), "-1", "A gave it up");
 
 		t.destroy();
 	},
@@ -504,9 +496,7 @@ QUnit.test(
 		assert.strictEqual(document.activeElement, b.getDomRef(), "arrow moved focus to B");
 
 		// Focus leaves the control (e.g. Tab to the next page element).
-		(
-			t as unknown as { _itemNavigation: { onsapfocusleave(e: unknown): void } }
-		)._itemNavigation.onsapfocusleave({ relatedControlId: null });
+		(b.getDomRef() as HTMLElement).blur();
 
 		assert.strictEqual(b.getDomRef()!.getAttribute("tabindex"), "0", "B stays the tab stop");
 		assert.strictEqual(a.getDomRef()!.getAttribute("tabindex"), "-1", "A is not the tab stop");
@@ -514,6 +504,22 @@ QUnit.test(
 		t.destroy();
 	},
 );
+
+QUnit.test("focus() on the grid lands on the tab-stop cell", async (assert: Assert) => {
+	const a = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
+	const b = new BasicCellGridItem({ key: "B", column: 2, row: 1 });
+	const t = new BasicCellGrid({ columns: 2, rows: 1, items: [a, b] });
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	(b.getDomRef() as HTMLElement).focus();
+	(b.getDomRef() as HTMLElement).blur();
+
+	t.focus();
+
+	assert.strictEqual(document.activeElement, b.getDomRef(), "focus() goes to the tab stop");
+	assert.strictEqual(t.getDomRef()!.getAttribute("tabindex"), "-1", "the root is never a Tab stop");
+	t.destroy();
+});
 
 QUnit.module("BasicCellGrid arrow-key navigation");
 
@@ -1556,6 +1562,33 @@ QUnit.test(
 );
 
 QUnit.test(
+	"a re-render during a keyboard drag keeps the pickup class and the drop indicator",
+	async (assert: Assert) => {
+		// Any item property change invalidates the grid while the user is mid-drag.
+		const a = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
+		const t = new BasicCellGrid({ columns: 3, rows: 3, dragDropEnabled: true, items: [a] });
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		(a.getDomRef() as HTMLElement).focus();
+		(t as unknown as { onsapspace(e: KeyboardEvent): void }).onsapspace(keydownOn(a, " "));
+		t.invalidate();
+		await nextUIUpdate();
+
+		assert.ok(
+			a.getDomRef()!.classList.contains("ui5MiscUtilBasicCellGridCell--keyboardDragging"),
+			"--keyboardDragging class survives the re-render",
+		);
+		const indicator = t.getDomRef("dropIndicator") as HTMLElement;
+		assert.notOk(
+			indicator.classList.contains("ui5MiscUtilBasicCellGridDropIndicator--hidden"),
+			"drop indicator is still shown",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
 	"Space pickup does not announce INDICATOR_MOVE at the pickup cell",
 	async (assert: Assert) => {
 		const a = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
@@ -1716,11 +1749,45 @@ QUnit.test("focusout beyond root cancels active keyboard drag", async (assert: A
 	t.getDomRef()!.dispatchEvent(ev);
 
 	assert.strictEqual(api._keyboardDragState, undefined, "state cleared after focusout");
+	assert.strictEqual(document.activeElement, outside, "focus stays where the user tabbed to");
 	t.destroy();
 });
 
 QUnit.test(
-	"re-render mid-drag: renderer-owned indicator survives, per-drag state reset",
+	"Escape cancelling a keyboard drag does not close an enclosing Dialog",
+	async (assert: Assert) => {
+		const a = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
+		const t = new BasicCellGrid({ columns: 3, rows: 3, dragDropEnabled: true, items: [a] });
+		const dialog = new Dialog({ content: [t] });
+		try {
+			await new Promise<void>((resolve) => {
+				dialog.attachEventOnce("afterOpen", () => resolve());
+				dialog.open();
+			});
+			let closing = 0;
+			dialog.attachBeforeClose(() => closing++);
+			const aDom = a.getDomRef() as HTMLElement;
+			aDom.focus();
+			aDom.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+			aDom.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+			await nextUIUpdate();
+
+			assert.strictEqual(
+				(t as unknown as { _keyboardDragState: unknown })._keyboardDragState,
+				undefined,
+				"drag cancelled",
+			);
+			assert.strictEqual(closing, 0, "dialog not closed");
+			assert.strictEqual(document.activeElement, aDom, "Escape refocuses the dragged cell");
+		} finally {
+			// A modal left open would block every later test.
+			dialog.destroy();
+		}
+	},
+);
+
+QUnit.test(
+	"re-render mid-drag: renderer-owned indicator survives and is repainted silently",
 	async (assert: Assert) => {
 		const a = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
 		const t = new BasicCellGrid({ columns: 3, rows: 3, dragDropEnabled: true, items: [a] });
@@ -1738,7 +1805,6 @@ QUnit.test(
 			onsapspace(e: KeyboardEvent): void;
 			_dropIndicatorState: unknown;
 			_keyboardDragState: unknown;
-			_lastAnnouncedIndicator: unknown;
 		};
 		api.onsapspace(keydownOn(a, " "));
 
@@ -1750,29 +1816,21 @@ QUnit.test(
 		);
 		assert.ok(api._dropIndicatorState, "indicator state populated after pickup");
 
-		// Force a re-render mid-drag. apiVersion 4 patches DOM in place; the
-		// renderer always emits a fresh indicator (hidden by default), so the
-		// element survives. onAfterRendering resets per-drag state so the next
-		// `_updateDropIndicator` re-validates against the freshly rendered grid.
+		// Force a re-render mid-drag. The renderer re-emits the indicator hidden, so
+		// onAfterRendering repaints it at the drag's current cell without announcing again.
+		const announce = sinon.spy(t as unknown as { _announce(key: string): void }, "_announce");
 		t.invalidate();
 		await nextUIUpdate();
 
 		const indicatorAfter = document.getElementById(indicatorId);
 		assert.ok(indicatorAfter, "renderer-emitted indicator element present after re-render");
-		assert.ok(
+		assert.notOk(
 			indicatorAfter!.classList.contains("ui5MiscUtilBasicCellGridDropIndicator--hidden"),
-			"renderer re-emits indicator in --hidden state after re-render",
+			"indicator repainted after the re-render",
 		);
-		assert.strictEqual(
-			api._dropIndicatorState,
-			undefined,
-			"per-drag indicator state cleared on re-render",
-		);
-		assert.strictEqual(
-			api._lastAnnouncedIndicator,
-			undefined,
-			"announce-dedup token cleared on re-render",
-		);
+		assert.ok(api._dropIndicatorState, "indicator state repopulated");
+		assert.strictEqual(announce.callCount, 0, "the repaint stays silent");
+		announce.restore();
 		t.destroy();
 	},
 );
@@ -1896,6 +1954,7 @@ QUnit.test(
 		apiHandlers.onsapescape({
 			originalEvent: escapeKey,
 			preventDefault: () => {},
+			stopPropagation: () => {},
 		} as unknown as jQuery.Event);
 
 		assert.strictEqual(
@@ -2079,26 +2138,18 @@ QUnit.test(
 	},
 );
 
-QUnit.test(
-	"destroy() aborts listener controller and clears ItemNavigation",
-	async (assert: Assert) => {
-		const t = new BasicCellGrid({ columns: 2, rows: 2, dragDropEnabled: true });
-		t.placeAt("qunit-fixture");
-		await nextUIUpdate();
+QUnit.test("destroy() aborts the DOM listener controller", async (assert: Assert) => {
+	const t = new BasicCellGrid({ columns: 2, rows: 2, dragDropEnabled: true });
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
 
-		const api = t as unknown as {
-			_domListenerController: AbortController | undefined;
-			_itemNavigation: unknown;
-		};
-		const controller = api._domListenerController!;
-		assert.ok(api._itemNavigation, "itemNav was created");
+	const api = t as unknown as { _domListenerController: AbortController | undefined };
+	const controller = api._domListenerController!;
 
-		t.destroy();
+	t.destroy();
 
-		assert.ok(controller.signal.aborted, "controller aborted on destroy");
-		assert.strictEqual(api._itemNavigation, undefined, "itemNav reference cleared");
-	},
-);
+	assert.ok(controller.signal.aborted, "controller aborted on destroy");
+});
 
 QUnit.module("BasicCellGrid baseline render");
 
@@ -2150,6 +2201,25 @@ QUnit.test(
 );
 
 QUnit.module("BasicCellGrid showDebugGrid");
+
+QUnit.test("fit-content() cell tracks are not wrapped in minmax()", async (assert: Assert) => {
+	const t = new BasicCellGrid({
+		columns: 2,
+		rows: 2,
+		cellWidth: "fit-content(8rem)",
+		showDebugGrid: true,
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	for (const suffix of ["-grid", "-debugGrid"]) {
+		const el = document.getElementById(t.getId() + suffix) as HTMLElement;
+		assert.ok(
+			el.style.gridTemplateColumns.includes("fit-content"),
+			`${suffix} grid-template-columns kept (actual: "${el.style.gridTemplateColumns}")`,
+		);
+	}
+	t.destroy();
+});
 
 QUnit.test("showDebugGrid=false does not render debug overlay", async (assert: Assert) => {
 	const t = new BasicCellGrid({ columns: 2, rows: 2 });
@@ -2425,6 +2495,32 @@ QUnit.test("does not mutate control state", (assert: Assert) => {
 // Module: BasicCellGridItem - movable / displaceable
 // ============================================================
 QUnit.module("BasicCellGridItem - movable / displaceable");
+
+QUnit.test(
+	"an opt-out cell ships a lock or pin marker without consumer CSS",
+	async (assert: Assert) => {
+		const locked = new BasicCellGridItem({ key: "l", column: 1, row: 1, movable: false });
+		const pinned = new BasicCellGridItem({ key: "p", column: 2, row: 1, displaceable: false });
+		const t = new BasicCellGrid({ columns: 3, rows: 2, items: [locked, pinned] });
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		const lockedDom = locked.getDomRef() as HTMLElement;
+		const pinnedDom = pinned.getDomRef() as HTMLElement;
+		assert.strictEqual(
+			getComputedStyle(lockedDom, "::after").content,
+			'"\ue153" / ""',
+			"lock glyph on movable=false",
+		);
+		assert.ok(Number(getComputedStyle(lockedDom).opacity) < 1, "immovable cell is dimmed");
+		assert.strictEqual(
+			getComputedStyle(pinnedDom, "::before").content,
+			'"\ue0a0" / ""',
+			"pin glyph on displaceable=false",
+		);
+		assert.strictEqual(getComputedStyle(pinnedDom).opacity, "1", "a pinned cell is not dimmed");
+		t.destroy();
+	},
+);
 
 QUnit.test("each side renders its own modifier class", async (assert: Assert) => {
 	const item = new BasicCellGridItem({ key: "x", column: 1, row: 1, movable: false });
@@ -2756,6 +2852,78 @@ QUnit.test("custom state string emits as suffix verbatim", async (assert: Assert
 	);
 	t.destroy();
 });
+
+QUnit.test("built-in state renders the library text, not the raw token", async (assert: Assert) => {
+	const item = new BasicCellGridItem({ key: "A", column: 1, row: 1, state: "error" });
+	const t = new BasicCellGrid({ columns: 2, rows: 2, items: [item] });
+	const dom = await renderBasicCellGrid(t);
+	const text = dom.querySelector(`#${item.getId()}-a11yState`)?.textContent;
+	const expected = Lib.getResourceBundleFor("ui5.misc.util")?.getText("GRIDVIS_STATE_ERROR");
+	assert.strictEqual(text, expected, "a11y text comes from the library bundle");
+	assert.notStrictEqual(text, "error", "raw state token is not announced");
+	t.destroy();
+});
+
+QUnit.test("locked and pinned cells are described, a plain cell is not", async (assert: Assert) => {
+	const bundle = Lib.getResourceBundleFor("ui5.misc.util");
+	const locked = new BasicCellGridItem({ key: "L", column: 1, row: 1, movable: false });
+	const pinned = new BasicCellGridItem({ key: "P", column: 2, row: 1, displaceable: false });
+	const plain = new BasicCellGridItem({ key: "F", column: 1, row: 2 });
+	const t = new BasicCellGrid({ columns: 2, rows: 2, items: [locked, pinned, plain] });
+	const dom = await renderBasicCellGrid(t);
+	const described = (item: BasicCellGridItem) =>
+		(dom.querySelector(`#${item.getId()}`)?.getAttribute("aria-describedby") ?? "")
+			.split(" ")
+			.map((id) => dom.querySelector(`#${id}`)?.textContent);
+	assert.ok(
+		described(locked).includes(bundle?.getText("BASICCELLGRID_A11Y_IMMOVABLE")),
+		"locked cell says it cannot be moved",
+	);
+	assert.ok(
+		described(pinned).includes(bundle?.getText("BASICCELLGRID_A11Y_NONDISPLACEABLE")),
+		"pinned cell says it cannot be displaced",
+	);
+	assert.strictEqual(
+		dom.querySelector(`#${plain.getId()}`)?.getAttribute("aria-describedby"),
+		null,
+		"plain cell has no description",
+	);
+	t.destroy();
+});
+
+QUnit.test("consumer-defined state is announced verbatim", async (assert: Assert) => {
+	const item = new BasicCellGridItem({ key: "A", column: 1, row: 1, state: "consumer-state" });
+	const t = new BasicCellGrid({ columns: 2, rows: 2, items: [item] });
+	const dom = await renderBasicCellGrid(t);
+	assert.strictEqual(
+		dom.querySelector(`#${item.getId()}-a11yState`)?.textContent,
+		"consumer-state",
+		"custom state text",
+	);
+	t.destroy();
+});
+
+QUnit.test(
+	"headerTextAlign emits logical start/end, independent of RTL",
+	async (assert: Assert) => {
+		Localization.setRTL(true);
+		const t = new BasicCellGrid({
+			title: "T",
+			headerTextAlign: TextAlign.Begin,
+			columns: 1,
+			rows: 1,
+		});
+		const dom = await renderBasicCellGrid(t);
+		const header = dom.querySelector(`#${t.getId()}-header`) as HTMLElement;
+		assert.strictEqual(
+			header.style.getPropertyValue("--ui5MiscUtilBasicCellGrid-headerAlign"),
+			"start",
+			"Begin maps to logical start so the browser resolves RTL",
+		);
+		t.destroy();
+		Localization.setRTL(false);
+	},
+);
 
 // ============================================================
 // Module: BasicCellGrid - empty aggregation

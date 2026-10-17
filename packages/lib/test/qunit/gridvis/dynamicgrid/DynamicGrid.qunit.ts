@@ -3,16 +3,16 @@ import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
 import qutils from "sap/ui/qunit/QUnitUtils";
 import Input from "sap/m/Input";
 import Text from "sap/m/Text";
-import type FillDirection from "ui5/misc/util/gridvis/dynamicgrid/FillDirection";
-import type FillScope from "ui5/misc/util/gridvis/dynamicgrid/FillScope";
 import DynamicGrid from "ui5/misc/util/gridvis/dynamicgrid/DynamicGrid";
 import DynamicGridItem from "ui5/misc/util/gridvis/dynamicgrid/DynamicGridItem";
+import DynamicGridRenderer from "ui5/misc/util/gridvis/dynamicgrid/DynamicGridRenderer";
+import type RenderManager from "sap/ui/core/RenderManager";
 
 // DynamicGrid listens on UI5's `tap` pseudo-event (the unified mouse + touch
 // activation event), so QUnit dispatch via `dom.click()` does not trigger
 // it. Tests use UI5's canonical `qutils.triggerTouchEvent("tap", dom)`
-// helper, which builds a real jQuery.Event (with the cooperative-protocol
-// setMarked / isMarked extensions UI5 attaches) and invokes the closest
+// helper, which builds a real jQuery.Event (with the setMarked / isMarked
+// tap mark UI5 attaches) and invokes the closest
 // control's `ontap` handler.
 const triggerTap = qutils.triggerTouchEvent.bind(qutils) as (
 	name: string,
@@ -27,51 +27,6 @@ const triggerTap = qutils.triggerTouchEvent.bind(qutils) as (
 function tapOnGrid(g: DynamicGrid, target: HTMLElement, params?: Record<string, unknown>): void {
 	const root = g.getDomRef() as HTMLElement;
 	triggerTap("tap", root, { target, ...params });
-}
-
-// UI5 metadata-driven properties / events are declared via `$DynamicGrid*Settings`
-// but the generated TS class constructor signature does not accept them
-// directly. We capture the intended shape in test-internal interfaces and
-// forward to the control constructor via an `unknown` cast at this single
-// boundary so the rest of the tests stay strictly typed.
-interface GridSettings {
-	maxCols?: number;
-	maxRows?: number;
-	gap?: number;
-	width?: string;
-	height?: string;
-	showPlaceholders?: boolean;
-	placeholderClass?: string;
-	tooltip?: string;
-	ariaLabelledBy?: string | string[];
-	items?: DynamicGridItem[];
-	itemPress?: (oEvent: unknown) => void;
-	placeholderPress?: (oEvent: unknown) => void;
-}
-
-interface ItemSettings {
-	gridX?: number;
-	gridY?: number;
-	spanX?: number;
-	spanY?: number;
-	present?: boolean;
-	fillDirection?: FillDirection;
-	fillScope?: FillScope;
-	title?: string;
-	subtitle?: string;
-	state?: string;
-	customClass?: string;
-}
-
-type DynamicGridCtorArg = ConstructorParameters<typeof DynamicGrid>[0];
-type DynamicGridItemCtorArg = ConstructorParameters<typeof DynamicGridItem>[0];
-
-function makeGrid(settings?: GridSettings): DynamicGrid {
-	return new DynamicGrid(settings as unknown as DynamicGridCtorArg);
-}
-
-function makeItem(settings?: ItemSettings): DynamicGridItem {
-	return new DynamicGridItem(settings as unknown as DynamicGridItemCtorArg);
 }
 
 async function placeInDom(g: DynamicGrid): Promise<HTMLElement> {
@@ -101,25 +56,12 @@ QUnit.test("default property values", (assert: Assert) => {
 });
 
 // ============================================================
-// Module: DynamicGrid - items aggregation
-// ============================================================
-QUnit.module("DynamicGrid - items aggregation");
-
-QUnit.test("addItem adds to the items aggregation", (assert: Assert) => {
-	const grid = new DynamicGrid();
-	grid.addItem(makeItem({ gridX: 1, gridY: 1, title: "A" }));
-	grid.addItem(makeItem({ gridX: 2, gridY: 1, title: "B" }));
-	assert.strictEqual(grid.getItems().length, 2, "Two items added");
-	grid.destroy();
-});
-
-// ============================================================
 // Module: DynamicGrid - root DOM
 // ============================================================
 QUnit.module("DynamicGrid - root DOM");
 
 QUnit.test("renders with role=list and no grid counts", async (assert: Assert) => {
-	const grid = makeGrid({ maxCols: 4, maxRows: 3, tooltip: "Playground" });
+	const grid = new DynamicGrid({ maxCols: 4, maxRows: 3, tooltip: "Playground" });
 	const root = await placeInDom(grid);
 	assert.strictEqual(root.getAttribute("role"), "list", "role=list on root");
 	assert.strictEqual(root.getAttribute("aria-colcount"), null, "no aria-colcount");
@@ -134,7 +76,7 @@ QUnit.test("renders with role=list and no grid counts", async (assert: Assert) =
 });
 
 QUnit.test("ariaLabelledBy association emitted when set", async (assert: Assert) => {
-	const grid = makeGrid({ ariaLabelledBy: ["x"] });
+	const grid = new DynamicGrid({ ariaLabelledBy: ["x"] });
 	const root = await placeInDom(grid);
 	assert.strictEqual(root.getAttribute("aria-labelledby"), "x", "aria-labelledby emitted");
 	grid.destroy();
@@ -146,10 +88,10 @@ QUnit.test("ariaLabelledBy association emitted when set", async (assert: Assert)
 QUnit.module("DynamicGrid - items + cells");
 
 QUnit.test("cell and placeholder have data keys + role=listitem", async (assert: Assert) => {
-	const grid = makeGrid({
+	const grid = new DynamicGrid({
 		maxCols: 3,
 		maxRows: 3,
-		items: [makeItem({ gridX: 2, gridY: 1, title: "A" })],
+		items: [new DynamicGridItem({ gridX: 2, gridY: 1, title: "A" })],
 	});
 	const root = await placeInDom(grid);
 	const cell = root.querySelector<HTMLElement>("[data-grid-key='2-1']");
@@ -164,11 +106,27 @@ QUnit.test("cell and placeholder have data keys + role=listitem", async (assert:
 	grid.destroy();
 });
 
+QUnit.test("a stateless cell has a visible border without consumer CSS", async (assert: Assert) => {
+	const grid = new DynamicGrid({
+		maxCols: 2,
+		maxRows: 1,
+		items: [new DynamicGridItem({ gridX: 1, gridY: 1, title: "A" })],
+	});
+	const root = await placeInDom(grid);
+	const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']") as HTMLElement;
+	assert.notStrictEqual(
+		getComputedStyle(cell).borderTopColor,
+		"rgba(0, 0, 0, 0)",
+		"the default border is not transparent, so the cell reads on a white container",
+	);
+	grid.destroy();
+});
+
 QUnit.test("no aria-colspan / aria-rowspan when span > 1", async (assert: Assert) => {
-	const grid = makeGrid({
+	const grid = new DynamicGrid({
 		maxCols: 3,
 		maxRows: 3,
-		items: [makeItem({ gridX: 1, gridY: 1, spanX: 2, spanY: 2, title: "Big" })],
+		items: [new DynamicGridItem({ gridX: 1, gridY: 1, spanX: 2, spanY: 2, title: "Big" })],
 	});
 	const root = await placeInDom(grid);
 	const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']");
@@ -180,26 +138,26 @@ QUnit.test("no aria-colspan / aria-rowspan when span > 1", async (assert: Assert
 });
 
 QUnit.test("status is announced on the label path via aria-label", async (assert: Assert) => {
-	const grid = makeGrid({
+	const grid = new DynamicGrid({
 		maxCols: 2,
 		maxRows: 2,
-		items: [makeItem({ gridX: 1, gridY: 1, title: "A", subtitle: "a", state: "error" })],
+		items: [new DynamicGridItem({ gridX: 1, gridY: 1, title: "A", subtitle: "a", state: "error" })],
 	});
 	const root = await placeInDom(grid);
 	const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']");
-	assert.strictEqual(cell?.getAttribute("aria-label"), "A, a, error", "status appended");
+	assert.strictEqual(cell?.getAttribute("aria-label"), "A, a, Error", "status appended");
 	grid.destroy();
 });
 
 QUnit.test("state is announced on the content path via hidden text", async (assert: Assert) => {
-	const withState = makeItem({ gridX: 1, gridY: 1, state: "error" });
+	const withState = new DynamicGridItem({ gridX: 1, gridY: 1, state: "error" });
 	withState.addContent(new Text({ text: "T" }));
-	const without = makeItem({ gridX: 2, gridY: 1 });
+	const without = new DynamicGridItem({ gridX: 2, gridY: 1 });
 	without.addContent(new Text({ text: "U" }));
-	const grid = makeGrid({ maxCols: 2, maxRows: 1, items: [withState, without] });
+	const grid = new DynamicGrid({ maxCols: 2, maxRows: 1, items: [withState, without] });
 	await placeInDom(grid);
 	const state = document.getElementById(`${withState.getId()}-a11yState`);
-	assert.strictEqual(state?.textContent, "error", "hidden state text rendered");
+	assert.strictEqual(state?.textContent, "Error", "hidden state text rendered");
 	assert.ok(
 		state?.classList.contains("ui5MiscUtilDynamicGridCell__a11yText"),
 		"hidden state text uses the sr-only class",
@@ -213,8 +171,8 @@ QUnit.test("state is announced on the content path via hidden text", async (asse
 });
 
 QUnit.test("cell carries item's id (rm.openStart('div', item))", async (assert: Assert) => {
-	const item = makeItem({ gridX: 1, gridY: 1, title: "A" });
-	const grid = makeGrid({ maxCols: 2, maxRows: 2, items: [item] });
+	const item = new DynamicGridItem({ gridX: 1, gridY: 1, title: "A" });
+	const grid = new DynamicGrid({ maxCols: 2, maxRows: 2, items: [item] });
 	const root = await placeInDom(grid);
 	const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']");
 	assert.ok(cell, "Cell rendered");
@@ -228,10 +186,10 @@ QUnit.test("cell carries item's id (rm.openStart('div', item))", async (assert: 
 QUnit.module("DynamicGrid - placeholders");
 
 QUnit.test("placeholder count = maxCols*maxRows - covered", async (assert: Assert) => {
-	const grid = makeGrid({
+	const grid = new DynamicGrid({
 		maxCols: 3,
 		maxRows: 2,
-		items: [makeItem({ gridX: 1, gridY: 1, title: "A" })],
+		items: [new DynamicGridItem({ gridX: 1, gridY: 1, title: "A" })],
 	});
 	const root = await placeInDom(grid);
 	const placeholders = root.querySelectorAll("[data-grid-placeholder-key]");
@@ -245,12 +203,12 @@ QUnit.test("placeholder count = maxCols*maxRows - covered", async (assert: Asser
 QUnit.test(
 	"absorbed undeclared position gets no placeholder or tab stop",
 	async (assert: Assert) => {
-		const grid = makeGrid({
+		const grid = new DynamicGrid({
 			maxCols: 3,
 			maxRows: 2,
 			items: [
-				makeItem({ gridX: 1, gridY: 1, title: "A" }),
-				makeItem({ gridX: 3, gridY: 1, title: "C" }),
+				new DynamicGridItem({ gridX: 1, gridY: 1, title: "A" }),
+				new DynamicGridItem({ gridX: 3, gridY: 1, title: "C" }),
 			],
 		});
 		const root = await placeInDom(grid);
@@ -275,11 +233,11 @@ QUnit.test(
 );
 
 QUnit.test("no placeholders when showPlaceholders=false", async (assert: Assert) => {
-	const grid = makeGrid({
+	const grid = new DynamicGrid({
 		maxCols: 3,
 		maxRows: 2,
 		showPlaceholders: false,
-		items: [makeItem({ gridX: 1, gridY: 1, title: "A" })],
+		items: [new DynamicGridItem({ gridX: 1, gridY: 1, title: "A" })],
 	});
 	const root = await placeInDom(grid);
 	const placeholders = root.querySelectorAll("[data-grid-placeholder-key]");
@@ -288,7 +246,7 @@ QUnit.test("no placeholders when showPlaceholders=false", async (assert: Assert)
 });
 
 QUnit.test("placeholder id matches <control-id>--ph-X-Y pattern", async (assert: Assert) => {
-	const grid = makeGrid({ maxCols: 2, maxRows: 2 });
+	const grid = new DynamicGrid({ maxCols: 2, maxRows: 2 });
 	const root = await placeInDom(grid);
 	const ph = root.querySelector<HTMLElement>("[data-grid-placeholder-key='1-1']");
 	assert.ok(ph, "Placeholder at (1,1) found");
@@ -302,8 +260,8 @@ QUnit.test("placeholder id matches <control-id>--ph-X-Y pattern", async (assert:
 QUnit.module("DynamicGrid - events");
 
 QUnit.test("itemPress fires on cell tap", async (assert: Assert) => {
-	const item = makeItem({ gridX: 1, gridY: 1, title: "A" });
-	const grid = makeGrid({ maxCols: 2, maxRows: 2, items: [item] });
+	const item = new DynamicGridItem({ gridX: 1, gridY: 1, title: "A" });
+	const grid = new DynamicGrid({ maxCols: 2, maxRows: 2, items: [item] });
 
 	let calls = 0;
 	let receivedItem: DynamicGridItem | undefined;
@@ -324,8 +282,8 @@ QUnit.test("itemPress fires on cell tap", async (assert: Assert) => {
 });
 
 QUnit.test("itemPress fires on Enter keydown", async (assert: Assert) => {
-	const item = makeItem({ gridX: 1, gridY: 1, title: "A" });
-	const grid = makeGrid({ maxCols: 2, maxRows: 2, items: [item] });
+	const item = new DynamicGridItem({ gridX: 1, gridY: 1, title: "A" });
+	const grid = new DynamicGrid({ maxCols: 2, maxRows: 2, items: [item] });
 
 	let calls = 0;
 	grid.attachItemPress(() => {
@@ -356,12 +314,12 @@ QUnit.test("itemPress fires on Enter keydown", async (assert: Assert) => {
 
 QUnit.test("itemPress fires on tap on non-interactive cell content", async (assert: Assert) => {
 	const text = new Text({ text: "T" });
-	const item = makeItem({ gridX: 1, gridY: 1 });
+	const item = new DynamicGridItem({ gridX: 1, gridY: 1 });
 	item.addContent(text);
 	const input = new Input();
-	const other = makeItem({ gridX: 2, gridY: 1 });
+	const other = new DynamicGridItem({ gridX: 2, gridY: 1 });
 	other.addContent(input);
-	const grid = makeGrid({ maxCols: 2, maxRows: 1, items: [item, other] });
+	const grid = new DynamicGrid({ maxCols: 2, maxRows: 1, items: [item, other] });
 	const pressed: DynamicGridItem[] = [];
 	grid.attachItemPress((oEvent: unknown) => {
 		pressed.push((oEvent as { getParameter(n: "item"): DynamicGridItem }).getParameter("item"));
@@ -383,8 +341,8 @@ for (const [name, key, keyCode] of [
 	QUnit.test(
 		`itemPress fires on Shift+${name} with shiftKey in browserEvent`,
 		async (assert: Assert) => {
-			const item = makeItem({ gridX: 1, gridY: 1, title: "A" });
-			const grid = makeGrid({ maxCols: 2, maxRows: 2, items: [item] });
+			const item = new DynamicGridItem({ gridX: 1, gridY: 1, title: "A" });
+			const grid = new DynamicGrid({ maxCols: 2, maxRows: 2, items: [item] });
 			const shiftKeys: boolean[] = [];
 			grid.attachItemPress((oEvent: unknown) => {
 				const params = (
@@ -412,7 +370,7 @@ for (const [name, key, keyCode] of [
 }
 
 QUnit.test("placeholderPress fires with correct gridX/gridY", async (assert: Assert) => {
-	const grid = makeGrid({ maxCols: 2, maxRows: 2 });
+	const grid = new DynamicGrid({ maxCols: 2, maxRows: 2 });
 
 	let calls = 0;
 	let gx = -1;
@@ -443,12 +401,12 @@ QUnit.test("placeholderPress fires with correct gridX/gridY", async (assert: Ass
 QUnit.module("DynamicGrid - focus restore");
 
 QUnit.test("focus restored across invalidation", async (assert: Assert) => {
-	const grid = makeGrid({
+	const grid = new DynamicGrid({
 		maxCols: 3,
 		maxRows: 3,
 		items: [
-			makeItem({ gridX: 1, gridY: 1, title: "A" }),
-			makeItem({ gridX: 2, gridY: 2, title: "B" }),
+			new DynamicGridItem({ gridX: 1, gridY: 1, title: "A" }),
+			new DynamicGridItem({ gridX: 2, gridY: 2, title: "B" }),
 		],
 	});
 	const root = await placeInDom(grid);
@@ -473,50 +431,74 @@ QUnit.test("focus restored across invalidation", async (assert: Assert) => {
 });
 
 // ============================================================
-// Module: DynamicGrid - focus delegate lifecycle
+// Module: DynamicGrid - roving tabindex
 // ============================================================
-// `_itemNavigation` holds a `NoNavigationItemDelegate` (an `ItemNavigation`
-// subclass that no-ops the framework arrow-key handler so DynamicGrid's
-// own coord-driven `_navigateSpatial` stays authoritative).
-// Lifecycle contract: lazy creation on first render, single instance across
-// re-renders, cleared on exit.
-QUnit.module("DynamicGrid - focus delegate lifecycle");
+QUnit.module("DynamicGrid - roving tabindex");
+
+const twoCellGrid = () =>
+	new DynamicGrid({
+		maxCols: 2,
+		maxRows: 1,
+		items: [
+			new DynamicGridItem({ gridX: 1, gridY: 1, title: "A" }),
+			new DynamicGridItem({ gridX: 2, gridY: 1, title: "B" }),
+		],
+	});
+
+QUnit.test("focusing a cell by any route makes it the only tab stop", async (assert: Assert) => {
+	const grid = twoCellGrid();
+	const root = await placeInDom(grid);
+	const b = root.querySelector('[data-grid-key="2-1"]') as HTMLElement;
+
+	b.focus();
+
+	assert.deepEqual(
+		Array.from(root.querySelectorAll("[tabindex='0']")),
+		[b],
+		"B holds the only tab stop",
+	);
+	grid.destroy();
+});
 
 QUnit.test(
-	"delegate lazily created on first render and torn down on exit()",
+	"focus inside a nested DynamicGrid leaves the outer tab stop alone",
 	async (assert: Assert) => {
-		const grid = makeGrid({
+		const inner = new DynamicGrid({
 			maxCols: 2,
-			maxRows: 2,
-			items: [makeItem({ gridX: 1, gridY: 1, title: "A" })],
+			maxRows: 1,
+			items: [new DynamicGridItem({ gridX: 1, gridY: 1, title: "I1" })],
 		});
-		const internals = grid as unknown as { _itemNavigation: object | undefined };
-		assert.notOk(internals._itemNavigation, "_itemNavigation is absent before first render");
-		await placeInDom(grid);
-		assert.ok(internals._itemNavigation, "_itemNavigation instantiated after first render");
+		const host = new DynamicGridItem({ gridX: 1, gridY: 1 });
+		host.addContent(inner);
+		const outer = new DynamicGrid({
+			maxCols: 2,
+			maxRows: 1,
+			items: [host, new DynamicGridItem({ gridX: 2, gridY: 1, title: "B" })],
+		});
+		const root = await placeInDom(outer);
+		const own = (el: Element) => el.closest(".ui5MiscUtilDynamicGrid") === root;
+		const ownStops = () => Array.from(root.querySelectorAll("[tabindex='0']")).filter(own);
+		const before = ownStops();
 
-		grid.destroy();
-		assert.notOk(internals._itemNavigation, "_itemNavigation cleared on exit");
+		(inner.getDomRef()!.querySelector("[data-grid-key]") as HTMLElement).focus();
+
+		assert.strictEqual(before.length, 1, "outer starts with one tab stop");
+		assert.deepEqual(ownStops(), before, "focusing the inner cell does not move or drop it");
+		outer.destroy();
 	},
 );
 
-QUnit.test("delegate reused across re-renders (not recreated)", async (assert: Assert) => {
-	const grid = makeGrid({
-		maxCols: 2,
-		maxRows: 2,
-		items: [makeItem({ gridX: 1, gridY: 1, title: "A" })],
-	});
-	await placeInDom(grid);
+QUnit.test("focus() on the grid lands on the tab-stop cell", async (assert: Assert) => {
+	const grid = twoCellGrid();
+	const root = await placeInDom(grid);
+	const b = root.querySelector('[data-grid-key="2-1"]') as HTMLElement;
+	b.focus();
+	b.blur();
 
-	const internals = grid as unknown as { _itemNavigation: object | undefined };
-	const firstNav = internals._itemNavigation;
-	assert.ok(firstNav, "_itemNavigation created on first render");
+	grid.focus();
 
-	grid.invalidate();
-	await nextUIUpdate();
-
-	const secondNav = internals._itemNavigation;
-	assert.strictEqual(secondNav, firstNav, "Same delegate instance reused after re-render");
+	assert.strictEqual(document.activeElement, b, "focus() goes to the tab stop");
+	assert.strictEqual(root.getAttribute("tabindex"), "-1", "the root is never a Tab stop");
 	grid.destroy();
 });
 
@@ -562,16 +544,16 @@ interface SpanGrid {
 }
 
 async function makeSpanGrid(): Promise<SpanGrid> {
-	const grid = makeGrid({
+	const grid = new DynamicGrid({
 		maxCols: 3,
 		maxRows: 2,
 		showPlaceholders: false,
 		items: [
-			makeItem({ gridX: 1, gridY: 1, spanX: 2, title: "A" }),
-			makeItem({ gridX: 3, gridY: 1, title: "B" }),
-			makeItem({ gridX: 1, gridY: 2, title: "C" }),
-			makeItem({ gridX: 2, gridY: 2, title: "D" }),
-			makeItem({ gridX: 3, gridY: 2, title: "E" }),
+			new DynamicGridItem({ gridX: 1, gridY: 1, spanX: 2, title: "A" }),
+			new DynamicGridItem({ gridX: 3, gridY: 1, title: "B" }),
+			new DynamicGridItem({ gridX: 1, gridY: 2, title: "C" }),
+			new DynamicGridItem({ gridX: 2, gridY: 2, title: "D" }),
+			new DynamicGridItem({ gridX: 3, gridY: 2, title: "E" }),
 		],
 	});
 	const root = await placeInDom(grid);
@@ -762,12 +744,12 @@ QUnit.test(
 
 QUnit.test("keys pressed inside a nested input are left to the input", async (assert: Assert) => {
 	const input = new Input();
-	const item = makeItem({ gridX: 1, gridY: 1 });
+	const item = new DynamicGridItem({ gridX: 1, gridY: 1 });
 	item.addContent(input);
-	const grid = makeGrid({
+	const grid = new DynamicGrid({
 		maxCols: 2,
 		maxRows: 1,
-		items: [item, makeItem({ gridX: 2, gridY: 1, title: "B" })],
+		items: [item, new DynamicGridItem({ gridX: 2, gridY: 1, title: "B" })],
 	});
 	await placeInDom(grid);
 	const inner = input.getFocusDomRef() as HTMLElement;
@@ -840,10 +822,10 @@ QUnit.test(
 QUnit.module("DynamicGrid - state class suffix contract");
 
 QUnit.test('default state ("") emits no --{state} class', async (assert: Assert) => {
-	const grid = makeGrid({
+	const grid = new DynamicGrid({
 		maxCols: 2,
 		maxRows: 2,
-		items: [makeItem({ gridX: 1, gridY: 1, title: "A" })],
+		items: [new DynamicGridItem({ gridX: 1, gridY: 1, title: "A" })],
 	});
 	const root = await placeInDom(grid);
 	const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']");
@@ -855,10 +837,10 @@ QUnit.test('default state ("") emits no --{state} class', async (assert: Assert)
 });
 
 QUnit.test("non-empty state emits ui5MiscUtilDynamicGridCell--{state}", async (assert: Assert) => {
-	const grid = makeGrid({
+	const grid = new DynamicGrid({
 		maxCols: 2,
 		maxRows: 2,
-		items: [makeItem({ gridX: 1, gridY: 1, title: "A", state: "warning" })],
+		items: [new DynamicGridItem({ gridX: 1, gridY: 1, title: "A", state: "warning" })],
 	});
 	const root = await placeInDom(grid);
 	const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']");
@@ -869,10 +851,12 @@ QUnit.test("non-empty state emits ui5MiscUtilDynamicGridCell--{state}", async (a
 QUnit.test("built-in state rules use the ValueState family tokens", async (assert: Assert) => {
 	const states = ["error", "warning", "success", "information"];
 	const tokens = ["Error", "Warning", "Success", "Information"];
-	const grid = makeGrid({
+	const grid = new DynamicGrid({
 		maxCols: 4,
 		maxRows: 1,
-		items: states.map((state, i) => makeItem({ gridX: i + 1, gridY: 1, title: "A", state })),
+		items: states.map(
+			(state, i) => new DynamicGridItem({ gridX: i + 1, gridY: 1, title: "A", state }),
+		),
 	});
 	const root = await placeInDom(grid);
 	states.forEach((state, i) => {
@@ -896,10 +880,10 @@ QUnit.test("built-in state rules use the ValueState family tokens", async (asser
 });
 
 QUnit.test("custom state string emits as suffix verbatim", async (assert: Assert) => {
-	const grid = makeGrid({
+	const grid = new DynamicGrid({
 		maxCols: 2,
 		maxRows: 2,
-		items: [makeItem({ gridX: 1, gridY: 1, title: "A", state: "consumer-state" })],
+		items: [new DynamicGridItem({ gridX: 1, gridY: 1, title: "A", state: "consumer-state" })],
 	});
 	const root = await placeInDom(grid);
 	const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']");
@@ -909,6 +893,48 @@ QUnit.test("custom state string emits as suffix verbatim", async (assert: Assert
 	);
 	grid.destroy();
 });
+
+QUnit.module("DynamicGrid - class token contract");
+
+QUnit.test(
+	"customClass and placeholderClass reach rm.class() one token at a time",
+	async (assert: Assert) => {
+		const item = new DynamicGridItem({ gridX: 1, gridY: 1, title: "A", customClass: "a b" });
+		const grid = new DynamicGrid({
+			maxCols: 2,
+			maxRows: 1,
+			placeholderClass: "c  d",
+			items: [item],
+		});
+		const classArgs: string[] = [];
+		const rm = new Proxy({} as Record<string, unknown>, {
+			get: (_t, prop) => (prop === "class" ? (c: string) => (classArgs.push(c), rm) : () => rm),
+		}) as unknown as RenderManager;
+		const layout = { left: 0, top: 0, width: 50, height: 100 };
+		DynamicGridRenderer.renderItem(rm, grid, { layout } as never, item);
+		DynamicGridRenderer.renderPlaceholder(rm, grid, 2, 1);
+		assert.deepEqual(
+			classArgs.filter((c) => /\s/.test(c)),
+			[],
+			"no class() argument contains whitespace",
+		);
+		for (const c of ["a", "b", "c", "d"]) assert.ok(classArgs.includes(c), `class ${c} emitted`);
+		grid.destroy();
+
+		const live = new DynamicGrid({
+			maxCols: 2,
+			maxRows: 2,
+			placeholderClass: "c d",
+			items: [new DynamicGridItem({ gridX: 1, gridY: 1, customClass: "a b" })],
+		});
+		const root = await placeInDom(live);
+		const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']");
+		const ph = root.querySelector<HTMLElement>("[data-grid-placeholder-key]");
+		assert.ok(cell?.classList.contains("a") && cell.classList.contains("b"), "cell has a and b");
+		assert.ok(ph?.classList.contains("c") && ph.classList.contains("d"), "placeholder has c and d");
+		live.destroy();
+	},
+);
 
 // ============================================================
 // Module: DynamicGrid - activation via UI5 tap pseudo-event
@@ -921,8 +947,8 @@ QUnit.test(
 		// Models a nested interactive (sap.m.CheckBox, Switch, ...) inside a cell
 		// having handled the tap in its own ontap and called setMarked(); the
 		// outer DynamicGrid.ontap must observe the marker and not fire itemPress.
-		const item = makeItem({ gridX: 1, gridY: 1, title: "A" });
-		const grid = makeGrid({ maxCols: 2, maxRows: 2, items: [item] });
+		const item = new DynamicGridItem({ gridX: 1, gridY: 1, title: "A" });
+		const grid = new DynamicGrid({ maxCols: 2, maxRows: 2, items: [item] });
 		let calls = 0;
 		grid.attachItemPress(() => {
 			calls++;
@@ -936,7 +962,7 @@ QUnit.test(
 );
 
 QUnit.test("placeholderPress is suppressed when tap event is marked", async (assert: Assert) => {
-	const grid = makeGrid({ maxCols: 2, maxRows: 2 });
+	const grid = new DynamicGrid({ maxCols: 2, maxRows: 2 });
 	let calls = 0;
 	grid.attachPlaceholderPress(() => {
 		calls++;
@@ -960,14 +986,14 @@ QUnit.test(
 		// redistribute". The renderer's getOccupiedMap excludes such cells
 		// (they are absent and not redistributed), so the placeholder layer
 		// renders a placeholder there.
-		const grid = makeGrid({
+		const grid = new DynamicGrid({
 			maxCols: 2,
 			maxRows: 2,
 			items: [
-				makeItem({ gridX: 1, gridY: 1, title: "A" }),
-				makeItem({ gridX: 2, gridY: 1, present: false, fillDirection: "None" }),
-				makeItem({ gridX: 1, gridY: 2, title: "C" }),
-				makeItem({ gridX: 2, gridY: 2, title: "D" }),
+				new DynamicGridItem({ gridX: 1, gridY: 1, title: "A" }),
+				new DynamicGridItem({ gridX: 2, gridY: 1, present: false, fillDirection: "None" }),
+				new DynamicGridItem({ gridX: 1, gridY: 2, title: "C" }),
+				new DynamicGridItem({ gridX: 2, gridY: 2, title: "D" }),
 			],
 		});
 		const root = await placeInDom(grid);
@@ -982,13 +1008,13 @@ QUnit.test(
 );
 
 QUnit.test("absent item with fillDirection=Row redistributes neighbors", async (assert: Assert) => {
-	const grid = makeGrid({
+	const grid = new DynamicGrid({
 		maxCols: 3,
 		maxRows: 1,
 		items: [
-			makeItem({ gridX: 1, gridY: 1, title: "A" }),
-			makeItem({ gridX: 2, gridY: 1, present: false, fillDirection: "Row" }),
-			makeItem({ gridX: 3, gridY: 1, title: "C" }),
+			new DynamicGridItem({ gridX: 1, gridY: 1, title: "A" }),
+			new DynamicGridItem({ gridX: 2, gridY: 1, present: false, fillDirection: "Row" }),
+			new DynamicGridItem({ gridX: 3, gridY: 1, title: "C" }),
 		],
 	});
 	await placeInDom(grid);
@@ -1011,20 +1037,20 @@ QUnit.test(
 	async (assert: Assert) => {
 		// Gap at col 3 splits between its neighbours B and D; A keeps its
 		// natural width (All scope would give each item ≈33.33).
-		const grid = makeGrid({
+		const grid = new DynamicGrid({
 			maxCols: 4,
 			maxRows: 1,
 			items: [
-				makeItem({ gridX: 1, gridY: 1, title: "A" }),
-				makeItem({ gridX: 2, gridY: 1, title: "B" }),
-				makeItem({
+				new DynamicGridItem({ gridX: 1, gridY: 1, title: "A" }),
+				new DynamicGridItem({ gridX: 2, gridY: 1, title: "B" }),
+				new DynamicGridItem({
 					gridX: 3,
 					gridY: 1,
 					present: false,
 					fillDirection: "Row",
 					fillScope: "Neighbors",
 				}),
-				makeItem({ gridX: 4, gridY: 1, title: "D" }),
+				new DynamicGridItem({ gridX: 4, gridY: 1, title: "D" }),
 			],
 		});
 		await placeInDom(grid);

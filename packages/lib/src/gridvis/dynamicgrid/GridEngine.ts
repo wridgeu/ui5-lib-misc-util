@@ -34,7 +34,11 @@ export interface EngineItem {
 	present?: boolean;
 	/** Redistribution axis for absent cells. Defaults to `"Row"`. */
 	fillDirection?: FillDirection;
-	/** Redistribution scope for absent cells. Defaults to `"All"`. */
+	/**
+	 * Redistribution scope for absent cells. Defaults to `"All"`. Row-wide: one `"Neighbors"` row gap
+	 * switches its whole row to neighbors distribution, unless a cell spanning more than one row sits in or
+	 * reaches into the row, in which case the row uses `"All"`.
+	 */
 	fillScope?: FillScope;
 	/** Opaque passthrough. The engine ignores it; the renderer uses it to round-trip back to the owning UI5 element. */
 	ref?: unknown;
@@ -188,7 +192,9 @@ export interface EngineRect {
  * --- F. Neighbors scope: adjacent-only redistribution ---
  *
  * fillScope "Neighbors" sends the gap's space only to its immediate
- * left/right neighbors, not all cells in the row.
+ * left/right neighbors, not all cells in the row. The scope is row-wide:
+ * one "Neighbors" row gap switches every gap in that row, explicit "All"
+ * gaps included, to neighbors distribution (see the spanY fallback below).
  *
  *   +----+----+----+----+----+        +----+------+------+----+
  *   | A1 | B1 | .. | D1 | E1 |  ->    | A1 |  B1  |  D1  | E1 |
@@ -234,9 +240,7 @@ export interface EngineRect {
  * ================================================================
  *
  * See `packages/demo-app/webapp/view/GridvisDynamicGrid.view.xml` for a
- * live example and the initial `GridEngine.js` sketch
- * for the authoritative behavioural reference that the snapshot tests
- * assert against.
+ * live example.
  */
 
 const COMPONENT = "ui5.misc.util.gridvis.dynamicgrid.GridEngine";
@@ -358,10 +362,7 @@ interface Context {
 	gapRules: Record<string, GapRule>;
 	colFilledSet: Record<string, boolean>;
 	noneFilledSet: Record<string, boolean>;
-	// Tracks cells claimed by a prior absent item (any fillDirection).
-	// Used by Phase 0 to reject overlapping absent declarations while still
-	// allowing absent items to redundantly overlap a present footprint
-	// (the latter pattern is used by fixtures that enumerate every cell).
+	// Cells claimed by a prior absent item; Phase 0 rejects absent overlaps.
 	absentClaimed: Record<string, boolean>;
 	// Input indices dropped by Phase 0 (invalid position or clash); their
 	// result carries `layout: null, redistributed: false`.
@@ -526,7 +527,7 @@ function _indexItem(ctx: Context, item: EngineItem): boolean {
 		gy > maxRows
 	) {
 		Log.warning(
-			"Phase 0: rejecting item with invalid position (" + gx + "," + gy + ")",
+			`Phase 0: rejecting item with invalid position (${gx},${gy})`,
 			_itemLabel(item),
 			COMPONENT,
 		);
@@ -539,23 +540,7 @@ function _indexItem(ctx: Context, item: EngineItem): boolean {
 	const sy = _clamp(rawSY, 1, maxRows - gy + 1);
 	if (sx !== rawSX || sy !== rawSY) {
 		Log.warning(
-			"Phase 0: clamping span at (" +
-				gx +
-				"," +
-				gy +
-				") from " +
-				rawSX +
-				"x" +
-				rawSY +
-				" to " +
-				sx +
-				"x" +
-				sy +
-				" (grid " +
-				maxCols +
-				"x" +
-				maxRows +
-				")",
+			`Phase 0: clamping span at (${gx},${gy}) from ${rawSX}x${rawSY} to ${sx}x${sy} (grid ${maxCols}x${maxRows})`,
 			_itemLabel(item),
 			COMPONENT,
 		);
@@ -565,27 +550,13 @@ function _indexItem(ctx: Context, item: EngineItem): boolean {
 	const rEnd = gy + sy;
 	const cEnd = gx + sx;
 
-	// Phase 0 input validation:
-	//  - Present items must not overlap any previously-claimed cell.
-	//  - Absent items must not overlap any *prior absent item*, but may
-	//    redundantly overlap a present footprint (some consumers
-	//    enumerate every grid cell as an explicit `present | absent`
-	//    declaration; an absent declaration that lands inside a
-	//    present span is a no-op for placement and a meaningful hint
-	//    for downstream redistribution).
+	// A present item may not overlap any claimed cell. An absent item may not
+	// overlap a prior absent one, but may sit inside a present footprint.
 	if (item.present !== false) {
 		const clash = _findClaimedCell(ctx, gx, gy, cEnd, rEnd);
 		if (clash) {
 			Log.warning(
-				"Phase 0: skipping present item at (" +
-					gx +
-					"," +
-					gy +
-					") -- cell (" +
-					clash.col +
-					"," +
-					clash.row +
-					") already claimed by a prior item",
+				`Phase 0: skipping present item at (${gx},${gy}) -- cell (${clash.col},${clash.row}) already claimed by a prior item`,
 				_itemLabel(item),
 				COMPONENT,
 			);
@@ -598,15 +569,7 @@ function _indexItem(ctx: Context, item: EngineItem): boolean {
 	const absentClash = _findAbsentClaimedCell(ctx, gx, gy, cEnd, rEnd);
 	if (absentClash) {
 		Log.warning(
-			"Phase 0: skipping absent item at (" +
-				gx +
-				"," +
-				gy +
-				") -- cell (" +
-				absentClash.col +
-				"," +
-				absentClash.row +
-				") already declared by a prior absent item",
+			`Phase 0: skipping absent item at (${gx},${gy}) -- cell (${absentClash.col},${absentClash.row}) already declared by a prior absent item`,
 			_itemLabel(item),
 			COMPONENT,
 		);
@@ -1462,9 +1425,10 @@ function _buildResult(ctx: Context, items: readonly EngineItem[]): EngineRect[] 
  *
  * Percentages are in `[0, 100]` relative to the grid container.
  *
- * **Mutation contract:** Phase 0 may mutate `item.spanX` / `item.spanY`
- * on the input items when an out-of-bounds span is clamped to the grid
- * remainder. The parameter is therefore typed as a mutable `EngineItem[]`
+ * **Mutation contract:** Phase 0 writes the normalised span (default 1,
+ * clamped to the grid remainder) back onto `item.spanX` / `item.spanY` of
+ * every input item with a valid position, including items later rejected for
+ * overlap. The parameter is therefore typed as a mutable `EngineItem[]`
  * rather than `readonly`. The control supplies fresh `toEngineItem()`
  * copies so this is invisible to UI5 consumers; direct callers (snapshot
  * regen, fuzz, downstream library users) should pass clone-able items if

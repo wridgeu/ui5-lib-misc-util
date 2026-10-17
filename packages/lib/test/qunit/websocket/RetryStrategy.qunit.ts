@@ -143,6 +143,18 @@ QUnit.test("cancel() does not reset attempt count", (assert: Assert) => {
 	assert.strictEqual(cancelStrategy.getAttempts(), 2, "attempt count unchanged after cancel()");
 });
 
+QUnit.test(
+	"cancel() after a repeated schedule() stops every pending retry",
+	async (assert: Assert) => {
+		let runs = 0;
+		cancelStrategy.schedule(() => runs++);
+		cancelStrategy.schedule(() => runs++);
+		cancelStrategy.cancel();
+		await new Promise((resolve) => setTimeout(resolve, 60));
+		assert.strictEqual(runs, 0, "no retry fires after cancel()");
+	},
+);
+
 // ============================================================
 // Module: RetryStrategy - maxAttemptsReached event
 // ============================================================

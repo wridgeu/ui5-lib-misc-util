@@ -49,10 +49,19 @@
 		}
 	},
 	"sap.ui": {
-		"technology": "UI5"
+		"technology": "UI5",
+		"deviceTypes": {
+			"desktop": true,
+			"tablet": true,
+			"phone": true
+		}
 	},
 	"sap.ui5": {
 		"handleValidation": true,
+		"contentDensities": {
+			"compact": true,
+			"cozy": true
+		},
 		"dependencies": {
 			"minUI5Version": "1.140.0",
 			"libs": {
@@ -76,6 +85,9 @@
 				},
 				{
 					"uri": "css/gridvis-cellgrid-container.css"
+				},
+				{
+					"uri": "css/demo-utilities.css"
 				}
 			]
 		},
@@ -98,7 +110,8 @@
 				"dataSource": "ewmV2",
 				"type": "sap.ui.model.odata.v2.ODataModel",
 				"settings": {
-					"useBatch": true
+					"useBatch": true,
+					"bindableResponseHeaders": ["x-demo-messages"]
 				}
 			},
 			"v4": {
@@ -126,6 +139,14 @@
 			"cellGridLayouts": {
 				"type": "sap.ui.model.json.JSONModel",
 				"uri": "model/cellgrid-layouts.json"
+			},
+			"basicCellGridLayouts": {
+				"type": "sap.ui.model.json.JSONModel",
+				"uri": "model/basiccellgrid-layouts.json"
+			},
+			"dynamicGridPresets": {
+				"type": "sap.ui.model.json.JSONModel",
+				"uri": "model/dynamicgrid-presets.json"
 			},
 			"tiles": {
 				"type": "sap.ui.model.json.TypedJSONModel",

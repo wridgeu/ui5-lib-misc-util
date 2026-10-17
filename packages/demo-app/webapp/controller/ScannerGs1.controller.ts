@@ -1,8 +1,14 @@
 // @ts-expect-error: no types shipped by gs1-barcode-parser-mod2
 import { parseBarcode } from "gs1-barcode-parser-mod2";
+import type { Select$ChangeEvent } from "sap/m/Select";
+import JSONModel from "sap/ui/model/json/JSONModel";
 import TypedJSONModel from "sap/ui/model/json/TypedJSONModel";
 import type ScannerInput from "ui5/misc/util/scanner/ScannerInput";
-import type { ScannerInput$SubmitEvent } from "ui5/misc/util/scanner/ScannerInput";
+import type {
+	ScannerInput$SubmitEvent,
+	ScannerInputParser,
+} from "ui5/misc/util/scanner/ScannerInput";
+import { stripLeadingZeros } from "ui5/misc/util/scanner/parsers";
 import BaseController from "./BaseController";
 
 const FNC1 = String.fromCharCode(0x1d);
@@ -14,20 +20,26 @@ interface ParsedItem {
 }
 
 interface ResultState {
+	value: string;
 	rawValue: string;
 	rawValueDisplay: string;
 	codeName: string;
 	isValid: boolean;
 	errorMessage: string;
+	valueState: "None" | "Error";
+	valueStateText: string;
 	fields: ParsedItem[];
 }
 
 const EMPTY_RESULT: ResultState = {
+	value: "",
 	rawValue: "",
 	rawValueDisplay: "",
 	codeName: "",
 	isValid: false,
 	errorMessage: "",
+	valueState: "None",
+	valueStateText: "",
 	fields: [],
 };
 
@@ -46,11 +58,37 @@ const EMPTY_RESULT: ResultState = {
  */
 export default class ScannerGs1 extends BaseController {
 	public onInit(): void {
-		this.getView()!.setModel(new TypedJSONModel<ResultState>({ ...EMPTY_RESULT }), "result");
+		const view = this.getView()!;
+		view.setModel(new TypedJSONModel<ResultState>({ ...EMPTY_RESULT }), "result");
+		view.setModel(
+			new JSONModel({
+				clearOnSubmit: false,
+				debounceMs: 0,
+				inputType: "Text",
+				editable: true,
+				parser: "none",
+				submitCount: 0,
+			}),
+			"viewState",
+		);
 	}
 
 	public onSubmit(event: ScannerInput$SubmitEvent): void {
-		this._decode(event.getParameter("rawValue") ?? "");
+		const viewState = this.getView()!.getModel("viewState") as JSONModel;
+		viewState.setProperty("/submitCount", (viewState.getProperty("/submitCount") as number) + 1);
+		// `rawValue`, never `value`: a parser rewrites `value` and would hide the FNC1 bytes.
+		this._decode(event.getParameter("rawValue") ?? "", event.getParameter("value") ?? "");
+	}
+
+	public onParserChange(event: Select$ChangeEvent): void {
+		const key = event.getParameter("selectedItem")?.getKey();
+		(this.byId("gs1Scanner") as ScannerInput).setParser(
+			key === "stripLeadingZeros" ? stripLeadingZeros : null,
+		);
+	}
+
+	public onOpenScanner(): void {
+		this.getRouter().navTo("scanner");
 	}
 
 	public onPresetGtin(): void {
@@ -63,6 +101,14 @@ export default class ScannerGs1 extends BaseController {
 		// GTIN-14 example `09521234543213`.
 		this._runPreset(
 			`00106141411234567897` + `0109521234543213` + `11260101` + `10LOT42${FNC1}` + `17270101`,
+		);
+	}
+
+	public onPresetPalletNoFnc1(): void {
+		// Same data as the compliant pallet, separator omitted (scanner with FNC1 emission off):
+		// the parser folds the next AI into the batch value.
+		this._runPreset(
+			`00106141411234567897` + `0109521234543213` + `11260101` + `10LOT42` + `17270101`,
 		);
 	}
 
@@ -90,15 +136,18 @@ export default class ScannerGs1 extends BaseController {
 	}
 
 	private _runPreset(rawValue: string): void {
-		// Mirrors a real scan: setValue lands the bytes (FNC1 included) on the
-		// underlying <input>, then the parser runs against that same value.
-		// InputBase.setValue writes via updateDomValue without character
-		// sanitisation; FNC1 (0x1D) survives end-to-end.
-		(this.byId("gs1Scanner") as ScannerInput).setValue(rawValue);
-		this._decode(rawValue);
+		// Mirrors a real scan: the bytes land on the <input> unsanitised (FNC1
+		// survives), then the parser runs on the same value.
+		const scanner = this.byId("gs1Scanner") as ScannerInput;
+		scanner.setValue(rawValue);
+		// Presets bypass Enter, so apply the parser here to show value vs rawValue.
+		this._decode(
+			rawValue,
+			(scanner.getParser() as ScannerInputParser | null)?.(rawValue) ?? rawValue,
+		);
 	}
 
-	private _decode(rawValue: string): void {
+	private _decode(rawValue: string, value = rawValue): void {
 		const model = this.getView()!.getModel("result") as TypedJSONModel<ResultState>;
 		if (rawValue === "") {
 			model.setData({ ...EMPTY_RESULT });
@@ -106,6 +155,7 @@ export default class ScannerGs1 extends BaseController {
 		}
 		const state: ResultState = {
 			...EMPTY_RESULT,
+			value,
 			rawValue,
 			rawValueDisplay: rawValue.replaceAll(FNC1, "<GS>"),
 		};
@@ -118,6 +168,8 @@ export default class ScannerGs1 extends BaseController {
 			// mod2 throws short string codes ("invalid year in date", ...).
 			state.isValid = false;
 			state.errorMessage = err instanceof Error ? err.message : String(err);
+			state.valueState = "Error";
+			state.valueStateText = state.errorMessage;
 		}
 		model.setData(state);
 	}

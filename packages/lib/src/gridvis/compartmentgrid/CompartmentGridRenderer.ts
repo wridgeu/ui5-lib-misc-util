@@ -14,9 +14,8 @@ import type CompartmentGrid from "./CompartmentGrid";
 import type CompartmentGridItem from "./CompartmentGridItem";
 
 /**
- * Per-render placement record handed to renderer extension points. Exported
- * so that `CompartmentGrid`'s `static readonly renderer` reference can be typed without
- * an opaque renderer name; consumers should not import this directly.
+ * Per-render placement record for one item. Exported only so declaration
+ * emit can name it in `CompartmentGrid.renderer`'s type.
  *
  * @internal Renderer-internal; signature may change without a semver major bump.
  */
@@ -72,7 +71,8 @@ const CompartmentGridRenderer = {
 	 * consumers can size the CompartmentGrid without wrapping it in a sized box.
 	 */
 	renderOuter(rm: RenderManager, control: CompartmentGrid): void {
-		rm.openStart("div", control).class("ui5MiscUtilCompartmentGrid");
+		// Focusable by click and focus(), never a Tab stop: the cells carry the roving tabindex.
+		rm.openStart("div", control).class("ui5MiscUtilCompartmentGrid").attr("tabindex", "-1");
 		if (control.getCornerShape() === "Sharp") rm.class("ui5MiscUtilCompartmentGrid--sharp");
 		const width = control.getWidth();
 		if (width) rm.style("width", width);
@@ -259,13 +259,11 @@ const CompartmentGridRenderer = {
 	 * classes, selection state, ARIA listitem attributes, and content
 	 * (aggregation override or default title/subtitle spans).
 	 *
-	 * `aria-selected` is kept on the selected item even though the role
-	 * is `listitem` (ARIA 1.2 does not list `aria-selected` as required on
-	 * `listitem` but all major screen readers honour it). The semantic is
-	 * right: exactly one item is selected at a time, user-initiated.
-	 * Alternative roles (`option` / `listbox`, `gridcell` / `grid`) would
-	 * impose structural constraints incompatible with spanning items
-	 * and consumer-supplied interactive content.
+	 * The selected item carries the global `aria-current="true"`: WAI-ARIA 1.2
+	 * does not support `aria-selected` on `listitem`, so assistive technology
+	 * may ignore it. `option` / `listbox` or `gridcell` / `grid` would give true
+	 * selection semantics but impose structure incompatible with spanning
+	 * items and consumer-supplied interactive content.
 	 */
 	renderItemCell(
 		rm: RenderManager,
@@ -286,7 +284,7 @@ const CompartmentGridRenderer = {
 			posinset,
 			setsize,
 		};
-		if (isSelected) accState.selected = true;
+		if (isSelected) accState.current = true;
 
 		rm.openStart("div", item)
 			.attr("data-compartmentgrid-key", item.getKey())

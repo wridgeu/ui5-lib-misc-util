@@ -213,9 +213,8 @@ export default class WebSocketActionRouter extends BaseObject {
 	 * Detaches the internal `message` listener from the composed service,
 	 * clears the action registry, and tears down the BaseObject.
 	 *
-	 * Must be called before the composed {@link WebSocketService} is destroyed;
-	 * the router's `detachMessage` runs against a live EventProvider only while
-	 * the service is still alive.
+	 * Call it before the composed {@link WebSocketService} is destroyed: it
+	 * detaches from the service, and a destroyed EventProvider must not be used.
 	 */
 	override destroy(): void {
 		this._service.detachMessage(this._onMessageBound);

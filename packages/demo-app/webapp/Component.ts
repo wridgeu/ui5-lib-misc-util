@@ -1,5 +1,6 @@
 import type MessageProcessor from "sap/ui/core/message/MessageProcessor";
 import UIComponent from "sap/ui/core/UIComponent";
+import Device from "sap/ui/Device";
 import type V2ODataModel from "sap/ui/model/odata/v2/ODataModel";
 import type V4ODataModel from "sap/ui/model/odata/v4/ODataModel";
 import DialogManager from "ui5/misc/util/dialog/DialogManager";
@@ -14,6 +15,7 @@ import WebSocketActionRouter from "ui5/misc/util/websocket/WebSocketActionRouter
  * @namespace demo.util.app
  */
 export default class Component extends UIComponent {
+	private contentDensityClass!: string;
 	private dialogManager!: DialogManager;
 	private messageHandler!: MessageHandler;
 	private messageBoxSequencer!: MessageBoxSequencer;
@@ -30,17 +32,17 @@ export default class Component extends UIComponent {
 
 	public init(): void {
 		super.init();
+		// Popups render in the static area, outside the root control, so the density class goes on the body.
+		this.contentDensityClass = Device.support.touch ? "sapUiSizeCozy" : "sapUiSizeCompact";
+		document.body.classList.add(this.contentDensityClass);
 		this.dialogManager = new DialogManager(this, {
 			fragmentBasePath: "view/dialogs",
 			controllerBasePath: "controller/dialogs",
 		});
 		this.messageHandler = new MessageHandler();
 		this.messageBoxSequencer = new MessageBoxSequencer();
-		// Demo retry settings: short enough to make the failing-endpoint
-		// simulator finish in a few seconds rather than the production-default
-		// minute. Real applications instantiate WebSocketService() with no
-		// arguments so the production defaults (initialDelay 1000,
-		// maxDelay 16000, maxAttempts 10, maxJitter 3000) apply.
+		// Short demo retries so the failing endpoint exhausts in seconds; real apps
+		// pass no arguments and get the production defaults.
 		this.webSocketService = new WebSocketService({
 			initialDelay: 300,
 			maxDelay: 1500,
@@ -94,15 +96,14 @@ export default class Component extends UIComponent {
 	}
 
 	public exit(): void {
+		document.body.classList.remove(this.contentDensityClass);
 		this.dialogManager.destroy();
 		this.messageHandler.destroy();
 		this.messageBoxSequencer.destroy();
 		this.odataService.destroy();
 		this.huTrayService.destroy();
 		this.odataV4Helper.destroy();
-		// Destroy the router before the service so its message listener
-		// detaches cleanly; otherwise the service's destroy would tear down
-		// the EventProvider while the listener is still subscribed.
+		// The router detaches from the service, so it goes first.
 		this.webSocketActionRouter.destroy();
 		this.webSocketService.destroy();
 	}

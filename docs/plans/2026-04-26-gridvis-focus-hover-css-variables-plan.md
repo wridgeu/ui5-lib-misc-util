@@ -1,7 +1,7 @@
 ---
 status: completed
 date: 2026-04-26
-related_spec: docs/specs/2026-04-26-gridvis-focus-hover-css-variables-design.md
+related_spec: ../specs/2026-04-26-gridvis-focus-hover-css-variables-design.md
 issues: [54]
 shipped_in: PR#81
 ---

@@ -1,5 +1,5 @@
 // Runs the GridEngine QUnit files under plain Node (`npm run test:engine`,
-// and per mutant under Stryker). Wired in via `node --import ./register.mjs`.
+// and per mutant under Stryker).
 //
 // Resolves the QUnit CLI through Node's lookup instead of a fixed
 // node_modules path, so it also works from Stryker's sandbox copy.

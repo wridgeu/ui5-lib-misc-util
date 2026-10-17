@@ -179,18 +179,14 @@ export default class WebSocketService extends EventProvider {
 		this._retryStrategy = new RetryStrategy(settings);
 		this._stabilityThreshold = settings?.stabilityThreshold ?? 1000;
 		this._heartbeatInterval = settings?.heartbeatInterval ?? 0;
-		// The watchdog runs from the last inbound frame, and on an idle channel
-		// that frame is the reply to the probe fired at +N. A deadline of N
-		// would expire before any reply can arrive; 2N allows one probe
-		// interval plus one reply window.
+		// On an idle channel the last frame is the reply to the probe at +N, so
+		// the deadline needs one probe interval plus one reply window.
 		this._heartbeatTimeout =
 			settings?.heartbeatTimeout && settings.heartbeatTimeout > 0
 				? settings.heartbeatTimeout
 				: this._heartbeatInterval * 2;
 
-		// Forward retry events through this service. RetryStrategy's events are
-		// untyped EventProvider events, so we cast the forwarded parameters to
-		// the typed shapes declared in WebSocketServiceEventMap at this boundary.
+		// RetryStrategy's events are untyped; cast to the typed shapes at this boundary.
 		this._retryStrategy.attachEvent("scheduled", (event: Event) => {
 			this.fireRetryScheduled(
 				event.getParameters() as WebSocketService$RetryScheduledEventParameters,
@@ -226,9 +222,7 @@ export default class WebSocketService extends EventProvider {
 	 * ws.setupConnection("/sap/bc/apc/sap/my_channel", true);
 	 */
 	public setupConnection(url: string, usePCP?: boolean): void {
-		// EventProvider has no destroyed flag of its own; track it here so a
-		// late call after destroy() cannot wire a new socket whose events
-		// would fire into the cleared event registry.
+		// A call after destroy() would open a socket that nothing owns or closes.
 		if (this._destroyed) {
 			logger.warning(
 				"WebSocketService.setupConnection: called after destroy(); refusing to open a new socket",
@@ -257,11 +251,6 @@ export default class WebSocketService extends EventProvider {
 				"WebSocketService.setupConnection: failed to create WebSocket",
 				error instanceof Error ? error.message : String(error),
 			);
-			this._socket = null;
-			if (this._stableTimer !== null) {
-				clearTimeout(this._stableTimer);
-				this._stableTimer = null;
-			}
 			this.fireError({});
 			// An error listener may have called close() or bound a replacement
 			// socket; either way there is nothing left to retry.
@@ -374,9 +363,8 @@ export default class WebSocketService extends EventProvider {
 	 * service as destroyed so later `setupConnection()` calls short-circuit,
 	 * and tears down the EventProvider.
 	 *
-	 * If a {@link WebSocketActionRouter} (or other consumer) is composed on
-	 * top, destroy it first so its detach calls run against a live
-	 * EventProvider.
+	 * Destroy a composed {@link WebSocketActionRouter} first: its `destroy()`
+	 * detaches from this service, and a destroyed EventProvider must not be used.
 	 */
 	override destroy(): void {
 		this._destroyed = true;
@@ -577,23 +565,14 @@ export default class WebSocketService extends EventProvider {
 	// ---------------------------------------------------------------------------
 
 	private _onOpen(): void {
-		// close() detaches this listener from the abandoned socket, so `_closed`
-		// is only true here when a test drives the handler directly; the guard
-		// backstops that contract.
-		if (this._closed) return;
 		const socket = this._socket;
 		this._armHeartbeat();
 		this.fireOpen({});
 		// An open listener may have called close() or switched endpoints; do
 		// not arm a stability timer against a closed or unopened socket.
 		if (this._closed || this._socket !== socket) return;
-		// Defer the retry-counter reset until the connection has stayed open
-		// for stabilityThreshold ms. If close fires before then, _onClose
-		// cancels this timer and the retry counter continues to accumulate
-		// toward maxAttempts. Without this guard, peers that accept the
-		// WebSocket handshake but immediately terminate would loop forever,
-		// because every retry's open event would reset the counter back to
-		// zero. stabilityThreshold 0 resets immediately.
+		// Reset the retry counter only once the connection stays open, or a peer that
+		// accepts the handshake and drops at once would retry forever.
 		if (this._stabilityThreshold === 0) {
 			this._retryStrategy.reset();
 			return;
@@ -614,11 +593,6 @@ export default class WebSocketService extends EventProvider {
 			this._stableTimer = null;
 		}
 		this._disarmHeartbeat();
-		// `close()` detaches the service's listeners from the abandoned socket
-		// before this handler can run, so reaching `_onClose` while `_closed`
-		// is true means a test invoked the handler directly. The user-facing
-		// close event was already fired by `close()`; nothing to do here.
-		if (this._closed) return;
 		this._socket = null;
 		// UI5's close() sends code 1000 and a live peer echoes it, so a
 		// watchdog-driven close must retry regardless of the reported code.
@@ -632,13 +606,7 @@ export default class WebSocketService extends EventProvider {
 		const code = params.code !== undefined ? Number(params.code) : undefined;
 		this.fireClose({ code });
 
-		// If a `close` listener reactively opened a new connection (typical
-		// "reconnect-with-fresh-credentials" pattern from inside the close
-		// handler), `_socket` is now non-null. There is nothing to retry: the
-		// consumer has already moved past this endpoint. Skipping schedule()
-		// also avoids burning a retry attempt against the new endpoint that
-		// would short-circuit at setupConnection's _socket-already-bound guard.
-		// A listener that called close() has likewise opted out of the retry.
+		// A close listener that called close() or opened a new socket has opted out of the retry.
 		if (this._closed || this._socket !== null) return;
 
 		if (code !== 1000 || stalled) {
@@ -653,13 +621,6 @@ export default class WebSocketService extends EventProvider {
 	}
 
 	private _onMessage(event: WebSocket$MessageEvent): void {
-		// close() detaches this listener from the abandoned socket, so `_closed`
-		// is only true here when a test drives the handler directly; the guard
-		// backstops that contract. Gate on `_closed` rather than on
-		// `_socket === null`, so unit tests that exercise `_onMessage` directly
-		// without going through setupConnection() are not blocked.
-		if (this._closed) return;
-
 		this._resetWatchdog();
 
 		// @openui5/types declares `SapPcpWebSocket$MessageEventParameters.pcpFields`
@@ -687,7 +648,6 @@ export default class WebSocketService extends EventProvider {
 		if (this._socket === null) return;
 		this._disarmHeartbeat();
 		this._heartbeatTimer = setInterval(() => {
-			if (this._closed || this._socket === null) return;
 			this.fireHeartbeatProbe({});
 		}, this._heartbeatInterval);
 		this._resetWatchdog();

@@ -1,6 +1,14 @@
+import type ResourceBundle from "sap/base/i18n/ResourceBundle";
+import type { Button$PressEvent } from "sap/m/Button";
+import type SapDialog from "sap/m/Dialog";
+import { InvisibleMessageMode } from "sap/ui/core/library";
 import type View from "sap/ui/core/mvc/View";
 import JSONModel from "sap/ui/model/json/JSONModel";
-import type { CacheMode } from "ui5/misc/util/dialog/DialogProvider";
+import type {
+	CacheMode,
+	DependentTarget,
+	IDialogProvider,
+} from "ui5/misc/util/dialog/DialogProvider";
 import BaseController from "./BaseController";
 
 const DIALOGS = {
@@ -17,45 +25,172 @@ const DIALOGS = {
 		fragmentName: "StackedDialogInner",
 		controllerName: "StackedDialogInnerController",
 	},
+	// No controllerName: the fragment's handlers run against this view's controller.
+	SIMPLE_CONFIRM: { fragmentName: "SimpleConfirm" },
 };
 
 /**
  * @namespace demo.util.app.controller
  */
 export default class Dialog extends BaseController {
+	private bundle?: ResourceBundle;
+	private sampleProvider?: IDialogProvider;
+	private openCount = 0;
+
 	public onInit(): void {
 		const model = new JSONModel({
 			dataToPass: "Hello from playground",
 			cacheMode: "destroy",
+			popoverTarget: "owner",
 			lastEvent: "",
 			eventLog: "",
 		});
 		this.getView()!.setModel(model, "playground");
+		void this.getResourceBundle().then((bundle) => {
+			this.bundle = bundle;
+			this.getView()?.setModel(new JSONModel(this.buildIntro()), "intro");
+		});
 	}
 
-	public onOpenDialog(): void {
+	public onExit(): void {
+		// The component's DialogManager destroys the providers; drop the dead handle.
+		this.sampleProvider = undefined;
+	}
+
+	/** Falls back to the key until the bundle has loaded. */
+	private t(key: string, ...args: string[]): string {
+		return this.bundle?.getText(key, args.length ? args : undefined) ?? key;
+	}
+
+	private buildIntro(): object {
+		return {
+			title: this.t("dialog.intro.title"),
+			goal: this.t("dialog.intro.goal"),
+			steps: [1, 2, 3].map((n) => ({ n, text: this.t(`dialog.intro.step${n}`) })),
+			links: [],
+		};
+	}
+
+	/** Records the outcome as "Last event", in the log and for screen readers. */
+	private report(label: string, logText: string): void {
+		const model = this.getView()!.getModel("playground") as JSONModel;
+		model.setProperty("/lastEvent", label);
+		this.logEvent(logText);
+		this.announce(label, InvisibleMessageMode.Polite);
+	}
+
+	public onPreset(cacheMode: CacheMode): void {
+		const model = this.getView()!.getModel("playground") as JSONModel;
+		model.setProperty("/cacheMode", cacheMode);
+		model.setProperty("/dataToPass", this.t(`dialog.preset.${cacheMode}`));
+	}
+
+	private openSample(): IDialogProvider {
 		const model = this.getView()!.getModel("playground") as JSONModel;
 		const dataToPass = model.getProperty("/dataToPass") as string;
 		const cacheMode = model.getProperty("/cacheMode") as CacheMode;
 		const id = `sampleDlg-${cacheMode}`;
+		this.openCount += 1;
 
-		this.getOwnerComponent()
+		const provider: IDialogProvider = this.getOwnerComponent()
 			.getDialogManager()
 			.open({
 				id,
 				owner: this.getView() as View,
-				data: { message: dataToPass },
+				data: { message: dataToPass, cacheMode, openCount: this.openCount },
 				...DIALOGS.SAMPLE,
 				cacheMode,
 			})
 			.on("SAVE", () => {
-				model.setProperty("/lastEvent", `SAVE (${cacheMode})`);
-				this.logEvent(`SAVE event received (${cacheMode} mode)`);
+				this.report(`SAVE (${cacheMode})`, `SAVE event received (${cacheMode} mode)`);
 			})
 			.on("CANCEL", () => {
-				model.setProperty("/lastEvent", `CANCEL (${cacheMode})`);
-				this.logEvent(`CANCEL event received (${cacheMode} mode)`);
+				this.report(`CANCEL (${cacheMode})`, `CANCEL event received (${cacheMode} mode)`);
+			})
+			// Escape is not in closeEvents, so afterClose is the only event it reports.
+			.on("afterClose", () => {
+				this.logEvent(this.t("dialog.log.afterClose", cacheMode));
+				// A destroy-mode provider is dead once closed.
+				if (cacheMode === "destroy" && this.sampleProvider === provider) {
+					this.sampleProvider = undefined;
+				}
 			});
+		this.sampleProvider = provider;
+		return provider;
+	}
+
+	public onOpenDialog(): void {
+		this.openSample();
+	}
+
+	public onOpenAwaitSave(): void {
+		void this.awaitSave(this.openSample());
+	}
+
+	private async awaitSave(provider: IDialogProvider): Promise<void> {
+		try {
+			await provider.once("SAVE");
+			this.logEvent(this.t("dialog.log.onceResolved"));
+		} catch {
+			this.logEvent(this.t("dialog.log.onceRejected"));
+		}
+	}
+
+	/** Runs a provider call on the kept handle; the handle may be dead or missing. */
+	private withProvider(action: string, call: (provider: IDialogProvider) => void): void {
+		const provider = this.sampleProvider;
+		if (!provider) {
+			this.logEvent(this.t("dialog.log.noProvider"));
+			return;
+		}
+		try {
+			call(provider);
+			this.logEvent(this.t("dialog.log.providerCalled", action));
+		} catch (error) {
+			this.logEvent(this.t("dialog.log.providerFailed", action, String(error)));
+		}
+	}
+
+	public onProviderOpen(): void {
+		this.withProvider("open", (provider) => {
+			void provider.open().catch((error: unknown) => {
+				this.logEvent(this.t("dialog.log.providerFailed", "open", String(error)));
+			});
+		});
+	}
+
+	public onProviderClose(): void {
+		this.withProvider("close", (provider) => provider.close());
+	}
+
+	public onProviderDestroy(): void {
+		this.withProvider("destroy", (provider) => {
+			provider.destroy();
+			this.sampleProvider = undefined;
+		});
+	}
+
+	public onProviderUpdateData(): void {
+		this.withProvider("updateData", (provider) =>
+			provider.updateData({
+				message: this.t("dialog.advanced.updatedMessage"),
+				cacheMode: provider.getCacheMode(),
+				openCount: this.openCount,
+			}),
+		);
+	}
+
+	public onProviderInfo(): void {
+		this.withProvider("getId", (provider) => {
+			this.logEvent(
+				this.t(
+					"dialog.log.providerInfo",
+					provider.getId(),
+					provider.getCacheMode(),
+					String(provider.getController() !== undefined),
+				),
+			);
+		});
 	}
 
 	public onOpenStackedDialogs(): void {
@@ -76,8 +211,57 @@ export default class Dialog extends BaseController {
 						id: "stackedInner",
 						owner: this.getView() as View,
 						...DIALOGS.STACKED_INNER,
-					});
+					})
+					.on("afterClose", () => this.logEvent(this.t("dialog.log.innerClosed")));
 				this.logEvent("Inner dialog opened (press Escape to close top-down)");
+			})
+			.onPersistent("CLOSE_LATEST", () => this.closeLatest())
+			.on("afterClose", () => this.logEvent(this.t("dialog.log.outerClosed")));
+	}
+
+	private closeLatest(): void {
+		try {
+			const closed = this.getOwnerComponent().getDialogManager().closeLatest();
+			this.logEvent(this.t(closed ? "dialog.log.closeLatestDone" : "dialog.log.closeLatestNone"));
+		} catch (error) {
+			this.logEvent(this.t("dialog.log.closeLatestFailed", String(error)));
+		}
+	}
+
+	public onOpenPopover(event: Button$PressEvent): void {
+		const model = this.getView()!.getModel("playground") as JSONModel;
+		this.getOwnerComponent()
+			.getDialogManager()
+			.open({
+				id: "samplePopover",
+				owner: this.getView() as View,
+				fragmentName: "SamplePopover",
+				dockingControl: event.getSource(),
+				dependentTarget: model.getProperty("/popoverTarget") as DependentTarget,
 			});
+	}
+
+	public onOpenConfirm(): void {
+		this.getOwnerComponent()
+			.getDialogManager()
+			.open({ id: "simpleConfirm", owner: this.getView() as View, ...DIALOGS.SIMPLE_CONFIRM })
+			.on("afterClose", () => this.logEvent(this.t("dialog.log.afterClose", "confirm")));
+	}
+
+	public onConfirmPress(event: Button$PressEvent): void {
+		this.finishConfirm(event, "CONFIRM");
+	}
+
+	public onDeclinePress(event: Button$PressEvent): void {
+		this.finishConfirm(event, "DECLINE");
+	}
+
+	private finishConfirm(event: Button$PressEvent, result: string): void {
+		this.report(result, `${result} pressed in the controller-less fragment`);
+		(event.getSource().getParent() as SapDialog).close();
+	}
+
+	public onOpenProgrammatic(): void {
+		this.getRouter().navTo("dialogProgrammatic");
 	}
 }

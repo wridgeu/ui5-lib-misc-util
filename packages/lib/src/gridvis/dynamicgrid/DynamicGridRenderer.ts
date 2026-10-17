@@ -5,10 +5,16 @@ import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import type DynamicGrid from "./DynamicGrid";
 import type DynamicGridItem from "./DynamicGridItem";
 import type { EngineRect } from "./GridEngine";
+import { getStateText } from "../StateText";
 
 const ROOT_CLASS = "ui5MiscUtilDynamicGrid";
 const CELL_CLASS = "ui5MiscUtilDynamicGridCell";
 const PLACEHOLDER_CLASS = "ui5MiscUtilDynamicGridPlaceholder";
+
+// `rm.class()` accepts exactly one token; consumer class strings may hold several.
+function addClasses(rm: RenderManager, classes: string): void {
+	for (const c of classes.split(/\s+/)) if (c) rm.class(c);
+}
 
 /**
  * Renderer for the {@link ui5.misc.util.gridvis.dynamicgrid.DynamicGrid DynamicGrid} control.
@@ -38,7 +44,11 @@ const DynamicGridRenderer = {
 		// ARIA choice: `role=list` / `role=listitem`, like the sibling gridvis
 		// renderers. The grid pattern requires `grid > row > gridcell`, which
 		// does not model spanning cells positioned absolutely.
-		rm.openStart("div", control).class(ROOT_CLASS).accessibilityState(control, { role: "list" });
+		// Focusable by click and focus(), never a Tab stop: the cells carry the roving tabindex.
+		rm.openStart("div", control)
+			.class(ROOT_CLASS)
+			.attr("tabindex", "-1")
+			.accessibilityState(control, { role: "list" });
 		// Emit the standard HTML `title` attribute from the control's
 		// tooltip so consumers get hover-text without needing custom CSS.
 		const tooltip = control.getTooltip_AsString();
@@ -46,14 +56,8 @@ const DynamicGridRenderer = {
 		rm.style("width", control.getWidth()).style("height", control.getHeight()).openEnd();
 	},
 
-	renderPlaceholders(rm: RenderManager, control: DynamicGrid, rects: readonly EngineRect[]): void {
+	renderPlaceholders(rm: RenderManager, control: DynamicGrid, _rects: readonly EngineRect[]): void {
 		if (!control.getShowPlaceholders()) return;
-		// `getOccupiedMap()` is cached on the control and shared with any
-		// other code that needs the same answer in the same render pass.
-		// The `rects` parameter is the same data source the cache is built
-		// from; consumers overriding this method receive it for symmetry
-		// with `renderItems` and to avoid the extra control lookup.
-		void rects;
 		const covered = control.getOccupiedMap();
 		const maxCols = control.getMaxCols();
 		const maxRows = control.getMaxRows();
@@ -76,8 +80,7 @@ const DynamicGridRenderer = {
 		const bundle = Lib.getResourceBundleFor("ui5.misc.util") as ResourceBundle;
 
 		rm.openStart("div", `${control.getId()}--ph-${gridX}-${gridY}`).class(PLACEHOLDER_CLASS);
-		const extra = control.getPlaceholderClass();
-		if (extra) rm.class(extra);
+		addClasses(rm, control.getPlaceholderClass());
 		rm.attr("role", "listitem")
 			.attr("data-grid-placeholder-key", `${gridX}-${gridY}`)
 			.attr("tabindex", "-1")
@@ -119,8 +122,7 @@ const DynamicGridRenderer = {
 		rm.class(CELL_CLASS);
 		const state = item.getState();
 		if (state) rm.class(`${CELL_CLASS}--${state}`);
-		const extra = item.getCustomClass();
-		if (extra) rm.class(extra);
+		addClasses(rm, item.getCustomClass());
 		rm.attr("role", "listitem");
 		rm.attr("data-grid-key", `${item.getGridX()}-${item.getGridY()}`);
 		// Span attrs are read by the control's coord-driven keyboard
@@ -132,7 +134,7 @@ const DynamicGridRenderer = {
 		if (item.getContent().length === 0) {
 			const title = item.getTitle();
 			const subtitle = item.getSubtitle();
-			const parts = [title, subtitle, state].filter(Boolean);
+			const parts = [title, subtitle, state && getStateText(state)].filter(Boolean);
 			if (parts.length) rm.attr("aria-label", parts.join(", "));
 		}
 		rm.style("position", "absolute");
@@ -149,7 +151,7 @@ const DynamicGridRenderer = {
 		// "<content>, state".
 		if (state) {
 			rm.openStart("span", `${item.getId()}-a11yState`).class(`${CELL_CLASS}__a11yText`).openEnd();
-			rm.text(state);
+			rm.text(getStateText(state));
 			rm.close("span");
 		}
 		rm.close("div");

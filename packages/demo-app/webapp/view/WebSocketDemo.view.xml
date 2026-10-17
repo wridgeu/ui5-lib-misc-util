@@ -3,11 +3,23 @@
 	<Page id="websocketPage" title="{i18n>websocket.pageTitle}" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
-				<Title text="{i18n>websocket.header}" level="H3" class="sapUiSmallMarginBottom" />
-				<Text text="{i18n>websocket.intro}" class="sapUiSmallMarginBottom" />
+				<Title text="{i18n>websocket.header}" level="H2" class="sapUiSmallMarginBottom" />
+				<Text text="{i18n>websocket.intro}" class="sapUiTinyMarginBottom" />
+				<Text text="{i18n>websocket.steps}" class="sapUiSmallMarginBottom" />
+				<MessageStrip
+					text="{i18n>websocket.connectFirst}"
+					type="Information"
+					showIcon="true"
+					visible="{= !${playground>/connected} }"
+					class="sapUiSmallMarginBottom" />
 
 				<!-- Connection panel: shared between both layers. -->
-				<Panel headerText="{i18n>websocket.connectionPanel}" class="sapUiSmallMarginBottom">
+				<Panel class="sapUiSmallMarginBottom">
+					<headerToolbar>
+						<OverflowToolbar>
+							<Title text="{i18n>websocket.connectionPanel}" level="H3" />
+						</OverflowToolbar>
+					</headerToolbar>
 					<VBox class="sapUiSmallMargin">
 						<HBox alignItems="Center" wrap="Wrap">
 							<Label text="{i18n>websocket.statusLabel}" class="sapUiSmallMarginEnd" />
@@ -15,10 +27,11 @@
 								text="{playground>/statusText}"
 								state="{playground>/statusState}"
 								class="sapUiSmallMarginEnd" />
-							<CheckBox
+							<CheckBox wrapping="true"
 								text="{i18n>websocket.usePcpLabel}"
 								selected="{playground>/usePcp}"
 								enabled="{= !${playground>/connected} }" />
+							<Text text="{i18n>websocket.pcpHint}" />
 						</HBox>
 						<HBox class="sapUiSmallMarginTop" wrap="Wrap">
 							<Button
@@ -30,7 +43,7 @@
 							<Button
 								text="{i18n>websocket.disconnectButton}"
 								press=".onDisconnect"
-								enabled="{= ${playground>/connected} || (${playground>/retryStatus} !== 'idle' &amp;&amp; !${playground>/retryExhausted}) }"
+								enabled="{= ${playground>/connected} || ${playground>/retrying} }"
 								class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
 							<Button
 								text="{i18n>websocket.connectFailingButton}"
@@ -47,30 +60,73 @@
 						<HBox alignItems="Center" class="sapUiSmallMarginTop">
 							<Label text="{i18n>websocket.retryStatus}:" class="sapUiTinyMarginEnd" />
 							<BusyIndicator
-								visible="{= ${playground>/retryStatus} !== 'idle' &amp;&amp; !${playground>/retryExhausted} }"
+								visible="{playground>/retrying}"
 								size="1rem"
 								class="sapUiTinyMarginEnd" />
 							<ObjectStatus
-								text="{playground>/retryStatus}"
-								state="{= ${playground>/retryStatus} === 'idle' ? 'None' : (${playground>/retryExhausted} ? 'Error' : 'Warning') }" />
+								text="{= ${playground>/retryState} === 'stopped' ? ${i18n>websocket.retryStopped} : ${playground>/retryStatus} }"
+								state="{= ${playground>/retryState} === 'idle' ? 'None' : (${playground>/retryState} === 'exhausted' ? 'Error' : 'Warning') }" />
 						</HBox>
+						<HBox alignItems="Center" wrap="Wrap" class="sapUiSmallMarginTop">
+							<Label text="{i18n>websocket.lastEventLabel}:" class="sapUiTinyMarginEnd" />
+							<Text text="{playground>/lastEvent}" />
+						</HBox>
+						<HBox alignItems="Center" wrap="Wrap" class="sapUiSmallMarginTop">
+							<Label text="{i18n>websocket.svcStateLabel}:" class="sapUiTinyMarginEnd" />
+							<Text text="{playground>/svcState}" class="sapUiSmallMarginEnd" />
+							<Button
+								text="{i18n>websocket.connectAgainButton}"
+								press=".onConnectAgain"
+								tooltip="{i18n>websocket.connectAgainHint}"
+								enabled="{playground>/connected}" />
+						</HBox>
+					</VBox>
+				</Panel>
+
+				<!-- Newest first; kept next to the connection panel because it
+				     is the only place showing retry and close detail. -->
+				<Panel expandable="true" expanded="true" class="sapUiSmallMarginBottom">
+					<headerToolbar>
+						<OverflowToolbar>
+							<Title text="{i18n>websocket.eventLogPanel}" level="H3" />
+							<ToolbarSpacer />
+							<Button text="{i18n>websocket.clear}" press=".onClearEventLog" />
+						</OverflowToolbar>
+					</headerToolbar>
+					<VBox class="sapUiSmallMargin">
+						<core:InvisibleText id="eventLogLabel" text="{i18n>websocket.eventLogPanel}" />
+						<Text text="{i18n>websocket.eventLogOrderNote}" class="sapUiTinyMarginBottom" />
+						<TextArea
+							value="{playground>/eventLog}"
+							rows="6"
+							width="100%"
+							editable="false"
+							growing="false"
+							ariaLabelledBy="eventLogLabel" />
 					</VBox>
 				</Panel>
 
 				<!-- Layer 1: raw transport. Sits on top because it's the
 				     foundational API; everything else (including the router
 				     panel below) builds on this. -->
-				<Panel headerText="{i18n>websocket.rawPanel}" class="sapUiSmallMarginBottom">
+				<Panel class="sapUiSmallMarginBottom">
+					<headerToolbar>
+						<OverflowToolbar>
+							<Title text="{i18n>websocket.rawPanel}" level="H3" />
+						</OverflowToolbar>
+					</headerToolbar>
 					<VBox class="sapUiSmallMargin">
 						<Text text="{i18n>websocket.rawIntro}" class="sapUiTinyMarginBottom" />
 						<HBox alignItems="End" wrap="Wrap">
-							<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom" width="320px">
+							<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom" width="100%">
+								<layoutData><FlexItemData maxWidth="20rem" /></layoutData>
 								<Label text="{i18n>websocket.rawPayloadLabel}" labelFor="rawPayloadInput" />
 								<Input id="rawPayloadInput" value="{playground>/rawPayload}" />
 							</VBox>
-							<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom" width="320px">
-								<Label text="{i18n>websocket.rawPcpFieldsLabel}" labelFor="rawPcpFieldsInput" />
-								<Input id="rawPcpFieldsInput" value="{playground>/rawPcpFields}" />
+							<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom" width="100%">
+								<layoutData><FlexItemData maxWidth="20rem" /></layoutData>
+								<Label text="{i18n>websocket.rawPcpFieldsLabelShort}" labelFor="rawPcpFieldsInput" wrapping="true" />
+								<Input id="rawPcpFieldsInput" value="{playground>/rawPcpFields}" placeholder="{i18n>websocket.rawPcpFieldsPlaceholder}" />
 							</VBox>
 							<Button
 								text="{i18n>websocket.rawSendButton}"
@@ -79,8 +135,20 @@
 								enabled="{playground>/connected}"
 								class="sapUiTinyMarginBottom" />
 						</HBox>
-						<Panel headerText="{i18n>websocket.rawFeedPanel}" expandable="true" expanded="true" class="sapUiSmallMarginTop">
-							<ScrollContainer height="200px" vertical="true" horizontal="false">
+						<Text text="{i18n>websocket.rawPcpFieldsLabel}" class="sapUiTinyMarginBottom" />
+						<CheckBox wrapping="true"
+							text="{i18n>websocket.forcePcpFields}"
+							selected="{playground>/forcePcpFields}" />
+						<Panel expandable="true" expanded="true" class="sapUiSmallMarginTop">
+							<headerToolbar>
+								<OverflowToolbar>
+									<Title text="{i18n>websocket.rawFeedPanel}" level="H3" />
+									<ToolbarSpacer />
+									<Button text="{i18n>websocket.clear}" press=".onClearRawFeed" />
+								</OverflowToolbar>
+							</headerToolbar>
+							<Text text="{i18n>websocket.rawFeedNote}" class="sapUiTinyMargin" />
+							<ScrollContainer class="demoScrollBox" vertical="true" horizontal="false">
 								<List
 									items="{playground>/rawFeed}"
 									noDataText="{i18n>websocket.rawFeedEmpty}">
@@ -104,18 +172,25 @@
 
 				<!-- Divider. Visually separates the two layers and labels what
 				     the panels below build on. -->
-				<Title text="{i18n>websocket.divider}" level="H4" class="sapUiSmallMarginTop sapUiSmallMarginBottom" />
+				<Title text="{i18n>websocket.divider}" level="H2" class="sapUiSmallMarginTop sapUiSmallMarginBottom" />
 
 				<!-- Layer 2: action router. Opt-in convenience built on top of
 				     the transport above. -->
-				<Panel headerText="{i18n>websocket.sendPanel}" class="sapUiSmallMarginBottom">
+				<Panel class="sapUiSmallMarginBottom">
+					<headerToolbar>
+						<OverflowToolbar>
+							<Title text="{i18n>websocket.sendPanel}" level="H3" />
+						</OverflowToolbar>
+					</headerToolbar>
 					<VBox class="sapUiSmallMargin">
 						<HBox alignItems="End" wrap="Wrap">
-							<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom" width="160px">
+							<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom" width="100%">
+								<layoutData><FlexItemData maxWidth="10rem" /></layoutData>
 								<Label text="{i18n>websocket.actionLabel}" labelFor="sendActionInput" />
 								<Input id="sendActionInput" value="{playground>/sendAction}" />
 							</VBox>
-							<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom" width="320px">
+							<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom" width="100%">
+								<layoutData><FlexItemData maxWidth="20rem" /></layoutData>
 								<Label text="{i18n>websocket.payloadLabel}" labelFor="sendPayloadInput" />
 								<Input id="sendPayloadInput" value="{playground>/sendPayload}" />
 							</VBox>
@@ -136,23 +211,39 @@
 								],
 								formatter: '.formatWirePreview'
 							}" />
-						<HBox class="sapUiSmallMarginTop" wrap="Wrap">
+						<Label text="{i18n>websocket.roundTripGroup}" class="sapUiSmallMarginTop" />
+						<HBox wrap="Wrap">
 							<Button text="{i18n>websocket.pingButton}" press=".onPing"
 								enabled="{playground>/connected}" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
 							<Button text="{i18n>websocket.orderUpdateButton}" press=".onOrderUpdate"
-								enabled="{playground>/connected}" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+								enabled="{playground>/connected}" class="sapUiTinyMarginBottom" />
+						</HBox>
+						<Label text="{i18n>websocket.failureGroup}" class="sapUiSmallMarginTop" />
+						<HBox alignItems="Center" wrap="Wrap">
 							<Button text="{i18n>websocket.disconnectServerButton}"
 								press=".onForceServerClose" type="Attention"
 								enabled="{playground>/connected}" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Text text="{i18n>websocket.disconnectServerCaption}" class="sapUiTinyMarginBottom" />
+						</HBox>
+						<HBox alignItems="Center" wrap="Wrap">
 							<Button text="{i18n>websocket.terminateServerButton}"
 								press=".onForceServerTerminate" type="Reject"
-								enabled="{playground>/connected}" class="sapUiTinyMarginBottom" />
+								enabled="{playground>/connected}" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Text text="{i18n>websocket.terminateServerCaption}" class="sapUiTinyMarginBottom" />
 						</HBox>
 					</VBox>
 				</Panel>
 
-				<Panel headerText="{i18n>websocket.feedPanel}" class="sapUiSmallMarginBottom">
-					<ScrollContainer height="320px" vertical="true" horizontal="false">
+				<Panel class="sapUiSmallMarginBottom">
+					<headerToolbar>
+						<OverflowToolbar>
+							<Title text="{i18n>websocket.feedPanel}" level="H3" />
+							<ToolbarSpacer />
+							<Button text="{i18n>websocket.clear}" press=".onClearFeed" />
+						</OverflowToolbar>
+					</headerToolbar>
+					<Text text="{i18n>websocket.feedNote}" class="sapUiTinyMargin" />
+					<ScrollContainer class="demoScrollBox" vertical="true" horizontal="false">
 						<List
 							items="{playground>/feed}"
 							noDataText="{i18n>websocket.feedEmpty}">
@@ -179,19 +270,6 @@
 							</CustomListItem>
 						</List>
 					</ScrollContainer>
-				</Panel>
-
-				<Panel headerText="Event Log" expandable="true" expanded="false">
-					<VBox class="sapUiSmallMargin">
-						<core:InvisibleText id="eventLogLabel" text="Event Log" />
-						<TextArea
-							value="{playground>/eventLog}"
-							rows="10"
-							width="100%"
-							editable="false"
-							growing="false"
-							ariaLabelledBy="eventLogLabel" />
-					</VBox>
 				</Panel>
 			</VBox>
 		</content>

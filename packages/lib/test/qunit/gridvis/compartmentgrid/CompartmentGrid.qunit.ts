@@ -5,26 +5,14 @@ import InvisibleText from "sap/ui/core/InvisibleText";
 import Localization from "sap/base/i18n/Localization";
 import Input from "sap/m/Input";
 import Text from "sap/m/Text";
-import CompartmentGrid, {
-	type $CompartmentGridSettings,
-} from "ui5/misc/util/gridvis/compartmentgrid/CompartmentGrid";
-import CompartmentGridItem, {
-	type $CompartmentGridItemSettings,
-} from "ui5/misc/util/gridvis/compartmentgrid/CompartmentGridItem";
-
-function createItem(settings?: $CompartmentGridItemSettings) {
-	return new CompartmentGridItem(settings);
-}
-
-function createCompartmentGrid(settings?: $CompartmentGridSettings): CompartmentGrid {
-	return new CompartmentGrid(settings);
-}
+import CompartmentGrid from "ui5/misc/util/gridvis/compartmentgrid/CompartmentGrid";
+import CompartmentGridItem from "ui5/misc/util/gridvis/compartmentgrid/CompartmentGridItem";
 
 // CompartmentGrid listens on UI5's `tap` pseudo-event (the unified mouse + touch
 // activation event), so QUnit dispatch via `dom.click()` does not trigger
 // it. Tests use UI5's canonical `qutils.triggerTouchEvent("tap", dom)`
-// helper, which builds a real `jQuery.Event` (with the cooperative-
-// protocol setMarked/isMarked extensions UI5 attaches) and invokes the
+// helper, which builds a real `jQuery.Event` (with the setMarked/isMarked
+// tap mark UI5 attaches) and invokes the
 // closest control's `ontap` handler.
 //
 // The item DOM resolves to CompartmentGridItem (a control with no `ontap`),
@@ -56,6 +44,7 @@ QUnit.test("default property values", (assert: Assert) => {
 	assert.strictEqual(t.getRows(), 2);
 	assert.strictEqual(t.getStartCorner(), "TopLeft");
 	assert.strictEqual(t.getSelectedKey(), "");
+	assert.strictEqual(t.getHeaderTextAlign(), "Begin");
 	t.destroy();
 });
 
@@ -90,28 +79,12 @@ QUnit.test("columns = 9 is accepted verbatim", (assert: Assert) => {
 });
 
 QUnit.test("null columns / rows restore the default instead of clamping to 1", (assert: Assert) => {
-	const t = createCompartmentGrid({ columns: 5, rows: 5 });
+	const t = new CompartmentGrid({ columns: 5, rows: 5 });
 	t.resetProperty("columns");
 	t.setRows(null as unknown as number);
 	assert.strictEqual(t.getColumns(), 2, "resetProperty restores the default columns");
 	assert.strictEqual(t.getRows(), 2, "setRows(null) restores the default rows");
 	t.destroy();
-});
-
-QUnit.module("CompartmentGrid - lifecycle");
-
-QUnit.test("ItemNavigation delegate is attached after init", (assert: Assert) => {
-	const t = new CompartmentGrid();
-	const internals = t as unknown as { _itemNavigation: object | undefined };
-	assert.ok(internals._itemNavigation, "delegate present");
-	t.destroy();
-});
-
-QUnit.test("delegate cleaned up on exit", (assert: Assert) => {
-	const t = new CompartmentGrid();
-	t.destroy();
-	const internals = t as unknown as { _itemNavigation: object | undefined };
-	assert.strictEqual(internals._itemNavigation, undefined);
 });
 
 async function placeAndRender(t: CompartmentGrid): Promise<HTMLElement> {
@@ -125,7 +98,7 @@ QUnit.module("CompartmentGrid - outer shell rendering");
 QUnit.test(
 	"outer wrapper has ui5MiscUtilCompartmentGrid class and no role",
 	async (assert: Assert) => {
-		const t = createCompartmentGrid({ title: "Labelled" });
+		const t = new CompartmentGrid({ title: "Labelled" });
 		const dom = await placeAndRender(t);
 		assert.ok(
 			dom.classList.contains("ui5MiscUtilCompartmentGrid"),
@@ -151,7 +124,7 @@ QUnit.test("header omitted when title / subtitle both empty", async (assert: Ass
 });
 
 QUnit.test("header renders when title is set", async (assert: Assert) => {
-	const t = createCompartmentGrid({ title: "HU-001" });
+	const t = new CompartmentGrid({ title: "HU-001" });
 	const dom = await placeAndRender(t);
 	const header = dom.querySelector(".ui5MiscUtilCompartmentGrid__header");
 	assert.ok(header);
@@ -163,7 +136,7 @@ QUnit.test("header renders when title is set", async (assert: Assert) => {
 });
 
 QUnit.test("subtitle renders only when set", async (assert: Assert) => {
-	const t = createCompartmentGrid({ title: "X", subtitle: "Mixed batch" });
+	const t = new CompartmentGrid({ title: "X", subtitle: "Mixed batch" });
 	const dom = await placeAndRender(t);
 	assert.strictEqual(
 		dom.querySelector(".ui5MiscUtilCompartmentGrid__subtitle")?.textContent,
@@ -173,7 +146,7 @@ QUnit.test("subtitle renders only when set", async (assert: Assert) => {
 });
 
 QUnit.test("shell aria-labelledby resolves to title when set", async (assert: Assert) => {
-	const t = createCompartmentGrid({ title: "CompartmentGrid Y" });
+	const t = new CompartmentGrid({ title: "CompartmentGrid Y" });
 	const dom = await placeAndRender(t);
 	const header = dom.querySelector(".ui5MiscUtilCompartmentGrid__header") as HTMLElement;
 	const shell = dom.querySelector(".ui5MiscUtilCompartmentGrid__shell") as HTMLElement;
@@ -210,7 +183,7 @@ QUnit.test(
 		// APG grid pattern does not model spanning items in a free-form
 		// CSS Grid layout. aria-colcount / aria-rowcount are only valid on
 		// role=grid / treegrid.
-		const t = createCompartmentGrid({ columns: 3, rows: 4 });
+		const t = new CompartmentGrid({ columns: 3, rows: 4 });
 		const dom = await placeAndRender(t);
 		const grid = dom.querySelector(".ui5MiscUtilCompartmentGrid__grid") as HTMLElement;
 		assert.strictEqual(grid.getAttribute("role"), "list");
@@ -225,10 +198,10 @@ QUnit.test(
 QUnit.module("CompartmentGrid - item placement");
 
 QUnit.test("single item renders with correct grid-column/grid-row", async (assert: Assert) => {
-	const t = createCompartmentGrid({
+	const t = new CompartmentGrid({
 		columns: 2,
 		rows: 2,
-		items: [createItem({ key: "A", logPos: 12, title: "A" })],
+		items: [new CompartmentGridItem({ key: "A", logPos: 12, title: "A" })],
 	});
 	const dom = await placeAndRender(t);
 	const cell = dom.querySelector('[data-compartmentgrid-key="A"]') as HTMLElement;
@@ -239,13 +212,13 @@ QUnit.test("single item renders with correct grid-column/grid-row", async (asser
 });
 
 QUnit.test("span > 1 renders correct grid-column-span", async (assert: Assert) => {
-	const t = createCompartmentGrid({
+	const t = new CompartmentGrid({
 		columns: 2,
 		rows: 2,
 		items: [
-			createItem({ key: "A", logPos: 11, columnSpan: 2 }),
-			createItem({ key: "B", logPos: 21 }),
-			createItem({ key: "C", logPos: 22 }),
+			new CompartmentGridItem({ key: "A", logPos: 11, columnSpan: 2 }),
+			new CompartmentGridItem({ key: "B", logPos: 21 }),
+			new CompartmentGridItem({ key: "C", logPos: 22 }),
 		],
 	});
 	const dom = await placeAndRender(t);
@@ -255,10 +228,10 @@ QUnit.test("span > 1 renders correct grid-column-span", async (assert: Assert) =
 });
 
 QUnit.test("full cover leaves no empty cells", async (assert: Assert) => {
-	const t = createCompartmentGrid({
+	const t = new CompartmentGrid({
 		columns: 2,
 		rows: 2,
-		items: [createItem({ key: "A", logPos: 11, columnSpan: 2, rowSpan: 2 })],
+		items: [new CompartmentGridItem({ key: "A", logPos: 11, columnSpan: 2, rowSpan: 2 })],
 	});
 	const dom = await placeAndRender(t);
 	const empties = dom.querySelectorAll(".ui5MiscUtilCompartmentGridItem--empty");
@@ -267,8 +240,8 @@ QUnit.test("full cover leaves no empty cells", async (assert: Assert) => {
 });
 
 QUnit.test("default title/subtitle render when content is empty", async (assert: Assert) => {
-	const t = createCompartmentGrid({
-		items: [createItem({ key: "A", logPos: 11, title: "Hi", subtitle: "Sub" })],
+	const t = new CompartmentGrid({
+		items: [new CompartmentGridItem({ key: "A", logPos: 11, title: "Hi", subtitle: "Sub" })],
 	});
 	const dom = await placeAndRender(t);
 	const cell = dom.querySelector('[data-compartmentgrid-key="A"]') as HTMLElement;
@@ -284,8 +257,11 @@ QUnit.test("default title/subtitle render when content is empty", async (assert:
 });
 
 QUnit.test("invalid logPos skips placement", async (assert: Assert) => {
-	const t = createCompartmentGrid({
-		items: [createItem({ key: "bad", logPos: 0 }), createItem({ key: "ok", logPos: 11 })],
+	const t = new CompartmentGrid({
+		items: [
+			new CompartmentGridItem({ key: "bad", logPos: 0 }),
+			new CompartmentGridItem({ key: "ok", logPos: 11 }),
+		],
 	});
 	const dom = await placeAndRender(t);
 	assert.notOk(dom.querySelector('[data-compartmentgrid-key="bad"]'), "bad item not rendered");
@@ -294,10 +270,10 @@ QUnit.test("invalid logPos skips placement", async (assert: Assert) => {
 });
 
 QUnit.test("overflowing span is clamped", async (assert: Assert) => {
-	const t = createCompartmentGrid({
+	const t = new CompartmentGrid({
 		columns: 2,
 		rows: 2,
-		items: [createItem({ key: "A", logPos: 12, columnSpan: 3 })],
+		items: [new CompartmentGridItem({ key: "A", logPos: 12, columnSpan: 3 })],
 	});
 	const dom = await placeAndRender(t);
 	const cell = dom.querySelector('[data-compartmentgrid-key="A"]') as HTMLElement;
@@ -306,11 +282,11 @@ QUnit.test("overflowing span is clamped", async (assert: Assert) => {
 });
 
 QUnit.test("startCorner TopRight mirrors placement", async (assert: Assert) => {
-	const t = createCompartmentGrid({
+	const t = new CompartmentGrid({
 		columns: 2,
 		rows: 2,
 		startCorner: "TopRight",
-		items: [createItem({ key: "A", logPos: 11 })],
+		items: [new CompartmentGridItem({ key: "A", logPos: 11 })],
 	});
 	const dom = await placeAndRender(t);
 	const cell = dom.querySelector('[data-compartmentgrid-key="A"]') as HTMLElement;
@@ -320,12 +296,12 @@ QUnit.test("startCorner TopRight mirrors placement", async (assert: Assert) => {
 });
 
 QUnit.test("aria attributes on item cell", async (assert: Assert) => {
-	const t = createCompartmentGrid({
+	const t = new CompartmentGrid({
 		columns: 3,
 		rows: 2,
 		items: [
-			createItem({ key: "A", logPos: 12, columnSpan: 2 }),
-			createItem({ key: "B", logPos: 21 }),
+			new CompartmentGridItem({ key: "A", logPos: 12, columnSpan: 2 }),
+			new CompartmentGridItem({ key: "B", logPos: 21 }),
 		],
 	});
 	const dom = await placeAndRender(t);
@@ -349,10 +325,10 @@ QUnit.test("aria attributes on item cell", async (assert: Assert) => {
 QUnit.test("empty placeholder cells are aria-hidden", async (assert: Assert) => {
 	// Empty placeholders exist only for visual layout. They must not
 	// appear in the AT tree, so they carry no role and aria-hidden="true".
-	const t = createCompartmentGrid({
+	const t = new CompartmentGrid({
 		columns: 2,
 		rows: 2,
-		items: [createItem({ key: "A", logPos: 11 })],
+		items: [new CompartmentGridItem({ key: "A", logPos: 11 })],
 	});
 	const dom = await placeAndRender(t);
 	const empties = dom.querySelectorAll(".ui5MiscUtilCompartmentGridItem--empty");
@@ -371,11 +347,11 @@ QUnit.test(
 		// Under TopRight, visualCol from applyStartCorner is 2 (mirror of logical 1).
 		// The anchor shift subtracts (columnSpan - 1) = 1, making visualCol = 1.
 		// Result: grid-column "1 / span 2", covering the same two visual cells.
-		const t = createCompartmentGrid({
+		const t = new CompartmentGrid({
 			columns: 2,
 			rows: 2,
 			startCorner: "TopRight",
-			items: [createItem({ key: "A", logPos: 11, columnSpan: 2 })],
+			items: [new CompartmentGridItem({ key: "A", logPos: 11, columnSpan: 2 })],
 		});
 		const dom = await placeAndRender(t);
 		const cell = dom.querySelector('[data-compartmentgrid-key="A"]') as HTMLElement;
@@ -390,11 +366,11 @@ QUnit.test("BottomRight full-cover span is idempotent under mirror", async (asse
 	// to (visualCol, visualRow) = (2, 2), then shifted back by (span - 1) = 1
 	// in each axis, landing at (1, 1). Full cover is a fixed point of the
 	// mirror transform.
-	const t = createCompartmentGrid({
+	const t = new CompartmentGrid({
 		columns: 2,
 		rows: 2,
 		startCorner: "BottomRight",
-		items: [createItem({ key: "A", logPos: 11, columnSpan: 2, rowSpan: 2 })],
+		items: [new CompartmentGridItem({ key: "A", logPos: 11, columnSpan: 2, rowSpan: 2 })],
 	});
 	const dom = await placeAndRender(t);
 	const cell = dom.querySelector('[data-compartmentgrid-key="A"]') as HTMLElement;
@@ -406,13 +382,13 @@ QUnit.test("BottomRight full-cover span is idempotent under mirror", async (asse
 QUnit.test(
 	"overlapping items both render; later item is later in DOM order",
 	async (assert: Assert) => {
-		const t = createCompartmentGrid({
+		const t = new CompartmentGrid({
 			columns: 2,
 			rows: 2,
 			items: [
-				createItem({ key: "first", logPos: 11, columnSpan: 2 }),
+				new CompartmentGridItem({ key: "first", logPos: 11, columnSpan: 2 }),
 				// Overlaps "first" at logical cell (1, 2):
-				createItem({ key: "second", logPos: 12 }),
+				new CompartmentGridItem({ key: "second", logPos: 12 }),
 			],
 		});
 		const dom = await placeAndRender(t);
@@ -441,8 +417,8 @@ QUnit.module("CompartmentGrid - selection and events");
 
 QUnit.test("itemPress fires on tap", async (assert: Assert) => {
 	const done = assert.async();
-	const t = createCompartmentGrid({
-		items: [createItem({ key: "A", logPos: 11 })],
+	const t = new CompartmentGrid({
+		items: [new CompartmentGridItem({ key: "A", logPos: 11 })],
 	});
 	t.attachItemPress((event) => {
 		assert.strictEqual(event.getParameter("key"), "A");
@@ -456,8 +432,8 @@ QUnit.test("itemPress fires on tap", async (assert: Assert) => {
 });
 
 QUnit.test("default action updates selectedKey", async (assert: Assert) => {
-	const t = createCompartmentGrid({
-		items: [createItem({ key: "A", logPos: 11 })],
+	const t = new CompartmentGrid({
+		items: [new CompartmentGridItem({ key: "A", logPos: 11 })],
 	});
 	const dom = await placeAndRender(t);
 	tapOnItem(t, dom, "A");
@@ -466,9 +442,9 @@ QUnit.test("default action updates selectedKey", async (assert: Assert) => {
 });
 
 QUnit.test("preventDefault on itemPress keeps selectedKey unchanged", async (assert: Assert) => {
-	const t = createCompartmentGrid({
+	const t = new CompartmentGrid({
 		selectedKey: "X",
-		items: [createItem({ key: "A", logPos: 11 })],
+		items: [new CompartmentGridItem({ key: "A", logPos: 11 })],
 	});
 	t.attachItemPress((event) => {
 		event.preventDefault();
@@ -482,9 +458,9 @@ QUnit.test("preventDefault on itemPress keeps selectedKey unchanged", async (ass
 QUnit.test(
 	"tapping the already-selected item toggles the selection off",
 	async (assert: Assert) => {
-		const t = createCompartmentGrid({
+		const t = new CompartmentGrid({
 			selectedKey: "A",
-			items: [createItem({ key: "A", logPos: 11 })],
+			items: [new CompartmentGridItem({ key: "A", logPos: 11 })],
 		});
 		let captured: { selectionChanged?: boolean; previousSelectedKey?: string; key?: string } = {};
 		t.attachItemPress((event) => {
@@ -507,8 +483,8 @@ QUnit.test(
 QUnit.test(
 	"itemPress is suppressed when a nested control marks the tap event",
 	async (assert: Assert) => {
-		const t = createCompartmentGrid({
-			items: [createItem({ key: "A", logPos: 11 })],
+		const t = new CompartmentGrid({
+			items: [new CompartmentGridItem({ key: "A", logPos: 11 })],
 		});
 		const dom = await placeAndRender(t);
 
@@ -527,16 +503,19 @@ QUnit.test(
 	},
 );
 
-QUnit.test("selected item has --selected class and aria-selected=true", async (assert: Assert) => {
-	const t = createCompartmentGrid({
+QUnit.test("selected item has --selected class and aria-current=true", async (assert: Assert) => {
+	const t = new CompartmentGrid({
 		selectedKey: "A",
-		items: [createItem({ key: "A", logPos: 11 }), createItem({ key: "B", logPos: 12 })],
+		items: [
+			new CompartmentGridItem({ key: "A", logPos: 11 }),
+			new CompartmentGridItem({ key: "B", logPos: 12 }),
+		],
 	});
 	const dom = await placeAndRender(t);
 	const a = dom.querySelector('[data-compartmentgrid-key="A"]') as HTMLElement;
 	const b = dom.querySelector('[data-compartmentgrid-key="B"]') as HTMLElement;
 	assert.ok(a.classList.contains("ui5MiscUtilCompartmentGridItem--selected"));
-	assert.strictEqual(a.getAttribute("aria-selected"), "true");
+	assert.strictEqual(a.getAttribute("aria-current"), "true");
 	assert.notOk(b.classList.contains("ui5MiscUtilCompartmentGridItem--selected"));
 	t.destroy();
 });
@@ -544,23 +523,23 @@ QUnit.test("selected item has --selected class and aria-selected=true", async (a
 QUnit.test(
 	"item without a key is not selected while selectedKey is empty",
 	async (assert: Assert) => {
-		const seg = createItem({ logPos: 11 });
-		const t = createCompartmentGrid({ items: [seg] });
+		const seg = new CompartmentGridItem({ logPos: 11 });
+		const t = new CompartmentGrid({ items: [seg] });
 		await placeAndRender(t);
 		const cell = seg.getDomRef() as HTMLElement;
 		assert.notOk(
 			cell.classList.contains("ui5MiscUtilCompartmentGridItem--selected"),
 			"no --selected class",
 		);
-		assert.notOk(cell.hasAttribute("aria-selected"), "no aria-selected");
+		assert.notOk(cell.hasAttribute("aria-current"), "no aria-current");
 		t.destroy();
 	},
 );
 
 QUnit.test("selectedKey pointing to unknown item is silent", async (assert: Assert) => {
-	const t = createCompartmentGrid({
+	const t = new CompartmentGrid({
 		selectedKey: "does-not-exist",
-		items: [createItem({ key: "A", logPos: 11 })],
+		items: [new CompartmentGridItem({ key: "A", logPos: 11 })],
 	});
 	const dom = await placeAndRender(t);
 	const a = dom.querySelector('[data-compartmentgrid-key="A"]') as HTMLElement;
@@ -572,8 +551,11 @@ QUnit.test("selectedKey pointing to unknown item is silent", async (assert: Asse
 QUnit.test(
 	"setSelectedKey toggles --selected class without re-rendering",
 	async (assert: Assert) => {
-		const t = createCompartmentGrid({
-			items: [createItem({ key: "A", logPos: 11 }), createItem({ key: "B", logPos: 12 })],
+		const t = new CompartmentGrid({
+			items: [
+				new CompartmentGridItem({ key: "A", logPos: 11 }),
+				new CompartmentGridItem({ key: "B", logPos: 12 }),
+			],
 		});
 		const dom = await placeAndRender(t);
 		const a = dom.querySelector('[data-compartmentgrid-key="A"]') as HTMLElement;
@@ -617,8 +599,11 @@ function keydown(el: HTMLElement, code: string): boolean {
 }
 
 QUnit.test("first item has tabindex=0, others tabindex=-1", async (assert: Assert) => {
-	const t = createCompartmentGrid({
-		items: [createItem({ key: "A", logPos: 11 }), createItem({ key: "B", logPos: 12 })],
+	const t = new CompartmentGrid({
+		items: [
+			new CompartmentGridItem({ key: "A", logPos: 11 }),
+			new CompartmentGridItem({ key: "B", logPos: 12 }),
+		],
 	});
 	const dom = await placeAndRender(t);
 	const a = dom.querySelector('[data-compartmentgrid-key="A"]') as HTMLElement;
@@ -629,11 +614,11 @@ QUnit.test("first item has tabindex=0, others tabindex=-1", async (assert: Asser
 });
 
 QUnit.test("visual reading order respects startCorner TopRight", async (assert: Assert) => {
-	const t = createCompartmentGrid({
+	const t = new CompartmentGrid({
 		startCorner: "TopRight",
 		items: [
-			createItem({ key: "A", logPos: 11 }), // visually top-right
-			createItem({ key: "B", logPos: 12 }), // visually top-left
+			new CompartmentGridItem({ key: "A", logPos: 11 }), // visually top-right
+			new CompartmentGridItem({ key: "B", logPos: 12 }), // visually top-left
 		],
 	});
 	const dom = await placeAndRender(t);
@@ -647,14 +632,14 @@ QUnit.test(
 	async (assert: Assert) => {
 		// Rendered: A covers rows 1-2 of column 1, C sits at row 1 and B at row 2
 		// of column 2. Reading order is therefore A, C, B.
-		const t = createCompartmentGrid({
+		const t = new CompartmentGrid({
 			columns: 2,
 			rows: 2,
 			startCorner: "BottomLeft",
 			items: [
-				createItem({ key: "A", logPos: 11, rowSpan: 2 }),
-				createItem({ key: "B", logPos: 12 }),
-				createItem({ key: "C", logPos: 22 }),
+				new CompartmentGridItem({ key: "A", logPos: 11, rowSpan: 2 }),
+				new CompartmentGridItem({ key: "B", logPos: 12 }),
+				new CompartmentGridItem({ key: "C", logPos: 22 }),
 			],
 		});
 		const dom = await placeAndRender(t);
@@ -670,55 +655,105 @@ QUnit.test(
 	},
 );
 
-QUnit.test("pointer focus on an item leaves exactly one tab stop", async (assert: Assert) => {
-	const t = createCompartmentGrid({
+QUnit.test("focusing an item leaves exactly one tab stop", async (assert: Assert) => {
+	const t = new CompartmentGrid({
 		columns: 3,
 		items: [
-			createItem({ key: "A", logPos: 11 }),
-			createItem({ key: "B", logPos: 12 }),
-			createItem({ key: "C", logPos: 13 }),
+			new CompartmentGridItem({ key: "A", logPos: 11 }),
+			new CompartmentGridItem({ key: "B", logPos: 12 }),
+			new CompartmentGridItem({ key: "C", logPos: 13 }),
 		],
 	});
 	const dom = await placeAndRender(t);
 	const c = dom.querySelector('[data-compartmentgrid-key="C"]') as HTMLElement;
-	c.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+	// A press on a tabindex="-1" cell focuses it natively; synthetic mousedown has no default action.
+	c.focus();
 	const tabStops = dom.querySelectorAll('[data-compartmentgrid-key][tabindex="0"]');
 	assert.strictEqual(tabStops.length, 1, "one item tab stop");
-	assert.strictEqual(tabStops[0], c, "the pressed item holds it");
+	assert.strictEqual(tabStops[0], c, "the focused item holds it");
 	t.destroy();
 });
 
-QUnit.test("pointer-focused item keeps the tab stop across a re-render", async (assert: Assert) => {
-	const t = createCompartmentGrid({
+QUnit.test("the focused item keeps the tab stop across a re-render", async (assert: Assert) => {
+	const t = new CompartmentGrid({
 		columns: 3,
 		items: [
-			createItem({ key: "A", logPos: 11 }),
-			createItem({ key: "B", logPos: 12 }),
-			createItem({ key: "C", logPos: 13 }),
+			new CompartmentGridItem({ key: "A", logPos: 11 }),
+			new CompartmentGridItem({ key: "B", logPos: 12 }),
+			new CompartmentGridItem({ key: "C", logPos: 13 }),
 		],
 	});
 	const dom = await placeAndRender(t);
 	const c = dom.querySelector('[data-compartmentgrid-key="C"]') as HTMLElement;
-	c.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+	// A press on a tabindex="-1" cell focuses it natively; synthetic mousedown has no default action.
+	c.focus();
 	c.blur();
 	t.invalidate();
 	await nextUIUpdate();
 	const tabStops = dom.querySelectorAll('[data-compartmentgrid-key][tabindex="0"]');
 	assert.strictEqual(tabStops.length, 1, "one item tab stop");
-	assert.strictEqual(tabStops[0], c, "the pressed item still holds it");
+	assert.strictEqual(tabStops[0], c, "the focused item still holds it");
 	t.destroy();
 });
 
-QUnit.test("CompartmentGrid without items is not a tab stop", async (assert: Assert) => {
-	const t = createCompartmentGrid({ columns: 2, rows: 2 });
+QUnit.test("focus() on the grid lands on the tab-stop item", async (assert: Assert) => {
+	const t = new CompartmentGrid({
+		columns: 2,
+		items: [
+			new CompartmentGridItem({ key: "A", logPos: 11 }),
+			new CompartmentGridItem({ key: "B", logPos: 12 }),
+		],
+	});
 	const dom = await placeAndRender(t);
-	assert.notStrictEqual(dom.getAttribute("tabindex"), "0", "root has no tabindex=0");
+	const b = dom.querySelector('[data-compartmentgrid-key="B"]') as HTMLElement;
+	b.focus();
+	b.blur();
+
+	t.focus();
+
+	assert.strictEqual(document.activeElement, b, "focus() goes to the tab stop");
+	t.destroy();
+});
+
+QUnit.test(
+	"removing the focused item hands the tab stop to the first item",
+	async (assert: Assert) => {
+		const b = new CompartmentGridItem({ key: "B", logPos: 12 });
+		const t = new CompartmentGrid({
+			columns: 2,
+			items: [new CompartmentGridItem({ key: "A", logPos: 11 }), b],
+		});
+		const dom = await placeAndRender(t);
+		(b.getDomRef() as HTMLElement).focus();
+
+		t.removeItem(b);
+		b.destroy();
+		await nextUIUpdate();
+
+		const tabStops = dom.querySelectorAll('[data-compartmentgrid-key][tabindex="0"]');
+		assert.strictEqual(tabStops.length, 1, "one item tab stop");
+		assert.strictEqual(tabStops[0].getAttribute("data-compartmentgrid-key"), "A", "A holds it");
+		t.destroy();
+	},
+);
+
+QUnit.test("CompartmentGrid without items is not a tab stop", async (assert: Assert) => {
+	const t = new CompartmentGrid({ columns: 2, rows: 2 });
+	const dom = await placeAndRender(t);
+	assert.strictEqual(
+		dom.getAttribute("tabindex"),
+		"-1",
+		"the root is focusable but not a Tab stop",
+	);
 	t.destroy();
 });
 
 QUnit.test("Home focuses first in reading order", async (assert: Assert) => {
-	const t = createCompartmentGrid({
-		items: [createItem({ key: "A", logPos: 11 }), createItem({ key: "B", logPos: 12 })],
+	const t = new CompartmentGrid({
+		items: [
+			new CompartmentGridItem({ key: "A", logPos: 11 }),
+			new CompartmentGridItem({ key: "B", logPos: 12 }),
+		],
 	});
 	const dom = await placeAndRender(t);
 	const b = dom.querySelector('[data-compartmentgrid-key="B"]') as HTMLElement;
@@ -730,8 +765,11 @@ QUnit.test("Home focuses first in reading order", async (assert: Assert) => {
 });
 
 QUnit.test("End focuses last in reading order", async (assert: Assert) => {
-	const t = createCompartmentGrid({
-		items: [createItem({ key: "A", logPos: 11 }), createItem({ key: "B", logPos: 12 })],
+	const t = new CompartmentGrid({
+		items: [
+			new CompartmentGridItem({ key: "A", logPos: 11 }),
+			new CompartmentGridItem({ key: "B", logPos: 12 }),
+		],
 	});
 	const dom = await placeAndRender(t);
 	const a = dom.querySelector('[data-compartmentgrid-key="A"]') as HTMLElement;
@@ -745,8 +783,11 @@ QUnit.test("End focuses last in reading order", async (assert: Assert) => {
 QUnit.module("CompartmentGrid - keyboard arrows");
 
 QUnit.test("ArrowRight moves focus to next item in same row", async (assert: Assert) => {
-	const t = createCompartmentGrid({
-		items: [createItem({ key: "A", logPos: 11 }), createItem({ key: "B", logPos: 12 })],
+	const t = new CompartmentGrid({
+		items: [
+			new CompartmentGridItem({ key: "A", logPos: 11 }),
+			new CompartmentGridItem({ key: "B", logPos: 12 }),
+		],
 	});
 	const dom = await placeAndRender(t);
 	const a = dom.querySelector('[data-compartmentgrid-key="A"]') as HTMLElement;
@@ -760,13 +801,13 @@ QUnit.test("ArrowRight moves focus to next item in same row", async (assert: Ass
 QUnit.test(
 	"ArrowDown from spanning top row lands on column-aligned bottom item",
 	async (assert: Assert) => {
-		const t = createCompartmentGrid({
+		const t = new CompartmentGrid({
 			columns: 2,
 			rows: 2,
 			items: [
-				createItem({ key: "top", logPos: 11, columnSpan: 2 }),
-				createItem({ key: "bl", logPos: 21 }),
-				createItem({ key: "br", logPos: 22 }),
+				new CompartmentGridItem({ key: "top", logPos: 11, columnSpan: 2 }),
+				new CompartmentGridItem({ key: "bl", logPos: 21 }),
+				new CompartmentGridItem({ key: "br", logPos: 22 }),
 			],
 		});
 		const dom = await placeAndRender(t);
@@ -781,12 +822,12 @@ QUnit.test(
 );
 
 QUnit.test("item with logPos beyond grid envelope is not focusable", async (assert: Assert) => {
-	const t = createCompartmentGrid({
+	const t = new CompartmentGrid({
 		columns: 2,
 		rows: 2,
 		items: [
-			createItem({ key: "in", logPos: 11 }),
-			createItem({ key: "out", logPos: 33 }), // off-grid for a 2x2
+			new CompartmentGridItem({ key: "in", logPos: 11 }),
+			new CompartmentGridItem({ key: "out", logPos: 33 }), // off-grid for a 2x2
 		],
 	});
 	const dom = await placeAndRender(t);
@@ -798,8 +839,11 @@ QUnit.test("item with logPos beyond grid envelope is not focusable", async (asse
 });
 
 QUnit.test("ArrowRight at end of row does not move focus", async (assert: Assert) => {
-	const t = createCompartmentGrid({
-		items: [createItem({ key: "A", logPos: 11 }), createItem({ key: "B", logPos: 12 })],
+	const t = new CompartmentGrid({
+		items: [
+			new CompartmentGridItem({ key: "A", logPos: 11 }),
+			new CompartmentGridItem({ key: "B", logPos: 12 }),
+		],
 	});
 	const dom = await placeAndRender(t);
 	const b = dom.querySelector('[data-compartmentgrid-key="B"]') as HTMLElement;
@@ -810,12 +854,12 @@ QUnit.test("ArrowRight at end of row does not move focus", async (assert: Assert
 });
 
 QUnit.test("LTR: ArrowLeft on B moves focus to visually-left item A", async (assert: Assert) => {
-	const t = createCompartmentGrid({
+	const t = new CompartmentGrid({
 		columns: 3,
 		items: [
-			createItem({ key: "A", logPos: 11 }),
-			createItem({ key: "B", logPos: 12 }),
-			createItem({ key: "C", logPos: 13 }),
+			new CompartmentGridItem({ key: "A", logPos: 11 }),
+			new CompartmentGridItem({ key: "B", logPos: 12 }),
+			new CompartmentGridItem({ key: "C", logPos: 13 }),
 		],
 	});
 	const dom = await placeAndRender(t);
@@ -828,12 +872,12 @@ QUnit.test("LTR: ArrowLeft on B moves focus to visually-left item A", async (ass
 });
 
 QUnit.test("LTR: ArrowRight on B moves focus to visually-right item C", async (assert: Assert) => {
-	const t = createCompartmentGrid({
+	const t = new CompartmentGrid({
 		columns: 3,
 		items: [
-			createItem({ key: "A", logPos: 11 }),
-			createItem({ key: "B", logPos: 12 }),
-			createItem({ key: "C", logPos: 13 }),
+			new CompartmentGridItem({ key: "A", logPos: 11 }),
+			new CompartmentGridItem({ key: "B", logPos: 12 }),
+			new CompartmentGridItem({ key: "C", logPos: 13 }),
 		],
 	});
 	const dom = await placeAndRender(t);
@@ -851,10 +895,10 @@ QUnit.test(
 	"Space / Enter in an item's nested input do not activate the item",
 	async (assert: Assert) => {
 		const input = new Input();
-		const t = createCompartmentGrid({
+		const t = new CompartmentGrid({
 			items: [
-				createItem({ key: "A", logPos: 11, content: [input] }),
-				createItem({ key: "B", logPos: 12 }),
+				new CompartmentGridItem({ key: "A", logPos: 11, content: [input] }),
+				new CompartmentGridItem({ key: "B", logPos: 12 }),
 			],
 		});
 		await placeAndRender(t);
@@ -878,11 +922,11 @@ QUnit.test(
 	async (assert: Assert) => {
 		const headerInput = new Input();
 		const itemInput = new Input();
-		const t = createCompartmentGrid({
+		const t = new CompartmentGrid({
 			header: [headerInput],
 			items: [
-				createItem({ key: "A", logPos: 11, content: [itemInput] }),
-				createItem({ key: "B", logPos: 12 }),
+				new CompartmentGridItem({ key: "A", logPos: 11, content: [itemInput] }),
+				new CompartmentGridItem({ key: "B", logPos: 12 }),
 			],
 		});
 		await placeAndRender(t);
@@ -921,12 +965,12 @@ QUnit.test("RTL: ArrowLeft on B moves focus to visually-left item C", async (ass
 	// Logical layout (logPos 11/12/13): A=col1, B=col2, C=col3.
 	// RTL visual order: [C][B][A] (col 1 is rightmost).
 	// ArrowLeft on B is "visually left" => C.
-	const t = createCompartmentGrid({
+	const t = new CompartmentGrid({
 		columns: 3,
 		items: [
-			createItem({ key: "A", logPos: 11 }),
-			createItem({ key: "B", logPos: 12 }),
-			createItem({ key: "C", logPos: 13 }),
+			new CompartmentGridItem({ key: "A", logPos: 11 }),
+			new CompartmentGridItem({ key: "B", logPos: 12 }),
+			new CompartmentGridItem({ key: "C", logPos: 13 }),
 		],
 	});
 	const dom = await placeAndRender(t);
@@ -939,12 +983,12 @@ QUnit.test("RTL: ArrowLeft on B moves focus to visually-left item C", async (ass
 });
 
 QUnit.test("RTL: ArrowRight on B moves focus to visually-right item A", async (assert: Assert) => {
-	const t = createCompartmentGrid({
+	const t = new CompartmentGrid({
 		columns: 3,
 		items: [
-			createItem({ key: "A", logPos: 11 }),
-			createItem({ key: "B", logPos: 12 }),
-			createItem({ key: "C", logPos: 13 }),
+			new CompartmentGridItem({ key: "A", logPos: 11 }),
+			new CompartmentGridItem({ key: "B", logPos: 12 }),
+			new CompartmentGridItem({ key: "C", logPos: 13 }),
 		],
 	});
 	const dom = await placeAndRender(t);
@@ -961,14 +1005,14 @@ QUnit.test(
 	async (assert: Assert) => {
 		// 2x2 grid; ArrowDown from top-left targets the same column's bottom cell
 		// regardless of page direction.
-		const t = createCompartmentGrid({
+		const t = new CompartmentGrid({
 			columns: 2,
 			rows: 2,
 			items: [
-				createItem({ key: "tl", logPos: 11 }),
-				createItem({ key: "tr", logPos: 12 }),
-				createItem({ key: "bl", logPos: 21 }),
-				createItem({ key: "br", logPos: 22 }),
+				new CompartmentGridItem({ key: "tl", logPos: 11 }),
+				new CompartmentGridItem({ key: "tr", logPos: 12 }),
+				new CompartmentGridItem({ key: "bl", logPos: 21 }),
+				new CompartmentGridItem({ key: "br", logPos: 22 }),
 			],
 		});
 		const dom = await placeAndRender(t);
@@ -984,14 +1028,14 @@ QUnit.test(
 QUnit.test(
 	"RTL: ArrowUp is not flipped (vertical axis is direction-agnostic)",
 	async (assert: Assert) => {
-		const t = createCompartmentGrid({
+		const t = new CompartmentGrid({
 			columns: 2,
 			rows: 2,
 			items: [
-				createItem({ key: "tl", logPos: 11 }),
-				createItem({ key: "tr", logPos: 12 }),
-				createItem({ key: "bl", logPos: 21 }),
-				createItem({ key: "br", logPos: 22 }),
+				new CompartmentGridItem({ key: "tl", logPos: 11 }),
+				new CompartmentGridItem({ key: "tr", logPos: 12 }),
+				new CompartmentGridItem({ key: "bl", logPos: 21 }),
+				new CompartmentGridItem({ key: "br", logPos: 22 }),
 			],
 		});
 		const dom = await placeAndRender(t);
@@ -1007,8 +1051,8 @@ QUnit.test(
 QUnit.module("CompartmentGrid - corner shape");
 
 QUnit.test("default cornerShape is Rounded - no --sharp class on shell", async (assert: Assert) => {
-	const t = createCompartmentGrid({
-		items: [createItem({ key: "A", logPos: 11 })],
+	const t = new CompartmentGrid({
+		items: [new CompartmentGridItem({ key: "A", logPos: 11 })],
 	});
 	const dom = await placeAndRender(t);
 	assert.notOk(
@@ -1031,9 +1075,12 @@ QUnit.test("default cornerShape is Rounded - no --sharp class on shell", async (
 QUnit.test(
 	"cornerShape=Sharp adds --sharp class to shell and every item",
 	async (assert: Assert) => {
-		const t = createCompartmentGrid({
+		const t = new CompartmentGrid({
 			cornerShape: "Sharp",
-			items: [createItem({ key: "A", logPos: 11 }), createItem({ key: "B", logPos: 12 })],
+			items: [
+				new CompartmentGridItem({ key: "A", logPos: 11 }),
+				new CompartmentGridItem({ key: "B", logPos: 12 }),
+			],
 		});
 		const dom = await placeAndRender(t);
 		assert.ok(
@@ -1059,16 +1106,10 @@ QUnit.test(
 
 QUnit.module("CompartmentGrid - headerTextAlign property");
 
-QUnit.test("default headerTextAlign is Begin", (assert: Assert) => {
-	const t = new CompartmentGrid();
-	assert.strictEqual(t.getHeaderTextAlign(), "Begin");
-	t.destroy();
-});
-
 QUnit.test(
 	"headerTextAlign Begin sets --ui5MiscUtilCompartmentGrid-headerAlign to a physical alignment",
 	async (assert: Assert) => {
-		const t = createCompartmentGrid({ title: "HU-001" });
+		const t = new CompartmentGrid({ title: "HU-001" });
 		const dom = await placeAndRender(t);
 		const header = dom.querySelector(".ui5MiscUtilCompartmentGrid__header") as HTMLElement;
 		assert.ok(header, "header rendered");
@@ -1087,7 +1128,7 @@ QUnit.test(
 QUnit.test(
 	"headerTextAlign Center sets --ui5MiscUtilCompartmentGrid-headerAlign: center inline",
 	async (assert: Assert) => {
-		const t = createCompartmentGrid({ title: "HU-001" });
+		const t = new CompartmentGrid({ title: "HU-001" });
 		t.setProperty("headerTextAlign", "Center");
 		const dom = await placeAndRender(t);
 		const header = dom.querySelector(".ui5MiscUtilCompartmentGrid__header") as HTMLElement;
@@ -1103,7 +1144,7 @@ QUnit.test(
 QUnit.test(
 	"headerTextAlign End sets --ui5MiscUtilCompartmentGrid-headerAlign to a physical alignment",
 	async (assert: Assert) => {
-		const t = createCompartmentGrid({ title: "HU-001" });
+		const t = new CompartmentGrid({ title: "HU-001" });
 		t.setProperty("headerTextAlign", "End");
 		const dom = await placeAndRender(t);
 		const header = dom.querySelector(".ui5MiscUtilCompartmentGrid__header") as HTMLElement;
@@ -1120,17 +1161,11 @@ QUnit.test(
 
 QUnit.module("CompartmentGrid - header aggregation");
 
-QUnit.test("header aggregation default is empty", (assert: Assert) => {
-	const t = new CompartmentGrid();
-	assert.deepEqual(t.getHeader(), []);
-	t.destroy();
-});
-
 QUnit.test(
 	"header aggregation overrides property-based header rendering",
 	async (assert: Assert) => {
 		const child = new Text({ text: "Custom header content" });
-		const t = createCompartmentGrid({ title: "HU-001" });
+		const t = new CompartmentGrid({ title: "HU-001" });
 		t.setProperty("headerTextAlign", "Center");
 		t.addAggregation("header", child);
 		const dom = await placeAndRender(t);
@@ -1155,7 +1190,7 @@ QUnit.test(
 	"aria-labelledby still points to header id when aggregation is used",
 	async (assert: Assert) => {
 		const child = new Text({ text: "Custom" });
-		const t = createCompartmentGrid({ title: "HU-001" });
+		const t = new CompartmentGrid({ title: "HU-001" });
 		t.addAggregation("header", child);
 		const dom = await placeAndRender(t);
 		const header = dom.querySelector(".ui5MiscUtilCompartmentGrid__header") as HTMLElement;
@@ -1173,7 +1208,7 @@ QUnit.test(
 QUnit.test(
 	"no header is rendered when aggregation is empty AND title is empty",
 	async (assert: Assert) => {
-		const t = createCompartmentGrid({ subtitle: "only subtitle" });
+		const t = new CompartmentGrid({ subtitle: "only subtitle" });
 		const dom = await placeAndRender(t);
 		assert.strictEqual(
 			dom.querySelector(".ui5MiscUtilCompartmentGrid__header"),
@@ -1202,7 +1237,7 @@ QUnit.test("width and height default to empty (no inline style)", async (assert:
 QUnit.test(
 	"width and height forward as inline styles on the outer wrapper",
 	async (assert: Assert) => {
-		const t = createCompartmentGrid({ width: "22rem", height: "16rem" });
+		const t = new CompartmentGrid({ width: "22rem", height: "16rem" });
 		const dom = await placeAndRender(t);
 		assert.strictEqual(dom.style.width, "22rem", "width applied inline");
 		assert.strictEqual(dom.style.height, "16rem", "height applied inline");
@@ -1216,7 +1251,7 @@ QUnit.test(
 	"ariaLabelledBy passthrough appends the associated ids to aria-labelledby",
 	async (assert: Assert) => {
 		const externalLabel = new InvisibleText({ text: "External pick context" }).toStatic();
-		const t = createCompartmentGrid({ title: "HU-1" });
+		const t = new CompartmentGrid({ title: "HU-1" });
 		t.addAssociation("ariaLabelledBy", externalLabel);
 		const dom = await placeAndRender(t);
 		const shell = dom.querySelector(".ui5MiscUtilCompartmentGrid__shell") as HTMLElement;
@@ -1251,10 +1286,13 @@ QUnit.test(
 QUnit.module("CompartmentGrid - setSelectedKey ARIA");
 
 QUnit.test(
-	"setSelectedKey toggles aria-selected alongside the --selected class",
+	"setSelectedKey toggles aria-current alongside the --selected class",
 	async (assert: Assert) => {
-		const t = createCompartmentGrid({
-			items: [createItem({ key: "A", logPos: 11 }), createItem({ key: "B", logPos: 12 })],
+		const t = new CompartmentGrid({
+			items: [
+				new CompartmentGridItem({ key: "A", logPos: 11 }),
+				new CompartmentGridItem({ key: "B", logPos: 12 }),
+			],
 		});
 		const dom = await placeAndRender(t);
 		const a = dom.querySelector('[data-compartmentgrid-key="A"]') as HTMLElement;
@@ -1262,17 +1300,17 @@ QUnit.test(
 
 		t.setSelectedKey("A");
 		await nextUIUpdate();
-		assert.strictEqual(a.getAttribute("aria-selected"), "true", "A is aria-selected");
-		assert.notOk(b.hasAttribute("aria-selected"), "B has no aria-selected");
+		assert.strictEqual(a.getAttribute("aria-current"), "true", "A is aria-current");
+		assert.notOk(b.hasAttribute("aria-current"), "B has no aria-current");
 
 		t.setSelectedKey("B");
 		await nextUIUpdate();
-		assert.notOk(a.hasAttribute("aria-selected"), "A no longer aria-selected");
-		assert.strictEqual(b.getAttribute("aria-selected"), "true", "B is now aria-selected");
+		assert.notOk(a.hasAttribute("aria-current"), "A no longer aria-current");
+		assert.strictEqual(b.getAttribute("aria-current"), "true", "B is now aria-current");
 
 		t.setSelectedKey("");
 		await nextUIUpdate();
-		assert.notOk(b.hasAttribute("aria-selected"), "B cleared when selection is empty");
+		assert.notOk(b.hasAttribute("aria-current"), "B cleared when selection is empty");
 
 		t.destroy();
 	},
@@ -1284,8 +1322,8 @@ QUnit.test(
 QUnit.module("CompartmentGrid - state class suffix contract");
 
 QUnit.test('default state ("") emits no --{state} class', async (assert: Assert) => {
-	const seg = createItem({ key: "A", logPos: 11 });
-	const t = createCompartmentGrid({ items: [seg] });
+	const seg = new CompartmentGridItem({ key: "A", logPos: 11 });
+	const t = new CompartmentGrid({ items: [seg] });
 	const dom = await placeAndRender(t);
 	const cell = dom.querySelector('[data-compartmentgrid-key="A"]') as HTMLElement;
 	const offending = Array.from(cell.classList).filter(
@@ -1298,8 +1336,8 @@ QUnit.test('default state ("") emits no --{state} class', async (assert: Assert)
 });
 
 QUnit.test("ValueState state value emits the state suffix", async (assert: Assert) => {
-	const seg = createItem({ key: "A", logPos: 11, state: "warning" });
-	const t = createCompartmentGrid({ items: [seg] });
+	const seg = new CompartmentGridItem({ key: "A", logPos: 11, state: "warning" });
+	const t = new CompartmentGrid({ items: [seg] });
 	const dom = await placeAndRender(t);
 	const cell = dom.querySelector('[data-compartmentgrid-key="A"]') as HTMLElement;
 	assert.ok(cell.classList.contains("ui5MiscUtilCompartmentGridItem--warning"));
@@ -1307,8 +1345,8 @@ QUnit.test("ValueState state value emits the state suffix", async (assert: Asser
 });
 
 QUnit.test("custom state string emits as suffix verbatim", async (assert: Assert) => {
-	const seg = createItem({ key: "A", logPos: 11, state: "consumer-state" });
-	const t = createCompartmentGrid({ items: [seg] });
+	const seg = new CompartmentGridItem({ key: "A", logPos: 11, state: "consumer-state" });
+	const t = new CompartmentGrid({ items: [seg] });
 	const dom = await placeAndRender(t);
 	const cell = dom.querySelector('[data-compartmentgrid-key="A"]') as HTMLElement;
 	assert.ok(cell.classList.contains("ui5MiscUtilCompartmentGridItem--consumer-state"));
@@ -1321,7 +1359,7 @@ QUnit.test("custom state string emits as suffix verbatim", async (assert: Assert
 QUnit.module("CompartmentGrid - empty aggregation");
 
 QUnit.test("renders without items and without throwing", async (assert: Assert) => {
-	const t = createCompartmentGrid({ columns: 2, rows: 2 });
+	const t = new CompartmentGrid({ columns: 2, rows: 2 });
 	const dom = await placeAndRender(t);
 	assert.ok(dom, "CompartmentGrid with empty items aggregation renders");
 	const segCells = dom.querySelectorAll("[data-compartmentgrid-key]");
@@ -1330,8 +1368,8 @@ QUnit.test("renders without items and without throwing", async (assert: Assert) 
 });
 
 QUnit.test("single item: posinset=1, setsize=1", async (assert: Assert) => {
-	const seg = createItem({ key: "solo", logPos: 11 });
-	const t = createCompartmentGrid({ columns: 2, rows: 2, items: [seg] });
+	const seg = new CompartmentGridItem({ key: "solo", logPos: 11 });
+	const t = new CompartmentGrid({ columns: 2, rows: 2, items: [seg] });
 	const dom = await placeAndRender(t);
 	const cell = dom.querySelector('[data-compartmentgrid-key="solo"]') as HTMLElement;
 	assert.strictEqual(cell.getAttribute("aria-posinset"), "1");

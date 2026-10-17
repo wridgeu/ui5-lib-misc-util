@@ -1,3 +1,4 @@
+import { InvisibleMessageMode } from "sap/ui/core/library";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import type WebSocketService from "ui5/misc/util/websocket/WebSocketService";
 import type {
@@ -39,6 +40,13 @@ const INITIAL_STATE = {
 	statusState: "None",
 	retryStatus: "idle",
 	retryExhausted: false,
+	/** idle | stopped | scheduled | exhausted; the view binds this, not the display text. */
+	retryState: "idle",
+	lastEvent: "",
+	svcState: "",
+	forcePcpFields: false,
+	/** A retry is scheduled and not yet exhausted. */
+	retrying: false,
 	sendAction: "PING",
 	sendPayload: '{"t":1}',
 	feed: [] as ActionFeedEntry[],
@@ -110,10 +118,8 @@ export default class WebSocketDemo extends BaseController {
 	}
 
 	public onExit(): void {
-		// Detach in reverse attach order. The service and router are
-		// component-owned; Component.exit destroys them. Here we only undo
-		// the per-controller subscriptions so they don't accumulate if the
-		// view is ever destroyed and re-created.
+		// The service and router are component-owned; only undo this
+		// controller's subscriptions, in reverse attach order.
 		this.wsService.detachRetryMaxAttemptsReached(this._onRetryMaxAttemptsReached);
 		this.wsService.detachRetryReset(this._onRetryReset);
 		this.wsService.detachRetryScheduled(this._onRetryScheduled);
@@ -144,9 +150,15 @@ export default class WebSocketDemo extends BaseController {
 		model.setProperty("/statusText", `Connected (${usePcp ? "PCP" : "plain"})`);
 		model.setProperty("/statusState", "Success");
 		model.setProperty("/retryExhausted", false);
+		model.setProperty("/retrying", false);
 		// Clear retry text proactively; retryReset also sets "idle" after
 		// stabilityThreshold, but that is up to 1s after open.
 		model.setProperty("/retryStatus", "idle");
+		model.setProperty("/retryState", "idle");
+		const text = `Connected (${usePcp ? "PCP" : "plain"})`;
+		model.setProperty("/lastEvent", text);
+		this._refreshSvcState();
+		this.announce(text, InvisibleMessageMode.Polite);
 		this.logEvent(`open (usePCP=${usePcp})`);
 	}
 
@@ -155,11 +167,17 @@ export default class WebSocketDemo extends BaseController {
 		const code = event.getParameter("code");
 		model.setProperty("/connected", false);
 		model.setProperty("/statusText", `Disconnected (${code ?? "manual"})`);
-		// Manual close (code === undefined) is user intent, not an error: render
-		// it as Information so the status row does not look like a warning. Real
-		// abnormal closes (1001, 1006, etc.) keep the Warning state so the user
-		// notices the disconnect.
+		// A manual close (no code) is user intent: Information, not Warning.
 		model.setProperty("/statusState", code === undefined ? "Information" : "Warning");
+		// retryScheduled follows an abnormal close and overwrites this; if it
+		// never does, the retry row must not claim "idle".
+		if (code !== undefined && model.getProperty("/retryState") !== "exhausted") {
+			model.setProperty("/retryState", "stopped");
+		}
+		const text = `Disconnected (${code ?? "manual"})`;
+		model.setProperty("/lastEvent", text);
+		this._refreshSvcState();
+		this.announce(text, InvisibleMessageMode.Polite);
 		this.logEvent(`close ${code ?? "(manual)"}`);
 	}
 
@@ -167,6 +185,7 @@ export default class WebSocketDemo extends BaseController {
 		const model = this.getView()!.getModel("playground") as JSONModel;
 		this.logEvent("error event");
 		model.setProperty("/statusState", "Error");
+		model.setProperty("/lastEvent", "Error event");
 	}
 
 	private _handleRetryScheduled(event: WebSocketService$RetryScheduledEvent): void {
@@ -174,6 +193,9 @@ export default class WebSocketDemo extends BaseController {
 		const attempt = event.getParameter("attempt");
 		const delay = event.getParameter("delay");
 		model.setProperty("/retryStatus", `attempt #${attempt} in ${Math.round(delay)} ms`);
+		model.setProperty("/retrying", true);
+		model.setProperty("/retryState", "scheduled");
+		model.setProperty("/lastEvent", `Retry #${attempt} scheduled in ${Math.round(delay)} ms`);
 		this.logEvent(`retryScheduled #${attempt} +${Math.round(delay)}ms`);
 	}
 
@@ -181,6 +203,8 @@ export default class WebSocketDemo extends BaseController {
 		const model = this.getView()!.getModel("playground") as JSONModel;
 		model.setProperty("/retryStatus", "idle");
 		model.setProperty("/retryExhausted", false);
+		model.setProperty("/retrying", false);
+		model.setProperty("/retryState", "idle");
 	}
 
 	private _handleRetryMaxAttemptsReached(
@@ -190,30 +214,70 @@ export default class WebSocketDemo extends BaseController {
 		const attempts = event.getParameter("attempts");
 		model.setProperty("/retryStatus", `max attempts reached (${attempts})`);
 		model.setProperty("/retryExhausted", true);
+		model.setProperty("/retrying", false);
+		model.setProperty("/retryState", "exhausted");
+		const text = `Retry gave up after ${attempts} attempts`;
+		model.setProperty("/lastEvent", text);
+		this.announce(text, InvisibleMessageMode.Assertive);
 		this.logEvent(`retryMaxAttemptsReached after ${attempts}`);
 	}
 
 	public onConnect(): void {
-		this.currentUrl = URL_NORMAL;
-		const model = this.getView()!.getModel("playground") as JSONModel;
-		const usePcp = model.getProperty("/usePcp") as boolean;
-		this.wsService.setupConnection(this.currentUrl, usePcp);
-		this.logEvent(`setupConnection ${this.currentUrl} usePCP=${usePcp}`);
+		this._connect(URL_NORMAL, "setupConnection");
 	}
 
 	public onConnectFailing(): void {
-		this.currentUrl = URL_FAILING;
-		const model = this.getView()!.getModel("playground") as JSONModel;
-		const usePcp = model.getProperty("/usePcp") as boolean;
-		this.wsService.setupConnection(this.currentUrl, usePcp);
-		this.logEvent(`setupConnection ${this.currentUrl} usePCP=${usePcp}`);
+		this._connect(URL_FAILING, "setupConnection");
 	}
 
 	public onReconnect(): void {
+		this._connect(this.currentUrl, "reconnect");
+	}
+
+	/**
+	 * close() is the documented reset for the retry strategy: without it an
+	 * exhausted strategy swallows every later retry, so the new attempt would
+	 * be the only one.
+	 */
+	private _connect(url: string, logPrefix: string): void {
+		this.currentUrl = url;
+		const model = this.getView()!.getModel("playground") as JSONModel;
+		const usePcp = model.getProperty("/usePcp") as boolean;
+		this.wsService.close();
+		model.setProperty("/retryExhausted", false);
+		model.setProperty("/retrying", false);
+		model.setProperty("/retryState", "idle");
+		model.setProperty("/retryStatus", "idle");
+		this.wsService.setupConnection(url, usePcp);
+		this.logEvent(`${logPrefix} ${url} usePCP=${usePcp}`);
+	}
+
+	/** Advanced: setupConnection while a socket is bound; the library warns and keeps the socket. */
+	public onConnectAgain(): void {
 		const model = this.getView()!.getModel("playground") as JSONModel;
 		const usePcp = model.getProperty("/usePcp") as boolean;
 		this.wsService.setupConnection(this.currentUrl, usePcp);
-		this.logEvent(`reconnect ${this.currentUrl} usePCP=${usePcp}`);
+		this.logEvent("setupConnection while connected: the library warned and kept the socket");
+	}
+
+	public onClearRawFeed(): void {
+		(this.getView()!.getModel("playground") as JSONModel).setProperty("/rawFeed", []);
+	}
+
+	public onClearFeed(): void {
+		(this.getView()!.getModel("playground") as JSONModel).setProperty("/feed", []);
+	}
+
+	public onClearEventLog(): void {
+		(this.getView()!.getModel("playground") as JSONModel).setProperty("/eventLog", "");
+	}
+
+	private _refreshSvcState(): void {
+		const model = this.getView()!.getModel("playground") as JSONModel;
+		model.setProperty(
+			"/svcState",
+			`isConnected: ${this.wsService.isConnected()}, isPCP: ${this.wsService.isPCP()}`,
+		);
 	}
 
 	public onDisconnect(): void {
@@ -263,10 +327,16 @@ export default class WebSocketDemo extends BaseController {
 		const payload = (model.getProperty("/rawPayload") as string) ?? "";
 		const pcpFieldsRaw = (model.getProperty("/rawPcpFields") as string) ?? "";
 		const usePcp = model.getProperty("/usePcp") as boolean;
-		const pcpFields = usePcp ? this._parsePcpFields(pcpFieldsRaw) : undefined;
+		const force = model.getProperty("/forcePcpFields") as boolean;
+		const pcpFields = usePcp || force ? this._parsePcpFields(pcpFieldsRaw) : undefined;
 		try {
 			this.wsService.send(payload, pcpFields);
 			this._recordRaw("send", payload, pcpFields);
+			if (force && !usePcp && pcpFields) {
+				this.logEvent(
+					"raw send with PCP fields on a plain socket: the library warned and dropped them",
+				);
+			}
 		} catch (err) {
 			this.logEvent(`raw send failed: ${(err as Error).message}`);
 		}
@@ -327,17 +397,21 @@ export default class WebSocketDemo extends BaseController {
 	 * already-stringified `summary`, so the model does not have to carry a
 	 * pre-computed `wire` field.
 	 */
-	public formatActionWire(mode: "pcp" | "plain", action: string, summary: string): string {
-		const body = summary === "" ? "(empty)" : summary;
+	public formatActionWire(
+		mode: "pcp" | "plain" | undefined,
+		action: string | undefined,
+		summary: string | undefined,
+	): string {
+		const body = summary || "(empty)";
 		if (mode === "pcp") {
-			return `wire: PCP headers [pcp-action:MESSAGE · pcp-body-type:text]  +  custom field [action:${action}]  +  body ${body}`;
+			return `wire: PCP headers [pcp-action:MESSAGE · pcp-body-type:text]  +  custom field [action:${action ?? ""}]  +  body ${body}`;
 		}
 		let envelope: string;
 		try {
-			const parsedData = summary === "" ? undefined : JSON.parse(summary);
-			envelope = JSON.stringify({ action, data: parsedData });
+			const parsedData: unknown = summary ? JSON.parse(summary) : undefined;
+			envelope = JSON.stringify({ action: action ?? "", data: parsedData });
 		} catch {
-			envelope = `{ "action": ${JSON.stringify(action)}, "data": ${JSON.stringify(summary)} }`;
+			envelope = `{ "action": ${JSON.stringify(action ?? "")}, "data": ${JSON.stringify(summary)} }`;
 		}
 		return `wire: body ${envelope}`;
 	}

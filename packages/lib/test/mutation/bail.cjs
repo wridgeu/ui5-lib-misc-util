@@ -5,7 +5,6 @@
 QUnit.on("testEnd", (test) => {
 	if (test.status !== "failed") return;
 	// QUnit runs on without yielding, so exit here and name the test ourselves.
-	process.stdout.write(`not ok ${test.fullName.join(" > ")}: ${test.errors[0]?.message ?? ""}
-`);
+	process.stdout.write(`not ok ${test.fullName.join(" > ")}: ${test.errors[0]?.message ?? ""}\n`);
 	process.exit(1);
 });

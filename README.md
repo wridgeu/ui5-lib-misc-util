@@ -47,9 +47,9 @@ For the four `gridvis` controls, start with [choosing between them](packages/lib
 | [`odata`](packages/lib/README.md#odata)                                    | Promise-based wrapper around the OData V2 model's callback-based API (`read`, `create`, `update`, `remove`, `callFunction`) with deferred-group support, and a V4 helper for one-shot reads, bound and unbound operations, and `$batch` submission with per-call failure aggregation. Both take an optional `parse` step that validates and types the result.                                             |
 | [`focus`](packages/lib/README.md#focus)                                    | Controller-scoped focus helper for timing gaps UI5's built-in `FocusHandler` does not cover: last-call-wins queueing per tick, automatic deferral to the next render when the target is not yet focusable, and an optional explicit delay for environment timing (virtual keyboard, scanner HID, CSS transitions).                                                                                        |
 | [`scanner`](packages/lib/README.md#scanner)                                | `sap.m.InputBase` subclass for barcode-scanner input. Turns the trailing Enter keystroke into a `submit` event, runs values through an optional parser, disables browser autocomplete by default, and optionally clears the field on submit.                                                                                                                                                              |
-| [`gridvis/cellgrid`](packages/lib/README.md#gridviscellgrid)               | CSS-Grid control for items placed by `column` / `row` with spans, rotation (0 / 90 / 180 / 270), drag-and-drop with position swap, `NearestFit` placement, nesting, resize, and click-to-cell mapping. Models trays, shelf boards and rack levels. Formerly `AdvancedTablar`.                                                                                                                             |
-| [`gridvis/basiccellgrid`](packages/lib/README.md#gridvisbasiccellgrid)     | Baseline sibling of `cellgrid` covering the CSS-Grid + drag-and-drop subset without rotation, swap-displacement animation, or `NearestFit` placement. Shares the sizing, DnD, and state-class contracts with `cellgrid`. Formerly `Tablar`.                                                                                                                                                               |
-| [`gridvis/compartmentgrid`](packages/lib/README.md#gridviscompartmentgrid) | Compartment grid for visualizing multi-compartment handling units such as totes and divided bins. Configurable `startCorner`, single-select via `selectedKey`, consumer-defined state styling. Click-to-highlight plus programmatic selection; compartments are not rearranged by the user. Formerly `Tote`.                                                                                              |
+| [`gridvis/cellgrid`](packages/lib/README.md#gridviscellgrid)               | CSS-Grid control for items placed by `column` / `row` with spans, rotation (0 / 90 / 180 / 270), drag-and-drop with position swap, `NearestFit` placement, nesting, resize, and click-to-cell mapping. Models trays, shelf boards and rack levels.                                                                                                                                                        |
+| [`gridvis/basiccellgrid`](packages/lib/README.md#gridvisbasiccellgrid)     | Baseline sibling of `cellgrid` covering the CSS-Grid + drag-and-drop subset without rotation, swap-displacement animation, or `NearestFit` placement. Shares the sizing, DnD, and state-class contracts with `cellgrid`.                                                                                                                                                                                  |
+| [`gridvis/compartmentgrid`](packages/lib/README.md#gridviscompartmentgrid) | Compartment grid for visualizing multi-compartment handling units such as totes and divided bins. Configurable `startCorner`, single-select via `selectedKey`, consumer-defined state styling. Click-to-highlight plus programmatic selection; compartments are not rearranged by the user.                                                                                                               |
 | [`gridvis/dynamicgrid`](packages/lib/README.md#gridvisdynamicgrid)         | Row/column-positioned grid where the backend emits the topology verbatim and the engine adaptively redistributes per-row and per-column track space around absent cells, scoped by `fillDirection` / `fillScope` hints. Read-only at the control level; suits warehouse bins, server racks, parking bays, seating plans, lab trays.                                                                       |
 
 ## Quick Start
@@ -125,7 +125,7 @@ ui5-lib-misc-util/
 
 ### Prerequisites
 
-- Node.js >= 22.18 (the demo app's `ui5-middleware-ws-mock` handlers under `wsmock/wsdata/` use native TypeScript stripping; the library's `test:fuzz` / `test:regen-snapshots` need >= 22.10)
+- Node.js >= 22.18 (native TypeScript stripping runs the demo app's `ui5-middleware-ws-mock` handlers under `wsmock/wsdata/` and the library's Node-side scripts: `test:engine`, `test:fuzz`, `test:regen-snapshots`, `test:mutation`)
 - npm >= 10
 
 ### Install and run
@@ -139,7 +139,7 @@ npm run start:lib  # start library (QUnit test runner)
 ### Tests
 
 ```bash
-npm test           # run QUnit tests via WDIO
+npm test           # library and demo-app QUnit suites via WDIO
 ```
 
 The test runner pins a fixed Chrome-for-Testing version (`browserVersion` in `packages/lib/test/wdio-qunit.conf.ts`), so tests do not depend on the locally installed Chrome. On first run, WDIO downloads the matching browser + driver (~150 MB) into its cache; subsequent runs reuse it.
@@ -160,7 +160,7 @@ npm run test:mutation  # Stryker on GridEngine.ts; report in reports/mutation/mu
 npm run typecheck   # TypeScript type checking
 npm run lint        # oxlint
 npm run fmt:check   # oxfmt format check
-npm run check       # fmt:check + lint + lint:ui5 + typecheck + verify:gen-interfaces + check:links
+npm run check       # fmt:check + lint + lint:generics + lint:ui5 + typecheck + verify:gen-interfaces + check:links
 ```
 
 ### Build

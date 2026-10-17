@@ -1,16 +1,6 @@
 #!/usr/bin/env node
 // Full-scale GridEngine fuzz harness: 5 seeds x 25 000 iterations.
-//
-// Invoke via `npm run test:fuzz` (from packages/lib). The runner chain is:
-//   node --import ./test/fuzz/register.mjs
-//        --experimental-strip-types
-//        ./test/fuzz/engine-fuzz.mjs
-//
-// The `register.mjs` preload loads `loader.mjs`, which rewrites two
-// specifier families so the engine + shared fuzz core import cleanly
-// outside UI5:
-//   - "sap/base/Log"                         -> sap-base-log-stub.mjs
-//   - "ui5/misc/util/gridvis/dynamicgrid/X"  -> packages/lib/src/.../X.ts
+// Run via `npm run test:fuzz`; loader.mjs maps the UI5 specifiers.
 
 import { runFuzz } from "../shared/engine-fuzz-core.ts";
 

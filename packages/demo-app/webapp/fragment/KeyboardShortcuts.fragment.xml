@@ -1,5 +1,5 @@
 <core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
-	<Panel headerText="Keyboard Shortcuts" expandable="true" expanded="false" class="demoKbdShortcuts sapUiSmallMarginBottom">
+	<Panel headerText="{i18n>keyboardShortcuts.keyboardShortcuts}" expandable="true" expanded="false" class="demoKbdShortcuts sapUiSmallMarginBottom">
 		<List items="{shortcuts>/}">
 			<CustomListItem>
 				<HBox alignItems="Center" class="sapUiTinyMargin">

@@ -1,9 +1,10 @@
 import type RenderManager from "sap/ui/core/RenderManager";
 import type Control from "sap/ui/core/Control";
 import LabelEnablement from "sap/ui/core/LabelEnablement";
-import Renderer from "sap/ui/core/Renderer";
-import { TextDirection } from "sap/ui/core/library";
 import Log from "sap/base/Log";
+import { getStateText } from "../StateText";
+import { getA11yHints } from "../A11yHints";
+import { toCssTextAlign } from "../TextAlign";
 import type BasicCellGrid from "./BasicCellGrid";
 import type BasicCellGridItem from "./BasicCellGridItem";
 
@@ -26,9 +27,11 @@ function isFlexibleTrack(value: string): boolean {
  *    (e.g. `8rem` → tracks are exactly `8rem`).
  *  - When the container is too small to fit the sum of tracks + gaps,
  *    tracks shrink proportionally instead of overflowing.
+ * `fit-content()` is not a valid `minmax()` argument, and wrapping it would
+ * make the browser drop the whole grid-template declaration.
  */
 function safeTrack(value: string): string {
-	return value.includes("minmax") ? value : `minmax(0, ${value})`;
+	return /minmax|fit-content/.test(value) ? value : `minmax(0, ${value})`;
 }
 
 /**
@@ -174,7 +177,8 @@ const BasicCellGridRenderer = {
 		// keep block stretching. `width` / `height` properties and the
 		// `--ui5MiscUtilBasicCellGrid-width` / `-height` CSS custom properties
 		// always win over these defaults.
-		rm.openStart("div", control).class("ui5MiscUtilBasicCellGrid");
+		// Focusable by click and focus(), never a Tab stop: the cells carry the roving tabindex.
+		rm.openStart("div", control).class("ui5MiscUtilBasicCellGrid").attr("tabindex", "-1");
 		if (isSharp) rm.class("ui5MiscUtilBasicCellGrid--sharp");
 		if (!isFlexibleTrack(cellWidth)) rm.class("ui5MiscUtilBasicCellGrid--fitWidth");
 		if (!isFlexibleTrack(cellHeight)) rm.class("ui5MiscUtilBasicCellGrid--fitHeight");
@@ -298,11 +302,9 @@ const BasicCellGridRenderer = {
 				rows,
 			);
 
-			// role=listitem with posinset/setsize. aria-label is not reliably
-			// read on listitem across AT (see NVDA #10324), so state is
-			// announced via a visually-hidden span inside the cell body and
-			// title is the visible cell content. This keeps the accessible
-			// name content-based, which is consistently honoured by AT.
+			// aria-label is not reliably read on listitem (NVDA #10324), and a listitem
+			// takes no name from content: title, subtitle and state are read as content.
+			const hints = getA11yHints(item, "BASICCELLGRID");
 			rm.openStart("div", item)
 				.attr("data-basiccellgrid-key", item.getKey())
 				.attr("data-basiccellgrid-col", String(item.getColumn()))
@@ -312,6 +314,9 @@ const BasicCellGridRenderer = {
 					role: "listitem",
 					posinset: idx + 1,
 					setsize: items.length,
+					...(hints.length && {
+						describedby: { value: hints.map((h) => h.id).join(" "), append: true },
+					}),
 				})
 				.class("ui5MiscUtilBasicCellGridCell");
 			if (item.getState()) {
@@ -333,7 +338,15 @@ const BasicCellGridRenderer = {
 				rm.openStart("span", `${item.getId()}-a11yState`)
 					.class("ui5MiscUtilBasicCellGridCell__a11yText")
 					.openEnd();
-				rm.text(state);
+				rm.text(getStateText(state));
+				rm.close("span");
+			}
+			for (const hint of hints) {
+				rm.openStart("span", hint.id)
+					.class("ui5MiscUtilBasicCellGridCell__a11yText")
+					.attr("aria-hidden", "true")
+					.openEnd();
+				rm.text(hint.text);
 				rm.close("span");
 			}
 
@@ -395,7 +408,7 @@ const BasicCellGridRenderer = {
 	 */
 	_renderHeaderProperties(rm: RenderManager, control: BasicCellGrid, title: string): void {
 		const headerId = `${control.getId()}-header`;
-		const cssAlign = Renderer.getTextAlign(control.getHeaderTextAlign(), TextDirection.Inherit);
+		const cssAlign = toCssTextAlign(control.getHeaderTextAlign());
 		rm.openStart("div", headerId)
 			.class("ui5MiscUtilBasicCellGrid__header")
 			.style("--ui5MiscUtilBasicCellGrid-headerAlign", cssAlign)

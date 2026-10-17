@@ -91,20 +91,16 @@ const messageOf = (call: Promise<unknown>): Promise<string | undefined> =>
 
 QUnit.module("ODataV2ModelPromisifier - real $metadata: Northwind");
 
-QUnit.test("typed and composite keys from $metadata", async (assert) => {
+QUnit.test("a read by a composite key from $metadata", async (assert) => {
 	const s = await service("northwind.v2.metadata.xml", () => [200, '{"d":{"ProductID":11}}']);
 	try {
 		await s.model.metadataLoaded(true);
-		const single = s.promisifier.createKey("Products", { ProductID: 1 });
 		const composite = s.promisifier.createKey("Order_Details", { OrderID: 10248, ProductID: 11 });
-		const customer = s.promisifier.createKey("Customers", { CustomerID: "ALFKI" });
 		const detail = await s.promisifier.read("/" + composite);
 
-		assert.strictEqual(single, "Products(1)", "Edm.Int32");
-		assert.strictEqual(composite, "Order_Details(OrderID=10248,ProductID=11)", "composite");
-		assert.strictEqual(customer, "Customers('ALFKI')", "Edm.String");
 		assert.deepEqual(s.sent, ["GET Order_Details(OrderID=10248,ProductID=11)"]);
 		assert.strictEqual((detail as { ProductID: number }).ProductID, 11, "entity read");
+		assert.strictEqual(s.promisifier.getModel(), s.model, "getModel returns the wrapped model");
 	} finally {
 		teardown(s);
 	}

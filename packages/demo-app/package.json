@@ -22,8 +22,8 @@
 	},
 	"devDependencies": {
 		"@openui5/types": "1.140.0",
-		"@sap-ux/preview-middleware": "^1.2.18",
-		"@sap-ux/ui5-middleware-fe-mockserver": "^2.4.13",
+		"@sap-ux/preview-middleware": "^1.2.25",
+		"@sap-ux/ui5-middleware-fe-mockserver": "^2.4.18",
 		"@ui5/cli": "^4.0.0",
 		"ts-node": "^10.9.2",
 		"ui5-middleware-livereload": "^3.0.0",

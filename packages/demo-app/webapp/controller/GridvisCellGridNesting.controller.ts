@@ -5,6 +5,9 @@ import { HTTPMethod } from "ui5/misc/util/odata/ODataV2ModelPromisifier";
 import type {
 	CellGrid$DropRequestedEvent,
 	CellGrid$DropEvent,
+	CellGrid$DragStartEvent,
+	CellGrid$DragEndEvent,
+	CellGrid$PressEvent,
 	CellGridDragResult,
 	DisplacementPlacement,
 } from "ui5/misc/util/gridvis/cellgrid/CellGrid";
@@ -28,6 +31,51 @@ interface EventLogEntry {
 /** External id of the sealed unit the demo refuses to pack into. */
 const SEALED_EXTERNAL_ID = "HU-X";
 
+const TRAY_KEY = "67ad5142-7848-415e-9855-28e03cbe8755";
+
+/**
+ * Positions the mock BoxSet starts with (HU-4001 has none and is omitted).
+ * Parents come before their contents so a replay never packs a unit into a
+ * container that has not been put back yet. Keep in step with
+ * mockdata/v2-hu/BoxSet.json.
+ */
+const SEED_MOVES: PackMove[] = [
+	{ key: "530156a9-481e-4477-af04-1a4d92b7a380", parentKey: TRAY_KEY, column: 1, row: 1 },
+	{ key: "553d2068-9224-48c5-8f98-386531491221", parentKey: TRAY_KEY, column: 3, row: 1 },
+	{ key: "14196db2-f553-4846-8d55-0d66767e2988", parentKey: TRAY_KEY, column: 5, row: 1 },
+	{ key: "a9c321b5-4c37-4a68-a092-d296cb7bf58a", parentKey: TRAY_KEY, column: 1, row: 3 },
+	{
+		key: "c93264ec-5e8f-483e-a18c-7b4cfdf4e322",
+		parentKey: "530156a9-481e-4477-af04-1a4d92b7a380",
+		column: 1,
+		row: 1,
+	},
+	{
+		key: "1d3b127a-9612-4324-b961-c334cded3b70",
+		parentKey: "530156a9-481e-4477-af04-1a4d92b7a380",
+		column: 2,
+		row: 1,
+	},
+	{
+		key: "51843264-cbd4-4994-b56f-ad226183d5a4",
+		parentKey: "530156a9-481e-4477-af04-1a4d92b7a380",
+		column: 3,
+		row: 1,
+	},
+	{
+		key: "88429c15-c491-4de9-9dc8-8bb9d07b2408",
+		parentKey: "c93264ec-5e8f-483e-a18c-7b4cfdf4e322",
+		column: 1,
+		row: 1,
+	},
+	{
+		key: "9353eca5-7655-458d-b463-eacd174c7bab",
+		parentKey: "c93264ec-5e8f-483e-a18c-7b4cfdf4e322",
+		column: 2,
+		row: 1,
+	},
+];
+
 /**
  * Nesting driven entirely by a model.
  *
@@ -50,7 +98,22 @@ export default class GridvisCellGridNesting extends BaseController {
 	public formatter = formatter;
 
 	public onInit(): void {
-		this.getView()!.setModel(new JSONModel({ eventLog: [] as EventLogEntry[] }), "playground");
+		this.getView()!.setModel(
+			new JSONModel({ eventLog: [] as EventLogEntry[], depthCap: false }),
+			"playground",
+		);
+	}
+
+	/**
+	 * Whether the depth cap refuses a drop into `targetParent`: with the cap
+	 * on, a container that is itself nested (has an ancestor) takes no more
+	 * contents. A root-level drop has no target parent and is never capped.
+	 */
+	public static exceedsDepthCap(
+		targetParent: CellGridItem | null | undefined,
+		capEnabled: boolean,
+	): boolean {
+		return capEnabled && !!targetParent && targetParent.getAncestorItems().length >= 1;
 	}
 
 	public onDropRequested(event: CellGrid$DropRequestedEvent): void {
@@ -61,7 +124,8 @@ export default class GridvisCellGridNesting extends BaseController {
 			"dropRequested",
 			`action=${event.getParameter("action")} dragged=${this._label(event.getParameter("draggedItem"))} ` +
 				`target=${this._label(targetParent) || "(tray)"}@(${event.getParameter("targetColumn")},${event.getParameter("targetRow")}) ` +
-				`occupants=${occupyingItems.map((it) => this._label(it)).join(",") || "-"}`,
+				`occupants=${occupyingItems.map((it) => this._label(it)).join(",") || "-"} ` +
+				`draggedChildren=${event.getParameter("draggedItem")?.getChildItemCount() ?? 0}`,
 		);
 
 		// The sealed unit is refused as both an occupant and a destination.
@@ -73,7 +137,50 @@ export default class GridvisCellGridNesting extends BaseController {
 		if (sealed) {
 			event.preventDefault();
 			this._log("veto", `${SEALED_EXTERNAL_ID} is sealed; drop rejected`);
+			return;
 		}
+		const capped = GridvisCellGridNesting.exceedsDepthCap(targetParent, this._depthCapEnabled());
+		if (capped) {
+			event.preventDefault();
+			this._log(
+				"veto",
+				`${this._label(targetParent)} is already nested; depth cap rejected the drop`,
+			);
+		}
+	}
+
+	public onPress(event: CellGrid$PressEvent): void {
+		const item = event.getParameter("item");
+		this._log(
+			"press",
+			`${this._label(item) || "empty cell"}@(${event.getParameter("column")},${event.getParameter("row")})`,
+		);
+	}
+
+	public onDragStart(event: CellGrid$DragStartEvent): void {
+		this._log("dragStart", this._label(event.getParameter("draggedItem")));
+	}
+
+	public onDragEnd(event: CellGrid$DragEndEvent): void {
+		this._log("dragEnd", this._label(event.getParameter("draggedItem")));
+	}
+
+	/**
+	 * Commits a drop on the service-free grid the way a backend-gated consumer
+	 * would: the control writes nothing, so the handler applies the move once
+	 * the (simulated) backend call has succeeded.
+	 */
+	public onLiteralDrop(event: CellGrid$DropEvent): void {
+		const item = event.getParameter("draggedItem");
+		const result = event.getParameter("result") as CellGridDragResult | undefined;
+		if (!result?.success || !item) return;
+		const parentKey = event.getParameter("targetParentKey")!;
+		const column = event.getParameter("targetColumn")!;
+		const row = event.getParameter("targetRow")!;
+		void Promise.resolve().then(() => {
+			item.setParentKey(parentKey).setColumn(column).setRow(row);
+			this._log("literal drop", `${this._label(item)} -> ${parentKey}@(${column},${row})`);
+		});
 	}
 
 	public onDrop(event: CellGrid$DropEvent): void {
@@ -100,11 +207,8 @@ export default class GridvisCellGridNesting extends BaseController {
 
 		if (!result?.success || !draggedItem) return;
 
-		// A swap moves its occupants too, and the service writes one unit per
-		// call, so every displaced unit needs its own. Keys and destinations
-		// are read now, before the first await: the refresh at the end
-		// recreates every item clone, so the control references in
-		// `displacedPlacements` do not survive it.
+		// One write per moved unit, displaced ones included. Read keys now: the
+		// closing refresh recreates the item clones `displacedPlacements` points at.
 		const moves: PackMove[] = [
 			{
 				key: draggedItem.getKey(),
@@ -129,6 +233,16 @@ export default class GridvisCellGridNesting extends BaseController {
 		this._log("refresh", "Re-read TraySet and BoxSet");
 	}
 
+	private _depthCapEnabled(): boolean {
+		return (this.getView()?.getModel("playground")?.getProperty("/depthCap") as boolean) ?? false;
+	}
+
+	/** Puts every unit back on its seeded cell; moves persist server-side until then. */
+	public onReset(): void {
+		this._log("reset", "Replaying the seeded positions");
+		void this._packOnTray(SEED_MOVES);
+	}
+
 	/**
 	 * The service's only write, issued once per moved unit. On success the
 	 * binding is refreshed so the grid shows what the service stored, not
@@ -141,10 +255,8 @@ export default class GridvisCellGridNesting extends BaseController {
 	 */
 	private async _packOnTray(moves: PackMove[]): Promise<void> {
 		try {
-			// Each call writes one unit's own position, so they are independent
-			// and go out together. A real service enforcing occupancy would need
-			// a bulk operation instead: a swap is not expressible as two
-			// single-unit writes, in either order, without a transaction.
+			// Independent single-unit writes; a service enforcing occupancy would
+			// need one bulk call, since a swap is not two sequential writes.
 			await Promise.all(
 				moves.map((move) =>
 					this._getService().callFunction("/PackOnTray", {

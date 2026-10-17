@@ -1,24 +1,8 @@
 <core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
 	<!--
-		Four-corner layout inside a CompartmentGrid item cell:
-
-		  top-left:    Label (matnr) + Text (description)
-		  bottom-left: stacked meta (batch above SLED)
-		  bottom-right: ObjectNumber (quantity + unit), baseline-aligned with SLED
-
-		The cell is already a flex-column container, so `height="100%"` on
-		the outer FlexBox stretches it to the full cell. `justifyContent="SpaceBetween"`
-		with two direct children pins the identity group to the top and the
-		meta group to the bottom. The meta HBox uses `alignItems="End"` so
-		the ObjectNumber sits on the baseline of the last row in the left
-		stack (SLED), producing the four-corner effect regardless of cell
-		height. ObjectNumber is sap.m's native compact display for a
-		number/unit pair and gives a nicer visual hierarchy than two stacked
-		Texts here.
-
-		Text wraps naturally when cells get narrow. If wrapping is not
-		desired, widen the individual item (columnSpan), reduce the
-		column count, or grow the CompartmentGrid's outer width.
+		Four-corner layout: identity top-left, batch/SLED bottom-left, quantity
+		bottom-right on the SLED baseline. Texts truncate to one line; widen the
+		item (columnSpan) to show more.
 	-->
 	<FlexBox direction="Column" justifyContent="SpaceBetween" height="100%" renderType="Bare" class="sapUiTinyMargin">
 		<VBox renderType="Bare">

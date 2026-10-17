@@ -845,6 +845,38 @@ QUnit.test(
 	},
 );
 
+QUnit.test("an overload bound to Collection(T) matches T, as UI5 resolves it", async (assert) => {
+	// ODataMetaModel's isRightOverload compares only $IsBound and $Parameter[0].$Type.
+	const collectionParameter = { $Type: "ns.WarehouseOrder", $isCollection: true };
+	const toCollection: OperationOverload = {
+		$kind: "Action",
+		$IsBound: true,
+		$Parameter: [collectionParameter],
+	};
+	const h = makeMockModel({ operations: { "a.Release": [toCollection] } });
+
+	await new ODataV4ModelHelper(h.model).invoke("Release", { entity: ORDER });
+
+	assert.strictEqual(h.contextBindings.length, 1, "the collection-bound overload is invoked");
+});
+
+QUnit.test("a destroyed Context entity rejects instead of throwing", async (assert) => {
+	const ctx = makeParentContext("$auto");
+	ctx.getGroupId = () => {
+		throw new TypeError("Cannot read properties of undefined (reading 'getGroupId')");
+	};
+	const helper = new ODataV4ModelHelper(makeMockModel().model);
+
+	let call: Promise<unknown> | undefined;
+	try {
+		call = helper.invoke("Lock", { entity: asContext(ctx) });
+	} catch {
+		assert.ok(false, "invoke threw synchronously");
+		return;
+	}
+	assert.ok((await rejectionOf(assert, call)) instanceof TypeError, "rejects with the TypeError");
+});
+
 QUnit.test("an unknown import rejects before binding", async (assert) => {
 	const h = makeMockModel({ imports: { Missing: undefined } });
 

@@ -1,10 +1,13 @@
 import type { Select$ChangeEvent } from "sap/m/Select";
 import type Popover from "sap/m/Popover";
 import type Control from "sap/ui/core/Control";
+import Device from "sap/ui/Device";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import type {
 	default as BasicCellGrid,
 	BasicCellGrid$PressEvent,
+	BasicCellGrid$DragStartEvent,
+	BasicCellGrid$DragEndEvent,
 	BasicCellGrid$DropRequestedEvent,
 	BasicCellGrid$DropEvent,
 	BasicCellGridDragResult,
@@ -13,6 +16,7 @@ import type {
 	default as BasicCellGridItem,
 	$BasicCellGridItemSettings,
 } from "ui5/misc/util/gridvis/basiccellgrid/BasicCellGridItem";
+import sizingScenarios from "../model/sizingScenarios";
 import BaseController from "./BaseController";
 
 type NoDropZoneMode = "" | "filter" | "placeholder";
@@ -49,13 +53,18 @@ export default class GridvisBasicCellGrid extends BaseController {
 		gap: "0.25rem",
 		dragDropEnabled: true,
 		dropSwapEnabled: true,
+		dragDropAutoUpdate: true,
+		vetoDrops: false,
+		themed: false,
 		showDebugGrid: false,
 		noDropZoneMode: "",
 		cornerShape: "Rounded",
 		accent: "Grey",
 		title: "",
 		subtitle: "",
+		headerTextAlign: "Begin",
 		scenario: "",
+		scenarioSummary: "",
 		activePreset: "default",
 		selectedItemKey: "",
 		selectedItemColumn: 0,
@@ -64,7 +73,7 @@ export default class GridvisBasicCellGrid extends BaseController {
 		selectedItemRowSpan: 1,
 		selectedItemMovable: true,
 		selectedItemDisplaceable: true,
-		eventLog: "",
+		selectedItemVisible: true,
 	};
 	// XML-declared state of the Content preset's hardcoded items. They have no
 	// model data to reload, so Reset and re-picking Content re-apply this
@@ -77,8 +86,14 @@ export default class GridvisBasicCellGrid extends BaseController {
 		);
 		this.getView()!.setModel(basicCellGridModel, "basiccellgrid");
 
-		const playgroundModel = new JSONModel({ ...GridvisBasicCellGrid.PLAYGROUND_DEFAULTS });
+		// The log and the panel state stay out of the defaults: Reset must not wipe them.
+		const playgroundModel = new JSONModel({
+			...GridvisBasicCellGrid.PLAYGROUND_DEFAULTS,
+			eventLog: "",
+			playgroundExpanded: !Device.system.phone,
+		});
 		this.getView()!.setModel(playgroundModel, "playground");
+		void this.initIntro();
 
 		for (const item of (this.byId("demoBasicCellGridCustom") as BasicCellGrid).getItems()) {
 			this.contentItemDefaults.set(item, {
@@ -92,7 +107,7 @@ export default class GridvisBasicCellGrid extends BaseController {
 		}
 
 		const shortcutsModel = new JSONModel([
-			{ keys: "<span><kbd>Arrow</kbd> keys</span>", description: "Navigate between cells" },
+			{ keys: "<span><kbd>Arrow keys</kbd></span>", description: "Navigate between cells" },
 			{ keys: "<span><kbd>Space</kbd></span>", description: "Pick up / drop focused item" },
 			{ keys: "<span><kbd>Enter</kbd></span>", description: "Activate focused item (press)" },
 			{ keys: "<span><kbd>Escape</kbd></span>", description: "Cancel drag" },
@@ -104,74 +119,114 @@ export default class GridvisBasicCellGrid extends BaseController {
 		this.getView()!.setModel(shortcutsModel, "shortcuts");
 	}
 
+	/** The page intro is plain model data, so its i18n texts are resolved here once the bundle is in. */
+	private async initIntro(): Promise<void> {
+		const bundle = await this.getResourceBundle();
+		const text = (key: string): string => bundle.getText(`basicCellGrid.${key}`) ?? "";
+		this.getView()?.setModel(
+			new JSONModel({
+				title: text("introTitle"),
+				goal: text("introGoal"),
+				steps: [1, 2, 3, 4].map((n) => ({ n, text: text(`introStep${n}`) })),
+				links: [],
+			}),
+			"intro",
+		);
+	}
+
 	public onCellPress(event: BasicCellGrid$PressEvent): void {
 		const col = event.getParameter("column");
 		const row = event.getParameter("row");
 		const item = event.getParameter("item");
 		const detail = item ? item.getTitle() : "empty";
-		this.logEvent(`Press: cell (${col}, ${row}) - ${detail}`);
+		const gridKey = (event.getSource() as BasicCellGrid).getKey();
+		this.logEvent(`Press [${gridKey}]: cell (${col}, ${row}) - ${detail}`);
 
-		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
 		if (item) {
-			playgroundModel.setProperty("/selectedItemKey", item.getKey() || "");
-			playgroundModel.setProperty("/selectedItemColumn", item.getColumn());
-			playgroundModel.setProperty("/selectedItemRow", item.getRow());
-			playgroundModel.setProperty("/selectedItemColumnSpan", item.getColumnSpan());
-			playgroundModel.setProperty("/selectedItemRowSpan", item.getRowSpan());
-			playgroundModel.setProperty("/selectedItemMovable", item.getMovable());
-			playgroundModel.setProperty("/selectedItemDisplaceable", item.getDisplaceable());
+			this._selectItem(item);
 		} else {
-			playgroundModel.setProperty("/selectedItemKey", "");
+			(this.getView()!.getModel("playground") as JSONModel).setProperty("/selectedItemKey", "");
 		}
 	}
 
-	public onSelectedItemSpanChange(): void {
+	private _selectItem(item: BasicCellGridItem): void {
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
-		const key = playgroundModel.getProperty("/selectedItemKey") as string;
-		if (!key) return;
-		const newColSpan = playgroundModel.getProperty("/selectedItemColumnSpan") as number;
-		const newRowSpan = playgroundModel.getProperty("/selectedItemRowSpan") as number;
-		const basicCellGrid = this.byId(
-			playgroundModel.getProperty("/activePreset") === "content"
-				? "demoBasicCellGridCustom"
-				: "demoBasicCellGrid",
-		) as BasicCellGrid;
-		const item = basicCellGrid.getItems().find((it) => it.getKey() === key);
+		playgroundModel.setProperty("/selectedItemKey", item.getKey() || "");
+		playgroundModel.setProperty("/selectedItemColumn", item.getColumn());
+		playgroundModel.setProperty("/selectedItemRow", item.getRow());
+		playgroundModel.setProperty("/selectedItemColumnSpan", item.getColumnSpan());
+		playgroundModel.setProperty("/selectedItemRowSpan", item.getRowSpan());
+		playgroundModel.setProperty("/selectedItemMovable", item.getMovable());
+		playgroundModel.setProperty("/selectedItemDisplaceable", item.getDisplaceable());
+		playgroundModel.setProperty("/selectedItemVisible", item.getVisible());
+	}
+
+	public onSelectedItemSpanChange(): void {
+		const item = this._selectedItem();
 		if (!item) return;
-		item.setColumnSpan(newColSpan);
-		item.setRowSpan(newRowSpan);
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		const columnSpan = playgroundModel.getProperty("/selectedItemColumnSpan") as number;
+		const rowSpan = playgroundModel.getProperty("/selectedItemRowSpan") as number;
+		GridvisBasicCellGrid._applyToItem(item, { columnSpan, rowSpan });
+		this.logEvent(`Span changed: ${item.getKey()} -> ${columnSpan}x${rowSpan}`);
+	}
+
+	public onSelectedItemVisibleChange(): void {
+		const item = this._selectedItem();
+		if (!item) return;
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		const newVisible = playgroundModel.getProperty("/selectedItemVisible") as boolean;
+		GridvisBasicCellGrid._applyToItem(item, { visible: newVisible });
+		this.logEvent(`Visible changed: ${item.getKey()} -> ${newVisible}`);
 	}
 
 	public onSelectedItemMovableChange(): void {
-		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
-		const key = playgroundModel.getProperty("/selectedItemKey") as string;
-		if (!key) return;
-		const newMovable = playgroundModel.getProperty("/selectedItemMovable") as boolean;
-		const basicCellGrid = this.byId(
-			playgroundModel.getProperty("/activePreset") === "content"
-				? "demoBasicCellGridCustom"
-				: "demoBasicCellGrid",
-		) as BasicCellGrid;
-		const item = basicCellGrid.getItems().find((it) => it.getKey() === key);
+		const item = this._selectedItem();
 		if (!item) return;
-		item.setMovable(newMovable);
-		this.logEvent(`Movable changed: ${key} -> ${newMovable}`);
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		const newMovable = playgroundModel.getProperty("/selectedItemMovable") as boolean;
+		GridvisBasicCellGrid._applyToItem(item, { movable: newMovable });
+		this.logEvent(`Movable changed: ${item.getKey()} -> ${newMovable}`);
 	}
 
 	public onSelectedItemDisplaceableChange(): void {
+		const item = this._selectedItem();
+		if (!item) return;
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
-		const key = playgroundModel.getProperty("/selectedItemKey") as string;
-		if (!key) return;
 		const newDisplaceable = playgroundModel.getProperty("/selectedItemDisplaceable") as boolean;
-		const basicCellGrid = this.byId(
+		GridvisBasicCellGrid._applyToItem(item, { displaceable: newDisplaceable });
+		this.logEvent(`Displaceable changed: ${item.getKey()} -> ${newDisplaceable}`);
+	}
+
+	/** A bound item changes through its model row, which stays the source; the static Content items have none. */
+	private static _applyToItem(item: BasicCellGridItem, values: $BasicCellGridItemSettings): void {
+		const context = item.getBindingContext("basiccellgrid");
+		if (!context) {
+			item.applySettings(values);
+			return;
+		}
+		const model = context.getModel() as JSONModel;
+		for (const [property, value] of Object.entries(values)) {
+			model.setProperty(property, value, context);
+		}
+	}
+
+	private _activeBasicCellGrid(): BasicCellGrid {
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		return this.byId(
 			playgroundModel.getProperty("/activePreset") === "content"
 				? "demoBasicCellGridCustom"
 				: "demoBasicCellGrid",
 		) as BasicCellGrid;
-		const item = basicCellGrid.getItems().find((it) => it.getKey() === key);
-		if (!item) return;
-		item.setDisplaceable(newDisplaceable);
-		this.logEvent(`Displaceable changed: ${key} -> ${newDisplaceable}`);
+	}
+
+	private _selectedItem(): BasicCellGridItem | undefined {
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		const key = playgroundModel.getProperty("/selectedItemKey") as string;
+		if (!key) return undefined;
+		return this._activeBasicCellGrid()
+			.getItems()
+			.find((it) => it.getKey() === key);
 	}
 
 	public onDeselectItem(): void {
@@ -179,11 +234,26 @@ export default class GridvisBasicCellGrid extends BaseController {
 		playgroundModel.setProperty("/selectedItemKey", "");
 	}
 
+	public onDragStart(event: BasicCellGrid$DragStartEvent): void {
+		this.logEvent(`DragStart: ${event.getParameter("draggedItem")?.getKey()}`);
+	}
+
+	public onDragEnd(event: BasicCellGrid$DragEndEvent): void {
+		this.logEvent(`DragEnd: ${event.getParameter("draggedItem")?.getKey()}`);
+	}
+
 	public onDropRequested(event: BasicCellGrid$DropRequestedEvent): void {
 		const action = event.getParameter("action");
 		const col = event.getParameter("targetColumn");
 		const row = event.getParameter("targetRow");
-		this.logEvent(`DropRequested: action=${action} at (${col}, ${row})`);
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		const vetoed =
+			(playgroundModel.getProperty("/vetoDrops") as boolean) &&
+			GridvisBasicCellGrid.NO_DROP_CELLS.some((c) => c.col === col && c.row === row);
+		if (vetoed) event.preventDefault();
+		this.logEvent(
+			`DropRequested: action=${action} at (${col}, ${row})${vetoed ? " - vetoed via preventDefault" : ""}`,
+		);
 	}
 
 	public onNoDropZonesChange(): void {
@@ -191,8 +261,8 @@ export default class GridvisBasicCellGrid extends BaseController {
 	}
 
 	/**
-	 * Reads `/noDropZoneMode` from the playground model and reconfigures the
-	 * BasicCellGrid and items model to match. Modes:
+	 * Reads `/noDropZoneMode` from the playground model and reconfigures both
+	 * BasicCellGrids and the items model to match. Modes:
 	 * - `""`            → off: clear dropFilter, strip placeholder items.
 	 * - `"filter"`      → set a dropFilter that vetoes NO_DROP_CELLS.
 	 * - `"placeholder"` → insert a pinned BasicCellGridItem at each free cell.
@@ -206,6 +276,7 @@ export default class GridvisBasicCellGrid extends BaseController {
 		const mode = (playgroundModel.getProperty("/noDropZoneMode") as NoDropZoneMode) || "";
 
 		(this.byId("demoBasicCellGrid") as BasicCellGrid).setDropFilter(null);
+		(this.byId("demoBasicCellGridCustom") as BasicCellGrid).setDropFilter(null);
 
 		const items =
 			(basicCellGridModel.getProperty("/items") as BasicCellGridItemSpec[] | undefined) ?? [];
@@ -220,6 +291,7 @@ export default class GridvisBasicCellGrid extends BaseController {
 			const filter = (_draggedItem: BasicCellGridItem, col: number, row: number) =>
 				!GridvisBasicCellGrid.NO_DROP_CELLS.some((c) => c.col === col && c.row === row);
 			(this.byId("demoBasicCellGrid") as BasicCellGrid).setDropFilter(filter);
+			(this.byId("demoBasicCellGridCustom") as BasicCellGrid).setDropFilter(filter);
 			if (verbose) this.logEvent("No-drop: dropFilter set (non-visual)");
 			return;
 		}
@@ -303,18 +375,20 @@ export default class GridvisBasicCellGrid extends BaseController {
 		this.logEvent(
 			`Drop: (${srcCol},${srcRow}) -> (${col},${row}) - ${result?.success ? "OK" : "FAIL"}: ${result?.reason}`,
 		);
-		if (result?.success) {
-			const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
-			const selectedKey = playgroundModel.getProperty("/selectedItemKey") as string;
-			// A swap can move the selected item even when it is not the dragged one.
-			const selected = (event.getSource() as BasicCellGrid)
-				.getItems()
-				.find((it) => it.getKey() === selectedKey);
-			if (selectedKey && selected) {
-				playgroundModel.setProperty("/selectedItemColumn", selected.getColumn());
-				playgroundModel.setProperty("/selectedItemRow", selected.getRow());
-			}
+		const draggedItem = event.getParameter("draggedItem");
+		if (result?.success && draggedItem) {
+			// The bar follows the tile that was just moved, so it never names another one.
+			this._selectItem(draggedItem);
+			this.logModelRow(draggedItem.getKey());
 		}
+	}
+
+	/** Shows what the two-way binding wrote back; with dragDropAutoUpdate off the row stays put. */
+	private logModelRow(key: string): void {
+		const basicCellGridModel = this.getView()!.getModel("basiccellgrid") as JSONModel;
+		const rows = basicCellGridModel.getProperty("/items") as BasicCellGridItemSpec[] | undefined;
+		const row = rows?.find((it) => it.key === key);
+		if (row) this.logEvent(`Model row ${key}: column=${row.column}, row=${row.row}`);
 	}
 
 	public onAccentChange(event: Select$ChangeEvent): void {
@@ -323,76 +397,43 @@ export default class GridvisBasicCellGrid extends BaseController {
 		this.logEvent(`Accent changed to: ${selectedItem.getKey()}`);
 	}
 
+	public onCornerShapeChange(event: Select$ChangeEvent): void {
+		const selectedItem = event.getParameter("selectedItem");
+		if (!selectedItem) return;
+		this.logEvent(`Corners changed to: ${selectedItem.getKey()}`);
+	}
+
 	public onScenarioPresetChange(event: Select$ChangeEvent): void {
 		const selectedItem = event.getParameter("selectedItem");
 		if (!selectedItem) return;
-		const key = selectedItem.getKey();
-		if (!key) return;
-		const scenarios: Record<string, Record<string, unknown>> = {
-			fluid: {
-				columns: 4,
-				rows: 3,
-				cellWidth: "1fr",
-				cellHeight: "5rem",
-				width: "",
-				height: "",
-			},
-			pegboard: {
-				columns: 4,
-				rows: 3,
-				cellWidth: "8rem",
-				cellHeight: "5rem",
-				width: "",
-				height: "",
-			},
-			fluidInFixed: {
-				columns: 4,
-				rows: 3,
-				cellWidth: "1fr",
-				cellHeight: "1fr",
-				width: "40rem",
-				height: "15rem",
-			},
-			fixedInFixed: {
-				columns: 4,
-				rows: 3,
-				cellWidth: "8rem",
-				cellHeight: "5rem",
-				width: "40rem",
-				height: "15rem",
-			},
-			overflow: {
-				columns: 6,
-				rows: 3,
-				cellWidth: "10rem",
-				cellHeight: "5rem",
-				width: "20rem",
-				height: "",
-			},
-			autoCells: {
-				columns: 4,
-				rows: 3,
-				cellWidth: "auto",
-				cellHeight: "auto",
-				width: "",
-				height: "",
-			},
-			largeGrid: {
-				columns: 10,
-				rows: 10,
-				cellWidth: "3rem",
-				cellHeight: "3rem",
-				width: "",
-				height: "",
-			},
-		};
-		const patch = scenarios[key];
+		const patch = sizingScenarios[selectedItem.getKey()];
 		if (!patch) return;
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
-		for (const [prop, value] of Object.entries(patch)) {
+		const entries = Object.entries(patch);
+		for (const [prop, value] of entries) {
 			playgroundModel.setProperty(`/${prop}`, value);
 		}
+		const summary = entries.map(([prop, value]) => `${prop}=${JSON.stringify(value)}`).join(", ");
+		playgroundModel.setProperty("/scenarioSummary", summary);
 		playgroundModel.setProperty("/selectedItemKey", "");
+		this.logEvent(`Scenario ${selectedItem.getKey()} set: ${summary}`);
+	}
+
+	public onThemedChange(): void {
+		this._syncThemed();
+	}
+
+	/** Applies the demo class that overrides the documented --ui5MiscUtilBasicCellGrid-* variables. */
+	private _syncThemed(): void {
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		const themed = playgroundModel.getProperty("/themed") as boolean;
+		for (const id of ["demoBasicCellGrid", "demoBasicCellGridCustom"]) {
+			(this.byId(id) as BasicCellGrid).toggleStyleClass("demoBasicCellGridThemed", themed);
+		}
+	}
+
+	public onClearLog(): void {
+		(this.getView()!.getModel("playground") as JSONModel).setProperty("/eventLog", "");
 	}
 
 	public onLayoutPresetChange(event: Select$ChangeEvent): void {
@@ -402,367 +443,11 @@ export default class GridvisBasicCellGrid extends BaseController {
 		const basicCellGridModel = this.getView()!.getModel("basiccellgrid") as JSONModel;
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
 
-		const layouts: Record<string, { columns: number; rows: number; items: object[] }> = {
-			default: {
-				columns: 4,
-				rows: 3,
-				items: [
-					{
-						key: "item1",
-						column: 1,
-						row: 1,
-						columnSpan: 2,
-						rowSpan: 1,
-						title: "Item 1",
-						subtitle: "Large item",
-						state: "",
-					},
-					{
-						key: "item2",
-						column: 3,
-						row: 1,
-						columnSpan: 1,
-						rowSpan: 2,
-						title: "Item 2",
-						subtitle: "Tall item",
-						state: "",
-					},
-					{
-						key: "item3",
-						column: 4,
-						row: 1,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "Item 3",
-						subtitle: "",
-						state: "",
-					},
-					{
-						key: "item4",
-						column: 1,
-						row: 2,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "Item 4",
-						subtitle: "Small",
-						state: "",
-					},
-					{
-						key: "item5",
-						column: 2,
-						row: 2,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "Item 5",
-						subtitle: "",
-						state: "",
-					},
-					{
-						key: "item6",
-						column: 1,
-						row: 3,
-						columnSpan: 2,
-						rowSpan: 1,
-						title: "Item 6",
-						subtitle: "Bottom row",
-						state: "",
-					},
-					{
-						key: "item7",
-						column: 4,
-						row: 2,
-						columnSpan: 1,
-						rowSpan: 2,
-						title: "Item 7",
-						subtitle: "Corner item",
-						state: "",
-					},
-				],
-			},
-			states: {
-				columns: 4,
-				rows: 3,
-				items: [
-					{
-						key: "state-success",
-						column: 1,
-						row: 1,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "Success",
-						subtitle: "library default",
-						state: "success",
-					},
-					{
-						key: "state-error",
-						column: 2,
-						row: 1,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "Error",
-						subtitle: "library default",
-						state: "error",
-					},
-					{
-						key: "state-warning",
-						column: 3,
-						row: 1,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "Warning",
-						subtitle: "library default",
-						state: "warning",
-					},
-					{
-						key: "state-information",
-						column: 4,
-						row: 1,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "Information",
-						subtitle: "library default",
-						state: "information",
-					},
-					{
-						key: "state-none",
-						column: 1,
-						row: 2,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "None",
-						subtitle: "base styling",
-						state: "",
-					},
-					{
-						key: "state-occupied",
-						column: 2,
-						row: 2,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "Occupied",
-						subtitle: "custom state",
-						state: "occupied",
-					},
-					{
-						key: "state-active",
-						column: 3,
-						row: 2,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "Active",
-						subtitle: "custom state",
-						state: "active",
-					},
-					{
-						key: "state-blocked",
-						column: 4,
-						row: 2,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "Blocked",
-						subtitle: "custom state",
-						state: "blocked",
-					},
-				],
-			},
-			sparse: {
-				columns: 5,
-				rows: 4,
-				items: [
-					{
-						key: "hu1",
-						column: 1,
-						row: 1,
-						columnSpan: 2,
-						rowSpan: 1,
-						title: "HU-001",
-						subtitle: "",
-						state: "occupied",
-					},
-					{
-						key: "hu2",
-						column: 4,
-						row: 1,
-						columnSpan: 1,
-						rowSpan: 2,
-						title: "HU-002",
-						subtitle: "Tall",
-						state: "active",
-					},
-					{
-						key: "hu3",
-						column: 2,
-						row: 2,
-						columnSpan: 2,
-						rowSpan: 1,
-						title: "HU-003",
-						subtitle: "",
-						state: "",
-					},
-					{
-						key: "hu4",
-						column: 3,
-						row: 3,
-						columnSpan: 2,
-						rowSpan: 1,
-						title: "HU-004",
-						subtitle: "Wide",
-						state: "warning",
-					},
-				],
-			},
-			full: {
-				columns: 3,
-				rows: 3,
-				items: [
-					{
-						key: "a",
-						column: 1,
-						row: 1,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "A",
-						subtitle: "",
-						state: "occupied",
-					},
-					{
-						key: "b",
-						column: 2,
-						row: 1,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "B",
-						subtitle: "",
-						state: "active",
-					},
-					{
-						key: "c",
-						column: 3,
-						row: 1,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "C",
-						subtitle: "",
-						state: "",
-					},
-					{
-						key: "d",
-						column: 1,
-						row: 2,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "D",
-						subtitle: "",
-						state: "warning",
-					},
-					{
-						key: "e",
-						column: 2,
-						row: 2,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "E",
-						subtitle: "",
-						state: "",
-					},
-					{
-						key: "f",
-						column: 3,
-						row: 2,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "F",
-						subtitle: "",
-						state: "blocked",
-					},
-					{
-						key: "g",
-						column: 1,
-						row: 3,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "G",
-						subtitle: "",
-						state: "",
-					},
-					{
-						key: "h",
-						column: 2,
-						row: 3,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "H",
-						subtitle: "",
-						state: "occupied",
-					},
-					{
-						key: "i",
-						column: 3,
-						row: 3,
-						columnSpan: 1,
-						rowSpan: 1,
-						title: "I",
-						subtitle: "",
-						state: "active",
-					},
-				],
-			},
-			spanning: {
-				columns: 6,
-				rows: 4,
-				items: [
-					{
-						key: "s1",
-						column: 1,
-						row: 1,
-						columnSpan: 3,
-						rowSpan: 2,
-						title: "Large HU",
-						subtitle: "3x2 item",
-						state: "occupied",
-					},
-					{
-						key: "s2",
-						column: 5,
-						row: 1,
-						columnSpan: 2,
-						rowSpan: 1,
-						title: "Wide",
-						subtitle: "2x1",
-						state: "active",
-					},
-					{
-						key: "s3",
-						column: 1,
-						row: 3,
-						columnSpan: 1,
-						rowSpan: 2,
-						title: "Tall",
-						subtitle: "1x2",
-						state: "warning",
-					},
-					{
-						key: "s4",
-						column: 3,
-						row: 3,
-						columnSpan: 2,
-						rowSpan: 1,
-						title: "Medium",
-						subtitle: "2x1",
-						state: "",
-					},
-				],
-			},
-			// The "content" preset renders a separate BasicCellGrid in the view
-			// (demoBasicCellGridCustom) whose items are hardcoded with custom
-			// control children (Button, ProgressIndicator, ...). Here we only
-			// set grid dimensions and clear the model-driven items list.
-			content: {
-				columns: 4,
-				rows: 2,
-				items: [],
-			},
-		};
+		const layoutsModel = this.getView()!.getModel("basicCellGridLayouts") as JSONModel;
+		const layouts = layoutsModel.getData() as Record<
+			string,
+			{ columns: number; rows: number; items: object[] }
+		>;
 
 		const layout = layouts[key];
 		if (!layout) return;
@@ -779,7 +464,12 @@ export default class GridvisBasicCellGrid extends BaseController {
 			playgroundModel.setProperty("/scenario", "");
 			this.restoreContentItems();
 		}
-		basicCellGridModel.setProperty("/items", layout.items);
+		// Copy the items: TwoWay item bindings would otherwise write drags and
+		// toolbar edits back into the shared preset objects.
+		basicCellGridModel.setProperty(
+			"/items",
+			layout.items.map((it) => ({ ...it })),
+		);
 		playgroundModel.setProperty("/selectedItemKey", "");
 		// Re-apply the active no-drop mode against the fresh items so that
 		// placeholders persist across layout switches (silent: don't log).
@@ -796,7 +486,9 @@ export default class GridvisBasicCellGrid extends BaseController {
 		basicCellGridModel.loadData(sap.ui.require.toUrl("demo/util/app/model/basicCellGridData.json"));
 
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		// The merge leaves /eventLog alone, so the lines leading up to the reset stay readable.
 		playgroundModel.setData({ ...GridvisBasicCellGrid.PLAYGROUND_DEFAULTS }, true);
+		this._syncThemed();
 
 		// Clear any active dropFilter and strip stale placeholders.
 		this.applyNoDropMode(false);

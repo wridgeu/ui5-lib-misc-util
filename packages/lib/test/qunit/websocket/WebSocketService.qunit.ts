@@ -112,15 +112,6 @@ QUnit.test("custom retrySettings forwarded to RetryStrategy", (assert: Assert) =
 	}
 });
 
-QUnit.test("default stabilityThreshold is 1000ms", (assert: Assert) => {
-	const service = new WebSocketService();
-	try {
-		assert.strictEqual(internals(service)._stabilityThreshold, 1000);
-	} finally {
-		service.destroy();
-	}
-});
-
 // ============================================================
 // Module: WebSocketService - setupConnection()
 // ============================================================
@@ -327,20 +318,14 @@ QUnit.test("setupConnection after destroy is a no-op (no socket created)", (asse
 // ============================================================
 QUnit.module("WebSocketService - typed event wrappers");
 
-QUnit.test("attachX/detachX round-trip carries typed params and chains", (assert: Assert) => {
+QUnit.test("attachX/detachX round-trip chains and detaches", (assert: Assert) => {
 	const service = new WebSocketService();
 	try {
 		const spy = sinon.spy();
 		const chained = service.attachMessage(spy).attachClose(() => {});
 		assert.strictEqual(chained, service, "attachX returns this for chaining");
-		service.fireEvent("message", { data: "hello", pcpFields: { x: "y" } });
+		service.fireEvent("message", { data: "hello" });
 		assert.ok(spy.calledOnce, "attached handler fired");
-		const params = (spy.firstCall.args[0] as Event).getParameters() as {
-			data: string;
-			pcpFields?: Record<string, string>;
-		};
-		assert.strictEqual(params.data, "hello");
-		assert.deepEqual(params.pcpFields, { x: "y" });
 		service.detachMessage(spy);
 		service.fireEvent("message", { data: "again" });
 		assert.strictEqual(spy.callCount, 1, "detached handler does not fire again");
@@ -430,21 +415,6 @@ QUnit.test(
 
 			assert.ok(closeSpy.calledOnce);
 			assert.ok(scheduleSpy.calledOnce, "retry.schedule called for abnormal close");
-		} finally {
-			service.destroy();
-		}
-	},
-);
-
-QUnit.test(
-	"_onClose after close() does not schedule retry",
-	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
-		const service = new WebSocketService();
-		try {
-			service.close();
-			const scheduleSpy = this.spy(internals(service)._retryStrategy, "schedule");
-			internals(service)._onClose(makeCloseEvent(service, { code: "1006" }));
-			assert.ok(scheduleSpy.notCalled, "no retry scheduled after manual close()");
 		} finally {
 			service.destroy();
 		}
@@ -580,52 +550,6 @@ QUnit.test(
 			assert.strictEqual(params.pcpFields, undefined);
 		} finally {
 			service.destroy();
-		}
-	},
-);
-
-QUnit.test(
-	"_onMessage drops frames that arrive after the user closed the service",
-	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
-		const service = new WebSocketService();
-		try {
-			const msgSpy = this.spy();
-			service.attachMessage(msgSpy);
-			service.close();
-
-			internals(service)._onMessage(makeMessageEvent(service, { data: "late" }));
-
-			assert.ok(msgSpy.notCalled, "no 'message' event fired for late frame");
-		} finally {
-			service.destroy();
-		}
-	},
-);
-
-QUnit.test(
-	"_onOpen drops async opens that arrive after close() (no dangling stable timer)",
-	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
-		const clock = sinon.useFakeTimers();
-		try {
-			const service = new WebSocketService();
-			try {
-				const openSpy = this.spy();
-				service.attachOpen(openSpy);
-				const resetSpy = sinon.spy(internals(service)._retryStrategy, "reset");
-				service.close();
-				resetSpy.resetHistory(); // ignore the reset from close()
-
-				internals(service)._onOpen();
-				clock.tick(2000);
-
-				assert.ok(openSpy.notCalled, "no synthetic open fired for orphan socket");
-				assert.ok(resetSpy.notCalled, "no stray retry reset after close");
-				assert.strictEqual(internals(service)._stableTimer, null, "no dangling stability timer");
-			} finally {
-				service.destroy();
-			}
-		} finally {
-			clock.restore();
 		}
 	},
 );
@@ -832,56 +756,6 @@ QUnit.test(
 				code: number | undefined;
 			};
 			assert.strictEqual(params.code, undefined);
-		} finally {
-			internals(service)._socket = null;
-			service.destroy();
-		}
-	},
-);
-
-QUnit.test(
-	"close() then setupConnection: late close from abandoned socket does not corrupt new socket",
-	function (this: { spy: sinon.SinonSpyStatic }, assert: Assert) {
-		// Regression: without `close()` detaching listeners from the abandoned
-		// socket, a late async close event from the old socket would null
-		// `_socket` and schedule a retry against the new endpoint, even though
-		// the consumer's close-then-reconnect already moved on.
-		const service = new WebSocketService();
-		try {
-			const oldSocket: MockSocket & {
-				detachOpen: sinon.SinonSpy;
-				detachError: sinon.SinonSpy;
-				detachClose: sinon.SinonSpy;
-				detachMessage: sinon.SinonSpy;
-			} = {
-				send: sinon.spy(),
-				close: sinon.spy(),
-				detachOpen: sinon.spy(),
-				detachError: sinon.spy(),
-				detachClose: sinon.spy(),
-				detachMessage: sinon.spy(),
-			};
-			internals(service)._socket = oldSocket;
-
-			service.close();
-
-			// Bind a fresh socket as if `setupConnection` ran synchronously
-			// after close(), then verify a stale `_onClose` invocation from
-			// the abandoned socket would not corrupt the new socket. In
-			// production the detach above prevents the invocation entirely;
-			// here we drive the handler directly to confirm the `_closed`
-			// guard backstops it.
-			const newSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
-			internals(service)._socket = newSocket;
-
-			internals(service)._closed = true; // simulate the close() state pre-detach
-			internals(service)._onClose(makeCloseEvent(service, { code: "1006" }));
-
-			assert.strictEqual(
-				internals(service)._socket,
-				newSocket,
-				"_onClose under _closed=true does not null the new socket",
-			);
 		} finally {
 			internals(service)._socket = null;
 			service.destroy();

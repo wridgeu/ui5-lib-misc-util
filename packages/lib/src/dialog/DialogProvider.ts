@@ -365,7 +365,7 @@ export interface IDialogProvider {
 	 */
 	updateData(data: object | Context | BaseObject | null): void;
 
-	/** Destroys the overlay control, its controller, and all handlers. */
+	/** Destroys the overlay control, releases its controller, and drops all handlers. */
 	destroy(): void;
 }
 
@@ -381,6 +381,12 @@ type DeferredEventHandler = {
  * `overlayType` selects: `Dialog`, `Popover`, or `ResponsivePopover`.
  */
 type OverlayControl = Dialog | Popover | ResponsivePopover;
+
+/** Content-mode hooks over the overlay union; each props variant narrows the overlay type. */
+type OverlayHooks = Pick<
+	ContentDialogOpenPropertiesBase<OverlayControl>,
+	"configure" | "onData" | "onAfterOpen"
+>;
 
 /**
  * Manages the lifecycle of a single overlay control (Dialog, Popover, or ResponsivePopover).
@@ -538,7 +544,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			}
 
 			if (this._cacheMode === "reuse" && this._dialog) {
-				await this._reopenCached(props);
+				await this._reopenCached(props, this._dialog);
 				return;
 			}
 
@@ -605,11 +611,11 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 * Re-opens the cached overlay of a reuse-mode provider. `onData()` runs
 	 * again; the overlay, its content, and its controller are not rebuilt.
 	 */
-	private async _reopenCached(props: DialogOpenProperties): Promise<void> {
+	private async _reopenCached(props: DialogOpenProperties, overlay: OverlayControl): Promise<void> {
 		this._closeFired = false;
 		this._exitCalled = false;
 
-		await this._runReopenData(props);
+		await this._runReopenData(props, overlay);
 		if (this._destroyed) return;
 
 		if (this._takeCancel()) {
@@ -636,27 +642,23 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		this._isOpened = true;
 
 		if (this._takeCancel()) {
-			// Route through the dialog's own close machinery so the overlay
-			// actually disappears: reuse-mode `onClose()` does not call
-			// `_dialog.close()`, so a synthetic CLOSE here would leave the
-			// visible overlay behind. The unified close listener attached
-			// during the first open then handles `onClose()` + CLOSE itself.
+			// Close the real overlay: reuse-mode onClose() never calls close(), so a synthetic CLOSE would leave it visible.
 			this._closeOverlay();
 		}
 	}
 
 	/** The reuse-cycle reset point: `onData()` from whichever mode is in play. */
-	private async _runReopenData(props: DialogOpenProperties): Promise<void> {
+	private async _runReopenData(
+		props: DialogOpenProperties,
+		overlay: OverlayControl,
+	): Promise<void> {
 		if (!isContentProps(props)) {
 			await this._controller?.onData(this._data);
 			return;
 		}
-		if (props.onData) {
-			type OnData = (
-				data: object | Context | BaseObject | null,
-				overlay: OverlayControl,
-			) => void | Promise<void>;
-			await (props.onData as OnData)(this._data, this._dialog!);
+		const hooks = props as OverlayHooks;
+		if (hooks.onData) {
+			await hooks.onData(this._data, overlay);
 			return;
 		}
 		if (this._reuseWarningEmitted) return;
@@ -704,25 +706,21 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		this._dialog = overlay;
 
 		// One listener per shell: a re-open while OPENING or OPEN fires no afterOpen.
-		const onAfterOpen = props.onAfterOpen as ((overlay: OverlayControl) => void) | undefined;
-		if (onAfterOpen) {
+		const hooks = props as OverlayHooks;
+		if (hooks.onAfterOpen) {
 			overlay.attachEvent("afterOpen", () =>
-				this._runHook("onAfterOpen", () => onAfterOpen(overlay)),
+				this._runHook("onAfterOpen", () => hooks.onAfterOpen?.(overlay)),
 			);
 		}
 
 		// Before configure/onData so the content's bindings see the inherited models.
 		this._addAsDependent(overlay);
 
-		(props.configure as ((overlay: OverlayControl) => void) | undefined)?.(overlay);
+		hooks.configure?.(overlay);
 		if (this._destroyed) return false;
 
-		if (props.onData) {
-			type OnData = (
-				data: object | Context | BaseObject | null,
-				overlay: OverlayControl,
-			) => void | Promise<void>;
-			await (props.onData as OnData)(this._data, overlay);
+		if (hooks.onData) {
+			await hooks.onData(this._data, overlay);
 			if (this._destroyed) return false;
 		}
 		return true;
@@ -746,28 +744,39 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			controller = (await this._ownerComponent.runAsOwner(() =>
 				Controller.create({ name: controllerName }),
 			)) as AbstractDialogController;
-			if (this._destroyed) return false;
+			if (this._destroyed) {
+				controller.destroy();
+				return false;
+			}
 		}
 
-		const loadedFragment = (await this._ownerComponent.runAsOwner(() =>
-			Fragment.load({
-				id: this._dialogId,
-				name: this._dialogModuleId,
-				// Without a dialog controller, handlers resolve against the owner's.
-				controller: controller ?? this._owner.getController(),
-			}),
-		)) as Control | Control[];
+		let loadedFragment: Control | Control[];
+		try {
+			loadedFragment = (await this._ownerComponent.runAsOwner(() =>
+				Fragment.load({
+					id: this._dialogId,
+					name: this._dialogModuleId,
+					// Without a dialog controller, handlers resolve against the owner's.
+					controller: controller ?? this._owner.getController(),
+				}),
+			)) as Control | Control[];
+		} catch (error) {
+			controller?.destroy();
+			throw error;
+		}
 
 		// `destroy()` may have fired while `Fragment.load` was in flight
 		// (typical FLP `Component.exit` race). Tear down the freshly loaded
 		// fragment instead of attaching it to the (now-disposed) view.
 		if (this._destroyed) {
 			for (const root of [loadedFragment].flat()) root?.destroy();
+			controller?.destroy();
 			return false;
 		}
 
 		if (Array.isArray(loadedFragment)) {
 			for (const root of loadedFragment) root.destroy();
+			controller?.destroy();
 			throw new Error(
 				`Fragment "${this._dialogModuleId}" must have a single root control, but returned an array.`,
 			);
@@ -826,14 +835,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		const userCallback = handler.callback;
 		const eventType = handler.eventType;
 		const wrapped = (event: Event) => {
-			// `this._dialog` may already be null when an earlier listener on the
-			// same event triggered `onClose()` synchronously. That happens when
-			// the user registers `.on(CLOSE_EVENT, ...)` on the same name that
-			// also appears in the provider's `closeEvents` configuration. The
-			// close listener attaches first and fires first, nulling `_dialog`
-			// before `wrapped` runs. The detach is moot in that case (the
-			// dialog is gone) and `_pendingOnceRegistrations` has already been
-			// cleared by `onClose`, so we just run the user callback.
+			// Null when a `closeEvents` listener on the same event already ran onClose(); nothing left to detach.
 			if (this._dialog !== null) {
 				this._dialog.detachEvent(eventType, wrapped);
 				this._pendingOnceRegistrations = this._pendingOnceRegistrations.filter(
@@ -1035,24 +1037,24 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			this._runHook("onExit", () => controller.onExit());
 		}
 
-		// In reuse mode the dialog stays alive across cycles, so any
-		// non-persistent handlers that were never fired must be detached
-		// explicitly. In destroy mode the dialog is about to be destroyed,
-		// but we still clear the registry to drop references.
+		// Reuse keeps the overlay, so unfired once() handlers are detached; destroy mode drops it with them.
 		if (this._cacheMode === "reuse") {
 			this._detachPendingOnceHandlers();
 		} else {
 			this._pendingOnceRegistrations = [];
-		}
-
-		if (this._cacheMode === "destroy") {
-			this._controller?.setRootControl(undefined);
-			this._controller = undefined;
+			this._releaseController();
 			this._destroyOverlay();
 		}
 
 		this._isOpened = false;
 		this._restoreFocus();
+	}
+
+	/** Detaches and destroys the controller this provider created, which also tears down its extensions. */
+	private _releaseController(): void {
+		this._controller?.setRootControl(undefined);
+		this._controller?.destroy();
+		this._controller = undefined;
 	}
 
 	/**
@@ -1093,10 +1095,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 */
 	public on(eventType: string, callback: (event: Event) => void): this {
 		if (this._isOpened && this._dialog) {
-			// Route through `_attachDeferredHandler` so the wrapper lands in
-			// `_pendingOnceRegistrations` and reuse-mode close cleanup can
-			// detach it. A direct `attachEventOnce` here would leave an unfired
-			// wrapper bound to the reused dialog across cycles.
+			// Registered so reuse-mode close cleanup can detach it; attachEventOnce would outlive the cycle.
 			this._attachDeferredHandler({ eventType, callback });
 		} else {
 			this._deferredEventHandlers.push({ eventType, callback });
@@ -1222,6 +1221,16 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	}
 
 	/**
+	 * Returns whether `destroy()` has been called on this provider, `true`
+	 * from the start of `destroy()` (unlike `ManagedObject#isDestroyed`).
+	 *
+	 * @returns `true` once `destroy()` was called
+	 */
+	public isDestroyed(): boolean {
+		return this._destroyed;
+	}
+
+	/**
 	 * Replaces the data that will be passed to `onData()` on the next open.
 	 *
 	 * @param data - New data payload
@@ -1231,21 +1240,16 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	}
 
 	/**
-	 * Destroys the overlay control, its controller, and all deferred handlers.
+	 * Destroys the overlay control, releases its controller, and drops all deferred handlers.
 	 *
 	 * Fires the provider's `CLOSE` event before tearing down so any pending
 	 * `once()` promises reject with the standard "dialog closed before event
 	 * was fired" reason instead of hanging forever.
 	 */
 	public override destroy(): void {
-		// Set the destroyed flag synchronously before any potential
-		// re-entrancy. An in-flight `open()` resumes after each `await` by
-		// checking `_destroyed`, so flipping this first guarantees the resumed
-		// continuation bails out instead of attaching an orphaned overlay.
+		// First, so an in-flight open() bails at its next await instead of attaching an orphaned overlay.
 		this._destroyed = true;
-		// Fire CLOSE first so pending once() promises resolve their
-		// `attachEventOnce("CLOSE", ...)` listener before the EventProvider
-		// bus is torn down by super.destroy() below.
+		// Before super.destroy() clears the bus, so pending once("CLOSE") promises settle.
 		if (!this._closeFired) {
 			this._closeFired = true;
 			this.fireEvent("CLOSE");
@@ -1258,10 +1262,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 			this._runHook("onExit", () => controller.onExit());
 		}
 		this._destroyOverlay();
-		if (this._controller) {
-			this._controller.setRootControl(undefined);
-			this._controller = undefined;
-		}
+		this._releaseController();
 		this._deferredEventHandlers = [];
 		this._persistentHandlers = [];
 		this._restoreFocus();

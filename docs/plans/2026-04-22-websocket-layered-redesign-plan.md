@@ -2,7 +2,7 @@
 status: completed
 date: 2026-04-22
 shipped_in: "#75"
-related_spec: docs/specs/2026-04-22-websocket-layered-redesign-design.md
+related_spec: ../specs/2026-04-22-websocket-layered-redesign-design.md
 ---
 
 # WebSocket Layered Redesign Implementation Plan

@@ -9,6 +9,7 @@ const tests = [
 	"dialog/DialogProvider",
 	"dialog/DialogProvider.content",
 	"focus/FocusHandler",
+	"gridvis/StateText",
 	"gridvis/basiccellgrid/BasicCellGrid",
 	"gridvis/basiccellgrid/BasicCellGridHelper",
 	"gridvis/basiccellgrid/BasicCellGridItem",

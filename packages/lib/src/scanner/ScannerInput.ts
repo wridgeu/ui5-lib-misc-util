@@ -1,8 +1,6 @@
 import InputBase from "sap/m/InputBase";
 import Log from "sap/base/Log";
 import type { MetadataOptions } from "sap/ui/core/Element";
-// @ts-expect-error -- sap/base/util/restricted/_debounce has no public type declaration in @openui5/types (verified through 1.146); reused intentionally to avoid shipping a parallel debounce implementation.
-import _debounce from "sap/base/util/restricted/_debounce";
 import ScannerInputRenderer from "./ScannerInputRenderer";
 
 type DebouncedFn = ((...args: unknown[]) => void) & { cancel: () => void };
@@ -110,8 +108,6 @@ export default class ScannerInput extends InputBase {
 			 * value inside the window. Useful when a scanner profile injects
 			 * redundant Enter suffixes or a user holds the trigger and the
 			 * consumer does not want to implement its own idempotency.
-			 * Implemented via UI5's internal
-			 * `sap/base/util/restricted/_debounce`.
 			 */
 			debounceMs: { type: "int", group: "Behavior", defaultValue: 0 },
 		},
@@ -174,10 +170,12 @@ export default class ScannerInput extends InputBase {
 	private _getDebouncedFire(debounceMs: number): DebouncedFn {
 		if (!this._debouncedFire || this._debouncedForMs !== debounceMs) {
 			this._debouncedFire?.cancel();
-			this._debouncedFire = _debounce(
-				(rawValue: string) => this._commit(rawValue),
-				debounceMs,
-			) as DebouncedFn;
+			let timer: ReturnType<typeof setTimeout> | undefined;
+			const fire = (...args: unknown[]) => {
+				clearTimeout(timer);
+				timer = setTimeout(() => this._commit(args[0] as string), debounceMs);
+			};
+			this._debouncedFire = Object.assign(fire, { cancel: () => clearTimeout(timer) });
 			this._debouncedForMs = debounceMs;
 		}
 		return this._debouncedFire;

@@ -2,73 +2,101 @@
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core"
 	xmlns:scanner="ui5.misc.util.scanner"
 	core:require="{ formatter: 'demo/util/app/model/formatter' }">
-	<Page id="scannerGs1Page" title="ScannerInput + GS1 parser" showNavButton="true" navButtonPress=".onNavBack">
+	<Page id="scannerGs1Page" title="{i18n>scannerGs1.pageTitle}" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
-			<FlexBox direction="Row" wrap="NoWrap" alignItems="Stretch" class="sapUiSmallMargin" height="100%">
-				<VBox width="50%" class="sapUiTinyMarginEnd">
-					<Title text="ScannerInput wired to gs1-barcode-parser-mod2" level="H3" class="sapUiSmallMarginBottom" />
-					<MessageStrip type="Information" showIcon="true" class="sapUiSmallMarginBottom"
-						text="Library ships no GS1 parser by design. This view shows the canonical UI5 wiring: import a parser from npm, decode in the submit handler, render the structured fields. The library has no dependency on the parser; swap it for any other GS1 implementation without touching the control." />
-					<Panel headerText="Sample scans" class="sapUiSmallMarginBottom">
+			<FlexBox direction="Row" wrap="Wrap" alignItems="Start" class="sapUiSmallMargin">
+				<VBox class="demoColumnMin sapUiTinyMarginEnd">
+					<Title text="{i18n>scannerGs1.title}" level="H3" class="sapUiTinyMarginBottom" />
+					<Text text="{i18n>scannerGs1.goal}" class="sapUiTinyMarginBottom" />
+					<Link text="{i18n>scannerGs1.scannerLink}" press=".onOpenScanner" class="sapUiSmallMarginBottom" />
+					<MessageStrip type="Information" showIcon="true" class="sapUiSmallMarginBottom" text="{i18n>scannerGs1.info}" />
+					<Panel headerText="{i18n>scannerGs1.step1}" class="sapUiSmallMarginBottom">
 						<VBox class="sapUiSmallMargin">
-							<Label text="Click a sample to populate the input field below with a scanner-shaped barcode and run the parser. Each preset includes the appropriate FNC1 (0x1D) separator between variable-length AIs. UI5's setValue and the underlying &lt;input&gt; preserve control characters end-to-end, so the bytes the parser receives match what a real HID-keyboard scanner delivers." />
+							<Text text="{i18n>scannerGs1.presetsHint}" />
 							<HBox class="sapUiSmallMarginTop" wrap="Wrap">
-								<Button text="GTIN only" press=".onPresetGtin" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
-								<Button text="Pallet (SSCC, GTIN, prod, batch, use-by)" press=".onPresetPallet" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
-								<Button text="GTIN + batch + serial" press=".onPresetBatchSerial" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
-								<Button text="GS1-128 (AIM ]C1 prefixed)" press=".onPresetAimGs1128" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
-								<Button text="Malformed input" press=".onPresetMalformed" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" type="Reject" />
-								<Button text="Clear" press=".onClearResult" class="sapUiTinyMarginBottom" />
+								<Button text="{i18n>scannerGs1.presetGtin}" press=".onPresetGtin" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
+								<Button text="{i18n>scannerGs1.presetPallet}" tooltip="{i18n>scannerGs1.presetPalletTooltip}" press=".onPresetPallet" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
+								<Button text="{i18n>scannerGs1.presetPalletNoFnc1}" tooltip="{i18n>scannerGs1.presetPalletNoFnc1Tooltip}" press=".onPresetPalletNoFnc1" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
+								<Button text="{i18n>scannerGs1.presetBatchSerial}" press=".onPresetBatchSerial" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
+								<Button text="{i18n>scannerGs1.presetAim}" tooltip="{i18n>scannerGs1.presetAimTooltip}" press=".onPresetAimGs1128" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
+								<Button text="{i18n>scannerGs1.presetMalformed}" press=".onPresetMalformed" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" type="Reject" />
+								<Button text="{i18n>scannerGs1.clear}" press=".onClearResult" class="sapUiTinyMarginBottom" />
 							</HBox>
 						</VBox>
 					</Panel>
-					<Panel headerText="ScannerInput" class="sapUiSmallMarginBottom">
+					<Panel headerText="{i18n>scannerGs1.step2}" class="sapUiSmallMarginBottom">
 						<VBox class="sapUiSmallMargin">
-							<Label text="Type a value and press Enter, or click a sample above. Both paths land the same byte sequence (including any FNC1) in this field; the submit handler then invokes the GS1 parser with the raw value." />
-							<scanner:ScannerInput id="gs1Scanner" placeholder="Click a sample, or type and press Enter" submit=".onSubmit" />
+							<Label text="{i18n>scannerGs1.inputLabel}" labelFor="gs1Scanner" />
+							<scanner:ScannerInput id="gs1Scanner" width="100%" placeholder="{i18n>scannerGs1.placeholder}" submit=".onSubmit"
+								valueState="{result>/valueState}" valueStateText="{result>/valueStateText}"
+								clearOnSubmit="{viewState>/clearOnSubmit}" debounceMs="{viewState>/debounceMs}"
+								type="{viewState>/inputType}" editable="{viewState>/editable}" />
+							<Label text="{i18n>scannerGs1.rawLabel}" class="sapUiTinyMarginTop" />
+							<Text text="{result>/rawValueDisplay}" class="demoMono" />
+						</VBox>
+					</Panel>
+					<Panel headerText="{i18n>scannerGs1.optionsHeader}" expandable="true" expanded="false" class="sapUiSmallMarginBottom">
+						<VBox class="sapUiSmallMargin">
+							<CheckBox wrapping="true" text="{i18n>scannerGs1.clearOnSubmit}" selected="{viewState>/clearOnSubmit}" />
+							<CheckBox wrapping="true" text="{i18n>scannerGs1.editable}" selected="{viewState>/editable}" />
+							<Label text="{i18n>scannerGs1.debounce}" labelFor="gs1Debounce" />
+							<StepInput id="gs1Debounce" value="{viewState>/debounceMs}" min="0" max="2000" step="100" />
+							<Text text="{i18n>scannerGs1.submitCount} {viewState>/submitCount}" class="sapUiTinyMarginTop" />
+							<Label text="{i18n>scannerGs1.parser}" labelFor="gs1Parser" class="sapUiSmallMarginTop" />
+							<Select id="gs1Parser" selectedKey="{viewState>/parser}" change=".onParserChange">
+								<core:Item key="none" text="{i18n>scannerGs1.parserNone}" />
+								<core:Item key="stripLeadingZeros" text="{i18n>scannerGs1.parserStrip}" />
+							</Select>
+							<Label text="{i18n>scannerGs1.type}" labelFor="gs1Type" class="sapUiSmallMarginTop" />
+							<Select id="gs1Type" selectedKey="{viewState>/inputType}">
+								<core:Item key="Text" text="{i18n>scannerGs1.text}" />
+								<core:Item key="Number" text="{i18n>scannerGs1.number}" />
+								<core:Item key="Tel" text="{i18n>scannerGs1.tel}" />
+							</Select>
+							<Text text="{i18n>scannerGs1.typeHint}" class="sapUiTinyMarginTop" />
 						</VBox>
 					</Panel>
 				</VBox>
-				<VBox width="50%" class="sapUiTinyMarginBegin">
-					<Panel headerText="Structured data (what your app consumes)" class="sapUiSmallMarginBottom">
+				<VBox class="demoColumnMin sapUiTinyMarginBegin">
+					<Panel headerText="{i18n>scannerGs1.step3}" class="sapUiSmallMarginBottom">
 						<VBox class="sapUiSmallMargin">
-							<MessageStrip type="Information" showIcon="false" class="sapUiSmallMarginBottom"
-								text="This is the structured shape your application binds to. End users never see the raw bytes; they see the rendered fields (or whatever UI you compose from them)." />
 							<HBox alignItems="Center" class="sapUiSmallMarginBottom">
-								<Label text="Parse status:" class="sapUiTinyMarginEnd" />
+								<Label text="{i18n>scannerGs1.parseStatus}" class="sapUiTinyMarginEnd" />
 								<ObjectStatus
 									text="{= ${result>/isValid} ? 'valid' : (${result>/errorMessage} ? 'invalid' : 'not parsed') }"
 									state="{= ${result>/isValid} ? 'Success' : (${result>/errorMessage} ? 'Error' : 'None') }" />
 							</HBox>
-							<Label text="Parse error" visible="{= !${result>/isValid} &amp;&amp; ${result>/errorMessage}.length > 0 }" />
-							<Text text="{result>/errorMessage}" visible="{= !${result>/isValid} &amp;&amp; ${result>/errorMessage}.length > 0 }" class="sapUiSmallMarginBottom" />
-							<Label text="Parsed AIs" />
+							<VBox visible="{= !${result>/isValid} &amp;&amp; ${result>/errorMessage}.length > 0 }" renderType="Bare">
+								<Label text="{i18n>scannerGs1.parseError}" />
+								<Text text="{result>/errorMessage}" class="sapUiSmallMarginBottom" />
+							</VBox>
+							<Label text="{i18n>scannerGs1.parsedAis}" />
 							<Table items="{result>/fields}">
 								<columns>
-									<Column><Text text="AI" /></Column>
-									<Column><Text text="Title" /></Column>
-									<Column><Text text="Value" /></Column>
+									<Column><Text text="{i18n>scannerGs1.colAi}" /></Column>
+									<Column><Text text="{i18n>scannerGs1.colTitle}" /></Column>
+									<Column minWidth="8rem"><Text text="{i18n>scannerGs1.colValue}" /></Column>
 								</columns>
 								<items>
 									<ColumnListItem>
 										<cells>
 											<Text text="{result>ai}" />
 											<Text text="{result>dataTitle}" />
-											<Text text="{ path: 'result>data', formatter: 'formatter.gs1FieldValue' }" />
+											<Text text="{ path: 'result>data', formatter: 'formatter.gs1FieldValue' }" class="demoMono" />
 										</cells>
 									</ColumnListItem>
 								</items>
 							</Table>
 						</VBox>
 					</Panel>
-					<Panel headerText="Technical view (debugging only)" expandable="true" expanded="true" class="sapUiSmallMarginBottom">
+					<Panel headerText="{i18n>scannerGs1.techHeader}" expandable="true" expanded="false" class="sapUiSmallMarginBottom">
 						<VBox class="sapUiSmallMargin">
-							<MessageStrip type="Warning" showIcon="false" class="sapUiSmallMarginBottom"
-								text="Visualisations of the parser's input and intermediate state. Useful for diagnosing scanner FNC1-emission misconfiguration; not something to surface to end users." />
-							<Label text="Raw input (FNC1 / 0x1D bytes visualised as &lt;GS&gt;)" />
-							<Text text="{result>/rawValueDisplay}" class="sapUiSmallMarginBottom" />
-							<Label text="Symbology identifier (codeName)" />
-							<Text text="{result>/codeName}" class="sapUiSmallMarginBottom" />
+							<Label text="{i18n>scannerGs1.techValue}" />
+							<Text text="{result>/value}" class="demoMono sapUiSmallMarginBottom" />
+							<Label text="{i18n>scannerGs1.techRawValue}" />
+							<Text text="{result>/rawValueDisplay}" class="demoMono sapUiSmallMarginBottom" />
+							<Label text="{i18n>scannerGs1.techCodeName}" />
+							<Text text="{= ${result>/codeName} || ${i18n>scannerGs1.noCodeName} }" class="sapUiSmallMarginBottom" />
 						</VBox>
 					</Panel>
 				</VBox>

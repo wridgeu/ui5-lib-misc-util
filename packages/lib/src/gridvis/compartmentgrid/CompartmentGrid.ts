@@ -2,7 +2,6 @@ import Control from "sap/ui/core/Control";
 import type { MetadataOptions } from "sap/ui/core/Element";
 import Localization from "sap/base/i18n/Localization";
 import Log from "sap/base/Log";
-import NoNavigationItemDelegate from "../NoNavigationItemDelegate";
 import CompartmentGridRenderer from "./CompartmentGridRenderer";
 import type CompartmentGridItem from "./CompartmentGridItem";
 import {
@@ -13,10 +12,10 @@ import {
 } from "./CompartmentGridHelper";
 
 /**
- * Augmentation for the `isMarked` / `setMarked` runtime extensions UI5
- * applies to `jQuery.Event` (see `sap/ui/events/jquery/EventExtension.js`).
- * The `@openui5/types` package does not declare these yet, so consumers of
- * the cooperative event-marking protocol need to augment locally.
+ * UI5's `isMarked` / `setMarked` on `jQuery.Event`. `sap/ui/events/jquery/EventExtension.js`
+ * marks them as a private extension and `@openui5/types` omits them, but sap.m controls mark
+ * the taps they handle and sap.m containers skip marked ones. No public equivalent exists,
+ * so the grid reads and sets the same mark to interoperate with them.
  */
 type MarkedEvent = {
 	isMarked?(key?: string): boolean;
@@ -49,6 +48,16 @@ type MarkedEvent = {
  * @since 0.1.0
  */
 export default class CompartmentGrid extends Control {
+	/**
+	 * Constructs a new CompartmentGrid. Delegates to `sap.ui.core.Control`; use the
+	 * {@link $CompartmentGridSettings} interface for the settings shape.
+	 */
+	constructor(idOrSettings?: string | $CompartmentGridSettings);
+	constructor(id?: string, settings?: $CompartmentGridSettings);
+	constructor(id?: string, settings?: $CompartmentGridSettings) {
+		super(id, settings);
+	}
+
 	static readonly metadata: MetadataOptions = {
 		library: "ui5.misc.util",
 		properties: {
@@ -158,23 +167,20 @@ export default class CompartmentGrid extends Control {
 
 	static readonly renderer = CompartmentGridRenderer;
 
-	private _itemNavigation!: NoNavigationItemDelegate | undefined;
+	// The last focused item keeps the roving tab stop across renders.
+	private _focusedItem: CompartmentGridItem | null = null;
 
-	init(): void {
-		super.init();
-		// @ts-expect-error: DOM refs are set in onAfterRendering.
-		this._itemNavigation = new NoNavigationItemDelegate(null, []);
-		this._itemNavigation.setCycling(false);
-		this.addEventDelegate(this._itemNavigation);
+	/** The roving tab-stop cell, so `focus()` lands where Tab would. */
+	public override getFocusDomRef(): Element | null {
+		return this._getTabStopItem()?.getDomRef() ?? super.getFocusDomRef();
 	}
 
-	exit(): void {
-		if (this._itemNavigation) {
-			this.removeEventDelegate(this._itemNavigation);
-			this._itemNavigation.destroy();
-			this._itemNavigation = undefined;
-		}
-		super.exit();
+	onfocusin(event: jQuery.Event): void {
+		const target = event.target as HTMLElement;
+		const item = this.getItems().find((it) => it.getDomRef()?.contains(target));
+		if (!item) return;
+		this._focusedItem = item;
+		this._applyTabStop();
 	}
 
 	// ------------------------------------------------------------------
@@ -199,7 +205,7 @@ export default class CompartmentGrid extends Control {
 	 * DOM rebuild; re-rendering the whole grid on every click introduces visible
 	 * focus lag. The property change still fires so two-way bindings flow through.
 	 *
-	 * The matching `aria-selected` attribute is kept in sync alongside the
+	 * The matching `aria-current` attribute is kept in sync alongside the
 	 * `--selected` modifier class so the in-place update is indistinguishable
 	 * from a full render as far as assistive technology is concerned.
 	 */
@@ -220,14 +226,14 @@ export default class CompartmentGrid extends Control {
 			);
 			if (previousEl) {
 				previousEl.classList.remove(SELECTED_CLASS);
-				previousEl.removeAttribute("aria-selected");
+				previousEl.removeAttribute("aria-current");
 			}
 		}
 		if (selectedKey) {
 			const nextEl = dom.querySelector(`[data-compartmentgrid-key="${CSS.escape(selectedKey)}"]`);
 			if (nextEl) {
 				nextEl.classList.add(SELECTED_CLASS);
-				nextEl.setAttribute("aria-selected", "true");
+				nextEl.setAttribute("aria-current", "true");
 			}
 		}
 		return this;
@@ -265,10 +271,10 @@ export default class CompartmentGrid extends Control {
 	 * event target, fires `itemPress` with the preventDefault-aware
 	 * payload, and updates `selectedKey` if the default is not prevented.
 	 */
-	private _activateItemFromEvent(event: Event | jQuery.Event): void {
+	private _activateItemFromEvent(event: jQuery.Event): void {
 		const target = event.target as HTMLElement | null;
 		if (!target) return;
-		const itemEl = target.closest?.("[data-compartmentgrid-key]") as HTMLElement | null;
+		const itemEl = target.closest("[data-compartmentgrid-key]") as HTMLElement | null;
 		if (!itemEl) return;
 		const key = itemEl.getAttribute("data-compartmentgrid-key") ?? "";
 		if (!key) return;
@@ -298,10 +304,9 @@ export default class CompartmentGrid extends Control {
 
 	/**
 	 * Pointer activation. Listens on `tap` (UI5's mouse + touch unified
-	 * pseudo-event) rather than the DOM `click` event so the cooperative
-	 * `setMarked` / `isMarked` protocol works: child controls call
-	 * `oEvent.setMarked()` inside their own `ontap`, and that marking is only
-	 * visible on the same `jQuery.Event` instance. Mirrors `CellGrid`
+	 * pseudo-event) rather than the DOM `click` event to see the tap mark
+	 * (see `MarkedEvent`): child controls set it inside their own
+	 * `ontap`, and it is only visible on the same `jQuery.Event` instance. Mirrors `CellGrid`
 	 * and `BasicCellGrid`.
 	 */
 	ontap(event: jQuery.Event & MarkedEvent): void {
@@ -349,7 +354,8 @@ export default class CompartmentGrid extends Control {
 				const coords = parseLogPos(item.getLogPos());
 				if (!coords) return null;
 				if (coords.row > rows || coords.col > columns) return null;
-				const rect = this._visualRect(item)!;
+				const rect = this._visualRect(item);
+				if (!rect) return null;
 				return { item, visualRow: rect.row, visualCol: rect.col };
 			})
 			.filter(
@@ -384,22 +390,23 @@ export default class CompartmentGrid extends Control {
 	}
 
 	onAfterRendering(): void {
-		if (!this._itemNavigation) return;
-		const domRef = this.getDomRef() as HTMLElement | null;
-		if (!domRef) return;
-		const ordered = this._itemsInReadingOrder();
-		const itemDomRefs = ordered
-			.map((s) => s.getDomRef() as HTMLElement | null)
-			.filter((x): x is HTMLElement => x !== null);
-		// Seed iFocusedIndex (the last focused item, else the first): setRootDomRef
-		// then takes the root out of the tab sequence, setItemDomRefs promotes
-		// exactly this item (clamped, -1 when there are no items), and
-		// setFocusedIndex on mousedown / focusin demotes it again.
-		const navigation = this._itemNavigation as unknown as { iFocusedIndex: number };
-		navigation.iFocusedIndex = Math.max(navigation.iFocusedIndex, 0);
-		this._itemNavigation.setRootDomRef(domRef);
-		this._itemNavigation.setItemDomRefs(itemDomRefs);
-		this._itemNavigation.setColumns(this.getColumns(), false);
+		// The renderer writes tabindex="-1" on every item; promote the tab stop.
+		this._applyTabStop();
+	}
+
+	/** The last focused item while it is rendered, else the first item in reading order. */
+	private _getTabStopItem(): CompartmentGridItem | null {
+		if (this._focusedItem?.getDomRef()) return this._focusedItem;
+		return this._itemsInReadingOrder().find((it) => it.getDomRef()) ?? null;
+	}
+
+	/** Gives the tab stop to {@link #_getTabStopItem}'s cell and takes it from every other item. */
+	private _applyTabStop(): void {
+		const stop = this._getTabStopItem()?.getDomRef() ?? null;
+		for (const item of this.getItems()) {
+			const dom = item.getDomRef();
+			dom?.setAttribute("tabindex", dom === stop ? "0" : "-1");
+		}
 	}
 
 	// ------------------------------------------------------------------

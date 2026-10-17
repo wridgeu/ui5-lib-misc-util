@@ -6,6 +6,8 @@
 // CSS Custom Properties:
 //   --ui5MiscUtilCompartmentGrid-borderRadius      Shell border-radius (default: var(--sapElement_BorderCornerRadius))
 //   --ui5MiscUtilCompartmentGrid-borderWidth       Shell border width (default: 1px)
+//   --ui5MiscUtilCompartmentGrid-padding          Shell inner padding (default: 0.25rem)
+//   --ui5MiscUtilCompartmentGrid-gap              Gap between item tiles (default: 0.5rem)
 //   --ui5MiscUtilCompartmentGrid-headerAlign       Header text alignment (default: start)
 //   --ui5MiscUtilCompartmentGrid-headerGap         Gap between the external header and the shell (default: 0.5rem)
 //   --ui5MiscUtilCompartmentGrid-headerPadding     Padding inside the header block above the shell (default: 0)
@@ -87,6 +89,8 @@
 	flex-direction: column;
 	flex: 1 1 auto;
 	min-height: 0;
+	// Contain items (min-height 3rem) when the declared height is smaller than they need.
+	overflow: auto;
 }
 
 .ui5MiscUtilCompartmentGrid__grid {
@@ -122,9 +126,10 @@
 }
 
 .ui5MiscUtilCompartmentGridItem--selected {
-	background: var(--sapSuccessBackground);
-	border-color: var(--sapSuccessBorderColor);
-	outline: 2px solid var(--sapSuccessBorderColor);
+	// Neutral selection look so ValueState colours (declared below, they win) stay unique.
+	background: var(--sapList_SelectionBackgroundColor);
+	border-color: var(--sapSelectedColor);
+	outline: 2px solid var(--sapSelectedColor);
 	outline-offset: -2px;
 }
 
@@ -157,6 +162,16 @@
 		--ui5MiscUtilCompartmentGridItem-focusOutline,
 		var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor)
 	);
+}
+
+// Forced colors strip box-shadow and author colours; a thicker double border keeps
+// the selection visible while the outline stays reserved for focus.
+@media (forced-colors: active) {
+	.ui5MiscUtilCompartmentGridItem--selected {
+		border-color: Highlight;
+		border-style: double;
+		border-width: 3px;
+	}
 }
 
 // Item typography mirrors the outer-header pattern: defaults track the SAP

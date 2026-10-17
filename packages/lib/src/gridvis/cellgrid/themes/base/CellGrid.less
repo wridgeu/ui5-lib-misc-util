@@ -556,8 +556,7 @@
 }
 
 // Resize grip (Issue #58)
-// Anchored at the visual bottom-right corner of the cell. Renders the
-// SAP icon font's `resize-corner` glyph (codepoint U+E24F) so the
+// Renders the SAP icon font's `resize-corner` glyph (codepoint U+E24F) so the
 // affordance reuses Fiori's icon set instead of inventing one. Visible
 // on cell hover and on `:focus-visible`, hidden otherwise; always shown on
 // devices without hover (see the media rule below).
@@ -649,4 +648,58 @@
 
 .ui5MiscUtilCellGridCell--resizeAxisY > .ui5MiscUtilCellGridCell__resizeGrip {
 	cursor: ns-resize;
+}
+
+// Opt-out markers. A lock on a cell that cannot be picked up (movable=false)
+// and a pin on one that a drop cannot displace (displaceable=false). Both are
+// decorative: the aria-describedby hint spans announce the opt-out, so the empty alt
+// text (`/ ""`) keeps the icon glyph out of the accessibility tree.
+// Hooks: -immovableMarker / -nonDisplaceableMarker take `none` to suppress or
+// any content string; -immovableOpacity and -immovableCursor tune the dimming.
+.ui5MiscUtilCellGridCell--immovable {
+	cursor: var(--ui5MiscUtilCellGridCell-immovableCursor, default);
+	opacity: var(--ui5MiscUtilCellGridCell-immovableOpacity, 0.7);
+}
+
+.ui5MiscUtilCellGridCell--immovable::after,
+.ui5MiscUtilCellGridCell--nonDisplaceable::before {
+	position: absolute;
+	top: 0.25rem;
+	font-family: "SAP-icons";
+	font-size: var(--sapFontSmallSize);
+	color: var(--sapContent_IconColor);
+	pointer-events: none;
+}
+
+.ui5MiscUtilCellGridCell--immovable::after {
+	content: ~'var(--ui5MiscUtilCellGridCell-immovableMarker, "\e153") / ""';
+	inset-inline-end: 0.25rem;
+}
+
+.ui5MiscUtilCellGridCell--nonDisplaceable::before {
+	content: ~'var(--ui5MiscUtilCellGridCell-nonDisplaceableMarker, "\e0a0") / ""';
+	inset-inline-end: 0.25rem;
+}
+
+// With both opt-outs the pin stacks under the lock.
+.ui5MiscUtilCellGridCell--immovable.ui5MiscUtilCellGridCell--nonDisplaceable::before {
+	top: 1.5rem;
+}
+
+// Keep titles clear of the markers (one icon column, about 1rem wide).
+.ui5MiscUtilCellGridCell--immovable,
+.ui5MiscUtilCellGridCell--nonDisplaceable {
+	padding-inline-end: ~"calc(var(--ui5MiscUtilCellGridCell-padding, 0.5rem) + 1rem)";
+}
+
+@media (forced-colors: active) {
+	.ui5MiscUtilCellGridCell--immovable {
+		opacity: 1;
+		border-style: dashed;
+	}
+
+	.ui5MiscUtilCellGridCell--immovable::after,
+	.ui5MiscUtilCellGridCell--nonDisplaceable::before {
+		color: CanvasText;
+	}
 }

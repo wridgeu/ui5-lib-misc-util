@@ -408,6 +408,62 @@ QUnit.test(
 );
 
 QUnit.test(
+	"a reuse provider the consumer destroyed is replaced on the next open",
+	(assert: Assert) => {
+		const owner = makeMockOwner();
+		const props = {
+			id: "filterDialog",
+			owner,
+			fragmentName: "Filter",
+			cacheMode: "reuse" as const,
+		};
+
+		const first = reuseManager.open(props);
+		first.destroy();
+		const second = reuseManager.open(props);
+
+		assert.notStrictEqual(second, first, "A destroyed provider is not handed out again");
+		assert.deepEqual(
+			[...internals(reuseManager)._dialogs.values()],
+			[second],
+			"Only the new provider is cached",
+		);
+	},
+);
+
+QUnit.test(
+	"a destroyed provider's late open() rejection keeps its replacement cached",
+	async (assert: Assert) => {
+		const openStub = DialogProvider.prototype.open as sinon.SinonStub;
+		let rejectFirstOpen: (reason: Error) => void = () => undefined;
+		openStub.onFirstCall().returns(
+			new Promise<void>((_resolve, reject) => {
+				rejectFirstOpen = reject;
+			}),
+		);
+		const props = {
+			id: "filterDialog",
+			owner: makeMockOwner(),
+			fragmentName: "Filter",
+			cacheMode: "reuse" as const,
+		};
+
+		const first = reuseManager.open(props);
+		first.destroy();
+		const second = reuseManager.open(props);
+		rejectFirstOpen(new Error("onData failed after destroy"));
+		await Promise.resolve();
+		await Promise.resolve();
+
+		assert.deepEqual(
+			[...internals(reuseManager)._dialogs.values()],
+			[second],
+			"The replacement stays cached",
+		);
+	},
+);
+
+QUnit.test(
 	"a repeat open without cacheMode re-opens a cached reuse provider with the new data",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const openStub = DialogProvider.prototype.open as sinon.SinonStub;
@@ -935,13 +991,17 @@ QUnit.module("DialogManager - openPopover()", {
 	},
 });
 
-QUnit.test("returns IDialogProvider when owner is provided explicitly", (assert: Assert) => {
+QUnit.test("an explicit owner and id win over the derived popover id", (assert: Assert) => {
 	const ctrl = asControl(makeMockControl("btn", null));
-	const provider = openPopoverManager.openPopover(ctrl, "popover content", {
+	openPopoverManager.openPopover(ctrl, "popover content", {
 		owner: makeMockOwner(),
 		id: "myPopover",
 	});
-	assert.ok(provider instanceof DialogProvider, "returns a DialogProvider");
+	assert.deepEqual(
+		[...internals(openPopoverManager)._dialogs.keys()],
+		["viewId--myPopover"],
+		"the provider is keyed by the explicit id scoped to the explicit owner",
+	);
 });
 
 QUnit.test(

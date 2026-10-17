@@ -1,14 +1,11 @@
+import type { Button$PressEvent } from "sap/m/Button";
 import MessageItem from "sap/m/MessageItem";
 import MessagePopover from "sap/m/MessagePopover";
-import type Event from "sap/ui/base/Event";
-import type Control from "sap/ui/core/Control";
 import Messaging from "sap/ui/core/Messaging";
 import Message from "sap/ui/core/message/Message";
 import MessageType from "sap/ui/core/message/MessageType";
 import type View from "sap/ui/core/mvc/View";
 import JSONModel from "sap/ui/model/json/JSONModel";
-import type ODataMetadata from "sap/ui/model/odata/ODataMetadata";
-import ODataMessageParser from "sap/ui/model/odata/ODataMessageParser";
 import V2ODataModel from "sap/ui/model/odata/v2/ODataModel";
 import V4ODataModel from "sap/ui/model/odata/v4/ODataModel";
 import BaseController from "./BaseController";
@@ -39,7 +36,9 @@ const LAYER_C_KEY_V2 = "/WarehouseOrderSet(Warehouse='1710',WarehouseOrder='1000
 // the comment in `onV4LayerC` for the "V4 strips unknown fields" rationale.
 const LAYER_C_URL_V4 = "WarehouseOrder(Warehouse='1710',WarehouseOrder='1000042')";
 
-const CUSTOM_PARSER_KEY_V2 = "/WarehouseOrderSet(Warehouse='1710',WarehouseOrder='1000007')";
+const CUSTOM_HEADER_KEY_V2 = "/WarehouseOrderSet(Warehouse='1710',WarehouseOrder='1000007')";
+// Listed in the v2 model's `bindableResponseHeaders` (manifest.json), lowercase as the model stores it.
+const CUSTOM_HEADER = "x-demo-messages";
 
 const BATCH_TASK_KEY_V2 = "/WarehouseTaskSet(Warehouse='1710',WarehouseTask='2000010')";
 const BATCH_TASK_KEY_V4 = "/WarehouseTask(Warehouse='1710',WarehouseTask='2000010')";
@@ -77,72 +76,6 @@ interface IDispatchedEntry {
 }
 
 /**
- * Minimal ODataMessageParser subclass that forwards to the built-in parser
- * and additionally lifts a non-standard `x-demo-messages` response header
- * into the MessageModel.
- *
- * Matches the parent 5-argument signature exactly: (oResponse, oRequest,
- * mGetEntities, mChangeEntities, bMessageScopeSupported). Aggregated
- * message handling, message scope, and target resolution stay exactly as
- * UI5 ships them.
- *
- * New messages are pushed through `Messaging.updateMessages([], ...)`, the
- * same call `super.parse()` uses for the standard messages: it fires
- * `messageChange` on the registered processor (this parser's model), which
- * `Messaging.addMessages` never does (it only imports into the
- * MessageModel). The demo's `MessageHandler.attachToModel(v2)` already
- * listens on that event, so the lifted header entries flow through the
- * standard display pipeline.
- *
- * Declared inside the controller module so the demo reads top-to-bottom.
- */
-class DemoMessageParser extends ODataMessageParser {
-	public parse(
-		oResponse: object,
-		oRequest: object,
-		mGetEntities?: object,
-		mChangeEntities?: object,
-		bMessageScopeSupported?: boolean,
-	): void {
-		super.parse(oResponse, oRequest, mGetEntities, mChangeEntities, bMessageScopeSupported);
-		const headers = (oResponse as { headers?: Record<string, string> }).headers ?? {};
-		const raw = headers["x-demo-messages"];
-		if (!raw) return;
-		let entries: IDemoHeaderMessage[];
-		try {
-			entries = JSON.parse(raw) as IDemoHeaderMessage[];
-		} catch {
-			return;
-		}
-		if (!Array.isArray(entries) || entries.length === 0) return;
-		const processor = this.getProcessor();
-		const messages = entries.map(
-			(entry) =>
-				new Message({
-					type: mapSeverity(entry.severity),
-					message: entry.text,
-					code: entry.code,
-					processor: processor ?? undefined,
-					persistent: false,
-				}),
-		);
-		Messaging.updateMessages([], messages);
-	}
-}
-
-function buildMessagePopover(): MessagePopover {
-	return new MessagePopover({
-		items: {
-			path: "message>/",
-			template: new MessageItem({
-				type: "{message>type}",
-				title: "{message>message}",
-			}),
-		},
-	});
-}
-
-/**
  * MessagingOData demo controller.
  *
  * Message UX conventions the view commits to, documented here so a reader of
@@ -155,7 +88,7 @@ function buildMessagePopover(): MessagePopover {
  * - A single "Clear messages" button (`onClearMessages`, calling
  *   `Messaging.removeAllMessages()`) is the one supported way to reset the
  *   popover. It lives next to the scenario buttons in each panel.
- * - `DemoMessageParser` and the Layer C handlers push `persistent: false`
+ * - The custom-header and Layer C handlers push `persistent: false`
  *   Messages. A model only flushes messages its own parser propagated, so
  *   these synthesized entries stay in the MessageModel until "Clear
  *   messages": repeated presses add rows, and `attachToModel`'s dedupe skips
@@ -164,8 +97,7 @@ function buildMessagePopover(): MessagePopover {
  * @namespace demo.util.app.controller
  */
 export default class MessagingOData extends BaseController {
-	private _v2Popover?: MessagePopover;
-	private _v4Popover?: MessagePopover;
+	private _messagePopover?: MessagePopover;
 	private _dispatchedModel = new JSONModel({ messages: [] as IDispatchedEntry[] });
 	private _dispatchedDialogOpen = false;
 	private _v2Dispatch!: V2ODataModel;
@@ -176,7 +108,6 @@ export default class MessagingOData extends BaseController {
 		// v2 and v4 are manifest-declared and component-scoped. Component.init
 		// already subscribed MessageHandler to both so error envelopes surface
 		// through the standard display pipeline without per-controller wiring.
-		const v2 = this.getOwnerComponent().getModel("v2") as V2ODataModel;
 		this._v2Dispatch = new V2ODataModel({
 			serviceUrl: V2_DISPATCH_SERVICE_URL,
 			useBatch: true,
@@ -189,10 +120,6 @@ export default class MessagingOData extends BaseController {
 		view.setModel(this._v4Dispatch, "v4dispatch");
 		view.setModel(new JSONModel({ quantity: 10 }), "validation");
 
-		// `sap.ui5.handleValidation: true` in manifest.json wires the
-		// ControlMessageProcessor and registers this component's views with
-		// the Messaging service, so no manual register calls are needed.
-
 		// dedupe off: a repeated failed PATCH returns the same messages, and each
 		// press must reopen the dialog.
 		const handler = this.getOwnerComponent().getMessageHandler();
@@ -204,21 +131,6 @@ export default class MessagingOData extends BaseController {
 			dedupe: false,
 			dispatcher: (messages: Message[]) => this._dispatchToDialog(messages),
 		});
-
-		// Install the custom parser AFTER attachToModel so the parser's
-		// Messaging.updateMessages push reaches the already-subscribed
-		// messageChange listener.
-		//
-		// ODataMessageParser needs (serviceUrl, metadata, persistTechnical)
-		// to compute message targets via ODataMetadata._getEntitySetByPath.
-		// oMetadata is set synchronously by the V2 model constructor.
-		const { oMetadata } = v2 as unknown as { oMetadata: ODataMetadata };
-		const parser = new DemoMessageParser(v2.getServiceUrl(), oMetadata, false);
-		// setMessageParser exists on the V2 model runtime but is absent from
-		// the 1.140 public .d.ts.
-		(v2 as unknown as { setMessageParser(p: ODataMessageParser): unknown }).setMessageParser(
-			parser,
-		);
 	}
 
 	public onExit(): void {
@@ -331,15 +243,24 @@ export default class MessagingOData extends BaseController {
 	}
 
 	/**
-	 * Reads key 1000007, whose mock handler stamps an `x-demo-messages`
-	 * response header. The custom `DemoMessageParser` installed in
-	 * `onInit` lifts the header entries into the MessageModel; the
-	 * attachToModel subscription then surfaces them through the standard
-	 * display pipeline.
+	 * Reads key 1000007, whose mock handler stamps a non-standard
+	 * `x-demo-messages` response header. The v2 model lists it in
+	 * `bindableResponseHeaders`, so it lands at the entity's
+	 * `__metadata/headers`; the entries are pushed via
+	 * `Messaging.updateMessages` with v2 as processor, which the
+	 * attachToModel subscription surfaces like any other v2 message.
 	 */
-	public onV2CustomParser(): void {
+	public onV2CustomHeader(): void {
 		const v2 = this.getView()!.getModel("v2") as V2ODataModel;
-		v2.read(CUSTOM_PARSER_KEY_V2, {});
+		v2.read(CUSTOM_HEADER_KEY_V2, {
+			success: () => {
+				const raw = v2.getProperty(
+					`${CUSTOM_HEADER_KEY_V2}/__metadata/headers/${CUSTOM_HEADER}`,
+				) as string | undefined;
+				const messages = headerMessages(raw, v2);
+				if (messages.length > 0) Messaging.updateMessages([], messages);
+			},
+		});
 	}
 
 	// ---------------------------------------------------------------------------
@@ -486,20 +407,18 @@ export default class MessagingOData extends BaseController {
 	// Popovers + nav
 	// ---------------------------------------------------------------------------
 
-	public onOpenV2Popover(event: Event): void {
-		if (!this._v2Popover) {
-			this._v2Popover = buildMessagePopover();
-			this.getView()!.addDependent(this._v2Popover);
+	/** One popover for both panels: both list every message in `message>/`. */
+	public onOpenMessagePopover(event: Button$PressEvent): void {
+		if (!this._messagePopover) {
+			this._messagePopover = new MessagePopover({
+				items: {
+					path: "message>/",
+					template: new MessageItem({ type: "{message>type}", title: "{message>message}" }),
+				},
+			});
+			this.getView()!.addDependent(this._messagePopover);
 		}
-		this._v2Popover.toggle(event.getSource<Control>());
-	}
-
-	public onOpenV4Popover(event: Event): void {
-		if (!this._v4Popover) {
-			this._v4Popover = buildMessagePopover();
-			this.getView()!.addDependent(this._v4Popover);
-		}
-		this._v4Popover.toggle(event.getSource<Control>());
+		this._messagePopover.toggle(event.getSource());
 	}
 
 	public onClearMessages(): void {
@@ -515,6 +434,28 @@ export default class MessagingOData extends BaseController {
 		const count = messages?.length ?? 0;
 		return count > 0 ? String(count) : "";
 	}
+}
+
+/** The `x-demo-messages` header value (a JSON list) as Messages owned by `processor`. */
+function headerMessages(raw: string | undefined, processor: V2ODataModel): Message[] {
+	if (!raw) return [];
+	let entries: unknown;
+	try {
+		entries = JSON.parse(raw);
+	} catch {
+		return [];
+	}
+	if (!Array.isArray(entries)) return [];
+	return (entries as IDemoHeaderMessage[]).map(
+		(entry) =>
+			new Message({
+				type: mapSeverity(entry.severity),
+				message: entry.text,
+				code: entry.code,
+				processor,
+				persistent: false,
+			}),
+	);
 }
 
 function mapSeverity(severity: string): MessageType {

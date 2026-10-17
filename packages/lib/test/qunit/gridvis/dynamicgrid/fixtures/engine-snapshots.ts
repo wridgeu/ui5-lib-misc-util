@@ -3,8 +3,8 @@
  * Engine snapshot goldens for GridEngine.calculateLayout.
  *
  * Source of truth for the snapshot QUnit suite. Regenerated from the
- * current engine via `npm run test:regen-snapshots` (script lands in a
- * later task); only do that when the engine changes intentionally.
+ * current engine via `npm run test:regen-snapshots`; only do that when the
+ * engine changes intentionally.
  *
  * Fixtures live in a .ts module (rather than .json) because the UI5 AMD
  * loader loads the module synchronously alongside the engine under test,
@@ -43,9 +43,8 @@ export interface SnapshotFixtureLayout {
 export interface SnapshotFixtureExpected {
 	gridX: number;
 	gridY: number;
-	// Optional in expected because the engine preserves the input item's
-	// shape: items that omit spanX/spanY will report `spanX: null` from the
-	// `it.spanX ?? null` collapse in the test.
+	// Phase 0 writes the normalised span onto every item with a valid position; an item
+	// rejected for an invalid position that omitted spanX/spanY reports `null` via `?? null`.
 	spanX: number | null;
 	spanY: number | null;
 	layout: SnapshotFixtureLayout | null;

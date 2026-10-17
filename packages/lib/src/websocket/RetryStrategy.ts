@@ -77,21 +77,25 @@ export default class RetryStrategy extends EventProvider {
 
 		this._currentDelay = Math.min(this._currentDelay * 2, this._maxDelay);
 
-		this._timeoutHandle = setTimeout(fn, delay);
+		this.cancel();
+		this._timeoutHandle = setTimeout(() => {
+			this._timeoutHandle = null;
+			fn();
+		}, delay);
 		this.fireEvent("scheduled", { attempt: this._attempts, delay });
 		return true;
 	}
 
 	/**
 	 * Resets delay and attempt counter to initial values and clears any pending
-	 * timeout. Fires the "reset" event only if there was state to reset (pending
-	 * attempts or a queued timeout). Calling reset() on an already-idle strategy
-	 * is a silent no-op so consumers wired to the event see transitions, not
+	 * timeout. Fires the "reset" event only if attempts were pending (a timeout
+	 * exists only then). Calling reset() on an already-idle strategy is a
+	 * silent no-op so consumers wired to the event see transitions, not
 	 * redundant firings.
 	 */
 	public reset(): void {
 		if (this._destroyed) return;
-		const hadState = this._attempts > 0 || this._timeoutHandle !== null;
+		const hadState = this._attempts > 0;
 		this.cancel();
 		this._attempts = 0;
 		this._currentDelay = this._initialDelay;

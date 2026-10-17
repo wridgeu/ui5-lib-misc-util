@@ -14,7 +14,6 @@ import Fragment from "sap/ui/core/Fragment";
 // ---------------------------------------------------------------------
 
 interface AbstractDialogControllerInternals {
-	fragmentId: string;
 	fireDialogEvent(
 		control: Control,
 		options: { eventId: string; parameters?: Record<string, unknown> },
@@ -39,32 +38,16 @@ const ConcreteController = AbstractDialogController.extend("test.ConcreteDialogC
 // ============================================================
 QUnit.module("AbstractDialogController");
 
-QUnit.test("setOwnerComponent and getOwnerComponent", (assert: Assert) => {
-	const ctrl = new ConcreteController();
-	const mockComponent = { getId: () => "testComponent" } as unknown as Component;
+QUnit.test(
+	"getOwnerComponent returns the stored component on a controller without a view",
+	(assert: Assert) => {
+		const ctrl = new ConcreteController();
+		const mockComponent = { getId: () => "testComponent" } as unknown as Component;
 
-	ctrl.setOwnerComponent(mockComponent);
-	assert.strictEqual(ctrl.getOwnerComponent(), mockComponent, "Component stored and retrieved");
-});
-
-QUnit.test("setFragmentId stores fragment ID", (assert: Assert) => {
-	const ctrl = new ConcreteController();
-	ctrl.setFragmentId("myFragment");
-	assert.strictEqual(internals(ctrl).fragmentId, "myFragment", "Fragment ID stored");
-});
-
-QUnit.test("setRootControl and getRootControl", (assert: Assert) => {
-	const ctrl = new ConcreteController();
-
-	assert.strictEqual(ctrl.getRootControl(), undefined, "undefined before setRootControl");
-
-	const mockControl = { getId: () => "rootCtrl" } as unknown as Control;
-	ctrl.setRootControl(mockControl);
-	assert.strictEqual(ctrl.getRootControl(), mockControl, "returns the root control after set");
-
-	ctrl.setRootControl(undefined);
-	assert.strictEqual(ctrl.getRootControl(), undefined, "undefined after clearing");
-});
+		ctrl.setOwnerComponent(mockComponent);
+		assert.strictEqual(ctrl.getOwnerComponent(), mockComponent, "Component stored and retrieved");
+	},
+);
 
 QUnit.test("fireDialogEvent delegates to control.fireEvent", (assert: Assert) => {
 	const ctrl = new ConcreteController();
@@ -105,6 +88,8 @@ QUnit.test(
 		this.controls.push(dialog);
 		ctrl.setRootControl(dialog);
 		assert.strictEqual(ctrl.getRootControl(Dialog), dialog, "returns the matching root control");
+		ctrl.setRootControl(undefined);
+		assert.strictEqual(ctrl.getRootControl(Dialog), undefined, "undefined after clearing");
 
 		// @ts-expect-error - a bare type argument is the unchecked generic #122 removed
 		ctrl.getRootControl<Dialog>();

@@ -446,3 +446,57 @@
 .ui5MiscUtilBasicCellGridCell--sharp {
 	border-radius: 0;
 }
+
+// Opt-out markers. A lock on a cell that cannot be picked up (movable=false)
+// and a pin on one that a drop cannot displace (displaceable=false). Both are
+// decorative: the aria-describedby hint spans announce the opt-out, so the empty alt
+// text (`/ ""`) keeps the icon glyph out of the accessibility tree.
+// Hooks: -immovableMarker / -nonDisplaceableMarker take `none` to suppress or
+// any content string; -immovableOpacity and -immovableCursor tune the dimming.
+.ui5MiscUtilBasicCellGridCell--immovable {
+	cursor: var(--ui5MiscUtilBasicCellGridCell-immovableCursor, default);
+	opacity: var(--ui5MiscUtilBasicCellGridCell-immovableOpacity, 0.7);
+}
+
+.ui5MiscUtilBasicCellGridCell--immovable::after,
+.ui5MiscUtilBasicCellGridCell--nonDisplaceable::before {
+	position: absolute;
+	top: 0.25rem;
+	font-family: "SAP-icons";
+	font-size: var(--sapFontSmallSize);
+	color: var(--sapContent_IconColor);
+	pointer-events: none;
+}
+
+.ui5MiscUtilBasicCellGridCell--immovable::after {
+	content: ~'var(--ui5MiscUtilBasicCellGridCell-immovableMarker, "\e153") / ""';
+	inset-inline-end: 0.25rem;
+}
+
+.ui5MiscUtilBasicCellGridCell--nonDisplaceable::before {
+	content: ~'var(--ui5MiscUtilBasicCellGridCell-nonDisplaceableMarker, "\e0a0") / ""';
+	inset-inline-end: 0.25rem;
+}
+
+// With both opt-outs the pin stacks under the lock.
+.ui5MiscUtilBasicCellGridCell--immovable.ui5MiscUtilBasicCellGridCell--nonDisplaceable::before {
+	top: 1.5rem;
+}
+
+// Keep titles clear of the markers (one icon column, about 1rem wide).
+.ui5MiscUtilBasicCellGridCell--immovable,
+.ui5MiscUtilBasicCellGridCell--nonDisplaceable {
+	padding-inline-end: ~"calc(var(--ui5MiscUtilBasicCellGridCell-padding, 0.5rem) + 1rem)";
+}
+
+@media (forced-colors: active) {
+	.ui5MiscUtilBasicCellGridCell--immovable {
+		opacity: 1;
+		border-style: dashed;
+	}
+
+	.ui5MiscUtilBasicCellGridCell--immovable::after,
+	.ui5MiscUtilBasicCellGridCell--nonDisplaceable::before {
+		color: CanvasText;
+	}
+}

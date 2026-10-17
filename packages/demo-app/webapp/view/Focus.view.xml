@@ -1,27 +1,62 @@
 <mvc:View controllerName="demo.util.app.controller.Focus"
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core">
-	<Page id="focusPage" title="Focus Handler Demo" showNavButton="true" navButtonPress=".onNavBack">
+	<Page id="focusPage" title="{i18n>focus.focusHandlerDemo}" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
-				<Title text="FocusHandler Demo" level="H3" class="sapUiSmallMarginBottom" />
-				<Text text="Demonstrates queued focus (last call wins) and forced focus." class="sapUiSmallMarginBottom" />
+				<Text text="{i18n>focus.subtitle}" class="sapUiSmallMarginBottom" />
+				<MessageStrip text="{i18n>focus.intro}" showIcon="true" class="sapUiSmallMarginBottom" />
+				<VBox class="sapUiSmallMarginBottom">
+					<Text text="{i18n>focus.step1}" />
+					<Text text="{i18n>focus.step2}" />
+					<Text text="{i18n>focus.step3}" />
+				</VBox>
 
-				<Panel headerText="Configuration" class="sapUiSmallMarginBottom">
+				<Panel headerText="{i18n>focus.scenarios}" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiSmallMargin">
-						<HBox alignItems="Center" class="sapUiSmallMarginBottom">
+						<HBox alignItems="Center" wrap="Wrap" class="sapUiTinyMarginBottom">
+							<Button text="{i18n>focus.lastWins}" press=".onQueueFocus" class="sapUiSmallMarginEnd" />
+							<Button id="queueFocusInfoBtn" icon="sap-icon://hint" tooltip="{i18n>focus.hintQueue}" type="Transparent" press=".onQueueFocusInfoPress" class="sapUiNoMarginBegin" />
+						</HBox>
+						<Text text="{i18n>focus.lastWinsDesc}" class="sapUiSmallMarginBottom" />
+						<HBox alignItems="Center" wrap="Wrap" class="sapUiTinyMarginBottom">
+							<Button text="{i18n>focus.forceBeatsDelay}" press=".onForceFocus" class="sapUiSmallMarginEnd" />
+							<Button id="forceInfoBtn" icon="sap-icon://hint" tooltip="{i18n>focus.hintForce}" type="Transparent" press=".onForceInfoPress" class="sapUiNoMarginBegin" />
+						</HBox>
+						<Text text="{i18n>focus.forceBeatsDelayDesc}" class="sapUiSmallMarginBottom" />
+						<Button text="{i18n>focus.queueClear}" press=".onQueueThenClear" class="sapUiTinyMarginBottom" />
+						<Text text="{i18n>focus.queueClearDesc}" class="sapUiSmallMarginBottom" />
+						<Button text="{i18n>focus.clearFocus}" press=".onClearFocus" class="sapUiTinyMarginBottom" />
+					</VBox>
+				</Panel>
+
+				<HBox alignItems="Center" wrap="Wrap" class="sapUiTinyMarginBottom">
+					<Label text="{i18n>focus.currentlyFocused}" class="sapUiTinyMarginEnd" />
+					<Text text="{playground>/currentlyFocused}" class="sapUiSmallMarginEnd" />
+					<Text text="{playground>/pendingText}" />
+				</HBox>
+				<Toolbar>
+					<CheckBox wrapping="true" text="{i18n>focus.hideButtonFocus}" selected="{playground>/hideButtonFocus}" />
+					<ToolbarSpacer />
+					<Button id="clearLogBtn" text="{i18n>focus.clearLog}" press=".onClearLog" />
+				</Toolbar>
+				<core:Fragment fragmentName="demo.util.app.fragment.EventLog" type="XML" />
+
+				<Panel headerText="{i18n>focus.playground}" class="sapUiSmallMarginTop sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMargin">
+						<HBox alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">
 							<VBox class="sapUiSmallMarginEnd">
-								<Label text="Target Input" labelFor="targetInputSelect" />
+								<Label text="{i18n>focus.targetInput}" labelFor="targetInputSelect" />
 								<Select id="targetInputSelect" selectedKey="{playground>/targetInput}">
 									<items>
-										<core:Item key="input1" text="Input 1" />
-										<core:Item key="input2" text="Input 2" />
-										<core:Item key="input3" text="Input 3" />
+										<core:Item key="input1" text="{i18n>focus.input1_2}" />
+										<core:Item key="input2" text="{i18n>focus.input2_2}" />
+										<core:Item key="input3" text="{i18n>focus.input3_2}" />
 									</items>
 								</Select>
 							</VBox>
 							<VBox class="sapUiSmallMarginEnd">
-								<Label text="Delay (ms)" labelFor="delayStepInput" />
+								<Label text="{i18n>focus.delayMs}" labelFor="delayStepInput" />
 								<StepInput
 									id="delayStepInput"
 									value="{playground>/delayMs}"
@@ -31,54 +66,76 @@
 									width="9rem" />
 							</VBox>
 						</HBox>
-						<HBox>
-							<Button text="Set Focus" press=".onSetFocus" type="Emphasized" class="sapUiSmallMarginEnd" />
-							<Button text="Force Focus" press=".onForceToTarget" class="sapUiSmallMarginEnd" />
+						<HBox wrap="Wrap">
+							<Button text="{i18n>focus.setFocus}" press=".onSetFocus" type="Emphasized" class="sapUiSmallMarginEnd" />
+							<Button text="{i18n>focus.forceFocus}" press=".onForceToTarget" class="sapUiSmallMarginEnd" />
 						</HBox>
 					</VBox>
 				</Panel>
 
-				<Panel headerText="Inputs" class="sapUiSmallMarginBottom">
+				<Panel headerText="{i18n>focus.inputs}" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiSmallMargin">
-						<Input id="input1" placeholder="Input 1" class="sapUiSmallMarginBottom" />
-						<Input id="input2" placeholder="Input 2" class="sapUiSmallMarginBottom" />
-						<Input id="input3" placeholder="Input 3" class="sapUiSmallMarginBottom" />
+						<Label text="{i18n>focus.input1}" labelFor="input1" />
+						<Input id="input1" placeholder="{i18n>focus.input1_2}" class="sapUiSmallMarginBottom demoFocusRing" />
+						<Label text="{i18n>focus.input2}" labelFor="input2" />
+						<Input id="input2" placeholder="{i18n>focus.input2_2}" class="sapUiSmallMarginBottom demoFocusRing" />
+						<Label text="{i18n>focus.input3}" labelFor="input3" />
+						<Input id="input3" placeholder="{i18n>focus.input3_2}" value="{i18n>focus.input3Value}" class="sapUiSmallMarginBottom demoFocusRing" />
 					</VBox>
 				</Panel>
 
-				<Panel headerText="Quick Actions" class="sapUiSmallMarginBottom">
+				<Panel headerText="{i18n>focus.advanced}" expandable="true" expanded="false" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiSmallMargin">
-						<HBox alignItems="Center" wrap="Wrap">
-							<HBox alignItems="Center" class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
-								<Button text="Queue Focus to Input 1, then 3" press=".onQueueFocus" />
-								<Button id="queueFocusInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onQueueFocusInfoPress" class="sapUiNoMarginBegin" />
-							</HBox>
-							<HBox alignItems="Center" class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
-								<Button text="Queue Input 1 (delayed), then Force Input 2" press=".onForceFocus" />
-								<Button id="forceInfoBtn" icon="sap-icon://hint" type="Transparent" press=".onForceInfoPress" class="sapUiNoMarginBegin" />
-							</HBox>
-							<Button text="Clear Focus" press=".onClearFocus" class="sapUiTinyMarginBottom" />
+						<HBox wrap="Wrap" class="sapUiTinyMarginBottom">
+							<Button text="{i18n>focus.createInput4}" press=".onCreateInput4" class="sapUiSmallMarginEnd" />
+							<Button text="{i18n>focus.createInput4Delay}" press=".onCreateInput4">
+								<customData>
+									<core:CustomData key="withDelay" value="true" />
+								</customData>
+							</Button>
 						</HBox>
+						<Text text="{i18n>focus.createInput4Desc}" class="sapUiTinyMarginBottom" />
+						<Label text="{i18n>focus.input4}" labelFor="input4" visible="{playground>/input4Visible}" />
+						<Input id="input4" placeholder="{i18n>focus.input4_2}" visible="{playground>/input4Visible}" class="sapUiSmallMarginBottom demoFocusRing" />
+
+						<Button text="{i18n>focus.busy}" press=".onBusyThenSet" class="sapUiTinyMarginBottom" />
+						<Text text="{i18n>focus.busyDesc}" class="sapUiTinyMarginBottom" />
+						<VBox busy="{playground>/busy}" class="sapUiSmallMarginBottom">
+							<Label text="{i18n>focus.busyInput}" labelFor="busyInput" />
+							<Input id="busyInput" class="demoFocusRing" />
+						</VBox>
+
+						<Button text="{i18n>focus.openDialog}" press=".onOpenDialog" class="sapUiTinyMarginBottom" />
+						<Text text="{i18n>focus.openDialogDesc}" class="sapUiSmallMarginBottom" />
+
+						<Button text="{i18n>focus.focusButton}" press=".onFocusButton" class="sapUiTinyMarginBottom" />
+						<Text text="{i18n>focus.focusButtonDesc}" />
 					</VBox>
 				</Panel>
-
-				<Text text="Currently focused: {playground>/currentlyFocused}" class="sapUiSmallMarginBottom" />
-				<core:Fragment fragmentName="demo.util.app.fragment.EventLog" type="XML" />
 			</VBox>
 		</content>
 		<dependents>
-			<Popover id="queueFocusInfoPopover" title="Queue Focus: last wins" placement="Bottom">
+			<Popover id="queueFocusInfoPopover" title="{i18n>focus.queueFocusLastWins}" placement="Auto">
 				<VBox class="sapUiSmallMargin" width="24rem">
-					<Text text="FocusHandler.set() collapses multiple focus requests in the same tick into a single commit using last-wins semantics. Calling set('input1') then set('input3') back-to-back: the second call cancels the first timer and starts a new one. Only input3 receives focus when the timer fires; input1 is never focused." />
-					<Text class="sapUiTinyMarginTop" text="The timer fires at the end of the current event-loop tick, so the collapse is invisible." />
+					<Text text="{i18n>focus.focusHandlerSetCollapsesMultipleFocus}" />
+					<Text class="sapUiTinyMarginTop" text="{i18n>focus.theTimerFiresAtThe}" />
 				</VBox>
 			</Popover>
-			<Popover id="forceInfoPopover" title="Force preempts pending set()" placement="Bottom">
+			<Popover id="forceInfoPopover" title="{i18n>focus.forcePreemptsPendingSet}" placement="Auto">
 				<VBox class="sapUiSmallMargin" width="22rem">
 					<Text text="Calls set('input1', \{ delay: 1000 \}), which queues focus with a 1 second delay, then immediately calls force('input2'). Input 2 receives focus right away, and the queued Input 1 focus never fires." />
-					<Text class="sapUiTinyMarginTop" text="force() is the documented escape hatch: it cancels any pending set() timer, clears the focus stack, and applies focus immediately. A subsequent set() after force() queues normally. Watch the event log after pressing the button to confirm only the focus change for Input 2 is reported." />
+					<Text class="sapUiTinyMarginTop" text="{i18n>focus.forceIsTheDocumentedEscape}" />
 				</VBox>
 			</Popover>
+			<Dialog id="focusDialog" title="{i18n>focus.dialogTitle}" afterOpen=".onDialogAfterOpen">
+				<VBox class="sapUiSmallMargin">
+					<Label text="{i18n>focus.dialogInput}" labelFor="dialogInput" />
+					<Input id="dialogInput" class="demoFocusRing" />
+				</VBox>
+				<endButton>
+					<Button text="{i18n>focus.dialogClose}" press=".onDialogClosePress" />
+				</endButton>
+			</Dialog>
 		</dependents>
 	</Page>
 </mvc:View>

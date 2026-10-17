@@ -1,5 +1,7 @@
 import MessageToast from "sap/m/MessageToast";
+import type { CheckBox$SelectEvent } from "sap/m/CheckBox";
 import type { Select$ChangeEvent } from "sap/m/Select";
+import type Control from "sap/ui/core/Control";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import type { CompartmentGrid$ItemPressEvent } from "ui5/misc/util/gridvis/compartmentgrid/CompartmentGrid";
 import BaseController from "./BaseController";
@@ -200,25 +202,141 @@ export default class GridvisCompartmentGrid extends BaseController {
 				},
 			],
 		},
-	];
-
-	public onInit(): void {
-		const playgroundModel = new JSONModel({
-			title: "HU-001",
-			subtitle: "",
-			scenario: "0",
+		{
+			name: "Custom states",
 			columns: 2,
 			rows: 2,
-			startCorner: "TopLeft",
-			cornerShape: "Rounded",
-			// Shared CompartmentGrid dimensions applied to both the generic and the EWM
-			// variant, so visitors can see how sizing affects content wrapping
-			// and the concentric-corner effect across both demos.
-			width: "30rem",
-			height: "20rem",
-			selectedKey: "",
-			eventLog: "",
-		});
+			items: [
+				{
+					key: "c1",
+					logPos: 11,
+					columnSpan: 1,
+					rowSpan: 1,
+					title: "Bin 1",
+					subtitle: "picked",
+					state: "picked",
+				},
+				{
+					key: "c2",
+					logPos: 12,
+					columnSpan: 1,
+					rowSpan: 1,
+					title: "Bin 2",
+					subtitle: "no CSS rule",
+					state: "unstyled",
+				},
+				{
+					key: "c3",
+					logPos: 21,
+					columnSpan: 1,
+					rowSpan: 1,
+					title: "Bin 3",
+					subtitle: "success",
+					state: "success",
+				},
+				{
+					key: "c4",
+					logPos: 22,
+					columnSpan: 1,
+					rowSpan: 1,
+					title: "Bin 4",
+					subtitle: "",
+					state: "",
+				},
+			],
+		},
+		{
+			name: "Bad data (see console)",
+			columns: 2,
+			rows: 2,
+			items: [
+				{
+					key: "b1",
+					logPos: 11,
+					columnSpan: 1,
+					rowSpan: 1,
+					title: "Valid",
+					subtitle: "11",
+					state: "success",
+				},
+				{
+					key: "b2",
+					logPos: 11,
+					columnSpan: 1,
+					rowSpan: 1,
+					title: "Overlap",
+					subtitle: "also 11",
+					state: "warning",
+				},
+				{
+					key: "b3",
+					logPos: 5,
+					columnSpan: 1,
+					rowSpan: 1,
+					title: "Bad logPos",
+					subtitle: "5",
+					state: "error",
+				},
+				{
+					key: "b4",
+					logPos: 99,
+					columnSpan: 1,
+					rowSpan: 1,
+					title: "Out of range",
+					subtitle: "99",
+					state: "error",
+				},
+			],
+		},
+		{
+			name: "Tall and wide (arrow navigation)",
+			columns: 3,
+			rows: 3,
+			items: [
+				{
+					key: "t1",
+					logPos: 11,
+					columnSpan: 2,
+					rowSpan: 2,
+					title: "2x2",
+					subtitle: "",
+					state: "success",
+				},
+				{
+					key: "t2",
+					logPos: 13,
+					columnSpan: 1,
+					rowSpan: 2,
+					title: "Tall",
+					subtitle: "rowSpan 2",
+					state: "information",
+				},
+				{ key: "t3", logPos: 31, columnSpan: 1, rowSpan: 1, title: "C1", subtitle: "", state: "" },
+				{ key: "t4", logPos: 32, columnSpan: 1, rowSpan: 1, title: "C2", subtitle: "", state: "" },
+				{ key: "t5", logPos: 33, columnSpan: 1, rowSpan: 1, title: "C3", subtitle: "", state: "" },
+			],
+		},
+	];
+
+	private static readonly PLAYGROUND_DEFAULTS = {
+		title: "HU-001",
+		subtitle: "",
+		headerTextAlign: "Begin",
+		vetoSelection: false,
+		scenario: "0",
+		columns: 2,
+		rows: 2,
+		startCorner: "TopLeft",
+		cornerShape: "Rounded",
+		// Shared by the generic and the EWM grid, so sizing effects show on both.
+		width: "30rem",
+		height: "20rem",
+		selectedKey: "",
+		eventLog: "",
+	};
+
+	public onInit(): void {
+		const playgroundModel = new JSONModel({ ...GridvisCompartmentGrid.PLAYGROUND_DEFAULTS });
 		this.getView()!.setModel(playgroundModel, "playground");
 
 		const compartmentGridModel = new JSONModel({
@@ -234,6 +352,10 @@ export default class GridvisCompartmentGrid extends BaseController {
 			{
 				keys: "<span><kbd>Enter</kbd> / <kbd>Space</kbd></span>",
 				description: "Press focused item",
+			},
+			{
+				keys: "<span><kbd>Enter</kbd> / <kbd>Space</kbd> on the selected item</span>",
+				description: "Deselect it",
 			},
 			{
 				keys: "<span><kbd>Home</kbd> / <kbd>End</kbd></span>",
@@ -266,20 +388,12 @@ export default class GridvisCompartmentGrid extends BaseController {
 
 	public onResetToDefaults(): void {
 		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
-		playgroundModel.setProperty("/scenario", "0");
-		playgroundModel.setProperty("/columns", 2);
-		playgroundModel.setProperty("/rows", 2);
-		playgroundModel.setProperty("/startCorner", "TopLeft");
-		playgroundModel.setProperty("/cornerShape", "Rounded");
-		playgroundModel.setProperty("/width", "30rem");
-		playgroundModel.setProperty("/height", "20rem");
-		playgroundModel.setProperty("/selectedKey", "");
-		playgroundModel.setProperty("/title", "HU-001");
-		playgroundModel.setProperty("/subtitle", "");
-		playgroundModel.setProperty("/eventLog", "");
+		playgroundModel.setData({ ...GridvisCompartmentGrid.PLAYGROUND_DEFAULTS }, true);
 
 		const compartmentGridModel = this.getView()!.getModel("compartmentgrid") as JSONModel;
 		compartmentGridModel.setProperty("/items", GridvisCompartmentGrid.DEFAULT_ITEMS);
+
+		(this.getView()!.getModel("ewm") as JSONModel).setProperty("/selectedKey", "");
 
 		this.logEvent("Playground reset to defaults");
 	}
@@ -290,9 +404,41 @@ export default class GridvisCompartmentGrid extends BaseController {
 		this.logEvent(`Corner shape changed to: ${selectedItem.getKey()}`);
 	}
 
+	public onThemedToggle(event: CheckBox$SelectEvent): void {
+		const selected = event.getParameter("selected") ?? false;
+		for (const id of ["demo-compartmentgrid-generic", "demo-compartmentgrid-ewm"]) {
+			(this.byId(id) as Control | undefined)?.toggleStyleClass(
+				"demoCompartmentGridThemed",
+				selected,
+			);
+		}
+	}
+
+	/** "Title (key)" for a known key, the bare key otherwise, `noneText` when nothing is selected. */
+	public formatSelected(
+		key?: string,
+		noneText?: string,
+		items?: { key?: string; huident?: string; title?: string }[],
+	): string {
+		if (!key) return noneText ?? "";
+		const title = items?.find((i) => (i.key ?? i.huident) === key)?.title;
+		return title && title !== key ? `${title} (${key})` : key;
+	}
+
+	/** The newest entry of the newline-separated event log. */
+	public formatLastEvent(log?: string): string {
+		return log?.split("\n", 1)[0] ?? "";
+	}
+
 	public onItemPress(event: CompartmentGrid$ItemPressEvent): void {
 		const key = event.getParameter("key");
 		const item = event.getParameter("item");
+		const playgroundModel = this.getView()!.getModel("playground") as JSONModel;
+		if (playgroundModel.getProperty("/vetoSelection") && item?.getState() === "error") {
+			event.preventDefault();
+			this.logEvent(`Item press vetoed: ${key} (state error)`);
+			return;
+		}
 		const selectionChanged = event.getParameter("selectionChanged");
 		const previousSelectedKey = event.getParameter("previousSelectedKey");
 		const label = item?.getTitle() || key;

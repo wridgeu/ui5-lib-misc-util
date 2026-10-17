@@ -73,8 +73,6 @@ declare module "./ScannerInput" {
         value inside the window. Useful when a scanner profile injects
         redundant Enter suffixes or a user holds the trigger and the
         consumer does not want to implement its own idempotency.
-        Implemented via UI5's internal
-        `sap/base/util/restricted/_debounce`.
          */
         debounceMs?: number | PropertyBindingInfo | `{${string}}`;
 
@@ -268,8 +266,6 @@ declare module "./ScannerInput" {
         value inside the window. Useful when a scanner profile injects
         redundant Enter suffixes or a user holds the trigger and the
         consumer does not want to implement its own idempotency.
-        Implemented via UI5's internal
-        `sap/base/util/restricted/_debounce`.
          *
          * Default value is: 0
          * @returns Value of property "debounceMs"
@@ -288,8 +284,6 @@ declare module "./ScannerInput" {
         value inside the window. Useful when a scanner profile injects
         redundant Enter suffixes or a user holds the trigger and the
         consumer does not want to implement its own idempotency.
-        Implemented via UI5's internal
-        `sap/base/util/restricted/_debounce`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

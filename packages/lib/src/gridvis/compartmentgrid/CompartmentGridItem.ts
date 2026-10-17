@@ -14,6 +14,16 @@ import Element, { type MetadataOptions } from "sap/ui/core/Element";
  * @since 0.1.0
  */
 export default class CompartmentGridItem extends Element {
+	/**
+	 * Constructs a new CompartmentGridItem. Delegates to `sap.ui.core.Element`; use the
+	 * {@link $CompartmentGridItemSettings} interface for the settings shape.
+	 */
+	constructor(idOrSettings?: string | $CompartmentGridItemSettings);
+	constructor(id?: string, settings?: $CompartmentGridItemSettings);
+	constructor(id?: string, settings?: $CompartmentGridItemSettings) {
+		super(id, settings);
+	}
+
 	static readonly metadata: MetadataOptions = {
 		library: "ui5.misc.util",
 		properties: {

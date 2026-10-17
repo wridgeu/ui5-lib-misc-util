@@ -18,12 +18,14 @@ This guide covers how to lift one or more modules out of `ui5-lib-misc-util` for
 
 Each non-`gridvis` module (`dialog`, `messaging`, `messageBoxSequencer`, `websocket`, `odata`, `focus`, `scanner`) is fully self-contained. Its source tree has zero imports of other modules in this library, so extracting it means copying one directory. Inside `odata`, both helpers import `Parser`, `ParserOutput`, `SchemaValidationError` and `runParser` from `odata/Parse.ts`; to extract only one helper, copy `Parse.ts` along with it. `odata` and `websocket` import their Standard Schema types from the types-only npm package `@standard-schema/spec`, so the target project needs it as a dependency. `scanner` ships a UI5 control (`ScannerInput`); the others ship helper classes and orchestration code only.
 
-The `gridvis/*` sub-modules are a **family**, not independent units. Four files at the family level are shared:
+The `gridvis/*` sub-modules are a **family**, not independent units. Six files at the family level are shared:
 
 - `gridvis/Accent.ts` (referenced by `cellgrid` and `basiccellgrid`).
 - `gridvis/CornerShape.ts` (referenced by `cellgrid`, `basiccellgrid`, and `compartmentgrid`).
 - `gridvis/DropAction.ts` (referenced by `cellgrid` and `basiccellgrid`).
-- `gridvis/NoNavigationItemDelegate.ts` (runtime-imported by all four controls; subclasses `sap/ui/core/delegate/ItemNavigation` to disable arrow-key navigation while preserving the inherited tabindex management).
+- `gridvis/A11yHints.ts` (referenced by `cellgrid` and `basiccellgrid`; screen-reader hints for locked and pinned items).
+- `gridvis/StateText.ts` (referenced by `cellgrid`, `basiccellgrid` and `dynamicgrid`; localized screen-reader text for the four built-in `state` values).
+- `gridvis/TextAlign.ts` (referenced by `cellgrid` and `basiccellgrid`; maps `headerTextAlign` to CSS `text-align`).
 
 Every gridvis control registers its types through the shared `src/library.ts`. Eight string enums register via `DataType.registerEnum` (`StartCorner`, `PlacementMode`, `SwapMode`, `FillDirection`, `FillScope`, `Accent`, `CornerShape`, `DropAction`). `Rotation` is a numeric int subtype registered via `DataType.createType` (valid values 0, 90, 180, 270); it does not go through `registerEnum`.
 
@@ -91,7 +93,7 @@ Import the module's TypeScript source files directly into a consumer project. Th
 Create a new UI5 library with its own namespace, `library.ts`, `ui5.yaml`, and `manifest.json`. This is the recommended path for any module that ships a UI5 control (`gridvis/*` and `scanner`). Checklist:
 
 1. **Set the new namespace consistently.** `metadata.name` in `ui5.yaml` and `sap.app.id` in `manifest.json` must match, and both must reflect the runtime namespace that `data-sap-ui-resource-roots` will map to (e.g. `my.gridvis`).
-2. **Copy the module's `src/` subtree**, including its `themes/base/` LESS sources and `themes/sap_horizon/` if present. `basiccellgrid` ships only `themes/base/`; the other three gridvis controls ship both. For `gridvis/*` controls, also copy the family-level shared files they use: `gridvis/Accent.ts` (`cellgrid`, `basiccellgrid`), `gridvis/CornerShape.ts` (`cellgrid`, `basiccellgrid`, `compartmentgrid`), `gridvis/DropAction.ts` (`cellgrid`, `basiccellgrid`), and `gridvis/NoNavigationItemDelegate.ts` (all four). For `cellgrid`, `basiccellgrid` and `dynamicgrid`, also copy the matching `CELLGRID_*` / `BASICCELLGRID_*` / `DYNAMICGRID_*` keys from `src/messagebundle.properties` into the new library's root `messagebundle.properties`. Also copy the library-root theme entry points `src/themes/base/` and `src/themes/sap_horizon*/library.source.less`, keeping only the `@import`s of the copied controls; UI5 loads `themes/<theme>/library.css` from the library root, so without them the controls render unstyled.
+2. **Copy the module's `src/` subtree**, including its `themes/base/` LESS sources and `themes/sap_horizon/` if present. `basiccellgrid` ships only `themes/base/`; the other three gridvis controls ship both. For `gridvis/*` controls, also copy the family-level shared files they use: `gridvis/Accent.ts` (`cellgrid`, `basiccellgrid`), `gridvis/CornerShape.ts` (`cellgrid`, `basiccellgrid`, `compartmentgrid`), and `gridvis/DropAction.ts` (`cellgrid`, `basiccellgrid`), `gridvis/A11yHints.ts` (`cellgrid`, `basiccellgrid`), `gridvis/StateText.ts` (`cellgrid`, `basiccellgrid`, `dynamicgrid`), and `gridvis/TextAlign.ts` (`cellgrid`, `basiccellgrid`). For `cellgrid`, `basiccellgrid` and `dynamicgrid`, also copy the matching `CELLGRID_*` / `BASICCELLGRID_*` / `DYNAMICGRID_*` keys, plus the `GRIDVIS_STATE_*` keys that `StateText.ts` reads, from `src/messagebundle.properties` into the new library's root `messagebundle.properties`. Also copy the library-root theme entry points `src/themes/base/` and `src/themes/sap_horizon*/library.source.less`, keeping only the `@import`s of the copied controls; UI5 loads `themes/<theme>/library.css` from the library root, so without them the controls render unstyled.
 3. **Author a slimmed `library.ts`** that calls `Lib.init({ apiVersion: 2, name: "my.gridvis", dependencies: [...], types: [...], controls: [...], elements: [...] })`, listing only what the new library ships. Copy the matching `DataType.registerEnum` calls and the `thisLib.<Enum> = ...` assignments (required for XML `core:require` access to the string-enum values). For `cellgrid`, also copy the `DataType.createType` block that registers `Rotation` as a numeric int subtype; no `thisLib.Rotation` assignment is needed since XML binds it via integer literal (e.g. `rotation="90"`). See [`packages/lib/src/library.ts`](../packages/lib/src/library.ts) for the pattern. Note the `apiVersion: 2` floor of OpenUI5 1.120. For older runtimes, omit the field or set `apiVersion: 1`.
 4. **Regenerate the `.gen.d.ts` interface files.** They hardcode `ui5/misc/util/...` imports; hand-editing is wrong. Install `@ui5/ts-interface-generator` in the extracted lib and run the generator from the lib root. Do the same whenever a control's metadata changes.
 5. **Rename the CSS class prefix** in the LESS files and in the TS controls and renderers that write those class names (`ui5MiscUtilCellGrid*` to the consumer-chosen prefix). This is a consumer-facing rename: the `state` styling contract documented in the library README bakes the prefix into downstream app CSS, so pick a prefix the new library intends to keep.
@@ -123,36 +125,41 @@ For `gridvis/*` controls the app bootstrap (or a `Component.init`) must addition
 
 When extracting modules for a UI5 version older than an API's **Since** value, replace it with the legacy equivalent:
 
-| API used internally                      | Legacy equivalent                                                           | Since |
-| ---------------------------------------- | --------------------------------------------------------------------------- | ----- |
-| `Element.getElementById(id)`             | `Core.byId(id)` (deprecated 1.119)                                          | 1.119 |
-| `Element.closestTo(domRef)`              | `jQuery(domRef).control(0)` or `sap.ui.getCore().byId(...)` walk            | 1.106 |
-| `Localization.getRTL()`                  | `sap.ui.getCore().getConfiguration().getRTL()` (deprecated 1.119)           | 1.120 |
-| `ControlBehavior.getAnimationMode()`     | `sap.ui.getCore().getConfiguration().getAnimationMode()` (deprecated 1.120) | 1.120 |
-| `Lib.init({ apiVersion: 2 })`            | `Lib.init({ apiVersion: 1 })` (proxy-based namespace, default pre-1.120)    | 1.120 |
-| `Lib.init()`                             | `sap.ui.getCore().initLibrary()` (deprecated 1.119)                         | 1.118 |
-| `Lib.load({ name })`                     | `sap.ui.getCore().loadLibrary(name, { async: true })` (deprecated 1.119)    | 1.118 |
-| `Lib.getResourceBundleFor(name)`         | `sap.ui.getCore().getLibraryResourceBundle(name)` (deprecated 1.119)        | 1.118 |
-| `Messaging.addMessages()`                | `sap.ui.getCore().getMessageManager().addMessages()` (deprecated 1.118)     | 1.118 |
-| `Messaging.removeMessages()`             | `sap.ui.getCore().getMessageManager().removeMessages()`                     | 1.118 |
-| `Messaging.removeAllMessages()`          | `sap.ui.getCore().getMessageManager().removeAllMessages()`                  | 1.118 |
-| `Messaging.getMessageModel()`            | `sap.ui.getCore().getMessageManager().getMessageModel()`                    | 1.118 |
-| `Messaging.registerMessageProcessor()`   | `sap.ui.getCore().getMessageManager().registerMessageProcessor()`           | 1.118 |
-| `Messaging.unregisterMessageProcessor()` | `sap.ui.getCore().getMessageManager().unregisterMessageProcessor()`         | 1.118 |
-| `Log.getLogger()`                        | `jQuery.sap.log.getLogger()` (deprecated 1.58)                              | 1.58  |
-| `Fragment.load()`                        | `sap.ui.xmlfragment()` (deprecated 1.58)                                    | 1.58  |
-| `Controller.create()`                    | `sap.ui.controller()` (deprecated 1.56)                                     | 1.56  |
-| `ODataContextBinding#invoke`             | `execute` (deprecated since 1.123)                                          | 1.123 |
-| `ODataModel#requestKeyPredicate`         | hand-built predicate via `ODataUtils.formatLiteral` + `encodeURIComponent`  | 1.107 |
-| `ODataListBinding#requestContexts`       | none                                                                        | 1.70  |
-| `ODataContextBinding#requestObject`      | `getBoundContext().requestObject()`                                         | 1.69  |
-| `Context#getGroupId`                     | none (read the binding's `$$groupId`, else `model.getGroupId()`)            | 1.81  |
-| `ODataMetaModel#getMetaPath`             | none (strip key predicates from the path by hand)                           | 1.81  |
-| V2 `ODataModel#metadataLoaded(true)`     | `metadataLoaded()` plus `attachMetadataFailed` (no reject on failure)       | 1.79  |
-| `ODataMetaModel#requestData`             | none                                                                        | 1.59  |
+| API used internally                      | Legacy equivalent                                                                                                                                                                          | Since |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
+| `Element.getElementById(id)`             | `Core.byId(id)` (deprecated 1.119)                                                                                                                                                         | 1.119 |
+| `Element.closestTo(domRef)`              | `jQuery(domRef).control(0)` or `sap.ui.getCore().byId(...)` walk                                                                                                                           | 1.106 |
+| `Localization.getRTL()`                  | `sap.ui.getCore().getConfiguration().getRTL()` (deprecated 1.119)                                                                                                                          | 1.120 |
+| `ControlBehavior.getAnimationMode()`     | `sap.ui.getCore().getConfiguration().getAnimationMode()` (deprecated 1.120)                                                                                                                | 1.120 |
+| `Lib.init({ apiVersion: 2 })`            | `Lib.init({ apiVersion: 1 })` (proxy-based namespace, default pre-1.120)                                                                                                                   | 1.120 |
+| `Lib.init()`                             | `sap.ui.getCore().initLibrary()` (deprecated 1.119)                                                                                                                                        | 1.118 |
+| `Lib.load({ name })`                     | `sap.ui.getCore().loadLibrary(name, { async: true })` (deprecated 1.119)                                                                                                                   | 1.118 |
+| `Lib.getResourceBundleFor(name)`         | `sap.ui.getCore().getLibraryResourceBundle(name)` (deprecated 1.119)                                                                                                                       | 1.118 |
+| `DataType.registerEnum(name, obj)`       | expose the object at its full type name, e.g. `ObjectPath.set("ui5.misc.util.gridvis.cellgrid.PlacementMode", PlacementMode)`; `DataType.getType` resolves a plain object there as an enum | 1.120 |
+| `sap/ui/core/message/MessageType` module | `MessageType` from `sap/ui/core/library`                                                                                                                                                   | 1.118 |
+| `Element#isFocusable()`                  | `jQuery(control.getFocusDomRef()).is(":sapFocusable")` (requires `sap/ui/dom/jquery/Selectors`); does not detect busy, blocked or covered controls                                         | 1.110 |
+| `Messaging.addMessages()`                | `sap.ui.getCore().getMessageManager().addMessages()` (deprecated 1.118)                                                                                                                    | 1.118 |
+| `Messaging.removeMessages()`             | `sap.ui.getCore().getMessageManager().removeMessages()`                                                                                                                                    | 1.118 |
+| `Messaging.removeAllMessages()`          | `sap.ui.getCore().getMessageManager().removeAllMessages()`                                                                                                                                 | 1.118 |
+| `Messaging.getMessageModel()`            | `sap.ui.getCore().getMessageManager().getMessageModel()`                                                                                                                                   | 1.118 |
+| `Messaging.registerMessageProcessor()`   | `sap.ui.getCore().getMessageManager().registerMessageProcessor()`                                                                                                                          | 1.118 |
+| `Messaging.unregisterMessageProcessor()` | `sap.ui.getCore().getMessageManager().unregisterMessageProcessor()`                                                                                                                        | 1.118 |
+| `Log.getLogger()`                        | `jQuery.sap.log.getLogger()` (deprecated 1.58)                                                                                                                                             | 1.58  |
+| `Fragment.load()`                        | `sap.ui.xmlfragment()` (deprecated 1.58)                                                                                                                                                   | 1.58  |
+| `Controller.create()`                    | `sap.ui.controller()` (deprecated 1.56)                                                                                                                                                    | 1.56  |
+| `ODataContextBinding#invoke`             | `execute` (deprecated since 1.123)                                                                                                                                                         | 1.123 |
+| `ODataModel#requestKeyPredicate`         | hand-built predicate via `ODataUtils.formatLiteral` + `encodeURIComponent`                                                                                                                 | 1.107 |
+| `ODataListBinding#requestContexts`       | none                                                                                                                                                                                       | 1.70  |
+| `ODataContextBinding#requestObject`      | `getBoundContext().requestObject()`                                                                                                                                                        | 1.69  |
+| `Context#getGroupId`                     | none (read the binding's `$$groupId`, else `model.getGroupId()`)                                                                                                                           | 1.81  |
+| `ODataMetaModel#getMetaPath`             | none (strip key predicates from the path by hand)                                                                                                                                          | 1.81  |
+| V2 `ODataModel#metadataLoaded(true)`     | `metadataLoaded()` plus `attachMetadataFailed` (no reject on failure)                                                                                                                      | 1.79  |
+| `ODataMetaModel#requestData`             | none                                                                                                                                                                                       | 1.59  |
 
 `ODataContextBinding#invoke` is the only API that keeps `ODataV4ModelHelper` off releases below 1.123: `requestObject`, `requestList` and `submitBatch` run there unchanged, `invoke` rejects until the call is switched to `execute`. `ODataV2ModelPromisifier` runs on 1.118 unchanged.
 
 ## Internal API Dependencies
 
-`scanner/ScannerInput.ts` imports `sap/base/util/restricted/_debounce` (`@private @ui5-restricted`, since 1.71; it has no public typings, hence the `@ts-expect-error`). When extracting to a runtime where that module is missing or has changed, swap in a local debounce that supports `cancel()`. All other modules use only the public surface.
+The four `gridvis` controls read and set the tap mark on `jQuery.Event` (`isMarked()` / `setMarked()`), which `sap/ui/events/jquery/EventExtension.js` declares a private extension and `@openui5/types` omits. It is the convention sap.m controls use to tell an enclosing container that a nested control handled the tap (`ListItemBase` reads it), so the grids keep it: without it, a grid nested in an interactive container, or a control nested in a grid cell, fires a second press. No public equivalent exists.
+
+All other modules use only the public surface.

@@ -101,6 +101,7 @@ export default class CellGridItem extends Element {
 			 * still be displaced by another item's drop unless
 			 * {@link #getDisplaceable displaceable} is `false` too, and it can
 			 * still be resized unless {@link #getResizable resizable} is `false`.
+			 * `R` still rotates it, but only in place: `NearestFit` does not shift it.
 			 * The `press` event still fires.
 			 *
 			 * The rendered cell carries `ui5MiscUtilCellGridCell--immovable`; the

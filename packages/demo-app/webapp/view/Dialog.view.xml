@@ -1,43 +1,85 @@
 <mvc:View controllerName="demo.util.app.controller.Dialog"
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core">
-	<Page id="dialogPage" title="Dialog Module Demo" showNavButton="true" navButtonPress=".onNavBack">
+	<Page id="dialogPage" title="{i18n>dialog.dialogModuleDemo}" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
-				<Title text="DialogManager Demo" level="H3" />
-				<Text text="Opens a dialog loaded via Fragment.load() with a dedicated controller. Events (SAVE, CANCEL) are handled via the fluent .on() API. Toggle the cache mode to see how Destroy recreates the dialog each time while Reuse retains its state." class="sapUiSmallMarginBottom" />
+				<VBox binding="{intro>/}">
+					<core:Fragment fragmentName="demo.util.app.fragment.PageIntro" type="XML" />
+				</VBox>
+				<Title text="{i18n>dialog.dialogManagerDemo}" level="H3" />
+				<Link text="{i18n>dialog.relatedProgrammatic}" press=".onOpenProgrammatic" class="sapUiSmallMarginBottom" />
 
-				<HBox class="sapUiSmallMarginBottom">
-					<VBox class="sapUiSmallMarginEnd" width="50%">
-						<Panel headerText="Configuration" class="sapUiSmallMarginBottom">
+				<HBox class="demoColumns sapUiSmallMarginBottom">
+					<VBox>
+						<Panel headerText="{i18n>dialog.panel.configure}" class="sapUiSmallMarginBottom">
 							<VBox class="sapUiSmallMargin">
-								<Label text="Data to pass" labelFor="dataToPassInput" />
+								<Label text="{i18n>dialog.dataToPass}" labelFor="dataToPassInput" />
 								<Input id="dataToPassInput" value="{playground>/dataToPass}" class="sapUiSmallMarginBottom" />
-								<Label text="Cache mode" labelFor="cacheModeSegmentedButton" class="sapUiSmallMarginTop" />
+								<Label text="{i18n>dialog.cacheMode}" labelFor="cacheModeSegmentedButton" class="sapUiSmallMarginTop" />
 								<SegmentedButton id="cacheModeSegmentedButton" selectedKey="{playground>/cacheMode}" class="sapUiSmallMarginBottom">
 									<items>
-										<SegmentedButtonItem key="destroy" text="Destroy" />
-										<SegmentedButtonItem key="reuse" text="Reuse" />
+										<SegmentedButtonItem key="destroy" text="{i18n>dialog.destroy}" />
+										<SegmentedButtonItem key="reuse" text="{i18n>dialog.reuse}" />
 									</items>
 								</SegmentedButton>
-								<Button text="Open Sample Dialog" press=".onOpenDialog" type="Emphasized" />
+								<HBox wrap="Wrap">
+									<Button text="{i18n>dialog.preset.destroyButton}" press=".onPreset('destroy')" class="sapUiTinyMarginEnd" />
+									<Button text="{i18n>dialog.preset.reuseButton}" press=".onPreset('reuse')" />
+								</HBox>
 							</VBox>
 						</Panel>
 
-						<Panel headerText="Stacked Dialogs" class="sapUiSmallMarginBottom">
+						<Panel headerText="{i18n>dialog.panel.run}" class="sapUiSmallMarginBottom">
 							<VBox class="sapUiSmallMargin">
-								<Text text="Opens two dialogs on top of each other. Press Escape to close them in LIFO order (inner first, then outer)." class="sapUiSmallMarginBottom" />
-								<Button text="Open Stacked Dialogs" press=".onOpenStackedDialogs" type="Emphasized" />
+								<Text text="{i18n>dialog.escapeHint}" class="sapUiSmallMarginBottom" />
+								<Button text="{i18n>dialog.openSampleDialog}" press=".onOpenDialog" type="Emphasized" />
 							</VBox>
 						</Panel>
 
-						<VBox>
-							<Label text="Last event received" />
-							<Text text="{playground>/lastEvent}" />
-						</VBox>
+						<Panel headerText="{i18n>dialog.panel.stacked}" class="sapUiSmallMarginBottom">
+							<VBox class="sapUiSmallMargin">
+								<Text text="{i18n>dialog.opensTwoDialogsOnTop}" class="sapUiSmallMarginBottom" />
+								<Button text="{i18n>dialog.openStackedDialogs}" press=".onOpenStackedDialogs" type="Emphasized" />
+							</VBox>
+						</Panel>
+
+						<Panel headerText="{i18n>dialog.panel.advancedProvider}" expandable="true" expanded="false" class="sapUiSmallMarginBottom">
+							<VBox class="sapUiSmallMargin">
+								<Text text="{i18n>dialog.advanced.providerHint}" class="sapUiSmallMarginBottom" />
+								<HBox wrap="Wrap">
+									<Button text="{i18n>dialog.advanced.openOnce}" press=".onOpenAwaitSave" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
+									<Button text="{i18n>dialog.advanced.updateData}" press=".onProviderUpdateData" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
+									<Button text="{i18n>dialog.advanced.providerOpen}" press=".onProviderOpen" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
+									<Button text="{i18n>dialog.advanced.providerClose}" press=".onProviderClose" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
+									<Button text="{i18n>dialog.advanced.providerInfo}" press=".onProviderInfo" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
+									<Button text="{i18n>dialog.advanced.providerDestroy}" press=".onProviderDestroy" type="Reject" class="sapUiTinyMarginBottom" />
+								</HBox>
+							</VBox>
+						</Panel>
+
+						<Panel headerText="{i18n>dialog.panel.advancedOverlays}" expandable="true" expanded="false" class="sapUiSmallMarginBottom">
+							<VBox class="sapUiSmallMargin">
+								<Label text="{i18n>dialog.popover.targetLabel}" labelFor="popoverTargetSelect" />
+								<Select id="popoverTargetSelect" selectedKey="{playground>/popoverTarget}" class="sapUiTinyMarginBottom">
+									<core:Item key="owner" text="{i18n>dialog.owner}" />
+									<core:Item key="control" text="{i18n>dialog.control}" />
+									<core:Item key="none" text="{i18n>dialog.none}" />
+								</Select>
+								<Text text="{i18n>dialog.popover.hint}" class="sapUiSmallMarginBottom" />
+								<HBox wrap="Wrap">
+									<Button text="{i18n>dialog.popover.open}" press=".onOpenPopover" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
+									<Button text="{i18n>dialog.confirm.open}" press=".onOpenConfirm" class="sapUiTinyMarginBottom" />
+								</HBox>
+							</VBox>
+						</Panel>
 					</VBox>
 
-					<VBox width="50%">
+					<VBox>
+						<VBox class="sapUiSmallMarginBottom">
+							<Label text="{i18n>dialog.lastEventReceived}" />
+							<Text text="{= ${playground>/lastEvent} || ${i18n>dialog.noEventsYet} }" />
+						</VBox>
 						<core:Fragment fragmentName="demo.util.app.fragment.EventLog" type="XML" />
 					</VBox>
 				</HBox>

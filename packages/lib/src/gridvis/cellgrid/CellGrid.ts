@@ -18,7 +18,6 @@ import DropInfo, {
 	type DropInfo$DropEvent,
 } from "sap/ui/core/dnd/DropInfo";
 import type { DragSession } from "sap/ui/core/dnd/DragAndDrop";
-import NoNavigationItemDelegate from "../NoNavigationItemDelegate";
 import CellGridRenderer from "./CellGridRenderer";
 import CellGridItem, { type NestIndex } from "./CellGridItem";
 import {
@@ -36,10 +35,10 @@ import type DropAction from "../DropAction";
 import type Rotation from "./Rotation";
 
 /**
- * Augmentation for the `isMarked` / `setMarked` runtime extensions UI5
- * applies to `jQuery.Event` (see `sap/ui/events/jquery/EventExtension.js`).
- * The `@openui5/types` package does not declare these yet, so consumers of
- * the cooperative event-marking protocol need to augment locally.
+ * UI5's `isMarked` / `setMarked` on `jQuery.Event`. `sap/ui/events/jquery/EventExtension.js`
+ * marks them as a private extension and `@openui5/types` omits them, but sap.m controls mark
+ * the taps they handle and sap.m containers skip marked ones. No public equivalent exists,
+ * so the grid reads and sets the same mark to interoperate with them.
  */
 type MarkedEvent = {
 	isMarked?(key?: string): boolean;
@@ -138,7 +137,7 @@ const REDUCED_MOTION_MEDIA =
 		? window.matchMedia("(prefers-reduced-motion: reduce)")
 		: null;
 
-/** Log component for this control's diagnostics, shared with its renderer. */
+/** Log component for this control's diagnostics. */
 const LOG_COMPONENT = "ui5.misc.util.gridvis.cellgrid.CellGrid";
 
 /**
@@ -220,9 +219,19 @@ interface Frame {
  * // <grid:CellGrid columns="5" rows="3" cellHeight="4rem" rotation="0">
  * //   <grid:CellGridItem key="HU1" column="1" row="1" columnSpan="2" rowSpan="1"
  * //     title="HU-001" state="occupied" />
- * // </cellgrid:CellGrid>
+ * // </grid:CellGrid>
  */
 export default class CellGrid extends Control {
+	/**
+	 * Constructs a new CellGrid. Delegates to `sap.ui.core.Control`; use the
+	 * {@link $CellGridSettings} interface for the settings shape.
+	 */
+	constructor(idOrSettings?: string | $CellGridSettings);
+	constructor(id?: string, settings?: $CellGridSettings);
+	constructor(id?: string, settings?: $CellGridSettings) {
+		super(id, settings);
+	}
+
 	static readonly metadata: MetadataOptions = {
 		library: "ui5.misc.util",
 		properties: {
@@ -346,7 +355,8 @@ export default class CellGrid extends Control {
 			 * - `NearestFit` (default): if the target is blocked, searches for the nearest
 			 *   valid position by Manhattan distance. Swap moves the displaced item there;
 			 *   rotation repositions the rotating item itself (other items stay put),
-			 *   capped to a small radius to prevent surprising jumps.
+			 *   capped to a small radius to prevent surprising jumps. An item with
+			 *   `movable=false` is never repositioned; its rotation is blocked instead.
 			 */
 			placementMode: {
 				type: "ui5.misc.util.gridvis.cellgrid.PlacementMode",
@@ -705,9 +715,8 @@ export default class CellGrid extends Control {
 					 */
 					newRow: { type: "int" },
 					/**
-					 * The native event that originated this rotation. `KeyboardEvent`
-					 * for keyboard rotation (R); pointer event for mouse-driven
-					 * rotations.
+					 * The native event that originated this rotation: the `KeyboardEvent`
+					 * of the R key.
 					 */
 					browserEvent: { type: "object" },
 				},
@@ -782,7 +791,6 @@ export default class CellGrid extends Control {
 	 * drag end.
 	 */
 	private _swapDestinationIndicators!: Map<string, HTMLElement> | undefined;
-	private _resourceBundle!: ResourceBundle | undefined;
 	private _dndConfigured!: boolean;
 	/**
 	 * Reference to the item that currently owns the roving tabindex.
@@ -796,7 +804,6 @@ export default class CellGrid extends Control {
 	private _focusedItem!: CellGridItem | null;
 	private _rendererApi: CellGridRendererApi | null = null;
 	private _domListenerController!: AbortController | undefined;
-	private _itemNavigation!: NoNavigationItemDelegate | undefined;
 	private _keyboardDragState!:
 		| {
 				draggedItem: CellGridItem;
@@ -859,7 +866,6 @@ export default class CellGrid extends Control {
 	init(): void {
 		super.init();
 		this._swapDestinationIndicators = undefined;
-		this._resourceBundle = undefined;
 		this._dndConfigured = false;
 		this._focusedItem = null;
 		this._domListenerController = undefined;
@@ -867,11 +873,11 @@ export default class CellGrid extends Control {
 		this._keyboardResizeState = undefined;
 		this._pointerResizeState = undefined;
 		this._pendingFlip = undefined;
+	}
 
-		// @ts-expect-error: DOM refs are set in onAfterRendering.
-		this._itemNavigation = new NoNavigationItemDelegate(null, []);
-		this._itemNavigation.setCycling(false);
-		this.addEventDelegate(this._itemNavigation);
+	/** The roving tab-stop cell, so `focus()` lands where Tab would. */
+	public override getFocusDomRef(): Element | null {
+		return this._getTabStopItem()?.getDomRef() ?? super.getFocusDomRef();
 	}
 
 	/**
@@ -933,8 +939,6 @@ export default class CellGrid extends Control {
 	 * Moves focus to the root-frame item at `index`, for callers that
 	 * already hold a root-frame index (the drag and resize paths).
 	 * Frame-aware code calls `_focusItemRef` directly.
-	 *
-	 * Roving tabindex is handled by {@link NoNavigationItemDelegate}.
 	 */
 	private _focusItem(index: number): void {
 		const items = this._getVisibleItems();
@@ -944,8 +948,8 @@ export default class CellGrid extends Control {
 
 	/**
 	 * Frame-aware focus assignment. Moves DOM focus onto the item's cell
-	 * and records it as the focused item; the root-frame index
-	 * `ItemNavigation` needs follows from that reference.
+	 * and records it as the focused item; the focusin listener moves the
+	 * tab stop.
 	 */
 	private _focusItemRef(item: CellGridItem): void {
 		const dom = item.getDomRef();
@@ -957,8 +961,7 @@ export default class CellGrid extends Control {
 
 	/**
 	 * Root-frame index of the focused item: its position in the current
-	 * root slice, or its root ancestor's when focus sits on a nested cell,
-	 * so `ItemNavigation` keeps a valid tab-stop on the way back out.
+	 * root slice, or its root ancestor's when focus sits on a nested cell.
 	 * `0` when nothing is focused, matching the renderer's "first root
 	 * item is the entry point" fallback.
 	 *
@@ -1202,10 +1205,7 @@ export default class CellGrid extends Control {
 	}
 
 	private _getResourceBundle(): ResourceBundle | undefined {
-		if (!this._resourceBundle) {
-			this._resourceBundle = Lib.getResourceBundleFor("ui5.misc.util");
-		}
-		return this._resourceBundle;
+		return Lib.getResourceBundleFor("ui5.misc.util");
 	}
 
 	/**
@@ -1535,13 +1535,7 @@ export default class CellGrid extends Control {
 		event.stopPropagation();
 
 		const cellRect = cell.getBoundingClientRect();
-		// `cellRect.width` is the rendered visual width. The renderer
-		// composes item rotation (`getEffectiveSpans`) with control rotation
-		// (`rotateCoordinates`); each contributes one axis swap, so visual
-		// columnSpan equals logical columnSpan iff the two swaps cancel.
-		// Compute the visual columnSpan / rowSpan directly so `cellSize`
-		// always carries the per-cell width and height the user actually
-		// sees, regardless of which rotation paths are active.
+		// Visual spans, so `cellSize` is the per-cell size the user sees under any rotation.
 		const axesSwapped = this._axesSwapped(item);
 		const visualColSpan = axesSwapped ? item.getRowSpan() : item.getColumnSpan();
 		const visualRowSpan = axesSwapped ? item.getColumnSpan() : item.getRowSpan();
@@ -1657,6 +1651,7 @@ export default class CellGrid extends Control {
 			previewVisual.rowSpan,
 			result.fits ? "Move" : "Blocked",
 			[],
+			"CELLGRID_DROP_RESIZE",
 		);
 
 		const cellNode = item.getDomRef() as HTMLElement | null;
@@ -1844,7 +1839,6 @@ export default class CellGrid extends Control {
 		// `_cancelDragSession()`.
 		this._swapDestinationIndicators?.clear();
 
-		const items = this._getVisibleItems();
 		// Drop the focus reference when its item is not in the rendered DOM:
 		// destroyed, removed from the aggregation, no longer visible, or a
 		// still-visible nested child whose container stopped rendering. A
@@ -1858,7 +1852,7 @@ export default class CellGrid extends Control {
 		}
 
 		const domRef = this.getDomRef() as HTMLElement | null;
-		this._syncItemNavigation(items, domRef);
+		this._applyTabStop();
 
 		// apiVersion 4 patches DOM in place; abort prior listeners to avoid accumulation.
 		// The abort also drops an in-flight pointer resize's listeners, so end
@@ -1874,8 +1868,9 @@ export default class CellGrid extends Control {
 				(e: FocusEvent) => {
 					const target = e.target as HTMLElement;
 					const focusedItem = this._itemFromEventTarget(target);
-					if (focusedItem) this._focusedItem = focusedItem;
-					this._releaseNestedTabStops(focusedItem?.getDomRef() ?? null);
+					if (!focusedItem) return;
+					this._focusedItem = focusedItem;
+					this._applyTabStop();
 				},
 				{ signal },
 			);
@@ -1886,8 +1881,6 @@ export default class CellGrid extends Control {
 					const related = e.relatedTarget as HTMLElement | null;
 					const focusLeftControl = !related || !domRef.contains(related);
 					if (!focusLeftControl) return;
-					// ItemNavigation parks the stop on the root ancestor on the way out.
-					this._releaseNestedTabStops(null);
 					if (this._keyboardDragState) {
 						this._cancelKeyboardDrag();
 					}
@@ -1917,54 +1910,24 @@ export default class CellGrid extends Control {
 	}
 
 	/**
-	 * Re-points `ItemNavigation` at the freshly rendered root cells and pins
-	 * the roving tab-stop.
-	 *
-	 * `setItemDomRefs` resets every cell's tabindex to -1 and offers no public
-	 * way to pin one until something is actually focused, so without an
-	 * explicit entry point the grid is keyboard-unreachable on first render.
-	 * `ItemNavigation` also only knows root cells, so it parks the stop on the
-	 * root ancestor when focus sits on a nested one. Both are corrected here,
-	 * mirroring the renderer's own fallback so DOM and renderer agree on which
-	 * single cell carries `tabindex="0"`.
+	 * The item owning the roving tab stop: the focused item, else the first
+	 * root item, the same rule the renderer applies.
 	 */
-	private _syncItemNavigation(items: CellGridItem[], domRef: HTMLElement | null): void {
-		if (this._itemNavigation && domRef) {
-			const itemDomRefs = items
-				.map((it) => it.getDomRef() as HTMLElement | null)
-				.filter((el): el is HTMLElement => el !== null);
-			// Pre-seed iFocusedIndex: at its -1 default, setItemDomRefs resets
-			// every tabindex="0" cell to -1 and drops the renderer's roving stop.
-			const focusedIndex = this._getFocusedItemIndex();
-			(this._itemNavigation as unknown as { iFocusedIndex: number }).iFocusedIndex = focusedIndex;
-			this._itemNavigation.setRootDomRef(domRef);
-			this._itemNavigation.setItemDomRefs(itemDomRefs);
-			this._itemNavigation.setSelectedIndex(focusedIndex);
-		}
-
-		const tabStop: CellGridItem | null = this._focusedItem ?? items[0] ?? null;
-		if (!tabStop) return;
-		for (const rootItem of items) {
-			if (rootItem === tabStop) continue;
-			(rootItem.getDomRef() as HTMLElement | null)?.setAttribute("tabindex", "-1");
-		}
-		(tabStop.getDomRef() as HTMLElement | null)?.setAttribute("tabindex", "0");
+	private _getTabStopItem(): CellGridItem | null {
+		return this._focusedItem ?? this._getVisibleItems()[0] ?? null;
 	}
 
 	/**
-	 * Drops the tab stop from every nested cell except `keep`. The renderer
-	 * hands the stop to a focused nested cell, which `ItemNavigation` never
-	 * sees: it only resets root cells, so without this a nested stop outlives
-	 * the focus that earned it and the grid ends up with two.
+	 * Gives the tab stop to {@link #_getTabStopItem}'s cell and takes it from
+	 * every other cell of this grid, nested frames included, so the grid
+	 * always has exactly one.
 	 */
-	private _releaseNestedTabStops(keep: Element | null): void {
-		this._getGridDomRef()
-			?.querySelectorAll<HTMLElement>(
-				'[data-cellgrid-grid="inner"] .ui5MiscUtilCellGridCell[tabindex="0"]',
-			)
-			.forEach((cell) => {
-				if (cell !== keep) cell.setAttribute("tabindex", "-1");
-			});
+	private _applyTabStop(): void {
+		const stop = this._getTabStopItem()?.getDomRef() ?? null;
+		for (const item of this.getItems()) {
+			const dom = item.getDomRef();
+			dom?.setAttribute("tabindex", dom === stop ? "0" : "-1");
+		}
 	}
 
 	/**
@@ -2013,6 +1976,7 @@ export default class CellGrid extends Control {
 				visual.rowSpan,
 				"Move",
 				[],
+				"CELLGRID_DROP_RESIZE",
 			);
 		}
 	}
@@ -2035,9 +1999,9 @@ export default class CellGrid extends Control {
 	 *
 	 * Two cooperative guards mirror the UI5 1.127 baseline:
 	 * - `isMarked` lets nested interactive controls inside a cell suppress the
-	 *   parent press by calling `setMarked()` first, the same protocol
+	 *   parent press by calling `setMarked()` first, the same mark
 	 *   `sap.m/ListItemBase.js:1021,1103,1122,…` and
-	 *   `sap.ui.table/extensions/Pointer.js:597` (1.132) follow. A tap that
+	 *   `sap.ui.table/extensions/Pointer.js:597` (1.132) check. A tap that
 	 *   fires `press` is marked in turn, so an enclosing interactive control
 	 *   does not fire a second press.
 	 * - the text-selection guard prevents drag-to-select inside a cell from
@@ -2045,10 +2009,6 @@ export default class CellGrid extends Control {
 	 *   `window.getSelection().toString()` check in
 	 *   `sap.m/ListItemBase.js:961-976` (`detectTextSelection`) and
 	 *   `sap.ui.table/extensions/Pointer.js:631`.
-	 *
-	 * `isMarked` is a UI5 runtime extension on `jQuery.Event` that the
-	 * `@openui5/types` package does not declare yet, so the parameter type
-	 * augments `jQuery.Event` with the missing optional methods locally.
 	 */
 	ontap(event: jQuery.Event & MarkedEvent): void {
 		if (event.isMarked?.()) return;
@@ -2173,9 +2133,9 @@ export default class CellGrid extends Control {
 		const rotation = frame ? 0 : this.getRotation();
 		const rect = domRef.getBoundingClientRect();
 		const t = tracks ?? this._readGridTracks(domRef);
+		const rtl = Localization.getRTL();
 		const x =
-			(Localization.getRTL() ? rect.right - clientX : clientX - rect.left) -
-			(Localization.getRTL() ? t.insetRight : t.insetLeft);
+			(rtl ? rect.right - clientX : clientX - rect.left) - (rtl ? t.insetRight : t.insetLeft);
 		const y = clientY - rect.top - t.insetTop;
 		const colCount = t.columnTracks.length;
 		const rowCount = t.rowTracks.length;
@@ -2332,12 +2292,21 @@ export default class CellGrid extends Control {
 		rowSpan: number,
 		action: DropAction,
 		displacedPlacements: DisplacementPlacement[],
+		labelKey?: string,
 	): void {
 		if (frameParent) {
-			this._updateDropIndicatorAtRect(frameParent, action, displacedPlacements);
+			this._updateDropIndicatorAtRect(frameParent, action, displacedPlacements, labelKey);
 			return;
 		}
-		this._updateDropIndicator(column, row, columnSpan, rowSpan, action, displacedPlacements);
+		this._updateDropIndicator(
+			column,
+			row,
+			columnSpan,
+			rowSpan,
+			action,
+			displacedPlacements,
+			labelKey,
+		);
 	}
 
 	/**
@@ -2353,6 +2322,7 @@ export default class CellGrid extends Control {
 		rowSpan: number,
 		action: DropAction,
 		displacedPlacements: DisplacementPlacement[],
+		labelKey?: string,
 	): void {
 		const indicator = this._resolveDropIndicatorEl();
 		if (!indicator) return;
@@ -2391,7 +2361,7 @@ export default class CellGrid extends Control {
 		indicator.style.gridColumn = `${rotated.column} / span ${rotated.columnSpan}`;
 		indicator.style.gridRow = `${rotated.row} / span ${rotated.rowSpan}`;
 
-		this._paintDropIndicator(indicator, action, displacedPlacements, null);
+		this._paintDropIndicator(indicator, action, displacedPlacements, null, labelKey);
 	}
 
 	/**
@@ -2408,6 +2378,7 @@ export default class CellGrid extends Control {
 		action: DropAction,
 		displacedPlacements: DisplacementPlacement[],
 		frameParent: CellGridItem | null,
+		labelKey?: string,
 	): void {
 		indicator.classList.toggle("ui5MiscUtilCellGridDropIndicator--valid", action === "Move");
 		indicator.classList.toggle("ui5MiscUtilCellGridDropIndicator--swap", action === "Swap");
@@ -2423,7 +2394,9 @@ export default class CellGrid extends Control {
 			Unnest: "CELLGRID_DROP_UNNEST",
 			Blocked: "CELLGRID_DROP_BLOCKED",
 		};
-		indicator.textContent = rb?.getText(textKeys[action]) ?? action;
+		// Only a valid preview takes the override; "Blocked" keeps its own label.
+		const key = action === "Move" && labelKey ? labelKey : textKeys[action];
+		indicator.textContent = rb?.getText(key) ?? action;
 
 		this._syncSwapDestinationOverlays(action, displacedPlacements, frameParent);
 	}
@@ -2440,6 +2413,7 @@ export default class CellGrid extends Control {
 		targetParent: CellGridItem,
 		action: DropAction,
 		displacedPlacements: DisplacementPlacement[],
+		labelKey?: string,
 	): void {
 		const targetEl = targetParent.getDomRef() as HTMLElement | null;
 		if (!targetEl) return;
@@ -2459,7 +2433,7 @@ export default class CellGrid extends Control {
 		indicator.style.width = `${targetRect.width}px`;
 		indicator.style.height = `${targetRect.height}px`;
 
-		this._paintDropIndicator(indicator, action, displacedPlacements, targetParent);
+		this._paintDropIndicator(indicator, action, displacedPlacements, targetParent, labelKey);
 	}
 
 	/**
@@ -2629,7 +2603,7 @@ export default class CellGrid extends Control {
 				result: {
 					success: false,
 					reason: "Denied by consumer",
-				} as CellGridDragResult,
+				},
 				browserEvent,
 			});
 			return;
@@ -3025,12 +2999,7 @@ export default class CellGrid extends Control {
 		const focused = this._focusedItem ?? this._getVisibleItems()[0];
 		if (!focused) return;
 
-		// Down-arrow on a non-empty container drills into its inner
-		// frame regardless of position within the parent frame. Per the
-		// nesting spec: "down-arrow from a container cell enters
-		// the first cell of its inner frame". Drilling is intentionally
-		// asymmetric - Up/Left/Right exit an inner frame, Down only
-		// enters one.
+		// Down on a non-empty container enters its inner frame; only Up/Left/Right exit one.
 		if (deltaRow > 0 && focused.isContainer()) {
 			const children = focused.getChildItems();
 			if (children.length > 0) {
@@ -3160,6 +3129,8 @@ export default class CellGrid extends Control {
 		if (event.isMarked?.() || !this._isCellEvent(event)) return;
 		event.preventDefault();
 		const keyboardEvent = event.originalEvent as KeyboardEvent | undefined;
+		// A held Space auto-repeats keydown; act on the first press only.
+		if (keyboardEvent?.repeat) return;
 
 		// Plain Space inside resize mode commits the proposed spans. Shift+Space
 		// is routed to `onsapspacemodifiers` and handles the toggle / commit
@@ -3246,6 +3217,7 @@ export default class CellGrid extends Control {
 		if (!CellGrid._isPlainShiftSpace(original)) return;
 		if (!this.getResizeEnabled()) return;
 		event.preventDefault();
+		if (original?.repeat) return;
 
 		if (this._keyboardResizeState) {
 			this._executeKeyboardResizeCommit(original);
@@ -3289,6 +3261,7 @@ export default class CellGrid extends Control {
 			visual.rowSpan,
 			"Move",
 			[],
+			"CELLGRID_DROP_RESIZE",
 		);
 		this._announce(
 			"CELLGRID_A11Y_RESIZE_ENTERED",
@@ -3800,6 +3773,8 @@ export default class CellGrid extends Control {
 			if (!gridEl || !root.contains(gridEl)) continue;
 			const gridKind = gridEl.getAttribute("data-cellgrid-grid");
 			if (gridKind === "root") {
+				// A CellGrid nested in an item's content renders its own root frame.
+				if (gridEl !== this._getGridDomRef()) continue;
 				return { parent: null, gridEl };
 			}
 			if (gridKind === "inner") {
@@ -3899,14 +3874,13 @@ export default class CellGrid extends Control {
 	onsaphome(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
-		if (this._getVisibleItems().length > 0) this._focusItem(0);
+		this._focusItem(0);
 	}
 
 	onsapend(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
-		const items = this._getVisibleItems();
-		if (items.length > 0) this._focusItem(items.length - 1);
+		this._focusItem(this._getVisibleItems().length - 1);
 	}
 
 	onsapenter(event: jQuery.Event & MarkedEvent): void {
@@ -3971,7 +3945,7 @@ export default class CellGrid extends Control {
 				result: {
 					success: false,
 					reason: "Target position is occupied",
-				} as CellGridDragResult,
+				},
 				browserEvent: keyboardEvent,
 			});
 			return;
@@ -4152,6 +4126,7 @@ export default class CellGrid extends Control {
 			visual.rowSpan,
 			"Move",
 			[],
+			"CELLGRID_DROP_RESIZE",
 		);
 		this._announce("CELLGRID_A11Y_RESIZE_CHANGED", newCol, newRow);
 	}
@@ -4208,12 +4183,7 @@ export default class CellGrid extends Control {
 				maxRows: frame.rows,
 				existingItems: frame.items,
 				excludeIds: [state.draggedItem.getId()],
-				// Cumulative axis hint (indicator position relative to item
-				// origin). For multi-step drags with a direction change before
-				// rotation, this can be diagonal and trigger Manhattan
-				// fallback rather than reflecting the user's last arrow
-				// direction. Rare in practice; switching to last-step
-				// tracking would add coordination state for marginal benefit.
+				// Cumulative offset from the item origin; a diagonal one falls back to Manhattan order.
 				axisHint: {
 					deltaCol: state.indicatorCol - state.draggedItem.getColumn(),
 					deltaRow: state.indicatorRow - state.draggedItem.getRow(),
@@ -4227,11 +4197,7 @@ export default class CellGrid extends Control {
 			) {
 				state.indicatorCol = shifted.column;
 				state.indicatorRow = shifted.row;
-				// Re-resolve at the shifted coords so `dropFilter` sees them
-				// and indicator-state derivation stays single-pathed.
-				// `findNearestFreePosition` guarantees the cell is empty, so
-				// the redundant collision check inside `_resolveDropAction`
-				// is cheap; the benefit is one code path to reason about.
+				// Re-resolve at the shifted cell so `dropFilter` sees it.
 				resolved = this._resolveDropAction(
 					state.draggedItem,
 					shifted.column,
@@ -4297,13 +4263,7 @@ export default class CellGrid extends Control {
 		if (this._keyboardDragState) {
 			this._rotateKeyboardDragItem();
 		} else {
-			// No explicit gate against mouse-drag state. In practice
-			// rotation during a native HTML5 mouse drag does not
-			// trigger: browsers (at least Chrome) keep focus on the
-			// dragged item but do not deliver keydown to the page
-			// for the drag duration, so this branch is not reached.
-			// Reconfirm if you change keydown wiring or move off UI5's
-			// element-level dispatch; focus alone does not gate this.
+			// No mouse-drag gate needed: browsers deliver no keydown during a native HTML5 drag.
 			this._rotateItemInPlace(event);
 		}
 	}
@@ -4337,7 +4297,7 @@ export default class CellGrid extends Control {
 		let newRow = currentRow;
 
 		if (!collision.fits) {
-			if (this.getPlacementMode() !== "NearestFit") {
+			if (this.getPlacementMode() !== "NearestFit" || !item.getMovable()) {
 				this._announce("CELLGRID_A11Y_ROTATE_BLOCKED");
 				return;
 			}
@@ -4400,12 +4360,6 @@ export default class CellGrid extends Control {
 		this._cancelKeyboardResize();
 		this._cancelPointerResize();
 		this._removeDropIndicator();
-		this._resourceBundle = undefined;
-		if (this._itemNavigation) {
-			this.removeEventDelegate(this._itemNavigation);
-			this._itemNavigation.destroy();
-			this._itemNavigation = undefined;
-		}
 		super.exit();
 	}
 }

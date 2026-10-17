@@ -717,6 +717,8 @@ QUnit.test(
 		this.clock.tick(0);
 
 		assertFocused(assert, el1, "set() after force() queues a fresh focus");
+
+		handler.destroy();
 	},
 );
 

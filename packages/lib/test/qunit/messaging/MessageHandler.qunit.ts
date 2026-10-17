@@ -1,5 +1,6 @@
 import Log from "sap/base/Log";
 import Dialog from "sap/m/Dialog";
+import InstanceManager from "sap/m/InstanceManager";
 import MessageBox from "sap/m/MessageBox";
 import MessageToast from "sap/m/MessageToast";
 import type MessageView from "sap/m/MessageView";
@@ -32,7 +33,8 @@ interface MessageHandlerInternals {
 	_modelSubscriptions: Map<MessageProcessor, ModelSubscriptionShape>;
 	_liveBinding: { hasListeners(name: string): boolean } | null;
 	_activeMessageViewDialog: Dialog | null;
-	_defaultCategorize(
+	_openBoxIds: Set<string>;
+	_categorize(
 		error: { status?: number | string; statusCode?: number | string },
 		status: number | undefined,
 	): IHttpErrorCategory;
@@ -82,19 +84,11 @@ const internals = (h: InstanceType<typeof MessageHandler>) =>
 // ============================================================
 // Module: MessageHandler - exported runtime enums
 // ============================================================
-// Catches silent regressions if the runtime-enum objects ever get
-// refactored to type-only exports; erased types would leave the enum
-// identifiers undefined at runtime.
 QUnit.module("MessageHandler - exported runtime enums");
 
-QUnit.test(
-	"ErrorCategory, MessageDisplayMode, and MessageType are runtime values",
-	(assert: Assert) => {
-		assert.ok(ErrorCategory, "ErrorCategory enum is defined");
-		assert.ok(MessageDisplayMode, "MessageDisplayMode enum is defined");
-		assert.ok(MessageTypeExport, "MessageType re-export is available");
-	},
-);
+QUnit.test("the MessageType re-export is UI5's MessageType enum", (assert: Assert) => {
+	assert.strictEqual(MessageTypeExport, MessageType, "re-exported at runtime, not type-only");
+});
 
 // ============================================================
 // Module: MessageHandler - error categorization
@@ -104,7 +98,7 @@ QUnit.module("MessageHandler - error categorization");
 function categorize(status: number | undefined) {
 	const handler = new MessageHandler();
 	const error = { status, message: "test" };
-	const result = internals(handler)._defaultCategorize(error, status).category;
+	const result = internals(handler)._categorize(error, status).category;
 	handler.destroy();
 	return result;
 }
@@ -315,26 +309,6 @@ QUnit.test("returns the global Messaging MessageModel", (assert: Assert) => {
 		"returns the global Messaging MessageModel",
 	);
 	handler.destroy();
-});
-
-// ============================================================
-// Module: MessageHandler - component-scoped independence
-// ============================================================
-QUnit.module("MessageHandler - component-scoped independence");
-
-QUnit.test("two instances are independent (not singleton)", (assert: Assert) => {
-	const handler1 = new MessageHandler();
-	const handler2 = new MessageHandler();
-
-	assert.notStrictEqual(handler1, handler2, "Different instances");
-	assert.notStrictEqual(
-		handler1.getId(),
-		handler2.getId(),
-		"Each handler has a distinct MessageProcessor id",
-	);
-
-	handler1.destroy();
-	handler2.destroy();
 });
 
 // ============================================================
@@ -2237,6 +2211,29 @@ QUnit.test(
 );
 
 QUnit.test(
+	"showMessageView onClose still fires once when destroy() lands while the dialog is closing",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Dialog.prototype, "open");
+		const handler = new MessageHandler();
+		const onClose = this.spy();
+		handler.showMessageView([makeMessage({ type: MessageType.Error, text: "boom" })], { onClose });
+		const dialog = internals(handler)._activeMessageViewDialog as Dialog;
+		// The user pressed Close: the dialog is animating out and the handler no longer owns the slot.
+		dialog.fireBeforeClose({});
+
+		handler.destroy();
+
+		assert.deepEqual(
+			onClose.args,
+			[[false, true]],
+			"settled once with the library-driven sentinel",
+		);
+		dialog.fireAfterClose({});
+		assert.strictEqual(onClose.callCount, 1, "the late afterClose does not report a second time");
+	},
+);
+
+QUnit.test(
 	"confirm onClose fires with -1 on destroy",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		this.stub(MessageBox, "show");
@@ -2257,6 +2254,108 @@ QUnit.test(
 			-1,
 			"index=-1 sentinel signals dismissal without action",
 		);
+	},
+);
+
+QUnit.test(
+	"destroy() settles every open confirm even when one onClose throws synchronously",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		// Component.exit relies on destroy() finishing; a consumer bug must not leave the handler half torn down.
+		this.stub(MessageBox, "show");
+		this.stub(Log, "error");
+		const handler = new MessageHandler();
+		const actions = ["OK", "Cancel"];
+		const second = this.spy();
+		handler.confirm({
+			text: "A?",
+			actions,
+			onClose: () => {
+				throw new Error("consumer bug");
+			},
+		});
+		handler.confirm({ text: "B?", actions, onClose: second });
+
+		let thrown: unknown;
+		try {
+			handler.destroy();
+		} catch (error) {
+			thrown = error;
+		}
+
+		assert.strictEqual(thrown, undefined, "destroy() does not throw");
+		assert.deepEqual(second.args, [[-1]], "The other box is still settled");
+	},
+);
+
+QUnit.test(
+	"destroy() closes the message boxes it opened, so none is stranded on screen",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const handler = new MessageHandler();
+		const before = new Set(InstanceManager.getOpenDialogs());
+		handler.confirm({ text: "Proceed?", actions: ["OK", "Cancel"], onClose: () => undefined });
+		handler.show({ type: MessageType.Error, text: "boom" });
+		const opened = (InstanceManager.getOpenDialogs() as Dialog[]).filter((d) => !before.has(d));
+		assert.strictEqual(opened.length, 2, "a confirm box and an error box are open");
+
+		const closing: string[] = [];
+		for (const box of opened) box.attachBeforeClose(() => closing.push(box.getId()));
+
+		handler.destroy();
+
+		// isOpen() stays true while a Popup closes, so the close request is the observable.
+		assert.strictEqual(closing.length, 2, "both boxes are asked to close by destroy()");
+		// Close what a failing run left open so it cannot strand boxes for later tests.
+		for (const box of opened) if (box.isOpen()) box.close();
+		await Promise.all(
+			opened.map(
+				(d) => new Promise<void>((resolve) => d.attachEventOnce("afterClose", () => resolve())),
+			),
+		);
+	},
+);
+
+QUnit.test(
+	"destroy() during a confirm box's close animation reports the action the user clicked",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const handler = new MessageHandler();
+		const onClose = this.spy();
+		const before = new Set(InstanceManager.getOpenDialogs());
+		handler.confirm({ text: "Proceed?", actions: ["OK", "Cancel"], onClose });
+		const box = (InstanceManager.getOpenDialogs() as Dialog[]).find((d) => !before.has(d))!;
+		const closed = new Promise<void>((resolve) =>
+			box.attachEventOnce("afterClose", () => resolve()),
+		);
+
+		box.getButtons()[1].firePress();
+		handler.destroy();
+
+		assert.deepEqual(
+			onClose.args,
+			[[1]],
+			"the clicked action (Cancel is index 1), not the -1 sentinel",
+		);
+		await closed;
+		assert.strictEqual(onClose.callCount, 1, "the box finishing its close does not report again");
+	},
+);
+
+QUnit.test(
+	"a box the user closes is forgotten, so ids do not pile up on a long-lived handler",
+	async (assert: Assert) => {
+		const handler = new MessageHandler();
+		const before = new Set(InstanceManager.getOpenDialogs());
+		handler.show({ type: MessageType.Error, text: "boom" });
+		const box = (InstanceManager.getOpenDialogs() as Dialog[]).find((d) => !before.has(d))!;
+		assert.strictEqual(internals(handler)._openBoxIds.size, 1, "tracked while on screen");
+		const closed = new Promise<void>((resolve) =>
+			box.attachEventOnce("afterClose", () => resolve()),
+		);
+
+		box.close();
+		await closed;
+
+		assert.strictEqual(internals(handler)._openBoxIds.size, 0, "forgotten once closed");
+		handler.destroy();
 	},
 );
 
@@ -2297,60 +2396,57 @@ QUnit.test(
 );
 
 QUnit.test(
-	"overlapping confirm() settles the displaced callback with -1 immediately",
+	"overlapping confirm() boxes each deliver their own click",
 	function (this: sinon.SinonSandbox, assert: Assert) {
-		// MessageBox stacks dialogs, so a second confirm() can arrive while
-		// the first is still on screen. The earlier consumer must not hang
-		// across a destroy() that would only see the most recent slot; it
-		// is settled with -1 the moment it is displaced.
+		// MessageBox stacks dialogs and reports a click only after the close
+		// animation, so a second confirm() can open before the first one's answer lands.
 		const showStub = this.stub(MessageBox, "show");
 		const handler = new MessageHandler();
 		const firstOnClose = this.spy();
 		const secondOnClose = this.spy();
+		const clickBox = (call: number, action: string) =>
+			(showStub.getCall(call).args[1] as { onClose: (a: string) => void }).onClose(action);
 
-		handler.confirm({
-			text: "First?",
-			actions: ["OK", "Cancel"],
-			onClose: firstOnClose,
-		});
-		handler.confirm({
-			text: "Second?",
-			actions: ["OK", "Cancel"],
-			onClose: secondOnClose,
-		});
+		handler.confirm({ text: "First?", actions: ["OK", "Cancel"], onClose: firstOnClose });
+		handler.confirm({ text: "Second?", actions: ["OK", "Cancel"], onClose: secondOnClose });
+		assert.strictEqual(firstOnClose.callCount, 0, "Opening a second box does not settle the first");
 
-		assert.strictEqual(firstOnClose.callCount, 1, "Displaced first onClose fired exactly once");
-		assert.strictEqual(
-			firstOnClose.firstCall.args[0],
-			-1,
-			"Displaced consumer receives the -1 dismissal sentinel",
-		);
-		assert.strictEqual(secondOnClose.callCount, 0, "Second onClose still pending");
-
-		// User now dismisses the original (still on-screen) MessageBox.
-		// The wrapper must suppress that to avoid double-firing the consumer.
-		const firstOpts = showStub.firstCall.args[1] as {
-			onClose: (selectedAction: string) => void;
-		};
-		firstOpts.onClose("OK");
-		assert.strictEqual(
-			firstOnClose.callCount,
-			1,
-			"Late dismissal of the displaced box does not re-invoke its consumer",
-		);
-
-		// The second confirm still resolves normally on its own click.
-		const secondOpts = showStub.secondCall.args[1] as {
-			onClose: (selectedAction: string) => void;
-		};
-		secondOpts.onClose("Cancel");
-		assert.strictEqual(secondOnClose.callCount, 1, "Second confirm resolves normally on dismissal");
-		assert.strictEqual(
-			secondOnClose.firstCall.args[0],
-			1,
-			"Second onClose receives the index of the clicked action",
-		);
+		clickBox(0, "OK");
+		clickBox(1, "Cancel");
+		assert.deepEqual(firstOnClose.args, [[0]], "The first box delivers its own click");
+		assert.deepEqual(secondOnClose.args, [[1]], "The second box delivers its own click");
 
 		handler.destroy();
+		assert.strictEqual(
+			firstOnClose.callCount + secondOnClose.callCount,
+			2,
+			"destroy() settles nothing twice",
+		);
+	},
+);
+
+QUnit.test(
+	"a shared onClose passed to several confirm() calls is settled per box",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const showStub = this.stub(MessageBox, "show");
+		const handler = new MessageHandler();
+		const shared = this.spy();
+		const clickBox = (call: number, action: string) =>
+			(showStub.getCall(call).args[1] as { onClose: (a: string) => void }).onClose(action);
+		const actions = ["OK", "Cancel"];
+
+		handler.confirm({ text: "A?", actions, onClose: shared });
+		handler.confirm({ text: "B?", actions, onClose: shared });
+		clickBox(1, "Cancel");
+		clickBox(0, "OK");
+		assert.deepEqual(shared.args, [[1], [0]], "Each box delivers its own click, in click order");
+
+		handler.confirm({ text: "C?", actions, onClose: shared });
+		handler.confirm({ text: "D?", actions, onClose: shared });
+		handler.destroy();
+		assert.deepEqual(shared.args.slice(2), [[-1], [-1]], "destroy() settles each open box once");
+
+		clickBox(2, "OK");
+		assert.strictEqual(shared.callCount, 4, "A click after destroy() stays suppressed");
 	},
 );

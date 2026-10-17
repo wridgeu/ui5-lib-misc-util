@@ -1,9 +1,13 @@
 import History from "sap/ui/core/routing/History";
 import type Router from "sap/ui/core/routing/Router";
+import JSONModel from "sap/ui/model/json/JSONModel";
 import CellGridItem from "ui5/misc/util/gridvis/cellgrid/CellGridItem";
 import type {
+	CellGrid$DragEndEvent,
+	CellGrid$DragStartEvent,
 	CellGrid$DropEvent,
 	CellGrid$DropRequestedEvent,
+	CellGrid$PressEvent,
 } from "ui5/misc/util/gridvis/cellgrid/CellGrid";
 import GridvisCellGridNesting from "demo/util/app/controller/GridvisCellGridNesting.controller";
 
@@ -262,6 +266,17 @@ QUnit.test(
 	},
 );
 
+/** Makes the controller read the depth-cap checkbox as `enabled`, without a view. */
+function sandboxDepthCap(
+	sandbox: sinon.SinonSandbox,
+	controller: GridvisCellGridNesting,
+	enabled: boolean,
+): void {
+	sandbox
+		.stub(controller as unknown as { _depthCapEnabled(): boolean }, "_depthCapEnabled")
+		.returns(enabled);
+}
+
 QUnit.module("GridvisCellGridNesting - vetoing a drop");
 
 QUnit.test(
@@ -341,6 +356,116 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"the depth cap vetoes a drop into an already nested container when on",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller } = stubController(this);
+		sandboxDepthCap(this, controller, true);
+		const dragged = new CellGridItem({ key: "HU-A", title: "HU-A" });
+		const carton = new CellGridItem({ key: "CARTON", title: "CARTON" });
+		this.stub(carton, "getAncestorItems").returns([new CellGridItem({ key: "PALLET" })]);
+		const { event, preventDefault } = dropRequestedEvent(this, {
+			action: "Nest",
+			draggedItem: dragged,
+			targetParent: carton,
+			occupyingItems: [],
+		});
+
+		controller.onDropRequested(event);
+
+		assert.ok(preventDefault.calledOnce, "A nest into a nested container is vetoed");
+		dragged.destroy();
+		carton.destroy();
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"the depth cap admits a drop into a root-level container",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller } = stubController(this);
+		sandboxDepthCap(this, controller, true);
+		const dragged = new CellGridItem({ key: "HU-A", title: "HU-A" });
+		const pallet = new CellGridItem({ key: "PALLET", title: "PALLET" });
+		this.stub(pallet, "getAncestorItems").returns([]);
+		const { event, preventDefault } = dropRequestedEvent(this, {
+			action: "Nest",
+			draggedItem: dragged,
+			targetParent: pallet,
+			occupyingItems: [],
+		});
+
+		controller.onDropRequested(event);
+
+		assert.strictEqual(preventDefault.callCount, 0, "A root-level container stays open");
+		dragged.destroy();
+		pallet.destroy();
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"a nested container is admitted when the depth cap is off",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller } = stubController(this);
+		sandboxDepthCap(this, controller, false);
+		const dragged = new CellGridItem({ key: "HU-A", title: "HU-A" });
+		const carton = new CellGridItem({ key: "CARTON", title: "CARTON" });
+		this.stub(carton, "getAncestorItems").returns([new CellGridItem({ key: "PALLET" })]);
+		const { event, preventDefault } = dropRequestedEvent(this, {
+			action: "Nest",
+			draggedItem: dragged,
+			targetParent: carton,
+			occupyingItems: [],
+		});
+
+		controller.onDropRequested(event);
+
+		assert.strictEqual(preventDefault.callCount, 0, "The cap is opt-in");
+		dragged.destroy();
+		carton.destroy();
+		controller.destroy();
+	},
+);
+
+QUnit.module("GridvisCellGridNesting - reset");
+
+QUnit.test(
+	"reset replays one PackOnTray per seeded unit",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		// Regression guard: without the reset, moves persisted in the mock
+		// service and the page instructions stopped matching the board.
+		const { controller, callFunction } = stubController(this);
+
+		controller.onReset();
+
+		assert.strictEqual(callFunction.callCount, 9, "HU-4001 has no seeded cell, the other nine do");
+		const written = callFunction
+			.getCalls()
+			.map((call) => (call.args[1] as FunctionImportCall).urlParameters)
+			.map(
+				(p) =>
+					`${p.HandlingUnitUUID.slice(0, 8)}@${p.TrayUUID.slice(0, 8)}(${p.StartPositionX},${p.StartPositionY})`,
+			);
+		assert.deepEqual(
+			written,
+			[
+				"530156a9@67ad5142(1,1)",
+				"553d2068@67ad5142(3,1)",
+				"14196db2@67ad5142(5,1)",
+				"a9c321b5@67ad5142(1,3)",
+				"c93264ec@530156a9(1,1)",
+				"1d3b127a@530156a9(2,1)",
+				"51843264@530156a9(3,1)",
+				"88429c15@c93264ec(1,1)",
+				"9353eca5@c93264ec(2,1)",
+			],
+			"Each unit goes back to its seeded frame and cell, containers before contents",
+		);
+		controller.destroy();
+	},
+);
+
 QUnit.module("GridvisCellGridNesting - back navigation");
 
 QUnit.test(
@@ -382,6 +507,183 @@ QUnit.test(
 		assert.strictEqual(go.callCount, 1, "Browser history was used");
 		assert.strictEqual(go.firstCall.args[0], -1, "One step back");
 		assert.strictEqual(navTo.callCount, 0, "No route navigation");
+		controller.destroy();
+	},
+);
+
+/**
+ * A controller whose real `_log` writes into a playground model, so a test can
+ * read what the handlers logged. The service answers every write.
+ */
+function loggingController(
+	sandbox: sinon.SinonSandbox,
+	playground: Record<string, unknown> = { eventLog: [], depthCap: false },
+): { controller: GridvisCellGridNesting; model: JSONModel } {
+	const controller = new GridvisCellGridNesting(CONTROLLER_NAME);
+	const model = new JSONModel(playground);
+	sandbox.stub(controller, "getView").returns({ getModel: () => model } as never);
+	const service = {
+		callFunction: sandbox.stub().resolves({}),
+		getModel: () => ({ refresh: sandbox.stub() }),
+	};
+	sandbox.stub(controller as unknown as NestingInternals, "_getService").returns(service);
+	return { controller, model };
+}
+
+/** The log as `type: detail` lines, newest first. */
+function loggedLines(model: JSONModel): string[] {
+	return (model.getProperty("/eventLog") as { type: string; detail: string }[]).map(
+		(entry) => `${entry.type}: ${entry.detail}`,
+	);
+}
+
+QUnit.module("GridvisCellGridNesting - event log");
+
+QUnit.test(
+	"the playground starts with an empty log and the depth cap off",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const controller = new GridvisCellGridNesting(CONTROLLER_NAME);
+		const setModel = this.stub();
+		this.stub(controller, "getView").returns({ setModel } as never);
+
+		controller.onInit();
+
+		const model = setModel.firstCall.args[0] as JSONModel;
+		assert.strictEqual(setModel.firstCall.args[1], "playground", "Named playground");
+		assert.strictEqual(model.getProperty("/depthCap"), false, "Cap off");
+		assert.strictEqual((model.getProperty("/eventLog") as unknown[]).length, 0, "Log empty");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"the depth cap is off when the playground model has no flag",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller } = loggingController(this, { eventLog: [] });
+		const dragged = new CellGridItem({ key: "HU-A", title: "HU-A" });
+		const carton = new CellGridItem({ key: "CARTON", title: "CARTON" });
+		this.stub(carton, "getAncestorItems").returns([new CellGridItem({ key: "PALLET" })]);
+		const { event, preventDefault } = dropRequestedEvent(this, {
+			draggedItem: dragged,
+			targetParent: carton,
+			occupyingItems: [],
+		});
+
+		controller.onDropRequested(event);
+
+		assert.strictEqual(preventDefault.callCount, 0, "No flag means no cap");
+		dragged.destroy();
+		carton.destroy();
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"dropRequested names the occupants, or a dash when there are none",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, model } = loggingController(this);
+		const dragged = new CellGridItem({ key: "A", title: "HU-A" });
+		const b = new CellGridItem({ key: "B", title: "HU-B" });
+		const c = new CellGridItem({ key: "C", title: "HU-C" });
+		const request = (occupyingItems: CellGridItem[]) => {
+			controller.onDropRequested(
+				dropRequestedEvent(this, { draggedItem: dragged, occupyingItems }).event,
+			);
+			return loggedLines(model)[0];
+		};
+
+		assert.ok(request([b, c]).includes("occupants=HU-B,HU-C "), "Occupants joined");
+		assert.ok(request([]).includes("occupants=- "), "Dash for an empty cell");
+		dragged.destroy();
+		b.destroy();
+		c.destroy();
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"press, dragStart and dragEnd are logged",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, model } = loggingController(this);
+		const item = new CellGridItem({ key: "A", title: "HU-A" });
+		const params = (parameters: Record<string, unknown>) =>
+			({ getParameter: (name: string) => parameters[name] }) as never;
+
+		controller.onPress(params({ item, column: 2, row: 1 }) as CellGrid$PressEvent);
+		controller.onPress(params({ column: 4, row: 3 }) as CellGrid$PressEvent);
+		controller.onDragStart(params({ draggedItem: item }) as CellGrid$DragStartEvent);
+		controller.onDragEnd(params({ draggedItem: item }) as CellGrid$DragEndEvent);
+
+		assert.deepEqual(
+			loggedLines(model).toReversed(),
+			["press: HU-A@(2,1)", "press: empty cell@(4,3)", "dragStart: HU-A", "dragEnd: HU-A"],
+			"Each handler logged its line",
+		);
+		item.destroy();
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"a committed literal drop moves the item and logs it",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, model } = loggingController(this);
+		const item = new CellGridItem({ key: "A", title: "HU-A", column: 1, row: 1 });
+
+		controller.onLiteralDrop(
+			dropEvent({
+				draggedItem: item,
+				result: { success: true },
+				targetParentKey: "TRAY-2",
+				targetColumn: 3,
+				targetRow: 2,
+			}),
+		);
+		await new Promise((resolve) => setTimeout(resolve));
+
+		assert.deepEqual(
+			[item.getParentKey(), item.getColumn(), item.getRow()],
+			["TRAY-2", 3, 2],
+			"Item moved",
+		);
+		assert.deepEqual(loggedLines(model), ["literal drop: HU-A -> TRAY-2@(3,2)"], "Logged");
+		item.destroy();
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"a literal drop the control did not commit leaves the item alone",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, model } = loggingController(this);
+		const item = new CellGridItem({ key: "A", title: "HU-A", column: 1, row: 1 });
+
+		controller.onLiteralDrop(
+			dropEvent({
+				draggedItem: item,
+				result: { success: false },
+				targetParentKey: "TRAY-2",
+				targetColumn: 3,
+				targetRow: 2,
+			}),
+		);
+		await new Promise((resolve) => setTimeout(resolve));
+
+		assert.deepEqual([item.getColumn(), item.getRow()], [1, 1], "Item stayed");
+		assert.strictEqual(loggedLines(model).length, 0, "Nothing logged");
+		item.destroy();
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"reset logs that it replays the seeded positions",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, model } = loggingController(this);
+
+		controller.onReset();
+
+		assert.ok(loggedLines(model).includes("reset: Replaying the seeded positions"), "Reset logged");
 		controller.destroy();
 	},
 );

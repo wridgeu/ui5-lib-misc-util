@@ -1,3 +1,7 @@
+import MessageToast from "sap/m/MessageToast";
+import { InvisibleMessageMode } from "sap/ui/core/library";
+import Filter from "sap/ui/model/Filter";
+import Sorter from "sap/ui/model/Sorter";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import ODataPromisifier from "demo/util/app/controller/ODataPromisifier.controller";
 
@@ -5,13 +9,15 @@ const CONTROLLER_NAME = "demo.util.app.controller.ODataPromisifier";
 
 /** The controller's collaborators, reached through the internals-cast pattern. */
 type ODataPromisifierInternals = {
-	_odata: { callFunction: sinon.SinonStub };
+	_odata: Partial<Record<"callFunction" | "createKey" | "read" | "update", sinon.SinonStub>>;
 	_odataV4: {
 		requestObject?: sinon.SinonStub;
+		requestList?: sinon.SinonStub;
 		invoke?: sinon.SinonStub;
 		submitBatch?: sinon.SinonStub;
 	};
 	getResourceBundle(): Promise<unknown>;
+	announce(text: string, mode: InvisibleMessageMode): void;
 };
 
 /** A controller whose view model, component and bundle are stubbed; returns it with its result model. */
@@ -20,6 +26,7 @@ function setUp(sandbox: sinon.SinonSandbox): {
 	internals: ODataPromisifierInternals;
 	model: JSONModel;
 	showError: sinon.SinonStub;
+	announce: sinon.SinonStub;
 } {
 	const controller = new ODataPromisifier(CONTROLLER_NAME);
 	const internals = controller as unknown as ODataPromisifierInternals;
@@ -29,8 +36,11 @@ function setUp(sandbox: sinon.SinonSandbox): {
 	sandbox.stub(controller, "getOwnerComponent").returns({
 		getMessageHandler: () => ({ showError }),
 	} as never);
-	sandbox.stub(internals, "getResourceBundle").resolves({ getText: () => "failed" });
-	return { controller, internals, model, showError };
+	sandbox.stub(internals, "getResourceBundle").resolves({
+		getText: (key: string, args: string[] = []) => [key, ...args].join("|"),
+	});
+	const announce = sandbox.stub(internals, "announce");
+	return { controller, internals, model, showError, announce };
 }
 
 QUnit.module("ODataPromisifier - rejected calls");
@@ -142,6 +152,174 @@ QUnit.test(
 		internals._odataV4 = { invoke: this.stub().rejects(new Error("invalid operation name")) };
 		await controller.onV4Confirm();
 		assert.strictEqual(showError.callCount, 1, "a client-side error still shows a dialog");
+		controller.destroy();
+	},
+);
+
+QUnit.module("ODataPromisifier - coverage and read-back");
+
+/** A `createKey` stand-in whose result names the order, so a handler's target is visible. */
+function fakeCreateKey(sandbox: sinon.SinonSandbox): sinon.SinonStub {
+	return sandbox
+		.stub()
+		.callsFake(
+			(set: string, keys: { WarehouseOrder: string }) => `${set}(order=${keys.WarehouseOrder})`,
+		);
+}
+
+QUnit.test(
+	"reading the created order targets the created key, not the seeded one",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, internals } = setUp(this);
+		const read = this.stub().resolves({});
+		internals._odata = { createKey: fakeCreateKey(this), read };
+
+		await controller.onV2ReadCreated();
+		await controller.onV2Read();
+
+		assert.strictEqual(read.firstCall.args[0], "/WarehouseOrderSet(order=9999999)", "created key");
+		assert.strictEqual(read.secondCall.args[0], "/WarehouseOrderSet(order=1000001)", "seeded key");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"the filtered read sends a filter and a sorter on the task set",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, internals } = setUp(this);
+		const read = this.stub().resolves([]);
+		internals._odata = { read };
+
+		await controller.onV2ReadFiltered();
+
+		const [path, options] = read.firstCall.args as [
+			string,
+			{ filters: Filter[]; sorters: Sorter[] },
+		];
+		assert.strictEqual(path, "/WarehouseTaskSet", "path");
+		assert.strictEqual(options.filters[0].getPath(), "WarehouseOrder", "filter path");
+		assert.strictEqual(options.sorters[0].getPath(), "WarehouseTask", "sorter path");
+		assert.strictEqual(options.sorters[0].isDescending(), true, "sorted descending");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"the If-Match update passes eTag '*'",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, internals } = setUp(this);
+		const update = this.stub().resolves(undefined);
+		internals._odata = { createKey: fakeCreateKey(this), update };
+
+		await controller.onV2UpdateIfMatch();
+
+		assert.deepEqual(update.firstCall.args[2], { eTag: "*" }, "third argument");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"the V4 task list pages, sorts and uses a parser that demands an array",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, internals } = setUp(this);
+		const requestList = this.stub().resolves([]);
+		internals._odataV4 = { requestList };
+
+		await controller.onV4ListTasks();
+
+		const options = requestList.firstCall.args[1] as {
+			length: number;
+			sorters: Sorter;
+			parse: (value: unknown) => unknown;
+		};
+		assert.strictEqual(options.length, 2, "length");
+		assert.strictEqual(options.sorters.getPath(), "WarehouseTask", "sorter");
+		assert.strictEqual(options.sorters.isDescending(), true, "sorted descending");
+		assert.deepEqual(options.parse([1]), [1], "an array passes");
+		let thrown = false;
+		try {
+			options.parse({});
+		} catch {
+			thrown = true;
+		}
+		assert.ok(thrown, "a non-array throws");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"the incomplete-key read omits part of the key; the unknown invoke names no operation of the service",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, internals } = setUp(this);
+		const requestObject = this.stub().rejects(new Error("incomplete key"));
+		const invoke = this.stub().rejects(new Error("no ActionImport"));
+		internals._odataV4 = { requestObject, invoke };
+
+		await controller.onV4ReadIncompleteKey();
+		await controller.onV4InvokeUnknown();
+
+		const target = requestObject.firstCall.args[0] as { key: Record<string, string> };
+		assert.notOk("WarehouseOrder" in target.key, "key lacks WarehouseOrder");
+		assert.strictEqual(invoke.firstCall.args[0], "NoSuchOperation", "operation");
+		controller.destroy();
+	},
+);
+
+QUnit.module("ODataPromisifier - announcements and copy");
+
+QUnit.test(
+	"a settled call is announced politely, resolved and rejected alike",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, internals, announce } = setUp(this);
+		internals._odataV4 = { requestObject: this.stub().resolves({}) };
+		await controller.onV4Read();
+		internals._odataV4 = { requestObject: this.stub().rejects(new Error("x")) };
+		await controller.onV4Read();
+
+		assert.deepEqual(
+			announce.getCalls().map((call) => call.args),
+			[
+				["odataPromisifier.announce.resolved|V4 requestObject", InvisibleMessageMode.Polite],
+				["odataPromisifier.announce.rejected|V4 requestObject", InvisibleMessageMode.Polite],
+			],
+			"one polite announcement per call, keyed by outcome",
+		);
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"copy writes the payload to the clipboard and announces it",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, model, announce } = setUp(this);
+		model.setData({ payload: "{}" });
+		const writeText = this.stub(navigator.clipboard, "writeText").resolves();
+		const toast = this.stub(MessageToast, "show");
+
+		await controller.onCopyResult();
+
+		assert.strictEqual(writeText.firstCall.args[0], "{}", "payload copied");
+		assert.strictEqual(toast.firstCall.args[0], "odataPromisifier.copied", "toast shown");
+		assert.deepEqual(
+			announce.firstCall.args,
+			["odataPromisifier.copied", InvisibleMessageMode.Polite],
+			"announced politely",
+		);
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"a refused clipboard write is announced as a failure",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, model, announce } = setUp(this);
+		model.setData({ payload: "{}" });
+		this.stub(navigator.clipboard, "writeText").rejects(new Error("denied"));
+		this.stub(MessageToast, "show");
+
+		await controller.onCopyResult();
+
+		assert.strictEqual(announce.firstCall.args[0], "odataPromisifier.copyFailed", "failure text");
 		controller.destroy();
 	},
 );

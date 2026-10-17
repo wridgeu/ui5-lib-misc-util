@@ -71,13 +71,12 @@ export = {
 	 * `_customError` sibling so the client-side attachToModel demo can
 	 * reason about data-shape errors that never reach HTTP status codes.
 	 *
-	 * Custom parser scenario: only the GET-by-key response for 1000007 gets
+	 * Custom header scenario: only the GET-by-key response for 1000007 gets
 	 * a non-standard `x-demo-messages` response header via
-	 * `odataRequest.addResponseHeader`.
-	 * UI5's stock ODataMessageParser ignores this header; a subclass
-	 * installed via `model.setMessageParser(...)` lifts it into the
-	 * MessageModel. Header value is JSON so we can ship structured entries
-	 * (severity/code/text) without inventing yet another wire format.
+	 * `odataRequest.addResponseHeader`. The stock ODataMessageParser ignores
+	 * it; the v2 model's `bindableResponseHeaders` exposes it so the
+	 * controller can push its entries into Messaging. Header value is JSON so
+	 * we can ship structured entries (severity/code/text).
 	 */
 	async onAfterRead(data: Entry | Entry[], odataRequest: ODataRequest): Promise<Entry | Entry[]> {
 		const stamp = (entry: Entry) => {
@@ -105,7 +104,7 @@ export = {
 					{
 						severity: "info",
 						code: "DEMO/PARSER/002",
-						text: "Custom parser lifted this from x-demo-messages",
+						text: "The controller lifted this from x-demo-messages",
 					},
 				]),
 			);

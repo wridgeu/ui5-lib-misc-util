@@ -28,3 +28,15 @@ QUnit.test(
 		(Component.prototype.exit as () => void).call(component);
 	},
 );
+
+QUnit.test("exit removes the content density class that init put on the body", (assert: Assert) => {
+	const services = Object.fromEntries(SERVICES.map((name) => [name, { destroy: () => undefined }]));
+	const component = Object.assign(Object.create(Component.prototype), services, {
+		contentDensityClass: "sapUiSizeCompact",
+	});
+	document.body.classList.add("sapUiSizeCompact");
+
+	(Component.prototype.exit as () => void).call(component);
+
+	assert.notOk(document.body.classList.contains("sapUiSizeCompact"), "class removed");
+});

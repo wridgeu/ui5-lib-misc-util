@@ -2,7 +2,7 @@
 status: completed
 date: 2026-04-28
 shipped_in: "#85"
-related_spec: docs/specs/2026-04-28-gridvis-advancedtablar-resize-design.md
+related_spec: ../specs/2026-04-28-gridvis-advancedtablar-resize-design.md
 issues: [58, 45]
 ---
 

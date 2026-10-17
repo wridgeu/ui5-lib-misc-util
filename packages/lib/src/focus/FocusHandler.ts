@@ -227,14 +227,8 @@ export default class FocusHandler extends BaseObject {
 	}
 
 	private _applyFocus(element: Element): void {
-		// Route through the control's protected `applyFocusInfo` hook so
-		// control-specific focus logic applies: `sap.m.InputBase`
-		// descendants (Input, TextArea, MaskInput, etc.) select the given
-		// range, and some controls override it (e.g. DatePicker skips
-		// focus on touch devices).
-		// Cast widens @openui5/types' narrow `{ preventScroll? }` shape to
-		// include InputBase's `selectionStart`/`selectionEnd`; runtime
-		// accepts them unconditionally.
+		// applyFocusInfo keeps control-specific focus logic (InputBase selects the range).
+		// The cast adds InputBase's selection fields, missing from @openui5/types' `{ preventScroll? }`.
 		const value = readInputValue(element);
 		(element.applyFocusInfo as (info: FocusInfo) => Element)({
 			selectionStart: 0,
@@ -260,11 +254,7 @@ export default class FocusHandler extends BaseObject {
 	private _cancelPendingRender(): void {
 		const pending = this._pendingRenderDelegate;
 		if (!pending) return;
-		// Nullify the field before calling removeEventDelegate so any
-		// reentrant code path (synchronous callback during removal,
-		// exception propagating up) sees a clean slate.
-		// removeEventDelegate on an already-destroyed element only splices
-		// its retained delegate array, so it is safe to call.
+		// Cleared first so a re-entrant call sees no pending delegate; safe on a destroyed element.
 		this._pendingRenderDelegate = null;
 		pending.element.removeEventDelegate(pending.delegate);
 	}

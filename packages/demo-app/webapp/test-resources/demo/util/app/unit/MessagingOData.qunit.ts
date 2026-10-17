@@ -1,3 +1,4 @@
+import MessagePopover from "sap/m/MessagePopover";
 import Message from "sap/ui/core/message/Message";
 import Messaging from "sap/ui/core/Messaging";
 import type MessageProcessor from "sap/ui/core/message/MessageProcessor";
@@ -28,11 +29,10 @@ function initController(sandbox: sinon.SinonSandbox): {
 	const controller = new MessagingOData(CONTROLLER_NAME);
 	const internals = controller as unknown as MessagingODataInternals;
 	const handler = new MessageHandler();
-	const v2 = { getServiceUrl: () => "/v2/", oMetadata: {}, setMessageParser: sandbox.stub() };
 	sandbox.stub(controller, "getView").returns({ setModel: sandbox.stub() } as never);
 	sandbox
 		.stub(controller, "getOwnerComponent")
-		.returns({ getModel: () => v2, getMessageHandler: () => handler } as never);
+		.returns({ getMessageHandler: () => handler } as never);
 	const dispatch = sandbox.stub(internals, "_dispatchToDialog");
 	controller.onInit();
 	return {
@@ -99,6 +99,82 @@ QUnit.test(
 		controller.destroy();
 	},
 );
+
+QUnit.module("MessagingOData - custom response header");
+
+const CUSTOM_HEADER_PATH =
+	"/WarehouseOrderSet(Warehouse='1710',WarehouseOrder='1000007')/__metadata/headers/x-demo-messages";
+
+/** A v2 model whose read succeeds at once and whose cached entity carries `header`. */
+function headerModel(sandbox: sinon.SinonSandbox, header: string | undefined) {
+	return {
+		read: (_path: string, parameters: { success(): void }) => parameters.success(),
+		getProperty: sandbox.stub().returns(header),
+	};
+}
+
+function pressCustomHeader(sandbox: sinon.SinonSandbox, v2: object): sinon.SinonStub {
+	const controller = new MessagingOData(CONTROLLER_NAME);
+	sandbox.stub(controller, "getView").returns({ getModel: () => v2 } as never);
+	const update = sandbox.stub(Messaging, "updateMessages");
+	controller.onV2CustomHeader();
+	controller.destroy();
+	return update;
+}
+
+QUnit.test(
+	"the read's x-demo-messages header becomes messages of the v2 model",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const header = JSON.stringify([
+			{ severity: "warning", code: "DEMO/1", text: "advisory" },
+			{ severity: "info", code: "DEMO/2", text: "note" },
+		]);
+		const v2 = headerModel(this, header);
+
+		const update = pressCustomHeader(this, v2);
+
+		assert.strictEqual(
+			v2.getProperty.firstCall.args[0],
+			CUSTOM_HEADER_PATH,
+			"Reads the bindable header",
+		);
+		const [removed, added] = update.firstCall.args as [Message[], Message[]];
+		assert.deepEqual(removed, [], "Removes nothing");
+		assert.deepEqual(
+			added.map((m) => [
+				m.getType(),
+				m.getCode(),
+				m.getMessage(),
+				m.getMessageProcessor() === (v2 as unknown),
+			]),
+			[
+				["Warning", "DEMO/1", "advisory", true],
+				["Information", "DEMO/2", "note", true],
+			],
+			"One message per header entry, owned by the v2 model",
+		);
+		assert.deepEqual(
+			added.map((m) => m.getPersistent()),
+			[false, false],
+			"Transient: a later refresh may replace them",
+		);
+	},
+);
+
+for (const [label, header] of [
+	["no header", undefined],
+	["malformed JSON", "{"],
+	["an empty list", "[]"],
+] as const) {
+	QUnit.test(
+		`a read with ${label} pushes no messages`,
+		function (this: sinon.SinonSandbox, assert: Assert) {
+			const update = pressCustomHeader(this, headerModel(this, header));
+
+			assert.strictEqual(update.callCount, 0, "Messaging is left alone");
+		},
+	);
+}
 
 QUnit.module("MessagingOData - dispatched messages dialog");
 
@@ -172,3 +248,29 @@ for (const handlerName of ["onV4BatchErrors", "onV4Dispatcher"] as const) {
 		},
 	);
 }
+
+QUnit.module("MessagingOData - message popover");
+
+QUnit.test(
+	"the popover is created once, adopted by the view and toggled on the pressed button",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const controller = new MessagingOData(CONTROLLER_NAME);
+		const internals = controller as unknown as { _messagePopover?: MessagePopover };
+		const addDependent = this.stub();
+		this.stub(controller, "getView").returns({ addDependent } as never);
+		const toggle = this.stub(MessagePopover.prototype, "toggle");
+		const first = { id: "first" } as never;
+		const second = { id: "second" } as never;
+
+		controller.onOpenMessagePopover({ getSource: () => first } as never);
+		controller.onOpenMessagePopover({ getSource: () => second } as never);
+
+		assert.strictEqual(addDependent.callCount, 1, "adopted once");
+		assert.strictEqual(addDependent.firstCall.args[0], internals._messagePopover, "the popover");
+		assert.strictEqual(toggle.callCount, 2, "toggled on every press");
+		assert.strictEqual(toggle.firstCall.args[0], first, "first opener");
+		assert.strictEqual(toggle.secondCall.args[0], second, "second opener");
+		internals._messagePopover?.destroy();
+		controller.destroy();
+	},
+);

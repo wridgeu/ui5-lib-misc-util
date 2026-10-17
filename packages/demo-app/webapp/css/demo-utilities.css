@@ -1,0 +1,54 @@
+.demoMono {
+	font-family: monospace;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.demoScrollBox {
+	max-block-size: 20rem;
+	overflow: auto;
+}
+
+.demoStickyColumn {
+	position: sticky;
+	inset-block-start: 0;
+	max-block-size: 100vh;
+	overflow: auto;
+}
+
+/*
+ * Page columns: one column below 64rem, two above. A gap replaces per-item margins and every
+ * column may shrink (minmax(0, ...)), so nothing can push the page wider than the viewport.
+ * `demoColumns--sidebar` makes the first column a narrow control strip.
+ */
+.sapMFlexBox.demoColumns {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0 1rem;
+	align-items: start;
+}
+
+@media (min-width: 64rem) {
+	.sapMFlexBox.demoColumns {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.sapMFlexBox.demoColumns--sidebar {
+		grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+	}
+}
+
+.demoColumnMin {
+	flex: 1 1 20rem;
+	min-inline-size: 0;
+}
+
+.demoCenterSafe {
+	margin-inline: auto;
+	overflow-x: auto;
+}
+
+.demoFocusRing:focus-visible {
+	outline: 0.125rem solid var(--sapContent_FocusColor);
+	outline-offset: 0.125rem;
+}

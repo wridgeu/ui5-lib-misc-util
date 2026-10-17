@@ -17,11 +17,11 @@ type UI5Class<T> = (abstract new (...args: never[]) => T) & {
  * Returns `element` when it is absent or an instance of `type`, and throws
  * otherwise: a lookup that finds the wrong class is a programming error.
  */
-function checkType(
-	element: Element | undefined,
+function checkType<E extends Element>(
+	element: E | undefined,
 	type: UI5Class<Element> | undefined,
 	method: string,
-): Element | undefined {
+): E | undefined {
 	if (element === undefined || type === undefined) return element;
 	// Read the name first: once `instanceof` fails, TS narrows `element` to never.
 	const actual = element.getMetadata().getName();
@@ -163,7 +163,7 @@ export default abstract class AbstractDialogController extends Controller {
 	 */
 	public getRootControl(): Control | undefined;
 	public getRootControl(type?: UI5Class<Control>): Control | undefined {
-		return checkType(this._rootControl, type, "getRootControl") as Control | undefined;
+		return checkType(this._rootControl, type, "getRootControl");
 	}
 
 	/**

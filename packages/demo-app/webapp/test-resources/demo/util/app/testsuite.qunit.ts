@@ -29,8 +29,26 @@ export default {
 		Component: {
 			title: "QUnit Tests for demo.util.app.Component",
 		},
+		App: {
+			title: "QUnit Tests for demo.util.app.controller.App",
+		},
 		Dialog: {
 			title: "QUnit Tests for demo.util.app.controller.Dialog",
+		},
+		DialogProgrammatic: {
+			title: "QUnit Tests for demo.util.app.controller.DialogProgrammatic",
+		},
+		Messaging: {
+			title: "QUnit Tests for demo.util.app.controller.Messaging",
+		},
+		Focus: {
+			title: "QUnit Tests for demo.util.app.controller.Focus",
+		},
+		Scanner: {
+			title: "QUnit Tests for demo.util.app.controller.Scanner",
+		},
+		GridvisCompartmentGrid: {
+			title: "QUnit Tests for demo.util.app.controller.GridvisCompartmentGrid",
 		},
 		GridvisBasicCellGrid: {
 			title: "QUnit Tests for demo.util.app.controller.GridvisBasicCellGrid",
@@ -40,6 +58,9 @@ export default {
 		},
 		GridvisCellGridNesting: {
 			title: "QUnit Tests for demo.util.app.controller.GridvisCellGridNesting",
+		},
+		GridvisCellGridV4: {
+			title: "QUnit Tests for demo.util.app.controller.GridvisCellGridV4",
 		},
 		GridvisDynamicGrid: {
 			title: "QUnit Tests for demo.util.app.controller.GridvisDynamicGrid",

@@ -1,4 +1,5 @@
 import InputBaseRenderer from "sap/m/InputBaseRenderer";
+import { InputType } from "sap/m/library";
 import Renderer from "sap/ui/core/Renderer";
 import type RenderManager from "sap/ui/core/RenderManager";
 import type ScannerInput from "./ScannerInput";
@@ -24,6 +25,9 @@ const ScannerInputRenderer = Renderer.extend.call(
 		writeInnerAttributes(rm: RenderManager, control: ScannerInput): void {
 			InputBaseRenderer.writeInnerAttributes(rm, control);
 			rm.attr("type", control.getType().toLowerCase());
+			if (control.getType() === InputType.Number) {
+				rm.attr("step", "any");
+			}
 			if (!control.getEnableBrowserAutoComplete()) {
 				rm.attr("autocomplete", "off");
 			}

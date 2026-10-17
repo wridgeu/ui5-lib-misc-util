@@ -13,7 +13,6 @@ import DropInfo, {
 } from "sap/ui/core/dnd/DropInfo";
 import Lib from "sap/ui/core/Lib";
 import type DropAction from "../DropAction";
-import NoNavigationItemDelegate from "../NoNavigationItemDelegate";
 import {
 	calculateDragOffset,
 	calculatePosition,
@@ -24,10 +23,10 @@ import BasicCellGridItem from "./BasicCellGridItem";
 import BasicCellGridRenderer from "./BasicCellGridRenderer";
 
 /**
- * Augmentation for the `isMarked` / `setMarked` runtime extensions UI5
- * applies to `jQuery.Event` (see `sap/ui/events/jquery/EventExtension.js`).
- * The `@openui5/types` package does not declare these yet, so consumers of
- * the cooperative event-marking protocol need to augment locally.
+ * UI5's `isMarked` / `setMarked` on `jQuery.Event`. `sap/ui/events/jquery/EventExtension.js`
+ * marks them as a private extension and `@openui5/types` omits them, but sap.m controls mark
+ * the taps they handle and sap.m containers skip marked ones. No public equivalent exists,
+ * so the grid reads and sets the same mark to interoperate with them.
  */
 type MarkedEvent = {
 	isMarked?(key?: string): boolean;
@@ -164,8 +163,9 @@ export default class BasicCellGrid extends Control {
 			 *
 			 * Signature: `(draggedItem, column, row, occupyingItems) => boolean`.
 			 * Returns true to allow or false to block. When blocked, the
-			 * indicator shows "Blocked". The dropRequested event still fires
-			 * for event-based handling.
+			 * indicator shows "Blocked". For mouse drops the dropRequested
+			 * event still fires with `action: "Blocked"`; a blocked keyboard
+			 * drop only announces and keeps the drag active.
 			 *
 			 * `occupyingItems` lists the items already inside the drop
 			 * footprint; empty for a plain move, populated when a swap is
@@ -343,7 +343,6 @@ export default class BasicCellGrid extends Control {
 
 	private _focusedItemIndex!: number;
 	private _rendererApi: BasicCellGridRendererApi | null = null;
-	private _itemNavigation!: NoNavigationItemDelegate | undefined;
 	private _domListenerController: AbortController | undefined;
 	/**
 	 * DragInfo and DropInfo are created and destroyed together as a single
@@ -377,10 +376,11 @@ export default class BasicCellGrid extends Control {
 	init(): void {
 		super.init();
 		this._focusedItemIndex = 0;
-		// @ts-expect-error: DOM refs are set in onAfterRendering.
-		this._itemNavigation = new NoNavigationItemDelegate(null, []);
-		this._itemNavigation.setCycling(false);
-		this.addEventDelegate(this._itemNavigation);
+	}
+
+	/** The roving tab-stop cell, so `focus()` lands where Tab would. */
+	public override getFocusDomRef(): Element | null {
+		return this._getVisibleItems()[this._focusedItemIndex]?.getDomRef() ?? super.getFocusDomRef();
 	}
 
 	/**
@@ -502,7 +502,7 @@ export default class BasicCellGrid extends Control {
 	 * @returns `{ fits: true, collidingItems: [] }` when the rectangle fits;
 	 *          `{ fits: false, collidingItems: [...] }` when it overlaps existing
 	 *          items; `{ fits: false, collidingItems: [] }` when the rectangle is
-	 *          out of grid bounds.
+	 *          out of grid bounds or a span is below 1.
 	 */
 	checkPlacement(
 		column: number,
@@ -581,19 +581,9 @@ export default class BasicCellGrid extends Control {
 			this._focusedItemIndex = 0;
 		}
 
+		this._restoreKeyboardDrag();
+
 		const domRef = this.getDomRef() as HTMLElement | null;
-		if (this._itemNavigation && domRef) {
-			const itemDomRefs = items
-				.map((it) => it.getDomRef() as HTMLElement | null)
-				.filter((el): el is HTMLElement => el !== null);
-			// Pre-seed iFocusedIndex so setItemDomRefs preserves the roving
-			// tabindex emitted by the renderer (when iFocusedIndex is -1,
-			// setItemDomRefs resets all tabindex="0" items to -1).
-			(this._itemNavigation as unknown as { iFocusedIndex: number }).iFocusedIndex =
-				this._focusedItemIndex;
-			this._itemNavigation.setRootDomRef(domRef);
-			this._itemNavigation.setItemDomRefs(itemDomRefs);
-		}
 
 		// apiVersion 4 patches DOM in place; abort prior listeners to avoid accumulation.
 		this._domListenerController?.abort();
@@ -601,17 +591,20 @@ export default class BasicCellGrid extends Control {
 		const { signal } = this._domListenerController;
 
 		if (domRef) {
-			// Closure captures the same `items` snapshot that was passed to
-			// `setItemDomRefs`, so the index we store stays consistent with
-			// `ItemNavigation.iFocusedIndex` even if the aggregation mutates
-			// before the next render replaces this listener.
+			// The rendered snapshot keeps the stored index aligned with the cells this render emitted,
+			// even if the aggregation mutates before the next render replaces this listener.
 			const itemsSnapshot = items;
 			domRef.addEventListener(
 				"focusin",
 				(e: FocusEvent) => {
 					const target = e.target as HTMLElement;
 					const idx = itemsSnapshot.findIndex((it) => it.getDomRef()?.contains(target));
-					if (idx >= 0) this._focusedItemIndex = idx;
+					if (idx < 0) return;
+					this._focusedItemIndex = idx;
+					// Roving tabindex: the cell holding focus is the grid's only tab stop.
+					itemsSnapshot.forEach((it, i) =>
+						it.getDomRef()?.setAttribute("tabindex", i === idx ? "0" : "-1"),
+					);
 				},
 				{ signal },
 			);
@@ -639,10 +632,9 @@ export default class BasicCellGrid extends Control {
 	 * target (so a tap on a control nested in the item's content counts), and
 	 * pixel math runs only when the click missed every item.
 	 *
-	 * Listening on `tap` (not `click`) is required for the cooperative
-	 * `setMarked` / `isMarked` protocol to work: child controls call
-	 * `oEvent.setMarked()` inside their own `ontap`, and that marking is only
-	 * visible on the same `jQuery.Event` instance. The DOM `click` event is a
+	 * Listening on `tap` (not `click`) is required to see the tap mark (see
+	 * `MarkedEvent`): child controls set it inside their own `ontap`, and
+	 * it is only visible on the same `jQuery.Event` instance. The DOM `click` event is a
 	 * separate object and never sees the tap-time marking.
 	 *
 	 * Cooperative guards mirror the UI5 1.127 baseline:
@@ -857,17 +849,11 @@ export default class BasicCellGrid extends Control {
 		occupyingItems: BasicCellGridItem[];
 		swapPos?: { column: number; row: number };
 	} {
-		const { occupyingItems } = checkCollision(
+		const { action, occupyingItems, swapPos } = this._resolveDropAction(
+			draggedItem,
 			targetCol,
 			targetRow,
-			draggedItem.getColumnSpan(),
-			draggedItem.getRowSpan(),
-			this.getColumns(),
-			this.getRows(),
-			this._getVisibleItems(),
-			draggedItem.getId(),
 		);
-		const { action, swapPos } = this._resolveDropAction(draggedItem, targetCol, targetRow);
 		const filter = this.getDropFilter();
 		const filtered =
 			action !== "Blocked" &&
@@ -878,13 +864,17 @@ export default class BasicCellGrid extends Control {
 
 	/**
 	 * Resolves the drop action for a given target cell, independent of dropFilter.
-	 * Returns "Move", "Swap", or "Blocked".
+	 * Returns "Move", "Swap", or "Blocked", plus the items inside the footprint.
 	 */
 	private _resolveDropAction(
 		draggedItem: BasicCellGridItem,
 		targetCol: number,
 		targetRow: number,
-	): { action: DropAction; swapPos?: { column: number; row: number } } {
+	): {
+		action: DropAction;
+		occupyingItems: BasicCellGridItem[];
+		swapPos?: { column: number; row: number };
+	} {
 		const colSpan = draggedItem.getColumnSpan();
 		const rowSpan = draggedItem.getRowSpan();
 		const items = this._getVisibleItems();
@@ -900,7 +890,7 @@ export default class BasicCellGrid extends Control {
 			targetCol + colSpan - 1 > cols ||
 			targetRow + rowSpan - 1 > rows
 		) {
-			return { action: "Blocked" };
+			return { action: "Blocked", occupyingItems: [] };
 		}
 
 		const collision = checkCollision(
@@ -914,16 +904,17 @@ export default class BasicCellGrid extends Control {
 			draggedItem.getId(),
 		);
 
+		const { occupyingItems } = collision;
 		if (collision.fits) {
-			return { action: "Move" };
+			return { action: "Move", occupyingItems };
 		}
 
-		if (!this.getDropSwapEnabled() || collision.occupyingItems.length !== 1) {
-			return { action: "Blocked" };
+		if (!this.getDropSwapEnabled() || occupyingItems.length !== 1) {
+			return { action: "Blocked", occupyingItems };
 		}
-		const occItem = collision.occupyingItems[0];
+		const occItem = occupyingItems[0];
 		if (!occItem.getDisplaceable()) {
-			return { action: "Blocked" };
+			return { action: "Blocked", occupyingItems };
 		}
 		const otherItems = items.filter(
 			(it) => it.getId() !== draggedItem.getId() && it.getId() !== occItem.getId(),
@@ -963,10 +954,10 @@ export default class BasicCellGrid extends Control {
 			if (overlapsDraggedAt(cand.col, cand.row)) continue;
 			const fit = checkCollision(cand.col, cand.row, occCS, occRS, cols, rows, otherItems);
 			if (fit.fits) {
-				return { action: "Swap", swapPos: { column: cand.col, row: cand.row } };
+				return { action: "Swap", occupyingItems, swapPos: { column: cand.col, row: cand.row } };
 			}
 		}
-		return { action: "Blocked" };
+		return { action: "Blocked", occupyingItems };
 	}
 
 	private _onDrop(event: DropInfo$DropEvent): void {
@@ -1119,19 +1110,60 @@ export default class BasicCellGrid extends Control {
 		row: number,
 		occupyingItems: BasicCellGridItem[],
 	): void {
-		const partnerKey =
-			action === "Swap" && occupyingItems.length > 0 ? occupyingItems[0].getKey() : "";
-		const token = `${action}:${column}:${row}:${partnerKey}`;
+		const token = BasicCellGrid._indicatorToken(action, column, row, occupyingItems);
 		if (this._lastAnnouncedIndicator === token) return;
 		this._lastAnnouncedIndicator = token;
 
 		if (action === "Swap" && occupyingItems.length > 0) {
-			this._announce("BASICCELLGRID_A11Y_INDICATOR_SWAP", column, row, partnerKey);
+			this._announce("BASICCELLGRID_A11Y_INDICATOR_SWAP", column, row, occupyingItems[0].getKey());
 		} else if (action === "Move") {
 			this._announce("BASICCELLGRID_A11Y_INDICATOR_MOVE", column, row);
 		} else {
 			this._announce("BASICCELLGRID_A11Y_INDICATOR_BLOCKED", column, row);
 		}
+	}
+
+	private static _indicatorToken(
+		action: DropAction,
+		column: number,
+		row: number,
+		occupyingItems: BasicCellGridItem[],
+	): string {
+		const partnerKey =
+			action === "Swap" && occupyingItems.length > 0 ? occupyingItems[0].getKey() : "";
+		return `${action}:${column}:${row}:${partnerKey}`;
+	}
+
+	/**
+	 * Re-applies the keyboard-drag visuals after a re-render, which hides the
+	 * renderer-owned indicator and may replace the dragged cell's element. The
+	 * announce-dedup token is pre-seeded so the repaint stays silent.
+	 */
+	private _restoreKeyboardDrag(): void {
+		const state = this._keyboardDragState;
+		if (!state) return;
+		const { draggedItem, indicatorColumn, indicatorRow } = state;
+		state.sourceItemElement = draggedItem.getDomRef() as HTMLElement | null;
+		state.sourceItemElement?.classList.add("ui5MiscUtilBasicCellGridCell--keyboardDragging");
+		const { action, occupyingItems, swapPos } = this._resolveFilteredDropAction(
+			draggedItem,
+			indicatorColumn,
+			indicatorRow,
+		);
+		this._lastAnnouncedIndicator = BasicCellGrid._indicatorToken(
+			action,
+			indicatorColumn,
+			indicatorRow,
+			occupyingItems,
+		);
+		this._updateDropIndicator(
+			action,
+			indicatorColumn,
+			indicatorRow,
+			occupyingItems,
+			draggedItem,
+			swapPos,
+		);
 	}
 
 	private _clearDropIndicator(): void {
@@ -1222,7 +1254,7 @@ export default class BasicCellGrid extends Control {
 		return geom.rtl ? rect.right - geom.padRight - clientX : clientX - rect.left - geom.padLeft;
 	}
 
-	/** Moves focus to the item at `index`. Roving tabindex is handled by {@link NoNavigationItemDelegate}. */
+	/** Moves focus to the item at `index`; the focusin listener moves the tab stop. */
 	private _focusItem(index: number): void {
 		const items = this._getVisibleItems();
 		if (index < 0 || index >= items.length) return;
@@ -1439,9 +1471,13 @@ export default class BasicCellGrid extends Control {
 	}
 
 	onsapescape(event: jQuery.Event): void {
-		if (!this._keyboardDragState) return;
+		const state = this._keyboardDragState;
+		if (!state) return;
 		event.preventDefault();
+		// Keep an enclosing sap.m.Dialog from closing on the same Escape.
+		event.stopPropagation();
 		this._cancelKeyboardDrag(event.originalEvent as KeyboardEvent | undefined);
+		this._focusItem(this._getVisibleItems().indexOf(state.draggedItem));
 		this._announce("BASICCELLGRID_A11Y_DROP_CANCELLED");
 	}
 
@@ -1581,20 +1617,11 @@ export default class BasicCellGrid extends Control {
 		this._clearDropIndicator();
 
 		this.fireDragEnd({ draggedItem, browserEvent: keyboardEvent });
-
-		// Restore focus to the source item
-		this._focusItem(this._getVisibleItems().indexOf(draggedItem));
 	}
 
 	exit(): void {
 		this._domListenerController?.abort();
 		this._domListenerController = undefined;
-
-		if (this._itemNavigation) {
-			this.removeEventDelegate(this._itemNavigation);
-			this._itemNavigation.destroy();
-			this._itemNavigation = undefined;
-		}
 
 		// Cancel any in-flight keyboard drag so consumers receive the public
 		// `dragEnd` event before teardown, and the source item's visual state

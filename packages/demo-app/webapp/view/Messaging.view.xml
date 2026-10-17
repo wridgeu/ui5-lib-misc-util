@@ -1,54 +1,113 @@
 <mvc:View controllerName="demo.util.app.controller.Messaging"
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core">
-	<Page id="messagingPage" title="Messaging Module Demo" showNavButton="true" navButtonPress=".onNavBack">
+	<Page id="messagingPage" title="{i18n>messaging.pageTitle}" showNavButton="true" navButtonPress=".onNavBack">
+		<headerContent>
+			<Button id="messagesButton" icon="sap-icon://message-popup" tooltip="{i18n>messaging.popoverToggle}" press=".onOpenMessagePopover">
+				<customData>
+					<BadgeCustomData value="{= ${message>/}.length || '' }" />
+				</customData>
+			</Button>
+		</headerContent>
+		<dependents>
+			<MessagePopover id="messagePopover" items="{message>/}">
+				<MessageItem type="{message>type}" title="{message>message}" />
+			</MessagePopover>
+		</dependents>
 		<content>
 			<VBox class="sapUiSmallMargin">
-				<Title text="MessageHandler Demo" level="H3" class="sapUiSmallMarginBottom" />
+				<Title text="{i18n>messaging.heading}" level="H3" class="sapUiTinyMarginBottom" />
+				<Text text="{i18n>messaging.intro}" class="sapUiSmallMarginBottom" />
 
-				<Panel headerText="Custom Message Builder" class="sapUiSmallMarginBottom">
+				<Panel headerText="{i18n>messaging.builderHeader}" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiSmallMargin">
-						<Label text="Message text" labelFor="messageTextInput" />
-						<Input id="messageTextInput" value="{playground>/messageText}" class="sapUiSmallMarginBottom" />
-						<HBox>
-							<VBox class="sapUiSmallMarginEnd">
-								<Label text="Display Mode" labelFor="displayModeSelect" />
+						<Text text="{i18n>messaging.builderCaption}" class="sapUiSmallMarginBottom" />
+						<Label text="{i18n>messaging.messageText}" labelFor="messageTextInput" />
+						<Input id="messageTextInput" value="{playground>/messageText}" valueLiveUpdate="true" class="sapUiSmallMarginBottom" />
+						<Label text="{i18n>messaging.titleOption}" labelFor="messageTitleInput" />
+						<Input id="messageTitleInput" value="{playground>/title}" placeholder="{i18n>messaging.titlePlaceholder}" class="sapUiSmallMarginBottom" />
+						<HBox wrap="Wrap">
+							<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
+								<Label text="{i18n>messaging.displayMode}" labelFor="displayModeSelect" />
 								<Select id="displayModeSelect" selectedKey="{playground>/displayMode}">
 									<items>
-										<core:Item key="TOAST" text="Toast" />
-										<core:Item key="BOX" text="Box" />
-										<core:Item key="POPOVER" text="Popover" />
+										<core:Item key="TOAST" text="{i18n>messaging.modeToast}" />
+										<core:Item key="BOX" text="{i18n>messaging.modeBox}" />
+										<core:Item key="POPOVER" text="{i18n>messaging.modePopover}" />
 									</items>
 								</Select>
 							</VBox>
-							<VBox>
-								<Label text="Message Type" labelFor="messageTypeSelect" />
+							<VBox class="sapUiTinyMarginBottom">
+								<Label text="{i18n>messaging.messageType}" labelFor="messageTypeSelect" />
 								<Select id="messageTypeSelect" selectedKey="{playground>/messageType}">
 									<items>
-										<core:Item key="Error" text="Error" />
-										<core:Item key="Warning" text="Warning" />
-										<core:Item key="Success" text="Success" />
-										<core:Item key="Information" text="Information" />
+										<core:Item key="Error" text="{i18n>messaging.typeError}" />
+										<core:Item key="Warning" text="{i18n>messaging.typeWarning}" />
+										<core:Item key="Success" text="{i18n>messaging.typeSuccess}" />
+										<core:Item key="Information" text="{i18n>messaging.typeInformation}" />
 									</items>
 								</Select>
 							</VBox>
 						</HBox>
-						<Button text="Show Custom Message" press=".onShowCustomMessage" type="Emphasized" class="sapUiSmallMarginTop" />
+						<Button text="{i18n>messaging.showCustom}" press=".onShowCustomMessage" type="Emphasized" enabled="{= !!${playground>/messageText} }" class="sapUiSmallMarginTop" />
 					</VBox>
 				</Panel>
 
-				<Panel headerText="Quick Actions" class="sapUiSmallMarginBottom">
+				<Panel headerText="{i18n>messaging.convenienceHeader}" class="sapUiSmallMarginBottom">
 					<VBox class="sapUiSmallMargin">
+						<Text text="{i18n>messaging.convenienceCaption}" class="sapUiSmallMarginBottom" />
 						<HBox wrap="Wrap">
-							<Button text="Show Success (Toast)" press=".onShowSuccess" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
-							<Button text="Show Error (Box)" press=".onShowError" type="Reject" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
-							<Button text="Show Warning (Box)" press=".onShowWarning" type="Attention" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
-							<Button text="Show Info (Toast)" press=".onShowInfo" class="sapUiTinyMarginBottom" />
+							<Button text="{i18n>messaging.showSuccess}" press=".onShowSuccess" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button text="{i18n>messaging.showError}" tooltip="{i18n>messaging.showErrorTooltip}" press=".onShowError" type="Reject" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button text="{i18n>messaging.showWarning}" press=".onShowWarning" type="Attention" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button text="{i18n>messaging.showWarningPopover}" press=".onShowWarningPopover" type="Attention" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button text="{i18n>messaging.showInfo}" press=".onShowInfo" class="sapUiTinyMarginBottom" />
 						</HBox>
-						<HBox class="sapUiSmallMarginTop" wrap="Wrap">
-							<Button text="Add to Message Model" press=".onAddMessage" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
-							<Button text="Clear Messages" press=".onClearMessages" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
-							<Button text="Show Confirm Dialog" press=".onConfirm" class="sapUiTinyMarginBottom" />
+					</VBox>
+				</Panel>
+
+				<Panel headerText="{i18n>messaging.modelHeader}" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMargin">
+						<Text text="{i18n>messaging.modelCaption}" class="sapUiSmallMarginBottom" />
+						<HBox wrap="Wrap">
+							<Button text="{i18n>messaging.addMessage}" press=".onAddMessage" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button text="{i18n>messaging.clearMessages}" press=".onClearMessages" class="sapUiSmallMarginEnd sapUiTinyMarginBottom" />
+							<Button text="{i18n>messaging.showMessageView}" press=".onShowMessageView" class="sapUiTinyMarginBottom" />
+						</HBox>
+					</VBox>
+				</Panel>
+
+				<Panel headerText="{i18n>messaging.confirmHeader}" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMargin">
+						<Text text="{i18n>messaging.confirmCaption}" class="sapUiSmallMarginBottom" />
+						<Button text="{i18n>messaging.confirm}" press=".onConfirm" />
+					</VBox>
+				</Panel>
+
+				<Panel headerText="{i18n>messaging.advancedHeader}" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMargin">
+						<Text text="{i18n>messaging.advancedCaption}" class="sapUiSmallMarginBottom" />
+						<HBox wrap="Wrap" alignItems="End">
+							<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
+								<Label text="{i18n>messaging.httpStatus}" labelFor="httpStatusSelect" />
+								<Select id="httpStatusSelect" selectedKey="{playground>/httpStatus}">
+									<items>
+										<core:Item key="0" text="{i18n>messaging.httpStatus0}" />
+										<core:Item key="400" text="{i18n>messaging.httpStatus400}" />
+										<core:Item key="401" text="{i18n>messaging.httpStatus401}" />
+										<core:Item key="403" text="{i18n>messaging.httpStatus403}" />
+										<core:Item key="404" text="{i18n>messaging.httpStatus404}" />
+										<core:Item key="409" text="{i18n>messaging.httpStatus409}" />
+										<core:Item key="500" text="{i18n>messaging.httpStatus500}" />
+									</items>
+								</Select>
+							</VBox>
+							<Button text="{i18n>messaging.handleHttpError}" press=".onHandleHttpError" enabled="{= !!${playground>/messageText} }" class="sapUiTinyMarginBottom" />
+						</HBox>
+						<CheckBox wrapping="true" text="{i18n>messaging.applyOverrides}" selected="{playground>/applyOverrides}" />
+						<HBox alignItems="Center" class="sapUiTinyMarginTop">
+							<Switch id="categorizerSwitch" state="{playground>/customCategorizer}" change=".onCategorizerChange" ariaLabelledBy="categorizerLabel" />
+							<Label id="categorizerLabel" text="{i18n>messaging.customCategorizer}" class="sapUiTinyMarginBegin" />
 						</HBox>
 					</VBox>
 				</Panel>

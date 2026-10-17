@@ -2,7 +2,7 @@
 status: completed
 date: 2026-04-21
 shipped_in: "#72"
-related_spec: docs/specs/2026-04-21-scanner-input-design.md
+related_spec: ../specs/2026-04-21-scanner-input-design.md
 ---
 
 # ScannerInput Implementation Plan

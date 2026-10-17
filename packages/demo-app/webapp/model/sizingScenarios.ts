@@ -1,0 +1,66 @@
+/**
+ * Sizing scenarios shared by the CellGrid and BasicCellGrid playgrounds. Each
+ * is a merge-patch over the playground model: track distribution
+ * (`cellWidth` / `cellHeight`), container size (`width` / `height`), and
+ * `columns` / `rows` where it changes the picture.
+ */
+const sizingScenarios: Record<string, Record<string, unknown>> = {
+	fluid: {
+		columns: 4,
+		rows: 3,
+		cellWidth: "1fr",
+		cellHeight: "5rem",
+		width: "",
+		height: "",
+	},
+	pegboard: {
+		columns: 4,
+		rows: 3,
+		cellWidth: "8rem",
+		cellHeight: "5rem",
+		width: "",
+		height: "",
+	},
+	fluidInFixed: {
+		columns: 4,
+		rows: 3,
+		cellWidth: "1fr",
+		cellHeight: "1fr",
+		width: "40rem",
+		height: "15rem",
+	},
+	fixedInFixed: {
+		columns: 4,
+		rows: 3,
+		cellWidth: "8rem",
+		cellHeight: "5rem",
+		width: "40rem",
+		height: "15rem",
+	},
+	overflow: {
+		columns: 6,
+		rows: 3,
+		cellWidth: "10rem",
+		cellHeight: "5rem",
+		width: "20rem",
+		height: "",
+	},
+	autoCells: {
+		columns: 4,
+		rows: 3,
+		cellWidth: "auto",
+		cellHeight: "auto",
+		width: "",
+		height: "",
+	},
+	largeGrid: {
+		columns: 10,
+		rows: 10,
+		cellWidth: "3rem",
+		cellHeight: "3rem",
+		width: "",
+		height: "",
+	},
+};
+
+export default sizingScenarios;

@@ -148,7 +148,8 @@ declare module "./CellGrid" {
         - `NearestFit` (default): if the target is blocked, searches for the nearest
           valid position by Manhattan distance. Swap moves the displaced item there;
           rotation repositions the rotating item itself (other items stay put),
-          capped to a small radius to prevent surprising jumps.
+          capped to a small radius to prevent surprising jumps. An item with
+          `movable=false` is never repositioned; its rotation is blocked instead.
          */
         placementMode?: PlacementMode | PropertyBindingInfo | `{${string}}`;
 
@@ -855,7 +856,8 @@ declare module "./CellGrid" {
         - `NearestFit` (default): if the target is blocked, searches for the nearest
           valid position by Manhattan distance. Swap moves the displaced item there;
           rotation repositions the rotating item itself (other items stay put),
-          capped to a small radius to prevent surprising jumps.
+          capped to a small radius to prevent surprising jumps. An item with
+          `movable=false` is never repositioned; its rotation is blocked instead.
          *
          * Default value is: "NearestFit"
          * @returns Value of property "placementMode"
@@ -870,7 +872,8 @@ declare module "./CellGrid" {
         - `NearestFit` (default): if the target is blocked, searches for the nearest
           valid position by Manhattan distance. Swap moves the displaced item there;
           rotation repositions the rotating item itself (other items stay put),
-          capped to a small radius to prevent surprising jumps.
+          capped to a small radius to prevent surprising jumps. An item with
+          `movable=false` is never repositioned; its rotation is blocked instead.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -1951,9 +1954,8 @@ declare module "./CellGrid" {
          * @param [mParameters.newRow] Target 1-based row after rotation. Equals the item's current
         row unless `placementMode` is `NearestFit` and the rotated
         footprint required a repositioning.
-         * @param [mParameters.browserEvent] The native event that originated this rotation. `KeyboardEvent`
-        for keyboard rotation (R); pointer event for mouse-driven
-        rotations.
+         * @param [mParameters.browserEvent] The native event that originated this rotation: the `KeyboardEvent`
+        of the R key.
          *
          * @returns Whether or not to prevent the default action
          */
@@ -2466,9 +2468,8 @@ declare module "./CellGrid" {
         newRow?: number;
 
         /**
-         * The native event that originated this rotation. `KeyboardEvent`
-        for keyboard rotation (R); pointer event for mouse-driven
-        rotations.
+         * The native event that originated this rotation: the `KeyboardEvent`
+        of the R key.
          */
         browserEvent?: object | null;
     }

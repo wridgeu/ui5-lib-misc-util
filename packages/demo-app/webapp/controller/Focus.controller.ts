@@ -1,3 +1,6 @@
+import type ResourceBundle from "sap/base/i18n/ResourceBundle";
+import Button, { type Button$PressEvent } from "sap/m/Button";
+import type Dialog from "sap/m/Dialog";
 import Element from "sap/ui/core/Element";
 import type View from "sap/ui/core/mvc/View";
 import MessageToast from "sap/m/MessageToast";
@@ -12,14 +15,36 @@ import BaseController from "./BaseController";
  */
 export default class Focus extends BaseController {
 	private focusHandler!: FocusHandler;
+	private bundle?: ResourceBundle;
+	private timers: number[] = [];
+
+	/** Maps a focused control to a readable name: `input1`-`input4` become "Input N", buttons use their text. */
+	public static describeFocus(id: string, text: string | undefined, fallback: string): string {
+		const shortId = id.split("--").pop() ?? id;
+		const input = /^input([1-4])$/.exec(shortId);
+		if (input) return `Input ${input[1]}`;
+		return text || fallback;
+	}
+
+	/** Button focus lines are noise next to FocusHandler results when "Hide button focus" is on. */
+	public static shouldLogFocus(isInput: boolean, hideButtonFocus: boolean): boolean {
+		return isInput || !hideButtonFocus;
+	}
 
 	public onInit(): void {
 		this.focusHandler = new FocusHandler(this.getView() as View);
+		void this.getResourceBundle().then((bundle) => {
+			this.bundle = bundle;
+		});
 
 		const model = new JSONModel({
 			targetInput: "input1",
 			delayMs: 0,
 			currentlyFocused: "(none)",
+			pendingText: "",
+			hideButtonFocus: true,
+			input4Visible: false,
+			busy: false,
 			eventLog: "",
 		});
 		this.getView()!.setModel(model, "playground");
@@ -31,6 +56,28 @@ export default class Focus extends BaseController {
 		});
 	}
 
+	private text(key: string, ...args: (string | number)[]): string {
+		return this.bundle?.getText(key, args.length ? args : undefined) ?? key;
+	}
+
+	private playground(): JSONModel {
+		return this.getView()!.getModel("playground") as JSONModel;
+	}
+
+	/** Runs `fn` after `ms`; pending runs are dropped in `onExit`. */
+	private later(fn: () => void, ms: number): void {
+		this.timers.push(window.setTimeout(fn, ms));
+	}
+
+	/** Shows the user which delayed focus is on its way; FocusHandler has no pending state by design. */
+	private showPending(target: string, delayMs: number): void {
+		const label = Focus.describeFocus(target, undefined, target);
+		this.playground().setProperty(
+			"/pendingText",
+			delayMs > 0 ? this.text("focus.pending", label, (delayMs / 1000).toFixed(1)) : "",
+		);
+	}
+
 	/**
 	 * Reports the currently focused control using {@link Element.getActiveElement}
 	 * (available since UI5 1.119). At the moment the `onfocusin` delegate fires,
@@ -40,34 +87,39 @@ export default class Focus extends BaseController {
 	 * `srcControl` augmentation is runtime-only and not modeled in the types.
 	 */
 	private onFocusChange(): void {
-		const model = this.getView()!.getModel("playground") as JSONModel;
+		const model = this.playground();
 		const active = Element.getActiveElement();
 		if (active) {
-			const id = active.getId();
-			const shortId = id.split("--").pop() ?? id;
-			model.setProperty("/currentlyFocused", shortId);
-			this.logEvent(`Focus changed to: ${shortId}`);
+			const label = Focus.describeFocus(
+				active.getId(),
+				active instanceof Button ? active.getText() : undefined,
+				this.text("focus.otherControl"),
+			);
+			const isInput = active.isA("sap.m.InputBase");
+			model.setProperty("/currentlyFocused", label);
+			if (isInput) model.setProperty("/pendingText", "");
+			if (Focus.shouldLogFocus(isInput, model.getProperty("/hideButtonFocus") as boolean)) {
+				this.logEvent(`Focus changed to: ${label}`);
+			}
 		}
 	}
 
 	public onSetFocus(): void {
-		const model = this.getView()!.getModel("playground") as JSONModel;
+		const model = this.playground();
 		const target = model.getProperty("/targetInput") as string;
 		const delayMs = Number(model.getProperty("/delayMs") ?? 0);
-		// `set(target, { delay: 0 })` is equivalent to `set(target)`: both
-		// schedule `setTimeout(fn, 0)` → flush at end of the current tick.
-		// The `delay` option only selects the duration; there is no
-		// inactive/disabled state.
+		// `delay: 0` equals `set(target)`: both flush at the end of the current tick.
 		this.focusHandler.set(target, { delay: delayMs });
+		this.showPending(target, delayMs);
 		this.logEvent(
 			`Set focus (queued) to ${target}${delayMs > 0 ? ` with ${delayMs} ms delay` : ""}`,
 		);
 	}
 
 	public onForceToTarget(): void {
-		const model = this.getView()!.getModel("playground") as JSONModel;
-		const target = model.getProperty("/targetInput") as string;
+		const target = this.playground().getProperty("/targetInput") as string;
 		this.focusHandler.force(target);
+		this.playground().setProperty("/pendingText", "");
 		this.logEvent(`Force focus to ${target}`);
 	}
 
@@ -81,8 +133,60 @@ export default class Focus extends BaseController {
 	public onForceFocus(): void {
 		this.focusHandler.set("input1", { delay: 1000 });
 		this.focusHandler.force("input2");
+		this.playground().setProperty("/pendingText", "");
 		MessageToast.show("Queued 1 s delayed focus to Input 1, then forced Input 2 (force wins)");
 		this.logEvent("set(input1, { delay: 1000 }) then force(input2) - force preempts pending timer");
+	}
+
+	public onQueueThenClear(): void {
+		this.focusHandler.set("input1", { delay: 2000 });
+		this.focusHandler.clear();
+		this.playground().setProperty("/pendingText", "");
+		this.playground().setProperty("/currentlyFocused", "(none)");
+		this.logEvent(this.text("focus.logQueueClear"));
+	}
+
+	public onClearLog(): void {
+		this.playground().setProperty("/eventLog", "");
+	}
+
+	/** Input 4 is not rendered when `set()` runs; the render delegate focuses it once the binding flips. */
+	public onCreateInput4(event: Button$PressEvent): void {
+		const withDelay = String(event.getSource().data("withDelay")) === "true";
+		this.playground().setProperty("/input4Visible", false);
+		this.focusHandler.set("input4", withDelay ? { delay: 1500 } : undefined);
+		this.later(() => {
+			this.playground().setProperty("/input4Visible", true);
+		}, 1000);
+		this.logEvent(this.text(withDelay ? "focus.logCreateInput4Delay" : "focus.logCreateInput4"));
+	}
+
+	/** Unbusy does not re-render, so `set()` must be called after the busy flag flips. */
+	public onBusyThenSet(): void {
+		this.playground().setProperty("/busy", true);
+		this.later(() => {
+			this.playground().setProperty("/busy", false);
+			this.focusHandler.set("busyInput");
+			this.logEvent(this.text("focus.logBusy"));
+		}, 1000);
+	}
+
+	public onOpenDialog(): void {
+		(this.byId("focusDialog") as Dialog).open();
+	}
+
+	public onDialogAfterOpen(): void {
+		this.focusHandler.set("dialogInput");
+		this.logEvent(this.text("focus.logDialog"));
+	}
+
+	public onDialogClosePress(): void {
+		(this.byId("focusDialog") as Dialog).close();
+	}
+
+	public onFocusButton(): void {
+		this.focusHandler.set(this.byId("clearLogBtn") as Control);
+		this.logEvent(this.text("focus.logFocusButton"));
 	}
 
 	public onQueueFocusInfoPress(): void {
@@ -99,11 +203,14 @@ export default class Focus extends BaseController {
 
 	public onClearFocus(): void {
 		this.focusHandler.clear();
+		this.playground().setProperty("/currentlyFocused", "(none)");
+		this.playground().setProperty("/pendingText", "");
 		MessageToast.show("Focus cleared");
 		this.logEvent("Focus cleared");
 	}
 
 	public onExit(): void {
+		this.timers.forEach((id) => window.clearTimeout(id));
 		this.focusHandler.destroy();
 	}
 }

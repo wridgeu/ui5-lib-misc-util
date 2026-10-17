@@ -1,7 +1,7 @@
 ---
 status: completed
 date: 2026-04-20
-related_spec: docs/specs/2026-04-20-demo-ewm-mockserver-design.md
+related_spec: ../specs/2026-04-20-demo-ewm-mockserver-design.md
 note: Plan executed and shipped. WebSocket portion deferred to plan 2026-04-22-websocket-layered-redesign-plan.
 ---
 

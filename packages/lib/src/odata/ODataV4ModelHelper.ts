@@ -439,7 +439,13 @@ class ODataV4ModelHelper extends BaseObject {
 		const parent = entity !== undefined && !isEntityTarget(entity) ? entity : undefined;
 		// The group UI5 will lock (ODataBinding#getGroupId): the Context's own group, else the
 		// model's. Taken before any await, so a submitBatch right after this call covers it.
-		const groupId = options?.groupId ?? parent?.getGroupId() ?? this._model.getGroupId();
+		let groupId: string;
+		try {
+			groupId = options?.groupId ?? parent?.getGroupId() ?? this._model.getGroupId();
+		} catch (error) {
+			// A destroyed Context throws from getGroupId(); keep invoke() promise-only.
+			return Promise.reject(error);
+		}
 		return this._run(`invoke ${operation}`, groupId, options?.parse, async (markQueued) => {
 			if (groupId === "$stream") {
 				throw fail(

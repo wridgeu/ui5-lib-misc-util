@@ -1,9 +1,10 @@
 import type RenderManager from "sap/ui/core/RenderManager";
 import type Control from "sap/ui/core/Control";
 import LabelEnablement from "sap/ui/core/LabelEnablement";
-import Renderer from "sap/ui/core/Renderer";
-import { TextDirection } from "sap/ui/core/library";
 import Log from "sap/base/Log";
+import { getStateText } from "../StateText";
+import { getA11yHints, type A11yHint } from "../A11yHints";
+import { toCssTextAlign } from "../TextAlign";
 import { resizeGrowthSigns, rotateCoordinates } from "./CellGridHelper";
 import type CellGrid from "./CellGrid";
 import type CellGridItem from "./CellGridItem";
@@ -186,14 +187,47 @@ function warnOnOutOfRangePosition(item: CellGridItem): void {
 	);
 }
 
+/** The cell's accessibility state; an opted-out cell points at its hint spans. */
+function cellA11yState(
+	itemIndex: number,
+	setsize: number,
+	hints: A11yHint[],
+): Record<string, unknown> {
+	const state: Record<string, unknown> = { role: "listitem", posinset: itemIndex + 1, setsize };
+	if (hints.length) state.describedby = { value: hints.map((h) => h.id).join(" "), append: true };
+	return state;
+}
+
+/**
+ * Visually-hidden texts, appended last so AT reads "title, subtitle, state"
+ * (or "<custom content>, state"). The opt-out hints are aria-hidden: they are
+ * delivered through the cell's aria-describedby, not as content.
+ */
+function renderA11yTexts(rm: RenderManager, item: CellGridItem, hints: A11yHint[]): void {
+	const state = item.getState();
+	if (state) {
+		rm.openStart("span", `${item.getId()}-a11yState`)
+			.class("ui5MiscUtilCellGridCell__a11yText")
+			.openEnd();
+		rm.text(getStateText(state));
+		rm.close("span");
+	}
+	for (const hint of hints) {
+		rm.openStart("span", hint.id)
+			.class("ui5MiscUtilCellGridCell__a11yText")
+			.attr("aria-hidden", "true")
+			.openEnd();
+		rm.text(hint.text);
+		rm.close("span");
+	}
+}
+
 /**
  * One cell.
  *
  * role=listitem with posinset/setsize. aria-label is not reliably read on
- * listitem across AT (see NVDA #10324), so state is announced via a
- * visually-hidden span inside the cell body and title is the visible cell
- * content. This keeps the accessible name content-based, which is
- * consistently honoured by AT.
+ * listitem across AT (see NVDA #10324), so state is a visually-hidden span
+ * read as cell content; the accessible name comes from the tooltip.
  */
 function renderItemCell(
 	rm: RenderManager,
@@ -205,6 +239,7 @@ function renderItemCell(
 	const item = items[itemIndex];
 	warnOnOutOfRangePosition(item);
 	const isContainer = item.isContainer();
+	const hints = getA11yHints(item, "CELLGRID");
 	const clamped = clampItemRect(item, columns, rows, rotation, frameCtx.frame);
 	const rotated = rotateCoordinates(
 		clamped.column,
@@ -221,11 +256,7 @@ function renderItemCell(
 		.attr("data-cellgrid-col", String(item.getColumn()))
 		.attr("data-cellgrid-row", String(item.getRow()))
 		.attr("tabindex", item === ctx.tabStop ? "0" : "-1")
-		.accessibilityState(item, {
-			role: "listitem",
-			posinset: itemIndex + 1,
-			setsize: items.length,
-		});
+		.accessibilityState(item, cellA11yState(itemIndex, items.length, hints));
 	// WCAG 2.1.4 exception "active only on focus" applies: the
 	// `R` rotation only fires when a cell has focus, so the
 	// single-letter shortcut is conformant. Every frame can perform it.
@@ -254,16 +285,7 @@ function renderItemCell(
 		renderItemBody(rm, item);
 	}
 
-	// Visually-hidden state text. Appended last so AT reads
-	// "title, subtitle, state" (or "<custom content>, state").
-	const state = item.getState();
-	if (state) {
-		rm.openStart("span", `${item.getId()}-a11yState`)
-			.class("ui5MiscUtilCellGridCell__a11yText")
-			.openEnd();
-		rm.text(state);
-		rm.close("span");
-	}
+	renderA11yTexts(rm, item, hints);
 
 	if (ctx.resizeEnabled && item.getResizable()) {
 		// data-attribute is what the CellGrid pointer handler looks
@@ -429,7 +451,8 @@ const CellGridRenderer = {
 		// stretching. The `width` / `height` properties and the
 		// `--ui5MiscUtilCellGrid-width` / `-height` CSS custom properties
 		// always win over these defaults.
-		rm.openStart("div", control).class("ui5MiscUtilCellGrid");
+		// Focusable by click and focus(), never a Tab stop: the cells carry the roving tabindex.
+		rm.openStart("div", control).class("ui5MiscUtilCellGrid").attr("tabindex", "-1");
 		if (isSharp) rm.class("ui5MiscUtilCellGrid--sharp");
 		if (!isFlexibleTrack(cellWidth)) rm.class("ui5MiscUtilCellGrid--fitWidth");
 		if (!isFlexibleTrack(cellHeight)) rm.class("ui5MiscUtilCellGrid--fitHeight");
@@ -611,7 +634,7 @@ const CellGridRenderer = {
 	 */
 	_renderHeaderProperties(rm: RenderManager, control: CellGrid, title: string): void {
 		const headerId = `${control.getId()}-header`;
-		const cssAlign = Renderer.getTextAlign(control.getHeaderTextAlign(), TextDirection.Inherit);
+		const cssAlign = toCssTextAlign(control.getHeaderTextAlign());
 		rm.openStart("div", headerId)
 			.class("ui5MiscUtilCellGrid__header")
 			.style("--ui5MiscUtilCellGrid-headerAlign", cssAlign)

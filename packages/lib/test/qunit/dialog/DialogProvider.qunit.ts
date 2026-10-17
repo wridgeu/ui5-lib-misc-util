@@ -94,6 +94,7 @@ interface MockController {
 	onBeforeRendering: sinon.SinonSpy;
 	onAfterRendering: sinon.SinonSpy;
 	onExit: sinon.SinonSpy;
+	destroy: sinon.SinonSpy;
 }
 
 // DialogProvider reaches into private state during a handful of
@@ -105,7 +106,6 @@ interface DialogProviderInternals {
 	_isOpened: boolean;
 	_needsFocusRestore: boolean;
 	_openerElement: HTMLElement | null;
-	_data: object | null;
 	_dialog: unknown;
 }
 
@@ -156,6 +156,7 @@ const createMockController = (): MockController => ({
 	onBeforeRendering: sinon.spy(),
 	onAfterRendering: sinon.spy(),
 	onExit: sinon.spy(),
+	destroy: sinon.spy(),
 });
 
 // ============================================================
@@ -1356,22 +1357,6 @@ QUnit.test("getCacheMode returns configured cacheMode", (assert: Assert) => {
 	providerReuse.destroy();
 });
 
-QUnit.test("updateData replaces internal data payload", (assert: Assert) => {
-	const provider = new DialogProvider(asComponent(), {
-		id: "test",
-		owner: createMockView(),
-		data: { initial: true },
-		fragmentName: "TestDialog",
-	});
-
-	const next = { foo: 1 };
-	provider.updateData(next);
-
-	assert.strictEqual(internals(provider)._data, next, "Internal data matches updated payload");
-
-	provider.destroy();
-});
-
 QUnit.test("getController returns undefined before open()", (assert: Assert) => {
 	const provider = new DialogProvider(asComponent(), {
 		id: "test",
@@ -1957,6 +1942,134 @@ QUnit.test(
 );
 
 QUnit.test(
+	"destroy() destroys the controller it created, after onExit",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const controller = createMockController();
+		this.stub(Fragment, "load").resolves(asDialog(createEventBusDialog()));
+		this.stub(Controller, "create").resolves(asController(controller));
+		const provider = new DialogProvider(asComponent(), {
+			id: "destroyController",
+			owner: createMockView(),
+			fragmentName: "DestroyController",
+			controllerName: "DestroyController",
+		});
+
+		await provider.open();
+		provider.destroy();
+
+		assert.ok(controller.destroy.calledOnce, "controller destroyed once");
+		assert.ok(controller.destroy.calledAfter(controller.onExit), "after its onExit hook");
+	},
+);
+
+QUnit.test(
+	"a controller created while destroy() runs is destroyed, not leaked",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const controller = createMockController();
+		let resolveController!: (value: AbstractDialogController) => void;
+		this.stub(Controller, "create").returns(
+			new Promise<AbstractDialogController>((resolve) => {
+				resolveController = resolve;
+			}) as never,
+		);
+		const loadFragment = this.stub(Fragment, "load");
+		const provider = new DialogProvider(asComponent(), {
+			id: "destroyDuringCreate",
+			owner: createMockView(),
+			fragmentName: "DestroyDuringCreate",
+			controllerName: "DestroyDuringCreate",
+		});
+
+		const opening = provider.open();
+		provider.destroy();
+		resolveController(asController(controller));
+		await opening;
+
+		assert.ok(controller.destroy.calledOnce, "the late controller is destroyed");
+		assert.notOk(controller.onExit.called, "its onExit never runs, onInit never did");
+		assert.notOk(loadFragment.called, "the fragment is not loaded for a destroyed provider");
+	},
+);
+
+QUnit.test(
+	"a controller is destroyed when its fragment load fails or returns several roots",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const controllers = [createMockController(), createMockController()];
+		this.stub(Controller, "create")
+			.onFirstCall()
+			.resolves(asController(controllers[0]))
+			.onSecondCall()
+			.resolves(asController(controllers[1]));
+		this.stub(Fragment, "load")
+			.onFirstCall()
+			.rejects(new Error("load failed"))
+			.onSecondCall()
+			.resolves([createEventBusDialog(), createEventBusDialog()] as never);
+		const open = async (id: string) => {
+			const provider = new DialogProvider(asComponent(), {
+				id,
+				owner: createMockView(),
+				fragmentName: "Broken",
+				controllerName: "Broken",
+			});
+			try {
+				await provider.open();
+			} catch {
+				// the failure itself is covered elsewhere; only the cleanup matters here
+			}
+		};
+
+		await open("failingLoad");
+		await open("severalRoots");
+
+		assert.ok(controllers[0].destroy.calledOnce, "destroyed after a rejected load");
+		assert.ok(controllers[1].destroy.calledOnce, "destroyed after a multi-root fragment");
+	},
+);
+
+QUnit.test(
+	"closing a destroy-mode provider destroys its controller, a reuse-mode one keeps it",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const dialogs = [createEventBusDialog(), createEventBusDialog()];
+		const controllers = [createMockController(), createMockController()];
+		this.stub(Fragment, "load")
+			.onFirstCall()
+			.resolves(asDialog(dialogs[0]))
+			.onSecondCall()
+			.resolves(asDialog(dialogs[1]));
+		this.stub(Controller, "create")
+			.onFirstCall()
+			.resolves(asController(controllers[0]))
+			.onSecondCall()
+			.resolves(asController(controllers[1]));
+		const open = async (
+			id: string,
+			cacheMode: "destroy" | "reuse",
+			dialog: (typeof dialogs)[0],
+		) => {
+			const provider = new DialogProvider(asComponent(), {
+				id,
+				owner: createMockView(),
+				fragmentName: id,
+				controllerName: id,
+				cacheMode,
+			});
+			await provider.open();
+			dialog.dispatch("afterClose");
+			return provider;
+		};
+
+		const destroyMode = await open("closeDestroyMode", "destroy", dialogs[0]);
+		const reuseMode = await open("closeReuseMode", "reuse", dialogs[1]);
+
+		assert.ok(controllers[0].destroy.calledOnce, "destroy mode: controller destroyed on close");
+		assert.ok(controllers[1].destroy.notCalled, "reuse mode: controller kept for the next open");
+		destroyMode.destroy();
+		reuseMode.destroy();
+	},
+);
+
+QUnit.test(
 	"destroy-mode provider re-opened after a close runs cleanup and fires CLOSE again",
 	async function (this: sinon.SinonSandbox, assert: Assert) {
 		const first = createEventBusDialog();
@@ -2345,6 +2458,7 @@ QUnit.test(
 
 		assert.ok(controller.onInit.notCalled, "onInit never ran");
 		assert.ok(controller.onExit.notCalled, "onExit is not called without onInit");
+		assert.ok(controller.destroy.calledOnce, "the never-initialized controller is still destroyed");
 	},
 );
 

@@ -1,13 +1,16 @@
+import MessageToast from "sap/m/MessageToast";
+import { InvisibleMessageMode } from "sap/ui/core/library";
 import Filter from "sap/ui/model/Filter";
 import FilterOperator from "sap/ui/model/FilterOperator";
+import Sorter from "sap/ui/model/Sorter";
 import TypedJSONModel from "sap/ui/model/json/TypedJSONModel";
 import ODataV2ModelPromisifier, { HTTPMethod } from "ui5/misc/util/odata/ODataV2ModelPromisifier";
 import type ODataV4ModelHelper from "ui5/misc/util/odata/ODataV4ModelHelper";
 import { z } from "zod";
 import BaseController from "./BaseController";
 
-const DEMO_ORDER_KEY = "/WarehouseOrderSet(Warehouse='1710',WarehouseOrder='1000001')";
-const DEMO_CREATED_ORDER_KEY = "/WarehouseOrderSet(Warehouse='1710',WarehouseOrder='9999999')";
+const DEMO_ORDER = "1000001";
+const DEMO_CREATED_ORDER = "9999999";
 
 /** Schema namespace of the V4 service, for the qualified name in _confirmTask. */
 const NS = "com.sap.gateway.srvd_a2x.api_warehouseorder.v0001";
@@ -17,15 +20,8 @@ const V4_ORDER = {
 };
 const V4_ORDER_SELECT = { $select: "Warehouse,WarehouseOrder,WarehouseOrderStatus" };
 
-/** The `WarehouseOrderSet` fields the demo relies on; other properties pass through. */
+/** The V2 and V4 order fields the demo relies on; other properties pass through. */
 const WarehouseOrder = z.looseObject({
-	Warehouse: z.string(),
-	WarehouseOrder: z.string(),
-	WarehouseOrderStatus: z.string(),
-});
-
-/** The V4 `WarehouseOrder` fields the demo relies on; other properties pass through. */
-const V4Order = z.looseObject({
 	Warehouse: z.string(),
 	WarehouseOrder: z.string(),
 	WarehouseOrderStatus: z.string(),
@@ -38,6 +34,12 @@ const V4Task = z.looseObject({
 	WarehouseOrder: z.string(),
 	WarehouseTaskStatus: z.string(),
 });
+
+/** A function parser: returns the value or throws, here to demand a collection. */
+function requireArray(value: unknown): unknown[] {
+	if (!Array.isArray(value)) throw new Error("Expected a list of tasks");
+	return value;
+}
 
 interface IResultState {
 	operation: string;
@@ -67,12 +69,23 @@ export default class ODataPromisifier extends BaseController {
 	}
 
 	public async onV2Read(): Promise<void> {
-		await this._run("read", () => this._odata.read(DEMO_ORDER_KEY, { parse: WarehouseOrder }));
+		await this._run("read", () =>
+			this._odata.read(this._orderKey(DEMO_ORDER), { parse: WarehouseOrder }),
+		);
+	}
+
+	public async onV2ReadFiltered(): Promise<void> {
+		await this._run("read filtered and sorted", () =>
+			this._odata.read("/WarehouseTaskSet", {
+				filters: [new Filter("WarehouseOrder", FilterOperator.EQ, "1000002")],
+				sorters: [new Sorter("WarehouseTask", true)],
+			}),
+		);
 	}
 
 	public async onV2ReadExpand(): Promise<void> {
 		await this._run("read+expand", () =>
-			this._odata.read(DEMO_ORDER_KEY, {
+			this._odata.read(this._orderKey(DEMO_ORDER), {
 				urlParameters: { $expand: "to_WarehouseTask" },
 			}),
 		);
@@ -95,12 +108,28 @@ export default class ODataPromisifier extends BaseController {
 
 	public async onV2Update(): Promise<void> {
 		await this._run("update", () =>
-			this._odata.update(DEMO_CREATED_ORDER_KEY, { TotalWeight: "2.000" }),
+			this._odata.update(this._orderKey(DEMO_CREATED_ORDER), { TotalWeight: "2.000" }),
+		);
+	}
+
+	public async onV2UpdateIfMatch(): Promise<void> {
+		await this._run("update (If-Match *)", () =>
+			this._odata.update(
+				this._orderKey(DEMO_CREATED_ORDER),
+				{ TotalWeight: "2.000" },
+				{ eTag: "*" },
+			),
 		);
 	}
 
 	public async onV2Remove(): Promise<void> {
-		await this._run("remove", () => this._odata.remove(DEMO_CREATED_ORDER_KEY));
+		await this._run("remove", () => this._odata.remove(this._orderKey(DEMO_CREATED_ORDER)));
+	}
+
+	public async onV2ReadCreated(): Promise<void> {
+		await this._run("read created order", () =>
+			this._odata.read(this._orderKey(DEMO_CREATED_ORDER), { parse: WarehouseOrder }),
+		);
 	}
 
 	public async onV2Lock(): Promise<void> {
@@ -151,7 +180,7 @@ export default class ODataPromisifier extends BaseController {
 
 	public async onV4Read(): Promise<void> {
 		await this._run("V4 requestObject", () =>
-			this._odataV4.requestObject(V4_ORDER, { parameters: V4_ORDER_SELECT, parse: V4Order }),
+			this._odataV4.requestObject(V4_ORDER, { parameters: V4_ORDER_SELECT, parse: WarehouseOrder }),
 		);
 	}
 
@@ -159,7 +188,7 @@ export default class ODataPromisifier extends BaseController {
 		await this._run("V4 requestObject (missing)", () =>
 			this._odataV4.requestObject(
 				{ entitySet: "WarehouseOrder", key: { Warehouse: "1710", WarehouseOrder: "1000999" } },
-				{ parameters: V4_ORDER_SELECT, parse: V4Order },
+				{ parameters: V4_ORDER_SELECT, parse: WarehouseOrder },
 			),
 		);
 	}
@@ -168,29 +197,56 @@ export default class ODataPromisifier extends BaseController {
 		await this._run("V4 requestObject (parse failure)", () =>
 			this._odataV4.requestObject(V4_ORDER, {
 				parameters: V4_ORDER_SELECT,
-				parse: V4Order.extend({ WarehouseOrderStatus: z.literal("LOCK") }),
+				parse: WarehouseOrder.extend({ WarehouseOrderStatus: z.literal("LOCK") }),
 			}),
 		);
+	}
+
+	public async onV4ReadIncompleteKey(): Promise<void> {
+		await this._run("V4 requestObject (incomplete key)", () =>
+			this._odataV4.requestObject({ entitySet: "WarehouseOrder", key: { Warehouse: "1710" } }),
+		);
+	}
+
+	public async onV4InvokeUnknown(): Promise<void> {
+		await this._run("V4 invoke (unknown operation)", () => this._odataV4.invoke("NoSuchOperation"));
 	}
 
 	public async onV4ListTasks(): Promise<void> {
 		await this._run("V4 requestList", () =>
 			this._odataV4.requestList("/WarehouseTask", {
 				filters: new Filter("WarehouseOrder", FilterOperator.EQ, "1000002"),
-				parse: z.array(V4Task),
+				sorters: new Sorter("WarehouseTask", true),
+				length: 2,
+				parameters: { $select: "Warehouse,WarehouseTask,WarehouseOrder,WarehouseTaskStatus" },
+				parse: requireArray,
 			}),
 		);
 	}
 
+	public async onCopyResult(): Promise<void> {
+		const model = this.getView()!.getModel("result") as TypedJSONModel<IResultState>;
+		const bundle = await this.getResourceBundle();
+		let key = "odataPromisifier.copied";
+		try {
+			await navigator.clipboard.writeText(model.getProperty("/payload"));
+		} catch {
+			key = "odataPromisifier.copyFailed";
+		}
+		const text = bundle.getText(key) ?? "";
+		MessageToast.show(text);
+		this.announce(text, InvisibleMessageMode.Polite);
+	}
+
 	public async onV4Lock(): Promise<void> {
 		await this._run("V4 LockWarehouseOrder", () =>
-			this._odataV4.invoke("LockWarehouseOrder", { entity: V4_ORDER, parse: V4Order }),
+			this._odataV4.invoke("LockWarehouseOrder", { entity: V4_ORDER, parse: WarehouseOrder }),
 		);
 	}
 
 	public async onV4Unlock(): Promise<void> {
 		await this._run("V4 UnlockWarehouseOrder", () =>
-			this._odataV4.invoke("UnlockWarehouseOrder", { entity: V4_ORDER, parse: V4Order }),
+			this._odataV4.invoke("UnlockWarehouseOrder", { entity: V4_ORDER, parse: WarehouseOrder }),
 		);
 	}
 
@@ -219,29 +275,46 @@ export default class ODataPromisifier extends BaseController {
 		});
 	}
 
+	/** The V2 key path of a demo order, built by the model's `createKey`. */
+	private _orderKey(order: string): string {
+		return this._odata.createKey("/WarehouseOrderSet", {
+			Warehouse: "1710",
+			WarehouseOrder: order,
+		});
+	}
+
+	private async _publish(
+		label: string,
+		status: string,
+		t0: number,
+		payload: string,
+	): Promise<void> {
+		const resultModel = this.getView()!.getModel("result") as TypedJSONModel<IResultState>;
+		resultModel.setData({
+			operation: label,
+			status,
+			elapsedMs: Math.round(performance.now() - t0),
+			payload,
+		});
+		const bundle = await this.getResourceBundle();
+		this.announce(
+			bundle.getText(`odataPromisifier.announce.${status}`, [label]) ?? "",
+			InvisibleMessageMode.Polite,
+		);
+	}
+
 	private async _run(label: string, invoke: () => Promise<unknown>): Promise<void> {
 		const t0 = performance.now();
-		const resultModel = this.getView()!.getModel("result") as TypedJSONModel<IResultState>;
 		try {
 			const payload = await invoke();
 			// `remove` resolves with `undefined`; JSON.stringify(undefined) returns
 			// undefined, which would blank the pane.
 			const serialized =
 				payload === undefined ? "(no response body)" : JSON.stringify(payload, null, 2);
-			resultModel.setData({
-				operation: label,
-				status: "resolved",
-				elapsedMs: Math.round(performance.now() - t0),
-				payload: serialized,
-			});
+			await this._publish(label, "resolved", t0, serialized);
 		} catch (err) {
 			const message = (err as { message?: string } | null)?.message ?? String(err);
-			resultModel.setData({
-				operation: label,
-				status: "rejected",
-				elapsedMs: Math.round(performance.now() - t0),
-				payload: message,
-			});
+			await this._publish(label, "rejected", t0, message);
 			if (reportedToMessaging(err)) return;
 			const bundle = await this.getResourceBundle();
 			this.getOwnerComponent()

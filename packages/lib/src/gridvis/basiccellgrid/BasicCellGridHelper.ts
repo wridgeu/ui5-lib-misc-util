@@ -76,7 +76,15 @@ export function checkCollision(
 	items: BasicCellGridItem[],
 	excludeId?: string,
 ): { fits: boolean; occupyingItems: BasicCellGridItem[] } {
-	if (col < 1 || row < 1 || col + colSpan - 1 > maxCol || row + rowSpan - 1 > maxRow) {
+	// A zero or negative span is an empty rectangle that would fit anywhere.
+	if (
+		colSpan < 1 ||
+		rowSpan < 1 ||
+		col < 1 ||
+		row < 1 ||
+		col + colSpan - 1 > maxCol ||
+		row + rowSpan - 1 > maxRow
+	) {
 		return { fits: false, occupyingItems: [] };
 	}
 

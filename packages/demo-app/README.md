@@ -36,7 +36,9 @@ The mockserver-backed scenarios (OData V2 and V4 EWM handling-unit services), we
 
 **FLP sandbox** (`npm run start:flp --workspace=packages/demo-app`) uses a sibling [`ui5-flp.yaml`](ui5-flp.yaml) on SAPUI5 1.140 (because OpenUI5 does not ship `sap.ushell`, the Fiori Launchpad runtime) and routes through [`@sap-ux/preview-middleware`](https://www.npmjs.com/package/@sap-ux/preview-middleware), which generates the FLP HTML on the fly. The demo Component runs as a sandbox app under the intent `#app-preview`. This mode validates that the npm-consumed third-party dependencies (`gs1-barcode-parser-mod2`), the OData mock services, and the controls all compose correctly under the FLP routing model that ABAP-deployed apps run in.
 
-Navigation: the `Overview` landing page tiles route to each demo view. The three OData views (`MessagingOData`, `ODataPromisifier`, `GridvisCellGridV4`) are backed by the fe-mockserver services under `webapp/mockdata/{v2,v4,v4-hu}/`.
+Demo view and controller texts live in [`webapp/i18n/i18n.properties`](webapp/i18n/i18n.properties) and are bound as `{i18n>...}` keys or read through the bundle. The snippets below show the literal text where that reads better.
+
+Pages show the native busy indicator, after a 200 ms delay, while a route loads (see `controller/App.controller.ts`), and the Dialog, ODataPromisifier, WebSocketDemo and GridvisCellGridV4 pages announce results that appear outside the user's focus to screen readers through `InvisibleMessage` (`BaseController.announce`). Navigation: the `Overview` landing page tiles route to each demo view. The three OData views (`MessagingOData`, `ODataPromisifier`, `GridvisCellGridV4`) are backed by the fe-mockserver services under `webapp/mockdata/{v2,v4,v4-hu}/`.
 
 ---
 
@@ -47,6 +49,8 @@ npm run test:demo             # from the repo root; serves the app on :8082 and 
 ```
 
 The suite lives in [`webapp/test-resources/demo/util/app/`](webapp/test-resources/demo/util/app) and runs through the UI5 Test Starter, the same runner the library uses. It is browsable at `http://localhost:8082/test-resources/demo/util/app/testsuite.qunit.html` once `npm run start:test --workspace=packages/demo-app` is up. The `test-resources/` prefix is required: the Test Starter refuses any suite whose resource name does not start with it, and an application project serves `webapp/` at the server root, so the namespace is spelled out in the folder path.
+
+The suite has one module per controller (`Dialog`, `DialogProgrammatic`, `Messaging`, `MessagingOData`, `MessageBoxSequencer`, `WebSocketDemo`, `ODataPromisifier`, `Focus`, `Scanner`, `ScannerGs1` and the six `Gridvis*` pages), plus `formatter`, `App` and `Component`. `App` covers the busy indicator that follows route changes, and `Component` covers `exit` (service teardown and the content-density class); both drive the class without launching it.
 
 Scope is deliberately narrow. Controller handlers and formatters are covered here; the `gridvis` controls themselves are covered by the library's own suite, which can render them. There is no OPA5 layer and no component launch, so a test needing a rendered grid belongs in `packages/lib` instead.
 
@@ -86,7 +90,7 @@ const DIALOGS = {
 };
 ```
 
-See: [`Dialog.controller.ts` lines 6-20](webapp/controller/Dialog.controller.ts#L6-L20).
+See: [`Dialog.controller.ts` lines 14-26](webapp/controller/Dialog.controller.ts#L14-L26).
 
 ### Recipe: open a dialog with data and fluent event handlers
 
@@ -98,19 +102,19 @@ this.getOwnerComponent()
 	.open({
 		id,
 		owner: this.getView() as View,
-		data: { message: dataToPass },
+		data: { message: dataToPass, cacheMode, openCount: this.openCount },
 		...DIALOGS.SAMPLE,
 		cacheMode,
 	})
 	.on("SAVE", () => {
-		model.setProperty("/lastEvent", `SAVE (${cacheMode})`);
+		this.report(`SAVE (${cacheMode})`, `SAVE event received (${cacheMode} mode)`);
 	})
 	.on("CANCEL", () => {
-		model.setProperty("/lastEvent", `CANCEL (${cacheMode})`);
+		this.report(`CANCEL (${cacheMode})`, `CANCEL event received (${cacheMode} mode)`);
 	});
 ```
 
-See: [`Dialog.controller.ts` lines 42-58](webapp/controller/Dialog.controller.ts#L42-L58).
+See: [`Dialog.controller.ts` lines 95-109](webapp/controller/Dialog.controller.ts#L95-L109).
 
 ### Recipe: stack dialogs and close LIFO on Escape
 
@@ -135,7 +139,7 @@ this.getOwnerComponent()
 	});
 ```
 
-See: [`Dialog.controller.ts` lines 64-81](webapp/controller/Dialog.controller.ts#L64-L81).
+See: [`Dialog.controller.ts` lines 199-218](webapp/controller/Dialog.controller.ts#L199-L218).
 
 ### Recipe: fragment-owned controller subclassing `AbstractDialogController`
 
@@ -164,6 +168,8 @@ See: [`controller/dialogs/DispatchedMessagesDialogController.controller.ts`](web
 When a fragment file plus an `AbstractDialogController` is overkill, pass `content` to `DialogManager.open()` instead of `fragmentName`: a string or a factory returning the controls, which the library wraps in a `sap.m.Dialog` shell (`sap.m.Popover` or `sap.m.ResponsivePopover` via `overlayType`). API reference: [`packages/lib/README.md` § Content mode](../lib/README.md#content-mode).
 
 **Demo view:** [`view/DialogProgrammatic.view.xml`](webapp/view/DialogProgrammatic.view.xml) · [`controller/DialogProgrammatic.controller.ts`](webapp/controller/DialogProgrammatic.controller.ts)
+
+The demo binds its strings as `{i18n>dlgprog.*}` keys; the snippets below show the literal text instead.
 
 #### Recipe: trivial confirm with shell buttons
 
@@ -408,7 +414,7 @@ this.getOwnerComponent()
 		title: "Inherited model via configure",
 		content: () =>
 			new Text({
-				text: "{product>label} — stock: {product>stock}",
+				text: "{product>label}, stock: {product>stock}",
 			}),
 		configure: (overlay) => {
 			overlay.setModel(model, "product");
@@ -503,38 +509,36 @@ Pass `options.owner` when the control is not yet attached to a view, and `option
 
 **Demo view:** [`view/Messaging.view.xml`](webapp/view/Messaging.view.xml) · [`controller/Messaging.controller.ts`](webapp/controller/Messaging.controller.ts)
 
-For the `attachToModel` pipeline, custom dispatchers, message parsers, and Layer C synthesis see [odata](#odata); those demos exercise the model-driven path.
+For the `attachToModel` pipeline, custom dispatchers, custom response headers, and Layer C synthesis see [odata](#odata); those demos exercise the model-driven path.
 
 ### Recipe: route a message through `show()` with an explicit display mode
 
 `show()` is the unified entry point. Pass `type` (the `MessageType` enum) and `displayMode` (the library's `MessageDisplayMode` enum) and the handler routes accordingly: `TOAST` through `MessageToast`, `BOX` through `MessageBox`, `POPOVER` as a non-intrusive `Message` in the `MessageModel`.
 
 ```typescript
+// builderOptions(): { type, displayMode, title? } from the playground model
+const { type, ...options } = this.builderOptions();
 this.getOwnerComponent()
 	.getMessageHandler()
-	.show({
-		type: typeMap[messageType] ?? MessageType.Information,
-		text,
-		displayMode: modeMap[displayMode] ?? MessageDisplayMode.TOAST,
-	});
+	.show({ type, text, ...options });
 ```
 
-See: [`Messaging.controller.ts` lines 21-47](webapp/controller/Messaging.controller.ts#L21-L47).
+See: [`Messaging.controller.ts` lines 104-125](webapp/controller/Messaging.controller.ts#L104-L125).
 
 ### Recipe: convenience methods per severity
 
 Each severity has a one-liner with a sensible default display mode (`showSuccess`/`showInfo` default to `TOAST`; `showError`/`showWarning` default to `BOX`). Attach the original error to `showError` to get the stack traced to `Log.error` before display.
 
 ```typescript
-this.getOwnerComponent().getMessageHandler().showSuccess("Operation completed successfully");
+this.getOwnerComponent().getMessageHandler().showSuccess(text);
 this.getOwnerComponent()
 	.getMessageHandler()
-	.showError("Something went wrong", { error: new Error("Demo error") });
-this.getOwnerComponent().getMessageHandler().showWarning("Please review your input");
-this.getOwnerComponent().getMessageHandler().showInfo("This is informational");
+	.showError(text, { error: new Error("Demo error") });
+this.getOwnerComponent().getMessageHandler().showWarning(text);
+this.getOwnerComponent().getMessageHandler().showInfo(text);
 ```
 
-See: [`Messaging.controller.ts` lines 50-73](webapp/controller/Messaging.controller.ts#L50-L73).
+See: [`Messaging.controller.ts` lines 127-161](webapp/controller/Messaging.controller.ts#L127-L161).
 
 ### Recipe: persistent messages via `addMessage` / `clearMessages`
 
@@ -543,13 +547,13 @@ See: [`Messaging.controller.ts` lines 50-73](webapp/controller/Messaging.control
 ```typescript
 this.getOwnerComponent().getMessageHandler().addMessage({
 	type: MessageType.Warning,
-	text: "Unsaved changes detected",
+	text,
 });
 // ...later
 this.getOwnerComponent().getMessageHandler().clearMessages();
 ```
 
-See: [`Messaging.controller.ts` lines 76-89](webapp/controller/Messaging.controller.ts#L76-L89).
+See: [`Messaging.controller.ts` lines 163-174](webapp/controller/Messaging.controller.ts#L163-L174).
 
 ### Recipe: confirm with an index-based `onClose`
 
@@ -559,24 +563,25 @@ See: [`Messaging.controller.ts` lines 76-89](webapp/controller/Messaging.control
 this.getOwnerComponent()
 	.getMessageHandler()
 	.confirm({
-		text: "Are you sure you want to proceed?",
-		title: "Confirmation",
-		actions: ["Proceed", "Cancel"],
+		text,
+		title,
+		actions: [proceed, cancel],
 		emphasizedAction: 0,
-		onClose: (index) => {
-			const result = index === 0 ? "Confirmed!" : "Cancelled";
-			MessageToast.show(result);
+		onClose: async (index) => {
+			const label = await this.text(`messaging.confirm.${Messaging.describeConfirmResult(index)}`);
+			MessageToast.show(label);
 		},
 	});
 ```
 
-See: [`Messaging.controller.ts` lines 91-104](webapp/controller/Messaging.controller.ts#L91-L104).
+See: [`Messaging.controller.ts` lines 205-230](webapp/controller/Messaging.controller.ts#L205-L230).
 
 ### Known gotchas
 
 - The display-mode XML control binds string keys (`"TOAST"`, `"BOX"`, `"POPOVER"`); the controller maps those to the `MessageDisplayMode` enum before calling `show()`. UI5 enums are runtime strings, so the mapping is a plain `Record<string, MessageDisplayMode>`.
 - `showError(text, { error })` writes ``Log.error(`MessageHandler.showError: ${text}`, details, "ui5.misc.util.messaging.MessageHandler")`` _before_ displaying. `Error` instances and strings are forwarded as-is, so the browser console renders an `Error`'s source-mapped stack; other payloads (e.g. an OData rejection object) are JSON-serialized so the log entry shows the structured detail rather than `[object Object]`, falling back to `String(err)`. Drop the `error` property when the text is not derived from an exception.
 - For i18n, resolve plain strings yourself and pass them in. The handler never reads an i18n bundle; see the `BaseController.showI18n` wrapper recipe in the lib README.
+- The `MessageHandler` is component-scoped, so a categorizer set with `setCategorize` applies to every page. The demo's "custom categorizer" toggle therefore installs it only while the `messaging` route is matched and clears it on any other route and on `onExit`; otherwise it would leak into the OData demos. Views are kept alive by the router, so follow the route, not `onExit`.
 
 ---
 
@@ -590,33 +595,31 @@ See: [`Messaging.controller.ts` lines 91-104](webapp/controller/Messaging.contro
 
 ### Recipe: queue N messages with a template
 
-`handleMessage(text, options?)` is the only call you need. `getQueueDepth()` returns the number of messages waiting behind the open box; the controller copies it into a `/queueDepth` model field after enqueuing and again from a deferred `onClose` (`{ onClose: () => setTimeout(() => this.refreshQueueDepth()) }`), because `MessageBox` runs `onClose` before the sequencer's `afterClose` dequeues the next message.
+`handleMessage(text, options?)` is the only call you need. `getQueueDepth()` returns the number of messages waiting behind the open box; the controller copies it into a `/queueDepth` model field after enqueuing and again from a deferred `onClose` (`buildOptions()`), because `MessageBox` runs `onClose` before the sequencer's `afterClose` dequeues the next message.
 
 ```typescript
 for (let i = 1; i <= count; i++) {
-	const message = template.replaceAll("#index", String(i));
-	seq.handleMessage(message, this._refreshDepthOnClose);
+	seq.handleMessage(template.replaceAll("#index", String(i)), this.buildOptions());
 }
 
 this.refreshQueueDepth();
 ```
 
-See: [`MessageBoxSequencer.controller.ts` lines 28-41](webapp/controller/MessageBoxSequencer.controller.ts#L28-L41).
+See: [`MessageBoxSequencer.controller.ts` lines 94-105](webapp/controller/MessageBoxSequencer.controller.ts#L94-L105).
 
 ### Recipe: queue a single templated message
 
 Same API, one call. Useful when the queue is driven by events arriving over time (save-flow warnings, notifications) rather than a batch.
 
 ```typescript
-const template = model.getProperty("/messageTemplate") as string;
 const message = template.replaceAll("#index", "1");
 const seq = this.getOwnerComponent().getMessageBoxSequencer();
 
-seq.handleMessage(message, this._refreshDepthOnClose);
+seq.handleMessage(message, this.buildOptions());
 this.refreshQueueDepth();
 ```
 
-See: [`MessageBoxSequencer.controller.ts` lines 43-52](webapp/controller/MessageBoxSequencer.controller.ts#L43-L52).
+See: [`MessageBoxSequencer.controller.ts` lines 112-116](webapp/controller/MessageBoxSequencer.controller.ts#L112-L116).
 
 ### Known gotchas
 
@@ -629,7 +632,7 @@ See: [`MessageBoxSequencer.controller.ts` lines 43-52](webapp/controller/Message
 
 `WebSocketService` is the transport-only Layer 1 (open, send, close, retry, lifecycle events). `WebSocketActionRouter` is the opt-in Layer 2 facade that composes a service and adds action dispatch on top. The demo exercises both against a local mock server provided by [`ui5-middleware-ws-mock`](https://github.com/wridgeu/ui5-middleware-ws-mock), a standalone UI5 custom middleware that mounts WebSocket routes alongside `sap-fe-mockserver`. The middleware provides handler-discovery for WebSocket mocks: per-route handler modules with lifecycle hooks and an action dispatch map. PCP subprotocol negotiation is transparent to handlers. Handler modules under `wsmock/wsdata/` are loaded by the published middleware.
 
-> Demo view: [`webapp/view/WebSocketDemo.view.xml`](webapp/view/WebSocketDemo.view.xml). The view exposes both layers in a single page: raw-transport panel on top (foundational API), divider, action-router panel below (opt-in convenience). A failing-endpoint button drives the retry strategy to exhaustion in a few seconds; a Reconnect button re-attempts the current URL after exhaustion.
+> Demo view: [`webapp/view/WebSocketDemo.view.xml`](webapp/view/WebSocketDemo.view.xml). The view exposes both layers in a single page: raw-transport panel on top (foundational API), divider, action-router panel below (opt-in convenience). A failing-endpoint button drives the retry strategy to exhaustion in a few seconds; a Reconnect button re-attempts the current URL after exhaustion. A retry-status row shows `idle`, `stopped` (closed, no retry pending), the scheduled attempt, or `exhausted`.
 
 **Lib reference:** [websocket](../lib/README.md#websocket). The demo view does not exercise heartbeat / stall detection; see [lib README § Heartbeat / stall detection](../lib/README.md#heartbeat--stall-detection).
 
@@ -645,6 +648,7 @@ export default class Component extends UIComponent {
 
 	public init(): void {
 		super.init();
+		// The demo Component passes short retry settings; real apps pass none.
 		this.webSocketService = new WebSocketService();
 		this.webSocketActionRouter = new WebSocketActionRouter(this.webSocketService);
 	}
@@ -657,8 +661,7 @@ export default class Component extends UIComponent {
 	}
 
 	public exit(): void {
-		// Destroy the router before the service so its message listener
-		// detaches cleanly.
+		// The router detaches from the service, so it goes first.
 		this.webSocketActionRouter.destroy();
 		this.webSocketService.destroy();
 	}
@@ -702,7 +705,7 @@ private _sendAction(action: string, data?: unknown): void {
 
 `HELLO` registers with a Zod schema between the name and the handler, so its frames are validated and the handler is typed from the schema. `PONG` and `ORDER_UPDATE_ACK` echo whatever the user sent, so they register without one and receive `unknown`. Loading Zod in the app is covered under [Recipe: validating responses with Zod](#recipe-validating-responses-with-zod).
 
-See: [`WebSocketDemo.controller.ts` lines 13-14, 80-98, 226-232, 275-278](webapp/controller/WebSocketDemo.controller.ts#L80-L98).
+See: [`WebSocketDemo.controller.ts` lines 14-15, 89-106, 290-296, 345-348](webapp/controller/WebSocketDemo.controller.ts#L89-L106).
 
 `registerAction` stores one callback per action name in a Map (re-registering overwrites). `sendAction(action, data?)` writes the same call site whether the underlying socket is PCP or plain; the router translates per mode.
 
@@ -736,7 +739,7 @@ public onSendRaw(): void {
 }
 ```
 
-See: [`WebSocketDemo.controller.ts` lines 68, 95-98, 125-129, 256-268](webapp/controller/WebSocketDemo.controller.ts#L68). `pcpFields` are dropped on plain WebSockets with a warning.
+See: [`WebSocketDemo.controller.ts` lines 80, 108-111, 136-140, 325-342](webapp/controller/WebSocketDemo.controller.ts#L325-L342). `pcpFields` are dropped on plain WebSockets with a warning.
 
 Both observers can coexist on the same connection: a router-handled `PONG` frame also fires `attachMessage` listeners with the raw body. The router does not interpose on the transport.
 
@@ -776,7 +779,7 @@ A manual `Disconnect` button on the client closes with code 1000 and bypasses re
 
 ## odata
 
-Two demo views cover the OData surface. `MessagingOData` exercises `MessageHandler.attachToModel` against V2 and V4 models backed by the fe-mockserver EWM service, plus custom message parsers, Layer C synthesis, a dispatcher routing into a `DialogManager`-owned fragment, and `ControlMessageProcessor` client-side validation. `ODataPromisifier` exercises the V2 promise-wrapper (`ODataV2ModelPromisifier`) and the V4 helper (`ODataV4ModelHelper`) against the same mock.
+Two demo views cover the OData surface. `MessagingOData` exercises `MessageHandler.attachToModel` against V2 and V4 models backed by the fe-mockserver EWM service, plus a custom response header lifted into Messaging, Layer C synthesis, a dispatcher routing into a `DialogManager`-owned fragment, and `ControlMessageProcessor` client-side validation. `ODataPromisifier` exercises the V2 promise-wrapper (`ODataV2ModelPromisifier`) and the V4 helper (`ODataV4ModelHelper`) against the same mock.
 
 **Demo views:** [`view/MessagingOData.view.xml`](webapp/view/MessagingOData.view.xml) · [`controller/MessagingOData.controller.ts`](webapp/controller/MessagingOData.controller.ts) · [`view/ODataPromisifier.view.xml`](webapp/view/ODataPromisifier.view.xml) · [`controller/ODataPromisifier.controller.ts`](webapp/controller/ODataPromisifier.controller.ts)
 
@@ -806,53 +809,63 @@ this._v4Dispatch.destroy();
 this._v2Dispatch.destroy();
 ```
 
-See: [`MessagingOData.controller.ts` lines 196-206, 224-230](webapp/controller/MessagingOData.controller.ts#L196-L206).
+See: [`MessagingOData.controller.ts` lines 125-133, 137-141](webapp/controller/MessagingOData.controller.ts#L125-L133).
 
-### Recipe: custom `ODataMessageParser` lifting a non-standard response header
+### Recipe: lifting a non-standard response header into Messaging
 
-Subclass `sap.ui.model.odata.ODataMessageParser`, call `super.parse()` to get the standard pipeline, then mine the raw response for whatever custom shape the backend emits. The demo pushes the lifted entries via `Messaging.updateMessages([], messages)` with `processor` set to the parser's processor: that is the call `super.parse()` uses for the standard messages, and it fires `messageChange` on the processor so `attachToModel`'s display pipeline sees them. (`Messaging.addMessages` would only put them in the `MessageModel`, where the view's `MessagePopover` shows them.) See [lib README § Layers A / B / C](../lib/README.md#layers-a--b--c-where-to-customize-and-how-each-feeds-the-pipeline).
+The stock `ODataMessageParser` reads only `sap-message`. To surface a custom header, list it in the V2 model's public `bindableResponseHeaders` setting: the model then stores it at the entity's `__metadata/headers`, readable with `getProperty` after the read succeeds. The demo pushes the entries via `Messaging.updateMessages([], messages)` with `processor` set to the model: that fires `messageChange` on the processor, so `attachToModel`'s display pipeline sees them. (`Messaging.addMessages` would only put them in the `MessageModel`, where the view's `MessagePopover` shows them.) No parser is replaced, so the model's own message handling stays as UI5 ships it. See [lib README § Layers A / B / C](../lib/README.md#layers-a--b--c-where-to-customize-and-how-each-feeds-the-pipeline).
 
-```typescript
-class DemoMessageParser extends ODataMessageParser {
-	public parse(oResponse, oRequest, mGetEntities, mChangeEntities, bMessageScopeSupported): void {
-		super.parse(oResponse, oRequest, mGetEntities, mChangeEntities, bMessageScopeSupported);
-		const headers = (oResponse as { headers?: Record<string, string> }).headers ?? {};
-		const raw = headers["x-demo-messages"];
-		if (!raw) return;
-		let entries: IDemoHeaderMessage[];
-		try {
-			entries = JSON.parse(raw) as IDemoHeaderMessage[];
-		} catch {
-			return;
-		}
-		if (!Array.isArray(entries) || entries.length === 0) return;
-		const processor = this.getProcessor();
-		const messages = entries.map(
-			(entry) =>
-				new Message({
-					type: mapSeverity(entry.severity),
-					message: entry.text,
-					code: entry.code,
-					processor: processor ?? undefined,
-					persistent: false,
-				}),
-		);
-		Messaging.updateMessages([], messages);
+```json
+"v2": {
+	"dataSource": "ewmV2",
+	"type": "sap.ui.model.odata.v2.ODataModel",
+	"settings": {
+		"useBatch": true,
+		"bindableResponseHeaders": ["x-demo-messages"]
 	}
 }
 ```
 
-See: [`MessagingOData.controller.ts` lines 99-131](webapp/controller/MessagingOData.controller.ts#L99-L131).
-
-Register the parser in `onInit`. The component-scoped `v2` model is already attached in `Component.init`, so the `messageChange` events `super.parse()` fires have a subscriber from the first response on.
+See: [`manifest.json` lines 109-116](webapp/manifest.json#L109-L116).
 
 ```typescript
-const { oMetadata } = v2 as unknown as { oMetadata: ODataMetadata };
-const parser = new DemoMessageParser(v2.getServiceUrl(), oMetadata, false);
-(v2 as unknown as { setMessageParser(p: ODataMessageParser): unknown }).setMessageParser(parser);
+public onV2CustomHeader(): void {
+	const v2 = this.getView()!.getModel("v2") as V2ODataModel;
+	v2.read(CUSTOM_HEADER_KEY_V2, {
+		success: () => {
+			const raw = v2.getProperty(
+				`${CUSTOM_HEADER_KEY_V2}/__metadata/headers/${CUSTOM_HEADER}`,
+			) as string | undefined;
+			const messages = headerMessages(raw, v2);
+			if (messages.length > 0) Messaging.updateMessages([], messages);
+		},
+	});
+}
+
+/** The `x-demo-messages` header value (a JSON list) as Messages owned by `processor`. */
+function headerMessages(raw: string | undefined, processor: V2ODataModel): Message[] {
+	if (!raw) return [];
+	let entries: unknown;
+	try {
+		entries = JSON.parse(raw);
+	} catch {
+		return [];
+	}
+	if (!Array.isArray(entries)) return [];
+	return (entries as IDemoHeaderMessage[]).map(
+		(entry) =>
+			new Message({
+				type: mapSeverity(entry.severity),
+				message: entry.text,
+				code: entry.code,
+				processor,
+				persistent: false,
+			}),
+	);
+}
 ```
 
-See: [`MessagingOData.controller.ts` lines 209-222](webapp/controller/MessagingOData.controller.ts#L209-L222).
+See: [`MessagingOData.controller.ts` lines 253-265, 439-459](webapp/controller/MessagingOData.controller.ts#L253-L265).
 
 ### Recipe: Layer C synthesis for V2 (200 with embedded error)
 
@@ -888,7 +901,7 @@ public onV2LayerC(): void {
 }
 ```
 
-See: [`MessagingOData.controller.ts` lines 309-335](webapp/controller/MessagingOData.controller.ts#L309-L335).
+See: [`MessagingOData.controller.ts` lines 217-243](webapp/controller/MessagingOData.controller.ts#L217-L243).
 
 ### Recipe: Layer C synthesis for V4 (side-channel fetch)
 
@@ -923,7 +936,7 @@ public async onV4LayerC(): Promise<void> {
 }
 ```
 
-See: [`MessagingOData.controller.ts` lines 395-420](webapp/controller/MessagingOData.controller.ts#L395-L420).
+See: [`MessagingOData.controller.ts` lines 312-337](webapp/controller/MessagingOData.controller.ts#L312-L337).
 
 ### Recipe: dispatcher into a `DialogManager`-owned fragment
 
@@ -961,7 +974,7 @@ private _openDispatchedDialog(): void {
 }
 ```
 
-See: [`MessagingOData.controller.ts` lines 459-487](webapp/controller/MessagingOData.controller.ts#L459-L487). Fragment: [`view/dialogs/DispatchedMessagesDialog.fragment.xml`](webapp/view/dialogs/DispatchedMessagesDialog.fragment.xml).
+See: [`MessagingOData.controller.ts` lines 376-404](webapp/controller/MessagingOData.controller.ts#L376-L404). Fragment: [`view/dialogs/DispatchedMessagesDialog.fragment.xml`](webapp/view/dialogs/DispatchedMessagesDialog.fragment.xml).
 
 ### Recipe: promisified V2 CRUD
 
@@ -974,25 +987,31 @@ public onInit(): void {
     this._odata = this.getOwnerComponent().getODataService();
 }
 
+/** The V2 key path of a demo order, built by the model's `createKey`. */
+private _orderKey(order: string): string {
+    return this._odata.createKey("/WarehouseOrderSet", { Warehouse: "1710", WarehouseOrder: order });
+}
+
 public async onV2Read(): Promise<void> {
-    await this._run("read", () => this._odata.read(DEMO_ORDER_KEY, { parse: WarehouseOrder }));
+    await this._run("read", () =>
+        this._odata.read(this._orderKey(DEMO_ORDER), { parse: WarehouseOrder }));
 }
 public async onV2ReadExpand(): Promise<void> {
     await this._run("read+expand", () =>
-        this._odata.read(DEMO_ORDER_KEY, { urlParameters: { $expand: "to_WarehouseTask" } }));
+        this._odata.read(this._orderKey(DEMO_ORDER), { urlParameters: { $expand: "to_WarehouseTask" } }));
 }
 public async onV2Create(): Promise<void> {
     await this._run("create", () => this._odata.create("/WarehouseOrderSet", { /* ... */ }));
 }
 public async onV2Update(): Promise<void> {
-    await this._run("update", () => this._odata.update(DEMO_CREATED_ORDER_KEY, { TotalWeight: "2.000" }));
+    await this._run("update", () => this._odata.update(this._orderKey(DEMO_CREATED_ORDER), { TotalWeight: "2.000" }));
 }
 public async onV2Remove(): Promise<void> {
-    await this._run("remove", () => this._odata.remove(DEMO_CREATED_ORDER_KEY));
+    await this._run("remove", () => this._odata.remove(this._orderKey(DEMO_CREATED_ORDER)));
 }
 ```
 
-See: [`ODataPromisifier.controller.ts`](webapp/controller/ODataPromisifier.controller.ts).
+See: [`ODataPromisifier.controller.ts` lines 71-75, 86-92, 94-107, 109-113, 125-127, 278-284](webapp/controller/ODataPromisifier.controller.ts#L71-L75).
 
 ### Recipe: validating responses with Zod
 
@@ -1001,7 +1020,7 @@ The plain read passes a Zod schema as `parse`. The promisifier validates the res
 ```typescript
 import { z } from "zod";
 
-/** The `WarehouseOrderSet` fields the demo relies on; other properties pass through. */
+/** The V2 and V4 order fields the demo relies on; other properties pass through. */
 const WarehouseOrder = z.looseObject({
 	Warehouse: z.string(),
 	WarehouseOrder: z.string(),
@@ -1011,7 +1030,7 @@ const WarehouseOrder = z.looseObject({
 
 The library itself takes no validator dependency; it depends only on the types-only `@standard-schema/spec`. Zod is the app's dependency (`packages/demo-app/package.json`), and UI5 can only load an npm package once it is turned into a UI5 module: [`ui5-tooling-modules`](https://www.npmjs.com/package/ui5-tooling-modules) does that, as middleware for `ui5 serve` and as a task for `ui5 build`. The demo's [`ui5.yaml`](ui5.yaml) already configures both for `gs1-barcode-parser-mod2`, so `import { z } from "zod"` works with no further setup. Valibot, ArkType, and any other Standard Schema validator load the same way.
 
-See: [`ODataPromisifier.controller.ts` lines 20-25, 69-71](webapp/controller/ODataPromisifier.controller.ts#L20-L25).
+See: [`ODataPromisifier.controller.ts` lines 23-28](webapp/controller/ODataPromisifier.controller.ts#L23-L28).
 
 ### Recipe: promisified V2 `callFunction` with a parent-LOCK rejection
 
@@ -1030,19 +1049,24 @@ public async onV2ConfirmLocked(): Promise<void> {
     await this._run("ConfirmWarehouseTaskProduct (locked)", () =>
         this._odata.callFunction("/ConfirmWarehouseTaskProduct", {
             httpMethod: HTTPMethod.POST,
-            urlParameters: { Warehouse: "1710", WarehouseTask: "2000010", ActualQuantity: "1.000", UnitOfMeasure: "PC" },
+            urlParameters: {
+                Warehouse: "1710",
+                WarehouseTask: "2000010",
+                ActualQuantity: "1.000",
+                UnitOfMeasure: "PC",
+            },
         }),
     );
 }
 ```
 
-See: [`ODataPromisifier.controller.ts`](webapp/controller/ODataPromisifier.controller.ts).
+See: [`ODataPromisifier.controller.ts` lines 135-143, 167-179](webapp/controller/ODataPromisifier.controller.ts#L135-L143).
 
 ### Recipe: V4 read with a composite key and `parse`
 
 `ODataV4ModelHelper` is component-scoped like the V2 promisifier: `Component.init()` creates it from the `v4` model and `exit()` destroys it, and the controller caches it at `onInit` (`this._odataV4 = this.getOwnerComponent().getODataV4Helper()`). The V4 handlers reuse the same `_run(label, invoke)` helper as the V2 ones.
 
-`requestObject` takes the entity set and its complete key as an `EntityTarget`; the helper builds the key predicate from `$metadata`, so nothing is quoted by hand. `parameters` are binding parameters, here a `$select`. The parse-failure variant extends the schema to demand `LOCK`, so the read itself succeeds and the result is rejected with `SchemaValidationError`.
+`requestObject` takes the entity set and its complete key as an `EntityTarget`; the helper builds the key predicate from `$metadata`, so nothing is quoted by hand. `parameters` are binding parameters, here a `$select`. `parse` reuses the `WarehouseOrder` schema from the V2 read; both services name the fields the same. The parse-failure variant extends the schema to demand `LOCK`, so the read itself succeeds and the result is rejected with `SchemaValidationError`.
 
 ```typescript
 /** Schema namespace of the V4 service, for the qualified name in _confirmTask. */
@@ -1053,16 +1077,9 @@ const V4_ORDER = {
 };
 const V4_ORDER_SELECT = { $select: "Warehouse,WarehouseOrder,WarehouseOrderStatus" };
 
-/** The V4 `WarehouseOrder` fields the demo relies on; other properties pass through. */
-const V4Order = z.looseObject({
-	Warehouse: z.string(),
-	WarehouseOrder: z.string(),
-	WarehouseOrderStatus: z.string(),
-});
-
 public async onV4Read(): Promise<void> {
 	await this._run("V4 requestObject", () =>
-		this._odataV4.requestObject(V4_ORDER, { parameters: V4_ORDER_SELECT, parse: V4Order }),
+		this._odataV4.requestObject(V4_ORDER, { parameters: V4_ORDER_SELECT, parse: WarehouseOrder }),
 	);
 }
 
@@ -1070,7 +1087,7 @@ public async onV4ReadMissing(): Promise<void> {
 	await this._run("V4 requestObject (missing)", () =>
 		this._odataV4.requestObject(
 			{ entitySet: "WarehouseOrder", key: { Warehouse: "1710", WarehouseOrder: "1000999" } },
-			{ parameters: V4_ORDER_SELECT, parse: V4Order },
+			{ parameters: V4_ORDER_SELECT, parse: WarehouseOrder },
 		),
 	);
 }
@@ -1079,7 +1096,7 @@ public async onV4ParseFailure(): Promise<void> {
 	await this._run("V4 requestObject (parse failure)", () =>
 		this._odataV4.requestObject(V4_ORDER, {
 			parameters: V4_ORDER_SELECT,
-			parse: V4Order.extend({ WarehouseOrderStatus: z.literal("LOCK") }),
+			parse: WarehouseOrder.extend({ WarehouseOrderStatus: z.literal("LOCK") }),
 		}),
 	);
 }
@@ -1087,11 +1104,37 @@ public async onV4ParseFailure(): Promise<void> {
 
 In the browser, "Read order" resolves with the three selected properties plus `@odata.context` and `@odata.metadataEtag`. "Read order 1000999" rejects with "Warehouse order 1000999 not found", and the V4 model has already put `EWM/404/001` into Messaging. The parse-failure button rejects with `requestObject WarehouseOrder: response failed schema validation: Invalid input: expected "LOCK"`.
 
-See: [`ODataPromisifier.controller.ts` lines 12-18, 27-32, 152-174](webapp/controller/ODataPromisifier.controller.ts#L12-L18).
+See: [`ODataPromisifier.controller.ts` lines 15-21, 181-203](webapp/controller/ODataPromisifier.controller.ts#L15-L21).
 
 ### Recipe: V4 list with a filter
 
-`requestList` reads a collection once and resolves plain row objects. `parse` receives the whole array, so the schema is `z.array(Row)`. Filters and sorters need `operationMode: "Server"`, which the demo's `v4` model sets in `manifest.json`; without it UI5 throws "Unsupported operation mode". The default `length` is unbounded, not the model's size limit of 100.
+`requestList` reads a collection once and resolves plain row objects. `parse` receives the whole array, so a schema would be `z.array(Row)`; the demo uses a function parser, which returns the value or throws. Filters and sorters need `operationMode: "Server"`, which the demo's `v4` model sets in `manifest.json`; without it UI5 throws "Unsupported operation mode". Without `length` the read is unbounded, not capped at the model's size limit of 100; this demo passes `length: 2`.
+
+```typescript
+/** A function parser: returns the value or throws, here to demand a collection. */
+function requireArray(value: unknown): unknown[] {
+	if (!Array.isArray(value)) throw new Error("Expected a list of tasks");
+	return value;
+}
+
+public async onV4ListTasks(): Promise<void> {
+	await this._run("V4 requestList", () =>
+		this._odataV4.requestList("/WarehouseTask", {
+			filters: new Filter("WarehouseOrder", FilterOperator.EQ, "1000002"),
+			sorters: new Sorter("WarehouseTask", true),
+			length: 2,
+			parameters: { $select: "Warehouse,WarehouseTask,WarehouseOrder,WarehouseTaskStatus" },
+			parse: requireArray,
+		}),
+	);
+}
+```
+
+See: [`ODataPromisifier.controller.ts` lines 38-42, 215-225](webapp/controller/ODataPromisifier.controller.ts#L38-L42).
+
+### Recipe: V4 bound action with key and parameters
+
+This recipe passes the namespace-qualified name (`NS + "." + Name`, from the `<Schema Namespace>` in `$metadata`); the plain name works too, as the Lock/Unlock recipe shows. `entity` addresses the bound entity, and `parameters` carries the action parameters, kept apart from the key. The helper builds the key predicate, appends `(...)` and binds `/WarehouseTask(<key>)/` + the qualified name. The same `_confirmTask` helper serves the batch recipe below, which is why it takes an optional `groupId`.
 
 ```typescript
 /** The V4 `WarehouseTask` fields the demo relies on; other properties pass through. */
@@ -1102,25 +1145,6 @@ const V4Task = z.looseObject({
 	WarehouseTaskStatus: z.string(),
 });
 
-public async onV4ListTasks(): Promise<void> {
-	await this._run("V4 requestList", () =>
-		this._odataV4.requestList("/WarehouseTask", {
-			filters: new Filter("WarehouseOrder", FilterOperator.EQ, "1000002"),
-			parse: z.array(V4Task),
-		}),
-	);
-}
-```
-
-The filter returns the three tasks of order 1000002.
-
-See: [`ODataPromisifier.controller.ts` lines 34-40, 176-183](webapp/controller/ODataPromisifier.controller.ts#L34-L40).
-
-### Recipe: V4 bound action with key and parameters
-
-This recipe passes the namespace-qualified name (`NS + "." + Name`, from the `<Schema Namespace>` in `$metadata`); the plain name works too, as the Lock/Unlock recipe shows. `entity` addresses the bound entity, and `parameters` carries the action parameters, kept apart from the key. The helper builds the key predicate, appends `(...)` and binds `/WarehouseTask(<key>)/` + the qualified name. The same `_confirmTask` helper serves the batch recipe below, which is why it takes an optional `groupId`.
-
-```typescript
 public async onV4Confirm(): Promise<void> {
 	await this._run("V4 ConfirmWarehouseTaskProduct", () => this._confirmTask("2000001"));
 }
@@ -1137,29 +1161,29 @@ private _confirmTask(task: string, groupId?: string): Promise<z.infer<typeof V4T
 
 The action returns the task, so the result is the task object itself, with `WarehouseTaskStatus: "CONF"`. How to read the qualified name from `$metadata` is in the [lib README § Reading `$metadata` for operation names](../lib/README.md#reading-metadata-for-operation-names).
 
-See: [`ODataPromisifier.controller.ts` lines 197-199, 213-220](webapp/controller/ODataPromisifier.controller.ts#L197-L199).
+See: [`ODataPromisifier.controller.ts` lines 30-36, 253-255, 269-276](webapp/controller/ODataPromisifier.controller.ts#L269-L276).
 
 ### Recipe: V4 Lock/Unlock chain
 
-Lock and Unlock are bound actions on `WarehouseOrder` that return the order, so `parse: V4Order` applies to their result directly. They pass plain names: the helper finds the one operation of that name bound to `WarehouseOrder` in the loaded `$metadata`, and a typo rejects before any request.
+Lock and Unlock are bound actions on `WarehouseOrder` that return the order, so `parse: WarehouseOrder` applies to their result directly. They pass plain names: the helper finds the one operation of that name bound to `WarehouseOrder` in the loaded `$metadata`, and a typo rejects before any request.
 
 ```typescript
 public async onV4Lock(): Promise<void> {
 	await this._run("V4 LockWarehouseOrder", () =>
-		this._odataV4.invoke("LockWarehouseOrder", { entity: V4_ORDER, parse: V4Order }),
+		this._odataV4.invoke("LockWarehouseOrder", { entity: V4_ORDER, parse: WarehouseOrder }),
 	);
 }
 
 public async onV4Unlock(): Promise<void> {
 	await this._run("V4 UnlockWarehouseOrder", () =>
-		this._odataV4.invoke("UnlockWarehouseOrder", { entity: V4_ORDER, parse: V4Order }),
+		this._odataV4.invoke("UnlockWarehouseOrder", { entity: V4_ORDER, parse: WarehouseOrder }),
 	);
 }
 ```
 
 Run Lock, then "Confirm task 2000001": the task belongs to order 1000001, so the confirm rejects with "Cannot confirm tasks of locked order 1000001". Messaging then holds `EWM/LOCK/001` (Error) plus its two details, `EWM/LOCK/002` (Error) and `EWM/LOCK/003` (Warning). Unlock sets the order back to `OPEN`.
 
-See: [`ODataPromisifier.controller.ts` lines 185-195](webapp/controller/ODataPromisifier.controller.ts#L185-L195).
+See: [`ODataPromisifier.controller.ts` lines 241-251](webapp/controller/ODataPromisifier.controller.ts#L241-L251).
 
 ### Recipe: V4 batch with `AggregateError`
 
@@ -1183,7 +1207,7 @@ On the first click after a reload, the network tab shows the V4 `$metadata` GET 
 
 The batch semantics (who is aggregated, inherited groups, the deadlock to avoid) are in the [lib README § Batch pattern](../lib/README.md#batch-pattern).
 
-See: [`ODataPromisifier.controller.ts` lines 201-211](webapp/controller/ODataPromisifier.controller.ts#L201-L211).
+See: [`ODataPromisifier.controller.ts` lines 257-267](webapp/controller/ODataPromisifier.controller.ts#L257-L267).
 
 ### Known gotchas
 
@@ -1191,9 +1215,9 @@ See: [`ODataPromisifier.controller.ts` lines 201-211](webapp/controller/ODataPro
 - **The V4 mock ignores action parameters.** `ActualQuantity` and `UnitOfMeasure` do not change the mock's answer. To check them, look at the POST body in the network tab (`{"ActualQuantity":"1.000","UnitOfMeasure":"PC"}`).
 - **Mock state persists until the server restarts.** Lock, Confirm and the batch change the mock's data on the server; reloading the page does not reset it. Restart `npm start` (or `npm run start:test`) to start over.
 - **Backend errors show one dialog.** The component attaches `MessageHandler` to the `v2` and `v4` models, so a backend failure is already shown from Messaging; `_run` skips its own `showError` for it (V4: an HTTP `status`; V2: a non-zero `statusCode`; a batch whose failed calls are all backend errors). The [lib README § Which errors are already in Messaging](../lib/README.md#which-errors-are-already-in-messaging) lists the V4 cases.
-- V4 has no equivalent of the V2 model's `setMessageParser` (`sap.ui.model.odata.v2.ODataModel#setMessageParser`). Custom messages in V4 use the side-channel fetch pattern (Layer C recipe above), a global `fetch` interceptor, or an `ODataModel` subclass.
-- **`Messaging.addMessages` does not fire `messageChange`; `Messaging.updateMessages` does.** Entries pushed with `addMessages` reach the `MessageModel` and a bound `MessagePopover`, but `attachToModel`'s `filter` / `transform` / `dispatcher` never see them. The demo's header parser and both Layer C handlers push with `updateMessages([], messages)` for that reason.
-- The V2 model constructor sets `oMetadata` synchronously, so the custom parser can be constructed immediately in `onInit` without awaiting anything. The service URL comes from the public `getServiceUrl()` (since 1.130, available in the demo's 1.140 pin); only `oMetadata` needs the narrow `as unknown as {...}` cast because the `.d.ts` does not expose it.
+- V4 has no equivalent of the V2 model's `bindableResponseHeaders`. Custom messages in V4 use the side-channel fetch pattern (Layer C recipe above).
+- **`Messaging.addMessages` does not fire `messageChange`; `Messaging.updateMessages` does.** Entries pushed with `addMessages` reach the `MessageModel` and a bound `MessagePopover`, but `attachToModel`'s `filter` / `transform` / `dispatcher` never see them. The demo's custom-header handler and both Layer C handlers push with `updateMessages([], messages)` for that reason.
+- `bindableResponseHeaders` matches header names in lowercase, and the model stores them lowercased under `__metadata/headers`.
 - `ControlMessageProcessor` client-side validation needs `sap.ui5.handleValidation: true` in `manifest.json` (registers the component's views with UI5's Messaging service so bound-input type failures produce `Message` entries in the global `MessageModel`). That alone is enough for a `MessagePopover` bound to `message>/` to show them (the demo's pattern). To instead route validation messages through `MessageHandler`'s display pipeline (BOX / TOAST / dispatcher), also call `handler.attachToModel(new ControlMessageProcessor(), { ... })`.
 
 ---
@@ -1217,11 +1241,12 @@ public onInit(): void {
 }
 
 public onExit(): void {
+    this.timers.forEach((id) => window.clearTimeout(id));
     this.focusHandler.destroy();
 }
 ```
 
-See: [`Focus.controller.ts` lines 16-32, 108-110](webapp/controller/Focus.controller.ts#L16-L32).
+See: [`Focus.controller.ts` lines 34-35, 212-215](webapp/controller/Focus.controller.ts#L34-L35).
 
 ### Recipe: queued focus with last-wins semantics
 
@@ -1231,7 +1256,7 @@ See: [`Focus.controller.ts` lines 16-32, 108-110](webapp/controller/Focus.contro
 this.focusHandler.set(target, { delay: delayMs });
 ```
 
-See: [`Focus.controller.ts` lines 53-64](webapp/controller/Focus.controller.ts#L53-L64).
+See: [`Focus.controller.ts` lines 107-117](webapp/controller/Focus.controller.ts#L107-L117).
 
 ### Recipe: force immediate focus, preempting pending queue
 
@@ -1242,7 +1267,7 @@ this.focusHandler.set("input1", { delay: 1000 });
 this.focusHandler.force("input2"); // wins; input1 timer is cleared
 ```
 
-See: [`Focus.controller.ts` lines 81-88](webapp/controller/Focus.controller.ts#L81-L88).
+See: [`Focus.controller.ts` lines 133-139](webapp/controller/Focus.controller.ts#L133-L139).
 
 ### Recipe: observe focus via `onfocusin` delegate
 
@@ -1254,16 +1279,21 @@ this.getView()!.addEventDelegate({
 });
 
 private onFocusChange(): void {
+    const model = this.playground();
     const active = Element.getActiveElement();
     if (active) {
-        const id = active.getId();
-        const shortId = id.split("--").pop() ?? id;
+        const label = Focus.describeFocus(
+            active.getId(),
+            active instanceof Button ? active.getText() : undefined,
+            this.text("focus.otherControl"),
+        );
+        model.setProperty("/currentlyFocused", label);
         // ...
     }
 }
 ```
 
-See: [`Focus.controller.ts` lines 27-50](webapp/controller/Focus.controller.ts#L27-L50).
+See: [`Focus.controller.ts` lines 52-56, 89-105](webapp/controller/Focus.controller.ts#L52-L56).
 
 ### Known gotchas
 
@@ -1277,6 +1307,8 @@ See: [`Focus.controller.ts` lines 27-50](webapp/controller/Focus.controller.ts#L
 
 **Demo view:** [`view/Scanner.view.xml`](webapp/view/Scanner.view.xml) · [`controller/Scanner.controller.ts`](webapp/controller/Scanner.controller.ts)
 
+**Lib reference:** [scanner](../lib/README.md#scanner)
+
 > **Consider [`sap.ndc.BarcodeScannerButton`](https://ui5.sap.com/#/entity/sap.ndc.BarcodeScannerButton) first.** It is the SAP-standard go-to control for barcode scanning and is the right default for most apps. `ScannerInput` is _not_ a barcode detector: it does no camera, image, or hardware decoding. It is a plain input field for HID-keyboard scanners (e.g. Zebra USB/Bluetooth devices) that emit the scanned value followed by Enter. Reach for it only when the standard control does not fit, e.g. desktop or kiosk scenarios driven by a hand scanner.
 
 ### Recipe: minimal pass-through ScannerInput
@@ -1284,44 +1316,55 @@ See: [`Focus.controller.ts` lines 27-50](webapp/controller/Focus.controller.ts#L
 The simplest form. Any scanned or typed value followed by Enter fires a `submit` event with `{ value, rawValue }`:
 
 ```xml
-<scanner:ScannerInput id="passThroughInput" placeholder="Scan or type, then Enter" submit=".onSubmit" />
+<scanner:ScannerInput id="passThroughInput" width="100%" placeholder="Scan or type, then Enter" submit=".onSubmit" />
 ```
 
 Controller side:
 
 ```typescript
 public onSubmit(event: ScannerInput$SubmitEvent): void {
-    const rawValue = event.getParameter("rawValue") ?? "";
-    const value = event.getParameter("value") ?? "";
-    // rawValue === value when no parser is configured.
-    // The demo writes both into a log table; see the full handler below.
+	const source = event.getSource() as ScannerInput;
+	const entry: SubmitLogEntry = {
+		timestamp: new Date().toLocaleTimeString(),
+		controlId: source.getId().split("--").pop() ?? source.getId(),
+		rawValue: event.getParameter("rawValue") ?? "",
+		value: event.getParameter("value") ?? "",
+	};
+	const model = this.getView()!.getModel("scannerLog") as JSONModel;
+	const current = (model.getProperty("/entries") as SubmitLogEntry[]) ?? [];
+	// Arrays go through setProperty: setData(..., true) cannot shrink them.
+	model.setProperty("/entries", [entry, ...current]);
 }
 ```
 
-See: [`Scanner.controller.ts` lines 45-58](webapp/controller/Scanner.controller.ts#L45-L58).
+`rawValue` equals `value` when no parser is configured.
+
+See: [`Scanner.controller.ts` lines 79-91](webapp/controller/Scanner.controller.ts#L79-L91).
 
 ### Recipe: parser callback for value normalization
 
 Attach a `parser` function; its return value replaces the control's value before `submit` fires. The scanner exposes the original scan as `rawValue` in the event payload:
 
 ```xml
-<scanner:ScannerInput id="digitsOnlyInput" placeholder="e.g. abc123def -&gt; 123" parser=".onParseDigits" submit=".onSubmit" />
+<scanner:ScannerInput id="digitsOnlyInput" width="100%" placeholder="e.g. abc123def -&gt; 123" parser=".onParseDigits" submit=".onSubmit" />
 ```
 
 ```typescript
+const digitsOnly = (raw: string) => raw.replace(/\D/g, "");
+
 public onParseDigits(rawValue: string): string {
-    return rawValue.replace(/\D/g, "");
+    return digitsOnly(rawValue);
 }
 ```
 
-See: [`Scanner.controller.ts` lines 31-33](webapp/controller/Scanner.controller.ts#L31-L33).
+See: [`Scanner.controller.ts` lines 16, 43-45](webapp/controller/Scanner.controller.ts#L16).
 
 ### Recipe: clearOnSubmit for rapid repeat-scan workflows
 
 Set `clearOnSubmit="true"` so the field empties after each submit. The attached listener observes the submitted value via `event.getParameter("value")`:
 
 ```xml
-<scanner:ScannerInput id="clearInput" placeholder="Scan, submit, repeat" clearOnSubmit="true" submit=".onSubmit" />
+<scanner:ScannerInput id="clearInput" width="100%" placeholder="Scan, submit, repeat" clearOnSubmit="true" submit=".onSubmit" />
 ```
 
 See: [`Scanner.view.xml`](webapp/view/Scanner.view.xml).
@@ -1354,15 +1397,14 @@ The library ships `stripLeadingZeros`, `padLeadingZeros`, and `compose` for comm
 ```typescript
 import { compose, stripLeadingZeros } from "ui5/misc/util/scanner/parsers";
 
-public onParseDigitsThenStrip = compose(
-    (raw: string) => raw.replace(/\D/g, ""),
-    stripLeadingZeros,
-);
+const digitsOnly = (raw: string) => raw.replace(/\D/g, "");
+
+public onParseDigitsThenStrip = compose(digitsOnly, stripLeadingZeros);
 ```
 
 Wired in the view as `parser=".onParseDigitsThenStrip"`. Library helpers carry no domain policy; customer-specific transformations stay in consumer code and compose with the shipped primitives as needed.
 
-See: [`Scanner.controller.ts`](webapp/controller/Scanner.controller.ts). Usage in the view: [`Scanner.view.xml`](webapp/view/Scanner.view.xml) (Parser utilities panel).
+See: [`Scanner.controller.ts` lines 16, 77](webapp/controller/Scanner.controller.ts#L77). Usage in the view: [`Scanner.view.xml`](webapp/view/Scanner.view.xml) (Parser utilities panel).
 
 ### Recipe: scanner workflow (scan, OData read, dialog, refocus)
 
@@ -1397,10 +1439,11 @@ The demo uses [`gs1-barcode-parser-mod2`](https://www.npmjs.com/package/gs1-barc
 import { parseBarcode } from "gs1-barcode-parser-mod2";
 
 public onSubmit(event: ScannerInput$SubmitEvent): void {
-    this._decode(event.getParameter("rawValue") ?? "");
+    // `rawValue`, never `value`: a parser rewrites `value` and would hide the FNC1 bytes.
+    this._decode(event.getParameter("rawValue") ?? "", event.getParameter("value") ?? "");
 }
 
-private _decode(rawValue: string): void {
+private _decode(rawValue: string, value = rawValue): void {
     const model = this.getView()!.getModel("result") as TypedJSONModel<ResultState>;
     if (rawValue === "") {
         model.setData({ ...EMPTY_RESULT });
@@ -1408,6 +1451,7 @@ private _decode(rawValue: string): void {
     }
     const state: ResultState = {
         ...EMPTY_RESULT,
+        value,
         rawValue,
         rawValueDisplay: rawValue.replaceAll(FNC1, "<GS>"),
     };
@@ -1420,6 +1464,8 @@ private _decode(rawValue: string): void {
         // mod2 throws short string codes ("invalid year in date", ...).
         state.isValid = false;
         state.errorMessage = err instanceof Error ? err.message : String(err);
+        state.valueState = "Error";
+        state.valueStateText = state.errorMessage;
     }
     model.setData(state);
 }
@@ -1493,7 +1539,7 @@ The wiring contract stays the same regardless of parser choice; swap the import 
 
 ### Recipe: minimal grid bound to a JSONModel
 
-Items are bound with `gridX`/`gridY` (1-based coordinates), `spanX`/`spanY`, and `present`. Placeholders appear for uncovered positions when `showPlaceholders="true"`; turn them off for display-only grids. An `InvisibleText` referenced through `ariaLabelledBy` gives the grid an accessible name, and `customClass` binds the playground's selection highlight.
+Items are bound with `gridX`/`gridY` (1-based coordinates), `spanX`/`spanY`, and `present`. Placeholders appear for uncovered positions when `showPlaceholders="true"`; turn them off for display-only grids. An `InvisibleText` referenced through `ariaLabelledBy` gives the grid an accessible name, and `customClass` binds the playground's selection highlight. The demo also binds `gap`, `placeholderClass` and `tooltip` on the grid; they are left out below.
 
 ```xml
 <core:InvisibleText id="mainGridLabel" text="Dynamic grid playground" />
@@ -1512,17 +1558,18 @@ Items are bound with `gridX`/`gridY` (1-based coordinates), `spanX`/`spanY`, and
 </gridvis:DynamicGrid>
 ```
 
-See: [`GridvisDynamicGrid.view.xml` lines 75-89](webapp/view/GridvisDynamicGrid.view.xml#L75-L89).
+See: [`GridvisDynamicGrid.view.xml` lines 47-64](webapp/view/GridvisDynamicGrid.view.xml#L47-L64).
 
 ### Recipe: merge selected cells into one anchor
 
-A merge requires the selection to form a **filled rectangle**: every present cell inside the selection's bounding rectangle must itself be in the selection. An L-shape (for example `a1`, `b1`, `b2` with `a2` unselected) would otherwise absorb `a2` into the anchor's footprint, so the controller rejects it through an inline `MessageStrip` bound to `/mergeError` and leaves `/items` untouched. On a valid selection the top-left anchor grows to cover the rectangle and every other item inside it is marked `present=false`. Absorbed items are reset to 1x1, so a previously merged anchor does not leave overlapping absent spans. The redistribution pass takes over and reclaims the vacated rows and columns into the anchor.
+A merge requires the selection to form a **filled rectangle**: every present cell inside the selection's bounding rectangle must itself be in the selection. An L-shape (for example `a1`, `b1`, `b2` with `a2` unselected) would otherwise absorb `a2` into the anchor's footprint, so the controller stores the offending cell's label in `/mergeError`, which an inline `MessageStrip` formats with the i18n text `dynamicgrid.mergeError`, and leaves `/items` untouched. On a valid selection the top-left anchor grows to cover the rectangle and every other item inside it is marked `present=false`. Absorbed items are reset to 1x1, so a previously merged anchor does not leave overlapping absent spans. The redistribution pass takes over and reclaims the vacated rows and columns into the anchor.
 
 ```typescript
-public onMerge(_event: Event): void {
-    const selectedItems = items.filter((it) =>
-        selected.includes(GridvisDynamicGrid._keyOf(it)),
-    );
+public onMerge(): void {
+    const model = this._model();
+    const selected = (model.getProperty("/selectedKeys") as string[]) ?? [];
+    const items = this._items();
+    const selectedItems = items.filter((it) => selected.includes(GridvisDynamicGrid._keyOf(it)));
     // Compute minX, minY, maxX, maxY from selectedItems
 
     // Reject non-rectangular selections before mutating /items.
@@ -1537,11 +1584,7 @@ public onMerge(_event: Event): void {
             it.gridY <= maxY,
     );
     if (offending) {
-        const offendingKey = GridvisDynamicGrid._keyOf(offending);
-        model.setProperty(
-            "/mergeError",
-            `Merge requires a rectangular selection. Cell "${offendingKey}" sits inside the bounding rectangle but was not selected.`,
-        );
+        model.setProperty("/mergeError", GridvisDynamicGrid._labelOf(offending));
         return;
     }
     model.setProperty("/mergeError", "");
@@ -1550,7 +1593,7 @@ public onMerge(_event: Event): void {
     if (!anchor) return;
     const anchorKey = GridvisDynamicGrid._keyOf(anchor);
 
-    const next = items.map((it) => {
+    const next = items.map((it): PlaygroundItem => {
         const key = GridvisDynamicGrid._keyOf(it);
         if (key === anchorKey) {
             return {
@@ -1568,9 +1611,9 @@ public onMerge(_event: Event): void {
         return it;
     });
 
-    model.setProperty("/items", next);
     model.setProperty("/selectedKeys", [anchorKey]);
-    // ...then syncs /selectedKeysDisplay and /editor to the anchor
+    this._setItems(next);
+    // ...then syncs /editor to the anchor
 }
 ```
 
@@ -1597,7 +1640,7 @@ The demo's state stylesheet lives at [`webapp/css/gridvis-dynamicgrid-states.css
 
 ## gridvis/cellgrid
 
-`CellGrid` is the feature-rich CSS-Grid control: rotation, placement modes (Strict / NearestFit), swap modes (Single / Multi), indicator overlays, `dropFilter` for position-based drop rules. The demo is a playground: scenario presets toggle the full property surface side by side, and a content-preset mode showcases rotation-aware custom content. Previously named `AdvancedTablar`; for the warehouse names it goes by (tray, shelf board, rack level) see [lib README § Vocabulary](../lib/README.md#vocabulary).
+`CellGrid` is the feature-rich CSS-Grid control: rotation, placement modes (Strict / NearestFit), swap modes (Single / Multi), indicator overlays, `dropFilter` for position-based drop rules. The demo is a playground: scenario presets toggle the full property surface side by side, and a content-preset mode showcases rotation-aware custom content. For the warehouse names it goes by (tray, shelf board, rack level) see [lib README § Vocabulary](../lib/README.md#vocabulary).
 
 **Demo view:** [`view/GridvisCellGrid.view.xml`](webapp/view/GridvisCellGrid.view.xml) · [`controller/GridvisCellGrid.controller.ts`](webapp/controller/GridvisCellGrid.controller.ts)
 
@@ -1605,7 +1648,7 @@ The demo's state stylesheet lives at [`webapp/css/gridvis-dynamicgrid-states.css
 
 ### Recipe: standard bound `CellGrid`
 
-Items bind column/row coordinates, spans, state, `movable`, and `displaceable`. Container props (`columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, `rotation`, `cornerShape`, `accent`, and the DnD toggles) all bind to a playground model so the demo's scenario presets can mutate them at runtime; a production app typically hard-codes most of these.
+Items bind column/row coordinates, spans, state, `movable`, and `displaceable`. Container props (`columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, `rotation`, `cornerShape`, `accent`, and the DnD toggles) all bind to a playground model so the demo's scenario presets can mutate them at runtime; a production app typically hard-codes most of these. The snippet leaves out `visible`, `ariaLabelledBy`, `headerTextAlign`, `showDebugGrid`, `resizeEnabled` and the drag and resize event hookups (see [Resize](#resize)), and the per-item `resizable`, `rotation` and `visible` bindings.
 
 ```xml
 <cellgrid:CellGrid id="demoCellGrid"
@@ -1639,7 +1682,7 @@ Items bind column/row coordinates, spans, state, `movable`, and `displaceable`. 
 </cellgrid:CellGrid>
 ```
 
-See: [`GridvisCellGrid.view.xml` lines 258-293](webapp/view/GridvisCellGrid.view.xml#L258-L293).
+See: [`GridvisCellGrid.view.xml` lines 113-156](webapp/view/GridvisCellGrid.view.xml#L113-L156).
 
 ### Recipe: outer shell header via properties or aggregation
 
@@ -1686,7 +1729,7 @@ When custom content via the `content` aggregation needs to react to the item's r
 </cellgrid:CellGridItem>
 ```
 
-See: [`GridvisCellGrid.view.xml` lines 329-339](webapp/view/GridvisCellGrid.view.xml#L329-L339).
+See: [`GridvisCellGrid.view.xml` lines 199-209](webapp/view/GridvisCellGrid.view.xml#L199-L209).
 
 ### Recipe: `dropFilter` for position-based drop rules
 
@@ -1701,16 +1744,26 @@ const filter = (_draggedItem: CellGridItem, col: number, row: number) =>
 (this.byId("demoCellGridCustom") as CellGrid).setDropFilter(filter);
 ```
 
-See: [`GridvisCellGrid.controller.ts` lines 311-314](webapp/controller/GridvisCellGrid.controller.ts#L311-L314). The enclosing `applyNoDropMode` method at line 295 strips prior placeholders and handles the alternative "pinned placeholder" mode.
+See: [`GridvisCellGrid.controller.ts` lines 575-578](webapp/controller/GridvisCellGrid.controller.ts#L575-L578). The enclosing `applyNoDropMode` method at line 560 strips prior placeholders and handles the alternative "pinned placeholder" mode.
 
 ### Recipe: mute focus and hover
 
 Warehouse and handheld scenarios often want the compartment / cell selection state to be the only "active" signal, with no browser focus ring or sticky `:hover` shadow competing for attention. Each gridvis control exposes per-state CSS variables; setting them to `none` from consumer CSS stops the indicator from painting. Library CSS loads first, so consumer rules win on cascade order alone, no `!important` needed. Behavior (focus moves, selection updates) is unchanged; only the visual is suppressed.
 
-`packages/demo-app/webapp/css/gridvis-states.css` (rule applied via `addStyleClass("demoMuteFocusHover")` on the CellGrid instances when the toggle is selected):
+Both CellGrid instances bind a `CustomData` with `writeToDom` to the toggle, so the rule follows the model with no controller code:
+
+```xml
+<cellgrid:customData>
+    <core:CustomData key="mute-focus-hover" value="{= ${playground>/muteFocusHover} ? 'true' : 'false' }" writeToDom="true" />
+</cellgrid:customData>
+```
+
+See: [`GridvisCellGrid.view.xml` lines 142-144](webapp/view/GridvisCellGrid.view.xml#L142-L144).
+
+`packages/demo-app/webapp/css/gridvis-states.css`:
 
 ```css
-.demoMuteFocusHover {
+[data-mute-focus-hover="true"] {
 	--ui5MiscUtilCellGridCell-focusOutline: none;
 	--ui5MiscUtilCellGridCell-restingShadow: none;
 	--ui5MiscUtilCellGridCell-hoverShadow: none;
@@ -1719,7 +1772,7 @@ Warehouse and handheld scenarios often want the compartment / cell selection sta
 
 `CellGrid` and `BasicCellGrid` cells carry an always-on baseline drop-shadow that the `:hover` rule replaces (CSS `box-shadow` is single-valued; `:hover` overrides rather than adds). Setting **only** `-hoverShadow: none` would leave the resting shadow visible at rest but make it disappear on hover, which is the inverse of "mute hover". Set `-restingShadow` and `-hoverShadow` together to flatten the cell at all times. To preserve the baseline lift but mask hover changes instead, set `-hoverShadow` to the same shadow stack as `-restingShadow`.
 
-The mute is input-source-agnostic. While the class is applied, keyboard Tab and arrow-key navigation also stop showing the focus ring; only use this when the deployment context (handheld, kiosk) justifies dropping the keyboard a11y indicator. Combi-device sticky-hover (where a touch tap leaves a stale mouse cursor on the cell and the `:hover` shadow keeps painting) is the canonical hover-side use case.
+The mute is input-source-agnostic. While the attribute is set, keyboard Tab and arrow-key navigation also stop showing the focus ring; only use this when the deployment context (handheld, kiosk) justifies dropping the keyboard a11y indicator. Combi-device sticky-hover (where a touch tap leaves a stale mouse cursor on the cell and the `:hover` shadow keeps painting) is the canonical hover-side use case.
 
 The same per-control variable pattern applies to `CompartmentGrid`, `BasicCellGrid`, and `DynamicGrid`. Each gridvis section in the lib README documents the relevant variable name(s). `CompartmentGrid` and `DynamicGrid` only ship a focus variable (no hover styles).
 
@@ -1802,17 +1855,18 @@ The parent HU is bound as the Panel's context. The CellGrid's `items` binding fo
     headerText="Top HU HU-T-1710-001: sub-handling units"
     class="sapUiSmallMarginBottom"
     binding="{
-        path: 'v4hu>/HandlingUnit(HandlingUnitExternalID=\'HU-T-1710-001\',Warehouse=\'1710\')'
+        path: 'v4hu>/HandlingUnit(HandlingUnitExternalID=\'HU-T-1710-001\',Warehouse=\'1710\')',
+        events: { patchCompleted: '.onPatchCompleted' }
     }">
     <cellgrid:CellGrid
         id="huGrid"
-        width="38rem"
+        width="100%"
         columns="4"
         rows="2"
         cellWidth="9rem"
         cellHeight="6.5rem"
         gap="0.4rem"
-        accent="Grey"
+        accent="{viewState>/options/accent}"
         dragDropEnabled="true"
         dragDropAutoUpdate="true"
         title="Tray layout"
@@ -1870,7 +1924,7 @@ The parent HU is bound as the Panel's context. The CellGrid's `items` binding fo
 </Panel>
 ```
 
-Lifted from [`view/GridvisCellGridV4.view.xml`](webapp/view/GridvisCellGridV4.view.xml) (subtitle binding omitted for brevity, see file).
+Lifted from [`view/GridvisCellGridV4.view.xml`](webapp/view/GridvisCellGridV4.view.xml) (the `cornerShape`, swap, placement and resize option bindings, the `press` / `dragStart` / `dragEnd` / `rotateRequested` / `resize` handlers and the `subtitle` binding are omitted for brevity, see file).
 
 ### `targetType: 'any'` on composite binding parts over `Edm.Boolean` and `Edm.Decimal`
 
@@ -1884,9 +1938,16 @@ Fix: add `targetType: 'any'` to each boolean part. The V4 model then skips type 
 
 `dragDropAutoUpdate="true"` tells `CellGrid` to call `setColumn` and `setRow` (and the span counterparts) on the `CellGridItem` immediately when a drop is committed. Because the coordinates are bound `TwoWay` through the `_LayoutPosition` navigation, each setter triggers a V4 PATCH against the sibling `HandlingUnitItemLayoutPosition` entity, sent through the model's default `$auto` update group, so the column/row setters of one drop go out in a single `$batch`. An application group such as `'huGroup'` has `SubmitMode.API` and needs an explicit `submitBatch`, which is why the demo does not declare one.
 
-The `result.success` guard in the `drop` handler is the complement: when a `dropRequested` handler calls `event.preventDefault()`, the control records the veto, fires `drop` with `result.success = false`, and skips the setter calls. The handler can return early without logging a misleading success entry.
+The `drop` event only means the PATCH is queued. The back end's answer arrives as a `patchCompleted` event (`success` parameter) on the binding that owns the data service request. With `autoExpandSelect`, the relative `items` binding sends no request of its own (its `$expand` merges into the Panel's request), so the event is attached to the Panel's context binding through its binding info's `events`; the demo logs each queued drop as `OK` or `ERR` from there.
+
+The `result.success` guard in the `drop` handler is the complement: when a `dropRequested` handler calls `event.preventDefault()`, the control records the veto, fires `drop` with `result.success = false`, and skips the setter calls. The handler logs a `REJECTED` row (unless its own `dropRequested` veto already logged one) instead of a misleading success entry. `announce` is the demo `BaseController`'s wrapper around `InvisibleMessage`.
 
 ```typescript
+/** What users read in messages: the tile's title, the consumer key only as fallback. */
+function name(item: Pick<CellGridItem, "getTitle" | "getKey">): string {
+    return item.getTitle() || item.getKey();
+}
+
 public onHuDropRequested(event: CellGrid$DropRequestedEvent): void {
     const draggedItem = event.getParameter("draggedItem");
     const occupyingItems = event.getParameter("occupyingItems") ?? [];
@@ -1897,10 +1958,11 @@ public onHuDropRequested(event: CellGrid$DropRequestedEvent): void {
     if (blockingItem) {
         event.preventDefault();
         this._log({
-            label: `Drop ${draggedItem?.getKey() ?? "?"} → (${targetColumn},${targetRow})`,
-            detail: `Blocked by movement-blocked sub-HU ${blockingItem.getKey()}`,
+            label: `Drop ${draggedItem ? name(draggedItem) : "?"} → (${targetColumn},${targetRow})`,
+            detail: `Blocked by movement-blocked sub-HU ${name(blockingItem)}`,
             status: "BLOCKED",
         });
+        this._vetoLogged = true;
     }
 }
 
@@ -1912,17 +1974,41 @@ public onHuDrop(event: CellGrid$DropEvent): void {
         []) as DisplacementPlacement[];
     const result = event.getParameter("result") as CellGridDragResult;
 
-    if (!result.success) return;
+    const vetoLogged = this._vetoLogged;
+    this._vetoLogged = false;
+    const dragged = draggedItem ? name(draggedItem) : "?";
+    if (!result.success) {
+        if (!vetoLogged) {
+            this._log({
+                label: `Drop ${dragged} → (${targetColumn},${targetRow})`,
+                detail: "Rejected: target occupied without swap, or vetoed by the drop filter",
+                status: "REJECTED",
+            });
+        }
+        return;
+    }
 
     const detail =
         displacedPlacements.length > 0
-            ? `Swap with ${displacedPlacements.map((p) => p.item.getKey()).join(", ")}`
+            ? `Swap with ${displacedPlacements.map((p) => name(p.item)).join(", ")}`
             : "Plain move";
-    this._log({
-        label: `PATCH ${draggedItem?.getKey() ?? "?"} → _LayoutPosition Column=${targetColumn}, Row=${targetRow}`,
-        detail,
-        status: "OK",
-    });
+    const label = `PATCH ${dragged} → _LayoutPosition Column=${targetColumn}, Row=${targetRow}`;
+    this._pendingPatches.push({ label, detail });
+}
+
+/** Panel binding `patchCompleted`: the back end answered the queued PATCHes. */
+public onPatchCompleted(event: ODataContextBinding$PatchCompletedEvent): void {
+    const success = event.getParameter("success") === true;
+    const pending = this._pendingPatches;
+    this._pendingPatches = [];
+    for (const entry of pending) {
+        this._log({ ...entry, status: success ? "OK" : "ERR" });
+    }
+    const label = pending.at(-1)?.label ?? "PATCH";
+    const text = success ? `${label} committed.` : `${label} failed.`;
+    this._setStrip(text, success ? MessageType.Success : MessageType.Error);
+    // The answer arrives after the drop gesture; the strip is no live region.
+    this.announce(text, success ? InvisibleMessageMode.Polite : InvisibleMessageMode.Assertive);
 }
 ```
 
@@ -2093,10 +2179,8 @@ public onDrop(event: CellGrid$DropEvent): void {
 
 	if (!result?.success || !draggedItem) return;
 
-	// A swap moves its occupants too, and the service writes one unit per
-	// call. Keys and destinations are read now, before the first await: the
-	// refresh at the end recreates every item clone, so the control
-	// references in `displacedPlacements` do not survive it.
+	// One write per moved unit, displaced ones included. Read keys now: the
+	// closing refresh recreates the item clones `displacedPlacements` points at.
 	const moves: PackMove[] = [
 		{
 			key: draggedItem.getKey(),
@@ -2215,7 +2299,7 @@ For the API contract, the `action` value table, and the rationale behind nested 
 
 ## gridvis/basiccellgrid
 
-`BasicCellGrid` is the simpler sibling of `CellGrid`: no rotation, no `NearestFit` placement, no multi-item swap, no rotation-aware content. Drag-and-drop is available but single-item only. Reach for BasicCellGrid when you want CSS Grid + optional DnD without the feature surface (and cost) of CellGrid. Previously named `Tablar`; see [lib README § Vocabulary](../lib/README.md#vocabulary).
+`BasicCellGrid` is the simpler sibling of `CellGrid`: no rotation, no `NearestFit` placement, no multi-item swap, no rotation-aware content. Drag-and-drop is available but single-item only. Reach for BasicCellGrid when you want CSS Grid + optional DnD without the feature surface (and cost) of CellGrid. For the warehouse names it goes by see [lib README § Vocabulary](../lib/README.md#vocabulary).
 
 **Demo view:** [`view/GridvisBasicCellGrid.view.xml`](webapp/view/GridvisBasicCellGrid.view.xml) · [`controller/GridvisBasicCellGrid.controller.ts`](webapp/controller/GridvisBasicCellGrid.controller.ts)
 
@@ -2251,7 +2335,7 @@ Bind `state` to a model path and let the library's four default states (`success
 </basiccellgrid:BasicCellGrid>
 ```
 
-See: [`GridvisBasicCellGrid.view.xml` lines 201-225](webapp/view/GridvisBasicCellGrid.view.xml#L201-L225).
+See: [`GridvisBasicCellGrid.view.xml` lines 241-271](webapp/view/GridvisBasicCellGrid.view.xml#L241-L271). The snippet leaves out `key`, `ariaLabelledBy`, `visible`, `showDebugGrid`, the `dragStart` / `dragEnd` handlers and the item `visible` binding.
 
 ### Recipe: outer shell header via properties or aggregation
 
@@ -2276,7 +2360,7 @@ See: [`GridvisBasicCellGrid.view.xml` lines 201-225](webapp/view/GridvisBasicCel
 </basiccellgrid:BasicCellGridItem>
 ```
 
-See: [`GridvisBasicCellGrid.view.xml` lines 252-263](webapp/view/GridvisBasicCellGrid.view.xml#L252-L263).
+See: [`GridvisBasicCellGrid.view.xml` lines 302-313](webapp/view/GridvisBasicCellGrid.view.xml#L302-L313).
 
 ### When to prefer BasicCellGrid over CellGrid
 
@@ -2297,7 +2381,7 @@ If any of the above are needed, reach for `CellGrid`. If you also need compartme
 
 ## gridvis/compartmentgrid
 
-`CompartmentGrid` visualizes a handling unit as a divided grid of compartments. Each compartment renders as a `CompartmentGridItem` placed by its `logPos` (2-digit SAP EWM coordinate; tens digit is the row, ones digit is the column). Selection is tracked in `selectedKey`; pressing an already-selected compartment toggles it off. The demo has two playgrounds side by side: a generic one driven by property bindings and an EWM-flavoured one with a custom header and a four-corner fragment for compartment content. Previously named `Tote` (items: `ToteSegment`); see [lib README § Vocabulary](../lib/README.md#vocabulary) for the warehouse names it goes by.
+`CompartmentGrid` visualizes a handling unit as a divided grid of compartments. Each compartment renders as a `CompartmentGridItem` placed by its `logPos` (2-digit SAP EWM coordinate; tens digit is the row, ones digit is the column). Selection is tracked in `selectedKey`; pressing an already-selected compartment toggles it off. The demo has two playgrounds side by side: a generic one driven by property bindings and an EWM-flavoured one with a custom header and a four-corner fragment for compartment content. See [lib README § Vocabulary](../lib/README.md#vocabulary) for the warehouse names it goes by.
 
 **Demo view:** [`view/GridvisCompartmentGrid.view.xml`](webapp/view/GridvisCompartmentGrid.view.xml) · [`controller/GridvisCompartmentGrid.controller.ts`](webapp/controller/GridvisCompartmentGrid.controller.ts) · [`fragment/CompartmentGridItemMaterialContent.fragment.xml`](webapp/fragment/CompartmentGridItemMaterialContent.fragment.xml)
 
@@ -2323,7 +2407,7 @@ Use a column `FlexBox` with `justifyContent="SpaceBetween"` and `height="100%"` 
 </FlexBox>
 ```
 
-See: [`CompartmentGridItemMaterialContent.fragment.xml` lines 23-35](webapp/fragment/CompartmentGridItemMaterialContent.fragment.xml#L23-L35).
+See: [`CompartmentGridItemMaterialContent.fragment.xml` lines 7-19](webapp/fragment/CompartmentGridItemMaterialContent.fragment.xml#L7-L19).
 
 ### Recipe: header aggregation override
 
@@ -2336,7 +2420,7 @@ Setting `title` / `subtitle` on `CompartmentGrid` gets you the default property-
     items="{ewm>/items}">
     <compartmentgrid:header>
         <Title text="{ewm>/huident}" level="H4" />
-        <ObjectStatus state="Success" text="Ready to ship" />
+        <ObjectStatus state="Success" text="{i18n>compartmentgrid.readyToShip}" />
     </compartmentgrid:header>
     <compartmentgrid:CompartmentGridItem
         key="{ewm>huident}" logPos="{ewm>logPos}"
@@ -2344,7 +2428,7 @@ Setting `title` / `subtitle` on `CompartmentGrid` gets you the default property-
 </compartmentgrid:CompartmentGrid>
 ```
 
-See: [`GridvisCompartmentGrid.view.xml` lines 138-163](webapp/view/GridvisCompartmentGrid.view.xml#L138-L163).
+See: [`GridvisCompartmentGrid.view.xml` lines 196-222](webapp/view/GridvisCompartmentGrid.view.xml#L196-L222). The demo grid also binds `cornerShape`, `height`, `width`, `startCorner`, `selectedKey` and `itemPress`, and its item binds `state` and fills `content`; they are trimmed here.
 
 ### Recipe: toggle-off selection feedback
 
@@ -2361,7 +2445,7 @@ public onItemPress(event: CompartmentGrid$ItemPressEvent): void {
 }
 ```
 
-See: [`GridvisCompartmentGrid.controller.ts` lines 293-304](webapp/controller/GridvisCompartmentGrid.controller.ts#L293-L304).
+See: [`GridvisCompartmentGrid.controller.ts` lines 433-446](webapp/controller/GridvisCompartmentGrid.controller.ts#L433-L446).
 
 ### Known gotchas
 

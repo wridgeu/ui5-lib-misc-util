@@ -1,7 +1,11 @@
 import JSONModel from "sap/ui/model/json/JSONModel";
-import type Event from "sap/ui/base/Event";
+import Log from "sap/base/Log";
 import type { ListBase$ItemPressEvent } from "sap/m/ListBase";
-import type { DynamicGrid$PlaceholderPressEvent } from "ui5/misc/util/gridvis/dynamicgrid/DynamicGrid";
+import type Select from "sap/m/Select";
+import type {
+	DynamicGrid$ItemPressEvent,
+	DynamicGrid$PlaceholderPressEvent,
+} from "ui5/misc/util/gridvis/dynamicgrid/DynamicGrid";
 import GridvisDynamicGrid from "demo/util/app/controller/GridvisDynamicGrid.controller";
 
 const CONTROLLER_NAME = "demo.util.app.controller.GridvisDynamicGrid";
@@ -30,9 +34,11 @@ function stubController(
 ): { controller: GridvisDynamicGrid; model: JSONModel } {
 	const controller = new GridvisDynamicGrid(CONTROLLER_NAME);
 	const model = new JSONModel({
+		columns: 5,
+		rows: 5,
+		stash: [],
 		items,
 		selectedKeys: [],
-		selectedKeysDisplay: "",
 		mergeError: "",
 		editor: { present: true, fillDirection: "Row", fillScope: "All" },
 	});
@@ -70,7 +76,7 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const { controller, model } = stubController(this, [item(1, 1)]);
 		model.setProperty("/selectedKeys", ["1-1"]);
-		const preset = { cols: 3, rows: 2, items: [item(1, 1), item(2, 1)] };
+		const preset = { name: "P", hint: "H", cols: 3, rows: 2, items: [item(1, 1), item(2, 1)] };
 		const listItem = { getBindingContext: () => ({ getObject: () => preset }) };
 		const press = {
 			getParameter: (name: string) => (name === "listItem" ? listItem : undefined),
@@ -85,6 +91,8 @@ QUnit.test(
 			"Items come from the preset",
 		);
 		assert.deepEqual(model.getProperty("/selectedKeys"), [], "The selection is cleared");
+		assert.strictEqual(model.getProperty("/loadedPreset"), "P", "The loaded preset is recorded");
+		assert.strictEqual(model.getProperty("/loadedHint"), "H", "Its hint is recorded");
 		controller.destroy();
 	},
 );
@@ -99,20 +107,382 @@ QUnit.test(
 		const items: Item[] = [];
 		for (let y = 1; y <= 5; y++) for (let x = 1; x <= 5; x++) items.push(item(x, y));
 		const { controller, model } = stubController(this, items);
-		const noEvent = null as unknown as Event;
 
 		model.setProperty("/selectedKeys", ["2-2", "3-2", "2-3", "3-3"]);
-		controller.onMerge(noEvent);
+		controller.onMerge();
 		assert.strictEqual(model.getProperty("/mergeError"), "", "The first merge is accepted");
 		model.setProperty("/selectedKeys", ["1-1", "2-1", "3-1", "1-2", "1-3", "2-2"]);
-		controller.onMerge(noEvent);
+		controller.onMerge();
 		assert.strictEqual(model.getProperty("/mergeError"), "", "The second merge is accepted");
-		controller.onUnmerge(noEvent);
+		controller.onUnmerge();
 
 		const oversized = (model.getProperty("/items") as Item[])
 			.filter((it) => it.spanX !== 1 || it.spanY !== 1 || !it.present)
 			.map((it) => `${it.gridX}-${it.gridY}`);
 		assert.deepEqual(oversized, [], "Every cell is a present 1x1 item again");
+		controller.destroy();
+	},
+);
+
+QUnit.module("GridvisDynamicGrid - preset loading");
+
+/** Runs `onInit` against a manifest-style presets model and returns the page model. */
+async function initWithPresets(
+	sandbox: sinon.SinonSandbox,
+	presets: JSONModel,
+): Promise<JSONModel> {
+	const controller = new GridvisDynamicGrid(CONTROLLER_NAME);
+	let model: JSONModel | undefined;
+	sandbox.stub(controller, "getView").returns({
+		setModel: (m: JSONModel) => {
+			model = m;
+		},
+	} as never);
+	sandbox.stub(controller, "getOwnerComponent").returns({ getModel: () => presets } as never);
+	controller.onInit();
+	await presets.dataLoaded();
+	await Promise.resolve();
+	controller.destroy();
+	return model!;
+}
+
+QUnit.test(
+	"the presets model's presets are installed and the first one is applied",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const presets = new JSONModel({
+			presets: [
+				{
+					name: "A",
+					category: "c",
+					critical: false,
+					cols: 3,
+					rows: 2,
+					hint: "",
+					items: [item(1, 1)],
+				},
+				{ name: "B", category: "c", critical: false, cols: 4, rows: 4, hint: "", items: [] },
+			],
+		});
+
+		const model = await initWithPresets(this, presets);
+
+		const installed = model.getProperty("/presets") as Array<{
+			name: string;
+			thumbnailHtml?: string;
+		}>;
+		assert.deepEqual(
+			installed.map((p) => p.name),
+			["A", "B"],
+			"Both presets are installed",
+		);
+		assert.ok(
+			installed.every((p) => p.thumbnailHtml),
+			"Each preset carries a thumbnail",
+		);
+		assert.strictEqual(model.getProperty("/columns"), 3, "The first preset's columns apply");
+		assert.deepEqual(
+			(model.getProperty("/items") as Item[]).map((it) => `${it.gridX}-${it.gridY}`),
+			["1-1"],
+			"The first preset's items apply",
+		);
+	},
+);
+
+QUnit.test(
+	"a presets model that failed to load leaves the playground empty",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		// JSONModel logs the failed request itself; dataLoaded() still resolves.
+		this.stub(Log, "error");
+		const presets = new JSONModel(sap.ui.require.toUrl("demo/util/app/model/missing-presets.json"));
+
+		const model = await initWithPresets(this, presets);
+
+		assert.deepEqual(model.getProperty("/presets"), [], "No presets are installed");
+		assert.deepEqual(model.getProperty("/items"), [], "No items are installed");
+	},
+);
+
+function grid(): Array<Item & Record<string, unknown>> {
+	const items: Array<Item & Record<string, unknown>> = [];
+	for (let y = 1; y <= 5; y++) for (let x = 1; x <= 5; x++) items.push(item(x, y));
+	return items;
+}
+
+function pressEvent(
+	key: string,
+	browserEvent: Record<string, boolean> = {},
+): DynamicGrid$ItemPressEvent {
+	return {
+		getParameter: (name: string) =>
+			name === "item" ? { getKey: () => key } : name === "browserEvent" ? browserEvent : undefined,
+	} as unknown as DynamicGrid$ItemPressEvent;
+}
+
+function byKey(model: JSONModel, key: string): Item & Record<string, unknown> {
+	return (model.getProperty("/items") as Array<Item & Record<string, unknown>>).find(
+		(it) => `${it.gridX}-${it.gridY}` === key,
+	)!;
+}
+
+QUnit.module("GridvisDynamicGrid - shrinking and growing");
+
+QUnit.test(
+	"cells clipped by a smaller grid return with their span when it grows",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const items = grid();
+		items.find((it) => it.gridX === 4 && it.gridY === 1)!.spanX = 2;
+		const { controller, model } = stubController(this, items);
+
+		model.setProperty("/columns", 3);
+		controller.onDimChange();
+		assert.strictEqual(
+			(model.getProperty("/items") as Item[]).some((it) => it.gridX > 3),
+			false,
+			"Shrinking removes the cells from the grid",
+		);
+		model.setProperty("/columns", 5);
+		controller.onDimChange();
+
+		assert.strictEqual(byKey(model, "4-1").spanX, 2, "The cell at column 4 is back with its span");
+		assert.strictEqual((model.getProperty("/items") as Item[]).length, 25, "All cells are back");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"a restored span is re-clipped when the grid only grows partway",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const items = grid();
+		items.find((it) => it.gridX === 4 && it.gridY === 1)!.spanX = 2;
+		const { controller, model } = stubController(this, items);
+
+		model.setProperty("/columns", 3);
+		controller.onDimChange();
+		model.setProperty("/columns", 4);
+		controller.onDimChange();
+
+		assert.strictEqual(byKey(model, "4-1").spanX, 1, "The span stops at the new edge");
+		model.setProperty("/columns", 5);
+		controller.onDimChange();
+		assert.strictEqual(byKey(model, "5-1").gridX, 5, "Column 5 still returns from the stash");
+		controller.destroy();
+	},
+);
+
+QUnit.module("GridvisDynamicGrid - selection");
+
+QUnit.test(
+	"Ctrl and Cmd add to the selection like Shift",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, model } = stubController(this, grid());
+
+		controller.onItemPress(pressEvent("1-1"));
+		controller.onItemPress(pressEvent("2-1", { ctrlKey: true }));
+		controller.onItemPress(pressEvent("3-1", { metaKey: true }));
+		assert.deepEqual(model.getProperty("/selectedKeys"), ["1-1", "2-1", "3-1"], "Modifiers add");
+
+		controller.onItemPress(pressEvent("4-1"));
+		assert.deepEqual(model.getProperty("/selectedKeys"), ["4-1"], "A plain press replaces");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"Unmerge applies only to a selected cell that spans more than one",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const items = grid();
+		items.find((it) => it.gridX === 1 && it.gridY === 1)!.spanX = 2;
+		const { controller, model } = stubController(this, items);
+
+		controller.onItemPress(pressEvent("1-1"));
+		assert.strictEqual(model.getProperty("/editor/canUnmerge"), true, "A 2x1 cell can unmerge");
+		controller.onItemPress(pressEvent("3-3"));
+		assert.strictEqual(model.getProperty("/editor/canUnmerge"), false, "A 1x1 cell cannot");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"the merge error names the blocking cell by title, not by key",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const items = grid();
+		items.find((it) => it.gridX === 2 && it.gridY === 1)!.title = "C-02";
+		const { controller, model } = stubController(this, items);
+
+		model.setProperty("/selectedKeys", ["1-1", "3-1"]);
+		controller.onMerge();
+
+		assert.strictEqual(model.getProperty("/mergeError"), "C-02 (2,1)", "Title and position");
+		controller.destroy();
+	},
+);
+
+QUnit.module("GridvisDynamicGrid - editing title and state");
+
+QUnit.test(
+	"title and state changes hit only the selected cells",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, model } = stubController(this, grid());
+		controller.onItemPress(pressEvent("2-2"));
+
+		controller.onTitleChange({ getParameter: () => "Renamed" } as never);
+		controller.onStateChange({
+			getParameter: () => ({ getKey: () => "error" }) as unknown as Select,
+		} as never);
+
+		const changed = (model.getProperty("/items") as Array<Item & Record<string, string>>).filter(
+			(it) => it.title === "Renamed" || it.state === "error",
+		);
+		assert.deepEqual(
+			changed.map((it) => `${it.gridX}-${it.gridY}`),
+			["2-2"],
+			"Only the selected cell changed",
+		);
+		assert.strictEqual(byKey(model, "2-2").title, "Renamed", "Title applied");
+		assert.strictEqual(byKey(model, "2-2").state, "error", "State applied");
+		controller.destroy();
+	},
+);
+
+QUnit.module("GridvisDynamicGrid - mutation gaps");
+
+QUnit.test(
+	"onInit starts without placeholder accent or invalid-input notice",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const model = await initWithPresets(this, new JSONModel({ presets: [] }));
+
+		assert.strictEqual(model.getProperty("/placeholderAccent"), false, "No accent");
+		assert.strictEqual(model.getProperty("/invalidShown"), false, "No invalid notice");
+	},
+);
+
+QUnit.test(
+	"Reset clears the selection, the editor and the invalid-input notice",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, model } = stubController(this, grid());
+		model.setProperty("/selectedKeys", ["1-1"]);
+		model.setProperty("/invalidShown", true);
+		model.setProperty("/editor/present", false);
+		model.setProperty("/editor/canUnmerge", true);
+
+		controller.onReset();
+
+		assert.deepEqual(model.getProperty("/selectedKeys"), [], "Selection cleared");
+		assert.strictEqual(model.getProperty("/invalidShown"), false, "Notice cleared");
+		assert.strictEqual(model.getProperty("/editor/present"), true, "Editor present again");
+		assert.strictEqual(model.getProperty("/editor/canUnmerge"), false, "Unmerge off");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"loading a preset clears the invalid-input notice",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, model } = stubController(this, []);
+		model.setProperty("/invalidShown", true);
+		const preset = { name: "P", hint: "H", cols: 3, rows: 2, items: [item(1, 1)] };
+		const listItem = { getBindingContext: () => ({ getObject: () => preset }) };
+
+		controller.onPresetPress({
+			getParameter: () => listItem,
+		} as unknown as ListBase$ItemPressEvent);
+
+		assert.strictEqual(model.getProperty("/invalidShown"), false, "Notice cleared");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"resizing the grid clears the selection",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, model } = stubController(this, grid());
+		model.setProperty("/selectedKeys", ["1-1"]);
+
+		controller.onDimChange();
+
+		assert.deepEqual(model.getProperty("/selectedKeys"), [], "Selection cleared");
+		controller.destroy();
+	},
+);
+
+QUnit.test("Shift adds to the selection", function (this: sinon.SinonSandbox, assert: Assert) {
+	const { controller, model } = stubController(this, grid());
+
+	controller.onItemPress(pressEvent("1-1"));
+	controller.onItemPress(pressEvent("2-1", { shiftKey: true }));
+
+	assert.deepEqual(model.getProperty("/selectedKeys"), ["1-1", "2-1"], "Shift adds");
+	controller.destroy();
+});
+
+QUnit.test(
+	"editing a selected cell refreshes the selection labels",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, model } = stubController(this, grid());
+		controller.onItemPress(pressEvent("2-2"));
+		assert.deepEqual(model.getProperty("/selectedLabels"), ["2-2 (2,2)"], "Before the edit");
+
+		controller.onTitleChange({ getParameter: () => "Renamed" } as never);
+
+		assert.deepEqual(model.getProperty("/selectedLabels"), ["Renamed (2,2)"], "After the edit");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"a category header uses the i18n text and falls back to the raw key",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller } = stubController(this, []);
+		const texts: Record<string, string | null> = { "dynamicgrid.category.known": "Known text" };
+		this.stub(controller, "getOwnerComponent").returns({
+			getModel: () => ({ getProperty: (path: string) => texts[path] ?? null }),
+		} as never);
+		const group = (category: string) => controller.categoryGroup({ getProperty: () => category });
+
+		assert.deepEqual(group("known"), { key: "known", text: "Known text" }, "Translated");
+		assert.deepEqual(group("other"), { key: "other", text: "other" }, "Raw key fallback");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"invalid input appends an out-of-range and an overlapping item and shows the notice",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, model } = stubController(this, [item(1, 1)]);
+
+		controller.onInvalidInput();
+
+		const items = model.getProperty("/items") as Array<Item & Record<string, unknown>>;
+		assert.deepEqual(
+			items.map((it) => `${it.title}@${it.gridX}-${it.gridY}:${it.present}`),
+			["1-1@1-1:true", "outside@6-1:true", "overlap@1-1:true"],
+			"Original, out-of-range and overlapping items",
+		);
+		assert.strictEqual(model.getProperty("/invalidShown"), true, "Notice shown");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"the high-contrast switch toggles the focus class on the grid panel",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller } = stubController(this, []);
+		const toggled: Array<[string, boolean]> = [];
+		this.stub(controller, "byId").returns({
+			toggleStyleClass: (cls: string, on: boolean) => toggled.push([cls, on]),
+		} as never);
+
+		controller.onHighContrastChange({ getParameter: () => true } as never);
+		controller.onHighContrastChange({ getParameter: () => false } as never);
+
+		assert.deepEqual(
+			toggled,
+			[
+				["demoHighContrastFocus", true],
+				["demoHighContrastFocus", false],
+			],
+			"On, then off",
+		);
 		controller.destroy();
 	},
 );

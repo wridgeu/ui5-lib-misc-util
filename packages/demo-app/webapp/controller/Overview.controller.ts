@@ -11,6 +11,12 @@ import BaseController from "./BaseController";
 interface OverviewTile {
 	title: string;
 	description: string;
+	/** Original technical wording, shown as the row tooltip. */
+	technical: string;
+	/** Matches the group filter of one `<List>` in the view. */
+	group: string;
+	needsMock: boolean;
+	startHere: boolean;
 	target: string;
 }
 

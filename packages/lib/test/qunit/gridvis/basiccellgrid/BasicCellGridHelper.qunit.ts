@@ -107,6 +107,20 @@ QUnit.test("out of bounds: row + span exceeds maxRow", (assert: Assert) => {
 	assert.notOk(result.fits, "Spanning past max row");
 });
 
+QUnit.test("zero or negative span never fits", (assert: Assert) => {
+	const occupant = createItem({ column: 2, row: 2 });
+	for (const [colSpan, rowSpan] of [
+		[0, 1],
+		[1, 0],
+		[0, 0],
+		[-1, 1],
+	]) {
+		const result = BasicCellGridHelper.checkCollision(2, 2, colSpan, rowSpan, 4, 4, [occupant]);
+		assert.notOk(result.fits, `span ${colSpan}x${rowSpan} rejected`);
+	}
+	occupant.destroy();
+});
+
 QUnit.test("single occupant at target, different id; fits: false", (assert: Assert) => {
 	const items = [createItem({ key: "a", column: 2, row: 1, columnSpan: 1, rowSpan: 1 })];
 	const result = BasicCellGridHelper.checkCollision(2, 1, 1, 1, 4, 3, items);

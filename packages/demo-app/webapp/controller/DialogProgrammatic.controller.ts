@@ -1,5 +1,6 @@
 import Log from "sap/base/Log";
 import type { Button$PressEvent } from "sap/m/Button";
+import type Dialog from "sap/m/Dialog";
 import type { Input$LiveChangeEvent } from "sap/m/Input";
 import Text from "sap/m/Text";
 import CheckBox from "sap/m/CheckBox";
@@ -18,6 +19,9 @@ import SimpleForm from "sap/ui/layout/form/SimpleForm";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import BaseController from "./BaseController";
 
+/** Binding string for a `dlgprog.*` i18n key; the overlay inherits the owner view's i18n model. */
+const t = (key: string): string => `{i18n>dlgprog.${key}}`;
+
 /**
  * Demonstrates the content-mode flows on `DialogManager.open()`.
  *
@@ -27,6 +31,21 @@ export default class DialogProgrammatic extends BaseController {
 	private readonly _orderModel = new JSONModel();
 	private readonly _complexFormModel = new JSONModel();
 	private readonly _xmlFormModel = new JSONModel({ name: "" });
+	private readonly _counterModel = new JSONModel({ opens: 0 });
+
+	public onInit(): void {
+		this.getView()!.setModel(new JSONModel({ eventLog: "", result: "" }), "playground");
+	}
+
+	/** Console plus the on-page event log. */
+	private _log(entry: string): void {
+		Log.info(entry, undefined, "DialogProgrammatic");
+		this.logEvent(entry);
+	}
+
+	public onNavToDialog(): void {
+		this.getRouter().navTo("dialog");
+	}
 
 	public onConfirm(): void {
 		this.getOwnerComponent()
@@ -34,14 +53,14 @@ export default class DialogProgrammatic extends BaseController {
 			.open({
 				id: "confirmDelete",
 				owner: this.getView() as View,
-				content: "Delete this row?",
-				title: "Confirm",
+				content: t("confirm.content"),
+				title: t("confirm.title"),
 				beginButton: {
-					text: "Delete",
+					text: t("delete"),
 					type: ButtonType.Reject,
 					press: (_event, close) => close(),
 				},
-				endButton: { text: "Cancel", press: (_event, close) => close() },
+				endButton: { text: t("cancel"), press: (_event, close) => close() },
 			});
 	}
 
@@ -59,13 +78,19 @@ export default class DialogProgrammatic extends BaseController {
 					input.setModel(this._orderModel);
 					return input;
 				},
-				title: "Edit order",
+				title: t("reuse.title"),
 				cacheMode: "reuse",
 				onData: (data) => {
 					this._orderModel.setProperty("/orderId", (data as { orderId: string }).orderId);
 				},
-				beginButton: { text: "Save", press: (_event, close) => close() },
-				endButton: { text: "Cancel", press: (_event, close) => close() },
+				beginButton: {
+					text: t("save"),
+					press: (_event, close) => {
+						this._log(`Saved order: ${String(this._orderModel.getProperty("/orderId"))}`);
+						close();
+					},
+				},
+				endButton: { text: t("cancel"), press: (_event, close) => close() },
 			});
 	}
 
@@ -76,8 +101,8 @@ export default class DialogProgrammatic extends BaseController {
 				id: "rowDetails",
 				owner: this.getView() as View,
 				dockingControl: event.getSource(),
-				content: "Quick info.",
-				title: "Row details",
+				content: t("popover.content"),
+				title: t("popover.title"),
 				overlayType: "Popover",
 				placement: PlacementType.Bottom,
 			});
@@ -88,9 +113,29 @@ export default class DialogProgrammatic extends BaseController {
 		// (the button's local id + "--popover"), so neither is passed here.
 		this.getOwnerComponent()
 			.getDialogManager()
-			.openPopover(event.getSource(), "Stock is replenished every Monday.", {
-				title: "Availability",
+			.openPopover(event.getSource(), t("sugar.content"), {
+				title: t("sugar.title"),
 				placement: PlacementType.Bottom,
+			});
+	}
+
+	public onResponsivePopoverOpen(event: Button$PressEvent): void {
+		this.getOwnerComponent()
+			.getDialogManager()
+			.open({
+				id: "responsiveDetails",
+				owner: this.getView() as View,
+				dockingControl: event.getSource(),
+				content: t("rp.content"),
+				title: t("rp.title"),
+				overlayType: "ResponsivePopover",
+				placement: PlacementType.Bottom,
+				beginButton: {
+					text: t("apply"),
+					type: ButtonType.Emphasized,
+					press: (_e, close) => close(),
+				},
+				endButton: { text: t("close"), press: (_e, close) => close() },
 			});
 	}
 
@@ -105,7 +150,7 @@ export default class DialogProgrammatic extends BaseController {
 			.open({
 				id: "asyncDeepDive",
 				owner: this.getView() as View,
-				title: "Deep dive (async)",
+				title: t("promise.title"),
 				content: () =>
 					new Promise<FormattedText>((resolve) => {
 						setTimeout(() => {
@@ -118,7 +163,7 @@ export default class DialogProgrammatic extends BaseController {
 							);
 						}, 800);
 					}),
-				endButton: { text: "Close", press: (_event, close) => close() },
+				endButton: { text: t("close"), press: (_event, close) => close() },
 			});
 		// once("afterOpen") settles either way: it rejects when a failed open
 		// destroys the provider, so the button never stays busy.
@@ -128,25 +173,70 @@ export default class DialogProgrammatic extends BaseController {
 			.finally(() => button.setBusy(false));
 	}
 
+	public onPromiseReuseOpen(): void {
+		this.getOwnerComponent()
+			.getDialogManager()
+			.open({
+				id: "promiseReuse",
+				owner: this.getView() as View,
+				title: t("counter.title"),
+				cacheMode: "reuse",
+				// Runs on the first open only; the Promise is awaited before the shell exists.
+				content: () =>
+					new Promise<Text>((resolve) => {
+						setTimeout(() => {
+							const text = new Text({ text: `${t("counter.content")} {/opens}` });
+							text.setModel(this._counterModel);
+							resolve(text);
+						}, 300);
+					}),
+				// Runs on every open: the refresh point of a reused dialog.
+				onData: () => {
+					const opens = this._counterModel.getProperty("/opens") as number;
+					this._counterModel.setProperty("/opens", opens + 1);
+				},
+				endButton: { text: t("close"), press: (_event, close) => close() },
+			});
+	}
+
 	public onConfigureOpen(): void {
 		this.getOwnerComponent()
 			.getDialogManager()
 			.open({
 				id: "configurable",
 				owner: this.getView() as View,
-				title: "Resizable + draggable",
-				content: "configure(overlay) made this dialog draggable and resizable.",
+				title: t("configure.title"),
+				content: t("configure.content"),
 				configure: (overlay) => {
 					overlay.setDraggable(true);
 					overlay.setResizable(true);
 				},
 				onAfterOpen: (overlay) => {
-					Log.info(`Dialog opened: ${overlay.getId()}`, undefined, "DialogProgrammatic");
+					this._log(`Dialog opened: ${overlay.getId()}`);
 				},
 				onDestroy: () => {
-					Log.info("Dialog destroyed", undefined, "DialogProgrammatic");
+					this._log("Dialog destroyed");
 				},
-				endButton: { text: "Close", press: (_event, close) => close() },
+				endButton: { text: t("close"), press: (_event, close) => close() },
+			});
+	}
+
+	public onInitialFocusOpen(): void {
+		let second: Input | undefined;
+		this.getOwnerComponent()
+			.getDialogManager()
+			.open({
+				id: "initialFocus",
+				owner: this.getView() as View,
+				title: t("focus.title"),
+				content: () => {
+					second = new Input({ placeholder: t("focus.second") });
+					return [new Input({ placeholder: t("focus.first") }), second];
+				},
+				configure: (overlay) => {
+					if (second) overlay.setInitialFocus(second);
+				},
+				endButton: { text: t("close"), press: (_event, close) => close() },
 			});
 	}
 
@@ -156,10 +246,10 @@ export default class DialogProgrammatic extends BaseController {
 			.open({
 				id: "warningState",
 				owner: this.getView() as View,
-				title: "Disk usage near limit",
-				content: "You are at 92% of your quota. Consider archiving old logs.",
+				title: t("state.title"),
+				content: t("state.content"),
 				state: ValueState.Warning,
-				endButton: { text: "Acknowledge", press: (_event, close) => close() },
+				endButton: { text: t("acknowledge"), press: (_event, close) => close() },
 			});
 	}
 
@@ -173,15 +263,15 @@ export default class DialogProgrammatic extends BaseController {
 			.open({
 				id: "inheritedModel",
 				owner: this.getView() as View,
-				title: "Inherited model via configure",
+				title: t("model.title"),
 				content: () =>
 					new Text({
-						text: "{product>label} — stock: {product>stock}",
+						text: "{product>/label}, stock: {product>/stock}",
 					}),
 				configure: (overlay) => {
 					overlay.setModel(model, "product");
 				},
-				endButton: { text: "Close", press: (_e, close) => close() },
+				endButton: { text: t("close"), press: (_e, close) => close() },
 			});
 	}
 
@@ -191,7 +281,7 @@ export default class DialogProgrammatic extends BaseController {
 			.open({
 				id: "xmlFragmentContent",
 				owner: this.getView() as View,
-				title: "XML fragment as content",
+				title: t("xml.title"),
 				cacheMode: "reuse",
 				data: { name: "Ada Lovelace" },
 				// Fragment.load returns a Promise<Control>; the provider awaits it
@@ -214,24 +304,20 @@ export default class DialogProgrammatic extends BaseController {
 					this._xmlFormModel.setData({ name: (data as { name: string }).name });
 				},
 				beginButton: {
-					text: "Submit",
+					text: t("submit"),
 					type: ButtonType.Emphasized,
 					press: (_e, close) => {
-						Log.info(
-							`Submitted: ${String(this._xmlFormModel.getProperty("/name"))}`,
-							undefined,
-							"DialogProgrammatic",
-						);
+						this._log(`Submitted: ${String(this._xmlFormModel.getProperty("/name"))}`);
 						close();
 					},
 				},
-				endButton: { text: "Cancel", press: (_e, close) => close() },
+				endButton: { text: t("cancel"), press: (_e, close) => close() },
 			});
 	}
 
 	/** Demonstrates that XML liveChange resolves against scope.controller. */
 	public onXmlContentLiveChange(event: Input$LiveChangeEvent): void {
-		Log.info(`name liveChange: ${event.getParameter("value")}`, undefined, "DialogProgrammatic");
+		this._log(`name liveChange: ${event.getParameter("value")}`);
 	}
 
 	public onComplexFormOpen(): void {
@@ -247,19 +333,24 @@ export default class DialogProgrammatic extends BaseController {
 					startDate: "",
 					notify: true,
 				},
-				title: "Onboard new hire",
+				title: t("complex.title"),
 				content: () => {
 					const form = new SimpleForm({
 						editable: true,
 						labelSpanM: 4,
 						content: [
 							new Label({ text: "Name", required: true }),
-							new Input({ value: "{/name}", valueState: "{/nameState}" }),
+							new Input({
+								value: "{/name}",
+								valueState: "{/nameState}",
+								valueStateText: t("valueState.nameRequired"),
+							}),
 							new Label({ text: "Email", required: true }),
 							new Input({
 								type: "Email",
 								value: "{/email}",
 								valueState: "{/emailState}",
+								valueStateText: t("valueState.emailRequired"),
 							}),
 							new Label({ text: "Department" }),
 							new Select({
@@ -292,7 +383,7 @@ export default class DialogProgrammatic extends BaseController {
 					});
 				},
 				beginButton: {
-					text: "Submit",
+					text: t("submit"),
 					type: ButtonType.Emphasized,
 					press: (_event, close) => {
 						const model = this._complexFormModel;
@@ -304,11 +395,48 @@ export default class DialogProgrammatic extends BaseController {
 						model.setProperty("/emailState", emailState);
 
 						if (name && email) {
+							this._log(`Submitted: ${name} <${email}>`);
 							close();
 						}
 					},
 				},
-				endButton: { text: "Cancel", press: (_event, close) => close() },
+				endButton: { text: t("cancel"), press: (_event, close) => close() },
+			});
+	}
+
+	public onAwaitConfirmOpen(): void {
+		// once() listens on the overlay, so CONFIRM is fired on the overlay captured in configure.
+		let overlay: Dialog | undefined;
+		const provider = this.getOwnerComponent()
+			.getDialogManager()
+			.open({
+				id: "awaitConfirm",
+				owner: this.getView() as View,
+				title: t("await.title"),
+				content: t("await.content"),
+				configure: (shell) => {
+					overlay = shell;
+				},
+				beginButton: {
+					text: t("confirm.ok"),
+					type: ButtonType.Emphasized,
+					press: (_event, close) => {
+						overlay?.fireEvent("CONFIRM");
+						close();
+					},
+				},
+				endButton: { text: t("cancel"), press: (_event, close) => close() },
+			});
+		// once() rejects when the dialog closes without CONFIRM (Cancel, Escape).
+		void provider
+			.once("CONFIRM")
+			.then(
+				() => "confirmed",
+				() => "dismissed",
+			)
+			.then((result) => {
+				(this.getView()!.getModel("playground") as JSONModel).setProperty("/result", result);
+				this._log(`once("CONFIRM"): ${result}`);
 			});
 	}
 }

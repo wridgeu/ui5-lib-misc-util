@@ -42,6 +42,12 @@
 		var(--sapErrorBackground) 8px
 	);
 	border-color: var(--sapErrorBorderColor);
+	/* Reserve room for the no-entry icon so the title never runs under it. */
+	padding-inline-end: 1.75rem;
+}
+.ui5MiscUtilCellGridCell--noDropZone .ui5MiscUtilCellGridCell__subtitle,
+.ui5MiscUtilBasicCellGridCell--noDropZone .ui5MiscUtilBasicCellGridCell__subtitle {
+	color: var(--sapContent_LabelColor);
 }
 
 /* When a cell is both immovable AND noDropZone (the placeholder pattern), swap
@@ -49,7 +55,7 @@
  * matches the intent. */
 .ui5MiscUtilCellGridCell--immovable.ui5MiscUtilCellGridCell--noDropZone::after,
 .ui5MiscUtilBasicCellGridCell--immovable.ui5MiscUtilBasicCellGridCell--noDropZone::after {
-	content: "🚫";
+	content: "🚫" / "";
 }
 .ui5MiscUtilCellGridCell--nonDisplaceable.ui5MiscUtilCellGridCell--noDropZone::before,
 .ui5MiscUtilBasicCellGridCell--nonDisplaceable.ui5MiscUtilBasicCellGridCell--noDropZone::before {
@@ -79,43 +85,6 @@
 }
 
 /*
- * Demo-only styling for the two drag-and-drop opt-outs. The library ships no
- * default styles for --immovable or --nonDisplaceable; consumers theme them.
- * A lock marks an item that cannot be picked up, a pin one that another
- * item's drop cannot move.
- */
-.ui5MiscUtilCellGridCell--immovable,
-.ui5MiscUtilBasicCellGridCell--immovable {
-	cursor: not-allowed;
-	opacity: 0.6;
-}
-.ui5MiscUtilCellGridCell--immovable,
-.ui5MiscUtilBasicCellGridCell--immovable,
-.ui5MiscUtilCellGridCell--nonDisplaceable,
-.ui5MiscUtilBasicCellGridCell--nonDisplaceable {
-	position: relative;
-}
-.ui5MiscUtilCellGridCell--immovable::after,
-.ui5MiscUtilBasicCellGridCell--immovable::after,
-.ui5MiscUtilCellGridCell--nonDisplaceable::before,
-.ui5MiscUtilBasicCellGridCell--nonDisplaceable::before {
-	position: absolute;
-	top: 0.25rem;
-	font-size: 0.75rem;
-	pointer-events: none;
-}
-.ui5MiscUtilCellGridCell--immovable::after,
-.ui5MiscUtilBasicCellGridCell--immovable::after {
-	content: "🔒";
-	right: 0.25rem;
-}
-.ui5MiscUtilCellGridCell--nonDisplaceable::before,
-.ui5MiscUtilBasicCellGridCell--nonDisplaceable::before {
-	content: "📌";
-	right: 1.25rem;
-}
-
-/*
  * Rotation-aware content. When active, the element fills its cell
  * via absolute positioning (cells have position:relative) and clips
  * overflow so CSS transforms stay within bounds. Without rotation
@@ -142,22 +111,86 @@
 	transform: rotate(270deg);
 	transform-origin: center center;
 }
+/* At 90/270 the visual box is the cell with width and height swapped, so a
+ * non-square span would clip. Size the wrapper to the swapped dimensions via
+ * container units; browsers without them keep the clipping fallback above. */
+@supports (container-type: size) {
+	:is(.ui5MiscUtilCellGridCell, .ui5MiscUtilBasicCellGridCell):has(
+		[data-rotation-aware="90"],
+		[data-rotation-aware="270"]
+	) {
+		container-type: size;
+	}
+	[data-rotation-aware="90"],
+	[data-rotation-aware="270"] {
+		inset: 50% auto auto 50%;
+		width: 100cqh;
+		height: 100cqw;
+	}
+	[data-rotation-aware="90"] {
+		transform: translate(-50%, -50%) rotate(90deg);
+	}
+	[data-rotation-aware="270"] {
+		transform: translate(-50%, -50%) rotate(270deg);
+	}
+}
 
 /*
- * Demo-only mute toggle: applied to CellGrid instances when the
- * "Mute focus / hover" CheckBox is selected. Demonstrates the consumer-side
- * override pattern documented on the gridvis controls. The mute is
- * input-source-agnostic: keyboard focus is also hidden while the class is
- * applied. Real-app consumers usually scope this on a top-level container
- * (route, app shell) rather than per control.
+ * Demo-only mute toggle: the CellGrid instances carry
+ * `data-mute-focus-hover="true"` (bound CustomData) while the "Mute focus /
+ * hover" CheckBox is selected. Demonstrates the consumer-side override
+ * pattern documented on the gridvis controls. The mute is
+ * input-source-agnostic: keyboard focus is also hidden while it applies.
+ * Real-app consumers usually scope this on a top-level container (route,
+ * app shell) rather than per control.
  *
  * Both `-restingShadow` and `-hoverShadow` are set to `none` because the
  * `:hover` rule replaces `box-shadow` rather than adding to it; muting only
  * the hover variable would leave the resting shadow visible at rest but make
  * it disappear on hover, producing the inverse of the intended effect.
  */
-.demoMuteFocusHover {
+[data-mute-focus-hover="true"] {
 	--ui5MiscUtilCellGridCell-focusOutline: none;
 	--ui5MiscUtilCellGridCell-restingShadow: none;
 	--ui5MiscUtilCellGridCell-hoverShadow: none;
+}
+
+/*
+ * Classes bound by the gridvis demo pages. The --ui5MiscUtil* variables are
+ * the documented overrides read by the library's own styles.
+ */
+.ui5MiscUtilCompartmentGridItem--picked {
+	border-color: var(--sapContent_FocusColor);
+	background: var(--sapSelectedColor, var(--sapInformationBackground));
+}
+.demoCellGridThemed {
+	--ui5MiscUtilCellGrid-borderRadius: 1rem;
+	--ui5MiscUtilCellGrid-borderColor: var(
+		--sapAccentColor6,
+		var(--sapContent_ForegroundBorderColor)
+	);
+	--ui5MiscUtilCellGrid-headerAlign: center;
+}
+.demoBasicCellGridThemed {
+	--ui5MiscUtilBasicCellGrid-borderRadius: 1rem;
+	--ui5MiscUtilBasicCellGrid-borderColor: var(
+		--sapAccentColor6,
+		var(--sapContent_ForegroundBorderColor)
+	);
+	--ui5MiscUtilBasicCellGrid-headerAlign: center;
+}
+.demoCompartmentGridThemed {
+	--ui5MiscUtilCompartmentGrid-borderRadius: 1rem;
+	--ui5MiscUtilCompartmentGrid-gap: 0.5rem;
+	--ui5MiscUtilCompartmentGrid-headerAlign: center;
+}
+.demoPlaceholderAccent {
+	--ui5MiscUtilDynamicGridPlaceholder-borderColor: var(--sapContent_FocusColor);
+	--ui5MiscUtilDynamicGridPlaceholder-background: var(--sapInformationBackground);
+}
+.demoHighContrastFocus {
+	--ui5MiscUtilCellGridCell-focusOutline: 0.1875rem solid var(--sapContent_FocusColor);
+	--ui5MiscUtilBasicCellGridCell-focusOutline: 0.1875rem solid var(--sapContent_FocusColor);
+	--ui5MiscUtilCompartmentGridItem-focusOutline: 0.1875rem solid var(--sapContent_FocusColor);
+	--ui5MiscUtilDynamicGrid-focusOutline: 0.1875rem solid var(--sapContent_FocusColor);
 }

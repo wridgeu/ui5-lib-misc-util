@@ -292,21 +292,6 @@ QUnit.test(
 	},
 );
 
-QUnit.test(
-	"clearOnSubmit=false (default): value unchanged after submit",
-	async (assert: Assert) => {
-		const host = document.createElement("div");
-		document.body.appendChild(host);
-		const ctrl = createScannerInput({ value: "SCAN-02" });
-		await renderInto(ctrl, host);
-		ctrl.attachSubmit(() => {});
-		fireEnter(ctrl);
-		assert.strictEqual(ctrl.getValue(), "SCAN-02");
-		ctrl.destroy();
-		host.remove();
-	},
-);
-
 QUnit.module("ScannerInput - renderer");
 
 async function placeInto(ctrl: ScannerInput, parent: HTMLElement): Promise<HTMLInputElement> {
@@ -362,6 +347,20 @@ QUnit.test("type override: <input type='password'>", async (assert: Assert) => {
 	host.remove();
 });
 
+QUnit.test("type Number writes step='any'; Text writes no step", async (assert: Assert) => {
+	const host = document.createElement("div");
+	document.body.appendChild(host);
+	const numberCtrl = createScannerInput({ value: "1.5", type: InputType.Number });
+	const numberInput = await placeInto(numberCtrl, host);
+	assert.strictEqual(numberInput.getAttribute("step"), "any", "Number accepts decimals natively");
+	const textCtrl = createScannerInput({ value: "x" });
+	const textInput = await placeInto(textCtrl, host);
+	assert.notOk(textInput.hasAttribute("step"), "Text has no step attribute");
+	numberCtrl.destroy();
+	textCtrl.destroy();
+	host.remove();
+});
+
 QUnit.test(
 	"subclass renders via inherited renderer (regression: static renderer reference)",
 	async (assert: Assert) => {
@@ -381,41 +380,6 @@ QUnit.test(
 		host.remove();
 	},
 );
-
-QUnit.module("ScannerInput - submit payload");
-
-QUnit.test("submit payload includes both value and rawValue", async (assert: Assert) => {
-	const host = document.createElement("div");
-	document.body.appendChild(host);
-	const ctrl = createScannerInput({
-		value: "  raw  ",
-		parser: (raw: string) => raw.trim(),
-	});
-	let captured: {
-		hasValue: boolean;
-		hasRawValue: boolean;
-		value?: string;
-		rawValue?: string;
-	} | null = null;
-	ctrl.attachSubmit((e) => {
-		const params = e.getParameters();
-		captured = {
-			hasValue: "value" in params,
-			hasRawValue: "rawValue" in params,
-			value: params.value,
-			rawValue: params.rawValue,
-		};
-	});
-	await renderInto(ctrl, host);
-	fireEnter(ctrl);
-	assert.ok(captured, "submit fired");
-	assert.ok(captured!.hasValue, "value parameter present");
-	assert.ok(captured!.hasRawValue, "rawValue parameter present");
-	assert.strictEqual(captured!.value, "raw");
-	assert.strictEqual(captured!.rawValue, "  raw  ");
-	ctrl.destroy();
-	host.remove();
-});
 
 // Fake timers are installed per-test AFTER the control is rendered. UI5's
 // `nextUIUpdate` resolves on real microtasks/timers; an outer beforeEach

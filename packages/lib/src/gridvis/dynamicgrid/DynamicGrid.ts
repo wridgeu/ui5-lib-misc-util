@@ -1,14 +1,17 @@
 import Control from "sap/ui/core/Control";
 import UI5Element, { type MetadataOptions } from "sap/ui/core/Element";
 
-import NoNavigationItemDelegate from "../NoNavigationItemDelegate";
 import DynamicGridItem from "./DynamicGridItem";
 import DynamicGridRenderer from "./DynamicGridRenderer";
 import { calculateLayout, type EngineRect } from "./GridEngine";
 
+type CellRect = { x: number; y: number; spanX: number; spanY: number };
+
 /**
- * Augmentation for the `isMarked` / `setMarked` runtime extensions UI5
- * adds to jQuery events for the cooperative tap-marking protocol.
+ * UI5's `isMarked` / `setMarked` on `jQuery.Event`. `sap/ui/events/jquery/EventExtension.js`
+ * marks them as a private extension and `@openui5/types` omits them, but sap.m controls mark
+ * the taps they handle and sap.m containers skip marked ones. No public equivalent exists,
+ * so the grid reads and sets the same mark to interoperate with them.
  */
 type MarkedEvent = {
 	isMarked?(key?: string): boolean;
@@ -28,6 +31,16 @@ type MarkedEvent = {
  * @since 0.1.0
  */
 export default class DynamicGrid extends Control {
+	/**
+	 * Constructs a new DynamicGrid. Delegates to `sap.ui.core.Control`; use the
+	 * {@link $DynamicGridSettings} interface for the settings shape.
+	 */
+	constructor(idOrSettings?: string | $DynamicGridSettings);
+	constructor(id?: string, settings?: $DynamicGridSettings);
+	constructor(id?: string, settings?: $DynamicGridSettings) {
+		super(id, settings);
+	}
+
 	static readonly metadata: MetadataOptions = {
 		library: "ui5.misc.util",
 		properties: {
@@ -99,19 +112,9 @@ export default class DynamicGrid extends Control {
 
 	static readonly renderer = DynamicGridRenderer;
 
-	// `NoNavigationItemDelegate` keeps `ItemNavigation`'s inherited
-	// `onfocusin` roving-tabindex contract while no-oping its arrow-key
-	// movement so this control's coord-driven `_navigateSpatial` stays
-	// authoritative. Mirrors the CompartmentGrid pattern: ItemNavigation's grid-mode
-	// arrow logic ignores `spanX>1`/`spanY>1` items and miscounts steps,
-	// so it cannot be reused for non-uniform layouts.
-	private _itemNavigation: NoNavigationItemDelegate | undefined = undefined;
 	private _focusedCellKey: string = "";
 	private _lastLayoutCache: EngineRect[] = [];
-	// Lazily computed on first `getOccupiedMap()` call after a layout
-	// refresh. Invalidated to `undefined` in `onBeforeRendering` when
-	// the layout cache is rebuilt. Avoids the renderer re-walking
-	// `_lastLayoutCache` on every paint.
+	// Built lazily by `getOccupiedMap()`; reset in `onBeforeRendering`.
 	private _occupiedCache: ReadonlySet<string> | undefined = undefined;
 
 	onBeforeRendering(): void {
@@ -202,12 +205,6 @@ export default class DynamicGrid extends Control {
 
 		const cells = this._collectFocusableCells(root);
 
-		if (!this._itemNavigation) {
-			// @ts-expect-error: DOM refs are wired below before any focus event reaches the delegate.
-			this._itemNavigation = new NoNavigationItemDelegate(null, []);
-			this._itemNavigation.setCycling(false);
-			this.addEventDelegate(this._itemNavigation);
-		}
 		// Zero tabindex on every cell first; exactly one cell is promoted
 		// below to drive roving focus.
 		cells.forEach((el) => el.setAttribute("tabindex", "-1"));
@@ -215,37 +212,32 @@ export default class DynamicGrid extends Control {
 			? cells.find((el) => this._cellKey(el) === this._focusedCellKey)
 			: null;
 		const target = stillPresent ?? cells[0];
-		// Pre-seed iFocusedIndex with the promoted cell: at -1 the delegate
-		// never demotes the previous tab stop when focus moves by click,
-		// Tab or `focus()`, leaving two cells with tabindex=0.
-		(this._itemNavigation as unknown as { iFocusedIndex: number }).iFocusedIndex =
-			cells.indexOf(target);
-		this._itemNavigation.setRootDomRef(root);
-		this._itemNavigation.setItemDomRefs(cells);
-
 		if (cells.length === 0) return;
 		target.setAttribute("tabindex", "0");
 		this._focusedCellKey = this._cellKey(target);
 	}
 
-	exit(): void {
-		if (this._itemNavigation) {
-			this.removeEventDelegate(this._itemNavigation);
-			this._itemNavigation.destroy();
-			this._itemNavigation = undefined;
-		}
-		super.exit();
+	/** The roving tab-stop cell, so `focus()` lands where Tab would. */
+	public override getFocusDomRef(): Element | null {
+		const stop = '[data-grid-key][tabindex="0"], [data-grid-placeholder-key][tabindex="0"]';
+		return this.getDomRef()?.querySelector(stop) ?? super.getFocusDomRef();
 	}
 
 	/**
-	 * Records the cell that receives focus by any route (click, Tab,
-	 * `focus()`, nested content) so the next render keeps it as the tab stop.
+	 * Makes the cell that receives focus by any route (click, Tab, `focus()`,
+	 * nested content) the only tab stop, and records it for the next render.
 	 */
 	onfocusin(oEvent: jQuery.Event): void {
-		const cell = (oEvent.target as HTMLElement).closest<HTMLElement>(
-			"[data-grid-key], [data-grid-placeholder-key]",
-		);
-		if (cell) this._focusedCellKey = this._cellKey(cell);
+		const selector = "[data-grid-key], [data-grid-placeholder-key]";
+		const root = this.getDomRef();
+		// A grid nested in a cell's content bubbles focusin here; its cells are not ours.
+		const owns = (el: HTMLElement) => el.closest(".ui5MiscUtilDynamicGrid") === root;
+		const cell = (oEvent.target as HTMLElement).closest<HTMLElement>(selector);
+		if (!cell || !root || !owns(cell)) return;
+		this._focusedCellKey = this._cellKey(cell);
+		for (const el of root.querySelectorAll<HTMLElement>(selector)) {
+			if (owns(el)) el.setAttribute("tabindex", el === cell ? "0" : "-1");
+		}
 	}
 
 	/**
@@ -283,8 +275,8 @@ export default class DynamicGrid extends Control {
 	 * Handle the UI5 `tap` pseudo-event (mouse + touch unified). Listening on
 	 * `tap` (not raw `click`) lets nested interactive controls suppress
 	 * activation by calling `oEvent.setMarked()` inside their own `ontap`,
-	 * matching the cooperative protocol used by `sap.m.ListItemBase` and the
-	 * sibling BasicCellGrid / CompartmentGrid controls.
+	 * the same mark `sap.m.ListItemBase` and the sibling BasicCellGrid /
+	 * CompartmentGrid controls check.
 	 */
 	ontap(oEvent: jQuery.Event & MarkedEvent): void {
 		if (oEvent.isMarked?.()) return;
@@ -324,7 +316,7 @@ export default class DynamicGrid extends Control {
 		return !!cell && cell !== target;
 	}
 
-	private _dispatchActivation(oEvent: jQuery.Event | Event): void {
+	private _dispatchActivation(oEvent: jQuery.Event): void {
 		const target = oEvent.target as Element | null;
 		if (!target) return;
 
@@ -364,9 +356,7 @@ export default class DynamicGrid extends Control {
 	// ------------------------------------------------------------------
 
 	/** Visual rectangle (1-based, inclusive top-left) of a focusable cell. */
-	private _cellRect(
-		el: HTMLElement,
-	): { x: number; y: number; spanX: number; spanY: number } | null {
+	private _cellRect(el: HTMLElement): CellRect | null {
 		const key = el.getAttribute("data-grid-key") ?? el.getAttribute("data-grid-placeholder-key");
 		if (!key) return null;
 		const [xStr, yStr] = key.split("-");
@@ -376,6 +366,16 @@ export default class DynamicGrid extends Control {
 		const spanX = Number(el.getAttribute("data-grid-span-x") ?? "1") || 1;
 		const spanY = Number(el.getAttribute("data-grid-span-y") ?? "1") || 1;
 		return { x, y, spanX, spanY };
+	}
+
+	/** Pairs each cell with its rect, dropping cells without one. */
+	private _withRects(cells: readonly HTMLElement[]): Array<{ el: HTMLElement; rect: CellRect }> {
+		const out: Array<{ el: HTMLElement; rect: CellRect }> = [];
+		for (const el of cells) {
+			const rect = this._cellRect(el);
+			if (rect) out.push({ el, rect });
+		}
+		return out;
 	}
 
 	private _cellKey(el: HTMLElement): string {
@@ -435,17 +435,7 @@ export default class DynamicGrid extends Control {
 		if (!currentRect) return;
 
 		const cells = this._collectFocusableCells(root);
-		const candidates = cells
-			.filter((el) => el !== current)
-			.map((el) => ({ el, rect: this._cellRect(el) }))
-			.filter(
-				(
-					c,
-				): c is {
-					el: HTMLElement;
-					rect: NonNullable<ReturnType<DynamicGrid["_cellRect"]>>;
-				} => c.rect !== null,
-			);
+		const candidates = this._withRects(cells.filter((el) => el !== current));
 
 		const rowOverlap = (a: { y: number; spanY: number }, b: { y: number; spanY: number }) =>
 			a.y < b.y + b.spanY && b.y < a.y + a.spanY;
@@ -484,12 +474,8 @@ export default class DynamicGrid extends Control {
 		this._focusCell(target.el, cells);
 	}
 
-	// Bind to the literal directional pseudo-events (`onsapleft` / `onsapright`
-	// / `onsapup` / `onsapdown`) rather than the logical `onsapnext` /
-	// `onsapprevious`. The logical events flip Left and Right under RTL so
-	// "next" means visual-left in RTL; the spatial nav model here works in
-	// visual coordinates, so the literal-direction events keep the mapping
-	// unambiguous regardless of text direction.
+	// Literal-direction events, not `onsapnext`/`onsapprevious`: those flip
+	// under RTL, while spatial navigation works in visual coordinates.
 	onsapright(event: jQuery.Event): void {
 		this._handleDirectionalKey(event, "right");
 	}
@@ -518,34 +504,15 @@ export default class DynamicGrid extends Control {
 	}
 
 	onsaphome(event: jQuery.Event): void {
-		if (this._isFromNestedContent(event)) return;
-		const root = this.getDomRef() as HTMLElement | null;
-		if (!root) return;
-		const current = this._findFocusedCell();
-		if (!current) return;
-		const currentRect = this._cellRect(current);
-		if (!currentRect) return;
-		event.preventDefault();
-		const cells = this._collectFocusableCells(root);
-		const rowMates = cells
-			.map((el) => ({ el, rect: this._cellRect(el) }))
-			.filter(
-				(
-					c,
-				): c is {
-					el: HTMLElement;
-					rect: NonNullable<ReturnType<DynamicGrid["_cellRect"]>>;
-				} =>
-					c.rect !== null &&
-					c.rect.y < currentRect.y + currentRect.spanY &&
-					currentRect.y < c.rect.y + c.rect.spanY,
-			);
-		if (rowMates.length === 0) return;
-		rowMates.sort((a, b) => a.rect.x - b.rect.x);
-		this._focusCell(rowMates[0].el, cells);
+		this._focusRowEdge(event, "start");
 	}
 
 	onsapend(event: jQuery.Event): void {
+		this._focusRowEdge(event, "end");
+	}
+
+	/** Home/End: focus the first or last cell overlapping the focused cell's rows. */
+	private _focusRowEdge(event: jQuery.Event, edge: "start" | "end"): void {
 		if (this._isFromNestedContent(event)) return;
 		const root = this.getDomRef() as HTMLElement | null;
 		if (!root) return;
@@ -555,21 +522,16 @@ export default class DynamicGrid extends Control {
 		if (!currentRect) return;
 		event.preventDefault();
 		const cells = this._collectFocusableCells(root);
-		const rowMates = cells
-			.map((el) => ({ el, rect: this._cellRect(el) }))
-			.filter(
-				(
-					c,
-				): c is {
-					el: HTMLElement;
-					rect: NonNullable<ReturnType<DynamicGrid["_cellRect"]>>;
-				} =>
-					c.rect !== null &&
-					c.rect.y < currentRect.y + currentRect.spanY &&
-					currentRect.y < c.rect.y + c.rect.spanY,
-			);
+		const rowMates = this._withRects(cells).filter(
+			(c) =>
+				c.rect.y < currentRect.y + currentRect.spanY && currentRect.y < c.rect.y + c.rect.spanY,
+		);
 		if (rowMates.length === 0) return;
-		rowMates.sort((a, b) => b.rect.x + b.rect.spanX - (a.rect.x + a.rect.spanX));
+		if (edge === "start") {
+			rowMates.sort((a, b) => a.rect.x - b.rect.x);
+		} else {
+			rowMates.sort((a, b) => b.rect.x + b.rect.spanX - (a.rect.x + a.rect.spanX));
+		}
 		this._focusCell(rowMates[0].el, cells);
 	}
 }

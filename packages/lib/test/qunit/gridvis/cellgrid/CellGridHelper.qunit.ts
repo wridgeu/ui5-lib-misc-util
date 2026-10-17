@@ -106,11 +106,6 @@ QUnit.test("non-uniform tracks: variable track widths", (assert: Assert) => {
 // ============================================================
 QUnit.module("CellGridHelper - checkCollision");
 
-QUnit.test("fits when position is empty", (assert: Assert) => {
-	const result = CellGridHelper.checkCollision(1, 1, 1, 1, 4, 3, []);
-	assert.strictEqual(result.occupyingItems.length, 0, "No occupying items");
-});
-
 QUnit.test("detects collision with existing item", (assert: Assert) => {
 	const items = [createItem({ key: "a", column: 1, row: 1, columnSpan: 2, rowSpan: 1 })];
 	const result = CellGridHelper.checkCollision(2, 1, 1, 1, 4, 3, items);
@@ -498,6 +493,7 @@ QUnit.test("empty grid: any valid 1x1 position fits", (assert: Assert) => {
 		for (let row = 1; row <= 3; row++) {
 			const r = CellGridHelper.checkCollision(col, row, 1, 1, 4, 3, []);
 			assert.ok(r.fits, `(${col},${row}) fits in empty grid`);
+			assert.strictEqual(r.occupyingItems.length, 0, `(${col},${row}) has no occupants`);
 		}
 	}
 });

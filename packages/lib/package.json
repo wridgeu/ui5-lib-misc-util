@@ -45,10 +45,10 @@
 		"generate-interfaces": "npx @ui5/ts-interface-generator",
 		"verify:gen-interfaces": "node ../../scripts/verify-gen-interfaces.mjs",
 		"pack:check": "npm pack --dry-run",
-		"test:fuzz": "node --import ./test/fuzz/register.mjs --experimental-strip-types ./test/fuzz/engine-fuzz.mjs",
-		"test:engine": "node --import ./test/fuzz/register.mjs --experimental-strip-types --no-warnings ./test/fuzz/run-engine-qunit.mjs",
+		"test:fuzz": "node --import ./test/fuzz/register.mjs ./test/fuzz/engine-fuzz.mjs",
+		"test:engine": "node --import ./test/fuzz/register.mjs --no-warnings ./test/fuzz/run-engine-qunit.mjs",
 		"test:mutation": "stryker run",
-		"test:regen-snapshots": "node --import ./test/fuzz/register.mjs --experimental-strip-types ./test/fuzz/regen-snapshots.mjs"
+		"test:regen-snapshots": "node --import ./test/fuzz/register.mjs ./test/fuzz/regen-snapshots.mjs"
 	},
 	"dependencies": {
 		"@standard-schema/spec": "^1.1.0"
@@ -64,6 +64,6 @@
 		"ui5-tooling-transpile": "^3.11.0"
 	},
 	"engines": {
-		"node": ">=22"
+		"node": ">=22.18"
 	}
 }

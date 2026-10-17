@@ -3,14 +3,7 @@
 // from the current GridEngine output. Deterministic; running the script
 // twice produces no diff.
 //
-// Invoke via `npm run test:regen-snapshots` (from packages/lib). The runner
-// chain mirrors the fuzz harness:
-//   node --import ./test/fuzz/register.mjs
-//        --experimental-strip-types
-//        ./test/fuzz/regen-snapshots.mjs
-//
-// The `register.mjs` preload aliases `sap/base/Log` and `ui5/misc/util/*`
-// specifiers so the engine module loads under plain Node.
+// Run via `npm run test:regen-snapshots`; loader.mjs maps the UI5 specifiers.
 //
 // Strategy: surgical replacement:
 //   1. Import the current fixtures module; compute new `expected` arrays.
