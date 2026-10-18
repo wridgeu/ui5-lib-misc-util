@@ -1826,6 +1826,34 @@ QUnit.test(
 );
 
 QUnit.test(
+	"replace path survives a synchronously throwing previous onClose",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Dialog.prototype, "open");
+		const logErrorStub = this.stub(Log, "error");
+		const handler = new MessageHandler();
+		const throwing = () => {
+			throw new Error("replace sync boom");
+		};
+
+		handler.showMessageView([makeMessage({ text: "one" })], { onClose: throwing });
+		let threw = false;
+		try {
+			handler.showMessageView([makeMessage({ text: "two" })]);
+		} catch {
+			threw = true;
+		}
+
+		assert.strictEqual(threw, false, "replace does not propagate the previous onClose throw");
+		assert.ok(
+			logErrorStub.getCalls().some((c) => c.args[0] === "ShowMessageView onClose callback threw"),
+			"sync throw logged via Log.error",
+		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
 	"destroy() while a dialog is open destroys the dialog",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		this.stub(Dialog.prototype, "open");
@@ -2083,6 +2111,39 @@ QUnit.test(
 		assert.ok(
 			logErrorStub.getCalls().every((c) => c.args[0] !== "Confirm onClose callback rejected"),
 			"Sync onClose does not trigger the async-rejection log path",
+		);
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"sync throw from confirm onClose is contained and logged",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const logErrorStub = this.stub(Log, "error");
+		const showStub = this.stub(MessageBox, "show");
+		const handler = new MessageHandler();
+
+		handler.confirm({
+			text: "Proceed?",
+			actions: ["OK", "Cancel"],
+			onClose: () => {
+				throw new Error("confirm sync boom");
+			},
+		});
+		const opts = showStub.firstCall.args[1] as { onClose: (selectedAction: string) => void };
+
+		let threw = false;
+		try {
+			opts.onClose("OK");
+		} catch {
+			threw = true;
+		}
+
+		assert.strictEqual(threw, false, "MessageBox's onclose never sees the consumer's throw");
+		assert.ok(
+			logErrorStub.getCalls().some((c) => c.args[0] === "Confirm onClose callback threw"),
+			"sync throw logged via Log.error",
 		);
 
 		handler.destroy();

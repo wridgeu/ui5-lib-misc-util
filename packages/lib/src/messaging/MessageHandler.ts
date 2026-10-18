@@ -897,7 +897,7 @@ export default class MessageHandler extends MessageProcessor {
 				// destroy() already settled this box with `-1`.
 				if (this._destroyed || !this._openConfirms.delete(entry)) return;
 				const index = selectedAction === null ? -1 : options.actions.indexOf(selectedAction);
-				this._guard("Confirm onClose", options.onClose(index));
+				this._settle("Confirm onClose", () => options.onClose(index));
 			},
 		});
 		// MessageBox reports the answer only after its close animation, so note the press as it happens.
@@ -1191,7 +1191,7 @@ export default class MessageHandler extends MessageProcessor {
 		if (this._activeMessageViewDialog) {
 			const previousOnClose = this._activeMessageViewOnClose;
 			if (previousOnClose) {
-				this._guard("ShowMessageView onClose", previousOnClose(false, true));
+				this._settle("ShowMessageView onClose", () => previousOnClose(false, true));
 			}
 			this._activeMessageViewDialog.destroy();
 			this._activeMessageViewDialog = null;

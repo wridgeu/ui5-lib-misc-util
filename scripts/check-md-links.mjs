@@ -17,15 +17,12 @@ const ROOT = process.cwd();
 const argv = process.argv.slice(2);
 
 function listMarkdownFiles() {
-	// Tracked + untracked markdown, minus the ignored ones, minus a small
-	// explicit skip list we do not want to validate (local-only specs etc.).
-	const skipPrefixes = ["docs/superpowers/", "node_modules/"];
+	// Tracked + untracked, non-ignored markdown.
 	const out = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "*.md"], {
 		encoding: "utf8",
 	})
 		.split("\n")
-		.filter(Boolean)
-		.filter((p) => !skipPrefixes.some((sp) => p.startsWith(sp)));
+		.filter(Boolean);
 	return out.map((p) => resolve(ROOT, p));
 }
 

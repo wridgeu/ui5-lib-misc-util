@@ -9,7 +9,7 @@
  * and invokes oxfmt with the resulting list.
  */
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { basename } from "node:path";
 
 // Invoke the oxfmt CLI shim directly with the current Node binary.
@@ -86,6 +86,7 @@ const files = ls.stdout
 	.toString("utf8")
 	.split("\0")
 	.filter(Boolean)
+	.filter((p) => existsSync(p))
 	.filter((p) => {
 		const ext = p.split(".").pop();
 		return EXTENSIONS.has(ext);

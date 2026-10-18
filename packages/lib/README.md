@@ -1721,7 +1721,7 @@ Both renderers also clamp an item whose `column` or `row` is below 1 to the firs
 cellgrid.attachDrop((event) => {
 	// A vetoed drop still fires `drop` carrying the *resolved* action, so
 	// `result.success` is the commit gate - `action` alone is not.
-	if (!(event.getParameter("result") as CellGridDragResult)?.success) return;
+	if (!event.getParameter("result")?.success) return;
 	const dragged = event.getParameter("draggedItem") as CellGridItem;
 	const targetParentKey = event.getParameter("targetParentKey")!;
 	void backend.commitMove(dragged.getKey(), targetParentKey).then((ok) => {
@@ -1729,7 +1729,7 @@ cellgrid.attachDrop((event) => {
 		dragged.setParentKey(targetParentKey);
 		dragged.setColumn(event.getParameter("targetColumn")!);
 		dragged.setRow(event.getParameter("targetRow")!);
-		for (const dp of (event.getParameter("displacedPlacements") ?? []) as DisplacementPlacement[]) {
+		for (const dp of event.getParameter("displacedPlacements") ?? []) {
 			dp.item.setColumn(dp.column);
 			dp.item.setRow(dp.row);
 		}
@@ -2878,11 +2878,10 @@ The recommended pattern for server-confirmed flows on `CellGrid`:
 import type CellGrid from "ui5/misc/util/gridvis/cellgrid/CellGrid";
 import type CellGridItem from "ui5/misc/util/gridvis/cellgrid/CellGridItem";
 import type { CellGrid$DropEvent } from "ui5/misc/util/gridvis/cellgrid/CellGrid";
-import type { CellGridDragResult } from "ui5/misc/util/gridvis/cellgrid/CellGrid";
 
 public async onCellDrop(event: CellGrid$DropEvent): Promise<void> {
-    const result = event.getParameter("result") as CellGridDragResult;
-    if (!result.success) return;
+    const result = event.getParameter("result");
+    if (!result?.success) return;
 
     const item = event.getParameter("draggedItem") as CellGridItem;
     const targetColumn = event.getParameter("targetColumn") as number;

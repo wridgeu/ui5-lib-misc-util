@@ -8,8 +8,6 @@ import type {
 	CellGrid$DragStartEvent,
 	CellGrid$DragEndEvent,
 	CellGrid$PressEvent,
-	CellGridDragResult,
-	DisplacementPlacement,
 } from "ui5/misc/util/gridvis/cellgrid/CellGrid";
 import BaseController from "./BaseController";
 import * as formatter from "../model/formatter";
@@ -172,7 +170,7 @@ export default class GridvisCellGridNesting extends BaseController {
 	 */
 	public onLiteralDrop(event: CellGrid$DropEvent): void {
 		const item = event.getParameter("draggedItem");
-		const result = event.getParameter("result") as CellGridDragResult | undefined;
+		const result = event.getParameter("result");
 		if (!result?.success || !item) return;
 		const parentKey = event.getParameter("targetParentKey")!;
 		const column = event.getParameter("targetColumn")!;
@@ -185,7 +183,7 @@ export default class GridvisCellGridNesting extends BaseController {
 
 	public onDrop(event: CellGrid$DropEvent): void {
 		const action = event.getParameter("action");
-		const result = event.getParameter("result") as CellGridDragResult | undefined;
+		const result = event.getParameter("result");
 		const draggedItem = event.getParameter("draggedItem");
 		const targetColumn = event.getParameter("targetColumn")!;
 		const targetRow = event.getParameter("targetRow")!;
@@ -216,14 +214,12 @@ export default class GridvisCellGridNesting extends BaseController {
 				column: targetColumn,
 				row: targetRow,
 			},
-			...((event.getParameter("displacedPlacements") ?? []) as DisplacementPlacement[]).map(
-				(placement) => ({
-					key: placement.item.getKey(),
-					parentKey: sourceParentKey,
-					column: placement.column,
-					row: placement.row,
-				}),
-			),
+			...(event.getParameter("displacedPlacements") ?? []).map((placement) => ({
+				key: placement.item.getKey(),
+				parentKey: sourceParentKey,
+				column: placement.column,
+				row: placement.row,
+			})),
 		];
 		void this._packOnTray(moves);
 	}

@@ -220,7 +220,13 @@ export default class DynamicGrid extends Control {
 	/** The roving tab-stop cell, so `focus()` lands where Tab would. */
 	public override getFocusDomRef(): Element | null {
 		const stop = '[data-grid-key][tabindex="0"], [data-grid-placeholder-key][tabindex="0"]';
-		return this.getDomRef()?.querySelector(stop) ?? super.getFocusDomRef();
+		const cells = this.getDomRef()?.querySelectorAll<HTMLElement>(stop) ?? [];
+		return Array.from(cells).find((el) => this._owns(el)) ?? super.getFocusDomRef();
+	}
+
+	/** Whether `el` belongs to this grid rather than to a DynamicGrid nested in a cell's content. */
+	private _owns(el: Element): boolean {
+		return el.closest(".ui5MiscUtilDynamicGrid") === this.getDomRef();
 	}
 
 	/**
@@ -231,12 +237,11 @@ export default class DynamicGrid extends Control {
 		const selector = "[data-grid-key], [data-grid-placeholder-key]";
 		const root = this.getDomRef();
 		// A grid nested in a cell's content bubbles focusin here; its cells are not ours.
-		const owns = (el: HTMLElement) => el.closest(".ui5MiscUtilDynamicGrid") === root;
 		const cell = (oEvent.target as HTMLElement).closest<HTMLElement>(selector);
-		if (!cell || !root || !owns(cell)) return;
+		if (!cell || !root || !this._owns(cell)) return;
 		this._focusedCellKey = this._cellKey(cell);
 		for (const el of root.querySelectorAll<HTMLElement>(selector)) {
-			if (owns(el)) el.setAttribute("tabindex", el === cell ? "0" : "-1");
+			if (this._owns(el)) el.setAttribute("tabindex", el === cell ? "0" : "-1");
 		}
 	}
 
@@ -307,13 +312,14 @@ export default class DynamicGrid extends Control {
 
 	/**
 	 * Whether a keyboard event comes from a control nested inside a cell
-	 * rather than from the cell itself. Such keys (typing a space, moving
-	 * the caret) belong to the nested control.
+	 * rather than from the cell itself, including a cell of a nested
+	 * DynamicGrid. Such keys (typing a space, moving the caret) belong to
+	 * the nested control.
 	 */
 	private _isFromNestedContent(oEvent: jQuery.Event): boolean {
 		const target = oEvent.target as HTMLElement;
 		const cell = target.closest("[data-grid-key], [data-grid-placeholder-key]");
-		return !!cell && cell !== target;
+		return !!cell && (cell !== target || !this._owns(cell));
 	}
 
 	private _dispatchActivation(oEvent: jQuery.Event): void {
@@ -335,12 +341,11 @@ export default class DynamicGrid extends Control {
 			return;
 		}
 
-		// Placeholder activation: ownership check via the grid's own DOM
-		// subtree. Placeholders are pure DOM (no UI5 Element backing), so
+		// Placeholder activation: ownership check via the nearest grid root.
+		// Placeholders are pure DOM (no UI5 Element backing), so
 		// `Element.closestTo` would walk past them to the grid root.
 		const phEl = target.closest<HTMLElement>("[data-grid-placeholder-key]");
-		const root = this.getDomRef();
-		if (phEl && root && root.contains(phEl)) {
+		if (phEl && this._owns(phEl)) {
 			const key = phEl.getAttribute("data-grid-placeholder-key")!;
 			const [gxStr, gyStr] = key.split("-");
 			this.firePlaceholderPress({
@@ -390,7 +395,7 @@ export default class DynamicGrid extends Control {
 	private _collectFocusableCells(root: HTMLElement): HTMLElement[] {
 		const cells = Array.from(
 			root.querySelectorAll<HTMLElement>("[data-grid-key], [data-grid-placeholder-key]"),
-		);
+		).filter((el) => this._owns(el));
 		cells.sort((a, b) => {
 			const ra = this._cellRect(a);
 			const rb = this._cellRect(b);
@@ -407,13 +412,14 @@ export default class DynamicGrid extends Control {
 		const active = document.activeElement as HTMLElement | null;
 		if (active && root.contains(active)) {
 			const cell = active.closest<HTMLElement>("[data-grid-key], [data-grid-placeholder-key]");
-			if (cell && root.contains(cell)) return cell;
+			if (cell && this._owns(cell)) return cell;
 		}
 		if (this._focusedCellKey) {
-			const byKey = root.querySelector<HTMLElement>(
+			const byKey = root.querySelectorAll<HTMLElement>(
 				`[data-grid-key="${this._focusedCellKey}"], [data-grid-placeholder-key="${this._focusedCellKey}"]`,
 			);
-			if (byKey) return byKey;
+			const own = Array.from(byKey).find((el) => this._owns(el));
+			if (own) return own;
 		}
 		return null;
 	}

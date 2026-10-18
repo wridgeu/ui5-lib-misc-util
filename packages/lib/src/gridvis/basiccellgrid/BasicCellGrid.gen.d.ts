@@ -1,5 +1,6 @@
 import BasicCellGridItem from "ui5/misc/util/gridvis/basiccellgrid/BasicCellGridItem";
 import DropAction from "ui5/misc/util/gridvis/DropAction";
+import BasicCellGridDragResult from "ui5/misc/util/gridvis/basiccellgrid/BasicCellGridDragResult";
 import Event from "sap/ui/base/Event";
 import { CSSSize } from "sap/ui/core/library";
 import CornerShape from "ui5/misc/util/gridvis/CornerShape";
@@ -1442,7 +1443,7 @@ declare module "./BasicCellGrid" {
         targetColumn?: number;
         targetRow?: number;
         occupyingItems?: BasicCellGridItem[];
-        result?: object | null;
+        result?: BasicCellGridDragResult;
 
         /**
          * The native event that originated this action. `DragEvent` for

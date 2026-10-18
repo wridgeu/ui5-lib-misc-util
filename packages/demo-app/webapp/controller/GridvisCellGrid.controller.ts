@@ -14,8 +14,6 @@ import type {
 	CellGrid$RotateRequestedEvent,
 	CellGrid$ResizeRequestedEvent,
 	CellGrid$ResizeEvent,
-	CellGridDragResult,
-	DisplacementPlacement,
 } from "ui5/misc/util/gridvis/cellgrid/CellGrid";
 import type {
 	default as CellGridItem,
@@ -517,9 +515,7 @@ export default class GridvisCellGrid extends BaseController {
 		if ((event.getSource() as CellGrid).getDragDropAutoUpdate()) return;
 		const dragged = event.getParameter("draggedItem");
 		if (!dragged) return;
-		const displaced = (
-			(event.getParameter("displacedPlacements") as DisplacementPlacement[] | undefined) ?? []
-		).map((p) => ({
+		const displaced = (event.getParameter("displacedPlacements") ?? []).map((p) => ({
 			key: p.item.getKey(),
 			column: p.column,
 			row: p.row,
@@ -644,7 +640,7 @@ export default class GridvisCellGrid extends BaseController {
 	}
 
 	public onCellDrop(event: CellGrid$DropEvent): void {
-		const result = event.getParameter("result") as CellGridDragResult | undefined;
+		const result = event.getParameter("result");
 		const srcCol = event.getParameter("sourceColumn");
 		const srcRow = event.getParameter("sourceRow");
 		const col = event.getParameter("targetColumn");

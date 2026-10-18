@@ -139,6 +139,32 @@ QUnit.test(
 );
 
 QUnit.test(
+	"a throwing consumer onClose is contained so MessageBox can still destroy the dialog",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const showStub = this.stub(MessageBox, "show");
+		this.stub(InstanceManager, "getOpenDialogs").returns([]);
+		const seq = new MessageBoxSequencer();
+
+		seq.handleMessage("boom", {
+			onClose: () => {
+				throw new Error("consumer boom");
+			},
+		});
+
+		const passed = showStub.firstCall.args[1] as { onClose: (action: string) => void };
+		let threw = false;
+		try {
+			passed.onClose("OK");
+		} catch {
+			threw = true;
+		}
+		assert.strictEqual(threw, false, "wrapped onClose swallows the consumer's throw");
+
+		seq.destroy();
+	},
+);
+
+QUnit.test(
 	"afterCloseHandler advances to next queued message",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const seq = new MessageBoxSequencer();

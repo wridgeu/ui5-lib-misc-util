@@ -12,8 +12,6 @@ import type {
 	CellGrid$PressEvent,
 	CellGrid$ResizeEvent,
 	CellGrid$RotateRequestedEvent,
-	CellGridDragResult,
-	DisplacementPlacement,
 } from "ui5/misc/util/gridvis/cellgrid/CellGrid";
 import type CellGrid from "ui5/misc/util/gridvis/cellgrid/CellGrid";
 import type CellGridItem from "ui5/misc/util/gridvis/cellgrid/CellGridItem";
@@ -155,14 +153,13 @@ export default class GridvisCellGridV4 extends BaseController {
 		const draggedItem = event.getParameter("draggedItem");
 		const targetColumn = event.getParameter("targetColumn");
 		const targetRow = event.getParameter("targetRow");
-		const displacedPlacements = (event.getParameter("displacedPlacements") ??
-			[]) as DisplacementPlacement[];
-		const result = event.getParameter("result") as CellGridDragResult;
+		const displacedPlacements = event.getParameter("displacedPlacements") ?? [];
+		const result = event.getParameter("result");
 
 		const vetoLogged = this._vetoLogged;
 		this._vetoLogged = false;
 		const dragged = draggedItem ? name(draggedItem) : "?";
-		if (!result.success) {
+		if (!result?.success) {
 			if (!vetoLogged) {
 				this._log({
 					label: `Drop ${dragged} → (${targetColumn},${targetRow})`,

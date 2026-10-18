@@ -37,7 +37,7 @@
 	"devDependencies": {
 		"@commitlint/cli": "^21.2.3",
 		"@commitlint/config-conventional": "^21.2.3",
-		"@ui5/linter": "^1.20.18",
+		"@ui5/linter": "^1.23.7",
 		"@wdio/cli": "^9.0.0",
 		"@wdio/local-runner": "^9.0.0",
 		"@wdio/mocha-framework": "^9.0.0",
@@ -45,11 +45,11 @@
 		"husky": "^9.1.7",
 		"lint-staged": "^16.2.7",
 		"oxfmt": "^0.70.0",
-		"oxlint": "^1.56.0",
-		"oxlint-tsgolint": "7.0.2003",
+		"oxlint": "^1.88.0",
+		"oxlint-tsgolint": "7.0.2004",
 		"patch-package": "^8.0.1",
 		"rimraf": "^6.0.0",
-		"typescript": "~6.0.0",
+		"typescript": "~7.0.2",
 		"wdio-qunit-service": "^2.0.0"
 	},
 	"overrides": {

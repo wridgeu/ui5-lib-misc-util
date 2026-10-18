@@ -265,10 +265,9 @@ QUnit.test("itemPress fires on cell tap", async (assert: Assert) => {
 
 	let calls = 0;
 	let receivedItem: DynamicGridItem | undefined;
-	grid.attachItemPress((oEvent: unknown) => {
+	grid.attachItemPress((oEvent) => {
 		calls++;
-		const params = (oEvent as { getParameters(): { item: DynamicGridItem } }).getParameters();
-		receivedItem = params.item;
+		receivedItem = oEvent.getParameter("item");
 	});
 
 	const root = await placeInDom(grid);
@@ -321,8 +320,8 @@ QUnit.test("itemPress fires on tap on non-interactive cell content", async (asse
 	other.addContent(input);
 	const grid = new DynamicGrid({ maxCols: 2, maxRows: 1, items: [item, other] });
 	const pressed: DynamicGridItem[] = [];
-	grid.attachItemPress((oEvent: unknown) => {
-		pressed.push((oEvent as { getParameter(n: "item"): DynamicGridItem }).getParameter("item"));
+	grid.attachItemPress((oEvent) => {
+		pressed.push(oEvent.getParameter("item")!);
 	});
 	await placeInDom(grid);
 
@@ -344,11 +343,8 @@ for (const [name, key, keyCode] of [
 			const item = new DynamicGridItem({ gridX: 1, gridY: 1, title: "A" });
 			const grid = new DynamicGrid({ maxCols: 2, maxRows: 2, items: [item] });
 			const shiftKeys: boolean[] = [];
-			grid.attachItemPress((oEvent: unknown) => {
-				const params = (
-					oEvent as { getParameters(): { browserEvent: { shiftKey: boolean } } }
-				).getParameters();
-				shiftKeys.push(params.browserEvent.shiftKey);
+			grid.attachItemPress((oEvent) => {
+				shiftKeys.push((oEvent.getParameter("browserEvent") as KeyboardEvent).shiftKey);
 			});
 			const root = await placeInDom(grid);
 			const cell = root.querySelector<HTMLElement>("[data-grid-key='1-1']")!;
@@ -375,13 +371,10 @@ QUnit.test("placeholderPress fires with correct gridX/gridY", async (assert: Ass
 	let calls = 0;
 	let gx = -1;
 	let gy = -1;
-	grid.attachPlaceholderPress((oEvent: unknown) => {
+	grid.attachPlaceholderPress((oEvent) => {
 		calls++;
-		const params = (
-			oEvent as { getParameters(): { gridX: number; gridY: number } }
-		).getParameters();
-		gx = params.gridX;
-		gy = params.gridY;
+		gx = oEvent.getParameter("gridX")!;
+		gy = oEvent.getParameter("gridY")!;
 	});
 
 	const root = await placeInDom(grid);
@@ -487,6 +480,59 @@ QUnit.test(
 		outer.destroy();
 	},
 );
+
+// Outer 2x1: a host cell at (1,1) holding an inner 3x1 grid, and B at (2,1).
+// The inner grid has a cell keyed "2-1" too, so a key-based lookup that is
+// not scoped to the grid's own cells picks the wrong one.
+async function makeNestedGrids(showPlaceholders = false) {
+	const inner = new DynamicGrid({
+		maxCols: 3,
+		maxRows: 1,
+		showPlaceholders,
+		items: showPlaceholders
+			? []
+			: [
+					new DynamicGridItem({ gridX: 1, gridY: 1, title: "I1" }),
+					new DynamicGridItem({ gridX: 2, gridY: 1, title: "I2" }),
+					new DynamicGridItem({ gridX: 3, gridY: 1, title: "I3" }),
+				],
+	});
+	const host = new DynamicGridItem({ gridX: 1, gridY: 1 });
+	host.addContent(inner);
+	const outer = new DynamicGrid({
+		maxCols: 2,
+		maxRows: 1,
+		items: [host, new DynamicGridItem({ gridX: 2, gridY: 1, title: "B" })],
+	});
+	const root = await placeInDom(outer);
+	const innerRoot = inner.getDomRef() as HTMLElement;
+	const stopsOf = (r: HTMLElement) =>
+		Array.from(r.querySelectorAll("[tabindex='0']")).filter(
+			(el) => el.closest(".ui5MiscUtilDynamicGrid") === r,
+		);
+	return { outer, inner, root, innerRoot, stopsOf };
+}
+
+QUnit.test("re-rendering an outer grid keeps each grid's own tab stop", async (assert: Assert) => {
+	const { outer, root, stopsOf } = await makeNestedGrids();
+	const b = outer.getItems()[1].getDomRef() as HTMLElement;
+	assert.ok(root.contains(b), "precondition: B rendered");
+	b.focus();
+	b.blur();
+
+	outer.invalidate();
+	await nextUIUpdate();
+
+	const rootAfter = outer.getDomRef() as HTMLElement;
+	const innerAfter = rootAfter.querySelector<HTMLElement>(".ui5MiscUtilDynamicGrid")!;
+	assert.deepEqual(
+		stopsOf(rootAfter).map((el) => el.getAttribute("data-grid-key")),
+		["2-1"],
+		"outer tab stop stays on B, not on the inner cell with the same key",
+	);
+	assert.strictEqual(stopsOf(innerAfter).length, 1, "inner grid keeps exactly one tab stop");
+	outer.destroy();
+});
 
 QUnit.test("focus() on the grid lands on the tab-stop cell", async (assert: Assert) => {
 	const grid = twoCellGrid();
@@ -815,6 +861,30 @@ QUnit.test(
 		grid.destroy();
 	},
 );
+
+QUnit.test("an arrow key inside a nested grid moves focus only once", async (assert: Assert) => {
+	const { outer, innerRoot } = await makeNestedGrids();
+	const cell = (key: string) => innerRoot.querySelector<HTMLElement>(`[data-grid-key='${key}']`)!;
+	cell("1-1").focus();
+
+	dispatchArrow(cell("1-1"), "ArrowRight", 39);
+
+	assert.strictEqual(document.activeElement, cell("2-1"), "only the inner grid navigated");
+	outer.destroy();
+});
+
+QUnit.test("an outer grid ignores a tap on a nested grid's placeholder", async (assert: Assert) => {
+	const { outer, innerRoot } = await makeNestedGrids(true);
+	let calls = 0;
+	outer.attachPlaceholderPress(() => calls++);
+	const ph = innerRoot.querySelector<HTMLElement>("[data-grid-placeholder-key='2-1']");
+	assert.ok(ph, "precondition: inner placeholder rendered");
+
+	tapOnGrid(outer, ph!);
+
+	assert.strictEqual(calls, 0, "placeholderPress is the inner grid's alone");
+	outer.destroy();
+});
 
 // ============================================================
 // Module: DynamicGrid - state class suffix contract

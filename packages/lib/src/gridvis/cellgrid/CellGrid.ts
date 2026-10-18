@@ -32,6 +32,8 @@ import {
 	resizeGrowthSigns,
 } from "./CellGridHelper";
 import type DropAction from "../DropAction";
+import type CellGridDragResult from "./CellGridDragResult";
+import type DisplacementPlacement from "./DisplacementPlacement";
 import type Rotation from "./Rotation";
 
 /**
@@ -45,35 +47,8 @@ type MarkedEvent = {
 	setMarked?(key?: string): void;
 };
 
-/** Result of a drag-and-drop operation on the CellGrid. */
-export interface CellGridDragResult {
-	/** Whether the drop was successful */
-	success: boolean;
-	/** Human-readable reason */
-	reason: string;
-}
-
-/**
- * A planned displacement: a `CellGridItem` plus the grid position it will
- * move to. Used as the element type of the `displacedPlacements` payload
- * on the `dropRequested` and `drop` events; consumers can cast the
- * `object[]` parameter to `DisplacementPlacement[]` for type-safe access.
- */
-export interface DisplacementPlacement {
-	/** The displaced item. */
-	item: CellGridItem;
-	/** 1-based destination column. */
-	column: number;
-	/** 1-based destination row. */
-	row: number;
-	/**
-	 * The frame `column` / `row` are stated in: the container item that
-	 * hosts the destination, or `null` for the root grid. Same frame the
-	 * item was already in for a within-frame swap; the frame the dragged
-	 * item vacated when a cross-frame drop resolved as an exchange.
-	 */
-	parent: CellGridItem | null;
-}
+export type { default as CellGridDragResult } from "./CellGridDragResult";
+export type { default as DisplacementPlacement } from "./DisplacementPlacement";
 
 /**
  * Bridge type that lets the renderer call the control's private
@@ -606,7 +581,7 @@ export default class CellGrid extends Control {
 					 * that resolved as an exchange. Order matches
 					 * `occupyingItems`. Empty otherwise.
 					 */
-					displacedPlacements: { type: "object[]" },
+					displacedPlacements: { type: "ui5.misc.util.gridvis.cellgrid.DisplacementPlacement[]" },
 					/**
 					 * The native event that originated this action. `DragEvent`
 					 * for mouse drop, `KeyboardEvent` for keyboard drop (Space).
@@ -675,14 +650,14 @@ export default class CellGrid extends Control {
 					 * produced a swap or a cross-frame exchange. Order matches
 					 * `occupyingItems`. Empty otherwise.
 					 */
-					displacedPlacements: { type: "object[]" },
+					displacedPlacements: { type: "ui5.misc.util.gridvis.cellgrid.DisplacementPlacement[]" },
 					/**
 					 * The outcome of the resolution. Mirrors the value passed
 					 * in `dropRequested`.
 					 */
 					action: { type: "ui5.misc.util.gridvis.DropAction" },
 					/** The outcome of the drop */
-					result: { type: "object" },
+					result: { type: "ui5.misc.util.gridvis.cellgrid.CellGridDragResult" },
 					/**
 					 * The native event that originated this action. `DragEvent`
 					 * for mouse drop, `KeyboardEvent` for keyboard drop (Space).
@@ -797,9 +772,7 @@ export default class CellGrid extends Control {
 	 * `null` before any cell has been focused (initial render) - the
 	 * renderer treats null as "first root item is the entry point".
 	 *
-	 * Single source of truth for focus across frames. Callers that need a
-	 * root-frame index derive it from here through
-	 * {@link #_getFocusedItemIndex}.
+	 * Single source of truth for focus across frames.
 	 */
 	private _focusedItem!: CellGridItem | null;
 	private _rendererApi: CellGridRendererApi | null = null;
@@ -846,6 +819,8 @@ export default class CellGrid extends Control {
 				 */
 				grip: HTMLElement;
 				pointerId: number;
+				/** Detaches this gesture's pointermove/up/cancel listeners on commit or cancel. */
+				abort: AbortController;
 		  }
 		| undefined;
 
@@ -960,22 +935,6 @@ export default class CellGrid extends Control {
 	}
 
 	/**
-	 * Root-frame index of the focused item: its position in the current
-	 * root slice, or its root ancestor's when focus sits on a nested cell.
-	 * `0` when nothing is focused, matching the renderer's "first root
-	 * item is the entry point" fallback.
-	 *
-	 * Derived on read rather than stored: an aggregation reorder shifts
-	 * every index, and the renderer patches cells in place, so a stored
-	 * copy would keep naming whichever item has since taken that slot.
-	 */
-	private _getFocusedItemIndex(): number {
-		if (!this._focusedItem) return 0;
-		const idx = this._getVisibleItems().indexOf(this._getRootAncestor(this._focusedItem));
-		return idx < 0 ? 0 : idx;
-	}
-
-	/**
 	 * The item whose cell the event landed in, or `undefined` outside any
 	 * cell. Resolves through `closest`, which walks up from the target and
 	 * so lands on the innermost cell: a container's DOM contains its nested
@@ -985,15 +944,6 @@ export default class CellGrid extends Control {
 	private _itemFromEventTarget(target: HTMLElement | null): CellGridItem | undefined {
 		const cellEl = target?.closest(".ui5MiscUtilCellGridCell");
 		return cellEl ? this.getItems().find((it) => it.getDomRef() === cellEl) : undefined;
-	}
-
-	/**
-	 * The root-frame item an item sits under, or the item itself when it
-	 * is already at the root. `getAncestorItems` returns the chain
-	 * root-first over the same index, so the first entry is the answer.
-	 */
-	private _getRootAncestor(item: CellGridItem): CellGridItem {
-		return item.getAncestorItems()[0] ?? item;
 	}
 
 	private _getNestParentItem(item: CellGridItem): CellGridItem | null {
@@ -1539,6 +1489,7 @@ export default class CellGrid extends Control {
 		const axesSwapped = this._axesSwapped(item);
 		const visualColSpan = axesSwapped ? item.getRowSpan() : item.getColumnSpan();
 		const visualRowSpan = axesSwapped ? item.getColumnSpan() : item.getRowSpan();
+		const abort = new AbortController();
 		this._pointerResizeState = {
 			item,
 			startCol: item.getColumn(),
@@ -1554,20 +1505,16 @@ export default class CellGrid extends Control {
 			proposal: undefined,
 			grip,
 			pointerId: event.pointerId,
+			abort,
 		};
 		grip.setPointerCapture(event.pointerId);
 
-		const controller = this._domListenerController!;
+		const signal = AbortSignal.any([abort.signal, this._domListenerController!.signal]);
 		const move = (e: PointerEvent): void => this._onResizePointerMove(e, item);
-		const up = (e: PointerEvent): void => {
-			grip.removeEventListener("pointermove", move);
-			grip.removeEventListener("pointerup", up);
-			grip.removeEventListener("pointercancel", up);
-			this._onResizePointerUp(e, item);
-		};
-		grip.addEventListener("pointermove", move, { signal: controller.signal });
-		grip.addEventListener("pointerup", up, { signal: controller.signal });
-		grip.addEventListener("pointercancel", up, { signal: controller.signal });
+		const up = (e: PointerEvent): void => this._onResizePointerUp(e, item);
+		grip.addEventListener("pointermove", move, { signal });
+		grip.addEventListener("pointerup", up, { signal });
+		grip.addEventListener("pointercancel", up, { signal });
 	}
 
 	/**
@@ -1680,6 +1627,7 @@ export default class CellGrid extends Control {
 		const state = this._pointerResizeState;
 		if (!state || state.item !== item) return;
 		const proposal = state.proposal;
+		state.abort.abort();
 		this._clearPointerResizeIndicator(item);
 		this._pointerResizeState = undefined;
 
@@ -1703,6 +1651,7 @@ export default class CellGrid extends Control {
 	private _cancelPointerResize(): void {
 		const state = this._pointerResizeState;
 		if (!state) return;
+		state.abort.abort();
 		this._clearPointerResizeIndicator(state.item);
 		if (state.grip.hasPointerCapture(state.pointerId)) {
 			state.grip.releasePointerCapture(state.pointerId);
@@ -3151,10 +3100,7 @@ export default class CellGrid extends Control {
 			return;
 		}
 
-		// The focus reference names the cell in whatever frame it sits in;
-		// the index lookup is the root-frame fallback for a grid nothing has
-		// been focused in yet.
-		const item = this._focusedItem ?? this._getVisibleItems()[this._getFocusedItemIndex()];
+		const item = this._getTabStopItem();
 		if (!item || !item.getMovable()) return;
 		this._beginKeyboardDrag(item, keyboardEvent);
 	}
@@ -3223,7 +3169,7 @@ export default class CellGrid extends Control {
 			this._executeKeyboardResizeCommit(original);
 			return;
 		}
-		const item = this._focusedItem ?? this._getVisibleItems()[this._getFocusedItemIndex()];
+		const item = this._getTabStopItem();
 		if (!item) return;
 		if (!item.getResizable()) return;
 		this._enterKeyboardResize(item);
@@ -4269,7 +4215,7 @@ export default class CellGrid extends Control {
 	}
 
 	private _rotateItemInPlace(event: jQuery.Event): void {
-		const item = this._focusedItem ?? this._getVisibleItems()[this._getFocusedItemIndex()];
+		const item = this._getTabStopItem();
 		if (!item) return;
 		// The rotated footprint is checked against the frame the item lives
 		// in, so a nested cell turns inside its container's inner grid.

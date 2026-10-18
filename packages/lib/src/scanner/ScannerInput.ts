@@ -3,8 +3,6 @@ import Log from "sap/base/Log";
 import type { MetadataOptions } from "sap/ui/core/Element";
 import ScannerInputRenderer from "./ScannerInputRenderer";
 
-type DebouncedFn = ((...args: unknown[]) => void) & { cancel: () => void };
-
 const LOG_COMPONENT = "ui5.misc.util.scanner.ScannerInput";
 
 /**
@@ -130,8 +128,7 @@ export default class ScannerInput extends InputBase {
 
 	static readonly renderer = ScannerInputRenderer;
 
-	private _debouncedFire: DebouncedFn | null = null;
-	private _debouncedForMs = 0;
+	private _debounceTimer?: ReturnType<typeof setTimeout>;
 
 	/**
 	 * Subclass hook. Default pass-through. Override in a subclass to
@@ -154,31 +151,17 @@ export default class ScannerInput extends InputBase {
 		const rawValue = this.getValue();
 		const debounceMs = this.getDebounceMs();
 		if (debounceMs > 0) {
-			this._getDebouncedFire(debounceMs)(rawValue);
+			clearTimeout(this._debounceTimer);
+			this._debounceTimer = setTimeout(() => this._commit(rawValue), debounceMs);
 			return;
 		}
 		this._commit(rawValue);
 	}
 
 	exit(): void {
-		this._debouncedFire?.cancel();
-		this._debouncedFire = null;
+		clearTimeout(this._debounceTimer);
 		// InputBase.exit destroys _oValueStateMessage and _oInvisibleMessage.
 		super.exit();
-	}
-
-	private _getDebouncedFire(debounceMs: number): DebouncedFn {
-		if (!this._debouncedFire || this._debouncedForMs !== debounceMs) {
-			this._debouncedFire?.cancel();
-			let timer: ReturnType<typeof setTimeout> | undefined;
-			const fire = (...args: unknown[]) => {
-				clearTimeout(timer);
-				timer = setTimeout(() => this._commit(args[0] as string), debounceMs);
-			};
-			this._debouncedFire = Object.assign(fire, { cancel: () => clearTimeout(timer) });
-			this._debouncedForMs = debounceMs;
-		}
-		return this._debouncedFire;
 	}
 
 	private _commit(rawValue: string): void {

@@ -1970,14 +1970,13 @@ public onHuDrop(event: CellGrid$DropEvent): void {
     const draggedItem = event.getParameter("draggedItem");
     const targetColumn = event.getParameter("targetColumn");
     const targetRow = event.getParameter("targetRow");
-    const displacedPlacements = (event.getParameter("displacedPlacements") ??
-        []) as DisplacementPlacement[];
-    const result = event.getParameter("result") as CellGridDragResult;
+    const displacedPlacements = event.getParameter("displacedPlacements") ?? [];
+    const result = event.getParameter("result");
 
     const vetoLogged = this._vetoLogged;
     this._vetoLogged = false;
     const dragged = draggedItem ? name(draggedItem) : "?";
-    if (!result.success) {
+    if (!result?.success) {
         if (!vetoLogged) {
             this._log({
                 label: `Drop ${dragged} → (${targetColumn},${targetRow})`,
@@ -2168,7 +2167,7 @@ With `dragDropAutoUpdate="false"` the control writes nothing. The handler reads 
 
 ```typescript
 public onDrop(event: CellGrid$DropEvent): void {
-	const result = event.getParameter("result") as CellGridDragResult | undefined;
+	const result = event.getParameter("result");
 	const draggedItem = event.getParameter("draggedItem");
 	const targetColumn = event.getParameter("targetColumn")!;
 	const targetRow = event.getParameter("targetRow")!;
@@ -2188,7 +2187,7 @@ public onDrop(event: CellGrid$DropEvent): void {
 			column: targetColumn,
 			row: targetRow,
 		},
-		...((event.getParameter("displacedPlacements") ?? []) as DisplacementPlacement[]).map(
+		...(event.getParameter("displacedPlacements") ?? []).map(
 			(placement) => ({
 				key: placement.item.getKey(),
 				parentKey: sourceParentKey,

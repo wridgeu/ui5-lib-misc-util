@@ -209,7 +209,7 @@ QUnit.test(
 		const dragged = cellGrid.getItems()[0];
 		let result: CellGridDragResult | undefined;
 		cellGrid.attachDrop((event) => {
-			result = event.getParameter("result") as CellGridDragResult;
+			result = event.getParameter("result");
 		});
 
 		await keyboardDropRight(dragged);
@@ -242,7 +242,7 @@ QUnit.test(
 
 		let result: CellGridDragResult | undefined;
 		cellGrid.attachDrop((event) => {
-			result = event.getParameter("result") as CellGridDragResult;
+			result = event.getParameter("result");
 		});
 
 		await keyboardDropRight(dragged);

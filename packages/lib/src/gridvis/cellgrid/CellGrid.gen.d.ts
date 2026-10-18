@@ -1,5 +1,7 @@
 import CellGridItem from "ui5/misc/util/gridvis/cellgrid/CellGridItem";
 import DropAction from "ui5/misc/util/gridvis/DropAction";
+import DisplacementPlacement from "ui5/misc/util/gridvis/cellgrid/DisplacementPlacement";
+import CellGridDragResult from "ui5/misc/util/gridvis/cellgrid/CellGridDragResult";
 import Rotation from "ui5/misc/util/gridvis/cellgrid/Rotation";
 import Event from "sap/ui/base/Event";
 import { CSSSize } from "sap/ui/core/library";
@@ -2327,7 +2329,7 @@ declare module "./CellGrid" {
         that resolved as an exchange. Order matches
         `occupyingItems`. Empty otherwise.
          */
-        displacedPlacements?: object[];
+        displacedPlacements?: DisplacementPlacement[];
 
         /**
          * The native event that originated this action. `DragEvent`
@@ -2412,7 +2414,7 @@ declare module "./CellGrid" {
         produced a swap or a cross-frame exchange. Order matches
         `occupyingItems`. Empty otherwise.
          */
-        displacedPlacements?: object[];
+        displacedPlacements?: DisplacementPlacement[];
 
         /**
          * The outcome of the resolution. Mirrors the value passed
@@ -2423,7 +2425,7 @@ declare module "./CellGrid" {
         /**
          * The outcome of the drop
          */
-        result?: object | null;
+        result?: CellGridDragResult;
 
         /**
          * The native event that originated this action. `DragEvent`

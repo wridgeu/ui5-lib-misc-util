@@ -12,6 +12,11 @@ import Text from "sap/m/Text";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import Lib from "sap/ui/core/Lib";
 import BasicCellGrid from "ui5/misc/util/gridvis/basiccellgrid/BasicCellGrid";
+import type {
+	BasicCellGrid$DragStartEventParameters,
+	BasicCellGrid$DropEventParameters,
+	BasicCellGrid$PressEventParameters,
+} from "ui5/misc/util/gridvis/basiccellgrid/BasicCellGrid";
 import type DropAction from "ui5/misc/util/gridvis/DropAction";
 import BasicCellGridItem from "ui5/misc/util/gridvis/basiccellgrid/BasicCellGridItem";
 
@@ -126,9 +131,9 @@ QUnit.test("press fires on item click with (column, row, item)", async (assert: 
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 
-	let payload: { column: number; row: number; item: BasicCellGridItem } | undefined;
+	let payload: BasicCellGrid$PressEventParameters | undefined;
 	t.attachPress((e) => {
-		payload = e.getParameters() as typeof payload;
+		payload = e.getParameters();
 	});
 
 	tapOnBasicCellGrid(t, item.getDomRef() as HTMLElement);
@@ -153,9 +158,9 @@ QUnit.test(
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
-		let payload: { column: number; row: number; item: BasicCellGridItem | undefined } | undefined;
+		let payload: BasicCellGrid$PressEventParameters | undefined;
 		t.attachPress((e) => {
-			payload = e.getParameters() as typeof payload;
+			payload = e.getParameters();
 		});
 
 		const root = t.getDomRef() as HTMLElement;
@@ -193,9 +198,9 @@ QUnit.test(
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
-		let payload: { column: number; row: number; item: BasicCellGridItem | undefined } | undefined;
+		let payload: BasicCellGrid$PressEventParameters | undefined;
 		t.attachPress((e) => {
-			payload = e.getParameters() as typeof payload;
+			payload = e.getParameters();
 		});
 
 		const root = t.getDomRef() as HTMLElement;
@@ -269,9 +274,9 @@ QUnit.test(
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
-		let payload: { column: number; row: number; item: BasicCellGridItem | undefined } | undefined;
+		let payload: BasicCellGrid$PressEventParameters | undefined;
 		t.attachPress((e) => {
-			payload = e.getParameters() as typeof payload;
+			payload = e.getParameters();
 		});
 
 		tapOnBasicCellGrid(t, text.getDomRef() as HTMLElement);
@@ -448,7 +453,7 @@ QUnit.test(
 );
 
 QUnit.test(
-	"focusin listener indexes the rendered cells, not the mutated aggregation",
+	"onfocusin records the focused cell's index and moves the roving tab stop",
 	async (assert: Assert) => {
 		const a = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
 		const b = new BasicCellGridItem({ key: "B", column: 2, row: 1 });
@@ -457,21 +462,12 @@ QUnit.test(
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
-		// Mutate aggregation between render and focusin without re-rendering.
-		// The DOM still reflects the original a-b-c order.
-		t.removeItem(c);
-		t.insertItem(c, 0);
-
 		const focusEvent = new FocusEvent("focusin", { bubbles: true });
 		Object.defineProperty(focusEvent, "target", { value: c.getDomRef() });
 		t.getDomRef()?.dispatchEvent(focusEvent);
 
 		const internals = t as unknown as { _focusedItemIndex: number };
-		assert.strictEqual(
-			internals._focusedItemIndex,
-			2,
-			"Stored index reflects the rendered snapshot, not the mutated live aggregation",
-		);
+		assert.strictEqual(internals._focusedItemIndex, 2, "Stored index is the cell's position");
 		assert.strictEqual(c.getDomRef()!.getAttribute("tabindex"), "0", "C's cell took the tab stop");
 		assert.strictEqual(a.getDomRef()!.getAttribute("tabindex"), "-1", "A gave it up");
 
@@ -662,9 +658,9 @@ QUnit.test("dragStart fires with (item, sourceColumn, sourceRow)", async (assert
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
 
-	let payload: Record<string, unknown> | undefined;
+	let payload: BasicCellGrid$DragStartEventParameters | undefined;
 	t.attachDragStart((e) => {
-		payload = e.getParameters() as unknown as Record<string, unknown>;
+		payload = e.getParameters();
 	});
 
 	const fakeEvent = {
@@ -1212,24 +1208,16 @@ QUnit.test(
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
-		let dropPayload: Record<string, unknown> | undefined;
+		let dropPayload: BasicCellGrid$DropEventParameters | undefined;
 		t.attachDrop((e) => {
-			dropPayload = e.getParameters() as unknown as Record<string, unknown>;
+			dropPayload = e.getParameters();
 		});
 
 		simulateDrop(t, item, 2, 2, [], "Blocked");
 
 		assert.ok(dropPayload, "drop fired");
-		assert.strictEqual(
-			(dropPayload!.result as { success: boolean }).success,
-			false,
-			"result.success is false",
-		);
-		assert.strictEqual(
-			(dropPayload!.result as { reason: string }).reason,
-			"Blocked",
-			"result.reason is Blocked",
-		);
+		assert.strictEqual(dropPayload?.result?.success, false, "result.success is false");
+		assert.strictEqual(dropPayload?.result?.reason, "Blocked", "result.reason is Blocked");
 
 		t.destroy();
 	},
@@ -1250,9 +1238,9 @@ QUnit.test(
 		t.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
-		let dropPayload: Record<string, unknown> | undefined;
+		let dropPayload: BasicCellGrid$DropEventParameters | undefined;
 		t.attachDrop((e) => {
-			dropPayload = e.getParameters() as unknown as Record<string, unknown>;
+			dropPayload = e.getParameters();
 		});
 
 		simulateDrop(t, a, 2, 1, [b], "Swap");
@@ -1284,9 +1272,9 @@ QUnit.test("false leaves a move uncommitted", async (assert: Assert) => {
 	});
 	t.placeAt("qunit-fixture");
 	await nextUIUpdate();
-	let dropped: Record<string, unknown> | null = null;
+	let dropped: BasicCellGrid$DropEventParameters | undefined;
 	t.attachDrop((event) => {
-		dropped = event.getParameters() as unknown as Record<string, unknown>;
+		dropped = event.getParameters();
 	});
 
 	simulateDrop(t, item, 2, 3);
@@ -2111,44 +2099,6 @@ QUnit.test("immovable item: keyboard Space does not start a drag", async (assert
 	);
 
 	basicCellGrid.destroy();
-});
-
-QUnit.module("BasicCellGrid lifecycle");
-
-QUnit.test(
-	"AbortController re-created on re-render (listeners don't accumulate)",
-	async (assert: Assert) => {
-		const t = new BasicCellGrid({ columns: 2, rows: 2, dragDropEnabled: true });
-		t.placeAt("qunit-fixture");
-		await nextUIUpdate();
-
-		const api = t as unknown as { _domListenerController: AbortController | undefined };
-		const before = api._domListenerController;
-		assert.ok(before, "controller present after first render");
-
-		t.setColumns(3);
-		await nextUIUpdate();
-
-		const after = api._domListenerController;
-		assert.ok(after, "controller present after re-render");
-		assert.notStrictEqual(before, after, "fresh AbortController per render");
-		assert.ok(before!.signal.aborted, "previous controller was aborted");
-
-		t.destroy();
-	},
-);
-
-QUnit.test("destroy() aborts the DOM listener controller", async (assert: Assert) => {
-	const t = new BasicCellGrid({ columns: 2, rows: 2, dragDropEnabled: true });
-	t.placeAt("qunit-fixture");
-	await nextUIUpdate();
-
-	const api = t as unknown as { _domListenerController: AbortController | undefined };
-	const controller = api._domListenerController!;
-
-	t.destroy();
-
-	assert.ok(controller.signal.aborted, "controller aborted on destroy");
 });
 
 QUnit.module("BasicCellGrid baseline render");
@@ -3148,9 +3098,9 @@ QUnit.test("RTL: empty-cell press maps the rightmost cell to column 1", async (a
 	});
 	await renderBasicCellGrid(t);
 
-	let payload: { column: number; row: number } | undefined;
+	let payload: BasicCellGrid$PressEventParameters | undefined;
 	t.attachPress((e) => {
-		payload = e.getParameters() as typeof payload;
+		payload = e.getParameters();
 	});
 
 	const grid = t.getDomRef("grid") as HTMLElement;

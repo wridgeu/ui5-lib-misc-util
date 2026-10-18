@@ -111,31 +111,29 @@ export default class Focus extends BaseController {
 		// `delay: 0` equals `set(target)`: both flush at the end of the current tick.
 		this.focusHandler.set(target, { delay: delayMs });
 		this.showPending(target, delayMs);
-		this.logEvent(
-			`Set focus (queued) to ${target}${delayMs > 0 ? ` with ${delayMs} ms delay` : ""}`,
-		);
+		this.logEvent(this.text(delayMs > 0 ? "focus.logSetDelay" : "focus.logSet", target, delayMs));
 	}
 
 	public onForceToTarget(): void {
 		const target = this.playground().getProperty("/targetInput") as string;
 		this.focusHandler.force(target);
 		this.playground().setProperty("/pendingText", "");
-		this.logEvent(`Force focus to ${target}`);
+		this.logEvent(this.text("focus.logForce", target));
 	}
 
 	public onQueueFocus(): void {
 		this.focusHandler.set("input1");
 		this.focusHandler.set("input3");
-		MessageToast.show("Queued focus to Input 1, then Input 3 (last call wins)");
-		this.logEvent("Queue focus: input1, then input3 (last wins)");
+		MessageToast.show(this.text("focus.toastQueue"));
+		this.logEvent(this.text("focus.logQueue"));
 	}
 
 	public onForceFocus(): void {
 		this.focusHandler.set("input1", { delay: 1000 });
 		this.focusHandler.force("input2");
 		this.playground().setProperty("/pendingText", "");
-		MessageToast.show("Queued 1 s delayed focus to Input 1, then forced Input 2 (force wins)");
-		this.logEvent("set(input1, { delay: 1000 }) then force(input2) - force preempts pending timer");
+		MessageToast.show(this.text("focus.toastForce"));
+		this.logEvent(this.text("focus.logForcePreempt"));
 	}
 
 	public onQueueThenClear(): void {
@@ -205,8 +203,8 @@ export default class Focus extends BaseController {
 		this.focusHandler.clear();
 		this.playground().setProperty("/currentlyFocused", "(none)");
 		this.playground().setProperty("/pendingText", "");
-		MessageToast.show("Focus cleared");
-		this.logEvent("Focus cleared");
+		MessageToast.show(this.text("focus.toastCleared"));
+		this.logEvent(this.text("focus.toastCleared"));
 	}
 
 	public onExit(): void {

@@ -21,8 +21,13 @@ import CellGrid, {
 } from "ui5/misc/util/gridvis/cellgrid/CellGrid";
 import type {
 	CellGrid$DropRequestedEvent,
+	CellGrid$DragEndEventParameters,
+	CellGrid$DragStartEventParameters,
+	CellGrid$DropEventParameters,
 	CellGrid$DropRequestedEventParameters,
+	CellGrid$PressEventParameters,
 	CellGrid$ResizeEventParameters,
+	CellGrid$RotateRequestedEventParameters,
 } from "ui5/misc/util/gridvis/cellgrid/CellGrid";
 import CellGridItem, {
 	type $CellGridItemSettings,
@@ -577,8 +582,8 @@ QUnit.test(
 		// The focusin listener installed in onAfterRendering picks this up.
 		(b.getDomRef() as HTMLElement).focus();
 		await nextUIUpdate();
-		const internals = itemNavCellGrid as unknown as { _getFocusedItemIndex(): number };
-		assert.strictEqual(internals._getFocusedItemIndex(), 1, "focused index moved to B");
+		const internals = itemNavCellGrid as unknown as { _focusedItem: CellGridItem | null };
+		assert.strictEqual(internals._focusedItem, b, "focus reference moved to B");
 
 		// setColumns invalidates: the renderer re-emits tabindex from the focused item.
 		itemNavCellGrid.setColumns(4);
@@ -611,7 +616,6 @@ interface CellGridNavInternals {
 	_focusItem(index: number): void;
 	_focusItemRef(item: CellGridItem): void;
 	_focusedItem: CellGridItem | null;
-	_getFocusedItemIndex(): number;
 	onsapdown(event: ArrowEvent): void;
 	onsapup(event: ArrowEvent): void;
 	onsapleft(event: ArrowEvent): void;
@@ -779,26 +783,25 @@ QUnit.test(
 QUnit.module("CellGrid - regression: focus index hygiene", navHooks);
 
 QUnit.test(
-	"the focus index resets to 0 when the items aggregation empties",
+	"the focus reference clears when the items aggregation empties",
 	async (assert: Assert) => {
 		navCellGrid = await renderNavLayout();
 		focusItemByKey(navCellGrid, "item5");
-		const before = navInternals(navCellGrid)._getFocusedItemIndex();
-		assert.ok(before > 0, "Focused index moved past 0 by focusItem");
+		assert.ok(navInternals(navCellGrid)._focusedItem, "focusItem set the focus reference");
 
 		navCellGrid.removeAllItems();
 		await nextUIUpdate();
 
 		assert.strictEqual(
-			navInternals(navCellGrid)._getFocusedItemIndex(),
-			0,
-			"Focused index reset to 0 after removeAllItems",
+			navInternals(navCellGrid)._focusedItem,
+			null,
+			"Focus reference cleared after removeAllItems",
 		);
 	},
 );
 
 QUnit.test(
-	"the focus index follows the focused item through an aggregation reorder",
+	"the tab stop follows the focused item through an aggregation reorder",
 	async (assert: Assert) => {
 		// Regression: the index used to be stored and only clamped on
 		// re-render, so inserting in front of the focused item left it
@@ -807,20 +810,20 @@ QUnit.test(
 		// to correct it.
 		navCellGrid = await renderNavLayout();
 		focusItemByKey(navCellGrid, "item5");
-		const before = navInternals(navCellGrid)._getFocusedItemIndex();
+		const focused = navInternals(navCellGrid)._focusedItem!;
 
 		navCellGrid.insertItem(createItem({ key: "item0", column: 4, row: 3, title: "Item 0" }), 0);
 		await nextUIUpdate();
 
 		assert.strictEqual(
-			navInternals(navCellGrid)._getFocusedItemIndex(),
-			before + 1,
-			"The index shifted with the item the insert displaced it by",
+			navInternals(navCellGrid)._focusedItem,
+			focused,
+			"The focus reference still names the item that holds focus",
 		);
 		assert.strictEqual(
-			navCellGrid.getItems()[navInternals(navCellGrid)._getFocusedItemIndex()],
-			navInternals(navCellGrid)._focusedItem,
-			"and still names the item that holds focus",
+			focused.getDomRef()!.getAttribute("tabindex"),
+			"0",
+			"and its cell keeps the tab stop",
 		);
 	},
 );
@@ -1296,11 +1299,9 @@ QUnit.test("rotateRequested event: newColumn/newRow present always", async (asse
 	pmCellGrid.placeAt("qunit-fixture");
 	await nextUIUpdate();
 
-	let payload:
-		| { item: CellGridItem; newColumn: number; newRow: number; newRotation: number }
-		| undefined;
+	let payload: CellGrid$RotateRequestedEventParameters | undefined;
 	pmCellGrid.attachRotateRequested((e) => {
-		payload = e.getParameters() as typeof payload;
+		payload = e.getParameters();
 	});
 
 	const item = pmCellGrid.getItems()[0];
@@ -1323,17 +1324,18 @@ QUnit.test(
 		pmCellGrid.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
-		let payload: { newColumn: number; newRow: number } | undefined;
+		let payload: CellGrid$RotateRequestedEventParameters | undefined;
 		pmCellGrid.attachRotateRequested((e) => {
-			payload = e.getParameters() as typeof payload;
+			payload = e.getParameters();
 		});
 
 		const item = pmCellGrid.getItems()[0];
 		await pressRotate(item);
 
 		assert.ok(payload, "Event fired");
-		assert.ok(
-			payload!.newColumn !== 3 || payload!.newRow !== 1,
+		assert.deepEqual(
+			{ newColumn: payload?.newColumn, newRow: payload?.newRow },
+			{ newColumn: 2, newRow: 1 },
 			"Shifted position reported in event",
 		);
 	},
@@ -1662,9 +1664,9 @@ QUnit.test("dragStart fires on keyboard pickup with source coords", async (asser
 	dragLifecycleCellGrid.placeAt("qunit-fixture");
 	await nextUIUpdate();
 
-	let payload: { draggedItem: CellGridItem; sourceColumn: number; sourceRow: number } | undefined;
+	let payload: CellGrid$DragStartEventParameters | undefined;
 	dragLifecycleCellGrid.attachDragStart((e) => {
-		payload = e.getParameters() as typeof payload;
+		payload = e.getParameters();
 	});
 
 	const item = dragLifecycleCellGrid.getItems()[0];
@@ -1705,9 +1707,9 @@ QUnit.test("dragEnd fires on Escape cancel", async (assert: Assert) => {
 	dragLifecycleCellGrid.placeAt("qunit-fixture");
 	await nextUIUpdate();
 
-	let endPayload: { draggedItem: CellGridItem } | undefined;
+	let endPayload: CellGrid$DragEndEventParameters | undefined;
 	dragLifecycleCellGrid.attachDragEnd((e) => {
-		endPayload = e.getParameters() as typeof endPayload;
+		endPayload = e.getParameters();
 	});
 
 	const item = dragLifecycleCellGrid.getItems()[0];
@@ -1735,13 +1737,13 @@ QUnit.test(
 		dragLifecycleCellGrid.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
-		let startPayload: { browserEvent: unknown } | undefined;
-		let endPayload: { browserEvent: unknown } | undefined;
+		let startPayload: CellGrid$DragStartEventParameters | undefined;
+		let endPayload: CellGrid$DragEndEventParameters | undefined;
 		dragLifecycleCellGrid.attachDragStart((e) => {
-			startPayload = e.getParameters() as typeof startPayload;
+			startPayload = e.getParameters();
 		});
 		dragLifecycleCellGrid.attachDragEnd((e) => {
-			endPayload = e.getParameters() as typeof endPayload;
+			endPayload = e.getParameters();
 		});
 
 		const item = dragLifecycleCellGrid.getItems()[0];
@@ -1749,11 +1751,11 @@ QUnit.test(
 		await pressKey(item, "Escape");
 
 		assert.ok(
-			startPayload!.browserEvent instanceof KeyboardEvent,
+			startPayload?.browserEvent instanceof KeyboardEvent,
 			"Keyboard dragStart browserEvent is the originating KeyboardEvent",
 		);
 		assert.ok(
-			endPayload!.browserEvent instanceof KeyboardEvent,
+			endPayload?.browserEvent instanceof KeyboardEvent,
 			"Keyboard dragEnd browserEvent is the Escape KeyboardEvent",
 		);
 	},
@@ -2541,7 +2543,7 @@ QUnit.test(
 
 		assert.ok(payload, "dropRequested fired");
 		assert.strictEqual(payload!.action, "Swap", "Action is swap");
-		const placements = payload!.displacedPlacements as DisplacementPlacement[];
+		const placements = payload?.displacedPlacements ?? [];
 		assert.strictEqual(placements.length, 2, "Two placements reported");
 		const keys = placements.map((p) => p.item.getKey()).toSorted();
 		assert.deepEqual(keys, ["a", "b"], "Placements reference both displaced items by key");
@@ -2764,7 +2766,7 @@ QUnit.test(
 		const [d] = swapModeCellGrid.getItems();
 		let dropResult: CellGridDragResult | undefined;
 		swapModeCellGrid.attachDrop((e) => {
-			dropResult = e.getParameter("result") as CellGridDragResult;
+			dropResult = e.getParameter("result");
 		});
 		await performKeyboardSwap(d, ["r"]);
 
@@ -3899,12 +3901,12 @@ for (const scenario of rotationScenarios) {
 			cellGrid.placeAt("qunit-fixture");
 			await nextUIUpdate();
 
-			let pressed: { column: number; row: number; itemKey: string | null } | undefined;
+			let pressed: { column?: number; row?: number; itemKey: string | null } | undefined;
 			cellGrid.attachPress((e) => {
 				pressed = {
-					column: e.getParameter("column") as number,
-					row: e.getParameter("row") as number,
-					itemKey: (e.getParameter("item") as CellGridItem | null)?.getKey() ?? null,
+					column: e.getParameter("column"),
+					row: e.getParameter("row"),
+					itemKey: e.getParameter("item")?.getKey() ?? null,
 				};
 			});
 
@@ -3944,12 +3946,12 @@ for (const scenario of rotationScenarios) {
 			cellGrid.placeAt("qunit-fixture");
 			await nextUIUpdate();
 
-			let pressed: { column: number; row: number; itemKey: string | null } | undefined;
+			let pressed: { column?: number; row?: number; itemKey: string | null } | undefined;
 			cellGrid.attachPress((e) => {
 				pressed = {
-					column: e.getParameter("column") as number,
-					row: e.getParameter("row") as number,
-					itemKey: (e.getParameter("item") as CellGridItem | null)?.getKey() ?? null,
+					column: e.getParameter("column"),
+					row: e.getParameter("row"),
+					itemKey: e.getParameter("item")?.getKey() ?? null,
 				};
 			});
 
@@ -4051,7 +4053,7 @@ QUnit.test("RTL: empty-cell press maps the rightmost cell to column 1", async (a
 
 	let column: number | undefined;
 	t.attachPress((e) => {
-		column = e.getParameter("column") as number;
+		column = e.getParameter("column");
 	});
 	const internals = t as unknown as {
 		ontap(event: { target: Node; clientX: number; clientY: number }): void;
@@ -4114,12 +4116,12 @@ QUnit.test(
 		cellGrid.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
-		let pressed: { column: number; row: number; itemKey: string | null } | undefined;
+		let pressed: { column?: number; row?: number; itemKey: string | null } | undefined;
 		cellGrid.attachPress((e) => {
 			pressed = {
-				column: e.getParameter("column") as number,
-				row: e.getParameter("row") as number,
-				itemKey: (e.getParameter("item") as CellGridItem | null)?.getKey() ?? null,
+				column: e.getParameter("column"),
+				row: e.getParameter("row"),
+				itemKey: e.getParameter("item")?.getKey() ?? null,
 			};
 		});
 
@@ -4161,9 +4163,9 @@ QUnit.test(
 		cellGrid.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
-		let payload: { column: number; row: number; item: CellGridItem | undefined } | undefined;
+		let payload: CellGrid$PressEventParameters | undefined;
 		cellGrid.attachPress((e) => {
-			payload = e.getParameters() as typeof payload;
+			payload = e.getParameters();
 		});
 
 		const textDom = text.getDomRef() as HTMLElement;
@@ -4388,12 +4390,12 @@ QUnit.test(
 		cellGrid.placeAt("qunit-fixture");
 		await nextUIUpdate();
 
-		let pressed: { column: number; row: number; itemKey: string | null } | undefined;
+		let pressed: { column?: number; row?: number; itemKey: string | null } | undefined;
 		cellGrid.attachPress((e) => {
 			pressed = {
-				column: e.getParameter("column") as number,
-				row: e.getParameter("row") as number,
-				itemKey: (e.getParameter("item") as CellGridItem | null)?.getKey() ?? null,
+				column: e.getParameter("column"),
+				row: e.getParameter("row"),
+				itemKey: e.getParameter("item")?.getKey() ?? null,
 			};
 		});
 
@@ -4648,7 +4650,7 @@ QUnit.test(
 		await nextUIUpdate();
 		let payload: CellGrid$ResizeEventParameters | undefined;
 		t.attachResize((e) => {
-			payload = e.getParameters() as CellGrid$ResizeEventParameters;
+			payload = e.getParameters();
 		});
 		const cell = t.getItems()[0].getDomRef() as HTMLElement;
 		cell.focus();
@@ -5019,6 +5021,38 @@ QUnit.test("Escape mid pointer drag cancels without committing", async (assert: 
 	t.destroy();
 });
 
+QUnit.test("Escape mid pointer drag detaches the gesture's listeners", async (assert: Assert) => {
+	const t = createCellGrid({
+		columns: 4,
+		rows: 3,
+		cellWidth: "5rem",
+		cellHeight: "5rem",
+		resizeEnabled: true,
+		items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+	});
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	const internals = t as unknown as {
+		_onResizePointerMove(event: PointerEvent, item: unknown): void;
+	};
+	const originalMove = internals._onResizePointerMove.bind(t);
+	let moveCalls = 0;
+	internals._onResizePointerMove = (event, item): void => {
+		moveCalls++;
+		originalMove(event, item);
+	};
+	const cell = t.getItems()[0].getDomRef() as HTMLElement;
+	const grip = cell.querySelector(".ui5MiscUtilCellGridCell__resizeGrip") as HTMLElement;
+	const cellRect = cell.getBoundingClientRect();
+	dispatchPointer(grip, "pointerdown", cellRect.right - 1, cellRect.bottom - 1);
+	dispatchKey(cell, "Escape", "Escape");
+	dispatchPointer(grip, "pointerdown", cellRect.right - 1, cellRect.bottom - 1);
+	dispatchPointer(grip, "pointermove", cellRect.right + 1, cellRect.bottom + 1);
+	assert.strictEqual(moveCalls, 1, "the cancelled gesture's move listener no longer runs");
+	dispatchPointer(grip, "pointerup", cellRect.right + 1, cellRect.bottom + 1);
+	t.destroy();
+});
+
 QUnit.test("a re-render mid pointer drag ends the resize gesture", async (assert: Assert) => {
 	// The render drops the drag's pointer listeners, so the gesture cannot
 	// finish; leaving its state behind would swallow the next Escape.
@@ -5122,8 +5156,8 @@ QUnit.test(
 		let observedNewCols = 0;
 		let observedNewRows = 0;
 		t.attachResize((e) => {
-			observedNewCols = e.getParameter("newColumnSpan") as number;
-			observedNewRows = e.getParameter("newRowSpan") as number;
+			observedNewCols = e.getParameter("newColumnSpan")!;
+			observedNewRows = e.getParameter("newRowSpan")!;
 		});
 		const item = t.getItems()[0];
 		const grip = item
@@ -7114,9 +7148,9 @@ async function createTray() {
 
 QUnit.test("a nest drop reports both frame keys", async (assert: Assert) => {
 	const { cellGrid, pallet, loose, innerGrid } = await createTray();
-	let payload: Record<string, unknown> | null = null;
+	let payload: CellGrid$DropEventParameters | undefined;
 	cellGrid.attachDrop((event) => {
-		payload = event.getParameters() as unknown as Record<string, unknown>;
+		payload = event.getParameters();
 	});
 
 	dropAt(cellGrid, loose, cellCentre(innerGrid, 2, 1, 2, 2));
@@ -7138,9 +7172,9 @@ QUnit.test("a nest drop onto a taken cell trades the two items", async (assert: 
 	const { cellGrid, carton, loose, innerGrid } = await createTray();
 	cellGrid.setDropSwapEnabled(true);
 	await nextUIUpdate();
-	let payload: Record<string, unknown> | null = null;
+	let payload: CellGrid$DropEventParameters | undefined;
 	cellGrid.attachDrop((event) => {
-		payload = event.getParameters() as unknown as Record<string, unknown>;
+		payload = event.getParameters();
 	});
 
 	// Inner (1,1) is the carton's cell, so the drop is cross-frame onto an
@@ -7148,7 +7182,7 @@ QUnit.test("a nest drop onto a taken cell trades the two items", async (assert: 
 	// cell the loose item is leaving.
 	dropAt(cellGrid, loose, cellCentre(innerGrid, 1, 1, 2, 2));
 
-	assert.strictEqual(payload!.action, "Nest", "still named for where the drag landed");
+	assert.strictEqual(payload?.action, "Nest", "still named for where the drag landed");
 	assert.strictEqual(loose.getParentKey(), "pallet", "the dragged item joined the pallet");
 	assert.strictEqual(loose.getColumn(), 1, "at the contested inner column");
 	assert.strictEqual(carton.getParentKey(), "TRAY-1", "the carton left the pallet");
@@ -7160,9 +7194,9 @@ QUnit.test("a nest drop onto a taken cell trades the two items", async (assert: 
 QUnit.test("an unnest drop reports the grid key as the destination", async (assert: Assert) => {
 	const { cellGrid, carton } = await createTray();
 	const rootGrid = cellGrid.getDomRef("grid") as HTMLElement;
-	let payload: Record<string, unknown> | null = null;
+	let payload: CellGrid$DropEventParameters | undefined;
 	cellGrid.attachDrop((event) => {
-		payload = event.getParameters() as unknown as Record<string, unknown>;
+		payload = event.getParameters();
 	});
 
 	dropAt(cellGrid, carton, cellCentre(rootGrid, 4, 3, 4, 3));
@@ -7184,15 +7218,15 @@ QUnit.test("an unnest drop reports the grid key as the destination", async (asse
 // the container's own frame and the nudge was blocked as a self-nest.
 QUnit.test("a container moves onto a cell under its own footprint", async (assert: Assert) => {
 	const { cellGrid, pallet, innerGrid } = await createTray();
-	let payload: Record<string, unknown> | null = null;
+	let payload: CellGrid$DropEventParameters | undefined;
 	cellGrid.attachDrop((event) => {
-		payload = event.getParameters() as unknown as Record<string, unknown>;
+		payload = event.getParameters();
 	});
 
 	// Inner (2,1) is empty and lies over root (2,1), one column right.
 	dropAt(cellGrid, pallet, cellCentre(innerGrid, 2, 1, 2, 2));
 
-	assert.strictEqual(payload!.action, "Move", "resolved in the frame the container lives in");
+	assert.strictEqual(payload?.action, "Move", "resolved in the frame the container lives in");
 	assert.strictEqual(pallet.getColumn(), 2, "the container moved one column right");
 	assert.strictEqual(pallet.getParentKey(), "", "and stayed at the root");
 	cellGrid.destroy();
@@ -7202,15 +7236,15 @@ QUnit.test("dragDropAutoUpdate false writes nothing on a nest drop", async (asse
 	const { cellGrid, loose, innerGrid } = await createTray();
 	cellGrid.setDragDropAutoUpdate(false);
 	await nextUIUpdate();
-	let payload: Record<string, unknown> | null = null;
+	let payload: CellGrid$DropEventParameters | undefined;
 	cellGrid.attachDrop((event) => {
-		payload = event.getParameters() as unknown as Record<string, unknown>;
+		payload = event.getParameters();
 	});
 
 	dropAt(cellGrid, loose, cellCentre(innerGrid, 2, 1, 2, 2));
 
-	assert.strictEqual(payload!.action, "Nest", "The event still reports the resolved action");
-	assert.strictEqual(payload!.targetParentKey, "pallet", "And still names the destination frame");
+	assert.strictEqual(payload?.action, "Nest", "The event still reports the resolved action");
+	assert.strictEqual(payload?.targetParentKey, "pallet", "And still names the destination frame");
 	assert.strictEqual(loose.getParentKey(), "", "Parent key untouched");
 	assert.strictEqual(loose.getColumn(), 4, "Column untouched");
 	assert.strictEqual(loose.getRow(), 1, "Row untouched");
@@ -7600,7 +7634,7 @@ QUnit.test(
 
 		let pressedKey = "";
 		navCellGrid.attachPress((e) => {
-			pressedKey = (e.getParameter("item") as CellGridItem | undefined)?.getKey() ?? "";
+			pressedKey = e.getParameter("item")?.getKey() ?? "";
 		});
 		await pressKey(child, "Enter");
 
@@ -8020,7 +8054,7 @@ QUnit.test("Space on a nested-focused cell picks that cell up", async (assert: A
 
 	let dragged: CellGridItem | undefined;
 	cellGrid.attachDragStart((event) => {
-		dragged = event.getParameter("draggedItem") as CellGridItem;
+		dragged = event.getParameter("draggedItem");
 	});
 
 	const event = fakeSpaceEvent();

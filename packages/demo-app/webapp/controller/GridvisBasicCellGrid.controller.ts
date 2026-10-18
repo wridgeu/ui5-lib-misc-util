@@ -10,7 +10,6 @@ import type {
 	BasicCellGrid$DragEndEvent,
 	BasicCellGrid$DropRequestedEvent,
 	BasicCellGrid$DropEvent,
-	BasicCellGridDragResult,
 } from "ui5/misc/util/gridvis/basiccellgrid/BasicCellGrid";
 import type {
 	default as BasicCellGridItem,
@@ -367,7 +366,7 @@ export default class GridvisBasicCellGrid extends BaseController {
 	}
 
 	public onCellDrop(event: BasicCellGrid$DropEvent): void {
-		const result = event.getParameter("result") as BasicCellGridDragResult | undefined;
+		const result = event.getParameter("result");
 		const srcCol = event.getParameter("sourceColumn");
 		const srcRow = event.getParameter("sourceRow");
 		const col = event.getParameter("targetColumn");

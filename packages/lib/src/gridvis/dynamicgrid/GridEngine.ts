@@ -42,6 +42,8 @@ export interface EngineItem {
 	fillScope?: FillScope;
 	/** Opaque passthrough. The engine ignores it; the renderer uses it to round-trip back to the owning UI5 element. */
 	ref?: unknown;
+	/** Diagnostic label, used only in log output. */
+	label?: string;
 }
 
 /** Percentage-based rect. All values in `[0, 100]`. */
@@ -580,7 +582,7 @@ function _indexItem(ctx: Context, item: EngineItem): boolean {
 }
 
 function _itemLabel(item: EngineItem): string {
-	return (item as { label?: string }).label || "";
+	return item.label || "";
 }
 
 /** Every cell left unclaimed after indexing gets the default gap rule. */
@@ -825,9 +827,7 @@ function _buildColumnEntries(
 		if (bin) {
 			entries.push({ kind: "bin", item: bin, idx: r });
 			r += (bin.spanY || 1) - 1;
-		} else if (gapRowSet[r] && ctx.occupied[_key(col, r)]) {
-			entries.push({ kind: "spacer", idx: r });
-		} else if (!gapRowSet[r]) {
+		} else if (!gapRowSet[r] || ctx.occupied[_key(col, r)]) {
 			entries.push({ kind: "spacer", idx: r });
 		}
 	}

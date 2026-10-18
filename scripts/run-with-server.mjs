@@ -29,8 +29,11 @@ const readyUrl = getArg("--ready-url") || "http://localhost:8080";
 const serverScript = getArg("--server-script") || "start:lib";
 const testScript = getArg("--test-script") || "wdio:qunit";
 
+let serverExit;
+
 async function waitForServer(url, maxAttempts = 60) {
 	for (let i = 0; i < maxAttempts; i++) {
+		if (serverExit !== undefined) throw new Error(`server exited with ${serverExit}`);
 		try {
 			const res = await fetch(url);
 			if (res.ok) return;
@@ -98,6 +101,9 @@ const server = spawn(`npm run ${serverScript}`, {
 	detached: !isWin,
 });
 
+server.once("exit", (c) => {
+	serverExit = c ?? 1;
+});
 server.stdout.pipe(process.stdout);
 server.stderr.pipe(process.stderr);
 

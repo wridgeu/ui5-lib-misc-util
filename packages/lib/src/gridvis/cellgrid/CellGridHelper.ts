@@ -1,7 +1,7 @@
 import type CellGridItem from "./CellGridItem";
 import type Rotation from "./Rotation";
 import type PlacementMode from "./PlacementMode";
-import type { DisplacementPlacement } from "./CellGrid";
+import type DisplacementPlacement from "./DisplacementPlacement";
 
 /**
  * Where one displaced item lands inside a frame. Frame-relative geometry

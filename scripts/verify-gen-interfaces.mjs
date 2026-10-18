@@ -13,7 +13,7 @@ const root = resolve(import.meta.dirname, "..");
 const libPkg = resolve(root, "packages/lib");
 
 function listGenFiles() {
-	const ls = spawnSync("git", ["ls-files", "packages/lib/src/"], {
+	const ls = spawnSync("git", ["ls-files", "-co", "--exclude-standard", "packages/lib/src/"], {
 		cwd: root,
 		encoding: "utf8",
 	});
@@ -29,7 +29,13 @@ function rejectIfDirty(files, message) {
 		cwd: root,
 		stdio: "inherit",
 	});
-	if (result.status !== 0) {
+	// git diff ignores untracked files, so a new control's unstaged output needs its own check.
+	const status = spawnSync("git", ["status", "--porcelain", "--", ...files], {
+		cwd: root,
+		encoding: "utf8",
+	});
+	const untracked = status.stdout.split("\n").some((l) => l.startsWith("??"));
+	if (result.status !== 0 || untracked) {
 		process.stderr.write(`\n${message}\n`);
 		process.exit(1);
 	}

@@ -19,6 +19,7 @@ import {
 	checkCollision,
 	findItemAtPhysicalCell,
 } from "./BasicCellGridHelper";
+import type BasicCellGridDragResult from "./BasicCellGridDragResult";
 import BasicCellGridItem from "./BasicCellGridItem";
 import BasicCellGridRenderer from "./BasicCellGridRenderer";
 
@@ -33,13 +34,7 @@ type MarkedEvent = {
 	setMarked?(key?: string): void;
 };
 
-/** Result of a drag-and-drop operation on the BasicCellGrid. */
-export interface BasicCellGridDragResult {
-	/** Whether the drop was successful */
-	success: boolean;
-	/** Human-readable reason */
-	reason: string;
-}
+export type { default as BasicCellGridDragResult } from "./BasicCellGridDragResult";
 
 /**
  * Bridge type that lets the renderer call the control's private
@@ -328,7 +323,7 @@ export default class BasicCellGrid extends Control {
 					occupyingItems: {
 						type: "ui5.misc.util.gridvis.basiccellgrid.BasicCellGridItem[]",
 					},
-					result: { type: "object" },
+					result: { type: "ui5.misc.util.gridvis.basiccellgrid.BasicCellGridDragResult" },
 					/**
 					 * The native event that originated this action. `DragEvent` for
 					 * mouse drop, `KeyboardEvent` for keyboard drop (Space).
@@ -343,7 +338,6 @@ export default class BasicCellGrid extends Control {
 
 	private _focusedItemIndex!: number;
 	private _rendererApi: BasicCellGridRendererApi | null = null;
-	private _domListenerController: AbortController | undefined;
 	/**
 	 * DragInfo and DropInfo are created and destroyed together as a single
 	 * unit when `dragDropEnabled` toggles. Holding them in one field makes
@@ -478,11 +472,7 @@ export default class BasicCellGrid extends Control {
 	 * @internal
 	 */
 	public getDropAreaRect(): DOMRect {
-		const root = this.getDomRef() as HTMLElement | null;
-		const shell = root?.querySelector(
-			":scope > .ui5MiscUtilBasicCellGrid__shell",
-		) as HTMLElement | null;
-		return (shell ?? root)!.getBoundingClientRect();
+		return ((this.getDomRef("shell") ?? this.getDomRef()) as HTMLElement).getBoundingClientRect();
 	}
 
 	/**
@@ -576,52 +566,27 @@ export default class BasicCellGrid extends Control {
 		} else {
 			// When the aggregation empties, leaving _focusedItemIndex at its
 			// old value would point past the end after the next setItems(),
-			// and the focusin listener would mis-record indices relative to
+			// and onfocusin would mis-record indices relative to
 			// the new array.
 			this._focusedItemIndex = 0;
 		}
 
 		this._restoreKeyboardDrag();
+	}
 
-		const domRef = this.getDomRef() as HTMLElement | null;
+	onfocusin(event: jQuery.Event): void {
+		const items = this._getVisibleItems();
+		const idx = items.findIndex((it) => it.getDomRef()?.contains(event.target as Node));
+		if (idx < 0) return;
+		this._focusedItemIndex = idx;
+		// Roving tabindex: the cell holding focus is the grid's only tab stop.
+		items.forEach((it, i) => it.getDomRef()?.setAttribute("tabindex", i === idx ? "0" : "-1"));
+	}
 
-		// apiVersion 4 patches DOM in place; abort prior listeners to avoid accumulation.
-		this._domListenerController?.abort();
-		this._domListenerController = new AbortController();
-		const { signal } = this._domListenerController;
-
-		if (domRef) {
-			// The rendered snapshot keeps the stored index aligned with the cells this render emitted,
-			// even if the aggregation mutates before the next render replaces this listener.
-			const itemsSnapshot = items;
-			domRef.addEventListener(
-				"focusin",
-				(e: FocusEvent) => {
-					const target = e.target as HTMLElement;
-					const idx = itemsSnapshot.findIndex((it) => it.getDomRef()?.contains(target));
-					if (idx < 0) return;
-					this._focusedItemIndex = idx;
-					// Roving tabindex: the cell holding focus is the grid's only tab stop.
-					itemsSnapshot.forEach((it, i) =>
-						it.getDomRef()?.setAttribute("tabindex", i === idx ? "0" : "-1"),
-					);
-				},
-				{ signal },
-			);
-
-			domRef.addEventListener(
-				"focusout",
-				(e: FocusEvent) => {
-					if (this._keyboardDragState) {
-						const related = e.relatedTarget as HTMLElement | null;
-						if (!related || !domRef.contains(related)) {
-							this._cancelKeyboardDrag();
-						}
-					}
-				},
-				{ signal },
-			);
-		}
+	onfocusout(event: jQuery.Event): void {
+		if (!this._keyboardDragState) return;
+		const related = event.relatedTarget as Node | null;
+		if (!related || !this.getDomRef()?.contains(related)) this._cancelKeyboardDrag();
 	}
 
 	/**
@@ -1254,7 +1219,7 @@ export default class BasicCellGrid extends Control {
 		return geom.rtl ? rect.right - geom.padRight - clientX : clientX - rect.left - geom.padLeft;
 	}
 
-	/** Moves focus to the item at `index`; the focusin listener moves the tab stop. */
+	/** Moves focus to the item at `index`; onfocusin moves the tab stop. */
 	private _focusItem(index: number): void {
 		const items = this._getVisibleItems();
 		if (index < 0 || index >= items.length) return;
@@ -1620,9 +1585,6 @@ export default class BasicCellGrid extends Control {
 	}
 
 	exit(): void {
-		this._domListenerController?.abort();
-		this._domListenerController = undefined;
-
 		// Cancel any in-flight keyboard drag so consumers receive the public
 		// `dragEnd` event before teardown, and the source item's visual state
 		// is scrubbed (protects against the item outliving the control via
