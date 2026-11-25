@@ -515,7 +515,14 @@ export default class BasicCellGrid extends Control {
 	}
 
 	onBeforeRendering(): void {
-		if (this._keyboardDragState && !this._keyboardDragState.draggedItem.getMovable()) {
+		const dragItem = this._keyboardDragState?.draggedItem;
+		if (
+			dragItem &&
+			(!dragItem.getMovable() ||
+				!dragItem.getVisible() ||
+				dragItem.isDestroyed() ||
+				dragItem.getParent() !== this)
+		) {
 			this._cancelKeyboardDrag();
 		}
 		const enabled = this.getDragDropEnabled();
@@ -1032,8 +1039,14 @@ export default class BasicCellGrid extends Control {
 		if (isStartOfDrag) this._syncIndicatorOverlayTracks();
 
 		indicator.classList.remove("ui5MiscUtilBasicCellGridDropIndicator--hidden");
-		indicator.style.gridColumn = `${targetColumn} / span ${draggedItem.getColumnSpan()}`;
-		indicator.style.gridRow = `${targetRow} / span ${draggedItem.getRowSpan()}`;
+		const rawColSpan = draggedItem.getColumnSpan();
+		const rawRowSpan = draggedItem.getRowSpan();
+		const startCol = Math.max(1, targetColumn);
+		const startRow = Math.max(1, targetRow);
+		const spanCol = Math.max(1, targetColumn < 1 ? rawColSpan + targetColumn - 1 : rawColSpan);
+		const spanRow = Math.max(1, targetRow < 1 ? rawRowSpan + targetRow - 1 : rawRowSpan);
+		indicator.style.gridColumn = `${startCol} / span ${spanCol}`;
+		indicator.style.gridRow = `${startRow} / span ${spanRow}`;
 		indicator.classList.toggle("ui5MiscUtilBasicCellGridDropIndicator--valid", action === "Move");
 		indicator.classList.toggle("ui5MiscUtilBasicCellGridDropIndicator--swap", action === "Swap");
 		indicator.classList.toggle(
@@ -1370,12 +1383,14 @@ export default class BasicCellGrid extends Control {
 	onsaphome(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
+		if (this._keyboardDragState) return;
 		this._focusItem(0);
 	}
 
 	onsapend(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
+		if (this._keyboardDragState) return;
 		this._focusItem(this._getVisibleItems().length - 1);
 	}
 

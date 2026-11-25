@@ -322,7 +322,7 @@ export default class DynamicGrid extends Control {
 		return !!cell && (cell !== target || !this._owns(cell));
 	}
 
-	private _dispatchActivation(oEvent: jQuery.Event): void {
+	private _dispatchActivation(oEvent: jQuery.Event & MarkedEvent): void {
 		const target = oEvent.target as Element | null;
 		if (!target) return;
 
@@ -334,6 +334,7 @@ export default class DynamicGrid extends Control {
 		const focusable = target.closest("input, textarea, select, button, a[href], [tabindex]");
 		const nearest = cell && focusable === cell ? UI5Element.closestTo(cell) : undefined;
 		if (nearest instanceof DynamicGridItem && nearest.getParent() === this) {
+			oEvent.setMarked?.();
 			this.fireItemPress({
 				item: nearest,
 				browserEvent: oEvent,
@@ -348,6 +349,7 @@ export default class DynamicGrid extends Control {
 		if (phEl && this._owns(phEl)) {
 			const key = phEl.getAttribute("data-grid-placeholder-key")!;
 			const [gxStr, gyStr] = key.split("-");
+			oEvent.setMarked?.();
 			this.firePlaceholderPress({
 				gridX: Number(gxStr),
 				gridY: Number(gyStr),

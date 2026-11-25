@@ -534,6 +534,12 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 					this._endCycle();
 				}
 			}
+			// Mark the new open cycle as not yet closed before any remaining awaits
+			// (such as Lib.load), so destroy() during the prelude still fires CLOSE
+			// to reject pending once() promises and let DialogManager clean _openOrder.
+			this._closeFired = false;
+			this._exitCalled = false;
+
 			if (this._lazyLibraries.length > 0) {
 				// Specialist escape hatch: explicit library loads before the
 				// fragment parser or the overlay shell runs. Needed only for
@@ -547,10 +553,6 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 				await this._reopenCached(props, this._dialog);
 				return;
 			}
-
-			// A destroy-mode provider re-opened after its close starts a fresh cycle.
-			this._closeFired = false;
-			this._exitCalled = false;
 
 			const built = isContentProps(props)
 				? await this._buildContentCycle(props)
@@ -1250,7 +1252,9 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		// First, so an in-flight open() bails at its next await instead of attaching an orphaned overlay.
 		this._destroyed = true;
 		// Before super.destroy() clears the bus, so pending once("CLOSE") promises settle.
-		if (!this._closeFired) {
+		// Also fire when destroyed mid-open (e.g. during _settleCloseAnimation while
+		// _closeFired still reflects the previous cycle).
+		if (!this._closeFired || this._isOpening) {
 			this._closeFired = true;
 			this.fireEvent("CLOSE");
 		}

@@ -6,6 +6,7 @@ import MessageBox from "sap/m/MessageBox";
 import MessageItem from "sap/m/MessageItem";
 import MessageToast from "sap/m/MessageToast";
 import MessageView from "sap/m/MessageView";
+import ManagedObject from "sap/ui/base/ManagedObject";
 import Element from "sap/ui/core/Element";
 import Lib from "sap/ui/core/Lib";
 import { ValueState } from "sap/ui/core/library";
@@ -414,8 +415,8 @@ export default class MessageHandler extends MessageProcessor {
 	private _settlePending = false;
 	private _activeMessageViewDialog: Dialog | null = null;
 	private _activeMessageViewOnClose: MessageViewOnClose | null = null;
-	// A showMessageView dialog the user is closing: off the slot, but its onClose is owed until afterClose.
-	private _closingMessageView: { dialog: Dialog; onClose: MessageViewOnClose | null } | null = null;
+	// showMessageView dialogs the user is closing: off the slot, but each onClose is owed until afterClose.
+	private _closingMessageViews = new Set<{ dialog: Dialog; onClose: MessageViewOnClose | null }>();
 	// MessageBox stacks boxes and returns no handle; destroy() settles every still-open entry with `-1`.
 	private _openConfirms = new Set<ConfirmEntry>();
 	// Ids of the MessageBoxes on screen, so destroy() can close them (MessageBox accepts a caller-chosen id).
@@ -486,11 +487,10 @@ export default class MessageHandler extends MessageProcessor {
 			this._activeMessageViewOnClose = null;
 			this._settle("ShowMessageView onClose", () => onClose(false, true));
 		}
-		if (this._closingMessageView?.onClose) {
-			const { onClose } = this._closingMessageView;
-			this._settle("ShowMessageView onClose", () => onClose(false, true));
+		for (const { onClose } of this._closingMessageViews) {
+			if (onClose) this._settle("ShowMessageView onClose", () => onClose(false, true));
 		}
-		this._closingMessageView = null;
+		this._closingMessageViews.clear();
 		for (const { onClose, pressed } of this._openConfirms) {
 			this._settle("Confirm onClose", () => onClose(pressed ?? -1));
 		}
@@ -556,6 +556,7 @@ export default class MessageHandler extends MessageProcessor {
 	 * @param options - Display options including type, message text, and display mode
 	 */
 	public show(options: IShowOptions): void {
+		if (this._destroyed) return;
 		const displayMode = options.displayMode ?? MessageDisplayMode.BOX;
 
 		if (options.persist) {
@@ -743,7 +744,9 @@ export default class MessageHandler extends MessageProcessor {
 			processor: this,
 		});
 
-		Messaging.addMessages(message);
+		if (!this._destroyed) {
+			Messaging.addMessages(message);
+		}
 		return message;
 	}
 
@@ -877,6 +880,7 @@ export default class MessageHandler extends MessageProcessor {
 	 * @param options - Confirmation options including message, title, actions, and callback
 	 */
 	public confirm(options: IConfirmOptions): void {
+		if (this._destroyed) return;
 		const emphasizedAction =
 			options.emphasizedAction !== undefined
 				? options.actions[options.emphasizedAction]
@@ -932,6 +936,7 @@ export default class MessageHandler extends MessageProcessor {
 	 * @param options - Filter, transform, dedupe, and display-mode options
 	 */
 	public attachToModel(model: MessageProcessor, options?: IAttachOptions): void {
+		if (this._destroyed) return;
 		if (model === this) {
 			throw new Error(
 				"MessageHandler.attachToModel: cannot attach a handler to itself; " +
@@ -1186,42 +1191,47 @@ export default class MessageHandler extends MessageProcessor {
 	 * @param options - Optional title / close-label / group-name / onClose overrides
 	 */
 	public showMessageView(messages: Message[], options?: IMessageViewOptions): void {
-		if (messages.length === 0) return;
+		if (this._destroyed || messages.length === 0) return;
 
 		if (this._activeMessageViewDialog) {
+			const previousDialog = this._activeMessageViewDialog;
 			const previousOnClose = this._activeMessageViewOnClose;
+			this._activeMessageViewDialog = null;
+			this._activeMessageViewOnClose = null;
 			if (previousOnClose) {
 				this._settle("ShowMessageView onClose", () => previousOnClose(false, true));
 			}
-			this._activeMessageViewDialog.destroy();
-			this._activeMessageViewDialog = null;
-			this._activeMessageViewOnClose = null;
+			previousDialog.destroy();
 		}
 
 		const hardest = this._getHardestSeverity(messages);
 		const title = options?.title ?? this._severityLabel(hardest);
 		const closeText =
 			options?.closeLabel ?? Lib.getResourceBundleFor("sap.m")?.getText("MSGBOX_CLOSE") ?? "Close";
+		const groupName = options?.groupName;
+		const escapedGroupName =
+			groupName !== undefined ? ManagedObject.escapeSettingsValue(groupName) : undefined;
 
 		const items = messages.map(
 			(message) =>
 				new MessageItem({
-					title: message.getMessage(),
+					title: ManagedObject.escapeSettingsValue(message.getMessage()),
 					type: message.getType() as MessageType,
-					description: message.getDescription(),
-					groupName: options?.groupName,
+					description: ManagedObject.escapeSettingsValue(message.getDescription()),
+					groupName: escapedGroupName,
 				}),
 		);
 
 		// MessageView reads item group names only when groupItems is on.
 		const messageView = new MessageView({
 			items,
-			groupItems: options?.groupName !== undefined,
+			groupItems: groupName !== undefined,
 		});
 
 		let closedByUser = false;
+		let closingEntry: { dialog: Dialog; onClose: MessageViewOnClose | null } | null = null;
 		const dialog = new Dialog({
-			title,
+			title: ManagedObject.escapeSettingsValue(title),
 			// MessageType and ValueState share member names; reverse-key into ValueState.
 			state: ValueState[hardest as keyof typeof ValueState],
 			resizable: true,
@@ -1229,7 +1239,7 @@ export default class MessageHandler extends MessageProcessor {
 			content: [messageView],
 			buttons: [
 				new Button({
-					text: closeText,
+					text: ManagedObject.escapeSettingsValue(closeText),
 					press: () => {
 						closedByUser = true;
 						dialog.close();
@@ -1242,7 +1252,8 @@ export default class MessageHandler extends MessageProcessor {
 			// Free the slot when closing starts, so a showMessageView during the animation does not report a replace.
 			beforeClose: () => {
 				if (this._activeMessageViewDialog === dialog) {
-					this._closingMessageView = { dialog, onClose: this._activeMessageViewOnClose };
+					closingEntry = { dialog, onClose: this._activeMessageViewOnClose };
+					this._closingMessageViews.add(closingEntry);
 					this._activeMessageViewDialog = null;
 					this._activeMessageViewOnClose = null;
 				}
@@ -1253,7 +1264,10 @@ export default class MessageHandler extends MessageProcessor {
 					this._activeMessageViewDialog = null;
 					this._activeMessageViewOnClose = null;
 				}
-				if (this._closingMessageView?.dialog === dialog) this._closingMessageView = null;
+				if (closingEntry) {
+					this._closingMessageViews.delete(closingEntry);
+					closingEntry = null;
+				}
 				dialog.destroy();
 				// Destroyed mid-animation: destroy() already settled it.
 				if (!this._destroyed) {

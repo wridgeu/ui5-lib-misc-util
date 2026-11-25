@@ -40,3 +40,13 @@ QUnit.test("an unknown step is not a crash", (assert) => {
 		"next() names the step",
 	);
 });
+
+QUnit.test("Object.prototype keys are not treated as valid steps or events", (assert) => {
+	assert.strictEqual(can(machine, "idle", "toString" as Event), false, "proto event rejected");
+	assert.strictEqual(can(machine, "constructor" as Step, "start"), false, "proto step rejected");
+	assert.throws(
+		() => next(machine, "idle", "toString" as Event),
+		/does not accept "toString"/,
+		"next() throws for proto event",
+	);
+});

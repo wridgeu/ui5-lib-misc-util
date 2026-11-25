@@ -59,6 +59,7 @@ export default class FocusHandler extends BaseObject {
 	private _traceCall = false;
 	private _timeoutId: ReturnType<typeof setTimeout> | null = null;
 	private _pendingRenderDelegate: { element: Element; delegate: RenderDelegate } | null = null;
+	private _destroyed = false;
 
 	/**
 	 * Creates a new FocusHandler scoped to the given view.
@@ -118,6 +119,7 @@ export default class FocusHandler extends BaseObject {
 	 * this.focusHandler.set("scanInput", { delay: 300 });
 	 */
 	public set(element: string | Element, options?: { delay?: number }): void {
+		if (this._destroyed) return;
 		const control = this._resolveElement(element);
 		if (!control) {
 			logger.warning(`FocusHandler.set: could not resolve element "${String(element)}"`);
@@ -147,6 +149,7 @@ export default class FocusHandler extends BaseObject {
 	 * this.focusHandler.force("confirmButton");
 	 */
 	public force(element: string | Element): void {
+		if (this._destroyed) return;
 		const control = this._resolveElement(element);
 		if (!control) {
 			logger.warning(`FocusHandler.force: could not resolve element "${String(element)}"`);
@@ -219,6 +222,7 @@ export default class FocusHandler extends BaseObject {
 	 * one-shot `onAfterRendering` delegate and retry on the next render.
 	 */
 	private _applyFocusDeferred(element: Element): void {
+		if (this._destroyed || element.isDestroyed?.()) return;
 		if (element.isFocusable()) {
 			this._applyFocus(element);
 		} else {
@@ -277,6 +281,7 @@ export default class FocusHandler extends BaseObject {
 	 * Cancels any pending focus flush and releases internal references.
 	 */
 	public override destroy(): void {
+		this._destroyed = true;
 		if (this._timeoutId !== null) {
 			clearTimeout(this._timeoutId);
 			this._timeoutId = null;

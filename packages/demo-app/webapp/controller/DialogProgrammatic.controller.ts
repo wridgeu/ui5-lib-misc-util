@@ -32,9 +32,25 @@ export default class DialogProgrammatic extends BaseController {
 	private readonly _complexFormModel = new JSONModel();
 	private readonly _xmlFormModel = new JSONModel({ name: "" });
 	private readonly _counterModel = new JSONModel({ opens: 0 });
+	private readonly _timers = new Set<ReturnType<typeof setTimeout>>();
 
 	public onInit(): void {
 		this.getView()!.setModel(new JSONModel({ eventLog: "", result: "" }), "playground");
+	}
+
+	public onExit(): void {
+		for (const id of this._timers) {
+			clearTimeout(id);
+		}
+		this._timers.clear();
+	}
+
+	private _schedule(fn: () => void, ms: number): void {
+		const id = setTimeout(() => {
+			this._timers.delete(id);
+			fn();
+		}, ms);
+		this._timers.add(id);
 	}
 
 	/** Console plus the on-page event log. */
@@ -153,7 +169,7 @@ export default class DialogProgrammatic extends BaseController {
 				title: t("promise.title"),
 				content: () =>
 					new Promise<FormattedText>((resolve) => {
-						setTimeout(() => {
+						this._schedule(() => {
 							resolve(
 								new FormattedText({
 									htmlText:
@@ -184,7 +200,7 @@ export default class DialogProgrammatic extends BaseController {
 				// Runs on the first open only; the Promise is awaited before the shell exists.
 				content: () =>
 					new Promise<Text>((resolve) => {
-						setTimeout(() => {
+						this._schedule(() => {
 							const text = new Text({ text: `${t("counter.content")} {/opens}` });
 							text.setModel(this._counterModel);
 							resolve(text);

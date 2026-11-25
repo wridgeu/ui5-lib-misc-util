@@ -63,7 +63,8 @@ if (gen.status !== 0) {
 	process.exit(gen.status ?? 1);
 }
 
+const postGenFiles = listGenFiles();
 rejectIfDirty(
-	genFiles,
+	postGenFiles,
 	"*.gen.d.ts files are out of sync with their sources. Stage the output of `npm run generate-interfaces` (in packages/lib) alongside the source change.",
 );

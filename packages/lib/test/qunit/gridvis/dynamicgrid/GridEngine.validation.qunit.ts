@@ -1,4 +1,8 @@
-import { calculateLayout, type EngineItem } from "ui5/misc/util/gridvis/dynamicgrid/GridEngine";
+import {
+	calculateLayout,
+	MAX_GRID_CELLS,
+	type EngineItem,
+} from "ui5/misc/util/gridvis/dynamicgrid/GridEngine";
 
 QUnit.module("GridEngine - Phase 0 input validation");
 
@@ -113,6 +117,58 @@ QUnit.test("rejected absent items report redistributed: false", (assert: Assert)
 		false,
 		"Out-of-range absent item is not redistributed",
 	);
+});
+
+QUnit.test("rejects grids exceeding MAX_GRID_CELLS or non-positive/non-integer dims", (assert) => {
+	const item: EngineItem = { gridX: 1, gridY: 1 };
+	const huge = calculateLayout([item], MAX_GRID_CELLS + 1, 1);
+	assert.strictEqual(huge[0].layout, null, "oversized grid returns unplaced rect");
+	assert.strictEqual(huge[0].redistributed, false, "oversized grid does not mark redistributed");
+
+	const exactCap = calculateLayout([item], 100, 100);
+	assert.ok(exactCap[0].layout, "grid at exact MAX_GRID_CELLS boundary (100x100) is accepted");
+
+	assert.strictEqual(calculateLayout([item], -3, 2)[0].layout, null, "negative maxCols rejected");
+	assert.strictEqual(calculateLayout([item], 2, -3)[0].layout, null, "negative maxRows rejected");
+	assert.strictEqual(
+		calculateLayout([item], 2.5, 2)[0].layout,
+		null,
+		"fractional maxCols rejected",
+	);
+	assert.strictEqual(
+		calculateLayout([item], 2, 2.5)[0].layout,
+		null,
+		"fractional maxRows rejected",
+	);
+});
+
+QUnit.test("fractional spans are floored to safe integers", (assert) => {
+	const a: EngineItem = { gridX: 1, gridY: 1, spanX: 1.7, spanY: 1.9 };
+	const b: EngineItem = { gridX: 2, gridY: 1 };
+	const rects = calculateLayout([a, b], 2, 2);
+	assert.strictEqual(a.spanX, 1, "fractional spanX floored to 1");
+	assert.strictEqual(a.spanY, 1, "fractional spanY floored to 1");
+	assert.ok(
+		rects[0].layout && rects[1].layout,
+		"both items placed without fractional index corruption",
+	);
+});
+
+QUnit.test("unknown runtime fillDirection and fillScope fall back to Row / All", (assert) => {
+	const present: EngineItem = { gridX: 1, gridY: 1 };
+	const bogus: EngineItem = {
+		gridX: 2,
+		gridY: 1,
+		present: false,
+		fillDirection: "Diagonal" as EngineItem["fillDirection"],
+		fillScope: "Everyone" as EngineItem["fillScope"],
+	};
+	const rects = calculateLayout([present, bogus], 2, 1);
+	assert.ok(
+		rects[0].layout && Math.abs(rects[0].layout.width - 100) < 0.01,
+		"present item absorbs row gap",
+	);
+	assert.strictEqual(rects[1].redistributed, true, "normalized Row gap absorbed");
 });
 
 QUnit.test("present item overlapping an absent item is rejected", (assert: Assert) => {

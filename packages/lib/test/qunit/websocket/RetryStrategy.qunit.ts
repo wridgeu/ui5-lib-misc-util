@@ -271,6 +271,31 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"crossing maxAttempts cancels any previously scheduled pending timer",
+	(assert: Assert) => {
+		const done = assert.async();
+		const strat = new RetryStrategy({
+			maxAttempts: 1,
+			initialDelay: 25,
+			maxDelay: 25,
+			maxJitter: 0,
+		});
+		let fired = false;
+		strat.schedule(() => {
+			fired = true;
+		});
+		// Second schedule crosses maxAttempts while first timer is still pending.
+		const scheduled = strat.schedule(() => {});
+		assert.strictEqual(scheduled, false, "exhausted schedule returns false");
+		setTimeout(() => {
+			assert.strictEqual(fired, false, "prior pending timer was cancelled on exhaustion");
+			strat.destroy();
+			done();
+		}, 60);
+	},
+);
+
 // ============================================================
 // Module: RetryStrategy - exponential backoff
 // ============================================================

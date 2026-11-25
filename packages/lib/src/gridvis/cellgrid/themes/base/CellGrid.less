@@ -187,7 +187,10 @@
 .ui5MiscUtilCellGrid__shell--accent-grey,
 .ui5MiscUtilCellGrid__shell--accent-blue,
 .ui5MiscUtilCellGrid__shell--accent-red {
-	background-image:
+	// `background` shorthand (not `background-image`) so a plain `<color>`
+	// override on `--ui5MiscUtilCellGrid-background` (e.g. `#c4b18a`) stays valid
+	// as the final layer instead of invalidating the entire declaration.
+	background:
 		repeating-linear-gradient(
 			45deg,
 			transparent,

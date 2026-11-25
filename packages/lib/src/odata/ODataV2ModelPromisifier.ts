@@ -623,7 +623,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 	): Promise<{ result: unknown; context: Context }> {
 		const label = `callFunctionWithContext ${functionName}`;
 		return this._gatedExec<{ result: unknown; context: Context }>(label, ({ resolve, reject }) => {
-			let context: Context | undefined;
+			let contextPromise: Promise<Context> | undefined;
 			const success = (result: unknown): void => {
 				if (result === undefined) {
 					const error: V2ODataError = {
@@ -632,10 +632,12 @@ class ODataV2ModelPromisifier extends BaseObject {
 					reject(error);
 					return;
 				}
-				// V2 resolves `contextCreated` before it queues the
-				// request, so `context` is set once a response arrives.
-				const withContext = (parsed: unknown) =>
-					resolve({ result: parsed, context: context as Context });
+				const withContext = (parsed: unknown): void => {
+					void contextPromise?.then(
+						(created) => resolve({ result: parsed, context: created }),
+						() => reject(noFunctionImport("callFunctionWithContext", functionName, parameters)),
+					);
+				};
 				successHandler({ resolve: withContext, reject }, label, parameters?.parse)(result);
 			};
 			const handle = this._callFunction(functionName, parameters, success, reject);
@@ -646,11 +648,9 @@ class ODataV2ModelPromisifier extends BaseObject {
 			}
 			// V2 rejects `contextCreated` without calling `error` when no
 			// function import matches name and method.
-			handle.contextCreated().then(
-				(created) => {
-					context = created;
-				},
-				() => reject(noFunctionImport("callFunctionWithContext", functionName, parameters)),
+			contextPromise = handle.contextCreated();
+			void contextPromise.catch(() =>
+				reject(noFunctionImport("callFunctionWithContext", functionName, parameters)),
 			);
 			this._submitOutOfOrder(parameters, reject);
 			return handle;

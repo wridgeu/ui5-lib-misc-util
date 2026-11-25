@@ -1,8 +1,10 @@
 import type RenderManager from "sap/ui/core/RenderManager";
 import type Control from "sap/ui/core/Control";
 import Renderer from "sap/ui/core/Renderer";
+import LabelEnablement from "sap/ui/core/LabelEnablement";
 import { TextDirection } from "sap/ui/core/library";
 import Log from "sap/base/Log";
+import { getStateText } from "../StateText";
 import {
 	applySpanAnchorShift,
 	applyStartCorner,
@@ -119,7 +121,9 @@ const CompartmentGridRenderer = {
 	 */
 	renderShell(rm: RenderManager, control: CompartmentGrid): void {
 		const headerId = CompartmentGridRenderer._headerIdIfPresent(control);
-		const hasExternalLabel = control.getAriaLabelledBy().length > 0;
+		const hasExternalLabel =
+			control.getAriaLabelledBy().length > 0 ||
+			LabelEnablement.getReferencingLabels(control).length > 0;
 		rm.openStart("div", `${control.getId()}-shell`).class("ui5MiscUtilCompartmentGrid__shell");
 		if (control.getCornerShape() === "Sharp") rm.class("ui5MiscUtilCompartmentGrid__shell--sharp");
 		const shellA11y: Record<string, unknown> = {};
@@ -325,7 +329,7 @@ const CompartmentGridRenderer = {
 			rm.openStart("span", `${item.getId()}-a11yState`)
 				.class("ui5MiscUtilCompartmentGridItem__a11yText")
 				.openEnd();
-			rm.text(state);
+			rm.text(getStateText(state));
 			rm.close("span");
 		}
 

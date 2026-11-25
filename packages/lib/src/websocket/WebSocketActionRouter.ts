@@ -230,9 +230,11 @@ export default class WebSocketActionRouter extends BaseObject {
 		let action: string | undefined;
 		let payload: unknown;
 
-		if (pcpFields !== undefined && typeof pcpFields[this._actionHeader] === "string") {
-			action = pcpFields[this._actionHeader];
-			payload = tryParseJsonBody(data);
+		if (pcpFields !== undefined) {
+			if (typeof pcpFields[this._actionHeader] === "string") {
+				action = pcpFields[this._actionHeader];
+				payload = tryParseJsonBody(data);
+			}
 		} else {
 			const decoded = parseEnvelope(data);
 			if (decoded !== null) {

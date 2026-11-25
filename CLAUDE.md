@@ -69,7 +69,7 @@ Ships as a single `library-preload` bundle by design (see root README).
 ## Common commands
 
 ```bash
-npm install                # both workspaces; runs patch-package + husky
+npm install                # both workspaces; runs patch-package + git core.hooksPath (.githooks)
 npm start                  # demo app dev server
 npm run start:lib          # library dev server (also QUnit test runner)
 npm run build              # @ui5/cli build of packages/lib
@@ -132,8 +132,8 @@ Snippets in demo-app README must trace to a real file in `packages/demo-app/weba
 
 ## Toolchain
 
-- Node ≥ 22.18, npm ≥ 10. TypeScript `~7.0.2` (the interface generator bundles its own TS 6) (strict, ES2024, Bundler resolution).
-- Linter/formatter is **oxlint + oxfmt**, not ESLint/Prettier. lint-staged runs both via husky on commit; commitlint enforces conventional commits.
+- Node ≥ 22.18, npm ≥ 10. TypeScript `~7.0.2` via `@typescript/native` (`tsc` CLI) + `@typescript/typescript6` (`^6.0.2`, aliased as `typescript` for tools requiring the JS compiler API such as `ui5-tooling-transpile-task` `.d.ts` emit) (strict, ES2024, Bundler resolution).
+- Linter/formatter is **oxlint + oxfmt**, not ESLint/Prettier. lint-staged runs both via native git hooks (`.githooks/`, configured via `core.hooksPath` in `prepare`); commitlint enforces conventional commits.
 - Lint rules live in `.oxlintrc.json` (JSONC; every rule that is off or relaxed carries the reason inline). `complexity` caps every function at 15 and is enforced everywhere with no exemptions; the whole repo was brought under the cap when the rule went in. The `overrides` at the bottom relax other rules for `packages/lib/test/**` and `scripts/**` only. Split the function rather than adding a `complexity` entry there, and prefer fixing a finding over adding an exemption.
 - `patch-package` runs on `postinstall`; patches in `patches/`. Investigate before regenerating.
 - `overrides` in the root `package.json` lifts `@wdio/utils`' `@puppeteer/browsers` to 3.x. The 2.x line unpacks Chrome for Testing with `extract-zip`, which a Node streams regression (nodejs/node#62557, Node 24.16+ and 26.1+) makes exit silently mid-archive; wdio then fails every run with "Failed to create Chrome process". Drop the override on the move to WebdriverIO 10, currently blocked by `wdio-qunit-service`'s `^9` peer range. A Chrome install already broken that way is not repaired by the override: delete its `%TEMP%/chrome/win64-<version>` folder once.

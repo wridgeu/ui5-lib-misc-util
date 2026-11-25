@@ -1512,9 +1512,10 @@ export default class CellGrid extends Control {
 		const signal = AbortSignal.any([abort.signal, this._domListenerController!.signal]);
 		const move = (e: PointerEvent): void => this._onResizePointerMove(e, item);
 		const up = (e: PointerEvent): void => this._onResizePointerUp(e, item);
+		const cancel = (): void => this._cancelPointerResize();
 		grip.addEventListener("pointermove", move, { signal });
 		grip.addEventListener("pointerup", up, { signal });
-		grip.addEventListener("pointercancel", up, { signal });
+		grip.addEventListener("pointercancel", cancel, { signal });
 	}
 
 	/**
@@ -1601,23 +1602,33 @@ export default class CellGrid extends Control {
 			"CELLGRID_DROP_RESIZE",
 		);
 
-		const cellNode = item.getDomRef() as HTMLElement | null;
-		if (cellNode) {
-			cellNode.classList.toggle(
-				"ui5MiscUtilCellGridCell--resizeAxisX",
-				event.shiftKey && newRowSpan === state.startRowSpan,
-			);
-			cellNode.classList.toggle(
-				"ui5MiscUtilCellGridCell--resizeAxisY",
-				event.shiftKey && newColSpan === state.startColSpan,
-			);
-		}
+		CellGrid._updateResizeAxisClasses(
+			item.getDomRef() as HTMLElement | null,
+			event.shiftKey,
+			axesSwapped,
+			newColSpan === state.startColSpan,
+			newRowSpan === state.startRowSpan,
+		);
 
 		state.proposal = result.fits ? { columnSpan: newColSpan, rowSpan: newRowSpan } : undefined;
 	}
 
+	private static _updateResizeAxisClasses(
+		cellNode: HTMLElement | null,
+		shiftKey: boolean,
+		axesSwapped: boolean,
+		colUnchanged: boolean,
+		rowUnchanged: boolean,
+	): void {
+		if (!cellNode) return;
+		const visualXLocked = axesSwapped ? colUnchanged : rowUnchanged;
+		const visualYLocked = axesSwapped ? rowUnchanged : colUnchanged;
+		cellNode.classList.toggle("ui5MiscUtilCellGridCell--resizeAxisX", shiftKey && visualXLocked);
+		cellNode.classList.toggle("ui5MiscUtilCellGridCell--resizeAxisY", shiftKey && visualYLocked);
+	}
+
 	/**
-	 * Pointer-up / pointer-cancel ends a resize drag. Clears state before
+	 * Pointer-up ends a resize drag. Clears state before
 	 * any commit logic runs (so a thrown error in the commit path still
 	 * leaves the control in a clean state), hides the drop indicator,
 	 * removes axis-lock classes, and routes the proposed footprint through
@@ -1730,15 +1741,29 @@ export default class CellGrid extends Control {
 		});
 	}
 
+	private static _isGestureItemAlive(item: CellGridItem): boolean {
+		return !item.isDestroyed() && item.getVisible() && item.getParent() !== null;
+	}
+
 	onBeforeRendering(): void {
 		// A keyboard gesture whose enabling flags were switched off mid-gesture
 		// cannot commit any more; end it instead of leaving it to a later Space.
 		const dragState = this._keyboardDragState;
-		if (dragState && (!dragState.draggedItem.getMovable() || !this.getDragDropEnabled())) {
+		if (
+			dragState &&
+			(!CellGrid._isGestureItemAlive(dragState.draggedItem) ||
+				!dragState.draggedItem.getMovable() ||
+				!this.getDragDropEnabled())
+		) {
 			this._cancelKeyboardDrag();
 		}
 		const resizeState = this._keyboardResizeState;
-		if (resizeState && (!resizeState.item.getResizable() || !this.getResizeEnabled())) {
+		if (
+			resizeState &&
+			(!CellGrid._isGestureItemAlive(resizeState.item) ||
+				!resizeState.item.getResizable() ||
+				!this.getResizeEnabled())
+		) {
 			this._cancelKeyboardResize();
 		}
 
@@ -2307,8 +2332,18 @@ export default class CellGrid extends Control {
 		indicator.style.top = "";
 		indicator.style.width = "";
 		indicator.style.height = "";
-		indicator.style.gridColumn = `${rotated.column} / span ${rotated.columnSpan}`;
-		indicator.style.gridRow = `${rotated.row} / span ${rotated.rowSpan}`;
+		const startCol = Math.max(1, rotated.column);
+		const startRow = Math.max(1, rotated.row);
+		const spanCol = Math.max(
+			1,
+			rotated.column < 1 ? rotated.columnSpan + rotated.column - 1 : rotated.columnSpan,
+		);
+		const spanRow = Math.max(
+			1,
+			rotated.row < 1 ? rotated.rowSpan + rotated.row - 1 : rotated.rowSpan,
+		);
+		indicator.style.gridColumn = `${startCol} / span ${spanCol}`;
+		indicator.style.gridRow = `${startRow} / span ${spanRow}`;
 
 		this._paintDropIndicator(indicator, action, displacedPlacements, null, labelKey);
 	}
@@ -3768,6 +3803,8 @@ export default class CellGrid extends Control {
 			frame.columns,
 			frame.rows,
 			frame.rotation,
+			draggedSpans.columnSpan,
+			draggedSpans.rowSpan,
 		);
 
 		state.indicatorCol = logical.column;
@@ -3820,12 +3857,14 @@ export default class CellGrid extends Control {
 	onsaphome(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
+		if (this._keyboardDragState || this._keyboardResizeState) return;
 		this._focusItem(0);
 	}
 
 	onsapend(event: jQuery.Event): void {
 		if (!this._isCellEvent(event)) return;
 		event.preventDefault();
+		if (this._keyboardDragState || this._keyboardResizeState) return;
 		this._focusItem(this._getVisibleItems().length - 1);
 	}
 

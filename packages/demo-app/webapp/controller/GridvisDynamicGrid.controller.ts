@@ -263,13 +263,13 @@ export default class GridvisDynamicGrid extends BaseController {
 			preset.items.map((it) => ({ ...it })),
 		);
 		this._setSelection([]);
+		model.setProperty("/stash", []);
 		model.setData(
 			{
 				columns: preset.cols,
 				rows: preset.rows,
 				loadedPreset: preset.name ?? "",
 				loadedHint: preset.hint ?? "",
-				stash: [],
 				mergeError: "",
 				invalidShown: false,
 				editor: { ...EDITOR_DEFAULTS },
@@ -306,6 +306,7 @@ export default class GridvisDynamicGrid extends BaseController {
 	public onReset(): void {
 		const model = this._model();
 		model.setProperty("/items", []);
+		model.setProperty("/stash", []);
 		this._setSelection([]);
 		model.setData(
 			{
@@ -315,7 +316,6 @@ export default class GridvisDynamicGrid extends BaseController {
 				gap: 3,
 				loadedPreset: "",
 				loadedHint: "",
-				stash: [],
 				mergeError: "",
 				invalidShown: false,
 				editor: { ...EDITOR_DEFAULTS },

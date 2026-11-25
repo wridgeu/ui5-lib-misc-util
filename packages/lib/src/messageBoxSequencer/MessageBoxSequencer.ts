@@ -100,6 +100,7 @@ export default class MessageBoxSequencer extends BaseObject {
 			id: this._dialogId,
 			// MessageBox runs onClose before destroying the dialog; a throw would skip afterClose and stall the queue.
 			onClose: (action: string | null) => {
+				if (this._destroyed) return;
 				try {
 					options?.onClose?.(action);
 				} catch (error) {

@@ -347,6 +347,25 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"destroy suppresses late options.onClose callback from closing dialog",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		let capturedOnClose: ((action: string | null) => void) | undefined;
+		this.stub(MessageBox, "show").callsFake((_msg, opts) => {
+			capturedOnClose = opts?.onClose as ((action: string | null) => void) | undefined;
+		});
+		this.stub(InstanceManager, "getOpenDialogs").returns([]);
+
+		const onCloseSpy = this.spy();
+		const seq = new MessageBoxSequencer();
+		seq.handleMessage("active", { onClose: onCloseSpy });
+		seq.destroy();
+
+		capturedOnClose?.(null);
+		assert.ok(onCloseSpy.notCalled, "consumer onClose is not invoked after destroy()");
+	},
+);
+
 // ============================================================
 // Module: MessageBoxSequencer - getQueueDepth / clear
 // ============================================================

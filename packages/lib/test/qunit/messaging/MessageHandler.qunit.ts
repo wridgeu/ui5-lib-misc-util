@@ -1552,6 +1552,90 @@ QUnit.test("empty array is a no-op", (assert: Assert) => {
 	handler.destroy();
 });
 
+QUnit.test(
+	"showMessageView escapes braces in message text, description, title, and closeLabel",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Dialog.prototype, "open");
+		const handler = new MessageHandler();
+
+		handler.showMessageView(
+			[
+				makeMessage({
+					text: 'Invalid JSON {"id": 1}',
+					description: "Expected {0} at {2026-01-01}",
+				}),
+			],
+			{ title: "Errors {1}", closeLabel: "Dismiss {now}", groupName: "Group {A}" },
+		);
+
+		const dialog = internals(handler)._activeMessageViewDialog!;
+		assert.strictEqual(dialog.getTitle(), "Errors {1}", "dialog title preserves braces literally");
+		assert.strictEqual(
+			dialog.getButtons()[0]?.getText(),
+			"Dismiss {now}",
+			"close button preserves braces literally",
+		);
+		const mv = dialog.getContent()[0] as MessageView;
+		const item = mv.getItems()[0];
+		assert.strictEqual(
+			item.getTitle(),
+			'Invalid JSON {"id": 1}',
+			"item title preserves braces literally",
+		);
+		assert.strictEqual(
+			item.getDescription(),
+			"Expected {0} at {2026-01-01}",
+			"item description preserves braces literally",
+		);
+		assert.strictEqual(item.getGroupName(), "Group {A}", "groupName preserves braces literally");
+
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"showMessageView replacement clears active slot before invoking previous onClose",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Dialog.prototype, "open");
+		const handler = new MessageHandler();
+		let calls = 0;
+
+		handler.showMessageView([makeMessage({ text: "first" })], {
+			onClose: () => {
+				calls++;
+				assert.strictEqual(
+					internals(handler)._activeMessageViewDialog,
+					null,
+					"active dialog slot is cleared before previousOnClose runs",
+				);
+			},
+		});
+		handler.showMessageView([makeMessage({ text: "second" })]);
+
+		assert.strictEqual(calls, 1, "previous onClose invoked exactly once");
+		handler.destroy();
+	},
+);
+
+QUnit.test(
+	"public entry points are no-ops after destroy()",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const openStub = this.stub(Dialog.prototype, "open");
+		const handler = new MessageHandler();
+		const model = makeProcessor();
+		handler.destroy();
+
+		handler.showMessageView([makeMessage({ text: "late" })]);
+		handler.attachToModel(model);
+		assert.ok(openStub.notCalled, "showMessageView does not open after destroy");
+		assert.strictEqual(
+			internals(handler)._modelSubscriptions.size,
+			0,
+			"attachToModel does not subscribe after destroy",
+		);
+	},
+);
+
 QUnit.test("_getHardestSeverity returns Error when any message is Error", (assert: Assert) => {
 	const handler = new MessageHandler();
 

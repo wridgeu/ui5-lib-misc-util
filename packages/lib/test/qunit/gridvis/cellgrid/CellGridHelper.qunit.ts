@@ -101,6 +101,46 @@ QUnit.test("non-uniform tracks: variable track widths", (assert: Assert) => {
 	assert.strictEqual(r.column, 3, "x=200 → col 3");
 });
 
+QUnit.test(
+	"mapPhysicalToLogical inverts rotateCoordinates for multi-span items under all rotations",
+	(assert: Assert) => {
+		const maxCols = 4;
+		const maxRows = 3;
+		const cases: Array<{ col: number; row: number; colSpan: number; rowSpan: number }> = [
+			{ col: 1, row: 1, colSpan: 2, rowSpan: 1 },
+			{ col: 2, row: 1, colSpan: 2, rowSpan: 2 },
+			{ col: 1, row: 2, colSpan: 3, rowSpan: 2 },
+		];
+		for (const rotation of [0, 90, 180, 270] as const) {
+			for (const c of cases) {
+				const phys = CellGridHelper.rotateCoordinates(
+					c.col,
+					c.row,
+					c.colSpan,
+					c.rowSpan,
+					maxCols,
+					maxRows,
+					rotation,
+				);
+				const back = CellGridHelper.mapPhysicalToLogical(
+					phys.column,
+					phys.row,
+					maxCols,
+					maxRows,
+					rotation,
+					c.colSpan,
+					c.rowSpan,
+				);
+				assert.deepEqual(
+					back,
+					{ column: c.col, row: c.row },
+					`rot=${rotation} (${c.col},${c.row} ${c.colSpan}x${c.rowSpan}) round-trips`,
+				);
+			}
+		}
+	},
+);
+
 // ============================================================
 // Module: CellGridHelper - checkCollision
 // ============================================================

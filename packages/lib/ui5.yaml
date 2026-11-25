@@ -18,6 +18,7 @@ builder:
     - name: ui5-tooling-transpile-task
       afterTask: replaceVersion
       configuration:
+        failOnDtsErrors: true
         omitTSFromBuildResult: true
         transformTypeScript:
           allowDeclareFields: true

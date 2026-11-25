@@ -84,17 +84,19 @@ export function mapPhysicalToLogical(
 	maxColumns: number,
 	maxRows: number,
 	rotation: Rotation,
+	columnSpan = 1,
+	rowSpan = 1,
 ): { column: number; row: number } {
 	switch (rotation) {
 		case 90:
-			return { column: physicalRow, row: maxRows - physicalCol + 1 };
+			return { column: physicalRow, row: maxRows - physicalCol - rowSpan + 2 };
 		case 180:
 			return {
-				column: maxColumns - physicalCol + 1,
-				row: maxRows - physicalRow + 1,
+				column: maxColumns - physicalCol - columnSpan + 2,
+				row: maxRows - physicalRow - rowSpan + 2,
 			};
 		case 270:
-			return { column: maxColumns - physicalRow + 1, row: physicalCol };
+			return { column: maxColumns - physicalRow - columnSpan + 2, row: physicalCol };
 		default: // 0
 			return { column: physicalCol, row: physicalRow };
 	}
@@ -412,10 +414,10 @@ function _buildOccupancyBitmap(
 	for (const item of existingItems) {
 		if (excludeSet.has(item.getId())) continue;
 		const spans = item.getEffectiveSpans();
-		const ic = item.getColumn();
-		const ir = item.getRow();
-		const cMax = Math.min(ic + spans.columnSpan - 1, maxColumns);
-		const rMax = Math.min(ir + spans.rowSpan - 1, maxRows);
+		const ic = Math.max(1, item.getColumn());
+		const ir = Math.max(1, item.getRow());
+		const cMax = Math.min(item.getColumn() + spans.columnSpan - 1, maxColumns);
+		const rMax = Math.min(item.getRow() + spans.rowSpan - 1, maxRows);
 		for (let rr = ir; rr <= rMax; rr++) {
 			const rowBase = rr * stride;
 			for (let cc = ic; cc <= cMax; cc++) {
@@ -425,11 +427,13 @@ function _buildOccupancyBitmap(
 	}
 
 	for (const rect of extraBlockers) {
+		const rc = Math.max(1, rect.column);
+		const rrStart = Math.max(1, rect.row);
 		const cMax = Math.min(rect.column + rect.columnSpan - 1, maxColumns);
 		const rMax = Math.min(rect.row + rect.rowSpan - 1, maxRows);
-		for (let rr = rect.row; rr <= rMax; rr++) {
+		for (let rr = rrStart; rr <= rMax; rr++) {
 			const rowBase = rr * stride;
-			for (let cc = rect.column; cc <= cMax; cc++) {
+			for (let cc = rc; cc <= cMax; cc++) {
 				occupied[rowBase + cc] = 1;
 			}
 		}

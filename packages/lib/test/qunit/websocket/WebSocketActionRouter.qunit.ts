@@ -437,6 +437,28 @@ QUnit.test("empty PCP body yields undefined data", (assert: Assert) => {
 	}
 });
 
+QUnit.test(
+	"PCP frame without actionHeader does not fall through to plain JSON envelope parsing",
+	(assert: Assert) => {
+		const svc = new WebSocketService();
+		const router = new WebSocketActionRouter(svc);
+		try {
+			const handler = sinon.spy();
+			router.registerAction("SPOOFED", handler);
+			svcInternals(svc)._onMessage(
+				makeMessageEvent(svc, {
+					data: JSON.stringify({ action: "SPOOFED", data: { ok: true } }),
+					pcpFields: { otherHeader: "value" },
+				}),
+			);
+			assert.ok(handler.notCalled, "PCP frame missing actionHeader is ignored, not plain-parsed");
+		} finally {
+			router.destroy();
+			svc.destroy();
+		}
+	},
+);
+
 QUnit.test("scalar payloads round-trip through PCP body", (assert: Assert) => {
 	const svc = new WebSocketService();
 	const router = new WebSocketActionRouter(svc);

@@ -160,15 +160,22 @@ const isBoundTo = (overload: Overload, type: string): boolean =>
 	overload.$IsBound === true && overload.$Parameter?.[0]?.$Type === type;
 
 /**
- * Unwraps primitive and collection results from `{ value }`; everything else passes through
+ * Unwraps primitive, enum, and collection results from `{ value }`; everything else passes through
  * unchanged, including the `{}` that UI5 makes of an action's 204 to carry the ETag.
  */
-function resultOf(overload: Overload | undefined, data: unknown): unknown {
+async function resultOf(
+	meta: ODataMetaModel,
+	overload: Overload | undefined,
+	data: unknown,
+): Promise<unknown> {
 	const returnType = overload?.$ReturnType;
-	return returnType !== undefined &&
-		(returnType.$isCollection === true || returnType.$Type.startsWith("Edm."))
-		? (data as { value?: unknown } | undefined)?.value
-		: data;
+	if (returnType === undefined) return data;
+	const unwrapped =
+		returnType.$isCollection === true ||
+		returnType.$Type.startsWith("Edm.") ||
+		((await meta.requestObject("/" + returnType.$Type)) as { $kind?: string } | undefined)
+			?.$kind === "EnumType";
+	return unwrapped ? (data as { value?: unknown } | undefined)?.value : data;
 }
 
 /** Finds the one loaded operation named `name`, in any schema, that is bound to `type`. */
@@ -226,6 +233,8 @@ class ODataV4ModelHelper extends BaseObject {
 	private readonly _model: ODataModel;
 
 	private _pending = new Set<Pending>();
+
+	private _batchRejectors = new Set<() => void>();
 
 	private _destroyed = false;
 
@@ -470,7 +479,7 @@ class ODataV4ModelHelper extends BaseObject {
 				const rvc = await invoked;
 				// Read before destroy: destroying the binding also destroys the RVC.
 				const data: unknown = await (rvc ?? binding).requestObject();
-				return resultOf(resolved.overload, data);
+				return await resultOf(this._model.getMetaModel(), resolved.overload, data);
 			} finally {
 				// ponytail: an unsubmitted API-group invoke keeps its binding (and its queued request) until model destroy; track bindings per group if this matters.
 				binding.destroy();
@@ -544,23 +553,38 @@ class ODataV4ModelHelper extends BaseObject {
 	public async submitBatch(groupId: string): Promise<void> {
 		if (this._destroyed) throw destroyedError(`submitBatch ${groupId}`);
 		const calls = [...this._pending].filter((e) => e.groupId === groupId);
-		// Handled up front: destroy() may make us throw before allSettled attaches.
+		// Handled up front: destroy() or a whole-batch failure may make us throw before allSettled attaches.
 		for (const e of calls) e.promise.catch(() => {});
 		await Promise.all(calls.map((e) => e.queued));
 		if (this._destroyed) throw destroyedError(`submitBatch ${groupId}`);
-		const [batch, ...results] = await Promise.allSettled([
+
+		let rejectOnDestroy: (() => void) | undefined;
+		const destroyRace = new Promise<never>((_resolve, reject) => {
+			rejectOnDestroy = () => reject(destroyedError(`submitBatch ${groupId}`));
+			this._batchRejectors.add(rejectOnDestroy);
+		});
+		destroyRace.catch(() => {});
+
+		try {
 			// The async wrapper turns a sync throw ($direct, invalid id) into a rejection.
-			(async () => this._model.submitBatch(groupId))(),
-			...calls.map((e) => e.promise),
-		]);
-		if (this._destroyed) throw destroyedError(`submitBatch ${groupId}`);
-		if (batch.status === "rejected") throw batch.reason;
-		const errors = results.flatMap((r) => (r.status === "rejected" ? [r.reason] : []));
-		if (errors.length) {
-			throw new AggregateError(
-				errors,
-				`ODataV4ModelHelper.submitBatch: ${errors.length} of ${calls.length} calls in group ${groupId} failed`,
-			);
+			// Await the batch first (raced against destroy) so a model.submitBatch failure
+			// rejects immediately even if UI5 never settled the parked calls.
+			await Promise.race([(async () => this._model.submitBatch(groupId))(), destroyRace]);
+			if (this._destroyed) throw destroyedError(`submitBatch ${groupId}`);
+			const results = await Promise.race([
+				Promise.allSettled(calls.map((e) => e.promise)),
+				destroyRace,
+			]);
+			if (this._destroyed) throw destroyedError(`submitBatch ${groupId}`);
+			const errors = results.flatMap((r) => (r.status === "rejected" ? [r.reason] : []));
+			if (errors.length) {
+				throw new AggregateError(
+					errors,
+					`ODataV4ModelHelper.submitBatch: ${errors.length} of ${calls.length} calls in group ${groupId} failed`,
+				);
+			}
+		} finally {
+			if (rejectOnDestroy) this._batchRejectors.delete(rejectOnDestroy);
 		}
 	}
 
@@ -578,6 +602,9 @@ class ODataV4ModelHelper extends BaseObject {
 			entry.markQueued();
 			entry.reject(destroyedError(entry.label));
 		}
+		const batchRejectors = [...this._batchRejectors];
+		this._batchRejectors.clear();
+		for (const rejectBatch of batchRejectors) rejectBatch();
 		super.destroy();
 	}
 }

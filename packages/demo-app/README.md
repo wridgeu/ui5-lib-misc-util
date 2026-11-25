@@ -39,7 +39,7 @@ The mockserver-backed scenarios (OData V2 and V4 EWM handling-unit services), we
 
 Demo view and controller texts live in [`webapp/i18n/i18n.properties`](webapp/i18n/i18n.properties) and are bound as `{i18n>...}` keys or read through the bundle. The snippets below show the literal text where that reads better.
 
-Pages show the native busy indicator, after a 200 ms delay, while a route loads (see `controller/App.controller.ts`), and the Dialog, ODataPromisifier, WebSocketDemo and GridvisCellGridV4 pages announce results that appear outside the user's focus to screen readers through `InvisibleMessage` (`BaseController.announce`). Navigation: the `Overview` landing page tiles route to each demo view. The three OData views (`MessagingOData`, `ODataPromisifier`, `GridvisCellGridV4`) are backed by the fe-mockserver services under `webapp/mockdata/{v2,v4,v4-hu}/`.
+Pages show the native busy indicator, after a 200 ms delay, while a route loads (see `controller/App.controller.ts`), and the Dialog, ODataPromisifier, WebSocketDemo and GridvisCellGridV4 pages announce results that appear outside the user's focus to screen readers through `InvisibleMessage` (`BaseController.announce`). Navigation: the `Overview` landing page tiles route to each demo view. The four OData views (`MessagingOData`, `ODataPromisifier`, `GridvisCellGridV4`, `GridvisCellGridNesting`) are backed by the fe-mockserver services under `webapp/mockdata/{v2,v2-hu,v4,v4-hu}/`.
 
 ---
 
@@ -415,7 +415,7 @@ this.getOwnerComponent()
 		title: "Inherited model via configure",
 		content: () =>
 			new Text({
-				text: "{product>label}, stock: {product>stock}",
+				text: "{product>/label}, stock: {product>/stock}",
 			}),
 		configure: (overlay) => {
 			overlay.setModel(model, "product");
@@ -746,7 +746,7 @@ Both observers can coexist on the same connection: a router-handled `PONG` frame
 
 ### Recipe: failing-endpoint simulator
 
-The wsmock middleware exposes `/ws/notifications-broken`, a route whose handler `terminate()`s immediately on connect. With the demo's reduced retry settings (`{ initialDelay: 300, maxDelay: 1500, maxAttempts: 3, maxJitter: 200 }` passed to `new WebSocketService(...)`), connecting to that endpoint exhausts the retry strategy in ~3-5 seconds and surfaces `retryMaxAttemptsReached`. The Reconnect button in the demo view is enabled in the exhausted state and calls `setupConnection()` on the current URL once more. Exhaustion is sticky: `RetryStrategy` does not reset itself when it fires `maxAttemptsReached`, and the counter re-arms only through `close()` or a connection that stays open for `stabilityThreshold` ms. Against the broken endpoint the Reconnect attempt therefore closes again without scheduling a retry.
+The wsmock middleware exposes `/ws/notifications-broken`, a route whose handler `terminate()`s immediately on connect. With the demo's reduced retry settings (`{ initialDelay: 300, maxDelay: 1500, maxAttempts: 3, maxJitter: 200 }` passed to `new WebSocketService(...)`), connecting to that endpoint exhausts the retry strategy in ~3-5 seconds and surfaces `retryMaxAttemptsReached`. The Reconnect button in the demo view is enabled in the exhausted state and calls `_connect()` (`close()` followed by `setupConnection()`), which re-arms the retry strategy and starts a fresh retry cycle against the current URL. (External `setupConnection()` calls also reset the retry strategy.)
 
 ```ts
 // Demo Component instantiates the service with reduced settings so the
@@ -2155,6 +2155,7 @@ public onPatchCompleted(event: ODataContextBinding$PatchCompletedEvent): void {
     const success = event.getParameter("success") === true;
     const pending = this._pendingPatches;
     this._pendingPatches = [];
+    if (!pending.length) return;
     for (const entry of pending) {
         this._log({ ...entry, status: success ? "OK" : "ERR" });
     }
@@ -2244,11 +2245,9 @@ The remaining mapping (`HandlingUnitTypeOfContent`, `HandlingUnitNestedExternalI
 
 ### Wrapping and sizing
 
-`width="38rem"` fits the demo's four-column layout: four cells at `cellWidth="9rem"` plus three inter-cell gaps at `gap="0.4rem"` plus minor outer padding. Adjust proportionally when changing `columns` or `cellWidth`.
+`width="100%"` lets the grid fill its container while each cell track sizes to `cellWidth="9rem"` with `gap="0.4rem"`. For fixed-scale warehouse rack layouts, set an explicit `width` (such as `38rem` for four `9rem` cells plus gaps); for fluid columns that stretch with the viewport, combine `width="100%"` with a relative `cellWidth` such as `1fr` or `minmax(7rem, 1fr)`.
 
 `cellHeight="6.5rem"` fits two lines of text (HU ID or material number, weight or quantity). Shorter cells clip the subtitle; taller cells add whitespace.
-
-For responsive layouts where the grid must fit a variable-width container, set `width="100%"` and use a `columns`-relative `cellWidth` such as `1fr` or `minmax(7rem, 1fr)`. The fixed width in the demo is intentional: physical-grid representations of warehouse layouts are typically rendered at a fixed scale so operators can map screen positions to real rack positions.
 
 ---
 

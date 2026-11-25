@@ -68,6 +68,7 @@ export default class RetryStrategy extends EventProvider {
 		this._attempts++;
 
 		if (this._attempts > this._maxAttempts) {
+			this.cancel();
 			this.fireEvent("maxAttemptsReached", { attempts: this._attempts - 1 });
 			return false;
 		}

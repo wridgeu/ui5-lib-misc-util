@@ -271,7 +271,7 @@ export default class CompartmentGrid extends Control {
 	 * event target, fires `itemPress` with the preventDefault-aware
 	 * payload, and updates `selectedKey` if the default is not prevented.
 	 */
-	private _activateItemFromEvent(event: jQuery.Event): void {
+	private _activateItemFromEvent(event: jQuery.Event & MarkedEvent): void {
 		const target = event.target as HTMLElement | null;
 		if (!target) return;
 		const itemEl = target.closest("[data-compartmentgrid-key]") as HTMLElement | null;
@@ -280,6 +280,7 @@ export default class CompartmentGrid extends Control {
 		if (!key) return;
 		const item = this.getItems().find((s) => s.getKey() === key);
 		if (!item) return;
+		event.setMarked?.();
 		this._activateItem(item);
 	}
 

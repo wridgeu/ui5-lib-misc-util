@@ -448,6 +448,22 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"set() and force() are no-ops after destroy()",
+	function (this: FakeClockContext, assert: Assert) {
+		const el = makeMockElement("late");
+		const mockView: MockView = { byId: () => el };
+		const handler = new FocusHandler(asView(mockView));
+		handler.destroy();
+
+		handler.set("late", { delay: 10 });
+		this.clock.tick(20);
+		handler.force("late");
+
+		assertNotFocused(assert, el, "destroyed FocusHandler never focuses elements");
+	},
+);
+
 // ============================================================
 // Module: FocusHandler - defer until element is focusable
 // ============================================================

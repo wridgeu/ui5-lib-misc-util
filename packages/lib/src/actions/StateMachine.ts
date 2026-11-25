@@ -23,13 +23,25 @@ export type StateMachine<Step extends string, Event extends string> = Record<
 	Partial<Record<Event, Step>>
 >;
 
+function lookup<Step extends string, Event extends string>(
+	machine: StateMachine<Step, Event>,
+	step: Step,
+	event: Event,
+): Step | undefined {
+	if (!Object.hasOwn(machine, step)) return undefined;
+	const transitions = machine[step];
+	return transitions !== undefined && Object.hasOwn(transitions, event)
+		? transitions[event]
+		: undefined;
+}
+
 /** Whether `step` accepts `event`. */
 export function can<Step extends string, Event extends string>(
 	machine: StateMachine<Step, Event>,
 	step: Step,
 	event: Event,
 ): boolean {
-	return machine[step]?.[event] !== undefined;
+	return lookup(machine, step, event) !== undefined;
 }
 
 /** The step `event` leads to from `step`. Throws when the step does not accept the event. */
@@ -38,7 +50,7 @@ export function next<Step extends string, Event extends string>(
 	step: Step,
 	event: Event,
 ): Step {
-	const target = machine[step]?.[event];
+	const target = lookup(machine, step, event);
 	if (target === undefined)
 		throw new Error(`StateMachine: step "${step}" does not accept "${event}"`);
 	return target;

@@ -2,7 +2,7 @@
 
 Applied automatically via [`patch-package`](https://github.com/ds300/patch-package) on `npm install` (see `postinstall` in root `package.json`).
 
-## @ui5/ts-interface-generator+0.11.2
+## @ui5/ts-interface-generator+0.12.0
 
 ### Problem
 

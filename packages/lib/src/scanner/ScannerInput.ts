@@ -36,6 +36,13 @@ export type ScannerInputParser = (rawValue: string) => string;
  * @since 0.1.0
  */
 export default class ScannerInput extends InputBase {
+	// The following three lines were generated and should remain as-is to make TypeScript aware of the constructor signatures
+	constructor(idOrSettings?: string | $ScannerInputSettings);
+	constructor(id?: string, settings?: $ScannerInputSettings);
+	constructor(id?: string, settings?: $ScannerInputSettings) {
+		super(id, settings);
+	}
+
 	static readonly metadata: MetadataOptions = {
 		library: "ui5.misc.util",
 		properties: {
@@ -165,12 +172,13 @@ export default class ScannerInput extends InputBase {
 	}
 
 	private _commit(rawValue: string): void {
+		if (this.isDestroyed() || !this.getEnabled() || !this.getEditable()) return;
 		const parsedValue = this._resolveParsed(rawValue);
 		if (parsedValue !== rawValue) {
 			this.setValue(parsedValue);
 		}
 		this.fireSubmit({ value: parsedValue, rawValue });
-		if (this.getClearOnSubmit()) {
+		if (!this.isDestroyed() && this.getClearOnSubmit()) {
 			this.setValue("");
 		}
 	}

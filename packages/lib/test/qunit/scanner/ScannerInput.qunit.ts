@@ -292,6 +292,53 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"clearOnSubmit=true skips setValue('') if submit handler destroys the control",
+	async (assert: Assert) => {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const ctrl = new ScannerInput({
+			value: "SCAN-DESTROY",
+			clearOnSubmit: true,
+			submit: () => {
+				ctrl.destroy();
+			},
+		});
+		await renderInto(ctrl, host);
+		fireEnter(ctrl);
+		assert.ok(ctrl.isDestroyed(), "control was destroyed by submit handler");
+		assert.strictEqual(
+			ctrl.getValue(),
+			"SCAN-DESTROY",
+			"clearOnSubmit did not call setValue('') on the destroyed control",
+		);
+		host.remove();
+	},
+);
+
+QUnit.test(
+	"debounced commit skips firing submit if control was disabled during debounce window",
+	async (assert: Assert) => {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		let fired = false;
+		const ctrl = new ScannerInput({
+			value: "SCAN-LATE",
+			debounceMs: 25,
+			submit: () => {
+				fired = true;
+			},
+		});
+		await renderInto(ctrl, host);
+		fireEnter(ctrl);
+		ctrl.setEnabled(false);
+		await new Promise((resolve) => setTimeout(resolve, 60));
+		assert.strictEqual(fired, false, "submit did not fire after control was disabled");
+		ctrl.destroy();
+		host.remove();
+	},
+);
+
 QUnit.module("ScannerInput - renderer");
 
 async function placeInto(ctrl: ScannerInput, parent: HTMLElement): Promise<HTMLInputElement> {

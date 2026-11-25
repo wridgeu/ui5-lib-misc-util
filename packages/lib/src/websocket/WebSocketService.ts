@@ -165,6 +165,7 @@ export default class WebSocketService extends EventProvider {
 	private _heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 	private _watchdogTimer: ReturnType<typeof setTimeout> | null = null;
 	private _watchdogExpired = false;
+	private _retrying = false;
 
 	/**
 	 * @param settings - Optional overrides for the WebSocket service and its
@@ -236,6 +237,12 @@ export default class WebSocketService extends EventProvider {
 			return;
 		}
 
+		// An external setupConnection() call starts a fresh connection lifecycle:
+		// cancel any pending retry timer and clear sticky exhaustion / backoff.
+		if (!this._retrying) {
+			this._retryStrategy.reset();
+		}
+
 		this._closed = false;
 		this._connectionUrl = url;
 		this._usePCP = usePCP ?? false;
@@ -263,7 +270,12 @@ export default class WebSocketService extends EventProvider {
 				// Consumer may have opened a fresh socket during the retry
 				// window; do not replace it.
 				if (this._socket !== null) return;
-				this.setupConnection(this._connectionUrl, this._usePCP);
+				this._retrying = true;
+				try {
+					this.setupConnection(this._connectionUrl, this._usePCP);
+				} finally {
+					this._retrying = false;
+				}
 			});
 			return;
 		}
@@ -615,7 +627,12 @@ export default class WebSocketService extends EventProvider {
 				// Same guard as the catch-path retry.
 				if (this._socket !== null) return;
 				logger.info("WebSocketService: reconnect attempt");
-				this.setupConnection(this._connectionUrl, this._usePCP);
+				this._retrying = true;
+				try {
+					this.setupConnection(this._connectionUrl, this._usePCP);
+				} finally {
+					this._retrying = false;
+				}
 			});
 		}
 	}
@@ -671,7 +688,7 @@ export default class WebSocketService extends EventProvider {
 	 * the timer never appears.
 	 */
 	private _resetWatchdog(): void {
-		if (this._heartbeatInterval === 0) return;
+		if (this._heartbeatInterval === 0 || this._watchdogExpired) return;
 		if (this._watchdogTimer !== null) {
 			clearTimeout(this._watchdogTimer);
 		}

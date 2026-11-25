@@ -488,7 +488,7 @@ Throws if `owner` cannot be derived and is not provided.
 
 ### messaging
 
-> API reference below. For consumer recipes (display-mode routing, convenience methods, i18n-aware call sites, `addMessage` / `clearMessages` persistence, `confirm` with index-based `onClose`) see [demo-app README § messaging](../demo-app/README.md#messaging). The `attachToModel` / dispatcher / custom parser / Layer C flows pair with the [odata](../demo-app/README.md#odata) demo.
+> API reference below. For consumer recipes (display-mode routing, convenience methods, i18n-aware call sites, `addMessage` / `clearMessages` persistence, `confirm` with index-based `onClose`) see [demo-app README § messaging](../demo-app/README.md#messaging). The `attachToModel` / dispatcher / Layer C flows pair with the [odata](../demo-app/README.md#odata) demo.
 
 Centralized, component-scoped message handling with display mode control, HTTP error categorization, and integration with UI5's global `MessageModel`. `MessageHandler` is itself a `sap.ui.core.message.MessageProcessor`: it registers with `sap/ui/core/Messaging` on construction and tags every message it produces with `processor: this`, the same pattern UI5's own producers (`ControlMessageProcessor`, V2 / V4 `ODataModel`) follow. Destroying the handler unregisters that scope automatically and drops every message scoped to it.
 
@@ -924,7 +924,7 @@ Without the router, put the same body in a `service.attachMessage` listener and 
 
 ### odata
 
-> API reference below. For consumer recipes (promisified V2 CRUD against a mockserver, `callFunction` with a parent-LOCK rejection path, V4 reads with a composite key, a V4 list with a filter, V4 bound actions with key and parameters, a V4 batch with `AggregateError`, dispatcher-into-DialogManager, custom `ODataMessageParser` for non-standard headers, V2/V4 Layer C synthesis, `ControlMessageProcessor` client-side validation) see [demo-app README § odata](../demo-app/README.md#odata).
+> API reference below. For consumer recipes (promisified V2 CRUD against a mockserver, `callFunction` with a parent-LOCK rejection path, V4 reads with a composite key, a V4 list with a filter, V4 bound actions with key and parameters, a V4 batch with `AggregateError`, dispatcher-into-DialogManager, V2 `bindableResponseHeaders`, V2/V4 Layer C synthesis, `ControlMessageProcessor` client-side validation) see [demo-app README § odata](../demo-app/README.md#odata).
 
 `ODataV2ModelPromisifier` is a Promise-based wrapper for the OData V2 model's callback-based API. For OData V4 models, use [`ODataV4ModelHelper`](#odatav4modelhelper) from the same module. To refresh bindings from WebSocket push events, see [websocket § Bridging push events to OData bindings](#bridging-push-events-to-odata-bindings).
 
@@ -2437,11 +2437,11 @@ Fully qualified name: `ui5.misc.util.gridvis.compartmentgrid.StartCorner`.
 
 `selectedKey` is the single source of truth for the selection state.
 
-- Two-way bindable. Setting it programmatically (for example when EWM publishes a pick-target HU identifier) rerenders the matching compartment with the `ui5MiscUtilCompartmentGridItem--selected` class and `aria-selected="true"`.
+- Two-way bindable. Setting it programmatically (for example when EWM publishes a pick-target HU identifier) updates the matching compartment in place (suppressing rerendering) with the `ui5MiscUtilCompartmentGridItem--selected` class and `aria-current="true"`.
 - Clicking, tapping, or activating a compartment via keyboard fires `itemPress` with payload `{ item: CompartmentGridItem, key: string, previousSelectedKey: string, selectionChanged: boolean }`.
 - The default action of `itemPress` assigns the pressed compartment's `key` to `selectedKey`. Consumers can call `event.preventDefault()` inside the handler to veto the assignment, which keeps `selectedKey` at its previous value.
 - Pressing the already-selected compartment toggles the selection off: `selectedKey` returns to the empty string. The event fires with `selectionChanged: true` and `key === previousSelectedKey`; the cleared state is what `selectedKey` holds after the default action runs.
-- Setting `selectedKey` to a value that no current compartment matches is silent: the stored value is kept and no compartment receives the selected class or `aria-selected`. This supports late-binding scenarios where the target key is known before the compartment data arrives.
+- Setting `selectedKey` to a value that no current compartment matches is silent: the stored value is kept and no compartment receives the selected class or `aria-current`. This supports late-binding scenarios where the target key is known before the compartment data arrives.
 - Empty placeholder cells are not focusable and do not fire `itemPress`.
 
 #### Keyboard and ARIA
@@ -2463,13 +2463,13 @@ Arrow navigation is span-aware: from a spanning compartment, ArrowRight targets 
 
 ARIA roles:
 
-| Element           | Role       | Attributes                                                                                                                                                                                                                        |
-| ----------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Outer wrapper     | none       | Pure layout box for header + shell. No role, no ARIA attributes.                                                                                                                                                                  |
-| Shell             | `region`   | Only when a label source is present (internal header via `title` or the `header` aggregation, or the `ariaLabelledBy` association). `aria-labelledby` points at the internal header id and appends `ariaLabelledBy` consumer ids. |
-| Grid container    | `list`     | Matches the `sap.f.GridContainer` precedent; the APG grid pattern does not model spanning compartments in a free-form CSS Grid layout.                                                                                            |
-| Compartment cell  | `listitem` | `aria-posinset` and `aria-setsize`; `aria-selected="true"` on the currently selected compartment.                                                                                                                                 |
-| Empty placeholder | none       | `aria-hidden="true"`; skipped by screen readers and not counted toward `posinset` / `setsize`.                                                                                                                                    |
+| Element           | Role       | Attributes                                                                                                                                                                                                                                               |
+| ----------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Outer wrapper     | none       | Pure layout box for header + shell. No role, no ARIA attributes.                                                                                                                                                                                         |
+| Shell             | `region`   | Only when a label source is present (internal header via `title` or the `header` aggregation, the `ariaLabelledBy` association, or a referencing `<Label labelFor>`). `aria-labelledby` points at the internal header id and appends external label ids. |
+| Grid container    | `list`     | Matches the `sap.f.GridContainer` precedent; the APG grid pattern does not model spanning compartments in a free-form CSS Grid layout.                                                                                                                   |
+| Compartment cell  | `listitem` | `aria-posinset` and `aria-setsize`; `aria-current="true"` on the currently selected compartment.                                                                                                                                                         |
+| Empty placeholder | none       | `aria-hidden="true"`; skipped by screen readers and not counted toward `posinset` / `setsize`.                                                                                                                                                           |
 
 Aggregation-content contract for the `header` slot: at least one child must contribute to the accessible name (visible text, `tooltip`, `alt`) so the region's `aria-labelledby` resolves to a non-empty string. A header filled with decorative-only icons produces an unnamed region landmark, which screen readers typically drop from the landmarks list.
 
@@ -2627,13 +2627,32 @@ Methods:
 
 #### Engine overview: Adaptive Track Redistribution (ATR)
 
-Layout runs in three phases before rendering:
+`GridEngine` (`ui5/misc/util/gridvis/dynamicgrid/GridEngine`) is a pure, deterministic layout engine that runs in three phases before rendering, backed by a flat `Uint8Array` cell bitmask (`(row - 1) * maxCols + (col - 1)`) with zero dynamic-key object lookups:
 
-- **Phase 0: Validation.** Items whose `gridX` / `gridY` are not integers in `[1, maxCols]` / `[1, maxRows]` are rejected, as are present items overlapping an already-claimed cell and absent items overlapping a prior absent item. Each rejection logs a `Log.warning`, and the rejected item gets `layout: null` and `redistributed: false`. Only spans overflowing the grid are clamped, to the remaining tracks.
-- **Phase 1: Vertical redistribution, per-column.** For each column, absent cells yield their row height to remaining cells of the same column. Items with `fillDirection` `"None"` or `"Row"` act as barriers that stop vertical propagation.
-- **Phase 2: Horizontal redistribution, per-row.** For each row, absent cells yield their column width to remaining cells of the same row. Items with `fillDirection` `"None"` or `"Column"` act as barriers. `fillScope` decides the reach: `"All"` redistributes across the entire row, `"Neighbors"` only to immediate neighbours. The scope applies per row, not per gap: one `"Neighbors"` gap switches every gap in its row, explicit `"All"` gaps included, to neighbours distribution. A row containing a `spanY > 1` cell, or crossed by one from above, ignores `"Neighbors"` and uses `"All"`.
+```text
+EngineItem[]
+   │
+   ▼  Phase 0: Validate & index
+   │  • Reject invalid grid dims (> MAX_GRID_CELLS = 10,000, <= 0, non-integer)
+   │  • Reject out-of-range / overlapping items; floor & clamp spans; allowlist fillDirection/fillScope
+   ▼  Phase 1: Vertical column ATR (per column)
+   │  • Split runs around "None"/"Row" barriers and rigid spanX > 1 anchors
+   │  • Distribute height proportionally to spanY; write moved cells to customY
+   ▼  Coverage Bridge
+   │  • Mark tracks covered by customY; flag blocked column gaps unabsorbed
+   ▼  Phase 2: Horizontal row ATR (per row)
+   │  • Single pass gathers spacers, missing columns, and row-wide fillScope
+   │  • Place naturally, Neighbors-spread (O(maxCols)), or All-spread around anchors/spacers
+   │  • Sweep sorted intervals to flag uncovered row gaps unabsorbed
+   ▼
+EngineRect[]  (1:1 in input order; layout in [0, 100]% or null)
+```
 
-These suites pin the engine's behaviour: the snapshot fixture at [`test/qunit/gridvis/dynamicgrid/fixtures/engine-snapshots.ts`](./test/qunit/gridvis/dynamicgrid/fixtures/engine-snapshots.ts) records expected layouts for representative inputs, [`GridEngine.behavior.qunit.ts`](./test/qunit/gridvis/dynamicgrid/GridEngine.behavior.qunit.ts) covers individual rules, and [`GridEngine.fuzz.qunit.ts`](./test/qunit/gridvis/dynamicgrid/GridEngine.fuzz.qunit.ts) checks layout invariants on random grids.
+- **Phase 0: Validation & safety guards.** Grids with non-integer/non-positive dimensions or `maxCols * maxRows > MAX_GRID_CELLS` (`10_000`) bail safely with unplaced rects and a `Log.warning` to prevent unbounded memory allocation on untrusted inputs. Items whose `gridX` / `gridY` are not integers in `[1, maxCols]` / `[1, maxRows]` are rejected, as are present items overlapping an already-claimed cell and absent items overlapping a prior absent item. Fractional or overflowing spans are floored and clamped to the remaining tracks; unknown runtime `fillDirection` / `fillScope` values fall back to `"Row"` / `"All"` with a warning.
+- **Phase 1: Vertical redistribution, per-column.** For each column, absent `"Column"` cells yield their row height to remaining single-column cells of the same column. `"None"` / `"Row"` gaps and rigid `spanX > 1` cells act as spacers that isolate vertical segments.
+- **Phase 2: Horizontal redistribution, per-row.** For each row, absent `"Row"` cells yield their column width to remaining cells of the same row. `"None"` gaps, Phase-1-covered columns, unabsorbed column gaps, and `spanY > 1` anchors act as barriers. `fillScope` decides the reach: `"All"` redistributes proportionally across each barrier-bounded segment, `"Neighbors"` only to immediate left/right neighbours. The scope applies per row: one `"Neighbors"` gap switches every gap in its row to neighbours distribution unless a `spanY > 1` cell sits in or crosses the row.
+
+See the module header of [`GridEngine.ts`](./src/gridvis/dynamicgrid/GridEngine.ts) for visual layout examples (A–H) and per-phase ASCII diagrams. These suites pin the engine's behaviour: the snapshot fixture at [`test/qunit/gridvis/dynamicgrid/fixtures/engine-snapshots.ts`](./test/qunit/gridvis/dynamicgrid/fixtures/engine-snapshots.ts) records expected layouts for representative inputs, [`GridEngine.behavior.qunit.ts`](./test/qunit/gridvis/dynamicgrid/GridEngine.behavior.qunit.ts) covers individual rules, [`GridEngine.validation.qunit.ts`](./test/qunit/gridvis/dynamicgrid/GridEngine.validation.qunit.ts) covers input guards and bounds, and [`GridEngine.fuzz.qunit.ts`](./test/qunit/gridvis/dynamicgrid/GridEngine.fuzz.qunit.ts) checks layout invariants on random grids.
 
 #### Styling contract
 
@@ -2967,14 +2986,14 @@ The `gridvis` controls accept inputs that can violate their own structural rules
 
 Sites that surface drift through `Log.warning`:
 
-| Control                                       | Component logger                                        | Trigger                                                                                                                                                              | Degradation                                                                                         |
-| --------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `CellGrid`                                    | `ui5.misc.util.gridvis.cellgrid.CellGrid`               | Item span overflow, or an item anchor (`column` / `row`) past the explicit tracks of its frame, at render time.                                                      | Anchor clamped to the last track and span clamped to the largest fitting size; item data preserved. |
-| `BasicCellGrid`                               | `ui5.misc.util.gridvis.basiccellgrid.BasicCellGrid`     | Item span overflow, or an item anchor (`column` / `row`) past the explicit tracks, at render time.                                                                   | Anchor clamped to the last track and span clamped to the largest fitting size; item data preserved. |
-| `CompartmentGrid` (`CompartmentGridRenderer`) | `ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid` | Item `logPos` outside 11..99 or with column 0 (multiples of 10).                                                                                                     | Compartment dropped from rendering.                                                                 |
-| `CompartmentGrid` (`CompartmentGridRenderer`) | `ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid` | Item `logPos` resolves to a row/column past `columns` / `rows`.                                                                                                      | Compartment dropped from rendering.                                                                 |
-| `CompartmentGrid` (`CompartmentGridRenderer`) | `ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid` | Item overlaps any prior item.                                                                                                                                        | Both render; later in DOM order wins.                                                               |
-| `DynamicGrid` (`GridEngine`)                  | `ui5.misc.util.gridvis.dynamicgrid.GridEngine`          | Item position outside `[1, maxCols]` / `[1, maxRows]`, or an item overlapping an earlier claim (present item on a claimed cell, absent item on a prior absent item). | Item rejected from layout.                                                                          |
+| Control                                       | Component logger                                        | Trigger                                                                                                                                                                                           | Degradation                                                                                                                                |
+| --------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `CellGrid`                                    | `ui5.misc.util.gridvis.cellgrid.CellGrid`               | Item span overflow, or an item anchor (`column` / `row`) past the explicit tracks of its frame, at render time.                                                                                   | Anchor clamped to the last track and span clamped to the largest fitting size; item data preserved.                                        |
+| `BasicCellGrid`                               | `ui5.misc.util.gridvis.basiccellgrid.BasicCellGrid`     | Item span overflow, or an item anchor (`column` / `row`) past the explicit tracks, at render time.                                                                                                | Anchor clamped to the last track and span clamped to the largest fitting size; item data preserved.                                        |
+| `CompartmentGrid` (`CompartmentGridRenderer`) | `ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid` | Item `logPos` outside 11..99 or with column 0 (multiples of 10).                                                                                                                                  | Compartment dropped from rendering.                                                                                                        |
+| `CompartmentGrid` (`CompartmentGridRenderer`) | `ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid` | Item `logPos` resolves to a row/column past `columns` / `rows`.                                                                                                                                   | Compartment dropped from rendering.                                                                                                        |
+| `CompartmentGrid` (`CompartmentGridRenderer`) | `ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid` | Item overlaps any prior item.                                                                                                                                                                     | Both render; later in DOM order wins.                                                                                                      |
+| `DynamicGrid` (`GridEngine`)                  | `ui5.misc.util.gridvis.dynamicgrid.GridEngine`          | Grid size exceeding `MAX_GRID_CELLS` (`10_000`), item position outside `[1, maxCols]` / `[1, maxRows]`, overlapping claim, fractional/overflowing span, or invalid `fillDirection` / `fillScope`. | Oversized grids skip layout; invalid/overlapping items are rejected; spans floor/clamp; unknown fill hints fall back to `"Row"` / `"All"`. |
 
 Consumer responsibility is to validate at the data layer before assigning to the control's aggregations. The patterns the library already documents apply directly:
 
@@ -2988,7 +3007,7 @@ The library does not promise an event-driven validation API. Drift is a backend 
 
 ### Data binding hazards
 
-`CellGrid` (when `dragDropAutoUpdate="true"`, the default) and `BasicCellGrid` (always) commit a successful drop by calling `setColumn` / `setRow` (and `setColumnSpan` / `setRowSpan` for `CellGrid` resize) imperatively on the affected items. With a `TwoWay` binding to an OData V2 or V4 model, those setters propagate to the model and queue a PATCH on the next `submitChanges` (or auto-submit) cycle. The PATCH fires before any server confirmation, so the model briefly diverges from the server: a refresh that lands while the request is in flight rolls the user's drop back; an outright server reject leaves the optimistic move stranded.
+`CellGrid` and `BasicCellGrid` (when `dragDropAutoUpdate="true"`, the default on both) commit a successful drop by calling `setColumn` / `setRow` (and `setColumnSpan` / `setRowSpan` for `CellGrid` resize) imperatively on the affected items. With a `TwoWay` binding to an OData V2 or V4 model, those setters propagate to the model and queue a PATCH on the next `submitChanges` (or auto-submit) cycle. The PATCH fires before any server confirmation, so the model briefly diverges from the server: a refresh that lands while the request is in flight rolls the user's drop back; an outright server reject leaves the optimistic move stranded.
 
 The recommended pattern for server-confirmed flows on `CellGrid`:
 

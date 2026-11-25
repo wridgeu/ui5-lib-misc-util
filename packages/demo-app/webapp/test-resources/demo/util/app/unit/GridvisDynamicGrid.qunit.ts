@@ -269,6 +269,24 @@ QUnit.test(
 	},
 );
 
+QUnit.test(
+	"onReset clears /stash so growing the grid does not resurrect stashed items",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, model } = stubController(this, grid());
+		model.setProperty("/columns", 3);
+		controller.onDimChange();
+		assert.ok((model.getProperty("/stash") as Item[]).length > 0, "stash populated on shrink");
+
+		controller.onReset();
+		assert.deepEqual(model.getProperty("/stash"), [], "onReset clears /stash");
+
+		model.setProperty("/columns", 6);
+		controller.onDimChange();
+		assert.deepEqual(model.getProperty("/items"), [], "no stale stashed items resurrected");
+		controller.destroy();
+	},
+);
+
 QUnit.module("GridvisDynamicGrid - selection");
 
 QUnit.test(
