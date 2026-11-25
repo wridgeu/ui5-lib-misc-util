@@ -26,6 +26,12 @@ export default {
 		module: "./{name}.qunit",
 	},
 	tests: {
+		"actions/ActionState": {
+			title: "QUnit Tests for ui5.misc.util.actions.ActionState",
+		},
+		"actions/StateMachine": {
+			title: "QUnit Tests for ui5.misc.util.actions.StateMachine",
+		},
 		"dialog/AbstractDialogController": {
 			title: "QUnit Tests for ui5.misc.util.dialog.AbstractDialogController",
 		},

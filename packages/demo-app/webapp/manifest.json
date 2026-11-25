@@ -91,6 +91,13 @@
 				}
 			]
 		},
+		"commands": {
+			"OpenHu": { "shortcut": "Shift+F7" },
+			"PackItem": { "shortcut": "F8" },
+			"WeighHu": { "shortcut": "F9" },
+			"CloseHu": { "shortcut": "Ctrl+Enter" },
+			"PrintLabel": { "shortcut": "Ctrl+P" }
+		},
 		"rootView": {
 			"viewName": "demo.util.app.view.App",
 			"type": "XML",
@@ -224,6 +231,11 @@
 					"target": "focus"
 				},
 				{
+					"name": "actions",
+					"pattern": "actions",
+					"target": "actions"
+				},
+				{
 					"name": "messagingOData",
 					"pattern": "messaging-odata",
 					"target": "messagingOData"
@@ -296,6 +308,10 @@
 				},
 				"focus": {
 					"name": "Focus",
+					"level": 2
+				},
+				"actions": {
+					"name": "Actions",
 					"level": 2
 				},
 				"messagingOData": {

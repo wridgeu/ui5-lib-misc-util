@@ -61,7 +61,7 @@ note: <one-line> # optional, including post-shipping retrospective
 
 npm workspaces monorepo:
 
-- `packages/lib`: published library `ui5.misc.util` (npm: `ui5-lib-misc-util`). Modules under `packages/lib/src/<module>/` (`dialog`, `messaging`, `messageBoxSequencer`, `websocket`, `odata`, `focus`, `scanner`, `gridvis/cellgrid`, `gridvis/basiccellgrid`, `gridvis/dynamicgrid`, `gridvis/compartmentgrid`) are independent and individually extractable.
+- `packages/lib`: published library `ui5.misc.util` (npm: `ui5-lib-misc-util`). Modules under `packages/lib/src/<module>/` (`dialog`, `messaging`, `messageBoxSequencer`, `websocket`, `odata`, `focus`, `actions`, `scanner`, `gridvis/cellgrid`, `gridvis/basiccellgrid`, `gridvis/dynamicgrid`, `gridvis/compartmentgrid`) are independent and individually extractable.
 - `packages/demo-app`: UI5 app consuming the built library; manual harness for every module.
 
 Ships as a single `library-preload` bundle by design (see root README).
@@ -92,7 +92,7 @@ npm run check              # fmt:check + lint + lint:generics + lint:ui5 + typec
 
 ## Architectural conventions
 
-- **Component-scoped lifecycle.** `DialogManager`, `MessageHandler`, `MessageBoxSequencer`, `WebSocketService`, `WebSocketActionRouter`, `ODataV2ModelPromisifier`, `ODataV4ModelHelper` are instantiated in `Component.init()`, exposed via `getOwnerComponent().getX()`, torn down in `Component.exit()`. Exception: `FocusHandler` is controller-scoped (constructed with the view).
+- **Component-scoped lifecycle.** `DialogManager`, `MessageHandler`, `MessageBoxSequencer`, `WebSocketService`, `WebSocketActionRouter`, `ODataV2ModelPromisifier`, `ODataV4ModelHelper` are instantiated in `Component.init()`, exposed via `getOwnerComponent().getX()`, torn down in `Component.exit()`. Exceptions: `FocusHandler` (constructed with the view) and `ActionState` are controller-scoped.
 - **TypeScript-only control authoring.** `gridvis` controls (`CellGrid`/`CellGridItem`, `BasicCellGrid`/`BasicCellGridItem`, `DynamicGrid`/`DynamicGridItem`, `CompartmentGrid`/`CompartmentGridItem`) are written in TS with `.gen.d.ts` interfaces from `@ui5/ts-interface-generator` (`npm run generate-interfaces` in `packages/lib`). Do not hand-edit `*.gen.d.ts`.
 - **UI5 string enums = type alias + library-registered object.** For string enums registered as UI5 data types (e.g. `StartCorner`, `PlacementMode`, `FillScope`; all listed in `library.ts`), the per-enum `.ts` is a string-literal union (`type X = "A" | "B"`), not a TS `enum`. The runtime value is a plain object in `library.ts`, assigned to `thisLib.X` so XML `core:require` reaches it via the library namespace, registered via `DataType.registerEnum("fully.qualified.Name", X)` and listed in `Lib.init({ types: [...] })`. Compare with string literals (`=== "A"`); the generated getter returns the union. Never `import X from "./X"` at runtime: UI5 treats it as a pseudo-module and resolves it to `undefined`. Numeric enums (`Rotation`) are different: `DataType.createType` extending `int`, TS `enum`, type-only import.
   - Diverges from SAP's official ui5-typescript-conversion skill, which puts `export enum X { ... }` directly in `library.ts`. We can't: the `@ui5/ts-interface-generator` derives module paths from each property's FQN, so `*.gen.d.ts` files emit `import X from "ui5/misc/util/.../X"`. Per-enum modules must exist for those imports to resolve. Keeping them as type-only files avoids the "pseudo-module resolves to `undefined`" runtime hazard while satisfying the generator.

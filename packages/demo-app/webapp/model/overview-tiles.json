@@ -127,6 +127,15 @@
 			"startHere": false
 		},
 		{
+			"title": "Action availability",
+			"description": "Pack items into boxes and crates and watch the buttons follow the current state and say why they are not available.",
+			"target": "actions",
+			"technical": "ActionState: state, rules, derived view model, execute()",
+			"group": "input",
+			"needsMock": false,
+			"startHere": false
+		},
+		{
 			"title": "ScannerInput",
 			"description": "Type or scan into a field and try its autocomplete and clear options.",
 			"target": "scanner",

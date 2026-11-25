@@ -41,6 +41,12 @@ export default {
 		Messaging: {
 			title: "QUnit Tests for demo.util.app.controller.Messaging",
 		},
+		Actions: {
+			title: "QUnit Tests for demo.util.app.controller.Actions",
+		},
+		packingActions: {
+			title: "QUnit Tests for demo.util.app.model.packingActions",
+		},
 		Focus: {
 			title: "QUnit Tests for demo.util.app.controller.Focus",
 		},

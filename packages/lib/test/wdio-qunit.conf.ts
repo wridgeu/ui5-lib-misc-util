@@ -4,6 +4,8 @@ const testSuite = "test-resources/ui5/misc/util/qunit/testsuite.qunit";
 const testStarter = "resources/sap/ui/test/starter/Test.qunit.html";
 
 const tests = [
+	"actions/ActionState",
+	"actions/StateMachine",
 	"dialog/AbstractDialogController",
 	"dialog/DialogManager",
 	"dialog/DialogProvider",

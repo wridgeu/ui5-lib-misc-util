@@ -1,0 +1,124 @@
+import type ResourceBundle from "sap/base/i18n/ResourceBundle";
+import { InvisibleMessageMode } from "sap/ui/core/library";
+import JSONModel from "sap/ui/model/json/JSONModel";
+import ActionState from "ui5/misc/util/actions/ActionState";
+import {
+	applyPackingAction,
+	explainWhenDisabled,
+	initialPackingState,
+	packingRules,
+	type PackingAction,
+	type PackingState,
+} from "../model/packingActions";
+import BaseController from "./BaseController";
+
+/** Simulated back-end round trip: long enough to press twice and watch the queue decide. */
+const LATENCY_MS = 600;
+
+/**
+ * Packing station on ActionState: the `packing` model is the domain data, `actions` is
+ * the derived view model. Handlers only change domain data; availability follows.
+ *
+ * @namespace demo.util.app.controller
+ */
+export default class Actions extends BaseController {
+	private actions!: ActionState<PackingState, PackingAction>;
+	private packing!: JSONModel;
+	private bundle?: ResourceBundle;
+	private timers: number[] = [];
+
+	public onInit(): void {
+		this.packing = new JSONModel({ ...initialPackingState });
+		this.actions = new ActionState({
+			state: this.state(),
+			rules: packingRules,
+			explainWhenDisabled,
+			handlers: {
+				openHu: () => this.run("openHu"),
+				packItem: () => this.run("packItem"),
+				weighHu: () => this.run("weighHu"),
+				closeHu: () => this.run("closeHu"),
+				printLabel: () => this.run("printLabel"),
+			},
+			getText: (key) => this.text(key),
+		});
+		const view = this.getView()!;
+		view.setModel(this.packing, "packing");
+		view.setModel(this.actions.getModel(), "actions");
+		void this.getResourceBundle().then((bundle) => {
+			this.bundle = bundle;
+			this.actions.refresh();
+		});
+	}
+
+	public onExit(): void {
+		this.timers.forEach((id) => window.clearTimeout(id));
+		this.actions.destroy();
+	}
+
+	/**
+	 * Every button and shortcut calls this; `execute` decides, queues and explains. The
+	 * MessageStrip is no live region, so a screen reader hears `/message` only through `announce`.
+	 */
+	public async onAction(action: PackingAction): Promise<void> {
+		const result = await this.actions.execute(action);
+		// Read right after the await: the next queued action starts only after this line.
+		const message = this.actions.getModel().getProperty("/message") as string;
+		if (!message) return;
+		this.announce(
+			message,
+			result === "failed" ? InvisibleMessageMode.Assertive : InvisibleMessageMode.Polite,
+		);
+	}
+
+	/**
+	 * The scenario controls write the `packing` model two-way; pass the new state on. They bypass
+	 * `execute()`, so the view disables them while an action runs (`actions>/busy`).
+	 */
+	public onScenarioChange(): void {
+		this.sync();
+	}
+
+	public onNewDelivery(): void {
+		const { packagingType, deliveryType, stationHasPrinter } = this.state();
+		this.packing.setData({
+			...initialPackingState,
+			packagingType,
+			deliveryType,
+			stationHasPrinter,
+		});
+		this.sync();
+	}
+
+	private async run(action: PackingAction): Promise<void> {
+		await this.wait(LATENCY_MS);
+		const state = this.state();
+		this.packing.setData({ ...state, ...applyPackingAction(action, state) });
+		this.sync();
+		if (action === "printLabel")
+			this.actions.setMessage(this.text("actions.labelPrinted"), "Success");
+	}
+
+	/** Here the state is simply the `packing` model's data, passed on unchanged. */
+	private sync(): void {
+		this.actions.setState(this.state());
+	}
+
+	private state(): PackingState {
+		return this.packing.getData() as PackingState;
+	}
+
+	private wait(ms: number): Promise<void> {
+		return new Promise((resolve) => {
+			const id = window.setTimeout(() => {
+				this.timers = this.timers.filter((t) => t !== id);
+				resolve();
+			}, ms);
+			this.timers.push(id);
+		});
+	}
+
+	private text(key: string): string {
+		return this.bundle?.getText(key) ?? key;
+	}
+}

@@ -12,6 +12,8 @@ const tests = [
 	"Dialog",
 	"DialogProgrammatic",
 	"Messaging",
+	"Actions",
+	"packingActions",
 	"Focus",
 	"Scanner",
 	"GridvisCompartmentGrid",
