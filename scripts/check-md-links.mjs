@@ -28,6 +28,9 @@ function listMarkdownFiles() {
 
 const files = argv.length > 0 ? argv.map((p) => resolve(p)) : listMarkdownFiles();
 
+// Published to npmjs.com, where relative repo links 404.
+const NPM_PUBLISHED_READMES = new Set([resolve(ROOT, "packages/lib/README.md")]);
+
 function slugify(heading) {
 	// GitHub's slug algorithm (as shipped by github-slugger):
 	// lowercase, strip HTML, drop characters other than word / space / hyphen,
@@ -73,14 +76,19 @@ function stripCode(md) {
 	return md.replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]*`/g, "");
 }
 
-// Inline markdown links [text](target), excluding images ![alt](src).
+// Inline markdown links [text](target), excluding images ![alt](src),
+// plus raw HTML <a href="target"> tags (e.g. badge headers).
 const LINK_RE = /(?<!!)\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+const HTML_HREF_RE = /<a\b[^>]*\bhref\s*=\s*"([^"]+)"/gi;
 
 function extractLinks(md) {
 	const stripped = stripCode(md);
 	const links = [];
 	for (const m of stripped.matchAll(LINK_RE)) {
 		links.push({ target: m[2] });
+	}
+	for (const m of stripped.matchAll(HTML_HREF_RE)) {
+		links.push({ target: m[1] });
 	}
 	return links;
 }
@@ -123,6 +131,13 @@ for (const file of files) {
 			continue;
 		}
 		// File (+ optional anchor)
+		if (NPM_PUBLISHED_READMES.has(file)) {
+			brokenCount += 1;
+			console.error(
+				`BROKEN ${relative(ROOT, file)} -> ${target} (relative link breaks on npmjs.com; use an absolute GitHub URL)`,
+			);
+			continue;
+		}
 		const [relPath, anchor] = target.split("#");
 		const cleanPath = relPath.split("?")[0];
 		if (!cleanPath) {

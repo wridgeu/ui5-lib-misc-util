@@ -19,7 +19,7 @@ Run summary and non-blocking follow-ups: [MODERNIZATION-REPORT.md](./MODERNIZATI
 
 ### packages/lib/src/manifest.json
 
-Both issues are deferred, not blocked technically. Manifest Version 2 requires `minUI5Version` 1.136.0 or higher, but the library's supported baseline is OpenUI5 1.127.0 (see [README.md](../../README.md) and [packages/lib/README.md](../../packages/lib/README.md)). Migrating would drop supported versions 1.127 to 1.135. The file stays excluded via [packages/lib/ui5lint.config.mjs](../../packages/lib/ui5lint.config.mjs) because ui5lint 1.20 has no per-rule configuration (only `files`, `ignores`, `ui5Config`).
+Both issues are deferred, not blocked technically. Manifest Version 2 requires `minUI5Version` 1.136.0 or higher, but the library's supported baseline is OpenUI5 1.127.0 (see [README.md](../../../README.md) and [packages/lib/README.md](../../../packages/lib/README.md)). Migrating would drop supported versions 1.127 to 1.135. The file stays excluded via [packages/lib/ui5lint.config.mjs](../../../packages/lib/ui5lint.config.mjs) because ui5lint 1.20 has no per-rule configuration (only `files`, `ignores`, `ui5Config`).
 
 The demo app (`packages/demo-app/webapp/manifest.json`, pinned to OpenUI5 1.140.0) was migrated to Manifest Version 2 with `minUI5Version` 1.140.0 in the same step.
 

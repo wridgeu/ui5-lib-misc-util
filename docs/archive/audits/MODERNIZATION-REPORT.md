@@ -40,16 +40,16 @@ No changes.
 
 - `ui5lint --fix` changed nothing. `ui5lint "test/**"` in lib also reports 0, and `prefer-test-starter` does not fire.
 - Phase 0 detection: no legacy unit-test files, no OPA, launcher `none`, no FLP sandbox test page, 0 bootstrap overrides in either package. The demo app has no tests.
-- The lib suite already uses Test Starter in the library layout: `testsuite.qunit.html` loads `createSuite.js`, and tests run on the framework `Test.qunit.html`. All 28 suite entries resolve to real modules. The skill's app-layout templates (local `Test.qunit.html`, `unit/unitTests` delegate) were not applied; they would break the per-module URLs in [wdio-qunit.conf.ts](../../packages/lib/test/wdio-qunit.conf.ts).
+- The lib suite already uses Test Starter in the library layout: `testsuite.qunit.html` loads `createSuite.js`, and tests run on the framework `Test.qunit.html`. All 28 suite entries resolve to real modules. The skill's app-layout templates (local `Test.qunit.html`, `unit/unitTests` delegate) were not applied; they would break the per-module URLs in [wdio-qunit.conf.ts](../../../packages/lib/test/wdio-qunit.conf.ts).
 
 ### Phase 2: foundation
 
 Commit `95b815e`.
 
-- **Manifest** ([demo-app manifest.json](../../packages/demo-app/webapp/manifest.json)): root `_version` `2.0.0`. `minUI5Version` 1.127.0 to 1.140.0 (`TypedJSONModel` is `@since 1.140.0`). Routing config `viewPath` to `path` plus `type: "View"`. All 15 targets `viewName`/`viewLevel` to `name`/`level`. Model `settings.async` kept.
-- **Lint config:** deleted `packages/demo-app/ui5lint.config.mjs` (empty once the ignore was gone). Kept the lib ignore and corrected its comment in [packages/lib/ui5lint.config.mjs](../../packages/lib/ui5lint.config.mjs) (it said "1.120 LTS"; the baseline is 1.127+).
+- **Manifest** ([demo-app manifest.json](../../../packages/demo-app/webapp/manifest.json)): root `_version` `2.0.0`. `minUI5Version` 1.127.0 to 1.140.0 (`TypedJSONModel` is `@since 1.140.0`). Routing config `viewPath` to `path` plus `type: "View"`. All 15 targets `viewName`/`viewLevel` to `name`/`level`. Model `settings.async` kept.
+- **Lint config:** deleted `packages/demo-app/ui5lint.config.mjs` (empty once the ignore was gone). Kept the lib ignore and corrected its comment in [packages/lib/ui5lint.config.mjs](../../../packages/lib/ui5lint.config.mjs) (it said "1.120 LTS"; the baseline is 1.127+).
 - **Deferred:** lib manifest, logged in [MODERNIZATION-ISSUES.md](./MODERNIZATION-ISSUES.md).
-- **Component async:** no changes. [Component.ts](../../packages/demo-app/webapp/Component.ts) already declares `manifest: "json"` and `interfaces: ["sap.ui.core.IAsyncContentCreation"]` as a string, and neither `rootView` nor `routing/config` carries `async`. `verify-component.js` passed on the Babel-transpiled output.
+- **Component async:** no changes. [Component.ts](../../../packages/demo-app/webapp/Component.ts) already declares `manifest: "json"` and `interfaces: ["sap.ui.core.IAsyncContentCreation"]` as a string, and neither `rootView` nor `routing/config` carries `async`. `verify-component.js` passed on the Babel-transpiled output.
 
 ### Phase 3: module system
 
@@ -63,7 +63,7 @@ No changes.
 
 No changes.
 
-- **Bootstrap:** [demo-app index.html](../../packages/demo-app/webapp/index.html) is already modern (async, `compat-version` edge, `sap_horizon`, `ComponentSupport`). The lib test page has no core bootstrap.
+- **Bootstrap:** [demo-app index.html](../../../packages/demo-app/webapp/index.html) is already modern (async, `compat-version` edge, `sap_horizon`, `ComponentSupport`). The lib test page has no core bootstrap.
 - **Library / renderers:** `Lib.init` has `apiVersion: 2`, all 8 types are registered, and every control declares `static readonly renderer` pointing at an imported module (`apiVersion` 4, `ScannerInputRenderer` 2).
 - **APIs / controls:** TS deprecation diagnostics, a scan of object-literal settings keys and a parse of 885 XML controls against the pinned type definitions found nothing deprecated. The `ValueState` import flagged in `MessageHandler.ts:9` uses `sap/ui/core/library`, which Phase 3.1 confirmed is the correct form, so no action.
 
@@ -95,7 +95,7 @@ After the Phase 2 commit, 9 lib `*.gen.d.ts` files lost their generator boilerpl
 ## Next Steps
 
 - **Demo-app runtime:** `npm test` only runs the lib QUnit suite, so the Manifest v2 routing was never loaded. Open the demo app and navigate to all 15 targets.
-- **Test runner gap:** the `tests` array in [wdio-qunit.conf.ts](../../packages/lib/test/wdio-qunit.conf.ts) lacks `gridvis/dynamicgrid/GridEngine.validation` and `gridvis/library`, which are listed in [testsuite.qunit.ts](../../packages/lib/test/qunit/testsuite.qunit.ts). `npm test` skips them.
+- **Test runner gap:** the `tests` array in [wdio-qunit.conf.ts](../../../packages/lib/test/wdio-qunit.conf.ts) lacks `gridvis/dynamicgrid/GridEngine.validation` and `gridvis/library`, which are listed in [testsuite.qunit.ts](../../../packages/lib/test/qunit/testsuite.qunit.ts). `npm test` skips them.
 - **Async guard:** with Manifest v2, ui5lint no longer reports a missing `IAsyncContentCreation` on the demo Component. Only review catches its removal.
-- **FLP sandbox CSP:** `npm run start:flp` ([ui5-flp.yaml](../../packages/demo-app/ui5-flp.yaml)) serves `@sap-ux/preview-middleware`'s `sandbox.ejs`, which contains an inline `<script>`. It is dev-only and untracked. Address it only if the sandbox must run under `script-src 'self'` (`flp.enhancedHomePage: true` or a patch-package patch).
+- **FLP sandbox CSP:** `npm run start:flp` ([ui5-flp.yaml](../../../packages/demo-app/ui5-flp.yaml)) serves `@sap-ux/preview-middleware`'s `sandbox.ejs`, which contains an inline `<script>`. It is dev-only and untracked. Address it only if the sandbox must run under `script-src 'self'` (`flp.enhancedHomePage: true` or a patch-package patch).
 - **Lib baseline:** raise to 1.136+ to clear the 2 deferred manifest issues.

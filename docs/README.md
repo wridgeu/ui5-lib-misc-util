@@ -1,0 +1,81 @@
+# Documentation
+
+Documentation for `ui5-lib-misc-util` (`ui5.misc.util`), organized by reader task:
+
+- **Evaluating or installing:** [Getting Started](#getting-started)
+- **Building a screen:** [Recipes & Patterns](#recipes--patterns)
+- **Looking up APIs or contracts:** [Utility Modules](#utility-modules-api-reference) and [`gridvis` Controls](#gridvis-controls-api-reference)
+- **Reading internals or contributing:** [Architecture & Internals](#architecture--internals)
+
+---
+
+## Getting Started
+
+| Document                                                              | Audience                    | What it covers                                                                                                 |
+| :-------------------------------------------------------------------- | :-------------------------- | :------------------------------------------------------------------------------------------------------------- |
+| [Installation & TypeScript](getting-started/installation.md)          | App developers, integrators | All 3 UI5 consumption modes, `manifest.json`, TypeScript `types`, OpenUI5 1.120-1.126 support                  |
+| [Validation, Typing & Scope](getting-started/boundaries-and-scope.md) | App architects, evaluators  | Standard Schema validation (Zod, Valibot, ArkType), `odata2ts` typing, out-of-scope features (GS1, 409 locks)  |
+| [Extraction Guide](getting-started/extraction-guide.md)               | Standalone extractors       | 4 extraction paths (ES module, TS source, UI5 library, manual) and the UI5 1.118-1.123 API compatibility table |
+
+---
+
+## Recipes & Patterns
+
+Working snippets lifted from [`packages/demo-app`](../packages/demo-app/README.md), consumer gotchas, and cross-cutting design write-ups.
+
+| Document                                                                   | What it covers                                                                                            |
+| :------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------- |
+| [Recipes Index](recipes/README.md)                                         | One recipe guide per module and `gridvis` control, linked back to the demo app                            |
+| [Derived Action State](patterns/derived-action-state.md)                   | Pattern behind `actions`: pure rules, derived read-only view model, single `execute()` entry point        |
+| [State Libraries & UI5 Comparison](patterns/state-libraries-comparison.md) | Comparing `ActionState` with MobX, Redux Toolkit, Zustand, XState, TanStack Query, and built-in UI5 tools |
+
+---
+
+## Utility Modules (API Reference)
+
+Each non-`gridvis` module has zero cross-module imports and can be consumed from the library or [extracted standalone](getting-started/extraction-guide.md).
+
+| Module                | API Reference                           | Recipes                                     | Summary                                                                                                              |
+| :-------------------- | :-------------------------------------- | :------------------------------------------ | :------------------------------------------------------------------------------------------------------------------- |
+| `dialog`              | [API](modules/dialog.md)                | [Recipes](recipes/dialog.md)                | Component-scoped `Dialog` / `Popover` / `ResponsivePopover` lifecycle, caching, deferred events, inline content mode |
+| `messaging`           | [API](modules/messaging.md)             | [Recipes](recipes/messaging.md)             | `Toast` / `Box` / `Popover` facade, HTTP categorization, OData V2/V4 `MessageProcessor` routing                      |
+| `messageBoxSequencer` | [API](modules/message-box-sequencer.md) | [Recipes](recipes/message-box-sequencer.md) | FIFO queue around `sap.m.MessageBox`                                                                                 |
+| `websocket`           | [API](modules/websocket.md)             | [Recipes](recipes/websocket.md)             | Layered WebSocket transport (`WebSocketService`, `RetryStrategy`, PCP headers) and opt-in `WebSocketActionRouter`    |
+| `odata`               | [API](modules/odata.md)                 | [Recipes](recipes/odata.md)                 | `ODataV2ModelPromisifier` and `ODataV4ModelHelper` with optional Standard Schema `parse` validation                  |
+| `focus`               | [API](modules/focus.md)                 | [Recipes](recipes/focus.md)                 | Controller-scoped focus queueing, post-render deferral, and explicit delay                                           |
+| `actions`             | [API](modules/actions.md)               | [Recipes](recipes/actions.md)               | Derived action availability (`ActionState`) and optional process `StateMachine`                                      |
+| `scanner`             | [API](modules/scanner.md)               | [Recipes](recipes/scanner.md)               | `ScannerInput` (`sap.m.InputBase` subclass) and composable parser utilities                                          |
+
+---
+
+## `gridvis` Controls (API Reference)
+
+Start with [**Choosing a `gridvis` control**](controls/README.md) for the comparison matrix and warehouse vocabulary mapping.
+
+| Document                                              | Recipes                                       | Summary                                                                                                    |
+| :---------------------------------------------------- | :-------------------------------------------- | :--------------------------------------------------------------------------------------------------------- |
+| [Choosing a Control & Vocabulary](controls/README.md) | -                                             | Decision matrix and EWM/warehouse terminology mapping across all four controls                             |
+| [Shared Contracts](controls/contracts.md)             | -                                             | Shared enums, placement contract, state styling, data validation, binding hazards, OData V4 field mapping  |
+| [`CellGrid`](controls/cellgrid.md)                    | [Recipes](recipes/gridvis-cellgrid.md)        | CSS-Grid with spans, rotation (0/90/180/270), DnD, swap-displacement, `NearestFit`, nesting, resize        |
+| [`BasicCellGrid`](controls/basiccellgrid.md)          | [Recipes](recipes/gridvis-basiccellgrid.md)   | Baseline CSS-Grid + DnD without rotation, nesting, or resize                                               |
+| [`CompartmentGrid`](controls/compartmentgrid.md)      | [Recipes](recipes/gridvis-compartmentgrid.md) | Multi-compartment handling units (totes, divided bins) with `startCorner` and click/programmatic selection |
+| [`DynamicGrid`](controls/dynamicgrid.md)              | [Recipes](recipes/gridvis-dynamicgrid.md)     | Backend-emitted grid topology with Adaptive Track Redistribution (ATR) via `GridEngine`                    |
+
+---
+
+## Architecture & Internals
+
+Technical documentation for contributors, maintainers, and integrators extending or extracting internals.
+
+| Document                                                             | What it covers                                                                                                                        |
+| :------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------ |
+| [`GridEngine` (ATR Layout Engine)](architecture/grid-engine.md)      | 3-phase Adaptive Track Redistribution pipeline, visual examples A-H, `Uint8Array` bitmask, spanning rigidity, fuzz & mutation testing |
+| [`CellGrid` Mechanics & Helpers](architecture/cellgrid-mechanics.md) | Coordinate rotation math, `NearestFit` & `DisplacementPlacement`, recursive nesting frames, helper module exports                     |
+| [Messaging V2/V4 Pipeline](architecture/messaging-pipeline.md)       | OData V2 vs V4 `MessageProcessor` layers (A/B/C), HTTP categorization, model attachment, teardown                                     |
+| [UI5 Library Conventions](architecture/ui5-library-conventions.md)   | String enums vs numeric `Rotation`, `.gen.d.ts` interface generation, Horizon theme CSS & `--sap*` tokens, lifecycles                 |
+
+---
+
+## Historical Archive
+
+Completed design specs, implementation plans, and module audits live in [`docs/archive/`](archive/README.md). They are historical records, not current API documentation.

@@ -4,11 +4,17 @@
 	"description": "Reusable UI5 utility patterns for OpenUI5 1.127+ applications",
 	"keywords": [
 		"dialog",
+		"ewm",
+		"grid",
 		"messaging",
+		"odata",
 		"openui5",
 		"sapui5",
+		"scanner",
+		"typescript",
 		"ui5",
-		"utilities"
+		"utilities",
+		"websocket"
 	],
 	"homepage": "https://github.com/wridgeu/ui5-lib-misc-util#readme",
 	"bugs": {

@@ -41,7 +41,7 @@ Don't cite line numbers from a research summary you didn't personally read.
 
 ## 6. Spec / plan lifecycle
 
-Files in `docs/specs/`, `docs/plans/` and `docs/audits/` open with YAML frontmatter:
+Files in `docs/archive/specs/`, `docs/archive/plans/` and `docs/archive/audits/` open with YAML frontmatter:
 
 ```yaml
 status: draft | approved | implemented | superseded # plans use `completed` for `implemented`
@@ -99,7 +99,7 @@ npm run check              # fmt:check + lint + lint:generics + lint:ui5 + typec
   - SAP skill's namespace-attachment requirement (an XSS-tier risk if missed) is satisfied. `Lib.init()` returns the global library namespace (`Lib.js:1397, 1513` in 1.127: `oLibNamespace = ObjectPath.create(name); ... return oLibNamespace`); `library.ts` casts that as `Record<string, unknown>` and writes `thisLib.X = X`, which is byte-identical to the skill's `ObjectPath.get(...)` form.
 - **State styling contract.** `gridvis` controls write `state` as a CSS class suffix (`ui5MiscUtilCellGridCell--{state}`, `ui5MiscUtilCompartmentGridItem--{state}`). Built-in defaults exist only for the four lowercase ValueState names (`error`, `warning`, `success`, `information`); pass lowercase to hit them. Any other string is a consumer-defined state with no library CSS. Defaults reference `var(--sap*)` tokens, which themes ship natively starting in 1.127 (hence the baseline). Pre-1.127 consumption requires the bootstrap flag or override CSS (see `packages/lib/README.md`).
 - **No return-only generics.** A type parameter that appears once (only in a return type or a callback's parameter) is a hidden `as T` (#122). Infer the type from an argument instead: a `parse` step for untyped data (a Standard Schema, or a function that returns the value or throws), a UI5 class for control lookups (`getRootControl(Dialog)`). Without one, return `unknown` / the base type. `npm run lint:generics` enforces this, except a lone `T` inside `Promise<T>`, which the rule cannot see; reviewers catch that case. The Standard Schema types come from the `@standard-schema/spec` dependency (types only, `import type`, nothing loads at runtime); do not copy them into the source. Each module that accepts a `parse` step (`odata`, `websocket`) defines its own `Parser`, `ParserOutput` and `SchemaValidationError`, so modules stay free of cross-module imports. Within a module the files share them through one internal file, never through each other: `ODataV2ModelPromisifier` and `ODataV4ModelHelper` both import them from `odata/Parse.ts`, so the `odata` module has a single `SchemaValidationError` class and neither helper loads the other.
-- **API compatibility table.** `docs/extraction-guide.md` (linked from `packages/lib/README.md`) lists the post-1.118/1.119/1.120 APIs the library uses internally. Consult when extracting modules to older targets.
+- **API compatibility table.** `docs/getting-started/extraction-guide.md` lists the post-1.118/1.119/1.120 APIs the library uses internally. Consult when extracting modules to older targets.
 
 ## UI5 framework notes (project-specific)
 
@@ -112,23 +112,28 @@ npm run check              # fmt:check + lint + lint:generics + lint:ui5 + typec
 - **Close dialogs via the dialog's close event.** `sap.m.Dialog` also closes via ESC and via the router (`closeOnNavigation`, since 1.72), not only buttons. Hang result propagation and cleanup off the close event.
 - **`sap.ui.define` exports; `sap.ui.require` does not.** Use `define` for any file another module imports; `require` for one-shot deferred imports inside event handlers.
 
-## Documentation split
+## Documentation layout
 
-Two READMEs, two audiences:
+Docs are organized by audience under `docs/` (entry hub: `docs/README.md`), with concise entry READMEs per surface:
 
-- `packages/lib/README.md`: API reference. Installation modes, design rationale, enum tables, module-level architecture. Integrators/contributors first.
-- `packages/demo-app/README.md`: consumer-notes hub. Named recipes, snippets lifted verbatim from demo views, wrapping/sizing/responsive gotchas, links back to source files. App consumers first.
-
-Each lib section pairs with a demo-app section; both cross-link in both directions.
+- `README.md`: GitHub repository entry (discovery, quick start, module directory, dev/contributing; keep badges and pre-existing cautions/disclaimers intact).
+- `packages/lib/README.md`: npm-visible landing page (concise install + module/control index). **Must use absolute GitHub URLs** for links to `docs/` and `LICENSE` (enforced by `scripts/check-md-links.mjs`).
+- `packages/demo-app/README.md`: Demo-app harness entry (running standalone/FLP, mockservers, demo QUnit suite, links to `docs/recipes/`).
+- `docs/getting-started/`: Installation modes, extraction guide, boundary validation & out-of-scope features.
+- `docs/modules/<module>.md` & `docs/controls/<control>.md`: Technical API references (`controls/README.md` for chooser/vocabulary, `controls/contracts.md` for shared contracts).
+- `docs/architecture/`: Deep technical/engine internals (`grid-engine.md`, `cellgrid-mechanics.md`, `messaging-pipeline.md`, `ui5-library-conventions.md`).
+- `docs/recipes/<module>.md`: Consumer recipes & gotchas lifted from `packages/demo-app/webapp/`, cross-linked in both directions with the corresponding API reference.
+- `docs/patterns/`: Cross-cutting pattern write-ups.
+- `docs/archive/{specs,plans,audits}/`: Historical records (bodies intact per §6).
 
 Sync rules:
 
-- **New library module.** Add `## Modules > ### {module}` to lib README and `## {module}` to demo-app README, cross-linked. If no demo view ships yet, stub the demo-app section with a one-paragraph note pointing at the lib README and a "Demo views (none yet)" placeholder.
-- **Public API change referenced by a demo-app snippet.** Update the snippet. Drift is a review blocker.
-- **New demo view/fragment.** Add a recipe to the matching demo-app section; update the "Demo view:" link if filename changed.
-- **Consumer-tips prose** (wrapping, sizing, responsive, styling-contract gotchas) goes in demo-app README only.
+- **New library module/control.** Add `docs/modules/<module>.md` (or `docs/controls/<control>.md`), add `docs/recipes/<module>.md` (or stub it if no demo view ships yet), and register it in `docs/README.md`, `docs/recipes/README.md`, `README.md`, `packages/lib/README.md`, and `packages/demo-app/README.md`.
+- **Public API change referenced by a recipe snippet.** Update the snippet in `docs/recipes/`. Drift is a review blocker.
+- **New demo view/fragment.** Add a recipe to the matching `docs/recipes/` file; update the "Demo view:" link if filename changed.
+- **Consumer-tips prose** (wrapping, sizing, responsive, styling-contract gotchas) goes in `docs/recipes/` only.
 
-Snippets in demo-app README must trace to a real file in `packages/demo-app/webapp/`, trimmed only for focus (drop imports, class boilerplate, tangential `logEvent`/console; keep `try/catch` and any field that changes runtime behavior). Don't invent snippets.
+Snippets in `docs/recipes/` must trace to a real file in `packages/demo-app/webapp/`, trimmed only for focus (drop imports, class boilerplate, tangential `logEvent`/console; keep `try/catch` and any field that changes runtime behavior). Don't invent snippets.
 
 ## Toolchain
 

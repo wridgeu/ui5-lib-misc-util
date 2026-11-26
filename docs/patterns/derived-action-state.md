@@ -2,7 +2,7 @@
 
 A UI5 pattern for screens whose buttons are enabled, disabled, shown or hidden depending on the scenario, the process step and the UI state: packing, picking and putaway stations, approval screens, wizards. Instead of setting button flags by hand, you keep one **state** object, write one **rule** per action, and let the library compute (**derive**) whether each button is enabled. Every press, shortcut or scan then goes through **one entry point**, `execute()`.
 
-The library ships this as the [`actions`](../../packages/lib/README.md#actions) module (`ActionState`, `StateMachine`). The code is small enough to copy instead: see [Use it without the library](#use-it-without-the-library).
+The library ships this as the [`actions`](../modules/actions.md) module (`ActionState`, `StateMachine`). The code is small enough to copy instead: see [Use it without the library](#use-it-without-the-library).
 
 ## Contents
 
@@ -115,7 +115,7 @@ The terms in the order you meet them, and where you may already know them from. 
 
 **`/busy` and `/running`.** `/busy` is `true` while any handler runs, like a UI5 control's `busy` flag. `/running` holds the id of that action (`"closeHu"`), or `""` when idle.
 
-**`/message` and `/messageType`.** `/message` holds the last disabled reason, handler error or `setMessage(text, type)` text; the [lib README view-model table](../../packages/lib/README.md#actions) says when it clears. `/messageType` is its type (`Information`, `Success`, `Warning`, `Error`), ready to bind to a UI5 `MessageStrip`.
+**`/message` and `/messageType`.** `/message` holds the last disabled reason, handler error or `setMessage(text, type)` text; the [actions API view-model table](../modules/actions.md) says when it clears. `/messageType` is its type (`Information`, `Success`, `Warning`, `Error`), ready to bind to a UI5 `MessageStrip`.
 
 ### Process terms
 
@@ -281,7 +281,7 @@ function reportedToMessaging(error: unknown): boolean {
 }
 ```
 
-`reportedToMessaging` is lifted from [`controller/ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts). A `SchemaValidationError` or an operation-lookup error in the batch has no server message; see [lib README § Which errors are already in Messaging](../../packages/lib/README.md#which-errors-are-already-in-messaging). To show the V2 server text in `/message` instead, parse `responseText` (`JSON.parse(responseText).error.message.value` for a JSON error body) and fall back to `message`.
+`reportedToMessaging` is lifted from [`controller/ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts). A `SchemaValidationError` or an operation-lookup error in the batch has no server message; see [API reference § Which errors are already in Messaging](../modules/odata.md#which-errors-are-already-in-messaging). To show the V2 server text in `/message` instead, parse `responseText` (`JSON.parse(responseText).error.message.value` for a JSON error body) and fall back to `message`.
 
 ## Quick start
 
@@ -410,7 +410,7 @@ export default class Packing extends Controller {
 	busy="{= ${actions>/running} === 'closeHu' }" busyIndicatorDelay="0" />
 ```
 
-A `MessageStrip` is not a live region: announce a non-empty `/message` after `await execute(id)` with `InvisibleMessage`, assertive when `execute` resolved `"failed"`, as the demo's `onAction` does ([recipe](../../packages/demo-app/README.md#actions)).
+A `MessageStrip` is not a live region: announce a non-empty `/message` after `await execute(id)` with `InvisibleMessage`, assertive when `execute` resolved `"failed"`, as the demo's `onAction` does ([recipe](../recipes/actions.md)).
 
 With `busyIndicatorDelay="0"`, `busy` blocks taps on a button only while that action's own handler runs. A press made while another action runs finds the button not busy, so it queues along with any repeat of it, and each is decided by the rule on the state the previous press left. Bind `busy` only on actions where a second press is a mistake, and leave repeatable actions (Pack item) without it so they queue. An action that must never run twice also needs a handler that changes the state so its own rule disables it (Close HU moves the step to `closed`). That stops a queued repeat; `busy` does not.
 
