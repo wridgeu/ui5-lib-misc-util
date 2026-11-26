@@ -1,7 +1,7 @@
 <mvc:View controllerName="demo.util.app.controller.Actions"
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core">
-	<Page id="actionsPage" title="{i18n>actions.title}" showNavButton="true" navButtonPress=".onNavBack">
+	<Page id="actionsPage" title="{i18n>actions.title}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
 		<dependents>
 			<!-- Buttons (press="cmd:...") and shortcuts (manifest sap.ui5/commands) share one entry point. -->
 			<core:CommandExecution command="OpenHu" execute=".onAction('openHu')" />
@@ -55,6 +55,12 @@
 							text="{i18n>actions.stationHasPrinter}"
 							selected="{packing>/stationHasPrinter}"
 							select=".onScenarioChange"
+							enabled="{= !${actions>/busy} }"
+							wrapping="true"
+							class="sapUiMediumMarginEnd" />
+						<CheckBox
+							text="{i18n>actions.simulateFailure}"
+							selected="{demo>/simulateFailure}"
 							enabled="{= !${actions>/busy} }"
 							wrapping="true"
 							class="sapUiMediumMarginEnd" />

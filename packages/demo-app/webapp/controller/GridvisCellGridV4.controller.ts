@@ -258,6 +258,13 @@ export default class GridvisCellGridV4 extends BaseController {
 	/** Write the original layout back through the TwoWay bindings; the V4 model PATCHes the differences. */
 	public onResetLayout(): void {
 		const items = (this.byId("huGrid") as CellGrid).getItems();
+		let rotationReset = false;
+		for (const item of items) {
+			if (item.getRotation() !== 0) {
+				item.setRotation(0);
+				rotationReset = true;
+			}
+		}
 		const changes = GridvisCellGridV4.layoutChanges(
 			items.map((item) => ({
 				item,
@@ -275,7 +282,11 @@ export default class GridvisCellGridV4 extends BaseController {
 			tile.item.setRowSpan(target.rowSpan);
 		}
 		if (!changes.length) {
-			this._log({ label: "Reset layout", detail: "Already original", status: "INFO" });
+			this._log({
+				label: "Reset layout",
+				detail: rotationReset ? "Rotation reset to 0°" : "Already original",
+				status: "INFO",
+			});
 			return;
 		}
 		const label = `PATCH reset layout (${changes.map((c) => c.tile.title).join(", ")})`;

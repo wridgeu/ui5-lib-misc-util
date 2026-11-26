@@ -4,7 +4,7 @@ import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 
 import type DynamicGrid from "./DynamicGrid";
 import type DynamicGridItem from "./DynamicGridItem";
-import type { EngineRect } from "./GridEngine";
+import { MAX_GRID_CELLS, type EngineRect } from "./GridEngine";
 import { getStateText } from "../StateText";
 
 const ROOT_CLASS = "ui5MiscUtilDynamicGrid";
@@ -58,9 +58,10 @@ const DynamicGridRenderer = {
 
 	renderPlaceholders(rm: RenderManager, control: DynamicGrid, _rects: readonly EngineRect[]): void {
 		if (!control.getShowPlaceholders()) return;
-		const covered = control.getOccupiedMap();
 		const maxCols = control.getMaxCols();
 		const maxRows = control.getMaxRows();
+		if (maxCols <= 0 || maxRows <= 0 || maxCols * maxRows > MAX_GRID_CELLS) return;
+		const covered = control.getOccupiedMap();
 		for (let y = 1; y <= maxRows; y++) {
 			for (let x = 1; x <= maxCols; x++) {
 				if (covered.has(`${x}-${y}`)) continue;
@@ -69,6 +70,14 @@ const DynamicGridRenderer = {
 		}
 	},
 
+	/**
+	 * Renders a single empty placeholder cell at the given 1-based coordinates.
+	 *
+	 * @param rm - active render manager
+	 * @param control - `DynamicGrid` instance
+	 * @param gridX - 1-based column coordinate
+	 * @param gridY - 1-based row coordinate
+	 */
 	renderPlaceholder(rm: RenderManager, control: DynamicGrid, gridX: number, gridY: number): void {
 		const maxCols = control.getMaxCols();
 		const maxRows = control.getMaxRows();
@@ -78,24 +87,29 @@ const DynamicGridRenderer = {
 		const width = (1 / maxCols) * 100;
 		const height = (1 / maxRows) * 100;
 		const bundle = Lib.getResourceBundleFor("ui5.misc.util") as ResourceBundle;
+		const emptyLabel =
+			bundle.getText("DYNAMICGRID_A11Y_EMPTY_POSITION", [String(gridX), String(gridY)]) ?? "";
 
 		rm.openStart("div", `${control.getId()}--ph-${gridX}-${gridY}`).class(PLACEHOLDER_CLASS);
 		addClasses(rm, control.getPlaceholderClass());
 		rm.attr("role", "listitem")
 			.attr("data-grid-placeholder-key", `${gridX}-${gridY}`)
 			.attr("tabindex", "-1")
-			.attr(
-				"aria-label",
-				bundle.getText("DYNAMICGRID_A11Y_EMPTY_POSITION", [String(gridX), String(gridY)]),
-			)
+			.attr("aria-label", emptyLabel)
 			// Apply gap as a pixel inset on each side so adjacent cells don't
-			// visually butt up against each other.
+			// visually butt up against each other. Logical inset-inline-start
+			// mirrors columns automatically under RTL.
 			.style("position", "absolute")
-			.style("left", `calc(${left}% + ${gap}px)`)
+			.style("inset-inline-start", `calc(${left}% + ${gap}px)`)
 			.style("top", `calc(${top}% + ${gap}px)`)
 			.style("width", `calc(${width}% - ${gap * 2}px)`)
 			.style("height", `calc(${height}% - ${gap * 2}px)`)
 			.openEnd();
+		rm.openStart("span", `${control.getId()}--ph-${gridX}-${gridY}-a11yText`)
+			.class(`${CELL_CLASS}__a11yText`)
+			.openEnd();
+		rm.text(emptyLabel);
+		rm.close("span");
 		rm.close("div");
 	},
 
@@ -139,17 +153,17 @@ const DynamicGridRenderer = {
 		}
 		rm.style("position", "absolute");
 		// Apply gap as pixel inset on each side so adjacent cells don't
-		// visually butt up against each other.
-		rm.style("left", `calc(${left}% + ${gap}px)`);
+		// visually butt up against each other. Logical inset-inline-start
+		// mirrors columns automatically under RTL.
+		rm.style("inset-inline-start", `calc(${left}% + ${gap}px)`);
 		rm.style("top", `calc(${top}% + ${gap}px)`);
 		rm.style("width", `calc(${width}% - ${gap * 2}px)`);
 		rm.style("height", `calc(${height}% - ${gap * 2}px)`);
 		rm.openEnd();
 		this.renderItemContent(rm, item);
-		// Visually-hidden state text. `state` is otherwise only a color, and
-		// custom content has no `aria-label`; appended last so AT reads
-		// "<content>, state".
-		if (state) {
+		// Visually-hidden state text for custom content (which has no
+		// `aria-label` above); appended last so AT reads "<content>, state".
+		if (state && item.getContent().length > 0) {
 			rm.openStart("span", `${item.getId()}-a11yState`).class(`${CELL_CLASS}__a11yText`).openEnd();
 			rm.text(getStateText(state));
 			rm.close("span");
@@ -168,14 +182,14 @@ const DynamicGridRenderer = {
 		const title = item.getTitle();
 		const subtitle = item.getSubtitle();
 		if (title) {
-			rm.openStart("span");
+			rm.openStart("span", `${item.getId()}-title`);
 			rm.class(`${CELL_CLASS}__title`);
 			rm.openEnd();
 			rm.text(title);
 			rm.close("span");
 		}
 		if (subtitle) {
-			rm.openStart("span");
+			rm.openStart("span", `${item.getId()}-subtitle`);
 			rm.class(`${CELL_CLASS}__subtitle`);
 			rm.openEnd();
 			rm.text(subtitle);

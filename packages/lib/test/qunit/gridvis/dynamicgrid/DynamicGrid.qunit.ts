@@ -1135,3 +1135,48 @@ QUnit.test(
 		grid.destroy();
 	},
 );
+
+QUnit.test("regression: renderPlaceholders respects MAX_GRID_CELLS cap", async (assert: Assert) => {
+	const grid = new DynamicGrid({
+		maxCols: 200,
+		maxRows: 100,
+		showPlaceholders: true,
+	});
+	const root = await placeInDom(grid);
+	assert.strictEqual(
+		root.querySelectorAll("[data-grid-placeholder-key]").length,
+		0,
+		"no placeholder DOM nodes emitted above MAX_GRID_CELLS",
+	);
+	grid.destroy();
+});
+
+QUnit.test(
+	"regression: label-path items do not duplicate state in hidden a11yState span",
+	async (assert: Assert) => {
+		const item = new DynamicGridItem({ gridX: 1, gridY: 1, title: "A", state: "error" });
+		const grid = new DynamicGrid({ maxCols: 1, maxRows: 1, items: [item] });
+		await placeInDom(grid);
+		assert.strictEqual(
+			document.getElementById(`${item.getId()}-a11yState`),
+			null,
+			"aria-label already carries state on label path",
+		);
+		grid.destroy();
+	},
+);
+
+QUnit.test(
+	"regression: placeholders emit sr-only text span and logical inset-inline-start",
+	async (assert: Assert) => {
+		const grid = new DynamicGrid({ maxCols: 2, maxRows: 1, showPlaceholders: true });
+		const root = await placeInDom(grid);
+		const ph = root.querySelector<HTMLElement>("[data-grid-placeholder-key='2-1']");
+		assert.ok(ph?.style.insetInlineStart, "uses logical inset-inline-start for RTL support");
+		assert.ok(
+			ph?.querySelector(".ui5MiscUtilDynamicGridCell__a11yText")?.textContent,
+			"placeholder includes visually-hidden text span",
+		);
+		grid.destroy();
+	},
+);

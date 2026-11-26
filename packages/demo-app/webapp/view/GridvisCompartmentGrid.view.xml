@@ -98,7 +98,7 @@
 							</VBox>
 							<VBox class="sapUiTinyMarginEnd">
 								<Label text="{i18n>compartmentgrid.widthPresetLabel}" labelFor="compartmentGridWidthPreset" />
-								<SegmentedButton id="compartmentGridWidthPreset" selectedKey="{playground>/width}">
+								<SegmentedButton id="compartmentGridWidthPreset" selectedKey="{playground>/width}" width="15rem">
 									<items>
 										<SegmentedButtonItem key="14rem" text="{i18n>compartmentgrid.widthPreset.narrow}" />
 										<SegmentedButtonItem key="30rem" text="{i18n>compartmentgrid.widthPreset.default}" />
@@ -106,7 +106,7 @@
 									</items>
 								</SegmentedButton>
 							</VBox>
-							<CheckBox wrapping="true" text="{i18n>compartmentgrid.themedLabel}" select=".onThemedToggle" />
+							<CheckBox wrapping="true" text="{i18n>compartmentgrid.themedLabel}" selected="{playground>/themed}" select=".onThemedToggle" />
 						</HBox>
 
 						<!-- Group: Header (generic grid only; the EWM grid uses the header aggregation) -->

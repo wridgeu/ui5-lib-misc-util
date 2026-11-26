@@ -2,7 +2,7 @@
 	<Panel headerText="{i18n>eventLog.eventLog}">
 		<VBox class="sapUiSmallMargin">
 			<core:InvisibleText id="eventLogLabel" text="{i18n>eventLog.eventLog}" />
-			<TextArea value="{playground>/eventLog}" placeholder="{i18n>eventLogPlaceholder}" rows="6" width="100%" editable="false" growing="true" ariaLabelledBy="eventLogLabel" />
+			<TextArea value="{= ${playground>/eventLog} || ${i18n>eventLogPlaceholder} }" rows="6" width="100%" editable="false" growing="true" ariaLabelledBy="eventLogLabel" />
 		</VBox>
 	</Panel>
 </core:FragmentDefinition>

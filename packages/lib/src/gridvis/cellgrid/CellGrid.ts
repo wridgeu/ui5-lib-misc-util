@@ -1484,12 +1484,24 @@ export default class CellGrid extends Control {
 		event.preventDefault();
 		event.stopPropagation();
 
+		if (this._pointerResizeState) this._cancelPointerResize();
+
 		const cellRect = cell.getBoundingClientRect();
 		// Visual spans, so `cellSize` is the per-cell size the user sees under any rotation.
 		const axesSwapped = this._axesSwapped(item);
 		const visualColSpan = axesSwapped ? item.getRowSpan() : item.getColumnSpan();
 		const visualRowSpan = axesSwapped ? item.getColumnSpan() : item.getRowSpan();
 		const abort = new AbortController();
+		const signal = AbortSignal.any([abort.signal, this._domListenerController!.signal]);
+		const move = (e: PointerEvent): void => this._onResizePointerMove(e, item);
+		const up = (e: PointerEvent): void => this._onResizePointerUp(e, item);
+		const cancel = (e: PointerEvent): void => {
+			if (this._pointerResizeState?.pointerId === e.pointerId) this._cancelPointerResize();
+		};
+		grip.addEventListener("pointermove", move, { signal });
+		grip.addEventListener("pointerup", up, { signal });
+		grip.addEventListener("pointercancel", cancel, { signal });
+
 		this._pointerResizeState = {
 			item,
 			startCol: item.getColumn(),
@@ -1507,15 +1519,11 @@ export default class CellGrid extends Control {
 			pointerId: event.pointerId,
 			abort,
 		};
-		grip.setPointerCapture(event.pointerId);
-
-		const signal = AbortSignal.any([abort.signal, this._domListenerController!.signal]);
-		const move = (e: PointerEvent): void => this._onResizePointerMove(e, item);
-		const up = (e: PointerEvent): void => this._onResizePointerUp(e, item);
-		const cancel = (): void => this._cancelPointerResize();
-		grip.addEventListener("pointermove", move, { signal });
-		grip.addEventListener("pointerup", up, { signal });
-		grip.addEventListener("pointercancel", cancel, { signal });
+		try {
+			grip.setPointerCapture(event.pointerId);
+		} catch {
+			// Synthetic or detached pointer events may not be capturable.
+		}
 	}
 
 	/**
@@ -1547,7 +1555,7 @@ export default class CellGrid extends Control {
 	 */
 	private _onResizePointerMove(event: PointerEvent, item: CellGridItem): void {
 		const state = this._pointerResizeState;
-		if (!state || state.item !== item) return;
+		if (!state || state.item !== item || state.pointerId !== event.pointerId) return;
 		const { axesSwapped } = state;
 		// Measure from the edges that actually travel. Control rotation moves
 		// the fixed corner off the top-left and RTL mirrors the horizontal
@@ -1636,7 +1644,7 @@ export default class CellGrid extends Control {
 	 */
 	private _onResizePointerUp(event: PointerEvent, item: CellGridItem): void {
 		const state = this._pointerResizeState;
-		if (!state || state.item !== item) return;
+		if (!state || state.item !== item || state.pointerId !== event.pointerId) return;
 		const proposal = state.proposal;
 		state.abort.abort();
 		this._clearPointerResizeIndicator(item);
@@ -1742,7 +1750,12 @@ export default class CellGrid extends Control {
 	}
 
 	private static _isGestureItemAlive(item: CellGridItem): boolean {
-		return !item.isDestroyed() && item.getVisible() && item.getParent() !== null;
+		return (
+			!item.isDestroyed() &&
+			item.getVisible() &&
+			item.getParent() !== null &&
+			item.getAncestorItems().every((a) => a.getVisible())
+		);
 	}
 
 	onBeforeRendering(): void {
@@ -1765,6 +1778,9 @@ export default class CellGrid extends Control {
 				!this.getResizeEnabled())
 		) {
 			this._cancelKeyboardResize();
+		}
+		if (this._pointerResizeState) {
+			this._cancelPointerResize();
 		}
 
 		// Only recreate DnD config when the enabled state changes.
@@ -1992,6 +2008,7 @@ export default class CellGrid extends Control {
 
 		const target = (event.target ?? null) as HTMLElement | null;
 		if (!target || !gridRef.contains(target)) return;
+		if (target.closest("[data-cellgrid-resize-grip]")) return;
 
 		if ((window.getSelection()?.toString().length ?? 0) > 0) return;
 
@@ -2144,6 +2161,14 @@ export default class CellGrid extends Control {
 
 		const draggedControl = event.getParameter("target") as CellGridItem | undefined;
 		if (!draggedControl) return;
+
+		if (
+			this._pointerResizeState ||
+			(browserEvent.target as HTMLElement | null)?.closest?.("[data-cellgrid-resize-grip]")
+		) {
+			event.preventDefault();
+			return;
+		}
 
 		if (!draggedControl.getMovable()) {
 			event.preventDefault();
@@ -2461,6 +2486,7 @@ export default class CellGrid extends Control {
 			if (!node) {
 				node = document.createElement("div");
 				node.classList.add("ui5MiscUtilCellGridSwapDestination");
+				node.setAttribute("aria-hidden", "true");
 				overlays.set(id, node);
 			}
 			// Also re-homes a node kept from a hover over a different frame.
@@ -3870,11 +3896,12 @@ export default class CellGrid extends Control {
 
 	onsapenter(event: jQuery.Event & MarkedEvent): void {
 		if (event.isMarked?.()) return;
-		const target = event.target as HTMLElement | undefined;
-		if (!target) return;
-		const item = this._itemFromEventTarget(target);
+		if (!this._isCellEvent(event)) return;
+		if (this._keyboardDragState || this._keyboardResizeState) return;
+		const item = this._itemFromEventTarget(event.target as HTMLElement);
 		if (!item) return;
 
+		event.setMarked?.();
 		this.firePress({
 			column: item.getColumn(),
 			row: item.getRow(),
@@ -4011,6 +4038,7 @@ export default class CellGrid extends Control {
 	private _cancelDragSession(): void {
 		this._cancelKeyboardDrag();
 		this._cancelKeyboardResize();
+		this._cancelPointerResize();
 		this._pendingFlip = undefined;
 	}
 

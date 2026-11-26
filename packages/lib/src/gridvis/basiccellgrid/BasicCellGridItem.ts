@@ -33,25 +33,25 @@ export default class BasicCellGridItem extends UI5Element {
 			 * by it. Keep it non-empty and human-readable for screen-reader
 			 * users.
 			 */
-			key: { type: "string", defaultValue: "" },
+			key: { type: "string", group: "Data", defaultValue: "" },
 			/** 1-based column position in the grid. */
-			column: { type: "int", defaultValue: 1 },
+			column: { type: "int", group: "Appearance", defaultValue: 1 },
 			/** 1-based row position in the grid. */
-			row: { type: "int", defaultValue: 1 },
+			row: { type: "int", group: "Appearance", defaultValue: 1 },
 			/** Number of columns this item spans. Must be >= 1. */
-			columnSpan: { type: "int", defaultValue: 1 },
+			columnSpan: { type: "int", group: "Appearance", defaultValue: 1 },
 			/** Number of rows this item spans. Must be >= 1. */
-			rowSpan: { type: "int", defaultValue: 1 },
+			rowSpan: { type: "int", group: "Appearance", defaultValue: 1 },
 			/** Primary label rendered in the cell when no `content` aggregation is supplied. */
-			title: { type: "string", defaultValue: "" },
+			title: { type: "string", group: "Appearance", defaultValue: "" },
 			/** Secondary label rendered below the title when no `content` aggregation is supplied. */
-			subtitle: { type: "string", defaultValue: "" },
+			subtitle: { type: "string", group: "Appearance", defaultValue: "" },
 			/**
 			 * State string written as the CSS class suffix
 			 * `ui5MiscUtilBasicCellGridCell--{state}` on the cell. See
 			 * [State styling contract](../../../README.md#state-styling-contract).
 			 */
-			state: { type: "string", defaultValue: "" },
+			state: { type: "string", group: "Appearance", defaultValue: "" },
 			/**
 			 * Drag side of drag-and-drop. When `false`, the item cannot be picked
 			 * up by mouse or keyboard and `dragStart` never fires for it. It can
@@ -61,7 +61,7 @@ export default class BasicCellGridItem extends UI5Element {
 			 * `ui5MiscUtilBasicCellGridCell--immovable`; the library ships no
 			 * default style for it. Default `true`. Bindable.
 			 */
-			movable: { type: "boolean", defaultValue: true },
+			movable: { type: "boolean", group: "Behavior", defaultValue: true },
 			/**
 			 * Drop side of drag-and-drop. When `false`, the item is never chosen
 			 * as a swap target: a drop onto it resolves to `"Blocked"`. It can
@@ -70,7 +70,7 @@ export default class BasicCellGridItem extends UI5Element {
 			 * `ui5MiscUtilBasicCellGridCell--nonDisplaceable`; the library ships no
 			 * default style for it. Default `true`. Bindable.
 			 */
-			displaceable: { type: "boolean", defaultValue: true },
+			displaceable: { type: "boolean", group: "Behavior", defaultValue: true },
 			/**
 			 * Whether this item takes part in the grid at all. An
 			 * invisible item is not rendered, is not a collision
@@ -84,7 +84,7 @@ export default class BasicCellGridItem extends UI5Element {
 			 * `visible="{= ${somePosition} !== null }"` to keep those off
 			 * the grid instead. Default `true`. Bindable.
 			 */
-			visible: { type: "boolean", defaultValue: true },
+			visible: { type: "boolean", group: "Appearance", defaultValue: true },
 		},
 		defaultAggregation: "content",
 		aggregations: {

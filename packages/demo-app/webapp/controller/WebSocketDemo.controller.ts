@@ -42,8 +42,8 @@ const INITIAL_STATE = {
 	retryExhausted: false,
 	/** idle | stopped | scheduled | exhausted; the view binds this, not the display text. */
 	retryState: "idle",
-	lastEvent: "",
-	svcState: "",
+	lastEvent: "—",
+	svcState: "isConnected: false, isPCP: false",
 	forcePcpFields: false,
 	/** A retry is scheduled and not yet exhausted. */
 	retrying: false,

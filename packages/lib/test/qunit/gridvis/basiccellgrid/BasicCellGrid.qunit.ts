@@ -19,6 +19,8 @@ import type {
 } from "ui5/misc/util/gridvis/basiccellgrid/BasicCellGrid";
 import type DropAction from "ui5/misc/util/gridvis/DropAction";
 import BasicCellGridItem from "ui5/misc/util/gridvis/basiccellgrid/BasicCellGridItem";
+import BasicCellGridRenderer from "ui5/misc/util/gridvis/basiccellgrid/BasicCellGridRenderer";
+import type RenderManager from "sap/ui/core/RenderManager";
 
 // BasicCellGrid listens on UI5's `tap` pseudo-event (the unified mouse + touch
 // activation event), so QUnit dispatch via `dom.click()` does not trigger
@@ -3173,6 +3175,74 @@ QUnit.test(
 			3,
 			"drag over the leftmost cell targets column 3",
 		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"regression: removing the focused last item restores tabindex='0' on the new last item",
+	async (assert: Assert) => {
+		const a = new BasicCellGridItem({ key: "A", column: 1, row: 1 });
+		const b = new BasicCellGridItem({ key: "B", column: 2, row: 1 });
+		const t = new BasicCellGrid({ columns: 2, rows: 1, items: [a, b] });
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		(b.getDomRef() as HTMLElement).focus();
+		t.removeItem(b);
+		b.destroy();
+		await nextUIUpdate();
+
+		assert.strictEqual(
+			a.getDomRef()?.getAttribute("tabindex"),
+			"0",
+			"remaining item receives roving tabindex='0'",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test("regression: debugGrid is aria-hidden inside role='list'", async (assert: Assert) => {
+	const t = new BasicCellGrid({ columns: 2, rows: 2, showDebugGrid: true });
+	t.placeAt("qunit-fixture");
+	await nextUIUpdate();
+	assert.strictEqual(
+		t.getDomRef("debugGrid")?.getAttribute("aria-hidden"),
+		"true",
+		"debugGrid hidden from AT",
+	);
+	t.destroy();
+});
+
+QUnit.test(
+	"renderer extension: subclass overriding renderItemContent and renderDebugGrid is invoked via this",
+	async (assert: Assert) => {
+		const calls: string[] = [];
+		const CustomRenderer = Object.assign(
+			Object.create(BasicCellGridRenderer) as typeof BasicCellGridRenderer,
+			{
+				renderDebugGrid(rm: RenderManager, control: BasicCellGrid) {
+					calls.push("renderDebugGrid");
+					BasicCellGridRenderer.renderDebugGrid.call(this, rm, control);
+				},
+				renderItemContent(rm: RenderManager, item: BasicCellGridItem) {
+					calls.push(`renderItemContent:${item.getKey()}`);
+					BasicCellGridRenderer.renderItemContent.call(this, rm, item);
+				},
+			},
+		);
+		const CustomBasicCellGrid = BasicCellGrid.extend("test.CustomBasicCellGrid", {
+			renderer: CustomRenderer,
+		}) as unknown as typeof BasicCellGrid;
+		const t = new CustomBasicCellGrid({
+			columns: 2,
+			rows: 1,
+			showDebugGrid: true,
+			items: [new BasicCellGridItem({ key: "A", column: 1, row: 1, title: "Alpha" })],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		assert.deepEqual(calls, ["renderDebugGrid", "renderItemContent:A"]);
 		t.destroy();
 	},
 );

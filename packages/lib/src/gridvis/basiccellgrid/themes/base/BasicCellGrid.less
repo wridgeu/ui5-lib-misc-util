@@ -489,6 +489,13 @@
 	padding-inline-end: ~"calc(var(--ui5MiscUtilBasicCellGridCell-padding, 0.5rem) + 1rem)";
 }
 
+@media (prefers-reduced-motion: reduce) {
+	.ui5MiscUtilBasicCellGridCell,
+	.ui5MiscUtilBasicCellGridDropIndicator {
+		transition: none;
+	}
+}
+
 @media (forced-colors: active) {
 	.ui5MiscUtilBasicCellGridCell--immovable {
 		opacity: 1;

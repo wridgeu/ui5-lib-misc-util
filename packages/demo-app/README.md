@@ -210,8 +210,9 @@ this.getOwnerComponent()
 		// with it this Input, alive between cycles.
 		content: () => {
 			const input = new Input({ placeholder: "Order id", value: "{/orderId}" });
+			const label = new Label({ text: "Order id", labelFor: input });
 			input.setModel(this._orderModel);
-			return input;
+			return [label, input];
 		},
 		title: "Edit order",
 		cacheMode: "reuse",

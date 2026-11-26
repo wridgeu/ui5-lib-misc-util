@@ -123,7 +123,7 @@
 			</Popover>
 			<Popover id="forceInfoPopover" title="{i18n>focus.forcePreemptsPendingSet}" placement="Auto">
 				<VBox class="sapUiSmallMargin" width="22rem">
-					<Text text="Calls set('input1', \{ delay: 1000 \}), which queues focus with a 1 second delay, then immediately calls force('input2'). Input 2 receives focus right away, and the queued Input 1 focus never fires." />
+					<Text text="{i18n>focus.forceDesc}" />
 					<Text class="sapUiTinyMarginTop" text="{i18n>focus.forceIsTheDocumentedEscape}" />
 				</VBox>
 			</Popover>

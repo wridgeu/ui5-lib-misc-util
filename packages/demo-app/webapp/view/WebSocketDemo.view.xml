@@ -1,6 +1,6 @@
 <mvc:View controllerName="demo.util.app.controller.WebSocketDemo"
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core">
-	<Page id="websocketPage" title="{i18n>websocket.pageTitle}" showNavButton="true" navButtonPress=".onNavBack">
+	<Page id="websocketPage" title="{i18n>websocket.pageTitle}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<Title text="{i18n>websocket.header}" level="H2" class="sapUiSmallMarginBottom" />
@@ -31,8 +31,8 @@
 								text="{i18n>websocket.usePcpLabel}"
 								selected="{playground>/usePcp}"
 								enabled="{= !${playground>/connected} }" />
-							<Text text="{i18n>websocket.pcpHint}" />
 						</HBox>
+						<Text text="{i18n>websocket.pcpHint}" class="sapUiTinyMarginTop" />
 						<HBox class="sapUiSmallMarginTop" wrap="Wrap">
 							<Button
 								text="{i18n>websocket.connectButton}"
@@ -97,7 +97,7 @@
 						<core:InvisibleText id="eventLogLabel" text="{i18n>websocket.eventLogPanel}" />
 						<Text text="{i18n>websocket.eventLogOrderNote}" class="sapUiTinyMarginBottom" />
 						<TextArea
-							value="{playground>/eventLog}"
+							value="{= ${playground>/eventLog} || ${i18n>eventLogPlaceholder} }"
 							rows="6"
 							width="100%"
 							editable="false"

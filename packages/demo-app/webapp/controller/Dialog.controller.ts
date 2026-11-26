@@ -36,6 +36,7 @@ export default class Dialog extends BaseController {
 	private bundle?: ResourceBundle;
 	private sampleProvider?: IDialogProvider;
 	private openCount = 0;
+	private closeTimer?: number;
 
 	public onInit(): void {
 		const model = new JSONModel({
@@ -53,6 +54,10 @@ export default class Dialog extends BaseController {
 	}
 
 	public onExit(): void {
+		if (this.closeTimer !== undefined) {
+			window.clearTimeout(this.closeTimer);
+			this.closeTimer = undefined;
+		}
 		// The component's DialogManager destroys the providers; drop the dead handle.
 		this.sampleProvider = undefined;
 	}
@@ -161,6 +166,18 @@ export default class Dialog extends BaseController {
 
 	public onProviderClose(): void {
 		this.withProvider("close", (provider) => provider.close());
+	}
+
+	public onTimedProviderClose(): void {
+		const provider = this.openSample();
+		if (this.closeTimer !== undefined) window.clearTimeout(this.closeTimer);
+		this.closeTimer = window.setTimeout(() => {
+			this.closeTimer = undefined;
+			if (this.sampleProvider === provider) {
+				provider.close();
+				this.logEvent(this.t("dialog.log.providerCalled", "close"));
+			}
+		}, 2000);
 	}
 
 	public onProviderDestroy(): void {

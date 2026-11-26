@@ -7,6 +7,8 @@ import Input from "sap/m/Input";
 import Text from "sap/m/Text";
 import CompartmentGrid from "ui5/misc/util/gridvis/compartmentgrid/CompartmentGrid";
 import CompartmentGridItem from "ui5/misc/util/gridvis/compartmentgrid/CompartmentGridItem";
+import CompartmentGridRenderer from "ui5/misc/util/gridvis/compartmentgrid/CompartmentGridRenderer";
+import type RenderManager from "sap/ui/core/RenderManager";
 
 // CompartmentGrid listens on UI5's `tap` pseudo-event (the unified mouse + touch
 // activation event), so QUnit dispatch via `dom.click()` does not trigger
@@ -1001,6 +1003,25 @@ QUnit.test("RTL: ArrowRight on B moves focus to visually-right item A", async (a
 });
 
 QUnit.test(
+	"regression: empty cells receive --sharp class when cornerShape is Sharp",
+	async (assert: Assert) => {
+		const t = new CompartmentGrid({
+			columns: 2,
+			rows: 1,
+			cornerShape: "Sharp",
+			items: [new CompartmentGridItem({ key: "A", logPos: 11 })],
+		});
+		const dom = await placeAndRender(t);
+		const empty = dom.querySelector(".ui5MiscUtilCompartmentGridItem--empty");
+		assert.ok(
+			empty?.classList.contains("ui5MiscUtilCompartmentGridItem--sharp"),
+			"empty cell is sharp",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
 	"RTL: ArrowDown is not flipped (vertical axis is direction-agnostic)",
 	async (assert: Assert) => {
 		// 2x2 grid; ArrowDown from top-left targets the same column's bottom cell
@@ -1376,3 +1397,30 @@ QUnit.test("single item: posinset=1, setsize=1", async (assert: Assert) => {
 	assert.strictEqual(cell.getAttribute("aria-setsize"), "1");
 	t.destroy();
 });
+
+QUnit.test(
+	"renderer extension: subclass overriding renderItemContent is invoked via this",
+	async (assert: Assert) => {
+		const calls: string[] = [];
+		const CustomRenderer = Object.assign(
+			Object.create(CompartmentGridRenderer) as typeof CompartmentGridRenderer,
+			{
+				renderItemContent(rm: RenderManager, item: CompartmentGridItem) {
+					calls.push(`renderItemContent:${item.getKey()}`);
+					CompartmentGridRenderer.renderItemContent.call(this, rm, item);
+				},
+			},
+		);
+		const CustomCompartmentGrid = CompartmentGrid.extend("test.CustomCompartmentGrid", {
+			renderer: CustomRenderer,
+		}) as unknown as typeof CompartmentGrid;
+		const t = new CustomCompartmentGrid({
+			columns: 2,
+			rows: 1,
+			items: [new CompartmentGridItem({ key: "A", logPos: 11, title: "Bin A" })],
+		});
+		await placeAndRender(t);
+		assert.deepEqual(calls, ["renderItemContent:A"]);
+		t.destroy();
+	},
+);

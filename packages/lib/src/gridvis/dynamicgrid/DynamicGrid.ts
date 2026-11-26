@@ -256,7 +256,9 @@ export default class DynamicGrid extends Control {
 		const root = this.getDomRef();
 		if (!active || !root || !root.contains(active)) return base;
 		const ph = active.closest<HTMLElement>("[data-grid-placeholder-key]");
-		if (ph) return { ...base, placeholderKey: ph.getAttribute("data-grid-placeholder-key") };
+		if (ph && this._owns(ph)) {
+			return { ...base, placeholderKey: ph.getAttribute("data-grid-placeholder-key") };
+		}
 		return base;
 	}
 
@@ -264,9 +266,11 @@ export default class DynamicGrid extends Control {
 		const root = this.getDomRef();
 		const placeholderKey = info.placeholderKey;
 		if (root && typeof placeholderKey === "string") {
-			const target = root.querySelector<HTMLElement>(
-				`[data-grid-placeholder-key="${placeholderKey}"]`,
-			);
+			const target = Array.from(
+				root.querySelectorAll<HTMLElement>(
+					`[data-grid-placeholder-key="${CSS.escape(placeholderKey)}"]`,
+				),
+			).find((el) => this._owns(el));
 			if (target) {
 				this._focusedCellKey = placeholderKey;
 				target.focus({ preventScroll: info.preventScroll === true });
@@ -285,6 +289,7 @@ export default class DynamicGrid extends Control {
 	 */
 	ontap(oEvent: jQuery.Event & MarkedEvent): void {
 		if (oEvent.isMarked?.()) return;
+		if ((window.getSelection()?.toString().length ?? 0) > 0) return;
 		this._dispatchActivation(oEvent);
 	}
 

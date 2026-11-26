@@ -999,6 +999,27 @@ interface CallFunctionHandle {
 QUnit.module("ODataV2ModelPromisifier - callFunctionWithContext()");
 
 QUnit.test(
+	"regression: resolves when callFunction invokes success synchronously without parse",
+	async (assert: Assert) => {
+		const fakeContext = { getObject: () => ({ id: "1" }) };
+		const mockModel = makeMockModel({
+			callFunction: (_name, options) => {
+				options.success?.({ id: "1" });
+				return {
+					abort: () => {},
+					contextCreated: () => Promise.resolve(fakeContext),
+				} as CallFunctionHandle;
+			},
+		});
+
+		const promisifier = new ODataV2ModelPromisifier(mockModel);
+		const out = await promisifier.callFunctionWithContext("/CreateItem");
+		assert.deepEqual(out.result, { id: "1" }, "resolves result");
+		assert.strictEqual(out.context as unknown, fakeContext, "resolves context");
+	},
+);
+
+QUnit.test(
 	"resolves with the success payload and the contextCreated context once the backend responds",
 	async (assert: Assert) => {
 		// V2 resolves contextCreated with the function-import parameter

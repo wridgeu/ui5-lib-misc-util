@@ -24,11 +24,13 @@ const LATENCY_MS = 600;
 export default class Actions extends BaseController {
 	private actions!: ActionState<PackingState, PackingAction>;
 	private packing!: JSONModel;
+	private demo!: JSONModel;
 	private bundle?: ResourceBundle;
 	private timers: number[] = [];
 
 	public onInit(): void {
 		this.packing = new JSONModel({ ...initialPackingState });
+		this.demo = new JSONModel({ simulateFailure: false });
 		this.actions = new ActionState({
 			state: this.state(),
 			rules: packingRules,
@@ -44,6 +46,7 @@ export default class Actions extends BaseController {
 		});
 		const view = this.getView()!;
 		view.setModel(this.packing, "packing");
+		view.setModel(this.demo, "demo");
 		view.setModel(this.actions.getModel(), "actions");
 		void this.getResourceBundle().then((bundle) => {
 			this.bundle = bundle;
@@ -92,6 +95,10 @@ export default class Actions extends BaseController {
 
 	private async run(action: PackingAction): Promise<void> {
 		await this.wait(LATENCY_MS);
+		if (this.demo.getProperty("/simulateFailure")) {
+			this.demo.setProperty("/simulateFailure", false);
+			throw new Error(this.text("actions.simulatedError"));
+		}
 		const state = this.state();
 		this.packing.setData({ ...state, ...applyPackingAction(action, state) });
 		this.sync();

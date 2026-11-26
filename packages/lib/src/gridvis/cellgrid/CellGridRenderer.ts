@@ -52,32 +52,17 @@ function safeTrack(value: string): string {
 }
 
 /**
- * Debug grid overlay, in a separate stacking layer. Uses the same `safeTrack`
- * wrap as the main grid so the overlay mirrors the real track layout
- * (shrinking with the container instead of overflowing past it).
+ * Track geometry passed to `renderDebugGrid`. Exported so declaration emit
+ * can name it in `CellGridRenderer`'s public method signature.
+ *
+ * @internal Renderer-internal; signature may change without a semver major bump.
  */
-function renderDebugGrid(
-	rm: RenderManager,
-	controlId: string,
-	tracks: { cols: number; rows: number; cellWidth: string; cellHeight: string; gap: string },
-): void {
-	rm.openStart("div", `${controlId}-debugGrid`)
-		.class("ui5MiscUtilCellGridDebugGrid")
-		.style("grid-template-columns", `repeat(${tracks.cols}, ${safeTrack(tracks.cellWidth)})`)
-		.style("grid-template-rows", `repeat(${tracks.rows}, ${safeTrack(tracks.cellHeight)})`)
-		.style("gap", tracks.gap)
-		.openEnd();
-	for (let r = 1; r <= tracks.rows; r++) {
-		for (let c = 1; c <= tracks.cols; c++) {
-			rm.openStart("div", `${controlId}-debugCell-${c}-${r}`)
-				.class("ui5MiscUtilCellGridDebugGrid__cell")
-				.style("grid-column", String(c))
-				.style("grid-row", String(r))
-				.openEnd();
-			rm.close("div");
-		}
-	}
-	rm.close("div");
+export interface DebugGridTracks {
+	cols: number;
+	rows: number;
+	cellWidth: string;
+	cellHeight: string;
+	gap: string;
 }
 
 /**
@@ -141,8 +126,11 @@ function clampItemRect(
 /**
  * Control-level values that cannot change inside a single render pass,
  * read once in `renderGrid` instead of per item. Shared by every frame.
+ * Exported so declaration emit can name it in `CellGridRenderer`'s methods.
+ *
+ * @internal Renderer-internal; signature may change without a semver major bump.
  */
-interface CellRenderContext {
+export interface CellRenderContext {
 	gap: string;
 	isSharp: boolean;
 	resizeEnabled: boolean;
@@ -158,8 +146,11 @@ interface CellRenderContext {
  * Layout values for one coordinate frame. The root frame is the control's
  * own grid and applies `rotation`; an inner frame is a container item's
  * grid, sized by its `innerColumns` / `innerRows`, and never rotates.
+ * Exported so declaration emit can name it in `CellGridRenderer`'s methods.
+ *
+ * @internal Renderer-internal; signature may change without a semver major bump.
  */
-interface FrameRenderContext {
+export interface FrameRenderContext {
 	frame: "root" | "inner";
 	items: CellGridItem[];
 	columns: number;
@@ -199,210 +190,19 @@ function cellA11yState(
 }
 
 /**
- * Visually-hidden texts, appended last so AT reads "title, subtitle, state"
- * (or "<custom content>, state"). The opt-out hints are aria-hidden: they are
- * delivered through the cell's aria-describedby, not as content.
- */
-function renderA11yTexts(rm: RenderManager, item: CellGridItem, hints: A11yHint[]): void {
-	const state = item.getState();
-	if (state) {
-		rm.openStart("span", `${item.getId()}-a11yState`)
-			.class("ui5MiscUtilCellGridCell__a11yText")
-			.openEnd();
-		rm.text(getStateText(state));
-		rm.close("span");
-	}
-	for (const hint of hints) {
-		rm.openStart("span", hint.id)
-			.class("ui5MiscUtilCellGridCell__a11yText")
-			.attr("aria-hidden", "true")
-			.openEnd();
-		rm.text(hint.text);
-		rm.close("span");
-	}
-}
-
-/**
- * One cell.
- *
- * role=listitem with posinset/setsize. aria-label is not reliably read on
- * listitem across AT (see NVDA #10324), so state is a visually-hidden span
- * read as cell content; the accessible name comes from the tooltip.
- */
-function renderItemCell(
-	rm: RenderManager,
-	ctx: CellRenderContext,
-	frameCtx: FrameRenderContext,
-	itemIndex: number,
-): void {
-	const { items, columns, rows, rotation } = frameCtx;
-	const item = items[itemIndex];
-	warnOnOutOfRangePosition(item);
-	const isContainer = item.isContainer();
-	const hints = getA11yHints(item, "CELLGRID");
-	const clamped = clampItemRect(item, columns, rows, rotation, frameCtx.frame);
-	const rotated = rotateCoordinates(
-		clamped.column,
-		clamped.row,
-		clamped.columnSpan,
-		clamped.rowSpan,
-		columns,
-		rows,
-		rotation,
-	);
-
-	rm.openStart("div", item)
-		.attr("data-cellgrid-key", item.getKey())
-		.attr("data-cellgrid-col", String(item.getColumn()))
-		.attr("data-cellgrid-row", String(item.getRow()))
-		.attr("tabindex", item === ctx.tabStop ? "0" : "-1")
-		.accessibilityState(item, cellA11yState(itemIndex, items.length, hints));
-	// WCAG 2.1.4 exception "active only on focus" applies: the
-	// `R` rotation only fires when a cell has focus, so the
-	// single-letter shortcut is conformant. Every frame can perform it.
-	rm.attr("aria-keyshortcuts", "r");
-	// Hover text for a label cut off by the ellipsis, or a nested cell too
-	// small to show one. A listitem takes no name from its content, so this
-	// also becomes the cell's accessible name.
-	const tooltip = item.getTooltip_AsString();
-	if (tooltip) rm.attr("title", tooltip);
-	rm.class("ui5MiscUtilCellGridCell");
-	if (item.getState()) rm.class(`ui5MiscUtilCellGridCell--${item.getState()}`);
-	if (ctx.isSharp) rm.class("ui5MiscUtilCellGridCell--sharp");
-	if (!item.getMovable()) rm.class("ui5MiscUtilCellGridCell--immovable");
-	if (!item.getDisplaceable()) rm.class("ui5MiscUtilCellGridCell--nonDisplaceable");
-	if (isContainer) {
-		rm.class("ui5MiscUtilCellGridCell--container");
-		rm.attr("data-cellgrid-child-count", String(item.getChildItemCount()));
-	}
-	rm.style("grid-column", `${rotated.column} / span ${rotated.columnSpan}`)
-		.style("grid-row", `${rotated.row} / span ${rotated.rowSpan}`)
-		.openEnd();
-
-	if (isContainer) {
-		renderContainerBody(rm, ctx, item);
-	} else {
-		renderItemBody(rm, item);
-	}
-
-	renderA11yTexts(rm, item, hints);
-
-	if (ctx.resizeEnabled && item.getResizable()) {
-		// data-attribute is what the CellGrid pointer handler looks
-		// for to disambiguate grip pointer-down from cell pointer-down.
-		// The corner modifier keeps the grip on the edges a resize actually
-		// moves; the inline half is flow-relative, so RTL flips it in CSS.
-		rm.openStart("span", `${item.getId()}-resizeGrip`)
-			.class("ui5MiscUtilCellGridCell__resizeGrip")
-			.class(`ui5MiscUtilCellGridCell__resizeGrip--${gripCorner(rotation)}`)
-			.attr("aria-hidden", "true")
-			.attr("data-cellgrid-resize-grip", "")
-			.openEnd();
-		rm.close("span");
-	}
-
-	rm.close("div");
-}
-
-/**
- * A container item's body: an optional header strip carrying title /
- * subtitle, then the inner CSS Grid holding its nested children. The
- * `content` aggregation is ignored on containers and warns when populated.
- */
-function renderContainerBody(rm: RenderManager, ctx: CellRenderContext, item: CellGridItem): void {
-	if (item.getContent().length > 0) {
-		Log.warning(
-			`CellGrid: item '${item.getKey()}' is a container (innerColumns=${item.getInnerColumns()}, innerRows=${item.getInnerRows()}) but has 'content' aggregation set. The content is ignored on containers; use innerColumns=1, innerRows=1 for atomic items with custom content.`,
-			undefined,
-			LOG_COMPONENT,
-		);
-	}
-
-	if (item.getTitle() || item.getSubtitle()) {
-		rm.openStart("div", `${item.getId()}-containerHeader`)
-			.class("ui5MiscUtilCellGridCell__containerHeader")
-			.openEnd();
-		renderTitleSubtitle(rm, item);
-		rm.close("div");
-	}
-
-	renderInnerFrame(rm, ctx, item);
-}
-
-/**
- * The inner CSS-Grid frame of a container item: a `role=list` grid of the
- * parent's `innerColumns` x `innerRows` cells inside the container's
- * content box, one nested cell per nested child. Inner frames use `1fr`
- * tracks rather than the control's `cellWidth` / `cellHeight` so they fill
- * the space the parent cell already occupies.
- */
-function renderInnerFrame(rm: RenderManager, ctx: CellRenderContext, parent: CellGridItem): void {
-	const innerCols = parent.getInnerColumns();
-	const innerRows = parent.getInnerRows();
-	const children = parent.getChildItems();
-
-	rm.openStart("div", `${parent.getId()}-inner`)
-		.class("ui5MiscUtilCellGridCell__inner")
-		.attr("data-cellgrid-grid", "inner")
-		.attr("data-cellgrid-parent-id", parent.getId())
-		.accessibilityState({ role: "list" })
-		.style("display", "grid")
-		.style("grid-template-columns", `repeat(${innerCols}, minmax(0, 1fr))`)
-		.style("grid-template-rows", `repeat(${innerRows}, minmax(0, 1fr))`)
-		.style("gap", ctx.gap)
-		.openEnd();
-
-	const frameCtx: FrameRenderContext = {
-		frame: "inner",
-		items: children,
-		columns: innerCols,
-		rows: innerRows,
-		rotation: 0,
-	};
-	for (let i = 0; i < children.length; i++) {
-		renderItemCell(rm, ctx, frameCtx, i);
-	}
-
-	rm.close("div");
-}
-
-/** Custom content when the item has any, otherwise the default title/subtitle. */
-function renderItemBody(rm: RenderManager, item: CellGridItem): void {
-	const content = item.getContent();
-	if (content.length > 0) {
-		for (const child of content) {
-			rm.renderControl(child);
-		}
-		return;
-	}
-	renderTitleSubtitle(rm, item);
-}
-
-/** The item's `title` / `subtitle` spans, each emitted only when set. */
-function renderTitleSubtitle(rm: RenderManager, item: CellGridItem): void {
-	const title = item.getTitle();
-	const subtitle = item.getSubtitle();
-	if (title) {
-		rm.openStart("span", `${item.getId()}-title`).class("ui5MiscUtilCellGridCell__title").openEnd();
-		rm.text(title);
-		rm.close("span");
-	}
-	if (subtitle) {
-		rm.openStart("span", `${item.getId()}-subtitle`)
-			.class("ui5MiscUtilCellGridCell__subtitle")
-			.openEnd();
-		rm.text(subtitle);
-		rm.close("span");
-	}
-}
-
-/**
  * Renderer for the CellGrid control.
  *
  * Emits a layout wrapper, an optional header block above the shell, the
  * bordered shell (carries the accent variant, and `role=region` when a
  * labelling source is present), and the list container (`role=list`)
  * holding cells, debug overlay, and indicator overlay.
+ *
+ * Extension points (all invoked via `this.*`, individually overridable when
+ * subclassing via `Object.create(CellGridRenderer)`):
+ * `renderOuter`, `renderHeader`, `renderShell`, `renderGrid`,
+ * `renderDebugGrid`, `renderItemCell`, `renderContainerBody`,
+ * `renderInnerFrame`, `renderItemContent`, `renderTitleSubtitle`,
+ * `renderA11yTexts`, `renderResizeGrip`, `renderIndicatorOverlay`.
  *
  * DOM structure (every element carries a control-relative id):
  *   #{id}                                .ui5MiscUtilCellGrid              layout wrapper, flex column
@@ -554,7 +354,7 @@ const CellGridRenderer = {
 			.openEnd();
 
 		if (control.getShowDebugGrid()) {
-			renderDebugGrid(rm, controlId, {
+			this.renderDebugGrid(rm, controlId, {
 				cols: physicalCols,
 				rows: physicalRows,
 				cellWidth,
@@ -579,12 +379,243 @@ const CellGridRenderer = {
 			rotation,
 		};
 		for (let itemIndex = 0; itemIndex < rootItems.length; itemIndex++) {
-			renderItemCell(rm, cellContext, rootFrame, itemIndex);
+			this.renderItemCell(rm, cellContext, rootFrame, itemIndex);
 		}
 
 		this.renderIndicatorOverlay(rm, control);
 
 		rm.close("div"); // .ui5MiscUtilCellGrid__grid
+	},
+
+	/**
+	 * Debug grid overlay, in a separate stacking layer. Uses the same `safeTrack`
+	 * wrap as the main grid so the overlay mirrors the real track layout
+	 * (shrinking with the container instead of overflowing past it).
+	 */
+	renderDebugGrid(rm: RenderManager, controlId: string, tracks: DebugGridTracks): void {
+		rm.openStart("div", `${controlId}-debugGrid`)
+			.class("ui5MiscUtilCellGridDebugGrid")
+			.attr("aria-hidden", "true")
+			.style("grid-template-columns", `repeat(${tracks.cols}, ${safeTrack(tracks.cellWidth)})`)
+			.style("grid-template-rows", `repeat(${tracks.rows}, ${safeTrack(tracks.cellHeight)})`)
+			.style("gap", tracks.gap)
+			.openEnd();
+		for (let r = 1; r <= tracks.rows; r++) {
+			for (let c = 1; c <= tracks.cols; c++) {
+				rm.openStart("div", `${controlId}-debugCell-${c}-${r}`)
+					.class("ui5MiscUtilCellGridDebugGrid__cell")
+					.style("grid-column", String(c))
+					.style("grid-row", String(r))
+					.openEnd();
+				rm.close("div");
+			}
+		}
+		rm.close("div");
+	},
+
+	/**
+	 * One cell.
+	 *
+	 * role=listitem with posinset/setsize. aria-label is not reliably read on
+	 * listitem across AT (see NVDA #10324), so state is a visually-hidden span
+	 * read as cell content; the accessible name comes from the tooltip.
+	 */
+	renderItemCell(
+		rm: RenderManager,
+		ctx: CellRenderContext,
+		frameCtx: FrameRenderContext,
+		itemIndex: number,
+	): void {
+		const { items, columns, rows, rotation } = frameCtx;
+		const item = items[itemIndex];
+		warnOnOutOfRangePosition(item);
+		const isContainer = item.isContainer();
+		const hints = getA11yHints(item, "CELLGRID");
+		const clamped = clampItemRect(item, columns, rows, rotation, frameCtx.frame);
+		const rotated = rotateCoordinates(
+			clamped.column,
+			clamped.row,
+			clamped.columnSpan,
+			clamped.rowSpan,
+			columns,
+			rows,
+			rotation,
+		);
+
+		rm.openStart("div", item)
+			.attr("data-cellgrid-key", item.getKey())
+			.attr("data-cellgrid-col", String(item.getColumn()))
+			.attr("data-cellgrid-row", String(item.getRow()))
+			.attr("tabindex", item === ctx.tabStop ? "0" : "-1")
+			.accessibilityState(item, cellA11yState(itemIndex, items.length, hints));
+		// WCAG 2.1.4 exception "active only on focus" applies: the
+		// `R` rotation only fires when a cell has focus, so the
+		// single-letter shortcut is conformant. Every frame can perform it.
+		rm.attr("aria-keyshortcuts", "r");
+		// Hover text for a label cut off by the ellipsis, or a nested cell too
+		// small to show one. A listitem takes no name from its content, so this
+		// also becomes the cell's accessible name.
+		const tooltip = item.getTooltip_AsString();
+		if (tooltip) rm.attr("title", tooltip);
+		rm.class("ui5MiscUtilCellGridCell");
+		if (item.getState()) rm.class(`ui5MiscUtilCellGridCell--${item.getState()}`);
+		if (ctx.isSharp) rm.class("ui5MiscUtilCellGridCell--sharp");
+		if (!item.getMovable()) rm.class("ui5MiscUtilCellGridCell--immovable");
+		if (!item.getDisplaceable()) rm.class("ui5MiscUtilCellGridCell--nonDisplaceable");
+		if (isContainer) {
+			rm.class("ui5MiscUtilCellGridCell--container");
+			rm.attr("data-cellgrid-child-count", String(item.getChildItemCount()));
+		}
+		rm.style("grid-column", `${rotated.column} / span ${rotated.columnSpan}`)
+			.style("grid-row", `${rotated.row} / span ${rotated.rowSpan}`)
+			.openEnd();
+
+		if (isContainer) {
+			this.renderContainerBody(rm, ctx, item);
+		} else {
+			this.renderItemContent(rm, item);
+		}
+
+		this.renderA11yTexts(rm, item, hints);
+
+		if (ctx.resizeEnabled && item.getResizable()) {
+			this.renderResizeGrip(rm, item, rotation);
+		}
+
+		rm.close("div");
+	},
+
+	/**
+	 * A container item's body: an optional header strip carrying title /
+	 * subtitle, then the inner CSS Grid holding its nested children. The
+	 * `content` aggregation is ignored on containers and warns when populated.
+	 */
+	renderContainerBody(rm: RenderManager, ctx: CellRenderContext, item: CellGridItem): void {
+		if (item.getContent().length > 0) {
+			Log.warning(
+				`CellGrid: item '${item.getKey()}' is a container (innerColumns=${item.getInnerColumns()}, innerRows=${item.getInnerRows()}) but has 'content' aggregation set. The content is ignored on containers; use innerColumns=1, innerRows=1 for atomic items with custom content.`,
+				undefined,
+				LOG_COMPONENT,
+			);
+		}
+
+		if (item.getTitle() || item.getSubtitle()) {
+			rm.openStart("div", `${item.getId()}-containerHeader`)
+				.class("ui5MiscUtilCellGridCell__containerHeader")
+				.openEnd();
+			this.renderTitleSubtitle(rm, item);
+			rm.close("div");
+		}
+
+		this.renderInnerFrame(rm, ctx, item);
+	},
+
+	/**
+	 * The inner CSS-Grid frame of a container item: a `role=list` grid of the
+	 * parent's `innerColumns` x `innerRows` cells inside the container's
+	 * content box, one nested cell per nested child. Inner frames use `1fr`
+	 * tracks rather than the control's `cellWidth` / `cellHeight` so they fill
+	 * the space the parent cell already occupies.
+	 */
+	renderInnerFrame(rm: RenderManager, ctx: CellRenderContext, parent: CellGridItem): void {
+		const innerCols = parent.getInnerColumns();
+		const innerRows = parent.getInnerRows();
+		const children = parent.getChildItems();
+
+		rm.openStart("div", `${parent.getId()}-inner`)
+			.class("ui5MiscUtilCellGridCell__inner")
+			.attr("data-cellgrid-grid", "inner")
+			.attr("data-cellgrid-parent-id", parent.getId())
+			.accessibilityState({ role: "list" })
+			.style("display", "grid")
+			.style("grid-template-columns", `repeat(${innerCols}, minmax(0, 1fr))`)
+			.style("grid-template-rows", `repeat(${innerRows}, minmax(0, 1fr))`)
+			.style("gap", ctx.gap)
+			.openEnd();
+
+		const frameCtx: FrameRenderContext = {
+			frame: "inner",
+			items: children,
+			columns: innerCols,
+			rows: innerRows,
+			rotation: 0,
+		};
+		for (let i = 0; i < children.length; i++) {
+			this.renderItemCell(rm, ctx, frameCtx, i);
+		}
+
+		rm.close("div");
+	},
+
+	/** Custom content when the item has any, otherwise the default title/subtitle. */
+	renderItemContent(rm: RenderManager, item: CellGridItem): void {
+		const content = item.getContent();
+		if (content.length > 0) {
+			for (const child of content) {
+				rm.renderControl(child);
+			}
+			return;
+		}
+		this.renderTitleSubtitle(rm, item);
+	},
+
+	/** The item's `title` / `subtitle` spans, each emitted only when set. */
+	renderTitleSubtitle(rm: RenderManager, item: CellGridItem): void {
+		const title = item.getTitle();
+		const subtitle = item.getSubtitle();
+		if (title) {
+			rm.openStart("span", `${item.getId()}-title`)
+				.class("ui5MiscUtilCellGridCell__title")
+				.openEnd();
+			rm.text(title);
+			rm.close("span");
+		}
+		if (subtitle) {
+			rm.openStart("span", `${item.getId()}-subtitle`)
+				.class("ui5MiscUtilCellGridCell__subtitle")
+				.openEnd();
+			rm.text(subtitle);
+			rm.close("span");
+		}
+	},
+
+	/**
+	 * Visually-hidden texts, appended last so AT reads "title, subtitle, state"
+	 * (or "<custom content>, state"). The opt-out hints are aria-hidden: they are
+	 * delivered through the cell's aria-describedby, not as content.
+	 */
+	renderA11yTexts(rm: RenderManager, item: CellGridItem, hints: A11yHint[]): void {
+		const state = item.getState();
+		if (state) {
+			rm.openStart("span", `${item.getId()}-a11yState`)
+				.class("ui5MiscUtilCellGridCell__a11yText")
+				.openEnd();
+			rm.text(getStateText(state));
+			rm.close("span");
+		}
+		for (const hint of hints) {
+			rm.openStart("span", hint.id)
+				.class("ui5MiscUtilCellGridCell__a11yText")
+				.attr("aria-hidden", "true")
+				.openEnd();
+			rm.text(hint.text);
+			rm.close("span");
+		}
+	},
+
+	/**
+	 * Corner resize grip for a resizable cell. The `data-cellgrid-resize-grip`
+	 * attribute lets `CellGrid` disambiguate grip pointer-down from cell drag.
+	 */
+	renderResizeGrip(rm: RenderManager, item: CellGridItem, rotation: number): void {
+		rm.openStart("span", `${item.getId()}-resizeGrip`)
+			.class("ui5MiscUtilCellGridCell__resizeGrip")
+			.class(`ui5MiscUtilCellGridCell__resizeGrip--${gripCorner(rotation)}`)
+			.attr("aria-hidden", "true")
+			.attr("draggable", "false")
+			.attr("data-cellgrid-resize-grip", "")
+			.openEnd();
+		rm.close("span");
 	},
 
 	/**

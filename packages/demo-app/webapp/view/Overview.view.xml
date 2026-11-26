@@ -13,7 +13,6 @@
 				</FlexBox>
 				<List
 					headerText="{i18n>overviewGroupDialogs}"
-					ariaLabelledBy="overviewTitle"
 					items="{path: 'tiles>/items', filters: [{path: 'group', operator: 'EQ', value1: 'dialogs'}]}">
 					<StandardListItem
 						title="{tiles>title}"
@@ -27,7 +26,6 @@
 				</List>
 				<List
 					headerText="{i18n>overviewGroupData}"
-					ariaLabelledBy="overviewTitle"
 					items="{path: 'tiles>/items', filters: [{path: 'group', operator: 'EQ', value1: 'data'}]}">
 					<StandardListItem
 						title="{tiles>title}"
@@ -41,7 +39,6 @@
 				</List>
 				<List
 					headerText="{i18n>overviewGroupGrids}"
-					ariaLabelledBy="overviewTitle"
 					items="{path: 'tiles>/items', filters: [{path: 'group', operator: 'EQ', value1: 'grids'}]}">
 					<StandardListItem
 						title="{tiles>title}"
@@ -56,7 +53,6 @@
 				<Text text="{i18n>overviewGridHint}" class="sapUiSmallMarginBottom" />
 				<List
 					headerText="{i18n>overviewGroupInput}"
-					ariaLabelledBy="overviewTitle"
 					items="{path: 'tiles>/items', filters: [{path: 'group', operator: 'EQ', value1: 'input'}]}">
 					<StandardListItem
 						title="{tiles>title}"

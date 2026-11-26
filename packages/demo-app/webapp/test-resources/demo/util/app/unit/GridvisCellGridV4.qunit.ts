@@ -402,6 +402,7 @@ function fakeTile(
 	sandbox: sinon.SinonSandbox,
 	title: string,
 	layout: [number, number, number, number],
+	rotation = 0,
 ) {
 	const [column, row, columnSpan, rowSpan] = layout;
 	return {
@@ -410,10 +411,12 @@ function fakeTile(
 		getRow: () => row,
 		getColumnSpan: () => columnSpan,
 		getRowSpan: () => rowSpan,
+		getRotation: () => rotation,
 		setColumn: sandbox.stub(),
 		setRow: sandbox.stub(),
 		setColumnSpan: sandbox.stub(),
 		setRowSpan: sandbox.stub(),
+		setRotation: sandbox.stub(),
 	};
 }
 
@@ -462,6 +465,25 @@ QUnit.test(
 
 		assert.strictEqual(models.round.getProperty("/entries/0/detail"), "Already original", "Logged");
 		assert.strictEqual(models.viewState.getProperty("/strip/text"), "", "Nothing queued");
+		controller.destroy();
+	},
+);
+
+QUnit.test(
+	"Reset restores a rotated tile's rotation to 0",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, models } = stubController(this);
+		const rotated = fakeTile(this, "HU-1000001", [1, 1, 1, 1], 90);
+		this.stub(controller, "byId").returns({ getItems: () => [rotated] } as never);
+
+		controller.onResetLayout();
+
+		assert.strictEqual(rotated.setRotation.firstCall?.args[0], 0, "Rotation reset to 0");
+		assert.strictEqual(
+			models.round.getProperty("/entries/0/detail"),
+			"Rotation reset to 0°",
+			"Logged rotation reset",
+		);
 		controller.destroy();
 	},
 );

@@ -599,6 +599,8 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		return true;
 	}
 
+	private _resolveCloseSettle: (() => void) | null = null;
+
 	/**
 	 * Ends the cycle whose close animation is still running and waits for the
 	 * overlay to finish closing. sap.m would otherwise re-open first and let
@@ -606,7 +608,15 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	 */
 	private async _settleCloseAnimation(overlay: OverlayControl): Promise<void> {
 		this._endCycle();
-		await new Promise<void>((resolve) => overlay.attachEventOnce("afterClose", () => resolve()));
+		if (this._destroyed || overlay.isDestroyed()) return;
+		await new Promise<void>((resolve) => {
+			const done = (): void => {
+				this._resolveCloseSettle = null;
+				resolve();
+			};
+			this._resolveCloseSettle = done;
+			overlay.attachEventOnce("afterClose", done);
+		});
 	}
 
 	/**
@@ -787,12 +797,21 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		this._controller = controller;
 
 		this._addAsDependent(this._dialog);
+		return this._initFragmentController(this._dialog);
+	}
 
+	/**
+	 * Wires the fragment-owned controller and runs its `onInit`, `onData`, and
+	 * `onBeforeRendering` lifecycle hooks. Returns `false` if the provider was
+	 * destroyed during initialization.
+	 */
+	private async _initFragmentController(dialog: OverlayControl): Promise<boolean> {
 		if (!this._controller) return true;
 		this._controller.setOwnerComponent(this._ownerComponent);
 		this._controller.setFragmentId(this._dialogId);
-		this._controller.setRootControl(this._dialog);
+		this._controller.setRootControl(dialog);
 		this._controller.onInit();
+		if (this._destroyed) return false;
 		await this._controller.onData(this._data);
 		if (this._destroyed) return false;
 		this._controller.onBeforeRendering();
@@ -1251,6 +1270,7 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 	public override destroy(): void {
 		// First, so an in-flight open() bails at its next await instead of attaching an orphaned overlay.
 		this._destroyed = true;
+		this._resolveCloseSettle?.();
 		// Before super.destroy() clears the bus, so pending once("CLOSE") promises settle.
 		// Also fire when destroyed mid-open (e.g. during _settleCloseAnimation while
 		// _closeFired still reflects the previous cycle).

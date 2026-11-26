@@ -331,6 +331,7 @@ export default class GridvisCompartmentGrid extends BaseController {
 		// Shared by the generic and the EWM grid, so sizing effects show on both.
 		width: "30rem",
 		height: "20rem",
+		themed: false,
 		selectedKey: "",
 		eventLog: "",
 	};
@@ -394,6 +395,10 @@ export default class GridvisCompartmentGrid extends BaseController {
 		compartmentGridModel.setProperty("/items", GridvisCompartmentGrid.DEFAULT_ITEMS);
 
 		(this.getView()!.getModel("ewm") as JSONModel).setProperty("/selectedKey", "");
+
+		for (const id of ["demo-compartmentgrid-generic", "demo-compartmentgrid-ewm"]) {
+			(this.byId(id) as Control | undefined)?.removeStyleClass("demoCompartmentGridThemed");
+		}
 
 		this.logEvent("Playground reset to defaults");
 	}

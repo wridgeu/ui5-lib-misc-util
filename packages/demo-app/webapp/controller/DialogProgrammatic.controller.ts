@@ -91,8 +91,9 @@ export default class DialogProgrammatic extends BaseController {
 				// with it this Input, alive between cycles.
 				content: () => {
 					const input = new Input({ placeholder: "Order id", value: "{/orderId}" });
+					const label = new Label({ text: "Order id", labelFor: input });
 					input.setModel(this._orderModel);
-					return input;
+					return [label, input];
 				},
 				title: t("reuse.title"),
 				cacheMode: "reuse",
@@ -246,8 +247,14 @@ export default class DialogProgrammatic extends BaseController {
 				owner: this.getView() as View,
 				title: t("focus.title"),
 				content: () => {
+					const first = new Input({ placeholder: t("focus.first") });
 					second = new Input({ placeholder: t("focus.second") });
-					return [new Input({ placeholder: t("focus.first") }), second];
+					return [
+						new Label({ text: t("focus.first"), labelFor: first }),
+						first,
+						new Label({ text: t("focus.second"), labelFor: second }),
+						second,
+					];
 				},
 				configure: (overlay) => {
 					if (second) overlay.setInitialFocus(second);

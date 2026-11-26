@@ -41,6 +41,11 @@ const LOG_COMPONENT = "ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid";
  * present), the list container (`role=list`), and the grid body
  * (item cells as `role=listitem` plus `aria-hidden` empty placeholders).
  *
+ * Extension points (all invoked via `this.*`, individually overridable when
+ * subclassing via `Object.create(CompartmentGridRenderer)`):
+ * `renderOuter`, `renderHeader`, `renderShell`, `renderGrid`,
+ * `renderItemCell`, `renderItemContent`, `renderA11yState`, `renderEmptyCell`.
+ *
  * DOM structure (every element carries a control-relative id):
  *   #{id}                                .ui5MiscUtilCompartmentGrid             layout wrapper, no border/background
  *     #{id}-header (optional)            .ui5MiscUtilCompartmentGrid__header     title + subtitle above shell
@@ -63,7 +68,7 @@ const CompartmentGridRenderer = {
 	apiVersion: 4,
 
 	render(rm: RenderManager, control: CompartmentGrid): void {
-		CompartmentGridRenderer.renderOuter(rm, control);
+		this.renderOuter(rm, control);
 	},
 
 	/**
@@ -82,8 +87,8 @@ const CompartmentGridRenderer = {
 		if (height) rm.style("height", height);
 		rm.openEnd();
 
-		CompartmentGridRenderer.renderHeader(rm, control);
-		CompartmentGridRenderer.renderShell(rm, control);
+		this.renderHeader(rm, control);
+		this.renderShell(rm, control);
 
 		rm.close("div");
 	},
@@ -97,14 +102,14 @@ const CompartmentGridRenderer = {
 	renderHeader(rm: RenderManager, control: CompartmentGrid): void {
 		const customHeader = control.getHeader();
 		if (customHeader.length > 0) {
-			CompartmentGridRenderer._renderHeaderAggregation(rm, control, customHeader);
+			this._renderHeaderAggregation(rm, control, customHeader);
 			return;
 		}
 		const title = control.getTitle();
 		if (title === "") {
 			return;
 		}
-		CompartmentGridRenderer._renderHeaderProperties(rm, control, title);
+		this._renderHeaderProperties(rm, control, title);
 	},
 
 	/**
@@ -120,7 +125,7 @@ const CompartmentGridRenderer = {
 	 * Delegates list layout to renderGrid.
 	 */
 	renderShell(rm: RenderManager, control: CompartmentGrid): void {
-		const headerId = CompartmentGridRenderer._headerIdIfPresent(control);
+		const headerId = this._headerIdIfPresent(control);
 		const hasExternalLabel =
 			control.getAriaLabelledBy().length > 0 ||
 			LabelEnablement.getReferencingLabels(control).length > 0;
@@ -133,7 +138,7 @@ const CompartmentGridRenderer = {
 		}
 		rm.accessibilityState(control, shellA11y).openEnd();
 
-		CompartmentGridRenderer.renderGrid(rm, control);
+		this.renderGrid(rm, control);
 
 		rm.close("div");
 	},
@@ -237,7 +242,7 @@ const CompartmentGridRenderer = {
 		// matches placement order and placeholders fill only uncovered cells.
 		const totalItems = placed.length;
 		placed.forEach((p, index) => {
-			CompartmentGridRenderer.renderItemCell(
+			this.renderItemCell(
 				rm,
 				p,
 				selectedKey !== "" && selectedKey === p.item.getKey(),
@@ -251,7 +256,7 @@ const CompartmentGridRenderer = {
 			for (let c = 1; c <= columns; c++) {
 				if (occupancy[r][c]) continue;
 				const visual = applyStartCorner(r, c, columns, rows, startCorner);
-				CompartmentGridRenderer.renderEmptyCell(rm, controlId, c, r, visual.col, visual.row);
+				this.renderEmptyCell(rm, controlId, c, r, visual.col, visual.row, isSharp);
 			}
 		}
 
@@ -279,9 +284,6 @@ const CompartmentGridRenderer = {
 	): void {
 		const item = p.item;
 		const state = item.getState();
-		const title = item.getTitle();
-		const subtitle = item.getSubtitle();
-		const content = item.getContent();
 
 		const accState: Record<string, unknown> = {
 			role: "listitem",
@@ -302,38 +304,51 @@ const CompartmentGridRenderer = {
 			.style("grid-row", `${p.visualRow} / span ${p.rowSpan}`)
 			.openEnd();
 
+		this.renderItemContent(rm, item);
+		this.renderA11yState(rm, item);
+
+		rm.close("div");
+	},
+
+	/** Custom content when the item has any, otherwise the default title/subtitle. */
+	renderItemContent(rm: RenderManager, item: CompartmentGridItem): void {
+		const content = item.getContent();
 		if (content.length > 0) {
 			for (const child of content) {
 				rm.renderControl(child);
 			}
-		} else {
-			if (title) {
-				rm.openStart("span", `${item.getId()}-title`)
-					.class("ui5MiscUtilCompartmentGridItem__title")
-					.openEnd();
-				rm.text(title);
-				rm.close("span");
-			}
-			if (subtitle) {
-				rm.openStart("span", `${item.getId()}-subtitle`)
-					.class("ui5MiscUtilCompartmentGridItem__subtitle")
-					.openEnd();
-				rm.text(subtitle);
-				rm.close("span");
-			}
+			return;
 		}
-
-		// Visually-hidden state text. Appended last so AT reads
-		// "title, subtitle, state" (or "<custom content>, state").
-		if (state) {
-			rm.openStart("span", `${item.getId()}-a11yState`)
-				.class("ui5MiscUtilCompartmentGridItem__a11yText")
+		const title = item.getTitle();
+		const subtitle = item.getSubtitle();
+		if (title) {
+			rm.openStart("span", `${item.getId()}-title`)
+				.class("ui5MiscUtilCompartmentGridItem__title")
 				.openEnd();
-			rm.text(getStateText(state));
+			rm.text(title);
 			rm.close("span");
 		}
+		if (subtitle) {
+			rm.openStart("span", `${item.getId()}-subtitle`)
+				.class("ui5MiscUtilCompartmentGridItem__subtitle")
+				.openEnd();
+			rm.text(subtitle);
+			rm.close("span");
+		}
+	},
 
-		rm.close("div");
+	/**
+	 * Visually-hidden state text, appended last so AT reads
+	 * "title, subtitle, state" (or "<custom content>, state").
+	 */
+	renderA11yState(rm: RenderManager, item: CompartmentGridItem): void {
+		const state = item.getState();
+		if (!state) return;
+		rm.openStart("span", `${item.getId()}-a11yState`)
+			.class("ui5MiscUtilCompartmentGridItem__a11yText")
+			.openEnd();
+		rm.text(getStateText(state));
+		rm.close("span");
 	},
 
 	/**
@@ -350,11 +365,13 @@ const CompartmentGridRenderer = {
 		logicalRow: number,
 		visualCol: number,
 		visualRow: number,
+		isSharp = false,
 	): void {
 		rm.openStart("div", `${controlId}-emptyCell-${logicalCol}-${logicalRow}`)
 			.class("ui5MiscUtilCompartmentGridItem")
-			.class("ui5MiscUtilCompartmentGridItem--empty")
-			.attr("aria-hidden", "true")
+			.class("ui5MiscUtilCompartmentGridItem--empty");
+		if (isSharp) rm.class("ui5MiscUtilCompartmentGridItem--sharp");
+		rm.attr("aria-hidden", "true")
 			.style("grid-column", String(visualCol))
 			.style("grid-row", String(visualRow))
 			.openEnd();

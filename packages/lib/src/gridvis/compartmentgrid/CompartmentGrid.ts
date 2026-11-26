@@ -220,17 +220,16 @@ export default class CompartmentGrid extends Control {
 			return this;
 		}
 		const SELECTED_CLASS = "ui5MiscUtilCompartmentGridItem--selected";
+		const items = this.getItems();
 		if (previousValue) {
-			const previousEl = dom.querySelector(
-				`[data-compartmentgrid-key="${CSS.escape(previousValue)}"]`,
-			);
+			const previousEl = items.find((it) => it.getKey() === previousValue)?.getDomRef();
 			if (previousEl) {
 				previousEl.classList.remove(SELECTED_CLASS);
 				previousEl.removeAttribute("aria-current");
 			}
 		}
 		if (selectedKey) {
-			const nextEl = dom.querySelector(`[data-compartmentgrid-key="${CSS.escape(selectedKey)}"]`);
+			const nextEl = items.find((it) => it.getKey() === selectedKey)?.getDomRef();
 			if (nextEl) {
 				nextEl.classList.add(SELECTED_CLASS);
 				nextEl.setAttribute("aria-current", "true");

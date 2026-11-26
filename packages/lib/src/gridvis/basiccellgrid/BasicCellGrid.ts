@@ -553,6 +553,11 @@ export default class BasicCellGrid extends Control {
 			drop.destroy();
 			this._dndConfig = undefined;
 		}
+		// Clamp the roving focus index before rendering so the renderer emits
+		// tabindex="0" on the right cell directly without post-render DOM patching.
+		const visibleCount = this._getVisibleItems().length;
+		this._focusedItemIndex =
+			visibleCount > 0 ? Math.min(this._focusedItemIndex, visibleCount - 1) : 0;
 	}
 
 	onAfterRendering(): void {
@@ -566,17 +571,6 @@ export default class BasicCellGrid extends Control {
 		// handled explicitly by the setColumns/setRows setters.
 		this._dropIndicatorState = undefined;
 		this._lastAnnouncedIndicator = undefined;
-
-		const items = this._getVisibleItems();
-		if (items.length > 0) {
-			this._focusedItemIndex = Math.min(this._focusedItemIndex, items.length - 1);
-		} else {
-			// When the aggregation empties, leaving _focusedItemIndex at its
-			// old value would point past the end after the next setItems(),
-			// and onfocusin would mis-record indices relative to
-			// the new array.
-			this._focusedItemIndex = 0;
-		}
 
 		this._restoreKeyboardDrag();
 	}
@@ -1463,11 +1457,13 @@ export default class BasicCellGrid extends Control {
 
 	onsapenter(event: jQuery.Event & MarkedEvent): void {
 		if (event.isMarked?.()) return;
+		if (this._keyboardDragState) return;
 		const target = event.target as HTMLElement | undefined;
 		if (!target) return;
 		const item = this._getVisibleItems().find((it) => it.getDomRef() === target);
 		if (!item) return;
 
+		event.setMarked?.();
 		this.firePress({
 			column: item.getColumn(),
 			row: item.getRow(),

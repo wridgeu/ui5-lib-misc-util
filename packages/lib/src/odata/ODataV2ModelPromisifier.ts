@@ -624,6 +624,17 @@ class ODataV2ModelPromisifier extends BaseObject {
 		const label = `callFunctionWithContext ${functionName}`;
 		return this._gatedExec<{ result: unknown; context: Context }>(label, ({ resolve, reject }) => {
 			let contextPromise: Promise<Context> | undefined;
+			let pendingParsed: { value: unknown } | undefined;
+			const settleWithContext = (parsed: unknown): void => {
+				if (!contextPromise) {
+					pendingParsed = { value: parsed };
+					return;
+				}
+				void contextPromise.then(
+					(created) => resolve({ result: parsed, context: created }),
+					() => reject(noFunctionImport("callFunctionWithContext", functionName, parameters)),
+				);
+			};
 			const success = (result: unknown): void => {
 				if (result === undefined) {
 					const error: V2ODataError = {
@@ -632,13 +643,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 					reject(error);
 					return;
 				}
-				const withContext = (parsed: unknown): void => {
-					void contextPromise?.then(
-						(created) => resolve({ result: parsed, context: created }),
-						() => reject(noFunctionImport("callFunctionWithContext", functionName, parameters)),
-					);
-				};
-				successHandler({ resolve: withContext, reject }, label, parameters?.parse)(result);
+				successHandler({ resolve: settleWithContext, reject }, label, parameters?.parse)(result);
 			};
 			const handle = this._callFunction(functionName, parameters, success, reject);
 
@@ -652,6 +657,9 @@ class ODataV2ModelPromisifier extends BaseObject {
 			void contextPromise.catch(() =>
 				reject(noFunctionImport("callFunctionWithContext", functionName, parameters)),
 			);
+			if (pendingParsed) {
+				settleWithContext(pendingParsed.value);
+			}
 			this._submitOutOfOrder(parameters, reject);
 			return handle;
 		});

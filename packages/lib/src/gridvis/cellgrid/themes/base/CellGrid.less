@@ -584,6 +584,8 @@
 	// Keeps touch drags on the grip from being claimed for browser panning,
 	// which would fire pointercancel mid-resize.
 	touch-action: none;
+	-webkit-user-select: none;
+	user-select: none;
 	transition: opacity 120ms ease-out;
 	color: var(--sapContent_IconColor);
 	font-family: "SAP-icons";
@@ -619,6 +621,25 @@
 .ui5MiscUtilCellGridCell__resizeGrip--startBottom,
 .ui5MiscUtilCellGridCell__resizeGrip--endTop {
 	cursor: nesw-resize;
+}
+
+// Mirror diagonal resize cursors under RTL where inline-start/end swap sides.
+html[dir="rtl"] .ui5MiscUtilCellGridCell__resizeGrip--endBottom,
+html[dir="rtl"] .ui5MiscUtilCellGridCell__resizeGrip--startTop {
+	cursor: nesw-resize;
+}
+
+html[dir="rtl"] .ui5MiscUtilCellGridCell__resizeGrip--startBottom,
+html[dir="rtl"] .ui5MiscUtilCellGridCell__resizeGrip--endTop {
+	cursor: nwse-resize;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.ui5MiscUtilCellGridCell,
+	.ui5MiscUtilCellGridDropIndicator,
+	.ui5MiscUtilCellGridCell__resizeGrip {
+		transition: none;
+	}
 }
 
 .ui5MiscUtilCellGridCell__resizeGrip::before {

@@ -2,7 +2,7 @@
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core"
 	xmlns:scanner="ui5.misc.util.scanner"
 	core:require="{ formatter: 'demo/util/app/model/formatter' }">
-	<Page id="scannerGs1Page" title="{i18n>scannerGs1.pageTitle}" showNavButton="true" navButtonPress=".onNavBack">
+	<Page id="scannerGs1Page" title="{i18n>scannerGs1.pageTitle}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
 		<content>
 			<FlexBox direction="Row" wrap="Wrap" alignItems="Start" class="sapUiSmallMargin">
 				<VBox class="demoColumnMin sapUiTinyMarginEnd">
@@ -63,19 +63,19 @@
 							<HBox alignItems="Center" class="sapUiSmallMarginBottom">
 								<Label text="{i18n>scannerGs1.parseStatus}" class="sapUiTinyMarginEnd" />
 								<ObjectStatus
-									text="{= ${result>/isValid} ? 'valid' : (${result>/errorMessage} ? 'invalid' : 'not parsed') }"
+									text="{= ${result>/isValid} ? ${i18n>scannerGs1.statusValid} : (${result>/errorMessage} ? ${i18n>scannerGs1.statusInvalid} : ${i18n>scannerGs1.statusNotParsed}) }"
 									state="{= ${result>/isValid} ? 'Success' : (${result>/errorMessage} ? 'Error' : 'None') }" />
 							</HBox>
 							<VBox visible="{= !${result>/isValid} &amp;&amp; ${result>/errorMessage}.length > 0 }" renderType="Bare">
 								<Label text="{i18n>scannerGs1.parseError}" />
 								<Text text="{result>/errorMessage}" class="sapUiSmallMarginBottom" />
 							</VBox>
-							<Label text="{i18n>scannerGs1.parsedAis}" />
-							<Table items="{result>/fields}">
+							<Label id="parsedAisLabel" text="{i18n>scannerGs1.parsedAis}" />
+							<Table items="{result>/fields}" ariaLabelledBy="parsedAisLabel">
 								<columns>
-									<Column><Text text="{i18n>scannerGs1.colAi}" /></Column>
+									<Column width="4rem"><Text text="{i18n>scannerGs1.colAi}" /></Column>
 									<Column><Text text="{i18n>scannerGs1.colTitle}" /></Column>
-									<Column minWidth="8rem"><Text text="{i18n>scannerGs1.colValue}" /></Column>
+									<Column><Text text="{i18n>scannerGs1.colValue}" /></Column>
 								</columns>
 								<items>
 									<ColumnListItem>

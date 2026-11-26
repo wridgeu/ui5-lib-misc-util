@@ -905,12 +905,16 @@ export default class MessageHandler extends MessageProcessor {
 			},
 		});
 		// MessageBox reports the answer only after its close animation, so note the press as it happens.
-		for (const button of (Element.getElementById(id) as Dialog | undefined)?.getButtons() ?? []) {
+		const buttons = (Element.getElementById(id) as Dialog | undefined)?.getButtons() ?? [];
+		buttons.forEach((button, buttonIndex) => {
 			button.attachPress(() => {
-				const index = options.actions.indexOf(button.getText());
+				const index =
+					buttons.length === options.actions.length
+						? buttonIndex
+						: options.actions.indexOf(button.getText());
 				if (index >= 0) entry.pressed = index;
 			});
-		}
+		});
 	}
 
 	// ---------------------------------------------------------------------------

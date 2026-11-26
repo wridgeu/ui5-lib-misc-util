@@ -23,6 +23,8 @@ export default class Focus extends BaseController {
 		const shortId = id.split("--").pop() ?? id;
 		const input = /^input([1-4])$/.exec(shortId);
 		if (input) return `Input ${input[1]}`;
+		if (shortId === "busyInput") return "Busy input";
+		if (shortId === "dialogInput") return "Dialog input";
 		return text || fallback;
 	}
 

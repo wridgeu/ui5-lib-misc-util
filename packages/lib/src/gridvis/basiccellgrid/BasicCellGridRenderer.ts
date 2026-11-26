@@ -3,7 +3,7 @@ import type Control from "sap/ui/core/Control";
 import LabelEnablement from "sap/ui/core/LabelEnablement";
 import Log from "sap/base/Log";
 import { getStateText } from "../StateText";
-import { getA11yHints } from "../A11yHints";
+import { getA11yHints, type A11yHint } from "../A11yHints";
 import { toCssTextAlign } from "../TextAlign";
 import type BasicCellGrid from "./BasicCellGrid";
 import type BasicCellGridItem from "./BasicCellGridItem";
@@ -96,33 +96,6 @@ function clampItemRect(
 	return { renderColumn, renderRow, clampedColumnSpan, clampedRowSpan };
 }
 
-/** Custom content when the item has any, otherwise the default title/subtitle. */
-function renderItemBody(rm: RenderManager, item: BasicCellGridItem): void {
-	const content = item.getContent();
-	if (content.length > 0) {
-		for (const child of content) {
-			rm.renderControl(child);
-		}
-		return;
-	}
-	const title = item.getTitle();
-	const subtitle = item.getSubtitle();
-	if (title) {
-		rm.openStart("span", `${item.getId()}-title`)
-			.class("ui5MiscUtilBasicCellGridCell__title")
-			.openEnd();
-		rm.text(title);
-		rm.close("span");
-	}
-	if (subtitle) {
-		rm.openStart("span", `${item.getId()}-subtitle`)
-			.class("ui5MiscUtilBasicCellGridCell__subtitle")
-			.openEnd();
-		rm.text(subtitle);
-		rm.close("span");
-	}
-}
-
 /**
  * Renderer for the BasicCellGrid control.
  *
@@ -130,6 +103,12 @@ function renderItemBody(rm: RenderManager, item: BasicCellGridItem): void {
  * bordered shell (carries the accent variant, and `role=region` when a
  * labelling source is present), and the list container (`role=list`)
  * holding cells and the indicator overlay.
+ *
+ * Extension points (all invoked via `this.*`, individually overridable when
+ * subclassing via `Object.create(BasicCellGridRenderer)`):
+ * `renderOuter`, `renderHeader`, `renderShell`, `renderGrid`,
+ * `renderDebugGrid`, `renderItemCell`, `renderItemContent`,
+ * `renderA11yTexts`, `renderIndicatorOverlay`.
  *
  * DOM structure (every element carries a control-relative id):
  *   #{id}                                .ui5MiscUtilBasicCellGrid              layout wrapper, flex column
@@ -154,7 +133,7 @@ const BasicCellGridRenderer = {
 	apiVersion: 4,
 
 	render(rm: RenderManager, control: BasicCellGrid): void {
-		BasicCellGridRenderer.renderOuter(rm, control);
+		this.renderOuter(rm, control);
 	},
 
 	/**
@@ -186,8 +165,8 @@ const BasicCellGridRenderer = {
 		if (height) rm.style("height", height);
 		rm.openEnd();
 
-		BasicCellGridRenderer.renderHeader(rm, control);
-		BasicCellGridRenderer.renderShell(rm, control);
+		this.renderHeader(rm, control);
+		this.renderShell(rm, control);
 
 		rm.close("div");
 	},
@@ -201,14 +180,14 @@ const BasicCellGridRenderer = {
 	renderHeader(rm: RenderManager, control: BasicCellGrid): void {
 		const customHeader = control.getHeader();
 		if (customHeader.length > 0) {
-			BasicCellGridRenderer._renderHeaderAggregation(rm, control, customHeader);
+			this._renderHeaderAggregation(rm, control, customHeader);
 			return;
 		}
 		const title = control.getTitle();
 		if (title === "") {
 			return;
 		}
-		BasicCellGridRenderer._renderHeaderProperties(rm, control, title);
+		this._renderHeaderProperties(rm, control, title);
 	},
 
 	/**
@@ -225,7 +204,7 @@ const BasicCellGridRenderer = {
 	renderShell(rm: RenderManager, control: BasicCellGrid): void {
 		const accent = control.getAccent();
 		const isSharp = control.getCornerShape() === "Sharp";
-		const headerId = BasicCellGridRenderer._headerIdIfPresent(control);
+		const headerId = this._headerIdIfPresent(control);
 		const hasExternalLabel =
 			control.getAriaLabelledBy().length > 0 ||
 			LabelEnablement.getReferencingLabels(control).length > 0;
@@ -242,7 +221,7 @@ const BasicCellGridRenderer = {
 		rm.accessibilityState(control, shellA11y);
 		rm.openEnd();
 
-		BasicCellGridRenderer.renderGrid(rm, control);
+		this.renderGrid(rm, control);
 
 		rm.close("div");
 	},
@@ -273,89 +252,154 @@ const BasicCellGridRenderer = {
 			.openEnd();
 
 		if (control.getShowDebugGrid()) {
-			rm.openStart("div", `${controlId}-debugGrid`)
-				.class("ui5MiscUtilBasicCellGridDebugGrid")
-				.style("grid-template-columns", `repeat(${columns}, ${safeTrack(cellWidth)})`)
-				.style("grid-template-rows", `repeat(${rows}, ${safeTrack(cellHeight)})`)
-				.style("gap", gap)
-				.openEnd();
-			for (let r = 1; r <= rows; r++) {
-				for (let c = 1; c <= columns; c++) {
-					rm.openStart("div", `${controlId}-debugCell-${c}-${r}`)
-						.class("ui5MiscUtilBasicCellGridDebugGrid__cell")
-						.style("grid-column", String(c))
-						.style("grid-row", String(r))
-						.openEnd();
-					rm.close("div");
-				}
-			}
-			rm.close("div");
+			this.renderDebugGrid(rm, control);
 		}
 
 		const { _getFocusedItemIndex } = control._getRendererApi();
 		const focusedIdx = _getFocusedItemIndex();
 		items.forEach((item, idx) => {
-			warnOnOutOfRangePosition(item);
-			const { renderColumn, renderRow, clampedColumnSpan, clampedRowSpan } = clampItemRect(
-				item,
-				columns,
-				rows,
-			);
-
-			// aria-label is not reliably read on listitem (NVDA #10324), and a listitem
-			// takes no name from content: title, subtitle and state are read as content.
-			const hints = getA11yHints(item, "BASICCELLGRID");
-			rm.openStart("div", item)
-				.attr("data-basiccellgrid-key", item.getKey())
-				.attr("data-basiccellgrid-col", String(item.getColumn()))
-				.attr("data-basiccellgrid-row", String(item.getRow()))
-				.attr("tabindex", idx === focusedIdx ? "0" : "-1")
-				.accessibilityState(item, {
-					role: "listitem",
-					posinset: idx + 1,
-					setsize: items.length,
-					...(hints.length && {
-						describedby: { value: hints.map((h) => h.id).join(" "), append: true },
-					}),
-				})
-				.class("ui5MiscUtilBasicCellGridCell");
-			if (item.getState()) {
-				rm.class(`ui5MiscUtilBasicCellGridCell--${item.getState()}`);
-			}
-			if (isSharp) rm.class("ui5MiscUtilBasicCellGridCell--sharp");
-			if (!item.getMovable()) rm.class("ui5MiscUtilBasicCellGridCell--immovable");
-			if (!item.getDisplaceable()) rm.class("ui5MiscUtilBasicCellGridCell--nonDisplaceable");
-			rm.style("grid-column", `${renderColumn} / span ${clampedColumnSpan}`)
-				.style("grid-row", `${renderRow} / span ${clampedRowSpan}`)
-				.openEnd();
-
-			renderItemBody(rm, item);
-
-			// Visually-hidden state text. Appended last so AT reads
-			// "title, subtitle, state" (or "<custom content>, state").
-			const state = item.getState();
-			if (state) {
-				rm.openStart("span", `${item.getId()}-a11yState`)
-					.class("ui5MiscUtilBasicCellGridCell__a11yText")
-					.openEnd();
-				rm.text(getStateText(state));
-				rm.close("span");
-			}
-			for (const hint of hints) {
-				rm.openStart("span", hint.id)
-					.class("ui5MiscUtilBasicCellGridCell__a11yText")
-					.attr("aria-hidden", "true")
-					.openEnd();
-				rm.text(hint.text);
-				rm.close("span");
-			}
-
-			rm.close("div");
+			this.renderItemCell(rm, control, item, idx, items.length, focusedIdx, isSharp);
 		});
 
-		BasicCellGridRenderer.renderIndicatorOverlay(rm, control);
+		this.renderIndicatorOverlay(rm, control);
 
 		rm.close("div"); // .ui5MiscUtilBasicCellGrid__grid
+	},
+
+	/**
+	 * Debug grid overlay, in a separate stacking layer. Uses the same `safeTrack`
+	 * wrap as the main grid so the overlay mirrors the real track layout.
+	 */
+	renderDebugGrid(rm: RenderManager, control: BasicCellGrid): void {
+		const columns = control.getColumns();
+		const rows = control.getRows();
+		const cellWidth = control.getCellWidth();
+		const cellHeight = control.getCellHeight();
+		const gap = control.getGap();
+		const controlId = control.getId();
+
+		rm.openStart("div", `${controlId}-debugGrid`)
+			.class("ui5MiscUtilBasicCellGridDebugGrid")
+			.attr("aria-hidden", "true")
+			.style("grid-template-columns", `repeat(${columns}, ${safeTrack(cellWidth)})`)
+			.style("grid-template-rows", `repeat(${rows}, ${safeTrack(cellHeight)})`)
+			.style("gap", gap)
+			.openEnd();
+		for (let r = 1; r <= rows; r++) {
+			for (let c = 1; c <= columns; c++) {
+				rm.openStart("div", `${controlId}-debugCell-${c}-${r}`)
+					.class("ui5MiscUtilBasicCellGridDebugGrid__cell")
+					.style("grid-column", String(c))
+					.style("grid-row", String(r))
+					.openEnd();
+				rm.close("div");
+			}
+		}
+		rm.close("div");
+	},
+
+	/**
+	 * One item cell (`role=listitem` with `posinset` / `setsize`).
+	 */
+	renderItemCell(
+		rm: RenderManager,
+		control: BasicCellGrid,
+		item: BasicCellGridItem,
+		idx: number,
+		totalItems: number,
+		focusedIdx: number,
+		isSharp: boolean,
+	): void {
+		const columns = control.getColumns();
+		const rows = control.getRows();
+		warnOnOutOfRangePosition(item);
+		const { renderColumn, renderRow, clampedColumnSpan, clampedRowSpan } = clampItemRect(
+			item,
+			columns,
+			rows,
+		);
+
+		// aria-label is not reliably read on listitem (NVDA #10324), and a listitem
+		// takes no name from content: title, subtitle and state are read as content.
+		const hints = getA11yHints(item, "BASICCELLGRID");
+		rm.openStart("div", item)
+			.attr("data-basiccellgrid-key", item.getKey())
+			.attr("data-basiccellgrid-col", String(item.getColumn()))
+			.attr("data-basiccellgrid-row", String(item.getRow()))
+			.attr("tabindex", idx === focusedIdx ? "0" : "-1")
+			.accessibilityState(item, {
+				role: "listitem",
+				posinset: idx + 1,
+				setsize: totalItems,
+				...(hints.length && {
+					describedby: { value: hints.map((h) => h.id).join(" "), append: true },
+				}),
+			})
+			.class("ui5MiscUtilBasicCellGridCell");
+		if (item.getState()) {
+			rm.class(`ui5MiscUtilBasicCellGridCell--${item.getState()}`);
+		}
+		if (isSharp) rm.class("ui5MiscUtilBasicCellGridCell--sharp");
+		if (!item.getMovable()) rm.class("ui5MiscUtilBasicCellGridCell--immovable");
+		if (!item.getDisplaceable()) rm.class("ui5MiscUtilBasicCellGridCell--nonDisplaceable");
+		rm.style("grid-column", `${renderColumn} / span ${clampedColumnSpan}`)
+			.style("grid-row", `${renderRow} / span ${clampedRowSpan}`)
+			.openEnd();
+
+		this.renderItemContent(rm, item);
+		this.renderA11yTexts(rm, item, hints);
+
+		rm.close("div");
+	},
+
+	/** Custom content when the item has any, otherwise the default title/subtitle. */
+	renderItemContent(rm: RenderManager, item: BasicCellGridItem): void {
+		const content = item.getContent();
+		if (content.length > 0) {
+			for (const child of content) {
+				rm.renderControl(child);
+			}
+			return;
+		}
+		const title = item.getTitle();
+		const subtitle = item.getSubtitle();
+		if (title) {
+			rm.openStart("span", `${item.getId()}-title`)
+				.class("ui5MiscUtilBasicCellGridCell__title")
+				.openEnd();
+			rm.text(title);
+			rm.close("span");
+		}
+		if (subtitle) {
+			rm.openStart("span", `${item.getId()}-subtitle`)
+				.class("ui5MiscUtilBasicCellGridCell__subtitle")
+				.openEnd();
+			rm.text(subtitle);
+			rm.close("span");
+		}
+	},
+
+	/**
+	 * Visually-hidden state text and opt-out hint spans, appended last so AT reads
+	 * "title, subtitle, state" (or "<custom content>, state").
+	 */
+	renderA11yTexts(rm: RenderManager, item: BasicCellGridItem, hints: A11yHint[]): void {
+		const state = item.getState();
+		if (state) {
+			rm.openStart("span", `${item.getId()}-a11yState`)
+				.class("ui5MiscUtilBasicCellGridCell__a11yText")
+				.openEnd();
+			rm.text(getStateText(state));
+			rm.close("span");
+		}
+		for (const hint of hints) {
+			rm.openStart("span", hint.id)
+				.class("ui5MiscUtilBasicCellGridCell__a11yText")
+				.attr("aria-hidden", "true")
+				.openEnd();
+			rm.text(hint.text);
+			rm.close("span");
+		}
 	},
 
 	/**

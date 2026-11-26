@@ -83,7 +83,7 @@
 		},
 		{
 			"title": "CellGrid (OData V4 / EWM)",
-			"description": "Move items between nested grids filled from sample data, with changes saved back.",
+			"description": "Drag sub-HUs and material lines on a tray backed by OData V4, with changes PATCHed back.",
 			"target": "gridvisCellGridV4",
 			"technical": "V4-bound top HU with nested sub-HU and material lines, two-way drag-drop write-back",
 			"group": "grids",

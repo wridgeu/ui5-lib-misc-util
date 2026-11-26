@@ -51,6 +51,14 @@ QUnit.test("describeFocus names inputs and falls back for generated ids", (asser
 		Focus.describeFocus("container-app---focus--input2", undefined, "other"),
 		"Input 2",
 	);
+	assert.strictEqual(
+		Focus.describeFocus("container-app---focus--busyInput", undefined, "other"),
+		"Busy input",
+	);
+	assert.strictEqual(
+		Focus.describeFocus("container-app---focus--dialogInput", undefined, "other"),
+		"Dialog input",
+	);
 	assert.strictEqual(Focus.describeFocus("__button20", "Clear log", "other"), "Clear log");
 	assert.strictEqual(Focus.describeFocus("__button20", undefined, "other"), "other");
 });

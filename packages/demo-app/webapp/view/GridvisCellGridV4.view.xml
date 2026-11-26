@@ -5,6 +5,7 @@ xmlns:core="sap.ui.core"
 	xmlns:cellgrid="ui5.misc.util.gridvis.cellgrid">
 	<Page id="cellGridV4Page"
 		title="{i18n>cellGridV4.cellGridBoundToODataV4}"
+		titleLevel="H1"
 		showNavButton="true"
 		navButtonPress=".onNavBack">
 		<content>
@@ -127,7 +128,7 @@ xmlns:core="sap.ui.core"
 						placementMode="{viewState>/options/placementMode}"
 						resizeEnabled="{viewState>/options/resize}"
 						title="{i18n>cellGridV4.trayLayout}"
-						subtitle="Sub-HUs and material lines packed in HU-T-1710-001"
+						subtitle="{i18n>cellGridV4.traySubtitle}"
 						items="{
 							path: 'v4hu>_HandlingUnitItem',
 							parameters: {

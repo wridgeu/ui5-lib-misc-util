@@ -301,7 +301,10 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 	}
 
 	private _resolveModuleId(name: string, basePath: string): string {
-		return `${this._componentNamespace}.${basePath.replace(/\//g, ".")}.${name}`;
+		const trimmedBase = basePath.replace(/^\/+|\/+$/g, "").replace(/\//g, ".");
+		return trimmedBase
+			? `${this._componentNamespace}.${trimmedBase}.${name}`
+			: `${this._componentNamespace}.${name}`;
 	}
 
 	/**

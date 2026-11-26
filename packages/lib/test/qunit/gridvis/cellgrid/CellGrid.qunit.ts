@@ -32,6 +32,7 @@ import type {
 import CellGridItem, {
 	type $CellGridItemSettings,
 } from "ui5/misc/util/gridvis/cellgrid/CellGridItem";
+import CellGridRenderer from "ui5/misc/util/gridvis/cellgrid/CellGridRenderer";
 import type Rotation from "ui5/misc/util/gridvis/cellgrid/Rotation";
 import type Accent from "ui5/misc/util/gridvis/Accent";
 import type DropAction from "ui5/misc/util/gridvis/DropAction";
@@ -8612,3 +8613,68 @@ QUnit.test("headerTextAlign Begin and End render as logical CSS values", async (
 	assert.strictEqual(align(), "end", "End -> end");
 	t.destroy();
 });
+
+QUnit.test(
+	"regression: resize grip is draggable='false', ignores tap press, and debugGrid is aria-hidden",
+	async (assert: Assert) => {
+		const item = createItem({ key: "a", column: 1, row: 1 });
+		const t = createCellGrid({
+			columns: 2,
+			rows: 2,
+			dragDropEnabled: true,
+			resizeEnabled: true,
+			showDebugGrid: true,
+			items: [item],
+		});
+		let pressed = 0;
+		t.attachPress(() => {
+			pressed++;
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+
+		const grip = document.getElementById(`${item.getId()}-resizeGrip`) as HTMLElement | null;
+		assert.strictEqual(grip?.getAttribute("draggable"), "false", "grip opts out of HTML5 drag");
+		assert.strictEqual(
+			t.getDomRef("debugGrid")?.getAttribute("aria-hidden"),
+			"true",
+			"debugGrid hidden from AT",
+		);
+		t.ontap({ target: grip, isMarked: () => false } as never);
+		assert.strictEqual(pressed, 0, "tapping resize grip does not fire cell press");
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"renderer extension: subclass overriding renderItemContent and renderResizeGrip is invoked via this",
+	async (assert: Assert) => {
+		const calls: string[] = [];
+		const CustomRenderer = Object.assign(
+			Object.create(CellGridRenderer) as typeof CellGridRenderer,
+			{
+				renderItemContent(rm: RenderManager, item: CellGridItem) {
+					calls.push(`renderItemContent:${item.getKey()}`);
+					CellGridRenderer.renderItemContent.call(this, rm, item);
+				},
+				renderResizeGrip(rm: RenderManager, item: CellGridItem, rotation: number) {
+					calls.push(`renderResizeGrip:${item.getKey()}`);
+					CellGridRenderer.renderResizeGrip.call(this, rm, item, rotation);
+				},
+			},
+		);
+		const CustomCellGrid = CellGrid.extend("test.CustomCellGrid", {
+			renderer: CustomRenderer,
+		}) as unknown as typeof CellGrid;
+		const t = new CustomCellGrid({
+			columns: 2,
+			rows: 1,
+			resizeEnabled: true,
+			items: [createItem({ key: "a", column: 1, row: 1, title: "A" })],
+		});
+		t.placeAt("qunit-fixture");
+		await nextUIUpdate();
+		assert.deepEqual(calls, ["renderItemContent:a", "renderResizeGrip:a"]);
+		t.destroy();
+	},
+);

@@ -226,3 +226,30 @@ QUnit.test(
 		controller.onExit();
 	},
 );
+
+QUnit.test(
+	"simulateFailure causes the next action to fail, resets the flag, and announces assertively",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const { controller, internals } = setup(this);
+		const announce = this.stub(
+			controller as unknown as { announce(text: string, mode: string): void },
+			"announce",
+		);
+		await bundleLoaded();
+		const demoModel = (
+			controller as unknown as {
+				demo: { setProperty(p: string, v: unknown): void; getProperty(p: string): unknown };
+			}
+		).demo;
+		demoModel.setProperty("/simulateFailure", true);
+		await controller.onAction("openHu");
+		assert.strictEqual(demoModel.getProperty("/simulateFailure"), false, "flag auto-cleared");
+		assert.strictEqual(
+			internals.actions.getModel().getProperty("/message"),
+			"T:actions.simulatedError",
+			"error message shown",
+		);
+		assert.strictEqual(announce.firstCall?.args[1], "Assertive", "announced assertively");
+		controller.onExit();
+	},
+);

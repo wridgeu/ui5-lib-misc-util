@@ -179,7 +179,12 @@ export default class WebSocketService extends EventProvider {
 		super();
 		this._retryStrategy = new RetryStrategy(settings);
 		this._stabilityThreshold = settings?.stabilityThreshold ?? 1000;
-		this._heartbeatInterval = settings?.heartbeatInterval ?? 0;
+		this._heartbeatInterval =
+			settings?.heartbeatInterval &&
+			Number.isFinite(settings.heartbeatInterval) &&
+			settings.heartbeatInterval > 0
+				? settings.heartbeatInterval
+				: 0;
 		// On an idle channel the last frame is the reply to the probe at +N, so
 		// the deadline needs one probe interval plus one reply window.
 		this._heartbeatTimeout =
