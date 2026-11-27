@@ -241,7 +241,7 @@ The helper passes UI5 errors through unchanged; there is no V2-style error envel
 | Metadata failures of `requestKeyPredicate` or the operation lookup (metadata not loadable, unknown entity set)     | No                           |
 | UI5 synchronous throws (suspended binding, invalid group, transient parent, `$direct`, unsupported operation mode) | No                           |
 
-With [`MessageHandler.attachToModel`](#attaching-to-a-messageprocessor) on the V4 model, the rows marked **Yes** are already shown, so do not show a second MessageBox for them. Show one for the rest.
+With [`MessageHandler.attachToModel`](messaging.md#attaching-to-a-messageprocessor) on the V4 model, the rows marked **Yes** are already shown, so do not show a second MessageBox for them. Show one for the rest.
 
 ### `destroy()`
 

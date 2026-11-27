@@ -23,16 +23,20 @@ Backend errors arrive through three layers depending on how the service reports 
 
 ```text
 SAP Backend / OData Service
-  ├── Layer A: Transport / HTTP status (4xx / 5xx, network abort)
-  │     └── `handleHttpError(error, text, options?)` + `categorize` mapping
+  ├── Layer A: Protocol parsing (standard OData error body, `sap-message` / `sap-messages` header)
+  │     └── Parsed natively by UI5's `ODataMessageParser` (V2) or OData V4 model
+  │         → lands in `sap/ui/core/Messaging` (global MessageModel) and fires `messageChange`
   │
-  ├── Layer B: Standard OData error / sap-message header
-  │     └── Parsed natively by UI5's ODataMessageParser (V2) or OData V4 model
-  │         → lands in `sap/ui/core/Messaging` (global MessageModel)
-  │         → observed via `attachToModel()` → forwarded to dispatcher / default surface
+  ├── Layer B: Observation & surface dispatch (`attachToModel()`)
+  │     └── `MessageHandler` observes the model's `messageChange` events
+  │         → filters, transforms, deduplicates, and dispatches to the configured surface / dispatcher
+  │         (for transport / HTTP errors handled directly in `catch`, call `handleHttpError()`)
   │
-  └── Layer C: Application-level synthesis (HTTP 200 with embedded error, or custom header)
-        └── Consumer inspects response payload / header and calls `addMessage()` or `Messaging.addMessages()`
+  └── Layer C: Application-level synthesis (HTTP 200 with embedded error, or non-standard header)
+        └── Consumer inspects response payload / header and publishes via
+            `Messaging.updateMessages([], messages)` with `processor: model`
+            (so `messageChange` fires and flows through Layer B; `addMessage()` /
+            `Messaging.addMessages()` do not fire `messageChange`)
 ```
 
 ### V2 vs. V4 Mechanics

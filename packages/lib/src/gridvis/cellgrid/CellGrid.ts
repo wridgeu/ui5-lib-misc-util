@@ -174,7 +174,7 @@ interface Frame {
  * tracks, the renderer clamps the visual span to the largest fitting size
  * and logs a warning via `sap.base.Log`. Item data is preserved; only the
  * rendered span is reduced. See
- * [Data validation policy](../../../README.md#data-validation-policy) for the
+ * [Data validation policy](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#data-validation-policy) for the
  * library-wide stance and how to investigate drift.
  *
  * ## Drag-drop binding hazards
@@ -183,7 +183,7 @@ interface Frame {
  * `setColumn` / `setRow` (and the span counterparts on resize) imperatively.
  * With a TwoWay OData binding that triggers a PATCH before any server
  * confirmation. See
- * [Data binding hazards](../../../README.md#data-binding-hazards) for the
+ * [Data binding hazards](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#data-binding-hazards) for the
  * server-confirmed pattern.
  *
  * @namespace ui5.misc.util.gridvis.cellgrid

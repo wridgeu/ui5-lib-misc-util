@@ -103,11 +103,11 @@ export default class WebSocketActionRouter extends BaseObject {
 	private readonly _registry: Map<string, (data: unknown) => void> = new Map();
 	private readonly _onMessageBound: (event: WebSocketService$MessageEvent) => void;
 	private readonly _actionHeader: string;
+	private _destroyed = false;
 
 	/**
 	 * Composes the router with the given transport. Attaches the internal
-	 * `message` listener immediately. Call {@link destroy} to detach it before
-	 * destroying the service.
+	 * `message` listener immediately. Call {@link destroy} to detach it when done.
 	 *
 	 * @param service - the underlying transport.
 	 * @param options - optional router configuration. `actionHeader`
@@ -159,6 +159,7 @@ export default class WebSocketActionRouter extends BaseObject {
 		parseOrHandler: Parser | ((data: unknown) => void),
 		handler?: (data: unknown) => void,
 	): void {
+		if (this._destroyed) return;
 		if (handler === undefined) {
 			this._registry.set(actionName, parseOrHandler as (data: unknown) => void);
 			return;
@@ -194,6 +195,7 @@ export default class WebSocketActionRouter extends BaseObject {
 	 * logged. The frame is dropped rather than thrown at the caller.
 	 */
 	public sendAction(action: string, data?: unknown): void {
+		if (this._destroyed) return;
 		try {
 			if (this._service.isPCP()) {
 				const body = data === undefined ? "" : JSON.stringify(data);
@@ -210,19 +212,22 @@ export default class WebSocketActionRouter extends BaseObject {
 	}
 
 	/**
-	 * Detaches the internal `message` listener from the composed service,
-	 * clears the action registry, and tears down the BaseObject.
-	 *
-	 * Call it before the composed {@link WebSocketService} is destroyed: it
-	 * detaches from the service, and a destroyed EventProvider must not be used.
+	 * Detaches the internal `message` listener from the composed service (when
+	 * it has not already been destroyed), clears the action registry, and tears
+	 * down the BaseObject. Idempotent.
 	 */
 	override destroy(): void {
-		this._service.detachMessage(this._onMessageBound);
+		if (this._destroyed) return;
+		this._destroyed = true;
+		if (!this._service.isDestroyed()) {
+			this._service.detachMessage(this._onMessageBound);
+		}
 		this._registry.clear();
 		super.destroy();
 	}
 
 	private _onMessage(event: WebSocketService$MessageEvent): void {
+		if (this._destroyed) return;
 		const params = event.getParameters();
 		const data = params.data;
 		const pcpFields = params.pcpFields;

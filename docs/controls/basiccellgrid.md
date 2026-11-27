@@ -44,7 +44,7 @@ It models the same trays, shelves and rack levels as `CellGrid`; see [Vocabulary
 
 ## Outer shell header
 
-`BasicCellGrid` renders as three nested layers; the responsibilities and accessibility contract are identical to `CellGrid` (see the [outer shell header section](#outer-shell-header) under `gridvis/cellgrid`); only the CSS-class prefix differs:
+`BasicCellGrid` renders as three nested layers; the responsibilities and accessibility contract are identical to `CellGrid` (see the [outer shell header section](cellgrid.md#outer-shell-header) under `gridvis/cellgrid`); only the CSS-class prefix differs:
 
 ```text
 .ui5MiscUtilBasicCellGrid              outer layout wrapper (flex column)
@@ -137,7 +137,7 @@ XML usage forms.
 The shell and cells use SAP theme tokens by default and expose CSS custom
 properties for spacing and radius adjustments. Declare overrides via
 `manifest.json > sap.ui5.resources.css` as described in the
-[CellGrid theming overrides](#theming-overrides) section; the injection
+[CellGrid theming overrides](cellgrid.md#theming-overrides) section; the injection
 contract is identical.
 
 | Custom property                                        | Default                                                                                   |
@@ -194,7 +194,7 @@ Set `--ui5MiscUtilBasicCellGridCell-focusOutline` to `none` from consumer CSS to
 
 ## Binding against OData V4 (EWM)
 
-`BasicCellGrid` binds against the same `OP_HANDLINGUNIT_0001`-shaped V4 service as `CellGrid` (see [§ CellGrid / Binding against OData V4 (EWM)](#binding-against-odata-v4-ewm)). The mapping carries over with two deltas:
+`BasicCellGrid` binds against the same `OP_HANDLINGUNIT_0001`-shaped V4 service as `CellGrid` (see [§ CellGrid / Binding against OData V4 (EWM)](cellgrid.md#binding-against-odata-v4-ewm)). The mapping carries over with two deltas:
 
 - `BasicCellGridItem` has no `rotation` property; rotation fields are not bound.
 - `BasicCellGrid` auto-commits position changes on drop while `dragDropAutoUpdate` is `true` (the default), and TwoWay bindings on `column` / `row` propagate that write. Set it to `false`, or gate via `dropRequested` `preventDefault`, for server-confirmed flows.

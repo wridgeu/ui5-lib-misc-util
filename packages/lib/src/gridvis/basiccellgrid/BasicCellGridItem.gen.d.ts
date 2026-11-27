@@ -53,7 +53,7 @@ declare module "./BasicCellGridItem" {
         /**
          * State string written as the CSS class suffix
         `ui5MiscUtilBasicCellGridCell--{state}` on the cell. See
-        [State styling contract](../../../README.md#state-styling-contract).
+        [State styling contract](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#state-styling-contract).
          */
         state?: string | PropertyBindingInfo;
 
@@ -66,8 +66,10 @@ declare module "./BasicCellGridItem" {
         {@link #getDisplaceable displaceable}
          is `false` too. The `press`
                      * event still fires. The rendered cell carries
-                     * `ui5MiscUtilBasicCellGridCell--immovable`; the library ships no
-                     * default style for it. Default `true`. Bindable.
+                     * `ui5MiscUtilBasicCellGridCell--immovable`, styled by default with
+                     * dimmed opacity, `default` cursor, and a lock marker (tunable via
+                     * `--ui5MiscUtilBasicCellGridCell-immovableOpacity`,
+                     * `-immovableCursor`, and `-immovableMarker`). Default `true`. Bindable.
          */
         movable?: boolean | PropertyBindingInfo | `{${string}}`;
 
@@ -79,8 +81,9 @@ declare module "./BasicCellGridItem" {
         {@link #getMovable movable}
          is
                      * `false` too. The rendered cell carries
-                     * `ui5MiscUtilBasicCellGridCell--nonDisplaceable`; the library ships no
-                     * default style for it. Default `true`. Bindable.
+                     * `ui5MiscUtilBasicCellGridCell--nonDisplaceable`, styled by default
+                     * with a pin marker (tunable via
+                     * `--ui5MiscUtilBasicCellGridCell-nonDisplaceableMarker`). Default `true`. Bindable.
          */
         displaceable?: boolean | PropertyBindingInfo | `{${string}}`;
 
@@ -307,7 +310,7 @@ declare module "./BasicCellGridItem" {
          *
          * State string written as the CSS class suffix
         `ui5MiscUtilBasicCellGridCell--{state}` on the cell. See
-        [State styling contract](../../../README.md#state-styling-contract).
+        [State styling contract](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#state-styling-contract).
          *
          * Default value is: ""
          * @returns Value of property "state"
@@ -319,7 +322,7 @@ declare module "./BasicCellGridItem" {
          *
          * State string written as the CSS class suffix
         `ui5MiscUtilBasicCellGridCell--{state}` on the cell. See
-        [State styling contract](../../../README.md#state-styling-contract).
+        [State styling contract](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#state-styling-contract).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -342,8 +345,10 @@ declare module "./BasicCellGridItem" {
         {@link #getDisplaceable displaceable}
          is `false` too. The `press`
                      * event still fires. The rendered cell carries
-                     * `ui5MiscUtilBasicCellGridCell--immovable`; the library ships no
-                     * default style for it. Default `true`. Bindable.
+                     * `ui5MiscUtilBasicCellGridCell--immovable`, styled by default with
+                     * dimmed opacity, `default` cursor, and a lock marker (tunable via
+                     * `--ui5MiscUtilBasicCellGridCell-immovableOpacity`,
+                     * `-immovableCursor`, and `-immovableMarker`). Default `true`. Bindable.
          *
          * Default value is: true
          * @returns Value of property "movable"
@@ -361,8 +366,10 @@ declare module "./BasicCellGridItem" {
         {@link #getDisplaceable displaceable}
          is `false` too. The `press`
                      * event still fires. The rendered cell carries
-                     * `ui5MiscUtilBasicCellGridCell--immovable`; the library ships no
-                     * default style for it. Default `true`. Bindable.
+                     * `ui5MiscUtilBasicCellGridCell--immovable`, styled by default with
+                     * dimmed opacity, `default` cursor, and a lock marker (tunable via
+                     * `--ui5MiscUtilBasicCellGridCell-immovableOpacity`,
+                     * `-immovableCursor`, and `-immovableMarker`). Default `true`. Bindable.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -384,8 +391,9 @@ declare module "./BasicCellGridItem" {
         {@link #getMovable movable}
          is
                      * `false` too. The rendered cell carries
-                     * `ui5MiscUtilBasicCellGridCell--nonDisplaceable`; the library ships no
-                     * default style for it. Default `true`. Bindable.
+                     * `ui5MiscUtilBasicCellGridCell--nonDisplaceable`, styled by default
+                     * with a pin marker (tunable via
+                     * `--ui5MiscUtilBasicCellGridCell-nonDisplaceableMarker`). Default `true`. Bindable.
          *
          * Default value is: true
          * @returns Value of property "displaceable"
@@ -402,8 +410,9 @@ declare module "./BasicCellGridItem" {
         {@link #getMovable movable}
          is
                      * `false` too. The rendered cell carries
-                     * `ui5MiscUtilBasicCellGridCell--nonDisplaceable`; the library ships no
-                     * default style for it. Default `true`. Bindable.
+                     * `ui5MiscUtilBasicCellGridCell--nonDisplaceable`, styled by default
+                     * with a pin marker (tunable via
+                     * `--ui5MiscUtilBasicCellGridCell-nonDisplaceableMarker`). Default `true`. Bindable.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

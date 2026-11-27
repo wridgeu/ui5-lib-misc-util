@@ -24,7 +24,7 @@ declare module "./DynamicGridItem" {
         /**
          * State string written as the CSS class suffix
         `ui5MiscUtilDynamicGridCell--{state}` on the cell. See
-        [State styling contract](../../../README.md#state-styling-contract).
+        [State styling contract](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#state-styling-contract).
          */
         state?: string | PropertyBindingInfo;
         customClass?: string | PropertyBindingInfo;
@@ -229,7 +229,7 @@ declare module "./DynamicGridItem" {
          *
          * State string written as the CSS class suffix
         `ui5MiscUtilDynamicGridCell--{state}` on the cell. See
-        [State styling contract](../../../README.md#state-styling-contract).
+        [State styling contract](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#state-styling-contract).
          *
          * Default value is: ""
          * @returns Value of property "state"
@@ -241,7 +241,7 @@ declare module "./DynamicGridItem" {
          *
          * State string written as the CSS class suffix
         `ui5MiscUtilDynamicGridCell--{state}` on the cell. See
-        [State styling contract](../../../README.md#state-styling-contract).
+        [State styling contract](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#state-styling-contract).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

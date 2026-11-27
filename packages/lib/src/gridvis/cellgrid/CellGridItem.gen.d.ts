@@ -66,7 +66,7 @@ declare module "./CellGridItem" {
         /**
          * State string written as the CSS class suffix
         `ui5MiscUtilCellGridCell--{state}` on the cell. See
-        [State styling contract](../../../README.md#state-styling-contract).
+        [State styling contract](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#state-styling-contract).
          */
         state?: string | PropertyBindingInfo;
 
@@ -102,9 +102,10 @@ declare module "./CellGridItem" {
                      * `R` still rotates it, but only in place: `NearestFit` does not shift it.
                      * The `press` event still fires.
                      *
-                     * The rendered cell carries `ui5MiscUtilCellGridCell--immovable`; the
-                     * library ships no default style for it (theme it with, for example,
-                     * `cursor: not-allowed`).
+                     * The rendered cell carries `ui5MiscUtilCellGridCell--immovable`,
+                     * styled by default with dimmed opacity, `default` cursor, and a lock
+                     * marker (tunable via `--ui5MiscUtilCellGridCell-immovableOpacity`,
+                     * `-immovableCursor`, and `-immovableMarker`).
                      *
                      * Positional only. On a container it does not freeze membership: its
                      * children can still be dragged out. Default `true`. Bindable.
@@ -122,8 +123,9 @@ declare module "./CellGridItem" {
          is
                      * `false` too.
                      *
-                     * The rendered cell carries `ui5MiscUtilCellGridCell--nonDisplaceable`;
-                     * the library ships no default style for it.
+                     * The rendered cell carries `ui5MiscUtilCellGridCell--nonDisplaceable`,
+                     * styled by default with a pin marker (tunable via
+                     * `--ui5MiscUtilCellGridCell-nonDisplaceableMarker`).
                      *
                      * Positional only. On a container it does not freeze membership: a
                      * non-displaceable container still admits `"Nest"` drops. Seal a
@@ -458,7 +460,7 @@ declare module "./CellGridItem" {
          *
          * State string written as the CSS class suffix
         `ui5MiscUtilCellGridCell--{state}` on the cell. See
-        [State styling contract](../../../README.md#state-styling-contract).
+        [State styling contract](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#state-styling-contract).
          *
          * Default value is: ""
          * @returns Value of property "state"
@@ -470,7 +472,7 @@ declare module "./CellGridItem" {
          *
          * State string written as the CSS class suffix
         `ui5MiscUtilCellGridCell--{state}` on the cell. See
-        [State styling contract](../../../README.md#state-styling-contract).
+        [State styling contract](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#state-styling-contract).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -564,9 +566,10 @@ declare module "./CellGridItem" {
                      * `R` still rotates it, but only in place: `NearestFit` does not shift it.
                      * The `press` event still fires.
                      *
-                     * The rendered cell carries `ui5MiscUtilCellGridCell--immovable`; the
-                     * library ships no default style for it (theme it with, for example,
-                     * `cursor: not-allowed`).
+                     * The rendered cell carries `ui5MiscUtilCellGridCell--immovable`,
+                     * styled by default with dimmed opacity, `default` cursor, and a lock
+                     * marker (tunable via `--ui5MiscUtilCellGridCell-immovableOpacity`,
+                     * `-immovableCursor`, and `-immovableMarker`).
                      *
                      * Positional only. On a container it does not freeze membership: its
                      * children can still be dragged out. Default `true`. Bindable.
@@ -592,9 +595,10 @@ declare module "./CellGridItem" {
                      * `R` still rotates it, but only in place: `NearestFit` does not shift it.
                      * The `press` event still fires.
                      *
-                     * The rendered cell carries `ui5MiscUtilCellGridCell--immovable`; the
-                     * library ships no default style for it (theme it with, for example,
-                     * `cursor: not-allowed`).
+                     * The rendered cell carries `ui5MiscUtilCellGridCell--immovable`,
+                     * styled by default with dimmed opacity, `default` cursor, and a lock
+                     * marker (tunable via `--ui5MiscUtilCellGridCell-immovableOpacity`,
+                     * `-immovableCursor`, and `-immovableMarker`).
                      *
                      * Positional only. On a container it does not freeze membership: its
                      * children can still be dragged out. Default `true`. Bindable.
@@ -622,8 +626,9 @@ declare module "./CellGridItem" {
          is
                      * `false` too.
                      *
-                     * The rendered cell carries `ui5MiscUtilCellGridCell--nonDisplaceable`;
-                     * the library ships no default style for it.
+                     * The rendered cell carries `ui5MiscUtilCellGridCell--nonDisplaceable`,
+                     * styled by default with a pin marker (tunable via
+                     * `--ui5MiscUtilCellGridCell-nonDisplaceableMarker`).
                      *
                      * Positional only. On a container it does not freeze membership: a
                      * non-displaceable container still admits `"Nest"` drops. Seal a
@@ -648,8 +653,9 @@ declare module "./CellGridItem" {
          is
                      * `false` too.
                      *
-                     * The rendered cell carries `ui5MiscUtilCellGridCell--nonDisplaceable`;
-                     * the library ships no default style for it.
+                     * The rendered cell carries `ui5MiscUtilCellGridCell--nonDisplaceable`,
+                     * styled by default with a pin marker (tunable via
+                     * `--ui5MiscUtilCellGridCell-nonDisplaceableMarker`).
                      *
                      * Positional only. On a container it does not freeze membership: a
                      * non-displaceable container still admits `"Nest"` drops. Seal a

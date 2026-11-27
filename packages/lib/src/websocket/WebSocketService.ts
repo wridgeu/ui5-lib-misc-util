@@ -312,6 +312,13 @@ export default class WebSocketService extends EventProvider {
 	}
 
 	/**
+	 * Returns whether {@link destroy} has been called on this service.
+	 */
+	public isDestroyed(): boolean {
+		return this._destroyed;
+	}
+
+	/**
 	 * Sends a raw payload over the WebSocket connection.
 	 *
 	 * `pcpFields` is forwarded to {@link SapPcpWebSocket.send} when the
@@ -321,23 +328,27 @@ export default class WebSocketService extends EventProvider {
 	 * passing `pcpFields` on a plain socket logs a warning and drops them
 	 * (the payload is still sent).
 	 *
+	 * No-ops with a warning when no socket is bound or the connection is not
+	 * in the `OPEN` ready state.
+	 *
 	 * For action-routed sends, prefer {@link WebSocketActionRouter.sendAction}.
 	 */
 	public send(payload: string, pcpFields?: Record<string, string>): void {
-		if (this._socket === null) {
-			logger.warning("WebSocketService.send: no active connection");
+		const socket = this._socket;
+		if (socket === null || socket.getReadyState() !== ReadyState.OPEN) {
+			logger.warning("WebSocketService.send: no open connection");
 			return;
 		}
 		if (pcpFields !== undefined) {
-			if (this._socket instanceof SapPcpWebSocket) {
-				this._socket.send(payload, pcpFields);
+			if (socket instanceof SapPcpWebSocket) {
+				socket.send(payload, pcpFields);
 				return;
 			}
 			logger.warning(
 				"WebSocketService.send: pcpFields ignored on a plain WebSocket (no header channel)",
 			);
 		}
-		this._socket.send(payload);
+		socket.send(payload);
 	}
 
 	/**
@@ -379,9 +390,6 @@ export default class WebSocketService extends EventProvider {
 	 * Closes the connection, destroys the internal retry strategy, marks the
 	 * service as destroyed so later `setupConnection()` calls short-circuit,
 	 * and tears down the EventProvider.
-	 *
-	 * Destroy a composed {@link WebSocketActionRouter} first: its `destroy()`
-	 * detaches from this service, and a destroyed EventProvider must not be used.
 	 */
 	override destroy(): void {
 		this._destroyed = true;

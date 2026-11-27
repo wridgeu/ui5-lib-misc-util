@@ -1,6 +1,7 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import Log from "sap/base/Log";
 import Event from "sap/ui/base/Event";
+import ReadyState from "sap/ui/core/ws/ReadyState";
 import type { WebSocket$MessageEvent } from "sap/ui/core/ws/WebSocket";
 import SapPcpWebSocket from "sap/ui/core/ws/SapPcpWebSocket";
 
@@ -10,6 +11,7 @@ import WebSocketActionRouter from "ui5/misc/util/websocket/WebSocketActionRouter
 interface MockSocket {
 	send: sinon.SinonSpy;
 	close: sinon.SinonSpy;
+	getReadyState: () => ReadyState;
 }
 
 interface WebSocketServiceInternals {
@@ -32,14 +34,22 @@ const makeMessageEvent = (
 	new Event("message", source, params) as unknown as WebSocket$MessageEvent;
 
 function installFakePcpSocket(service: InstanceType<typeof WebSocketService>): MockSocket {
-	const mockSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
+	const mockSocket: MockSocket = {
+		send: sinon.spy(),
+		close: sinon.spy(),
+		getReadyState: () => ReadyState.OPEN,
+	};
 	Object.setPrototypeOf(mockSocket, SapPcpWebSocket.prototype);
 	svcInternals(service)._socket = mockSocket;
 	return mockSocket;
 }
 
 function installFakePlainSocket(service: InstanceType<typeof WebSocketService>): MockSocket {
-	const mockSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
+	const mockSocket: MockSocket = {
+		send: sinon.spy(),
+		close: sinon.spy(),
+		getReadyState: () => ReadyState.OPEN,
+	};
 	svcInternals(service)._socket = mockSocket;
 	return mockSocket;
 }
@@ -770,3 +780,36 @@ QUnit.test(
 		}
 	},
 );
+
+QUnit.module("WebSocketActionRouter - lifecycle guards");
+
+QUnit.test("post-destroy registerAction and sendAction are no-ops", (assert: Assert) => {
+	const svc = new WebSocketService();
+	const router = new WebSocketActionRouter(svc);
+	try {
+		const sock = installFakePlainSocket(svc);
+		router.destroy();
+		router.destroy(); // idempotent
+
+		router.registerAction("AFTER", sinon.spy());
+		router.sendAction("AFTER", { ok: true });
+
+		const registry = (router as unknown as { _registry: Map<string, unknown> })._registry;
+		assert.strictEqual(registry.size, 0, "registerAction does not mutate registry after destroy()");
+		assert.ok(sock.send.notCalled, "sendAction does not send after destroy()");
+	} finally {
+		svcInternals(svc)._socket = null;
+		svc.destroy();
+	}
+});
+
+QUnit.test("destroy() is safe when WebSocketService was destroyed first", (assert: Assert) => {
+	const svc = new WebSocketService();
+	const router = new WebSocketActionRouter(svc);
+	const detachSpy = sinon.spy(svc, "detachMessage");
+
+	svc.destroy();
+	router.destroy();
+
+	assert.ok(detachSpy.notCalled, "router skips detachMessage when service is already destroyed");
+});

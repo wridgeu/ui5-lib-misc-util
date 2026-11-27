@@ -49,7 +49,7 @@ export default class BasicCellGridItem extends UI5Element {
 			/**
 			 * State string written as the CSS class suffix
 			 * `ui5MiscUtilBasicCellGridCell--{state}` on the cell. See
-			 * [State styling contract](../../../README.md#state-styling-contract).
+			 * [State styling contract](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#state-styling-contract).
 			 */
 			state: { type: "string", group: "Appearance", defaultValue: "" },
 			/**
@@ -58,8 +58,10 @@ export default class BasicCellGridItem extends UI5Element {
 			 * still be swapped out of its cell by another item's drop unless
 			 * {@link #getDisplaceable displaceable} is `false` too. The `press`
 			 * event still fires. The rendered cell carries
-			 * `ui5MiscUtilBasicCellGridCell--immovable`; the library ships no
-			 * default style for it. Default `true`. Bindable.
+			 * `ui5MiscUtilBasicCellGridCell--immovable`, styled by default with
+			 * dimmed opacity, `default` cursor, and a lock marker (tunable via
+			 * `--ui5MiscUtilBasicCellGridCell-immovableOpacity`,
+			 * `-immovableCursor`, and `-immovableMarker`). Default `true`. Bindable.
 			 */
 			movable: { type: "boolean", group: "Behavior", defaultValue: true },
 			/**
@@ -67,8 +69,9 @@ export default class BasicCellGridItem extends UI5Element {
 			 * as a swap target: a drop onto it resolves to `"Blocked"`. It can
 			 * still be picked up itself unless {@link #getMovable movable} is
 			 * `false` too. The rendered cell carries
-			 * `ui5MiscUtilBasicCellGridCell--nonDisplaceable`; the library ships no
-			 * default style for it. Default `true`. Bindable.
+			 * `ui5MiscUtilBasicCellGridCell--nonDisplaceable`, styled by default
+			 * with a pin marker (tunable via
+			 * `--ui5MiscUtilBasicCellGridCell-nonDisplaceableMarker`). Default `true`. Bindable.
 			 */
 			displaceable: { type: "boolean", group: "Behavior", defaultValue: true },
 			/**

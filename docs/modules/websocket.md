@@ -49,14 +49,15 @@ A handler registered without a parser receives the payload as `unknown`. Pass a 
 | `heartbeatInterval`  | `0`                     | Probe cadence; `0` disables the heartbeat. See [Heartbeat / stall detection](#heartbeat--stall-detection). |
 | `heartbeatTimeout`   | `2 * heartbeatInterval` | Watchdog deadline counted from the last inbound frame. Ignored when `heartbeatInterval` is `0`.            |
 
-| Method                          | Behavior                                                                                                                                                                      |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `setupConnection(url, usePCP?)` | Opens a plain `WebSocket`, or a `SapPcpWebSocket` when `usePCP` is `true`. Logs a warning and keeps the bound socket if one exists; call `close()` first to switch endpoints. |
-| `send(payload, pcpFields?)`     | Sends a raw frame. `pcpFields` become PCP custom header fields; on a plain socket they are dropped with a warning and the payload is still sent.                              |
-| `isConnected()`                 | `true` while the bound socket is OPEN.                                                                                                                                        |
-| `isPCP()`                       | `true` when the bound socket is a `SapPcpWebSocket`; `false` when none is bound.                                                                                              |
-| `close()`                       | Cancels a pending reconnect, closes the socket and fires `close` with `code: undefined`.                                                                                      |
-| `destroy()`                     | Closes, destroys the retry strategy and refuses later `setupConnection()` calls.                                                                                              |
+| Method                          | Behavior                                                                                                                                                                                                    |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setupConnection(url, usePCP?)` | Opens a plain `WebSocket`, or a `SapPcpWebSocket` when `usePCP` is `true`. Logs a warning and keeps the bound socket if one exists; call `close()` first to switch endpoints.                               |
+| `send(payload, pcpFields?)`     | Sends a raw frame when the socket is `OPEN`; no-ops with a warning otherwise. `pcpFields` become PCP custom header fields; on a plain socket they are dropped with a warning and the payload is still sent. |
+| `isConnected()`                 | `true` while the bound socket is OPEN.                                                                                                                                                                      |
+| `isPCP()`                       | `true` when the bound socket is a `SapPcpWebSocket`; `false` when none is bound.                                                                                                                            |
+| `isDestroyed()`                 | `true` after `destroy()` has been called.                                                                                                                                                                   |
+| `close()`                       | Cancels a pending reconnect, closes the socket and fires `close` with `code: undefined`.                                                                                                                    |
+| `destroy()`                     | Closes, destroys the retry strategy and refuses later `setupConnection()` calls.                                                                                                                            |
 
 ## Heartbeat / stall detection
 
@@ -83,7 +84,7 @@ svc.setupConnection("/ws/notifications", true);
 
 Action names are matched verbatim. Empty string is legal (PCP v1.0 spec permits empty `field-value`). Re-registering the same name silently replaces. `sendAction` catches `JSON.stringify` failures (e.g. circular payloads) and logs them rather than propagating.
 
-Lifecycle: destroy the router before the service. The router's `destroy()` detaches its message listener from the service, and UI5 does not allow an `EventProvider` to be used after its `destroy()`.
+Lifecycle: `destroy()` detaches the router's message listener from the service (skipping the detach if the service is already destroyed), clears the registry, and is idempotent. Post-destroy calls to `registerAction` and `sendAction` are no-ops.
 
 ## Bridging push events to OData bindings
 

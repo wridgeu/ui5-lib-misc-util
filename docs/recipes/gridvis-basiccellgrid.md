@@ -42,7 +42,7 @@ See: [`GridvisBasicCellGrid.view.xml` lines 241-271](../../packages/demo-app/web
 
 ## Recipe: outer shell header via properties or aggregation
 
-`BasicCellGrid` exposes the same outer-shell contract as `CellGrid`: property-driven (`title` / `subtitle` / `headerTextAlign`) or aggregation-driven via `header`. See [`gridvis/cellgrid` § Recipe: outer shell header](#recipe-outer-shell-header-via-properties-or-aggregation) for the shape; the only difference is the CSS prefix (`ui5MiscUtilBasicCellGrid__shell--...`).
+`BasicCellGrid` exposes the same outer-shell contract as `CellGrid`: property-driven (`title` / `subtitle` / `headerTextAlign`) or aggregation-driven via `header`. See [`gridvis/cellgrid` § Recipe: outer shell header](gridvis-cellgrid.md#recipe-outer-shell-header-via-properties-or-aggregation) for the shape; the only difference is the CSS prefix (`ui5MiscUtilBasicCellGrid__shell--...`).
 
 ## Recipe: arbitrary SAPUI5 content inside `BasicCellGridItem`
 

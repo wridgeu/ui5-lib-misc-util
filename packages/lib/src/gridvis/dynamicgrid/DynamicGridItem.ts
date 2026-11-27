@@ -46,7 +46,7 @@ export default class DynamicGridItem extends Element {
 			/**
 			 * State string written as the CSS class suffix
 			 * `ui5MiscUtilDynamicGridCell--{state}` on the cell. See
-			 * [State styling contract](../../../README.md#state-styling-contract).
+			 * [State styling contract](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#state-styling-contract).
 			 */
 			state: { type: "string", group: "Appearance", defaultValue: "" },
 			customClass: { type: "string", group: "Appearance", defaultValue: "" },

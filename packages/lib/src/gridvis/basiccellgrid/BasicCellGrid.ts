@@ -59,7 +59,7 @@ type BasicCellGridRendererApi = {
  * tracks, the renderer clamps the visual anchor to the last track and the
  * span to the largest fitting size, and logs a warning. Item data is
  * preserved. See
- * [Data validation policy](../../../README.md#data-validation-policy).
+ * [Data validation policy](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#data-validation-policy).
  *
  * ## Drag-drop binding hazards
  *
@@ -67,7 +67,7 @@ type BasicCellGridRendererApi = {
  * successful drop by calling `setColumn` / `setRow` imperatively. With a
  * TwoWay OData binding that triggers a PATCH before any server
  * confirmation; set the property to `false` to suppress the write. See
- * [Data binding hazards](../../../README.md#data-binding-hazards) for the
+ * [Data binding hazards](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#data-binding-hazards) for the
  * `dropRequested.preventDefault()` pattern that suppresses the imperative
  * write so the consumer can commit only after the server confirms.
  *

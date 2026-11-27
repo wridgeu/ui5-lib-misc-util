@@ -1,6 +1,5 @@
 import Lib from "sap/ui/core/Lib";
 import type RenderManager from "sap/ui/core/RenderManager";
-import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 
 import type DynamicGrid from "./DynamicGrid";
 import type DynamicGridItem from "./DynamicGridItem";
@@ -86,9 +85,9 @@ const DynamicGridRenderer = {
 		const top = ((gridY - 1) / maxRows) * 100;
 		const width = (1 / maxCols) * 100;
 		const height = (1 / maxRows) * 100;
-		const bundle = Lib.getResourceBundleFor("ui5.misc.util") as ResourceBundle;
+		const bundle = Lib.getResourceBundleFor("ui5.misc.util");
 		const emptyLabel =
-			bundle.getText("DYNAMICGRID_A11Y_EMPTY_POSITION", [String(gridX), String(gridY)]) ?? "";
+			bundle?.getText("DYNAMICGRID_A11Y_EMPTY_POSITION", [String(gridX), String(gridY)]) ?? "";
 
 		rm.openStart("div", `${control.getId()}--ph-${gridX}-${gridY}`).class(PLACEHOLDER_CLASS);
 		addClasses(rm, control.getPlaceholderClass());

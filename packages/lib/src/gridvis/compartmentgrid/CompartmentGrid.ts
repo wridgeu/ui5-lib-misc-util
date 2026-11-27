@@ -41,7 +41,7 @@ type MarkedEvent = {
  * Items with `logPos` outside 11..99 (or with column 0) and items
  * whose resolved row/column falls outside the grid are dropped from
  * rendering with a `Log.warning`. See
- * [Data validation policy](../../../README.md#data-validation-policy) for the
+ * [Data validation policy](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#data-validation-policy) for the
  * library-wide stance and how to investigate drift.
  *
  * @namespace ui5.misc.util.gridvis.compartmentgrid

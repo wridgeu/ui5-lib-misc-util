@@ -1,5 +1,6 @@
 import Event from "sap/ui/base/Event";
 import Log from "sap/base/Log";
+import ReadyState from "sap/ui/core/ws/ReadyState";
 import type {
 	WebSocket$CloseEvent,
 	WebSocket$CloseEventParameters,
@@ -18,6 +19,7 @@ import type RetryStrategy from "ui5/misc/util/websocket/RetryStrategy";
 interface MockSocket {
 	send: sinon.SinonSpy;
 	close: sinon.SinonSpy;
+	getReadyState?: () => ReadyState;
 }
 
 interface WebSocketServiceInternals {
@@ -573,7 +575,11 @@ QUnit.test("send() without connection is a no-op (does not throw)", (assert: Ass
 QUnit.test("send() delegates to underlying socket.send when connected", (assert: Assert) => {
 	const service = new WebSocketService();
 	try {
-		const mockSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
+		const mockSocket: MockSocket = {
+			send: sinon.spy(),
+			close: sinon.spy(),
+			getReadyState: () => ReadyState.OPEN,
+		};
 		internals(service)._socket = mockSocket;
 
 		service.send("hello");
@@ -586,10 +592,36 @@ QUnit.test("send() delegates to underlying socket.send when connected", (assert:
 	}
 });
 
+QUnit.test(
+	"send() no-ops when socket is bound but not OPEN (e.g. CONNECTING)",
+	(assert: Assert) => {
+		const service = new WebSocketService();
+		try {
+			const mockSocket: MockSocket = {
+				send: sinon.spy(),
+				close: sinon.spy(),
+				getReadyState: () => ReadyState.CONNECTING,
+			};
+			internals(service)._socket = mockSocket;
+
+			service.send("hello");
+
+			assert.ok(mockSocket.send.notCalled, "socket.send is not called before OPEN");
+		} finally {
+			internals(service)._socket = null;
+			service.destroy();
+		}
+	},
+);
+
 QUnit.test("send() ignores pcpFields when socket is not a SapPcpWebSocket", (assert: Assert) => {
 	const service = new WebSocketService();
 	try {
-		const mockSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
+		const mockSocket: MockSocket = {
+			send: sinon.spy(),
+			close: sinon.spy(),
+			getReadyState: () => ReadyState.OPEN,
+		};
 		internals(service)._socket = mockSocket;
 
 		service.send("hello", { action: "X" });
@@ -607,7 +639,11 @@ QUnit.test("send() ignores pcpFields when socket is not a SapPcpWebSocket", (ass
 // SapPcpWebSocket.prototype so `instanceof` succeeds on the branch under test
 // while keeping `send` / `close` as spies.
 function installFakePcpSocket(service: InstanceType<typeof WebSocketService>): MockSocket {
-	const mockSocket: MockSocket = { send: sinon.spy(), close: sinon.spy() };
+	const mockSocket: MockSocket = {
+		send: sinon.spy(),
+		close: sinon.spy(),
+		getReadyState: () => ReadyState.OPEN,
+	};
 	Object.setPrototypeOf(mockSocket, SapPcpWebSocket.prototype);
 	internals(service)._socket = mockSocket;
 	return mockSocket;

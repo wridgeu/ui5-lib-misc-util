@@ -1,4 +1,5 @@
 import nextUIUpdate from "sap/ui/test/utils/nextUIUpdate";
+import Lib from "sap/ui/core/Lib";
 // @ts-expect-error -- sap/ui/qunit/QUnitUtils has no type declaration in @openui5/types
 import qutils from "sap/ui/qunit/QUnitUtils";
 import Input from "sap/m/Input";
@@ -1177,6 +1178,19 @@ QUnit.test(
 			ph?.querySelector(".ui5MiscUtilDynamicGridCell__a11yText")?.textContent,
 			"placeholder includes visually-hidden text span",
 		);
+		grid.destroy();
+	},
+);
+
+QUnit.test(
+	"regression: renderPlaceholder tolerates missing library resource bundle",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(Lib, "getResourceBundleFor").returns(undefined);
+		const grid = new DynamicGrid({ maxCols: 2, maxRows: 1, showPlaceholders: true });
+		const root = await placeInDom(grid);
+		const ph = root.querySelector<HTMLElement>("[data-grid-placeholder-key='1-1']");
+		assert.ok(ph, "placeholder still renders when bundle is unavailable");
+		assert.strictEqual(ph?.getAttribute("aria-label"), "", "falls back to empty aria-label");
 		grid.destroy();
 	},
 );

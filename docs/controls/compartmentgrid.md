@@ -278,7 +278,7 @@ Implementation note: `CompartmentGrid` owns its roving tabindex, as every gridvi
 The shell and compartments use SAP theme tokens by default and expose CSS custom
 properties so consumers can tune spacing or radius without overriding individual
 rules. Declare overrides via `manifest.json > sap.ui5.resources.css` as
-described in the [CellGrid theming overrides](#theming-overrides) section.
+described in the [CellGrid theming overrides](cellgrid.md#theming-overrides) section.
 
 | Custom property                                     | Default                                                                                   |
 | --------------------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -318,4 +318,4 @@ Library CSS loads first, so consumer overrides win on cascade order without `!im
 | `CompartmentGridItem.columnSpan`, `rowSpan`        | Consumer-resolved from packaging type or a synthetic span field. Same caveat as `logPos`.                                                    |
 | `CompartmentGridItem.title`                        | `HandlingUnitItem/HandlingUnitNestedExternalID` or a description fetched via `_NestedHandlingUnit`.                                          |
 | `CompartmentGridItem.subtitle`                     | `_NestedHandlingUnit/GrossWeight` + `WeightUnit` via formatter.                                                                              |
-| `CompartmentGridItem.state`                        | Same lock-flag priority as `CellGridItem.state` (see § CellGrid / Binding against OData V4).                                                 |
+| `CompartmentGridItem.state`                        | Same lock-flag priority as `CellGridItem.state` (see [§ CellGrid / Binding against OData V4](cellgrid.md#binding-against-odata-v4-ewm)).     |
