@@ -338,3 +338,103 @@ QUnit.test("a tall absent item reports each of its rows", (assert: Assert) => {
 
 	assert.strictEqual(rectOf(rects, gap).redistributed, false, "row 2 stays unabsorbed");
 });
+
+QUnit.module("GridEngine - redundant absent items and large-grid precision");
+
+QUnit.test(
+	"a redundant None absent item inside a present cell does not inject a phantom spacer",
+	(assert: Assert) => {
+		// Merge-recipe pattern: anchor A spans cols 1-2, absorbed cell (2,1) is
+		// marked present=false, fillDirection="None", C sits at col 3, col 4 is a Row gap.
+		const a: EngineItem = { gridX: 1, gridY: 1, spanX: 2 };
+		const absorbed: EngineItem = { gridX: 2, gridY: 1, present: false, fillDirection: "None" };
+		const c: EngineItem = { gridX: 3, gridY: 1 };
+		const gap: EngineItem = { gridX: 4, gridY: 1, present: false, fillDirection: "Row" };
+
+		const rects = calculateLayout([a, absorbed, c, gap], 4, 1);
+
+		assertLayout(assert, rectOf(rects, a).layout, { left: 0, width: 66.667 }, "A grows to 2/3");
+		assertLayout(
+			assert,
+			rectOf(rects, c).layout,
+			{ left: 66.667, width: 33.333 },
+			"C grows to 1/3",
+		);
+		assert.strictEqual(rectOf(rects, absorbed).redistributed, false, "None item stays false");
+		assert.strictEqual(rectOf(rects, gap).redistributed, true, "real row gap absorbed");
+
+		// Also verify a None absent item landing directly on a present item's anchor.
+		const p: EngineItem = { gridX: 1, gridY: 1 };
+		const sameAnchorNone: EngineItem = {
+			gridX: 1,
+			gridY: 1,
+			present: false,
+			fillDirection: "None",
+		};
+		const gap2: EngineItem = { gridX: 2, gridY: 1, present: false, fillDirection: "Row" };
+		const rects2 = calculateLayout([p, sameAnchorNone, gap2], 2, 1);
+		assertLayout(assert, rectOf(rects2, p).layout, { left: 0, width: 100 }, "P does not vanish");
+	},
+);
+
+QUnit.test(
+	"a redundant Neighbors absent item inside a present cell does not switch the row to Neighbors",
+	(assert: Assert) => {
+		// 4x1: A (col 1), B (col 2) with redundant Neighbors gap on (2,1), C (col 3),
+		// and an All-scope row gap at col 4. The redundant gap must not flip the row.
+		const a: EngineItem = { gridX: 1, gridY: 1 };
+		const b: EngineItem = { gridX: 2, gridY: 1 };
+		const redundant: EngineItem = { gridX: 2, gridY: 1, ...NEIGHBORS };
+		const c: EngineItem = { gridX: 3, gridY: 1 };
+		const gap: EngineItem = { gridX: 4, gridY: 1, present: false, fillDirection: "Row" };
+
+		const rects = calculateLayout([a, b, redundant, c, gap], 4, 1);
+
+		assertLayout(assert, rectOf(rects, a).layout, { left: 0, width: 33.333 }, "A shares All-scope");
+		assertLayout(
+			assert,
+			rectOf(rects, b).layout,
+			{ left: 33.333, width: 33.333 },
+			"B shares All-scope",
+		);
+		assertLayout(
+			assert,
+			rectOf(rects, c).layout,
+			{ left: 66.667, width: 33.333 },
+			"C shares All-scope",
+		);
+	},
+);
+
+QUnit.test(
+	"large grids near MAX_GRID_CELLS distribute sub-0.01% column deltas and detect row coverage",
+	(assert: Assert) => {
+		// 1x200 column with 1 column gap at row 200: each cell grows by ~0.0025% (< 0.01%).
+		// Every cell, including row 1, must be repositioned consistently.
+		const colItems: EngineItem[] = [];
+		for (let r = 1; r <= 199; r++) {
+			colItems.push({ gridX: 1, gridY: r });
+		}
+		const colGap: EngineItem = { gridX: 1, gridY: 200, present: false, fillDirection: "Column" };
+		colItems.push(colGap);
+
+		const colRects = calculateLayout(colItems, 1, 200);
+		const expectedH = 100 / 199;
+		assert.ok(
+			Math.abs((colRects[0].layout?.height ?? 0) - expectedH) < 1e-6,
+			`row 1 height is ${expectedH} (got ${colRects[0].layout?.height})`,
+		);
+		assert.strictEqual(rectOf(colRects, colGap).redistributed, true, "column gap absorbed");
+
+		// 10000x1 row (colW = 0.01%) with 1 present item and 1 explicit row gap:
+		// the gap must be detected as covered rather than lost to a 0.01% threshold.
+		const widePresent: EngineItem = { gridX: 1, gridY: 1 };
+		const wideGap: EngineItem = { gridX: 2, gridY: 1, present: false, fillDirection: "Row" };
+		const wideRects = calculateLayout([widePresent, wideGap], 10_000, 1);
+		assert.ok(
+			Math.abs((wideRects[0].layout?.width ?? 0) - 100) < 1e-6,
+			"wide grid present item absorbs entire row",
+		);
+		assert.strictEqual(rectOf(wideRects, wideGap).redistributed, true, "wide grid gap absorbed");
+	},
+);

@@ -14,7 +14,7 @@ Unlike CSS Grid (which sizes row and column tracks globally across the entire gr
 - **Bounded memory (`MAX_GRID_CELLS = 10_000`):** grids with non-integer/non-positive dimensions or `maxCols * maxRows > 10_000` bail safely with unplaced rects (`layout: null`) and a `Log.warning` to prevent unbounded allocation on untrusted backend data.
 - **Flat bitmask indexing:** per-cell state lives in a single `Uint8Array` of length `maxCols * maxRows` indexed via `(row - 1) * maxCols + (col - 1)` (zero dynamic-key object lookups).
 - **1:1 input-order output:** `calculateLayout(items, maxCols, maxRows)` returns an `EngineRect[]` in the exact order of `items`, where each `rect.item` is reference-equal to the input item.
-- **In-place span normalization:** Phase 0 writes floored and clamped `spanX` / `spanY` values back onto each valid input `EngineItem`. `DynamicGridItem.toEngineItem()` passes fresh copies; direct callers should pass cloneable objects if mutating inputs is undesirable.
+- **In-place span normalization:** Phase 0 writes floored and clamped `spanX` / `spanY` values back onto every input `EngineItem` with a valid `(gridX, gridY)` position (including items subsequently rejected for overlap). `DynamicGridItem.toEngineItem()` passes fresh copies; direct callers should pass cloneable objects if mutating inputs is undesirable.
 
 ---
 
@@ -221,7 +221,7 @@ A spanning cell is **rigid** in the redistribution axis perpendicular to its spa
 - **Phase 1 (vertical)** keeps `spanX > 1` cells at their natural `top` / `height`.
 - **Phase 2 (horizontal)** keeps `spanY > 1` cells at their natural `left` / `width`.
 
-A spanning cell's rect is reused by the perpendicular pass; stretching it would leak geometry into the other pass and overlap neighbouring tracks. Keeping spanning cells rigid preserves commutativity between passes.
+A spanning cell's rect is reused by the perpendicular pass; stretching it would leak geometry into the other pass and overlap neighbouring tracks. Phase 1 (vertical) always runs before Phase 2 (horizontal) and locks vertically moved cells out of Phase 2; keeping spanning cells rigid in the perpendicular pass prevents cross-track overlaps.
 
 A row or column containing only a spanning cell and gap items renders the spanning cell at its natural rect and flags the gaps unabsorbed (shown as placeholders if `showPlaceholders="true"`). Column-direction (Phase 1) gaps ignore `fillScope` entirely.
 

@@ -19879,7 +19879,7 @@ const fixtures: Record<string, SnapshotFixture> = {
 				spanX: 1,
 				spanY: 1,
 				layout: null,
-				redistributed: false,
+				redistributed: true,
 			},
 			{
 				gridX: 7,
@@ -19887,9 +19887,9 @@ const fixtures: Record<string, SnapshotFixture> = {
 				spanX: 1,
 				spanY: 1,
 				layout: {
-					left: 75,
+					left: 62.5,
 					top: 0,
-					width: 12.5,
+					width: 18.75,
 					height: 12.5,
 				},
 				redistributed: false,
@@ -19900,9 +19900,9 @@ const fixtures: Record<string, SnapshotFixture> = {
 				spanX: 1,
 				spanY: 1,
 				layout: {
-					left: 87.5,
+					left: 81.25,
 					top: 0,
-					width: 12.5,
+					width: 18.75,
 					height: 12.5,
 				},
 				redistributed: false,
@@ -21893,7 +21893,7 @@ const fixtures: Record<string, SnapshotFixture> = {
 				redistributed: false,
 			},
 			{
-				gridX: Number.NaN,
+				gridX: NaN,
 				gridY: 1,
 				spanX: null,
 				spanY: null,
@@ -21925,7 +21925,7 @@ const fixtures: Record<string, SnapshotFixture> = {
 				redistributed: false,
 			},
 			{
-				gridX: Number.NaN,
+				gridX: NaN,
 				gridY: 1,
 				spanX: null,
 				spanY: null,

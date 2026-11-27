@@ -270,8 +270,9 @@ export interface EngineRect {
  * The reason: a spanning cell's rect is re-used by the phase that runs
  * perpendicular to its span. Stretching one would leak its geometry into
  * the other phase's pass and overlap cells in the neighboring track.
- * Keeping spanning cells rigid in the perpendicular phase is what makes
- * the two-pass engine commutative where commutativity matters.
+ * Phase 1 (vertical) always runs before Phase 2 (horizontal) and locks
+ * vertically moved cells out of Phase 2; keeping spanning cells rigid in
+ * the perpendicular phase prevents cross-track overlaps between passes.
  *
  * A row/column containing only a spanning cell and gap items will render
  * the spanning cell at its natural rect and mark the gaps unabsorbed
@@ -298,15 +299,13 @@ const COMPONENT = "ui5.misc.util.gridvis.dynamicgrid.GridEngine";
  */
 export const MAX_GRID_CELLS = 10_000;
 
-const THRESHOLD = 0.01;
-
 /**
- * Floating-point tolerance for snapping pixel coordinates onto integer
- * track indices. A top/bottom edge that mathematically lands exactly on
- * a track boundary can drift to e.g. 1.9999999999 or 2.0000000001 after
- * a chain of float divisions, which would then floor/ceil to the wrong
- * track. Adding/subtracting this epsilon before floor/ceil snaps
- * near-boundary values onto the intended track.
+ * Floating-point tolerance for snapping percentage coordinates onto integer
+ * track indices and comparing computed track edges against natural ones.
+ * A top/bottom or left/right edge that mathematically lands exactly on a
+ * track boundary can drift by `~1e-13` after a chain of float divisions;
+ * `1e-9` stays well above float64 rounding noise while remaining negligible
+ * even at `MAX_GRID_CELLS` (where the smallest track is `0.01%`).
  */
 const TRACK_SNAP_EPSILON = 1e-9;
 
@@ -737,7 +736,11 @@ function _classifyAbsent(
 		for (let r = gy; r < rEnd; r++) {
 			const rowBase = (r - 1) * ctx.maxCols - 1;
 			for (let c = gx; c < cEnd; c++) {
-				flags[rowBase + c] |= noneBits;
+				const idx = rowBase + c;
+				// A redundant absent declaration inside an already-occupied present
+				// footprint must not stamp `FLAG_NONE_FILL`, which would inject a
+				// phantom barrier spacer on top of the present cell in Phase 2.
+				flags[idx] |= (flags[idx] & FLAG_OCCUPIED) !== 0 ? FLAG_ABSENT_CLAIMED : noneBits;
 			}
 		}
 		return;
@@ -751,6 +754,10 @@ function _classifyAbsent(
 		const rowBase = (r - 1) * ctx.maxCols - 1;
 		for (let c = gx; c < cEnd; c++) {
 			const idx = rowBase + c;
+			if ((flags[idx] & FLAG_OCCUPIED) !== 0) {
+				flags[idx] |= FLAG_ABSENT_CLAIMED;
+				continue;
+			}
 			ctx.gapRules[idx] = rule;
 			flags[idx] |= extraBits;
 		}
@@ -912,7 +919,10 @@ function _applyColumnPlacements(
 		const item = p.entry.item;
 		const natTop = (item.gridY - 1) * rowH;
 		const natHeight = (item.spanY || 1) * rowH;
-		if (Math.abs(p.pos - natTop) > THRESHOLD || Math.abs(p.size - natHeight) > THRESHOLD) {
+		if (
+			Math.abs(p.pos - natTop) > TRACK_SNAP_EPSILON ||
+			Math.abs(p.size - natHeight) > TRACK_SNAP_EPSILON
+		) {
 			ctx.customY[_idx(ctx, item.gridX, item.gridY)] = { top: p.pos, height: p.size };
 			movedCount++;
 		}
@@ -1464,10 +1474,10 @@ function _markUnabsorbedRowGaps(ctx: Context, row: number, positionedItems: Engi
 		const gapL = (c - 1) * ctx.colW;
 		const gapR = c * ctx.colW;
 		// Advance past intervals that end at or before this column's left edge.
-		while (ivIdx < intervals.length && intervals[ivIdx].right <= gapL + THRESHOLD) {
+		while (ivIdx < intervals.length && intervals[ivIdx].right <= gapL + TRACK_SNAP_EPSILON) {
 			ivIdx++;
 		}
-		const covered = ivIdx < intervals.length && intervals[ivIdx].left < gapR - THRESHOLD;
+		const covered = ivIdx < intervals.length && intervals[ivIdx].left < gapR - TRACK_SNAP_EPSILON;
 		if (!covered) {
 			flags[idx] |= FLAG_UNABSORBED_ROW;
 			if (ctx.trace) {
