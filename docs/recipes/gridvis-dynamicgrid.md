@@ -60,8 +60,8 @@ public onMerge(): void {
             };
         }
         if (it.gridX >= minX && it.gridX <= maxX && it.gridY >= minY && it.gridY <= maxY) {
-            // "None" so the absorbed cell does not redistribute its row
-            // space against the anchor's footprint.
+            // Reset to "None" so the slot stays a clean placeholder if the anchor is later unmerged;
+            // while covered by the anchor, GridEngine ignores redundant absent rules on occupied cells.
             return { ...it, present: false, spanX: 1, spanY: 1, fillDirection: "None" };
         }
         return it;
@@ -75,7 +75,7 @@ public onMerge(): void {
 
 The `MessageStrip` is bound with `visible="{= !!${/mergeError} }"` so the rejection surfaces next to the Merge button. `onItemPress`, `onUnmerge`, and `onReset` clear `/mergeError` again as soon as the user adjusts the selection.
 
-Toggling the **Present** switch off resets the cell's `fillDirection` to `"None"` so the grey-hatched placeholder appears at that position; set the Fill Direction dropdown back to `"Row"` or `"Column"` afterwards to have the cleared cell redistribute its space into the neighbors instead. Cells absorbed by a merge take `fillDirection: "None"` for the same reason: leftover row fill would distort the anchor's footprint.
+Toggling the **Present** switch off resets the cell's `fillDirection` to `"None"` so the grey-hatched placeholder appears at that position; set the Fill Direction dropdown back to `"Row"` or `"Column"` afterwards to have the cleared cell redistribute its space into the neighbors instead. Cells absorbed by a merge also reset to `fillDirection: "None"` so they remain clean placeholders if the anchor is later unmerged or removed (`GridEngine` itself ignores redundant absent rules on cells already occupied by a present anchor).
 
 See: [`GridvisDynamicGrid.controller.ts`](../../packages/demo-app/webapp/controller/GridvisDynamicGrid.controller.ts) (`onMerge`) and [`GridvisDynamicGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisDynamicGrid.view.xml) for the `MessageStrip` binding.
 

@@ -540,8 +540,8 @@ export default class GridvisDynamicGrid extends BaseController {
 				};
 			}
 			if (it.gridX >= minX && it.gridX <= maxX && it.gridY >= minY && it.gridY <= maxY) {
-				// "None" so the absorbed cell does not redistribute its row
-				// space against the anchor's footprint.
+				// Reset to "None" so the slot stays a clean placeholder if the anchor is later unmerged;
+				// while covered by the anchor, GridEngine ignores redundant absent rules on occupied cells.
 				return { ...it, present: false, spanX: 1, spanY: 1, fillDirection: "None" };
 			}
 			return it;
