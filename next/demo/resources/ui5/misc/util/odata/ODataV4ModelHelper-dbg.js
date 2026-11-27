@@ -22,8 +22,8 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
   /**
    * Options for {@link ODataV4ModelHelper#invoke}.
    *
-   * Not supported: `bIgnoreETag`, strict handling, `bReplaceWithRVC`,
-   * `$$inheritExpandSelect` and binding parameters on the operation binding.
+   * Not supported: `bReplaceWithRVC`, `$$inheritExpandSelect`, and binding
+   * parameters on the operation binding.
    */
   /** A helper call that has not settled yet. */
   /** One overload of an action or function in the $metadata JSON (`ODataMetaModel#requestData`). */
@@ -126,6 +126,15 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
       /** Plain bound operation names resolved by `qualify`, keyed `<entity type>/<name>`; failed lookups are not stored. */
       this._qualified = new Map();
       this._model = model;
+    },
+    /**
+     * Returns the underlying OData V4 model.
+     *
+     * @returns The wrapped OData V4 model
+     * @since 0.1.0
+     */
+    getModel: function _getModel() {
+      return this._model;
     },
     /**
      * Registers the call synchronously, runs `work`, applies `parse` and
@@ -242,7 +251,7 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
           for (const [key, value] of Object.entries(options?.parameters ?? {})) {
             if (value !== undefined) binding.setParameter(key, value);
           }
-          const invoked = binding.invoke(options?.groupId);
+          const invoked = binding.invoke(options?.groupId, options?.ignoreETag, options?.onStrictHandlingFailed);
           markQueued();
           const rvc = await invoked;
           // Read before destroy: destroying the binding also destroys the RVC.

@@ -11,14 +11,41 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
    */
   /** Idempotent settle hooks. The first call to `resolve` or `reject` wins; the rest are no-ops. */
   /**
+   * Raw HTTP response metadata delivered as the second argument to OData V2
+   * `success(data, response)` callbacks (datajs response shape).
+   *
+   * @since 0.1.0
+   */
+  /**
+   * Envelope returned by {@link ODataV2ModelPromisifier} methods when
+   * `includeResponse: true` is passed.
+   *
+   * @since 0.1.0
+   */
+  /**
+   * Tracks active {@link ODataV2ModelPromisifier} instances per V2 `ODataModel`
+   * so `destroy()` only removes `GROUP_ID_OUT_OF_ORDER_BATCHING` once the last
+   * promisifier sharing that model is torn down.
+   */
+  const outOfOrderGroupRefCount = new WeakMap();
+
+  /**
    * Builds a V2 `success` callback. Without a parser it resolves with the raw
    * response; with one it settles once the parser does, so the call stays
    * pending (and `destroy()` can still reject it) while an async schema runs.
    */
-  function successHandler(settle, label, parse) {
-    if (parse === undefined) return settle.resolve;
-    return data => {
-      runParser(parse, data, label).then(settle.resolve, settle.reject);
+  function successHandler(settle, label, parse, includeResponse = false) {
+    if (parse === undefined) {
+      return includeResponse ? (data, response) => settle.resolve({
+        data,
+        response
+      }) : data => settle.resolve(data);
+    }
+    return (data, response) => {
+      runParser(parse, data, label).then(parsed => settle.resolve(includeResponse ? {
+        data: parsed,
+        response
+      } : parsed), settle.reject);
     };
   }
 
@@ -57,6 +84,12 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
   /** Parameters for `remove`. Same shape as {@link UpdateOptions}. */
 
   /** Parameters for OData function import calls. */
+
+  /**
+   * Parameters for {@link ODataV2ModelPromisifier#submitChanges}.
+   *
+   * @since 0.1.0
+   */
 
   /**
    * V2 error envelope delivered to `ODataModel.fnError` callbacks. Mirrors the
@@ -170,6 +203,7 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
       this._pendingHandles = new Set();
       this._destroyed = false;
       this._model = model;
+      outOfOrderGroupRefCount.set(model, (outOfOrderGroupRefCount.get(model) ?? 0) + 1);
       const deferredGroups = this._model.getDeferredGroups();
       if (!deferredGroups.includes(ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING)) {
         this._model.setDeferredGroups([...deferredGroups, ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING]);
@@ -192,12 +226,13 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
     },
     /**
      * Aborts any in-flight requests, removes the out-of-order batching group
-     * from the wrapped model's deferred-groups list, and tears down the base
-     * object. Idempotent. Pending Promises returned by this wrapper are
-     * rejected with an `Error` naming the destroy, so awaiting consumers
-     * unwind instead of hanging.
+     * from the wrapped model's deferred-groups list once no sibling promisifier
+     * shares the same model, and tears down the base object. Idempotent.
+     * Pending Promises returned by this wrapper are rejected with an `Error`
+     * naming the destroy, so awaiting consumers unwind instead of hanging.
      */
     destroy: function _destroy() {
+      if (this._destroyed) return;
       this._destroyed = true;
       // Each reject() removes its own entry, which Set iteration tolerates.
       for (const entry of this._pendingHandles) {
@@ -208,10 +243,16 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
           // UI5 1.132+ throws while a 503 Retry-After is pending; the request then completes unobserved.
         }
       }
-      const deferredGroups = this._model.getDeferredGroups();
-      const filtered = deferredGroups.filter(group => group !== ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING);
-      if (filtered.length !== deferredGroups.length) {
-        this._model.setDeferredGroups(filtered);
+      const remaining = (outOfOrderGroupRefCount.get(this._model) ?? 1) - 1;
+      if (remaining > 0) {
+        outOfOrderGroupRefCount.set(this._model, remaining);
+      } else {
+        outOfOrderGroupRefCount.delete(this._model);
+        const deferredGroups = this._model.getDeferredGroups();
+        const filtered = deferredGroups.filter(group => group !== ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING);
+        if (filtered.length !== deferredGroups.length) {
+          this._model.setDeferredGroups(filtered);
+        }
       }
       BaseObject.prototype.destroy.call(this);
     },
@@ -226,7 +267,7 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
         groupId: parameters?.groupId,
         context: parameters?.context,
         updateAggregatedMessages: parameters?.updateAggregatedMessages,
-        success: successHandler(settle, label, parameters?.parse),
+        success: successHandler(settle, label, parameters?.parse, parameters?.includeResponse),
         error: settle.reject
       }));
     },
@@ -239,7 +280,7 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
         refreshAfterChange: parameters?.refreshAfterChange,
         changeSetId: parameters?.changeSetId,
         context: parameters?.context,
-        success: successHandler(settle, label, parameters?.parse),
+        success: successHandler(settle, label, parameters?.parse, parameters?.includeResponse),
         error: settle.reject
       }));
     },
@@ -253,21 +294,12 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
         refreshAfterChange: parameters?.refreshAfterChange,
         changeSetId: parameters?.changeSetId,
         context: parameters?.context,
-        success: successHandler(settle, label, parameters?.parse),
+        success: successHandler(settle, label, parameters?.parse, parameters?.includeResponse),
         error: settle.reject
       }));
     },
-    /**
-     * Removes an entity from the OData service.
-     *
-     * @param path - The entity path (e.g. "/Products('123')")
-     * @param parameters - Optional URL parameters and group ID
-     * @returns A promise that resolves when the entity is deleted
-     *
-     * @example
-     * await promisifier.remove("/Products('123')");
-     */
     remove: function _remove(path, parameters) {
+      const includeResponse = parameters?.includeResponse === true;
       return this._gatedExec(`remove ${path}`, ({
         resolve,
         reject
@@ -279,14 +311,17 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
         refreshAfterChange: parameters?.refreshAfterChange,
         changeSetId: parameters?.changeSetId,
         context: parameters?.context,
-        success: () => resolve(),
+        success: (_data, response) => resolve(includeResponse ? {
+          data: undefined,
+          response
+        } : undefined),
         error: reject
       }));
     },
     callFunction: function _callFunction(functionName, parameters) {
       const label = `callFunction ${functionName}`;
       return this._gatedExec(label, settle => {
-        const handle = this._callFunction(functionName, parameters, successHandler(settle, label, parameters?.parse), settle.reject);
+        const handle = this._callFunction(functionName, parameters, successHandler(settle, label, parameters?.parse, parameters?.includeResponse), settle.reject);
 
         // V2 calls neither `success` nor `error` when the name lacks a
         // leading slash (no handle returned) or when no function import
@@ -304,31 +339,37 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
     },
     callFunctionWithContext: function _callFunctionWithContext(functionName, parameters) {
       const label = `callFunctionWithContext ${functionName}`;
+      const includeResponse = parameters?.includeResponse === true;
       return this._gatedExec(label, ({
         resolve,
         reject
       }) => {
         let contextPromise;
         let pendingParsed;
-        const settleWithContext = parsed => {
+        const settleWithContext = (parsed, response) => {
           if (!contextPromise) {
             pendingParsed = {
-              value: parsed
+              value: parsed,
+              response
             };
             return;
           }
-          void contextPromise.then(created => resolve({
+          void contextPromise.then(created => resolve(includeResponse ? {
+            result: parsed,
+            context: created,
+            response
+          } : {
             result: parsed,
             context: created
           }), () => reject(noFunctionImport("callFunctionWithContext", functionName, parameters)));
         };
-        const success = result => {
+        const success = (result, response) => {
           if (result === undefined) {
             reject(new Error(`callFunctionWithContext("${functionName}"): backend returned no entity; use callFunction for void-returning functions`));
             return;
           }
           successHandler({
-            resolve: settleWithContext,
+            resolve: parsed => settleWithContext(parsed, response),
             reject
           }, label, parameters?.parse)(result);
         };
@@ -342,11 +383,22 @@ sap.ui.define(["sap/ui/base/Object", "./Parse"], function (BaseObject, ___Parse)
         contextPromise = handle.contextCreated();
         void contextPromise.catch(() => reject(noFunctionImport("callFunctionWithContext", functionName, parameters)));
         if (pendingParsed) {
-          settleWithContext(pendingParsed.value);
+          settleWithContext(pendingParsed.value, pendingParsed.response);
         }
         this._submitOutOfOrder(parameters, reject);
         return handle;
       });
+    },
+    submitChanges: function _submitChanges(groupIdOrOptions) {
+      const options = typeof groupIdOrOptions === "string" ? {
+        groupId: groupIdOrOptions
+      } : groupIdOrOptions;
+      const label = options?.groupId ? `submitChanges ${options.groupId}` : "submitChanges";
+      return this._gatedExec(label, settle => this._model.submitChanges({
+        groupId: options?.groupId,
+        success: successHandler(settle, label, options?.parse, options?.includeResponse),
+        error: settle.reject
+      }));
     },
     /** Issues `model.callFunction` with the mapped parameters. */_callFunction: function _callFunction2(functionName, parameters, success, error) {
       return this._model.callFunction(functionName, {
