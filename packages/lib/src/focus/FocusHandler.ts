@@ -26,6 +26,12 @@ function readInputValue(element: Element): string | undefined {
 	return typeof value === "string" ? value : undefined;
 }
 
+/** Options for {@link FocusHandler.set}. */
+export interface FocusSetOptions {
+	/** Milliseconds to wait before attempting focus. Defaults to `0` (end-of-tick). */
+	delay?: number;
+}
+
 /**
  * Focus management for timing gaps where UI5's built-in FocusHandler cannot
  * yet target the control: async fragment loading (the target does not exist
@@ -118,7 +124,7 @@ export default class FocusHandler extends BaseObject {
 	 * @example
 	 * this.focusHandler.set("scanInput", { delay: 300 });
 	 */
-	public set(element: string | Element, options?: { delay?: number }): void {
+	public set(element: string | Element, options?: FocusSetOptions): void {
 		if (this._destroyed) return;
 		const control = this._resolveElement(element);
 		if (!control) {
@@ -176,6 +182,7 @@ export default class FocusHandler extends BaseObject {
 	 * intent (e.g. on navigation away from the view).
 	 */
 	public clear(): void {
+		if (this._destroyed) return;
 		if (this._timeoutId !== null) {
 			clearTimeout(this._timeoutId);
 			this._timeoutId = null;

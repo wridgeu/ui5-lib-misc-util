@@ -51,7 +51,7 @@ export enum MessageDisplayMode {
 }
 
 /** Options for the unified MessageHandler.show() method. */
-export interface IShowOptions {
+export interface ShowOptions {
 	/** The message severity */
 	type: MessageType;
 	/** Plain message text (already translated by the caller if needed) */
@@ -67,16 +67,16 @@ export interface IShowOptions {
 }
 
 /** Options for the convenience show* methods (showError, showWarning, etc.). */
-export type IShowMethodOptions = Partial<Omit<IShowOptions, "type" | "text">>;
+export type ShowMethodOptions = Partial<Omit<ShowOptions, "type" | "text">>;
 
 /** Options for `showError`, adding an optional error object for logging. */
-export interface IShowErrorOptions extends IShowMethodOptions {
+export interface ShowErrorOptions extends ShowMethodOptions {
 	/** Optional error object to log before displaying */
 	error?: unknown;
 }
 
 /** Options for adding a message to the MessageModel without displaying it. */
-export interface IAddMessageOptions {
+export interface AddMessageOptions {
 	/** The message severity */
 	type: MessageType;
 	/** Plain message text (already translated by the caller if needed) */
@@ -90,7 +90,7 @@ export interface IAddMessageOptions {
 }
 
 /** Error object with HTTP status information. */
-export interface IHttpError extends Error {
+export interface HttpError extends Error {
 	/**
 	 * HTTP status code. Accepts `number` (typical fetch / XHR surfaces) or
 	 * `string` (V2 ODataModel batched-response errors, where datajs parses
@@ -105,7 +105,7 @@ export interface IHttpError extends Error {
 }
 
 /** Options for handleHttpError, extending show method options with logging control. */
-export interface IHttpErrorOptions extends IShowMethodOptions {
+export interface HttpErrorOptions extends ShowMethodOptions {
 	/** Optional error object to log before displaying */
 	error?: unknown;
 	/** Whether to log the error to the console (default: true) */
@@ -123,7 +123,7 @@ export interface IHttpErrorOptions extends IShowMethodOptions {
  * Result of categorizing an HTTP error. Drives both the log category and
  * the display routing for `MessageHandler.handleHttpError`.
  */
-export interface IHttpErrorCategory {
+export interface HttpErrorCategory {
 	/** Diagnostic category, surfaced in the log prefix. */
 	category: ErrorCategory;
 	/** Severity used to pick the MessageBox / Toast variant. */
@@ -141,9 +141,9 @@ export interface IHttpErrorCategory {
  * was a non-numeric string), returns the routing decision.
  */
 export type HttpErrorCategorizer = (
-	error: IHttpError,
+	error: HttpError,
 	status: number | undefined,
-) => IHttpErrorCategory;
+) => HttpErrorCategory;
 
 /**
  * Options for `MessageHandler.attachToModel()` subscriptions.
@@ -153,7 +153,7 @@ export type HttpErrorCategorizer = (
  * `normalizePunctuation` guard against repeat notifications from chatty
  * backends.
  */
-export interface IAttachOptions {
+export interface AttachOptions {
 	/**
 	 * Return `false` to suppress display of a message. The message still
 	 * lives in the global MessageModel and stays bindable via `messages>/`,
@@ -231,11 +231,11 @@ export interface IAttachOptions {
 	dispatcher?: (messages: Message[]) => void | Promise<void>;
 }
 
-/** A `showMessageView` close callback; see {@link IMessageViewOptions.onClose}. */
+/** A `showMessageView` close callback; see {@link MessageViewOptions.onClose}. */
 type MessageViewOnClose = (closedByUser: boolean, replaced?: boolean) => void | Promise<void>;
 
 /** Options for `MessageHandler.showMessageView()`. */
-export interface IMessageViewOptions {
+export interface MessageViewOptions {
 	/**
 	 * Optional dialog title (plain text, already translated by the caller).
 	 * When omitted, the title falls back to a severity-based label from
@@ -279,7 +279,7 @@ export interface IMessageViewOptions {
 }
 
 /** Options for the confirmation dialog. */
-export interface IConfirmOptions {
+export interface ConfirmOptions {
 	/** Plain confirmation message text (already translated by the caller) */
 	text: string;
 	/**
@@ -292,7 +292,7 @@ export interface IConfirmOptions {
 	/** Index of the emphasized action button */
 	emphasizedAction?: number;
 	/**
-	 * Callback receiving the index of the selected action. Receives `-1`
+	 * Optional callback receiving the index of the selected action. Receives `-1`
 	 * when the dialog is dismissed without a deliberate action: user
 	 * pressed Esc / clicked the X / clicked outside, OR
 	 * {@link MessageHandler.destroy} was called while the confirm was
@@ -303,10 +303,10 @@ export interface IConfirmOptions {
 	 * May return a Promise; rejections are logged via `Log.error` and
 	 * otherwise ignored. The library does not await.
 	 */
-	onClose: (selectedIndex: number) => void | Promise<void>;
+	onClose?: (selectedIndex: number) => void | Promise<void>;
 }
 
-function defaultCategorize(_error: IHttpError, status: number | undefined): IHttpErrorCategory {
+function defaultCategorize(_error: HttpError, status: number | undefined): HttpErrorCategory {
 	let category: ErrorCategory;
 	if (status === undefined || status === 0) category = ErrorCategory.NETWORK;
 	else if (status === 401) category = ErrorCategory.AUTHENTICATION;
@@ -328,7 +328,10 @@ function defaultCategorize(_error: IHttpError, status: number | undefined): IHtt
  * One open confirm box; a fresh object per call so a shared onClose is still told apart.
  * `pressed` is the action a user clicked while the box is still closing, for destroy() to report.
  */
-type ConfirmEntry = Pick<IConfirmOptions, "onClose"> & { pressed?: number };
+type ConfirmEntry = Pick<ConfirmOptions, "onClose"> & {
+	resolve: (selectedIndex: number) => void;
+	pressed?: number;
+};
 
 export { MessageType };
 
@@ -347,7 +350,7 @@ const SEVERITY_ORDER: MessageType[] = [
 
 interface IModelSubscription {
 	handler: (event: MessageProcessor$MessageChangeEvent) => void;
-	options: IAttachOptions;
+	options: AttachOptions;
 	/**
 	 * Maps every original message that reached the dedupe check (duplicates
 	 * included) to the dedupe key it produced. A key is held while any of
@@ -361,7 +364,7 @@ interface IModelSubscription {
 /**
  * Constructor options for `MessageHandler`.
  */
-export interface IMessageHandlerOptions {
+export interface MessageHandlerOptions {
 	/**
 	 * Custom HTTP error categorizer. Receives every error passed through
 	 * `handleHttpError` and returns the category, severity, and display
@@ -433,7 +436,7 @@ export default class MessageHandler extends MessageProcessor {
 	 *
 	 * @param options - Optional overrides for the message pipeline.
 	 */
-	constructor(options?: IMessageHandlerOptions) {
+	constructor(options?: MessageHandlerOptions) {
 		super();
 		Messaging.registerMessageProcessor(this);
 		this._categorize = options?.categorize ?? defaultCategorize;
@@ -491,8 +494,10 @@ export default class MessageHandler extends MessageProcessor {
 			if (onClose) this._settle("ShowMessageView onClose", () => onClose(false, true));
 		}
 		this._closingMessageViews.clear();
-		for (const { onClose, pressed } of this._openConfirms) {
-			this._settle("Confirm onClose", () => onClose(pressed ?? -1));
+		for (const { onClose, resolve, pressed } of this._openConfirms) {
+			const index = pressed ?? -1;
+			if (onClose) this._settle("Confirm onClose", () => onClose(index));
+			resolve(index);
 		}
 		this._openConfirms.clear();
 
@@ -555,7 +560,7 @@ export default class MessageHandler extends MessageProcessor {
 	 *
 	 * @param options - Display options including type, message text, and display mode
 	 */
-	public show(options: IShowOptions): void {
+	public show(options: ShowOptions): void {
 		if (this._destroyed) return;
 		const displayMode = options.displayMode ?? MessageDisplayMode.BOX;
 
@@ -640,7 +645,7 @@ export default class MessageHandler extends MessageProcessor {
 	 *   persist: true,
 	 * });
 	 */
-	public showError(text: string, options?: IShowErrorOptions): void {
+	public showError(text: string, options?: ShowErrorOptions): void {
 		if (options?.error) {
 			const err = options.error;
 			let details: string | Error;
@@ -672,7 +677,7 @@ export default class MessageHandler extends MessageProcessor {
 	 * @example
 	 * this.messageHandler.showWarning("Unsaved changes detected");
 	 */
-	public showWarning(text: string, options?: IShowMethodOptions): void {
+	public showWarning(text: string, options?: ShowMethodOptions): void {
 		this.show({
 			...options,
 			type: MessageType.Warning,
@@ -690,7 +695,7 @@ export default class MessageHandler extends MessageProcessor {
 	 * @example
 	 * this.messageHandler.showSuccess("Saved successfully");
 	 */
-	public showSuccess(text: string, options?: IShowMethodOptions): void {
+	public showSuccess(text: string, options?: ShowMethodOptions): void {
 		this.show({
 			...options,
 			type: MessageType.Success,
@@ -710,7 +715,7 @@ export default class MessageHandler extends MessageProcessor {
 	 *   displayMode: MessageDisplayMode.BOX,
 	 * });
 	 */
-	public showInfo(text: string, options?: IShowMethodOptions): void {
+	public showInfo(text: string, options?: ShowMethodOptions): void {
 		this.show({
 			...options,
 			type: MessageType.Information,
@@ -734,7 +739,7 @@ export default class MessageHandler extends MessageProcessor {
 	 *                  OData state-message auto-clear path does not apply.
 	 * @returns The created Message instance
 	 */
-	public addMessage(options: IAddMessageOptions): Message {
+	public addMessage(options: AddMessageOptions): Message {
 		const message = new Message({
 			message: options.text,
 			description: options.description,
@@ -816,15 +821,15 @@ export default class MessageHandler extends MessageProcessor {
 	 * Every default category routes as `MessageType.Error` +
 	 * `MessageDisplayMode.BOX`. Override the full mapping by passing a
 	 * `categorize` callback to the constructor, or replace it at runtime
-	 * via `setCategorize`. Per-call options on `IHttpErrorOptions`
+	 * via `setCategorize`. Per-call options on `HttpErrorOptions`
 	 * (`type`, `displayMode`, `title`) win over the categorizer result.
 	 *
 	 * @param error - The HTTP error. Cast internally; safe to pass an unknown.
 	 * @param text - The plain user-facing message text (already translated if needed).
 	 * @param options - Optional display mode, severity, logging, persistence.
 	 */
-	public handleHttpError(error: unknown, text: string, options?: IHttpErrorOptions): void {
-		const httpError = error as IHttpError;
+	public handleHttpError(error: unknown, text: string, options?: HttpErrorOptions): void {
+		const httpError = error as HttpError;
 		const rawStatus = httpError?.status ?? httpError?.statusCode;
 		// V2 batched-response errors deliver statusCode as a string; coerce so
 		// the categorizer's === / >= checks behave uniformly. Malformed inputs
@@ -845,13 +850,13 @@ export default class MessageHandler extends MessageProcessor {
 
 	/**
 	 * Folds the categorizer's result together with the per-call overrides:
-	 * `IHttpErrorOptions` wins over the category, which wins over the
+	 * `HttpErrorOptions` wins over the category, which wins over the
 	 * `MessageDisplayMode.BOX` fallback.
 	 */
 	private _resolveHttpDisplay(
-		result: IHttpErrorCategory,
-		options: IHttpErrorOptions | undefined,
-	): Omit<IShowOptions, "text"> {
+		result: HttpErrorCategory,
+		options: HttpErrorOptions | undefined,
+	): Omit<ShowOptions, "text"> {
 		return {
 			type: options?.type ?? result.type,
 			displayMode: options?.displayMode ?? result.displayMode ?? MessageDisplayMode.BOX,
@@ -873,21 +878,24 @@ export default class MessageHandler extends MessageProcessor {
 	}
 
 	/**
-	 * Shows a confirmation dialog.
-	 * The onClose callback receives the index of the selected action, or -1 when
-	 * the dialog is dismissed without selecting an action.
+	 * Shows a confirmation dialog and resolves with the selected action index
+	 * (or `-1` when dismissed without selecting an action, destroyed while open,
+	 * or called after `destroy()`). An optional `options.onClose` callback is
+	 * also invoked with the same index.
 	 *
-	 * @param options - Confirmation options including message, title, actions, and callback
+	 * @param options - Confirmation options including message, title, actions, and optional callback
+	 * @returns Promise resolving to the selected action index, or `-1` on dismiss/destroy
 	 */
-	public confirm(options: IConfirmOptions): void {
-		if (this._destroyed) return;
+	public confirm(options: ConfirmOptions): Promise<number> {
+		if (this._destroyed) return Promise.resolve(-1);
 		const emphasizedAction =
 			options.emphasizedAction !== undefined
 				? options.actions[options.emphasizedAction]
 				: undefined;
 
+		const { promise, resolve } = Promise.withResolvers<number>();
 		// Keyed per call, not per callback: consumers often pass one shared onClose to every confirm().
-		const entry: ConfirmEntry = { onClose: options.onClose };
+		const entry: ConfirmEntry = { onClose: options.onClose, resolve };
 		this._openConfirms.add(entry);
 
 		const id = this._trackBox();
@@ -901,7 +909,10 @@ export default class MessageHandler extends MessageProcessor {
 				// destroy() already settled this box with `-1`.
 				if (this._destroyed || !this._openConfirms.delete(entry)) return;
 				const index = selectedAction === null ? -1 : options.actions.indexOf(selectedAction);
-				this._settle("Confirm onClose", () => options.onClose(index));
+				if (options.onClose) {
+					this._settle("Confirm onClose", () => options.onClose?.(index));
+				}
+				resolve(index);
 			},
 		});
 		// MessageBox reports the answer only after its close animation, so note the press as it happens.
@@ -915,6 +926,7 @@ export default class MessageHandler extends MessageProcessor {
 				if (index >= 0) entry.pressed = index;
 			});
 		});
+		return promise;
 	}
 
 	// ---------------------------------------------------------------------------
@@ -939,7 +951,7 @@ export default class MessageHandler extends MessageProcessor {
 	 * @param model - The message-emitting model (typically a V2 or V4 ODataModel)
 	 * @param options - Filter, transform, dedupe, and display-mode options
 	 */
-	public attachToModel(model: MessageProcessor, options?: IAttachOptions): void {
+	public attachToModel(model: MessageProcessor, options?: AttachOptions): void {
 		if (this._destroyed) return;
 		if (model === this) {
 			throw new Error(
@@ -1011,7 +1023,7 @@ export default class MessageHandler extends MessageProcessor {
 
 	private _onMessageChange(
 		event: MessageProcessor$MessageChangeEvent,
-		options: IAttachOptions,
+		options: AttachOptions,
 		subscription: IModelSubscription,
 	): void {
 		// Typed as a single Message, but Messaging.updateMessages always fires arrays on both slots.
@@ -1079,7 +1091,7 @@ export default class MessageHandler extends MessageProcessor {
 	 */
 	private _partitionMessages(
 		newMessages: Message[],
-		options: IAttachOptions,
+		options: AttachOptions,
 		subscription: IModelSubscription,
 		heldKeys: Set<string>,
 	): { displayable: Message[]; dropped: Message[] } {
@@ -1121,7 +1133,7 @@ export default class MessageHandler extends MessageProcessor {
 	}
 
 	/** Hands the surviving messages to the dispatcher, or displays them. */
-	private _dispatchMessages(displayable: Message[], options: IAttachOptions): void {
+	private _dispatchMessages(displayable: Message[], options: AttachOptions): void {
 		if (options.dispatcher) {
 			this._guard("Dispatcher", options.dispatcher(displayable));
 			return;
@@ -1194,7 +1206,7 @@ export default class MessageHandler extends MessageProcessor {
 	 * @param messages - The messages to display
 	 * @param options - Optional title / close-label / group-name / onClose overrides
 	 */
-	public showMessageView(messages: Message[], options?: IMessageViewOptions): void {
+	public showMessageView(messages: Message[], options?: MessageViewOptions): void {
 		if (this._destroyed || messages.length === 0) return;
 
 		if (this._activeMessageViewDialog) {

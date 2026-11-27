@@ -56,7 +56,7 @@ For worked Layer A/B/C examples, see [Recipes: `odata`](../recipes/odata.md).
 
 ## HTTP Error Categorization
 
-`handleHttpError()` runs the status through the active categorizer (replaceable via `setCategorize(fn)`; pass `undefined` to restore the default) and folds per-call `IHttpErrorOptions` overrides over the category defaults before calling `show()`.
+`handleHttpError()` runs the status through the active categorizer (replaceable via `setCategorize(fn)`; pass `undefined` to restore the default) and folds per-call `HttpErrorOptions` overrides over the category defaults before calling `show()`.
 
 Because `MessageHandler` is component-scoped, a categorizer installed via `setCategorize()` applies to every view in the component. Views that override it temporarily should clear it on route exit rather than waiting for `onExit`, since UI5 routers keep views alive across navigation.
 

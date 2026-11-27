@@ -1473,3 +1473,31 @@ QUnit.test(
 		assert.strictEqual(context, paramContext, "context is the contextCreated context");
 	},
 );
+
+QUnit.test(
+	"plain V2 error envelopes reject as Error instances preserving V2 metadata fields",
+	async (assert: Assert) => {
+		const mockModel = makeMockModel({
+			read: (_path, options) => {
+				options.error?.({
+					message: "HTTP request failed",
+					statusCode: "412",
+					statusText: "Precondition Failed",
+					responseText: '{"error":{"message":{"value":"ETag mismatch"}}}',
+				} as unknown as Error);
+			},
+		});
+
+		const promisifier = new ODataV2ModelPromisifier(mockModel);
+		try {
+			await promisifier.read("/Products");
+			assert.ok(false, "Expected read to reject");
+		} catch (err) {
+			assert.ok(err instanceof Error, "rejection is an Error instance");
+			const v2Err = err as Error & { statusCode?: string; responseText?: string };
+			assert.strictEqual(v2Err.message, "HTTP request failed", "message preserved");
+			assert.strictEqual(v2Err.statusCode, "412", "statusCode preserved");
+			assert.ok(v2Err.responseText?.includes("ETag mismatch"), "responseText preserved");
+		}
+	},
+);

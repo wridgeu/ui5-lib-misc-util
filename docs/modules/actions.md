@@ -8,12 +8,12 @@ Computes button availability from the app's state instead of storing it. Each ac
 
 New to the terms (state, rule, availability, step)? See the [Glossary](../patterns/derived-action-state.md#glossary).
 
-| Export                                                                                                 | Module                               | Purpose                                                                                                                        |
-| ------------------------------------------------------------------------------------------------------ | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| `ActionState` (default)                                                                                | `ui5/misc/util/actions/ActionState`  | State, rules, view model, `execute()`                                                                                          |
-| `Rule<S>`, `Availability`, `ActionStatus`, `ActionStateSettings`, `ActionMessageType`, `ExecuteResult` | same                                 | Types                                                                                                                          |
-| `enabled()`, `disabled(reason)`, `hidden()`, `all(...rules)`                                           | same                                 | Build availability values; `all` keeps the most restrictive (`hidden` > `disabled` > `enabled`), and the first reason on a tie |
-| `StateMachine<Step, Event>`, `can(machine, step, event)`, `next(machine, step, event)`                 | `ui5/misc/util/actions/StateMachine` | Optional step table (step → accepted actions), one input to the rules                                                          |
+| Export                                                                                                | Module                               | Purpose                                                                                                                        |
+| ----------------------------------------------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `ActionState` (default)                                                                               | `ui5/misc/util/actions/ActionState`  | State, rules, view model, `execute()`                                                                                          |
+| `Rule<S>`, `Availability`, `ActionStatus`, `ActionStateOptions`, `ActionMessageType`, `ExecuteResult` | same                                 | Types                                                                                                                          |
+| `enabled()`, `disabled(reason)`, `hidden()`, `all(...rules)`                                          | same                                 | Build availability values; `all` keeps the most restrictive (`hidden` > `disabled` > `enabled`), and the first reason on a tie |
+| `StateMachine<Step, Event>`, `can(machine, step, event)`, `next(machine, step, event)`                | `ui5/misc/util/actions/StateMachine` | Optional step table (step → accepted actions), one input to the rules                                                          |
 
 ```typescript
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";

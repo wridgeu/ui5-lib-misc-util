@@ -11,7 +11,7 @@ import WebSocketService from "ui5/misc/util/websocket/WebSocketService";
 import WebSocketActionRouter from "ui5/misc/util/websocket/WebSocketActionRouter";
 
 // Layer 1: transport. Open, send, close, retry, lifecycle events. No
-// routing opinion. Constructor accepts optional WebSocketServiceSettings.
+// routing opinion. Constructor accepts optional WebSocketServiceOptions.
 const svc = new WebSocketService();
 svc.attachOpen(() => console.log("connected"));
 svc.attachMessage((event) => {
@@ -37,7 +37,7 @@ A handler registered without a parser receives the payload as `unknown`. Pass a 
 
 `WebSocketService` extends `EventProvider` and ships hand-written typed `attachX` / `detachX` wrappers per event in `WebSocketServiceEventMap` (`open`, `error`, `close`, `message`, `retryScheduled`, `retryReset`, `retryMaxAttemptsReached`, `heartbeatProbe`). The matching `fireX` wrappers exist as `protected` for subclasses; consumers should never fire transport events on a service they do not own. For once-semantics use the inherited `attachEventOnce("open", handler)`; the inherited `attachEvent` / `detachEvent` remain as untyped escape hatches.
 
-`WebSocketServiceSettings` (all optional, in ms):
+`WebSocketServiceOptions` (all optional, in ms):
 
 | Setting              | Default                 | Effect                                                                                                     |
 | -------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------- |

@@ -18,4 +18,4 @@ this.messageBoxSequencer.handleMessage("Second message"); // shown after first i
 this.messageBoxSequencer.handleMessage("Third message", { icon: MessageBox.Icon.WARNING });
 ```
 
-Results are per call: pass `onClose(action)` in each call's options. `getQueueDepth()` returns the number of waiting messages (excluding the one on screen), and `clear()` drops the queue while leaving the open box alone. `destroy()` closes the open box and discards the queue; `handleMessage` calls after it are no-ops.
+`handleMessage()` returns a `Promise<string | null>` resolving with the chosen `MessageBox` action (or `null` on dismiss, `clear()`, `destroy()`, or post-`destroy()` calls); an optional `onClose(action)` in the options receives the same value. `getQueueDepth()` returns the number of waiting messages (excluding the one on screen), and `clear()` drops and settles the queue with `null` while leaving the open box alone. `destroy()` closes the open box and settles both active and queued entries with `null`.

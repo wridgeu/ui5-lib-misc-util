@@ -1,7 +1,7 @@
 import EventProvider from "sap/ui/base/EventProvider";
 
 /** Configuration for the exponential backoff retry strategy. */
-export interface RetryStrategySettings {
+export interface RetryStrategyOptions {
 	/** Starting delay in ms before the first retry (default: 1000) */
 	initialDelay?: number;
 	/** Upper bound for the delay in ms (default: 16000) */
@@ -35,7 +35,7 @@ export default class RetryStrategy extends EventProvider {
 	 *
 	 * @param settings - Optional overrides for delay, jitter, and max attempts
 	 */
-	constructor(settings?: RetryStrategySettings) {
+	constructor(settings?: RetryStrategyOptions) {
 		super();
 		this._initialDelay = settings?.initialDelay ?? 1000;
 		this._maxDelay = settings?.maxDelay ?? 16000;

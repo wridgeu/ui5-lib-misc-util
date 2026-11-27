@@ -7,16 +7,16 @@ import UI5WebSocket, {
 	type WebSocket$MessageEvent,
 } from "sap/ui/core/ws/WebSocket";
 import SapPcpWebSocket from "sap/ui/core/ws/SapPcpWebSocket";
-import RetryStrategy, { type RetryStrategySettings } from "./RetryStrategy";
+import RetryStrategy, { type RetryStrategyOptions } from "./RetryStrategy";
 
 const logger = Log.getLogger("ui5.misc.util.websocket.WebSocketService");
 
 /**
- * Configuration for {@link WebSocketService}. Extends {@link RetryStrategySettings}
+ * Configuration for {@link WebSocketService}. Extends {@link RetryStrategyOptions}
  * with WebSocket-service-specific orchestration knobs; retry-algorithm fields
  * are forwarded to the internal {@link RetryStrategy}.
  */
-export interface WebSocketServiceSettings extends RetryStrategySettings {
+export interface WebSocketServiceOptions extends RetryStrategyOptions {
 	/**
 	 * Minimum time in ms a connection must stay open before its successful open
 	 * is considered "stable" and the retry counter is reset to zero. Connections
@@ -175,7 +175,7 @@ export default class WebSocketService extends EventProvider {
 	 *   `stabilityThreshold 1000`. Settings are constructor-time only and are
 	 *   not reconfigurable mid-connection.
 	 */
-	constructor(settings?: WebSocketServiceSettings) {
+	constructor(settings?: WebSocketServiceOptions) {
 		super();
 		this._retryStrategy = new RetryStrategy(settings);
 		this._stabilityThreshold = settings?.stabilityThreshold ?? 1000;

@@ -9,9 +9,9 @@ import JSONModel from "sap/ui/model/json/JSONModel";
 import {
 	ErrorCategory,
 	MessageDisplayMode,
-	type IHttpError,
-	type IHttpErrorCategory,
-	type IShowMethodOptions,
+	type HttpError,
+	type HttpErrorCategory,
+	type ShowMethodOptions,
 } from "ui5/misc/util/messaging/MessageHandler";
 import BaseController from "./BaseController";
 
@@ -40,15 +40,12 @@ export default class Messaging extends BaseController {
 	}
 
 	/** A synthetic error carrying `status`, the shape `handleHttpError` reads. */
-	public static buildHttpError(status: number): IHttpError {
+	public static buildHttpError(status: number): HttpError {
 		return Object.assign(new Error(`HTTP ${status}`), { status });
 	}
 
 	/** Demo categorizer: every status becomes a Warning toast, 5xx stays TECHNICAL, the rest BUSINESS_LOGIC. */
-	public static customCategorize(
-		_error: IHttpError,
-		status: number | undefined,
-	): IHttpErrorCategory {
+	public static customCategorize(_error: HttpError, status: number | undefined): HttpErrorCategory {
 		return {
 			category:
 				status !== undefined && status >= 500
@@ -101,7 +98,7 @@ export default class Messaging extends BaseController {
 	}
 
 	/** Builder title/type/mode as per-call options; the title is omitted when empty. */
-	private builderOptions(): IShowMethodOptions & { type: MessageType } {
+	private builderOptions(): ShowMethodOptions & { type: MessageType } {
 		const model = this.playground();
 		const title = model.getProperty("/title") as string;
 		return {

@@ -12,6 +12,7 @@ type MessageBoxOptions = Parameters<typeof MessageBox.show>[1];
 interface QueuedMessage {
 	message: string;
 	options?: MessageBoxOptions;
+	resolve: (action: string | null) => void;
 }
 
 /**
@@ -19,12 +20,11 @@ interface QueuedMessage {
  * MessageBox is already open, subsequent calls are queued and shown one at
  * a time as each is closed.
  *
- * Result handling is per-call: pass `options.onClose(action)` on each
- * `handleMessage` invocation and the underlying `sap.m.MessageBox.show`
- * invokes it with the chosen action string. The sequencer adds no
- * action-aggregation event of its own; the per-call callback is the
- * canonical result hook. Consumers needing a Promise-shaped result
- * adapt at the call site (`new Promise(resolve => sequencer.handleMessage(text, { onClose: resolve }))`).
+ * Result handling is per-call: `handleMessage()` returns a `Promise<string | null>`
+ * that resolves with the chosen `MessageBox` action string (or `null` on
+ * dismiss, `clear()`, `destroy()`, or when called after `destroy()`). An
+ * optional `options.onClose(action)` callback is also invoked with the same
+ * value.
  *
  * @namespace ui5.misc.util.messageBoxSequencer
  * @since 0.1.0
@@ -33,6 +33,7 @@ export default class MessageBoxSequencer extends BaseObject {
 	private readonly _dialogId: string;
 	private _messageQueue: QueuedMessage[] = [];
 	private _currentDialog: Dialog | null = null;
+	private _currentEntry: Pick<QueuedMessage, "options" | "resolve"> | null = null;
 	private _destroyed = false;
 
 	constructor() {
@@ -44,20 +45,24 @@ export default class MessageBoxSequencer extends BaseObject {
 	 * Shows a message or queues it if another MessageBox is already open.
 	 * Messages are displayed in FIFO order, one at a time.
 	 *
-	 * Calls after {@link destroy} are no-ops so a late callback (a resolved
-	 * promise, a delayed timer, an FLP cross-app intent firing after
+	 * Calls after {@link destroy} no-op and resolve to `null` so a late callback
+	 * (a resolved promise, a delayed timer, an FLP cross-app intent firing after
 	 * `Component.exit`) cannot pop a stray dialog from a torn-down sequencer.
 	 *
 	 * @param message - The message text to display
 	 * @param options - Optional MessageBox.show() options (icon, title, actions, etc.)
+	 * @returns Promise resolving with the selected action string, or `null` on dismiss / clear / destroy
 	 */
-	public handleMessage(message: string, options?: MessageBoxOptions): void {
-		if (this._destroyed) return;
+	public handleMessage(message: string, options?: MessageBoxOptions): Promise<string | null> {
+		if (this._destroyed) return Promise.resolve(null);
+		const { promise, resolve } = Promise.withResolvers<string | null>();
+		const entry: QueuedMessage = { message, options, resolve };
 		if (this._currentDialog) {
-			this._messageQueue.push({ message, options });
-			return;
+			this._messageQueue.push(entry);
+			return promise;
 		}
-		this._showAndAttach(message, options);
+		this._showAndAttach(entry);
+		return promise;
 	}
 
 	/**
@@ -70,13 +75,29 @@ export default class MessageBoxSequencer extends BaseObject {
 	}
 
 	/**
-	 * Drops every queued message without dequeuing them. The currently-displayed
-	 * dialog (if any) stays open; queued messages are discarded so the queue
-	 * does not drain after the user dismisses the active dialog. Useful for
+	 * Drops every queued message without dequeuing them, settling their
+	 * `onClose` callbacks and returned Promises with `null`. The
+	 * currently-displayed dialog (if any) stays open. Useful for
 	 * navigation-flush scenarios.
 	 */
 	public clear(): void {
+		const dropped = this._messageQueue;
 		this._messageQueue = [];
+		for (const entry of dropped) {
+			this._settleEntry(entry, null);
+		}
+	}
+
+	private _settleEntry(
+		entry: Pick<QueuedMessage, "options" | "resolve">,
+		action: string | null,
+	): void {
+		try {
+			entry.options?.onClose?.(action);
+		} catch (error) {
+			logger.error("MessageBoxSequencer: onClose threw", String(error));
+		}
+		entry.resolve?.(action);
 	}
 
 	/**
@@ -89,23 +110,22 @@ export default class MessageBoxSequencer extends BaseObject {
 	 * InstanceManager.addDialogInstance is called before show() returns.
 	 * The sync lookup is therefore safe.
 	 */
-	private _showAndAttach(message: string, options?: MessageBoxOptions): void {
+	private _showAndAttach(entry: QueuedMessage): void {
+		const { message, options } = entry;
 		if (options?.id !== undefined && options.id !== this._dialogId) {
 			logger.warning(
 				"MessageBoxSequencer.handleMessage: caller-provided 'id' was overridden by the sequencer's scoped id; pass options without 'id' to silence this warning.",
 			);
 		}
+		this._currentEntry = entry;
 		MessageBox.show(message, {
 			...options,
 			id: this._dialogId,
 			// MessageBox runs onClose before destroying the dialog; a throw would skip afterClose and stall the queue.
 			onClose: (action: string | null) => {
-				if (this._destroyed) return;
-				try {
-					options?.onClose?.(action);
-				} catch (error) {
-					logger.error("MessageBoxSequencer: onClose threw", String(error));
-				}
+				if (this._destroyed || this._currentEntry !== entry) return;
+				this._currentEntry = null;
+				this._settleEntry(entry, action);
 			},
 		});
 		this._currentDialog = this._getDialogInstance() ?? null;
@@ -125,17 +145,14 @@ export default class MessageBoxSequencer extends BaseObject {
 		this._currentDialog = null;
 		const next = this._messageQueue.shift();
 		if (next) {
-			this._showAndAttach(next.message, next.options);
+			this._showAndAttach(next);
 		}
 	}
 
 	/**
 	 * Detaches the active dialog's close listener, closes the in-flight
-	 * dialog so an FLP app-close does not strand it on screen, clears the
-	 * queue, and destroys the base object. The active dialog vanishes
-	 * immediately; there is intentionally no `flush()` variant because
-	 * `Component.exit` is synchronous and a Promise-returning flush cannot
-	 * actually delay teardown.
+	 * dialog so an FLP app-close does not strand it on screen, settles the
+	 * active and queued entries with `null`, and destroys the base object.
 	 *
 	 * The active dialog is closed (not destroyed directly) so `sap.m.MessageBox`'s
 	 * own onclose handler still runs and destroys the dialog itself. The
@@ -144,12 +161,22 @@ export default class MessageBoxSequencer extends BaseObject {
 	 */
 	public override destroy(): void {
 		this._destroyed = true;
+		const active = this._currentEntry;
+		this._currentEntry = null;
+		const queued = this._messageQueue;
+		this._messageQueue = [];
+
 		if (this._currentDialog) {
 			this._currentDialog.detachAfterClose(this._afterCloseHandler, this);
 			this._currentDialog.close();
 			this._currentDialog = null;
 		}
-		this._messageQueue = [];
+		if (active) {
+			this._settleEntry(active, null);
+		}
+		for (const entry of queued) {
+			this._settleEntry(entry, null);
+		}
 		super.destroy();
 	}
 }

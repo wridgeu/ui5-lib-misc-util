@@ -7,7 +7,7 @@ import type ODataModel from "sap/ui/model/odata/v4/ODataModel";
 import { SchemaValidationError, runParser, type Parser, type ParserOutput } from "./Parse";
 
 export { SchemaValidationError };
-export type { Parser, ParserOutput } from "./Parse";
+export type { Parser, ParserOutput };
 
 /**
  * Key property values of an entity, in OData JSON format: `Edm.Int64`,

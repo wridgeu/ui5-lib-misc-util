@@ -348,7 +348,7 @@ QUnit.test(
 );
 
 QUnit.test(
-	"destroy suppresses late options.onClose callback from closing dialog",
+	"destroy settles active options.onClose once with null and suppresses late dialog callback",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		let capturedOnClose: ((action: string | null) => void) | undefined;
 		this.stub(MessageBox, "show").callsFake((_msg, opts) => {
@@ -361,8 +361,13 @@ QUnit.test(
 		seq.handleMessage("active", { onClose: onCloseSpy });
 		seq.destroy();
 
-		capturedOnClose?.(null);
-		assert.ok(onCloseSpy.notCalled, "consumer onClose is not invoked after destroy()");
+		assert.deepEqual(onCloseSpy.args, [[null]], "destroy() settles active onClose with null");
+		capturedOnClose?.("OK");
+		assert.strictEqual(
+			onCloseSpy.callCount,
+			1,
+			"late dialog onClose after destroy() is suppressed",
+		);
 	},
 );
 
@@ -550,5 +555,55 @@ QUnit.test(
 				if (d.getId() === dialogId) d.close();
 			}
 		}
+	},
+);
+
+QUnit.test(
+	"handleMessage() returns a Promise settling on close, clear(), destroy(), and post-destroy",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const seq = new MessageBoxSequencer();
+		const fakeDialog = {
+			getId: () => internals(seq)._dialogId,
+			attachAfterClose: this.spy(),
+			detachAfterClose: this.spy(),
+			close: this.spy(),
+		};
+		this.stub(InstanceManager, "getOpenDialogs").returns([asDialog(fakeDialog)]);
+		const showStub = this.stub(MessageBox, "show");
+
+		const pActive = seq.handleMessage("active");
+		const clearClose = this.spy();
+		const pCleared = seq.handleMessage("dropped by clear", { onClose: clearClose });
+
+		seq.clear();
+		assert.strictEqual(await pCleared, null, "clear() settles queued Promise with null");
+		assert.deepEqual(clearClose.args, [[null]], "clear() invokes queued onClose with null");
+
+		const destroyQueuedClose = this.spy();
+		const pDestroyedQueued = seq.handleMessage("dropped by destroy", {
+			onClose: destroyQueuedClose,
+		});
+		seq.destroy();
+
+		assert.strictEqual(await pActive, null, "destroy() settles active Promise with null");
+		assert.strictEqual(await pDestroyedQueued, null, "destroy() settles queued Promise with null");
+		assert.deepEqual(
+			destroyQueuedClose.args,
+			[[null]],
+			"destroy() invokes queued onClose with null",
+		);
+		assert.strictEqual(
+			await seq.handleMessage("after destroy"),
+			null,
+			"handleMessage() after destroy() resolves with null",
+		);
+
+		// Normal action resolution on a fresh sequencer.
+		const seq2 = new MessageBoxSequencer();
+		const pOk = seq2.handleMessage("choose");
+		const opts = showStub.lastCall.args[1] as { onClose: (a: string | null) => void };
+		opts.onClose("OK");
+		assert.strictEqual(await pOk, "OK", "resolves with the selected MessageBox action");
+		seq2.destroy();
 	},
 );

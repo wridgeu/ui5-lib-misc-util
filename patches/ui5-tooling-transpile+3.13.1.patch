@@ -1,0 +1,12 @@
+diff --git a/node_modules/ui5-tooling-transpile/lib/task.js b/node_modules/ui5-tooling-transpile/lib/task.js
+index 72ee92a..66150a2 100644
+--- a/node_modules/ui5-tooling-transpile/lib/task.js
++++ b/node_modules/ui5-tooling-transpile/lib/task.js
+@@ -212,6 +212,7 @@ module.exports = async function ({ log, workspace /*, dependencies*/, taskUtil,
+ 
+ 				// options to generate d.ts files only
+ 				const options = Object.assign({}, tsOptions, {
++					...(tsOptions.compilerOptions?.stripInternal ? { stripInternal: true } : {}),
+ 					allowJs: true,
+ 					declaration: true,
+ 					declarationMap: true,

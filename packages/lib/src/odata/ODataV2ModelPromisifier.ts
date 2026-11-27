@@ -6,7 +6,7 @@ import type ODataModel from "sap/ui/model/odata/v2/ODataModel";
 import { SchemaValidationError, runParser, type Parser, type ParserOutput } from "./Parse";
 
 export { SchemaValidationError };
-export type { Parser, ParserOutput } from "./Parse";
+export type { Parser, ParserOutput };
 
 /**
  * Tracker for an in-flight V2 request. `reject` is the entry's idempotent,
@@ -58,7 +58,7 @@ export const HTTPMethod = {
 } satisfies Record<string, HTTPMethod>;
 
 /** Parameters for OData read operations. */
-export interface ReadParameters {
+export interface ReadOptions {
 	/** URL query parameters appended to the request */
 	urlParameters?: Record<string, string>;
 	/** OData filters applied to the read */
@@ -78,10 +78,10 @@ export interface ReadParameters {
 /**
  * Parameters for `create`. ETag is intentionally absent: POST has no
  * `If-Match` semantics on a resource that does not yet exist. For
- * optimistic-concurrency writes use {@link UpdateParameters} /
- * {@link RemoveParameters}.
+ * optimistic-concurrency writes use {@link UpdateOptions} /
+ * {@link RemoveOptions}.
  */
-export interface CreateParameters {
+export interface CreateOptions {
 	/** URL query parameters appended to the request */
 	urlParameters?: Record<string, string>;
 	/** Batch group ID for deferred request grouping */
@@ -101,16 +101,16 @@ export interface CreateParameters {
  * sends it as `If-Match`, and the server rejects with 412 Precondition Failed
  * if the entity changed since it was read.
  */
-export interface UpdateParameters extends CreateParameters {
+export interface UpdateOptions extends CreateOptions {
 	/** ETag for optimistic concurrency control. Sent as `If-Match`. */
 	eTag?: string;
 }
 
-/** Parameters for `remove`. Same shape as {@link UpdateParameters}. */
-export type RemoveParameters = UpdateParameters;
+/** Parameters for `remove`. Same shape as {@link UpdateOptions}. */
+export type RemoveOptions = UpdateOptions;
 
 /** Parameters for OData function import calls. */
-export interface FunctionParameters {
+export interface FunctionOptions {
 	/** HTTP method for the function import (default: GET) */
 	httpMethod?: HTTPMethod;
 	/** URL query parameters appended to the request */
@@ -132,7 +132,7 @@ export interface FunctionParameters {
  * shape that V2 `ODataModel` constructs from the underlying HTTP response.
  * Consumers handling rejected wrapper Promises should narrow against this.
  */
-export interface V2ODataError {
+export interface V2ODataError extends Error {
 	/** Human-readable error message. */
 	message: string;
 	/**
@@ -150,19 +150,30 @@ export interface V2ODataError {
 	headers?: Record<string, string>;
 }
 
+/** Wraps non-Error rejection reasons (such as V2 error envelopes) in an `Error` instance. */
+function toV2ODataError(reason: unknown): Error {
+	if (reason instanceof Error) return reason;
+	if (reason && typeof reason === "object") {
+		const raw = reason as Record<string, unknown>;
+		const message = typeof raw.message === "string" ? raw.message : String(reason);
+		return Object.assign(new Error(message), raw, { message });
+	}
+	return new Error(String(reason));
+}
+
 /** The HTTP method a function import is called with. */
-const methodOf = (parameters: FunctionParameters | undefined): HTTPMethod =>
+const methodOf = (parameters: FunctionOptions | undefined): HTTPMethod =>
 	parameters?.httpMethod ?? HTTPMethod.GET;
 
 /** The rejection when `contextCreated` reports that no function import matches name and method. */
 function noFunctionImport(
 	caller: string,
 	functionName: string,
-	parameters: FunctionParameters | undefined,
+	parameters: FunctionOptions | undefined,
 ): V2ODataError {
-	return {
-		message: `${caller}("${functionName}"): no function import with HTTP method ${methodOf(parameters)} in metadata`,
-	};
+	return new Error(
+		`${caller}("${functionName}"): no function import with HTTP method ${methodOf(parameters)} in metadata`,
+	);
 }
 
 /** The rejection when V2 `callFunction` returns no handle, which it does only for a relative name. */
@@ -204,8 +215,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 	private _metadataGate(): Promise<unknown> {
 		return this._model.metadataLoaded(true).catch((reason: unknown) => {
 			const detail = reason instanceof Error ? reason.message : String(reason);
-			const error: V2ODataError = { message: `metadata load failed: ${detail}` };
-			throw error;
+			throw new Error(`metadata load failed: ${detail}`);
 		});
 	}
 
@@ -240,7 +250,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 				};
 			const settle: Settle<T> = {
 				resolve: settleOnce(resolveOuter),
-				reject: settleOnce(rejectOuter),
+				reject: settleOnce((reason: unknown) => rejectOuter(toV2ODataError(reason))),
 			};
 			const pending: PendingHandle = { label, reject: settle.reject };
 			this._pendingHandles.add(pending);
@@ -346,7 +356,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 */
 	public read<P extends Parser>(
 		path: string,
-		parameters: ReadParameters & { parse: P },
+		parameters: ReadOptions & { parse: P },
 	): Promise<ParserOutput<P>>;
 	/**
 	 * Reads data from the OData service. Without `parse` the response is
@@ -356,8 +366,8 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * @param parameters - Optional URL parameters, filters, and sorters
 	 * @returns A promise resolving with the response data
 	 */
-	public read(path: string, parameters?: ReadParameters): Promise<unknown>;
-	public read(path: string, parameters?: ReadParameters & { parse?: Parser }): Promise<unknown> {
+	public read(path: string, parameters?: ReadOptions): Promise<unknown>;
+	public read(path: string, parameters?: ReadOptions & { parse?: Parser }): Promise<unknown> {
 		const label = `read ${path}`;
 		return this._gatedExec<unknown>(label, (settle) =>
 			this._model.read(path, {
@@ -395,7 +405,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 	public create<P extends Parser>(
 		path: string,
 		data: object,
-		parameters: CreateParameters & { parse: P },
+		parameters: CreateOptions & { parse: P },
 	): Promise<ParserOutput<P>>;
 	/**
 	 * Creates a new entity in the OData service. Without `parse` the
@@ -406,11 +416,11 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * @param parameters - Optional URL parameters and group ID
 	 * @returns A promise resolving with the created entity
 	 */
-	public create(path: string, data: object, parameters?: CreateParameters): Promise<unknown>;
+	public create(path: string, data: object, parameters?: CreateOptions): Promise<unknown>;
 	public create(
 		path: string,
 		data: object,
-		parameters?: CreateParameters & { parse?: Parser },
+		parameters?: CreateOptions & { parse?: Parser },
 	): Promise<unknown> {
 		const label = `create ${path}`;
 		return this._gatedExec<unknown>(label, (settle) =>
@@ -440,7 +450,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 	public update<P extends Parser>(
 		path: string,
 		data: object,
-		parameters: UpdateParameters & { parse: P },
+		parameters: UpdateOptions & { parse: P },
 	): Promise<ParserOutput<P>>;
 	/**
 	 * Updates an existing entity in the OData service. Without `parse` the
@@ -454,11 +464,11 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * @example
 	 * await promisifier.update("/Products('123')", { Price: 12.99 });
 	 */
-	public update(path: string, data: object, parameters?: UpdateParameters): Promise<unknown>;
+	public update(path: string, data: object, parameters?: UpdateOptions): Promise<unknown>;
 	public update(
 		path: string,
 		data: object,
-		parameters?: UpdateParameters & { parse?: Parser },
+		parameters?: UpdateOptions & { parse?: Parser },
 	): Promise<unknown> {
 		const label = `update ${path}`;
 		return this._gatedExec<unknown>(label, (settle) =>
@@ -486,7 +496,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * @example
 	 * await promisifier.remove("/Products('123')");
 	 */
-	public remove(path: string, parameters?: RemoveParameters): Promise<void> {
+	public remove(path: string, parameters?: RemoveOptions): Promise<void> {
 		return this._gatedExec<void>(`remove ${path}`, ({ resolve, reject }) =>
 			this._model.remove(path, {
 				urlParameters: parameters?.urlParameters,
@@ -524,7 +534,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 */
 	public callFunction<P extends Parser>(
 		functionName: string,
-		parameters: FunctionParameters & { parse: P },
+		parameters: FunctionOptions & { parse: P },
 	): Promise<ParserOutput<P>>;
 	/**
 	 * Calls an OData function import. Without `parse` the result is
@@ -537,10 +547,10 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 *   rejects when `functionName` lacks the leading slash or no function
 	 *   import in metadata matches the name and HTTP method.
 	 */
-	public callFunction(functionName: string, parameters?: FunctionParameters): Promise<unknown>;
+	public callFunction(functionName: string, parameters?: FunctionOptions): Promise<unknown>;
 	public callFunction(
 		functionName: string,
-		parameters?: FunctionParameters & { parse?: Parser },
+		parameters?: FunctionOptions & { parse?: Parser },
 	): Promise<unknown> {
 		const label = `callFunction ${functionName}`;
 		return this._gatedExec<unknown>(label, (settle) => {
@@ -602,7 +612,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 */
 	public callFunctionWithContext<P extends Parser>(
 		functionName: string,
-		parameters: FunctionParameters & { parse: P },
+		parameters: FunctionOptions & { parse: P },
 	): Promise<{ result: ParserOutput<P>; context: Context }>;
 	/**
 	 * Calls an OData function import and returns both the response data and
@@ -615,11 +625,11 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 */
 	public callFunctionWithContext(
 		functionName: string,
-		parameters?: FunctionParameters,
+		parameters?: FunctionOptions,
 	): Promise<{ result: unknown; context: Context }>;
 	public callFunctionWithContext(
 		functionName: string,
-		parameters?: FunctionParameters & { parse?: Parser },
+		parameters?: FunctionOptions & { parse?: Parser },
 	): Promise<{ result: unknown; context: Context }> {
 		const label = `callFunctionWithContext ${functionName}`;
 		return this._gatedExec<{ result: unknown; context: Context }>(label, ({ resolve, reject }) => {
@@ -637,10 +647,11 @@ class ODataV2ModelPromisifier extends BaseObject {
 			};
 			const success = (result: unknown): void => {
 				if (result === undefined) {
-					const error: V2ODataError = {
-						message: `callFunctionWithContext("${functionName}"): backend returned no entity; use callFunction for void-returning functions`,
-					};
-					reject(error);
+					reject(
+						new Error(
+							`callFunctionWithContext("${functionName}"): backend returned no entity; use callFunction for void-returning functions`,
+						),
+					);
 					return;
 				}
 				successHandler({ resolve: settleWithContext, reject }, label, parameters?.parse)(result);
@@ -668,7 +679,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 	/** Issues `model.callFunction` with the mapped parameters. */
 	private _callFunction(
 		functionName: string,
-		parameters: FunctionParameters | undefined,
+		parameters: FunctionOptions | undefined,
 		success: (data: unknown) => void,
 		error: (reason: unknown) => void,
 	): FunctionHandle | undefined {
@@ -690,7 +701,7 @@ class ODataV2ModelPromisifier extends BaseObject {
 	 * error and the call's own `error` can both settle; the first one wins.
 	 */
 	private _submitOutOfOrder(
-		parameters: FunctionParameters | undefined,
+		parameters: FunctionOptions | undefined,
 		reject: (reason: unknown) => void,
 	): void {
 		if (parameters?.groupId === ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING) {

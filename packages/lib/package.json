@@ -43,6 +43,7 @@
 		"clean": "rimraf dist .ui5",
 		"prebuild": "npm run clean",
 		"build": "ui5 build --create-build-manifest",
+		"postbuild": "node ../../scripts/prune-index-dts.mjs",
 		"prepublishOnly": "npm run build",
 		"start": "ui5 serve",
 		"start:test": "ui5 serve --port 8083",

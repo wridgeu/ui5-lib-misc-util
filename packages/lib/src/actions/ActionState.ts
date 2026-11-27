@@ -100,7 +100,7 @@ export type ActionMessageType = "Information" | "Success" | "Warning" | "Error";
  */
 export type ExecuteResult = "executed" | "blocked" | "failed";
 
-export type ActionStateSettings<S extends object, A extends string> = {
+export type ActionStateOptions<S extends object, A extends string> = {
 	/** Initial state. Copied; later changes go through `setState`. */
 	state: S;
 	/** One rule per action id. */
@@ -157,7 +157,7 @@ export type ActionStateSettings<S extends object, A extends string> = {
  */
 export default class ActionState<S extends object, A extends string> extends BaseObject {
 	private readonly _model = new JSONModel();
-	private readonly _settings: ActionStateSettings<S, A>;
+	private readonly _settings: ActionStateOptions<S, A>;
 	private _state: S;
 	/** The id whose handler runs, `""` when idle. */
 	private _running: A | "" = "";
@@ -168,7 +168,7 @@ export default class ActionState<S extends object, A extends string> extends Bas
 	private _queue: Promise<unknown> = Promise.resolve();
 	private _destroyed = false;
 
-	constructor(settings: ActionStateSettings<S, A>) {
+	constructor(settings: ActionStateOptions<S, A>) {
 		super();
 		for (const reserved of ["busy", "running", "message", "messageType"]) {
 			if (reserved in settings.rules)
@@ -202,6 +202,7 @@ export default class ActionState<S extends object, A extends string> extends Bas
 	 * new object only when its content changed.
 	 */
 	public setState(patch: Partial<S>): void {
+		if (this._destroyed) return;
 		const changed = (Object.keys(patch) as (keyof S)[]).some(
 			(key) => !Object.is(patch[key], this._state[key]),
 		);
@@ -244,6 +245,7 @@ export default class ActionState<S extends object, A extends string> extends Bas
 	 * `execute` reports `"executed"`.
 	 */
 	public setMessage(text: string, type: ActionMessageType): void {
+		if (this._destroyed) return;
 		this._setMessage(text, type);
 		this._update();
 	}
@@ -253,6 +255,7 @@ export default class ActionState<S extends object, A extends string> extends Bas
 	 * loaded. A `/message` already shown keeps its text.
 	 */
 	public refresh(): void {
+		if (this._destroyed) return;
 		this._update();
 	}
 

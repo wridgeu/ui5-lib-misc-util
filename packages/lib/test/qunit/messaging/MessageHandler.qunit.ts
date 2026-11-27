@@ -14,9 +14,9 @@ import MessageHandler, {
 	ErrorCategory,
 	MessageDisplayMode,
 	MessageType as MessageTypeExport,
-	type IAttachOptions,
-	type IHttpError,
-	type IHttpErrorCategory,
+	type AttachOptions,
+	type HttpError,
+	type HttpErrorCategory,
 } from "ui5/misc/util/messaging/MessageHandler";
 
 // ---------------------------------------------------------------------------
@@ -25,7 +25,7 @@ import MessageHandler, {
 
 interface ModelSubscriptionShape {
 	handler: (...args: unknown[]) => void;
-	options: IAttachOptions;
+	options: AttachOptions;
 	keyByOriginal: Map<Message, string>;
 }
 
@@ -37,7 +37,7 @@ interface MessageHandlerInternals {
 	_categorize(
 		error: { status?: number | string; statusCode?: number | string },
 		status: number | undefined,
-	): IHttpErrorCategory;
+	): HttpErrorCategory;
 	_getHardestSeverity(messages: Message[]): string;
 	_dedupeKey(message: Message, normalizePunctuation: boolean): string;
 }
@@ -132,7 +132,7 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const warnStub = this.stub(MessageBox, "warning");
 		const categorizer = this.spy(
-			(_error: IHttpError, _status: number | undefined): IHttpErrorCategory => ({
+			(_error: HttpError, _status: number | undefined): HttpErrorCategory => ({
 				category: ErrorCategory.VALIDATION,
 				type: MessageType.Warning,
 				displayMode: MessageDisplayMode.BOX,
@@ -140,7 +140,7 @@ QUnit.test(
 			}),
 		);
 		const handler = new MessageHandler({ categorize: categorizer });
-		const error = { status: 422, message: "validation failed" } as IHttpError;
+		const error = { status: 422, message: "validation failed" } as HttpError;
 
 		handler.handleHttpError(error, "Input invalid", { logToConsole: false });
 
@@ -164,7 +164,7 @@ QUnit.test(
 		const handler = new MessageHandler();
 
 		// Default: status 500 -> Error + BOX -> MessageBox.error.
-		handler.handleHttpError({ status: 500, message: "boom" } as IHttpError, "Server down", {
+		handler.handleHttpError({ status: 500, message: "boom" } as HttpError, "Server down", {
 			logToConsole: false,
 		});
 		assert.strictEqual(
@@ -179,7 +179,7 @@ QUnit.test(
 			type: MessageType.Information,
 			displayMode: MessageDisplayMode.BOX,
 		}));
-		handler.handleHttpError({ status: 500, message: "boom" } as IHttpError, "Server down", {
+		handler.handleHttpError({ status: 500, message: "boom" } as HttpError, "Server down", {
 			logToConsole: false,
 		});
 		assert.strictEqual(
@@ -191,7 +191,7 @@ QUnit.test(
 
 		// Reset to default.
 		handler.setCategorize(undefined);
-		handler.handleHttpError({ status: 500, message: "boom" } as IHttpError, "Server down", {
+		handler.handleHttpError({ status: 500, message: "boom" } as HttpError, "Server down", {
 			logToConsole: false,
 		});
 		assert.strictEqual(errorStub.callCount, 2, "Passing undefined restores the default");
@@ -201,7 +201,7 @@ QUnit.test(
 );
 
 QUnit.test(
-	"per-call IHttpErrorOptions overrides win over the categorizer result",
+	"per-call HttpErrorOptions overrides win over the categorizer result",
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		const toastStub = this.stub(MessageToast, "show");
 		const boxStub = this.stub(MessageBox, "error");
@@ -213,7 +213,7 @@ QUnit.test(
 			}),
 		});
 
-		handler.handleHttpError({ status: 500, message: "boom" } as IHttpError, "Server down", {
+		handler.handleHttpError({ status: 500, message: "boom" } as HttpError, "Server down", {
 			displayMode: MessageDisplayMode.TOAST,
 			logToConsole: false,
 		});
@@ -231,7 +231,7 @@ QUnit.test(
 	function (this: sinon.SinonSandbox, assert: Assert) {
 		this.stub(MessageBox, "error");
 		const categorizer = this.spy(
-			(_error: IHttpError, _status: number | undefined): IHttpErrorCategory => ({
+			(_error: HttpError, _status: number | undefined): HttpErrorCategory => ({
 				category: ErrorCategory.NOT_FOUND,
 				type: MessageType.Error,
 				displayMode: MessageDisplayMode.BOX,
@@ -242,7 +242,7 @@ QUnit.test(
 		// V2 ODataModel batched-response errors carry statusCode as a string;
 		// non-batched and aborts give a number. The categorizer must see a
 		// number so its === / >= checks behave uniformly.
-		handler.handleHttpError({ statusCode: "404", message: "not found" } as IHttpError, "x", {
+		handler.handleHttpError({ statusCode: "404", message: "not found" } as HttpError, "x", {
 			logToConsole: false,
 		});
 
@@ -264,9 +264,9 @@ QUnit.test(
 		// BUSINESS_LOGIC via the `>= 400 && < 500` branch, and '500' falls into
 		// TECHNICAL via the relational branch. Both must hit the explicit
 		// bucket.
-		handler.handleHttpError({ statusCode: "404" } as IHttpError, "Not found");
-		handler.handleHttpError({ status: "401" } as IHttpError, "Auth");
-		handler.handleHttpError({ status: "500" } as IHttpError, "Server");
+		handler.handleHttpError({ statusCode: "404" } as HttpError, "Not found");
+		handler.handleHttpError({ status: "401" } as HttpError, "Auth");
+		handler.handleHttpError({ status: "500" } as HttpError, "Server");
 
 		assert.ok(String(logSpy.getCall(0).args[0]).includes("[NOT_FOUND]"), "'404' -> NOT_FOUND");
 		assert.ok(
@@ -286,7 +286,7 @@ QUnit.test(
 		const logSpy = this.spy(Log, "error");
 		const handler = new MessageHandler();
 
-		handler.handleHttpError({ status: "abc" } as IHttpError, "Garbage");
+		handler.handleHttpError({ status: "abc" } as HttpError, "Garbage");
 
 		const logArg = String(logSpy.firstCall.args[0]);
 		assert.ok(logArg.includes("[UNKNOWN]"), `expected UNKNOWN; got: ${logArg}`);
@@ -2593,5 +2593,26 @@ QUnit.test(
 
 		clickBox(2, "OK");
 		assert.strictEqual(shared.callCount, 4, "A click after destroy() stays suppressed");
+	},
+);
+
+QUnit.test(
+	"confirm() returns a Promise resolving to selected index, or -1 on destroy / post-destroy",
+	async function (this: sinon.SinonSandbox, assert: Assert) {
+		const showStub = this.stub(MessageBox, "show");
+		const handler = new MessageHandler();
+		const clickBox = (call: number, action: string | null) =>
+			(showStub.getCall(call).args[1] as { onClose: (a: string | null) => void }).onClose(action);
+
+		const p1 = handler.confirm({ text: "Proceed?", actions: ["Yes", "No"] });
+		clickBox(0, "No");
+		assert.strictEqual(await p1, 1, "resolves to selected action index without onClose");
+
+		const p2 = handler.confirm({ text: "Open when destroyed?", actions: ["Yes", "No"] });
+		handler.destroy();
+		assert.strictEqual(await p2, -1, "destroy() settles open confirm Promise with -1");
+
+		const p3 = handler.confirm({ text: "After destroy?", actions: ["Yes", "No"] });
+		assert.strictEqual(await p3, -1, "confirm() after destroy() resolves immediately with -1");
 	},
 );

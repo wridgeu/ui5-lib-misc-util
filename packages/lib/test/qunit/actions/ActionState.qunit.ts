@@ -743,3 +743,13 @@ QUnit.test("getAvailability names an unknown action instead of a TypeError", (as
 	);
 	actions.destroy();
 });
+
+QUnit.test("setState, setMessage, and refresh are no-ops after destroy", (assert) => {
+	const actions = create({});
+	actions.destroy();
+	actions.setState({ count: 99 });
+	actions.setMessage("late", "Error");
+	actions.refresh();
+	assert.strictEqual(read(actions, "/busy"), undefined, "destroyed model stays empty");
+	assert.strictEqual(read(actions, "/message"), undefined, "late setMessage does not refill model");
+});

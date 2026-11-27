@@ -42,7 +42,7 @@ public async showI18n(
 	type: "success" | "error" | "warning" | "info",
 	key: string,
 	args?: string[],
-	options?: IShowMethodOptions,
+	options?: ShowMethodOptions,
 ): Promise<void> {
 	const bundle = await this.getResourceBundle();
 	const text = bundle.getText(key, args) ?? key;
@@ -86,7 +86,7 @@ handler.confirm({
 });
 ```
 
-`onClose` receives the index of the chosen action, or `-1` when the box is dismissed. `MessageBox` stacks boxes, and each call is tracked on its own: every box delivers its own click when the user answers it, so one shared `onClose` passed to several `confirm()` calls receives exactly one result per call. `destroy()` closes every box still on screen and settles each one: with the action the user had already pressed while it was closing, else `-1`. The consumer callback never runs a second time.
+`confirm()` returns a `Promise<number>` resolving with the index of the chosen action, or `-1` when dismissed or destroyed (`onClose` is optional and receives the same index). `MessageBox` stacks boxes, and each call is tracked on its own: every box delivers its own click when the user answers it, so one shared `onClose` passed to several `confirm()` calls receives exactly one result per call. `destroy()` closes every box still on screen and settles each one: with the action the user had already pressed while it was closing, else `-1`. The consumer callback never runs a second time.
 
 ## Display surfaces: bound popover vs. imperative dialog
 

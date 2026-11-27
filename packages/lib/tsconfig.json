@@ -5,7 +5,8 @@
 		"paths": {
 			"ui5/misc/util/*": ["./src/*"]
 		},
-		"types": ["@openui5/types"]
+		"types": ["@openui5/types"],
+		"stripInternal": true
 	},
 	"include": ["src/**/*.ts"]
 }

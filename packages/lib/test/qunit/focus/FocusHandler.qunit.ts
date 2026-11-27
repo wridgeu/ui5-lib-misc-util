@@ -779,3 +779,21 @@ QUnit.test(
 		handler.destroy();
 	},
 );
+
+QUnit.test("clear() after destroy() does not blur the active element", (assert: Assert) => {
+	const input = document.createElement("input");
+	document.body.appendChild(input);
+	try {
+		input.focus();
+		const handler = new FocusHandler(asView({ byId: () => undefined }));
+		handler.destroy();
+		handler.clear();
+		assert.strictEqual(
+			document.activeElement,
+			input,
+			"destroyed FocusHandler.clear() leaves activeElement untouched",
+		);
+	} finally {
+		input.remove();
+	}
+});
