@@ -12,33 +12,9 @@
 
 Bind `state` to a model path and let the library's four default states (`success`, `error`, `warning`, `information`) handle the visuals; add CSS only for custom domain states.
 
-```xml
-<basiccellgrid:BasicCellGrid id="demoBasicCellGrid"
-    columns="{playground>/columns}" rows="{playground>/rows}"
-    cellWidth="{playground>/cellWidth}" cellHeight="{playground>/cellHeight}"
-    width="{playground>/width}" height="{playground>/height}"
-    gap="{playground>/gap}"
-    cornerShape="{playground>/cornerShape}"
-    accent="{playground>/accent}"
-    title="{playground>/title}"
-    subtitle="{playground>/subtitle}"
-    dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
-    press=".onCellPress"
-    dropRequested=".onDropRequested"
-    drop=".onCellDrop"
-    items="{basiccellgrid>/items}">
-    <basiccellgrid:BasicCellGridItem
-        key="{basiccellgrid>key}"
-        column="{basiccellgrid>column}" row="{basiccellgrid>row}"
-        columnSpan="{basiccellgrid>columnSpan}" rowSpan="{basiccellgrid>rowSpan}"
-        title="{basiccellgrid>title}" subtitle="{basiccellgrid>subtitle}"
-        state="{basiccellgrid>state}"
-        movable="{basiccellgrid>movable}"
-        displaceable="{basiccellgrid>displaceable}" />
-</basiccellgrid:BasicCellGrid>
-```
+<<< ../../packages/demo-app/webapp/view/GridvisBasicCellGrid.view.xml#doc:basiccellgrid-bound
 
-See: [`GridvisBasicCellGrid.view.xml` lines 241-271](../../packages/demo-app/webapp/view/GridvisBasicCellGrid.view.xml#L241-L271). The snippet leaves out `key`, `ariaLabelledBy`, `visible`, `showDebugGrid`, the `dragStart` / `dragEnd` handlers and the item `visible` binding.
+See: [`GridvisBasicCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisBasicCellGrid.view.xml).
 
 ## Recipe: outer shell header via properties or aggregation
 
@@ -48,22 +24,9 @@ See: [`GridvisBasicCellGrid.view.xml` lines 241-271](../../packages/demo-app/web
 
 `BasicCellGridItem` has a default `content` aggregation. When non-empty, it replaces the built-in `title`/`subtitle` rendering. Useful for dashboard-style cells, progress indicators, or inline actions without needing CellGrid's rotation machinery.
 
-```xml
-<basiccellgrid:BasicCellGridItem key="dash-1" column="1" row="1" columnSpan="2" rowSpan="1" state="success">
-    <VBox>
-        <Title text="Dashboard" level="H6" />
-        <ProgressIndicator percentValue="72" displayValue="72%" state="Success" />
-    </VBox>
-</basiccellgrid:BasicCellGridItem>
-<basiccellgrid:BasicCellGridItem key="action-1" column="3" row="1" columnSpan="1" rowSpan="1">
-    <VBox>
-        <Title text="Zone A" level="H6" />
-        <Button text="Inspect" press=".onItemAction('action-1')" type="Transparent" />
-    </VBox>
-</basiccellgrid:BasicCellGridItem>
-```
+<<< ../../packages/demo-app/webapp/view/GridvisBasicCellGrid.view.xml#doc:basiccellgrid-content
 
-See: [`GridvisBasicCellGrid.view.xml` lines 302-313](../../packages/demo-app/webapp/view/GridvisBasicCellGrid.view.xml#L302-L313).
+See: [`GridvisBasicCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisBasicCellGrid.view.xml).
 
 ## When to prefer BasicCellGrid over CellGrid
 

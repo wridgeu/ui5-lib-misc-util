@@ -1,3 +1,4 @@
+// #region doc:scanner-subclass
 import ScannerInput from "ui5/misc/util/scanner/ScannerInput";
 import ScannerInputRenderer from "ui5/misc/util/scanner/ScannerInputRenderer";
 
@@ -15,3 +16,4 @@ export default class TrimmedInput extends ScannerInput {
 		return rawValue.trim();
 	}
 }
+// #endregion doc:scanner-subclass

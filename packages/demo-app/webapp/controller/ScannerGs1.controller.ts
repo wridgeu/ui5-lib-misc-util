@@ -147,6 +147,7 @@ export default class ScannerGs1 extends BaseController {
 		);
 	}
 
+	// #region doc:scanner-gs1-decode
 	private _decode(rawValue: string, value = rawValue): void {
 		const model = this.getView()!.getModel("result") as TypedJSONModel<ResultState>;
 		if (rawValue === "") {
@@ -173,4 +174,5 @@ export default class ScannerGs1 extends BaseController {
 		}
 		model.setData(state);
 	}
+	// #endregion doc:scanner-gs1-decode
 }

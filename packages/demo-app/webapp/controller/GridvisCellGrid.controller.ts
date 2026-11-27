@@ -568,10 +568,12 @@ export default class GridvisCellGrid extends BaseController {
 		}
 
 		if (mode === "filter") {
+			// #region doc:cellgrid-drop-filter
 			const filter = (_draggedItem: CellGridItem, col: number, row: number) =>
 				!GridvisCellGrid.NO_DROP_CELLS.some((c) => c.col === col && c.row === row);
 			(this.byId("demoCellGrid") as CellGrid).setDropFilter(filter);
 			(this.byId("demoCellGridCustom") as CellGrid).setDropFilter(filter);
+			// #endregion doc:cellgrid-drop-filter
 			if (verbose) this.logEvent("No-drop: dropFilter set (non-visual)");
 			return;
 		}

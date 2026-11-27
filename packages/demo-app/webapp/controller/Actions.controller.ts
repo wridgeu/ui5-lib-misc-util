@@ -28,6 +28,7 @@ export default class Actions extends BaseController {
 	private bundle?: ResourceBundle;
 	private timers: number[] = [];
 
+	// #region doc:actions-lifecycle
 	public onInit(): void {
 		this.packing = new JSONModel({ ...initialPackingState });
 		this.demo = new JSONModel({ simulateFailure: false });
@@ -73,6 +74,7 @@ export default class Actions extends BaseController {
 			result === "failed" ? InvisibleMessageMode.Assertive : InvisibleMessageMode.Polite,
 		);
 	}
+	// #endregion doc:actions-lifecycle
 
 	/**
 	 * The scenario controls write the `packing` model two-way; pass the new state on. They bypass
@@ -93,6 +95,7 @@ export default class Actions extends BaseController {
 		this.sync();
 	}
 
+	// #region doc:actions-run
 	private async run(action: PackingAction): Promise<void> {
 		await this.wait(LATENCY_MS);
 		if (this.demo.getProperty("/simulateFailure")) {
@@ -110,6 +113,7 @@ export default class Actions extends BaseController {
 	private sync(): void {
 		this.actions.setState(this.state());
 	}
+	// #endregion doc:actions-run
 
 	private state(): PackingState {
 		return this.packing.getData() as PackingState;

@@ -11,6 +11,7 @@ import type {
 } from "ui5/misc/util/dialog/DialogProvider";
 import BaseController from "./BaseController";
 
+// #region doc:dialog-config
 const DIALOGS = {
 	SAMPLE: {
 		fragmentName: "SampleDialog",
@@ -28,6 +29,7 @@ const DIALOGS = {
 	// No controllerName: the fragment's handlers run against this view's controller.
 	SIMPLE_CONFIRM: { fragmentName: "SimpleConfirm" },
 };
+// #endregion doc:dialog-config
 
 /**
  * @namespace demo.util.app.controller
@@ -97,6 +99,7 @@ export default class Dialog extends BaseController {
 		const id = `sampleDlg-${cacheMode}`;
 		this.openCount += 1;
 
+		// #region doc:dialog-open
 		const provider: IDialogProvider = this.getOwnerComponent()
 			.getDialogManager()
 			.open({
@@ -120,6 +123,7 @@ export default class Dialog extends BaseController {
 					this.sampleProvider = undefined;
 				}
 			});
+		// #endregion doc:dialog-open
 		this.sampleProvider = provider;
 		return provider;
 	}
@@ -213,6 +217,7 @@ export default class Dialog extends BaseController {
 	public onOpenStackedDialogs(): void {
 		this.logEvent("Opening outer dialog...");
 
+		// #region doc:dialog-stacked
 		this.getOwnerComponent()
 			.getDialogManager()
 			.open({
@@ -234,6 +239,7 @@ export default class Dialog extends BaseController {
 			})
 			.onPersistent("CLOSE_LATEST", () => this.closeLatest())
 			.on("afterClose", () => this.logEvent(this.t("dialog.log.outerClosed")));
+		// #endregion doc:dialog-stacked
 	}
 
 	private closeLatest(): void {

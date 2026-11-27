@@ -435,6 +435,7 @@ export default class GridvisCompartmentGrid extends BaseController {
 		return log?.split("\n", 1)[0] ?? "";
 	}
 
+	// #region doc:compartmentgrid-item-press
 	public onItemPress(event: CompartmentGrid$ItemPressEvent): void {
 		const key = event.getParameter("key");
 		const item = event.getParameter("item");
@@ -453,6 +454,7 @@ export default class GridvisCompartmentGrid extends BaseController {
 			`Item pressed: ${key} (${item?.getTitle()}) selectionChanged=${selectionChanged} previousSelectedKey=${previousSelectedKey ?? ""}`,
 		);
 	}
+	// #endregion doc:compartmentgrid-item-press
 
 	private readonly _ewmItems = [
 		{

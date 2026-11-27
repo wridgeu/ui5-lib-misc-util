@@ -2,45 +2,13 @@
 
 # gridvis/basiccellgrid
 
-> API reference below. For consumer recipes (state-styled cells, arbitrary SAPUI5 content via `BasicCellGridItem.content`, when to prefer BasicCellGrid over CellGrid or CompartmentGrid) see [Recipes: gridvis/basiccellgrid](../recipes/gridvis-basiccellgrid.md).
+> Narrative guide & contracts below. Full generated API reference (properties, aggregations, associations, events, methods): [`BasicCellGrid`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/gridvis/basiccellgrid/BasicCellGrid) · [`BasicCellGridItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/gridvis/basiccellgrid/BasicCellGridItem). For consumer recipes (state-styled cells, arbitrary SAPUI5 content via `BasicCellGridItem.content`, when to prefer BasicCellGrid over CellGrid or CompartmentGrid) see [Recipes: gridvis/basiccellgrid](../recipes/gridvis-basiccellgrid.md).
 
 Simplified sibling of `gridvis/cellgrid` for consumers who want CSS-Grid + drag-and-drop without rotation, animation, resize, or NearestFit placement.
 
 It models the same trays, shelves and rack levels as `CellGrid`; see [Vocabulary](./README.md#vocabulary).
 
 > For compartmentalized-container visualization with no item rearrangement, see [`gridvis/compartmentgrid`](./compartmentgrid.md).
-
-## Properties
-
-| Property             | Type                                        | Default     | Description                                                                                                                                                                                                                                                                                                                                                        |
-| -------------------- | ------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `key`                | `string`                                    | `""`        | Domain key of the grid in the consumer's model. The library does not interpret it.                                                                                                                                                                                                                                                                                 |
-| `width`              | `sap.ui.core.CSSSize`                       | `""`        | Container width. Empty = auto (see sizing contract below).                                                                                                                                                                                                                                                                                                         |
-| `height`             | `sap.ui.core.CSSSize`                       | `""`        | Container height.                                                                                                                                                                                                                                                                                                                                                  |
-| `columns`            | `int`                                       | `1`         | Number of grid columns.                                                                                                                                                                                                                                                                                                                                            |
-| `cornerShape`        | [`CornerShape`](./contracts.md#cornershape) | `"Rounded"` | Corner style. `Rounded` uses `var(--sapElement_BorderCornerRadius)`; `Sharp` zeros it. Cell corners follow the shell.                                                                                                                                                                                                                                              |
-| `rows`               | `int`                                       | `1`         | Number of grid rows.                                                                                                                                                                                                                                                                                                                                               |
-| `cellWidth`          | `sap.ui.layout.cssgrid.CSSGridTrack`        | `"1fr"`     | Per-column track size. Wrapped in `minmax(0, …)` unless value already contains `minmax` or `fit-content`.                                                                                                                                                                                                                                                          |
-| `cellHeight`         | `sap.ui.layout.cssgrid.CSSGridTrack`        | `"5rem"`    | Per-row track size.                                                                                                                                                                                                                                                                                                                                                |
-| `gap`                | `sap.ui.core.CSSSize`                       | `"0.25rem"` | Gap between cells.                                                                                                                                                                                                                                                                                                                                                 |
-| `accent`             | `Accent`                                    | `"Grey"`    | Shell visual variant: `"Grey"`, `"Blue"`, `"Red"`, `"White"`, `"None"`. See below.                                                                                                                                                                                                                                                                                 |
-| `title`              | `string`                                    | `""`        | Primary label rendered in the header block above the shell. Typically the handling-unit identifier in EWM scenarios. Empty value suppresses the header element entirely.                                                                                                                                                                                           |
-| `subtitle`           | `string`                                    | `""`        | Optional secondary label rendered below the title.                                                                                                                                                                                                                                                                                                                 |
-| `headerTextAlign`    | `sap.ui.core.TextAlign`                     | `"Begin"`   | Alignment of property-driven header text. Ignored when the `header` aggregation is filled.                                                                                                                                                                                                                                                                         |
-| `dragDropEnabled`    | `boolean`                                   | `false`     | Enables drag-and-drop.                                                                                                                                                                                                                                                                                                                                             |
-| `dropSwapEnabled`    | `boolean`                                   | `false`     | Enables swap on drop (requires `dragDropEnabled`).                                                                                                                                                                                                                                                                                                                 |
-| `dragDropAutoUpdate` | `boolean`                                   | `true`      | Whether a committed drop writes the new `column` / `row` onto the dragged item and any displaced occupant. Set `false` when the bound entity is not updatable and commit from the `drop` event instead.                                                                                                                                                            |
-| `dropFilter`         | `function \| null`                          | `null`      | `(draggedItem, column, row, occupyingItems) => boolean`; return `false` to veto a drop target. `occupyingItems` lists items already inside the drop footprint (empty for a plain move, populated on swap). See [Restricting drops](./contracts.md#restricting-drops-dropfilter-vs-the-pinned-placeholder-pattern) for when a pinned placeholder is the better fit. |
-| `showDebugGrid`      | `boolean`                                   | `false`     | Renders a debug-grid overlay that visualizes every cell position.                                                                                                                                                                                                                                                                                                  |
-
-## Aggregations
-
-- `items: BasicCellGridItem[]` (default aggregation)
-- `header: sap.ui.core.Control[]` -- custom header content. When non-empty, overrides the property-driven header (`title` / `subtitle` / `headerTextAlign`).
-
-## Associations
-
-- `ariaLabelledBy: sap.ui.core.Control[]`
 
 ## Outer shell header
 
@@ -55,15 +23,7 @@ It models the same trays, shelves and rack levels as `CellGrid`; see [Vocabulary
 
 Header paths: property-driven via `title` / `subtitle` / `headerTextAlign`, or aggregation-driven via `header`. Accent variants live on the shell (`.ui5MiscUtilBasicCellGrid__shell--accent-{variant}`, variant lowercased, e.g. `--accent-blue`). For HU-level status indicators, drop an `sap.m.ObjectStatus` into the `header` aggregation rather than reaching for a dedicated property. The same aggregation-child accessibility contract applies: at least one child must contribute to the accessible name or the `role=region` landmark ends up unnamed.
 
-## Events
-
-| Event           | Cancelable | Payload                                                                                                             |
-| --------------- | ---------- | ------------------------------------------------------------------------------------------------------------------- |
-| `press`         | no         | `column`, `row`, `item`, `browserEvent`                                                                             |
-| `dragStart`     | yes        | `draggedItem`, `sourceColumn`, `sourceRow`, `browserEvent`                                                          |
-| `dragEnd`       | no         | `draggedItem`, `browserEvent`                                                                                       |
-| `dropRequested` | yes        | `draggedItem`, `targetColumn`, `targetRow`, `occupyingItems`, `action`, `browserEvent`                              |
-| `drop`          | no         | `draggedItem`, `sourceColumn`, `sourceRow`, `targetColumn`, `targetRow`, `occupyingItems`, `result`, `browserEvent` |
+## Event & interaction contracts
 
 `dragStart` and `dropRequested` are cancelable: call `preventDefault()` to block the drag from starting or to veto a specific drop target, respectively. `action` on `dropRequested` is a [`DropAction`](./contracts.md#dropaction). `result` on `drop` is a `{ success: boolean; reason: string }` object (`BasicCellGridDragResult`). `DragInfo` and `DropInfo` use the control id as `groupName`, so items cannot be dropped onto another `BasicCellGrid`; a consumer `DropInfo` without a `groupName` still accepts them.
 
@@ -71,25 +31,7 @@ Keyboard drag: Space picks the focused item up, arrow keys move the indicator, S
 
 **`press` payload contract.** When the click lands on an item, including on a control nested in its `content`, `column` and `row` report the item's logical anchor (`item.getColumn()` / `item.getRow()`) regardless of where inside a spanning footprint the click occurred. This matches `sap.m.List#itemPress` semantics: consumers think in terms of which item was activated, not which sub-cell of it was struck. For empty-cell hits, `item` is `undefined` and `column` / `row` are the pixel-mapped logical coordinates of the clicked cell. A tap that fires `press` is marked (`setMarked`), so an enclosing interactive container (e.g. a `ListItem` or an outer `BasicCellGrid`) does not fire its own press. `CellGrid` exposes the same contract.
 
-## `BasicCellGridItem` properties
-
-| Property       | Type      | Default | Description                                                                                                                                                       |
-| -------------- | --------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `key`          | `string`  | `""`    | Unique item key.                                                                                                                                                  |
-| `column`       | `int`     | `1`     | Grid column (1-based).                                                                                                                                            |
-| `row`          | `int`     | `1`     | Grid row (1-based).                                                                                                                                               |
-| `columnSpan`   | `int`     | `1`     | Number of columns the item spans.                                                                                                                                 |
-| `rowSpan`      | `int`     | `1`     | Number of rows the item spans.                                                                                                                                    |
-| `title`        | `string`  | `""`    | Primary label rendered in the cell.                                                                                                                               |
-| `subtitle`     | `string`  | `""`    | Secondary label rendered below the title.                                                                                                                         |
-| `state`        | `string`  | `""`    | State string written as CSS class suffix (see State styling below).                                                                                               |
-| `movable`      | `boolean` | `true`  | Drag side: when `false`, the item cannot be picked up. See [The `movable` and `displaceable` properties](./contracts.md#the-movable-and-displaceable-properties). |
-| `displaceable` | `boolean` | `true`  | Drop side: when `false`, no other item's drop can move it. See the same section.                                                                                  |
-| `visible`      | `boolean` | `true`  | Whether the item takes part in the grid at all. See [Items with no position](cellgrid.md#items-with-no-position).                                                 |
-
-`BasicCellGridItem` also exposes a default aggregation `content: sap.ui.core.Control[]`; when provided, the rendered children replace the built-in `title` / `subtitle` template.
-
-`BasicCellGridItem` has no `rotation` property. Use `CellGrid` / `CellGridItem` if rotation is required.
+`BasicCellGridItem` exposes a default aggregation `content: sap.ui.core.Control[]`; when provided, the rendered children replace the built-in `title` / `subtitle` template. `BasicCellGridItem` has no `rotation` property (use `CellGrid` / `CellGridItem` if rotation is required).
 
 > **Note:** `BasicCellGrid` auto-commits position changes on drop while `dragDropAutoUpdate` is `true` (the default). Consumers observe the committed position via the `drop` event or two-way binding propagation.
 

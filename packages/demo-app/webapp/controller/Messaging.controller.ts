@@ -114,10 +114,12 @@ export default class Messaging extends BaseController {
 
 	public onShowCustomMessage(): void {
 		const text = this.playground().getProperty("/messageText") as string;
+		// #region doc:messaging-show
 		const { type, ...options } = this.builderOptions();
 		this.getOwnerComponent()
 			.getMessageHandler()
 			.show({ type, text, ...options });
+		// #endregion doc:messaging-show
 		this.logEvent(`show(${JSON.stringify({ type, text, ...options })})`);
 	}
 
@@ -206,6 +208,7 @@ export default class Messaging extends BaseController {
 			this.text("messaging.confirmProceed"),
 			this.text("messaging.confirmCancel"),
 		]);
+		// #region doc:messaging-confirm
 		this.getOwnerComponent()
 			.getMessageHandler()
 			.confirm({
@@ -221,6 +224,7 @@ export default class Messaging extends BaseController {
 					this.logEvent(`confirm onClose(index=${index}) - ${label}`);
 				},
 			});
+		// #endregion doc:messaging-confirm
 		this.logEvent(
 			`confirm({ text: ${JSON.stringify(text)}, actions: [${JSON.stringify(proceed)}, ${JSON.stringify(cancel)}] })`,
 		);

@@ -12,24 +12,9 @@
 
 Items are bound with `gridX`/`gridY` (1-based coordinates), `spanX`/`spanY`, and `present`. Placeholders appear for uncovered positions when `showPlaceholders="true"`; turn them off for display-only grids. An `InvisibleText` referenced through `ariaLabelledBy` gives the grid an accessible name, and `customClass` binds the playground's selection highlight. The demo also binds `gap`, `placeholderClass` and `tooltip` on the grid; they are left out below.
 
-```xml
-<core:InvisibleText id="mainGridLabel" text="Dynamic grid playground" />
-<gridvis:DynamicGrid id="mainGrid" width="100%" height="100%"
-    ariaLabelledBy="mainGridLabel"
-    maxCols="{/columns}" maxRows="{/rows}"
-    showPlaceholders="{/showPlaceholders}"
-    itemPress=".onItemPress"
-    placeholderPress=".onPlaceholderPress"
-    items="{/items}">
-    <gridvis:DynamicGridItem gridX="{gridX}" gridY="{gridY}"
-        spanX="{spanX}" spanY="{spanY}" present="{present}"
-        fillDirection="{fillDirection}" fillScope="{fillScope}"
-        title="{title}" subtitle="{subtitle}" state="{state}"
-        customClass="{= ${/selectedKeys}.indexOf(${gridX} + '-' + ${gridY}) !== -1 ? 'ui5MiscUtilDynamicGridCell--playgroundSelected' : '' }" />
-</gridvis:DynamicGrid>
-```
+<<< ../../packages/demo-app/webapp/view/GridvisDynamicGrid.view.xml#doc:dynamicgrid-bound
 
-See: [`GridvisDynamicGrid.view.xml` lines 47-64](../../packages/demo-app/webapp/view/GridvisDynamicGrid.view.xml#L47-L64).
+See: [`GridvisDynamicGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisDynamicGrid.view.xml).
 
 ## Recipe: merge selected cells into one anchor
 

@@ -85,6 +85,7 @@ export default class WebSocketDemo extends BaseController {
 	private _onRetryReset = this._handleRetryReset.bind(this);
 	private _onRetryMaxAttemptsReached = this._handleRetryMaxAttemptsReached.bind(this);
 
+	// #region doc:ws-router-register
 	// Bound action handlers for the router.
 	private _onHello = (hello: z.infer<typeof Hello>): void =>
 		this._recordAction("recv", "HELLO", hello);
@@ -104,6 +105,7 @@ export default class WebSocketDemo extends BaseController {
 		this.wsRouter.registerAction("HELLO", Hello, this._onHello);
 		this.wsRouter.registerAction("PONG", this._onPong);
 		this.wsRouter.registerAction("ORDER_UPDATE_ACK", this._onOrderUpdateAck);
+		// #endregion doc:ws-router-register
 
 		// Layer-1: every inbound frame appears in the raw frame log.
 		// Router dispatch and this listener fire independently on the same
@@ -133,11 +135,13 @@ export default class WebSocketDemo extends BaseController {
 		this.wsRouter.unregisterAction("HELLO");
 	}
 
+	// #region doc:ws-raw-message
 	private _handleMessage(event: WebSocketService$MessageEvent): void {
 		const data = event.getParameter("data");
 		const pcpFields = event.getParameter("pcpFields");
 		this._recordRaw("recv", data, pcpFields);
 	}
+	// #endregion doc:ws-raw-message
 
 	private _handleOpen(): void {
 		const model = this.getView()!.getModel("playground") as JSONModel;
@@ -287,6 +291,7 @@ export default class WebSocketDemo extends BaseController {
 
 	// ---- Layer-2 (router) actions ----
 
+	// #region doc:ws-router-send
 	public onPing(): void {
 		this._sendAction("PING", { t: Date.now() });
 	}
@@ -294,6 +299,7 @@ export default class WebSocketDemo extends BaseController {
 	public onOrderUpdate(): void {
 		this._sendAction("ORDER_UPDATE", { orderId: "1000001", status: "CONF" });
 	}
+	// #endregion doc:ws-router-send
 
 	public onForceServerClose(): void {
 		this._sendAction("DISCONNECT");
@@ -322,6 +328,7 @@ export default class WebSocketDemo extends BaseController {
 
 	// ---- Layer-1 (raw transport) action ----
 
+	// #region doc:ws-raw-send
 	public onSendRaw(): void {
 		const model = this.getView()!.getModel("playground") as JSONModel;
 		const payload = (model.getProperty("/rawPayload") as string) ?? "";
@@ -341,6 +348,7 @@ export default class WebSocketDemo extends BaseController {
 			this.logEvent(`raw send failed: ${(err as Error).message}`);
 		}
 	}
+	// #endregion doc:ws-raw-send
 
 	private _sendAction(action: string, data?: unknown): void {
 		this.wsRouter.sendAction(action, data);

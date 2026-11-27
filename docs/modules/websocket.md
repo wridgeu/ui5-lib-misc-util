@@ -2,7 +2,7 @@
 
 # websocket
 
-> API reference below. For consumer recipes (component-scoped lifecycle, PCP opt-in, raw transport vs action router, retry-strategy events, server-initiated disconnect scenarios, failing-endpoint simulator, and the sibling UI5 custom middleware that mocks the server end for local development) see [Recipes: websocket](../recipes/websocket.md).
+> Narrative guide below. Full generated API reference: [`WebSocketService`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/websocket/WebSocketService) · [`WebSocketActionRouter`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/websocket/WebSocketActionRouter) · [`RetryStrategy`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/websocket/RetryStrategy). For consumer recipes (component-scoped lifecycle, PCP opt-in, raw transport vs action router, retry-strategy events, server-initiated disconnect scenarios, failing-endpoint simulator, and the sibling UI5 custom middleware that mocks the server end for local development) see [Recipes: websocket](../recipes/websocket.md).
 
 Two-layer API: a transport-only `WebSocketService` and an opt-in `WebSocketActionRouter` that composes it.
 
@@ -35,29 +35,7 @@ router.sendAction("ORDER_UPDATE", { orderId: "1000001" });
 
 A handler registered without a parser receives the payload as `unknown`. Pass a parser between the name and the handler to check every payload before the handler sees it; the handler's parameter type is inferred from the parser. The parser is either a [Standard Schema](../getting-started/boundaries-and-scope.md#schema-validation-at-boundaries) (Zod, Valibot, ArkType, ...) or a function that returns the value or throws. A payload the parser rejects is logged as an error and the handler is skipped. Dispatch is synchronous and in frame order, so a schema that validates asynchronously is refused the same way rather than awaited.
 
-`WebSocketService` extends `EventProvider` and ships hand-written typed `attachX` / `detachX` wrappers per event in `WebSocketServiceEventMap` (`open`, `error`, `close`, `message`, `retryScheduled`, `retryReset`, `retryMaxAttemptsReached`, `heartbeatProbe`). The matching `fireX` wrappers exist as `protected` for subclasses; consumers should never fire transport events on a service they do not own. For once-semantics use the inherited `attachEventOnce("open", handler)`; the inherited `attachEvent` / `detachEvent` remain as untyped escape hatches.
-
-`WebSocketServiceOptions` (all optional, in ms):
-
-| Setting              | Default                 | Effect                                                                                                     |
-| -------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `initialDelay`       | `1000`                  | Delay before the first reconnect attempt.                                                                  |
-| `maxDelay`           | `16000`                 | Upper bound for the exponentially growing delay.                                                           |
-| `maxAttempts`        | `10`                    | Reconnect attempts before `retryMaxAttemptsReached` fires and retrying stops.                              |
-| `maxJitter`          | `3000`                  | Maximum random jitter added to each delay.                                                                 |
-| `stabilityThreshold` | `1000`                  | Time a connection must stay open before the retry counter resets. `0` resets on every open.                |
-| `heartbeatInterval`  | `0`                     | Probe cadence; `0` disables the heartbeat. See [Heartbeat / stall detection](#heartbeat--stall-detection). |
-| `heartbeatTimeout`   | `2 * heartbeatInterval` | Watchdog deadline counted from the last inbound frame. Ignored when `heartbeatInterval` is `0`.            |
-
-| Method                          | Behavior                                                                                                                                                                                                    |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `setupConnection(url, usePCP?)` | Opens a plain `WebSocket`, or a `SapPcpWebSocket` when `usePCP` is `true`. Logs a warning and keeps the bound socket if one exists; call `close()` first to switch endpoints.                               |
-| `send(payload, pcpFields?)`     | Sends a raw frame when the socket is `OPEN`; no-ops with a warning otherwise. `pcpFields` become PCP custom header fields; on a plain socket they are dropped with a warning and the payload is still sent. |
-| `isConnected()`                 | `true` while the bound socket is OPEN.                                                                                                                                                                      |
-| `isPCP()`                       | `true` when the bound socket is a `SapPcpWebSocket`; `false` when none is bound.                                                                                                                            |
-| `isDestroyed()`                 | `true` after `destroy()` has been called.                                                                                                                                                                   |
-| `close()`                       | Cancels a pending reconnect, closes the socket and fires `close` with `code: undefined`.                                                                                                                    |
-| `destroy()`                     | Closes, destroys the retry strategy and refuses later `setupConnection()` calls.                                                                                                                            |
+`WebSocketService` extends `EventProvider` and ships hand-written typed `attachX` / `detachX` wrappers per event in `WebSocketServiceEventMap` (`open`, `error`, `close`, `message`, `retryScheduled`, `retryReset`, `retryMaxAttemptsReached`, `heartbeatProbe`). The matching `fireX` wrappers exist as `protected` for subclasses; consumers should never fire transport events on a service they do not own. For once-semantics use the inherited `attachEventOnce("open", handler)`; the inherited `attachEvent` / `detachEvent` remain as untyped escape hatches. See the generated [`WebSocketService` API reference](https://wridgeu.github.io/ui5-lib-misc-util/next/api/websocket/WebSocketService) for `WebSocketServiceOptions` defaults and full method documentation.
 
 ## Heartbeat / stall detection
 

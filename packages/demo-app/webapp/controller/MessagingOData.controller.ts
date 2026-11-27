@@ -120,6 +120,7 @@ export default class MessagingOData extends BaseController {
 		view.setModel(this._v4Dispatch, "v4dispatch");
 		view.setModel(new JSONModel({ quantity: 10 }), "validation");
 
+		// #region doc:odata-attach-dispatcher
 		// dedupe off: a repeated failed PATCH returns the same messages, and each
 		// press must reopen the dialog.
 		const handler = this.getOwnerComponent().getMessageHandler();
@@ -131,8 +132,10 @@ export default class MessagingOData extends BaseController {
 			dedupe: false,
 			dispatcher: (messages: Message[]) => this._dispatchToDialog(messages),
 		});
+		// #endregion doc:odata-attach-dispatcher
 	}
 
+	// #region doc:odata-detach-dispatcher
 	public onExit(): void {
 		const handler = this.getOwnerComponent().getMessageHandler();
 		handler.detachFromModel(this._v4Dispatch);
@@ -140,6 +143,7 @@ export default class MessagingOData extends BaseController {
 		this._v4Dispatch.destroy();
 		this._v2Dispatch.destroy();
 	}
+	// #endregion doc:odata-detach-dispatcher
 
 	public async onV2HappyRead(): Promise<void> {
 		const v2 = this.getView()!.getModel("v2") as V2ODataModel;
@@ -214,6 +218,7 @@ export default class MessagingOData extends BaseController {
 	 * surfaces it through the standard display pipeline without going
 	 * through `MessageHandler.addMessage`'s i18n-key contract.
 	 */
+	// #region doc:odata-v2-layer-c
 	public onV2LayerC(): void {
 		const v2 = this.getView()!.getModel("v2") as V2ODataModel;
 		v2.read(LAYER_C_KEY_V2, {
@@ -241,6 +246,7 @@ export default class MessagingOData extends BaseController {
 			},
 		});
 	}
+	// #endregion doc:odata-v2-layer-c
 
 	/**
 	 * Reads key 1000007, whose mock handler stamps a non-standard
@@ -250,6 +256,7 @@ export default class MessagingOData extends BaseController {
 	 * `Messaging.updateMessages` with v2 as processor, which the
 	 * attachToModel subscription surfaces like any other v2 message.
 	 */
+	// #region doc:odata-v2-custom-header
 	public onV2CustomHeader(): void {
 		const v2 = this.getView()!.getModel("v2") as V2ODataModel;
 		v2.read(CUSTOM_HEADER_KEY_V2, {
@@ -262,6 +269,7 @@ export default class MessagingOData extends BaseController {
 			},
 		});
 	}
+	// #endregion doc:odata-v2-custom-header
 
 	// ---------------------------------------------------------------------------
 	// Error scenarios (V4)
@@ -309,6 +317,7 @@ export default class MessagingOData extends BaseController {
 	 * the V4 model as the MessageProcessor so `attachToModel` surfaces it
 	 * through the standard display pipeline.
 	 */
+	// #region doc:odata-v4-layer-c
 	public async onV4LayerC(): Promise<void> {
 		const v4 = this.getView()!.getModel("v4") as V4ODataModel;
 		const handler = this.getOwnerComponent().getMessageHandler();
@@ -335,6 +344,7 @@ export default class MessagingOData extends BaseController {
 			handler.showError(bundle.getText("messagingOData.layerCFailed") ?? "", { error: err });
 		}
 	}
+	// #endregion doc:odata-v4-layer-c
 
 	// ---------------------------------------------------------------------------
 	// Dispatcher → DialogManager
@@ -373,6 +383,7 @@ export default class MessagingOData extends BaseController {
 		}
 	}
 
+	// #region doc:odata-dispatch-dialog
 	private _dispatchToDialog(messages: Message[]): void {
 		const current = this._dispatchedModel.getProperty("/messages") as IDispatchedEntry[];
 		const entries = messages.map((m) => ({
@@ -402,6 +413,7 @@ export default class MessagingOData extends BaseController {
 				this._dispatchedModel.setProperty("/messages", []);
 			});
 	}
+	// #endregion doc:odata-dispatch-dialog
 
 	// ---------------------------------------------------------------------------
 	// Popovers + nav
@@ -436,6 +448,7 @@ export default class MessagingOData extends BaseController {
 	}
 }
 
+// #region doc:odata-v2-header-parser
 /** The `x-demo-messages` header value (a JSON list) as Messages owned by `processor`. */
 function headerMessages(raw: string | undefined, processor: V2ODataModel): Message[] {
 	if (!raw) return [];
@@ -457,6 +470,7 @@ function headerMessages(raw: string | undefined, processor: V2ODataModel): Messa
 			}),
 	);
 }
+// #endregion doc:odata-v2-header-parser
 
 function mapSeverity(severity: string): MessageType {
 	switch (severity) {

@@ -34,6 +34,7 @@ export const initialPackingState: PackingState = {
 };
 
 /** Which step accepts which action. Conditions on data (weight, counts) live in the rules. */
+// #region doc:actions-machine
 export const packingMachine: StateMachine<PackingStep, PackingAction> = {
 	noHu: { openHu: "packing" },
 	packing: { packItem: "packing", weighHu: "packing", closeHu: "closed" },
@@ -43,6 +44,7 @@ export const packingMachine: StateMachine<PackingStep, PackingAction> = {
 function inStep(action: PackingAction, reason: string): Rule<PackingState> {
 	return (s) => (can(packingMachine, s.step, action) ? enabled() : disabled(reason));
 }
+// #endregion doc:actions-machine
 
 const itemsLeft: Rule<PackingState> = (s) =>
 	s.itemsOpen > 0 ? enabled() : disabled("actions.reason.deliveryPacked");

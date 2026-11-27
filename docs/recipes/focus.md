@@ -14,64 +14,40 @@ Instantiate in `onInit`, destroy in `onExit`. This module does not live on the C
 
 ```typescript
 public onInit(): void {
-    this.focusHandler = new FocusHandler(this.getView() as View);
-    // ...
-}
-
-public onExit(): void {
-    this.timers.forEach((id) => window.clearTimeout(id));
-    this.focusHandler.destroy();
+	this.focusHandler = new FocusHandler(this.getView() as View);
+	// ...
 }
 ```
 
-See: [`Focus.controller.ts` lines 34-35, 212-215](../../packages/demo-app/webapp/controller/Focus.controller.ts#L34-L35).
+<<< ../../packages/demo-app/webapp/controller/Focus.controller.ts#doc:focus-exit
+
+See: [`Focus.controller.ts`](../../packages/demo-app/webapp/controller/Focus.controller.ts).
 
 ## Recipe: queued focus with last-wins semantics
 
 `set(target, options?)` queues focus to the end of the current tick. Two `set()` calls in the same tick collapse to the last one. `{ delay: ms }` shifts the flush by N milliseconds for environment-timing scenarios.
 
-```typescript
-this.focusHandler.set(target, { delay: delayMs });
-```
+<<< ../../packages/demo-app/webapp/controller/Focus.controller.ts#doc:focus-set
 
-See: [`Focus.controller.ts` lines 107-117](../../packages/demo-app/webapp/controller/Focus.controller.ts#L107-L117).
+See: [`Focus.controller.ts`](../../packages/demo-app/webapp/controller/Focus.controller.ts).
 
 ## Recipe: force immediate focus, preempting pending queue
 
 `force(target)` bypasses the queue and applies focus synchronously. A pending `set()` timer is cleared before `force()` runs.
 
-```typescript
-this.focusHandler.set("input1", { delay: 1000 });
-this.focusHandler.force("input2"); // wins; input1 timer is cleared
-```
+<<< ../../packages/demo-app/webapp/controller/Focus.controller.ts#doc:focus-force
 
-See: [`Focus.controller.ts` lines 133-139](../../packages/demo-app/webapp/controller/Focus.controller.ts#L133-L139).
+See: [`Focus.controller.ts`](../../packages/demo-app/webapp/controller/Focus.controller.ts).
 
 ## Recipe: observe focus via `onfocusin` delegate
 
 The demo captures every focus change via an `addEventDelegate` with `onfocusin` and reports the current focus via `Element.getActiveElement()` (UI5 1.119+), which avoids touching the `jQuery.Event`-typed `srcControl` augmentation the UI5 types do not model.
 
-```typescript
-this.getView()!.addEventDelegate({
-    onfocusin: () => { this.onFocusChange(); },
-});
+<<< ../../packages/demo-app/webapp/controller/Focus.controller.ts#doc:focus-observe-delegate
 
-private onFocusChange(): void {
-    const model = this.playground();
-    const active = Element.getActiveElement();
-    if (active) {
-        const label = Focus.describeFocus(
-            active.getId(),
-            active instanceof Button ? active.getText() : undefined,
-            this.text("focus.otherControl"),
-        );
-        model.setProperty("/currentlyFocused", label);
-        // ...
-    }
-}
-```
+<<< ../../packages/demo-app/webapp/controller/Focus.controller.ts#doc:focus-observe-handler
 
-See: [`Focus.controller.ts` lines 52-56, 89-105](../../packages/demo-app/webapp/controller/Focus.controller.ts#L52-L56).
+See: [`Focus.controller.ts`](../../packages/demo-app/webapp/controller/Focus.controller.ts).
 
 ## Known gotchas
 

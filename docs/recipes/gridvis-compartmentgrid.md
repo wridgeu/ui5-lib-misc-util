@@ -12,23 +12,9 @@
 
 Use a column `FlexBox` with `justifyContent="SpaceBetween"` and `height="100%"` to pin the identity group (material + description) to the top of the cell and the meta group (batch, SLED, quantity) to the bottom. The meta row is an `HBox` with `alignItems="End"` so the `ObjectNumber` sits on the baseline of the last line in the left meta stack. `renderType="Bare"` on both flex containers prevents UI5 from inserting the `.sapMFlexItem` wrappers that otherwise break the percentage-height chain.
 
-```xml
-<FlexBox direction="Column" justifyContent="SpaceBetween" height="100%" renderType="Bare" class="sapUiTinyMargin">
-    <VBox renderType="Bare">
-        <Label text="{ewm>matnr}" design="Bold" />
-        <Text text="{ewm>description}" maxLines="1" />
-    </VBox>
-    <HBox justifyContent="SpaceBetween" alignItems="End" renderType="Bare">
-        <VBox renderType="Bare">
-            <Text text="{ewm>batch}" maxLines="1" />
-            <Text text="SLED {ewm>sled}" maxLines="1" />
-        </VBox>
-        <ObjectNumber number="{ewm>quantity}" unit="{ewm>uom}" />
-    </HBox>
-</FlexBox>
-```
+<<< ../../packages/demo-app/webapp/fragment/CompartmentGridItemMaterialContent.fragment.xml#doc:compartmentgrid-four-corner
 
-See: [`CompartmentGridItemMaterialContent.fragment.xml` lines 7-19](../../packages/demo-app/webapp/fragment/CompartmentGridItemMaterialContent.fragment.xml#L7-L19).
+See: [`CompartmentGridItemMaterialContent.fragment.xml`](../../packages/demo-app/webapp/fragment/CompartmentGridItemMaterialContent.fragment.xml).
 
 ## Recipe: header aggregation override
 
@@ -49,24 +35,15 @@ Setting `title` / `subtitle` on `CompartmentGrid` gets you the default property-
 </compartmentgrid:CompartmentGrid>
 ```
 
-See: [`GridvisCompartmentGrid.view.xml` lines 196-222](../../packages/demo-app/webapp/view/GridvisCompartmentGrid.view.xml#L196-L222). The demo grid also binds `cornerShape`, `height`, `width`, `startCorner`, `selectedKey` and `itemPress`, and its item binds `state` and fills `content`; they are trimmed here.
+See: [`GridvisCompartmentGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCompartmentGrid.view.xml). The demo grid also binds `cornerShape`, `height`, `width`, `startCorner`, `selectedKey` and `itemPress`, and its item binds `state` and fills `content`; they are trimmed here.
 
 ## Recipe: toggle-off selection feedback
 
 `itemPress` fires on both select and deselect. Compare `key` against `previousSelectedKey` to detect the toggle-off path and surface appropriate feedback.
 
-```typescript
-public onItemPress(event: CompartmentGrid$ItemPressEvent): void {
-    const key = event.getParameter("key");
-    const item = event.getParameter("item");
-    const previousSelectedKey = event.getParameter("previousSelectedKey");
-    const label = item?.getTitle() || key;
-    const isToggleOff = key === previousSelectedKey;
-    MessageToast.show(isToggleOff ? `Deselected ${label}` : `Selected ${label}`);
-}
-```
+<<< ../../packages/demo-app/webapp/controller/GridvisCompartmentGrid.controller.ts#doc:compartmentgrid-item-press
 
-See: [`GridvisCompartmentGrid.controller.ts` lines 433-446](../../packages/demo-app/webapp/controller/GridvisCompartmentGrid.controller.ts#L433-L446).
+See: [`GridvisCompartmentGrid.controller.ts`](../../packages/demo-app/webapp/controller/GridvisCompartmentGrid.controller.ts).
 
 ## Known gotchas
 

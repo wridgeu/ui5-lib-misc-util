@@ -18,25 +18,11 @@ The simplest form. Any scanned or typed value followed by Enter fires a `submit`
 
 Controller side:
 
-```typescript
-public onSubmit(event: ScannerInput$SubmitEvent): void {
-	const source = event.getSource() as ScannerInput;
-	const entry: SubmitLogEntry = {
-		timestamp: new Date().toLocaleTimeString(),
-		controlId: source.getId().split("--").pop() ?? source.getId(),
-		rawValue: event.getParameter("rawValue") ?? "",
-		value: event.getParameter("value") ?? "",
-	};
-	const model = this.getView()!.getModel("scannerLog") as JSONModel;
-	const current = (model.getProperty("/entries") as SubmitLogEntry[]) ?? [];
-	// Arrays go through setProperty: setData(..., true) cannot shrink them.
-	model.setProperty("/entries", [entry, ...current]);
-}
-```
+<<< ../../packages/demo-app/webapp/controller/Scanner.controller.ts#doc:scanner-submit
 
 `rawValue` equals `value` when no parser is configured.
 
-See: [`Scanner.controller.ts` lines 79-91](../../packages/demo-app/webapp/controller/Scanner.controller.ts#L79-L91).
+See: [`Scanner.controller.ts`](../../packages/demo-app/webapp/controller/Scanner.controller.ts).
 
 ## Recipe: parser callback for value normalization
 
@@ -46,15 +32,9 @@ Attach a `parser` function; its return value replaces the control's value before
 <scanner:ScannerInput id="digitsOnlyInput" width="100%" placeholder="e.g. abc123def -&gt; 123" parser=".onParseDigits" submit=".onSubmit" />
 ```
 
-```typescript
-const digitsOnly = (raw: string) => raw.replace(/\D/g, "");
+<<< ../../packages/demo-app/webapp/controller/Scanner.controller.ts#doc:scanner-parse-digits
 
-public onParseDigits(rawValue: string): string {
-    return digitsOnly(rawValue);
-}
-```
-
-See: [`Scanner.controller.ts` lines 16, 43-45](../../packages/demo-app/webapp/controller/Scanner.controller.ts#L16).
+See: [`Scanner.controller.ts`](../../packages/demo-app/webapp/controller/Scanner.controller.ts).
 
 ## Recipe: clearOnSubmit for rapid repeat-scan workflows
 
@@ -70,18 +50,7 @@ See: [`Scanner.view.xml`](../../packages/demo-app/webapp/view/Scanner.view.xml).
 
 When the same transformation is applied across many views, subclass once instead of wiring the property every time. The demo-app ships a minimal `TrimmedInput` that overrides `parse()` to strip surrounding whitespace:
 
-```typescript
-import ScannerInput from "ui5/misc/util/scanner/ScannerInput";
-import ScannerInputRenderer from "ui5/misc/util/scanner/ScannerInputRenderer";
-
-export default class TrimmedInput extends ScannerInput {
-	static readonly renderer = ScannerInputRenderer;
-
-	override parse(rawValue: string): string {
-		return rawValue.trim();
-	}
-}
-```
+<<< ../../packages/demo-app/webapp/control/TrimmedInput.ts#doc:scanner-subclass
 
 Use it in XML views through a custom namespace pointing at your control folder, just like any library control.
 
@@ -91,17 +60,11 @@ See: [`TrimmedInput.ts`](../../packages/demo-app/webapp/control/TrimmedInput.ts)
 
 The library ships `stripLeadingZeros`, `padLeadingZeros`, and `compose` for common scanner pre-processing. Combine them with inline consumer functions; composition is left-to-right. The demo-app uses this pattern to strip non-digits and then strip leading zeros in one parser:
 
-```typescript
-import { compose, stripLeadingZeros } from "ui5/misc/util/scanner/parsers";
-
-const digitsOnly = (raw: string) => raw.replace(/\D/g, "");
-
-public onParseDigitsThenStrip = compose(digitsOnly, stripLeadingZeros);
-```
+<<< ../../packages/demo-app/webapp/controller/Scanner.controller.ts#doc:scanner-compose
 
 Wired in the view as `parser=".onParseDigitsThenStrip"`. Library helpers carry no domain policy; customer-specific transformations stay in consumer code and compose with the shipped primitives as needed.
 
-See: [`Scanner.controller.ts` lines 16, 77](../../packages/demo-app/webapp/controller/Scanner.controller.ts#L77). Usage in the view: [`Scanner.view.xml`](../../packages/demo-app/webapp/view/Scanner.view.xml) (Parser utilities panel).
+See: [`Scanner.controller.ts`](../../packages/demo-app/webapp/controller/Scanner.controller.ts). Usage in the view: [`Scanner.view.xml`](../../packages/demo-app/webapp/view/Scanner.view.xml) (Parser utilities panel).
 
 ## Recipe: scanner workflow (scan, OData read, dialog, refocus)
 
@@ -131,42 +94,7 @@ GS1 application identifiers (AIs) frame multiple fields inside a single barcode 
 
 The demo uses [`gs1-barcode-parser-mod2`](https://www.npmjs.com/package/gs1-barcode-parser-mod2), a fork of [Peter Brockfeld's reference parser](https://github.com/PeterBrockfeld/BarcodeParser). Plain JavaScript, ~5 KB, MIT-licensed, synchronous. Consumed via the canonical UI5 pattern: imported from npm, no vendoring, no special tooling configuration. Same flow [spreadsheet-importer](https://github.com/spreadsheetimporter/ui5-cc-spreadsheetimporter) uses for `xlsx`. `ui5-tooling-modules-task` bundles the package into the component-namespaced `thirdparty/` folder at build time, AMD-wrapped and FLP-deployable.
 
-```typescript
-// @ts-expect-error: no types shipped by gs1-barcode-parser-mod2
-import { parseBarcode } from "gs1-barcode-parser-mod2";
-
-public onSubmit(event: ScannerInput$SubmitEvent): void {
-    // `rawValue`, never `value`: a parser rewrites `value` and would hide the FNC1 bytes.
-    this._decode(event.getParameter("rawValue") ?? "", event.getParameter("value") ?? "");
-}
-
-private _decode(rawValue: string, value = rawValue): void {
-    const model = this.getView()!.getModel("result") as TypedJSONModel<ResultState>;
-    if (rawValue === "") {
-        model.setData({ ...EMPTY_RESULT });
-        return;
-    }
-    const state: ResultState = {
-        ...EMPTY_RESULT,
-        value,
-        rawValue,
-        rawValueDisplay: rawValue.replaceAll(FNC1, "<GS>"),
-    };
-    try {
-        const parsed = parseBarcode(rawValue);
-        state.isValid = true;
-        state.codeName = parsed.codeName ?? "";
-        state.fields = parsed.parsedCodeItems as ParsedItem[];
-    } catch (err: unknown) {
-        // mod2 throws short string codes ("invalid year in date", ...).
-        state.isValid = false;
-        state.errorMessage = err instanceof Error ? err.message : String(err);
-        state.valueState = "Error";
-        state.valueStateText = state.errorMessage;
-    }
-    model.setData(state);
-}
-```
+<<< ../../packages/demo-app/webapp/controller/ScannerGs1.controller.ts#doc:scanner-gs1-decode
 
 `parsed.codeName` is the symbology identifier (e.g. `"GS1-128"`); `parsed.parsedCodeItems` is `[{ ai, dataTitle, data }, ...]`, where `data` is `string | number | Date` depending on the AI's type spec.
 

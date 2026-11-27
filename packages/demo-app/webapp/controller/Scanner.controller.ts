@@ -40,9 +40,11 @@ export default class Scanner extends BaseController {
 		this.getView()!.setModel(model, "scannerLog");
 	}
 
+	// #region doc:scanner-parse-digits
 	public onParseDigits(rawValue: string): string {
 		return digitsOnly(rawValue);
 	}
+	// #endregion doc:scanner-parse-digits
 
 	/** Pads the extracted digits to eight characters. */
 	public onParsePadded = compose(digitsOnly, (digits: string) => padLeadingZeros(digits, 8));
@@ -74,8 +76,11 @@ export default class Scanner extends BaseController {
 	 * leading zeros. Demonstrates composing library helpers with an
 	 * inline consumer-defined step.
 	 */
+	// #region doc:scanner-compose
 	public onParseDigitsThenStrip = compose(digitsOnly, stripLeadingZeros);
+	// #endregion doc:scanner-compose
 
+	// #region doc:scanner-submit
 	public onSubmit(event: ScannerInput$SubmitEvent): void {
 		const source = event.getSource() as ScannerInput;
 		const entry: SubmitLogEntry = {
@@ -89,6 +94,7 @@ export default class Scanner extends BaseController {
 		// Arrays go through setProperty: setData(..., true) cannot shrink them.
 		model.setProperty("/entries", [entry, ...current]);
 	}
+	// #endregion doc:scanner-submit
 
 	public onClearLog(): void {
 		const model = this.getView()!.getModel("scannerLog") as JSONModel;

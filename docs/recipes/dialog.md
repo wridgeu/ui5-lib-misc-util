@@ -12,74 +12,25 @@
 
 Keep configuration out of your open call sites. A plain typed object holds the fragment name, optional controller name, and the event names the dialog will fire on close.
 
-```typescript
-const DIALOGS = {
-	SAMPLE: {
-		fragmentName: "SampleDialog",
-		controllerName: "SampleDialogController",
-		closeEvents: ["CANCEL", "SAVE"],
-	},
-	STACKED_OUTER: {
-		fragmentName: "StackedDialogOuter",
-		controllerName: "StackedDialogOuterController",
-	},
-	STACKED_INNER: {
-		fragmentName: "StackedDialogInner",
-		controllerName: "StackedDialogInnerController",
-	},
-};
-```
+<<< ../../packages/demo-app/webapp/controller/Dialog.controller.ts#doc:dialog-config
 
-See: [`Dialog.controller.ts` lines 14-26](../../packages/demo-app/webapp/controller/Dialog.controller.ts#L14-L26).
+See: [`Dialog.controller.ts`](../../packages/demo-app/webapp/controller/Dialog.controller.ts).
 
 ## Recipe: open a dialog with data and fluent event handlers
 
 Pass runtime state through `data`, receive close events through `.on(eventName, handler)`. The `cacheMode` on the per-open props picks `destroy` (fresh dialog each open; state starts clean) or `reuse` (dialog instance is cached; state persists across opens).
 
-```typescript
-this.getOwnerComponent()
-	.getDialogManager()
-	.open({
-		id,
-		owner: this.getView() as View,
-		data: { message: dataToPass, cacheMode, openCount: this.openCount },
-		...DIALOGS.SAMPLE,
-		cacheMode,
-	})
-	.on("SAVE", () => {
-		this.report(`SAVE (${cacheMode})`, `SAVE event received (${cacheMode} mode)`);
-	})
-	.on("CANCEL", () => {
-		this.report(`CANCEL (${cacheMode})`, `CANCEL event received (${cacheMode} mode)`);
-	});
-```
+<<< ../../packages/demo-app/webapp/controller/Dialog.controller.ts#doc:dialog-open
 
-See: [`Dialog.controller.ts` lines 95-109](../../packages/demo-app/webapp/controller/Dialog.controller.ts#L95-L109).
+See: [`Dialog.controller.ts`](../../packages/demo-app/webapp/controller/Dialog.controller.ts).
 
 ## Recipe: stack dialogs and close LIFO on Escape
 
 Opening a second dialog while the first is open stacks them. UI5 closes them LIFO on Escape (inner first, then outer). The demo opens an outer dialog, hooks its `OPEN_INNER` event with `.onPersistent()`, and opens the inner from that hook, so the inner dialog can be reopened as often as needed while the outer dialog is open.
 
-```typescript
-this.getOwnerComponent()
-	.getDialogManager()
-	.open({
-		id: "stackedOuter",
-		owner: this.getView() as View,
-		...DIALOGS.STACKED_OUTER,
-	})
-	.onPersistent("OPEN_INNER", () => {
-		this.getOwnerComponent()
-			.getDialogManager()
-			.open({
-				id: "stackedInner",
-				owner: this.getView() as View,
-				...DIALOGS.STACKED_INNER,
-			});
-	});
-```
+<<< ../../packages/demo-app/webapp/controller/Dialog.controller.ts#doc:dialog-stacked
 
-See: [`Dialog.controller.ts` lines 199-218](../../packages/demo-app/webapp/controller/Dialog.controller.ts#L199-L218).
+See: [`Dialog.controller.ts`](../../packages/demo-app/webapp/controller/Dialog.controller.ts).
 
 ## Recipe: fragment-owned controller subclassing `AbstractDialogController`
 
@@ -87,19 +38,7 @@ When a fragment declares its own `controllerName`, that controller must subclass
 
 The [dispatcher recipe in odata](./odata.md) opens a fragment whose controller looks like this:
 
-```typescript
-export default class DispatchedMessagesDialogController extends AbstractDialogController {
-	public onData(data: object | Context | BaseObject | null): void {
-		const dialog = this.getRootControl(Dialog);
-		if (!dialog) return;
-		dialog.setModel(data as JSONModel, "dispatched");
-	}
-
-	public onClose(): void {
-		this.getRootControl(Dialog)?.close();
-	}
-}
-```
+<<< ../../packages/demo-app/webapp/controller/dialogs/DispatchedMessagesDialogController.controller.ts#doc:dialog-abstract-controller
 
 See: [`controller/dialogs/DispatchedMessagesDialogController.controller.ts`](../../packages/demo-app/webapp/controller/dialogs/DispatchedMessagesDialogController.controller.ts).
 

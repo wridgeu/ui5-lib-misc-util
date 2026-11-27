@@ -2,7 +2,7 @@
 
 # dialog
 
-> API reference below. For consumer recipes (declaring dialogs by key, fluent `.on()` event wiring, stacked-dialog LIFO close, fragment-owned controllers, content-mode overlays) see [Recipes: dialog](../recipes/dialog.md).
+> Narrative guide below. Full generated API reference: [`DialogManager`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/dialog/DialogManager) · [`DialogProvider`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/dialog/DialogProvider) · [`AbstractDialogController`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/dialog/AbstractDialogController). For consumer recipes (declaring dialogs by key, fluent `.on()` event wiring, stacked-dialog LIFO close, fragment-owned controllers, content-mode overlays) see [Recipes: dialog](../recipes/dialog.md).
 
 Overlay lifecycle management for fragment-based and inline-content (content mode) overlays. Handles dynamic loading of fragments and controllers, deferred event attachment, overlay type detection (Dialog, Popover, ResponsivePopover), dependency ownership, and caching.
 
@@ -98,20 +98,7 @@ const event = await Promise.race([
 
 - **`.onPersistent(eventType, callback)`**: survives reuse-mode close cycles. In `cacheMode: "destroy"` its lifetime is a single open cycle (`DialogManager.open()` builds a new provider each time), but it still fires on every occurrence within that cycle, and a direct `provider.open()` re-open re-attaches it to the rebuilt overlay; in `cacheMode: "reuse"` it stays attached across cycles until the provider itself is destroyed. Use for cycle-spanning concerns like audit logging or telemetry.
 
-These methods compose on one dialog: `.on("AUDIT", ...).on("WARN", ...).once("CONFIRM")` is a normal pattern.
-
-The rest of `IDialogProvider`:
-
-| Method             | Behavior                                                                                                                                                |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `getId()`          | The scoped dialog ID, unique per owner.                                                                                                                 |
-| `open()`           | Opens the overlay. A call while opening is a no-op; in reuse mode a later call re-opens the cached overlay.                                             |
-| `close()`          | Closes the overlay. A call while opening cancels that open, so the overlay is never shown.                                                              |
-| `getController()`  | The fragment's `AbstractDialogController`, or `undefined` when no `controllerName` was configured or loaded.                                            |
-| `getCacheMode()`   | `"reuse"` or `"destroy"`.                                                                                                                               |
-| `updateData(data)` | Replaces the payload the next open passes to `onData()`.                                                                                                |
-| `destroy()`        | Fires `CLOSE`, runs `onExit`, destroys the overlay and releases the controller. The next `DialogManager.open()` with the same id builds a new provider. |
-| `isDestroyed()`    | `true` once `destroy()` has been called, from its first line. `DialogManager.open()` replaces a cached provider that reports `true`.                    |
+These methods compose on one dialog: `.on("AUDIT", ...).on("WARN", ...).once("CONFIRM")` is a normal pattern. See the generated [`DialogProvider` API reference](https://wridgeu.github.io/ui5-lib-misc-util/next/api/dialog/DialogProvider) for the full `IDialogProvider` method list (`getId`, `open`, `close`, `getController`, `getCacheMode`, `updateData`, `destroy`, `isDestroyed`).
 
 `cacheMode: "reuse"` preserves form state across opens by design: two-way bound model values, input contents, scroll positions, and DOM-only state (validation markers, expanded sections, selected items) all survive a close/reopen cycle. The library does not snapshot or reset bindings; it cannot tell which fields are "persist this" (a chosen tab, a partial entry the user paused on) from "reset this" (a previously-saved order id). `onInit()` runs only on the first open; `onData(data)` runs on every open and is the explicit reset point. Clear in `onData()` exactly the state that should not survive into the next open. Switch to `cacheMode: "destroy"` when recreate-everything semantics fit better than per-field reset discipline.
 

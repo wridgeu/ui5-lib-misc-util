@@ -51,11 +51,13 @@ export default class Focus extends BaseController {
 		});
 		this.getView()!.setModel(model, "playground");
 
+		// #region doc:focus-observe-delegate
 		this.getView()!.addEventDelegate({
 			onfocusin: () => {
 				this.onFocusChange();
 			},
 		});
+		// #endregion doc:focus-observe-delegate
 	}
 
 	private text(key: string, ...args: (string | number)[]): string {
@@ -88,6 +90,7 @@ export default class Focus extends BaseController {
 	 * all, since UI5 1.120 delivers DOM pseudo-events as `jQuery.Event` whose
 	 * `srcControl` augmentation is runtime-only and not modeled in the types.
 	 */
+	// #region doc:focus-observe-handler
 	private onFocusChange(): void {
 		const model = this.playground();
 		const active = Element.getActiveElement();
@@ -105,7 +108,9 @@ export default class Focus extends BaseController {
 			}
 		}
 	}
+	// #endregion doc:focus-observe-handler
 
+	// #region doc:focus-set
 	public onSetFocus(): void {
 		const model = this.playground();
 		const target = model.getProperty("/targetInput") as string;
@@ -115,6 +120,7 @@ export default class Focus extends BaseController {
 		this.showPending(target, delayMs);
 		this.logEvent(this.text(delayMs > 0 ? "focus.logSetDelay" : "focus.logSet", target, delayMs));
 	}
+	// #endregion doc:focus-set
 
 	public onForceToTarget(): void {
 		const target = this.playground().getProperty("/targetInput") as string;
@@ -130,6 +136,7 @@ export default class Focus extends BaseController {
 		this.logEvent(this.text("focus.logQueue"));
 	}
 
+	// #region doc:focus-force
 	public onForceFocus(): void {
 		this.focusHandler.set("input1", { delay: 1000 });
 		this.focusHandler.force("input2");
@@ -137,6 +144,7 @@ export default class Focus extends BaseController {
 		MessageToast.show(this.text("focus.toastForce"));
 		this.logEvent(this.text("focus.logForcePreempt"));
 	}
+	// #endregion doc:focus-force
 
 	public onQueueThenClear(): void {
 		this.focusHandler.set("input1", { delay: 2000 });
@@ -209,8 +217,10 @@ export default class Focus extends BaseController {
 		this.logEvent(this.text("focus.toastCleared"));
 	}
 
+	// #region doc:focus-exit
 	public onExit(): void {
 		this.timers.forEach((id) => window.clearTimeout(id));
 		this.focusHandler.destroy();
 	}
+	// #endregion doc:focus-exit
 }

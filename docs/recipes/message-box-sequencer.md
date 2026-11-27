@@ -12,29 +12,17 @@
 
 `handleMessage(text, options?)` is the only call you need. `getQueueDepth()` returns the number of messages waiting behind the open box; the controller copies it into a `/queueDepth` model field after enqueuing and again from a deferred `onClose` (`buildOptions()`), because `MessageBox` runs `onClose` before the sequencer's `afterClose` dequeues the next message.
 
-```typescript
-for (let i = 1; i <= count; i++) {
-	seq.handleMessage(template.replaceAll("#index", String(i)), this.buildOptions());
-}
+<<< ../../packages/demo-app/webapp/controller/MessageBoxSequencer.controller.ts#doc:sequencer-batch
 
-this.refreshQueueDepth();
-```
-
-See: [`MessageBoxSequencer.controller.ts` lines 94-105](../../packages/demo-app/webapp/controller/MessageBoxSequencer.controller.ts#L94-L105).
+See: [`MessageBoxSequencer.controller.ts`](../../packages/demo-app/webapp/controller/MessageBoxSequencer.controller.ts).
 
 ## Recipe: queue a single templated message
 
 Same API, one call. Useful when the queue is driven by events arriving over time (save-flow warnings, notifications) rather than a batch.
 
-```typescript
-const message = template.replaceAll("#index", "1");
-const seq = this.getOwnerComponent().getMessageBoxSequencer();
+<<< ../../packages/demo-app/webapp/controller/MessageBoxSequencer.controller.ts#doc:sequencer-single
 
-seq.handleMessage(message, this.buildOptions());
-this.refreshQueueDepth();
-```
-
-See: [`MessageBoxSequencer.controller.ts` lines 112-116](../../packages/demo-app/webapp/controller/MessageBoxSequencer.controller.ts#L112-L116).
+See: [`MessageBoxSequencer.controller.ts`](../../packages/demo-app/webapp/controller/MessageBoxSequencer.controller.ts).
 
 ## Known gotchas
 

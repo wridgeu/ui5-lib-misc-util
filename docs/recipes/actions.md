@@ -12,108 +12,35 @@
 
 Keep the state type, the step table, the rules and the state updates in one module that imports nothing from UI5 except the library. The controller wires it up, and a unit test checks it as decision tables. `inStep(action, reason)` turns the step table into a rule: enabled when the current step accepts the action, otherwise disabled with `reason`.
 
-```typescript
-export const packingMachine: StateMachine<PackingStep, PackingAction> = {
-	noHu: { openHu: "packing" },
-	packing: { packItem: "packing", weighHu: "packing", closeHu: "closed" },
-	closed: { openHu: "packing", printLabel: "closed" },
-};
+<<< ../../packages/demo-app/webapp/model/packingActions.ts#doc:actions-machine
 
-function inStep(action: PackingAction, reason: string): Rule<PackingState> {
-	return (s) => (can(packingMachine, s.step, action) ? enabled() : disabled(reason));
-}
-```
-
-See: [`packingActions.ts` lines 37-45](../../packages/demo-app/webapp/model/packingActions.ts#L37-L45).
+See: [`packingActions.ts`](../../packages/demo-app/webapp/model/packingActions.ts).
 
 ## Recipe: controller-scoped lifecycle, one `onAction` for every button
 
 Create the `ActionState` in `onInit`, set its model as `actions`, and destroy it in `onExit`. Every button and shortcut ends in `onAction` with its id (see the shortcut recipe below).
 
-```typescript
-public onInit(): void {
-	this.packing = new JSONModel({ ...initialPackingState });
-	this.actions = new ActionState({
-		state: this.state(),
-		rules: packingRules,
-		explainWhenDisabled,
-		handlers: {
-			openHu: () => this.run("openHu"),
-			// ...
-		},
-		getText: (key) => this.text(key),
-	});
-	const view = this.getView()!;
-	view.setModel(this.packing, "packing");
-	view.setModel(this.actions.getModel(), "actions");
-	void this.getResourceBundle().then((bundle) => {
-		this.bundle = bundle;
-		this.actions.refresh();
-	});
-}
+<<< ../../packages/demo-app/webapp/controller/Actions.controller.ts#doc:actions-lifecycle
 
-public onExit(): void {
-	this.timers.forEach((id) => window.clearTimeout(id));
-	this.actions.destroy();
-}
-
-public async onAction(action: PackingAction): Promise<void> {
-	const result = await this.actions.execute(action);
-	// Read right after the await: the next queued action starts only after this line.
-	const message = this.actions.getModel().getProperty("/message") as string;
-	if (!message) return;
-	this.announce(
-		message,
-		result === "failed" ? InvisibleMessageMode.Assertive : InvisibleMessageMode.Polite,
-	);
-}
-```
-
-See: [`Actions.controller.ts` lines 30-72](../../packages/demo-app/webapp/controller/Actions.controller.ts#L30-L72).
+See: [`Actions.controller.ts`](../../packages/demo-app/webapp/controller/Actions.controller.ts).
 
 ## Recipe: handlers change data, availability follows
 
 A handler never touches availability. It changes the domain data and passes the new state to `setState`. Here the state is simply the `packing` model's data, so passing it on is one line.
 
-```typescript
-private async run(action: PackingAction): Promise<void> {
-	await this.wait(LATENCY_MS);
-	const state = this.state();
-	this.packing.setData({ ...state, ...applyPackingAction(action, state) });
-	this.sync();
-	if (action === "printLabel")
-		this.actions.setMessage(this.text("actions.labelPrinted"), "Success");
-}
+<<< ../../packages/demo-app/webapp/controller/Actions.controller.ts#doc:actions-run
 
-private sync(): void {
-	this.actions.setState(this.state());
-}
-```
-
-See: [`Actions.controller.ts` lines 93-105](../../packages/demo-app/webapp/controller/Actions.controller.ts#L93-L105).
+See: [`Actions.controller.ts`](../../packages/demo-app/webapp/controller/Actions.controller.ts).
 
 ## Recipe: bind enabled, visible, busy and the reason
 
 `/messageType` gives the strip its colour: `Warning` for a disabled reason, `Error` for a failed handler, or whatever `setMessage(text, type)` passed (the demo reports the printed label as `Success`).
 
-```xml
-<MessageStrip
-	text="{actions>/message}"
-	visible="{= !!${actions>/message} }"
-	type="{actions>/messageType}"
-	showIcon="true"
-	class="sapUiSmallMarginBottom" />
+<<< ../../packages/demo-app/webapp/view/Actions.view.xml#doc:actions-message-strip
 
-<Button text="{i18n>actions.printLabel}" press="cmd:PrintLabel"
-	enabled="{actions>/printLabel/enabled}" visible="{actions>/printLabel/visible}"
-	tooltip="{actions>/printLabel/reason}"
-	busy="{= ${actions>/running} === 'printLabel' }" busyIndicatorDelay="0" />
-<Button text="{i18n>actions.closeHu}" type="Emphasized" press="cmd:CloseHu"
-	enabled="{actions>/closeHu/enabled}" tooltip="{actions>/closeHu/reason}"
-	busy="{= ${actions>/running} === 'closeHu' }" busyIndicatorDelay="0" />
-```
+<<< ../../packages/demo-app/webapp/view/Actions.view.xml#doc:actions-footer-buttons
 
-See: [`Actions.view.xml` lines 27-32](../../packages/demo-app/webapp/view/Actions.view.xml#L27-L32) and [111-117](../../packages/demo-app/webapp/view/Actions.view.xml#L111-L117).
+See: [`Actions.view.xml`](../../packages/demo-app/webapp/view/Actions.view.xml).
 
 ## Recipe: buttons and shortcuts through one `CommandExecution`
 
@@ -129,20 +56,9 @@ See: [`Actions.view.xml` lines 27-32](../../packages/demo-app/webapp/view/Action
 },
 ```
 
-```xml
-<dependents>
-	<core:CommandExecution command="OpenHu" execute=".onAction('openHu')" />
-	<core:CommandExecution command="PackItem" execute=".onAction('packItem')" />
-	<core:CommandExecution command="WeighHu" execute=".onAction('weighHu')" />
-	<core:CommandExecution command="CloseHu" execute=".onAction('closeHu')"
-		enabled="{= ${actions>/running} !== 'closeHu' }" />
-	<core:CommandExecution command="PrintLabel" execute=".onAction('printLabel')"
-		enabled="{= ${actions>/running} !== 'printLabel' }"
-		visible="{actions>/printLabel/visible}" />
-</dependents>
-```
+<<< ../../packages/demo-app/webapp/view/Actions.view.xml#doc:actions-commands
 
-See: [`manifest.json` `sap.ui5/commands`](../../packages/demo-app/webapp/manifest.json) and [`Actions.view.xml` lines 5-15](../../packages/demo-app/webapp/view/Actions.view.xml#L5-L15).
+See: [`manifest.json` `sap.ui5/commands`](../../packages/demo-app/webapp/manifest.json) and [`Actions.view.xml`](../../packages/demo-app/webapp/view/Actions.view.xml).
 
 ## Known gotchas
 

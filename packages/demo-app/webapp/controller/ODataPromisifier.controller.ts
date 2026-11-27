@@ -12,6 +12,7 @@ import BaseController from "./BaseController";
 const DEMO_ORDER = "1000001";
 const DEMO_CREATED_ORDER = "9999999";
 
+// #region doc:odata-v4-constants
 /** Schema namespace of the V4 service, for the qualified name in _confirmTask. */
 const NS = "com.sap.gateway.srvd_a2x.api_warehouseorder.v0001";
 const V4_ORDER = {
@@ -19,14 +20,18 @@ const V4_ORDER = {
 	key: { Warehouse: "1710", WarehouseOrder: "1000001" },
 };
 const V4_ORDER_SELECT = { $select: "Warehouse,WarehouseOrder,WarehouseOrderStatus" };
+// #endregion doc:odata-v4-constants
 
+// #region doc:odata-zod-schema
 /** The V2 and V4 order fields the demo relies on; other properties pass through. */
 const WarehouseOrder = z.looseObject({
 	Warehouse: z.string(),
 	WarehouseOrder: z.string(),
 	WarehouseOrderStatus: z.string(),
 });
+// #endregion doc:odata-zod-schema
 
+// #region doc:odata-v4-task-schema
 /** The V4 `WarehouseTask` fields the demo relies on; other properties pass through. */
 const V4Task = z.looseObject({
 	Warehouse: z.string(),
@@ -34,12 +39,15 @@ const V4Task = z.looseObject({
 	WarehouseOrder: z.string(),
 	WarehouseTaskStatus: z.string(),
 });
+// #endregion doc:odata-v4-task-schema
 
+// #region doc:odata-require-array
 /** A function parser: returns the value or throws, here to demand a collection. */
 function requireArray(value: unknown): unknown[] {
 	if (!Array.isArray(value)) throw new Error("Expected a list of tasks");
 	return value;
 }
+// #endregion doc:odata-require-array
 
 interface IResultState {
 	operation: string;
@@ -132,6 +140,7 @@ export default class ODataPromisifier extends BaseController {
 		);
 	}
 
+	// #region doc:odata-v2-lock
 	public async onV2Lock(): Promise<void> {
 		await this._run("LockWarehouseOrder", () =>
 			this._odata.callFunction("/LockWarehouseOrder", {
@@ -140,6 +149,7 @@ export default class ODataPromisifier extends BaseController {
 			}),
 		);
 	}
+	// #endregion doc:odata-v2-lock
 
 	public async onV2Unlock(): Promise<void> {
 		await this._run("UnlockWarehouseOrder", () =>
@@ -164,6 +174,7 @@ export default class ODataPromisifier extends BaseController {
 		);
 	}
 
+	// #region doc:odata-v2-confirm-locked
 	public async onV2ConfirmLocked(): Promise<void> {
 		await this._run("ConfirmWarehouseTaskProduct (locked)", () =>
 			this._odata.callFunction("/ConfirmWarehouseTaskProduct", {
@@ -177,7 +188,9 @@ export default class ODataPromisifier extends BaseController {
 			}),
 		);
 	}
+	// #endregion doc:odata-v2-confirm-locked
 
+	// #region doc:odata-v4-reads
 	public async onV4Read(): Promise<void> {
 		await this._run("V4 requestObject", () =>
 			this._odataV4.requestObject(V4_ORDER, { parameters: V4_ORDER_SELECT, parse: WarehouseOrder }),
@@ -201,6 +214,7 @@ export default class ODataPromisifier extends BaseController {
 			}),
 		);
 	}
+	// #endregion doc:odata-v4-reads
 
 	public async onV4ReadIncompleteKey(): Promise<void> {
 		await this._run("V4 requestObject (incomplete key)", () =>
@@ -212,6 +226,7 @@ export default class ODataPromisifier extends BaseController {
 		await this._run("V4 invoke (unknown operation)", () => this._odataV4.invoke("NoSuchOperation"));
 	}
 
+	// #region doc:odata-v4-list
 	public async onV4ListTasks(): Promise<void> {
 		await this._run("V4 requestList", () =>
 			this._odataV4.requestList("/WarehouseTask", {
@@ -223,6 +238,7 @@ export default class ODataPromisifier extends BaseController {
 			}),
 		);
 	}
+	// #endregion doc:odata-v4-list
 
 	public async onCopyResult(): Promise<void> {
 		const model = this.getView()!.getModel("result") as TypedJSONModel<IResultState>;
@@ -238,6 +254,7 @@ export default class ODataPromisifier extends BaseController {
 		this.announce(text, InvisibleMessageMode.Polite);
 	}
 
+	// #region doc:odata-v4-lock-unlock
 	public async onV4Lock(): Promise<void> {
 		await this._run("V4 LockWarehouseOrder", () =>
 			this._odataV4.invoke("LockWarehouseOrder", { entity: V4_ORDER, parse: WarehouseOrder }),
@@ -249,11 +266,15 @@ export default class ODataPromisifier extends BaseController {
 			this._odataV4.invoke("UnlockWarehouseOrder", { entity: V4_ORDER, parse: WarehouseOrder }),
 		);
 	}
+	// #endregion doc:odata-v4-lock-unlock
 
+	// #region doc:odata-v4-confirm
 	public async onV4Confirm(): Promise<void> {
 		await this._run("V4 ConfirmWarehouseTaskProduct", () => this._confirmTask("2000001"));
 	}
+	// #endregion doc:odata-v4-confirm
 
+	// #region doc:odata-v4-batch
 	public async onV4ConfirmBatch(): Promise<void> {
 		await this._run("V4 submitBatch confirmBatch", async () => {
 			// 2000011 belongs to the locked order 1000091, so the changeset fails.
@@ -265,7 +286,9 @@ export default class ODataPromisifier extends BaseController {
 			return Promise.all(calls);
 		});
 	}
+	// #endregion doc:odata-v4-batch
 
+	// #region doc:odata-v4-confirm-helper
 	private _confirmTask(task: string, groupId?: string): Promise<z.infer<typeof V4Task>> {
 		return this._odataV4.invoke(NS + ".ConfirmWarehouseTaskProduct", {
 			entity: { entitySet: "WarehouseTask", key: { Warehouse: "1710", WarehouseTask: task } },
@@ -274,6 +297,7 @@ export default class ODataPromisifier extends BaseController {
 			parse: V4Task,
 		});
 	}
+	// #endregion doc:odata-v4-confirm-helper
 
 	/** The V2 key path of a demo order, built by the model's `createKey`. */
 	private _orderKey(order: string): string {

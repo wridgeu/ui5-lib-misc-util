@@ -238,6 +238,7 @@
 
 				<HBox justifyContent="Center" width="100%">
 					<core:InvisibleText id="demoBasicCellGridLabel" text="{i18n>basicCellGrid.gridLabel}" />
+					<!-- #region doc:basiccellgrid-bound -->
 					<basiccellgrid:BasicCellGrid id="demoBasicCellGrid" key="basic-demo"
 						ariaLabelledBy="demoBasicCellGridLabel"
 						visible="{= ${playground>/activePreset} !== 'content'}"
@@ -269,6 +270,7 @@
 							displaceable="{basiccellgrid>displaceable}"
 							visible="{basiccellgrid>visible}" />
 					</basiccellgrid:BasicCellGrid>
+					<!-- #endregion doc:basiccellgrid-bound -->
 
 					<basiccellgrid:BasicCellGrid id="demoBasicCellGridCustom" key="basic-demo-content"
 						visible="{= ${playground>/activePreset} === 'content'}"
@@ -299,6 +301,7 @@
 							<Title text="HU-001" level="H4" />
 							<ObjectStatus state="Success" text="{i18n>basicCellGrid.readyToShip}" />
 						</basiccellgrid:header>
+						<!-- #region doc:basiccellgrid-content -->
 						<basiccellgrid:BasicCellGridItem key="dash-1" column="1" row="1" columnSpan="2" rowSpan="1" state="success">
 							<VBox>
 								<Title text="{i18n>basicCellGrid.dashboard}" level="H6" />
@@ -311,6 +314,7 @@
 								<Button text="{i18n>basicCellGrid.inspect}" press=".onItemAction('action-1')" type="Transparent" />
 							</VBox>
 						</basiccellgrid:BasicCellGridItem>
+						<!-- #endregion doc:basiccellgrid-content -->
 						<basiccellgrid:BasicCellGridItem key="status-1" column="4" row="1" columnSpan="1" rowSpan="1" state="warning">
 							<VBox>
 								<ObjectStatus text="{i18n>basicCellGrid.maintenance}" state="Warning" />

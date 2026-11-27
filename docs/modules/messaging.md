@@ -2,7 +2,7 @@
 
 # messaging
 
-> API reference below. For consumer recipes (display-mode routing, convenience methods, i18n-aware call sites, `addMessage` / `clearMessages` persistence, `confirm` with index-based `onClose`) see [Recipes: messaging](../recipes/messaging.md). The `attachToModel` / dispatcher / Layer C flows pair with the [odata](../recipes/odata.md) demo. For the V2/V4 pipeline overview, see [Messaging Pipeline](../architecture/messaging-pipeline.md).
+> Narrative guide below. Full generated API reference: [`MessageHandler`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/messaging/MessageHandler). For consumer recipes (display-mode routing, convenience methods, i18n-aware call sites, `addMessage` / `clearMessages` persistence, `confirm` with index-based `onClose`) see [Recipes: messaging](../recipes/messaging.md). The `attachToModel` / dispatcher / Layer C flows pair with the [odata](../recipes/odata.md) demo. For the V2/V4 pipeline overview, see [Messaging Pipeline](../architecture/messaging-pipeline.md).
 
 Centralized, component-scoped message handling with display mode control, HTTP error categorization, and integration with UI5's global `MessageModel`. `MessageHandler` is itself a `sap.ui.core.message.MessageProcessor`: it registers with `sap/ui/core/Messaging` on construction and tags every message it produces with `processor: this`, the same pattern UI5's own producers (`ControlMessageProcessor`, V2 / V4 `ODataModel`) follow. Destroying the handler unregisters that scope automatically and drops every message scoped to it.
 

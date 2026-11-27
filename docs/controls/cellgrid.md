@@ -2,7 +2,7 @@
 
 # gridvis/cellgrid
 
-> API reference below. For consumer recipes (standard bound grid, rotation-aware custom content via `CustomData`, `dropFilter` for position rules, the `cellWidth="auto"` + DnD gotcha) see [Recipes: gridvis/cellgrid](../recipes/gridvis-cellgrid.md).
+> Narrative guide & contracts below. Full generated API reference (properties, aggregations, associations, events, methods): [`CellGrid`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/gridvis/cellgrid/CellGrid) · [`CellGridItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/gridvis/cellgrid/CellGridItem). For consumer recipes (standard bound grid, rotation-aware custom content via `CustomData`, `dropFilter` for position rules, the `cellWidth="auto"` + DnD gotcha) see [Recipes: gridvis/cellgrid](../recipes/gridvis-cellgrid.md).
 
 CSS Grid-based control for visualizing items positioned on a grid. Supports arbitrary dimensions, cell spanning, rotation (0/90/180/270), drag-and-drop with position swapping, and click-to-cell mapping. Pointer paths honor RTL: empty-cell press, mouse drag-and-drop and grip resize map column 1 to the right edge, and a grip resize grows toward the left.
 

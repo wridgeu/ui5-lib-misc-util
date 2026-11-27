@@ -91,11 +91,13 @@ export default class MessageBoxSequencer extends BaseController {
 		};
 	}
 
+	// #region doc:sequencer-batch
 	private queueBatch(seq: LibMessageBoxSequencer, count: number, template: string): void {
 		for (let i = 1; i <= count; i++) {
 			seq.handleMessage(template.replaceAll("#index", String(i)), this.buildOptions());
 		}
 	}
+	// #endregion doc:sequencer-batch
 
 	public onQueueBatch(): void {
 		const template = this.getTemplate();
@@ -109,11 +111,13 @@ export default class MessageBoxSequencer extends BaseController {
 	public onQueueSingle(): void {
 		const template = this.getTemplate();
 		if (template === undefined) return;
+		// #region doc:sequencer-single
 		const message = template.replaceAll("#index", "1");
 		const seq = this.getOwnerComponent().getMessageBoxSequencer();
 
 		seq.handleMessage(message, this.buildOptions());
 		this.refreshQueueDepth();
+		// #endregion doc:sequencer-single
 		this.logEvent(`Queued single message: "${message}"`);
 	}
 

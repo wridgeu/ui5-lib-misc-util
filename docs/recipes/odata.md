@@ -14,25 +14,11 @@ Both V2 and V4 `ODataModel` inherit `MessageProcessor`, so a single `attachToMod
 
 The demo sets `dedupe: false`: a repeated failed PATCH returns the same messages, and with dedupe on they would be suppressed while the previous press's copies are still in the `MessageModel`.
 
-```typescript
-const handler = this.getOwnerComponent().getMessageHandler();
-handler.attachToModel(this._v2Dispatch, {
-	dedupe: false,
-	dispatcher: (messages: Message[]) => this._dispatchToDialog(messages),
-});
-handler.attachToModel(this._v4Dispatch, {
-	dedupe: false,
-	dispatcher: (messages: Message[]) => this._dispatchToDialog(messages),
-});
+<<< ../../packages/demo-app/webapp/controller/MessagingOData.controller.ts#doc:odata-attach-dispatcher
 
-// onExit: the dispatch models are controller-owned, so detach, then destroy.
-handler.detachFromModel(this._v4Dispatch);
-handler.detachFromModel(this._v2Dispatch);
-this._v4Dispatch.destroy();
-this._v2Dispatch.destroy();
-```
+<<< ../../packages/demo-app/webapp/controller/MessagingOData.controller.ts#doc:odata-detach-dispatcher
 
-See: [`MessagingOData.controller.ts` lines 125-133, 137-141](../../packages/demo-app/webapp/controller/MessagingOData.controller.ts#L125-L133).
+See: [`MessagingOData.controller.ts`](../../packages/demo-app/webapp/controller/MessagingOData.controller.ts).
 
 ## Recipe: lifting a non-standard response header into Messaging
 
@@ -49,155 +35,37 @@ The stock `ODataMessageParser` reads only `sap-message`. To surface a custom hea
 }
 ```
 
-See: [`manifest.json` lines 109-116](../../packages/demo-app/webapp/manifest.json#L109-L116).
+See: [`manifest.json`](../../packages/demo-app/webapp/manifest.json).
 
-```typescript
-public onV2CustomHeader(): void {
-	const v2 = this.getView()!.getModel("v2") as V2ODataModel;
-	v2.read(CUSTOM_HEADER_KEY_V2, {
-		success: () => {
-			const raw = v2.getProperty(
-				`${CUSTOM_HEADER_KEY_V2}/__metadata/headers/${CUSTOM_HEADER}`,
-			) as string | undefined;
-			const messages = headerMessages(raw, v2);
-			if (messages.length > 0) Messaging.updateMessages([], messages);
-		},
-	});
-}
+<<< ../../packages/demo-app/webapp/controller/MessagingOData.controller.ts#doc:odata-v2-custom-header
 
-/** The `x-demo-messages` header value (a JSON list) as Messages owned by `processor`. */
-function headerMessages(raw: string | undefined, processor: V2ODataModel): Message[] {
-	if (!raw) return [];
-	let entries: unknown;
-	try {
-		entries = JSON.parse(raw);
-	} catch {
-		return [];
-	}
-	if (!Array.isArray(entries)) return [];
-	return (entries as IDemoHeaderMessage[]).map(
-		(entry) =>
-			new Message({
-				type: mapSeverity(entry.severity),
-				message: entry.text,
-				code: entry.code,
-				processor,
-				persistent: false,
-			}),
-	);
-}
-```
+<<< ../../packages/demo-app/webapp/controller/MessagingOData.controller.ts#doc:odata-v2-header-parser
 
-See: [`MessagingOData.controller.ts` lines 253-265, 439-459](../../packages/demo-app/webapp/controller/MessagingOData.controller.ts#L253-L265).
+See: [`MessagingOData.controller.ts`](../../packages/demo-app/webapp/controller/MessagingOData.controller.ts).
 
 ## Recipe: Layer C synthesis for V2 (200 with embedded error)
 
 V2's `read` `success` callback delivers the parsed payload in `data` (unknown fields stripped) and the raw JSON body in `response.body`. For 200-responses that carry a custom `_customError` sibling, parse the raw body and push a synthesized `Message` with `processor: v2`. The demo pushes with `Messaging.updateMessages([], [message])`, which fires `messageChange` on the model so the entry reaches `attachToModel`'s display pipeline as well as the `MessagePopover`.
 
-```typescript
-public onV2LayerC(): void {
-    const v2 = this.getView()!.getModel("v2") as V2ODataModel;
-    v2.read(LAYER_C_KEY_V2, {
-        success: (_oData: unknown, response: { body: string }) => {
-            try {
-                const parsed = JSON.parse(response.body) as { d?: ILayerCPayload };
-                const custom = parsed.d?._customError;
-                if (!custom) return;
-                Messaging.updateMessages(
-                    [],
-                    [
-                        new Message({
-                            type: mapSeverity(custom.severity),
-                            message: custom.text,
-                            code: custom.code,
-                            processor: v2,
-                            persistent: false,
-                        }),
-                    ],
-                );
-            } catch {
-                // Ignore JSON parse failures; only Layer C responses carry
-                // the synthesized sibling and the mock wire format is stable.
-            }
-        },
-    });
-}
-```
+<<< ../../packages/demo-app/webapp/controller/MessagingOData.controller.ts#doc:odata-v2-layer-c
 
-See: [`MessagingOData.controller.ts` lines 217-243](../../packages/demo-app/webapp/controller/MessagingOData.controller.ts#L217-L243).
+See: [`MessagingOData.controller.ts`](../../packages/demo-app/webapp/controller/MessagingOData.controller.ts).
 
 ## Recipe: Layer C synthesis for V4 (side-channel fetch)
 
 V4's `bindContext().requestObject()` strips the `_customError` sibling before the model surfaces it. A side-channel `fetch()` against the same URL preserves it. The entry is pushed as in the V2 recipe, via `Messaging.updateMessages`.
 
-```typescript
-public async onV4LayerC(): Promise<void> {
-    const v4 = this.getView()!.getModel("v4") as V4ODataModel;
-    const handler = this.getOwnerComponent().getMessageHandler();
-    try {
-        const url = v4.getServiceUrl() + LAYER_C_URL_V4;
-        const response = await fetch(url, { headers: { Accept: "application/json" } });
-        const body = (await response.json()) as ILayerCPayload;
-        const custom = body?._customError;
-        if (!custom) return;
-        Messaging.updateMessages(
-            [],
-            [
-                new Message({
-                    type: mapSeverity(custom.severity),
-                    message: custom.text,
-                    code: custom.code,
-                    processor: v4,
-                    persistent: false,
-                }),
-            ],
-        );
-    } catch (err) {
-        const bundle = await this.getResourceBundle();
-        handler.showError(bundle.getText("messagingOData.layerCFailed") ?? "", { error: err });
-    }
-}
-```
+<<< ../../packages/demo-app/webapp/controller/MessagingOData.controller.ts#doc:odata-v4-layer-c
 
-See: [`MessagingOData.controller.ts` lines 312-337](../../packages/demo-app/webapp/controller/MessagingOData.controller.ts#L312-L337).
+See: [`MessagingOData.controller.ts`](../../packages/demo-app/webapp/controller/MessagingOData.controller.ts).
 
 ## Recipe: dispatcher into a `DialogManager`-owned fragment
 
 The `dispatcher` callback batches messages into a local `JSONModel` and opens a DialogManager-backed fragment. The synchronous `_dispatchedDialogOpen` guard plus the live-bound `JSONModel` collapse bursts of calls into one dialog open: later batches append rows to the dialog that is already showing.
 
-```typescript
-private _dispatchToDialog(messages: Message[]): void {
-    const current = this._dispatchedModel.getProperty("/messages") as IDispatchedEntry[];
-    const entries = messages.map((m) => ({
-        message: m.getMessage(),
-        code: m.getCode(),
-        severity: m.getType(),
-    }));
-    this._dispatchedModel.setProperty("/messages", [...current, ...entries]);
-    this._openDispatchedDialog();
-}
+<<< ../../packages/demo-app/webapp/controller/MessagingOData.controller.ts#doc:odata-dispatch-dialog
 
-private _openDispatchedDialog(): void {
-    if (this._dispatchedDialogOpen) return;
-    this._dispatchedDialogOpen = true;
-    this.getOwnerComponent()
-        .getDialogManager()
-        .open({
-            id: "dispatchedMessages",
-            owner: this.getView() as View,
-            data: this._dispatchedModel,
-            fragmentName: "DispatchedMessagesDialog",
-            controllerName: "DispatchedMessagesDialogController",
-            cacheMode: "destroy",
-        })
-        .on("afterClose", () => {
-            this._dispatchedDialogOpen = false;
-            this._dispatchedModel.setProperty("/messages", []);
-        });
-}
-```
-
-See: [`MessagingOData.controller.ts` lines 376-404](../../packages/demo-app/webapp/controller/MessagingOData.controller.ts#L376-L404). Fragment: [`view/dialogs/DispatchedMessagesDialog.fragment.xml`](../../packages/demo-app/webapp/view/dialogs/DispatchedMessagesDialog.fragment.xml).
+See: [`MessagingOData.controller.ts`](../../packages/demo-app/webapp/controller/MessagingOData.controller.ts). Fragment: [`view/dialogs/DispatchedMessagesDialog.fragment.xml`](../../packages/demo-app/webapp/view/dialogs/DispatchedMessagesDialog.fragment.xml).
 
 ## Recipe: promisified V2 CRUD
 
@@ -234,56 +102,27 @@ public async onV2Remove(): Promise<void> {
 }
 ```
 
-See: [`ODataPromisifier.controller.ts` lines 71-75, 86-92, 94-107, 109-113, 125-127, 278-284](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#L71-L75).
+See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts).
 
 ## Recipe: validating responses with Zod
 
 The plain read passes a Zod schema as `parse`. The promisifier validates the response before resolving and infers the result type from the schema; a mismatch rejects with `SchemaValidationError` and lands in the same `_run` error path as a backend failure. `z.looseObject` keeps the properties the schema does not name, so the result pane still shows the whole entity.
 
-```typescript
-import { z } from "zod";
-
-/** The V2 and V4 order fields the demo relies on; other properties pass through. */
-const WarehouseOrder = z.looseObject({
-	Warehouse: z.string(),
-	WarehouseOrder: z.string(),
-	WarehouseOrderStatus: z.string(),
-});
-```
+<<< ../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#doc:odata-zod-schema
 
 The library itself takes no validator dependency; it depends only on the types-only `@standard-schema/spec`. Zod is the app's dependency (`packages/demo-app/package.json`), and UI5 can only load an npm package once it is turned into a UI5 module: [`ui5-tooling-modules`](https://www.npmjs.com/package/ui5-tooling-modules) does that, as middleware for `ui5 serve` and as a task for `ui5 build`. The demo's [`ui5.yaml`](../../packages/demo-app/ui5.yaml) already configures both for `gs1-barcode-parser-mod2`, so `import { z } from "zod"` works with no further setup. Valibot, ArkType, and any other Standard Schema validator load the same way.
 
-See: [`ODataPromisifier.controller.ts` lines 23-28](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#L23-L28).
+See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts).
 
 ## Recipe: promisified V2 `callFunction` with a parent-LOCK rejection
 
 The demo chains Lock, Unlock, and Confirm function imports. The "locked" variant calls `ConfirmWarehouseTaskProduct` against a task under a LOCK'ed order and expects the rejection to carry the SAP error envelope.
 
-```typescript
-public async onV2Lock(): Promise<void> {
-    await this._run("LockWarehouseOrder", () =>
-        this._odata.callFunction("/LockWarehouseOrder", {
-            httpMethod: HTTPMethod.POST,
-            urlParameters: { Warehouse: "1710", WarehouseOrder: "1000001" },
-        }),
-    );
-}
-public async onV2ConfirmLocked(): Promise<void> {
-    await this._run("ConfirmWarehouseTaskProduct (locked)", () =>
-        this._odata.callFunction("/ConfirmWarehouseTaskProduct", {
-            httpMethod: HTTPMethod.POST,
-            urlParameters: {
-                Warehouse: "1710",
-                WarehouseTask: "2000010",
-                ActualQuantity: "1.000",
-                UnitOfMeasure: "PC",
-            },
-        }),
-    );
-}
-```
+<<< ../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#doc:odata-v2-lock
 
-See: [`ODataPromisifier.controller.ts` lines 135-143, 167-179](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#L135-L143).
+<<< ../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#doc:odata-v2-confirm-locked
+
+See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts).
 
 ## Recipe: V4 read with a composite key and `parse`
 
@@ -291,146 +130,59 @@ See: [`ODataPromisifier.controller.ts` lines 135-143, 167-179](../../packages/de
 
 `requestObject` takes the entity set and its complete key as an `EntityTarget`; the helper builds the key predicate from `$metadata`, so nothing is quoted by hand. `parameters` are binding parameters, here a `$select`. `parse` reuses the `WarehouseOrder` schema from the V2 read; both services name the fields the same. The parse-failure variant extends the schema to demand `LOCK`, so the read itself succeeds and the result is rejected with `SchemaValidationError`.
 
-```typescript
-/** Schema namespace of the V4 service, for the qualified name in _confirmTask. */
-const NS = "com.sap.gateway.srvd_a2x.api_warehouseorder.v0001";
-const V4_ORDER = {
-	entitySet: "WarehouseOrder",
-	key: { Warehouse: "1710", WarehouseOrder: "1000001" },
-};
-const V4_ORDER_SELECT = { $select: "Warehouse,WarehouseOrder,WarehouseOrderStatus" };
+<<< ../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#doc:odata-v4-constants
 
-public async onV4Read(): Promise<void> {
-	await this._run("V4 requestObject", () =>
-		this._odataV4.requestObject(V4_ORDER, { parameters: V4_ORDER_SELECT, parse: WarehouseOrder }),
-	);
-}
-
-public async onV4ReadMissing(): Promise<void> {
-	await this._run("V4 requestObject (missing)", () =>
-		this._odataV4.requestObject(
-			{ entitySet: "WarehouseOrder", key: { Warehouse: "1710", WarehouseOrder: "1000999" } },
-			{ parameters: V4_ORDER_SELECT, parse: WarehouseOrder },
-		),
-	);
-}
-
-public async onV4ParseFailure(): Promise<void> {
-	await this._run("V4 requestObject (parse failure)", () =>
-		this._odataV4.requestObject(V4_ORDER, {
-			parameters: V4_ORDER_SELECT,
-			parse: WarehouseOrder.extend({ WarehouseOrderStatus: z.literal("LOCK") }),
-		}),
-	);
-}
-```
+<<< ../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#doc:odata-v4-reads
 
 In the browser, "Read order" resolves with the three selected properties plus `@odata.context` and `@odata.metadataEtag`. "Read order 1000999" rejects with "Warehouse order 1000999 not found", and the V4 model has already put `EWM/404/001` into Messaging. The parse-failure button rejects with `requestObject WarehouseOrder: response failed schema validation: Invalid input: expected "LOCK"`.
 
-See: [`ODataPromisifier.controller.ts` lines 15-21, 181-203](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#L15-L21).
+See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts).
 
 ## Recipe: V4 list with a filter
 
 `requestList` reads a collection once and resolves plain row objects. `parse` receives the whole array, so a schema would be `z.array(Row)`; the demo uses a function parser, which returns the value or throws. Filters and sorters need `operationMode: "Server"`, which the demo's `v4` model sets in `manifest.json`; without it UI5 throws "Unsupported operation mode". Without `length` the read is unbounded, not capped at the model's size limit of 100; this demo passes `length: 2`.
 
-```typescript
-/** A function parser: returns the value or throws, here to demand a collection. */
-function requireArray(value: unknown): unknown[] {
-	if (!Array.isArray(value)) throw new Error("Expected a list of tasks");
-	return value;
-}
+<<< ../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#doc:odata-require-array
 
-public async onV4ListTasks(): Promise<void> {
-	await this._run("V4 requestList", () =>
-		this._odataV4.requestList("/WarehouseTask", {
-			filters: new Filter("WarehouseOrder", FilterOperator.EQ, "1000002"),
-			sorters: new Sorter("WarehouseTask", true),
-			length: 2,
-			parameters: { $select: "Warehouse,WarehouseTask,WarehouseOrder,WarehouseTaskStatus" },
-			parse: requireArray,
-		}),
-	);
-}
-```
+<<< ../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#doc:odata-v4-list
 
-See: [`ODataPromisifier.controller.ts` lines 38-42, 215-225](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#L38-L42).
+See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts).
 
 ## Recipe: V4 bound action with key and parameters
 
 This recipe passes the namespace-qualified name (`NS + "." + Name`, from the `<Schema Namespace>` in `$metadata`); the plain name works too, as the Lock/Unlock recipe shows. `entity` addresses the bound entity, and `parameters` carries the action parameters, kept apart from the key. The helper builds the key predicate, appends `(...)` and binds `/WarehouseTask(<key>)/` + the qualified name. The same `_confirmTask` helper serves the batch recipe below, which is why it takes an optional `groupId`.
 
-```typescript
-/** The V4 `WarehouseTask` fields the demo relies on; other properties pass through. */
-const V4Task = z.looseObject({
-	Warehouse: z.string(),
-	WarehouseTask: z.string(),
-	WarehouseOrder: z.string(),
-	WarehouseTaskStatus: z.string(),
-});
+<<< ../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#doc:odata-v4-task-schema
 
-public async onV4Confirm(): Promise<void> {
-	await this._run("V4 ConfirmWarehouseTaskProduct", () => this._confirmTask("2000001"));
-}
+<<< ../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#doc:odata-v4-confirm
 
-private _confirmTask(task: string, groupId?: string): Promise<z.infer<typeof V4Task>> {
-	return this._odataV4.invoke(NS + ".ConfirmWarehouseTaskProduct", {
-		entity: { entitySet: "WarehouseTask", key: { Warehouse: "1710", WarehouseTask: task } },
-		parameters: { ActualQuantity: "1.000", UnitOfMeasure: "PC" },
-		groupId,
-		parse: V4Task,
-	});
-}
-```
+<<< ../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#doc:odata-v4-confirm-helper
 
 The action returns the task, so the result is the task object itself, with `WarehouseTaskStatus: "CONF"`. How to read the qualified name from `$metadata` is in the [API reference § Reading `$metadata` for operation names](../modules/odata.md#reading-metadata-for-operation-names).
 
-See: [`ODataPromisifier.controller.ts` lines 30-36, 253-255, 269-276](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#L269-L276).
+See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts).
 
 ## Recipe: V4 Lock/Unlock chain
 
 Lock and Unlock are bound actions on `WarehouseOrder` that return the order, so `parse: WarehouseOrder` applies to their result directly. They pass plain names: the helper finds the one operation of that name bound to `WarehouseOrder` in the loaded `$metadata`, and a typo rejects before any request.
 
-```typescript
-public async onV4Lock(): Promise<void> {
-	await this._run("V4 LockWarehouseOrder", () =>
-		this._odataV4.invoke("LockWarehouseOrder", { entity: V4_ORDER, parse: WarehouseOrder }),
-	);
-}
-
-public async onV4Unlock(): Promise<void> {
-	await this._run("V4 UnlockWarehouseOrder", () =>
-		this._odataV4.invoke("UnlockWarehouseOrder", { entity: V4_ORDER, parse: WarehouseOrder }),
-	);
-}
-```
+<<< ../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#doc:odata-v4-lock-unlock
 
 Run Lock, then "Confirm task 2000001": the task belongs to order 1000001, so the confirm rejects with "Cannot confirm tasks of locked order 1000001". Messaging then holds `EWM/LOCK/001` (Error) plus its two details, `EWM/LOCK/002` (Error) and `EWM/LOCK/003` (Warning). Unlock sets the order back to `OPEN`.
 
-See: [`ODataPromisifier.controller.ts` lines 241-251](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#L241-L251).
+See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts).
 
 ## Recipe: V4 batch with `AggregateError`
 
 Start the `invoke` calls on an application group (`confirmBatch`), then `await submitBatch` of that group. `submitBatch` waits until each pending helper invoke has queued its request, sends one `$batch`, and rejects with an `AggregateError` of the failed calls. The calls are not awaited before the submit: a call on an application group settles only after the group is submitted.
 
-```typescript
-public async onV4ConfirmBatch(): Promise<void> {
-	await this._run("V4 submitBatch confirmBatch", async () => {
-		// 2000011 belongs to the locked order 1000091, so the changeset fails.
-		const calls = [
-			this._confirmTask("2000003", "confirmBatch"),
-			this._confirmTask("2000011", "confirmBatch"),
-		];
-		await this._odataV4.submitBatch("confirmBatch");
-		return Promise.all(calls);
-	});
-}
-```
+<<< ../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#doc:odata-v4-batch
 
 On the first click after a reload, the network tab shows the V4 `$metadata` GET and then a single `$batch` whose one changeset holds both POSTs. Task 2000011 belongs to the locked order 1000091, so the mock fails the whole changeset with one 400 `EWM/LOCK/001`: both calls reject with "Cannot confirm tasks of locked order 1000091", and `submitBatch` rejects with `ODataV4ModelHelper.submitBatch: 2 of 2 calls in group confirmBatch failed`, whose `.errors` holds both errors. `Promise.all(calls)` never runs; `submitBatch` has already attached handlers to the call promises, so there is no unhandled rejection. The mock does not roll back: a later "List tasks" shows 2000003 as `CONF`.
 
 The batch semantics (who is aggregated, inherited groups, the deadlock to avoid) are in the [API reference § Batch pattern](../modules/odata.md#batch-pattern).
 
-See: [`ODataPromisifier.controller.ts` lines 257-267](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts#L257-L267).
+See: [`ODataPromisifier.controller.ts`](../../packages/demo-app/webapp/controller/ODataPromisifier.controller.ts).
 
 ## Known gotchas
 

@@ -2,6 +2,7 @@
 	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:core="sap.ui.core">
 	<Page id="actionsPage" title="{i18n>actions.title}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
+		<!-- #region doc:actions-commands -->
 		<dependents>
 			<!-- Buttons (press="cmd:...") and shortcuts (manifest sap.ui5/commands) share one entry point. -->
 			<core:CommandExecution command="OpenHu" execute=".onAction('openHu')" />
@@ -13,6 +14,7 @@
 				enabled="{= ${actions>/running} !== 'printLabel' }"
 				visible="{actions>/printLabel/visible}" />
 		</dependents>
+		<!-- #endregion doc:actions-commands -->
 		<content>
 			<VBox class="sapUiSmallMargin">
 				<Text text="{i18n>actions.subtitle}" class="sapUiSmallMarginBottom" />
@@ -24,12 +26,14 @@
 					<Text text="{i18n>actions.step4}" />
 				</VBox>
 
+				<!-- #region doc:actions-message-strip -->
 				<MessageStrip
 					text="{actions>/message}"
 					visible="{= !!${actions>/message} }"
 					type="{actions>/messageType}"
 					showIcon="true"
 					class="sapUiSmallMarginBottom" />
+				<!-- #endregion doc:actions-message-strip -->
 
 				<Panel headerText="{i18n>actions.scenario}" class="sapUiSmallMarginBottom">
 					<HBox wrap="Wrap" alignItems="End" class="sapUiSmallMargin">
@@ -113,6 +117,7 @@
 				<Button text="{i18n>actions.weighHu}" press="cmd:WeighHu"
 					enabled="{actions>/weighHu/enabled}" tooltip="{actions>/weighHu/reason}" />
 				<ToolbarSpacer />
+				<!-- #region doc:actions-footer-buttons -->
 				<!-- Busy where a repeat press is a mistake; Pack item queues instead. -->
 				<Button text="{i18n>actions.printLabel}" press="cmd:PrintLabel"
 					enabled="{actions>/printLabel/enabled}" visible="{actions>/printLabel/visible}"
@@ -121,6 +126,7 @@
 				<Button text="{i18n>actions.closeHu}" type="Emphasized" press="cmd:CloseHu"
 					enabled="{actions>/closeHu/enabled}" tooltip="{actions>/closeHu/reason}"
 					busy="{= ${actions>/running} === 'closeHu' }" busyIndicatorDelay="0" />
+				<!-- #endregion doc:actions-footer-buttons -->
 			</OverflowToolbar>
 		</footer>
 	</Page>

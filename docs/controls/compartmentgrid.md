@@ -2,7 +2,7 @@
 
 # gridvis/compartmentgrid
 
-> API reference below. For consumer recipes (four-corner fragment layout with `FlexBox justifyContent="SpaceBetween" + height="100%" + renderType="Bare"`, `header` aggregation override, toggle-off selection feedback, responsive-sizing gotcha with `.sapMFlexItem`) see [Recipes: gridvis/compartmentgrid](../recipes/gridvis-compartmentgrid.md).
+> Narrative guide & contracts below. Full generated API reference (properties, aggregations, associations, events, enums): [`CompartmentGrid`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/gridvis/compartmentgrid/CompartmentGrid) · [`CompartmentGridItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/gridvis/compartmentgrid/CompartmentGridItem) · [`StartCorner`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/gridvis/compartmentgrid/StartCorner). For consumer recipes (four-corner fragment layout with `FlexBox justifyContent="SpaceBetween" + height="100%" + renderType="Bare"`, `header` aggregation override, toggle-off selection feedback, responsive-sizing gotcha with `.sapMFlexItem`) see [Recipes: gridvis/compartmentgrid](../recipes/gridvis-compartmentgrid.md).
 
 `CompartmentGrid` visualizes a handling unit as a divided grid of compartments, each compartment representing a sub-HU. The control renders the top-level HU identity in a native header, places compartments by their logical position (`logPos`), and tracks a single selected compartment with two-way binding support. For sibling-control comparison, see [the gridvis control chooser](./README.md#choosing-a-gridvis-control).
 
@@ -166,62 +166,9 @@ The CompartmentGrid header has three customization layers:
 
 This three-layer pattern matches the precedent used by `CompartmentGridItem` (string `title`/`subtitle` + `content` aggregation override) and by `CellGrid` / `BasicCellGrid`.
 
-## Control API: `CompartmentGrid`
+## `StartCorner` ordering
 
-| Property          | Type                                                | Default     | Description                                                                                                                                                        |
-| ----------------- | --------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `width`           | `sap.ui.core.CSSSize`                               | `""`        | Width of the outer wrapper. Any CSS size; empty means the container sizes to its flex context.                                                                     |
-| `height`          | `sap.ui.core.CSSSize`                               | `""`        | Height of the outer wrapper. Any CSS size; empty means the container sizes to its flex context.                                                                    |
-| `cornerShape`     | [`CornerShape`](./contracts.md#cornershape)         | `"Rounded"` | Corner style. `Rounded` uses `var(--sapElement_BorderCornerRadius)`; `Sharp` zeros it. Compartment corners follow the shell.                                       |
-| `columns`         | `int`                                               | `2`         | Grid columns. Hard-capped at 9; values above 9 are clamped with a console warning.                                                                                 |
-| `headerTextAlign` | `sap.ui.core.TextAlign`                             | `"Begin"`   | Alignment of the header text (property-based path only). Has no effect when `header` aggregation is filled.                                                        |
-| `rows`            | `int`                                               | `2`         | Grid rows. Hard-capped at 9; values above 9 are clamped with a console warning.                                                                                    |
-| `selectedKey`     | `string`                                            | `""`        | Key of the currently selected compartment. Two-way bindable.                                                                                                       |
-| `startCorner`     | `ui5.misc.util.gridvis.compartmentgrid.StartCorner` | `"TopLeft"` | Which visual corner of the rendered grid maps to LogPos 11.                                                                                                        |
-| `subtitle`        | `string`                                            | `""`        | Optional secondary label rendered below the title.                                                                                                                 |
-| `title`           | `string`                                            | `""`        | Primary label rendered in the header above the shell. Typically the handling-unit identifier in EWM scenarios. Empty value suppresses the header element entirely. |
-
-| Aggregation | Cardinality | Type                                                                                                     |
-| ----------- | ----------- | -------------------------------------------------------------------------------------------------------- |
-| `header`    | `0..n`      | `sap.ui.core.Control` - Custom header content. When non-empty, overrides the property-based header path. |
-| `items`     | `0..n`      | `ui5.misc.util.gridvis.compartmentgrid.CompartmentGridItem` (default aggregation)                        |
-
-| Association      | Type                             | Description                 |
-| ---------------- | -------------------------------- | --------------------------- |
-| `ariaLabelledBy` | `sap.ui.core.Control` (multiple) | ARIA labelling passthrough. |
-
-| Event       | Cancelable | Payload                                                  | Fires when                                                   |
-| ----------- | ---------- | -------------------------------------------------------- | ------------------------------------------------------------ |
-| `itemPress` | yes        | `item`, `key`, `previousSelectedKey`, `selectionChanged` | Click, tap, Enter, or Space on a focusable compartment cell. |
-
-## Item API: `CompartmentGridItem`
-
-| Property     | Type     | Default | Description                                                                                                               |
-| ------------ | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `key`        | `string` | `""`    | Unique identifier, typically the sub-HU's `huident`.                                                                      |
-| `logPos`     | `int`    | `0`     | Two-digit decimal in the range 11..99: tens digit is the row, ones digit is the column.                                   |
-| `columnSpan` | `int`    | `1`     | Number of columns the compartment covers.                                                                                 |
-| `rowSpan`    | `int`    | `1`     | Number of rows the compartment covers.                                                                                    |
-| `title`      | `string` | `""`    | Optional display title, rendered inside the compartment when `content` is empty.                                          |
-| `subtitle`   | `string` | `""`    | Optional display subtitle, rendered below the title when `content` is empty.                                              |
-| `state`      | `string` | `""`    | CSS class suffix for compartment-level visual state. See [State styling contract](./contracts.md#state-styling-contract). |
-
-| Aggregation | Cardinality | Type                  | Description                                                                                           |
-| ----------- | ----------- | --------------------- | ----------------------------------------------------------------------------------------------------- |
-| `content`   | `0..n`      | `sap.ui.core.Control` | Custom per-compartment content. When non-empty, the renderer skips the default title/subtitle output. |
-
-## Enum: `StartCorner`
-
-Fully qualified name: `ui5.misc.util.gridvis.compartmentgrid.StartCorner`.
-
-| Value           | Meaning                                                                         |
-| --------------- | ------------------------------------------------------------------------------- |
-| `"TopLeft"`     | LogPos 11 (row 1, col 1) is placed at the top-left corner of the grid. Default. |
-| `"TopRight"`    | LogPos 11 is placed at the top-right corner; columns are mirrored horizontally. |
-| `"BottomLeft"`  | LogPos 11 is placed at the bottom-left corner; rows are mirrored vertically.    |
-| `"BottomRight"` | LogPos 11 is placed at the bottom-right corner; both axes are mirrored.         |
-
-`startCorner` controls only the visual ordering of compartments in the rendered grid. Logical `(row, col)` coordinates decoded from `logPos` stay stable regardless of which corner is active; only the CSS `grid-column` / `grid-row` placement values are remapped. This means bindings and event payloads always operate in logical space.
+`startCorner` (`ui5.misc.util.gridvis.compartmentgrid.StartCorner`: `"TopLeft"`, `"TopRight"`, `"BottomLeft"`, `"BottomRight"`) controls only the visual ordering of compartments in the rendered grid. Logical `(row, col)` coordinates decoded from `logPos` stay stable regardless of which corner is active; only the CSS `grid-column` / `grid-row` placement values are remapped. This means bindings and event payloads always operate in logical space. See the generated [`StartCorner` API reference](https://wridgeu.github.io/ui5-lib-misc-util/next/api/gridvis/compartmentgrid/StartCorner) for all enum values.
 
 ## Selection and events
 

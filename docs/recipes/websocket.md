@@ -44,40 +44,13 @@ The library does not dictate this pattern. Alternative shapes that work just as 
 
 ## Recipe: action router (typical case)
 
-```ts
-/** The mock server's greeting frame (see wsmock/wsdata/notifications.ts). */
-const Hello = z.object({ greeting: z.string(), mode: z.string(), at: z.string() });
+<<< ../../packages/demo-app/webapp/controller/WebSocketDemo.controller.ts#doc:ws-router-register
 
-private _onHello = (hello: z.infer<typeof Hello>): void =>
-	this._recordAction("recv", "HELLO", hello);
-private _onPong = (data: unknown): void => this._recordAction("recv", "PONG", data);
-private _onOrderUpdateAck = (data: unknown): void =>
-	this._recordAction("recv", "ORDER_UPDATE_ACK", data);
-
-public onInit(): void {
-	this.wsRouter = this.getOwnerComponent().getWebSocketActionRouter();
-	this.wsRouter.registerAction("HELLO", Hello, this._onHello);
-	this.wsRouter.registerAction("PONG", this._onPong);
-	this.wsRouter.registerAction("ORDER_UPDATE_ACK", this._onOrderUpdateAck);
-}
-
-public onPing(): void {
-	this._sendAction("PING", { t: Date.now() });
-}
-
-public onOrderUpdate(): void {
-	this._sendAction("ORDER_UPDATE", { orderId: "1000001", status: "CONF" });
-}
-
-private _sendAction(action: string, data?: unknown): void {
-	this.wsRouter.sendAction(action, data);
-	this._recordAction("send", action, data);
-}
-```
+<<< ../../packages/demo-app/webapp/controller/WebSocketDemo.controller.ts#doc:ws-router-send
 
 `HELLO` registers with a Zod schema between the name and the handler, so its frames are validated and the handler is typed from the schema. `PONG` and `ORDER_UPDATE_ACK` echo whatever the user sent, so they register without one and receive `unknown`. Loading Zod in the app is covered under [Recipe: validating responses with Zod](./odata.md#recipe-validating-responses-with-zod).
 
-See: [`WebSocketDemo.controller.ts` lines 14-15, 89-106, 290-296, 345-348](../../packages/demo-app/webapp/controller/WebSocketDemo.controller.ts#L89-L106).
+See: [`WebSocketDemo.controller.ts`](../../packages/demo-app/webapp/controller/WebSocketDemo.controller.ts).
 
 `registerAction` stores one callback per action name in a Map (re-registering overwrites). `sendAction(action, data?)` writes the same call site whether the underlying socket is PCP or plain; the router translates per mode.
 
@@ -87,31 +60,11 @@ In EWM, the state changes that should refresh the screen (an HU locked, a bin st
 
 ## Recipe: raw transport (no router)
 
-```ts
-private _onMessage = this._handleMessage.bind(this);
+<<< ../../packages/demo-app/webapp/controller/WebSocketDemo.controller.ts#doc:ws-raw-message
 
-// onInit: every inbound frame, raw. Router dispatch and this listener fire
-// independently on the same frame.
-this.wsService.attachMessage(this._onMessage);
+<<< ../../packages/demo-app/webapp/controller/WebSocketDemo.controller.ts#doc:ws-raw-send
 
-private _handleMessage(event: WebSocketService$MessageEvent): void {
-	const data = event.getParameter("data");
-	const pcpFields = event.getParameter("pcpFields");
-	this._recordRaw("recv", data, pcpFields);
-}
-
-public onSendRaw(): void {
-	// ...read payload and pcpFields from the playground model
-	try {
-		this.wsService.send(payload, pcpFields);
-		this._recordRaw("send", payload, pcpFields);
-	} catch (err) {
-		this.logEvent(`raw send failed: ${(err as Error).message}`);
-	}
-}
-```
-
-See: [`WebSocketDemo.controller.ts` lines 80, 108-111, 136-140, 325-342](../../packages/demo-app/webapp/controller/WebSocketDemo.controller.ts#L325-L342). `pcpFields` are dropped on plain WebSockets with a warning.
+See: [`WebSocketDemo.controller.ts`](../../packages/demo-app/webapp/controller/WebSocketDemo.controller.ts). `pcpFields` are dropped on plain WebSockets with a warning.
 
 Both observers can coexist on the same connection: a router-handled `PONG` frame also fires `attachMessage` listeners with the raw body. The router does not interpose on the transport.
 

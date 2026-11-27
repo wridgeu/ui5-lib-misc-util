@@ -12,6 +12,7 @@ import AbstractDialogController from "ui5/misc/util/dialog/AbstractDialogControl
  *
  * @namespace demo.util.app.controller.dialogs
  */
+// #region doc:dialog-abstract-controller
 export default class DispatchedMessagesDialogController extends AbstractDialogController {
 	public onData(data: object | Context | BaseObject | null): void {
 		const dialog = this.getRootControl(Dialog);
@@ -23,3 +24,4 @@ export default class DispatchedMessagesDialogController extends AbstractDialogCo
 		this.getRootControl(Dialog)?.close();
 	}
 }
+// #endregion doc:dialog-abstract-controller

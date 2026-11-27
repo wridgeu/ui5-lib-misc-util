@@ -12,15 +12,9 @@ For the `attachToModel` pipeline, custom dispatchers, custom response headers, a
 
 `show()` is the unified entry point. Pass `type` (the `MessageType` enum) and `displayMode` (the library's `MessageDisplayMode` enum) and the handler routes accordingly: `TOAST` through `MessageToast`, `BOX` through `MessageBox`, `POPOVER` as a non-intrusive `Message` in the `MessageModel`.
 
-```typescript
-// builderOptions(): { type, displayMode, title? } from the playground model
-const { type, ...options } = this.builderOptions();
-this.getOwnerComponent()
-	.getMessageHandler()
-	.show({ type, text, ...options });
-```
+<<< ../../packages/demo-app/webapp/controller/Messaging.controller.ts#doc:messaging-show
 
-See: [`Messaging.controller.ts` lines 104-125](../../packages/demo-app/webapp/controller/Messaging.controller.ts#L104-L125).
+See: [`Messaging.controller.ts`](../../packages/demo-app/webapp/controller/Messaging.controller.ts).
 
 ## Recipe: convenience methods per severity
 
@@ -35,7 +29,7 @@ this.getOwnerComponent().getMessageHandler().showWarning(text);
 this.getOwnerComponent().getMessageHandler().showInfo(text);
 ```
 
-See: [`Messaging.controller.ts` lines 127-161](../../packages/demo-app/webapp/controller/Messaging.controller.ts#L127-L161).
+See: [`Messaging.controller.ts`](../../packages/demo-app/webapp/controller/Messaging.controller.ts).
 
 ## Recipe: persistent messages via `addMessage` / `clearMessages`
 
@@ -50,28 +44,15 @@ this.getOwnerComponent().getMessageHandler().addMessage({
 this.getOwnerComponent().getMessageHandler().clearMessages();
 ```
 
-See: [`Messaging.controller.ts` lines 163-174](../../packages/demo-app/webapp/controller/Messaging.controller.ts#L163-L174).
+See: [`Messaging.controller.ts`](../../packages/demo-app/webapp/controller/Messaging.controller.ts).
 
 ## Recipe: confirm with an index-based `onClose`
 
 `confirm()` takes an `actions` array of plain labels, an `emphasizedAction` index, and an `onClose` that receives the _index_ of the pressed action (not the label). Closing the dialog without pressing an action button (Esc, `InstanceManager.closeAllDialogs`, navigation) passes `-1`.
 
-```typescript
-this.getOwnerComponent()
-	.getMessageHandler()
-	.confirm({
-		text,
-		title,
-		actions: [proceed, cancel],
-		emphasizedAction: 0,
-		onClose: async (index) => {
-			const label = await this.text(`messaging.confirm.${Messaging.describeConfirmResult(index)}`);
-			MessageToast.show(label);
-		},
-	});
-```
+<<< ../../packages/demo-app/webapp/controller/Messaging.controller.ts#doc:messaging-confirm
 
-See: [`Messaging.controller.ts` lines 205-230](../../packages/demo-app/webapp/controller/Messaging.controller.ts#L205-L230).
+See: [`Messaging.controller.ts`](../../packages/demo-app/webapp/controller/Messaging.controller.ts).
 
 ## Known gotchas
 

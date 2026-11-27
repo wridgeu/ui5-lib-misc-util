@@ -12,39 +12,9 @@
 
 Items bind column/row coordinates, spans, state, `movable`, and `displaceable`. Container props (`columns`, `rows`, `cellWidth`, `cellHeight`, `gap`, `rotation`, `cornerShape`, `accent`, and the DnD toggles) all bind to a playground model so the demo's scenario presets can mutate them at runtime; a production app typically hard-codes most of these. The snippet leaves out `visible`, `ariaLabelledBy`, `headerTextAlign`, `showDebugGrid`, `resizeEnabled` and the drag and resize event hookups (see [Resize](#resize)), and the per-item `resizable`, `rotation` and `visible` bindings.
 
-```xml
-<cellgrid:CellGrid id="demoCellGrid"
-    columns="{playground>/columns}" rows="{playground>/rows}"
-    cellWidth="{playground>/cellWidth}" cellHeight="{playground>/cellHeight}"
-    width="{playground>/width}" height="{playground>/height}"
-    gap="{playground>/gap}"
-    rotation="{= parseInt(${playground>/rotation}) }"
-    cornerShape="{playground>/cornerShape}"
-    accent="{playground>/accent}"
-    title="{playground>/title}"
-    subtitle="{playground>/subtitle}"
-    dragDropEnabled="{playground>/dragDropEnabled}" dropSwapEnabled="{playground>/dropSwapEnabled}"
-    swapMode="{playground>/swapMode}"
-    dragDropAutoUpdate="{playground>/dragDropAutoUpdate}"
-    showSwapDestination="{playground>/showSwapDestination}"
-    placementMode="{playground>/placementMode}"
-    press=".onCellPress"
-    dropRequested=".onDropRequested"
-    drop=".onCellDrop"
-    rotateRequested=".onRotateRequested"
-    items="{cellgrid>/items}">
-    <cellgrid:CellGridItem
-        key="{cellgrid>key}"
-        column="{cellgrid>column}" row="{cellgrid>row}"
-        columnSpan="{cellgrid>columnSpan}" rowSpan="{cellgrid>rowSpan}"
-        title="{cellgrid>title}" subtitle="{cellgrid>subtitle}"
-        state="{cellgrid>state}"
-        movable="{cellgrid>movable}"
-        displaceable="{cellgrid>displaceable}" />
-</cellgrid:CellGrid>
-```
+<<< ../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml#doc:cellgrid-bound
 
-See: [`GridvisCellGrid.view.xml` lines 113-156](../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml#L113-L156).
+See: [`GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml).
 
 ## Recipe: outer shell header via properties or aggregation
 
@@ -77,21 +47,9 @@ Accessibility contract: [API reference § Outer shell header](../controls/cellgr
 
 When custom content via the `content` aggregation needs to react to the item's rotation (counter-rotate, swap layouts, adjust typography), bind `CustomData[key="rotation-aware"]` to the grid's rotation value and write a CSS rule against the resulting `data-rotation-aware` attribute. The library does not reflow content on rotation; this is the consumer-side pattern.
 
-```xml
-<cellgrid:CellGridItem key="dash-1" column="1" row="1" columnSpan="2" rowSpan="1" state="success">
-    <VBox>
-        <customData>
-            <core:CustomData key="rotation-aware"
-                value="{= ${playground>/rotationAwareContent} ? ${playground>/rotation} : 'none' }"
-                writeToDom="true" />
-        </customData>
-        <Title text="Dashboard" level="H6" />
-        <ProgressIndicator percentValue="72" displayValue="72%" state="Success" />
-    </VBox>
-</cellgrid:CellGridItem>
-```
+<<< ../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml#doc:cellgrid-rotation-content
 
-See: [`GridvisCellGrid.view.xml` lines 199-209](../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml#L199-L209).
+See: [`GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml).
 
 ## Recipe: `dropFilter` for position-based drop rules
 
@@ -99,14 +57,9 @@ See: [`GridvisCellGrid.view.xml` lines 199-209](../../packages/demo-app/webapp/v
 
 The demo's "No-drop: dropFilter (non-visual)" mode installs a filter that vetoes any target inside a static set of cells:
 
-```typescript
-const filter = (_draggedItem: CellGridItem, col: number, row: number) =>
-	!GridvisCellGrid.NO_DROP_CELLS.some((c) => c.col === col && c.row === row);
-(this.byId("demoCellGrid") as CellGrid).setDropFilter(filter);
-(this.byId("demoCellGridCustom") as CellGrid).setDropFilter(filter);
-```
+<<< ../../packages/demo-app/webapp/controller/GridvisCellGrid.controller.ts#doc:cellgrid-drop-filter
 
-See: [`GridvisCellGrid.controller.ts` lines 575-578](../../packages/demo-app/webapp/controller/GridvisCellGrid.controller.ts#L575-L578). The enclosing `applyNoDropMode` method at line 560 strips prior placeholders and handles the alternative "pinned placeholder" mode.
+See: [`GridvisCellGrid.controller.ts`](../../packages/demo-app/webapp/controller/GridvisCellGrid.controller.ts) (`applyNoDropMode`).
 
 ## Recipe: mute focus and hover
 
@@ -114,13 +67,9 @@ Warehouse and handheld scenarios often want the compartment / cell selection sta
 
 Both CellGrid instances bind a `CustomData` with `writeToDom` to the toggle, so the rule follows the model with no controller code:
 
-```xml
-<cellgrid:customData>
-    <core:CustomData key="mute-focus-hover" value="{= ${playground>/muteFocusHover} ? 'true' : 'false' }" writeToDom="true" />
-</cellgrid:customData>
-```
+<<< ../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml#doc:cellgrid-mute-customdata
 
-See: [`GridvisCellGrid.view.xml` lines 142-144](../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml#L142-L144).
+See: [`GridvisCellGrid.view.xml`](../../packages/demo-app/webapp/view/GridvisCellGrid.view.xml).
 
 `packages/demo-app/webapp/css/gridvis-states.css`:
 

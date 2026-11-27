@@ -2,7 +2,7 @@
 
 # gridvis/dynamicgrid
 
-> API reference below. For consumer recipes (minimal JSONModel binding, merge / unmerge through anchor items, custom CSS for domain states, `setProperty` vs. `setData` merge for topology changes) see [Recipes: gridvis/dynamicgrid](../recipes/gridvis-dynamicgrid.md).
+> Narrative guide & contracts below. Full generated API reference (properties, aggregations, associations, events, methods): [`DynamicGrid`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/gridvis/dynamicgrid/DynamicGrid) · [`DynamicGridItem`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/gridvis/dynamicgrid/DynamicGridItem) · [`GridEngine`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/gridvis/dynamicgrid/GridEngine). For consumer recipes (minimal JSONModel binding, merge / unmerge through anchor items, custom CSS for domain states, `setProperty` vs. `setData` merge for topology changes) see [Recipes: gridvis/dynamicgrid](../recipes/gridvis-dynamicgrid.md).
 
 Row/column-positioned grid of cells with adaptive space redistribution when cells are absent. Unlike CSS Grid, which sizes tracks globally for all rows and all columns at once, `DynamicGrid` redistributes vertical track space per-column and horizontal track space per-row. A missing cell in one column grows the remaining cells of that column only, leaving neighbouring columns unchanged. Each item carries `fillDirection` (`None` / `Row` / `Column`) and `fillScope` (`All` / `Neighbors`) hints that act as barriers and scoping rules for the redistribution passes.
 
@@ -43,57 +43,6 @@ The structured identifiers on each slot (`gridX`, `gridY`, `spanX`, `spanY`, `pr
   </gridvis:DynamicGrid>
 </mvc:View>
 ```
-
-## Control API: `DynamicGrid`
-
-| Property           | Type                  | Default  | Description                                                                                                                    |
-| ------------------ | --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `maxCols`          | `int`                 | `5`      | Maximum number of columns in the grid coordinate space.                                                                        |
-| `maxRows`          | `int`                 | `5`      | Maximum number of rows in the grid coordinate space.                                                                           |
-| `gap`              | `int`                 | `3`      | Gap between cells in pixels (baked into per-cell `calc()` insets by the renderer).                                             |
-| `width`            | `sap.ui.core.CSSSize` | `"100%"` | Overall control width.                                                                                                         |
-| `height`           | `sap.ui.core.CSSSize` | `"100%"` | Overall control height.                                                                                                        |
-| `showPlaceholders` | `boolean`             | `true`   | Render interactive placeholders for positions no present item's laid-out rect covers. Positions a neighbour absorbed get none. |
-| `placeholderClass` | `string`              | `""`     | Additional CSS class appended to each placeholder.                                                                             |
-
-| Event              | Parameters                       | Fires when                                                                                                                                                                                                                                                                                                           |
-| ------------------ | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `itemPress`        | `item`, `browserEvent`           | A `DynamicGridItem` cell is activated by a tap (also on non-focusable content such as label spans or `sap.m.Text`) or by Enter / Space, with or without Shift, Ctrl or Alt (read the modifier from `browserEvent`). Taps and keys inside nested focusable content (inputs, buttons, links) are left to that content. |
-| `placeholderPress` | `gridX`, `gridY`, `browserEvent` | A placeholder cell is activated via click or keyboard.                                                                                                                                                                                                                                                               |
-
-| Aggregation | Cardinality | Type                                                |
-| ----------- | ----------- | --------------------------------------------------- |
-| `items`     | `0..n`      | `ui5.misc.util.gridvis.dynamicgrid.DynamicGridItem` |
-
-| Association      | Type                             | Description                                                                                                                                                                  |
-| ---------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ariaLabelledBy` | `sap.ui.core.Control` (multiple) | Controls whose text is used as the accessible name for the grid root (emitted as `aria-labelledby`). The base hover-text surface comes from the standard `tooltip` property. |
-
-## Item API: `DynamicGridItem`
-
-| Property        | Type                                              | Default | Description                                                                                                                                                                              |
-| --------------- | ------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `gridX`         | `int`                                             | `1`     | 1-based column origin of the cell.                                                                                                                                                       |
-| `gridY`         | `int`                                             | `1`     | 1-based row origin of the cell.                                                                                                                                                          |
-| `spanX`         | `int`                                             | `1`     | Column span.                                                                                                                                                                             |
-| `spanY`         | `int`                                             | `1`     | Row span.                                                                                                                                                                                |
-| `present`       | `boolean`                                         | `true`  | Whether the cell occupies its slot. When `false`, the item's space is redistributed according to `fillDirection` / `fillScope`.                                                          |
-| `fillDirection` | `ui5.misc.util.gridvis.dynamicgrid.FillDirection` | `"Row"` | Redistribution hint: `"None"`, `"Row"`, `"Column"`.                                                                                                                                      |
-| `fillScope`     | `ui5.misc.util.gridvis.dynamicgrid.FillScope`     | `"All"` | Redistribution scope: `"All"` or `"Neighbors"`. Row-wide: one `"Neighbors"` gap switches its whole row to neighbours distribution, unless a `spanY > 1` cell sits in or crosses the row. |
-| `title`         | `string`                                          | `""`    | Primary label text.                                                                                                                                                                      |
-| `subtitle`      | `string`                                          | `""`    | Secondary label text.                                                                                                                                                                    |
-| `state`         | `string`                                          | `""`    | State class suffix (see [State styling contract](./contracts.md#state-styling-contract)).                                                                                                |
-| `customClass`   | `string`                                          | `""`    | Additional CSS class appended to the cell root.                                                                                                                                          |
-
-| Aggregation | Cardinality | Type                                        |
-| ----------- | ----------- | ------------------------------------------- |
-| `content`   | `0..n`      | `sap.ui.core.Control` (default aggregation) |
-
-Methods:
-
-- `getKey()`: returns the `"{gridX}-{gridY}"` cell key.
-- `static keyOfXY(x, y)`: returns the `"{x}-{y}"` cell key for raw coordinates (when no item is in hand).
-- `toEngineItem()`: snapshot of the element as a plain `EngineItem` consumed by `GridEngine`.
 
 ## Engine overview: Adaptive Track Redistribution (ATR)
 

@@ -1,9 +1,63 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, posix, relative, resolve } from "node:path";
+import { dirname, extname, posix, relative, resolve } from "node:path";
 
 const ROOT = resolve(process.cwd(), "..");
 const DOCS_DIR = resolve(ROOT, "docs");
 const GITHUB_BLOB = "https://github.com/wridgeu/ui5-lib-misc-util/blob/main/";
+const SITE_API_PREFIX = "https://wridgeu.github.io/ui5-lib-misc-util/next/api/";
+const SNIPPET_INCLUDE_RE = /^<<<\s+([^\s#]+)#([A-Za-z0-9:_-]+)(?:\s|$)/;
+
+const EXT_LANG: Record<string, string> = {
+	".ts": "ts",
+	".js": "js",
+	".mjs": "js",
+	".xml": "xml",
+	".json": "json",
+	".css": "css",
+	".less": "less",
+	".properties": "properties",
+};
+
+function extractRegion(
+	text: string,
+	regionId: string,
+): { found: boolean; closed: boolean; content: string } {
+	const escaped = regionId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	const startRe = new RegExp(
+		`^(?:\\s*//\\s*#region\\s+${escaped}\\s*|\\s*<!--\\s*#region\\s+${escaped}\\s*-->\\s*)$`,
+	);
+	const endRe = new RegExp(
+		`^(?:\\s*//\\s*#endregion\\s+${escaped}\\s*|\\s*<!--\\s*#endregion\\s+${escaped}\\s*-->\\s*)$`,
+	);
+	const lines = text.split(/\r?\n/);
+	let startLine = -1;
+	for (let i = 0; i < lines.length; i += 1) {
+		if (startLine === -1) {
+			if (startRe.test(lines[i])) startLine = i;
+		} else if (endRe.test(lines[i])) {
+			return { found: true, closed: true, content: lines.slice(startLine + 1, i).join("\n") };
+		}
+	}
+	return startLine !== -1
+		? { found: true, closed: false, content: "" }
+		: { found: false, closed: false, content: "" };
+}
+
+const REGION_MARKER_RE =
+	/^\s*(?:\/\/\s*#(?:end)?region\s+\S+\s*|<!--\s*#(?:end)?region\s+\S+\s*-->\s*)$/;
+
+function dedent(block: string): string {
+	const lines = block
+		.replace(/^\r?\n/, "")
+		.replace(/\r?\n\s*$/, "")
+		.split(/\r?\n/)
+		.filter((l) => !REGION_MARKER_RE.test(l));
+	const indents = lines
+		.filter((l) => l.trim().length > 0)
+		.map((l) => /^[\t ]*/.exec(l)?.[0].length ?? 0);
+	const minIndent = indents.length > 0 ? Math.min(...indents) : 0;
+	return lines.map((l) => l.slice(minIndent)).join("\n");
+}
 
 const MOUNTED_DIRS = [
 	"getting-started",
@@ -33,6 +87,10 @@ function collectDocs(dir: string, out: string[]): void {
 
 function rewriteLineLinks(line: string, fileDir: string): string {
 	return line.replace(/(?<!!)\[([^\]]+)\]\(([^)\s]+)\)/g, (full, label: string, target: string) => {
+		if (target.startsWith(SITE_API_PREFIX)) {
+			const apiSlug = target.slice(SITE_API_PREFIX.length);
+			return `[${label}](/api/${apiSlug})`;
+		}
 		if (
 			/^[a-z][a-z0-9+.-]*:\/\//i.test(target) ||
 			target.startsWith("#") ||
@@ -66,6 +124,22 @@ function rewriteLineLinks(line: string, fileDir: string): string {
 	});
 }
 
+function expandSnippetInclude(line: string, fileDir: string): string | null {
+	const match = SNIPPET_INCLUDE_RE.exec(line);
+	if (!match) return null;
+	const [, relTarget, regionId] = match;
+	const absTarget = resolve(fileDir, relTarget);
+	if (!existsSync(absTarget)) {
+		throw new Error(`Snippet target not found: ${relTarget} (from ${fileDir})`);
+	}
+	const region = extractRegion(readFileSync(absTarget, "utf8"), regionId);
+	if (!region.found || !region.closed) {
+		throw new Error(`Snippet region "${regionId}" not found or unclosed in ${relTarget}`);
+	}
+	const lang = EXT_LANG[extname(absTarget).toLowerCase()] ?? "";
+	return `\`\`\`${lang}\n${dedent(region.content)}\n\`\`\``;
+}
+
 function rewriteMarkdownLinks(md: string, absFile: string): string {
 	const fileDir = dirname(absFile);
 	let inFence = false;
@@ -76,7 +150,10 @@ function rewriteMarkdownLinks(md: string, absFile: string): string {
 				inFence = !inFence;
 				return line;
 			}
-			return inFence ? line : rewriteLineLinks(line, fileDir);
+			if (inFence) return line;
+			const expanded = expandSnippetInclude(line, fileDir);
+			if (expanded !== null) return expanded;
+			return rewriteLineLinks(line, fileDir);
 		})
 		.join("\n");
 }

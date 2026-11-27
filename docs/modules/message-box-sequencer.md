@@ -2,7 +2,7 @@
 
 # messageBoxSequencer
 
-> API reference below. For consumer recipes (batched queueing with a template, single-message queueing, per-box `MessageBox` options override) see [Recipes: messageBoxSequencer](../recipes/message-box-sequencer.md).
+> Narrative guide below. Full generated API reference: [`MessageBoxSequencer`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/messageBoxSequencer/MessageBoxSequencer). For consumer recipes (batched queueing with a template, single-message queueing, per-box `MessageBox` options override) see [Recipes: messageBoxSequencer](../recipes/message-box-sequencer.md).
 
 Ensures `MessageBox` dialogs are shown one at a time in FIFO order. While a MessageBox opened through this sequencer is still open, subsequent `handleMessage` calls are queued and shown one by one as each box closes. MessageBoxes opened elsewhere (`MessageBox.*` directly, `MessageHandler`) are not tracked.
 
