@@ -4,7 +4,7 @@ import type RenderManager from "sap/ui/core/RenderManager";
 import type DynamicGrid from "./DynamicGrid";
 import type DynamicGridItem from "./DynamicGridItem";
 import { MAX_GRID_CELLS, type EngineRect } from "./GridEngine";
-import { getStateText } from "../StateText";
+import { getStateText, normalizeBuiltInState } from "../StateText";
 
 const ROOT_CLASS = "ui5MiscUtilDynamicGrid";
 const CELL_CLASS = "ui5MiscUtilDynamicGridCell";
@@ -134,7 +134,7 @@ const DynamicGridRenderer = {
 		rm.openStart("div", item);
 		rm.class(CELL_CLASS);
 		const state = item.getState();
-		if (state) rm.class(`${CELL_CLASS}--${state}`);
+		if (state) rm.class(`${CELL_CLASS}--${normalizeBuiltInState(state)}`);
 		addClasses(rm, item.getCustomClass());
 		rm.attr("role", "listitem");
 		rm.attr("data-grid-key", `${item.getGridX()}-${item.getGridY()}`);

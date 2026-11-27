@@ -51,6 +51,21 @@ export type { default as CellGridDragResult } from "./CellGridDragResult";
 export type { default as DisplacementPlacement } from "./DisplacementPlacement";
 
 /**
+ * Canonical signature for the `dropFilter` property. The
+ * `@ui5/ts-interface-generator` emits `Function | null` from the
+ * `type: "function"` metadata and cannot refine it further, so consumers can
+ * type their predicate against this alias (e.g. `const fn: CellGridDropFilter = ...`).
+ */
+export type CellGridDropFilter = (
+	draggedItem: CellGridItem,
+	column: number,
+	row: number,
+	occupyingItems: CellGridItem[],
+	displacedPlacements: DisplacementPlacement[],
+	targetParent: CellGridItem | null,
+) => boolean;
+
+/**
  * Bridge type that lets the renderer call the control's private
  * helpers without an unsafe cast. Structurally checked against
  * `CellGrid._getRendererApi()` at compile time.
@@ -370,8 +385,8 @@ export default class CellGrid extends Control {
 			 * Predicate that restricts which grid positions accept a drop.
 			 * Called during drag indicator movement and before drop execution.
 			 *
-			 * Signature:
-			 * `(draggedItem, column, row, occupyingItems, displacedPlacements) => boolean`.
+			 * Signature (`CellGridDropFilter`):
+			 * `(draggedItem, column, row, occupyingItems, displacedPlacements, targetParent) => boolean`.
 			 * Returns true to allow or false to block. When blocked, the
 			 * indicator shows "Blocked". For mouse drops the dropRequested
 			 * event still fires with `action: "Blocked"`; a blocked keyboard
@@ -386,11 +401,9 @@ export default class CellGrid extends Control {
 			 * `column` and `row` are relative to the *destination frame*,
 			 * which with nesting enabled is not always the root grid: a
 			 * drop into a container's inner grid reports that container's
-			 * inner coordinates, so an inner `(2,1)` and a root `(2,1)` are
-			 * indistinguishable here. The filter is not told which frame it
-			 * is looking at, so a rule that depends on one (an edge-column
-			 * ban, a depth cap) belongs in `dropRequested`, whose payload
-			 * carries `targetParent` and `targetParentKey`.
+			 * inner coordinates. `targetParent` identifies that destination
+			 * frame: `null` for the root grid, or the container
+			 * `CellGridItem` for an inner grid.
 			 */
 			dropFilter: { type: "function", group: "Behavior", defaultValue: null },
 			/**
@@ -3464,24 +3477,17 @@ export default class CellGrid extends Control {
 		action: DropAction,
 		occupyingItems: CellGridItem[],
 		displacedPlacements: DisplacementPlacement[],
+		targetParent: CellGridItem | null,
 	): DropAction {
 		if (action === "Blocked") return "Blocked";
 		// The metadata declares `dropFilter` as `type: "function"`, so the
 		// generated `getDropFilter()` returns `Function | null` and cannot
 		// express the concrete signature. Narrow it here against the
 		// consumer-facing contract documented in JSDoc and README.
-		const filter = this.getDropFilter() as
-			| ((
-					draggedItem: CellGridItem,
-					column: number,
-					row: number,
-					occupyingItems: CellGridItem[],
-					displacedPlacements: DisplacementPlacement[],
-			  ) => boolean)
-			| null;
+		const filter = this.getDropFilter() as CellGridDropFilter | null;
 		if (
 			typeof filter === "function" &&
-			!filter(draggedItem, col, row, occupyingItems, displacedPlacements)
+			!filter(draggedItem, col, row, occupyingItems, displacedPlacements, targetParent)
 		) {
 			return "Blocked";
 		}
@@ -3605,6 +3611,7 @@ export default class CellGrid extends Control {
 			action,
 			collision.occupyingItems,
 			displacedPlacements,
+			targetParent,
 		);
 		if (action === "Blocked") displacedPlacements = [];
 

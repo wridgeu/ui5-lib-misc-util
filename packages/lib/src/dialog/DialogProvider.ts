@@ -25,15 +25,18 @@ export type CacheMode = "destroy" | "reuse";
 export type DependentTarget = "owner" | "control" | "none";
 
 /** Button shorthand for content-mode dialog shells. */
-export interface ContentButtonConfig {
+export interface ContentButtonConfig<
+	Overlay extends Dialog | ResponsivePopover = Dialog | ResponsivePopover,
+> {
 	/** Button label. Binding-parsed like `title`. */
 	text: string;
 	type?: ButtonType | keyof typeof ButtonType;
 	/**
-	 * Press handler. Receives the original `press` event and a `close` helper
-	 * that calls `provider.close()` on the owning provider.
+	 * Press handler. Receives the original `press` event, a `close` helper
+	 * that calls `provider.close()` on the owning provider, and the built
+	 * `overlay` shell (`Dialog` or `ResponsivePopover`).
 	 */
-	press?: (event: Event, close: () => void) => void;
+	press?: (event: Event, close: () => void, overlay: Overlay) => void;
 }
 
 interface BaseDialogOpenProperties {
@@ -119,10 +122,16 @@ interface BaseDialogOpenProperties {
 
 /** Properties for opening a fragment-based dialog. */
 export interface FragmentDialogOpenProperties extends BaseDialogOpenProperties {
-	/** Fragment name relative to component namespace + fragmentBasePath */
+	/** Fragment name relative to component namespace + fragmentBasePath (or fully qualified when `absoluteModuleNames` is `true`) */
 	fragmentName: string;
-	/** Controller name relative to component namespace + controllerBasePath (omit to use parent controller) */
+	/** Controller name relative to component namespace + controllerBasePath, or fully qualified when `absoluteModuleNames` is `true` (omit to use parent controller) */
 	controllerName?: string;
+	/**
+	 * When `true`, treat `fragmentName` and `controllerName` as fully qualified
+	 * UI5 module names without prepending the component namespace and base path.
+	 * Useful for loading shared fragments from another library or namespace.
+	 */
+	absoluteModuleNames?: boolean;
 	// Discriminator pins: fragment mode has no content-mode fields.
 	content?: never;
 	overlayType?: never;
@@ -149,6 +158,7 @@ interface ContentDialogOpenPropertiesBase<
 	// Discriminator pins: content mode has no fragment module fields.
 	fragmentName?: never;
 	controllerName?: never;
+	absoluteModuleNames?: never;
 	/**
 	 * Overlay content: a string, or a factory returning controls, a string, or
 	 * a Promise of either. The factory runs inside the owner component each
@@ -248,8 +258,8 @@ interface ContentDialogOpenPropertiesDialog extends ContentDialogOpenPropertiesB
 	/** Selects the overlay shell type. Omit or pass `"Dialog"` for a modal dialog. */
 	overlayType?: "Dialog";
 	state?: ValueState | keyof typeof ValueState;
-	beginButton?: ContentButtonConfig;
-	endButton?: ContentButtonConfig;
+	beginButton?: ContentButtonConfig<Dialog>;
+	endButton?: ContentButtonConfig<Dialog>;
 }
 
 /** Content mode for `sap.m.Popover`. No footer buttons or value state. */
@@ -268,8 +278,8 @@ interface ContentDialogOpenPropertiesResponsivePopover extends ContentDialogOpen
 	/** Control the popover opens by (`openBy()`). */
 	dockingControl: Control;
 	placement?: PlacementType | keyof typeof PlacementType;
-	beginButton?: ContentButtonConfig;
-	endButton?: ContentButtonConfig;
+	beginButton?: ContentButtonConfig<ResponsivePopover>;
+	endButton?: ContentButtonConfig<ResponsivePopover>;
 }
 
 /** Properties for opening a content-mode (programmatic) dialog. */
@@ -921,13 +931,24 @@ export default class DialogProvider extends EventProvider implements IDialogProv
 		});
 	}
 
-	private _buildButton(config: ContentButtonConfig): Button {
+	private _buildButton(
+		config: ContentButtonConfig<Dialog> | ContentButtonConfig<ResponsivePopover>,
+	): Button {
 		const { press } = config;
 		return new Button({
 			text: config.text,
 			type: config.type,
 			// Omit the key without a handler: `press: undefined` throws in applySettings.
-			...(press && { press: (event: Event) => press(event, () => this.close()) }),
+			...(press && {
+				press: (event: Event) => {
+					if (!this._dialog) return;
+					(press as (e: Event, close: () => void, overlay: OverlayControl) => void)(
+						event,
+						() => this.close(),
+						this._dialog,
+					);
+				},
+			}),
 		});
 	}
 

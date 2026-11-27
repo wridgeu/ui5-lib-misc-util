@@ -2,7 +2,7 @@ import type RenderManager from "sap/ui/core/RenderManager";
 import type Control from "sap/ui/core/Control";
 import LabelEnablement from "sap/ui/core/LabelEnablement";
 import Log from "sap/base/Log";
-import { getStateText } from "../StateText";
+import { getStateText, normalizeBuiltInState } from "../StateText";
 import { getA11yHints, type A11yHint } from "../A11yHints";
 import { toCssTextAlign } from "../TextAlign";
 import { resizeGrowthSigns, rotateCoordinates } from "./CellGridHelper";
@@ -458,7 +458,8 @@ const CellGridRenderer = {
 		const tooltip = item.getTooltip_AsString();
 		if (tooltip) rm.attr("title", tooltip);
 		rm.class("ui5MiscUtilCellGridCell");
-		if (item.getState()) rm.class(`ui5MiscUtilCellGridCell--${item.getState()}`);
+		const state = item.getState();
+		if (state) rm.class(`ui5MiscUtilCellGridCell--${normalizeBuiltInState(state)}`);
 		if (ctx.isSharp) rm.class("ui5MiscUtilCellGridCell--sharp");
 		if (!item.getMovable()) rm.class("ui5MiscUtilCellGridCell--immovable");
 		if (!item.getDisplaceable()) rm.class("ui5MiscUtilCellGridCell--nonDisplaceable");

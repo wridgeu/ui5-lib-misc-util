@@ -1,7 +1,16 @@
 import Log from "sap/base/Log";
 import DataType from "sap/ui/base/DataType";
 import Lib from "sap/ui/core/Lib";
-import "ui5/misc/util/library";
+import library, {
+	Accent,
+	CornerShape,
+	DropAction,
+	FillDirection,
+	FillScope,
+	PlacementMode,
+	StartCorner,
+	SwapMode,
+} from "ui5/misc/util/library";
 
 // Library-level cross-cutting tests: every gridvis enum the library claims
 // to register must be reachable via DataType lookup, accept its documented
@@ -82,6 +91,19 @@ QUnit.test("ui5.misc.util.gridvis.cellgrid.Rotation: registered numeric type", (
 	for (const v of [45, -90, 1, 360]) {
 		assert.notOk(t!.isValid(v), `Rotation rejects ${v}`);
 	}
+});
+
+QUnit.test("library.ts exposes typed named and default enum exports", (assert: Assert) => {
+	assert.strictEqual(library.StartCorner, StartCorner, "default.StartCorner matches named export");
+	assert.strictEqual(library.PlacementMode, PlacementMode, "default.PlacementMode matches named");
+	assert.strictEqual(library.SwapMode, SwapMode, "default.SwapMode matches named");
+	assert.strictEqual(library.FillDirection, FillDirection, "default.FillDirection matches named");
+	assert.strictEqual(library.FillScope, FillScope, "default.FillScope matches named");
+	assert.strictEqual(library.Accent, Accent, "default.Accent matches named");
+	assert.strictEqual(library.CornerShape, CornerShape, "default.CornerShape matches named");
+	assert.strictEqual(library.DropAction, DropAction, "default.DropAction matches named");
+	const topLeft: "TopLeft" = library.StartCorner.TopLeft;
+	assert.strictEqual(topLeft, "TopLeft", "enum members keep literal string types");
 });
 
 // Lib.init falls back to a sync load, with a warning, for every dependency

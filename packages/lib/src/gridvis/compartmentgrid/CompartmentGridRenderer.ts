@@ -4,7 +4,7 @@ import Renderer from "sap/ui/core/Renderer";
 import LabelEnablement from "sap/ui/core/LabelEnablement";
 import { TextDirection } from "sap/ui/core/library";
 import Log from "sap/base/Log";
-import { getStateText } from "../StateText";
+import { getStateText, normalizeBuiltInState } from "../StateText";
 import {
 	applySpanAnchorShift,
 	applyStartCorner,
@@ -297,7 +297,7 @@ const CompartmentGridRenderer = {
 			.attr("tabindex", "-1")
 			.accessibilityState(item, accState)
 			.class("ui5MiscUtilCompartmentGridItem");
-		if (state) rm.class(`ui5MiscUtilCompartmentGridItem--${state}`);
+		if (state) rm.class(`ui5MiscUtilCompartmentGridItem--${normalizeBuiltInState(state)}`);
 		if (isSelected) rm.class("ui5MiscUtilCompartmentGridItem--selected");
 		if (isSharp) rm.class("ui5MiscUtilCompartmentGridItem--sharp");
 		rm.style("grid-column", `${p.visualCol} / span ${p.columnSpan}`)

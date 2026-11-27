@@ -1,5 +1,5 @@
 import Control from "sap/ui/core/Control";
-import type { MetadataOptions } from "sap/ui/core/Element";
+import UI5Element, { type MetadataOptions } from "sap/ui/core/Element";
 import Localization from "sap/base/i18n/Localization";
 import Log from "sap/base/Log";
 import CompartmentGridRenderer from "./CompartmentGridRenderer";
@@ -265,19 +265,29 @@ export default class CompartmentGrid extends Control {
 	// Selection and events
 	// ------------------------------------------------------------------
 
+	private _itemFromElement(el: HTMLElement | null): CompartmentGridItem | null {
+		if (!el) return null;
+		const itemEl = el.closest("[data-compartmentgrid-key]") as HTMLElement | null;
+		if (!itemEl) return null;
+		const resolved = UI5Element.closestTo(itemEl);
+		if (
+			resolved?.isA<CompartmentGridItem>(
+				"ui5.misc.util.gridvis.compartmentgrid.CompartmentGridItem",
+			) &&
+			resolved.getParent() === this
+		) {
+			return resolved;
+		}
+		return null;
+	}
+
 	/**
 	 * Shared handler for click/tap/Enter/Space. Finds the item under the
 	 * event target, fires `itemPress` with the preventDefault-aware
 	 * payload, and updates `selectedKey` if the default is not prevented.
 	 */
 	private _activateItemFromEvent(event: jQuery.Event & MarkedEvent): void {
-		const target = event.target as HTMLElement | null;
-		if (!target) return;
-		const itemEl = target.closest("[data-compartmentgrid-key]") as HTMLElement | null;
-		if (!itemEl) return;
-		const key = itemEl.getAttribute("data-compartmentgrid-key") ?? "";
-		if (!key) return;
-		const item = this.getItems().find((s) => s.getKey() === key);
+		const item = this._itemFromElement(event.target as HTMLElement | null);
 		if (!item) return;
 		event.setMarked?.();
 		this._activateItem(item);
@@ -414,12 +424,7 @@ export default class CompartmentGrid extends Control {
 	// ------------------------------------------------------------------
 
 	private _findFocusedItem(): CompartmentGridItem | null {
-		const active = document.activeElement as HTMLElement | null;
-		if (!active) return null;
-		const itemEl = active.closest("[data-compartmentgrid-key]") as HTMLElement | null;
-		if (!itemEl) return null;
-		const key = itemEl.getAttribute("data-compartmentgrid-key") ?? "";
-		return this.getItems().find((s) => s.getKey() === key) ?? null;
+		return this._itemFromElement(document.activeElement as HTMLElement | null);
 	}
 
 	private _visualRect(item: CompartmentGridItem): {

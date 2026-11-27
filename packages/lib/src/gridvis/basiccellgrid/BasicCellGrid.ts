@@ -34,6 +34,19 @@ type MarkedEvent = {
 	setMarked?(key?: string): void;
 };
 
+/**
+ * Canonical signature for the `dropFilter` property. The
+ * `@ui5/ts-interface-generator` emits `Function | null` from the
+ * `type: "function"` metadata and cannot refine it further, so consumers can
+ * type their predicate against this alias (e.g. `const fn: BasicCellGridDropFilter = ...`).
+ */
+export type BasicCellGridDropFilter = (
+	draggedItem: BasicCellGridItem,
+	column: number,
+	row: number,
+	occupyingItems: BasicCellGridItem[],
+) => boolean;
+
 export type { default as BasicCellGridDragResult } from "./BasicCellGridDragResult";
 
 /**
@@ -820,7 +833,7 @@ export default class BasicCellGrid extends Control {
 			targetCol,
 			targetRow,
 		);
-		const filter = this.getDropFilter();
+		const filter = this.getDropFilter() as BasicCellGridDropFilter | null;
 		const filtered =
 			action !== "Blocked" &&
 			typeof filter === "function" &&

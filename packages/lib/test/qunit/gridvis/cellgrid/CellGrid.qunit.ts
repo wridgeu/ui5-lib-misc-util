@@ -2966,7 +2966,7 @@ QUnit.test(
 );
 
 QUnit.test(
-	"dropFilter is invoked with (draggedItem, column, row, occupyingItems, displacedPlacements)",
+	"dropFilter is invoked with (draggedItem, column, row, occupyingItems, displacedPlacements, targetParent)",
 	(assert: Assert) => {
 		const d = createItem({ key: "d", column: 1, row: 1 });
 		const calls: {
@@ -2975,6 +2975,7 @@ QUnit.test(
 			row: number;
 			occupyingItems: CellGridItem[];
 			displacedPlacements: DisplacementPlacement[];
+			targetParent: CellGridItem | null;
 		}[] = [];
 		swapModeCellGrid = createCellGrid({
 			columns: 4,
@@ -2987,8 +2988,9 @@ QUnit.test(
 				row: number,
 				occupyingItems: CellGridItem[],
 				displacedPlacements: DisplacementPlacement[],
+				targetParent: CellGridItem | null,
 			) => {
-				calls.push({ item, column, row, occupyingItems, displacedPlacements });
+				calls.push({ item, column, row, occupyingItems, displacedPlacements, targetParent });
 				return true;
 			},
 			items: [d],
@@ -3013,6 +3015,49 @@ QUnit.test(
 			[],
 			"Fifth arg is the displacedPlacements list (empty for a plain move)",
 		);
+		assert.strictEqual(calls[0].targetParent, null, "Sixth arg is null for root-frame drops");
+	},
+);
+
+QUnit.test(
+	"dropFilter receives targetParent container for inner-frame drops and can block them",
+	(assert: Assert) => {
+		const container = createItem({
+			key: "box",
+			column: 1,
+			row: 1,
+			innerColumns: 2,
+			innerRows: 2,
+		});
+		const item = createItem({ key: "i", column: 2, row: 1 });
+		let seenParent: CellGridItem | null | undefined;
+		swapModeCellGrid = createCellGrid({
+			columns: 3,
+			rows: 2,
+			dragDropEnabled: true,
+			dropFilter: (
+				_item: CellGridItem,
+				_column: number,
+				_row: number,
+				_occupying: CellGridItem[],
+				_displaced: DisplacementPlacement[],
+				targetParent: CellGridItem | null,
+			) => {
+				seenParent = targetParent;
+				return targetParent === null;
+			},
+			items: [container, item],
+		});
+
+		const inner = resolveDropInternals(swapModeCellGrid)._resolveDropAction(
+			item,
+			1,
+			1,
+			{ columnSpan: 1, rowSpan: 1 },
+			container,
+		);
+		assert.strictEqual(seenParent, container, "dropFilter receives container as targetParent");
+		assert.strictEqual(inner.action, "Blocked", "returning false for inner frame blocks the drop");
 	},
 );
 

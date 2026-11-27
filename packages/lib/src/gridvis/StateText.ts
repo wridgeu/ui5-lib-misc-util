@@ -8,13 +8,25 @@ const STATE_KEYS: Record<string, string> = {
 };
 
 /**
- * Screen-reader text for a cell `state`. The four built-in lowercase states
- * use library texts; consumer-defined states are returned verbatim.
- * The bundle is looked up per call so locale changes apply.
+ * Normalizes the four built-in `ValueState` names case-insensitively to
+ * lowercase; consumer-defined states are returned verbatim.
+ *
+ * @namespace ui5.misc.util.gridvis
+ */
+export function normalizeBuiltInState(state: string): string {
+	const lower = state.toLowerCase();
+	return Object.hasOwn(STATE_KEYS, lower) ? lower : state;
+}
+
+/**
+ * Screen-reader text for a cell `state`. Built-in states match
+ * case-insensitively against library texts; consumer-defined states are
+ * returned verbatim. Looked up per call so locale changes apply.
  *
  * @namespace ui5.misc.util.gridvis
  */
 export function getStateText(state: string): string {
-	const key = Object.hasOwn(STATE_KEYS, state) ? STATE_KEYS[state] : undefined;
+	const lower = state.toLowerCase();
+	const key = Object.hasOwn(STATE_KEYS, lower) ? STATE_KEYS[lower] : undefined;
 	return (key && Lib.getResourceBundleFor("ui5.misc.util")?.getText(key)) || state;
 }

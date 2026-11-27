@@ -2,7 +2,7 @@ import type RenderManager from "sap/ui/core/RenderManager";
 import type Control from "sap/ui/core/Control";
 import LabelEnablement from "sap/ui/core/LabelEnablement";
 import Log from "sap/base/Log";
-import { getStateText } from "../StateText";
+import { getStateText, normalizeBuiltInState } from "../StateText";
 import { getA11yHints, type A11yHint } from "../A11yHints";
 import { toCssTextAlign } from "../TextAlign";
 import type BasicCellGrid from "./BasicCellGrid";
@@ -336,8 +336,9 @@ const BasicCellGridRenderer = {
 				}),
 			})
 			.class("ui5MiscUtilBasicCellGridCell");
-		if (item.getState()) {
-			rm.class(`ui5MiscUtilBasicCellGridCell--${item.getState()}`);
+		const state = item.getState();
+		if (state) {
+			rm.class(`ui5MiscUtilBasicCellGridCell--${normalizeBuiltInState(state)}`);
 		}
 		if (isSharp) rm.class("ui5MiscUtilBasicCellGridCell--sharp");
 		if (!item.getMovable()) rm.class("ui5MiscUtilBasicCellGridCell--immovable");

@@ -1424,3 +1424,50 @@ QUnit.test(
 		t.destroy();
 	},
 );
+
+QUnit.test(
+	"items with empty key still fire itemPress on tap and support arrow-key navigation",
+	async (assert: Assert) => {
+		const first = new CompartmentGridItem({ logPos: 11, title: "First" });
+		const second = new CompartmentGridItem({ logPos: 12, title: "Second" });
+		const pressed: CompartmentGridItem[] = [];
+		const t = new CompartmentGrid({
+			columns: 2,
+			rows: 1,
+			items: [first, second],
+			itemPress: (e) => {
+				pressed.push(e.getParameter("item")!);
+			},
+		});
+		await placeAndRender(t);
+
+		const firstEl = first.getDomRef() as HTMLElement;
+		const secondEl = second.getDomRef() as HTMLElement;
+		t.ontap({ target: secondEl } as unknown as jQuery.Event);
+		assert.deepEqual(pressed, [second], "tap on empty-key item resolves exact item instance");
+
+		firstEl.focus();
+		keydown(firstEl, "ArrowRight");
+		assert.strictEqual(
+			document.activeElement,
+			secondEl,
+			"ArrowRight moves from first empty-key item to second",
+		);
+		t.destroy();
+	},
+);
+
+QUnit.test(
+	"PascalCase UI5 ValueState normalizes to lowercase built-in state modifier class",
+	async (assert: Assert) => {
+		const seg = new CompartmentGridItem({ key: "err", logPos: 11, state: "Error" });
+		const t = new CompartmentGrid({ columns: 1, rows: 1, items: [seg] });
+		await placeAndRender(t);
+		const el = seg.getDomRef() as HTMLElement;
+		assert.ok(
+			el.classList.contains("ui5MiscUtilCompartmentGridItem--error"),
+			'state="Error" emits built-in --error CSS class',
+		);
+		t.destroy();
+	},
+);

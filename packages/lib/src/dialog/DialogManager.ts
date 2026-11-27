@@ -115,7 +115,10 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 		this._ownerComponent = ownerComponent;
 		this._fragmentBasePath = options?.fragmentBasePath ?? "view/dialogs";
 		this._controllerBasePath = options?.controllerBasePath ?? "controller/dialogs";
-		this._componentNamespace = ownerComponent.getManifestEntry("/sap.app/id") as string;
+		this._componentNamespace =
+			(ownerComponent.getManifestEntry("/sap.app/id") as string | undefined) ||
+			ownerComponent.getMetadata?.().getComponentName?.() ||
+			"";
 	}
 
 	/**
@@ -184,7 +187,7 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 
 		const dialogProvider = new DialogProvider(
 			this._ownerComponent,
-			isContentProps(props)
+			isContentProps(props) || props.absoluteModuleNames
 				? props
 				: {
 						...props,
@@ -302,9 +305,7 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 
 	private _resolveModuleId(name: string, basePath: string): string {
 		const trimmedBase = basePath.replace(/^\/+|\/+$/g, "").replace(/\//g, ".");
-		return trimmedBase
-			? `${this._componentNamespace}.${trimmedBase}.${name}`
-			: `${this._componentNamespace}.${name}`;
+		return [this._componentNamespace, trimmedBase, name].filter(Boolean).join(".");
 	}
 
 	/**
@@ -325,8 +326,10 @@ export default class DialogManager extends BaseObject implements IDialogManager 
 // surface when they pull DialogManager: they do not need to dual-import from
 // DialogManager.ts and DialogProvider.ts for the common properties/contract.
 export type {
+	CacheMode,
 	ContentButtonConfig,
 	ContentDialogOpenProperties,
+	DependentTarget,
 	DialogOpenProperties,
 	FragmentDialogOpenProperties,
 	IDialogProvider,

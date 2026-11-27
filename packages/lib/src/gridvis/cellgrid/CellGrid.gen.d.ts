@@ -197,8 +197,8 @@ declare module "./CellGrid" {
          * Predicate that restricts which grid positions accept a drop.
         Called during drag indicator movement and before drop execution.
         
-        Signature:
-        `(draggedItem, column, row, occupyingItems, displacedPlacements) => boolean`.
+        Signature (`CellGridDropFilter`):
+        `(draggedItem, column, row, occupyingItems, displacedPlacements, targetParent) => boolean`.
         Returns true to allow or false to block. When blocked, the
         indicator shows "Blocked". For mouse drops the dropRequested
         event still fires with `action: "Blocked"`; a blocked keyboard
@@ -213,11 +213,9 @@ declare module "./CellGrid" {
         `column` and `row` are relative to the *destination frame*,
         which with nesting enabled is not always the root grid: a
         drop into a container's inner grid reports that container's
-        inner coordinates, so an inner `(2,1)` and a root `(2,1)` are
-        indistinguishable here. The filter is not told which frame it
-        is looking at, so a rule that depends on one (an edge-column
-        ban, a depth cap) belongs in `dropRequested`, whose payload
-        carries `targetParent` and `targetParentKey`.
+        inner coordinates. `targetParent` identifies that destination
+        frame: `null` for the root grid, or the container
+        `CellGridItem` for an inner grid.
          */
         dropFilter?: (Function | null) | PropertyBindingInfo | `{${string}}`;
 
@@ -1014,8 +1012,8 @@ declare module "./CellGrid" {
          * Predicate that restricts which grid positions accept a drop.
         Called during drag indicator movement and before drop execution.
         
-        Signature:
-        `(draggedItem, column, row, occupyingItems, displacedPlacements) => boolean`.
+        Signature (`CellGridDropFilter`):
+        `(draggedItem, column, row, occupyingItems, displacedPlacements, targetParent) => boolean`.
         Returns true to allow or false to block. When blocked, the
         indicator shows "Blocked". For mouse drops the dropRequested
         event still fires with `action: "Blocked"`; a blocked keyboard
@@ -1030,11 +1028,9 @@ declare module "./CellGrid" {
         `column` and `row` are relative to the *destination frame*,
         which with nesting enabled is not always the root grid: a
         drop into a container's inner grid reports that container's
-        inner coordinates, so an inner `(2,1)` and a root `(2,1)` are
-        indistinguishable here. The filter is not told which frame it
-        is looking at, so a rule that depends on one (an edge-column
-        ban, a depth cap) belongs in `dropRequested`, whose payload
-        carries `targetParent` and `targetParentKey`.
+        inner coordinates. `targetParent` identifies that destination
+        frame: `null` for the root grid, or the container
+        `CellGridItem` for an inner grid.
          *
          * @returns Value of property "dropFilter"
          */
@@ -1046,8 +1042,8 @@ declare module "./CellGrid" {
          * Predicate that restricts which grid positions accept a drop.
         Called during drag indicator movement and before drop execution.
         
-        Signature:
-        `(draggedItem, column, row, occupyingItems, displacedPlacements) => boolean`.
+        Signature (`CellGridDropFilter`):
+        `(draggedItem, column, row, occupyingItems, displacedPlacements, targetParent) => boolean`.
         Returns true to allow or false to block. When blocked, the
         indicator shows "Blocked". For mouse drops the dropRequested
         event still fires with `action: "Blocked"`; a blocked keyboard
@@ -1062,11 +1058,9 @@ declare module "./CellGrid" {
         `column` and `row` are relative to the *destination frame*,
         which with nesting enabled is not always the root grid: a
         drop into a container's inner grid reports that container's
-        inner coordinates, so an inner `(2,1)` and a root `(2,1)` are
-        indistinguishable here. The filter is not told which frame it
-        is looking at, so a rule that depends on one (an edge-column
-        ban, a depth cap) belongs in `dropRequested`, whose payload
-        carries `targetParent` and `targetParentKey`.
+        inner coordinates. `targetParent` identifies that destination
+        frame: `null` for the root grid, or the container
+        `CellGridItem` for an inner grid.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *

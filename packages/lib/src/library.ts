@@ -4,6 +4,66 @@ import "sap/ui/core/library"; // library dependency
 import "sap/m/library"; // library dependency
 import "sap/ui/layout/library"; // library dependency
 
+export const StartCorner = {
+	TopLeft: "TopLeft",
+	TopRight: "TopRight",
+	BottomLeft: "BottomLeft",
+	BottomRight: "BottomRight",
+} as const;
+
+export const PlacementMode = {
+	Strict: "Strict",
+	NearestFit: "NearestFit",
+} as const;
+
+export const SwapMode = {
+	Single: "Single",
+	Multi: "Multi",
+} as const;
+
+export const FillDirection = {
+	Row: "Row",
+	Column: "Column",
+	None: "None",
+} as const;
+
+export const FillScope = {
+	All: "All",
+	Neighbors: "Neighbors",
+} as const;
+
+export const Accent = {
+	Grey: "Grey",
+	Blue: "Blue",
+	Red: "Red",
+	White: "White",
+	None: "None",
+} as const;
+
+export const CornerShape = {
+	Rounded: "Rounded",
+	Sharp: "Sharp",
+} as const;
+
+export const DropAction = {
+	Move: "Move",
+	Swap: "Swap",
+	Nest: "Nest",
+	Unnest: "Unnest",
+	Blocked: "Blocked",
+} as const;
+
+export interface LibraryNamespace {
+	StartCorner: typeof StartCorner;
+	PlacementMode: typeof PlacementMode;
+	SwapMode: typeof SwapMode;
+	FillDirection: typeof FillDirection;
+	FillScope: typeof FillScope;
+	Accent: typeof Accent;
+	CornerShape: typeof CornerShape;
+	DropAction: typeof DropAction;
+}
+
 const thisLib = Lib.init({
 	apiVersion: 2,
 	name: "ui5.misc.util",
@@ -35,14 +95,8 @@ const thisLib = Lib.init({
 		"ui5.misc.util.gridvis.compartmentgrid.CompartmentGridItem",
 	],
 	noLibraryCSS: false,
-}) as Record<string, unknown>;
+}) as LibraryNamespace;
 
-const StartCorner = {
-	TopLeft: "TopLeft",
-	TopRight: "TopRight",
-	BottomLeft: "BottomLeft",
-	BottomRight: "BottomRight",
-};
 thisLib.StartCorner = StartCorner;
 DataType.registerEnum("ui5.misc.util.gridvis.compartmentgrid.StartCorner", StartCorner);
 
@@ -56,50 +110,24 @@ DataType.createType(
 	DataType.getType("int"),
 );
 
-const PlacementMode = {
-	Strict: "Strict",
-	NearestFit: "NearestFit",
-};
 thisLib.PlacementMode = PlacementMode;
 DataType.registerEnum("ui5.misc.util.gridvis.cellgrid.PlacementMode", PlacementMode);
 
-const SwapMode = {
-	Single: "Single",
-	Multi: "Multi",
-};
 thisLib.SwapMode = SwapMode;
 DataType.registerEnum("ui5.misc.util.gridvis.cellgrid.SwapMode", SwapMode);
 
-const FillDirection = {
-	Row: "Row",
-	Column: "Column",
-	None: "None",
-};
 thisLib.FillDirection = FillDirection;
 DataType.registerEnum("ui5.misc.util.gridvis.dynamicgrid.FillDirection", FillDirection);
 
-const FillScope = {
-	All: "All",
-	Neighbors: "Neighbors",
-};
 thisLib.FillScope = FillScope;
 DataType.registerEnum("ui5.misc.util.gridvis.dynamicgrid.FillScope", FillScope);
 
-const Accent = { Grey: "Grey", Blue: "Blue", Red: "Red", White: "White", None: "None" };
 thisLib.Accent = Accent;
 DataType.registerEnum("ui5.misc.util.gridvis.Accent", Accent);
 
-const CornerShape = { Rounded: "Rounded", Sharp: "Sharp" };
 thisLib.CornerShape = CornerShape;
 DataType.registerEnum("ui5.misc.util.gridvis.CornerShape", CornerShape);
 
-const DropAction = {
-	Move: "Move",
-	Swap: "Swap",
-	Nest: "Nest",
-	Unnest: "Unnest",
-	Blocked: "Blocked",
-};
 thisLib.DropAction = DropAction;
 DataType.registerEnum("ui5.misc.util.gridvis.DropAction", DropAction);
 

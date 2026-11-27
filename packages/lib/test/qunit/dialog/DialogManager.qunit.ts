@@ -1,4 +1,7 @@
-import DialogManager from "ui5/misc/util/dialog/DialogManager";
+import DialogManager, {
+	type CacheMode,
+	type DependentTarget,
+} from "ui5/misc/util/dialog/DialogManager";
 import DialogProvider, { type IDialogProvider } from "ui5/misc/util/dialog/DialogProvider";
 
 import type Component from "sap/ui/core/Component";
@@ -122,6 +125,60 @@ QUnit.test(
 			provider._controllerModuleId,
 			"com.example.myapp.controllers.MyController",
 			"Custom controller base path used",
+		);
+
+		manager.destroy();
+	},
+);
+
+QUnit.test(
+	"falls back to getMetadata().getComponentName() when /sap.app/id is absent",
+	(assert: Assert) => {
+		const mockComponent = {
+			getManifestEntry: () => undefined,
+			getMetadata: () => ({ getComponentName: () => "com.example.fallback" }),
+		} as unknown as Component;
+		const manager = new DialogManager(mockComponent);
+
+		assert.strictEqual(
+			internals(manager)._resolveModuleId("Confirm", "view/dialogs"),
+			"com.example.fallback.view.dialogs.Confirm",
+			"resolves namespace from component metadata when sap.app.id is absent",
+		);
+
+		manager.destroy();
+	},
+);
+
+QUnit.test(
+	"absoluteModuleNames passes fragmentName and controllerName through unmodified",
+	function (this: sinon.SinonSandbox, assert: Assert) {
+		this.stub(DialogProvider.prototype, "open").resolves();
+		const cacheMode: CacheMode = "destroy";
+		const dependentTarget: DependentTarget = "owner";
+		const manager = new DialogManager(makeMockComponent());
+
+		const provider = providerInternals(
+			manager.open({
+				id: "sharedDialog",
+				owner: makeMockOwner(),
+				fragmentName: "other.reuse.lib.view.SharedConfirm",
+				controllerName: "other.reuse.lib.controller.SharedConfirm",
+				absoluteModuleNames: true,
+				cacheMode,
+				dependentTarget,
+			}),
+		);
+
+		assert.strictEqual(
+			provider._dialogModuleId,
+			"other.reuse.lib.view.SharedConfirm",
+			"fragmentName kept verbatim",
+		);
+		assert.strictEqual(
+			provider._controllerModuleId,
+			"other.reuse.lib.controller.SharedConfirm",
+			"controllerName kept verbatim",
 		);
 
 		manager.destroy();

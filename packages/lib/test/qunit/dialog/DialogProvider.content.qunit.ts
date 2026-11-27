@@ -130,30 +130,39 @@ QUnit.test("configure(overlay) runs after build, before open", async (assert: As
 	view.destroy();
 });
 
-QUnit.test("beginButton.press close helper closes the dialog", async (assert: Assert) => {
-	const view = createOwnerView();
-	const provider = createProvider(view, {
-		beginButton: {
-			text: "OK",
-			press: (_event, close) => close(),
-		},
-	});
-	let beforeCloseCalls = 0;
-	provider.on("beforeClose", () => {
-		beforeCloseCalls += 1;
-	});
+QUnit.test(
+	"beginButton.press receives overlay shell and close helper closes the dialog",
+	async (assert: Assert) => {
+		const view = createOwnerView();
+		let seenOverlay: Dialog | undefined;
+		const provider = createProvider(view, {
+			overlayType: "Dialog",
+			beginButton: {
+				text: "OK",
+				press: (_event, close, overlay) => {
+					seenOverlay = overlay;
+					close();
+				},
+			},
+		});
+		let beforeCloseCalls = 0;
+		provider.on("beforeClose", () => {
+			beforeCloseCalls += 1;
+		});
 
-	await provider.open();
-	await nextUIUpdate();
+		await provider.open();
+		await nextUIUpdate();
 
-	const dialog = internals(provider)._dialog as Dialog;
-	const button = dialog.getBeginButton() as Button;
-	button.firePress();
-	assert.strictEqual(beforeCloseCalls, 1, "The close helper closed the dialog");
+		const dialog = internals(provider)._dialog as Dialog;
+		const button = dialog.getBeginButton() as Button;
+		button.firePress();
+		assert.strictEqual(seenOverlay, dialog, "press receives the built Dialog overlay as 3rd arg");
+		assert.strictEqual(beforeCloseCalls, 1, "The close helper closed the dialog");
 
-	provider.destroy();
-	view.destroy();
-});
+		provider.destroy();
+		view.destroy();
+	},
+);
 
 QUnit.test("endButton accepts press with no close call", async (assert: Assert) => {
 	const view = createOwnerView();
