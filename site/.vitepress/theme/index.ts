@@ -37,7 +37,15 @@ const SdkLayout = defineComponent({
 			if (w && hAttr) {
 				clone.setAttribute("viewBox", `0 0 ${w} ${hAttr}`);
 			}
-			clone.removeAttribute("style");
+			// Reset only layout/interaction styles mutated by enableZoom; keep pele's `--_*` CSS variables intact.
+			clone.style.width = "";
+			clone.style.height = "auto";
+			clone.style.maxWidth = "100%";
+			clone.style.margin = "";
+			clone.style.display = "";
+			clone.style.cursor = "";
+			clone.style.userSelect = "";
+			clone.style.touchAction = "";
 			fullscreenSvg.value = clone.outerHTML;
 		};
 
