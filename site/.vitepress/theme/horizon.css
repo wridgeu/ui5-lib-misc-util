@@ -194,12 +194,13 @@
 }
 
 .sdk-mermaid {
+	position: relative;
 	margin: 1.25rem 0;
 	padding: 1rem;
 	border: 1px solid var(--vp-c-border);
 	border-radius: 8px;
 	background: var(--vp-c-bg-soft);
-	overflow-x: auto;
+	overflow: hidden;
 	display: flex;
 	justify-content: center;
 	--pele-bg: var(--vp-c-bg-soft);
