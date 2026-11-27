@@ -90,6 +90,7 @@ sap.ui.define(["sap/m/MessageItem", "sap/m/MessagePopover", "sap/ui/core/Messagi
         quantity: 10
       }), "validation");
 
+      // #region doc:odata-attach-dispatcher
       // dedupe off: a repeated failed PATCH returns the same messages, and each
       // press must reopen the dialog.
       const handler = this.getOwnerComponent().getMessageHandler();
@@ -101,7 +102,9 @@ sap.ui.define(["sap/m/MessageItem", "sap/m/MessagePopover", "sap/ui/core/Messagi
         dedupe: false,
         dispatcher: messages => this._dispatchToDialog(messages)
       });
+      // #endregion doc:odata-attach-dispatcher
     },
+    // #region doc:odata-detach-dispatcher
     onExit: function _onExit() {
       const handler = this.getOwnerComponent().getMessageHandler();
       handler.detachFromModel(this._v4Dispatch);
@@ -109,6 +112,7 @@ sap.ui.define(["sap/m/MessageItem", "sap/m/MessagePopover", "sap/ui/core/Messagi
       this._v4Dispatch.destroy();
       this._v2Dispatch.destroy();
     },
+    // #endregion doc:odata-detach-dispatcher
     onV2HappyRead: async function _onV2HappyRead() {
       const v2 = this.getView().getModel("v2");
       const handler = this.getOwnerComponent().getMessageHandler();
@@ -184,6 +188,7 @@ sap.ui.define(["sap/m/MessageItem", "sap/m/MessagePopover", "sap/ui/core/Messagi
      * surfaces it through the standard display pipeline without going
      * through `MessageHandler.addMessage`'s i18n-key contract.
      */
+    // #region doc:odata-v2-layer-c
     onV2LayerC: function _onV2LayerC() {
       const v2 = this.getView().getModel("v2");
       v2.read(LAYER_C_KEY_V2, {
@@ -206,6 +211,7 @@ sap.ui.define(["sap/m/MessageItem", "sap/m/MessagePopover", "sap/ui/core/Messagi
         }
       });
     },
+    // #endregion doc:odata-v2-layer-c
     /**
      * Reads key 1000007, whose mock handler stamps a non-standard
      * `x-demo-messages` response header. The v2 model lists it in
@@ -214,6 +220,7 @@ sap.ui.define(["sap/m/MessageItem", "sap/m/MessagePopover", "sap/ui/core/Messagi
      * `Messaging.updateMessages` with v2 as processor, which the
      * attachToModel subscription surfaces like any other v2 message.
      */
+    // #region doc:odata-v2-custom-header
     onV2CustomHeader: function _onV2CustomHeader() {
       const v2 = this.getView().getModel("v2");
       v2.read(CUSTOM_HEADER_KEY_V2, {
@@ -224,6 +231,7 @@ sap.ui.define(["sap/m/MessageItem", "sap/m/MessagePopover", "sap/ui/core/Messagi
         }
       });
     },
+    // #endregion doc:odata-v2-custom-header
     // ---------------------------------------------------------------------------
     // Error scenarios (V4)
     // ---------------------------------------------------------------------------
@@ -267,6 +275,7 @@ sap.ui.define(["sap/m/MessageItem", "sap/m/MessagePopover", "sap/ui/core/Messagi
      * the V4 model as the MessageProcessor so `attachToModel` surfaces it
      * through the standard display pipeline.
      */
+    // #region doc:odata-v4-layer-c
     onV4LayerC: async function _onV4LayerC() {
       const v4 = this.getView().getModel("v4");
       const handler = this.getOwnerComponent().getMessageHandler();
@@ -294,6 +303,7 @@ sap.ui.define(["sap/m/MessageItem", "sap/m/MessagePopover", "sap/ui/core/Messagi
         });
       }
     },
+    // #endregion doc:odata-v4-layer-c
     // ---------------------------------------------------------------------------
     // Dispatcher → DialogManager
     // ---------------------------------------------------------------------------
@@ -331,6 +341,7 @@ sap.ui.define(["sap/m/MessageItem", "sap/m/MessagePopover", "sap/ui/core/Messagi
         binding.destroy();
       }
     },
+    // #region doc:odata-dispatch-dialog
     _dispatchToDialog: function _dispatchToDialog(messages) {
       const current = this._dispatchedModel.getProperty("/messages");
       const entries = messages.map(m => ({
@@ -356,6 +367,7 @@ sap.ui.define(["sap/m/MessageItem", "sap/m/MessagePopover", "sap/ui/core/Messagi
         this._dispatchedModel.setProperty("/messages", []);
       });
     },
+    // #endregion doc:odata-dispatch-dialog
     // ---------------------------------------------------------------------------
     // Popovers + nav
     // ---------------------------------------------------------------------------
@@ -388,6 +400,7 @@ sap.ui.define(["sap/m/MessageItem", "sap/m/MessagePopover", "sap/ui/core/Messagi
       return count > 0 ? String(count) : "";
     }
   });
+  // #region doc:odata-v2-header-parser
   /** The `x-demo-messages` header value (a JSON list) as Messages owned by `processor`. */
   function headerMessages(raw, processor) {
     if (!raw) return [];
@@ -406,6 +419,8 @@ sap.ui.define(["sap/m/MessageItem", "sap/m/MessagePopover", "sap/ui/core/Messagi
       persistent: false
     }));
   }
+  // #endregion doc:odata-v2-header-parser
+
   function mapSeverity(severity) {
     switch (severity) {
       case "error":

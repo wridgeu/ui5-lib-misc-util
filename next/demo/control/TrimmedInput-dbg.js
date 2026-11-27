@@ -4,6 +4,7 @@ sap.ui.define(["ui5/misc/util/scanner/ScannerInput", "ui5/misc/util/scanner/Scan
   function _interopRequireDefault(obj) {
     return obj && obj.__esModule && typeof obj.default !== "undefined" ? obj.default : obj;
   }
+  // #region doc:scanner-subclass
   const ScannerInput = _interopRequireDefault(__ScannerInput);
   const ScannerInputRenderer = _interopRequireDefault(__ScannerInputRenderer);
   /**
@@ -18,7 +19,7 @@ sap.ui.define(["ui5/misc/util/scanner/ScannerInput", "ui5/misc/util/scanner/Scan
     parse: function _parse(rawValue) {
       return rawValue.trim();
     }
-  });
+  }); // #endregion doc:scanner-subclass
   return TrimmedInput;
 });
 //# sourceMappingURL=TrimmedInput-dbg.js.map

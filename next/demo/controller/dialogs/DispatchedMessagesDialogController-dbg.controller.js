@@ -13,6 +13,7 @@ sap.ui.define(["sap/m/Dialog", "ui5/misc/util/dialog/AbstractDialogController"],
    *
    * @namespace demo.util.app.controller.dialogs
    */
+  // #region doc:dialog-abstract-controller
   const DispatchedMessagesDialogController = AbstractDialogController.extend("demo.util.app.controller.dialogs.DispatchedMessagesDialogController", {
     onData: function _onData(data) {
       const dialog = this.getRootControl(Dialog);
@@ -22,7 +23,7 @@ sap.ui.define(["sap/m/Dialog", "ui5/misc/util/dialog/AbstractDialogController"],
     onClose: function _onClose() {
       this.getRootControl(Dialog)?.close();
     }
-  });
+  }); // #endregion doc:dialog-abstract-controller
   return DispatchedMessagesDialogController;
 });
 //# sourceMappingURL=DispatchedMessagesDialogController-dbg.controller.js.map

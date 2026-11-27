@@ -80,11 +80,13 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/messageBoxSequencer
         }, 0)
       };
     },
+    // #region doc:sequencer-batch
     queueBatch: function _queueBatch(seq, count, template) {
       for (let i = 1; i <= count; i++) {
         seq.handleMessage(template.replaceAll("#index", String(i)), this.buildOptions());
       }
     },
+    // #endregion doc:sequencer-batch
     onQueueBatch: function _onQueueBatch() {
       const template = this.getTemplate();
       if (template === undefined) return;
@@ -96,10 +98,12 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "ui5/misc/util/messageBoxSequencer
     onQueueSingle: function _onQueueSingle() {
       const template = this.getTemplate();
       if (template === undefined) return;
+      // #region doc:sequencer-single
       const message = template.replaceAll("#index", "1");
       const seq = this.getOwnerComponent().getMessageBoxSequencer();
       seq.handleMessage(message, this.buildOptions());
       this.refreshQueueDepth();
+      // #endregion doc:sequencer-single
       this.logEvent(`Queued single message: "${message}"`);
     },
     onQueue: function _onQueue() {

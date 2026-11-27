@@ -30,11 +30,14 @@ sap.ui.define(["sap/m/Button", "sap/ui/core/Element", "sap/m/MessageToast", "ui5
         eventLog: ""
       });
       this.getView().setModel(model, "playground");
+
+      // #region doc:focus-observe-delegate
       this.getView().addEventDelegate({
         onfocusin: () => {
           this.onFocusChange();
         }
       });
+      // #endregion doc:focus-observe-delegate
     },
     text: function _text(key, ...args) {
       return this.bundle?.getText(key, args.length ? args : undefined) ?? key;
@@ -57,6 +60,7 @@ sap.ui.define(["sap/m/Button", "sap/ui/core/Element", "sap/m/MessageToast", "ui5
      * all, since UI5 1.120 delivers DOM pseudo-events as `jQuery.Event` whose
      * `srcControl` augmentation is runtime-only and not modeled in the types.
      */
+    // #region doc:focus-observe-handler
     onFocusChange: function _onFocusChange() {
       const model = this.playground();
       const active = Element.getActiveElement();
@@ -70,6 +74,8 @@ sap.ui.define(["sap/m/Button", "sap/ui/core/Element", "sap/m/MessageToast", "ui5
         }
       }
     },
+    // #endregion doc:focus-observe-handler
+    // #region doc:focus-set
     onSetFocus: function _onSetFocus() {
       const model = this.playground();
       const target = model.getProperty("/targetInput");
@@ -81,6 +87,7 @@ sap.ui.define(["sap/m/Button", "sap/ui/core/Element", "sap/m/MessageToast", "ui5
       this.showPending(target, delayMs);
       this.logEvent(this.text(delayMs > 0 ? "focus.logSetDelay" : "focus.logSet", target, delayMs));
     },
+    // #endregion doc:focus-set
     onForceToTarget: function _onForceToTarget() {
       const target = this.playground().getProperty("/targetInput");
       this.focusHandler.force(target);
@@ -93,6 +100,7 @@ sap.ui.define(["sap/m/Button", "sap/ui/core/Element", "sap/m/MessageToast", "ui5
       MessageToast.show(this.text("focus.toastQueue"));
       this.logEvent(this.text("focus.logQueue"));
     },
+    // #region doc:focus-force
     onForceFocus: function _onForceFocus() {
       this.focusHandler.set("input1", {
         delay: 1000
@@ -102,6 +110,7 @@ sap.ui.define(["sap/m/Button", "sap/ui/core/Element", "sap/m/MessageToast", "ui5
       MessageToast.show(this.text("focus.toastForce"));
       this.logEvent(this.text("focus.logForcePreempt"));
     },
+    // #endregion doc:focus-force
     onQueueThenClear: function _onQueueThenClear() {
       this.focusHandler.set("input1", {
         delay: 2000
@@ -164,6 +173,7 @@ sap.ui.define(["sap/m/Button", "sap/ui/core/Element", "sap/m/MessageToast", "ui5
       MessageToast.show(this.text("focus.toastCleared"));
       this.logEvent(this.text("focus.toastCleared"));
     },
+    // #region doc:focus-exit
     onExit: function _onExit() {
       this.timers.forEach(id => window.clearTimeout(id));
       this.focusHandler.destroy();

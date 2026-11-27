@@ -66,6 +66,7 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "demo/util/
       this._onRetryScheduled = this._handleRetryScheduled.bind(this);
       this._onRetryReset = this._handleRetryReset.bind(this);
       this._onRetryMaxAttemptsReached = this._handleRetryMaxAttemptsReached.bind(this);
+      // #region doc:ws-router-register
       // Bound action handlers for the router.
       this._onHello = hello => this._recordAction("recv", "HELLO", hello);
       this._onPong = data => this._recordAction("recv", "PONG", data);
@@ -84,6 +85,7 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "demo/util/
       this.wsRouter.registerAction("HELLO", Hello, this._onHello);
       this.wsRouter.registerAction("PONG", this._onPong);
       this.wsRouter.registerAction("ORDER_UPDATE_ACK", this._onOrderUpdateAck);
+      // #endregion doc:ws-router-register
 
       // Layer-1: every inbound frame appears in the raw frame log.
       // Router dispatch and this listener fire independently on the same
@@ -110,11 +112,13 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "demo/util/
       this.wsRouter.unregisterAction("PONG");
       this.wsRouter.unregisterAction("HELLO");
     },
+    // #region doc:ws-raw-message
     _handleMessage: function _handleMessage(event) {
       const data = event.getParameter("data");
       const pcpFields = event.getParameter("pcpFields");
       this._recordRaw("recv", data, pcpFields);
     },
+    // #endregion doc:ws-raw-message
     _handleOpen: function _handleOpen() {
       const model = this.getView().getModel("playground");
       // Ground truth for the connection mode is the service; the model's
@@ -240,6 +244,7 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "demo/util/
       this.logEvent("close()");
     },
     // ---- Layer-2 (router) actions ----
+    // #region doc:ws-router-send
     onPing: function _onPing() {
       this._sendAction("PING", {
         t: Date.now()
@@ -251,6 +256,7 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "demo/util/
         status: "CONF"
       });
     },
+    // #endregion doc:ws-router-send
     onForceServerClose: function _onForceServerClose() {
       this._sendAction("DISCONNECT");
     },
@@ -274,6 +280,7 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "demo/util/
       this._sendAction(action, data);
     },
     // ---- Layer-1 (raw transport) action ----
+    // #region doc:ws-raw-send
     onSendRaw: function _onSendRaw() {
       const model = this.getView().getModel("playground");
       const payload = model.getProperty("/rawPayload") ?? "";
@@ -291,6 +298,7 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "demo/util/
         this.logEvent(`raw send failed: ${err.message}`);
       }
     },
+    // #endregion doc:ws-raw-send
     _sendAction: function _sendAction(action, data) {
       this.wsRouter.sendAction(action, data);
       this._recordAction("send", action, data);

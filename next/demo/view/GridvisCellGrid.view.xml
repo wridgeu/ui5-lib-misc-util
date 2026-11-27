@@ -110,6 +110,7 @@
 				</HBox>
 
 				<HBox justifyContent="Center" width="100%">
+					<!-- #region doc:cellgrid-bound -->
 					<cellgrid:CellGrid id="demoCellGrid"
 						visible="{= ${playground>/activePreset} !== 'content'}"
 						ariaLabelledBy="cellGridIntroTitle"
@@ -139,9 +140,11 @@
 						resizeRequested=".onResizeRequestedLog"
 						resize=".onResizeLog"
 						items="{cellgrid>/items}">
+						<!-- #region doc:cellgrid-mute-customdata -->
 						<cellgrid:customData>
 							<core:CustomData key="mute-focus-hover" value="{= ${playground>/muteFocusHover} ? 'true' : 'false' }" writeToDom="true" />
 						</cellgrid:customData>
+						<!-- #endregion doc:cellgrid-mute-customdata -->
 						<cellgrid:CellGridItem
 							key="{cellgrid>key}"
 							column="{cellgrid>column}" row="{cellgrid>row}"
@@ -154,6 +157,7 @@
 							rotation="{cellgrid>rotation}"
 							visible="{cellgrid>visible}" />
 					</cellgrid:CellGrid>
+					<!-- #endregion doc:cellgrid-bound -->
 
 					<cellgrid:CellGrid id="demoCellGridCustom"
 						visible="{= ${playground>/activePreset} === 'content'}"
@@ -196,6 +200,7 @@
 							<Title text="HU-001" level="H4" />
 							<ObjectStatus state="Success" text="{i18n>basicCellGrid.readyToShip}" />
 						</cellgrid:header>
+						<!-- #region doc:cellgrid-rotation-content -->
 						<cellgrid:CellGridItem key="dash-1" column="1" row="1" columnSpan="2" rowSpan="1" state="success">
 							<VBox>
 								<customData>
@@ -207,6 +212,7 @@
 								<ProgressIndicator percentValue="72" displayValue="72%" state="Success" />
 							</VBox>
 						</cellgrid:CellGridItem>
+						<!-- #endregion doc:cellgrid-rotation-content -->
 						<cellgrid:CellGridItem key="action-1" column="3" row="1" columnSpan="1" rowSpan="1" state="">
 							<VBox>
 								<customData>

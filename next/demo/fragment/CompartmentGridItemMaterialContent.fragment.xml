@@ -4,6 +4,7 @@
 		bottom-right on the SLED baseline. Texts truncate to one line; widen the
 		item (columnSpan) to show more.
 	-->
+	<!-- #region doc:compartmentgrid-four-corner -->
 	<FlexBox direction="Column" justifyContent="SpaceBetween" height="100%" renderType="Bare" class="sapUiTinyMargin">
 		<VBox renderType="Bare">
 			<Label text="{ewm>matnr}" design="Bold" />
@@ -17,4 +18,5 @@
 			<ObjectNumber number="{ewm>quantity}" unit="{ewm>uom}" />
 		</HBox>
 	</FlexBox>
+	<!-- #endregion doc:compartmentgrid-four-corner -->
 </core:FragmentDefinition>

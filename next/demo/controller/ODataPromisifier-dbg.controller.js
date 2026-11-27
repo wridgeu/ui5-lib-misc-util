@@ -11,6 +11,7 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/core/library", "sap/ui/model/Filter
   const DEMO_ORDER = "1000001";
   const DEMO_CREATED_ORDER = "9999999";
 
+  // #region doc:odata-v4-constants
   /** Schema namespace of the V4 service, for the qualified name in _confirmTask. */
   const NS = "com.sap.gateway.srvd_a2x.api_warehouseorder.v0001";
   const V4_ORDER = {
@@ -23,14 +24,18 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/core/library", "sap/ui/model/Filter
   const V4_ORDER_SELECT = {
     $select: "Warehouse,WarehouseOrder,WarehouseOrderStatus"
   };
+  // #endregion doc:odata-v4-constants
 
+  // #region doc:odata-zod-schema
   /** The V2 and V4 order fields the demo relies on; other properties pass through. */
   const WarehouseOrder = z.looseObject({
     Warehouse: z.string(),
     WarehouseOrder: z.string(),
     WarehouseOrderStatus: z.string()
   });
+  // #endregion doc:odata-zod-schema
 
+  // #region doc:odata-v4-task-schema
   /** The V4 `WarehouseTask` fields the demo relies on; other properties pass through. */
   const V4Task = z.looseObject({
     Warehouse: z.string(),
@@ -38,12 +43,15 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/core/library", "sap/ui/model/Filter
     WarehouseOrder: z.string(),
     WarehouseTaskStatus: z.string()
   });
+  // #endregion doc:odata-v4-task-schema
 
+  // #region doc:odata-require-array
   /** A function parser: returns the value or throws, here to demand a collection. */
   function requireArray(value) {
     if (!Array.isArray(value)) throw new Error("Expected a list of tasks");
     return value;
   }
+  // #endregion doc:odata-require-array
   /**
    * @namespace demo.util.app.controller
    */
@@ -110,6 +118,7 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/core/library", "sap/ui/model/Filter
         parse: WarehouseOrder
       }));
     },
+    // #region doc:odata-v2-lock
     onV2Lock: async function _onV2Lock() {
       await this._run("LockWarehouseOrder", () => this._odata.callFunction("/LockWarehouseOrder", {
         httpMethod: HTTPMethod.POST,
@@ -119,6 +128,7 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/core/library", "sap/ui/model/Filter
         }
       }));
     },
+    // #endregion doc:odata-v2-lock
     onV2Unlock: async function _onV2Unlock() {
       await this._run("UnlockWarehouseOrder", () => this._odata.callFunction("/UnlockWarehouseOrder", {
         httpMethod: HTTPMethod.POST,
@@ -139,6 +149,7 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/core/library", "sap/ui/model/Filter
         }
       }));
     },
+    // #region doc:odata-v2-confirm-locked
     onV2ConfirmLocked: async function _onV2ConfirmLocked() {
       await this._run("ConfirmWarehouseTaskProduct (locked)", () => this._odata.callFunction("/ConfirmWarehouseTaskProduct", {
         httpMethod: HTTPMethod.POST,
@@ -150,6 +161,8 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/core/library", "sap/ui/model/Filter
         }
       }));
     },
+    // #endregion doc:odata-v2-confirm-locked
+    // #region doc:odata-v4-reads
     onV4Read: async function _onV4Read() {
       await this._run("V4 requestObject", () => this._odataV4.requestObject(V4_ORDER, {
         parameters: V4_ORDER_SELECT,
@@ -176,6 +189,7 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/core/library", "sap/ui/model/Filter
         })
       }));
     },
+    // #endregion doc:odata-v4-reads
     onV4ReadIncompleteKey: async function _onV4ReadIncompleteKey() {
       await this._run("V4 requestObject (incomplete key)", () => this._odataV4.requestObject({
         entitySet: "WarehouseOrder",
@@ -187,6 +201,7 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/core/library", "sap/ui/model/Filter
     onV4InvokeUnknown: async function _onV4InvokeUnknown() {
       await this._run("V4 invoke (unknown operation)", () => this._odataV4.invoke("NoSuchOperation"));
     },
+    // #region doc:odata-v4-list
     onV4ListTasks: async function _onV4ListTasks() {
       await this._run("V4 requestList", () => this._odataV4.requestList("/WarehouseTask", {
         filters: new Filter("WarehouseOrder", FilterOperator.EQ, "1000002"),
@@ -198,6 +213,7 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/core/library", "sap/ui/model/Filter
         parse: requireArray
       }));
     },
+    // #endregion doc:odata-v4-list
     onCopyResult: async function _onCopyResult() {
       const model = this.getView().getModel("result");
       const bundle = await this.getResourceBundle();
@@ -211,6 +227,7 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/core/library", "sap/ui/model/Filter
       MessageToast.show(text);
       this.announce(text, InvisibleMessageMode.Polite);
     },
+    // #region doc:odata-v4-lock-unlock
     onV4Lock: async function _onV4Lock() {
       await this._run("V4 LockWarehouseOrder", () => this._odataV4.invoke("LockWarehouseOrder", {
         entity: V4_ORDER,
@@ -223,9 +240,13 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/core/library", "sap/ui/model/Filter
         parse: WarehouseOrder
       }));
     },
+    // #endregion doc:odata-v4-lock-unlock
+    // #region doc:odata-v4-confirm
     onV4Confirm: async function _onV4Confirm() {
       await this._run("V4 ConfirmWarehouseTaskProduct", () => this._confirmTask("2000001"));
     },
+    // #endregion doc:odata-v4-confirm
+    // #region doc:odata-v4-batch
     onV4ConfirmBatch: async function _onV4ConfirmBatch() {
       await this._run("V4 submitBatch confirmBatch", async () => {
         // 2000011 belongs to the locked order 1000091, so the changeset fails.
@@ -234,6 +255,8 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/core/library", "sap/ui/model/Filter
         return Promise.all(calls);
       });
     },
+    // #endregion doc:odata-v4-batch
+    // #region doc:odata-v4-confirm-helper
     _confirmTask: function _confirmTask(task, groupId) {
       return this._odataV4.invoke(NS + ".ConfirmWarehouseTaskProduct", {
         entity: {
@@ -251,7 +274,9 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/core/library", "sap/ui/model/Filter
         parse: V4Task
       });
     },
-    /** The V2 key path of a demo order, built by the model's `createKey`. */_orderKey: function _orderKey(order) {
+    // #endregion doc:odata-v4-confirm-helper
+    /** The V2 key path of a demo order, built by the model's `createKey`. */
+    _orderKey: function _orderKey(order) {
       return this._odata.createKey("/WarehouseOrderSet", {
         Warehouse: "1710",
         WarehouseOrder: order

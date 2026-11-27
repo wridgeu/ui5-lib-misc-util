@@ -15,6 +15,7 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/model/json/JSONModel", "./BaseContr
   const GridvisCompartmentGrid = BaseController.extend("demo.util.app.controller.GridvisCompartmentGrid", {
     constructor: function constructor() {
       BaseController.prototype.constructor.apply(this, arguments);
+      // #endregion doc:compartmentgrid-item-press
       this._ewmItems = [{
         huident: "HU-A1",
         logPos: 11,
@@ -125,6 +126,7 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/model/json/JSONModel", "./BaseContr
     /** The newest entry of the newline-separated event log. */formatLastEvent: function _formatLastEvent(log) {
       return log?.split("\n", 1)[0] ?? "";
     },
+    // #region doc:compartmentgrid-item-press
     onItemPress: function _onItemPress(event) {
       const key = event.getParameter("key");
       const item = event.getParameter("item");

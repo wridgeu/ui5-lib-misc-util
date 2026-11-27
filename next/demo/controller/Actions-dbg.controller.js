@@ -25,6 +25,7 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "ui5/misc/u
       BaseController.prototype.constructor.apply(this, arguments);
       this.timers = [];
     },
+    // #region doc:actions-lifecycle
     onInit: function _onInit() {
       this.packing = new JSONModel({
         ...initialPackingState
@@ -69,6 +70,7 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "ui5/misc/u
       if (!message) return;
       this.announce(message, result === "failed" ? InvisibleMessageMode.Assertive : InvisibleMessageMode.Polite);
     },
+    // #endregion doc:actions-lifecycle
     /**
      * The scenario controls write the `packing` model two-way; pass the new state on. They bypass
      * `execute()`, so the view disables them while an action runs (`actions>/busy`).
@@ -90,6 +92,7 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "ui5/misc/u
       });
       this.sync();
     },
+    // #region doc:actions-run
     run: async function _run(action) {
       await this.wait(LATENCY_MS);
       if (this.demo.getProperty("/simulateFailure")) {
@@ -107,6 +110,7 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "ui5/misc/u
     /** Here the state is simply the `packing` model's data, passed on unchanged. */sync: function _sync() {
       this.actions.setState(this.state());
     },
+    // #endregion doc:actions-run
     state: function _state() {
       return this.packing.getData();
     },

@@ -70,6 +70,7 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/core/message/Message", "sap/ui/core
     },
     onShowCustomMessage: function _onShowCustomMessage() {
       const text = this.playground().getProperty("/messageText");
+      // #region doc:messaging-show
       const {
         type,
         ...options
@@ -79,6 +80,7 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/core/message/Message", "sap/ui/core
         text,
         ...options
       });
+      // #endregion doc:messaging-show
       this.logEvent(`show(${JSON.stringify({
         type,
         text,
@@ -153,6 +155,7 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/core/message/Message", "sap/ui/core
     },
     onConfirm: async function _onConfirm() {
       const [text, title, proceed, cancel] = await Promise.all([this.text("messaging.confirmText"), this.text("messaging.confirmTitle"), this.text("messaging.confirmProceed"), this.text("messaging.confirmCancel")]);
+      // #region doc:messaging-confirm
       this.getOwnerComponent().getMessageHandler().confirm({
         text,
         title,
@@ -164,6 +167,7 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/core/message/Message", "sap/ui/core
           this.logEvent(`confirm onClose(index=${index}) - ${label}`);
         }
       });
+      // #endregion doc:messaging-confirm
       this.logEvent(`confirm({ text: ${JSON.stringify(text)}, actions: [${JSON.stringify(proceed)}, ${JSON.stringify(cancel)}] })`);
     },
     onHandleHttpError: function _onHandleHttpError() {

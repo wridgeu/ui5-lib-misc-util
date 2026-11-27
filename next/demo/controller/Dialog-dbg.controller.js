@@ -5,7 +5,7 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "./BaseCont
     return obj && obj.__esModule && typeof obj.default !== "undefined" ? obj.default : obj;
   }
   const InvisibleMessageMode = sap_ui_core_library["InvisibleMessageMode"];
-  const BaseController = _interopRequireDefault(__BaseController);
+  const BaseController = _interopRequireDefault(__BaseController); // #region doc:dialog-config
   const DIALOGS = {
     SAMPLE: {
       fragmentName: "SampleDialog",
@@ -25,6 +25,7 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "./BaseCont
       fragmentName: "SimpleConfirm"
     }
   };
+  // #endregion doc:dialog-config
 
   /**
    * @namespace demo.util.app.controller
@@ -87,6 +88,8 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "./BaseCont
       const cacheMode = model.getProperty("/cacheMode");
       const id = `sampleDlg-${cacheMode}`;
       this.openCount += 1;
+
+      // #region doc:dialog-open
       const provider = this.getOwnerComponent().getDialogManager().open({
         id,
         owner: this.getView(),
@@ -110,6 +113,7 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "./BaseCont
           this.sampleProvider = undefined;
         }
       });
+      // #endregion doc:dialog-open
       this.sampleProvider = provider;
       return provider;
     },
@@ -181,6 +185,8 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "./BaseCont
     },
     onOpenStackedDialogs: function _onOpenStackedDialogs() {
       this.logEvent("Opening outer dialog...");
+
+      // #region doc:dialog-stacked
       this.getOwnerComponent().getDialogManager().open({
         id: "stackedOuter",
         owner: this.getView(),
@@ -194,6 +200,7 @@ sap.ui.define(["sap/ui/core/library", "sap/ui/model/json/JSONModel", "./BaseCont
         }).on("afterClose", () => this.logEvent(this.t("dialog.log.innerClosed")));
         this.logEvent("Inner dialog opened (press Escape to close top-down)");
       }).onPersistent("CLOSE_LATEST", () => this.closeLatest()).on("afterClose", () => this.logEvent(this.t("dialog.log.outerClosed")));
+      // #endregion doc:dialog-stacked
     },
     closeLatest: function _closeLatest() {
       try {

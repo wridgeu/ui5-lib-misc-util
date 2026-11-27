@@ -24,6 +24,7 @@ sap.ui.define(["ui5/misc/util/actions/ActionState", "ui5/misc/util/actions/State
   };
 
   /** Which step accepts which action. Conditions on data (weight, counts) live in the rules. */
+  // #region doc:actions-machine
   const packingMachine = {
     noHu: {
       openHu: "packing"
@@ -41,6 +42,8 @@ sap.ui.define(["ui5/misc/util/actions/ActionState", "ui5/misc/util/actions/State
   function inStep(action, reason) {
     return s => can(packingMachine, s.step, action) ? enabled() : disabled(reason);
   }
+  // #endregion doc:actions-machine
+
   const itemsLeft = s => s.itemsOpen > 0 ? enabled() : disabled("actions.reason.deliveryPacked");
   const packingRules = {
     openHu: all(inStep("openHu", "actions.reason.huAlreadyOpen"), itemsLeft),

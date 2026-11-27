@@ -327,9 +327,11 @@ sap.ui.define(["sap/m/MessageToast", "sap/ui/model/json/JSONModel", "../model/si
         cellGridModel.setProperty("/items", stripped);
       }
       if (mode === "filter") {
+        // #region doc:cellgrid-drop-filter
         const filter = (_draggedItem, col, row) => !GridvisCellGrid.NO_DROP_CELLS.some(c => c.col === col && c.row === row);
         this.byId("demoCellGrid").setDropFilter(filter);
         this.byId("demoCellGridCustom").setDropFilter(filter);
+        // #endregion doc:cellgrid-drop-filter
         if (verbose) this.logEvent("No-drop: dropFilter set (non-visual)");
         return;
       }

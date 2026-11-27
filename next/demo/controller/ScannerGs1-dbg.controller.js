@@ -105,6 +105,7 @@ sap.ui.define(["demo/util/app/thirdparty/gs1-barcode-parser-mod2", "sap/ui/model
       // Presets bypass Enter, so apply the parser here to show value vs rawValue.
       this._decode(rawValue, scanner.getParser()?.(rawValue) ?? rawValue);
     },
+    // #region doc:scanner-gs1-decode
     _decode: function _decode(rawValue, value = rawValue) {
       const model = this.getView().getModel("result");
       if (rawValue === "") {

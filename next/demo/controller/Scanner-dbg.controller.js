@@ -32,6 +32,7 @@ sap.ui.define(["ui5/misc/util/scanner/parsers", "sap/ui/model/json/JSONModel", "
   const Scanner = BaseController.extend("demo.util.app.controller.Scanner", {
     constructor: function constructor() {
       BaseController.prototype.constructor.apply(this, arguments);
+      // #endregion doc:scanner-parse-digits
       /** Pads the extracted digits to eight characters. */
       this.onParsePadded = compose(digitsOnly, digits => padLeadingZeros(digits, 8));
       this.formatVisible = visibleWhitespace;
@@ -40,6 +41,7 @@ sap.ui.define(["ui5/misc/util/scanner/parsers", "sap/ui/model/json/JSONModel", "
        * leading zeros. Demonstrates composing library helpers with an
        * inline consumer-defined step.
        */
+      // #region doc:scanner-compose
       this.onParseDigitsThenStrip = compose(digitsOnly, stripLeadingZeros);
     },
     onInit: function _onInit() {
@@ -48,6 +50,7 @@ sap.ui.define(["ui5/misc/util/scanner/parsers", "sap/ui/model/json/JSONModel", "
       });
       this.getView().setModel(model, "scannerLog");
     },
+    // #region doc:scanner-parse-digits
     onParseDigits: function _onParseDigits(rawValue) {
       return digitsOnly(rawValue);
     },
@@ -66,6 +69,8 @@ sap.ui.define(["ui5/misc/util/scanner/parsers", "sap/ui/model/json/JSONModel", "
     onOpenGs1: function _onOpenGs() {
       this.getRouter().navTo("scannerGs1");
     },
+    // #endregion doc:scanner-compose
+    // #region doc:scanner-submit
     onSubmit: function _onSubmit(event) {
       const source = event.getSource();
       const entry = {
@@ -79,6 +84,7 @@ sap.ui.define(["ui5/misc/util/scanner/parsers", "sap/ui/model/json/JSONModel", "
       // Arrays go through setProperty: setData(..., true) cannot shrink them.
       model.setProperty("/entries", [entry, ...current]);
     },
+    // #endregion doc:scanner-submit
     onClearLog: function _onClearLog() {
       const model = this.getView().getModel("scannerLog");
       model.setProperty("/entries", []);
