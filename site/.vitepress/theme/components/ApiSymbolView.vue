@@ -183,6 +183,14 @@ const resolvedRecipeHref = computed(() => (props.recipeLink ? withBase(props.rec
 function formatDefault(val: unknown): string {
 	return val === undefined ? "—" : JSON.stringify(val);
 }
+
+function formatJSDoc(text: string | undefined): string {
+	if (!text) return "";
+	return text.replace(
+		/\{@link\s+([^}|\s]+)(?:[\s|]+([^}]+))?\}/g,
+		(_m, target: string, label?: string) => (label ?? target).trim(),
+	);
+}
 </script>
 
 <template>
@@ -190,7 +198,7 @@ function formatDefault(val: unknown): string {
 		<div class="sdk-header">
 			<div class="sdk-fqn">{{ headerFqn }}</div>
 			<h1>{{ title }}</h1>
-			<p v-if="headerSummary">{{ headerSummary }}</p>
+			<p v-if="headerSummary">{{ formatJSDoc(headerSummary) }}</p>
 			<div class="sdk-badges">
 				<span class="sdk-badge sdk-badge--kind">{{ headerKind }}</span>
 				<span v-if="headerSince" class="sdk-badge sdk-badge--since">Since {{ headerSince }}</span>
@@ -220,7 +228,9 @@ function formatDefault(val: unknown): string {
 		</div>
 
 		<section v-if="activeTab === 'overview'">
-			<p v-if="defaultSymbol?.description" class="sdk-prose">{{ defaultSymbol.description }}</p>
+			<p v-if="defaultSymbol?.description" class="sdk-prose">
+				{{ formatJSDoc(defaultSymbol.description) }}
+			</p>
 			<h3>Import</h3>
 			<pre><code>{{ importSnippet }}</code></pre>
 			<p v-if="resolvedRecipeHref">
@@ -238,7 +248,7 @@ function formatDefault(val: unknown): string {
 				class="sdk-member-card"
 			>
 				<code class="sdk-code">new {{ title }}{{ ctor.signature }}</code>
-				<p v-if="ctor.summary" class="sdk-mt-sm">{{ ctor.summary }}</p>
+				<p v-if="ctor.summary" class="sdk-mt-sm">{{ formatJSDoc(ctor.summary) }}</p>
 			</div>
 		</section>
 
@@ -265,7 +275,7 @@ function formatDefault(val: unknown): string {
 							<code class="sdk-code">{{ formatDefault(prop.defaultValue) }}</code>
 						</td>
 						<td>{{ prop.group ?? "Misc" }}</td>
-						<td>{{ prop.summary || "—" }}</td>
+						<td>{{ formatJSDoc(prop.summary) || "—" }}</td>
 					</tr>
 				</tbody>
 			</table>
@@ -292,7 +302,7 @@ function formatDefault(val: unknown): string {
 						</td>
 						<td>{{ agg.cardinality }}</td>
 						<td>{{ agg.isDefault ? "Yes" : "No" }}</td>
-						<td>{{ agg.summary || "—" }}</td>
+						<td>{{ formatJSDoc(agg.summary) || "—" }}</td>
 					</tr>
 				</tbody>
 			</table>
@@ -317,7 +327,7 @@ function formatDefault(val: unknown): string {
 							<code class="sdk-code">{{ assoc.type }}</code>
 						</td>
 						<td>{{ assoc.cardinality }}</td>
-						<td>{{ assoc.summary || "—" }}</td>
+						<td>{{ formatJSDoc(assoc.summary) || "—" }}</td>
 					</tr>
 				</tbody>
 			</table>
@@ -331,7 +341,7 @@ function formatDefault(val: unknown): string {
 					>
 					<span v-if="ev.allowPreventDefault" class="sdk-badge sdk-ml-sm">cancelable</span>
 				</div>
-				<p v-if="ev.summary" class="sdk-mt-sm">{{ ev.summary }}</p>
+				<p v-if="ev.summary" class="sdk-mt-sm">{{ formatJSDoc(ev.summary) }}</p>
 				<table v-if="ev.parameters.length" class="sdk-table">
 					<thead>
 						<tr>
@@ -348,7 +358,7 @@ function formatDefault(val: unknown): string {
 							<td>
 								<code class="sdk-code">{{ p.type }}</code>
 							</td>
-							<td>{{ p.summary || "—" }}</td>
+							<td>{{ formatJSDoc(p.summary) || "—" }}</td>
 						</tr>
 					</tbody>
 				</table>
@@ -369,7 +379,7 @@ function formatDefault(val: unknown): string {
 				<div v-for="(ov, idx) in m.overloads" :key="idx" class="sdk-mt-sm">
 					<code class="sdk-code">{{ m.name }}{{ ov.signature }}</code>
 				</div>
-				<p v-if="m.summary" class="sdk-mt-sm">{{ m.summary }}</p>
+				<p v-if="m.summary" class="sdk-mt-sm">{{ formatJSDoc(m.summary) }}</p>
 			</div>
 
 			<div v-for="fn in exportedFunctions" :key="fn.fqn" class="sdk-member-card">
@@ -385,7 +395,7 @@ function formatDefault(val: unknown): string {
 				<div v-for="(ov, idx) in fn.overloads ?? []" :key="idx" class="sdk-mt-sm">
 					<code class="sdk-code">{{ fn.name }}{{ ov.signature }}</code>
 				</div>
-				<p v-if="fn.summary" class="sdk-mt-sm">{{ fn.summary }}</p>
+				<p v-if="fn.summary" class="sdk-mt-sm">{{ formatJSDoc(fn.summary) }}</p>
 			</div>
 
 			<div v-if="meta?.generatedAccessors?.length" class="sdk-mt-md">
@@ -425,7 +435,7 @@ function formatDefault(val: unknown): string {
 							<td>
 								<code class="sdk-code">{{ v.value ?? v.name }}</code>
 							</td>
-							<td>{{ v.summary || "—" }}</td>
+							<td>{{ formatJSDoc(v.summary) || "—" }}</td>
 						</tr>
 					</tbody>
 				</table>
@@ -440,7 +450,7 @@ function formatDefault(val: unknown): string {
 						re-exported from {{ sym.reExportedFrom }}
 					</span>
 				</div>
-				<p v-if="sym.summary" class="sdk-mt-sm">{{ sym.summary }}</p>
+				<p v-if="sym.summary" class="sdk-mt-sm">{{ formatJSDoc(sym.summary) }}</p>
 				<pre v-if="sym.typeText"><code>{{ sym.typeText }}</code></pre>
 				<table v-if="sym.members?.properties?.length" class="sdk-table">
 					<thead>
@@ -458,13 +468,13 @@ function formatDefault(val: unknown): string {
 							<td>
 								<code class="sdk-code">{{ p.type }}</code>
 							</td>
-							<td>{{ p.summary || "—" }}</td>
+							<td>{{ formatJSDoc(p.summary) || "—" }}</td>
 						</tr>
 					</tbody>
 				</table>
 				<div v-for="m in sym.members?.methods ?? []" :key="m.name" class="sdk-mt-sm">
 					<code class="sdk-code">{{ m.name }}{{ m.overloads[0]?.signature ?? "()" }}</code>
-					<span v-if="m.summary" class="sdk-ml-sm">— {{ m.summary }}</span>
+					<span v-if="m.summary" class="sdk-ml-sm">— {{ formatJSDoc(m.summary) }}</span>
 				</div>
 			</div>
 		</section>

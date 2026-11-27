@@ -11,7 +11,7 @@ const ROOT = resolve(import.meta.dirname, "../..");
 const DEMO_DIR = resolve(ROOT, "packages/demo-app");
 const DEMO_DIST = resolve(DEMO_DIR, "dist");
 const TARGET_DIR = resolve(ROOT, "site/public/demo");
-const OPENUI5_CDN = "https://sdk.openui5.org/1.140.0/resources/sap-ui-core.js";
+const OPENUI5_CDN = "https://sdk.openui5.org/resources/sap-ui-core.js";
 
 // Ensure the library is built first so ui5 build can bundle ui5.misc.util
 if (!existsSync(resolve(ROOT, "packages/lib/dist/resources/ui5/misc/util/library.js"))) {

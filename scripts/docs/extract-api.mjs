@@ -212,7 +212,8 @@ function readHeritage(checker, decl) {
 		for (const expr of clause.types) {
 			const type = checker.getTypeAtLocation(expr);
 			const sym = type.getSymbol();
-			target.push(sym ? sym.getName() : expr.expression.getText());
+			const symName = sym?.getName();
+			target.push(symName && symName !== "default" ? symName : expr.expression.getText());
 		}
 	}
 	return { extends: extendsList, implements: implementsList };

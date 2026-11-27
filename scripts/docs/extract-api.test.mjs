@@ -119,6 +119,17 @@ describe("extractApi", () => {
 		const second = extractApi();
 		assert.equal(JSON.stringify(model), JSON.stringify(second));
 	});
+
+	it("never emits `default` in class extends heritage", () => {
+		for (const mod of model.modules) {
+			for (const sym of mod.symbols) {
+				assert.ok(
+					!(sym.extends ?? []).includes("default"),
+					`${sym.fqn} must not have extends=["default"]`,
+				);
+			}
+		}
+	});
 });
 
 describe("checkSince", () => {
