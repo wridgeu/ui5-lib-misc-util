@@ -115,6 +115,7 @@ export default class CompartmentGrid extends Control {
 			title: { type: "string", group: "Data", defaultValue: "" },
 		},
 		associations: {
+			/** External controls whose text labels the grid's `role=region` shell landmark. */
 			ariaLabelledBy: {
 				type: "sap.ui.core.Control",
 				multiple: true,
@@ -146,19 +147,29 @@ export default class CompartmentGrid extends Control {
 				multiple: true,
 				singularName: "header",
 			},
+			/** Compartments displayed in the grid (default aggregation). */
 			items: {
 				type: "ui5.misc.util.gridvis.compartmentgrid.CompartmentGridItem",
 				multiple: true,
+				singularName: "item",
 			},
 		},
 		defaultAggregation: "items",
 		events: {
+			/**
+			 * Fired when a compartment item is activated via click or keyboard.
+			 * Call `preventDefault()` to keep `selectedKey` unchanged.
+			 */
 			itemPress: {
 				allowPreventDefault: true,
 				parameters: {
+					/** The activated compartment item. */
 					item: { type: "ui5.misc.util.gridvis.compartmentgrid.CompartmentGridItem" },
+					/** Key of the activated compartment item. */
 					key: { type: "string" },
+					/** `selectedKey` value prior to this activation. */
 					previousSelectedKey: { type: "string" },
+					/** Whether `key` differs from `previousSelectedKey`. */
 					selectionChanged: { type: "boolean" },
 				},
 			},

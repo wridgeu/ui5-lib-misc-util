@@ -11,14 +11,50 @@ declare module "./DynamicGridItem" {
      * Interface defining the settings object used in constructor calls
      */
     interface $DynamicGridItemSettings extends $ElementSettings {
+
+        /**
+         * 1-based column position in the grid.
+         */
         gridX?: number | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * 1-based row position in the grid.
+         */
         gridY?: number | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * Number of columns this item spans (>= 1).
+         */
         spanX?: number | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * Number of rows this item spans (>= 1).
+         */
         spanY?: number | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * Whether the cell is present (`true`) or an absent gap (`false`) whose track space may be redistributed.
+         */
         present?: boolean | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * Redistribution axis used when `present` is `false`: `"Row"`, `"Column"`, or `"None"`.
+         */
         fillDirection?: FillDirection | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * Redistribution scope for absent row gaps: `"All"` (whole row) or `"Neighbors"` (adjacent cells only).
+         */
         fillScope?: FillScope | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * Primary label rendered in the cell when no `content` aggregation is supplied.
+         */
         title?: string | PropertyBindingInfo;
+
+        /**
+         * Secondary label rendered below the title when no `content` aggregation is supplied.
+         */
         subtitle?: string | PropertyBindingInfo;
 
         /**
@@ -27,7 +63,15 @@ declare module "./DynamicGridItem" {
         [State styling contract](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#state-styling-contract).
          */
         state?: string | PropertyBindingInfo;
+
+        /**
+         * Additional space-separated CSS class(es) appended to the rendered cell element.
+         */
         customClass?: string | PropertyBindingInfo;
+
+        /**
+         * Optional custom controls rendered inside the cell instead of the default `title` / `subtitle` labels.
+         */
         content?: Control[] | Control | AggregationBindingInfo | `{${string}}`;
     }
 
@@ -38,6 +82,8 @@ declare module "./DynamicGridItem" {
         /**
          * Gets current value of property "gridX".
          *
+         * 1-based column position in the grid.
+         *
          * Default value is: 1
          * @returns Value of property "gridX"
          */
@@ -45,6 +91,8 @@ declare module "./DynamicGridItem" {
 
         /**
          * Sets a new value for property "gridX".
+         *
+         * 1-based column position in the grid.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -59,6 +107,8 @@ declare module "./DynamicGridItem" {
         /**
          * Gets current value of property "gridY".
          *
+         * 1-based row position in the grid.
+         *
          * Default value is: 1
          * @returns Value of property "gridY"
          */
@@ -66,6 +116,8 @@ declare module "./DynamicGridItem" {
 
         /**
          * Sets a new value for property "gridY".
+         *
+         * 1-based row position in the grid.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -80,6 +132,8 @@ declare module "./DynamicGridItem" {
         /**
          * Gets current value of property "spanX".
          *
+         * Number of columns this item spans (>= 1).
+         *
          * Default value is: 1
          * @returns Value of property "spanX"
          */
@@ -87,6 +141,8 @@ declare module "./DynamicGridItem" {
 
         /**
          * Sets a new value for property "spanX".
+         *
+         * Number of columns this item spans (>= 1).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -101,6 +157,8 @@ declare module "./DynamicGridItem" {
         /**
          * Gets current value of property "spanY".
          *
+         * Number of rows this item spans (>= 1).
+         *
          * Default value is: 1
          * @returns Value of property "spanY"
          */
@@ -108,6 +166,8 @@ declare module "./DynamicGridItem" {
 
         /**
          * Sets a new value for property "spanY".
+         *
+         * Number of rows this item spans (>= 1).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -122,6 +182,8 @@ declare module "./DynamicGridItem" {
         /**
          * Gets current value of property "present".
          *
+         * Whether the cell is present (`true`) or an absent gap (`false`) whose track space may be redistributed.
+         *
          * Default value is: true
          * @returns Value of property "present"
          */
@@ -129,6 +191,8 @@ declare module "./DynamicGridItem" {
 
         /**
          * Sets a new value for property "present".
+         *
+         * Whether the cell is present (`true`) or an absent gap (`false`) whose track space may be redistributed.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -143,6 +207,8 @@ declare module "./DynamicGridItem" {
         /**
          * Gets current value of property "fillDirection".
          *
+         * Redistribution axis used when `present` is `false`: `"Row"`, `"Column"`, or `"None"`.
+         *
          * Default value is: "Row"
          * @returns Value of property "fillDirection"
          */
@@ -150,6 +216,8 @@ declare module "./DynamicGridItem" {
 
         /**
          * Sets a new value for property "fillDirection".
+         *
+         * Redistribution axis used when `present` is `false`: `"Row"`, `"Column"`, or `"None"`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -164,6 +232,8 @@ declare module "./DynamicGridItem" {
         /**
          * Gets current value of property "fillScope".
          *
+         * Redistribution scope for absent row gaps: `"All"` (whole row) or `"Neighbors"` (adjacent cells only).
+         *
          * Default value is: "All"
          * @returns Value of property "fillScope"
          */
@@ -171,6 +241,8 @@ declare module "./DynamicGridItem" {
 
         /**
          * Sets a new value for property "fillScope".
+         *
+         * Redistribution scope for absent row gaps: `"All"` (whole row) or `"Neighbors"` (adjacent cells only).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -185,6 +257,8 @@ declare module "./DynamicGridItem" {
         /**
          * Gets current value of property "title".
          *
+         * Primary label rendered in the cell when no `content` aggregation is supplied.
+         *
          * Default value is: ""
          * @returns Value of property "title"
          */
@@ -192,6 +266,8 @@ declare module "./DynamicGridItem" {
 
         /**
          * Sets a new value for property "title".
+         *
+         * Primary label rendered in the cell when no `content` aggregation is supplied.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -206,6 +282,8 @@ declare module "./DynamicGridItem" {
         /**
          * Gets current value of property "subtitle".
          *
+         * Secondary label rendered below the title when no `content` aggregation is supplied.
+         *
          * Default value is: ""
          * @returns Value of property "subtitle"
          */
@@ -213,6 +291,8 @@ declare module "./DynamicGridItem" {
 
         /**
          * Sets a new value for property "subtitle".
+         *
+         * Secondary label rendered below the title when no `content` aggregation is supplied.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -256,6 +336,8 @@ declare module "./DynamicGridItem" {
         /**
          * Gets current value of property "customClass".
          *
+         * Additional space-separated CSS class(es) appended to the rendered cell element.
+         *
          * Default value is: ""
          * @returns Value of property "customClass"
          */
@@ -263,6 +345,8 @@ declare module "./DynamicGridItem" {
 
         /**
          * Sets a new value for property "customClass".
+         *
+         * Additional space-separated CSS class(es) appended to the rendered cell element.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -276,11 +360,15 @@ declare module "./DynamicGridItem" {
 
         /**
          * Gets content of aggregation "content".
+         *
+         * Optional custom controls rendered inside the cell instead of the default `title` / `subtitle` labels.
          */
         getContent(): Control[];
 
         /**
          * Adds some content to the aggregation "content".
+         *
+         * Optional custom controls rendered inside the cell instead of the default `title` / `subtitle` labels.
          *
          * @param content The content to add; if empty, nothing is inserted
          * @returns Reference to "this" in order to allow method chaining
@@ -289,6 +377,8 @@ declare module "./DynamicGridItem" {
 
         /**
          * Inserts a content into the aggregation "content".
+         *
+         * Optional custom controls rendered inside the cell instead of the default `title` / `subtitle` labels.
          *
          * @param content The content to insert; if empty, nothing is inserted
          * @param index The "0"-based index the content should be inserted at; for
@@ -302,6 +392,8 @@ declare module "./DynamicGridItem" {
         /**
          * Removes a content from the aggregation "content".
          *
+         * Optional custom controls rendered inside the cell instead of the default `title` / `subtitle` labels.
+         *
          * @param content The content to remove or its index or id
          * @returns The removed content or "null"
          */
@@ -311,6 +403,8 @@ declare module "./DynamicGridItem" {
          * Removes all the controls from the aggregation "content".
          * Additionally, it unregisters them from the hosting UIArea.
          *
+         * Optional custom controls rendered inside the cell instead of the default `title` / `subtitle` labels.
+         *
          * @returns  An array of the removed elements (might be empty)
          */
         removeAllContent(): Control[];
@@ -319,6 +413,8 @@ declare module "./DynamicGridItem" {
          * Checks for the provided "sap.ui.core.Control" in the aggregation "content".
          * and returns its index if found or -1 otherwise.
          *
+         * Optional custom controls rendered inside the cell instead of the default `title` / `subtitle` labels.
+         *
          * @param content The content whose index is looked for
          * @returns The index of the provided control in the aggregation if found, or -1 otherwise
          */
@@ -326,6 +422,8 @@ declare module "./DynamicGridItem" {
 
         /**
          * Destroys all the content in the aggregation "content".
+         *
+         * Optional custom controls rendered inside the cell instead of the default `title` / `subtitle` labels.
          *
          * @returns Reference to "this" in order to allow method chaining
          */

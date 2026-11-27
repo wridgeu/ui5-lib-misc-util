@@ -26,22 +26,31 @@ export default class DynamicGridItem extends Element {
 	static readonly metadata: MetadataOptions = {
 		library: "ui5.misc.util",
 		properties: {
+			/** 1-based column position in the grid. */
 			gridX: { type: "int", group: "Data", defaultValue: 1 },
+			/** 1-based row position in the grid. */
 			gridY: { type: "int", group: "Data", defaultValue: 1 },
+			/** Number of columns this item spans (>= 1). */
 			spanX: { type: "int", group: "Data", defaultValue: 1 },
+			/** Number of rows this item spans (>= 1). */
 			spanY: { type: "int", group: "Data", defaultValue: 1 },
+			/** Whether the cell is present (`true`) or an absent gap (`false`) whose track space may be redistributed. */
 			present: { type: "boolean", group: "Data", defaultValue: true },
+			/** Redistribution axis used when `present` is `false`: `"Row"`, `"Column"`, or `"None"`. */
 			fillDirection: {
 				type: "ui5.misc.util.gridvis.dynamicgrid.FillDirection",
 				group: "Behavior",
 				defaultValue: "Row",
 			},
+			/** Redistribution scope for absent row gaps: `"All"` (whole row) or `"Neighbors"` (adjacent cells only). */
 			fillScope: {
 				type: "ui5.misc.util.gridvis.dynamicgrid.FillScope",
 				group: "Behavior",
 				defaultValue: "All",
 			},
+			/** Primary label rendered in the cell when no `content` aggregation is supplied. */
 			title: { type: "string", group: "Data", defaultValue: "" },
+			/** Secondary label rendered below the title when no `content` aggregation is supplied. */
 			subtitle: { type: "string", group: "Data", defaultValue: "" },
 			/**
 			 * State string written as the CSS class suffix
@@ -49,9 +58,11 @@ export default class DynamicGridItem extends Element {
 			 * [State styling contract](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#state-styling-contract).
 			 */
 			state: { type: "string", group: "Appearance", defaultValue: "" },
+			/** Additional space-separated CSS class(es) appended to the rendered cell element. */
 			customClass: { type: "string", group: "Appearance", defaultValue: "" },
 		},
 		aggregations: {
+			/** Optional custom controls rendered inside the cell instead of the default `title` / `subtitle` labels. */
 			content: { type: "sap.ui.core.Control", multiple: true, singularName: "content" },
 		},
 		defaultAggregation: "content",

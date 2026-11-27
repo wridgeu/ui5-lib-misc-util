@@ -220,7 +220,7 @@ export default class CellGridItem extends Element {
 			 * padding, and inner layout themselves (e.g. via a `VBox` with a fixed
 			 * height, or by styling the content in a consumer stylesheet).
 			 */
-			content: { type: "sap.ui.core.Control", multiple: true },
+			content: { type: "sap.ui.core.Control", multiple: true, singularName: "content" },
 		},
 		defaultAggregation: "content",
 	};

@@ -5,17 +5,10 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { INTERNAL_DTS_PATHS } from "./internal-modules.mjs";
 
 const distDir = resolve(import.meta.dirname, "../packages/lib/dist");
 const indexPath = resolve(distDir, "index.d.ts");
-
-const INTERNAL_DTS_PATHS = new Set([
-	"./resources/ui5/misc/util/gridvis/StateText.d.ts",
-	"./resources/ui5/misc/util/gridvis/TextAlign.d.ts",
-	"./resources/ui5/misc/util/gridvis/basiccellgrid/BasicCellGridHelper.d.ts",
-	"./resources/ui5/misc/util/gridvis/cellgrid/CellGridHelper.d.ts",
-	"./resources/ui5/misc/util/gridvis/compartmentgrid/CompartmentGridHelper.d.ts",
-]);
 
 const REF_RE = /^\/\/\/\s*<reference\s+path="([^"]+)"\s*\/>$/;
 

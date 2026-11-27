@@ -361,8 +361,8 @@ declare module "./ScannerInput" {
         diagnosing parser output.
          *
          * @param parameters Parameters to pass along with the event
-         * @param [mParameters.value]
-         * @param [mParameters.rawValue]
+         * @param [mParameters.value] Post-parse scanned value set on the control.
+         * @param [mParameters.rawValue] Pre-parse raw input value prior to normalization.
          *
          * @returns Reference to "this" in order to allow method chaining
          */
@@ -378,7 +378,15 @@ declare module "./ScannerInput" {
     diagnosing parser output.
      */
     export interface ScannerInput$SubmitEventParameters {
+
+        /**
+         * Post-parse scanned value set on the control.
+         */
         value?: string;
+
+        /**
+         * Pre-parse raw input value prior to normalization.
+         */
         rawValue?: string;
     }
 

@@ -1,5 +1,11 @@
 import Lib from "sap/ui/core/Lib";
 
+/**
+ * Screen-reader hint descriptor emitted for locked/pinned grid items.
+ *
+ * @namespace ui5.misc.util.gridvis
+ * @since 0.1.0
+ */
 export interface A11yHint {
 	id: string;
 	text: string;
@@ -17,6 +23,7 @@ interface HintItem {
  * (`{prefix}_A11Y_IMMOVABLE`, `{prefix}_A11Y_NONDISPLACEABLE`).
  *
  * @namespace ui5.misc.util.gridvis
+ * @since 0.1.0
  */
 export function getA11yHints(item: HintItem, keyPrefix: string): A11yHint[] {
 	const bundle = Lib.getResourceBundleFor("ui5.misc.util");

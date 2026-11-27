@@ -4,6 +4,11 @@ import "sap/ui/core/library"; // library dependency
 import "sap/m/library"; // library dependency
 import "sap/ui/layout/library"; // library dependency
 
+/**
+ * Runtime enum values for `ui5.misc.util.gridvis.compartmentgrid.StartCorner`.
+ *
+ * @since 0.1.0
+ */
 export const StartCorner = {
 	TopLeft: "TopLeft",
 	TopRight: "TopRight",
@@ -11,27 +16,52 @@ export const StartCorner = {
 	BottomRight: "BottomRight",
 } as const;
 
+/**
+ * Runtime enum values for `ui5.misc.util.gridvis.cellgrid.PlacementMode`.
+ *
+ * @since 0.1.0
+ */
 export const PlacementMode = {
 	Strict: "Strict",
 	NearestFit: "NearestFit",
 } as const;
 
+/**
+ * Runtime enum values for `ui5.misc.util.gridvis.cellgrid.SwapMode`.
+ *
+ * @since 0.1.0
+ */
 export const SwapMode = {
 	Single: "Single",
 	Multi: "Multi",
 } as const;
 
+/**
+ * Runtime enum values for `ui5.misc.util.gridvis.dynamicgrid.FillDirection`.
+ *
+ * @since 0.1.0
+ */
 export const FillDirection = {
 	Row: "Row",
 	Column: "Column",
 	None: "None",
 } as const;
 
+/**
+ * Runtime enum values for `ui5.misc.util.gridvis.dynamicgrid.FillScope`.
+ *
+ * @since 0.1.0
+ */
 export const FillScope = {
 	All: "All",
 	Neighbors: "Neighbors",
 } as const;
 
+/**
+ * Runtime enum values for `ui5.misc.util.gridvis.Accent`.
+ *
+ * @since 0.1.0
+ */
 export const Accent = {
 	Grey: "Grey",
 	Blue: "Blue",
@@ -40,11 +70,21 @@ export const Accent = {
 	None: "None",
 } as const;
 
+/**
+ * Runtime enum values for `ui5.misc.util.gridvis.CornerShape`.
+ *
+ * @since 0.1.0
+ */
 export const CornerShape = {
 	Rounded: "Rounded",
 	Sharp: "Sharp",
 } as const;
 
+/**
+ * Runtime enum values for `ui5.misc.util.gridvis.DropAction`.
+ *
+ * @since 0.1.0
+ */
 export const DropAction = {
 	Move: "Move",
 	Swap: "Swap",
@@ -53,6 +93,12 @@ export const DropAction = {
 	Blocked: "Blocked",
 } as const;
 
+/**
+ * Global namespace shape returned by `ui5/misc/util/library` (`Lib.init`).
+ *
+ * @namespace ui5.misc.util
+ * @since 0.1.0
+ */
 export interface LibraryNamespace {
 	StartCorner: typeof StartCorner;
 	PlacementMode: typeof PlacementMode;

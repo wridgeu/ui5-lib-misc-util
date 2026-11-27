@@ -98,8 +98,21 @@ declare module "./CompartmentGrid" {
         screen readers typically drop from the landmarks list.
          */
         header?: Control[] | Control | AggregationBindingInfo | `{${string}}`;
+
+        /**
+         * Compartments displayed in the grid (default aggregation).
+         */
         items?: CompartmentGridItem[] | CompartmentGridItem | AggregationBindingInfo | `{${string}}`;
+
+        /**
+         * External controls whose text labels the grid's `role=region` shell landmark.
+         */
         ariaLabelledBy?: Control | string | (Control | string)[];
+
+        /**
+         * Fired when a compartment item is activated via click or keyboard.
+        Call `preventDefault()` to keep `selectedKey` unchanged.
+         */
         itemPress?: (event: CompartmentGrid$ItemPressEvent) => void;
     }
 
@@ -568,11 +581,15 @@ declare module "./CompartmentGrid" {
 
         /**
          * Gets content of aggregation "items".
+         *
+         * Compartments displayed in the grid (default aggregation).
          */
         getItems(): CompartmentGridItem[];
 
         /**
          * Adds some item to the aggregation "items".
+         *
+         * Compartments displayed in the grid (default aggregation).
          *
          * @param item The item to add; if empty, nothing is inserted
          * @returns Reference to "this" in order to allow method chaining
@@ -581,6 +598,8 @@ declare module "./CompartmentGrid" {
 
         /**
          * Inserts a item into the aggregation "items".
+         *
+         * Compartments displayed in the grid (default aggregation).
          *
          * @param item The item to insert; if empty, nothing is inserted
          * @param index The "0"-based index the item should be inserted at; for
@@ -594,6 +613,8 @@ declare module "./CompartmentGrid" {
         /**
          * Removes a item from the aggregation "items".
          *
+         * Compartments displayed in the grid (default aggregation).
+         *
          * @param item The item to remove or its index or id
          * @returns The removed item or "null"
          */
@@ -603,6 +624,8 @@ declare module "./CompartmentGrid" {
          * Removes all the controls from the aggregation "items".
          * Additionally, it unregisters them from the hosting UIArea.
          *
+         * Compartments displayed in the grid (default aggregation).
+         *
          * @returns  An array of the removed elements (might be empty)
          */
         removeAllItems(): CompartmentGridItem[];
@@ -610,6 +633,8 @@ declare module "./CompartmentGrid" {
         /**
          * Checks for the provided "ui5.misc.util.gridvis.compartmentgrid.CompartmentGridItem" in the aggregation "items".
          * and returns its index if found or -1 otherwise.
+         *
+         * Compartments displayed in the grid (default aggregation).
          *
          * @param item The item whose index is looked for
          * @returns The index of the provided control in the aggregation if found, or -1 otherwise
@@ -619,6 +644,8 @@ declare module "./CompartmentGrid" {
         /**
          * Destroys all the items in the aggregation "items".
          *
+         * Compartments displayed in the grid (default aggregation).
+         *
          * @returns Reference to "this" in order to allow method chaining
          */
         destroyItems(): this;
@@ -627,11 +654,15 @@ declare module "./CompartmentGrid" {
 
         /**
          * Returns array of IDs of the elements which are the current targets of the association "ariaLabelledBy".
+         *
+         * External controls whose text labels the grid's `role=region` shell landmark.
          */
         getAriaLabelledBy(): string[];
 
         /**
          * Adds some ariaLabelledBy into the association "ariaLabelledBy".
+         *
+         * External controls whose text labels the grid's `role=region` shell landmark.
          *
          * @param ariaLabelledBy The ariaLabelledBy to add; if empty, nothing is inserted
          * @returns Reference to "this" in order to allow method chaining
@@ -641,6 +672,8 @@ declare module "./CompartmentGrid" {
         /**
          * Removes an ariaLabelledBy from the association named ariaLabelledBy.
          *
+         * External controls whose text labels the grid's `role=region` shell landmark.
+         *
          * @param ariaLabelledBy The ariaLabelledBy to be removed or its index or ID
          * @returns The removed ariaLabelledBy or "null"
          */
@@ -648,6 +681,8 @@ declare module "./CompartmentGrid" {
 
         /**
          * Removes all the controls in the association named ariaLabelledBy.
+         *
+         * External controls whose text labels the grid's `role=region` shell landmark.
          *
          * @returns An array of the removed elements (might be empty)
          */
@@ -657,6 +692,9 @@ declare module "./CompartmentGrid" {
 
         /**
          * Attaches event handler "fn" to the "itemPress" event of this "CompartmentGrid".
+         *
+         * Fired when a compartment item is activated via click or keyboard.
+        Call `preventDefault()` to keep `selectedKey` unchanged.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "CompartmentGrid" itself.
@@ -670,6 +708,9 @@ declare module "./CompartmentGrid" {
 
         /**
          * Attaches event handler "fn" to the "itemPress" event of this "CompartmentGrid".
+         *
+         * Fired when a compartment item is activated via click or keyboard.
+        Call `preventDefault()` to keep `selectedKey` unchanged.
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "CompartmentGrid" itself.
@@ -685,6 +726,9 @@ declare module "./CompartmentGrid" {
         /**
          * Detaches event handler "fn" from the "itemPress" event of this "CompartmentGrid".
          *
+         * Fired when a compartment item is activated via click or keyboard.
+        Call `preventDefault()` to keep `selectedKey` unchanged.
+         *
          * The passed function and listener object must match the ones used for event registration.
          *
          * @param fn The function to be called, when the event occurs
@@ -696,14 +740,17 @@ declare module "./CompartmentGrid" {
         /**
          * Fires event "itemPress" to attached listeners.
          *
+         * Fired when a compartment item is activated via click or keyboard.
+        Call `preventDefault()` to keep `selectedKey` unchanged.
+         *
          * Listeners may prevent the default action of this event by calling the "preventDefault" method on the event object.
          * The return value of this method indicates whether the default action should be executed.
          *
          * @param parameters Parameters to pass along with the event
-         * @param [mParameters.item]
-         * @param [mParameters.key]
-         * @param [mParameters.previousSelectedKey]
-         * @param [mParameters.selectionChanged]
+         * @param [mParameters.item] The activated compartment item.
+         * @param [mParameters.key] Key of the activated compartment item.
+         * @param [mParameters.previousSelectedKey] `selectedKey` value prior to this activation.
+         * @param [mParameters.selectionChanged] Whether `key` differs from `previousSelectedKey`.
          *
          * @returns Whether or not to prevent the default action
          */
@@ -712,16 +759,36 @@ declare module "./CompartmentGrid" {
 
     /**
      * Interface describing the parameters of CompartmentGrid's 'itemPress' event.
+     * Fired when a compartment item is activated via click or keyboard.
+    Call `preventDefault()` to keep `selectedKey` unchanged.
      */
     export interface CompartmentGrid$ItemPressEventParameters {
+
+        /**
+         * The activated compartment item.
+         */
         item?: CompartmentGridItem;
+
+        /**
+         * Key of the activated compartment item.
+         */
         key?: string;
+
+        /**
+         * `selectedKey` value prior to this activation.
+         */
         previousSelectedKey?: string;
+
+        /**
+         * Whether `key` differs from `previousSelectedKey`.
+         */
         selectionChanged?: boolean;
     }
 
     /**
      * Type describing the CompartmentGrid's 'itemPress' event.
+     * Fired when a compartment item is activated via click or keyboard.
+    Call `preventDefault()` to keep `selectedKey` unchanged.
      */
     export type CompartmentGrid$ItemPressEvent = Event<CompartmentGrid$ItemPressEventParameters>;
 }

@@ -1,5 +1,6 @@
 import Control from "sap/ui/core/Control";
 import UI5Element, { type MetadataOptions } from "sap/ui/core/Element";
+import type { FocusInfo } from "sap/ui/core/library";
 
 import DynamicGridItem from "./DynamicGridItem";
 import DynamicGridRenderer from "./DynamicGridRenderer";
@@ -84,6 +85,7 @@ export default class DynamicGrid extends Control {
 			},
 		},
 		aggregations: {
+			/** Items displayed in the grid (default aggregation). */
 			items: {
 				type: "ui5.misc.util.gridvis.dynamicgrid.DynamicGridItem",
 				multiple: true,
@@ -95,15 +97,20 @@ export default class DynamicGrid extends Control {
 			/** Fired when a `DynamicGridItem` cell is activated via click or keyboard. */
 			itemPress: {
 				parameters: {
+					/** The activated grid item. */
 					item: { type: "ui5.misc.util.gridvis.dynamicgrid.DynamicGridItem" },
+					/** The native browser event (`MouseEvent` or `KeyboardEvent`). */
 					browserEvent: { type: "object" },
 				},
 			},
 			/** Fired when a placeholder cell is activated via click or keyboard. */
 			placeholderPress: {
 				parameters: {
+					/** 1-based column of the activated placeholder cell. */
 					gridX: { type: "int" },
+					/** 1-based row of the activated placeholder cell. */
 					gridY: { type: "int" },
+					/** The native browser event (`MouseEvent` or `KeyboardEvent`). */
 					browserEvent: { type: "object" },
 				},
 			},
@@ -250,7 +257,7 @@ export default class DynamicGrid extends Control {
 	 * `applyFocusInfo` can restore it after a re-render. Item cells carry the
 	 * DynamicGridItem's id and restore through its default Element focus info.
 	 */
-	getFocusInfo(): object {
+	getFocusInfo(): FocusInfo & { placeholderKey?: string | null } {
 		const base = super.getFocusInfo();
 		const active = document.activeElement;
 		const root = this.getDomRef();
@@ -262,7 +269,7 @@ export default class DynamicGrid extends Control {
 		return base;
 	}
 
-	applyFocusInfo(info: { preventScroll?: boolean; placeholderKey?: unknown }): this {
+	applyFocusInfo(info: FocusInfo & { placeholderKey?: unknown }): this {
 		const root = this.getDomRef();
 		const placeholderKey = info.placeholderKey;
 		if (root && typeof placeholderKey === "string") {

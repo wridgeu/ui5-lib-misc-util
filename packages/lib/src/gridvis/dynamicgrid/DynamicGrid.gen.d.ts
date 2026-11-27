@@ -56,6 +56,10 @@ declare module "./DynamicGrid" {
          * Additional CSS class appended to each placeholder element.
          */
         placeholderClass?: string | PropertyBindingInfo;
+
+        /**
+         * Items displayed in the grid (default aggregation).
+         */
         items?: DynamicGridItem[] | DynamicGridItem | AggregationBindingInfo | `{${string}}`;
 
         /**
@@ -276,11 +280,15 @@ declare module "./DynamicGrid" {
 
         /**
          * Gets content of aggregation "items".
+         *
+         * Items displayed in the grid (default aggregation).
          */
         getItems(): DynamicGridItem[];
 
         /**
          * Adds some item to the aggregation "items".
+         *
+         * Items displayed in the grid (default aggregation).
          *
          * @param item The item to add; if empty, nothing is inserted
          * @returns Reference to "this" in order to allow method chaining
@@ -289,6 +297,8 @@ declare module "./DynamicGrid" {
 
         /**
          * Inserts a item into the aggregation "items".
+         *
+         * Items displayed in the grid (default aggregation).
          *
          * @param item The item to insert; if empty, nothing is inserted
          * @param index The "0"-based index the item should be inserted at; for
@@ -302,6 +312,8 @@ declare module "./DynamicGrid" {
         /**
          * Removes a item from the aggregation "items".
          *
+         * Items displayed in the grid (default aggregation).
+         *
          * @param item The item to remove or its index or id
          * @returns The removed item or "null"
          */
@@ -311,6 +323,8 @@ declare module "./DynamicGrid" {
          * Removes all the controls from the aggregation "items".
          * Additionally, it unregisters them from the hosting UIArea.
          *
+         * Items displayed in the grid (default aggregation).
+         *
          * @returns  An array of the removed elements (might be empty)
          */
         removeAllItems(): DynamicGridItem[];
@@ -319,6 +333,8 @@ declare module "./DynamicGrid" {
          * Checks for the provided "ui5.misc.util.gridvis.dynamicgrid.DynamicGridItem" in the aggregation "items".
          * and returns its index if found or -1 otherwise.
          *
+         * Items displayed in the grid (default aggregation).
+         *
          * @param item The item whose index is looked for
          * @returns The index of the provided control in the aggregation if found, or -1 otherwise
          */
@@ -326,6 +342,8 @@ declare module "./DynamicGrid" {
 
         /**
          * Destroys all the items in the aggregation "items".
+         *
+         * Items displayed in the grid (default aggregation).
          *
          * @returns Reference to "this" in order to allow method chaining
          */
@@ -433,8 +451,8 @@ declare module "./DynamicGrid" {
          * Fired when a `DynamicGridItem` cell is activated via click or keyboard.
          *
          * @param parameters Parameters to pass along with the event
-         * @param [mParameters.item]
-         * @param [mParameters.browserEvent]
+         * @param [mParameters.item] The activated grid item.
+         * @param [mParameters.browserEvent] The native browser event (`MouseEvent` or `KeyboardEvent`).
          *
          * @returns Reference to "this" in order to allow method chaining
          */
@@ -492,9 +510,9 @@ declare module "./DynamicGrid" {
          * Fired when a placeholder cell is activated via click or keyboard.
          *
          * @param parameters Parameters to pass along with the event
-         * @param [mParameters.gridX]
-         * @param [mParameters.gridY]
-         * @param [mParameters.browserEvent]
+         * @param [mParameters.gridX] 1-based column of the activated placeholder cell.
+         * @param [mParameters.gridY] 1-based row of the activated placeholder cell.
+         * @param [mParameters.browserEvent] The native browser event (`MouseEvent` or `KeyboardEvent`).
          *
          * @returns Reference to "this" in order to allow method chaining
          */
@@ -506,7 +524,15 @@ declare module "./DynamicGrid" {
      * Fired when a `DynamicGridItem` cell is activated via click or keyboard.
      */
     export interface DynamicGrid$ItemPressEventParameters {
+
+        /**
+         * The activated grid item.
+         */
         item?: DynamicGridItem;
+
+        /**
+         * The native browser event (`MouseEvent` or `KeyboardEvent`).
+         */
         browserEvent?: object | null;
     }
 
@@ -515,8 +541,20 @@ declare module "./DynamicGrid" {
      * Fired when a placeholder cell is activated via click or keyboard.
      */
     export interface DynamicGrid$PlaceholderPressEventParameters {
+
+        /**
+         * 1-based column of the activated placeholder cell.
+         */
         gridX?: number;
+
+        /**
+         * 1-based row of the activated placeholder cell.
+         */
         gridY?: number;
+
+        /**
+         * The native browser event (`MouseEvent` or `KeyboardEvent`).
+         */
         browserEvent?: object | null;
     }
 

@@ -8,7 +8,8 @@ import ControlBehavior from "sap/ui/core/ControlBehavior";
 import UI5Element, { type MetadataOptions } from "sap/ui/core/Element";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import Lib from "sap/ui/core/Lib";
-import { InvisibleMessageMode } from "sap/ui/core/library";
+import { InvisibleMessageMode, type CSSSize } from "sap/ui/core/library";
+import type { cssgrid } from "sap/ui/layout/library";
 import DragInfo, {
 	type DragInfo$DragEndEvent,
 	type DragInfo$DragStartEvent,
@@ -418,6 +419,7 @@ export default class CellGrid extends Control {
 		},
 		dnd: { draggable: false, droppable: true },
 		associations: {
+			/** External controls whose text labels the grid's `role=region` shell landmark. */
 			ariaLabelledBy: {
 				type: "sap.ui.core.Control",
 				multiple: true,
@@ -450,9 +452,11 @@ export default class CellGrid extends Control {
 				multiple: true,
 				singularName: "header",
 			},
+			/** Items displayed in the grid (default aggregation). */
 			items: {
 				type: "ui5.misc.util.gridvis.cellgrid.CellGridItem",
 				multiple: true,
+				singularName: "item",
 				dnd: { draggable: true, droppable: false, layout: "Horizontal" },
 			},
 		},
@@ -1258,7 +1262,7 @@ export default class CellGrid extends Control {
 	 * @param value - New cell width (any CSS grid track size)
 	 * @returns Reference to `this` for method chaining
 	 */
-	setCellWidth(value: string): this {
+	setCellWidth(value: cssgrid.CSSGridTrack): this {
 		if (value !== this.getCellWidth()) {
 			this._cancelDragSession();
 		}
@@ -1276,7 +1280,7 @@ export default class CellGrid extends Control {
 	 * @param value - New cell height (any CSS grid track size)
 	 * @returns Reference to `this` for method chaining
 	 */
-	setCellHeight(value: string): this {
+	setCellHeight(value: cssgrid.CSSGridTrack): this {
 		if (value !== this.getCellHeight()) {
 			this._cancelDragSession();
 		}
@@ -1294,7 +1298,7 @@ export default class CellGrid extends Control {
 	 * @param value - New gap (any CSS size)
 	 * @returns Reference to `this` for method chaining
 	 */
-	setGap(value: string): this {
+	setGap(value: CSSSize): this {
 		if (value !== this.getGap()) {
 			this._cancelDragSession();
 		}

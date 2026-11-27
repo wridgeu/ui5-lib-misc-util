@@ -110,8 +110,19 @@ export default class BasicCellGrid extends Control {
 			 * band.
 			 */
 			key: { type: "string", group: "Data", defaultValue: "" },
+			/**
+			 * Width of the BasicCellGrid container itself. Empty by default: the container
+			 * auto-sizes to its grid content when `cellWidth` is a fixed unit (`fit-content`)
+			 * or stretches to its parent when `cellWidth` is flexible (`1fr`, `%`).
+			 */
 			width: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "" },
+			/**
+			 * Height of the BasicCellGrid container itself. Empty by default: the container
+			 * auto-sizes to its grid content when `cellHeight` is a fixed unit (`fit-content`)
+			 * or stretches to its parent when `cellHeight` is flexible (`1fr`, `%`).
+			 */
 			height: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "" },
+			/** Number of columns in the grid. */
 			columns: { type: "int", group: "Dimension", defaultValue: 1 },
 			/**
 			 * Corner shape of the BasicCellGrid shell and each cell.
@@ -137,21 +148,32 @@ export default class BasicCellGrid extends Control {
 				group: "Appearance",
 				defaultValue: "Begin",
 			},
+			/** Number of rows in the grid. */
 			rows: { type: "int", group: "Dimension", defaultValue: 1 },
 			/** Optional secondary label rendered below the title. */
 			subtitle: { type: "string", group: "Data", defaultValue: "" },
 			/** Primary label rendered in the header above the shell. Typically the handling-unit identifier in EWM scenarios. */
 			title: { type: "string", group: "Data", defaultValue: "" },
+			/**
+			 * Width of each grid cell (any CSS grid track size, e.g. `"1fr"`, `"auto"`, `"5rem"`).
+			 * Wrapped in `minmax(0, …)` unless the value already contains `minmax` or `fit-content`
+			 * so tracks shrink proportionally instead of overflowing a narrow container.
+			 */
 			cellWidth: {
 				type: "sap.ui.layout.cssgrid.CSSGridTrack",
 				group: "Dimension",
 				defaultValue: "1fr",
 			},
+			/**
+			 * Height of each grid cell (any CSS grid track size, e.g. `"5rem"`, `"1fr"`, `"auto"`).
+			 * Uses the same `minmax(0, …)` clamping semantics as `cellWidth`.
+			 */
 			cellHeight: {
 				type: "sap.ui.layout.cssgrid.CSSGridTrack",
 				group: "Dimension",
 				defaultValue: "5rem",
 			},
+			/** Gap between grid cells (CSS length). */
 			gap: { type: "sap.ui.core.CSSSize", group: "Dimension", defaultValue: "0.25rem" },
 			/** Accent variant for the container surface. */
 			accent: {
@@ -180,6 +202,7 @@ export default class BasicCellGrid extends Control {
 			 * on the table.
 			 */
 			dropFilter: { type: "function", group: "Behavior", defaultValue: null },
+			/** Whether dropping onto an occupied cell swaps positions (requires `dragDropEnabled`). */
 			dropSwapEnabled: { type: "boolean", group: "Behavior", defaultValue: false },
 			/**
 			 * Whether a committed drop writes the new positions onto the
@@ -224,6 +247,7 @@ export default class BasicCellGrid extends Control {
 				multiple: true,
 				singularName: "header",
 			},
+			/** Items displayed in the grid (default aggregation). */
 			items: {
 				type: "ui5.misc.util.gridvis.basiccellgrid.BasicCellGridItem",
 				multiple: true,
@@ -232,6 +256,7 @@ export default class BasicCellGrid extends Control {
 			},
 		},
 		associations: {
+			/** External controls whose text labels the grid's `role=region` shell landmark. */
 			ariaLabelledBy: {
 				type: "sap.ui.core.Control",
 				multiple: true,
@@ -273,8 +298,11 @@ export default class BasicCellGrid extends Control {
 			dragStart: {
 				allowPreventDefault: true,
 				parameters: {
+					/** The item being picked up. */
 					draggedItem: { type: "ui5.misc.util.gridvis.basiccellgrid.BasicCellGridItem" },
+					/** Source 1-based column at the start of the drag. */
 					sourceColumn: { type: "int" },
+					/** Source 1-based row at the start of the drag. */
 					sourceRow: { type: "int" },
 					/**
 					 * The native event that originated this action. `DragEvent` for
@@ -285,8 +313,10 @@ export default class BasicCellGrid extends Control {
 					browserEvent: { type: "object" },
 				},
 			},
+			/** Fired when a drag operation ends (drop, Escape cancel, or implicit cancel). */
 			dragEnd: {
 				parameters: {
+					/** The item that was being dragged. */
 					draggedItem: { type: "ui5.misc.util.gridvis.basiccellgrid.BasicCellGridItem" },
 					/**
 					 * The native event that ended the drag. `DragEvent` for mouse,
@@ -312,12 +342,17 @@ export default class BasicCellGrid extends Control {
 			dropRequested: {
 				allowPreventDefault: true,
 				parameters: {
+					/** The item being dragged. */
 					draggedItem: { type: "ui5.misc.util.gridvis.basiccellgrid.BasicCellGridItem" },
+					/** Target 1-based column. */
 					targetColumn: { type: "int" },
+					/** Target 1-based row. */
 					targetRow: { type: "int" },
+					/** Items currently occupying the target footprint. */
 					occupyingItems: {
 						type: "ui5.misc.util.gridvis.basiccellgrid.BasicCellGridItem[]",
 					},
+					/** Resolved drop action (`"Move"`, `"Swap"`, or `"Blocked"`). */
 					action: { type: "ui5.misc.util.gridvis.DropAction" },
 					/**
 					 * The native event that originated this action. `DragEvent` for
@@ -326,16 +361,24 @@ export default class BasicCellGrid extends Control {
 					browserEvent: { type: "object" },
 				},
 			},
+			/** Fired after a drop operation has been evaluated and committed (or rejected). */
 			drop: {
 				parameters: {
+					/** The item that was dragged. */
 					draggedItem: { type: "ui5.misc.util.gridvis.basiccellgrid.BasicCellGridItem" },
+					/** Original 1-based column before the drop. */
 					sourceColumn: { type: "int" },
+					/** Original 1-based row before the drop. */
 					sourceRow: { type: "int" },
+					/** Target 1-based column. */
 					targetColumn: { type: "int" },
+					/** Target 1-based row. */
 					targetRow: { type: "int" },
+					/** Items that occupied the target footprint. */
 					occupyingItems: {
 						type: "ui5.misc.util.gridvis.basiccellgrid.BasicCellGridItem[]",
 					},
+					/** Outcome of the drop (`{ success, reason }`). */
 					result: { type: "ui5.misc.util.gridvis.basiccellgrid.BasicCellGridDragResult" },
 					/**
 					 * The native event that originated this action. `DragEvent` for

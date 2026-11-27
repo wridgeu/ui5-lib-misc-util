@@ -5,12 +5,17 @@ import type { StandardSchemaV1 } from "@standard-schema/spec";
  * a function that returns the value or throws. A function can also be an
  * explicit unchecked cast, `(data) => data as Order`, which keeps the
  * assertion visible at the call site.
+ *
+ * @namespace ui5.misc.util.odata
+ * @since 0.1.0
  */
 export type Parser = StandardSchemaV1 | ((data: unknown) => unknown);
 
 /**
  * The type a {@link Parser} produces. The Standard Schema branch is checked
  * first because some schemas (ArkType) are also callable.
+ *
+ * @since 0.1.0
  */
 export type ParserOutput<P> =
 	P extends StandardSchemaV1<unknown, infer O>
@@ -19,7 +24,12 @@ export type ParserOutput<P> =
 			? O
 			: never;
 
-/** Rejection reason when a Standard Schema reports issues. */
+/**
+ * Rejection reason when a Standard Schema reports issues.
+ *
+ * @namespace ui5.misc.util.odata
+ * @since 0.1.0
+ */
 export class SchemaValidationError extends Error {
 	public readonly issues: ReadonlyArray<StandardSchemaV1.Issue>;
 

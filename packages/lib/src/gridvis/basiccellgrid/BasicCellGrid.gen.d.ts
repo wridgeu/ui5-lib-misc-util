@@ -27,8 +27,24 @@ declare module "./BasicCellGrid" {
         band.
          */
         key?: string | PropertyBindingInfo;
+
+        /**
+         * Width of the BasicCellGrid container itself. Empty by default: the container
+        auto-sizes to its grid content when `cellWidth` is a fixed unit (`fit-content`)
+        or stretches to its parent when `cellWidth` is flexible (`1fr`, `%`).
+         */
         width?: CSSSize | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * Height of the BasicCellGrid container itself. Empty by default: the container
+        auto-sizes to its grid content when `cellHeight` is a fixed unit (`fit-content`)
+        or stretches to its parent when `cellHeight` is flexible (`1fr`, `%`).
+         */
         height?: CSSSize | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * Number of columns in the grid.
+         */
         columns?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
@@ -48,6 +64,10 @@ declare module "./BasicCellGrid" {
         manage their own alignment in that case.
          */
         headerTextAlign?: TextAlign | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * Number of rows in the grid.
+         */
         rows?: number | PropertyBindingInfo | `{${string}}`;
 
         /**
@@ -59,8 +79,23 @@ declare module "./BasicCellGrid" {
          * Primary label rendered in the header above the shell. Typically the handling-unit identifier in EWM scenarios.
          */
         title?: string | PropertyBindingInfo;
+
+        /**
+         * Width of each grid cell (any CSS grid track size, e.g. `"1fr"`, `"auto"`, `"5rem"`).
+        Wrapped in `minmax(0, …)` unless the value already contains `minmax` or `fit-content`
+        so tracks shrink proportionally instead of overflowing a narrow container.
+         */
         cellWidth?: cssgrid.CSSGridTrack | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * Height of each grid cell (any CSS grid track size, e.g. `"5rem"`, `"1fr"`, `"auto"`).
+        Uses the same `minmax(0, …)` clamping semantics as `cellWidth`.
+         */
         cellHeight?: cssgrid.CSSGridTrack | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * Gap between grid cells (CSS length).
+         */
         gap?: CSSSize | PropertyBindingInfo | `{${string}}`;
 
         /**
@@ -90,6 +125,10 @@ declare module "./BasicCellGrid" {
         on the table.
          */
         dropFilter?: (Function | null) | PropertyBindingInfo | `{${string}}`;
+
+        /**
+         * Whether dropping onto an occupied cell swaps positions (requires `dragDropEnabled`).
+         */
         dropSwapEnabled?: boolean | PropertyBindingInfo | `{${string}}`;
 
         /**
@@ -132,7 +171,15 @@ declare module "./BasicCellGrid" {
         screen readers typically drop from the landmarks list.
          */
         header?: Control[] | Control | AggregationBindingInfo | `{${string}}`;
+
+        /**
+         * Items displayed in the grid (default aggregation).
+         */
         items?: BasicCellGridItem[] | BasicCellGridItem | AggregationBindingInfo | `{${string}}`;
+
+        /**
+         * External controls whose text labels the grid's `role=region` shell landmark.
+         */
         ariaLabelledBy?: Control | string | (Control | string)[];
 
         /**
@@ -157,6 +204,10 @@ declare module "./BasicCellGrid" {
         its drop-side counterpart `displaceable` covers swap-target blocking.
          */
         dragStart?: (event: BasicCellGrid$DragStartEvent) => void;
+
+        /**
+         * Fired when a drag operation ends (drop, Escape cancel, or implicit cancel).
+         */
         dragEnd?: (event: BasicCellGrid$DragEndEvent) => void;
 
         /**
@@ -172,6 +223,10 @@ declare module "./BasicCellGrid" {
         drag-over loop).
          */
         dropRequested?: (event: BasicCellGrid$DropRequestedEvent) => void;
+
+        /**
+         * Fired after a drop operation has been evaluated and committed (or rejected).
+         */
         drop?: (event: BasicCellGrid$DropEvent) => void;
     }
 
@@ -215,6 +270,10 @@ declare module "./BasicCellGrid" {
         /**
          * Gets current value of property "width".
          *
+         * Width of the BasicCellGrid container itself. Empty by default: the container
+        auto-sizes to its grid content when `cellWidth` is a fixed unit (`fit-content`)
+        or stretches to its parent when `cellWidth` is flexible (`1fr`, `%`).
+         *
          * Default value is: ""
          * @returns Value of property "width"
          */
@@ -222,6 +281,10 @@ declare module "./BasicCellGrid" {
 
         /**
          * Sets a new value for property "width".
+         *
+         * Width of the BasicCellGrid container itself. Empty by default: the container
+        auto-sizes to its grid content when `cellWidth` is a fixed unit (`fit-content`)
+        or stretches to its parent when `cellWidth` is flexible (`1fr`, `%`).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -236,6 +299,10 @@ declare module "./BasicCellGrid" {
         /**
          * Gets current value of property "height".
          *
+         * Height of the BasicCellGrid container itself. Empty by default: the container
+        auto-sizes to its grid content when `cellHeight` is a fixed unit (`fit-content`)
+        or stretches to its parent when `cellHeight` is flexible (`1fr`, `%`).
+         *
          * Default value is: ""
          * @returns Value of property "height"
          */
@@ -243,6 +310,10 @@ declare module "./BasicCellGrid" {
 
         /**
          * Sets a new value for property "height".
+         *
+         * Height of the BasicCellGrid container itself. Empty by default: the container
+        auto-sizes to its grid content when `cellHeight` is a fixed unit (`fit-content`)
+        or stretches to its parent when `cellHeight` is flexible (`1fr`, `%`).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -257,6 +328,8 @@ declare module "./BasicCellGrid" {
         /**
          * Gets current value of property "columns".
          *
+         * Number of columns in the grid.
+         *
          * Default value is: 1
          * @returns Value of property "columns"
          */
@@ -264,6 +337,8 @@ declare module "./BasicCellGrid" {
 
         /**
          * Sets a new value for property "columns".
+         *
+         * Number of columns in the grid.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -344,6 +419,8 @@ declare module "./BasicCellGrid" {
         /**
          * Gets current value of property "rows".
          *
+         * Number of rows in the grid.
+         *
          * Default value is: 1
          * @returns Value of property "rows"
          */
@@ -351,6 +428,8 @@ declare module "./BasicCellGrid" {
 
         /**
          * Sets a new value for property "rows".
+         *
+         * Number of rows in the grid.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -415,6 +494,10 @@ declare module "./BasicCellGrid" {
         /**
          * Gets current value of property "cellWidth".
          *
+         * Width of each grid cell (any CSS grid track size, e.g. `"1fr"`, `"auto"`, `"5rem"`).
+        Wrapped in `minmax(0, …)` unless the value already contains `minmax` or `fit-content`
+        so tracks shrink proportionally instead of overflowing a narrow container.
+         *
          * Default value is: "1fr"
          * @returns Value of property "cellWidth"
          */
@@ -422,6 +505,10 @@ declare module "./BasicCellGrid" {
 
         /**
          * Sets a new value for property "cellWidth".
+         *
+         * Width of each grid cell (any CSS grid track size, e.g. `"1fr"`, `"auto"`, `"5rem"`).
+        Wrapped in `minmax(0, …)` unless the value already contains `minmax` or `fit-content`
+        so tracks shrink proportionally instead of overflowing a narrow container.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -436,6 +523,9 @@ declare module "./BasicCellGrid" {
         /**
          * Gets current value of property "cellHeight".
          *
+         * Height of each grid cell (any CSS grid track size, e.g. `"5rem"`, `"1fr"`, `"auto"`).
+        Uses the same `minmax(0, …)` clamping semantics as `cellWidth`.
+         *
          * Default value is: "5rem"
          * @returns Value of property "cellHeight"
          */
@@ -443,6 +533,9 @@ declare module "./BasicCellGrid" {
 
         /**
          * Sets a new value for property "cellHeight".
+         *
+         * Height of each grid cell (any CSS grid track size, e.g. `"5rem"`, `"1fr"`, `"auto"`).
+        Uses the same `minmax(0, …)` clamping semantics as `cellWidth`.
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -457,6 +550,8 @@ declare module "./BasicCellGrid" {
         /**
          * Gets current value of property "gap".
          *
+         * Gap between grid cells (CSS length).
+         *
          * Default value is: "0.25rem"
          * @returns Value of property "gap"
          */
@@ -464,6 +559,8 @@ declare module "./BasicCellGrid" {
 
         /**
          * Sets a new value for property "gap".
+         *
+         * Gap between grid cells (CSS length).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -577,6 +674,8 @@ declare module "./BasicCellGrid" {
         /**
          * Gets current value of property "dropSwapEnabled".
          *
+         * Whether dropping onto an occupied cell swaps positions (requires `dragDropEnabled`).
+         *
          * Default value is: false
          * @returns Value of property "dropSwapEnabled"
          */
@@ -584,6 +683,8 @@ declare module "./BasicCellGrid" {
 
         /**
          * Sets a new value for property "dropSwapEnabled".
+         *
+         * Whether dropping onto an occupied cell swaps positions (requires `dragDropEnabled`).
          *
          * When called with a value of "null" or "undefined", the default value of the property will be restored.
          *
@@ -852,11 +953,15 @@ declare module "./BasicCellGrid" {
 
         /**
          * Gets content of aggregation "items".
+         *
+         * Items displayed in the grid (default aggregation).
          */
         getItems(): BasicCellGridItem[];
 
         /**
          * Adds some item to the aggregation "items".
+         *
+         * Items displayed in the grid (default aggregation).
          *
          * @param item The item to add; if empty, nothing is inserted
          * @returns Reference to "this" in order to allow method chaining
@@ -865,6 +970,8 @@ declare module "./BasicCellGrid" {
 
         /**
          * Inserts a item into the aggregation "items".
+         *
+         * Items displayed in the grid (default aggregation).
          *
          * @param item The item to insert; if empty, nothing is inserted
          * @param index The "0"-based index the item should be inserted at; for
@@ -878,6 +985,8 @@ declare module "./BasicCellGrid" {
         /**
          * Removes a item from the aggregation "items".
          *
+         * Items displayed in the grid (default aggregation).
+         *
          * @param item The item to remove or its index or id
          * @returns The removed item or "null"
          */
@@ -887,6 +996,8 @@ declare module "./BasicCellGrid" {
          * Removes all the controls from the aggregation "items".
          * Additionally, it unregisters them from the hosting UIArea.
          *
+         * Items displayed in the grid (default aggregation).
+         *
          * @returns  An array of the removed elements (might be empty)
          */
         removeAllItems(): BasicCellGridItem[];
@@ -894,6 +1005,8 @@ declare module "./BasicCellGrid" {
         /**
          * Checks for the provided "ui5.misc.util.gridvis.basiccellgrid.BasicCellGridItem" in the aggregation "items".
          * and returns its index if found or -1 otherwise.
+         *
+         * Items displayed in the grid (default aggregation).
          *
          * @param item The item whose index is looked for
          * @returns The index of the provided control in the aggregation if found, or -1 otherwise
@@ -903,6 +1016,8 @@ declare module "./BasicCellGrid" {
         /**
          * Destroys all the items in the aggregation "items".
          *
+         * Items displayed in the grid (default aggregation).
+         *
          * @returns Reference to "this" in order to allow method chaining
          */
         destroyItems(): this;
@@ -911,11 +1026,15 @@ declare module "./BasicCellGrid" {
 
         /**
          * Returns array of IDs of the elements which are the current targets of the association "ariaLabelledBy".
+         *
+         * External controls whose text labels the grid's `role=region` shell landmark.
          */
         getAriaLabelledBy(): string[];
 
         /**
          * Adds some ariaLabelledBy into the association "ariaLabelledBy".
+         *
+         * External controls whose text labels the grid's `role=region` shell landmark.
          *
          * @param ariaLabelledBy The ariaLabelledBy to add; if empty, nothing is inserted
          * @returns Reference to "this" in order to allow method chaining
@@ -925,6 +1044,8 @@ declare module "./BasicCellGrid" {
         /**
          * Removes an ariaLabelledBy from the association named ariaLabelledBy.
          *
+         * External controls whose text labels the grid's `role=region` shell landmark.
+         *
          * @param ariaLabelledBy The ariaLabelledBy to be removed or its index or ID
          * @returns The removed ariaLabelledBy or "null"
          */
@@ -932,6 +1053,8 @@ declare module "./BasicCellGrid" {
 
         /**
          * Removes all the controls in the association named ariaLabelledBy.
+         *
+         * External controls whose text labels the grid's `role=region` shell landmark.
          *
          * @returns An array of the removed elements (might be empty)
          */
@@ -1105,9 +1228,9 @@ declare module "./BasicCellGrid" {
          * The return value of this method indicates whether the default action should be executed.
          *
          * @param parameters Parameters to pass along with the event
-         * @param [mParameters.draggedItem]
-         * @param [mParameters.sourceColumn]
-         * @param [mParameters.sourceRow]
+         * @param [mParameters.draggedItem] The item being picked up.
+         * @param [mParameters.sourceColumn] Source 1-based column at the start of the drag.
+         * @param [mParameters.sourceRow] Source 1-based row at the start of the drag.
          * @param [mParameters.browserEvent] The native event that originated this action. `DragEvent` for
         mouse drag-start, `KeyboardEvent` for keyboard pickup (Space),
         `undefined` for implicit-cancel paths (focusout, dimension
@@ -1122,6 +1245,8 @@ declare module "./BasicCellGrid" {
         /**
          * Attaches event handler "fn" to the "dragEnd" event of this "BasicCellGrid".
          *
+         * Fired when a drag operation ends (drop, Escape cancel, or implicit cancel).
+         *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "BasicCellGrid" itself.
          *
@@ -1134,6 +1259,8 @@ declare module "./BasicCellGrid" {
 
         /**
          * Attaches event handler "fn" to the "dragEnd" event of this "BasicCellGrid".
+         *
+         * Fired when a drag operation ends (drop, Escape cancel, or implicit cancel).
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "BasicCellGrid" itself.
@@ -1149,6 +1276,8 @@ declare module "./BasicCellGrid" {
         /**
          * Detaches event handler "fn" from the "dragEnd" event of this "BasicCellGrid".
          *
+         * Fired when a drag operation ends (drop, Escape cancel, or implicit cancel).
+         *
          * The passed function and listener object must match the ones used for event registration.
          *
          * @param fn The function to be called, when the event occurs
@@ -1160,8 +1289,10 @@ declare module "./BasicCellGrid" {
         /**
          * Fires event "dragEnd" to attached listeners.
          *
+         * Fired when a drag operation ends (drop, Escape cancel, or implicit cancel).
+         *
          * @param parameters Parameters to pass along with the event
-         * @param [mParameters.draggedItem]
+         * @param [mParameters.draggedItem] The item that was being dragged.
          * @param [mParameters.browserEvent] The native event that ended the drag. `DragEvent` for mouse,
         `KeyboardEvent` for keyboard drop (Space) or cancel (Escape),
         `undefined` for implicit-cancel paths (focusout, dimension
@@ -1262,11 +1393,11 @@ declare module "./BasicCellGrid" {
          * The return value of this method indicates whether the default action should be executed.
          *
          * @param parameters Parameters to pass along with the event
-         * @param [mParameters.draggedItem]
-         * @param [mParameters.targetColumn]
-         * @param [mParameters.targetRow]
-         * @param [mParameters.occupyingItems]
-         * @param [mParameters.action]
+         * @param [mParameters.draggedItem] The item being dragged.
+         * @param [mParameters.targetColumn] Target 1-based column.
+         * @param [mParameters.targetRow] Target 1-based row.
+         * @param [mParameters.occupyingItems] Items currently occupying the target footprint.
+         * @param [mParameters.action] Resolved drop action (`"Move"`, `"Swap"`, or `"Blocked"`).
          * @param [mParameters.browserEvent] The native event that originated this action. `DragEvent` for
         mouse drop, `KeyboardEvent` for keyboard drop (Space).
          *
@@ -1278,6 +1409,8 @@ declare module "./BasicCellGrid" {
 
         /**
          * Attaches event handler "fn" to the "drop" event of this "BasicCellGrid".
+         *
+         * Fired after a drop operation has been evaluated and committed (or rejected).
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "BasicCellGrid" itself.
@@ -1291,6 +1424,8 @@ declare module "./BasicCellGrid" {
 
         /**
          * Attaches event handler "fn" to the "drop" event of this "BasicCellGrid".
+         *
+         * Fired after a drop operation has been evaluated and committed (or rejected).
          *
          * When called, the context of the event handler (its "this") will be bound to "oListener" if specified,
          * otherwise it will be bound to this "BasicCellGrid" itself.
@@ -1306,6 +1441,8 @@ declare module "./BasicCellGrid" {
         /**
          * Detaches event handler "fn" from the "drop" event of this "BasicCellGrid".
          *
+         * Fired after a drop operation has been evaluated and committed (or rejected).
+         *
          * The passed function and listener object must match the ones used for event registration.
          *
          * @param fn The function to be called, when the event occurs
@@ -1317,14 +1454,16 @@ declare module "./BasicCellGrid" {
         /**
          * Fires event "drop" to attached listeners.
          *
+         * Fired after a drop operation has been evaluated and committed (or rejected).
+         *
          * @param parameters Parameters to pass along with the event
-         * @param [mParameters.draggedItem]
-         * @param [mParameters.sourceColumn]
-         * @param [mParameters.sourceRow]
-         * @param [mParameters.targetColumn]
-         * @param [mParameters.targetRow]
-         * @param [mParameters.occupyingItems]
-         * @param [mParameters.result]
+         * @param [mParameters.draggedItem] The item that was dragged.
+         * @param [mParameters.sourceColumn] Original 1-based column before the drop.
+         * @param [mParameters.sourceRow] Original 1-based row before the drop.
+         * @param [mParameters.targetColumn] Target 1-based column.
+         * @param [mParameters.targetRow] Target 1-based row.
+         * @param [mParameters.occupyingItems] Items that occupied the target footprint.
+         * @param [mParameters.result] Outcome of the drop (`{ success, reason }`).
          * @param [mParameters.browserEvent] The native event that originated this action. `DragEvent` for
         mouse drop, `KeyboardEvent` for keyboard drop (Space).
          *
@@ -1378,8 +1517,20 @@ declare module "./BasicCellGrid" {
     its drop-side counterpart `displaceable` covers swap-target blocking.
      */
     export interface BasicCellGrid$DragStartEventParameters {
+
+        /**
+         * The item being picked up.
+         */
         draggedItem?: BasicCellGridItem;
+
+        /**
+         * Source 1-based column at the start of the drag.
+         */
         sourceColumn?: number;
+
+        /**
+         * Source 1-based row at the start of the drag.
+         */
         sourceRow?: number;
 
         /**
@@ -1393,8 +1544,13 @@ declare module "./BasicCellGrid" {
 
     /**
      * Interface describing the parameters of BasicCellGrid's 'dragEnd' event.
+     * Fired when a drag operation ends (drop, Escape cancel, or implicit cancel).
      */
     export interface BasicCellGrid$DragEndEventParameters {
+
+        /**
+         * The item that was being dragged.
+         */
         draggedItem?: BasicCellGridItem;
 
         /**
@@ -1420,10 +1576,30 @@ declare module "./BasicCellGrid" {
     drag-over loop).
      */
     export interface BasicCellGrid$DropRequestedEventParameters {
+
+        /**
+         * The item being dragged.
+         */
         draggedItem?: BasicCellGridItem;
+
+        /**
+         * Target 1-based column.
+         */
         targetColumn?: number;
+
+        /**
+         * Target 1-based row.
+         */
         targetRow?: number;
+
+        /**
+         * Items currently occupying the target footprint.
+         */
         occupyingItems?: BasicCellGridItem[];
+
+        /**
+         * Resolved drop action (`"Move"`, `"Swap"`, or `"Blocked"`).
+         */
         action?: DropAction;
 
         /**
@@ -1435,14 +1611,43 @@ declare module "./BasicCellGrid" {
 
     /**
      * Interface describing the parameters of BasicCellGrid's 'drop' event.
+     * Fired after a drop operation has been evaluated and committed (or rejected).
      */
     export interface BasicCellGrid$DropEventParameters {
+
+        /**
+         * The item that was dragged.
+         */
         draggedItem?: BasicCellGridItem;
+
+        /**
+         * Original 1-based column before the drop.
+         */
         sourceColumn?: number;
+
+        /**
+         * Original 1-based row before the drop.
+         */
         sourceRow?: number;
+
+        /**
+         * Target 1-based column.
+         */
         targetColumn?: number;
+
+        /**
+         * Target 1-based row.
+         */
         targetRow?: number;
+
+        /**
+         * Items that occupied the target footprint.
+         */
         occupyingItems?: BasicCellGridItem[];
+
+        /**
+         * Outcome of the drop (`{ success, reason }`).
+         */
         result?: BasicCellGridDragResult;
 
         /**
@@ -1479,6 +1684,7 @@ declare module "./BasicCellGrid" {
 
     /**
      * Type describing the BasicCellGrid's 'dragEnd' event.
+     * Fired when a drag operation ends (drop, Escape cancel, or implicit cancel).
      */
     export type BasicCellGrid$DragEndEvent = Event<BasicCellGrid$DragEndEventParameters>;
 
@@ -1499,6 +1705,7 @@ declare module "./BasicCellGrid" {
 
     /**
      * Type describing the BasicCellGrid's 'drop' event.
+     * Fired after a drop operation has been evaluated and committed (or rejected).
      */
     export type BasicCellGrid$DropEvent = Event<BasicCellGrid$DropEventParameters>;
 }

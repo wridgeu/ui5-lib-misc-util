@@ -126,7 +126,9 @@ export default class ScannerInput extends InputBase {
 			 */
 			submit: {
 				parameters: {
+					/** Post-parse scanned value set on the control. */
 					value: { type: "string" },
+					/** Pre-parse raw input value prior to normalization. */
 					rawValue: { type: "string" },
 				},
 			},

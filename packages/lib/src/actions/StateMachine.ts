@@ -17,6 +17,8 @@
  * 	packing: { packItem: "packing", closeHu: "closed" },
  * 	closed: { openHu: "packing" },
  * };
+ * @namespace ui5.misc.util.actions
+ * @since 0.1.0
  */
 export type StateMachine<Step extends string, Event extends string> = Record<
 	Step,
@@ -35,7 +37,11 @@ function lookup<Step extends string, Event extends string>(
 		: undefined;
 }
 
-/** Whether `step` accepts `event`. */
+/**
+ * Whether `step` accepts `event`.
+ *
+ * @since 0.1.0
+ */
 export function can<Step extends string, Event extends string>(
 	machine: StateMachine<Step, Event>,
 	step: Step,
@@ -44,7 +50,11 @@ export function can<Step extends string, Event extends string>(
 	return lookup(machine, step, event) !== undefined;
 }
 
-/** The step `event` leads to from `step`. Throws when the step does not accept the event. */
+/**
+ * The step `event` leads to from `step`. Throws when the step does not accept the event.
+ *
+ * @since 0.1.0
+ */
 export function next<Step extends string, Event extends string>(
 	machine: StateMachine<Step, Event>,
 	step: Step,

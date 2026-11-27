@@ -255,7 +255,15 @@ declare module "./CellGrid" {
         screen readers typically drop from the landmarks list.
          */
         header?: Control[] | Control | AggregationBindingInfo | `{${string}}`;
+
+        /**
+         * Items displayed in the grid (default aggregation).
+         */
         items?: CellGridItem[] | CellGridItem | AggregationBindingInfo | `{${string}}`;
+
+        /**
+         * External controls whose text labels the grid's `role=region` shell landmark.
+         */
         ariaLabelledBy?: Control | string | (Control | string)[];
 
         /**
@@ -1310,11 +1318,15 @@ declare module "./CellGrid" {
 
         /**
          * Gets content of aggregation "items".
+         *
+         * Items displayed in the grid (default aggregation).
          */
         getItems(): CellGridItem[];
 
         /**
          * Adds some item to the aggregation "items".
+         *
+         * Items displayed in the grid (default aggregation).
          *
          * @param item The item to add; if empty, nothing is inserted
          * @returns Reference to "this" in order to allow method chaining
@@ -1323,6 +1335,8 @@ declare module "./CellGrid" {
 
         /**
          * Inserts a item into the aggregation "items".
+         *
+         * Items displayed in the grid (default aggregation).
          *
          * @param item The item to insert; if empty, nothing is inserted
          * @param index The "0"-based index the item should be inserted at; for
@@ -1336,6 +1350,8 @@ declare module "./CellGrid" {
         /**
          * Removes a item from the aggregation "items".
          *
+         * Items displayed in the grid (default aggregation).
+         *
          * @param item The item to remove or its index or id
          * @returns The removed item or "null"
          */
@@ -1345,6 +1361,8 @@ declare module "./CellGrid" {
          * Removes all the controls from the aggregation "items".
          * Additionally, it unregisters them from the hosting UIArea.
          *
+         * Items displayed in the grid (default aggregation).
+         *
          * @returns  An array of the removed elements (might be empty)
          */
         removeAllItems(): CellGridItem[];
@@ -1352,6 +1370,8 @@ declare module "./CellGrid" {
         /**
          * Checks for the provided "ui5.misc.util.gridvis.cellgrid.CellGridItem" in the aggregation "items".
          * and returns its index if found or -1 otherwise.
+         *
+         * Items displayed in the grid (default aggregation).
          *
          * @param item The item whose index is looked for
          * @returns The index of the provided control in the aggregation if found, or -1 otherwise
@@ -1361,6 +1381,8 @@ declare module "./CellGrid" {
         /**
          * Destroys all the items in the aggregation "items".
          *
+         * Items displayed in the grid (default aggregation).
+         *
          * @returns Reference to "this" in order to allow method chaining
          */
         destroyItems(): this;
@@ -1369,11 +1391,15 @@ declare module "./CellGrid" {
 
         /**
          * Returns array of IDs of the elements which are the current targets of the association "ariaLabelledBy".
+         *
+         * External controls whose text labels the grid's `role=region` shell landmark.
          */
         getAriaLabelledBy(): string[];
 
         /**
          * Adds some ariaLabelledBy into the association "ariaLabelledBy".
+         *
+         * External controls whose text labels the grid's `role=region` shell landmark.
          *
          * @param ariaLabelledBy The ariaLabelledBy to add; if empty, nothing is inserted
          * @returns Reference to "this" in order to allow method chaining
@@ -1383,6 +1409,8 @@ declare module "./CellGrid" {
         /**
          * Removes an ariaLabelledBy from the association named ariaLabelledBy.
          *
+         * External controls whose text labels the grid's `role=region` shell landmark.
+         *
          * @param ariaLabelledBy The ariaLabelledBy to be removed or its index or ID
          * @returns The removed ariaLabelledBy or "null"
          */
@@ -1390,6 +1418,8 @@ declare module "./CellGrid" {
 
         /**
          * Removes all the controls in the association named ariaLabelledBy.
+         *
+         * External controls whose text labels the grid's `role=region` shell landmark.
          *
          * @returns An array of the removed elements (might be empty)
          */

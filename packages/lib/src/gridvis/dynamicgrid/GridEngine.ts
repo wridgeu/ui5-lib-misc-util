@@ -19,6 +19,9 @@ import type FillScope from "./FillScope";
  * The control's `toEngineItem()` always provides every field explicitly.
  * Direct callers (snapshot tests, fuzz, downstream consumers) can omit any
  * non-position field and rely on the documented defaults.
+ *
+ * @namespace ui5.misc.util.gridvis.dynamicgrid
+ * @since 0.1.0
  */
 export interface EngineItem {
 	/** 1-based column. Required; out-of-range values cause the engine to drop the item with a warning. */
@@ -45,7 +48,11 @@ export interface EngineItem {
 	label?: string;
 }
 
-/** Percentage-based rect. All values in `[0, 100]`. */
+/**
+ * Percentage-based rect. All values in `[0, 100]`.
+ *
+ * @since 0.1.0
+ */
 export interface EngineLayout {
 	left: number;
 	top: number;
@@ -60,6 +67,8 @@ export interface EngineLayout {
  * that could not be placed. `redistributed` is meaningful only for
  * absent items: `true` iff the gap's space was fully absorbed by
  * neighboring cells.
+ *
+ * @since 0.1.0
  */
 export interface EngineRect {
 	item: EngineItem;
@@ -284,6 +293,8 @@ const COMPONENT = "ui5.misc.util.gridvis.dynamicgrid.GridEngine";
  * Hard upper bound on `maxCols * maxRows` to prevent unbounded memory
  * allocation / browser DoS when dimensions originate from untrusted data.
  * Grids exceeding this cap return unplaced rects with a warning.
+ *
+ * @since 0.1.0
  */
 export const MAX_GRID_CELLS = 10_000;
 
@@ -1534,6 +1545,9 @@ function _buildResult(ctx: Context, items: readonly EngineItem[]): EngineRect[] 
  * copies so this is invisible to UI5 consumers; direct callers (snapshot
  * regen, fuzz, downstream library users) should pass clone-able items if
  * mutation would be problematic.
+ *
+ * @namespace ui5.misc.util.gridvis.dynamicgrid
+ * @since 0.1.0
  */
 export function calculateLayout(
 	items: EngineItem[] | null | undefined,
