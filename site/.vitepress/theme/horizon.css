@@ -192,3 +192,29 @@
 	margin-top: 0.75rem;
 	line-height: 1.8;
 }
+
+.sdk-mermaid {
+	margin: 1.25rem 0;
+	padding: 1rem;
+	border: 1px solid var(--vp-c-border);
+	border-radius: 8px;
+	background: var(--vp-c-bg-soft);
+	overflow-x: auto;
+	display: flex;
+	justify-content: center;
+	--pele-bg: var(--vp-c-bg-soft);
+	--pele-fg: var(--vp-c-text-1);
+	--pele-muted: var(--vp-c-text-2);
+	--pele-line: var(--vp-c-text-2);
+	--pele-surface: var(--vp-c-bg);
+	--pele-surface-alt: var(--vp-c-bg-mute);
+	--pele-border: var(--vp-c-border);
+	--pele-accent: var(--vp-c-brand-1);
+	--pele-font: var(--vp-font-family-base);
+	--pele-radius: 6px;
+}
+
+.sdk-mermaid svg {
+	max-width: 100%;
+	height: auto;
+}

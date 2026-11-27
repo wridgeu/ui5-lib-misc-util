@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { render as renderMermaid } from "pele";
 import { defineConfig, type DefaultTheme } from "vitepress";
 
 const API_MODEL_PATH = resolve(process.cwd(), ".generated/api-model.json");
@@ -66,6 +67,21 @@ export default defineConfig({
 	base,
 	cleanUrls: true,
 	ignoreDeadLinks: [/^http:\/\/localhost/],
+	markdown: {
+		config(md) {
+			const defaultFence = md.renderer.rules.fence;
+			md.renderer.rules.fence = (tokens, idx, options, env, self) => {
+				const token = tokens[idx];
+				if (token.info.trim() === "mermaid") {
+					const { svg } = renderMermaid(token.content);
+					return `<div class="sdk-mermaid pele" v-pre>${svg}</div>\n`;
+				}
+				return defaultFence
+					? defaultFence(tokens, idx, options, env, self)
+					: self.renderToken(tokens, idx, options);
+			};
+		},
+	},
 	transformPageData(pageData) {
 		if (typeof pageData.params?.title === "string") {
 			pageData.title = pageData.params.title;
