@@ -2,7 +2,7 @@
 
 # odata
 
-> Narrative guide below. Full generated API reference: [`ODataV2ModelPromisifier`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/ODataV2ModelPromisifier) · [`ODataV4ModelHelper`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/ODataV4ModelHelper) · [`Parse`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/Parse). For consumer recipes (promisified V2 CRUD against a mockserver, `callFunction` with a parent-LOCK rejection path, V4 reads with a composite key, a V4 list with a filter, V4 bound actions with key and parameters, a V4 batch with `AggregateError`, dispatcher-into-DialogManager, V2 `bindableResponseHeaders`, V2/V4 Layer C synthesis, `ControlMessageProcessor` client-side validation) see [Recipes: odata](../recipes/odata.md).
+> Narrative guide below. Full generated API reference: [`ODataV2ModelPromisifier`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/ODataV2ModelPromisifier) · [`ODataV4ModelHelper`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/ODataV4ModelHelper) · [`ODataErrorParser`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/ODataErrorParser) · [`Parse`](https://wridgeu.github.io/ui5-lib-misc-util/next/api/odata/Parse). For consumer recipes (promisified V2 CRUD against a mockserver, `callFunction` with a parent-LOCK rejection path, V4 reads with a composite key, a V4 list with a filter, V4 bound actions with key and parameters, a V4 batch with `AggregateError`, dispatcher-into-DialogManager, V2 `bindableResponseHeaders`, V2/V4 Layer C synthesis, `ControlMessageProcessor` client-side validation) see [Recipes: odata](../recipes/odata.md).
 
 `ODataV2ModelPromisifier` is a Promise-based wrapper for the OData V2 model's callback-based API. For OData V4 models, use [`ODataV4ModelHelper`](#odatav4modelhelper) from the same module. To refresh bindings from WebSocket push events, see [websocket § Bridging push events to OData bindings](websocket.md#bridging-push-events-to-odata-bindings).
 
@@ -63,7 +63,9 @@ const orderResult = await this.getOwnerComponent()
 
 Rejections are `Error` instances carrying the `V2ODataError` fields (`message`, `statusCode`, `statusText`, `responseText`, `headers`); V2 delivers `statusCode` as a string inside a `$batch` and as a number otherwise, so compare with `Number(statusCode)`. Every call waits for `metadataLoaded(true)` and rejects if `$metadata` fails to load. A function name must start with `/`; without it both function calls reject before any request, naming the missing slash, as they do when no function import in `$metadata` matches the name and HTTP method.
 
-A `groupId` of `ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING` puts a function call on a deferred group the constructor registers on the model, and the helper submits that group right after queuing the call, so the call runs immediately and outside the default batch order.
+A `groupId` of `ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING` puts a function call on a deferred group the constructor registers on the model, and the helper submits that group right after queuing the call, so the call runs immediately and outside the default batch order. Multiple `ODataV2ModelPromisifier` instances sharing the same `ODataModel` are reference-counted per model, so `destroy()` only removes `GROUP_ID_OUT_OF_ORDER_BATCHING` once the last sibling sharing that model is destroyed.
+
+To flush deferred writes or changesets queued with a custom `groupId` / `changeSetId`, call `submitChanges(groupId)` (or pass an options object with `groupId`, `parse`, and/or `includeResponse`). Pass `includeResponse: true` on `read`, `create`, `update`, `remove`, `callFunction`, `callFunctionWithContext`, or `submitChanges` to also receive the raw V2 HTTP response metadata (`response.headers`, `ETag`, `sap-message`, `statusCode`) without changing the default return shape for other callers.
 
 Its tests run a real V2 `ODataModel` against the published V2 `$metadata` of [Northwind](https://services.odata.org/V2/Northwind/Northwind.svc/$metadata) and [OData.svc](https://services.odata.org/V2/OData/OData.svc/$metadata), kept unchanged in [`test/qunit/odata/fixtures`](../../packages/lib/test/qunit/odata/fixtures), so key building and function-import lookup run through UI5's own metadata handling.
 
@@ -152,6 +154,7 @@ The lookup reads the JSON that UI5's metamodel builds from `$metadata`, so it do
 
 - An **`EntityTarget`** binds absolutely. There is no extra GET, and no `If-Match` header is sent.
 - A **`Context`** binds relatively. UI5 sends its ETag as `If-Match`, and an action that returns the same entity may yield a return value context, which the helper reads the result from. Pass one when the backend requires ETags (for example a RAP service answering 428 Precondition Required). UI5 may patch that Context in place with the action result. The helper never destroys it.
+- On `invoke()`, pass `ignoreETag: true` to send `If-Match: *` for bound actions, and `onStrictHandlingFailed: (messages) => Promise<boolean>` for SAP RAP `Prefer: handling=strict` 412 warning-confirmation flows. Use `getModel()` to access the wrapped V4 `ODataModel` directly.
 
 ### Result shapes
 
@@ -244,3 +247,20 @@ With [`MessageHandler.attachToModel`](messaging.md#attaching-to-a-messageprocess
 | `groupId` on reads (batched reads) | UI5 reads take their group lock only after an await, so `submitBatch` cannot wait for them: the batch could go out without the read, which would then wait for a submit that never comes. |
 | Loading the ETag internally        | It needs an extra read first, and on an application group that read waits for the very submit the caller is about to make. Pass an already-read V4 `Context` as `entity` instead.         |
 | `$stream` group on `invoke`        | UI5 resolves a raw response there, not an OData value. `invoke` rejects it whether passed as `groupId` or inherited from a Context `entity`.                                              |
+
+## `ODataErrorParser`
+
+Stateless helper module (`ui5/misc/util/odata/ODataErrorParser`) that parses SAP Gateway V2 (`error.innererror.errordetails` JSON/XML) and V4 (`error.details`, `@SAP__common.numericSeverity`) error envelopes, `AggregateError` rejections from `ODataV4ModelHelper#submitBatch`, and plain `Error` objects into structured `ODataErrorMessage[]` entries or joined text:
+
+```typescript
+import {
+	extractODataErrorMessages,
+	extractODataErrorText,
+} from "ui5/misc/util/odata/ODataErrorParser";
+
+// Structured entries (message, code, severity, target)
+const messages = extractODataErrorMessages(error);
+
+// Directly usable in ActionState.getErrorText (returns undefined when empty)
+const text = extractODataErrorText(error);
+```

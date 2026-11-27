@@ -108,6 +108,9 @@ export default {
 		"messaging/MessageHandler": {
 			title: "QUnit Tests for ui5.misc.util.messaging.MessageHandler",
 		},
+		"odata/ODataErrorParser": {
+			title: "QUnit Tests for ui5.misc.util.odata.ODataErrorParser",
+		},
 		"odata/ODataV2ModelPromisifier": {
 			title: "QUnit Tests for ui5.misc.util.odata.ODataV2ModelPromisifier",
 		},

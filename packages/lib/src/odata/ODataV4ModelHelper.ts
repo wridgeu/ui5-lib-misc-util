@@ -1,4 +1,5 @@
 import BaseObject from "sap/ui/base/Object";
+import type Message from "sap/ui/core/message/Message";
 import type Filter from "sap/ui/model/Filter";
 import type Sorter from "sap/ui/model/Sorter";
 import type Context from "sap/ui/model/odata/v4/Context";
@@ -69,8 +70,8 @@ export interface RequestListOptions {
 /**
  * Options for {@link ODataV4ModelHelper#invoke}.
  *
- * Not supported: `bIgnoreETag`, strict handling, `bReplaceWithRVC`,
- * `$$inheritExpandSelect` and binding parameters on the operation binding.
+ * Not supported: `bReplaceWithRVC`, `$$inheritExpandSelect`, and binding
+ * parameters on the operation binding.
  */
 export interface InvokeOptions {
 	/**
@@ -91,6 +92,25 @@ export interface InvokeOptions {
 	 * `$stream` is not supported, passed or inherited.
 	 */
 	groupId?: string;
+	/**
+	 * Passed as `bIgnoreETag` to UI5's `ODataContextBinding#invoke`. When `true`,
+	 * UI5 sends `If-Match: *` for bound actions to actively ignore the entity's
+	 * ETag (ignored by UI5 if there is no ETag on a read context).
+	 *
+	 * @since 0.1.0
+	 */
+	ignoreETag?: boolean;
+	/**
+	 * Passed as `fnOnStrictHandlingFailed` to UI5's `ODataContextBinding#invoke`.
+	 * Enables SAP RAP `Prefer: handling=strict` for actions: when the backend
+	 * responds with HTTP 412 and `Preference-applied: handling=strict`, UI5
+	 * invokes this callback with the extracted {@link Message} items. Resolve
+	 * `true` to repeat the action without strict handling, or `false` to reject
+	 * with a canceled error (`err.canceled === true`).
+	 *
+	 * @since 0.1.0
+	 */
+	onStrictHandlingFailed?: (messages: Message[]) => Promise<boolean>;
 }
 
 /** A helper call that has not settled yet. */
@@ -247,6 +267,16 @@ class ODataV4ModelHelper extends BaseObject {
 	constructor(model: ODataModel) {
 		super();
 		this._model = model;
+	}
+
+	/**
+	 * Returns the underlying OData V4 model.
+	 *
+	 * @returns The wrapped OData V4 model
+	 * @since 0.1.0
+	 */
+	public getModel(): ODataModel {
+		return this._model;
 	}
 
 	/**
@@ -474,7 +504,11 @@ class ODataV4ModelHelper extends BaseObject {
 				for (const [key, value] of Object.entries(options?.parameters ?? {})) {
 					if (value !== undefined) binding.setParameter(key, value);
 				}
-				const invoked = binding.invoke(options?.groupId);
+				const invoked = binding.invoke(
+					options?.groupId,
+					options?.ignoreETag,
+					options?.onStrictHandlingFailed,
+				);
 				markQueued();
 				const rvc = await invoked;
 				// Read before destroy: destroying the binding also destroys the RVC.

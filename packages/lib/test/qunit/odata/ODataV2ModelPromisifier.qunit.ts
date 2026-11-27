@@ -16,14 +16,14 @@ interface ReadOptions {
 	urlParameters?: Record<string, string>;
 	filters?: unknown[];
 	sorters?: unknown[];
-	success?: (data: unknown) => void;
+	success?: (data: unknown, response?: unknown) => void;
 	error?: (error: Error) => void;
 }
 
 interface WriteOptions {
 	urlParameters?: Record<string, string>;
 	groupId?: string;
-	success?: (data: unknown) => void;
+	success?: (data: unknown, response?: unknown) => void;
 	error?: (error: Error) => void;
 }
 
@@ -31,13 +31,13 @@ interface FunctionOptions {
 	method?: string;
 	urlParameters?: Record<string, string>;
 	groupId?: string;
-	success?: (data: unknown) => void;
+	success?: (data: unknown, response?: unknown) => void;
 	error?: (error: Error) => void;
 }
 
 interface SubmitOptions {
 	groupId?: string;
-	success?: (data: unknown) => void;
+	success?: (data: unknown, response?: unknown) => void;
 	error?: (error: Error) => void;
 }
 
@@ -50,7 +50,7 @@ interface MockODataModel {
 	update?(path: string, data: object, options: WriteOptions): void;
 	remove?(path: string, options: WriteOptions): void;
 	callFunction?(name: string, options: FunctionOptions): MockFunctionHandle | void;
-	submitChanges?(options: SubmitOptions): void;
+	submitChanges?(options: SubmitOptions): { abort(): void } | void;
 	createKey?(collection: string, keyProperties: object): string;
 }
 
@@ -1499,5 +1499,232 @@ QUnit.test(
 			assert.strictEqual(v2Err.statusCode, "412", "statusCode preserved");
 			assert.ok(v2Err.responseText?.includes("ETag mismatch"), "responseText preserved");
 		}
+	},
+);
+
+// ============================================================
+// Shared-model deferred group ref-counting
+// ============================================================
+QUnit.module("ODataV2ModelPromisifier - shared model ref-counting");
+
+QUnit.test(
+	"destroy keeps OUT_OF_ORDER_BATCHING until the last sibling sharing the model is destroyed",
+	(assert: Assert) => {
+		let groups: string[] = ["existingGroup"];
+		const mockModel = makeMockModel({
+			getDeferredGroups: () => groups,
+			setDeferredGroups: (next: string[]) => {
+				groups = next;
+			},
+		});
+
+		const first = new ODataV2ModelPromisifier(mockModel);
+		const second = new ODataV2ModelPromisifier(mockModel);
+
+		assert.deepEqual(
+			groups,
+			["existingGroup", ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING],
+			"group registered once for both instances",
+		);
+
+		first.destroy();
+		assert.deepEqual(
+			groups,
+			["existingGroup", ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING],
+			"destroying first instance preserves group for live sibling",
+		);
+
+		// Calling destroy() twice on the first instance must not underflow the ref-count.
+		first.destroy();
+		assert.deepEqual(
+			groups,
+			["existingGroup", ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING],
+			"repeated destroy on already-destroyed instance is a no-op",
+		);
+
+		second.destroy();
+		assert.deepEqual(groups, ["existingGroup"], "destroying the last sibling removes the group");
+
+		// Re-creating after full teardown re-registers cleanly.
+		const third = new ODataV2ModelPromisifier(mockModel);
+		assert.deepEqual(
+			groups,
+			["existingGroup", ODataV2ModelPromisifier.GROUP_ID_OUT_OF_ORDER_BATCHING],
+			"re-creating after full teardown re-registers the group",
+		);
+		third.destroy();
+		assert.deepEqual(groups, ["existingGroup"], "final destroy removes the group again");
+	},
+);
+
+// ============================================================
+// submitChanges
+// ============================================================
+QUnit.module("ODataV2ModelPromisifier - submitChanges");
+
+QUnit.test(
+	"submitChanges forwards groupId string and resolves batch data",
+	async (assert: Assert) => {
+		let receivedGroupId: string | undefined;
+		const batchPayload = { __batchResponses: [{ __changeResponses: [{ statusCode: "204" }] }] };
+		const promisifier = new ODataV2ModelPromisifier(
+			makeMockModel({
+				submitChanges: (options) => {
+					receivedGroupId = options.groupId;
+					options.success?.(batchPayload, { statusCode: 202, headers: { "sap-message": "{}" } });
+				},
+			}),
+		);
+
+		const result = await promisifier.submitChanges("repackGroup");
+		assert.strictEqual(receivedGroupId, "repackGroup", "groupId forwarded");
+		assert.deepEqual(result, batchPayload, "resolves with batch response data");
+	},
+);
+
+QUnit.test(
+	"submitChanges without arguments submits all pending groups and supports parse + includeResponse",
+	async (assert: Assert) => {
+		const seenGroups: Array<string | undefined> = [];
+		const mockResponse = { statusCode: 202, headers: { "x-trace": "abc" } };
+		const promisifier = new ODataV2ModelPromisifier(
+			makeMockModel({
+				submitChanges: (options) => {
+					seenGroups.push(options.groupId);
+					options.success?.({ id: "P-1" }, mockResponse);
+				},
+			}),
+		);
+
+		const plain = await promisifier.submitChanges();
+		assert.deepEqual(plain, { id: "P-1" }, "omitting arguments resolves raw payload");
+
+		const wrapped = await promisifier.submitChanges({
+			groupId: "batchA",
+			parse: productSchema(),
+			includeResponse: true,
+		});
+		assert.deepEqual(wrapped.data, { id: "P-1", checked: true }, "parsed payload returned");
+		assert.strictEqual(wrapped.response, mockResponse, "raw response metadata preserved");
+		assert.deepEqual(seenGroups, [undefined, "batchA"], "groupId values forwarded");
+	},
+);
+
+QUnit.test(
+	"submitChanges rejects on error and aborts in-flight handle on destroy",
+	async (assert: Assert) => {
+		const abortSpy = sinon.spy();
+		const promisifier = new ODataV2ModelPromisifier(
+			makeMockModel({
+				submitChanges: (options) => {
+					if (options.groupId === "fail") {
+						options.error?.({
+							message: "Batch failed",
+							statusCode: 500,
+						} as unknown as Error);
+						return;
+					}
+					return { abort: abortSpy };
+				},
+			}),
+		);
+
+		try {
+			await promisifier.submitChanges("fail");
+			assert.ok(false, "Expected submitChanges to reject");
+		} catch (err) {
+			assert.ok(err instanceof Error, "rejects with Error instance");
+			assert.strictEqual((err as Error).message, "Batch failed", "error message preserved");
+		}
+
+		const pending = promisifier.submitChanges("hang");
+		await flushGate();
+		promisifier.destroy();
+
+		try {
+			await pending;
+			assert.ok(false, "Expected pending submitChanges to reject on destroy");
+		} catch (err) {
+			assert.ok((err as Error).message.includes("destroyed"), "rejection mentions destroy");
+			assert.ok(abortSpy.calledOnce, "in-flight submitChanges handle aborted");
+		}
+	},
+);
+
+// ============================================================
+// includeResponse metadata preservation
+// ============================================================
+QUnit.module("ODataV2ModelPromisifier - includeResponse");
+
+QUnit.test(
+	"includeResponse exposes V2 response headers across read, create, update, remove, callFunction, and callFunctionWithContext",
+	async (assert: Assert) => {
+		const mockResponse = {
+			statusCode: 200,
+			statusText: "OK",
+			headers: { etag: 'W/"1"', "sap-message": '{"message":"Saved"}' },
+		};
+		const paramContext: ContextLike = { getObject: () => ({}) };
+		const respond = (_target: unknown, ...rest: unknown[]): { abort(): void } => {
+			const options = rest.at(-1) as { success?: (data: unknown, response?: unknown) => void };
+			options.success?.({ id: "P-1" }, mockResponse);
+			return { abort: () => {} };
+		};
+		const promisifier = new ODataV2ModelPromisifier(
+			makeMockModel({
+				read: respond,
+				create: respond,
+				update: respond,
+				remove: (_path, options) => {
+					options.success?.(undefined, mockResponse);
+				},
+				callFunction: (_name: string, options: FunctionOptions): CallFunctionHandle => {
+					setTimeout(() => options.success?.({ id: "P-1" }, mockResponse), 0);
+					return { abort: () => {}, contextCreated: () => Promise.resolve(paramContext) };
+				},
+			}),
+		);
+
+		const readRes = await promisifier.read("/Products('P-1')", {
+			parse: productSchema(),
+			includeResponse: true,
+		});
+		assert.deepEqual(readRes.data, { id: "P-1", checked: true }, "read parsed data");
+		assert.strictEqual(readRes.response?.headers?.etag, 'W/"1"', "read ETag header preserved");
+
+		const createRes = await promisifier.create("/Products", {}, { includeResponse: true });
+		assert.deepEqual(createRes.data, { id: "P-1" }, "create raw data");
+		assert.strictEqual(createRes.response, mockResponse, "create response preserved");
+
+		const updateRes = await promisifier.update(
+			"/Products('P-1')",
+			{},
+			{ parse: productSchema(), includeResponse: true },
+		);
+		assert.deepEqual(updateRes.data, { id: "P-1", checked: true }, "update parsed data");
+		assert.strictEqual(updateRes.response, mockResponse, "update response preserved");
+
+		const removeRes = await promisifier.remove("/Products('P-1')", { includeResponse: true });
+		assert.strictEqual(removeRes.data, undefined, "remove data is undefined");
+		assert.strictEqual(removeRes.response, mockResponse, "remove response preserved");
+
+		const fnRes = await promisifier.callFunction("/DoWork", {
+			parse: productSchema(),
+			includeResponse: true,
+		});
+		assert.deepEqual(fnRes.data, { id: "P-1", checked: true }, "callFunction parsed data");
+		assert.strictEqual(fnRes.response, mockResponse, "callFunction response preserved");
+
+		const fnCtxRes = await promisifier.callFunctionWithContext("/CreateProduct", {
+			parse: productSchema(),
+			includeResponse: true,
+		});
+		assert.deepEqual(
+			fnCtxRes.result,
+			{ id: "P-1", checked: true },
+			"callFunctionWithContext result",
+		);
+		assert.strictEqual(fnCtxRes.context, paramContext, "callFunctionWithContext context");
+		assert.strictEqual(fnCtxRes.response, mockResponse, "callFunctionWithContext response");
 	},
 );

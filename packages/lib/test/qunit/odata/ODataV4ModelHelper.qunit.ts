@@ -61,8 +61,13 @@ interface MockOptions {
 	bindListError?: Error;
 	/** Data of a context binding's own `requestObject` (and its bound context's). */
 	read?: (path: string) => Promise<unknown>;
-	/** Result of `binding.invoke(groupId)`; may throw synchronously. Default resolves `undefined`. */
-	invoke?: (groupId: string | undefined, path: string) => Promise<unknown>;
+	/** Result of `binding.invoke(groupId, ignoreETag, onStrictHandlingFailed)`; may throw synchronously. Default resolves `undefined`. */
+	invoke?: (
+		groupId: string | undefined,
+		path: string,
+		ignoreETag?: boolean,
+		onStrictHandlingFailed?: (messages: unknown[]) => Promise<boolean>,
+	) => Promise<unknown>;
 	rows?: unknown[];
 	/** Holds `requestContexts` open until it resolves. */
 	contextsGate?: Promise<void>;
@@ -184,9 +189,15 @@ const makeMockModel = (options: MockOptions = {}): Harness => {
 				log.push(`setParameter ${name}`);
 				state.setParams[name] = value;
 			},
-			invoke: (groupId?: string) => {
+			invoke: (
+				groupId?: string,
+				ignoreETag?: boolean,
+				onStrictHandlingFailed?: (messages: unknown[]) => Promise<boolean>,
+			) => {
 				log.push(`invoke ${groupId}`);
-				return options.invoke ? options.invoke(groupId, path) : Promise.resolve(undefined);
+				return options.invoke
+					? options.invoke(groupId, path, ignoreETag, onStrictHandlingFailed)
+					: Promise.resolve(undefined);
 			},
 			destroy: () => {
 				log.push("destroy");
@@ -1440,3 +1451,92 @@ QUnit.test("destroy never destroys the model", async (assert) => {
 
 	assert.strictEqual(h.modelDestroyCount(), 0, "model.destroy not called");
 });
+
+// ============================================================
+// getModel, ignoreETag & RAP strict handling
+// ============================================================
+QUnit.module("ODataV4ModelHelper - getModel & invoke ETag/strict handling");
+
+QUnit.test("getModel returns the wrapped OData V4 model", (assert) => {
+	const h = makeMockModel();
+	const helper = new ODataV4ModelHelper(h.model);
+
+	assert.strictEqual(helper.getModel(), h.model, "returns the exact wrapped model instance");
+});
+
+QUnit.test(
+	"invoke forwards ignoreETag and onStrictHandlingFailed to binding.invoke",
+	async (assert) => {
+		let captured:
+			| {
+					groupId: string | undefined;
+					ignoreETag: boolean | undefined;
+					onStrictHandlingFailed: ((messages: unknown[]) => Promise<boolean>) | undefined;
+			  }
+			| undefined;
+		const strictHandler = (): Promise<boolean> => Promise.resolve(true);
+		const h = makeMockModel({
+			invoke: (groupId, _path, ignoreETag, onStrictHandlingFailed) => {
+				captured = { groupId, ignoreETag, onStrictHandlingFailed };
+				return Promise.resolve(undefined);
+			},
+		});
+		const helper = new ODataV4ModelHelper(h.model);
+
+		await helper.invoke(NS_OP, {
+			entity: ORDER,
+			groupId: "strictGroup",
+			ignoreETag: true,
+			onStrictHandlingFailed: strictHandler,
+		});
+
+		assert.strictEqual(captured?.groupId, "strictGroup", "groupId forwarded");
+		assert.strictEqual(captured?.ignoreETag, true, "ignoreETag forwarded");
+		assert.strictEqual(
+			captured?.onStrictHandlingFailed,
+			strictHandler,
+			"onStrictHandlingFailed forwarded",
+		);
+	},
+);
+
+QUnit.test(
+	"invoke supports SAP RAP 412 strict-handling confirm and cancel flows",
+	async (assert) => {
+		const strictMessages = [{ getMessage: () => "Stock warning" }];
+		const h = makeMockModel({
+			invoke: async (_groupId, _path, _ignoreETag, onStrictHandlingFailed) => {
+				const proceed = await onStrictHandlingFailed?.(strictMessages);
+				if (!proceed) {
+					throw Object.assign(new Error("Strict handling canceled"), { canceled: true });
+				}
+				return undefined;
+			},
+		});
+		const helper = new ODataV4ModelHelper(h.model);
+
+		let receivedMessages: unknown[] | undefined;
+		const confirmed = await helper.invoke(NS_OP, {
+			entity: ORDER,
+			onStrictHandlingFailed: (messages) => {
+				receivedMessages = messages;
+				return Promise.resolve(true);
+			},
+		});
+		assert.deepEqual(confirmed, DATA, "resolves when strict-handling callback confirms");
+		assert.strictEqual(receivedMessages, strictMessages, "callback receives UI5 messages");
+
+		const err = await rejectionOf(
+			assert,
+			helper.invoke(NS_OP, {
+				entity: ORDER,
+				onStrictHandlingFailed: () => Promise.resolve(false),
+			}),
+		);
+		assert.strictEqual(
+			(err as Error & { canceled?: boolean }).canceled,
+			true,
+			"rejects with canceled error when callback declines",
+		);
+	},
+);
