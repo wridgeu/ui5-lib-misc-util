@@ -1,0 +1,72 @@
+[
+	{
+		"HandlingUnitExternalID": "HU-T-1710-001",
+		"Warehouse": "1710",
+		"StockItemUUID": "5b1f2d4c-3a96-4f38-9a72-2c0f4a5b8e11",
+		"HandlingUnitItem": "0010",
+		"HandlingUnitTypeOfContent": "2",
+		"HandlingUnitNestedExternalID": "HU-1000001",
+		"Material": "",
+		"Batch": "",
+		"Plant": "1710",
+		"StorageLocation": "171A",
+		"HandlingUnitQuantity": "0.000",
+		"HandlingUnitQuantityUnit": ""
+	},
+	{
+		"HandlingUnitExternalID": "HU-T-1710-001",
+		"Warehouse": "1710",
+		"StockItemUUID": "9c8e7a04-1d63-4b71-8f19-7a3e4b1d09a2",
+		"HandlingUnitItem": "0020",
+		"HandlingUnitTypeOfContent": "2",
+		"HandlingUnitNestedExternalID": "HU-1000002",
+		"Material": "",
+		"Batch": "",
+		"Plant": "1710",
+		"StorageLocation": "171A",
+		"HandlingUnitQuantity": "0.000",
+		"HandlingUnitQuantityUnit": ""
+	},
+	{
+		"HandlingUnitExternalID": "HU-T-1710-001",
+		"Warehouse": "1710",
+		"StockItemUUID": "e2f4a118-5c87-4ab2-b6d4-08cf3e7a9215",
+		"HandlingUnitItem": "0030",
+		"HandlingUnitTypeOfContent": "2",
+		"HandlingUnitNestedExternalID": "HU-1000003",
+		"Material": "",
+		"Batch": "",
+		"Plant": "1710",
+		"StorageLocation": "171A",
+		"HandlingUnitQuantity": "0.000",
+		"HandlingUnitQuantityUnit": ""
+	},
+	{
+		"HandlingUnitExternalID": "HU-T-1710-001",
+		"Warehouse": "1710",
+		"StockItemUUID": "47d09b8a-6c12-4e95-9831-be4f5a0c8d76",
+		"HandlingUnitItem": "0040",
+		"HandlingUnitTypeOfContent": "2",
+		"HandlingUnitNestedExternalID": "HU-1000004",
+		"Material": "",
+		"Batch": "",
+		"Plant": "1710",
+		"StorageLocation": "171A",
+		"HandlingUnitQuantity": "0.000",
+		"HandlingUnitQuantityUnit": ""
+	},
+	{
+		"HandlingUnitExternalID": "HU-T-1710-001",
+		"Warehouse": "1710",
+		"StockItemUUID": "1a3b9f2e-87c4-4d05-b18a-92ce6d4f30b8",
+		"HandlingUnitItem": "0050",
+		"HandlingUnitTypeOfContent": "1",
+		"HandlingUnitNestedExternalID": "",
+		"Material": "MAT-COFFEE-100",
+		"Batch": "B-2026-04-30",
+		"Plant": "1710",
+		"StorageLocation": "171A",
+		"HandlingUnitQuantity": "50.000",
+		"HandlingUnitQuantityUnit": "EA"
+	}
+]

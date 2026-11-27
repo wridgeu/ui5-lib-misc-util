@@ -1,0 +1,99 @@
+<mvc:View controllerName="demo.util.app.controller.DialogProgrammatic"
+	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core">
+	<Page id="dialogProgrammaticPage" title="{i18n>dlgprog.page.title}" showNavButton="true" navButtonPress=".onNavBack">
+		<content>
+			<VBox class="sapUiSmallMargin">
+				<Title text="{i18n>dlgprog.page.heading}" level="H3" />
+				<Text text="{i18n>dlgprog.intro}" class="sapUiTinyMarginBottom" />
+				<Text text="{i18n>dlgprog.startHere}" class="sapUiTinyMarginBottom" />
+				<HBox wrap="Wrap" alignItems="Center" class="sapUiSmallMarginBottom">
+					<Text text="{i18n>dlgprog.seeAlso}" class="sapUiTinyMarginEnd" />
+					<Link text="{i18n>dlgprog.seeAlsoLink}" press=".onNavToDialog" />
+				</HBox>
+
+				<Panel headerText="{i18n>dlgprog.group.basics}" class="sapUiSmallMarginBottom">
+					<Text text="{i18n>dlgprog.group.basicsDesc}" class="sapUiSmallMarginBottom" />
+					<HBox wrap="Wrap">
+						<VBox width="16rem" class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
+							<Button id="confirmBtn" text="{i18n>dlgprog.btn.confirm}" type="Emphasized" press=".onConfirm" class="sapUiTinyMarginBottom" />
+							<Text text="{i18n>dlgprog.cap.confirm}" />
+						</VBox>
+						<VBox width="16rem" class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
+							<Button id="stateBtn" text="{i18n>dlgprog.btn.state}" press=".onStateOpen" class="sapUiTinyMarginBottom" />
+							<Text text="{i18n>dlgprog.cap.state}" />
+						</VBox>
+						<VBox width="16rem" class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
+							<Button id="configureBtn" text="{i18n>dlgprog.btn.configure}" press=".onConfigureOpen" class="sapUiTinyMarginBottom" />
+							<Text text="{i18n>dlgprog.cap.configure}" />
+						</VBox>
+						<VBox width="16rem" class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
+							<Button id="initialFocusBtn" text="{i18n>dlgprog.btn.initialFocus}" press=".onInitialFocusOpen" class="sapUiTinyMarginBottom" />
+							<Text text="{i18n>dlgprog.cap.initialFocus}" />
+						</VBox>
+					</HBox>
+				</Panel>
+
+				<Panel headerText="{i18n>dlgprog.group.anchored}" class="sapUiSmallMarginBottom">
+					<Text text="{i18n>dlgprog.group.anchoredDesc}" class="sapUiSmallMarginBottom" />
+					<HBox wrap="Wrap">
+						<VBox width="16rem" class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
+							<Button id="popoverBtn" text="{i18n>dlgprog.btn.popover}" press=".onPopoverOpen" class="sapUiTinyMarginBottom" />
+							<Text text="{i18n>dlgprog.cap.popover}" />
+						</VBox>
+						<VBox width="16rem" class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
+							<Button id="sugarPopoverBtn" text="{i18n>dlgprog.btn.sugarPopover}" press=".onSugarPopoverOpen" class="sapUiTinyMarginBottom" />
+							<Text text="{i18n>dlgprog.cap.sugarPopover}" />
+						</VBox>
+						<VBox width="16rem" class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
+							<Button id="responsivePopoverBtn" text="{i18n>dlgprog.btn.responsivePopover}" press=".onResponsivePopoverOpen" class="sapUiTinyMarginBottom" />
+							<Text text="{i18n>dlgprog.cap.responsivePopover}" />
+						</VBox>
+					</HBox>
+				</Panel>
+
+				<Panel headerText="{i18n>dlgprog.group.content}" class="sapUiSmallMarginBottom">
+					<Text text="{i18n>dlgprog.group.contentDesc}" class="sapUiSmallMarginBottom" />
+					<HBox wrap="Wrap">
+						<VBox width="16rem" class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
+							<Button id="promiseBtn" text="{i18n>dlgprog.btn.promise}" press=".onPromiseOpen" busyIndicatorDelay="0" class="sapUiTinyMarginBottom" />
+							<Text text="{i18n>dlgprog.cap.promise}" />
+						</VBox>
+						<VBox width="16rem" class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
+							<Button id="promiseReuseBtn" text="{i18n>dlgprog.btn.promiseReuse}" press=".onPromiseReuseOpen" class="sapUiTinyMarginBottom" />
+							<Text text="{i18n>dlgprog.cap.promiseReuse}" />
+						</VBox>
+						<VBox width="16rem" class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
+							<Button id="inheritedModelBtn" text="{i18n>dlgprog.btn.inheritedModel}" press=".onInheritedModelOpen" class="sapUiTinyMarginBottom" />
+							<Text text="{i18n>dlgprog.cap.inheritedModel}" />
+						</VBox>
+						<VBox width="16rem" class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
+							<Button id="xmlFragmentBtn" text="{i18n>dlgprog.btn.xmlFragment}" press=".onXmlFragmentOpen" class="sapUiTinyMarginBottom" />
+							<Text text="{i18n>dlgprog.cap.xmlFragment}" />
+						</VBox>
+					</HBox>
+				</Panel>
+
+				<Panel headerText="{i18n>dlgprog.group.advanced}" class="sapUiSmallMarginBottom">
+					<Text text="{i18n>dlgprog.group.advancedDesc}" class="sapUiSmallMarginBottom" />
+					<HBox wrap="Wrap">
+						<VBox width="16rem" class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
+							<Button id="reuseBtn" text="{i18n>dlgprog.btn.reuse}" press=".onReuseOpen" class="sapUiTinyMarginBottom" />
+							<Text text="{i18n>dlgprog.cap.reuse}" />
+						</VBox>
+						<VBox width="16rem" class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
+							<Button id="formBtn" text="{i18n>dlgprog.btn.form}" press=".onComplexFormOpen" class="sapUiTinyMarginBottom" />
+							<Text text="{i18n>dlgprog.cap.form}" />
+						</VBox>
+						<VBox width="16rem" class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
+							<Button id="awaitConfirmBtn" text="{i18n>dlgprog.btn.awaitConfirm}" press=".onAwaitConfirmOpen" class="sapUiTinyMarginBottom" />
+							<Text text="{i18n>dlgprog.cap.awaitConfirm}" />
+						</VBox>
+					</HBox>
+				</Panel>
+
+				<Text id="resultLine" text="{i18n>dlgprog.resultLabel} {playground>/result}" class="sapUiSmallMarginBottom" />
+				<core:Fragment fragmentName="demo.util.app.fragment.EventLog" type="XML" />
+			</VBox>
+		</content>
+	</Page>
+</mvc:View>

@@ -1,0 +1,211 @@
+<mvc:View controllerName="demo.util.app.controller.GridvisCellGridV4"
+	xmlns:mvc="sap.ui.core.mvc"
+	xmlns="sap.m"
+xmlns:core="sap.ui.core"
+	xmlns:cellgrid="ui5.misc.util.gridvis.cellgrid">
+	<Page id="cellGridV4Page"
+		title="{i18n>cellGridV4.cellGridBoundToODataV4}"
+		titleLevel="H1"
+		showNavButton="true"
+		navButtonPress=".onNavBack">
+		<content>
+			<VBox class="sapUiSmallMargin">
+				<Text text="{i18n>v4StartHere}" class="sapUiSmallMarginBottom" />
+
+				<Panel
+					headerText="{i18n>v4AboutHeader}"
+					expandable="true"
+					expanded="false"
+					class="sapUiSmallMarginBottom">
+					<Text text="{i18n>v4AboutText}" />
+				</Panel>
+
+				<Panel
+					headerText="{i18n>v4TryHeader}"
+					expandable="true"
+					expanded="true"
+					class="sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMargin">
+						<Text text="{i18n>v4Try1}" />
+						<Text text="{i18n>v4Try2}" />
+						<Text text="{i18n>v4Try3}" />
+						<Text text="{i18n>v4Try4}" />
+						<Text text="{i18n>v4Try5}" />
+						<Text text="{i18n>v4TryRotateNote}" class="sapUiTinyMarginTop" />
+						<Title text="{i18n>v4LegendHeader}" level="H3" titleStyle="H5" class="sapUiSmallMarginTop" />
+						<HBox wrap="Wrap">
+							<ObjectStatus text="{i18n>v4LegendInStock}" state="Success" class="sapUiSmallMarginEnd" />
+							<ObjectStatus text="{i18n>v4LegendMovementBlocked}" icon="sap-icon://locked" state="Error" class="sapUiSmallMarginEnd" />
+							<ObjectStatus text="{i18n>v4LegendMaterial}" state="Information" />
+						</HBox>
+					</VBox>
+				</Panel>
+
+				<Panel
+					headerText="{i18n>v4OptionsHeader}"
+					expandable="true"
+					expanded="false"
+					class="sapUiSmallMarginBottom">
+					<HBox wrap="Wrap" class="sapUiSmallMargin">
+						<VBox class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
+							<Label text="{i18n>v4OptSwap}" labelFor="optSwap" />
+							<Switch id="optSwap" state="{viewState>/options/swap}" />
+						</VBox>
+						<VBox class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
+							<Label text="{i18n>v4OptSwapMode}" labelFor="optSwapMode" />
+							<Select id="optSwapMode" selectedKey="{viewState>/options/swapMode}">
+								<core:Item key="Single" text="{i18n>cellGrid.single}" />
+								<core:Item key="Multi" text="{i18n>cellGrid.multi}" />
+							</Select>
+						</VBox>
+						<VBox class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
+							<Label text="{i18n>v4OptPlacement}" labelFor="optPlacement" />
+							<Select id="optPlacement" selectedKey="{viewState>/options/placementMode}">
+								<core:Item key="NearestFit" text="{i18n>cellGridV4.nearestFit}" />
+								<core:Item key="Strict" text="{i18n>cellGrid.strict}" />
+							</Select>
+						</VBox>
+						<VBox class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
+							<Label text="{i18n>v4OptResize}" labelFor="optResize" />
+							<Switch id="optResize" state="{viewState>/options/resize}" />
+						</VBox>
+						<VBox class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
+							<Label text="{i18n>v4OptRowFilter}" labelFor="optRowFilter" />
+							<Switch id="optRowFilter" change=".onRowFilterChange" />
+						</VBox>
+						<VBox class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
+							<Label text="{i18n>v4OptAccent}" labelFor="optAccent" />
+							<Select id="optAccent" selectedKey="{viewState>/options/accent}">
+								<core:Item key="Grey" text="{i18n>basicCellGrid.grey}" />
+								<core:Item key="Blue" text="{i18n>basicCellGrid.blue}" />
+								<core:Item key="Red" text="{i18n>basicCellGrid.red}" />
+								<core:Item key="White" text="{i18n>basicCellGrid.white}" />
+								<core:Item key="None" text="{i18n>basicCellGrid.none}" />
+							</Select>
+						</VBox>
+						<VBox class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
+							<Label text="{i18n>v4OptCornerShape}" labelFor="optCornerShape" />
+							<Select id="optCornerShape" selectedKey="{viewState>/options/cornerShape}">
+								<core:Item key="Rounded" text="{i18n>cellGridV4.rounded}" />
+								<core:Item key="Sharp" text="{i18n>basicCellGrid.sharp}" />
+							</Select>
+						</VBox>
+					</HBox>
+				</Panel>
+
+				<MessageStrip
+					text="{= ${viewState>/strip/text} || ${i18n>v4StatusIdle} }"
+					type="{viewState>/strip/type}"
+					showIcon="true"
+					class="sapUiSmallMarginBottom" />
+
+				<Panel
+					headerText="{i18n>cellGridV4.topHUHUT1710}"
+					class="sapUiSmallMarginBottom"
+					binding="{
+						path: 'v4hu>/HandlingUnit(HandlingUnitExternalID=\'HU-T-1710-001\',Warehouse=\'1710\')',
+						events: { patchCompleted: '.onPatchCompleted' }
+					}">
+					<Toolbar>
+						<Text text="{i18n>v4ResetNote}" />
+						<ToolbarSpacer />
+						<Button text="{i18n>v4ResetLayout}" icon="sap-icon://reset" press=".onResetLayout" />
+					</Toolbar>
+					<cellgrid:CellGrid
+						id="huGrid"
+						width="100%"
+						columns="4"
+						rows="2"
+						cellWidth="9rem"
+						cellHeight="6.5rem"
+						gap="0.4rem"
+						accent="{viewState>/options/accent}"
+						cornerShape="{viewState>/options/cornerShape}"
+						dragDropEnabled="true"
+						dragDropAutoUpdate="true"
+						dropSwapEnabled="{viewState>/options/swap}"
+						swapMode="{viewState>/options/swapMode}"
+						placementMode="{viewState>/options/placementMode}"
+						resizeEnabled="{viewState>/options/resize}"
+						title="{i18n>cellGridV4.trayLayout}"
+						subtitle="{i18n>cellGridV4.traySubtitle}"
+						items="{
+							path: 'v4hu>_HandlingUnitItem',
+							parameters: {
+								'$expand': '_NestedHandlingUnit,_LayoutPosition',
+								'$orderby': '_LayoutPosition/Row,_LayoutPosition/Column'
+							}
+						}"
+						drop=".onHuDrop"
+						dropRequested=".onHuDropRequested"
+						press=".onHuPress"
+						dragStart=".onHuDragStart"
+						dragEnd=".onHuDragEnd"
+						rotateRequested=".onHuRotateRequested"
+						resize=".onHuResize">
+						<cellgrid:items>
+							<cellgrid:CellGridItem
+								key="{v4hu>StockItemUUID}"
+								column="{ path: 'v4hu>_LayoutPosition/Column', mode: 'TwoWay' }"
+								row="{ path: 'v4hu>_LayoutPosition/Row', mode: 'TwoWay' }"
+								columnSpan="{ path: 'v4hu>_LayoutPosition/ColumnSpan', mode: 'TwoWay' }"
+								rowSpan="{ path: 'v4hu>_LayoutPosition/RowSpan', mode: 'TwoWay' }"
+								title="{
+									parts: [
+										'v4hu>HandlingUnitTypeOfContent',
+										'v4hu>HandlingUnitNestedExternalID',
+										'v4hu>Material'
+									],
+									formatter: '.formatter.huItem.title'
+								}"
+								subtitle="{
+									parts: [
+										'v4hu>HandlingUnitTypeOfContent',
+										{ path: 'v4hu>_NestedHandlingUnit/GrossWeight', targetType: 'any' },
+										'v4hu>_NestedHandlingUnit/WeightUnit',
+										{ path: 'v4hu>HandlingUnitQuantity', targetType: 'any' },
+										'v4hu>HandlingUnitQuantityUnit'
+									],
+									formatter: '.formatter.huItem.subtitle'
+								}"
+								state="{
+									parts: [
+										{ path: 'v4hu>HandlingUnitTypeOfContent' },
+										{ path: 'v4hu>_NestedHandlingUnit/EWMHUMovementChangeIsBlocked', targetType: 'any' },
+										{ path: 'v4hu>_NestedHandlingUnit/EWMHUContentChangeIsBlocked', targetType: 'any' },
+										{ path: 'v4hu>_NestedHandlingUnit/HandlingUnitIsClosed', targetType: 'any' },
+										{ path: 'v4hu>_NestedHandlingUnit/EWMHandlingUnitIsInStock', targetType: 'any' }
+									],
+									formatter: '.formatter.huState'
+								}"
+								movable="{
+									parts: [
+										{ path: 'v4hu>HandlingUnitTypeOfContent', targetType: 'any' },
+										{ path: 'v4hu>_NestedHandlingUnit/EWMHUMovementChangeIsBlocked', targetType: 'any' }
+									],
+									formatter: '.formatter.huItem.movable'
+								}"
+								displaceable="{
+									parts: [
+										{ path: 'v4hu>HandlingUnitTypeOfContent', targetType: 'any' },
+										{ path: 'v4hu>_NestedHandlingUnit/EWMHUMovementChangeIsBlocked', targetType: 'any' }
+									],
+									formatter: '.formatter.huItem.movable'
+								}" />
+						</cellgrid:items>
+					</cellgrid:CellGrid>
+				</Panel>
+
+				<Panel headerText="{i18n>cellGridV4.v4RoundTripLog}" expandable="true" expanded="true">
+					<List items="{round>/entries}" growing="true" growingThreshold="10" noDataText="{i18n>cellGridV4.noRoundTripsYetDrag}">
+						<StandardListItem
+							title="{round>label}"
+							description="{round>detail}"
+							info="{round>status}"
+							infoState="{= ${round>status} === 'OK' ? 'Success' : ((${round>status} === 'BLOCKED' || ${round>status} === 'REJECTED') ? 'Warning' : (${round>status} === 'INFO' ? 'None' : 'Error')) }" />
+					</List>
+				</Panel>
+			</VBox>
+		</content>
+	</Page>
+</mvc:View>

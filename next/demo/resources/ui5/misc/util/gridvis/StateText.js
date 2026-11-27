@@ -1,0 +1,2 @@
+sap.ui.define(["sap/ui/core/Lib"],function(e){"use strict";const t={error:"GRIDVIS_STATE_ERROR",warning:"GRIDVIS_STATE_WARNING",success:"GRIDVIS_STATE_SUCCESS",information:"GRIDVIS_STATE_INFORMATION"};function n(e){const n=e.toLowerCase();return Object.hasOwn(t,n)?n:e}function r(n){const r=n.toLowerCase();const o=Object.hasOwn(t,r)?t[r]:undefined;return o&&e.getResourceBundleFor("ui5.misc.util")?.getText(o)||n}var o={__esModule:true};o.normalizeBuiltInState=n;o.getStateText=r;return o});
+//# sourceMappingURL=StateText.js.map

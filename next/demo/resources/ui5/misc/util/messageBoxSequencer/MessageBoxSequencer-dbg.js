@@ -1,0 +1,164 @@
+sap.ui.define(["sap/ui/base/Object", "sap/base/util/uid", "sap/base/Log", "sap/m/MessageBox", "sap/m/InstanceManager"], function (BaseObject, uid, Log, MessageBox, InstanceManager) {
+  "use strict";
+
+  const logger = Log.getLogger("ui5.misc.util.messageBoxSequencer.MessageBoxSequencer");
+  /**
+   * Ensures MessageBox dialogs are shown sequentially in FIFO order. When a
+   * MessageBox is already open, subsequent calls are queued and shown one at
+   * a time as each is closed.
+   *
+   * Result handling is per-call: `handleMessage()` returns a `Promise<string | null>`
+   * that resolves with the chosen `MessageBox` action string (or `null` on
+   * dismiss, `clear()`, `destroy()`, or when called after `destroy()`). An
+   * optional `options.onClose(action)` callback is also invoked with the same
+   * value.
+   *
+   * @namespace ui5.misc.util.messageBoxSequencer
+   * @since 0.1.0
+   */
+  const MessageBoxSequencer = BaseObject.extend("ui5.misc.util.messageBoxSequencer.MessageBoxSequencer", {
+    constructor: function _constructor() {
+      BaseObject.prototype.constructor.call(this);
+      this._messageQueue = [];
+      this._currentDialog = null;
+      this._currentEntry = null;
+      this._destroyed = false;
+      this._dialogId = `__MessageBoxSequencer-${uid()}`;
+    },
+    /**
+     * Shows a message or queues it if another MessageBox is already open.
+     * Messages are displayed in FIFO order, one at a time.
+     *
+     * Calls after {@link destroy} no-op and resolve to `null` so a late callback
+     * (a resolved promise, a delayed timer, an FLP cross-app intent firing after
+     * `Component.exit`) cannot pop a stray dialog from a torn-down sequencer.
+     *
+     * @param message - The message text to display
+     * @param options - Optional MessageBox.show() options (icon, title, actions, etc.)
+     * @returns Promise resolving with the selected action string, or `null` on dismiss / clear / destroy
+     */
+    handleMessage: function _handleMessage(message, options) {
+      if (this._destroyed) return Promise.resolve(null);
+      const {
+        promise,
+        resolve
+      } = Promise.withResolvers();
+      const entry = {
+        message,
+        options,
+        resolve
+      };
+      if (this._currentDialog) {
+        this._messageQueue.push(entry);
+        return promise;
+      }
+      this._showAndAttach(entry);
+      return promise;
+    },
+    /**
+     * Returns the count of queued messages waiting to display. Excludes the
+     * currently-displayed message. Useful for rendering a queue-depth badge
+     * without consumer-side bookkeeping.
+     */
+    getQueueDepth: function _getQueueDepth() {
+      return this._messageQueue.length;
+    },
+    /**
+     * Drops every queued message without dequeuing them, settling their
+     * `onClose` callbacks and returned Promises with `null`. The
+     * currently-displayed dialog (if any) stays open. Useful for
+     * navigation-flush scenarios.
+     */
+    clear: function _clear() {
+      const dropped = this._messageQueue;
+      this._messageQueue = [];
+      for (const entry of dropped) {
+        this._settleEntry(entry, null);
+      }
+    },
+    _settleEntry: function _settleEntry(entry, action) {
+      try {
+        entry.options?.onClose?.(action);
+      } catch (error) {
+        logger.error("MessageBoxSequencer: onClose threw", String(error));
+      }
+      entry.resolve?.(action);
+    },
+    /**
+     * Shows a MessageBox with this sequencer's scoped ID and caches the
+     * resulting dialog in `_currentDialog` so subsequent calls can skip
+     * the `InstanceManager` lookup.
+     *
+     * As of 1.127, MessageBox.show registers the dialog with InstanceManager
+     * synchronously: the Dialog is constructed, open()'ed, and
+     * InstanceManager.addDialogInstance is called before show() returns.
+     * The sync lookup is therefore safe.
+     */
+    _showAndAttach: function _showAndAttach(entry) {
+      const {
+        message,
+        options
+      } = entry;
+      if (options?.id !== undefined && options.id !== this._dialogId) {
+        logger.warning("MessageBoxSequencer.handleMessage: caller-provided 'id' was overridden by the sequencer's scoped id; pass options without 'id' to silence this warning.");
+      }
+      this._currentEntry = entry;
+      MessageBox.show(message, {
+        ...options,
+        id: this._dialogId,
+        // MessageBox runs onClose before destroying the dialog; a throw would skip afterClose and stall the queue.
+        onClose: action => {
+          if (this._destroyed || this._currentEntry !== entry) return;
+          this._currentEntry = null;
+          this._settleEntry(entry, action);
+        }
+      });
+      this._currentDialog = this._getDialogInstance() ?? null;
+      if (this._currentDialog) {
+        this._currentDialog.attachAfterClose(this._afterCloseHandler, this);
+      }
+    },
+    _getDialogInstance: function _getDialogInstance() {
+      return InstanceManager.getOpenDialogs().find(dialog => dialog.getId() === this._dialogId);
+    },
+    _afterCloseHandler: function _afterCloseHandler() {
+      if (this._destroyed) return;
+      this._currentDialog = null;
+      const next = this._messageQueue.shift();
+      if (next) {
+        this._showAndAttach(next);
+      }
+    },
+    /**
+     * Detaches the active dialog's close listener, closes the in-flight
+     * dialog so an FLP app-close does not strand it on screen, settles the
+     * active and queued entries with `null`, and destroys the base object.
+     *
+     * The active dialog is closed (not destroyed directly) so `sap.m.MessageBox`'s
+     * own onclose handler still runs and destroys the dialog itself. The
+     * sequencer's afterClose listener is detached first to prevent it
+     * dequeuing a follow-up message into the about-to-die sequencer.
+     */
+    destroy: function _destroy() {
+      this._destroyed = true;
+      const active = this._currentEntry;
+      this._currentEntry = null;
+      const queued = this._messageQueue;
+      this._messageQueue = [];
+      if (this._currentDialog) {
+        this._currentDialog.detachAfterClose(this._afterCloseHandler, this);
+        this._currentDialog.close();
+        this._currentDialog = null;
+      }
+      if (active) {
+        this._settleEntry(active, null);
+      }
+      for (const entry of queued) {
+        this._settleEntry(entry, null);
+      }
+      BaseObject.prototype.destroy.call(this);
+    }
+  });
+  return MessageBoxSequencer;
+});
+//# sourceMappingURL=MessageBoxSequencer-dbg.js.map

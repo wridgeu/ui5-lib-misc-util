@@ -1,0 +1,357 @@
+{
+	"_version": "2.0.0",
+	"sap.app": {
+		"id": "demo.util.app",
+		"type": "application",
+		"i18n": {
+			"bundleUrl": "i18n/i18n.properties",
+			"supportedLocales": [
+				""
+			],
+			"fallbackLocale": ""
+		},
+		"title": "{{appTitle}}",
+		"description": "{{appDescription}}",
+		"applicationVersion": {
+			"version": "1.0.0"
+		},
+		"dataSources": {
+			"ewmV2": {
+				"uri": "/sap/opu/odata/sap/API_WAREHOUSEORDER_2/",
+				"type": "OData",
+				"settings": {
+					"odataVersion": "2.0",
+					"localUri": "mockdata/v2/metadata.xml"
+				}
+			},
+			"ewmV4": {
+				"uri": "/sap/opu/odata4/sap/api_warehouseorder/srvd_a2x/sap/api_warehouseorder/0001/",
+				"type": "OData",
+				"settings": {
+					"odataVersion": "4.0",
+					"localUri": "mockdata/v4/metadata.xml"
+				}
+			},
+			"ewmV4Hu": {
+				"uri": "/sap/opu/odata4/sap/api_handlingunit/srvd_a2x/sap/handlingunit/0001/",
+				"type": "OData",
+				"settings": {
+					"odataVersion": "4.0",
+					"localUri": "mockdata/v4-hu/metadata.xml"
+				}
+			},
+			"ewmV2HuTray": {
+				"uri": "/sap/opu/odata/sap/API_HANDLINGUNIT_TRAY/",
+				"type": "OData",
+				"settings": {
+					"odataVersion": "2.0",
+					"localUri": "mockdata/v2-hu/metadata.xml"
+				}
+			}
+		}
+	},
+	"sap.ui": {
+		"technology": "UI5",
+		"deviceTypes": {
+			"desktop": true,
+			"tablet": true,
+			"phone": true
+		}
+	},
+	"sap.ui5": {
+		"handleValidation": true,
+		"contentDensities": {
+			"compact": true,
+			"cozy": true
+		},
+		"dependencies": {
+			"minUI5Version": "1.140.0",
+			"libs": {
+				"sap.f": {},
+				"sap.m": {},
+				"sap.ui.core": {},
+				"sap.ui.layout": {},
+				"ui5.misc.util": {}
+			}
+		},
+		"resources": {
+			"css": [
+				{
+					"uri": "css/gridvis-states.css"
+				},
+				{
+					"uri": "css/gridvis-dynamicgrid-states.css"
+				},
+				{
+					"uri": "css/gridvis-ewm-status.css"
+				},
+				{
+					"uri": "css/gridvis-cellgrid-container.css"
+				},
+				{
+					"uri": "css/demo-utilities.css"
+				}
+			]
+		},
+		"commands": {
+			"OpenHu": {
+				"shortcut": "Shift+F7"
+			},
+			"PackItem": {
+				"shortcut": "F8"
+			},
+			"WeighHu": {
+				"shortcut": "F9"
+			},
+			"CloseHu": {
+				"shortcut": "Ctrl+Enter"
+			},
+			"PrintLabel": {
+				"shortcut": "Ctrl+P"
+			}
+		},
+		"rootView": {
+			"viewName": "demo.util.app.view.App",
+			"type": "XML",
+			"id": "app"
+		},
+		"models": {
+			"i18n": {
+				"type": "sap.ui.model.resource.ResourceModel",
+				"settings": {
+					"bundleName": "demo.util.app.i18n.i18n",
+					"async": true,
+					"supportedLocales": [
+						""
+					],
+					"fallbackLocale": ""
+				}
+			},
+			"v2": {
+				"dataSource": "ewmV2",
+				"type": "sap.ui.model.odata.v2.ODataModel",
+				"settings": {
+					"useBatch": true,
+					"bindableResponseHeaders": [
+						"x-demo-messages"
+					]
+				}
+			},
+			"v4": {
+				"dataSource": "ewmV4",
+				"type": "sap.ui.model.odata.v4.ODataModel",
+				"settings": {
+					"operationMode": "Server"
+				}
+			},
+			"v4hu": {
+				"dataSource": "ewmV4Hu",
+				"type": "sap.ui.model.odata.v4.ODataModel",
+				"settings": {
+					"operationMode": "Server",
+					"autoExpandSelect": true
+				}
+			},
+			"v2hu": {
+				"dataSource": "ewmV2HuTray",
+				"type": "sap.ui.model.odata.v2.ODataModel",
+				"settings": {
+					"useBatch": true
+				}
+			},
+			"cellGridLayouts": {
+				"type": "sap.ui.model.json.JSONModel",
+				"uri": "model/cellgrid-layouts.json"
+			},
+			"basicCellGridLayouts": {
+				"type": "sap.ui.model.json.JSONModel",
+				"uri": "model/basiccellgrid-layouts.json"
+			},
+			"dynamicGridPresets": {
+				"type": "sap.ui.model.json.JSONModel",
+				"uri": "model/dynamicgrid-presets.json"
+			},
+			"tiles": {
+				"type": "sap.ui.model.json.TypedJSONModel",
+				"uri": "model/overview-tiles.json"
+			}
+		},
+		"routing": {
+			"config": {
+				"routerClass": "sap.m.routing.Router",
+				"viewType": "XML",
+				"path": "demo.util.app.view",
+				"controlId": "app",
+				"controlAggregation": "pages",
+				"type": "View"
+			},
+			"routes": [
+				{
+					"name": "overview",
+					"pattern": "",
+					"target": "overview"
+				},
+				{
+					"name": "dialog",
+					"pattern": "dialog",
+					"target": "dialog"
+				},
+				{
+					"name": "dialogProgrammatic",
+					"pattern": "dialog-programmatic",
+					"target": "dialogProgrammatic"
+				},
+				{
+					"name": "messaging",
+					"pattern": "messaging",
+					"target": "messaging"
+				},
+				{
+					"name": "messageBoxSequencer",
+					"pattern": "message-box-sequencer",
+					"target": "messageBoxSequencer"
+				},
+				{
+					"name": "gridvisCellGrid",
+					"pattern": "gridvis-cellgrid",
+					"target": "gridvisCellGrid"
+				},
+				{
+					"name": "gridvisCellGridNesting",
+					"pattern": "gridvis-cellgrid-nesting",
+					"target": "gridvisCellGridNesting"
+				},
+				{
+					"name": "gridvisCellGridV4",
+					"pattern": "gridvis-cellgrid-v4",
+					"target": "gridvisCellGridV4"
+				},
+				{
+					"name": "gridvisBasicCellGrid",
+					"pattern": "gridvis-basiccellgrid",
+					"target": "gridvisBasicCellGrid"
+				},
+				{
+					"name": "gridvisCompartmentGrid",
+					"pattern": "gridvis-compartmentgrid",
+					"target": "gridvisCompartmentGrid"
+				},
+				{
+					"name": "gridvisDynamicGrid",
+					"pattern": "gridvis-dynamicgrid",
+					"target": "gridvisDynamicGrid"
+				},
+				{
+					"name": "focus",
+					"pattern": "focus",
+					"target": "focus"
+				},
+				{
+					"name": "actions",
+					"pattern": "actions",
+					"target": "actions"
+				},
+				{
+					"name": "messagingOData",
+					"pattern": "messaging-odata",
+					"target": "messagingOData"
+				},
+				{
+					"name": "odataPromisifier",
+					"pattern": "odata-promisifier",
+					"target": "odataPromisifier"
+				},
+				{
+					"name": "websocketDemo",
+					"pattern": "websocket",
+					"target": "websocketDemo"
+				},
+				{
+					"name": "scanner",
+					"pattern": "scanner",
+					"target": "scanner"
+				},
+				{
+					"name": "scannerGs1",
+					"pattern": "scanner-gs1",
+					"target": "scannerGs1"
+				}
+			],
+			"targets": {
+				"overview": {
+					"name": "Overview",
+					"level": 1
+				},
+				"dialog": {
+					"name": "Dialog",
+					"level": 2
+				},
+				"dialogProgrammatic": {
+					"name": "DialogProgrammatic",
+					"level": 2
+				},
+				"messaging": {
+					"name": "Messaging",
+					"level": 2
+				},
+				"messageBoxSequencer": {
+					"name": "MessageBoxSequencer",
+					"level": 2
+				},
+				"gridvisCellGrid": {
+					"name": "GridvisCellGrid",
+					"level": 2
+				},
+				"gridvisCellGridNesting": {
+					"name": "GridvisCellGridNesting",
+					"level": 2
+				},
+				"gridvisCellGridV4": {
+					"name": "GridvisCellGridV4",
+					"level": 2
+				},
+				"gridvisBasicCellGrid": {
+					"name": "GridvisBasicCellGrid",
+					"level": 2
+				},
+				"gridvisCompartmentGrid": {
+					"name": "GridvisCompartmentGrid",
+					"level": 2
+				},
+				"gridvisDynamicGrid": {
+					"name": "GridvisDynamicGrid",
+					"level": 2
+				},
+				"focus": {
+					"name": "Focus",
+					"level": 2
+				},
+				"actions": {
+					"name": "Actions",
+					"level": 2
+				},
+				"messagingOData": {
+					"name": "MessagingOData",
+					"level": 2
+				},
+				"odataPromisifier": {
+					"name": "ODataPromisifier",
+					"level": 2
+				},
+				"websocketDemo": {
+					"name": "WebSocketDemo",
+					"level": 2
+				},
+				"scanner": {
+					"name": "Scanner",
+					"level": 2
+				},
+				"scannerGs1": {
+					"name": "ScannerGs1",
+					"level": 2
+				}
+			}
+		},
+		"flexBundle": false
+	}
+}

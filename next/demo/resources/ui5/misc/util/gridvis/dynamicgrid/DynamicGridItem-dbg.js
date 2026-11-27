@@ -1,0 +1,129 @@
+sap.ui.define(["sap/ui/core/Element"], function (Element) {
+  "use strict";
+
+  /**
+   * A single cell of a {@link ui5.misc.util.gridvis.dynamicgrid.DynamicGrid DynamicGrid}.
+   *
+   * Carries its 1-based grid position (`gridX`, `gridY`), span (`spanX`, `spanY`),
+   * presence flag, redistribution hints (`fillDirection`, `fillScope`) and display
+   * fields (`title`, `subtitle`, `state`, `customClass`). Children in the default
+   * `content` aggregation may supply custom cell content rendered by `DynamicGrid`.
+   *
+   * @namespace ui5.misc.util.gridvis.dynamicgrid
+   * @since 0.1.0
+   */
+  const DynamicGridItem = Element.extend("ui5.misc.util.gridvis.dynamicgrid.DynamicGridItem", {
+    metadata: {
+      library: "ui5.misc.util",
+      properties: {
+        /** 1-based column position in the grid. */
+        gridX: {
+          type: "int",
+          group: "Data",
+          defaultValue: 1
+        },
+        /** 1-based row position in the grid. */
+        gridY: {
+          type: "int",
+          group: "Data",
+          defaultValue: 1
+        },
+        /** Number of columns this item spans (>= 1). */
+        spanX: {
+          type: "int",
+          group: "Data",
+          defaultValue: 1
+        },
+        /** Number of rows this item spans (>= 1). */
+        spanY: {
+          type: "int",
+          group: "Data",
+          defaultValue: 1
+        },
+        /** Whether the cell is present (`true`) or an absent gap (`false`) whose track space may be redistributed. */
+        present: {
+          type: "boolean",
+          group: "Data",
+          defaultValue: true
+        },
+        /** Redistribution axis used when `present` is `false`: `"Row"`, `"Column"`, or `"None"`. */
+        fillDirection: {
+          type: "ui5.misc.util.gridvis.dynamicgrid.FillDirection",
+          group: "Behavior",
+          defaultValue: "Row"
+        },
+        /** Redistribution scope for absent row gaps: `"All"` (whole row) or `"Neighbors"` (adjacent cells only). */
+        fillScope: {
+          type: "ui5.misc.util.gridvis.dynamicgrid.FillScope",
+          group: "Behavior",
+          defaultValue: "All"
+        },
+        /** Primary label rendered in the cell when no `content` aggregation is supplied. */
+        title: {
+          type: "string",
+          group: "Data",
+          defaultValue: ""
+        },
+        /** Secondary label rendered below the title when no `content` aggregation is supplied. */
+        subtitle: {
+          type: "string",
+          group: "Data",
+          defaultValue: ""
+        },
+        /**
+         * State string written as the CSS class suffix
+         * `ui5MiscUtilDynamicGridCell--{state}` on the cell. See
+         * [State styling contract](https://github.com/wridgeu/ui5-lib-misc-util/blob/main/docs/controls/contracts.md#state-styling-contract).
+         */
+        state: {
+          type: "string",
+          group: "Appearance",
+          defaultValue: ""
+        },
+        /** Additional space-separated CSS class(es) appended to the rendered cell element. */
+        customClass: {
+          type: "string",
+          group: "Appearance",
+          defaultValue: ""
+        }
+      },
+      aggregations: {
+        /** Optional custom controls rendered inside the cell instead of the default `title` / `subtitle` labels. */
+        content: {
+          type: "sap.ui.core.Control",
+          multiple: true,
+          singularName: "content"
+        }
+      },
+      defaultAggregation: "content"
+    },
+    constructor: function _constructor(id, settings) {
+      Element.prototype.constructor.call(this, id, settings);
+    },
+    /** Returns the `gridX-gridY` cell key. */getKey: function _getKey() {
+      return `${this.getGridX()}-${this.getGridY()}`;
+    },
+    /**
+     * Snapshot of this element as a plain `EngineItem` suitable for GridEngine.
+     * `ref` is set to this element so the renderer can map engine rects back.
+     */
+    toEngineItem: function _toEngineItem() {
+      return {
+        gridX: this.getGridX(),
+        gridY: this.getGridY(),
+        spanX: this.getSpanX(),
+        spanY: this.getSpanY(),
+        present: this.getPresent(),
+        fillDirection: this.getFillDirection(),
+        fillScope: this.getFillScope(),
+        ref: this
+      };
+    }
+  });
+  /** Returns the `x-y` cell key for raw coordinates (when no item is in hand). */
+  DynamicGridItem.keyOfXY = function keyOfXY(x, y) {
+    return `${x}-${y}`;
+  };
+  return DynamicGridItem;
+});
+//# sourceMappingURL=DynamicGridItem-dbg.js.map

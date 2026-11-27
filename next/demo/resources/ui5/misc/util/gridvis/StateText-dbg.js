@@ -1,0 +1,41 @@
+sap.ui.define(["sap/ui/core/Lib"], function (Lib) {
+  "use strict";
+
+  const STATE_KEYS = {
+    error: "GRIDVIS_STATE_ERROR",
+    warning: "GRIDVIS_STATE_WARNING",
+    success: "GRIDVIS_STATE_SUCCESS",
+    information: "GRIDVIS_STATE_INFORMATION"
+  };
+
+  /**
+   * Normalizes the four built-in `ValueState` names case-insensitively to
+   * lowercase; consumer-defined states are returned verbatim.
+   *
+   * @namespace ui5.misc.util.gridvis
+   */
+  function normalizeBuiltInState(state) {
+    const lower = state.toLowerCase();
+    return Object.hasOwn(STATE_KEYS, lower) ? lower : state;
+  }
+
+  /**
+   * Screen-reader text for a cell `state`. Built-in states match
+   * case-insensitively against library texts; consumer-defined states are
+   * returned verbatim. Looked up per call so locale changes apply.
+   *
+   * @namespace ui5.misc.util.gridvis
+   */
+  function getStateText(state) {
+    const lower = state.toLowerCase();
+    const key = Object.hasOwn(STATE_KEYS, lower) ? STATE_KEYS[lower] : undefined;
+    return key && Lib.getResourceBundleFor("ui5.misc.util")?.getText(key) || state;
+  }
+  var __exports = {
+    __esModule: true
+  };
+  __exports.normalizeBuiltInState = normalizeBuiltInState;
+  __exports.getStateText = getStateText;
+  return __exports;
+});
+//# sourceMappingURL=StateText-dbg.js.map

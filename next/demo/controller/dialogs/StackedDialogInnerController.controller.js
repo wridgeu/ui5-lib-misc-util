@@ -1,0 +1,2 @@
+sap.ui.define(["sap/m/Dialog","ui5/misc/util/dialog/AbstractDialogController"],function(o,t){"use strict";function n(o){return o&&o.__esModule&&typeof o.default!=="undefined"?o.default:o}const e=n(t);const l=e.extend("demo.util.app.controller.dialogs.StackedDialogInnerController",{onData:function o(t){},onClose:function t(){this.getRootControl(o)?.close()}});return l});
+//# sourceMappingURL=StackedDialogInnerController.controller.js.map

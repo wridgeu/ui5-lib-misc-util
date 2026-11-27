@@ -1,0 +1,2 @@
+sap.ui.define(["sap/m/InputBaseRenderer","sap/m/library","sap/ui/core/Renderer"],function(e,t,r){"use strict";const n=t["InputType"];const a=r.extend.call(e,"ui5.misc.util.scanner.ScannerInputRenderer",{apiVersion:2,writeInnerAttributes(t,r){e.writeInnerAttributes(t,r);t.attr("type",r.getType().toLowerCase());if(r.getType()===n.Number){t.attr("step","any")}if(!r.getEnableBrowserAutoComplete()){t.attr("autocomplete","off")}}});return a});
+//# sourceMappingURL=ScannerInputRenderer.js.map

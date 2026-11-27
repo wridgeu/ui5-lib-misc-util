@@ -1,0 +1,127 @@
+<mvc:View controllerName="demo.util.app.controller.Actions"
+	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
+	xmlns:core="sap.ui.core">
+	<Page id="actionsPage" title="{i18n>actions.title}" titleLevel="H1" showNavButton="true" navButtonPress=".onNavBack">
+		<dependents>
+			<!-- Buttons (press="cmd:...") and shortcuts (manifest sap.ui5/commands) share one entry point. -->
+			<core:CommandExecution command="OpenHu" execute=".onAction('openHu')" />
+			<core:CommandExecution command="PackItem" execute=".onAction('packItem')" />
+			<core:CommandExecution command="WeighHu" execute=".onAction('weighHu')" />
+			<core:CommandExecution command="CloseHu" execute=".onAction('closeHu')"
+				enabled="{= ${actions>/running} !== 'closeHu' }" />
+			<core:CommandExecution command="PrintLabel" execute=".onAction('printLabel')"
+				enabled="{= ${actions>/running} !== 'printLabel' }"
+				visible="{actions>/printLabel/visible}" />
+		</dependents>
+		<content>
+			<VBox class="sapUiSmallMargin">
+				<Text text="{i18n>actions.subtitle}" class="sapUiSmallMarginBottom" />
+				<MessageStrip text="{i18n>actions.intro}" showIcon="true" class="sapUiSmallMarginBottom" />
+				<VBox class="sapUiSmallMarginBottom">
+					<Text text="{i18n>actions.step1}" />
+					<Text text="{i18n>actions.step2}" />
+					<Text text="{i18n>actions.step3}" />
+					<Text text="{i18n>actions.step4}" />
+				</VBox>
+
+				<MessageStrip
+					text="{actions>/message}"
+					visible="{= !!${actions>/message} }"
+					type="{actions>/messageType}"
+					showIcon="true"
+					class="sapUiSmallMarginBottom" />
+
+				<Panel headerText="{i18n>actions.scenario}" class="sapUiSmallMarginBottom">
+					<HBox wrap="Wrap" alignItems="End" class="sapUiSmallMargin">
+						<VBox class="sapUiMediumMarginEnd">
+							<Label text="{i18n>actions.packagingType}" labelFor="packagingTypeSelect" />
+							<Select id="packagingTypeSelect" selectedKey="{packing>/packagingType}" change=".onScenarioChange" enabled="{= !${actions>/busy} }">
+								<items>
+									<core:Item key="BOX" text="{i18n>actions.box}" />
+									<core:Item key="CRATE" text="{i18n>actions.crate}" />
+								</items>
+							</Select>
+						</VBox>
+						<VBox class="sapUiMediumMarginEnd">
+							<Label text="{i18n>actions.deliveryType}" labelFor="deliveryTypeSelect" />
+							<Select id="deliveryTypeSelect" selectedKey="{packing>/deliveryType}" change=".onScenarioChange" enabled="{= !${actions>/busy} }">
+								<items>
+									<core:Item key="STANDARD" text="{i18n>actions.standard}" />
+									<core:Item key="EXPRESS" text="{i18n>actions.express}" />
+								</items>
+							</Select>
+						</VBox>
+						<CheckBox
+							text="{i18n>actions.stationHasPrinter}"
+							selected="{packing>/stationHasPrinter}"
+							select=".onScenarioChange"
+							enabled="{= !${actions>/busy} }"
+							wrapping="true"
+							class="sapUiMediumMarginEnd" />
+						<CheckBox
+							text="{i18n>actions.simulateFailure}"
+							selected="{demo>/simulateFailure}"
+							enabled="{= !${actions>/busy} }"
+							wrapping="true"
+							class="sapUiMediumMarginEnd" />
+						<Button text="{i18n>actions.newDelivery}" press=".onNewDelivery" enabled="{= !${actions>/busy} }" />
+					</HBox>
+				</Panel>
+
+				<Panel headerText="{i18n>actions.state}" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMargin">
+						<ObjectStatus title="{i18n>actions.step}" text="{packing>/step}" />
+						<ObjectStatus title="{i18n>actions.itemsOpen}" text="{packing>/itemsOpen}" />
+						<ObjectStatus title="{i18n>actions.itemsPacked}" text="{packing>/itemsPacked}" />
+						<ObjectStatus
+							title="{i18n>actions.weighed}"
+							text="{= ${packing>/weighed} ? ${i18n>actions.yes} : ${i18n>actions.no} }" />
+						<ObjectStatus
+							title="{i18n>actions.busy}"
+							text="{= ${actions>/busy} ? ${i18n>actions.yes} : ${i18n>actions.no} }"
+							state="{= ${actions>/busy} ? 'Information' : 'None' }" />
+					</VBox>
+				</Panel>
+
+				<Panel headerText="{i18n>actions.availability}" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMargin">
+						<ObjectStatus title="{i18n>actions.openHu}"
+							text="{= ${actions>/openHu/reason} || ${i18n>actions.available} }"
+							state="{= ${actions>/openHu/reason} ? 'Warning' : 'Success' }" />
+						<ObjectStatus title="{i18n>actions.packItem}"
+							text="{= ${actions>/packItem/reason} || ${i18n>actions.available} }"
+							state="{= ${actions>/packItem/reason} ? 'Warning' : 'Success' }" />
+						<ObjectStatus title="{i18n>actions.weighHu}"
+							text="{= ${actions>/weighHu/reason} || ${i18n>actions.available} }"
+							state="{= ${actions>/weighHu/reason} ? 'Warning' : 'Success' }" />
+						<ObjectStatus title="{i18n>actions.closeHu}"
+							text="{= ${actions>/closeHu/reason} || ${i18n>actions.available} }"
+							state="{= ${actions>/closeHu/reason} ? 'Warning' : 'Success' }" />
+						<ObjectStatus title="{i18n>actions.printLabel}"
+							text="{= !${actions>/printLabel/visible} ? ${i18n>actions.hidden} : ${actions>/printLabel/reason} || ${i18n>actions.available} }"
+							state="{= !${actions>/printLabel/visible} ? 'None' : ${actions>/printLabel/reason} ? 'Warning' : 'Success' }" />
+					</VBox>
+				</Panel>
+			</VBox>
+		</content>
+		<footer>
+			<OverflowToolbar>
+				<Button text="{i18n>actions.openHu}" press="cmd:OpenHu"
+					enabled="{actions>/openHu/enabled}" tooltip="{actions>/openHu/reason}" />
+				<Button text="{i18n>actions.packItem}" press="cmd:PackItem"
+					enabled="{actions>/packItem/enabled}" tooltip="{actions>/packItem/reason}" />
+				<Button text="{i18n>actions.weighHu}" press="cmd:WeighHu"
+					enabled="{actions>/weighHu/enabled}" tooltip="{actions>/weighHu/reason}" />
+				<ToolbarSpacer />
+				<!-- Busy where a repeat press is a mistake; Pack item queues instead. -->
+				<Button text="{i18n>actions.printLabel}" press="cmd:PrintLabel"
+					enabled="{actions>/printLabel/enabled}" visible="{actions>/printLabel/visible}"
+					tooltip="{actions>/printLabel/reason}"
+					busy="{= ${actions>/running} === 'printLabel' }" busyIndicatorDelay="0" />
+				<Button text="{i18n>actions.closeHu}" type="Emphasized" press="cmd:CloseHu"
+					enabled="{actions>/closeHu/enabled}" tooltip="{actions>/closeHu/reason}"
+					busy="{= ${actions>/running} === 'closeHu' }" busyIndicatorDelay="0" />
+			</OverflowToolbar>
+		</footer>
+	</Page>
+</mvc:View>

@@ -1,0 +1,463 @@
+{
+	"default": {
+		"columns": 4,
+		"rows": 3,
+		"items": [
+			{
+				"key": "item1",
+				"column": 1,
+				"row": 1,
+				"columnSpan": 2,
+				"rowSpan": 1,
+				"title": "Item 1",
+				"subtitle": "Large item",
+				"state": ""
+			},
+			{
+				"key": "item2",
+				"column": 3,
+				"row": 1,
+				"columnSpan": 1,
+				"rowSpan": 2,
+				"title": "Item 2",
+				"subtitle": "Tall item",
+				"state": ""
+			},
+			{
+				"key": "item3",
+				"column": 4,
+				"row": 1,
+				"columnSpan": 1,
+				"rowSpan": 1,
+				"title": "Item 3",
+				"subtitle": "",
+				"state": ""
+			},
+			{
+				"key": "item4",
+				"column": 1,
+				"row": 2,
+				"columnSpan": 1,
+				"rowSpan": 1,
+				"title": "Item 4",
+				"subtitle": "Small",
+				"state": ""
+			},
+			{
+				"key": "item5",
+				"column": 2,
+				"row": 2,
+				"columnSpan": 1,
+				"rowSpan": 1,
+				"title": "Item 5",
+				"subtitle": "",
+				"state": ""
+			},
+			{
+				"key": "item6",
+				"column": 1,
+				"row": 3,
+				"columnSpan": 2,
+				"rowSpan": 1,
+				"title": "Item 6",
+				"subtitle": "Bottom row",
+				"state": ""
+			},
+			{
+				"key": "item7",
+				"column": 4,
+				"row": 2,
+				"columnSpan": 1,
+				"rowSpan": 2,
+				"title": "Item 7",
+				"subtitle": "Corner item",
+				"state": ""
+			}
+		]
+	},
+	"states": {
+		"columns": 4,
+		"rows": 3,
+		"items": [
+			{
+				"key": "state-success",
+				"column": 1,
+				"row": 1,
+				"columnSpan": 1,
+				"rowSpan": 1,
+				"title": "Success",
+				"subtitle": "library default",
+				"state": "success"
+			},
+			{
+				"key": "state-error",
+				"column": 2,
+				"row": 1,
+				"columnSpan": 1,
+				"rowSpan": 1,
+				"title": "Error",
+				"subtitle": "library default",
+				"state": "error"
+			},
+			{
+				"key": "state-warning",
+				"column": 3,
+				"row": 1,
+				"columnSpan": 1,
+				"rowSpan": 1,
+				"title": "Warning",
+				"subtitle": "library default",
+				"state": "warning"
+			},
+			{
+				"key": "state-information",
+				"column": 4,
+				"row": 1,
+				"columnSpan": 1,
+				"rowSpan": 1,
+				"title": "Information",
+				"subtitle": "library default",
+				"state": "information"
+			},
+			{
+				"key": "state-none",
+				"column": 1,
+				"row": 2,
+				"columnSpan": 1,
+				"rowSpan": 1,
+				"title": "None",
+				"subtitle": "base styling",
+				"state": ""
+			},
+			{
+				"key": "state-occupied",
+				"column": 2,
+				"row": 2,
+				"columnSpan": 1,
+				"rowSpan": 1,
+				"title": "Occupied",
+				"subtitle": "custom state",
+				"state": "occupied"
+			},
+			{
+				"key": "state-active",
+				"column": 3,
+				"row": 2,
+				"columnSpan": 1,
+				"rowSpan": 1,
+				"title": "Active",
+				"subtitle": "custom state",
+				"state": "active"
+			},
+			{
+				"key": "state-blocked",
+				"column": 4,
+				"row": 2,
+				"columnSpan": 1,
+				"rowSpan": 1,
+				"title": "Blocked",
+				"subtitle": "custom state",
+				"state": "blocked"
+			}
+		]
+	},
+	"sparse": {
+		"columns": 5,
+		"rows": 4,
+		"items": [
+			{
+				"key": "hu1",
+				"column": 1,
+				"row": 1,
+				"columnSpan": 2,
+				"rowSpan": 1,
+				"title": "HU-001",
+				"subtitle": "Rotatable",
+				"state": "occupied"
+			},
+			{
+				"key": "hu2",
+				"column": 4,
+				"row": 1,
+				"columnSpan": 1,
+				"rowSpan": 2,
+				"title": "HU-002",
+				"subtitle": "Tall",
+				"state": "active"
+			},
+			{
+				"key": "hu3",
+				"column": 2,
+				"row": 2,
+				"columnSpan": 2,
+				"rowSpan": 1,
+				"title": "HU-003",
+				"subtitle": "Rotatable",
+				"state": ""
+			},
+			{
+				"key": "hu4",
+				"column": 3,
+				"row": 3,
+				"columnSpan": 2,
+				"rowSpan": 1,
+				"title": "HU-004",
+				"subtitle": "Wide",
+				"state": "warning"
+			}
+		]
+	},
+	"full": {
+		"columns": 3,
+		"rows": 3,
+		"items": [
+			{
+				"key": "a",
+				"column": 1,
+				"row": 1,
+				"columnSpan": 1,
+				"rowSpan": 1,
+				"title": "A",
+				"subtitle": "",
+				"state": "occupied"
+			},
+			{
+				"key": "b",
+				"column": 2,
+				"row": 1,
+				"columnSpan": 1,
+				"rowSpan": 1,
+				"title": "B",
+				"subtitle": "",
+				"state": "active"
+			},
+			{
+				"key": "c",
+				"column": 3,
+				"row": 1,
+				"columnSpan": 1,
+				"rowSpan": 1,
+				"title": "C",
+				"subtitle": "",
+				"state": ""
+			},
+			{
+				"key": "d",
+				"column": 1,
+				"row": 2,
+				"columnSpan": 1,
+				"rowSpan": 1,
+				"title": "D",
+				"subtitle": "",
+				"state": "warning"
+			},
+			{
+				"key": "e",
+				"column": 2,
+				"row": 2,
+				"columnSpan": 1,
+				"rowSpan": 1,
+				"title": "E",
+				"subtitle": "",
+				"state": ""
+			},
+			{
+				"key": "f",
+				"column": 3,
+				"row": 2,
+				"columnSpan": 1,
+				"rowSpan": 1,
+				"title": "F",
+				"subtitle": "",
+				"state": "blocked"
+			},
+			{
+				"key": "g",
+				"column": 1,
+				"row": 3,
+				"columnSpan": 1,
+				"rowSpan": 1,
+				"title": "G",
+				"subtitle": "",
+				"state": ""
+			},
+			{
+				"key": "h",
+				"column": 2,
+				"row": 3,
+				"columnSpan": 1,
+				"rowSpan": 1,
+				"title": "H",
+				"subtitle": "",
+				"state": "occupied"
+			},
+			{
+				"key": "i",
+				"column": 3,
+				"row": 3,
+				"columnSpan": 1,
+				"rowSpan": 1,
+				"title": "I",
+				"subtitle": "",
+				"state": "active"
+			}
+		]
+	},
+	"spanning": {
+		"columns": 6,
+		"rows": 4,
+		"items": [
+			{
+				"key": "s1",
+				"column": 1,
+				"row": 1,
+				"columnSpan": 3,
+				"rowSpan": 2,
+				"title": "Large HU",
+				"subtitle": "3x2 item",
+				"state": "occupied"
+			},
+			{
+				"key": "s2",
+				"column": 5,
+				"row": 1,
+				"columnSpan": 2,
+				"rowSpan": 1,
+				"title": "Wide",
+				"subtitle": "2x1",
+				"state": "active"
+			},
+			{
+				"key": "s3",
+				"column": 1,
+				"row": 3,
+				"columnSpan": 1,
+				"rowSpan": 2,
+				"title": "Tall",
+				"subtitle": "1x2",
+				"state": "warning"
+			},
+			{
+				"key": "s4",
+				"column": 3,
+				"row": 3,
+				"columnSpan": 2,
+				"rowSpan": 1,
+				"title": "Medium",
+				"subtitle": "2x1",
+				"state": ""
+			}
+		]
+	},
+	"content": {
+		"columns": 4,
+		"rows": 2,
+		"items": []
+	},
+	"multiSwap": {
+		"columns": 5,
+		"rows": 3,
+		"items": [
+			{
+				"key": "drag-me",
+				"column": 1,
+				"row": 1,
+				"columnSpan": 2,
+				"rowSpan": 1,
+				"title": "Drag me",
+				"subtitle": "2x1 → try col 3..5",
+				"state": "occupied"
+			},
+			{
+				"key": "ms-a",
+				"column": 3,
+				"row": 1,
+				"columnSpan": 1,
+				"rowSpan": 1,
+				"title": "A",
+				"subtitle": "displaced",
+				"state": ""
+			},
+			{
+				"key": "ms-b",
+				"column": 4,
+				"row": 1,
+				"columnSpan": 1,
+				"rowSpan": 1,
+				"title": "B",
+				"subtitle": "displaced",
+				"state": ""
+			},
+			{
+				"key": "ms-c",
+				"column": 5,
+				"row": 1,
+				"columnSpan": 1,
+				"rowSpan": 1,
+				"title": "C",
+				"subtitle": "also displaced",
+				"state": ""
+			},
+			{
+				"key": "ms-anchor",
+				"column": 3,
+				"row": 3,
+				"columnSpan": 3,
+				"rowSpan": 1,
+				"title": "Anchor",
+				"subtitle": "doesn't move",
+				"state": "active"
+			}
+		]
+	},
+	"resize": {
+		"columns": 6,
+		"rows": 4,
+		"items": [
+			{
+				"key": "primary",
+				"column": 1,
+				"row": 1,
+				"columnSpan": 1,
+				"rowSpan": 1,
+				"title": "Drag my corner",
+				"subtitle": "or Shift+Space",
+				"state": ""
+			},
+			{
+				"key": "pinnedNeighbour",
+				"column": 3,
+				"row": 1,
+				"columnSpan": 1,
+				"rowSpan": 2,
+				"title": "Pinned",
+				"subtitle": "blocks growth",
+				"state": "error",
+				"movable": false,
+				"displaceable": false
+			},
+			{
+				"key": "rotated90",
+				"column": 5,
+				"row": 1,
+				"columnSpan": 1,
+				"rowSpan": 2,
+				"title": "Rot 90",
+				"subtitle": "logical 1x2",
+				"state": "information",
+				"rotation": 90
+			},
+			{
+				"key": "optedOut",
+				"column": 1,
+				"row": 3,
+				"columnSpan": 2,
+				"rowSpan": 1,
+				"title": "Not resizable",
+				"subtitle": "resizable=false",
+				"state": "warning",
+				"resizable": false
+			}
+		]
+	}
+}

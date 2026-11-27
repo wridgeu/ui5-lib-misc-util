@@ -1,0 +1,2 @@
+sap.ui.define(["ui5/misc/util/scanner/ScannerInput","ui5/misc/util/scanner/ScannerInputRenderer"],function(n,e){"use strict";function t(n){return n&&n.__esModule&&typeof n.default!=="undefined"?n.default:n}const r=t(n);const u=t(e);const i=r.extend("demo.util.app.control.TrimmedInput",{renderer:u,parse:function n(e){return e.trim()}});return i});
+//# sourceMappingURL=TrimmedInput.js.map

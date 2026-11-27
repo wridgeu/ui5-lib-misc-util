@@ -1,0 +1,178 @@
+/* ── Consumer status palette (softer pastels, matches prototype demo) ── */
+
+.ui5MiscUtilDynamicGridCell--default {
+	--ui5MiscUtilDynamicGridCell-background: var(--sapNeutralBackground, #f5f5f5);
+	--ui5MiscUtilDynamicGridCell-color: var(--sapTextColor, #666);
+	--ui5MiscUtilDynamicGridCell-borderColor: var(--sapNeutralBorderColor, #ddd);
+}
+
+.ui5MiscUtilDynamicGridCell--active {
+	--ui5MiscUtilDynamicGridCell-background: var(--sapPositiveBackground, #e8f5e9);
+	--ui5MiscUtilDynamicGridCell-color: var(--sapPositiveTextColor, #2e7d32);
+	--ui5MiscUtilDynamicGridCell-borderColor: var(--sapPositiveBorderColor, #a5d6a7);
+}
+
+.ui5MiscUtilDynamicGridCell--occupied {
+	--ui5MiscUtilDynamicGridCell-background: var(--sapPositiveBackground, #c8e6c9);
+	--ui5MiscUtilDynamicGridCell-color: var(--sapPositiveTextColor, #1b5e20);
+	--ui5MiscUtilDynamicGridCell-borderColor: var(--sapPositiveElementColor, #81c784);
+	/* Same family as active; the element-colour border and heavier inset ring keep it distinct. */
+	box-shadow: inset 0 0 0 1px var(--sapPositiveElementColor, #81c784);
+}
+
+.ui5MiscUtilDynamicGridCell--full {
+	--ui5MiscUtilDynamicGridCell-background: var(--sapNegativeBackground, #ffcdd2);
+	--ui5MiscUtilDynamicGridCell-color: var(--sapNegativeTextColor, #b71c1c);
+	--ui5MiscUtilDynamicGridCell-borderColor: var(--sapNegativeBorderColor, #ef9a9a);
+}
+
+.ui5MiscUtilDynamicGridCell--blocked {
+	--ui5MiscUtilDynamicGridCell-background: var(--sapCriticalBackground, #ffe0b2);
+	--ui5MiscUtilDynamicGridCell-color: var(--sapCriticalTextColor, #e65100);
+	--ui5MiscUtilDynamicGridCell-borderColor: var(--sapCriticalBorderColor, #ffb74d);
+}
+
+/* Hover lift on cells */
+.ui5MiscUtilDynamicGridCell:hover {
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+	cursor: pointer;
+}
+
+/* Playground selection highlight (consumer modifier on the lib block) */
+.ui5MiscUtilDynamicGridCell--playgroundSelected {
+	outline: 3px solid var(--sapContent_FocusColor, #0854a0);
+	outline-offset: -3px;
+}
+
+/* ── Preset bar ── */
+
+.demoPresetCard {
+	padding: 0.25rem 0.375rem;
+	text-align: center;
+	/* Without min-width: 0 the long hint text keeps the card from shrinking
+	 * to its grid box and the one-line ellipsis never kicks in. */
+	min-width: 0;
+	overflow: hidden;
+	user-select: none;
+}
+
+/* Critical-pattern accent: surfaced from the XML view via CustomData
+ * (data-critical="true") because UI5 XML `class` attributes are static
+ * only, so conditional class names can't be expressed with binding.
+ * Outline, not border: GridList items draw no border. */
+.demoPresetCard[data-critical="true"] {
+	outline: 1px solid var(--sapCriticalElementColor, #ef6c00);
+	outline-offset: -1px;
+	background-color: color-mix(in srgb, var(--sapCriticalElementColor, #ef6c00) 4%, transparent);
+}
+
+/* Preset name is a Text (not a Button): the whole list item is the
+ * press target, so the inner element stays flat. */
+.demoPresetCard__name.sapMText {
+	font-size: 0.7rem;
+	font-weight: 600;
+	line-height: 1.2;
+	margin-top: 0.25rem;
+	color: var(--sapLinkColor);
+}
+
+.demoPresetCard__hint.sapMText {
+	font-size: 0.6rem;
+	line-height: 1.2;
+	opacity: 0.7;
+	max-width: 100%;
+}
+
+/* ── Preset thumbnail ──
+ * The controller emits only --cols / --rows on the container and
+ * --x / --y / --sx / --sy on each cell; the CSS owns every layout and
+ * sizing declaration. Consumers can override --demoPresetThumb-size to
+ * rescale the thumbnails without changing markup.
+ */
+
+.demoPresetThumb {
+	--demoPresetThumb-size: 48px;
+	width: var(--demoPresetThumb-size);
+	height: var(--demoPresetThumb-size);
+	display: grid;
+	grid-template-columns: repeat(var(--cols), 1fr);
+	grid-template-rows: repeat(var(--rows), 1fr);
+	gap: 1px;
+	background: var(--sapContent_ForegroundBorderColor, #bbb);
+	border-radius: 3px;
+	overflow: hidden;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+	margin: 0 auto;
+}
+
+.demoPresetThumb__cell {
+	grid-column: var(--x) / span var(--sx);
+	grid-row: var(--y) / span var(--sy);
+	border-radius: 1.5px;
+	box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+
+.demoPresetThumb__cell--present {
+	background-color: var(--sapPositiveElementColor, #66bb6a);
+}
+
+.demoPresetThumb__cell--row {
+	background-color: var(--sapInformativeElementColor, #42a5f5);
+}
+
+.demoPresetThumb__cell--col {
+	background-color: var(--sapCriticalElementColor, #ffa726);
+}
+
+.demoPresetThumb__cell--none {
+	background: repeating-linear-gradient(
+		45deg,
+		var(--sapContent_ForegroundBorderColor, #aaa),
+		var(--sapContent_ForegroundBorderColor, #aaa) 2px,
+		var(--sapNeutralBackground, #d4d4d4) 2px,
+		var(--sapNeutralBackground, #d4d4d4) 4px
+	);
+}
+
+/* ── Legend ── */
+
+.demoPresetLegend {
+	padding: 0.25rem 0.5rem;
+	background: var(--sapList_HeaderBackground, rgba(0, 0, 0, 0.02));
+	border: 1px solid var(--sapList_BorderColor, rgba(0, 0, 0, 0.06));
+	border-radius: 0.25rem;
+}
+
+.demoPresetLegend__heading.sapMText {
+	font-weight: 600;
+	font-size: 0.75rem;
+	color: var(--sapContent_LabelColor, #444);
+}
+
+.demoPresetLegend__entry {
+	margin: 0;
+	margin-inline-end: 0.75rem;
+}
+
+/* Legend swatches reuse the demoPresetThumb__cell--{role} modifier classes
+ * for the colour fills, so swatch + thumb cells stay visually in sync. */
+.demoPresetLegend__swatch {
+	display: inline-block;
+	width: 14px;
+	height: 14px;
+	border-radius: 2px;
+	box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+	margin-inline-end: 0.375rem;
+}
+
+/* Orange outline swatch: mirrors the critical-pattern preset card accent. */
+.demoPresetLegend__swatch--critical {
+	background: transparent;
+	outline: 2px solid var(--sapCriticalElementColor, #ef6c00);
+	outline-offset: -2px;
+}
+
+.demoPresetLegend__label.sapMText {
+	font-size: 0.75rem;
+	color: var(--sapContent_LabelColor, #555);
+}

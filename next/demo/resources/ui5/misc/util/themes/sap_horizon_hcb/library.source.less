@@ -1,0 +1,28 @@
+@import "../base/library.source.less";
+@import "/resources/sap/ui/core/themes/sap_horizon_hcb/base.less";
+@import "/resources/sap/ui/core/themes/sap_horizon_hcb/global.less";
+
+// Restore full text contrast on immovable cells in SAP high-contrast black theme
+// (mirrors the forced-colors media query in CellGrid.less / BasicCellGrid.less).
+.ui5MiscUtilCellGridCell--immovable,
+.ui5MiscUtilBasicCellGridCell--immovable {
+	opacity: 1;
+	border-style: dashed;
+}
+
+// Replace decorative light-grey / coloured shell gradients with high-contrast
+// theme surface tokens so HCB stays genuinely high-contrast black.
+// Consumer --ui5MiscUtil*CellGrid-background / -borderColor overrides still win.
+.ui5MiscUtilCellGrid__shell--accent-grey,
+.ui5MiscUtilCellGrid__shell--accent-blue,
+.ui5MiscUtilCellGrid__shell--accent-red {
+	background: var(--ui5MiscUtilCellGrid-background, var(--sapGroup_ContentBackground));
+	border-color: var(--ui5MiscUtilCellGrid-borderColor, var(--sapGroup_ContentBorderColor));
+}
+
+.ui5MiscUtilBasicCellGrid__shell--accent-grey,
+.ui5MiscUtilBasicCellGrid__shell--accent-blue,
+.ui5MiscUtilBasicCellGrid__shell--accent-red {
+	background: var(--ui5MiscUtilBasicCellGrid-background, var(--sapGroup_ContentBackground));
+	border-color: var(--ui5MiscUtilBasicCellGrid-borderColor, var(--sapGroup_ContentBorderColor));
+}

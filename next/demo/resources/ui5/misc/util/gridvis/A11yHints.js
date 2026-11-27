@@ -1,0 +1,2 @@
+sap.ui.define(["sap/ui/core/Lib"],function(e){"use strict";function t(t,i){const s=e.getResourceBundleFor("ui5.misc.util");const u=[];const n=!t.getMovable()&&s?.getText(`${i}_A11Y_IMMOVABLE`);if(n)u.push({id:`${t.getId()}-a11yImmovable`,text:n});const o=!t.getDisplaceable()&&s?.getText(`${i}_A11Y_NONDISPLACEABLE`);if(o)u.push({id:`${t.getId()}-a11yNonDisplaceable`,text:o});return u}var i={__esModule:true};i.getA11yHints=t;return i});
+//# sourceMappingURL=A11yHints.js.map

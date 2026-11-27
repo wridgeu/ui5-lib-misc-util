@@ -1,0 +1,142 @@
+sap.ui.define(["sap/ui/core/Lib", "sap/ui/base/DataType", "sap/ui/core/library", "sap/m/library", "sap/ui/layout/library"], function (Lib, DataType, sap_ui_core_library, sap_m_library, sap_ui_layout_library) {
+  "use strict";
+
+  // library dependency
+
+  /**
+   * Runtime enum values for `ui5.misc.util.gridvis.compartmentgrid.StartCorner`.
+   *
+   * @since 0.1.0
+   */
+  const StartCorner = {
+    TopLeft: "TopLeft",
+    TopRight: "TopRight",
+    BottomLeft: "BottomLeft",
+    BottomRight: "BottomRight"
+  };
+
+  /**
+   * Runtime enum values for `ui5.misc.util.gridvis.cellgrid.PlacementMode`.
+   *
+   * @since 0.1.0
+   */
+  const PlacementMode = {
+    Strict: "Strict",
+    NearestFit: "NearestFit"
+  };
+
+  /**
+   * Runtime enum values for `ui5.misc.util.gridvis.cellgrid.SwapMode`.
+   *
+   * @since 0.1.0
+   */
+  const SwapMode = {
+    Single: "Single",
+    Multi: "Multi"
+  };
+
+  /**
+   * Runtime enum values for `ui5.misc.util.gridvis.dynamicgrid.FillDirection`.
+   *
+   * @since 0.1.0
+   */
+  const FillDirection = {
+    Row: "Row",
+    Column: "Column",
+    None: "None"
+  };
+
+  /**
+   * Runtime enum values for `ui5.misc.util.gridvis.dynamicgrid.FillScope`.
+   *
+   * @since 0.1.0
+   */
+  const FillScope = {
+    All: "All",
+    Neighbors: "Neighbors"
+  };
+
+  /**
+   * Runtime enum values for `ui5.misc.util.gridvis.Accent`.
+   *
+   * @since 0.1.0
+   */
+  const Accent = {
+    Grey: "Grey",
+    Blue: "Blue",
+    Red: "Red",
+    White: "White",
+    None: "None"
+  };
+
+  /**
+   * Runtime enum values for `ui5.misc.util.gridvis.CornerShape`.
+   *
+   * @since 0.1.0
+   */
+  const CornerShape = {
+    Rounded: "Rounded",
+    Sharp: "Sharp"
+  };
+
+  /**
+   * Runtime enum values for `ui5.misc.util.gridvis.DropAction`.
+   *
+   * @since 0.1.0
+   */
+  const DropAction = {
+    Move: "Move",
+    Swap: "Swap",
+    Nest: "Nest",
+    Unnest: "Unnest",
+    Blocked: "Blocked"
+  };
+
+  /**
+   * Global namespace shape returned by `ui5/misc/util/library` (`Lib.init`).
+   *
+   * @namespace ui5.misc.util
+   * @since 0.1.0
+   */
+
+  /**
+   * Initialized `ui5.misc.util` library namespace returned by `Lib.init`.
+   *
+   * @namespace ui5.misc.util
+   * @since 0.1.0
+   */
+  const thisLib = Lib.init({
+    apiVersion: 2,
+    name: "ui5.misc.util",
+    version: "0.1.0",
+    dependencies: ["sap.ui.core", "sap.m", "sap.ui.layout"],
+    types: ["ui5.misc.util.gridvis.cellgrid.Rotation", "ui5.misc.util.gridvis.cellgrid.PlacementMode", "ui5.misc.util.gridvis.cellgrid.SwapMode", "ui5.misc.util.gridvis.dynamicgrid.FillDirection", "ui5.misc.util.gridvis.dynamicgrid.FillScope", "ui5.misc.util.gridvis.compartmentgrid.StartCorner", "ui5.misc.util.gridvis.Accent", "ui5.misc.util.gridvis.CornerShape", "ui5.misc.util.gridvis.DropAction"],
+    interfaces: [],
+    controls: ["ui5.misc.util.gridvis.cellgrid.CellGrid", "ui5.misc.util.gridvis.dynamicgrid.DynamicGrid", "ui5.misc.util.gridvis.basiccellgrid.BasicCellGrid", "ui5.misc.util.gridvis.compartmentgrid.CompartmentGrid", "ui5.misc.util.scanner.ScannerInput"],
+    elements: ["ui5.misc.util.gridvis.cellgrid.CellGridItem", "ui5.misc.util.gridvis.dynamicgrid.DynamicGridItem", "ui5.misc.util.gridvis.basiccellgrid.BasicCellGridItem", "ui5.misc.util.gridvis.compartmentgrid.CompartmentGridItem"],
+    noLibraryCSS: false
+  });
+  thisLib.StartCorner = StartCorner;
+  DataType.registerEnum("ui5.misc.util.gridvis.compartmentgrid.StartCorner", StartCorner);
+  DataType.createType("ui5.misc.util.gridvis.cellgrid.Rotation", {
+    isValid(v) {
+      return v === 0 || v === 90 || v === 180 || v === 270;
+    }
+  }, DataType.getType("int"));
+  thisLib.PlacementMode = PlacementMode;
+  DataType.registerEnum("ui5.misc.util.gridvis.cellgrid.PlacementMode", PlacementMode);
+  thisLib.SwapMode = SwapMode;
+  DataType.registerEnum("ui5.misc.util.gridvis.cellgrid.SwapMode", SwapMode);
+  thisLib.FillDirection = FillDirection;
+  DataType.registerEnum("ui5.misc.util.gridvis.dynamicgrid.FillDirection", FillDirection);
+  thisLib.FillScope = FillScope;
+  DataType.registerEnum("ui5.misc.util.gridvis.dynamicgrid.FillScope", FillScope);
+  thisLib.Accent = Accent;
+  DataType.registerEnum("ui5.misc.util.gridvis.Accent", Accent);
+  thisLib.CornerShape = CornerShape;
+  DataType.registerEnum("ui5.misc.util.gridvis.CornerShape", CornerShape);
+  thisLib.DropAction = DropAction;
+  DataType.registerEnum("ui5.misc.util.gridvis.DropAction", DropAction);
+  return thisLib;
+});
+//# sourceMappingURL=library-dbg.js.map

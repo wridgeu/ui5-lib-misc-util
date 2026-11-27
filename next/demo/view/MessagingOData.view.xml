@@ -1,0 +1,163 @@
+<mvc:View controllerName="demo.util.app.controller.MessagingOData"
+	xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
+	xmlns:core="sap.ui.core"
+	core:require="{ DateTimeOffset: 'sap/ui/model/odata/type/DateTimeOffset', Integer: 'sap/ui/model/type/Integer', BadgeCustomData: 'sap/m/BadgeCustomData' }">
+	<Page title="{i18n>messagingOData.pageTitle}" showNavButton="true" navButtonPress=".onNavBack">
+		<content>
+			<VBox class="sapUiSmallMargin">
+				<Panel headerText="{i18n>messagingOData.introTitle}" expandable="true" expanded="true" accessibleRole="Region" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiResponsiveMargin">
+						<Text text="{i18n>messagingOData.introText}" />
+						<Title text="{i18n>pageIntroTryThis}" level="H3" titleStyle="H5" class="sapUiSmallMarginTop" />
+						<Text text="{i18n>messagingOData.introTryThis}" />
+						<Title text="{i18n>messagingOData.legendTitle}" level="H3" titleStyle="H5" class="sapUiSmallMarginTop" />
+						<Text text="{i18n>messagingOData.legendLayerA}" />
+						<Text text="{i18n>messagingOData.legendLayerB}" />
+						<Text text="{i18n>messagingOData.legendLayerC}" />
+						<Text text="{i18n>messagingOData.legendDispatcher}" />
+					</VBox>
+				</Panel>
+				<Panel headerText="{i18n>messagingOData.v2Header}" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiResponsiveMargin">
+						<Table items="{v2>/WarehouseOrderSet}">
+							<headerToolbar><OverflowToolbar><Title text="{i18n>messagingOData.tableCaption}" wrapping="true" /></OverflowToolbar></headerToolbar>
+							<columns>
+								<Column><Text text="{i18n>messagingOData.colWarehouseOrder}" /></Column>
+								<Column><Text text="{i18n>messagingOData.colStatus}" /></Column>
+								<Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>messagingOData.colCreated}" /></Column>
+							</columns>
+							<items>
+								<ColumnListItem>
+									<cells>
+										<Text text="{v2>WarehouseOrder}" />
+										<Text text="{v2>WarehouseOrderStatusName}" />
+										<Text text="{path: 'v2>CreationDateTime', type: 'DateTimeOffset'}" />
+									</cells>
+								</ColumnListItem>
+							</items>
+						</Table>
+						<HBox class="sapUiSmallMarginTop" alignItems="Center" wrap="Wrap">
+							<Button text="{i18n>messagingOData.messagesToggle}" press=".onOpenMessagePopover" class="sapUiTinyMarginEnd">
+								<customData>
+									<BadgeCustomData value="{path: 'message>/', formatter: '.formatMessageCount'}" />
+								</customData>
+							</Button>
+							<Button text="{i18n>messagingOData.clearMessages}" press=".onClearMessages" class="sapUiTinyMarginEnd" />
+							<Text text="{i18n>messagingOData.globalMessagesNote}" />
+						</HBox>
+						<Panel headerText="{i18n>messagingOData.sectionReads}" class="sapUiSmallMarginTop">
+							<VBox class="sapUiResponsiveMargin">
+								<HBox alignItems="Start" wrap="Wrap">
+									<VBox class="sapUiTinyMarginEnd sapUiTinyMarginBottom" width="16rem">
+										<Button text="{i18n>messagingOData.happyRead}" press=".onV2HappyRead" type="Emphasized" />
+										<Text text="{i18n>messagingOData.happyReadDesc}" class="sapUiTinyMarginTop" />
+									</VBox>
+									<VBox class="sapUiTinyMarginEnd sapUiTinyMarginBottom" width="16rem">
+										<Button text="{i18n>messagingOData.notFound}" type="Reject" press=".onV2NotFound" />
+										<Text text="{i18n>messagingOData.notFoundDesc}" class="sapUiTinyMarginTop" />
+									</VBox>
+									<VBox class="sapUiTinyMarginEnd sapUiTinyMarginBottom" width="16rem">
+										<Button text="{i18n>messagingOData.layerC}" type="Default" press=".onV2LayerC" />
+										<Text text="{i18n>messagingOData.layerCDesc}" class="sapUiTinyMarginTop" />
+									</VBox>
+									<VBox class="sapUiTinyMarginEnd sapUiTinyMarginBottom" width="16rem">
+										<Button text="{i18n>messagingOData.customHeader}" type="Default" press=".onV2CustomHeader" />
+										<Text text="{i18n>messagingOData.customHeaderDesc}" class="sapUiTinyMarginTop" />
+									</VBox>
+								</HBox>
+							</VBox>
+						</Panel>
+						<Panel headerText="{i18n>messagingOData.sectionMutations}" class="sapUiSmallMarginTop">
+							<VBox class="sapUiResponsiveMargin">
+								<HBox alignItems="Start" wrap="Wrap">
+									<VBox class="sapUiTinyMarginEnd sapUiTinyMarginBottom" width="16rem">
+										<Button text="{i18n>messagingOData.batchErrors}" type="Attention" press=".onV2BatchErrors" />
+										<Text text="{i18n>messagingOData.batchErrorsDesc}" class="sapUiTinyMarginTop" />
+									</VBox>
+									<VBox class="sapUiTinyMarginEnd sapUiTinyMarginBottom" width="16rem">
+										<Button text="{i18n>messagingOData.dispatcher}" type="Default" press=".onV2Dispatcher" />
+										<Text text="{i18n>messagingOData.dispatcherDesc}" class="sapUiTinyMarginTop" />
+									</VBox>
+								</HBox>
+							</VBox>
+						</Panel>
+					</VBox>
+				</Panel>
+
+				<Panel headerText="{i18n>messagingOData.v4Header}" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiResponsiveMargin">
+						<Table items="{v4>/WarehouseOrder}">
+							<headerToolbar><OverflowToolbar><Title text="{i18n>messagingOData.tableCaption}" wrapping="true" /></OverflowToolbar></headerToolbar>
+							<columns>
+								<Column><Text text="{i18n>messagingOData.colWarehouseOrder}" /></Column>
+								<Column><Text text="{i18n>messagingOData.colStatus}" /></Column>
+								<Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>messagingOData.colCreated}" /></Column>
+							</columns>
+							<items>
+								<ColumnListItem>
+									<cells>
+										<Text text="{v4>WarehouseOrder}" />
+										<Text text="{v4>WarehouseOrderStatusName}" />
+										<Text text="{path: 'v4>CreationDateTime', type: 'DateTimeOffset'}" />
+									</cells>
+								</ColumnListItem>
+							</items>
+						</Table>
+						<HBox class="sapUiSmallMarginTop" alignItems="Center" wrap="Wrap">
+							<Button text="{i18n>messagingOData.messagesToggle}" press=".onOpenMessagePopover" class="sapUiTinyMarginEnd">
+								<customData>
+									<BadgeCustomData value="{path: 'message>/', formatter: '.formatMessageCount'}" />
+								</customData>
+							</Button>
+							<Button text="{i18n>messagingOData.clearMessages}" press=".onClearMessages" class="sapUiTinyMarginEnd" />
+							<Text text="{i18n>messagingOData.globalMessagesNote}" />
+						</HBox>
+						<Panel headerText="{i18n>messagingOData.sectionReads}" class="sapUiSmallMarginTop">
+							<VBox class="sapUiResponsiveMargin">
+								<HBox alignItems="Start" wrap="Wrap">
+									<VBox class="sapUiTinyMarginEnd sapUiTinyMarginBottom" width="16rem">
+										<Button text="{i18n>messagingOData.happyRead}" press=".onV4HappyRead" type="Emphasized" />
+										<Text text="{i18n>messagingOData.happyReadDesc}" class="sapUiTinyMarginTop" />
+									</VBox>
+									<VBox class="sapUiTinyMarginEnd sapUiTinyMarginBottom" width="16rem">
+										<Button text="{i18n>messagingOData.notFound}" type="Reject" press=".onV4NotFound" />
+										<Text text="{i18n>messagingOData.notFoundDesc}" class="sapUiTinyMarginTop" />
+									</VBox>
+									<VBox class="sapUiTinyMarginEnd sapUiTinyMarginBottom" width="16rem">
+										<Button text="{i18n>messagingOData.layerC}" type="Default" press=".onV4LayerC" />
+										<Text text="{i18n>messagingOData.layerCDesc}" class="sapUiTinyMarginTop" />
+									</VBox>
+									<VBox class="sapUiTinyMarginEnd sapUiTinyMarginBottom" width="16rem">
+										<Button text="{i18n>messagingOData.customHeader}" type="Default" enabled="false" tooltip="{i18n>messagingOData.customHeaderV4Notice}" />
+										<Text text="{i18n>messagingOData.customHeaderV4Notice}" class="sapUiTinyMarginTop" />
+									</VBox>
+								</HBox>
+							</VBox>
+						</Panel>
+						<Panel headerText="{i18n>messagingOData.sectionMutations}" class="sapUiSmallMarginTop">
+							<VBox class="sapUiResponsiveMargin">
+								<HBox alignItems="Start" wrap="Wrap">
+									<VBox class="sapUiTinyMarginEnd sapUiTinyMarginBottom" width="16rem">
+										<Button text="{i18n>messagingOData.batchErrors}" type="Attention" press=".onV4BatchErrors" />
+										<Text text="{i18n>messagingOData.batchErrorsDesc}" class="sapUiTinyMarginTop" />
+									</VBox>
+									<VBox class="sapUiTinyMarginEnd sapUiTinyMarginBottom" width="16rem">
+										<Button text="{i18n>messagingOData.dispatcher}" type="Default" press=".onV4Dispatcher" />
+										<Text text="{i18n>messagingOData.dispatcherDesc}" class="sapUiTinyMarginTop" />
+									</VBox>
+								</HBox>
+							</VBox>
+						</Panel>
+					</VBox>
+				</Panel>
+				<Panel headerText="{i18n>messagingOData.clientValidationHeader}" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiResponsiveMargin">
+						<Label text="{i18n>messagingOData.clientValidationLabel}" labelFor="quantityInput" />
+						<Input id="quantityInput" value="{path: 'validation>/quantity', type: 'Integer', constraints: { minimum: 1, maximum: 99 }}" />
+						<Text text="{i18n>messagingOData.clientValidationExplainer}" class="sapUiSmallMarginTop" />
+					</VBox>
+				</Panel>
+			</VBox>
+		</content>
+	</Page>
+</mvc:View>

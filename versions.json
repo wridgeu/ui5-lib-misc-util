@@ -1,0 +1,11 @@
+{
+  "latest": null,
+  "versions": [
+    {
+      "label": "next (main)",
+      "path": "/ui5-lib-misc-util/next/",
+      "tag": "main",
+      "prerelease": true
+    }
+  ]
+}

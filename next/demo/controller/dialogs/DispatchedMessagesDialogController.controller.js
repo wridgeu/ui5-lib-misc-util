@@ -1,0 +1,2 @@
+sap.ui.define(["sap/m/Dialog","ui5/misc/util/dialog/AbstractDialogController"],function(t,o){"use strict";function e(t){return t&&t.__esModule&&typeof t.default!=="undefined"?t.default:t}const n=e(o);const i=n.extend("demo.util.app.controller.dialogs.DispatchedMessagesDialogController",{onData:function o(e){const n=this.getRootControl(t);if(!n)return;n.setModel(e,"dispatched")},onClose:function o(){this.getRootControl(t)?.close()}});return i});
+//# sourceMappingURL=DispatchedMessagesDialogController.controller.js.map

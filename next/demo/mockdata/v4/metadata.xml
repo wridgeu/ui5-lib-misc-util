@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+  <edmx:DataServices>
+    <Schema Namespace="com.sap.gateway.srvd_a2x.api_warehouseorder.v0001"
+      Alias="SAP__self" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+      <EntityType Name="WarehouseOrder">
+        <Key>
+          <PropertyRef Name="Warehouse"/>
+          <PropertyRef Name="WarehouseOrder"/>
+        </Key>
+        <Property Name="Warehouse" Type="Edm.String" Nullable="false" MaxLength="4"/>
+        <Property Name="WarehouseOrder" Type="Edm.String" Nullable="false" MaxLength="10"/>
+        <Property Name="WarehouseOrderStatus" Type="Edm.String" MaxLength="4"/>
+        <Property Name="WarehouseOrderStatusName" Type="Edm.String" MaxLength="40"/>
+        <Property Name="CreationDateTime" Type="Edm.DateTimeOffset"/>
+        <Property Name="ExecutingResource" Type="Edm.String" MaxLength="18"/>
+        <Property Name="TotalWeight" Type="Edm.Decimal" Precision="13" Scale="3"/>
+        <Property Name="WeightUnit" Type="Edm.String" MaxLength="3"/>
+        <NavigationProperty Name="_WarehouseTask" Type="Collection(SAP__self.WarehouseTask)"/>
+      </EntityType>
+      <EntityType Name="WarehouseTask">
+        <Key>
+          <PropertyRef Name="Warehouse"/>
+          <PropertyRef Name="WarehouseTask"/>
+        </Key>
+        <Property Name="Warehouse" Type="Edm.String" Nullable="false" MaxLength="4"/>
+        <Property Name="WarehouseTask" Type="Edm.String" Nullable="false" MaxLength="12"/>
+        <Property Name="WarehouseOrder" Type="Edm.String" MaxLength="10"/>
+        <Property Name="WarehouseOrderItem" Type="Edm.String" MaxLength="4"/>
+        <Property Name="ActivityType" Type="Edm.String" MaxLength="4"/>
+        <Property Name="Product" Type="Edm.String" MaxLength="40"/>
+        <Property Name="Quantity" Type="Edm.Decimal" Precision="13" Scale="3"/>
+        <Property Name="UnitOfMeasure" Type="Edm.String" MaxLength="3"/>
+        <Property Name="SourceStorageBin" Type="Edm.String" MaxLength="18"/>
+        <Property Name="DestinationStorageBin" Type="Edm.String" MaxLength="18"/>
+        <Property Name="WarehouseTaskStatus" Type="Edm.String" MaxLength="4"/>
+        <Property Name="ConfirmationUTCDateTime" Type="Edm.DateTimeOffset"/>
+        <Property Name="CreationDateTime" Type="Edm.DateTimeOffset"/>
+        <NavigationProperty Name="_WarehouseOrder" Type="SAP__self.WarehouseOrder"/>
+      </EntityType>
+      <Action Name="LockWarehouseOrder" IsBound="true">
+        <Parameter Name="_it" Type="SAP__self.WarehouseOrder"/>
+        <ReturnType Type="SAP__self.WarehouseOrder"/>
+      </Action>
+      <Action Name="UnlockWarehouseOrder" IsBound="true">
+        <Parameter Name="_it" Type="SAP__self.WarehouseOrder"/>
+        <ReturnType Type="SAP__self.WarehouseOrder"/>
+      </Action>
+      <Action Name="ConfirmWarehouseTaskProduct" IsBound="true">
+        <Parameter Name="_it" Type="SAP__self.WarehouseTask"/>
+        <Parameter Name="ActualQuantity" Type="Edm.Decimal" Precision="13" Scale="3"/>
+        <Parameter Name="UnitOfMeasure" Type="Edm.String"/>
+        <ReturnType Type="SAP__self.WarehouseTask"/>
+      </Action>
+      <EntityContainer Name="EntityContainer">
+        <EntitySet Name="WarehouseOrder" EntityType="SAP__self.WarehouseOrder">
+          <NavigationPropertyBinding Path="_WarehouseTask" Target="WarehouseTask"/>
+        </EntitySet>
+        <EntitySet Name="WarehouseTask" EntityType="SAP__self.WarehouseTask">
+          <NavigationPropertyBinding Path="_WarehouseOrder" Target="WarehouseOrder"/>
+        </EntitySet>
+      </EntityContainer>
+    </Schema>
+  </edmx:DataServices>
+</edmx:Edmx>
